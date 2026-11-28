@@ -427,6 +427,13 @@ def build(args):
         mounts.append(root_dir)
         # HFS+ stores BSD owners and modes; tar as root keeps them.
         copy_tree(args.sysroot, root_dir, args.exclude)
+        # /Applications belongs to the administrators, as on the reference:
+        # an administrator copies an app into it (Files, cp) without
+        # authenticating. Group admin is 80.
+        applications = os.path.join(root_dir, 'Applications')
+        if os.path.isdir(applications):
+            os.chown(applications, 0, 80)
+            os.chmod(applications, 0o775)
         # Mount points the kernel needs before userland runs (devfs on /dev).
         for mount_point in MOUNT_POINTS:
             path = os.path.join(root_dir, mount_point)
