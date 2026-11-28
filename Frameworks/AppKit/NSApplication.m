@@ -1928,6 +1928,10 @@ static BOOL presentationOptionsValid(NSApplicationPresentationOptions o) {
                break;
            case kLSSessionActivateRequest:
                [self activateIgnoringOtherApps:(msg->options & NSApplicationActivateIgnoringOtherApps)!=0];
+               /* The Dock's click on the app's icon: reopen, as the
+                  reference's reopen event. */
+               if(msg->options & kLSSessionActivateReopen)
+                   [self _reopen];
                break;
            case kLSSessionQuitRequest:
                /* As the reference's quit event: the delegate may refuse. */
@@ -2588,15 +2592,53 @@ static char appleMenuKey;
     }
 }
 
-//private method called when the application is reopened
+/* Reopen (the Dock's click on a running app's icon), as on the reference:
+   the delegate is asked first, told whether a window is on screen; unless
+   it handles it (NO), a hidden app shows again and an app with no window
+   on screen gets one back: a minimized one, else an untitled document. */
 -(void)_reopen {
-    BOOL doReopen=YES;
-    if ([_delegate respondsToSelector:@selector(applicationShouldHandleReopen:hasVisibleWindows:)])
-        doReopen=[_delegate applicationShouldHandleReopen:self hasVisibleWindows:!_isHidden];
-    if(!doReopen)
-        return;
+    BOOL visible=NO;
+    NSWindow *minimized=nil;
+
+    for(NSWindow *window in [self windows]) {
+        if([window isKindOfClass:[NSPanel class]])
+            continue;
+        if([window isVisible] && ![window isMiniaturized])
+            visible=YES;
+        else if([window isMiniaturized] && minimized==nil)
+            minimized=window;
+    }
     if(_isHidden)
+        visible=NO;
+    if([_delegate respondsToSelector:@selector(applicationShouldHandleReopen:hasVisibleWindows:)] &&
+       ![_delegate applicationShouldHandleReopen:self hasVisibleWindows:visible])
+        return;
+    if(_isHidden) {
         [self unhide:nil];
+        return;
+    }
+    if(visible)
+        return;
+    if(minimized!=nil) {
+        [minimized deminiaturize:nil];
+        return;
+    }
+    [self _openUntitledForReopen];
+}
+
+-(void)_openUntitledForReopen {
+    if([_delegate respondsToSelector:@selector(applicationShouldOpenUntitledFile:)] &&
+       ![_delegate applicationShouldOpenUntitledFile:self])
+        return;
+    if([_delegate respondsToSelector:@selector(applicationOpenUntitledFile:)]) {
+        [_delegate applicationOpenUntitledFile:self];
+        return;
+    }
+    if([[[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleDocumentTypes"] count]==0)
+        return;
+    NSDocumentController *controller=[NSDocumentController sharedDocumentController];
+    if([controller documentClassForType:[controller defaultType]]!=nil)
+        [controller newDocument:self];
 }
 
 

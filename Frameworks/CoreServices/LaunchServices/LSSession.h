@@ -100,6 +100,11 @@ enum {
 	kLSSessionAppDidUnhide		= 11,	/* and showed them again */
 };
 
+/* An activate request's option besides NSApplicationActivationOptions':
+ * reopen, as the Dock's click on a running app's icon (the app shows a
+ * window again if it has none on screen). */
+#define kLSSessionActivateReopen	(1u << 16)
+
 #define kLSSessionMessageID	0x4c534e54	/* 'LSNT' */
 
 typedef struct LSSessionMessage {

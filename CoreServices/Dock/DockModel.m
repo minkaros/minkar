@@ -18,6 +18,7 @@
 #include <mach/mach.h>
 #include <servers/bootstrap.h>
 #include "NotificationCenterTypes.h"
+#include <LaunchServices/LSSession.h>
 #include "NotificationCenterUser.h"     /* MIG, generated */
 
 NSNotificationName const DockModelDidChangeNotification = @"DockModelDidChangeNotification";
@@ -721,12 +722,18 @@ static BOOL badgeAllowed(NSRunningApplication *app)
     if (tile.application != nil && ![tile.application isTerminated]) {
         /* Windows minimized into it: the last one back. */
         NSMutableArray *windows = _minimizedInApps[@([tile.application processIdentifier])];
+        BOOL restored = NO;
         if ([windows count] > 0) {
+            restored = YES;
             uint32_t windowID = [[windows lastObject] unsignedIntValue];
             [windows removeLastObject];
             SLSSetWindowMinimized(windowID, 0);
         }
-        return [tile.application activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+        /* Reopen, as on the reference: an app with no window on screen
+           shows one (its delegate decides which). A window brought back
+           from the Dock is that window. */
+        return [tile.application activateWithOptions:NSApplicationActivateIgnoringOtherApps |
+            (restored ? 0 : kLSSessionActivateReopen)];
     }
     return [[NSWorkspace sharedWorkspace] openFile:[tile.URL path]];
 }
