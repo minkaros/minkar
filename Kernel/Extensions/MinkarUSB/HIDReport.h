@@ -86,6 +86,31 @@ bool HIDParseKeyboard(const uint8_t *desc, uint32_t len, struct HIDKeyboardLayou
 bool HIDKeyboardToBoot(const struct HIDKeyboardLayout *layout, const uint8_t *report,
     uint32_t len, uint8_t boot[8]);
 
+/*
+ * A consumer control (the keyboard's sound and media keys, HID usage page
+ * 0x0C): the first input report with such usages, as an array of usages
+ * or as one bit per usage. HIDConsumerPressed lists the usages a report
+ * has pressed.
+ */
+#define HID_MAX_CONSUMER_BITS	24
+
+struct HIDConsumerLayout {
+	bool		valid;
+	uint8_t		reportID;	/* 0: the device uses no report IDs */
+	bool		hasArray;
+	uint32_t	arrayBitOffset;
+	uint32_t	arrayBitSize;
+	uint32_t	arrayCount;
+	unsigned	bitCount;
+	uint32_t	bitOffset[HID_MAX_CONSUMER_BITS];
+	uint16_t	bitUsage[HID_MAX_CONSUMER_BITS];
+};
+
+bool HIDParseConsumer(const uint8_t *desc, uint32_t len, struct HIDConsumerLayout *out);
+/* -1: not this layout's report; else how many usages it put in out. */
+int HIDConsumerPressed(const struct HIDConsumerLayout *layout, const uint8_t *report,
+    uint32_t len, uint16_t *out, unsigned max);
+
 /* The field's value in a report (the report ID byte, if any, included). */
 int32_t HIDFieldValue(const struct HIDPointerLayout *layout, const struct HIDField *f,
     const uint8_t *report, uint32_t len);

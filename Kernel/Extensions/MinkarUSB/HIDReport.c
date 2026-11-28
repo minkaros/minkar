@@ -450,3 +450,82 @@ HIDFieldValue(const struct HIDPointerLayout *layout, const struct HIDField *f,
 		v |= ~0U << f->bitSize;
 	return (int32_t)v;
 }
+
+#define PAGE_CONSUMER		0x0C
+
+static void
+visitConsumer(void *ctx, const struct inputItem *it)
+{
+	struct HIDConsumerLayout *c = (struct HIDConsumerLayout *)ctx;
+	const struct globals *g = it->g;
+
+	if (it->flags & INPUT_CONSTANT)
+		return;
+	if (c->valid && c->reportID != g->reportID)
+		return;
+	if (!(it->flags & INPUT_VARIABLE)) {
+		/* An array of consumer usages (the usual: one 16-bit field). */
+		if (g->usagePage != PAGE_CONSUMER || c->hasArray ||
+		    g->reportSize < 8 || g->reportSize > 16 || g->reportCount == 0)
+			return;
+		c->hasArray = true;
+		c->arrayBitOffset = it->bitOffset;
+		c->arrayBitSize = g->reportSize;
+		c->arrayCount = g->reportCount;
+	} else {
+		if (g->reportSize != 1)
+			return;
+		for (uint32_t n = 0; n < g->reportCount; n++) {
+			uint32_t usage = itemUsage(it, n);
+
+			if ((usage >> 16) != PAGE_CONSUMER || c->bitCount == HID_MAX_CONSUMER_BITS)
+				continue;
+			c->bitOffset[c->bitCount] = it->bitOffset + n;
+			c->bitUsage[c->bitCount++] = (uint16_t)(usage & 0xFFFF);
+		}
+	}
+	if (c->hasArray || c->bitCount > 0) {
+		c->valid = true;
+		c->reportID = g->reportID;
+	}
+}
+
+bool
+HIDParseConsumer(const uint8_t *desc, uint32_t len, struct HIDConsumerLayout *out)
+{
+	struct HIDConsumerLayout c;
+
+	zero(out, sizeof(*out));
+	zero(&c, sizeof(c));
+	walkInputs(desc, len, visitConsumer, &c);
+	if (c.valid)
+		*out = c;
+	return c.valid;
+}
+
+int
+HIDConsumerPressed(const struct HIDConsumerLayout *c, const uint8_t *report, uint32_t len,
+    uint16_t *out, unsigned max)
+{
+	uint32_t base = 0;
+	unsigned n = 0;
+
+	if (!c->valid)
+		return -1;
+	if (c->reportID != 0) {
+		if (len < 1 || report[0] != c->reportID)
+			return -1;
+		base = 8;
+	}
+	if (c->hasArray)
+		for (uint32_t k = 0; k < c->arrayCount && n < max; k++) {
+			uint32_t u = reportBits(report, len,
+			    base + c->arrayBitOffset + k * c->arrayBitSize, c->arrayBitSize);
+			if (u != 0)
+				out[n++] = (uint16_t)u;
+		}
+	for (unsigned k = 0; k < c->bitCount && n < max; k++)
+		if (reportBits(report, len, base + c->bitOffset[k], 1))
+			out[n++] = c->bitUsage[k];
+	return (int)n;
+}

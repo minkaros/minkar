@@ -168,9 +168,10 @@ MinkarUSBHIDInterface::start(IOService *provider)
 	}
 	bool keyboard = HIDParseKeyboard(desc, len, &fKeyboardLayout);
 	bool pointer = HIDParsePointer(desc, len, &fPointerLayout);
+	bool consumer = HIDParseConsumer(desc, len, &fConsumer.layout);
 	IOFree(desc, len);
-	if (!keyboard && !pointer) {
-		LOG("interface %u: no keyboard or pointer in its %u-byte report descriptor",
+	if (!keyboard && !pointer && !consumer) {
+		LOG("interface %u: no keyboard, pointer or sound keys in its %u-byte report descriptor",
 		    number, (unsigned)len);
 		fInterface->close(this);
 		return false;
@@ -205,8 +206,9 @@ MinkarUSBHIDInterface::start(IOService *provider)
 		stop(provider);
 		return false;
 	}
-	LOG("interface %u: report protocol,%s%s", number,
-	    fKeyboard ? " keyboard" : "", fPointer ? " pointer" : "");
+	LOG("interface %u: report protocol,%s%s%s", number,
+	    fKeyboard ? " keyboard" : "", fPointer ? " pointer" : "",
+	    fConsumer.layout.valid ? " sound keys" : "");
 	registerService();
 	return true;
 }
@@ -239,6 +241,8 @@ MinkarUSBHIDInterface::handleReport(OSObject *owner, const uint8_t *report, uint
 {
 	MinkarUSBHIDInterface *self = (MinkarUSBHIDInterface *)owner;
 
+	if (MinkarUSBConsumerReport(&self->fConsumer, self->fInterface, report, len))
+		return;
 	if (self->fKeyboard != NULL)
 		self->fKeyboard->feedReport(report, len);
 	if (self->fPointer != NULL)

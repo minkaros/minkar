@@ -47,6 +47,9 @@ MinkarUSBPointer::readLayout()
 	if (!MinkarUSBReadReportDescriptor(fInterface, &desc, &len))
 		return false;
 	bool ok = HIDParsePointer(desc, len, &fLayout);
+	/* Sound keys of a keyboard that sends them through its pointer's
+	   interface (with a report ID of their own). */
+	(void)HIDParseConsumer(desc, len, &fConsumer.layout);
 	IOFree(desc, len);
 	return ok;
 }
@@ -149,6 +152,8 @@ MinkarUSBPointer::processReport(const uint8_t *r, uint32_t len)
 	int32_t wheel = 0;
 
 	clock_get_uptime((uint64_t *)&now);
+	if (!fBootMouse && MinkarUSBConsumerReport(&fConsumer, fInterface, r, len))
+		return;
 	if (fBootMouse) {
 		if (len < 3)
 			return;

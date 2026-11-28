@@ -78,10 +78,128 @@ static const struct { uint8_t usage, adb; } kUsageToADB[] = {
 	{ 0x62, 0x52 }, { 0x63, 0x41 }, { 0x67, 0x51 },
 	/* the ISO key, the menu key, F13..F15 */
 	{ 0x64, 0x0A }, { 0x65, 0x6E }, { 0x68, 0x69 }, { 0x69, 0x6B }, { 0x6A, 0x71 },
+	/* mute, volume up, volume down (keyboards that send them on this page) */
+	{ 0x7F, 0x4A }, { 0x80, 0x48 }, { 0x81, 0x49 },
 	/* modifiers: left control, shift, option, command; then the right ones */
 	{ 0xE0, 0x3B }, { 0xE1, 0x38 }, { 0xE2, 0x3A }, { 0xE3, 0x37 },
 	{ 0xE4, 0x3E }, { 0xE5, 0x3C }, { 0xE6, 0x3D }, { 0xE7, 0x36 },
 };
+
+/* ---- Sound keys from a consumer control ---- */
+
+/* The keyboards started, for the sound keys that come by another
+   interface; the first of the same device is chosen, else any. */
+#define MAX_KEYBOARDS 8
+static MinkarUSBKeyboard *gKeyboards[MAX_KEYBOARDS];
+static IOLock *gKeyboardsLock;
+
+static void
+keyboardStarted(MinkarUSBKeyboard *kb, bool started)
+{
+	if (gKeyboardsLock == NULL) {
+		IOLock *lock = IOLockAlloc();
+		if (!OSCompareAndSwapPtr(NULL, lock, (void * volatile *)&gKeyboardsLock))
+			IOLockFree(lock);
+	}
+	IOLockLock(gKeyboardsLock);
+	for (int i = 0; i < MAX_KEYBOARDS; i++) {
+		if (started && gKeyboards[i] == NULL) {
+			gKeyboards[i] = kb;
+			break;
+		}
+		if (!started && gKeyboards[i] == kb)
+			gKeyboards[i] = NULL;
+	}
+	IOLockUnlock(gKeyboardsLock);
+}
+
+/* Consumer usages (HID page 0x0C) to the keymap's sound keys. */
+static uint8_t
+consumerToADB(uint16_t usage)
+{
+	switch (usage) {
+	case 0xE9: return 0x48;		/* volume up: NX_KEYTYPE_SOUND_UP */
+	case 0xEA: return 0x49;		/* volume down: NX_KEYTYPE_SOUND_DOWN */
+	case 0xE2: return 0x4A;		/* mute: NX_KEYTYPE_MUTE */
+	default: return 0xFF;
+	}
+}
+
+static void
+soundKey(IOUSBInterface *from, uint16_t usage, bool down)
+{
+	uint8_t adb = consumerToADB(usage);
+	MinkarUSBKeyboard *target = NULL;
+
+	if (adb == 0xFF || gKeyboardsLock == NULL)
+		return;
+	IOLockLock(gKeyboardsLock);
+	for (int i = 0; i < MAX_KEYBOARDS; i++) {
+		MinkarUSBKeyboard *kb = gKeyboards[i];
+		if (kb == NULL)
+			continue;
+		if (target == NULL)
+			target = kb;
+		if (from != NULL && kb->interface() != NULL &&
+		    kb->interface()->GetDevice() == from->GetDevice()) {
+			target = kb;
+			break;
+		}
+	}
+	if (target != NULL)
+		target->retain();
+	IOLockUnlock(gKeyboardsLock);
+	if (target != NULL) {
+		target->dispatchSoundKey(adb, down);
+		target->release();
+	}
+}
+
+bool
+MinkarUSBConsumerReport(struct MinkarUSBConsumer *c, IOUSBInterface *from,
+    const uint8_t *report, uint32_t len)
+{
+	uint16_t now[8];
+	int n;
+
+	/* Only a report of its own: without report IDs it could be anyone's. */
+	if (!c->layout.valid || c->layout.reportID == 0)
+		return false;
+	n = HIDConsumerPressed(&c->layout, report, len, now, 8);
+	if (n < 0)
+		return false;
+	/* Ups for the usages that went, downs for those that came. */
+	for (unsigned i = 0; i < c->downCount; i++) {
+		bool still = false;
+		for (int k = 0; k < n; k++)
+			still |= now[k] == c->down[i];
+		if (!still)
+			soundKey(from, c->down[i], false);
+	}
+	for (int k = 0; k < n; k++) {
+		bool was = false;
+		for (unsigned i = 0; i < c->downCount; i++)
+			was |= c->down[i] == now[k];
+		if (!was)
+			soundKey(from, now[k], true);
+	}
+	for (int k = 0; k < n; k++)
+		c->down[k] = now[k];
+	c->downCount = (unsigned)n;
+	return true;
+}
+
+void
+MinkarUSBKeyboard::dispatchSoundKey(uint8_t keyCode, bool down)
+{
+	AbsoluteTime now;
+
+	clock_get_uptime((uint64_t *)&now);
+	dispatchKeyboardEvent(keyCode, down, now);
+	fEvents++;
+	setProperty("MinkarKeyEvents", (unsigned long long)fEvents, 32);
+	setProperty("MinkarLastKeyCode", (unsigned long long)keyCode, 8);
+}
 
 static uint8_t
 usageToADB(uint8_t usage)
@@ -105,6 +223,7 @@ MinkarUSBKeyboard::start(IOService *provider)
 		if (!super::start(provider))
 			return false;
 		setProperty("MinkarKeyEvents", 0ULL, 32);
+		keyboardStarted(this, true);
 		LOG("started (report %u, %s%s)", fLayout.reportID,
 		    fLayout.hasArray ? "key array" : "key bitmap",
 		    fLayout.hasModifiers ? ", modifiers" : "");
@@ -125,6 +244,7 @@ MinkarUSBKeyboard::start(IOService *provider)
 		return false;
 	}
 	setProperty("MinkarKeyEvents", 0ULL, 32);
+	keyboardStarted(this, true);
 	if (!fReader->startReading()) {
 		LOG("cannot start the report thread");
 		return false;
@@ -139,6 +259,7 @@ MinkarUSBKeyboard::start(IOService *provider)
 void
 MinkarUSBKeyboard::stop(IOService *provider)
 {
+	keyboardStarted(this, false);
 	if (fReader != NULL) {
 		fReader->stopReading();
 		OSSafeReleaseNULL(fReader);

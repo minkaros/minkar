@@ -114,6 +114,23 @@ bool MinkarUSBReadReportDescriptor(IOUSBInterface *intf, uint8_t **desc, uint16_
 class MinkarUSBKeyboard;
 class MinkarUSBPointer;
 
+/*
+ * A consumer control's sound keys (volume up, down, mute), from whichever
+ * interface sends them (often the pointer's, with a report ID of its own):
+ * as the keyboard's sound keys, through a MinkarUSBKeyboard (the one of
+ * the same device if there is one), which the keymap makes the system's
+ * sound key events.
+ */
+struct MinkarUSBConsumer {
+	struct HIDConsumerLayout	layout;
+	uint16_t			down[8];
+	unsigned			downCount;
+};
+
+/* True when the report was the consumer control's (and is handled). */
+bool MinkarUSBConsumerReport(struct MinkarUSBConsumer *consumer, IOUSBInterface *from,
+    const uint8_t *report, uint32_t len);
+
 /* A HID interface in report protocol: a keyboard, a pointer, or both. */
 class MinkarUSBHIDInterface : public IOService
 {
@@ -125,6 +142,7 @@ class MinkarUSBHIDInterface : public IOService
 	MinkarUSBPointer *		fPointer;
 	struct HIDKeyboardLayout	fKeyboardLayout;
 	struct HIDPointerLayout		fPointerLayout;
+	struct MinkarUSBConsumer	fConsumer;
 
 	static void handleReport(OSObject *owner, const uint8_t *report, uint32_t len);
 
@@ -163,6 +181,9 @@ public:
 	virtual UInt32 deviceType() APPLE_KEXT_OVERRIDE;
 	virtual UInt32 interfaceID() APPLE_KEXT_OVERRIDE;
 	void feedReport(const uint8_t *report, uint32_t len);
+	/* A sound key from a consumer control: the keymap's key code for it. */
+	void dispatchSoundKey(uint8_t keyCode, bool down);
+	IOUSBInterface *interface() const { return fInterface; }
 };
 
 class MinkarUSBPointer : public IOHIPointing
@@ -174,6 +195,7 @@ class MinkarUSBPointer : public IOHIPointing
 	struct HIDPointerLayout	fLayout;
 	bool			fBootMouse;
 	uint32_t		fEvents;
+	struct MinkarUSBConsumer fConsumer;
 
 	static void handleReport(OSObject *owner, const uint8_t *report, uint32_t len);
 	void processReport(const uint8_t *report, uint32_t len);
