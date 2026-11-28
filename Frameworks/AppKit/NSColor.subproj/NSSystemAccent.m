@@ -152,6 +152,23 @@ BOOL _NSSystemAppearanceIsDark(void) {
     return appearanceDark;
 }
 
+static void applyAppearance(BOOL dark);
+
+/* The system colors in an appearance for a while (a menu with its own,
+   NSMenu's appearance, as it draws); the previous one given back. */
+BOOL _NSAppearancePushDark(BOOL dark) {
+    BOOL was = appearanceDark;
+
+    if (was != dark)
+        applyAppearance(dark);
+    return was;
+}
+
+void _NSAppearancePop(BOOL was) {
+    if (appearanceDark != was)
+        applyAppearance(was);
+}
+
 static BOOL wantsDark(void) {
     if ([globalValue(CFSTR("AppleInterfaceStyleSwitchesAutomatically")) boolValue])
         return nightNow();

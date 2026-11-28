@@ -214,6 +214,23 @@ static void resetHelpMenu(NSMenu *menu) {
     [self setNeedsDisplay:YES];
 }
 
+/* The surface (corners of 6 points) and the arrow under it, as drawRect:
+   draws them; for the shadow drawn behind (NSMenu's callout). */
+-(NSBezierPath *)_calloutOutline {
+    NSRect bounds = [self bounds];
+    NSRect body = NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSWidth(bounds), NSHeight(bounds) - kNSMenuCalloutArrowHeight);
+    NSBezierPath *path = [NSBezierPath bezierPathWithRoundedRect:body xRadius:6 yRadius:6];
+    CGFloat half = kNSMenuCalloutArrowHeight + 1;
+    CGFloat x = MIN(MAX(_calloutTipX, NSMinX(body) + 6 + half), NSMaxX(body) - 6 - half);
+
+    /* Flipped: the arrow goes down, from the body's bottom (its max y). */
+    [path moveToPoint:NSMakePoint(x - half, NSMaxY(body) - 0.5)];
+    [path lineToPoint:NSMakePoint(x, NSMaxY(bounds))];
+    [path lineToPoint:NSMakePoint(x + half, NSMaxY(body) - 0.5)];
+    [path closePath];
+    return path;
+}
+
 -(BOOL)isOpaque {
     return YES;
 }
@@ -729,7 +746,20 @@ static void resetHelpMenu(NSMenu *menu) {
 }
 
 #define NSMENUDEBUG 0
+BOOL _NSAppearancePushDark(BOOL dark);
+void _NSAppearancePop(BOOL was);
+
+/* In the menu's own appearance (NSMenu's appearance), if it has one. */
 -(void)drawRect:(NSRect)rect {
+    NSAppearance *own = [[self menu] effectiveAppearance];
+    BOOL dark = [[own name] rangeOfString:@"Dark"].location != NSNotFound;
+    BOOL was = _NSAppearancePushDark(dark);
+
+    [self _drawRectInAppearance:rect];
+    _NSAppearancePop(was);
+}
+
+-(void)_drawRectInAppearance:(NSRect)rect {
     NSRect bounds = [self bounds];
     NSRect itemArea = boundsToTitleAreaRect(bounds);
     NSArray *items = [self visibleItemArray];

@@ -27,8 +27,14 @@ static NSDictionary *sDimmedMenuTextShadowAttributes = nil;
 /* The menu's text in the appearance's colors now: made again when they
    changed (the appearance switched while the app runs), not only at the
    first use, or a menu stayed black on a dark menu. */
+/* A system color as it is now (a catalog color compares by name only:
+   a menu drawn in another appearance has the same name, another color). */
+static NSColor *resolvedColor(NSColor *color) {
+	return [color respondsToSelector:@selector(color)] ? [(id)color color] : color;
+}
+
 static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
-	if (*cache == nil || ![[*cache objectForKey:NSForegroundColorAttributeName] isEqual:color]) {
+	if (*cache == nil || ![resolvedColor([*cache objectForKey:NSForegroundColorAttributeName]) isEqual:resolvedColor(color)]) {
 		NSFont *font = [NSFont menuFontOfSize:15.0];
 		[*cache release];
 		*cache = [[NSDictionary dictionaryWithObjectsAndKeys:font, NSFontAttributeName,

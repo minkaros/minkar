@@ -17,6 +17,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSFont.h>
 #import <AppKit/NSStringDrawing.h>
+#import <AppKit/NSAppearance.h>
+#import <objc/runtime.h>
+#import <AppKit/NSShadow.h>
+#import <AppKit/NSBezierPath.h>
+#import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSColor.h>
+#import <Foundation/NSAffineTransform.h>
 #import <AppKit/NSAttributedString.h>
 #import "NSMenuWindow.h"
 #import "NSMenuView.h"
@@ -37,6 +44,55 @@ static void postItemNotification(NSMenu *menu, NSString *name, NSUInteger index)
 
    [[NSNotificationCenter defaultCenter] postNotificationName:name object:menu userInfo:info];
 }
+
+extern const CGFloat kNSMenuCalloutArrowHeight;
+
+/* Behind a callout: its shadow, following its outline (the window
+   server's shadow is a rectangle around the whole window). */
+BOOL _NSAppearancePushDark(BOOL dark);
+void _NSAppearancePop(BOOL was);
+
+@interface _NSMenuCalloutShadowView : NSView {
+    NSMenuView *_menuView;
+}
+@end
+
+@implementation _NSMenuCalloutShadowView
+-initWithFrame:(NSRect)frame menuView:(NSMenuView *)menuView {
+    if((self=[super initWithFrame:frame])!=nil)
+        _menuView=menuView;
+    return self;
+}
+
+-(void)drawRect:(NSRect)rect {
+    NSBezierPath     *outline=[_menuView _calloutOutline];
+    NSAffineTransform *place=[NSAffineTransform transform];
+    NSRect            frame=[_menuView frame];
+    NSShadow         *shadow=[[[NSShadow alloc] init] autorelease];
+
+    /* The menu view is flipped: its outline turned over into this view. */
+    [place translateXBy:NSMinX(frame) yBy:NSMaxY(frame)];
+    [place scaleXBy:1 yBy:-1];
+    [outline transformUsingAffineTransform:place];
+    BOOL was=_NSAppearancePushDark([[[[_menuView menu] effectiveAppearance] name] rangeOfString:@"Dark"].location!=NSNotFound);
+    [shadow setShadowColor:[NSColor colorWithCalibratedWhite:0 alpha:0.35]];
+    [shadow setShadowBlurRadius:4];
+    [shadow setShadowOffset:NSMakeSize(0,-1)];
+    [NSGraphicsContext saveGraphicsState];
+    [shadow set];
+    /* In a transparency layer: the shadow is cast as the layer ends. */
+    CGContextRef context=[[NSGraphicsContext currentContext] graphicsPort];
+    CGContextBeginTransparencyLayer(context,NULL);
+    [[NSColor menuBackgroundColor] setFill];
+    [outline fill];
+    CGContextEndTransparencyLayer(context);
+    [NSGraphicsContext restoreGraphicsState];
+    _NSAppearancePop(was);
+}
+@end
+
+/* Room around a callout for its shadow. */
+static const CGFloat kCalloutShadowMargin = 12;
 
 @implementation NSMenu
 
@@ -125,7 +181,7 @@ static void postItemNotification(NSMenu *menu, NSString *name, NSUInteger index)
    point (the top middle of an icon), an arrow from its bottom edge down
    to it, kept on the screen (the arrow still at the point). The menu
    stays open until an item is chosen or it is left; the item, or nil. */
-extern const CGFloat kNSMenuCalloutArrowHeight;
+
 
 -(NSMenuItem *)_popUpAsCalloutPointingTo:(NSPoint)tip event:(NSEvent *)event {
    if([_itemArray count]==0 && [_delegate respondsToSelector:@selector(menuNeedsUpdate:)])
@@ -145,15 +201,26 @@ extern const CGFloat kNSMenuCalloutArrowHeight;
    NSRect visible=[screen frame];
    CGFloat margin=4;
 
+   /* The callout (the menu and its arrow), then its window: as much
+      again all round for the shadow it draws (none from the server). */
    frame.size.height+=kNSMenuCalloutArrowHeight;
    frame.origin.x=floor(tip.x-frame.size.width/2);
    frame.origin.x=MAX(NSMinX(visible)+margin,MIN(frame.origin.x,NSMaxX(visible)-margin-frame.size.width));
    frame.origin.y=tip.y;
    if(NSMaxY(frame)>NSMaxY([screen visibleFrame]))
     frame.origin.y=NSMaxY([screen visibleFrame])-frame.size.height;
-   [menuWindow setFrame:frame display:NO];
-   [menuView setFrame:NSMakeRect(0,0,frame.size.width,frame.size.height)];
+
+   CGFloat m=kCalloutShadowMargin;
+   NSRect  body=NSMakeRect(m,m,frame.size.width,frame.size.height);
+
    [menuView _setCalloutTipX:tip.x-frame.origin.x];
+   [menuWindow setHasShadow:NO];
+   [menuWindow setFrame:NSInsetRect(frame,-m,-m) display:NO];
+   [menuView setFrame:body];
+   _NSMenuCalloutShadowView *shadow=[[_NSMenuCalloutShadowView alloc]
+       initWithFrame:[[menuWindow contentView] bounds] menuView:menuView];
+   [[menuWindow contentView] addSubview:shadow positioned:NSWindowBelow relativeTo:menuView];
+   [shadow release];
    /* Drawn at its new size before it shows (made taller for the arrow). */
    [menuWindow display];
    [menuWindow orderFront:nil];
@@ -686,6 +753,27 @@ extern NSInteger _NSMenuTrackingDepth;
 
 /* The action of items with a submenu: opening it is the menu's. */
 -(void)submenuAction:(id)sender {
+}
+
+@end
+
+static char appearanceKey;
+
+@implementation NSMenu (NSMenuAppearance)
+
+-(NSAppearance *)appearance {
+   return objc_getAssociatedObject(self,&appearanceKey);
+}
+
+-(void)setAppearance:(NSAppearance *)appearance {
+   objc_setAssociatedObject(self,&appearanceKey,appearance,OBJC_ASSOCIATION_RETAIN);
+}
+
+-(NSAppearance *)effectiveAppearance {
+   for(NSMenu *menu=self;menu!=nil;menu=[menu supermenu])
+    if([menu appearance]!=nil)
+     return [menu appearance];
+   return [NSApp effectiveAppearance];
 }
 
 @end

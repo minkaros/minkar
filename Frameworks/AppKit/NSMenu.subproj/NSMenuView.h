@@ -62,6 +62,8 @@
 -initWithMenu:(NSMenu *)menu;
 /* The arrow under a callout, its tip at x (0: none). */
 -(void)_setCalloutTipX:(CGFloat)x;
+/* The callout's outline (its surface and arrow), in the view's coordinates. */
+-(NSBezierPath *)_calloutOutline;
 -(NSArray *)itemArray;
 -(NSArray *)visibleItemArray;
 -(NSSize)sizeForMenuItemImage:(NSMenuItem *)item;

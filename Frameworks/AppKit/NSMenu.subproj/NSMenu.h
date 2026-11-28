@@ -34,6 +34,8 @@ typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
     NSMenuPropertyItemAccessibilityDescription = 1 << 5,
 };
 
+@class NSAppearance;
+
 @interface NSMenu : NSObject <NSCopying> {
     NSMenu *_supermenu;
     NSString *_title;
@@ -111,6 +113,12 @@ typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
 @property BOOL showsStateColumn;
 @property BOOL allowsContextMenuPlugIns;
 @property NSUserInterfaceLayoutDirection userInterfaceLayoutDirection;
+
+/* Its own appearance (NSAppearanceCustomization, API 10.14): nil, its
+   supermenu's, else the app's. A menu drawn in it whatever the system's
+   (the Dock's menus are dark). */
+@property (strong) NSAppearance *appearance;
+@property (readonly, strong) NSAppearance *effectiveAppearance;
 
 @end
 
