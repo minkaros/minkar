@@ -35,7 +35,19 @@ static LSSharedFileListItemRef LoginItemForURL(NSURL *url);
 /* AppKit's callout (the menu centered over a point, its arrow down to it). */
 @interface NSMenu (DockCallout)
 - (NSMenuItem *)_popUpAsCalloutPointingTo:(NSPoint)tip event:(NSEvent *)event;
+- (void)_setBackgroundColor:(NSColor *)color frameColor:(NSColor *)frame;
 @end
+
+/* The name over an icon and the icons' menus: one look. */
+static NSColor *DockLabelFill(void)
+{
+    return [NSColor colorWithGenericGamma22White:0.12 alpha:0.85];
+}
+
+static NSColor *DockLabelEdge(void)
+{
+    return [NSColor colorWithGenericGamma22White:1 alpha:0.28];
+}
 
 static const CGFloat kEdgeGap = 4;          /* between the bar and the edge */
 static const NSTimeInterval kLongPress = 0.6;
@@ -58,6 +70,12 @@ typedef struct {
    a bar about 66 points high). */
 static CGFloat padding(CGFloat tile) { return round(tile * 3 / 16); }
 static CGFloat gapFor(CGFloat tile) { return round(tile / 6); }
+
+/* The room opened among the kept tiles for applications dragged from
+   elsewhere, in slots (a tile and its gap): the bar, and its window, are
+   that much longer meanwhile. At most kMaxGaps places to open it. */
+enum { kMaxGaps = 64 };
+static CGFloat gapSlots;
 static CGFloat indicatorSpace(CGFloat tile) { (void)tile; return 0; }
 static CGFloat separatorSpace(CGFloat tile) { return round(tile / 4); }
 
@@ -150,9 +168,9 @@ static NSUInteger separatorCount(DockModel *model)
     [shape appendBezierPathWithArcFromPoint:NSMakePoint(x0, y1) toPoint:NSMakePoint(x0, y0) radius:r];
     [shape appendBezierPathWithArcFromPoint:NSMakePoint(x0, y0) toPoint:NSMakePoint(x1, y0) radius:r];
     [shape closePath];
-    [[NSColor colorWithGenericGamma22White:0.12 alpha:0.85] setFill];
+    [DockLabelFill() setFill];
     [shape fill];
-    [[NSColor colorWithGenericGamma22White:1 alpha:0.28] setStroke];
+    [DockLabelEdge() setStroke];
     [shape setLineWidth:1];
     [shape stroke];
     NSSize size = [self.text sizeWithAttributes:[DockLabelView attributes]];
@@ -324,6 +342,7 @@ static NSUInteger separatorCount(DockModel *model)
 - (void)pointerInside:(BOOL)inside;
 - (void)restoreMinimizedTile:(DockTile *)tile;
 - (DockLabelWindow *)label;
+- (void)fitLength;
 @end
 
 @implementation DockView {
@@ -347,6 +366,14 @@ static NSUInteger separatorCount(DockModel *model)
     NSImage *_barImage;       /* a short bar, its ends and middle copied to draw it */
     BOOL _barDark;            /* the appearance it was drawn in */
     DockOrientation _barOrientation;
+    /* Applications dragged from elsewhere: the room opened for them, as
+       a part of a slot before each kept tile (and after the last), going
+       towards 1 at _gapIndex and 0 elsewhere. */
+    NSInteger _gapIndex;
+    CGFloat _gapOpen[kMaxGaps];
+    NSTimer *_gapTimer;
+    CFAbsoluteTime _gapTick;
+    BOOL _withoutGaps;        /* laid out as if no room were open */
 }
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -355,6 +382,7 @@ static NSUInteger separatorCount(DockModel *model)
         _pressed = -1;
         _dropTile = -1;
         _labelled = -1;
+        _gapIndex = -1;
         [self registerForDraggedTypes:@[ NSFilenamesPboardType, NSPasteboardTypeFileURL ]];
         _pointerMain = NAN;
         _drawnMain = NAN;
@@ -483,6 +511,7 @@ static NSUInteger separatorCount(DockModel *model)
     CGFloat length = 2 * padding(tile) + count * tile + (count ? count - 1 : 0) * gapFor(tile);
 
     length += separatorCount(model) * separatorSpace(tile);
+    length += gapSlots * (tile + gapFor(tile));
     return MAX(length, 2 * padding(tile) + tile);
 }
 
@@ -542,6 +571,7 @@ static CGFloat bounceRoom;
     x = baseStart + padding(tile);
     total = 0;
     for (NSUInteger i = 0; i < count; i++) {
+        x += [self gapBefore:i] * (tile + gap);
         if (separatorBefore(model, i))
             x += sep;
         sizes[i] = [self sizeOfTileAtIndex:i baseCenter:x + tile / 2];
@@ -550,12 +580,15 @@ static CGFloat bounceRoom;
     }
     total += 2 * padding(tile) + (count ? count - 1 : 0) * gap;
     total += separatorCount(model) * sep;
+    for (NSUInteger i = 0; i <= count; i++)
+        total += [self gapBefore:i] * (tile + gap);
     total = MAX(total, 2 * padding(tile) + tile);
 
     *barLength = total;
     *barStart = round(([self mainLength] - total) / 2);
     x = *barStart + padding(tile);
     for (NSUInteger i = 0; i < count; i++) {
+        x += [self gapBefore:i] * (tile + gap);
         if (separatorBefore(model, i))
             x += sep;
         mains[i] = x;
@@ -830,7 +863,11 @@ static void drawBadge(NSString *label, NSRect icon)
         case DockOrientationLeft: rect.size.width = MAX(NSWidth(rect), large); break;
         case DockOrientationRight: rect.origin.x = NSMaxX(rect) - MAX(NSWidth(rect), large);
                                    rect.size.width = MAX(NSWidth(rect), large); break;
-        default: rect.size.height = MAX(NSHeight(rect), large); break;
+        default:
+            /* Its arrow too stays above the Dock's window (7 points under
+               the name: its top is a little above the largest tile). */
+            rect.size.height = MAX(MAX(NSHeight(rect), large), NSMaxY([self bounds]) - 7 - NSMinY(rect));
+            break;
         }
     }
     NSRect onScreen = rect;
@@ -1059,6 +1096,86 @@ static void drawBadge(NSString *label, NSRect icon)
     [self setNeedsDisplay:YES];
 }
 
+
+/* -- Room opened for applications dragged from elsewhere -- */
+
+static const CFTimeInterval kGapTime = 0.18;    /* to open or close a slot */
+
+- (CGFloat)gapBefore:(NSUInteger)i
+{
+    return _withoutGaps || i >= kMaxGaps ? 0 : _gapOpen[i];
+}
+
+/* Where applications dropped at the point would go among the kept tiles,
+   from the tiles' places with no room open (so the room opening does not
+   move it); -1 past the kept part (the running apps, the Trash). */
+- (NSInteger)gapIndexAtPoint:(NSPoint)p
+{
+    DockModel *model = _model;
+    NSUInteger count = [model.tiles count], kept = MIN(model.firstRunningIndex, (NSUInteger)kMaxGaps - 1);
+    CGFloat mains[count + 1], sizes[count + 1], start, length;
+    CGFloat main = [self mainOfPoint:p];
+    NSInteger index = 0;
+
+    _withoutGaps = YES;
+    [self layoutMains:mains sizes:sizes count:count barStart:&start barLength:&length];
+    _withoutGaps = NO;
+    if (kept < count && main > mains[kept] - (separatorBefore(model, kept) ? separatorSpace(model.tileSize) / 2 : 0))
+        return -1;
+    for (NSUInteger i = 0; i < kept; i++)
+        if (main > mains[i] + sizes[i] / 2)
+            index = (NSInteger)i + 1;
+    return index;
+}
+
+/* Opens the room at index (closing it elsewhere), or closes it (-1);
+   animated, the window as long as the bar meanwhile. */
+- (void)openGapAt:(NSInteger)index animated:(BOOL)animated
+{
+    _gapIndex = index;
+    if (!animated) {
+        [_gapTimer invalidate];
+        _gapTimer = nil;
+        for (NSUInteger i = 0; i < kMaxGaps; i++)
+            _gapOpen[i] = (NSInteger)i == index ? 1 : 0;
+        gapSlots = index >= 0 ? 1 : 0;
+        return;
+    }
+    if (_gapTimer != nil)
+        return;
+    _gapTick = CFAbsoluteTimeGetCurrent();
+    _gapTimer = [NSTimer timerWithTimeInterval:1.0 / 60 target:self selector:@selector(gapTick:)
+                                      userInfo:nil repeats:YES];
+    /* While the pointer drags: the drag runs the loop in its own mode. */
+    [[NSRunLoop currentRunLoop] addTimer:_gapTimer forMode:NSRunLoopCommonModes];
+    [self gapTick:_gapTimer];
+}
+
+- (void)gapTick:(NSTimer *)timer
+{
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    CGFloat step = (CGFloat)((now - _gapTick) / kGapTime), total = 0;
+    BOOL moving = NO;
+
+    _gapTick = now;
+    for (NSUInteger i = 0; i < kMaxGaps; i++) {
+        CGFloat target = (NSInteger)i == _gapIndex ? 1 : 0;
+        if (_gapOpen[i] < target)
+            _gapOpen[i] = MIN(_gapOpen[i] + step, target);
+        else if (_gapOpen[i] > target)
+            _gapOpen[i] = MAX(_gapOpen[i] - step, target);
+        moving |= _gapOpen[i] != target;
+        total += _gapOpen[i];
+    }
+    gapSlots = total;
+    [self.dockWindow fitLength];
+    [self setNeedsDisplay:YES];
+    if (!moving) {
+        [_gapTimer invalidate];
+        _gapTimer = nil;
+    }
+}
+
 /* -- Files dragged onto the Dock (from Files or another app) -- */
 
 static NSArray<NSURL *> *DraggedFileURLs(id<NSDraggingInfo> info)
@@ -1089,9 +1206,19 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
     NSArray<NSURL *> *urls = DraggedFileURLs(info);
     NSInteger index = [self tileIndexAtPoint:[self convertPoint:[info draggingLocation] fromView:nil]];
     NSDragOperation operation = NSDragOperationNone;
-    NSInteger tile = -1;
+    NSInteger tile = -1, gap = -1;
 
-    if ([urls count] > 0 && index >= 0) {
+    /* Applications: room opens among the kept tiles where they would go,
+       the tiles after it moving aside (as the reference's Dock). */
+    if (AllApplications(urls)) {
+        gap = [self gapIndexAtPoint:[self convertPoint:[info draggingLocation] fromView:nil]];
+        if (gap >= 0)
+            operation = NSDragOperationGeneric;
+        else if (index >= 0 && model.tiles[(NSUInteger)index].kind == DockTileKindTrash) {
+            operation = NSDragOperationMove | NSDragOperationDelete;
+            tile = index;
+        }
+    } else if ([urls count] > 0 && index >= 0) {
         DockTile *t = model.tiles[(NSUInteger)index];
         if (t.kind == DockTileKindTrash) {
             operation = NSDragOperationMove | NSDragOperationDelete;
@@ -1099,10 +1226,10 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
         } else if (t.kind != DockTileKindMinimizedWindow && !AllApplications(urls)) {
             operation = NSDragOperationGeneric;
             tile = index;
-        } else if (AllApplications(urls) && (NSUInteger)index < model.firstRunningIndex)
-            operation = NSDragOperationGeneric;
-    } else if (AllApplications(urls))
-        operation = NSDragOperationGeneric;     /* onto the bar */
+        }
+    }
+    if (gap != _gapIndex)
+        [self openGapAt:gap animated:YES];
     if (tile != _dropTile) {
         _dropTile = tile;
         [self setNeedsDisplay:YES];
@@ -1122,6 +1249,7 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
 
 - (void)draggingExited:(id<NSDraggingInfo>)info
 {
+    [self openGapAt:-1 animated:YES];
     _dropTile = -1;
     [self setNeedsDisplay:YES];
 }
@@ -1132,7 +1260,11 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
     NSArray<NSURL *> *urls = DraggedFileURLs(info);
     NSInteger index = [self tileIndexAtPoint:[self convertPoint:[info draggingLocation] fromView:nil]];
     NSDragOperation operation = [self dropOperationFor:info];
+    NSInteger gap = _gapIndex;
 
+    /* The room closes at once: the tiles kept take its place. */
+    [self openGapAt:-1 animated:NO];
+    [self.dockWindow fitLength];
     _dropTile = -1;
     [self setNeedsDisplay:YES];
     if (operation == NSDragOperationNone)
@@ -1155,8 +1287,8 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
         return [[NSWorkspace sharedWorkspace] openURLs:urls withApplicationAtURL:t.URL
                                                options:NSWorkspaceLaunchDefault configuration:@{} error:NULL] != nil;
     }
-    /* Applications: kept, where they were dropped among the kept ones. */
-    NSUInteger at = index >= 0 ? (NSUInteger)index : model.firstRunningIndex;
+    /* Applications: kept, where the room was opened among the kept ones. */
+    NSUInteger at = gap >= 0 ? (NSUInteger)gap : model.firstRunningIndex;
     for (NSURL *u in urls) {
         DockTile *existing = nil;
         for (DockTile *k in model.tiles)
@@ -1165,6 +1297,7 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
         if (existing == nil)
             existing = [model tileForApplicationURL:u];
         [model keepTile:existing atIndex:MIN(at, model.firstRunningIndex)];
+        at++;
     }
     os_log_info(OS_LOG_DEFAULT, "drop of %lu application(s) kept", (unsigned long)[urls count]);
     return YES;
@@ -1237,6 +1370,9 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
     /* Dark whatever the system's appearance, as the name over an icon
        (the maintainer's choice); its submenus too. */
     [menu setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
+    /* And the name's colors (the maintainer's choice, 28 Nov 2026). */
+    if ([menu respondsToSelector:@selector(_setBackgroundColor:frameColor:)])
+        [menu _setBackgroundColor:DockLabelFill() frameColor:DockLabelEdge()];
     if ([self orientation] == DockOrientationBottom && index < [self.model.tiles count] &&
         [menu respondsToSelector:@selector(_popUpAsCalloutPointingTo:event:)]) {
         NSRect icon = [self rectForTileAtIndex:index];
@@ -2184,6 +2320,17 @@ static NSRect ScreenFrameOfServerWindow(const SLSWindowInfo *info)
     } else {
         [_trigger orderOut:nil];
     }
+}
+
+/* Only its length, to the bar's (room opening for a drop): the part of
+   the screen it keeps stays as it is until the tiles change. */
+- (void)fitLength
+{
+    NSRect frame = [self frameShown:_shown];
+
+    if (!NSEqualRects(frame, [self frame]))
+        [self setFrame:frame display:YES];
+    [_view setNeedsDisplay:YES];
 }
 
 - (void)modelChanged:(NSNotification *)note
