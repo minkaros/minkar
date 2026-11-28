@@ -265,6 +265,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    if(movement==NSReturnTextMovement || [[self selectedCell] sendsActionOnEndEditing])
     [self sendAction:[self action] to:[self target]];
 
+   /* Return keeps the field in editing, its text selected, as on the
+      reference: typing again replaces the value. */
+   if(movement==NSReturnTextMovement && _currentEditor==nil && [[self window] firstResponder]==self)
+    [self selectText:nil];
+
    if(movement==NSTabTextMovement)
     [[self window] selectKeyViewFollowingView:self];
     
@@ -286,6 +291,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     if ([[self window] firstResponder] != self) {
         // This will create our editor if needed
         [[self window] makeFirstResponder:self];
+    } else if (_currentEditor == nil) {
+        /* First responder still, its editing ended (Return sent its
+           action): the click edits it again. */
+        [self selectText:nil];
     }
     
     NSPoint point=[self convertPoint:[event locationInWindow] fromView:nil];
