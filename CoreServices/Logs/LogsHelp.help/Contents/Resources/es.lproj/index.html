@@ -6,26 +6,35 @@
 <body>
 <h1>Ayuda de Registros</h1>
 <p>Registros muestra los mensajes que los programas escriben con
-<code>os_log</code>, y los informes de cuelgues y archivos de registro del
-ordenador.</p>
+<code>os_log</code>, y los informes y archivos de registro del ordenador.</p>
 <h2 id="messages">Mensajes</h2>
-<p>Registros muestra los mensajes de la última hora y después cada mensaje
-nuevo según llega. Haz clic en <b>Pausa</b> para que la lista no se mueva
-mientras lees.</p>
+<p>Selecciona el ordenador en la barra lateral y haz clic en <b>Empezar</b>:
+Registros muestra cada mensaje nuevo según llega. Transmitir los mensajes
+le cuesta rendimiento al sistema, así que no se lee nada hasta que empiezas.</p>
 <ul>
-<li>El menú de nivel elige qué mensajes: <b>Predeterminado</b>,
-<b>Información</b> y <b>Depuración</b> muestran cada vez más;
-<b>Errores y fallos</b>, solo esos.</li>
-<li>Escribe un nombre en <b>Proceso</b> o <b>Subsistema</b> para ver solo los
-suyos, y palabras en el campo de búsqueda para encontrar un mensaje.</li>
-<li>Selecciona un mensaje para leerlo entero debajo de la lista.</li>
+<li><b>Pausa</b> detiene la lista mientras lees; <b>Ahora</b> vuelve al
+mensaje más reciente; <b>Borrar</b> vacía la lista.</li>
+<li><b>Recargar</b> vuelve a leer los mensajes de la última hora y sigue
+transmitiendo.</li>
+<li><b>Todos los mensajes</b> y <b>Errores y fallos</b> eligen qué muestra la
+lista. Los errores llevan un punto amarillo; los fallos, uno rojo.</li>
+<li>Escribe palabras en el campo de búsqueda para encontrar mensajes por su
+texto, proceso, subsistema o categoría; escribe <code>process:</code>,
+<code>subsystem:</code> o <code>category:</code> antes de una palabra para
+buscar solo ahí.</li>
+<li><b>Acción &rarr; Incluir mensajes de información</b> e <b>Incluir mensajes
+de depuración</b> leen más mensajes.</li>
+<li>Haz clic en <b>Info</b> para leer entero el mensaje seleccionado debajo de
+la lista.</li>
 </ul>
 <p>Ves los mensajes de tus programas; un administrador ve todos.</p>
-<h2 id="files">Informes de cuelgues y archivos de registro</h2>
+<h2 id="files">Informes</h2>
 <p><b>Informes de cuelgues</b> lista los informes que se escriben cuando un
-programa se detiene inesperadamente; <b>Archivos de registro</b>, los del
-sistema en /var/log y /Library/Logs; <b>Mis registros</b>, los tuyos.
-Selecciona uno para leerlo; elige <b>Archivo &rarr; Mostrar en Archivos</b>
-para verlo en su carpeta.</p>
+programa se detiene inesperadamente; <b>Informes de bloqueos</b>, los de
+programas que dejaron de responder; <b>Informes de registro</b>, los archivos
+de registro de /var/log, /Library/Logs y los tuyos; <b>Informes de
+diagnóstico</b>, todos los informes; <b>system.log</b>, el registro del
+sistema. Selecciona uno para leerlo; elige <b>Archivo &rarr; Mostrar en
+Archivos</b> para verlo en su carpeta.</p>
 </body>
 </html>

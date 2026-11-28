@@ -26,32 +26,48 @@
 
 /* The sources */
 "Messages" = "Mensajes";
+"Devices" = "Dispositivos";
+"This Computer" = "Este ordenador";
+"Reports" = "Informes";
 "Crash Reports" = "Informes de cuelgues";
-"Log Files" = "Archivos de registro";
-"My Logs" = "Mis registros";
+"Spin Reports" = "Informes de bloqueos";
+"Log Reports" = "Informes de registro";
+"Diagnostic Reports" = "Informes de diagnóstico";
 
 /* The messages */
+"Action" = "Acción";
+"Start" = "Empezar";
+"Start Streaming" = "Empezar a transmitir";
+"Start streaming" = "Empezar a transmitir";
 "Pause" = "Pausa";
 "Resume" = "Reanudar";
-"Default" = "Predeterminado";
-"Info" = "Información";
-"Debug" = "Depuración";
+"Now" = "Ahora";
+"Reload" = "Recargar";
+"Info" = "Info";
+"Show Info" = "Mostrar información";
+"Include Info Messages" = "Incluir mensajes de información";
+"Include Debug Messages" = "Incluir mensajes de depuración";
+"All Messages" = "Todos los mensajes";
 "Errors and Faults" = "Errores y fallos";
+"No Messages" = "Sin mensajes";
+"Streaming log messages affects the system's performance." = "Transmitir los mensajes de registro afecta al rendimiento del sistema.";
+"Search" = "Buscar";
 "Process" = "Proceso";
 "Subsystem" = "Subsistema";
-"Search Messages" = "Buscar en los mensajes";
+"Category" = "Categoría";
 "Time" = "Hora";
 "Type" = "Tipo";
-"PID" = "PID";
-"Category" = "Categoría";
 "Message" = "Mensaje";
-"%lu of %lu messages%@" = "%lu de %lu mensajes%@";
+"1 message" = "1 mensaje";
+"%lu messages" = "%lu mensajes";
 " — paused" = " — en pausa";
 
-/* The files */
+/* The reports */
 "Name" = "Nombre";
 "Date Modified" = "Fecha de modificación";
 "Size" = "Tamaño";
 "Folder" = "Carpeta";
-"There are no files here." = "No hay archivos aquí.";
+"1 report" = "1 informe";
+"%lu reports" = "%lu informes";
+"There are no reports here." = "No hay informes aquí.";
 "This file could not be read." = "No se ha podido leer este archivo.";

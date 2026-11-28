@@ -3,8 +3,9 @@
  * Copyright (c) 2026 The Minkar contributors
  * Part of Minkar.
  *
- * The app's menus (the template's, with View: the sources, Pause, Clear
- * and Show in Files) and its one window.
+ * The app's menus (the template's, with View: the tabs, Info and the
+ * sources; Action: streaming and what is read; Clear and Show in Files)
+ * and its one window.
  */
 
 #import "LGAppDelegate.h"
@@ -60,16 +61,29 @@ static NSMenu *submenu(NSMenu *parent, NSString *title)
     [item(edit, NSLocalizedString(@"Clear", nil), @selector(clear:), @"k", cmd) setTarget:wc];
 
     NSMenu *view = submenu(main, NSLocalizedString(@"View", nil));
+    [item(view, NSLocalizedString(@"All Messages", nil), @selector(showAllMessages:), nil, 0) setTarget:wc];
+    [item(view, NSLocalizedString(@"Errors and Faults", nil), @selector(showErrorsAndFaults:), nil, 0) setTarget:wc];
+    [view addItem:[NSMenuItem separatorItem]];
+    [item(view, NSLocalizedString(@"Show Info", nil), @selector(toggleInfo:), @"i", cmd) setTarget:wc];
+    [view addItem:[NSMenuItem separatorItem]];
     NSArray *sources = @[ NSLocalizedString(@"Messages", nil), NSLocalizedString(@"Crash Reports", nil),
-        NSLocalizedString(@"Log Files", nil), NSLocalizedString(@"My Logs", nil) ];
-    for (NSInteger i = 0; i < 4; i++) {
+        NSLocalizedString(@"Spin Reports", nil), NSLocalizedString(@"Log Reports", nil),
+        NSLocalizedString(@"Diagnostic Reports", nil), @"system.log" ];
+    for (NSInteger i = 0; i < (NSInteger)[sources count]; i++) {
         NSMenuItem *source = item(view, sources[i], @selector(chooseSource:),
             [NSString stringWithFormat:@"%ld", (long)i + 1], cmd);
         [source setTag:i];
         [source setTarget:self];
     }
-    [view addItem:[NSMenuItem separatorItem]];
-    [item(view, NSLocalizedString(@"Pause", nil), @selector(togglePause:), @"p", opt) setTarget:wc];
+
+    /* Action, as the reference's: streaming, what is read, the list. */
+    NSMenu *action = submenu(main, NSLocalizedString(@"Action", nil));
+    [item(action, NSLocalizedString(@"Start Streaming", nil), @selector(startStreaming:), @"p", opt) setTarget:wc];
+    [item(action, NSLocalizedString(@"Now", nil), @selector(showNow:), nil, 0) setTarget:wc];
+    [item(action, NSLocalizedString(@"Reload", nil), @selector(reload:), @"r", opt) setTarget:wc];
+    [action addItem:[NSMenuItem separatorItem]];
+    [item(action, NSLocalizedString(@"Include Info Messages", nil), @selector(toggleIncludeInfo:), nil, 0) setTarget:wc];
+    [item(action, NSLocalizedString(@"Include Debug Messages", nil), @selector(toggleIncludeDebug:), nil, 0) setTarget:wc];
 
     NSMenu *window = submenu(main, NSLocalizedString(@"Window", nil));
     item(window, NSLocalizedString(@"Minimize", nil), @selector(performMiniaturize:), @"m", cmd);

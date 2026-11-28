@@ -3,9 +3,9 @@
  * Copyright (c) 2026 The Minkar contributors
  * Part of Minkar.
  *
- * os_log's messages for Logs, read from the log command: the last hour
- * (log show), then as they come (log stream), one JSON object a line
- * (--style ndjson). logd decides who sees what: a user their own, root
+ * os_log's messages for Logs, read from the log command: as they come
+ * (log stream), or the last hour first (log show) when reloaded; one JSON
+ * object a line (--style ndjson). logd decides who sees what: a user their own, root
  * all of them.
  */
 
@@ -35,6 +35,8 @@ typedef NS_ENUM(NSInteger, LGLevel) {
 @property (readonly, getter=isStreaming) BOOL streaming;
 /* The last hour, then the stream, at this level (info and debug too). */
 - (void)startAtLevel:(LGLevel)level;
+/* Only what comes from now on (as the reference's Start). */
+- (void)streamAtLevel:(LGLevel)level;
 - (void)pause;
 - (void)resume;
 - (void)stop;

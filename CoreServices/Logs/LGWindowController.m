@@ -7,35 +7,165 @@
 #import "LGWindowController.h"
 
 #define MAX_MESSAGES 50000
-#define SIDEBAR 190
+#define SIDEBAR 200
+#define BAR 56          /* the bar at the top: name, count, buttons, search */
+#define TABS 30         /* the messages' tabs under it */
+#define DETAIL 150      /* the selected message in full, with Info */
 
-static NSArray *sourceNames(void)
+/* ---- The sidebar: headings and items ---- */
+
+typedef struct {
+    NSString *title;    /* English; localized as shown */
+    NSInteger source;   /* an LGSource, or -1 for a heading */
+} LGSidebarRow;
+
+static NSString *deviceName(void)
 {
-    return @[ NSLocalizedString(@"Messages", nil), NSLocalizedString(@"Crash Reports", nil),
-        NSLocalizedString(@"Log Files", nil), NSLocalizedString(@"My Logs", nil) ];
+    NSString *name = [[NSHost currentHost] localizedName];
+
+    if ([name length] == 0)
+        name = [[NSProcessInfo processInfo] hostName];
+    return [name length] ? name : NSLocalizedString(@"This Computer", nil);
+}
+
+static NSArray<NSArray *> *sidebarRows(void)
+{
+    return @[ @[ NSLocalizedString(@"Devices", nil), @(-1) ],
+              @[ deviceName(), @(LGSourceMessages) ],
+              @[ NSLocalizedString(@"Reports", nil), @(-1) ],
+              @[ NSLocalizedString(@"Crash Reports", nil), @(LGSourceCrashReports) ],
+              @[ NSLocalizedString(@"Spin Reports", nil), @(LGSourceSpinReports) ],
+              @[ NSLocalizedString(@"Log Reports", nil), @(LGSourceLogReports) ],
+              @[ NSLocalizedString(@"Diagnostic Reports", nil), @(LGSourceDiagnosticReports) ],
+              @[ @"system.log", @(LGSourceSystemLog) ] ];
+}
+
+static NSArray *diagnosticFolders(void)
+{
+    return @[ @"/Library/Logs/DiagnosticReports",
+              [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/DiagnosticReports"] ];
 }
 
 static NSArray *sourceFolders(LGSource source)
 {
-    NSString *home = NSHomeDirectory();
-
     switch (source) {
     case LGSourceCrashReports:
-        return @[ @"/Library/Logs/DiagnosticReports", [home stringByAppendingPathComponent:@"Library/Logs/DiagnosticReports"] ];
-    case LGSourceSystemLogs:
-        return @[ @"/var/log", @"/Library/Logs" ];
-    case LGSourceUserLogs:
-        return @[ [home stringByAppendingPathComponent:@"Library/Logs"] ];
+    case LGSourceSpinReports:
+    case LGSourceDiagnosticReports:
+        return diagnosticFolders();
+    case LGSourceLogReports:
+        return @[ @"/var/log", @"/Library/Logs", [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs"] ];
     default:
         return @[];
     }
 }
 
-static NSTextField *field(NSString *placeholder, NSRect frame)
+/* A file a source lists: crash reports (.crash, .ips that are not spins),
+   spin and hang reports, or any file. */
+static BOOL sourceTakes(LGSource source, NSString *name)
+{
+    NSString *ext = [[name pathExtension] lowercaseString];
+    BOOL spin = [ext isEqual:@"spin"] || [ext isEqual:@"hang"] ||
+                [name rangeOfString:@".spin" options:NSCaseInsensitiveSearch].location != NSNotFound ||
+                [name rangeOfString:@".hang" options:NSCaseInsensitiveSearch].location != NSNotFound;
+
+    switch (source) {
+    case LGSourceCrashReports:
+        return !spin && ([ext isEqual:@"crash"] || [ext isEqual:@"ips"]);
+    case LGSourceSpinReports:
+        return spin;
+    default:
+        return YES;
+    }
+}
+
+/* ---- The bar's symbols: drawn here, black on clear (templates) ---- */
+
+typedef NS_ENUM(NSInteger, LGSymbol) {
+    LGSymbolStart, LGSymbolPause, LGSymbolNow, LGSymbolClear, LGSymbolReload, LGSymbolInfo,
+};
+
+static NSImage *symbol(LGSymbol which)
+{
+    NSImage *image = [NSImage imageWithSize:NSMakeSize(16, 16) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        NSBezierPath *ring = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(1.2, 1.2, 13.6, 13.6)];
+        NSBezierPath *p = [NSBezierPath bezierPath];
+
+        [[NSColor blackColor] set];
+        [ring setLineWidth:1.3];
+        switch (which) {
+        case LGSymbolStart:
+            [ring stroke];
+            [p moveToPoint:NSMakePoint(6.3, 4.8)];
+            [p lineToPoint:NSMakePoint(11.4, 8)];
+            [p lineToPoint:NSMakePoint(6.3, 11.2)];
+            [p closePath];
+            [p fill];
+            break;
+        case LGSymbolPause:
+            [ring stroke];
+            [[NSBezierPath bezierPathWithRect:NSMakeRect(5.6, 5, 1.8, 6)] fill];
+            [[NSBezierPath bezierPathWithRect:NSMakeRect(8.6, 5, 1.8, 6)] fill];
+            break;
+        case LGSymbolNow:
+            /* A clock at the present: its hands. */
+            [ring stroke];
+            [p moveToPoint:NSMakePoint(8, 8)];
+            [p lineToPoint:NSMakePoint(8, 12)];
+            [p moveToPoint:NSMakePoint(8, 8)];
+            [p lineToPoint:NSMakePoint(10.8, 6.4)];
+            [p setLineWidth:1.4];
+            [p setLineCapStyle:NSRoundLineCapStyle];
+            [p stroke];
+            break;
+        case LGSymbolClear:
+            [ring stroke];
+            [p moveToPoint:NSMakePoint(5.6, 5.6)];
+            [p lineToPoint:NSMakePoint(10.4, 10.4)];
+            [p moveToPoint:NSMakePoint(5.6, 10.4)];
+            [p lineToPoint:NSMakePoint(10.4, 5.6)];
+            [p setLineWidth:1.4];
+            [p setLineCapStyle:NSRoundLineCapStyle];
+            [p stroke];
+            break;
+        case LGSymbolReload: {
+            /* Most of a circle, its arrowhead at the open end. */
+            [p appendBezierPathWithArcWithCenter:NSMakePoint(8, 8) radius:5.4 startAngle:60 endAngle:350];
+            [p setLineWidth:1.4];
+            [p setLineCapStyle:NSRoundLineCapStyle];
+            [p stroke];
+            NSBezierPath *head = [NSBezierPath bezierPath];
+            [head moveToPoint:NSMakePoint(10.1, 14.4)];
+            [head lineToPoint:NSMakePoint(11.6, 10.6)];
+            [head lineToPoint:NSMakePoint(7.6, 10.7)];
+            [head closePath];
+            [head fill];
+            break;
+        }
+        case LGSymbolInfo:
+            [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(1, 1, 14, 14)] fill];
+            [[NSGraphicsContext currentContext] setCompositingOperation:NSCompositingOperationDestinationOut];
+            [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(7, 10.4, 2, 2)] fill];
+            [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(7.1, 3.6, 1.8, 5.6) xRadius:0.6 yRadius:0.6] fill];
+            break;
+        }
+        return YES;
+    }];
+    [image setTemplate:YES];
+    return image;
+}
+
+static NSTextField *label(NSString *text, NSRect frame, NSFont *font, NSColor *color)
 {
     NSTextField *f = [[NSTextField alloc] initWithFrame:frame];
 
-    [[f cell] setPlaceholderString:placeholder];
+    [f setStringValue:text];
+    [f setBezeled:NO];
+    [f setDrawsBackground:NO];
+    [f setEditable:NO];
+    [f setSelectable:NO];
+    [f setFont:font];
+    [f setTextColor:color];
     return f;
 }
 
@@ -47,30 +177,65 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
     [text setEditable:NO];
     [text setSelectable:YES];
     [text setFont:[NSFont userFixedPitchFontOfSize:12]];
+    [text setTextContainerInset:NSMakeSize(6, 6)];
     [text setAutoresizingMask:NSViewWidthSizable];
     [scroll setDocumentView:text];
     [scroll setHasVerticalScroller:YES];
+    [scroll setBorderType:NSNoBorder];
     *scrollOut = scroll;
     return text;
 }
 
+/* A thin line across (between the bar, the tabs and the list). */
+@interface LGRule : NSView
+@end
+
+@implementation LGRule
+- (void)drawRect:(NSRect)dirty
+{
+    [[NSColor separatorColor] set];
+    NSRectFill([self bounds]);
+}
+@end
+
+/* The sidebar's background: the window's, a shade darker, its edge a line. */
+static NSColor *LGSidebarColor(void)
+{
+    return [[NSColor windowBackgroundColor] blendedColorWithFraction:0.04 ofColor:[NSColor blackColor]];
+}
+
+@interface LGSidebarBackground : NSView
+@end
+
+@implementation LGSidebarBackground
+- (void)drawRect:(NSRect)dirty
+{
+    [LGSidebarColor() set];
+    NSRectFill(dirty);
+    [[NSColor separatorColor] set];
+    NSRectFill(NSMakeRect(NSMaxX([self bounds]) - 1, 0, 1, NSHeight([self bounds])));
+}
+@end
+
 @implementation LGWindowController {
     NSTableView *_sidebar, *_table, *_fileTable;
-    NSView *_messagesView, *_filesView;
-    NSPopUpButton *_levelPopUp;
-    NSButton *_pauseButton;
-    NSTextField *_processField, *_subsystemField, *_countLabel;
+    NSView *_messagesView, *_filesView, *_placeholder, *_tabs;
+    NSScrollView *_tableScroll, *_detailScroll;
+    NSTextField *_title, *_countLabel;
+    NSButton *_startButton, *_nowButton, *_clearButton, *_reloadButton, *_infoButton;
+    NSSegmentedControl *_tabControl;
     NSSearchField *_searchField;
     NSTextView *_detail, *_fileText;
     NSMutableArray<LGMessage *> *_all;
     NSArray<LGMessage *> *_visible;
     NSArray<NSString *> *_files;
-    BOOL _paused;
+    NSArray<NSArray *> *_rows;
+    BOOL _started, _paused, _showInfo, _errorsOnly;
 }
 
 - (instancetype)init
 {
-    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 980, 620)
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 620)
         styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask
         backing:NSBackingStoreBuffered defer:NO];
 
@@ -81,6 +246,7 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
     _all = [NSMutableArray array];
     _visible = @[];
     _files = @[];
+    _rows = sidebarRows();
     _processFilter = _subsystemFilter = _searchString = @"";
     _reader = [LGLogReader new];
     __weak LGWindowController *weakSelf = self;
@@ -88,8 +254,9 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
         [weakSelf addMessages:messages];
     };
     [self makeViews];
+    /* Nothing is read until Start: streaming costs the system (as the
+       reference says too). */
     [self setSource:LGSourceMessages];
-    [_reader startAtLevel:LGLevelDefault];
     return self;
 }
 
@@ -112,9 +279,26 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
     [table setDelegate:self];
     [scroll setDocumentView:table];
     [scroll setHasVerticalScroller:YES];
+    [scroll setBorderType:NSNoBorder];
     [scroll setAutoresizingMask:mask];
     [parent addSubview:scroll];
     return table;
+}
+
+/* A bar button: its symbol over its name, no border. */
+- (NSButton *)barButton:(LGSymbol)which title:(NSString *)title action:(SEL)action x:(CGFloat)x top:(CGFloat)top
+{
+    NSButton *b = [[NSButton alloc] initWithFrame:NSMakeRect(x, top, 52, 40)];
+
+    [b setImage:symbol(which)];
+    [b setTitle:title];
+    [b setImagePosition:NSImageAbove];
+    [b setBordered:NO];
+    [b setFont:[NSFont systemFontOfSize:10]];
+    [b setTarget:self];
+    [b setAction:action];
+    [b setAutoresizingMask:NSViewMinXMargin | NSViewMinYMargin];
+    return b;
 }
 
 - (void)makeViews
@@ -122,98 +306,198 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
     NSWindow *window = [self window];
     NSView *content = [window contentView];
     NSRect bounds = [content bounds];
-    NSRect main = NSMakeRect(SIDEBAR, 0, NSWidth(bounds) - SIDEBAR, NSHeight(bounds));
+    CGFloat w = NSWidth(bounds) - SIDEBAR, h = NSHeight(bounds);
     NSScrollView *scroll;
 
     [window setTitle:NSLocalizedString(@"Logs", nil)];
-    [window setMinSize:NSMakeSize(720, 420)];
-    /* Centered the first time; then where it was left (the frame saved as
-       it moves and resizes), as on the reference. */
-    [window center];
-    [window setFrameAutosaveName:@"Logs"];
+    [window setMinSize:NSMakeSize(760, 420)];
 
-    _sidebar = [self tableIn:content frame:NSMakeRect(0, 0, SIDEBAR, NSHeight(bounds)) autoresizing:NSViewHeightSizable];
-    [_sidebar addTableColumn:[self column:@"source" title:@"" width:SIDEBAR - 4]];
+    /* The sidebar. */
+    LGSidebarBackground *side = [[LGSidebarBackground alloc] initWithFrame:NSMakeRect(0, 0, SIDEBAR, h)];
+    [side setAutoresizingMask:NSViewHeightSizable];
+    [content addSubview:side];
+    _sidebar = [self tableIn:side frame:NSMakeRect(0, 0, SIDEBAR - 1, h - 8) autoresizing:NSViewHeightSizable];
+    [[_sidebar enclosingScrollView] setDrawsBackground:NO];
+    [[[_sidebar enclosingScrollView] contentView] setDrawsBackground:NO];
+    [[_sidebar enclosingScrollView] setHasVerticalScroller:NO];
+    [_sidebar addTableColumn:[self column:@"source" title:@"" width:SIDEBAR - 6]];
     [_sidebar setHeaderView:nil];
-    [_sidebar setBackgroundColor:[NSColor windowBackgroundColor]];
+    [_sidebar setRowHeight:24];
+    [_sidebar setBackgroundColor:LGSidebarColor()];
+    [_sidebar setIntercellSpacing:NSMakeSize(0, 0)];
 
-    /* The messages: the filters' bar, the table, the selected message. */
-    _messagesView = [[NSView alloc] initWithFrame:main];
+    /* The bar: the source's name and count; the buttons; the search. */
+    NSView *bar = [[NSView alloc] initWithFrame:NSMakeRect(SIDEBAR, h - BAR, w, BAR)];
+    [bar setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
+    [content addSubview:bar];
+    _title = label(@"", NSMakeRect(14, 26, 260, 20), [NSFont boldSystemFontOfSize:13], [NSColor labelColor]);
+    _countLabel = label(@"", NSMakeRect(14, 9, 260, 16), [NSFont systemFontOfSize:11], [NSColor secondaryLabelColor]);
+    [bar addSubview:_title];
+    [bar addSubview:_countLabel];
+    CGFloat x = w - 236 - 5 * 54;
+    _startButton = [self barButton:LGSymbolStart title:NSLocalizedString(@"Start", nil)
+                            action:@selector(startStreaming:) x:x top:8];
+    _nowButton = [self barButton:LGSymbolNow title:NSLocalizedString(@"Now", nil)
+                          action:@selector(showNow:) x:x + 54 top:8];
+    _clearButton = [self barButton:LGSymbolClear title:NSLocalizedString(@"Clear", nil)
+                            action:@selector(clear:) x:x + 108 top:8];
+    _reloadButton = [self barButton:LGSymbolReload title:NSLocalizedString(@"Reload", nil)
+                             action:@selector(reload:) x:x + 162 top:8];
+    _infoButton = [self barButton:LGSymbolInfo title:NSLocalizedString(@"Info", nil)
+                           action:@selector(toggleInfo:) x:x + 216 top:8];
+    for (NSButton *b in @[ _startButton, _nowButton, _clearButton, _reloadButton, _infoButton ])
+        [bar addSubview:b];
+    _searchField = [[NSSearchField alloc] initWithFrame:NSMakeRect(w - 224, 18, 210, 22)];
+    [[_searchField cell] setPlaceholderString:NSLocalizedString(@"Search", nil)];
+    [_searchField setTarget:self];
+    [_searchField setAction:@selector(searchChanged:)];
+    [_searchField setAutoresizingMask:NSViewMinXMargin | NSViewMinYMargin];
+    [bar addSubview:_searchField];
+    LGRule *rule = [[LGRule alloc] initWithFrame:NSMakeRect(0, 0, w, 1)];
+    [rule setAutoresizingMask:NSViewWidthSizable];
+    [bar addSubview:rule];
+
+    /* The messages: the tabs, the list (or, empty, how to start), the
+       selected one in full. */
+    CGFloat mh = h - BAR;
+    _messagesView = [[NSView alloc] initWithFrame:NSMakeRect(SIDEBAR, 0, w, mh)];
     [_messagesView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [content addSubview:_messagesView];
-    CGFloat top = NSHeight(main) - 38, w = NSWidth(main);
+    _tabs = [[NSView alloc] initWithFrame:NSMakeRect(0, mh - TABS, w, TABS)];
+    [_tabs setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
+    [_messagesView addSubview:_tabs];
+    _tabControl = [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(12, 4, 250, 22)];
+    [_tabControl setSegmentCount:2];
+    [_tabControl setLabel:NSLocalizedString(@"All Messages", nil) forSegment:0];
+    [_tabControl setLabel:NSLocalizedString(@"Errors and Faults", nil) forSegment:1];
+    [_tabControl setWidth:116 forSegment:0];
+    [_tabControl setWidth:130 forSegment:1];
+    [_tabControl setFont:[NSFont systemFontOfSize:11]];
+    [_tabControl setTarget:self];
+    [_tabControl setAction:@selector(tabChanged:)];
+    [_tabControl setAutoresizingMask:NSViewMinYMargin];
+    [_tabs addSubview:_tabControl];
+    rule = [[LGRule alloc] initWithFrame:NSMakeRect(0, 0, w, 1)];
+    [rule setAutoresizingMask:NSViewWidthSizable];
+    [_tabs addSubview:rule];
 
-    _pauseButton = [[NSButton alloc] initWithFrame:NSMakeRect(10, top, 90, 26)];
-    [_pauseButton setBezelStyle:NSRoundedBezelStyle];
-    [_pauseButton setTitle:NSLocalizedString(@"Pause", nil)];
-    [_pauseButton setTarget:self];
-    [_pauseButton setAction:@selector(togglePause:)];
-    [_pauseButton setAutoresizingMask:NSViewMinYMargin];
-    [_messagesView addSubview:_pauseButton];
-
-    _levelPopUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(106, top, 150, 26) pullsDown:NO];
-    [_levelPopUp addItemsWithTitles:@[ NSLocalizedString(@"Default", nil), NSLocalizedString(@"Info", nil),
-        NSLocalizedString(@"Debug", nil), NSLocalizedString(@"Errors and Faults", nil) ]];
-    [_levelPopUp setTarget:self];
-    [_levelPopUp setAction:@selector(levelChanged:)];
-    [_levelPopUp setAutoresizingMask:NSViewMinYMargin];
-    [_messagesView addSubview:_levelPopUp];
-
-    _processField = field(NSLocalizedString(@"Process", nil), NSMakeRect(264, top + 2, 130, 22));
-    _subsystemField = field(NSLocalizedString(@"Subsystem", nil), NSMakeRect(400, top + 2, 160, 22));
-    for (NSTextField *f in @[ _processField, _subsystemField ]) {
-        [f setTarget:self];
-        [f setAction:@selector(filtersChanged:)];
-        [f setAutoresizingMask:NSViewMinYMargin];
-        [_messagesView addSubview:f];
-    }
-    _searchField = [[NSSearchField alloc] initWithFrame:NSMakeRect(w - 196, top + 2, 186, 22)];
-    [[_searchField cell] setPlaceholderString:NSLocalizedString(@"Search Messages", nil)];
-    [_searchField setTarget:self];
-    [_searchField setAction:@selector(filtersChanged:)];
-    [_searchField setAutoresizingMask:NSViewMinXMargin | NSViewMinYMargin];
-    [_messagesView addSubview:_searchField];
-
-    _table = [self tableIn:_messagesView frame:NSMakeRect(0, 150, w, top - 156)
+    _table = [self tableIn:_messagesView frame:NSMakeRect(0, 0, w, mh - TABS)
         autoresizing:NSViewWidthSizable | NSViewHeightSizable];
-    /* The time of day (the date and the rest below, in the message's
-       detail); the message takes the width the others leave. */
-    [_table addTableColumn:[self column:@"timestamp" title:NSLocalizedString(@"Time", nil) width:92]];
-    [_table addTableColumn:[self column:@"type" title:NSLocalizedString(@"Type", nil) width:52]];
-    [_table addTableColumn:[self column:@"process" title:NSLocalizedString(@"Process", nil) width:110]];
-    [_table addTableColumn:[self column:@"pid" title:NSLocalizedString(@"PID", nil) width:46]];
-    [_table addTableColumn:[self column:@"subsystem" title:NSLocalizedString(@"Subsystem", nil) width:140]];
-    [_table addTableColumn:[self column:@"category" title:NSLocalizedString(@"Category", nil) width:90]];
+    _tableScroll = [_table enclosingScrollView];
+    /* A mark for errors and faults, the time of day (the date and the
+       rest in the detail), the process; the message takes what is left. */
+    [_table addTableColumn:[self column:@"type" title:@"" width:18]];
+    [_table addTableColumn:[self column:@"timestamp" title:NSLocalizedString(@"Time", nil) width:96]];
+    [_table addTableColumn:[self column:@"process" title:NSLocalizedString(@"Process", nil) width:140]];
     [_table addTableColumn:[self column:@"message" title:NSLocalizedString(@"Message", nil) width:300]];
     [_table setColumnAutoresizingStyle:NSTableViewLastColumnOnlyAutoresizingStyle];
-    [self fitMessageColumn];
     [_table setUsesAlternatingRowBackgroundColors:YES];
+    [self fitMessageColumn];
 
-    _detail = textView(&scroll, NSMakeRect(0, 24, w, 120));
+    _detail = textView(&scroll, NSMakeRect(0, 0, w, DETAIL));
+    _detailScroll = scroll;
     [scroll setAutoresizingMask:NSViewWidthSizable | NSViewMaxYMargin];
+    [scroll setHidden:YES];
     [_messagesView addSubview:scroll];
-    _countLabel = [[NSTextField alloc] initWithFrame:NSMakeRect(10, 2, w - 20, 18)];
-    [_countLabel setBezeled:NO];
-    [_countLabel setDrawsBackground:NO];
-    [_countLabel setEditable:NO];
-    [_countLabel setFont:[NSFont systemFontOfSize:11]];
-    [_countLabel setTextColor:[NSColor secondaryLabelColor]];
-    [_countLabel setAutoresizingMask:NSViewWidthSizable | NSViewMaxYMargin];
-    [_messagesView addSubview:_countLabel];
 
-    /* A source's files: the list, the selected one's text. */
-    _filesView = [[NSView alloc] initWithFrame:main];
+    /* Empty and not streaming: what the list will show, and Start. */
+    _placeholder = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, w, mh - TABS)];
+    [_placeholder setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+    CGFloat cy = floor((mh - TABS) / 2);
+    NSTextField *none = label(NSLocalizedString(@"No Messages", nil), NSMakeRect(0, cy + 14, w, 24),
+                              [NSFont boldSystemFontOfSize:17], [NSColor secondaryLabelColor]);
+    NSTextField *cost = label(NSLocalizedString(@"Streaming log messages affects the system's performance.", nil),
+                              NSMakeRect(0, cy - 8, w, 18), [NSFont systemFontOfSize:12], [NSColor secondaryLabelColor]);
+    for (NSTextField *f in @[ none, cost ]) {
+        [f setAlignment:NSCenterTextAlignment];
+        [f setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin | NSViewMaxYMargin];
+        [_placeholder addSubview:f];
+    }
+    NSButton *start = [[NSButton alloc] initWithFrame:NSMakeRect(floor(w / 2) - 90, cy - 38, 180, 20)];
+    [start setBordered:NO];
+    [start setImage:symbol(LGSymbolStart)];
+    [start setImagePosition:NSImageLeft];
+    [start setAttributedTitle:[[NSAttributedString alloc] initWithString:NSLocalizedString(@"Start streaming", nil)
+        attributes:@{ NSForegroundColorAttributeName: [NSColor controlAccentColor],
+                      NSFontAttributeName: [NSFont systemFontOfSize:12] }]];
+    [start setTarget:self];
+    [start setAction:@selector(startStreaming:)];
+    [start setAutoresizingMask:NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin | NSViewMaxYMargin];
+    [_placeholder addSubview:start];
+    [_messagesView addSubview:_placeholder];
+
+    /* A report source: its files, the selected one's text. */
+    _filesView = [[NSView alloc] initWithFrame:NSMakeRect(SIDEBAR, 0, w, mh)];
     [_filesView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [content addSubview:_filesView];
-    _fileTable = [self tableIn:_filesView frame:NSMakeRect(0, NSHeight(main) * 0.6, w, NSHeight(main) * 0.4)
+    _fileTable = [self tableIn:_filesView frame:NSMakeRect(0, floor(mh * 0.6), w, mh - floor(mh * 0.6))
         autoresizing:NSViewWidthSizable | NSViewMinYMargin];
-    [_fileTable addTableColumn:[self column:@"name" title:NSLocalizedString(@"Name", nil) width:320]];
-    [_fileTable addTableColumn:[self column:@"date" title:NSLocalizedString(@"Date Modified", nil) width:180]];
-    [_fileTable addTableColumn:[self column:@"size" title:NSLocalizedString(@"Size", nil) width:90]];
+    [_fileTable addTableColumn:[self column:@"name" title:NSLocalizedString(@"Name", nil) width:360]];
+    [_fileTable addTableColumn:[self column:@"date" title:NSLocalizedString(@"Date Modified", nil) width:170]];
+    [_fileTable addTableColumn:[self column:@"size" title:NSLocalizedString(@"Size", nil) width:80]];
     [_fileTable addTableColumn:[self column:@"folder" title:NSLocalizedString(@"Folder", nil) width:220]];
-    _fileText = textView(&scroll, NSMakeRect(0, 0, w, NSHeight(main) * 0.6 - 4));
+    [_fileTable setUsesAlternatingRowBackgroundColors:YES];
+    rule = [[LGRule alloc] initWithFrame:NSMakeRect(0, floor(mh * 0.6) - 1, w, 1)];
+    [rule setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
+    [_filesView addSubview:rule];
+    _fileText = textView(&scroll, NSMakeRect(0, 0, w, floor(mh * 0.6) - 1));
     [scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [_filesView addSubview:scroll];
+
+    /* Centered the first time; then where it was left (the frame saved as
+       it moves and resizes), as on the reference. Last: the views follow
+       the saved size. */
+    [window center];
+    [window setFrameAutosaveName:@"Logs"];
+}
+
+/* ---- The bar's state ---- */
+
+- (BOOL)isStreaming
+{
+    return _started && !_paused;
+}
+
+/* The bar and the tabs as the source and the stream are. */
+- (void)updateBar
+{
+    BOOL messages = _source == LGSourceMessages;
+    NSInteger row = [self rowForSource:_source];
+
+    [_title setStringValue:row >= 0 ? _rows[row][0] : @""];
+    if (messages) {
+        NSString *count = [_visible count] == 1 ? NSLocalizedString(@"1 message", nil)
+            : [NSString stringWithFormat:NSLocalizedString(@"%lu messages", nil), (unsigned long)[_visible count]];
+        if (_paused)
+            count = [count stringByAppendingString:NSLocalizedString(@" — paused", nil)];
+        [_countLabel setStringValue:count];
+    } else
+        [_countLabel setStringValue:[_files count] == 1 ? NSLocalizedString(@"1 report", nil)
+            : [NSString stringWithFormat:NSLocalizedString(@"%lu reports", nil), (unsigned long)[_files count]]];
+    [_startButton setImage:symbol(self.streaming ? LGSymbolPause : LGSymbolStart)];
+    [_startButton setTitle:self.streaming ? NSLocalizedString(@"Pause", nil) : NSLocalizedString(@"Start", nil)];
+    [_startButton setEnabled:messages];
+    [_nowButton setEnabled:messages && _started];
+    [_clearButton setEnabled:messages && [_all count] > 0];
+    [_reloadButton setEnabled:YES];
+    [_infoButton setEnabled:messages];
+    [_infoButton setState:_showInfo ? NSOnState : NSOffState];
+    [_searchField setEnabled:messages];
+    [_tabControl setSelectedSegment:_errorsOnly ? 1 : 0];
+    [_placeholder setHidden:!messages || [_visible count] > 0 || _started];
+    [_tableScroll setHidden:messages && [_visible count] == 0 && !_started];
+}
+
+/* The list over the detail when Info shows it. */
+- (void)layoutMessages
+{
+    NSRect area = [_messagesView bounds];
+    CGFloat listTop = NSHeight(area) - TABS, bottom = _showInfo ? DETAIL + 1 : 0;
+
+    [_detailScroll setHidden:!_showInfo];
+    [_detailScroll setFrame:NSMakeRect(0, 0, NSWidth(area), DETAIL)];
+    [_tableScroll setFrame:NSMakeRect(0, bottom, NSWidth(area), listTop - bottom)];
+    [self fitMessageColumn];
 }
 
 /* ---- The messages ---- */
@@ -274,9 +558,7 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
     [_table setNeedsDisplay:YES];
     if (atEnd && [_visible count])
         [_table scrollRowToVisible:[_visible count] - 1];
-    [_countLabel setStringValue:[NSString stringWithFormat:NSLocalizedString(@"%lu of %lu messages%@", nil),
-        (unsigned long)[_visible count], (unsigned long)[_all count],
-        _paused ? NSLocalizedString(@" — paused", nil) : @""]];
+    [self updateBar];
 }
 
 - (NSArray *)messages
@@ -294,11 +576,37 @@ static BOOL has(NSString *text, NSString *part)
     return [part length] == 0 || [text rangeOfString:part options:NSCaseInsensitiveSearch].location != NSNotFound;
 }
 
+/* The search: words that each must be found in the message, its process,
+   subsystem or category; "process:", "subsystem:" and "category:" before
+   a word look only there. */
+- (BOOL)matchesSearch:(LGMessage *)m
+{
+    for (NSString *word in [_searchString componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]) {
+        if ([word length] == 0)
+            continue;
+        NSRange colon = [word rangeOfString:@":"];
+        if (colon.location != NSNotFound && colon.location > 0) {
+            NSString *key = [[word substringToIndex:colon.location] lowercaseString];
+            NSString *value = [word substringFromIndex:colon.location + 1];
+            NSString *field = [key isEqual:@"process"] ? m.process : [key isEqual:@"subsystem"] ? m.subsystem
+                            : [key isEqual:@"category"] ? m.category : nil;
+            if (field != nil) {
+                if (!has(field, value))
+                    return NO;
+                continue;
+            }
+        }
+        if (!has(m.message, word) && !has(m.process, word) && !has(m.subsystem, word) && !has(m.category, word))
+            return NO;
+    }
+    return YES;
+}
+
 - (BOOL)passes:(LGMessage *)m
 {
-    if (_level == LGChoiceErrors && ![m.type isEqual:@"Error"] && ![m.type isEqual:@"Fault"])
+    if (_errorsOnly && ![m.type isEqual:@"Error"] && ![m.type isEqual:@"Fault"])
         return NO;
-    return has(m.process, _processFilter) && has(m.subsystem, _subsystemFilter) && has(m.message, _searchString);
+    return has(m.process, _processFilter) && has(m.subsystem, _subsystemFilter) && [self matchesSearch:m];
 }
 
 /* Every message through the filters again (when they change). */
@@ -330,46 +638,127 @@ static BOOL has(NSString *text, NSString *part)
 - (void)setSearchString:(NSString *)value
 {
     _searchString = [value copy] ?: @"";
+    [_searchField setStringValue:_searchString];
     [self applyFilters];
 }
 
-- (void)filtersChanged:(id)sender
+- (void)searchChanged:(id)sender
 {
-    _processFilter = [_processField stringValue] ?: @"";
-    _subsystemFilter = [_subsystemField stringValue] ?: @"";
     _searchString = [_searchField stringValue] ?: @"";
     [self applyFilters];
 }
 
-/* Info and debug are read again from logd at that level; errors and
- * faults are the default level's, filtered here. */
+/* ---- Level, tabs, streaming ---- */
+
+- (LGLevel)readLevel
+{
+    return _includeDebug ? LGLevelDebug : _includeInfo ? LGLevelInfo : LGLevelDefault;
+}
+
+/* Read at the level now chosen: again from now on, if streaming. */
+- (void)readLevelChanged
+{
+    if (_started && [self readLevel] != _reader.level) {
+        [_reader streamAtLevel:[self readLevel]];
+        if (_paused)
+            [_reader pause];
+    }
+}
+
+- (LGLevelChoice)level
+{
+    return _errorsOnly ? LGChoiceErrors : _includeDebug ? LGChoiceDebug : _includeInfo ? LGChoiceInfo : LGChoiceDefault;
+}
+
 - (void)setLevel:(LGLevelChoice)level
 {
-    LGLevel readerLevel = (level == LGChoiceInfo) ? LGLevelInfo : (level == LGChoiceDebug) ? LGLevelDebug : LGLevelDefault;
-
-    _level = level;
-    [_levelPopUp selectItemAtIndex:level];
-    if (readerLevel != _reader.level) {
-        [_all removeAllObjects];
-        [_reader startAtLevel:readerLevel];
+    if (level == LGChoiceErrors)
+        _errorsOnly = YES;
+    else {
+        _errorsOnly = NO;
+        _includeInfo = level == LGChoiceInfo || level == LGChoiceDebug;
+        _includeDebug = level == LGChoiceDebug;
+        [self readLevelChanged];
     }
     [self applyFilters];
 }
 
-- (void)levelChanged:(id)sender
+- (void)setIncludeInfo:(BOOL)on
 {
-    [self setLevel:[_levelPopUp indexOfSelectedItem]];
+    _includeInfo = on;
+    if (!on)
+        _includeDebug = NO;
+    [self readLevelChanged];
+}
+
+- (void)setIncludeDebug:(BOOL)on
+{
+    _includeDebug = on;
+    if (on)
+        _includeInfo = YES;
+    [self readLevelChanged];
+}
+
+- (IBAction)toggleIncludeInfo:(id)sender
+{
+    self.includeInfo = !_includeInfo;
+}
+
+- (IBAction)toggleIncludeDebug:(id)sender
+{
+    self.includeDebug = !_includeDebug;
+}
+
+- (void)tabChanged:(id)sender
+{
+    _errorsOnly = [_tabControl selectedSegment] == 1;
+    [self applyFilters];
+}
+
+- (IBAction)showAllMessages:(id)sender
+{
+    _errorsOnly = NO;
+    [self applyFilters];
+}
+
+- (IBAction)showErrorsAndFaults:(id)sender
+{
+    _errorsOnly = YES;
+    [self applyFilters];
+}
+
+/* Start: streams from now on; then Pause and Resume. */
+- (IBAction)startStreaming:(id)sender
+{
+    if (!_started) {
+        _started = YES;
+        _paused = NO;
+        [_reader streamAtLevel:[self readLevel]];
+        [self updateBar];
+    } else
+        [self togglePause:sender];
 }
 
 - (IBAction)togglePause:(id)sender
 {
+    if (!_started) {
+        [self startStreaming:sender];
+        return;
+    }
     _paused = !_paused;
     if (_paused)
         [_reader pause];
     else
         [_reader resume];
-    [_pauseButton setTitle:_paused ? NSLocalizedString(@"Resume", nil) : NSLocalizedString(@"Pause", nil)];
-    [self applyFilters];
+    [self updateBar];
+}
+
+/* Now: the newest message in sight, the list following again. */
+- (IBAction)showNow:(id)sender
+{
+    [_table deselectAll:nil];
+    if ([_visible count])
+        [_table scrollRowToVisible:[_visible count] - 1];
 }
 
 - (IBAction)clear:(id)sender
@@ -379,16 +768,53 @@ static BOOL has(NSString *text, NSString *part)
     [self applyFilters];
 }
 
-/* ---- The files ---- */
+/* Reload: the messages read again, the last hour's first, then the
+   stream; a report source's files listed again. */
+- (IBAction)reload:(id)sender
+{
+    if (_source != LGSourceMessages) {
+        [self loadFiles];
+        return;
+    }
+    [_all removeAllObjects];
+    [_detail setString:@""];
+    _started = YES;
+    _paused = NO;
+    [_reader startAtLevel:[self readLevel]];
+    [self applyFilters];
+}
+
+- (IBAction)toggleInfo:(id)sender
+{
+    _showInfo = !_showInfo;
+    [self layoutMessages];
+    [self updateBar];
+}
+
+/* ---- The sources ---- */
+
+- (NSInteger)rowForSource:(LGSource)source
+{
+    for (NSUInteger i = 0; i < [_rows count]; i++)
+        if ([_rows[i][1] integerValue] == source)
+            return (NSInteger)i;
+    return -1;
+}
 
 - (void)setSource:(LGSource)source
 {
+    NSInteger row = [self rowForSource:source];
+
     _source = source;
-    [_sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:source] byExtendingSelection:NO];
+    if (row >= 0 && [_sidebar selectedRow] != row)
+        [_sidebar selectRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)row] byExtendingSelection:NO];
     [_messagesView setHidden:source != LGSourceMessages];
     [_filesView setHidden:source == LGSourceMessages];
     if (source != LGSourceMessages)
         [self loadFiles];
+    else
+        [self layoutMessages];
+    [self updateBar];
 }
 
 - (void)loadFiles
@@ -396,14 +822,19 @@ static BOOL has(NSString *text, NSString *part)
     NSFileManager *fm = [NSFileManager defaultManager];
     NSMutableArray *files = [NSMutableArray array];
 
-    for (NSString *folder in sourceFolders(_source))
-        for (NSString *name in [fm contentsOfDirectoryAtPath:folder error:NULL]) {
-            NSString *path = [folder stringByAppendingPathComponent:name];
-            BOOL dir = NO;
-            if ([name hasPrefix:@"."] || ![fm fileExistsAtPath:path isDirectory:&dir] || dir)
-                continue;
-            [files addObject:path];
-        }
+    if (_source == LGSourceSystemLog) {
+        if ([fm fileExistsAtPath:@"/var/log/system.log"])
+            [files addObject:@"/var/log/system.log"];
+    } else
+        for (NSString *folder in sourceFolders(_source))
+            for (NSString *name in [fm contentsOfDirectoryAtPath:folder error:NULL]) {
+                NSString *path = [folder stringByAppendingPathComponent:name];
+                BOOL dir = NO;
+                if ([name hasPrefix:@"."] || ![fm fileExistsAtPath:path isDirectory:&dir] || dir ||
+                    !sourceTakes(_source, name))
+                    continue;
+                [files addObject:path];
+            }
     [files sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
         NSDate *da = [[fm attributesOfItemAtPath:a error:NULL] fileModificationDate];
         NSDate *db = [[fm attributesOfItemAtPath:b error:NULL] fileModificationDate];
@@ -411,7 +842,13 @@ static BOOL has(NSString *text, NSString *part)
     }];
     _files = files;
     [_fileTable reloadData];
-    [_fileText setString:([files count] ? @"" : NSLocalizedString(@"There are no files here.", nil))];
+    [_fileText setString:([files count] ? @"" : NSLocalizedString(@"There are no reports here.", nil))];
+    /* One file (system.log): shown at once. */
+    if ([files count] == 1) {
+        [_fileTable selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+        [self showFile:files[0]];
+    }
+    [self updateBar];
 }
 
 - (NSArray *)files
@@ -447,28 +884,68 @@ static BOOL has(NSString *text, NSString *part)
         [[NSWorkspace sharedWorkspace] selectFile:_files[row] inFileViewerRootedAtPath:@""];
 }
 
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+    SEL action = [item action];
+
+    if (action == @selector(startStreaming:) || action == @selector(togglePause:)) {
+        [item setTitle:self.streaming ? NSLocalizedString(@"Pause", nil)
+                      : _started ? NSLocalizedString(@"Resume", nil) : NSLocalizedString(@"Start Streaming", nil)];
+        return _source == LGSourceMessages;
+    }
+    if (action == @selector(toggleIncludeInfo:)) {
+        [item setState:_includeInfo ? NSOnState : NSOffState];
+        return YES;
+    }
+    if (action == @selector(toggleIncludeDebug:)) {
+        [item setState:_includeDebug ? NSOnState : NSOffState];
+        return YES;
+    }
+    if (action == @selector(toggleInfo:)) {
+        [item setState:_showInfo ? NSOnState : NSOffState];
+        return _source == LGSourceMessages;
+    }
+    if (action == @selector(showAllMessages:) || action == @selector(showErrorsAndFaults:)) {
+        BOOL errors = action == @selector(showErrorsAndFaults:);
+        [item setState:errors == _errorsOnly ? NSOnState : NSOffState];
+        return _source == LGSourceMessages;
+    }
+    if (action == @selector(showNow:))
+        return _source == LGSourceMessages && _started;
+    if (action == @selector(clear:))
+        return _source == LGSourceMessages && [_all count] > 0;
+    if (action == @selector(reveal:))
+        return _source != LGSourceMessages && [_fileTable selectedRow] >= 0;
+    return YES;
+}
+
 /* ---- The tables ---- */
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)table
 {
     if (table == _sidebar)
-        return [sourceNames() count];
+        return (NSInteger)[_rows count];
     if (table == _table)
-        return [_visible count];
-    return [_files count];
+        return (NSInteger)[_visible count];
+    return (NSInteger)[_files count];
 }
 
 - (id)tableView:(NSTableView *)table objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
     NSString *key = [column identifier];
 
-    if (table == _sidebar)
-        return sourceNames()[row];
+    if (table == _sidebar) {
+        BOOL heading = [_rows[row][1] integerValue] < 0;
+        return heading ? _rows[row][0] : [@"   " stringByAppendingString:_rows[row][0]];
+    }
     if (table == _table) {
         LGMessage *m = _visible[row];
         /* "2026-11-28 07:14:14.678097+0000": 07:14:14.678 */
         if ([key isEqual:@"timestamp"] && [m.timestamp length] >= 23)
             return [m.timestamp substringWithRange:NSMakeRange(11, 12)];
+        /* Errors and faults marked with a dot, the others not. */
+        if ([key isEqual:@"type"])
+            return [m.type isEqual:@"Error"] || [m.type isEqual:@"Fault"] ? @"●" : @"";
         return [m valueForKey:key];
     }
 
@@ -487,14 +964,31 @@ static BOOL has(NSString *text, NSString *part)
     return [when stringFromDate:[attributes fileModificationDate]];
 }
 
-/* Errors in red, faults in purple, as the reference platform marks them. */
+- (BOOL)tableView:(NSTableView *)table shouldSelectRow:(NSInteger)row
+{
+    return table != _sidebar || [_rows[row][1] integerValue] >= 0;
+}
+
+/* The sidebar's headings small and grey; the messages' marks yellow for
+   errors and red for faults, as the reference's. */
 - (void)tableView:(NSTableView *)table willDisplayCell:(id)cell forTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
-    if (table != _table || ![cell respondsToSelector:@selector(setTextColor:)])
+    if (![cell respondsToSelector:@selector(setTextColor:)])
         return;
-    NSString *type = _visible[row].type;
-    [cell setTextColor:[type isEqual:@"Error"] ? [NSColor systemRedColor] :
-        [type isEqual:@"Fault"] ? [NSColor systemPurpleColor] : [NSColor controlTextColor]];
+    if (table == _sidebar) {
+        BOOL heading = [_rows[row][1] integerValue] < 0;
+        [cell setFont:heading ? [NSFont boldSystemFontOfSize:11] : [NSFont systemFontOfSize:13]];
+        [cell setTextColor:heading ? [NSColor secondaryLabelColor] : [NSColor labelColor]];
+        return;
+    }
+    if (table != _table)
+        return;
+    if ([[column identifier] isEqual:@"type"]) {
+        NSString *type = _visible[row].type;
+        [cell setTextColor:[type isEqual:@"Fault"] ? [NSColor systemRedColor] : [NSColor systemYellowColor]];
+        [cell setAlignment:NSCenterTextAlignment];
+    } else
+        [cell setTextColor:[NSColor controlTextColor]];
 }
 
 - (void)tableViewSelectionDidChange:(NSNotification *)note
@@ -503,13 +997,19 @@ static BOOL has(NSString *text, NSString *part)
     NSInteger row = [table selectedRow];
 
     if (table == _sidebar) {
-        if (row >= 0 && row != _source)
-            [self setSource:row];
+        if (row >= 0 && row < (NSInteger)[_rows count]) {
+            NSInteger source = [_rows[row][1] integerValue];
+            if (source >= 0 && source != _source)
+                [self setSource:source];
+        }
     } else if (table == _table) {
         if (row >= 0 && row < (NSInteger)[_visible count]) {
             LGMessage *m = _visible[row];
-            [_detail setString:[NSString stringWithFormat:@"%@  %@  %@[%d]  %@%@%@\n\n%@", m.timestamp, m.type,
-                m.process, m.pid, m.subsystem, [m.category length] ? @":" : @"", m.category, m.message]];
+            [_detail setString:[NSString stringWithFormat:@"%@\n%@: %@\n%@: %@ [%d]\n%@: %@\n%@: %@\n\n%@",
+                m.timestamp, NSLocalizedString(@"Type", nil), m.type,
+                NSLocalizedString(@"Process", nil), m.process, m.pid,
+                NSLocalizedString(@"Subsystem", nil), [m.subsystem length] ? m.subsystem : @"—",
+                NSLocalizedString(@"Category", nil), [m.category length] ? m.category : @"—", m.message]];
         }
     } else if (table == _fileTable) {
         if (row >= 0 && row < (NSInteger)[_files count])

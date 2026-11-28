@@ -136,6 +136,15 @@ static NSString *levelName(LGLevel level)
     });
 }
 
+- (void)streamAtLevel:(LGLevel)level
+{
+    [self stop];
+    _level = level;
+    _paused = NO;
+    _pending = [NSMutableData data];
+    [self startStream];
+}
+
 /* Every complete line's message. */
 + (NSArray *)messagesInData:(NSData *)data
 {
