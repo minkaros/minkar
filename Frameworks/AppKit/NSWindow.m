@@ -285,6 +285,12 @@ static BOOL hasKeyViewLoop(NSView *view);
 -(BOOL)_hasExplicitNextKeyView;
 @end
 
+/* The window whose cursor rect (an area with NSTrackingCursorUpdate) set
+   the cursor last, and the one the last mouse move went to; neither is
+   retained, each is cleared when its window goes. */
+static NSWindow *_NSCursorAreaWindow=nil;
+static NSWindow *_NSMouseMovedWindow=nil;
+
 @implementation NSWindow
 
 static char hidesWindowControlsKey;
@@ -566,6 +572,10 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
 }
 
 -(void)dealloc {
+    if(_NSMouseMovedWindow==self)
+     _NSMouseMovedWindow=nil;
+    if(_NSCursorAreaWindow==self)
+     _NSCursorAreaWindow=nil;
     /* A window kept when closed still has its server window. */
     [self _releaseServerWindow];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
@@ -2943,6 +2953,13 @@ static void sendAppearance(NSView *view,SEL selector) {
     case NSMouseMoved:{
       NSView *hit=[_backgroundView hitTest:[event locationInWindow]];
 
+      /* The pointer came from another window of the app: that one ends
+         its tracking areas first (its cursor rects back to the arrow,
+         mouse exited), as the server may give it no move outside it. */
+      if(_NSMouseMovedWindow!=nil && _NSMouseMovedWindow!=self)
+       [_NSMouseMovedWindow _updateTrackingAreas];
+      _NSMouseMovedWindow=self;
+
       if(hit==nil)
        [self mouseMoved:event];
       else
@@ -3679,7 +3696,10 @@ void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *
    for(i=0;i<count;i++){
     NSTrackingArea *area=[_trackingAreas objectAtIndex:i];
     BOOL mouseWasInside=[area _mouseInside];
-    BOOL mouseIsInside=NSPointInRect(mousePoint,[area _rectInWindow]);
+    /* A pixel's test, as on the reference: the column past an area's
+       right edge and the row below its bottom are outside (the pixel just
+       past the window is not in its resize band). */
+    BOOL mouseIsInside=NSMouseInRect(mousePoint,[area _rectInWindow],NO);
     id owner=[area owner];
 
        if([area _isToolTip]==YES){
@@ -3868,6 +3888,28 @@ void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *
                                             userData:[check userInfo]];
       [owner cursorUpdate:event];
      }
+   }
+
+   /* Minkar: once the pointer is in none of its cursor areas, the window
+      whose area set the cursor sets the arrow again, even when no area
+      saw the pointer leave: areas made again (cursor rects reset while
+      the pointer was in the frame's resize band) start outside, so the
+      move that leaves the window exits none of them, and the resize
+      cursor stayed over the desktop. */
+   {
+    BOOL inCursorArea=NO;
+
+    for(NSTrackingArea *check in _trackingAreas)
+     if(![check _isToolTip] && ([check options]&NSTrackingCursorUpdate) && [check _mouseInside]){
+      inCursorArea=YES;
+      break;
+     }
+    if([update count]>0)
+     _NSCursorAreaWindow=self;
+    else if(!inCursorArea && _NSCursorAreaWindow==self){
+     _NSCursorAreaWindow=nil;
+     [[NSCursor arrowCursor] set];
+    }
    }
 
    if(raiseToolTipWindow==YES){
