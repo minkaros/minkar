@@ -81,6 +81,7 @@ static BOOL globalFlag(CFStringRef key, BOOL fallback)
     NSTableView *_alerts, *_outputs, *_inputs;
     NSArray<NSDictionary *> *_sounds;      /* name, path, type */
     NSMutableArray<NSDictionary *> *_outputList, *_inputList;  /* id, name */
+    NSTimer *_jackCheck;    /* while shown: headphones plugged in or out */
 }
 
 - (NSString *)text:(NSString *)english
@@ -199,7 +200,21 @@ static BOOL globalFlag(CFStringRef key, BOOL fallback)
         UInt32 nameSize = sizeof(name);
         if (AudioObjectGetPropertyData(ids[i], &n, 0, NULL, &nameSize, &name) != noErr || name == NULL)
             continue;
-        [list addObject:@{ @"id": @(ids[i]), @"name": (__bridge_transfer NSString *)name }];
+        NSString *shown = (__bridge_transfer NSString *)name;
+        /* An output whose stream is headphones (plugged into the jack
+           for them) is shown as Headphones, as on the reference. */
+        if (scope == kAudioObjectPropertyScopeOutput) {
+            AudioStreamID stream[4];
+            UInt32 streamSize = sizeof(stream);
+            UInt32 terminal = 0, terminalSize = sizeof(terminal);
+            AudioObjectPropertyAddress t = address(kAudioStreamPropertyTerminalType, kAudioObjectPropertyScopeGlobal);
+            if (AudioObjectGetPropertyData(ids[i], &st, 0, NULL, &streamSize, stream) == noErr &&
+                streamSize >= sizeof(AudioStreamID) &&
+                AudioObjectGetPropertyData(stream[0], &t, 0, NULL, &terminalSize, &terminal) == noErr &&
+                terminal == kAudioStreamTerminalTypeHeadphones)
+                shown = [self text:@"Headphones"];
+        }
+        [list addObject:@{ @"id": @(ids[i]), @"name": shown }];
     }
     return list;
 }
@@ -370,6 +385,27 @@ static double alertSlider(double volume)
 }
 
 /* ---- The tables ----------------------------------------------------------- */
+
+/* Shown: the outputs looked at again each second (headphones plugged in
+   or taken out rename theirs); hidden: not. */
+- (void)didSelect
+{
+    [super didSelect];
+    [_jackCheck invalidate];
+    _jackCheck = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) {
+        (void)t;
+        NSArray *names = [[self devicesInScope:kAudioObjectPropertyScopeOutput] valueForKey:@"name"];
+        if (![names isEqualToArray:[self->_outputList valueForKey:@"name"]])
+            [self reloadDeviceLists];
+    }];
+}
+
+- (void)didUnselect
+{
+    [_jackCheck invalidate];
+    _jackCheck = nil;
+    [super didUnselect];
+}
 
 - (void)reloadDeviceLists
 {

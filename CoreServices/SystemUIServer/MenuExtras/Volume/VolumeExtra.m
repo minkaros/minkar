@@ -38,6 +38,30 @@ static AudioObjectPropertyAddress globalAddress(AudioObjectPropertySelector sele
     NSMenu *_menu;
     NSSlider *_slider;
     AudioDeviceID _device;
+    BOOL _headphones;       /* the default output's stream is headphones */
+    NSTimer *_jackCheck;
+}
+
+/* The device's output stream is headphones: plugged into their jack (the
+   HDA driver tells; CoreAudio says it as the stream's terminal type). */
+static BOOL isHeadphones(AudioDeviceID device)
+{
+    AudioObjectPropertyAddress st = outputAddress(kAudioDevicePropertyStreams);
+    AudioObjectPropertyAddress t = globalAddress(kAudioStreamPropertyTerminalType);
+    AudioStreamID streams[4];
+    UInt32 size = sizeof(streams), terminal = 0, terminalSize = sizeof(terminal);
+
+    if (device == kAudioObjectUnknown ||
+        AudioObjectGetPropertyData(device, &st, 0, NULL, &size, streams) != noErr || size < sizeof(AudioStreamID))
+        return NO;
+    return AudioObjectGetPropertyData(streams[0], &t, 0, NULL, &terminalSize, &terminal) == noErr &&
+           terminal == kAudioStreamTerminalTypeHeadphones;
+}
+
+static NSImage *icon(NSString *name)
+{
+    return [[NSImage alloc] initWithContentsOfFile:
+        [kIcons stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"png"]]];
 }
 
 - (AudioDeviceID)defaultOutput
@@ -94,7 +118,10 @@ static AudioObjectPropertyAddress globalAddress(AudioObjectPropertySelector sele
         CFStringRef name = NULL;
         UInt32 nameSize = sizeof(name);
         AudioObjectGetPropertyData(devices[i], &n, 0, NULL, &nameSize, &name);
-        [found addObject:@[ @(devices[i]), name != NULL ? (__bridge_transfer NSString *)name : @"?" ]];
+        NSString *shown = name != NULL ? (__bridge_transfer NSString *)name : @"?";
+        if (isHeadphones(devices[i]))
+            shown = NSLocalizedString(@"Headphones", @"an output with headphones plugged in");
+        [found addObject:@[ @(devices[i]), shown ]];
     }
     return found;
 }
@@ -106,10 +133,21 @@ static AudioObjectPropertyAddress globalAddress(AudioObjectPropertySelector sele
     NSString *name = _device == kAudioObjectUnknown || [self muted] || volume <= 0.001 ? @"audio-volume-muted"
                    : volume < 0.34 ? @"audio-volume-low"
                    : volume < 0.67 ? @"audio-volume-medium" : @"audio-volume-high";
-    NSImage *image = [[NSImage alloc] initWithContentsOfFile:
-        [kIcons stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"png"]]];
+    NSImage *image = icon(name);
 
     [image setSize:NSMakeSize(18, 18)];
+    /* Headphones plugged in: their icon at the speaker's left, as long
+       as they are (asked by the maintainer). */
+    _headphones = isHeadphones(_device);
+    if (_headphones) {
+        NSImage *phones = icon(@"audio-headphones");
+        NSImage *both = [[NSImage alloc] initWithSize:NSMakeSize(18 + 4 + 18, 18)];
+        [both lockFocus];
+        [phones drawInRect:NSMakeRect(0, 0, 18, 18) fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1];
+        [image drawInRect:NSMakeRect(22, 0, 18, 18) fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1];
+        [both unlockFocus];
+        image = both;
+    }
     /* Black on clear: drawn in the menu bar's own color. */
     [image setTemplate:YES];
     [_item setImage:image];
@@ -158,6 +196,17 @@ static AudioObjectPropertyAddress globalAddress(AudioObjectPropertySelector sele
         AudioObjectAddPropertyListenerBlock(_device, &v, (__bridge void *)dispatch_get_main_queue(), changed);
         AudioObjectAddPropertyListenerBlock(_device, &m, (__bridge void *)dispatch_get_main_queue(), changed);
     }
+    /* Headphones plugged in or taken out: no notification says so; looked
+       at each second. */
+    _jackCheck = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) {
+        VolumeExtra *extra = weakSelf;
+        if (extra == nil) {
+            [t invalidate];
+            return;
+        }
+        if (isHeadphones(extra->_device) != extra->_headphones)
+            [extra showLevel];
+    }];
     return self;
 }
 
