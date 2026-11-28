@@ -109,10 +109,17 @@ static NSMenu *submenu(NSMenu *parent, NSString *title)
 
     if (controller == nil)
         return nil;
+    /* Let go once the window has closed, not while it closes: the
+       controller hears NSWindowWillCloseNotification more than once (as
+       the window's delegate and as its controller), and freed by the
+       first it crashed at the next (found on PC 1: closing the window
+       quit Terminal, at times). */
     controller.closed = ^(TMWindowController *c) {
-        TMAppDelegate *me = weakSelf;
-        if (me != nil)
-            [me->_controllers removeObject:c];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            TMAppDelegate *me = weakSelf;
+            if (me != nil)
+                [me->_controllers removeObject:c];
+        });
     };
     [_controllers addObject:controller];
     [controller showWindow:nil];
@@ -154,9 +161,10 @@ static NSMenu *submenu(NSMenu *parent, NSString *title)
 
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible
 {
+    /* NO: handled here (a window shown), nothing more for AppKit. */
     if (!visible)
         [self newWindowWithArguments:nil];
-    return YES;
+    return visible;
 }
 
 /* Quitting ends the shells (SIGHUP, as closing a terminal does). */

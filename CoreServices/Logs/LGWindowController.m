@@ -74,6 +74,8 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
         styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask
         backing:NSBackingStoreBuffered defer:NO];
 
+    /* Kept when closed: the Dock's icon shows it again. */
+    [window setReleasedWhenClosed:NO];
     if ((self = [super initWithWindow:window]) == nil)
         return nil;
     _all = [NSMutableArray array];

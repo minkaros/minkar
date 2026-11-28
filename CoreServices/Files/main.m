@@ -302,6 +302,22 @@ static NSMenu *submenu(NSMenu *menu, NSString *title)
         [self openWindowAt:FilesNewWindowFolder()];
 }
 
+/* A click on its Dock icon with no window on screen opens one, as the
+   reference's file manager does. NO: handled here. */
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible
+{
+    for (FilesWindowController *c in _windows)
+        if ([c.window isVisible] && ![c.window isMiniaturized])
+            return NO;
+    for (FilesWindowController *c in _windows)
+        if ([c.window isMiniaturized]) {
+            [c.window deminiaturize:nil];
+            return NO;
+        }
+    [self openWindowAt:FilesNewWindowFolder()];
+    return NO;
+}
+
 - (void)newWindow:(id)sender
 {
     [self openWindowAt:FilesNewWindowFolder()];

@@ -107,9 +107,10 @@ static NSMenu *submenu(NSMenu *parent, NSString *title)
 
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible
 {
+    /* NO: handled here (a window shown), nothing more for AppKit. */
     if (!visible)
         [self showMainWindow:nil];
-    return YES;
+    return visible;
 }
 
 - (void)applicationWillTerminate:(NSNotification *)note

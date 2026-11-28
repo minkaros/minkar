@@ -117,9 +117,10 @@ static NSMenu *submenu(NSMenu *parent, NSString *title)
 /* A click on its Dock icon with no window shows the window again. */
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible
 {
+    /* NO: handled here (a window shown), nothing more for AppKit. */
     if (!visible)
         [self showMainWindow:nil];
-    return YES;
+    return visible;
 }
 
 @end
