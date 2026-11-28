@@ -47,6 +47,19 @@ static CGFloat row(NSView *view, NSString *text, CGFloat y)
     return LABEL_WIDTH + 18;
 }
 
+/* A field's value; the one being edited gets it in its editor, which
+   stays (its own Return sent the action that brings the value back:
+   ending the editing there left it unable to edit again). */
+static void setFieldString(NSTextField *field, NSString *string)
+{
+    NSText *editor = [field currentEditor];
+
+    if (editor == nil)
+        [field setStringValue:string];
+    else if (![[editor string] isEqualToString:string])
+        [editor setString:string];
+}
+
 - (NSTextField *)field:(NSView *)view frame:(NSRect)frame
 {
     NSTextField *field = [[NSTextField alloc] initWithFrame:frame];
@@ -248,13 +261,13 @@ static CGFloat row(NSView *view, NSString *text, CGFloat y)
     TMPreferences *prefs = [TMPreferences sharedPreferences];
     NSUInteger scheme = [[TMPreferences schemeNames] indexOfObject:prefs.scheme];
 
-    [_shellField setStringValue:prefs.shell];
+    setFieldString(_shellField, prefs.shell);
     [_exitPopUp selectItemAtIndex:prefs.shellExitAction];
-    [_columnsField setIntValue:prefs.columns];
-    [_rowsField setIntValue:prefs.rows];
-    [_scrollbackField setIntegerValue:prefs.scrollbackLines];
+    setFieldString(_columnsField, [NSString stringWithFormat:@"%d", prefs.columns]);
+    setFieldString(_rowsField, [NSString stringWithFormat:@"%d", prefs.rows]);
+    setFieldString(_scrollbackField, [NSString stringWithFormat:@"%ld", (long)prefs.scrollbackLines]);
     [_bellPopUp selectItemAtIndex:prefs.bell];
-    [_fontSizeField setIntegerValue:(NSInteger)prefs.fontSize];
+    setFieldString(_fontSizeField, [NSString stringWithFormat:@"%ld", (long)prefs.fontSize]);
     NSInteger font = [_fontPopUp indexOfItemWithRepresentedObject:prefs.fontName];
     if (font < 0)
         font = [_fontPopUp indexOfItemWithRepresentedObject:@"Agave-Regular"];
