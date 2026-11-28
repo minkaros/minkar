@@ -34,6 +34,7 @@ MinkarHDAEngine::initWithController(MinkarHDA *controller, int output, unsigned 
     fOutput = output;
     fStream = stream;
     fInput = input;
+    fHeadphones = -1;
     fBytesPerFrame = 4;
     fFormat = HDA_FORMAT_BITS_16 | HDA_FORMAT_CHANNELS(2);     /* 48 kHz base */
     return true;
@@ -42,6 +43,12 @@ MinkarHDAEngine::initWithController(MinkarHDA *controller, int output, unsigned 
 void
 MinkarHDAEngine::free()
 {
+    if (fJackTimer != NULL) {
+        fJackTimer->cancelTimeout();
+        if (getWorkLoop() != NULL)
+            getWorkLoop()->removeEventSource(fJackTimer);
+        OSSafeReleaseNULL(fJackTimer);
+    }
     OSSafeReleaseNULL(fBuffer);
     OSSafeReleaseNULL(fBDL);
     OSSafeReleaseNULL(fInBuffer);
@@ -151,7 +158,82 @@ MinkarHDAEngine::initHardware(IOService *provider)
     setOutputSampleLatency(32);
     createControls();
     createInputControls();
+    findHeadphones();
     return true;
+}
+
+/* ---- Headphones ---------------------------------------------------------- */
+
+/* Another output of the codec that is a headphone jack (a case's front
+   one, beside the board's line out), when this engine's is not: it plays
+   the same sound, and is watched for a plug (every half second). */
+void
+MinkarHDAEngine::findHeadphones()
+{
+    const HDAOutput *out = &fController->fOutputs[fOutput];
+
+    if (out->device == HDA_DEVICE_HP_OUT || out->device == HDA_DEVICE_DIGITAL_OUT)
+        return;
+    for (int i = 0; i < fController->fOutputCount; i++) {
+        const HDAOutput *hp = &fController->fOutputs[i];
+        if (i != fOutput && hp->cad == out->cad && hp->device == HDA_DEVICE_HP_OUT) {
+            fHeadphones = i;
+            break;
+        }
+    }
+    if (fHeadphones < 0)
+        return;
+    applyOutputAmp();
+    setProperty("HDAHeadphones", false);
+    HDAWidget *pin = fController->widgetAt(fController->fOutputs[fHeadphones].cad,
+                                           fController->fOutputs[fHeadphones].pin);
+    if (pin == NULL || !(pin->pinCaps & HDA_PINCAP_PRESENCE) || HDA_CONFIG_NO_JACK_DETECT(pin->config))
+        return;     /* no way to tell: both jacks play */
+    fJackTimer = IOTimerEventSource::timerEventSource(this, checkJack);
+    if (fJackTimer == NULL || getWorkLoop() == NULL ||
+        getWorkLoop()->addEventSource(fJackTimer) != kIOReturnSuccess) {
+        OSSafeReleaseNULL(fJackTimer);
+        return;
+    }
+    checkJack(this, fJackTimer);
+}
+
+void
+MinkarHDAEngine::checkJack(OSObject *owner, IOTimerEventSource *timer)
+{
+    MinkarHDAEngine *self = OSDynamicCast(MinkarHDAEngine, owner);
+
+    if (self == NULL || self->fHeadphones < 0)
+        return;
+    const HDAOutput *hp = &self->fController->fOutputs[self->fHeadphones];
+    uint32_t sense = 0;
+
+    self->fController->verb(hp->cad, hp->pin, HDA_VERB_SET_PIN_SENSE, 0);
+    if (self->fController->verb(hp->cad, hp->pin, HDA_VERB_GET_PIN_SENSE, 0, &sense)) {
+        bool plugged = (sense & HDA_PIN_SENSE_PRESENCE) != 0;
+        if (plugged != self->fHeadphonesIn)
+            self->headphonesPlugged(plugged);
+    }
+    timer->setTimeoutMS(500);
+}
+
+/* Plugged in: the engine's own jack (and its codec's other line outs and
+   speakers) silent, the stream's terminal headphones; taken out: back. */
+void
+MinkarHDAEngine::headphonesPlugged(bool plugged)
+{
+    const HDAOutput *hp = &fController->fOutputs[fHeadphones];
+
+    fHeadphonesIn = plugged;
+    for (int i = 0; i < fController->fOutputCount; i++) {
+        const HDAOutput *o = &fController->fOutputs[i];
+        if (i == fHeadphones || o->cad != hp->cad ||
+            (o->device != HDA_DEVICE_LINE_OUT && o->device != HDA_DEVICE_SPEAKER))
+            continue;
+        fController->verb(o->cad, o->pin, HDA_VERB_SET_PIN_CONTROL, plugged ? 0 : HDA_PIN_CONTROL_OUT);
+    }
+    setProperty("HDAHeadphones", plugged);
+    IOLog("MinkarHDA: headphones %s (pin %u)\n", plugged ? "plugged in" : "taken out", hp->pin);
 }
 
 /* ---- Running ----------------------------------------------------------- */
@@ -205,6 +287,12 @@ MinkarHDAEngine::performAudioEngineStart()
     /* The DAC takes the stream's tag, channels from 0, and its format. */
     c->verb(out->cad, out->dac, HDA_VERB_SET_CONVERTER_STREAM, (uint32_t)(tag << 4));
     c->verb4(out->cad, out->dac, HDA_VERB_SET_CONVERTER_FORMAT, fFormat);
+    if (fHeadphones >= 0) {
+        /* The headphones' DAC takes the same stream. */
+        const HDAOutput *hp = &c->fOutputs[fHeadphones];
+        c->verb(hp->cad, hp->dac, HDA_VERB_SET_CONVERTER_STREAM, (uint32_t)(tag << 4));
+        c->verb4(hp->cad, hp->dac, HDA_VERB_SET_CONVERTER_FORMAT, fFormat);
+    }
     if (fInput >= 0) {
         const HDAInput *in = &c->fInputs[fInput];
 
@@ -243,6 +331,8 @@ MinkarHDAEngine::performAudioEngineStop()
     c->write32(HDA_INTCTL, c->read32(HDA_INTCTL) & ~(1U << index));
     c->write8(sd + HDA_SD_STS, HDA_SDSTS_BCIS | HDA_SDSTS_FIFOE | HDA_SDSTS_DESE);
     c->verb(out->cad, out->dac, HDA_VERB_SET_CONVERTER_STREAM, 0);
+    if (fHeadphones >= 0)
+        c->verb(c->fOutputs[fHeadphones].cad, c->fOutputs[fHeadphones].dac, HDA_VERB_SET_CONVERTER_STREAM, 0);
     if (fInput >= 0) {
         const HDAInput *in = &c->fInputs[fInput];
         c->write8(c->inputStream(0) + HDA_SD_STS, HDA_SDSTS_BCIS | HDA_SDSTS_FIFOE | HDA_SDSTS_DESE);
@@ -390,6 +480,17 @@ MinkarHDAEngine::applyOutputAmp()
 
     fController->verb4(out->cad, out->dac, HDA_VERB_SET_AMP, HDA_AMP_SET_OUTPUT |
         HDA_AMP_SET_LEFT | HDA_AMP_SET_RIGHT | (fMuted ? HDA_AMP_MUTE : 0) | (uint32_t)fVolume);
+    /* The headphones' DAC at the same level (within its own steps). */
+    if (fHeadphones >= 0) {
+        const HDAOutput *hp = &fController->fOutputs[fHeadphones];
+        HDAWidget *dac = fController->widgetAt(hp->cad, hp->dac);
+        if (dac != NULL && (dac->caps & HDA_WCAP_OUT_AMP)) {
+            uint32_t steps = HDA_AMPCAP_STEPS(dac->outAmpCaps);
+            uint32_t level = (uint32_t)fVolume > steps ? steps : (uint32_t)fVolume;
+            fController->verb4(hp->cad, hp->dac, HDA_VERB_SET_AMP, HDA_AMP_SET_OUTPUT |
+                HDA_AMP_SET_LEFT | HDA_AMP_SET_RIGHT | (fMuted ? HDA_AMP_MUTE : 0) | level);
+        }
+    }
 }
 
 IOReturn

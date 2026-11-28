@@ -10,6 +10,7 @@
 #include <IOKit/IOService.h>
 #include <IOKit/IOLocks.h>
 #include <IOKit/IOInterruptEventSource.h>
+#include <IOKit/IOTimerEventSource.h>
 #include <IOKit/audio/IOAudioDevice.h>
 #include <IOKit/audio/IOAudioEngine.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
@@ -176,6 +177,9 @@ private:
     void applyOutputAmp();
     void applyInputAmp();
     static IOReturn inputGainChanged(OSObject *target, IOAudioControl *control, SInt32 oldValue, SInt32 newValue);
+    void findHeadphones();
+    void headphonesPlugged(bool plugged);
+    static void checkJack(OSObject *owner, IOTimerEventSource *timer);
     void resetStream(uint32_t sd);
     void programStream(uint32_t sd, IOBufferMemoryDescriptor *bdl, uint8_t tag);
 
@@ -193,6 +197,13 @@ private:
     IOBufferMemoryDescriptor *fInBuffer;        /* recorded samples */
     IOBufferMemoryDescriptor *fInBDL;
     SInt32                    fInputGain;       /* the ADC's amplifier steps */
+
+    /* Headphones on a jack of their own (a case's front one): the same
+       sound on their DAC, and the other outputs silent while something
+       is plugged in there. */
+    int                       fHeadphones;      /* index into fOutputs, or -1 */
+    bool                      fHeadphonesIn;
+    IOTimerEventSource       *fJackTimer;
 };
 
 #endif /* _MINKAR_HDA_DRIVER_H_ */

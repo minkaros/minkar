@@ -125,6 +125,9 @@ struct HDAResponse {
 #define HDA_VERB_GET_CONVERTER_STREAM   0xF06
 #define HDA_VERB_SET_CONVERTER_STREAM   0x706
 #define HDA_VERB_GET_PIN_CONTROL        0xF07
+#define HDA_VERB_GET_PIN_SENSE          0xF09   /* bit 31: something plugged in */
+#define  HDA_PIN_SENSE_PRESENCE         0x80000000
+#define HDA_VERB_SET_PIN_SENSE          0x709   /* starts a sense */
 #define HDA_VERB_SET_PIN_CONTROL        0x707
 #define  HDA_PIN_CONTROL_IN             0x20
 #define  HDA_PIN_CONTROL_OUT            0x40
@@ -179,6 +182,7 @@ struct HDAResponse {
 #define  HDA_PINCAP_OUTPUT              0x00000010
 #define  HDA_PINCAP_INPUT               0x00000020
 #define  HDA_PINCAP_HP                  0x00000008
+#define  HDA_PINCAP_PRESENCE            0x00000004  /* presence detect */
 #define  HDA_PINCAP_EAPD                0x00010000
 #define  HDA_PINCAP_VREF_80             0x00000400  /* VREF 80% (bits 15:8) */
 #define HDA_PARAM_IN_AMP_CAPS           0x0D
@@ -211,6 +215,7 @@ enum {
 #define  HDA_CONNECT_FIXED              2
 #define  HDA_CONNECT_BOTH               3
 #define HDA_CONFIG_DEVICE(c)            (((c) >> 20) & 0xF)
+#define HDA_CONFIG_NO_JACK_DETECT(c)    (((c) >> 8) & 0x1)   /* misc: jack detect override */
 #define  HDA_DEVICE_LINE_OUT            0x0
 #define  HDA_DEVICE_SPEAKER             0x1
 #define  HDA_DEVICE_HP_OUT              0x2

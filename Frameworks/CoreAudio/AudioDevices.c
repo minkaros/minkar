@@ -387,9 +387,21 @@ static OSStatus streamGet(Device *d, Boolean input, const AudioObjectPropertyAdd
     case kAudioStreamPropertyDirection:
         *(UInt32 *)out = input ? 1 : 0;
         break;
-    case kAudioStreamPropertyTerminalType:
-        *(UInt32 *)out = input ? kAudioStreamTerminalTypeMicrophone : kAudioStreamTerminalTypeSpeaker;
+    case kAudioStreamPropertyTerminalType: {
+        /* Output: headphones while the driver says some are plugged in
+           (an HDA codec's headphone jack, HDAHeadphones on its engine). */
+        UInt32 type = input ? kAudioStreamTerminalTypeMicrophone : kAudioStreamTerminalTypeSpeaker;
+        if (!input && d->plugIn == NULL && d->engine != 0) {
+            CFTypeRef hp = copyProperty(d->engine, "HDAHeadphones");
+            if (hp != NULL) {
+                if (CFGetTypeID(hp) == CFBooleanGetTypeID() && CFBooleanGetValue(hp))
+                    type = kAudioStreamTerminalTypeHeadphones;
+                CFRelease(hp);
+            }
+        }
+        *(UInt32 *)out = type;
         break;
+    }
     case kAudioStreamPropertyStartingChannel:
         *(UInt32 *)out = 1;
         break;
