@@ -29,6 +29,9 @@
 #define WINDOW_BORDER_THICKNESS 1
 #define IMAGE_TITLE_GAP 8
 
+/* A callout's arrow (NSMenu's _popUpAsCalloutPointingTo:event:). */
+const CGFloat kNSMenuCalloutArrowHeight = 9;
+
 static NSRect boundsToTitleAreaRect(NSRect rect){
    return NSInsetRect(rect, WINDOW_BORDER_THICKNESS, WINDOW_BORDER_THICKNESS);
 }
@@ -204,6 +207,11 @@ static void resetHelpMenu(NSMenu *menu) {
 
 -(BOOL)isFlipped {
     return YES;
+}
+
+-(void)_setCalloutTipX:(CGFloat)x {
+    _calloutTipX = x;
+    [self setNeedsDisplay:YES];
 }
 
 -(BOOL)isOpaque {
@@ -737,6 +745,9 @@ static void resetHelpMenu(NSMenu *menu) {
         CGFloat r = 6;
         BOOL fromBar = ([[self menu] supermenu] != nil && [[self menu] supermenu] == [NSApp mainMenu]);
         NSRect shape = NSInsetRect(bounds, 0.5, 0.5);
+        /* A callout: the surface above, its arrow below it. */
+        if (_calloutTipX > 0)
+            shape.size.height -= kNSMenuCalloutArrowHeight;
         NSBezierPath *path = [NSBezierPath bezierPath];
         BOOL flipped = [self isFlipped];
         CGFloat top = flipped ? NSMinY(shape) : NSMaxY(shape), bottom = flipped ? NSMaxY(shape) : NSMinY(shape);
@@ -770,6 +781,23 @@ static void resetHelpMenu(NSMenu *menu) {
         [[NSColor windowFrameColor] setStroke];
         [path setLineWidth:1];
         [path stroke];
+        if (_calloutTipX > 0) {
+            /* The arrow, from the surface's bottom edge down to its tip:
+               filled over the edge, so the surface and it are one. */
+            CGFloat half = kNSMenuCalloutArrowHeight + 1;
+            CGFloat x = MIN(MAX(_calloutTipX, NSMinX(shape) + r + half), NSMaxX(shape) - r - half);
+            CGFloat base = bottom, tip = NSMaxY(bounds) - 0.5;
+            NSBezierPath *arrow = [NSBezierPath bezierPath];
+
+            [arrow moveToPoint:NSMakePoint(x - half, base)];
+            [arrow lineToPoint:NSMakePoint(x, tip)];
+            [arrow lineToPoint:NSMakePoint(x + half, base)];
+            [[NSColor menuBackgroundColor] setFill];
+            NSRectFillUsingOperation(NSMakeRect(x - half + 1, base - 1, 2 * half - 2, 2), NSCompositeSourceOver);
+            [arrow fill];
+            [arrow setLineWidth:1];
+            [arrow stroke];
+        }
     }
 
     /* Only the items in the rectangle; the content moved up by the

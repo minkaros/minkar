@@ -121,6 +121,49 @@ static void postItemNotification(NSMenu *menu, NSString *name, NSUInteger index)
    return item;
 }
 
+/* A callout, as the reference's Dock menus: the menu centered over the
+   point (the top middle of an icon), an arrow from its bottom edge down
+   to it, kept on the screen (the arrow still at the point). The menu
+   stays open until an item is chosen or it is left; the item, or nil. */
+extern const CGFloat kNSMenuCalloutArrowHeight;
+
+-(NSMenuItem *)_popUpAsCalloutPointingTo:(NSPoint)tip event:(NSEvent *)event {
+   if([_itemArray count]==0 && [_delegate respondsToSelector:@selector(menuNeedsUpdate:)])
+    [_delegate menuNeedsUpdate:self];
+   if([_itemArray count]==0)
+    return nil;
+
+   NSMenuWindow *menuWindow=[[NSMenuWindow alloc] initWithMenu:self];
+   NSMenuView   *menuView=[menuWindow menuView];
+   NSRect        frame=[menuWindow frame];
+   NSScreen     *screen=[NSScreen mainScreen];
+
+   for(NSScreen *check in [NSScreen screens])
+    if(NSPointInRect(tip,[check frame]))
+     screen=check;
+
+   NSRect visible=[screen frame];
+   CGFloat margin=4;
+
+   frame.size.height+=kNSMenuCalloutArrowHeight;
+   frame.origin.x=floor(tip.x-frame.size.width/2);
+   frame.origin.x=MAX(NSMinX(visible)+margin,MIN(frame.origin.x,NSMaxX(visible)-margin-frame.size.width));
+   frame.origin.y=tip.y;
+   if(NSMaxY(frame)>NSMaxY([screen visibleFrame]))
+    frame.origin.y=NSMaxY([screen visibleFrame])-frame.size.height;
+   [menuWindow setFrame:frame display:NO];
+   [menuView setFrame:NSMakeRect(0,0,frame.size.width,frame.size.height)];
+   [menuView _setCalloutTipX:tip.x-frame.origin.x];
+   /* Drawn at its new size before it shows (made taller for the arrow). */
+   [menuWindow display];
+   [menuWindow orderFront:nil];
+
+   NSMenuItem *item=[menuView _trackAndPerform:event selecting:NSNotFound startedOpen:NO];
+
+   [menuWindow close];
+   return item;
+}
+
 /* The view hears of it before the menu opens and after it closes, as on
    the reference (a view may change the menu then). */
 +(void)popUpContextMenu:(NSMenu *)menu withEvent:(NSEvent *)event forView:(NSView *)view {

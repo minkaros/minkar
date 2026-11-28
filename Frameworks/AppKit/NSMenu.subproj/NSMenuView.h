@@ -54,9 +54,14 @@
     NSUInteger _itemTopsCount;
     CGFloat _contentHeight;
     CGFloat _scrollOffset;
+    /* Minkar: a callout's arrow (the Dock's menus) at the bottom edge,
+       its tip this far from the left; 0, none. */
+    CGFloat _calloutTipX;
 }
 
 -initWithMenu:(NSMenu *)menu;
+/* The arrow under a callout, its tip at x (0: none). */
+-(void)_setCalloutTipX:(CGFloat)x;
 -(NSArray *)itemArray;
 -(NSArray *)visibleItemArray;
 -(NSSize)sizeForMenuItemImage:(NSMenuItem *)item;
