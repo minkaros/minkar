@@ -19,6 +19,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 APPKIT_EXPORT NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps);
 
 @interface NSWindow (NSWindow_private)
+/* Gives back the window server's window now (a window kept when closed
+ * keeps it, hidden, until it is freed). */
+- (void)_releaseServerWindow;
 /* The title bar's close, minimize and zoom controls left out entirely (an
  * alert's), not only shown faint for a style that lacks them. */
 - (void)_setHidesWindowControls:(BOOL)hides;

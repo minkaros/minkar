@@ -27,6 +27,8 @@ static const CGFloat kStateColumn = 16;
 }
 @end
 
+void _NSDrawMenuSelection(NSRect rect, CGFloat insetX, CGFloat insetY);
+
 @implementation NSMenuItemCell
 
 - (void)dealloc {
@@ -180,10 +182,8 @@ static NSString *keyEquivalentString(NSMenuItem *item) {
 }
 
 - (void)drawBorderAndBackgroundWithFrame:(NSRect)cellFrame inView:(NSView *)controlView {
-    if([self isHighlighted]) {
-        [[NSColor selectedMenuItemColor] setFill];
-        NSRectFill(cellFrame);
-    }
+    if([self isHighlighted])
+        _NSDrawMenuSelection(cellFrame, 5, 0);
 }
 
 @end

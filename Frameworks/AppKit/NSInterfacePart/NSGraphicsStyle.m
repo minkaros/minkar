@@ -343,15 +343,23 @@ static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
 	CGContextFillPath(context);
 }
 
+/* Atlas's selection, in menus and in the menu bar: a rounded rectangle
+   inset from the edges, not a band from side to side. Drawn over the
+   background (the color may be translucent). */
+void _NSDrawMenuSelection(NSRect rect,CGFloat insetX,CGFloat insetY) {
+	NSRect   box=NSInsetRect(rect,insetX,insetY);
+	CGFloat  radius=MIN(5,NSHeight(box)/2);
+
+	if(NSWidth(box)<=0 || NSHeight(box)<=0)
+		return;
+	[[NSColor selectedMenuItemColor] setFill];
+	[[NSBezierPath bezierPathWithRoundedRect:box xRadius:radius yRadius:radius] fill];
+}
+
 -(void)drawMenuSelectionInRect:(NSRect)rect enabled:(BOOL)enabled
 {
 	if (enabled)
-	{
-		/* Over the menu's background: the color may be translucent, and
-		   NSRectFill copies it, which would leave the window see-through. */
-		[[NSColor selectedMenuItemColor] setFill];
-		NSRectFillUsingOperation(rect,NSCompositeSourceOver);
-	}
+		_NSDrawMenuSelection(rect,5,0);
 }
 
 -(void)drawMenuWindowBackgroundInRect:(NSRect)rect {
@@ -364,10 +372,7 @@ static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
 -(void)drawMenuBarItemBorderInRect:(NSRect)rect hover:(BOOL)hovering selected:(BOOL)selected
 {
 	if (selected || hovering)
-	{
-		[[NSColor selectedMenuItemColor] setFill];
-		NSRectFill(rect);
-	}
+		_NSDrawMenuSelection(rect,0,2);
 }
 
 BOOL _NSSystemAppearanceIsDark(void);

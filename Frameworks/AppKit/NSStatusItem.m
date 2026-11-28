@@ -68,6 +68,8 @@ static const CGFloat kItemPadding = 8;
 @interface NSStatusBarWindow : NSPanel
 @end
 
+void _NSDrawMenuSelection(NSRect rect, CGFloat insetX, CGFloat insetY);
+
 @implementation NSStatusBarWindow
 
 - (BOOL)canBecomeKeyWindow {
@@ -132,8 +134,7 @@ extern NSColor *_NSTemplateTintColor;
     NSColor *ink = highlighted ? [NSColor selectedMenuItemTextColor] : _NSMenuBarTextColor();
 
     if(highlighted) {
-        [[NSColor selectedMenuItemColor] setFill];
-        [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect([self bounds], 0, 1) xRadius:4 yRadius:4] fill];
+        _NSDrawMenuSelection([self bounds], 0, 2);
     }
     /* A plain title in the bar's text color as it is now (the appearance
        may have changed since it was set), white while highlighted. */
@@ -355,6 +356,9 @@ static NSString *visibleKey(NSString *name) {
 
 - (void)dealloc {
     [_window close];
+    /* Its server window goes with it (a window kept when closed keeps
+       its own until freed, and the app's list may hold it a while). */
+    [_window _releaseServerWindow];
     [_window release];
     [_button _setStatusItem:nil];
     [_button release];
@@ -474,10 +478,8 @@ static NSString *visibleKey(NSString *name) {
 }
 
 - (void)drawStatusBarBackgroundInRect:(NSRect)rect withHighlight:(BOOL)highlight {
-    if(highlight) {
-        [[NSColor selectedMenuItemColor] setFill];
-        NSRectFillUsingOperation(rect, NSCompositeSourceOver);
-    }
+    if(highlight)
+        _NSDrawMenuSelection(rect, 0, 2);
 }
 
 /* The earlier API: the button's properties. */
