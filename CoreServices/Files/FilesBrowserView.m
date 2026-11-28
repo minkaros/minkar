@@ -178,6 +178,25 @@ static dev_t deviceOf(NSURL *url)
     return NSMakeRect(0, kHeaderHeight + i * kRowHeight, NSWidth([self bounds]), kRowHeight);
 }
 
+- (NSRect)screenRectOfIconForItem:(FilesItem *)item
+{
+    NSUInteger i = [_items indexOfObjectIdenticalTo:item];
+    NSRect icon;
+
+    if (i == NSNotFound || [self window] == nil)
+        return NSZeroRect;
+    NSRect cell = [self rectForIndex:i];
+    if (_mode == FilesViewModeIcons)
+        icon = NSMakeRect(NSMidX(cell) - kIconSize / 2, NSMinY(cell) + 6, kIconSize, kIconSize);
+    else
+        icon = NSMakeRect(8, NSMinY(cell) + 3, 16, 16);
+    if (!NSIntersectsRect(icon, [self visibleRect]))
+        return NSZeroRect;
+    icon = [self convertRect:icon toView:nil];
+    icon.origin = [[self window] convertBaseToScreen:icon.origin];
+    return icon;
+}
+
 - (NSInteger)indexAtPoint:(NSPoint)p
 {
     for (NSUInteger i = 0; i < [_items count]; i++)
@@ -592,3 +611,52 @@ static NSArray<NSURL *> *draggedURLs(id<NSDraggingInfo> info)
 }
 
 @end
+
+/* -- The open effect -- */
+
+static const NSTimeInterval kOpenEffectTime = 0.3;
+static const CGFloat kOpenEffectGrowth = 1.8;   /* its size at the end, times the icon's */
+
+void FilesShowOpenEffect(NSImage *icon, NSRect screenRect)
+{
+    if (icon == nil || NSIsEmptyRect(screenRect))
+        return;
+    /* Drawn large once (the icon's best size for the end), then scaled. */
+    CGFloat end = ceil(MAX(NSWidth(screenRect), NSHeight(screenRect)) * kOpenEffectGrowth);
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:screenRect styleMask:NSBorderlessWindowMask
+                                                     backing:NSBackingStoreBuffered defer:NO];
+    NSImageView *view = [[NSImageView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(screenRect), NSHeight(screenRect))];
+    NSImage *image = [icon copy];
+
+    [image setSize:NSMakeSize(end, end)];
+    [view setImage:image];
+    [view setImageScaling:NSImageScaleProportionallyUpOrDown];
+    [view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+    [window setContentView:view];
+    [window setOpaque:NO];
+    [window setBackgroundColor:[NSColor clearColor]];
+    [window setHasShadow:NO];
+    [window setIgnoresMouseEvents:YES];
+    [window setReleasedWhenClosed:NO];
+    [window setLevel:NSPopUpMenuWindowLevel];
+    [window setAlphaValue:0.7];
+    [window orderFront:nil];
+
+    NSDate *start = [NSDate date];
+    NSTimer *timer = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *t) {
+        CGFloat k = MIN([[NSDate date] timeIntervalSinceDate:start] / kOpenEffectTime, 1);
+        CGFloat e = 1 - (1 - k) * (1 - k);                  /* fast, then slower */
+        CGFloat scale = 1 + (kOpenEffectGrowth - 1) * e;
+        NSRect f = NSMakeRect(NSMidX(screenRect) - NSWidth(screenRect) * scale / 2,
+                              NSMidY(screenRect) - NSHeight(screenRect) * scale / 2,
+                              NSWidth(screenRect) * scale, NSHeight(screenRect) * scale);
+
+        [window setFrame:NSIntegralRect(f) display:YES];
+        [window setAlphaValue:0.7 * (1 - k)];
+        if (k >= 1) {
+            [t invalidate];
+            [window orderOut:nil];
+        }
+    }];
+    [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+}

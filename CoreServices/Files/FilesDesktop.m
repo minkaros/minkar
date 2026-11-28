@@ -8,6 +8,7 @@
 
 #import "FilesDesktop.h"
 #import "FilesItem.h"
+#import "FilesBrowserView.h"
 #import "FilesInfoWindow.h"
 #import "FilesOperations.h"
 #import "FilesPreferences.h"
@@ -174,8 +175,25 @@ static NSImage *volumeIcon(void)
         [self selectOnly:index];
     _pressed = index;
     _downPoint = p;
-    if ([event clickCount] == 2 && index >= 0)
+    if ([event clickCount] == 2 && index >= 0) {
+        [self showOpenEffect];
         [self.desktop open:[[self selectedItems] valueForKey:@"URL"]];
+    }
+}
+
+/* The selected apps and documents (not folders nor disks): their icons
+   grow and fade as they open. */
+- (void)showOpenEffect
+{
+    [_selection enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) {
+        FilesItem *item = self->_items[i];
+        if (item.isFolder || isVolume(item.URL))
+            return;
+        NSRect cell = [self rectForIndex:i];
+        NSRect icon = [self convertRect:NSMakeRect(NSMidX(cell) - kIcon / 2, NSMinY(cell) + 4, kIcon, kIcon) toView:nil];
+        icon.origin = [[self window] convertBaseToScreen:icon.origin];
+        FilesShowOpenEffect(item.icon, icon);
+    }];
 }
 
 - (void)mouseUp:(NSEvent *)event
@@ -268,7 +286,7 @@ static NSImage *volumeIcon(void)
     return menu;
 }
 
-- (void)openSelection:(id)sender { [self.desktop open:[[self selectedItems] valueForKey:@"URL"]]; }
+- (void)openSelection:(id)sender { [self showOpenEffect]; [self.desktop open:[[self selectedItems] valueForKey:@"URL"]]; }
 - (void)ejectSelection:(id)sender { [self.desktop eject:[[self selectedItems] valueForKey:@"URL"]]; }
 
 - (void)getInfo:(id)sender

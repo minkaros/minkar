@@ -494,7 +494,10 @@ static void folderEvents(ConstFSEventStreamRef stream, void *info, size_t count,
             if (volume != nil)
                 [self goToFolder:volume];
         }];
-    else if (![[NSWorkspace sharedWorkspace] openFile:[item.URL path]])
+    else if ([[NSWorkspace sharedWorkspace] openFile:[item.URL path]]) {
+        if (_browser.mode != FilesViewModeColumns)
+            FilesShowOpenEffect(item.icon, [_browser screenRectOfIconForItem:item]);
+    } else
         NSBeep();   /* documents open with LaunchServices' open code (Phase 3, item 4) */
 }
 

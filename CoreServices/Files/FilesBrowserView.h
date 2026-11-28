@@ -45,6 +45,12 @@ typedef NS_ENUM(NSInteger, FilesViewMode) {
 - (void)selectItemNamed:(NSString *)name;
 /* Sized again to its scroll view's width and its items. */
 - (void)relayout;
+/* Where the item's icon is on the screen (NSZeroRect if not shown). */
+- (NSRect)screenRectOfIconForItem:(FilesItem *)item;
 @end
+
+/* An item opened: a copy of its icon grows from where it is and fades
+   (as the reference's file manager shows an app or document opening). */
+void FilesShowOpenEffect(NSImage *icon, NSRect screenRect);
 
 NS_ASSUME_NONNULL_END
