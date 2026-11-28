@@ -102,3 +102,11 @@
 -(void)setWindow:(NSWindow *)window;
 
 @end
+
+/* A menu's own surface and edge colors, its supermenus' or the
+   appearance's (NSMenu.m). */
+@interface NSMenu (NSMenuColors)
+-(void)_setBackgroundColor:(NSColor *)color frameColor:(NSColor *)frame;
+-(NSColor *)_effectiveBackgroundColor;
+-(NSColor *)_effectiveFrameColor;
+@end

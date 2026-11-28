@@ -806,9 +806,9 @@ void _NSAppearancePop(BOOL was);
                  controlPoint1:NSMakePoint(NSMinX(shape), top + dy * rt * 0.45)
                  controlPoint2:NSMakePoint(NSMinX(shape) + rt * 0.55, top)];
         [path closePath];
-        [[NSColor menuBackgroundColor] setFill];
+        [[[self menu] _effectiveBackgroundColor] setFill];
         [path fill];
-        [[NSColor windowFrameColor] setStroke];
+        [[[self menu] _effectiveFrameColor] setStroke];
         [path setLineWidth:1];
         [path stroke];
         if (_calloutTipX > 0) {
@@ -822,7 +822,7 @@ void _NSAppearancePop(BOOL was);
             [arrow moveToPoint:NSMakePoint(x - half, base)];
             [arrow lineToPoint:NSMakePoint(x, tip)];
             [arrow lineToPoint:NSMakePoint(x + half, base)];
-            [[NSColor menuBackgroundColor] setFill];
+            [[[self menu] _effectiveBackgroundColor] setFill];
             NSRectFillUsingOperation(NSMakeRect(x - half + 1, base - 1, 2 * half - 2, 2), NSCompositeSourceOver);
             [arrow fill];
             [arrow setLineWidth:1];

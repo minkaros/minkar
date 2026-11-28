@@ -83,7 +83,7 @@ void _NSAppearancePop(BOOL was);
     /* In a transparency layer: the shadow is cast as the layer ends. */
     CGContextRef context=[[NSGraphicsContext currentContext] graphicsPort];
     CGContextBeginTransparencyLayer(context,NULL);
-    [[NSColor menuBackgroundColor] setFill];
+    [[[_menuView menu] _effectiveBackgroundColor] setFill];
     [outline fill];
     CGContextEndTransparencyLayer(context);
     [NSGraphicsContext restoreGraphicsState];
@@ -774,6 +774,33 @@ static char appearanceKey;
     if([menu appearance]!=nil)
      return [menu appearance];
    return [NSApp effectiveAppearance];
+}
+
+/* Minkar: a menu's own surface and edge colors (the Dock's, as the name
+   over its icons), its submenus' too; nil for the appearance's. */
+static char backgroundColorKey,frameColorKey;
+
+-(void)_setBackgroundColor:(NSColor *)color frameColor:(NSColor *)frame {
+   objc_setAssociatedObject(self,&backgroundColorKey,color,OBJC_ASSOCIATION_RETAIN);
+   objc_setAssociatedObject(self,&frameColorKey,frame,OBJC_ASSOCIATION_RETAIN);
+}
+
+-(NSColor *)_effectiveBackgroundColor {
+   for(NSMenu *menu=self;menu!=nil;menu=[menu supermenu]){
+    NSColor *color=objc_getAssociatedObject(menu,&backgroundColorKey);
+    if(color!=nil)
+     return color;
+   }
+   return [NSColor menuBackgroundColor];
+}
+
+-(NSColor *)_effectiveFrameColor {
+   for(NSMenu *menu=self;menu!=nil;menu=[menu supermenu]){
+    NSColor *color=objc_getAssociatedObject(menu,&frameColorKey);
+    if(color!=nil)
+     return color;
+   }
+   return [NSColor windowFrameColor];
 }
 
 @end
