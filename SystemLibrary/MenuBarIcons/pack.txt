@@ -7,6 +7,6 @@ audio-volume-high	volume-up
 audio-volume-medium	volume-down
 audio-volume-low	volume-off
 audio-volume-muted	volume-mute
-network-wired		ethernet
+network-wired		diagram-3
 network-offline		plug
 video-display		display

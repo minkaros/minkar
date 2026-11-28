@@ -24,6 +24,7 @@
 #include <os/log.h>
 #import "NetworkAdvanced.h"
 #import "../PaneLock.h"
+#import "../MenuExtraList.h"
 
 @interface NetworkPane : NSPreferencePane <SFAuthorizationViewDelegate>
 @end
@@ -375,11 +376,26 @@ static const NSUInteger kMethodCount = 5;
     [_apply setAction:@selector(apply:)];
     [view addSubview:_apply];
 
+    /* As on the reference: the Network Menu Extra in the menu bar or not.
+       The user's own choice, not behind the lock. */
+    NSButton *show = [[NSButton alloc] initWithFrame:NSMakeRect(20, 12, kWidth - 360, 22)];
+    [show setButtonType:NSButtonTypeSwitch];
+    [show setTitle:[self text:@"Show network status in menu bar"]];
+    [show setState:MenuExtraIsShown(@"Network") ? NSOnState : NSOffState];
+    [show setTarget:self];
+    [show setAction:@selector(showInMenuBar:)];
+    [view addSubview:show];
+
     /* Changing the network is an administrator's: the lock. */
     NSView *pane = paneWithLock(view, @"system.preferences.network", self, &_lock);
     [self lockChanged];
     [self setMainView:pane];
     return pane;
+}
+
+- (void)showInMenuBar:(NSButton *)sender
+{
+    MenuExtraSetShown(@"Network", [sender state] == NSOnState);
 }
 
 /* Everything again with the lock's state: the preferences opened anew
