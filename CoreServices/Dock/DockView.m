@@ -100,6 +100,8 @@ static NSUInteger separatorCount(DockModel *model)
 
 @interface DockLabelView : NSView
 @property (nonatomic, copy) NSString *text;
+/* Its arrow's height under it, pointing down to the icon (0: none). */
+@property (nonatomic) CGFloat arrow;
 @end
 
 @implementation DockLabelView
@@ -123,13 +125,39 @@ static NSUInteger separatorCount(DockModel *model)
 
 - (void)drawRect:(NSRect)dirty
 {
+    NSRect body = [self bounds];
+
     [[NSColor clearColor] set];
     NSRectFill([self bounds]);
+    body.origin.y += self.arrow;
+    body.size.height -= self.arrow;
+    /* As the reference's: one outline, the rounded label with the arrow
+       to the icon coming out of its bottom edge (no seam between them),
+       filled, and edged with a thin light line. */
+    NSRect edge = NSInsetRect(body, 0.5, 0.5);
+    CGFloat r = 6, x0 = NSMinX(edge), x1 = NSMaxX(edge), y0 = NSMinY(edge), y1 = NSMaxY(edge);
+    CGFloat mid = round(NSMidX(edge)) + 0.5, half = self.arrow + 1;
+    NSBezierPath *shape = [NSBezierPath bezierPath];
+
+    [shape moveToPoint:NSMakePoint(x0 + r, y0)];
+    if (self.arrow > 0) {
+        [shape lineToPoint:NSMakePoint(mid - half, y0)];
+        [shape lineToPoint:NSMakePoint(mid, NSMinY([self bounds]) + 0.5)];
+        [shape lineToPoint:NSMakePoint(mid + half, y0)];
+    }
+    [shape appendBezierPathWithArcFromPoint:NSMakePoint(x1, y0) toPoint:NSMakePoint(x1, y1) radius:r];
+    [shape appendBezierPathWithArcFromPoint:NSMakePoint(x1, y1) toPoint:NSMakePoint(x0, y1) radius:r];
+    [shape appendBezierPathWithArcFromPoint:NSMakePoint(x0, y1) toPoint:NSMakePoint(x0, y0) radius:r];
+    [shape appendBezierPathWithArcFromPoint:NSMakePoint(x0, y0) toPoint:NSMakePoint(x1, y0) radius:r];
+    [shape closePath];
     [[NSColor colorWithGenericGamma22White:0.12 alpha:0.85] setFill];
-    [[NSBezierPath bezierPathWithRoundedRect:[self bounds] xRadius:6 yRadius:6] fill];
+    [shape fill];
+    [[NSColor colorWithGenericGamma22White:1 alpha:0.28] setStroke];
+    [shape setLineWidth:1];
+    [shape stroke];
     NSSize size = [self.text sizeWithAttributes:[DockLabelView attributes]];
-    [self.text drawAtPoint:NSMakePoint(round((NSWidth([self bounds]) - size.width) / 2),
-                                       round((NSHeight([self bounds]) - size.height) / 2))
+    [self.text drawAtPoint:NSMakePoint(round((NSWidth(body) - size.width) / 2),
+                                       NSMinY(body) + round((NSHeight(body) - size.height) / 2))
             withAttributes:[DockLabelView attributes]];
 }
 
@@ -170,9 +198,11 @@ static NSUInteger separatorCount(DockModel *model)
 - (void)showText:(NSString *)text beside:(NSRect)tile orientation:(DockOrientation)orientation
 {
     BOOL same = [self isVisible] && [text isEqualToString:_view.text];
-    NSSize size = same ? NSMakeSize(NSWidth([self frame]) - 20, NSHeight([self frame]) - 8)
+    /* At the bottom, an arrow under it to the icon, as the reference's. */
+    CGFloat arrow = orientation == DockOrientationBottom ? 6 : 0;
+    NSSize size = same ? NSMakeSize(NSWidth([self frame]) - 20, NSHeight([self frame]) - 8 - _view.arrow)
                        : [text sizeWithAttributes:[DockLabelView attributes]];
-    CGFloat width = ceil(size.width) + 20, height = ceil(size.height) + 8;
+    CGFloat width = ceil(size.width) + 20, height = ceil(size.height) + 8 + arrow;
     NSRect frame;
 
     switch (orientation) {
@@ -183,7 +213,7 @@ static NSUInteger separatorCount(DockModel *model)
         frame = NSMakeRect(NSMinX(tile) - 10 - width, NSMidY(tile) - height / 2, width, height);
         break;
     default:
-        frame = NSMakeRect(NSMidX(tile) - width / 2, NSMaxY(tile) + 10, width, height);
+        frame = NSMakeRect(NSMidX(tile) - width / 2, NSMaxY(tile) + 7, width, height);
         break;
     }
     frame = NSIntegralRect(frame);
@@ -194,6 +224,7 @@ static NSUInteger separatorCount(DockModel *model)
         return;
     }
     _view.text = text;
+    _view.arrow = arrow;
     /* Drawn with its new frame: the server shows the new name at once,
        not the old one stretched into the new frame for a moment. */
     [_view setNeedsDisplay:YES];
@@ -1200,13 +1231,16 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
 }
 
 /* As the reference's Dock: over the icon, its arrow pointing to it, when
-   the Dock is at the bottom; beside the pointer on the sides. */
+   the Dock is at the bottom; beside the pointer on the sides. Dark. */
 - (void)popUpTileMenu:(NSMenu *)menu atIndex:(NSUInteger)index event:(NSEvent *)event
 {
+    /* Dark whatever the system's appearance, as the name over an icon
+       (the maintainer's choice); its submenus too. */
+    [menu setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
     if ([self orientation] == DockOrientationBottom && index < [self.model.tiles count] &&
         [menu respondsToSelector:@selector(_popUpAsCalloutPointingTo:event:)]) {
         NSRect icon = [self rectForTileAtIndex:index];
-        NSPoint tip = NSMakePoint(NSMidX(icon), NSMaxY(icon) + 12);
+        NSPoint tip = NSMakePoint(NSMidX(icon), NSMaxY(icon) + 7);
 
         tip = [[self window] convertBaseToScreen:[self convertPoint:tip toView:nil]];
         [self willOpenMenu:menu withEvent:event];
