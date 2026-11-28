@@ -566,6 +566,8 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
 }
 
 -(void)dealloc {
+    /* A window kept when closed still has its server window. */
+    [self _releaseServerWindow];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_contentViewController removeObserver:self forKeyPath:@"title" context:&contentTitleContext];
     [_contentViewController release];
@@ -2609,6 +2611,10 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
 }
 
 -(void)close {
+    /* Alive until the close is over, as on the reference: whoever hears
+       NSWindowWillCloseNotification may let its last reference go (a
+       window controller removed from its app's list, as Terminal's). */
+    [[self retain] autorelease];
     _NSWindowTabWillClose(self);
     [self orderOut:nil];
 
@@ -2617,17 +2623,27 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
 
     [self postNotificationName:NSWindowWillCloseNotification];
 
+    /* A window kept when closed (releasedWhenClosed NO) keeps its server
+       window, hidden, so it can be shown again (a click on the app's Dock
+       icon, as on the reference); the others give it back now. */
+    if(_releaseWhenClosed) {
+        [self _releaseServerWindow];
+        [self autorelease];
+    }
+}
+
+-(void)_releaseServerWindow {
     NSNumber *key = [NSNumber numberWithInt:_number];
-    SLSReleaseWindow(slsWindowFor(_number));
+    SLSWindowID window = slsWindowFor(_number);
+
+    if(window != 0)
+        SLSReleaseWindow(window);
     @synchronized([NSWindow class]) {
         [slsWindows removeObjectForKey:key];
         [slsDragRegions removeObjectForKey:key];
         [slsKnownFrames removeObjectForKey:key];
     }
     [slsShown removeObject:key];
-
-    if(_releaseWhenClosed)
-        [self autorelease];
 }
 
 -(void)center {
