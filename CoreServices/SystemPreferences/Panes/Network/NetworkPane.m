@@ -308,14 +308,14 @@ static const NSUInteger kMethodCount = 5;
     [_location setAction:@selector(chooseLocation:)];
     [view addSubview:_location];
 
-    _list = [[NetworkListView alloc] initWithFrame:NSMakeRect(20, 60, kListWidth, kHeight - 120)];
+    _list = [[NetworkListView alloc] initWithFrame:NSMakeRect(20, 70, kListWidth, kHeight - 130)];
     _list.delegate = self;
     [view addSubview:_list];
-    _add = [[NSButton alloc] initWithFrame:NSMakeRect(20, 34, 26, 24)];
+    _add = [[NSButton alloc] initWithFrame:NSMakeRect(20, 44, 26, 24)];
     [_add setTitle:@"+"];
     [_add setTarget:self];
     [_add setAction:@selector(addService:)];
-    _remove = [[NSButton alloc] initWithFrame:NSMakeRect(45, 34, 26, 24)];
+    _remove = [[NSButton alloc] initWithFrame:NSMakeRect(45, 44, 26, 24)];
     [_remove setTitle:@"−"];
     [_remove setTarget:self];
     [_remove setAction:@selector(removeService:)];
@@ -378,7 +378,7 @@ static const NSUInteger kMethodCount = 5;
 
     /* As on the reference: the Network Menu Extra in the menu bar or not.
        The user's own choice, not behind the lock. */
-    NSButton *show = [[NSButton alloc] initWithFrame:NSMakeRect(20, 12, kWidth - 360, 22)];
+    NSButton *show = [[NSButton alloc] initWithFrame:NSMakeRect(20, 10, kWidth - 360, 22)];
     [show setButtonType:NSButtonTypeSwitch];
     [show setTitle:[self text:@"Show network status in menu bar"]];
     [show setState:MenuExtraIsShown(@"Network") ? NSOnState : NSOffState];
