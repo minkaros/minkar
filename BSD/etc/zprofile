@@ -1,4 +1,12 @@
-export PATH=$HOME/bin:$PATH
-export GREP_COLORS='ms=01;36:mc=01;31:sl=:cx=:fn=38:ln=32:bn=32:se=36'
-export LSCOLORS='gxfxcxcxDxCxHeDeDgHg'
-bindkey -e
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Minkar contributors
+# Part of Minkar.
+#
+# /etc/zprofile: read by login zsh (the default shell) before ~/.zprofile.
+# The system-wide environment is /etc/profile's, the same for sh and
+# zsh: read here as sh reads it. Per-user changes go in ~/.zprofile.
+
+emulate sh -c '. /etc/profile'
+
+# /etc/profile names /etc/shrc for interactive sh; zsh reads /etc/zshrc.
+unset ENV

@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Minkar contributors
+# Part of Minkar.
+#
+# /etc/zshrc: read by every interactive zsh, before ~/.zshrc. History,
+# completion, line editing, aliases and the prompt for everyone; anything
+# here can be changed or undone in ~/.zshrc, which is read after it.
+# Without a ~/.zshrc nothing asks to set one up: this is the setup.
+
+# ---- History --------------------------------------------------------------
+HISTFILE=${ZDOTDIR:-$HOME}/.zsh_history
+HISTSIZE=50000
+SAVEHIST=50000
+setopt extended_history		# when each command ran, and for how long
+setopt inc_append_history	# written as it runs, not at exit
+setopt share_history		# shared by the open terminals
+setopt hist_ignore_dups		# a command repeated is kept once
+setopt hist_ignore_space	# a command starting with a space is not kept
+setopt hist_reduce_blanks
+setopt hist_verify		# !! and the like are shown before they run
+
+# ---- Moving around --------------------------------------------------------
+setopt auto_cd			# a directory's name alone goes there
+setopt auto_pushd pushd_ignore_dups pushd_silent	# cd -<Tab>: the last ones
+setopt interactive_comments	# # starts a comment on the command line
+setopt no_beep
+setopt no_clobber		# > does not overwrite a file (>| does)
+setopt long_list_jobs
+
+# ---- Completion -----------------------------------------------------------
+zmodload zsh/complist
+autoload -Uz compinit
+# Checked once a day; the cache in the home directory.
+if [[ -n ${ZDOTDIR:-$HOME}/.zcompdump(#qN.mh-24) ]]; then
+	compinit -C -d ${ZDOTDIR:-$HOME}/.zcompdump
+else
+	compinit -i -d ${ZDOTDIR:-$HOME}/.zcompdump
+fi
+setopt complete_in_word always_to_end
+zstyle ':completion:*' menu select			# arrows move in the list
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*'
+zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{blue}%B-- %d --%b%f'
+zstyle ':completion:*:warnings' format '%F{red}-- nothing for: %d --%f'
+zstyle ':completion:*' squeeze-slashes true
+zstyle ':completion:*' rehash true			# new commands found at once
+zstyle ':completion:*' use-cache on
+zstyle ':completion:*' cache-path ${ZDOTDIR:-$HOME}/.zcompcache
+# kill and killall: every process of the user, with its command line.
+zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#)*=0=01;31'
+zstyle ':completion:*:*:kill:*' menu yes select
+zstyle ':completion:*:processes' command 'ps -U $(whoami) -o pid,user,comm -w'
+zstyle ':completion:*:processes-names' command 'ps -U $(whoami) -o comm='
+# sudo completes the administrator's commands too.
+zstyle ':completion:*:sudo:*' command-path /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin
+# ssh, scp and rsync: the hosts in ~/.ssh/config and known_hosts.
+zstyle ':completion:*:(ssh|scp|sftp|rsync):*' hosts \
+    ${${${(f)"$(cat ~/.ssh/config ~/.ssh/known_hosts 2>/dev/null)"}:#[#|]*}:#*\**}
+
+# ---- Line editing ---------------------------------------------------------
+bindkey -e
+autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
+zle -N up-line-or-beginning-search
+zle -N down-line-or-beginning-search
+autoload -Uz edit-command-line
+zle -N edit-command-line
+bindkey '^X^E' edit-command-line			# the line in $EDITOR
+bindkey '^[[Z' reverse-menu-complete			# Shift-Tab
+# The usual sequences, then the terminal's own description (terminfo).
+bindkey '^[[A' up-line-or-beginning-search '^[OA' up-line-or-beginning-search
+bindkey '^[[B' down-line-or-beginning-search '^[OB' down-line-or-beginning-search
+bindkey '^[[H' beginning-of-line '^[OH' beginning-of-line '^[[1~' beginning-of-line
+bindkey '^[[F' end-of-line '^[OF' end-of-line '^[[4~' end-of-line
+bindkey '^[[3~' delete-char
+() {
+	local k w
+	for k w in kcuu1 up-line-or-beginning-search kcud1 down-line-or-beginning-search \
+	    khome beginning-of-line kend end-of-line kdch1 delete-char \
+	    kpp beginning-of-buffer-or-history knp end-of-buffer-or-history; do
+		[[ -n ${terminfo[$k]} ]] && bindkey "${terminfo[$k]}" $w
+	done
+}
+# Option or Control with the arrows: a word at a time.
+bindkey '^[[1;3D' backward-word '^[[1;3C' forward-word
+bindkey '^[[1;5D' backward-word '^[[1;5C' forward-word
+bindkey '^[b' backward-word '^[f' forward-word
+WORDCHARS=${WORDCHARS//[\/.-]}		# Option-Delete stops at / . -
+
+# Help for builtins: Esc-h (or run-help) on the command being typed.
+unalias run-help 2>/dev/null
+autoload -Uz run-help run-help-git run-help-sudo
+[[ -d /usr/share/zsh/${ZSH_VERSION}/help ]] && HELPDIR=/usr/share/zsh/${ZSH_VERSION}/help
+bindkey '^[h' run-help
+
+# ---- Aliases (as /etc/shrc's) ----------------------------------------------
+alias ls='ls -G'
+alias l='ls -CF'
+alias la='ls -A'
+alias ll='ls -lh'
+alias lla='ls -lhA'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias cp='cp -i'
+alias mv='mv -i'
+alias rm='rm -i'
+alias df='df -h'
+alias du='du -h'
+alias grep='grep --color=auto'
+alias h='history -i'
+alias j='jobs -l'
+alias d='dirs -v'
+alias path='print -l $path'
+# Administration.
+alias please='sudo $(fc -ln -1)'			# the last command, with sudo
+alias ports='lsof -nP -iTCP -sTCP:LISTEN'		# what listens on the network
+alias psg='ps axo pid,user,%cpu,%mem,command | grep -v grep | grep -i'
+alias logs='log stream --style compact'
+alias reload='exec zsh -l'
+
+# ---- Prompt ---------------------------------------------------------------
+# user@host directory, the Git branch when in a repository, and # for root
+# (in red) or % for others; the last command's status, if not 0, and how
+# long it took, if more than 5 seconds, on the right.
+autoload -Uz vcs_info add-zsh-hook
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:*' check-for-changes true
+zstyle ':vcs_info:*' unstagedstr '*'
+zstyle ':vcs_info:*' stagedstr '+'
+zstyle ':vcs_info:git:*' formats ' %F{magenta}(%b%u%c)%f'
+zstyle ':vcs_info:git:*' actionformats ' %F{magenta}(%b|%a%u%c)%f'
+_minkar_preexec() { _minkar_started=$SECONDS }
+_minkar_precmd() {
+	vcs_info
+	_minkar_took=
+	if [[ -n $_minkar_started ]] && (( SECONDS - _minkar_started > 5 )); then
+		_minkar_took=" %F{yellow}$(( SECONDS - _minkar_started ))s%f"
+	fi
+	unset _minkar_started
+}
+add-zsh-hook preexec _minkar_preexec
+add-zsh-hook precmd _minkar_precmd
+setopt prompt_subst
+PROMPT='%(!.%F{red}.%F{green})%B%n@%m%b%f %F{blue}%B%1~%b%f${vcs_info_msg_0_} %(!.%F{red}#.%%)%f '
+RPROMPT='%(?..%F{red}%?%f)${_minkar_took}'
+PROMPT2='%_> '

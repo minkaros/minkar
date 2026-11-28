@@ -1,5 +1,5 @@
 # Base configuration in /etc (architecture plan, Phase 2): the user and
-# group databases, login shells, the shell profile (profile, shrc:
+# group databases, login shells, the shell profile (profile, shrc, zprofile, zshrc:
 # environment, aliases, prompt), the PAM policies, services and protocols
 # (FreeBSD's, from IANA's registries), hosts (localhost), the root CA certificates
 # (ssl/cert.pem, Mozilla's), sudo's configuration, and
@@ -19,7 +19,7 @@ all: install-etc
 install-etc: .PHONY
 	mkdir -p ${ETC}/pam.d
 	install -C -o 0 -g 0 -m 0600 ${.CURDIR}/master.passwd ${ETC}/
-.for f in passwd group shells motd services protocols profile shrc hosts
+.for f in passwd group shells motd services protocols profile shrc zprofile zshrc hosts
 	install -C -o 0 -g 0 -m 0644 ${.CURDIR}/${f} ${ETC}/
 .endfor
 .for f in atrun login other passwd su sudo

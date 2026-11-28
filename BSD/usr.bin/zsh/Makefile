@@ -40,5 +40,9 @@ ${.OBJDIR}/.installed: ${.OBJDIR}/Src/zsh
 	# macOS has /bin/zsh only, not the versioned name next to it, nor the
 	# zsh.old a reinstall keeps.
 	rm -f ${SYSROOT_DIR}/bin/zsh-5.9 ${SYSROOT_DIR}/bin/zsh.old
+	# Nor the new-user setup that zsh runs when the home directory has no
+	# startup files (the zsh/newuser module sources scripts/newuser):
+	# /etc/zshrc is the setup.
+	rm -f ${SYSROOT_DIR}/usr/share/zsh/5.9/scripts/newuser
 	touch ${.TARGET}
 
