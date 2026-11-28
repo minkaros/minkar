@@ -439,9 +439,16 @@ static dev_t deviceOf(NSURL *url)
     [self reload];
 }
 
+/* The screens' room changed: the desktop follows only when its own frame
+   does. The Dock growing as an app opens says so too (its area), and the
+   whole desktop drawn again for nothing was most of a screen
+   (test dock-desktop-stable). */
 - (void)screensChanged:(NSNotification *)note
 {
-    [_window setFrame:[self frame] display:YES];
+    NSRect frame = [self frame];
+
+    if (!NSEqualRects(frame, [_window frame]))
+        [_window setFrame:frame display:YES];
 }
 
 static void desktopEvents(ConstFSEventStreamRef stream, void *info, size_t count, void *paths,
