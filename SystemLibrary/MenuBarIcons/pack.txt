@@ -2,11 +2,11 @@
 # Copyright (c) 2026 The Minkar contributors
 #
 # The menu bar's icons: the name each is installed under, then the
-# Lucide icon it comes from (24 px grid, stroke 2).
-audio-volume-high	volume-2
-audio-volume-medium	volume-1
-audio-volume-low	volume
-audio-volume-muted	volume-x
-network-wired		ethernet-port
-network-offline		unplug
-video-display		monitor
+# Bootstrap Icons icon it comes from (16 px grid, outline style).
+audio-volume-high	volume-up
+audio-volume-medium	volume-down
+audio-volume-low	volume-off
+audio-volume-muted	volume-mute
+network-wired		ethernet
+network-offline		plug
+video-display		display

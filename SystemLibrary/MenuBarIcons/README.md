@@ -1,16 +1,17 @@
 # Menu bar icons
 
 The icons of the menu bar's status items (the volume, network and
-displays extras). They are Lucide's icons (24 px grid, stroke 2), from
-the lucide repository at commit `e00b2b26350fe4dfb6f5273aa366f94974430903`,
-under the ISC License; the ones Lucide took from Feather (here,
-`monitor`) are also under the MIT License, as `LICENSE` says. They are an
-exception to the rule of no third-party artwork, as the Faience and
-Faenza themes are (`../Icons/README.md`), and stay separate data files
-under their license.
+displays extras). They are Bootstrap Icons (16 px grid, outline style),
+from the twbs/icons repository at tag v1.13.2, commit
+`afbfcbcb9bea79ea9923fa9ef82ea03d7ee6c01f`, under the MIT License
+(`LICENSE`, The Bootstrap Authors). Chosen by the maintainer on
+28 Nov 2026, in place of Lucide's. They are an exception to the rule of
+no third-party artwork, as the Faience and Faenza themes are
+(`../Icons/README.md`), and stay separate data files under their license.
+No brand icons are taken from the set.
 
 `pack.txt` lists each icon: the name it is installed under and the
-Lucide icon it comes from. `SHA256SUMS` pins the SVGs in `svg/`
+Bootstrap Icons icon it comes from. `SHA256SUMS` pins the SVGs in `svg/`
 (unmodified); `fetch.sh` downloads them again, checks them and renders
 `png/` (36 px, 18 points at 2x). Only the icons the menu bar uses are
 here.

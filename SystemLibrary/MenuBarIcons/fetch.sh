@@ -2,16 +2,17 @@
 # SPDX-License-Identifier: BSD-2-Clause
 # Copyright (c) 2026 The Minkar contributors
 #
-# Downloads the icons pack.txt lists from Lucide at the commit below,
-# checks them against SHA256SUMS and renders the PNGs (36 px: 18 points
-# at 2x; their stroke, currentColor, comes out black). Run by hand when
-# pack.txt changes; the build only installs svg/ and png/. Needs curl and
-# rsvg-convert.
+# Downloads the icons pack.txt lists from Bootstrap Icons at the commit
+# below (tag v1.13.2), checks them against SHA256SUMS and renders the PNGs
+# (36 px: 18 points at 2x; their fill, currentColor, comes out black). Run
+# by hand when pack.txt changes; the build only installs svg/ and png/.
+# Needs curl and rsvg-convert.
 set -e
-commit=e00b2b26350fe4dfb6f5273aa366f94974430903
+commit=afbfcbcb9bea79ea9923fa9ef82ea03d7ee6c01f
 here=$(cd "$(dirname "$0")" && pwd)
-base=https://raw.githubusercontent.com/lucide-icons/lucide/$commit/icons
+base=https://raw.githubusercontent.com/twbs/icons/$commit/icons
 size=36
+rm -rf "$here/svg" "$here/png"
 mkdir -p "$here/svg" "$here/png"
 grep -v '^#' "$here/pack.txt" | while read -r name icon; do
 	[ -n "$name" ] || continue
