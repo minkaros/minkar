@@ -32,6 +32,11 @@
 static LSSharedFileListItemRef LoginItemForURL(NSURL *url);
 #include <math.h>
 
+/* AppKit's callout (the menu centered over a point, its arrow down to it). */
+@interface NSMenu (DockCallout)
+- (NSMenuItem *)_popUpAsCalloutPointingTo:(NSPoint)tip event:(NSEvent *)event;
+@end
+
 static const CGFloat kEdgeGap = 4;          /* between the bar and the edge */
 static const NSTimeInterval kLongPress = 0.6;
 static const CGFloat kDragThreshold = 4;
@@ -1176,18 +1181,94 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
         item = [menu addItemWithTitle:NSLocalizedString(@"Show All Windows", nil) action:@selector(openTileItem:) keyEquivalent:@""];
         [item setTarget:self];
         [item setRepresentedObject:tile];
-        [menu addItem:[NSMenuItem separatorItem]];
+        item = [menu addItemWithTitle:NSLocalizedString(@"Hide", nil) action:@selector(hideTileItem:) keyEquivalent:@""];
+        [item setTarget:self];
+        [item setRepresentedObject:tile];
+        [item setEnabled:![tile.application isHidden]];
         item = [menu addItemWithTitle:NSLocalizedString(@"Quit", nil) action:@selector(quitTileItem:) keyEquivalent:@""];
         [item setTarget:self];
         [item setRepresentedObject:tile];
+        [self insertWindowsOf:tile.application intoMenu:menu];
     } else {
         item = [menu addItemWithTitle:NSLocalizedString(@"Open", nil) action:@selector(openTileItem:) keyEquivalent:@""];
         [item setTarget:self];
         [item setRepresentedObject:tile];
     }
-    [NSMenu popUpContextMenu:menu withEvent:event forView:self];
+    [self popUpTileMenu:menu atIndex:index event:event];
     _pressed = -1;
     [self setNeedsDisplay:YES];
+}
+
+/* As the reference's Dock: over the icon, its arrow pointing to it, when
+   the Dock is at the bottom; beside the pointer on the sides. */
+- (void)popUpTileMenu:(NSMenu *)menu atIndex:(NSUInteger)index event:(NSEvent *)event
+{
+    if ([self orientation] == DockOrientationBottom && index < [self.model.tiles count] &&
+        [menu respondsToSelector:@selector(_popUpAsCalloutPointingTo:event:)]) {
+        NSRect icon = [self rectForTileAtIndex:index];
+        NSPoint tip = NSMakePoint(NSMidX(icon), NSMaxY(icon) + 12);
+
+        tip = [[self window] convertBaseToScreen:[self convertPoint:tip toView:nil]];
+        [self willOpenMenu:menu withEvent:event];
+        [menu _popUpAsCalloutPointingTo:tip event:event];
+        [self didCloseMenu:menu withEvent:nil];
+        return;
+    }
+    [NSMenu popUpContextMenu:menu withEvent:event forView:self];
+}
+
+/* The app's windows at the top of its menu, front first, the front one
+   checked while the app is active (as on the reference); a minimized
+   one shows its icon. Choosing one brings the app forward with it. */
+- (void)insertWindowsOf:(NSRunningApplication *)app intoMenu:(NSMenu *)menu
+{
+    SLSWindowID windows[kSLSMaxWindowList];
+    uint32_t count = 0;
+    NSInteger at = 0;
+
+    if (SLSWindowListCopy(kSLSWindowListAll | kSLSWindowListExcludeDesktopElements, 0, kSLSMaxWindowList,
+            windows, &count) != kSLSErrorSuccess)
+        return;
+    for (uint32_t i = 0; i < count; i++) {
+        SLSWindowInfo info;
+        if (SLSGetWindowInfo(windows[i], &info) != kSLSErrorSuccess || info.ownerPID != [app processIdentifier] ||
+            info.level != 0)
+            continue;
+        BOOL minimized = (info.flags & kSLSWindowMinimized) != 0;
+        if (!minimized && !(info.flags & kSLSWindowOnScreen))
+            continue;
+        char *title = SLSCopyWindowTitle(windows[i]);
+        NSString *name = title != NULL ? [NSString stringWithUTF8String:title] : nil;
+        free(title);
+        if ([name length] == 0)
+            continue;
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:name action:@selector(showWindowItem:) keyEquivalent:@""];
+        [item setTarget:self];
+        [item setTag:windows[i]];
+        [item setRepresentedObject:app];
+        if (at == 0 && [app isActive] && !minimized)
+            [item setState:NSOnState];
+        if (minimized)
+            [item setImage:[NSImage imageNamed:NSImageNameMultipleDocuments]];
+        [menu insertItem:item atIndex:at++];
+    }
+    if (at > 0)
+        [menu insertItem:[NSMenuItem separatorItem] atIndex:at];
+}
+
+- (void)showWindowItem:(NSMenuItem *)sender
+{
+    SLSWindowInfo info;
+    SLSWindowID window = (SLSWindowID)[sender tag];
+
+    if (SLSGetWindowInfo(window, &info) == kSLSErrorSuccess && (info.flags & kSLSWindowMinimized))
+        SLSSetWindowMinimized(window, 0);
+    [[sender representedObject] activateWithOptions:NSApplicationActivateIgnoringOtherApps];
+}
+
+- (void)hideTileItem:(NSMenuItem *)sender
+{
+    [[[sender representedObject] application] hide];
 }
 
 /* The Trash's menu: open it, or empty it. */
@@ -1207,7 +1288,7 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
     item = [menu addItemWithTitle:NSLocalizedString(@"Empty Trash", nil) action:@selector(emptyTrash:) keyEquivalent:@""];
     [item setTarget:self];
     [item setEnabled:model.trashIsFull];
-    [NSMenu popUpContextMenu:menu withEvent:event forView:self];
+    [self popUpTileMenu:menu atIndex:[model.tiles indexOfObjectIdenticalTo:model.trashTile] event:event];
     _pressed = -1;
     [self setNeedsDisplay:YES];
 }
