@@ -78,7 +78,7 @@ the designated apps that need a higher one pass gate BC.
 
 Left from these phases:
 
-- AMD processors, x2APIC, boot without `pci_keep_console=1`; on PC 1, IPv6 DNS, ACPI S3 and Wi-Fi.
+- AMD processors, x2APIC, boot without `pci_keep_console=1`; on PC 1, IPv6 DNS, ACPI S3 and Wi-Fi. System sleep (ACPI S3) is in 19.6.x: in 19.6.0, Sleep turns the display off and a key turns it on again.
 - Noisy stubs everywhere, dyld's shared cache, an optimized libSystem; Rainbow's speed test in gate M3.
 - Provisioning profiles checked; the sandbox's phase 3 (IOKit, mappings, process information, preferences).
 - NVMe reads at 1 MB/s in QEMU.

@@ -80,7 +80,7 @@ las apps designadas que necesitan uno mayor pasan el gate BC.
 
 Lo que quedó de estas fases:
 
-- Procesadores AMD, x2APIC, arrancar sin `pci_keep_console=1`; en el PC 1, DNS por IPv6, ACPI S3 y Wi-Fi.
+- Procesadores AMD, x2APIC, arrancar sin `pci_keep_console=1`; en el PC 1, DNS por IPv6, ACPI S3 y Wi-Fi. El reposo del sistema (ACPI S3) va en 19.6.x: en 19.6.0, Reposo apaga la pantalla y una tecla la enciende de nuevo.
 - Stubs ruidosos en todas partes, la caché compartida de dyld, libSystem optimizada; la prueba de velocidad de Rainbow en el gate M3.
 - Perfiles de aprovisionamiento comprobados; la fase 3 del sandbox (IOKit, mapeos, información de procesos, preferencias).
 - Lecturas NVMe a 1 MB/s en QEMU.
