@@ -433,6 +433,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    [_cell setRefusesFirstResponder:flag];
 }
 
+/* The field editor's commands (its delegate is the field being edited):
+   the field's delegate is asked first, as on the reference. Escape is
+   cancel: in the key bindings and cancelOperation: there, so the delegate
+   is asked with that name. */
+-(BOOL)textView:(NSTextView *)textView doCommandBySelector:(SEL)selector {
+   if(![_delegate respondsToSelector:@selector(control:textView:doCommandBySelector:)])
+    return NO;
+   if(selector==@selector(cancel:))
+    selector=@selector(cancelOperation:);
+   return [_delegate control:self textView:textView doCommandBySelector:selector];
+}
+
 -(void)doCommandBySelector:(SEL)selector {
    BOOL didSelector=NO;
    

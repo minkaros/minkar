@@ -218,7 +218,7 @@ NSString * const NSComboBoxWillPopUpNotification=@"NSComboBoxWillPopUpNotificati
         return YES;
     }
 
-    return NO;
+    return [super textView:textView doCommandBySelector:selector];
 }
 
 - (NSArray *)textView:(NSTextView *)textView completions:(NSArray *)words forPartialWordRange:(NSRange)range indexOfSelectedItem:(NSInteger *)index {
