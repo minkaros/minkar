@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 The Minkar contributors
+   Image Viewer's texts in Spanish. The keys are the English texts. */
+
+/* The app menu */
+"About %@" = "Acerca de %@";
+"Services" = "Servicios";
+"Hide %@" = "Ocultar %@";
+"Hide Others" = "Ocultar otros";
+"Show All" = "Mostrar todo";
+"Quit %@" = "Salir de %@";
+
+/* File */
+"File" = "Archivo";
+"Open…" = "Abrir…";
+"Open Recent" = "Abrir recientes";
+"Clear Menu" = "Borrar menú";
+"Close" = "Cerrar";
+"Export…" = "Exportar…";
+"Print…" = "Imprimir…";
+"Format:" = "Formato:";
+
+/* Edit */
+"Edit" = "Edición";
+"Copy" = "Copiar";
+
+/* View */
+"View" = "Visualización";
+"Actual Size" = "Tamaño real";
+"Zoom to Fit" = "Ajustar a la ventana";
+"Zoom In" = "Ampliar";
+"Zoom Out" = "Reducir";
+"Slideshow" = "Presentación";
+
+/* Tools */
+"Tools" = "Herramientas";
+"Show Inspector" = "Mostrar inspector";
+"Rotate Left" = "Girar a la izquierda";
+"Rotate Right" = "Girar a la derecha";
+"Flip Horizontal" = "Voltear horizontalmente";
+"Flip Vertical" = "Voltear verticalmente";
+
+/* Go */
+"Go" = "Ir";
+"Previous Image" = "Imagen anterior";
+"Next Image" = "Imagen siguiente";
+
+/* Window */
+"Window" = "Ventana";
+"Minimize" = "Minimizar";
+"Zoom" = "Zoom";
+"Bring All to Front" = "Traer todo al frente";
+
+/* Help */
+"Help" = "Ayuda";
+"%@ Help" = "Ayuda de %@";
+
+/* The inspector */
+"Info" = "Información";
+"Name:" = "Nombre:";
+"Type:" = "Tipo:";
+"Dimensions:" = "Dimensiones:";
+"Resolution:" = "Resolución:";
+"Color Model:" = "Modelo de color:";
+"File Size:" = "Tamaño del archivo:";
+"Frames:" = "Fotogramas:";
+"%lu × %lu pixels" = "%lu × %lu píxeles";
+"%.0f × %.0f DPI" = "%.0f × %.0f ppp";
+
+/* Errors */
+"The file is not an image Image Viewer can open." = "El archivo no es una imagen que Visor de imágenes pueda abrir.";
+"The image could not be exported." = "No se pudo exportar la imagen.";

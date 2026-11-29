@@ -65,6 +65,8 @@ SUBDIR += Logs
 SUBDIR += Calculator
 # System Information (Atlas.md, A8).
 SUBDIR += SystemInformation
+# Image Viewer (Atlas.md, A6a).
+SUBDIR += ImageViewer
 # Terminal (Atlas.md, A1), with libvterm built in.
 SUBDIR += Terminal
 # System Preferences and its panes (Phase 5, item 6).
