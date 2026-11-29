@@ -74,6 +74,13 @@ ${.OBJDIR}/.installed: ${STAGE}/${FW}/Versions/${V}/Tk
 	rsync -rlc --delete ${STAGE}/${FW}/ ${MINKAR_SDKROOT}/${FW}/
 	rsync -rl ${STAGE}/usr/bin/ ${SYSROOT_DIR}/usr/bin/
 	ln -sf wish${V} ${SYSROOT_DIR}/usr/bin/wish
+	# wish's page, its macros put in as Tk's own install does (man.macros
+	# is not installed); wish8.6's is the same.
+	src=$$(${FETCH} ${.CURDIR}/MANIFEST ${CACHE}) && \
+	mkdir -p ${SYSROOT_DIR}/usr/share/man/man1 && \
+	sed -e "/^\.so man\.macros/r $$src/doc/man.macros" -e '/^\.so man\.macros/d' \
+	    $$src/doc/wish.1 > ${SYSROOT_DIR}/usr/share/man/man1/wish.1 && \
+	ln -sf wish.1 ${SYSROOT_DIR}/usr/share/man/man1/wish${V}.1
 	src=$$(${FETCH} ${.CURDIR}/MANIFEST ${CACHE}) && \
 	mkdir -p ${SYSROOT_DIR}/usr/share/licenses/tk && \
 	install -C -m 0444 $$src/license.terms ${SYSROOT_DIR}/usr/share/licenses/tk/

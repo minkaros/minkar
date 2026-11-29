@@ -60,6 +60,9 @@ ${.OBJDIR}/.installed: ${STAGE}/${FW}/Versions/${V}/Tcl
 	    ${STAGE}/${FW}/Versions/${V}/ ${SYSROOT_DIR}/${FW}/Versions/${V}/
 	rsync -rlc --delete ${STAGE}/${FW}/Versions/${V}/ ${MINKAR_SDKROOT}/${FW}/Versions/${V}/
 	ln -sf ../../${FW}/Versions/${V}/tclsh${V} ${SYSROOT_DIR}/usr/bin/tclsh${V}
+	# Its page is tclsh's (man tclsh8.6).
+	mkdir -p ${SYSROOT_DIR}/usr/share/man/man1
+	ln -sf tclsh.1 ${SYSROOT_DIR}/usr/share/man/man1/tclsh${V}.1
 	src=$$(${FETCH} ${.CURDIR}/MANIFEST ${CACHE}) && \
 	mkdir -p ${SYSROOT_DIR}/usr/share/licenses/tcl8.6 && \
 	install -C -m 0444 $$src/license.terms ${SYSROOT_DIR}/usr/share/licenses/tcl8.6/
