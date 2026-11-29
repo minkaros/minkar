@@ -125,6 +125,7 @@ extern bool debug;
 
 /* iface.c */
 void logmsg(int pri, const char *fmt, ...) __printflike(2, 3);
+bool link_active(void);
 time_t now(void);
 time_t wallclock(void);
 void serve(const char *name) __dead2;

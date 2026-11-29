@@ -429,6 +429,17 @@ backoff(int attempt)
 	return d - 1 + (time_t)arc4random_uniform(3);
 }
 
+/* The time to the next message: with no link yet (a network card still
+ * negotiating, at boot), what was sent went nowhere: sent again in a second,
+ * the attempt not counted, until the link is up; else the backoff. */
+static time_t
+next_send(time_t t)
+{
+	if (!link_active())
+		return t + 1;
+	return t + backoff(ifs.tries4++);
+}
+
 /* ---- The saved lease (INIT-REBOOT) --------------------------------------- */
 
 static void
@@ -762,6 +773,11 @@ dhcp4_link_up(void)
 		ifs.next4 = now();
 	} else if (ifs.state4 == S4_INIT || ifs.state4 == S4_IDLE) {
 		enter_init(0);
+	} else if (ifs.state4 == S4_INIT_REBOOT || ifs.state4 == S4_REQUESTING) {
+		/* Asking still (what was sent before the link went nowhere):
+		 * at once, not after the backoff. */
+		ifs.tries4 = 0;
+		ifs.next4 = now();
 	}
 }
 
@@ -778,7 +794,7 @@ dhcp4_timeout(void)
 			ifs.started4 = t;
 		}
 		send_dhcp(DHCPDISCOVER, none, none, none, false);
-		ifs.next4 = t + backoff(ifs.tries4++);
+		ifs.next4 = next_send(t);
 		break;
 	case S4_REQUESTING:
 		if (ifs.tries4 >= 4) {
@@ -786,7 +802,7 @@ dhcp4_timeout(void)
 			break;
 		}
 		send_dhcp(DHCPREQUEST, none, ifs.offer.addr, ifs.offer.server, false);
-		ifs.next4 = t + backoff(ifs.tries4++);
+		ifs.next4 = next_send(t);
 		break;
 	case S4_INIT_REBOOT:
 		if (ifs.tries4 >= 2) {
@@ -797,7 +813,7 @@ dhcp4_timeout(void)
 			break;
 		}
 		send_dhcp(DHCPREQUEST, none, ifs.offer.addr, none, false);
-		ifs.next4 = t + backoff(ifs.tries4++);
+		ifs.next4 = next_send(t);
 		break;
 	case S4_PROBING:
 		if (ifs.probes < PROBE_NUM) {

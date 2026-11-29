@@ -402,7 +402,7 @@ get_link(const char *name)
 }
 
 /* Whether the cable is in (true when the driver does not say). */
-static bool
+bool
 link_active(void)
 {
 	struct ifmediareq ifmr;
