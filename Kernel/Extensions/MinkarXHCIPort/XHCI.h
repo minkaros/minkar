@@ -278,6 +278,7 @@ typedef struct {
 
 #define USB_DESC_DEVICE          1
 #define USB_DESC_CONFIGURATION   2
+#define USB_DESC_STRING          3
 
 typedef struct {
     UInt8  bLength;

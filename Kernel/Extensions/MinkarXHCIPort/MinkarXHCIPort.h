@@ -376,6 +376,7 @@ private:
      * hub or a mass-storage device), fetch its device descriptor and either
      * recurse into hub downstream enumeration or search its configuration
      * for a bulk-only mass storage interface and publish a disk nub. */
+    bool readStringDescriptor(UInt32 slotId, UInt8 index, UInt16 language, char *out, size_t outLen);
     bool enumerateSlotDevice(UInt32 slotId, UInt32 rootPort0based, UInt32 routeString,
                              UInt32 speed, int depth);
 

@@ -2043,6 +2043,47 @@ bool MinkarXHCIPort::enumerateHubPort(UInt32 hubSlotId, UInt32 rootPort0based, U
     return true;
 }
 
+/* A string descriptor (USB 2.0, 9.6.7) as UTF-8: its UTF-16LE text, the
+ * device's first language. Trailing spaces, which some devices pad with,
+ * are dropped. */
+bool MinkarXHCIPort::readStringDescriptor(UInt32 slotId, UInt8 index, UInt16 language, char *out, size_t outLen)
+{
+    UInt8 buf[255];
+    size_t o = 0;
+
+    if (index == 0 || outLen == 0)
+        return false;
+    bzero(buf, sizeof(buf));
+    USBSetupPacket get = { 0x80, USB_REQ_GET_DESCRIPTOR, (UInt16)((USB_DESC_STRING << 8) | index),
+                           language, sizeof(buf) };
+    if (!controlTransfer(slotId, get, buf, sizeof(buf), true))
+        return false;
+    if (buf[1] != USB_DESC_STRING || buf[0] < 2)
+        return false;
+    for (unsigned i = 2; i + 1 < buf[0] && i + 1 < sizeof(buf); i += 2) {
+        UInt16 c = (UInt16)(buf[i] | (buf[i + 1] << 8));
+        if (c == 0)
+            break;
+        if (c < 0x80) {
+            if (o + 1 >= outLen) break;
+            out[o++] = (char)c;
+        } else if (c < 0x800) {
+            if (o + 2 >= outLen) break;
+            out[o++] = (char)(0xC0 | (c >> 6));
+            out[o++] = (char)(0x80 | (c & 0x3F));
+        } else {
+            if (o + 3 >= outLen) break;
+            out[o++] = (char)(0xE0 | (c >> 12));
+            out[o++] = (char)(0x80 | ((c >> 6) & 0x3F));
+            out[o++] = (char)(0x80 | (c & 0x3F));
+        }
+    }
+    while (o > 0 && out[o - 1] == ' ')
+        o--;
+    out[o] = 0;
+    return o > 0;
+}
+
 /* Given an addressed slot, decide whether it's a hub (recurse into its
  * downstream ports) or a candidate mass storage device (search for a
  * bulk-only MSC interface and, if found, publish a disk nub). */
@@ -2209,11 +2250,38 @@ bool MinkarXHCIPort::enumerateSlotDevice(UInt32 slotId, UInt32 rootPort0based, U
          * etc) gets a chance at it. */
         if (!fUSBBus) return false;
 
+        /* Its names, as the reference's IOUSBDevice has them (System
+         * Information and ioreg show them): string 0 gives the language. */
+        char vendorName[128] = "", productName[128] = "", serial[128] = "";
+        UInt16 language = 0x0409;
+        UInt8 languages[4];
+        bzero(languages, sizeof(languages));
+        USBSetupPacket getLanguages = { 0x80, USB_REQ_GET_DESCRIPTOR, (UInt16)(USB_DESC_STRING << 8), 0,
+                                        sizeof(languages) };
+        if ((devDesc.iManufacturer || devDesc.iProduct || devDesc.iSerialNumber) &&
+            controlTransfer(slotId, getLanguages, languages, sizeof(languages), true) &&
+            languages[0] >= 4 && languages[1] == USB_DESC_STRING)
+            language = (UInt16)(languages[2] | (languages[3] << 8));
+        readStringDescriptor(slotId, devDesc.iManufacturer, language, vendorName, sizeof(vendorName));
+        readStringDescriptor(slotId, devDesc.iProduct, language, productName, sizeof(productName));
+        readStringDescriptor(slotId, devDesc.iSerialNumber, language, serial, sizeof(serial));
+
         IOUSBDevice *dev = fUSBBus->CreateAndConfigureDevice(slotId, (UInt8)speed, devDesc.bMaxPacketSize0);
         if (!dev) {
             XHCI_Log("slot %u: generic IOUSBDevice creation failed", slotId);
             return false;
         }
+        if (vendorName[0])
+            dev->setProperty("USB Vendor Name", vendorName);
+        if (productName[0])
+            dev->setProperty("USB Product Name", productName);
+        if (serial[0])
+            dev->setProperty("USB Serial Number", serial);
+        /* xHCI's speed IDs (1 full, 2 low, 3 high, 4 super) as the
+         * reference's Device Speed (0 low, 1 full, 2 high, 3 super). */
+        static const UInt8 speeds[] = { 1, 1, 0, 2, 3, 4 };
+        dev->setProperty("Device Speed", speed < sizeof(speeds) ? speeds[speed] : 3, 8);
+        dev->setProperty("bcdUSB", devDesc.bcdUSB, 16);
         if (!dev->attach(this)) {
             dev->release();
             return false;
