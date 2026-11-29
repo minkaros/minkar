@@ -28,6 +28,9 @@
 #define MIN_TITLE_KEY_GAP 8
 #define WINDOW_BORDER_THICKNESS 1
 #define IMAGE_TITLE_GAP 8
+/* Room above the first item and below the last, as the reference's menus
+   have: a selection does not reach the menu's rounded edge. */
+#define MENU_VERTICAL_PAD 4
 
 /* A callout's arrow (NSMenu's _popUpAsCalloutPointingTo:event:). */
 const CGFloat kNSMenuCalloutArrowHeight = 9;
@@ -198,8 +201,12 @@ static void resetHelpMenu(NSMenu *menu) {
     [super dealloc];
 }
 
+/* The text's margins, as the reference's menus: 13 from the edge, or 5
+   after the check mark's column when the menu has one; 8 before the right
+   edge or the submenu arrow. */
 -(Margins)menuItemTextMargins {
-    Margins result = {16};
+    Margins result = {_stateColumn ? 5 : 13};
+    result.right = 8;
     result.top = 4;
     result.bottom = 4;
     return result;
@@ -357,13 +364,27 @@ static void resetHelpMenu(NSMenu *menu) {
     return NSZeroSize;
 }
 
+/* The check mark's column only when an item shows a state, as the
+   reference's menus: otherwise the titles start near the edge. */
+-(void)_updateStateColumn:(NSArray *)items {
+    _stateColumn = NO;
+    for(NSMenuItem *item in items)
+        if(![item isSeparatorItem] && [item view] == nil && [item state] != NSOffState)
+            _stateColumn = YES;
+}
+
+-(NSSize)_stateColumnSize {
+    return _stateColumn ? [[self graphicsStyle] menuItemGutterSize] : NSMakeSize(0, [[self graphicsStyle] menuItemGutterSize].height);
+}
+
 -(NSSize)sizeForMenuItems:(NSArray *)items {
     NSSize result = NSZeroSize;
     float maxTitleWidth = 0;
     BOOL anItemHasAnImage = NO;
     float maxKeyWidth = 0; 
     float totalHeight = 0;
-    NSSize gutterSize = [[self graphicsStyle] menuItemGutterSize];
+    [self _updateStateColumn:items];
+    NSSize gutterSize = [self _stateColumnSize];
     NSSize rightArrowSize = [[self graphicsStyle] menuItemBranchArrowSize];
     NSSize separatorSize = [[self graphicsStyle] menuItemSeparatorSize];
 	
@@ -433,9 +454,9 @@ static void resetHelpMenu(NSMenu *menu) {
 	
     result.width = MAX(result.width, maxViewWidth);
 
-    // border
+    // border, and the room above and below the items
     result.width += WINDOW_BORDER_THICKNESS*2;
-    result.height += WINDOW_BORDER_THICKNESS*2;
+    result.height += WINDOW_BORDER_THICKNESS*2 + MENU_VERTICAL_PAD*2;
     
     return result;
 }
@@ -445,7 +466,7 @@ static void resetHelpMenu(NSMenu *menu) {
 -(void)_layoutItems {
     NSArray *items = [self visibleItemArray];
     NSUInteger count = [items count];
-    CGFloat y = WINDOW_BORDER_THICKNESS;
+    CGFloat y = WINDOW_BORDER_THICKNESS + MENU_VERTICAL_PAD;
 
     free(_itemTops);
     _itemTops = malloc((count + 1) * sizeof(CGFloat));
@@ -579,7 +600,7 @@ static void resetHelpMenu(NSMenu *menu) {
     if(bottom - _scrollOffset > height - SCROLL_ARROW_HEIGHT && index + 1 < _itemTopsCount)
         [self _setScrollOffset:bottom - height + SCROLL_ARROW_HEIGHT];
     else if(index + 1 >= _itemTopsCount)
-        [self _setScrollOffset:bottom - height + WINDOW_BORDER_THICKNESS];
+        [self _setScrollOffset:bottom - height + WINDOW_BORDER_THICKNESS + MENU_VERTICAL_PAD];
 }
 
 /* A submenu opens to the right of this menu, its first item level with
@@ -597,7 +618,7 @@ static void resetHelpMenu(NSMenu *menu) {
         [[(NSMenuWindow *)branch menuView] _fitToHeight:screenVisible.size.height];
         branchFrame = [branch frame];
     }
-    NSPoint topLeft = NSMakePoint(NSMaxX([self bounds]), y - WINDOW_BORDER_THICKNESS);
+    NSPoint topLeft = NSMakePoint(NSMaxX([self bounds]), y - WINDOW_BORDER_THICKNESS - MENU_VERTICAL_PAD);
     topLeft = [[self window] convertBaseToScreen:[self convertPoint:topLeft toView:nil]];
 
     if(topLeft.x + branchFrame.size.width > NSMaxX(screenVisible))
@@ -763,6 +784,7 @@ void _NSAppearancePop(BOOL was);
     NSRect bounds = [self bounds];
     NSRect itemArea = boundsToTitleAreaRect(bounds);
     NSArray *items = [self visibleItemArray];
+    [self _updateStateColumn:items];
     unsigned i, count = [items count];
     NSPoint origin = itemArea.origin;
     float separatorHeight = [[self graphicsStyle] menuItemSeparatorSize].height; 
@@ -881,7 +903,7 @@ void _NSAppearancePop(BOOL was);
                 [[self graphicsStyle] drawMenuSelectionInRect:partRect enabled:showsEnabled];
 
             // Draw the gutter and checkmark (if any)
-            CENTER_PART_RECT_VERTICALLY([[self graphicsStyle] menuItemGutterSize]);
+            CENTER_PART_RECT_VERTICALLY([self _stateColumnSize]);
             if ([item state]) {
                 [[self graphicsStyle] drawMenuGutterInRect:partRect];			
                 [[self graphicsStyle] drawMenuCheckmarkInRect:partRect enabled:showsEnabled selected:selected];

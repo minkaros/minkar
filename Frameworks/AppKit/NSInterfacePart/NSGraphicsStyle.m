@@ -88,8 +88,8 @@ static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
 
 #define TITLE_TOP_MARGIN 2
 #define TITLE_BOTTOM_MARGIN 2
-#define BRANCH_ARROW_LEFT_MARGIN 2
-#define BRANCH_ARROW_RIGHT_MARGIN 2
+#define BRANCH_ARROW_LEFT_MARGIN 4
+#define BRANCH_ARROW_RIGHT_MARGIN 8
 
 -(NSInterfacePartAttributedString *)branchArrow
 {
@@ -122,10 +122,10 @@ static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
 	return result;
 }
 
-/* With its margins (2 each side, and the item's text margins above and
-   below): a 6 by 9 arrow. */
+/* With its margins (4 before it, 8 to the menu's edge, and the item's
+   text margins above and below): a 6 by 9 arrow. */
 -(NSSize)menuItemBranchArrowSize {
-   return NSMakeSize(10,17);
+   return NSMakeSize(18,17);
 }
 
 -(NSSize)menuItemCheckMarkSize {
@@ -139,7 +139,8 @@ static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
 -(Margins)menuItemGutterMargins {
 	Margins result;
 	
-	result.left = 0;
+	/* The check mark off the menu's edge (and a selection's rounded end). */
+	result.left = 8;
 	result.right = 0;
 	result.top = TITLE_TOP_MARGIN;
 	result.bottom = TITLE_BOTTOM_MARGIN;
@@ -203,8 +204,9 @@ static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
 
 -(void)drawMenuSeparatorInRect:(NSRect)rect 
 {
-	NSPoint point = NSMakePoint(rect.origin.x + 6, rect.origin.y + 3);
-	float   width = rect.size.width - 6;
+	/* Short of the edges, as the reference's (10 each side). */
+	NSPoint point = NSMakePoint(rect.origin.x + 10, rect.origin.y + 3);
+	float   width = rect.size.width - 20;
 	
 	[[NSColor grayColor] setFill];
 	NSRectFill(NSMakeRect(point.x,point.y,width,1));
@@ -298,7 +300,9 @@ static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
 -(void)drawMenuCheckmarkInRect:(NSRect)rect enabled:(BOOL)enabled selected:(BOOL)selected {
 	NSColor                         *color;
 	NSInterfacePartAttributedString *checkMark;
-	Margins                         margins=[self menuItemTextMargins];
+	/* In the check mark's column, off the menu's edge: not at the text's
+	   margin (which put it against the title). */
+	Margins                         margins=[self menuItemGutterMargins];
 	
 	if (enabled)
 		color = selected ? [NSColor selectedControlTextColor] : [NSColor menuItemTextColor];
@@ -341,12 +345,16 @@ static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
 	themeRect.size.width -= (margins.left + margins.right);
 	themeRect.size.height -= (margins.top + margins.bottom);
 	
+	/* A chevron, as the reference's: two strokes, not a filled triangle. */
+	CGFloat midX = NSMidX(themeRect), midY = NSMidY(themeRect);
 	CGContextBeginPath(context);
-	CGContextMoveToPoint(context,NSMinX(themeRect),NSMaxY(themeRect));
-	CGContextAddLineToPoint(context,NSMaxX(themeRect),NSMidY(themeRect));
-	CGContextAddLineToPoint(context,NSMinX(themeRect),NSMinY(themeRect));
-	CGContextClosePath(context);
-	CGContextFillPath(context);
+	CGContextMoveToPoint(context,midX - 2,midY - 4);
+	CGContextAddLineToPoint(context,midX + 2,midY);
+	CGContextAddLineToPoint(context,midX - 2,midY + 4);
+	CGContextSetLineWidth(context,1.5);
+	CGContextSetLineCap(context,kCGLineCapRound);
+	CGContextSetLineJoin(context,kCGLineJoinRound);
+	CGContextStrokePath(context);
 }
 
 /* Atlas's selection, in menus and in the menu bar: a rounded rectangle
@@ -362,10 +370,20 @@ void _NSDrawMenuSelection(NSRect rect,CGFloat insetX,CGFloat insetY) {
 	[[NSBezierPath bezierPathWithRoundedRect:box xRadius:radius yRadius:radius] fill];
 }
 
+/* A menu item's selection, as the reference's: inset from the sides,
+   rounded, with a thin darker edge (its bevel). */
 -(void)drawMenuSelectionInRect:(NSRect)rect enabled:(BOOL)enabled
 {
-	if (enabled)
-		_NSDrawMenuSelection(rect,5,0);
+	if (!enabled)
+		return;
+	_NSDrawMenuSelection(rect,5,0);
+	NSRect   box=NSInsetRect(rect,5.5,0.5);
+	CGFloat  radius=MIN(4.5,NSHeight(box)/2);
+	NSBezierPath *edge=[NSBezierPath bezierPathWithRoundedRect:box xRadius:radius yRadius:radius];
+
+	[[[NSColor selectedMenuItemColor] blendedColorWithFraction:0.35 ofColor:[NSColor blackColor]] setStroke];
+	[edge setLineWidth:1];
+	[edge stroke];
 }
 
 -(void)drawMenuWindowBackgroundInRect:(NSRect)rect {

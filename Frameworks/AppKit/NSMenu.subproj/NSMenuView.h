@@ -57,6 +57,7 @@
     /* Minkar: a callout's arrow (the Dock's menus) at the bottom edge,
        its tip this far from the left; 0, none. */
     CGFloat _calloutTipX;
+    BOOL _stateColumn;      /* some item shows a state (a check mark) */
 }
 
 -initWithMenu:(NSMenu *)menu;
