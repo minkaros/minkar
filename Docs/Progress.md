@@ -4,7 +4,7 @@ This page is generated from [progress/status.toml](progress/status.toml) by
 `bmake progress`; [ROADMAP.md](ROADMAP.md) is the source of truth.
 
 <!-- progress:summary:begin -->
-_Updated 2026-11-27, devel `6e304752aa`_
+_Updated 2026-11-29, devel `fde8aca638`_
 
 | Plan | Progress |  | Now | Next |
 | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ _Updated 2026-11-27, devel `6e304752aa`_
 | [Dock](Atlas.md#4-dock-and-files) | 🟩🟩🟩🟩🟨 | 4 / 5 | D4 | — |
 | [Files](Atlas.md#4-dock-and-files) | 🟩🟩🟩🟩⬜ | 4 / 5 | — | K4 |
 | [Atlas](ROADMAP.md#phase-5--atlas-desktop) | 🟩🟩🟩 | 3 / 3 | — | — |
-| [Apps · DMG](Atlas.md#5-applications) | 🟩🟩🟩🟩⬜ | 4 / 5 | — | A5–A10 |
+| [Apps · DMG](Atlas.md#5-applications) | 🟩🟩🟩🟩🟩 | 5 / 5 | — | — |
 | [WebKit](ROADMAP.md#webkit) | 🟩🟩🟩🟩🟩🟩 | 6 / 6 | — | — |
 | [GPU track](GPU.md) | 🟩🟨🟩🟦 | 2 / 4 | G4–G5 | — |
 | [Audio](ROADMAP.md#audio-and-media) | 🟩🟩⬜ | 2 / 3 | — | AU7 USB |

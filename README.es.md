@@ -33,7 +33,7 @@ mismo commit.
 - 19.6.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2
 - Después de 19.6.x: Darwin 25, arm64 en QEMU, SwiftUI
 
-_Actualizado el 2026-11-27, devel `6e304752aa`_
+_Actualizado el 2026-11-29, devel `fde8aca638`_
 <!-- progress:readme:end -->
 
 Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y hasta dónde:
