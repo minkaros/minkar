@@ -80,6 +80,10 @@ static const CGFloat zoomStep = 1.189207115002721;   // 2^(1/4)
     NSPoint _dragStart;
     PDFPage *_dragPage;
     PDFSelection *_currentSelection;
+    /* Each page drawn once at the scale it is shown at, then copied while
+       the view scrolls (the PDF is not read and drawn again each time). */
+    NSMapTable<PDFPage *, id> *_pageImages;
+    NSMutableArray<PDFPage *> *_pageImageOrder;   // least recently used first
 }
 
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -106,6 +110,8 @@ static const CGFloat zoomStep = 1.189207115002721;   // 2^(1/4)
     _back = [NSMutableArray array];
     _forward = [NSMutableArray array];
     _pageRects = [NSMapTable strongToStrongObjectsMapTable];
+    _pageImages = [NSMapTable strongToStrongObjectsMapTable];
+    _pageImageOrder = [NSMutableArray array];
     _scrollView = [[NSScrollView alloc] initWithFrame:self.bounds];
     _scrollView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     _scrollView.hasVerticalScroller = YES;
@@ -142,6 +148,7 @@ static const CGFloat zoomStep = 1.189207115002721;   // 2^(1/4)
         return;
     _document = document;
     _currentSelection = nil;
+    [self _forgetPageImages];
     [_back removeAllObjects];
     [_forward removeAllObjects];
     [self layoutDocumentView];
@@ -243,6 +250,7 @@ static const CGFloat zoomStep = 1.189207115002721;   // 2^(1/4)
         y += rowHeight;
     }
     [_documentView setFrameSize:NSMakeSize(width, height)];
+    [self _forgetPageImages];
     [_documentView setNeedsDisplay:YES];
     if (_autoScales)
         [self _applyScale:self.scaleFactorForSizeToFit notify:YES];
@@ -293,6 +301,11 @@ static const CGFloat zoomStep = 1.189207115002721;   // 2^(1/4)
 
 - (void)annotationsChangedOnPage:(PDFPage *)page {
     NSRect rect = [self _rectForPage:page];
+
+    if (page != nil) {
+        [_pageImages removeObjectForKey:page];
+        [_pageImageOrder removeObject:page];
+    }
 
     if (!NSIsEmptyRect(rect))
         [_documentView setNeedsDisplayInRect:rect];
@@ -653,6 +666,53 @@ static const CGFloat zoomStep = 1.189207115002721;   // 2^(1/4)
     [self drawPagePost:page toContext:[[NSGraphicsContext currentContext] CGContext]];
 }
 
+/* ---- page images ---- */
+
+static const NSUInteger kPageImagesKept = 12;
+
+- (void)_forgetPageImages {
+    [_pageImages removeAllObjects];
+    [_pageImageOrder removeAllObjects];
+}
+
+/* The page drawn (drawPage:toContext:, so a subclass's drawing is kept)
+   into an image of pixels wide by high, kept for the next frames. */
+- (CGImageRef)_imageForPage:(PDFPage *)page pixelsWide:(size_t)wide high:(size_t)high size:(NSSize)size {
+    CGImageRef image = (__bridge CGImageRef)[_pageImages objectForKey:page];
+
+    if (image != NULL && CGImageGetWidth(image) == wide && CGImageGetHeight(image) == high) {
+        [_pageImageOrder removeObject:page];
+        [_pageImageOrder addObject:page];
+        return image;
+    }
+    if (wide == 0 || high == 0 || wide > 16384 || high > 16384 || wide * high > 64u * 1024 * 1024)
+        return NULL;
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    /* The window's own pixel layout (BGRA): drawn, it is copied row by row. */
+    CGContextRef bitmap = CGBitmapContextCreate(NULL, wide, high, 8, 0, rgb,
+                                                kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+    CGColorSpaceRelease(rgb);
+    if (bitmap == NULL)
+        return NULL;
+    CGContextScaleCTM(bitmap, wide / size.width, high / size.height);
+    NSGraphicsContext *saved = [NSGraphicsContext currentContext];
+    [NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithCGContext:bitmap flipped:NO]];
+    [self drawPage:page toContext:bitmap];
+    [NSGraphicsContext setCurrentContext:saved];
+    image = CGBitmapContextCreateImage(bitmap);
+    CGContextRelease(bitmap);
+    if (image == NULL)
+        return NULL;
+    [_pageImages setObject:(__bridge_transfer id)image forKey:page];
+    [_pageImageOrder removeObject:page];
+    [_pageImageOrder addObject:page];
+    while ([_pageImageOrder count] > kPageImagesKept) {
+        [_pageImages removeObjectForKey:_pageImageOrder[0]];
+        [_pageImageOrder removeObjectAtIndex:0];
+    }
+    return (__bridge CGImageRef)[_pageImages objectForKey:page];
+}
+
 /* Each page in its rect: a shadow, the page (its box turned, its origin at
    the rect's lower left), the selection over it. */
 - (void)_drawPagesInRect:(NSRect)dirty {
@@ -668,8 +728,28 @@ static const CGFloat zoomStep = 1.189207115002721;   // 2^(1/4)
         CGContextSaveGState(context);
         CGContextTranslateCTM(context, NSMinX(rect), NSMaxY(rect));
         CGContextScaleCTM(context, 1, -1);
-        CGContextClipToRect(context, CGRectMake(0, 0, rect.size.width, rect.size.height));
-        [self drawPage:page toContext:context];
+        /* At the device's resolution (the view's magnification and the
+           screen's scale): the CTM's. The image fills the page's rect, so
+           it needs no clip (a clip off whole pixels costs a mask the size
+           of the window, each frame). */
+        CGAffineTransform ctm = CGContextGetCTM(context);
+        CGFloat scale = sqrt(fabs(ctm.a * ctm.d - ctm.b * ctm.c));
+        CGImageRef image = [self _imageForPage:page pixelsWide:(size_t)ceil(rect.size.width * scale)
+                                          high:(size_t)ceil(rect.size.height * scale) size:rect.size];
+        if (image != NULL) {
+            /* On whole device pixels, one image pixel to one: a copy, not
+               a resampling (the page moves by at most half a pixel). */
+            CGRect device = CGContextConvertRectToDeviceSpace(context, CGRectMake(0, 0, rect.size.width, rect.size.height));
+            device = CGRectMake(round(CGRectGetMinX(device)), round(CGRectGetMinY(device)),
+                                CGImageGetWidth(image), CGImageGetHeight(image));
+            CGContextDrawImage(context, CGContextConvertRectToUserSpace(context, device), image);
+        }
+        else {
+            CGContextSaveGState(context);
+            CGContextClipToRect(context, CGRectMake(0, 0, rect.size.width, rect.size.height));
+            [self drawPage:page toContext:context];
+            CGContextRestoreGState(context);
+        }
         /* The selection and highlights, in page space. */
         CGContextConcatCTM(context, [page transformForBox:_displayBox]);
         NSGraphicsContext *saved = [NSGraphicsContext currentContext];
