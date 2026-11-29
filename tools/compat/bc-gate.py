@@ -43,7 +43,15 @@ nor $GITHUB_ACTIONS is set (TCG otherwise, as in the CI); --accel or
 $BOOTTEST_ACCEL chooses. Each app
 gets a result, from the furthest it got:
 
-  install, signature, no-load, before-main, at-start, no-window, window
+  install, signature, no-load, before-main, at-start, no-window, window,
+  works
+
+works: past its window, its menus work (the app menu opened from the
+keyboard, its About shows a window that closes), an action of its own
+does what it should (checked by its effect: a file on disk, a window's
+title, a process's output), Quit ends it cleanly and it starts again
+(Tests/BC/bc-run.sh says how each app is checked); the reason says how
+far it got when it stops at window.
 
 and min-version when its minimum is above the ProductVersion Minkar
 reports and it did not show a window (the reason says how far it got).
@@ -78,7 +86,8 @@ RESULTS = os.path.join(TOP, 'Docs', 'progress', 'compatibility.tsv')
 REMOTE = '/private/tmp/bc'
 RUNNER = '/usr/local/tests/bc/bc-run.sh'
 
-STAGES = ['install', 'signature', 'no-load', 'before-main', 'at-start', 'no-window', 'window']
+STAGES = ['install', 'signature', 'no-load', 'before-main', 'at-start', 'no-window', 'window',
+          'works']
 COLUMNS = ['app', 'version', 'minimum', 'arch', 'result', 'stage', 'menus', 'reason']
 
 CPU = {0x01000007: 'x86_64', 0x0100000c: 'arm64', 7: 'i386'}
@@ -402,8 +411,9 @@ def main(argv=None):
     out = args.results if args.update else (
         args.out or os.path.join(os.path.dirname(os.path.abspath(args.log)), 'bc-results.tsv'))
     write_results(out, rows, product, seconds)
-    print('bc-gate: %d apps, %d with a window, in %d minutes; results in %s' % (
-        len(rows), sum(r['result'] == 'window' for r in rows), round(seconds / 60), out))
+    print('bc-gate: %d apps, %d with a window, %d working, in %d minutes; results in %s' % (
+        len(rows), sum(r['result'] in ('window', 'works') for r in rows),
+        sum(r['result'] == 'works' for r in rows), round(seconds / 60), out))
     for line in regressions:
         print('bc-gate: REGRESSION %s' % line, file=sys.stderr)
     if fetch.returncode != 0:

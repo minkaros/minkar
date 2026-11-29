@@ -19,6 +19,7 @@ install-bc: .PHONY bcprobe.dylib
 	mkdir -p ${DEST}
 	install -C -m 0644 bcprobe.dylib ${DEST}/bcprobe.dylib
 	install -C -m 0755 ${.CURDIR}/../bc-run.sh ${DEST}/bc-run.sh
+	install -C -m 0644 ${.CURDIR}/../bc.pdf ${DEST}/bc.pdf
 
 CLEANFILES += bcprobe.dylib
 

@@ -8,6 +8,6 @@
 # host and copied into the running VM, never into the image. Not part of
 # "world": 'bmake bc-tools' before 'bmake image', then 'bmake bc-check'.
 
-SUBDIR =	probe
+SUBDIR =	probe keys
 
 .include <bsd.subdir.mk>

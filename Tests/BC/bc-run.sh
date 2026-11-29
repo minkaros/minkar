@@ -26,6 +26,12 @@
 #   5 no-window    it runs, but showed no window in SECONDS (a panel or
 #                  an alert alone does not count)
 #   6 window       it shows a window at the normal level
+#   7 works        and then, in this order: its menus work (the app menu
+#                  opened from the keyboard, its first item, About, shows
+#                  a window that closes again), an action of its own
+#                  checked by its effect (below, per app), Quit ends it
+#                  within 30 s with no crash, and it starts again and
+#                  shows its window. The reason says how far it got.
 #
 # menus=yes when it also shows its menu bar.
 
@@ -43,6 +49,199 @@ report() {
 	exit 0
 }
 
+# ---- Above window: works ----------------------------------------------
+
+# The app's windows on screen at the normal level.
+visible() {
+	/usr/local/bin/wsctl windows 2>/dev/null |
+	    awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { n++ } END { print n + 0 }'
+}
+
+# wait_for SECONDS TEST...: until TEST holds, at most SECONDS.
+wait_for() {
+	s=$1
+	shift
+	for i in $(seq $((s * 2))); do
+		"$@" && return 0
+		sleep 0.5
+	done
+	"$@"
+}
+
+more_than() { [ "$(visible)" -gt "$1" ]; }
+exactly() { [ "$(visible)" -eq "$1" ]; }
+gone() { ! alive; }
+front() { /usr/local/bin/wsctl front 2>/dev/null | grep -q "^front pid=$pid "; }
+titled() { "$keys" titles "$pid" | grep -q -F "$1"; }
+
+# Stops at window, saying how far works got.
+short() {
+	report 6 window "$shown; works: $1"
+}
+
+# The app in front, as a user's click on its window puts it.
+to_front() {
+	wait_for 5 front && return 0
+	as_user "open -a '$app'" > /dev/null 2>&1
+	wait_for 10 front
+}
+
+# Its menus: the app menu, from the keyboard (Control-F2 to the menu bar,
+# Down opens the system menu, Right the app's), its first item (About)
+# shows a window, and Command-W closes it.
+check_menus() {
+	[ "$menus" = yes ] || short "menus: its menu bar is not shown"
+	to_front || short "menus: it does not come to the front"
+	# A first launch's question (an updater's: check automatically?)
+	# answered no, as a user would, before the windows are counted.
+	"$keys" esc; sleep 2
+	n=$(visible)
+	"$keys" ctrl+f2; sleep 1
+	"$keys" down; sleep 1
+	"$keys" right; sleep 1
+	"$keys" return
+	wait_for 10 more_than "$n" || { "$keys" esc esc; short "menus: About (the app menu's first item) showed no window"; }
+	"$keys" cmd+w
+	wait_for 8 exactly "$n" || { "$keys" esc; wait_for 4 exactly "$n"; } ||
+	    short "menus: the About window did not close"
+}
+
+# Quit (Command-Q) ends it within 30 s, with no crash: not ended by a
+# signal and no new crash report. A question it asks first is answered
+# with its default button.
+check_quit() {
+	to_front || short "quit: it does not come to the front"
+	before=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
+	"$keys" cmd+q
+	# Its question first, when it asks one (Firefox: close the window and
+	# quit?): its default button, Quit, as a user answers it.
+	wait_for 6 gone || "$keys" return
+	wait_for 30 gone || short "quit: still running 30 s after Command-Q"
+	wait "$launcher" 2>/dev/null
+	rc=$?
+	[ $rc -ge 128 ] && short "quit: ended by signal $((rc - 128))"
+	after=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
+	[ "$after" -gt "$before" ] && short "quit: a crash report was written"
+	return 0
+}
+
+# A second launch shows its window again.
+check_again() {
+	launch "$work/out2.txt"
+	wait_for "$wait" more_than 0 || short "second launch: no window in ${wait}s"
+}
+
+works() {
+	shown=$1
+	type "action_$name" > /dev/null 2>&1 || short "no check of its own action yet"
+	check_menus
+	acted=$("action_$name") || short "action: $acted"
+	check_quit
+	check_again
+	report 7 works "$shown; menus, About, $acted, Quit and a second launch"
+}
+
+# ---- Each app's action, checked by its effect (stdout: what it did) -----
+
+# A file of the user's, for an app to open (opened as from Files).
+user_file() {
+	f=$work/$1
+	printf '%s' "$2" > "$f"
+	[ -n "$user" ] && chown "$user" "$f"
+	chmod 666 "$f"
+}
+
+action_TextMate() {
+	user_file note.txt "hello
+"
+	n=$(visible)
+	as_user "open -a '$app' '$work/note.txt'" > /dev/null 2>&1
+	wait_for 10 titled note.txt || { echo "its document window did not open"; return 1; }
+	"$keys" text:minkar cmd+s
+	wait_for 5 grep -q '^minkarhello$' "$work/note.txt" ||
+	    { echo "typed and saved: the file has '$(head -c 40 "$work/note.txt")'"; return 1; }
+	"$keys" cmd+w
+	echo "a document typed into and saved"
+}
+
+action_HexFiend() {
+	user_file data.bin AAAAAAAAAAAAAAAA
+	printf 'BAAAAAAAAAAAAAAAA' > "$work/expected.bin"
+	as_user "open -a '$app' '$work/data.bin'" > /dev/null 2>&1
+	wait_for 10 titled data.bin || { echo "the file's window did not open"; return 1; }
+	# Typed in the hex column: the byte 0x42 at the start (inserted).
+	"$keys" text:42; sleep 1
+	"$keys" shift+cmd+s; sleep 2
+	"$keys" cmd+a text:copy.bin; sleep 0.5
+	"$keys" return
+	wait_for 10 test -f "$work/copy.bin" || { echo "Save As wrote no copy"; return 1; }
+	cmp -s "$work/copy.bin" "$work/expected.bin" ||
+	    { echo "the copy is not the file with its byte typed: $(od -An -c "$work/copy.bin" | head -1)"; return 1; }
+	"$keys" cmd+w
+	echo "a byte typed into a file and a copy saved"
+}
+
+action_Platypus() {
+	user_file hello.sh "#!/bin/sh
+echo platypus-ok > '$work/ran.txt'
+"
+	chmod 755 "$work/hello.sh"
+	home=$(eval echo "~$user")
+	rm -rf "$home/Hello.app"
+	# Opened in it, a script is the new app's script (named after it).
+	as_user "open -a '$app' '$work/hello.sh'" > /dev/null 2>&1
+	sleep 3
+	"$keys" return; sleep 3	# Create App, the default button
+	"$keys" return		# its save panel: the home folder
+	wait_for 30 test -x "$home/Hello.app/Contents/MacOS/Hello" || { echo "no app made from the script"; return 1; }
+	as_user "open '$home/Hello.app'" > /dev/null 2>&1
+	wait_for 15 grep -q '^platypus-ok$' "$work/ran.txt" || { echo "the app made does not run its script"; return 1; }
+	pkill -f "^$home/Hello.app/" 2>/dev/null
+	rm -rf "$home/Hello.app"
+	echo "an app made from a script runs it"
+}
+
+action_Firefox() {
+	printf '<html><head><title>Minkar gate BC</title></head><body>BC</body></html>' > "$work/page.html"
+	chmod 644 "$work/page.html"
+	as_user "'$app/Contents/MacOS/$exe' -new-window 'file://$work/page.html'" > /dev/null 2>&1
+	wait_for 20 titled "Minkar gate BC" || { echo "the local page's title is not shown"; return 1; }
+	"$keys" cmd+w
+	echo "a local page loaded, its title shown"
+}
+
+action_Thunderbird() {
+	# A first launch's account setup, in front, closed as a user would
+	# who sets an account up later.
+	"$keys" esc; sleep 2
+	"$keys" cmd+comma
+	wait_for 15 titled Settings || { echo "Settings (Command-comma) did not open"; return 1; }
+	"$keys" cmd+w
+	wait_for 5 eval '! titled Settings' || { "$keys" esc cmd+w; wait_for 5 eval '! titled Settings'; } ||
+	    { echo "Settings did not close"; return 1; }
+	echo "its settings opened and closed"
+}
+
+action_Sloth() {
+	# Its list: a row selected and copied gives an open file's path.
+	printf '' | as_user pbcopy > /dev/null 2>&1
+	"$keys" esc; sleep 1	# the updater's first question, if it asks
+	"$keys" tab down; sleep 0.5
+	"$keys" cmd+c; sleep 1
+	got=$(as_user pbpaste 2>/dev/null | head -1)
+	[ -n "$got" ] || { echo "its list has no rows to select and copy"; return 1; }
+	echo "its list of open files has rows ($got)"
+}
+
+action_Skim() {
+	cp /usr/local/tests/bc/bc.pdf "$work/bc.pdf" 2>/dev/null || { echo "no test PDF"; return 1; }
+	chmod 644 "$work/bc.pdf"
+	as_user "open -a '$app' '$work/bc.pdf'" > /dev/null 2>&1
+	wait_for 15 titled bc.pdf || { echo "the PDF's window did not open"; return 1; }
+	"$keys" cmd+w
+	echo "a PDF opened"
+}
+
 # A child that ended stays a zombie until waited for, and kill -0 still
 # finds it.
 alive() {
@@ -51,6 +250,7 @@ alive() {
 }
 
 cleanup() {
+	[ -n "${policy:-}" ] && rm -f "$policy"
 	[ -n "$pid" ] && kill "$pid" 2>/dev/null
 	[ -n "$pid" ] && sleep 2 && kill -9 "$pid" 2>/dev/null
 	[ -d "$work/mnt" ] && hdiutil detach -force "$work/mnt" > /dev/null 2>&1
@@ -105,31 +305,54 @@ rm -f "$archive"
 # root when root owns it.
 dmesg > "$work/dmesg.before"
 cd /
+keys=/usr/local/tests/bc/bckeys
 # The session's owner is the Dock's.
 user=$(ps -o user= -p "$(pgrep -x Dock | head -1)" 2>/dev/null | tr -d ' ')
 # A session owned by root (test images): the first local user, whose
 # apps the window server shows in that session just as well.
 [ "$user" = root ] && user=$(id -nu 501 2>/dev/null || echo root)
-if [ -n "$user" ] && [ "$user" != root ] && id "$user" > /dev/null 2>&1; then
-	chown -R "$user" "$work"
-	launchctl asuser "$(id -u "$user")" /usr/bin/su -l "$user" -c "DYLD_INSERT_LIBRARIES=$probe BCPROBE_OUT='$work/probe.txt' exec '$app/Contents/MacOS/$exe'" \
-	    > "$work/out.txt" 2>&1 < /dev/null &
-else
-	DYLD_INSERT_LIBRARIES=$probe BCPROBE_OUT=$work/probe.txt \
-	    "$app/Contents/MacOS/$exe" > "$work/out.txt" 2>&1 < /dev/null &
-fi
-launcher=$!
-# The app's own process: the child of su, launchctl's child (their
-# command lines name the app too, so it is not looked up by name).
-pid=$launcher
-if [ -n "$user" ] && [ "$user" != root ]; then
+[ -n "$user" ] && [ "$user" != root ] && id "$user" > /dev/null 2>&1 || user=
+[ -n "$user" ] && chown -R "$user" "$work"
+
+# A command as the session's user (in its launchd context, with its login
+# environment), or as root.
+as_user() {
+	if [ -n "$user" ]; then
+		launchctl asuser "$(id -u "$user")" /usr/bin/su -l "$user" -c "$1"
+	else
+		sh -c "$1"
+	fi
+}
+
+# Starts the app (OUT: its output file); sets launcher and pid.
+launch() {
+	as_user "DYLD_INSERT_LIBRARIES=$probe BCPROBE_OUT='$work/probe.txt' exec '$app/Contents/MacOS/$exe'" \
+	    > "$1" 2>&1 < /dev/null &
+	launcher=$!
+	# The app's own process: the newest whose command line starts with its
+	# executable (launchctl's and su's name it later on theirs).
+	pid=$launcher
 	for i in $(seq 25); do
-		su_pid=$(pgrep -P "$launcher" | head -1)
-		p=${su_pid:+$(pgrep -P "$su_pid" | head -1)}
+		p=$(pgrep -n -f "^$app/Contents/MacOS/$exe( |\$)")
 		[ -n "$p" ] && { pid=$p; break; }
 		sleep 0.2
 	done
-fi
+}
+
+# Mozilla's apps update themselves over the VM's network, and their
+# update window then comes in front of everything the gate checks: their
+# enterprise policy (the computer's preferences, not the app) turns it off,
+# for a gate that gives the same results each time.
+case "$bundle" in
+Firefox.app|Thunderbird.app)
+	domain=org.mozilla.$(echo "${bundle%.app}" | tr 'A-Z' 'a-z')
+	defaults write "/Library/Preferences/$domain" EnterprisePoliciesEnabled -bool true
+	defaults write "/Library/Preferences/$domain" DisableAppUpdate -bool true
+	policy=/Library/Preferences/$domain.plist
+	;;
+esac
+
+launch "$work/out.txt"
 
 window=no menus=no
 for i in $(seq "$wait"); do
@@ -141,15 +364,20 @@ for i in $(seq "$wait"); do
 	fi
 	if printf '%s\n' "$list" | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { f = 1 } END { exit !f }'; then
 		window=yes
-		sleep 2
-		/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 24 { f = 1 } END { exit !f }' && menus=yes
+		# Its menu bar may come a little after its first window
+		# (Thunderbird's, on a first launch): up to 10 s.
+		for j in $(seq 10); do
+			sleep 1
+			/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 24 { f = 1 } END { exit !f }' && { menus=yes; break; }
+		done
 		break
 	fi
 done
 
 if alive; then
 	if [ $window = yes ]; then
-		report 6 window "$(/usr/local/bin/wsctl windows | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { print "a window at " $5 ", " $6; exit }')"
+		shown="$(/usr/local/bin/wsctl windows | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { print "a window at " $5 ", " $6; exit }')"
+		works "$shown"
 	fi
 	panel=$(/usr/local/bin/wsctl windows | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 > 0 && $3 < 24 { print "only a panel, " $6 ", at level " $3; exit }')
 	report 5 no-window "running after ${wait}s without a document window${panel:+ ($panel)}; $(grep -v -e '^ *$' -e "^Couldn't spawn command" "$work/out.txt" | tail -1)"

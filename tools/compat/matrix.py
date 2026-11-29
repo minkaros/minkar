@@ -56,15 +56,16 @@ import sys
 # every app whose minimum is 10.15 or lower.
 SET_19 = ('Firefox', 'Thunderbird', 'HexFiend', 'TextMate', 'Platypus', 'KeepingYouAwake',
           'Sloth')
-STAGES = ['install', 'signature', 'no-load', 'before-main', 'at-start', 'no-window', 'window']
-ORDER = STAGES[:6] + ['min-version', 'not-run', 'window']
+STAGES = ['install', 'signature', 'no-load', 'before-main', 'at-start', 'no-window', 'window',
+          'works']
+ORDER = STAGES[:6] + ['min-version', 'not-run', 'window', 'works']
 
 TEXT = {
     'en': dict(
         checked='Checked: %s',
         sets=('The API 19 set (BC4)', 'The next designated apps (BC5 on)'),
         head='| App | Version | Minimum | Architectures | Result | Menus | Reason |',
-        summary='%d of %d apps show a window.',
+        summary='%d of %d apps work; %d more show a window.',
         legend='Results, from the least far to the furthest:',
         words={'install': 'the archive could not be installed',
                'signature': 'the kernel refused its signature',
@@ -72,7 +73,10 @@ TEXT = {
                'before-main': "it ended before its libraries' initializers had run",
                'at-start': 'it ended after them, before showing a window',
                'no-window': 'it runs, but showed no window',
-               'window': 'it shows a window',
+               'window': 'it shows a window (the reason says how far the works checks got)',
+               'works': ('past its window, its menus work (its About opens and closes), '
+                         'an action of its own does what it should, checked by its effect, '
+                         'it quits cleanly and starts again'),
                'min-version': ('its minimum version is above the one Minkar reports, '
                                'and it did not show a window (the reason says how far it got)'),
                'not-run': 'the gate did not reach it'},
@@ -83,7 +87,7 @@ TEXT = {
         sets=('El conjunto 19 (BC4)',
               'Las apps designadas siguientes (BC5 en adelante)'),
         head='| App | Versión | Mínima | Arquitecturas | Resultado | Menús | Motivo |',
-        summary='%d de %d apps muestran una ventana.',
+        summary='%d de %d apps funcionan; %d más muestran una ventana.',
         legend='Resultados, del que menos llega al que más:',
         words={'install': 'no se pudo instalar el archivo descargado',
                'signature': 'el kernel rechazó su firma',
@@ -91,7 +95,10 @@ TEXT = {
                'before-main': 'terminó antes de que corrieran los inicializadores de sus bibliotecas',
                'at-start': 'terminó después, antes de mostrar una ventana',
                'no-window': 'corre, pero no mostró ninguna ventana',
-               'window': 'muestra una ventana',
+               'window': 'muestra una ventana (el motivo dice hasta dónde llegaron las comprobaciones de works)',
+               'works': ('además de la ventana, sus menús funcionan (su About se abre y se cierra), '
+                         'una acción propia hace lo que debe, comprobado por su efecto, '
+                         'sale limpia y vuelve a arrancar'),
                'min-version': ('su versión mínima es mayor que la que reporta Minkar y no '
                                'mostró ventana (el motivo dice hasta dónde llegó)'),
                'not-run': 'el gate no llegó a ella'},
@@ -126,7 +133,8 @@ def matrix(notes, rows, lang):
     out = []
     if checked:
         out += ['_%s_' % (t['checked'] % checked[len('Checked '):]), '']
-    out += [t['summary'] % (sum(r['result'] == 'window' for r in rows), len(rows)), '']
+    out += [t['summary'] % (sum(r['result'] == 'works' for r in rows), len(rows),
+                            sum(r['result'] == 'window' for r in rows)), '']
     groups = ([r for r in rows if r['app'] in SET_19], [r for r in rows if r['app'] not in SET_19])
     for title, group in zip(t['sets'], groups):
         out += ['### ' + title, '', t['head'], '| --- | --- | --- | --- | --- | --- | --- |']
