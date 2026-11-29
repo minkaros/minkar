@@ -180,14 +180,32 @@ O2AffineTransform O2GStateUserSpaceTransform(O2GState *self) {
    return O2SizeApplyAffineTransform(size,O2AffineTransformInvert(_deviceSpaceTransform));
 }
 
+/* Minkar: a rectangle through a transform, as CGRectApplyAffineTransform
+   gives it: the box around its four corners. */
+static O2Rect O2RectBoundsThroughTransform(O2Rect rect,O2AffineTransform xform){
+   O2Point corners[4]={
+    O2PointApplyAffineTransform(O2PointMake(O2RectGetMinX(rect),O2RectGetMinY(rect)),xform),
+    O2PointApplyAffineTransform(O2PointMake(O2RectGetMaxX(rect),O2RectGetMinY(rect)),xform),
+    O2PointApplyAffineTransform(O2PointMake(O2RectGetMinX(rect),O2RectGetMaxY(rect)),xform),
+    O2PointApplyAffineTransform(O2PointMake(O2RectGetMaxX(rect),O2RectGetMaxY(rect)),xform),
+   };
+   O2Float minx=corners[0].x,maxx=minx,miny=corners[0].y,maxy=miny;
+
+   for(int i=1;i<4;i++){
+    minx=MIN(minx,corners[i].x);
+    maxx=MAX(maxx,corners[i].x);
+    miny=MIN(miny,corners[i].y);
+    maxy=MAX(maxy,corners[i].y);
+   }
+   return O2RectMake(minx,miny,maxx-minx,maxy-miny);
+}
+
 -(O2Rect)convertRectToDeviceSpace:(O2Rect)rect {
-   O2UnimplementedMethod();
-   return O2RectZero;
+   return O2RectBoundsThroughTransform(rect,_deviceSpaceTransform);
 }
 
 -(O2Rect)convertRectToUserSpace:(O2Rect)rect {
-   O2UnimplementedMethod();
-   return O2RectZero;
+   return O2RectBoundsThroughTransform(rect,O2AffineTransformInvert(_deviceSpaceTransform));
 }
 
 void O2GStateSetDeviceSpaceCTM(O2GState *self,O2AffineTransform transform){
