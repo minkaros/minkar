@@ -1,0 +1,39 @@
+/* SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 The Minkar contributors
+   Archive Manager's texts in Spanish. The keys are the English texts. */
+
+/* The app menu */
+"About %@" = "Acerca de %@";
+"Services" = "Servicios";
+"Hide %@" = "Ocultar %@";
+"Hide Others" = "Ocultar otros";
+"Show All" = "Mostrar todo";
+"Quit %@" = "Salir de %@";
+
+/* File */
+"File" = "Archivo";
+"Expand Archive…" = "Expandir archivador…";
+"Create Archive…" = "Crear archivador…";
+"Close" = "Cerrar";
+
+/* Window */
+"Window" = "Ventana";
+"Minimize" = "Minimizar";
+"Bring All to Front" = "Traer todo al frente";
+
+/* Help */
+"Help" = "Ayuda";
+"%@ Help" = "Ayuda de %@";
+
+/* Expanding and creating */
+"Archive Manager" = "Gestor de archivadores";
+"Expand Archive" = "Expandir archivador";
+"Create Archive" = "Crear archivador";
+"Archive" = "Archivar";
+"Archive.zip" = "Archivo.zip";
+"Expanding “%@”…" = "Expandiendo «%@»…";
+"“%@” is not an archive Archive Manager can expand." = "«%@» no es un archivador que el Gestor de archivadores pueda expandir.";
+"Unable to expand “%@”." = "No se pudo expandir «%@».";
+"Unable to expand the archive." = "No se pudo expandir el archivador.";
+"Unable to create the archive." = "No se pudo crear el archivador.";
+"OK" = "Aceptar";
