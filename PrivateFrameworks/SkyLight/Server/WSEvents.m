@@ -416,13 +416,17 @@ send(WSInputWindow *w, SLSEvent *e)
 	WSEventsEnqueue(w.owner, e);
 }
 
-/* The window keys go to: a capture's shielding window, else the key one
- * (the one a click just made key first). */
+/* The window keys go to: a capture's shielding window; an open menu's,
+ * holding the pointer (SLSCapturePointer), so Escape and the arrows reach
+ * it in an app that is not the front one (the Dock's icons' menus), as on
+ * the reference; else the key one (the one a click just made key first). */
 static WSInputWindow *
 keyTarget(WSInputModel *m)
 {
 	if (m.shield != nil)
 		return m.shield;
+	if (m.grab != nil)
+		return m.grab;
 	WSInputWindow *pending = windowWithID(m, pendingKeyID);
 	return pending != nil ? pending : m.keyWindow;
 }
@@ -908,8 +912,11 @@ wss_capture_pointer(mach_port_t server, audit_token_t token, uint32_t window,
 		*result = kSLSErrorSuccess;
 	} else if (w == nil)
 		*result = kSLSErrorIllegalArgument;
-	else if (w.owner != c || c != frontConnection)
-		*result = kSLSErrorCannotComplete;	/* not its window, or not in front */
+	else if (w.owner != c || (c != frontConnection && w.level < kSLSPopUpMenuWindowLevel))
+		/* Not its window, or not in front: but an app's open menu (the
+		 * Dock's icons' menus, its app not the front one) holds the
+		 * pointer and the keys as the front app's do. */
+		*result = kSLSErrorCannotComplete;
 	else {
 		grabWindow = w;
 		WSInputModelChanged();

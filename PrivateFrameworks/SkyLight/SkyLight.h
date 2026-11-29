@@ -878,9 +878,10 @@ int SLSGetFrontProcess(pid_t *pid);
 /*
  * Pointer capture (interface version 7), for an open menu: every mouse
  * event goes to the window, wherever the pointer is, and no click makes a
- * window key or starts a move. Only the front app may capture, with one
- * of its windows; 0 releases. It ends by itself when the window or its
- * app goes away.
+ * window key or starts a move; the keys go to it too. Only the front app
+ * may capture, with one of its windows, or any app with one of its menu
+ * windows (kSLSPopUpMenuWindowLevel and above: the Dock's icons' menus);
+ * 0 releases. It ends by itself when the window or its app goes away.
  */
 int SLSCapturePointer(SLSWindowID window);
 
