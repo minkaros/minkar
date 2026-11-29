@@ -171,3 +171,30 @@ apps SystemInformation Faenza/apps/scalable/hardinfo.svg
 apps Calculator Faience/apps/scalable/accessories-calculator.svg
 apps ArchiveManager Faience/apps/scalable/file-roller.svg
 apps ColorPicker Faience/apps/scalable/gcolor2.svg
+# File types by MIME type (/ written -), for NSWorkspace's iconForFile:
+# (29 Nov 2026). Faenza's icons with a third party's mark (PDF, Office,
+# Photoshop, Python, Ruby, Java, PHP, Debian) are left out: those types
+# take the generic icons above.
+mimetypes image-png Faenza/mimetypes/scalable/image-png.svg
+mimetypes image-jpeg Faenza/mimetypes/scalable/image-jpeg.svg
+mimetypes image-gif Faenza/mimetypes/scalable/image-gif.svg
+mimetypes image-tiff Faenza/mimetypes/scalable/image-tiff.svg
+mimetypes image-bmp Faenza/mimetypes/scalable/image-bmp.svg
+mimetypes image-svg+xml Faenza/mimetypes/scalable/x-office-drawing.svg
+mimetypes image-x-icon Faenza/mimetypes/scalable/image-x-ico.svg
+mimetypes text-rtf Faenza/mimetypes/scalable/text-richtext.svg
+mimetypes text-x-c++src Faenza/mimetypes/scalable/text-x-c++.svg
+mimetypes text-x-c++hdr Faenza/mimetypes/scalable/text-x-c++hdr.svg
+mimetypes text-css Faenza/mimetypes/scalable/text-css.svg
+mimetypes text-javascript Faenza/mimetypes/scalable/text-x-javascript.svg
+mimetypes text-x-makefile Faenza/mimetypes/scalable/text-x-makefile.svg
+mimetypes text-x-tex Faenza/mimetypes/scalable/text-x-tex.svg
+mimetypes text-x-readme Faenza/mimetypes/scalable/text-x-readme.svg
+mimetypes text-x-changelog Faenza/mimetypes/scalable/text-x-changelog.svg
+mimetypes audio-mpeg Faenza/mimetypes/scalable/audio-x-mpeg.svg
+mimetypes audio-x-wav Faenza/mimetypes/scalable/audio-x-wav.svg
+mimetypes audio-ogg Faenza/mimetypes/scalable/audio-x-vorbis+ogg.svg
+mimetypes application-gzip Faenza/mimetypes/scalable/application-x-gzip.svg
+mimetypes application-x-tar Faenza/mimetypes/scalable/application-x-tar.svg
+mimetypes application-x-7z-compressed Faenza/mimetypes/scalable/application-x-7zip.svg
+mimetypes application-x-rar Faenza/mimetypes/scalable/application-x-rar.svg

@@ -323,30 +323,86 @@ static NSImage *systemIcon(NSString *relative) {
    return 0;
 }
 
-/* A file type's icon by its extension (a few kinds; the generic document
-   for the rest). It used to raise. */
--(NSImage *)iconForFileType:(NSString *)type {
-   static NSDictionary *kinds;
-   NSString *extension=[[type pathExtension] length] ? [type pathExtension] : type;
-   NSString *name;
-   NSImage  *icon;
+/* A file type's icon (type: an extension or a type identifier), from the
+   system's set (/System/Library/Icons/mimetypes, named by MIME type, "/"
+   written "-"): the type's own MIME types first, then the kind it
+   conforms to; the generic document for the rest. It used to raise. */
+static NSImage *mimeIcon(NSString *name) {
+   static NSMutableDictionary *cache;
+   static NSMutableSet *missing;
 
-   if(kinds==nil)
-      kinds=[[NSDictionary alloc] initWithObjectsAndKeys:
-         @"text-plain",@"txt", @"text-x-csrc",@"c", @"text-x-csrc",@"m", @"text-x-chdr",@"h",
-         @"text-x-script",@"sh", @"text-x-script",@"command", @"text-html",@"html", @"text-html",@"htm",
-         @"application-xml",@"xml", @"application-xml",@"plist", @"application-zip",@"zip",
-         @"application-x-archive",@"tar", @"application-x-archive",@"gz", @"application-x-archive",@"xz",
-         @"application-x-cd-image",@"iso", @"application-x-cd-image",@"dmg",
-         @"image-x-generic",@"png", @"image-x-generic",@"jpg", @"image-x-generic",@"jpeg", @"image-x-generic",@"gif",
-         @"image-x-generic",@"tiff", @"image-x-generic",@"webp", @"audio-x-generic",@"mp3", @"audio-x-generic",@"wav",
-         @"audio-x-generic",@"aiff", @"video-x-generic",@"mp4", @"video-x-generic",@"mov",
-         @"font-x-generic",@"ttf", @"font-x-generic",@"otf", @"x-office-document",@"rtf", @"x-office-document",@"pdf",
-         @"package-x-generic",@"pkg", nil];
-   name=[kinds objectForKey:[extension lowercaseString]];
-   if([extension length]==0)
-      name=@"text-x-generic";
-   icon=systemIcon([NSString stringWithFormat:@"mimetypes/%@.png",name!=nil?name:@"text-x-generic"]);
+   if(cache==nil){
+    cache=[[NSMutableDictionary alloc] init];
+    missing=[[NSMutableSet alloc] init];
+   }
+   NSImage *icon=[cache objectForKey:name];
+   if(icon==nil && ![missing containsObject:name]){
+    icon=systemIcon([NSString stringWithFormat:@"mimetypes/%@.png",name]);
+    if(icon!=nil)
+     [cache setObject:icon forKey:name];
+    else
+     [missing addObject:name];
+   }
+   /* A copy: callers set its size. */
+   return [[icon copy] autorelease];
+}
+
+-(NSImage *)iconForFileType:(NSString *)type {
+   /* Kinds, most particular first: a type conforming to one takes its icon. */
+   static const char *const kinds[][2]={
+      { "com.apple.disk-image", "application-x-cd-image" },
+      { "public.iso-image", "application-x-cd-image" },
+      { "public.zip-archive", "application-zip" },
+      { "public.archive", "application-x-archive" },
+      { "com.apple.installer-package-archive", "package-x-generic" },
+      { "com.adobe.pdf", "x-office-document" },
+      { "public.rtf", "text-rtf" },
+      { "org.openxmlformats.spreadsheetml.sheet", "x-office-spreadsheet" },
+      { "com.microsoft.excel.xls", "x-office-spreadsheet" },
+      { "org.oasis-open.opendocument.spreadsheet", "x-office-spreadsheet" },
+      { "public.comma-separated-values-text", "x-office-spreadsheet" },
+      { "org.openxmlformats.presentationml.presentation", "x-office-presentation" },
+      { "com.microsoft.powerpoint.ppt", "x-office-presentation" },
+      { "org.oasis-open.opendocument.presentation", "x-office-presentation" },
+      { "org.openxmlformats.wordprocessingml.document", "x-office-document" },
+      { "com.microsoft.word.doc", "x-office-document" },
+      { "org.oasis-open.opendocument.text", "x-office-document" },
+      { "public.image", "image-x-generic" },
+      { "public.audio", "audio-x-generic" },
+      { "public.movie", "video-x-generic" },
+      { "public.font", "font-x-generic" },
+      { "public.xml", "application-xml" },
+      { "com.apple.property-list", "application-xml" },
+      { "public.html", "text-html" },
+      { "public.script", "text-x-script" },
+      { "public.source-code", "text-x-script" },
+      { "public.plain-text", "text-plain" },
+      { "public.text", "text-x-generic" },
+      { "public.unix-executable", "application-x-executable" },
+   };
+   NSString *uti=nil;
+   NSImage  *icon=nil;
+
+   if([type rangeOfString:@"."].location!=NSNotFound && [type rangeOfString:@"/"].location==NSNotFound &&
+      UTTypeIsDeclared((CFStringRef)type))
+    uti=type;
+   else {
+    NSString *extension=[[type pathExtension] length] ? [type pathExtension] : type;
+    if([extension length]>0)
+     uti=[(NSString *)UTTypeCreatePreferredIdentifierForTag(kUTTagClassFilenameExtension,
+             (CFStringRef)[extension lowercaseString],NULL) autorelease];
+   }
+   if(uti!=nil && ![uti hasPrefix:@"dyn."]){
+    NSArray *mimes=[(NSArray *)UTTypeCopyAllTagsWithClass((CFStringRef)uti,kUTTagClassMIMEType) autorelease];
+    for(NSString *mime in mimes)
+     if((icon=mimeIcon([mime stringByReplacingOccurrencesOfString:@"/" withString:@"-"]))!=nil)
+      return icon;
+    for(size_t i=0;i<sizeof(kinds)/sizeof(kinds[0]);i++)
+     if(UTTypeConformsTo((CFStringRef)uti,(CFStringRef)[NSString stringWithUTF8String:kinds[i][0]]))
+      if((icon=mimeIcon([NSString stringWithUTF8String:kinds[i][1]]))!=nil)
+       return icon;
+   }
+   icon=mimeIcon(@"text-x-generic");
    return icon!=nil ? icon : [NSImage imageNamed:@"NSApplicationIcon"];
 }
 
