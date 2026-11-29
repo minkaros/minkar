@@ -1,0 +1,71 @@
+/* SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 The Minkar contributors
+   Document Viewer's texts in Spanish. The keys are the English texts. */
+
+/* The app menu */
+"About %@" = "Acerca de %@";
+"Services" = "Servicios";
+"Hide %@" = "Ocultar %@";
+"Hide Others" = "Ocultar otros";
+"Show All" = "Mostrar todo";
+"Quit %@" = "Salir de %@";
+
+/* File */
+"File" = "Archivo";
+"Open…" = "Abrir…";
+"Open Recent" = "Abrir recientes";
+"Clear Menu" = "Borrar menú";
+"Close" = "Cerrar";
+"Export as PDF…" = "Exportar como PDF…";
+"Print…" = "Imprimir…";
+
+/* Edit */
+"Edit" = "Edición";
+"Copy" = "Copiar";
+"Select All" = "Seleccionar todo";
+"Find" = "Buscar";
+"Find…" = "Buscar…";
+"Find Next" = "Buscar siguiente";
+"Find Previous" = "Buscar anterior";
+
+/* View */
+"View" = "Visualización";
+"Hide Sidebar" = "Ocultar barra lateral";
+"Show Sidebar" = "Mostrar barra lateral";
+"Single Page" = "Una página";
+"Continuous Scroll" = "Desplazamiento continuo";
+"Two Pages" = "Dos páginas";
+"Actual Size" = "Tamaño real";
+"Zoom to Fit" = "Ajustar a la ventana";
+"Zoom In" = "Ampliar";
+"Zoom Out" = "Reducir";
+
+/* Go */
+"Go" = "Ir";
+"Previous Page" = "Página anterior";
+"Next Page" = "Página siguiente";
+"First Page" = "Primera página";
+"Last Page" = "Última página";
+"Go to Page…" = "Ir a la página…";
+"Go to Page" = "Ir a la página";
+"A page from 1 to %lu:" = "Una página del 1 al %lu:";
+"OK" = "Aceptar";
+"Cancel" = "Cancelar";
+
+/* Window */
+"Window" = "Ventana";
+"Minimize" = "Minimizar";
+"Zoom" = "Zoom";
+"Bring All to Front" = "Traer todo al frente";
+
+/* Help */
+"Help" = "Ayuda";
+"%@ Help" = "Ayuda de %@";
+
+/* Finding */
+"Not found" = "No encontrado";
+"%lu matches" = "%lu coincidencias";
+
+/* Errors */
+"The file is not a PDF document Document Viewer can open." = "El archivo no es un documento PDF que el Visor de documentos pueda abrir.";
+"The document could not be exported." = "No se pudo exportar el documento.";
