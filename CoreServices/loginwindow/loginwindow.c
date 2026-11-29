@@ -792,39 +792,103 @@ withInterface(const LSSessionApp *apps, uint32_t count)
 }
 
 /* Asks every application to quit; YES once all have gone. As on the
- * reference, an application with a user interface that does not quit
- * (it refused, or it hangs) cancels the request; a background-only one
+ * reference, in two rounds: the user's apps first, their questions (save a
+ * document, close the tabs) on the desktop as it is, waited for up to
+ * USER_QUIT_TIMEOUT seconds; then the session's own (the Dock, the file
+ * manager, the menu bar's): quitting them first took the desktop away (a
+ * black screen) while an app's question waited behind it unseen. An app
+ * with a user interface that does not quit (it refused, it cancelled, or
+ * it hangs) cancels the request, at once when it says so (AppKit posts
+ * org.minkar.session.quit-cancelled with its pid); a background-only one
  * cannot: once the others are gone it is ended (SIGTERM, then SIGKILL
  * after BACKGROUND_GRACE seconds), as a helper left behind by its app. */
 #define BACKGROUND_GRACE	5
+#define USER_QUIT_TIMEOUT	120
 
 static int
-quitApplications(const char *what)
+isSessionApp(pid_t pid)
+{
+	int found = 0;
+
+	pthread_mutex_lock(&sessionLock);
+	for (int i = 0; i < sessionAppCount; i++)
+		if (sessionApps[i].pid == pid)
+			found = 1;
+	pthread_mutex_unlock(&sessionLock);
+	return found;
+}
+
+/* One round: the session's apps or the others. */
+static int
+quitRound(const char *what, int session, int seconds)
 {
 	LSSessionApp *apps;
 	uint32_t count = runningApps(&apps);
+	int token = -1, changed = 0, asked = 0;
 
+	notify_register_check("org.minkar.session.quit-cancelled", &token);
+	if (token != -1)
+		notify_check(token, &changed);		/* from now on */
 	for (uint32_t i = 0; i < count; i++) {
+		if (isSessionApp(apps[i].pid) != session)
+			continue;
 		fprintf(stderr, "loginwindow: asking pid %d (%s) to quit\n", apps[i].pid,
 		    appName(&apps[i]));
 		LSSessionQuit(apps[i].pid);
+		asked++;
 	}
 	free(apps);
-	for (int tick = 0; tick < QUIT_TIMEOUT * 4; tick++) {
+	for (int tick = 0; asked > 0 && tick < seconds * 4; tick++) {
+		uint32_t left = 0;
+
 		count = runningApps(&apps);
-		if (withInterface(apps, count) == 0)
+		for (uint32_t i = 0; i < count; i++)
+			if (apps[i].activationPolicy != kPolicyBackgroundOnly && isSessionApp(apps[i].pid) == session)
+				left++;
+		if (left == 0) {
+			free(apps);
 			break;
-		if (tick == QUIT_TIMEOUT * 4 - 1) {
+		}
+		changed = 0;
+		if (token != -1 && notify_check(token, &changed) == NOTIFY_STATUS_OK && changed) {
+			uint64_t state = 0;
+			notify_get_state(token, &state);
 			for (uint32_t i = 0; i < count; i++)
-				if (apps[i].activationPolicy != kPolicyBackgroundOnly)
+				if ((uint64_t)apps[i].pid == state) {
+					fprintf(stderr, "loginwindow: pid %d (%s) cancelled: %s cancelled\n",
+					    apps[i].pid, appName(&apps[i]), what);
+					free(apps);
+					notify_cancel(token);
+					return 0;
+				}
+		}
+		if (tick == seconds * 4 - 1) {
+			for (uint32_t i = 0; i < count; i++)
+				if (apps[i].activationPolicy != kPolicyBackgroundOnly && isSessionApp(apps[i].pid) == session)
 					fprintf(stderr, "loginwindow: pid %d (%s) did not quit: %s cancelled\n",
 					    apps[i].pid, appName(&apps[i]), what);
 			free(apps);
+			if (token != -1)
+				notify_cancel(token);
 			return 0;
 		}
 		free(apps);
 		usleep(250000);
 	}
+	if (token != -1)
+		notify_cancel(token);
+	return 1;
+}
+
+static int
+quitApplications(const char *what)
+{
+	LSSessionApp *apps;
+	uint32_t count;
+
+	if (!quitRound(what, 0, USER_QUIT_TIMEOUT) || !quitRound(what, 1, QUIT_TIMEOUT))
+		return 0;
+	count = runningApps(&apps);
 	for (int tick = 0; count > 0; tick++) {
 		for (uint32_t i = 0; i < count; i++)
 			if (tick == 0 || tick == BACKGROUND_GRACE * 4) {
