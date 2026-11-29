@@ -323,8 +323,8 @@ Help menu), Characters (ICU).
   by date; the pasteboard. `9beb15c507`; test `screenshot`
 - [x] A6a — Image Viewer: PNG, JPEG, TIFF, GIF, BMP and WebP through ImageIO (WebP added
   to it); zoom, turns, the folder's images, slideshow, export. `7ee5ab3e38`; test `image-viewer`
-- [ ] **A6b — Document Viewer.** PDF through PDFKit: pages, zoom, search, selection and
-  copy. Tests: a page against a reference image; a word found.
+- [x] A6b — Document Viewer: PDF through PDFKit; pages, zoom, search, selection and
+  copy. `28bf2e6235`; test `document-viewer`
 - [ ] **A7 — Disks.** Volumes and partitions, mount and eject, erase (HFS+, FAT, exFAT),
   check, disk images. Test: an image created, erased, mounted and ejected from the app.
 - [x] A8 — System Information: `system_profiler`'s report, browsable, as the reference's;
