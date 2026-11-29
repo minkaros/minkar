@@ -20,6 +20,10 @@ grep -v '^#' "$here/pack.txt" | while read -r name icon; do
 	curl -sf "$base/$icon.svg" -o "$here/svg/$name.svg"
 done
 (cd "$here/svg" && sha256sum -c --quiet ../SHA256SUMS)
+# Derived here (not downloaded): the speaker with two waves, between
+# volume-down's one and volume-up's three: volume-up without its outer
+# wave (its first path), for a level between them.
+sed '2d' "$here/svg/audio-volume-high.svg" > "$here/svg/audio-volume-mediumhigh.svg"
 mkdir -p "$here/png/large"
 for f in "$here"/svg/*.svg; do
 	n=$(basename "$f" .svg)

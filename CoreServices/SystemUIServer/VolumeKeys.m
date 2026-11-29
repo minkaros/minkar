@@ -49,9 +49,11 @@ static AudioDeviceID defaultOutput(void)
     [[NSBezierPath bezierPathWithRoundedRect:b xRadius:18 yRadius:18] fill];
 
     /* The speaker, its waves as the level has them. */
+    /* No wave, one, two (between the pack's one and three), three. */
     NSString *name = self.muted || self.level <= 0.001 ? @"audio-volume-muted"
-                   : self.level < 0.34 ? @"audio-volume-low"
-                   : self.level < 0.67 ? @"audio-volume-medium" : @"audio-volume-high";
+                   : self.level < 0.25 ? @"audio-volume-low"
+                   : self.level < 0.5 ? @"audio-volume-medium"
+                   : self.level < 0.75 ? @"audio-volume-mediumhigh" : @"audio-volume-high";
     /* The large rendering (192 pixels): the menu bar's 36 drawn at 96
        points was blurred and blocky. */
     NSString *file = [name stringByAppendingPathExtension:@"png"];
