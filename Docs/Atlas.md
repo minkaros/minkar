@@ -318,9 +318,9 @@ Help menu), Characters (ICU).
 - [x] A2 — Text Editor: plain and rich text, encodings, find and replace, the ruler, printing (tests `text-editor-*`, `appkit-text-ruler`). `01ee8bd8e6`
 - [x] A3 — System Monitor. `5a1c89ed68`; test `system-monitor`. Per-process energy waits for the power driver's data.
 - [x] A4 — Logs on `log --style ndjson`. `033761cf48`; test `logs`. Nothing writes crash reports yet.
-- [ ] **A5 — Screenshot.** Whole screen, window and selection; Command-Shift-3 and
-  Command-Shift-4 through the symbolic hotkey table; files on the desktop named by date;
-  the pasteboard. Test: the shortcut makes a PNG that matches `screendump`.
+- [x] A5 — Screenshot: whole screen, window and selection (`screencapture -i`);
+  Command-Shift-3, 4 and 5 through the symbolic hotkey table; files on the desktop named
+  by date; the pasteboard. `9beb15c507`; test `screenshot`
 - [x] A6a — Image Viewer: PNG, JPEG, TIFF, GIF, BMP and WebP through ImageIO (WebP added
   to it); zoom, turns, the folder's images, slideshow, export. `7ee5ab3e38`; test `image-viewer`
 - [ ] **A6b — Document Viewer.** PDF through PDFKit: pages, zoom, search, selection and
