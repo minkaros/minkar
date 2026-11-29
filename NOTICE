@@ -121,6 +121,15 @@ Other components
 - libwebp 1.5.0 - BSD-3-Clause (BSD/lib/libwebp/MANIFEST, COPYING)
 - WOFF2 1.0.2 - MIT (BSD/lib/woff2/MANIFEST, LICENSE)
 - Brotli 1.1.0 - MIT (BSD/lib/brotli/MANIFEST, LICENSE)
+- dav1d 1.5.4 (the AV1 decoder, for FFmpeg) - BSD-2-Clause
+  (BSD/lib/dav1d/MANIFEST; its COPYING, installed in /usr/share/licenses/dav1d)
+- Python 3.13.18 - Python Software Foundation License 2.0
+  (BSD/usr.bin/python/MANIFEST; its LICENSE, installed in
+  /usr/share/licenses/python)
+- Ruby 3.3.9 - Ruby License or BSD-2-Clause, at the user's choice
+  (BSD/usr.bin/ruby/MANIFEST; its COPYING, BSDL and LEGAL, installed in
+  /usr/share/licenses/ruby); with libyaml 0.2.5 - MIT
+  (BSD/usr.bin/ruby/MANIFEST.libyaml)
 - pixman - MIT (BSD/lib/libpixman/COPYING)
 - FreeType 2.13.2 - FreeType License (Frameworks/Onyx2D/freetype/LICENSE.TXT)
 - fontconfig - MIT-style (Frameworks/CoreText/fontconfig/COPYING)
@@ -229,6 +238,19 @@ GPL or LGPL code is linked statically into Minkar's own.
   LGPL-2.1-or-later and BSD-2-Clause, per file, a framework
   (/usr/lib/webkit/JavaScriptCore.framework) (BSD/lib/javascriptcore/MANIFEST;
   Source/JavaScriptCore/COPYING.LIB, installed with it)
+- Perl 5.40.5 - the GPL (version 1 or later) or the Artistic License,
+  at the user's choice (BSD/usr.bin/perl/MANIFEST; its Copying and
+  Artistic, installed in /usr/share/licenses/perl)
+- WPE WebKit 2.54.2 (WebCore, WebKit's processes, the WPE platform),
+  from WebKit at its commit - LGPL-2.1-or-later and BSD-2-Clause, per
+  file, a dynamic library (/usr/lib/webkit/libWPEWebKit-2.0.dylib)
+  (BSD/lib/wpewebkit/MANIFEST; its LICENSE-LGPL-2.1 and LICENSE-APPLE,
+  installed in /usr/share/licenses/wpewebkit)
+- FFmpeg 9.0.2 (libavcodec, libavformat, libavutil, libswresample,
+  libswscale) - LGPL-2.1-or-later,
+  as built (no GPL or non-free parts), dynamic libraries in
+  /usr/lib/media (BSD/lib/ffmpeg/MANIFEST; its COPYING.LGPLv2.1 and
+  LICENSE.md, installed in /usr/share/licenses/ffmpeg)
 - Faience and Faenza icon themes (Matthieu James) - GPL-3.0, Atlas's
   icons: separate data files that keep their license; no code links with
   them (SystemLibrary/Icons/COPYING, AUTHORS, README.md)
