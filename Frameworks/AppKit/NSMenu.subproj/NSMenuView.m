@@ -65,6 +65,35 @@ enum {
 -(BOOL)_helpSearchKey:(NSEvent *)event;
 @end
 
+/* Keyboard navigation: in the menu bar (the stack's only view), the item
+   step places along (wrapping), opened with its first usable item chosen. */
+static void moveAlongMenuBar(NSMutableArray *viewStack, NSScreen *screen, int step) {
+	NSMenuView *bar = [viewStack objectAtIndex:0];
+	NSArray *items = [bar itemArray];
+	NSUInteger count = [items count], index = [bar selectedItemIndex];
+
+	if (![bar _isMenuBar] || count == 0 || index == NSNotFound)
+		return;
+	for (NSUInteger tried = 0; tried < count; tried++) {
+		index = (index + count + step) % count;
+		if ([[items objectAtIndex:index] hasSubmenu])
+			break;
+	}
+	[bar setSelectedItemIndex:index];
+	NSMenuView *branch = [bar viewAtSelectedIndexPositionOnScreen:screen];
+	if (branch == nil)
+		return;
+	[viewStack addObject:branch];
+	NSArray *branchItems = [branch itemArray];
+	for (NSUInteger i = 0; i < [branchItems count]; i++) {
+		NSMenuItem *candidate = [branchItems objectAtIndex:i];
+		if (![candidate isSeparatorItem] && ([candidate isEnabled] || [candidate hasSubmenu])) {
+			[branch setSelectedItemIndex:i];
+			break;
+		}
+	}
+}
+
 @implementation NSMenuView
 
 /* The menu bar answers YES: its items run left to right. */
@@ -1447,6 +1476,10 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 						MENUDEBUG(@"popping cascading view: %@", view);
 						[[view window] close];
 						[viewStack removeLastObject];
+						/* A menu of the bar's: the one before it opens,
+						   as on the reference. */
+						if ([viewStack count] == 1)
+							moveAlongMenuBar(viewStack, screen, -1);
 					}	
 					break;
 				case kNSMenuKeyboardNavigationRight:
@@ -1473,6 +1506,11 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 							MENUDEBUG(@"popping cascading view: %@", view);
 							[[view window] close];
 							[viewStack removeLastObject];
+							/* A menu of the bar's: the next one opens, as
+							   on the reference (from the system menu, the
+							   app's). */
+							if ([viewStack count] == 1)
+								moveAlongMenuBar(viewStack, screen, +1);
 						}
 					}
                 }
