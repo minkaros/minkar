@@ -2115,14 +2115,22 @@ static NSUInteger selectionNoteDeferred;
 
 NSString *const NSTableViewRowViewKey=@"NSTableViewRowViewKey";
 
+/* View-based when its delegate makes the views, or when it has views to
+   make itself: the cell views its nib keeps (or registered) by column
+   identifier, as on the reference (Sloth's outline, bound to a tree
+   controller, has no view method in its delegate). */
 -(BOOL)_isViewBased {
-   return [_delegate respondsToSelector:@selector(tableView:viewForTableColumn:row:)];
+   return [_delegate respondsToSelector:@selector(tableView:viewForTableColumn:row:)] ||
+          [_registeredNibs count]>0;
 }
 
 /* The delegate's part in a view-based table, which NSOutlineView answers
    with its delegate's outline methods, by item. */
 -(NSView *)_delegateViewForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row {
-   return [_delegate tableView:self viewForTableColumn:tableColumn row:row];
+   if([_delegate respondsToSelector:@selector(tableView:viewForTableColumn:row:)])
+    return [_delegate tableView:self viewForTableColumn:tableColumn row:row];
+   /* No view method: the column's own cell view, by its identifier. */
+   return tableColumn!=nil ? [self makeViewWithIdentifier:[tableColumn identifier] owner:_delegate] : nil;
 }
 
 -(NSTableRowView *)_delegateRowViewForRow:(NSInteger)row {
