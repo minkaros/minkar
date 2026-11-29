@@ -52,8 +52,12 @@ static AudioDeviceID defaultOutput(void)
     NSString *name = self.muted || self.level <= 0.001 ? @"audio-volume-muted"
                    : self.level < 0.34 ? @"audio-volume-low"
                    : self.level < 0.67 ? @"audio-volume-medium" : @"audio-volume-high";
+    /* The large rendering (192 pixels): the menu bar's 36 drawn at 96
+       points was blurred and blocky. */
+    NSString *file = [name stringByAppendingPathExtension:@"png"];
     NSImage *speaker = [[NSImage alloc] initWithContentsOfFile:
-        [@"/System/Library/MenuBarIcons" stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"png"]]];
+        [@"/System/Library/MenuBarIcons/Large" stringByAppendingPathComponent:file]] ?:
+        [[NSImage alloc] initWithContentsOfFile:[@"/System/Library/MenuBarIcons" stringByAppendingPathComponent:file]];
     if (speaker != nil) {
         /* White: the template's black turned to the color. */
         NSImage *white = [[NSImage alloc] initWithSize:NSMakeSize(96, 96)];

@@ -12,6 +12,7 @@ commit=afbfcbcb9bea79ea9923fa9ef82ea03d7ee6c01f
 here=$(cd "$(dirname "$0")" && pwd)
 base=https://raw.githubusercontent.com/twbs/icons/$commit/icons
 size=36
+large=192
 rm -rf "$here/svg" "$here/png"
 mkdir -p "$here/svg" "$here/png"
 grep -v '^#' "$here/pack.txt" | while read -r name icon; do
@@ -19,7 +20,10 @@ grep -v '^#' "$here/pack.txt" | while read -r name icon; do
 	curl -sf "$base/$icon.svg" -o "$here/svg/$name.svg"
 done
 (cd "$here/svg" && sha256sum -c --quiet ../SHA256SUMS)
+mkdir -p "$here/png/large"
 for f in "$here"/svg/*.svg; do
 	n=$(basename "$f" .svg)
 	rsvg-convert -w $size -h $size "$f" -o "$here/png/$n.png"
+	# Large, for what shows them big (the volume keys' level, 96 points).
+	rsvg-convert -w $large -h $large "$f" -o "$here/png/large/$n.png"
 done

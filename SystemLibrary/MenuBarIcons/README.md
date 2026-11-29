@@ -13,7 +13,7 @@ No brand icons are taken from the set.
 `pack.txt` lists each icon: the name it is installed under and the
 Bootstrap Icons icon it comes from. `SHA256SUMS` pins the SVGs in `svg/`
 (unmodified); `fetch.sh` downloads them again, checks them and renders
-`png/` (36 px, 18 points at 2x). Only the icons the menu bar uses are
+`png/` (36 px, 18 points at 2x) and `png/large/` (192 px, for the volume keys' level, drawn at 96 points). Only the icons the menu bar uses are
 here.
 
 Installed in `/System/Library/MenuBarIcons/<name>.png`, black on clear:
