@@ -830,7 +830,12 @@ quitRound(const char *what, int session, int seconds)
 	if (token != -1)
 		notify_check(token, &changed);		/* from now on */
 	for (uint32_t i = 0; i < count; i++) {
-		if (isSessionApp(apps[i].pid) != session)
+		/* Not a background-only process (an app's helper, as Firefox
+		 * GPU Helper): asked to quit, it stopped answering its app,
+		 * which then waited for it as it closed its windows, and never
+		 * quit (found on PC 1); as on the reference, it goes with its
+		 * app, or is ended once the apps are gone. */
+		if (isSessionApp(apps[i].pid) != session || apps[i].activationPolicy == kPolicyBackgroundOnly)
 			continue;
 		fprintf(stderr, "loginwindow: asking pid %d (%s) to quit\n", apps[i].pid,
 		    appName(&apps[i]));
