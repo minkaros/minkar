@@ -20,6 +20,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <pthread.h>
+#include <notify.h>
 #include <string.h>
 
 #define kMaxDevices 16
@@ -504,6 +505,11 @@ static OSStatus setControlValue(io_service_t control, SInt32 value) {
 
     CFRelease(properties);
     CFRelease(number);
+    /* Every app's listeners of the volume and mute told now (the
+       Sound pane, the menu bar's), not at the audio service's next look
+       (every two seconds). */
+    if (kr == KERN_SUCCESS)
+        notify_post("org.minkar.audio.volume");
     return kr == KERN_SUCCESS ? noErr : kAudioHardwareIllegalOperationError;
 }
 
@@ -849,6 +855,7 @@ OSStatus _AudioDeviceSetProperty(AudioObjectID id, const AudioObjectPropertyAddr
             return setControlValue(d->inputVolume, value);
         if (mutedByLevel[n]) {
             levelBeforeMute[n] = value;     /* applied when unmuted */
+            notify_post("org.minkar.audio.volume");
             return noErr;
         }
         return setControlValue(d->volume, value);

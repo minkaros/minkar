@@ -82,6 +82,8 @@ static BOOL globalFlag(CFStringRef key, BOOL fallback)
     NSArray<NSDictionary *> *_sounds;      /* name, path, type */
     NSMutableArray<NSDictionary *> *_outputList, *_inputList;  /* id, name */
     NSTimer *_jackCheck;    /* while shown: headphones plugged in or out */
+    AudioDeviceID _listened;    /* the device whose volume and mute it follows */
+    AudioObjectPropertyListenerBlock _changed;
 }
 
 - (NSString *)text:(NSString *)english
@@ -148,12 +150,37 @@ static BOOL globalFlag(CFStringRef key, BOOL fallback)
         size = sizeof(muted);
         AudioObjectGetPropertyData(device, &m, 0, NULL, &size, &muted);
     }
+    [self followDevice:device];
     [_volume setEnabled:hasVolume];
     [_volume setFloatValue:volume];
     [_mute setEnabled:hasMute];
     [_mute setState:muted ? NSControlStateValueOn : NSControlStateValueOff];
     [_device setEnabled:[_devices count] > 0];
     [_none setHidden:[_devices count] > 0];
+}
+
+/* The volume and mute shown follow the device's, changed anywhere (the
+   keyboard's sound keys, the menu bar, an app). */
+- (void)followDevice:(AudioDeviceID)device
+{
+    AudioObjectPropertyAddress v = address(kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeOutput);
+    AudioObjectPropertyAddress m = address(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput);
+
+    if (device == _listened)
+        return;
+    if (_listened != kAudioObjectUnknown && _changed != nil) {
+        AudioObjectRemovePropertyListenerBlock(_listened, &v, (__bridge void *)dispatch_get_main_queue(), _changed);
+        AudioObjectRemovePropertyListenerBlock(_listened, &m, (__bridge void *)dispatch_get_main_queue(), _changed);
+    }
+    _listened = device;
+    if (device == kAudioObjectUnknown)
+        return;
+    __weak SoundPane *weakSelf = self;
+    _changed = ^(UInt32 count, const AudioObjectPropertyAddress *addresses) {
+        [weakSelf showDevice];
+    };
+    AudioObjectAddPropertyListenerBlock(device, &v, (__bridge void *)dispatch_get_main_queue(), _changed);
+    AudioObjectAddPropertyListenerBlock(device, &m, (__bridge void *)dispatch_get_main_queue(), _changed);
 }
 
 /* The alert sounds: the system's and the user's, by name. */
