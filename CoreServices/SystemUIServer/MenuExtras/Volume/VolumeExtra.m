@@ -39,6 +39,7 @@ static AudioObjectPropertyAddress globalAddress(AudioObjectPropertySelector sele
     NSSlider *_slider;
     AudioDeviceID _device;
     BOOL _headphones;       /* the default output's stream is headphones */
+    NSMenuItem *_muteItem;  /* checked while muted, as the Sound pane's box */
     NSTimer *_jackCheck;
 }
 
@@ -155,6 +156,7 @@ static NSImage *icon(NSString *name)
     [[_item button] display];
     [_slider setFloatValue:volume];
     [_slider setEnabled:_device != kAudioObjectUnknown];
+    [_muteItem setState:[self muted] ? NSControlStateValueOn : NSControlStateValueOff];
 }
 
 - (instancetype)initWithStatusItem:(NSStatusItem *)item
@@ -231,6 +233,12 @@ static NSMenuItem *heading(NSString *title)
     [menu addItem:heading(NSLocalizedString(@"Volume:", @"the volume menu's first heading"))];
     if (sliderItem != nil)
         [menu addItem:sliderItem];
+    _muteItem = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Mute", @"the volume menu's mute") action:@selector(toggleMute:)
+                                    keyEquivalent:@""];
+    [_muteItem setTarget:self];
+    [_muteItem setState:[self muted] ? NSControlStateValueOn : NSControlStateValueOff];
+    [_muteItem setEnabled:_device != kAudioObjectUnknown];
+    [menu addItem:_muteItem];
     NSArray *devices = [self outputDevices];
     if (devices.count > 0) {
         [menu addItem:heading(NSLocalizedString(@"Output Device:", @"the volume menu's devices"))];
@@ -257,6 +265,16 @@ static NSMenuItem *heading(NSString *title)
 
     AudioObjectSetPropertyData(kAudioObjectSystemObject, &a, 0, NULL, sizeof(device), &device);
     _device = [self defaultOutput];
+    [self showLevel];
+}
+
+- (void)toggleMute:(id)sender
+{
+    AudioObjectPropertyAddress a = outputAddress(kAudioDevicePropertyMute);
+    UInt32 muted = [self muted] ? 0 : 1;
+
+    if (_device != kAudioObjectUnknown && AudioObjectHasProperty(_device, &a))
+        AudioObjectSetPropertyData(_device, &a, 0, NULL, sizeof(muted), &muted);
     [self showLevel];
 }
 
