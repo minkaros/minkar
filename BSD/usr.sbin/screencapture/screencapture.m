@@ -30,13 +30,14 @@
  * screencapture: the displays, a region of them or a window, as the
  * window server composites them (CGDisplayCreateImage,
  * CGWindowListCreateImage), to image files (CGImageDestination) or the
- * pasteboard. Interactive selection (-i, -w) and the cursor (-C) come with
- * the desktop.
+ * pasteboard; or what the user selects (-i, -s, -w, -W: interactive.m).
+ * The cursor (-C) is not captured yet.
  */
 
 #import <AppKit/NSPasteboard.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
+#include "interactive.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,9 +47,11 @@ static void
 usage(void)
 {
 	fprintf(stderr,
-	    "usage: screencapture [-cmx] [-D display] [-l windowid] [-R x,y,w,h] [-t format]\n"
+	    "usage: screencapture [-cimswxW] [-D display] [-l windowid] [-R x,y,w,h] [-t format]\n"
 	    "                     [-T seconds] [file ...]\n"
 	    "  -c         to the pasteboard, not to files\n"
+	    "  -i         a region the user drags, or with Space a window the user clicks\n"
+	    "  -s, -w     a region only, a window only; -W a window first\n"
 	    "  -D n       display n only (1 is the main one)\n"
 	    "  -l id      the window with this number only\n"
 	    "  -m         the main display only\n"
@@ -100,9 +103,9 @@ main(int argc, char *argv[])
 		CGRect rect = CGRectNull;
 		CFStringRef type = CFSTR("public.png");
 		double delay = 0;
-		int ch;
+		int ch, interactive = -1;
 
-		while ((ch = getopt(argc, argv, "cCD:il:mR:t:T:wxoaSUW")) != -1) {
+		while ((ch = getopt(argc, argv, "cCD:il:mR:st:T:wxoaSUW")) != -1) {
 			switch (ch) {
 			case 'c': toPasteboard = YES; break;
 			case 'm': mainOnly = YES; break;
@@ -144,9 +147,12 @@ main(int argc, char *argv[])
 			case 'T':
 				delay = strtod(optarg, NULL);
 				break;
-			case 'i': case 'w': case 'W': case 'S': case 'U':
-				fprintf(stderr, "screencapture: -%c: interactive selection is not "
-				    "available yet\n", ch);
+			case 'i': if (interactive < 0) interactive = SCSelectRegion; break;
+			case 's': interactive = SCSelectRegionOnly; break;
+			case 'w': interactive = SCSelectWindowOnly; break;
+			case 'W': interactive = SCSelectWindowFirst; break;
+			case 'S': case 'U':
+				fprintf(stderr, "screencapture: -%c: not available yet\n", ch);
 				return 1;
 			case 'C':
 				fprintf(stderr, "screencapture: -C: the cursor is not captured yet\n");
@@ -159,6 +165,12 @@ main(int argc, char *argv[])
 		argv += optind;
 		if (!toPasteboard && argc == 0)
 			usage();
+		/* The user's selection, then the timer (as the reference). */
+		if (interactive >= 0) {
+			if (SCSelectInteractively(interactive, &rect, &window) != 0)
+				return 1;
+			haveRect = window == kCGNullWindowID;
+		}
 		if (delay > 0)
 			usleep((useconds_t)(delay * 1e6));
 

@@ -9,7 +9,7 @@
 .Nd capture the screen to image files or the pasteboard
 .Sh SYNOPSIS
 .Nm
-.Op Fl cmx
+.Op Fl cimswxW
 .Op Fl D Ar display
 .Op Fl l Ar windowid
 .Op Fl R Ar x,y,w,h
@@ -22,6 +22,24 @@ captures what the window server shows: every active display, one of
 them, a rectangle of the desktop, or one window, and writes it to image
 files, one for each display captured, or to the general pasteboard.
 .Bl -tag -width "-R x,y,w,h"
+.It Fl i
+Lets the user select what to capture: a drag selects a region, its size
+shown beside the pointer; Space turns to choosing a window, the one under
+the pointer shaded, and back; a click takes it; Escape gives up and
+.Nm
+exits with 1.
+.It Fl s
+Like
+.Fl i ,
+a region only.
+.It Fl w
+Like
+.Fl i ,
+a window only.
+.It Fl W
+Like
+.Fl i ,
+starting with a window.
 .It Fl c
 Puts the capture on the general pasteboard (PNG and TIFF) instead of
 writing files.
@@ -57,6 +75,11 @@ The main display to a PNG file, after three seconds:
 .Bd -literal -offset indent
 screencapture -m -T 3 desktop.png
 .Ed
+.Pp
+A region or window the user chooses, to the pasteboard:
+.Bd -literal -offset indent
+screencapture -i -c
+.Ed
 .Sh SEE ALSO
 .Xr pbcopy 1 ,
 .Xr wsctl 8
@@ -64,11 +87,9 @@ screencapture -m -T 3 desktop.png
 .Nm
 first appeared in Minkar 19.6.
 .Sh BUGS
-Interactive selection
-.Pq Fl i , Fl w
-and capturing the cursor
+Capturing the cursor
 .Pq Fl C
-are not available yet; those options are refused.
+is not available yet; that option is refused.
 JPEG files
 .Pq Fl t Cm jpg
 are not written yet: the JPEG encoder is not built.
