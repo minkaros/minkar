@@ -326,13 +326,27 @@ def read_results(path):
     return rows
 
 
+def tree_commit():
+    """The tree's commit (the image's, when it was built from it), with a +
+    when it has changes not committed."""
+    try:
+        head = subprocess.run(['git', '-C', TOP, 'rev-parse', '--short=10', 'HEAD'],
+                              capture_output=True, text=True, check=True).stdout.strip()
+        dirty = subprocess.run(['git', '-C', TOP, 'status', '--porcelain', '--untracked-files=no'],
+                               capture_output=True, text=True).stdout.strip()
+        return head + ('+' if dirty else '')
+    except (OSError, subprocess.CalledProcessError):
+        return '?'
+
+
 def write_results(path, rows, product, seconds):
     with open(path, 'w') as f:
         f.write('# Gate BC\'s results (tools/compat/bc-gate.py --update), the source of\n'
                 '# Docs/Compatibility.md ("bmake progress"). Stages: %s.\n'
-                '# Checked %s; ProductVersion %s; the gate took %d minutes.\n'
+                '# Checked %s on %s; ProductVersion %s; the gate took %d minutes.\n'
                 % (', '.join('%d %s' % x for x in enumerate(STAGES)),
-                   datetime.date.today().isoformat(), product or '?', round(seconds / 60)))
+                   datetime.date.today().isoformat(), tree_commit(), product or '?',
+                   round(seconds / 60)))
         f.write('\t'.join(COLUMNS) + '\n')
         for r in rows:
             f.write('\t'.join(r[c].replace('\t', ' ') for c in COLUMNS) + '\n')
