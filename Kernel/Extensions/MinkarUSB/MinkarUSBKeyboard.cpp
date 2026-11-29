@@ -219,6 +219,8 @@ MinkarUSBKeyboard::start(IOService *provider)
 		fReportMode = true;
 		fReader = NULL;
 		fInterface = hid->interface();	/* for the LEDs; the parent has it open */
+		fAppleTopRow = fInterface != NULL && fInterface->GetDevice() != NULL &&
+		    fInterface->GetDevice()->GetVendorID() == 0x05AC;
 		fLayout = hid->keyboardLayout();
 		if (!super::start(provider))
 			return false;
@@ -244,15 +246,17 @@ MinkarUSBKeyboard::start(IOService *provider)
 		return false;
 	}
 	setProperty("MinkarKeyEvents", 0ULL, 32);
+	fAppleTopRow = fInterface->GetDevice() != NULL && fInterface->GetDevice()->GetVendorID() == 0x05AC;
+	setProperty("MinkarAppleTopRow", fAppleTopRow);
 	keyboardStarted(this, true);
 	if (!fReader->startReading()) {
 		LOG("cannot start the report thread");
 		return false;
 	}
-	LOG("started (%04x:%04x interface %u, boot protocol)",
+	LOG("started (%04x:%04x interface %u, boot protocol%s)",
 	    fInterface->GetDevice() ? fInterface->GetDevice()->GetVendorID() : 0,
 	    fInterface->GetDevice() ? fInterface->GetDevice()->GetProductID() : 0,
-	    fInterface->GetInterfaceNumber());
+	    fInterface->GetInterfaceNumber(), fAppleTopRow ? ", F10-F12 as sound keys" : "");
 	return true;
 }
 
@@ -290,6 +294,18 @@ MinkarUSBKeyboard::dispatchUsage(uint8_t usage, bool down)
 {
 	uint8_t adb = usageToADB(usage);
 	AbsoluteTime now;
+
+	/* A keyboard with Apple's layout (its vendor ID; keyboards in a Mac
+	   mode say so too) sends F10, F11 and F12 for its speaker keys, which
+	   the reference platform turns into mute, volume down and volume up. */
+	if (fAppleTopRow) {
+		if (usage == 0x43)
+			adb = 0x4A;
+		else if (usage == 0x44)
+			adb = 0x49;
+		else if (usage == 0x45)
+			adb = 0x48;
+	}
 
 	if (adb == 0xFF)
 		return;

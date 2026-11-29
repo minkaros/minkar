@@ -164,6 +164,7 @@ class MinkarUSBKeyboard : public IOHIKeyboard
 	uint8_t			fLastReport[8];
 	uint32_t		fEvents;
 	bool			fReportMode;	/* fed by MinkarUSBHIDInterface */
+	bool			fAppleTopRow;	/* F10..F12 are its sound keys (an Apple layout) */
 	struct HIDKeyboardLayout fLayout;
 
 	static void handleReport(OSObject *owner, const uint8_t *report, uint32_t len);
