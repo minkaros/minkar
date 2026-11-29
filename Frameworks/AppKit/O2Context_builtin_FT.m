@@ -154,6 +154,28 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
 
    [font setPixelSize:gState->_pointSize];
 
+   /* Minkar: the glyphs drawn as the text matrix and the CTM make them
+    * (a page drawn smaller, as a thumbnail, or larger, or a PDF's text
+    * scaled by Tm), as their positions already were: text space to
+    * device space, made FreeType's (its y up, the surface's down). A
+    * plain flip alone (a flipped view's) keeps the glyphs upright, as
+    * before. */
+   O2AffineTransform textLinear=_textMatrix;
+   textLinear.tx=textLinear.ty=0;
+   O2AffineTransform m=O2AffineTransformConcat(textLinear,transform);
+   FT_Matrix ftMatrix;
+   O2Float   xx=m.a,xy=m.c,yx=-m.b,yy=-m.d;
+
+   if(xy==0 && yx==0 && xx>0 && yy<0)
+    yy=-yy;
+   ftMatrix.xx=(FT_Fixed)(xx*65536.0);
+   ftMatrix.xy=(FT_Fixed)(xy*65536.0);
+   ftMatrix.yx=(FT_Fixed)(yx*65536.0);
+   ftMatrix.yy=(FT_Fixed)(yy*65536.0);
+   BOOL transformed=(ftMatrix.xx!=65536 || ftMatrix.yy!=65536 || ftMatrix.xy!=0 || ftMatrix.yx!=0);
+   if(transformed)
+    FT_Set_Transform(face,&ftMatrix,NULL);
+
    /* Minkar: with subpixel positioning allowed and asked for
     * (CGContextSetShouldSubpixelPositionFonts), a glyph is rendered
     * shifted by the fraction of a pixel it starts at, and the pen moves
@@ -166,7 +188,7 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
     if(subpixel){
      FT_Vector delta={ (FT_Pos)((point.x-x)*64),0 };
 
-     FT_Set_Transform(face,NULL,&delta);
+     FT_Set_Transform(face,transformed?&ftMatrix:NULL,&delta);
     }
     ftError=FT_Load_Glyph(face,glyphs[i],FT_LOAD_DEFAULT);
     if(ftError)
@@ -179,15 +201,19 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
     drawFreeTypeBitmap(self,_surface,&slot->bitmap,x+slot->bitmap_left,point.y-slot->bitmap_top,paint);
 
     if(advances!=NULL){
-     point.x += transform.a*advances[i].width+transform.c*advances[i].height;
-     point.y += transform.b*advances[i].width+transform.d*advances[i].height;
+     point.x += m.a*advances[i].width+m.c*advances[i].height;
+     point.y += m.b*advances[i].width+m.d*advances[i].height;
+    }
+    else if(transformed){
+     point.x += slot->advance.x/64.0;
+     point.y -= slot->advance.y/64.0;
     }
     else if(subpixel)
      point.x += slot->linearHoriAdvance/65536.0;
     else
      point.x += slot->advance.x >> 6;
    }
-   if(subpixel)
+   if(subpixel || transformed)
     FT_Set_Transform(face,NULL,NULL);
    
    O2PaintRelease(paint);
