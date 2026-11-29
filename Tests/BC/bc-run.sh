@@ -216,9 +216,15 @@ action_Thunderbird() {
 	"$keys" esc; sleep 2
 	"$keys" cmd+comma
 	wait_for 15 titled Settings || { echo "Settings (Command-comma) did not open"; return 1; }
-	"$keys" cmd+w
-	wait_for 5 eval '! titled Settings' || { "$keys" esc cmd+w; wait_for 5 eval '! titled Settings'; } ||
-	    { echo "Settings did not close"; return 1; }
+	# Its account setup comes back in front of Settings on a first launch:
+	# closed again (Escape) before Settings' tab is closed (Command-W).
+	closed=no
+	for try in 1 2 3; do
+		"$keys" esc; sleep 2
+		"$keys" cmd+w
+		wait_for 5 eval '! titled Settings' && { closed=yes; break; }
+	done
+	[ $closed = yes ] || { echo "Settings did not close"; return 1; }
 	echo "its settings opened and closed"
 }
 
