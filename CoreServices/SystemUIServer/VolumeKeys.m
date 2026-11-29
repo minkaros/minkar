@@ -140,10 +140,12 @@ static AudioDeviceID defaultOutput(void)
         [self setMuted:muted of:device];
     } else {
         /* A sixteenth, or a quarter of one with Shift-Option; to the
-           next step from where the level is. */
+           next step from the nearest one: the device keeps the level in
+           its own steps (74 on QEMU's codec), so a level set to a step
+           reads back a little off it, and rounding down from there gave
+           the same step again (the keys moved it once, then stuck). */
         float step = 1.0f / kSteps / ((shift && option) ? 4 : 1);
-        float steps = (hotKey == kSLSHotKeyVolumeUp) ? floorf(volume / step + 0.01f) + 1
-                                                     : ceilf(volume / step - 0.01f) - 1;
+        float steps = roundf(volume / step) + ((hotKey == kSLSHotKeyVolumeUp) ? 1 : -1);
         volume = MAX(0.0f, MIN(1.0f, steps * step));
         AudioObjectPropertyAddress a = outputAddress(kAudioDevicePropertyVolumeScalar);
         Float32 value = volume;
