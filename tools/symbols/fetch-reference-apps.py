@@ -56,6 +56,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
@@ -253,6 +254,42 @@ def unpack(archive, dest):
         raise ValueError('not a zip or tar archive or a disk image')
 
 
+def metalink_mirrors(url):
+    """The mirrors a MirrorBrain server lists for url in its Metalink
+    (url + '.meta4'), in its order of priority; none if it has no list."""
+    req = urllib.request.Request(url + '.meta4', headers={'User-Agent': 'minkar-fetch/1.0'})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            root = ET.fromstring(r.read())
+    except (urllib.error.URLError, TimeoutError, ConnectionError, ET.ParseError):
+        return []
+    urls = [e for e in root.iter() if e.tag.endswith('}url') or e.tag == 'url']
+    urls.sort(key=lambda e: int(e.get('priority', '999999')))
+    return [e.text.strip() for e in urls if e.text and e.text.strip().startswith('https://')]
+
+
+def download_from_mirrors(url, dest):
+    """Fetch url to dest. A server that redirects to a mirror by the
+    client's country (LibreOffice's) can send it to one whose certificate
+    chain is incomplete (in the CI, 28 Nov 2026): then the other mirrors of
+    its Metalink are tried, each still verified by TLS; the archive's
+    SHA-256 is checked by the caller whichever one served it."""
+    try:
+        download(url, dest)
+        return
+    except (urllib.error.URLError, TimeoutError, ConnectionError) as first:
+        failure = first
+    for mirror in metalink_mirrors(url):
+        try:
+            download(mirror, dest, attempts=1)
+            print('fetch-reference-apps: %s: from the mirror %s' % (
+                os.path.basename(url), mirror.split('/')[2]), file=sys.stderr)
+            return
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            continue
+    raise failure
+
+
 def fetch(app, dest, cache=None):
     downloads = os.path.join(dest, 'downloads')
     os.makedirs(downloads, exist_ok=True)
@@ -265,7 +302,7 @@ def fetch(app, dest, cache=None):
         if cached and os.path.exists(cached) and sha256(cached) == app['sha256']:
             shutil.copyfile(cached, archive)
         else:
-            download(app['url'], archive)
+            download_from_mirrors(app['url'], archive)
     got = sha256(archive)
     if got != app['sha256']:
         os.unlink(archive)

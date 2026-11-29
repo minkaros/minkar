@@ -389,8 +389,10 @@ def main(argv=None):
         before = last.get(app['name'])
         # Not run because its download failed (the network's doing, not
         # Minkar's; the maintainer's choice, 26 Nov 2026): no regression,
-        # and the failed download is still reported below.
-        if before and r['result'] == 'not-run' and fetch.returncode != 0:
+        # and the failed download is still reported below. Told by its
+        # stage, not its word: an app above Minkar's version not run reads
+        # min-version (LibreOffice in the CI, 28 Nov 2026).
+        if before and int(r['stage']) < 0 and fetch.returncode != 0:
             before = None
         if before and before['version'] == r['version'] and int(r['stage']) < int(before['stage']):
             regressions.append('%s: %s (stage %s) before, %s (stage %s) now: %s' % (
