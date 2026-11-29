@@ -739,6 +739,9 @@ enum {
 	kSLSHotKeyNextWindow		= 27,	/* Command-`: the front app */
 	kSLSHotKeyScreenshot		= 28,	/* Shift-Command-3: SystemUIServer */
 	kSLSHotKeyScreenshotToClipboard	= 29,	/* Control-Shift-Command-3 */
+	kSLSHotKeyScreenshotArea	= 30,	/* Shift-Command-4: SystemUIServer */
+	kSLSHotKeyScreenshotAreaToClipboard = 31, /* Control-Shift-Command-4 */
+	kSLSHotKeyScreenshotUI		= 184,	/* Shift-Command-5: the Screenshot app */
 	kSLSHotKeyDockHiding		= 52,	/* Option-Command-D: the Dock */
 	kSLSHotKeyPreviousInputSource	= 60,	/* Control-Space: SystemUIServer */
 	kSLSHotKeyNextInputSource	= 61,	/* Control-Option-Space */

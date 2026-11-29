@@ -9,6 +9,9 @@
  *   28 Shift-Command-3: the screen, to a file (the screencapture domain's
  *      "location", the Desktop with none);
  *   29 Control-Shift-Command-3: the screen, to the clipboard;
+ *   30 Shift-Command-4: a region the user drags, or a window with Space,
+ *      to a file; 31 with Control, to the clipboard;
+ *  184 Shift-Command-5: the Screenshot app;
  *   60 Control-Space: the input source selected before this one;
  *   61 Control-Option-Space: the next one in the input menu.
  * When the session starts, the user's own keys (System Preferences'
@@ -84,6 +87,8 @@ applyUserHotKeys(void)
 - (void)start
 {
     static const uint32_t owned[] = { kSLSHotKeyScreenshot, kSLSHotKeyScreenshotToClipboard,
+                                      kSLSHotKeyScreenshotArea, kSLSHotKeyScreenshotAreaToClipboard,
+                                      kSLSHotKeyScreenshotUI,
                                       kSLSHotKeyPreviousInputSource, kSLSHotKeyNextInputSource,
                                       kSLSHotKeyVolumeUp, kSLSHotKeyVolumeDown, kSLSHotKeyVolumeMute };
 
@@ -120,6 +125,15 @@ applyUserHotKeys(void)
     case kSLSHotKeyScreenshotToClipboard:
         [self screenshotToClipboard:YES];
         break;
+    case kSLSHotKeyScreenshotArea:
+        [self screenshotToClipboard:NO selecting:YES];
+        break;
+    case kSLSHotKeyScreenshotAreaToClipboard:
+        [self screenshotToClipboard:YES selecting:YES];
+        break;
+    case kSLSHotKeyScreenshotUI:
+        [[NSWorkspace sharedWorkspace] launchApplication:@"/System/Applications/Utilities/Screenshot.app"];
+        break;
     case kSLSHotKeyPreviousInputSource:
         [self selectSource:_previousSource];
         break;
@@ -153,7 +167,16 @@ screenshotFolder(void)
 /* "Screenshot 2026-11-22 at 19.38.12.png", as the reference names it. */
 - (void)screenshotToClipboard:(BOOL)clipboard
 {
+    [self screenshotToClipboard:clipboard selecting:NO];
+}
+
+/* Selecting: a region the user drags, or a window with Space (-i). */
+- (void)screenshotToClipboard:(BOOL)clipboard selecting:(BOOL)selecting
+{
     NSMutableArray *arguments = [NSMutableArray arrayWithObject:@"-x"];
+
+    if (selecting)
+        [arguments addObject:@"-i"];
 
     if (clipboard)
         [arguments addObject:@"-c"];

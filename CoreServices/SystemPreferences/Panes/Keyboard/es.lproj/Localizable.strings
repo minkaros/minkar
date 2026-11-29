@@ -39,4 +39,7 @@
 "Select the previous input source" = "Seleccionar la fuente de entrada anterior";
 "Select next source in Input menu" = "Seleccionar la siguiente fuente del menú Entrada";
 "Save picture of screen as a file" = "Guardar imagen de la pantalla como archivo";
+"Save picture of selected area as a file" = "Guardar imagen del área seleccionada como archivo";
+"Copy picture of selected area to the clipboard" = "Copiar imagen del área seleccionada en el portapapeles";
+"Screenshot and recording options" = "Opciones de captura de pantalla";
 "Copy picture of screen to the clipboard" = "Copiar imagen de la pantalla en el portapapeles";

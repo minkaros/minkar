@@ -68,8 +68,7 @@ typedef struct {
 } WSHotKey;
 
 /* Indexed by hotkey number (0 unused), with the reference's defaults. Key
- * codes: Tab 48, Escape 53, F2 120, ` 50, 3 20, D 2, Space 49. The area
- * screenshots (30, 31) wait for screencapture's interactive selection. */
+ * codes: Tab 48, Escape 53, F2 120, ` 50, 3 20, 4 21, 5 23, D 2, Space 49. */
 static WSHotKey hotKeys[kSLSMaxSymbolicHotKeys + 1] = {
 	[kSLSHotKeyAppSwitcher]		= { 48, WSModifierCommand, YES, NO, YES },
 	[kSLSHotKeyAppSwitcherBackward]	= { 48, WSModifierCommand | WSModifierShift, YES, NO, YES },
@@ -78,6 +77,9 @@ static WSHotKey hotKeys[kSLSMaxSymbolicHotKeys + 1] = {
 	[kSLSHotKeyNextWindow]		= { 50, WSModifierCommand, YES, YES, YES },
 	[kSLSHotKeyScreenshot]		= { 20, WSModifierCommand | WSModifierShift, YES, NO, YES },
 	[kSLSHotKeyScreenshotToClipboard] = { 20, WSModifierCommand | WSModifierShift | WSModifierControl, YES, NO, YES },
+	[kSLSHotKeyScreenshotArea]	= { 21, WSModifierCommand | WSModifierShift, YES, NO, YES },
+	[kSLSHotKeyScreenshotAreaToClipboard] = { 21, WSModifierCommand | WSModifierShift | WSModifierControl, YES, NO, YES },
+	[kSLSHotKeyScreenshotUI]	= { 23, WSModifierCommand | WSModifierShift, YES, NO, YES },
 	[kSLSHotKeyDockHiding]		= { 2, WSModifierCommand | WSModifierOption, YES, NO, YES },
 	[kSLSHotKeyPreviousInputSource]	= { 49, WSModifierControl, YES, NO, YES },
 	[kSLSHotKeyNextInputSource]	= { 49, WSModifierControl | WSModifierOption, YES, NO, YES },

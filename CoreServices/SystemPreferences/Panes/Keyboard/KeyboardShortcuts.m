@@ -53,6 +53,9 @@ static const ShortcutCategory kCategories[] = {
     { "Screenshots", {
         { kSLSHotKeyScreenshot, "Save picture of screen as a file", '3', 20, 0x120000 },
         { kSLSHotKeyScreenshotToClipboard, "Copy picture of screen to the clipboard", '3', 20, 0x160000 },
+        { kSLSHotKeyScreenshotArea, "Save picture of selected area as a file", '4', 21, 0x120000 },
+        { kSLSHotKeyScreenshotAreaToClipboard, "Copy picture of selected area to the clipboard", '4', 21, 0x160000 },
+        { kSLSHotKeyScreenshotUI, "Screenshot and recording options", '5', 23, 0x120000 },
     } },
 };
 #define kCategoryCount (sizeof(kCategories) / sizeof(kCategories[0]))
