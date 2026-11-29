@@ -153,14 +153,19 @@ static void loadUserInformation(void) {
     return [[self homeDirectory] stringByAppendingPathComponent:@"Library"];
 }
 
-// TMPDIR when it names a directory, else /tmp.
+// TMPDIR when it names a directory, else /tmp; ending in a slash, as on the
+// reference platform: apps append a name to it with stringByAppendingString:
+// (Platypus built its apps in "/tmpName.app", which it could not write).
 -(NSString *)temporaryDirectory {
    const char *tmpdir=getenv("TMPDIR");
    struct stat st;
 
-   if(tmpdir!=NULL && tmpdir[0]=='/' && stat(tmpdir,&st)==0 && S_ISDIR(st.st_mode))
-    return [[NSFileManager defaultManager] stringWithFileSystemRepresentation:tmpdir length:strlen(tmpdir)];
-   return @"/tmp";
+   if(tmpdir!=NULL && tmpdir[0]=='/' && stat(tmpdir,&st)==0 && S_ISDIR(st.st_mode)){
+    NSString *path=[[NSFileManager defaultManager] stringWithFileSystemRepresentation:tmpdir length:strlen(tmpdir)];
+
+    return [path hasSuffix:@"/"]?path:[path stringByAppendingString:@"/"];
+   }
+   return @"/tmp/";
 }
 
 // Minkar: the arguments as they are now (_NSGetArgv), not as they were at
