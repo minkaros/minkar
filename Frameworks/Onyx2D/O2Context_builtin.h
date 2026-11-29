@@ -74,6 +74,7 @@ typedef void (*O2WriteCoverage_argb8u)(O2Surface *surface, O2Surface *mask, O2Pa
     O2Paint *_paint;
     O2Context_builtin *_clipContext;
     NSArray *_clipMaskPhases;   /* the clip phases _clipContext was made from */
+    O2Context_builtin *_spareMask;  /* a mask no longer used, kept to be used again */
 
     O2BlendSpan_argb8u _blend_argb8u_PRE;
     O2BlendSpan_argb32f _blend_argb32f_PRE;

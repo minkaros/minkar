@@ -120,6 +120,7 @@ void O2DContextClipAndFillEdges(O2Context_builtin *self,int fillRuleMask);
 
 -(void)dealloc {
    [_clipContext release];
+   [_spareMask release];
    [_clipMaskPhases release];
    [_paint release];
    
@@ -212,10 +213,29 @@ void O2ContextDeviceClipReset_builtin(O2Context_builtin *self){
    O2RasterizerSetViewport(self,0,0,O2ImageGetWidth(self->_surface),O2ImageGetHeight(self->_surface));
 }
 
+/* Within this of a whole pixel, an edge is taken as on it. */
+#define kPixelSnap (1.0/64)
+
+ONYX2D_STATIC O2Float O2SnapToPixel(O2Float v){
+   O2Float r=round(v);
+
+   return fabs(v-r)<kPixelSnap ? r : v;
+}
+
+ONYX2D_STATIC O2Rect O2RectSnappedToPixels(O2Rect rect){
+   O2Float minX=O2SnapToPixel(O2RectGetMinX(rect)),minY=O2SnapToPixel(O2RectGetMinY(rect));
+   O2Float maxX=O2SnapToPixel(O2RectGetMaxX(rect)),maxY=O2SnapToPixel(O2RectGetMaxY(rect));
+
+   return O2RectMake(minX,minY,maxX-minX,maxY-minY);
+}
+
 ONYX2D_STATIC void O2ContextClipViewportToPath(O2Context_builtin *self,O2Path *path) {
    O2Rect viewport=O2RectMake(self->_vpx,self->_vpy,self->_vpwidth,self->_vpheight);
    O2Rect rect=O2PathGetBoundingBox(path);
     
+   /* Edges a rounding error off whole pixels (a view's rect through a
+      fractional magnification) are on them. */
+   rect=O2RectSnappedToPixels(rect);
    rect=O2RectIntegral(rect);
     
    viewport=O2RectIntersection(viewport,rect);
@@ -238,19 +258,48 @@ void O2ContextDeviceClipToEvenOddPath_builtin(O2Context_builtin *self,O2Path *pa
  * of this one, through the mask before it: the coverage mask of a clip
  * (+1). Each path of a clip is drawn through the ones before it, so the
  * last mask is their intersection. */
-ONYX2D_STATIC O2Context_builtin *O2ContextCreateClipMask_builtin(O2Context_builtin *self,O2Path *path,BOOL evenOdd,O2Context_builtin *previous){
+/* A mask surface the size of this context's for a new clip: the one kept
+ * from the clip before (only what the new clip's viewport covers is
+ * cleared: nothing is drawn outside it), else a new one (zeroed). Making
+ * and zeroing a mask the size of the window for each small rounded clip
+ * (a scroller's knob) took most of a scrolled frame. (+1) */
+ONYX2D_STATIC O2Context_builtin *O2ContextMaskForClip_builtin(O2Context_builtin *self,O2Context_builtin *previous){
    size_t             width=O2ImageGetWidth(self->_surface),height=O2ImageGetHeight(self->_surface);
-   O2Surface         *surface=[self createSurfaceWithWidth:width height:height];
-   O2Context_builtin *mask;
+   O2Context_builtin *mask=self->_spareMask;
+
+   if(mask!=nil && O2ImageGetWidth(mask->_surface)==width && O2ImageGetHeight(mask->_surface)==height &&
+      O2SurfaceGetPixelBytes(mask->_surface)!=NULL){
+    uint8_t *pixels=O2SurfaceGetPixelBytes(mask->_surface);
+    size_t   rowBytes=O2ImageGetBytesPerRow(mask->_surface);
+    size_t   pixelBytes=O2ImageGetBitsPerPixel(mask->_surface)/8;
+    int      x0=MAX(self->_vpx,0),x1=MIN(self->_vpx+self->_vpwidth,(int)width);
+    int      y0=MAX(self->_vpy,0),y1=MIN(self->_vpy+self->_vpheight,(int)height);
+
+    self->_spareMask=nil;
+    for(int y=y0;y<y1 && x1>x0;y++)
+     memset(pixels+(size_t)y*rowBytes+(size_t)x0*pixelBytes,0,(size_t)(x1-x0)*pixelBytes);
+    O2RasterizerSetViewport(mask,0,0,(int)width,(int)height);
+   }
+   else {
+    O2Surface *surface=[self createSurfaceWithWidth:width height:height];
+
+    if(surface==nil)
+     return nil;
+    mask=[[O2Context_builtin alloc] initWithSurface:surface flipped:NO];
+    [surface release];
+   }
+   [mask->_clipContext release];
+   mask->_clipContext=[previous retain];
+   return mask;
+}
+
+ONYX2D_STATIC O2Context_builtin *O2ContextCreateClipMask_builtin(O2Context_builtin *self,O2Path *path,BOOL evenOdd,O2Context_builtin *previous){
+   O2Context_builtin *mask=O2ContextMaskForClip_builtin(self,previous);
    O2Paint           *paint;
    VGPath            *vgPath;
 
-   if(surface==nil)
+   if(mask==nil)
     return nil;
-   mask=[[O2Context_builtin alloc] initWithSurface:surface flipped:NO];
-   [surface release];
-   /* A new surface is zeroed already: no clear over all of it. */
-   mask->_clipContext=[previous retain];
 
    paint=[[O2Paint_color alloc] initWithGray:1 alpha:1 surfaceToPaintTransform:O2AffineTransformIdentity];
    O2ContextSetupPaintAndBlendMode(mask,paint,kO2BlendModeNormal);
@@ -342,8 +391,9 @@ ONYX2D_STATIC BOOL O2PathIsPixelRect(O2Path *path){
 
    if(!O2PathIsRect(path,&rect))
     return NO;
-   return rect.origin.x==floor(rect.origin.x) && rect.origin.y==floor(rect.origin.y) &&
-          rect.size.width==floor(rect.size.width) && rect.size.height==floor(rect.size.height);
+   rect=O2RectSnappedToPixels(rect);
+   return O2RectGetMinX(rect)==floor(O2RectGetMinX(rect)) && O2RectGetMinY(rect)==floor(O2RectGetMinY(rect)) &&
+          O2RectGetMaxX(rect)==floor(O2RectGetMaxX(rect)) && O2RectGetMaxY(rect)==floor(O2RectGetMaxY(rect));
 }
 
 /* Whether the coverage mask made for one clip's phases serves another: the
@@ -417,7 +467,13 @@ ONYX2D_STATIC BOOL O2ClipPhasesIdentical(NSArray *a,NSArray *b){
 
    if(reuse)
     return;
-   [_clipContext release];
+   /* The mask given up kept to be used again, when nothing else holds it. */
+   if(_clipContext!=nil && [_clipContext retainCount]==1){
+    [_spareMask release];
+    _spareMask=_clipContext;
+   }
+   else
+    [_clipContext release];
    _clipContext=mask;
    [_clipMaskPhases release];
    _clipMaskPhases=mask!=nil ? [[NSArray alloc] initWithArray:phases] : nil;
@@ -623,11 +679,21 @@ static BOOL drawImageRowsFast(O2Context_builtin *self,O2Image *image,O2AffineTra
    if(alpha!=kO2ImageAlphaPremultipliedFirst && alpha!=kO2ImageAlphaNoneSkipFirst)
     return NO;
 
-   /* Whole-pixel translation only, as the general path tells it. */
+   /* Whole-pixel translation only, as the general path tells it (a
+      rounding error off whole pixels, from a rect made to land on them
+      through a fractional scale, counts as on them). */
    O2AffineTransform surfaceToImage=O2AffineTransformInvert(imageToSurface);
-   if(surfaceToImage.a!=1 || surfaceToImage.b!=0 || surfaceToImage.c!=0 || ABS(surfaceToImage.d)!=1 ||
-      surfaceToImage.tx!=floor(surfaceToImage.tx) || surfaceToImage.ty!=floor(surfaceToImage.ty))
+   const O2Float     near=1.0/1024;
+   if(fabs(surfaceToImage.a-1)>near/width || fabs(surfaceToImage.b)>near/width ||
+      fabs(surfaceToImage.c)>near/height || fabs(ABS(surfaceToImage.d)-1)>near/height ||
+      fabs(surfaceToImage.tx-round(surfaceToImage.tx))>near || fabs(surfaceToImage.ty-round(surfaceToImage.ty))>near)
     return NO;
+   surfaceToImage.a=1;
+   surfaceToImage.b=surfaceToImage.c=0;
+   surfaceToImage.d=surfaceToImage.d<0?-1:1;
+   surfaceToImage.tx=round(surfaceToImage.tx);
+   surfaceToImage.ty=round(surfaceToImage.ty);
+   imageToSurface=O2AffineTransformInvert(surfaceToImage);
 
    const uint8_t *bytes=[image directBytes];
    size_t         length=[[image directData] length];
