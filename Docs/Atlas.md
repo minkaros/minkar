@@ -327,8 +327,8 @@ Help menu), Characters (ICU).
   copy. Tests: a page against a reference image; a word found.
 - [ ] **A7 — Disks.** Volumes and partitions, mount and eject, erase (HFS+, FAT, exFAT),
   check, disk images. Test: an image created, erased, mounted and ejected from the app.
-- [ ] **A8 — System Information.** The `system_profiler` report, browsable. Test: the
-  hardware overview matches `system_profiler`.
+- [x] A8 — System Information: `system_profiler`'s report, browsable, as the reference's;
+  PCI, USB, graphics and audio added to `system_profiler`. `f4dde57a1e`; test `system-information`
 - [x] A9 — Calculator: basic, scientific and programmer modes, paper tape, keyboard
   entry, as the reference's. `bb7ec2a499`; test `calculator`
 - [ ] **A10 — Archive Manager.** Expand zip, tar, gzip and xz from Files and compress a
