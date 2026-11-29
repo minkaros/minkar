@@ -233,7 +233,7 @@ GATES['M4'] = GATES['M2'] + [
     SSH('cd /; (nohup %s -two > /tmp/demo.out 2>&1 < /dev/null &); for i in $(seq 60); do '
         'grep -q "^second frame=" /tmp/demo.out && break; sleep 1; done; sleep 3; '
         'grep "frame=" /tmp/demo.out' % WS_DEMO),
-    'window frame=198,197,402,332', 'second frame=448,97,302,282',
+    'window frame=200,200,400,322', 'second frame=450,100,300,272',
     Act('compare M4-1'), 'boottest-draw: the screen matches the reference',
     SSH(DEMO_COMMAND % ('raise-blue', 'boottest: raised')), 'boottest: raised',
     Act('compare M4-2'), 'boottest-draw: the screen matches the reference',
@@ -244,26 +244,26 @@ GATES['M4'] = GATES['M2'] + [
     Act('click 399 405'), Act('key a'),
     SSH('sleep 2; grep event /tmp/demo.out'),
     'event mouseDown x=', 'event mouseUp', 'event keyDown keyCode=0 chars=a',
-    Act('drag 700 100 600 300'),
+    Act('drag 700 139 600 339'),
     SSH('sleep 2; grep "second moved" /tmp/demo.out | tail -1'),
-    'second moved frame=500,200,302,282',
+    'second moved frame=500,200,300,272',
     Act('compare M4-4'), 'boottest-draw: the screen matches the reference',
     # Drag regions (WS4a): the server moves a window from its title bar by
     # itself, while its app does not answer for 8 s; then by its
     # background, once it is movable by it.
     SSH(DEMO_COMMAND % ('busy 8', 'boottest: busy')), 'boottest: busy',
-    Act('drag 700 295 650 245'),
-    SSH('/usr/local/bin/wsctl windows | grep " 302x282 "; tail -3 %s; tail -4 /tmp/demo.out; '
-        '/usr/local/bin/wsctl windows | grep -q " 450,236 302x282 " && '
+    Act('drag 700 339 650 289'),
+    SSH('/usr/local/bin/wsctl windows | grep " 300x272 "; tail -3 %s; tail -4 /tmp/demo.out; '
+        '/usr/local/bin/wsctl windows | grep -q " 450,278 300x272 " && '
         'echo "boottest: moved while busy"' % WS_LOG),
     'boottest: moved while busy',
     SSH('for i in $(seq 20); do grep -q "^busy done" /tmp/demo.out && break; sleep 1; done; '
         'sleep 1; grep "second moved" /tmp/demo.out | tail -1'),
-    'second moved frame=450,250,302,282',
+    'second moved frame=450,250,300,272',
     SSH(DEMO_COMMAND % ('movable-red', 'boottest: movable')), 'boottest: movable',
     Act('drag 600 400 550 450'),
     SSH('sleep 2; grep "second moved" /tmp/demo.out | tail -1'),
-    'second moved frame=400,200,302,282',
+    'second moved frame=400,200,300,272',
     SSH('a=$(/usr/local/bin/wsctl stats | awk \'/^frames/ { print $2 }\'); sleep 2; '
         'b=$(/usr/local/bin/wsctl stats | awk \'/^frames/ { print $2 }\'); '
         '[ "$a" = "$b" ] && echo "boottest: no frame while idle ($a)"'),
@@ -300,11 +300,11 @@ GATES['M4'] = GATES['M2'] + [
     SSH(DEMO_COMMAND % ('menus', 'boottest: menus added')), 'boottest: menus added',
     # Its Test menu, opened by a click: Alpha (Command-A), Beta (disabled
     # by validation), More.
-    Act('click 215 11'), Act('compare M4-menus'), 'boottest-draw: the screen matches the reference',
-    Act('click 230 37'),
+    Act('click 247 11'), Act('compare M4-menus'), 'boottest-draw: the screen matches the reference',
+    Act('click 275 37'),
     SSH('sleep 1; grep -c "^menu alpha" /tmp/demo.out | sed "s/^/boottest: alpha /"'),
     'boottest: alpha 1',
-    Act('click 215 11'), Act('click 225 62'), Act('key esc'),
+    Act('click 247 11'), Act('click 275 62'), Act('key esc'),
     SSH('sleep 1; echo "boottest: beta $(grep -c "^menu beta" /tmp/demo.out)"'),
     'boottest: beta 0',
     Act('key meta_l a'),
@@ -322,17 +322,18 @@ GATES['M4'] = GATES['M2'] + [
     'tag Alpha 42',
     # A status item, at the right of the menu bar, opens its menu.
     SSH(DEMO_COMMAND % ('statusitem', 'boottest: status item') +
-        '; /usr/local/bin/wsctl windows | grep -Eq " 25 +yes +970,0 54x22 " && '
+        '; /usr/local/bin/wsctl windows | grep -Eq " 25 +yes +[0-9]+,0 54x22 " && '
         'echo "boottest: the status item is in the menu bar"'),
     'boottest: the status item is in the menu bar',
-    Act('click 997 11'),
-    SSH('sleep 1; /usr/local/bin/wsctl windows | grep -q " 101 *yes *916,23 " && '
+    Act('click-window 25 54x22'),
+    SSH('sleep 1; a=$(pgrep -o -x WindowServerDemo); /usr/local/bin/wsctl windows | '
+        'awk -v p=$a \'$2 == p && $3 == 101 && $4 == "yes" && $5 ~ /,23$/ { f = 1 } END { exit !f }\' && '
         'echo "boottest: the status item opened its menu"'),
     'boottest: the status item opened its menu',
     Act('key esc'),
     # Log Out, from the system menu, confirmed: loginwindow asks the apps
     # to quit, ends the session and starts it again.
-    Act('click 14 11'), Act('click 100 240'),
+    Act('click 14 11'), Act('click 100 284'),
     SSH('sleep 2; /usr/local/bin/wsctl windows | grep -Eq " 8 +yes " && '
         'echo "boottest: Log Out asks for confirmation"'),
     'boottest: Log Out asks for confirmation',
@@ -618,6 +619,20 @@ def act(args, step, tmp):
         verdict = 'matches' if differ <= SCREEN_TOLERANCE * w * h else 'differs'
         return ['boottest-draw: the screen %s the reference (%d of %d pixels differ)'
                 % (verdict, differ, w * h)]
+    if words[0] == 'click-window':
+        # A window found by its level and size in the window server's list
+        # (where it is depends on the session: a status item's place, on
+        # the widths of the menu bar's other items), clicked in its middle.
+        level, size = words[1], words[2]
+        out = subprocess.run(ssh_command(args, '/usr/local/bin/wsctl windows'),
+                             capture_output=True, text=True, timeout=30).stdout
+        for line in out.splitlines():
+            f = line.split()
+            if len(f) >= 6 and f[2] == level and f[3] == 'yes' and f[5] == size:
+                x, y = map(int, f[4].split(','))
+                w, h = map(int, size.split('x'))
+                return act(args, 'click %d %d' % (x + w // 2, y + h // 2), tmp)
+        return ['boottest-draw: no window at level %s of %s' % (level, size)]
     if words[0] in ('click', 'drag'):
         # The tablet spans 0..32767 on each axis of the screen.
         shot = os.path.join(tmp, 'size.ppm')
