@@ -11,6 +11,7 @@
 
 #import "FilesOperations.h"
 #import "FilesBrowserView.h"
+#import "FilesRename.h"
 #import "FilesColors.h"
 #include <sys/stat.h>
 
@@ -32,9 +33,6 @@ static NSColor *selectionColor(void)
     NSPoint _downPoint;
     NSInteger _pressed;         /* the item a drag would take, or -1 */
     NSInteger _dropTarget;      /* the folder item a drop would go into */
-    NSTextField *_renameField;  /* the name being edited in place */
-    FilesItem *_renaming;
-    BOOL _renameCancelled;
 }
 
 /* The volume a path is on, to tell a move from a copy. */
@@ -336,7 +334,10 @@ static void drawText(NSString *text, NSRect rect, NSDictionary *attributes)
 - (void)mouseDown:(NSEvent *)event
 {
     NSInteger index = [self indexAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
+    BOOL key = [[self window] isKeyWindow];
+    BOOL wasOnlySelected = index >= 0 && [_selection count] == 1 && [_selection containsIndex:(NSUInteger)index];
 
+    [FilesRenameEditor endEditing];
     [[self window] makeFirstResponder:self];
     NSUInteger modifiers = [event modifierFlags];
     if ((modifiers & NSCommandKeyMask) && index >= 0) {
@@ -360,6 +361,10 @@ static void drawText(NSString *text, NSRect rect, NSDictionary *attributes)
         _selected = index;
     _downPoint = [self convertPoint:[event locationInWindow] fromView:nil];
     _pressed = [event clickCount] == 1 ? index : -1;
+    FilesCancelRenameOnClick(self, @selector(renameAfterClick:));
+    if (wasOnlySelected && key && [event clickCount] == 1 && (modifiers & (NSCommandKeyMask | NSShiftKeyMask)) == 0 &&
+        NSPointInRect(_downPoint, [self nameRectForIndex:(NSUInteger)index]))
+        FilesScheduleRenameOnClick(self, @selector(renameAfterClick:));
     if ([event clickCount] == 2 && index >= 0)
         [self.delegate browserView:self openItem:_items[(NSUInteger)index]];
 }
@@ -381,61 +386,46 @@ static void drawText(NSString *text, NSRect rect, NSDictionary *attributes)
 
 - (BOOL)beginRenaming
 {
-    if ([_selection count] != 1 || _renameField != nil)
+    return [self beginRenamingWithText:nil];
+}
+
+/* A click on a selected item's name, then a pause. */
+- (void)renameAfterClick:(id)unused
+{
+    if ([[self window] isKeyWindow] && [_selection count] == 1)
+        [self beginRenaming];
+}
+
+- (BOOL)beginRenamingWithText:(NSString *)text
+{
+    if ([_selection count] != 1 || [FilesRenameEditor isEditingIn:self])
         return NO;
     NSUInteger i = [_selection firstIndex];
-    _renaming = _items[i];
-    _renameCancelled = NO;
-    _renameField = [[NSTextField alloc] initWithFrame:[self nameRectForIndex:i]];
-    [_renameField setFont:[NSFont systemFontOfSize:12]];
-    [_renameField setAlignment:_mode == FilesViewModeIcons ? NSCenterTextAlignment : NSLeftTextAlignment];
-    [_renameField setStringValue:_renaming.name];
-    [_renameField setDelegate:self];
-    [self addSubview:_renameField];
-    [[self window] makeFirstResponder:_renameField];
-    /* The name without its extension selected, as on the reference
-       platform. */
-    NSString *stem = [_renaming.name stringByDeletingPathExtension];
-    NSText *editor = [_renameField currentEditor];
-    if (!_renaming.isFolder && [stem length] > 0 && [stem length] < [_renaming.name length])
-        [editor setSelectedRange:NSMakeRange(0, [stem length])];
-    return YES;
+    FilesItem *item = _items[i];
+    [self scrollRectToVisible:[self rectForIndex:i]];
+    __weak FilesBrowserView *weakSelf = self;
+    return [FilesRenameEditor beginIn:self item:item nameRect:[self nameRectForIndex:i]
+                              centred:_mode == FilesViewModeIcons text:text
+                                 done:^(NSString *name, FilesRenameMove move) {
+        [weakSelf renamed:item to:name move:move];
+    }];
 }
 
-- (void)endRenaming
+- (void)renamed:(FilesItem *)item to:(NSString *)name move:(FilesRenameMove)move
 {
-    NSTextField *field = _renameField;
-    FilesItem *item = _renaming;
-
-    if (field == nil)
+    if (name != nil && ![self.delegate browserView:self renameItem:item to:name]) {
+        /* Refused: the name typed edited again. */
+        [self selectItemNamed:[item.URL lastPathComponent]];
+        [self beginRenamingWithText:item.isApplication ? [name stringByDeletingPathExtension] : name];
         return;
-    _renameField = nil;
-    _renaming = nil;
-    NSString *name = [field stringValue];
-    [field removeFromSuperview];
-    [[self window] makeFirstResponder:self];
-    [self setNeedsDisplay:YES];
-    if (!_renameCancelled && [name length] > 0 && ![name isEqualToString:item.name])
-        [self.delegate browserView:self renameItem:item to:name];
-}
-
-/* Escape cancels (the key bindings call it cancelOperation: or
-   complete:). */
-- (BOOL)control:(NSControl *)control textView:(NSTextView *)textView doCommandBySelector:(SEL)selector
-{
-    if (control == _renameField && (selector == @selector(cancelOperation:) || selector == @selector(complete:))) {
-        _renameCancelled = YES;
-        [self endRenaming];
-        return YES;
     }
-    return NO;
-}
-
-/* Return, Tab or a click elsewhere: the new name taken. */
-- (void)controlTextDidEndEditing:(NSNotification *)note
-{
-    if ([note object] == _renameField)
-        [self endRenaming];
+    if (move != FilesRenameMoveNone && _selected >= 0) {
+        NSInteger next = _selected + move;
+        if (next >= 0 && next < (NSInteger)[_items count]) {
+            [self select:next];
+            [self beginRenaming];
+        }
+    }
 }
 
 /* -- Drag and drop (K2) -- */
@@ -444,6 +434,7 @@ static void drawText(NSString *text, NSRect rect, NSDictionary *attributes)
    under the pointer. */
 - (void)mouseDragged:(NSEvent *)event
 {
+    FilesCancelRenameOnClick(self, @selector(renameAfterClick:));
     NSPoint p = [self convertPoint:[event locationInWindow] fromView:nil];
 
     if (_pressed < 0 || (NSUInteger)_pressed >= [_items count] || hypot(p.x - _downPoint.x, p.y - _downPoint.y) < 4)
@@ -563,6 +554,7 @@ static NSArray<NSURL *> *draggedURLs(id<NSDraggingInfo> info)
 
 - (void)keyDown:(NSEvent *)event
 {
+    FilesCancelRenameOnClick(self, @selector(renameAfterClick:));
     NSString *chars = [event charactersIgnoringModifiers];
     unichar c = [chars length] ? [chars characterAtIndex:0] : 0;
     NSInteger count = (NSInteger)[_items count], step = _mode == FilesViewModeIcons ? (NSInteger)[self columns] : 1;

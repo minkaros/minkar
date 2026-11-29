@@ -24,7 +24,8 @@ typedef NS_ENUM(NSInteger, FilesViewMode) {
    a folder (copying, or moving). */
 - (NSURL *)folderOfBrowserView:(FilesBrowserView *)view;
 /* A name typed over an item's (Return, or File > Rename). */
-- (void)browserView:(FilesBrowserView *)view renameItem:(FilesItem *)item to:(NSString *)name;
+/* NO when the name was refused (edited again). */
+- (BOOL)browserView:(FilesBrowserView *)view renameItem:(FilesItem *)item to:(NSString *)name;
 - (void)browserView:(FilesBrowserView *)view dropURLs:(NSArray<NSURL *> *)urls
            intoFolder:(NSURL *)folder copying:(BOOL)copying;
 @end

@@ -336,9 +336,37 @@ static NSMenu *submenu(NSMenu *menu, NSString *title)
 
 /* -- File operations (K2) -- */
 
-- (void)copy:(id)sender { [[self front] copy:sender]; }
-- (void)selectAll:(id)sender { [[self front] selectAll:sender]; }
-- (void)paste:(id)sender { [[self front] paste:sender]; }
+/* A name being edited (in place, or the Find field) takes the Edit menu's
+   commands: its text is copied, pasted, selected. */
+static NSText *editingText(void)
+{
+    id responder = [[NSApp keyWindow] firstResponder];
+    return [responder isKindOfClass:[NSText class]] ? responder : nil;
+}
+
+- (void)copy:(id)sender
+{
+    if (editingText() != nil)
+        [editingText() tryToPerform:@selector(copy:) with:sender];
+    else
+        [[self front] copy:sender];
+}
+
+- (void)selectAll:(id)sender
+{
+    if (editingText() != nil)
+        [editingText() selectAll:sender];
+    else
+        [[self front] selectAll:sender];
+}
+
+- (void)paste:(id)sender
+{
+    if (editingText() != nil)
+        [editingText() tryToPerform:@selector(paste:) with:sender];
+    else
+        [[self front] paste:sender];
+}
 - (void)moveItemsHere:(id)sender { [[self front] moveItemsHere:sender]; }
 - (void)duplicate:(id)sender { [[self front] duplicate:sender]; }
 - (void)newFolder:(id)sender { [[self front] newFolder:sender]; }
@@ -503,6 +531,8 @@ static NSMenu *submenu(NSMenu *menu, NSString *title)
     NSUndoManager *undo = [FilesOperations shared].undoManager;
     BOOL inTrash = [selected count] > 0 && [FilesOperations isInTrash:selected[0]];
 
+    if (editingText() != nil && (action == @selector(copy:) || action == @selector(paste:) || action == @selector(selectAll:)))
+        return YES;
     if (action == @selector(undo:)) {
         [menuItem setTitle:[undo undoMenuItemTitle]];
         return [undo canUndo];

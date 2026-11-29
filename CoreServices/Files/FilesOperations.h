@@ -33,6 +33,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)duplicateItems:(NSArray<NSURL *> *)items
                   done:(nullable void (^)(NSArray<NSURL *> *_Nullable made))done;
 - (nullable NSURL *)renameItem:(NSURL *)item to:(NSString *)name;
+/* As the reference: a name taken, reserved (".name") or not usable is
+   refused with an alert and *editAgain set (the name is edited again);
+   a changed, added or removed extension is asked about first. */
+- (nullable NSURL *)renameItem:(NSURL *)item to:(NSString *)name editAgain:(nullable BOOL *)editAgain;
 - (nullable NSURL *)newFolderIn:(NSURL *)folder;
 - (void)trashItems:(NSArray<NSURL *> *)items;
 

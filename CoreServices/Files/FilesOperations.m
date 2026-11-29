@@ -381,17 +381,112 @@ static NSString *labelFor(NSString *one, NSString *many, NSArray<NSURL *> *items
     }];
 }
 
+/* An extension the system knows (one that names a type): only those are
+   asked about, so "Notes 1.5" is not taken as "Notes 1" in a ".5". */
+static BOOL knownExtension(NSString *extension)
+{
+    if ([extension length] == 0 || [extension rangeOfString:@" "].location != NSNotFound)
+        return NO;
+    CFStringRef type = UTTypeCreatePreferredIdentifierForTag(kUTTagClassFilenameExtension,
+                                                             (__bridge CFStringRef)extension, NULL);
+    BOOL known = type != NULL && !CFStringHasPrefix(type, CFSTR("dyn."));
+    if (type != NULL)
+        CFRelease(type);
+    return known;
+}
+
+static NSInteger ask(NSString *message, NSString *first, NSString *second)
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    [alert setMessageText:message];
+    [alert setInformativeText:NSLocalizedString(@"If you make this change, your document may open in a different application.", nil)];
+    [alert addButtonWithTitle:first];
+    [alert addButtonWithTitle:second];
+    return [alert runModal];
+}
+
+static void refuse(NSString *message, NSString *information)
+{
+    NSAlert *alert = [[NSAlert alloc] init];
+    [alert setMessageText:message];
+    if (information != nil)
+        [alert setInformativeText:information];
+    [alert addButtonWithTitle:NSLocalizedString(@"OK", nil)];
+    [alert runModal];
+}
+
 - (NSURL *)renameItem:(NSURL *)item to:(NSString *)name
 {
-    if ([name length] == 0 || [name containsString:@"/"] || [name isEqualToString:[item lastPathComponent]])
+    return [self renameItem:item to:name editAgain:NULL];
+}
+
+- (NSURL *)renameItem:(NSURL *)item to:(NSString *)name editAgain:(BOOL *)editAgain
+{
+    NSString *old = [item lastPathComponent];
+    BOOL directory = NO;
+
+    if (editAgain != NULL)
+        *editAgain = NO;
+    if ([name length] == 0 || [name isEqualToString:old])
         return nil;
+    if ([name hasPrefix:@"."]) {
+        refuse(NSLocalizedString(@"You can’t use a name that begins with a dot “.”, because these names are reserved for the system.", nil),
+               NSLocalizedString(@"Please choose another name.", nil));
+        if (editAgain != NULL)
+            *editAgain = YES;
+        return nil;
+    }
+    if ([name rangeOfString:@"/"].location != NSNotFound || [name rangeOfString:@":"].location != NSNotFound ||
+        strlen([name fileSystemRepresentation]) > 255) {
+        refuse([NSString stringWithFormat:NSLocalizedString(@"The name “%@” can’t be used.", nil), name],
+               NSLocalizedString(@"Try using a name with fewer characters, or with no punctuation marks.", nil));
+        if (editAgain != NULL)
+            *editAgain = YES;
+        return nil;
+    }
+    /* A document's extension changed, added or taken away: asked (a
+       folder's and an app's are its own). */
+    [[NSFileManager defaultManager] fileExistsAtPath:[item path] isDirectory:&directory];
+    if (!directory) {
+        NSString *from = [old pathExtension], *to = [name pathExtension];
+        BOOL had = knownExtension(from), has = knownExtension(to);
+        if (had && has && [from caseInsensitiveCompare:to] != NSOrderedSame) {
+            NSInteger answer = ask([NSString stringWithFormat:
+                NSLocalizedString(@"Are you sure you want to change the extension from “.%@” to “.%@”?", nil), from, to],
+                [NSString stringWithFormat:NSLocalizedString(@"Keep .%@", nil), from],
+                [NSString stringWithFormat:NSLocalizedString(@"Use .%@", nil), to]);
+            if (answer == NSAlertFirstButtonReturn)
+                name = [[name stringByDeletingPathExtension] stringByAppendingPathExtension:from];
+        } else if (had && !has && [from length] > 0 && ![to length]) {
+            NSInteger answer = ask([NSString stringWithFormat:
+                NSLocalizedString(@"Are you sure you want to remove the extension “.%@”?", nil), from],
+                NSLocalizedString(@"Keep", nil), NSLocalizedString(@"Remove", nil));
+            if (answer == NSAlertFirstButtonReturn)
+                name = [name stringByAppendingPathExtension:from];
+        } else if (!had && has && ![from length]) {
+            NSInteger answer = ask([NSString stringWithFormat:
+                NSLocalizedString(@"Are you sure you want to add the extension “.%@” to the end of the name?", nil), to],
+                NSLocalizedString(@"Add", nil), NSLocalizedString(@"Cancel", nil));
+            if (answer != NSAlertFirstButtonReturn) {
+                if (editAgain != NULL)
+                    *editAgain = YES;
+                return nil;
+            }
+        }
+        if ([name isEqualToString:old])
+            return nil;
+    }
     NSURL *target = [[item URLByDeletingLastPathComponent] URLByAppendingPathComponent:name];
-    if ([[NSFileManager defaultManager] fileExistsAtPath:[target path]]) {
-        NSAlert *alert = [[NSAlert alloc] init];
-        [alert setMessageText:[NSString stringWithFormat:
-            NSLocalizedString(@"The name “%@” is already taken. Please choose a different name.", nil), name]];
-        [alert addButtonWithTitle:NSLocalizedString(@"OK", nil)];
-        [alert runModal];
+    /* Taken, but by another item: the same one with its letters' case
+       changed is a rename. */
+    struct stat a, b;
+    BOOL same = stat([[item path] fileSystemRepresentation], &a) == 0 &&
+                stat([[target path] fileSystemRepresentation], &b) == 0 && a.st_dev == b.st_dev && a.st_ino == b.st_ino;
+    if (!same && [[NSFileManager defaultManager] fileExistsAtPath:[target path]]) {
+        refuse([NSString stringWithFormat:
+            NSLocalizedString(@"The name “%@” is already taken. Please choose a different name.", nil), name], nil);
+        if (editAgain != NULL)
+            *editAgain = YES;
         return nil;
     }
     if (rename([[item path] fileSystemRepresentation], [[target path] fileSystemRepresentation]) != 0) {

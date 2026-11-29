@@ -7,6 +7,7 @@
  */
 
 #import "FilesItem.h"
+#import <CoreServices/CoreServices.h>
 #import "FilesIcons.h"
 #import "FilesPreferences.h"
 
@@ -39,6 +40,42 @@ FilesSortKey FilesCurrentSortKey(void)
 void FilesSetSortKey(FilesSortKey key)
 {
     [[NSUserDefaults standardUserDefaults] setInteger:key forKey:@"FilesSortBy"];
+}
+
+/* A document's kind and icon by its extension, as the reference's file
+   manager shows them: the type's description ("PNG image", in the user's
+   language) and the system's icon for it (Atlas's theme); kept per
+   extension. */
+static NSArray *typeOfExtension(NSString *extension)
+{
+    static NSMutableDictionary<NSString *, NSArray *> *cache;
+    NSString *key = [extension lowercaseString];
+
+    if (cache == nil)
+        cache = [NSMutableDictionary dictionary];
+    NSArray *type = cache[key];
+    if (type != nil)
+        return type;
+    NSString *kind = nil;
+    if ([key length] > 0) {
+        CFStringRef uti = UTTypeCreatePreferredIdentifierForTag(kUTTagClassFilenameExtension, (__bridge CFStringRef)key, NULL);
+        if (uti != NULL && !CFStringHasPrefix(uti, CFSTR("dyn."))) {
+            NSString *description = CFBridgingRelease(UTTypeCopyDescription(uti));
+            if ([description length] > 0) {
+                description = NSLocalizedString(description, nil);
+                kind = [[[description substringToIndex:1] uppercaseString] stringByAppendingString:[description substringFromIndex:1]];
+            }
+        }
+        if (uti != NULL)
+            CFRelease(uti);
+    }
+    if (kind == nil)
+        kind = [key length] ? [NSString stringWithFormat:NSLocalizedString(@"%@ File", nil), [extension uppercaseString]]
+                            : NSLocalizedString(@"Document", nil);
+    NSImage *icon = [key length] ? [[NSWorkspace sharedWorkspace] iconForFileType:key] : nil;
+    type = @[ kind, icon ?: FilesDocumentIcon() ];
+    cache[key] = type;
+    return type;
 }
 
 @implementation FilesItem
@@ -78,9 +115,9 @@ void FilesSetSortKey(FilesSortKey key)
         /* Desktop, Documents...: in the user's language (.localized). */
         _name = [[fm displayNameAtPath:[url path]] copy];
     } else {
-        NSString *extension = [[url pathExtension] uppercaseString];
-        _kind = [extension length] ? [NSString stringWithFormat:NSLocalizedString(@"%@ File", nil), extension] : NSLocalizedString(@"Document", nil);
-        _icon = FilesDocumentIcon();
+        NSArray *type = typeOfExtension([url pathExtension]);
+        _kind = type[0];
+        _icon = type[1];
     }
     return self;
 }

@@ -644,33 +644,12 @@ static void folderEvents(ConstFSEventStreamRef stream, void *info, size_t count,
     [self rename:nil];
 }
 
-/* The new name asked in a small window (in place, over the item's name,
-   later). */
+/* In place, over the item's name, in every view (as on the reference). */
 - (IBAction)rename:(id)sender
 {
-    NSURL *url = [self.selectedURLs firstObject];
-    if (url == nil) {
+    BOOL begun = _browser.mode == FilesViewModeColumns ? [_columns beginRenaming] : [_browser beginRenaming];
+    if (!begun)
         NSBeep();
-        return;
-    }
-    /* In place in the icon and list views; asked in a window in columns. */
-    if (_browser.mode != FilesViewModeColumns && [_browser beginRenaming])
-        return;
-    NSAlert *alert = [[NSAlert alloc] init];
-    NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 260, 24)];
-    [field setStringValue:[url lastPathComponent]];
-    [alert setMessageText:NSLocalizedString(@"Rename", nil)];
-    [alert setInformativeText:[NSString stringWithFormat:NSLocalizedString(@"A new name for “%@”:", nil),
-                               [url lastPathComponent]]];
-    [alert setAccessoryView:field];
-    [alert addButtonWithTitle:NSLocalizedString(@"Rename", nil)];
-    [alert addButtonWithTitle:NSLocalizedString(@"Cancel", nil)];
-    [[alert window] setInitialFirstResponder:field];
-    if ([alert runModal] != NSAlertFirstButtonReturn)
-        return;
-    NSURL *renamed = [[FilesOperations shared] renameItem:url to:[field stringValue]];
-    if (renamed != nil)
-        [self reloadSelecting:[renamed lastPathComponent]];
 }
 
 - (IBAction)moveToTrash:(id)sender
@@ -706,11 +685,23 @@ static void folderEvents(ConstFSEventStreamRef stream, void *info, size_t count,
 {
 }
 
-- (void)browserView:(FilesBrowserView *)view renameItem:(FilesItem *)item to:(NSString *)name
+- (BOOL)browserView:(FilesBrowserView *)view renameItem:(FilesItem *)item to:(NSString *)name
 {
-    NSURL *renamed = [[FilesOperations shared] renameItem:item.URL to:name];
+    return [self renameItem:item to:name];
+}
+
+- (BOOL)columnView:(FilesColumnView *)view renameItem:(FilesItem *)item to:(NSString *)name
+{
+    return [self renameItem:item to:name];
+}
+
+- (BOOL)renameItem:(FilesItem *)item to:(NSString *)name
+{
+    BOOL again = NO;
+    NSURL *renamed = [[FilesOperations shared] renameItem:item.URL to:name editAgain:&again];
     if (renamed != nil)
         [self reloadSelecting:[renamed lastPathComponent]];
+    return !again;
 }
 
 - (NSURL *)folderOfBrowserView:(FilesBrowserView *)view

@@ -11,6 +11,7 @@
 #import "FilesBrowserView.h"
 #import "FilesInfoWindow.h"
 #import "FilesOperations.h"
+#import "FilesRename.h"
 #import "FilesPreferences.h"
 #include <CoreServices/CoreServices.h>
 #include <os/log.h>
@@ -159,12 +160,90 @@ static NSImage *volumeIcon(void)
     [self setNeedsDisplay:YES];
 }
 
+/* -- Renaming in place -- */
+
+/* Where an item's name is drawn: under its icon. */
+- (NSRect)nameRectForIndex:(NSUInteger)i
+{
+    NSRect cell = [self rectForIndex:i];
+    return NSMakeRect(NSMinX(cell) + 2, NSMinY(cell) + 4 + kIcon + 4, kCellWidth - 4, 20);
+}
+
+- (void)selectURL:(NSURL *)url
+{
+    for (NSUInteger i = 0; i < [_items count]; i++)
+        if ([[_items[i].URL URLByStandardizingPath] isEqual:[url URLByStandardizingPath]]) {
+            [self selectOnly:(NSInteger)i];
+            return;
+        }
+}
+
+- (BOOL)beginRenaming
+{
+    return [self beginRenamingWithText:nil];
+}
+
+- (void)renameAfterClick:(id)unused
+{
+    if ([_selection count] == 1)
+        [self beginRenaming];
+}
+
+- (BOOL)beginRenamingWithText:(NSString *)text
+{
+    if ([_selection count] != 1 || [FilesRenameEditor isEditingIn:self])
+        return NO;
+    NSUInteger i = [_selection firstIndex];
+    FilesItem *item = _items[i];
+    __weak FilesDesktopView *weakSelf = self;
+    return [FilesRenameEditor beginIn:self item:item nameRect:[self nameRectForIndex:i] centred:YES text:text
+                                 done:^(NSString *name, FilesRenameMove move) {
+        [weakSelf renamed:item to:name move:move];
+    }];
+}
+
+- (void)renamed:(FilesItem *)item to:(NSString *)name move:(FilesRenameMove)move
+{
+    if (name != nil) {
+        BOOL again = NO;
+        NSURL *renamed = [[FilesOperations shared] renameItem:item.URL to:name editAgain:&again];
+        if (again) {
+            [self selectURL:item.URL];
+            [self beginRenamingWithText:item.isApplication ? [name stringByDeletingPathExtension] : name];
+            return;
+        }
+        if (renamed != nil) {
+            [self.desktop reload];
+            [self selectURL:renamed];
+        }
+    }
+    if (move != FilesRenameMoveNone && [_selection count] == 1) {
+        NSInteger next = (NSInteger)[_selection firstIndex] + move;
+        if (next >= 0 && next < (NSInteger)[_items count]) {
+            [self selectOnly:next];
+            [self beginRenaming];
+        }
+    }
+}
+
+- (void)rename:(id)sender
+{
+    if (![self beginRenaming])
+        NSBeep();
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
     NSPoint p = [self convertPoint:[event locationInWindow] fromView:nil];
     NSInteger index = [self indexAtPoint:p];
+    BOOL wasOnlySelected = index >= 0 && [_selection count] == 1 && [_selection containsIndex:(NSUInteger)index];
 
+    [FilesRenameEditor endEditing];
+    FilesCancelRenameOnClick(self, @selector(renameAfterClick:));
     [[self window] makeFirstResponder:self];
+    if (wasOnlySelected && [event clickCount] == 1 && ([event modifierFlags] & (NSCommandKeyMask | NSShiftKeyMask)) == 0 &&
+        NSPointInRect(p, [self nameRectForIndex:(NSUInteger)index]))
+        FilesScheduleRenameOnClick(self, @selector(renameAfterClick:));
     if (([event modifierFlags] & NSCommandKeyMask) && index >= 0) {
         if ([_selection containsIndex:(NSUInteger)index])
             [_selection removeIndex:(NSUInteger)index];
@@ -203,6 +282,7 @@ static NSImage *volumeIcon(void)
 
 - (void)mouseDragged:(NSEvent *)event
 {
+    FilesCancelRenameOnClick(self, @selector(renameAfterClick:));
     NSPoint p = [self convertPoint:[event locationInWindow] fromView:nil];
 
     if (_pressed < 0 || hypot(p.x - _downPoint.x, p.y - _downPoint.y) < 4)
@@ -249,8 +329,14 @@ static NSImage *volumeIcon(void)
         [self.desktop eject:urls];
         return;
     }
-    if (c == NSCarriageReturnCharacter && ([event modifierFlags] & NSCommandKeyMask) == 0 && [urls count] > 0)
+    FilesCancelRenameOnClick(self, @selector(renameAfterClick:));
+    /* Return or Enter renames, as in a window. */
+    if ((c == NSCarriageReturnCharacter || c == NSEnterCharacter) && ([event modifierFlags] & NSCommandKeyMask) == 0 &&
+        [urls count] > 0) {
+        if (![self beginRenaming])
+            NSBeep();
         return;
+    }
     [super keyDown:event];
 }
 
@@ -274,6 +360,8 @@ static NSImage *volumeIcon(void)
     BOOL volume = isVolume(_items[(NSUInteger)index].URL);
     [[menu addItemWithTitle:NSLocalizedString(@"Open", nil) action:@selector(openSelection:) keyEquivalent:@""] setTarget:self];
     [[menu addItemWithTitle:NSLocalizedString(@"Get Info", nil) action:@selector(getInfo:) keyEquivalent:@""] setTarget:self];
+    if ([_selection count] == 1 && FilesCanRename(_items[(NSUInteger)index]))
+        [[menu addItemWithTitle:NSLocalizedString(@"Rename", nil) action:@selector(rename:) keyEquivalent:@""] setTarget:self];
     [menu addItem:[NSMenuItem separatorItem]];
     if (volume)
         item = [menu addItemWithTitle:[NSString stringWithFormat:NSLocalizedString(@"Eject “%@”", nil),
@@ -304,8 +392,13 @@ static NSImage *volumeIcon(void)
 - (void)newFolder:(id)sender
 {
     NSURL *desktop = [NSURL fileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"]];
-    [[FilesOperations shared] newFolderIn:desktop];
+    NSURL *made = [[FilesOperations shared] newFolderIn:desktop];
     [self.desktop reload];
+    /* Its name edited at once, as in a window. */
+    if (made != nil) {
+        [self selectURL:made];
+        [self beginRenaming];
+    }
 }
 
 /* -- Drops: onto a folder or volume, into it; elsewhere, onto ~/Desktop -- */

@@ -15,6 +15,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)columnView:(FilesColumnView *)view openItem:(FilesItem *)item;
 /* The deepest column now shows another folder. */
 - (void)columnView:(FilesColumnView *)view showsFolder:(NSURL *)folder;
+/* NO when the name was refused (edited again). */
+- (BOOL)columnView:(FilesColumnView *)view renameItem:(FilesItem *)item to:(NSString *)name;
 @end
 
 /* Folders side by side, from a root folder: an item chosen in a column
@@ -34,6 +36,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)reload;
 /* In the active column. */
 - (void)selectItemNamed:(NSString *)name;
+/* The selected item's name edited in place. */
+- (BOOL)beginRenaming;
 - (void)relayout;
 @end
 
