@@ -232,7 +232,7 @@ installer-image: ${LOADER} ${PICKER_ICONS}/.done
 	    --picker-icons ${PICKER_ICONS} \
 	    --size-mb ${INSTALLER_SIZE_MB} --volume-name "Minkar Installer" --boot-args "${INSTALLER_BOOT_ARGS}" \
 	    --graphics-mode ${INSTALLER_GRAPHICS_MODE} --installer-medium ${INSTALLER_ARGS} \
-	    ${INSTALLER_EXCLUDE:S/^/--exclude /}
+	    ${INSTALLER_EXCLUDE:@p@--exclude ${p}@}
 
 # The release: the installation medium with nothing of the development
 # images. launchd itself as PID 1 (no INIT), no ssh keys for root, and
