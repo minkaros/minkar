@@ -22,12 +22,21 @@ Without a data type it reports all of them; a data type it does not know
 is not reported.
 The data types are:
 .Bl -tag -width SPHardwareDataType
+.It Cm SPAudioDataType
+Each audio device: its manufacturer, its transport, and whether it plays
+through the speakers or the headphones.
+.It Cm SPDisplaysDataType
+Each GPU: its vendor, device and revision, its family and memory when its
+driver tells them, and the display connected to it with its resolution.
 .It Cm SPHardwareDataType
 The model, the processors and their caches, the memory, the firmware
 version, the serial number and the hardware UUID.
 .It Cm SPNetworkDataType
 Each Ethernet interface: its BSD name, IPv4 addresses and subnet masks,
 MAC address and media.
+.It Cm SPPCIDataType
+Each PCI device: its kind, vendor, device, subsystem and revision, its
+class code and location, and the driver attached to it.
 .It Cm SPSoftwareDataType
 The system and kernel versions, the boot volume and mode, the computer and
 user names, whether swap is encrypted, System Integrity Protection and the
@@ -37,6 +46,9 @@ Each mounted local volume: free space and capacity, mount point, file
 system, whether it is writable and ignores ownership, its BSD name and
 UUID, and the drive it is on (name, medium, protocol, whether internal, and
 the partition map).
+.It Cm SPUSBDataType
+Each USB device: its product and vendor, version, serial number, speed,
+manufacturer and location.
 .El
 .Pp
 The options are:

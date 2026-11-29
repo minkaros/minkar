@@ -32,8 +32,9 @@
  * this system can describe: the hardware overview (sysctl and the
  * platform's registry entry), the network interfaces (getifaddrs and
  * their media), the system software (SystemVersion.plist, the kernel, the
- * boot volume, SIP) and the mounted local volumes with their drives (the
- * IOMedia they come from). -detailLevel mini leaves out what identifies
+ * boot volume, SIP), the mounted local volumes with their drives (the
+ * IOMedia they come from), and from IOKit's registry the PCI devices, the
+ * USB devices, the GPUs with their displays and the audio devices. -detailLevel mini leaves out what identifies
  * the machine or its user.
  */
 
@@ -924,6 +925,510 @@ storage(struct datatype *dt)
 	free(sfs);
 }
 
+/* ---- Registry helpers for the devices ----------------------------------- */
+
+/* A number the registry keeps as a number or as little-endian data (the
+ * PCI configuration's vendor-id and its kind). */
+static int
+registry_u32(io_registry_entry_t e, const char *name, uint32_t *out)
+{
+	CFTypeRef v = registry_property(e, name);
+	int ok = -1;
+
+	if (v == NULL)
+		return (-1);
+	if (CFGetTypeID(v) == CFNumberGetTypeID()) {
+		int64_t n;
+
+		if (CFNumberGetValue(v, kCFNumberSInt64Type, &n)) {
+			*out = (uint32_t)n;
+			ok = 0;
+		}
+	} else if (CFGetTypeID(v) == CFDataGetTypeID()) {
+		const UInt8 *b = CFDataGetBytePtr(v);
+		CFIndex n = CFDataGetLength(v);
+
+		*out = 0;
+		for (CFIndex i = 0; i < n && i < 4; i++)
+			*out |= (uint32_t)b[i] << (8 * i);
+		ok = n > 0 ? 0 : -1;
+	}
+	CFRelease(v);
+	return (ok);
+}
+
+/* The vendors of the devices a PC has, by their PCI and USB number. */
+static const char *
+vendor_name(uint32_t id)
+{
+	static const struct { uint32_t id; const char *name; } vendors[] = {
+		{ 0x8086, "Intel" }, { 0x1002, "AMD" }, { 0x1022, "AMD" },
+		{ 0x10de, "NVIDIA" }, { 0x1af4, "Red Hat" }, { 0x1b36, "Red Hat" },
+		{ 0x1234, "QEMU" }, { 0x15ad, "VMware" }, { 0x14e4, "Broadcom" },
+		{ 0x1b73, "Fresco Logic" }, { 0x144d, "Samsung" },
+		{ 0x10ec, "Realtek" }, { 0x1912, "Renesas" }, { 0x1b21, "ASMedia" },
+		{ 0x1d6b, "Linux Foundation" }, { 0x046d, "Logitech" },
+		{ 0x0627, "QEMU" }, { 0x0781, "SanDisk" }, { 0x0951, "Kingston" },
+		{ 0x8087, "Intel" },
+		{ 0x0bda, "Realtek" }, { 0x045e, "Microsoft" }, { 0x04d9, "Holtek" },
+	};
+
+	for (size_t i = 0; i < sizeof(vendors) / sizeof(vendors[0]); i++)
+		if (vendors[i].id == id)
+			return (vendors[i].name);
+	return (NULL);
+}
+
+/* The names of the devices of the machines Minkar runs on (QEMU's, PC
+ * 1's, PC 2's), by vendor and device; the others by their kind. */
+static const char *
+device_name(uint32_t vendor, uint32_t device)
+{
+	static const struct { uint32_t vendor, device; const char *name; } devices[] = {
+		{ 0x1af4, 0x1000, "Virtio Network" }, { 0x1af4, 0x1041, "Virtio Network" },
+		{ 0x1af4, 0x1001, "Virtio Block" }, { 0x1af4, 0x1042, "Virtio Block" },
+		{ 0x1af4, 0x1005, "Virtio Entropy Source" },
+		{ 0x1af4, 0x1044, "Virtio Entropy Source" },
+		{ 0x1af4, 0x1050, "Virtio GPU" },
+		{ 0x1b36, 0x000d, "QEMU xHCI Controller" },
+		{ 0x1b36, 0x0010, "QEMU NVM Express Controller" },
+		{ 0x1234, 0x1111, "QEMU Standard VGA" },
+		{ 0x1002, 0x73ff, "AMD Radeon RX 6600" },
+		{ 0x1002, 0x6798, "AMD FirePro D700" },
+		{ 0x1002, 0x679e, "AMD FirePro D500" },
+		{ 0x8086, 0x5912, "Intel HD Graphics 630" },
+		{ 0x1b73, 0x1100, "Fresco Logic FL1100 xHCI Controller" },
+		{ 0x14e4, 0x16b4, "Broadcom BCM57762 Ethernet" },
+	};
+
+	for (size_t i = 0; i < sizeof(devices) / sizeof(devices[0]); i++)
+		if (devices[i].vendor == vendor && devices[i].device == device)
+			return (devices[i].name);
+	return (NULL);
+}
+
+static void
+add_id(struct item *it, const char *key, const char *label, uint32_t id,
+    int with_vendor)
+{
+	const char *v = with_vendor ? vendor_name(id) : NULL;
+
+	if (v != NULL)
+		add_str(it, key, label, 0, "%s (0x%04x)", v, id);
+	else
+		add_str(it, key, label, 0, "0x%04x", id);
+}
+
+/* The kind of a PCI device by its class code. */
+static const char *
+pci_kind(uint32_t class_code)
+{
+	static const struct { uint32_t code, mask; const char *name; } kinds[] = {
+		{ 0x010802, 0xffffff, "NVM Express Controller" },
+		{ 0x010601, 0xffffff, "AHCI Controller" },
+		{ 0x010100, 0xffff00, "IDE Controller" },
+		{ 0x010000, 0xffff00, "SCSI Controller" },
+		{ 0x010000, 0xff0000, "Storage Controller" },
+		{ 0x020000, 0xffff00, "Ethernet Controller" },
+		{ 0x028000, 0xffff00, "Wireless Network Controller" },
+		{ 0x020000, 0xff0000, "Network Controller" },
+		{ 0x030000, 0xff0000, "Display Controller" },
+		{ 0x040300, 0xffff00, "Audio Device" },
+		{ 0x040000, 0xff0000, "Multimedia Controller" },
+		{ 0x050000, 0xff0000, "Memory Controller" },
+		{ 0x060000, 0xffff00, "Host Bridge" },
+		{ 0x060100, 0xffff00, "ISA Bridge" },
+		{ 0x060400, 0xffff00, "PCI Bridge" },
+		{ 0x060000, 0xff0000, "Bridge" },
+		{ 0x078000, 0xffff00, "Communication Controller" },
+		{ 0x070000, 0xff0000, "Communication Controller" },
+		{ 0x088000, 0xffff00, "System Peripheral" },
+		{ 0x080000, 0xff0000, "System Peripheral" },
+		{ 0x0c0330, 0xffffff, "USB xHCI Controller" },
+		{ 0x0c0320, 0xffffff, "USB EHCI Controller" },
+		{ 0x0c0300, 0xffff00, "USB Controller" },
+		{ 0x0c0500, 0xffff00, "SMBus Controller" },
+		{ 0x0c0000, 0xff0000, "Serial Bus Controller" },
+		{ 0x110000, 0xff0000, "Signal Processing Controller" },
+	};
+
+	for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
+		if ((class_code & kinds[i].mask) == kinds[i].code)
+			return (kinds[i].name);
+	return ("PCI Device");
+}
+
+/* "0:2:0" (bus, device, function) from the registry entry's pcidebug. */
+static int
+pci_location(io_registry_entry_t e, char *buf, size_t len)
+{
+	char dbg[64], *paren;
+
+	if (registry_string(e, "pcidebug", dbg, sizeof(dbg)) != 0)
+		return (-1);
+	if ((paren = strchr(dbg, '(')) != NULL)
+		*paren = '\0';
+	strlcpy(buf, dbg, len);
+	return (0);
+}
+
+/* The class of the driver attached to a device: its first child's. */
+static int
+driver_class(io_registry_entry_t e, char *buf, size_t len)
+{
+	io_registry_entry_t child;
+	io_name_t cls;
+
+	if (IORegistryEntryGetChildEntry(e, kIOServicePlane, &child) !=
+	    KERN_SUCCESS)
+		return (-1);
+	if (IOObjectGetClass(child, cls) != KERN_SUCCESS) {
+		IOObjectRelease(child);
+		return (-1);
+	}
+	IOObjectRelease(child);
+	strlcpy(buf, cls, len);
+	return (0);
+}
+
+/* ---- SPPCIDataType ----------------------------------------------------- */
+
+static void
+pci(struct datatype *dt)
+{
+	io_iterator_t iter;
+	io_registry_entry_t e;
+
+	if (IOServiceGetMatchingServices(kIOMasterPortDefault,
+	    IOServiceMatching("IOPCIDevice"), &iter) != KERN_SUCCESS)
+		return;
+	while ((e = IOIteratorNext(iter)) != MACH_PORT_NULL) {
+		uint32_t vendor = 0, device = 0, svendor, sdevice, rev, cls = 0;
+		const char *vname, *kind;
+		char name[128], buf[64];
+		struct item *it;
+
+		registry_u32(e, "vendor-id", &vendor);
+		registry_u32(e, "device-id", &device);
+		registry_u32(e, "class-code", &cls);
+		kind = pci_kind(cls);
+		vname = vendor_name(vendor);
+		if (device_name(vendor, device) != NULL)
+			snprintf(name, sizeof(name), "%s", device_name(vendor,
+			    device));
+		else if (vname != NULL)
+			snprintf(name, sizeof(name), "%s %s", vname, kind);
+		else
+			strlcpy(name, kind, sizeof(name));
+		it = item_new(name, NULL);
+		add_str(it, "sppci_device_type", "Type", 0, "%s", kind);
+		add_id(it, "sppci_vendor-id", "Vendor ID", vendor, 1);
+		add_id(it, "sppci_device-id", "Device ID", device, 0);
+		if (registry_u32(e, "subsystem-vendor-id", &svendor) == 0)
+			add_id(it, "sppci_subsystem-vendor-id",
+			    "Subsystem Vendor ID", svendor, 0);
+		if (registry_u32(e, "subsystem-id", &sdevice) == 0)
+			add_id(it, "sppci_subsystem-id", "Subsystem ID", sdevice,
+			    0);
+		if (registry_u32(e, "revision-id", &rev) == 0)
+			add_str(it, "sppci_revision-id", "Revision ID", 0,
+			    "0x%04x", rev);
+		add_str(it, "sppci_class-code", "Class Code", 0, "0x%06x", cls);
+		if (pci_location(e, buf, sizeof(buf)) == 0)
+			add_str(it, "sppci_slot_name", "Location", 0, "%s", buf);
+		if (driver_class(e, buf, sizeof(buf)) == 0)
+			add_str(it, "sppci_driver_installed", "Driver Installed",
+			    0, "%s", buf);
+		else
+			add_str(it, "sppci_driver_installed", "Driver Installed",
+			    0, "No");
+		datatype_add(dt, it);
+		IOObjectRelease(e);
+	}
+	IOObjectRelease(iter);
+}
+
+/* ---- SPUSBDataType ----------------------------------------------------- */
+
+/* The devices already listed: a class's matching finds its subclasses'
+ * entries too. */
+static uint64_t usb_seen[128];
+static int nusb_seen;
+
+static void
+usb_devices(struct datatype *dt, const char *cls)
+{
+	io_iterator_t iter;
+	io_registry_entry_t e;
+
+	if (IOServiceGetMatchingServices(kIOMasterPortDefault,
+	    IOServiceMatching(cls), &iter) != KERN_SUCCESS)
+		return;
+	while ((e = IOIteratorNext(iter)) != MACH_PORT_NULL) {
+		uint64_t entry = 0;
+		int seen = 0;
+
+		IORegistryEntryGetRegistryEntryID(e, &entry);
+		for (int i = 0; i < nusb_seen; i++)
+			seen |= usb_seen[i] == entry;
+		if (seen) {
+			IOObjectRelease(e);
+			continue;
+		}
+		if (nusb_seen < 128)
+			usb_seen[nusb_seen++] = entry;
+		static const char *speeds[] = { "Up to 1.5 Mb/s",
+		    "Up to 12 Mb/s", "Up to 480 Mb/s", "Up to 5 Gb/s",
+		    "Up to 10 Gb/s" };
+		uint32_t vendor = 0, product = 0, bcd, speed, location;
+		char name[128], maker[128], serial[128];
+		const char *vname;
+		struct item *it;
+
+		registry_u32(e, "idVendor", &vendor);
+		registry_u32(e, "idProduct", &product);
+		if (registry_string(e, "USB Product Name", name,
+		    sizeof(name)) != 0)
+			strlcpy(name, "USB Device", sizeof(name));
+		it = item_new(name, NULL);
+		add_str(it, "product_id", "Product ID", 0, "0x%04x", product);
+		vname = vendor_name(vendor);
+		if (registry_string(e, "USB Vendor Name", maker,
+		    sizeof(maker)) == 0)
+			add_str(it, "vendor_id", "Vendor ID", 0, "0x%04x  (%s)",
+			    vendor, maker);
+		else if (vname != NULL)
+			add_str(it, "vendor_id", "Vendor ID", 0, "0x%04x  (%s)",
+			    vendor, vname);
+		else
+			add_str(it, "vendor_id", "Vendor ID", 0, "0x%04x", vendor);
+		if (registry_u32(e, "bcdDevice", &bcd) == 0)
+			add_str(it, "bcd_device", "Version", 0, "%x.%02x",
+			    (bcd >> 8) & 0xff, bcd & 0xff);
+		if (registry_string(e, "USB Serial Number", serial,
+		    sizeof(serial)) == 0)
+			add_str(it, "serial_num", "Serial Number", 1, "%s",
+			    serial);
+		if (registry_u32(e, "Device Speed", &speed) == 0 && speed < 5)
+			add_str(it, "device_speed", "Speed", 0, "%s",
+			    speeds[speed]);
+		if (registry_string(e, "USB Vendor Name", maker,
+		    sizeof(maker)) == 0)
+			add_str(it, "manufacturer", "Manufacturer", 0, "%s",
+			    maker);
+		if (registry_u32(e, "locationID", &location) == 0)
+			add_str(it, "location_id", "Location ID", 0,
+			    "0x%08x", location);
+		datatype_add(dt, it);
+		IOObjectRelease(e);
+	}
+	IOObjectRelease(iter);
+}
+
+static void
+usb(struct datatype *dt)
+{
+	usb_devices(dt, "IOUSBDevice");
+	usb_devices(dt, "IOUSBHostDevice");
+}
+
+/* ---- SPDisplaysDataType ------------------------------------------------ */
+
+/* The display's name, from its EDID's name descriptor (tag 0xFC). */
+static int
+edid_name(const UInt8 *edid, CFIndex len, char *buf, size_t blen)
+{
+	for (int d = 0; d < 4; d++) {
+		const UInt8 *p = edid + 54 + 18 * d;
+		size_t n = 0;
+
+		if (54 + 18 * (d + 1) > len)
+			break;
+		if (p[0] != 0 || p[1] != 0 || p[3] != 0xFC)
+			continue;
+		for (int i = 5; i < 18 && p[i] != 0x0A && n + 1 < blen; i++)
+			buf[n++] = (char)p[i];
+		while (n > 0 && buf[n - 1] == ' ')
+			n--;
+		buf[n] = '\0';
+		return (n > 0 ? 0 : -1);
+	}
+	return (-1);
+}
+
+/* What the GPU's drivers say of it and of its display, anywhere below it:
+ * its family and memory, the display's EDID and its mode. */
+static void
+gpu_details(io_registry_entry_t gpu, struct item *it)
+{
+	io_iterator_t iter;
+	io_registry_entry_t e;
+	char family[64] = "", display[64] = "";
+	uint32_t vram = 0, width = 0, height = 0;
+	struct item *displays, *one;
+
+	if (IORegistryEntryCreateIterator(gpu, kIOServicePlane,
+	    kIORegistryIterateRecursively, &iter) != KERN_SUCCESS)
+		return;
+	while ((e = IOIteratorNext(iter)) != MACH_PORT_NULL) {
+		CFTypeRef edid;
+
+		if (family[0] == '\0')
+			registry_string(e, "MinkarGPUFamily", family,
+			    sizeof(family));
+		if (vram == 0)
+			registry_u32(e, "MinkarVRAMMegabytes", &vram);
+		if (width == 0) {
+			registry_u32(e, "MinkarFramebufferWidth", &width);
+			registry_u32(e, "MinkarFramebufferHeight", &height);
+		}
+		if (display[0] == '\0' &&
+		    ((edid = registry_property(e, "MinkarEDID")) != NULL ||
+		    (edid = registry_property(e, "IODisplayEDID")) != NULL)) {
+			if (CFGetTypeID(edid) == CFDataGetTypeID())
+				edid_name(CFDataGetBytePtr(edid),
+				    CFDataGetLength(edid), display,
+				    sizeof(display));
+			CFRelease(edid);
+		}
+		IOObjectRelease(e);
+	}
+	IOObjectRelease(iter);
+	if (family[0] != '\0')
+		add_str(it, "spdisplays_family", "GPU Family", 0, "%s", family);
+	if (vram >= 1024)
+		add_str(it, "spdisplays_vram", "VRAM (Total)", 0, "%u GB",
+		    vram / 1024);
+	else if (vram > 0)
+		add_str(it, "spdisplays_vram", "VRAM (Total)", 0, "%u MB", vram);
+	if (width == 0 && display[0] == '\0')
+		return;
+	displays = item_new("Displays", NULL);
+	one = item_new(display[0] ? display : "Display", NULL);
+	if (width > 0)
+		add_str(one, "_spdisplays_resolution", "Resolution", 0, "%u x %u",
+		    width, height);
+	add_str(one, "spdisplays_online", "Online", 0, "Yes");
+	add_sub(displays, "spdisplays_display", display[0] ? display : "Display",
+	    one);
+	add_sub(it, "spdisplays_ndrvs", "Displays", displays);
+}
+
+static void
+displays(struct datatype *dt)
+{
+	io_iterator_t iter;
+	io_registry_entry_t e;
+
+	if (IOServiceGetMatchingServices(kIOMasterPortDefault,
+	    IOServiceMatching("IOPCIDevice"), &iter) != KERN_SUCCESS)
+		return;
+	while ((e = IOIteratorNext(iter)) != MACH_PORT_NULL) {
+		uint32_t vendor = 0, device = 0, rev, cls = 0;
+		const char *vname;
+		char model[128];
+		struct item *it;
+
+		registry_u32(e, "class-code", &cls);
+		if ((cls & 0xff0000) != 0x030000) {
+			IOObjectRelease(e);
+			continue;
+		}
+		registry_u32(e, "vendor-id", &vendor);
+		registry_u32(e, "device-id", &device);
+		vname = vendor_name(vendor);
+		if (device_name(vendor, device) != NULL)
+			snprintf(model, sizeof(model), "%s", device_name(vendor,
+			    device));
+		else if (vname != NULL)
+			snprintf(model, sizeof(model), "%s 0x%04x", vname, device);
+		else
+			snprintf(model, sizeof(model), "Display Controller 0x%04x",
+			    device);
+		it = item_new(model, NULL);
+		add_str(it, "sppci_model", "Chipset Model", 0, "%s", model);
+		add_str(it, "sppci_device_type", "Type", 0, "GPU");
+		add_str(it, "sppci_bus", "Bus", 0, "PCIe");
+		add_id(it, "spdisplays_vendor", "Vendor", vendor, 1);
+		add_id(it, "spdisplays_device-id", "Device ID", device, 0);
+		if (registry_u32(e, "revision-id", &rev) == 0)
+			add_str(it, "spdisplays_revision-id", "Revision ID", 0,
+			    "0x%04x", rev);
+		gpu_details(e, it);
+		datatype_add(dt, it);
+		IOObjectRelease(e);
+	}
+	IOObjectRelease(iter);
+}
+
+/* ---- SPAudioDataType --------------------------------------------------- */
+
+/* A boolean property of the entry or of anything below it (the audio
+ * engine's HDAHeadphones). */
+static int
+registry_true_below(io_registry_entry_t e, const char *name)
+{
+	io_iterator_t iter;
+	io_registry_entry_t c;
+	CFTypeRef v;
+	int found = 0;
+
+	if ((v = registry_property(e, name)) != NULL) {
+		found = v == kCFBooleanTrue;
+		CFRelease(v);
+		return (found);
+	}
+	if (IORegistryEntryCreateIterator(e, kIOServicePlane,
+	    kIORegistryIterateRecursively, &iter) != KERN_SUCCESS)
+		return (0);
+	while (!found && (c = IOIteratorNext(iter)) != MACH_PORT_NULL) {
+		if ((v = registry_property(c, name)) != NULL) {
+			found = v == kCFBooleanTrue;
+			CFRelease(v);
+		}
+		IOObjectRelease(c);
+	}
+	IOObjectRelease(iter);
+	return (found);
+}
+
+static void
+audio(struct datatype *dt)
+{
+	io_iterator_t iter;
+	io_registry_entry_t e;
+
+	if (IOServiceGetMatchingServices(kIOMasterPortDefault,
+	    IOServiceMatching("IOAudioDevice"), &iter) != KERN_SUCCESS)
+		return;
+	while ((e = IOIteratorNext(iter)) != MACH_PORT_NULL) {
+		char name[128], maker[128];
+		uint32_t transport = 0;
+		struct item *it;
+
+		if (registry_string(e, "IOAudioDeviceName", name,
+		    sizeof(name)) != 0)
+			strlcpy(name, "Audio Device", sizeof(name));
+		it = item_new(name, NULL);
+		if (registry_string(e, "IOAudioDeviceManufacturerName", maker,
+		    sizeof(maker)) == 0)
+			add_str(it, "coreaudio_device_manufacturer", "Manufacturer",
+			    0, "%s", maker);
+		if (registry_u32(e, "IOAudioDeviceTransportType", &transport) == 0)
+			add_str(it, "coreaudio_device_transport", "Transport", 0,
+			    "%s", transport == 0x75736220 ? "USB" :
+			    transport == 0x68646d69 ? "HDMI" :
+			    transport == 0x64707274 ? "DisplayPort" : "Built-in");
+		add_str(it, "coreaudio_default_audio_output_device",
+		    "Output", 0, "%s",
+		    registry_true_below(e, "HDAHeadphones") ? "Headphones" :
+		    "Speakers");
+		datatype_add(dt, it);
+		IOObjectRelease(e);
+	}
+	IOObjectRelease(iter);
+}
+
 /* ---- The data types ------------------------------------------------------ */
 
 static const struct {
@@ -931,10 +1436,14 @@ static const struct {
 	const char	*title;
 	void		(*collect)(struct datatype *);
 } datatypes[] = {
+	{ "SPAudioDataType",	"Audio",	audio },
+	{ "SPDisplaysDataType",	"Graphics/Displays", displays },
 	{ "SPHardwareDataType",	"Hardware",	hardware },
 	{ "SPNetworkDataType",	"Network",	network },
+	{ "SPPCIDataType",	"PCI",		pci },
 	{ "SPSoftwareDataType",	"Software",	software },
 	{ "SPStorageDataType",	"Storage",	storage },
+	{ "SPUSBDataType",	"USB",		usb },
 };
 #define NDATATYPES	(sizeof(datatypes) / sizeof(datatypes[0]))
 
