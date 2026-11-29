@@ -1,0 +1,92 @@
+/* SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 The Minkar contributors
+   The labels of system_profiler's report in Spanish. The keys are its
+   English labels; a label not here is shown as it is. */
+
+/* Hardware */
+"Hardware Overview" = "Resumen del hardware";
+"Model Name" = "Nombre del modelo";
+"Model Identifier" = "Identificador del modelo";
+"Processor Name" = "Nombre del procesador";
+"Processor Speed" = "Velocidad del procesador";
+"Number of Processors" = "Número de procesadores";
+"Total Number of Cores" = "Número total de núcleos";
+"L2 Cache (per Core)" = "Caché L2 (por núcleo)";
+"L2 Cache" = "Caché L2";
+"L3 Cache" = "Caché L3";
+"Memory" = "Memoria";
+"System Firmware Version" = "Versión del firmware del sistema";
+"Serial Number (system)" = "Número de serie (sistema)";
+"Hardware UUID" = "UUID del hardware";
+
+/* Software */
+"System Software Overview" = "Resumen del software del sistema";
+"System Version" = "Versión del sistema";
+"Kernel Version" = "Versión del kernel";
+"Boot Volume" = "Volumen de arranque";
+"Boot Mode" = "Modo de arranque";
+"Computer Name" = "Nombre del equipo";
+"User Name" = "Nombre de usuario";
+"Secure Virtual Memory" = "Memoria virtual segura";
+"System Integrity Protection" = "Protección de la integridad del sistema";
+"Time since boot" = "Tiempo desde el arranque";
+
+/* Network */
+"Type" = "Tipo";
+"Hardware" = "Hardware";
+"BSD Device Name" = "Nombre de dispositivo BSD";
+"IPv4 Addresses" = "Direcciones IPv4";
+"Addresses" = "Direcciones";
+"Interface Name" = "Nombre de la interfaz";
+"Subnet Masks" = "Máscaras de subred";
+"MAC Address" = "Dirección MAC";
+"Media Subtype" = "Subtipo de medio";
+
+/* Storage */
+"Free" = "Disponible";
+"Capacity" = "Capacidad";
+"Mount Point" = "Punto de montaje";
+"File System" = "Sistema de archivos";
+"Writable" = "Grabable";
+"Ignore Ownership" = "Ignorar permisos";
+"BSD Name" = "Nombre BSD";
+"Volume UUID" = "UUID del volumen";
+"Physical Drive" = "Unidad física";
+"Device Name" = "Nombre del dispositivo";
+"Media Name" = "Nombre del medio";
+"Medium Type" = "Tipo de medio";
+"Protocol" = "Protocolo";
+"Internal" = "Interna";
+"Partition Map Type" = "Tipo de mapa de particiones";
+
+/* PCI */
+"Vendor ID" = "ID del fabricante";
+"Device ID" = "ID del dispositivo";
+"Subsystem Vendor ID" = "ID del fabricante del subsistema";
+"Subsystem ID" = "ID del subsistema";
+"Revision ID" = "ID de revisión";
+"Class Code" = "Código de clase";
+"Location" = "Ubicación";
+"Driver Installed" = "Driver instalado";
+
+/* USB */
+"Product ID" = "ID del producto";
+"Version" = "Versión";
+"Serial Number" = "Número de serie";
+"Speed" = "Velocidad";
+"Manufacturer" = "Fabricante";
+"Location ID" = "ID de ubicación";
+
+/* Graphics/Displays */
+"Chipset Model" = "Modelo del chipset";
+"Bus" = "Bus";
+"Vendor" = "Fabricante";
+"GPU Family" = "Familia de la GPU";
+"VRAM (Total)" = "VRAM (total)";
+"Displays" = "Pantallas";
+"Resolution" = "Resolución";
+"Online" = "Conectada";
+
+/* Audio */
+"Transport" = "Transporte";
+"Output" = "Salida";
