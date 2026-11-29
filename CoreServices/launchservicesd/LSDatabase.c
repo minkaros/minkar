@@ -15,7 +15,8 @@
  * A file's type comes from its extension, else from what it is (a
  * folder, text, an executable). The applications that open it are those
  * whose document types name that type or one it conforms to (the closer
- * the better), then by rank, then by folder.
+ * the better), then by rank, then the system's own before the others,
+ * then by folder.
  */
 
 #include <CoreFoundation/CoreFoundation.h>
@@ -646,6 +647,13 @@ typedef struct {
 	int distance, rank;
 } Candidate;
 
+/* /System/Applications and the folders after it. */
+static int
+systemFolder(unsigned folder)
+{
+	return folder < FOLDER_COUNT && strncmp(kFolders[folder], "/System/", 8) == 0;
+}
+
 static int
 better(const Candidate *a, const Candidate *b)
 {
@@ -653,6 +661,12 @@ better(const Candidate *a, const Candidate *b)
 		return a->distance < b->distance;
 	if (a->rank != b->rank)
 		return a->rank > b->rank;
+	/* As on the reference, the system's own applications keep their
+	 * documents at the same rank (an installed browser that also opens
+	 * images and PDFs does not take them from the viewers); the user's
+	 * choice (LSHandlers) comes before all of this. */
+	if (systemFolder(apps[a->app].folder) != systemFolder(apps[b->app].folder))
+		return systemFolder(apps[a->app].folder);
 	if (apps[a->app].folder != apps[b->app].folder)
 		return apps[a->app].folder < apps[b->app].folder;
 	return strcmp(apps[a->app].path, apps[b->app].path) < 0;
