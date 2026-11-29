@@ -151,7 +151,7 @@ estructuras se mantienen como en la plataforma de referencia.
 - [x] BC1 — La matriz generada, [Compatibility.es.md](Compatibility.es.md).
 - [ ] BC2 — Casos del cargador: chained fixups, `LC_BUILD_VERSION`, binarios universales, frameworks incrustados, firmas y hardened runtime, `SYSTEM_VERSION_COMPAT`; parcial.
 - [ ] BC3 — Auditoría de ABI a partir de las codificaciones de tipos de los binarios de las apps, sin las cabeceras del fabricante.
-- [ ] BC4 — El conjunto de apps 19 funciona (`works` en el gate BC): TextMate, Platypus, Sloth, Firefox, Thunderbird, Hex Fiend (KeepingYouAwake en 19.6.x).
+- [x] BC4 — El conjunto de apps 19 funciona (`works` en el gate BC): TextMate, Platypus, Sloth, Firefox, Thunderbird, Hex Fiend (KeepingYouAwake en 19.6.x); `28cdede29a`.
 - [ ] BC5… — Un grupo de apps designadas por cada subida de `ProductVersion`.
 
 ### Carril ARM — arm64
