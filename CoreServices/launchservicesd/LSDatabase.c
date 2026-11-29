@@ -67,6 +67,9 @@ static const char *const kFolders[] = {
 	"/System/Applications",
 	"/System/Applications/Utilities",
 	"/System/Library/CoreServices",
+	/* The system's utilities opened by their documents (Archive Manager),
+	 * as the reference keeps them. */
+	"/System/Library/CoreServices/Applications",
 };
 #define FOLDER_COUNT	(sizeof(kFolders) / sizeof(kFolders[0]))
 #define REGISTERED	FOLDER_COUNT	/* the folder order of one registered */
