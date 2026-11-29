@@ -331,8 +331,8 @@ Help menu), Characters (ICU).
   PCI, USB, graphics and audio added to `system_profiler`. `f4dde57a1e`; test `system-information`
 - [x] A9 — Calculator: basic, scientific and programmer modes, paper tape, keyboard
   entry, as the reference's. `bb7ec2a499`; test `calculator`
-- [ ] **A10 — Archive Manager.** Expand zip, tar, gzip and xz from Files and compress a
-  selection. Test: an archive made and expanded from Files.
+- [x] A10 — Archive Manager: zip, tar, gzip, bzip2 and xz expanded from Files beside
+  themselves, as the reference's; a selection compressed. `186517ebe2`; test `archive-manager`
 
 ### 5.3 Dependencies of the open apps
 
