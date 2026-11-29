@@ -8,6 +8,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#include <notify.h>
 #import <objc/runtime.h>
 #import <sys/param.h>
 #import <mach/mach.h>
@@ -2298,6 +2299,20 @@ typedef void (*endfunction_t)(id, SEL, id, NSInteger, void *);
 static NSData *quitState;
 static BOOL quitFromSession, quitApproved;
 
+/* A quit the session asked for (Log Out, Restart, Shut Down) cancelled by
+   the app (its delegate, or a document the user kept): loginwindow is
+   told at once, the app's pid in the notification's state, and stops
+   instead of waiting for it. */
+static void tellSessionQuitCancelled(void) {
+  int token;
+
+  if (notify_register_check("org.minkar.session.quit-cancelled", &token) != NOTIFY_STATUS_OK)
+    return;
+  notify_set_state(token, (uint64_t)getpid());
+  notify_post("org.minkar.session.quit-cancelled");
+  notify_cancel(token);
+}
+
 /* Quit's alternate is named for what it does: the other choice than the
    user's (the General pane's Close windows when quitting an app). */
 -(BOOL)validateMenuItem:(NSMenuItem *)item {
@@ -2356,10 +2371,22 @@ static BOOL quitFromSession, quitApproved;
   // callback method for terminate:
   if (didCloseAll)
     {
-      if ([_delegate respondsToSelector:@selector(applicationShouldTerminate:)])
-        [self replyToApplicationShouldTerminate: [_delegate applicationShouldTerminate:self] == NSTerminateNow];
+      if ([_delegate respondsToSelector:@selector(applicationShouldTerminate:)]) {
+        NSApplicationTerminateReply reply=[_delegate applicationShouldTerminate:self];
+
+        /* Later: the delegate answers with replyToApplicationShouldTerminate:
+           (after asking the user); not a no. */
+        if (reply!=NSTerminateLater)
+          [self replyToApplicationShouldTerminate:reply==NSTerminateNow];
+      }
       else
         [self replyToApplicationShouldTerminate:YES];
+    }
+  else if (quitFromSession)
+    {
+      /* A document the user kept open (Cancel in its Save sheet). */
+      quitFromSession=NO;
+      tellSessionQuitCancelled();
     }
 }
 
@@ -2367,6 +2394,8 @@ static BOOL quitFromSession, quitApproved;
 {
   if (terminate != YES)
     {
+      if (quitFromSession)
+        tellSessionQuitCancelled();
       quitFromSession=NO;
       return;
     }
