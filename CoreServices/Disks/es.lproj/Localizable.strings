@@ -1,0 +1,88 @@
+/* SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 The Minkar contributors
+   Disks' texts in Spanish. The keys are the English texts. */
+
+/* The app menu */
+"About %@" = "Acerca de %@";
+"Services" = "Servicios";
+"Hide %@" = "Ocultar %@";
+"Hide Others" = "Ocultar otros";
+"Show All" = "Mostrar todo";
+"Quit %@" = "Salir de %@";
+
+/* File */
+"File" = "Archivo";
+"New Blank Image…" = "Nueva imagen vacía…";
+"Open Disk Image…" = "Abrir imagen de disco…";
+"Mount" = "Montar";
+"Unmount" = "Desmontar";
+"Eject" = "Expulsar";
+"Close" = "Cerrar";
+
+/* Edit */
+"Edit" = "Edición";
+"Copy" = "Copiar";
+"First Aid…" = "Primeros auxilios…";
+"First Aid" = "Primeros auxilios";
+"Erase…" = "Borrar…";
+"Erase" = "Borrar";
+"Refresh" = "Actualizar";
+
+/* Window */
+"Window" = "Ventana";
+"Minimize" = "Minimizar";
+"Zoom" = "Zoom";
+"Bring All to Front" = "Traer todo al frente";
+
+/* Help */
+"Help" = "Ayuda";
+"%@ Help" = "Ayuda de %@";
+
+/* The window */
+"Disks" = "Discos";
+"Internal" = "Internos";
+"External" = "Externos";
+"Disk Images" = "Imágenes de disco";
+"Disk" = "Disco";
+"Volume" = "Volumen";
+"Mount Point:" = "Punto de montaje:";
+"Type:" = "Tipo:";
+"Capacity:" = "Capacidad:";
+"Available:" = "Disponible:";
+"Used:" = "Usado:";
+"Device:" = "Dispositivo:";
+"Connection:" = "Conexión:";
+"Writable:" = "Grabable:";
+"UUID:" = "UUID:";
+"Yes" = "Sí";
+"No" = "No";
+"Not mounted" = "Sin montar";
+"%@ used, %@ available" = "%@ usados, %@ disponibles";
+
+/* Erase */
+"Erase “%@”?" = "¿Borrar «%@»?";
+"Erasing it deletes everything on it. Enter a name and choose a format." = "Al borrarlo se elimina todo lo que contiene. Escribe un nombre y elige un formato.";
+"Name:" = "Nombre:";
+"Format:" = "Formato:";
+"Journaled HFS+" = "HFS+ con registro";
+"HFS+" = "HFS+";
+"Untitled" = "Sin título";
+
+/* Images */
+"Size:" = "Tamaño:";
+"Untitled.dmg" = "Sin título.dmg";
+
+/* Results */
+"OK" = "Aceptar";
+"Cancel" = "Cancelar";
+"Repair" = "Reparar";
+"“%@” appears to be OK." = "«%@» parece estar bien.";
+"“%@” has problems. Repair it?" = "«%@» tiene problemas. ¿Repararlo?";
+"The volume was repaired." = "Se reparó el volumen.";
+"The volume could not be repaired." = "No se pudo reparar el volumen.";
+"The disk could not be erased." = "No se pudo borrar el disco.";
+"The volume could not be mounted." = "No se pudo montar el volumen.";
+"The volume could not be unmounted." = "No se pudo desmontar el volumen.";
+"The disk could not be ejected." = "No se pudo expulsar el disco.";
+"The image could not be created." = "No se pudo crear la imagen.";
+"The image could not be opened." = "No se pudo abrir la imagen.";

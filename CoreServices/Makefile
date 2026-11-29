@@ -73,6 +73,8 @@ SUBDIR += ArchiveManager
 SUBDIR += Screenshot
 # Document Viewer (Atlas.md, A6b).
 SUBDIR += DocumentViewer
+# Disks (Atlas.md, A7).
+SUBDIR += Disks
 # Terminal (Atlas.md, A1), with libvterm built in.
 SUBDIR += Terminal
 # System Preferences and its panes (Phase 5, item 6).
