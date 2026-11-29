@@ -42,6 +42,8 @@
 #import "NSTask_posix.h"
 #import "NSFileHandle_posix.h"
 #import <Foundation/NSRaiseException.h>
+#import <Foundation/NSRunLoop.h>
+#import <CoreFoundation/CFRunLoop.h>
 #include <errno.h>
 #include <signal.h>
 #include <spawn.h>
@@ -71,6 +73,7 @@ static int descriptorOf(id handleOrPipe, BOOL reading) {
     }
     [_terminationHandler release];
     [_launchThread release];
+    [_launchRunLoop release];
     [super dealloc];
 }
 
@@ -194,6 +197,7 @@ static NSError *launchError(NSString *path, int error) {
     _processID = pid;
     _launched = YES;
     _launchThread = [[NSThread currentThread] retain];
+    _launchRunLoop = [[NSRunLoop currentRunLoop] retain];
 
     // The child has its own copies of the pipes' far ends.
     if ([standardInput isKindOfClass:[NSPipe class]])
@@ -239,15 +243,22 @@ static NSError *launchError(NSString *path, int error) {
         [self setTerminationHandler:nil];
     }
     // The notification is posted on the thread that launched the task: for
-    // the main thread, through dispatch's main queue (its run loop runs it).
+    // the main thread, through dispatch's main queue (its run loop runs it);
+    // for another, through its run loop (kept: performSelector:onThread:
+    // looked it up from here, and a dispatch worker's, its block done, was
+    // gone: Disks crashed so). A run loop not running (the worker's block
+    // is over) will not run it: the notification is posted here instead.
     NSThread *thread = _launchThread;
     if (thread == [NSThread mainThread]) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self _postTermination]; });
-    } else if (thread != nil && ![thread isFinished]) {
-        @try {
-            [self performSelector:@selector(_postTermination) onThread:thread withObject:nil waitUntilDone:NO];
-        } @catch (NSException *e) {
-            [self _postTermination];   // that thread has no run loop
+    } else if (_launchRunLoop != nil && ![thread isFinished]) {
+        CFStringRef running = CFRunLoopCopyCurrentMode([_launchRunLoop getCFRunLoop]);
+        if (running != NULL) {
+            CFRelease(running);
+            [_launchRunLoop performSelector:@selector(_postTermination) target:self argument:nil order:0
+                                     modes:[NSArray arrayWithObject:NSDefaultRunLoopMode]];
+        } else {
+            [self _postTermination];
         }
     } else {
         [self _postTermination];

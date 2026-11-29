@@ -44,6 +44,7 @@ void waitForTaskChildProcess(void);
     NSQualityOfService _qualityOfService;
     dispatch_source_t _exitSource;
     NSThread *_launchThread;
+    NSRunLoop *_launchRunLoop;  /* retained: a dispatch worker's goes with its block */
 }
 
 - (void)launch;
