@@ -48,6 +48,7 @@ SRCS = \
 	O2ImageSource_ICNS.m \
 	O2ImageSource_JPEG.m \
 	O2ImageSource_PNG.m \
+	O2ImageSource_WebP.m \
 	O2ImageSource_TIFF.m \
 	O2LZW.m \
 	O2Layer.m \
@@ -148,6 +149,7 @@ HEADERS = \
 	O2ImageSource_ICNS.h \
 	O2ImageSource_JPEG.h \
 	O2ImageSource_PNG.h \
+	O2ImageSource_WebP.h \
 	O2ImageSource_TIFF.h \
 	O2Layer.h \
 	O2MutablePath.h \

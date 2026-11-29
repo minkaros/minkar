@@ -134,7 +134,7 @@ CFTypeID CGImageSourceGetTypeID(void) {
 
 CFArrayRef CGImageSourceCopyTypeIdentifiers(void) {
    return (CFArrayRef)[[NSArray alloc] initWithObjects:@"public.png",@"public.jpeg",@"com.compuserve.gif",@"public.tiff",
-      @"com.microsoft.bmp",@"com.apple.icns",nil];
+      @"com.microsoft.bmp",@"com.apple.icns",@"org.webmproject.webp",nil];
 }
 
 CFDictionaryRef CGImageSourceCopyProperties(CGImageSourceRef self, CFDictionaryRef options) {
