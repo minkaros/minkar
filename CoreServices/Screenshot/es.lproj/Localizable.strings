@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 The Minkar contributors
+   Screenshot's texts in Spanish. The keys are the English texts. */
+
+"Quit %@" = "Salir de %@";
+"Entire Screen" = "Pantalla completa";
+"Window" = "Ventana";
+"Selected Portion" = "Área seleccionada";
+"Options" = "Opciones";
+"Save to" = "Guardar en";
+"Desktop" = "Escritorio";
+"Documents" = "Documentos";
+"Clipboard" = "Portapapeles";
+"Timer" = "Temporizador";
+"None" = "Ninguno";
+"5 Seconds" = "5 segundos";
+"10 Seconds" = "10 segundos";
+"Capture" = "Capturar";
+"Screenshot %@ at %@" = "Captura de pantalla %@ a las %@";

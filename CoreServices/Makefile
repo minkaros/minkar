@@ -69,6 +69,8 @@ SUBDIR += SystemInformation
 SUBDIR += ImageViewer
 # Archive Manager (Atlas.md, A10).
 SUBDIR += ArchiveManager
+# Screenshot (Atlas.md, A5).
+SUBDIR += Screenshot
 # Terminal (Atlas.md, A1), with libvterm built in.
 SUBDIR += Terminal
 # System Preferences and its panes (Phase 5, item 6).
