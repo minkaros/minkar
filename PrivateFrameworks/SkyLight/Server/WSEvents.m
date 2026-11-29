@@ -278,13 +278,32 @@ WSFrontConnection(void)
 	return frontConnection;
 }
 
+/* The app to bring forward when the front one goes, as on the reference:
+ * the owner of the front most window an app shows (an app's own levels,
+ * below the Dock's), else the desktop's (the file manager's icons), else
+ * the one activated last. The one activated last alone could be an app
+ * with no window and no menu bar, and the menu bar stayed empty. */
+static WSConnection *
+nextFrontAfter(WSConnection *gone)
+{
+	NSArray<WSWindow *> *windows = WSWindowStack();
+
+	for (WSWindow *w in windows)
+		if (w.owner != nil && w.owner != gone && w.level >= 0 && w.level < kSLSDockWindowLevel)
+			return w.owner;
+	for (WSWindow *w in windows)
+		if (w.owner != nil && w.owner != gone && w.level == kSLSDesktopIconWindowLevel)
+			return w.owner;
+	return activationOrder.firstObject;
+}
+
 void
 WSEventsConnectionDied(WSConnection *c)
 {
 	[activationOrder removeObject:c];
 	if (c != frontConnection)
 		return;
-	WSConnection *next = activationOrder.firstObject;
+	WSConnection *next = nextFrontAfter(c);
 	makeFront(next);
 	if (next != nil)
 		keyWindow = WSWindowFrontmostOf(next);
