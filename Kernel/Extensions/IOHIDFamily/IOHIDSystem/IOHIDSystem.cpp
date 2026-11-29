@@ -2608,6 +2608,27 @@ void IOHIDSystem::keyboardSpecialEventGated(
               /* processKEQ*/false);
         }
     }
+    /* Minkar: the keyboard's sound, brightness and media keys, as the
+       auxiliary control buttons the window server takes (the key type in
+       the first word's high half, then its state, NX_KEYDOWN or
+       NX_KEYUP, and whether it repeats); on the reference platform a part
+       of its HID event system posts them, which Minkar does not have. */
+    else if (flavor == NX_KEYTYPE_SOUND_UP || flavor == NX_KEYTYPE_SOUND_DOWN ||
+             flavor == NX_KEYTYPE_MUTE || flavor == NX_KEYTYPE_BRIGHTNESS_UP ||
+             flavor == NX_KEYTYPE_BRIGHTNESS_DOWN || flavor == NX_KEYTYPE_PLAY ||
+             flavor == NX_KEYTYPE_NEXT || flavor == NX_KEYTYPE_PREVIOUS ||
+             flavor == NX_KEYTYPE_FAST || flavor == NX_KEYTYPE_REWIND) {
+        outData.compound.subType = NX_SUBTYPE_AUX_CONTROL_BUTTONS;
+        outData.compound.misc.L[0] = (flavor << 16) | (eventType << 8) | (repeat ? 1 : 0);
+        outData.compound.misc.L[1] = -1;
+        postEvent(         NX_SYSDEFINED,
+            /* at */       &_cursorHelper.desktopLocation(),
+            /* atTime */   ts,
+            /* withData */ &outData,
+            /* sender */   sender,
+            /* extPID */   0,
+            /* processKEQ*/false);
+    }
 }
 
 /*
