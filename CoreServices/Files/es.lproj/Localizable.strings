@@ -199,6 +199,7 @@
 "Python script" = "script de Python";
 "Perl script" = "script de Perl";
 "Ruby script" = "script de Ruby";
+"PHP script" = "script de PHP";
 "JavaScript script" = "script de JavaScript";
 "log file" = "archivo de registro";
 "comma-separated values" = "valores separados por comas";
@@ -266,6 +267,7 @@
 "disc image" = "imagen de disco óptico";
 "7-Zip archive" = "archivo 7-Zip";
 "RAR archive" = "archivo RAR";
+"ACE archive" = "archivo ACE";
 "Windows icon image" = "imagen de icono de Windows";
 "TeX document" = "documento TeX";
 "DOC document" = "documento DOC";
@@ -277,3 +279,18 @@
 "OpenDocument text" = "texto OpenDocument";
 "OpenDocument spreadsheet" = "hoja de cálculo OpenDocument";
 "OpenDocument presentation" = "presentación OpenDocument";
+"PGP key" = "clave PGP";
+"PGP encrypted file" = "archivo cifrado con PGP";
+"RSS feed" = "canal RSS";
+"OpenDocument formula" = "fórmula OpenDocument";
+"cue sheet" = "hoja CUE";
+"Glade interface" = "interfaz de Glade";
+"XCF image" = "imagen XCF";
+"email message" = "mensaje de correo";
+"backup file" = "copia de seguridad";
+"BibTeX bibliography" = "bibliografía BibTeX";
+"SQL script" = "script SQL";
+"XHTML document" = "documento XHTML";
+"calendar" = "calendario";
+"Dia diagram" = "diagrama de Dia";
+"contact card" = "tarjeta de contacto";

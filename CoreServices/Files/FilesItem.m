@@ -116,8 +116,12 @@ static NSArray *typeOfExtension(NSString *extension)
         _name = [[fm displayNameAtPath:[url path]] copy];
     } else {
         NSArray *type = typeOfExtension([url pathExtension]);
+        NSString *extension = [[url pathExtension] lowercaseString];
         _kind = type[0];
         _icon = type[1];
+        /* README, ChangeLog, COPYING...: the system's icon for the name. */
+        if ([extension length] == 0 || [extension isEqualToString:@"txt"] || [extension isEqualToString:@"md"])
+            _icon = [[NSWorkspace sharedWorkspace] iconForFile:[url path]] ?: _icon;
     }
     return self;
 }

@@ -296,6 +296,30 @@ static NSImage *systemIcon(NSString *relative) {
    return [[[NSImage alloc] initWithContentsOfFile:path] autorelease];
 }
 
+static NSImage *mimeIcon(NSString *name);
+
+/* A file's icon by its name, whatever its extension: README.md, ChangeLog. */
+static NSString *namedFileIcon(NSString *name) {
+   NSString *stem=[[name stringByDeletingPathExtension] uppercaseString];
+   NSString *ext=[[name pathExtension] lowercaseString];
+
+   if([ext length]>0 && ![ext isEqualToString:@"txt"] && ![ext isEqualToString:@"md"])
+    return nil;
+   if([stem isEqualToString:@"README"] || [stem isEqualToString:@"READ ME"] || [stem isEqualToString:@"READ-ME"])
+    return @"text-x-readme";
+   if([stem isEqualToString:@"CHANGELOG"] || [stem isEqualToString:@"CHANGES"] || [stem isEqualToString:@"NEWS"])
+    return @"text-x-changelog";
+   if([stem isEqualToString:@"COPYING"] || [stem isEqualToString:@"LICENSE"] || [stem isEqualToString:@"LICENCE"])
+    return @"text-x-copying";
+   if([stem isEqualToString:@"AUTHORS"] || [stem isEqualToString:@"CREDITS"] || [stem isEqualToString:@"CONTRIBUTORS"])
+    return @"text-x-authors";
+   if([stem isEqualToString:@"INSTALL"])
+    return @"text-x-install";
+   if([stem isEqualToString:@"MAKEFILE"] || [stem isEqualToString:@"GNUMAKEFILE"])
+    return @"text-x-makefile";
+   return nil;
+}
+
 /* An app's own icon; the startup disk's for "/"; a folder's; a file's
    for its type (never nil, as on the reference platform). */
 -(NSImage *)iconForFile:(NSString *)path {
@@ -314,6 +338,14 @@ static NSImage *systemIcon(NSString *relative) {
       NSImage *icon=[NSImage imageNamed:@"NSFolder"];
       if(icon!=nil)
          return icon;
+   }
+   /* Files known by their names (README, ChangeLog, COPYING...), as the
+      theme draws them. */
+   NSString *icon=namedFileIcon([path lastPathComponent]);
+   if(icon!=nil){
+    NSImage *image=mimeIcon(icon);
+    if(image!=nil)
+     return image;
    }
    return [self iconForFileType:[path pathExtension]];
 }
@@ -375,7 +407,7 @@ static NSImage *mimeIcon(NSString *name) {
       { "com.apple.property-list", "application-xml" },
       { "public.html", "text-html" },
       { "public.script", "text-x-script" },
-      { "public.source-code", "text-x-script" },
+      { "public.source-code", "text-x-source" },
       { "public.plain-text", "text-plain" },
       { "public.text", "text-x-generic" },
       { "public.unix-executable", "application-x-executable" },
@@ -402,7 +434,12 @@ static NSImage *mimeIcon(NSString *name) {
       if((icon=mimeIcon([NSString stringWithUTF8String:kinds[i][1]]))!=nil)
        return icon;
    }
-   icon=mimeIcon(@"text-x-generic");
+   /* A type the system does not know: the theme's "unknown"; a file with
+      no extension, a plain document. */
+   if((uti==nil && [type length]>0) || [uti hasPrefix:@"dyn."])
+    icon=mimeIcon(@"unknown");
+   if(icon==nil)
+    icon=mimeIcon(@"text-x-generic");
    return icon!=nil ? icon : [NSImage imageNamed:@"NSApplicationIcon"];
 }
 

@@ -198,3 +198,27 @@ mimetypes application-gzip Faenza/mimetypes/scalable/application-x-gzip.svg
 mimetypes application-x-tar Faenza/mimetypes/scalable/application-x-tar.svg
 mimetypes application-x-7z-compressed Faenza/mimetypes/scalable/application-x-7zip.svg
 mimetypes application-x-rar Faenza/mimetypes/scalable/application-x-rar.svg
+mimetypes audio-x-ms-wma Faenza/mimetypes/scalable/audio-x-ms-wma.svg
+mimetypes application-x-ace-compressed Faenza/mimetypes/scalable/application-x-ace.svg
+# More file types (29 Nov 2026), and named files (README, ChangeLog...).
+mimetypes application-pgp-keys Faenza/mimetypes/scalable/application-pgp-keys.svg
+mimetypes application-pgp-encrypted Faenza/mimetypes/scalable/encrypted.svg
+mimetypes application-rss+xml Faenza/mimetypes/scalable/application-rss+xml.svg
+mimetypes application-vnd.oasis.opendocument.formula Faenza/mimetypes/scalable/application-vnd.oasis.opendocument.formula.svg
+mimetypes application-x-cue Faenza/mimetypes/scalable/application-x-cue.svg
+mimetypes application-x-glade Faenza/mimetypes/scalable/application-x-glade.svg
+mimetypes audio-x-mpegurl Faenza/mimetypes/scalable/audio-x-mp3-playlist.svg
+mimetypes image-x-xcf Faenza/mimetypes/scalable/image-x-xcf.svg
+mimetypes message-rfc822 Faenza/mimetypes/scalable/message.svg
+mimetypes application-x-backup Faenza/mimetypes/scalable/text-x-bak.svg
+mimetypes text-x-bibtex Faenza/mimetypes/scalable/text-x-bibtex.svg
+mimetypes application-sql Faenza/mimetypes/scalable/text-x-sql.svg
+mimetypes application-xhtml+xml Faenza/mimetypes/scalable/text-xhtml+xml.svg
+mimetypes text-calendar Faenza/mimetypes/scalable/vcalendar.svg
+mimetypes application-x-dia-diagram Faenza/mimetypes/scalable/x-dia-diagram.svg
+mimetypes text-vcard Faenza/mimetypes/scalable/x-office-address-book.svg
+mimetypes text-x-source Faenza/mimetypes/scalable/text-x-source.svg
+mimetypes text-x-copying Faenza/mimetypes/scalable/text-x-copying.svg
+mimetypes text-x-authors Faenza/mimetypes/scalable/authors.svg
+mimetypes text-x-install Faenza/mimetypes/scalable/text-x-install.svg
+prefs dock Faenza/apps/scalable/awn-settings.svg
