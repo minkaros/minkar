@@ -758,9 +758,30 @@ static void daOperationDone(DADiskRef disk,DADissenterRef dissenter,void *contex
    NSInvalidAbstractInvocation();
 }
 
+/* A directory shown as one file: its type a package (an app, a bundle,
+   an installer package, rich text with pictures...), as LaunchServices
+   knows them, or one of the extensions packages have. It raised. */
 -(BOOL)isFilePackageAtPath:(NSString *)path {
-   NSInvalidAbstractInvocation();
-   return 0;
+   static NSSet *packages;
+   BOOL isDirectory=NO;
+   NSString *extension=[[path pathExtension] lowercaseString];
+
+   if(packages==nil)
+    packages=[[NSSet alloc] initWithObjects:@"app",@"bundle",@"plugin",@"kext",@"pkg",@"mpkg",@"rtfd",
+                 @"component",@"qlgenerator",@"saver",@"prefpane",@"xpc",@"appex",@"systemextension",
+                 @"wdgt",@"mdimporter",@"xcodeproj",@"xcworkspace",@"playground",@"photoslibrary",
+                 @"menu",@"colorpicker",@"service",@"dsym",nil];
+   if(path==nil || ![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory] || !isDirectory)
+    return NO;
+   if([extension length]==0)
+    return NO;
+   if([packages containsObject:extension])
+    return YES;
+   CFStringRef uti=UTTypeCreatePreferredIdentifierForTag(kUTTagClassFilenameExtension,(CFStringRef)extension,kUTTypeDirectory);
+   BOOL package=(uti!=NULL && UTTypeConformsTo(uti,CFSTR("com.apple.package")));
+   if(uti!=NULL)
+    CFRelease(uti);
+   return package;
 }
 
 -(NSString *)absolutePathForAppBundleWithIdentifier:(NSString *)identifier {

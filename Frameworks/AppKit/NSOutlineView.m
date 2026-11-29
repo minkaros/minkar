@@ -120,7 +120,10 @@ static NSString *columnValueKeyPath(NSTableColumn *column) {
     NSString *keyPath = columnValueKeyPath(column);
     id object = [item respondsToSelector:@selector(representedObject)] ? [item representedObject] : item;
 
-    return keyPath != nil ? [object valueForKeyPath:keyPath] : nil;
+    /* A column with no value binding (a view-based outline's: its cell
+       views bind objectValue.name...): the node's object itself, as on
+       the reference. */
+    return keyPath != nil ? [object valueForKeyPath:keyPath] : object;
 }
 
 - (void)outlineView:(NSOutlineView *)outline setObjectValue:(id)value forTableColumn:(NSTableColumn *)column byItem:(id)item {

@@ -258,6 +258,17 @@ static void setTreeDefaults(NSTreeController *self_, BOOL *avoids, BOOL *selects
     [self _setSelectionIndexPathsQuietly:[self _validPaths:_selectionIndexPaths]];
 }
 
+/* The contentArray binding (an app's tree of items, kept in a property of
+   its controller): set and read through KVC, as the array controller's
+   is. Without them the tree stayed empty (Sloth's list of open files). */
+- (void)_setContentArray:(id)value {
+    [self setContent:value];
+}
+
+- (id)_contentArray {
+    return [self content];
+}
+
 - (void)setContent:(id)content {
     [self willChangeValueForKey:@"arrangedObjects"];
     [super setContent:content != nil ? content : [NSMutableArray array]];
