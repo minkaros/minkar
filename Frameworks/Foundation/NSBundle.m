@@ -533,6 +533,19 @@ static NSString *baseLanguage(NSString *name) {
     if(localized!=nil && localized!=missing && ![localized isEqualToString:missing])
      [result setObject:localized forKey:key];
    }
+   /* And the keys InfoPlist.strings alone has (an app's copyright, kept
+      there rather than in Info.plist), as on the reference. */
+   [self localizedStringForKey:@"" value:missing table:@"InfoPlist"];
+   NSDictionary *table;
+   @synchronized(self){
+    table=[[[_localizedTables objectForKey:@"InfoPlist"] retain] autorelease];
+   }
+   for(NSString *key in table){
+    id value=[table objectForKey:key];
+
+    if([key isKindOfClass:[NSString class]] && [value isKindOfClass:[NSString class]] && [result objectForKey:key]==nil)
+     [result setObject:value forKey:key];
+   }
    @synchronized(self){
     if(_localizedTables==nil)
      _localizedTables=[[NSMutableDictionary alloc] init];
@@ -999,7 +1012,22 @@ static NSString *baseLanguage(NSString *name) {
         contents=[[[NSString alloc] initWithData:data encoding:NSMacOSRomanStringEncoding] autorelease];
       }
      }
-     if(path!=nil)
+     /* A strings file may also be a property list (XML or binary), as
+        the reference platform reads it: TextMate's InfoPlist.strings. */
+     if(path!=nil){
+      NSData *data=[NSData dataWithContentsOfFile:path];
+      NSString *start=[contents length]>0?[[contents substringToIndex:MIN([contents length],(NSUInteger)64)] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]:nil;
+
+      if(data!=nil && ([data length]>=6 && memcmp([data bytes],"bplist",6)==0)){
+       id plist=[NSPropertyListSerialization propertyListWithData:data options:NSPropertyListImmutable format:NULL error:NULL];
+       dictionary=[plist isKindOfClass:[NSDictionary class]]?plist:nil;
+      }
+      else if([start hasPrefix:@"<?xml"] || [start hasPrefix:@"<!DOCTYPE plist"] || [start hasPrefix:@"<plist"]){
+       id plist=[NSPropertyListSerialization propertyListWithData:[contents dataUsingEncoding:NSUTF8StringEncoding] options:NSPropertyListImmutable format:NULL error:NULL];
+       dictionary=[plist isKindOfClass:[NSDictionary class]]?plist:nil;
+      }
+     }
+     if(path!=nil && dictionary==nil)
       if(contents!=nil){
        NS_DURING
         dictionary=[contents propertyListFromStringsFileFormat];
