@@ -61,6 +61,8 @@ SUBDIR += TextEditor
 SUBDIR += SystemMonitor
 # Logs (Atlas.md, A4).
 SUBDIR += Logs
+# Calculator (Atlas.md, A9).
+SUBDIR += Calculator
 # Terminal (Atlas.md, A1), with libvterm built in.
 SUBDIR += Terminal
 # System Preferences and its panes (Phase 5, item 6).

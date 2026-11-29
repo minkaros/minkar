@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 The Minkar contributors
+   Calculator's texts in Spanish. The keys are the English texts. */
+
+/* The app menu */
+"About %@" = "Acerca de %@";
+"Services" = "Servicios";
+"Hide %@" = "Ocultar %@";
+"Hide Others" = "Ocultar otros";
+"Show All" = "Mostrar todo";
+"Quit %@" = "Salir de %@";
+
+/* File */
+"File" = "Archivo";
+"Close" = "Cerrar";
+"Save Tape As…" = "Guardar cinta como…";
+"Page Setup…" = "Ajustar página…";
+"Print Tape…" = "Imprimir cinta…";
+
+/* Edit */
+"Edit" = "Edición";
+"Copy" = "Copiar";
+"Paste" = "Pegar";
+"Select All" = "Seleccionar todo";
+
+/* View */
+"View" = "Visualización";
+"Basic" = "Básica";
+"Scientific" = "Científica";
+"Programmer" = "Programador";
+"Show Thousands Separators" = "Mostrar separadores de miles";
+
+/* Window */
+"Window" = "Ventana";
+"Minimize" = "Minimizar";
+"Zoom" = "Zoom";
+"Show Paper Tape" = "Mostrar cinta de papel";
+"Hide Paper Tape" = "Ocultar cinta de papel";
+"Bring All to Front" = "Traer todo al frente";
+
+/* Help */
+"Help" = "Ayuda";
+"%@ Help" = "Ayuda de %@";
+
+/* The calculator */
+"Calculator" = "Calculadora";
+"Error" = "Error";
+"Show Binary" = "Mostrar binario";
+"Hide Binary" = "Ocultar binario";
+
+/* The paper tape */
+"Paper Tape" = "Cinta de papel";
+"Paper Tape.txt" = "Cinta de papel.txt";
+"Clear" = "Borrar";
