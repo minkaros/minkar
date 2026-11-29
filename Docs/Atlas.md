@@ -325,8 +325,8 @@ Help menu), Characters (ICU).
   to it); zoom, turns, the folder's images, slideshow, export. `7ee5ab3e38`; test `image-viewer`
 - [x] A6b — Document Viewer: PDF through PDFKit; pages, zoom, search, selection and
   copy. `28bf2e6235`; test `document-viewer`
-- [ ] **A7 — Disks.** Volumes and partitions, mount and eject, erase (HFS+, FAT, exFAT),
-  check, disk images. Test: an image created, erased, mounted and ejected from the app.
+- [x] A7 — Disks: volumes and partitions, mount and eject, erase (HFS+, FAT, exFAT),
+  First Aid, disk images, as the reference's. `fde8aca638`; test `disks`
 - [x] A8 — System Information: `system_profiler`'s report, browsable, as the reference's;
   PCI, USB, graphics and audio added to `system_profiler`. `f4dde57a1e`; test `system-information`
 - [x] A9 — Calculator: basic, scientific and programmer modes, paper tape, keyboard
