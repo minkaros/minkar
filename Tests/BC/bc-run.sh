@@ -260,6 +260,15 @@ cleanup() {
 	[ -n "${policy:-}" ] && rm -f "$policy"
 	[ -n "$pid" ] && kill "$pid" 2>/dev/null
 	[ -n "$pid" ] && sleep 2 && kill -9 "$pid" 2>/dev/null
+	# What the app made in the user's Library while it ran (profiles,
+	# caches: Firefox's and Thunderbird's are large), so the apps after
+	# it have the disk this one had.
+	if [ -n "${library:-}" ] && [ -f "$work/library.before" ]; then
+		find "$library" -mindepth 1 -maxdepth 2 2>/dev/null | sort > "$work/library.after"
+		comm -13 "$work/library.before" "$work/library.after" | while read -r made; do
+			rm -rf "$made"
+		done
+	fi
 	[ -d "$work/mnt" ] && hdiutil detach -force "$work/mnt" > /dev/null 2>&1
 	rm -rf "$app" "$work" "$archive"
 }
@@ -359,6 +368,8 @@ Firefox.app|Thunderbird.app)
 	;;
 esac
 
+library=$(eval echo "~${user:-root}")/Library
+find "$library" -mindepth 1 -maxdepth 2 2>/dev/null | sort > "$work/library.before"
 launch "$work/out.txt"
 
 window=no menus=no
