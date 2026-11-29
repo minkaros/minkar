@@ -2076,6 +2076,24 @@ static NSUInteger selectionNoteDeferred;
     }
 }
 
+/* The up and down arrows move the selection, Shift extending it, as on
+   the reference platform (System Information's sidebar, any app's list);
+   other keys go up the responder chain as before. */
+-(void)keyDown:(NSEvent *)event {
+    NSString *chars=[event charactersIgnoringModifiers];
+    unichar c=[chars length]>0?[chars characterAtIndex:0]:0;
+    NSUInteger flags=[event modifierFlags];
+
+    if((flags&(NSCommandKeyMask|NSControlKeyMask|NSAlternateKeyMask))==0 &&
+       (c==NSUpArrowFunctionKey || c==NSDownArrowFunctionKey)) {
+        BOOL extend=(flags&NSShiftKeyMask)!=0 && [self allowsMultipleSelection];
+
+        [self _moveUp:c==NSUpArrowFunctionKey extend:extend];
+        return;
+    }
+    [super keyDown:event];
+}
+
 -(void)moveUp:sender {
    [self _moveUp:YES extend:NO];
 }
