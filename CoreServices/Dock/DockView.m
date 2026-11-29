@@ -49,6 +49,24 @@ static NSColor *DockLabelEdge(void)
     return [NSColor colorWithGenericGamma22White:1 alpha:0.28];
 }
 
+/* The menus' titles in the name's font (13 points, white; dimmed when
+   disabled), their submenus' too. */
+static void DockMenuInLabelFont(NSMenu *menu)
+{
+    NSFont *font = [NSFont systemFontOfSize:13];
+
+    for (NSMenuItem *item in [menu itemArray]) {
+        if ([item isSeparatorItem] || [item view] != nil)
+            continue;
+        NSColor *color = [item isEnabled] || [item hasSubmenu] ? [NSColor whiteColor]
+                       : [NSColor colorWithGenericGamma22White:1 alpha:0.4];
+        [item setAttributedTitle:[[NSAttributedString alloc] initWithString:[item title]
+            attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: color }]];
+        if ([item hasSubmenu])
+            DockMenuInLabelFont([item submenu]);
+    }
+}
+
 static const CGFloat kEdgeGap = 4;          /* between the bar and the edge */
 static const NSTimeInterval kLongPress = 0.6;
 static const CGFloat kDragThreshold = 4;
@@ -1373,6 +1391,7 @@ static BOOL AllApplications(NSArray<NSURL *> *urls)
     /* And the name's colors (the maintainer's choice, 28 Nov 2026). */
     if ([menu respondsToSelector:@selector(_setBackgroundColor:frameColor:)])
         [menu _setBackgroundColor:DockLabelFill() frameColor:DockLabelEdge()];
+    DockMenuInLabelFont(menu);
     if ([self orientation] == DockOrientationBottom && index < [self.model.tiles count] &&
         [menu respondsToSelector:@selector(_popUpAsCalloutPointingTo:event:)]) {
         NSRect icon = [self rectForTileAtIndex:index];
