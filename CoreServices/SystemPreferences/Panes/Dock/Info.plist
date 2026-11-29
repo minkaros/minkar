@@ -19,7 +19,7 @@
 	<key>NSPrefPaneIconLabel</key>
 	<string>Dock</string>
 	<key>MinkarPrefPaneSystemIcon</key>
-	<string>prefs/preferences-system-windows</string>
+	<string>prefs/dock</string>
 	<key>MinkarPrefPaneIconColor</key>
 	<string>0.25 0.25 0.30</string>
 	<key>NSPrincipalClass</key>
