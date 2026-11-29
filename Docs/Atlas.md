@@ -329,8 +329,8 @@ Help menu), Characters (ICU).
   check, disk images. Test: an image created, erased, mounted and ejected from the app.
 - [ ] **A8 — System Information.** The `system_profiler` report, browsable. Test: the
   hardware overview matches `system_profiler`.
-- [ ] **A9 — Calculator.** Basic, scientific and programmer modes, paper tape, keyboard
-  entry. Test: calculations through QMP keys.
+- [x] A9 — Calculator: basic, scientific and programmer modes, paper tape, keyboard
+  entry, as the reference's. `bb7ec2a499`; test `calculator`
 - [ ] **A10 — Archive Manager.** Expand zip, tar, gzip and xz from Files and compress a
   selection. Test: an archive made and expanded from Files.
 
