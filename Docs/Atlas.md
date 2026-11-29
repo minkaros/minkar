@@ -321,8 +321,8 @@ Help menu), Characters (ICU).
 - [ ] **A5 — Screenshot.** Whole screen, window and selection; Command-Shift-3 and
   Command-Shift-4 through the symbolic hotkey table; files on the desktop named by date;
   the pasteboard. Test: the shortcut makes a PNG that matches `screendump`.
-- [ ] **A6a — Image Viewer.** PNG, JPEG, TIFF, GIF and WebP through ImageIO. Test: each
-  format matches a reference image.
+- [x] A6a — Image Viewer: PNG, JPEG, TIFF, GIF, BMP and WebP through ImageIO (WebP added
+  to it); zoom, turns, the folder's images, slideshow, export. `7ee5ab3e38`; test `image-viewer`
 - [ ] **A6b — Document Viewer.** PDF through PDFKit: pages, zoom, search, selection and
   copy. Tests: a page against a reference image; a word found.
 - [ ] **A7 — Disks.** Volumes and partitions, mount and eject, erase (HFS+, FAT, exFAT),
