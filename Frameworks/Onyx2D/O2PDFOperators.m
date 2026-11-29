@@ -323,8 +323,33 @@ void O2PDF_render_Do(O2PDFScanner *scanner,void *info) {
     operatorTable=[O2PDFOperatorTable renderingOperatorTable];
     doScanner=[[[O2PDFScanner alloc] initWithContentStream:contentStream operatorTable:operatorTable info:info] autorelease];
 
-if(doIt)
+   /* Minkar: as PDF 1.7, 8.10.1: the form painted inside its own state
+      (what it changes does not reach the page), its Matrix concatenated
+      and its BBox the clip. */
+   if(doIt){
+    O2PDFArray *matrix,*bbox;
+    O2PDFReal   m[6],b[4];
+
+    O2ContextSaveGState(context);
+    if([dictionary getArrayForKey:"Matrix" value:&matrix] && [matrix count]==6){
+     BOOL ok=YES;
+
+     for(int i=0;i<6;i++)
+      ok=ok && [matrix getNumberAtIndex:i value:&m[i]];
+     if(ok)
+      O2ContextConcatCTM(context,O2AffineTransformMake(m[0],m[1],m[2],m[3],m[4],m[5]));
+    }
+    if([dictionary getArrayForKey:"BBox" value:&bbox] && [bbox count]==4){
+     BOOL ok=YES;
+
+     for(int i=0;i<4;i++)
+      ok=ok && [bbox getNumberAtIndex:i value:&b[i]];
+     if(ok)
+      O2ContextClipToRect(context,O2RectMake(MIN(b[0],b[2]),MIN(b[1],b[3]),fabs(b[2]-b[0]),fabs(b[3]-b[1])));
+    }
     [doScanner scan];
+    O2ContextRestoreGState(context);
+   }
    }
    else if(strcmp(subtype,"Image")==0){
     O2Image *image=[O2Image imageWithPDFObject:stream];
