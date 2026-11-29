@@ -224,12 +224,19 @@ action_Thunderbird() {
 
 action_Sloth() {
 	# Its list: a row selected and copied gives an open file's path.
-	printf '' | as_user pbcopy > /dev/null 2>&1
 	"$keys" esc; sleep 1	# the updater's first question, if it asks
-	"$keys" tab down; sleep 0.5
-	"$keys" cmd+c; sleep 1
-	got=$(as_user pbpaste 2>/dev/null | head -1)
-	[ -n "$got" ] || { echo "its list has no rows to select and copy"; return 1; }
+	# Along the window's key views (Tab) to the list, its first row chosen
+	# (Down) and copied; Escape closes a pop-up Down may have opened.
+	got=
+	for n in $(seq 20); do
+		printf '' | as_user pbcopy > /dev/null 2>&1
+		"$keys" tab down; sleep 0.3
+		"$keys" cmd+c; sleep 0.5
+		got=$(as_user pbpaste 2>/dev/null | head -1)
+		[ -n "$got" ] && break
+		"$keys" esc
+	done
+	[ -n "$got" ] || { echo "its list has no rows to choose and copy"; return 1; }
 	echo "its list of open files has rows ($got)"
 }
 
