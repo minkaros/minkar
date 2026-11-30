@@ -29,11 +29,11 @@ Last reviewed: 2026-11-27. Spanish: [README.es.md](README.es.md).
 
 **Next**
 
-- R1, the toolchain to its own repository; KX1, Darwin 25 to gate M2 in a branch
+- KX1, Darwin 25 to gate M2 on the darwin25 branch; R1, the toolchain as its own repository, is done
 - 19.6.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2
 - After 19.6.x: Darwin 25, arm64 in QEMU, SwiftUI
 
-_Updated 2026-11-29, devel `8de197835c`_
+_Updated 2026-11-30, devel `5cfe359f5b`_
 <!-- progress:readme:end -->
 
 Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how far:

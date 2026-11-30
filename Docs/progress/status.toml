@@ -32,8 +32,8 @@
 # commit that closes a milestone updates this file and runs
 # "bmake progress" (Docs/CONTRIBUTING.md).
 
-updated = "2026-11-29"
-commit  = "8de197835c"
+updated = "2026-11-30"
+commit  = "5cfe359f5b"
 
 deps = [["ws", 555, "dock"], ["fw", 490, "files"], ["fw", 590, "webkit"]]
 
@@ -279,9 +279,9 @@ id = "r"
 name = "Lane R"
 color = "brown"
 doc = "ROADMAP.md#lane-r--structure"
-# The project's structure (D8, Structure.md): the inventory now; the
-# toolchain (R1) right after 19.6.0, before KX1; nothing of R1–R4 before.
-stations = [["R0 inventory", 915, "done"], ["R1 toolchain", 990, "current"], ["R2 BSD", 1050, "todo"],
+# The project's structure (D8, Structure.md): the inventory, then the
+# toolchain as its own repository (R1, done 30 Nov 2026, before KX1).
+stations = [["R0 inventory", 915, "done"], ["R1 toolchain", 990, "done"], ["R2 BSD", 1050, "todo"],
   ["R3 layers", 1100, "todo"], ["R4 apps", 1150, "todo"]]
 
 # The README's status (README.md and README.es.md, between their
@@ -303,7 +303,7 @@ progress = [
   "GPU drivers: the display on PC 1's RDNA2 (R2b), then its rings and Vulkan (R3–R4)",
 ]
 next = [
-  "R1, the toolchain to its own repository; KX1, Darwin 25 to gate M2 in a branch",
+  "KX1, Darwin 25 to gate M2 on the darwin25 branch; R1, the toolchain as its own repository, is done",
   "19.6.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2",
   "After 19.6.x: Darwin 25, arm64 in QEMU, SwiftUI",
 ]
@@ -322,7 +322,7 @@ progress_es = [
   "Drivers de GPU: la pantalla de la RDNA2 del PC 1 (R2b), después sus anillos y Vulkan (R3–R4)",
 ]
 next_es = [
-  "R1, el toolchain a su propio repositorio; KX1, Darwin 25 hasta el gate M2 en una rama",
+  "KX1, Darwin 25 hasta el gate M2 en la rama darwin25; R1, el toolchain como repositorio propio, está hecho",
   "19.6.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2",
   "Después de 19.6.x: Darwin 25, arm64 en QEMU, SwiftUI",
 ]

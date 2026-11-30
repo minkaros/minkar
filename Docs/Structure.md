@@ -2,7 +2,8 @@
 
 Status: **accepted**, 2026-11-21 (the maintainer's answers, section 8). The decision is
 the maintainer's (2026-11-20); this document says how each step is done, with the numbers
-of the inventory made the same day (step R0, done). Nothing has moved yet.
+of the inventory made the same day (step R0, done). R1, the toolchain, is done
+(30 Nov 2026; section 3, "How it was done"); R2 to R4 have not started.
 
 ## 1. The decision
 
@@ -22,9 +23,9 @@ image.
 | R3 | The CI publishes each built layer (toolchain, kernel and kexts, base sysroot), so a change builds only its own layer | During 19.6.x, after R1 | It needs the toolchain to be an artifact already |
 | R4 | Atlas's apps (Terminal, Text Editor, System Monitor, Logs, and A5–A10 as they come) to their own repository, built against the published `Minkar.sdk` | After 19.6.0, once the SDK is published | It needs a published, stable SDK |
 
-**Before 19.6.0 ships, nothing of R1–R4 is done.** Meanwhile arm64 in the CI (ARM0) uses
-the clang of the swift.org release the build already downloads, with the header overlay
-made from `Kernel/xnu`; AArch64 in the tree's own LLVM comes with R1.
+**Before 19.6.0 ships, nothing of R1–R4 is done.** Until R1, arm64 in the CI (ARM0) used
+the clang of the swift.org release the build already downloaded, with the header overlay
+made from `Kernel/xnu`; since R1 it uses the tree's own clang, whose LLVM has AArch64.
 
 **Rules:**
 
@@ -106,6 +107,35 @@ point the build back at it.
 
 **What validates it:** the full build from the artifact, `bmake layers-check`, gates M2
 and M3, gate BC, the batch tests with `LOTE_SCOPE=base`, and `manifest.sh check`.
+
+### How it was done
+
+Done on 30 Nov 2026. What changed from the plan above, decided by the maintainer when R1
+started (2026-11-30):
+
+- **Where the artifact is built:** on the build host, not by the new repository's CI;
+  it is checked with `tools/manifest.sh check` before it is published. The repository's
+  CI may later build it again and compare the SHA-256.
+- **Two archives per release, not one.** The tree builds more than the toolchain from
+  the toolchain's sources: the system's own runtimes (compiler-rt, libc++, libunwind,
+  Swift's standard library, the image's LLVM tools) and a few host tools (cctools'
+  libmacho and libstuff for kxld and kextsymboltool, lzvndecode, the headers in
+  `include/`). So each release publishes the toolchain built (with the part of its host
+  build of LLVM that Swift's standard library is built against: its cmake packages,
+  headers, static libraries and tblgen, about 400 MB, their paths put back when
+  unpacked) and its sources at the tag. `tools/toolchain/MANIFEST.bin` and
+  `MANIFEST.src` pin both; every path to the sources goes through `TOOLCHAIN_SRC` and
+  `LLVM_HOST_DIR` (the top-level `Makefile`). "Nothing of LLVM or Swift is compiled"
+  means the host's compilers: the runtimes for Minkar are built as before.
+- **plktool and codesign** are in `Developer/plktool` and `Developer/codesign`.
+- **Building the toolchain needs a Minkar checkout:** ld64 compiles xnu's digests, the
+  CTF tools build from `BSD/usr.sbin/dtrace`, and mig and ld64 read xnu's headers. Its
+  README says so; moving those sources is not part of R1.
+- **The repository is public**, like this one, so that anyone can fetch the toolchain.
+- **Timing:** the toolchain built from its sources for x86-64 and arm64 took 3 h 14 min
+  on the build host (3 h 12 min for x86-64 alone before); fetched, `Developer` takes
+  2 min. A build from scratch went from about 5 h to 1 h 47 min (measured
+  on a clean clone on 30 Nov 2026). A CI run took 2 h 18 min with the toolchain cached.
 
 ## 4. R2 — BSD's third-party sources as pinned downloads
 

@@ -30,11 +30,11 @@ mismo commit.
 
 **Siguiente**
 
-- R1, el toolchain a su propio repositorio; KX1, Darwin 25 hasta el gate M2 en una rama
+- KX1, Darwin 25 hasta el gate M2 en la rama darwin25; R1, el toolchain como repositorio propio, está hecho
 - 19.6.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2
 - Después de 19.6.x: Darwin 25, arm64 en QEMU, SwiftUI
 
-_Actualizado el 2026-11-29, devel `8de197835c`_
+_Actualizado el 2026-11-30, devel `5cfe359f5b`_
 <!-- progress:readme:end -->
 
 Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y hasta dónde:

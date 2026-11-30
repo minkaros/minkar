@@ -9,6 +9,8 @@ recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-11-30 | R1: the toolchain is minkaros/minkar-toolchain, public; each release is built on the build host (checked with its manifest before it is published) and publishes two archives, the toolchain built (with the part of its host LLVM build that Swift's standard library needs) and its sources at the tag, which the tree builds its own runtimes from; plktool and codesign stay, in `Developer/` | [Structure.md](Structure.md#how-it-was-done) |
+| 2026-11-30 | `CpuArch` is the Darwin name of the architecture (`x86_64`, `arm64`), as in a triple; `BuildArch` LLVM's | [Structure.md](Structure.md) |
 | 2026-11-30 | Minkar 19.6.0 is tagged `v19.6.0` (the first tag of the repository, and its convention: `v` and the Minkar version) and published as a prerelease with its image | [Releases/19.6.0.md](Releases/19.6.0.md) |
 | 2026-11-30 | After the tag `PROD_VERSION` is 19.6.1 on `devel`; `PROD_COMPAT_VERSION` stays 10.15 and `PROD_FAMILY` "Pre Alpha". No 25.x version on `devel` before KX3, only on the new kernel's branch | [ROADMAP.md](ROADMAP.md#versions) |
 | 2026-11-29 | Scope frozen for 19.6.0 until it is tagged: only the release's closing steps and fixes for a failing gate or a failing app of set 19 enter `devel`; everything else goes to 19.6.x | [ROADMAP.md](ROADMAP.md#next-steps) |

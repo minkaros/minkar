@@ -196,7 +196,7 @@ El núcleo se queda en un repositorio; el resto sale por pasos. Detalle en
 [Structure.md](Structure.md).
 
 - [x] R0 — El inventario y Structure.md (aceptado); no se mueve nada. `697a4f2656` `a3f373ba29`
-- [ ] R1 — El toolchain a su propio repositorio, como artefacto fijado, con AArch64; justo después de 19.6.0, antes de KX1.
+- [x] R1 — El toolchain a su propio repositorio ([minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain), versión 21.1.6-swift6.4.2-1), como artefacto fijado, con AArch64 (30 Nov 2026; [Structure.md](Structure.md#how-it-was-done)). `a4724777a2` `70bcc08709` `02c4588bce` `5cfe359f5b`
 - [ ] R2 — Las fuentes de terceros de BSD como descargas fijadas más parches; 19.6.x.
 - [ ] R3 — La CI publica cada capa compilada; 19.6.x, después de R1.
 - [ ] R4 — Las apps de Atlas a su propio repositorio, compiladas con el SDK publicado.
@@ -212,11 +212,9 @@ Detalle en [GPU.md](GPU.md).
 
 Cuando salga 19.6.0:
 
-1. R1 — el toolchain (`Developer/Default.xctoolchain`) a su propio repositorio, consumido como
-   un artefacto precompilado fijado por SHA-256, con AArch64 entre los destinos de su LLVM
-   ([Structure.md](Structure.md)). El repositorio lo crea el mantenedor.
-2. KX1 — Darwin 25 arranca x86-64 en QEMU hasta el gate M2, en su propia rama
-   ([ADR 0003](ADR/0003-Kernel-Upgrade.md)).
+1. KX1 — Darwin 25 arranca x86-64 en QEMU hasta el gate M2, en la rama `darwin25`
+   ([ADR 0003](ADR/0003-Kernel-Upgrade.md); [CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-rama-del-kernel-nuevo-darwin25)).
+   R1, el toolchain como repositorio propio con AArch64, está hecho.
 
 En 19.6.x: los casos del cargador (BC2), y la subida de `ProductVersion` por encima de 10.15
 cuando el siguiente grupo de apps designadas pase el gate BC; KeepingYouAwake, el audio USB

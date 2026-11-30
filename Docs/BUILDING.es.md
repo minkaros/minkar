@@ -19,16 +19,29 @@ sistema de archivos que distinga mayúsculas, y root:
     sudo env GATE=M2 ROOT_PASSWORD=secret BOOTTEST_SSH_KEY=../build/boottest-ssh/id_ed25519 \
         bmake -m $PWD/BSD/share/mk boottest
 
-La primera compilación compila el toolchain (LLVM, Swift) y tarda horas. `boottest`
-imprime la orden de QEMU para arrancar la imagen a mano. El resto de la página es
+La primera compilación descarga el toolchain (2 min aprox.) y después tarda
+1 h 45 min aprox. `boottest` imprime la orden de QEMU para arrancar la imagen a mano. El resto de la página es
 referencia.
 
 ## Cómo se organiza la compilación
 
-Minkar se compila con BSD make (bmake). La compilación crea primero un toolchain para el
+Minkar se compila con BSD make (bmake). La compilación instala primero un toolchain para el
 anfitrión (Default.xctoolchain: clang/LLVM, Swift, cctools, ld64, xcbuild, mig, ...) y
 después lo usa, con el Minkar.sdk que produce, para compilar el resto del sistema. El
 directorio de compilación es `../build`, junto al árbol de fuentes (`ROOT_BINARY_DIR`).
+
+El toolchain es un repositorio propio,
+[minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain) (desde el
+30 nov 2026; [Structure.md](Structure.md), paso R1). La fase `Developer` descarga la
+release que `tools/toolchain/MANIFEST.bin` y `MANIFEST.src` fijan por SHA-256
+(`tools/toolchain/fetch.sh`): el toolchain compilado y sus fuentes, con las que Minkar
+compila sus propios runtimes (compiler-rt, libc++, libunwind, la biblioteca estándar de
+Swift, las herramientas de LLVM de la imagen). Para compilar el toolchain desde sus
+fuentes (para cambiarlo, o en un anfitrión que su release no cubre), indica una copia de
+él:
+
+    sudo env TOOLCHAIN_SOURCE=/ruta/a/minkar-toolchain \
+        bmake -m $PWD/BSD/share/mk ONLY_STAGE=Developer Developer
 
 ## Requisitos del anfitrión
 
@@ -38,17 +51,19 @@ RAM; la CI usa los runners `ubuntu-24.04` de GitHub. (Hasta el 7 nov 2026
 era Ubuntu 22.04.) Los nombres de paquete son los de Debian/Ubuntu;
 `tools/ci/host-setup.sh packages image` los instala todos.
 
-El compilador del anfitrión solo compila el toolchain (LLVM, cctools, Swift
-y las herramientas de compilación); el propio Minkar lo compila el clang del
-toolchain, así que la versión del compilador del anfitrión no cambia el
-sistema que sale.
+El compilador del anfitrión solo compila unas pocas herramientas (plktool, y
+el propio toolchain cuando se compila desde sus fuentes); Minkar lo compila
+el clang del toolchain, así que la versión del compilador del anfitrión no
+cambia el sistema que sale. El toolchain descargado está compilado para
+Ubuntu 24.04 en x86-64 y enlaza con las bibliotecas del anfitrión de abajo,
+entre ellas Open CF-lite y libdispatch.
 
 Requisitos: un sistema de archivos que distinga mayúsculas (ver abajo), al
 menos 16 GB de RAM para `-j10` (los enlazados de LLVM son el pico), unos
 40 GB libres de disco y una CPU x86-64 con AVX si la prueba de arranque
 corre bajo KVM.
 
-* Compilación del toolchain: `clang lld cmake ninja-build python3
+* Toolchain (descargado o compilado): `clang lld cmake ninja-build python3
   python3-venv git curl`, `libxml2-dev libpng-dev uuid-dev libssl-dev
   zlib1g-dev libbsd-dev`, `libacl1-dev` (xar), `libc++-dev libc++abi-dev`
   (plktool), `libedit-dev libffi-dev`, `libblocksruntime-dev` (el
@@ -92,7 +107,8 @@ tienen nombres que solo se diferencian en mayúsculas. Espacio en disco, medido 
 2026 tras quitar los volcados de compilación de ncurses y los 21 componentes que no se
 compilaban: 3,0 GB de fuentes versionadas (232.104 ficheros) y 1,9 GB de historial de git;
 en el árbol de compilación del anfitrión de desarrollo, 2,7 GB de toolchain, 16 GB de
-directorios de objetos, 3,5 GB del Swift del anfitrión con el que se compila el toolchain,
+directorios de objetos, 3,5 GB del Swift del anfitrión con el que se compila el toolchain (solo con
+`TOOLCHAIN_SOURCE`),
 una sysroot de 1,2 GB y una imagen de 1,2 GB. Antes de esa limpieza las fuentes ocupaban
 unos 7 GB con su historial.
 
@@ -128,38 +144,35 @@ Resultados, bajo `../build`:
 
 ## Tiempos esperados
 
-Medido desde cero el 21 y 22 nov 2026, en `devel` `de48918522`, en el
-anfitrión de compilación: Ubuntu 24.04.5 LTS (kernel 6.8), 24 CPU (un Xeon
-E5-2697 v2, 12 núcleos con 2 hilos cada uno), 32 GB de RAM, `JOBS=20`, turbo
-apagado (`minkar-heavy`), en un worktree limpio con un árbol de compilación
-vacío, con `tools/ci/build-stages.sh`. Tres fases se pararon por problemas de
-orden de compilación que encontró esta medición (arreglados en `11a96ec85c`,
-`0dd9fece36`, `ff19ade12e` y `de48918522`) y se retomaron donde se pararon;
-su tiempo es la suma de sus pasadas, muy cercano al de una pasada sin
-interrupciones, porque la segunda solo compila lo que la primera no. En la
-CI, el toolchain tarda unas dos horas cuando falla su caché, y el gate BC de
-2 a 3 horas bajo TCG.
+Medido desde cero el 30 nov 2026, en `devel` `5cfe359f5b` (después de R1),
+en el anfitrión de compilación: Ubuntu 24.04.5 LTS (kernel 6.8), 24 CPU (un
+Xeon E5-2697 v2, 12 núcleos con 2 hilos cada uno), 32 GB de RAM, `JOBS=20`,
+turbo apagado (`minkar-heavy`), en una copia recién clonada con un árbol de
+compilación vacío (solo los dos archivos del toolchain ya descargados), con
+`tools/ci/build-stages.sh`. En la CI, el gate BC tarda de 2 a 3 horas bajo
+TCG.
 
 | Fase | Tiempo real |
 | --- | --- |
-| `Developer` (el toolchain: LLVM y clang, luego Swift) | 3 h 12 min la primera vez (LLVM, 1 h 30 min aprox.; Swift, 1 h 40 min aprox.); segundos una vez compilado |
-| `Kernel` | 10 min |
-| `Libraries` | 55 s |
-| `Frameworks` | 34 min |
-| `Kernel/Extensions` | 56 s |
-| `CoreServices` | 1 min 30 s |
-| `BSD` (WPE WebKit y JavaScriptCore, Mesa, FFmpeg, Ruby, Python, Perl...) | 62 min |
+| `Developer`, el toolchain descargado (desde R1) | 2 min la primera vez; segundos después |
+| `Developer`, el toolchain compilado desde sus fuentes (`TOOLCHAIN_SOURCE`) | 3 h 14 min la primera vez, para x86-64 y arm64 (LLVM, 1 h 28 min aprox.; Swift, 1 h 35 min aprox.); 3 h 12 min antes de R1, solo para x86-64 |
+| `Kernel` | 10 min 37 s |
+| `Libraries` | 54 s |
+| `Frameworks` | 33 min 46 s |
+| `Kernel/Extensions` | 1 min 22 s |
+| `CoreServices` | 2 min 20 s |
+| `BSD` (WPE WebKit y JavaScriptCore, Mesa, FFmpeg, Ruby, Python, Perl...) | 55 min 12 s |
 | `Frameworks/WebKit` | 7 s (su motor se compila en `BSD`) |
-| `SystemLibrary` | 37 s |
-| Todo lo posterior a `Developer` | 1 h 50 min |
-| La compilación entera desde cero | unas 5 h |
+| `SystemLibrary` | 43 s |
+| Todo lo posterior a `Developer` | 1 h 45 min |
+| La compilación entera desde cero | 1 h 47 min con el toolchain descargado; unas 5 h compilándolo |
 | `image`, la primera vez (descarga y compila el cargador EFI) | 3 min 15 s |
 | `image`, después | 13 s |
 | `boottest GATE=M1` | unos 20 s |
 | `boottest GATE=M2` | unos 2 min (superado a los 117 s) |
 
-Un cambio en las fuentes de LLVM vuelve a compilar LLVM (1 h 30 min aprox.)
-y lo que el toolchain compila sobre él.
+Con `TOOLCHAIN_SOURCE`, un cambio en las fuentes de LLVM vuelve a compilar
+LLVM (1 h 28 min aprox.) y lo que el toolchain compila sobre él.
 
 Los objetivos por capa compilan solas las fases de una capa, en orden,
 sobre las capas inferiores ya compiladas, y `<capa>-check` comprueba lo que
@@ -178,12 +191,13 @@ arranca la imagen hasta el gate M2):
 Las comprobaciones son `tools/check/sysroot-check.py` (enlaces, plists,
 kexts, macho, kernelcache).
 
-El toolchain está fijado por `tools/toolchain/MANIFEST`: la versión de
-origen de cada componente, el árbol git de sus fuentes y la línea de
-versión que imprime su herramienta. `tools/toolchain/manifest.sh check
-<toolchain>` comprueba todo eso y que la misma entrada compile, enlace y
-archive a los mismos bytes dos veces; tras cambiar un componente,
-`tools/toolchain/manifest.sh update` reescribe los árboles. La compilación
+La release del toolchain trae su manifiesto (`tools/MANIFEST` en
+minkar-toolchain): la versión de origen de cada componente, el árbol git de
+sus fuentes y la línea de versión que imprime su herramienta. Su
+`tools/manifest.sh check <toolchain>` comprueba las versiones de las
+herramientas y, una vez compilado Minkar.sdk, que la misma entrada compile,
+enlace y archive a los mismos bytes dos veces; lo ejecuta la descarga, y la
+CI después de compilar. La compilación
 exporta `SOURCE_DATE_EPOCH` (la fecha del último commit), así que
 `__DATE__` y `__TIME__` no hacen diferentes dos compilaciones.
 `ONLY_STAGE` (arriba) compila una fase sin recorrer las anteriores.
@@ -334,12 +348,10 @@ las del Makefile principal (`PROD_VERSION`, `PROD_FAMILY`).
   Una biblioteca base ganó un símbolo que usa otra, y los stubs de arranque
   aún no lo listan. Ejecuta `Libraries/bootstrap/regen-stubs.sh` y haz
   commit de los archivos `.tbd` que cambie.
-* Todo LLVM se vuelve a compilar aunque el toolchain ya está compilado\
-  Las herramientas del toolchain son más antiguas que sus fuentes (un
-  toolchain copiado o restaurado, o una copia recién clonada): bmake vuelve
-  a compilar mig, y la regla de LLVM depende de él.
-  `tools/ci/host-setup.sh touch-toolchain` marca al día un toolchain
-  restaurado.
+* `fetch.sh: cannot fetch https://github.com/minkaros/minkar-toolchain/...`\
+  No se pudo descargar la release del toolchain: inténtalo de nuevo, o
+  compílalo desde sus fuentes con `TOOLCHAIN_SOURCE` (ver «Cómo se organiza
+  la compilación»).
 * Un cambio en el kernel no aparece en la imagen\
   El kernelcache lo crea `Kernel/Extensions`. Después de compilar `Kernel`,
   compila también `Kernel/Extensions`.
@@ -421,9 +433,8 @@ que falla:
 
 `.github/workflows/build-boottest.yml` se ejecuta con los push y pull
 requests a `main` y a mano (Actions > build and boottest > Run workflow, en
-cualquier rama): el repositorio es privado en una cuenta gratuita, cuyos
-minutos de Actions se agotan con ejecuciones de más de una hora, así que
-los lotes de `devel` se verifican en local. Los cambios van primero a
+cualquier rama): una ejecución tarda más de dos horas, así que los lotes de
+`devel` se verifican en local. Los cambios van primero a
 `devel`. En un runner Ubuntu 24.04 alojado por GitHub:
 
 1. comprueba, en segundos y antes de compilar nada, que las páginas de
@@ -432,20 +443,15 @@ los lotes de `devel` se verifican en local. Los cambios van primero a
    Frameworks compila su `SUBDIR` en orden, así que una dependencia
    listada después solo rompe la compilación desde cero, horas después de
    empezar);
-2. compila el toolchain (`Developer`), o lo toma de la caché;
-3. compila el resto del sistema con `tools/ci/build-stages.sh`, y comprueba
-   el toolchain frente a `tools/toolchain/MANIFEST`;
-4. crea una imagen con launchd como PID 1, una contraseña de root aleatoria
+2. compila el sistema con `tools/ci/build-stages.sh`: `Developer` descarga
+   la release del toolchain, y después de compilar se comprueba el
+   toolchain frente a su manifiesto;
+3. crea una imagen con launchd como PID 1, una contraseña de root aleatoria
    y una clave ssh nueva, y ejecuta `boottest GATE=M2`.
 
-El toolchain tarda unas dos horas en un runner alojado, así que se guarda
-en caché. La clave de la caché es el árbol git de
-`Developer/Default.xctoolchain`: cualquier cambio ahí lo vuelve a compilar.
-La caché contiene el toolchain instalado y sus directorios de objetos,
-pero no el árbol de compilación de LLVM; después de restaurarla,
-`tools/ci/host-setup.sh touch-toolchain` lo hace más nuevo que la copia del
-repositorio, o bmake volvería a compilar mig y, con él, LLVM. Sube
-`CACHE_VERSION` en el workflow para descartar la caché.
+La CI no compila el toolchain ni guarda caché de él: descarga la release
+fijada, como una compilación local. Antes de R1 una
+ejecución tardaba 2 h 18 min, con el toolchain en caché.
 
 Cuando falla una fase o la prueba de arranque, el final de su registro
 aparece como una anotación de error en la ejecución; los registros

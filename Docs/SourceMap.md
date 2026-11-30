@@ -98,13 +98,18 @@ the `mk` files bmake builds with), `hier` (the file system's layout) and
 
 ## Developer
 
-The SDK and the toolchain apps are built with, built first for the host:
+The SDK, and the toolchain the system is built with, first of all:
 
-* `Default.xctoolchain` - LLVM 21.1.6 (Swift's fork), Swift 6.4.2,
-  swift-build, `cctools` (ld64, lipo, otool), `codesign`, `mig`, `iig`,
-  `ibtool`, `plktool`, `dtrace_ctf`, `gmake`, `rpcgen`, `unifdef`, `xar`;
-  [tools/toolchain/MANIFEST](../tools/toolchain/MANIFEST) records where each
-  comes from.
+* `toolchain` - installs the toolchain: the release of
+  [minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain)
+  (LLVM 21.1.6, Swift's fork, for x86-64 and arm64; Swift 6.4.2, swift-build,
+  `cctools` with ld64, lipo and otool, `mig`, `iig`, `ibtool`, `dtrace_ctf`,
+  `gmake`, `rpcgen`, `unifdef`, `xar`) that
+  [tools/toolchain/MANIFEST.bin](../tools/toolchain/MANIFEST.bin) and
+  `MANIFEST.src` pin, or builds it from a checkout (`TOOLCHAIN_SOURCE`). Until
+  30 Nov 2026 it was `Default.xctoolchain` here ([Structure.md](Structure.md), R1).
+* `plktool` (the kernelcache's builder) and `codesign`, tools of the system's
+  build, built with the host's compiler.
 * `Minkar.platform`, `Minkar.sdk` and `InternalSDK` - the SDK.
 * `Templates` - project templates (the Atlas app template).
 
@@ -121,7 +126,8 @@ filled in from the top-level `Makefile`.
   the boot test (`boottest.py`).
 * `Tests` - gates built as part of the tree: `M3` (command-line Swift
   packages), `W0`, `W1`, `W2` (WebKit) and `Gallery`.
-* `tools` - build and check tools: `toolchain` (the toolchain's manifest),
+* `tools` - build and check tools: `toolchain` (the toolchain's release and
+  its fetch),
   `check` (sysroot and command reports), `ci`, `symbols` (the reference
   apps' imports, the coverage measured against them), `progress` (the
   progress pages), `drm-import` (register tables from amdgpu),

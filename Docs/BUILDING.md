@@ -18,15 +18,27 @@ a case-sensitive file system, and root:
     sudo env GATE=M2 ROOT_PASSWORD=secret BOOTTEST_SSH_KEY=../build/boottest-ssh/id_ed25519 \
         bmake -m $PWD/BSD/share/mk boottest
 
-The first build compiles the toolchain (LLVM, Swift) and takes hours. `boottest` prints
+The first build fetches the toolchain (about 2 min) and then takes about 1 h 45 min. `boottest` prints
 the QEMU command line to run the image yourself. The rest of this page is reference.
 
 ## How the build is laid out
 
-Minkar is built with BSD make (bmake). The build first creates a host toolchain
+Minkar is built with BSD make (bmake). The build first installs a host toolchain
 (Default.xctoolchain: clang/LLVM, Swift, cctools, ld64, xcbuild, mig, ...) and then uses
 it, with the Minkar.sdk it produces, to build the rest of the system. The build directory
 is `../build` next to the source tree (`ROOT_BINARY_DIR`).
+
+The toolchain is its own repository,
+[minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain) (since
+30 Nov 2026; [Structure.md](Structure.md), step R1). The `Developer` stage fetches the
+release that `tools/toolchain/MANIFEST.bin` and `MANIFEST.src` pin by SHA-256
+(`tools/toolchain/fetch.sh`): the toolchain built, and its sources, from which Minkar
+builds its own runtimes (compiler-rt, libc++, libunwind, Swift's standard library, the
+image's LLVM tools). To build the toolchain from its sources instead (to change it, or
+for a host its release does not cover), give a checkout of it:
+
+    sudo env TOOLCHAIN_SOURCE=/path/to/minkar-toolchain \
+        bmake -m $PWD/BSD/share/mk ONLY_STAGE=Developer Developer
 
 ## Host requirements
 
@@ -36,15 +48,18 @@ the CI uses GitHub's `ubuntu-24.04` runners. (Until 7 Nov 2026 it was
 Ubuntu 22.04.) Package names are Debian/Ubuntu ones;
 `tools/ci/host-setup.sh packages image` installs all of them.
 
-The host compiler builds only the toolchain (LLVM, cctools, Swift and the
-build tools); Minkar itself is built by the toolchain's own clang, so the
-host's compiler version does not change the system that comes out.
+The host compiler builds only a few build tools (plktool, and the
+toolchain itself when it is built from its sources); Minkar is built by the
+toolchain's own clang, so the host's compiler version does not change the
+system that comes out. The fetched toolchain is built for Ubuntu 24.04 on
+x86-64 and links the host's libraries below, Open CF-lite and libdispatch
+among them.
 
 Requirements: a case-sensitive file system (see below), at least 16 GB of
 RAM for `-j10` (LLVM's links are the peak), about 40 GB of free disk, and
 an x86-64 CPU with AVX if the boot test runs under KVM.
 
-* Toolchain build: `clang lld cmake ninja-build python3 python3-venv git
+* Toolchain (fetched or built): `clang lld cmake ninja-build python3 python3-venv git
   curl`, `libxml2-dev libpng-dev uuid-dev libssl-dev zlib1g-dev
   libbsd-dev`, `libacl1-dev` (xar), `libc++-dev libc++abi-dev` (plktool),
   `libedit-dev libffi-dev`, `libblocksruntime-dev` (ld64's `Block.h`),
@@ -84,7 +99,8 @@ default HFS+ or APFS volume): some trees have names that differ only in
 case. Disk space, measured on 2026-11-21 after the committed ncurses build output and
 the 21 unbuilt components were removed: 3.0 GB of tracked sources (232,104 files) and
 1.9 GB of git history; on the development host's build tree, 2.7 GB of toolchain, 16 GB
-of object directories, 3.5 GB for the host Swift the toolchain builds with, a 1.2 GB
+of object directories, 3.5 GB for the host Swift the toolchain builds with (only with
+`TOOLCHAIN_SOURCE`), a 1.2 GB
 sysroot and a 1.2 GB image. Before that removal the sources took about 7 GB with their
 history.
 
@@ -119,38 +135,34 @@ Outputs, under `../build`:
 
 ## Expected times
 
-Measured from scratch on 2026-11-21 and 22, at `devel` `de48918522`, on the
-build host: Ubuntu 24.04.5 LTS (kernel 6.8), 24 CPUs (one Xeon E5-2697 v2,
+Measured from scratch on 2026-11-30, at `devel` `5cfe359f5b` (after R1), on
+the build host: Ubuntu 24.04.5 LTS (kernel 6.8), 24 CPUs (one Xeon E5-2697 v2,
 12 cores with 2 threads each), 32 GB of RAM, `JOBS=20`, turbo off
-(`minkar-heavy`), in a clean worktree with an empty build tree, with
-`tools/ci/build-stages.sh`. Three stages stopped on build-order problems
-found by this run (fixed in `11a96ec85c`, `0dd9fece36`, `ff19ade12e` and
-`de48918522`) and were run again from where they stopped; their times are
-the sum of their passes, which is close to one uninterrupted pass since
-the second only builds what the first did not. In the CI, the toolchain
-takes about two hours when its cache misses, and gate BC 2 to 3 hours
-under TCG.
+(`minkar-heavy`), in a clean clone with an empty build tree (only the
+toolchain's two archives already downloaded), with
+`tools/ci/build-stages.sh`. In the CI, gate BC takes 2 to 3 hours under TCG.
 
 | Stage | Wall time |
 | --- | --- |
-| `Developer` (toolchain: LLVM and clang, then Swift) | 3 h 12 min the first time (LLVM about 1 h 30 min, Swift about 1 h 40 min); seconds once built |
-| `Kernel` | 10 min |
-| `Libraries` | 55 s |
-| `Frameworks` | 34 min |
-| `Kernel/Extensions` | 56 s |
-| `CoreServices` | 1 min 30 s |
-| `BSD` (WPE WebKit and JavaScriptCore, Mesa, FFmpeg, Ruby, Python, Perl...) | 62 min |
+| `Developer`, the toolchain fetched (since R1) | 2 min the first time; seconds after |
+| `Developer`, the toolchain built from its sources (`TOOLCHAIN_SOURCE`) | 3 h 14 min the first time, for x86-64 and arm64 (LLVM about 1 h 28 min, Swift about 1 h 35 min); 3 h 12 min before R1, for x86-64 only |
+| `Kernel` | 10 min 37 s |
+| `Libraries` | 54 s |
+| `Frameworks` | 33 min 46 s |
+| `Kernel/Extensions` | 1 min 22 s |
+| `CoreServices` | 2 min 20 s |
+| `BSD` (WPE WebKit and JavaScriptCore, Mesa, FFmpeg, Ruby, Python, Perl...) | 55 min 12 s |
 | `Frameworks/WebKit` | 7 s (its engine is built in `BSD`) |
-| `SystemLibrary` | 37 s |
-| Everything after `Developer` | 1 h 50 min |
-| The whole build from scratch | about 5 h |
+| `SystemLibrary` | 43 s |
+| Everything after `Developer` | 1 h 45 min |
+| The whole build from scratch | 1 h 47 min with the toolchain fetched; about 5 h building it |
 | `image`, first time (fetches and builds the EFI loader) | 3 min 15 s |
 | `image`, after that | 13 s |
 | `boottest GATE=M1` | about 20 s |
 | `boottest GATE=M2` | about 2 min (passed at 117 s) |
 
-A change to LLVM's sources rebuilds LLVM (about 1 h 30 min) and what
-the toolchain builds on it.
+With `TOOLCHAIN_SOURCE`, a change to LLVM's sources rebuilds LLVM (about
+1 h 28 min) and what the toolchain builds on it.
 
 Per-layer targets build one layer's stages alone, in order, on the layers
 below it already built, and `<layer>-check` checks what it installed
@@ -159,7 +171,7 @@ image to gate M2):
 
 | Layer | Stages | `<layer>-check` |
 | --- | --- | --- |
-| `toolchain` | `BSD/hier`, `Developer` | the toolchain manifest (below) |
+| `toolchain` | `BSD/hier`, `Developer` | the toolchain's manifest (below) |
 | `kernel` | `Kernel`, `Kernel/Extensions` | the kernel is a Mach-O, the kernelcache well formed, every kext a kext bundle |
 | `libsystem` | `Libraries` | every library `/usr/lib` loads is in the sysroot |
 | `frameworks` | `Frameworks` | the same for the frameworks; their plists parse |
@@ -169,12 +181,12 @@ image to gate M2):
 The checks are `tools/check/sysroot-check.py` (links, plists, kexts,
 macho, kernelcache).
 
-The toolchain is pinned by `tools/toolchain/MANIFEST`: each component's
-upstream version, the git tree of its sources and the version line its
-tool prints. `tools/toolchain/manifest.sh check <toolchain>` verifies
-them and that the same input compiles, links and archives to the same
-bytes twice; after changing a component, `tools/toolchain/manifest.sh
-update` rewrites the trees. The build exports `SOURCE_DATE_EPOCH` (the
+The toolchain's release carries its manifest (`tools/MANIFEST` in
+minkar-toolchain): each component's upstream version, the git tree of its
+sources and the version line its tool prints. Its `tools/manifest.sh check
+<toolchain>` verifies the tools' versions and, once Minkar.sdk is built, that
+the same input compiles, links and archives to the same bytes twice; the
+fetch runs it, and so does the CI after the build. The build exports `SOURCE_DATE_EPOCH` (the
 last commit's date), so `__DATE__` and `__TIME__` do not make two builds
 differ.
 `ONLY_STAGE` (above) builds one stage without walking the ones before it.
@@ -317,11 +329,9 @@ boot, and the version and family of the top Makefile (`PROD_VERSION`,
   A base library gained a symbol another one uses, and the bootstrap
   stubs do not list it yet. Run `Libraries/bootstrap/regen-stubs.sh` and
   commit the `.tbd` files it changes.
-* The whole of LLVM rebuilds although the toolchain is already built\
-  The toolchain's tools are older than their sources (a copied or
-  restored toolchain, or a fresh checkout): bmake rebuilds mig, and LLVM's
-  rule depends on it. `tools/ci/host-setup.sh touch-toolchain` marks a
-  restored toolchain up to date.
+* `fetch.sh: cannot fetch https://github.com/minkaros/minkar-toolchain/...`\
+  The toolchain's release could not be downloaded: try again, or build it
+  from its sources with `TOOLCHAIN_SOURCE` (see "How the build is laid out").
 * A kernel change does not show up in the image\
   The kernelcache is made by `Kernel/Extensions`. After building
   `Kernel`, build `Kernel/Extensions` too.
@@ -397,9 +407,8 @@ and prints the end of the log of a stage that fails:
 
 `.github/workflows/build-boottest.yml` runs on pushes and pull requests
 to `main` and by hand (Actions > build and boottest > Run workflow, on
-any branch): the repository is private on a free account, whose Actions
-minutes runs of over an hour use up, so `devel`'s batches are verified
-locally. Changes go to `devel` first. On a
+any branch): a run takes more than two hours, so `devel`'s batches are
+verified locally. Changes go to `devel` first. On a
 GitHub-hosted Ubuntu 24.04 runner it:
 
 1. checks, in seconds and before any build, that the progress pages are
@@ -407,19 +416,14 @@ GitHub-hosted Ubuntu 24.04 runner it:
    directory needs before it (`tools/check/subdir-order.py`: Frameworks
    builds its `SUBDIR` in order, so a dependency listed later breaks only
    a build from scratch, hours into it);
-2. builds the toolchain (`Developer`), or takes it from the cache;
-3. builds the rest of the system with `tools/ci/build-stages.sh`, and
-   checks the toolchain against `tools/toolchain/MANIFEST`;
-4. makes an image with launchd as PID 1, a random root password and a
+2. builds the system with `tools/ci/build-stages.sh`: `Developer` fetches
+   the toolchain's release, and after the build the toolchain is checked
+   against its manifest;
+3. makes an image with launchd as PID 1, a random root password and a
    fresh ssh key, and runs `boottest GATE=M2`.
 
-The toolchain takes about two hours on a hosted runner, so it is cached.
-The cache key is the git tree of `Developer/Default.xctoolchain`: any
-change there builds it again. The cache holds the installed toolchain and
-its object directories, but not LLVM's build tree; after restoring it,
-`tools/ci/host-setup.sh touch-toolchain` makes it newer than the checkout,
-or bmake would rebuild mig and, with it, LLVM. Bump `CACHE_VERSION` in the
-workflow to throw the cache away.
+The CI builds no toolchain and keeps no cache of it: it fetches the
+pinned release, as a local build does. Before R1 a run took 2 h 18 min, with the toolchain cached.
 
 When a stage or the boot test fails, the end of its log shows up as an
 error annotation on the run; the full logs are in the run's artifacts.
