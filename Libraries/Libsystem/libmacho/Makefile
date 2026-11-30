@@ -1,11 +1,11 @@
-.PATH: ${DEVEL}/Default.xctoolchain/cctools/libmacho
+.PATH: ${TOOLCHAIN_SRC}/cctools/libmacho
 
 SUBDIR =
 MK_WERROR = no
 LIB = macho
 SRCS = arch.c getsecbyname.c getsegbyname.c swap.c
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
-	-I${DEVEL}/Default.xctoolchain/dtrace_ctf/include \
+	-I${TOOLCHAIN_SRC}/dtrace_ctf/include \
 	-I${.OBJDIR} -Wno-nullability-completeness \
 	-DCPU_TYPE_VEO=255 -DCPU_SUBTYPE_VEO_1=1 -DCPU_SUBTYPE_VEO_2=2 \
 	-DCPU_SUBTYPE_VEO_3=3 -DCPU_SUBTYPE_VEO_4=4 -DCPU_SUBTYPE_VEO_ALL=2
@@ -16,8 +16,8 @@ LDFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} 
 all: lib${LIB}.dylib
 
 prep:
-	cp -Rf ${DEVEL}/Default.xctoolchain/include/stuff ${.OBJDIR}
-	cp -Rf ${DEVEL}/Default.xctoolchain/include/mach-o ${.OBJDIR}
+	cp -Rf ${TOOLCHAIN_SRC}/include/stuff ${.OBJDIR}
+	cp -Rf ${TOOLCHAIN_SRC}/include/mach-o ${.OBJDIR}
 
 lib${LIB}.dylib: prep lib${LIB}.a
 	${CC} -o ${.TARGET} --sysroot=${MINKAR_SDKROOT} -umbrella System \

@@ -14,7 +14,7 @@
 
 all: ${.OBJDIR}/.installed
 
-LLVM_SRC =	${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/llvm/llvm
+LLVM_SRC =	${TOOLCHAIN_SRC}/llvm/llvm
 TC_BIN =	${TOOLCHAIN}/usr/bin
 LLVM_FLAGS =	--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 		-Wno-nullability-completeness

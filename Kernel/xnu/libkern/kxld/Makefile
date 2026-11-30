@@ -28,7 +28,7 @@ OBJS = ${SRCS:%.c=%.o}
 CFLAGS = -std=gnu99 -D__DARWIN_BYTE_ORDER=__DARWIN_LITTLE_ENDIAN \
     -D"__unused=__attribute__((unused))" -D__header_always_inline=inline \
     -I${.CURDIR}/../libkern -I${.CURDIR}/../../EXTERNAL_HEADERS \
-    -I${.CURDIR}/../../../../Developer/Default.xctoolchain/include \
+    -I${TOOLCHAIN_SRC}/include \
     -I${.CURDIR}/.. -DPRIVATE -g -include${.CURDIR}/../../bsd/sys/queue.h
 
 all: ${TOOLCHAIN}/usr/lib/libkxld.a

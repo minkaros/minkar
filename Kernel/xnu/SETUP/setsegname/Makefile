@@ -9,7 +9,7 @@ include $(MakeInc_def)
 OBJS = setsegname.o
 
 CFLAGS = -g -O0 -Wno-implicit-function-declaration \
-	-I$(SRCROOT)/../../Developer/Default.xctoolchain/include \
+	-I$(TOOLCHAIN_SRC)/include \
 	-I$(SOURCE) -I. 
 LDFLAGS =
 ifeq ($(shell uname -s),"Darwin")

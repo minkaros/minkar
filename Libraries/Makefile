@@ -53,9 +53,9 @@ runtime: bootstrap_stubs
 	DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
 	PATH=${TOOLCHAIN}/usr/bin:${PATH} \
 	SDKROOT=${MINKAR_SDKROOT} CFLAGS=${RUNTIME_FLAGS} \
-	cmake -S ${DEVEL}/Default.xctoolchain/llvm/compiler-rt \
+	cmake -S ${TOOLCHAIN_SRC}/llvm/compiler-rt \
 	-B ${.OBJDIR}/llvm_target/compiler-rt -Wno-dev \
-	-C${DEVEL}/Default.xctoolchain/llvm/compiler-rt/cmake/caches/Apple.cmake \
+	-C${TOOLCHAIN_SRC}/llvm/compiler-rt/cmake/caches/Apple.cmake \
 	-DCMAKE_C_COMPILER=${CC} -DCMAKE_CXX_COMPILER=${CXX} \
 	-DCMAKE_ASM_COMPILER=${CC} -DCMAKE_C_COMPILER_WORKS=ON \
 	-DCMAKE_CXX_COMPILER_WORKS=ON -DCMAKE_SYSROOT=${MINKAR_SDKROOT} \
@@ -94,14 +94,14 @@ LIBUNWIND_FLAGS = -target ${CpuArch}-apple-darwin -isysroot${MINKAR_SDKROOT} \
 	-Wno-incompatible-sysroot -Wno-user-defined-literals \
 	-Wno-nullability-completeness -Wno-expansion-to-defined \
 	-mmacosx-version-min=${MACOS_VERSION_MIN}
-Clang_DIR = ${ROOT_BINARY_DIR}${DEVEL}/Default.xctoolchain/llvm_host/lib/cmake/clang
-LLVM_DIR = ${ROOT_BINARY_DIR}${DEVEL}/Default.xctoolchain/llvm_host/lib/cmake/llvm
+Clang_DIR = ${LLVM_HOST_DIR}/lib/cmake/clang
+LLVM_DIR = ${LLVM_HOST_DIR}/lib/cmake/llvm
 
 libunwind: runtime
 	DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
 	PATH=${TOOLCHAIN}/usr/bin:${PATH} \
 	SDKROOT=${MINKAR_SDKROOT} \
-	cmake -S ${DEVEL}/Default.xctoolchain/llvm/runtimes \
+	cmake -S ${TOOLCHAIN_SRC}/llvm/runtimes \
 	-B ${.OBJDIR}/llvm_target/libunwind -Wno-dev \
         -DCMAKE_C_FLAGS="${LIBUNWIND_FLAGS}" \
 	-DCMAKE_CXX_FLAGS="${LIBUNWIND_FLAGS}" \
@@ -118,15 +118,15 @@ libunwind: runtime
 	-DLIBUNWIND_INCLUDE_TESTS=OFF -DLIBUNWIND_USE_FRAME_HEADER_CACHE=OFF \
 	-DLIBUNWIND_REMEMBER_HEAP_ALLOC=OFF \
 	-DLIBUNWIND_ENABLE_SHARED=OFF -DLIBUNWIND_WEAK_PTHREAD_LIB=ON \
-	-DLIBUNWIND_LIBCXX_PATH=${DEVEL}/Default.xctoolchain/llvm/libcxx
+	-DLIBUNWIND_LIBCXX_PATH=${TOOLCHAIN_SRC}/llvm/libcxx
 	env MAKEFLAGS="" .MAKEFLAGS="" \
 		${GMAKE} -C${.OBJDIR}/llvm_target/libunwind -j${.MAKE.JOBS}
 	rsync -cL ${.OBJDIR}/llvm_target/libunwind/lib/libunwind.a \
 		${MINKAR_SDKROOT}/usr/lib/
-	rsync -cL ${DEVEL}/Default.xctoolchain/llvm/libunwind/include/unwind.h \
-		${DEVEL}/Default.xctoolchain/llvm/libunwind/include/libunwind.h \
-		${DEVEL}/Default.xctoolchain/llvm/libunwind/include/unwind_itanium.h \
-		${DEVEL}/Default.xctoolchain/llvm/libunwind/include/__libunwind_config.h \
+	rsync -cL ${TOOLCHAIN_SRC}/llvm/libunwind/include/unwind.h \
+		${TOOLCHAIN_SRC}/llvm/libunwind/include/libunwind.h \
+		${TOOLCHAIN_SRC}/llvm/libunwind/include/unwind_itanium.h \
+		${TOOLCHAIN_SRC}/llvm/libunwind/include/__libunwind_config.h \
 		${MINKAR_SDKROOT}/usr/include/
 
 
@@ -146,7 +146,7 @@ libcxx: libunwind
 	PATH=${TOOLCHAIN}/usr/bin:${PATH} \
 	DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
 	SDKROOT=${MINKAR_SDKROOT} \
-	cmake -S ${DEVEL}/Default.xctoolchain/llvm/runtimes \
+	cmake -S ${TOOLCHAIN_SRC}/llvm/runtimes \
 	-B ${.OBJDIR}/llvm_target/libcxx -Wno-dev \
         -DCMAKE_C_FLAGS="${LIBCXX_FLAGS}" \
         -DCMAKE_CXX_FLAGS="${LIBCXX_FLAGS}" \
@@ -191,9 +191,9 @@ compiler_rt_exported: runtime
 	DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
 	PATH=${TOOLCHAIN}/usr/bin:${PATH} \
 	SDKROOT=${MINKAR_SDKROOT} CFLAGS=${RUNTIME_FLAGS} \
-	cmake -S ${DEVEL}/Default.xctoolchain/llvm/compiler-rt \
+	cmake -S ${TOOLCHAIN_SRC}/llvm/compiler-rt \
 	-B ${.OBJDIR}/llvm_target/compiler-rt-exported -Wno-dev \
-	-C${DEVEL}/Default.xctoolchain/llvm/compiler-rt/cmake/caches/Apple.cmake \
+	-C${TOOLCHAIN_SRC}/llvm/compiler-rt/cmake/caches/Apple.cmake \
 	-DCMAKE_C_COMPILER=${CC} -DCMAKE_CXX_COMPILER=${CXX} \
 	-DCMAKE_ASM_COMPILER=${CC} -DCMAKE_C_COMPILER_WORKS=ON \
 	-DCMAKE_CXX_COMPILER_WORKS=ON -DCMAKE_SYSROOT=${MINKAR_SDKROOT} \

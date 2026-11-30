@@ -16,13 +16,13 @@
 # parts include Foundation's headers.
 
 SUBDIR =
-SWIFT =		${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/swift
+SWIFT =		${TOOLCHAIN_SRC}/swift
 FETCH =		sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
 CACHE ?=	${ROOT_BINARY_DIR:U${.OBJDIR}}/src-cache
 TC =		${TOOLCHAIN}/usr/bin
-LLVM_SRC =	${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/llvm
+LLVM_SRC =	${TOOLCHAIN_SRC}/llvm
 # The toolchain's objdir: the build directory, then the source path.
-LLVM_HOST =	${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/llvm_host
+LLVM_HOST =	${LLVM_HOST_DIR}
 
 # Our patches to Swift (in Developer/Default.xctoolchain/swift/patches): the
 # Darwin overlay, which Swift 6.4 no longer builds for Apple platforms, and

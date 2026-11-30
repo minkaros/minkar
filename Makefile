@@ -86,11 +86,22 @@ TOOLCHAIN = ${ROOT_BINARY_DIR}/Developer/Platforms/Minkar.platform/Developer/Too
 TOOLS = ${TOOLCHAIN}/usr/bin
 DEVEL = ${ROOT_SOURCE_DIR}/Developer
 
+# The toolchain's sources (Docs/Structure.md, R1): what the toolchain is
+# built from, and what the system's own runtimes (compiler-rt, libc++,
+# libunwind, Swift's standard library, the image's LLVM tools) and a few
+# host tools (cctools' libmacho and libstuff, lzvndecode, the headers in
+# include/) are built from. TOOLCHAIN_SOURCE names a checkout of
+# minkar-toolchain. LLVM_HOST_DIR is the toolchain's LLVM built for the
+# host, whose cmake packages Libraries uses.
+TOOLCHAIN_SOURCE ?= ${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain
+TOOLCHAIN_SRC = ${TOOLCHAIN_SOURCE}
+LLVM_HOST_DIR = ${ROOT_BINARY_DIR}${TOOLCHAIN_SRC}/llvm_host
+
 DARWIN_VERSION != head -1 ${ROOT_SOURCE_DIR}/Kernel/xnu/config/MasterVersion
 
-LLVM_VERSION_MAJOR != grep 'set.LLVM_VERSION_MAJOR' Developer/Default.xctoolchain/llvm/cmake/Modules/LLVMVersion.cmake | sed -E 's/^.* ([0-9]+).*$$/\1/'
-LLVM_VERSION_MINOR != grep 'set.LLVM_VERSION_MINOR' Developer/Default.xctoolchain/llvm/cmake/Modules/LLVMVersion.cmake | sed -E 's/^.* ([0-9]+).*$$/\1/'
-LLVM_VERSION_PATCH != grep 'set.LLVM_VERSION_PATCH' Developer/Default.xctoolchain/llvm/cmake/Modules/LLVMVersion.cmake | sed -E 's/^.* ([0-9]+).*$$/\1/'
+LLVM_VERSION_MAJOR != grep 'set.LLVM_VERSION_MAJOR' ${TOOLCHAIN_SRC}/llvm/cmake/Modules/LLVMVersion.cmake | sed -E 's/^.* ([0-9]+).*$$/\1/'
+LLVM_VERSION_MINOR != grep 'set.LLVM_VERSION_MINOR' ${TOOLCHAIN_SRC}/llvm/cmake/Modules/LLVMVersion.cmake | sed -E 's/^.* ([0-9]+).*$$/\1/'
+LLVM_VERSION_PATCH != grep 'set.LLVM_VERSION_PATCH' ${TOOLCHAIN_SRC}/llvm/cmake/Modules/LLVMVersion.cmake | sed -E 's/^.* ([0-9]+).*$$/\1/'
 
 LLVM_VERSION = ${LLVM_VERSION_MAJOR}.${LLVM_VERSION_MINOR}.${LLVM_VERSION_PATCH}
 LLVM_MAJOR = ${LLVM_VERSION_MAJOR}
@@ -152,7 +163,8 @@ SUBDIR :=	${ONLY_STAGE}
 	KEXT_SOURCE_DIR SDK_SOURCE_DIR PLATFORM_SOURCE_DIR MINKAR_SDKROOT \
 	MINKAR_SDKROOT_MACOSX SYSROOT_DIR TARGET_TRIPLE MAKEOBJDIRPREFIX \
 	TOOLCHAIN TOOLS SRCTOP OBJTOP SRCROOT OBJROOT MK_AUTO_OBJ MK_UNIFIED_OBJDIR \
-	HOST_CC HOST_CXX HOST_AR SOURCE_DATE_EPOCH
+	HOST_CC HOST_CXX HOST_AR SOURCE_DATE_EPOCH TOOLCHAIN_SOURCE TOOLCHAIN_SRC \
+	LLVM_HOST_DIR
 
 version:
 	${MAKE} -C ${.CURDIR}/SystemLibrary SystemVersion.plist

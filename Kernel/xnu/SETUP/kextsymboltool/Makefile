@@ -11,7 +11,7 @@ OPSYS := $(shell uname -s)
 OBJS = kextsymboltool.o
 
 CFLAGS = -g -O0 -Wno-implicit-function-declaration \
-	-I$(SRCROOT)/../../Developer/Default.xctoolchain/include \
+	-I$(TOOLCHAIN_SRC)/include \
 	-I$(SOURCE) -I. 
 LDFLAGS = -lstdc++
 
@@ -22,8 +22,8 @@ endif
 
 ifeq ($(OPSYS),Linux)
 # The linux linker needs these to come after object files :(
-export LIBS = -L../../../../Developer/Default.xctoolchain/cctools/libmacho \
-	-L../../../../Developer/Default.xctoolchain/cctools/libstuff \
+export LIBS = -L$(TOOLCHAIN_SRC)/cctools/libmacho \
+	-L$(TOOLCHAIN_SRC)/cctools/libstuff \
 	-luuid -L${TOOLCHAIN}/usr/lib -lmacho -lstuff
 endif
 

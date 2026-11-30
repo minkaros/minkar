@@ -11,7 +11,7 @@ CSTD = gnu11
 CXXSTD = gnu++11
 
 .PATH: ${.CURDIR}/IOGraphicsFamily
-.PATH: ${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/lzvndecode
+.PATH: ${TOOLCHAIN_SRC}/lzvndecode
 SRCS = IOGOPFramebuffer.cpp \
         IOGraphicsDevice.cpp \
         IOBootFramebuffer.cpp \
@@ -38,7 +38,7 @@ CFLAGS = -DKERNEL -DPRIVATE \
 	-I${.CURDIR:H}/IOACPIFamily/include \
         -I${.CURDIR}/GTrace/Kernel -I${.CURDIR}/GMetric -I${.CURDIR} \
         -I${.CURDIR}/IONDRVSupport \
-        -I${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/lzvndecode \
+        -I${TOOLCHAIN_SRC}/lzvndecode \
 	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
 	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/libkern \
 	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/san \

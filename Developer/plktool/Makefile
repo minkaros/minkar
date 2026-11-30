@@ -9,14 +9,14 @@ SRCS =	plktool.c \
 OBJS = ${SRCS:%.c=%.o}
 
 CFLAGS = -I${ROOT_SOURCE_DIR}/Kernel/kext_tools/FILES/3rd \
-	-I${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/include \
+	-I${TOOLCHAIN_SRC}/include \
 	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
 	-I${ROOT_SOURCE_DIR}/Kernel/IOKitUser/kext.subproj \
 	-I${ROOT_SOURCE_DIR}/Kernel/IOKitUser \
-	-include${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/include/Availability.h \
-	-include${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/include/AvailabilityInternal.h \
-	-include${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/include/AvailabilityMacros.h \
-	-include${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/include/AvailabilityVersions.h \
+	-include${TOOLCHAIN_SRC}/include/Availability.h \
+	-include${TOOLCHAIN_SRC}/include/AvailabilityInternal.h \
+	-include${TOOLCHAIN_SRC}/include/AvailabilityMacros.h \
+	-include${TOOLCHAIN_SRC}/include/AvailabilityVersions.h \
 	-D__APPLE_CPP__ -D__LITTLE_ENDIAN__ -w -g -O0
 
 # This uses Open CF-Lite, not our CoreFoundation. Make sure you have
