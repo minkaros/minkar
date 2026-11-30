@@ -12,7 +12,6 @@
 #                                     "image" adds QEMU etc.
 #   host-setup.sh libdispatch         build libdispatch (LIBDISPATCH_PREFIX)
 #   host-setup.sh opencflite          build Open CF-lite (OPENCFLITE_PREFIX)
-#   host-setup.sh touch-toolchain     mark the restored toolchain up to date
 #   host-setup.sh annotate-log FILE.. end of each log as an error annotation
 
 set -eu
@@ -125,16 +124,6 @@ opencflite() {
 	sudo ldconfig
 }
 
-touch_toolchain() {
-	eval "$(tools/ci/cache-paths.sh | grep -E '^(toolchain|objdir)=')"
-	now=$(date +%s)
-	# shellcheck disable=SC2154
-	for d in "$toolchain" "$objdir"; do
-		test -d "$d" || { echo "missing: $d" >&2; exit 1; }
-		find "$d" -exec touch -h -d "@$now" {} +
-	done
-}
-
 annotate_log() {
 	for f in "$@"; do
 		test -f "$f" || continue
@@ -150,10 +139,9 @@ cmd=${1:-}
 case $cmd in
 free-disk)		free_disk ;;
 packages)		packages "$@" ;;
-touch-toolchain)	touch_toolchain ;;
 libdispatch)		libdispatch ;;
 opencflite)		opencflite ;;
 annotate-log)		annotate_log "$@" ;;
-*)	echo "usage: host-setup.sh free-disk|packages [image]|libdispatch|opencflite|touch-toolchain|annotate-log file..." >&2
+*)	echo "usage: host-setup.sh free-disk|packages [image]|libdispatch|opencflite|annotate-log file..." >&2
 	exit 1 ;;
 esac

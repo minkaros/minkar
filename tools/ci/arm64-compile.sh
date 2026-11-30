@@ -9,11 +9,8 @@
 # Minkar.sdk and its generated files). Run from the top of the source tree
 # with BUILD_DIR set; it fails if one object does not compile.
 #
-# The tree's own clang is built for x86 only so far (pending: AArch64 in
-# LLVM_TARGETS_TO_BUILD), so the compiler is the clang of the swift.org
-# release the toolchain already uses as a build tool
-# (Developer/Default.xctoolchain/swift/MANIFEST.host-swift, pinned by
-# SHA-256). The SDK has no arm64 headers yet (pending: XNU's headers
+# The compiler is the tree's own clang, whose LLVM targets AArch64 as well
+# since R1 (minkaros/minkar-toolchain). The SDK has no arm64 headers yet (pending: XNU's headers
 # installed for ARM64), so the ones these parts need are copied here from
 # Kernel/xnu, and BSD/include's TargetConditionals.h, which knows arm64,
 # goes before the SDK's.
@@ -26,8 +23,6 @@ OUT=$BUILD_DIR/arm64
 XNU=$SRC/Kernel/xnu
 JOBS=${JOBS:-4}
 
-host=$(sh BSD/lib/libdrm/fetch.sh Developer/Default.xctoolchain/swift/MANIFEST.host-swift \
-    "$BUILD_DIR/src-cache")
 inc=$OUT/include
 rm -rf "$inc"
 mkdir -p "$inc/first" "$inc/mach/arm" "$inc/mach/arm64" "$inc/arm" "$inc/libkern/arm" \
@@ -43,7 +38,8 @@ cp "$XNU"/libkern/libkern/arm/OSByteOrder.h "$inc/libkern/arm/"
 cp "$XNU"/osfmk/arm/cpu_capabilities.h "$inc/frameworks/System.framework/PrivateHeaders/arm/"
 cp "$SRC"/BSD/include/TargetConditionals.h "$inc/first/"
 
-export ARM64_CLANG="$host/usr/bin/clang" ARM64_INCLUDE="$inc"
+export ARM64_CLANG="$BUILD_DIR/Developer/Platforms/Minkar.platform/Developer/Toolchains/Default.xctoolchain/usr/bin/clang" \
+    ARM64_INCLUDE="$inc"
 "$ARM64_CLANG" --print-targets | grep -q aarch64 || { echo "arm64-compile: $ARM64_CLANG has no arm64" >&2; exit 1; }
 dirs=$(grep -v '^#' "$SRC/tools/ci/arm64-dirs.txt" | tr '\n' ' ')
 bmake -m "$SRC/BSD/share/mk" -j"$JOBS" arm64-objs ARM64_DIRS="$dirs" \

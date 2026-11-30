@@ -6,11 +6,10 @@
 # console login, DHCP, ssh, DNS), then runs gate BC: every designated
 # app's published binary in the image (lane BC). See Docs/BUILDING.md.
 #
-# The toolchain (LLVM, cctools, mig...) takes about two hours on a hosted
-# runner, so it is cached: the key is the git tree of
-# Developer/Default.xctoolchain, and the cache holds the installed
-# toolchain plus its object directories (not LLVM's build tree). Bump
-# CACHE_VERSION to throw it away.
+# The toolchain (LLVM and clang, Swift, cctools, mig...) is not built
+# here: the Developer stage fetches the release of minkaros/minkar-toolchain
+# that tools/toolchain/MANIFEST.bin and MANIFEST.src pin, by SHA-256
+# (Docs/Structure.md, R1).
 #
 # The repository is public. A run takes more than an hour, so the CI runs
 # only on pushes and pull requests to main and when started by hand
@@ -37,7 +36,6 @@ permissions:
   contents: read
 
 env:
-  CACHE_VERSION: v2
   # Same layout as a local build: sources here, build tree next to them.
   BUILD_DIR: /home/runner/work/minkar/build
 
@@ -66,62 +64,7 @@ jobs:
         # what needs it breaks only a build from scratch, hours into it.
         run: python3 tools/check/subdir-order.py
 
-  toolchain:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 330
-    outputs:
-      key: ${{ steps.key.outputs.key }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Cache key and paths
-        id: key
-        run: tools/ci/cache-paths.sh >> "$GITHUB_OUTPUT"
-
-      - name: Look for a cached toolchain
-        id: cache
-        uses: actions/cache/restore@v4
-        with:
-          key: ${{ steps.key.outputs.key }}
-          path: ${{ steps.key.outputs.paths }}
-          lookup-only: true
-
-      - name: Free disk space
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: tools/ci/host-setup.sh free-disk
-
-      - name: Install host packages
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: tools/ci/host-setup.sh packages
-
-      - name: Build the toolchain
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          sudo --preserve-env=GITHUB_ACTIONS,LOGDIR \
-            env STAGES="BSD/hier Developer" LOGDIR="$BUILD_DIR/logs" \
-            tools/ci/build-stages.sh
-          # The cache action runs as the runner user.
-          sudo chown -R "$(id -u):$(id -g)" "$BUILD_DIR"
-
-      - name: Save the toolchain
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          key: ${{ steps.key.outputs.key }}
-          path: ${{ steps.key.outputs.paths }}
-
-      - name: Upload logs
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: toolchain-logs
-          path: ${{ env.BUILD_DIR }}/logs
-          if-no-files-found: ignore
-
   build-boot:
-    needs: toolchain
     runs-on: ubuntu-24.04
     # Gate BC adds its apps' runs to the build and gate M2: measured on
     # 2026-11-20 under TCG, about 3 minutes to boot and 3 to 4 per small
@@ -138,22 +81,6 @@ jobs:
       - name: Install host packages
         run: tools/ci/host-setup.sh packages image
 
-      - name: Cache paths
-        id: key
-        run: tools/ci/cache-paths.sh >> "$GITHUB_OUTPUT"
-
-      - name: Restore the toolchain
-        uses: actions/cache/restore@v4
-        with:
-          key: ${{ needs.toolchain.outputs.key }}
-          path: ${{ steps.key.outputs.paths }}
-          fail-on-cache-miss: true
-
-      - name: Mark the toolchain up to date
-        # The checkout is newer than the cached files; without this bmake
-        # would rebuild mig, and with it LLVM.
-        run: tools/ci/host-setup.sh touch-toolchain
-
       - name: Build the system
         run: |
           sudo --preserve-env=GITHUB_ACTIONS,LOGDIR \
@@ -163,11 +90,12 @@ jobs:
           sudo chown "$(id -u):$(id -g)" "$BUILD_DIR/logs"
 
       - name: Check the toolchain against its manifest
-        # tools/toolchain/MANIFEST: the sources' trees, the tools' versions,
-        # and the same input compiled, linked and archived twice to the
-        # same bytes.
+        # The release's tools/manifest.sh: the tools' versions, and the same
+        # input compiled, linked and archived twice to the same bytes
+        # (Minkar.sdk exists now).
         run: |
-          tools/toolchain/manifest.sh check \
+          ver=$(awk '$1 == "version" { print $2 }' tools/toolchain/MANIFEST.bin)
+          sh "$BUILD_DIR/src-cache/minkar-toolchain-$ver-src/tools/manifest.sh" check \
             "$BUILD_DIR/Developer/Platforms/Minkar.platform/Developer/Toolchains/Default.xctoolchain"
 
       - name: Compile for arm64 (lane ARM, ARM0)

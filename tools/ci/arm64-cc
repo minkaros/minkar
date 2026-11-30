@@ -5,7 +5,7 @@
 #
 # Lane ARM's ARM0 (Docs/ROADMAP.md): the compiler the arm64 compile check
 # gives bmake as CC and CXX (arm64-c++ links here). It runs ARM64_CLANG (an
-# arm64-capable clang: the tree's own is built for x86 only so far) on the
+# arm64-capable clang: the tree's own, since R1) on the
 # same command line for arm64-apple-macosx11.0, with the arm64 headers
 # that tools/ci/arm64-compile.sh installs from Kernel/xnu (ARM64_INCLUDE)
 # after Minkar.sdk's own. Objects only: nothing is linked.
