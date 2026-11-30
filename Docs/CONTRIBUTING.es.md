@@ -83,6 +83,26 @@ El trabajo va a `devel`. `devel` pasa a `main` cuando se cierra un hito o, como 
 una vez por semana, y solo por avance directo (`git push origin devel:main`, sin commits
 de fusión), para que la CI, que corre en `main`, compruebe lotes pequeños.
 
+### La rama del kernel nuevo: `darwin25`
+
+Hasta que cierre el cambio de kernel (carril KX, KX3; [ADR 0003](ADR/0003-Kernel-Upgrade.md)),
+conviven dos kernels:
+
+- `devel` sigue en Darwin 19.6.0: su `kern.osrelease`, `uname -r`, `DARWIN_VERSION` y
+  `TARGET_TRIPLE` no cambian.
+- `darwin25` es donde se levanta Darwin 25. Se creó desde `devel` después de R1
+  ([Structure.md](Structure.md)); las fuentes del kernel y lo que se mueve con él van
+  solo ahí.
+- El código nuevo de frameworks y del escritorio se escribe en `devel`, y debe compilar
+  sobre los dos kernels: no depende de una interfaz que solo tenga uno de ellos. El
+  código que sí depende va en `darwin25`.
+- `devel` se integra en `darwin25` (`git merge devel` en `darwin25`) al menos una vez por
+  semana; los conflictos se resuelven en `darwin25`. Nunca al revés, nunca con rebase,
+  hasta que `darwin25` sustituya a Darwin 19 en `devel` (KX3).
+- Si algo nuevo de `devel` no compila sobre Darwin 25, se arregla en `devel` de forma que
+  sirva a los dos.
+- La CI compila también `darwin25`; la arranca cuando el gate M2 pase allí.
+
 ## Atajos de desarrollo
 
 Una solución temporal tomada durante el desarrollo se marca en el código con el hito que

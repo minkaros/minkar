@@ -432,7 +432,9 @@ que falla:
 ## Integración continua
 
 `.github/workflows/build-boottest.yml` se ejecuta con los push y pull
-requests a `main` y a mano (Actions > build and boottest > Run workflow, en
+requests a `main`, con los push a `darwin25` (la rama del kernel nuevo, que
+compila pero no arranca hasta que el gate M2 pase allí;
+[CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-rama-del-kernel-nuevo-darwin25)) y a mano (Actions > build and boottest > Run workflow, en
 cualquier rama): una ejecución tarda más de dos horas, así que los lotes de
 `devel` se verifican en local. Los cambios van primero a
 `devel`. En un runner Ubuntu 24.04 alojado por GitHub:

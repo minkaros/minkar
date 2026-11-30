@@ -33,7 +33,7 @@ Last reviewed: 2026-11-27. Spanish: [README.es.md](README.es.md).
 - 19.6.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2
 - After 19.6.x: Darwin 25, arm64 in QEMU, SwiftUI
 
-_Updated 2026-11-30, devel `5cfe359f5b`_
+_Updated 2026-11-30, devel `c275d59aae`_
 <!-- progress:readme:end -->
 
 Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how far:

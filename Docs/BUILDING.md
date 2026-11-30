@@ -406,7 +406,9 @@ and prints the end of the log of a stage that fails:
 ## Continuous integration
 
 `.github/workflows/build-boottest.yml` runs on pushes and pull requests
-to `main` and by hand (Actions > build and boottest > Run workflow, on
+to `main`, on pushes to `darwin25` (the new kernel's branch, which it
+builds but does not boot until gate M2 passes there;
+[CONTRIBUTING.md](CONTRIBUTING.md#the-new-kernels-branch-darwin25)) and by hand (Actions > build and boottest > Run workflow, on
 any branch): a run takes more than two hours, so `devel`'s batches are
 verified locally. Changes go to `devel` first. On a
 GitHub-hosted Ubuntu 24.04 runner it:

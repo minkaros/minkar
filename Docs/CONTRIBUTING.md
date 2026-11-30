@@ -75,6 +75,26 @@ closes or, at the latest, once a week, and only by fast-forward
 (`git push origin devel:main`, no merge commits), so the CI, which runs on
 `main`, checks small batches.
 
+### The new kernel's branch: `darwin25`
+
+Until the kernel move closes (lane KX, KX3; [ADR 0003](ADR/0003-Kernel-Upgrade.md)),
+two kernels live side by side:
+
+- `devel` stays on Darwin 19.6.0: its `kern.osrelease`, `uname -r`, `DARWIN_VERSION`
+  and `TARGET_TRIPLE` do not change.
+- `darwin25` is where Darwin 25 is brought up. It was made from `devel` after R1
+  ([Structure.md](Structure.md)); the kernel's sources and what moves with it go there
+  only.
+- New framework and desktop code is written on `devel`, and must build on both
+  kernels: it does not depend on an interface only one of them has. Code that does
+  belongs on `darwin25`.
+- `devel` is merged into `darwin25` (`git merge devel` on `darwin25`), at least once a
+  week; the conflicts are resolved on `darwin25`. Never the other way, never a rebase,
+  until `darwin25` replaces Darwin 19 on `devel` (KX3).
+- If something new on `devel` does not build on Darwin 25, it is fixed on `devel` in a
+  way that serves both.
+- The CI builds `darwin25` too; it boots it once gate M2 passes there.
+
 ## Development shortcuts
 
 A temporary solution taken during development is marked in the code with
