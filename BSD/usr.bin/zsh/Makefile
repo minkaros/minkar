@@ -20,6 +20,13 @@ ZSH_JOBS =	-j${.MAKE.JOBS:U1}
 ZSH_NO_MODULES = attr|cap|db/gdbm|pcre|example
 
 ${.OBJDIR}/Src/zsh: ${.CURDIR}/Makefile
+	# configure, config.h.in and stamp-h.in are generated files kept in
+	# the tree; a checkout gives them its own times, which can make them
+	# look older than configure.ac to zsh's Makefiles. gmake then runs
+	# autoconf and configure again, which writes config.modules anew and
+	# undoes the sed below (zsh/mathfunc left out). Same time for all
+	# three: none older than what it is made from.
+	touch ${.CURDIR}/configure ${.CURDIR}/config.h.in ${.CURDIR}/stamp-h.in
 	CC=${CC} \
 	CFLAGS="--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -O2 -Wno-nullability-completeness" \
 	LDFLAGS="--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -fuse-ld=${LD}" \
