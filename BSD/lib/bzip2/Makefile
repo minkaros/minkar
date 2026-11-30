@@ -13,7 +13,7 @@ SRCS = ./src/blocksort.c \
 	./src/huffman.c \
 	./src/randtable.c
 
-.if "${CpuArch}" == "aarch64"
+.if "${CpuArch}" == "arm64"
 SRCS +=	./src/arm64/crc32vec.s
 .else if "${CpuArch}" == "x86_64"
 SRCS +=	./src/x86_64/crc32vec.s

@@ -16,12 +16,15 @@ KERNEL_CONFIGS = RELEASE
 
 ROOT_SOURCE_DIR = ${.CURDIR}
 
+# CpuArch is the Darwin name of the architecture, as in a triple (x86_64,
+# arm64); BuildArch, LLVM's (X86, AArch64). BSD/share/mk's sys.mk keeps
+# FreeBSD's names in MACHINE_CPUARCH (amd64, aarch64).
 .if ${MACHINE} == "x86_64" || ${MACHINE} == "amd64"
     BuildArch = X86
     CpuArch = x86_64
 .else
     BuildArch = AArch64
-    CpuArch = aarch64
+    CpuArch = arm64
 .endif
 MACHINE_CPUARCH = ${CpuArch}
 MK_UNIFIED_OBJDIR = no
