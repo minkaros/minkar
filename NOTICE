@@ -87,11 +87,11 @@ Frameworks/CoreServices/LICENSE.txt)
 
 Other components
 - LLVM's libc++, libc++abi, libunwind and compiler-rt - Apache-2.0 WITH
-  LLVM-exception (Developer/Default.xctoolchain/llvm/LICENSE.TXT and the
+  LLVM-exception (minkar-toolchain's llvm/LICENSE.TXT and the
   LICENSE.TXT of each)
 - Swift 6.4.2 runtime and standard library (/usr/lib/swift) - Apache-2.0
   with the Runtime Library Exception
-  (Developer/Default.xctoolchain/swift/MANIFEST; LICENSE.txt of the
+  (minkar-toolchain's swift/MANIFEST; LICENSE.txt of the
   release)
 - Swift 5.4 overlays - Apache-2.0 with the Runtime Library Exception
   (Libraries/swift/overlays/MANIFEST)
@@ -279,42 +279,49 @@ GPL or LGPL code is linked statically into Minkar's own.
    in the system image)
 =======================================================================
 
+The toolchain is its own repository, minkaros/minkar-toolchain, fetched
+as a pinned release (tools/toolchain/MANIFEST.bin and MANIFEST.src); its
+NOTICE lists each of its components:
+
 - LLVM, clang, lld (swiftlang's swift-6.4.2-RELEASE, LLVM 21.1.6) -
   Apache-2.0 WITH LLVM-exception
-  (Developer/Default.xctoolchain/llvm/LICENSE.TXT)
+  (minkar-toolchain's llvm/LICENSE.TXT)
 - tapi 1600.0.11.8 - Apache-2.0 WITH LLVM-exception
-  (Developer/Default.xctoolchain/llvm/tapi/LICENSE.TXT)
+  (minkar-toolchain's llvm/tapi/LICENSE.TXT)
 - cctools and ld64 - Apple Public Source License 2.0
-  (Developer/Default.xctoolchain/cctools); cctools' as - GPL
-  (Developer/Default.xctoolchain/cctools/as/COPYING)
+  (minkar-toolchain's cctools); cctools' as - GPL
+  (minkar-toolchain's cctools/as/COPYING)
 - Swift 6.4.2 compiler, swift-syntax and swift-experimental-string-processing
   - Apache-2.0 with the Runtime Library Exception; swift-cmark -
-  BSD-2-Clause (Developer/Default.xctoolchain/swift/MANIFEST*)
+  BSD-2-Clause (minkar-toolchain's swift/MANIFEST*)
 - Swift 6.4.2 for the build host (swift.org's release) - Apache-2.0 with
   the Runtime Library Exception
-  (Developer/Default.xctoolchain/swift/MANIFEST.host-swift)
+  (minkar-toolchain's swift/MANIFEST.host-swift)
 - swift-build (swift-6.4.2-RELEASE) and the packages it is built from
   (swift-llbuild, swift-driver, swift-tools-protocols and
   swift-tools-support-core at swift-6.4.2-RELEASE; swift-system 1.8.1,
   swift-argument-parser 1.8.2, swift-toolchain-sqlite 1.0.13) -
-  Apache-2.0 (Developer/Default.xctoolchain/swift-build/MANIFEST*)
+  Apache-2.0 (minkar-toolchain's swift-build/MANIFEST*)
 - xcbuild - BSD-2-Clause and BSD-3-Clause
-  (Developer/Default.xctoolchain/xcbuild/LICENSE)
-- GNU make 4.4.1 (Developer/Default.xctoolchain/gmake) - GPL-3.0
-- mig - Apple Public Source License 2.0 (Developer/Default.xctoolchain/mig)
-- xar - BSD-3-Clause (Developer/Default.xctoolchain/xar)
-- unifdef 2.5.6 - BSD-2-Clause (Developer/Default.xctoolchain/unifdef)
-- rpcgen - the Sun RPC license (Developer/Default.xctoolchain/rpcgen)
+  (minkar-toolchain's xcbuild/LICENSE)
+- GNU make 4.4.1 (minkar-toolchain's gmake) - GPL-3.0
+- mig - Apple Public Source License 2.0 (minkar-toolchain's mig)
+- xar - BSD-3-Clause (minkar-toolchain's xar)
+- unifdef 2.5.6 - BSD-2-Clause (minkar-toolchain's unifdef)
+- rpcgen - the Sun RPC license (minkar-toolchain's rpcgen)
 - the CTF tools' headers - Apple Public Source License 2.0, CDDL-1.0 and
   LGPL-2.0, per file; one, darwin_shim.h, under the APSL 1.1
-  (Developer/Default.xctoolchain/dtrace_ctf/include)
+  (minkar-toolchain's dtrace_ctf/include)
 - the reference platform's open-source headers - Apple Public Source
   License 2.0, per file; i386/_limits.h and arm/_limits.h under the APSL
-  1.1 (Developer/Default.xctoolchain/include)
+  1.1 (minkar-toolchain's include)
 - lzvndecode - BSD-3-Clause and MIT, per file
-  (Developer/Default.xctoolchain/lzvndecode)
+  (minkar-toolchain's lzvndecode)
 - iig (ravynOS, LICENSE-ravynOS) and ibtool (BSD-2-Clause)
-  (Developer/Default.xctoolchain/iig, ibtool)
+  (minkar-toolchain's iig, ibtool)
+
+The other build tools:
+
 - GNU gperf (Frameworks/CoreText/gperf) - GPL-3.0
 - glslang 14.3.0 - BSD-3-Clause and others (BSD/lib/mesa/MANIFEST.glslang)
 - Meson 1.6.1, Mako 1.3.8, MarkupSafe 3.0.2, packaging 24.2 and PyYAML

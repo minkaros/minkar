@@ -1,1 +1,0 @@
-void in_clang();

@@ -1,5 +1,0 @@
-framework module TestFramework {
-  umbrella header "TestFramework.h"
-  export *
-  module * { export * }
-}
