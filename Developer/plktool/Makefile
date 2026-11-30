@@ -13,10 +13,10 @@ CFLAGS = -I${ROOT_SOURCE_DIR}/Kernel/kext_tools/FILES/3rd \
 	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
 	-I${ROOT_SOURCE_DIR}/Kernel/IOKitUser/kext.subproj \
 	-I${ROOT_SOURCE_DIR}/Kernel/IOKitUser \
-	-include${.CURDIR}/../include/Availability.h \
-	-include${.CURDIR}/../include/AvailabilityInternal.h \
-	-include${.CURDIR}/../include/AvailabilityMacros.h \
-	-include${.CURDIR}/../include/AvailabilityVersions.h \
+	-include${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/include/Availability.h \
+	-include${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/include/AvailabilityInternal.h \
+	-include${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/include/AvailabilityMacros.h \
+	-include${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/include/AvailabilityVersions.h \
 	-D__APPLE_CPP__ -D__LITTLE_ENDIAN__ -w -g -O0
 
 # This uses Open CF-Lite, not our CoreFoundation. Make sure you have

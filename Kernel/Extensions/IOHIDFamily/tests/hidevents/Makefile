@@ -22,7 +22,7 @@ LDFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} 
 	-fuse-ld=${LD}
 LDADD += -framework IOKit -framework CoreFoundation
 
-CODESIGN = python3 -B ${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/codesign/codesign.py
+CODESIGN = python3 -B ${ROOT_SOURCE_DIR}/Developer/codesign/codesign.py
 
 all: to-sysroot
 

@@ -42,7 +42,7 @@ LDFLAGS += --sysroot=${MINKAR_SDKROOT}
 .endif
 
 LDFLAGS += -bundle
-CODESIGN ?= python3 -B ${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/codesign/codesign.py
+CODESIGN ?= python3 -B ${ROOT_SOURCE_DIR}/Developer/codesign/codesign.py
 
 .for fmwk in ${FRAMEWORKS}
 LDFLAGS += -framework ${fmwk}

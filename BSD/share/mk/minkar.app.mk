@@ -48,7 +48,7 @@ LDFLAGS += --sysroot=${MINKAR_SDKROOT}
 .endif
 
 # Run from the source tree so the toolchain need not be rebuilt first.
-CODESIGN ?= python3 -B ${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/codesign/codesign.py
+CODESIGN ?= python3 -B ${ROOT_SOURCE_DIR}/Developer/codesign/codesign.py
 .if defined(ENTITLEMENTS) && !empty(ENTITLEMENTS)
 _CODESIGN_FLAGS = --entitlements ${.CURDIR}/${ENTITLEMENTS}
 .endif

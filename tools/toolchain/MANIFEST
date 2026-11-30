@@ -9,6 +9,8 @@
 #
 # Kept outside Developer/Default.xctoolchain: CI caches the toolchain by
 # that directory's tree, which this file would change.
+# plktool and codesign, tools of the system's build, are in Developer/
+# (Docs/Structure.md, R1).
 #
 # tools/toolchain/manifest.sh check [toolchain] verifies the trees and,
 # given a built toolchain, the tools' versions and that the same input
@@ -27,11 +29,9 @@ gmake | gmake | GNU make 4.4.1 | 2d1f9546a24250b10dc3f8956f5d2023b7d18360 | gmak
 unifdef | unifdef | unifdef 2.5.6 | 16a54abbef230dcbbf102b72afbb2c2d6d6861e2 | unifdef -V: Version: unifdef-2.5.6
 dtrace_ctf | dtrace_ctf | Apple dtrace-338.100.1 CTF tools (BSD/usr.sbin/dtrace/dist) | c922e8bdd5ad53456987ba73c0785e3e82b94d67 | -
 rpcgen | rpcgen | Minkar | 6fb404d1adf353540cacbab517924ef2a72a28da | -
-plktool | plktool | Minkar | 76802f1b50ab912027048674e40cd344e191f0ee | -
 xcbuild | xcbuild | darlinghq xcbuild (main) | 6b8acd6ca15808f196bfc4fde641bf97949b8d1c | -
 swift-build | swift-build | swift-6.4.2-RELEASE (swiftlang/swift-build, fetched by MANIFEST) | f66011633055a3f3be21134c2592556a4ede0791 | -
 lzvndecode | lzvndecode | Minkar | 8f6f6c0248a3f1f127fafb47fa1fa6540c91e4df | -
 iig | iig | Minkar | e465e01363a6df55babb7a72afa9d3e51bc1bd5c | -
-codesign | codesign | Minkar | 6991a776d495a08b441b25987532d2d7eece5827 | -
 ibtool | ibtool | Minkar | e73ec0b31c09e64404c39c27c284ad95a6f51397 | -
 include | include | Apple's open-source headers | 7337bacc74dd1bf7812453c6e016069dde21dd6c | -

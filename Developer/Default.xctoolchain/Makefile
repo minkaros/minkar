@@ -27,7 +27,7 @@ ${.OBJDIR}/tapi/Version.inc: ${.CURDIR}/llvm/tapi/include/tapi/Version.inc.in
 
 SUBDIR = gmake mig unifdef cctools/libstuff cctools/libmacho xar rpcgen \
 	 llvm swift \
-	 cctools dtrace_ctf plktool xcbuild swift-build lzvndecode iig codesign ibtool
+	 cctools dtrace_ctf xcbuild swift-build lzvndecode iig ibtool
 
 .include <bsd.subdir.mk>
 

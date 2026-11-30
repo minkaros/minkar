@@ -402,7 +402,7 @@ Las partes portables del sistema tienen pruebas en el anfitrión (clang,
 ASan/UBSan):
 
 * `make -C Frameworks/OpenGL/tests`
-* `python3 -B Developer/Default.xctoolchain/codesign/tests/test_codesign.py`
+* `python3 -B Developer/codesign/tests/test_codesign.py`
 * `make -C Libraries/Libsystem/libsystem_c/minkar_crypt/tests` (SHA-crypt de crypt(3))
 * `cc -DTEST -I Libraries/Libsystem/libsystem_coreservices -o /tmp/sysdir_test Libraries/Libsystem/libsystem_coreservices/sysdir.c && /tmp/sysdir_test`
 

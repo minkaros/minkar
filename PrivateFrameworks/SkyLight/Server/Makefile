@@ -52,7 +52,7 @@ main.o WSDisplayServices.o WSWindowList.o WSCompositor.o WSEvents.o WSTaps.o WSH
 
 # Signed with its entitlements; the image build puts it in the trust cache
 # (Docs/ADR/0001-Kernel-Entitlements.md).
-CODESIGN = python3 -B ${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain/codesign/codesign.py
+CODESIGN = python3 -B ${ROOT_SOURCE_DIR}/Developer/codesign/codesign.py
 
 all: to-sysroot
 

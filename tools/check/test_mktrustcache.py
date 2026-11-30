@@ -44,7 +44,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(TOP, 'Developer', 'Default.xctoolchain', 'codesign', 'tests'))
+sys.path.insert(0, os.path.join(TOP, 'Developer', 'codesign', 'tests'))
 import mktrustcache  # noqa: E402
 from mktrustcache import codesign  # noqa: E402
 from test_codesign import synthetic_macho  # noqa: E402

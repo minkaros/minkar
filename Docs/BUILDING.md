@@ -379,7 +379,7 @@ boot, and the version and family of the top Makefile (`PROD_VERSION`,
 Portable parts of the system have host-side tests (clang, ASan/UBSan):
 
 * `make -C Frameworks/OpenGL/tests`
-* `python3 -B Developer/Default.xctoolchain/codesign/tests/test_codesign.py`
+* `python3 -B Developer/codesign/tests/test_codesign.py`
 * `make -C Libraries/Libsystem/libsystem_c/minkar_crypt/tests` (crypt(3) SHA-crypt)
 * `cc -DTEST -I Libraries/Libsystem/libsystem_coreservices -o /tmp/sysdir_test Libraries/Libsystem/libsystem_coreservices/sysdir.c && /tmp/sysdir_test`
 
