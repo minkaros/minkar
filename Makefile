@@ -247,7 +247,7 @@ ${l}: .PHONY
 .endfor
 
 toolchain-check: .PHONY
-	sh ${TOOLCHAIN_SRC}/tools/manifest.sh check ${TOOLCHAIN}
+	env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL sh ${TOOLCHAIN_SRC}/tools/manifest.sh check ${TOOLCHAIN}
 
 kernel-check: .PHONY
 	${SYSROOT_CHECK} macho /System/Library/Kernels/kernel

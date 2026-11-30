@@ -41,7 +41,9 @@ if [ "$(cat "$stamp" 2>/dev/null)" != "$want" ]; then
 	rsync -rlc --delete "$dir_bin/llvm_host/" "$host/"
 	find "$host/lib/cmake" -name '*.cmake' -exec sed -i \
 	    -e "s#@LLVM_HOST@#$host#g" -e "s#@TOOLCHAIN_SRC@#$dir_src#g" {} +
-	sh "$dir_src/tools/manifest.sh" check "$tc" >&2 ||
+	# Run from bmake, whose MAKEFLAGS (-J, -m) the toolchain's gmake
+	# rejects when the manifest runs it.
+	env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL sh "$dir_src/tools/manifest.sh" check "$tc" >&2 ||
 	    { echo "fetch.sh: the fetched toolchain does not match its manifest" >&2; exit 1; }
 	mkdir -p "$(dirname "$stamp")"
 	printf '%s\n' "$want" > "$stamp"
