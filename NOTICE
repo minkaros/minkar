@@ -89,7 +89,7 @@ Other components
 - LLVM's libc++, libc++abi, libunwind and compiler-rt - Apache-2.0 WITH
   LLVM-exception (Developer/Default.xctoolchain/llvm/LICENSE.TXT and the
   LICENSE.TXT of each)
-- Swift 6.0 runtime and standard library (/usr/lib/swift) - Apache-2.0
+- Swift 6.4.2 runtime and standard library (/usr/lib/swift) - Apache-2.0
   with the Runtime Library Exception
   (Developer/Default.xctoolchain/swift/MANIFEST; LICENSE.txt of the
   release)
@@ -279,21 +279,42 @@ GPL or LGPL code is linked statically into Minkar's own.
    in the system image)
 =======================================================================
 
-- LLVM, clang, lld - Apache-2.0 WITH LLVM-exception
+- LLVM, clang, lld (swiftlang's swift-6.4.2-RELEASE, LLVM 21.1.6) -
+  Apache-2.0 WITH LLVM-exception
   (Developer/Default.xctoolchain/llvm/LICENSE.TXT)
-- tapi - Apache-2.0 WITH LLVM-exception
+- tapi 1600.0.11.8 - Apache-2.0 WITH LLVM-exception
   (Developer/Default.xctoolchain/llvm/tapi/LICENSE.TXT)
 - cctools and ld64 - Apple Public Source License 2.0
   (Developer/Default.xctoolchain/cctools); cctools' as - GPL
   (Developer/Default.xctoolchain/cctools/as/COPYING)
-- Swift 6.0 compiler, swift-syntax and swift-experimental-string-processing
+- Swift 6.4.2 compiler, swift-syntax and swift-experimental-string-processing
   - Apache-2.0 with the Runtime Library Exception; swift-cmark -
   BSD-2-Clause (Developer/Default.xctoolchain/swift/MANIFEST*)
-- Swift 6.0 for the build host (swift.org's release) - Apache-2.0 with
+- Swift 6.4.2 for the build host (swift.org's release) - Apache-2.0 with
   the Runtime Library Exception
   (Developer/Default.xctoolchain/swift/MANIFEST.host-swift)
-- xcbuild (Developer/Default.xctoolchain/xcbuild/LICENSE)
-- GNU make (Developer/Default.xctoolchain/gmake) - GPL-3.0
+- swift-build (swift-6.4.2-RELEASE) and the packages it is built from
+  (swift-llbuild, swift-driver, swift-tools-protocols and
+  swift-tools-support-core at swift-6.4.2-RELEASE; swift-system 1.8.1,
+  swift-argument-parser 1.8.2, swift-toolchain-sqlite 1.0.13) -
+  Apache-2.0 (Developer/Default.xctoolchain/swift-build/MANIFEST*)
+- xcbuild - BSD-2-Clause and BSD-3-Clause
+  (Developer/Default.xctoolchain/xcbuild/LICENSE)
+- GNU make 4.4.1 (Developer/Default.xctoolchain/gmake) - GPL-3.0
+- mig - Apple Public Source License 2.0 (Developer/Default.xctoolchain/mig)
+- xar - BSD-3-Clause (Developer/Default.xctoolchain/xar)
+- unifdef 2.5.6 - BSD-2-Clause (Developer/Default.xctoolchain/unifdef)
+- rpcgen - the Sun RPC license (Developer/Default.xctoolchain/rpcgen)
+- the CTF tools' headers - Apple Public Source License 2.0, CDDL-1.0 and
+  LGPL-2.0, per file; one, darwin_shim.h, under the APSL 1.1
+  (Developer/Default.xctoolchain/dtrace_ctf/include)
+- the reference platform's open-source headers - Apple Public Source
+  License 2.0, per file; i386/_limits.h and arm/_limits.h under the APSL
+  1.1 (Developer/Default.xctoolchain/include)
+- lzvndecode - BSD-3-Clause and MIT, per file
+  (Developer/Default.xctoolchain/lzvndecode)
+- iig (ravynOS, LICENSE-ravynOS) and ibtool (BSD-2-Clause)
+  (Developer/Default.xctoolchain/iig, ibtool)
 - GNU gperf (Frameworks/CoreText/gperf) - GPL-3.0
 - glslang 14.3.0 - BSD-3-Clause and others (BSD/lib/mesa/MANIFEST.glslang)
 - Meson 1.6.1, Mako 1.3.8, MarkupSafe 3.0.2, packaging 24.2 and PyYAML
