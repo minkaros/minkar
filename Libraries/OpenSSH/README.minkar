@@ -1,7 +1,7 @@
 OpenSSH for Minkar
 ===================
 
-openssh/ is OpenSSH portable 10.6p1, unmodified:
+openssh/ is OpenSSH portable 10.6p1, with one change (below):
 
   https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p1.tar.gz
   sha256 a9dc9565dffe8640f64d863cd29a32bc4a3dbdec0566a7fc44c5d6ee767d5f39
@@ -41,3 +41,11 @@ Installed: ssh, scp, sftp, ssh-keygen, ssh-add, ssh-agent and ssh-keyscan
 in /usr/bin; sshd in /usr/sbin; sshd-session, sshd-auth and sftp-server in
 /usr/libexec; the configuration in /etc/ssh. The privilege separation user
 is _sshd (uid 75), as on macOS.
+
+Our change to openssh/
+* audit-bsm.c: bsm_audit_session_setup() zeroes the session's audit
+  information before setaudit_addr(). Upstream fills in the fields it
+  knows and leaves the rest (on Darwin, ai_flags) as the stack had them,
+  so an ssh login's session got stray flags: by chance the one that gives
+  a session access to the screen, which authd then trusted. With them
+  zeroed, an ssh session has no flags, so no access to the screen.

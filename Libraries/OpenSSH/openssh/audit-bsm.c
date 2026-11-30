@@ -306,6 +306,7 @@ bsm_audit_session_setup(void)
 		return;
 	}
 
+	memset(&info, 0, sizeof(info));
 	if (the_authctxt->valid)
 		info.ai_auid = the_authctxt->pw->pw_uid;
 	else
