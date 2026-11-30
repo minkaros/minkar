@@ -18,7 +18,7 @@ records how far it got in [progress/compatibility.tsv](progress/compatibility.ts
 <!-- compat:matrix:begin -->
 _Checked: 2026-11-29 on 28cdede29a; ProductVersion 10.15; the gate took 14 minutes._
 
-7 of 17 apps work; 0 more show a window.
+6 of 16 apps work; 0 more show a window.
 
 ### The API 19 set (BC4)
 
@@ -30,7 +30,6 @@ _Checked: 2026-11-29 on 28cdede29a; ProductVersion 10.15; the gate took 14 minut
 | Platypus | 5.4.1 | 10.11 | arm64, x86_64 | `works` | yes | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
 | Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 322,97, 892x633; menus, About, its list of open files has rows (launchd (140)), Quit and a second launch |
 | TextMate | 2.0.23 | 10.12 | arm64, x86_64 | `works` | yes | as minkar; a window at 426,164, 427x425; menus, About, a document typed into and saved, Quit and a second launch |
-| Thunderbird | 160.0 | 10.15 | arm64, x86_64 | `works` | yes | as minkar; a window at 0,22, 1280x708; menus, About, its settings opened and closed, Quit and a second launch |
 
 ### The next designated apps (BC5 on)
 

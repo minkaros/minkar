@@ -20,7 +20,7 @@ mismo commit.
 - Un servidor de ventanas que compone en la GPU y el escritorio Atlas: inicio de sesión, barra de menús, Dock, Files, Preferencias
 - Terminal, Editor de texto, Monitor del sistema y Registros; imágenes de disco, impresión, un instalador del sistema
 - WebKit sobre WPE, audio, MIDI y vídeo (CoreAudio, CoreMIDI, AVFoundation, los medios de WebKit)
-- Firefox, Thunderbird, Hex Fiend, Skim, TextMate, Platypus y Sloth desde sus binarios publicados
+- Firefox, Hex Fiend, Skim, TextMate, Platypus y Sloth desde sus binarios publicados
 
 **En curso**
 

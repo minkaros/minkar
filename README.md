@@ -19,7 +19,7 @@ Last reviewed: 2026-11-27. Spanish: [README.es.md](README.es.md).
 - A GPU-composited window server and the Atlas desktop: login window, menu bar, Dock, Files, System Preferences
 - Terminal, Text Editor, System Monitor and Logs; disk images, printing, a system installer
 - WebKit on WPE, audio, MIDI and video (CoreAudio, CoreMIDI, AVFoundation, WebKit's media)
-- Firefox, Thunderbird, Hex Fiend, Skim, TextMate, Platypus and Sloth from their published binaries
+- Firefox, Hex Fiend, Skim, TextMate, Platypus and Sloth from their published binaries
 
 **In progress**
 

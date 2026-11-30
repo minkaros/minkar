@@ -295,7 +295,7 @@ works = [
   "A GPU-composited window server and the Atlas desktop: login window, menu bar, Dock, Files, System Preferences",
   "Terminal, Text Editor, System Monitor and Logs; disk images, printing, a system installer",
   "WebKit on WPE, audio, MIDI and video (CoreAudio, CoreMIDI, AVFoundation, WebKit's media)",
-  "Firefox, Thunderbird, Hex Fiend, Skim, TextMate, Platypus and Sloth from their published binaries",
+  "Firefox, Hex Fiend, Skim, TextMate, Platypus and Sloth from their published binaries",
 ]
 progress = [
   "Minkar 19.6.0 (gate M6): printing over USB, the final image tried on PC 1, the release",
@@ -313,7 +313,7 @@ works_es = [
   "Un servidor de ventanas que compone en la GPU y el escritorio Atlas: inicio de sesión, barra de menús, Dock, Files, Preferencias",
   "Terminal, Editor de texto, Monitor del sistema y Registros; imágenes de disco, impresión, un instalador del sistema",
   "WebKit sobre WPE, audio, MIDI y vídeo (CoreAudio, CoreMIDI, AVFoundation, los medios de WebKit)",
-  "Firefox, Thunderbird, Hex Fiend, Skim, TextMate, Platypus y Sloth desde sus binarios publicados",
+  "Firefox, Hex Fiend, Skim, TextMate, Platypus y Sloth desde sus binarios publicados",
 ]
 progress_es = [
   "Minkar 19.6.0 (gate M6): imprimir por USB, la imagen final probada en el PC 1, la publicación",

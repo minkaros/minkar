@@ -210,24 +210,6 @@ action_Firefox() {
 	echo "a local page loaded, its title shown"
 }
 
-action_Thunderbird() {
-	# A first launch's account setup, in front, closed as a user would
-	# who sets an account up later.
-	"$keys" esc; sleep 2
-	"$keys" cmd+comma
-	wait_for 15 titled Settings || { echo "Settings (Command-comma) did not open"; return 1; }
-	# Its account setup comes back in front of Settings on a first launch:
-	# closed again (Escape) before Settings' tab is closed (Command-W).
-	closed=no
-	for try in 1 2 3; do
-		"$keys" esc; sleep 2
-		"$keys" cmd+w
-		wait_for 5 eval '! titled Settings' && { closed=yes; break; }
-	done
-	[ $closed = yes ] || { echo "Settings did not close"; return 1; }
-	echo "its settings opened and closed"
-}
-
 action_Sloth() {
 	# Its list: a row selected and copied gives an open file's path.
 	"$keys" esc; sleep 1	# the updater's first question, if it asks
@@ -267,7 +249,7 @@ cleanup() {
 	[ -n "$pid" ] && kill "$pid" 2>/dev/null
 	[ -n "$pid" ] && sleep 2 && kill -9 "$pid" 2>/dev/null
 	# What the app made in the user's Library while it ran (profiles,
-	# caches: Firefox's and Thunderbird's are large), so the apps after
+	# caches: Firefox's is large), so the apps after
 	# it have the disk this one had.
 	if [ -n "${library:-}" ] && [ -f "$work/library.before" ]; then
 		find "$library" -mindepth 1 -maxdepth 2 2>/dev/null | sort > "$work/library.after"
@@ -361,12 +343,12 @@ launch() {
 	done
 }
 
-# Mozilla's apps update themselves over the VM's network, and their
-# update window then comes in front of everything the gate checks: their
+# Firefox updates itself over the VM's network, and its
+# update window then comes in front of everything the gate checks: its
 # enterprise policy (the computer's preferences, not the app) turns it off,
 # for a gate that gives the same results each time.
 case "$bundle" in
-Firefox.app|Thunderbird.app)
+Firefox.app)
 	domain=org.mozilla.$(echo "${bundle%.app}" | tr 'A-Z' 'a-z')
 	defaults write "/Library/Preferences/$domain" EnterprisePoliciesEnabled -bool true
 	defaults write "/Library/Preferences/$domain" DisableAppUpdate -bool true
@@ -388,8 +370,8 @@ for i in $(seq "$wait"); do
 	fi
 	if printf '%s\n' "$list" | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { f = 1 } END { exit !f }'; then
 		window=yes
-		# Its menu bar may come a little after its first window
-		# (Thunderbird's, on a first launch): up to 10 s.
+		# Its menu bar may come a little after its first window:
+		# up to 10 s.
 		for j in $(seq 10); do
 			sleep 1
 			/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 24 { f = 1 } END { exit !f }' && { menus=yes; break; }

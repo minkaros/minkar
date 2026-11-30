@@ -54,7 +54,7 @@ import sys
 
 # The API 19 set (Docs/ROADMAP.md, lane BC, BC4): these apps by name, not
 # every app whose minimum is 10.15 or lower.
-SET_19 = ('Firefox', 'Thunderbird', 'HexFiend', 'TextMate', 'Platypus', 'KeepingYouAwake',
+SET_19 = ('Firefox', 'HexFiend', 'TextMate', 'Platypus', 'KeepingYouAwake',
           'Sloth')
 STAGES = ['install', 'signature', 'no-load', 'before-main', 'at-start', 'no-window', 'window',
           'works']

@@ -7,7 +7,6 @@ Platypus	5.4.1	10.11	arm64+x86_64	works	7	yes	as minkar; a window at 308,127, 66
 KeepingYouAwake	1.6.8	10.13	arm64+x86_64	no-window	5	no	as minkar; running after 40s without a document window (only a panel, 416x169, at level 8); 
 Sloth	3.4	10.13	arm64+x86_64	works	7	yes	as minkar; a window at 322,97, 892x633; menus, About, its list of open files has rows (launchd (140)), Quit and a second launch
 Firefox	160.0	10.15	arm64+x86_64	works	7	yes	as minkar; a window at 0,22, 1280x708; menus, About, a local page loaded, its title shown, Quit and a second launch
-Thunderbird	160.0	10.15	arm64+x86_64	works	7	yes	as minkar; a window at 0,22, 1280x708; menus, About, its settings opened and closed, Quit and a second launch
 HexFiend	2.18.1	10.14.6	arm64+x86_64	works	7	yes	as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch
 iTerm2	3.7.8	13.0	arm64+x86_64	min-version	1	no	requires 13.0, Minkar reports 10.15; run anyway: signature: as minkar; MinkarCodeIntegrity: refused /Applications/iTerm.app/Contents/MacOS/iTerm2: restricted entitlement keychain-access-groups outside the trust cache
 Skim	1.7.19	10.13	arm64+x86_64	works	7	yes	as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch
