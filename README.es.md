@@ -24,16 +24,17 @@ mismo commit.
 
 **En curso**
 
-- Minkar 19.6.0 (gate M6): imprimir por USB, la imagen final probada en el PC 1, la publicación
+- Minkar 19.6.0 (gate M6 pasado): su publicación, con la confirmación del mantenedor
 - Firefox en el uso diario: existen todos los símbolos que importa; hechos sus mensajes sin comprobar
 - Drivers de GPU: la pantalla de la RDNA2 del PC 1 (R2b), después sus anillos y Vulkan (R3–R4)
 
 **Siguiente**
 
+- R1, el toolchain a su propio repositorio; KX1, Darwin 25 hasta el gate M2 en una rama
 - 19.6.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2
 - Después de 19.6.x: Darwin 25, arm64 en QEMU, SwiftUI
 
-_Actualizado el 2026-11-29, devel `e2aeb6a0d9`_
+_Actualizado el 2026-11-29, devel `8de197835c`_
 <!-- progress:readme:end -->
 
 Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y hasta dónde:
@@ -69,6 +70,7 @@ Todavía no hay una imagen para descargar. Compila una y arráncala en QEMU con 
 - [Docs/README.md](Docs/README.md): la documentación, por lector.
 - [Docs/CONTRIBUTING.es.md](Docs/CONTRIBUTING.es.md): cómo contribuir, y las primeras tareas.
 - [Docs/Compatibility.es.md](Docs/Compatibility.es.md): qué apps funcionan y qué necesitan.
+- [Docs/Releases/19.6.0.md](Docs/Releases/19.6.0.md): las notas de Minkar 19.6.0, la primera versión (en inglés).
 
 ## Créditos
 

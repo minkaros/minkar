@@ -14,6 +14,7 @@ reviewed: 2026-11-21.
 - [ROADMAP.md](ROADMAP.md) — the goal, the releases, and every open phase and lane.
 - [Progress.md](Progress.md) — the state at a glance, generated from `progress/status.toml`.
 - [Compatibility.md](Compatibility.md) — how far each designated app gets, and the frameworks they ask for.
+- [Releases/19.6.0.md](Releases/19.6.0.md) — the notes of Minkar 19.6.0: what it is, where it was tested, its images.
 
 ## Design and reference
 

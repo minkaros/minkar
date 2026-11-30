@@ -1,8 +1,8 @@
 # Minkar's project structure
 
-Status: **proposed**, 2026-11-20. The decision is the maintainer's (2026-11-20); this
-document says how each step would be done, with the numbers of the inventory made the
-same day (step R0). Nothing has moved.
+Status: **accepted**, 2026-11-21 (the maintainer's answers, section 8). The decision is
+the maintainer's (2026-11-20); this document says how each step is done, with the numbers
+of the inventory made the same day (step R0, done). Nothing has moved yet.
 
 ## 1. The decision
 

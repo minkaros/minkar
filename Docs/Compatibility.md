@@ -16,7 +16,7 @@ records how far it got in [progress/compatibility.tsv](progress/compatibility.ts
 (`BC_UPDATE=yes` writes it).
 
 <!-- compat:matrix:begin -->
-_Checked: 2026-11-29 on 28cdede29a; ProductVersion 10.15; the gate took 14 minutes._
+_Checked: 2026-11-29 on 8de197835c; ProductVersion 10.15; the gate took 13 minutes._
 
 6 of 16 apps work; 0 more show a window.
 
@@ -43,7 +43,7 @@ _Checked: 2026-11-29 on 28cdede29a; ProductVersion 10.15; the gate took 14 minut
 | Skim | 1.7.19 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
 | Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `min-version` | no | requires 12.0, Minkar reports 10.15; run anyway: no-load: as minkar; dyld: Library not loaded: /System/Library/Frameworks/QuickLookUI.framework/Versions/A/QuickLookUI Referenced from: /Applications/Transmission.app/Contents/MacOS/Transmission Reason: image not found  |
 | UTM | 5.0.9 | 12.0 | arm64, x86_64 | `min-version` | no | requires 12.0, Minkar reports 10.15; run anyway: install: ditto from the disk image failed |
-| VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `no-window` | no | as minkar; running after 40s without a document window (only a panel, 472x195, at level 8); 2026-11-29 19:03:12.638 VLC[2584:10cf4d7c0] PDF unimplemented: /work/build/minkar-tc/Frameworks/Onyx2D/O2PDFOperators.m 605 SMask not implemented, name=None |
+| VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `no-window` | no | as minkar; running after 40s without a document window (only a panel, 472x195, at level 8); 2026-11-30 02:03:56.047 VLC[2251:115c517c0] PDF unimplemented: /work/build/minkar-tc/Frameworks/Onyx2D/O2PDFOperators.m 605 SMask not implemented, name=None |
 | VSCodium | 1.143.17232 | 12.0 | x86_64 | `min-version` | no | requires 12.0, Minkar reports 10.15; run anyway: install: hdiutil attach: hdiutil: attach failed - no mountable file systems |
 
 Results, from the least far to the furthest:

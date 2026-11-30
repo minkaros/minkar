@@ -109,6 +109,11 @@ Gate M6, Minkar 19.6.0: instalado en una máquina física desde su propio medio 
 descargado, montado y su app ejecutada; Atlas completo para el uso diario (MB2–MB3, D2–D3,
 K2–K3, A0–A4, N0–N1, W0–W3); WebKit hasta W5; audio AU1–AU6 y AU8–AU10; el conjunto de apps
 19 en verde (BC4).
+Pasado el 29 nov 2026 con la imagen de `8de197835c`: en el PC 1, Minkar instalado desde el
+medio USB de la versión (`Minkar-19.6.0.img`) en un disco propio, Setup creó el
+administrador, y el sistema instalado no tiene cuentas de prueba, ni acceso de root, ni
+`/usr/local`; el gate M5 y un DMG (`tools/m5-gate.sh` y `tools/m6-dmg.sh` de las pruebas); en
+QEMU, los gates M2–M4 y BC, `install-gate.sh`, `check-release.sh` y la suite completa.
 
 - [x] DMG: UDIF con bloques ADC, zlib, bzip2, LZFSE y LZMA; `hdiutil convert` y `create`.
 - [x] Compresión de HFS+: lectura (zlib, LZVN, LZFSE) y escritura con `ditto --hfsCompression` (prueba `hfs-compression`).
@@ -151,7 +156,7 @@ estructuras se mantienen como en la plataforma de referencia.
 - [x] BC1 — La matriz generada, [Compatibility.es.md](Compatibility.es.md).
 - [ ] BC2 — Casos del cargador: chained fixups, `LC_BUILD_VERSION`, binarios universales, frameworks incrustados, firmas y hardened runtime, `SYSTEM_VERSION_COMPAT`; parcial.
 - [ ] BC3 — Auditoría de ABI a partir de las codificaciones de tipos de los binarios de las apps, sin las cabeceras del fabricante.
-- [x] BC4 — El conjunto de apps 19 funciona (`works` en el gate BC): TextMate, Platypus, Sloth, Firefox, Hex Fiend (KeepingYouAwake en 19.6.x; Thunderbird retirado de las apps designadas el 2026-11-29); `28cdede29a`.
+- [x] BC4 — El conjunto de apps 19 funciona (`works` en el gate BC): TextMate, Platypus, Sloth, Firefox, Hex Fiend (KeepingYouAwake en 19.6.x; Thunderbird retirado de las apps designadas el 2026-11-29); `28cdede29a`, de nuevo sobre `8de197835c`.
 - [ ] BC5… — Un grupo de apps designadas por cada subida de `ProductVersion`.
 
 ### Carril ARM — arm64
@@ -190,7 +195,7 @@ Detalle en [SwiftUI.md](SwiftUI.md).
 El núcleo se queda en un repositorio; el resto sale por pasos. Detalle en
 [Structure.md](Structure.md).
 
-- [ ] R0 — El inventario y Structure.md; no se mueve nada.
+- [x] R0 — El inventario y Structure.md (aceptado); no se mueve nada. `697a4f2656` `a3f373ba29`
 - [ ] R1 — El toolchain a su propio repositorio, como artefacto fijado, con AArch64; justo después de 19.6.0, antes de KX1.
 - [ ] R2 — Las fuentes de terceros de BSD como descargas fijadas más parches; 19.6.x.
 - [ ] R3 — La CI publica cada capa compilada; 19.6.x, después de R1.
@@ -205,13 +210,18 @@ Detalle en [GPU.md](GPU.md).
 
 ## Próximos pasos
 
-Carril A, en orden, para cerrar 19.6.0:
+Cuando salga 19.6.0:
 
-1. Por qué el PC 1 tarda cerca de un minuto en reiniciarse.
-2. Los gates M6 y BC con la imagen final; la suite completa; la imagen de publicación; `devel` a
-   `main` y la etiqueta 19.6.0, con la confirmación del mantenedor; 19.6.0 sale como Pre Alpha.
+1. R1 — el toolchain (`Developer/Default.xctoolchain`) a su propio repositorio, consumido como
+   un artefacto precompilado fijado por SHA-256, con AArch64 entre los destinos de su LLVM
+   ([Structure.md](Structure.md)). El repositorio lo crea el mantenedor.
+2. KX1 — Darwin 25 arranca x86-64 en QEMU hasta el gate M2, en su propia rama
+   ([ADR 0003](ADR/0003-Kernel-Upgrade.md)).
 
-El carril BC en paralelo: BC2. La GPU (R2b en el PC 1) en paralelo; lo que necesita el PC 2 espera a 19.6.x.
+En 19.6.x: los casos del cargador (BC2), y la subida de `ProductVersion` por encima de 10.15
+cuando el siguiente grupo de apps designadas pase el gate BC; KeepingYouAwake, el audio USB
+(AU7), el reposo (S3), las apps A5–A10, MB4, D4, K4 y las pruebas en el PC 2. La GPU (R2b en
+el PC 1) en paralelo.
 
 ## Riesgos
 

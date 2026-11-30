@@ -4,11 +4,11 @@ This page is generated from [progress/status.toml](progress/status.toml) by
 `bmake progress`; [ROADMAP.md](ROADMAP.md) is the source of truth.
 
 <!-- progress:summary:begin -->
-_Updated 2026-11-29, devel `e2aeb6a0d9`_
+_Updated 2026-11-29, devel `8de197835c`_
 
 | Plan | Progress |  | Now | Next |
 | --- | --- | --- | --- | --- |
-| **Gates** | 🟩🟩🟩🟩🟩🟩🟦⬜ | 6 / 8 | M6 Minkar 19.6.0 | Minkar 25.x |
+| **Gates** | 🟩🟩🟩🟩🟩🟩🟩⬜ | 7 / 8 | — | Minkar 25.x |
 | [Phases 0–2](ROADMAP.md) | 🟩🟩🟩 | 3 / 3 | — | — |
 | [Frameworks](ROADMAP.md#closed-phases) | 🟩🟨🟨🟨🟨🟩🟨🟩🟩 | 4 / 9 | libSystem, Foundation, CF-Lite, Security, Swift 6 | — |
 | [WindowServer](WindowServer.md) | 🟩🟩🟩🟩🟩🟩🟩🟩🟦 | 8 / 9 | WS6 | — |
@@ -24,7 +24,7 @@ _Updated 2026-11-29, devel `e2aeb6a0d9`_
 | [Lane KX](ROADMAP.md#lane-kx--new-kernel-darwin-25) | 🟩⬜⬜⬜ | 1 / 4 | — | KX1 M2 |
 | [Lane ARM](ROADMAP.md#lane-arm--arm64) | 🟩⬜⬜⬜ | 1 / 4 | — | ARM1 M2 |
 | [Lane SU](ROADMAP.md#lane-su--swiftui) | 🟦🟩🟦⬜⬜⬜ | 1 / 6 | SU0 report, SU1 design | SU2 engine |
-| [Lane R](ROADMAP.md#lane-r--structure) | 🟦⬜⬜⬜⬜ | 0 / 5 | R0 inventory | R1 toolchain |
+| [Lane R](ROADMAP.md#lane-r--structure) | 🟩🟦⬜⬜⬜ | 1 / 5 | R1 toolchain | R2 BSD |
 
 🟩 done · 🟦 in progress · 🟨 partial · ⬜ to do
 <!-- progress:summary:end -->

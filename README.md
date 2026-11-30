@@ -23,16 +23,17 @@ Last reviewed: 2026-11-27. Spanish: [README.es.md](README.es.md).
 
 **In progress**
 
-- Minkar 19.6.0 (gate M6): printing over USB, the final image tried on PC 1, the release
+- Minkar 19.6.0 (gate M6 passed): its publication, with the maintainer's confirmation
 - Firefox in daily use: every symbol it imports exists; its unchecked messages done
 - GPU drivers: the display on PC 1's RDNA2 (R2b), then its rings and Vulkan (R3–R4)
 
 **Next**
 
+- R1, the toolchain to its own repository; KX1, Darwin 25 to gate M2 in a branch
 - 19.6.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2
 - After 19.6.x: Darwin 25, arm64 in QEMU, SwiftUI
 
-_Updated 2026-11-29, devel `e2aeb6a0d9`_
+_Updated 2026-11-29, devel `8de197835c`_
 <!-- progress:readme:end -->
 
 Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how far:
@@ -66,6 +67,7 @@ There is no downloadable image yet. Build one and boot it in QEMU with the
 - [Docs/README.md](Docs/README.md): the documentation, by reader.
 - [Docs/CONTRIBUTING.md](Docs/CONTRIBUTING.md): how to contribute, and the first tasks.
 - [Docs/Compatibility.md](Docs/Compatibility.md): which apps run and what they need.
+- [Docs/Releases/19.6.0.md](Docs/Releases/19.6.0.md): the notes of Minkar 19.6.0, the first release.
 
 ## Credits
 

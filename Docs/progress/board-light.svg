@@ -1,50 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1001" viewBox="0 0 1120 1001" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img" aria-label="Minkar work board, 2026-11-29">
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1020" viewBox="0 0 1120 1020" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img" aria-label="Minkar work board, 2026-11-29">
 <title>Minkar work board, 2026-11-29</title>
-<rect width="1120" height="1001" fill="#ffffff"/>
+<rect width="1120" height="1020" fill="#ffffff"/>
 <text x="16" y="30" font-size="20" font-weight="700" fill="#1f2328" text-anchor="start">Minkar work board</text>
-<text x="16" y="52" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">2026-11-29 · devel e2aeb6a0d9</text>
-<rect x="16" y="70" width="261.5" height="923" rx="10" fill="#f6f8fa"/>
+<text x="16" y="52" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">2026-11-29 · devel 8de197835c</text>
+<rect x="16" y="70" width="261.5" height="942" rx="10" fill="#f6f8fa"/>
 <text x="30" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">DONE · LATEST</text>
-<rect x="26" y="114" width="241.5" height="165" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="114" width="5" height="165" rx="2" fill="#6e7781"/>
-<text x="42" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Firefox&#x27;s imports, all of</text>
-<text x="42" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">them</text>
-<text x="42" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">2414 of 2414 symbols:</text>
-<text x="42" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">ScreenCaptureKit,</text>
-<text x="42" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">AuthenticationServices&#x27;</text>
-<text x="42" y="237" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">passkeys, Accessibility,</text>
-<text x="42" y="256" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Security · 27 nov</text>
-<rect x="26" y="289" width="241.5" height="146" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="289" width="5" height="146" rx="2" fill="#0969da"/>
-<text x="42" y="313" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Video composed by the</text>
-<text x="42" y="334" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">server</text>
-<text x="42" y="355" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">scaled and YCbCr layers</text>
-<text x="42" y="374" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">composed by the window</text>
-<text x="42" y="393" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">server: Firefox from 103 % to</text>
-<text x="42" y="412" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">7 % with a video · 27 nov</text>
-<rect x="26" y="445" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="445" width="5" height="125" rx="2" fill="#bf3989"/>
-<text x="42" y="469" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Gate M5</text>
-<text x="42" y="490" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">from boot a session, an app</text>
-<text x="42" y="509" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">from the Dock, Files, a</text>
-<text x="42" y="528" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">resolution change, on PC 1 ·</text>
-<text x="42" y="547" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">26 nov</text>
-<rect x="26" y="580" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="580" width="5" height="125" rx="2" fill="#bf3989"/>
-<text x="42" y="604" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">The visual language</text>
-<text x="42" y="625" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">light and dark appearances,</text>
-<text x="42" y="644" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">accent and highlight colors;</text>
-<text x="42" y="663" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">approved by the maintainer ·</text>
-<text x="42" y="682" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">25 nov</text>
-<rect x="26" y="715" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="715" width="5" height="125" rx="2" fill="#0f7b6f"/>
-<text x="42" y="739" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">AU8–AU10</text>
-<text x="42" y="760" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">CoreMIDI, Audio Unit hosting</text>
-<text x="42" y="779" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">and Accelerate, server</text>
-<text x="42" y="798" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">plug-ins and aggregate</text>
-<text x="42" y="817" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">devices · 24 nov</text>
-<rect x="26" y="850" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="850" width="5" height="125" rx="2" fill="#1a7f37"/>
-<text x="42" y="874" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">The system installer</text>
-<text x="42" y="895" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">a USB medium that installs on</text>
-<text x="42" y="914" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">PC 1, Setup at the first</text>
-<text x="42" y="933" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">start; HFS+ compression</text>
-<text x="42" y="952" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">written · 24 nov</text>
-<rect x="291.5" y="70" width="261.5" height="923" rx="10" fill="#f6f8fa"/>
+<rect x="26" y="114" width="241.5" height="144" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="114" width="5" height="144" rx="2" fill="#1a7f37"/>
+<text x="42" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Gate M6: Minkar 19.6.0</text>
+<text x="42" y="159" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">installed on PC 1 from the</text>
+<text x="42" y="178" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">release&#x27;s USB medium, a DMG&#x27;s</text>
+<text x="42" y="197" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">app run, gate BC with five</text>
+<text x="42" y="216" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">apps of set 19 working · 29</text>
+<text x="42" y="235" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">nov</text>
+<rect x="26" y="268" width="241.5" height="165" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="268" width="5" height="165" rx="2" fill="#6e7781"/>
+<text x="42" y="292" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Firefox&#x27;s imports, all of</text>
+<text x="42" y="313" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">them</text>
+<text x="42" y="334" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">2414 of 2414 symbols:</text>
+<text x="42" y="353" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">ScreenCaptureKit,</text>
+<text x="42" y="372" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">AuthenticationServices&#x27;</text>
+<text x="42" y="391" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">passkeys, Accessibility,</text>
+<text x="42" y="410" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Security · 27 nov</text>
+<rect x="26" y="443" width="241.5" height="146" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="443" width="5" height="146" rx="2" fill="#0969da"/>
+<text x="42" y="467" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Video composed by the</text>
+<text x="42" y="488" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">server</text>
+<text x="42" y="509" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">scaled and YCbCr layers</text>
+<text x="42" y="528" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">composed by the window</text>
+<text x="42" y="547" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">server: Firefox from 103 % to</text>
+<text x="42" y="566" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">7 % with a video · 27 nov</text>
+<rect x="26" y="599" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="599" width="5" height="125" rx="2" fill="#bf3989"/>
+<text x="42" y="623" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Gate M5</text>
+<text x="42" y="644" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">from boot a session, an app</text>
+<text x="42" y="663" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">from the Dock, Files, a</text>
+<text x="42" y="682" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">resolution change, on PC 1 ·</text>
+<text x="42" y="701" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">26 nov</text>
+<rect x="26" y="734" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="734" width="5" height="125" rx="2" fill="#bf3989"/>
+<text x="42" y="758" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">The visual language</text>
+<text x="42" y="779" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">light and dark appearances,</text>
+<text x="42" y="798" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">accent and highlight colors;</text>
+<text x="42" y="817" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">approved by the maintainer ·</text>
+<text x="42" y="836" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">25 nov</text>
+<rect x="26" y="869" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="869" width="5" height="125" rx="2" fill="#0f7b6f"/>
+<text x="42" y="893" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">AU8–AU10</text>
+<text x="42" y="914" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">CoreMIDI, Audio Unit hosting</text>
+<text x="42" y="933" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">and Accelerate, server</text>
+<text x="42" y="952" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">plug-ins and aggregate</text>
+<text x="42" y="971" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">devices · 24 nov</text>
+<rect x="291.5" y="70" width="261.5" height="942" rx="10" fill="#f6f8fa"/>
 <text x="305.5" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">NOW</text>
 <rect x="301.5" y="114" width="241.5" height="144" rx="8" fill="#ffffff" stroke="#6e7781" stroke-width="2"/><rect x="301.5" y="114" width="5" height="144" rx="2" fill="#6e7781"/>
 <text x="317.5" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Firefox in daily use</text>
@@ -53,39 +54,32 @@
 <text x="317.5" y="197" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">messages (downloads,</text>
 <text x="317.5" y="216" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">&lt;select&gt;, printing, drags)</text>
 <text x="317.5" y="235" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">done; tried on PC 1</text>
-<rect x="301.5" y="268" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="268" width="5" height="125" rx="2" fill="#1a7f37"/>
-<text x="317.5" y="292" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Printing over USB</text>
-<text x="317.5" y="313" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">IOUSBInterfaceUserClient,</text>
-<text x="317.5" y="332" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">IOUSBLib&#x27;s plug-in and CUPS&#x27;s</text>
-<text x="317.5" y="351" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">USB backend, tried on PC 1;</text>
-<text x="317.5" y="370" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">in 19.6.0</text>
-<rect x="301.5" y="403" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="403" width="5" height="125" rx="2" fill="#cf222e"/>
-<text x="317.5" y="427" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">GPU: PC 1&#x27;s RX 6600 (R2b)</text>
-<text x="317.5" y="448" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">a display the firmware did</text>
-<text x="317.5" y="467" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">not light, the scaler; then</text>
-<text x="317.5" y="486" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">R3–R4 for WebRender and the</text>
-<text x="317.5" y="505" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">compositor</text>
-<rect x="567" y="70" width="261.5" height="923" rx="10" fill="#f6f8fa"/>
+<rect x="301.5" y="268" width="241.5" height="106" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="268" width="5" height="106" rx="2" fill="#1a7f37"/>
+<text x="317.5" y="292" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Minkar 19.6.0, published</text>
+<text x="317.5" y="313" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Pre Alpha; devel to main, the</text>
+<text x="317.5" y="332" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">tag and the image, each with</text>
+<text x="317.5" y="351" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the maintainer&#x27;s confirmation</text>
+<rect x="301.5" y="384" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="384" width="5" height="125" rx="2" fill="#cf222e"/>
+<text x="317.5" y="408" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">GPU: PC 1&#x27;s RX 6600 (R2b)</text>
+<text x="317.5" y="429" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">a display the firmware did</text>
+<text x="317.5" y="448" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">not light, the scaler; then</text>
+<text x="317.5" y="467" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">R3–R4 for WebRender and the</text>
+<text x="317.5" y="486" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">compositor</text>
+<rect x="567" y="70" width="261.5" height="942" rx="10" fill="#f6f8fa"/>
 <text x="581" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">NEXT</text>
-<rect x="577" y="114" width="241.5" height="127" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="577" y="114" width="5" height="127" rx="2" fill="#1a7f37"/>
-<text x="593" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Gate M6 with the final</text>
-<text x="593" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">image</text>
-<text x="593" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">installed from the USB medium</text>
-<text x="593" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">on PC 1, a DMG&#x27;s app run,</text>
-<text x="593" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">gate BC; the full suite</text>
-<rect x="577" y="251" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="577" y="251" width="5" height="125" rx="2" fill="#bf3989"/>
-<text x="593" y="275" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">The graphical boot</text>
-<text x="593" y="296" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">a logo and a progress bar,</text>
-<text x="593" y="315" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the boot picker with Option,</text>
-<text x="593" y="334" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Command-V for verbose; the</text>
-<text x="593" y="353" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">system and the installer</text>
-<rect x="577" y="386" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="577" y="386" width="5" height="125" rx="2" fill="#1a7f37"/>
-<text x="593" y="410" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Minkar 19.6.0</text>
-<text x="593" y="431" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Pre Alpha; the release image</text>
-<text x="593" y="450" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">without test accounts; devel</text>
-<text x="593" y="469" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">to main and the tag, with the</text>
-<text x="593" y="488" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">maintainer&#x27;s confirmation</text>
-<rect x="842.5" y="70" width="261.5" height="923" rx="10" fill="#f6f8fa"/>
+<rect x="577" y="114" width="241.5" height="146" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="577" y="114" width="5" height="146" rx="2" fill="#9a6700"/>
+<text x="593" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">R1: the toolchain&#x27;s own</text>
+<text x="593" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">repository</text>
+<text x="593" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">a prebuilt artifact pinned by</text>
+<text x="593" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">SHA-256, AArch64 in its LLVM</text>
+<text x="593" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">targets; the maintainer</text>
+<text x="593" y="237" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">creates the repository</text>
+<rect x="577" y="270" width="241.5" height="106" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="577" y="270" width="5" height="106" rx="2" fill="#57606a"/>
+<text x="593" y="294" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">KX1: Darwin 25 to gate M2</text>
+<text x="593" y="315" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">x86-64 in QEMU, in its own</text>
+<text x="593" y="334" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">branch, with the minimum own</text>
+<text x="593" y="353" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">kexts ported</text>
+<rect x="842.5" y="70" width="261.5" height="942" rx="10" fill="#f6f8fa"/>
 <text x="856.5" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">LATER</text>
 <text x="856.5" y="128" font-size="14.5" font-weight="700" fill="#1f2328" text-anchor="start">Minkar 19.6.x</text>
 <circle cx="862.5" cy="147" r="4.5" fill="#1a7f37"/>

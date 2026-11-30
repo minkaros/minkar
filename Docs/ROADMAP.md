@@ -106,6 +106,11 @@ release medium (`Minkar-19.6.0.img`, `b57f1c58dc`).
 Gate M6, Minkar 19.6.0: installed on a physical machine from its own USB medium; a DMG
 downloaded, mounted and its app run; Atlas complete for daily use (MB2–MB3, D2–D3, K2–K3,
 A0–A4, N0–N1, W0–W3); WebKit through W5; audio AU1–AU6 and AU8–AU10; app set 19 green (BC4).
+Passed on 29 Nov 2026 with the image of `8de197835c`: on PC 1, Minkar installed from the
+release's USB medium (`Minkar-19.6.0.img`) on a disk of its own, Setup made the
+administrator, and the installed system has no test account, no root login and no
+`/usr/local`; gate M5 and a DMG (the tests' `tools/m5-gate.sh`, `tools/m6-dmg.sh`); in
+QEMU, gates M2–M4 and BC, `install-gate.sh`, `check-release.sh` and the full suite.
 
 - [x] DMG: UDIF with ADC, zlib, bzip2, LZFSE and LZMA chunks; `hdiutil convert` and `create`.
 - [x] HFS+ compression: read (zlib, LZVN, LZFSE) and written by `ditto --hfsCompression` (test `hfs-compression`).
@@ -147,7 +152,7 @@ public ivar layouts and struct sizes stay as on the reference platform.
 - [x] BC1 — The generated matrix, [Compatibility.md](Compatibility.md).
 - [ ] BC2 — Loader cases: chained fixups, `LC_BUILD_VERSION`, universal binaries, embedded frameworks, signatures and hardened runtime, `SYSTEM_VERSION_COMPAT`; partial.
 - [ ] BC3 — ABI audit from the type encodings in the apps' binaries, without the vendor's headers.
-- [x] BC4 — App set 19 working (`works` in gate BC): TextMate, Platypus, Sloth, Firefox, Hex Fiend (KeepingYouAwake in 19.6.x; Thunderbird removed from the designated apps on 2026-11-29); `28cdede29a`.
+- [x] BC4 — App set 19 working (`works` in gate BC): TextMate, Platypus, Sloth, Firefox, Hex Fiend (KeepingYouAwake in 19.6.x; Thunderbird removed from the designated apps on 2026-11-29); `28cdede29a`, again on `8de197835c`.
 - [ ] BC5… — One group of designated apps per `ProductVersion` rise.
 
 ### Lane ARM — arm64
@@ -185,7 +190,7 @@ Detail in [SwiftUI.md](SwiftUI.md).
 The core stays in one repository; the rest leaves it in steps. Detail in
 [Structure.md](Structure.md).
 
-- [ ] R0 — The inventory and Structure.md; nothing moves.
+- [x] R0 — The inventory and Structure.md (accepted); nothing moves. `697a4f2656` `a3f373ba29`
 - [ ] R1 — The toolchain to its own repository, as a pinned artifact, with AArch64; right after 19.6.0, before KX1.
 - [ ] R2 — BSD's third-party sources as pinned downloads plus patches; 19.6.x.
 - [ ] R3 — The CI publishes each built layer; 19.6.x, after R1.
@@ -200,13 +205,17 @@ Detail in [GPU.md](GPU.md).
 
 ## Next steps
 
-Lane A, in order, to close 19.6.0:
+After 19.6.0 ships:
 
-1. Why PC 1 takes about a minute to restart.
-2. Gates M6 and BC with the final image; the full suite; the release image; `devel` to
-   `main` and the 19.6.0 tag, with the maintainer's confirmation; 19.6.0 ships as Pre Alpha.
+1. R1 — the toolchain (`Developer/Default.xctoolchain`) to its own repository, consumed as
+   a prebuilt artifact pinned by SHA-256, with AArch64 in its LLVM targets
+   ([Structure.md](Structure.md)). The maintainer creates the repository.
+2. KX1 — Darwin 25 boots x86-64 in QEMU to gate M2, in its own branch
+   ([ADR 0003](ADR/0003-Kernel-Upgrade.md)).
 
-Lane BC alongside: BC2. The GPU (R2b on PC 1) in parallel; what needs PC 2 waits for 19.6.x.
+In 19.6.x: the loader's cases (BC2), and `ProductVersion` rising past 10.15 when the next
+group of designated apps passes gate BC; KeepingYouAwake, USB audio (AU7), sleep (S3), the
+apps A5–A10, MB4, D4, K4, and the tests on PC 2. The GPU (R2b on PC 1) in parallel.
 
 ## Risks
 

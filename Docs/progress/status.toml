@@ -33,7 +33,7 @@
 # "bmake progress" (Docs/CONTRIBUTING.md).
 
 updated = "2026-11-29"
-commit  = "e2aeb6a0d9"
+commit  = "8de197835c"
 
 deps = [["ws", 555, "dock"], ["fw", 490, "files"], ["fw", 590, "webkit"]]
 
@@ -86,7 +86,7 @@ rows = ["mb", "dock", "files", "atlas"]
 id = "M6"
 title = "M6 Minkar 19.6.0"
 label = "M6 · 19.6.0"
-state = "current"
+state = "done"
 x = 970
 rows = ["mb", "dock", "files", "apps", "webkit", "audio", "bc"]
 
@@ -281,7 +281,7 @@ color = "brown"
 doc = "ROADMAP.md#lane-r--structure"
 # The project's structure (D8, Structure.md): the inventory now; the
 # toolchain (R1) right after 19.6.0, before KX1; nothing of R1–R4 before.
-stations = [["R0 inventory", 915, "current"], ["R1 toolchain", 990, "todo"], ["R2 BSD", 1050, "todo"],
+stations = [["R0 inventory", 915, "done"], ["R1 toolchain", 990, "current"], ["R2 BSD", 1050, "todo"],
   ["R3 layers", 1100, "todo"], ["R4 apps", 1150, "todo"]]
 
 # The README's status (README.md and README.es.md, between their
@@ -298,11 +298,12 @@ works = [
   "Firefox, Hex Fiend, Skim, TextMate, Platypus and Sloth from their published binaries",
 ]
 progress = [
-  "Minkar 19.6.0 (gate M6): printing over USB, the final image tried on PC 1, the release",
+  "Minkar 19.6.0 (gate M6 passed): its publication, with the maintainer's confirmation",
   "Firefox in daily use: every symbol it imports exists; its unchecked messages done",
   "GPU drivers: the display on PC 1's RDNA2 (R2b), then its rings and Vulkan (R3–R4)",
 ]
 next = [
+  "R1, the toolchain to its own repository; KX1, Darwin 25 to gate M2 in a branch",
   "19.6.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2",
   "After 19.6.x: Darwin 25, arm64 in QEMU, SwiftUI",
 ]
@@ -316,17 +317,18 @@ works_es = [
   "Firefox, Hex Fiend, Skim, TextMate, Platypus y Sloth desde sus binarios publicados",
 ]
 progress_es = [
-  "Minkar 19.6.0 (gate M6): imprimir por USB, la imagen final probada en el PC 1, la publicación",
+  "Minkar 19.6.0 (gate M6 pasado): su publicación, con la confirmación del mantenedor",
   "Firefox en el uso diario: existen todos los símbolos que importa; hechos sus mensajes sin comprobar",
   "Drivers de GPU: la pantalla de la RDNA2 del PC 1 (R2b), después sus anillos y Vulkan (R3–R4)",
 ]
 next_es = [
+  "R1, el toolchain a su propio repositorio; KX1, Darwin 25 hasta el gate M2 en una rama",
   "19.6.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2",
   "Después de 19.6.x: Darwin 25, arm64 en QEMU, SwiftUI",
 ]
 
 [board]
-here = "BC4 set 19"
+here = "M6 · 19.6.0"
 
 [[board.now]]
 title = "Firefox in daily use"
@@ -334,8 +336,8 @@ note = "every symbol it imports exists; its unchecked messages (downloads, <sele
 line = "bc"
 
 [[board.now]]
-title = "Printing over USB"
-note = "IOUSBInterfaceUserClient, IOUSBLib's plug-in and CUPS's USB backend, tried on PC 1; in 19.6.0"
+title = "Minkar 19.6.0, published"
+note = "Pre Alpha; devel to main, the tag and the image, each with the maintainer's confirmation"
 line = "apps"
 
 [[board.now]]
@@ -344,19 +346,14 @@ note = "a display the firmware did not light, the scaler; then R3–R4 for WebRe
 line = "gpu"
 
 [[board.next]]
-title = "Gate M6 with the final image"
-note = "installed from the USB medium on PC 1, a DMG's app run, gate BC; the full suite"
-line = "apps"
+title = "R1: the toolchain's own repository"
+note = "a prebuilt artifact pinned by SHA-256, AArch64 in its LLVM targets; the maintainer creates the repository"
+line = "r"
 
 [[board.next]]
-title = "The graphical boot"
-note = "a logo and a progress bar, the boot picker with Option, Command-V for verbose; the system and the installer"
-line = "atlas"
-
-[[board.next]]
-title = "Minkar 19.6.0"
-note = "Pre Alpha; the release image without test accounts; devel to main and the tag, with the maintainer's confirmation"
-line = "apps"
+title = "KX1: Darwin 25 to gate M2"
+note = "x86-64 in QEMU, in its own branch, with the minimum own kexts ported"
+line = "kx"
 
 [[board.later]]
 group = "Minkar 19.6.x"
@@ -368,6 +365,11 @@ group = "After 19.6.x"
 items = [["Darwin 25 (KX1–KX3, Minkar 25.x)", "kx"],
   ["arm64 boot in QEMU (ARM1–ARM3)", "arm"], ["SwiftUI: own layer, SwiftCrossUI engine (SU2–SU4)", "su"],
   ["Performance ≥ the reference system", "gpu"]]
+
+[[board.done]]
+title = "Gate M6: Minkar 19.6.0"
+note = "installed on PC 1 from the release's USB medium, a DMG's app run, gate BC with five apps of set 19 working · 29 nov"
+line = "apps"
 
 [[board.done]]
 title = "Firefox's imports, all of them"
@@ -393,8 +395,3 @@ line = "atlas"
 title = "AU8–AU10"
 note = "CoreMIDI, Audio Unit hosting and Accelerate, server plug-ins and aggregate devices · 24 nov"
 line = "audio"
-
-[[board.done]]
-title = "The system installer"
-note = "a USB medium that installs on PC 1, Setup at the first start; HFS+ compression written · 24 nov"
-line = "apps"
