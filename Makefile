@@ -6,7 +6,7 @@
 # with (ProductVersion: what @available, operatingSystemVersion and
 # LSMinimumSystemVersion compare against; API 19 is 10.15). The kernel
 # stays Darwin 19.6.0 whatever these say.
-PROD_VERSION = 19.6.0
+PROD_VERSION = 19.6.1
 PROD_COMPAT_VERSION = 10.15
 PROD_FAMILY = Pre Alpha
 

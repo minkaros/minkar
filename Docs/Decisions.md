@@ -2,13 +2,15 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-11-29.
+wants to know why something is the way it is. Last reviewed: 2026-11-30.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-11-30 | Minkar 19.6.0 is tagged `v19.6.0` (the first tag of the repository, and its convention: `v` and the Minkar version) and published as a prerelease with its image | [Releases/19.6.0.md](Releases/19.6.0.md) |
+| 2026-11-30 | After the tag `PROD_VERSION` is 19.6.1 on `devel`; `PROD_COMPAT_VERSION` stays 10.15 and `PROD_FAMILY` "Pre Alpha". No 25.x version on `devel` before KX3, only on the new kernel's branch | [ROADMAP.md](ROADMAP.md#versions) |
 | 2026-11-29 | Scope frozen for 19.6.0 until it is tagged: only the release's closing steps and fixes for a failing gate or a failing app of set 19 enter `devel`; everything else goes to 19.6.x | [ROADMAP.md](ROADMAP.md#next-steps) |
 | 2026-11-29 | Gate BC gets a result above `window`, `works` (the app's menus, one action of its own checked by its effect, a clean quit and a second launch); BC4 requires `works` for the six apps of set 19 | [Compatibility.md](Compatibility.md) |
 | 2026-11-29 | Thunderbird leaves the designated apps (and set 19): its own action and its quit did not pass gate BC reliably (Settings' tab not closed by Command-W, still running 30 s after Command-Q); BC4 requires `works` for the five other apps of set 19 (KeepingYouAwake is in 19.6.x) | [Compatibility.md](Compatibility.md) |

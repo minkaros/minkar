@@ -59,8 +59,11 @@ Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how fa
 
 ## Try it
 
-There is no downloadable image yet. Build one and boot it in QEMU with the
-[quick start](Docs/BUILDING.md#quick-start).
+Minkar 19.6.0, a Pre Alpha for trying the system and contributing to it, has a
+downloadable image: [the 19.6.0 release](https://github.com/minkaros/minkar/releases/tag/v19.6.0). Write it to a USB stick and start a PC
+from it; its Installer **uses the whole disk you choose and erases it**
+([the release notes](Docs/Releases/19.6.0.md#installing)). To build one and boot it in
+QEMU instead, see the [quick start](Docs/BUILDING.md#quick-start).
 
 ## Where to start
 

@@ -62,8 +62,11 @@ Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y has
 
 ## Probarlo
 
-Todavía no hay una imagen para descargar. Compila una y arráncala en QEMU con el
-[inicio rápido](Docs/BUILDING.es.md#inicio-rápido).
+Minkar 19.6.0, una Pre Alpha para probar el sistema y contribuir a él, tiene una imagen
+para descargar: [la versión 19.6.0](https://github.com/minkaros/minkar/releases/tag/v19.6.0). Grábala en un USB y arranca un PC desde él; su
+Instalador **usa el disco entero que elijas y lo borra**
+([las notas de la versión](Docs/Releases/19.6.0.md#installing)). Para compilar una y
+arrancarla en QEMU, mira el [inicio rápido](Docs/BUILDING.es.md#inicio-rápido).
 
 ## Por dónde empezar
 
