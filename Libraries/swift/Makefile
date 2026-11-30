@@ -5,7 +5,7 @@
 # Swift 6.4.2's runtime and standard library for Minkar (Phase 3):
 # /usr/lib/swift/libswiftCore.dylib, and the Swift module the compiler
 # imports (in the toolchain's lib/swift). The same Swift tree as the
-# compiler (Developer/Default.xctoolchain/swift: MANIFEST, patches/),
+# compiler (the toolchain's swift: MANIFEST, patches/; TOOLCHAIN_SRC),
 # cross-compiled from the Linux build host with the toolchain's clang
 # and ld64 against Minkar.sdk (darwin-toolchain.cmake.in), and the
 # compiler built there. Swift's CMake asks xcrun, defaults and xcodebuild
@@ -24,7 +24,7 @@ LLVM_SRC =	${TOOLCHAIN_SRC}/llvm
 # The toolchain's objdir: the build directory, then the source path.
 LLVM_HOST =	${LLVM_HOST_DIR}
 
-# Our patches to Swift (in Developer/Default.xctoolchain/swift/patches): the
+# Our patches to Swift (in the toolchain's swift/patches): the
 # Darwin overlay, which Swift 6.4 no longer builds for Apple platforms, and
 # libdispatch's Swift job SPI weakly imported (API 21 has it, API 19 not).
 PATCHES =	0001-darwin-overlay-for-minkar.patch \

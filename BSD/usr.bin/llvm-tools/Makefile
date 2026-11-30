@@ -4,7 +4,7 @@
 #
 # ar, size and strings: LLVM's llvm-ar, llvm-size and llvm-strings
 # (Apache-2.0 with the LLVM exception), from the llvm-project already in
-# Developer/Default.xctoolchain/llvm (the one our compiler is built from),
+# the toolchain's llvm (TOOLCHAIN_SRC: the one our compiler is built from),
 # cross-built for Darwin with CMake and Ninja; llvm-tblgen is the
 # toolchain's. They read and write Mach-O: ar makes Darwin's archive
 # format with its symbol table (ranlib is ar under that name). Only the

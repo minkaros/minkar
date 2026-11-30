@@ -86,22 +86,40 @@ TOOLCHAIN = ${ROOT_BINARY_DIR}/Developer/Platforms/Minkar.platform/Developer/Too
 TOOLS = ${TOOLCHAIN}/usr/bin
 DEVEL = ${ROOT_SOURCE_DIR}/Developer
 
-# The toolchain's sources (Docs/Structure.md, R1): what the toolchain is
-# built from, and what the system's own runtimes (compiler-rt, libc++,
-# libunwind, Swift's standard library, the image's LLVM tools) and a few
-# host tools (cctools' libmacho and libstuff, lzvndecode, the headers in
-# include/) are built from. TOOLCHAIN_SOURCE names a checkout of
-# minkar-toolchain. LLVM_HOST_DIR is the toolchain's LLVM built for the
-# host, whose cmake packages Libraries uses.
-TOOLCHAIN_SOURCE ?= ${ROOT_SOURCE_DIR}/Developer/Default.xctoolchain
+# The toolchain (Docs/Structure.md, R1) is a release of
+# minkaros/minkar-toolchain, its two archives pinned in
+# tools/toolchain/MANIFEST.bin and MANIFEST.src: Developer/toolchain
+# fetches it (tools/toolchain/fetch.sh). Its sources (TOOLCHAIN_SRC) also
+# build the system's own runtimes (compiler-rt, libc++, libunwind, Swift's
+# standard library, the image's LLVM tools) and a few host tools
+# (cctools' libmacho and libstuff, lzvndecode, the headers in include/).
+# LLVM_HOST_DIR is the toolchain's LLVM built for the host, whose cmake
+# packages Swift's standard library is built against. With
+# TOOLCHAIN_SOURCE set to a checkout of minkar-toolchain, the toolchain is
+# built from it instead.
+TOOLCHAIN_MANIFEST = ${ROOT_SOURCE_DIR}/tools/toolchain/MANIFEST.bin
+TOOLCHAIN_VERSION != awk '$$1 == "version" { print $$2 }' ${TOOLCHAIN_MANIFEST}
+.if !empty(TOOLCHAIN_SOURCE)
 TOOLCHAIN_SRC = ${TOOLCHAIN_SOURCE}
 LLVM_HOST_DIR = ${ROOT_BINARY_DIR}${TOOLCHAIN_SRC}/llvm_host
+.else
+TOOLCHAIN_SRC = ${ROOT_BINARY_DIR}/src-cache/minkar-toolchain-${TOOLCHAIN_VERSION}-src
+LLVM_HOST_DIR = ${ROOT_BINARY_DIR}/toolchain/llvm_host
+.endif
 
 DARWIN_VERSION != head -1 ${ROOT_SOURCE_DIR}/Kernel/xnu/config/MasterVersion
 
+# LLVM's version: from its sources, or before they are fetched, from the
+# release's manifest.
+.if exists(${TOOLCHAIN_SRC}/llvm/cmake/Modules/LLVMVersion.cmake)
 LLVM_VERSION_MAJOR != grep 'set.LLVM_VERSION_MAJOR' ${TOOLCHAIN_SRC}/llvm/cmake/Modules/LLVMVersion.cmake | sed -E 's/^.* ([0-9]+).*$$/\1/'
 LLVM_VERSION_MINOR != grep 'set.LLVM_VERSION_MINOR' ${TOOLCHAIN_SRC}/llvm/cmake/Modules/LLVMVersion.cmake | sed -E 's/^.* ([0-9]+).*$$/\1/'
 LLVM_VERSION_PATCH != grep 'set.LLVM_VERSION_PATCH' ${TOOLCHAIN_SRC}/llvm/cmake/Modules/LLVMVersion.cmake | sed -E 's/^.* ([0-9]+).*$$/\1/'
+.else
+LLVM_VERSION_MAJOR != awk '$$1 == "llvm" { split($$2, v, "."); print v[1] }' ${TOOLCHAIN_MANIFEST}
+LLVM_VERSION_MINOR != awk '$$1 == "llvm" { split($$2, v, "."); print v[2] }' ${TOOLCHAIN_MANIFEST}
+LLVM_VERSION_PATCH != awk '$$1 == "llvm" { split($$2, v, "."); print v[3] }' ${TOOLCHAIN_MANIFEST}
+.endif
 
 LLVM_VERSION = ${LLVM_VERSION_MAJOR}.${LLVM_VERSION_MINOR}.${LLVM_VERSION_PATCH}
 LLVM_MAJOR = ${LLVM_VERSION_MAJOR}
@@ -120,7 +138,7 @@ MACOSX_DEPLOYMENT_TARGET = 10.15
 
 # Reproducible builds: __DATE__, __TIME__ and the tools that honour
 # SOURCE_DATE_EPOCH use the last commit's date, not the build's
-# (tools/toolchain/MANIFEST). root's git needs safe.directory here.
+# (the toolchain's tools/MANIFEST). root's git needs safe.directory here.
 SOURCE_DATE_EPOCH != git -c safe.directory='*' -C ${ROOT_SOURCE_DIR} log -1 --format=%ct 2>/dev/null || true
 .if empty(SOURCE_DATE_EPOCH)
 SOURCE_DATE_EPOCH = 0
@@ -229,7 +247,7 @@ ${l}: .PHONY
 .endfor
 
 toolchain-check: .PHONY
-	sh ${ROOT_SOURCE_DIR}/tools/toolchain/manifest.sh check ${TOOLCHAIN}
+	sh ${TOOLCHAIN_SRC}/tools/manifest.sh check ${TOOLCHAIN}
 
 kernel-check: .PHONY
 	${SYSROOT_CHECK} macho /System/Library/Kernels/kernel
