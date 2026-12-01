@@ -7,7 +7,13 @@
 # xnu 19.6 carries. dist/ is the tag's tree (github.com/apple-oss-
 # distributions/dtrace, tarball sha256
 # d39f9d77a4851d12916e2a2475ae29d6d54e9419a4ceed67ad54d6c7866d8d3f)
-# without its tests and Xcode project. Built without CoreSymbolication (as Apple's dtrace_host), so
+# without its tests and Xcode project. The tag's files under the APSL 1.1
+# are not used: Minkar wrote its own in their place, in a clean room, from
+# how the other files use them and from the Solaris interfaces' manual
+# pages (BSD-2-Clause: dist/tools/ctfconvert/array.* and atom.*,
+# dist/lib/libelf/msg.h and clscook_ELF64.c, dist/compat/opensolaris/
+# darwin_shim.*); dist/scripts/dt_cpp.h, never built nor installed, is
+# gone. Built without CoreSymbolication (as Apple's dtrace_host), so
 # for now it symbolicates neither processes nor kexts: the syscall,
 # mach_trap, profile and lockstat providers, and the kernel's types from
 # its CTF (copyinstr, curpsinfo, darwin.d's translators) work. dtrace_minkar.h gives what macOS's headers bring along. libelf, libctf, libproc,

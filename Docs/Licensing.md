@@ -8,14 +8,13 @@ is replacing every file under them. This page is the plan and its state.
 
 ## Where it stands
 
-On 1 Dec 2026, `devel` has 855 files under the APSL 1.x (20 under 1.0, 297 under 1.1 and
-538 under 1.2). [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt) lists
+On 1 Dec 2026, `devel` has 319 files under the APSL 1.x (18 under 1.0, 286 under 1.1 and
+15 under 1.2), down from 855 that morning. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt) lists
 each of them, and NOTICE sums them up by component. The list may only shrink:
 `tools/check/apsl1x.py`, which the CI runs, fails when a file under the APSL 1.x is not on
 it, and when the list names a file that no longer is (`apsl1x.py --update` takes it off).
 
-About 65,000 of their lines are built; most of the rest (Security's unbuilt sources and
-headers, manual pages) is not.
+Most of what is left is built (about 60,000 lines).
 
 ## How a file goes
 
@@ -38,12 +37,12 @@ is set aside before the work starts. A rewrite is checked against the original's
 | | What | Size |
 |---|---|---|
 | L0 | NOTICE lists everything under the APSL 1.x; the CI refuses new files | done 1 Dec 2026 |
-| L1 | Remove what is not used; carry dtrace's replacement from the darwin25 branch | days |
+| L1 | Remove what is not used; carry dtrace's replacement from the darwin25 branch | done 1 Dec 2026 |
 | L2 | Per component: is there a free release, or a BSD equivalent? A report; the maintainer decides | a week |
 | L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), with the move to Darwin 25 | 2–4 weeks |
 | L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | 4–8 weeks |
 | L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | 2–4 weeks |
 | L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | days |
 
-Already done: on the darwin25 branch, dtrace's files under the APSL 1.1 are Minkar's own,
-and minkar-toolchain's CTF tools have none.
+Already done: dtrace's files under the APSL 1.1 are Minkar's own, and minkar-toolchain's CTF
+tools have none.

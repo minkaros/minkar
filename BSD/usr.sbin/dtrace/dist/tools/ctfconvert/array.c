@@ -1,194 +1,191 @@
 /*
- * Copyright (c) 2019 Apple Computer, Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @APPLE_LICENSE_HEADER_START@
- *
- * The contents of this file constitute Original Code as defined in and
- * are subject to the Apple Public Source License Version 1.1 (the
- * "License").  You may not use this file except in compliance with the
- * License.  Please obtain a copy of the License at
- * http://www.apple.com/publicsource and read it before using this file.
- *
- * This Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- *
- * @APPLE_LICENSE_HEADER_END@
+ * The array of array.h.
  */
 
-#include <stdio.h>
-#include <assert.h>
 #include <stdlib.h>
-#include <stdbool.h>
 #include <string.h>
 
 #include "array.h"
 #include "memory.h"
 
 struct array {
-	int a_count;
-	int a_size;
-	bool a_sorted;
-	void *a_array[];
+	void	**a_data;
+	int	a_count;
+	int	a_cap;
 };
 
-int
-array_count(const array_t *a)
+static void
+array_reserve(array_t *a, int need)
 {
-	return a ? a->a_count : 0;
+	int cap;
+
+	if (need <= a->a_cap)
+		return;
+	cap = a->a_cap != 0 ? a->a_cap : 16;
+	while (cap < need)
+		cap *= 2;
+	a->a_data = xrealloc(a->a_data, sizeof (void *) * (size_t)cap);
+	a->a_cap = cap;
+}
+
+void
+array_add(array_t **ap, void *data)
+{
+	array_t *a = *ap;
+
+	if (a == NULL) {
+		a = xcalloc(sizeof (*a));
+		*ap = a;
+	}
+	array_reserve(a, a->a_count + 1);
+	a->a_data[a->a_count++] = data;
+}
+
+void
+array_concat(array_t **dstp, array_t **srcp)
+{
+	array_t *src = *srcp;
+	array_t *dst;
+
+	if (src == NULL)
+		return;
+	if (*dstp == NULL) {
+		*dstp = src;
+		*srcp = NULL;
+		return;
+	}
+	dst = *dstp;
+	array_reserve(dst, dst->a_count + src->a_count);
+	memcpy(dst->a_data + dst->a_count, src->a_data,
+	    sizeof (void *) * (size_t)src->a_count);
+	dst->a_count += src->a_count;
+	free(src->a_data);
+	free(src);
+	*srcp = NULL;
+}
+
+void
+array_clear(array_t *a, void (*freefn)(void *, void *), void *private)
+{
+	int i;
+
+	if (a == NULL)
+		return;
+	if (freefn != NULL) {
+		for (i = 0; i < a->a_count; i++)
+			freefn(a->a_data[i], private);
+	}
+	a->a_count = 0;
+}
+
+void
+array_free(array_t **ap, void (*freefn)(void *, void *), void *private)
+{
+	array_t *a = *ap;
+
+	if (a == NULL)
+		return;
+	array_clear(a, freefn, private);
+	free(a->a_data);
+	free(a);
+	*ap = NULL;
 }
 
 void *
-array_get(const array_t *a, int n)
+array_get(array_t *a, int idx)
 {
-	int count = array_count(a);
-	if (n < 0) {
-		n += count;
-	}
-	if (n < 0 || n >= count) {
-		return NULL;
-	}
-	return a->a_array[n];
+	if (a == NULL)
+		return (NULL);
+	if (idx < 0)
+		idx += a->a_count;
+	if (idx < 0 || idx >= a->a_count)
+		return (NULL);
+	return (a->a_data[idx]);
 }
 
-static int
-array_alloc_size(int n)
+int
+array_count(array_t *a)
 {
-	if (n < 16) {
-		return 16;
-	}
-	int inc = 1 << (fls(n) - 2);
-	int size = inc;
-	while (size < n) size += inc;
-	return size;
+	return (a != NULL ? a->a_count : 0);
 }
 
-static array_t *
-array_grow(array_t **array, int n)
+int
+array_iter(array_t *a, int (*fn)(void *, void *), void *private)
 {
-	array_t *a = *array;
-	array_t *b;
-	int count = array_count(a);
-	int size;
+	int sum = 0;
+	int rc;
+	int i;
 
-	if (!n) {
-		return a;
+	if (a == NULL)
+		return (0);
+	for (i = 0; i < a->a_count; i++) {
+		if ((rc = fn(a->a_data[i], private)) < 0)
+			return (rc);
+		sum += rc;
 	}
-
-	if (a && count + n <= a->a_size) {
-		a->a_sorted = false;
-		return a;
-	}
-
-	size = array_alloc_size(count + n);
-	b = xmalloc(sizeof(array_t) + size * sizeof(void *));
-	b->a_count = count;
-	b->a_size = size;
-	b->a_sorted = false;
-	if (count)
-		memcpy(b->a_array, a->a_array, count * sizeof(void *));
-	free(a);
-	return *array = b;
+	return (sum);
 }
 
-void
-array_add(array_t **array, void *v)
+int
+array_filter(array_t *a, int (*fn)(void *, void *), void *private)
 {
-	array_t *a = array_grow(array, 1);
-	a->a_array[a->a_count++] = v;
-}
+	int removed = 0;
+	int kept = 0;
+	int rc;
+	int i;
 
-void
-array_concat(array_t **array, array_t **other)
-{
-	array_t *a, *b = *other;
-	int n;
-
-	*other = NULL;
-	n = array_count(b);
-	a = array_grow(array, n);
-	if (n) {
-		memcpy(a->a_array + a->a_count, b->a_array, n * sizeof(void *));
-		a->a_count += n;
-	}
-	free(b);
-}
-
-void
-array_clear(array_t *a, void (*freeval)(void *, void *), void *priv)
-{
-	if (a) {
-		if (freeval) {
-			for (int i = 0; i < a->a_count; i++) {
-				freeval(a->a_array[i], priv);
-			}
+	if (a == NULL)
+		return (0);
+	for (i = 0; i < a->a_count; i++) {
+		rc = fn(a->a_data[i], private);
+		if (rc < 0) {
+			/* Keep the rest, unvisited, and stop. */
+			memmove(a->a_data + kept, a->a_data + i,
+			    sizeof (void *) * (size_t)(a->a_count - i));
+			a->a_count = kept + (a->a_count - i);
+			return (rc);
 		}
-		a->a_count = 0;
+		if (rc == ARRAY_REMOVE)
+			removed++;
+		else
+			a->a_data[kept++] = a->a_data[i];
 	}
+	a->a_count = kept;
+	return (removed);
 }
 
-void
-array_free(array_t **array, void (*freeval)(void *, void *), void *priv)
+/* A stable merge sort: equal elements keep their order. */
+static void
+array_msort(void **v, void **tmp, int n, int (*cmp)(void *, void *))
 {
-	array_clear(*array, freeval, priv);
-	free(*array);
-	*array = NULL;
-}
+	int mid, i, j, k;
 
-int
-array_iter(const array_t *a, int (*cb)(void *, void *), void *priv)
-{
-	int cumrc = 0;
-	int count = array_count(a);
-	int cbrc;
-
-	for (int i = 0; i < count; i++) {
-		if ((cbrc = cb(a->a_array[i], priv)) < 0)
-			return (cbrc);
-		cumrc += cbrc;
-	}
-
-	return (cumrc);
-}
-
-int
-array_filter(array_t *a, int (*cb)(void *, void *), void *priv)
-{
-	int cbrc, r, w;
-	int count = array_count(a);
-
-	for (r = 0, w = 0; r < count; r++) {
-		cbrc = cb(a->a_array[r], priv);
-		if (cbrc == ARRAY_ABORT)
-			break;
-		if (cbrc == ARRAY_KEEP)
-			a->a_array[w++] = a->a_array[r];
-	}
-	if (r != w && r < count)
-		memmove(a->a_array + w, a->a_array + r, (count - r) * sizeof(void *));
-	w += count - r;
-	if (w != count)
-		a->a_count = w;
-	return count - w;
-}
-
-static int
-array_cmp(void *priv, const void *e1, const void *e2)
-{
-	int (*fun)(void *, void *) = priv;
-	return fun(*(void **)e1, *(void **)e2);
+	if (n < 2)
+		return;
+	mid = n / 2;
+	array_msort(v, tmp, mid, cmp);
+	array_msort(v + mid, tmp, n - mid, cmp);
+	for (i = 0, j = mid, k = 0; i < mid && j < n; )
+		tmp[k++] = cmp(v[j], v[i]) < 0 ? v[j++] : v[i++];
+	while (i < mid)
+		tmp[k++] = v[i++];
+	while (j < n)
+		tmp[k++] = v[j++];
+	memcpy(v, tmp, sizeof (void *) * (size_t)n);
 }
 
 void
 array_sort(array_t *a, int (*cmp)(void *, void *))
 {
-	int count = array_count(a);
-	if (count && !a->a_sorted) {
-		a->a_sorted = true;
-		qsort_r(a->a_array, count, sizeof(void *), cmp, array_cmp);
-	}
+	void **tmp;
+
+	if (a == NULL || a->a_count < 2)
+		return;
+	tmp = xmalloc(sizeof (void *) * (size_t)a->a_count);
+	array_msort(a->a_data, tmp, a->a_count, cmp);
+	free(tmp);
 }

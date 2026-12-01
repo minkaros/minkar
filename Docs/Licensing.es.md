@@ -8,14 +8,13 @@ las lleva. Esta página es el plan y su estado.
 
 ## Estado
 
-El 1 de diciembre de 2026, `devel` tiene 855 ficheros bajo la APSL 1.x (20 bajo la 1.0, 297
-bajo la 1.1 y 538 bajo la 1.2). [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt)
+El 1 de diciembre de 2026, `devel` tiene 319 ficheros bajo la APSL 1.x (18 bajo la 1.0, 286
+bajo la 1.1 y 15 bajo la 1.2), frente a 855 esa misma mañana. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt)
 los lista uno a uno, y NOTICE los resume por componente. La lista solo puede encoger:
 `tools/check/apsl1x.py`, que ejecuta la CI, falla si un fichero bajo la APSL 1.x no está en
 ella, y si la lista nombra un fichero que ya no lo está (`apsl1x.py --update` lo quita).
 
-Se compilan unas 65.000 de sus líneas; la mayor parte del resto (fuentes y cabeceras de
-Security que no se compilan, páginas de manual) no.
+Casi todo lo que queda se compila (unas 60.000 líneas).
 
 ## Cómo sale un fichero
 
@@ -38,12 +37,12 @@ original (pruebas, puertas de arranque), nunca contra su código.
 | | Qué | Tamaño |
 |---|---|---|
 | L0 | NOTICE lista todo lo que está bajo la APSL 1.x; la CI rechaza ficheros nuevos | hecho el 1 dic 2026 |
-| L1 | Borrar lo que no se usa; traer la sustitución de dtrace de la rama darwin25 | días |
+| L1 | Borrar lo que no se usa; traer la sustitución de dtrace de la rama darwin25 | hecho el 1 dic 2026 |
 | L2 | Por componente: ¿hay una versión libre o un equivalente BSD? Un informe; decide el mantenedor | una semana |
 | L3 | El kernel: los ficheros de xnu bajo la APSL 1.x (kdebug, stackshot, firma de código, trust cache, SETUP...), con el paso a Darwin 25 | 2–4 semanas |
 | L4 | Los kexts de Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), tras ver cuáles necesita aún el hardware objetivo | 4–8 semanas |
 | L5 | El userland: libsystem_info, libsystem_c, dyld, las cabeceras de IOKit, lo que Security aún compila, con el paso del userland a Darwin 25 | 2–4 semanas |
 | L6 | Ningún fichero bajo la APSL 1.x en ningún sitio: la lista vacía y NOTICE sin esa sección | días |
 
-Ya hecho: en la rama darwin25, los ficheros de dtrace bajo la APSL 1.1 son propios de Minkar,
-y las herramientas CTF de minkar-toolchain no tienen ninguno.
+Ya hecho: los ficheros de dtrace bajo la APSL 1.1 son propios de Minkar, y las herramientas
+CTF de minkar-toolchain no tienen ninguno.
