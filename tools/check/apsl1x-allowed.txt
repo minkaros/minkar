@@ -21,13 +21,6 @@ Kernel/Extensions/AppleIntelPIIXATA/AppleIntelPIIXATARoot.h	APSL-1.1
 Kernel/Extensions/AppleIntelPIIXATA/AppleIntelPIIXATATiming.h	APSL-1.1
 Kernel/Extensions/AppleIntelPIIXATA/AppleIntelPIIXPATA.cpp	APSL-1.1
 Kernel/Extensions/AppleIntelPIIXATA/AppleIntelPIIXPATA.h	APSL-1.1
-Kernel/Extensions/ApplePS2Controller/ApplePS2Controller.cpp	APSL-1.1
-Kernel/Extensions/ApplePS2Controller/ApplePS2Controller.h	APSL-1.1
-Kernel/Extensions/ApplePS2Controller/ApplePS2Device.h	APSL-1.1
-Kernel/Extensions/ApplePS2Controller/ApplePS2KeyboardDevice.cpp	APSL-1.1
-Kernel/Extensions/ApplePS2Controller/ApplePS2KeyboardDevice.h	APSL-1.1
-Kernel/Extensions/ApplePS2Controller/ApplePS2MouseDevice.cpp	APSL-1.1
-Kernel/Extensions/ApplePS2Controller/ApplePS2MouseDevice.h	APSL-1.1
 Kernel/Extensions/IOACPIFamily/IOACPIInlineIO.h	APSL-1.1
 Kernel/Extensions/IOACPIFamily/IOACPIPlatformDevice.cpp	APSL-1.1
 Kernel/Extensions/IOACPIFamily/include/IOKit/acpi/IOACPIPlatformDevice.h	APSL-1.1
