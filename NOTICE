@@ -42,14 +42,13 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(110 on 2026-12-01), and the CI refuses any new one. By component:
-- Kernel/xnu (xnu-6153.141.1): 4 under the APSL 1.1: bsd/kern/kdebug.c,
-  bsd/conf/Makefile.template, libsyscall/mach/
-  err_iokit.sub and the arm64 dtrace script ptrauth_arm64.d. Minkar's
+(108 on 2026-12-01), and the CI refuses any new one. By component:
+- Kernel/xnu (xnu-6153.141.1): 3 under the APSL 1.1: bsd/kern/kdebug.c,
+  bsd/conf/Makefile.template and the arm64 dtrace script ptrauth_arm64.d. Minkar's
   own (BSD-2-Clause), written in a clean room: bsd/kern/stackshot.c,
   SETUP/config and SETUP/decomment, EXTERNAL_HEADERS/architecture/byte_order.h,
   bsd/i386/_limits.h, libkern/libkern/version.h.template,
-  libsyscall/mach/err_libkern.sub, the dtrace scripts darwin.d, errno.d,
+  libsyscall/mach/err_libkern.sub and err_iokit.sub, the dtrace scripts darwin.d, errno.d,
   io.d and signal.d, and the manual pages of clonefile, exchangedata, fsctl,
   fsgetpath, fs_snapshot_create, getattrlist, getattrlistbulk,
   getdirentriesattr, searchfs, sem_close, sem_open, sem_post,
@@ -70,7 +69,8 @@ view. Minkar is replacing these files with its own or with free ones
 - Libraries: libsystem_info (its APPLE_LICENSE, the text of the APSL
   1.1, which no file of it uses any more) and libsystem_notify (1, APSL
   1.1). dyld's chroot_util, which nothing installed or used, is gone
-- Frameworks: IOKit (1 firewire header, APSL 1.1)
+- Frameworks: none. IOKit's firewire header, which only err_iokit.sub
+  included, is gone
 
 Apple open source - dtrace (BSD/usr.sbin/dtrace): dtrace-338.100.1 - the
 CDDL 1.0, the Apple Public Source License 2.0 and (libdwarf) the LGPL 2.0,
