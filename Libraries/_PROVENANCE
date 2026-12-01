@@ -7,6 +7,10 @@ the total in parentheses; the rest are Minkar's changes); this file said
 from them.
 - libpthread: libpthread-416.100.3 (105 of 115) (SPDX:APSL-2.0)
 - libdispatch: libdispatch-1173.100.2 (133 of 144) (SPDX:Apache-2.0)
+- libfirehose_kernel, on the darwin25 branch: firehose_buffer.c,
+  firehose_buffer_internal.h and firehose_inline_internal.h of
+  libdispatch-1542.100.32's src/firehose, Darwin 25 (commit
+  701f4d1a24ae), unmodified (SPDX:Apache-2.0)
 - CommonCrypto: CommonCrypto-60165.120.1, the version Darwin 19.6.0 lists
   (not compared file by file) (SPDX:APSL-2.0)
 - libplatform: libplatform-220.100.1 (77 of 83) (SPDX:APSL-2.0)

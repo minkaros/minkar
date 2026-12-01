@@ -1,4 +1,4 @@
-.PATH: ${.CURDIR}/../Libsystem/libdispatch/src/firehose
+.PATH: ${.CURDIR}
 
 LIB  = libfirehose_kernel
 SRCS = firehose_buffer.c hack.s

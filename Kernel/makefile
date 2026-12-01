@@ -15,27 +15,20 @@ DEBUG =
 
 .if "${.MAKE.OS}" ==  "Linux"
 HOST_CODESIGN = /bin/true
-IIG = /bin/true
 HOST_LD ?= /usr/bin/ld
-DKPATH = ${.OBJDIR}/xnu/${KERNEL_CONFIGS}_${ARCH_CONFIGS}/iokit/DriverKit
-
-# The DriverKit implementations (iig output, shipped in the tree since iig
-# does not run here) too: xnu copies them while compiling them, a race
-# with its own jobs. xnu's build starts after this (installhdrs needs it).
-DKIMPL = ${.OBJDIR}/xnu/${KERNEL_CONFIGS}_${ARCH_CONFIGS}/iokit/${KERNEL_CONFIGS}/DriverKit
-
-${DKPATH}: .NOTMAIN
-	mkdir -p ${DKPATH}
-	rsync -cL ${.CURDIR}/xnu/iokit/DriverKit/*.h ${DKPATH}/
-
-# Every time (a directory target would not run again once it exists).
-dkimpl: .PHONY .NOTMAIN
-	mkdir -p ${DKIMPL}
-	rsync -cL ${.CURDIR}/xnu/iokit/DriverKit/*.iig.cpp ${DKIMPL}/
-installhdrs: ${DKPATH} dkimpl
-TARGETS = ${DKPATH}
 .endif
-TARGETS += xnu_all
+# DriverKit's interfaces are translated by the toolchain's iig (Minkar's own).
+IIG = ${TOOLCHAIN}/usr/bin/iig
+
+# What xnu's makefiles would ask the host with sysctl, which Linux lacks:
+# its memory and processors (MakeInc.top: how many kernels build at once).
+XNU_MEMORY != awk '/^MemTotal/ { printf "%d", $$2 * 1024 }' /proc/meminfo 2>/dev/null || echo 17179869184
+XNU_NCPU != nproc 2>/dev/null || echo 4
+XNU_HOST = OPSYS=${.MAKE.OS} MEMORY_SIZE=${XNU_MEMORY} \
+	SYSCTL_HW_PHYSICALCPU=${XNU_NCPU} SYSCTL_HW_LOGICALCPU=${XNU_NCPU} \
+	KERNEL_BUILDS_IN_PARALLEL=1 HOST_GM4=m4 PYTHON=python3 \
+	PLUTIL=/bin/true RC_DARWIN_KERNEL_VERSION=25.5.0
+TARGETS = xnu_all
 
 # xnu's gmake must not see bmake's flags: they are cleared for it alone.
 # It runs its commands with bash, as on macOS: its makefiles use bash
@@ -68,7 +61,7 @@ installhdrs: .PHONY
 		DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer HOST_FLEX=flex \
 		SYMROOT=${ROOT_BINARY_DIR} HOST_CC=${HOST_CC} HOST_BISON=bison \
 		HOST_CXX=${HOST_CXX} HOST_LD=${HOST_LD} \
-		HOST_CODESIGN_ALLOCATE=/bin/true installhdrs
+		HOST_CODESIGN_ALLOCATE=/bin/true ${XNU_HOST} installhdrs
 
 libfirehose_kernel: .PHONY
 	${MAKE} -C ${ROOT_SOURCE_DIR}/Libraries/libfirehose_kernel all
@@ -117,7 +110,7 @@ xnu_all: installhdrs .WAIT compiler_rt .WAIT libfirehose_kernel
 		DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
 		LIBTOOL=${TOOLCHAIN}/usr/bin/libtool VERBOSE=yes \
 		KERNEL_CONFIGS=${KERNEL_CONFIGS} ARCH_CONFIGS=${ARCH_CONFIGS} \
-		HOST_CC=${HOST_CC} HOST_CXX=${HOST_CXX} HOST_LD=${HOST_LD} all install
+		HOST_CC=${HOST_CC} HOST_CXX=${HOST_CXX} HOST_LD=${HOST_LD} ${XNU_HOST} all install
 .for target_dir in ${MINKAR_SDKROOT}/System/Library/Kernels \
   ${SYSROOT_DIR}/System/Library/Kernels
 	mkdir -p ${target_dir} ${target_dir:H}/Extensions
