@@ -3,4 +3,4 @@
 # built from them (the top-level Makefile, TOOLCHAIN_SRC).
 version 21.1.6-swift6.4.2-2
 url https://github.com/minkaros/minkar-toolchain/releases/download/21.1.6-swift6.4.2-2/minkar-toolchain-21.1.6-swift6.4.2-2-src.tar.xz
-sha256 ea01af9378c107f6f5868616ade80f4856777a1491ae951af8ef90bd2b206486
+sha256 ec21610d13d9349114dc01aea12667c6b2a19bb5796b903d220cad9170311353
