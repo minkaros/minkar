@@ -166,10 +166,6 @@ Kernel/Extensions/IOPCIFamily/dmar.h	APSL-1.1
 Kernel/Extensions/IOPCIFamily/rballoc.c	APSL-1.1
 Kernel/Extensions/IOPCIFamily/vtd.c	APSL-1.1
 Kernel/Extensions/hfs/APPLE_LICENSE	APSL-1.2
-Kernel/Extensions/hfs/fstyp_hfs/fstyp_hfs.8	APSL-1.1
-Kernel/Extensions/hfs/hfs_util/hfs.util.8	APSL-1.2
-Kernel/Extensions/hfs/hfs_util/hfsutil_jnl.c	APSL-1.2
-Kernel/Extensions/hfs/hfs_util/hfsutil_main.c	APSL-1.2
 Kernel/Extensions/msdosfs/msdos_util.tproj/msdos.util.8	APSL-1.2
 Kernel/IOKitUser/IOCFUnserialize.yacc	APSL-1.1
 Kernel/xnu/EXTERNAL_HEADERS/architecture/byte_order.h	APSL-1.0
