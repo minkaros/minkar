@@ -15,6 +15,7 @@ SRCS = \
     cc_digest.c \
     kext/cc_functions.c \
     kext/cc_kext_main.c \
+    kext/cc_kernel_api.c \
     algorithms/cckprng.c \
     algorithms/digest.c \
     algorithms/md5.c \
