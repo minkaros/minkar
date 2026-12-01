@@ -42,6 +42,18 @@ Apple open source - earlier versions of the Apple Public Source License
 (per each file's header; checked 2026-11-20)
 - APSL 1.1: AppleI386PCI, AppleIntelPIIXATA, and part of AppleAPIC,
   ApplePS2Controller, IOACPIFamily and IOPCIFamily (Kernel/Extensions)
+- APSL 1.1, on the darwin25 branch, in xnu-12377.121.6 (Kernel/xnu),
+  until they are replaced: bsd/conf/Makefile.template,
+  bsd/i386/_limits.h, bsd/kern/code_signing/xnu.c, bsd/kern/kdebug.c,
+  bsd/kern/kdebug_common.c, bsd/kern/kdebug_triage.c,
+  bsd/kern/kern_codesigning.c, bsd/kern/kern_trustcache.c,
+  bsd/kern/lockdown_mode.c, bsd/kern/stackshot.c,
+  bsd/kern/sys_record_event.c, bsd/miscfs/devfs/reproto.sh,
+  bsd/sys/code_signing.h, bsd/sys/code_signing_internal.h,
+  bsd/sys/kdebug_common.h, bsd/sys/kdebug_triage.h,
+  bsd/sys/lockdown_mode.h, bsd/sys/trust_caches.h,
+  bsd/sys/trusted_execution_monitor.h, bsd/vfs/vnode_if.sh,
+  iokit/Tests/TestServices/TestDextRematch.iig, osfmk/vm/pmap_cs.h
 - APSL 1.2: hfs_util and hfs_japanese.kmodproj (Kernel/Extensions/hfs);
   hfs's APPLE_LICENSE is the text of the APSL 1.2
 

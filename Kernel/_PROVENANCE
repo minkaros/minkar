@@ -8,7 +8,18 @@
   by comparing these trees file by file with that tag and with Darwin
   21's (macos-125); this list said branch rel/macOS-12 before, but no
   component comes from it.
-- xnu-6153.141.1, Darwin 19.6.0 (SPDX:APSL-2.0)
+- xnu: on this branch (darwin25), xnu-12377.121.6, Darwin 25
+  (distribution-macOS tag macos-265; commit
+  ac9718fb1af618d5ce8678d0dc6e8a58f252216f), imported unmodified on
+  2026-11-30 but for four files left out and their two lines in
+  bsd/conf/files: bsd/kern/code_signing/ppl.c and txm.c (built empty on
+  x86-64) and osfmk/arm64/platform_error_handler.c and .h (arm64 only),
+  all four under the APSL 1.1. (SPDX:APSL-2.0, SPDX:APSL-1.1, SPDX:CDDL-1.0,
+  BSD; by file header, checked 2026-11-30: 3,511 sources APSL-2.0 with the
+  OSReference header and 200 APSL-2.0; 22 APSL-1.1, listed in NOTICE, six
+  of them already in Darwin 19's xnu; dtrace's CDDL files; BSD, MIT, ISC
+  and Apache-2.0 files from other projects, each with its own notice.)
+  devel keeps xnu-6153.141.1, Darwin 19.6.0.
 - Extensions/IOATAFamily: IOATAFamily-256 (SPDX:APSL-2.0)
 - Extensions/IOStorageFamily: IOStorageFamily-238.120.1 (SPDX:APSL-2.0)
 - Extensions/IOGraphics: IOGraphics-576.1 (SPDX:APSL-2.0)

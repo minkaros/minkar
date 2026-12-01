@@ -39,21 +39,6 @@
 #include <console/serial_protos.h>
 #include <libkern/section_keywords.h>
 
-/*
- * Minkar: once the console login is up (kern.console_quiet=1, set by
- * kextstart), printf() and IOLog() stop writing to the console screen;
- * they still go to the log (dmesg, syslog). Panics clear it.
- */
-int console_quiet = 0;
-
-static void
-console_printbuf_write(char *str, int size)
-{
-	if (!console_quiet) {
-		console_write(str, size);
-	}
-}
-
 extern void cons_cinput(char ch);               /* The BSD routine that gets characters */
 
 SECURITY_READ_ONLY_LATE(unsigned int) serialmode;                               /* Serial mode keyboard and console control */
@@ -97,18 +82,18 @@ serial_keyboard_poll(void)
 	uint64_t next;
 
 	while (1) {
-		chr = _serial_getc(0, 1, 0, 1); /* Get a character if there is one */
+		chr = _serial_getc(false); /* Get a character if there is one */
 		if (chr < 0) { /* The serial buffer is empty */
 			break;
 		}
-		cons_cinput((char)chr);                 /* Buffer up the character */
+		cons_cinput((char)chr); /* Buffer up the character */
 	}
 
 	clock_interval_to_deadline(16, 1000000, &next); /* Get time of pop */
 
-	assert_wait_deadline((event_t)serial_keyboard_poll, THREAD_UNINT, next);        /* Show we are "waiting" */
-	thread_block((thread_continue_t)serial_keyboard_poll);  /* Wait for it */
-	panic("serial_keyboard_poll: Shouldn't never ever get here...\n");
+	assert_wait_deadline((event_t)serial_keyboard_poll, THREAD_UNINT, next); /* Show we are "waiting" */
+	thread_block((thread_continue_t)serial_keyboard_poll); /* Wait for it */
+	panic("serial_keyboard_poll: Shouldn't never ever get here...");
 }
 
 boolean_t
@@ -128,8 +113,13 @@ switch_to_video_console(void)
 int
 switch_to_serial_console(void)
 {
+	extern bool serial_console_enabled;
 	int old_cons_ops = cons_ops_index;
-	cons_ops_index = SERIAL_CONS_OPS;
+
+	if (serial_console_enabled) {
+		cons_ops_index = SERIAL_CONS_OPS;
+	}
+
 	return old_cons_ops;
 }
 
@@ -171,7 +161,7 @@ console_printbuf_putc(int ch, void * arg)
 	struct console_printbuf_state * info = (struct console_printbuf_state *)arg;
 	info->total += 1;
 	if (info->pos < (SERIAL_CONS_BUF_SIZE - 1)) {
-		info->str[info->pos] = ch;
+		info->str[info->pos] = (char)ch;
 		info->pos += 1;
 	} else {
 		/*
@@ -181,9 +171,9 @@ console_printbuf_putc(int ch, void * arg)
 		 */
 		if (serialmode & SERIALMODE_SYNCDRAIN) {
 			info->str[info->pos] = '\0';
-			console_printbuf_write(info->str, info->pos);
+			console_write(info->str, info->pos);
 			info->pos            = 0;
-			info->str[info->pos] = ch;
+			info->str[info->pos] = (char)ch;
 			info->pos += 1;
 		}
 	}
@@ -191,7 +181,7 @@ console_printbuf_putc(int ch, void * arg)
 	info->str[info->pos] = '\0';
 	/* if newline, then try output to console */
 	if (ch == '\n' && info->flags & CONS_PB_WRITE_NEWLINE) {
-		console_printbuf_write(info->str, info->pos);
+		console_write(info->str, info->pos);
 		info->pos            = 0;
 		info->str[info->pos] = '\0';
 	}
@@ -201,7 +191,7 @@ void
 console_printbuf_clear(struct console_printbuf_state * info)
 {
 	if (info->pos != 0) {
-		console_printbuf_write(info->str, info->pos);
+		console_write(info->str, info->pos);
 	}
 	info->pos = 0;
 	info->str[info->pos] = '\0';

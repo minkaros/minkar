@@ -1,6 +1,5 @@
 /*
  * Copyright (c) 2005 Apple Computer, Inc. All rights reserved.
- * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -32,15 +31,7 @@
 #include <IOKit/IOReturn.h>
 #if !(TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR)
 #include <IOKit/usb/USB.h>
-/* Only the error codes. Its user space side pulls in IOKitLib.h and
- * CoreFoundation, which are built after libsystem_kernel. */
-#ifndef KERNEL
-#define KERNEL 1
-#include <IOKit/firewire/IOFireWireFamilyCommon.h>
-#undef KERNEL
-#else
-#include <IOKit/firewire/IOFireWireFamilyCommon.h>
-#endif
+#include <IOKit/firewire/IOFireWireLib.h>
 #endif
 
 static const struct error_sparse_map err_codes_iokit_common_map[] = {

@@ -50,9 +50,8 @@
 
 extern int hz;
 
-extern void cnputcusr(char);
-extern void cnputsusr(char *, int);
-extern int  cngetc(void);
+extern void console_write_char(char);
+extern void console_write(char *, int);
 
 void    kminit(void);
 void    cons_cinput(char ch);
@@ -61,12 +60,6 @@ void    cons_cinput(char ch);
  * 'Global' variables, shared only by this file and conf.c.
  */
 struct tty *km_tty[1] = { 0 };
-
-/*
- * this works early on, after initialize_screen() but before autoconf (and thus
- * before we have a kmDevice).
- */
-int disableConsoleOutput;
 
 /*
  * 'Global' variables, shared only by this file and kmDevice.m.
@@ -261,7 +254,7 @@ fallthrough:
 /*
  * kmputc
  *
- * Output a character to the serial console driver via cnputcusr(),
+ * Output a character to the serial console driver via console_write_char(),
  * which is exported by that driver.
  *
  * Locks:       Assumes tp in the calling tty driver code is locked on
@@ -274,12 +267,12 @@ fallthrough:
 int
 kmputc(__unused dev_t dev, char c)
 {
-	if (!disableConsoleOutput && initialized) {
+	if (initialized) {
 		/* OCRNL */
 		if (c == '\n') {
-			cnputcusr('\r');
+			console_write_char('\r');
 		}
-		cnputcusr(c);
+		console_write_char(c);
 	}
 
 	return 0;
@@ -348,7 +341,7 @@ static int
 kmoutput(struct tty *tp)
 {
 	unsigned char   buf[80];        /* buffer; limits output per call */
-	unsigned char   *cp __unused;
+	unsigned char   *cp;
 	int             cc = -1;
 
 
@@ -365,15 +358,13 @@ kmoutput(struct tty *tp)
 		cc = min(cc, sizeof(buf));
 		/* copy the output queue contents to the buffer */
 		(void) q_to_b(&tp->t_outq, buf, cc);
-		/*
-		 * Minkar (2026): the bytes go out whole. They were cut to 7
-		 * bits here, which turned UTF-8 text into ASCII garbage (btop's
-		 * box lines came out as b's); the graphics console decodes
-		 * UTF-8 now.
-		 */
+		for (cp = buf; cp < &buf[cc]; cp++) {
+			/* output the buffer one charatcer at a time */
+			*cp = *cp & 0x7f;
+		}
 
 		if (cc > 1) {
-			cnputsusr((char *)buf, cc);
+			console_write((char *)buf, cc);
 		} else {
 			kmputc(tp->t_dev, *buf);
 		}
