@@ -42,13 +42,15 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(150 on 2026-12-01), and the CI refuses any new one. By component:
-- Kernel/xnu (xnu-6153.141.1): 10 under the APSL 1.0 (SETUP's config and
-  decomment, EXTERNAL_HEADERS/architecture/byte_order.h), 31 under the
-  APSL 1.1 (among them bsd/kern/kdebug.c and stackshot.c, bsd/vfs/
-  vnode_if.sh, bsd/miscfs/devfs/reproto.sh, bsd/conf/Makefile.template,
-  bsd/i386/_limits.h, manual pages and dtrace scripts) and one manual
-  page under the APSL 1.2
+(144 on 2026-12-01), and the CI refuses any new one. By component:
+- Kernel/xnu (xnu-6153.141.1): 8 under the APSL 1.0 (SETUP's config),
+  27 under the APSL 1.1 (among them bsd/kern/kdebug.c and stackshot.c,
+  bsd/conf/Makefile.template, manual pages and dtrace scripts) and one
+  manual page under the APSL 1.2. Minkar's own (BSD-2-Clause), written
+  in a clean room: SETUP/decomment, EXTERNAL_HEADERS/architecture/
+  byte_order.h, bsd/i386/_limits.h and libkern/libkern/version.h.template;
+  bsd/vfs/vnode_if.sh and bsd/miscfs/devfs/reproto.sh, which the build
+  does not run, are gone
 - Kernel/Extensions, APSL 1.1: IOGraphics (42), IOATAFamily (22),
   IOPCIFamily (13), AppleIntelPIIXATA (11),
   AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4).
