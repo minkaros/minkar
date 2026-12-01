@@ -85,11 +85,11 @@ XNU_LD_KERNEL_LIBS = -lcc_kext \
 	-L${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Libraries/llvm_target/compiler-rt/lib/minkar \
 	-lclang_rt.profile_osx
 
-# No CTF in Darwin 25's kernel yet: it has more types than the CTF format of
-# the toolchain's ctf tools (dtrace-338, 16-bit type ids) can hold, and
-# ctfmerge fails ("Reference to invalid type 40506"). dtrace sees no kernel
-# types until newer ctf tools come; M2 does not need them.
-XNU_CTFMERGE = 0
+# The kernel carries its CTF (dtrace's view of its types) in version 4, with
+# 32-bit type ids: it has more types than version 3's 16 bits hold. The
+# toolchain's ctf tools (dtrace-413's) write it, and dtrace's libctf
+# (BSD/usr.sbin/dtrace) reads it.
+XNU_CTFMERGE = 1
 
 installhdrs_kernel: .PHONY
 	mkdir -p ${ROOT_BINARY_DIR}${.CURDIR}/xnu ${KERNEL_SDKROOT}/usr/local/include/kernel
