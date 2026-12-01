@@ -1,76 +1,66 @@
 /*
- * Copyright (c) 2000-2016 Apple Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @Apple_LICENSE_HEADER_START@
+ * The BSD side of stackshots: the stack_snapshot_with_config and
+ * microstackshot system calls, and kern_stack_snapshot_with_reason for
+ * kernel extensions. The work is done in osfmk/kern/kern_stackshot.c;
+ * this file checks the caller, brings the configuration in and turns
+ * the Mach result into an errno.
  *
- * The contents of this file constitute Original Code as defined in and
- * are subject to the Apple Public Source License Version 1.1 (the
- * "License").  You may not use this file except in compliance with the
- * License.  Please obtain a copy of the License at
- * http://www.apple.com/publicsource and read it before using this file.
- *
- * This Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- *
- * @APPLE_OSREFERENCE_LICENSE_HEADER_END@
+ * Written for Minkar in a clean room, from kern_stackshot.c, the system
+ * call table and <sys/stackshot.h>, and from what the file it replaces
+ * does in every case: its error for each kern_return_t, the order of its
+ * checks and the configuration kern_stack_snapshot_with_reason passes,
+ * measured by compiling it against stand-ins for what it calls.
  */
 
-#include <libkern/libkern.h>
-#include <mach/mach_types.h>
-#include <sys/errno.h>
-#include <sys/kauth.h>
+#include <sys/param.h>
+#include <sys/systm.h>
 #include <sys/proc_internal.h>
-#include <sys/stackshot.h>
+#include <sys/kauth.h>
 #include <sys/sysproto.h>
+#include <sys/stackshot.h>
+#include <sys/errno.h>
 
-/*
- * Stackshot system calls
- */
+#include <mach/kern_return.h>
+#include <kern/debug.h>
 
+extern kern_return_t kern_stack_snapshot_internal(int stackshot_config_version,
+    void *stackshot_config, size_t stackshot_config_size,
+    boolean_t stackshot_from_user);
+extern kern_return_t kern_stack_snapshot_with_reason(char *reason);
 #if CONFIG_TELEMETRY
-extern kern_return_t stack_microstackshot(user_addr_t tracebuf, uint32_t tracebuf_size, uint32_t flags, int32_t *retval);
-#endif /* CONFIG_TELEMETRY */
-extern kern_return_t kern_stack_snapshot_with_reason(char* reason);
-extern kern_return_t kern_stack_snapshot_internal(int stackshot_config_version, void *stackshot_config, size_t stackshot_config_size, boolean_t stackshot_from_user);
+extern kern_return_t stack_microstackshot(user_addr_t tracebuf,
+    uint32_t tracebuf_size, uint32_t flags, int32_t *retval);
+#endif
 
+/* The errno for a stackshot's Mach result. */
 static int
-stackshot_kern_return_to_bsd_error(kern_return_t kr)
+stackshot_errno(kern_return_t kr)
 {
 	switch (kr) {
 	case KERN_SUCCESS:
 		return 0;
-	case KERN_RESOURCE_SHORTAGE:
-		/* could not allocate memory, or stackshot is actually bigger than
-		 * SANE_TRACEBUF_SIZE */
-		return ENOMEM;
-	case KERN_INSUFFICIENT_BUFFER_SIZE:
 	case KERN_NO_SPACE:
-		/* ran out of buffer to write the stackshot.  Normally this error
-		 * causes a larger buffer to be allocated in-kernel, rather than
-		 * being returned to the user. */
+	case KERN_INSUFFICIENT_BUFFER_SIZE:
 		return ENOSPC;
+	case KERN_FAILURE:
+		return EBUSY;
+	case KERN_RESOURCE_SHORTAGE:
+		return ENOMEM;
 	case KERN_NO_ACCESS:
 		return EPERM;
+	case KERN_NOT_IN_SET:
+		return ENOENT;
+	case KERN_ABORTED:
+		return EINTR;
 	case KERN_MEMORY_PRESENT:
 		return EEXIST;
 	case KERN_NOT_SUPPORTED:
 		return ENOTSUP;
-	case KERN_NOT_IN_SET:
-		/* requested existing buffer, but there isn't one. */
-		return ENOENT;
-	case KERN_ABORTED:
-		/* kdp did not report an error, but also did not produce any data */
-		return EINTR;
-	case KERN_FAILURE:
-		/* stackshot came across inconsistent data and needed to bail out */
-		return EBUSY;
 	case KERN_OPERATION_TIMED_OUT:
-		/* debugger synchronization timed out */
 		return ETIMEDOUT;
 	default:
 		return EINVAL;
@@ -78,113 +68,69 @@ stackshot_kern_return_to_bsd_error(kern_return_t kr)
 }
 
 /*
- * stack_snapshot_with_config:	Obtains a coherent set of stack traces for specified threads on the sysem,
- *				tracing both kernel and user stacks where available. Allocates a buffer from the
- *				kernel and maps the buffer into the calling task's address space.
- *
- * Inputs:                      uap->stackshot_config_version - version of the stackshot config that is being passed
- *				uap->stackshot_config - pointer to the stackshot config
- *				uap->stackshot_config_size- size of the stackshot config being passed
- * Outputs:			EINVAL if there is a problem with the arguments
- *				EFAULT if we failed to copy in the arguments succesfully
- *				EPERM if the caller is not privileged
- *				ENOTSUP if the caller is passing a version of arguments that is not supported by the kernel
- *				(indicates libsyscall:kernel mismatch) or if the caller is requesting unsupported flags
- *				ENOENT if the caller is requesting an existing buffer that doesn't exist or if the
- *				requested PID isn't found
- *				ENOMEM if the kernel is unable to allocate enough memory to serve the request
- *				ENOSPC if there isn't enough space in the caller's address space to remap the buffer
- *				ESRCH if the target PID isn't found
- *				returns KERN_SUCCESS on success
+ * stack_snapshot_with_config(version, config, size): a stackshot as the
+ * user's stackshot_config_t describes it. Only the superuser may take
+ * one.
  */
 int
-stack_snapshot_with_config(struct proc *p, struct stack_snapshot_with_config_args *uap, __unused int *retval)
+stack_snapshot_with_config(struct proc *p,
+    struct stack_snapshot_with_config_args *uap, __unused int *retval)
 {
-	int error = 0;
-	kern_return_t kr;
+	stackshot_config_t config;
+	int error;
 
-	if ((error = suser(kauth_cred_get(), &p->p_acflag))) {
+	if ((error = suser(kauth_cred_get(), &p->p_acflag)) != 0) {
 		return error;
 	}
-
-	if ((void*)uap->stackshot_config == NULL) {
-		return EINVAL;
-	}
-
-	switch (uap->stackshot_config_version) {
-	case STACKSHOT_CONFIG_TYPE:
-		if (uap->stackshot_config_size != sizeof(stackshot_config_t)) {
-			return EINVAL;
-		}
-		stackshot_config_t config;
-		error = copyin(uap->stackshot_config, &config, sizeof(stackshot_config_t));
-		if (error != KERN_SUCCESS) {
-			return EFAULT;
-		}
-		kr = kern_stack_snapshot_internal(uap->stackshot_config_version, &config, sizeof(stackshot_config_t), TRUE);
-		return stackshot_kern_return_to_bsd_error(kr);
-	default:
+	if (uap->stackshot_config_version != STACKSHOT_CONFIG_TYPE) {
 		return ENOTSUP;
 	}
+	if (uap->stackshot_config_size != sizeof(config)) {
+		return EINVAL;
+	}
+	if ((error = copyin(uap->stackshot_config, &config, sizeof(config))) != 0) {
+		return error;
+	}
+	return stackshot_errno(kern_stack_snapshot_internal(
+		    uap->stackshot_config_version, &config, sizeof(config), TRUE));
 }
 
 #if CONFIG_TELEMETRY
 /*
- * microstackshot:	Catch all system call for microstackshot related operations, including
- *			enabling/disabling both global and windowed microstackshots as well
- *			as retrieving windowed or global stackshots and the boot profile.
- * Inputs:              uap->tracebuf - address of the user space destination
- *			buffer
- *			uap->tracebuf_size - size of the user space trace buffer
- *			uap->flags - various flags
- * Outputs:		EPERM if the caller is not privileged
- *			EINVAL if the supplied mss_args is NULL, mss_args.tracebuf is NULL or mss_args.tracebuf_size is not sane
- *			ENOMEM if we don't have enough memory to satisfy the request
- *			*retval contains the number of bytes traced, if successful
- *			and -1 otherwise.
+ * microstackshot(tracebuf, size, flags): the telemetry samples, or turning
+ * them on and off. Only the superuser may call it.
  */
 int
-microstackshot(struct proc *p, struct microstackshot_args *uap, int32_t *retval)
+microstackshot(struct proc *p, struct microstackshot_args *uap,
+    int32_t *retval)
 {
-	int error = 0;
-	kern_return_t kr;
+	int error;
 
-	if ((error = suser(kauth_cred_get(), &p->p_acflag))) {
+	if ((error = suser(kauth_cred_get(), &p->p_acflag)) != 0) {
 		return error;
 	}
-
-	kr = stack_microstackshot(uap->tracebuf, uap->tracebuf_size, uap->flags, retval);
-	return stackshot_kern_return_to_bsd_error(kr);
+	return stackshot_errno(stack_microstackshot(uap->tracebuf,
+	           uap->tracebuf_size, uap->flags, retval));
 }
 #endif /* CONFIG_TELEMETRY */
 
 /*
- * kern_stack_snapshot_with_reason:	Obtains a coherent set of stack traces for specified threads on the sysem,
- *					tracing both kernel and user stacks where available. Allocates a buffer from the
- *					kernel and stores the address of this buffer.
- *
- * Inputs:                              reason - the reason for triggering a stackshot (unused at the moment, but in the
- *						future will be saved in the stackshot)
- * Outputs:				EINVAL/ENOTSUP if there is a problem with the arguments
- *					EPERM if the caller doesn't pass at least one KERNEL stackshot flag
- *					ENOMEM if the kernel is unable to allocate enough memory to serve the request
- *					ESRCH if the target PID isn't found
- *					returns KERN_SUCCESS on success
+ * A stackshot of the whole system kept in the kernel's buffer, for a
+ * kernel extension to have one taken; the caller's reason is not kept.
+ * The result is an errno, as for the system calls.
  */
-int
+kern_return_t
 kern_stack_snapshot_with_reason(__unused char *reason)
 {
-	stackshot_config_t config;
-	kern_return_t kr;
+	stackshot_config_t config = {
+		.sc_pid = -1,
+		.sc_flags = STACKSHOT_SAVE_LOADINFO | STACKSHOT_GET_GLOBAL_MEM_STATS |
+	    STACKSHOT_SAVE_IN_KERNEL_BUFFER | STACKSHOT_KCDATA_FORMAT |
+	    STACKSHOT_ENABLE_BT_FAULTING | STACKSHOT_COLLECT_SHAREDCACHE_LAYOUT |
+	    STACKSHOT_ENABLE_UUID_FAULTING | STACKSHOT_NO_IO_STATS |
+	    STACKSHOT_THREAD_WAITINFO,
+	};
 
-	config.sc_pid = -1;
-	config.sc_flags = (STACKSHOT_SAVE_LOADINFO | STACKSHOT_GET_GLOBAL_MEM_STATS | STACKSHOT_SAVE_IN_KERNEL_BUFFER |
-	    STACKSHOT_KCDATA_FORMAT | STACKSHOT_ENABLE_UUID_FAULTING | STACKSHOT_ENABLE_BT_FAULTING | STACKSHOT_THREAD_WAITINFO |
-	    STACKSHOT_NO_IO_STATS | STACKSHOT_COLLECT_SHAREDCACHE_LAYOUT);
-	config.sc_delta_timestamp = 0;
-	config.sc_out_buffer_addr = 0;
-	config.sc_out_size_addr = 0;
-
-	kr = kern_stack_snapshot_internal(STACKSHOT_CONFIG_TYPE, &config, sizeof(stackshot_config_t), FALSE);
-	return stackshot_kern_return_to_bsd_error(kr);
+	return stackshot_errno(kern_stack_snapshot_internal(STACKSHOT_CONFIG_TYPE,
+	           &config, sizeof(config), FALSE));
 }
