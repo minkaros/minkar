@@ -238,7 +238,8 @@ static int vnode_check_stat(struct ucred *active, struct ucred *, vnode_t vp, st
 	return check_vnode(active, "file-read-metadata", vp, NULL);
 }
 
-static int vnode_check_getattrlist(kauth_cred_t cred, vnode_t vp, struct label *, struct attrlist *) {
+static int vnode_check_getattrlist(kauth_cred_t cred, vnode_t vp, struct label *, struct attrlist *,
+    uint64_t) {
 	return check_vnode(cred, "file-read-metadata", vp, NULL);
 }
 
@@ -266,7 +267,7 @@ static int vnode_check_truncate(kauth_cred_t active, kauth_cred_t, vnode_t vp, s
 	return check_vnode(active, "file-write-data", vp, NULL);
 }
 
-static int vnode_check_ioctl(kauth_cred_t cred, vnode_t vp, struct label *, unsigned int) {
+static int vnode_check_ioctl(kauth_cred_t cred, vnode_t vp, struct label *, unsigned long) {
 	return check_vnode(cred, "file-ioctl", vp, NULL);
 }
 
@@ -376,7 +377,7 @@ static int socket_check_create(kauth_cred_t cred, int domain, int type, int prot
 
 /* ---- Sysctls and signals ---- */
 
-static int system_check_sysctlbyname(kauth_cred_t cred, const char *namestring, int *, u_int, user_addr_t old,
+static int system_check_sysctlbyname(kauth_cred_t cred, const char *namestring, int *, size_t, user_addr_t old,
     size_t, user_addr_t newvalue, size_t) {
 	Profile *p = cred_profile(cred);
 	if (p == NULL || namestring == NULL)
@@ -394,14 +395,25 @@ static int system_check_sysctlbyname(kauth_cred_t cred, const char *namestring, 
 	return error;
 }
 
-static int proc_check_signal(kauth_cred_t cred, struct proc *target, int) {
+/*
+ * Darwin 25 names the target by its identity (mac_policy.h:2650); the
+ * caller is always the current process. One proc reference at a time, as
+ * the hook's contract asks; a target that has exited is another process.
+ */
+static int proc_check_signal(kauth_cred_t cred, proc_ident_t, proc_ident_t target, int) {
 	Profile *p = cred_profile(cred);
 	if (p == NULL)
 		return 0;
 	Check *c = check_alloc();
 	if (c == NULL)
 		return ENOMEM;
-	c->query.ints[SBI_TARGET] = proc_pid(target) == proc_selfpid() ? SBT_SELF : SBT_OTHERS;
+	int self = 0;
+	proc_t tp = target != NULL ? proc_find_ident(target) : NULL;
+	if (tp != NULL) {
+		self = proc_pid(tp) == proc_selfpid();
+		proc_rele(tp);
+	}
+	c->query.ints[SBI_TARGET] = self ? SBT_SELF : SBT_OTHERS;
 	c->query.has_ints[SBI_TARGET] = 1;
 	int error = decide(p, "signal", c);
 	check_free(c);
@@ -436,15 +448,15 @@ static int set_profile(struct proc *proc, user_addr_t arg) {
 		return error;
 	}
 	/* A label with the profile, for cred_label_update. */
-	struct label *label = (struct label *)IOMalloc(sizeof(struct label));
+	/* Darwin 25's labels are opaque, from the MAC framework's zone. */
+	struct label *label = mac_labelzone_alloc(MAC_WAITOK);
 	if (label == NULL) {
 		profile_release(p);
 		return ENOMEM;
 	}
-	bzero(label, sizeof(struct label));
 	mac_label_set(label, sSlot, (intptr_t)p);
 	error = kauth_proc_label_update(proc, label);
-	IOFree(label, sizeof(struct label));
+	mac_labelzone_free(label);
 	profile_release(p);	/* the credential holds its own reference */
 	if (error == 0) {
 		char name[32];
