@@ -42,7 +42,7 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(315 on 2026-12-01), and the CI refuses any new one. By component:
+(275 on 2026-12-01), and the CI refuses any new one. By component:
 - Kernel/xnu (xnu-6153.141.1): 10 under the APSL 1.0 (SETUP's config and
   decomment, EXTERNAL_HEADERS/architecture/byte_order.h), 31 under the
   APSL 1.1 (among them bsd/kern/kdebug.c and stackshot.c, bsd/vfs/
@@ -60,11 +60,11 @@ view. Minkar is replacing these files with its own or with free ones
   APSL 1.0, 2 under the APSL 1.1), libsystem_notify (1, APSL 1.1), dyld
   (1, APSL 1.0)
 - Frameworks: Security (5 headers, APSL 1.2), CFNetwork (3, APSL 1.2),
-  IOKit (14 network and firewire headers, APSL 1.1)
+  IOKit (1 firewire header, APSL 1.1)
 - BSD: the manual pages of fsck_hfs, mount_hfs and newfs_hfs (3, APSL
   1.1)
-- Developer/Minkar.sdk, the seed SDK: 27 under the APSL 1.1, 3 under the
-  APSL 1.0 and 1 under the APSL 1.2
+- Developer/Minkar.sdk, the seed SDK: 3 under the APSL 1.1 and 1 under
+  the APSL 1.0
 
 Apple open source - dtrace (BSD/usr.sbin/dtrace): dtrace-338.100.1 - the
 CDDL 1.0, the Apple Public Source License 2.0 and (libdwarf) the LGPL 2.0,
