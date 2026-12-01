@@ -42,7 +42,7 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(173 on 2026-12-01, on the darwin25 branch), and the CI refuses any new
+(166 on 2026-12-01, on the darwin25 branch), and the CI refuses any new
 one. By component:
 - Kernel/xnu (xnu-12377.121.6, on the darwin25 branch, transitional until
   replaced): 10 under the APSL 1.0 (SETUP's config and decomment,
@@ -56,8 +56,10 @@ one. By component:
   version.h.template, libsyscall's err_iokit.sub and err_libkern.sub,
   manual pages and dtrace scripts) and one manual page under the APSL 1.2
 - Kernel/Extensions, APSL 1.1: IOGraphics (42), IOATAFamily (22),
-  IOPCIFamily (13), AppleIntelPIIXATA (11), ApplePS2Controller (7),
-  AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4). hfs's
+  IOPCIFamily (13), AppleIntelPIIXATA (11),
+  AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4).
+  ApplePS2Controller's controller, nubs and ApplePS2Device.h are
+  Minkar's own (BSD-2-Clause), written in a clean room. hfs's
   APPLE_LICENSE, the text of the APSL 1.2, no longer
   covers any file: hfs.util is Minkar's own (BSD-2-Clause) and fstyp_hfs
   is gone

@@ -1,124 +1,73 @@
 /*
- * Copyright (c) 1998-2000 Apple Computer, Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * The contents of this file constitute Original Code as defined in and
- * are subject to the Apple Public Source License Version 1.1 (the
- * "License").  You may not use this file except in compliance with the
- * License.  Please obtain a copy of the License at
- * http://www.apple.com/publicsource and read it before using this file.
- * 
- * This Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- * 
- * @APPLE_LICENSE_HEADER_END@
+ * ApplePS2KeyboardDevice: see ApplePS2KeyboardDevice.h.
  */
 
-#include <IOKit/assert.h>
 #include "ApplePS2KeyboardDevice.h"
 #include "ApplePS2Controller.h"
 
-// =============================================================================
-// ApplePS2KeyboardDevice Class Implementation
-//
-
-#define super IOService
 OSDefineMetaClassAndStructors(ApplePS2KeyboardDevice, IOService);
 
-bool ApplePS2KeyboardDevice::attach( IOService * provider )
+bool
+ApplePS2KeyboardDevice::attach(IOService *provider)
 {
-  if( !super::attach(provider) )  return false;
-
-  assert(_controller == 0);
-  _controller = (ApplePS2Controller *)provider;
-  _controller->retain();
-
-  return true;
+	if (!IOService::attach(provider))
+		return false;
+	_controller = OSDynamicCast(ApplePS2Controller, provider);
+	if (_controller == NULL) {
+		IOService::detach(provider);
+		return false;
+	}
+	_controller->retain();
+	return true;
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-void ApplePS2KeyboardDevice::detach( IOService * provider )
+void
+ApplePS2KeyboardDevice::detach(IOService *provider)
 {
-  assert(_controller == provider);
-  _controller->release();
-  _controller = 0;
-
-  super::detach(provider);
+	if (_controller != NULL) {
+		_controller->release();
+		_controller = NULL;
+	}
+	IOService::detach(provider);
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-void ApplePS2KeyboardDevice::installInterruptAction(OSObject *         target,
-                                                    PS2InterruptAction action)
+void
+ApplePS2KeyboardDevice::installInterruptAction(OSObject *target,
+    PS2InterruptAction action)
 {
-  _controller->installInterruptAction(kDT_Keyboard, target, action);
+	_controller->installInterruptAction(kPS2KeyboardID, target, action);
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-void ApplePS2KeyboardDevice::uninstallInterruptAction()
+void
+ApplePS2KeyboardDevice::uninstallInterruptAction(void)
 {
-  _controller->uninstallInterruptAction(kDT_Keyboard);
+	_controller->uninstallInterruptAction(kPS2KeyboardID);
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-void ApplePS2KeyboardDevice::installPowerControlAction(
-                                                OSObject *            target,
-                                                PS2PowerControlAction action)
+PS2Request *
+ApplePS2KeyboardDevice::allocateRequest(void)
 {
-  _controller->installPowerControlAction(kDT_Keyboard, target, action);
+	return _controller->allocateRequest();
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-void ApplePS2KeyboardDevice::uninstallPowerControlAction()
+void
+ApplePS2KeyboardDevice::freeRequest(PS2Request *request)
 {
-  _controller->uninstallPowerControlAction(kDT_Keyboard);
+	_controller->freeRequest(request);
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-PS2Request * ApplePS2KeyboardDevice::allocateRequest()
+bool
+ApplePS2KeyboardDevice::submitRequest(PS2Request *request)
 {
-  return _controller->allocateRequest();
+	return _controller->submitRequest(kPS2KeyboardID, request);
 }
 
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-void ApplePS2KeyboardDevice::freeRequest(PS2Request * request)
+void
+ApplePS2KeyboardDevice::submitRequestAndBlock(PS2Request *request)
 {
-  _controller->freeRequest(request);
+	_controller->submitRequestAndBlock(kPS2KeyboardID, request);
 }
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-bool ApplePS2KeyboardDevice::submitRequest(PS2Request * request)
-{
-  return _controller->submitRequest(request);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-void ApplePS2KeyboardDevice::submitRequestAndBlock(PS2Request * request)
-{
-  _controller->submitRequestAndBlock(request);
-}
-
-// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-OSMetaClassDefineReservedUnused(ApplePS2KeyboardDevice, 0);
-OSMetaClassDefineReservedUnused(ApplePS2KeyboardDevice, 1);
-OSMetaClassDefineReservedUnused(ApplePS2KeyboardDevice, 2);
-OSMetaClassDefineReservedUnused(ApplePS2KeyboardDevice, 3);
-OSMetaClassDefineReservedUnused(ApplePS2KeyboardDevice, 4);
-OSMetaClassDefineReservedUnused(ApplePS2KeyboardDevice, 5);
-OSMetaClassDefineReservedUnused(ApplePS2KeyboardDevice, 6);
-OSMetaClassDefineReservedUnused(ApplePS2KeyboardDevice, 7);
