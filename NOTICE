@@ -42,7 +42,7 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(179 on 2026-12-01, on the darwin25 branch), and the CI refuses any new
+(173 on 2026-12-01, on the darwin25 branch), and the CI refuses any new
 one. By component:
 - Kernel/xnu (xnu-12377.121.6, on the darwin25 branch, transitional until
   replaced): 10 under the APSL 1.0 (SETUP's config and decomment,
@@ -62,7 +62,8 @@ one. By component:
   covers any file: hfs.util is Minkar's own (BSD-2-Clause) and fstyp_hfs
   is gone
 - Kernel/IOKitUser: 1 under the APSL 1.1
-- Libraries: libsystem_info (7, APSL 1.1), libsystem_notify (1, APSL 1.1), dyld
+- Libraries: libsystem_info (its APPLE_LICENSE, the text of the APSL
+  1.1, which no file of it uses any more), libsystem_notify (1, APSL 1.1), dyld
   (1, APSL 1.0)
 - Frameworks: IOKit (1 firewire header, APSL 1.1)
 
@@ -102,8 +103,10 @@ Minkar's own (BSD-2-Clause). Also from OpenBSD: gen.subproj/ethers.c
 (lib/libc/net/ethers.c at 94c3cc4a6774), Copyright (c) 1998 Todd C.
 Miller - ISC. From FreeBSD: util.subproj/rcmd.c (lib/libc/net/rcmd.c,
 main 812dcfae7c77), Copyright (c) 1983, 1993, 1994 The Regents of the
-University of California - BSD-3-Clause. dns.subproj/res_query.c is
-Minkar's own (BSD-2-Clause), written in a clean room.
+University of California - BSD-3-Clause. dns.subproj/res_query.c,
+membership.subproj (membership.c, membership.h, membershipPriv.h,
+ntsid.h) and lookup.subproj's kvbuf.h and printerdb.h are Minkar's own
+(BSD-2-Clause), written in a clean room.
 
 FreeBSD and BSD components - BSD-2-Clause and BSD-3-Clause, per file
 headers
