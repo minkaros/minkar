@@ -61,8 +61,8 @@
 #include <Security/cssmtype.h>
 #include <Security/emmspi.h>
 #include <Security/emmtype.h>
-#include <Security/mds.h>
-#include <Security/mds_schema.h>
+/* Minkar: no <Security/mds.h> or <Security/mds_schema.h>: the CDSA module
+ * directory services are not part of Minkar's Security. */
 #include <Security/oidsalg.h>
 #include <Security/oidsattr.h>
 #include <Security/oidsbase.h>

@@ -11,11 +11,6 @@ Frameworks/CFNetwork/HTTP/SPNEGO/spnegoBlob.h	APSL-1.2
 Frameworks/CFNetwork/HTTP/SPNEGO/spnegoDER.cpp	APSL-1.2
 Frameworks/CFNetwork/HTTP/SPNEGO/spnegoDER.h	APSL-1.2
 Frameworks/IOKit/firewire/IOFireWireFamilyCommon.h	APSL-1.1
-Frameworks/Security/header_symlinks/iOS/Security/pbkdf2.h	APSL-1.2
-Frameworks/Security/header_symlinks/macOS/Security/checkpw.h	APSL-1.2
-Frameworks/Security/header_symlinks/macOS/Security/mds.h	APSL-1.2
-Frameworks/Security/header_symlinks/macOS/Security/mds_schema.h	APSL-1.2
-Frameworks/Security/header_symlinks/macOS/Security/mdspriv.h	APSL-1.2
 Kernel/Extensions/AppleAPIC/Apple8259PIC.h	APSL-1.1
 Kernel/Extensions/AppleAPIC/AppleAPIC.cpp	APSL-1.1
 Kernel/Extensions/AppleAPIC/AppleAPIC.h	APSL-1.1
