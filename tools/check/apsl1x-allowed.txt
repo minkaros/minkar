@@ -158,8 +158,6 @@ Libraries/Libsystem/libsystem_c/gen/thread_stack_pcs.h	APSL-1.0
 Libraries/Libsystem/libsystem_c/gen/utmpx-darwin.c	APSL-1.0
 Libraries/Libsystem/libsystem_c/gen/utmpx-darwin.h	APSL-1.0
 Libraries/Libsystem/libsystem_c/gen/utmpx_thread.h	APSL-1.0
-Libraries/Libsystem/libsystem_c/include/sys/acl.h	APSL-1.1
-Libraries/Libsystem/libsystem_c/posix1e/aclvar.h	APSL-1.1
 Libraries/Libsystem/libsystem_info/APPLE_LICENSE	APSL-1.1
 Libraries/Libsystem/libsystem_info/dns.subproj/res_query.c	APSL-1.1
 Libraries/Libsystem/libsystem_info/gen.subproj/ether_addr.c	APSL-1.1
