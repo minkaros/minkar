@@ -111,4 +111,49 @@ extern "C++" {
 	_Pragma("clang diagnostic pop")
 #endif
 
+/*
+ * Minkar: stand-ins for the XNU type builtins of the vendor's compiler
+ * (__builtin_xnu_type_signature, __builtin_xnu_type_summary and
+ * __builtin_xnu_types_compatible), which kalloc.h and IOLib.h use and
+ * the tree's clang does not have. Written from their uses and comments
+ * in this tree (kalloc.h, IOLib.h) only. They give up typed allocation's
+ * isolation (ADR 0003, decision 4 of 2026-11-21): no type signature is
+ * emitted; a type is "data only" when it is an arithmetic or enum type,
+ * or in C++ a plain struct (trivially copyable, standard layout; its
+ * members are not looked at), or an array of one, and is counted as
+ * holding pointers otherwise, so it goes to the pointers' heap; two types
+ * are compatible when they are the same type. To be replaced by the builtins in the tree's clang.
+ */
+#if !__has_builtin(__builtin_xnu_type_signature)
+#define __builtin_xnu_type_signature(type) ""
+#endif
+#if !__has_builtin(__builtin_xnu_type_summary)
+/* The summary's granule bits (kalloc.h, KT_SUMMARY_GRANULE_TO_IDX):
+ * 1 << KT_GRANULE_DATA (2) or 1 << KT_GRANULE_POINTER (1). */
+#ifdef __cplusplus
+#define __builtin_xnu_type_summary(type)                                \
+	((__is_arithmetic(__remove_all_extents(type)) ||                 \
+	    __is_enum(__remove_all_extents(type)) ||                     \
+	    (__is_class(__remove_all_extents(type)) &&                   \
+	    __is_trivially_copyable(__remove_all_extents(type)) &&       \
+	    __is_standard_layout(__remove_all_extents(type)))) ? 0x4u : 0x2u)
+#else
+#define __builtin_xnu_type_summary(type)                                \
+	_Generic(*(type *)0,                                             \
+	    _Bool: 0x4u, char: 0x4u, signed char: 0x4u,                  \
+	    unsigned char: 0x4u, short: 0x4u, unsigned short: 0x4u,      \
+	    int: 0x4u, unsigned int: 0x4u, long: 0x4u,                   \
+	    unsigned long: 0x4u, long long: 0x4u,                        \
+	    unsigned long long: 0x4u, float: 0x4u, double: 0x4u,         \
+	    long double: 0x4u, default: 0x2u)
+#endif
+#endif
+#if !__has_builtin(__builtin_xnu_types_compatible)
+#ifdef __cplusplus
+#define __builtin_xnu_types_compatible(a, b) __is_same(a, b)
+#else
+#define __builtin_xnu_types_compatible(a, b) __builtin_types_compatible_p(a, b)
+#endif
+#endif
+
 #endif /* _OS_ALLOC_UTIL_H */
