@@ -332,6 +332,12 @@ boot, and the version and family of the top Makefile (`PROD_VERSION`,
 * `fetch.sh: cannot fetch https://github.com/minkaros/minkar-toolchain/...`\
   The toolchain's release could not be downloaded: try again, or build it
   from its sources with `TOOLCHAIN_SOURCE` (see "How the build is laid out").
+* `CMake Error: The source ".../src-cache/minkar-toolchain-.../CMakeLists.txt" does not match the source ".../Developer/Default.xctoolchain/..." used to generate cache`\
+  A build root from before R1 (30 Nov 2026), when the toolchain's sources
+  were in the tree. Remove the runtimes' CMake build directories under
+  `../build/<source path>/`: `Libraries/swift/build`, the directories in
+  `Libraries/llvm_target` and `BSD/usr.bin/llvm-tools/build`. A left-over
+  `Developer/Default.xctoolchain` in the source tree can be removed too.
 * A kernel change does not show up in the image\
   The kernelcache is made by `Kernel/Extensions`. After building
   `Kernel`, build `Kernel/Extensions` too.
@@ -426,6 +432,8 @@ GitHub-hosted Ubuntu 24.04 runner it:
 
 The CI builds no toolchain and keeps no cache of it: it fetches the
 pinned release, as a local build does. Before R1 a run took 2 h 18 min, with the toolchain cached.
+The first run after it, on `darwin25` (built, not booted), took 1 h 49 min, of which
+1 h 41 min building the system (30 Nov 2026).
 
 When a stage or the boot test fails, the end of its log shows up as an
 error annotation on the run; the full logs are in the run's artifacts.

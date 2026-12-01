@@ -135,7 +135,8 @@ started (2026-11-30):
 - **Timing:** the toolchain built from its sources for x86-64 and arm64 took 3 h 14 min
   on the build host (3 h 12 min for x86-64 alone before); fetched, `Developer` takes
   2 min. A build from scratch went from about 5 h to 1 h 47 min (measured
-  on a clean clone on 30 Nov 2026). A CI run took 2 h 18 min with the toolchain cached.
+  on a clean clone on 30 Nov 2026). A CI run took 2 h 18 min with the toolchain cached; after R1, fetching it, the first run
+  (on `darwin25`, built without booting) took 1 h 49 min, 1 h 41 min of it the build.
 
 ## 4. R2 — BSD's third-party sources as pinned downloads
 

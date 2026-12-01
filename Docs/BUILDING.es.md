@@ -352,6 +352,13 @@ las del Makefile principal (`PROD_VERSION`, `PROD_FAMILY`).
   No se pudo descargar la release del toolchain: inténtalo de nuevo, o
   compílalo desde sus fuentes con `TOOLCHAIN_SOURCE` (ver «Cómo se organiza
   la compilación»).
+* `CMake Error: The source ".../src-cache/minkar-toolchain-.../CMakeLists.txt" does not match the source ".../Developer/Default.xctoolchain/..." used to generate cache`\
+  Un directorio de compilación de antes de R1 (30 nov 2026), cuando las
+  fuentes del toolchain estaban en el árbol. Borra los directorios de
+  compilación de CMake de los runtimes en `../build/<ruta de las fuentes>/`:
+  `Libraries/swift/build`, los de `Libraries/llvm_target` y
+  `BSD/usr.bin/llvm-tools/build`. También puedes borrar un
+  `Developer/Default.xctoolchain` que haya quedado en el árbol de fuentes.
 * Un cambio en el kernel no aparece en la imagen\
   El kernelcache lo crea `Kernel/Extensions`. Después de compilar `Kernel`,
   compila también `Kernel/Extensions`.
@@ -453,7 +460,9 @@ cualquier rama): una ejecución tarda más de dos horas, así que los lotes de
 
 La CI no compila el toolchain ni guarda caché de él: descarga la release
 fijada, como una compilación local. Antes de R1 una
-ejecución tardaba 2 h 18 min, con el toolchain en caché.
+ejecución tardaba 2 h 18 min, con el toolchain en caché. La primera
+después de R1, en `darwin25` (compila sin arrancar), tardó 1 h 49 min, de
+ellos 1 h 41 min compilando el sistema (30 nov 2026).
 
 Cuando falla una fase o la prueba de arranque, el final de su registro
 aparece como una anotación de error en la ejecución; los registros
