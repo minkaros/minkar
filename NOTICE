@@ -42,6 +42,9 @@ Apple open source - earlier versions of the Apple Public Source License
 (per each file's header; checked 2026-11-20)
 - APSL 1.1: AppleI386PCI, AppleIntelPIIXATA, and part of AppleAPIC,
   ApplePS2Controller, IOACPIFamily and IOPCIFamily (Kernel/Extensions)
+- APSL 1.1, in xnu-6153.141.1 (Kernel/xnu): bsd/conf/Makefile.template,
+  bsd/i386/_limits.h, bsd/kern/kdebug.c, bsd/kern/stackshot.c,
+  bsd/miscfs/devfs/reproto.sh and bsd/vfs/vnode_if.sh
 - APSL 1.2: hfs_util and hfs_japanese.kmodproj (Kernel/Extensions/hfs);
   hfs's APPLE_LICENSE is the text of the APSL 1.2
 
