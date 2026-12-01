@@ -48,6 +48,13 @@
   CopyHFSMeta, tests, none of them built). The component's APPLE_LICENSE
   file is the text of the APSL 1.2.)
 - kext_tools: kext_tools-623.120.1 (SPDX:APSL-2.0)
+- AvailabilityVersions: on this branch (darwin25), the header templates
+  (templates/) of AvailabilityVersions-157.2, Darwin 25 (commit
+  149b1777f3e8), unmodified (SPDX:APSL-2.0; os_availability.h
+  SPDX:Apache-2.0). Its generator script (availability) and data
+  (availability.dsl) carry no license notice and are neither imported nor
+  used: the templates are expanded by a script of Minkar's own
+  (maintainer's decision, 30 Nov 2026).
 Older open-source releases, not in Darwin 19's distribution (the lines
 below, with their licenses as listed before):
 - Extensions/AppleAPIC (SPDX:APSL-1.1, SPDX:APSL-2.0; by file header: 4
