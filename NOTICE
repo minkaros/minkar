@@ -42,19 +42,21 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(166 on 2026-12-01, on the darwin25 branch), and the CI refuses any new
+(163 on 2026-12-01, on the darwin25 branch), and the CI refuses any new
 one. By component:
 - Kernel/xnu (xnu-12377.121.6, on the darwin25 branch, transitional until
   replaced): 10 under the APSL 1.0 (SETUP's config and decomment,
-  EXTERNAL_HEADERS/architecture/byte_order.h), 47 under the APSL 1.1
+  EXTERNAL_HEADERS/architecture/byte_order.h), 46 under the APSL 1.1
   (bsd/kern/kdebug.c, kdebug_common.c, kdebug_triage.c, stackshot.c,
   sys_record_event.c, lockdown_mode.c, kern_codesigning.c,
   kern_trustcache.c and code_signing/xnu.c, their headers in bsd/sys,
   osfmk/vm/pmap_cs.h, bsd/vfs/vnode_if.sh, bsd/miscfs/devfs/reproto.sh,
   bsd/conf/Makefile.template, bsd/i386/_limits.h,
   iokit/Tests/TestServices/TestDextRematch.iig, libkern's
-  version.h.template, libsyscall's err_iokit.sub and err_libkern.sub,
-  manual pages and dtrace scripts) and one manual page under the APSL 1.2
+  version.h.template, libsyscall's err_iokit.sub, manual pages and
+  dtrace scripts) and one manual page under the APSL 1.2.
+  libsyscall/mach/err_libkern.sub is Minkar's own (BSD-2-Clause),
+  written in a clean room
 - Kernel/Extensions, APSL 1.1: IOGraphics (42), IOATAFamily (22),
   IOPCIFamily (13), AppleIntelPIIXATA (11),
   AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4).
@@ -63,10 +65,12 @@ one. By component:
   APPLE_LICENSE, the text of the APSL 1.2, no longer
   covers any file: hfs.util is Minkar's own (BSD-2-Clause) and fstyp_hfs
   is gone
-- Kernel/IOKitUser: 1 under the APSL 1.1
+- Kernel/IOKitUser: none. IOCFUnserialize.yacc (and the
+  IOCFUnserialize.tab.c made from it) is now libkern's
+  OSUnserializeXML.y, under the APSL 2.0, made to build CF objects
 - Libraries: libsystem_info (its APPLE_LICENSE, the text of the APSL
-  1.1, which no file of it uses any more), libsystem_notify (1, APSL 1.1), dyld
-  (1, APSL 1.0)
+  1.1, which no file of it uses any more) and libsystem_notify (1, APSL
+  1.1). dyld's chroot_util, which nothing installed or used, is gone
 - Frameworks: IOKit (1 firewire header, APSL 1.1)
 
 Apple open source - dtrace (BSD/usr.sbin/dtrace): dtrace-338.100.1, with

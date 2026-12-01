@@ -104,7 +104,6 @@ Kernel/Extensions/IOPCIFamily/dmar.h	APSL-1.1
 Kernel/Extensions/IOPCIFamily/rballoc.c	APSL-1.1
 Kernel/Extensions/IOPCIFamily/vtd.c	APSL-1.1
 Kernel/Extensions/hfs/APPLE_LICENSE	APSL-1.2
-Kernel/IOKitUser/IOCFUnserialize.yacc	APSL-1.1
 Kernel/xnu/EXTERNAL_HEADERS/architecture/byte_order.h	APSL-1.0
 Kernel/xnu/SETUP/config/config.h	APSL-1.0
 Kernel/xnu/SETUP/config/externs.c	APSL-1.0
@@ -161,8 +160,6 @@ Kernel/xnu/bsd/vfs/vnode_if.sh	APSL-1.1
 Kernel/xnu/iokit/Tests/TestServices/TestDextRematch.iig	APSL-1.1
 Kernel/xnu/libkern/libkern/version.h.template	APSL-1.1
 Kernel/xnu/libsyscall/mach/err_iokit.sub	APSL-1.1
-Kernel/xnu/libsyscall/mach/err_libkern.sub	APSL-1.1
 Kernel/xnu/osfmk/vm/pmap_cs.h	APSL-1.1
 Libraries/Libsystem/libsystem_info/APPLE_LICENSE	APSL-1.1
 Libraries/Libsystem/libsystem_notify/APPLE_LICENSE	APSL-1.1
-Libraries/dyld/chroot_util.cpp	APSL-1.0

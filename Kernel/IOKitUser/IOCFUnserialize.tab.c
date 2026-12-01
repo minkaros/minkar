@@ -1,15 +1,20 @@
 /*
- * Copyright (c) 1999-2009 Apple Inc. All rights reserved.
+ * Copyright (c) 1999-2019 Apple Inc. All rights reserved.
  *
- * @APPLE_LICENSE_HEADER_START@
- * 
+ * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
+ *
  * This file contains Original Code and/or Modifications of Original Code
  * as defined in and that are subject to the Apple Public Source License
  * Version 2.0 (the 'License'). You may not use this file except in
- * compliance with the License. Please obtain a copy of the License at
- * http://www.opensource.apple.com/apsl/ and read it before using this
- * file.
- * 
+ * compliance with the License. The rights granted to you under the License
+ * may not be used to create, or enable the creation or redistribution of,
+ * unlawful or unlicensed copies of an Apple operating system, or to
+ * circumvent, violate, or enable the circumvention or violation of, any
+ * terms of an Apple operating system software license agreement.
+ *
+ * Please obtain a copy of the License at
+ * http://www.opensource.apple.com/apsl/ and read it before using this file.
+ *
  * The Original Code and all software distributed under the License are
  * distributed on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER
  * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
@@ -17,17 +22,23 @@
  * FITNESS FOR A PARTICULAR PURPOSE, QUIET ENJOYMENT OR NON-INFRINGEMENT.
  * Please see the License for the specific language governing rights and
  * limitations under the License.
- * 
- * @APPLE_LICENSE_HEADER_END@
+ *
+ * @APPLE_OSREFERENCE_LICENSE_HEADER_END@
  */
 
 /*
  * HISTORY
  *
- * 09 Dec 99 rsulack created by rsulack
+ * OSUnserializeXML.y created by rsulack on Tue Oct 12 1999
+ *
+ * IOCFUnserialize.yacc: Minkar's CoreFoundation version of libkern's
+ * OSUnserializeXML.y (above), which it was adapted from in 2026: the same
+ * grammar, tokenizer and limits, building CF objects instead of
+ * libkern's containers. It replaces an earlier IOCFUnserialize.yacc
+ * under an older licence.
  */
 
-// parser for unserializing OSContainer objects serialized to XML
+// parser for unserializing CF objects serialized to XML
 //
 // to build :
 //	bison -p IOCFUnserialize -o IOCFUnserialize.temp IOCFUnserialize.yacc
@@ -36,30 +47,18 @@
 //
 //	when changing code check in both IOCFUnserialize.yacc and IOCFUnserialize.tab.c
 //
-//
-//
-//
-//
-//		 DO NOT EDIT IOCFUnserialize.tab.c
-//
-//			this means you!
-//
-//
-//
-//
-//
-//
-/* A Bison parser, made by GNU Bison 2.3.  */
+//		 DO NOT EDIT IOCFUnserialize.tab.c!
+/* A Bison parser, made by GNU Bison 3.8.2.  */
 
-/* Skeleton implementation for Bison's Yacc-like parsers in C
+/* Bison implementation for Yacc-like parsers in C
 
-   Copyright (C) 1984, 1989, 1990, 2000, 2001, 2002, 2003, 2004, 2005, 2006
-   Free Software Foundation, Inc.
+   Copyright (C) 1984, 1989-1990, 2000-2015, 2018-2021 Free Software Foundation,
+   Inc.
 
-   This program is free software; you can redistribute it and/or modify
+   This program is free software: you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
-   the Free Software Foundation; either version 2, or (at your option)
-   any later version.
+   the Free Software Foundation, either version 3 of the License, or
+   (at your option) any later version.
 
    This program is distributed in the hope that it will be useful,
    but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -67,9 +66,7 @@
    GNU General Public License for more details.
 
    You should have received a copy of the GNU General Public License
-   along with this program; if not, write to the Free Software
-   Foundation, Inc., 51 Franklin Street, Fifth Floor,
-   Boston, MA 02110-1301, USA.  */
+   along with this program.  If not, see <https://www.gnu.org/licenses/>.  */
 
 /* As a special exception, you may create a larger work that contains
    part or all of the Bison parser skeleton and distribute that work
@@ -87,6 +84,10 @@
 /* C LALR(1) parser skeleton written by Richard Stallman, by
    simplifying the original so-called "semantic" parser.  */
 
+/* DO NOT RELY ON FEATURES THAT ARE NOT DOCUMENTED in the manual,
+   especially those whose name start with YY_ or yy_.  They are
+   private implementation details that can be changed or removed.  */
+
 /* All symbols defined below should begin with yy or YY, to avoid
    infringing on user name space.  This should be done even for local
    variables, as they might otherwise be expanded by user macros.
@@ -94,11 +95,11 @@
    define necessary library symbols; they are noted "INFRINGES ON
    USER NAME SPACE" below.  */
 
-/* Identify Bison output.  */
-#define YYBISON 1
+/* Identify Bison output, and Bison version.  */
+#define YYBISON 30802
 
-/* Bison version.  */
-#define YYBISON_VERSION "2.3"
+/* Bison version string.  */
+#define YYBISON_VERSION "3.8.2"
 
 /* Skeleton name.  */
 #define YYSKELETON_NAME "yacc.c"
@@ -106,189 +107,287 @@
 /* Pure parsers.  */
 #define YYPURE 1
 
-/* Using locations.  */
-#define YYLSP_NEEDED 0
+/* Push parsers.  */
+#define YYPUSH 0
+
+/* Pull parsers.  */
+#define YYPULL 1
+
 
 /* Substitute the variable and function names.  */
-#define yyparse IOCFUnserializeparse
-#define yylex   IOCFUnserializelex
-#define yyerror IOCFUnserializeerror
-#define yylval  IOCFUnserializelval
-#define yychar  IOCFUnserializechar
-#define yydebug IOCFUnserializedebug
-#define yynerrs IOCFUnserializenerrs
+#define yyparse         IOCFUnserializeparse
+#define yylex           IOCFUnserializelex
+#define yyerror         IOCFUnserializeerror
+#define yydebug         IOCFUnserializedebug
+#define yynerrs         IOCFUnserializenerrs
 
+/* First part of user prologue.  */
+#line 57 "IOCFUnserialize.yacc"
 
-/* Tokens.  */
-#ifndef YYTOKENTYPE
-# define YYTOKENTYPE
-   /* Put the tokens into the symbol table, so that GDB and other debuggers
-      know about them.  */
-   enum yytokentype {
-     ARRAY = 258,
-     BOOLEAN = 259,
-     DATA = 260,
-     DICTIONARY = 261,
-     IDREF = 262,
-     KEY = 263,
-     NUMBER = 264,
-     SET = 265,
-     STRING = 266,
-     SYNTAX_ERROR = 267
-   };
-#endif
-/* Tokens.  */
-#define ARRAY 258
-#define BOOLEAN 259
-#define DATA 260
-#define DICTIONARY 261
-#define IDREF 262
-#define KEY 263
-#define NUMBER 264
-#define SET 265
-#define STRING 266
-#define SYNTAX_ERROR 267
-
-
-
-
-/* Copy the first part of user declarations.  */
-#line 55 "IOCFUnserialize.yacc"
-
-#include <stdint.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stddef.h>
 #include <string.h>
-#include <syslog.h>
-    
-#include <CoreFoundation/CFBase.h>
-#include <CoreFoundation/CFNumber.h>
-#include <CoreFoundation/CFData.h>
-#include <CoreFoundation/CFString.h>
-#include <CoreFoundation/CFArray.h>
-#include <CoreFoundation/CFSet.h>
-#include <CoreFoundation/CFDictionary.h>
+#include <CoreFoundation/CoreFoundation.h>
+#include "IOCFUnserialize.h"
+
+#define MAX_OBJECTS              131071
+#define MAX_REFED_OBJECTS        65535
 
 #define YYSTYPE object_t *
-#define YYPARSE_PARAM	state
-#define YYLEX_PARAM	(parser_state_t *)state
 
 // this is the internal struct used to hold objects on parser stack
 // it represents objects both before and after they have been created
-typedef	struct object {
-	struct object	*next;
-	struct object	*free;
-	struct object	*elements;
-	CFTypeRef	object;
-	CFStringRef	key;			// for dictionary
-	int		size;
-	void		*data;			// for data
-	char		*string;		// for string & symbol
-	long long 	number;			// for number
-	int		idref;
+typedef struct object {
+	struct object   *next;
+	struct object   *free;
+	struct object   *elements;
+	CFTypeRef       object;
+	CFStringRef     key;                    // for dictionary
+	int             size;
+	void            *data;                  // for data
+	char            *string;                // for string & symbol
+	long long       number;                 // for number
+	int             idref;
 } object_t;
 
 // this code is reentrant, this structure contains all
 // state information for the parsing of a single buffer
 typedef struct parser_state {
-	const char	*parseBuffer;		// start of text to be parsed
-	int		parseBufferIndex;	// current index into text
-	int		lineNumber;		// current line number
-	CFAllocatorRef 	allocator;		// which allocator to use
-	object_t	*objects;		// internal objects in use
-	object_t	*freeObjects;		// internal objects that are free
-	CFMutableDictionaryRef tags;		// used to remember "ID" tags
-	CFStringRef 	*errorString;		// parse error with line
-	CFTypeRef	parsedObject;		// resultant object of parsed text
+	const char      *parseBuffer;           // start of text to be parsed
+	int             parseBufferIndex;       // current index into text
+	int             lineNumber;             // current line number
+	object_t        *objects;               // internal objects in use
+	object_t        *freeObjects;           // internal objects that are free
+	CFAllocatorRef  allocator;              // for the objects made
+	CFMutableDictionaryRef tags;            // used to remember "ID" tags
+	CFStringRef     *errorString;           // parse error with line
+	CFTypeRef       parsedObject;           // resultant object of parsed text
+	int             parsedObjectCount;
+	int             retrievedObjectCount;
 } parser_state_t;
 
-#define STATE		((parser_state_t *)state)
+#define STATE           ((parser_state_t *)state)
 
-#undef yyerror 	
-#define yyerror(s)	IOCFUnserializeerror(STATE, (s))
-static int		IOCFUnserializeerror(parser_state_t *state, const char *s);
+static int              IOCFUnserializeerror(void *state, const char *s);
 
-static int		yylex(YYSTYPE *lvalp, parser_state_t *state);
+static int              yylex(YYSTYPE *lvalp, parser_state_t *state);
 
-static object_t 	*newObject(parser_state_t *state);
-static void 		freeObject(parser_state_t *state, object_t *o);
-static void		rememberObject(parser_state_t *state, intptr_t tag, CFTypeRef o);
-static object_t		*retrieveObject(parser_state_t *state, intptr_t tag);
-static void		cleanupObjects(parser_state_t *state);
+static object_t         *newObject(parser_state_t *state);
+static void             freeObject(parser_state_t *state, object_t *o);
+static void             rememberObject(parser_state_t *state, int tag, CFTypeRef o);
+static object_t         *retrieveObject(parser_state_t *state, int tag);
+static void             cleanupObjects(parser_state_t *state);
 
-static object_t		*buildDictionary(parser_state_t *state, object_t *o);
-static object_t		*buildArray(parser_state_t *state, object_t *o);
-static object_t		*buildSet(parser_state_t *state, object_t *o);
-static object_t		*buildString(parser_state_t *state, object_t *o);
-static object_t		*buildData(parser_state_t *state, object_t *o);
-static object_t		*buildNumber(parser_state_t *state, object_t *o);
-static object_t		*buildBoolean(parser_state_t *state, object_t *o);
-
+static object_t         *buildDictionary(parser_state_t *state, object_t *o);
+static object_t         *buildArray(parser_state_t *state, object_t *o);
+static object_t         *buildSet(parser_state_t *state, object_t *o);
+static object_t         *buildString(parser_state_t *state, object_t *o);
+static object_t         *buildSymbol(parser_state_t *state, object_t *o);
+static object_t         *buildData(parser_state_t *state, object_t *o);
+static object_t         *buildNumber(parser_state_t *state, object_t *o);
+static object_t         *buildBoolean(parser_state_t *state, object_t *o);
 
 
-/* Enabling traces.  */
+
+#line 144 "IOCFUnserialize.yacc"
+
+# ifndef YY_CAST
+#  ifdef __cplusplus
+#   define YY_CAST(Type, Val) static_cast<Type> (Val)
+#   define YY_REINTERPRET_CAST(Type, Val) reinterpret_cast<Type> (Val)
+#  else
+#   define YY_CAST(Type, Val) ((Type) (Val))
+#   define YY_REINTERPRET_CAST(Type, Val) ((Type) (Val))
+#  endif
+# endif
+# ifndef YY_NULLPTR
+#  if defined __cplusplus
+#   if 201103L <= __cplusplus
+#    define YY_NULLPTR nullptr
+#   else
+#    define YY_NULLPTR 0
+#   endif
+#  else
+#   define YY_NULLPTR ((void*)0)
+#  endif
+# endif
+
+
+/* Debug traces.  */
 #ifndef YYDEBUG
 # define YYDEBUG 0
 #endif
-
-/* Enabling verbose error messages.  */
-#ifdef YYERROR_VERBOSE
-# undef YYERROR_VERBOSE
-# define YYERROR_VERBOSE 1
-#else
-# define YYERROR_VERBOSE 0
+#if YYDEBUG
+extern int IOCFUnserializedebug;
 #endif
 
-/* Enabling the token table.  */
-#ifndef YYTOKEN_TABLE
-# define YYTOKEN_TABLE 0
+/* Token kinds.  */
+#ifndef YYTOKENTYPE
+# define YYTOKENTYPE
+  enum yytokentype
+  {
+    YYEMPTY = -2,
+    YYEOF = 0,                     /* "end of file"  */
+    YYerror = 256,                 /* error  */
+    YYUNDEF = 257,                 /* "invalid token"  */
+    ARRAY = 258,                   /* ARRAY  */
+    BOOLEAN = 259,                 /* BOOLEAN  */
+    DATA = 260,                    /* DATA  */
+    DICTIONARY = 261,              /* DICTIONARY  */
+    IDREF = 262,                   /* IDREF  */
+    KEY = 263,                     /* KEY  */
+    NUMBER = 264,                  /* NUMBER  */
+    SET = 265,                     /* SET  */
+    STRING = 266,                  /* STRING  */
+    SYNTAX_ERROR = 267             /* SYNTAX_ERROR  */
+  };
+  typedef enum yytokentype yytoken_kind_t;
 #endif
 
+/* Value type.  */
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 typedef int YYSTYPE;
-# define yystype YYSTYPE /* obsolescent; will be withdrawn */
-# define YYSTYPE_IS_DECLARED 1
 # define YYSTYPE_IS_TRIVIAL 1
+# define YYSTYPE_IS_DECLARED 1
 #endif
 
 
 
-/* Copy the second part of user declarations.  */
+
+int IOCFUnserializeparse (void *state);
 
 
-/* Line 216 of yacc.c.  */
-#line 211 "IOCFUnserialize.temp"
+
+/* Symbol kind.  */
+enum yysymbol_kind_t
+{
+  YYSYMBOL_YYEMPTY = -2,
+  YYSYMBOL_YYEOF = 0,                      /* "end of file"  */
+  YYSYMBOL_YYerror = 1,                    /* error  */
+  YYSYMBOL_YYUNDEF = 2,                    /* "invalid token"  */
+  YYSYMBOL_ARRAY = 3,                      /* ARRAY  */
+  YYSYMBOL_BOOLEAN = 4,                    /* BOOLEAN  */
+  YYSYMBOL_DATA = 5,                       /* DATA  */
+  YYSYMBOL_DICTIONARY = 6,                 /* DICTIONARY  */
+  YYSYMBOL_IDREF = 7,                      /* IDREF  */
+  YYSYMBOL_KEY = 8,                        /* KEY  */
+  YYSYMBOL_NUMBER = 9,                     /* NUMBER  */
+  YYSYMBOL_SET = 10,                       /* SET  */
+  YYSYMBOL_STRING = 11,                    /* STRING  */
+  YYSYMBOL_SYNTAX_ERROR = 12,              /* SYNTAX_ERROR  */
+  YYSYMBOL_13_ = 13,                       /* '{'  */
+  YYSYMBOL_14_ = 14,                       /* '}'  */
+  YYSYMBOL_15_ = 15,                       /* '('  */
+  YYSYMBOL_16_ = 16,                       /* ')'  */
+  YYSYMBOL_17_ = 17,                       /* '['  */
+  YYSYMBOL_18_ = 18,                       /* ']'  */
+  YYSYMBOL_YYACCEPT = 19,                  /* $accept  */
+  YYSYMBOL_input = 20,                     /* input  */
+  YYSYMBOL_object = 21,                    /* object  */
+  YYSYMBOL_dict = 22,                      /* dict  */
+  YYSYMBOL_pairs = 23,                     /* pairs  */
+  YYSYMBOL_pair = 24,                      /* pair  */
+  YYSYMBOL_key = 25,                       /* key  */
+  YYSYMBOL_array = 26,                     /* array  */
+  YYSYMBOL_set = 27,                       /* set  */
+  YYSYMBOL_elements = 28,                  /* elements  */
+  YYSYMBOL_boolean = 29,                   /* boolean  */
+  YYSYMBOL_data = 30,                      /* data  */
+  YYSYMBOL_idref = 31,                     /* idref  */
+  YYSYMBOL_number = 32,                    /* number  */
+  YYSYMBOL_string = 33                     /* string  */
+};
+typedef enum yysymbol_kind_t yysymbol_kind_t;
+
+
+
 
 #ifdef short
 # undef short
 #endif
 
-#ifdef YYTYPE_UINT8
-typedef YYTYPE_UINT8 yytype_uint8;
-#else
-typedef unsigned char yytype_uint8;
+/* On compilers that do not define __PTRDIFF_MAX__ etc., make sure
+   <limits.h> and (if available) <stdint.h> are included
+   so that the code can choose integer types of a good width.  */
+
+#ifndef __PTRDIFF_MAX__
+# include <limits.h> /* INFRINGES ON USER NAME SPACE */
+# if defined __STDC_VERSION__ && 199901 <= __STDC_VERSION__
+#  include <stdint.h> /* INFRINGES ON USER NAME SPACE */
+#  define YY_STDINT_H
+# endif
 #endif
 
-#ifdef YYTYPE_INT8
-typedef YYTYPE_INT8 yytype_int8;
-#elif (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
+/* Narrow types that promote to a signed type and that can represent a
+   signed or unsigned integer of at least N bits.  In tables they can
+   save space and decrease cache pressure.  Promoting to a signed type
+   helps avoid bugs in integer arithmetic.  */
+
+#ifdef __INT_LEAST8_MAX__
+typedef __INT_LEAST8_TYPE__ yytype_int8;
+#elif defined YY_STDINT_H
+typedef int_least8_t yytype_int8;
+#else
 typedef signed char yytype_int8;
-#else
-typedef short int yytype_int8;
 #endif
 
-#ifdef YYTYPE_UINT16
-typedef YYTYPE_UINT16 yytype_uint16;
+#ifdef __INT_LEAST16_MAX__
+typedef __INT_LEAST16_TYPE__ yytype_int16;
+#elif defined YY_STDINT_H
+typedef int_least16_t yytype_int16;
 #else
-typedef unsigned short int yytype_uint16;
+typedef short yytype_int16;
 #endif
 
-#ifdef YYTYPE_INT16
-typedef YYTYPE_INT16 yytype_int16;
+/* Work around bug in HP-UX 11.23, which defines these macros
+   incorrectly for preprocessor constants.  This workaround can likely
+   be removed in 2023, as HPE has promised support for HP-UX 11.23
+   (aka HP-UX 11i v2) only through the end of 2022; see Table 2 of
+   <https://h20195.www2.hpe.com/V2/getpdf.aspx/4AA4-7673ENW.pdf>.  */
+#ifdef __hpux
+# undef UINT_LEAST8_MAX
+# undef UINT_LEAST16_MAX
+# define UINT_LEAST8_MAX 255
+# define UINT_LEAST16_MAX 65535
+#endif
+
+#if defined __UINT_LEAST8_MAX__ && __UINT_LEAST8_MAX__ <= __INT_MAX__
+typedef __UINT_LEAST8_TYPE__ yytype_uint8;
+#elif (!defined __UINT_LEAST8_MAX__ && defined YY_STDINT_H \
+       && UINT_LEAST8_MAX <= INT_MAX)
+typedef uint_least8_t yytype_uint8;
+#elif !defined __UINT_LEAST8_MAX__ && UCHAR_MAX <= INT_MAX
+typedef unsigned char yytype_uint8;
 #else
-typedef short int yytype_int16;
+typedef short yytype_uint8;
+#endif
+
+#if defined __UINT_LEAST16_MAX__ && __UINT_LEAST16_MAX__ <= __INT_MAX__
+typedef __UINT_LEAST16_TYPE__ yytype_uint16;
+#elif (!defined __UINT_LEAST16_MAX__ && defined YY_STDINT_H \
+       && UINT_LEAST16_MAX <= INT_MAX)
+typedef uint_least16_t yytype_uint16;
+#elif !defined __UINT_LEAST16_MAX__ && USHRT_MAX <= INT_MAX
+typedef unsigned short yytype_uint16;
+#else
+typedef int yytype_uint16;
+#endif
+
+#ifndef YYPTRDIFF_T
+# if defined __PTRDIFF_TYPE__ && defined __PTRDIFF_MAX__
+#  define YYPTRDIFF_T __PTRDIFF_TYPE__
+#  define YYPTRDIFF_MAXIMUM __PTRDIFF_MAX__
+# elif defined PTRDIFF_MAX
+#  ifndef ptrdiff_t
+#   include <stddef.h> /* INFRINGES ON USER NAME SPACE */
+#  endif
+#  define YYPTRDIFF_T ptrdiff_t
+#  define YYPTRDIFF_MAXIMUM PTRDIFF_MAX
+# else
+#  define YYPTRDIFF_T long
+#  define YYPTRDIFF_MAXIMUM LONG_MAX
+# endif
 #endif
 
 #ifndef YYSIZE_T
@@ -296,55 +395,106 @@ typedef short int yytype_int16;
 #  define YYSIZE_T __SIZE_TYPE__
 # elif defined size_t
 #  define YYSIZE_T size_t
-# elif ! defined YYSIZE_T && (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
+# elif defined __STDC_VERSION__ && 199901 <= __STDC_VERSION__
 #  include <stddef.h> /* INFRINGES ON USER NAME SPACE */
 #  define YYSIZE_T size_t
 # else
-#  define YYSIZE_T unsigned int
+#  define YYSIZE_T unsigned
 # endif
 #endif
 
-#define YYSIZE_MAXIMUM ((YYSIZE_T) -1)
+#define YYSIZE_MAXIMUM                                  \
+  YY_CAST (YYPTRDIFF_T,                                 \
+           (YYPTRDIFF_MAXIMUM < YY_CAST (YYSIZE_T, -1)  \
+            ? YYPTRDIFF_MAXIMUM                         \
+            : YY_CAST (YYSIZE_T, -1)))
+
+#define YYSIZEOF(X) YY_CAST (YYPTRDIFF_T, sizeof (X))
+
+
+/* Stored state numbers (used for stacks). */
+typedef yytype_int8 yy_state_t;
+
+/* State numbers in computations.  */
+typedef int yy_state_fast_t;
 
 #ifndef YY_
 # if defined YYENABLE_NLS && YYENABLE_NLS
 #  if ENABLE_NLS
 #   include <libintl.h> /* INFRINGES ON USER NAME SPACE */
-#   define YY_(msgid) dgettext ("bison-runtime", msgid)
+#   define YY_(Msgid) dgettext ("bison-runtime", Msgid)
 #  endif
 # endif
 # ifndef YY_
-#  define YY_(msgid) msgid
+#  define YY_(Msgid) Msgid
+# endif
+#endif
+
+
+#ifndef YY_ATTRIBUTE_PURE
+# if defined __GNUC__ && 2 < __GNUC__ + (96 <= __GNUC_MINOR__)
+#  define YY_ATTRIBUTE_PURE __attribute__ ((__pure__))
+# else
+#  define YY_ATTRIBUTE_PURE
+# endif
+#endif
+
+#ifndef YY_ATTRIBUTE_UNUSED
+# if defined __GNUC__ && 2 < __GNUC__ + (7 <= __GNUC_MINOR__)
+#  define YY_ATTRIBUTE_UNUSED __attribute__ ((__unused__))
+# else
+#  define YY_ATTRIBUTE_UNUSED
 # endif
 #endif
 
 /* Suppress unused-variable warnings by "using" E.  */
 #if ! defined lint || defined __GNUC__
-# define YYUSE(e) ((void) (e))
+# define YY_USE(E) ((void) (E))
 #else
-# define YYUSE(e) /* empty */
+# define YY_USE(E) /* empty */
 #endif
 
-/* Identity function, used to suppress warnings about constant conditions.  */
-#ifndef lint
-# define YYID(n) (n)
+/* Suppress an incorrect diagnostic about yylval being uninitialized.  */
+#if defined __GNUC__ && ! defined __ICC && 406 <= __GNUC__ * 100 + __GNUC_MINOR__
+# if __GNUC__ * 100 + __GNUC_MINOR__ < 407
+#  define YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN                           \
+    _Pragma ("GCC diagnostic push")                                     \
+    _Pragma ("GCC diagnostic ignored \"-Wuninitialized\"")
+# else
+#  define YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN                           \
+    _Pragma ("GCC diagnostic push")                                     \
+    _Pragma ("GCC diagnostic ignored \"-Wuninitialized\"")              \
+    _Pragma ("GCC diagnostic ignored \"-Wmaybe-uninitialized\"")
+# endif
+# define YY_IGNORE_MAYBE_UNINITIALIZED_END      \
+    _Pragma ("GCC diagnostic pop")
 #else
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
-static int
-YYID (int i)
-#else
-static int
-YYID (i)
-    int i;
+# define YY_INITIAL_VALUE(Value) Value
 #endif
-{
-  return i;
-}
+#ifndef YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
+# define YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
+# define YY_IGNORE_MAYBE_UNINITIALIZED_END
+#endif
+#ifndef YY_INITIAL_VALUE
+# define YY_INITIAL_VALUE(Value) /* Nothing. */
 #endif
 
-#if ! defined yyoverflow || YYERROR_VERBOSE
+#if defined __cplusplus && defined __GNUC__ && ! defined __ICC && 6 <= __GNUC__
+# define YY_IGNORE_USELESS_CAST_BEGIN                          \
+    _Pragma ("GCC diagnostic push")                            \
+    _Pragma ("GCC diagnostic ignored \"-Wuseless-cast\"")
+# define YY_IGNORE_USELESS_CAST_END            \
+    _Pragma ("GCC diagnostic pop")
+#endif
+#ifndef YY_IGNORE_USELESS_CAST_BEGIN
+# define YY_IGNORE_USELESS_CAST_BEGIN
+# define YY_IGNORE_USELESS_CAST_END
+#endif
+
+
+#define YY_ASSERT(E) ((void) (0 && (E)))
+
+#if !defined yyoverflow
 
 /* The parser invokes alloca or malloc; define the necessary symbols.  */
 
@@ -361,11 +511,11 @@ YYID (i)
 #    define alloca _alloca
 #   else
 #    define YYSTACK_ALLOC alloca
-#    if ! defined _ALLOCA_H && ! defined _STDLIB_H && (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
+#    if ! defined _ALLOCA_H && ! defined EXIT_SUCCESS
 #     include <stdlib.h> /* INFRINGES ON USER NAME SPACE */
-#     ifndef _STDLIB_H
-#      define _STDLIB_H 1
+      /* Use EXIT_SUCCESS as a witness for stdlib.h.  */
+#     ifndef EXIT_SUCCESS
+#      define EXIT_SUCCESS 0
 #     endif
 #    endif
 #   endif
@@ -373,8 +523,8 @@ YYID (i)
 # endif
 
 # ifdef YYSTACK_ALLOC
-   /* Pacify GCC's `empty if-body' warning.  */
-#  define YYSTACK_FREE(Ptr) do { /* empty */; } while (YYID (0))
+   /* Pacify GCC's 'empty if-body' warning.  */
+#  define YYSTACK_FREE(Ptr) do { /* empty */; } while (0)
 #  ifndef YYSTACK_ALLOC_MAXIMUM
     /* The OS might guarantee only one guard page at the bottom of the stack,
        and a page size can be as small as 4096 bytes.  So we cannot safely
@@ -388,87 +538,88 @@ YYID (i)
 #  ifndef YYSTACK_ALLOC_MAXIMUM
 #   define YYSTACK_ALLOC_MAXIMUM YYSIZE_MAXIMUM
 #  endif
-#  if (defined __cplusplus && ! defined _STDLIB_H \
+#  if (defined __cplusplus && ! defined EXIT_SUCCESS \
        && ! ((defined YYMALLOC || defined malloc) \
-	     && (defined YYFREE || defined free)))
+             && (defined YYFREE || defined free)))
 #   include <stdlib.h> /* INFRINGES ON USER NAME SPACE */
-#   ifndef _STDLIB_H
-#    define _STDLIB_H 1
+#   ifndef EXIT_SUCCESS
+#    define EXIT_SUCCESS 0
 #   endif
 #  endif
 #  ifndef YYMALLOC
 #   define YYMALLOC malloc
-#   if ! defined malloc && ! defined _STDLIB_H && (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
+#   if ! defined malloc && ! defined EXIT_SUCCESS
 void *malloc (YYSIZE_T); /* INFRINGES ON USER NAME SPACE */
 #   endif
 #  endif
 #  ifndef YYFREE
 #   define YYFREE free
-#   if ! defined free && ! defined _STDLIB_H && (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
+#   if ! defined free && ! defined EXIT_SUCCESS
 void free (void *); /* INFRINGES ON USER NAME SPACE */
 #   endif
 #  endif
 # endif
-#endif /* ! defined yyoverflow || YYERROR_VERBOSE */
-
+#endif /* !defined yyoverflow */
 
 #if (! defined yyoverflow \
      && (! defined __cplusplus \
-	 || (defined YYSTYPE_IS_TRIVIAL && YYSTYPE_IS_TRIVIAL)))
+         || (defined YYSTYPE_IS_TRIVIAL && YYSTYPE_IS_TRIVIAL)))
 
 /* A type that is properly aligned for any stack member.  */
 union yyalloc
 {
-  yytype_int16 yyss;
-  YYSTYPE yyvs;
-  };
+  yy_state_t yyss_alloc;
+  YYSTYPE yyvs_alloc;
+};
 
 /* The size of the maximum gap between one aligned stack and the next.  */
-# define YYSTACK_GAP_MAXIMUM (sizeof (union yyalloc) - 1)
+# define YYSTACK_GAP_MAXIMUM (YYSIZEOF (union yyalloc) - 1)
 
 /* The size of an array large to enough to hold all stacks, each with
    N elements.  */
 # define YYSTACK_BYTES(N) \
-     ((N) * (sizeof (yytype_int16) + sizeof (YYSTYPE)) \
+     ((N) * (YYSIZEOF (yy_state_t) + YYSIZEOF (YYSTYPE)) \
       + YYSTACK_GAP_MAXIMUM)
 
-/* Copy COUNT objects from FROM to TO.  The source and destination do
-   not overlap.  */
-# ifndef YYCOPY
-#  if defined __GNUC__ && 1 < __GNUC__
-#   define YYCOPY(To, From, Count) \
-      __builtin_memcpy (To, From, (Count) * sizeof (*(From)))
-#  else
-#   define YYCOPY(To, From, Count)		\
-      do					\
-	{					\
-	  YYSIZE_T yyi;				\
-	  for (yyi = 0; yyi < (Count); yyi++)	\
-	    (To)[yyi] = (From)[yyi];		\
-	}					\
-      while (YYID (0))
-#  endif
-# endif
+# define YYCOPY_NEEDED 1
 
 /* Relocate STACK from its old location to the new one.  The
    local variables YYSIZE and YYSTACKSIZE give the old and new number of
    elements in the stack, and YYPTR gives the new location of the
    stack.  Advance YYPTR to a properly aligned location for the next
    stack.  */
-# define YYSTACK_RELOCATE(Stack)					\
-    do									\
-      {									\
-	YYSIZE_T yynewbytes;						\
-	YYCOPY (&yyptr->Stack, Stack, yysize);				\
-	Stack = &yyptr->Stack;						\
-	yynewbytes = yystacksize * sizeof (*Stack) + YYSTACK_GAP_MAXIMUM; \
-	yyptr += yynewbytes / sizeof (*yyptr);				\
-      }									\
-    while (YYID (0))
+# define YYSTACK_RELOCATE(Stack_alloc, Stack)                           \
+    do                                                                  \
+      {                                                                 \
+        YYPTRDIFF_T yynewbytes;                                         \
+        YYCOPY (&yyptr->Stack_alloc, Stack, yysize);                    \
+        Stack = &yyptr->Stack_alloc;                                    \
+        yynewbytes = yystacksize * YYSIZEOF (*Stack) + YYSTACK_GAP_MAXIMUM; \
+        yyptr += yynewbytes / YYSIZEOF (*yyptr);                        \
+      }                                                                 \
+    while (0)
 
 #endif
+
+#if defined YYCOPY_NEEDED && YYCOPY_NEEDED
+/* Copy COUNT objects from SRC to DST.  The source and destination do
+   not overlap.  */
+# ifndef YYCOPY
+#  if defined __GNUC__ && 1 < __GNUC__
+#   define YYCOPY(Dst, Src, Count) \
+      __builtin_memcpy (Dst, Src, YY_CAST (YYSIZE_T, (Count)) * sizeof (*(Src)))
+#  else
+#   define YYCOPY(Dst, Src, Count)              \
+      do                                        \
+        {                                       \
+          YYPTRDIFF_T yyi;                      \
+          for (yyi = 0; yyi < (Count); yyi++)   \
+            (Dst)[yyi] = (Src)[yyi];            \
+        }                                       \
+      while (0)
+#  endif
+# endif
+#endif /* !YYCOPY_NEEDED */
 
 /* YYFINAL -- State number of the termination state.  */
 #define YYFINAL  33
@@ -481,18 +632,23 @@ union yyalloc
 #define YYNNTS  15
 /* YYNRULES -- Number of rules.  */
 #define YYNRULES  32
-/* YYNRULES -- Number of states.  */
+/* YYNSTATES -- Number of states.  */
 #define YYNSTATES  40
 
-/* YYTRANSLATE(YYLEX) -- Bison symbol number corresponding to YYLEX.  */
-#define YYUNDEFTOK  2
+/* YYMAXUTOK -- Last valid token kind.  */
 #define YYMAXUTOK   267
 
-#define YYTRANSLATE(YYX)						\
-  ((unsigned int) (YYX) <= YYMAXUTOK ? yytranslate[YYX] : YYUNDEFTOK)
 
-/* YYTRANSLATE[YYLEX] -- Bison symbol number corresponding to YYLEX.  */
-static const yytype_uint8 yytranslate[] =
+/* YYTRANSLATE(TOKEN-NUM) -- Symbol number corresponding to TOKEN-NUM
+   as returned by yylex, with out-of-bounds checking.  */
+#define YYTRANSLATE(YYX)                                \
+  (0 <= (YYX) && (YYX) <= YYMAXUTOK                     \
+   ? YY_CAST (yysymbol_kind_t, yytranslate[YYX])        \
+   : YYSYMBOL_YYUNDEF)
+
+/* YYTRANSLATE[TOKEN-NUM] -- Symbol number corresponding to TOKEN-NUM
+   as returned by yylex.  */
+static const yytype_int8 yytranslate[] =
 {
        0,     2,     2,     2,     2,     2,     2,     2,     2,     2,
        2,     2,     2,     2,     2,     2,     2,     2,     2,     2,
@@ -524,107 +680,71 @@ static const yytype_uint8 yytranslate[] =
 };
 
 #if YYDEBUG
-/* YYPRHS[YYN] -- Index of the first RHS symbol of rule number YYN in
-   YYRHS.  */
-static const yytype_uint8 yyprhs[] =
+/* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
+static const yytype_int16 yyrline[] =
 {
-       0,     0,     3,     4,     6,     8,    10,    12,    14,    16,
-      18,    20,    22,    24,    27,    31,    33,    35,    38,    41,
-      43,    46,    50,    52,    55,    59,    61,    63,    66,    68,
-      70,    72,    74
-};
-
-/* YYRHS -- A `-1'-separated list of the rules' RHS.  */
-static const yytype_int8 yyrhs[] =
-{
-      20,     0,    -1,    -1,    21,    -1,    12,    -1,    22,    -1,
-      26,    -1,    27,    -1,    33,    -1,    30,    -1,    32,    -1,
-      29,    -1,    31,    -1,    13,    14,    -1,    13,    23,    14,
-      -1,     6,    -1,    24,    -1,    23,    24,    -1,    25,    21,
-      -1,     8,    -1,    15,    16,    -1,    15,    28,    16,    -1,
-       3,    -1,    17,    18,    -1,    17,    28,    18,    -1,    10,
-      -1,    21,    -1,    28,    21,    -1,     4,    -1,     5,    -1,
-       7,    -1,     9,    -1,    11,    -1
-};
-
-/* YYRLINE[YYN] -- source line where rule number YYN was defined.  */
-static const yytype_uint8 yyrline[] =
-{
-       0,   139,   139,   142,   147,   152,   153,   154,   155,   156,
-     157,   158,   159,   172,   175,   178,   181,   182,   187,   196,
-     201,   204,   207,   210,   213,   216,   219,   222,   229,   232,
-     235,   238,   241
+       0,   136,   136,   139,   144,   149,   161,   173,   185,   197,
+     209,   221,   233,   257,   260,   263,   266,   267,   273,   282,
+     294,   297,   300,   303,   306,   309,   312,   315,   322,   325,
+     328,   331,   334
 };
 #endif
 
-#if YYDEBUG || YYERROR_VERBOSE || YYTOKEN_TABLE
+/** Accessing symbol of state STATE.  */
+#define YY_ACCESSING_SYMBOL(State) YY_CAST (yysymbol_kind_t, yystos[State])
+
+#if YYDEBUG || 0
+/* The user-facing name of the symbol whose (internal) number is
+   YYSYMBOL.  No bounds checking.  */
+static const char *yysymbol_name (yysymbol_kind_t yysymbol) YY_ATTRIBUTE_UNUSED;
+
 /* YYTNAME[SYMBOL-NUM] -- String name of the symbol SYMBOL-NUM.
    First, the terminals, then, starting at YYNTOKENS, nonterminals.  */
 static const char *const yytname[] =
 {
-  "$end", "error", "$undefined", "ARRAY", "BOOLEAN", "DATA", "DICTIONARY",
-  "IDREF", "KEY", "NUMBER", "SET", "STRING", "SYNTAX_ERROR", "'{'", "'}'",
-  "'('", "')'", "'['", "']'", "$accept", "input", "object", "dict",
-  "pairs", "pair", "key", "array", "set", "elements", "boolean", "data",
-  "idref", "number", "string", 0
+  "\"end of file\"", "error", "\"invalid token\"", "ARRAY", "BOOLEAN",
+  "DATA", "DICTIONARY", "IDREF", "KEY", "NUMBER", "SET", "STRING",
+  "SYNTAX_ERROR", "'{'", "'}'", "'('", "')'", "'['", "']'", "$accept",
+  "input", "object", "dict", "pairs", "pair", "key", "array", "set",
+  "elements", "boolean", "data", "idref", "number", "string", YY_NULLPTR
 };
+
+static const char *
+yysymbol_name (yysymbol_kind_t yysymbol)
+{
+  return yytname[yysymbol];
+}
 #endif
 
-# ifdef YYPRINT
-/* YYTOKNUM[YYLEX-NUM] -- Internal token number corresponding to
-   token YYLEX-NUM.  */
-static const yytype_uint16 yytoknum[] =
-{
-       0,   256,   257,   258,   259,   260,   261,   262,   263,   264,
-     265,   266,   267,   123,   125,    40,    41,    91,    93
-};
-# endif
+#define YYPACT_NINF (-20)
 
-/* YYR1[YYN] -- Symbol number of symbol that rule YYN derives.  */
-static const yytype_uint8 yyr1[] =
-{
-       0,    19,    20,    20,    20,    21,    21,    21,    21,    21,
-      21,    21,    21,    22,    22,    22,    23,    23,    24,    25,
-      26,    26,    26,    27,    27,    27,    28,    28,    29,    30,
-      31,    32,    33
-};
+#define yypact_value_is_default(Yyn) \
+  ((Yyn) == YYPACT_NINF)
 
-/* YYR2[YYN] -- Number of symbols composing right hand side of rule YYN.  */
-static const yytype_uint8 yyr2[] =
-{
-       0,     2,     0,     1,     1,     1,     1,     1,     1,     1,
-       1,     1,     1,     2,     3,     1,     1,     2,     2,     1,
-       2,     3,     1,     2,     3,     1,     1,     2,     1,     1,
-       1,     1,     1
-};
+#define YYTABLE_NINF (-1)
 
-/* YYDEFACT[STATE-NAME] -- Default rule to reduce with in state
-   STATE-NUM when YYTABLE doesn't specify something else to do.  Zero
-   means the default is an error.  */
-static const yytype_uint8 yydefact[] =
-{
-       2,    22,    28,    29,    15,    30,    31,    25,    32,     4,
-       0,     0,     0,     0,     3,     5,     6,     7,    11,     9,
-      12,    10,     8,    19,    13,     0,    16,     0,    20,    26,
-       0,    23,     0,     1,    14,    17,    18,    21,    27,    24
-};
-
-/* YYDEFGOTO[NTERM-NUM].  */
-static const yytype_int8 yydefgoto[] =
-{
-      -1,    13,    29,    15,    25,    26,    27,    16,    17,    30,
-      18,    19,    20,    21,    22
-};
+#define yytable_value_is_error(Yyn) \
+  0
 
 /* YYPACT[STATE-NUM] -- Index in YYTABLE of the portion describing
    STATE-NUM.  */
-#define YYPACT_NINF -20
 static const yytype_int8 yypact[] =
 {
       46,   -20,   -20,   -20,   -20,   -20,   -20,   -20,   -20,   -20,
        4,    61,    -2,    10,   -20,   -20,   -20,   -20,   -20,   -20,
      -20,   -20,   -20,   -20,   -20,     6,   -20,    91,   -20,   -20,
       76,   -20,    30,   -20,   -20,   -20,   -20,   -20,   -20,   -20
+};
+
+/* YYDEFACT[STATE-NUM] -- Default reduction number in state STATE-NUM.
+   Performed when YYTABLE does not specify something else to do.  Zero
+   means the default is an error.  */
+static const yytype_int8 yydefact[] =
+{
+       2,    22,    28,    29,    15,    30,    31,    25,    32,     4,
+       0,     0,     0,     0,     3,     5,     6,     7,    11,     9,
+      12,    10,     8,    19,    13,     0,    16,     0,    20,    26,
+       0,    23,     0,     1,    14,    17,    18,    21,    27,    24
 };
 
 /* YYPGOTO[NTERM-NUM].  */
@@ -634,12 +754,17 @@ static const yytype_int8 yypgoto[] =
      -20,   -20,   -20,   -20,   -20
 };
 
-/* YYTABLE[YYPACT[STATE-NUM]].  What to do in state STATE-NUM.  If
-   positive, shift that token.  If negative, reduce the rule which
-   number is the opposite.  If zero, do what YYDEFACT says.
-   If YYTABLE_NINF, syntax error.  */
-#define YYTABLE_NINF -1
-static const yytype_uint8 yytable[] =
+/* YYDEFGOTO[NTERM-NUM].  */
+static const yytype_int8 yydefgoto[] =
+{
+       0,    13,    29,    15,    25,    26,    27,    16,    17,    30,
+      18,    19,    20,    21,    22
+};
+
+/* YYTABLE[YYPACT[STATE-NUM]] -- What to do in state STATE-NUM.  If
+   positive, shift that token.  If negative, reduce the rule whose
+   number is the opposite.  If YYTABLE_NINF, syntax error.  */
+static const yytype_int8 yytable[] =
 {
       14,     1,     2,     3,     4,     5,    35,     6,     7,     8,
       33,    10,    23,    11,    23,    12,    31,    32,    24,     0,
@@ -669,9 +794,9 @@ static const yytype_int8 yycheck[] =
        9,    10,    11,    -1,    13,    -1,    15,    -1,    17
 };
 
-/* YYSTOS[STATE-NUM] -- The (internal number of the) accessing
-   symbol of state STATE-NUM.  */
-static const yytype_uint8 yystos[] =
+/* YYSTOS[STATE-NUM] -- The symbol kind of the accessing symbol of
+   state STATE-NUM.  */
+static const yytype_int8 yystos[] =
 {
        0,     3,     4,     5,     6,     7,     9,    10,    11,    12,
       13,    15,    17,    20,    21,    22,    26,    27,    29,    30,
@@ -679,95 +804,59 @@ static const yytype_uint8 yystos[] =
       28,    18,    28,     0,    14,    24,    21,    16,    21,    18
 };
 
-#define yyerrok		(yyerrstatus = 0)
-#define yyclearin	(yychar = YYEMPTY)
-#define YYEMPTY		(-2)
-#define YYEOF		0
+/* YYR1[RULE-NUM] -- Symbol kind of the left-hand side of rule RULE-NUM.  */
+static const yytype_int8 yyr1[] =
+{
+       0,    19,    20,    20,    20,    21,    21,    21,    21,    21,
+      21,    21,    21,    22,    22,    22,    23,    23,    24,    25,
+      26,    26,    26,    27,    27,    27,    28,    28,    29,    30,
+      31,    32,    33
+};
 
-#define YYACCEPT	goto yyacceptlab
-#define YYABORT		goto yyabortlab
-#define YYERROR		goto yyerrorlab
+/* YYR2[RULE-NUM] -- Number of symbols on the right-hand side of rule RULE-NUM.  */
+static const yytype_int8 yyr2[] =
+{
+       0,     2,     0,     1,     1,     1,     1,     1,     1,     1,
+       1,     1,     1,     2,     3,     1,     1,     2,     2,     1,
+       2,     3,     1,     2,     3,     1,     1,     2,     1,     1,
+       1,     1,     1
+};
 
 
-/* Like YYERROR except do call yyerror.  This remains here temporarily
-   to ease the transition to the new meaning of YYERROR, for GCC.
-   Once GCC version 2 has supplanted version 1, this can go.  */
+enum { YYENOMEM = -2 };
 
-#define YYFAIL		goto yyerrlab
+#define yyerrok         (yyerrstatus = 0)
+#define yyclearin       (yychar = YYEMPTY)
+
+#define YYACCEPT        goto yyacceptlab
+#define YYABORT         goto yyabortlab
+#define YYERROR         goto yyerrorlab
+#define YYNOMEM         goto yyexhaustedlab
+
 
 #define YYRECOVERING()  (!!yyerrstatus)
 
-#define YYBACKUP(Token, Value)					\
-do								\
-  if (yychar == YYEMPTY && yylen == 1)				\
-    {								\
-      yychar = (Token);						\
-      yylval = (Value);						\
-      yytoken = YYTRANSLATE (yychar);				\
-      YYPOPSTACK (1);						\
-      goto yybackup;						\
-    }								\
-  else								\
-    {								\
-      yyerror (YY_("syntax error: cannot back up")); \
-      YYERROR;							\
-    }								\
-while (YYID (0))
+#define YYBACKUP(Token, Value)                                    \
+  do                                                              \
+    if (yychar == YYEMPTY)                                        \
+      {                                                           \
+        yychar = (Token);                                         \
+        yylval = (Value);                                         \
+        YYPOPSTACK (yylen);                                       \
+        yystate = *yyssp;                                         \
+        goto yybackup;                                            \
+      }                                                           \
+    else                                                          \
+      {                                                           \
+        yyerror (state, YY_("syntax error: cannot back up")); \
+        YYERROR;                                                  \
+      }                                                           \
+  while (0)
 
+/* Backward compatibility with an undocumented macro.
+   Use YYerror or YYUNDEF. */
+#define YYERRCODE YYUNDEF
 
-#define YYTERROR	1
-#define YYERRCODE	256
-
-
-/* YYLLOC_DEFAULT -- Set CURRENT to span from RHS[1] to RHS[N].
-   If N is 0, then set CURRENT to the empty location which ends
-   the previous symbol: RHS[0] (always defined).  */
-
-#define YYRHSLOC(Rhs, K) ((Rhs)[K])
-#ifndef YYLLOC_DEFAULT
-# define YYLLOC_DEFAULT(Current, Rhs, N)				\
-    do									\
-      if (YYID (N))                                                    \
-	{								\
-	  (Current).first_line   = YYRHSLOC (Rhs, 1).first_line;	\
-	  (Current).first_column = YYRHSLOC (Rhs, 1).first_column;	\
-	  (Current).last_line    = YYRHSLOC (Rhs, N).last_line;		\
-	  (Current).last_column  = YYRHSLOC (Rhs, N).last_column;	\
-	}								\
-      else								\
-	{								\
-	  (Current).first_line   = (Current).last_line   =		\
-	    YYRHSLOC (Rhs, 0).last_line;				\
-	  (Current).first_column = (Current).last_column =		\
-	    YYRHSLOC (Rhs, 0).last_column;				\
-	}								\
-    while (YYID (0))
-#endif
-
-
-/* YY_LOCATION_PRINT -- Print the location on the stream.
-   This macro was not mandated originally: define only if we know
-   we won't break user code: when these are the locations we know.  */
-
-#ifndef YY_LOCATION_PRINT
-# if defined YYLTYPE_IS_TRIVIAL && YYLTYPE_IS_TRIVIAL
-#  define YY_LOCATION_PRINT(File, Loc)			\
-     fprintf (File, "%d.%d-%d.%d",			\
-	      (Loc).first_line, (Loc).first_column,	\
-	      (Loc).last_line,  (Loc).last_column)
-# else
-#  define YY_LOCATION_PRINT(File, Loc) ((void) 0)
-# endif
-#endif
-
-
-/* YYLEX -- calling `yylex' with the right arguments.  */
-
-#ifdef YYLEX_PARAM
-# define YYLEX yylex (&yylval, YYLEX_PARAM)
-#else
-# define YYLEX yylex (&yylval)
-#endif
 
 /* Enable debugging if requested.  */
 #if YYDEBUG
@@ -777,80 +866,59 @@ while (YYID (0))
 #  define YYFPRINTF fprintf
 # endif
 
-# define YYDPRINTF(Args)			\
-do {						\
-  if (yydebug)					\
-    YYFPRINTF Args;				\
-} while (YYID (0))
-
-# define YY_SYMBOL_PRINT(Title, Type, Value, Location)			  \
-do {									  \
-  if (yydebug)								  \
-    {									  \
-      YYFPRINTF (stderr, "%s ", Title);					  \
-      yy_symbol_print (stderr,						  \
-		  Type, Value); \
-      YYFPRINTF (stderr, "\n");						  \
-    }									  \
-} while (YYID (0))
+# define YYDPRINTF(Args)                        \
+do {                                            \
+  if (yydebug)                                  \
+    YYFPRINTF Args;                             \
+} while (0)
 
 
-/*--------------------------------.
-| Print this symbol on YYOUTPUT.  |
-`--------------------------------*/
 
-/*ARGSUSED*/
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
+
+# define YY_SYMBOL_PRINT(Title, Kind, Value, Location)                    \
+do {                                                                      \
+  if (yydebug)                                                            \
+    {                                                                     \
+      YYFPRINTF (stderr, "%s ", Title);                                   \
+      yy_symbol_print (stderr,                                            \
+                  Kind, Value, state); \
+      YYFPRINTF (stderr, "\n");                                           \
+    }                                                                     \
+} while (0)
+
+
+/*-----------------------------------.
+| Print this symbol's value on YYO.  |
+`-----------------------------------*/
+
 static void
-yy_symbol_value_print (FILE *yyoutput, int yytype, YYSTYPE const * const yyvaluep)
-#else
-static void
-yy_symbol_value_print (yyoutput, yytype, yyvaluep)
-    FILE *yyoutput;
-    int yytype;
-    YYSTYPE const * const yyvaluep;
-#endif
+yy_symbol_value_print (FILE *yyo,
+                       yysymbol_kind_t yykind, YYSTYPE const * const yyvaluep, void *state)
 {
+  FILE *yyoutput = yyo;
+  YY_USE (yyoutput);
+  YY_USE (state);
   if (!yyvaluep)
     return;
-# ifdef YYPRINT
-  if (yytype < YYNTOKENS)
-    YYPRINT (yyoutput, yytoknum[yytype], *yyvaluep);
-# else
-  YYUSE (yyoutput);
-# endif
-  switch (yytype)
-    {
-      default:
-	break;
-    }
+  YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
+  YY_USE (yykind);
+  YY_IGNORE_MAYBE_UNINITIALIZED_END
 }
 
 
-/*--------------------------------.
-| Print this symbol on YYOUTPUT.  |
-`--------------------------------*/
+/*---------------------------.
+| Print this symbol on YYO.  |
+`---------------------------*/
 
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
 static void
-yy_symbol_print (FILE *yyoutput, int yytype, YYSTYPE const * const yyvaluep)
-#else
-static void
-yy_symbol_print (yyoutput, yytype, yyvaluep)
-    FILE *yyoutput;
-    int yytype;
-    YYSTYPE const * const yyvaluep;
-#endif
+yy_symbol_print (FILE *yyo,
+                 yysymbol_kind_t yykind, YYSTYPE const * const yyvaluep, void *state)
 {
-  if (yytype < YYNTOKENS)
-    YYFPRINTF (yyoutput, "token %s (", yytname[yytype]);
-  else
-    YYFPRINTF (yyoutput, "nterm %s (", yytname[yytype]);
+  YYFPRINTF (yyo, "%s %s (",
+             yykind < YYNTOKENS ? "token" : "nterm", yysymbol_name (yykind));
 
-  yy_symbol_value_print (yyoutput, yytype, yyvaluep);
-  YYFPRINTF (yyoutput, ")");
+  yy_symbol_value_print (yyo, yykind, yyvaluep, state);
+  YYFPRINTF (yyo, ")");
 }
 
 /*------------------------------------------------------------------.
@@ -858,80 +926,68 @@ yy_symbol_print (yyoutput, yytype, yyvaluep)
 | TOP (included).                                                   |
 `------------------------------------------------------------------*/
 
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
 static void
-yy_stack_print (yytype_int16 *bottom, yytype_int16 *top)
-#else
-static void
-yy_stack_print (bottom, top)
-    yytype_int16 *bottom;
-    yytype_int16 *top;
-#endif
+yy_stack_print (yy_state_t *yybottom, yy_state_t *yytop)
 {
   YYFPRINTF (stderr, "Stack now");
-  for (; bottom <= top; ++bottom)
-    YYFPRINTF (stderr, " %d", *bottom);
+  for (; yybottom <= yytop; yybottom++)
+    {
+      int yybot = *yybottom;
+      YYFPRINTF (stderr, " %d", yybot);
+    }
   YYFPRINTF (stderr, "\n");
 }
 
-# define YY_STACK_PRINT(Bottom, Top)				\
-do {								\
-  if (yydebug)							\
-    yy_stack_print ((Bottom), (Top));				\
-} while (YYID (0))
+# define YY_STACK_PRINT(Bottom, Top)                            \
+do {                                                            \
+  if (yydebug)                                                  \
+    yy_stack_print ((Bottom), (Top));                           \
+} while (0)
 
 
 /*------------------------------------------------.
 | Report that the YYRULE is going to be reduced.  |
 `------------------------------------------------*/
 
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
 static void
-yy_reduce_print (YYSTYPE *yyvsp, int yyrule)
-#else
-static void
-yy_reduce_print (yyvsp, yyrule)
-    YYSTYPE *yyvsp;
-    int yyrule;
-#endif
+yy_reduce_print (yy_state_t *yyssp, YYSTYPE *yyvsp,
+                 int yyrule, void *state)
 {
+  int yylno = yyrline[yyrule];
   int yynrhs = yyr2[yyrule];
   int yyi;
-  unsigned long int yylno = yyrline[yyrule];
-  YYFPRINTF (stderr, "Reducing stack by rule %d (line %lu):\n",
-	     yyrule - 1, yylno);
+  YYFPRINTF (stderr, "Reducing stack by rule %d (line %d):\n",
+             yyrule - 1, yylno);
   /* The symbols being reduced.  */
   for (yyi = 0; yyi < yynrhs; yyi++)
     {
-      fprintf (stderr, "   $%d = ", yyi + 1);
-      yy_symbol_print (stderr, yyrhs[yyprhs[yyrule] + yyi],
-		       &(yyvsp[(yyi + 1) - (yynrhs)])
-		       		       );
-      fprintf (stderr, "\n");
+      YYFPRINTF (stderr, "   $%d = ", yyi + 1);
+      yy_symbol_print (stderr,
+                       YY_ACCESSING_SYMBOL (+yyssp[yyi + 1 - yynrhs]),
+                       &yyvsp[(yyi + 1) - (yynrhs)], state);
+      YYFPRINTF (stderr, "\n");
     }
 }
 
-# define YY_REDUCE_PRINT(Rule)		\
-do {					\
-  if (yydebug)				\
-    yy_reduce_print (yyvsp, Rule); \
-} while (YYID (0))
+# define YY_REDUCE_PRINT(Rule)          \
+do {                                    \
+  if (yydebug)                          \
+    yy_reduce_print (yyssp, yyvsp, Rule, state); \
+} while (0)
 
 /* Nonzero means print parse trace.  It is left uninitialized so that
    multiple parsers can coexist.  */
 int yydebug;
 #else /* !YYDEBUG */
-# define YYDPRINTF(Args)
-# define YY_SYMBOL_PRINT(Title, Type, Value, Location)
+# define YYDPRINTF(Args) ((void) 0)
+# define YY_SYMBOL_PRINT(Title, Kind, Value, Location)
 # define YY_STACK_PRINT(Bottom, Top)
 # define YY_REDUCE_PRINT(Rule)
 #endif /* !YYDEBUG */
 
 
 /* YYINITDEPTH -- initial size of the parser's stacks.  */
-#ifndef	YYINITDEPTH
+#ifndef YYINITDEPTH
 # define YYINITDEPTH 200
 #endif
 
@@ -946,266 +1002,29 @@ int yydebug;
 # define YYMAXDEPTH 10000
 #endif
 
-
 
-#if YYERROR_VERBOSE
 
-# ifndef yystrlen
-#  if defined __GLIBC__ && defined _STRING_H
-#   define yystrlen strlen
-#  else
-/* Return the length of YYSTR.  */
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
-static YYSIZE_T
-yystrlen (const char *yystr)
-#else
-static YYSIZE_T
-yystrlen (yystr)
-    const char *yystr;
-#endif
-{
-  YYSIZE_T yylen;
-  for (yylen = 0; yystr[yylen]; yylen++)
-    continue;
-  return yylen;
-}
-#  endif
-# endif
 
-# ifndef yystpcpy
-#  if defined __GLIBC__ && defined _STRING_H && defined _GNU_SOURCE
-#   define yystpcpy stpcpy
-#  else
-/* Copy YYSRC to YYDEST, returning the address of the terminating '\0' in
-   YYDEST.  */
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
-static char *
-yystpcpy (char *yydest, const char *yysrc)
-#else
-static char *
-yystpcpy (yydest, yysrc)
-    char *yydest;
-    const char *yysrc;
-#endif
-{
-  char *yyd = yydest;
-  const char *yys = yysrc;
 
-  while ((*yyd++ = *yys++) != '\0')
-    continue;
-
-  return yyd - 1;
-}
-#  endif
-# endif
-
-# ifndef yytnamerr
-/* Copy to YYRES the contents of YYSTR after stripping away unnecessary
-   quotes and backslashes, so that it's suitable for yyerror.  The
-   heuristic is that double-quoting is unnecessary unless the string
-   contains an apostrophe, a comma, or backslash (other than
-   backslash-backslash).  YYSTR is taken from yytname.  If YYRES is
-   null, do not copy; instead, return the length of what the result
-   would have been.  */
-static YYSIZE_T
-yytnamerr (char *yyres, const char *yystr)
-{
-  if (*yystr == '"')
-    {
-      YYSIZE_T yyn = 0;
-      char const *yyp = yystr;
-
-      for (;;)
-	switch (*++yyp)
-	  {
-	  case '\'':
-	  case ',':
-	    goto do_not_strip_quotes;
-
-	  case '\\':
-	    if (*++yyp != '\\')
-	      goto do_not_strip_quotes;
-	    /* Fall through.  */
-	  default:
-	    if (yyres)
-	      yyres[yyn] = *yyp;
-	    yyn++;
-	    break;
-
-	  case '"':
-	    if (yyres)
-	      yyres[yyn] = '\0';
-	    return yyn;
-	  }
-    do_not_strip_quotes: ;
-    }
-
-  if (! yyres)
-    return yystrlen (yystr);
-
-  return yystpcpy (yyres, yystr) - yyres;
-}
-# endif
-
-/* Copy into YYRESULT an error message about the unexpected token
-   YYCHAR while in state YYSTATE.  Return the number of bytes copied,
-   including the terminating null byte.  If YYRESULT is null, do not
-   copy anything; just return the number of bytes that would be
-   copied.  As a special case, return 0 if an ordinary "syntax error"
-   message will do.  Return YYSIZE_MAXIMUM if overflow occurs during
-   size calculation.  */
-static YYSIZE_T
-yysyntax_error (char *yyresult, int yystate, int yychar)
-{
-  int yyn = yypact[yystate];
-
-  if (! (YYPACT_NINF < yyn && yyn <= YYLAST))
-    return 0;
-  else
-    {
-      int yytype = YYTRANSLATE (yychar);
-      YYSIZE_T yysize0 = yytnamerr (0, yytname[yytype]);
-      YYSIZE_T yysize = yysize0;
-      YYSIZE_T yysize1;
-      int yysize_overflow = 0;
-      enum { YYERROR_VERBOSE_ARGS_MAXIMUM = 5 };
-      char const *yyarg[YYERROR_VERBOSE_ARGS_MAXIMUM];
-      int yyx;
-
-# if 0
-      /* This is so xgettext sees the translatable formats that are
-	 constructed on the fly.  */
-      YY_("syntax error, unexpected %s");
-      YY_("syntax error, unexpected %s, expecting %s");
-      YY_("syntax error, unexpected %s, expecting %s or %s");
-      YY_("syntax error, unexpected %s, expecting %s or %s or %s");
-      YY_("syntax error, unexpected %s, expecting %s or %s or %s or %s");
-# endif
-      char *yyfmt;
-      char const *yyf;
-      static char const yyunexpected[] = "syntax error, unexpected %s";
-      static char const yyexpecting[] = ", expecting %s";
-      static char const yyor[] = " or %s";
-      char yyformat[sizeof yyunexpected
-		    + sizeof yyexpecting - 1
-		    + ((YYERROR_VERBOSE_ARGS_MAXIMUM - 2)
-		       * (sizeof yyor - 1))];
-      char const *yyprefix = yyexpecting;
-
-      /* Start YYX at -YYN if negative to avoid negative indexes in
-	 YYCHECK.  */
-      int yyxbegin = yyn < 0 ? -yyn : 0;
-
-      /* Stay within bounds of both yycheck and yytname.  */
-      int yychecklim = YYLAST - yyn + 1;
-      int yyxend = yychecklim < YYNTOKENS ? yychecklim : YYNTOKENS;
-      int yycount = 1;
-
-      yyarg[0] = yytname[yytype];
-      yyfmt = yystpcpy (yyformat, yyunexpected);
-
-      for (yyx = yyxbegin; yyx < yyxend; ++yyx)
-	if (yycheck[yyx + yyn] == yyx && yyx != YYTERROR)
-	  {
-	    if (yycount == YYERROR_VERBOSE_ARGS_MAXIMUM)
-	      {
-		yycount = 1;
-		yysize = yysize0;
-		yyformat[sizeof yyunexpected - 1] = '\0';
-		break;
-	      }
-	    yyarg[yycount++] = yytname[yyx];
-	    yysize1 = yysize + yytnamerr (0, yytname[yyx]);
-	    yysize_overflow |= (yysize1 < yysize);
-	    yysize = yysize1;
-	    yyfmt = yystpcpy (yyfmt, yyprefix);
-	    yyprefix = yyor;
-	  }
-
-      yyf = YY_(yyformat);
-      yysize1 = yysize + yystrlen (yyf);
-      yysize_overflow |= (yysize1 < yysize);
-      yysize = yysize1;
-
-      if (yysize_overflow)
-	return YYSIZE_MAXIMUM;
-
-      if (yyresult)
-	{
-	  /* Avoid sprintf, as that infringes on the user's name space.
-	     Don't have undefined behavior even if the translation
-	     produced a string with the wrong number of "%s"s.  */
-	  char *yyp = yyresult;
-	  int yyi = 0;
-	  while ((*yyp = *yyf) != '\0')
-	    {
-	      if (*yyp == '%' && yyf[1] == 's' && yyi < yycount)
-		{
-		  yyp += yytnamerr (yyp, yyarg[yyi++]);
-		  yyf += 2;
-		}
-	      else
-		{
-		  yyp++;
-		  yyf++;
-		}
-	    }
-	}
-      return yysize;
-    }
-}
-#endif /* YYERROR_VERBOSE */
-
 
 /*-----------------------------------------------.
 | Release the memory associated to this symbol.  |
 `-----------------------------------------------*/
 
-/*ARGSUSED*/
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
 static void
-yydestruct (const char *yymsg, int yytype, YYSTYPE *yyvaluep)
-#else
-static void
-yydestruct (yymsg, yytype, yyvaluep)
-    const char *yymsg;
-    int yytype;
-    YYSTYPE *yyvaluep;
-#endif
+yydestruct (const char *yymsg,
+            yysymbol_kind_t yykind, YYSTYPE *yyvaluep, void *state)
 {
-  YYUSE (yyvaluep);
-
+  YY_USE (yyvaluep);
+  YY_USE (state);
   if (!yymsg)
     yymsg = "Deleting";
-  YY_SYMBOL_PRINT (yymsg, yytype, yyvaluep, yylocationp);
+  YY_SYMBOL_PRINT (yymsg, yykind, yyvaluep, yylocationp);
 
-  switch (yytype)
-    {
-
-      default:
-	break;
-    }
+  YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
+  YY_USE (yykind);
+  YY_IGNORE_MAYBE_UNINITIALIZED_END
 }
-
-
-/* Prevent warnings from -Wmissing-prototypes.  */
-
-#ifdef YYPARSE_PARAM
-#if defined __STDC__ || defined __cplusplus
-int yyparse (void *YYPARSE_PARAM);
-#else
-int yyparse ();
-#endif
-#else /* ! YYPARSE_PARAM */
-#if defined __STDC__ || defined __cplusplus
-int yyparse (void);
-#else
-int yyparse ();
-#endif
-#endif /* ! YYPARSE_PARAM */
 
 
 
@@ -1216,79 +1035,54 @@ int yyparse ();
 | yyparse.  |
 `----------*/
 
-#ifdef YYPARSE_PARAM
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
 int
-yyparse (void *YYPARSE_PARAM)
-#else
-int
-yyparse (YYPARSE_PARAM)
-    void *YYPARSE_PARAM;
-#endif
-#else /* ! YYPARSE_PARAM */
-#if (defined __STDC__ || defined __C99__FUNC__ \
-     || defined __cplusplus || defined _MSC_VER)
-int
-yyparse (void)
-#else
-int
-yyparse ()
-
-#endif
-#endif
+yyparse (void *state)
 {
-  /* The look-ahead symbol.  */
+/* Lookahead token kind.  */
 int yychar;
 
-/* The semantic value of the look-ahead symbol.  */
-YYSTYPE yylval;
 
-/* Number of syntax errors so far.  */
-int yynerrs;
+/* The semantic value of the lookahead symbol.  */
+/* Default value used for initialization, for pacifying older GCCs
+   or non-GCC compilers.  */
+YY_INITIAL_VALUE (static YYSTYPE yyval_default;)
+YYSTYPE yylval YY_INITIAL_VALUE (= yyval_default);
 
-  int yystate;
+    /* Number of syntax errors so far.  */
+    int yynerrs = 0;
+
+    yy_state_fast_t yystate = 0;
+    /* Number of tokens to shift before error messages enabled.  */
+    int yyerrstatus = 0;
+
+    /* Refer to the stacks through separate pointers, to allow yyoverflow
+       to reallocate them elsewhere.  */
+
+    /* Their size.  */
+    YYPTRDIFF_T yystacksize = YYINITDEPTH;
+
+    /* The state stack: array, bottom, top.  */
+    yy_state_t yyssa[YYINITDEPTH];
+    yy_state_t *yyss = yyssa;
+    yy_state_t *yyssp = yyss;
+
+    /* The semantic value stack: array, bottom, top.  */
+    YYSTYPE yyvsa[YYINITDEPTH];
+    YYSTYPE *yyvs = yyvsa;
+    YYSTYPE *yyvsp = yyvs;
+
   int yyn;
+  /* The return value of yyparse.  */
   int yyresult;
-  /* Number of tokens to shift before error messages enabled.  */
-  int yyerrstatus;
-  /* Look-ahead token as an internal (translated) token number.  */
-  int yytoken = 0;
-#if YYERROR_VERBOSE
-  /* Buffer for error messages, and its allocated size.  */
-  char yymsgbuf[128];
-  char *yymsg = yymsgbuf;
-  YYSIZE_T yymsg_alloc = sizeof yymsgbuf;
-#endif
-
-  /* Three stacks and their tools:
-     `yyss': related to states,
-     `yyvs': related to semantic values,
-     `yyls': related to locations.
-
-     Refer to the stacks thru separate pointers, to allow yyoverflow
-     to reallocate them elsewhere.  */
-
-  /* The state stack.  */
-  yytype_int16 yyssa[YYINITDEPTH];
-  yytype_int16 *yyss = yyssa;
-  yytype_int16 *yyssp;
-
-  /* The semantic value stack.  */
-  YYSTYPE yyvsa[YYINITDEPTH];
-  YYSTYPE *yyvs = yyvsa;
-  YYSTYPE *yyvsp;
-
-
-
-#define YYPOPSTACK(N)   (yyvsp -= (N), yyssp -= (N))
-
-  YYSIZE_T yystacksize = YYINITDEPTH;
-
+  /* Lookahead symbol kind.  */
+  yysymbol_kind_t yytoken = YYSYMBOL_YYEMPTY;
   /* The variables used to return semantic value and location from the
      action routines.  */
   YYSTYPE yyval;
 
+
+
+#define YYPOPSTACK(N)   (yyvsp -= (N), yyssp -= (N))
 
   /* The number of symbols on the RHS of the reduced rule.
      Keep to zero when no symbol should be popped.  */
@@ -1296,127 +1090,137 @@ int yynerrs;
 
   YYDPRINTF ((stderr, "Starting parse\n"));
 
-  yystate = 0;
-  yyerrstatus = 0;
-  yynerrs = 0;
-  yychar = YYEMPTY;		/* Cause a token to be read.  */
-
-  /* Initialize stack pointers.
-     Waste one element of value and location stack
-     so that they stay on the same level as the state stack.
-     The wasted elements are never initialized.  */
-
-  yyssp = yyss;
-  yyvsp = yyvs;
+  yychar = YYEMPTY; /* Cause a token to be read.  */
 
   goto yysetstate;
 
+
 /*------------------------------------------------------------.
-| yynewstate -- Push a new state, which is found in yystate.  |
+| yynewstate -- push a new state, which is found in yystate.  |
 `------------------------------------------------------------*/
- yynewstate:
+yynewstate:
   /* In all cases, when you get here, the value and location stacks
      have just been pushed.  So pushing a state here evens the stacks.  */
   yyssp++;
 
- yysetstate:
-  *yyssp = yystate;
+
+/*--------------------------------------------------------------------.
+| yysetstate -- set current state (the top of the stack) to yystate.  |
+`--------------------------------------------------------------------*/
+yysetstate:
+  YYDPRINTF ((stderr, "Entering state %d\n", yystate));
+  YY_ASSERT (0 <= yystate && yystate < YYNSTATES);
+  YY_IGNORE_USELESS_CAST_BEGIN
+  *yyssp = YY_CAST (yy_state_t, yystate);
+  YY_IGNORE_USELESS_CAST_END
+  YY_STACK_PRINT (yyss, yyssp);
 
   if (yyss + yystacksize - 1 <= yyssp)
+#if !defined yyoverflow && !defined YYSTACK_RELOCATE
+    YYNOMEM;
+#else
     {
       /* Get the current used size of the three stacks, in elements.  */
-      YYSIZE_T yysize = yyssp - yyss + 1;
+      YYPTRDIFF_T yysize = yyssp - yyss + 1;
 
-#ifdef yyoverflow
+# if defined yyoverflow
       {
-	/* Give user a chance to reallocate the stack.  Use copies of
-	   these so that the &'s don't force the real ones into
-	   memory.  */
-	YYSTYPE *yyvs1 = yyvs;
-	yytype_int16 *yyss1 = yyss;
+        /* Give user a chance to reallocate the stack.  Use copies of
+           these so that the &'s don't force the real ones into
+           memory.  */
+        yy_state_t *yyss1 = yyss;
+        YYSTYPE *yyvs1 = yyvs;
 
-
-	/* Each stack pointer address is followed by the size of the
-	   data in use in that stack, in bytes.  This used to be a
-	   conditional around just the two extra args, but that might
-	   be undefined if yyoverflow is a macro.  */
-	yyoverflow (YY_("memory exhausted"),
-		    &yyss1, yysize * sizeof (*yyssp),
-		    &yyvs1, yysize * sizeof (*yyvsp),
-
-		    &yystacksize);
-
-	yyss = yyss1;
-	yyvs = yyvs1;
+        /* Each stack pointer address is followed by the size of the
+           data in use in that stack, in bytes.  This used to be a
+           conditional around just the two extra args, but that might
+           be undefined if yyoverflow is a macro.  */
+        yyoverflow (YY_("memory exhausted"),
+                    &yyss1, yysize * YYSIZEOF (*yyssp),
+                    &yyvs1, yysize * YYSIZEOF (*yyvsp),
+                    &yystacksize);
+        yyss = yyss1;
+        yyvs = yyvs1;
       }
-#else /* no yyoverflow */
-# ifndef YYSTACK_RELOCATE
-      goto yyexhaustedlab;
-# else
+# else /* defined YYSTACK_RELOCATE */
       /* Extend the stack our own way.  */
       if (YYMAXDEPTH <= yystacksize)
-	goto yyexhaustedlab;
+        YYNOMEM;
       yystacksize *= 2;
       if (YYMAXDEPTH < yystacksize)
-	yystacksize = YYMAXDEPTH;
+        yystacksize = YYMAXDEPTH;
 
       {
-	yytype_int16 *yyss1 = yyss;
-	union yyalloc *yyptr =
-	  (union yyalloc *) YYSTACK_ALLOC (YYSTACK_BYTES (yystacksize));
-	if (! yyptr)
-	  goto yyexhaustedlab;
-	YYSTACK_RELOCATE (yyss);
-	YYSTACK_RELOCATE (yyvs);
-
+        yy_state_t *yyss1 = yyss;
+        union yyalloc *yyptr =
+          YY_CAST (union yyalloc *,
+                   YYSTACK_ALLOC (YY_CAST (YYSIZE_T, YYSTACK_BYTES (yystacksize))));
+        if (! yyptr)
+          YYNOMEM;
+        YYSTACK_RELOCATE (yyss_alloc, yyss);
+        YYSTACK_RELOCATE (yyvs_alloc, yyvs);
 #  undef YYSTACK_RELOCATE
-	if (yyss1 != yyssa)
-	  YYSTACK_FREE (yyss1);
+        if (yyss1 != yyssa)
+          YYSTACK_FREE (yyss1);
       }
 # endif
-#endif /* no yyoverflow */
 
       yyssp = yyss + yysize - 1;
       yyvsp = yyvs + yysize - 1;
 
-
-      YYDPRINTF ((stderr, "Stack size increased to %lu\n",
-		  (unsigned long int) yystacksize));
+      YY_IGNORE_USELESS_CAST_BEGIN
+      YYDPRINTF ((stderr, "Stack size increased to %ld\n",
+                  YY_CAST (long, yystacksize)));
+      YY_IGNORE_USELESS_CAST_END
 
       if (yyss + yystacksize - 1 <= yyssp)
-	YYABORT;
+        YYABORT;
     }
+#endif /* !defined yyoverflow && !defined YYSTACK_RELOCATE */
 
-  YYDPRINTF ((stderr, "Entering state %d\n", yystate));
+
+  if (yystate == YYFINAL)
+    YYACCEPT;
 
   goto yybackup;
+
 
 /*-----------.
 | yybackup.  |
 `-----------*/
 yybackup:
-
   /* Do appropriate processing given the current state.  Read a
-     look-ahead token if we need one and don't already have one.  */
+     lookahead token if we need one and don't already have one.  */
 
-  /* First try to decide what to do without reference to look-ahead token.  */
+  /* First try to decide what to do without reference to lookahead token.  */
   yyn = yypact[yystate];
-  if (yyn == YYPACT_NINF)
+  if (yypact_value_is_default (yyn))
     goto yydefault;
 
-  /* Not known => get a look-ahead token if don't already have one.  */
+  /* Not known => get a lookahead token if don't already have one.  */
 
-  /* YYCHAR is either YYEMPTY or YYEOF or a valid look-ahead symbol.  */
+  /* YYCHAR is either empty, or end-of-input, or a valid lookahead.  */
   if (yychar == YYEMPTY)
     {
-      YYDPRINTF ((stderr, "Reading a token: "));
-      yychar = YYLEX;
+      YYDPRINTF ((stderr, "Reading a token\n"));
+      yychar = yylex (&yylval, state);
     }
 
   if (yychar <= YYEOF)
     {
-      yychar = yytoken = YYEOF;
+      yychar = YYEOF;
+      yytoken = YYSYMBOL_YYEOF;
       YYDPRINTF ((stderr, "Now at end of input.\n"));
+    }
+  else if (yychar == YYerror)
+    {
+      /* The scanner already issued an error message, process directly
+         to error recovery.  But do not keep the error token as
+         lookahead, it is too special and may lead us to an endless
+         loop in error recovery. */
+      yychar = YYUNDEF;
+      yytoken = YYSYMBOL_YYerror;
+      goto yyerrlab1;
     }
   else
     {
@@ -1432,30 +1236,26 @@ yybackup:
   yyn = yytable[yyn];
   if (yyn <= 0)
     {
-      if (yyn == 0 || yyn == YYTABLE_NINF)
-	goto yyerrlab;
+      if (yytable_value_is_error (yyn))
+        goto yyerrlab;
       yyn = -yyn;
       goto yyreduce;
     }
-
-  if (yyn == YYFINAL)
-    YYACCEPT;
 
   /* Count tokens shifted since error; after three, turn off error
      status.  */
   if (yyerrstatus)
     yyerrstatus--;
 
-  /* Shift the look-ahead token.  */
+  /* Shift the lookahead token.  */
   YY_SYMBOL_PRINT ("Shifting", yytoken, &yylval, &yylloc);
-
-  /* Discard the shifted token unless it is eof.  */
-  if (yychar != YYEOF)
-    yychar = YYEMPTY;
-
   yystate = yyn;
+  YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
   *++yyvsp = yylval;
+  YY_IGNORE_MAYBE_UNINITIALIZED_END
 
+  /* Discard the shifted token.  */
+  yychar = YYEMPTY;
   goto yynewstate;
 
 
@@ -1470,14 +1270,14 @@ yydefault:
 
 
 /*-----------------------------.
-| yyreduce -- Do a reduction.  |
+| yyreduce -- do a reduction.  |
 `-----------------------------*/
 yyreduce:
   /* yyn is the number of a rule to reduce with.  */
   yylen = yyr2[yyn];
 
   /* If YYLEN is nonzero, implement the default value of the action:
-     `$$ = $1'.
+     '$$ = $1'.
 
      Otherwise, the following line sets YYVAL to garbage.
      This behavior is undocumented and Bison
@@ -1490,252 +1290,345 @@ yyreduce:
   YY_REDUCE_PRINT (yyn);
   switch (yyn)
     {
-        case 2:
+  case 2: /* input: %empty  */
+#line 136 "IOCFUnserialize.yacc"
+                                { yyerror(STATE, "unexpected end of buffer");
+				  YYERROR;
+				}
+#line 1249 "IOCFUnserialize.yacc"
+    break;
+
+  case 3: /* input: object  */
 #line 139 "IOCFUnserialize.yacc"
-    { yyerror("unexpected end of buffer");
-				  YYERROR;
-				;}
-    break;
-
-  case 3:
-#line 142 "IOCFUnserialize.yacc"
-    { STATE->parsedObject = (yyvsp[(1) - (1)])->object;
-				  (yyvsp[(1) - (1)])->object = 0;
-				  freeObject(STATE, (yyvsp[(1) - (1)]));
+                                { STATE->parsedObject = yyvsp[0]->object;
+				  yyvsp[0]->object = 0;
+				  freeObject(STATE, yyvsp[0]);
 				  YYACCEPT;
-				;}
+				}
+#line 1259 "IOCFUnserialize.yacc"
     break;
 
-  case 4:
-#line 147 "IOCFUnserialize.yacc"
-    { yyerror("syntax error");
+  case 4: /* input: SYNTAX_ERROR  */
+#line 144 "IOCFUnserialize.yacc"
+                                { yyerror(STATE, "syntax error");
 				  YYERROR;
-				;}
+				}
+#line 1267 "IOCFUnserialize.yacc"
     break;
 
-  case 5:
-#line 152 "IOCFUnserialize.yacc"
-    { (yyval) = buildDictionary(STATE, (yyvsp[(1) - (1)])); ;}
-    break;
+  case 5: /* object: dict  */
+#line 149 "IOCFUnserialize.yacc"
+                                { yyval = buildDictionary(STATE, yyvsp[0]);
 
-  case 6:
-#line 153 "IOCFUnserialize.yacc"
-    { (yyval) = buildArray(STATE, (yyvsp[(1) - (1)])); ;}
-    break;
-
-  case 7:
-#line 154 "IOCFUnserialize.yacc"
-    { (yyval) = buildSet(STATE, (yyvsp[(1) - (1)])); ;}
-    break;
-
-  case 8:
-#line 155 "IOCFUnserialize.yacc"
-    { (yyval) = buildString(STATE, (yyvsp[(1) - (1)])); ;}
-    break;
-
-  case 9:
-#line 156 "IOCFUnserialize.yacc"
-    { (yyval) = buildData(STATE, (yyvsp[(1) - (1)])); ;}
-    break;
-
-  case 10:
-#line 157 "IOCFUnserialize.yacc"
-    { (yyval) = buildNumber(STATE, (yyvsp[(1) - (1)])); ;}
-    break;
-
-  case 11:
-#line 158 "IOCFUnserialize.yacc"
-    { (yyval) = buildBoolean(STATE, (yyvsp[(1) - (1)])); ;}
-    break;
-
-  case 12:
-#line 159 "IOCFUnserialize.yacc"
-    { (yyval) = retrieveObject(STATE, (yyvsp[(1) - (1)])->idref);
-				  if ((yyval)) {
-				    CFRetain((yyval)->object);
-				  } else { 
-				    yyerror("forward reference detected");
+				  if (!yyval->object) {
+				    yyerror(STATE, "buildDictionary");
 				    YYERROR;
 				  }
-				  freeObject(STATE, (yyvsp[(1) - (1)]));
-				;}
+				  STATE->parsedObjectCount++;
+				  if (STATE->parsedObjectCount > MAX_OBJECTS) {
+				    yyerror(STATE, "maximum object count");
+				    YYERROR;
+				  }
+				}
+#line 1284 "IOCFUnserialize.yacc"
     break;
 
-  case 13:
-#line 172 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(1) - (2)]);
-				  (yyval)->elements = NULL;
-				;}
+  case 6: /* object: array  */
+#line 161 "IOCFUnserialize.yacc"
+                                { yyval = buildArray(STATE, yyvsp[0]);
+
+				  if (!yyval->object) {
+				    yyerror(STATE, "buildArray");
+				    YYERROR;
+				  }
+				  STATE->parsedObjectCount++;
+				  if (STATE->parsedObjectCount > MAX_OBJECTS) {
+				    yyerror(STATE, "maximum object count");
+				    YYERROR;
+				  }
+				}
+#line 1301 "IOCFUnserialize.yacc"
     break;
 
-  case 14:
-#line 175 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(1) - (3)]);
-				  (yyval)->elements = (yyvsp[(2) - (3)]);
-				;}
+  case 7: /* object: set  */
+#line 173 "IOCFUnserialize.yacc"
+                                { yyval = buildSet(STATE, yyvsp[0]);
+
+				  if (!yyval->object) {
+				    yyerror(STATE, "buildSet");
+				    YYERROR;
+				  }
+				  STATE->parsedObjectCount++;
+				  if (STATE->parsedObjectCount > MAX_OBJECTS) {
+				    yyerror(STATE, "maximum object count");
+				    YYERROR;
+				  }
+				}
+#line 1318 "IOCFUnserialize.yacc"
     break;
 
-  case 17:
-#line 182 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(2) - (2)]);
-				  (yyval)->next = (yyvsp[(1) - (2)]);
-				;}
+  case 8: /* object: string  */
+#line 185 "IOCFUnserialize.yacc"
+                                { yyval = buildString(STATE, yyvsp[0]);
+
+				  if (!yyval->object) {
+				    yyerror(STATE, "buildString");
+				    YYERROR;
+				  }
+				  STATE->parsedObjectCount++;
+				  if (STATE->parsedObjectCount > MAX_OBJECTS) {
+				    yyerror(STATE, "maximum object count");
+				    YYERROR;
+				  }
+				}
+#line 1335 "IOCFUnserialize.yacc"
     break;
 
-  case 18:
-#line 187 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(1) - (2)]);
-				  (yyval)->key = (CFStringRef)(yyval)->object;
-				  (yyval)->object = (yyvsp[(2) - (2)])->object;
-				  (yyval)->next = NULL; 
-				  (yyvsp[(2) - (2)])->object = 0;
-				  freeObject(STATE, (yyvsp[(2) - (2)]));
-				;}
+  case 9: /* object: data  */
+#line 197 "IOCFUnserialize.yacc"
+                                { yyval = buildData(STATE, yyvsp[0]);
+
+				  if (!yyval->object) {
+				    yyerror(STATE, "buildData");
+				    YYERROR;
+				  }
+				  STATE->parsedObjectCount++;
+				  if (STATE->parsedObjectCount > MAX_OBJECTS) {
+				    yyerror(STATE, "maximum object count");
+				    YYERROR;
+				  }
+				}
+#line 1352 "IOCFUnserialize.yacc"
     break;
 
-  case 19:
-#line 196 "IOCFUnserialize.yacc"
-    { (yyval) = buildString(STATE, (yyvsp[(1) - (1)])); ;}
+  case 10: /* object: number  */
+#line 209 "IOCFUnserialize.yacc"
+                                { yyval = buildNumber(STATE, yyvsp[0]);
+
+				  if (!yyval->object) {
+				    yyerror(STATE, "buildNumber");
+				    YYERROR;
+				  }
+				  STATE->parsedObjectCount++;
+				  if (STATE->parsedObjectCount > MAX_OBJECTS) {
+				    yyerror(STATE, "maximum object count");
+				    YYERROR;
+				  }
+				}
+#line 1369 "IOCFUnserialize.yacc"
     break;
 
-  case 20:
-#line 201 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(1) - (2)]);
-				  (yyval)->elements = NULL;
-				;}
+  case 11: /* object: boolean  */
+#line 221 "IOCFUnserialize.yacc"
+                                { yyval = buildBoolean(STATE, yyvsp[0]);
+
+				  if (!yyval->object) {
+				    yyerror(STATE, "buildBoolean");
+				    YYERROR;
+				  }
+				  STATE->parsedObjectCount++;
+				  if (STATE->parsedObjectCount > MAX_OBJECTS) {
+				    yyerror(STATE, "maximum object count");
+				    YYERROR;
+				  }
+				}
+#line 1386 "IOCFUnserialize.yacc"
     break;
 
-  case 21:
-#line 204 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(1) - (3)]);
-				  (yyval)->elements = (yyvsp[(2) - (3)]);
-				;}
+  case 12: /* object: idref  */
+#line 233 "IOCFUnserialize.yacc"
+                                { yyval = retrieveObject(STATE, yyvsp[0]->idref);
+				  if (yyval) {
+				    STATE->retrievedObjectCount++;
+				    CFRetain(yyval->object);
+				    if (STATE->retrievedObjectCount > MAX_REFED_OBJECTS) {
+				      yyerror(STATE, "maximum object reference count");
+				      YYERROR;
+				    }
+				  } else {
+				    yyerror(STATE, "forward reference detected");
+				    YYERROR;
+				  }
+				  freeObject(STATE, yyvsp[0]);
+
+				  STATE->parsedObjectCount++;
+				  if (STATE->parsedObjectCount > MAX_OBJECTS) {
+				    yyerror(STATE, "maximum object count");
+				    YYERROR;
+				  }
+				}
+#line 1411 "IOCFUnserialize.yacc"
     break;
 
-  case 23:
-#line 210 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(1) - (2)]);
-				  (yyval)->elements = NULL;
-				;}
+  case 13: /* dict: '{' '}'  */
+#line 257 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[-1];
+				  yyval->elements = NULL;
+				}
+#line 1419 "IOCFUnserialize.yacc"
     break;
 
-  case 24:
-#line 213 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(1) - (3)]);
-				  (yyval)->elements = (yyvsp[(2) - (3)]);
-				;}
+  case 14: /* dict: '{' pairs '}'  */
+#line 260 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[-2];
+				  yyval->elements = yyvsp[-1];
+				}
+#line 1427 "IOCFUnserialize.yacc"
     break;
 
-  case 26:
-#line 219 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(1) - (1)]); 
-				  (yyval)->next = NULL; 
-				;}
+  case 17: /* pairs: pairs pair  */
+#line 267 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[0];
+				  yyval->next = yyvsp[-1];
+				  // a repeated key replaces the earlier one
+				}
+#line 1436 "IOCFUnserialize.yacc"
     break;
 
-  case 27:
-#line 222 "IOCFUnserialize.yacc"
-    { (yyval) = (yyvsp[(2) - (2)]);
-				  (yyval)->next = (yyvsp[(1) - (2)]);
-				;}
+  case 18: /* pair: key object  */
+#line 273 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[-1];
+				  yyval->key = (CFStringRef)yyval->object;
+				  yyval->object = yyvsp[0]->object;
+				  yyval->next = NULL;
+				  yyvsp[0]->object = 0;
+				  freeObject(STATE, yyvsp[0]);
+				}
+#line 1448 "IOCFUnserialize.yacc"
+    break;
+
+  case 19: /* key: KEY  */
+#line 282 "IOCFUnserialize.yacc"
+                                { yyval = buildSymbol(STATE, yyvsp[0]);
+
+//				  STATE->parsedObjectCount++;
+//				  if (STATE->parsedObjectCount > MAX_OBJECTS) {
+//				    yyerror(STATE, "maximum object count");
+//				    YYERROR;
+//				  }
+				}
+#line 1461 "IOCFUnserialize.yacc"
+    break;
+
+  case 20: /* array: '(' ')'  */
+#line 294 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[-1];
+				  yyval->elements = NULL;
+				}
+#line 1469 "IOCFUnserialize.yacc"
+    break;
+
+  case 21: /* array: '(' elements ')'  */
+#line 297 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[-2];
+				  yyval->elements = yyvsp[-1];
+				}
+#line 1477 "IOCFUnserialize.yacc"
+    break;
+
+  case 23: /* set: '[' ']'  */
+#line 303 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[-1];
+				  yyval->elements = NULL;
+				}
+#line 1485 "IOCFUnserialize.yacc"
+    break;
+
+  case 24: /* set: '[' elements ']'  */
+#line 306 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[-2];
+				  yyval->elements = yyvsp[-1];
+				}
+#line 1493 "IOCFUnserialize.yacc"
+    break;
+
+  case 26: /* elements: object  */
+#line 312 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[0];
+				  yyval->next = NULL;
+				}
+#line 1501 "IOCFUnserialize.yacc"
+    break;
+
+  case 27: /* elements: elements object  */
+#line 315 "IOCFUnserialize.yacc"
+                                { yyval = yyvsp[0];
+				  yyval->next = yyvsp[-1];
+				}
+#line 1509 "IOCFUnserialize.yacc"
     break;
 
 
-/* Line 1267 of yacc.c.  */
-#line 1595 "IOCFUnserialize.temp"
+#line 1513 "IOCFUnserialize.yacc"
+
       default: break;
     }
-  YY_SYMBOL_PRINT ("-> $$ =", yyr1[yyn], &yyval, &yyloc);
+  /* User semantic actions sometimes alter yychar, and that requires
+     that yytoken be updated with the new translation.  We take the
+     approach of translating immediately before every use of yytoken.
+     One alternative is translating here after every semantic action,
+     but that translation would be missed if the semantic action invokes
+     YYABORT, YYACCEPT, or YYERROR immediately after altering yychar or
+     if it invokes YYBACKUP.  In the case of YYABORT or YYACCEPT, an
+     incorrect destructor might then be invoked immediately.  In the
+     case of YYERROR or YYBACKUP, subsequent parser actions might lead
+     to an incorrect destructor call or verbose syntax error message
+     before the lookahead is translated.  */
+  YY_SYMBOL_PRINT ("-> $$ =", YY_CAST (yysymbol_kind_t, yyr1[yyn]), &yyval, &yyloc);
 
   YYPOPSTACK (yylen);
   yylen = 0;
-  YY_STACK_PRINT (yyss, yyssp);
 
   *++yyvsp = yyval;
 
-
-  /* Now `shift' the result of the reduction.  Determine what state
+  /* Now 'shift' the result of the reduction.  Determine what state
      that goes to, based on the state we popped back to and the rule
      number reduced by.  */
-
-  yyn = yyr1[yyn];
-
-  yystate = yypgoto[yyn - YYNTOKENS] + *yyssp;
-  if (0 <= yystate && yystate <= YYLAST && yycheck[yystate] == *yyssp)
-    yystate = yytable[yystate];
-  else
-    yystate = yydefgoto[yyn - YYNTOKENS];
+  {
+    const int yylhs = yyr1[yyn] - YYNTOKENS;
+    const int yyi = yypgoto[yylhs] + *yyssp;
+    yystate = (0 <= yyi && yyi <= YYLAST && yycheck[yyi] == *yyssp
+               ? yytable[yyi]
+               : yydefgoto[yylhs]);
+  }
 
   goto yynewstate;
 
 
-/*------------------------------------.
-| yyerrlab -- here on detecting error |
-`------------------------------------*/
+/*--------------------------------------.
+| yyerrlab -- here on detecting error.  |
+`--------------------------------------*/
 yyerrlab:
+  /* Make sure we have latest lookahead translation.  See comments at
+     user semantic actions for why this is necessary.  */
+  yytoken = yychar == YYEMPTY ? YYSYMBOL_YYEMPTY : YYTRANSLATE (yychar);
   /* If not already recovering from an error, report this error.  */
   if (!yyerrstatus)
     {
       ++yynerrs;
-#if ! YYERROR_VERBOSE
-      yyerror (YY_("syntax error"));
-#else
-      {
-	YYSIZE_T yysize = yysyntax_error (0, yystate, yychar);
-	if (yymsg_alloc < yysize && yymsg_alloc < YYSTACK_ALLOC_MAXIMUM)
-	  {
-	    YYSIZE_T yyalloc = 2 * yysize;
-	    if (! (yysize <= yyalloc && yyalloc <= YYSTACK_ALLOC_MAXIMUM))
-	      yyalloc = YYSTACK_ALLOC_MAXIMUM;
-	    if (yymsg != yymsgbuf)
-	      YYSTACK_FREE (yymsg);
-	    yymsg = (char *) YYSTACK_ALLOC (yyalloc);
-	    if (yymsg)
-	      yymsg_alloc = yyalloc;
-	    else
-	      {
-		yymsg = yymsgbuf;
-		yymsg_alloc = sizeof yymsgbuf;
-	      }
-	  }
-
-	if (0 < yysize && yysize <= yymsg_alloc)
-	  {
-	    (void) yysyntax_error (yymsg, yystate, yychar);
-	    yyerror (yymsg);
-	  }
-	else
-	  {
-	    yyerror (YY_("syntax error"));
-	    if (yysize != 0)
-	      goto yyexhaustedlab;
-	  }
-      }
-#endif
+      yyerror (state, YY_("syntax error"));
     }
-
-
 
   if (yyerrstatus == 3)
     {
-      /* If just tried and failed to reuse look-ahead token after an
-	 error, discard it.  */
+      /* If just tried and failed to reuse lookahead token after an
+         error, discard it.  */
 
       if (yychar <= YYEOF)
-	{
-	  /* Return failure if at end of input.  */
-	  if (yychar == YYEOF)
-	    YYABORT;
-	}
+        {
+          /* Return failure if at end of input.  */
+          if (yychar == YYEOF)
+            YYABORT;
+        }
       else
-	{
-	  yydestruct ("Error: discarding",
-		      yytoken, &yylval);
-	  yychar = YYEMPTY;
-	}
+        {
+          yydestruct ("Error: discarding",
+                      yytoken, &yylval, state);
+          yychar = YYEMPTY;
+        }
     }
 
-  /* Else will try to reuse look-ahead token after shifting the error
+  /* Else will try to reuse lookahead token after shifting the error
      token.  */
   goto yyerrlab1;
 
@@ -1744,14 +1637,13 @@ yyerrlab:
 | yyerrorlab -- error raised explicitly by YYERROR.  |
 `---------------------------------------------------*/
 yyerrorlab:
+  /* Pacify compilers when the user code never invokes YYERROR and the
+     label yyerrorlab therefore never appears in user code.  */
+  if (0)
+    YYERROR;
+  ++yynerrs;
 
-  /* Pacify compilers like GCC when the user code never invokes
-     YYERROR and the label yyerrorlab therefore never appears in user
-     code.  */
-  if (/*CONSTCOND*/ 0)
-     goto yyerrorlab;
-
-  /* Do not reclaim the symbols of the rule which action triggered
+  /* Do not reclaim the symbols of the rule whose action triggered
      this YYERROR.  */
   YYPOPSTACK (yylen);
   yylen = 0;
@@ -1764,42 +1656,42 @@ yyerrorlab:
 | yyerrlab1 -- common code for both syntax error and YYERROR.  |
 `-------------------------------------------------------------*/
 yyerrlab1:
-  yyerrstatus = 3;	/* Each real token shifted decrements this.  */
+  yyerrstatus = 3;      /* Each real token shifted decrements this.  */
 
+  /* Pop stack until we find a state that shifts the error token.  */
   for (;;)
     {
       yyn = yypact[yystate];
-      if (yyn != YYPACT_NINF)
-	{
-	  yyn += YYTERROR;
-	  if (0 <= yyn && yyn <= YYLAST && yycheck[yyn] == YYTERROR)
-	    {
-	      yyn = yytable[yyn];
-	      if (0 < yyn)
-		break;
-	    }
-	}
+      if (!yypact_value_is_default (yyn))
+        {
+          yyn += YYSYMBOL_YYerror;
+          if (0 <= yyn && yyn <= YYLAST && yycheck[yyn] == YYSYMBOL_YYerror)
+            {
+              yyn = yytable[yyn];
+              if (0 < yyn)
+                break;
+            }
+        }
 
       /* Pop the current state because it cannot handle the error token.  */
       if (yyssp == yyss)
-	YYABORT;
+        YYABORT;
 
 
       yydestruct ("Error: popping",
-		  yystos[yystate], yyvsp);
+                  YY_ACCESSING_SYMBOL (yystate), yyvsp, state);
       YYPOPSTACK (1);
       yystate = *yyssp;
       YY_STACK_PRINT (yyss, yyssp);
     }
 
-  if (yyn == YYFINAL)
-    YYACCEPT;
-
+  YY_IGNORE_MAYBE_UNINITIALIZED_BEGIN
   *++yyvsp = yylval;
+  YY_IGNORE_MAYBE_UNINITIALIZED_END
 
 
   /* Shift the error token.  */
-  YY_SYMBOL_PRINT ("Shifting", yystos[yyn], yyvsp, yylsp);
+  YY_SYMBOL_PRINT ("Shifting", YY_ACCESSING_SYMBOL (yyn), yyvsp, yylsp);
 
   yystate = yyn;
   goto yynewstate;
@@ -1810,92 +1702,99 @@ yyerrlab1:
 `-------------------------------------*/
 yyacceptlab:
   yyresult = 0;
-  goto yyreturn;
+  goto yyreturnlab;
+
 
 /*-----------------------------------.
 | yyabortlab -- YYABORT comes here.  |
 `-----------------------------------*/
 yyabortlab:
   yyresult = 1;
-  goto yyreturn;
+  goto yyreturnlab;
 
-#ifndef yyoverflow
-/*-------------------------------------------------.
-| yyexhaustedlab -- memory exhaustion comes here.  |
-`-------------------------------------------------*/
+
+/*-----------------------------------------------------------.
+| yyexhaustedlab -- YYNOMEM (memory exhaustion) comes here.  |
+`-----------------------------------------------------------*/
 yyexhaustedlab:
-  yyerror (YY_("memory exhausted"));
+  yyerror (state, YY_("memory exhausted"));
   yyresult = 2;
-  /* Fall through.  */
-#endif
+  goto yyreturnlab;
 
-yyreturn:
-  if (yychar != YYEOF && yychar != YYEMPTY)
-     yydestruct ("Cleanup: discarding lookahead",
-		 yytoken, &yylval);
-  /* Do not reclaim the symbols of the rule which action triggered
+
+/*----------------------------------------------------------.
+| yyreturnlab -- parsing is finished, clean up and return.  |
+`----------------------------------------------------------*/
+yyreturnlab:
+  if (yychar != YYEMPTY)
+    {
+      /* Make sure we have latest lookahead translation.  See comments at
+         user semantic actions for why this is necessary.  */
+      yytoken = YYTRANSLATE (yychar);
+      yydestruct ("Cleanup: discarding lookahead",
+                  yytoken, &yylval, state);
+    }
+  /* Do not reclaim the symbols of the rule whose action triggered
      this YYABORT or YYACCEPT.  */
   YYPOPSTACK (yylen);
   YY_STACK_PRINT (yyss, yyssp);
   while (yyssp != yyss)
     {
       yydestruct ("Cleanup: popping",
-		  yystos[*yyssp], yyvsp);
+                  YY_ACCESSING_SYMBOL (+*yyssp), yyvsp, state);
       YYPOPSTACK (1);
     }
 #ifndef yyoverflow
   if (yyss != yyssa)
     YYSTACK_FREE (yyss);
 #endif
-#if YYERROR_VERBOSE
-  if (yymsg != yymsgbuf)
-    YYSTACK_FREE (yymsg);
-#endif
-  /* Make sure YYID is used.  */
-  return YYID (yyresult);
+
+  return yyresult;
 }
 
+#line 337 "IOCFUnserialize.yacc"
 
-#line 244 "IOCFUnserialize.yacc"
 
-
-int
-IOCFUnserializeerror(parser_state_t * state, const char *s)  /* Called by yyparse on errors */
+static int
+IOCFUnserializeerror(void *s_, const char *s)  /* Called by yyparse on errors */
 {
-    if (state->errorString) {
-	*(state->errorString) = CFStringCreateWithFormat(state->allocator, NULL, 
-							 CFSTR("IOCFUnserialize: %s near line %d"), 
-							 s, state->lineNumber);
-    }
+	parser_state_t *state = (parser_state_t *)s_;
 
-    return 0;
+	if (state->errorString) {
+		char tempString[128];
+		snprintf(tempString, 128, "IOCFUnserialize: %s near line %d", s, state->lineNumber);
+		*(state->errorString) = CFStringCreateWithCString(state->allocator,
+		    tempString, kCFStringEncodingUTF8);
+	}
+
+	return 0;
 }
 
-#define TAG_MAX_LENGTH		32
-#define TAG_MAX_ATTRIBUTES	32
-#define TAG_BAD			0
-#define TAG_START		1
-#define TAG_END			2
-#define TAG_EMPTY		3
-#define TAG_IGNORE		4
+#define TAG_MAX_LENGTH          32
+#define TAG_MAX_ATTRIBUTES      32
+#define TAG_BAD                 0
+#define TAG_START               1
+#define TAG_END                 2
+#define TAG_EMPTY               3
+#define TAG_IGNORE              4
 
-#define currentChar()	(state->parseBuffer[state->parseBufferIndex])
-#define nextChar()	(state->parseBuffer[++state->parseBufferIndex])
-#define prevChar()	(state->parseBuffer[state->parseBufferIndex - 1])
+#define currentChar()   (state->parseBuffer[state->parseBufferIndex])
+#define nextChar()      (state->parseBuffer[++state->parseBufferIndex])
+#define prevChar()      (state->parseBuffer[state->parseBufferIndex - 1])
 
-#define isSpace(c)	((c) == ' ' || (c) == '\t')
-#define isAlpha(c)	(((c) >= 'A' && (c) <= 'Z') || ((c) >= 'a' && (c) <= 'z'))
-#define isDigit(c)	((c) >= '0' && (c) <= '9')
-#define isAlphaDigit(c)	((c) >= 'a' && (c) <= 'f')
-#define isHexDigit(c)	(isDigit(c) || isAlphaDigit(c))
-#define isAlphaNumeric(c) (isAlpha(c) || isDigit(c) || ((c) == '-')) 
+#define isSpace(c)      ((c) == ' ' || (c) == '\t')
+#define isAlpha(c)      (((c) >= 'A' && (c) <= 'Z') || ((c) >= 'a' && (c) <= 'z'))
+#define isDigit(c)      ((c) >= '0' && (c) <= '9')
+#define isAlphaDigit(c) ((c) >= 'a' && (c) <= 'f')
+#define isHexDigit(c)   (isDigit(c) || isAlphaDigit(c))
+#define isAlphaNumeric(c) (isAlpha(c) || isDigit(c) || ((c) == '-'))
 
 static int
 getTag(parser_state_t *state,
-       char tag[TAG_MAX_LENGTH],
-       int *attributeCount, 
-       char attributes[TAG_MAX_ATTRIBUTES][TAG_MAX_LENGTH],
-       char values[TAG_MAX_ATTRIBUTES][TAG_MAX_LENGTH] )
+    char tag[TAG_MAX_LENGTH],
+    int *attributeCount,
+    char attributes[TAG_MAX_ATTRIBUTES][TAG_MAX_LENGTH],
+    char values[TAG_MAX_ATTRIBUTES][TAG_MAX_LENGTH] )
 {
 	int length = 0;
 	int c = currentChar();
@@ -1903,114 +1802,151 @@ getTag(parser_state_t *state,
 
 	*attributeCount = 0;
 
-	if (c != '<') return TAG_BAD;
-        c = nextChar();		// skip '<'
+	if (c != '<') {
+		return TAG_BAD;
+	}
+	c = nextChar();         // skip '<'
 
 
 	// <!TAG   declarations     >
 	// <!--     comments      -->
-        if (c == '!') {
-	    c = nextChar();  
-	    bool isComment = (c == '-') && ((c = nextChar()) != 0) && (c == '-');
-	    if (!isComment && !isAlpha(c)) return TAG_BAD;   // <!1, <!-A, <!eos
-
-	    while (c && (c = nextChar()) != 0) {
-		if (c == '\n') state->lineNumber++;
-		if (isComment) {
-		    if (c != '-') continue;
-		    c = nextChar();
-		    if (c != '-') continue;
-		    c = nextChar();
+	if (c == '!') {
+		c = nextChar();
+		bool isComment = (c == '-') && ((c = nextChar()) != 0) && (c == '-');
+		if (!isComment && !isAlpha(c)) {
+			return TAG_BAD;                      // <!1, <!-A, <!eos
 		}
-		if (c == '>') {
-		    (void)nextChar();
-		    return TAG_IGNORE;
+		while (c && (c = nextChar()) != 0) {
+			if (c == '\n') {
+				state->lineNumber++;
+			}
+			if (isComment) {
+				if (c != '-') {
+					continue;
+				}
+				c = nextChar();
+				if (c != '-') {
+					continue;
+				}
+				c = nextChar();
+			}
+			if (c == '>') {
+				(void)nextChar();
+				return TAG_IGNORE;
+			}
+			if (isComment) {
+				break;
+			}
 		}
-		if (isComment) break;
-	    }
-	    return TAG_BAD;
-	}
-
-	else
-
+		return TAG_BAD;
+	} else
 	// <? Processing Instructions  ?>
-        if (c == '?') {
-                while ((c = nextChar()) != 0) {
-                        if (c == '\n') state->lineNumber++;
-		if (c != '?') continue;
+	if (c == '?') {
+		while ((c = nextChar()) != 0) {
+			if (c == '\n') {
+				state->lineNumber++;
+			}
+			if (c != '?') {
+				continue;
+			}
 			c = nextChar();
-                        if (c == '>') {
-                                (void)nextChar();
-		    return TAG_IGNORE;
-                        }
-                }
-	    return TAG_BAD;
-        }
-
-	else
-
-	// </ end tag >    
+			if (!c) {
+				return TAG_IGNORE;
+			}
+			if (c == '>') {
+				(void)nextChar();
+				return TAG_IGNORE;
+			}
+		}
+		return TAG_BAD;
+	} else
+	// </ end tag >
 	if (c == '/') {
-		c = nextChar();		// skip '/'
+		c = nextChar();         // skip '/'
 		tagType = TAG_END;
 	}
-        if (!isAlpha(c)) return TAG_BAD;
+	if (!isAlpha(c)) {
+		return TAG_BAD;
+	}
 
 	/* find end of tag while copying it */
 	while (isAlphaNumeric(c)) {
 		tag[length++] = c;
 		c = nextChar();
-		if (length >= (TAG_MAX_LENGTH - 1)) return TAG_BAD;
+		if (length >= (TAG_MAX_LENGTH - 1)) {
+			return TAG_BAD;
+		}
 	}
 
 	tag[length] = 0;
 
 //	printf("tag %s, type %d\n", tag, tagType);
-	
+
 	// look for attributes of the form attribute = "value" ...
 	while ((c != '>') && (c != '/')) {
-		while (isSpace(c)) c = nextChar();
+		while (isSpace(c)) {
+			c = nextChar();
+		}
 
 		length = 0;
 		while (isAlphaNumeric(c)) {
 			attributes[*attributeCount][length++] = c;
-			if (length >= (TAG_MAX_LENGTH - 1)) return TAG_BAD;
+			if (length >= (TAG_MAX_LENGTH - 1)) {
+				return TAG_BAD;
+			}
 			c = nextChar();
 		}
 		attributes[*attributeCount][length] = 0;
 
-		while (isSpace(c)) c = nextChar();
-		
-		if (c != '=') return TAG_BAD;
-		c = nextChar();
-		
-		while (isSpace(c)) c = nextChar();
+		while (isSpace(c)) {
+			c = nextChar();
+		}
 
-		if (c != '"') return TAG_BAD;
+		if (c != '=') {
+			return TAG_BAD;
+		}
+		c = nextChar();
+
+		while (isSpace(c)) {
+			c = nextChar();
+		}
+
+		if (c != '"') {
+			return TAG_BAD;
+		}
 		c = nextChar();
 		length = 0;
 		while (c != '"') {
 			values[*attributeCount][length++] = c;
-			if (length >= (TAG_MAX_LENGTH - 1)) return TAG_BAD;
+			if (length >= (TAG_MAX_LENGTH - 1)) {
+				return TAG_BAD;
+			}
 			c = nextChar();
+			if (!c) {
+				return TAG_BAD;
+			}
 		}
 		values[*attributeCount][length] = 0;
 
 		c = nextChar(); // skip closing quote
 
-//		printf("	attribute '%s' = '%s', nextchar = '%c'\n", 
+//		printf("	attribute '%s' = '%s', nextchar = '%c'\n",
 //		       attributes[*attributeCount], values[*attributeCount], c);
 
 		(*attributeCount)++;
-		if (*attributeCount >= TAG_MAX_ATTRIBUTES) return TAG_BAD;
+		if (*attributeCount >= TAG_MAX_ATTRIBUTES) {
+			return TAG_BAD;
+		}
 	}
 
 	if (c == '/') {
-		c = nextChar();		// skip '/'
+		c = nextChar();         // skip '/'
 		tagType = TAG_EMPTY;
 	}
-	if (c != '>') return TAG_BAD;
-	c = nextChar();		// skip '>'
+	if (c != '>') {
+		return TAG_BAD;
+	}
+	c = nextChar();         // skip '>'
 
 	return tagType;
 }
@@ -2026,20 +1962,24 @@ getString(parser_state_t *state)
 	/* find end of string */
 
 	while (c != 0) {
-		if (c == '\n') state->lineNumber++;
+		if (c == '\n') {
+			state->lineNumber++;
+		}
 		if (c == '<') {
 			break;
 		}
 		c = nextChar();
 	}
 
-	if (c != '<') return 0;
+	if (c != '<') {
+		return 0;
+	}
 
 	length = state->parseBufferIndex - start;
 
 	/* copy to null terminated buffer */
 	tempString = (char *)malloc(length + 1);
-	if (tempString == 0) {
+	if (tempString == NULL) {
 		printf("IOCFUnserialize: can't alloc temp memory\n");
 		goto error;
 	}
@@ -2053,30 +1993,48 @@ getString(parser_state_t *state)
 		if (c != '&') {
 			tempString[j++] = c;
 		} else {
-			if ((i+3) > length) goto error;
+			if ((i + 3) > length) {
+				goto error;
+			}
 			c = state->parseBuffer[start + i++];
 			if (c == 'l') {
-				if (state->parseBuffer[start + i++] != 't') goto error;
-				if (state->parseBuffer[start + i++] != ';') goto error;
+				if (state->parseBuffer[start + i++] != 't') {
+					goto error;
+				}
+				if (state->parseBuffer[start + i++] != ';') {
+					goto error;
+				}
 				tempString[j++] = '<';
 				continue;
-			}	
+			}
 			if (c == 'g') {
-				if (state->parseBuffer[start + i++] != 't') goto error;
-				if (state->parseBuffer[start + i++] != ';') goto error;
+				if (state->parseBuffer[start + i++] != 't') {
+					goto error;
+				}
+				if (state->parseBuffer[start + i++] != ';') {
+					goto error;
+				}
 				tempString[j++] = '>';
 				continue;
-			}	
-			if ((i+3) > length) goto error;
+			}
+			if ((i + 3) > length) {
+				goto error;
+			}
 			if (c == 'a') {
-				if (state->parseBuffer[start + i++] != 'm') goto error;
-				if (state->parseBuffer[start + i++] != 'p') goto error;
-				if (state->parseBuffer[start + i++] != ';') goto error;
+				if (state->parseBuffer[start + i++] != 'm') {
+					goto error;
+				}
+				if (state->parseBuffer[start + i++] != 'p') {
+					goto error;
+				}
+				if (state->parseBuffer[start + i++] != ';') {
+					goto error;
+				}
 				tempString[j++] = '&';
 				continue;
 			}
 			goto error;
-		}	
+		}
 	}
 	tempString[j] = 0;
 
@@ -2085,7 +2043,9 @@ getString(parser_state_t *state)
 	return tempString;
 
 error:
-	if (tempString) free(tempString);
+	if (tempString) {
+		free(tempString);
+	}
 	return 0;
 }
 
@@ -2109,7 +2069,7 @@ getNumber(parser_state_t *state)
 			negate = true;
 			c = nextChar();
 		}
-		while(isDigit(c)) {
+		while (isDigit(c)) {
 			n = (n * base + c - '0');
 			c = nextChar();
 		}
@@ -2117,7 +2077,7 @@ getNumber(parser_state_t *state)
 			n = (unsigned long long)((long long)n * (long long)-1);
 		}
 	} else {
-		while(isHexDigit(c)) {
+		while (isHexDigit(c)) {
 			if (isDigit(c)) {
 				n = (n * base + c - '0');
 			} else {
@@ -2133,22 +2093,22 @@ getNumber(parser_state_t *state)
 // taken from CFXMLParsing/CFPropertyList.c
 
 static const signed char __CFPLDataDecodeTable[128] = {
-    /* 000 */ -1, -1, -1, -1, -1, -1, -1, -1,
-    /* 010 */ -1, -1, -1, -1, -1, -1, -1, -1,
-    /* 020 */ -1, -1, -1, -1, -1, -1, -1, -1,
-    /* 030 */ -1, -1, -1, -1, -1, -1, -1, -1,
-    /* ' ' */ -1, -1, -1, -1, -1, -1, -1, -1,
-    /* '(' */ -1, -1, -1, 62, -1, -1, -1, 63,
-    /* '0' */ 52, 53, 54, 55, 56, 57, 58, 59,
-    /* '8' */ 60, 61, -1, -1, -1,  0, -1, -1,
-    /* '@' */ -1,  0,  1,  2,  3,  4,  5,  6,
-    /* 'H' */  7,  8,  9, 10, 11, 12, 13, 14,
-    /* 'P' */ 15, 16, 17, 18, 19, 20, 21, 22,
-    /* 'X' */ 23, 24, 25, -1, -1, -1, -1, -1,
-    /* '`' */ -1, 26, 27, 28, 29, 30, 31, 32,
-    /* 'h' */ 33, 34, 35, 36, 37, 38, 39, 40,
-    /* 'p' */ 41, 42, 43, 44, 45, 46, 47, 48,
-    /* 'x' */ 49, 50, 51, -1, -1, -1, -1, -1
+	/* 000 */ -1, -1, -1, -1, -1, -1, -1, -1,
+	/* 010 */ -1, -1, -1, -1, -1, -1, -1, -1,
+	/* 020 */ -1, -1, -1, -1, -1, -1, -1, -1,
+	/* 030 */ -1, -1, -1, -1, -1, -1, -1, -1,
+	/* ' ' */ -1, -1, -1, -1, -1, -1, -1, -1,
+	/* '(' */ -1, -1, -1, 62, -1, -1, -1, 63,
+	/* '0' */ 52, 53, 54, 55, 56, 57, 58, 59,
+	/* '8' */ 60, 61, -1, -1, -1, 0, -1, -1,
+	/* '@' */ -1, 0, 1, 2, 3, 4, 5, 6,
+	/* 'H' */ 7, 8, 9, 10, 11, 12, 13, 14,
+	/* 'P' */ 15, 16, 17, 18, 19, 20, 21, 22,
+	/* 'X' */ 23, 24, 25, -1, -1, -1, -1, -1,
+	/* '`' */ -1, 26, 27, 28, 29, 30, 31, 32,
+	/* 'h' */ 33, 34, 35, 36, 37, 38, 39, 40,
+	/* 'p' */ 41, 42, 43, 44, 45, 46, 47, 48,
+	/* 'x' */ 49, 50, 51, -1, -1, -1, -1, -1
 };
 
 #define DATA_ALLOC_SIZE 4096
@@ -2156,47 +2116,56 @@ static const signed char __CFPLDataDecodeTable[128] = {
 static void *
 getCFEncodedData(parser_state_t *state, unsigned int *size)
 {
-    int numeq = 0, acc = 0, cntr = 0;
-    int tmpbufpos = 0, tmpbuflen = 0;
-    unsigned char *tmpbuf = (unsigned char *)malloc(DATA_ALLOC_SIZE);
+	int numeq = 0, cntr = 0;
+	unsigned int acc = 0;
+	int tmpbufpos = 0, tmpbuflen = 0;
+	unsigned char *tmpbuf = (unsigned char *)malloc(DATA_ALLOC_SIZE);
 
-    int c = currentChar();
-    *size = 0;
-	
-    while (c != '<') {
-        c &= 0x7f;
-	if (c == 0) {
+	int c = currentChar();
+	*size = 0;
+
+	while (c != '<') {
+		c &= 0x7f;
+		if (c == 0) {
+			free(tmpbuf);
+			return 0;
+		}
+		if (c == '=') {
+			numeq++;
+		} else {
+			numeq = 0;
+		}
+		if (c == '\n') {
+			state->lineNumber++;
+		}
+		if (__CFPLDataDecodeTable[c] < 0) {
+			c = nextChar();
+			continue;
+		}
+		cntr++;
+		acc <<= 6;
+		acc += __CFPLDataDecodeTable[c];
+		if (0 == (cntr & 0x3)) {
+			if (tmpbuflen <= tmpbufpos + 2) {
+				tmpbuflen += DATA_ALLOC_SIZE;
+				tmpbuf = (unsigned char *)realloc(tmpbuf, tmpbuflen);
+			}
+			tmpbuf[tmpbufpos++] = (acc >> 16) & 0xff;
+			if (numeq < 2) {
+				tmpbuf[tmpbufpos++] = (acc >> 8) & 0xff;
+			}
+			if (numeq < 1) {
+				tmpbuf[tmpbufpos++] = acc & 0xff;
+			}
+		}
+		c = nextChar();
+	}
+	*size = tmpbufpos;
+	if (*size == 0) {
 		free(tmpbuf);
 		return 0;
 	}
-	if (c == '=') numeq++; else numeq = 0;
-	if (c == '\n') state->lineNumber++;
-        if (__CFPLDataDecodeTable[c] < 0) {
-	    c = nextChar();
-            continue;
-	}
-        cntr++;
-        acc <<= 6;
-        acc += __CFPLDataDecodeTable[c];
-        if (0 == (cntr & 0x3)) {
-            if (tmpbuflen <= tmpbufpos + 2) {
-                tmpbuflen += DATA_ALLOC_SIZE;
-		tmpbuf = (unsigned char *)realloc(tmpbuf, tmpbuflen);
-            }
-            tmpbuf[tmpbufpos++] = (acc >> 16) & 0xff;
-            if (numeq < 2)
-                tmpbuf[tmpbufpos++] = (acc >> 8) & 0xff;
-            if (numeq < 1)
-                tmpbuf[tmpbufpos++] = acc & 0xff;
-        }
-	c = nextChar();
-    }
-    *size = tmpbufpos;
-    if (*size == 0) {
-	free(tmpbuf);
-	return 0;
-    }
-    return tmpbuf;
+	return tmpbuf;
 }
 
 static int
@@ -2210,11 +2179,15 @@ yylex(YYSTYPE *lvalp, parser_state_t *state)
 	char values[TAG_MAX_ATTRIBUTES][TAG_MAX_LENGTH];
 	object_t *object;
 
- top:
+top:
 	c = currentChar();
 
 	/* skip white space  */
-	if (isSpace(c)) while ((c = nextChar()) != 0 && isSpace(c)) {};
+	if (isSpace(c)) {
+		while ((c = nextChar()) != 0 && isSpace(c)) {
+		}
+	}
+	;
 
 	/* keep track of line number, don't return \n's */
 	if (c == '\n') {
@@ -2224,33 +2197,41 @@ yylex(YYSTYPE *lvalp, parser_state_t *state)
 	}
 
 	// end of the buffer?
-	if (!c)	return 0;
+	if (!c) {
+		return 0;
+	}
 
 	tagType = getTag(STATE, tag, &attributeCount, attributes, values);
-	if (tagType == TAG_BAD) return SYNTAX_ERROR;
-	if (tagType == TAG_IGNORE) goto top;
+	if (tagType == TAG_BAD) {
+		return SYNTAX_ERROR;
+	}
+	if (tagType == TAG_IGNORE) {
+		goto top;
+	}
 
 	// handle allocation and check for "ID" and "IDREF" tags up front
 	*lvalp = object = newObject(STATE);
 	object->idref = -1;
-	for (i=0; i < attributeCount; i++) {
-	    if (attributes[i][0] == 'I' && attributes[i][1] == 'D') {
-		// check for idref's, note: we ignore the tag, for
-		// this to work correctly, all idrefs must be unique
-		// across the whole serialization
-		if (attributes[i][2] == 'R' && attributes[i][3] == 'E' &&
-		    attributes[i][4] == 'F' && !attributes[i][5]) {
-		    if (tagType != TAG_EMPTY) return SYNTAX_ERROR;
-		    object->idref = strtol(values[i], NULL, 0);
-		    return IDREF;
+	for (i = 0; i < attributeCount; i++) {
+		if (attributes[i][0] == 'I' && attributes[i][1] == 'D') {
+			// check for idref's, note: we ignore the tag, for
+			// this to work correctly, all idrefs must be unique
+			// across the whole serialization
+			if (attributes[i][2] == 'R' && attributes[i][3] == 'E' &&
+			    attributes[i][4] == 'F' && !attributes[i][5]) {
+				if (tagType != TAG_EMPTY) {
+					return SYNTAX_ERROR;
+				}
+				object->idref = strtol(values[i], NULL, 0);
+				return IDREF;
+			}
+			// check for id's
+			if (!attributes[i][2]) {
+				object->idref = strtol(values[i], NULL, 0);
+			} else {
+				return SYNTAX_ERROR;
+			}
 		}
-		// check for id's
-		if (!attributes[i][2]) {
-		    object->idref = strtol(values[i], NULL, 0);
-		} else {
-		    return SYNTAX_ERROR;
-		}
-	    }
 	}
 
 	switch (*tag) {
@@ -2278,6 +2259,8 @@ yylex(YYSTYPE *lvalp, parser_state_t *state)
 				object->size = 0;
 				return DATA;
 			}
+
+			// the CF (base64) encoding is the only one read
 			object->data = getCFEncodedData(STATE, &size);
 			object->size = size;
 			if ((getTag(STATE, tag, &attributeCount, attributes, values) != TAG_END) || strcmp(tag, "data")) {
@@ -2296,8 +2279,8 @@ yylex(YYSTYPE *lvalp, parser_state_t *state)
 		break;
 	case 'i':
 		if (!strcmp(tag, "integer")) {
-			object->size = 64;	// default
-			for (i=0; i < attributeCount; i++) {
+			object->size = 64;      // default
+			for (i = 0; i < attributeCount; i++) {
 				if (!strcmp(attributes[i], "size")) {
 					object->size = strtoul(values[i], NULL, 0);
 				}
@@ -2315,13 +2298,15 @@ yylex(YYSTYPE *lvalp, parser_state_t *state)
 		break;
 	case 'k':
 		if (!strcmp(tag, "key")) {
-			if (tagType == TAG_EMPTY) return SYNTAX_ERROR;
+			if (tagType == TAG_EMPTY) {
+				return SYNTAX_ERROR;
+			}
 			object->string = getString(STATE);
 			if (!object->string) {
 				return SYNTAX_ERROR;
 			}
 			if ((getTag(STATE, tag, &attributeCount, attributes, values) != TAG_END)
-			   || strcmp(tag, "key")) {
+			    || strcmp(tag, "key")) {
 				return SYNTAX_ERROR;
 			}
 			return KEY;
@@ -2336,8 +2321,8 @@ yylex(YYSTYPE *lvalp, parser_state_t *state)
 	case 's':
 		if (!strcmp(tag, "string")) {
 			if (tagType == TAG_EMPTY) {
-			    	object->string = (char *)malloc(1);
-			    	object->string[0] = 0;
+				object->string = (char *)malloc(1);
+				object->string[0] = 0;
 				return STRING;
 			}
 			object->string = getString(STATE);
@@ -2345,7 +2330,7 @@ yylex(YYSTYPE *lvalp, parser_state_t *state)
 				return SYNTAX_ERROR;
 			}
 			if ((getTag(STATE, tag, &attributeCount, attributes, values) != TAG_END)
-			   || strcmp(tag, "string")) {
+			    || strcmp(tag, "string")) {
 				return SYNTAX_ERROR;
 			}
 			return STRING;
@@ -2400,7 +2385,7 @@ newObject(parser_state_t *state)
 		o->free = state->objects;
 		state->objects = o;
 	}
-	
+
 	return o;
 }
 
@@ -2408,7 +2393,7 @@ void
 freeObject(parser_state_t * state, object_t *o)
 {
 	o->next = state->freeObjects;
-	state->freeObjects = o;	
+	state->freeObjects = o;
 }
 
 void
@@ -2446,24 +2431,40 @@ cleanupObjects(parser_state_t *state)
 // !@$&)(^Q$&*^!$(*!@$_(^%_(*Q#$(_*&!$_(*&!$_(*&!#$(*!@&^!@#%!_!#
 // !@$&)(^Q$&*^!$(*!@$_(^%_(*Q#$(_*&!$_(*&!$_(*&!#$(*!@&^!@#%!_!#
 
-static void 
-rememberObject(parser_state_t *state, intptr_t tag, CFTypeRef o)
+static void
+rememberObject(parser_state_t *state, int tag, CFTypeRef o)
 {
-//	printf("remember idref %d\n", tag);
+	char key[16];
+	CFStringRef keyString;
 
-	CFDictionarySetValue(state->tags, (void *) tag,  o);
+	snprintf(key, 16, "%u", tag);
+
+//	printf("remember key %s\n", key);
+
+	keyString = CFStringCreateWithCString(kCFAllocatorDefault, key,
+	    kCFStringEncodingUTF8);
+	CFDictionarySetValue(state->tags, keyString, o);
+	CFRelease(keyString);
 }
 
 static object_t *
-retrieveObject(parser_state_t *state, intptr_t tag)
+retrieveObject(parser_state_t *state, int tag)
 {
 	CFTypeRef ref;
+	CFStringRef keyString;
 	object_t *o;
+	char key[16];
+	snprintf(key, 16, "%u", tag);
 
-//	printf("retrieve idref '%d'\n", tag);
+//	printf("retrieve key '%s'\n", key);
 
-	ref = (CFTypeRef) CFDictionaryGetValue(state->tags, (void *) tag);
-	if (!ref) return 0;
+	keyString = CFStringCreateWithCString(kCFAllocatorDefault, key,
+	    kCFStringEncodingUTF8);
+	ref = CFDictionaryGetValue(state->tags, keyString);
+	CFRelease(keyString);
+	if (!ref) {
+		return 0;
+	}
 
 	o = newObject(state);
 	o->object = ref;
@@ -2493,17 +2494,17 @@ buildDictionary(parser_state_t *state, object_t * header)
 		header->elements = t;
 	}
 
-        dict = CFDictionaryCreateMutable(state->allocator, count,
-					&kCFTypeDictionaryKeyCallBacks,
-					&kCFTypeDictionaryValueCallBacks);
-	if (header->idref >= 0) rememberObject(state, header->idref, dict);
+	dict = CFDictionaryCreateMutable(state->allocator, count,
+	    &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+	if (header->idref >= 0) {
+		rememberObject(state, header->idref, dict);
+	}
 
 	o = header->elements;
 	while (o) {
 		CFDictionarySetValue(dict, o->key, o->object);
-
-		CFRelease(o->key); 
-		CFRelease(o->object); 
+		CFRelease(o->key);
+		CFRelease(o->object);
 		o->key = 0;
 		o->object = 0;
 
@@ -2535,13 +2536,15 @@ buildArray(parser_state_t *state, object_t * header)
 		header->elements = t;
 	}
 
-	array = CFArrayCreateMutable(state->allocator, count, &kCFTypeArrayCallBacks);
-	if (header->idref >= 0) rememberObject(state, header->idref, array);
+	array = CFArrayCreateMutable(state->allocator, count,
+	    &kCFTypeArrayCallBacks);
+	if (header->idref >= 0) {
+		rememberObject(state, header->idref, array);
+	}
 
 	o = header->elements;
 	while (o) {
 		CFArrayAppendValue(array, o->object);
-
 		CFRelease(o->object);
 		o->object = 0;
 
@@ -2557,37 +2560,23 @@ buildArray(parser_state_t *state, object_t * header)
 object_t *
 buildSet(parser_state_t *state, object_t *header)
 {
-	object_t *o, *t;
-	int count = 0;
-	CFMutableSetRef set;
+	object_t *o = buildArray(state, header);
 
-	// get count and reverse order
-	o = header->elements;
-	header->elements = 0;
-	while (o) {
-		count++;
-		t = o;
-		o = o->next;
+	CFArrayRef array = (CFArrayRef)o->object;
+	CFIndex count = CFArrayGetCount(array);
+	CFMutableSetRef set = CFSetCreateMutable(state->allocator, count,
+	    &kCFTypeSetCallBacks);
 
-		t->next = header->elements;
-		header->elements = t;
+	for (CFIndex i = 0; i < count; i++) {
+		CFSetAddValue(set, CFArrayGetValueAtIndex(array, i));
 	}
 
-	set = CFSetCreateMutable(state->allocator, count, &kCFTypeSetCallBacks);
-	if (header->idref >= 0) rememberObject(state, header->idref, set);
-
-	o = header->elements;
-	while (o) {
-		CFSetAddValue(set, o->object);
-
-		CFRelease(o->object);
-		o->object = 0;
-
-		t = o;
-		o = o->next;
-		freeObject(state, t);
+	// write over the reference created in buildArray
+	if (header->idref >= 0) {
+		rememberObject(state, header->idref, set);
 	}
-	o = header;
+
+	CFRelease(array);
 	o->object = set;
 	return o;
 };
@@ -2598,14 +2587,15 @@ buildString(parser_state_t *state, object_t *o)
 	CFStringRef string;
 
 	string = CFStringCreateWithCString(state->allocator, o->string,
-					   kCFStringEncodingUTF8);
-	if (!string) {
-	    syslog(LOG_ERR, "FIXME: IOUnserialize has detected a string that is not valid UTF-8, \"%s\".", o->string);
-	    string = CFStringCreateWithCString(state->allocator, o->string,
-					   kCFStringEncodingMacRoman);
+	    kCFStringEncodingUTF8);
+	if (string == NULL) {
+		// not UTF-8: read it as Mac Roman, which takes any byte
+		string = CFStringCreateWithCString(state->allocator, o->string,
+		    kCFStringEncodingMacRoman);
 	}
-	    
-	if (o->idref >= 0) rememberObject(state, o->idref, string);
+	if (o->idref >= 0) {
+		rememberObject(state, o->idref, string);
+	}
 
 	free(o->string);
 	o->string = 0;
@@ -2615,14 +2605,27 @@ buildString(parser_state_t *state, object_t *o)
 };
 
 object_t *
+buildSymbol(parser_state_t *state, object_t *o)
+{
+	return buildString(state, o);
+};
+
+object_t *
 buildData(parser_state_t *state, object_t *o)
 {
-	CFDataRef data;
+	CFMutableDataRef data;
 
-	data = CFDataCreate(state->allocator, (const UInt8 *) o->data, o->size);
-	if (o->idref >= 0) rememberObject(state, o->idref, data);
+	data = CFDataCreateMutable(state->allocator, 0);
+	if (o->size) {
+		CFDataAppendBytes(data, (const UInt8 *)o->data, o->size);
+	}
+	if (o->idref >= 0) {
+		rememberObject(state, o->idref, data);
+	}
 
-	if (o->size) free(o->data);
+	if (o->size) {
+		free(o->data);
+	}
 	o->data = 0;
 	o->object = data;
 	return o;
@@ -2631,64 +2634,67 @@ buildData(parser_state_t *state, object_t *o)
 object_t *
 buildNumber(parser_state_t *state, object_t *o)
 {
-	CFNumberRef 	number;
-	CFNumberType 	numType;
-	const UInt8 *	bytes;
+	CFNumberRef number;
+	CFNumberType numType;
+	const UInt8 *bytes;
 
-	bytes = (const UInt8 *) &o->number;
+	bytes = (const UInt8 *)&o->number;
 	if (o->size <= 32) {
 		numType = kCFNumberSInt32Type;
-#if __BIG_ENDIAN__
-		bytes += 4;
-#endif
 	} else {
 		numType = kCFNumberSInt64Type;
 	}
 
-	number = CFNumberCreate(state->allocator, numType,
-				(const void *) bytes);
+	number = CFNumberCreate(state->allocator, numType, (const void *)bytes);
 
-	if (o->idref >= 0) rememberObject(state, o->idref, number);
+	if (o->idref >= 0) {
+		rememberObject(state, o->idref, number);
+	}
 
 	o->object = number;
 	return o;
 };
 
 object_t *
-buildBoolean(parser_state_t *state __unused, object_t *o)
+buildBoolean(parser_state_t *state, object_t *o)
 {
 	o->object = CFRetain((o->number == 0) ? kCFBooleanFalse : kCFBooleanTrue);
 	return o;
 };
 
 CFTypeRef
-IOCFUnserialize(const char	*buffer,
-                CFAllocatorRef	allocator,
-                CFOptionFlags	options,
-                CFStringRef	*errorString)
+IOCFUnserialize(const char *buffer,
+    CFAllocatorRef allocator,
+    CFOptionFlags options,
+    CFStringRef *errorString)
 {
 	CFTypeRef object;
-	parser_state_t *state;
 
-	// just in case
-	if (errorString) *errorString = NULL;
+	if (errorString) {
+		*errorString = NULL;
+	}
+	// only immutable leaves and mutable containers are made
+	if (!buffer || options != 0) {
+		return 0;
+	}
 
-	if ((!buffer) || options) return 0;
-
-	state = (parser_state_t *) malloc(sizeof(parser_state_t));
-
-	if (!state) return 0;
+	parser_state_t *state = (parser_state_t *)malloc(sizeof(parser_state_t));
+	if (!state) {
+		return 0;
+	}
 
 	state->parseBuffer = buffer;
 	state->parseBufferIndex = 0;
 	state->lineNumber = 1;
-	state->allocator = allocator;
 	state->objects = 0;
 	state->freeObjects = 0;
-	state->tags = CFDictionaryCreateMutable(allocator, 0, 0, /* key callbacks */
-						&kCFTypeDictionaryValueCallBacks);
+	state->allocator = allocator;
+	state->tags = CFDictionaryCreateMutable(kCFAllocatorDefault, 0,
+	    &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
 	state->errorString = errorString;
 	state->parsedObject = 0;
+	state->parsedObjectCount = 0;
+	state->retrievedObjectCount = 0;
 
 	(void)yyparse((void *)state);
 
@@ -2700,19 +2706,3 @@ IOCFUnserialize(const char	*buffer,
 
 	return object;
 }
-
-
-//
-//
-//
-//
-//
-//		 DO NOT EDIT IOCFUnserialize.tab.c
-//
-//			this means you!
-//
-//
-//
-//
-//
-
