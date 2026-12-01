@@ -1,1193 +1,571 @@
 /*
- * Copyright (c) 2005-2009 Apple Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * "Portions Copyright (c) 2004 Apple Computer, Inc.  All Rights
- * Reserved.  This file contains Original Code and/or Modifications of
- * Original Code as defined in and that are subject to the Apple Public
- * Source License Version 1.0 (the 'License').  You may not use this file
- * except in compliance with the License.  Please obtain a copy of the
- * License at http://www.apple.com/publicsource and read it before using
- * this file.
- * 
- * The Original Code and all software distributed under the License are
- * distributed on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License."
- * 
- * @APPLE_LICENSE_HEADER_END@
+ * The Darwin side of utmpx(3), written for Minkar from its callers
+ * (NetBSD/utmpx.c, util/logout.c and logwtmp.c, last, ac, finger and
+ * sshd), the published utmpx(3), utmpx(5) and getlastlogx(3), and
+ * syslogd, which keeps the system log and writes each boot's record in
+ * the same form:
+ *
+ * - utmpx_t handles (_openutx, _closeutx);
+ * - the 32-bit record of the utmpx file, and conversions to and from it;
+ * - UTMPX_AUTOFILL_MASK: filling in what a record's type needs;
+ * - the login history, the wtmpx and lastlogx of other systems: each
+ *   record pututxline() writes to the system file is also sent to the
+ *   system log, with facility com.apple.system.utmpx and one key per
+ *   field, and each login again with facility com.apple.system.lastlog;
+ *   getutxent_wtmp() reads the first back (or a file of records, after
+ *   wtmpxname()), getlastlogx() the user's newest of the second. syslogd
+ *   lets only the admin group read them, its default.
  */
-#include <sys/cdefs.h>
+
 #include <sys/types.h>
 #include <sys/param.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 
-#include <ctype.h>
+#include <asl.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <pthread.h>
+#include <pwd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#ifdef UTMP_COMPAT
-#include <utmp.h>
-#endif /* UTMP_COMPAT */
 #include <utmpx.h>
-#include <utmpx-darwin.h>
-#include <utmpx_thread.h>
-#include <asl.h>
-#include <pwd.h>
-#include <stddef.h>
 
-#include <mach/mach.h>
-#include <mach/std_types.h>
-#include <mach/mig.h>
-#include <mach/mach_types.h>
-#include <servers/bootstrap.h>
-#include <pthread.h>
+#include "utmpx-darwin.h"
 
-#ifdef UTMP_COMPAT
-#include <ttyent.h>
-#endif /* UTMP_COMPAT */
+#define FACILITY_UTMPX	"com.apple.system.utmpx"
+#define FACILITY_LASTLOG	"com.apple.system.lastlog"
 
-__private_extern__ const char __utx_magic__[UTMPX_MAGIC] = __UTX_MAGIC__;
+const char __utx_magic__[UTMPX_MAGIC] = __UTX_MAGIC__;
 
-extern const char _utmpx_vers[];	/* in utmpx.c */
+/* utmpx_t handles */
 
-static void msg2lastlogx(asl_object_t, struct lastlogx *);
-static void msg2utmpx(asl_object_t, struct utmpx *);
-static void utmpx2msg(const struct utmpx *, asl_object_t);
-
-static size_t pw_size = 0;
-
-#define FACILITY		"Facility"
-#define WTMP_COUNT		32
-
-/* ASL timeout in microseconds */
-#define ASL_QUERY_TIMEOUT 4000000
-
-/* indirection causes argument to be substituted before stringification */
-#define STR(x)		__STRING(x)
-
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-
-#ifdef UTMP_COMPAT
-static char *
-_pwnam_r(const char *user, struct passwd *pw)
+utmpx_t
+_openutx(const char *fname)
 {
-	struct passwd *p;
-	char *buf;
+	struct _utmpx *U;
 
-	if (pw_size <= 0) {
-		pw_size = sysconf(_SC_GETPW_R_SIZE_MAX);
-		if (pw_size <= 0)
-			return NULL;
+	if ((U = calloc(1, sizeof(*U))) == NULL)
+		return (NULL);
+	memcpy(U->magic, __utx_magic__, UTMPX_MAGIC);
+	pthread_mutex_init(&U->utmpx_mutex, NULL);
+	U->utfile = (char *)_PATH_UTMPX;
+	U->utfile_system = 1;
+	if (fname != NULL && __utmpxname(U, fname) != 1) {
+		pthread_mutex_destroy(&U->utmpx_mutex);
+		free(U);
+		errno = EINVAL;
+		return (NULL);
 	}
-	if ((buf = malloc(pw_size)) == NULL)
-		return NULL;
-
-	getpwnam_r(user, pw, buf, pw_size, &p);
-	if (!p) {
-		free(buf);
-		return NULL;
-	}
-	return buf;
-}
-#endif
-
-static char *
-_pwuid_r(uid_t uid, struct passwd *pw)
-{
-	struct passwd *p;
-	char *buf;
-
-	if (pw_size <= 0) {
-		pw_size = sysconf(_SC_GETPW_R_SIZE_MAX);
-		if (pw_size <= 0)
-			return NULL;
-	}
-	if ((buf = malloc(pw_size)) == NULL)
-		return NULL;
-
-	getpwuid_r(uid, pw, buf, pw_size, &p);
-	if (!p) {
-		free(buf);
-		return NULL;
-	}
-	return buf;
+	return (U);
 }
 
-struct lastlogx *
-getlastlogx(uid_t uid, struct lastlogx *lx)
+int
+_closeutx(utmpx_t U)
 {
+	TEST_UTMPX_T("_closeutx", U);
+	UTMPX_LOCK(U);
+	__endutxent(U);
+	if (!U->utfile_system)
+		free(U->utfile);
+	U->utfile = NULL;
+	UTMPX_UNLOCK(U);
+	pthread_mutex_destroy(&U->utmpx_mutex);
+	memset(U->magic, 0, UTMPX_MAGIC);
+	free(U);
+	return (0);
+}
+
+/* The file's 32-bit record */
+
+void
+_utmpx32_64(const struct utmpx32 *u32, struct utmpx *u)
+{
+	memset(u, 0, sizeof(*u));
+	memcpy(u->ut_user, u32->ut_user, sizeof(u->ut_user));
+	memcpy(u->ut_id, u32->ut_id, sizeof(u->ut_id));
+	memcpy(u->ut_line, u32->ut_line, sizeof(u->ut_line));
+	u->ut_pid = u32->ut_pid;
+	u->ut_type = u32->ut_type;
+	u->ut_tv.tv_sec = u32->ut_tv.tv_sec;
+	u->ut_tv.tv_usec = u32->ut_tv.tv_usec;
+	memcpy(u->ut_host, u32->ut_host, sizeof(u->ut_host));
+}
+
+void
+_utmpx64_32(const struct utmpx *u, struct utmpx32 *u32)
+{
+	memset(u32, 0, sizeof(*u32));
+	memcpy(u32->ut_user, u->ut_user, sizeof(u32->ut_user));
+	memcpy(u32->ut_id, u->ut_id, sizeof(u32->ut_id));
+	memcpy(u32->ut_line, u->ut_line, sizeof(u32->ut_line));
+	u32->ut_pid = u->ut_pid;
+	u32->ut_type = u->ut_type;
+	u32->ut_tv.tv_sec = (int32_t)u->ut_tv.tv_sec;
+	u32->ut_tv.tv_usec = u->ut_tv.tv_usec;
+	memcpy(u32->ut_host, u->ut_host, sizeof(u32->ut_host));
+}
+
+/* UTMPX_AUTOFILL_MASK */
+
+static int
+is_empty(const char *s, size_t n)
+{
+	size_t i;
+
+	for (i = 0; i < n; i++)
+		if (s[i] != '\0')
+			return (0);
+	return (1);
+}
+
+/* The terminal on standard input, output or error, without "/dev/". */
+static int
+fill_line(struct utmpx *u)
+{
+	char path[MAXPATHLEN];
+	const char *name;
+	int fd;
+
+	for (fd = 0; fd <= 2; fd++) {
+		if (ttyname_r(fd, path, sizeof(path)) != 0)
+			continue;
+		name = path;
+		if (strncmp(name, "/dev/", 5) == 0)
+			name += 5;
+		strncpy(u->ut_line, name, sizeof(u->ut_line));
+		return (0);
+	}
+	errno = ENOTTY;
+	return (-1);
+}
+
+/* The last four characters of ut_line, as utmpx(3) has it. */
+static void
+fill_id(struct utmpx *u)
+{
+	size_t len = strnlen(u->ut_line, sizeof(u->ut_line));
+	size_t n = len < sizeof(u->ut_id) ? len : sizeof(u->ut_id);
+
+	memset(u->ut_id, 0, sizeof(u->ut_id));
+	memcpy(u->ut_id, u->ut_line + len - n, n);
+}
+
+static int
+fill_user(struct utmpx *u)
+{
+	struct passwd pw, *res = NULL;
+	long size = sysconf(_SC_GETPW_R_SIZE_MAX);
 	char *buf;
-	struct passwd pw;
-	struct lastlogx *l;
+	int error;
 
-	if ((buf = _pwuid_r(uid, &pw)) == NULL)
-		return NULL;
-
-	l = getlastlogxbyname(pw.pw_name, lx);
+	if (size <= 0)
+		size = 4096;
+	if ((buf = malloc((size_t)size)) == NULL)
+		return (-1);
+	error = getpwuid_r(getuid(), &pw, buf, (size_t)size, &res);
+	if (error == 0 && res != NULL)
+		strncpy(u->ut_user, res->pw_name, sizeof(u->ut_user));
 	free(buf);
-	return l;
+	if (res == NULL) {
+		errno = error != 0 ? error : ENOENT;
+		return (-1);
+	}
+	return (0);
 }
 
-struct lastlogx *
-getlastlogxbyname(const char *user, struct lastlogx *lx)
-{
-	asl_object_t m, query, res;
-	size_t cmax;
-	struct lastlogx *result = NULL;
-
-	if (!user || !*user) return NULL;
-
-	/*
-	 * We search for the last LASTLOG_FACILITY entry that has the
-	 * ut_user entry matching the user's name.
-	 */
-	m = asl_new(ASL_TYPE_QUERY);
-	if (m == NULL)
-	{
-		return NULL;
-	}
-
-	asl_set_query(m, FACILITY, LASTLOG_FACILITY, ASL_QUERY_OP_EQUAL);
-	asl_set_query(m, "ut_user", user, ASL_QUERY_OP_EQUAL);
-
-	query = asl_new(ASL_TYPE_LIST);
-	if (query == NULL)
-	{
-		asl_release(m);
-		return NULL;
-	}
-
-	asl_append(query, m);
-	asl_release(m);
-
-	res = NULL;
-	cmax = 0;
-
-	res = asl_match(NULL, query, &cmax, -1, 1, ASL_QUERY_TIMEOUT, ASL_MATCH_DIRECTION_REVERSE);
-	asl_release(query);
-
-	if (res == NULL) return NULL;
-
-	m = asl_next(res);
-
-	if (m == NULL)
-	{
-		asl_release(res);
-		return NULL;
-	}
-
-	if (lx == NULL)
-	{
-		if ((lx = (struct lastlogx *)malloc(sizeof(*lx))) == NULL)
-		{
-			asl_release(res);
-			return NULL;
-		}
-	}
-
-	msg2lastlogx(m, lx);
-	asl_release(res);
-	result = lx;
-
-	return result;
-}
-
-#define IGET(e,p)	do { if ((cp = asl_get(m, __STRING(ut_##e))) != NULL) \
-				u->p##_##e = (int)strtol(cp, NULL, 10); } while (0)
-#define LGET(e,p)	do { if ((cp = asl_get(m, __STRING(ut_##e))) != NULL) \
-				u->p##_##e = strtol(cp, NULL, 10); } while (0)
-#define SGET(e,p)	do { if ((cp = asl_get(m, __STRING(ut_##e))) != NULL) \
-				strncpy(u->p##_##e, cp, sizeof(u->p##_##e)); } while (0)
-
-/* fill in a struct lastlogx from an ASL message */
-static void
-msg2lastlogx(asl_object_t m, struct lastlogx *u)
-{
-	const char *cp;
-
-	bzero(u, sizeof(*u));
-	SGET(line, ll);
-	LGET(tv.tv_sec, ll);
-	IGET(tv.tv_usec, ll);
-	SGET(host, ll);
-}
-
-/* fill in a struct utmpx from an ASL message */
-static void
-msg2utmpx(asl_object_t m, struct utmpx *u)
-{
-	const char *cp;
-
-	bzero(u, sizeof(*u));
-	SGET(user, ut);
-	SGET(id, ut);
-	SGET(line, ut);
-	IGET(pid, ut);
-	IGET(type, ut);
-	LGET(tv.tv_sec, ut);
-	IGET(tv.tv_usec, ut);
-	SGET(host, ut);
-}
-
-/* fill in an ASL message from a struct utmpx */
-static void
-utmpx2msg(const struct utmpx *u, asl_object_t m)
-{
-	char buf[_UTX_HOSTSIZE + 1];	/* the largest string in struct utmpx */
-	const char *cp;
-#define ISET(e)	{ snprintf(buf, sizeof(buf), "%d", u->e); \
-		asl_set(m, #e, buf); }
-#define LSET(e)	{ snprintf(buf, sizeof(buf), "%ld", u->e); \
-		asl_set(m, #e, buf); }
-#define SSET(e)	if (*(u->e)) { \
-			strncpy(buf, u->e, sizeof(u->e)); \
-			buf[sizeof(u->e)] = 0; \
-			asl_set(m, #e, buf); \
-		}
-
-	SSET(ut_user);
-	cp = (char *)u->ut_id + sizeof(u->ut_id);
-	while(--cp >= u->ut_id && isprint(*cp)) {}
-	if(cp < u->ut_id) {
-	    SSET(ut_id);
-	} else {
-	    snprintf(buf, sizeof(buf), "0x%02x 0x%02x 0x%02x 0x%02x",
-		(unsigned)u->ut_id[0], (unsigned)u->ut_id[1],
-		(unsigned)u->ut_id[2], (unsigned)u->ut_id[3]);
-	    asl_set(m, "ut_id", buf);
-	}
-	SSET(ut_line);
-	if (u->ut_pid > 0)
-		ISET(ut_pid);
-	ISET(ut_type);
-	LSET(ut_tv.tv_sec);
-	ISET(ut_tv.tv_usec);
-	SSET(ut_host);
-}
-
-static const char *utmpx_types[] = {
-	"EMPTY",		/* 0 */
-	"RUN_LVL",		/* 1 */
-	"BOOT_TIME",		/* 2 */
-	"OLD_TIME",		/* 3 */
-	"NEW_TIME",		/* 4 */
-	"INIT_PROCESS",		/* 5 */
-	"LOGIN_PROCESS",	/* 6 */
-	"USER_PROCESS",		/* 7 */
-	"DEAD_PROCESS",		/* 8 */
-	"ACCOUNTING",		/* 9 */
-	"SIGNATURE",		/* 10 */
-	"SHUTDOWN_TIME",	/* 11 */
-};
-
-/* send a struct utmpx record using ASL */
-__private_extern__ void
-_utmpx_asl(const struct utmpx *u)
-{
-	asl_object_t asl = asl_open(NULL, NULL, ASL_OPT_NO_REMOTE);
-	asl_object_t m;
-	char msg[64];
-
-	if (u->ut_type == EMPTY)
-		return;
-	if ((m = asl_new(ASL_TYPE_MSG)) == NULL) {
-		asl_release(asl);
-		return;
-	}
-	/*
-	 * If the ut_type is USER_PROCESS, we use the LASTLOG_FACILITY,
-	 * otherwise we use the UTMPX_FACILITY.  This makes it easy to
-	 * search for lastlog entries, but for wtmp, we have to search
-	 * for both facilities.
-	 */
-	if (u->ut_type == USER_PROCESS)
-		asl_set(m, FACILITY, LASTLOG_FACILITY);
-	else
-		asl_set(m, FACILITY, UTMPX_FACILITY);
-	asl_set(m, ASL_KEY_LEVEL, STR(ASL_LEVEL_NOTICE));
-	utmpx2msg(u, m);
-
-	/* Make a visible message for system.log */
-	switch (u->ut_type) {
-	case BOOT_TIME:
-	case OLD_TIME:
-	case NEW_TIME:
-	case SHUTDOWN_TIME:
-		sprintf(msg, "%s: %ld %d", utmpx_types[u->ut_type], u->ut_tv.tv_sec, u->ut_tv.tv_usec);
-		break;
-	case INIT_PROCESS:
-	case LOGIN_PROCESS:
-		sprintf(msg, "%s: %d", utmpx_types[u->ut_type], (int)u->ut_pid);
-		break;
-	case USER_PROCESS:
-	case DEAD_PROCESS:
-		sprintf(msg, "%s: %d %.*s", utmpx_types[u->ut_type], (int)u->ut_pid, (int)sizeof(u->ut_line), u->ut_line);
-		break;
-	default:
-		if (u->ut_type >= 0 && u->ut_type < (sizeof(utmpx_types) / sizeof(*utmpx_types)))
-			sprintf(msg, "%s", utmpx_types[u->ut_type]);
-		else
-			sprintf(msg, "ut_type=%d", (int)u->ut_type);
-		break;
-	}
-	asl_set(m, ASL_KEY_MSG, msg);
-	asl_send(asl, m);
-	asl_release(m);
-	asl_release(asl);
-}
-
-#define UT_USER	(1 << 0)
-#define UT_ID	(1 << 1)
-#define UT_LINE	(1 << 2)
-#define UT_PID	(1 << 3)
-#define UT_TV	(1 << 4)
-
-__private_extern__ const struct utmpx *
+const struct utmpx *
 _utmpx_working_copy(const struct utmpx *utx, struct utmpx *temp, int onlyid)
 {
-	int which;
-	static char idzero[_UTX_IDSIZE];
+	short type;
+	int process;
 
-	if ((utx->ut_type & (UTMPX_AUTOFILL_MASK | UTMPX_DEAD_IF_CORRESPONDING_MASK)) == 0)
-		return utx;
+	if (utx == NULL) {
+		errno = EINVAL;
+		return (NULL);
+	}
 	memcpy(temp, utx, sizeof(*temp));
-	temp->ut_type &= ~(UTMPX_AUTOFILL_MASK | UTMPX_DEAD_IF_CORRESPONDING_MASK);
-
+	type = utx->ut_type &
+	    ~(UTMPX_AUTOFILL_MASK | UTMPX_DEAD_IF_CORRESPONDING_MASK);
+	temp->ut_type = type;
 	if ((utx->ut_type & UTMPX_AUTOFILL_MASK) == 0)
-		return temp;
+		return (temp);
 
-	which = UT_TV; /* they all need time */
-	switch(temp->ut_type) {
-	case EMPTY:
-		return temp;
-	case USER_PROCESS:
-		which |= (UT_USER | UT_LINE | UT_PID);
-		/* Set UT_ID if ut_id isn't there */
-		if (memcmp(temp->ut_id, idzero, sizeof(temp->ut_id)) == 0)
-			which |= UT_ID;
-		break;
+	switch (type) {
 	case INIT_PROCESS:
-		which |= UT_PID;
-		break;
 	case LOGIN_PROCESS:
-		which |= (UT_USER | UT_PID);
-		break;
+	case USER_PROCESS:
 	case DEAD_PROCESS:
-		which |= UT_PID;
-		/* Set UT_ID if ut_id isn't there.  We will also need UT_LINE */
-		if (memcmp(temp->ut_id, idzero, sizeof(temp->ut_id)) == 0)
-			which |= (UT_ID | UT_LINE);
+		process = 1;
+		break;
+	default:
+		process = 0;
 		break;
 	}
-	/*
-	 * If onlyid is set: if ut_id isn't set but is needed, then set
-	 * which to (UT_LINE | UT_ID), otherwise zero
-	 */
+
+	/* ut_id is what getutxid() and pututxline() match records by. */
+	if (process && is_empty(temp->ut_id, sizeof(temp->ut_id))) {
+		if (is_empty(temp->ut_line, sizeof(temp->ut_line)) &&
+		    fill_line(temp) != 0)
+			return (NULL);
+		fill_id(temp);
+	}
 	if (onlyid)
-		which = (which & UT_ID) ? (UT_LINE | UT_ID) : 0;
-	if ((which & UT_LINE) && !*temp->ut_line) {
-		char buf[256];
-		char *cp;
-#if __DARWIN_UNIX03
-		int err;
+		return (temp);
 
-		err = ttyname_r(0, buf, sizeof(buf));
-		if (err)
-			err = ttyname_r(1, buf, sizeof(buf));
-		if (err)
-			err = ttyname_r(2, buf, sizeof(buf));
-		if (err)
-			return NULL;
-#else /* !__DARWIN_UNIX03 */
-		cp = ttyname_r(0, buf, sizeof(buf));
-		if (!cp)
-			cp = ttyname_r(1, buf, sizeof(buf));
-		if (!cp)
-			cp = ttyname_r(2, buf, sizeof(buf));
-		if (!cp)
-			return NULL;
-#endif /* __DARWIN_UNIX03 */
-		cp = strrchr(buf, '/');
-		if (cp)
-			cp++;
-		else
-			cp = buf;
-		strncpy(temp->ut_line, cp, sizeof(temp->ut_line));
-	}
-	/* UT_ID is set only if we already know we need to add it */
-	if ((which & UT_ID)) {
-		char *cp;
-		ssize_t i = sizeof(temp->ut_line);
-
-		for(cp = temp->ut_line; i > 0 && *cp; i--)
-			cp++;
-		i = cp - temp->ut_line;
-		if(i >= sizeof(temp->ut_id))
-			memcpy(temp->ut_id, cp - sizeof(temp->ut_id), sizeof(temp->ut_id));
-		else
-			memcpy(temp->ut_id, temp->ut_line, i);
-	}
-	if ((which & UT_PID) && !temp->ut_pid)
+	if (type == USER_PROCESS &&
+	    is_empty(temp->ut_line, sizeof(temp->ut_line)) &&
+	    fill_line(temp) != 0)
+		return (NULL);
+	if (process && temp->ut_pid == 0)
 		temp->ut_pid = getpid();
-	if ((which & UT_USER) && !*temp->ut_user) {
-		char *buf;
-		struct passwd pw;
+	if ((type == USER_PROCESS || type == LOGIN_PROCESS) &&
+	    is_empty(temp->ut_user, sizeof(temp->ut_user)) &&
+	    fill_user(temp) != 0)
+		return (NULL);
+	if (type != EMPTY && type != RUN_LVL &&
+	    temp->ut_tv.tv_sec == 0 && temp->ut_tv.tv_usec == 0)
+		(void)gettimeofday(&temp->ut_tv, NULL);
+	return (temp);
+}
 
-		if ((buf = _pwuid_r(getuid(), &pw)) == NULL)
-			return NULL;
-		strncpy(temp->ut_user, pw.pw_name, sizeof(temp->ut_user));
-		free(buf);
+/* The login history in the system log */
+
+static const char *const type_names[] = {
+	"EMPTY", "RUN_LVL", "BOOT_TIME", "OLD_TIME", "NEW_TIME",
+	"INIT_PROCESS", "LOGIN_PROCESS", "USER_PROCESS", "DEAD_PROCESS",
+	"ACCOUNTING", "SIGNATURE", "SHUTDOWN_TIME"
+};
+
+/* A field that need not end in a NUL, as a string. */
+static void
+field(char *out, size_t outsize, const char *in, size_t insize)
+{
+	size_t n = strnlen(in, insize);
+
+	if (n >= outsize)
+		n = outsize - 1;
+	memcpy(out, in, n);
+	out[n] = '\0';
+}
+
+void
+_utmpx_asl(const struct utmpx *u)
+{
+	char user[_UTX_USERSIZE + 1], line[_UTX_LINESIZE + 1];
+	char host[_UTX_HOSTSIZE + 1], msg[_UTX_USERSIZE + _UTX_LINESIZE +
+	    _UTX_HOSTSIZE + 64], buf[64];
+	const unsigned char *id = (const unsigned char *)u->ut_id;
+	asl_object_t m;
+
+	/*
+	 * syslogd writes each boot's record itself; nothing else in a
+	 * record without a type belongs in the history.
+	 */
+	if (u->ut_type == BOOT_TIME || u->ut_type == EMPTY ||
+	    u->ut_type == SIGNATURE || u->ut_type < 0 ||
+	    u->ut_type > SHUTDOWN_TIME)
+		return;
+	if ((m = asl_new(ASL_TYPE_MSG)) == NULL)
+		return;
+
+	field(user, sizeof(user), u->ut_user, sizeof(u->ut_user));
+	field(line, sizeof(line), u->ut_line, sizeof(u->ut_line));
+	field(host, sizeof(host), u->ut_host, sizeof(u->ut_host));
+
+	asl_set(m, ASL_KEY_FACILITY, FACILITY_UTMPX);
+	asl_set(m, ASL_KEY_LEVEL, ASL_STRING_NOTICE);
+	snprintf(buf, sizeof(buf), "%ld", (long)u->ut_tv.tv_sec);
+	asl_set(m, ASL_KEY_TIME, buf);
+	asl_set(m, "ut_tv.tv_sec", buf);
+	snprintf(buf, sizeof(buf), "%d", (int)u->ut_tv.tv_usec);
+	asl_set(m, "ut_tv.tv_usec", buf);
+	snprintf(buf, sizeof(buf), "%u", (unsigned)u->ut_tv.tv_usec * 1000);
+	asl_set(m, ASL_KEY_TIME_NSEC, buf);
+	snprintf(buf, sizeof(buf), "%d", (int)u->ut_type);
+	asl_set(m, "ut_type", buf);
+	snprintf(buf, sizeof(buf), "%d", (int)u->ut_pid);
+	asl_set(m, "ut_pid", buf);
+	snprintf(buf, sizeof(buf), "0x%02x 0x%02x 0x%02x 0x%02x",
+	    id[0], id[1], id[2], id[3]);
+	asl_set(m, "ut_id", buf);
+	if (user[0] != '\0')
+		asl_set(m, "ut_user", user);
+	if (line[0] != '\0')
+		asl_set(m, "ut_line", line);
+	if (host[0] != '\0')
+		asl_set(m, "ut_host", host);
+
+	snprintf(msg, sizeof(msg), "%s:%s%s%s%s%s%s pid %d",
+	    type_names[u->ut_type], user[0] ? " " : "", user,
+	    line[0] ? " " : "", line, host[0] ? " from " : "", host,
+	    (int)u->ut_pid);
+	asl_set(m, ASL_KEY_MSG, msg);
+
+	asl_send(NULL, m);
+	/* A login is also the user's last login. */
+	if (u->ut_type == USER_PROCESS) {
+		asl_set(m, ASL_KEY_FACILITY, FACILITY_LASTLOG);
+		asl_send(NULL, m);
 	}
-	if ((which & UT_TV) && !temp->ut_tv.tv_sec && !temp->ut_tv.tv_usec)
-		gettimeofday(&temp->ut_tv, NULL);
-	return temp;
+	asl_release(m);
+}
+
+/* A message of the history as a record; -1 when it is not one. */
+static int
+from_message(asl_object_t m, struct utmpx *u)
+{
+	const char *v;
+	char *end;
+	int i;
+
+	if ((v = asl_get(m, "ut_type")) == NULL)
+		return (-1);
+	memset(u, 0, sizeof(*u));
+	u->ut_type = (short)strtol(v, NULL, 10);
+	if ((v = asl_get(m, "ut_pid")) != NULL)
+		u->ut_pid = (pid_t)strtol(v, NULL, 10);
+	if ((v = asl_get(m, "ut_tv.tv_sec")) != NULL)
+		u->ut_tv.tv_sec = (time_t)strtoll(v, NULL, 10);
+	if ((v = asl_get(m, "ut_tv.tv_usec")) != NULL)
+		u->ut_tv.tv_usec = (suseconds_t)strtol(v, NULL, 10);
+	if ((v = asl_get(m, "ut_id")) != NULL)
+		for (i = 0; i < _UTX_IDSIZE && *v != '\0'; i++, v = end) {
+			u->ut_id[i] = (char)strtoul(v, &end, 16);
+			if (end == v)
+				break;
+		}
+	if ((v = asl_get(m, "ut_user")) != NULL)
+		strncpy(u->ut_user, v, sizeof(u->ut_user));
+	if ((v = asl_get(m, "ut_line")) != NULL)
+		strncpy(u->ut_line, v, sizeof(u->ut_line));
+	if ((v = asl_get(m, "ut_host")) != NULL)
+		strncpy(u->ut_host, v, sizeof(u->ut_host));
+	return (0);
+}
+
+/* The messages of a facility, all or those with key == value. */
+static asl_object_t
+history(const char *facility, const char *key, const char *value)
+{
+	asl_object_t q, list, res;
+	size_t last = 0;
+
+	if ((q = asl_new(ASL_TYPE_QUERY)) == NULL)
+		return (NULL);
+	asl_set_query(q, ASL_KEY_FACILITY, facility, ASL_QUERY_OP_EQUAL);
+	if (key != NULL)
+		asl_set_query(q, key, value, ASL_QUERY_OP_EQUAL);
+	if ((list = asl_new(ASL_TYPE_LIST)) == NULL) {
+		asl_release(q);
+		return (NULL);
+	}
+	asl_append(list, q);
+	asl_release(q);
+	res = asl_match(NULL, list, &last, 0, 0, 0,
+	    ASL_MATCH_DIRECTION_FORWARD);
+	asl_release(list);
+	return (res);
 }
 
 /*
- * We can read from either asl or from a file, so we need to switch between
- * the two.
+ * getutxent_wtmp() reads every record when it starts, oldest first, and
+ * hands them out in the direction setutxent_wtmp() asked for: oldest
+ * first for a nonzero argument, newest first otherwise. Before
+ * setutxent_wtmp() (and after endutxent_wtmp()) there is nothing to read.
  */
-static void end_asl(void);
-static void end_file(void);
-static struct utmpx *get_asl(void);
-static struct utmpx *get_file(void);
-static void set_asl(int);
-static void set_file(int);
-
-enum {WTMP_ASL, WTMP_FILE};
-
 static struct {
-	int which;
-	void (*end)(void);
-	struct utmpx *(*get)(void);
-	void (*set)(int);
-} wtmp_func = {
-	WTMP_ASL,
-	end_asl,
-	get_asl,
-	set_asl
-};
+	pthread_mutex_t	lock;
+	char		*file;		/* wtmpxname's, or NULL: the log */
+	struct utmpx	*recs;
+	size_t		count, next;
+	int		open, loaded, forward;
+	struct utmpx	ut;		/* what getutxent_wtmp returned */
+} wtmp = { .lock = PTHREAD_MUTEX_INITIALIZER };
 
-static struct {
-	uint64_t start;
-	int dir;
-	asl_object_t res;
-	char *str;
-	uint32_t len;
-	char inited;
-	char done;
-} wtmp_asl = {-1, 1};
-static struct {
-	int fd;
-	int dir;
-	char *file;
-	off_t off;
-	size_t count;
-#ifdef __LP64__
-	struct utmpx32 *buf;
-	struct utmpx32 *next;
-#else /* __LP64__ */
-	struct utmpx *buf;
-	struct utmpx *next;
-#endif /* __LP64__ */
-	int left;
-} wtmp_file = {-1, -1};
+static void
+wtmp_unload(void)
+{
+	free(wtmp.recs);
+	wtmp.recs = NULL;
+	wtmp.count = wtmp.next = 0;
+	wtmp.loaded = 0;
+}
+
+static int
+wtmp_add(const struct utmpx *u, size_t *cap)
+{
+	struct utmpx *r;
+
+	if (wtmp.count == *cap) {
+		size_t n = *cap ? *cap * 2 : 64;
+
+		if ((r = reallocf(wtmp.recs, n * sizeof(*r))) == NULL) {
+			wtmp.recs = NULL;
+			wtmp.count = 0;
+			return (-1);
+		}
+		wtmp.recs = r;
+		*cap = n;
+	}
+	wtmp.recs[wtmp.count++] = *u;
+	return (0);
+}
+
+static void
+wtmp_load_log(void)
+{
+	asl_object_t res, m;
+	struct utmpx u;
+	size_t cap = 0;
+
+	if ((res = history(FACILITY_UTMPX, NULL, NULL)) == NULL)
+		return;
+	while ((m = asl_next(res)) != NULL)
+		if (from_message(m, &u) == 0 && wtmp_add(&u, &cap) != 0)
+			break;
+	asl_release(res);
+}
+
+static void
+wtmp_load_file(const char *path)
+{
+	struct utmpx32 u32;
+	struct utmpx u;
+	size_t cap = 0;
+	FILE *fp;
+
+	if ((fp = fopen(path, "r")) == NULL)
+		return;
+	while (fread(&u32, sizeof(u32), 1, fp) == 1) {
+		if (u32.ut_type == SIGNATURE)
+			continue;
+		_utmpx32_64(&u32, &u);
+		if (wtmp_add(&u, &cap) != 0)
+			break;
+	}
+	fclose(fp);
+}
 
 void
-endutxent_wtmp(void)
+setutxent_wtmp(int forward)
 {
-	wtmp_func.end();
+	pthread_mutex_lock(&wtmp.lock);
+	wtmp_unload();
+	wtmp.open = 1;
+	wtmp.forward = forward != 0;
+	pthread_mutex_unlock(&wtmp.lock);
 }
 
 struct utmpx *
 getutxent_wtmp(void)
 {
-	return wtmp_func.get();
+	struct utmpx *u = NULL;
+	size_t i;
+
+	pthread_mutex_lock(&wtmp.lock);
+	if (wtmp.open && !wtmp.loaded) {
+		if (wtmp.file != NULL)
+			wtmp_load_file(wtmp.file);
+		else
+			wtmp_load_log();
+		wtmp.loaded = 1;
+		wtmp.next = 0;
+	}
+	if (wtmp.next < wtmp.count) {
+		i = wtmp.forward ? wtmp.next : wtmp.count - 1 - wtmp.next;
+		wtmp.next++;
+		wtmp.ut = wtmp.recs[i];
+		u = &wtmp.ut;
+	}
+	pthread_mutex_unlock(&wtmp.lock);
+	return (u);
 }
 
 void
-setutxent_wtmp(int dir)
+endutxent_wtmp(void)
 {
-	wtmp_func.set(dir);
+	pthread_mutex_lock(&wtmp.lock);
+	wtmp_unload();
+	wtmp.open = 0;
+	wtmp.forward = 0;
+	pthread_mutex_unlock(&wtmp.lock);
 }
 
-/* use the given file, or if NULL, read from asl */
+/* Like utmpxname(): NULL goes back to the log; a name must end in 'x'. */
 int
 wtmpxname(const char *fname)
 {
+	char *copy = NULL;
 	size_t len;
 
-	if (fname == NULL) {
-		if (wtmp_func.which == WTMP_ASL) {
-			end_asl();
-			return 1;
+	if (fname != NULL) {
+		len = strlen(fname);
+		if (len == 0 || len >= MAXPATHLEN || fname[len - 1] != 'x')
+			return (0);
+		if ((copy = strdup(fname)) == NULL)
+			return (0);
+	}
+	pthread_mutex_lock(&wtmp.lock);
+	free(wtmp.file);
+	wtmp.file = copy;
+	wtmp_unload();
+	pthread_mutex_unlock(&wtmp.lock);
+	return (1);
+}
+
+/* The last login: the user's newest lastlog record. */
+
+struct lastlogx *
+getlastlogxbyname(const char *name, struct lastlogx *ll)
+{
+	asl_object_t res, m;
+	struct utmpx u, found;
+	int have = 0;
+
+	if (name == NULL || *name == '\0')
+		return (NULL);
+	if ((res = history(FACILITY_LASTLOG, "ut_user", name)) == NULL)
+		return (NULL);
+	while ((m = asl_next(res)) != NULL)
+		if (from_message(m, &u) == 0 && u.ut_type == USER_PROCESS &&
+		    strncmp(u.ut_user, name, sizeof(u.ut_user)) == 0) {
+			found = u;
+			have = 1;
 		}
-		end_file();
-		wtmp_func.which = WTMP_ASL;
-		wtmp_func.end = end_asl;
-		wtmp_func.get = get_asl;
-		wtmp_func.set = set_asl;
-		return 1;
-	}
-
-	len = strlen(fname);
-	if (len >= MAXPATHLEN)
-		return 0;
-
-	/* must end in x! */
-	if (fname[len - 1] != 'x')
-		return 0;
-
-	if (wtmp_func.which == WTMP_ASL)
-		end_asl();
-	else if (wtmp_file.fd >= 0) {
-		close(wtmp_file.fd);
-		wtmp_file.fd = -1;
-	}
-
-	if (wtmp_file.file)
-		free(wtmp_file.file);
-
-	wtmp_file.file = strdup(fname);
-	if (wtmp_file.file == NULL)
-		return 0;
-
-	wtmp_func.which = WTMP_FILE;
-	wtmp_func.end = end_file;
-	wtmp_func.get = get_file;
-	wtmp_func.set = set_file;
-	return 1;
+	asl_release(res);
+	if (!have)
+		return (NULL);
+	if (ll == NULL && (ll = malloc(sizeof(*ll))) == NULL)
+		return (NULL);
+	memset(ll, 0, sizeof(*ll));
+	ll->ll_tv = found.ut_tv;
+	memcpy(ll->ll_line, found.ut_line, sizeof(ll->ll_line));
+	memcpy(ll->ll_host, found.ut_host, sizeof(ll->ll_host));
+	return (ll);
 }
 
-static void
-end_asl(void)
+struct lastlogx *
+getlastlogx(uid_t uid, struct lastlogx *ll)
 {
-	if (wtmp_asl.res != NULL)
-	{
-		asl_release(wtmp_asl.res);
-		wtmp_asl.res = NULL;
-	}
-
-	wtmp_asl.inited = 0;
-	wtmp_asl.done = 0;
-}
-
-static void
-end_file(void)
-{
-	if (wtmp_file.fd >= 0) {
-		close(wtmp_file.fd);
-		wtmp_file.fd = -1;
-	}
-	if (wtmp_file.buf) {
-		free(wtmp_file.buf);
-		wtmp_file.buf = NULL;
-	}
-}
-
-static struct utmpx *
-get_asl(void)
-{
-	asl_object_t m;
-	static struct utmpx utx;
-
-	if (wtmp_asl.inited == 0) set_asl(-1);
-	if (wtmp_asl.done != 0) return NULL;
-
-	m = asl_next(wtmp_asl.res);
-	if (m == NULL)
-	{
-		asl_release(wtmp_asl.res);
-		wtmp_asl.res = NULL;
-		wtmp_asl.done = 1;
-		return NULL;
-	}
-
-	msg2utmpx(m, &utx);
-	return &utx;
-}
-	
-
-static struct utmpx *
-get_file(void)
-{
-	int n, r;
-	char *cp;
-#ifdef __LP64__
-	static struct utmpx ux;
-#endif /* __LP64__ */
-
-get_file_repeat:
-	if (wtmp_file.left > 0) {
-#ifdef __LP64__
-		struct utmpx32 *u = wtmp_file.next;
-#else /* __LP64__ */
-		struct utmpx *u = wtmp_file.next;
-#endif /* __LP64__ */
-		wtmp_file.next += wtmp_file.dir;
-		wtmp_file.left--;
-#ifdef __LP64__
-		_utmpx32_64(u, &ux);
-		return &ux;
-#else /* __LP64__ */
-		return u;
-#endif /* __LP64__ */
-	} else if (wtmp_file.fd < 0) {
-		set_file(-1); /* keep current read direction */
-		if (wtmp_file.fd < 0)
-			return NULL;
-		goto get_file_repeat;
-	}
-	if (wtmp_file.count <= 0)
-		return NULL;
-
-#ifdef __LP64__
-	n = WTMP_COUNT * sizeof(struct utmpx32);
-#else /* __LP64__ */
-	n = WTMP_COUNT * sizeof(struct utmpx);
-#endif /* __LP64__ */
-	if (wtmp_file.dir > 0)
-		wtmp_file.next = wtmp_file.buf;
-	else {
-		wtmp_file.next = wtmp_file.buf + WTMP_COUNT - 1;
-		wtmp_file.off -= n;
-		if (lseek(wtmp_file.fd, wtmp_file.off, SEEK_SET) < 0) {
-get_file_done:
-			wtmp_file.count = 0;
-			return NULL;
-		}
-	}
-
-	cp = (char *)wtmp_file.buf;
-	do {
-		if((r = read(wtmp_file.fd, cp, n)) <= 0) {
-			if (r < 0 && (errno == EINTR || errno == EAGAIN))
-				continue;
-			goto get_file_done;
-		}
-		cp += r;
-	} while((n -= r) > 0);
-
-	wtmp_file.left = WTMP_COUNT;
-	wtmp_file.count -= WTMP_COUNT;
-
-	goto get_file_repeat;
-}
-
-/*
- * This sets the directions for both asl and reading from a file.  If forward
- * is negative, skip.
- */
-static void
-_set_dir(int forward)
-{
-	if (forward < 0) return;
-
-	if (forward == 0)
-	{
-		/* go backward */
-		wtmp_asl.dir = -1;
-		wtmp_asl.start = -1;
-		wtmp_file.dir = -1;
-	}
-	else
-	{
-		/* go forward */
-		wtmp_asl.dir = 1;
-		wtmp_asl.start = 0;
-		wtmp_file.dir = 1;
-	}
-}
-
-static void
-set_asl(int forward)
-{
-	asl_object_t q0, q1, query;
-	size_t cmax;
-
-	_set_dir(forward);
-
-	wtmp_asl.inited = 0;
-	wtmp_asl.done = 0;
-
-	if (wtmp_asl.res != NULL)
-	{
-		asl_release(wtmp_asl.res);
-		wtmp_asl.res = NULL;
-	}
-
-	/*
-	 * Create a search query that matches either UTMPX_FACILITY
-	 * or LASTLOG_FACILITY.
-	 */
-	q0 = asl_new(ASL_TYPE_QUERY);
-	if (q0 == NULL) return;
-
-	asl_set_query(q0, FACILITY, UTMPX_FACILITY, ASL_QUERY_OP_EQUAL);
-
-	q1 = asl_new(ASL_TYPE_QUERY);
-	if (q1 == NULL)
-	{
-		asl_release(q0);
-		return;
-	}
-
-	asl_set_query(q1, FACILITY, LASTLOG_FACILITY, ASL_QUERY_OP_EQUAL);
-
-	query = asl_new(ASL_TYPE_LIST);
-	if (query == NULL)
-	{
-		asl_release(q0);
-		asl_release(q1);
-		return;
-	}
-
-	asl_append(query, q0);
-	asl_append(query, q1);
-
-	asl_release(q0);
-	asl_release(q1);
-
-	cmax = 0;
-
-	wtmp_asl.res = asl_match(NULL, query, &cmax, wtmp_asl.start, 0, ASL_QUERY_TIMEOUT, wtmp_asl.dir);
-	asl_release(query);
-	
-	if (wtmp_asl.res == NULL) return;
-
-	wtmp_asl.inited = 1;
-	wtmp_asl.done = 0;
-}
-
-static void
-set_file(int forward)
-{
-	struct stat s;
-	size_t c;
-	int n, r;
-	char *cp;
-
-	_set_dir(forward);
-#ifdef __LP64__
-	if (wtmp_file.buf == NULL &&
-	    (wtmp_file.buf = (struct utmpx32 *)malloc(WTMP_COUNT * sizeof(struct utmpx32))) == NULL)
-#else /* __LP64__ */
-	if (wtmp_file.buf == NULL &&
-	    (wtmp_file.buf = (struct utmpx *)malloc(WTMP_COUNT * sizeof(struct utmpx))) == NULL)
-#endif /* __LP64__ */
-		return;
-	if (wtmp_file.fd >= 0)
-		close(wtmp_file.fd);
-	if ((wtmp_file.fd = open(wtmp_file.file, O_RDONLY, 0)) < 0)
-		return;
-	if (fstat(wtmp_file.fd, &s) < 0)
-		goto set_file_error;
-	/*
-	 * We must have a file at least 2 sizeof(struct utmpx) in size,
-	 * with the first struct utmpx matching a signature record.
-	 */
-#ifdef __LP64__
-	if ((wtmp_file.count = s.st_size / sizeof(struct utmpx32)) <= 1)
-#else /* __LP64__ */
-	if ((wtmp_file.count = s.st_size / sizeof(struct utmpx)) <= 1)
-#endif /* __LP64__ */
-		goto set_file_error;
-#ifdef __LP64__
-	if (read(wtmp_file.fd, wtmp_file.buf, sizeof(struct utmpx32)) != sizeof(struct utmpx32))
-#else /* __LP64__ */
-	if (read(wtmp_file.fd, wtmp_file.buf, sizeof(struct utmpx)) != sizeof(struct utmpx))
-#endif /* __LP64__ */
-		goto set_file_error;
-	if (strcmp(wtmp_file.buf->ut_user, _utmpx_vers) != 0 ||
-	    wtmp_file.buf->ut_type != SIGNATURE)
-		goto set_file_error;
-	wtmp_file.count--;
-
-	/*
-	 * We will first read any records modulo WTMP_COUNT (or WTMP_COUNT),
-	 * either at the beginning or the end, so that all subsequent reads
-	 * must contain WTMP_COUNT records.
-	 */
-	c = WTMP_COUNT * ((wtmp_file.count - 1) / WTMP_COUNT);
-	wtmp_file.left = wtmp_file.count - c;
-	wtmp_file.count -= wtmp_file.left;
-
-	/* Seek to the end for reverse reading */
-	if (wtmp_file.dir < 0) {
-#ifdef __LP64__
-		wtmp_file.off = (c + 1) * sizeof(struct utmpx32);
-#else /* __LP64__ */
-		wtmp_file.off = (c + 1) * sizeof(struct utmpx);
-#endif /* __LP64__ */
-		if (lseek(wtmp_file.fd, wtmp_file.off, SEEK_SET) < 0)
-			goto set_file_error;
-	}
-#ifdef __LP64__
-	n = wtmp_file.left * sizeof(struct utmpx32);
-#else /* __LP64__ */
-	n = wtmp_file.left * sizeof(struct utmpx);
-#endif /* __LP64__ */
-	cp = (char *)wtmp_file.buf;
-	do {
-		if((r = read(wtmp_file.fd, cp, n)) <= 0) {
-			if (r < 0 && (errno == EINTR || errno == EAGAIN))
-				continue;
-			goto set_file_error;
-		}
-		cp += r;
-	} while((n -= r) > 0);
-
-	/* Point to either the beginning or end of the buffer */
-	if(wtmp_file.dir > 0)
-		wtmp_file.next = wtmp_file.buf;
-	else
-		wtmp_file.next = wtmp_file.buf + wtmp_file.left - 1;
-	return;
-
-set_file_error:
-	wtmp_file.left = 0;
-	close(wtmp_file.fd);
-	wtmp_file.fd = -1;
-	return;
-}
-
-#ifdef __LP64__
-/*
- * these routines assume natural alignment so that struct utmpx32 has
- * the same size and layout as the 32-bit struct utmpx
- */
-__private_extern__ void
-_utmpx32_64(const struct utmpx32 *u32, struct utmpx *u)
-{
-	bzero(u, sizeof(*u));
-	memcpy(u, u32, offsetof(struct utmpx, ut_type) + sizeof(u->ut_type));
-	u->ut_tv.tv_sec = u32->ut_tv.tv_sec;
-	u->ut_tv.tv_usec = u32->ut_tv.tv_usec;
-	memcpy((char *)u + offsetof(struct utmpx, ut_host),
-	    (char *)u32 + offsetof(struct utmpx32, ut_host),
-	    sizeof(struct utmpx) - offsetof(struct utmpx, ut_host));
-}
-
-__private_extern__ void
-_utmpx64_32(const struct utmpx *u, struct utmpx32 *u32)
-{
-	bzero(u32, sizeof(*u32));
-	memcpy(u32, u, offsetof(struct utmpx32, ut_type) + sizeof(u32->ut_type));
-	u32->ut_tv.tv_sec = u->ut_tv.tv_sec;
-	u32->ut_tv.tv_usec = u->ut_tv.tv_usec;
-	memcpy((char *)u32 + offsetof(struct utmpx32, ut_host),
-	    (char *)u + offsetof(struct utmpx, ut_host),
-	    sizeof(struct utmpx32) - offsetof(struct utmpx32, ut_host));
-}
-#endif /* __LP64__ */
-
-#ifdef UTMP_COMPAT
-#ifdef __LP64__
-__private_extern__ void
-_getutmp32(const struct utmpx *ux, struct utmp32 *u)
-{
-
-	bzero(u, sizeof(*u));
-	(void)memcpy(u->ut_name, ux->ut_user, sizeof(u->ut_name));
-	(void)memcpy(u->ut_line, ux->ut_line, sizeof(u->ut_line));
-	(void)memcpy(u->ut_host, ux->ut_host, sizeof(u->ut_host));
-	u->ut_time = ux->ut_tv.tv_sec;
-}
-#endif /* __LP64__ */
-
-/*
- * _utmp_compat converts a struct utmpx to a struct utmp, using the conventions
- * described in utmp(5).  It then returns a value that specifies what
- * combination of utmp, wtmp and lastlog to write.  UTMP_COMPAT_UTMP1 will
- * write utmp only if a matching record with the same ut_line value is found;
- * UTMP_COMPAT_UTMP0 replaces an existing record or writes a new one.
- */
-__private_extern__ int
-#ifdef __LP64__
-_utmp_compat(const struct utmpx *ux, struct utmp32 *u)
-#else /* __LP64__ */
-_utmp_compat(const struct utmpx *ux, struct utmp *u)
-#endif /* __LP64__ */
-{
-#ifdef __LP64__
-	_getutmp32(ux, u);
-#else /* __LP64__ */
-	getutmp(ux, u);
-#endif /* __LP64__ */
-
-	switch (ux->ut_type) {
-	case BOOT_TIME:
-	case SHUTDOWN_TIME:
-		bzero(u->ut_line, sizeof(u->ut_line));
-		u->ut_line[0] = '~';
-		bzero(u->ut_name, sizeof(u->ut_name));
-		strcpy(u->ut_name, (ux->ut_type == BOOT_TIME ? "reboot" : "shutdown"));
-		return UTMP_COMPAT_WTMP;
-	case OLD_TIME:
-	case NEW_TIME:
-		bzero(u->ut_line, sizeof(u->ut_line));
-		u->ut_line[0] = (ux->ut_type == OLD_TIME ? '|' : '{');
-		bzero(u->ut_name, sizeof(u->ut_name));
-		strcpy(u->ut_name, "date");
-		return UTMP_COMPAT_WTMP;
-	case USER_PROCESS:
-		return UTMP_COMPAT_UTMP0 | UTMP_COMPAT_WTMP | UTMP_COMPAT_LASTLOG;
-	case DEAD_PROCESS:
-		bzero(u->ut_name, sizeof(u->ut_name));
-		bzero(u->ut_host, sizeof(u->ut_host));
-		return UTMP_COMPAT_UTMP1 | UTMP_COMPAT_WTMP;
-	}
-	return 0;	/* skip */;
-}
-
-/*
- * Write _PATH_LASTLOG given a struct utmp record.  We use
- * advisory record locking.
- */
-__private_extern__ void
-#ifdef __LP64__
-_write_lastlog(const struct utmp32 *u, const struct utmpx *ux)
-#else /* __LP64__ */
-_write_lastlog(const struct utmp *u, const struct utmpx *ux)
-#endif /* __LP64__ */
-{
-	int fd;
-#ifdef __LP64__
-	struct lastlog32 l;
-#else /* __LP64__ */
-	struct lastlog l;
-#endif /* __LP64__ */
-	struct flock lock;
-	struct passwd pw;
-	// sizeof(ux->ut_user) > sizeof(u->ut_name)
-	char name[sizeof(ux->ut_user) + 1];
+	struct passwd pw, *res = NULL;
+	long size = sysconf(_SC_GETPW_R_SIZE_MAX);
+	struct lastlogx *ret = NULL;
 	char *buf;
-	off_t off;
-	int retry = 10;
 
-	if (ux) {
-		if(!*ux->ut_user)
-			return;
-		strncpy(name, ux->ut_user, sizeof(ux->ut_user));
-		name[sizeof(ux->ut_user)] = 0;
-	} else {
-		if (!*u->ut_name)
-			return;
-		strncpy(name, u->ut_name, sizeof(u->ut_name));
-		name[sizeof(u->ut_name)] = 0;
-	}
-	if ((buf = _pwnam_r(name, &pw)) == NULL)
-		return;
-#ifdef __LP64__
-	off = (off_t)pw.pw_uid * sizeof(struct lastlog32);
-#else /* __LP64__ */
-	off = (off_t)pw.pw_uid * sizeof(struct lastlog);
-#endif /* __LP64__ */
+	if (size <= 0)
+		size = 4096;
+	if ((buf = malloc((size_t)size)) == NULL)
+		return (NULL);
+	if (getpwuid_r(uid, &pw, buf, (size_t)size, &res) == 0 && res != NULL)
+		ret = getlastlogxbyname(res->pw_name, ll);
 	free(buf);
-
-	if ((fd = open(_PATH_LASTLOG, O_WRONLY, 0)) < 0)
-		return;
-	(void)lseek(fd, off, SEEK_SET);
-	bzero(&lock, sizeof(lock));
-	lock.l_type = F_WRLCK;
-	lock.l_whence = SEEK_SET;
-	lock.l_start = off;
-#ifdef __LP64__
-	lock.l_len = sizeof(struct lastlog32);
-#else /* __LP64__ */
-	lock.l_len = sizeof(struct lastlog);
-#endif /* __LP64__ */
-	/* try to lock, but give up after retry times, and write anyways */
-	while(retry-- > 0) {
-		if (fcntl(fd, F_SETLK, &lock) == 0)
-			break;
-		usleep(10000);
-	}
-	l.ll_time = u->ut_time;
-	strncpy(l.ll_line, u->ut_line, sizeof(l.ll_line));
-	strncpy(l.ll_host, u->ut_host, sizeof(l.ll_host));
-	(void) write(fd, &l, sizeof(l));
-	lock.l_type = F_UNLCK;
-	(void) fcntl(fd, F_SETLK, &lock);
-	(void) close(fd);
+	return (ret);
 }
-
-/*
- * Write _PATH_UTMP, given a struct utmp, depending on the value of
- * "mustexist".
- */
-__private_extern__ void
-#ifdef __LP64__
-_write_utmp(const struct utmp32 *u, int mustexist)
-#else /* __LP64__ */
-_write_utmp(const struct utmp *u, int mustexist)
-#endif /* __LP64__ */
-{
-	int fd, slot;
-	struct ttyent *ttyp;
-#ifdef __LP64__
-	struct utmp32 tmp;
-#else /* __LP64__ */
-	struct utmp tmp;
-#endif /* __LP64__ */
-	int found = 0;
-	static struct {
-		char line[sizeof(u->ut_line)];
-		int slot;
-	} cache;
-
-	if ((fd = open(_PATH_UTMP, O_RDWR, 0)) < 0)
-		return;
-
-	if (!strncmp(cache.line, u->ut_line, sizeof(u->ut_line))) {
-		slot = cache.slot;
-		found++;
-	}
-	/* do equivalent of ttyslot(), but using u->ut_line */
-	if (!found) {
-		setttyent();
-		slot = 1;
-		for(;;) {
-			if ((ttyp = getttyent()) == NULL)
-				break;
-			if (!strncmp(ttyp->ty_name, u->ut_line, sizeof(u->ut_line))) {
-				strncpy(cache.line, u->ut_line, sizeof(u->ut_line));
-				cache.slot = slot;
-				found++;
-				break;
-			}
-			slot++;
-		}
-		endttyent();
-	}
-
-	if (!found) {	/* no assigned slot */
-#ifdef __LP64__
-		(void)lseek(fd, (off_t)slot * sizeof(struct utmp32), SEEK_SET);
-#else /* __LP64__ */
-		(void)lseek(fd, (off_t)slot * sizeof(struct utmp), SEEK_SET);
-#endif /* __LP64__ */
-		for(;;) {
-			if (read(fd, &tmp, sizeof(tmp)) != sizeof(tmp))
-				break;
-			if (!strncmp(tmp.ut_line, u->ut_line, sizeof(u->ut_line))) {
-				strncpy(cache.line, u->ut_line, sizeof(u->ut_line));
-				cache.slot = slot;
-				found++;
-				break;
-			}
-			slot++;
-		}
-	}
-
-	if (!found && mustexist) {
-		(void)close(fd);
-		return;
-	}
-#ifdef __LP64__
-	(void)lseek(fd, (off_t)slot * sizeof(struct utmp32), SEEK_SET);
-	(void)write(fd, u, sizeof(struct utmp32));
-#else /* __LP64__ */
-	(void)lseek(fd, (off_t)slot * sizeof(struct utmp), SEEK_SET);
-	(void)write(fd, u, sizeof(struct utmp));
-#endif /* __LP64__ */
-	(void)close(fd);
-}
-
-/*
- * Write all the necessary files (utmp, wtmp, lastlog), depending on the
- * given struct utmpx.
- */
-__private_extern__ void
-_write_utmp_compat(const struct utmpx *ux)
-{
-#ifdef __LP64__
-	struct utmp32 u;
-#else /* __LP64__ */
-	struct utmp u;
-#endif /* __LP64__ */
-	int which;
-
-	which = _utmp_compat(ux, &u);
-	if (which & UTMP_COMPAT_UTMP0)
-		_write_utmp(&u, 0);
-	else if (which & UTMP_COMPAT_UTMP1)
-		_write_utmp(&u, 1);
-	if (which & UTMP_COMPAT_WTMP)
-		_write_wtmp(&u);
-	if (which & UTMP_COMPAT_LASTLOG)
-		_write_lastlog(&u, ux);
-}
-
-/* Append a struct wtmp to _PATH_WTMP */
-__private_extern__ void
-#ifdef __LP64__
-_write_wtmp(const struct utmp32 *u)
-#else /* __LP64__ */
-_write_wtmp(const struct utmp *u)
-#endif /* __LP64__ */
-{
-	int fd;
-	struct stat buf;
-
-	if ((fd = open(_PATH_WTMP, O_WRONLY | O_APPEND, 0)) < 0)
-		return;
-	if (fstat(fd, &buf) == 0) {
-		if (write(fd, u, sizeof(*u)) != sizeof(*u))
-			(void) ftruncate(fd, buf.st_size);
-	}
-	(void) close(fd);
-}
-#endif /* UTMP_COMPAT */
-
-/*
- * thread aware SPI
- */
-utmpx_t
-_openutx(const char *name)
-{
-	struct _utmpx *U;
-
-	if ((U = calloc(1, sizeof(struct _utmpx))) == NULL)
-		return NULL;
-	memcpy(U->magic, __utx_magic__, UTMPX_MAGIC);
-	U->utmpx_mutex = (pthread_mutex_t)PTHREAD_MUTEX_INITIALIZER;
-	if (__utmpxname(U, name) == 0) {
-		if (!U->utfile_system)
-			free(U->utfile);
-		free(U);
-		errno = EINVAL;
-		return NULL;
-	}
-	return (utmpx_t)U;
-}
-
-int
-_closeutx(utmpx_t u)
-{
-	struct _utmpx *U = (struct _utmpx *)u;
-
-	if (!U || memcmp(U->magic, __utx_magic__, UTMPX_MAGIC) != 0) {
-		errno = EINVAL;
-		return -1;
-	}
-	UTMPX_LOCK(U);
-	__endutxent(U);
-	if (!U->utfile_system)
-		free(U->utfile);
-	UTMPX_UNLOCK(U);
-	free(U);
-	return 0;
-}
-
-#pragma clang diagnostic pop
