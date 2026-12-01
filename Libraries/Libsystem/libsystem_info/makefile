@@ -99,7 +99,7 @@ SRCS = 	./dns.subproj/herror.c \
 	./rpc.subproj/xdr_stdio.c \
 	./util.subproj/hton.c \
 	./util.subproj/rcmd.c \
-	./gen.subproj/ether_addr.c \
+	./gen.subproj/ethers.c \
 	./gen.subproj/getifmaddrs.c \
 	./lookup.subproj/getnameinfo_link.c \
 	./gen.subproj/configuration_profile.c

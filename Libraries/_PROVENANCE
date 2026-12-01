@@ -55,3 +55,9 @@ SHA-256 26f3e90591c130845d519e177a98163136b96ac153a4486c3f713d703d392898)
   ypexclude and _yp_check, which nothing here calls, and rpc_des.h are
   left out; the headers and sources carry Minkar's __APPLE__ changes for
   the reference's ABI
+- ethers.c (OpenBSD lib/libc/net/ethers.c at 94c3cc4a6774, SHA-256
+  474d52a7122f9b6d2353ac46fbd2a3d2cba6235070bd452893d2766b88fefa2b) and
+  rcmd.c (FreeBSD lib/libc/net/rcmd.c at 812dcfae7c77, SHA-256
+  a52cabe8adfa90050779397daa643b3a271f1aa1537ae5e7151699d296a3b034) in
+  libsystem_info's gen.subproj and util.subproj (SPDX:ISC,
+  SPDX:BSD-3-Clause), with Minkar's __APPLE__ changes

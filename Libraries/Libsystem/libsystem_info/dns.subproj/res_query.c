@@ -1,143 +1,105 @@
 /*
- * Copyright (c) 1999, 2012-2018 Apple Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * Portions Copyright (c) 1999 Apple Computer, Inc.  All Rights
- * Reserved.  This file contains Original Code and/or Modifications of
- * Original Code as defined in and that are subject to the Apple Public
- * Source License Version 1.1 (the "License").  You may not use this file
- * except in compliance with the License.  Please obtain a copy of the
- * License at http://www.apple.com/publicsource and read it before using
- * this file.
- * 
- * The Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON- INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- *
- * @APPLE_LICENSE_HEADER_END@
+ * The BIND 4 resolver calls that libSystem itself answers: res_init(),
+ * res_query() and res_search(), and the _res state they keep. A query is
+ * asked of the system's lookup modules (the "mdns" module, through
+ * mDNSResponder), which hand back the DNS reply packet; the full resolver
+ * is libresolv's. Written for Minkar from the lookup modules' interface
+ * (lookup.subproj/si_module.h) and the published res_query(3).
  */
 
-#include "libinfo_common.h"
+#include <sys/types.h>
+#include <netinet/in.h>
+#include <arpa/nameser.h>
+#include <netdb.h>
+#include <string.h>
 
-#include <dns_sd.h>
-#include <errno.h>
-
-#include <arpa/nameser_compat.h>
-#include <nameser.h>
+/*
+ * <resolv.h> renames these calls to libresolv's (res_9_*); this file
+ * defines the plain names that libSystem exports.
+ */
+#include <resolv.h>
+#undef res_init
+#undef res_query
+#undef res_search
 
 #include "si_module.h"
 
-extern int h_errno;
+int res_init(void);
+int res_query(const char *, int, int, u_char *, int);
+int res_search(const char *, int, int, u_char *, int);
 
-// Storage for the global struct __res_9_state.
-// The BIND9 libresolv.dylib shares the same storage for this structure as the
-// legacy BIND8 libsystem_info.dylib. This implementation does not require the
-// _res structure but libresolv.dylib does and many 3rd-party applications
-// access this global symbol directly so we preserve it here.
-#ifdef __LP64__
-#define RES_9_STATE_SIZE 552
-#else
-#define RES_9_STATE_SIZE 512
-#endif
-LIBINFO_EXPORT
-char _res[RES_9_STATE_SIZE] = {0};
+struct __res_state _res;
 
-LIBINFO_EXPORT
 int
 res_init(void)
 {
-	// For compatibility only.
+	_res.retrans = RES_TIMEOUT;
+	_res.retry = RES_DFLRETRY;
+	_res.options = RES_DEFAULT | RES_INIT;
+	_res.ndots = 1;
 	return 0;
 }
 
-// Perform a DNS query. Returned DNS response is placed in the answer buffer.
-// A preliminary check of the answer is performed and success is returned only
-// if no error is indicated in the answer and the answer count is nonzero.
-// Returns the size of the response on success, or -1 with h_errno set.
+/*
+ * Asks the lookup modules; puts as much of the reply as fits in answer
+ * and returns the reply's whole length, or -1 with h_errno set.
+ */
 static int
-_mdns_query(int call, const char *name, int class, int type, u_char *answer, int anslen)
+ask(int call, const char *name, int class, int type, u_char *answer,
+    int anslen)
 {
-	int res = -1;
+	si_mod_t *si;
 	si_item_t *item;
-	uint32_t err;
-	int cpylen = 0;
-	
-	si_mod_t *dns = si_module_with_name("mdns");
-	if (dns == NULL) {
+	si_dnspacket_t *p;
+	uint32_t err = SI_STATUS_NO_ERROR;
+	int len;
+
+	if (name == NULL || answer == NULL || anslen < 0) {
 		h_errno = NO_RECOVERY;
 		return -1;
 	}
-	
-	item = dns->vtable->sim_item_call(dns, call, name, NULL, NULL, class, type, &err);
-	
-	if (item != NULL) {
-		si_dnspacket_t *p;
-		
-		p = (si_dnspacket_t *)((uintptr_t)item + sizeof(si_item_t));
-		
-		res = p->dns_packet_len;
-		
-		if (res >= 0 && anslen >= 0) {
-			// Truncate destination buffer size.
-			memcpy(answer, p->dns_packet, (cpylen = MIN(res, anslen)));
-		}
-		else {
-			h_errno = NO_RECOVERY;
-			res = -1;
-		}
-		
-		si_item_release(item);
+	if ((_res.options & RES_INIT) == 0)
+		res_init();
+
+	si = si_module_with_name("mdns");
+	if (si == NULL) {
+		h_errno = NO_RECOVERY;
+		return -1;
+	}
+	item = si_item_call(si, call, name, NULL, NULL, (uint32_t)class,
+	    (uint32_t)type, &err);
+	if (item == NULL) {
+		h_errno = err != SI_STATUS_NO_ERROR ? (int)err : HOST_NOT_FOUND;
+		si_module_release(si);
+		return -1;
+	}
+
+	p = (si_dnspacket_t *)((uintptr_t)item + sizeof(si_item_t));
+	len = p->dns_packet_len;
+	if (len < 0 || p->dns_packet == NULL) {
+		h_errno = NO_RECOVERY;
+		len = -1;
 	} else {
-		h_errno = HOST_NOT_FOUND;
-		res = -1;
+		memcpy(answer, p->dns_packet, len < anslen ? len : anslen);
 	}
 
-	if (cpylen >= sizeof(HEADER)) {
-		HEADER *hp = (HEADER *)answer;
-		switch (hp->rcode) {
-			case NXDOMAIN:
-				h_errno = HOST_NOT_FOUND;
-				res = -1;
-				break;
-			case SERVFAIL:
-				h_errno = TRY_AGAIN;
-				res = -1;
-				break;
-			case NOERROR:
-				if (ntohs(hp->ancount) == 0) {
-					h_errno = NO_DATA;
-					res = -1;
-				}
-				break;
-			case FORMERR:
-			case NOTIMP:
-			case REFUSED:
-			default:
-				h_errno = NO_RECOVERY;
-				res = -1;
-				break;
-		}
-	}
-
-	si_module_release(dns);
-	return res;
+	si_item_release(item);
+	si_module_release(si);
+	return len;
 }
 
-LIBINFO_EXPORT
 int
 res_query(const char *name, int class, int type, u_char *answer, int anslen)
 {
-	return _mdns_query(SI_CALL_DNS_QUERY, name, class, type, answer, anslen);
+	return ask(SI_CALL_DNS_QUERY, name, class, type, answer, anslen);
 }
 
-LIBINFO_EXPORT
 int
 res_search(const char *name, int class, int type, u_char *answer, int anslen)
 {
-	return _mdns_query(SI_CALL_DNS_SEARCH, name, class, type, answer, anslen);
+	return ask(SI_CALL_DNS_SEARCH, name, class, type, answer, anslen);
 }
