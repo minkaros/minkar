@@ -24,7 +24,7 @@ SRCS =	pfctl.c parse.y pfctl_parser.c pf_print_state.c pfctl_altq.c \
 MAN =
 YACC =		byacc
 YFLAGS =
-XNU =	${ROOT_SOURCE_DIR}/Kernel/xnu
+XNU =	${XNU_USERLAND}
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -DPRIVATE -I${.OBJDIR}/inc -I${.CURDIR} \
 	-include pfctl_darwin.h \

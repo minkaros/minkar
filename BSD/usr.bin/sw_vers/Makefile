@@ -6,7 +6,7 @@ MK_WERROR = no
 
 CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -I${ROOT_SOURCE_DIR}/Frameworks \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern
+	-I${XNU_USERLAND}/libkern
 
 LDFLAGS = -framework CoreFoundation -Wl,-platform_version -Wl,macos \
 	  -Wl,${MACOS_VERSION_MIN} -Wl,${MACOS_VERSION_MIN} \

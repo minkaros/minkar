@@ -54,7 +54,7 @@ CFLAGS = -Os --target=${CpuArch}-apple-darwin --sysroot=${MINKAR_SDKROOT} \
 	-I${.CURDIR}/fbsdcompat -I${.CURDIR}/include -I${.CURDIR}/gen \
 	-I${.CURDIR}/locale -I${.CURDIR}/locale/FreeBSD \
 	-I${.CURDIR}/stdtime/FreeBSD -I${.CURDIR}/darwin \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/spawn
+	-I${XNU_USERLAND}/libsyscall/wrappers/spawn
 .export CFLAGS
 
 ACFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}

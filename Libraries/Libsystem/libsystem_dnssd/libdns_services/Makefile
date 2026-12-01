@@ -18,7 +18,7 @@
 #         ${ROOT_SOURCE_DIR}/BSD/usr.sbin/mDNSResponder/mDNSMacOSX/xpc_services
 #         ${ROOT_SOURCE_DIR}/BSD/usr.sbin/mDNSResponder/mDNSMacOSX
 #         ${ROOT_SOURCE_DIR}/Libraries/openbsm
-#         ${ROOT_SOURCE_DIR}/Kernel/xnu/libkern
+#         ${XNU_USERLAND}/libkern
 #         ${MINKAR_SDKROOT}/System/Library/PrivateFrameworks/CoreUtils.framework/Versions/A/Headers)
 # 
 #     target_link_options(dns_services PRIVATE
@@ -39,7 +39,7 @@
 #     target_include_directories(liblog_mdnsresponder PRIVATE
 #         ${ROOT_SOURCE_DIR}/Frameworks
 #         ${ROOT_SOURCE_DIR}/Frameworks/Foundation/Headers
-#         ${ROOT_SOURCE_DIR}/Kernel/xnu/libkern
+#         ${XNU_USERLAND}/libkern
 #         ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch
 #         ${ROOT_SOURCE_DIR}/BSD/usr.sbin/mDNSResponder/Clients/dnssdutil
 #         ${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders)

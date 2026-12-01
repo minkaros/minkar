@@ -8,18 +8,18 @@ SRCS = libbootstrap.c liblaunch.c libvproc.c \
 COMMONFLAGS = --sysroot=${MINKAR_SDKROOT} -g -DPRIVATE \
 	-mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-implicit-function-declaration -Wno-int-conversion \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd -I${.CURDIR} \
+	-I${XNU_USERLAND}/bsd -I${.CURDIR} \
 	-I${.CURDIR:H}/libdispatch/config \
 	-I${.CURDIR:H}/libsystem_pthread \
 	-I${.CURDIR:H}/libsystem_c/fbsdcompat \
 	-I${ROOT_SOURCE_DIR}/BSD/sbin/launchd \
 	-I${MINKAR_SDKROOT}/usr/local/include \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/libproc \
+	-I${XNU_USERLAND}/libsyscall/wrappers/libproc \
 	-I${.CURDIR:H} -I${.OBJDIR} -I${.CURDIR:H}/private \
-	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/osfmk \
-	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/san
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${XNU_USERLAND}/osfmk \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/san
 
 CFLAGS = ${COMMONFLAGS}
 #	-include${MINKAR_SDKROOT}/usr/include/sys/_types/_mach_port_t.h \

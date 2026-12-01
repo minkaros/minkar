@@ -24,7 +24,7 @@ LDADD += -lbsm -framework CoreFoundation
 CLEANFILES += fseventsdServer.c fseventsdServer.h sys/fsevents.h
 
 # The kernel's interface to /dev/fsevents, which the SDK does not carry.
-sys/fsevents.h: ${ROOT_SOURCE_DIR}/Kernel/xnu/bsd/sys/fsevents.h
+sys/fsevents.h: ${XNU_USERLAND}/bsd/sys/fsevents.h
 	mkdir -p sys
 	rsync -cL ${.ALLSRC} ${.TARGET}
 

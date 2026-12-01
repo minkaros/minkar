@@ -66,7 +66,7 @@ COMMONFLAGS = --target=${CpuArch}-apple-darwin \
 		-I${.CURDIR}/../dyld3/shared-cache \
 		-I${.CURDIR}/../src \
 		-I${.CURDIR}/.. \
-		-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/libproc \
+		-I${XNU_USERLAND}/libsyscall/wrappers/libproc \
 		-I${ROOT_SOURCE_DIR}/Kernel/Extensions/corecrypto/include \
 		-I${MINKAR_SDKROOT}/usr/local/include/kernel \
 		-isystem${MINKAR_SDKROOT}/usr/include \

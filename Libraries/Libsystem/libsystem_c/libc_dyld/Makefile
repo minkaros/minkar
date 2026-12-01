@@ -32,16 +32,16 @@ SRCS = gen/FreeBSD/arc4random.c \
 
 CFLAGS += -DPRIVATE -U__DARWIN_NON_CANCELABLE -D__DARWIN_NON_CANCELABLE=0 \
 	-DVARIANT_STATIC -DVARIANT_CANCELABLE -DVARIANT_DARWINEXTSN \
-	-I${ROOT_BINARY_DIR}/Kernel/xnu/EXPORT_HDRS/bsd \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/mach \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/bsd \
+	-I${XNU_USERLAND}/libsyscall/mach \
 	-I${.CURDIR:H}/fbsdcompat -I${.CURDIR:H}/gdtoa \
-	-I${ROOT_BINARY_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
 	-I${.CURDIR:H}/../private \
 	-I${.CURDIR:H}/../libsystem_info/membership.subproj \
 	-I${.CURDIR:H}/../libsystem_info/lookup.subproj \
 	-I${.CURDIR:H}/../libsystem_blocks \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
+	-I${XNU_USERLAND}/bsd \
+	-I${XNU_USERLAND}/libkern \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
 	${CFLAGS.${.TARGET:T}}
 

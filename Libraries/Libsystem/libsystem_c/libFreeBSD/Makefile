@@ -463,25 +463,25 @@ SRCS += gdtoa/FreeBSD/machdep_ldisd.c
 
 SLF = /System/Library/Frameworks
 CFLAGS += -DHAVE_STDINT_H -D__isthreaded -DPRIVATE -I${.CURDIR:H}/include \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
-	-I${ROOT_BINARY_DIR}/Kernel/xnu/EXPORT_HDRS/bsd \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/mach \
+	-I${XNU_USERLAND}/bsd \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/bsd \
+	-I${XNU_USERLAND}/libsyscall/mach \
 	-I${.CURDIR:H}/fbsdcompat \
 	-I${.CURDIR:H}/gdtoa \
 	-I${.CURDIR:H}/gdtoa/FreeBSD \
-	-I${ROOT_BINARY_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
 	-I${.CURDIR:H}/../private \
 	-I${.CURDIR:H}/../libsystem_info/membership.subproj \
 	-I${.CURDIR:H}/../libsystem_info/lookup.subproj \
 	-I${.CURDIR:H}/../libsystem_info/gen.subproj \
 	-I${.CURDIR:H}/../libsystem_notify \
 	-I${.CURDIR:H}/../libsystem_blocks \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/spawn \
-        -I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/libproc \
+	-I${XNU_USERLAND}/libkern \
+	-I${XNU_USERLAND}/libsyscall/wrappers/spawn \
+        -I${XNU_USERLAND}/libsyscall/wrappers/libproc \
 	-I${SDK_SOURCE_DIR}/usr/include \
 	-I${SDK_SOURCE_DIR}/usr/include -I${SDK_SOURCE_DIR}/usr/include/arpa \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/EXTERNAL_HEADERS \
+	-I${XNU_USERLAND}/EXTERNAL_HEADERS \
 	-Wimplicit-fallthrough -Wno-unknown-pragmas -Wno-assume \
 	-Wformat-nonliteral -Wno-vla-extension -Wundef-prefix=SUPPORT_ \
 	-include${.CURDIR}/../fbsdcompat/_fbsd_compat_.h \

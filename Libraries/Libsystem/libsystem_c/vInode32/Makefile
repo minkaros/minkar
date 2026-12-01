@@ -17,12 +17,12 @@ SRCS = gen/fts.c \
 
 CFLAGS += -DPRIVATE -U__DARWIN_64_BIT_INO_T -D__DARWIN_64_BIT_INO_T=0 \
 	-DBUILDING_VARIANT -DVARIANT_INODE32 -D__isthreaded \
-	-I${.CURDIR:H}/include -I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/mach \
-	-I${ROOT_BINARY_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
+	-I${.CURDIR:H}/include -I${XNU_USERLAND}/bsd \
+	-I${XNU_USERLAND}/libsyscall/mach \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
 	-I${.CURDIR:H}/../private -I${.CURDIR:H}/fbsdcompat \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
-	-include${ROOT_SOURCE_DIR}/Kernel/xnu/bsd/sys/dirent.h \
+	-include${XNU_USERLAND}/bsd/sys/dirent.h \
 	${CFLAGS.${.TARGET:T}}
 
 CFLAGS.glob.o = -DLIBC_ALIAS_GLOB

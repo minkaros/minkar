@@ -127,8 +127,8 @@ CFLAGS = -O2 -ObjC -DCF_BUILDING_CF -DU_SHOW_CPLUSPLUS_API -DU_SHOW_DRAFT_API \
         -DINCLUDE_OBJC -DUSE_STRING_ROM -DTARGET_OS_IOSMAC=0 \
         -fexceptions -fconstant-cfstrings \
         -Wno-implicit-function-declaration -Wno-return-type \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/osfmk \
+	-I${XNU_USERLAND}/bsd \
+	-I${XNU_USERLAND}/osfmk \
 	-I${.OBJDIR} -I${ROOT_SOURCE_DIR}/Frameworks \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private \
@@ -140,10 +140,10 @@ CFLAGS = -O2 -ObjC -DCF_BUILDING_CF -DU_SHOW_CPLUSPLUS_API -DU_SHOW_DRAFT_API \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_blocks \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel ${CFLAGS.${.TARGET:T}} \
-	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
         -I${.CURDIR:H}/Foundation/Headers \
-	-include${ROOT_SOURCE_DIR}/Kernel/xnu/osfmk/mach/error.h \
-	-include${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/mach/mach/mach.h \
+	-include${XNU_USERLAND}/osfmk/mach/error.h \
+	-include${XNU_USERLAND}/libsyscall/mach/mach/mach.h \
 	-include${.CURDIR}/CoreFoundation_Prefix.h
 
 LDFLAGS = -Wl,-dylib -fexceptions -Wl,-init,___CFInitialize \

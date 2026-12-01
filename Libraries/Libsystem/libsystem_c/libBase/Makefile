@@ -94,22 +94,22 @@ SRCS = \
 SLF = /System/Library/Frameworks
 CFLAGS += -DHAVE_STDINT_H -DPRIVATE \
 	-I${.CURDIR:H}/include \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
-	-I${ROOT_BINARY_DIR}/Kernel/xnu/EXPORT_HDRS/bsd \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/mach \
+	-I${XNU_USERLAND}/bsd \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/bsd \
+	-I${XNU_USERLAND}/libsyscall/mach \
 	-I${.CURDIR:H}/fbsdcompat \
 	-I${.CURDIR:H}/gdtoa \
-	-I${ROOT_BINARY_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
 	-I${.CURDIR:H}/../private \
 	-I${.CURDIR:H}/../libsystem_info/membership.subproj \
 	-I${.CURDIR:H}/../libsystem_info/lookup.subproj \
 	-I${.CURDIR:H}/../libsystem_notify \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
+	-I${XNU_USERLAND}/libkern \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/spawn \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
+	-I${XNU_USERLAND}/libsyscall/wrappers/spawn \
+	-I${XNU_USERLAND}/libkern \
 	-I${SDK_SOURCE_DIR}/usr/include \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/EXTERNAL_HEADERS \
+	-I${XNU_USERLAND}/EXTERNAL_HEADERS \
 	-Wimplicit-fallthrough -Wno-unknown-pragmas -Wno-assume \
 	-Wformat-nonliteral -Wno-vla-extension -Wundef-prefix=SUPPORT_ \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \

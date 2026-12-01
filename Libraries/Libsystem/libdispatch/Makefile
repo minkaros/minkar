@@ -58,10 +58,10 @@ CFLAGS = -Os -fvisibility=hidden -DTARGET_OS_BRIDGE=0 -DHAVE_CONFIG_H -DHAVE_MAC
 	-I${.CURDIR}/../../libsystem_blocks -I${.OBJDIR}/.. -I${.CURDIR}/src \
 	-I${.OBJDIR} -I${.CURDIR}/../../libsystem_pthread \
 	-I${.CURDIR}/../../libsystem_platform/include \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/libproc \
+	-I${XNU_USERLAND}/libkern \
+	-I${XNU_USERLAND}/bsd \
+	-I${XNU_USERLAND}/libsyscall \
+	-I${XNU_USERLAND}/libsyscall/wrappers/libproc \
 	-I${ROOT_SOURCE_DIR}/Frameworks/Foundation/Headers \
 	-I${.CURDIR}/../../private -I${.CURDIR}/../private
 

@@ -31,7 +31,7 @@ CLEANFILES += lockd_mach.h lockd_machUser.c
 # The client side of rpc.lockd's Mach interface (nfsd pings lockd).
 lockd_mach.h lockd_machUser.c: ${.CURDIR}/dist/lockd_mach.defs
 	${MIG} -cc ${CC} -novouchers -I${.CURDIR}/dist \
-	    -I${ROOT_SOURCE_DIR}/Kernel/xnu/osfmk \
+	    -I${XNU_USERLAND}/osfmk \
 	    -mmacos-version-min=${MACOS_VERSION_MIN} \
 	    -header lockd_mach.h -user lockd_machUser.c -server /dev/null \
 	    -sheader /dev/null ${.ALLSRC}

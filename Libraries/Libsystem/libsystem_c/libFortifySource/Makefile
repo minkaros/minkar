@@ -21,6 +21,6 @@ SRCS = secure/strlcat_chk.c \
 	secure/vsnprintf_chk.c
 
 CFLAGS += -DHAVE_STDINT_H -DHAVE_CONFIG_H -fno-builtin \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd -I${.CURDIR:H}/../private
+	-I${XNU_USERLAND}/bsd -I${.CURDIR:H}/../private
 
 .include <bsd.lib.mk>

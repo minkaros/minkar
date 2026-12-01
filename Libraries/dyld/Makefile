@@ -42,7 +42,7 @@ COMMONFLAGS = -Os -w --target=${CpuArch}-apple-darwin -dylib \
 	-Wno-nullability-completeness -Wno-incompatible-sysroot \
 	-Wno-availability -nostdinc++ -I${SDK_SOURCE_DIR}/usr/include/c++/v1 \
 	-I${.CURDIR}/src -I${.CURDIR}/dyld3/shared-cache \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd -I${.CURDIR}/dyld3 \
+	-I${XNU_USERLAND}/bsd -I${.CURDIR}/dyld3 \
 	-I${.CURDIR}/../Libsystem/libsystem_c/include \
 	-I${.CURDIR}/../Libsystem/libsystem_c/locale \
 	-I${.CURDIR}/../Libsystem/libsystem_c/locale/FreeBSD \
@@ -50,10 +50,10 @@ COMMONFLAGS = -Os -w --target=${CpuArch}-apple-darwin -dylib \
 	-I${.CURDIR}/../Libsystem/libsystem_c/stdtime/FreeBSD \
 	-I${.CURDIR}/../Libsystem/private \
 	-I${.CURDIR}/../Libsystem/liblaunch -I${.CURDIR}/../openbsm \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/libproc \
+	-I${XNU_USERLAND}/libkern \
+	-I${XNU_USERLAND}/libsyscall/wrappers/libproc \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/EXTERNAL_HEADERS
+	-I${XNU_USERLAND}/EXTERNAL_HEADERS
 
 C_INCS= \
 	-include${SDK_SOURCE_DIR}/usr/include/AvailabilityInternal.h \

@@ -2,7 +2,7 @@ SUBDIR =
 MK_WERROR = no
 LIB = kxld
 
-.PATH: ${ROOT_SOURCE_DIR}/Kernel/xnu/libkern/kxld
+.PATH: ${XNU_USERLAND}/libkern/kxld
 SRCS =	kxld.c \
 	kxld_array.c \
 	kxld_copyright.c \

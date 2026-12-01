@@ -10,8 +10,9 @@
 # name does not say what it is).
 # Or a git source: "git URL", "commit SHA" (the commit, which git checks
 # every object it fetches against) and "path P" lines, the only parts of
-# the tree fetched (a partial, sparse clone at that commit); the checkout
-# goes to CACHE/<name>-<first 12 of SHA>, name from the "name" line.
+# the tree fetched (a partial, sparse clone at that commit), less the
+# "exclude P" lines (P may hold * wildcards); the checkout goes to
+# CACHE/<name>-<first 12 of SHA>, name from the "name" line.
 set -eu
 manifest=$1
 cache=$2
@@ -19,13 +20,14 @@ git=$(awk '$1 == "git" { print $2 }' "$manifest")
 if [ -n "$git" ]; then
 	commit=$(awk '$1 == "commit" { print $2 }' "$manifest")
 	name=$(awk '$1 == "name" { print $2 }' "$manifest")
-	paths=$(awk '$1 == "path" { print $2 }' "$manifest")
+	paths=$(awk '$1 == "path" { print $2 } $1 == "exclude" { print "!" $2 }' "$manifest")
 	dir=$cache/$name-$(printf %.12s "$commit")
 	if [ ! -d "$dir" ] || [ "$(cat "$dir/.minkar-paths" 2>/dev/null)" != "$paths" ]; then
 		rm -rf "$dir.part" && mkdir -p "$dir.part"
 		(cd "$dir.part" && git init -q && git remote add origin "$git" &&
 		    git sparse-checkout init --no-cone > /dev/null &&
-		    printf '%s\n' $paths | sed 's|^|/|' > .git/info/sparse-checkout &&
+		    printf '%s\n' "$paths" | sed -e 's|^!|!/|' -e '/^!/!s|^|/|' \
+		        > .git/info/sparse-checkout &&
 		    git fetch -q --depth 1 --filter=blob:none origin "$commit" &&
 		    git checkout -q FETCH_HEAD &&
 		    [ "$(git rev-parse HEAD)" = "$commit" ]) ||

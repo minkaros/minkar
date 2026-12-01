@@ -131,7 +131,7 @@ HDRS = -I${.CURDIR} \
 	-I${ROOT_SOURCE_DIR}/BSD/sbin/launchd \
 	-I${MINKAR_SDKROOT}/usr/include/arpa \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
+	-I${XNU_USERLAND}/libkern \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders
 
 # DS_AVAILABLE: users and groups from the directory service (directoryd,

@@ -120,20 +120,20 @@ CFLAGS = ${DEFS} -fblocks --sysroot=${MINKAR_SDKROOT} \
 # CF_ENUM, rdar://121475724
 
 CFLAGS += \
-	-I${.CURDIR}/../xnu/osfmk \
-	-I${.CURDIR}/../xnu/libkern -I${.CURDIR}/../xnu/iokit \
+	-I${XNU_USERLAND}/osfmk \
+	-I${XNU_USERLAND}/libkern -I${XNU_USERLAND}/iokit \
 	-I${.OBJDIR} \
 	-I${MINKAR_SDKROOT}/usr/local/include \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
-	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
-	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/san \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/san \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/PrivateHeaders \
 	-I${MINKAR_SDKROOT}${SLF}/Kernel.framework/Headers \
 	${CFLAGS.${.TARGET:T}} \
 	-include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
-	-include${.CURDIR:H}/xnu/libkern/libkern/OSTypes.h \
+	-include${XNU_USERLAND}/libkern/libkern/OSTypes.h \
 	-include${MINKAR_SDKROOT}/usr/include/MacTypes.h \
 	-I${ROOT_SOURCE_DIR}/Frameworks/Security/header_symlinks \
 	-I${ROOT_SOURCE_DIR}/Frameworks/Security/header_symlinks/macOS \
@@ -161,7 +161,7 @@ CFLAGS.IOHIDConnectionObjc.o = -include${MINKAR_SDKROOT}/usr/local/include/kerne
 CFLAGS.HIDEventBase.o = -include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern
+	-I${XNU_USERLAND}/libkern
 CFLAGS.HIDServiceBase.o = -include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h
@@ -177,7 +177,7 @@ CFLAGS.HIDServiceClientBase.o = -include${MINKAR_SDKROOT}/usr/include/i386/endia
 CFLAGS.HIDDeviceBase.o = -include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern
+	-I${XNU_USERLAND}/libkern
 CFLAGS.IOPMLib.o = -I${.CURDIR}
 CFLAGS.IOPMAutoWake.o = -I${.CURDIR} \
 	-I${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/pwr_mgt
@@ -188,7 +188,7 @@ CFLAGS.IOPMRepeatingPower.o = -I${.CURDIR} \
 CFLAGS.IOPMUPSPrefs.o = -I${.CURDIR}
 CFLAGS.IOGraphicsLib.o = -I${.CURDIR}
 CFLAGS.IOEventStatusAPI.o = -std=gnu++11 -I${.CURDIR} -I${.CURDIR}/hid.subproj \
-	-Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/libkern \
+	-Wno-elaborated-enum-base -I${XNU_USERLAND}/libkern \
 	-include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
@@ -196,7 +196,7 @@ CFLAGS.IOEventStatusAPI.o = -std=gnu++11 -I${.CURDIR} -I${.CURDIR}/hid.subproj \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/hid/IOHIDEventSystemClientPrivate.h
 CFLAGS.AdjustForNewSegmentLocation.o = -Wno-elaborated-enum-base
 CFLAGS.IOHIDLib.o = -Wno-elaborated-enum-base \
-	-std=gnu++03 -I${.CURDIR:H}/xnu/libkern -I${.OBJDIR} \
+	-std=gnu++03 -I${XNU_USERLAND}/libkern -I${.OBJDIR} \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
 	-I${.CURDIR}/hidsystem.subproj -I${.CURDIR}/hid.subproj \
 	-I${.CURDIR} \
@@ -209,30 +209,30 @@ CFLAGS.KextManager.o = -I${.OBJDIR}
 CFLAGS.IOPowerSources.o = -I${.CURDIR}
 CFLAGS.IOPowerSourcesPrivate.o = -I${.CURDIR}
 CFLAGS.IOPMLibPrivate.o = -I${.CURDIR}
-CFLAGS.IOHIDValue.o = -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/libkern \
+CFLAGS.IOHIDValue.o = -Wno-elaborated-enum-base -I${XNU_USERLAND}/libkern \
 	-include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h
-CFLAGS.IOHIDElement.o = -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/libkern \
+CFLAGS.IOHIDElement.o = -Wno-elaborated-enum-base -I${XNU_USERLAND}/libkern \
 	-include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h \
 	-include${.CURDIR}/CFIOKitShim.h
-CFLAGS.IOHIDEvent.o = -ObjC++ -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/libkern \
+CFLAGS.IOHIDEvent.o = -ObjC++ -Wno-elaborated-enum-base -I${XNU_USERLAND}/libkern \
 	-include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h
-CFLAGS.IOHIDDevice.o = -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/libkern \
+CFLAGS.IOHIDDevice.o = -Wno-elaborated-enum-base -I${XNU_USERLAND}/libkern \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private \
 	-include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
 	-include${.CURDIR}/CFIOKitShim.h
-CFLAGS.IOHIDLibPrivate.o = -ObjC++ -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/libkern \
-	-I${.CURDIR:H}/xnu/libkern/libkern \
+CFLAGS.IOHIDLibPrivate.o = -ObjC++ -Wno-elaborated-enum-base -I${XNU_USERLAND}/libkern \
+	-I${XNU_USERLAND}/libkern/libkern \
 	-I${.CURDIR}/hid.subproj \
 	-I${.CURDIR:H}/Extensions/IOHIDFamily/IOHIDFamily \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
@@ -240,20 +240,20 @@ CFLAGS.IOHIDLibPrivate.o = -ObjC++ -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h \
 	-include${.CURDIR:H}/Extensions/IOHIDFamily/IOHIDFamily/IOHIDEventTypes.h \
 	-include${.CURDIR:H}/Extensions/IOHIDFamily/IOHIDFamily/AppleHIDUsageTables.h
-CFLAGS.IOHIDManager.o = -ObjC++ -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/libkern \
-	-I${.CURDIR:H}/xnu/libkern/libkern \
+CFLAGS.IOHIDManager.o = -ObjC++ -Wno-elaborated-enum-base -I${XNU_USERLAND}/libkern \
+	-I${XNU_USERLAND}/libkern/libkern \
 	-I${.CURDIR}/hid.subproj \
 	-I${.CURDIR:H}/Extensions/IOHIDFamily/IOHIDFamily \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h \
 	-include${.CURDIR}/CFIOKitShim.h
-CFLAGS.IOHIDQueue.o = -ObjC++ -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/libkern \
+CFLAGS.IOHIDQueue.o = -ObjC++ -Wno-elaborated-enum-base -I${XNU_USERLAND}/libkern \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h
-CFLAGS.IOHIDTransaction.o = -ObjC++ -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu/libkern \
+CFLAGS.IOHIDTransaction.o = -ObjC++ -Wno-elaborated-enum-base -I${XNU_USERLAND}/libkern \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
@@ -261,10 +261,10 @@ CFLAGS.IOHIDTransaction.o = -ObjC++ -Wno-elaborated-enum-base -I${.CURDIR:H}/xnu
 CFLAGS.IOPMPowerNotifications.o = -I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_c \
         -I${.CURDIR}
 CFLAGS.OSKext.o = -I${.CURDIR}/kext.subproj -I${.CURDIR}/stubs \
-        -I${.CURDIR:H}/xnu/libkern/libkern
+        -I${XNU_USERLAND}/libkern/libkern
 CFLAGS.IOPMAssertions.o = -I${.CURDIR} -I${.CURDIR}/stubs
 CFLAGS.IOHIDUserDevice.o = -ObjC++ -Wno-elaborated-enum-base \
-        -Wno-c++11-narrowing -I${.CURDIR:H}/xnu/libkern \
+        -Wno-c++11-narrowing -I${XNU_USERLAND}/libkern \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private \
         -I${.CURDIR}/hid.subproj \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
@@ -273,7 +273,7 @@ CFLAGS.IOHIDUserDevice.o = -ObjC++ -Wno-elaborated-enum-base \
 
 MIG_DEFS = -DIOKIT -DPRIVATE -DNO_SECURITY_FRAMEWORK
 MIGFLAGS = -cc ${CC} -novouchers -server /dev/null ${MIG_DEFS} \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/osfmk \
+	-I${XNU_USERLAND}/osfmk \
 	-mmacos-version-min=${MACOS_VERSION_MIN}
 
 iokitPrivateHdrs = ${MINKAR_SDKROOT}/System/Library/Frameworks/IOKit.framework/Versions/A/PrivateHeaders
@@ -437,7 +437,7 @@ copy_headers: .PHONY
 	ln -sf Versions/A/PrivateHeaders \
 	  ${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders
 	mkdir -p ${MINKAR_SDKROOT}${SLF}/DriverKit.framework/Versions/A/Headers
-	rsync -ctL ${ROOT_SOURCE_DIR}/Kernel/xnu/libkern/libkern/c++/OSMetaClass.h \
+	rsync -ctL ${XNU_USERLAND}/libkern/libkern/c++/OSMetaClass.h \
 		${MINKAR_SDKROOT}${SLF}/DriverKit.framework/Versions/A/Headers
 	rm -f ${MINKAR_SDKROOT}${SLF}/DriverKit.framework/Headers \
 		${MINKAR_SDKROOT}${SLF}/DriverKit.framework/PrivateHeaders

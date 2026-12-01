@@ -13,7 +13,7 @@ MAN =	launchd.conf.5 launchd.plist.5 launchd.8
 
 LIBLAUNCH =	${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch
 LIBSYSTEM =	${ROOT_SOURCE_DIR}/Libraries/Libsystem
-XNU =		${ROOT_SOURCE_DIR}/Kernel/xnu
+XNU =		${XNU_USERLAND}
 
 COMMONFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-DPRIVATE -fblocks \

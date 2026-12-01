@@ -1,0 +1,30 @@
+# Darwin 19's xnu (and its pthread kext's headers) for the userland
+# (Libraries, BSD, CoreServices and Frameworks), while the userland is still Darwin 19's and the kernel is
+# Darwin 25's (Docs/ADR/0003-Kernel-Upgrade.md, KX1): Minkar's own
+# Kernel/xnu (xnu-6153.141.1 with its changes for Linux) at a published
+# commit of devel. Its headers go into Minkar.sdk and libsystem_kernel is
+# built from its libsyscall; libsystem_pthread reads the kext's kern/
+# headers (XNU_USERLAND_PTHREAD). xnu-12377 (Kernel/xnu) installs its
+# headers into a root of its own, for the kernel and the kexts.
+# The DriverKit headers and implementations made by the vendor's iig are
+# left out: the toolchain's iig makes them from the .iig files.
+name minkar-xnu19
+git https://github.com/minkaros/minkar.git
+commit bfe58bc7567e513492ec35e21ff4b95bbbfc4137
+path Kernel/xnu
+path Kernel/Extensions/pthread
+exclude Kernel/xnu/iokit/DriverKit/*.iig.cpp
+exclude Kernel/xnu/iokit/DriverKit/IOBufferMemoryDescriptor.h
+exclude Kernel/xnu/iokit/DriverKit/IODMACommand.h
+exclude Kernel/xnu/iokit/DriverKit/IODataQueueDispatchSource.h
+exclude Kernel/xnu/iokit/DriverKit/IODispatchQueue.h
+exclude Kernel/xnu/iokit/DriverKit/IODispatchSource.h
+exclude Kernel/xnu/iokit/DriverKit/IOInterruptDispatchSource.h
+exclude Kernel/xnu/iokit/DriverKit/IOMemoryDescriptor.h
+exclude Kernel/xnu/iokit/DriverKit/IOMemoryMap.h
+exclude Kernel/xnu/iokit/DriverKit/IOService.h
+exclude Kernel/xnu/iokit/DriverKit/IOServiceNotificationDispatchSource.h
+exclude Kernel/xnu/iokit/DriverKit/IOUserClient.h
+exclude Kernel/xnu/iokit/DriverKit/IOUserServer.h
+exclude Kernel/xnu/iokit/DriverKit/OSAction.h
+exclude Kernel/xnu/iokit/DriverKit/OSObject.h

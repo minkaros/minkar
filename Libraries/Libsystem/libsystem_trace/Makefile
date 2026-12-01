@@ -8,7 +8,7 @@ CFLAGS = -Os -fno-builtin -mmacos-version-min=${MACOS_VERSION_MIN} --sysroot=${M
 	-ObjC -x objective-c -fblocks \
 	-DNUL=\'\0\' -Wno-nullability-completeness \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
+	-I${XNU_USERLAND}/libkern \
 	-I${ROOT_SOURCE_DIR}/Frameworks \
 	-I${MINKAR_SDKROOT}/usr/include \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/PrivateHeaders
@@ -32,7 +32,7 @@ ${.OBJDIR}/lib${LIB}.dylib: lib${LIB}.a
 	mkdir -p ${MINKAR_SDKROOT}/usr/include/os
 	# The public os/log.h is xnu's (os_log, os_log_error...); this
 	# library's own log.h only adds to it, for its own build.
-	rsync -cL ${ROOT_SOURCE_DIR}/Kernel/xnu/libkern/os/log.h ${MINKAR_SDKROOT}/usr/include/os
+	rsync -cL ${XNU_USERLAND}/libkern/os/log.h ${MINKAR_SDKROOT}/usr/include/os
 	rsync -cL ${.CURDIR}/activity.h ${MINKAR_SDKROOT}/usr/include/os
 	rsync -cL ${.CURDIR}/signpost.h ${MINKAR_SDKROOT}/usr/include/os/signpost.h
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/include/minkar

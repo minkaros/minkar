@@ -22,7 +22,7 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-DOS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE -DMAC_OS_X_VERSION_MIN_REQUIRED=1150 \
 	-Wno-implicit-function-declaration -Wno-nullability-completeness \
 	-Wno-int-conversion -Wno-implicit-int \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
+	-I${XNU_USERLAND}/bsd \
 	-I${.CURDIR:H}/libsystem_c/include \
 	-I${.CURDIR:H}/libsystem_c/locale \
 	-I${.CURDIR:H}/libsystem_c/locale/FreeBSD \
@@ -33,9 +33,9 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${.CURDIR:H}/private \
 	-I${.CURDIR}/h \
 	-I${.CURDIR}/../../openbsm \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/spawn \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/libproc \
-	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/libkern \
+	-I${XNU_USERLAND}/libsyscall/wrappers/spawn \
+	-I${XNU_USERLAND}/libsyscall/wrappers/libproc \
+	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/libkern \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders \
 	-include${MINKAR_SDKROOT}/usr/include/os/availability.h \
 	-include${.CURDIR}/../../openbsm/sys/bsm/audit.h

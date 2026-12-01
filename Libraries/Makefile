@@ -38,7 +38,7 @@ all: libcxx_dylib compiler_rt
 # ------------------------------------------------------------------------
 
 RUNTIME_FLAGS = "--sysroot=${MINKAR_SDKROOT} -B${TOOLCHAIN}/usr/bin \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
+	-I${XNU_USERLAND}/bsd \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-Wno-incompatible-sysroot -Wno-user-defined-literals \
@@ -88,7 +88,7 @@ runtime: bootstrap_stubs
 #                           LIBUNWIND
 # ------------------------------------------------------------------------
 LIBUNWIND_FLAGS = -target ${CpuArch}-apple-darwin -isysroot${MINKAR_SDKROOT} \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd -fuse-ld=${LD} \
+	-I${XNU_USERLAND}/bsd -fuse-ld=${LD} \
 	-I${MINKAR_SDKROOT}/usr/include/c++/v1 \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-Wno-incompatible-sysroot -Wno-user-defined-literals \

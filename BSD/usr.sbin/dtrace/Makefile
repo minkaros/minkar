@@ -19,7 +19,7 @@ MK_WERROR = no
 WARNS ?= 0
 PROG_CXX =	dtrace
 DIST =		${.CURDIR}/dist
-XNU =		${ROOT_SOURCE_DIR}/Kernel/xnu
+XNU =		${XNU_USERLAND}
 .PATH: ${DIST}/cmd/dtrace ${DIST}/lib/libelf ${DIST}/lib/libctf/common \
 	${DIST}/lib/libproc ${DIST}/lib/libdtrace/common \
 	${DIST}/lib/libdtrace/apple ${DIST}/lib/libdtrace/i386 \

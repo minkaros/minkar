@@ -55,9 +55,9 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -O
         -fno-common -fverbose-asm -momit-leaf-frame-pointer -DPRIVATE \
         -DDISPATCH_USE_DTRACE=0 -D_FORTIFY_SOURCE=0 -DOS_UNFAIR_LOCK_INLINE=0 \
         -DOSATOMIC_USE_INLINED=0 -DOSATOMIC_DEPRECATED=0 ${SEED_DEFS} \
-        -DOSSPINLOCK_USE_INLINED=0 -I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
+        -DOSSPINLOCK_USE_INLINED=0 -I${XNU_USERLAND}/bsd \
         -I${.CURDIR}/../private -I${.CURDIR}/internal -I${.CURDIR}/os/resolver \
-        -I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers \
+        -I${XNU_USERLAND}/libsyscall/wrappers \
         -I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
         ${CFLAGS.${.TARGET:T}}
 

@@ -20,12 +20,12 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -Os -momit-leaf-frame-pointer \
 	-D__DARWIN_NON_CANCELABLE -D__DARWIN_VERS_1050 -D_FORTIFY_SOURCE=0 \
 	-D__PTHREAD_BUILDING_PTHREAD__ -D__PTHREAD_EXPOSE_INTERNALS__ \
 	-DOS_ATOMIC_CONFIG_MEMORY_ORDER_DEPENDENCY=1 \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
+	-I${XNU_USERLAND}/bsd \
 	-I${LIBSYSBIN}/libsystem_kernel/mig_hdr/include \
 	-I${LIBSYSBIN}/libsystem_kernel/mig_hdr/local/include \
 	-I${.CURDIR} -I${.CURDIR}/private -I${.CURDIR}/../private \
 	-I${.CURDIR}/resolver -I${.CURDIR}/../libsystem_c/darwin \
 	-I${MINKAR_SDKROOT}/usr/local/include/pthread \
 	-I${ROOT_BINARY_DIR}/${CpuArch} -I${MINKAR_SDKROOT}${SLF}/${SYSPRIVHDR} \
-	-I${ROOT_SOURCE_DIR}/Kernel/Extensions/pthread \
-	-I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/spawn
+	-I${XNU_USERLAND_PTHREAD} \
+	-I${XNU_USERLAND}/libsyscall/wrappers/spawn

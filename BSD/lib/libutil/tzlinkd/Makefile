@@ -6,7 +6,7 @@ MAN =
 
 CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
         -I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
-        -I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern -I${.CURDIR:H}
+        -I${XNU_USERLAND}/libkern -I${.CURDIR:H}
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
         -fuse-ld=${LD}
 

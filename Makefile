@@ -107,7 +107,11 @@ TOOLCHAIN_SRC = ${ROOT_BINARY_DIR}/src-cache/minkar-toolchain-${TOOLCHAIN_VERSIO
 LLVM_HOST_DIR = ${ROOT_BINARY_DIR}/toolchain/llvm_host
 .endif
 
-DARWIN_VERSION != head -1 ${ROOT_SOURCE_DIR}/Kernel/xnu/config/MasterVersion
+# The userland's Darwin version (its target triple): still Darwin 19's, as
+# its headers and libsyscall are (XNU_USERLAND), while the kernel is Darwin
+# 25's and reports its own version (Kernel/makefile). It changes when the
+# userland moves (Docs/ADR/0003-Kernel-Upgrade.md, KX1).
+DARWIN_VERSION = 19.6.0
 
 # LLVM's version: from its sources, or before they are fetched, from the
 # release's manifest.
@@ -148,6 +152,16 @@ MACOS_VERSION_MIN = 10.15
 RUNTIME_SPEC_PATH = ${ROOT_SOURCE_DIR}/Developer/xcbuild/Specifications
 
 XNU_SOURCE_DIR = ${ROOT_SOURCE_DIR}/Kernel/xnu
+# Darwin 19's xnu, for the userland: pinned in Kernel/xnu-userland/MANIFEST
+# and fetched by Developer/Minkar.sdk (BSD/lib/libdrm/fetch.sh). Its build
+# products (EXPORT_HDRS) go to XNU_USERLAND_OBJ. Darwin 25's kernel
+# installs its headers into KERNEL_SDKROOT, for the kernel and the kexts.
+XNU_USERLAND_MANIFEST = ${ROOT_SOURCE_DIR}/Kernel/xnu-userland/MANIFEST
+XNU_USERLAND_COMMIT != awk '$$1 == "commit" { print substr($$2, 1, 12) }' ${XNU_USERLAND_MANIFEST}
+XNU_USERLAND = ${ROOT_BINARY_DIR}/src-cache/minkar-xnu19-${XNU_USERLAND_COMMIT}/Kernel/xnu
+XNU_USERLAND_PTHREAD = ${XNU_USERLAND:H}/Extensions/pthread
+XNU_USERLAND_OBJ = ${ROOT_BINARY_DIR}/Kernel/xnu-userland
+KERNEL_SDKROOT = ${ROOT_BINARY_DIR}/Kernel/sdk
 KEXT_SOURCE_DIR = ${ROOT_SOURCE_DIR}/Kernel/Extensions
 SDK_SOURCE_DIR = ${ROOT_SOURCE_DIR}/Developer/Minkar.sdk
 PLATFORM_SOURCE_DIR = ${ROOT_SOURCE_DIR}/Developer/Minkar.platform
@@ -182,7 +196,8 @@ SUBDIR :=	${ONLY_STAGE}
 	MINKAR_SDKROOT_MACOSX SYSROOT_DIR TARGET_TRIPLE MAKEOBJDIRPREFIX \
 	TOOLCHAIN TOOLS SRCTOP OBJTOP SRCROOT OBJROOT MK_AUTO_OBJ MK_UNIFIED_OBJDIR \
 	HOST_CC HOST_CXX HOST_AR SOURCE_DATE_EPOCH TOOLCHAIN_SOURCE TOOLCHAIN_SRC \
-	LLVM_HOST_DIR
+	LLVM_HOST_DIR XNU_USERLAND_MANIFEST XNU_USERLAND XNU_USERLAND_PTHREAD XNU_USERLAND_OBJ \
+	KERNEL_SDKROOT
 
 version:
 	${MAKE} -C ${.CURDIR}/SystemLibrary SystemVersion.plist

@@ -6,6 +6,10 @@ libc_path = ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_c
 objc_path = ${ROOT_SOURCE_DIR}/Libraries/objc4
 
 all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
+	# Darwin 19's xnu, which the userland's headers and libsyscall come
+	# from while the kernel is Darwin 25's (Kernel/xnu-userland/MANIFEST).
+	sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh ${XNU_USERLAND_MANIFEST} \
+	    ${ROOT_BINARY_DIR}/src-cache > /dev/null
 	mkdir -p ${MINKAR_SDKROOT}${FPATH}/Versions/B
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/include
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/lib
@@ -57,7 +61,7 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 		${MINKAR_SDKROOT}/usr/local/include/pthread/
 	# Generated files are made here and copied by content, so unchanged
 	# ones keep their dates (what includes them is not built again).
-	${ROOT_SOURCE_DIR}/Kernel/xnu/bsd/sys/make_symbol_aliasing.sh \
+	${XNU_USERLAND}/bsd/sys/make_symbol_aliasing.sh \
 		${MINKAR_SDKROOT} ${.OBJDIR}/_symbol_aliasing.h
 	rsync -c ${.OBJDIR}/_symbol_aliasing.h ${MINKAR_SDKROOT}/usr/include/sys/_symbol_aliasing.h
 	cd ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_pthread && \

@@ -23,11 +23,11 @@ MAN = getmntopts.3 \
 
 
 CFLAGS = -ObjC --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
-        -I${.CURDIR} -I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/spawn \
-        -I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern ${CFLAGS.${.TARGET}}
+        -I${.CURDIR} -I${XNU_USERLAND}/libsyscall/wrappers/spawn \
+        -I${XNU_USERLAND}/libkern ${CFLAGS.${.TARGET}}
 CXXFLAGS = -ObjC++ --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
-        -I${.CURDIR} -I${ROOT_SOURCE_DIR}/Kernel/xnu/libsyscall/wrappers/spawn \
-        -I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern
+        -I${.CURDIR} -I${XNU_USERLAND}/libsyscall/wrappers/spawn \
+        -I${XNU_USERLAND}/libkern
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
         -fuse-ld=${LD}
 
