@@ -21,6 +21,16 @@ OBJS = ${SRCS:C/\..*$/.o/}
 # may set KEXT_OPTIMIZE (-O0 to debug one).
 KEXT_OPTIMIZE ?= -Os
 CFLAGS += ${KEXT_OPTIMIZE} -fno-builtin -mno-implicit-float
+# The kernel's own headers (KERNEL_SDKROOT: Darwin 25's xnu) before the
+# SDK's, which are the userland's (Darwin 19's while the userland is).
+.if defined(KERNEL_SDKROOT)
+# Kexts read xnu's sources, not its installed headers, where unifdef has
+# resolved the platform: they define it as the kernel's build does
+# (MakeInc.def's DEPLOYMENT_TARGET_DEFINES and _FLAGS).
+CFLAGS += -DXNU_PLATFORM_MacOSX -DXNU_TARGET_OS_OSX
+CFLAGS += -I${KERNEL_SDKROOT}/usr/include \
+	-I${KERNEL_SDKROOT}/usr/local/include/kernel
+.endif
 CFLAGS += -DKERNEL --sysroot=${SDKROOT} -I${SDKROOT}/usr/include \
 	-I${SDKROOT}/usr/local/include -I${SDKROOT}/usr/local/include/kernel
 CXXFLAGS += -fapple-kext ${CFLAGS}
@@ -40,7 +50,9 @@ LDFLAGS += -Wl,-install_name,${INSTALL_NAME}
 .endif
 
 .if defined(KERNEL_PRIVATE)
-CFLAGS += -DKERNEL_PRIVATE
+# xnu's KERNEL_PRIVATE headers use types its PRIVATE ones declare (as
+# xnu's own build always defines both).
+CFLAGS += -DKERNEL_PRIVATE -DPRIVATE
 LDFLAGS += -L${SDKROOT}/usr/local/lib/kernel -lkmod
 .endif
 

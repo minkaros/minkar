@@ -18,7 +18,7 @@ CFLAGS += -I${.CURDIR}/../../xnu/iokit -I${.CURDIR}/../../xnu/osfmk \
         -I${.CURDIR:H}/IOHIDFamily/IOHIDSystem \
 	-mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-implicit-int-conversion -Wno-sign-conversion -Wno-cast-qual
-CXXFLAGS += -std=c++11 ${CFLAGS}
+CXXFLAGS += -std=c++17 ${CFLAGS}
 LDFLAGS += -fuse-ld=${LD} -mmacos-version-min=${MACOS_VERSION_MIN}
 
 .include <minkar.kext.mk>

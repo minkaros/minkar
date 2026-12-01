@@ -344,7 +344,10 @@ void IOPCIDevice::free()
     if (savedConfig)
     {
 		if (configShadow(this)->link.next) panic("IOPCIDevice(%p) linked", this);
-        IODelete(savedConfig, IOPCIConfigShadow, 1);
+        // savedConfig holds the IOPCIConfigShadow (configShadow()): freed
+        // as one, which Darwin 25's IODelete checks against the pointer.
+        IOPCIConfigShadow * shadow = configShadow(this);
+        IODelete(shadow, IOPCIConfigShadow, 1);
         savedConfig = 0;
     }
     //  This needs to be the LAST thing we do, as it disposes of our "fake" member
