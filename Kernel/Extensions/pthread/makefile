@@ -9,6 +9,8 @@ BUNDLE_VERSION = 0.7.1
 MAIN_FUNCTION = pthread_start
 ANTIMAIN_FUNCTION = pthread_stop
 
+# libpthread-539's kernel sources, in kern/ as it has them.
+.PATH: ${.CURDIR}/kern
 SRCS = kern_init.c kern_support.c kern_synch.c
 
 SLF = /System/Library/Frameworks
