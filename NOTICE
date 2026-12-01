@@ -42,15 +42,15 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(113 on 2026-12-01), and the CI refuses any new one. By component:
-- Kernel/xnu (xnu-6153.141.1): 7 under the APSL 1.1: bsd/kern/kdebug.c
+(111 on 2026-12-01), and the CI refuses any new one. By component:
+- Kernel/xnu (xnu-6153.141.1): 5 under the APSL 1.1: bsd/kern/kdebug.c
   and stackshot.c, bsd/conf/Makefile.template, libsyscall/mach/
-  err_iokit.sub and the dtrace scripts darwin.d, io.d and
-  ptrauth_arm64.d. Minkar's own (BSD-2-Clause), written in a clean room:
-  SETUP/config and SETUP/decomment, EXTERNAL_HEADERS/architecture/
-  byte_order.h, bsd/i386/_limits.h, libkern/libkern/version.h.template,
-  libsyscall/mach/err_libkern.sub, the dtrace scripts errno.d and
-  signal.d, and the manual pages of clonefile, exchangedata, fsctl,
+  err_iokit.sub and the arm64 dtrace script ptrauth_arm64.d. Minkar's
+  own (BSD-2-Clause), written in a clean room: SETUP/config and
+  SETUP/decomment, EXTERNAL_HEADERS/architecture/byte_order.h,
+  bsd/i386/_limits.h, libkern/libkern/version.h.template,
+  libsyscall/mach/err_libkern.sub, the dtrace scripts darwin.d, errno.d,
+  io.d and signal.d, and the manual pages of clonefile, exchangedata, fsctl,
   fsgetpath, fs_snapshot_create, getattrlist, getattrlistbulk,
   getdirentriesattr, searchfs, sem_close, sem_open, sem_post,
   sem_unlink, sem_wait, setattrlist, shm_open, shm_unlink and core(5);
