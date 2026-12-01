@@ -154,7 +154,6 @@ Kernel/xnu/bsd/vfs/vnode_if.sh	APSL-1.1
 Kernel/xnu/libkern/libkern/version.h.template	APSL-1.1
 Kernel/xnu/libsyscall/mach/err_iokit.sub	APSL-1.1
 Kernel/xnu/libsyscall/mach/err_libkern.sub	APSL-1.1
-Libraries/Libsystem/libsystem_c/gen/thread_stack_pcs.h	APSL-1.0
 Libraries/Libsystem/libsystem_c/gen/utmpx-darwin.c	APSL-1.0
 Libraries/Libsystem/libsystem_c/gen/utmpx-darwin.h	APSL-1.0
 Libraries/Libsystem/libsystem_c/gen/utmpx_thread.h	APSL-1.0
