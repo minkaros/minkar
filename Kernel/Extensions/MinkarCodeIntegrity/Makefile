@@ -17,7 +17,7 @@ BUNDLE_VERSION = 1.0.0
 MAIN_FUNCTION = MinkarCodeIntegrity_start
 ANTIMAIN_FUNCTION = MinkarCodeIntegrity_stop
 
-SRCS = MinkarCodeIntegrity.cpp
+SRCS = MinkarCodeIntegrity.cpp AMFIInterface.cpp
 
 CFLAGS = -DPRIVATE -Wall \
 	-I${ROOT_SOURCE_DIR}/Kernel/xnu \

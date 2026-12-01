@@ -1,0 +1,866 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ *
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+ * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+ * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ * SUCH DAMAGE.
+ */
+
+/*
+ * The kernel's code signing interfaces, provided by Minkar's policy.
+ *
+ * Darwin 25's kernel does not read entitlements or trust caches itself: it
+ * calls through two tables a kext registers, the AMFI interface (amfi_t,
+ * libkern/libkern/amfi/amfi.h) and the image4 interface (img4_interface_t,
+ * libkern/libkern/img4/interface.h). trust_cache_runtime_init()
+ * (bsd/kern/kern_trustcache.c) panics when either is missing, so both are
+ * registered from the kext's start, which mac_policy_initmach() runs
+ * (osfmk/kern/startup.c) before it.
+ *
+ * What each entry does was worked out from its callers in xnu-12377.121.6
+ * only; the file and line are given with each. Entries no x86-64 caller
+ * reaches are noisy stubs: they log once and fail.
+ *
+ * Entitlements: the policy attaches an empty MinkarEntitlements object to
+ * every signature it accepts (csblob_os_entitlements_set, which retains an
+ * OSObject: bsd/kern/kern_cs.c:806). The kernel then calls adjustContext
+ * once the signature's storage is final (accelerate_entitlement_queries,
+ * bsd/kern/ubc_subr.c:4431), and that is where the XML entitlements are
+ * read. Queries by process go through the process's main signature
+ * (csproc_get_blob).
+ *
+ * Trust caches: modules use the version 1 format of kern/trustcache.h
+ * (struct trust_cache_module1), the one Minkar's image build writes.
+ * x86-64 machines are not expected to bring any at boot
+ * (load_static_trust_cache, bsd/kern/kern_trustcache.c:1214), so these
+ * functions serve trust caches loaded later.
+ */
+
+#include "MinkarCodeIntegrity.h"
+
+#include <IOKit/IOLocks.h>
+#include <libkern/c++/OSArray.h>
+#include <libkern/c++/OSBoolean.h>
+#include <libkern/c++/OSString.h>
+#include <libkern/c++/OSUnserialize.h>
+#include <libkern/OSAtomic.h>
+
+extern "C" {
+#include <sys/proc.h>
+#include <kern/trustcache.h>
+/*
+ * amfi_t holds a coreentitlements_t, which amfi.h declares only for the
+ * kernel itself (XNU_KERNEL_PRIVATE); a provider needs its layout too.
+ */
+#define CORE_ENTITLEMENTS_I_KNOW_WHAT_IM_DOING
+#include <CoreEntitlements/CoreEntitlementsPriv.h>
+#include <libkern/amfi/amfi.h>
+#include <libkern/img4/interface.h>
+}
+
+#define ENTITLEMENTS_MAX	(256 * 1024)
+
+/* Logs a stub's name the first time it is called. */
+#define STUB_ONCE(name) do { \
+	static volatile SInt32 logged; \
+	if (OSCompareAndSwap(0, 1, &logged)) { \
+	        LOG("stub: %s is not implemented", name); \
+	} \
+} while (0)
+
+#pragma mark Entitlements
+
+int
+mci_copy_entitlements(struct cs_blob *blob, OSDictionary **dict,
+    CS_GenericBlob **xml, size_t *xml_len)
+{
+	void *start = NULL;
+	size_t length = 0;
+	char *text;
+	OSObject *obj;
+	OSString *errorString = NULL;
+	int error;
+
+	*dict = NULL;
+	if (xml != NULL) {
+		*xml = NULL;
+		*xml_len = 0;
+	}
+	error = csblob_get_entitlements(blob, &start, &length);
+	if (error || start == NULL) {
+		return error;
+	}
+	if (length <= offsetof(CS_GenericBlob, data) || length > ENTITLEMENTS_MAX) {
+		return length > ENTITLEMENTS_MAX ? E2BIG : EBADEXEC;
+	}
+	size_t text_len = length - offsetof(CS_GenericBlob, data);
+
+	/* OSUnserializeXML wants a terminated string. */
+	text = (char *)IOMallocData(text_len + 1);
+	if (text == NULL) {
+		return ENOMEM;
+	}
+	memcpy(text, ((CS_GenericBlob *)start)->data, text_len);
+	text[text_len] = '\0';
+	obj = OSUnserializeXML(text, text_len + 1, &errorString);
+	IOFreeData(text, text_len + 1);
+	if (errorString != NULL) {
+		errorString->release();
+	}
+	*dict = OSDynamicCast(OSDictionary, obj);
+	if (*dict == NULL) {
+		if (obj != NULL) {
+			obj->release();
+		}
+		return EBADEXEC;
+	}
+	if (xml != NULL) {
+		*xml = (CS_GenericBlob *)IOMallocData(length);
+		if (*xml == NULL) {
+			(*dict)->release();
+			*dict = NULL;
+			return ENOMEM;
+		}
+		memcpy(*xml, start, length);
+		*xml_len = length;
+	}
+	return 0;
+}
+
+/*
+ * A signature's entitlements. Empty until adjustContext reads them; once
+ * read they do not change, so queries take no lock. Invalidated when the
+ * kernel marks the signature invalid (bsd/kern/kern_cs.c:514,
+ * bsd/kern/ubc_subr.c:3958): it then answers no query.
+ */
+class MinkarEntitlements : public OSObject
+{
+	OSDeclareDefaultStructors(MinkarEntitlements);
+
+public:
+	OSDictionary   *fDict;
+	CS_GenericBlob *fXML;
+	size_t          fXMLLength;
+	volatile SInt32 fState;		/* kStateEmpty, kStateRead, kStateInvalid */
+
+	enum { kStateEmpty = 0, kStateRead = 1, kStateInvalid = 2 };
+
+	static MinkarEntitlements *create(void);
+	virtual void free() APPLE_KEXT_OVERRIDE;
+
+	/* The entitlement's value, not retained; NULL when absent. */
+	OSObject *lookup(const char *name) const;
+};
+
+OSDefineMetaClassAndStructors(MinkarEntitlements, OSObject);
+
+void
+MinkarEntitlements::free()
+{
+	OSSafeReleaseNULL(fDict);
+	if (fXML != NULL) {
+		IOFreeData(fXML, fXMLLength);
+		fXML = NULL;
+	}
+	OSObject::free();
+}
+
+OSObject *
+MinkarEntitlements::lookup(const char *name) const
+{
+	if (fState != kStateRead || fDict == NULL || name == NULL) {
+		return NULL;
+	}
+	return fDict->getObject(name);
+}
+
+MinkarEntitlements *
+MinkarEntitlements::create(void)
+{
+	MinkarEntitlements *ent = OSTypeAlloc(MinkarEntitlements);
+	if (ent != NULL && !ent->init()) {
+		ent->release();
+		ent = NULL;
+	}
+	return ent;
+}
+
+OSObject *
+mci_entitlements_create(void)
+{
+	return MinkarEntitlements::create();
+}
+
+static MinkarEntitlements *
+entitlements_of(const void *os_entitlements)
+{
+	return OSDynamicCast(MinkarEntitlements,
+	           (OSMetaClassBase *)const_cast<void *>(os_entitlements));
+}
+
+static MinkarEntitlements *
+entitlements_of_proc(const proc_t proc)
+{
+	struct cs_blob *blob = csproc_get_blob(proc);
+	if (blob == NULL) {
+		return NULL;
+	}
+	return entitlements_of(csblob_os_entitlements_get(blob));
+}
+
+/* bsd/kern/kern_cs.c:514, bsd/kern/ubc_subr.c:3958 */
+static void
+ent_invalidate(void *os_entitlements)
+{
+	MinkarEntitlements *ent = entitlements_of(os_entitlements);
+	if (ent != NULL) {
+		ent->fState = MinkarEntitlements::kStateInvalid;
+		OSSynchronizeIO();
+	}
+}
+
+/*
+ * csblob_entitlements_dictionary_copy (bsd/kern/kern_cs.c:787): a copy,
+ * so the dictionary is returned retained.
+ */
+static void *
+ent_asdict(void *os_entitlements)
+{
+	MinkarEntitlements *ent = entitlements_of(os_entitlements);
+	if (ent == NULL || ent->fState != MinkarEntitlements::kStateRead || ent->fDict == NULL) {
+		return NULL;
+	}
+	ent->fDict->retain();
+	return ent->fDict;
+}
+
+/*
+ * CS_OPS_ENTITLEMENTS_BLOB (bsd/kern/kern_proc.c:3928): the caller copies
+ * the blob out and frees it with kfree_data(blob, ntohl(blob->length)),
+ * so it gets its own copy from the data heap.
+ */
+static bool
+ent_get_xml(void *os_entitlements, CS_GenericBlob **blob)
+{
+	MinkarEntitlements *ent = entitlements_of(os_entitlements);
+	if (ent == NULL || ent->fState != MinkarEntitlements::kStateRead || ent->fXML == NULL) {
+		return false;
+	}
+	CS_GenericBlob *copy = (CS_GenericBlob *)IOMallocData(ent->fXMLLength);
+	if (copy == NULL) {
+		return false;
+	}
+	memcpy(copy, ent->fXML, ent->fXMLLength);
+	*blob = copy;
+	return true;
+}
+
+/*
+ * CS_OPS_DER_ENTITLEMENTS_BLOB (bsd/kern/kern_proc.c:3964) asks for the
+ * XML entitlements converted to DER when the signature has no DER blob.
+ * Minkar has no DER encoder yet.
+ */
+static bool
+ent_get_transmuted(void *os_entitlements __unused, const CS_GenericBlob **blob __unused)
+{
+	STUB_ONCE("OSEntitlements_get_transmuted (XML to DER)");
+	return false;
+}
+
+/*
+ * accelerate_entitlement_queries (bsd/kern/ubc_subr.c:4487): called with no
+ * monitor context once the signature's storage is final. A signature no
+ * policy attached an object to (csb_entitlements NULL) has nothing to read.
+ * The blob passed is a temporary copy (ubc_cs_blob_add's tmp_blob), so
+ * nothing keeps a pointer to it.
+ */
+static kern_return_t
+ent_adjust_context(void *os_entitlements, struct cs_blob *blob,
+    const CEContext_t *ce_ctx)
+{
+	if (os_entitlements == NULL) {
+		return KERN_SUCCESS;
+	}
+	if (ce_ctx != NULL) {
+		/* Only with a code signing monitor, which x86-64 does not have. */
+		STUB_ONCE("OSEntitlements.adjustContext with a monitor context");
+		return KERN_NOT_SUPPORTED;
+	}
+	MinkarEntitlements *ent = entitlements_of(os_entitlements);
+	if (ent == NULL) {
+		return KERN_INVALID_ARGUMENT;
+	}
+	if (ent->fState != MinkarEntitlements::kStateEmpty) {
+		return KERN_SUCCESS;
+	}
+	OSDictionary *dict = NULL;
+	CS_GenericBlob *xml = NULL;
+	size_t xml_len = 0;
+	int error = mci_copy_entitlements(blob, &dict, &xml, &xml_len);
+	if (error) {
+		LOG("cannot read a signature's entitlements (error %d)", error);
+		return KERN_FAILURE;
+	}
+	if (dict == NULL) {
+		const CS_GenericBlob *der = NULL;
+		size_t der_len = 0;
+		if (csblob_get_der_entitlements(blob, &der, &der_len) == 0 && der != NULL) {
+			STUB_ONCE("DER-only entitlements (read as none)");
+		}
+	}
+	ent->fDict = dict;
+	ent->fXML = xml;
+	ent->fXMLLength = xml_len;
+	OSCompareAndSwap(MinkarEntitlements::kStateEmpty, MinkarEntitlements::kStateRead, &ent->fState);
+	return KERN_SUCCESS;
+}
+
+/* ubc_subr.c:4461, only with a code signing monitor. */
+static kern_return_t
+ent_adjust_context_with_monitor(void *os_entitlements __unused,
+    const CEQueryContext_t ce_ctx __unused, const void *monitor_sig_obj __unused,
+    const char *identity __unused, const uint32_t code_signing_flags __unused)
+{
+	STUB_ONCE("OSEntitlements.adjustContextWithMonitor");
+	return KERN_NOT_SUPPORTED;
+}
+
+/*
+ * The queries: KERN_SUCCESS when the entitlement holds, KERN_NOT_FOUND when
+ * it does not (iokit/bsddev/IOKitBSDInit.cpp:1581-1752 and
+ * iokit/Kernel/IOUserClient.cpp:1594 test for KERN_SUCCESS only).
+ */
+static kern_return_t
+query_boolean(MinkarEntitlements *ent, const char *name)
+{
+	if (ent == NULL) {
+		return KERN_NOT_FOUND;
+	}
+	return ent->lookup(name) == kOSBooleanTrue ? KERN_SUCCESS : KERN_NOT_FOUND;
+}
+
+/*
+ * A string entitlement holds a value when it is that string, or (Minkar's
+ * choice, no source) an array of strings that has it.
+ */
+static kern_return_t
+query_string(MinkarEntitlements *ent, const char *name, const char *value)
+{
+	if (ent == NULL || value == NULL) {
+		return KERN_NOT_FOUND;
+	}
+	OSObject *obj = ent->lookup(name);
+	OSString *str = OSDynamicCast(OSString, obj);
+	if (str != NULL) {
+		return str->isEqualTo(value) ? KERN_SUCCESS : KERN_NOT_FOUND;
+	}
+	OSArray *array = OSDynamicCast(OSArray, obj);
+	if (array != NULL) {
+		for (unsigned int i = 0; i < array->getCount(); i++) {
+			str = OSDynamicCast(OSString, array->getObject(i));
+			if (str != NULL && str->isEqualTo(value)) {
+				return KERN_SUCCESS;
+			}
+		}
+	}
+	return KERN_NOT_FOUND;
+}
+
+/* The callers release the object (IOKitBSDInit.cpp:1760). */
+static kern_return_t
+copy_object(MinkarEntitlements *ent, const char *name, void **object)
+{
+	if (ent == NULL) {
+		return KERN_NOT_FOUND;
+	}
+	OSObject *obj = ent->lookup(name);
+	if (obj == NULL) {
+		return KERN_NOT_FOUND;
+	}
+	obj->retain();
+	*object = obj;
+	return KERN_SUCCESS;
+}
+
+static kern_return_t
+ent_query_boolean(const void *os_entitlements, const char *name)
+{
+	return query_boolean(entitlements_of(os_entitlements), name);
+}
+
+static kern_return_t
+ent_query_boolean_proc(const proc_t proc, const char *name)
+{
+	return query_boolean(entitlements_of_proc(proc), name);
+}
+
+static kern_return_t
+ent_query_string(const void *os_entitlements, const char *name, const char *value)
+{
+	return query_string(entitlements_of(os_entitlements), name, value);
+}
+
+static kern_return_t
+ent_query_string_proc(const proc_t proc, const char *name, const char *value)
+{
+	return query_string(entitlements_of_proc(proc), name, value);
+}
+
+static kern_return_t
+ent_copy_object(const void *os_entitlements, const char *name, void **object)
+{
+	return copy_object(entitlements_of(os_entitlements), name, object);
+}
+
+static kern_return_t
+ent_copy_object_proc(const proc_t proc, const char *name, void **object)
+{
+	return copy_object(entitlements_of_proc(proc), name, object);
+}
+
+/* No caller in the kernel (amfi.h's get_legacy_profile_exemptions, get_udid). */
+static bool
+stub_legacy_profile_exemptions(const uint8_t **profile __unused, size_t *length __unused)
+{
+	STUB_ONCE("get_legacy_profile_exemptions");
+	return false;
+}
+
+static bool
+stub_get_udid(const uint8_t **udid __unused, size_t *length __unused)
+{
+	STUB_ONCE("get_udid");
+	return false;
+}
+
+static void *
+stub_query_context_to_object(CEQueryContext_t ctx __unused)
+{
+	STUB_ONCE("query_context_to_object");
+	return NULL;
+}
+
+/*
+ * Memory tagging (kern_exec.c:1355, 4190): x86-64 has none, so no process
+ * opts out of it or runs it in soft mode.
+ */
+static bool
+mte_soft_mode(const proc_t proc __unused)
+{
+	return false;
+}
+
+static bool
+mte_blob_false(struct cs_blob *blob __unused)
+{
+	return false;
+}
+
+#pragma mark Trust caches
+
+static TCReturn_t
+tc_return(TCReturnCode_t code, uint32_t unique)
+{
+	TCReturn_t ret = {};
+	ret.component = 0;
+	ret.error = code;
+	ret.uniqueError = unique;
+	return ret;
+}
+
+#define TC_OK		tc_return(kTCReturnSuccess, 0)
+
+/* A version 1 module: its size matches its entry count. */
+static TCReturn_t
+tc_check_module(const uint8_t *addr, size_t size)
+{
+	const struct trust_cache_module1 *module = (const struct trust_cache_module1 *)addr;
+
+	if (addr == NULL || size < sizeof(*module)) {
+		return tc_return(kTCReturnError, 1);
+	}
+	if (module->version != 1) {
+		return tc_return(kTCReturnError, 2);
+	}
+	if (module->num_entries > (size - sizeof(*module)) / sizeof(module->entries[0])) {
+		return tc_return(kTCReturnError, 3);
+	}
+	return TC_OK;
+}
+
+static size_t
+tc_module_size(const uint8_t *addr)
+{
+	const struct trust_cache_module1 *module = (const struct trust_cache_module1 *)addr;
+	return sizeof(*module) + module->num_entries * sizeof(module->entries[0]);
+}
+
+static TCReturn_t
+tc_extract_module(TrustCache_t *tc, const uint8_t *addr, size_t size)
+{
+	TCReturn_t ret = tc_check_module(addr, size);
+	if (ret.error != kTCReturnSuccess) {
+		return ret;
+	}
+	const struct trust_cache_module1 *module = (const struct trust_cache_module1 *)addr;
+	tc->next = NULL;
+	memcpy(tc->uuid, module->uuid, kUUIDSize);
+	tc->capabilities = kTCCapabilityNone;
+	tc->module = addr;
+	tc->moduleSize = tc_module_size(addr);
+	return TC_OK;
+}
+
+static const TrustCache_t *
+tc_find_uuid(const TrustCache_t *list, const uint8_t uuid[kUUIDSize])
+{
+	for (; list != NULL; list = list->next) {
+		if (memcmp(list->uuid, uuid, kUUIDSize) == 0) {
+			return list;
+		}
+	}
+	return NULL;
+}
+
+static const TrustCache_t *
+tc_find_runtime_uuid(const TrustCacheRuntime_t *rt, const uint8_t uuid[kUUIDSize])
+{
+	const TrustCache_t *tc = tc_find_uuid(rt->staticTrustCaches, uuid);
+	if (tc == NULL && rt->mutableRT != NULL) {
+		tc = tc_find_uuid(rt->mutableRT->loadedTrustCaches, uuid);
+	}
+	return tc;
+}
+
+/*
+ * kern_trustcache.c:1270 (boot modules, static and engineering) and :698
+ * (legacy modules). The caller owns the TrustCache_t and the module's
+ * memory, and keeps them while loaded. Called with the runtime locked, or
+ * at boot before anything else runs.
+ */
+static TCReturn_t
+tc_load_module(TrustCacheRuntime_t *rt, const TCType_t type, TrustCache_t *tc,
+    const uintptr_t addr, const size_t size)
+{
+	if (rt == NULL || tc == NULL || type == kTCTypeInvalid || type >= kTCTypeTotal) {
+		return tc_return(kTCReturnError, 10);
+	}
+	if (type == kTCTypeLegacy && !rt->allowLegacyTC) {
+		return tc_return(kTCReturnError, 11);
+	}
+	if (type == kTCTypeEngineering && !rt->allowEngineeringTC) {
+		return tc_return(kTCReturnError, 12);
+	}
+	TCReturn_t ret = tc_extract_module(tc, (const uint8_t *)addr, size);
+	if (ret.error != kTCReturnSuccess) {
+		return ret;
+	}
+	if (tc_find_runtime_uuid(rt, tc->uuid) != NULL) {
+		return tc_return(kTCReturnDuplicate, 0);
+	}
+	tc->type = type;
+	if (type == kTCTypeStatic) {
+		tc->next = const_cast<TrustCache_t *>(rt->staticTrustCaches);
+		rt->staticTrustCaches = tc;
+	} else {
+		if (rt->mutableRT == NULL) {
+			return tc_return(kTCReturnError, 13);
+		}
+		tc->next = rt->mutableRT->loadedTrustCaches;
+		rt->mutableRT->loadedTrustCaches = tc;
+		rt->mutableRT->loadedCount++;
+	}
+	return TC_OK;
+}
+
+/*
+ * kern_trustcache.c:646: an image4 payload and its manifest. Minkar's
+ * image4 interface validates no manifests, so none is loaded.
+ */
+static TCReturn_t
+tc_load(TrustCacheRuntime_t *rt __unused, TCType_t type __unused, TrustCache_t *tc __unused,
+    const uintptr_t payload __unused, const size_t payload_size __unused,
+    const uintptr_t manifest __unused, const size_t manifest_size __unused)
+{
+	STUB_ONCE("TrustCache.load (image4 trust caches)");
+	return tc_return(kTCReturnError, 20);
+}
+
+static const struct trust_cache_entry1 *
+tc_lookup(const TrustCache_t *tc, const uint8_t cdhash[kTCEntryHashSize])
+{
+	const struct trust_cache_module1 *module = (const struct trust_cache_module1 *)tc->module;
+	const struct trust_cache_entry1 *found = NULL;
+
+	/* Linear: a module is not required to be sorted. */
+	for (uint32_t i = 0; i < module->num_entries && found == NULL; i++) {
+		if (memcmp(module->entries[i].cdhash, cdhash, kTCEntryHashSize) == 0) {
+			found = &module->entries[i];
+		}
+	}
+	return found;
+}
+
+static bool
+tc_query_list(const TrustCache_t *list, const uint8_t cdhash[kTCEntryHashSize],
+    TrustCacheQueryToken_t *token)
+{
+	for (; list != NULL; list = list->next) {
+		const struct trust_cache_entry1 *entry = tc_lookup(list, cdhash);
+		if (entry != NULL) {
+			if (token != NULL) {
+				token->trustCache = list;
+				token->trustCacheEntry = entry;
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
+/* kern_trustcache.c:748, called with the runtime locked shared. */
+static TCReturn_t
+tc_query(const TrustCacheRuntime_t *rt, TCQueryType_t type,
+    const uint8_t cdhash[kTCEntryHashSize], TrustCacheQueryToken_t *token)
+{
+	if (rt == NULL || cdhash == NULL || type >= kTCQueryTypeTotal) {
+		return tc_return(kTCReturnError, 30);
+	}
+	if ((type == kTCQueryTypeStatic || type == kTCQueryTypeAll) &&
+	    tc_query_list(rt->staticTrustCaches, cdhash, token)) {
+		return TC_OK;
+	}
+	if ((type == kTCQueryTypeLoadable || type == kTCQueryTypeAll) && rt->mutableRT != NULL &&
+	    tc_query_list(rt->mutableRT->loadedTrustCaches, cdhash, token)) {
+		return TC_OK;
+	}
+	return tc_return(kTCReturnNotFound, 0);
+}
+
+/* kern_trustcache.c:1339: Minkar's modules declare no capabilities. */
+static TCReturn_t
+tc_get_capabilities(const TrustCache_t *tc, TCCapabilities_t *caps)
+{
+	if (tc == NULL || caps == NULL) {
+		return tc_return(kTCReturnError, 40);
+	}
+	*caps = tc->capabilities;
+	return TC_OK;
+}
+
+static const struct trust_cache_entry1 *
+token_entry(const TrustCacheQueryToken_t *token)
+{
+	if (token == NULL || token->trustCache == NULL) {
+		return NULL;
+	}
+	return (const struct trust_cache_entry1 *)token->trustCacheEntry;
+}
+
+/* bsd/vm/vm_unix.c:1625 */
+static TCReturn_t
+tc_query_get_type(const TrustCacheQueryToken_t *token, TCType_t *type)
+{
+	if (token_entry(token) == NULL || type == NULL) {
+		return tc_return(kTCReturnError, 50);
+	}
+	*type = token->trustCache->type;
+	return TC_OK;
+}
+
+static TCReturn_t
+tc_query_get_capabilities(const TrustCacheQueryToken_t *token, TCCapabilities_t *caps)
+{
+	if (token_entry(token) == NULL || caps == NULL) {
+		return tc_return(kTCReturnError, 51);
+	}
+	*caps = token->trustCache->capabilities;
+	return TC_OK;
+}
+
+static TCReturn_t
+tc_query_get_hash_type(const TrustCacheQueryToken_t *token, uint8_t *hash_type)
+{
+	const struct trust_cache_entry1 *entry = token_entry(token);
+	if (entry == NULL || hash_type == NULL) {
+		return tc_return(kTCReturnError, 52);
+	}
+	*hash_type = entry->hash_type;
+	return TC_OK;
+}
+
+static TCReturn_t
+tc_query_get_flags(const TrustCacheQueryToken_t *token, uint64_t *flags)
+{
+	const struct trust_cache_entry1 *entry = token_entry(token);
+	if (entry == NULL || flags == NULL) {
+		return tc_return(kTCReturnError, 53);
+	}
+	*flags = entry->flags;
+	return TC_OK;
+}
+
+/* Version 1 entries carry no launch constraint category: 0. */
+static TCReturn_t
+tc_query_get_constraint_category(const TrustCacheQueryToken_t *token, uint8_t *category)
+{
+	if (token_entry(token) == NULL || category == NULL) {
+		return tc_return(kTCReturnError, 54);
+	}
+	*category = 0;
+	return TC_OK;
+}
+
+static TCReturn_t
+tc_query_get_uuid(const TrustCacheQueryToken_t *token, uint8_t uuid[kUUIDSize])
+{
+	if (token_entry(token) == NULL || uuid == NULL) {
+		return tc_return(kTCReturnError, 55);
+	}
+	memcpy(uuid, token->trustCache->uuid, kUUIDSize);
+	return TC_OK;
+}
+
+/* A trust cache that answers no query, for its module's UUID only. */
+static TCReturn_t
+tc_construct_invalid(TrustCache_t *tc, const uint8_t *addr, size_t size)
+{
+	if (tc == NULL) {
+		return tc_return(kTCReturnError, 60);
+	}
+	TCReturn_t ret = tc_extract_module(tc, addr, size);
+	tc->type = kTCTypeInvalid;
+	tc->module = NULL;
+	tc->moduleSize = 0;
+	return ret;
+}
+
+/* kern_trustcache.c:779 */
+static TCReturn_t
+tc_check_runtime_for_uuid(const TrustCacheRuntime_t *rt, const uint8_t uuid[kUUIDSize],
+    const TrustCache_t **found)
+{
+	if (rt == NULL || uuid == NULL) {
+		return tc_return(kTCReturnError, 70);
+	}
+	const TrustCache_t *tc = tc_find_runtime_uuid(rt, uuid);
+	if (found != NULL) {
+		*found = tc;
+	}
+	return tc != NULL ? TC_OK : tc_return(kTCReturnNotFound, 0);
+}
+
+static TCReturn_t
+tc_get_module(const TrustCache_t *tc, const uint8_t **addr, size_t *size)
+{
+	if (tc == NULL || tc->module == NULL || addr == NULL || size == NULL) {
+		return tc_return(kTCReturnError, 80);
+	}
+	*addr = tc->module;
+	*size = tc->moduleSize;
+	return TC_OK;
+}
+
+static TCReturn_t
+tc_get_uuid(const TrustCache_t *tc, uint8_t uuid[kUUIDSize])
+{
+	if (tc == NULL || uuid == NULL) {
+		return tc_return(kTCReturnError, 81);
+	}
+	memcpy(uuid, tc->uuid, kUUIDSize);
+	return TC_OK;
+}
+
+#pragma mark The interfaces
+
+static const amfi_t sAMFI = {
+	.OSEntitlements_invalidate = ent_invalidate,
+	.OSEntitlements_asdict = ent_asdict,
+	/*
+	 * A CoreEntitlements query: only the arm64 code signing monitor's paths
+	 * call it, and its error values are the library's own, which Minkar
+	 * does not have. Left NULL, like the CoreEntitlements table below.
+	 */
+	.OSEntitlements_query = NULL,
+	.OSEntitlements_get_transmuted = ent_get_transmuted,
+	.OSEntitlements_get_xml = ent_get_xml,
+	.CoreEntitlements = {},
+	.get_legacy_profile_exemptions = stub_legacy_profile_exemptions,
+	.get_udid = stub_get_udid,
+	.query_context_to_object = stub_query_context_to_object,
+	.TrustCache = {
+		.version = TRUST_CACHE_INTERFACE_VERSION,
+		.loadModule = tc_load_module,
+		.load = tc_load,
+		.query = tc_query,
+		.getCapabilities = tc_get_capabilities,
+		.queryGetTCType = tc_query_get_type,
+		.queryGetCapabilities = tc_query_get_capabilities,
+		.queryGetHashType = tc_query_get_hash_type,
+		.queryGetFlags = tc_query_get_flags,
+		.queryGetConstraintCategory = tc_query_get_constraint_category,
+		.queryGetUUID = tc_query_get_uuid,
+		.constructInvalid = tc_construct_invalid,
+		.checkRuntimeForUUID = tc_check_runtime_for_uuid,
+		.extractModule = tc_extract_module,
+		.getModule = tc_get_module,
+		.getUUID = tc_get_uuid,
+	},
+	.OSEntitlements = {
+		.version = OSENTITLEMENTS_INTERFACE_VERSION,
+		.adjustContext = ent_adjust_context,
+		.adjustContextWithMonitor = ent_adjust_context_with_monitor,
+		.adjustContextWithoutMonitor = NULL,	/* adjustContext is used when set */
+		.queryEntitlementBoolean = ent_query_boolean,
+		.queryEntitlementBooleanWithProc = ent_query_boolean_proc,
+		.queryEntitlementString = ent_query_string,
+		.queryEntitlementStringWithProc = ent_query_string_proc,
+		.copyEntitlementAsOSObject = ent_copy_object,
+		.copyEntitlementAsOSObjectWithProc = ent_copy_object_proc,
+	},
+	.has_mte_soft_mode = mte_soft_mode,
+	.has_mte_opt_out = mte_blob_false,
+	.has_mte_inheritance_opt_out = mte_blob_false,
+	.has_mte_data_tagging_opt_out = mte_blob_false,
+	.has_mte_alias_restriction_opt_in = mte_blob_false,
+};
+
+/*
+ * The image4 interface. The kernel only checks that it is registered
+ * (kern_trustcache.c:583) and, before taking an image4 object apart, that
+ * its version is at least 15 (kern_trustcache.c:945); below that the load
+ * is refused. Minkar validates no image4 objects, so its version is 1 (a
+ * choice, no source) and every function is NULL.
+ */
+static const img4_interface_t sImage4 = {
+	.i4if_version = 1,
+};
+
+void
+mci_register_interfaces(void)
+{
+	img4_interface_register(&sImage4);
+	amfi_interface_register(&sAMFI);
+	LOG("AMFI interface %u (trust cache %u, entitlements %u) and image4 interface registered",
+	    KERN_AMFI_INTERFACE_VERSION, sAMFI.TrustCache.version, sAMFI.OSEntitlements.version);
+}

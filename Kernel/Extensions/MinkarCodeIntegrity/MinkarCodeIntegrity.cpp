@@ -43,7 +43,8 @@
  * its exec fails.
  */
 
-#include <IOKit/IOLib.h>
+#include "MinkarCodeIntegrity.h"
+
 #include <IOKit/IOLocks.h>
 #include <libkern/c++/OSDictionary.h>
 #include <libkern/c++/OSCollectionIterator.h>
@@ -65,17 +66,8 @@ extern "C" {
 #include <security/mac_policy.h>
 }
 
-/*
- * The kernel frees a fatal failure description with kfree(desc, len)
- * (mac_vnode_check_signature), so it is allocated with kalloc.
- */
-extern "C" void *kalloc(vm_size_t size);
-
-#define LOG(fmt, ...)	IOLog("MinkarCodeIntegrity: " fmt "\n", ##__VA_ARGS__)
-
 #define TRUST_CACHE_PATH	"/System/Library/Security/TrustCache"
 #define TRUST_CACHE_MAX		(8 * 1024 * 1024)
-#define ENTITLEMENTS_MAX	(256 * 1024)
 /* Entitlements any valid signature may carry: by prefix, or whole. */
 static const char *const kUnrestrictedPrefixes[] = {
 	"com.apple.security.",
@@ -221,50 +213,20 @@ in_trust_cache(const uint8_t *cdhash, uint8_t hash_type)
 static int
 find_restricted_entitlement(struct cs_blob *blob, char *name, size_t namelen)
 {
-	void *start = NULL;
-	size_t length = 0;
-	char *xml = NULL;
-	OSObject *obj = NULL;
-	OSDictionary *dict;
-	OSCollectionIterator *iter = NULL;
-	OSString *errorString = NULL;
+	OSDictionary *dict = NULL;
+	OSCollectionIterator *iter;
 	OSSymbol const *key;
 	int error;
 
 	name[0] = '\0';
-	error = csblob_get_entitlements(blob, &start, &length);
-	if (error || start == NULL) {
+	error = mci_copy_entitlements(blob, &dict, NULL, NULL);
+	if (error || dict == NULL) {
 		return error;
-	}
-	if (length <= offsetof(CS_GenericBlob, data)) {
-		return EBADEXEC;
-	}
-	length -= offsetof(CS_GenericBlob, data);
-	if (length > ENTITLEMENTS_MAX) {
-		return E2BIG;
-	}
-
-	/* OSUnserializeXML wants a terminated string. */
-	xml = (char *)IOMalloc(length + 1);
-	if (xml == NULL) {
-		return ENOMEM;
-	}
-	memcpy(xml, ((CS_GenericBlob *)start)->data, length);
-	xml[length] = '\0';
-	obj = OSUnserializeXML(xml, length + 1, &errorString);
-	IOFree(xml, length + 1);
-	if (errorString != NULL) {
-		errorString->release();
-	}
-	dict = OSDynamicCast(OSDictionary, obj);
-	if (dict == NULL) {
-		error = EBADEXEC;
-		goto out;
 	}
 	iter = OSCollectionIterator::withCollection(dict);
 	if (iter == NULL) {
-		error = ENOMEM;
-		goto out;
+		dict->release();
+		return ENOMEM;
 	}
 	while ((key = OSDynamicCast(OSSymbol, iter->getNextObject())) != NULL) {
 		if (!is_unrestricted(key->getCStringNoCopy())) {
@@ -272,21 +234,16 @@ find_restricted_entitlement(struct cs_blob *blob, char *name, size_t namelen)
 			break;
 		}
 	}
-out:
-	if (iter != NULL) {
-		iter->release();
-	}
-	if (obj != NULL) {
-		obj->release();
-	}
-	return error;
+	iter->release();
+	dict->release();
+	return 0;
 }
 
 static int
 check_signature(struct vnode *vp, struct label *label __unused,
     cpu_type_t cpu_type __unused, struct cs_blob *blob, unsigned int *cs_flags,
     unsigned int *signer_type __unused, int flags __unused,
-    char **fatal_failure_desc, size_t *fatal_failure_desc_len)
+    unsigned int platform_hint __unused, char **fatal_failure_desc, size_t *fatal_failure_desc_len)
 {
 	char entitlement[128];
 	bool platform;
@@ -314,9 +271,11 @@ check_signature(struct vnode *vp, struct label *label __unused,
 			 * A fatal failure makes the exec fail (the image activator
 			 * checks ip_cs_error); a plain error would only leave the
 			 * binary unsigned, since signatures are not enforced.
+			 * The kernel frees the description with kfree_data
+			 * (security/mac_vfs.c:1419), the heap IOMallocData uses.
 			 */
 			size_t len = strlen(reason) + 1;
-			char *desc = (char *)kalloc(len);
+			char *desc = (char *)IOMallocData(len);
 			if (desc != NULL) {
 				memcpy(desc, reason, len);
 				*fatal_failure_desc = desc;
@@ -329,6 +288,19 @@ check_signature(struct vnode *vp, struct label *label __unused,
 	*cs_flags |= CS_SIGNED;
 	if (platform) {
 		*cs_flags |= CS_PLATFORM_BINARY;
+	}
+
+	/*
+	 * The object the kernel's entitlement queries go to; it reads the
+	 * entitlements when the kernel calls adjustContext (AMFIInterface.cpp).
+	 */
+	if (csblob_os_entitlements_get(blob) == NULL) {
+		OSObject *ent = mci_entitlements_create();
+		if (ent == NULL) {
+			return ENOMEM;
+		}
+		csblob_os_entitlements_set(blob, ent);
+		ent->release();
 	}
 	return 0;
 }
@@ -361,6 +333,7 @@ MinkarCodeIntegrity_start(kmod_info_t *ki __unused, void *data __unused)
 	if (sLock == NULL) {
 		return KERN_FAILURE;
 	}
+	mci_register_interfaces();
 	sOps.mpo_vnode_check_signature = check_signature;
 	error = mac_policy_register(&sConf, &sHandle, data);
 	if (error) {
