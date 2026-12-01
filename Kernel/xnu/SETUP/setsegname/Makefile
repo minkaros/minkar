@@ -8,11 +8,16 @@ include $(MakeInc_def)
 
 OBJS = setsegname.o
 
-CFLAGS = -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION) -g -O0 -I$(SOURCE) -I.
+CFLAGS = -g -O0 -Wno-implicit-function-declaration \
+	-I$(TOOLCHAIN_SRC)/include -include bsd/stdlib.h \
+	-I$(SOURCE) -I.
+LDFLAGS = -lbsd
+ifeq ($(shell uname -s),"Darwin")
+	CFLAGS += -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION)
+	LDFLAGS += -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION)
+endif
 
 WARNFLAGS = -Wall
-
-LDFLAGS = -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION)
 
 setsegname: $(OBJS)
 	@$(LOG_HOST_LD) "$@"

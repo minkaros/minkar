@@ -1357,6 +1357,13 @@ INSTALL_FLAGS = -c -S -m 0444
 DATA_INSTALL_FLAGS = -c -S -m 0644
 DATA_INSTALL_FLAGS_RO = -c -S -m 0444
 EXEC_INSTALL_FLAGS = -c -S -m 0755
+ifeq ($(shell uname -s),Linux)
+# GNU install: -S takes a suffix and -c is ignored
+INSTALL_FLAGS = -m 0444
+DATA_INSTALL_FLAGS = -m 0644
+DATA_INSTALL_FLAGS_RO = -m 0444
+EXEC_INSTALL_FLAGS = -m 0755
+endif
 
 #
 # Header file destinations

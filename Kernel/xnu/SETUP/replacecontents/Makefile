@@ -8,11 +8,16 @@ include $(MakeInc_def)
 
 OBJS = replacecontents.o
 
-CFLAGS = -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION) -g -O0 -I$(SOURCE) -I.
+CFLAGS = -g -O0 -I$(SOURCE) -I.
+LDFLAGS =
+ifeq ($(shell uname -s),"Darwin")
+	CFLAGS += -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION)
+	LDFLAGS += -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION)
+else
+LDFLAGS += -lbsd -L${TOOLCHAIN}/usr/lib
+endif
 
 WARNFLAGS = -Wall
-
-LDFLAGS = -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION)
 
 replacecontents: $(OBJS)
 	@$(LOG_HOST_LD) "$@"

@@ -8,15 +8,17 @@ include $(MakeInc_def)
 
 OBJS = kextsymboltool.o
 
-CFLAGS = -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION) -g -O0 -I$(SOURCE) -I.
+CFLAGS = -g -O0 -Wno-implicit-function-declaration -Wno-int-conversion -I$(TOOLCHAIN_SRC)/include -include bsd/stdlib.h -I$(SOURCE) -I.
 
 WARNFLAGS = -Wall
 
-LDFLAGS = -isysroot $(HOST_SDKROOT) -mmacosx-version-min=$(HOST_OS_VERSION) -lstdc++
+LDFLAGS = -lstdc++
+export LIBS = -L$(TOOLCHAIN_SRC)/cctools/libmacho -L$(TOOLCHAIN_SRC)/cctools/libstuff \
+	-luuid -L$(TOOLCHAIN)/usr/lib -lmacho -lstuff -lbsd
 
 kextsymboltool: $(OBJS)
 	@$(LOG_HOST_LD) "$@"
-	$(_v)$(HOST_CC) $(LDFLAGS) -o $@ $^
+	$(_v)$(HOST_CC) $(LDFLAGS) -o $@ $^ $(LIBS)
 	@$(LOG_HOST_CODESIGN) "$@"
 	$(_v)env CODESIGN_ALLOCATE=$(HOST_CODESIGN_ALLOCATE) $(HOST_CODESIGN) -s - $@
 
