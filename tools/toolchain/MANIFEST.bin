@@ -1,8 +1,8 @@
-# The toolchain Minkar builds with: release 21.1.6-swift6.4.2-1 of
+# The toolchain Minkar builds with: release 21.1.6-swift6.4.2-2 of
 # minkaros/minkar-toolchain, built (Docs/Structure.md, R1;
 # tools/toolchain/fetch.sh). The toolchain, and the part of its host build
 # of LLVM that Swift's standard library is built against.
-version 21.1.6-swift6.4.2-1
+version 21.1.6-swift6.4.2-2
 llvm 21.1.6
-url https://github.com/minkaros/minkar-toolchain/releases/download/21.1.6-swift6.4.2-1/minkar-toolchain-21.1.6-swift6.4.2-1-x86_64-linux.tar.xz
-sha256 24a1f1517e60a2bc5f85b992af7fa95d88d59ae9a6d1cfeb15bc4a142b6afde0
+url https://github.com/minkaros/minkar-toolchain/releases/download/21.1.6-swift6.4.2-2/minkar-toolchain-21.1.6-swift6.4.2-2-x86_64-linux.tar.xz
+sha256 04a64319f6434a6f29a8239abd6dca2103ca79492ce7ffd325b59fb25d197139
