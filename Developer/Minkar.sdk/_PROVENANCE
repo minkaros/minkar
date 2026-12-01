@@ -7,3 +7,12 @@ Branch: rel/macOS-12
 Imported from GitHub: apple-oss-distributions/CarbonHeaders.git
 - Endian.h,MacErrors.h,MacTypes.h (SPDX:APSL-2.0)
 - ConditionalMacros.h,AssertMacros.h,TargetConditionals.h (SPDX:APSL-2.0)
+
+Imported from GitHub: apple-oss-distributions/libdispatch.git, on the
+darwin25 branch only
+- usr/local/include/kernel/os/firehose_buffer_private.h:
+  libdispatch-1542.100.32's os/firehose_buffer_private.h (commit
+  701f4d1a24ae), passed through unifdef with the flags of its kernel
+  copy (libfirehose_kernel.xcconfig: -DKERNEL=1 -DOS_FIREHOSE_SPI=1
+  -DOS_VOUCHER_ACTIVITY_SPI_TYPES=1 -UOS_VOUCHER_ACTIVITY_SPI)
+  (SPDX:Apache-2.0)
