@@ -8,8 +8,8 @@ is replacing every file under them. This page is the plan and its state.
 
 ## Where it stands
 
-On 1 Dec 2026, `devel` has 263 files under the APSL 1.x (15 under 1.0, 245 under 1.1 and
-3 under 1.2), down from 855 that morning. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt) lists
+On 1 Dec 2026, `devel` has 259 files under the APSL 1.x (15 under 1.0, 242 under 1.1 and
+2 under 1.2), down from 855 that morning. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt) lists
 each of them, and NOTICE sums them up by component. The list may only shrink:
 `tools/check/apsl1x.py`, which the CI runs, fails when a file under the APSL 1.x is not on
 it, and when the list names a file that no longer is (`apsl1x.py --update` takes it off).

@@ -42,7 +42,7 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(263 on 2026-12-01), and the CI refuses any new one. By component:
+(259 on 2026-12-01), and the CI refuses any new one. By component:
 - Kernel/xnu (xnu-6153.141.1): 10 under the APSL 1.0 (SETUP's config and
   decomment, EXTERNAL_HEADERS/architecture/byte_order.h), 31 under the
   APSL 1.1 (among them bsd/kern/kdebug.c and stackshot.c, bsd/vfs/
@@ -51,8 +51,8 @@ view. Minkar is replacing these files with its own or with free ones
   page under the APSL 1.2
 - Kernel/Extensions, APSL 1.1: IOGraphics (42), IOATAFamily (22),
   IOPCIFamily (13), AppleIntelPIIXATA (11), ApplePS2Controller (7),
-  AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4); APSL 1.2:
-  msdosfs (1). hfs's APPLE_LICENSE, the text of the APSL 1.2, no longer
+  AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4). hfs's
+  APPLE_LICENSE, the text of the APSL 1.2, no longer
   covers any file: hfs.util is Minkar's own (BSD-2-Clause) and fstyp_hfs
   is gone
 - Kernel/IOKitUser: 1 under the APSL 1.1
@@ -60,8 +60,6 @@ view. Minkar is replacing these files with its own or with free ones
   APSL 1.0, 2 under the APSL 1.1), libsystem_notify (1, APSL 1.1), dyld
   (1, APSL 1.0)
 - Frameworks: IOKit (1 firewire header, APSL 1.1)
-- BSD: the manual pages of fsck_hfs, mount_hfs and newfs_hfs (3, APSL
-  1.1)
 
 Apple open source - dtrace (BSD/usr.sbin/dtrace): dtrace-338.100.1 - the
 CDDL 1.0, the Apple Public Source License 2.0 and (libdwarf) the LGPL 2.0,

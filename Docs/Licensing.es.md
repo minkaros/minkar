@@ -8,8 +8,8 @@ las lleva. Esta página es el plan y su estado.
 
 ## Estado
 
-El 1 de diciembre de 2026, `devel` tiene 263 ficheros bajo la APSL 1.x (15 bajo la 1.0, 245
-bajo la 1.1 y 3 bajo la 1.2), frente a 855 esa misma mañana. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt)
+El 1 de diciembre de 2026, `devel` tiene 259 ficheros bajo la APSL 1.x (15 bajo la 1.0, 242
+bajo la 1.1 y 2 bajo la 1.2), frente a 855 esa misma mañana. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt)
 los lista uno a uno, y NOTICE los resume por componente. La lista solo puede encoger:
 `tools/check/apsl1x.py`, que ejecuta la CI, falla si un fichero bajo la APSL 1.x no está en
 ella, y si la lista nombra un fichero que ya no lo está (`apsl1x.py --update` lo quita).
