@@ -39,14 +39,31 @@ Apple open source (Darwin) - Apple Public Source License 2.0
 - syslog, configd (BSD)
 
 Apple open source - earlier versions of the Apple Public Source License
-(per each file's header; checked 2026-11-20)
-- APSL 1.1: AppleI386PCI, AppleIntelPIIXATA, and part of AppleAPIC,
-  ApplePS2Controller, IOACPIFamily and IOPCIFamily (Kernel/Extensions)
-- APSL 1.1, in xnu-6153.141.1 (Kernel/xnu): bsd/conf/Makefile.template,
-  bsd/i386/_limits.h, bsd/kern/kdebug.c, bsd/kern/stackshot.c,
-  bsd/miscfs/devfs/reproto.sh and bsd/vfs/vnode_if.sh
-- APSL 1.2: hfs_util and hfs_japanese.kmodproj (Kernel/Extensions/hfs);
-  hfs's APPLE_LICENSE is the text of the APSL 1.2
+Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
+view. Minkar is replacing these files with its own or with free ones
+(Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
+(855 on 2026-12-01), and the CI refuses any new one. By component:
+- Kernel/xnu (xnu-6153.141.1): 10 under the APSL 1.0 (SETUP's config and
+  decomment, EXTERNAL_HEADERS/architecture/byte_order.h), 31 under the
+  APSL 1.1 (among them bsd/kern/kdebug.c and stackshot.c, bsd/vfs/
+  vnode_if.sh, bsd/miscfs/devfs/reproto.sh, bsd/conf/Makefile.template,
+  bsd/i386/_limits.h, manual pages and dtrace scripts) and one manual
+  page under the APSL 1.2
+- Kernel/Extensions, APSL 1.1: IOGraphics (42), IOATAFamily (22),
+  IOPCIFamily (13), AppleIntelPIIXATA (11), ApplePS2Controller (7),
+  AppleI386PCI (5), IOACPIFamily (5), AppleAPIC (4), IOHIDFamily (2),
+  hfs (1); APSL 1.2: hfs_util and hfs_japanese.kmodproj (6, and hfs's
+  APPLE_LICENSE is the text of the APSL 1.2) and msdosfs (1)
+- Kernel/IOKitUser: 1 under the APSL 1.1
+- Libraries: libsystem_info (97, APSL 1.1), libsystem_c (4 under the
+  APSL 1.0, 2 under the APSL 1.1), libsystem_notify (1, APSL 1.1), dyld
+  (3, APSL 1.0)
+- Frameworks: Security (526, APSL 1.2), CFNetwork (3, APSL 1.2), IOKit
+  (14, APSL 1.1: network and firewire headers)
+- BSD: dtrace (9, APSL 1.1; BSD/usr.sbin/dtrace) and the manual pages of
+  fsck_hfs, mount_hfs and newfs_hfs (3, APSL 1.1)
+- Developer/Minkar.sdk, the seed SDK: 27 under the APSL 1.1, 3 under the
+  APSL 1.0 and 1 under the APSL 1.2
 
 PureDarwin - corecrypto (Kernel/Extensions/corecrypto, part): Apache
 License 2.0, as its repository's LICENSE.md states; see Kernel/_PROVENANCE

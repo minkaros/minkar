@@ -25,6 +25,7 @@ reviewed: 2026-11-21.
 - [Structure.md](Structure.md) — the repository's structure and the steps that move parts out.
 - [SourceMap.md](SourceMap.md) — where things are in the tree, and in what order they build.
 - [Userland.md](Userland.md) — the commands: policy, origins and coverage.
+- [Licensing.md](Licensing.md) — replacing the code still under the APSL 1.x: state and milestones.
 - [Hardware.md](Hardware.md) — the reference machines and what works on each.
 - [BootArgs.md](BootArgs.md) — the loader's and the kernel's boot arguments.
 

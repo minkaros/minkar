@@ -69,6 +69,12 @@ jobs:
         # what needs it breaks only a build from scratch, hours into it.
         run: python3 tools/check/subdir-order.py
 
+      - name: No new file under the APSL 1.x
+        # Minkar is replacing what is under versions 1.x of the APSL, not
+        # free licenses in the FSF's view (Docs/Licensing.md): the list of
+        # those left, tools/check/apsl1x-allowed.txt, may only shrink.
+        run: python3 tools/check/apsl1x.py
+
   build-boot:
     runs-on: ubuntu-24.04
     # Gate BC adds its apps' runs to the build and gate M2: measured on
