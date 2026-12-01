@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
@@ -76,7 +76,7 @@ jobs:
     # app, so 2 to 3 hours for all of them; GitHub's limit for a job is 6.
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
 
@@ -119,11 +119,14 @@ jobs:
         # 7z reads the HFS+ volume of the apps published as disk images.
         run: |
           command -v 7z > /dev/null || sudo apt-get install -y 7zip
+          # The build root is root's (the build runs under sudo); the
+          # report is written as the runner's user.
+          sudo install -d -o "$(id -u)" -g "$(id -g)" "$BUILD_DIR/symbols"
           tools/ci/symbol-report.sh
 
       - name: Upload the symbol coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: symbol-coverage
           path: ${{ env.BUILD_DIR }}/symbols
@@ -190,7 +193,7 @@ jobs:
 
       - name: Upload logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: build-boot-logs
           path: |
