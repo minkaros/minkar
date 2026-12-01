@@ -57,6 +57,14 @@ Apple open source - earlier versions of the Apple Public Source License
 - APSL 1.2: hfs_util and hfs_japanese.kmodproj (Kernel/Extensions/hfs);
   hfs's APPLE_LICENSE is the text of the APSL 1.2
 
+Apple open source - dtrace (BSD/usr.sbin/dtrace): dtrace-338.100.1, with
+libctf from dtrace-413 on the darwin25 branch - the CDDL 1.0, the Apple
+Public Source License 2.0 and (libdwarf) the LGPL 2.0, per file
+(BSD/usr.sbin/dtrace/dist/APPLE_LICENSE). Its files under the APSL 1.1
+are replaced by Minkar's own (BSD-2-Clause): ctfconvert's array and atom,
+libelf's msg.h and clscook_ELF64.c, and compat/opensolaris's darwin_shim.c
+and .h; scripts/dt_cpp.h, which nothing builds or installs, is removed.
+
 PureDarwin - corecrypto (Kernel/Extensions/corecrypto, part): Apache
 License 2.0, as its repository's LICENSE.md states; see Kernel/_PROVENANCE
 
@@ -321,9 +329,9 @@ NOTICE lists each of its components:
 - xar - BSD-3-Clause (minkar-toolchain's xar)
 - unifdef 2.5.6 - BSD-2-Clause (minkar-toolchain's unifdef)
 - rpcgen - the Sun RPC license (minkar-toolchain's rpcgen)
-- the CTF tools' headers - Apple Public Source License 2.0, CDDL-1.0 and
-  LGPL-2.0, per file; one, darwin_shim.h, under the APSL 1.1
-  (minkar-toolchain's dtrace_ctf/include)
+- the CTF tools (dtrace-413's) - Apple Public Source License 2.0, CDDL-1.0
+  and LGPL-2.0, per file, with Minkar's own (BSD-2-Clause) in place of
+  their APSL 1.1 files (minkar-toolchain's dtrace_ctf)
 - the reference platform's open-source headers - Apple Public Source
   License 2.0, per file; i386/_limits.h and arm/_limits.h under the APSL
   1.1 (minkar-toolchain's include)

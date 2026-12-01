@@ -1,52 +1,41 @@
 /*
- * Copyright (c) 2019 Apple Computer, Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @APPLE_LICENSE_HEADER_START@
- *
- * The contents of this file constitute Original Code as defined in and
- * are subject to the Apple Public Source License Version 1.1 (the
- * "License").  You may not use this file except in compliance with the
- * License.  Please obtain a copy of the License at
- * http://www.apple.com/publicsource and read it before using this file.
- *
- * This Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- *
- * @APPLE_LICENSE_HEADER_END@
+ * Atoms: interned strings, for ctfconvert and ctfmerge. Written for Minkar
+ * from how the tools use them. Equal strings give the same atom, so atoms
+ * compare by pointer (strtab.cpp's map, tdata.c). An atom's text is its
+ * first byte: strtab.cpp reads an atom_t * as the string itself. Atoms are
+ * never freed, and may be made from several threads (ctfmerge's).
  */
 
-#ifndef _ATOM_H
+#ifndef	_ATOM_H
 #define	_ATOM_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define ATOM_NULL ((atom_t *)NULL)
+typedef struct atom {
+	char	value[1];	/* the string, as long as it is */
+} atom_t;
 
-typedef const struct atom atom_t;
+/* No name: what the tools store for an anonymous type or member. */
+#define	ATOM_NULL	((atom_t *)0)
 
-atom_t *atom_get(const char *s);
-atom_t *atom_get_consume(char *s);
+/* The atom of s (NULL gives ATOM_NULL). */
+atom_t		*atom_get(const char *s);
 
-unsigned atom_hash(atom_t *atom);
+/* atom_get, then frees s, which the caller allocated with malloc. */
+atom_t		*atom_get_consume(char *s);
 
-#ifndef __cplusplus
-struct atom {
-	char value[0];
-};
+/* The atom's text, or dflt for ATOM_NULL. */
+const char	*atom_pretty(const atom_t *a, const char *dflt);
 
-static inline const char *
-atom_pretty(atom_t *atom, const char *nullstr)
-{
-	return atom ? atom->value : nullstr;
-}
-#endif
+/* A hash of the atom's text, from 0 to INT_MAX (callers take it modulo a
+ * signed bucket count). ATOM_NULL hashes to 0. */
+unsigned int	atom_hash(const atom_t *a);
 
 #ifdef __cplusplus
 }

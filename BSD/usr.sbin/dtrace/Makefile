@@ -11,7 +11,13 @@
 # (dist/lib/libctf) and its format (dist/compat/opensolaris/sys/ctf.h) are
 # dtrace-413's (github.com/apple-oss-distributions/dtrace, commit
 # 4e57fe5c4dcf): Darwin 25's kernel carries CTF version 4, whose 32-bit
-# type ids dtrace-338's libctf cannot read. Built without CoreSymbolication (as Apple's dtrace_host), so
+# type ids dtrace-338's libctf cannot read. The tag's files under the
+# APSL 1.1 are not used: Minkar wrote its own in their place, in a clean
+# room, from how the other files use them and from the Solaris interfaces'
+# manual pages (BSD-2-Clause: dist/tools/ctfconvert/array.* and atom.*,
+# dist/lib/libelf/msg.h and clscook_ELF64.c, dist/compat/opensolaris/
+# darwin_shim.*); dist/scripts/dt_cpp.h, never built nor installed, is
+# gone. Built without CoreSymbolication (as Apple's dtrace_host), so
 # for now it symbolicates neither processes nor kexts: the syscall,
 # mach_trap, profile and lockstat providers, and the kernel's types from
 # its CTF (copyinstr, curpsinfo, darwin.d's translators) work. dtrace_minkar.h gives what macOS's headers bring along. libelf, libctf, libproc,

@@ -122,7 +122,7 @@ dtrace_str2arch(const char *str)
 		{"arm", CPU_TYPE_ARM},
 		{"arm64", CPU_TYPE_ARM64},
 		{"any", CPU_TYPE_ANY},
-		{NULL, NULL}
+		{NULL, 0}	/* Minkar: type is an integer */
 	};
 
 	for (i = 0; archs[i].name != NULL; i++) {
