@@ -93,7 +93,9 @@ two kernels live side by side:
   until `darwin25` replaces Darwin 19 on `devel` (KX3).
 - If something new on `devel` does not build on Darwin 25, it is fixed on `devel` in a
   way that serves both.
-- The CI builds `darwin25` too; it boots it once gate M2 passes there.
+- The CI builds `darwin25` too; it boots it once gate M2 passes there. Since Darwin 25's
+  kernel came in unmodified (30 Nov 2026), its build stops at the `Kernel` stage until
+  Minkar's changes to the kernel are brought over (KX1, ADR 0003).
 
 ## Development shortcuts
 
