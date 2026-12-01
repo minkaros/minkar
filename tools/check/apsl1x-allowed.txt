@@ -171,14 +171,11 @@ Kernel/xnu/libsyscall/mach/err_iokit.sub	APSL-1.1
 Kernel/xnu/libsyscall/mach/err_libkern.sub	APSL-1.1
 Kernel/xnu/osfmk/vm/pmap_cs.h	APSL-1.1
 Libraries/Libsystem/libsystem_info/APPLE_LICENSE	APSL-1.1
-Libraries/Libsystem/libsystem_info/dns.subproj/res_query.c	APSL-1.1
-Libraries/Libsystem/libsystem_info/gen.subproj/ether_addr.c	APSL-1.1
 Libraries/Libsystem/libsystem_info/lookup.subproj/kvbuf.h	APSL-1.1
 Libraries/Libsystem/libsystem_info/lookup.subproj/printerdb.h	APSL-1.1
 Libraries/Libsystem/libsystem_info/membership.subproj/membership.c	APSL-1.1
 Libraries/Libsystem/libsystem_info/membership.subproj/membership.h	APSL-1.1
 Libraries/Libsystem/libsystem_info/membership.subproj/membershipPriv.h	APSL-1.1
 Libraries/Libsystem/libsystem_info/membership.subproj/ntsid.h	APSL-1.1
-Libraries/Libsystem/libsystem_info/util.subproj/rcmd.c	APSL-1.1
 Libraries/Libsystem/libsystem_notify/APPLE_LICENSE	APSL-1.1
 Libraries/dyld/chroot_util.cpp	APSL-1.0
