@@ -7,9 +7,6 @@ Developer/Minkar.sdk/System/Library/Frameworks/System.framework/Versions/B/Priva
 Developer/Minkar.sdk/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders/sys/acl.h	APSL-1.1
 Developer/Minkar.sdk/usr/include/architecture/byte_order.h	APSL-1.0
 Developer/Minkar.sdk/usr/include/sys/acl.h	APSL-1.1
-Frameworks/CFNetwork/HTTP/SPNEGO/spnegoBlob.h	APSL-1.2
-Frameworks/CFNetwork/HTTP/SPNEGO/spnegoDER.cpp	APSL-1.2
-Frameworks/CFNetwork/HTTP/SPNEGO/spnegoDER.h	APSL-1.2
 Frameworks/IOKit/firewire/IOFireWireFamilyCommon.h	APSL-1.1
 Kernel/Extensions/AppleAPIC/Apple8259PIC.h	APSL-1.1
 Kernel/Extensions/AppleAPIC/AppleAPIC.cpp	APSL-1.1
