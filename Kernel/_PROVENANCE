@@ -26,7 +26,10 @@
 - Extensions/IOPCIFamily: IOPCIFamily-370.141.1 (SPDX:APSL-1.1,SPDX:APSL-2.0;
   by file header: 13 sources APSL-1.1, 6 APSL-2.0, 16 with no license notice,
   among them the sample drivers and PCIDriverKit; checked 2026-11-20)
-- Extensions/pthread: libpthread-416.100.3 (SPDX:APSL-2.0)
+- Extensions/pthread: on this branch (darwin25), the kext's sources (kern/)
+  of libpthread-539.100.4, Darwin 25 (commit 1f4f5265b319), unmodified;
+  devel keeps libpthread-416.100.3 (SPDX:APSL-2.0; kern_init.c has an
+  author's copyright line and no license text, as in 416.100.3)
 - Extensions/IOHIDFamily: IOHIDFamily-1446.140.2 (SPDX:APSL-2.0)
 - Extensions/msdosfs: msdosfs-411.100.3 (SPDX:APSL-2.0)
 - Extensions/AppleFileSystemDriver: AppleFileSystemDriver-23 (SPDX:APSL-2.0)
