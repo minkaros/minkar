@@ -1,68 +1,46 @@
+/*	$OpenBSD: clnt.h,v 1.14 2022/12/27 07:44:56 jmc Exp $	*/
+/*	$NetBSD: clnt.h,v 1.6 1995/04/29 05:27:58 cgd Exp $	*/
+
 /*
- * Copyright (c) 1999-2018 Apple Inc. All rights reserved.
+ * Copyright (c) 2010, Oracle America, Inc.
  *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * Portions Copyright (c) 1999 Apple Computer, Inc.  All Rights
- * Reserved.  This file contains Original Code and/or Modifications of
- * Original Code as defined in and that are subject to the Apple Public
- * Source License Version 1.1 (the "License").  You may not use this file
- * except in compliance with the License.  Please obtain a copy of the
- * License at http://www.apple.com/publicsource and read it before using
- * this file.
- * 
- * The Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON- INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- * 
- * @APPLE_LICENSE_HEADER_END@
- */
-/*
- * Sun RPC is a product of Sun Microsystems, Inc. and is provided for
- * unrestricted use provided that this legend is included on all tape
- * media and as a part of the software program in whole or part.  Users
- * may copy or modify Sun RPC without charge, but are not authorized
- * to license or distribute it to anyone else except as part of a product or
- * program developed by the user.
- * 
- * SUN RPC IS PROVIDED AS IS WITH NO WARRANTIES OF ANY KIND INCLUDING THE
- * WARRANTIES OF DESIGN, MERCHANTIBILITY AND FITNESS FOR A PARTICULAR
- * PURPOSE, OR ARISING FROM A COURSE OF DEALING, USAGE OR TRADE PRACTICE.
- * 
- * Sun RPC is provided with no support and without any obligation on the
- * part of Sun Microsystems, Inc. to assist in its use, correction,
- * modification or enhancement.
- * 
- * SUN MICROSYSTEMS, INC. SHALL HAVE NO LIABILITY WITH RESPECT TO THE
- * INFRINGEMENT OF COPYRIGHTS, TRADE SECRETS OR ANY PATENTS BY SUN RPC
- * OR ANY PART THEREOF.
- * 
- * In no event will Sun Microsystems, Inc. be liable for any lost revenue
- * or profits or other special, indirect and consequential damages, even if
- * Sun has been advised of the possibility of such damages.
- * 
- * Sun Microsystems, Inc.
- * 2550 Garcia Avenue
- * Mountain View, California  94043
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
+ *
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above
+ *       copyright notice, this list of conditions and the following
+ *       disclaimer in the documentation and/or other materials
+ *       provided with the distribution.
+ *     * Neither the name of the "Oracle America, Inc." nor the names of its
+ *       contributors may be used to endorse or promote products derived
+ *       from this software without specific prior written permission.
+ *
+ *   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ *   "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ *   LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+ *   FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+ *   COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+ *   INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ *   DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
+ *   GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ *   INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ *   WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+ *   NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ *   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  *
  *	from: @(#)clnt.h 1.31 88/02/08 SMI
- *	from: @(#)clnt.h	2.1 88/07/29 4.0 RPCSRC
- *	$Id: clnt.h,v 1.4 2004/10/28 21:58:22 emoy Exp $
+ *	@(#)clnt.h	2.1 88/07/29 4.0 RPCSRC
  */
 
 /*
  * clnt.h - Client side remote procedure call interface.
- *
- * Copyright (C) 1984, Sun Microsystems, Inc.
  */
 
 #ifndef _RPC_CLNT_H_
 #define _RPC_CLNT_H_
-#include <rpc/auth.h>
 #include <sys/cdefs.h>
 
 /*
@@ -70,12 +48,6 @@
  * since each implementation is required to live with this (implementation
  * independent) list of errors.
  */
-
-/* Avoid collision with mach definition */
-#if defined(RPC_SUCCESS)
-#undef RPC_SUCCESS
-#endif
-
 enum clnt_stat {
 	RPC_SUCCESS=0,			/* call succeeded */
 	/*
@@ -101,7 +73,7 @@ enum clnt_stat {
 	 * callrpc & clnt_create errors
 	 */
 	RPC_UNKNOWNHOST=13,		/* unknown host name */
-	RPC_UNKNOWNPROTO=17,		/* unkown protocol */
+	RPC_UNKNOWNPROTO=17,		/* unknown protocol */
 
 	/*
 	 * _ create errors
@@ -121,25 +93,15 @@ enum clnt_stat {
 struct rpc_err {
 	enum clnt_stat re_status;
 	union {
-		int RE_errno;		/* realated system error */
+		int RE_errno;		/* related system error */
 		enum auth_stat RE_why;	/* why the auth error occurred */
 		struct {
-#ifdef __LP64__
-			unsigned int low;	/* lowest verion supported */
-			unsigned int high;	/* highest verion supported */
-#else
-			unsigned long low;	/* lowest verion supported */
-			unsigned long high;	/* highest verion supported */
-#endif
+			u_int32_t low;	/* lowest version supported */
+			u_int32_t high;	/* highest version supported */
 		} RE_vers;
 		struct {		/* maybe meaningful if RPC_FAILED */
-#ifdef __LP64__
-			int s1;
-			int s2;
-#else
-			long s1;
-			long s2;
-#endif
+			int32_t s1;
+			int32_t s2;
 		} RE_lb;		/* life boot & debugging only */
 	} ru;
 #define	re_errno	ru.RE_errno
@@ -154,24 +116,30 @@ struct rpc_err {
  * Created by individual implementations, see e.g. rpc_udp.c.
  * Client is responsible for initializing auth, see e.g. auth_none.c.
  */
-typedef struct CLIENT CLIENT;
-struct CLIENT
-{
-	AUTH	*cl_auth;	/* authenticator */
-	struct clnt_ops {
-#ifdef __LP64__
-		enum clnt_stat (*cl_call)(CLIENT *, unsigned int, xdrproc_t, void *, xdrproc_t, void *, struct timeval); 	/* call remote procedure */
-#else
-		enum clnt_stat (*cl_call)(CLIENT *, unsigned long, xdrproc_t, void *, xdrproc_t, void *, struct timeval); 	/* call remote procedure */
-#endif
-		void (*cl_abort)(void); 	/* abort a call */
-		void (*cl_geterr)(CLIENT *, struct rpc_err *); 	/* get specific error code */
-		bool_t (*cl_freeres)(CLIENT *, xdrproc_t, void *); 	/* frees results */
-		void (*cl_destroy)(CLIENT *); 	/* destroy this structure */
-		bool_t (*cl_control)(CLIENT *, int, char *); 	/* the ioctl() of rpc */
+typedef struct __rpc_client {
+	AUTH	*cl_auth;			/* authenticator */
+	const struct clnt_ops {
+		/* call remote procedure */
+		enum clnt_stat	(*cl_call)(struct __rpc_client *,
+				    rpc_uint, xdrproc_t, caddr_t, 
+				    xdrproc_t, caddr_t, struct timeval);
+		/* abort a call */
+		void		(*cl_abort)(struct __rpc_client *);
+		/* get specific error code */
+		void		(*cl_geterr)(struct __rpc_client *,
+				    struct rpc_err *);
+		/* frees results */
+		bool_t		(*cl_freeres)(struct __rpc_client *,
+				    xdrproc_t, caddr_t);
+		/* destroy this structure */
+		void		(*cl_destroy)(struct __rpc_client *);
+		/* the ioctl() of rpc */
+		bool_t          (*cl_control)(struct __rpc_client *, 
+				    unsigned int, void *);
 	} *cl_ops;
-	caddr_t cl_private;	/* private stuff */
-};
+	caddr_t			cl_private;	/* private stuff */
+} CLIENT;
+
 
 /*
  * client side rpc interface ops
@@ -184,17 +152,19 @@ struct CLIENT
  * enum clnt_stat
  * CLNT_CALL(rh, proc, xargs, argsp, xres, resp, timeout)
  * 	CLIENT *rh;
- *	u_long proc;
+ *	rpc_uint proc;
  *	xdrproc_t xargs;
  *	caddr_t argsp;
  *	xdrproc_t xres;
  *	caddr_t resp;
  *	struct timeval timeout;
  */
-#define	CLNT_CALL(rh, proc, xargs, argsp, xres, resp, secs)	\
-	((*(rh)->cl_ops->cl_call)(rh, proc, xargs, argsp, xres, resp, secs))
-#define	clnt_call(rh, proc, xargs, argsp, xres, resp, secs)	\
-	((*(rh)->cl_ops->cl_call)(rh, proc, xargs, argsp, xres, resp, secs))
+#define	CLNT_CALL(rh, proc, xargs, argsp, xres, resp, secs)		\
+	((*(rh)->cl_ops->cl_call)(rh, proc, xargs, (caddr_t)argsp,	\
+	    xres, (caddr_t)resp, secs))
+#define	clnt_call(rh, proc, xargs, argsp, xres, resp, secs)		\
+	((*(rh)->cl_ops->cl_call)(rh, proc, xargs, (caddr_t)argsp,	\
+	    xres, (caddr_t)resp, secs))
 
 /*
  * void
@@ -244,6 +214,7 @@ struct CLIENT
  */
 #define CLSET_RETRY_TIMEOUT 4   /* set retry timeout (timeval) */
 #define CLGET_RETRY_TIMEOUT 5   /* get retry timeout (timeval) */
+#define CLSET_CONNECTED	    6	/* socket is connected, so use send() */
 
 /*
  * void
@@ -255,32 +226,21 @@ struct CLIENT
 
 
 /*
- * RPCTEST is a test program which is accessable on every rpc
+ * RPCTEST is a test program which is accessible on every rpc
  * transport/port.  It is used for testing, performance evaluation,
  * and network administration.
  */
 
-#ifdef __LP64__
-#define RPCTEST_PROGRAM		((unsigned int)1)
-#define RPCTEST_VERSION		((unsigned int)1)
-#define RPCTEST_NULL_PROC	((unsigned int)2)
-#define RPCTEST_NULL_BATCH_PROC	((unsigned int)3)
-#else
-#define RPCTEST_PROGRAM		((unsigned long)1)
-#define RPCTEST_VERSION		((unsigned long)1)
-#define RPCTEST_NULL_PROC	((unsigned long)2)
-#define RPCTEST_NULL_BATCH_PROC	((unsigned long)3)
-#endif
+#define RPCTEST_PROGRAM		((rpc_uint)1)
+#define RPCTEST_VERSION		((rpc_uint)1)
+#define RPCTEST_NULL_PROC	((rpc_uint)2)
+#define RPCTEST_NULL_BATCH_PROC	((rpc_uint)3)
 
 /*
  * By convention, procedure 0 takes null arguments and returns them
  */
 
-#ifdef __LP64__
 #define NULLPROC ((unsigned int)0)
-#else
-#define NULLPROC ((unsigned long)0)
-#endif
 
 /*
  * Below are the client handle creation routines for the various
@@ -292,15 +252,11 @@ struct CLIENT
  * Memory based rpc (for speed check and testing)
  * CLIENT *
  * clntraw_create(prog, vers)
- *	u_long prog;
- *	u_long vers;
+ *	rpc_uint prog;
+ *	rpc_uint vers;
  */
 __BEGIN_DECLS
-#ifdef __LP64__
-extern CLIENT *clntraw_create	__P((unsigned int, unsigned int));
-#else
-extern CLIENT *clntraw_create	__P((unsigned long, unsigned long));
-#endif
+extern CLIENT *clntraw_create(rpc_uint, rpc_uint);
 __END_DECLS
 
 
@@ -308,17 +264,13 @@ __END_DECLS
  * Generic client creation routine. Supported protocols are "udp" and "tcp"
  * CLIENT *
  * clnt_create(host, prog, vers, prot);
- *	char *host; 	-- hostname
- *	u_long prog;	-- program number
- *	u_long vers;	-- version number
- *	char *prot;	-- protocol
+ *	char *host; 		-- hostname
+ *	rpc_uint prog;	-- program number
+ *	rpc_uint vers;	-- version number
+ *	char *prot;		-- protocol
  */
 __BEGIN_DECLS
-#ifdef __LP64__
-extern CLIENT *clnt_create	__P((char *, unsigned int, unsigned int, char *));
-#else
-extern CLIENT *clnt_create	__P((char *, unsigned long, unsigned long, char *));
-#endif
+extern CLIENT *clnt_create(char *, rpc_uint, rpc_uint, char *);
 __END_DECLS
 
 
@@ -327,28 +279,15 @@ __END_DECLS
  * CLIENT *
  * clnttcp_create(raddr, prog, vers, sockp, sendsz, recvsz)
  *	struct sockaddr_in *raddr;
- *	u_long prog;
- *	u_long version;
- *	register int *sockp;
+ *	rpc_uint prog;
+ *	rpc_uint version;
+ *	int *sockp;
  *	unsigned int sendsz;
  *	unsigned int recvsz;
  */
 __BEGIN_DECLS
-#ifdef __LP64__
-extern CLIENT *clnttcp_create	__P((struct sockaddr_in *,
-									 unsigned int,
-									 unsigned int,
-									 int *,
-									 unsigned int,
-									 unsigned int));
-#else
-extern CLIENT *clnttcp_create	__P((struct sockaddr_in *,
-									 unsigned long,
-									 unsigned long,
-									 int *,
-									 unsigned int,
-									 unsigned int));
-#endif
+extern CLIENT *clnttcp_create(struct sockaddr_in *, rpc_uint, 
+    rpc_uint, int *, unsigned int, unsigned int);
 __END_DECLS
 
 
@@ -357,8 +296,8 @@ __END_DECLS
  * CLIENT *
  * clntudp_create(raddr, program, version, wait, sockp)
  *	struct sockaddr_in *raddr;
- *	u_long program;
- *	u_long version;
+ *	rpc_uint program;
+ *	rpc_uint version;
  *	struct timeval wait;
  *	int *sockp;
  *
@@ -366,41 +305,18 @@ __END_DECLS
  * CLIENT *
  * clntudp_bufcreate(raddr, program, version, wait, sockp, sendsz, recvsz)
  *	struct sockaddr_in *raddr;
- *	u_long program;
- *	u_long version;
+ *	rpc_uint program;
+ *	rpc_uint version;
  *	struct timeval wait;
  *	int *sockp;
  *	unsigned int sendsz;
  *	unsigned int recvsz;
  */
 __BEGIN_DECLS
-#ifdef __LP64__
-extern CLIENT *clntudp_create	__P((struct sockaddr_in *,
-									 unsigned int,
-									 unsigned int,
-									 struct timeval,
-									 int *));
-extern CLIENT *clntudp_bufcreate __P((struct sockaddr_in *,
-									  unsigned int,
-									  unsigned int,
-									  struct timeval,
-									  int *,
-									  unsigned int,
-									  unsigned int));
-#else
-extern CLIENT *clntudp_create	__P((struct sockaddr_in *,
-									 unsigned long,
-									 unsigned long,
-									 struct timeval,
-									 int *));
-extern CLIENT *clntudp_bufcreate __P((struct sockaddr_in *,
-									  unsigned long,
-									  unsigned long,
-									  struct timeval,
-									  int *,
-									  unsigned int,
-									  unsigned int));
-#endif
+extern CLIENT *clntudp_create(struct sockaddr_in *, rpc_uint, 
+    rpc_uint, struct timeval, int *);
+extern CLIENT *clntudp_bufcreate(struct sockaddr_in *, rpc_uint, 
+    rpc_uint, struct timeval, int *, unsigned int, unsigned int);
 __END_DECLS
 
 
@@ -408,24 +324,24 @@ __END_DECLS
  * Print why creation failed
  */
 __BEGIN_DECLS
-extern void clnt_pcreateerror	__P((char *));			/* stderr */
-extern char *clnt_spcreateerror	__P((char *));			/* string */
+extern void clnt_pcreateerror(char *);		/* stderr */
+extern char *clnt_spcreateerror(char *);	/* string */
 __END_DECLS
 
 /*
  * Like clnt_perror(), but is more verbose in its output
  */ 
 __BEGIN_DECLS
-extern void clnt_perrno		__P((enum clnt_stat));		/* stderr */
-extern char *clnt_sperrno	__P((enum clnt_stat));		/* string */
+extern void clnt_perrno(enum clnt_stat);	/* stderr */
+extern char *clnt_sperrno(enum clnt_stat);	/* string */
 __END_DECLS
 
 /*
  * Print an English error message, given the client error code
  */
 __BEGIN_DECLS
-extern void clnt_perror		__P((CLIENT *, char *)); 	/* stderr */
-extern char *clnt_sperror	__P((CLIENT *, char *));	/* string */
+extern void clnt_perror(CLIENT *, char *); 	/* stderr */
+extern char *clnt_sperror(CLIENT *, char *);	/* string */
 __END_DECLS
 
 

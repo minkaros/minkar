@@ -1,26 +1,4 @@
-/*
- * Copyright (c) 1999-2018 Apple Inc. All rights reserved.
- *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * Portions Copyright (c) 1999 Apple Computer, Inc.  All Rights
- * Reserved.  This file contains Original Code and/or Modifications of
- * Original Code as defined in and that are subject to the Apple Public
- * Source License Version 1.1 (the "License").  You may not use this file
- * except in compliance with the License.  Please obtain a copy of the
- * License at http://www.apple.com/publicsource and read it before using
- * this file.
- * 
- * The Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON- INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- * 
- * @APPLE_LICENSE_HEADER_END@
- */
+/*	$OpenBSD: yp_all.c,v 1.13 2015/09/28 14:51:04 deraadt Exp $ */
 /*
  * Copyright (c) 1992, 1993 Theo de Raadt <deraadt@theos.com>
  * All rights reserved.
@@ -33,11 +11,6 @@
  * 2. Redistributions in binary form must reproduce the above copyright
  *    notice, this list of conditions and the following disclaimer in the
  *    documentation and/or other materials provided with the distribution.
- * 3. All advertising materials mentioning features or use of this software
- *    must display the following acknowledgement:
- *	This product includes software developed by Theo de Raadt.
- * 4. The name of the author may not be used to endorse or promote products
- *    derived from this software without specific prior written permission.
  *
  * THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS
  * OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -52,109 +25,84 @@
  * SUCH DAMAGE.
  */
 
-#if defined(LIBC_SCCS) && !defined(lint)
-static char *rcsid = "$OpenBSD: yp_all.c,v 1.5 1996/12/14 06:49:46 tholo Exp $";
-#endif /* LIBC_SCCS and not lint */
-
-#include "libinfo_common.h"
-
-#include <sys/param.h>
 #include <sys/types.h>
-#include <sys/socket.h>
-#include <sys/file.h>
-#include <sys/uio.h>
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+#include <limits.h>
 #include <rpc/rpc.h>
 #include <rpc/xdr.h>
 #include <rpcsvc/yp.h>
 #include <rpcsvc/ypclnt.h>
 #include "ypinternal.h"
 
-int (*ypresp_allfn) __P((u_long, char *, int, char *, int, void *));
-void *ypresp_data;
+static int (*ypresp_allfn)(u_long, char *, int, char *, int, void *);
+static void *ypresp_data;
 
-LIBINFO_EXPORT
+#ifdef __APPLE__
+/* Minkar: public, as <rpcsvc/yp_prot.h> declares it in the reference. */
+#define _xdr_ypresp_all_seq	xdr_ypresp_all_seq
 bool_t
-xdr_ypresp_all_seq(xdrs, objp)
-XDR *xdrs;
-u_long *objp;
+#else
+static bool_t
+#endif
+_xdr_ypresp_all_seq(XDR *xdrs, u_long *objp)
 {
 	struct ypresp_all out;
 	u_long status;
 	char *key, *val;
 	int size;
-	int r;
+	int done = 0;  /* set to 1 when the user does not want more data */
+	bool_t rc = TRUE;  /* FALSE at the end of loop signals failure */
 
 	memset(&out, 0, sizeof out);
-	while(1) {
-		if( !xdr_ypresp_all(xdrs, &out)) {
-			xdr_free((xdrproc_t)xdr_ypresp_all, (char *)&out);
+	while (rc && !done) {
+		rc = FALSE;
+		if (!xdr_ypresp_all(xdrs, &out)) {
 			*objp = (u_long)YP_YPERR;
-			return FALSE;
+			goto fail;
 		}
-		if(out.more == 0) {
-			xdr_free((xdrproc_t)xdr_ypresp_all, (char *)&out);
-			return FALSE;
-		}
+		if (out.more == 0)
+			goto fail;
 		status = out.ypresp_all_u.val.stat;
-		switch(status) {
-		case YP_TRUE:
+		if (status == YP_TRUE) {
 			size = out.ypresp_all_u.val.key.keydat_len;
-			if ((key = malloc(size + 1)) != NULL) {
-				(void)memcpy(key,
-				    out.ypresp_all_u.val.key.keydat_val,
-				    size);
-				key[size] = '\0';
+			if ((key = malloc(size + 1)) == NULL) {
+				*objp = (u_long)YP_YPERR;
+				goto fail;
 			}
+			(void)memcpy(key, out.ypresp_all_u.val.key.keydat_val,
+			    size);
+			key[size] = '\0';
+
 			size = out.ypresp_all_u.val.val.valdat_len;
-			if ((val = malloc(size + 1)) != NULL) {
-				(void)memcpy(val,
-				    out.ypresp_all_u.val.val.valdat_val,
-				    size);
-				val[size] = '\0';
-			}
-			else {
+			if ((val = malloc(size + 1)) == NULL) {
 				free(key);
-				key = NULL;
+				*objp = (u_long)YP_YPERR;
+				goto fail;
 			}
-			xdr_free((xdrproc_t)xdr_ypresp_all, (char *)&out);
+			(void)memcpy(val, out.ypresp_all_u.val.val.valdat_val,
+			    size);
+			val[size] = '\0';
 
-			if (key == NULL || val == NULL) {
-				free(key);
-				free(val);
-				return FALSE;
-			}
-
-			r = (*ypresp_allfn)(status, key,
+			done = (*ypresp_allfn)(status, key,
 			    out.ypresp_all_u.val.key.keydat_len, val,
 			    out.ypresp_all_u.val.val.valdat_len, ypresp_data);
-			*objp = status;
 			free(key);
 			free(val);
-			if(r)
-				return TRUE;
-			break;
-		case YP_NOMORE:
-			xdr_free((xdrproc_t)xdr_ypresp_all, (char *)&out);
-			return TRUE;
-		default:
-			xdr_free((xdrproc_t)xdr_ypresp_all, (char *)&out);
+		} else
+			done = 1;
+		if (status != YP_NOMORE)
 			*objp = status;
-			return TRUE;
-		}
+		rc = TRUE;
+fail:
+		xdr_free(xdr_ypresp_all, (char *)&out);
 	}
+	return rc;
 }
 
-LIBINFO_EXPORT
 int
-yp_all(indomain, inmap, incallback)
-	const char     *indomain;
-	const char     *inmap;
-	struct ypall_callback *incallback;
+yp_all(const char *indomain, const char *inmap, struct ypall_callback *incallback)
 {
 	struct ypreq_nokey yprnk;
 	struct dom_binding *ysd;
@@ -190,9 +138,9 @@ yp_all(indomain, inmap, incallback)
 	ypresp_data = (void *) incallback->data;
 
 	(void) clnt_call(clnt, YPPROC_ALL,
-	    (xdrproc_t)xdr_ypreq_nokey, &yprnk, (xdrproc_t)xdr_ypresp_all_seq, &status, tv);
+	    xdr_ypreq_nokey, &yprnk, _xdr_ypresp_all_seq, &status, tv);
 	clnt_destroy(clnt);
-	if(status != YP_FALSE)
+	if (status != YP_FALSE)
 		r = ypprot_err(status);
 out:
 	_yp_unbind(ysd);

@@ -1,77 +1,44 @@
-/*
- * Copyright (c) 1999-2018 Apple Inc. All rights reserved.
- *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * Portions Copyright (c) 1999 Apple Computer, Inc.  All Rights
- * Reserved.  This file contains Original Code and/or Modifications of
- * Original Code as defined in and that are subject to the Apple Public
- * Source License Version 1.1 (the "License").  You may not use this file
- * except in compliance with the License.  Please obtain a copy of the
- * License at http://www.apple.com/publicsource and read it before using
- * this file.
- * 
- * The Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON- INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- * 
- * @APPLE_LICENSE_HEADER_END@
- */
-
-/*	$NetBSD: xdr.c,v 1.22 2000/07/06 03:10:35 christos Exp $	*/
+/*	$OpenBSD: xdr.c,v 1.17 2022/12/27 17:10:06 jmc Exp $ */
 
 /*
- * Sun RPC is a product of Sun Microsystems, Inc. and is provided for
- * unrestricted use provided that this legend is included on all tape
- * media and as a part of the software program in whole or part.  Users
- * may copy or modify Sun RPC without charge, but are not authorized
- * to license or distribute it to anyone else except as part of a product or
- * program developed by the user.
+ * Copyright (c) 2010, Oracle America, Inc.
  *
- * SUN RPC IS PROVIDED AS IS WITH NO WARRANTIES OF ANY KIND INCLUDING THE
- * WARRANTIES OF DESIGN, MERCHANTIBILITY AND FITNESS FOR A PARTICULAR
- * PURPOSE, OR ARISING FROM A COURSE OF DEALING, USAGE OR TRADE PRACTICE.
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
  *
- * Sun RPC is provided with no support and without any obligation on the
- * part of Sun Microsystems, Inc. to assist in its use, correction,
- * modification or enhancement.
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above
+ *       copyright notice, this list of conditions and the following
+ *       disclaimer in the documentation and/or other materials
+ *       provided with the distribution.
+ *     * Neither the name of the "Oracle America, Inc." nor the names of its
+ *       contributors may be used to endorse or promote products derived
+ *       from this software without specific prior written permission.
  *
- * SUN MICROSYSTEMS, INC. SHALL HAVE NO LIABILITY WITH RESPECT TO THE
- * INFRINGEMENT OF COPYRIGHTS, TRADE SECRETS OR ANY PATENTS BY SUN RPC
- * OR ANY PART THEREOF.
- *
- * In no event will Sun Microsystems, Inc. be liable for any lost revenue
- * or profits or other special, indirect and consequential damages, even if
- * Sun has been advised of the possibility of such damages.
- *
- * Sun Microsystems, Inc.
- * 2550 Garcia Avenue
- * Mountain View, California  94043
+ *   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+ *   "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+ *   LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+ *   FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+ *   COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+ *   INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ *   DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE
+ *   GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ *   INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ *   WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+ *   NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ *   OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
-
-#if defined(LIBC_SCCS) && !defined(lint)
-static char *sccsid = "@(#)xdr.c 1.35 87/08/12";
-static char *sccsid = "@(#)xdr.c	2.1 88/07/29 4.0 RPCSRC";
-#endif
-#include <sys/cdefs.h>
 
 /*
  * xdr.c, Generic XDR routines implementation.
- *
- * Copyright (C) 1986, Sun Microsystems, Inc.
  *
  * These are the "generic" xdr routines used to serialize and de-serialize
  * most common data items.  See xdr.h for more info on the interface to
  * xdr.
  */
 
-#include "libinfo_common.h"
-
-#include <err.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -79,136 +46,109 @@ static char *sccsid = "@(#)xdr.c	2.1 88/07/29 4.0 RPCSRC";
 #include <rpc/types.h>
 #include <rpc/xdr.h>
 
-#ifdef __LP64__
-#define xdrlong_t int
-#else
-#define xdrlong_t long
-#endif
-
-typedef quad_t          longlong_t;     /* ANSI long long type */
-typedef u_quad_t        u_longlong_t;   /* ANSI unsigned long long type */
-
 /*
  * constants specific to the xdr "protocol"
  */
-#ifdef __LP64__
-#define XDR_FALSE	((int) 0)
-#define XDR_TRUE	((int) 1)
-#else
 #define XDR_FALSE	((long) 0)
 #define XDR_TRUE	((long) 1)
-#endif
 #define LASTUNSIGNED	((u_int) 0-1)
 
 /*
  * for unit alignment
  */
-static const char xdr_zero[BYTES_PER_XDR_UNIT] = { 0, 0, 0, 0 };
+static char xdr_zero[BYTES_PER_XDR_UNIT] = { 0, 0, 0, 0 };
 
 /*
  * Free a data structure using XDR
  * Not a filter, but a convenient utility nonetheless
  */
-LIBINFO_EXPORT
 void
-xdr_free(proc, objp)
-	xdrproc_t proc;
-	void *objp;
+xdr_free(xdrproc_t proc, char *objp)
 {
 	XDR x;
-	
+
 	x.x_op = XDR_FREE;
-	(*proc)(&x, objp, 0);
+	(*proc)(&x, objp);
 }
+DEF_WEAK(xdr_free);
 
 /*
  * XDR nothing
  */
-LIBINFO_EXPORT
 bool_t
 xdr_void(void)
+	/* XDR *xdrs; */
+	/* caddr_t addr; */
 {
 
 	return (TRUE);
 }
+DEF_WEAK(xdr_void);
 
 
 /*
  * XDR integers
  */
 bool_t
-LIBINFO_EXPORT
-xdr_int(xdrs, ip)
-	XDR *xdrs;
-	int *ip;
+xdr_int(XDR *xdrs, int *ip)
 {
-	xdrlong_t l;
+	rpc_int l;
 
 	switch (xdrs->x_op) {
 
 	case XDR_ENCODE:
-		l = *ip;
-		return (XDR_PUTLONG(xdrs, (const xdrlong_t *)&l));
+		l = (rpc_int) *ip;
+		return (XDR_PUTLONG(xdrs, &l));
 
 	case XDR_DECODE:
 		if (!XDR_GETLONG(xdrs, &l)) {
 			return (FALSE);
 		}
-		*ip = l;
+		*ip = (int) l;
 		return (TRUE);
 
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
+DEF_WEAK(xdr_int);
 
 /*
  * XDR unsigned integers
  */
-LIBINFO_EXPORT
 bool_t
-xdr_u_int(xdrs, up)
-	XDR *xdrs;
-	u_int *up;
+xdr_u_int(XDR *xdrs, u_int *up)
 {
-	xdrlong_t l;
+	rpc_uint l;
 
 	switch (xdrs->x_op) {
 
 	case XDR_ENCODE:
-		l = *up;
-		return (XDR_PUTLONG(xdrs, (const xdrlong_t *)&l));
+		l = (rpc_uint) *up;
+		return (XDR_PUTLONG(xdrs, (rpc_int *)&l));
 
 	case XDR_DECODE:
-		if (!XDR_GETLONG(xdrs, &l)) {
+		if (!XDR_GETLONG(xdrs, (rpc_int *)&l)) {
 			return (FALSE);
 		}
-		*up = l;
+		*up = (u_int) l;
 		return (TRUE);
 
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
+DEF_WEAK(xdr_u_int);
 
 
 /*
  * XDR long integers
  * same as xdr_u_long - open coded to save a proc call!
  */
-LIBINFO_EXPORT
 bool_t
-xdr_long(xdrs, lp)
-	XDR *xdrs;
-#ifdef __LP64__
-	int *lp;
-#else
-	long *lp;
-#endif
+xdr_long(XDR *xdrs, rpc_int *lp)
 {
 	switch (xdrs->x_op) {
 	case XDR_ENCODE:
@@ -218,66 +158,56 @@ xdr_long(xdrs, lp)
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
+
 	return (FALSE);
 }
+DEF_WEAK(xdr_long);
 
 /*
  * XDR unsigned long integers
  * same as xdr_long - open coded to save a proc call!
  */
-LIBINFO_EXPORT
 bool_t
-xdr_u_long(xdrs, ulp)
-	XDR *xdrs;
-#ifdef __LP64__
-	unsigned int *ulp;
-#else
-	u_long *ulp;
-#endif
-{	
+xdr_u_long(XDR *xdrs, rpc_uint *ulp)
+{
 	switch (xdrs->x_op) {
 	case XDR_ENCODE:
-		return (XDR_PUTLONG(xdrs, (const xdrlong_t *)ulp));
+		return (XDR_PUTLONG(xdrs, (rpc_int *)ulp));
 	case XDR_DECODE:
-		return (XDR_GETLONG(xdrs, (xdrlong_t *)ulp));
+		return (XDR_GETLONG(xdrs, (rpc_int *)ulp));
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
+DEF_WEAK(xdr_u_long);
 
 
 /*
  * XDR 32-bit integers
  * same as xdr_u_int32_t - open coded to save a proc call!
  */
-LIBINFO_EXPORT
 bool_t
-xdr_int32_t(xdrs, int32_p)
-	XDR *xdrs;
-	int32_t *int32_p;
+xdr_int32_t(XDR *xdrs, int32_t *int32_p)
 {
-	xdrlong_t l;
+	rpc_int l;
 
 	switch (xdrs->x_op) {
 
 	case XDR_ENCODE:
-		l = *int32_p;
-		return (XDR_PUTLONG(xdrs, (const xdrlong_t *)&l));
+		l = (rpc_int) *int32_p;
+		return (XDR_PUTLONG(xdrs, &l));
 
 	case XDR_DECODE:
 		if (!XDR_GETLONG(xdrs, &l)) {
 			return (FALSE);
 		}
-		*int32_p = l;
+		*int32_p = (int32_t) l;
 		return (TRUE);
 
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
 
@@ -285,155 +215,140 @@ xdr_int32_t(xdrs, int32_p)
  * XDR unsigned 32-bit integers
  * same as xdr_int32_t - open coded to save a proc call!
  */
-LIBINFO_EXPORT
 bool_t
-xdr_u_int32_t(xdrs, u_int32_p)
-	XDR *xdrs;
-	u_int32_t *u_int32_p;
+xdr_u_int32_t(XDR *xdrs, u_int32_t *u_int32_p)
 {
-	u_int32_t l;
+	rpc_uint l;
 
 	switch (xdrs->x_op) {
 
 	case XDR_ENCODE:
-		l = *u_int32_p;
-		return (XDR_PUTLONG(xdrs, (xdrlong_t *)&l));
+		l = (rpc_uint) *u_int32_p;
+		return (XDR_PUTLONG(xdrs, (rpc_int *)&l));
 
 	case XDR_DECODE:
-		if (!XDR_GETLONG(xdrs, (xdrlong_t *)&l)) return (FALSE);
-		*u_int32_p = l;
+		if (!XDR_GETLONG(xdrs, (rpc_int *)&l)) {
+			return (FALSE);
+		}
+		*u_int32_p = (u_int32_t) l;
 		return (TRUE);
 
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
+DEF_WEAK(xdr_u_int32_t);
 
 
 /*
  * XDR short integers
  */
-LIBINFO_EXPORT
 bool_t
-xdr_short(xdrs, sp)
-	XDR *xdrs;
-	short *sp;
+xdr_short(XDR *xdrs, short int *sp)
 {
-	xdrlong_t l;
+	rpc_int l;
 
 	switch (xdrs->x_op) {
 
 	case XDR_ENCODE:
-		l = *sp;
-		return (XDR_PUTLONG(xdrs, (const xdrlong_t *)&l));
+		l = (rpc_int) *sp;
+		return (XDR_PUTLONG(xdrs, &l));
 
 	case XDR_DECODE:
 		if (!XDR_GETLONG(xdrs, &l)) {
 			return (FALSE);
 		}
-		*sp = l;
+		*sp = (short) l;
 		return (TRUE);
 
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
+DEF_WEAK(xdr_short);
 
 /*
  * XDR unsigned short integers
  */
-LIBINFO_EXPORT
 bool_t
-xdr_u_short(xdrs, usp)
-	XDR *xdrs;
-	u_short *usp;
+xdr_u_short(XDR *xdrs, u_short *usp)
 {
-	xdrlong_t l;
+	rpc_uint l;
 
 	switch (xdrs->x_op) {
 
 	case XDR_ENCODE:
-		l = *usp;
-		return (XDR_PUTLONG(xdrs, (const xdrlong_t *)&l));
+		l = (rpc_uint) *usp;
+		return (XDR_PUTLONG(xdrs, (rpc_int *)&l));
 
 	case XDR_DECODE:
-		if (!XDR_GETLONG(xdrs, &l)) {
+		if (!XDR_GETLONG(xdrs, (rpc_int *)&l)) {
 			return (FALSE);
 		}
-		*usp = l;
+		*usp = (u_short) l;
 		return (TRUE);
 
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
+DEF_WEAK(xdr_u_short);
 
 
 /*
  * XDR 16-bit integers
  */
-LIBINFO_EXPORT
 bool_t
-xdr_int16_t(xdrs, int16_p)
-	XDR *xdrs;
-	int16_t *int16_p;
+xdr_int16_t(XDR *xdrs, int16_t *int16_p)
 {
-	xdrlong_t l;
+	rpc_int l;
 
 	switch (xdrs->x_op) {
 
 	case XDR_ENCODE:
-		l = *int16_p;
-		return (XDR_PUTLONG(xdrs, (const xdrlong_t *)&l));
+		l = (rpc_int) *int16_p;
+		return (XDR_PUTLONG(xdrs, &l));
 
 	case XDR_DECODE:
 		if (!XDR_GETLONG(xdrs, &l)) {
 			return (FALSE);
 		}
-		*int16_p = l;
+		*int16_p = (int16_t) l;
 		return (TRUE);
 
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
 
 /*
  * XDR unsigned 16-bit integers
  */
-LIBINFO_EXPORT
 bool_t
-xdr_u_int16_t(xdrs, u_int16_p)
-	XDR *xdrs;
-	u_int16_t *u_int16_p;
+xdr_u_int16_t(XDR *xdrs, u_int16_t *u_int16_p)
 {
-	xdrlong_t l;
+	rpc_uint l;
 
 	switch (xdrs->x_op) {
 
 	case XDR_ENCODE:
-		l = *u_int16_p;
-		return (XDR_PUTLONG(xdrs, (const xdrlong_t *)&l));
+		l = (rpc_uint) *u_int16_p;
+		return (XDR_PUTLONG(xdrs, (rpc_int *)&l));
 
 	case XDR_DECODE:
-		if (!XDR_GETLONG(xdrs, &l)) {
+		if (!XDR_GETLONG(xdrs, (rpc_int *)&l)) {
 			return (FALSE);
 		}
-		*u_int16_p = l;
+		*u_int16_p = (u_int16_t) l;
 		return (TRUE);
 
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
 
@@ -441,11 +356,8 @@ xdr_u_int16_t(xdrs, u_int16_p)
 /*
  * XDR a char
  */
-LIBINFO_EXPORT
 bool_t
-xdr_char(xdrs, cp)
-	XDR *xdrs;
-	char *cp;
+xdr_char(XDR *xdrs, char *cp)
 {
 	int i;
 
@@ -460,13 +372,10 @@ xdr_char(xdrs, cp)
 /*
  * XDR an unsigned char
  */
-LIBINFO_EXPORT
 bool_t
-xdr_u_char(xdrs, cp)
-	XDR *xdrs;
-	u_char *cp;
+xdr_u_char(XDR *xdrs, u_char *cp)
 {
-	u_int32_t u;
+	u_int u;
 
 	u = (*cp);
 	if (!xdr_u_int(xdrs, &u)) {
@@ -479,19 +388,16 @@ xdr_u_char(xdrs, cp)
 /*
  * XDR booleans
  */
-LIBINFO_EXPORT
 bool_t
-xdr_bool(xdrs, bp)
-	XDR *xdrs;
-	bool_t *bp;
+xdr_bool(XDR *xdrs, int32_t *bp)
 {
-	xdrlong_t lb;
+	rpc_int lb;
 
 	switch (xdrs->x_op) {
 
 	case XDR_ENCODE:
 		lb = *bp ? XDR_TRUE : XDR_FALSE;
-		return (XDR_PUTLONG(xdrs, (const xdrlong_t *)&lb));
+		return (XDR_PUTLONG(xdrs, &lb));
 
 	case XDR_DECODE:
 		if (!XDR_GETLONG(xdrs, &lb)) {
@@ -503,49 +409,43 @@ xdr_bool(xdrs, bp)
 	case XDR_FREE:
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
+DEF_WEAK(xdr_bool);
 
 /*
  * XDR enumerations
  */
-LIBINFO_EXPORT
 bool_t
-xdr_enum(xdrs, ep)
-	XDR *xdrs;
-	enum_t *ep;
+xdr_enum(XDR *xdrs, int32_t *ep)
 {
 	enum sizecheck { SIZEVAL };	/* used to find the size of an enum */
 
 	/*
 	 * enums are treated as ints
 	 */
-	/* LINTED */ if (sizeof (enum sizecheck) == sizeof (int)) {
-		return (xdr_long(xdrs, (xdrlong_t *)(void *)ep));
-	} else /* LINTED */ if (sizeof (enum sizecheck) == sizeof (int)) {
-		return (xdr_int(xdrs, (int *)(void *)ep));
-	} else /* LINTED */ if (sizeof (enum sizecheck) == sizeof (short)) {
-		return (xdr_short(xdrs, (short *)(void *)ep));
+	if (sizeof (enum sizecheck) == sizeof (long)) {
+		return (xdr_long(xdrs, (rpc_int *)ep));
+	} else if (sizeof (enum sizecheck) == sizeof (int)) {
+		return (xdr_int(xdrs, (int *)ep));
+	} else if (sizeof (enum sizecheck) == sizeof (short)) {
+		return (xdr_short(xdrs, (short *)ep));
 	} else {
 		return (FALSE);
 	}
 }
+DEF_WEAK(xdr_enum);
 
 /*
  * XDR opaque data
  * Allows the specification of a fixed size sequence of opaque bytes.
  * cp points to the opaque object and cnt gives the byte length.
  */
-LIBINFO_EXPORT
 bool_t
-xdr_opaque(xdrs, cp, cnt)
-	XDR *xdrs;
-	caddr_t cp;
-	u_int cnt;
+xdr_opaque(XDR *xdrs, caddr_t cp, u_int cnt)
 {
-	u_int32_t rndup;
-	u_int8_t crud[BYTES_PER_XDR_UNIT];
+	u_int rndup;
+	static int crud[BYTES_PER_XDR_UNIT];
 
 	/*
 	 * if no data we are done
@@ -566,7 +466,7 @@ xdr_opaque(xdrs, cp, cnt)
 		}
 		if (rndup == 0)
 			return (TRUE);
-		return (XDR_GETBYTES(xdrs, (caddr_t)(void *)crud, rndup));
+		return (XDR_GETBYTES(xdrs, (caddr_t)crud, rndup));
 	}
 
 	if (xdrs->x_op == XDR_ENCODE) {
@@ -584,22 +484,18 @@ xdr_opaque(xdrs, cp, cnt)
 
 	return (FALSE);
 }
+DEF_WEAK(xdr_opaque);
 
 /*
  * XDR counted bytes
  * *cpp is a pointer to the bytes, *sizep is the count.
  * If *cpp is NULL maxsize bytes are allocated
  */
-LIBINFO_EXPORT
 bool_t
-xdr_bytes(xdrs, cpp, sizep, maxsize)
-	XDR *xdrs;
-	char **cpp;
-	u_int *sizep;
-	u_int maxsize;
+xdr_bytes(XDR *xdrs, char **cpp, u_int *sizep, u_int maxsize)
 {
 	char *sp = *cpp;  /* sp is the actual string pointer */
-	u_int32_t nodesize;
+	u_int nodesize;
 
 	/*
 	 * first deal with the length since xdr bytes are counted
@@ -622,13 +518,11 @@ xdr_bytes(xdrs, cpp, sizep, maxsize)
 			return (TRUE);
 		}
 		if (sp == NULL) {
-			*cpp = sp = mem_alloc(nodesize);
+			*cpp = sp = (char *)mem_alloc(nodesize);
 		}
-		if (sp == NULL) {
-			warnx("xdr_bytes: out of memory");
+		if (sp == NULL)
 			return (FALSE);
-		}
-		/* FALLTHROUGH */
+		/* fall into ... */
 
 	case XDR_ENCODE:
 		return (xdr_opaque(xdrs, sp, nodesize));
@@ -640,25 +534,22 @@ xdr_bytes(xdrs, cpp, sizep, maxsize)
 		}
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
+DEF_WEAK(xdr_bytes);
 
 /*
  * Implemented here due to commonality of the object.
  */
-LIBINFO_EXPORT
 bool_t
-xdr_netobj(xdrs, np)
-	XDR *xdrs;
-	struct netobj *np;
+xdr_netobj(XDR *xdrs, struct netobj *np)
 {
 
 	return (xdr_bytes(xdrs, &np->n_bytes, &np->n_len, MAX_NETOBJ_SZ));
 }
 
 /*
- * XDR a descriminated union
+ * XDR a discriminated union
  * Support routine for discriminated unions.
  * You create an array of xdrdiscrim structures, terminated with
  * an entry with a null procedure pointer.  The routine gets
@@ -668,14 +559,12 @@ xdr_netobj(xdrs, np)
  * routine may be called.
  * If there is no specific or default routine an error is returned.
  */
-LIBINFO_EXPORT
 bool_t
-xdr_union(xdrs, dscmp, unp, choices, dfault)
-	XDR *xdrs;
-	enum_t *dscmp;		/* enum to decide which arm to work on */
-	char *unp;		/* the union itself */
-	const struct xdr_discrim *choices;	/* [value, xdr proc] for each arm */
-	xdrproc_t dfault;	/* default xdr routine */
+xdr_union(XDR *xdrs,
+    int32_t *dscmp,		/* enum to decide which arm to work on */
+    char *unp,			/* the union itself */
+    struct xdr_discrim *choices,	/* [value, xdr proc] for each arm */
+    xdrproc_t dfault)		/* default xdr routine */
 {
 	enum_t dscm;
 
@@ -691,17 +580,18 @@ xdr_union(xdrs, dscmp, unp, choices, dfault)
 	 * search choices for a value that matches the discriminator.
 	 * if we find one, execute the xdr routine for that value.
 	 */
-	for (; choices->proc != NULL_xdrproc_t; choices++) {
+	for (; choices->proc != NULL; choices++) {
 		if (choices->value == dscm)
-			return ((*(choices->proc))(xdrs, unp, 0));
+			return ((*(choices->proc))(xdrs, unp));
 	}
 
 	/*
 	 * no match - execute the default xdr routine if there is one
 	 */
-	return ((dfault == NULL_xdrproc_t) ? FALSE :
-	    (*dfault)(xdrs, unp, 0));
+	return ((dfault == NULL) ? FALSE :
+	    (*dfault)(xdrs, unp));
 }
+DEF_WEAK(xdr_union);
 
 
 /*
@@ -718,16 +608,12 @@ xdr_union(xdrs, dscmp, unp, choices, dfault)
  * storage is allocated.  The last parameter is the max allowed length
  * of the string as specified by a protocol.
  */
-LIBINFO_EXPORT
 bool_t
-xdr_string(xdrs, cpp, maxsize)
-	XDR *xdrs;
-	char **cpp;
-	u_int maxsize;
+xdr_string(XDR *xdrs, char **cpp, u_int maxsize)
 {
 	char *sp = *cpp;  /* sp is the actual string pointer */
-	u_int32_t size;
-	u_int32_t nodesize;
+	u_int size;
+	u_int nodesize;
 
 	/*
 	 * first deal with the length since xdr strings are counted-strings
@@ -737,11 +623,11 @@ xdr_string(xdrs, cpp, maxsize)
 		if (sp == NULL) {
 			return(TRUE);	/* already free */
 		}
-		/* FALLTHROUGH */
+		/* fall through... */
 	case XDR_ENCODE:
 		size = strlen(sp);
 		break;
-	case XDR_DECODE:
+	default:
 		break;
 	}
 	if (! xdr_u_int(xdrs, &size)) {
@@ -762,13 +648,11 @@ xdr_string(xdrs, cpp, maxsize)
 			return (TRUE);
 		}
 		if (sp == NULL)
-			*cpp = sp = mem_alloc(nodesize);
-		if (sp == NULL) {
-			warnx("xdr_string: out of memory");
+			*cpp = sp = (char *)mem_alloc(nodesize);
+		if (sp == NULL)
 			return (FALSE);
-		}
 		sp[size] = 0;
-		/* FALLTHROUGH */
+		/* fall into ... */
 
 	case XDR_ENCODE:
 		return (xdr_opaque(xdrs, sp, size));
@@ -778,53 +662,36 @@ xdr_string(xdrs, cpp, maxsize)
 		*cpp = NULL;
 		return (TRUE);
 	}
-	/* NOTREACHED */
 	return (FALSE);
 }
+DEF_WEAK(xdr_string);
 
-/* 
- * Wrapper for xdr_string that can be called directly from 
+/*
+ * Wrapper for xdr_string that can be called directly from
  * routines like clnt_call
  */
-LIBINFO_EXPORT
 bool_t
-xdr_wrapstring(xdrs, cpp)
-	XDR *xdrs;
-	char **cpp;
+xdr_wrapstring(XDR *xdrs, char **cpp)
 {
 	return xdr_string(xdrs, cpp, LASTUNSIGNED);
 }
 
-/*
- * NOTE: xdr_hyper(), xdr_u_hyper(), xdr_longlong_t(), and xdr_u_longlong_t()
- * are in the "non-portable" section because they require that a `long long'
- * be a 64-bit type.
- *
- *	--thorpej@netbsd.org, November 30, 1999
- */
-
-/*
- * XDR 64-bit integers
- */
-LIBINFO_EXPORT
 bool_t
-xdr_int64_t(xdrs, llp)
-	XDR *xdrs;
-	int64_t *llp;
+xdr_int64_t(XDR *xdrs, int64_t *llp)
 {
-	u_int32_t ul[2];
+	rpc_uint ul[2];
 
 	switch (xdrs->x_op) {
 	case XDR_ENCODE:
-		ul[0] = (u_int32_t)((u_int64_t)*llp >> 32) & 0xffffffff;
-		ul[1] = (u_int32_t)((u_int64_t)*llp) & 0xffffffff;
-		if (XDR_PUTLONG(xdrs, (xdrlong_t *)&ul[0]) == FALSE)
+		ul[0] = (rpc_uint)((u_int64_t)*llp >> 32) & 0xffffffff;
+		ul[1] = (rpc_uint)((u_int64_t)*llp) & 0xffffffff;
+		if (XDR_PUTLONG(xdrs, (rpc_int *)&ul[0]) == FALSE)
 			return (FALSE);
-		return (XDR_PUTLONG(xdrs, (xdrlong_t *)&ul[1]));
+		return (XDR_PUTLONG(xdrs, (rpc_int *)&ul[1]));
 	case XDR_DECODE:
-		if (XDR_GETLONG(xdrs, (xdrlong_t *)&ul[0]) == FALSE)
+		if (XDR_GETLONG(xdrs, (rpc_int *)&ul[0]) == FALSE)
 			return (FALSE);
-		if (XDR_GETLONG(xdrs, (xdrlong_t *)&ul[1]) == FALSE)
+		if (XDR_GETLONG(xdrs, (rpc_int *)&ul[1]) == FALSE)
 			return (FALSE);
 		*llp = (int64_t)
 		    (((u_int64_t)ul[0] << 32) | ((u_int64_t)ul[1]));
@@ -836,29 +703,22 @@ xdr_int64_t(xdrs, llp)
 	return (FALSE);
 }
 
-
-/*
- * XDR unsigned 64-bit integers
- */
-LIBINFO_EXPORT
 bool_t
-xdr_u_int64_t(xdrs, ullp)
-	XDR *xdrs;
-	u_int64_t *ullp;
+xdr_u_int64_t(XDR *xdrs, u_int64_t *ullp)
 {
-	u_int32_t ul[2];
+	rpc_uint ul[2];
 
 	switch (xdrs->x_op) {
 	case XDR_ENCODE:
-		ul[0] = (u_int32_t)(*ullp >> 32) & 0xffffffff;
-		ul[1] = (u_int32_t)(*ullp) & 0xffffffff;
-		if (XDR_PUTLONG(xdrs, (xdrlong_t *)&ul[0]) == FALSE)
+		ul[0] = (u_long)(*ullp >> 32) & 0xffffffff;
+		ul[1] = (u_long)(*ullp) & 0xffffffff;
+		if (XDR_PUTLONG(xdrs, (rpc_int *)&ul[0]) == FALSE)
 			return (FALSE);
-		return (XDR_PUTLONG(xdrs, (xdrlong_t *)&ul[1]));
+		return (XDR_PUTLONG(xdrs, (rpc_int *)&ul[1]));
 	case XDR_DECODE:
-		if (XDR_GETLONG(xdrs, (xdrlong_t *)&ul[0]) == FALSE)
+		if (XDR_GETLONG(xdrs, (rpc_int *)&ul[0]) == FALSE)
 			return (FALSE);
-		if (XDR_GETLONG(xdrs, (xdrlong_t *)&ul[1]) == FALSE)
+		if (XDR_GETLONG(xdrs, (rpc_int *)&ul[1]) == FALSE)
 			return (FALSE);
 		*ullp = (u_int64_t)
 		    (((u_int64_t)ul[0] << 32) | ((u_int64_t)ul[1]));
@@ -868,73 +728,4 @@ xdr_u_int64_t(xdrs, ullp)
 	}
 	/* NOTREACHED */
 	return (FALSE);
-}
-
-
-/*
- * XDR hypers
- */
-LIBINFO_EXPORT
-bool_t
-xdr_hyper(xdrs, llp)
-	XDR *xdrs;
-	longlong_t *llp;
-{
-	/*
-	 * Don't bother open-coding this; it's a fair amount of code.  Just
-	 * call xdr_int64_t().
-	 */
-	return (xdr_int64_t(xdrs, (int64_t *)llp));
-}
-
-
-/*
- * XDR unsigned hypers
- */
-LIBINFO_EXPORT
-bool_t
-xdr_u_hyper(xdrs, ullp)
-	XDR *xdrs;
-	u_longlong_t *ullp;
-{
-	/*
-	 * Don't bother open-coding this; it's a fair amount of code.  Just
-	 * call xdr_u_int64_t().
-	 */
-	return (xdr_u_int64_t(xdrs, (u_int64_t *)ullp));
-}
-
-
-/*
- * XDR longlong_t's
- */
-LIBINFO_EXPORT
-bool_t
-xdr_longlong_t(xdrs, llp)
-	XDR *xdrs;
-	longlong_t *llp;
-{
-	/*
-	 * Don't bother open-coding this; it's a fair amount of code.  Just
-	 * call xdr_int64_t().
-	 */
-	return (xdr_int64_t(xdrs, (int64_t *)llp));
-}
-
-
-/*
- * XDR u_longlong_t's
- */
-LIBINFO_EXPORT
-bool_t
-xdr_u_longlong_t(xdrs, ullp)
-	XDR *xdrs;
-	u_longlong_t *ullp;
-{
-
-	/*
-	 * Don't bother open-coding this; it's a fair amount of code.  Just
-	 * call xdr_u_int64_t().
-	 */
-	return (xdr_u_int64_t(xdrs, (u_int64_t *)ullp));
 }
