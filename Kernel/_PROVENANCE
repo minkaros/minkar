@@ -89,3 +89,13 @@ below, with their licenses as listed before):
   its random generator is xoshiro256**, public domain)
   (SPDX:BSD-2-Clause). The table's type is the kernel's own
   register_crypto.h (Kernel/xnu), no longer a copy in kext/.
+
+* include (the kernel's own headers that are not in xnu, installed into
+  KERNEL_SDKROOT/usr/local/include/kernel by Kernel/makefile; the SDK
+  keeps Darwin 19's copies for the userland):
+- os/firehose_buffer_private.h: libdispatch-1542.100.32's
+  os/firehose_buffer_private.h (github.com/apple-oss-distributions/libdispatch,
+  commit 701f4d1a24ae), passed through unifdef with the flags of its
+  kernel copy (libfirehose_kernel.xcconfig: -DKERNEL=1 -DOS_FIREHOSE_SPI=1
+  -DOS_VOUCHER_ACTIVITY_SPI_TYPES=1 -UOS_VOUCHER_ACTIVITY_SPI)
+  (SPDX:Apache-2.0)

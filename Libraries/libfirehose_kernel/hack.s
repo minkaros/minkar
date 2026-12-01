@@ -14,8 +14,10 @@
  
 .text
 
+/* Darwin 25 names the ulock syscall handler sys_ulock_wait (Darwin 19's
+ * ulock_wait); ulock_wake keeps its name. */
 .globl ___ulock_wait
-___ulock_wait = _ulock_wait
+___ulock_wait = _sys_ulock_wait
 
 .globl ___ulock_wake
 ___ulock_wake = _ulock_wake

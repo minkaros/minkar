@@ -43,13 +43,63 @@ PLATFORM_DIR=${ROOT_BINARY_DIR}/Developer/Platforms/Minkar.platform
 
 # The SUBDIRs (added to this list by bsd.subdir.mk) after xnu, as before.
 all: ${TARGETS} .WAIT
-installhdrs: .PHONY
+# Two sets of headers (Docs/ADR/0003-Kernel-Upgrade.md, KX1): Darwin 19's
+# xnu (XNU_USERLAND, fetched by Developer/Minkar.sdk) installs the
+# userland's into Minkar.sdk, as before; xnu-12377 installs the kernel's
+# own into KERNEL_SDKROOT, which the kernel and the kexts build against.
+installhdrs: .PHONY installhdrs_userland installhdrs_kernel
+
+installhdrs_userland: .PHONY
+	mkdir -p ${XNU_USERLAND_OBJ}
+	touch ${XNU_USERLAND_OBJ}/.mach_kernel.timestamp
+	touch ${XNU_USERLAND_OBJ}/.symbolset.timestamp
+	MAKEFLAGS= PATH="${PATH}" ${GMAKE} -C ${XNU_USERLAND} SHELL=${XNU_SHELL} LOGCOLORS=y PLATFORM=MacOSX BUILD_LTO=0 \
+		BUILD_PROFILE=0 BUILD_WERROR=0 DO_CTFMERGE=0 \
+		SDKVERSION=${MACOS_VERSION_MIN} SRCROOT=${XNU_USERLAND} \
+		OBJROOT=${XNU_USERLAND_OBJ} DSTROOT=${MINKAR_SDKROOT} \
+		MIGCOM=${MIGCOM} MIG=${MIG} IIG=${IIG} MIGCC=${CC} \
+		CC=${CC} CXX=${CXX} HOST_OS_VERSION=${MACOS_VERSION_MIN} \
+		UNIFDEF=${UNIFDEF} CTFCONVERT=${CTFCONVERT} \
+		CTFMERGE=${CTFMERGE} CTFINSERT=${CTFINSERT} \
+		HOST_SDKROOT=${MINKAR_SDKROOT} VERBOSE=yes \
+		AVAILABILITY_PL=${AVAILABILITY_PL} SDKROOT=macosx \
+		AVAILABILITY_PL_PATH=${AVAILABILITY_PL_PATH} XCRUN=${XCRUN} \
+		KERNEL_CONFIGS=${KERNEL_CONFIGS} ARCH_CONFIGS=${ARCH_CONFIGS} \
+		DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer HOST_FLEX=flex \
+		SYMROOT=${ROOT_BINARY_DIR} HOST_CC=${HOST_CC} HOST_BISON=bison \
+		HOST_CXX=${HOST_CXX} HOST_LD=${HOST_LD} \
+		HOST_CODESIGN_ALLOCATE=/bin/true installhdrs
+
+# The kernel's headers that are not xnu's (Kernel/include: Darwin 25's
+# firehose SPI) are looked up before the SDK's, which are the userland's.
+XNU_INCFLAGS_SDK = -I${KERNEL_SDKROOT}/usr/local/include/kernel \
+	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
+	-I${MINKAR_SDKROOT}/usr/local/include/iBoot \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders/AppleFeatures \
+	-I${MINKAR_SDKROOT}/System/Library/Frameworks/Kernel.framework/Versions/A/PrivateHeaders/AppleFeatures
+
+# The kernel's libraries (MakeInc.def's LD_KERNEL_LIBS) and LLVM's profile
+# runtime, which OSKext's PGO support calls (__llvm_profile_*); Darwin 19's
+# build added it in MakeInc.kernel.
+XNU_LD_KERNEL_LIBS = -lcc_kext \
+	-L${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Libraries/llvm_target/compiler-rt/lib/minkar \
+	-lclang_rt.profile_osx
+
+# No CTF in Darwin 25's kernel yet: it has more types than the CTF format of
+# the toolchain's ctf tools (dtrace-338, 16-bit type ids) can hold, and
+# ctfmerge fails ("Reference to invalid type 40506"). dtrace sees no kernel
+# types until newer ctf tools come; M2 does not need them.
+XNU_CTFMERGE = 0
+
+installhdrs_kernel: .PHONY
+	mkdir -p ${ROOT_BINARY_DIR}${.CURDIR}/xnu ${KERNEL_SDKROOT}/usr/local/include/kernel
+	rsync -rlc ${.CURDIR}/include/ ${KERNEL_SDKROOT}/usr/local/include/kernel/
 	touch ${ROOT_BINARY_DIR}${.CURDIR}/xnu/.mach_kernel.timestamp
 	touch ${ROOT_BINARY_DIR}${.CURDIR}/xnu/.symbolset.timestamp
 	MAKEFLAGS= PATH="${PATH}" ${GMAKE} -C ${.CURDIR}/xnu SHELL=${XNU_SHELL} LOGCOLORS=y PLATFORM=MacOSX BUILD_LTO=0 \
 		BUILD_PROFILE=0 BUILD_WERROR=0 DO_CTFMERGE=0 \
 		SDKVERSION=${MACOS_VERSION_MIN} SRCROOT=${.CURDIR}/xnu \
-		OBJROOT=${.OBJDIR}/xnu DSTROOT=${MINKAR_SDKROOT} \
+		OBJROOT=${.OBJDIR}/xnu DSTROOT=${KERNEL_SDKROOT} \
 		MIGCOM=${MIGCOM} MIG=${MIG} IIG=${IIG} MIGCC=${CC} \
 		CC=${CC} CXX=${CXX} HOST_OS_VERSION=${MACOS_VERSION_MIN} \
 		UNIFDEF=${UNIFDEF} CTFCONVERT=${CTFCONVERT} \
@@ -95,9 +145,9 @@ compiler_rt: .PHONY cf_headers
 KERNEL_CTF =	${.OBJDIR}/xnu/${KERNEL_CONFIGS}_${ARCH_CONFIGS}/kernel${DEBUG}.ctf
 xnu_all: installhdrs .WAIT compiler_rt .WAIT libfirehose_kernel
 	MAKEFLAGS= PATH="${PATH}" ${GMAKE} -C ${.CURDIR}/xnu SHELL=${XNU_SHELL} LOGCOLORS=y \
-		PLATFORM=MacOSX BUILD_LTO=0 BUILD_WERROR=0 DO_CTFMERGE=1 \
+		PLATFORM=MacOSX BUILD_LTO=0 BUILD_WERROR=0 DO_CTFMERGE=${XNU_CTFMERGE} \
 		SDKVERSION=${MACOS_VERSION_MIN} SRCROOT=${.CURDIR}/xnu \
-		OBJROOT=${.OBJDIR}/xnu DSTROOT=${MINKAR_SDKROOT} \
+		OBJROOT=${.OBJDIR}/xnu DSTROOT=${KERNEL_SDKROOT} \
 		SYMROOT=${.OBJDIR}/xnu/sym BUILD_STATIC_LINK=1 \
 		MIGCOM=${MIGCOM} MIG=${MIG} IIG=${IIG} CC=${CC} CXX=${CXX} \
 		UNIFDEF=${UNIFDEF} CTFCONVERT=${CTFCONVERT} LD="${CC} --ld-path=${LD}" \
@@ -110,7 +160,8 @@ xnu_all: installhdrs .WAIT compiler_rt .WAIT libfirehose_kernel
 		DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
 		LIBTOOL=${TOOLCHAIN}/usr/bin/libtool VERBOSE=yes \
 		KERNEL_CONFIGS=${KERNEL_CONFIGS} ARCH_CONFIGS=${ARCH_CONFIGS} \
-		HOST_CC=${HOST_CC} HOST_CXX=${HOST_CXX} HOST_LD=${HOST_LD} ${XNU_HOST} all install
+		HOST_CC=${HOST_CC} HOST_CXX=${HOST_CXX} HOST_LD=${HOST_LD} ${XNU_HOST} \
+		INCFLAGS_SDK="${XNU_INCFLAGS_SDK}" LD_KERNEL_LIBS="${XNU_LD_KERNEL_LIBS}" all install
 .for target_dir in ${MINKAR_SDKROOT}/System/Library/Kernels \
   ${SYSROOT_DIR}/System/Library/Kernels
 	mkdir -p ${target_dir} ${target_dir:H}/Extensions
@@ -120,7 +171,7 @@ xnu_all: installhdrs .WAIT compiler_rt .WAIT libfirehose_kernel
 	# types xnu converted, merged again against its own symbol table (the
 	# CTF maps symbols to types by their index); sym/kernel, which the
 	# kernel cache takes, stays as linked.
-	if [ -s ${KERNEL_CTF} ]; then rm -f ${target_dir}/kernel${DEBUG}.ctfdata && \
+	if [ ${XNU_CTFMERGE} = 1 ] && [ -s ${KERNEL_CTF} ]; then rm -f ${target_dir}/kernel${DEBUG}.ctfdata && \
 	    ${CTFMERGE} -l xnu -o ${target_dir}/kernel${DEBUG} \
 	    -Z ${target_dir}/kernel${DEBUG}.ctfdata ${KERNEL_CTF} && \
 	    ${CTFINSERT} ${target_dir}/kernel${DEBUG} -arch x86_64 \

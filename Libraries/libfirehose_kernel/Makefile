@@ -11,7 +11,8 @@ DEFINES = -DKERNEL=1 -DDISPATCH_USE_DTRACE=0 \
 	  -DOS_ATOMIC_CONFIG_MEMORY_ORDER_DEPENDENCY=1 \
 	  -DOS_ATOMIC_CONFIG_STARVATION_FREE_ONLY=0
 
-INCLUDES = -I${ROOT_SOURCE_DIR}/Kernel/xnu/osfmk \
+INCLUDES = -I${KERNEL_SDKROOT}/usr/local/include/kernel \
+	  -I${ROOT_SOURCE_DIR}/Kernel/xnu/osfmk \
 	  -I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
 	  -I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern/firehose \
 	  -I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \

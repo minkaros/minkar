@@ -26,8 +26,8 @@ CFLAGS = -DXNU_KERNEL_PRIVATE -DMACH_KERNEL_PRIVATE \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
 	-I${MINKAR_SDKROOT}/usr/local/include \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
-	-I${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/PrivateHeaders \
-	-I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders \
+	-I${KERNEL_SDKROOT}${SLF}/Kernel.framework/Versions/A/PrivateHeaders \
+	-I${KERNEL_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders \
 	-I${ROOT_BINARY_DIR}/${CpuArch}
 
 .include <minkar.kext.mk>

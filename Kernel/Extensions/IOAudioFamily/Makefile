@@ -30,7 +30,7 @@ HEADERS = IOAudioTypes.h IOAudioDevice.h IOAudioEngine.h IOAudioStream.h \
 
 # The headers go in the SDK's Kernel.framework, like the other families';
 # IOAudioTypes.h also in IOKit.framework, for user space.
-KFW_HEADERS = ${MINKAR_SDKROOT}/System/Library/Frameworks/Kernel.framework/Headers/IOKit/audio
+KFW_HEADERS = ${KERNEL_SDKROOT}/System/Library/Frameworks/Kernel.framework/Headers/IOKit/audio
 UFW_HEADERS = ${MINKAR_SDKROOT}/System/Library/Frameworks/IOKit.framework/Headers/audio
 
 all: install-headers

@@ -29,8 +29,8 @@ LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}
 
 IOKIT_HDRS = ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Versions/A/Headers
 IOKIT_PRIVHDRS = ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Versions/A/PrivateHeaders
-KERNEL_HDRS = ${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers
-KERNEL_PRIVHDRS = ${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/PrivateHeaders
+KERNEL_HDRS = ${KERNEL_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers
+KERNEL_PRIVHDRS = ${KERNEL_SDKROOT}${SLF}/Kernel.framework/Versions/A/PrivateHeaders
 
 HID_DK = HIDDriverKit/IOHIDDeviceTypes.h
 HID_DK_DST = ${KERNEL_HDRS}/HIDDriverKit
