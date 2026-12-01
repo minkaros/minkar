@@ -28,6 +28,7 @@
 #import <AppKit/AppKit.h>
 #import <OpenDirectory/OpenDirectory.h>
 #include <grp.h>
+#include <membership.h>
 #include <pwd.h>
 #include <xpc/xpc.h>
 #include <os/log.h>
@@ -175,17 +176,16 @@ static BOOL verify(NSString *name, NSString *password, NSString *group, uid_t *u
     if ((pw = getpwnam([[record recordName] UTF8String])) == NULL)
         return NO;
     *uid = pw->pw_uid;
+    /* Membership as authd checks it (credential.c): through nested
+       groups too, so an administrator is in _lpadmin, which admin is
+       nested in. */
     if ([group length] > 0 && pw->pw_uid != 0) {
-        int groups[64], count = 64;
-        struct group *wanted = getgrnam([group UTF8String]);
-        BOOL member = NO;
-        if (wanted == NULL)
-            return NO;
-        getgrouplist(pw->pw_name, (int)pw->pw_gid, groups, &count);
-        for (int i = 0; i < count; i++)
-            if ((gid_t)groups[i] == wanted->gr_gid)
-                member = YES;
-        if (!member)
+        struct group *gr = getgrnam([group UTF8String]);
+        uuid_t user, wanted;
+        int member = 0;
+        if (gr == NULL || mbr_uid_to_uuid(pw->pw_uid, user) != 0 ||
+            mbr_gid_to_uuid(gr->gr_gid, wanted) != 0 ||
+            mbr_check_membership(user, wanted, &member) != 0 || !member)
             return NO;
     }
     return YES;
