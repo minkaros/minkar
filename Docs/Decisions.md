@@ -2,13 +2,14 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-11-30.
+wants to know why something is the way it is. Last reviewed: 2026-12-01.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-01 | Every file under the APSL 1.0, 1.1 or 1.2 (not free licenses in the FSF's view) is replaced: removed, replaced by free code already published, or rewritten in a clean room as BSD-2-Clause; no new one may enter (the CI checks `tools/check/apsl1x-allowed.txt`, which may only shrink); milestones L0–L6 | [Licensing.md](Licensing.md) |
 | 2026-11-30 | R1: the toolchain is minkaros/minkar-toolchain, public; each release is built on the build host (checked with its manifest before it is published) and publishes two archives, the toolchain built (with the part of its host LLVM build that Swift's standard library needs) and its sources at the tag, which the tree builds its own runtimes from; plktool and codesign stay, in `Developer/` | [Structure.md](Structure.md#how-it-was-done) |
 | 2026-11-30 | The new kernel's branch is `darwin25`, made from `devel` after R1; `devel` is merged into it, never the other way and never rebased, until KX3 | [CONTRIBUTING.md](CONTRIBUTING.md#the-new-kernels-branch-darwin25) |
 | 2026-11-30 | `CpuArch` is the Darwin name of the architecture (`x86_64`, `arm64`), as in a triple; `BuildArch` LLVM's | [Structure.md](Structure.md) |
