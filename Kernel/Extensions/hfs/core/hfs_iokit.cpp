@@ -36,6 +36,7 @@
 #include <IOKit/IOBSD.h>
 #include <IOKit/IOKitKeys.h>
 #include <IOKit/IOPlatformExpert.h>
+#include <pexpert/pexpert.h>
 
 #include "hfs_iokit.h"
 #include "hfs.h"
@@ -46,6 +47,13 @@
 
 #ifndef panic_on_assert
 bool panic_on_assert;
+#endif
+
+/* Minkar: the kernel's private part of pexpert.h (exported to kexts by
+ * Private.exports), which the headers the kext is built with leave out. */
+#ifndef kPEICanHasAssertions
+#define kPEICanHasAssertions	0x00000001
+extern "C" uint32_t PE_i_can_has_kernel_configuration(void);
 #endif
 
 #if DEBUG
