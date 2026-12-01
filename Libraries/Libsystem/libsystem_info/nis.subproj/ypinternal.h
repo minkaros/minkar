@@ -1,27 +1,4 @@
-/*
- * Copyright (c) 1999 Apple Computer, Inc. All rights reserved.
- *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * Portions Copyright (c) 1999 Apple Computer, Inc.  All Rights
- * Reserved.  This file contains Original Code and/or Modifications of
- * Original Code as defined in and that are subject to the Apple Public
- * Source License Version 1.1 (the "License").  You may not use this file
- * except in compliance with the License.  Please obtain a copy of the
- * License at http://www.apple.com/publicsource and read it before using
- * this file.
- * 
- * The Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON- INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- * 
- * @APPLE_LICENSE_HEADER_END@
- */
-/*	$OpenBSD: ypinternal.h,v 1.2 1996/09/15 09:32:00 tholo Exp $	 */
+/*	$OpenBSD: ypinternal.h,v 1.12 2022/07/17 03:04:27 deraadt Exp $	 */
 
 /*
  * Copyright (c) 1992, 1993, 1996 Theo de Raadt <deraadt@theos.com>
@@ -35,11 +12,6 @@
  * 2. Redistributions in binary form must reproduce the above copyright
  *    notice, this list of conditions and the following disclaimer in the
  *    documentation and/or other materials provided with the distribution.
- * 3. All advertising materials mentioning features or use of this software
- *    must display the following acknowledgement:
- *	This product includes software developed by Theo de Raadt.
- * 4. The name of the author may not be used to endorse or promote products
- *    derived from this software without specific prior written permission.
  *
  * THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS
  * OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -58,49 +30,32 @@
  * XXX  We have to define these here due to clashes between
  * yp_prot.h and yp.h.
  */
+#ifndef _DOM_BINDING_DEFINED	/* Minkar: <rpcsvc/yp_prot.h> has it too */
+#define _DOM_BINDING_DEFINED
 struct dom_binding {
 	struct dom_binding *dom_pnext;
 	char dom_domain[YPMAXDOMAIN + 1];
 	struct sockaddr_in dom_server_addr;
-	unsigned short dom_server_port;
+	u_short dom_server_port;
 	int dom_socket;
 	CLIENT *dom_client;
-	unsigned short dom_local_port;
+	u_short dom_local_port;
 	long dom_vers;
 };
+#endif
 
 #define BINDINGDIR	"/var/yp/binding"
 #define YPBINDLOCK	"/var/run/ypbind.lock"
 
+__BEGIN_HIDDEN_DECLS
 extern struct dom_binding *_ypbindlist;
-extern char _yp_domain[MAXHOSTNAMELEN];
+extern char _yp_domain[HOST_NAME_MAX+1];
 extern int _yplib_timeout;
 
-void _yp_unbind __P((struct dom_binding *));
-int _yp_check __P((char **));
+void	_yp_unbind(struct dom_binding *);
+int	ypconnect(int type);
+__END_HIDDEN_DECLS
 
-/* allows callers to cancel yp_bind */
-#define ThreadStateExitRequested 4
-
-/* used to tell _yp_dobind to use UDP or TCP */
-#define YP_BIND_UDP -1
-#define YP_BIND_TCP -2
-
-
-#ifdef YPMATCHCACHE
-
-static bool_t ypmatch_add __P((const char *, const char *,
-    unsigned int, char *, unsigned int));
-static bool_t ypmatch_find __P((const char *, const char *,
-    unsigned int, char **, unsigned int *));
-
-static struct ypmatch_ent {
-	struct ypmatch_ent 	*next;
-	char     		*map, *key;
-	char           		*val;
-	int             	 keylen, vallen;
-	time_t          	 expire_t;
-} *ypmc;
-extern int _yplib_cache;
-
-#endif
+int	_yp_check(char **);
+PROTO_NORMAL(_yp_check);
+PROTO_WRAP(ypconnect);

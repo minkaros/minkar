@@ -1,8 +1,8 @@
+/*	$OpenBSD: yp_prot.h,v 1.11 2022/01/28 04:59:15 guenther Exp $	*/
+/*	$NetBSD: yp_prot.h,v 1.6 1995/07/14 21:10:58 christos Exp $	*/
+
 /*
- * Copyright (c) 2018 Apple Inc. All rights reserved.
- */
-/*
- * Copyright (c) 1992/3 Theo de Raadt <deraadt@fsa.ca>
+ * Copyright (c) 1992, 1993 Theo de Raadt <deraadt@openbsd.org>
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -13,9 +13,6 @@
  * 2. Redistributions in binary form must reproduce the above copyright
  *    notice, this list of conditions and the following disclaimer in the
  *    documentation and/or other materials provided with the distribution.
- * 3. The name of the author may not be used to endorse or promote
- *    products derived from this software without specific prior written
- *    permission.
  *
  * THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS
  * OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
@@ -28,13 +25,10 @@
  * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
  * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
  * SUCH DAMAGE.
- *
- * $FreeBSD: src/include/rpcsvc/yp_prot.h,v 1.13 2005/12/06 02:01:06 peter Exp $
  */
 
 #ifndef _RPCSVC_YP_PROT_H_
 #define _RPCSVC_YP_PROT_H_
-#include <rpc/clnt.h>
 
 /*
  * YPSERV PROTOCOL:
@@ -42,44 +36,49 @@
  * ypserv supports the following procedures:
  *
  * YPPROC_NULL		takes (void), returns (void).
- * 			called to check if server is alive.
+ *			called to check if server is alive.
  * YPPROC_DOMAIN	takes (char *), returns (bool_t).
- * 			true if ypserv serves the named domain.
+ *			true if ypserv serves the named domain.
  * YPPROC_DOMAIN_NOACK	takes (char *), returns (bool_t).
- * 			true if ypserv serves the named domain.
+ *			true if ypserv serves the named domain.
  *			used for broadcasts, does not ack if ypserv
  *			doesn't handle named domain.
  * YPPROC_MATCH		takes (struct ypreq_key), returns (struct ypresp_val)
- * 			does a lookup.
+ *			does a lookup.
  * YPPROC_FIRST		takes (struct ypreq_nokey) returns (ypresp_key_val).
- * 			gets the first key/datum from the map.
+ *			gets the first key/datum from the map.
  * YPPROC_NEXT		takes (struct ypreq_key) returns (ypresp_key_val).
- * 			gets the next key/datum from the map.
+ *			gets the next key/datum from the map.
  * YPPROC_XFR		takes (struct ypreq_xfr), returns (void).
- * 			tells ypserv to check if there is a new version of
+ *			tells ypserv to check if there is a new version of
  *			the map.
  * YPPROC_CLEAR		takes (void), returns (void).
- * 			tells ypserv to flush it's file cache, so that
+ *			tells ypserv to flush its file cache, so that
  *			newly transferred files will get read.
  * YPPROC_ALL		takes (struct ypreq_nokey), returns (bool_t and
  *			struct ypresp_key_val).
- * 			returns an array of data, with the bool_t being
- * 			false on the last datum. read the source, it's
+ *			returns an array of data, with the bool_t being
+ *			false on the last datum. read the source, it's
  *			convoluted.
  * YPPROC_MASTER	takes (struct ypreq_nokey), returns (ypresp_master).
  * YPPROC_ORDER		takes (struct ypreq_nokey), returns (ypresp_order).
  * YPPROC_MAPLIST	takes (char *), returns (struct ypmaplist *).
  */
 
-/* Program and version symbols, magic numbers */
+#if !defined(BOOL_DEFINED) && !defined(__APPLE__)	/* Minkar: C and C++ have bool */
+typedef unsigned int bool;
+#define BOOL_DEFINED
+#endif
 
-#define YPPROG		((u_long)100004)
-#define YPVERS		((u_long)2)
-#define YPVERS_ORIG	((u_long)1)
-#define YPMAXRECORD	((u_long)1024)
-#define YPMAXDOMAIN	((u_long)64)
-#define YPMAXMAP	((u_long)64)
-#define YPMAXPEER	((u_long)256)
+
+/* Program and version symbols, magic numbers */
+#define YPPROG		((rpc_uint)100004)
+#define YPVERS		((rpc_uint)2)
+#define YPVERS_ORIG	((rpc_uint)1)
+#define YPMAXRECORD	((rpc_uint)1024)
+#define YPMAXDOMAIN	((rpc_uint)64)
+#define YPMAXMAP	((rpc_uint)64)
+#define YPMAXPEER	((rpc_uint)256)
 
 /*
  * I don't know if anything of sun's depends on this, or if they
@@ -90,35 +89,39 @@
 
 #ifndef DATUM
 typedef struct {
-	char	*dptr;
-	int	dsize;
+	const char	*dptr;
+	int		 dsize;
 } datum;
 #define DATUM
 #endif
 
 struct ypmap_parms {
-	char *domain;
-	char *map;
-	u_int ordernum;
+	const char *domain;
+	const char *map;
+	rpc_uint ordernum;
 	char *owner;
 };
 
 struct ypreq_key {
-	char *domain;
-	char *map;
+	const char *domain;
+	const char *map;
 	datum keydat;
 };
 
 struct ypreq_nokey {
-	char *domain;
-	char *map;
+	const char *domain;
+	const char *map;
 };
 
 struct ypreq_xfr {
 	struct ypmap_parms map_parms;
-	u_int transid;
-	u_int proto;
-	u_int port;
+	rpc_uint transid;
+	rpc_uint proto;
+#ifdef __APPLE__	/* Minkar: the reference's layout */
+	rpc_uint port;
+#else
+	unsigned short port;
+#endif
 };
 #define ypxfr_domain	map_parms.domain
 #define ypxfr_map	map_parms.map
@@ -126,24 +129,24 @@ struct ypreq_xfr {
 #define ypxfr_owner	map_parms.owner
 
 struct ypresp_val {
-	u_int status;
+	rpc_uint status;
 	datum valdat;
 };
 
 struct ypresp_key_val {
-	u_int status;
+	rpc_uint status;
 	datum keydat;
 	datum valdat;
 };
 
 struct ypresp_master {
-	u_int status;
+	rpc_uint status;
 	char *master;
 };
 
 struct ypresp_order {
-	u_int status;
-	u_int ordernum;
+	rpc_uint status;
+	rpc_uint ordernum;
 };
 
 struct ypresp_all {
@@ -154,64 +157,45 @@ struct ypresp_all {
 };
 
 struct ypmaplist {
+#ifdef __APPLE__	/* Minkar: the reference's layout */
 	char *ypml_name;
+#else
+	char ypml_name[YPMAXMAP + 1];
+#endif
 	struct ypmaplist *ypml_next;
 };
 
 struct ypresp_maplist {
-	u_int status;
+	rpc_uint status;
 	struct ypmaplist *list;
 };
 
 /* ypserv procedure numbers */
-#define YPPROC_NULL		((u_long)0)
-#define YPPROC_DOMAIN		((u_long)1)
-#define YPPROC_DOMAIN_NONACK	((u_long)2)
-#define YPPROC_MATCH		((u_long)3)
-#define YPPROC_FIRST		((u_long)4)
-#define YPPROC_NEXT		((u_long)5)
-#define YPPROC_XFR		((u_long)6)
-#define YPPROC_CLEAR		((u_long)7)
-#define YPPROC_ALL		((u_long)8)
-#define YPPROC_MASTER		((u_long)9)
-#define YPPROC_ORDER		((u_long)10)
-#define YPPROC_MAPLIST		((u_long)11)
+#define YPPROC_NULL		((rpc_uint)0)
+#define YPPROC_DOMAIN		((rpc_uint)1)
+#define YPPROC_DOMAIN_NONACK	((rpc_uint)2)
+#define YPPROC_MATCH		((rpc_uint)3)
+#define YPPROC_FIRST		((rpc_uint)4)
+#define YPPROC_NEXT		((rpc_uint)5)
+#define YPPROC_XFR		((rpc_uint)6)
+#define YPPROC_CLEAR		((rpc_uint)7)
+#define YPPROC_ALL		((rpc_uint)8)
+#define YPPROC_MASTER		((rpc_uint)9)
+#define YPPROC_ORDER		((rpc_uint)10)
+#define YPPROC_MAPLIST		((rpc_uint)11)
 
 /* ypserv procedure return status values */
-#define YP_TRUE	 	((long)1)	/* general purpose success code */
-#define YP_NOMORE 	((long)2)	/* no more entries in map */
-#define YP_FALSE 	((long)0)	/* general purpose failure code */
-#define YP_NOMAP 	((long)-1)	/* no such map in domain */
-#define YP_NODOM 	((long)-2)	/* domain not supported */
-#define YP_NOKEY 	((long)-3)	/* no such key in map */
-#define YP_BADOP 	((long)-4)	/* invalid operation */
-#define YP_BADDB 	((long)-5)	/* server data base is bad */
-#define YP_YPERR 	((long)-6)	/* YP server error */
-#define YP_BADARGS 	((long)-7)	/* request arguments bad */
-#define YP_VERS		((long)-8)	/* YP server version mismatch */
-
-/*
- * Sun's header file says:
- * "Domain binding data structure, used by ypclnt package and ypserv modules.
- * Users of the ypclnt package (or of this protocol) don't HAVE to know about
- * it, but it must be available to users because _yp_dobind is a public
- * interface."
- *
- * This is totally bogus! Nowhere else does Sun state that _yp_dobind() is
- * a public interface, and I don't know any reason anyone would want to call
- * it. But, just in case anyone does actually expect it to be available..
- * we provide this.. exactly as Sun wants it.
- */
-struct dom_binding {
-	struct dom_binding *dom_pnext;
-	char dom_domain[YPMAXDOMAIN + 1];
-	struct sockaddr_in dom_server_addr;
-	u_short dom_server_port;
-	int dom_socket;
-	CLIENT *dom_client;
-	u_short dom_local_port;
-	long dom_vers;
-};
+#define YP_TRUE		((rpc_uint)1)	/* general purpose success code */
+#define YP_NOMORE	((rpc_uint)2)	/* no more entries in map */
+#define YP_FALSE	((rpc_uint)0)	/* general purpose failure code */
+#define YP_NOMAP	((rpc_int)-1)	/* no such map in domain */
+#define YP_NODOM	((rpc_int)-2)	/* domain not supported */
+#define YP_NOKEY	((rpc_int)-3)	/* no such key in map */
+#define YP_BADOP	((rpc_int)-4)	/* invalid operation */
+#define YP_BADDB	((rpc_int)-5)	/* server data base is bad */
+#define YP_YPERR	((rpc_int)-6)	/* YP server error */
+#define YP_BADARGS	((rpc_int)-7)	/* request arguments bad */
+#define YP_VERS		((rpc_int)-8)	/* YP server version mismatch */
 
 /*
  * YPBIND PROTOCOL:
@@ -227,14 +211,14 @@ struct dom_binding {
  *			used by ypset.
  */
 
-#define YPBINDPROG		((u_long)100007)
-#define YPBINDVERS		((u_long)2)
-#define YPBINDVERS_ORIG		((u_long)1)
+#define YPBINDPROG		((rpc_uint)100007)
+#define YPBINDVERS		((rpc_uint)2)
+#define YPBINDVERS_ORIG		((rpc_uint)1)
 
 /* ypbind procedure numbers */
-#define YPBINDPROC_NULL		((u_long)0)
-#define YPBINDPROC_DOMAIN	((u_long)1)
-#define YPBINDPROC_SETDOM	((u_long)2)
+#define YPBINDPROC_NULL		((rpc_uint)0)
+#define YPBINDPROC_DOMAIN	((rpc_uint)1)
+#define YPBINDPROC_SETDOM	((rpc_uint)2)
 
 /* error code in ypbind_resp.ypbind_status */
 enum ypbind_resptype {
@@ -245,13 +229,13 @@ enum ypbind_resptype {
 /* network order, of course */
 struct ypbind_binding {
 	struct in_addr	ypbind_binding_addr;
-	u_short		ypbind_binding_port;
+	unsigned short	ypbind_binding_port;
 };
 
 struct ypbind_resp {
 	enum ypbind_resptype	ypbind_status;
 	union {
-		u_int			ypbind_error;
+		rpc_uint		ypbind_error;
 		struct ypbind_binding	ypbind_bindinfo;
 	} ypbind_respbody;
 };
@@ -267,7 +251,11 @@ struct ypbind_resp {
 struct ypbind_setdom {
 	char ypsetdom_domain[YPMAXDOMAIN + 1];
 	struct ypbind_binding ypsetdom_binding;
-	u_int ypsetdom_vers;
+#ifdef __APPLE__	/* Minkar: the reference's layout */
+	rpc_uint ypsetdom_vers;
+#else
+	unsigned short ypsetdom_vers;
+#endif
 };
 #define ypsetdom_addr ypsetdom_binding.ypbind_binding_addr
 #define ypsetdom_port ypsetdom_binding.ypbind_binding_port
@@ -284,64 +272,81 @@ struct ypbind_setdom {
  * This protocol is not implemented, naturally, because this YP
  * implementation only does the client side.
  */
-#define YPPUSHVERS		((u_long)1)
-#define YPPUSHVERS_ORIG		((u_long)1)
+#define YPPUSHVERS		((rpc_uint)1)
+#define YPPUSHVERS_ORIG		((rpc_uint)1)
 
 /* yppush procedure numbers */
-#define YPPUSHPROC_NULL		((u_long)0)
-#define YPPUSHPROC_XFRRESP	((u_long)1)
+#define YPPUSHPROC_NULL		((rpc_uint)0)
+#define YPPUSHPROC_XFRRESP	((rpc_uint)1)
 
 struct yppushresp_xfr {
-	u_int	transid;
-	u_int	status;
+	rpc_uint	transid;
+	rpc_uint	status;
 };
 
 /* yppush status value in yppushresp_xfr.status */
-#define YPPUSH_SUCC	((long)1)	/* Success */
-#define YPPUSH_AGE	((long)2)	/* Master's version not newer */
-#define YPPUSH_NOMAP 	((long)-1)	/* Can't find server for map */
-#define YPPUSH_NODOM 	((long)-2)	/* Domain not supported */
-#define YPPUSH_RSRC 	((long)-3)	/* Local resource alloc failure */
-#define YPPUSH_RPC 	((long)-4)	/* RPC failure talking to server */
-#define YPPUSH_MADDR	((long)-5)	/* Can't get master address */
-#define YPPUSH_YPERR 	((long)-6)	/* YP server/map db error */
-#define YPPUSH_BADARGS 	((long)-7)	/* Request arguments bad */
-#define YPPUSH_DBM	((long)-8)	/* Local dbm operation failed */
-#define YPPUSH_FILE	((long)-9)	/* Local file I/O operation failed */
-#define YPPUSH_SKEW	((long)-10)	/* Map version skew during transfer */
-#define YPPUSH_CLEAR	((long)-11)	/* Can't send "Clear" req to local ypserv */
-#define YPPUSH_FORCE	((long)-12)	/* No local order number in map - use -f */
-#define YPPUSH_XFRERR	((long)-13)	/* ypxfr error */
-#define YPPUSH_REFUSED	((long)-14)	/* Transfer request refused by ypserv */
+#define YPPUSH_SUCC	((rpc_uint)1)	/* Success */
+#define YPPUSH_AGE	((rpc_uint)2)	/* Master's version not newer */
+#define YPPUSH_NOMAP	((rpc_int)-1)	/* Can't find server for map */
+#define YPPUSH_NODOM	((rpc_int)-2)	/* Domain not supported */
+#define YPPUSH_RSRC	((rpc_int)-3)	/* Local resouce alloc failure */
+#define YPPUSH_RPC	((rpc_int)-4)	/* RPC failure talking to server */
+#define YPPUSH_MADDR	((rpc_int)-5)	/* Can't get master address */
+#define YPPUSH_YPERR	((rpc_int)-6)	/* YP server/map db error */
+#define YPPUSH_BADARGS	((rpc_int)-7)	/* Request arguments bad */
+#define YPPUSH_DBM	((rpc_int)-8)	/* Local dbm operation failed */
+#define YPPUSH_FILE	((rpc_int)-9)	/* Local file I/O operation failed */
+#define YPPUSH_SKEW	((rpc_int)-10)	/* Map version skew during transfer */
+#define YPPUSH_CLEAR	((rpc_int)-11)	/* Can't send "Clear" req to local ypserv */
+#define YPPUSH_FORCE	((rpc_int)-12)	/* No local order number in map - use -f */
+#define YPPUSH_XFRERR	((rpc_int)-13)	/* ypxfr error */
+#define YPPUSH_REFUSED	((rpc_int)-14)	/* Transfer request refused by ypserv */
 
 __BEGIN_DECLS
-bool_t xdr_domainname __P((XDR *, char *));
-bool_t xdr_peername __P((XDR *, char *));
-#if (!defined(LIBINFO_INSTALL_API) || !LIBINFO_INSTALL_API)
-bool_t xdr_datum __P((XDR *, datum *));
-#endif
-bool_t xdr_mapname __P((XDR *, char *));
-bool_t xdr_ypreq_key __P((XDR *, struct ypreq_key *));
-bool_t xdr_ypreq_nokey __P((XDR *, struct ypreq_nokey *));
-#if (!defined(LIBINFO_INSTALL_API) || !LIBINFO_INSTALL_API)
-bool_t xdr_yp_inaddr __P((XDR *, struct in_addr *));
-#endif
-bool_t xdr_ypbind_binding __P((XDR *, struct ypbind_binding *));
-bool_t xdr_ypbind_resptype __P((XDR *, enum ypbind_resptype *));
-bool_t xdr_ypstat __P((XDR *, enum ypbind_resptype *));
-bool_t xdr_ypbind_resp __P((XDR *, struct ypbind_resp *));
-bool_t xdr_ypresp_val __P((XDR *, struct ypresp_val *));
-bool_t xdr_ypbind_setdom __P((XDR *, struct ypbind_setdom *));
-bool_t xdr_ypresp_key_val __P((XDR *, struct ypresp_key_val *));
-bool_t xdr_ypresp_all __P((XDR *, struct ypresp_all *));
-bool_t xdr_ypresp_all_seq __P((XDR *, unsigned long *));
-bool_t xdr_ypresp_master __P((XDR *, struct ypresp_master *));
-#if (!defined(LIBINFO_INSTALL_API) || !LIBINFO_INSTALL_API)
-bool_t xdr_ypmaplist_str __P((XDR *, char *));
-#endif
-bool_t xdr_ypmaplist __P((XDR *, struct ypmaplist *));
-bool_t xdr_ypresp_maplist __P((XDR *, struct ypresp_maplist *));
-bool_t xdr_ypresp_order __P((XDR *, struct ypresp_order *));
+bool_t xdr_domainname(XDR *, char *);
+bool_t xdr_peername(XDR *, char *);
+bool_t xdr_datum(XDR *, datum *);
+bool_t xdr_mapname(XDR *, char *);
+bool_t xdr_ypreq_key(XDR *, struct ypreq_key *);
+bool_t xdr_ypreq_nokey(XDR *, struct ypreq_nokey *);
+bool_t xdr_yp_inaddr(XDR *, struct in_addr *);
+bool_t xdr_ypbind_binding(XDR *, struct ypbind_binding *);
+bool_t xdr_ypbind_resptype(XDR *, enum ypbind_resptype *);
+bool_t xdr_ypstat(XDR *, enum ypbind_resptype *);
+bool_t xdr_ypbind_resp(XDR *, struct ypbind_resp *);
+bool_t xdr_ypresp_val(XDR *, struct ypresp_val *);
+bool_t xdr_ypbind_setdom(XDR *, struct ypbind_setdom *);
+bool_t xdr_ypresp_key_val(XDR *, struct ypresp_key_val *);
+bool_t xdr_ypresp_all(XDR *, struct ypresp_all *);
+bool_t xdr_ypresp_master(XDR *, struct ypresp_master *);
+bool_t xdr_ypmaplist_str(XDR *, char *);
+bool_t xdr_ypmaplist(XDR *, struct ypmaplist *);
+bool_t xdr_ypresp_maplist(XDR *, struct ypresp_maplist *);
+bool_t xdr_ypresp_order(XDR *, struct ypresp_order *);
 __END_DECLS
+
+#ifdef __APPLE__
+/*
+ * Minkar: the reference declares a binding to a domain's server here
+ * (OpenBSD keeps it in libc).
+ */
+#ifndef _DOM_BINDING_DEFINED
+#define _DOM_BINDING_DEFINED
+struct dom_binding {
+	struct dom_binding *dom_pnext;
+	char dom_domain[YPMAXDOMAIN + 1];
+	struct sockaddr_in dom_server_addr;
+	unsigned short dom_server_port;
+	int dom_socket;
+	CLIENT *dom_client;
+	unsigned short dom_local_port;
+	long dom_vers;
+};
+#endif
+
+__BEGIN_DECLS
+bool_t xdr_ypresp_all_seq(XDR *, unsigned long *);
+__END_DECLS
+#endif /* __APPLE__ */
 
 #endif /* _RPCSVC_YP_PROT_H_ */

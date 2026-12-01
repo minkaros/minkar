@@ -25,9 +25,6 @@ SRCS = 	./dns.subproj/herror.c \
 	./lookup.subproj/si_module.c \
 	./lookup.subproj/thread_data.c \
 	./membership.subproj/membership.c \
-	./nis.subproj/getdomainname.c \
-	./nis.subproj/innetgr.c \
-	./nis.subproj/setdomainname.c \
 	./nis.subproj/xdr_domainname.c \
 	./nis.subproj/xdr_keydat.c \
 	./nis.subproj/xdr_mapname.c \
@@ -56,7 +53,7 @@ SRCS = 	./dns.subproj/herror.c \
 	./nis.subproj/yp_order.c \
 	./nis.subproj/yperr_string.c \
 	./nis.subproj/ypmatch_cache.c \
-	./nis.subproj/yppasswdd_xdr.c \
+	./nis.subproj/yppasswd_xdr.c \
 	./nis.subproj/ypprot_err.c \
 	./rpc.subproj/auth_none.c \
 	./rpc.subproj/auth_unix.c \
@@ -69,6 +66,7 @@ SRCS = 	./dns.subproj/herror.c \
 	./rpc.subproj/clnt_simple.c \
 	./rpc.subproj/clnt_tcp.c \
 	./rpc.subproj/clnt_udp.c \
+	./rpc.subproj/clnt_udp_bufcreate.c \
 	./rpc.subproj/get_myaddress.c \
 	./lookup.subproj/si_compare.c \
 	./rpc.subproj/getrpcent.c \
@@ -79,10 +77,9 @@ SRCS = 	./dns.subproj/herror.c \
 	./rpc.subproj/pmap_prot.c \
 	./rpc.subproj/pmap_prot2.c \
 	./rpc.subproj/pmap_rmt.c \
-	./rpc.subproj/pmap_wakeup.c \
 	./rpc.subproj/rpc_callmsg.c \
 	./rpc.subproj/rpc_commondata.c \
-	./rpc.subproj/rpc_dtablesize.c \
+	./rpc.subproj/rpc_minkar.c \
 	./rpc.subproj/rpc_prot.c \
 	./rpc.subproj/svc.c \
 	./rpc.subproj/svc_auth.c \
@@ -143,6 +140,13 @@ CFLAGS = -Os --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-DTARGET_OS_BRIDGE=0 -Wno-int-conversion -Wno-implicit-int \
         ${HDRS} \
 	-include${.CURDIR}/../libsystem_trace/log.h
+
+# RPC and YP (rpc.subproj, nis.subproj) are OpenBSD's libc code: each
+# file is built with what it expects from the rest of OpenBSD's libc.
+.for f in ${SRCS:M*/rpc.subproj/*} ${SRCS:M*/nis.subproj/*}
+CFLAGS.${f:T} += -include ${.CURDIR}/rpc.subproj/openbsd_compat.h \
+	-I${.CURDIR}/rpc.subproj -I${.CURDIR}/nis.subproj
+.endfor
 
 MIG_FLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} ${HDRS} -D__MigTypeCheck
 
