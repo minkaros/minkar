@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 1999-2017 Apple Inc. All rights reserved.
+ * Copyright (c) 1999-2023 Apple Inc. All rights reserved.
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -134,11 +134,6 @@ int hfs_active_mounts = 0;
 #endif
 
 extern struct vnodeopv_desc hfs_vnodeop_opv_desc;
-
-#if CONFIG_HFS_STD
-extern struct vnodeopv_desc hfs_std_vnodeop_opv_desc;
-static int hfs_flushMDB(struct hfsmount *hfsmp, int waitfor, int altflush);
-#endif
 
 /* not static so we can re-use in hfs_readwrite.c for vn_getpath_ext calls */
 int hfs_vfs_vget(struct mount *mp, ino64_t ino, struct vnode **vpp, vfs_context_t context);
@@ -327,7 +322,7 @@ hfs_mount(struct mount *mp, vnode_t devvp, user_addr_t data, vfs_context_t conte
 					if (hfsmp->hfs_allocation_vp) {
 						err = hfs_lock (VTOC(hfsmp->hfs_allocation_vp), HFS_EXCLUSIVE_LOCK, HFS_LOCK_DEFAULT);
 					}
-					hfs_free(hfsmp->hfs_summary_table, hfsmp->hfs_summary_bytes);
+					hfs_free_data(hfsmp->hfs_summary_table, hfsmp->hfs_summary_bytes);
 					hfsmp->hfs_summary_table = NULL;
 					hfsmp->hfs_flags &= ~HFS_SUMMARY_TABLE;
 					if (err == 0 && hfsmp->hfs_allocation_vp){
@@ -607,12 +602,6 @@ hfs_changefs(struct mount *mp, struct hfs_mount_args *args)
 	struct hfs_changefs_cargs cargs;
 	u_int32_t mount_flags;
 
-#if CONFIG_HFS_STD
-	u_int32_t old_encoding = 0;
-	hfs_to_unicode_func_t	get_unicode_func;
-	unicode_to_hfs_func_t	get_hfsname_func = NULL;
-#endif
-
 	hfsmp = VFSTOHFS(mp);
 	vcb = HFSTOVCB(hfsmp);
 	mount_flags = (unsigned int)vfs_flags(mp);
@@ -671,33 +660,6 @@ hfs_changefs(struct mount *mp, struct hfs_mount_args *args)
 				++permfix;
 		}
 	}
-	
-#if CONFIG_HFS_STD
-	/* Change the hfs encoding value (hfs only) */
-	if ((vcb->vcbSigWord == kHFSSigWord)	&&
-	    (args->hfs_encoding != (u_int32_t)VNOVAL)              &&
-	    (hfsmp->hfs_encoding != args->hfs_encoding)) {
-
-		retval = hfs_getconverter(args->hfs_encoding, &get_unicode_func, &get_hfsname_func);
-		if (retval)
-			goto exit;
-
-		/*
-		 * Connect the new hfs_get_unicode converter but leave
-		 * the old hfs_get_hfsname converter in place so that
-		 * we can lookup existing vnodes to get their correctly
-		 * encoded names.
-		 *
-		 * When we're all finished, we can then connect the new
-		 * hfs_get_hfsname converter and release our interest
-		 * in the old converters.
-		 */
-		hfsmp->hfs_get_unicode = get_unicode_func;
-		old_encoding = hfsmp->hfs_encoding;
-		hfsmp->hfs_encoding = args->hfs_encoding;
-		++namefix;
-	}
-#endif
 
 	if (!(namefix || permfix || permswitch))
 		goto exit;
@@ -727,20 +689,6 @@ hfs_changefs(struct mount *mp, struct hfs_mount_args *args)
 	cargs.permswitch = permswitch;
 
 	vnode_iterate(mp, 0, hfs_changefs_callback, (void *)&cargs);
-
-#if CONFIG_HFS_STD
-	/*
-	 * If we're switching name converters we can now
-	 * connect the new hfs_get_hfsname converter and
-	 * release our interest in the old converters.
-	 */
-	if (namefix) {
-		/* HFS standard only */
-		hfsmp->hfs_get_hfsname = get_hfsname_func;
-		vcb->volumeNameEncodingHint = args->hfs_encoding;
-		(void) hfs_relconverter(old_encoding);
-	}
-#endif
 
 exit:
 	hfsmp->hfs_flags &= ~HFS_IN_CHANGEFS;
@@ -878,12 +826,12 @@ hfs_reload(struct mount *mountp)
 		return (EIO);
 	}
 
-	vcb->vcbLsMod		= to_bsd_time(SWAP_BE32(vhp->modifyDate));
 	vcb->vcbAtrb		= SWAP_BE32 (vhp->attributes);
+	vcb->vcbLsMod		= to_bsd_time(SWAP_BE32(vhp->modifyDate), (vcb->vcbAtrb & kHFSExpandedTimesMask));
 	vcb->vcbJinfoBlock  = SWAP_BE32(vhp->journalInfoBlock);
 	vcb->vcbClpSiz		= SWAP_BE32 (vhp->rsrcClumpSize);
 	vcb->vcbNxtCNID		= SWAP_BE32 (vhp->nextCatalogID);
-	vcb->vcbVolBkUp		= to_bsd_time(SWAP_BE32(vhp->backupDate));
+	vcb->vcbVolBkUp		= to_bsd_time(SWAP_BE32(vhp->backupDate), (vcb->vcbAtrb & kHFSExpandedTimesMask));
 	vcb->vcbWrCnt		= SWAP_BE32 (vhp->writeCount);
 	vcb->vcbFilCnt		= SWAP_BE32 (vhp->fileCount);
 	vcb->vcbDirCnt		= SWAP_BE32 (vhp->folderCount);
@@ -1316,12 +1264,12 @@ hfs_mountfs(struct vnode *devvp, struct mount *mp, struct hfs_mount_args *args,
 		}
 		goto error_exit;
 	}
-	mdbp = hfs_malloc(kMDBSize);
+	mdbp = hfs_malloc_data(kMDBSize);
 	bcopy((char *)buf_dataptr(bp) + HFS_PRI_OFFSET(phys_blksize), mdbp, kMDBSize);
 	buf_brelse(bp);
 	bp = NULL;
 
-	hfsmp = hfs_mallocz(sizeof(struct hfsmount));
+	hfsmp = hfs_malloc_type(struct hfsmount);
 
 	hfs_chashinit_finish(hfsmp);
 	
@@ -1384,6 +1332,9 @@ hfs_mountfs(struct vnode *devvp, struct mount *mp, struct hfs_mount_args *args,
 	lck_mtx_init(&hfsmp->hfc_mutex, hfs_mutex_group, hfs_lock_attr);
 	lck_rw_init(&hfsmp->hfs_global_lock, hfs_rwlock_group, hfs_lock_attr);
 	lck_spin_init(&hfsmp->vcbFreeExtLock, hfs_spinlock_group, hfs_lock_attr);
+#if NEW_XATTR
+	lck_spin_init(&hfsmp->hfs_xattr_io.lock, hfs_spinlock_group, hfs_lock_attr);
+#endif
 
 	if (mp)
 		vfs_setfsprivate(mp, hfsmp);
@@ -1457,67 +1408,9 @@ hfs_mountfs(struct vnode *devvp, struct mount *mp, struct hfs_mount_args *args,
 	/* Mount a standard HFS disk */
 	if ((SWAP_BE16(mdbp->drSigWord) == kHFSSigWord) &&
 	    (mntwrapper || (SWAP_BE16(mdbp->drEmbedSigWord) != kHFSPlusSigWord))) {
-#if CONFIG_HFS_STD 
-		/* If only journal replay is requested, exit immediately */
-		if (journal_replay_only) {
-			retval = 0;
-			goto error_exit;
-		}
-
-		/* On 10.6 and beyond, non read-only mounts for HFS standard vols get rejected */
-		if (vfs_isrdwr(mp)) {
-			retval = EROFS;
-			goto error_exit;
-		}
-
-		printf("hfs_mountfs: Mounting HFS Standard volumes was deprecated in Mac OS 10.7 \n");
-
-		/* Treat it as if it's read-only and not writeable */
-		hfsmp->hfs_flags |= HFS_READ_ONLY;
-		hfsmp->hfs_flags &= ~HFS_WRITEABLE_MEDIA;
-
-		if ((vfs_flags(mp) & MNT_ROOTFS)) {
-			retval = EINVAL;  /* Cannot root from HFS standard disks */
-			goto error_exit;
-		}
-		/* HFS disks can only use 512 byte physical blocks */
-		if (log_blksize > kHFSBlockSize) {
-			log_blksize = kHFSBlockSize;
-			if (VNOP_IOCTL(devvp, DKIOCSETBLOCKSIZE, (caddr_t)&log_blksize, FWRITE, context)) {
-				retval = ENXIO;
-				goto error_exit;
-			}
-			if (VNOP_IOCTL(devvp, DKIOCGETBLOCKCOUNT, (caddr_t)&log_blkcnt, 0, context)) {
-				retval = ENXIO;
-				goto error_exit;
-			}
-			hfsmp->hfs_logical_block_size = log_blksize;
-			hfsmp->hfs_logical_block_count = log_blkcnt;
-			hfsmp->hfs_logical_bytes = (uint64_t) log_blksize * (uint64_t) log_blkcnt;
-			hfsmp->hfs_physical_block_size = log_blksize;
-			hfsmp->hfs_log_per_phys = 1;
-		}
-		if (args) {
-			hfsmp->hfs_encoding = args->hfs_encoding;
-			HFSTOVCB(hfsmp)->volumeNameEncodingHint = args->hfs_encoding;
-
-			/* establish the timezone */
-			gTimeZone = args->hfs_timezone;
-		}
-
-		retval = hfs_getconverter(hfsmp->hfs_encoding, &hfsmp->hfs_get_unicode,
-					&hfsmp->hfs_get_hfsname);
-		if (retval)
-			goto error_exit;
-
-		retval = hfs_MountHFSVolume(hfsmp, mdbp, p);
-		if (retval)
-			(void) hfs_relconverter(hfsmp->hfs_encoding);
-#else
 		/* On platforms where HFS Standard is not supported, deny the mount altogether */
 		retval = EINVAL;
 		goto error_exit;
-#endif
 
 	} 
 	else { /* Mount an HFS Plus disk */
@@ -1770,10 +1663,6 @@ hfs_mountfs(struct vnode *devvp, struct mount *mp, struct hfs_mount_args *args,
 			goto error_exit;
 		}
 
-#if CONFIG_HFS_STD
-		(void) hfs_getconverter(0, &hfsmp->hfs_get_unicode, &hfsmp->hfs_get_hfsname);
-#endif
-
 		retval = hfs_MountHFSPlusVolume(hfsmp, vhp, embeddedOffset, disksize, p, args, cred);
 		/*
 		 * If the backend didn't like our physical blocksize
@@ -1868,10 +1757,6 @@ hfs_mountfs(struct vnode *devvp, struct mount *mp, struct hfs_mount_args *args,
 				printf("hfs_MountHFSPlusVolume (late) returned %d\n",retval); 
 			}
 		}
-#if CONFIG_HFS_STD
-		if (retval)
-			(void) hfs_relconverter(0);
-#endif
 	}
 
 	// save off a snapshot of the mtime from the previous mount
@@ -1890,13 +1775,6 @@ hfs_mountfs(struct vnode *devvp, struct mount *mp, struct hfs_mount_args *args,
 	vsfs->f_fsid.val[1] = vfs_typenum(mp);
 
 	vfs_setmaxsymlen(mp, 0);
-
-#if CONFIG_HFS_STD
-	if (ISSET(hfsmp->hfs_flags, HFS_STANDARD)) {
-		/* HFS standard doesn't support extended readdir! */
-		mount_set_noreaddirext (mp);
-	}
-#endif
 
 	if (args) {
 		/*
@@ -1983,14 +1861,14 @@ hfs_mountfs(struct vnode *devvp, struct mount *mp, struct hfs_mount_args *args,
 	if (ronly == 0) {
 		(void) hfs_flushvolumeheader(hfsmp, HFS_FVH_WAIT);
 	}
-	hfs_free(mdbp, kMDBSize);
+	hfs_free_data(mdbp, kMDBSize);
 	return (0);
 
 error_exit:
 	if (bp)
 		buf_brelse(bp);
 
-	hfs_free(mdbp, kMDBSize);
+	hfs_free_data(mdbp, kMDBSize);
 
 	hfs_close_jvp(hfsmp);
 
@@ -2002,7 +1880,7 @@ error_exit:
 		hfs_delete_chash(hfsmp);
 		hfs_idhash_destroy (hfsmp);
 
-		hfs_free(hfsmp, sizeof(*hfsmp));
+		hfs_free_type(hfsmp, struct hfsmount);
 		if (mp)
 			vfs_setfsprivate(mp, NULL);
 	}
@@ -2069,7 +1947,7 @@ hfs_unmount(struct mount *mp, int mntflags, vfs_context_t context)
 			if (hfsmp->hfs_allocation_vp) {
 				err = hfs_lock (VTOC(hfsmp->hfs_allocation_vp), HFS_EXCLUSIVE_LOCK, HFS_LOCK_DEFAULT);
 			}
-			hfs_free(hfsmp->hfs_summary_table, hfsmp->hfs_summary_bytes);
+			hfs_free_data(hfsmp->hfs_summary_table, hfsmp->hfs_summary_bytes);
 			hfsmp->hfs_summary_table = NULL;
 			hfsmp->hfs_flags &= ~HFS_SUMMARY_TABLE;
 			
@@ -2182,12 +2060,6 @@ hfs_unmount(struct mount *mp, int mntflags, vfs_context_t context)
 	 */
 	(void) hfsUnmount(hfsmp, p);
 
-#if CONFIG_HFS_STD
-	if (HFSTOVCB(hfsmp)->vcbSigWord == kHFSSigWord) {
-		(void) hfs_relconverter(hfsmp->hfs_encoding);
-	}
-#endif
-
 	// XXXdbg
 	if (hfsmp->jnl) {
 	    journal_close(hfsmp->jnl);
@@ -2225,7 +2097,7 @@ hfs_unmount(struct mount *mp, int mntflags, vfs_context_t context)
 		   && TAILQ_EMPTY(&hfsmp->hfs_reserved_ranges[HFS_LOCKED_BLOCKS]));
 	hfs_assert(!hfsmp->lockedBlocks);
 
-	hfs_free(hfsmp, sizeof(*hfsmp));
+	hfs_free_type(hfsmp, struct hfsmount);
 
 	// decrement kext retain count
 #if	TARGET_OS_OSX
@@ -2386,12 +2258,6 @@ hfs_statfs(struct mount *mp, register struct vfsstatfs *sbp, __unused vfs_contex
 			subtype |= HFS_SUBTYPE_CASESENSITIVE;
 		}
 	}
-#if CONFIG_HFS_STD
-	else {
-		/* HFS standard */
-		subtype = HFS_SUBTYPE_STANDARDHFS;
-	} 
-#endif
 	sbp->f_fssubtype = subtype;
 
 	return (0);
@@ -2616,17 +2482,6 @@ hfs_sync(struct mount *mp, int waitfor, vfs_context_t context)
 	};
 
 
-#if CONFIG_HFS_STD
-	/*
-	 * Force stale file system control information to be flushed.
-	 */
-	if (vcb->vcbSigWord == kHFSSigWord) {
-		if ((error = VNOP_FSYNC(hfsmp->hfs_devvp, waitfor, context))) {
-			allerror = error;
-		}
-	}
-#endif
-
 #if QUOTA
 	hfs_qsync(mp);
 #endif /* QUOTA */
@@ -2782,6 +2637,9 @@ hfs_locks_destroy(struct hfsmount *hfsmp)
 	lck_mtx_destroy(&hfsmp->hfc_mutex, hfs_mutex_group);
 	lck_rw_destroy(&hfsmp->hfs_global_lock, hfs_rwlock_group);
 	lck_spin_destroy(&hfsmp->vcbFreeExtLock, hfs_spinlock_group);
+#if NEW_XATTR
+	lck_spin_destroy(&hfsmp->hfs_xattr_io.lock, hfs_spinlock_group);
+#endif
 
 	return;
 }
@@ -3105,6 +2963,12 @@ hfs_sysctl(int *name, u_int namelen, user_addr_t oldp, size_t *oldlenp,
 		hfs_unlock_global (hfsmp);
 		hfs_flushvolumeheader(hfsmp, HFS_FVH_WAIT | HFS_FVH_WRITE_ALT);
 
+		/*
+		 * This ends up changing the volume subtype.  Refresh the VFS's
+		 * cached copy of the statfs information.
+		 */
+		(void)vfs_update_vfsstat(hfsmp->hfs_mp, context, VFS_KERNEL_EVENT);
+
 		{
 			fsid_t fsid;
 		
@@ -3154,6 +3018,12 @@ hfs_sysctl(int *name, u_int namelen, user_addr_t oldp, size_t *oldlenp,
 
 		hfs_flushvolumeheader(hfsmp, HFS_FVH_WAIT | HFS_FVH_WRITE_ALT);
 
+		/*
+		 * This ends up changing the volume subtype.  Refresh the VFS's
+		 * cached copy of the statfs information.
+		 */
+		(void)vfs_update_vfsstat(hfsmp->hfs_mp, context, VFS_KERNEL_EVENT);
+
 		{
 			fsid_t fsid;
 		
@@ -3166,6 +3036,7 @@ hfs_sysctl(int *name, u_int namelen, user_addr_t oldp, size_t *oldlenp,
 #if TARGET_OS_IPHONE 
 		return EPERM;
 #else //!TARGET_OS_IPHONE
+		extern const struct vfsops hfs_vfsops;
     	struct sysctl_req *req;
     	union union_vfsidctl vc;
     	struct mount *mp;
@@ -3179,7 +3050,7 @@ hfs_sysctl(int *name, u_int namelen, user_addr_t oldp, size_t *oldlenp,
         error = SYSCTL_IN(req, &vc, proc_is64bit(p)? sizeof(vc.vc64):sizeof(vc.vc32));
 		if (error) return (error);
 
-		mp = vfs_getvfs(&vc.vc32.vc_fsid); /* works for 32 and 64 */
+		mp = vfs_getvfs_with_vfsops(&vc.vc32.vc_fsid, &hfs_vfsops); /* works for 32 and 64 */
         if (mp == NULL) return (ENOENT);
         
 		hfsmp = VFSTOHFS(mp);
@@ -3443,7 +3314,7 @@ hfs_vget(struct hfsmount *hfsmp, cnid_t cnid, struct vnode **vpp, int skiplock, 
 	} else {
 		int newvnode_flags = 0;
 
-		void *buf = hfs_malloc(MAXPATHLEN);
+		void *buf = hfs_malloc_data(MAXPATHLEN);
 
 		/* Supply hfs_getnewvnode with a component name. */
 		struct componentname cn = {
@@ -3464,7 +3335,7 @@ hfs_vget(struct hfsmount *hfsmp, cnid_t cnid, struct vnode **vpp, int skiplock, 
 			hfs_savelinkorigin(VTOC(vp), cndesc.cd_parentcnid);
 		}
 
-		hfs_free(buf, MAXPATHLEN);
+		hfs_free_data(buf, MAXPATHLEN);
 	}
 	cat_releasedesc(&cndesc);
 
@@ -3648,101 +3519,6 @@ hfs_volupdate(struct hfsmount *hfsmp, enum volop op, int inroot)
 }
 
 
-#if CONFIG_HFS_STD
-/* HFS Standard MDB flush */
-static int
-hfs_flushMDB(struct hfsmount *hfsmp, int waitfor, int altflush)
-{
-	ExtendedVCB *vcb = HFSTOVCB(hfsmp);
-	struct filefork *fp;
-	HFSMasterDirectoryBlock	*mdb;
-	struct buf *bp = NULL;
-	int retval;
-	int sector_size;
-	ByteCount namelen;
-
-	sector_size = hfsmp->hfs_logical_block_size;
-	retval = (int)buf_bread(hfsmp->hfs_devvp, (daddr64_t)HFS_PRI_SECTOR(sector_size), sector_size, NOCRED, &bp);
-	if (retval) {
-		if (bp)
-			buf_brelse(bp);
-		return retval;
-	}
-
-	hfs_lock_mount (hfsmp);
-
-	mdb = (HFSMasterDirectoryBlock *)(buf_dataptr(bp) + HFS_PRI_OFFSET(sector_size));
-    
-	mdb->drCrDate	= SWAP_BE32 (UTCToLocal(to_hfs_time(vcb->hfs_itime)));
-	mdb->drLsMod	= SWAP_BE32 (UTCToLocal(to_hfs_time(vcb->vcbLsMod)));
-	mdb->drAtrb	= SWAP_BE16 (vcb->vcbAtrb);
-	mdb->drNmFls	= SWAP_BE16 (vcb->vcbNmFls);
-	mdb->drAllocPtr	= SWAP_BE16 (vcb->nextAllocation);
-	mdb->drClpSiz	= SWAP_BE32 (vcb->vcbClpSiz);
-	mdb->drNxtCNID	= SWAP_BE32 (vcb->vcbNxtCNID);
-	mdb->drFreeBks	= SWAP_BE16 (vcb->freeBlocks);
-
-	namelen = strlen((char *)vcb->vcbVN);
-	retval = utf8_to_hfs(vcb, namelen, vcb->vcbVN, mdb->drVN);
-	/* Retry with MacRoman in case that's how it was exported. */
-	if (retval)
-		retval = utf8_to_mac_roman(namelen, vcb->vcbVN, mdb->drVN);
-	
-	mdb->drVolBkUp	= SWAP_BE32 (UTCToLocal(to_hfs_time(vcb->vcbVolBkUp)));
-	mdb->drWrCnt	= SWAP_BE32 (vcb->vcbWrCnt);
-	mdb->drNmRtDirs	= SWAP_BE16 (vcb->vcbNmRtDirs);
-	mdb->drFilCnt	= SWAP_BE32 (vcb->vcbFilCnt);
-	mdb->drDirCnt	= SWAP_BE32 (vcb->vcbDirCnt);
-	
-	bcopy(vcb->vcbFndrInfo, mdb->drFndrInfo, sizeof(mdb->drFndrInfo));
-
-	fp = VTOF(vcb->extentsRefNum);
-	mdb->drXTExtRec[0].startBlock = SWAP_BE16 (fp->ff_extents[0].startBlock);
-	mdb->drXTExtRec[0].blockCount = SWAP_BE16 (fp->ff_extents[0].blockCount);
-	mdb->drXTExtRec[1].startBlock = SWAP_BE16 (fp->ff_extents[1].startBlock);
-	mdb->drXTExtRec[1].blockCount = SWAP_BE16 (fp->ff_extents[1].blockCount);
-	mdb->drXTExtRec[2].startBlock = SWAP_BE16 (fp->ff_extents[2].startBlock);
-	mdb->drXTExtRec[2].blockCount = SWAP_BE16 (fp->ff_extents[2].blockCount);
-	mdb->drXTFlSize	= SWAP_BE32 (fp->ff_blocks * vcb->blockSize);
-	mdb->drXTClpSiz	= SWAP_BE32 (fp->ff_clumpsize);
-	FTOC(fp)->c_flag &= ~C_MODIFIED;
-	
-	fp = VTOF(vcb->catalogRefNum);
-	mdb->drCTExtRec[0].startBlock = SWAP_BE16 (fp->ff_extents[0].startBlock);
-	mdb->drCTExtRec[0].blockCount = SWAP_BE16 (fp->ff_extents[0].blockCount);
-	mdb->drCTExtRec[1].startBlock = SWAP_BE16 (fp->ff_extents[1].startBlock);
-	mdb->drCTExtRec[1].blockCount = SWAP_BE16 (fp->ff_extents[1].blockCount);
-	mdb->drCTExtRec[2].startBlock = SWAP_BE16 (fp->ff_extents[2].startBlock);
-	mdb->drCTExtRec[2].blockCount = SWAP_BE16 (fp->ff_extents[2].blockCount);
-	mdb->drCTFlSize	= SWAP_BE32 (fp->ff_blocks * vcb->blockSize);
-	mdb->drCTClpSiz	= SWAP_BE32 (fp->ff_clumpsize);
-	FTOC(fp)->c_flag &= ~C_MODIFIED;
-
-	MarkVCBClean( vcb );
-
-	hfs_unlock_mount (hfsmp);
-
-	/* If requested, flush out the alternate MDB */
-	if (altflush) {
-		struct buf *alt_bp = NULL;
-
-		if (buf_meta_bread(hfsmp->hfs_devvp, hfsmp->hfs_partition_avh_sector, sector_size, NOCRED, &alt_bp) == 0) {
-			bcopy(mdb, (char *)buf_dataptr(alt_bp) + HFS_ALT_OFFSET(sector_size), kMDBSize);
-
-			(void) VNOP_BWRITE(alt_bp);
-		} else if (alt_bp)
-			buf_brelse(alt_bp);
-	}
-
-	if (waitfor != MNT_WAIT)
-		buf_bawrite(bp);
-	else 
-		retval = VNOP_BWRITE(bp);
-
-	return (retval);
-}
-#endif
-
 /*
  *  Flush any dirty in-memory mount data to the on-disk
  *  volume header.
@@ -3767,6 +3543,11 @@ hfs_flushvolumeheader(struct hfsmount *hfsmp,
 	u_int16_t  hfsversion;
 	daddr64_t avh_sector;
 	bool altflush = ISSET(options, HFS_FVH_WRITE_ALT);
+	bool hfs_extime = false;
+
+	if (hfsmp->hfs_flags & HFS_EXPANDED_TIMES) {
+		hfs_extime = true;
+	}
 
 	if (ISSET(options, HFS_FVH_FLUSH_IF_DIRTY)
 		&& !hfs_header_needs_flushing(hfsmp)) {
@@ -3776,11 +3557,6 @@ hfs_flushvolumeheader(struct hfsmount *hfsmp,
 	if (hfsmp->hfs_flags & HFS_READ_ONLY) {
 		return(0);
 	}
-#if CONFIG_HFS_STD
-	if (hfsmp->hfs_flags & HFS_STANDARD) {
-		return hfs_flushMDB(hfsmp, ISSET(options, HFS_FVH_WAIT) ? MNT_WAIT : 0, altflush);
-	}
-#endif
 	priIDSector = (daddr64_t)((vcb->hfsPlusIOPosOffset / hfsmp->hfs_logical_block_size) +
 				  HFS_PRI_SECTOR(hfsmp->hfs_logical_block_size));
 
@@ -3955,8 +3731,8 @@ hfs_flushvolumeheader(struct hfsmount *hfsmp,
 		volumeHeader->lastMountedVersion = SWAP_BE32 (kHFSPlusMountVersion);
 	}
 	volumeHeader->createDate	= SWAP_BE32 (vcb->localCreateDate);  /* volume create date is in local time */
-	volumeHeader->modifyDate	= SWAP_BE32 (to_hfs_time(vcb->vcbLsMod));
-	volumeHeader->backupDate	= SWAP_BE32 (to_hfs_time(vcb->vcbVolBkUp));
+	volumeHeader->modifyDate	= SWAP_BE32 (to_hfs_time(vcb->vcbLsMod, hfs_extime));
+	volumeHeader->backupDate	= SWAP_BE32 (to_hfs_time(vcb->vcbVolBkUp, hfs_extime));
 	volumeHeader->fileCount		= SWAP_BE32 (vcb->vcbFilCnt);
 	volumeHeader->folderCount	= SWAP_BE32 (vcb->vcbDirCnt);
 	volumeHeader->totalBlocks	= SWAP_BE32 (vcb->totalBlocks);
@@ -4253,6 +4029,27 @@ hfs_vfs_getattr(struct mount *mp, struct vfs_attr *fsap, __unused vfs_context_t 
 {
 #define HFS_ATTR_FILE_VALIDMASK (ATTR_FILE_VALIDMASK & ~(ATTR_FILE_FILETYPE | ATTR_FILE_FORKCOUNT | ATTR_FILE_FORKLIST | ATTR_FILE_CLUMPSIZE))
 #define HFS_ATTR_CMN_VOL_VALIDMASK (ATTR_CMN_VALIDMASK & ~(ATTR_CMN_DATA_PROTECT_FLAGS))
+#define HFS_ATTR_VOL_VALIDMASK ATTR_VOL_FSTYPE			| \
+							   ATTR_VOL_SIGNATURE		| \
+							   ATTR_VOL_SIZE			| \
+							   ATTR_VOL_SPACEFREE		| \
+							   ATTR_VOL_SPACEAVAIL		| \
+							   ATTR_VOL_MINALLOCATION	| \
+							   ATTR_VOL_ALLOCATIONCLUMP	| \
+							   ATTR_VOL_IOBLOCKSIZE		| \
+							   ATTR_VOL_OBJCOUNT 		| \
+							   ATTR_VOL_FILECOUNT		| \
+							   ATTR_VOL_DIRCOUNT		| \
+							   ATTR_VOL_MAXOBJCOUNT		| \
+							   ATTR_VOL_MOUNTPOINT		| \
+							   ATTR_VOL_NAME			| \
+							   ATTR_VOL_MOUNTFLAGS		| \
+							   ATTR_VOL_MOUNTEDDEVICE	| \
+							   ATTR_VOL_ENCODINGSUSED	| \
+							   ATTR_VOL_CAPABILITIES	| \
+							   ATTR_VOL_UUID			| \
+							   ATTR_VOL_ATTRIBUTES
+
 
 	ExtendedVCB *vcb = VFSTOVCB(mp);
 	struct hfsmount *hfsmp = VFSTOHFS(mp);
@@ -4343,17 +4140,6 @@ hfs_vfs_getattr(struct mount *mp, struct vfs_attr *fsap, __unused vfs_context_t 
 #endif /* VOL_CAP_FMT_WRITE_GENERATION_COUNT */
 				VOL_CAP_FMT_PATH_FROM_ID;
 		}
-#if CONFIG_HFS_STD
-		else {
-			/* HFS standard */
-			cap->capabilities[VOL_CAPABILITIES_FORMAT] =
-				VOL_CAP_FMT_PERSISTENTOBJECTIDS |
-				VOL_CAP_FMT_CASE_PRESERVING |
-				VOL_CAP_FMT_FAST_STATFS |
-				VOL_CAP_FMT_HIDDEN_FILES |
-				VOL_CAP_FMT_PATH_FROM_ID;
-		}
-#endif
 
 		/*
 		 * The capabilities word in 'cap' tell you whether or not 
@@ -4370,6 +4156,9 @@ hfs_vfs_getattr(struct mount *mp, struct vfs_attr *fsap, __unused vfs_context_t 
 			VOL_CAP_INT_FLOCK |
 #if VOL_CAP_INT_RENAME_EXCL
 			VOL_CAP_INT_RENAME_EXCL |
+#endif
+#if VOL_CAP_INT_RENAME_SECLUDE
+			VOL_CAP_INT_RENAME_SECLUDE |
 #endif
 #if NAMEDSTREAMS
 			VOL_CAP_INT_EXTENDED_ATTR |
@@ -4419,7 +4208,6 @@ hfs_vfs_getattr(struct mount *mp, struct vfs_attr *fsap, __unused vfs_context_t 
 		 * Bits in the "valid" field tell you whether or not the on-disk
 		 * format supports feature X.
 		 */
-
 		cap->valid[VOL_CAPABILITIES_INTERFACES] =
 			VOL_CAP_INT_ATTRLIST |
 			VOL_CAP_INT_NFSEXPORT |
@@ -4433,7 +4221,9 @@ hfs_vfs_getattr(struct mount *mp, struct vfs_attr *fsap, __unused vfs_context_t 
 #if VOL_CAP_INT_RENAME_EXCL
 			VOL_CAP_INT_RENAME_EXCL |
 #endif
-
+#if VOL_CAP_INT_RENAME_SECLUDE
+			VOL_CAP_INT_RENAME_SECLUDE |
+#endif
 #if NAMEDSTREAMS
 			VOL_CAP_INT_EXTENDED_ATTR |
 			VOL_CAP_INT_NAMEDSTREAMS;
@@ -4457,7 +4247,7 @@ hfs_vfs_getattr(struct mount *mp, struct vfs_attr *fsap, __unused vfs_context_t 
         	attrp->validattr.commonattr |= ATTR_CMN_DATA_PROTECT_FLAGS;
 #endif // CONFIG_PROTECT
 
-        	attrp->validattr.volattr = ATTR_VOL_VALIDMASK & ~ATTR_VOL_INFO;
+        	attrp->validattr.volattr = HFS_ATTR_VOL_VALIDMASK;
         	attrp->validattr.dirattr = ATTR_DIR_VALIDMASK;
         	attrp->validattr.fileattr = HFS_ATTR_FILE_VALIDMASK;
         	attrp->validattr.forkattr = 0;
@@ -4467,7 +4257,7 @@ hfs_vfs_getattr(struct mount *mp, struct vfs_attr *fsap, __unused vfs_context_t 
 		attrp->nativeattr.commonattr |= ATTR_CMN_DATA_PROTECT_FLAGS;
 #endif // CONFIG_PROTECT
 		
-       	attrp->nativeattr.volattr = ATTR_VOL_VALIDMASK & ~ATTR_VOL_INFO;
+        	attrp->nativeattr.volattr = HFS_ATTR_VOL_VALIDMASK;
         	attrp->nativeattr.dirattr = ATTR_DIR_VALIDMASK;
         	attrp->nativeattr.fileattr = HFS_ATTR_FILE_VALIDMASK;
         	attrp->nativeattr.forkattr = 0;
@@ -4514,11 +4304,6 @@ hfs_vfs_getattr(struct mount *mp, struct vfs_attr *fsap, __unused vfs_context_t 
 				subtype |= HFS_SUBTYPE_CASESENSITIVE;
 			}
 		}
-#if CONFIG_HFS_STD
-		else {
-			subtype = HFS_SUBTYPE_STANDARDHFS;
-		} 
-#endif
 		fsap->f_fssubtype = subtype;
 		VFSATTR_SET_SUPPORTED(fsap, f_fssubtype);
 	}

@@ -363,7 +363,7 @@ int hfs_cnode_teardown (struct vnode *vp, vfs_context_t ctx, int reclaim)
 				struct cat_desc *desc_ptr = NULL;
 				lockflags = 0;
 
-				lookup_rsrc = hfs_mallocz(sizeof(*lookup_rsrc));
+				lookup_rsrc = hfs_malloc_type(struct cat_lookup_buffer);
 
 				if (cp->c_desc.cd_namelen == 0) {
 					/* Initialize the rsrc descriptor for lookup if necessary*/
@@ -388,7 +388,7 @@ int hfs_cnode_teardown (struct vnode *vp, vfs_context_t ctx, int reclaim)
 				hfs_systemfile_unlock (hfsmp, lockflags);
 				
 				if (error) {
-					hfs_free(lookup_rsrc, sizeof(*lookup_rsrc));
+					hfs_free_type(lookup_rsrc, struct cat_lookup_buffer);
 					goto out;
 				}
 
@@ -405,7 +405,7 @@ int hfs_cnode_teardown (struct vnode *vp, vfs_context_t ctx, int reclaim)
 				 */
 
 				error = hfs_release_storage (hfsmp, NULL, &lookup_rsrc->lookup_fork, cp->c_fileid);
-				hfs_free(lookup_rsrc, sizeof(*lookup_rsrc));
+				hfs_free_type(lookup_rsrc, struct cat_lookup_buffer);
 
 				if (error) {
 					goto out;
@@ -805,7 +805,7 @@ hfs_vnop_reclaim(struct vnop_reclaim_args *ap)
 	if (fp) {
 		/* Dump cached symlink data */
 		if (vnode_islnk(vp) && (fp->ff_symlinkptr != NULL)) {
-			hfs_free(fp->ff_symlinkptr, fp->ff_size);
+			hfs_free_data(fp->ff_symlinkptr, fp->ff_size);
 		}
 		rl_remove_all(&fp->ff_invalidranges);
 		hfs_zfree(fp, HFS_FILEFORK_ZONE);
@@ -835,10 +835,6 @@ hfs_vnop_reclaim(struct vnop_reclaim_args *ap)
 extern int (**hfs_vnodeop_p) (void *);
 #if FIFO
 extern int (**hfs_fifoop_p)  (void *);
-#endif
-
-#if CONFIG_HFS_STD
-extern int (**hfs_std_vnodeop_p) (void *);
 #endif
 
 /*
@@ -1303,10 +1299,6 @@ hfs_getnewvnode(
 #endif
 	if (vtype == VBLK || vtype == VCHR)
 		vfsp.vnfs_vops = hfs_specop_p;
-#if CONFIG_HFS_STD
-	else if (hfs_standard)
-		vfsp.vnfs_vops = hfs_std_vnodeop_p;
-#endif
 	else 
 		vfsp.vnfs_vops = hfs_vnodeop_p;
 
@@ -1393,6 +1385,9 @@ hfs_getnewvnode(
 		 */
 		if ((cp->c_vp == NULL) && (cp->c_rsrc_vp == NULL)) {
 			hfs_chash_abort(hfsmp, cp);
+			if ((flags & GNV_SKIPLOCK) == 0) {
+				hfs_unlock(cp);
+			}
 			hfs_reclaim_cnode(hfsmp, cp);
 		} 
 		else {
@@ -1940,12 +1935,6 @@ hfs_touchtimes(struct hfsmount *hfsmp, struct cnode* cp)
 		CLR(cp->c_flag, C_NEEDS_DATEADDED);
 		return;
 	}
-#if CONFIG_HFS_STD
-	else if (hfsmp->hfs_flags & HFS_STANDARD) {
-	/* HFS Standard doesn't support access times */
-		cp->c_touch_acctime = FALSE;
-	}
-#endif
 
 	ctx = vfs_context_current();
 	/*
@@ -1988,14 +1977,7 @@ hfs_touchtimes(struct hfsmount *hfsmp, struct cnode* cp)
 		if (cp->c_touch_modtime) {
 			cp->c_touch_modtime = FALSE;
 			time_t new_time = tv.tv_sec;
-#if CONFIG_HFS_STD
-			/*
-			 * HFS dates that WE set must be adjusted for DST
-			 */
-			if ((hfsmp->hfs_flags & HFS_STANDARD) && gTimeZone.tz_dsttime) {
-				new_time += 3600;
-			}
-#endif
+
 			if (cp->c_mtime != new_time) {
 				cp->c_mtime = new_time;
 				cp->c_flag |= C_MINOR_MOD;

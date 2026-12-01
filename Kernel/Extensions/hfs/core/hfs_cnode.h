@@ -200,11 +200,6 @@ struct cnode {
 #if CONFIG_PROTECT
 	struct cprotect *c_cpentry;	/* content protection data */
 #endif
-
-#if HFS_MALLOC_DEBUG
-	// N.B. — *must* always be last
-	uint64_t		magic;
-#endif
 };
 typedef struct cnode cnode_t;
 
@@ -352,8 +347,6 @@ int hfs_checkdeleted(struct cnode *cp);
 
 #define VNODE_IS_RSRC(vp)	((vp) == VTOC((vp))->c_rsrc_vp)
 
-int hfs_file_is_compressed(struct cnode *cp, int skiplock);
-
 #if HFS_COMPRESSION
 /*
  * VTOCMP(vp) returns a pointer to vp's decmpfs_cnode; this could be NULL
@@ -361,6 +354,7 @@ int hfs_file_is_compressed(struct cnode *cp, int skiplock);
  * yet been called on this file.
  */
 #define VTOCMP(vp) (VTOC((vp))->c_decmp)
+int hfs_file_is_compressed(struct cnode *cp, int skiplock);
 int hfs_uncompressed_size_of_compressed_file(struct hfsmount *hfsmp, struct vnode *vp, cnid_t fid, off_t *size, int skiplock);
 int hfs_hides_rsrc(vfs_context_t ctx, struct cnode *cp, int skiplock);
 int hfs_hides_xattr(vfs_context_t ctx, struct cnode *cp, const char *name, int skiplock);

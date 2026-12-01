@@ -249,7 +249,7 @@ hfs_count_overflow_extents(struct hfsmount *hfsmp, uint32_t fileID, uint32_t *nu
 	int i;
 
 	fcb = VTOF(hfsmp->hfs_extents_vp);
-	iterator = hfs_mallocz(sizeof(struct BTreeIterator));
+	iterator = hfs_malloc_type(struct BTreeIterator);
 	
 	extentKey = (HFSPlusExtentKey *) &iterator->key;	
 	extentKey->keyLength = kHFSPlusExtentKeyMaximumLength;
@@ -308,7 +308,7 @@ hfs_count_overflow_extents(struct hfsmount *hfsmp, uint32_t fileID, uint32_t *nu
 	}
 
 out:
-	hfs_free(iterator, sizeof(*iterator));
+	hfs_free_type(iterator, struct BTreeIterator);
 
 	if (error == 0) {
 		*num_extents = extent_count;
@@ -533,7 +533,7 @@ traverse_btree(struct hfsmount *hfsmp, uint32_t btree_fileID, int flags,
 			return EINVAL;
 	}
 
-	iterator = hfs_mallocz(sizeof(struct BTreeIterator));
+	iterator = hfs_malloc_type(struct BTreeIterator);
 
 	/* The key is initialized to zero because we are traversing entire btree */
 	key = (HFSPlusKey *)&iterator->key;
@@ -612,7 +612,7 @@ traverse_btree(struct hfsmount *hfsmp, uint32_t btree_fileID, int flags,
 	}
 
 	hfs_systemfile_unlock(hfsmp, ret_lockflags);
-	hfs_free(iterator, sizeof(*iterator));
+	hfs_free_type(iterator, struct BTreeIterator);
 	return MacToVFSError(error);
 }
 
@@ -753,10 +753,6 @@ static errno_t fsinfo_name_size_callback(__unused struct hfsmount *hfsmp,
 	if ((record->folder_record.recordType == kHFSPlusFolderThreadRecord) ||
 	    (record->folder_record.recordType == kHFSPlusFileThreadRecord)) {
 		length = record->thread_record.nodeName.length;
-		/* Make sure that the nodeName is bounded, otherwise return error */
-		if (length > kHFSPlusMaxFileNameChars) {
-			return EIO;
-		}
 		
 		// sanity check for a name length of zero, which isn't valid on disk.
 		if (length == 0)
@@ -764,6 +760,11 @@ static errno_t fsinfo_name_size_callback(__unused struct hfsmount *hfsmp,
 		
 		/* Round it down to nearest multiple of 5 to match our buckets granularity */
 		length = (length - 1)/ 5;
+
+		/* Use the last bucket for any file name which is larger */
+		if (length > (HFS_FSINFO_NAME_MAX_BUCKETS - 1))
+			length = HFS_FSINFO_NAME_MAX_BUCKETS - 1;
+
 		/* Account this value into our bucket */
 		fsinfo->bucket[length]++;
 	}

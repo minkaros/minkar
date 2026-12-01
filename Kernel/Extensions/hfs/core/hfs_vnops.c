@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2017 Apple Inc. All rights reserved.
+ * Copyright (c) 2000-2023 Apple Inc. All rights reserved.
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -447,14 +447,6 @@ hfs_hides_xattr(vfs_context_t ctx, struct cnode *cp, const char *name, int skipl
 	if (!hfs_file_is_compressed(cp, skiplock))
 		return 0;
 	return decmpfs_hides_xattr(ctx, cp->c_decmp, name);
-}
-#else
-int
-hfs_file_is_compressed(struct cnode *cp, int skiplock)
-{
-	(void)cp;
-	(void)skiplock;
-	return 0;
 }
 #endif /* HFS_COMPRESSION */
 
@@ -1369,9 +1361,9 @@ hfs_vnop_setattr(struct vnop_setattr_args *ap)
 	time_t orig_ctime;
 
 	orig_ctime = VTOC(vp)->c_ctime;
-	int decmpfs_reset_state = 0;
-
+	
 #if HFS_COMPRESSION
+	int decmpfs_reset_state = 0;
 	/*
 	 we call decmpfs_update_attributes even if the file is not compressed
 	 because we want to update the incoming flags if the xattrs are invalid
@@ -1380,13 +1372,6 @@ hfs_vnop_setattr(struct vnop_setattr_args *ap)
 	if (error)
 		return error;
 #endif
-	//
-	// if this is not a size-changing setattr and it is not just
-	// an atime update, then check for a snapshot.
-	//
-	if (!VATTR_IS_ACTIVE(vap, va_data_size) && !(vap->va_active == VNODE_ATTR_va_access_time)) {
-		nspace_snapshot_event(vp, orig_ctime, NAMESPACE_HANDLER_METADATA_MOD, NSPACE_REARM_NO_ARG);
-	}
 
 #if CONFIG_PROTECT
 	/*
@@ -1461,8 +1446,6 @@ hfs_vnop_setattr(struct vnop_setattr_args *ap)
 			}
 		}
 		
-		nspace_snapshot_event(vp, orig_ctime, vap->va_data_size == 0 ? NAMESPACE_HANDLER_TRUNCATE_OP|NAMESPACE_HANDLER_DELETE_OP : NAMESPACE_HANDLER_TRUNCATE_OP, NULL);
-
 		decmpfs_lock_compressed_data(dp, 1);
 		if (hfs_file_is_compressed(VTOC(vp), 1)) {
 			error = decmpfs_decompress_file(vp, dp, -1/*vap->va_data_size*/, 0, 1);
@@ -1552,16 +1535,36 @@ hfs_vnop_setattr(struct vnop_setattr_args *ap)
 	VATTR_SET_SUPPORTED(vap, va_modify_time);
 	VATTR_SET_SUPPORTED(vap, va_backup_time);
 	VATTR_SET_SUPPORTED(vap, va_change_time);
+	VATTR_SET_SUPPORTED(vap, va_addedtime);
+
 	if (VATTR_IS_ACTIVE(vap, va_create_time) ||
 	    VATTR_IS_ACTIVE(vap, va_access_time) ||
 	    VATTR_IS_ACTIVE(vap, va_modify_time) ||
-	    VATTR_IS_ACTIVE(vap, va_backup_time)) {
-		if (VATTR_IS_ACTIVE(vap, va_create_time))
+	    VATTR_IS_ACTIVE(vap, va_backup_time) ||
+		VATTR_IS_ACTIVE(vap, va_addedtime)) {
+
+		/*
+		 * In order to support expanded times, HFS behavior diverges based on whether or not
+		 * expanded timestamps are enabled on this volume.  If it is, HFS no longer supports
+		 * setting of cnode or inode timestamps to times BEFORE the beginning of the BSD epoch of
+		 * 1/1/1970.  These will be represented by *negative* values. In the event that
+		 * these timestamps are attempted to be set, we will eventually silently upgrade the times to
+		 * the beginning of the epoch.
+		 */
+
+		if (VATTR_IS_ACTIVE(vap, va_create_time)) {
 			cp->c_itime = vap->va_create_time.tv_sec;
+		}
+
+		if (VATTR_IS_ACTIVE(vap, va_backup_time)) {
+			cp->c_btime = vap->va_backup_time.tv_sec;
+		}
+
 		if (VATTR_IS_ACTIVE(vap, va_access_time)) {
 			cp->c_atime = vap->va_access_time.tv_sec;
 			cp->c_touch_acctime = FALSE;
 		}
+
 		if (VATTR_IS_ACTIVE(vap, va_modify_time)) {
 			cp->c_mtime = vap->va_modify_time.tv_sec;
 			cp->c_touch_modtime = FALSE;
@@ -1582,13 +1585,10 @@ hfs_vnop_setattr(struct vnop_setattr_args *ap)
 				cp->c_itime = cp->c_mtime;
 			}
 		}
-		if (VATTR_IS_ACTIVE(vap, va_backup_time))
-			cp->c_btime = vap->va_backup_time.tv_sec;
 		cp->c_flag |= C_MINOR_MOD;
 	}
 
 	// Set the date added time
-	VATTR_SET_SUPPORTED(vap, va_addedtime);
 	if (VATTR_IS_ACTIVE(vap, va_addedtime)) {
 		hfs_write_dateadded(&cp->c_attr, vap->va_addedtime.tv_sec);
 		cp->c_flag &= ~C_NEEDS_DATEADDED;
@@ -1953,7 +1953,7 @@ int hfs_exchangedata_getxattr (struct vnode *vp, uint32_t name_selector,  void *
 
 	//allocate 4k memory to hold the EA.  We don't use this for "large" EAs, and the default
 	//EA B-tree size should produce inline attributes of size < 4K
-	xattr_rawdata = hfs_malloc (MAX_EXCHANGE_EA_SIZE);	
+	xattr_rawdata = hfs_malloc_data(MAX_EXCHANGE_EA_SIZE);
 	if (!xattr_rawdata) {
 		return ENOMEM;
 	}	
@@ -1961,7 +1961,7 @@ int hfs_exchangedata_getxattr (struct vnode *vp, uint32_t name_selector,  void *
 	//now create the UIO
 	uio = uio_create (1, 0, UIO_SYSSPACE, UIO_READ);
 	if (!uio) {
-		hfs_free (xattr_rawdata, memsize);
+		hfs_free_data(xattr_rawdata, memsize);
 		return ENOMEM;
 	}
 	uio_addiov(uio, CAST_USER_ADDR_T(xattr_rawdata), memsize);
@@ -1983,7 +1983,7 @@ int hfs_exchangedata_getxattr (struct vnode *vp, uint32_t name_selector,  void *
 		 * was the EA not found? == ENOATTR
 		 */
 		uio_free(uio);
-		hfs_free (xattr_rawdata, memsize);
+		hfs_free_data(xattr_rawdata, memsize);
 		return error;
 	}
 
@@ -1991,9 +1991,9 @@ int hfs_exchangedata_getxattr (struct vnode *vp, uint32_t name_selector,  void *
 	uio_free(uio);
 
 	//upon success, a_size/attrsize now contains the actua/exported EA size
-	extracted_xattr = hfs_malloc (attrsize);
+	extracted_xattr = hfs_malloc_data(attrsize);
 	memcpy (extracted_xattr, xattr_rawdata, attrsize);
-	hfs_free (xattr_rawdata, memsize);
+	hfs_free_data(xattr_rawdata, memsize);
 
 	*xattr_size = attrsize;
 	*buffer = extracted_xattr;
@@ -2030,7 +2030,7 @@ int hfs_exchangedata_setxattr (struct hfsmount *hfsmp, uint32_t fileid,
 
 
 	/* Sanity check arguments */
-	if (name_selector > MAX_NUM_XATTR_NAMES) {
+	if (name_selector > MAX_NUM_XATTR_NAMES - 1) {
 		return EINVAL;
 	}
 
@@ -2167,10 +2167,7 @@ hfs_vnop_exchange(struct vnop_exchange_args *ap)
 	 * Normally, we want to notify the user handlers about the event,
 	 * except if it's a handler driving the event.
 	 */
-	if ((ap->a_options & FSOPT_EXCHANGE_DATA_ONLY) == 0) {
-		nspace_snapshot_event(from_vp, orig_from_ctime, NAMESPACE_HANDLER_WRITE_OP, NULL);
-		nspace_snapshot_event(to_vp, orig_to_ctime, NAMESPACE_HANDLER_WRITE_OP, NULL);
-	} else {
+	if (ap->a_options & FSOPT_EXCHANGE_DATA_ONLY) {
 		/*
 		 * This is currently used by mtmd so we should tidy up the
 		 * file now because the data won't be used again in the
@@ -2656,12 +2653,12 @@ exit:
 
 	/* Free the memory used by the EAs */
 	if (from_xattr) {
-		hfs_free (from_xattr, from_attrsize);
+		hfs_free_data(from_xattr, from_attrsize);
 		from_xattr = NULL;
 	}
 
 	if (to_xattr) {
-		hfs_free (to_xattr, to_attrsize);
+		hfs_free_data(to_xattr, to_attrsize);
 		to_xattr = NULL;
 	}
 
@@ -2698,7 +2695,8 @@ static int hfs_move_compressed(cnode_t *from_cp, cnode_t *to_cp)
 	 */
 
 	size_t size;
-	data = hfs_malloc(size = MAX_DECMPFS_XATTR_SIZE);
+	size = MAX_DECMPFS_XATTR_SIZE;
+	data = hfs_malloc_data(size);
 
 	ret = hfs_xattr_read(from_cp->c_vp, DECMPFS_XATTR_NAME, data, &size);
 	if (ret)
@@ -2712,7 +2710,7 @@ static int hfs_move_compressed(cnode_t *from_cp, cnode_t *to_cp)
 	SET(to_cp->c_flag, C_MODIFIED);
 
 exit:
-	hfs_free(data, MAX_DECMPFS_XATTR_SIZE);
+	hfs_free_data(data, MAX_DECMPFS_XATTR_SIZE);
 
 	return ret;
 }
@@ -2729,17 +2727,12 @@ hfs_vnop_mmap(struct vnop_mmap_args *ap)
 		/* allow pageins of the resource fork */
 	} else {
 		int compressed = hfs_file_is_compressed(cp, 1); /* 1 == don't take the cnode lock */
-		time_t orig_ctime = cp->c_ctime;
-		
+
 		if (!compressed && (cp->c_bsdflags & UF_COMPRESSED)) {
 			error = check_for_dataless_file(vp, NAMESPACE_HANDLER_READ_OP);
 			if (error != 0) {
 				return error;
 			}
-		}
-
-		if (ap->a_fflags & PROT_WRITE) {
-			nspace_snapshot_event(vp, orig_ctime, NAMESPACE_HANDLER_WRITE_OP, NULL);
 		}
 	}
 
@@ -3391,7 +3384,6 @@ hfs_vnop_rmdir(struct vnop_rmdir_args *ap)
 		return (EINVAL);
 	}
 
-	nspace_snapshot_event(vp, orig_ctime, NAMESPACE_HANDLER_DELETE_OP, NULL);
 	cp = VTOC(vp);
 
 	if ((error = hfs_lockpair(dcp, cp, HFS_EXCLUSIVE_LOCK))) {
@@ -3683,21 +3675,10 @@ hfs_vnop_remove(struct vnop_remove_args *ap)
 	int error=0, recycle_rsrc=0;
 	int recycle_vnode = 0;
 	uint32_t rsrc_vid = 0;
-	time_t orig_ctime;
 
 	if (dvp == vp) {
 		return (EINVAL);
 	}
-
-	orig_ctime = VTOC(vp)->c_ctime;
-	if (!vnode_isnamedstream(vp) && ((ap->a_flags & VNODE_REMOVE_SKIP_NAMESPACE_EVENT) == 0)) {
-		error = nspace_snapshot_event(vp, orig_ctime, NAMESPACE_HANDLER_DELETE_OP, NULL);
-		if (error) {
-			// XXXdbg - decide on a policy for handling namespace handler failures!
-			// for now we just let them proceed.
-		}		
-	}
-	error = 0;
 
 	cp = VTOC(vp);
 
@@ -4321,7 +4302,7 @@ hfs_removefile(struct vnode *dvp, struct vnode *vp, struct componentname *cnp,
 #endif
 
 		if (vnode_islnk(vp) && cp->c_datafork->ff_symlinkptr) {
-			hfs_free(cp->c_datafork->ff_symlinkptr, cp->c_datafork->ff_size);
+			hfs_free_data(cp->c_datafork->ff_symlinkptr, cp->c_datafork->ff_size);
 			cp->c_datafork->ff_symlinkptr = NULL;
 		}
 
@@ -4618,13 +4599,6 @@ hfs_vnop_renamex(struct vnop_renamex_args *ap)
 		 */
 		if (VTOC(fvp)->c_bsdflags & UF_TRACKED) {
 			is_tracked = 1;
-		}
-		nspace_snapshot_event(fvp, orig_from_ctime, NAMESPACE_HANDLER_RENAME_OP, NULL);
-	}
-
-	if (tvp && VTOC(tvp)) {
-		if (emit_delete) {
-			nspace_snapshot_event(tvp, orig_to_ctime, NAMESPACE_HANDLER_DELETE_OP, NULL);
 		}
 	}
 
@@ -5432,7 +5406,7 @@ skip_rm:
 		int len;
 
 		/* Create a new temporary buffer that's going to hold the new name */
-		rsrc_path = hfs_malloc(MAXPATHLEN);
+		rsrc_path = hfs_malloc_data(MAXPATHLEN);
 		len = snprintf (rsrc_path, MAXPATHLEN, "%s%s", tcnp->cn_nameptr, _PATH_RSRCFORKSPEC);
 		len = MIN(len, MAXPATHLEN);
 
@@ -5446,7 +5420,7 @@ skip_rm:
 		vnode_update_identity (fcp->c_rsrc_vp, fvp, rsrc_path, len, 0, (VNODE_UPDATE_NAME | VNODE_UPDATE_CACHE));
 		
 		/* Free the memory associated with the resource fork's name */
-		hfs_free(rsrc_path, MAXPATHLEN);
+		hfs_free_data(rsrc_path, MAXPATHLEN);
 	}
 out:
 	if (got_cookie) {
@@ -5538,17 +5512,13 @@ hfs_vnop_symlink(struct vnop_symlink_args *ap)
 	struct filefork *fp;
 	struct buf *bp = NULL;
 	char *datap;
-	int started_tr = 0;
+	int started_tr = 0, locked_cp = 0;
 	u_int32_t len;
 	int error;
 
 	/* HFS standard disks don't support symbolic links */
 	if (VTOVCB(dvp)->vcbSigWord != kHFSPlusSigWord)
 		return (ENOTSUP);
-
-	/* Check for empty target name */
-	if (ap->a_target[0] == 0)
-		return (EINVAL);
 
 	hfsmp = VTOHFS(dvp);
 	
@@ -5570,12 +5540,16 @@ hfs_vnop_symlink(struct vnop_symlink_args *ap)
 	if ((error = hfs_lock(VTOC(vp), HFS_EXCLUSIVE_LOCK, HFS_LOCK_DEFAULT))) {
 		goto out;
 	}
+	locked_cp = 1;
 	cp = VTOC(vp);
 	fp = VTOF(vp);
 
 	if (cp->c_flag & (C_NOEXISTS | C_DELETED)) {
 	    goto out;
 	}
+
+	if (!len)
+		goto out;
 
 #if QUOTA
 	(void)hfs_getinoquota(cp);
@@ -5610,11 +5584,12 @@ hfs_vnop_symlink(struct vnop_symlink_args *ap)
 
 		if (hfs_start_transaction(hfsmp) != 0) {
 			started_tr = 0;
-			hfs_unlock_truncate(cp, HFS_LOCK_DEFAULT);
-			goto out;
+		} else {
+			(void) hfs_removefile(dvp, vp, ap->a_cnp, 0, 0, 0, NULL, 0);
 		}
-		
-		(void) hfs_removefile(dvp, vp, ap->a_cnp, 0, 0, 0, NULL, 0);
+
+		hfs_unlock(cp);
+		locked_cp = 0;
 		hfs_unlock_truncate(cp, HFS_LOCK_DEFAULT);
 		goto out;	
 	}
@@ -5637,7 +5612,7 @@ hfs_vnop_symlink(struct vnop_symlink_args *ap)
 out:
 	if (started_tr)
 	    hfs_end_transaction(hfsmp);
-	if ((cp != NULL) && (vp != NULL)) {
+	if (locked_cp != 0) {
 		hfs_unlock(cp);
 	}
 	if (error) {
@@ -5739,7 +5714,7 @@ hfs_vnop_readdir(struct vnop_readdir_args *ap)
 
 	if (VTOC(vp)->c_bsdflags & UF_COMPRESSED) {
 		int compressed = hfs_file_is_compressed(VTOC(vp), 0);  /* 0 == take the cnode lock */
-		if (!compressed) {
+		if (VTOCMP(vp) != NULL && !compressed) {
 			error = check_for_dataless_file(vp, NAMESPACE_HANDLER_READ_OP);
 			if (error) {
 				return error;
@@ -6071,8 +6046,19 @@ hfs_vnop_readlink(struct vnop_readlink_args *ap)
 	fp = VTOF(vp);
    
 	/* Zero length sym links are not allowed */
-	if (fp->ff_size == 0 || fp->ff_size > MAXPATHLEN) {
+	if (fp->ff_size > MAXPATHLEN) {
 		error = EINVAL;
+		goto exit;
+	}
+
+	/*
+	 * If this is an empty symlink, we are done. The call to uiomove() is
+	 * just for debug and diagnostics.
+	 */
+	if (fp->ff_size == 0) {
+		static uint8_t empty_str[] = {'\0'};
+
+		error = uiomove((caddr_t)empty_str, 0, ap->a_uio);
 		goto exit;
 	}
     
@@ -6080,7 +6066,7 @@ hfs_vnop_readlink(struct vnop_readlink_args *ap)
 	if (fp->ff_symlinkptr == NULL) {
 		struct buf *bp = NULL;
 
-		fp->ff_symlinkptr = hfs_malloc(fp->ff_size);
+		fp->ff_symlinkptr = hfs_malloc_data(fp->ff_size);
 		error = (int)buf_meta_bread(vp, (daddr64_t)0,
 		                            roundup((int)fp->ff_size, VTOHFS(vp)->hfs_physical_block_size),
 		                            vfs_context_ucred(ap->a_context), &bp);
@@ -6088,7 +6074,7 @@ hfs_vnop_readlink(struct vnop_readlink_args *ap)
 			if (bp)
 				buf_brelse(bp);
 			if (fp->ff_symlinkptr) {
-				hfs_free(fp->ff_symlinkptr, fp->ff_size);
+				hfs_free_data(fp->ff_symlinkptr, fp->ff_size);
 				fp->ff_symlinkptr = NULL;
 			}
 			goto exit;
@@ -6132,31 +6118,12 @@ exit:
 int
 hfs_vnop_pathconf(struct vnop_pathconf_args *ap)
 {
-
-#if CONFIG_HFS_STD
-	int std_hfs = (VTOHFS(ap->a_vp)->hfs_flags & HFS_STANDARD);
-#endif
-
 	switch (ap->a_name) {
 	case _PC_LINK_MAX:
-#if CONFIG_HFS_STD
-		if (std_hfs) {
-			*ap->a_retval = 1;
-		} else
-#endif
-		{
-			*ap->a_retval = HFS_LINK_MAX;
-		}
+		*ap->a_retval = HFS_LINK_MAX;
 		break;
 	case _PC_NAME_MAX:
-#if CONFIG_HFS_STD
-		if (std_hfs) {
-			*ap->a_retval = kHFSMaxFileNameChars;  /* 31 */
-		} else
-#endif
-		{
-			*ap->a_retval = kHFSPlusMaxFileNameChars;  /* 255 */
-		}
+		*ap->a_retval = kHFSPlusMaxFileNameChars;  /* 255 */
 		break;
 	case _PC_PATH_MAX:
 		*ap->a_retval = PATH_MAX;  /* 1024 */
@@ -6171,14 +6138,7 @@ hfs_vnop_pathconf(struct vnop_pathconf_args *ap)
 		*ap->a_retval = 200112;		/* _POSIX_NO_TRUNC */
 		break;
 	case _PC_NAME_CHARS_MAX:
-#if CONFIG_HFS_STD
-		if (std_hfs) {
-			*ap->a_retval = kHFSMaxFileNameChars; /* 31 */
-		} else
-#endif
-		{
-			*ap->a_retval = kHFSPlusMaxFileNameChars; /* 255 */
-		}
+		*ap->a_retval = kHFSPlusMaxFileNameChars; /* 255 */
 		break;
 	case _PC_CASE_SENSITIVE:
 		if (VTOHFS(ap->a_vp)->hfs_flags & HFS_CASE_SENSITIVE)
@@ -6191,14 +6151,7 @@ hfs_vnop_pathconf(struct vnop_pathconf_args *ap)
 		break;
 	case _PC_FILESIZEBITS:
 		/* number of bits to store max file size */
-#if CONFIG_HFS_STD
-		if (std_hfs) {
-			*ap->a_retval = 32;
-		} else
-#endif
-		{
-			*ap->a_retval = 64;	
-		}
+		*ap->a_retval = 64;
 		break;
 	case _PC_XATTR_SIZE_BITS:
 		/* Number of bits to store maximum extended attribute size */
@@ -6510,17 +6463,15 @@ hfs_makenode(struct vnode *dvp, struct vnode **vpp, struct componentname *cnp,
 	if (VATTR_IS_ACTIVE(vap, va_rdev)) {
 		attr.ca_rdev = vap->va_rdev;
 	}
+
+	/* Initialize timestamps: create time, modtime, access time */
 	if (VATTR_IS_ACTIVE(vap, va_create_time)) {
 		VATTR_SET_SUPPORTED(vap, va_create_time);
 		attr.ca_itime = vap->va_create_time.tv_sec;
 	} else {
 		attr.ca_itime = tv.tv_sec;
 	}
-#if CONFIG_HFS_STD
-	if ((hfsmp->hfs_flags & HFS_STANDARD) && gTimeZone.tz_dsttime) {
-		attr.ca_itime += 3600;	/* Same as what hfs_update does */
-	}
-#endif
+
 	attr.ca_atime = attr.ca_ctime = attr.ca_mtime = attr.ca_itime;
 	attr.ca_atimeondisk = attr.ca_atime;
 	if (VATTR_IS_ACTIVE(vap, va_flags)) {
@@ -6532,16 +6483,16 @@ hfs_makenode(struct vnode *dvp, struct vnode **vpp, struct componentname *cnp,
 	 * HFS+ only: all files get ThreadExists
 	 * HFSX only: dirs get HasFolderCount
 	 */
-#if CONFIG_HFS_STD
-	if (!(hfsmp->hfs_flags & HFS_STANDARD))
-#endif
-	{
-		if (vnodetype == VDIR) {
-			if (hfsmp->hfs_flags & HFS_FOLDERCOUNT)
-				attr.ca_recflags = kHFSHasFolderCountMask;
-		} else {
-			attr.ca_recflags = kHFSThreadExistsMask;
-		}
+	if (vnodetype == VDIR) {
+		if (hfsmp->hfs_flags & HFS_FOLDERCOUNT)
+			attr.ca_recflags = kHFSHasFolderCountMask;
+	} else {
+		attr.ca_recflags = kHFSThreadExistsMask;
+	}
+
+	/* If expanded times are in use, set catalog flag */
+	if (hfsmp->hfs_flags & HFS_EXPANDED_TIMES) {
+		attr.ca_recflags |= kHFSCatExpandedTimesMask;
 	}
 
 #if CONFIG_PROTECT	
@@ -7156,25 +7107,7 @@ restart:
 		 */
 
 		/* Get resource fork data */
-#if CONFIG_HFS_STD
-		if (ISSET(hfsmp->hfs_flags, HFS_STANDARD)) {
-			/*
-			 * HFS standard only:
-			 *
-			 * Get the resource fork for this item with a cat_lookup call, but do not
-			 * force a case lookup since HFS standard is case-insensitive only. We
-			 * don't want the descriptor; just the fork data here. If we tried to
-			 * do a ID lookup (via thread record -> catalog record), then we might fail
-			 * prematurely since, as noted above, thread records were not strictly required
-			 * on files in HFS.
-			 */
-			error = cat_lookup (hfsmp, descptr, 1, 0, (struct cat_desc*)NULL,
-								(struct cat_attr*)NULL, &rsrcfork, NULL);
-		} else
-#endif
-		{
-			error = cat_idlookup (hfsmp, cp->c_fileid, 0, 1, NULL, NULL, &rsrcfork);
-		}
+		error = cat_idlookup (hfsmp, cp->c_fileid, 0, 1, NULL, NULL, &rsrcfork);
 
 		hfs_systemfile_unlock(hfsmp, lockflags);
 		if (error) {
@@ -7187,7 +7120,7 @@ restart:
 		 */
 		cn.cn_pnbuf = NULL;
 		if (descptr->cd_nameptr) {
-			void *buf = hfs_malloc(MAXPATHLEN);
+			void *buf = hfs_malloc_data(MAXPATHLEN);
 
 			cn = (struct componentname){
 				.cn_nameiop = LOOKUP,
@@ -7202,7 +7135,7 @@ restart:
 
 			// Should never happen because cn.cn_nameptr won't ever be long...
 			if (cn.cn_namelen >= MAXPATHLEN) {
-				hfs_free(buf, MAXPATHLEN);
+				hfs_free_data(buf, MAXPATHLEN);
 				/* Drop our 'empty' vnode ! */
 				vnode_put (empty_rvp);
 				return ENAMETOOLONG;
@@ -7225,7 +7158,7 @@ restart:
 			
 		if (dvp)
 			vnode_put(dvp);
-		hfs_free(cn.cn_pnbuf, MAXPATHLEN);
+		hfs_free_data(cn.cn_pnbuf, MAXPATHLEN);
 		if (error)
 			return (error);
 	}  /* End 'else' for rsrc fork not existing */
@@ -7419,77 +7352,6 @@ hfs_vnop_fsync(struct vnop_fsync_args *ap)
 int (**hfs_vnodeop_p)(void *);
 
 #define VOPFUNC int (*)(void *)
-
-
-#if CONFIG_HFS_STD
-int (**hfs_std_vnodeop_p) (void *);
-static int hfs_readonly_op (__unused void* ap) { return (EROFS); }
-
-/* 
- * In 10.6 and forward, HFS Standard is read-only and deprecated.  The vnop table below
- * is for use with HFS standard to block out operations that would modify the file system
- */
-
-const struct vnodeopv_entry_desc hfs_standard_vnodeop_entries[] = {
-    { &vnop_default_desc, (VOPFUNC)vn_default_error },
-    { &vnop_lookup_desc, (VOPFUNC)hfs_vnop_lookup },		/* lookup */
-    { &vnop_create_desc, (VOPFUNC)hfs_readonly_op },		/* create (READONLY) */
-    { &vnop_mknod_desc, (VOPFUNC)hfs_readonly_op },             /* mknod (READONLY) */
-    { &vnop_open_desc, (VOPFUNC)hfs_vnop_open },			/* open */
-    { &vnop_close_desc, (VOPFUNC)hfs_vnop_close },		/* close */
-    { &vnop_getattr_desc, (VOPFUNC)hfs_vnop_getattr },		/* getattr */
-    { &vnop_setattr_desc, (VOPFUNC)hfs_readonly_op },		/* setattr */
-    { &vnop_read_desc, (VOPFUNC)hfs_vnop_read },			/* read */
-    { &vnop_write_desc, (VOPFUNC)hfs_readonly_op },		/* write (READONLY) */
-    { &vnop_ioctl_desc, (VOPFUNC)hfs_vnop_ioctl },		/* ioctl */
-    { &vnop_select_desc, (VOPFUNC)hfs_vnop_select },		/* select */
-    { &vnop_revoke_desc, (VOPFUNC)nop_revoke },			/* revoke */
-    { &vnop_exchange_desc, (VOPFUNC)hfs_readonly_op },		/* exchange  (READONLY)*/
-    { &vnop_mmap_desc, (VOPFUNC)err_mmap },			/* mmap */
-    { &vnop_fsync_desc, (VOPFUNC)hfs_readonly_op},		/* fsync (READONLY) */
-    { &vnop_remove_desc, (VOPFUNC)hfs_readonly_op },		/* remove (READONLY) */
-    { &vnop_link_desc, (VOPFUNC)hfs_readonly_op },			/* link ( READONLLY) */
-    { &vnop_rename_desc, (VOPFUNC)hfs_readonly_op },		/* rename (READONLY)*/
-    { &vnop_mkdir_desc, (VOPFUNC)hfs_readonly_op },             /* mkdir (READONLY) */
-    { &vnop_rmdir_desc, (VOPFUNC)hfs_readonly_op },		/* rmdir (READONLY) */
-    { &vnop_symlink_desc, (VOPFUNC)hfs_readonly_op },         /* symlink (READONLY) */
-    { &vnop_readdir_desc, (VOPFUNC)hfs_vnop_readdir },		/* readdir */
-    { &vnop_readdirattr_desc, (VOPFUNC)hfs_vnop_readdirattr },	/* readdirattr */
-    { &vnop_readlink_desc, (VOPFUNC)hfs_vnop_readlink },		/* readlink */
-    { &vnop_inactive_desc, (VOPFUNC)hfs_vnop_inactive },		/* inactive */
-    { &vnop_reclaim_desc, (VOPFUNC)hfs_vnop_reclaim },		/* reclaim */
-    { &vnop_strategy_desc, (VOPFUNC)hfs_vnop_strategy },		/* strategy */
-    { &vnop_pathconf_desc, (VOPFUNC)hfs_vnop_pathconf },		/* pathconf */
-    { &vnop_advlock_desc, (VOPFUNC)err_advlock },		/* advlock */
-    { &vnop_allocate_desc, (VOPFUNC)hfs_readonly_op },		/* allocate (READONLY) */
-#if CONFIG_SEARCHFS
-    { &vnop_searchfs_desc, (VOPFUNC)hfs_vnop_search },		/* search fs */
-#else
-    { &vnop_searchfs_desc, (VOPFUNC)err_searchfs },		/* search fs */
-#endif
-    { &vnop_bwrite_desc, (VOPFUNC)hfs_readonly_op },		/* bwrite (READONLY) */
-    { &vnop_pagein_desc, (VOPFUNC)hfs_vnop_pagein },		/* pagein */
-    { &vnop_pageout_desc,(VOPFUNC) hfs_readonly_op },		/* pageout (READONLY)  */
-    { &vnop_copyfile_desc, (VOPFUNC)hfs_readonly_op },		/* copyfile (READONLY)*/
-    { &vnop_blktooff_desc, (VOPFUNC)hfs_vnop_blktooff },		/* blktooff */
-    { &vnop_offtoblk_desc, (VOPFUNC)hfs_vnop_offtoblk },		/* offtoblk */
-    { &vnop_blockmap_desc, (VOPFUNC)hfs_vnop_blockmap },			/* blockmap */
-    { &vnop_getxattr_desc, (VOPFUNC)hfs_vnop_getxattr},
-    { &vnop_setxattr_desc, (VOPFUNC)hfs_readonly_op},         /* set xattr (READONLY) */
-    { &vnop_removexattr_desc, (VOPFUNC)hfs_readonly_op},      /* remove xattr (READONLY) */
-    { &vnop_listxattr_desc, (VOPFUNC)hfs_vnop_listxattr},
-#if NAMEDSTREAMS
-    { &vnop_getnamedstream_desc, (VOPFUNC)hfs_vnop_getnamedstream },
-    { &vnop_makenamedstream_desc, (VOPFUNC)hfs_readonly_op }, 
-    { &vnop_removenamedstream_desc, (VOPFUNC)hfs_readonly_op },
-#endif
-    { &vnop_getattrlistbulk_desc, (VOPFUNC)hfs_vnop_getattrlistbulk },	/* getattrlistbulk */
-    { NULL, (VOPFUNC)NULL }
-};
-
-const struct vnodeopv_desc hfs_std_vnodeop_opv_desc =
-{ &hfs_std_vnodeop_p, hfs_standard_vnodeop_entries };
-#endif
 
 /* VNOP table for HFS+ */
 const struct vnodeopv_entry_desc hfs_vnodeop_entries[] = {

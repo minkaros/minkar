@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 1999-2015 Apple Inc. All rights reserved.
+ * Copyright (c) 1999-2023 Apple Inc. All rights reserved.
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -484,8 +484,6 @@ hfs_vnop_link(struct vnop_link_args *ap)
 		}
 		return (ENOSPC);
 	}
-
-	nspace_snapshot_event(vp, VTOC(vp)->c_ctime, NAMESPACE_HANDLER_LINK_CREATE, NULL);
 
 	/* Lock the cnodes. */
 	if (fdvp) {
@@ -1013,6 +1011,11 @@ hfs_privatedir_init(struct hfsmount * hfsmp, enum privdirtype type)
 	priv_attrp->ca_itime = hfsmp->hfs_itime;
 	priv_attrp->ca_recflags = kHFSHasFolderCountMask;
 	
+	/* init expanded times if the volume supports it */
+	if (hfsmp->hfs_flags & HFS_EXPANDED_TIMES) {
+		priv_attrp->ca_recflags |= kHFSCatExpandedTimesMask;
+	}
+
 	fndrinfo = (struct FndrDirInfo *)&priv_attrp->ca_finderinfo;
 	fndrinfo->frLocation.v = SWAP_BE16(16384);
 	fndrinfo->frLocation.h = SWAP_BE16(16384);
@@ -1156,7 +1159,7 @@ hfs_savelinkorigin(cnode_t *cp, cnid_t parentcnid)
 			origin = TAILQ_LAST(&cp->c_originlist, hfs_originhead);
 			TAILQ_REMOVE(&cp->c_originlist, origin, lo_link);
 		} else {
-			origin = hfs_malloc(sizeof(linkorigin_t));
+			origin = hfs_malloc_type(linkorigin_t);
 		}
 		origin->lo_thread = thread;
 	}
@@ -1176,7 +1179,7 @@ hfs_relorigins(struct cnode *cp)
 	linkorigin_t *origin, *prev;
 
 	TAILQ_FOREACH_SAFE(origin, &cp->c_originlist, lo_link, prev) {
-		hfs_free(origin, sizeof(*origin));
+		hfs_free_type(origin, linkorigin_t);
 	}
 	TAILQ_INIT(&cp->c_originlist);
 }
@@ -1195,7 +1198,7 @@ hfs_relorigin(struct cnode *cp, cnid_t parentcnid)
 	TAILQ_FOREACH_SAFE(origin, &cp->c_originlist, lo_link, prev) {
 		if (origin->lo_thread == thread) {
 			TAILQ_REMOVE(&cp->c_originlist, origin, lo_link);
-			hfs_free(origin, sizeof(*origin));
+			hfs_free_type(origin, linkorigin_t);
 			break;
 		} else if (origin->lo_parentcnid == parentcnid) {
 			/*
@@ -1305,7 +1308,7 @@ setfirstlink(struct hfsmount * hfsmp, cnid_t fileid, cnid_t firstlink)
 	if (hfsmp->hfs_attribute_cp == NULL) {
 		return (EPERM);
 	}
-	iterator = hfs_mallocz(sizeof(*iterator));
+	iterator = hfs_malloc_type(BTreeIterator);
 
 	result = hfs_buildattrkey(fileid, FIRST_LINK_XATTR_NAME, (HFSPlusAttrKey *)&iterator->key);
 	if (result) {
@@ -1342,7 +1345,7 @@ setfirstlink(struct hfsmount * hfsmp, cnid_t fileid, cnid_t firstlink)
 	}
 	(void) BTFlushPath(btfile);
 out:
-	hfs_free(iterator, sizeof(*iterator));
+	hfs_free_type(iterator, BTreeIterator);
 
 	return MacToVFSError(result);
 }
@@ -1366,7 +1369,7 @@ getfirstlink(struct hfsmount * hfsmp, cnid_t fileid, cnid_t *firstlink)
 	if (hfsmp->hfs_attribute_cp == NULL) {
 		return (EPERM);
 	}
-	iterator = hfs_mallocz(sizeof(*iterator));
+	iterator = hfs_malloc_type(BTreeIterator);
 
 	result = hfs_buildattrkey(fileid, FIRST_LINK_XATTR_NAME, (HFSPlusAttrKey *)&iterator->key);
 	if (result)
@@ -1391,7 +1394,7 @@ getfirstlink(struct hfsmount * hfsmp, cnid_t fileid, cnid_t *firstlink)
 	}
 	*firstlink = strtoul((char*)&dataptr->attrData[0], NULL, 10);
 out:
-	hfs_free(iterator, sizeof(*iterator));
+	hfs_free_type(iterator, BTreeIterator);
 
 	return MacToVFSError(result);
 }

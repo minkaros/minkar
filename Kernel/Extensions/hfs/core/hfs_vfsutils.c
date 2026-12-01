@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2015 Apple Inc. All rights reserved.
+ * Copyright (c) 2000-2023 Apple Inc. All rights reserved.
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -102,224 +102,6 @@ unsigned char hfs_vbmname[] = "Volume Bitmap";
 unsigned char hfs_attrname[] = "Attribute B-tree";
 unsigned char hfs_startupname[] = "Startup File";
 
-#if CONFIG_HFS_STD
-OSErr hfs_MountHFSVolume(struct hfsmount *hfsmp, HFSMasterDirectoryBlock *mdb,
-		__unused struct proc *p)
-{
-	ExtendedVCB *vcb = HFSTOVCB(hfsmp);
-	int error;
-	ByteCount utf8chars;
-	struct cat_desc cndesc;
-	struct cat_attr cnattr;
-	struct cat_fork fork;
-	int newvnode_flags = 0;
-
-	/* Block size must be a multiple of 512 */
-	if (SWAP_BE32(mdb->drAlBlkSiz) == 0 ||
-	    (SWAP_BE32(mdb->drAlBlkSiz) & 0x01FF) != 0)
-		return (EINVAL);
-
-	/* don't mount a writeable volume if its dirty, it must be cleaned by fsck_hfs */
-	if (((hfsmp->hfs_flags & HFS_READ_ONLY) == 0) &&
-	    ((SWAP_BE16(mdb->drAtrb) & kHFSVolumeUnmountedMask) == 0)) {
-		return (EINVAL);
-	}
-	hfsmp->hfs_flags |= HFS_STANDARD;
-	/*
-	 * The MDB seems OK: transfer info from it into VCB
-	 * Note - the VCB starts out clear (all zeros)
-	 *
-	 */
-	vcb->vcbSigWord		= SWAP_BE16 (mdb->drSigWord);
-	vcb->hfs_itime		= to_bsd_time(LocalToUTC(SWAP_BE32(mdb->drCrDate)));
-	vcb->localCreateDate	= SWAP_BE32 (mdb->drCrDate);
-	vcb->vcbLsMod		= to_bsd_time(LocalToUTC(SWAP_BE32(mdb->drLsMod)));
-	vcb->vcbAtrb		= SWAP_BE16 (mdb->drAtrb);
-	vcb->vcbNmFls		= SWAP_BE16 (mdb->drNmFls);
-	vcb->vcbVBMSt		= SWAP_BE16 (mdb->drVBMSt);
-	vcb->nextAllocation	= SWAP_BE16 (mdb->drAllocPtr);
-	vcb->totalBlocks	= SWAP_BE16 (mdb->drNmAlBlks);
-	vcb->allocLimit		= vcb->totalBlocks;
-	vcb->blockSize		= SWAP_BE32 (mdb->drAlBlkSiz);
-	vcb->vcbClpSiz		= SWAP_BE32 (mdb->drClpSiz);
-	vcb->vcbAlBlSt		= SWAP_BE16 (mdb->drAlBlSt);
-	vcb->vcbNxtCNID		= SWAP_BE32 (mdb->drNxtCNID);
-	vcb->freeBlocks		= SWAP_BE16 (mdb->drFreeBks);
-	vcb->vcbVolBkUp		= to_bsd_time(LocalToUTC(SWAP_BE32(mdb->drVolBkUp)));
-	vcb->vcbWrCnt		= SWAP_BE32 (mdb->drWrCnt);
-	vcb->vcbNmRtDirs	= SWAP_BE16 (mdb->drNmRtDirs);
-	vcb->vcbFilCnt		= SWAP_BE32 (mdb->drFilCnt);
-	vcb->vcbDirCnt		= SWAP_BE32 (mdb->drDirCnt);
-	bcopy(mdb->drFndrInfo, vcb->vcbFndrInfo, sizeof(vcb->vcbFndrInfo));
-	if ((hfsmp->hfs_flags & HFS_READ_ONLY) == 0)
-		vcb->vcbWrCnt++;	/* Compensate for write of MDB on last flush */
-
-	/* convert hfs encoded name into UTF-8 string */
-	error = hfs_to_utf8(vcb, mdb->drVN, NAME_MAX, &utf8chars, vcb->vcbVN);
-	/*
-	 * When an HFS name cannot be encoded with the current
-	 * volume encoding we use MacRoman as a fallback.
-	 */
-	if (error || (utf8chars == 0)) {
-		error = mac_roman_to_utf8(mdb->drVN, NAME_MAX, &utf8chars, vcb->vcbVN);
-		/* If we fail to encode to UTF8 from Mac Roman, the name is bad.  Deny the mount */
-		if (error) {
-			goto MtVolErr;
-		}
-	}
-
-	hfsmp->hfs_logBlockSize = BestBlockSizeFit(vcb->blockSize, MAXBSIZE, hfsmp->hfs_logical_block_size);
-	vcb->vcbVBMIOSize = kHFSBlockSize;
-
-	/* Generate the partition-based AVH location */
-	hfsmp->hfs_partition_avh_sector = HFS_ALT_SECTOR(hfsmp->hfs_logical_block_size,
-	                                          hfsmp->hfs_logical_block_count);
-	
-	/* HFS standard is read-only, so just stuff the FS location in here, too */
-	hfsmp->hfs_fs_avh_sector = hfsmp->hfs_partition_avh_sector;	
-
-	bzero(&cndesc, sizeof(cndesc));
-	cndesc.cd_parentcnid = kHFSRootParentID;
-	cndesc.cd_flags |= CD_ISMETA;
-	bzero(&cnattr, sizeof(cnattr));
-	cnattr.ca_linkcount = 1;
-	cnattr.ca_mode = S_IFREG;
-	bzero(&fork, sizeof(fork));
-
-	/*
-	 * Set up Extents B-tree vnode
-	 */
-	cndesc.cd_nameptr = hfs_extname;
-	cndesc.cd_namelen = strlen((char *)hfs_extname);
-	cndesc.cd_cnid = cnattr.ca_fileid = kHFSExtentsFileID;
-	fork.cf_size = SWAP_BE32(mdb->drXTFlSize);
-	fork.cf_blocks = fork.cf_size / vcb->blockSize;
-	fork.cf_clump = SWAP_BE32(mdb->drXTClpSiz);
-	fork.cf_vblocks = 0;
-	fork.cf_extents[0].startBlock = SWAP_BE16(mdb->drXTExtRec[0].startBlock);
-	fork.cf_extents[0].blockCount = SWAP_BE16(mdb->drXTExtRec[0].blockCount);
-	fork.cf_extents[1].startBlock = SWAP_BE16(mdb->drXTExtRec[1].startBlock);
-	fork.cf_extents[1].blockCount = SWAP_BE16(mdb->drXTExtRec[1].blockCount);
-	fork.cf_extents[2].startBlock = SWAP_BE16(mdb->drXTExtRec[2].startBlock);
-	fork.cf_extents[2].blockCount = SWAP_BE16(mdb->drXTExtRec[2].blockCount);
-	cnattr.ca_blocks = fork.cf_blocks;
-
-	error = hfs_getnewvnode(hfsmp, NULL, NULL, &cndesc, 0, &cnattr, &fork,
-	                        &hfsmp->hfs_extents_vp, &newvnode_flags);
-	if (error) {
-		if (HFS_MOUNT_DEBUG) {
-			printf("hfs_mounthfs (std): error creating Ext Vnode (%d) \n", error);
-		}
-		goto MtVolErr;
-	}
-	error = MacToVFSError(BTOpenPath(VTOF(hfsmp->hfs_extents_vp),
-	                                 (KeyCompareProcPtr)CompareExtentKeys));
-	if (error) {
-		if (HFS_MOUNT_DEBUG) {
-			printf("hfs_mounthfs (std): error opening Ext Vnode (%d) \n", error);
-		}
-		hfs_unlock(VTOC(hfsmp->hfs_extents_vp));
-		goto MtVolErr;
-	}
-	hfsmp->hfs_extents_cp = VTOC(hfsmp->hfs_extents_vp);
-
-	/*
-	 * Set up Catalog B-tree vnode...
-	 */ 
-	cndesc.cd_nameptr = hfs_catname;
-	cndesc.cd_namelen = strlen((char *)hfs_catname);
-	cndesc.cd_cnid = cnattr.ca_fileid = kHFSCatalogFileID;
-	fork.cf_size = SWAP_BE32(mdb->drCTFlSize);
-	fork.cf_blocks = fork.cf_size / vcb->blockSize;
-	fork.cf_clump = SWAP_BE32(mdb->drCTClpSiz);
-	fork.cf_vblocks = 0;
-	fork.cf_extents[0].startBlock = SWAP_BE16(mdb->drCTExtRec[0].startBlock);
-	fork.cf_extents[0].blockCount = SWAP_BE16(mdb->drCTExtRec[0].blockCount);
-	fork.cf_extents[1].startBlock = SWAP_BE16(mdb->drCTExtRec[1].startBlock);
-	fork.cf_extents[1].blockCount = SWAP_BE16(mdb->drCTExtRec[1].blockCount);
-	fork.cf_extents[2].startBlock = SWAP_BE16(mdb->drCTExtRec[2].startBlock);
-	fork.cf_extents[2].blockCount = SWAP_BE16(mdb->drCTExtRec[2].blockCount);
-	cnattr.ca_blocks = fork.cf_blocks;
-
-	error = hfs_getnewvnode(hfsmp, NULL, NULL, &cndesc, 0, &cnattr, &fork,
-	                        &hfsmp->hfs_catalog_vp, &newvnode_flags);
-	if (error) {
-		if (HFS_MOUNT_DEBUG) {
-			printf("hfs_mounthfs (std): error creating catalog Vnode (%d) \n", error);
-		}
-		hfs_unlock(VTOC(hfsmp->hfs_extents_vp));
-		goto MtVolErr;
-	}
-	error = MacToVFSError(BTOpenPath(VTOF(hfsmp->hfs_catalog_vp),
-	                                 (KeyCompareProcPtr)CompareCatalogKeys));
-	if (error) {
-		if (HFS_MOUNT_DEBUG) {
-			printf("hfs_mounthfs (std): error opening catalog Vnode (%d) \n", error);
-		}
-		hfs_unlock(VTOC(hfsmp->hfs_catalog_vp));
-		hfs_unlock(VTOC(hfsmp->hfs_extents_vp));
-		goto MtVolErr;
-	}
-	hfsmp->hfs_catalog_cp = VTOC(hfsmp->hfs_catalog_vp);
-
-	/*
-	 * Set up dummy Allocation file vnode (used only for locking bitmap)
-	 */  
-	cndesc.cd_nameptr = hfs_vbmname;
-	cndesc.cd_namelen = strlen((char *)hfs_vbmname);
-	cndesc.cd_cnid = cnattr.ca_fileid = kHFSAllocationFileID;
-	bzero(&fork, sizeof(fork));
-	cnattr.ca_blocks = 0;
-
-	error = hfs_getnewvnode(hfsmp, NULL, NULL, &cndesc, 0, &cnattr, &fork,
-	                         &hfsmp->hfs_allocation_vp, &newvnode_flags);
-	if (error) {
-		if (HFS_MOUNT_DEBUG) {
-			printf("hfs_mounthfs (std): error creating bitmap Vnode (%d) \n", error);
-		}
-		hfs_unlock(VTOC(hfsmp->hfs_catalog_vp));
-		hfs_unlock(VTOC(hfsmp->hfs_extents_vp));
-		goto MtVolErr;
-	}
-	hfsmp->hfs_allocation_cp = VTOC(hfsmp->hfs_allocation_vp);
-
-      	/* mark the volume dirty (clear clean unmount bit) */
-	vcb->vcbAtrb &=	~kHFSVolumeUnmountedMask;
-
-    if (error == noErr) {
-		error = cat_idlookup(hfsmp, kHFSRootFolderID, 0, 0, NULL, NULL, NULL);
-		if (HFS_MOUNT_DEBUG) {
-			printf("hfs_mounthfs (std): error looking up root folder (%d) \n", error);
-		}
-	}
-	
-    if (error == noErr) {
-		/* If the disk isn't write protected.. */
-        if ( !(vcb->vcbAtrb & kHFSVolumeHardwareLockMask)) {
-            MarkVCBDirty (vcb); //	mark VCB dirty so it will be written
-		}
-	}
-	
-	/*
-	 * all done with system files so we can unlock now...
-	 */
-	hfs_unlock(VTOC(hfsmp->hfs_allocation_vp));
-	hfs_unlock(VTOC(hfsmp->hfs_catalog_vp));
-	hfs_unlock(VTOC(hfsmp->hfs_extents_vp));
-	
-	if (error == noErr) {
-		/* If successful, then we can just return once we've unlocked the cnodes */
-		return error;
-	}
-
-    //--	Release any resources allocated so far before exiting with an error:
-MtVolErr:
-	hfsUnmount(hfsmp, NULL);
-
-    return (error);
-}
-
-#endif
 
 //*******************************************************************************
 //
@@ -468,11 +250,11 @@ OSErr hfs_MountHFSPlusVolume(struct hfsmount *hfsmp, HFSPlusVolumeHeader *vhp,
 
 	vcb->vcbSigWord	= signature;
 	vcb->vcbJinfoBlock = SWAP_BE32(vhp->journalInfoBlock);
-	vcb->vcbLsMod	= to_bsd_time(SWAP_BE32(vhp->modifyDate));
 	vcb->vcbAtrb	= SWAP_BE32(vhp->attributes);
+	vcb->vcbLsMod	= to_bsd_time(SWAP_BE32(vhp->modifyDate), (vcb->vcbAtrb & kHFSExpandedTimesMask));
 	vcb->vcbClpSiz	= SWAP_BE32(vhp->rsrcClumpSize);
 	vcb->vcbNxtCNID	= SWAP_BE32(vhp->nextCatalogID);
-	vcb->vcbVolBkUp	= to_bsd_time(SWAP_BE32(vhp->backupDate));
+	vcb->vcbVolBkUp	= to_bsd_time(SWAP_BE32(vhp->backupDate), (vcb->vcbAtrb & kHFSExpandedTimesMask));
 	vcb->vcbWrCnt	= SWAP_BE32(vhp->writeCount);
 	vcb->vcbFilCnt	= SWAP_BE32(vhp->fileCount);
 	vcb->vcbDirCnt	= SWAP_BE32(vhp->folderCount);
@@ -1029,6 +811,36 @@ OSErr hfs_MountHFSPlusVolume(struct hfsmount *hfsmp, HFSPlusVolumeHeader *vhp,
 		MarkVCBDirty( vcb );	// mark VCB dirty so it will be written
 	}
 
+	/*
+	 * Evaluate for expanded timestamp support.
+	 *
+	 * Expanded timestamps implies support for storing on-disk (e.g. cnode / volhdr)
+	 * timestamps in a manner different from the original definition and on-disk
+	 * format of classic MacOS and MacOS X.   In particular, HFS times are normally
+	 * written to disk in Mac Time (seconds since 00:00:00 Jan 1, 1904 (GMT)) 
+	 * as a uint32_t.
+	 *
+	 * To forestall a variant of the Y2038 problem, we allow the HFS on-disk format to support
+	 * standard BSD timestamps (seconds since 00:00:00 1 Jan 1970) if requested.
+	 * While the standard MacOS time would hit wraparound in 2040 (2^32 seconds since Jan 1, 1904),
+	 * expanded times will carry HFS+ until 2106 (reintroducing the 66 years from 1904-1970).
+	 *
+	 * NOTE: By electing to retain a uint32_t as the on-disk timestamp field, it means that
+	 * HFS+ with expanded timestamps is UNABLE to record times earlier than 1/1/1970.  This is an
+	 * intentional trade-off to re-utilize as many of the 66 years as possible.
+	 *
+	 * If this bit is toggled `on` it implies that the FS is CAPABLE of supporting expanded
+	 * times and that new files will be created in such a manner.  However, each individual
+	 * file/folder record must be written independently with the kHFSCatExpandedTimesMask bit in
+	 * order for this to be active. Doing it in this manner allows for a rolling enablement of
+	 * this feature, with only the volume header / alt-VH flags being mandatory in the enabling
+	 * transaction. It also implies that a future implementation of HFS may elect to update
+	 * individual catalog records without setting this bit as well (in some kind of rolling fashion).
+	 */
+	if (vcb->vcbAtrb & kHFSExpandedTimesMask) {
+		hfsmp->hfs_flags |= HFS_EXPANDED_TIMES;
+	}
+
 	if (hfsmp->hfs_flags & HFS_CS_METADATA_PIN) {
 		hfs_pin_fs_metadata(hfsmp);
 	}
@@ -1061,7 +873,7 @@ OSErr hfs_MountHFSPlusVolume(struct hfsmount *hfsmp, HFSPlusVolumeHeader *vhp,
 		/* Get the EAs as needed. */
 		int cperr = 0;
 		struct cp_root_xattr *xattr = NULL;
-		xattr = hfs_malloc(sizeof(*xattr));
+		xattr = hfs_malloc_type(struct cp_root_xattr);
 
 		/* go get the EA to get the version information */
 		cperr = cp_getrootxattr (hfsmp, xattr);
@@ -1086,7 +898,7 @@ OSErr hfs_MountHFSPlusVolume(struct hfsmount *hfsmp, HFSPlusVolumeHeader *vhp,
 		}
 
 		if (cperr) {
-			hfs_free(xattr, sizeof(*xattr));
+			hfs_free_type(xattr, struct cp_root_xattr);
 			retval = EPERM;
 			goto ErrorExit;
 		}
@@ -1101,7 +913,7 @@ OSErr hfs_MountHFSPlusVolume(struct hfsmount *hfsmp, HFSPlusVolumeHeader *vhp,
 		hfsmp->hfs_auto_roll_max_key_os_version = xattr->auto_roll_max_version;
 #endif
 
-		hfs_free(xattr, sizeof(*xattr));
+		hfs_free_type(xattr, struct cp_root_xattr);
 
 		/*
 		 * Acquire the boot-arg for the AKS default key; if invalid, obtain from the device tree.
@@ -1365,19 +1177,6 @@ bool overflow_extents(struct filefork *fp)
 	// we check through the volume header to see what type
 	// of volume we're on.
 	//
-
-#if CONFIG_HFS_STD
-	if (FTOV(fp) && VTOVCB(FTOV(fp))->vcbSigWord == kHFSSigWord) {
-		if (fp->ff_extents[2].blockCount == 0)
-			return false;
-
-		blocks = fp->ff_extents[0].blockCount +
-			fp->ff_extents[1].blockCount +
-			fp->ff_extents[2].blockCount;	
-
-		return fp->ff_blocks > blocks;
-	}
-#endif
 
 	if (fp->ff_extents[7].blockCount == 0)
 		return false;
@@ -1922,7 +1721,7 @@ hfs_remove_orphans(struct hfsmount * hfsmp)
 	btdata.itemSize = sizeof(filerec);
 	btdata.itemCount = 1;
 
-	iterator = hfs_mallocz(sizeof(*iterator));
+	iterator = hfs_malloc_type(struct BTreeIterator);
 
 	/* Build a key to "temp" */
 	keyp = (HFSPlusCatalogKey*)&iterator->key;
@@ -2143,7 +1942,7 @@ exit:
 		hfs_end_transaction(hfsmp);
 	}
 
-	hfs_free(iterator, sizeof(*iterator));
+	hfs_free_type(iterator, struct BTreeIterator);
 	hfsmp->hfs_flags |= HFS_CLEANED_ORPHANS;
 }
 
@@ -2541,7 +2340,7 @@ hfs_namecmp(const u_int8_t *str1, size_t len1, const u_int8_t *str2, size_t len2
 		return (cmp);
 
 	maxbytes = kHFSPlusMaxFileNameChars << 1;
-	ustr1 = hfs_malloc(maxbytes << 1);
+	ustr1 = hfs_malloc_data(maxbytes << 1);
 	ustr2 = ustr1 + (maxbytes >> 1);
 
 	if (utf8_decodestr(str1, len1, ustr1, &ulen1, maxbytes, ':', 0) != 0)
@@ -2551,7 +2350,7 @@ hfs_namecmp(const u_int8_t *str1, size_t len1, const u_int8_t *str2, size_t len2
 	
 	cmp = FastUnicodeCompare(ustr1, ulen1>>1, ustr2, ulen2>>1);
 out:
-	hfs_free(ustr1, maxbytes << 1);
+	hfs_free_data(ustr1, maxbytes << 1);
 	return (cmp);
 }
 
@@ -3822,50 +3621,20 @@ done:
 int
 check_for_dataless_file(struct vnode *vp, uint64_t op_type)
 {
-	int error;
-
-#if !HFS_COMPRESSION
-	(void)vp;
-	(void)op_type;
-	return 0;
-#else
 
 	if (vp == NULL || (VTOC(vp)->c_bsdflags & UF_COMPRESSED) == 0 || VTOCMP(vp) == NULL || decmpfs_cnode_cmp_type(VTOCMP(vp)) != DATALESS_CMPFS_TYPE) {
 		// there's nothing to do, it's not dataless
 		return 0;
 	}
-#endif
 
 	/* Swap files are special; ignore them */
 	if (vnode_isswap(vp)) {
 		return 0;	
 	}
 
-	// printf("hfs: dataless: encountered a file with the dataless bit set! (vp %p)\n", vp);
-	error = resolve_nspace_item(vp, op_type | NAMESPACE_HANDLER_NSPACE_EVENT);
-	if (error == EDEADLK && op_type == NAMESPACE_HANDLER_WRITE_OP) {
-		error = 0;
-	} else if (error) {
-		if (error == EAGAIN) {
-			printf("hfs: dataless: timed out waiting for namespace handler...\n");
-			// XXXdbg - return the fabled ENOTPRESENT (i.e. EJUKEBOX)?
-			return 0;				
-		} else if (error == EINTR) {
-			// printf("hfs: dataless: got a signal while waiting for namespace handler...\n");
-			return EINTR;
-		}
-	} else if (VTOC(vp)->c_bsdflags & UF_COMPRESSED) {
-		//
-		// if we're here, the dataless bit is still set on the file 
-		// which means it didn't get handled.  we return an error
-		// but it's presently ignored by all callers of this function.
-		//
-		// XXXdbg - EDATANOTPRESENT is what we really need...
-		//
-		return EBADF;
-	}				
-
-	return error;
+	/* Dataless files are not supported on HFS+. */
+	printf("hfs: dataless file encountered\n");
+	return EIO;
 }
 
 
@@ -4092,320 +3861,10 @@ uintptr_t obfuscate_addr(void *addr)
 	return new_addr;
 }
 
-#if CONFIG_HFS_STD
-/*
- * Convert HFS encoded string into UTF-8
- *
- * Unicode output is fully decomposed
- * '/' chars are converted to ':'
- */
-int
-hfs_to_utf8(ExtendedVCB *vcb, const Str31 hfs_str, ByteCount maxDstLen, ByteCount *actualDstLen, unsigned char* dstStr)
-{
-	int error;
-	UniChar uniStr[MAX_HFS_UNICODE_CHARS];
-	ItemCount uniCount;
-	size_t utf8len;
-	hfs_to_unicode_func_t hfs_get_unicode = VCBTOHFS(vcb)->hfs_get_unicode;
-	u_int8_t pascal_length = 0;
-
-	/*
-	 * Validate the length of the Pascal-style string before passing it
-	 * down to the decoding engine.
-	 */
-	pascal_length = *((const u_int8_t*)(hfs_str));
-	if (pascal_length > 31) {
-		/* invalid string; longer than 31 bytes */
-		error = EINVAL;
-		return error;
-	}
-
-	error = hfs_get_unicode(hfs_str, uniStr, MAX_HFS_UNICODE_CHARS, &uniCount);
-
-	if (uniCount == 0)
-		error = EINVAL;
-
-	if (error == 0) {
-		error = utf8_encodestr(uniStr, uniCount * sizeof(UniChar), dstStr, &utf8len, maxDstLen , ':', 0);
-		if (error == ENAMETOOLONG)
-			*actualDstLen = utf8_encodelen(uniStr, uniCount * sizeof(UniChar), ':', 0);
-		else
-			*actualDstLen = utf8len;
-	}
-
-	return error;
-}
-
-/*
- * Convert UTF-8 string into HFS encoding
- *
- * ':' chars are converted to '/'
- * Assumes input represents fully decomposed Unicode
- */
-int
-utf8_to_hfs(ExtendedVCB *vcb, ByteCount srcLen, const unsigned char* srcStr, Str31 dstStr/*, int retry*/)
-{
-	int error;
-	UniChar uniStr[MAX_HFS_UNICODE_CHARS];
-	size_t ucslen;
-
-	error = utf8_decodestr(srcStr, srcLen, uniStr, &ucslen, sizeof(uniStr), ':', 0);
-	if (error == 0)
-		error = unicode_to_hfs(vcb, ucslen, uniStr, dstStr, 1);
-
-	return error;
-}
-
-/*
- * Convert Unicode string into HFS encoding
- *
- * ':' chars are converted to '/'
- * Assumes input represents fully decomposed Unicode
- */
-int
-unicode_to_hfs(ExtendedVCB *vcb, ByteCount srcLen, u_int16_t* srcStr, Str31 dstStr, int retry)
-{
-	int error;
-	unicode_to_hfs_func_t hfs_get_hfsname = VCBTOHFS(vcb)->hfs_get_hfsname;
-
-	error = hfs_get_hfsname(srcStr, srcLen/sizeof(UniChar), dstStr);
-	if (error && retry) {
-		error = unicode_to_mac_roman(srcStr, srcLen/sizeof(UniChar), dstStr);
-	}
-	return error;
-}
-
-#endif // CONFIG_HFS_STD
-
-static uint64_t hfs_allocated __attribute__((aligned(8)));
-
-#if HFS_MALLOC_DEBUG
-
-#warning HFS_MALLOC_DEBUG is on
-
-#include <libkern/OSDebug.h>
-#include "hfs_alloc_trace.h"
-
-struct alloc_debug_header {
-	uint32_t magic;
-	uint32_t size;
-	uint64_t sequence;
-	LIST_ENTRY(alloc_debug_header) chain;
-	void *backtrace[HFS_ALLOC_BACKTRACE_LEN];
-};
-
-enum {
-	HFS_ALLOC_MAGIC = 0x68667361,	// "hfsa"
-	HFS_ALLOC_DEAD  = 0x68667364,	// "hfsd"
-};
-
-static LIST_HEAD(, alloc_debug_header) hfs_alloc_list;
-static lck_mtx_t *hfs_alloc_mtx;
-static int hfs_alloc_tracing;
-static uint64_t hfs_alloc_sequence;
-
-void hfs_alloc_trace_enable(void)
-{
-	if (hfs_alloc_tracing)
-		return;
-
-	// Not thread-safe, but this is debug so who cares
-	extern lck_grp_t *hfs_mutex_group;
-	extern lck_attr_t *hfs_lock_attr;
-
-	if (!hfs_alloc_mtx) {
-		hfs_alloc_mtx = lck_mtx_alloc_init(hfs_mutex_group, hfs_lock_attr);
-		LIST_INIT(&hfs_alloc_list);
-	}
-
-	// Using OSCompareAndSwap in lieu of a barrier
-	OSCompareAndSwap(hfs_alloc_tracing, true, &hfs_alloc_tracing);
-}
-
-void hfs_alloc_trace_disable(void)
-{
-	if (!hfs_alloc_tracing)
-		return;
-
-	hfs_alloc_tracing = false;
-
-	lck_mtx_lock_spin(hfs_alloc_mtx);
-
-	struct alloc_debug_header *hdr;
-	LIST_FOREACH(hdr, &hfs_alloc_list, chain) {
-		hdr->chain.le_prev = NULL;
-	}
-	LIST_INIT(&hfs_alloc_list);
-
-	lck_mtx_unlock(hfs_alloc_mtx);
-}
-
-static int hfs_handle_alloc_tracing SYSCTL_HANDLER_ARGS
-{
-	int v = hfs_alloc_tracing;
-
-	int err = sysctl_handle_int(oidp, &v, 0, req);
-	if (err || req->newptr == USER_ADDR_NULL || v == hfs_alloc_tracing)
-		return err;
-
-	if (v)
-		hfs_alloc_trace_enable();
-	else
-		hfs_alloc_trace_disable();
-
-	return 0;
-}
-
-HFS_SYSCTL(PROC, _vfs_generic_hfs, OID_AUTO, alloc_tracing,
-		   CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_LOCKED, NULL, 0,
-		   hfs_handle_alloc_tracing, "I", "Allocation tracing")
-
-static int hfs_handle_alloc_trace_info SYSCTL_HANDLER_ARGS
-{
-	if (!hfs_alloc_tracing) {
-		struct hfs_alloc_trace_info info = {};
-		return sysctl_handle_opaque(oidp, &info, sizeof(info), req);
-	}
-
-	const int size = 128 * 1024;
-	struct hfs_alloc_trace_info *info = kalloc(size);
-
-	const int max_entries = ((size - sizeof(*info))
-							 / sizeof(struct hfs_alloc_info_entry));
-
-	info->entry_count = 0;
-	info->more = false;
-
-	lck_mtx_lock_spin(hfs_alloc_mtx);
-
-	struct alloc_debug_header *hdr;
-	LIST_FOREACH(hdr, &hfs_alloc_list, chain) {
-		if (info->entry_count == max_entries) {
-			info->more = true;
-			break;
-		}
-		vm_offset_t o;
-		vm_kernel_addrperm_external((vm_offset_t)hdr, &o);
-		info->entries[info->entry_count].ptr = o;
-		info->entries[info->entry_count].size = hdr->size;
-		info->entries[info->entry_count].sequence = hdr->sequence;
-		for (int i = 0; i < HFS_ALLOC_BACKTRACE_LEN; ++i) {
-			vm_kernel_unslide_or_perm_external((vm_offset_t)hdr->backtrace[i], &o);
-			info->entries[info->entry_count].backtrace[i] = o;
-		}
-		++info->entry_count;
-	}
-
-	lck_mtx_unlock(hfs_alloc_mtx);
-
-	int err = sysctl_handle_opaque(oidp, info,
-								   sizeof(*info) + info->entry_count
-								   * sizeof(struct hfs_alloc_info_entry),
-								   req);
-
-	kfree(info, size);
-
-	return err;
-}
-
-HFS_SYSCTL(PROC, _vfs_generic_hfs, OID_AUTO, alloc_trace_info,
-		   CTLTYPE_OPAQUE | CTLFLAG_RD | CTLFLAG_LOCKED, NULL, 0,
-		   hfs_handle_alloc_trace_info, "-", "Allocation trace info")
-
-bool hfs_dump_allocations(void)
-{
-	if (!hfs_allocated)
-		return false;
-
-	lck_mtx_lock(hfs_alloc_mtx);
-
-	struct alloc_debug_header *hdr;
-	LIST_FOREACH(hdr, &hfs_alloc_list, chain) {
-		vm_offset_t o;
-		vm_kernel_addrperm_external((vm_offset_t)hdr, &o);
-		printf(" -- 0x%lx:%llu <%u> --\n", o, hdr->sequence, hdr->size);
-		for (int j = 0; j < HFS_ALLOC_BACKTRACE_LEN && hdr->backtrace[j]; ++j) {
-			vm_kernel_unslide_or_perm_external((vm_offset_t)hdr->backtrace[j], &o);
-			printf("0x%lx\n", o);
-		}
-	}
-
-	lck_mtx_unlock(hfs_alloc_mtx);
-
-	return true;
-}
-
-#endif
+uint64_t hfs_allocated __attribute__((aligned(8)));
 
 HFS_SYSCTL(QUAD, _vfs_generic_hfs, OID_AUTO, allocated,
 		   CTLFLAG_RD | CTLFLAG_LOCKED, &hfs_allocated, "Memory allocated")
-
-void *hfs_malloc(size_t size)
-{
-#if HFS_MALLOC_DEBUG
-	hfs_assert(size <= 0xffffffff);
-
-	struct alloc_debug_header *hdr;
-
-	void *ptr;
-	ptr = kalloc(size + sizeof(*hdr));
-
-	hdr = ptr + size;
-
-	hdr->magic = HFS_ALLOC_MAGIC;
-	hdr->size = size;
-
-	if (hfs_alloc_tracing) {
-		OSBacktrace(hdr->backtrace, HFS_ALLOC_BACKTRACE_LEN);
-		lck_mtx_lock_spin(hfs_alloc_mtx);
-		LIST_INSERT_HEAD(&hfs_alloc_list, hdr, chain);
-		hdr->sequence = ++hfs_alloc_sequence;
-		lck_mtx_unlock(hfs_alloc_mtx);
-	} else
-		hdr->chain.le_prev = NULL;
-#else
-	void *ptr;
-	ptr = kalloc(size);
-#endif
-
-	OSAddAtomic64(size, &hfs_allocated);
-
-	return ptr;
-}
-
-void hfs_free(void *ptr, size_t size)
-{
-	if (!ptr)
-		return;
-
-	OSAddAtomic64(-(int64_t)size, &hfs_allocated);
-
-#if HFS_MALLOC_DEBUG
-	struct alloc_debug_header *hdr = ptr + size;
-
-	hfs_assert(hdr->magic == HFS_ALLOC_MAGIC);
-	hfs_assert(hdr->size == size);
-
-	hdr->magic = HFS_ALLOC_DEAD;
-
-	if (hdr->chain.le_prev) {
-		lck_mtx_lock_spin(hfs_alloc_mtx);
-		LIST_REMOVE(hdr, chain);
-		lck_mtx_unlock(hfs_alloc_mtx);
-	}
-
-	kfree(ptr, size + sizeof(*hdr));
-#else
-	kfree(ptr, size);
-#endif
-}
-
-void *hfs_mallocz(size_t size)
-{
-	void *ptr = hfs_malloc(size);
-	bzero(ptr, size);
-	return ptr;
-}
 
 // -- Zone allocator-related structures and routines --
 
@@ -4419,10 +3878,8 @@ hfs_zone_t hfs_zones[HFS_NUM_ZONES];
 
 void hfs_init_zones(void) {
 	for (int i = 0; i < HFS_NUM_ZONES; i++) {
-		hfs_zones[i].hz_zone = zinit(hfs_zone_entries[i].hze_elem_size,
-		    8192 * hfs_zone_entries[i].hze_elem_size,
-		    PAGE_SIZE,
-		    hfs_zone_entries[i].hze_name);
+		hfs_zones[i].hz_zone = zone_create(hfs_zone_entries[i].hze_name,
+		    hfs_zone_entries[i].hze_elem_size, ZC_NOENCRYPT);
 	}
 }
 

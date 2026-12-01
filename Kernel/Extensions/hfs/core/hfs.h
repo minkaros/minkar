@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2015 Apple Inc. All rights reserved.
+ * Copyright (c) 2000-2023 Apple Inc. All rights reserved.
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -62,6 +62,8 @@
 #include <vm/vm_kern.h>
 #include <sys/sysctl.h>
 #include <uuid/uuid.h>
+#include <IOKit/IOLib.h>
+#include <libkern/OSAtomic.h>
 
 #include "../hfs_encodings/hfs_encodings.h"
 
@@ -159,6 +161,48 @@ extern struct timezone gTimeZone;
 
 /* Internal Data structures*/
 
+#define NEW_XATTR TARGET_CPU_ARM64
+
+#if NEW_XATTR
+
+// number of concurrent xattr IOs permitted
+#define XATTR_NUM_FEXTS 64u
+// bitmap size, in 64bit words, used to track concurrent xattr IOs
+#define XATTR_BM_SIZE ((XATTR_NUM_FEXTS) / (NBBY * sizeof(uint64_t)))
+
+/*
+ * State for all stream based xattr IO on a volume.
+ *
+ * Fixed size thread local storage for use across the IO stack.
+ *
+ * Fields:
+ * - lock
+ *   A spin lock used to access both the free file extent bitmap, `free_bm',
+ *   and the xattr file extents themselves, `xattr_fexts'.
+ * - free_bm
+ *   This bitmap represents the unused indices of `xattr_fexts'. The name is
+ *   somewhat backwards: set bits (with a value of one) denote *used* indices.
+ * - xattr_fexts
+ *   These are references to xattr file extents used as thread local storage to
+ *   communicate from top level xattr IO functions, through the cluster layer,
+ *   down into lower level IO functions (hfs_vnop_blockmap()).
+ *   Each index which contains a non-NULL fext should have its corresponding
+ *   bit within `free_bm' set. Though the reverse is not strictly true: a bit
+ *   within the bitmap may be set before the corresponding fext is. This is
+ *   the case when memory for a file extent reference is preallocated before
+ *   the value of the file extent is available.
+ *   This is an array of pointers rather than an array of file extents because:
+ *   - it avoids both copying a full fext into and out from the array
+ *   - it prints more nicely in lldb
+ */
+typedef struct {
+	lck_spin_t lock;
+	uint64_t free_bm[XATTR_BM_SIZE];
+	const HFSPlusExtentDescriptor *xattr_fexts[XATTR_NUM_FEXTS];
+} xattr_io_info_t;
+
+#endif
+
 /* This structure describes the HFS specific mount structure data. */
 typedef struct hfsmount {
 	u_int32_t     hfs_flags;              /* see below */
@@ -191,6 +235,9 @@ typedef struct hfsmount {
 	struct vnode *		hfs_attribute_vp;
 	struct vnode *		hfs_startup_vp;
 	struct vnode *		hfs_attrdata_vp;   /* pseudo file */
+#if NEW_XATTR
+	xattr_io_info_t		hfs_xattr_io;   /* Note, this is a big structure ~(64 * 8 bytes) */
+#endif
 	struct cnode *		hfs_extents_cp;
 	struct cnode *		hfs_catalog_cp;
 	struct cnode *		hfs_allocation_cp;
@@ -282,10 +329,6 @@ typedef struct hfsmount {
 	struct cat_attr     hfs_private_attr[2];
 
 	u_int32_t		hfs_metadata_createdate;
-#if CONFIG_HFS_STD
-	hfs_to_unicode_func_t	hfs_get_unicode;
-	unicode_to_hfs_func_t	hfs_get_hfsname;
-#endif
  
 	/* Quota variables: */
 	struct quotafile	hfs_qfiles[MAXQUOTAS];    /* quota files */
@@ -552,6 +595,7 @@ enum privdirtype {FILE_HARDLINKS, DIR_HARDLINKS};
 #define HFS_FEATURE_BARRIER     0x8000000	/* device supports barrier-only flush */
 #define HFS_CS_SWAPFILE_PIN    0x10000000
 #define HFS_RUN_SYNCER		   0x20000000
+#define HFS_EXPANDED_TIMES	   0x40000000	/* volume uses expanded timestamps */
 
 /* Macro to update next allocation block in the HFS mount structure.  If 
  * the HFS_SKIP_UPDATE_NEXT_ALLOCATION is set, do not update 
@@ -752,9 +796,9 @@ extern int hfs_vnop_removenamedstream(struct vnop_removenamedstream_args*);
 /*****************************************************************************
 	Functions from MacOSStubs.c
 ******************************************************************************/
-time_t to_bsd_time(u_int32_t hfs_time);
+time_t to_bsd_time(u_int32_t hfs_time, bool expanded);
 
-u_int32_t to_hfs_time(time_t bsd_time);
+u_int32_t to_hfs_time(time_t bsd_time, bool expanded);
 
 
 /*****************************************************************************
@@ -871,10 +915,6 @@ u_int32_t BestBlockSizeFit(u_int32_t allocationBlockSize,
                                u_int32_t blockSizeLimit,
                                u_int32_t baseMultiple);
 
-#if CONFIG_HFS_STD
-OSErr	hfs_MountHFSVolume(struct hfsmount *hfsmp, HFSMasterDirectoryBlock *mdb,
-		struct proc *p);
-#endif
 OSErr	hfs_MountHFSPlusVolume(struct hfsmount *hfsmp, HFSPlusVolumeHeader *vhp,
 		off_t embeddedOffset, u_int64_t disksize, struct proc *p, void *args, kauth_cred_t cred);
 
@@ -979,18 +1019,6 @@ void hfs_close_jvp(hfsmount_t *hfsmp);
 // Return a heap address suitable for logging or tracing
 uintptr_t obfuscate_addr(void *addr);
 
-#if CONFIG_HFS_STD
-int hfs_to_utf8(ExtendedVCB *vcb, const Str31 hfs_str, ByteCount maxDstLen,
-				ByteCount *actualDstLen, unsigned char* dstStr);
-int utf8_to_hfs(ExtendedVCB *vcb, ByteCount srcLen, const unsigned char* srcStr,
-				Str31 dstStr);
-int unicode_to_hfs(ExtendedVCB *vcb, ByteCount srcLen, u_int16_t* srcStr, Str31 dstStr, int retry);
-#endif
-
-void *hfs_malloc(size_t size);
-void hfs_free(void *ptr, size_t size);
-void *hfs_mallocz(size_t size);
-
 typedef enum {
 	HFS_CNODE_ZONE,
 	HFS_FILEFORK_ZONE,
@@ -1016,13 +1044,174 @@ void hfs_zfree(void *ptr, hfs_zone_kind_t type);
 void hfs_sysctl_register(void);
 void hfs_sysctl_unregister(void);
 
-#if HFS_MALLOC_DEBUG
+/*****************************************************************************
+	Typed allocator wrappers
+******************************************************************************/
 
-void hfs_alloc_trace_disable(void);
-void hfs_alloc_trace_enable(void);
-bool hfs_dump_allocations(void);
+#if KERNEL
 
-#endif // HFS_MALLOC_DEBUG
+extern uint64_t hfs_allocated;
+
+#define _io_ptr_load_and_erase(elem)                            \
+({                                                              \
+    _Static_assert(sizeof(elem) == sizeof(void *),              \
+        "elem isn't pointer sized");                            \
+    __auto_type __eptr = &(elem);                               \
+    __auto_type __elem = *__eptr;                               \
+    *__eptr = (__typeof__(__elem))NULL;                         \
+    __elem;                                                     \
+})
+
+#define _io_malloc_type(type)                                   \
+({                                                              \
+        void *__ptr = NULL;                                     \
+        __ptr = IOMallocType(type);                             \
+        if (__ptr) {                                            \
+                size_t __size = sizeof(type);                   \
+                OSAddAtomic64(__size, &hfs_allocated);          \
+        }                                                       \
+        (type *)__ptr;                                          \
+})
+
+#define _io_free_type(ptr, type)                                \
+({                                                              \
+        __auto_type __ptr = _io_ptr_load_and_erase(ptr);        \
+        if (__ptr) {                                            \
+                size_t __size = sizeof(type);                   \
+                IOFreeType(__ptr, type);                        \
+                OSAddAtomic64(-(int64_t)__size, &hfs_allocated);\
+        }                                                       \
+})
+
+#define _io_malloc(helper, size)                                \
+({                                                              \
+        void *__ptr = NULL;                                     \
+        __auto_type __size = size;                              \
+        __ptr = helper(__size);                                 \
+        if (__ptr) {                                            \
+                OSAddAtomic64(__size, &hfs_allocated);          \
+        }                                                       \
+        __ptr;                                                  \
+})
+
+#define _io_free(helper, ptr, size)                             \
+({                                                              \
+        __auto_type __ptr = _io_ptr_load_and_erase(ptr);        \
+        __auto_type __size = size;                              \
+        if (__ptr) {                                            \
+                helper(__ptr, __size);                          \
+                OSAddAtomic64(-(int64_t)__size, &hfs_allocated);\
+        }                                                       \
+})
+
+#define _io_new(helper, type, count)                            \
+({                                                              \
+        void *__ptr = NULL;                                     \
+        __auto_type __count = count;                            \
+        __ptr = helper(type, __count);                          \
+        if (__ptr) {                                            \
+                size_t __size = sizeof(type) * __count;         \
+                OSAddAtomic64(__size, &hfs_allocated);          \
+        }                                                       \
+        __ptr;                                                  \
+})
+
+#define _io_delete(helper, ptr, type, count)                    \
+({                                                              \
+        __auto_type __ptr = _io_ptr_load_and_erase(ptr);        \
+        __auto_type __hfs_count = count;                        \
+        if (__ptr) {                                            \
+                size_t __total_size = sizeof(type) * __hfs_count;\
+                helper(__ptr, type, __hfs_count);               \
+                OSAddAtomic64(-(int64_t)__total_size, &hfs_allocated);\
+        }                                                       \
+})
+
+#define _io_new_with_hdr(helper, hdr_type, type, count)                            \
+({                                                              \
+		void *__ptr = NULL;                                     \
+		__auto_type __count = count;                            \
+		__ptr = helper(hdr_type, type, __count);                          \
+		if (__ptr) {                                            \
+				size_t __size = sizeof(hdr_type) + (sizeof(type) * __count);         \
+				OSAddAtomic64(__size, &hfs_allocated);          \
+		}                                                       \
+		__ptr;                                                  \
+})
+
+#define _io_delete_with_hdr(helper, ptr, hdr_type, type, count)                    \
+({                                                              \
+        __auto_type __ptr = _io_ptr_load_and_erase(ptr);        \
+		__auto_type __hfs_count = count;                        \
+		if (__ptr) {                                            \
+				size_t __total_size = sizeof(hdr_type) + (sizeof(type) * __hfs_count);\
+				helper(__ptr, hdr_type, type, __hfs_count);               \
+				OSAddAtomic64(-(int64_t)__total_size, &hfs_allocated);\
+		}                                                       \
+})
+
+// Wrappers to allocate uninitialized and zero initialized memory.
+// The '_zero' wrappers additionally zeros out the allocated memory.
+
+// Wrapper to allocate a single object of a given type, it should be used for
+// fixed size allocation.  Please NOTE: IOMallocType() returns allocated fixed
+// length allocation that is automatically zeroed.
+#define hfs_malloc_type(type) _io_malloc_type(type)
+
+// Wrapper to allocate a memory region which contains pointers or kernel
+// addresses.
+#define hfs_malloc(size)  _io_malloc(IOMalloc, size)
+#define hfs_malloc_zero(size) _io_malloc(IOMallocZero, size)
+
+// Wrapper to allocate private data only memory region which doesn't contain any
+// pointers or kernel addresses.
+#define hfs_malloc_data(size) _io_malloc(IOMallocData, size)
+#define hfs_malloc_zero_data(size) _io_malloc(IOMallocZeroData, size)
+
+// Wrapper to allocate shareable data only memory region which doesn't contain any
+// pointers or kernel addresses.
+#define hfs_malloc_data_shareable(size) _io_malloc(IOMallocDataShareable, size)
+#define hfs_malloc_zero_data_shareable(size) _io_malloc(IOMallocZeroDataShareable, size)
+
+// Wrapper to allocate an array which contains pointers or kernel addresses.
+#define hfs_new(type, count) _io_new(IONew, type, count)
+#define hfs_new_zero(type, count) _io_new(IONewZero, type, count)
+#define hfs_new_with_hdr(hdr_type, type, count) _io_new_with_hdr(IONew, hdr_type, type, count)
+#define hfs_new_zero_with_hdr(hdr_type, type, count) _io_new_with_hdr(IONewZero, hdr_type, type, count)
+
+// Wrapper to allocate an array of a certain number of data-only types that
+// does not contain any pointers or kernel addresses.
+#define hfs_new_data(type, count) _io_new(IONewData, type, count)
+#define hfs_new_zero_data(type, count) _io_new(IONewZeroData, type, count)
+
+
+// Wrappers to release allocated memory.
+
+// Wrapper to release a single object of a given type which was allocated by
+// hfs_malloc_type().
+#define hfs_free_type(ptr, type) _io_free_type(ptr, type)
+
+// Wrapper to release a memory region which contains pointers or kernel
+// addresses.
+#define hfs_free(ptr, size) _io_free(IOFree, ptr, size)
+
+// Wrapper to release a memory region which doesn't contain any pointers or
+// kernel addresses, and is allocated on the private data heap
+#define hfs_free_data(ptr, size) _io_free(IOFreeData, ptr, size)
+
+// Wrapper to release a memory region which doesn't contain any pointers or
+// kernel addresses, and is allocated on the shareable data heap
+#define hfs_free_data_shareable(ptr, size) _io_free(IOFreeDataShareable, ptr, size)
+
+// Wrapper to release an array which contains pointers or kernel addresses.
+#define hfs_delete(ptr, type, count) _io_delete(IODelete, ptr, type, count)
+#define hfs_delete_with_hdr(ptr, hdr_type, type, count) _io_delete_with_hdr(IODelete, ptr, hdr_type, type, count)
+
+// Wrapper to release an array of a certain number of data-only types that does
+// not contain any pointers or kernel addresses.
+#define hfs_delete_data(ptr, type, count) _io_delete(IODeleteData, ptr, type, count)
+
+#endif /* KERNEL */
 
 /*****************************************************************************
 	Functions from hfs_vnops.c
@@ -1140,6 +1329,11 @@ extern int hfs_isrbtree_active (struct hfsmount *hfsmp);
 extern errno_t hfs_get_fsinfo(struct hfsmount *hfsmp, void *a_data);
 extern void hfs_fsinfo_data_add(struct hfs_fsinfo_data *fsinfo, uint64_t entry);
 
+#if NEW_XATTR
+bool hfs_xattr_fext_find(xattr_io_info_t *info, uint32_t fs_bsize,
+		uint64_t off, HFSPlusExtentDescriptor *out, uint64_t *off_out);
+#endif
+
 struct hfs_sysctl_chain {
 	struct sysctl_oid *oid;
 	struct hfs_sysctl_chain *next;
@@ -1161,9 +1355,6 @@ SYSCTL_DECL(_vfs_generic_hfs);
 	}
 
 __END_DECLS
-
-#undef assert
-#define assert         Do_not_use_assert__Use_hfs_assert_instead
 
 #endif /* __APPLE_API_PRIVATE */
 #endif /* KERNEL */

@@ -217,6 +217,7 @@ static int insert_block(journal *jnl, struct bucket **buf_ptr, int blk_index, of
 	} while(0)
 
 
+#define BLHDR_TO_BLHDRIM(hdr) (block_list_header_in_memory *)((char *)(hdr) - offsetof(block_list_header_in_memory, blhdr))
 
 //
 // this isn't a great checksum routine but it will do for now.
@@ -540,7 +541,11 @@ write_journal_header(journal *jnl, int updating_start, uint32_t sequence_num)
 	return 0;
 }
 
-
+static inline int32_t
+journal_max_blocks(journal *jnl)
+{
+	return ((jnl->jhdr->blhdr_size / sizeof(block_info)) - 1);
+}
 
 //
 // this is a work function used to free up transactions that
@@ -568,13 +573,15 @@ free_old_stuff(journal *jnl)
 		for (blhdr = tr->blhdr; blhdr; blhdr = next_blhdr) {
 			next_blhdr = (block_list_header *)((long)blhdr->binfo[0].bnum);
 			blhdr->binfo[0].bnum = 0xdeadc0de;
-		    
-			hfs_free(blhdr, tr->tbuffer_size);
+			// get block_list_header_in_memory pointer, since this is what we really allocated in memory
+			block_list_header_in_memory *blhdrim = BLHDR_TO_BLHDRIM(blhdr);
+			hfs_free_data_shareable(blhdrim->buffers, tr->tbuffer_size - jnl->jhdr->blhdr_size);
+			hfs_delete_with_hdr(blhdrim, block_list_header_in_memory, block_info, journal_max_blocks(jnl));
 
 			KERNEL_DEBUG(0xbbbbc01c, jnl, tr, tr->tbuffer_size, 0, 0);
 		}
 		next = tr->next;
-		hfs_free(tr, sizeof(*tr));
+		hfs_free_type(tr, transaction);
 	}
 }
 
@@ -605,6 +612,11 @@ buffer_flushed_callback(struct buf *bp, void *arg)
 
 	// then we've already seen it
 	if (tr == NULL) {
+		return;
+	}
+
+	if (tr->total_bytes == (int)0xfbadc0de) {
+		// then someone beat us to it...
 		return;
 	}
 
@@ -641,6 +653,7 @@ buffer_flushed_callback(struct buf *bp, void *arg)
 	// this will single thread checking the transaction
 	lock_oldstart(jnl);
 
+	// re-check this after acquiring the lock
 	if (tr->total_bytes == (int)0xfbadc0de) {
 		// then someone beat us to it...
 		unlock_oldstart(jnl);
@@ -788,7 +801,7 @@ swap_block_list_header(journal *jnl, block_list_header *blhdr)
 	blhdr->checksum   = SWAP32(blhdr->checksum);
 	blhdr->flags      = SWAP32(blhdr->flags);
 
-	if (blhdr->num_blocks >= ((jnl->jhdr->blhdr_size / sizeof(block_info)) - 1)) {
+	if (blhdr->num_blocks >= journal_max_blocks(jnl)) {
 		printf("jnl: %s: blhdr num blocks looks suspicious (%d / blhdr size %d).  not swapping.\n", jnl->jdev_name, blhdr->num_blocks, jnl->jhdr->blhdr_size);
 		return;
 	}
@@ -877,7 +890,7 @@ grow_table(struct bucket **buf_ptr, int num_buckets, int new_size)
 		return current_size;
 	}
     
-	newBuf = hfs_malloc(new_size*sizeof(struct bucket));
+	newBuf = hfs_new_data(struct bucket, new_size);
 
 	//  printf("jnl: lookup_bucket: expanded co_buf to %d elems\n", new_size);
     
@@ -890,7 +903,7 @@ grow_table(struct bucket **buf_ptr, int num_buckets, int new_size)
 	}
     
 	// free the old container
-	hfs_free(*buf_ptr, num_buckets * sizeof(struct bucket));
+	hfs_delete_data(*buf_ptr, struct bucket, num_buckets);
     
 	// reset the buf_ptr
 	*buf_ptr = newBuf;
@@ -1154,7 +1167,7 @@ replay_journal(journal *jnl)
 	size_t		max_bsize = 0;		/* protected by block_ptr */
 	block_list_header *blhdr;
 	off_t		offset, txn_start_offset=0, blhdr_offset, orig_jnl_start;
-	char		*buff, *block_ptr=NULL;
+	char		*buff, *data_buff, *block_ptr=NULL;
 	struct bucket	*co_buf;
 	int		num_buckets = STARTING_BUCKETS, num_full, check_past_jnl_end = 1, in_uncharted_territory=0;
 	uint32_t	last_sequence_num = 0;
@@ -1175,10 +1188,13 @@ replay_journal(journal *jnl)
 	orig_jnl_start = jnl->jhdr->start;
 
 	// allocate memory for the header_block.  we'll read each blhdr into this
-	buff = hfs_malloc(jnl->jhdr->blhdr_size);
+	// When replaying a journal, the in-memory representation is the same as on disk representation, so no need to use
+	// block_list_header_in_memory structure when replaying
+	buff = hfs_new_with_hdr(block_list_header, block_info, journal_max_blocks(jnl));
+	data_buff = hfs_malloc_data_shareable(jnl->jhdr->blhdr_size);
 
 	// allocate memory for the coalesce buffer
-	co_buf = hfs_malloc(num_buckets*sizeof(struct bucket));
+	co_buf = hfs_new_data(struct bucket, num_buckets);
 
 restart_replay:
 
@@ -1194,13 +1210,16 @@ restart_replay:
 
 	while (check_past_jnl_end || jnl->jhdr->start != jnl->jhdr->end) {
 		offset = blhdr_offset = jnl->jhdr->start;
-		ret = read_journal_data(jnl, &offset, buff, jnl->jhdr->blhdr_size);
+
+		// Read block list header into a data buffer (that does not contain any pointers)
+		ret = read_journal_data(jnl, &offset, data_buff, jnl->jhdr->blhdr_size);
 		if (ret != (size_t)jnl->jhdr->blhdr_size) {
 			printf("jnl: %s: replay_journal: Could not read block list header block @ 0x%llx!\n", jnl->jdev_name, offset);
 			bad_blocks = 1;
 			goto bad_txn_handling;
 		}
-
+		// Copy the data buffer to the non data only buffer
+		memcpy(buff, data_buff, jnl->jhdr->blhdr_size);
 		blhdr = (block_list_header *)buff;
 		
 		orig_checksum = blhdr->checksum;
@@ -1303,7 +1322,7 @@ restart_replay:
 
 		if (blhdr->flags & BLHDR_CHECK_CHECKSUMS) {
 			check_block_checksums = 1;
-			block_ptr = hfs_malloc(max_bsize);
+			block_ptr = hfs_malloc_data_shareable(max_bsize);
 		} else {
 			block_ptr = NULL;
 		}
@@ -1321,7 +1340,13 @@ restart_replay:
 
 			size = blhdr->binfo[i].u.bi.bsize;
 			number = blhdr->binfo[i].bnum;
-			
+
+			if (size <= 0) {
+				printf("jnl: replay_journal: invalid bsize\n");
+				bad_blocks = 1;
+				goto bad_txn_handling;
+			}
+
 			// don't add "killed" blocks
 			if (number == (off_t)-1) {
 				//printf("jnl: replay_journal: skipping killed fs block (index %d)\n", i);
@@ -1381,7 +1406,7 @@ restart_replay:
 		}
 
 		if (block_ptr) {
-			hfs_free(block_ptr, max_bsize);
+			hfs_free_data_shareable(block_ptr, max_bsize);
 			block_ptr = NULL;
 		}
 		
@@ -1451,7 +1476,7 @@ restart_replay:
 		max_bsize = (max_bsize + PAGE_SIZE) & ~(PAGE_SIZE - 1);
 	}
 
-	block_ptr = hfs_malloc(max_bsize);
+	block_ptr = hfs_malloc_data_shareable(max_bsize);
 	
 	// Replay the coalesced entries in the co-buf
 	for(i = 0; i < num_full; i++) {
@@ -1490,22 +1515,28 @@ restart_replay:
     
 	// free block_ptr
 	if (block_ptr) {
-		hfs_free(block_ptr, max_bsize);
+		hfs_free_data_shareable(block_ptr, max_bsize);
 		block_ptr = NULL;
 	}
     
 	// free the coalesce buffer
-	hfs_free(co_buf, num_buckets*sizeof(struct bucket));
+	hfs_delete_data(co_buf, struct bucket, num_buckets);
 	co_buf = NULL;
-  
-	hfs_free(buff, jnl->jhdr->blhdr_size);
+
+	blhdr = (block_list_header *)buff;
+	hfs_delete_with_hdr(blhdr, block_list_header, block_info, journal_max_blocks(jnl));
+	hfs_free_data_shareable(data_buff, jnl->jhdr->blhdr_size);
 	return 0;
 
 bad_replay:
-	hfs_free(block_ptr, max_bsize);
-	hfs_free(co_buf, num_buckets*sizeof(struct bucket));
-	hfs_free(buff, jnl->jhdr->blhdr_size);
+	if (block_ptr) {
+		hfs_free_data_shareable(block_ptr, max_bsize);
+	}
+	hfs_delete_data(co_buf, struct bucket, num_buckets);
 
+	blhdr = (block_list_header *)buff;
+	hfs_delete_with_hdr(blhdr, block_list_header, block_info, journal_max_blocks(jnl));
+	hfs_free_data_shareable(data_buff, jnl->jhdr->blhdr_size);
 	return -1;
 }
 
@@ -1725,7 +1756,7 @@ journal_create(struct vnode *jvp,
 	}
 
 
-	jnl = hfs_mallocz(sizeof(struct journal));
+	jnl = hfs_malloc_type(struct journal);
 
 	jnl->jdev         = jvp;
 	jnl->jdev_offset  = offset;
@@ -1741,7 +1772,7 @@ journal_create(struct vnode *jvp,
 
 	get_io_info(jvp, phys_blksz, jnl, vfs_context_kernel());
 
-	jnl->header_buf = hfs_malloc(phys_blksz);
+	jnl->header_buf = hfs_malloc_data_shareable(phys_blksz);
 	jnl->header_buf_size = phys_blksz;
 
 	jnl->jhdr = (journal_header *)jnl->header_buf;
@@ -1830,9 +1861,9 @@ journal_create(struct vnode *jvp,
 
 
 bad_write:
-	hfs_free(jnl->header_buf, phys_blksz);
+	hfs_free_data_shareable(jnl->header_buf, phys_blksz);
 	jnl->jhdr = NULL;
-	hfs_free(jnl, sizeof(*jnl));
+	hfs_free_type(jnl, struct journal);
 cleanup_jdev_name:
 	vnode_putname_printable(jdev_name);
 	jnl = NULL;
@@ -1890,7 +1921,7 @@ journal_open(struct vnode *jvp,
 		goto cleanup_jdev_name;
 	}
 
-	jnl = hfs_mallocz(sizeof(struct journal));
+	jnl = hfs_malloc_type(struct journal);
 
 	jnl->jdev         = jvp;
 	jnl->jdev_offset  = offset;
@@ -1908,7 +1939,7 @@ journal_open(struct vnode *jvp,
 
 	get_io_info(jvp, phys_blksz, jnl, vfs_context_kernel());
 
-	jnl->header_buf = hfs_malloc(phys_blksz);
+	jnl->header_buf = hfs_malloc_data_shareable(phys_blksz);
 	jnl->header_buf_size = phys_blksz;
 
 	jnl->jhdr = (journal_header *)jnl->header_buf;
@@ -2099,8 +2130,8 @@ bad_journal:
 		VNOP_IOCTL(jvp, DKIOCSETBLOCKSIZE, (caddr_t)&orig_blksz, FWRITE, vfs_context_kernel());
 		printf("jnl: %s: open: restored block size after error\n", jdev_name);
 	}
-	hfs_free(jnl->header_buf, jnl->header_buf_size);
-	hfs_free(jnl, sizeof(*jnl));
+	hfs_free_data_shareable(jnl->header_buf, jnl->header_buf_size);
+	hfs_free_type(jnl, struct journal);
 cleanup_jdev_name:
 	vnode_putname_printable(jdev_name);
 	jnl = NULL;
@@ -2151,7 +2182,7 @@ journal_is_clean(struct vnode *jvp,
 
 	memset(&jnl, 0, sizeof(jnl));
 
-	jnl.header_buf = hfs_malloc(phys_blksz);
+	jnl.header_buf = hfs_malloc_data_shareable(phys_blksz);
 	jnl.header_buf_size = phys_blksz;
 
 	get_io_info(jvp, phys_blksz, &jnl, vfs_context_kernel());
@@ -2210,7 +2241,7 @@ journal_is_clean(struct vnode *jvp,
 	}
 
 get_out:
-	hfs_free(jnl.header_buf, jnl.header_buf_size);
+	hfs_free_data_shareable(jnl.header_buf, jnl.header_buf_size);
 cleanup_jdev_name:
 	vnode_putname_printable(jdev_name);
 	return ret;
@@ -2312,7 +2343,7 @@ journal_close(journal *jnl)
 
 	free_old_stuff(jnl);
 
-	hfs_free(jnl->header_buf, jnl->header_buf_size);
+	hfs_free_data_shareable(jnl->header_buf, jnl->header_buf_size);
 	jnl->jhdr = (void *)0xbeefbabe;
 
 	vnode_putname_printable(jnl->jdev_name);
@@ -2321,7 +2352,7 @@ journal_close(journal *jnl)
 	lck_mtx_destroy(&jnl->old_start_lock, jnl_mutex_group);
 	lck_mtx_destroy(&jnl->jlock, jnl_mutex_group);
 	lck_mtx_destroy(&jnl->flock, jnl_mutex_group);
-	hfs_free(jnl, sizeof(*jnl));
+	hfs_free_type(jnl, journal);
 }
 
 static void
@@ -2504,11 +2535,13 @@ journal_allocate_transaction(journal *jnl)
 		 */
 		was_vm_privileged = set_vm_privilege(TRUE);
 	}
-	tr = hfs_mallocz(sizeof(transaction));
+	tr = hfs_malloc_type(transaction);
 
 	tr->tbuffer_size = jnl->tbuffer_size;
 
-	tr->tbuffer = hfs_malloc(tr->tbuffer_size);
+	block_list_header_in_memory* blhdrim = hfs_new_with_hdr(block_list_header_in_memory, block_info, journal_max_blocks(jnl));
+	blhdrim->buffers = hfs_malloc_data_shareable(tr->tbuffer_size - jnl->jhdr->blhdr_size);
+	tr->tbuffer = (char*)&blhdrim->blhdr;
 
 	if (vfs_isswapmount(jnl->fsmount) && (was_vm_privileged == FALSE))
 		set_vm_privilege(FALSE);
@@ -2517,9 +2550,8 @@ journal_allocate_transaction(journal *jnl)
 	memset(tr->tbuffer, 0, BLHDR_CHECKSUM_SIZE);
 	// Fill up the rest of the block with unimportant bytes (0x5a 'Z' chosen for visibility)
 	memset(tr->tbuffer + BLHDR_CHECKSUM_SIZE, 0x5a, jnl->jhdr->blhdr_size - BLHDR_CHECKSUM_SIZE);
-
 	tr->blhdr = (block_list_header *)tr->tbuffer;
-	tr->blhdr->max_blocks = (jnl->jhdr->blhdr_size / sizeof(block_info)) - 1;
+	tr->blhdr->max_blocks = journal_max_blocks(jnl);
 	tr->blhdr->num_blocks = 1;      // accounts for this header block
 	tr->blhdr->bytes_used = jnl->jhdr->blhdr_size;
 	tr->blhdr->flags = BLHDR_CHECK_CHECKSUMS | BLHDR_FIRST_HEADER;
@@ -2672,10 +2704,10 @@ journal_modify_block_start(journal *jnl, struct buf *bp)
 
 				printf("jnl: %s: phys blksz got bigger (was: %d/%d now %d)\n",
 				       jnl->jdev_name, jnl->header_buf_size, jnl->jhdr->jhdr_size, phys_blksz);
-				new_header_buf = hfs_malloc(phys_blksz);
+				new_header_buf = hfs_malloc_data_shareable(phys_blksz);
 				memcpy(new_header_buf, jnl->header_buf, jnl->header_buf_size);
 				memset(&new_header_buf[jnl->header_buf_size], 0x18, (phys_blksz - jnl->header_buf_size));
-				hfs_free(jnl->header_buf, jnl->header_buf_size);
+				hfs_free_data_shareable(jnl->header_buf, jnl->header_buf_size);
 				jnl->header_buf = new_header_buf;
 				jnl->header_buf_size = phys_blksz;
 				
@@ -2858,19 +2890,20 @@ journal_modify_block_end(journal *jnl, struct buf *bp, void (*func)(buf_t bp, vo
 		// through prev->binfo[0].bnum.  that's a skanky way to do things but
 		// avoids having yet another linked list of small data structures to manage.
 
-		nblhdr = hfs_malloc(tr->tbuffer_size);
-
+		block_list_header_in_memory* blhdrim = hfs_new_with_hdr(block_list_header_in_memory, block_info, journal_max_blocks(jnl));
+		blhdrim->buffers = hfs_malloc_data_shareable(tr->tbuffer_size - jnl->jhdr->blhdr_size);
+		nblhdr = &blhdrim->blhdr;
 		// journal replay code checksum check depends on this.
 		memset(nblhdr, 0, BLHDR_CHECKSUM_SIZE);
 		// Fill up the rest of the block with unimportant bytes
-		memset(nblhdr + BLHDR_CHECKSUM_SIZE, 0x5a, jnl->jhdr->blhdr_size - BLHDR_CHECKSUM_SIZE);
+		memset((char*)nblhdr + BLHDR_CHECKSUM_SIZE, 0x5a, jnl->jhdr->blhdr_size - BLHDR_CHECKSUM_SIZE);
 
 		// initialize the new guy
-		nblhdr->max_blocks = (jnl->jhdr->blhdr_size / sizeof(block_info)) - 1;
+		nblhdr->max_blocks = journal_max_blocks(jnl);
 		nblhdr->num_blocks = 1;      // accounts for this header block
 		nblhdr->bytes_used = jnl->jhdr->blhdr_size;
 		nblhdr->flags = BLHDR_CHECK_CHECKSUMS;
-	    
+
 		tr->num_blhdrs++;
 		tr->total_bytes += jnl->jhdr->blhdr_size;
 
@@ -2917,14 +2950,13 @@ journal_modify_block_end(journal *jnl, struct buf *bp, void (*func)(buf_t bp, vo
 		 */
 		task_update_logical_writes(current_task(), (2 * bsize), TASK_WRITE_METADATA, vp);
 		/*
-		 * Newer kernels track physical metadata writes separately; older
-		 * (10.15-era) kernels only provide logical write accounting.
+		 * Update the physical writes counter for metadata writes.
+		 * We use (2 * bsize) to account for the write to the on-disk journal
+		 * followed by write to actual location later.
 		 */
-#if defined(TASK_PHYSICAL_WRITE_METADATA) && defined(TASK_BALANCE_CREDIT)
 		task_update_physical_writes(current_task(), TASK_PHYSICAL_WRITE_METADATA,
 									(2 * bsize),
 									TASK_BALANCE_CREDIT);
-#endif
 
 		if (func) {
 			void (*old_func)(buf_t, void *)=NULL, *old_arg=NULL;
@@ -3096,7 +3128,7 @@ trim_realloc(journal *jnl, struct jnl_trim_list *trim)
 		 */
 		was_vm_privileged = set_vm_privilege(TRUE);
 	}
-	new_extents = hfs_malloc(new_allocated_count * sizeof(dk_extent_t));
+	new_extents = hfs_new_data(dk_extent_t, new_allocated_count);
 	if (vfs_isswapmount(jnl->fsmount) && (was_vm_privileged == FALSE))
 		set_vm_privilege(FALSE);
 
@@ -3117,7 +3149,7 @@ trim_realloc(journal *jnl, struct jnl_trim_list *trim)
 		memmove(new_extents,
 				trim->extents,
 				trim->allocated_count * sizeof(dk_extent_t));
-		hfs_free(trim->extents, trim->allocated_count * sizeof(dk_extent_t));
+		hfs_delete_data(trim->extents, dk_extent_t, trim->allocated_count);
 	}
 	
 	trim->allocated_count = new_allocated_count;
@@ -3695,7 +3727,7 @@ journal_trim_flush(journal *jnl, transaction *tr)
 	 * holding any locks.
 	 */
 	if (tr->trim.extents) {			
-		hfs_free(tr->trim.extents, tr->trim.allocated_count * sizeof(dk_extent_t));
+		hfs_delete_data(tr->trim.extents, dk_extent_t, tr->trim.allocated_count);
 		tr->trim.allocated_count = 0;
 		tr->trim.extent_count = 0;
 		tr->trim.extents = NULL;
@@ -3817,9 +3849,13 @@ end_transaction(transaction *tr, int force_it, errno_t (*callback)(void*), void 
 	 * occurred while we were waiting for it to finish, we
 	 * need to notice and abort the current transaction
 	 */
-	if ((jnl->flags & JOURNAL_INVALID) || jnl->flush_aborted == TRUE) {
+	bool is_revoked = (vnode_isrecycled(jnl->jdev) || ((jnl->fsdev != jnl->jdev) && vnode_isrecycled(jnl->fsdev)));
+	if ((jnl->flags & JOURNAL_INVALID) || jnl->flush_aborted == TRUE || is_revoked) {
 		unlock_condition(jnl, &jnl->flushing);
 
+		if (is_revoked) {
+			jnl->flags |= JOURNAL_DEV_REVOKED;
+		}
 		abort_transaction(jnl, tr);
 		ret_val = -1;
 		KERNEL_DEBUG(0xbbbbc018|DBG_FUNC_END, jnl, tr, ret_val, 0, 0);
@@ -3905,7 +3941,11 @@ end_transaction(transaction *tr, int force_it, errno_t (*callback)(void*), void 
 		buf_t	sbp;
 		int32_t	bsize;
 
-		tbuffer_offset = jnl->jhdr->blhdr_size;
+		// get block_list_header_in_memory pointer, since this is what we really allocated in memory and where the pointer
+		// to the buffers buffer is
+		block_list_header_in_memory *blhdrim = BLHDR_TO_BLHDRIM(blhdr);
+
+		tbuffer_offset = 0;
 
 		for (i = 1; i < blhdr->num_blocks; i++) {
 
@@ -3955,8 +3995,8 @@ end_transaction(transaction *tr, int force_it, errno_t (*callback)(void*), void 
 				bsize = buf_size(bp);
 
 				buf_setfilter(bp, NULL, NULL, &func, &arg);
-				
-				blkptr = (char *)&((char *)blhdr)[tbuffer_offset];
+
+				blkptr = (char*)&blhdrim->buffers[tbuffer_offset];
 
 				sbp = buf_create_shadow_priv(bp, FALSE, (uintptr_t)blkptr, 0, 0);
 
@@ -4075,6 +4115,7 @@ finish_end_transaction(transaction *tr, errno_t (*callback)(void*), void *callba
 	int		bufs_written = 0;
 	int		ret_val = 0;
 	boolean_t	was_vm_privileged = FALSE;
+	char *data_buff = hfs_malloc_data_shareable(jnl->jhdr->blhdr_size);
 
 	KERNEL_DEBUG(0xbbbbc028|DBG_FUNC_START, jnl, tr, 0, 0, 0);
 
@@ -4091,7 +4132,9 @@ finish_end_transaction(transaction *tr, errno_t (*callback)(void*), void *callba
 	end  = jnl->jhdr->end;
 
 	for (blhdr = tr->blhdr; blhdr; blhdr = (block_list_header *)((long)blhdr->binfo[0].bnum)) {
-
+		// get block_list_header_in_memory pointer, since this is what we really allocated in memory and where the pointer
+		// to the buffers buffer is
+		block_list_header_in_memory *blhdrim = BLHDR_TO_BLHDRIM(blhdr);
 		amt = blhdr->bytes_used;
 
 		blhdr->binfo[0].u.bi.b.sequence_num = tr->sequence_num;
@@ -4099,8 +4142,8 @@ finish_end_transaction(transaction *tr, errno_t (*callback)(void*), void *callba
 		blhdr->checksum = 0;
 		blhdr->checksum = calc_checksum((char *)blhdr, BLHDR_CHECKSUM_SIZE);
 
-		bparray = hfs_malloc(blhdr->num_blocks * sizeof(buf_t));
-		tbuffer_offset = jnl->jhdr->blhdr_size;
+		bparray = hfs_new(buf_t, blhdr->num_blocks);
+		tbuffer_offset = 0;
 
 		for (i = 1; i < blhdr->num_blocks; i++) {
 			void (*func)(buf_t, void *);
@@ -4185,7 +4228,7 @@ finish_end_transaction(transaction *tr, errno_t (*callback)(void*), void *callba
 				bparray[i] = bp;
 				bsize = buf_size(bp);
 				blhdr->binfo[i].u.bi.bsize = bsize;
-				blhdr->binfo[i].u.bi.b.cksum = calc_checksum(&((char *)blhdr)[tbuffer_offset], bsize);
+				blhdr->binfo[i].u.bi.b.cksum = calc_checksum(&blhdrim->buffers[tbuffer_offset], bsize);
 			} else {
 				bparray[i] = NULL;
 				bsize = blhdr->binfo[i].u.bi.bsize;
@@ -4200,8 +4243,20 @@ finish_end_transaction(transaction *tr, errno_t (*callback)(void*), void *callba
 		 */
 		wait_condition(jnl, &jnl->writing_header, "finish_end_transaction");
 
-		if (jnl->write_header_failed == FALSE)
-			ret = write_journal_data(jnl, &end, blhdr, amt);
+		if (jnl->write_header_failed == FALSE) {
+			int header_amt = amt;
+			int buffers_amt = 0;
+			if (amt > jnl->jhdr->blhdr_size) {
+				header_amt = jnl->jhdr->blhdr_size;
+				buffers_amt = amt - header_amt;
+			}
+			// Copy the non data only buffer to the data buffer, and write it to disk
+			memcpy(data_buff, blhdr, header_amt);
+			ret = write_journal_data(jnl, &end, data_buff, header_amt);
+			if (buffers_amt) {
+				ret += write_journal_data(jnl, &end, blhdrim->buffers, buffers_amt);
+			}
+		}
 		else 
 			ret_val = -1;
 		/*
@@ -4211,8 +4266,7 @@ finish_end_transaction(transaction *tr, errno_t (*callback)(void*), void *callba
 		for (i = 1; i < blhdr->num_blocks; i++)
 			blhdr->binfo[i].u.bp = bparray[i];
 
-		hfs_free(bparray, blhdr->num_blocks * sizeof(buf_t));
-
+		hfs_delete(bparray, buf_t, blhdr->num_blocks);
 		if (ret_val == -1)
 			goto bad_journal;
 
@@ -4356,6 +4410,8 @@ bad_journal:
 	if (vfs_isswapmount(jnl->fsmount) && (was_vm_privileged == FALSE))
 		set_vm_privilege(FALSE);
 
+	hfs_free_data_shareable(data_buff, jnl->jhdr->blhdr_size);
+
 	KERNEL_DEBUG(0xbbbbc028|DBG_FUNC_END, jnl, tr, bufs_written, ret_val, 0);
 
 	return (ret_val);
@@ -4445,7 +4501,9 @@ abort_transaction(journal *jnl, transaction *tr)
 				sbp = tbp;
 				buf_setfilter(tbp, NULL, NULL, NULL, NULL);
 			} else {
-				hfs_assert(ISSET(buf_flags(tbp), B_LOCKED));
+				if (!(jnl->flags & JOURNAL_DEV_REVOKED)) {
+					hfs_assert(ISSET(buf_flags(tbp), B_LOCKED));
+				}
 
 				sbp = NULL;
 
@@ -4501,7 +4559,10 @@ abort_transaction(journal *jnl, transaction *tr)
 
 		// we can free blhdr here since we won't need it any more
 		blhdr->binfo[0].bnum = 0xdeadc0de;
-		hfs_free(blhdr, tr->tbuffer_size);
+		// get block_list_header_in_memory pointer, since this is what we really allocated in memory
+		block_list_header_in_memory *blhdrim = BLHDR_TO_BLHDRIM(blhdr);
+		hfs_free_data_shareable(blhdrim->buffers, tr->tbuffer_size - jnl->jhdr->blhdr_size);
+		hfs_delete_with_hdr(blhdrim, block_list_header_in_memory, block_info, journal_max_blocks(jnl));
 	}
 
 	/*
@@ -4516,7 +4577,7 @@ abort_transaction(journal *jnl, transaction *tr)
 	
 	
 	if (tr->trim.extents) {
-		hfs_free(tr->trim.extents, tr->trim.allocated_count * sizeof(dk_extent_t));
+		hfs_delete_data(tr->trim.extents, dk_extent_t, tr->trim.allocated_count);
 	}
 	tr->trim.allocated_count = 0;
 	tr->trim.extent_count = 0;
@@ -4524,7 +4585,7 @@ abort_transaction(journal *jnl, transaction *tr)
 	tr->tbuffer     = NULL;
 	tr->blhdr       = NULL;
 	tr->total_bytes = 0xdbadc0de;
-	hfs_free(tr, sizeof(*tr));
+	hfs_free_type(tr, transaction);
 
 	KERNEL_DEBUG(0xbbbbc034|DBG_FUNC_END, jnl, tr, 0, 0, 0);
 }

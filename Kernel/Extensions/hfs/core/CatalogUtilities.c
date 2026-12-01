@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2002, 2004-2015 Apple Inc. All rights reserved.
+ * Copyright (c) 2000-2002, 2004-2023 Apple Inc. All rights reserved.
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -58,7 +58,7 @@ LocateCatalogNodeByKey(const ExtendedVCB *volume, u_int32_t hint, CatalogKey *ke
 	struct BTreeIterator *searchIterator;
 	FCB			*fcb;
 
-	searchIterator = hfs_mallocz(sizeof(struct BTreeIterator));
+	searchIterator = hfs_malloc_type(struct BTreeIterator);
 
 	fcb = GetFileControlBlock(volume->catalogRefNum);
 
@@ -84,22 +84,13 @@ LocateCatalogNodeByKey(const ExtendedVCB *volume, u_int32_t hint, CatalogKey *ke
 	}	
 
 	if (result) {
-		hfs_free(searchIterator, sizeof(*searchIterator));
+		hfs_free_type(searchIterator, struct BTreeIterator);
 		return result;
 	}
 	
 	// if we got a thread record, then go look up real record
 	switch ( dataPtr->recordType )
 	{
-
-#if CONFIG_HFS_STD
-		case kHFSFileThreadRecord:
-		case kHFSFolderThreadRecord:
-			threadParentID = dataPtr->hfsThread.parentID;
-			nodeName = (CatalogName *) &dataPtr->hfsThread.nodeName;
-			break;
-#endif
-
 		case kHFSPlusFileThreadRecord:
 		case kHFSPlusFolderThreadRecord:
 			threadParentID = dataPtr->hfsPlusThread.parentID;
@@ -114,7 +105,7 @@ LocateCatalogNodeByKey(const ExtendedVCB *volume, u_int32_t hint, CatalogKey *ke
 	if ( threadParentID )		// found a thread
 		result = LocateCatalogRecord(volume, threadParentID, nodeName, kNoHint, keyPtr, dataPtr, newHint);
 	
-	hfs_free(searchIterator, sizeof(*searchIterator));
+	hfs_free_type(searchIterator, struct BTreeIterator);
 	return result;
 }
 
@@ -138,7 +129,7 @@ LocateCatalogRecord(const ExtendedVCB *volume, HFSCatalogNodeID folderID, const 
 	FCB *fcb;
 	BTreeControlBlock *btcb;
 
-	searchIterator = hfs_mallocz(sizeof(struct BTreeIterator));
+	searchIterator = hfs_malloc_type(struct BTreeIterator);
 
 	fcb = GetFileControlBlock(volume->catalogRefNum);
 	btcb = (BTreeControlBlock *)fcb->fcbBTCBPtr;
@@ -155,7 +146,7 @@ LocateCatalogRecord(const ExtendedVCB *volume, HFSCatalogNodeID folderID, const 
 		BlockMoveData(&searchIterator->key, keyPtr, CalcKeySize(btcb, &searchIterator->key));
 	}
 
-	hfs_free(searchIterator, sizeof(*searchIterator));
+	hfs_free_type(searchIterator, struct BTreeIterator);
 	return (result == btNotFound ? cmNotFound : result);
 }
 
@@ -184,20 +175,6 @@ BuildCatalogKey(HFSCatalogNodeID parentID, const CatalogName *cName, Boolean isH
 			key->hfsPlus.keyLength += sizeof(UniChar) * cName->ustr.length;	// add CName size to key length
 		}
 	}
-#if CONFIG_HFS_STD
-	else
-	{
-		key->hfs.keyLength		= kHFSCatalogKeyMinimumLength;	// initial key length (1 + 4 + 1)
-		key->hfs.reserved		= 0;				// clear unused byte
-		key->hfs.parentID		= parentID;			// set parent ID
-		key->hfs.nodeName[0]	= 0;				// null CName length
-		if ( cName != NULL )
-		{
-			UpdateCatalogName(cName->pstr, key->hfs.nodeName);
-			key->hfs.keyLength += key->hfs.nodeName[0];		// add CName size to key length
-		}
-	}
-#endif
 
 }
 
@@ -225,25 +202,6 @@ BuildCatalogKeyUTF8(ExtendedVCB *volume, HFSCatalogNodeID parentID, const unsign
 			key->hfsPlus.keyLength += unicodeBytes;
 		}
 	}
-#if CONFIG_HFS_STD
-	else {
-		key->hfs.keyLength		= kHFSCatalogKeyMinimumLength;	// initial key length (1 + 4 + 1)
-		key->hfs.reserved		= 0;				// clear unused byte
-		key->hfs.parentID		= parentID;			// set parent ID
-		key->hfs.nodeName[0]	= 0;				// null CName length
-		if ( nameLength > 0 ) {
-			err = utf8_to_hfs(volume, nameLength, name, &key->hfs.nodeName[0]);
-			/*
-			 * Retry with MacRoman in case that's how it was exported.
-			 * When textEncoding != NULL we know that this is a create
-			 * or rename call and can skip the retry (ugly but it works).
-			 */
-			if (err)
-				err = utf8_to_mac_roman(nameLength, name, &key->hfs.nodeName[0]);
-			key->hfs.keyLength += key->hfs.nodeName[0];		// add CName size to key length
-		}
-	}
-#endif
 
 	if (err) {
 		if (err == ENAMETOOLONG)
@@ -269,7 +227,7 @@ FlushCatalog(ExtendedVCB *volume)
 	FCB *	fcb;
 	OSErr	result;
 	struct hfsmount *hfsmp = VCBTOHFS (volume);
-	
+	bool hfs_extime = (hfsmp->hfs_flags & HFS_EXPANDED_TIMES);
 	fcb = GetFileControlBlock(volume->catalogRefNum);
 	result = BTFlushPath(fcb);
 
@@ -281,7 +239,7 @@ FlushCatalog(ExtendedVCB *volume)
 		{
 			hfs_lock_mount (hfsmp);
 			MarkVCBDirty(volume);	// Mark the VCB dirty
-			volume->vcbLsMod = GetTimeUTC();	// update last modified date
+			volume->vcbLsMod = GetTimeUTC(hfs_extime);	// update last modified date
 			hfs_unlock_mount (hfsmp);
 
 		//	result = FlushVolumeControlBlock(volume);
@@ -327,13 +285,8 @@ CopyCatalogName(const CatalogName *srcName, CatalogName *dstName, Boolean isHFSP
 	}
 	
 	if (isHFSPlus) {
-		length = sizeof(UniChar) * (srcName->ustr.length + 1);
+		length = sizeof(UniChar) * (MIN(srcName->ustr.length, kHFSPlusMaxFileNameChars) + 1);
 	}
-#if CONFIG_HFS_STD
-	else {
-		length = sizeof(u_int8_t) + srcName->pstr[0];
-	}
-#endif
 
 	if ( length > 1 )
 		BlockMoveData(srcName, dstName, length);
