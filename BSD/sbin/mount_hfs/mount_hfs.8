@@ -1,109 +1,80 @@
-.\" Copyright (c) 2002 Apple Computer, Inc. All rights reserved.
-.\" 
-.\" The contents of this file constitute Original Code as defined in and
-.\" are subject to the Apple Public Source License Version 1.1 (the
-.\" "License").  You may not use this file except in compliance with the
-.\" License.  Please obtain a copy of the License at
-.\" http://www.apple.com/publicsource and read it before using this file.
-.\" 
-.\" This Original Code and all software distributed under the License are
-.\" distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
-.\" EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
-.\" INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
-.\" FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
-.\" License for the specific language governing rights and limitations
-.\" under the License.
-.\" 
-.\"     @(#)mount_hfs.8
-.Dd March 14, 2001
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\" Copyright (c) 2026 The Minkar contributors
+.\" Part of Minkar.
+.Dd December 1, 2026
 .Dt MOUNT_HFS 8
-.Os "Mac OS X"
+.Os
 .Sh NAME
 .Nm mount_hfs
-.Nd mount an HFS/HFS+ file system
+.Nd mount an HFS Plus or HFS file system
 .Sh SYNOPSIS
-.Nm mount_hfs
-.Op Fl e Ar encoding
+.Nm
+.Op Fl xwjc
 .Op Fl u Ar user
 .Op Fl g Ar group
 .Op Fl m Ar mask
+.Op Fl e Ar encoding
+.Op Fl t Ar tbuffer-size
 .Op Fl o Ar options
-.Op Fl j
-.Op Fl c
-.Op Fl w
-.Op Fl x
-.Ar special 
-.Ar directory
+.Ar special-device
+.Ar filesystem-node
 .Sh DESCRIPTION
-The
-.Nm mount_hfs
-command attaches the HFS file system residing on the device
-.Pa special
-to the global file system namespace at the location indicated by
-.Pa directory .
-This command is normally executed by
+.Nm
+attaches the HFS Plus, HFSX or HFS volume on
+.Ar special-device
+to the directory
+.Ar filesystem-node .
+It is usually run by
 .Xr mount 8
-at boot time.
+or by
+.Xr diskarbitrationd 8 .
 .Pp
-The options are as follows:
+The options are:
 .Bl -tag -width indent
-.It Fl e Ar encoding (standard HFS volumes only)
-Specify the Macintosh encoding. The following encodings are supported:
-.Pp
-Arabic, ChineseSimp, ChineseTrad, Croatian, Cyrillic, Greek, Hebrew,
-Icelandic, Japanese, Korean, Roman (default), Romanian, Thai, Turkish
+.It Fl o Ar options
+Options of
+.Xr mount 8 ,
+among them
+.Cm noowners
+(the volume's owners are ignored and its files belong to whoever mounted
+it),
+.Cm perm
+and
+.Cm update .
 .It Fl u Ar user
-Set the owner of the files in the file system to
-.Pa user . 
-The default owner is the owner of the directory on which
-the file system is being mounted.
-The
-.Pa user
-may be a user-name, or a numeric value.
+The owner of the files when owners are ignored: a name or a number.
 .It Fl g Ar group
-Set the group of the files in the file system to
-.Pa group . 
-The default group is the group of the directory on which
-the file system is being mounted.
-The
-.Pa group
-may be a group-name, or a numeric value.
+Their group: a name or a number.
 .It Fl m Ar mask
-Specify the maximum file permissions for files in the file system.
-(For example, a
-.Pa mask
-of 755 specifies that, by default, the owner should have read, write,
-and execute permissions for files, but others should only have read
-and execute permissions.  See chmod(1) for more information about
-octal file modes.)  Only the nine low-order bits of
-.Pa mask
-are used.  The default
-.Pa mask
-is taken from the directory on which the file system is being mounted.
-.It Fl o
-Options are specified with a
-.Fl o
-flag followed by a comma separated string of options.
-See the
-.Xr mount 8
-man page for possible options and their meanings.
-.It Fl j
-Ignore the journal for this mount.
-.It Fl c
-Disable group commit for journaling.
-.It Fl w
-Mount the HFS wrapper volume.
+Their permissions, in octal, when owners are ignored.
+.It Fl e Ar encoding
+The text encoding used for the names of a plain HFS volume, by name
+(for example
+.Cm Roman ,
+.Cm Japanese ,
+.Cm Cyrillic )
+or by number.
+HFS Plus names are Unicode and need none.
 .It Fl x
-Disable execute permissions on a standard HFS file system.
+Files on the volume may not be executed.
+.It Fl w
+Mount the HFS wrapper of an HFS Plus volume instead of the volume inside it.
+.It Fl j
+Do not use the volume's journal.
+.It Fl c
+Do not group journal commits.
+.It Fl t Ar tbuffer-size
+The size of the journal's transaction buffer, in bytes, or with a
+.Sq k
+or
+.Sq m
+suffix.
 .El
+.Sh EXIT STATUS
+0 on success, nonzero on failure.
 .Sh SEE ALSO
 .Xr mount 2 ,
-.Xr unmount 2 ,
-.Xr fstab 5 ,
-.Xr mount 8
-.Sh BUGS
-Some HFS file systems with highly fragmented catalog files may not mount.
-.Sh HISTORY
-The
-.Nm mount_hfs
-utility first appeared in Mac OS X Server 1.0.
+.Xr fsck_hfs 8 ,
+.Xr hfs.util 8 ,
+.Xr mount 8 ,
+.Xr newfs_hfs 8

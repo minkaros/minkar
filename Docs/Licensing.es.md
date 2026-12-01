@@ -8,8 +8,8 @@ las lleva. Esta página es el plan y su estado.
 
 ## Estado
 
-El 1 de diciembre de 2026, `devel` tiene 319 ficheros bajo la APSL 1.x (18 bajo la 1.0, 286
-bajo la 1.1 y 15 bajo la 1.2), frente a 855 esa misma mañana. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt)
+El 1 de diciembre de 2026, `devel` tiene 253 ficheros bajo la APSL 1.x (11 bajo la 1.0, 240
+bajo la 1.1 y 2 bajo la 1.2), frente a 855 esa misma mañana. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt)
 los lista uno a uno, y NOTICE los resume por componente. La lista solo puede encoger:
 `tools/check/apsl1x.py`, que ejecuta la CI, falla si un fichero bajo la APSL 1.x no está en
 ella, y si la lista nombra un fichero que ya no lo está (`apsl1x.py --update` lo quita).
@@ -45,4 +45,5 @@ original (pruebas, puertas de arranque), nunca contra su código.
 | L6 | Ningún fichero bajo la APSL 1.x en ningún sitio: la lista vacía y NOTICE sin esa sección | días |
 
 Ya hecho: los ficheros de dtrace bajo la APSL 1.1 son propios de Minkar, y las herramientas
-CTF de minkar-toolchain no tienen ninguno.
+CTF de minkar-toolchain no tienen ninguno. hfs.util está reescrito en sala limpia (BSD-2-Clause) y
+fstyp_hfs, que nada usaba, ya no está.

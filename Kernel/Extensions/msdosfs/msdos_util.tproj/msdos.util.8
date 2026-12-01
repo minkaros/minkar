@@ -1,97 +1,74 @@
-.\""Copyright (c) 2001 Apple Computer, Inc. All Rights Reserved.
-.\"The contents of this file constitute Original Code as defined in and are 
-.\"subject to the Apple Public Source License Version 1.2 (the 'License'). 
-.\"You may not use this file except in compliance with the
-.\"License. Please obtain a copy of the License at 
-.\"http://www.apple.com/publicsource and read it before using this file.
-.\"
-.\"This Original Code and all software distributed under the License are 
-.\"distributed on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER 
-.\"EXPRESS OR IMPLIED, AND APPLE
-.\"HEREBY DISCLAIMS ALL SUCH WARRANTIES, INCLUDING WITHOUT LIMITATION, ANY 
-.\"WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE,
-.\"QUIET ENJOYMENT OR NON-INFRINGEMENT. Please see the License for the 
-.\"specific language governing rights and limitations under the License."
-.Dd March 24, 2001
-.Dt MSDOS.UTIL 8 
-.Os Darwin
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\" Copyright (c) 2026 The Minkar contributors
+.\" Part of Minkar.
+.Dd December 1, 2026
+.Dt MSDOS.UTIL 8
+.Os
 .Sh NAME
 .Nm msdos.util
-.Nd DOS/Windows (FAT) file system utility
+.Nd FAT file system utility for DiskArbitration
 .Sh SYNOPSIS
 .Nm
-.Fl m Ar mountflag1 mountflag2 mountflag3 mountflag4
-.Ar device node
-.Pp
+.Fl p Ar device
+.Cm removable Ns | Ns Cm fixed
+.Cm readonly Ns | Ns Cm writable
 .Nm
-.Fl p Ar mountflag1 mountflag2 mountflag3 mountflag4
-.Ar device
-.Pp
+.Fl m Ar device mountpoint
+.Cm removable Ns | Ns Cm fixed
+.Cm readonly Ns | Ns Cm writable
+.Cm suid Ns | Ns Cm nosuid
+.Cm dev Ns | Ns Cm nodev
 .Nm
-.Fl u
-.Ar device
-.Pp
+.Fl u Ar device mountpoint
 .Nm
-.Fl k
-.Ar device
-.Pp
+.Fl k Ar device
 .Nm
-.Fl n
-.Ar device name
+.Fl n Ar device name
 .Sh DESCRIPTION
-The
 .Nm
-command supports the mounting, probing, and unmounting of FAT file systems.
-.Pp
-Options:
-.Bl -tag -compact -offset indent
-.It Fl m Ar mountflag1 mountflag2 mountflag3 mountflag4
-mount
-.It Fl n 
-set name
-.It Fl p Ar mountflag1 mountflag2 mountflag3 mountflag4
-probe for mounting
-.It Fl u 
-unmount
-.It Fl k
-print volume UUID
-.El
-.Pp
-.Ar mountflags 
-above are either:
-.Bl -bullet -compact -offset indent
-.It
-.Ar removable 
-or
-.Ar fixed
-.It
-.Ar readonly
-or
-.Ar writeable  
-.It
-.Ar suid
-or
-.Ar nosuid  
-.It
-.Ar dev
-or
-.Ar nodev
-.El
-.Pp
-FAT volumes do not actually have a volume UUID.
-They have an optional 4-byte volume ID.
-If a volume has an ID, then it will be converted to a version 3 UUID
-using MD5 to checksum the kFSUUIDNamespaceSHA1 UUID folowed by the volume ID.
-.Pp
-For the
-.Fl k
-option, if the volume has a volume ID, the exit status will be 253 and the UUID
-will be printed to standard out, without any trailing newline.
-Otherwise, if the volume appears to be FAT, the exit status will be 255.
-If the volume does not appear to be FAT, the exit status will be 254.
-.Sh FILES
-.Pa /System/Library/Filesystems/msdos.fs/Contents/Resources/msdos.util
-.Sh SEE ALSO 
+answers what the system asks of a FAT12, FAT16 or FAT32 volume.
+It lives in the
+.Pa msdos.fs
+file system bundle, where
 .Xr diskarbitrationd 8
-.Sh HISTORY
-Derived from the Openstep Workspace Manager file system utility programs.
+finds it.
+.Ar device
+is a disk node's name without
+.Pa /dev ,
+such as
+.Pa disk3s1 .
+.Bl -tag -width indent
+.It Fl p
+Probes the volume: prints its label and exits with
+.Dv FSUR_RECOGNIZED
+for a FAT volume,
+.Dv FSUR_UNRECOGNIZED
+otherwise.
+.It Fl m
+Mounts the volume on
+.Ar mountpoint
+through
+.Xr mount_msdos 8 ,
+with the options the four flags ask for.
+.It Fl u
+Unmounts it.
+.It Fl k
+Prints the volume's UUID, made from its serial number and its size in
+sectors.
+.It Fl n
+Writes
+.Ar name
+as the volume's label.
+.El
+.Sh EXIT STATUS
+The
+.Dv FSUR_
+codes of
+.In sys/loadable_fs.h ,
+.Dv FSUR_INVAL
+for a wrong argument.
+.Sh SEE ALSO
+.Xr diskutil 8 ,
+.Xr fsck_msdos 8 ,
+.Xr mount_msdos 8 ,
+.Xr newfs_msdos 8

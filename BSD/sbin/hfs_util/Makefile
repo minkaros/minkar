@@ -2,10 +2,12 @@
 # Copyright (c) 2026 The Minkar contributors
 # Part of Minkar.
 #
-# hfs.util and the hfs.fs bundle, from Apple's hfs project (APSL), in
-# Kernel/Extensions/hfs: diskarbitrationd probes HFS Plus volumes with
-# hfs.util (name, UUID) and finds fsck_hfs, mount_hfs and newfs_hfs
-# through the bundle, as on macOS.
+# hfs.util and the hfs.fs bundle (Kernel/Extensions/hfs): diskarbitrationd
+# probes HFS Plus volumes with hfs.util (name, UUID) and finds fsck_hfs,
+# mount_hfs and newfs_hfs through the bundle, as on macOS. hfs.util is
+# Minkar's own (hfs_util/hfsutil.c, BSD-2-Clause, written in a clean room
+# from what diskarbitrationd and diskutil ask of it); the bundle's
+# Info.plist and resources are from Apple's hfs project.
 
 SUBDIR =
 MK_WERROR = no
@@ -13,7 +15,7 @@ WARNS ?= 0
 HFS = ${ROOT_SOURCE_DIR}/Kernel/Extensions/hfs
 .PATH: ${HFS}/hfs_util
 PROG =	hfs.util
-SRCS =	hfsutil_main.c hfsutil_jnl.c
+SRCS =	hfsutil.c
 MAN =
 FSB =	/System/Library/Filesystems/hfs.fs
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \

@@ -8,8 +8,8 @@ is replacing every file under them. This page is the plan and its state.
 
 ## Where it stands
 
-On 1 Dec 2026, `devel` has 319 files under the APSL 1.x (18 under 1.0, 286 under 1.1 and
-15 under 1.2), down from 855 that morning. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt) lists
+On 1 Dec 2026, `devel` has 253 files under the APSL 1.x (11 under 1.0, 240 under 1.1 and
+2 under 1.2), down from 855 that morning. [tools/check/apsl1x-allowed.txt](../tools/check/apsl1x-allowed.txt) lists
 each of them, and NOTICE sums them up by component. The list may only shrink:
 `tools/check/apsl1x.py`, which the CI runs, fails when a file under the APSL 1.x is not on
 it, and when the list names a file that no longer is (`apsl1x.py --update` takes it off).
@@ -45,4 +45,5 @@ is set aside before the work starts. A rewrite is checked against the original's
 | L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | days |
 
 Already done: dtrace's files under the APSL 1.1 are Minkar's own, and minkar-toolchain's CTF
-tools have none.
+tools have none. hfs.util is rewritten in a clean room (BSD-2-Clause), and fstyp_hfs,
+which nothing used, is gone.

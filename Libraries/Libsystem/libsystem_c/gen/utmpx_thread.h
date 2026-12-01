@@ -1,48 +1,37 @@
 /*
- * Copyright (c) 2010 Apple Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * "Portions Copyright (c) 2004 Apple Computer, Inc.  All Rights
- * Reserved.  This file contains Original Code and/or Modifications of
- * Original Code as defined in and that are subject to the Apple Public
- * Source License Version 1.0 (the 'License').  You may not use this file
- * except in compliance with the License.  Please obtain a copy of the
- * License at http://www.apple.com/publicsource and read it before using
- * this file.
- * 
- * The Original Code and all software distributed under the License are
- * distributed on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License."
- * 
- * @APPLE_LICENSE_HEADER_END@
+ * utmpx_t: an open utmpx(5) file of its own, so that a thread or a
+ * program can read or write one without disturbing the process-wide
+ * position that getutxent() and friends keep. Written for Minkar from
+ * the functions that implement it (NetBSD/utmpx.c, utmpx-darwin.c).
  */
 
-/*
- * Thread-aware utmpx SPI
- */
 #ifndef _UTMPX_THREAD_H_
 #define _UTMPX_THREAD_H_
 
+#include <sys/cdefs.h>
 #include <utmpx.h>
 
-struct _utmpx; /* forward reference */
+struct _utmpx;
 typedef struct _utmpx *utmpx_t;
 
 __BEGIN_DECLS
-int		 _closeutx(utmpx_t);
-void    	 _endutxent(utmpx_t);
-struct utmpx	*_getutxent(utmpx_t);
-struct utmpx	*_getutxid(utmpx_t, const struct utmpx *);
-struct utmpx	*_getutxline(utmpx_t, const struct utmpx *);
-utmpx_t		 _openutx(const char *);
-struct utmpx	*_pututxline(utmpx_t, const struct utmpx *);
-void    	 _setutxent(utmpx_t);
-int		 _utmpxname(utmpx_t, const char *);
+
+/* A handle on fname, or on the system's file when fname is NULL. */
+utmpx_t		 _openutx(const char *fname);
+int		 _closeutx(utmpx_t u);
+
+void		 _endutxent(utmpx_t u);
+struct utmpx	*_getutxent(utmpx_t u);
+struct utmpx	*_getutxid(utmpx_t u, const struct utmpx *utx);
+struct utmpx	*_getutxline(utmpx_t u, const struct utmpx *utx);
+struct utmpx	*_pututxline(utmpx_t u, const struct utmpx *utx);
+void		 _setutxent(utmpx_t u);
+int		 _utmpxname(utmpx_t u, const char *fname);
+
 __END_DECLS
 
-#endif /* !_UTMPX_THREAD_H_ */
+#endif /* _UTMPX_THREAD_H_ */
