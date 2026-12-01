@@ -1,126 +1,102 @@
-.\" Copyright (c) 2017 Apple Computer, Inc. All rights reserved.
-.\"
-.\" The contents of this file constitute Original Code as defined in and
-.\" are subject to the Apple Public Source License Version 1.1 (the
-.\" "License").  You may not use this file except in compliance with the
-.\" License.  Please obtain a copy of the License at
-.\" http://www.apple.com/publicsource and read it before using this file.
-.\"
-.\" This Original Code and all software distributed under the License are
-.\" distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
-.\" EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
-.\" INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
-.\" FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
-.\" License for the specific language governing rights and limitations
-.\" under the License.
-.\"
-.\"     @(#)fsgetpath.2
-.
-.Dd July 27, 2017
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\" Copyright (c) 2026 The Minkar contributors
+.\" Part of Minkar.
+.Dd December 1, 2026
 .Dt FSGETPATH 2
-.Os Darwin
+.Os
 .Sh NAME
 .Nm fsgetpath
-.Nd get the path associated with filesystem node identifier (inode number/link id/object id)
+.Nd get the path of a file system object from its identifier
 .Sh SYNOPSIS
-.Fd #include <sys/attr.h>
-.Fd #include <sys/fsgetpath.h>
-.Pp
+.In sys/attr.h
+.In sys/fsgetpath.h
 .Ft ssize_t
-.Fn fsgetpath  "char * restrict_buf" "size_t buflen" "fsid_t * fsid" "uint64_t obj_id"
-.
+.Fo fsgetpath
+.Fa "char *buf"
+.Fa "size_t bufsize"
+.Fa "fsid_t *fsid"
+.Fa "uint64_t obj_id"
+.Fc
 .Sh DESCRIPTION
-The
 .Fn fsgetpath
-function  returns the path in a caller provided buffer
-.Fa restrict_buf
-of length indicated by
-.Fa buflen
-associated with a filesystem object identified by
-.Fa fsid
-and
-.Fa obj_id.
-.Fa fsid
-is a pointer to a structure which identifies a filesystem to which the object belongs.
-It is obtained by the value returned for ATTR_CMN_FSID in a previous call to
-.Xr getattrlist 2
-or the
-.Fa f_fsid
-field of the
-.Vt statfs
-structure returned by
-.Xr statfs 2 .
+writes to
+.Fa buf
+the absolute path of the file or directory numbered
 .Fa obj_id
-can be any one of of a object identifier i.e. ATTR_CMN_FILEID returned by
-.Xr getattrlist 2
-or
-.Fa st_ino
-field of the
-.Vt stat
-structure returned by
-.Xr stat 2
-or a link id returned in ATTR_CMNEXT_LINKID by a previous call to
-.Xr getattrlist 2 .
-Using a linkid will result in a more accurate path in case the filesystem object is a
-hard link. If a inode number is passed and the object is a hard link, any one of the
-multiple paths to that filesystem object may be returned.
-.Sh RETURN VALUES
-Upon successful completion,
-.Fn fsgetpath
-returns the length of the path including the null terminator. Otherwise, a value of -1 is returned and errno is set to indicate the error.
+on the file system
+.Fa fsid .
 .Pp
-.Sh COMPATIBILITY
-Not all volumes support
-.Fn fsgetpath .
-A volume can be tested for
-.Fn fsgetpath
-support by using
-.Xr getattrlist 2
-to get the volume capabilities attribute ATTR_VOL_CAPABILITIES, and then testing the VOL_CAP_FMT_PATH_FROM_ID flag.
-.Pp
-.Sh ERRORS
-The
-.Fn fsgetpath
-function will fail if:
-.Bl -tag -width Er
-.
-.It Bq Er EACCES
-Read permissions are denied on any component of the pathname.
-.
-.It Bq Er ENOTSUP
-The underlying filesystem does not support this call.
-.
-.It Bq Er EINVAL
-.Fa buflen
-is larger than PAGE_SIZE
-.
-.It Bq Er EIO
-An I/O error occurred while reading from the file system.
-.
-.It Bq Er EPERM
-The calling process does not have appropriate privileges.
-.
-.It Bq Er ENOENT
-The Filesystem object does not exist.
-.
-.It Bq Er EFAULT
-restrict_buf points to memory not valid in the callers address space.
-.
-.It Bq Er ENOSPC
-restrict_buf is not large enough to hold the path.
-.
-.El
-.
-.Pp
-.
-.Sh SEE ALSO
-.
-.Xr getattrlist 2
+.Fa fsid
+is the file system's identifier: the
+.Va f_fsid
+that
 .Xr statfs 2
+gives, the
+.Dv ATTR_CMN_FSID
+attribute of
+.Xr getattrlist 2 ,
+or the device number
+.Va st_dev
+of
 .Xr stat 2
-.
-.Sh HISTORY
-The
+in its first word with 0 in the second.
+.Fa obj_id
+is the object's number on it: its inode number
+.Va st_ino ,
+or its
+.Dv ATTR_CMN_FILEID
+attribute.
+Number 2 is the file system's root directory.
+.Pp
+The path is built from the names the system knows for the object and its
+parents; for a file with several hard links it is one of them.
+A process that is not the superuser must be allowed to search every
+directory on the path.
+.Pp
+.Fa bufsize
+can be at most the page size,
+.Dv PAGE_SIZE .
+.Sh RETURN VALUES
+On success,
 .Fn fsgetpath
-function call appeared in macOS version 10.13
-.
+returns the length of the path written to
+.Fa buf ,
+counting its terminating null.
+Otherwise it returns -1 and sets
+.Va errno
+to indicate the error.
+.Sh ERRORS
+.Fn fsgetpath
+fails if:
+.Bl -tag -width Er
+.It Bq Er EACCES
+Search permission is denied on a directory of the path.
+.It Bq Er EFAULT
+.Fa buf
+or
+.Fa fsid
+points outside the process's address space.
+.It Bq Er EINVAL
+.Fa bufsize
+is 0 or larger than
+.Dv PAGE_SIZE .
+.It Bq Er ENOENT
+There is no object
+.Fa obj_id
+on the file system, or it has no path, or its path kept changing while
+it was being read.
+.It Bq Er ENOMEM
+There is not enough memory to carry out the call.
+.It Bq Er ENOSPC
+The path does not fit in
+.Fa bufsize
+bytes.
+.It Bq Er ENOTSUP
+No mounted file system has the identifier
+.Fa fsid ,
+or the file system cannot find objects by number.
+.El
+.Sh SEE ALSO
+.Xr getattrlist 2 ,
+.Xr stat 2 ,
+.Xr statfs 2

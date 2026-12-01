@@ -109,7 +109,7 @@ lib${LIB}.dylib: mkdirs lib${LIB}.a
 
 libdyld: ${.OBJDIR}/lib${LIB}.dylib
 
-SUBDIR = dyld libdsc libslc_builder chroot_util #dyld_closure_util dyldinfo \
+SUBDIR = dyld libdsc libslc_builder #dyld_closure_util dyldinfo \
         #dsc_extractor dyld_shared_cache_util \
         #update_dyld_shared_cache_root_mode_tool
         #update_dyld_shared_cache_tool -- needs private Bom and dscsyms fmwks

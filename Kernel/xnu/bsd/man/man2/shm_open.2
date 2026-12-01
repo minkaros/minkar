@@ -1,180 +1,148 @@
-.\"	$Darwin$
-.\"
-.\" Copyright (c) 1999-2002 Apple Computer, Inc. All rights reserved.
-.\"
-.\" @APPLE_LICENSE_HEADER_START@
-.\" 
-.\" The contents of this file constitute Original Code as defined in and
-.\" are subject to the Apple Public Source License Version 1.1 (the
-.\" "License").  You may not use this file except in compliance with the
-.\" License.  Please obtain a copy of the License at
-.\" http://www.apple.com/publicsource and read it before using this file.
-.\" 
-.\" This Original Code and all software distributed under the License are
-.\" distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
-.\" EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
-.\" INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
-.\" FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
-.\" License for the specific language governing rights and limitations
-.\" under the License.
-.\" 
-.\" @APPLE_LICENSE_HEADER_END@
-.\"
-.Dd August 29, 2008
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\" Copyright (c) 2026 The Minkar contributors
+.\" Part of Minkar.
+.Dd December 1, 2026
 .Dt SHM_OPEN 2
-.Os Darwin
+.Os
 .Sh NAME
 .Nm shm_open
-.Nd open a shared memory object
+.Nd open or create a shared memory object
 .Sh SYNOPSIS
-.Fd #include <sys/mman.h>
-.Fd #include <fcntl.h>
+.In sys/mman.h
+.Ft int
+.Fn shm_open "const char *name" "int oflag" ...
 .Ft int
 .Fo shm_open
 .Fa "const char *name"
 .Fa "int oflag"
-.Fa "..."
+.Fa "mode_t mode"
 .Fc
-.Pp
-The parameter "mode_t mode" is optional.
 .Sh DESCRIPTION
-The shared memory object referenced by
-.Fa name
-is opened for reading and/or writing as specified by the argument
-.Fa oflag
-and the file descriptor returned to the calling process.
-The returned file descriptor will be the lowest non-open file
-descriptor for the calling process, and is not shared with any
-other processes, as it is a new file descriptor. The new file
-descriptor will have the
-.Dv FD_CLOEXEC
-flag set.
-Repeated calls
-to
-.Nm shm_open
-with the same string value for
-.Fn name
-will return a file descriptor referring to the same shared memory
-object, provided that the object has not been unlinked by a call to
-.Fn shm_unlink .
-The
-.Fa oflag
-argument may indicate the file is to be
-created if it does not exist (by specifying the
-.Dv O_CREAT
-flag), in which case the file is created with mode
-.Fa mode
-as described in
-.Xr chmod 2
-and modified by the process' umask value (see
-.Xr umask 2 ) .
-.Pp
-The value of
-.Fa oflag
-is formed by
-.Em or Ns 'ing
-the following values:
-.Pp
-.Bd -literal -offset indent -compact
-O_RDONLY	open for reading only
-O_RDWR		open for reading and writing
-O_CREAT		create object if it does not exist
-O_EXCL		error if create and object exists
-O_TRUNC		truncate size to 0
-.Ed
-.Pp
-Exactly one of
-.Dv O_RDONLY
-or
-.Dv O_RDWR
-must be specified.
-.Pp
-If
-.Dv O_TRUNC
-is specified and the
-file exists, the file is truncated to zero length.
-If
-.Dv O_EXCL
-is set with
-.Dv O_CREAT
-and the file already
-exists,
 .Fn shm_open
-returns an error.  This may be used to
-implement a simple exclusive access locking mechanism.
+opens the shared memory object
+.Fa name ,
+creating it if
+.Fa oflag
+asks for that, and returns a file descriptor for it.
+Processes that map the object with
+.Xr mmap 2
+and
+.Dv MAP_SHARED
+share its memory.
 .Pp
-If successful,
+The name is a string of 1 to
+.Dv PSHMNAMLEN
+(31) bytes.
+It is not a path: every process that opens the same string gets the same
+object, and it does not appear in the file system.
+By convention it starts with a slash.
+.Pp
+.Fa oflag
+holds exactly one of these access modes from
+.In fcntl.h :
+.Bl -tag -width O_RDONLY
+.It Dv O_RDONLY
+Open for reading only.
+.It Dv O_RDWR
+Open for reading and writing.
+.El
+.Pp
+and any of these flags:
+.Bl -tag -width O_RDONLY
+.It Dv O_CREAT
+Create the object if it does not exist.
+A third argument,
+.Fa mode ,
+gives its permissions, read and write bits as for a file (see
+.Xr chmod 2 ) .
+The owner of the new object is the effective user and group of the
+calling process.
+If the object exists,
+.Dv O_CREAT
+has no effect.
+.It Dv O_EXCL
+With
+.Dv O_CREAT ,
+fail if the object already exists.
+The check and the creation are a single step.
+.It Dv O_TRUNC
+Accepted only while the object has no size yet.
+.El
+.Pp
+Opening an existing object checks its permissions against the process's
+credentials, as for a file.
+.Pp
+A new object has no size.
+Its size is set once, with
+.Xr ftruncate 2 ,
+and cannot be changed afterwards.
+.Xr mmap 2
+then maps it with
+.Dv MAP_SHARED
+only, within that size, and with write access only if the descriptor was
+opened with
+.Dv O_RDWR .
+.Xr fstat 2
+reports the object's size, owner and permissions.
+.Pp
+The descriptor is closed on
+.Xr execve 2 .
+An object lasts until it has been removed with
+.Xr shm_unlink 2
+and every descriptor and mapping of it is gone.
+.Sh RETURN VALUES
+On success,
 .Fn shm_open
-returns a non-negative integer, termed a file descriptor.
-It returns -1 and sets
+returns a file descriptor, the lowest one not in use.
+Otherwise it returns -1 and sets
 .Va errno
-on failure.
-The file pointer used to mark the current position within the
-memory object is set to the beginning of the object.
-.Pp
-When a new shared memory object is created it is given the
-owner and group corresponding to the effective user and
-group of the calling process. There is no visible entry in the
-file system for the created object in this implementation.
-.Pp
-When a shared memory object is created, it persists until it
-it unlinked and all other references are gone. Objects do
-not persist across a system reboot.
-.Pp
-The system imposes a limit on the number of file descriptors
-open simultaneously by one process.
-.Xr getdtablesize 2
-returns the current system limit.
+to indicate the error.
 .Sh ERRORS
-The named object is opened unless:
+.Fn shm_open
+fails if:
 .Bl -tag -width Er
 .It Bq Er EACCES
-The required permissions (for reading and/or writing)
-are denied for the given flags.
-.It Bq Er EACCES
-.Dv O_CREAT
-is specified, the object does not exist, and permission to
-create the object is denied.
+The object exists and its permissions do not allow the access asked for.
 .It Bq Er EEXIST
 .Dv O_CREAT
 and
 .Dv O_EXCL
-were specified and the object exists.
-.It Bq Er EINTR
-The
-.Fn shm_open
-operation was interrupted by a signal.
+were both given and the object exists.
 .It Bq Er EINVAL
-The
-.Fn shm_open
-operation is not supported.
+.Fa name
+is empty,
+.Fa oflag
+has no valid access mode, or
+.Dv O_TRUNC
+was given for an object that already has a size.
 .It Bq Er EMFILE
-The process has already reached its limit for open file descriptors.
+The process has as many descriptors open as it may, or the object has as
+many users as it may.
 .It Bq Er ENAMETOOLONG
 .Fa name
-exceeded the name size limit.
-This is currently
-.Dv PSHMNAMLEN
-characters (defined in
-.In sys/posix_shm.h ) ,
-but this may change in the future.
+is longer than
+.Dv PSHMNAMLEN .
 .It Bq Er ENFILE
-The system file table is full.
+The system has as many files open as it may.
 .It Bq Er ENOENT
 .Dv O_CREAT
-is not set and the named object does not exist.
+was not given and the object does not exist.
 .It Bq Er ENOSPC
-.Dv O_CREAT
-is specified, the file does not exist, and there is insufficient
-space available to create the object.
+There is not enough memory to carry out the call.
 .El
 .Sh SEE ALSO
-.Xr chmod 2 ,
-.Xr close 2 ,
-.Xr getdtablesize 2 ,
+.Xr fstat 2 ,
+.Xr ftruncate 2 ,
 .Xr mmap 2 ,
+.Xr munmap 2 ,
 .Xr shm_unlink 2 ,
-.Xr umask 2
+.Xr shmat 2 ,
+.Xr shmget 2
+.Sh STANDARDS
+.Fn shm_open
+conforms to
+.St -p1003.1-2008 .
 .Sh HISTORY
 .Fn shm_open
-is specified in the POSIX Realtime Extension (1003.1b-1993/1003.1i-1995).
+first appeared in
+.St -p1003.1b-93 .

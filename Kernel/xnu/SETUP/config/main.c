@@ -1,227 +1,148 @@
 /*
- * Copyright (c) 1999-2009 Apple Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @APPLE_LICENSE_HEADER_START@
+ * config: turns a kernel configuration (the options and pseudo-devices
+ * doconf picks out of MASTER) and a component's "files" lists into what
+ * builds the component: a Makefile, ioconf.c and one header per option.
  *
- * "Portions Copyright (c) 1999 Apple Computer, Inc.  All Rights
- * Reserved.  This file contains Original Code and/or Modifications of
- * Original Code as defined in and that are subject to the Apple Public
- * Source License Version 1.0 (the 'License').  You may not use this file
- * except in compliance with the License.  Please obtain a copy of the
- * License at http://www.apple.com/publicsource and read it before using
- * this file.
+ *	config [-c confdir] [-o objectdir] [-b builddir] [-d dir] [-p] file
  *
- * The Original Code and all software distributed under the License are
- * distributed on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License."
+ * confdir holds the component's files, files.<machine>,
+ * Makefile.template and Makefile.<machine>; the output goes to
+ * objectdir/builddir, which the configuration's objectdir and builddir
+ * lines override (".." and the configuration's name by default). -p
+ * builds for profiling. -d is accepted and has no effect.
  *
- * @APPLE_LICENSE_HEADER_END@
- */
-/*
- * Mach Operating System
- * Copyright (c) 1990 Carnegie-Mellon University
- * Copyright (c) 1989 Carnegie-Mellon University
- * Copyright (c) 1988 Carnegie-Mellon University
- * Copyright (c) 1987 Carnegie-Mellon University
- * All rights reserved.  The CMU software License Agreement specifies
- * the terms and conditions for use and redistribution.
+ * Written for Minkar in a clean room, from the configuration parser
+ * (parser.y, lexer.l), doconf, the build's use of the outputs and what
+ * the tool it replaces wrote for every component, architecture and
+ * kernel configuration of the tree, measured file by file.
  */
 
-/*
- * Copyright (c) 1980 Regents of the University of California.
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms are permitted
- * provided that the above copyright notice and this paragraph are
- * duplicated in all such forms and that any documentation,
- * advertising materials, and other materials related to such
- * distribution and use acknowledge that the software was developed
- * by the University of California, Berkeley.  The name of the
- * University may not be used to endorse or promote products derived
- * from this software without specific prior written permission.
- * THIS SOFTWARE IS PROVIDED ``AS IS'' AND WITHOUT ANY EXPRESS OR
- * IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED
- * WARRANTIES OF MERCHANTIBILITY AND FITNESS FOR A PARTICULAR PURPOSE.
- */
-
-#ifndef lint
-char copyright[] =
-    "@(#) Copyright (c) 1980 Regents of the University of California.\n\
- All rights reserved.\n";
-#endif /* not lint */
-
-#ifndef lint
-static char sccsid[] __attribute__((used)) = "@(#)main.c	5.9 (Berkeley) 6/18/88";
-#endif /* not lint */
-
-#include <stdio.h>
 #include <ctype.h>
-#include "parser.h"
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
 #include "config.h"
 
-/*
- * Config builds a set of files for building a UNIX
- * system given a description of the desired system.
- */
-int
-main(int argc, char *argv[])
+extern FILE *yyin;
+
+char		*machinename;
+char		*build_directory;
+char		*object_directory;
+char		*source_directory;
+char		*config_directory = ".";
+struct device	*dtab;
+struct opt	*opt, *opt_tail;
+struct opt	*mkopt, *mkopt_tail;
+int		 profiling;
+int		 do_trace;
+int		 yyline;
+static int	 parse_errors;
+
+static void
+usage(void)
 {
-	source_directory = "..";        /* default */
-	object_directory = "..";
-	config_directory = (char *) 0;
-	while ((argc > 1) && (argv[1][0] == '-')) {
-		char            *c;
+	fprintf(stderr, "usage: config [ -bcdo dir ] [ -p ] sysname\n");
+	exit(1);
+}
 
-		argv++; argc--;
-		for (c = &argv[0][1]; *c; c++) {
-			switch (*c) {
-			case 'b':
-				build_directory = argv[1];
-				goto check_arg;
+char *
+path(const char *name)
+{
+	static char buf[4096];
 
-			case 'd':
-				source_directory = argv[1];
-				goto check_arg;
+	snprintf(buf, sizeof(buf), "%s/%s/%s", object_directory,
+	    build_directory, name);
+	return buf;
+}
 
-			case 'o':
-				object_directory = argv[1];
-				goto check_arg;
+char *
+toupper_dup(const char *s)
+{
+	char *u = ns(s), *p;
 
-			case 'c':
-				config_directory = argv[1];
+	for (p = u; *p != '\0'; p++)
+		*p = (char)toupper((unsigned char)*p);
+	return u;
+}
 
-check_arg:
-				if (argv[1] == (char *) 0) {
-					goto usage_error;
-				}
-				argv++; argc--;
-				break;
+struct opt *
+find_option(const char *name)
+{
+	struct opt *op;
 
-			case 'p':
-				profiling++;
-				break;
-			default:
-				goto usage_error;
-			}
+	for (op = opt; op != NULL; op = op->op_next)
+		if (strcasecmp(op->op_name, name) == 0)
+			return op;
+	return NULL;
+}
+
+struct device *
+find_device(const char *name)
+{
+	struct device *dp;
+
+	for (dp = dtab; dp != NULL; dp = dp->d_next)
+		if (eq(dp->d_name, name))
+			return dp;
+	return NULL;
+}
+
+int
+main(int argc, char **argv)
+{
+	const char *objdir = NULL, *blddir = NULL;
+	const char *sysname;
+	int ch;
+
+	opterr = 0;
+	while ((ch = getopt(argc, argv, "b:c:d:o:p")) != -1) {
+		switch (ch) {
+		case 'b':
+			blddir = optarg;
+			break;
+		case 'c':
+			config_directory = optarg;
+			break;
+		case 'd':
+			break;
+		case 'o':
+			objdir = optarg;
+			break;
+		case 'p':
+			profiling = 1;
+			break;
+		default:
+			usage();
 		}
 	}
-	if (config_directory == (char *) 0) {
-		config_directory =
-		    malloc((unsigned) strlen(source_directory) + 6);
-		(void) sprintf(config_directory, "%s/conf", source_directory);
-	}
-	if (argc != 2) {
-usage_error:    ;
-		fprintf(stderr, "usage: config [ -bcdo dir ] [ -p ] sysname\n");
-		exit(1);
-	}
-	if (!build_directory) {
-		build_directory = argv[1];
-	}
-	if (freopen(argv[1], "r", stdin) == NULL) {
-		perror(argv[1]);
+	if (optind != argc - 1)
+		usage();
+	sysname = argv[optind];
+
+	if ((yyin = fopen(sysname, "r")) == NULL) {
+		perror(sysname);
 		exit(2);
 	}
-	dtab = NULL;
-	confp = &conf_list;
-	opt = 0;
-	if (yyparse()) {
-		exit(3);
-	}
+	if (yyparse() != 0)
+		parse_errors = 1;
+	fclose(yyin);
 
-	mkioconf();                     /* ioconf.c */
-	makefile();                     /* build Makefile */
-	headers();                      /* make a lot of .h files */
+	if (object_directory == NULL)
+		object_directory = ns(objdir != NULL ? objdir : "..");
+	if (build_directory == NULL)
+		build_directory = ns(blddir != NULL ? blddir : sysname);
+	if (source_directory == NULL)
+		source_directory = ns("..");
 
+	mkioconf();
+	mkheaders();
+	makefile();
 	return 0;
-}
-
-/*
- * get_word
- *	returns EOF on end of file
- *	NULL on end of line
- *	pointer to the word otherwise
- */
-const char *
-get_word(FILE *fp)
-{
-	static char line[80];
-	int ch;
-	char *cp;
-
-	while ((ch = getc(fp)) != EOF) {
-		if (ch != ' ' && ch != '\t') {
-			break;
-		}
-	}
-	if (ch == EOF) {
-		return (char *)EOF;
-	}
-	if (ch == '\n') {
-		return NULL;
-	}
-	if (ch == '|') {
-		return "|";
-	}
-	cp = line;
-	*cp++ = ch;
-	while ((ch = getc(fp)) != EOF) {
-		if (isspace(ch)) {
-			break;
-		}
-		*cp++ = ch;
-	}
-	*cp = 0;
-	if (ch == EOF) {
-		return (char *)EOF;
-	}
-	(void) ungetc(ch, fp);
-	return line;
-}
-
-/*
- * get_rest
- *	returns EOF on end of file
- *	NULL on end of line
- *	pointer to the word otherwise
- */
-char *
-get_rest(FILE *fp)
-{
-	static char line[80];
-	int ch;
-	char *cp;
-
-	cp = line;
-	while ((ch = getc(fp)) != EOF) {
-		if (ch == '\n') {
-			break;
-		}
-		*cp++ = ch;
-	}
-	*cp = 0;
-	if (ch == EOF) {
-		return (char *)EOF;
-	}
-	return line;
-}
-
-/*
- * prepend the path to a filename
- */
-char *
-path(const char *file)
-{
-	char *cp;
-
-	cp = malloc((unsigned)(strlen(build_directory) +
-	    strlen(file) +
-	    strlen(object_directory) +
-	    3));
-	(void) sprintf(cp, "%s/%s/%s", object_directory, build_directory, file);
-	return cp;
 }

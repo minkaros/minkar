@@ -6,8 +6,7 @@ export MakeInc_dir=${SRCROOT}/makedefs/MakeInc.dir
 include $(MakeInc_cmd)
 include $(MakeInc_def)
 
-OBJS = externs.o main.o mkheaders.o mkioconf.o mkmakefile.o	\
-	openp.o searchp.o lexer.yy.o parser.o
+OBJS = main.o mkheaders.o mkioconf.o mkmakefile.o lexer.yy.o parser.o
 
 CFLAGS = -g -O0 -I$(SOURCE) -I.
 LDFLAGS =
@@ -42,6 +41,9 @@ lexer.yy.c: lexer.l
 	$(_v)env M4=$(HOST_GM4) $(HOST_FLEX) --header-file=lexer.yy.h -o $@ $<
 
 main.o mkheaders.o mkioconf.o mkmakefile.o lexer.yy.c: parser.c
+
+# Every object uses the structures config.h declares.
+$(OBJS): $(SRCROOT)/SETUP/config/config.h
 
 do_build_setup:: config
 
