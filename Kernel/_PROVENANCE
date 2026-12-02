@@ -39,9 +39,11 @@ below, with their licenses as listed before):
 - Extensions/ApplePS2Controller (SPDX:APSL-1.1, SPDX:APSL-2.0, SPDX:MIT,
   SPDX:BSD-2-Clause; by file header: 7 sources APSL-1.1, 1 APSL-2.0, the
   keyboard's 3 MIT (ravynOS), ApplePS2Mouse BSD-2-Clause (Minkar's))
-- Extensions/AppleIOACPIFamily, now IOACPIFamily (SPDX:APSL-1.1,
-  SPDX:APSL-2.0, SPDX:MIT, SPDX:BSD-2-Clause; by file header: 5 sources
-  APSL-1.1, 4 APSL-2.0, 6 MIT (ravynOS), 9 BSD-2-Clause (Minkar's))
+- Extensions/AppleIOACPIFamily, now IOACPIFamily (SPDX:APSL-2.0, SPDX:MIT,
+  SPDX:BSD-2-Clause; by file header: 4 sources APSL-2.0, 6 MIT (ravynOS),
+  13 BSD-2-Clause (Minkar's: among them IOACPIPlatformDevice.cpp and the
+  three headers of include/IOKit/acpi, written in a clean room);
+  IOACPIInlineIO.h, which nothing else used, is gone)
 - Extensions/IOACPIFamily/acpica: ACPICA 20250807 (Intel's ACPI license,
   or BSD-3-Clause, or GPL-2.0, at the user's choice, per its headers;
   see its README.minkar)

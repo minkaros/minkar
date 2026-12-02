@@ -3,11 +3,6 @@
 Kernel/Extensions/AppleI386PCI/AppleI386PCI.cpp	APSL-1.1
 Kernel/Extensions/AppleI386PCI/AppleI386PCI.h	APSL-1.1
 Kernel/Extensions/AppleI386PCI/PICShared.h	APSL-1.1
-Kernel/Extensions/IOACPIFamily/IOACPIInlineIO.h	APSL-1.1
-Kernel/Extensions/IOACPIFamily/IOACPIPlatformDevice.cpp	APSL-1.1
-Kernel/Extensions/IOACPIFamily/include/IOKit/acpi/IOACPIPlatformDevice.h	APSL-1.1
-Kernel/Extensions/IOACPIFamily/include/IOKit/acpi/IOACPIPlatformExpert.h	APSL-1.1
-Kernel/Extensions/IOACPIFamily/include/IOKit/acpi/IOACPITypes.h	APSL-1.1
 Kernel/Extensions/IOGraphics/IOGraphicsFamily/IOBacklightDisplay.cpp	APSL-1.1
 Kernel/Extensions/IOGraphics/IOGraphicsFamily/IOBootFramebuffer.cpp	APSL-1.1
 Kernel/Extensions/IOGraphics/IOGraphicsFamily/IOBootFramebuffer.h	APSL-1.1

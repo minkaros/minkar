@@ -42,7 +42,7 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(66 on 2026-12-01), and the CI refuses any new one. By component:
+(61 on 2026-12-01), and the CI refuses any new one. By component:
 - Kernel/xnu (xnu-6153.141.1): none. Minkar's own (BSD-2-Clause),
   written in a clean room: bsd/kern/kdebug.c and stackshot.c,
   SETUP/config and SETUP/decomment, EXTERNAL_HEADERS/architecture/byte_order.h,
@@ -57,8 +57,11 @@ view. Minkar is replacing these files with its own or with free ones
   bsd/vfs/vnode_if.sh and bsd/miscfs/devfs/reproto.sh, which the build
   does not run, are gone, and so is the arm64 dtrace script
   ptrauth_arm64.d, until arm64 boots and it can be measured
-- Kernel/Extensions, APSL 1.1: IOGraphics (42), IOPCIFamily (13),
-  AppleI386PCI (3) and IOACPIFamily (5). AppleAPIC's I/O APIC driver
+- Kernel/Extensions, APSL 1.1: IOGraphics (42), IOPCIFamily (13)
+  and AppleI386PCI (3). IOACPIFamily's IOACPIPlatformDevice.cpp and its
+  three headers (include/IOKit/acpi) are Minkar's own (BSD-2-Clause),
+  written in a clean room, and IOACPIInlineIO.h is gone. AppleAPIC's
+  I/O APIC driver
   (AppleAPIC.cpp, AppleAPIC.h), Apple8259PIC.h and PICShared.h are
   Minkar's own (BSD-2-Clause), written in a clean room. IOATAFamily and
   AppleIntelPIIXATA (IDE/PATA disks, which no supported machine uses)
