@@ -170,8 +170,12 @@ LEXT(pstart)
 	/*
 	 * Set up segmentation
 	 */
-	movl	$EXT(protected_mode_gdtr), %eax
-	lgdtl	(%eax)
+	/*
+	 * Minkar: the BSP comes from UEFI (efiloader) already in long mode;
+	 * the 64-bit GDT is installed in L_pstart_common.
+	 */
+	// movl	$EXT(protected_mode_gdtr), %eax
+	// lgdtl	(%eax)
 
 	/*
 	 * Rebase Boot page tables to kernel base address.
@@ -193,7 +197,18 @@ L_pstart_common:
 	/*
 	 * switch to 64 bit mode
 	 */
-	SWITCH_TO_64BIT_MODE
+	// SWITCH_TO_64BIT_MODE
+
+	/*
+	 * Minkar: already in 64-bit mode (the BSP from UEFI; an AP switched
+	 * in slave_pstart). Install the boot page tables and the 64-bit GDT.
+	 */
+	.code64
+	xorq	%rax, %rax
+	movl	$EXT(BootPML4), %eax
+	movq	%rax, %cr3
+	movl	$EXT(master_gdtr), %eax
+	lgdt	(%rax)
 
 	/* Flush data segment selectors */
 	xor	%eax, %eax
@@ -202,6 +217,12 @@ L_pstart_common:
 	mov	%ax, %es
 	mov	%ax, %fs
 	mov	%ax, %gs
+	/* and reload CS with the new GDT's 64-bit code segment */
+	pushq	$KERNEL64_CS
+	leaq	L_reloadCS(%rip), %rax
+	push	%rax
+	lretq
+L_reloadCS:
 
 	test	%edi, %edi /* Populate stack canary on BSP */
 	jz	Lvstartshim
@@ -271,6 +292,13 @@ LEXT(slave_pstart)
 	movl	$EXT(mp_slave_stack) + PAGE_SIZE, %esp
 
 	xor 	%edi, %edi		/* AP, no "kernbootstruct" */
+
+	/*
+	 * Minkar: the BSP comes from UEFI already in long mode, so the
+	 * switch in L_pstart_common is left out; an AP still comes from the
+	 * real mode bootstrap in protected mode, and switches here.
+	 */
+	SWITCH_TO_64BIT_MODE
 
 	jmp	L_pstart_common		/* hop a ride to vstart() */
 

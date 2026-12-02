@@ -1,0 +1,111 @@
+Minkar: the kernel entry from LC_UNIXTHREAD, its base from __HIB
+
+The loader took the start of __HIB,__text as the entry (_start was the
+first routine there) and __bootPT as the kernel's base (it was first in
+__HIB). Darwin 25's kernel has other code first in __HIB,__text and
+__bootPT after it: the loader jumped into the middle of the kernel. The
+entry is now the rip of the kernel's LC_UNIXTHREAD (the start of
+__HIB,__text only when there is none) and the base is __HIB's. Darwin
+19's kernel has the same entry and base either way.
+
+diff --git a/MdeModulePkg/Application/Loader/macho.c b/MdeModulePkg/Application/Loader/macho.c
+index e9cebf85..00588db5 100644
+--- a/MdeModulePkg/Application/Loader/macho.c
++++ b/MdeModulePkg/Application/Loader/macho.c
+@@ -242,11 +242,31 @@ BOOLEAN InKernelRange(UINT64 Start, UINT64 Length)
+     return Start < gKernelTarget + gKernelTargetSize && Start + Length > gKernelTarget;
+ }
+ 
++/* Minkar: the kernel's entry point, the rip of its LC_UNIXTHREAD
++ * (x86_THREAD_STATE64), as a physical address; 0 when it has none. */
++static UINT32 KernelEntryPoint(struct mach_header_64 *mh)
++{
++    uint32_t offset = sizeof(struct mach_header_64);
++    for(int i = 0; i < mh->ncmds; ++i) {
++        const struct load_command *lc = (const struct load_command *)((UINT64)mh + offset);
++        if(lc->cmd == LC_UNIXTHREAD) {
++            const uint32_t *t = (const uint32_t *)((UINT64)lc + sizeof(struct load_command));
++            /* flavor, count, then rax..r15 and rip: 16 registers before it */
++            if(t[0] == 4 /* x86_THREAD_STATE64 */ && t[1] >= 34)
++                return PHYSADDR(((const uint64_t *)(t + 2))[16]);
++        }
++        offset += lc->cmdsize;
++    }
++    return 0;
++}
++
+ int mapSegments(struct mach_header_64 *mh, UINTN *KernelEntry, EFI_FILE_HANDLE KernelFile)
+ {
+     UINT32 kernelTop = 0, kernelBase = 0;
+     struct mach_header_64 *mh_exec_hdr = 0;
+ 
++    *KernelEntry = KernelEntryPoint(mh);
++
+     uint32_t offset = sizeof(struct mach_header_64);
+     for(int i = 0; i < mh->ncmds; ++i) {
+         const struct load_command *lc = (const struct load_command *)((UINT64)mh + offset);
+@@ -255,6 +275,8 @@ int mapSegments(struct mach_header_64 *mh, UINTN *KernelEntry, EFI_FILE_HANDLE K
+                 const struct segment_command_64 *ls = (const struct segment_command_64 *)lc;
+                 CHAR16 segname[17], sectname[17];
+                 MachName(ls->segname, segname);
++                if(!StrCmp(segname, UEFI_STR("__HIB")))
++                    kernelBase = PHYSADDR(ls->vmaddr);
+ #ifdef DEBUG_LOADER
+                 Print(UEFI_STR("  %s at %lx (%d) sz %lx\n"),
+                     segname, ls->vmaddr, offset, ls->vmsize);
+@@ -275,13 +297,14 @@ int mapSegments(struct mach_header_64 *mh, UINTN *KernelEntry, EFI_FILE_HANDLE K
+                         sectname, lsect->addr, lsect->offset, lsect->size, lsect->align,
+                         lsect->nreloc, lsect->reloff, lsect->flags);
+ #endif
++                    /* Minkar: the entry is LC_UNIXTHREAD's (KernelEntryPoint) and the
++                     * kernel starts at __HIB; Darwin 25 no longer puts _start
++                     * first in __HIB,__text nor __bootPT first in __HIB. */
+                     if(!StrCmp(segname, UEFI_STR("__HIB"))) {
+-                        if(!StrCmp(sectname, UEFI_STR("__text")))
+-                            *KernelEntry = (UINT32)lsect->addr; // _start is the first routine
++                        if(!StrCmp(sectname, UEFI_STR("__text")) && *KernelEntry == 0)
++                            *KernelEntry = (UINT32)lsect->addr;
+                         else if(!StrCmp(sectname, UEFI_STR("__data")))
+                             bootStackTop = lsect->addr;
+-                        else if(!StrCmp(sectname, UEFI_STR("__bootPT")))
+-                            kernelBase = PHYSADDR(lsect->addr);
+                     } else if(!StrCmp(segname, UEFI_STR("__TEXT")) && !StrCmp(sectname, UEFI_STR("__text")))
+                         mh_exec_hdr = (struct mach_header_64 *)((UINTN)PHYSADDR(ls->vmaddr));
+ 
+@@ -326,6 +349,8 @@ int mapDecompressedSegments(struct mach_header_64 *mh, UINTN *KernelEntry)
+     UINT32 kernelTop = 0, kernelBase = 0;
+     struct mach_header_64 *mh_exec_hdr = 0;
+ 
++    *KernelEntry = KernelEntryPoint(mh);
++
+     uint32_t offset = sizeof(struct mach_header_64);
+     for(int i = 0; i < mh->ncmds; ++i) {
+         const struct load_command *lc = (const struct load_command *)((UINT64)mh + offset);
+@@ -334,6 +359,8 @@ int mapDecompressedSegments(struct mach_header_64 *mh, UINTN *KernelEntry)
+                 const struct segment_command_64 *ls = (const struct segment_command_64 *)lc;
+                 CHAR16 segname[17], sectname[17];
+                 MachName(ls->segname, segname);
++                if(!StrCmp(segname, UEFI_STR("__HIB")))
++                    kernelBase = PHYSADDR(ls->vmaddr);
+ #ifdef DEBUG_LOADER
+                 Print(UEFI_STR("  %s at %lx (%d) sz %lx\n"),
+                     segname, ls->vmaddr, offset, ls->vmsize);
+@@ -354,13 +381,14 @@ int mapDecompressedSegments(struct mach_header_64 *mh, UINTN *KernelEntry)
+                         sectname, lsect->addr, lsect->offset, lsect->size, lsect->align,
+                         lsect->nreloc, lsect->reloff, lsect->flags);
+ #endif
++                    /* Minkar: the entry is LC_UNIXTHREAD's (KernelEntryPoint) and the
++                     * kernel starts at __HIB; Darwin 25 no longer puts _start
++                     * first in __HIB,__text nor __bootPT first in __HIB. */
+                     if(!StrCmp(segname, UEFI_STR("__HIB"))) {
+-                        if(!StrCmp(sectname, UEFI_STR("__text")))
+-                            *KernelEntry = (UINT32)lsect->addr; // _start is the first routine
++                        if(!StrCmp(sectname, UEFI_STR("__text")) && *KernelEntry == 0)
++                            *KernelEntry = (UINT32)lsect->addr;
+                         else if(!StrCmp(sectname, UEFI_STR("__data")))
+                             bootStackTop = lsect->addr;
+-                        else if(!StrCmp(sectname, UEFI_STR("__bootPT")))
+-                            kernelBase = PHYSADDR(lsect->addr);
+                     } else if(!StrCmp(segname, UEFI_STR("__TEXT")) && !StrCmp(sectname, UEFI_STR("__text")))
+                         mh_exec_hdr = (struct mach_header_64 *)((UINTN)PHYSADDR(ls->vmaddr));
+ 
