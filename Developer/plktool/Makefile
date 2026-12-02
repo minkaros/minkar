@@ -3,6 +3,7 @@ CXX := ${HOST_CXX}
 
 .PATH: ${ROOT_SOURCE_DIR}/Kernel/IOKitUser
 SRCS =	plktool.c \
+	fileset.c \
 	macho.c \
 	kext.c \
 	IOCFSerialize.c

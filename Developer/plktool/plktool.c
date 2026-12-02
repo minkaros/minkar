@@ -250,6 +250,10 @@ CreatePrelinkedKernel(CFDataRef  kernelImage,
         goto failed;
     }
     baseLoadAddr -= __kOSKextMaxDisplacement; /* Kext VMA base */
+    /* Minkar: in a fileset collection the kexts run where they are, in
+     * __PRELINK_TEXT, so they are linked there. */
+    if (gFilesetMode)
+        baseLoadAddr = baseSrcAddr;
     
     loadList = __OSKextPrelinkKexts(kextArray,
                                     kernelImage,
@@ -414,6 +418,9 @@ failed:
 }
 
 
+/* Minkar: set by --fileset (main); read when the kexts are linked. */
+int gFilesetMode = 0;
+
 int
 main(int argc, char **argv)
 {
@@ -424,10 +431,21 @@ main(int argc, char **argv)
     CFDataRef   kernelImage = NULL;
     CFArrayRef  kextArray = NULL;
     int         result = 1; /* assume something will fail */
+    int         fileset = 0;    /* also gFilesetMode, for the link */
+
+    /* Minkar: --fileset wraps the prelinked kernel in an MH_FILESET
+     * collection (fileset.c), as Darwin 25's kernel reads it. */
+    if (argc > 1 && strcmp(argv[1], "--fileset") == 0)
+    {
+        fileset = 1;
+        gFilesetMode = 1;
+        argv++;
+        argc--;
+    }
 
     if (argc < 4)
     {
-        fprintf(stdout, "plktool kernelcache kernel kext [kext ...]\n");
+        fprintf(stdout, "plktool [--fileset] kernelcache kernel kext [kext ...]\n");
         return 1;
     }
 
@@ -509,6 +527,15 @@ main(int argc, char **argv)
     {
         fprintf(stderr, "Failed to create prelinked kernel.\n");
         goto finish;
+    }
+    if (fileset)
+    {
+        prelinkImage = CreateFilesetKernel(prelinkImage, __sOSAllKexts);
+        if (!prelinkImage)
+        {
+            fprintf(stderr, "Failed to create the fileset collection.\n");
+            goto finish;
+        }
     }
 
     int fd_out = open(argv[1], O_RDWR | O_CREAT | O_TRUNC, S_IRWXU);

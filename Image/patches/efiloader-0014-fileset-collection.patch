@@ -1,0 +1,102 @@
+Minkar: boot a fileset kernel collection (boot_args revision 1)
+
+Darwin 25 on x86-64 reads its kexts from a fileset collection
+(MH_FILESET). When the kernel file is one, the loader copies the
+collection's header to its __TEXT and each entry's header to the
+entry's address, and passes the header's physical address in
+KC_hdrs_vaddr with boot_args revision 1. A prelinked kernel boots as
+before, at revision 0.
+
+diff --git a/MdeModulePkg/Application/Loader/loader.c b/MdeModulePkg/Application/Loader/loader.c
+diff --git a/MdeModulePkg/Application/Loader/loader.c b/MdeModulePkg/Application/Loader/loader.c
+index 6fdcb7f8..405b0c19 100644
+--- a/MdeModulePkg/Application/Loader/loader.c
++++ b/MdeModulePkg/Application/Loader/loader.c
+@@ -522,7 +522,9 @@ EFI_STATUS LoadKernel(VOID **KernelBuffer, UINTN *KernelEntry, UINTN *KernelSize
+     } /* fat binary */
+     
+     if(MachHeader->magic == MH_MAGIC_64) {
+-        if(MachHeader->filetype != MH_EXECUTE || (MachHeader->cputype != CPU_TYPE_X86_64
++        /* Minkar: a kernel, or a fileset collection with one (0xc, MH_FILESET) */
++        if((MachHeader->filetype != MH_EXECUTE && MachHeader->filetype != 0xc)
++            || (MachHeader->cputype != CPU_TYPE_X86_64
+             && MachHeader->cputype != (unsigned)CPU_TYPE_ANY)) {
+                 Status = EFI_UNSUPPORTED;
+         }
+@@ -1255,6 +1257,12 @@ EFI_STATUS EFIAPI UefiMain(IN EFI_HANDLE ImageHandle, IN EFI_SYSTEM_TABLE *Syste
+     GetPCIConfigSpace(ACPI, BootArgs, DTB);
+     
+     BootArgs->Version = 2;
++    if (gKCHeaderPhys) {
++        /* Minkar: revision 1, with KC_hdrs_vaddr, the first 64 bits of
++         * what revision 0 reserved. */
++        BootArgs->Revision = 1;
++        *(UINT64 *)(VOID *)&BootArgs->_reserved[0] = gKCHeaderPhys;
++    }
+     BootArgs->EFIMode = 64;
+     BootArgs->Flags = kBootArgsFlagCSRActiveConfig
+                     | kBootArgsFlagCSRConfigMode 
+diff --git a/MdeModulePkg/Application/Loader/loader.h b/MdeModulePkg/Application/Loader/loader.h
+index b17e166b..8b3dfcb4 100644
+--- a/MdeModulePkg/Application/Loader/loader.h
++++ b/MdeModulePkg/Application/Loader/loader.h
+@@ -58,6 +58,7 @@ extern EFI_GUID gEfiSmbiosTableGuid;
+ extern EFI_GUID gEfiRngProtocolGuid;
+ extern EFI_GUID gEfiCpuArchProtocolGuid;
+ extern UINT64 bootStackTop;
++extern UINT64 gKCHeaderPhys;
+ 
+ /* The root of the volume this loader was started from. */
+ EFI_STATUS OpenBootVolume(EFI_FILE_HANDLE *Root);
+diff --git a/MdeModulePkg/Application/Loader/macho.c b/MdeModulePkg/Application/Loader/macho.c
+index 00588db5..d9b8d0cd 100644
+--- a/MdeModulePkg/Application/Loader/macho.c
++++ b/MdeModulePkg/Application/Loader/macho.c
+@@ -22,6 +22,9 @@
+ 
+ #include "loader.h"
+ UINT64 bootStackTop = 0;
++/* Minkar: the physical address of a fileset collection's header (boot_args
++ * revision 1, KC_hdrs_vaddr); 0 for a prelinked kernel. */
++UINT64 gKCHeaderPhys = 0;
+ EFI_GUID gEfiCpuArchProtocolGuid = EFI_CPU_ARCH_PROTOCOL_GUID;
+ 
+ UINT64 readULEB128(const UINT8 **p, const UINT8 *end)
+@@ -414,8 +417,35 @@ int mapDecompressedSegments(struct mach_header_64 *mh, UINTN *KernelEntry)
+         offset += lc->cmdsize;
+     }
+ 
+-    /* Put the kernel header where it belongs */
+-    CopyMem(STAGED(mh_exec_hdr), mh, sizeof(*mh) + mh->sizeofcmds);
++    if (mh->filetype == 0xc /* MH_FILESET */) {
++        /* Minkar: a fileset collection. Its own header goes to its __TEXT
++         * (which has no sections to copy) and each entry's header to the
++         * entry's address; the kernel finds the collection by
++         * KC_hdrs_vaddr (boot_args revision 1). */
++        uint32_t off = sizeof(struct mach_header_64);
++        for (int i = 0; i < mh->ncmds; ++i) {
++            const struct load_command *lc = (const struct load_command *)((UINT64)mh + off);
++            if (lc->cmd == LC_SEGMENT_64 && gKCHeaderPhys == 0) {
++                const struct segment_command_64 *ls = (const struct segment_command_64 *)lc;
++                CHAR16 segname[17];
++                MachName(ls->segname, segname);
++                if (!StrCmp(segname, UEFI_STR("__TEXT"))) {
++                    gKCHeaderPhys = PHYSADDR(ls->vmaddr);
++                    CopyMem(STAGED(gKCHeaderPhys), mh, sizeof(*mh) + mh->sizeofcmds);
++                }
++            } else if (lc->cmd == (0x35 | LC_REQ_DYLD) /* LC_FILESET_ENTRY */) {
++                const UINT64 *fe = (const UINT64 *)((UINT64)lc + 8);  /* vmaddr, fileoff */
++                const struct mach_header_64 *emh =
++                    (const struct mach_header_64 *)((UINT64)mh + fe[1]);
++                CopyMem(STAGED(PHYSADDR(fe[0])), emh, sizeof(*emh) + emh->sizeofcmds);
++            }
++            off += lc->cmdsize;
++        }
++        Print(UEFI_STR("    Fileset collection, header at 0x%lx\n"), gKCHeaderPhys);
++    } else {
++        /* Put the kernel header where it belongs */
++        CopyMem(STAGED(mh_exec_hdr), mh, sizeof(*mh) + mh->sizeofcmds);
++    }
+ 
+     Print(UEFI_STR("    Base Address 0x%p, Top 0x%p, Size %d bytes\n"), kernelBase, kernelTop, kernelTop - kernelBase);
+     return kernelTop - kernelBase;

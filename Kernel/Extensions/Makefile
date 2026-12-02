@@ -23,7 +23,7 @@ XNU_OBJDIR = ${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu
 
 kernelcache: ${SUBDIR}
 	@echo Generating prelinked kernel cache
-	${TOOLS}/plktool ${.OBJDIR}/${.TARGET}.tmp \
+	${TOOLS}/plktool --fileset ${.OBJDIR}/${.TARGET}.tmp \
 	${XNU_OBJDIR}/sym/kernel \
 	${XNU_OBJDIR}/sym/System.kext \
 	${XNU_OBJDIR}/sym/System.kext/PlugIns/* \

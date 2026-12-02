@@ -46,7 +46,11 @@ SRCS = core/hfs_resize.c \
 	core/hfs_iokit.cpp
 
 SLF = /System/Library/Frameworks
-CFLAGS = -DPRIVATE=1 -DKERNEL=1 -D__APPLE_API_PRIVATE=1 -DFIFO=1 -DQUOTA=1 -DHFS_COMPRESSION=1 \
+# hfs_encodings defines an hfs_allocated of its own too; in a kernel cache
+# kxld links a kext with its dependencies' symbols, and two definitions of
+# one name do not link. The hfs kext's counter is renamed.
+CFLAGS = -Dhfs_allocated=hfs_kext_allocated \
+	-DPRIVATE=1 -DKERNEL=1 -D__APPLE_API_PRIVATE=1 -DFIFO=1 -DQUOTA=1 -DHFS_COMPRESSION=1 \
 	-Wno-implicit-int-conversion -Wno-sign-conversion \
 	-I${.CURDIR}/core \
 	-I${ROOT_SOURCE_DIR}/Kernel \

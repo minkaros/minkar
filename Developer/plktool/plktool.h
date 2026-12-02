@@ -496,6 +496,11 @@ static boolean_t
 GetLastKernelLoadAddr(CFDataRef kernelImage,
                       uint64_t *lastLoadAddrOut);
 
+/* fileset.c (Minkar) */
+extern int gFilesetMode;     /* plktool.c: --fileset */
+CFDataRef
+CreateFilesetKernel(CFDataRef prelinkImage, CFArrayRef kexts);
+
 CFDataRef
 CreatePrelinkedKernel(CFDataRef  kernelImage,
                       CFArrayRef kextArray);
