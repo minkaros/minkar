@@ -176,6 +176,10 @@ compila con los dos kernels.
 
 - [x] KX0 — ADR 0003 aceptado para x86-64, con condiciones; una comprobación de que Darwin 25 compila.
 - [ ] KX1 — Darwin 25 arranca en QEMU hasta el gate M2 en una rama; después de publicar 19.6.0 y después de R1.
+  Etapa 2: las fuentes, la compilación en Linux (el kernel compila y enlaza) y las interfaces
+  no publicadas están hechas ([ADR 0003, sección 11](ADR/0003-Kernel-Upgrade.md)); lo
+  siguiente es el experimento del kernelcache (punto de control 4), cuando el mantenedor
+  apruebe ese informe.
 - [ ] KX2 — Todos los gates en QEMU, en el PC 1 y en el PC 2.
 - [ ] KX3 — `devel` pasa a Darwin 25; Darwin 19 queda como la rama de mantenimiento de 19.6.x.
 

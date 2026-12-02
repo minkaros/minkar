@@ -389,6 +389,65 @@ Found while writing this version. None is answered here; each has a recommendati
    pre-generated DriverKit sources (`10f5a67837`) came from.
 6. The firehose headers move with libdispatch in KX.
 
+## 11. KX1, stage 2: checkpoints 1 to 3 (30 Nov – 1 Dec 2026)
+
+The work ran on `darwin25` from 30 Nov 21:26 to 1 Dec 07:12 without stopping at checkpoints
+2 and 3; this section is that report, given afterwards. Checkpoints 4 to 7 have not started:
+Darwin 25 does not boot yet.
+
+**2.1 Sources.** From distribution-macOS macos-265: `xnu-12377.121.6` (`fd37d24615`),
+AvailabilityVersions-157.2's header templates (`7feb0b9602`; the vendor's generator and its
+data carry no license and stay out), libpthread-539.100.4's kext sources (`9cdd1dbf3f`,
+`0715ce239d`), hfs-715.120.4's kext (`2d81ced80d`), libdispatch-1542.100.32's kernel
+firehose header and sources (`c2ee2377db`, `3b81b9156e`), MIG from bootstrap_cmds-138 (in
+the toolchain). Licenses were read from every file's header. xnu-12377 has 26 files under
+the APSL 1.1: the four for arm64 and the code signing monitors (`ppl.c`, `txm.c`,
+`platform_error_handler.c/.h`) were left out; the other 22 came in as transitional, listed in
+NOTICE, by the maintainer's decision of 30 Nov (this departs from the stage's rule that no
+APSL 1.1 file enters). With the trees around them, 52 files under the APSL 1.x entered with
+xnu-12377 (`tools/check/apsl1x-allowed.txt`). IOPCIFamily-726 (17 files under the APSL 1.1) is
+not adopted. Without a published release: the TrustCache, CoreEntitlements V2,
+CodeSignature and image4 headers, AMFI, and the vendor's iig.
+
+**2.2 The kernel builds on Linux.** Minkar's Linux build changes redone against Darwin 25's
+SETUP/ and makedefs/ (`b2d73eef62`); libkxld and libkmod (`89f2d9c8bf`); xnu driven from the
+tree with the toolchain's iig (`3b81b9156e`); stand-ins for the vendor compiler's type
+builtins in `alloc_util.h`, which give up typed allocation's isolation (`0f23994826`); the
+kernel's own headers root, KERNEL_SDKROOT, and the link (`0dbf39667b`); the kexts built
+against it (`846105b9ea`, `19e6534ad6`, `17da25c87d`); the kernel's CTF in version 4
+(`1871c46813`). `-fbounds-safety` stays off, as makedefs does on x86-64. Result: the 1087
+objects compile and the kernel links. iig: the tree's pre-generated DriverKit sources came
+from the vendor's closed iig (their header names it); they are gone, and the toolchain has a
+new generator written in a clean room (minkar-toolchain `7760d7f106`, its decisions in
+`iig/DESIGN.md`). MIG: bootstrap_cmds-138's migcom, which knows `-mach_msg2` (minkar-toolchain
+`0165d00b16`). Both are in toolchain release `21.1.6-swift6.4.2-2`, not yet published
+(`f629e58468`, `d03e47c572`).
+
+The userland stays on Darwin 19 while the kernel is Darwin 25 (`b9d67d3deb`): it builds with
+Darwin 19's kernel headers and libsyscall, fetched with a sparse clone of `devel` pinned by
+commit (`Kernel/xnu-userland/MANIFEST`, `bfe58bc756`), as old binaries run on a newer
+kernel; DARWIN_VERSION stays 19.6.0 for it.
+
+**2.3 What is not published.** Written from the call sites of xnu-12377.121.6 only, each with
+a note naming its sources (`431dcb07d8`): `<TrustCache/API.h>` (from `libkern/amfi/amfi.h`,
+`bsd/kern/kern_trustcache.c`, `bsd/sys/trust_caches.h`, `bsd/vm/vm_unix.c`,
+`osfmk/vm/pmap_cs.h`), `<CoreEntitlements/V2/API.h>` and `V2/Kernel.h` (from `amfi.h`,
+`pmap_cs.h`, `kern_codesigning.c`, `ubc_subr.c`, `code_signing.h` and arm64's `pmap.c`) and
+`<CodeSignature/Entitlements.h>` (the constants `kern_exec.c` and `necp_client.c` use). Their
+enumerations' values and layouts are Minkar's. The AMFI and image4 interfaces are in
+MinkarCodeIntegrity (`8a200a1fc4`), each entry from its callers, cited in
+`AMFIInterface.cpp`; noisy stubs, logged once: DER-only entitlements, XML to DER, image4
+trust caches, the monitor paths, legacy profile exemptions, UDID, `query_context_to_object`;
+`OSEntitlements_query` and the CoreEntitlements table stay NULL (only arm64's monitor calls
+them). corecrypto fills Darwin 25's `struct crypto_functions` (`b9be7d0fb9`): random
+generators added (xoshiro256** per CPU, seeded from the kext's PRNG), digests by algorithm;
+HMAC stays a noisy stub. Several of these call sites are files under the APSL 1.1; reading
+them as callers is allowed, but whoever read them does not rewrite them (Licensing.md).
+
+**After checkpoint 3**, on 1 Dec, xnu's files under the APSL 1.x were rewritten on a local
+branch before this branch's gate M2. They are kept aside, not published
+(`darwin25-l3-early`), until M2 passes and each file's audit is closed (Licensing.md).
+
 ## Consequences
 
 - KX1 starts after Minkar 19.6.0 ships, after R1, and once the maintainer has decided on
