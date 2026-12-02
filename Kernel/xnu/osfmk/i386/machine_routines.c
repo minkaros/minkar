@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -87,6 +88,8 @@ static boolean_t ml_timer_evaluation_in_progress = FALSE;
 
 LCK_GRP_DECLARE(max_cpus_grp, "max_cpus");
 LCK_MTX_DECLARE(max_cpus_lock, &max_cpus_grp);
+static bool ml_cpus_started;       /* Minkar: see ml_cpu_init_completed */
+static void ml_wait_cpus_started(void);
 static int max_cpus_initialized = 0;
 #define MAX_CPUS_SET    0x1
 #define MAX_CPUS_WAIT   0x2
@@ -686,6 +689,33 @@ void
 ml_cpu_init_completed(void)
 {
 	sched_cpu_init_completed();
+
+	/* Minkar: machine_lockdown waits for this (ml_wait_cpus_started). */
+	lck_mtx_lock(&max_cpus_lock);
+	ml_cpus_started = true;
+	thread_wakeup((event_t)&ml_cpus_started);
+	lck_mtx_unlock(&max_cpus_lock);
+}
+
+/*
+ * Minkar: wait until the platform has started every processor
+ * (ml_cpu_init_completed), for at most ten seconds: a platform driver that
+ * leaves the boot processor alone, unregistered, never says so.
+ */
+static void
+ml_wait_cpus_started(void)
+{
+	uint64_t deadline;
+
+	clock_interval_to_deadline(10, NSEC_PER_SEC, &deadline);
+	lck_mtx_lock(&max_cpus_lock);
+	while (!ml_cpus_started) {
+		if (lck_mtx_sleep_deadline(&max_cpus_lock, LCK_SLEEP_DEFAULT,
+		    (event_t)&ml_cpus_started, THREAD_UNINT, deadline) == THREAD_TIMED_OUT) {
+			break;
+		}
+	}
+	lck_mtx_unlock(&max_cpus_lock);
 }
 
 
@@ -1370,6 +1400,15 @@ ml_get_booter_memory_size(void)
 void
 machine_lockdown(void)
 {
+	/*
+	 * Minkar: IOKit matching starts before lockdown on x86, and the
+	 * platform's CPU driver sets max_cpus and then starts every processor,
+	 * whose topology is sorted then (processor_init writes late read-only
+	 * data, processor_count among it); wait for both here, so that the
+	 * data is made read-only only after that.
+	 */
+	(void) ml_wait_max_cpus();
+	ml_wait_cpus_started();
 	x86_64_protect_data_const();
 }
 

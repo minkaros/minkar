@@ -460,12 +460,12 @@ tsc_init(void)
 				tscGranularity = 1;
 			}
 		} else if (cpuid_vmm_family() == CPUID_VMM_FAMILY_QEMU_TCG ||
-		    (cpuid_vmm_present() &&
-		    cpuid_vmm_family() == CPUID_VMM_FAMILY_UNKNOWN)) {
+		    cpuid_vmm_present()) {
 			/*
-			 * QEMU's TCG, and hypervisors this tree does not name (KVM):
-			 * the ratio MSRs below may not exist there (#GP this early
-			 * stops the boot), so measure the TSC against the PIT.
+			 * Under any hypervisor (QEMU's TCG, KVM, which Darwin 25
+			 * names, and the rest) the ratio MSRs below may not exist
+			 * (#GP this early stops the boot), so measure the TSC
+			 * against the PIT.
 			 */
 			uint64_t measured = pit_measure_tsc_freq();
 			if (measured != 0) {
