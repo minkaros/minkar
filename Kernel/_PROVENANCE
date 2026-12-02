@@ -34,7 +34,7 @@ below, with their licenses as listed before):
 - Extensions/AppleAPIC (SPDX:APSL-1.1, SPDX:APSL-2.0; by file header: 4
   sources APSL-1.1, 1 APSL-2.0)
 - Extensions/AppleI386GenericPlatform, merged into IOACPIFamily (SPDX:APSL-1.1)
-- Extensions/AppleI386PCI (SPDX:APSL-1.1; all 5 sources)
+- Extensions/AppleI386PCI (SPDX:APSL-1.1; all 3 sources)
 - Extensions/ApplePS2Controller (SPDX:APSL-1.1, SPDX:APSL-2.0, SPDX:MIT,
   SPDX:BSD-2-Clause; by file header: 7 sources APSL-1.1, 1 APSL-2.0, the
   keyboard's 3 MIT (ravynOS), ApplePS2Mouse BSD-2-Clause (Minkar's))

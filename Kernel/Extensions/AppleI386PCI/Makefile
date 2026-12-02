@@ -6,7 +6,7 @@ BUNDLE_IDENTIFIER = com.apple.driver.AppleI386PCI
 BUNDLE_VERSION = 1.4
 KERNEL_PRIVATE = yes
 
-SRCS = AppleI386AGP.cpp AppleI386PCI.cpp
+SRCS = AppleI386PCI.cpp
 
 CFLAGS = -Wno-implicit-int-conversion -Wno-sign-conversion \
 	-I${.CURDIR} \

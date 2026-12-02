@@ -26,24 +26,6 @@
 	<string>1.3</string>
 	<key>IOKitPersonalities</key>
 	<dict>
-		<key>AppleI386AGP</key>
-		<dict>
-			<key>CFBundleIdentifier</key>
-			<string>com.apple.driver.AppleI386PCI</string>
-			<key>IOAGPFlags</key>
-			<integer>65537</integer>
-			<key>IOClass</key>
-			<string>AppleI386AGP</string>
-			<key>IONameMatch</key>
-			<array>
-				<string>pci8086,2532</string>
-				<string>pci8086,2561</string>
-			</array>
-			<key>IOProbeScore</key>
-			<integer>80000</integer>
-			<key>IOProviderClass</key>
-			<string>IOPCIDevice</string>
-		</dict>
 		<key>AppleI386PCI</key>
 		<dict>
 			<key>CFBundleIdentifier</key>

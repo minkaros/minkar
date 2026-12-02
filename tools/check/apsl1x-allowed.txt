@@ -4,8 +4,6 @@ Kernel/Extensions/AppleAPIC/Apple8259PIC.h	APSL-1.1
 Kernel/Extensions/AppleAPIC/AppleAPIC.cpp	APSL-1.1
 Kernel/Extensions/AppleAPIC/AppleAPIC.h	APSL-1.1
 Kernel/Extensions/AppleAPIC/PICShared.h	APSL-1.1
-Kernel/Extensions/AppleI386PCI/AppleI386AGP.cpp	APSL-1.1
-Kernel/Extensions/AppleI386PCI/AppleI386AGP.h	APSL-1.1
 Kernel/Extensions/AppleI386PCI/AppleI386PCI.cpp	APSL-1.1
 Kernel/Extensions/AppleI386PCI/AppleI386PCI.h	APSL-1.1
 Kernel/Extensions/AppleI386PCI/PICShared.h	APSL-1.1

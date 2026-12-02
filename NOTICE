@@ -42,7 +42,7 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(72 on 2026-12-01), and the CI refuses any new one. By component:
+(70 on 2026-12-01), and the CI refuses any new one. By component:
 - Kernel/xnu (xnu-6153.141.1): none. Minkar's own (BSD-2-Clause),
   written in a clean room: bsd/kern/kdebug.c and stackshot.c,
   SETUP/config and SETUP/decomment, EXTERNAL_HEADERS/architecture/byte_order.h,
@@ -58,9 +58,10 @@ view. Minkar is replacing these files with its own or with free ones
   does not run, are gone, and so is the arm64 dtrace script
   ptrauth_arm64.d, until arm64 boots and it can be measured
 - Kernel/Extensions, APSL 1.1: IOGraphics (42), IOPCIFamily (13),
-  AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4). IOATAFamily and
+  AppleI386PCI (3), IOACPIFamily (5) and AppleAPIC (4). IOATAFamily and
   AppleIntelPIIXATA (IDE/PATA disks, which no supported machine uses)
-  are gone.
+  are gone, and so is AppleI386PCI's AGP driver (two Intel AGP
+  chipsets from about 2002).
   ApplePS2Controller's controller, nubs and ApplePS2Device.h are
   Minkar's own (BSD-2-Clause), written in a clean room. hfs's
   APPLE_LICENSE, the text of the APSL 1.2, no longer
