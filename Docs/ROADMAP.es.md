@@ -175,11 +175,11 @@ Hasta KX3, `devel` sigue en Darwin 19.6.0 y el código nuevo de frameworks y esc
 compila con los dos kernels.
 
 - [x] KX0 — ADR 0003 aceptado para x86-64, con condiciones; una comprobación de que Darwin 25 compila.
-- [ ] KX1 — Darwin 25 arranca en QEMU hasta el gate M2 en una rama; después de publicar 19.6.0 y después de R1.
-  Etapa 2: las fuentes, la compilación en Linux (el kernel compila y enlaza) y las interfaces
-  no publicadas están hechas ([ADR 0003, sección 11](ADR/0003-Kernel-Upgrade.md)); lo
-  siguiente es el experimento del kernelcache (punto de control 4), cuando el mantenedor
-  apruebe ese informe.
+- [x] KX1 — Darwin 25 arranca en QEMU hasta el gate M2 en una rama; después de publicar 19.6.0 y después de R1.
+  Hecho el 2 dic 2026: la imagen compilada desde `darwin25` en `8dce76435d` pasa el gate M2
+  con TCG y con KVM, y el sistema arranca en el PC 1 con el userland de Darwin 19
+  ([ADR 0003, secciones 11 y 12](ADR/0003-Kernel-Upgrade.md)). Tres atajos marcados
+  `SHORTCUT(KX1 2.6)` siguen hasta que el userland pase a Darwin 25.
 - [ ] KX2 — Todos los gates en QEMU, en el PC 1 y en el PC 2.
 - [ ] KX3 — `devel` pasa a Darwin 25; Darwin 19 queda como la rama de mantenimiento de 19.6.x.
 

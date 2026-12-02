@@ -448,6 +448,39 @@ them as callers is allowed, but whoever read them does not rewrite them (Licensi
 branch before this branch's gate M2. They are kept aside, not published
 (`darwin25-l3-early`), until M2 passes and each file's audit is closed (Licensing.md).
 
+## 12. KX1, stage 2: checkpoints 4 to 7 (2 Dec 2026)
+
+**2.4 The boot collection (option B2).** Darwin 25 on x86-64 takes its kexts only from a
+kernel collection in the fileset format. `plktool --fileset` wraps the prelinked kernel in
+an `MH_FILESET` header with one `LC_FILESET_ENTRY` per kext, linked in place and unslid, so
+no chained fixups are needed (`9e77bf9033`); the loader accepts it and passes its header in
+`boot_args` revision 1 (efiloader patches 0013 and 0014, `8f7d472178`, `9e77bf9033`). The
+x86 platform port and the kexts were carried (`3439b4a12d`, `1f881f46a5`), and the boot
+fixed in corecrypto's PRNG table, the commpage and the security extensions' filter
+(`44d76c00da`, `916a9f5483`, `9820909db1`). The 31 kexts start and the HFS+ root mounts.
+
+**2.5 Minkar's kernel commits.** The 116 commits of `devel` on `Kernel/xnu` were sorted one
+by one (a table outside the tree): 28 carried, 28 for stage 3, 22 redone in 2.2, 8 not carried
+for licensing (xnu is rewritten after M2), 8 that belong to the userland, 6 whose files Darwin
+25 no longer has, 6 without code lines, 5 already in Darwin 25, 3 not needed (the boot shows
+it), 2 not applicable. The 13 marked for M2 were carried or set aside in `67801fd44a`.
+
+**2.6 Darwin 19's userland on Darwin 25.** `vfork(2)` is back as CONFIG_VFORK, run as
+`fork(2)` (`e7fd7e606c`). Three shortcuts, marked `SHORTCUT(KX1 2.6)` and taken when the
+userland moves to Darwin 25: the legacy `mach_msg` trap is allowed, every task is opted
+out of Mach hardening, and no binary gets platform restrictions (`e7fd7e606c`). Under KVM
+the TSC is measured against the PIT under any hypervisor, and machine lockdown waits until
+every processor has started (`7048bfee3a`). kextstart's boot message does on Minkar what
+kernelmanagerd does in Darwin 25, and `kern.console_quiet` came from `devel`
+(`8dce76435d`). In QEMU, with xHCI, HID, HDA, E1000 and AHCI, and on PC 1 (i7-7700, 8
+threads), the kexts loaded and the drivers started match `devel`'s one for one; Darwin 25
+adds `com.apple.kpi.kcov` and `IOSystemStateNotification`. The desktop comes up.
+
+**2.7 Gate M2.** The image built whole from `darwin25` at `8dce76435d` passes `boottest
+GATE=M2` (17 of 17 markers) under TCG with 2 processors and under KVM with 4. Open, not
+blocking: sshd's children still raise Mach port guards (reported, no longer fatal), and
+E1000 gets no interrupts under TCG and polls (not under KVM).
+
 ## Consequences
 
 - KX1 starts after Minkar 19.6.0 ships, after R1, and once the maintainer has decided on

@@ -170,10 +170,11 @@ On the new kernel, in a virtual machine only for now.
 KX3, `devel` stays on Darwin 19.6.0 and new framework and desktop code builds on both.
 
 - [x] KX0 — ADR 0003 accepted for x86-64, with conditions; a compile-only check of Darwin 25.
-- [ ] KX1 — Darwin 25 boots in QEMU to gate M2 on a branch; after 19.6.0 ships and after R1.
-  Stage 2: sources, the Linux build (the kernel compiles and links) and the unpublished
-  interfaces are done ([ADR 0003, section 11](ADR/0003-Kernel-Upgrade.md)); next, the
-  kernelcache experiment (checkpoint 4), after the maintainer approves that report.
+- [x] KX1 — Darwin 25 boots in QEMU to gate M2 on a branch; after 19.6.0 ships and after R1.
+  Done 2 Dec 2026: the image built from `darwin25` at `8dce76435d` passes gate M2 under TCG
+  and KVM, and the system boots on PC 1 with Darwin 19's userland
+  ([ADR 0003, sections 11 and 12](ADR/0003-Kernel-Upgrade.md)). Three shortcuts marked
+  `SHORTCUT(KX1 2.6)` stay until the userland moves to Darwin 25.
 - [ ] KX2 — Every gate in QEMU, on PC 1 and on PC 2.
 - [ ] KX3 — `devel` moves to Darwin 25; Darwin 19 becomes the 19.6.x maintenance branch.
 
