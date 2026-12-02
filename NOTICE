@@ -25,7 +25,7 @@ Project code
 Apple open source (Darwin) - Apple Public Source License 2.0
 (APPLE_LICENSE, and the APPLE_LICENSE next to each component)
 - XNU kernel (Kernel/xnu)
-- Kernel extensions: IOATAFamily, IOGraphics, IOPCIFamily (part),
+- Kernel extensions: IOGraphics, IOPCIFamily (part),
   IOStorageFamily, hfs (the kext), msdosfs, AppleAPIC (part),
   ApplePS2Controller (part), IOACPIFamily (part), IOUSBFamily (part,
   with its IOUSBLib plug-in, from IOUSBFamily-560.4.2) (Kernel/Extensions)
@@ -42,10 +42,9 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(106 on 2026-12-01), and the CI refuses any new one. By component:
-- Kernel/xnu (xnu-6153.141.1): 1 under the APSL 1.1, the arm64 dtrace
-  script ptrauth_arm64.d. Minkar's own (BSD-2-Clause), written in a clean
-  room: bsd/kern/kdebug.c and stackshot.c,
+(72 on 2026-12-01), and the CI refuses any new one. By component:
+- Kernel/xnu (xnu-6153.141.1): none. Minkar's own (BSD-2-Clause),
+  written in a clean room: bsd/kern/kdebug.c and stackshot.c,
   SETUP/config and SETUP/decomment, EXTERNAL_HEADERS/architecture/byte_order.h,
   bsd/i386/_limits.h, libkern/libkern/version.h.template,
   libsyscall/mach/err_libkern.sub and err_iokit.sub,
@@ -56,10 +55,12 @@ view. Minkar is replacing these files with its own or with free ones
   getdirentriesattr, searchfs, sem_close, sem_open, sem_post,
   sem_unlink, sem_wait, setattrlist, shm_open, shm_unlink and core(5);
   bsd/vfs/vnode_if.sh and bsd/miscfs/devfs/reproto.sh, which the build
-  does not run, are gone
-- Kernel/Extensions, APSL 1.1: IOGraphics (42), IOATAFamily (22),
-  IOPCIFamily (13), AppleIntelPIIXATA (11),
-  AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4).
+  does not run, are gone, and so is the arm64 dtrace script
+  ptrauth_arm64.d, until arm64 boots and it can be measured
+- Kernel/Extensions, APSL 1.1: IOGraphics (42), IOPCIFamily (13),
+  AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4). IOATAFamily and
+  AppleIntelPIIXATA (IDE/PATA disks, which no supported machine uses)
+  are gone.
   ApplePS2Controller's controller, nubs and ApplePS2Device.h are
   Minkar's own (BSD-2-Clause), written in a clean room. hfs's
   APPLE_LICENSE, the text of the APSL 1.2, no longer

@@ -27,7 +27,7 @@ endif
 
 
 ifeq ($(CURRENT_ARCH_CONFIG),ARM64)
-INSTALL_DTRACE_SCRIPTS_LIST += regs_arm64.d ptrauth_arm64.d
+INSTALL_DTRACE_SCRIPTS_LIST += regs_arm64.d
 else ifeq ($(CURRENT_ARCH_CONFIG),ARM)
 INSTALL_DTRACE_SCRIPTS_LIST += regs_arm.d
 else

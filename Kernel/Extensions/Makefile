@@ -1,5 +1,5 @@
-SUBDIR = AppleAPIC IOACPIFamily IOPCIFamily IOStorageFamily IOATAFamily \
-	 AppleIntelPIIXATA msdosfs exfat hfs AppleFileSystemDriver MinkarAHCIPort \
+SUBDIR = AppleAPIC IOACPIFamily IOPCIFamily IOStorageFamily \
+	 msdosfs exfat hfs AppleFileSystemDriver MinkarAHCIPort \
 	 IOGraphics corecrypto pthread IOHIDFamily ApplePS2Controller \
 	 AppleI386PCI IONetworkingFamily MinkarE1000 MinkarBGE MinkarVirtio MinkarNVMe \
 	 MinkarDRM IOUSBFamily MinkarXHCIPort MinkarUSB MinkarDiskImage MinkarFSCompression MinkarCodeIntegrity MinkarSandbox \
@@ -35,7 +35,6 @@ kernelcache: ${SUBDIR}
 	${EXTENSIONS}/corecrypto/corecrypto.kext \
 	${EXTENSIONS}/pthread/pthread.kext \
 	${EXTENSIONS}/MinkarAHCIPort/MinkarAHCIPort.kext \
-	${EXTENSIONS}/IOATAFamily/IOATAFamily.kext \
 	${EXTENSIONS}/IOStorageFamily/IOStorageFamily.kext \
 	${EXTENSIONS}/AppleFileSystemDriver/AppleFileSystemDriver.kext \
 	${EXTENSIONS}/hfs/hfs_encodings/hfs_encodings.kext \

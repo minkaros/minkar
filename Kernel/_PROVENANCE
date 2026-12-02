@@ -9,7 +9,6 @@
   21's (macos-125); this list said branch rel/macOS-12 before, but no
   component comes from it.
 - xnu-6153.141.1, Darwin 19.6.0 (SPDX:APSL-2.0)
-- Extensions/IOATAFamily: IOATAFamily-256 (SPDX:APSL-2.0)
 - Extensions/IOStorageFamily: IOStorageFamily-238.120.1 (SPDX:APSL-2.0)
 - Extensions/IOGraphics: IOGraphics-576.1 (SPDX:APSL-2.0)
 - Extensions/IOPCIFamily: IOPCIFamily-370.141.1 (SPDX:APSL-1.1,SPDX:APSL-2.0;
@@ -36,7 +35,6 @@ below, with their licenses as listed before):
   sources APSL-1.1, 1 APSL-2.0)
 - Extensions/AppleI386GenericPlatform, merged into IOACPIFamily (SPDX:APSL-1.1)
 - Extensions/AppleI386PCI (SPDX:APSL-1.1; all 5 sources)
-- Extensions/AppleIntelPIIXATA (SPDX:APSL-1.1; all 11 sources)
 - Extensions/ApplePS2Controller (SPDX:APSL-1.1, SPDX:APSL-2.0, SPDX:MIT,
   SPDX:BSD-2-Clause; by file header: 7 sources APSL-1.1, 1 APSL-2.0, the
   keyboard's 3 MIT (ravynOS), ApplePS2Mouse BSD-2-Clause (Minkar's))
