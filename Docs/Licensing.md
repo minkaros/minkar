@@ -32,6 +32,32 @@ Whoever rewrites a file does not read it, its history or copies of it elsewhere;
 is set aside before the work starts. A rewrite is checked against the original's behavior
 (tests, boot gates), never against its code.
 
+What a rewrite may start from, and what it may not:
+
+- **Allowed:** public and installed headers; the files that call the original; public
+  documentation; and the original's behavior measured from outside: its output, its
+  errors, the files it writes.
+- **Not allowed:** dumps of the original's declarations, its IR or its assembly; `strings`
+  on binaries built with debugging symbols; and the preprocessed form of the header being
+  replaced.
+- Internal names (statics, locals, macros that are not exported) are chosen by whoever
+  rewrites the file.
+- A file rewritten from an input that is not allowed is marked as having an incident, and
+  is rewritten again by another session before it enters a published branch.
+
+The records of incidents and the audit table are kept outside the repository.
+
+## Which branch
+
+The kernels of `devel` (Darwin 19) and `darwin25` (Darwin 25) carry different versions of
+xnu's files, so work on them is not shared:
+
+- On `devel` the lane only touches what is the same under both kernels: the kexts of the
+  tree, the userland and the frameworks.
+- xnu's files (`Kernel/xnu`, milestone L3) are done once, on `darwin25`, after that
+  branch passes gate M2.
+- The lane does not move while a checkpoint of the kernel move's stage 2 is open.
+
 ## Milestones
 
 | | What | Size |
@@ -39,7 +65,7 @@ is set aside before the work starts. A rewrite is checked against the original's
 | L0 | NOTICE lists everything under the APSL 1.x; the CI refuses new files | done 1 Dec 2026 |
 | L1 | Remove what is not used; carry dtrace's replacement from the darwin25 branch | done 1 Dec 2026 |
 | L2 | Per component: is there a free release, or a BSD equivalent? A report; the maintainer decides | a week |
-| L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), with the move to Darwin 25 | 2–4 weeks |
+| L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), once, on `darwin25` after its gate M2 | 2–4 weeks |
 | L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | 4–8 weeks |
 | L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | 2–4 weeks |
 | L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | days |

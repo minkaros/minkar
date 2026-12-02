@@ -60,7 +60,7 @@ Sigue el código de conducta.
 
 El código nuevo va bajo la licencia BSD de 2 cláusulas.
 
-No puede entrar ningún fichero nuevo bajo las versiones 1.x de la APSL: Minkar está sustituyendo los que aún tiene ([Licensing.es.md](Licensing.es.md)), y la CI lo comprueba.
+No puede entrar ningún fichero nuevo bajo las versiones 1.x de la APSL: Minkar está sustituyendo los que aún tiene ([Licensing.md](Licensing.md), en inglés), y la CI lo comprueba.
 
 Si _alguna vez_ has visto el código propietario de la plataforma de referencia (no el que
 tiene licencia APSL u otra libre), *no* puedes contribuir código a Minkar. Lo sentimos.
