@@ -2464,6 +2464,18 @@ proc_exit(proc_t p)
 			}
 			session_unlock(sessp);
 
+			/*
+			 * Minkar: the terminal lets go of the session too
+			 * (ttyrelsession, tty.c), or a terminal kept open
+			 * elsewhere (the console) stays bound to the dead
+			 * session and nobody can make it theirs again.
+			 */
+			if (tp != TTY_NULL) {
+				tty_lock(tp);
+				ttyrelsession(tp, sessp);
+				tty_unlock(tp);
+			}
+
 			if ((ttyvp != NULLVP) && (vnode_getwithvid(ttyvp, ttyvid) == 0)) {
 				if (tp != TTY_NULL) {
 					tty_lock(tp);

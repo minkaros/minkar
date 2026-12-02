@@ -11146,7 +11146,7 @@ getdirentries(__unused struct proc *p, struct getdirentries_args *uap, int32_t *
 {
 	off_t offset;
 	ssize_t bytesread;
-	int error, eofflag;
+	int error, eofflag = 0;	/* Minkar: not every file system sets it */
 
 	AUDIT_ARG(fd, uap->fd);
 	error = getdirentries_common(uap->fd, uap->buf, uap->count,
@@ -11170,7 +11170,7 @@ getdirentries64(__unused struct proc *p, struct getdirentries64_args *uap, user_
 {
 	off_t offset;
 	ssize_t bytesread;
-	int error, eofflag;
+	int error, eofflag = 0;	/* Minkar: not every file system sets it */
 	user_size_t bufsize;
 
 	AUDIT_ARG(fd, uap->fd);

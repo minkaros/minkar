@@ -358,6 +358,9 @@ L ## var ## __non_lazy_ptr:	; \
 	jmp	*%edx		; \
 	NON_LAZY_STUB(func)
 #elif defined(__x86_64__)
+/* A tail branch: callers such as the syscall stubs and __vfork.s rely on
+ * func returning straight to their own caller (and a call would leave the
+ * stack 8 bytes off 16-byte alignment in func). */
 #define BRANCH_EXTERN(func)	\
 	jmp	func
 #endif
@@ -394,11 +397,12 @@ L ## var ## __non_lazy_ptr:	; \
 	mov    (%r11), reg
 #endif
 
-#else
+#else // !__DYNAMIC__
+
 #define BRANCH_EXTERN(func)	jmp	func
-#define PUSH_EXTERN(var)	push	var
-#define CALL_EXTERN(func)	call	func
-#define CALL_EXTERN_AGAIN(func)	call	func
+#define PUSH_EXTERN(var)	pushq	var
+#define CALL_EXTERN(func)	callq	func
+#define CALL_EXTERN_AGAIN(func)	callq	func
 #if defined(__i386__)
 #define REG_TO_EXTERN(reg, var)	mov	reg, var
 #define EXTERN_TO_REG(var, reg)	mov	$ ## var, reg

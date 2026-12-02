@@ -2874,6 +2874,13 @@ spec_close_internal(struct vnode *vp, dev_t dev, int flags, vfs_context_t ctx)
 				session_unlock(sessp);
 
 				if (tp != TTY_NULL) {
+					/*
+					 * Minkar: the terminal lets go of the session
+					 * too (ttyrelsession, tty.c).
+					 */
+					tty_lock(tp);
+					ttyrelsession(tp, sessp);
+					tty_unlock(tp);
 					ttyfree(tp);
 				}
 				devsw_lock(dev, S_IFCHR);

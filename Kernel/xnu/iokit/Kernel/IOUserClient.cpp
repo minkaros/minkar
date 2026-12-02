@@ -6230,7 +6230,12 @@ is_io_catalog_send_data(
 		return kIOReturnBadArgument;
 	}
 
-	if (!IOCurrentTaskHasEntitlement(kIOCatalogManagementEntitlement)) {
+	/*
+	 * Minkar: root (kextstart, at boot) stands in for the kext manager,
+	 * as on devel.
+	 */
+	if (!IOCurrentTaskHasEntitlement(kIOCatalogManagementEntitlement) &&
+	    !kauth_cred_issuser(kauth_cred_get())) {
 		OSString * taskName = IOCopyLogNameForPID(proc_selfpid());
 		IOLog("IOCatalogueSendData(%s): Not entitled\n", taskName ? taskName->getCStringNoCopy() : "");
 		OSSafeReleaseNULL(taskName);
