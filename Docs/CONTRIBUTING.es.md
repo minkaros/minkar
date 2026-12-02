@@ -85,6 +85,12 @@ El trabajo va a `devel`. `devel` pasa a `main` cuando se cierra un hito o, como 
 una vez por semana, y solo por avance directo (`git push origin devel:main`, sin commits
 de fusión), para que la CI, que corre en `main`, compruebe lotes pequeños.
 
+Una rama nunca fija una versión del toolchain que no esté publicada: la
+versión de `minkaros/minkar-toolchain` que nombran `tools/toolchain/MANIFEST.bin`
+y `MANIFEST.src` (la misma en los dos; `fetch.sh` lo comprueba) tiene su
+etiqueta y sus dos archivos subidos antes de subir el commit que la fija, para
+que la rama compile desde un clon limpio.
+
 ### La rama del kernel nuevo: `darwin25`
 
 Hasta que cierre el cambio de kernel (carril KX, KX3; [ADR 0003](ADR/0003-Kernel-Upgrade.md)),

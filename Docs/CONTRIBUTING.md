@@ -77,6 +77,12 @@ closes or, at the latest, once a week, and only by fast-forward
 (`git push origin devel:main`, no merge commits), so the CI, which runs on
 `main`, checks small batches.
 
+A branch never pins a toolchain release that is not published: the release
+of `minkaros/minkar-toolchain` named in `tools/toolchain/MANIFEST.bin` and
+`MANIFEST.src` (the same one in both; `fetch.sh` checks it) is tagged and
+has both archives uploaded before the commit that pins it is pushed, so the
+branch builds from a clean clone.
+
 ### The new kernel's branch: `darwin25`
 
 Until the kernel move closes (lane KX, KX3; [ADR 0003](ADR/0003-Kernel-Upgrade.md)),
