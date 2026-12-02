@@ -42,21 +42,25 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(118 on 2026-12-02, on the darwin25 branch), and the CI refuses any new
+(102 on 2026-12-02, on the darwin25 branch), and the CI refuses any new
 one. By component:
 - Kernel/xnu (xnu-12377.121.6, on the darwin25 branch, transitional until
-  replaced): 10 under the APSL 1.0 (SETUP's config and decomment,
-  EXTERNAL_HEADERS/architecture/byte_order.h), 46 under the APSL 1.1
-  (bsd/kern/kdebug.c, kdebug_common.c, kdebug_triage.c, stackshot.c,
-  sys_record_event.c, lockdown_mode.c, kern_codesigning.c,
-  kern_trustcache.c and code_signing/xnu.c, their headers in bsd/sys,
-  osfmk/vm/pmap_cs.h, bsd/vfs/vnode_if.sh, bsd/miscfs/devfs/reproto.sh,
-  bsd/conf/Makefile.template, bsd/i386/_limits.h,
-  iokit/Tests/TestServices/TestDextRematch.iig, libkern's
-  version.h.template, libsyscall's err_iokit.sub, manual pages and
-  dtrace scripts) and one manual page under the APSL 1.2.
-  libsyscall/mach/err_libkern.sub is Minkar's own (BSD-2-Clause),
-  written in a clean room
+  replaced after this branch's gate M2): 9 under the APSL 1.0 (SETUP's
+  config, EXTERNAL_HEADERS/architecture/byte_order.h), 31 under the APSL
+  1.1 (bsd/kern/kdebug.c, kdebug_common.c, kdebug_triage.c, stackshot.c,
+  sys_record_event.c, kern_codesigning.c, kern_trustcache.c and
+  code_signing/xnu.c, their headers in bsd/sys, osfmk/vm/pmap_cs.h,
+  bsd/conf/Makefile.template, bsd/i386/_limits.h, libsyscall's
+  err_iokit.sub, manual pages and dtrace scripts) and one manual page
+  under the APSL 1.2. Minkar's own (BSD-2-Clause): libsyscall/mach/
+  err_libkern.sub; SETUP/decomment, libkern's version.h.template, the
+  dtrace script signal.d and the manual pages of getdirentriesattr,
+  sem_close, sem_post, sem_unlink, sem_wait, shm_open and shm_unlink, the
+  same as devel's (their originals are the same in both kernels); and
+  bsd/kern/lockdown_mode.c and bsd/sys/lockdown_mode.h, which say lockdown
+  mode is always off. bsd/vfs/vnode_if.sh, bsd/miscfs/devfs/reproto.sh,
+  bsd/sys/trusted_execution_monitor.h and the TestDextRematch test
+  service, which nothing on x86-64 needs, are gone
 - Kernel/Extensions, APSL 1.1: IOGraphics (42), IOPCIFamily (13)
   and AppleI386PCI (3). IOACPIFamily's IOACPIPlatformDevice.cpp and its
   three headers (include/IOKit/acpi) are Minkar's own (BSD-2-Clause),

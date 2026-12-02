@@ -272,7 +272,6 @@ XNU_ONLY_EXPORTS = \
 	vnode_internal.h \
 	vsock_domain.h \
 	code_signing_internal.h \
-	trusted_execution_monitor.h \
 	coalition.h \
 	coalition_private.h
 
