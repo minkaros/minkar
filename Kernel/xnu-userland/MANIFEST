@@ -10,7 +10,7 @@
 # left out: the toolchain's iig makes them from the .iig files.
 name minkar-xnu19
 git https://github.com/minkaros/minkar.git
-commit bfe58bc7567e513492ec35e21ff4b95bbbfc4137
+commit bf42f25de3b14076a5fc979d8487919f4f164fcf
 path Kernel/xnu
 path Kernel/Extensions/pthread
 exclude Kernel/xnu/iokit/DriverKit/*.iig.cpp
