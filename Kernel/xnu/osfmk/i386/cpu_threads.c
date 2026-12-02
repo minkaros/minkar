@@ -36,6 +36,12 @@
 #include <i386/machine_cpu.h>
 #include <i386/pmCPU.h>
 #include <i386/bit_routines.h>
+#include <i386/lapic.h>		/* Minkar: cpu_to_lapic, for the topology panic */
+
+/* Minkar: from cpuid.c, the topology leaf's shifts. */
+extern uint32_t cpuid_apic_package_shift;
+extern uint32_t cpuid_apic_smt_shift;
+extern boolean_t cpuid_apic_smt_known;
 
 #define DIVISOR_GUARD(denom)                            \
 	if ((denom) == 0) {                             \
@@ -63,6 +69,18 @@ x86_topology_parameters_t       topoParms;
 
 decl_simple_lock_data(, x86_topo_lock);
 
+/* Idempotent so i386_init() can bring the lock up before cpu_thread_init(). */
+void
+x86_topo_lock_init(void)
+{
+	static boolean_t x86_topo_lock_inited = FALSE;
+
+	if (!x86_topo_lock_inited) {
+		simple_lock_init(&x86_topo_lock, 0);
+		x86_topo_lock_inited = TRUE;
+	}
+}
+
 static struct cpu_cache {
 	int     level; int     type;
 } cpu_caches[LCACHE_MAX] = {
@@ -79,6 +97,12 @@ cpu_is_hyperthreaded(void)
 
 	cpuinfo = cpuid_info();
 	return cpuinfo->thread_count > cpuinfo->core_count;
+}
+
+static uint32_t
+nonzero_u32(uint32_t value, uint32_t fallback)
+{
+	return value ? value : fallback;
 }
 
 static x86_cpu_cache_t *
@@ -150,10 +174,18 @@ x86_LLC_info(void)
 	 * nCPUsSharing represents the *maximum* number of cores or
 	 * logical CPUs sharing the cache.
 	 */
-	topoParms.maxSharingLLC = nCPUsSharing;
+	topoParms.maxSharingLLC = nonzero_u32(nCPUsSharing, 1);
+	if (topoParms.maxSharingLLC > nonzero_u32(cpuinfo->thread_count, 1)) {
+		topoParms.maxSharingLLC = nonzero_u32(cpuinfo->thread_count, 1);
+	}
 
-	topoParms.nCoresSharingLLC = nCPUsSharing / (cpuinfo->thread_count /
-	    cpuinfo->core_count);
+	uint32_t threads_per_core = nonzero_u32(cpuinfo->thread_count /
+	    nonzero_u32(cpuinfo->core_count, 1), 1);
+
+	topoParms.nCoresSharingLLC = topoParms.maxSharingLLC / threads_per_core;
+	if (topoParms.nCoresSharingLLC == 0) {
+		topoParms.nCoresSharingLLC = 1;
+	}
 	topoParms.nLCPUsSharingLLC = nCPUsSharing;
 
 	/*
@@ -189,24 +221,65 @@ initTopoParms(void)
 	 */
 	DIVISOR_GUARD(cpuinfo->core_count);
 	topoParms.nLThreadsPerCore = cpuinfo->thread_count / cpuinfo->core_count;
+	topoParms.nLThreadsPerCore = nonzero_u32(topoParms.nLThreadsPerCore, 1);
 	DIVISOR_GUARD(cpuinfo->cpuid_cores_per_package);
 	topoParms.nPThreadsPerCore = cpuinfo->cpuid_logical_per_package / cpuinfo->cpuid_cores_per_package;
+	/*
+	 * Minkar: a core's threads in the APIC ID space, from the topology
+	 * leaf's SMT level when there is one. The ratio above takes the
+	 * real number of threads (the topology leaf's) over the leaf 4
+	 * bound on cores: on a 4-core, 8-thread i7-7700 that was 8 / 8, one
+	 * thread a core, and the topology came out as 8 cores (a panic in
+	 * x86_validate_topology).
+	 */
+	if (cpuid_apic_smt_known && cpuid_apic_smt_shift < 8) {
+		topoParms.nPThreadsPerCore = 1u << cpuid_apic_smt_shift;
+	}
+	topoParms.nPThreadsPerCore = nonzero_u32(topoParms.nPThreadsPerCore, 1);
 
 	/*
 	 * Compute the number of dies per package.
 	 */
 	DIVISOR_GUARD(topoParms.nCoresSharingLLC);
 	topoParms.nLDiesPerPackage = cpuinfo->core_count / topoParms.nCoresSharingLLC;
+	topoParms.nLDiesPerPackage = nonzero_u32(topoParms.nLDiesPerPackage, 1);
 	DIVISOR_GUARD(topoParms.nPThreadsPerCore);
 	DIVISOR_GUARD(topoParms.maxSharingLLC / topoParms.nPThreadsPerCore);
-	topoParms.nPDiesPerPackage = cpuinfo->cpuid_cores_per_package / (topoParms.maxSharingLLC / topoParms.nPThreadsPerCore);
+	uint32_t pcores_sharing_llc = topoParms.maxSharingLLC / topoParms.nPThreadsPerCore;
+	pcores_sharing_llc = nonzero_u32(pcores_sharing_llc, 1);
+	/*
+	 * Minkar: the cap is the cores' slots in the APIC ID space when the
+	 * topology leaf gives it (the bits between the SMT level and the
+	 * package). Core numbers may be sparse: a 12-core Ivy Bridge Xeon
+	 * numbers its cores 0-5 and 8-13 (APIC IDs 0-11 and 16-27), and 12
+	 * cores a die (its L3's sharing, capped at the real thread count)
+	 * cut a "die" every 24 APIC IDs, which split the package in two (a
+	 * panic in x86_validate_topology).
+	 */
+	uint32_t pcores_cap = nonzero_u32(cpuinfo->cpuid_cores_per_package, 1);
+	if (cpuid_apic_smt_known && cpuid_apic_package_shift > cpuid_apic_smt_shift &&
+	    cpuid_apic_package_shift - cpuid_apic_smt_shift < 16) {
+		uint32_t pow2 = 1;
+
+		pcores_cap = 1u << (cpuid_apic_package_shift - cpuid_apic_smt_shift);
+		/* A die spans a power of two of core slots, used or not. */
+		while (pow2 < pcores_sharing_llc) {
+			pow2 <<= 1;
+		}
+		pcores_sharing_llc = pow2;
+	}
+	if (pcores_sharing_llc > pcores_cap) {
+		pcores_sharing_llc = pcores_cap;
+	}
+	topoParms.nPDiesPerPackage = cpuinfo->cpuid_cores_per_package / pcores_sharing_llc;
+	topoParms.nPDiesPerPackage = nonzero_u32(topoParms.nPDiesPerPackage, 1);
 
 
 	/*
 	 * Compute the number of cores per die.
 	 */
 	topoParms.nLCoresPerDie = topoParms.nCoresSharingLLC;
-	topoParms.nPCoresPerDie = (topoParms.maxSharingLLC / topoParms.nPThreadsPerCore);
+	topoParms.nPCoresPerDie = pcores_sharing_llc;
 
 	/*
 	 * Compute the number of threads per die.
@@ -225,6 +298,10 @@ initTopoParms(void)
 	 */
 	topoParms.nLThreadsPerPackage = topoParms.nLThreadsPerCore * topoParms.nLCoresPerPackage;
 	topoParms.nPThreadsPerPackage = topoParms.nPThreadsPerCore * topoParms.nPCoresPerPackage;
+	topoParms.nLThreadsPerPackage = nonzero_u32(topoParms.nLThreadsPerPackage,
+	    nonzero_u32(cpuinfo->thread_count, 1));
+	topoParms.nPThreadsPerPackage = nonzero_u32(topoParms.nPThreadsPerPackage,
+	    nonzero_u32(cpuinfo->cpuid_logical_per_package, 1));
 
 	TOPO_DBG("\nCache Topology Parameters:\n");
 	TOPO_DBG("\tLLC Depth:           %d\n", topoParms.LLCDepth);
@@ -360,6 +437,8 @@ x86_lcpu_init(int cpu)
 	}
 }
 
+static uint32_t x86_package_local(cpu_data_t *cpup);	/* Minkar */
+
 static x86_core_t *
 x86_core_alloc(int cpu)
 {
@@ -383,7 +462,9 @@ x86_core_alloc(int cpu)
 	}
 
 	core->pcore_num = cpup->cpu_phys_number / topoParms.nPThreadsPerCore;
-	core->lcore_num = core->pcore_num % topoParms.nPCoresPerPackage;
+	/* Minkar: numbered within its package (see x86_package_local). */
+	core->lcore_num = (x86_package_local(cpup) / topoParms.nPThreadsPerCore) %
+	    topoParms.nPCoresPerPackage;
 
 	core->flags = X86CORE_FL_PRESENT | X86CORE_FL_READY
 	    | X86CORE_FL_HALTED | X86CORE_FL_IDLE;
@@ -400,6 +481,46 @@ x86_core_free(x86_core_t *core)
 	simple_unlock(&x86_topo_lock);
 }
 
+
+/*
+ * Minkar: a processor's package, from its APIC ID: by the topology leaf's
+ * shift when there is one (the package field starts at a power of two),
+ * else by the number of threads a package has, as before.
+ */
+static uint32_t
+x86_package_number(cpu_data_t *cpup)
+{
+	if (cpuid_apic_package_shift != 0 && cpuid_apic_package_shift < 32) {
+		return cpup->cpu_phys_number >> cpuid_apic_package_shift;
+	}
+	return cpup->cpu_phys_number / topoParms.nPThreadsPerPackage;
+}
+
+/*
+ * Minkar: a processor's thread number within its package (the APIC ID's
+ * bits under the package's): dies and cores are numbered within it.
+ */
+static uint32_t
+x86_package_local(cpu_data_t *cpup)
+{
+	if (cpuid_apic_package_shift != 0 && cpuid_apic_package_shift < 32) {
+		return cpup->cpu_phys_number &
+		       ((1u << cpuid_apic_package_shift) - 1);
+	}
+	return cpup->cpu_phys_number % topoParms.nPThreadsPerPackage;
+}
+
+/* Minkar: a processor's die, numbered as before but within its package. */
+static uint32_t
+x86_die_number(cpu_data_t *cpup)
+{
+	if (cpuid_apic_package_shift != 0 && cpuid_apic_package_shift < 32) {
+		return x86_package_number(cpup) * topoParms.nPDiesPerPackage +
+		       x86_package_local(cpup) / topoParms.nPThreadsPerDie;
+	}
+	return cpup->cpu_phys_number / topoParms.nPThreadsPerDie;
+}
+
 static x86_pkg_t *
 x86_package_find(int cpu)
 {
@@ -409,7 +530,7 @@ x86_package_find(int cpu)
 
 	cpup = cpu_datap(cpu);
 
-	pkg_num = cpup->cpu_phys_number / topoParms.nPThreadsPerPackage;
+	pkg_num = x86_package_number(cpup);
 
 	pkg = x86_pkgs;
 	while (pkg != NULL) {
@@ -432,7 +553,7 @@ x86_die_find(int cpu)
 
 	cpup = cpu_datap(cpu);
 
-	die_num = cpup->cpu_phys_number / topoParms.nPThreadsPerDie;
+	die_num = x86_die_number(cpup);
 
 	pkg = x86_package_find(cpu);
 	if (pkg == NULL) {
@@ -528,7 +649,7 @@ x86_die_alloc(int cpu)
 		}
 	}
 
-	die->pdie_num = cpup->cpu_phys_number / topoParms.nPThreadsPerDie;
+	die->pdie_num = x86_die_number(cpup);
 
 	die->ldie_num = num_dies;
 	atomic_incl((long *) &num_dies, 1);
@@ -569,7 +690,7 @@ x86_package_alloc(int cpu)
 		}
 	}
 
-	pkg->ppkg_num = cpup->cpu_phys_number / topoParms.nPThreadsPerPackage;
+	pkg->ppkg_num = x86_package_number(cpup);
 
 	pkg->lpkg_num = topoParms.nPackages;
 	atomic_incl((long *) &topoParms.nPackages, 1);
@@ -1036,6 +1157,17 @@ x86_validate_topology(void)
 	 *  - max_ncpus:  max number of processors that will be started
 	 */
 	nCPUs = topoParms.nPackages * topoParms.nLThreadsPerPackage;
+	if (nCPUs > real_ncpus) {
+		/*
+		 * Minkar: fewer processors than the packages have, as when
+		 * the platform leaves some out (the kernel takes 64, and APIC
+		 * IDs up to 255): the packages are partial, which the checks
+		 * below would take for a broken topology.
+		 */
+		printf("x86_validate_topology: %d threads, %d registered; the "
+		    "topology is not checked\n", nCPUs, real_ncpus);
+		return;
+	}
 	if (nCPUs != real_ncpus) {
 		panic("x86_validate_topology() %d threads but %d registered from MADT",
 		    nCPUs, real_ncpus);
@@ -1083,8 +1215,26 @@ x86_validate_topology(void)
 			TOPO_DBG("\n");
 
 			if (nCores != topoParms.nLCoresPerDie) {
-				panic("Should have %d Cores, but only found %d for Die %d",
-				    topoParms.nLCoresPerDie, nCores, die->pdie_num);
+				/*
+				 * Minkar: what the topology was built from, for a
+				 * machine whose console is the only record.
+				 */
+				char apics[96];
+				int len = 0;
+
+				apics[0] = '\0';
+				for (int c = 0; c < real_ncpus && len < (int)sizeof(apics) - 6; c++) {
+					len += snprintf(apics + len, sizeof(apics) - len, "%s%d",
+					    c ? "," : "", cpu_to_lapic[c]);
+				}
+				panic("Should have %d Cores, but only found %d for Die %d "
+				    "(cpus %d apic [%s] pthreads/core %d lthreads/core %d "
+				    "pcores/die %d smt shift %u%s pkg shift %u)",
+				    topoParms.nLCoresPerDie, nCores, die->pdie_num,
+				    real_ncpus, apics, topoParms.nPThreadsPerCore,
+				    topoParms.nLThreadsPerCore, topoParms.nPCoresPerDie,
+				    cpuid_apic_smt_shift, cpuid_apic_smt_known ? "" : "?",
+				    cpuid_apic_package_shift);
 			}
 
 			/*

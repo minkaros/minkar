@@ -790,3 +790,20 @@ console_serial_test(void)
 	return KERN_SUCCESS;
 }
 #endif
+
+/*
+ * Minkar: kprintf takes these around a message to the serial port so it does
+ * not mix with the console's output there (devel's serial_console.c, from
+ * 917a98c0c1). Darwin 25's console writes through its own ring buffer; until
+ * that change is carried to it (KX1, stage 2.5) there is no lock to take.
+ */
+boolean_t
+console_serial_lock(void)
+{
+	return FALSE;
+}
+
+void
+console_serial_unlock(void)
+{
+}

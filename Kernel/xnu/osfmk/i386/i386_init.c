@@ -108,6 +108,7 @@ extern void xcpm_bootstrap(void);
 #if DEVELOPMENT || DEBUG
 #include <i386/trap_internal.h>
 #endif
+#include <i386/locks.h> /* LcksOpts */
 
 #if KPERF
 #include <kperf/kptimer.h>
@@ -848,11 +849,16 @@ i386_init(void)
 	postcode(I386_INIT_ENTRY);
 
 	pal_i386_init();
+	/* Before anything can consult the CPU topology: the lock guarding it was
+	 * otherwise not initialised until cpu_thread_init(), and using it before
+	 * then panics from inside the panic path, hiding the real fault. */
+	x86_topo_lock_init();
 	tsc_init();
 	rtclock_early_init();   /* mach_absolute_time() now functional */
 
 	kernel_debug_string_early("i386_init");
-	pstate_trace();
+	/* pstate_trace() reads MSRs that are not present on AMD; leave it off
+	 * until it is proven safe there. */
 
 #if CONFIG_MCA
 	/* Initialize machine-check handling */

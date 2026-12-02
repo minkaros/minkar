@@ -64,6 +64,7 @@
 #include <vm/vm_map_internal.h>
 #include <vm/vm_map_lock_internal.h>
 #include <vm/vm_map_xnu.h>
+#include <pexpert/pexpert.h>
 #include <stdatomic.h>
 
 #include <ipc/ipc_port.h>
@@ -390,11 +391,16 @@ commpage_init_cpu_capabilities( void )
 		    CPUID_LEAF7_FEATURE_AVX512VPCDQ);
 	}
 
-	if (cpuid_leaf7_features() & CPUID_LEAF7_FEATURE_ERMS) {
-		uint64_t misc_enable = rdmsr64(MSR_IA32_MISC_ENABLE);
-		setif(bits, kHasENFSTRG, (misc_enable & 1ULL));
-	}
+	/* Adapted patch from Samuel Zormeister (PureDarwin) */
+	i386_cpu_info_t *infop = cpuid_info();
 
+	/* MSR_IA32_MISC_ENABLE != present on AMD */
+	if (!strncmp(infop->cpuid_vendor, CPUID_VID_INTEL, sizeof(infop->cpuid_vendor))) {
+	    uint64_t misc_enable = rdmsr64(MSR_IA32_MISC_ENABLE);
+	    setif(bits, kHasENFSTRG, (misc_enable & 1ULL) &&
+        	(cpuid_leaf7_features() &
+        	CPUID_LEAF7_FEATURE_ERMS));
+	}
 	_cpu_capabilities = bits;               // set kernel version for use by drivers etc
 }
 
@@ -519,6 +525,11 @@ commpage_populate_one(
 
 	next = 0;
 	commPagePtr = (char *)commpage_allocate( submap, (vm_size_t) area_used, uperm );
+
+	/* The page is only lazily faulted in as the writes below touch it, so keep
+	 * interrupts off until the whole area has been populated. */
+	boolean_t istate = ml_set_interrupts_enabled(FALSE);
+
 	*kernAddressPtr = commPagePtr;                          // save address either in commPagePtr32 or 64
 	commPageBaseOffset = base_offset;
 
@@ -566,6 +577,8 @@ commpage_populate_one(
 	if (next > _COMM_PAGE_END) {
 		panic("commpage overflow: next = 0x%08x, commPagePtr = 0x%p", next, commPagePtr);
 	}
+
+	ml_set_interrupts_enabled(istate);
 }
 
 

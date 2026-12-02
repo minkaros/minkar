@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2019 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -91,9 +92,25 @@ PE_init_kprintf(void)
 		PE_kputc = console_write_unbuffered;
 	}
 
+	/*
+	 * Minkar: kprintf_console=1 sends kprintf() to the screen even
+	 * when a serial port is there, for a PC whose COM1 nobody
+	 * listens to (hardware tests).
+	 */
+	unsigned int kprintf_console = 0;
+	if (PE_parse_boot_argn("kprintf_console", &kprintf_console, sizeof(kprintf_console)) &&
+	    kprintf_console != 0) {
+		PE_kputc = console_write_unbuffered;
+		new_disable_serial_output = false;
+	}
+
 	disable_serial_output = new_disable_serial_output;
 }
 STARTUP(KPRINTF, STARTUP_RANK_FIRST, PE_init_kprintf);
+
+extern int console_quiet;
+extern boolean_t console_serial_lock(void);	/* osfmk/console */
+extern void console_serial_unlock(void);
 
 #if CONFIG_NO_KPRINTF_STRINGS
 /* Prevent CPP from breaking the definition below */
@@ -177,7 +194,25 @@ kprintf(const char *fmt, ...)
 			cpu_last_locked = cpu_number();
 		}
 
-		_doprnt(fmt, &listp, PE_kputc, 16);
+		/*
+		 * Minkar: with SMP, a kprintf and another processor's console
+		 * output went out the serial port at once, mixed character by
+		 * character. The message goes out holding the console's
+		 * serial lock, which is held only while characters go out
+		 * (never while waiting on another processor); in a panic, or
+		 * if the lock does not come in time, it goes out anyway.
+		 */
+		boolean_t serial_locked = FALSE;
+		if (PE_kputc == pal_serial_putc && !in_panic_context) {
+			serial_locked = console_serial_lock();
+		}
+		/* Minkar: kprintf_console=1 stays off the screen after login. */
+		if (!(PE_kputc == console_write_unbuffered && console_quiet)) {
+			_doprnt(fmt, &listp, PE_kputc, 16);
+		}
+		if (serial_locked) {
+			console_serial_unlock();
+		}
 
 		if (kprintf_lock_grabbed) {
 			simple_unlock(&kprintf_lock);

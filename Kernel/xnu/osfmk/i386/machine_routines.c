@@ -225,8 +225,11 @@ ml_static_mfree(
 
 		pmap_remove(kernel_pmap, vaddr_cur, vaddr_cur + map_size);
 		while (map_size > 0) {
-			assert(pmap_valid_page(ppn));
-			if (IS_MANAGED_PAGE(ppn)) {
+			/* Minkar: skip such frames rather than asserting: handing them to
+			 * vm_page_create_canonical() would be the actual bug, and
+			 * IS_MANAGED_PAGE() already declines to. The assert only made a
+			 * release-safe situation fatal on DEBUG. */
+			if (pmap_valid_page(ppn) && IS_MANAGED_PAGE(ppn)) {
 				vm_page_create_canonical(ppn);
 				freed_pages++;
 			}
