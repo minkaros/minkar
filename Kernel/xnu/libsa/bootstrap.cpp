@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -390,7 +391,6 @@ KLDBootstrap::readBooterExtensions(void)
 	    "Reading startup extensions from booter memory.");
 
 	booterMemoryMap = IORegistryEntry::fromPath( "/chosen/memory-map", gIODTPlane);
-
 	if (!booterMemoryMap) {
 		OSKextLog(/* kext */ NULL,
 		    kOSKextLogErrorLevel |
@@ -500,6 +500,7 @@ finish:
 /*********************************************************************
 *********************************************************************/
 #define COM_APPLE  "com.apple."
+#define ORG_MINKAR "org.minkar."
 
 void
 KLDBootstrap::loadSecurityExtensions(void)
@@ -531,10 +532,12 @@ KLDBootstrap::loadSecurityExtensions(void)
 	while ((bundleID = OSDynamicCast(OSString, keyIterator->getNextObject()))) {
 		const char * bundle_id = bundleID->getCStringNoCopy();
 
-		/* Skip extensions whose bundle IDs don't start with "com.apple.".
+		/* Skip extensions whose bundle IDs don't start with "com.apple."
+		 * or, for Minkar's own (its code integrity policy), "org.minkar.".
 		 */
 		if (!bundle_id ||
-		    (strncmp(bundle_id, COM_APPLE, CONST_STRLEN(COM_APPLE)) != 0)) {
+		    ((strncmp(bundle_id, COM_APPLE, CONST_STRLEN(COM_APPLE)) != 0) &&
+		    (strncmp(bundle_id, ORG_MINKAR, CONST_STRLEN(ORG_MINKAR)) != 0))) {
 			continue;
 		}
 
@@ -634,13 +637,14 @@ KLDBootstrap::loadKernelExternalComponents(void)
 
 	while ((bundleID = OSDynamicCast(OSString, keyIterator->getNextObject()))) {
 		const char * bundle_id = bundleID->getCStringNoCopy();
-
+#if !defined(__MINKAR__) /* FIXME: filter for ours too? */
 		/* Skip extensions whose bundle IDs don't start with "com.apple.kec.".
 		 */
 		if (!bundle_id ||
 		    (strncmp(bundle_id, COM_APPLE_KEC, CONST_STRLEN(COM_APPLE_KEC)) != 0)) {
 			continue;
 		}
+#endif
 
 		theKext = OSDynamicCast(OSKext, extensionsDict->getObject(bundleID));
 		if (!theKext) {

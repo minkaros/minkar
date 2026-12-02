@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2008-2021 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -206,6 +207,7 @@ static const char *getDextUniqueIDCString(OSData *dextUniqueID, unsigned int *si
  * Strings and substrings used in dependency resolution.
  */
 #define APPLE_KEXT_PREFIX            "com.apple."
+#define MINKAR_KEXT_PREFIX           "org.minkar."
 #define KERNEL_LIB                   "com.apple.kernel"
 
 #define PRIVATE_KPI                  "com.apple.kpi.private"
@@ -9179,7 +9181,11 @@ _OSKextConsiderUnloads(
 	IORecursiveLockLock(sKextLock);
 	IORecursiveLockLock(sKextInnerLock);
 
-	OSKext::flushNonloadedKexts(/* flushPrelinkedKexts */ true);
+	/* Minkar: prelinked kexts nothing loaded yet stay while no kextd can
+	 * send them down again, or a device that comes after boot (USB behind
+	 * a KVM switch) never gets its driver.
+	 */
+	OSKext::flushNonloadedKexts(/* flushPrelinkedKexts */ sUserLoadsActive);
 
 	/* If the system is powering down, don't try to unload anything.
 	 */
@@ -9824,8 +9830,13 @@ OSKext::resolveDependencies(
 		bool readableCopyrightIsValid = false;
 
 		hasApplePrefix = STRING_HAS_PREFIX(getIdentifierCString(),
-		    APPLE_KEXT_PREFIX);
+		    APPLE_KEXT_PREFIX) || STRING_HAS_PREFIX(getIdentifierCString(),
+            MINKAR_KEXT_PREFIX);
 
+#ifdef __MINKAR__
+        infoCopyrightIsValid = true;
+        readableCopyrightIsValid = true;
+#else
 		infoString = OSDynamicCast(OSString,
 		    getPropertyForHostArch("CFBundleGetInfoString"));
 		if (infoString) {
@@ -9839,13 +9850,14 @@ OSKext::resolveDependencies(
 			readableCopyrightIsValid =
 			    kxld_validate_copyright_string(readableString->getCStringNoCopy());
 		}
+#endif
 
 		if (!hasApplePrefix || (!infoCopyrightIsValid && !readableCopyrightIsValid)) {
 			OSKextLog(this,
 			    kOSKextLogErrorLevel |
 			    kOSKextLogDependenciesFlag,
 			    "Error - kext %s declares a dependency on %s. "
-			    "Only Apple kexts may declare a dependency on %s.",
+			    "Only Apple and Minkar kexts may declare a dependency on %s.",
 			    getIdentifierCString(), PRIVATE_KPI, PRIVATE_KPI);
 			goto finish;
 		}
