@@ -25,7 +25,7 @@ Project code
 Apple open source (Darwin) - Apple Public Source License 2.0
 (APPLE_LICENSE, and the APPLE_LICENSE next to each component)
 - XNU kernel (Kernel/xnu)
-- Kernel extensions: IOATAFamily, IOGraphics, IOPCIFamily (part),
+- Kernel extensions: IOGraphics, IOPCIFamily (part),
   IOStorageFamily, hfs (the kext), msdosfs, AppleAPIC (part),
   ApplePS2Controller (part), IOACPIFamily (part), IOUSBFamily (part,
   with its IOUSBLib plug-in, from IOUSBFamily-560.4.2) (Kernel/Extensions)
@@ -42,7 +42,7 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(163 on 2026-12-01, on the darwin25 branch), and the CI refuses any new
+(118 on 2026-12-02, on the darwin25 branch), and the CI refuses any new
 one. By component:
 - Kernel/xnu (xnu-12377.121.6, on the darwin25 branch, transitional until
   replaced): 10 under the APSL 1.0 (SETUP's config and decomment,
@@ -57,9 +57,16 @@ one. By component:
   dtrace scripts) and one manual page under the APSL 1.2.
   libsyscall/mach/err_libkern.sub is Minkar's own (BSD-2-Clause),
   written in a clean room
-- Kernel/Extensions, APSL 1.1: IOGraphics (42), IOATAFamily (22),
-  IOPCIFamily (13), AppleIntelPIIXATA (11),
-  AppleI386PCI (5), IOACPIFamily (5) and AppleAPIC (4).
+- Kernel/Extensions, APSL 1.1: IOGraphics (42), IOPCIFamily (13)
+  and AppleI386PCI (3). IOACPIFamily's IOACPIPlatformDevice.cpp and its
+  three headers (include/IOKit/acpi) are Minkar's own (BSD-2-Clause),
+  written in a clean room, and IOACPIInlineIO.h is gone. AppleAPIC's
+  I/O APIC driver
+  (AppleAPIC.cpp, AppleAPIC.h), Apple8259PIC.h and PICShared.h are
+  Minkar's own (BSD-2-Clause), written in a clean room. IOATAFamily and
+  AppleIntelPIIXATA (IDE/PATA disks, which no supported machine uses)
+  are gone, and so is AppleI386PCI's AGP driver (two Intel AGP
+  chipsets from about 2002).
   ApplePS2Controller's controller, nubs and ApplePS2Device.h are
   Minkar's own (BSD-2-Clause), written in a clean room. hfs's
   APPLE_LICENSE, the text of the APSL 1.2, no longer
@@ -71,7 +78,8 @@ one. By component:
 - Libraries: libsystem_info (its APPLE_LICENSE, the text of the APSL
   1.1, which no file of it uses any more) and libsystem_notify (1, APSL
   1.1). dyld's chroot_util, which nothing installed or used, is gone
-- Frameworks: IOKit (1 firewire header, APSL 1.1)
+- Frameworks: none. IOKit's firewire header, which only err_iokit.sub
+  included, is gone
 
 Apple open source - dtrace (BSD/usr.sbin/dtrace): dtrace-338.100.1, with
 libctf from dtrace-413 on the darwin25 branch - the CDDL 1.0, the Apple

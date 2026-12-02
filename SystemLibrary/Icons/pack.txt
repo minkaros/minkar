@@ -164,7 +164,7 @@ apps Terminal Faience/apps/scalable/utilities-terminal.svg
 apps SystemMonitor Faience/apps/scalable/utilities-system-monitor.svg
 apps Logs Faenza/apps/scalable/logviewer.svg
 apps Screenshot Faience/apps/scalable/gnome-screenshot.svg
-apps ImageViewer Faience/apps/scalable/eog.svg
+apps ImageViewer Faenza/apps/scalable/f-spot.svg
 apps DocumentViewer Faience/apps/scalable/gnome-documents.svg
 apps Disks Faience/apps/scalable/gparted.svg
 apps SystemInformation Faenza/apps/scalable/hardinfo.svg

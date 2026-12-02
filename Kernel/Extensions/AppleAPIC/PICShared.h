@@ -1,73 +1,33 @@
 /*
- * Copyright (c) 2003 Apple Computer, Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * The contents of this file constitute Original Code as defined in and
- * are subject to the Apple Public Source License Version 1.1 (the
- * "License").  You may not use this file except in compliance with the
- * License.  Please obtain a copy of the License at
- * http://www.apple.com/publicsource and read it before using this file.
- * 
- * This Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- * 
- * @APPLE_LICENSE_HEADER_END@
+ * What the 8259 and I/O APIC interrupt controllers share with each other
+ * and with the ACPI platform expert: where device interrupts start in the
+ * processor's vector table, and the flags of an interrupt specifier.
+ *
+ * Written for Minkar in a clean room, from the drivers' users and the
+ * public descriptions of the Intel 8259A and 82093AA.
  */
 
-#ifndef _IOKIT_PICSHARED_H
-#define _IOKIT_PICSHARED_H
+#ifndef _PICSHARED_H
+#define _PICSHARED_H
 
-#if     APIC_DEBUG
-#define APIC_LOG(args...)  kprintf(args)
-#else
-#define APIC_LOG(args...)
-#endif
+/* Processor vectors below this are the processor's own exceptions. */
+#define kPICBaseVector          0x40
 
 /*
- * First 32-bit value in the IOInterruptSpecifier data is
- * the vector number, followed by the interrupt flags.
- */
-#define DATA_TO_VECTOR(data) \
-        (((UInt32 *)(data)->getBytesNoCopy())[0])
-
-#define DATA_TO_FLAGS(data)  \
-        (((UInt32 *)(data)->getBytesNoCopy())[1])
-
-/*
- * Interrupt flags returned by DATA_TO_FLAGS().
+ * An interrupt specifier on the I/O APIC is two 32-bit words: the global
+ * system interrupt (GSI), then these flags.
  */
 enum {
-    kInterruptTriggerModeMask  = 0x01,
-    kInterruptTriggerModeEdge  = 0x00,
-    kInterruptTriggerModeLevel = kInterruptTriggerModeMask,
-    kInterruptPolarityMask     = 0x02,
-    kInterruptPolarityHigh     = 0x00,
-    kInterruptPolarityLow      = kInterruptPolarityMask,
-    kInterruptShareableMask    = 0x04,
-    kInterruptNotShareable     = 0x00,
-    kInterruptIsShareable      = kInterruptShareableMask,
+	kInterruptTriggerLevel  = 0x1,  /* else edge */
+	kInterruptPolarityLow   = 0x2,  /* else active high */
 };
 
-/*
- * Keys for properties in the interrupt controller device/nub.
- */
-#define kInterruptControllerNameKey   "InterruptControllerName"
-#define kDestinationAPICIDKey         "Destination APIC ID"
-#define kBaseVectorNumberKey          "Base Vector Number"
-#define kVectorCountKey               "Vector Count"
-#define kPhysicalAddressKey           "Physical Address"
-#define kTimerVectorNumberKey         "Timer Vector Number"
+/* The platform function the platform expert calls around system sleep:
+ * param1 non-zero before sleeping, zero after waking. */
+#define kHandleSleepWakeFunctionName "HandleSleepWake"
 
-/*
- * callPlatformFunction function names.
- */
-#define kHandleSleepWakeFunction      "HandleSleepWake"
-#define kSetVectorPhysicalDestination "SetVectorPhysicalDestination"
-
-#endif /* !_IOKIT_PICSHARED_H */
+#endif /* _PICSHARED_H */

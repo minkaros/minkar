@@ -19,7 +19,7 @@ planned to leave the tree, and when.
   (`security`), and their build rules (`makedefs`, `config`, `SETUP`).
 * `Extensions` - the kernel extensions, built in their own stage after
   `Libraries` and `Frameworks`, whose headers they use:
-  * IOKit families: `IOACPIFamily`, `IOATAFamily`, `IOAudioFamily`,
+  * IOKit families: `IOACPIFamily`, `IOAudioFamily`,
     `IOGraphics`, `IOHIDFamily`, `IONetworkingFamily`, `IOPCIFamily`,
     `IOStorageFamily`, `IOUSBFamily`.
   * Minkar's drivers: `MinkarAHCIPort` (SATA), `MinkarNVMe`,
@@ -29,8 +29,8 @@ planned to leave the tree, and when.
     engines; [GPU.md](GPU.md#rdna2-pc-1)), `MinkarDiskImage`,
     `MinkarSandbox` (the sandbox policy), `MinkarCodeIntegrity`.
   * File systems: `hfs`, `msdosfs`, `exfat`; `AppleFileSystemDriver`.
-  * Platform: `AppleAPIC`, `AppleI386PCI`, `AppleIntelPIIXATA`,
-    `ApplePS2Controller`, `corecrypto`, `pthread`.
+  * Platform: `AppleAPIC`, `AppleI386PCI`, `ApplePS2Controller`,
+    `corecrypto`, `pthread`.
 * `IOKitUser` - IOKit's user-space library (`IOKit.framework`).
 * `kext_tools` - `kextcache` and the tools that build the kernelcache.
 

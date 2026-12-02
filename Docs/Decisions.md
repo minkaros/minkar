@@ -2,13 +2,18 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-01.
+wants to know why something is the way it is. Last reviewed: 2026-12-02.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-02 | A rewrite starts only from public and installed headers, the original's callers, public documentation and its behavior measured from outside; never from dumps of its declarations, its IR or assembly, `strings` on debug binaries or the preprocessed header it replaces. Internal names are the rewriter's own. A file rewritten otherwise is marked as having an incident and rewritten by another session before it enters a published branch | [Licensing.md](Licensing.md#how-a-file-goes) |
+| 2026-12-02 | The licensing lane touches on `devel` only what both kernels share (the tree's kexts, the userland, the frameworks); xnu's files are done once, on `darwin25`, after its gate M2; the lane waits while a checkpoint of the kernel move's stage 2 is open | [Licensing.md](Licensing.md#which-branch) |
+| 2026-12-02 | `Docs/Licensing.md` has no Spanish copy: only the five entry documents are translated | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 2026-12-01 | AppleI386PCI's AGP driver (AppleI386AGP, two Intel AGP chipsets) leaves the tree | [Licensing.md](Licensing.md) |
+| 2026-12-01 | IOATAFamily and AppleIntelPIIXATA leave the tree (IDE/PATA disks; the VMs and PCs use AHCI or NVMe); this replaces the 2026-11-21 decision to keep AppleIntelPIIXATA until KX. The arm64 dtrace script ptrauth_arm64.d leaves too, until arm64 boots | [Licensing.md](Licensing.md) |
 | 2026-12-01 | Every file under the APSL 1.0, 1.1 or 1.2 (not free licenses in the FSF's view) is replaced: removed, replaced by free code already published, or rewritten in a clean room as BSD-2-Clause; no new one may enter (the CI checks `tools/check/apsl1x-allowed.txt`, which may only shrink); milestones L0–L6 | [Licensing.md](Licensing.md) |
 | 2026-11-30 | R1: the toolchain is minkaros/minkar-toolchain, public; each release is built on the build host (checked with its manifest before it is published) and publishes two archives, the toolchain built (with the part of its host LLVM build that Swift's standard library needs) and its sources at the tag, which the tree builds its own runtimes from; plktool and codesign stay, in `Developer/` | [Structure.md](Structure.md#how-it-was-done) |
 | 2026-11-30 | The new kernel's branch is `darwin25`, made from `devel` after R1; `devel` is merged into it, never the other way and never rebased, until KX3 | [CONTRIBUTING.md](CONTRIBUTING.md#the-new-kernels-branch-darwin25) |
