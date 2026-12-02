@@ -9,11 +9,12 @@
 extern struct crypto_functions pdcrypto_internal_functions;
 
 static const struct cckprng_funcs cc_kprng_fns = {
-	.init = cckprng_init,
+	.init = cckprng_init_v2,
 	.initgen = cckprng_initgen,
 	.reseed = cckprng_reseed,
 	.refresh = cckprng_refresh,
-	.generate = cckprng_generate
+	.generate = cckprng_generate,
+	.init_with_getentropy = cckprng_init_with_getentropy
 };
 
 static struct cckprng_ctx cc_kprng_ctx;

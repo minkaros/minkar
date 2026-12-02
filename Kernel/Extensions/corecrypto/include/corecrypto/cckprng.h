@@ -260,21 +260,43 @@ struct cckprng_ctx {
 
 // This collection of function pointers is just a convenience for
 // registering the PRNG with xnu
+/*
+ * Minkar (Darwin 25): the entropy callback the kernel hands the PRNG, and
+ * the function table in Darwin 25's order (osfmk/prng/prng_random.c calls
+ * init_with_getentropy, then initgen and reseed).
+ */
+typedef int32_t (*cckprng_getentropy)(size_t *entropy_nbytes, void *entropy, void *arg);
+
 struct cckprng_funcs {
     void (*init)(struct cckprng_ctx *ctx,
-                 unsigned max_ngens,
-                 size_t entropybuf_nbytes,
-                 const void *entropybuf,
-                 const uint32_t *entropybuf_nsamples,
                  size_t seed_nbytes,
                  const void *seed,
                  size_t nonce_nbytes,
-                 const void *nonce);
+                 const void *nonce,
+                 cckprng_getentropy getentropy,
+                 void *getentropy_arg);
     void (*initgen)(struct cckprng_ctx *ctx, unsigned gen_idx);
     void (*reseed)(struct cckprng_ctx *ctx, size_t nbytes, const void *seed);
     void (*refresh)(struct cckprng_ctx *ctx);
     void (*generate)(struct cckprng_ctx *ctx, unsigned gen_idx, size_t nbytes, void *out);
+    void (*init_with_getentropy)(struct cckprng_ctx *ctx,
+                                 unsigned max_ngens,
+                                 size_t seed_nbytes,
+                                 const void *seed,
+                                 size_t nonce_nbytes,
+                                 const void *nonce,
+                                 cckprng_getentropy getentropy,
+                                 void *getentropy_arg);
 };
+
+/* Minkar (Darwin 25): the table's init and init_with_getentropy. */
+void cckprng_init_v2(struct cckprng_ctx *ctx, size_t seed_nbytes, const void *seed,
+                     size_t nonce_nbytes, const void *nonce,
+                     cckprng_getentropy getentropy, void *getentropy_arg);
+void cckprng_init_with_getentropy(struct cckprng_ctx *ctx, unsigned max_ngens,
+                                  size_t seed_nbytes, const void *seed,
+                                  size_t nonce_nbytes, const void *nonce,
+                                  cckprng_getentropy getentropy, void *getentropy_arg);
 
 #endif
 

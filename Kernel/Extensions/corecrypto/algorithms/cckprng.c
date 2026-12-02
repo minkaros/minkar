@@ -1,6 +1,7 @@
 /* Modifications Copyright (c) 2026 The Minkar contributors */
 #include <stddef.h>
 #include <corecrypto/cckprng.h>
+#include <corecrypto/cc.h>
 #include "kprng.h"
 #include <corecrypto/ccrng.h>
 #include "yarrow/yarrow.h"
@@ -49,6 +50,40 @@ void cckprng_init(struct cckprng_ctx *ctx, unsigned max_ngens, size_t entropybuf
 	cckprng_reseed(ctx, seed_nbytes, seed);
 	cckprng_reseed(ctx, nonce_nbytes, nonce);
 	cckprng_reseed(ctx, entropybuf_nbytes, entropybuf);
+}
+
+/*
+ * Minkar (Darwin 25): the kernel seeds the PRNG with a seed and a nonce and
+ * gives it a function to draw entropy from; the generator is seeded with
+ * the seed, the nonce and one draw of entropy, if the function gives any.
+ */
+static void cckprng_seed(struct cckprng_ctx *ctx, size_t seed_nbytes, const void *seed,
+				  size_t nonce_nbytes, const void *nonce, cckprng_getentropy getentropy, void *arg) {
+	uint8_t entropy[64];
+	size_t entropy_nbytes = sizeof(entropy);
+
+	prngInitialize(&MCC_KPRNG(ctx)->prng);
+	MCC_KPRNG(ctx)->bytes_generated = MCC_KPRNG(ctx)->bytes_since_entropy = 0;
+
+	cckprng_reseed(ctx, seed_nbytes, seed);
+	cckprng_reseed(ctx, nonce_nbytes, nonce);
+	if (getentropy != NULL && getentropy(&entropy_nbytes, entropy, arg) >= 0 &&
+	    entropy_nbytes > 0 && entropy_nbytes <= sizeof(entropy)) {
+		cckprng_reseed(ctx, entropy_nbytes, entropy);
+	}
+	cc_clear(sizeof(entropy), entropy);
+}
+
+void cckprng_init_v2(struct cckprng_ctx *ctx, size_t seed_nbytes, const void *seed,
+				  size_t nonce_nbytes, const void *nonce, cckprng_getentropy getentropy, void *arg) {
+	cckprng_seed(ctx, seed_nbytes, seed, nonce_nbytes, nonce, getentropy, arg);
+}
+
+void cckprng_init_with_getentropy(struct cckprng_ctx *ctx, unsigned max_ngens, size_t seed_nbytes,
+				  const void *seed, size_t nonce_nbytes, const void *nonce,
+				  cckprng_getentropy getentropy, void *arg) {
+	(void)max_ngens;
+	cckprng_seed(ctx, seed_nbytes, seed, nonce_nbytes, nonce, getentropy, arg);
 }
 
 void cckprng_initgen(struct cckprng_ctx *ctx, unsigned gen_idx) {
