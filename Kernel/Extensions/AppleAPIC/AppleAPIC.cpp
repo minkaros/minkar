@@ -1,655 +1,379 @@
 /*
- * Copyright (c) 2003 Apple Computer, Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
  *
- * @APPLE_LICENSE_HEADER_START@
- * 
- * The contents of this file constitute Original Code as defined in and
- * are subject to the Apple Public Source License Version 1.1 (the
- * "License").  You may not use this file except in compliance with the
- * License.  Please obtain a copy of the License at
- * http://www.apple.com/publicsource and read it before using this file.
- * 
- * This Original Code and all software distributed under the License are
- * distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
- * EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
- * INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
- * License for the specific language governing rights and limitations
- * under the License.
- * 
- * @APPLE_LICENSE_HEADER_END@
+ * The I/O APIC interrupt controller. The ACPI platform expert publishes a
+ * nub for each I/O APIC in the MADT ("io-apic@<n>": its registers'
+ * physical address, the processor vector of its first pin, which is its
+ * first GSI plus kPICBaseVector, and the local APIC to send to), gives
+ * every device an interrupt specifier {GSI, trigger and polarity flags},
+ * and passes this controller the processor vectors it raises. A GSI is
+ * also this controller's vector number, so the processor vector of a GSI
+ * is always kPICBaseVector + GSI.
+ *
+ * Level-triggered lines are masked while their handlers run and unmasked
+ * after; the platform expert sends the local APIC's end of interrupt once
+ * handleInterrupt returns.
+ *
+ * Written for Minkar in a clean room, from the drivers' users (the ACPI
+ * platform expert), IOKit's IOInterruptController and the public
+ * description of the 82093AA.
  */
 
 #include <IOKit/IOLib.h>
 #include <IOKit/IOPlatformExpert.h>
+#include <IOKit/IOService.h>
+#include <libkern/c++/OSData.h>
 #include "AppleAPIC.h"
-#include "Apple8259PIC.h"
-#include "PICShared.h"
 
+#undef  super
 #define super IOInterruptController
 
-OSDefineMetaClassAndStructors( AppleAPICInterruptController,
-                               IOInterruptController )
+OSDefineMetaClassAndStructors(AppleAPIC, IOInterruptController);
 
-#define GET_FIELD(v, f) \
-        (((v) & (f ## Mask)) >> (f ## Shift))
-
-#define PIC_TO_SYS_VECTOR(pv) \
-        ((pv) + _vectorBase)
-
-#define SYS_TO_PIC_VECTOR(sv) \
-        ((sv) - _vectorBase);
-
-//---------------------------------------------------------------------------
-
-bool AppleAPIC::start( IOService * provider )
+static UInt32
+numberProperty(IOService *nub, const char *key, UInt32 fallback)
 {
-    IOLog("AppleAPIC::start()\n");
-    OSNumber *        num;
-    const OSSymbol *  sym;
+	OSNumber *n = OSDynamicCast(OSNumber, nub->getProperty(key));
 
-    _handleSleepWakeFunction = OSSymbol::withCString(
-                               kHandleSleepWakeFunction );
-
-	_setVectorPhysicalDestination = OSSymbol::withCString(
-									kSetVectorPhysicalDestination );
-
-    if (!_handleSleepWakeFunction || !_setVectorPhysicalDestination)
-        goto fail;
-
-    // Get the base vector number assigned to this I/O APIC. When multiple
-    // I/O APIC are present, each will be assigned a continuous range of
-    // interrupt vectors, starting from the base. Keep in mind that the
-    // vector number in IOInterruptSpecifier is an offset into this base,
-    // which is equivalent to the interrupt pin number.
-
-    num = OSDynamicCast( OSNumber,
-                         provider->getProperty( kBaseVectorNumberKey ) );
-    if ( num ) _vectorBase = num->unsigned32BitValue();
-
-    // Get the APIC ID of the local APIC that will handle our interrupt
-    // messages. Currently this is the local APIC ID of the boot CPU.
-    // I/O APIC will be configured for physical destination mode.
-
-    num = OSDynamicCast( OSNumber,
-                         provider->getProperty( kDestinationAPICIDKey ) );
-    if ( 0 == num )
-    {
-        APIC_LOG("IOAPIC-%ld: no destination APIC ID\n", _vectorBase);
-        goto fail;
-    }
-    _destinationAddress = num->unsigned32BitValue();
-
-    // Protect access to the indirect APIC registers.
-
-    _apicLock = IOSimpleLockAlloc();
-    if ( 0 == _apicLock )
-    {
-        APIC_LOG("IOAPIC-%ld: IOSimpleLockAlloc failed\n", _vectorBase);
-        goto fail;
-    }
-
-    // Get the physical location of the I/O APIC registers.
-
-    num = OSDynamicCast( OSNumber,
-                         provider->getProperty( kPhysicalAddressKey ) );
-    if ( 0 == num )
-    {
-        APIC_LOG("IOAPIC-%ld: no physical address\n", _vectorBase);
-        goto fail;
-    }
-
-    // Describe the I/O APIC registers using a memory descriptor.
-
-    _apicMemory = IOMemoryDescriptor::withPhysicalAddress(
-                                      num->unsigned32BitValue(),
-                                      256,
-                                      kIODirectionInOut );
-    if ( 0 == _apicMemory )
-    {
-        APIC_LOG("IOAPIC-%ld: no memory for apicMemory\n", _vectorBase);
-        goto fail;
-    }
-
-    // Map in the memory-mapped registers.
-
-    _apicMemory->prepare();
-    _apicMemoryMap = _apicMemory->map( kIOMapInhibitCache );    
-    if ( 0 == _apicMemoryMap )
-    {
-        APIC_LOG("IOAPIC-%ld: memory mapping failed\n", _vectorBase);
-        goto fail;
-    }
-
-    _apicBaseAddr = _apicMemoryMap->getVirtualAddress();
-    APIC_LOG("IOAPIC-%ld: phys = %lx virt = %lx\n", _vectorBase,
-              num->unsigned32BitValue(), _apicBaseAddr);
-
-    // Cache the ID register, restored on system wake. We trust the BIOS
-    // to assign an unique APIC ID for each I/O APIC. Can we?
-
-    _apicIDRegister = indexRead( kIndexID );
-
-    // With the registers mapped in, find out how many interrupt table
-    // entries are supported.
-
-    _vectorCount = GET_FIELD( indexRead( kIndexVER ), kVERMaxEntries );
-    if (_vectorCount >= 0xFF)
-    {
-        APIC_LOG("IOAPIC-%ld: excessive vector count (%ld)\n",
-            _vectorBase, _vectorCount);
-        goto fail;
-    }
-
-    APIC_LOG("IOAPIC-%ld: vector range = %ld:%ld\n",
-             _vectorBase, _vectorBase, _vectorBase + _vectorCount);
-    _vectorCount++;
-
-    // Allocate the memory for the vectors shared with the superclass.
-
-    vectors = IONew( IOInterruptVector, _vectorCount );
-    if ( 0 == vectors )
-    {
-        APIC_LOG("IOAPIC-%ld: no memory for shared vectors\n", _vectorBase);
-        goto fail;
-    }
-    bzero( vectors, sizeof(IOInterruptVector) * _vectorCount );
-
-    // Allocate locks for the vectors.
-
-    for ( int i = 0; i < _vectorCount; i++ )
-    {
-        vectors[i].interruptLock = IOLockAlloc();
-        if ( vectors[i].interruptLock == 0 )
-        {
-            APIC_LOG("IOAPIC-%ld: no memory for %dth vector lock\n",
-                     _vectorBase, i);
-            goto fail;
-        }
-    }
-
-    // Allocate memory for the vector entry table.
-
-    _vectorTable = IONew( VectorEntry, _vectorCount );
-    if ( 0 == _vectorTable )
-    {
-        APIC_LOG("IOAPIC-%ld: no memory for vector table\n", _vectorBase);
-        goto fail;
-    }
-
-    resetVectorTable();
-
-    // Register our vectors with the top-level interrupt dispatcher.
-
-    setProperty(kBaseVectorNumberKey, _vectorBase, 32);
-    setProperty(kVectorCountKey,      _vectorCount, 32);
-
-    // Register this interrupt controller so clients can register with us
-    // by name. Grab the interrupt controller name from the provider.
-    // This name is assigned by the platform driver, the same entity that
-    // recorded our name in the IOInterruptControllers property in nubs.
-    // Name assigned to each APIC must be unique system-wide.
-
-    sym = OSSymbol::withString( (OSString *)
-                    provider->getProperty( kInterruptControllerNameKey ) );
-    if ( 0 == sym )
-    {
-        APIC_LOG("IOAPIC-%ld: no interrupt controller name\n", _vectorBase);
-        goto fail;
-    }
-
-    IOLog("IOAPIC: Version 0x%02x Vectors %d:%d\n",
-          (uint32_t) GET_FIELD( indexRead( kIndexVER ), kVERVersion ),
-          (uint32_t) _vectorBase, (uint32_t) (_vectorBase + _vectorCount - 1));
-
-    getPlatform()->registerInterruptController( (OSSymbol *) sym, this );
-    sym->release();
-
-    registerService();
-
-    APIC_LOG("IOAPIC-%ld: start success\n", _vectorBase);
-    return true;
-
-fail:
-    /* probably fatal */
-    return false;
+	return n ? n->unsigned32BitValue() : fallback;
 }
 
-//---------------------------------------------------------------------------
-
-void AppleAPIC::free( void )
+UInt32
+AppleAPIC::readRegister(UInt32 reg)
 {
-    APIC_LOG("IOAPIC-%ld: %s\n", _vectorBase, __FUNCTION__);
+	IOInterruptState is = IOSimpleLockLockDisableInterrupt(_regLock);
+	UInt32 value;
 
-    if ( _handleSleepWakeFunction )
-    {
-        _handleSleepWakeFunction->release();
-        _handleSleepWakeFunction = 0;
-    }
-
-    if ( _setVectorPhysicalDestination )
-    {
-        _setVectorPhysicalDestination->release();
-        _setVectorPhysicalDestination = 0;
-    }
-
-    if ( vectors )
-    {
-        for ( int i = 0; i < _vectorCount; i++ )
-        {
-            if (vectors[i].interruptLock)
-                IOLockFree(vectors[i].interruptLock);
-        }
-        IODelete( vectors, IOInterruptVector, _vectorCount );
-        vectors = 0;
-    }
-
-    if ( _vectorTable )
-    {
-        IODelete( _vectorTable, VectorEntry, _vectorCount );
-        _vectorTable = 0;
-    }
-
-    if ( _apicMemoryMap )
-    {
-        _apicMemoryMap->release();
-        _apicMemoryMap = 0;
-    }
-
-    if ( _apicMemory )
-    {
-        _apicMemory->complete();
-        _apicMemory->release();
-        _apicMemory = 0;
-    }
-
-    if ( _apicLock )
-    {
-        IOSimpleLockFree( _apicLock );
-        _apicLock = 0;
-    }
-
-    super::free();
+	_regs[kIOAPICRegisterSelect / 4] = reg;
+	value = _regs[kIOAPICRegisterWindow / 4];
+	IOSimpleLockUnlockEnableInterrupt(_regLock, is);
+	return value;
 }
 
-//---------------------------------------------------------------------------
-
-void AppleAPIC::dumpRegisters( void )
+void
+AppleAPIC::writeRegister(UInt32 reg, UInt32 value)
 {
-    for ( int i = 0x0; i < 0x10; i++ )
-    {
-        kprintf("IOAPIC-%d: reg %02x = %08x\n", (uint32_t) _vectorBase, i,
-                (uint32_t) indexRead(i));
-    }
-    for ( int i = 0x10; i < 0x40; i+=2 )
-    {
-        kprintf("IOAPIC-%d: reg %02x = %08x %08x\n", (uint32_t) _vectorBase, i,
-                (uint32_t) indexRead(i + 1), (uint32_t) indexRead(i));
-    }
+	IOInterruptState is = IOSimpleLockLockDisableInterrupt(_regLock);
+
+	_regs[kIOAPICRegisterSelect / 4] = reg;
+	_regs[kIOAPICRegisterWindow / 4] = value;
+	IOSimpleLockUnlockEnableInterrupt(_regLock, is);
 }
 
-//---------------------------------------------------------------------------
-
-void AppleAPIC::resetVectorTable( void )
+bool
+AppleAPIC::start(IOService *provider)
 {
-    VectorEntry * entry;
+	IOMemoryDescriptor *md;
+	UInt32 address;
+	OSSymbol *name;
 
-    for ( int vectorNumber = 0; vectorNumber < _vectorCount; vectorNumber++ )
-    {
-        entry = &_vectorTable[ vectorNumber ];
+	if (!super::start(provider)) {
+		return false;
+	}
 
-        // A vector number can be easily mapped to an input pin number, and
-        // vice-versa. Is this an issue for P6 platforms? There is a note in
-        // the PPro manual about a 2 interrupt per priority level limitation.
-        // Need to investigate more...
+	address = numberProperty(provider, "Physical Address", 0);
+	_baseVector = numberProperty(provider, "Base Vector Number", kPICBaseVector);
+	_destination = numberProperty(provider, "Destination APIC ID", 0);
+	if (address == 0 || _baseVector < kPICBaseVector) {
+		IOLog("AppleAPIC: %s has no usable address or vector base\n",
+		    provider->getName());
+		return false;
+	}
+	_gsiBase = _baseVector - kPICBaseVector;
 
-        entry->l32 = ( PIC_TO_SYS_VECTOR(vectorNumber) & kRTLOVectorNumberMask )
-                     | kRTLODeliveryModeFixed
-                     | kRTLODestinationModePhysical
-                     | kRTLOMaskDisabled;
+	_regLock = IOSimpleLockAlloc();
+	md = IOMemoryDescriptor::withPhysicalAddress(address, 0x20, kIODirectionInOut);
+	if (_regLock == NULL || md == NULL) {
+		OSSafeReleaseNULL(md);
+		return false;
+	}
+	_map = md->map(kIOMapInhibitCache);
+	md->release();
+	if (_map == NULL) {
+		return false;
+	}
+	_regs = (volatile UInt32 *)_map->getVirtualAddress();
 
-        entry->h32 = ( _destinationAddress << kRTHIDestinationShift ) &
-                       kRTHIDestinationMask;
+	_pinCount = ((readRegister(kIOAPICVersion) >> 16) & 0xff) + 1;
+	_vectorCount = _gsiBase + _pinCount;
 
-        writeVectorEntry( vectorNumber );
-    }
+	vectors = (IOInterruptVector *)IOMalloc(_vectorCount * sizeof(IOInterruptVector));
+	_entries = (VectorEntry *)IOMalloc(_vectorCount * sizeof(VectorEntry));
+	if (vectors == NULL || _entries == NULL) {
+		return false;
+	}
+	bzero(vectors, _vectorCount * sizeof(IOInterruptVector));
+	bzero(_entries, _vectorCount * sizeof(VectorEntry));
+	for (UInt32 i = 0; i < _vectorCount; i++) {
+		vectors[i].interruptLock = IOLockAlloc();
+		if (vectors[i].interruptLock == NULL) {
+			return false;
+		}
+	}
+
+	_handleSleepWakeFunction = OSSymbol::withCString(kHandleSleepWakeFunctionName);
+
+	resetVectorTable();
+
+	setProperty("Base Vector Number", _baseVector, 32);
+	setProperty("Vector Count", _pinCount, 32);
+
+	IOLog("AppleAPIC: %s at 0x%x, %u pins from GSI %u, vectors 0x%x-0x%x\n",
+	    provider->getName(), (unsigned)address, (unsigned)_pinCount,
+	    (unsigned)_gsiBase, (unsigned)_baseVector,
+	    (unsigned)(_baseVector + _pinCount - 1));
+
+	name = OSDynamicCast(OSSymbol, provider->getProperty("InterruptControllerName"));
+	if (name != NULL) {
+		name->retain();
+	} else {
+		name = (OSSymbol *)OSSymbol::withCString(provider->getName());
+	}
+	getPlatform()->registerInterruptController(name, this);
+	name->release();
+
+	registerService();
+	return true;
 }
 
-//---------------------------------------------------------------------------
-
-void AppleAPIC::writeVectorEntry( IOInterruptVectorNumber vectorNumber )
+void
+AppleAPIC::free(void)
 {
-    IOInterruptState state;
-
-    APIC_LOG("IOAPIC-%ld: %s %02ld = %08lx %08lx\n",
-             _vectorBase, __FUNCTION__, vectorNumber,
-             _vectorTable[vectorNumber].h32,
-             _vectorTable[vectorNumber].l32);
-
-    state = IOSimpleLockLockDisableInterrupt( _apicLock );
-        
-    indexWrite( kIndexRTLO + vectorNumber * 2,
-                _vectorTable[vectorNumber].l32 );
-
-    indexWrite( kIndexRTHI + vectorNumber * 2,
-                _vectorTable[vectorNumber].h32 );
-
-    IOSimpleLockUnlockEnableInterrupt( _apicLock, state );
+	if (vectors != NULL) {
+		for (UInt32 i = 0; i < _vectorCount; i++) {
+			if (vectors[i].interruptLock != NULL) {
+				IOLockFree(vectors[i].interruptLock);
+			}
+		}
+		IOFree(vectors, _vectorCount * sizeof(IOInterruptVector));
+		vectors = NULL;
+	}
+	if (_entries != NULL) {
+		IOFree(_entries, _vectorCount * sizeof(VectorEntry));
+		_entries = NULL;
+	}
+	OSSafeReleaseNULL(_map);
+	OSSafeReleaseNULL(_handleSleepWakeFunction);
+	if (_regLock != NULL) {
+		IOSimpleLockFree(_regLock);
+		_regLock = NULL;
+	}
+	super::free();
 }
 
-//---------------------------------------------------------------------------
-
-void AppleAPIC::writeVectorEntry( IOInterruptVectorNumber vectorNumber, VectorEntry entry )
+/* Every pin masked, edge triggered, active high, to the boot processor. */
+void
+AppleAPIC::resetVectorTable(void)
 {
-    IOInterruptState state;
-
-    APIC_LOG("IOAPIC-%ld: %s %02ld = %08lx %08lx\n",
-             _vectorBase, __FUNCTION__, vectorNumber, entry.h32, entry.l32);
-
-    state = IOSimpleLockLockDisableInterrupt( _apicLock );
-
-    indexWrite( kIndexRTLO + vectorNumber * 2, entry.l32 );
-    indexWrite( kIndexRTHI + vectorNumber * 2, entry.h32 );
-
-    IOSimpleLockUnlockEnableInterrupt( _apicLock, state );
+	for (UInt32 gsi = _gsiBase; gsi < _vectorCount; gsi++) {
+		_entries[gsi].l32 = ((kPICBaseVector + gsi) & kVectorMask) | kInterruptMasked;
+		_entries[gsi].h32 = _destination << kDestinationShift;
+		writeVectorEntry(gsi);
+	}
 }
 
-//---------------------------------------------------------------------------
-// Report if the interrupt trigger type is edge or level.
-
-IOReturn AppleAPIC::getInterruptType( IOService * nub,
-                                      int         source,
-                                      int *       interruptType )
+void
+AppleAPIC::writeVectorEntry(int gsi)
 {
-    IOInterruptSource * interruptSources;
-    OSData            * vectorData;
-    UInt32              vectorFlags;
-  
-    if ( 0 == nub || 0 == interruptType )
-        return kIOReturnBadArgument;
-  
-    interruptSources = nub->_interruptSources;
-    vectorData = interruptSources[source].vectorData;
-    if (vectorData->getLength() < sizeof(UInt64))
-        return kIOReturnNotFound;
-
-    vectorFlags = DATA_TO_FLAGS( vectorData );
-
-    if ((vectorFlags & kInterruptTriggerModeMask) == kInterruptTriggerModeEdge)
-        *interruptType = kIOInterruptTypeEdge;
-    else
-        *interruptType = kIOInterruptTypeLevel;
-
-    APIC_LOG("IOAPIC-%ld: %s( %s, %d ) = %s (vector %ld)\n",
-             _vectorBase, __FUNCTION__,
-             nub->getName(), source,
-             *interruptType == kIOInterruptTypeLevel ? "level" : "edge",
-             DATA_TO_VECTOR(vectorData));
-
-    return kIOReturnSuccess;
+	writeVectorEntry(gsi, _entries[gsi]);
 }
 
-//---------------------------------------------------------------------------
-
-IOReturn AppleAPIC::registerInterrupt( IOService *        nub,
-                                       int                source,
-                                       void *             target,
-                                       IOInterruptHandler handler,
-                                       void *             refCon )
+/* The high word first, so that an entry is unmasked only once whole. */
+void
+AppleAPIC::writeVectorEntry(int gsi, VectorEntry entry)
 {
-    IOInterruptSource * interruptSources;
-    UInt32              vectorNumber;
-    OSData *            vectorData;
-  
-    interruptSources = nub->_interruptSources;
-    vectorData       = interruptSources[source].vectorData;
-    vectorNumber     = DATA_TO_VECTOR( vectorData );
+	UInt32 pin = (UInt32)gsi - _gsiBase;
 
-    // Check that the vectorNumber is within bounds.
-    // Proceed to the superclass method if valid.
-    if ( vectorNumber >= (UInt32) _vectorCount )
-        return kIOReturnBadArgument;
-
-    return super::registerInterrupt( nub, source, target, handler, refCon );
+	writeRegister(kIOAPICRedirection(pin) + 1, entry.h32);
+	writeRegister(kIOAPICRedirection(pin), entry.l32);
 }
 
-//---------------------------------------------------------------------------
-
-void AppleAPIC::initVector( IOInterruptVectorNumber vectorNumber, IOInterruptVector * vector )
+void
+AppleAPIC::setVectorPhysicalDestination(UInt32 gsi, UInt32 apicID)
 {
-    IOInterruptSource * interruptSources;
-    UInt32              vectorFlags;
-    OSData *            vectorData;
-
-    // Get the vector flags assigned by the platform driver
-
-    interruptSources = vector->nub->_interruptSources;
-    vectorData = interruptSources[vector->source].vectorData;
-    if (vectorData->getLength() < sizeof(UInt64))
-        return;  // expect trouble soon...
-
-    vectorFlags = DATA_TO_FLAGS( vectorData );
-
-    // This interrupt vector should be disabled, so no locking is needed
-    // while modifying the table entry for this particular vector.
-
-    // Set trigger mode
-
-    _vectorTable[vectorNumber].l32 &= ~kRTLOTriggerModeMask;
-    if ((vectorFlags & kInterruptTriggerModeMask) == kInterruptTriggerModeEdge)
-        _vectorTable[vectorNumber].l32 |= kRTLOTriggerModeEdge;
-    else
-        _vectorTable[vectorNumber].l32 |= kRTLOTriggerModeLevel;
-
-    // Set input pin polarity
-
-    _vectorTable[vectorNumber].l32 &= ~kRTLOInputPolarityMask;
-    if ((vectorFlags & kInterruptPolarityMask) == kInterruptPolarityHigh)
-        _vectorTable[vectorNumber].l32 |= kRTLOInputPolarityHigh;
-    else
-        _vectorTable[vectorNumber].l32 |= kRTLOInputPolarityLow;
-
-    writeVectorEntry( vectorNumber );
-
-    APIC_LOG("IOAPIC-%ld: %s %ld to %s trigger, active %s\n",
-             _vectorBase, __FUNCTION__, vectorNumber,
-             (_vectorTable[vectorNumber].l32 & kRTLOTriggerModeLevel) ?
-                "level" : "edge",
-             (_vectorTable[vectorNumber].l32 & kRTLOInputPolarityLow) ?
-                "low" : "high");
+	if (gsi < _gsiBase || gsi >= _vectorCount) {
+		return;
+	}
+	_entries[gsi].l32 &= ~kDestinationLogical;
+	_entries[gsi].h32 = apicID << kDestinationShift;
+	writeVectorEntry(gsi);
 }
 
-//---------------------------------------------------------------------------
-
-bool AppleAPIC::vectorCanBeShared( IOInterruptVectorNumber vectorNumber,
-                                   IOInterruptVector * vector)
+bool
+AppleAPIC::specifierFor(IOService *nub, int source, UInt32 *gsi, UInt32 *flags)
 {
-    APIC_LOG("IOAPIC-%ld: %s( %ld )\n", _vectorBase, __FUNCTION__, vectorNumber);
+	OSArray *specs = OSDynamicCast(OSArray, nub->getProperty(gIOInterruptSpecifiersKey));
+	OSData *data = specs ? OSDynamicCast(OSData, specs->getObject(source)) : NULL;
+	const UInt32 *words;
 
-    // Trust the ACPI platform driver to manage interrupt allocations
-    // and not assign unshareable interrupts to multiple devices.
-    // Drivers must never bypass the platform and wire up interrupts.
-    //
-    // - FIXME -
-    // If access to the 'nub' and 'source' were provided, then we
-    // could be extra safe and check the shareable interrupt flag.
-
-    return true;
+	if (data == NULL || data->getLength() < sizeof(UInt32)) {
+		return false;
+	}
+	words = (const UInt32 *)data->getBytesNoCopy();
+	*gsi = words[0];
+	*flags = data->getLength() >= 2 * sizeof(UInt32) ? words[1] : 0;
+	return true;
 }
 
-//---------------------------------------------------------------------------
-
-IOInterruptAction AppleAPIC::getInterruptHandlerAddress( void )
+/* The specifier's trigger and polarity go into the pin's entry, still
+ * masked, before IOInterruptController registers the handler. */
+IOReturn
+AppleAPIC::registerInterrupt(IOService *nub, int source, void *target,
+    IOInterruptHandler handler, void *refCon)
 {
+	UInt32 gsi, flags;
 
-    return OSMemberFunctionCast(IOInterruptAction,
-					this, &AppleAPIC::handleInterrupt);
-
-}
-
-//---------------------------------------------------------------------------
-
-void AppleAPIC::disableVectorHard( IOInterruptVectorNumber vectorNumber,
-                                   IOInterruptVector * vector )
-{
-    APIC_LOG("IOAPIC-%ld: %s %ld\n", _vectorBase, __FUNCTION__, vectorNumber);
-    disableVectorEntry( vectorNumber );
-}
-
-//---------------------------------------------------------------------------
-
-void AppleAPIC::enableVector( IOInterruptVectorNumber vectorNumber,
-                              IOInterruptVector * vector )
-{
-    APIC_LOG("IOAPIC-%ld: %s %ld\n", _vectorBase, __FUNCTION__, vectorNumber);
-    enableVectorEntry( vectorNumber );
-}
-
-//---------------------------------------------------------------------------
-
-extern "C" void lapic_end_of_interrupt( void );
-IOReturn AppleAPIC::handleInterrupt( void *      savedState,
-                                     IOService * nub,
-                                     int         source )
-{
-    IOInterruptVector *     vector;
-    IOInterruptVectorNumber vectorNumber;
-
-    // Convert the system interrupt to a vector table entry offset.
-
-    vectorNumber = SYS_TO_PIC_VECTOR(source);
-    assert( vectorNumber >= 0 );
-    assert( vectorNumber < _vectorCount );
-
-    vector = &vectors[ vectorNumber ];
-
-    vector->interruptActive = 1;
-
-    if ( !vector->interruptDisabledSoft && vector->interruptRegistered )
-    {
-        vector->handler( vector->target, vector->refCon,
-                         vector->nub, vector->source );
-
-        // interruptDisabledSoft flag may be set by the
-        // vector handler to indicate that the interrupt
-        // should now be disabled. Might as well do it
-        // now rather than take another interrupt.
-
-        if ( vector->interruptDisabledSoft )
-        {
-            vector->interruptDisabledHard = 1;
-            disableVectorEntry( vectorNumber );
-        }
-    }
-    else
-    {
-        vector->interruptDisabledHard = 1;
-        disableVectorEntry( vectorNumber );
-    }
-
-    vector->interruptActive = 0;
-
-
-    return kIOReturnSuccess;
-}
-
-//---------------------------------------------------------------------------
-
-void AppleAPIC::prepareForSleep( void )
-{
-    // Mask all interrupts before platform sleep
-
-    for ( int vectorNumber = 0; vectorNumber < _vectorCount; vectorNumber++ )
-    {
-        VectorEntry entry = _vectorTable[ vectorNumber ];
-        entry.l32 |= kRTLOMaskDisabled;
-        writeVectorEntry( vectorNumber, entry );
-    }
-}
-
-//---------------------------------------------------------------------------
-
-void AppleAPIC::resumeFromSleep( void )
-{
-    // [3550539]
-    // Some systems wake up with the PIC interrupt line asserted.
-    // This is bad since we program the LINT0 input on the Local
-    // APIC to ExtINT mode, and unmask the LINT0 vector. And any
-    // unexpected PIC interrupt requests will be serviced. Result
-    // is a hard hang the moment the platform driver enables CPU
-    // interrupt on wake. Avoid this by masking all PIC vectors.
-
-    outb( kPIC_OCW1(kPIC2BasePort), 0xFF );
-    outb( kPIC_OCW1(kPIC1BasePort), 0xFF );
-
-    // Update the identification register containing our APIC ID
-
-    indexWrite( kIndexID, _apicIDRegister );
-
-    for ( int vectorNumber = 0; vectorNumber < _vectorCount; vectorNumber++ )
-    {
-        // Force a de-assertion on the interrupt line.
-
-        VectorEntry entry = _vectorTable[ vectorNumber ];
-        entry.l32 |= kRTLOMaskDisabled;
-        writeVectorEntry( vectorNumber, entry );
-
-        // Restore vector entry to its pre-sleep state.
-
-        writeVectorEntry( vectorNumber );
-    }
-}
-
-//---------------------------------------------------------------------------
-
-IOReturn AppleAPIC::setVectorPhysicalDestination( UInt32 vectorNumber,
-												  UInt32 apicID )
-{
-	VectorEntry * entry;
-
-    //kprintf("IOAPIC-%d: %s( %d, %d )\n", (uint32_t) _vectorBase, __FUNCTION__,
-	//	(uint32_t) vectorNumber, (uint32_t) apicID);
-
-	if (vectorNumber >= (UInt32)_vectorCount)
+	if (!specifierFor(nub, source, &gsi, &flags)) {
 		return kIOReturnBadArgument;
-
-	if (apicID > 255)
+	}
+	if (gsi < _gsiBase || gsi >= _vectorCount) {
 		return kIOReturnBadArgument;
+	}
+	IOLockLock(vectors[gsi].interruptLock);
+	if (!vectors[gsi].interruptRegistered) {
+		_entries[gsi].l32 &= ~(kTriggerLevel | kPolarityLow);
+		if (flags & kInterruptTriggerLevel) {
+			_entries[gsi].l32 |= kTriggerLevel;
+		}
+		if (flags & kInterruptPolarityLow) {
+			_entries[gsi].l32 |= kPolarityLow;
+		}
+		_entries[gsi].l32 |= kInterruptMasked;
+		writeVectorEntry(gsi);
+	}
+	IOLockUnlock(vectors[gsi].interruptLock);
 
-	disableVectorEntry( vectorNumber );
+	return super::registerInterrupt(nub, source, target, handler, refCon);
+}
 
-	entry = &_vectorTable[ vectorNumber ];
-	entry->h32 = (apicID << kRTHIDestinationShift) & kRTHIDestinationMask;
+IOReturn
+AppleAPIC::getInterruptType(IOService *nub, int source, int *interruptType)
+{
+	UInt32 gsi, flags;
 
-	writeVectorEntry( vectorNumber );
-	
+	if (interruptType == NULL || !specifierFor(nub, source, &gsi, &flags)) {
+		return kIOReturnBadArgument;
+	}
+	*interruptType = (flags & kInterruptTriggerLevel) ?
+	    kIOInterruptTypeLevel : kIOInterruptTypeEdge;
 	return kIOReturnSuccess;
 }
 
-//---------------------------------------------------------------------------
-
-IOReturn AppleAPIC::callPlatformFunction( const OSSymbol * function,
-                                          bool waitForFunction,
-                                          void * param1, void * param2,
-                                          void * param3, void * param4 )
+IOInterruptAction
+AppleAPIC::getInterruptHandlerAddress(void)
 {
-    if ( function == _handleSleepWakeFunction )
-    {
-        if ( param1 )
-            prepareForSleep();   /* prior to system sleep */
-        else
-            resumeFromSleep();   /* after system wake */
+	return OSMemberFunctionCast(IOInterruptAction, this, &AppleAPIC::handleInterrupt);
+}
 
-        return kIOReturnSuccess;
-    }
-	else if ( function == _setVectorPhysicalDestination )
-	{
-		// param1 - vector number
-		// param2 - APIC ID
-		
-		return setVectorPhysicalDestination( (UInt32) (uintptr_t) param1, (UInt32) (uintptr_t) param2 );
+IOReturn
+AppleAPIC::handleInterrupt(void *savedState, IOService *nub, int source)
+{
+	IOInterruptVector *vector;
+	UInt32 gsi = (UInt32)source - kPICBaseVector;
+	bool level;
+
+	(void)savedState;
+	(void)nub;
+	if ((UInt32)source < kPICBaseVector || gsi < _gsiBase || gsi >= _vectorCount) {
+		return kIOReturnSuccess;
 	}
+	vector = &vectors[gsi];
+	level = (_entries[gsi].l32 & kTriggerLevel) != 0;
 
-    return super::callPlatformFunction( function, waitForFunction,
-                                        param1, param2, param3, param4 );
+	if (level) {
+		disableVectorHard(gsi, vector);
+	}
+	vector->interruptActive = 1;
+	if (!vector->interruptDisabledSoft && vector->interruptRegistered) {
+		vector->handler(vector->target, vector->refCon, vector->nub, vector->source);
+	}
+	if (vector->interruptDisabledSoft) {
+		/* Stays off until the driver enables it again. */
+		vector->interruptDisabledHard = 1;
+		if (!level) {
+			disableVectorHard(gsi, vector);
+		}
+	} else if (level) {
+		enableVector(gsi, vector);
+	}
+	vector->interruptActive = 0;
+	return kIOReturnSuccess;
+}
+
+bool
+AppleAPIC::vectorCanBeShared(IOInterruptVectorNumber vectorNumber,
+    IOInterruptVector *vector)
+{
+	(void)vector;
+	return (_entries[vectorNumber].l32 & kTriggerLevel) != 0;
+}
+
+void
+AppleAPIC::initVector(IOInterruptVectorNumber vectorNumber, IOInterruptVector *vector)
+{
+	super::initVector(vectorNumber, vector);
+}
+
+void
+AppleAPIC::disableVectorHard(IOInterruptVectorNumber vectorNumber,
+    IOInterruptVector *vector)
+{
+	(void)vector;
+	_entries[vectorNumber].l32 |= kInterruptMasked;
+	writeRegister(kIOAPICRedirection((UInt32)vectorNumber - _gsiBase),
+	    _entries[vectorNumber].l32);
+}
+
+void
+AppleAPIC::enableVector(IOInterruptVectorNumber vectorNumber,
+    IOInterruptVector *vector)
+{
+	(void)vector;
+	_entries[vectorNumber].l32 &= ~kInterruptMasked;
+	writeRegister(kIOAPICRedirection((UInt32)vectorNumber - _gsiBase),
+	    _entries[vectorNumber].l32);
+}
+
+/* The table is kept in _entries; the hardware may lose it while asleep. */
+void
+AppleAPIC::prepareForSleep(void)
+{
+}
+
+void
+AppleAPIC::resumeFromSleep(void)
+{
+	for (UInt32 gsi = _gsiBase; gsi < _vectorCount; gsi++) {
+		writeVectorEntry(gsi);
+	}
+}
+
+void
+AppleAPIC::dumpRegisters(void)
+{
+	kprintf("AppleAPIC: id 0x%08x version 0x%08x\n",
+	    (unsigned)readRegister(kIOAPICID), (unsigned)readRegister(kIOAPICVersion));
+	for (UInt32 pin = 0; pin < _pinCount; pin++) {
+		kprintf("  pin %2u: 0x%08x 0x%08x\n", (unsigned)pin,
+		    (unsigned)readRegister(kIOAPICRedirection(pin) + 1),
+		    (unsigned)readRegister(kIOAPICRedirection(pin)));
+	}
+}
+
+IOReturn
+AppleAPIC::callPlatformFunction(const OSSymbol *function, bool waitForFunction,
+    void *param1, void *param2, void *param3, void *param4)
+{
+	if (function != NULL && function == _handleSleepWakeFunction) {
+		if (param1 != NULL) {
+			prepareForSleep();
+		} else {
+			resumeFromSleep();
+		}
+		return kIOReturnSuccess;
+	}
+	return super::callPlatformFunction(function, waitForFunction,
+	           param1, param2, param3, param4);
 }

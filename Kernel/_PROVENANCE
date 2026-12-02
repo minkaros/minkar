@@ -31,8 +31,9 @@
 - kext_tools: kext_tools-623.120.1 (SPDX:APSL-2.0)
 Older open-source releases, not in Darwin 19's distribution (the lines
 below, with their licenses as listed before):
-- Extensions/AppleAPIC (SPDX:APSL-1.1, SPDX:APSL-2.0; by file header: 4
-  sources APSL-1.1, 1 APSL-2.0)
+- Extensions/AppleAPIC (SPDX:APSL-2.0, SPDX:BSD-2-Clause; by file header:
+  Apple8259PIC.cpp APSL-2.0; AppleAPIC.cpp, AppleAPIC.h, Apple8259PIC.h and
+  PICShared.h are Minkar's own, BSD-2-Clause)
 - Extensions/AppleI386GenericPlatform, merged into IOACPIFamily (SPDX:APSL-1.1)
 - Extensions/AppleI386PCI (SPDX:APSL-1.1; all 3 sources)
 - Extensions/ApplePS2Controller (SPDX:APSL-1.1, SPDX:APSL-2.0, SPDX:MIT,
