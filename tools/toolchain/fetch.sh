@@ -21,6 +21,14 @@ here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/../.." && pwd)
 [ $# -eq 3 ] || { echo "usage: fetch.sh TOOLCHAIN LLVM_HOST CACHE" >&2; exit 2; }
 tc=$1 host=$2 cache=$3
+
+# Both archives come from one release: its sources are the toolchain's.
+vbin=$(awk '$1 == "version" { print $2 }' "$here/MANIFEST.bin")
+vsrc=$(awk '$1 == "version" { print $2 }' "$here/MANIFEST.src")
+if [ -z "$vbin" ] || [ "$vbin" != "$vsrc" ]; then
+	echo "fetch.sh: MANIFEST.bin names release '$vbin' and MANIFEST.src '$vsrc'" >&2
+	exit 1
+fi
 mkdir -p "$cache"
 
 for part in bin src; do

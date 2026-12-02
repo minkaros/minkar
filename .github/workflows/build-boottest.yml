@@ -75,6 +75,10 @@ jobs:
         # those left, tools/check/apsl1x-allowed.txt, may only shrink.
         run: python3 tools/check/apsl1x.py
 
+      - name: The toolchain's two manifests name one release
+        # fetch.sh refuses two releases before it fetches anything.
+        run: sh tools/toolchain/test-fetch.sh
+
   build-boot:
     runs-on: ubuntu-24.04
     # Gate BC adds its apps' runs to the build and gate M2: measured on
