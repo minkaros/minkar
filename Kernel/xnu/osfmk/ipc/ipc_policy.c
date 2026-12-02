@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2023 Apple Computer, Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -408,6 +409,18 @@ ipc_policy_allow_legacy_send_trap(
 	mach_msg_id_t           msgid,
 	mach_msg_option64_t     opts)
 {
+#if defined(__MINKAR__) && __x86_64__
+	/*
+	 * SHORTCUT(KX1 2.6): Minkar's userland still has Darwin 19's
+	 * libsyscall, whose mach_msg() is the legacy mach_msg_trap, while the
+	 * kernel is Darwin 25's (Kernel/xnu-userland/MANIFEST); allow it, as
+	 * this kernel does for 32-bit and translated tasks, until the
+	 * userland moves to Darwin 25's mach_msg2; taken in KX1 2.6.
+	 */
+	(void)msgid;
+	(void)opts;
+	return MACH_MSG_SUCCESS;
+#endif /* __MINKAR__ && __x86_64__ */
 	/* equivalent to ENHANCED_V0 */
 	if ((opts & MACH64_POLICY_ENHANCED) == 0) {
 #if __x86_64__

@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2020 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -1243,6 +1244,23 @@ imgact_setup_platform_restrictions(struct image_params *imgp, load_result_t *loa
 	char* maybe_platform_restrictions_level_str = NULL;
 	uint64_t maybe_platform_restrictions_level_int = 0;
 
+#if defined(__MINKAR__)
+	/*
+	 * SHORTCUT(KX1 2.6): Minkar's userland is still Darwin 19's, which was
+	 * not written for platform restrictions (they make every Mach port
+	 * mistake fatal, such as a forked child using a name it does not
+	 * have); no binary gets them until the userland moves to Darwin 25;
+	 * taken in KX1 2.6.
+	 */
+	(void)imgp;
+	(void)load_result;
+	(void)task;
+	(void)endptr;
+	(void)maybe_platform_restrictions_level_str;
+	(void)maybe_platform_restrictions_level_int;
+	return KERN_SUCCESS;
+#endif /* __MINKAR__ */
+
 	/* Platform binaries always get the highest available restriction level */
 	if (load_result->platform_binary) {
 		task_set_platform_restrictions_version(task, 3);
@@ -2461,6 +2479,16 @@ grade:
 	}
 
 #if XNU_TARGET_OS_OSX
+#if defined(__MINKAR__)
+	/*
+	 * SHORTCUT(KX1 2.6): Minkar's userland is still Darwin 19's, which
+	 * knows neither reply port semantics nor Darwin 25's other Mach
+	 * hardening rules; every task is opted out, as this kernel does for
+	 * tasks loading third party plugins, until the userland moves to
+	 * Darwin 25; taken in KX1 2.6.
+	 */
+	task_disable_mach_hardening(task);
+#endif /* __MINKAR__ */
 	/* Disable mach hardening for all 1P tasks which load 3P plugins */
 	if (imgp->ip_flags & IMGPF_3P_PLUGINS) {
 		if (cs_debug) {

@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2020 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -568,6 +569,21 @@ bad:
  *		to run first.  It is entirely possible that the child could
  *		run to completion prior to the parent running.
  */
+#if CONFIG_VFORK
+/*
+ * Minkar: vfork(2), which Darwin 25 no longer has and Darwin 19's libc
+ * still calls (launchctl, among others). It runs as fork(2), as POSIX
+ * allows: the child gets a copy of the parent's memory instead of
+ * borrowing it, and the return values are fork's (retval[1] is 1 in the
+ * child), which is what libsyscall's __vfork stub expects.
+ */
+int
+vfork(proc_t parent_proc, __unused struct vfork_args *uap, int32_t *retval)
+{
+	return fork(parent_proc, NULL, retval);
+}
+#endif /* CONFIG_VFORK */
+
 int
 fork(proc_t parent_proc, __unused struct fork_args *uap, int32_t *retval)
 {
