@@ -15,7 +15,7 @@ SRCS = IOPCIBridge.cpp \
 	IOPCIMessagedInterruptController.cpp
 #	PCIDriverKit/IOPCIDevice.iig
 
-CFLAGS = -DPRIVATE=1 -DXNU_KERNEL_PRIVATE -DACPI_SUPPORT=1 \
+CFLAGS = -DPRIVATE=1 -DACPI_SUPPORT=1 \
 	-Wno-implicit-int-conversion \
 	-Wno-inconsistent-missing-override \
 	-Wno-sign-conversion -Wno-shadow \

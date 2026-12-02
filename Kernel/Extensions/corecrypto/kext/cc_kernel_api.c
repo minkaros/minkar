@@ -224,6 +224,10 @@ cc_digest_final(crypto_digest_alg_t alg, void *ctx, size_t ctx_size,
 	memset(full, 0, sizeof(full));
 }
 
+/* The kext's one-shot digest (cc_digest.c). */
+extern void pdcdigest_fn(const struct ccdigest_info *di, unsigned long len,
+    const void *data, void *digest);
+
 void
 cc_digest(crypto_digest_alg_t alg, const void *data, size_t data_size,
     void *digest, size_t digest_size)
@@ -234,7 +238,7 @@ cc_digest(crypto_digest_alg_t alg, const void *data, size_t data_size,
 	if (di == NULL) {
 		panic("corecrypto: digest %u", alg);
 	}
-	ccdigest(di, data_size, data, full);
+	pdcdigest_fn(di, data_size, data, full);
 	memcpy(digest, full, digest_size < di->output_size ? digest_size : di->output_size);
 	memset(full, 0, sizeof(full));
 }
