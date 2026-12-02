@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2020 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -857,7 +858,10 @@ bsd_log_unlock(void)
 void
 conslog_putc(char c)
 {
-	console_write_char(c);
+	/* Minkar: off the screen once the console login is up. */
+	if (!console_quiet) {
+		console_write_char(c);
+	}
 
 #ifdef MACH_BSD
 	if (!kernel_debugger_entry_count) {
@@ -869,7 +873,9 @@ conslog_putc(char c)
 void
 cons_putc_locked(char c)
 {
-	console_write_char(c);
+	if (!console_quiet) {
+		console_write_char(c);
+	}
 }
 
 __printflike(1, 0)

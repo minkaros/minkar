@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2006 Apple Computer, Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -197,6 +198,12 @@ reboot_kernel(int howto, char *message)
 			goto force_reboot;
 		}
 		return EBUSY;
+	}
+
+	/* Minkar: the shutdown's messages are shown, as the boot's were. */
+	{
+		extern int console_quiet;
+		console_quiet = 0;
 	}
 
 	lck_mtx_lock(&vm_swap_data_lock);

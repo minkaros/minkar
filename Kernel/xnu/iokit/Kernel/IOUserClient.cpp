@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1998-2019 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -6319,10 +6320,36 @@ is_io_catalog_send_data(
 	}
 	break;
 
+#if defined(__MINKAR__)
+	case kIOCatalogKextdFinishedLaunching: {
+		/*
+		 * Minkar: no kernelmanagerd, every kext is in the boot collection;
+		 * kextstart sends this at boot instead (the call Darwin 19's kext
+		 * daemon made), and it does what loading the boot collection's
+		 * kexts from that daemon does: the daemon counts as active, the
+		 * deferred matching starts and the registry root stops being busy.
+		 * Once only.
+		 */
+		static volatile UInt8 minkarDaemonLaunched = 0;
+
+		if (!OSCompareAndSwap8(0, 1, &minkarDaemonLaunched)) {
+			kr = kIOReturnSuccess;
+			break;
+		}
+		OSKext::setIOKitDaemonActive();
+		OSKext::setDeferredLoadSucceeded(TRUE);
+		IOService::iokitDaemonLaunched();
+		kr = kIOReturnSuccess;
+	}
+	break;
+#endif /* __MINKAR__ */
+
 	case kIOCatalogStartMatching__Removed:
 	case kIOCatalogRemoveKernelLinker__Removed:
 	case kIOCatalogKextdActive:
+#if !defined(__MINKAR__)
 	case kIOCatalogKextdFinishedLaunching:
+#endif /* !__MINKAR__ */
 		kr = KERN_NOT_SUPPORTED;
 		break;
 

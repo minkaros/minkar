@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2020 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -1252,6 +1253,9 @@ panic_trap_to_debugger(const char *panic_format_str, va_list *panic_args, unsign
     uint64_t panic_options_mask, void *panic_data_ptr, unsigned long panic_caller, const char *panic_initiator)
 {
 #pragma clang diagnostic pop
+
+	/* Minkar: a panic is shown on the screen even after the login. */
+	console_quiet = 0;
 
 #if defined(__x86_64__) && (DEVELOPMENT || DEBUG)
 	read_lbr();
