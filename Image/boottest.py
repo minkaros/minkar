@@ -180,7 +180,8 @@ GATES['M3'] = GATES['M2'] + [
 
 # Gate W0 (WebKit, Cocoa coverage): WebKit's dependencies pass their own
 # tests (Tests/W0, in /usr/local/tests/w0 with 'bmake w0-tests' before the
-# image): run.sh runs every library's.
+# image): run.sh runs every library's, in its directory order, which the
+# markers below follow.
 GATES['W0'] = GATES['M2'] + [
     SSH('/usr/local/tests/w0/run.sh 2>&1 | grep "^w0: "'),
     'w0: brotli passed',
@@ -198,8 +199,8 @@ GATES['W0'] = GATES['M2'] + [
     'w0: libpsl passed',
     'w0: libsoup passed',
     'w0: libtasn1 passed',
-    'w0: libxkbcommon passed',
     'w0: libwebp passed',
+    'w0: libxkbcommon passed',
     'w0: libxml2 passed',
     'w0: libxslt passed',
     'w0: nghttp2 passed',
