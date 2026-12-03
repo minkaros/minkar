@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2003, 2007, 2008 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -826,7 +827,13 @@ _pthread_cond_wait(pthread_cond_t *cond, pthread_mutex_t *mutex,
 		}
 	}
 
-	if (!ulock && cond->busy != NULL && cond->busy != mutex) {
+	/*
+	 * Minkar: read busy once. A waiter returning from the kernel clears it
+	 * without holding the mutex, so two reads can see the mutex and then
+	 * NULL, and a wait with the right mutex failed with EINVAL.
+	 */
+	pthread_mutex_t *busy = ulock ? NULL : os_atomic_load(&cond->busy, relaxed);
+	if (busy != NULL && busy != mutex) {
 		// TODO: PTHREAD_STRICT candidate
 		return EINVAL;
 	}

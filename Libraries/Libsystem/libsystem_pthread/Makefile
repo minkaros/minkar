@@ -4,10 +4,11 @@ LIB = system_pthread
 
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wl,-install_name,/usr/lib/system/libsystem_pthread.dylib \
-	-Wl,-current_version,416.0.6 -Wl,-compatibility_version,1.0.0 \
+	-Wl,-current_version,539.100.4 -Wl,-compatibility_version,1.0.0 \
 	-shared -dylib -rdynamic -nodefaultlibs -Wl,-search_paths_first \
 	-all_load -L${MINKAR_SDKROOT}/usr/lib/system -umbrella System \
 	-ldyld -lsystem_platform -lsystem_c -lsystem_kernel -lcompiler_rt \
+	${MINKAR_SDKROOT}/usr/lib/system/libCrashReporterClient.a \
 	-Wl,-dirty_data_list,${.CURDIR}/xcodescripts/pthread.dirty \
 	-Wl,-alias_list,${.CURDIR}/xcodescripts/pthread.aliases
 ACFLAGS = ${CFLAGS}

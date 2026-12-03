@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2003, 2007, 2008 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -52,6 +53,12 @@
 
 #include "resolver.h"
 #include "internal.h"
+
+/*
+ * Minkar: libsystem_kernel (Darwin 25's _libkernel_init.c) defines and
+ * exports it; the header that declares it was not published.
+ */
+extern bool _os_xbs_chrooted;
 #include "kern/kern_trace.h"
 
 #ifndef BUILDING_VARIANT /* [ */
