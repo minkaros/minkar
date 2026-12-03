@@ -26,31 +26,52 @@
 #include <sys/cdefs.h>
 #include <stdalign.h>
 
+#ifdef __LIBC_STAGED_BOUNDS_SAFETY_ATTRIBUTES
+#define __OS_CSTR __null_terminated
+#else
+#define __OS_CSTR __unsafe_indexable
+#endif
+
 __BEGIN_DECLS
 
+#if __has_include(<Availability.h>)
 #include <Availability.h>
+#endif
 #include <TargetConditionals.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdarg.h>
 #include <stdbool.h>
+#if __has_include(<_simple.h>)
 #include <_simple.h>
+#else
+typedef void *_SIMPLE_STRING;
+#endif
 #include <errno.h>
 #include <os/base_private.h>
 #include <stdint.h>
+
+OS_ASSUME_PTR_ABI_SINGLE_BEGIN
 
 #if __GNUC__
 #define os_constant(x) __builtin_constant_p((x))
 #define os_hardware_trap() __asm__ __volatile__ (""); __builtin_trap()
 #define __OS_COMPILETIME_ASSERT__(e) __extension__({ \
-	char __compile_time_assert__[(e) ? 1 : -1];	\
+	_Pragma("clang diagnostic push") \
+	_Pragma("clang diagnostic ignored \"-Wvla\"") \
+	__attribute__((uninitialized)) char __compile_time_assert__[(e) ? 1 : -1];	\
 	(void)__compile_time_assert__; \
+	_Pragma("clang diagnostic pop") \
 })
 #else /* __GNUC__ */
 #define os_constant(x) ((long)0)
 #define os_hardware_trap() abort()
 #define __OS_COMPILETIME_ASSERT__(e) (e)
 #endif /* __GNUC__ */
+
+#if TARGET_OS_EXCLAVECORE || TARGET_OS_EXCLAVEKIT
+#define OS_CRASH_EXCLAVES
+#endif // TARGET_OS_EXCLAVECORE || TARGET_OS_EXCLAVEKIT
 
 #pragma mark os_crash
 
@@ -66,19 +87,22 @@ __BEGIN_DECLS
 		os_hardware_trap();		\
 	})
 
-#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE)
+#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE) && !defined(OS_CRASH_EXCLAVES)
+
 #include <os/log_private.h>
+
+#define OS_CRASH_MSG_BUFSZ 80
 
 #define __os_crash_fmt(fmt, ...) \
 	({ \
-	 	uint8_t buffer[1024]; \
-		size_t enclen = __os_log_encode(buffer, 1024, fmt, __VA_ARGS__, 0); \
-		const size_t size = os_log_pack_size(fmt, buffer, 0); \
-		uint8_t buf[size] __attribute__((aligned(alignof(os_log_pack_s)))); \
-		os_log_pack_t pack = (os_log_pack_t)&buf; \
-		uint8_t *payload = os_log_pack_fill(pack, size, errno, __builtin_return_address(0), fmt); \
-		memcpy(payload, buffer, enclen); \
-		_os_crash_fmt(pack, size); \
+		const char *__null_terminated __fmt_tmp = NULL; \
+		char __buf[OS_CRASH_MSG_BUFSZ] = { 0 }; \
+		char *__OS_CSTR __composed = __unsafe_forge_null_terminated(char *__null_terminated, os_log_send_and_compose( \
+				OS_LOG_F_SEND | OS_LOG_F_COMPOSE, \
+				&__fmt_tmp, __buf, sizeof(__buf), \
+				OS_LOG_DEFAULT, OS_LOG_TYPE_ERROR, \
+				fmt, __VA_ARGS__)); \
+		_os_crash_msg(__fmt_tmp, __composed); \
 		os_hardware_trap(); \
 	})
 
@@ -99,9 +123,19 @@ __BEGIN_DECLS
 #define os_crash(...) \
 	__os_crash_invoke(__has_more_than_one_argument(__VA_ARGS__), __VA_ARGS__)
 
+/*
+ * This API may have been adopted via the older `__os_crash_fmt` macro, so it
+ * must remain until all adopters have been rebuilt with the newer macro.
+ */
+API_AVAILABLE(macos(10.13), ios(11.0), tvos(11.0), watchos(4.0))
 OS_COLD
 extern void
 _os_crash_fmt(os_log_pack_t, size_t);
+
+API_AVAILABLE(macos(13.0), ios(16.0), tvos(16.0), watchos(9.0))
+OS_COLD
+extern void
+_os_crash_msg(const char *, char *__OS_CSTR);
 
 /*!
  * @function os_assert_sprintf
@@ -179,7 +213,8 @@ os_assert_asprintf(int ret)
 API_AVAILABLE(macos(10.14), ios(12.0), tvos(12.0), watchos(5.0))
 OS_ALWAYS_INLINE
 static inline void
-os_assert_malloc(const char *desc, const void *const p, size_t alloc_size)
+os_assert_malloc(const char *desc, const void *const __unsafe_indexable p,
+		size_t alloc_size)
 {
 	if (!p) {
 		os_crash("allocation failed: obj = %s, size = %lu, error = %s",
@@ -250,25 +285,27 @@ void
 os_assert_mach_port_status(const char *desc, mach_port_t p,
 		mach_port_status_t *expected);
 
-#else // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE
+#else // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE && !defined(OS_CRASH_EXCLAVES)
 
 #define os_crash(msg) __os_crash_simple(msg)
 
-#endif // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE
+#endif // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE && !defined(OS_CRASH_EXCLAVES)
 
 /*
  * An executable can register a callback to be made upon a crash using the
- * os_set_crash_callback function.  If a crash callback is not set, the symbol
- * `os_crash_function` will be called in the main binary, if it exists.
+ * os_set_crash_callback function.
+ *
+ * os_crash_redirect(function) can be used to do this.
  */
 
 typedef void (*os_crash_callback_t) (const char *);
 
 /* private: use accessors below */
+#if !defined(OS_CRASH_EXCLAVES)
 extern os_crash_callback_t _os_crash_callback;
 
 static inline os_crash_callback_t
-os_get_crash_callback() {
+os_get_crash_callback(void) {
 	return _os_crash_callback;
 }
 
@@ -277,29 +314,36 @@ os_set_crash_callback(os_crash_callback_t callback) {
 	_os_crash_callback = callback;
 }
 
+#define os_crash_redirect(func) \
+	static __attribute__((constructor)) void \
+	__os_crash_redirect_ctor(void) { \
+		os_set_crash_callback(func); \
+	}
+#endif // !defined(OS_CRASH_EXCLAVES)
+
 #pragma mark os_assert
 
-#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE)
+#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE) && !defined(OS_CRASH_EXCLAVES)
 
 #define _os_assert_crash(value, expression) ({ \
-		os_crash("assertion failure: \"" expression "\" -> %lld", value); \
+		os_crash("assertion failure: \"" expression "\" -> %llu", value); \
 })
 
 #define _os_assert_crash_errno(value, expression) ({ \
 		os_crash("assertion failure: \"" expression "\" -> %{errno}d", value); \
 })
 
-#else // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE
+#else // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE && !defined(OS_CRASH_EXCLAVES)
 
 #define _os_assert_crash(e, ...) ({ \
-		char *_fail_message = _os_assert_log(e); \
+		char *__OS_CSTR _fail_message = _os_assert_log(e); \
 		os_crash(_fail_message); \
 		free(_fail_message); \
 })
 
 #define _os_assert_crash_errno(...) _os_assert_crash(__VA_ARGS__)
 
-#endif // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE
+#endif // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE && !defined(OS_CRASH_EXCLAVES)
 
 #define __os_assert(e) __extension__({ \
 	__typeof__(e) _e = (e); \
@@ -334,7 +378,7 @@ os_set_crash_callback(os_crash_callback_t callback) {
 	} \
 })
 
-#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE)
+#if defined(OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE) && !defined(OS_CRASH_EXCLAVES)
 
 #define __os_assert_msg(e, fmt, ...) __extension__({ \
 	__typeof__(e) _e = (e); \
@@ -346,7 +390,7 @@ os_set_crash_callback(os_crash_callback_t callback) {
 #define __os_assert_zero_msg(e, fmt, ...) __extension__({ \
 	__typeof__(e) _e = (e); \
 	if (os_unlikely(_e)) { \
-		os_crash("assertion failure (%lld): " fmt, value, ##__VA_ARGS__); \
+		os_crash("assertion failure (%llu != 0): " fmt, (uint64_t)(uintptr_t)_e, ##__VA_ARGS__); \
 	} \
 })
 
@@ -377,7 +421,7 @@ os_set_crash_callback(os_crash_callback_t callback) {
 	__os_assert_invoke(__posix_assert_zero_, \
 			__has_more_than_one_argument(__VA_ARGS__), __VA_ARGS__)
 
-#else // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE
+#else // OS_CRASH_ENABLE_EXPERIMENTAL_LIBTRACE && !defined(OS_CRASH_EXCLAVES)
 
 #define os_assert(e) __os_assert(e)
 #define os_assert_zero(e) __os_assert_zero(e)
@@ -450,11 +494,13 @@ struct _os_redirect_assumes_s {
  */
 
 /*
- * The asl_message argument is a _SIMPLE_STRING that, when given to _simple_asl_send(), will
- * direct the message to the MessageTracer diagnostic messages store rather than
- * the default system log store.
+ * The first argument is an empty _SIMPLE_STRING, which is deallocated after
+ * the callout returns. It used to be a _SIMPLE_STRING that, when given to
+ * _simple_asl_send(), would have directed the message to the MessageTracer
+ * diagnostic messages store rather than the default system log store.
+ * Nobody used this capability, so it was removed.
  */
-typedef bool (*os_log_callout_t)(_SIMPLE_STRING asl_message, void *ctx, const char *);
+typedef bool (*os_log_callout_t)(_SIMPLE_STRING ignored, void *ctx, const char *);
 
 
 #define os_assumes_ctx(f, ctx, e) __extension__({ \
@@ -494,7 +540,7 @@ typedef bool (*os_log_callout_t)(_SIMPLE_STRING asl_message, void *ctx, const ch
 			__OS_COMPILETIME_ASSERT__(e); \
 		} \
 									\
-		char *_fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)_e); \
+		char *__OS_CSTR _fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)_e); \
 		os_crash(_fail_message);	     \
 		free(_fail_message); \
 	} \
@@ -507,7 +553,7 @@ typedef bool (*os_log_callout_t)(_SIMPLE_STRING asl_message, void *ctx, const ch
 			__OS_COMPILETIME_ASSERT__(!(e)); \
 		} \
 \
-		char *_fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)_e); \
+		char *__OS_CSTR _fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)_e); \
 		os_crash(_fail_message);	     \
 		free(_fail_message); \
 	} \
@@ -516,7 +562,7 @@ typedef bool (*os_log_callout_t)(_SIMPLE_STRING asl_message, void *ctx, const ch
 #define posix_assert_zero_ctx(f, ctx, e) __extension__({ \
 	__typeof__(e) _e = os_slowpath(e); \
 	if (_e == (__typeof__(e))-1) { \
-		char *_fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)errno); \
+		char *__OS_CSTR _fail_message = _os_assert_log_ctx((f), (ctx), (uint64_t)(uintptr_t)errno); \
 		os_crash(_fail_message);	     \
 		free(_fail_message); \
 	} \
@@ -524,10 +570,12 @@ typedef bool (*os_log_callout_t)(_SIMPLE_STRING asl_message, void *ctx, const ch
 
 #pragma mark internal symbols
 
+#if !defined(OS_CRASH_EXCLAVES)
+
 __OSX_AVAILABLE_STARTING(__MAC_10_11, __IPHONE_9_0)
 OS_COLD OS_NOT_TAIL_CALLED
 extern void
-_os_crash(const char *);
+_os_crash(const char *__OS_CSTR);
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
 OS_COLD OS_NOT_TAIL_CALLED
@@ -536,7 +584,7 @@ _os_assumes_log(uint64_t code);
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
 OS_COLD OS_NOT_TAIL_CALLED
-extern char *
+extern char *__OS_CSTR
 _os_assert_log(uint64_t code);
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
@@ -546,13 +594,24 @@ _os_assumes_log_ctx(os_log_callout_t callout, void *ctx, uint64_t code);
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
 OS_COLD OS_NOT_TAIL_CALLED
-extern char *
+extern char *__OS_CSTR
 _os_assert_log_ctx(os_log_callout_t callout, void *ctx, uint64_t code);
 
 __OSX_AVAILABLE_STARTING(__MAC_10_9, __IPHONE_6_0)
 extern void
 _os_avoid_tail_call(void);
 
+#else // !defined(OS_CRASH_EXCLAVES)
+
+#define _os_crash(...)
+#define _os_assumes_log(...)
+#define _os_assert_log(...) ((char *)malloc(0))
+#define _os_assumes_log_ctx(...)
+#define _os_assert_log_ctx(...) ((char *)malloc(0))
+
+#endif // !defined(OS_CRASH_EXCLAVES)
+
 __END_DECLS
+OS_ASSUME_PTR_ABI_SINGLE_END
 
 #endif /* __OS_ASSUMES_H__ */

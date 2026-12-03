@@ -63,7 +63,10 @@
 #include <sys/_types/_ino_t.h>
 #include <sys/_types/_nlink_t.h>
 
+#include <_bounds.h>
 #include <Availability.h>
+
+_LIBC_SINGLE_BY_DEFAULT()
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wstrict-prototypes"
@@ -71,7 +74,7 @@
 typedef struct {
 	struct _ftsent *fts_cur;	/* current node */
 	struct _ftsent *fts_child;	/* linked list of children */
-	struct _ftsent **fts_array;	/* sort array */
+	struct _ftsent **_LIBC_COUNT(fts_nitems)	fts_array; /* sort array */
 	dev_t fts_dev;			/* starting device # */
 	char *fts_path;			/* path for this descent */
 	int fts_rfd;			/* fd for root */
@@ -104,6 +107,7 @@ typedef struct {
 
 #define	FTS_NAMEONLY	0x100		/* (private) child names only */
 #define	FTS_STOP	0x200		/* (private) unrecoverable error */
+#define	FTS_THREAD_FCHDIR	0x400	/* (private) use pthread_fchdir_np */
 #ifdef __BLOCKS__
 #define	FTS_BLOCK_COMPAR 0x80000000	/* fts_compar is a block */
 #endif /* __BLOCKS__ */
@@ -116,10 +120,10 @@ typedef struct _ftsent {
 	struct _ftsent *fts_link;	/* next file in directory */
 	long fts_number;	        /* local numeric value */
 	void *fts_pointer;	        /* local address value */
-	char *fts_accpath;		/* access path */
-	char *fts_path;			/* root path */
+	char *_LIBC_CSTR fts_accpath;	/* access path */
+	char *_LIBC_CSTR fts_path;	/* root path */
 	int fts_errno;			/* errno for this node */
-	int fts_symfd;			/* fd for symlink */
+	int fts_symfd;			/* fd for symlink or chdir */
 	unsigned short fts_pathlen;	/* strlen(fts_path) */
 	unsigned short fts_namelen;	/* strlen(fts_name) */
 
@@ -151,6 +155,7 @@ typedef struct _ftsent {
 #define	FTS_DONTCHDIR	 0x01		/* don't chdir .. to the parent */
 #define	FTS_SYMFOLLOW	 0x02		/* followed a symlink to get here */
 #define	FTS_ISW		 0x04		/* this is a whiteout object */
+#define	FTS_CHDIRFD 0x08 /* indicates the fts_symfd field was set for chdir */
 	unsigned short fts_flags;	/* private flags for FTSENT structure */
 
 #define	FTS_AGAIN	 1		/* read node again */
@@ -160,7 +165,7 @@ typedef struct _ftsent {
 	unsigned short fts_instr;	/* fts_set() instructions */
 
 	struct stat *fts_statp;		/* stat(2) information */
-	char fts_name[1];		/* file name */
+	char fts_name[1];		/* file name, unsafe with -fbounds-safety */
 } FTSENT;
 
 #include <sys/cdefs.h>
@@ -188,11 +193,11 @@ int	 fts_close(FTS *) LIBC_INODE64(fts_close);
 //Begin-Libc
 #ifndef LIBC_ALIAS_FTS_OPEN
 //End-Libc
-FTS	*fts_open(char * const *, int,
+FTS	*fts_open(char *_LIBC_CSTR const *, int,
 	    int (*)(const FTSENT **, const FTSENT **)) __DARWIN_INODE64(fts_open);
 //Begin-Libc
 #else /* LIBC_ALIAS_FTS_OPEN */
-FTS	*fts_open(char * const *, int,
+FTS	*fts_open(char *_LIBC_CSTR const *, int,
 	    int (*)(const FTSENT **, const FTSENT **)) LIBC_INODE64(fts_open);
 #endif /* !LIBC_ALIAS_FTS_OPEN */
 //End-Libc
@@ -205,12 +210,12 @@ FTS	*fts_open(char * const *, int,
 //Begin-Libc
 #ifndef LIBC_ALIAS_FTS_OPEN_B
 //End-Libc
-FTS	*fts_open_b(char * const *, int,
+FTS	*fts_open_b(char *_LIBC_CSTR const *, int,
 	    int (^)(const FTSENT **, const FTSENT **) __fts_noescape)
 	    __DARWIN_INODE64(fts_open_b) __OSX_AVAILABLE_STARTING(__MAC_10_6, __IPHONE_3_2);
 //Begin-Libc
 #else /* LIBC_ALIAS_FTS_OPEN */
-FTS	*fts_open_b(char * const *, int,
+FTS	*fts_open_b(char *_LIBC_CSTR const *, int,
 	    int (^)(const FTSENT **, const FTSENT **) __fts_noescape)
 	    LIBC_INODE64(fts_open_b);
 #endif /* !LIBC_ALIAS_FTS_OPEN */

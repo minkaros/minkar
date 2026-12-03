@@ -51,7 +51,15 @@ from them.
 - Libnotify: Libnotify-241.100.2 (35 of 39) (SPDX:APSL-2.0)
 - Libsystem: Libsystem-1281.100.1 (its own 13 files; the directory holds
   the other components too) (SPDX:APSL-2.0)
-- Libc: Libc-1353.100.2 (930 of 971) (SPDX:APSL-2.0, with BSD files)
+- Libc: on the darwin25 branch, Libc-1752.120.2 (Darwin 25, tag of
+  github.com/apple-oss-distributions/Libc), unmodified on import into
+  libsystem_c (SPDX:APSL-2.0, with BSD, MIT and Apache files; its files
+  without a notice of their own are under its APPLE_LICENSE), but for: its
+  four manual pages under the APSL 1.1, left out (bsd_signal.3,
+  tcgetsid.3, posix_memalign.3, sync_volume_np.3), and its six files under
+  the APSL 1.x that Minkar rewrote (gen/utmpx-darwin.c and .h,
+  gen/utmpx_thread.h, gen/thread_stack_pcs.h, include/sys/acl.h,
+  posix1e/aclvar.h), which stay Minkar's (BSD-2-Clause).
 - objc4: objc4-787.1 (363 of 379) (SPDX:APSL-2.0)
 - libsystem_blocks is not libclosure: it is swift-corelibs' BlocksRuntime
   (SPDX:Apache-2.0 WITH Swift-exception)

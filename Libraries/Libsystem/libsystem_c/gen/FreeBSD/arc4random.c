@@ -1,7 +1,6 @@
 /*
  * Copyright (c) 1996, David Mazieres <dm@uun.org>
  * Copyright (c) 2008, Damien Miller <djm@openbsd.org>
- * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * Permission to use, copy, modify, and distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -108,7 +107,7 @@ arc4random_stir(void)
 uint32_t
 arc4random_uniform(uint32_t upper_bound)
 {
-	uint64_t rand = 0;	/* Minkar: 0 for an upper bound below 2 */
+	uint64_t rand;
 
 	arc4_init();
 	ccrng_uniform(rng, upper_bound, &rand);

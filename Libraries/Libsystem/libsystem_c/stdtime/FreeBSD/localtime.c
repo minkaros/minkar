@@ -187,7 +187,6 @@ struct rule {
 typedef struct {
 	int token;
 	int is_set;
-	int null_bootstrap;
 } notify_tz_t;
 
 #define NOTIFY_TZ_NAME		"com.apple.system.timezone"
@@ -382,8 +381,8 @@ __private_extern__ long		__darwin_altzone = 0;
 }
 #endif /* NOTIFY_TZ_LOG */
 
-static notify_tz_t	gmt_notify = {-1, 0, 0};
-static notify_tz_t	lcl_notify = {-1, 0, 0};
+static notify_tz_t	gmt_notify = {-1, 0};
+static notify_tz_t	lcl_notify = {-1, 0};
 static const char notify_tz_name[] = NOTIFY_TZ_NAME;
 #endif /* NOTIFY_TZ */
 
@@ -519,34 +518,6 @@ settzname(void)
 }
 
 #ifdef NOTIFY_TZ
-static int
-do_null_bootstrap_check(notify_tz_t *p)
-{
-	/*
-	 * If we're running in a null bootstrap context (e.g. the bootstrap server),
-	 * we will not be able to contact the notify server. In this case we want to
-	 * avoid opening /etc/localtime every time the process does a asctime_r(3)
-	 * or similar. But we have to do this once to get the right time zone.
-	 *
-	 * So first time through, we set a bit to indicate that we're in the null
-	 * bootstrap context. The second time through, we force the "set" bit in the
-	 * notify_tz_t structure to -1 and avoid the path where it can be set to
-	 * zero (which would trigger opening and reloading the timezone file).
-	 */
-	if (bootstrap_port != MACH_PORT_NULL) {
-		return -1;
-	}
-
-	if (!p->null_bootstrap) {
-		p->null_bootstrap = 1;
-		p->is_set = 0;
-		return -1;
-	}
-
-	p->is_set = -1;
-	return 0;
-}
-
 static void
 notify_check_tz(notify_tz_t *p)
 {
@@ -555,9 +526,6 @@ notify_check_tz(notify_tz_t *p)
 
 	if (p->token < 0)
 		return;
-	if (do_null_bootstrap_check(p) == 0) {
-		return;
-	}
 	nstat = notify_check(p->token, &ncheck);
 	if (nstat || ncheck) {
 		p->is_set = 0;
@@ -579,7 +547,8 @@ notify_register_tz(char *file, notify_tz_t *p)
 	unsigned int nstat;
 	int ncheck;
 
-	if (do_null_bootstrap_check(p) == 0) {
+	if (bootstrap_port == MACH_PORT_NULL) {
+		/* error handling below resets is_set, we don't want that */
 		return;
 	}
 
@@ -663,16 +632,11 @@ differ_by_repeat(const time_t t1, const time_t t0)
 
 static int
 #ifdef NOTIFY_TZ
-tzload(name, sp, path, doextend)
+tzload(const char *name, struct state * const sp, char *path,
+    register const int doextend)
 #else /* ! NOTIFY_TZ */
-tzload(name, sp, doextend)
+tzload(const char *name, struct state * const sp, register const int doextend)
 #endif /* NOTIFY_TZ */
-const char *		name;
-struct state * const	sp;
-#ifdef NOTIFY_TZ
-char *			path; /* copy full path if non-NULL */
-#endif /* NOTIFY_TZ */
-register const int	doextend;
 {
 	const char *	p;
 	int		i;
@@ -967,10 +931,7 @@ out:
 }
 
 static int
-typesequiv(sp, a, b)
-const struct state * const	sp;
-const int			a;
-const int			b;
+typesequiv(const struct state * const sp, const int a, const int b)
 {
 	register int	result;
 
@@ -1007,10 +968,7 @@ static const int	year_lengths[2] = {
 */
 
 static const char *
-getzname(strp, name, len)
-const char *	strp;
-char **		name;
-size_t *	len;
+getzname(const char *strp, char **name, size_t *len)
 {
 	char	c;
 	char *	ket;
@@ -1055,11 +1013,7 @@ getqzname(register const char *strp, const int delim)
 */
 
 static const char *
-getnum(strp, nump, min, max)
-const char *	strp;
-int * const		nump;
-const int		min;
-const int		max;
+getnum(const char *strp, int * const nump, const int min, const int max)
 {
 	char	c;
 	int	num;
@@ -1088,9 +1042,7 @@ const int		max;
 */
 
 static const char *
-getsecs(strp, secsp)
-const char *	strp;
-long * const		secsp;
+getsecs(const char *strp, long * const secsp)
 {
 	int	num;
 
@@ -1130,9 +1082,7 @@ long * const		secsp;
 */
 
 static const char *
-getoffset(strp, offsetp)
-const char *	strp;
-long * const		offsetp;
+getoffset(const char *strp, long * const offsetp)
 {
 	int	neg = 0;
 
@@ -1157,9 +1107,7 @@ long * const		offsetp;
 */
 
 static const char *
-getrule(strp, rulep)
-const char *			strp;
-struct rule * const	rulep;
+getrule(const char *strp, struct rule * const rulep)
 {
 	if (*strp == 'J') {
 		/*
@@ -1211,11 +1159,8 @@ struct rule * const	rulep;
 */
 
 static time_t
-transtime(janfirst, year, rulep, offset)
-const time_t				janfirst;
-const int				year;
-const struct rule * const	rulep;
-const long				offset;
+transtime(const time_t janfirst, const int year,
+    const struct rule * const rulep, const long offset)
 {
 	int	leapyear;
 	time_t	value;
@@ -1306,10 +1251,7 @@ const long				offset;
 */
 
 static int
-tzparse(name, sp, lastditch)
-const char *			name;
-struct state * const	sp;
-const int			lastditch;
+tzparse(const char *name, struct state * const sp, const int lastditch)
 {
 	const char *			stdname;
 	const char *			dstname;
@@ -1536,13 +1478,9 @@ const int			lastditch;
 
 static void
 #ifdef NOTIFY_TZ
-gmtload(sp, path)
+gmtload(struct state * const sp, char *path)
 #else /* ! NOTIFY_TZ */
-gmtload(sp)
-#endif /* NOTIFY_TZ */
-struct state * const	sp;
-#ifdef NOTIFY_TZ
-char *path;
+gmtload(struct state * const sp)
 #endif /* NOTIFY_TZ */
 {
 #ifdef NOTIFY_TZ
@@ -1553,27 +1491,50 @@ char *path;
 		(void) tzparse(gmt, sp, TRUE);
 }
 
+/**
+ * In NULL_BOOTSTRAP environments, we can't use notifyd to learn about the changes in timezone.
+ * Instead, we look at the modified time of the TZDEFAULT symlink.
+ * As a performance optimization, we only reload the timezone data if the modified time is newer than the
+ * last time we loaded the timezone file.
+ *
+ * If the tzload fails, we need to reset the saved timestamp to force the timezone file to be reloaded next time
+ * we try to use it. This is a special case that occurs at first boot for launchd (and other early boot-tasks)
+ * rdar://60592414
+ */
+static struct timespec last_default_tzload_mtimespec = {0, 0};
+static void
+tzsetwall_check_default_file_timestamp(void)
+{
+	if (!TZDEFAULT) {
+		return;
+	}
+
+	struct stat statbuf;
+
+	if (lstat(TZDEFAULT, &statbuf) == 0) {
+		if (statbuf.st_mtimespec.tv_sec > last_default_tzload_mtimespec.tv_sec ||
+			(statbuf.st_mtimespec.tv_sec == last_default_tzload_mtimespec.tv_sec &&
+			statbuf.st_mtimespec.tv_nsec > last_default_tzload_mtimespec.tv_nsec)) {
+			/* Trigger resetting the local TZ */
+			lcl_is_set = 0;
+		}
+		last_default_tzload_mtimespec = statbuf.st_mtimespec;
+	}
+}
+
 static void
 tzsetwall_basic(int rdlocked)
 {
 #ifdef NOTIFY_TZ
-	notify_check_tz(&lcl_notify);
-#else
-	if (TZDEFAULT) {
-		static struct timespec last_mtimespec = {0, 0};
-		struct stat statbuf;
-
-		if (lstat(TZDEFAULT, &statbuf) == 0) {
-			if (statbuf.st_mtimespec.tv_sec > last_mtimespec.tv_sec ||
-				(statbuf.st_mtimespec.tv_sec == last_mtimespec.tv_sec &&
-				statbuf.st_mtimespec.tv_nsec > last_mtimespec.tv_nsec)) {
-				/* Trigger resetting the local TZ */
-				lcl_is_set = 0;
-			}
-			last_mtimespec = statbuf.st_mtimespec;
-		}
+	if (bootstrap_port != MACH_PORT_NULL) {
+		notify_check_tz(&lcl_notify);
+	} else {
+		tzsetwall_check_default_file_timestamp();
 	}
+#else
+	tzsetwall_check_default_file_timestamp();
 #endif /* NOTIFY_TZ */
+
 	if (!rdlocked)
 		_RWLOCK_RDLOCK(&lcl_rwlock);
 	if (lcl_is_set < 0) {
@@ -1607,13 +1568,18 @@ tzsetwall_basic(int rdlocked)
 #ifdef NOTIFY_TZ
 	{
 		char		fullname[FILENAME_MAX + 1];
-		if (tzload((char *) NULL, lclptr, fullname, TRUE) != 0)
+		if (tzload((char *) NULL, lclptr, fullname, TRUE) != 0) {
+			// The load failed, so we need to reset the cached modified time
+			// of the timezone file
+			last_default_tzload_mtimespec = (const struct timespec){0};
+
 			/*
 			 * If fullname is empty (an error occurred) then
 			 * default to the UTC path
 			 */
 			gmtload(lclptr, *fullname ? NULL : fullname);
-			notify_register_tz(fullname, &lcl_notify);
+		}
+		notify_register_tz(fullname, &lcl_notify);
 	}
 #else /* ! NOTIFY_TZ */
 	if (tzload((char *) NULL, lclptr, TRUE) != 0)
@@ -1638,9 +1604,9 @@ tzsetwall(void)
 __private_extern__ void
 tzset_basic(int rdlocked)
 {
-	const char *	name;
+	char *	name;
 
-	name = getenv("TZ");
+	name = getenv_copy_np("TZ");
 	if (name == NULL) {
 		tzsetwall_basic(rdlocked);
 		return;
@@ -1657,6 +1623,7 @@ tzset_basic(int rdlocked)
 #ifdef NOTIFY_TZ_DEBUG
 		NOTIFY_TZ_PRINTF("tzset_basic matched %s\n", lcl_TZname);
 #endif
+		free(name);
 		return;
 	}
 	_RWLOCK_UNLOCK(&lcl_rwlock);
@@ -1674,6 +1641,7 @@ tzset_basic(int rdlocked)
 			_RWLOCK_UNLOCK(&lcl_rwlock);
 			if (rdlocked)
 				_RWLOCK_RDLOCK(&lcl_rwlock);
+			free(name);
 			return;
 		}
 	}
@@ -1703,14 +1671,16 @@ tzset_basic(int rdlocked)
 		 * notifications.
 		 */
 		int		parsedOK = FALSE;
-		if (tzload(name, lclptr, fullname, TRUE) != 0)
-			if (name[0] == ':' || !(parsedOK = tzparse(name, lclptr, FALSE) == 0))
+		if (tzload(name, lclptr, fullname, TRUE) != 0) {
+			if (name[0] == ':' || !(parsedOK = tzparse(name, lclptr, FALSE) == 0)) {
 				/*
 				 * If fullname is empty (an error occurred) then
 				 * default to the UTC path
 				 */
 				(void) gmtload(lclptr, *fullname ? NULL : fullname);
-				notify_register_tz(parsedOK ? NULL : fullname, &lcl_notify);
+			}
+		}
+		notify_register_tz(parsedOK ? NULL : fullname, &lcl_notify);
 	}
 #else /* ! NOTIFY_TZ */
 	if (tzload(name, lclptr, TRUE) != 0)
@@ -1722,6 +1692,7 @@ tzset_basic(int rdlocked)
 
 	if (rdlocked)
 		_RWLOCK_RDLOCK(&lcl_rwlock);
+	free(name);
 }
 
 void
@@ -1967,10 +1938,7 @@ static struct tm *
 #else /* !__LP64__ */
 static void
 #endif /* __LP64__ */
-gmtsub(timep, offset, tmp)
-const time_t * const	timep;
-const long		offset;
-struct tm * const	tmp;
+gmtsub(const time_t * const timep, const long offset, struct tm * const tmp)
 {
 #ifdef __LP64__
 	register struct tm *	result;
@@ -2098,8 +2066,7 @@ offtime(const time_t *const timep, const long offset)
 */
 
 __unused static int
-leaps_thru_end_of(y)
-register const int	y;
+leaps_thru_end_of(register const int y)
 {
 #ifdef __LP64__
 	return (y >= 0) ? (y / 4 - y / 100 + y / 400) :
@@ -2114,11 +2081,8 @@ static struct tm *
 #else /* !__LP64__ */
 static void
 #endif /* __LP64__ */
-timesub(timep, offset, sp, tmp)
-const time_t * const			timep;
-const long				offset;
-const struct state * const	sp;
-struct tm * const		tmp;
+timesub(const time_t * const timep, const long offset,
+    const struct state * const sp, struct tm * const tmp)
 {
 	const struct lsinfo *	lp;
 	long			days;
@@ -2293,9 +2257,7 @@ ctime_r(const time_t *const timep, char *buf)
 */
 
 static int
-increment_overflow(number, delta)
-int *	number;
-int	delta;
+increment_overflow(int *number, int delta)
 {
 	int	number0;
 
@@ -2305,9 +2267,7 @@ int	delta;
 }
 
 static int
-long_increment_overflow(number, delta)
-long *	number;
-int	delta;
+long_increment_overflow(long *number, int delta)
 {
 	long	number0;
 
@@ -2341,9 +2301,7 @@ long_normalize_overflow(long *const tensptr, int *const unitsptr, const int base
 }
 
 static int
-tmcomp(atmp, btmp)
-const struct tm * const atmp;
-const struct tm * const btmp;
+tmcomp(const struct tm * const atmp, const struct tm * const btmp)
 {
 	int	result;
 
@@ -2594,15 +2552,13 @@ time2(struct tm * const	tmp,
 }
 
 __private_extern__ time_t
-time1(tmp, funcp, offset, unix03)
-struct tm * const	tmp;
+time1(struct tm * const tmp,
 #ifdef __LP64__
-struct tm * (* const  funcp)(const time_t *, long, struct tm *);
+struct tm * (* const  funcp)(const time_t *, long, struct tm *),
 #else /* !__LP64__ */
-void (* const  funcp)(const time_t *, long, struct tm *);
+void (* const  funcp)(const time_t *, long, struct tm *),
 #endif /* __LP64__ */
-const long		offset;
-int			unix03;
+    const long offset, int unix03)
 {
 	time_t			t;
 	const struct state *	sp;

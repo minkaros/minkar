@@ -24,8 +24,12 @@
 #ifndef _OSTHERMALNOTIFICATION_H_
 #define _OSTHERMALNOTIFICATION_H_
 
+#include <_bounds.h>
 #include <sys/cdefs.h>
 #include <Availability.h>
+#include <TargetConditionals.h>
+
+_LIBC_SINGLE_BY_DEFAULT()
 
 /*
 **  OSThermalNotification.h
@@ -40,7 +44,7 @@ __BEGIN_DECLS
 
 /* Define pressure levels usable by OSThermalPressureLevel */
 typedef enum {
-#if TARGET_OS_OSX || TARGET_OS_IOSMAC
+#if TARGET_OS_OSX || TARGET_OS_MACCATALYST
 	kOSThermalPressureLevelNominal = 0,
 	kOSThermalPressureLevelModerate,
 	kOSThermalPressureLevelHeavy,

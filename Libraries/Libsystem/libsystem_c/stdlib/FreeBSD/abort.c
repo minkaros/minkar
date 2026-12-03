@@ -47,6 +47,7 @@ __FBSDID("$FreeBSD: src/lib/libc/stdlib/abort.c,v 1.11 2007/01/09 00:28:09 imp E
 #include "un-namespace.h"
 
 #include "libc_private.h"
+#include "stdio/FreeBSD/local.h" // for __cleanup
 
 #if __has_include(<CrashReporterClient.h>)
 #include <CrashReporterClient.h>
@@ -56,7 +57,6 @@ __FBSDID("$FreeBSD: src/lib/libc/stdlib/abort.c,v 1.11 2007/01/09 00:28:09 imp E
 #endif
 #include "_simple.h"
 
-extern void (*__cleanup)();
 extern void __abort(void) __cold __dead2;
 
 #define TIMEOUT	10000	/* 10 milliseconds */
@@ -70,11 +70,23 @@ abort()
 		CRSetCrashLogMessage("abort() called");
 
 	/*
+	 * Fetch pthread_self() now, before we start masking signals.
+	 * pthread_self will abort or crash if the pthread's signature
+	 * appears corrupt. aborting inside abort is painful, so let's get
+	 * that out of the way before we go any further.
+	 */
+	pthread_t self = pthread_self();
+
+	/*
 	 * POSIX requires we flush stdio buffers on abort.
 	 * XXX ISO C requires that abort() be async-signal-safe.
 	 */
 	if (__cleanup)
-		(*__cleanup)();
+#ifdef __APPLE__
+		_cleanup();
+#else
+	    (*__cleanup)();
+#endif // __APPLE__
 
 	sigfillset(&act.sa_mask);
 	/*
@@ -107,7 +119,7 @@ abort()
 	__pthread_workqueue_setkill(1);
 
 	(void)pthread_sigmask(SIG_SETMASK, &act.sa_mask, NULL);
-	(void)pthread_kill(pthread_self(), SIGABRT);
+	(void)pthread_kill(self, SIGABRT);
 
 	usleep(TIMEOUT); /* give time for signal to happen */
 
@@ -125,6 +137,10 @@ __abort()
 
 	if (!CRGetCrashLogMessage())
 		CRSetCrashLogMessage("__abort() called");
+
+	/* Fetch pthread_self() before masking signals - see above. */
+	pthread_t self = pthread_self();
+
 	act.sa_handler = SIG_DFL;
 	act.sa_flags = 0;
 	sigfillset(&act.sa_mask);
@@ -144,7 +160,7 @@ __abort()
 	__pthread_workqueue_setkill(1);
 
 	(void)pthread_sigmask(SIG_SETMASK, &act.sa_mask, NULL);
-	(void)pthread_kill(pthread_self(), SIGABRT);
+	(void)pthread_kill(self, SIGABRT);
 
 	usleep(TIMEOUT); /* give time for signal to happen */
 
