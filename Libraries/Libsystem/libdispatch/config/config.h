@@ -3,15 +3,15 @@
 
 /* Define to 1 if you have the declaration of `CLOCK_MONOTONIC', and to 0 if
    you don't. */
-#define HAVE_DECL_CLOCK_MONOTONIC 0
+#define HAVE_DECL_CLOCK_MONOTONIC 1
 
 /* Define to 1 if you have the declaration of `CLOCK_REALTIME', and to 0 if
    you don't. */
-#define HAVE_DECL_CLOCK_REALTIME 0
+#define HAVE_DECL_CLOCK_REALTIME 1
 
 /* Define to 1 if you have the declaration of `CLOCK_UPTIME', and to 0 if you
    don't. */
-#define HAVE_DECL_CLOCK_UPTIME 0
+#define HAVE_DECL_CLOCK_UPTIME 1
 
 /* Define to 1 if you have the declaration of `HAVE_DECL_CLOCK_UPTIME_FAST',
     and to 0 if you don't. */
@@ -102,7 +102,7 @@
 #define HAVE_INTTYPES_H 1
 
 /* Define if Apple leaks program is present */
-#define HAVE_LEAKS 1
+#define HAVE_LEAKS 0
 
 /* Define to 1 if you have the <libkern/OSAtomic.h> header file. */
 #define HAVE_LIBKERN_OSATOMIC_H 1
@@ -219,7 +219,7 @@
 #define PACKAGE "libdispatch"
 
 /* Define to the address where bug reports for this package should be sent. */
-#define PACKAGE_BUGREPORT "libdispatch@macosforge.org"
+#define PACKAGE_BUGREPORT "minkaros@outlook.com"
 
 /* Define to the full name of this package. */
 #define PACKAGE_NAME "libdispatch"
@@ -231,7 +231,7 @@
 #define PACKAGE_TARNAME "libdispatch"
 
 /* Define to the home page for this package. */
-#define PACKAGE_URL "http://libdispatch.macosforge.org"
+#define PACKAGE_URL "https://github.com/minkaros/minkar.git"
 
 /* Define to the version of this package. */
 #define PACKAGE_VERSION "1.3"
@@ -287,6 +287,7 @@
 /* #undef _POSIX_SOURCE */
 
 /* Define if using Darwin $NOCANCEL */
-#define __DARWIN_NON_CANCELABLE 1
+/* #define __DARWIN_NON_CANCELABLE 1 */
 
 #define HAVE_STRLCPY 1
+#define DISPATCH_USE_DTRACE 0

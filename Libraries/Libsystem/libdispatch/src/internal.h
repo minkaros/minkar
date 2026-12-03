@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2008-2013 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_APACHE_LICENSE_HEADER_START@
  *
@@ -78,9 +79,7 @@
 #endif // !defined(HAVE_DYLD_IS_MEMORY_IMMUTABLE)
 #endif // __has_include(<mach-o/dyld_priv.h>)
 
-#if !defined(USE_OBJC) && HAVE_OBJC
 #define USE_OBJC 1
-#endif
 
 #if USE_OBJC
 #define OS_OBJECT_HAVE_OBJC_SUPPORT 1

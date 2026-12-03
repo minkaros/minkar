@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2008-2013 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_APACHE_LICENSE_HEADER_START@
  *
@@ -8771,6 +8772,19 @@ dispatch_get_global_queue(intptr_t priority, uintptr_t flags)
 	if ((flags & DISPATCH_QUEUE_OVERCOMMIT) && (flags & DISPATCH_QUEUE_COOPERATIVE)) {
 		return DISPATCH_BAD_INPUT;
 	}
+
+#if defined(__MINKAR_NO_COOPERATIVE_QUEUES__)
+	/*
+	 * Minkar: no cooperative root queues, as with libdispatch-1173. Only
+	 * Swift jobs may run on them, and Minkar's Swift runtime, built for
+	 * macOS 10.15 and reporting it, enqueues its jobs with dispatch_async_f()
+	 * (dispatch_async_swift_job() is for macOS 12 and later); asked for one,
+	 * it falls back to the standard queue when it gets NULL, as before.
+	 */
+	if (flags & DISPATCH_QUEUE_COOPERATIVE) {
+		return DISPATCH_BAD_INPUT;
+	}
+#endif
 
 	dispatch_qos_t qos = _dispatch_qos_from_queue_priority(priority);
 #if !HAVE_PTHREAD_WORKQUEUE_QOS

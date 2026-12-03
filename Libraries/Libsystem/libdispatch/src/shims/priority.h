@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2008-2016 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_APACHE_LICENSE_HEADER_START@
  *
@@ -315,10 +316,12 @@ _dispatch_qos_is_background(dispatch_qos_t qos)
 
 #pragma mark pthread_priority_t
 
-#if TARGET_OS_SIMULATOR
+#if TARGET_OS_SIMULATOR || defined(__MINKAR_PUBLIC_PRIORITY_PRIVATE__)
 // We need to define these fallbacks for the simulator use case - we use the
 // definitions provided by the priority_private.h xnu header in the non-simulator
 // case
+// Minkar: also where that header is the published one, which leaves them
+// out (they are under __PTHREAD_EXPOSE_INTERNALS__, for pthread and xnu).
 DISPATCH_ALWAYS_INLINE
 static inline bool
 _pthread_priority_has_qos(pthread_priority_t pp)

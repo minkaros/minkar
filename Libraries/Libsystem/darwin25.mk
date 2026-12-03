@@ -5,9 +5,7 @@
 # Darwin 25's headers for the userland components already moved to Darwin 25
 # (stage 3, block 1: each built against its own Darwin, while the SDK keeps
 # Darwin 19's for the rest, until Libc moves). In order:
-#   SDK25: those components' headers (D25_HEADERS below),
-#     and sdk25/ here: single headers of components not moved yet that a
-#     moved one includes (Libraries/_PROVENANCE);
+#   SDK25: those components' headers (D25_HEADERS below);
 #   libsystem_kernel's MIG user headers and xnu's assembler macros
 #     (EXTERNAL_HEADERS/architecture), both Darwin 25's;
 #   what the kernel's build installs (KERNEL_SDKROOT): xnu's userland headers,
@@ -35,12 +33,14 @@ D25_HEADERS =		${LIBSYSTEM_SRC}/libsystem_platform/include:usr/include \
 	${LIBSYSTEM_SRC}/libsystem_pthread/private:usr/local/include \
 	${LIBSYSTEM_SRC}/libsystem_malloc/include:usr/include \
 	${LIBSYSTEM_SRC}/libsystem_malloc/private:usr/local/include \
+	${LIBSYSTEM_SRC}/libdispatch/dispatch:usr/include/dispatch \
+	${LIBSYSTEM_SRC}/libdispatch/os:usr/include/os \
+	${LIBSYSTEM_SRC}/libdispatch/private:usr/local/include/dispatch \
 	${XNU_SOURCE_DIR}/libsyscall/os:usr/local/include/os
 ${SDK25}/.stamp-${.CURDIR:T}: .PHONY
 	mkdir -p ${SDK25}/usr/include ${SDK25}/System/Library/Frameworks/System.framework
 	ln -sfn ${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	    ${SDK25}/System/Library/Frameworks/System.framework/PrivateHeaders
-	rsync -rc ${LIBSYSTEM_SRC}/sdk25/ ${SDK25}/
 .for pair in ${D25_HEADERS}
 	mkdir -p ${SDK25}/${pair:C/^[^:]*://}
 	rsync -rc --include='*/' --include='*.h' --exclude='*' \

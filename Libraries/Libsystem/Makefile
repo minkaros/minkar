@@ -97,8 +97,10 @@ lib${LIB}.a libunwind.dylib copyfile
 
 lib${LIB}.dylib: ${.OBJDIR}/lib${LIB}.dylib
 
-SUBDIR = libmacho copyfile removefile libdispatch libsystem_blocks libsystem_kernel \
-	libsystem_platform libsystem_malloc libsystem_pthread libsystem_notify \
+# libdispatch after libsystem_kernel, libplatform, libmalloc and libpthread:
+# Darwin 25's, it builds against their headers (darwin25.mk).
+SUBDIR = libmacho copyfile removefile libsystem_blocks libsystem_kernel \
+	libsystem_platform libsystem_malloc libsystem_pthread libdispatch libsystem_notify \
 	libsystem_info libsystem_trace libsystem_c libsystem_asl \
 	libsystem_dnssd libxpc liblaunch libsystem_m libsystem_darwin \
 	libsystem_coreservices libsystem_configuration libcommonCrypto \
