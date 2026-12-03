@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2007-2016 by Apple Inc.. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -236,6 +237,11 @@
    #define __API_DEPRECATED_PLATFORM_visionos(x,y) visionos,introduced=x,deprecated=y
    #define __API_OBSOLETED_PLATFORM_visionos(x,y,z) visionos,introduced=x,deprecated=y,obsoleted=z
    #define __API_UNAVAILABLE_PLATFORM_visionos visionos,unavailable
+   /* Minkar: xros, the name Darwin 25's headers give visionos. */
+   #define __API_AVAILABLE_PLATFORM_xros(x) visionos,introduced=x
+   #define __API_DEPRECATED_PLATFORM_xros(x,y) visionos,introduced=x,deprecated=y
+   #define __API_OBSOLETED_PLATFORM_xros(x,y,z) visionos,introduced=x,deprecated=y,obsoleted=z
+   #define __API_UNAVAILABLE_PLATFORM_xros visionos,unavailable
    #define __API_AVAILABLE_PLATFORM_visionOSApplicationExtension(x) visionOSApplicationExtension,introduced=x
    #define __API_DEPRECATED_PLATFORM_visionOSApplicationExtension(x,y) visionOSApplicationExtension,introduced=x,deprecated=y
    #define __API_OBSOLETED_PLATFORM_visionOSApplicationExtension(x,y,z) visionOSApplicationExtension,introduced=x,deprecated=y,obsoleted=z

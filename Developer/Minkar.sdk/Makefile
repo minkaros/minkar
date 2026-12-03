@@ -28,6 +28,11 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	rsync -cL ${.CURDIR}/SDKSettings.plist ${.CURDIR}/SDKSettings.json \
 		${.CURDIR}/Entitlements.plist ${MINKAR_SDKROOT}/
 	ln -sf Versions/Current/PrivateHeaders ${MINKAR_SDKROOT}${FPATH}/PrivateHeaders
+	# The SPI_ availability macros Darwin 25's private headers use, from
+	# AvailabilityVersions' template (Kernel/AvailabilityVersions/expand.py).
+	python3 ${ROOT_SOURCE_DIR}/Kernel/AvailabilityVersions/expand.py \
+	    ${ROOT_SOURCE_DIR}/Kernel/AvailabilityVersions/templates/AvailabilityInternalPrivate.h \
+	    ${MINKAR_SDKROOT}/usr/local/include/AvailabilityInternalPrivate.h
 	ln -sf Versions/Current/Resources ${MINKAR_SDKROOT}${FPATH}/Resources
 	ln -sf B ${MINKAR_SDKROOT}${FPATH}/Versions/Current
 	ln -sf Versions/Current/System ${MINKAR_SDKROOT}${FPATH}/System

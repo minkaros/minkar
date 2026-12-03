@@ -20,6 +20,15 @@ writes follows from what reads it, dyld's published sources:
                           and the version sets dyld_<season>_<year>_os_versions
                           ({ 0xffffffff, set }, set as VERSION_MAP numbers it).
 
+  AVAILABILITY_MACRO_INTERFACE(NAME, IMPL[, argCount=K]
+      [, scoped_availablity=TRUE])
+                          NAME(...), by the number of its arguments, as
+                          IMPL0 ... IMPL15 of the SDK's
+                          AvailabilityInternal.h, after K leading arguments
+                          (a message); scoped, NAME_BEGIN(...) inside a
+                          clang attribute push and NAME_END its pop (as the
+                          SDK's os/availability.h does for its API_ macros).
+
 A set is numbered year << 16 | month << 8 | 1, by the month of its season:
 its order is all dyld relies on. Any other directive is an error: its
 template is not expanded yet.
@@ -148,7 +157,40 @@ def header_versions(sets):
     return lines
 
 
-DIRECTIVES = {"VERSION_MAP": version_map, "DYLD_HEADER_VERSIONS": header_versions}
+def macro_interface(sets, name, impl, *options):
+    count, scoped = 0, False
+    for option in options:
+        key, _, value = option.partition("=")
+        if key == "argCount":
+            count = int(value)
+        elif key == "scoped_availablity" and value == "TRUE":
+            scoped = True
+        else:
+            raise ValueError("AVAILABILITY_MACRO_INTERFACE: unknown option " + option)
+    if scoped and count:
+        raise ValueError("AVAILABILITY_MACRO_INTERFACE: a scoped one with arguments")
+    getter = "__AVAILABILITY_INTERFACE_GET_%d" % count
+    slots = ",".join("_%d" % i for i in range(16 + count))
+    impls = ",".join("%s%d" % (impl, i) for i in range(15, -1, -1))
+    lines = [
+        "#ifndef " + getter,
+        "#define %s(%s,NAME,...) NAME" % (getter, slots),
+        "#endif",
+    ]
+    call = "%s(__VA_ARGS__,%s,0)(__VA_ARGS__)" % (getter, impls)
+    if scoped:
+        lines += ["#define %s_BEGIN(...) _Pragma(\"clang attribute push\") %s" % (name, call),
+                  "#define %s_END _Pragma(\"clang attribute pop\")" % name]
+    else:
+        lines.append("#define %s(...) %s" % (name, call))
+    return lines
+
+
+DIRECTIVES = {
+    "VERSION_MAP": version_map,
+    "DYLD_HEADER_VERSIONS": header_versions,
+    "AVAILABILITY_MACRO_INTERFACE": macro_interface,
+}
 
 
 def main():
@@ -162,12 +204,24 @@ def main():
             if m is None:
                 out.append(line.rstrip("\n"))
                 continue
-            if m.group(1) not in DIRECTIVES or m.group(2).strip():
+            args = [a.strip() for a in m.group(2).split(",") if a.strip()]
+            if m.group(1) not in DIRECTIVES:
                 sys.exit("expand.py: %s: %s is not expanded yet" % (sys.argv[1], m.group(0)))
-            out += DIRECTIVES[m.group(1)](sets)
+            try:
+                out += DIRECTIVES[m.group(1)](sets, *args)
+            except (TypeError, ValueError) as e:
+                sys.exit("expand.py: %s: %s: %s" % (sys.argv[1], m.group(0), e))
+    text = "\n".join(out) + "\n"
+    # Written only when it changes: what includes it is not built again.
+    try:
+        with open(sys.argv[2]) as f:
+            if f.read() == text:
+                return
+    except OSError:
+        pass
     tmp = sys.argv[2] + ".tmp"
     with open(tmp, "w") as f:
-        f.write("\n".join(out) + "\n")
+        f.write(text)
     os.replace(tmp, sys.argv[2])
 
 

@@ -14,6 +14,9 @@ mkdir -p "$work/dyld" "$work/mach-o"
 python3 "$here/expand.py" "$here/templates/VersionMap.h" "$work/dyld/VersionMap.h"
 python3 "$here/expand.py" "$here/templates/dyld_version_defines.h" "$work/mach-o/dyld_version_defines.h"
 python3 "$here/expand.py" "$here/templates/for_dyld_priv.inc" "$work/for_dyld_priv.inc"
+python3 "$here/expand.py" "$here/templates/AvailabilityInternalPrivate.h" "$work/AvailabilityInternalPrivate.h"
+grep -q '^#define SPI_AVAILABLE(...) ' "$work/AvailabilityInternalPrivate.h"
+grep -q '^#define SPI_AVAILABLE_END ' "$work/AvailabilityInternalPrivate.h"
 if python3 "$here/expand.py" "$here/templates/Availability.h" "$work/x.h" 2> /dev/null; then
 	echo "test-expand: an unknown directive was expanded" >&2; exit 1
 fi
