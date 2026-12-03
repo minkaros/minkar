@@ -53,7 +53,8 @@
   SPDX:Apache-2.0). Its generator script (availability) and data
   (availability.dsl) carry no license notice and are neither imported nor
   used: the templates are expanded by a script of Minkar's own
-  (maintainer's decision, 30 Nov 2026).
+  (maintainer's decision, 30 Nov 2026), expand.py, from its own data,
+  versions.txt (both BSD-2-Clause; for now the two headers dyld reads).
 Older open-source releases, not in Darwin 19's distribution (the lines
 below, with their licenses as listed before):
 - Extensions/AppleAPIC (SPDX:APSL-2.0, SPDX:BSD-2-Clause; by file header:
