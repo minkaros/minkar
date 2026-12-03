@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2020 Apple, Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -113,6 +114,10 @@ static struct {
 extern int serial_getc(void);
 extern void serial_putc_options(char, bool);
 
+/* Minkar: the console's serial lock and line state, see _cnputc. */
+static hw_lock_data_t console_serial_out_lock;
+static volatile bool console_serial_mid_line = false;
+
 #if DEBUG || DEVELOPMENT
 TUNABLE(bool, allow_printf_from_interrupts_disabled_context, "nointr_consio", false);
 #else
@@ -210,6 +215,7 @@ console_init(void)
 
 	lck_mtx_init(&console_ring.flush_lock, &console_lck_grp, LCK_ATTR_NULL);
 	lck_ticket_init(&console_ring.write_lock, &console_lck_grp);
+	hw_lock_init(&console_serial_out_lock);   /* Minkar */
 }
 
 /**
@@ -248,6 +254,31 @@ get_cons_ops_index(void)
  * @param poll Whether or not this call should poll instead of going to sleep
  *             waiting for an interrupt when the hardware device isn't ready
  */
+/*
+ * Minkar: the console's characters to the serial port go out holding this
+ * lock, one at a time, and kprintf holds it for a whole message
+ * (console_serial_lock), so the two no longer mix there with several
+ * processors (devel's 917a98c0c1, for Darwin 25's console). The serial
+ * driver on x86 polls and never sleeps, so a spinlock does.
+ */
+
+/* Take the lock, giving up after max_ns (never panics). */
+static bool
+console_serial_out_take(uint64_t max_ns)
+{
+	uint64_t deadline;
+
+	nanoseconds_to_absolutetime(max_ns, &deadline);
+	deadline += mach_absolute_time();
+	while (!hw_lock_try(&console_serial_out_lock, LCK_GRP_NULL)) {
+		if (mach_absolute_time() >= deadline) {
+			return false;
+		}
+		cpu_pause();
+	}
+	return true;
+}
+
 static inline void
 _cnputc(char c, bool poll)
 {
@@ -255,6 +286,22 @@ _cnputc(char c, bool poll)
 	const uint32_t idx = get_cons_ops_index();
 
 	poll = poll || in_debugger;
+
+	if (cons_ops[idx].putc == serial_putc_options && !in_debugger) {
+		boolean_t istate = ml_set_interrupts_enabled(FALSE);
+		bool locked = console_serial_out_take(10 * NSEC_PER_MSEC);
+
+		if (c == '\n') {
+			cons_ops[idx].putc('\r', poll);
+		}
+		cons_ops[idx].putc(c, poll);
+		console_serial_mid_line = (c != '\n');
+		if (locked) {
+			hw_lock_unlock(&console_serial_out_lock);
+		}
+		ml_set_interrupts_enabled(istate);
+		return;
+	}
 
 	if (c == '\n') {
 		_cnputc('\r', poll);
@@ -793,17 +840,38 @@ console_serial_test(void)
 
 /*
  * Minkar: kprintf takes these around a message to the serial port so it does
- * not mix with the console's output there (devel's serial_console.c, from
- * 917a98c0c1). Darwin 25's console writes through its own ring buffer; until
- * that change is carried to it (KX1, stage 2.5) there is no lock to take.
+ * not mix with the console's output there (devel's 917a98c0c1). It waits for
+ * the end of the console's line, up to 10 ms, then starts a line of its own;
+ * the lock is held only while characters go out. FALSE: not taken in time,
+ * the message goes out anyway.
  */
 boolean_t
 console_serial_lock(void)
 {
-	return FALSE;
+	uint64_t deadline;
+
+	nanoseconds_to_absolutetime(10 * NSEC_PER_MSEC, &deadline);
+	deadline += mach_absolute_time();
+	for (;;) {
+		if (!console_serial_out_take(100 * NSEC_PER_MSEC)) {
+			return FALSE;
+		}
+		if (!console_serial_mid_line) {
+			return TRUE;
+		}
+		if (mach_absolute_time() >= deadline) {
+			serial_putc_options('\r', true);
+			serial_putc_options('\n', true);
+			console_serial_mid_line = false;
+			return TRUE;
+		}
+		hw_lock_unlock(&console_serial_out_lock);
+		delay(10);      /* let the console finish its line */
+	}
 }
 
 void
 console_serial_unlock(void)
 {
+	hw_lock_unlock(&console_serial_out_lock);
 }
