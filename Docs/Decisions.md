@@ -2,13 +2,16 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-02.
+wants to know why something is the way it is. Last reviewed: 2026-12-03.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-02 | Darwin 25's boot collection is a fileset (option B2): `plktool --fileset` wraps the prelinked kernel in an `MH_FILESET` header with one `LC_FILESET_ENTRY` per kext, linked in place and unslid, and the EFI loader passes it in `boot_args` revision 1; confirmed by the maintainer on 2026-12-03 | [ADR 0003](ADR/0003-Kernel-Upgrade.md#12-kx1-stage-2-checkpoints-4-to-7-2-dec-2026) |
+| 2026-12-01 | Until stage 3 moves the userland, Darwin 19's userland runs on the Darwin 25 kernel: it builds with Darwin 19's kernel headers and libsyscall, fetched pinned by `Kernel/xnu-userland/MANIFEST`, with DARWIN_VERSION 19.6.0; block 1 of stage 3 removes it; confirmed by the maintainer on 2026-12-03 | [ADR 0003](ADR/0003-Kernel-Upgrade.md#11-kx1-stage-2-checkpoints-1-to-3-30-nov--1-dec-2026) |
+| 2026-12-01 | The vendor compiler's type builtins are replaced by stand-ins in `alloc_util.h` (`0f23994826`), which give up typed allocation's isolation; stage 3's block 4 brings the isolation back or writes down what prevents it and what is lost; confirmed by the maintainer on 2026-12-03 | [ADR 0003](ADR/0003-Kernel-Upgrade.md#11-kx1-stage-2-checkpoints-1-to-3-30-nov--1-dec-2026) |
 | 2026-12-02 | A rewrite starts only from public and installed headers, the original's callers, public documentation and its behavior measured from outside; never from dumps of its declarations, its IR or assembly, `strings` on debug binaries or the preprocessed header it replaces. Internal names are the rewriter's own. A file rewritten otherwise is marked as having an incident and rewritten by another session before it enters a published branch | [Licensing.md](Licensing.md#how-a-file-goes) |
 | 2026-12-02 | The licensing lane touches on `devel` only what both kernels share (the tree's kexts, the userland, the frameworks); xnu's files are done once, on `darwin25`, after its gate M2; the lane waits while a checkpoint of the kernel move's stage 2 is open | [Licensing.md](Licensing.md#which-branch) |
 | 2026-12-02 | `Docs/Licensing.md` has no Spanish copy: only the five entry documents are translated | [CONTRIBUTING.md](CONTRIBUTING.md) |
