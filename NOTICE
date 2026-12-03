@@ -189,6 +189,8 @@ Other components
 - libffi 3.5.2 - MIT (BSD/lib/libffi/MANIFEST, LICENSE)
 - Arm optimized-routines pow, via musl 1.2.5 - MIT
   (Libraries/Libsystem/libsystem_m/arm/LICENSE)
+- xzone_malloc, derived from mimalloc, in libmalloc-812 (darwin25 branch) -
+  MIT (Libraries/Libsystem/libsystem_malloc/xzone_malloc/LICENSE)
 - libjpeg-turbo - IJG, BSD-3-Clause and zlib (BSD/lib/libjpeg/LICENSE.md)
 - libpng - libpng License v2 (BSD/lib/libpng/LICENSE)
 - LibTIFF - libtiff License (BSD/lib/libtiff/LICENSE.md)
