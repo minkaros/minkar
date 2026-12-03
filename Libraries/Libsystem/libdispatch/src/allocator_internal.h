@@ -72,7 +72,7 @@
 #define MAGAZINES_PER_HEAP (NUM_CPU)
 
 // Do you care about compaction or performance?
-#if TARGET_OS_IPHONE
+#if TARGET_OS_IPHONE || DISPATCH_TARGET_DK_EMBEDDED
 #define PACK_FIRST_PAGE_WITH_CONTINUATIONS 1
 #else
 #define PACK_FIRST_PAGE_WITH_CONTINUATIONS 0
@@ -88,7 +88,7 @@
 #define DISPATCH_ALLOCATOR_PAGE_MASK PAGE_MAX_MASK
 
 
-#if TARGET_OS_IPHONE
+#if TARGET_OS_IPHONE || DISPATCH_TARGET_DK_EMBEDDED
 #define PAGES_PER_MAGAZINE 64
 #else
 #define PAGES_PER_MAGAZINE 512
@@ -97,7 +97,7 @@
 // Use the largest type your platform is comfortable doing atomic ops with.
 // TODO: rdar://11477843
 typedef unsigned long bitmap_t;
-#if defined(__LP64__)
+#if DISPATCH_SIZEOF_PTR == 8
 #define BYTES_PER_BITMAP 8
 #else
 #define BYTES_PER_BITMAP 4
@@ -147,7 +147,7 @@ typedef unsigned long bitmap_t;
 
 #define PADDING_TO_CONTINUATION_SIZE(x) (ROUND_UP_TO_CONTINUATION_SIZE(x) - (x))
 
-#if defined(__LP64__)
+#if DISPATCH_SIZEOF_PTR == 8
 #define SIZEOF_HEADER 16
 #else
 #define SIZEOF_HEADER 8

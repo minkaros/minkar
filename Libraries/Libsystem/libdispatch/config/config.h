@@ -3,15 +3,15 @@
 
 /* Define to 1 if you have the declaration of `CLOCK_MONOTONIC', and to 0 if
    you don't. */
-#define HAVE_DECL_CLOCK_MONOTONIC 1
+#define HAVE_DECL_CLOCK_MONOTONIC 0
 
 /* Define to 1 if you have the declaration of `CLOCK_REALTIME', and to 0 if
    you don't. */
-#define CLOCK_REALTIME 1
+#define HAVE_DECL_CLOCK_REALTIME 0
 
 /* Define to 1 if you have the declaration of `CLOCK_UPTIME', and to 0 if you
    don't. */
-#define HAVE_DECL_CLOCK_UPTIME 1
+#define HAVE_DECL_CLOCK_UPTIME 0
 
 /* Define to 1 if you have the declaration of `HAVE_DECL_CLOCK_UPTIME_FAST',
     and to 0 if you don't. */
@@ -61,6 +61,10 @@
    you don't. */
 #define HAVE_DECL_VQ_VERYLOWDISK 1
 
+/* Define to 1 if you have the declaration of `VQ_SERVEREVENT', and to 0 if
+   you don't. */
+#define HAVE_DECL_VQ_SERVEREVENT 1
+
 /* Define to 1 if you have the declaration of `VQ_QUOTA', and to 0 if
  you don't. */
 #define HAVE_DECL_VQ_QUOTA 1
@@ -72,6 +76,18 @@
 /* Define to 1 if you have the declaration of `VQ_DESIRED_DISK', and to 0 if
  you don't. */
 #define HAVE_DECL_VQ_DESIRED_DISK 1
+
+/* Define to 1 if you have the declaration of `VQ_FREE_SPACE_CHANGE`, and to 0
+ * if you don't */
+#define HAVE_DECL_VQ_FREE_SPACE_CHANGE 1
+
+/* Define to 1 if you have the declaration of `VQ_PURGEABLE_SPACE_CHANGE`, and to 0
+ * if you don't */
+#define HAVE_DECL_VQ_PURGEABLE_SPACE_CHANGE 1
+
+/* Define to 1 if you have the declaration of `VQ_IDLE_PURGE_NOTIFY`, and to 0
+ * if you don't */
+#define HAVE_DECL_VQ_IDLE_PURGE_NOTIFY 1
 
 /* Define to 1 if you have the <dlfcn.h> header file. */
 #define HAVE_DLFCN_H 1
@@ -86,7 +102,7 @@
 #define HAVE_INTTYPES_H 1
 
 /* Define if Apple leaks program is present */
-#define HAVE_LEAKS 0
+#define HAVE_LEAKS 1
 
 /* Define to 1 if you have the <libkern/OSAtomic.h> header file. */
 #define HAVE_LIBKERN_OSATOMIC_H 1
@@ -121,14 +137,29 @@
 /* Define if you have the Objective-C runtime */
 #define HAVE_OBJC 1
 
+/* Define to 1 if you have the `posix_fadvise' function. */
+#define HAVE_POSIX_FADVISE 0
+
+/* Define to 1 if you have the `posix_spawnp' function. */
+#define HAVE_POSIX_SPAWNP 1
+
 /* Define to 1 if you have the `pthread_key_init_np' function. */
 #define HAVE_PTHREAD_KEY_INIT_NP 1
+
+/* Define to 1 if you have the `pthread_attr_setcpupercent_np' function. */
+#define HAVE_PTHREAD_ATTR_SETCPUPERCENT_NP 1
+
+/* Define to 1 if you have the `_pthread_workqueue_allow_send_signals' function. */
+#define HAVE__PTHREAD_WORKQUEUE_ALLOW_SEND_SIGNALS 1
 
 /* Define to 1 if you have the <pthread_machdep.h> header file. */
 #define HAVE_PTHREAD_MACHDEP_H 1
 
 /* Define to 1 if you have the `pthread_main_np' function. */
 #define HAVE_PTHREAD_MAIN_NP 1
+
+/* Define to 1 if you have the `pthread_yield_np' function. */
+#define HAVE_PTHREAD_YIELD_NP 1
 
 /* Define to 1 if you have the <pthread_np.h> header file. */
 /* #undef HAVE_PTHREAD_NP_H */
@@ -188,7 +219,7 @@
 #define PACKAGE "libdispatch"
 
 /* Define to the address where bug reports for this package should be sent. */
-#define PACKAGE_BUGREPORT "minkaros@outlook.com"
+#define PACKAGE_BUGREPORT "libdispatch@macosforge.org"
 
 /* Define to the full name of this package. */
 #define PACKAGE_NAME "libdispatch"
@@ -200,7 +231,7 @@
 #define PACKAGE_TARNAME "libdispatch"
 
 /* Define to the home page for this package. */
-#define PACKAGE_URL "https://github.com/minkaros/minkar.git"
+#define PACKAGE_URL "http://libdispatch.macosforge.org"
 
 /* Define to the version of this package. */
 #define PACKAGE_VERSION "1.3"
@@ -256,7 +287,6 @@
 /* #undef _POSIX_SOURCE */
 
 /* Define if using Darwin $NOCANCEL */
-/* #define __DARWIN_NON_CANCELABLE 1 */
+#define __DARWIN_NON_CANCELABLE 1
 
 #define HAVE_STRLCPY 1
-#define DISPATCH_USE_DTRACE 0

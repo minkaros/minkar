@@ -51,6 +51,9 @@ static inline void _dispatch_mach_msg_reply_received(dispatch_mach_t dm,
 static dispatch_mach_msg_t _dispatch_mach_msg_create_reply_disconnected(
 		dispatch_object_t dou, dispatch_mach_reply_refs_t dmr,
 		dispatch_mach_reason_t reason);
+static dispatch_mach_msg_t _dispatch_mach_msg_create_async_reply_disconnected(
+		mach_port_t reply_port, pthread_priority_t priority, void *ctxt,
+		voucher_t voucher, dispatch_mach_reason_t reason);
 static bool _dispatch_mach_reconnect_invoke(dispatch_mach_t dm,
 		dispatch_object_t dou);
 static inline mach_msg_header_t* _dispatch_mach_msg_get_msg(
@@ -71,6 +74,9 @@ static dispatch_continuation_t _dispatch_mach_msg_async_reply_wrap(
 static void _dispatch_mach_notification_kevent_unregister(dispatch_mach_t dm);
 static void _dispatch_mach_notification_kevent_register(dispatch_mach_t dm,
 		mach_port_t send);
+static inline mach_msg_option_t
+_dispatch_mach_send_msg_prepare(dispatch_mach_t dm,
+		dispatch_mach_msg_t dmsg, mach_msg_option_t options);
 
 // For tests only.
 DISPATCH_EXPORT void _dispatch_mach_hooks_install_default(void);
@@ -118,7 +124,16 @@ _dispatch_mach_create(const char *label, dispatch_queue_t q, void *context,
 	dispatch_mach_send_refs_t dmsr;
 	dispatch_mach_t dm;
 
-	dm = _dispatch_queue_alloc(mach, DQF_MUTABLE, 1,
+	dispatch_queue_flags_t dqf = DQF_MUTABLE;
+	if (label) {
+		const char *tmp = _dispatch_strdup_if_mutable(label);
+		if (tmp != label) {
+			dqf |= DQF_LABEL_NEEDS_FREE;
+			label = tmp;
+		}
+	}
+
+	dm = _dispatch_queue_alloc(mach, dqf, 1,
 			DISPATCH_QUEUE_INACTIVE | DISPATCH_QUEUE_ROLE_INNER)._dm;
 	dm->dq_label = label;
 	dm->dm_is_xpc = (bool)(dmcf & DMCF_IS_XPC);
@@ -143,6 +158,9 @@ _dispatch_mach_create(const char *label, dispatch_queue_t q, void *context,
 	if (unlikely(!q)) {
 		q = _dispatch_get_default_queue(true);
 	} else {
+		if (_dispatch_queue_is_cooperative(q)) {
+			DISPATCH_CLIENT_CRASH(q, "Cannot target object to cooperative root queue - not implemented");
+		}
 		_dispatch_retain(q);
 	}
 	dm->do_targetq = q;
@@ -178,15 +196,23 @@ void
 _dispatch_mach_dispose(dispatch_mach_t dm, bool *allow_free)
 {
 	_dispatch_object_debug(dm, "%s", __func__);
-	_dispatch_unote_dispose(dm->dm_recv_refs);
-	dm->dm_recv_refs = NULL;
-	_dispatch_unote_dispose(dm->dm_send_refs);
-	dm->dm_send_refs = NULL;
-	if (dm->dm_xpc_term_refs) {
-		_dispatch_unote_dispose(dm->dm_xpc_term_refs);
-		dm->dm_xpc_term_refs = NULL;
+	if (dm->dm_recv_refs->dmrr_handler_is_block) {
+		Block_release(dm->dm_recv_refs->dmrr_handler_ctxt);
+		dm->dm_recv_refs->dmrr_handler_ctxt = NULL;
 	}
 	_dispatch_lane_class_dispose(dm, allow_free);
+}
+
+void _dispatch_mach_dealloc(dispatch_object_t dou)
+{
+	_dispatch_unote_dealloc(dou._dm->dm_recv_refs);
+	_dispatch_unote_dealloc(dou._dm->dm_send_refs);
+
+	if (dou._dm->dm_xpc_term_refs) {
+		_dispatch_unote_dealloc(dou._dm->dm_xpc_term_refs);
+	}
+
+	_dispatch_object_dealloc(dou);
 }
 
 void
@@ -197,11 +223,17 @@ dispatch_mach_request_no_senders(dispatch_mach_t dm)
 }
 
 void
+dispatch_mach_notify_no_senders(dispatch_mach_t dm, bool made_sendrights)
+{
+	dm->dm_arm_no_senders = true;
+	dm->dm_made_sendrights = made_sendrights;
+	_dispatch_queue_setter_assert_inactive(dm);
+}
+
+void
 dispatch_mach_set_flags(dispatch_mach_t dm, dispatch_mach_flags_t flags)
 {
 	dm->dm_strict_reply = !!(flags & DMF_USE_STRICT_REPLY);
-	dm->dm_arm_no_senders = !!(flags & DMF_REQUEST_NO_SENDERS);
-
 	_dispatch_queue_setter_assert_inactive(dm);
 }
 
@@ -213,8 +245,28 @@ _dispatch_mach_arm_no_senders(dispatch_mach_t dm, bool allow_previous)
 	kern_return_t kr;
 
 	if (MACH_PORT_VALID(recvp)) {
+		// <rdar://problem/57574240&57889260>
+		//
+		// Establishing a peer-connection can be done in two ways:
+		// 1) the client makes a receive right with an inserted send right,
+		//    and ships the receive right across in a checkin message,
+		//
+		// 2) the server makes a receive right and "make-send" a send right
+		//    in the checkin reply.
+		//
+		// While for the case (1) which is the typical XPC case, at the time
+		// dispatch_mach_connect() is called the send right for the peer
+		// connection is made, for case (2) it will only be made later.
+		//
+		// We use dm->dm_made_sendrights to determine which case we're in. If
+		// (1), sync = 0 since the send right could have gone away and we want
+		// no-senders to fire immediately. If (2), sync = 1, we want to fire
+		// no-senders only after creating at least one send right.
+
+		mach_port_mscount_t sync = dm->dm_made_sendrights ? 0 : 1;
+
 		kr = mach_port_request_notification(mach_task_self(), recvp,
-				MACH_NOTIFY_NO_SENDERS, 0, recvp,
+				MACH_NOTIFY_NO_SENDERS, sync, recvp,
 				MACH_MSG_TYPE_MAKE_SEND_ONCE, &previous);
 		DISPATCH_VERIFY_MIG(kr);
 		dispatch_assume_zero(kr);
@@ -253,7 +305,7 @@ dispatch_mach_connect(dispatch_mach_t dm, mach_port_t receive,
 		_dispatch_mach_arm_no_senders(dm, false);
 	}
 
-	uint32_t disconnect_cnt = os_atomic_and_orig2o(dmsr, dmsr_disconnect_cnt,
+	uint32_t disconnect_cnt = os_atomic_and_orig(&dmsr->dmsr_disconnect_cnt,
 			~DISPATCH_MACH_NEVER_CONNECTED, relaxed);
 	if (unlikely(!(disconnect_cnt & DISPATCH_MACH_NEVER_CONNECTED))) {
 		DISPATCH_CLIENT_CRASH(disconnect_cnt, "Channel already connected");
@@ -296,11 +348,13 @@ _dispatch_mach_reply_list_tryremove(dispatch_mach_send_refs_t dmsr,
 #define DMRU_DELETE_ACK     DUU_DELETE_ACK
 #define DMRU_PROBE          DUU_PROBE
 #define DMRU_MUST_SUCCEED   DUU_MUST_SUCCEED
-#define DMRU_DUU_MASK       0x0f
-#define DMRU_DISCONNECTED   0x10
-#define DMRU_REMOVE         0x20
-#define DMRU_ASYNC_MERGE    0x40
-#define DMRU_CANCEL         0x80
+#define DMRU_PASS_OWNERSHIP DUU_PASS_OWNERSHIP
+#define DMRU_NO_DEFER       DUU_NO_DEFER
+#define DMRU_DUU_MASK       0x1f
+#define DMRU_DISCONNECTED   0x20
+#define DMRU_REMOVE         0x40
+#define DMRU_ASYNC_MERGE    0x80
+#define DMRU_CANCEL         0x100
 
 DISPATCH_NOINLINE
 static void
@@ -313,9 +367,21 @@ _dispatch_mach_reply_unregister(dispatch_mach_t dm,
 	// - sync waiters have a dmr of type DISPATCH_MACH_TYPE_WAITER,
 	//   stack-allocated in _dispatch_mach_send_and_wait_for_reply().
 	bool sync_waiter = (dux_type(dmr) == DISPATCH_MACH_TYPE_WAITER);
+	if (!sync_waiter) {
+		// If we defer the EV_DELETE of a mach reply knote, the unote needs its
+		// lifetime extended until the wlh thread parks to deliver events to
+		// the kernel. This is only possible for async waiters, since we can't
+		// free() the stack allocated sync unote.
+		options |= DMRU_PASS_OWNERSHIP;
+		// Reply port owned is used to indicate that the reply ref is using the
+		// waiting thread's special reply port - should only be possible for
+		// sync waiters
+		dispatch_assert(!dmr->dmr_reply_port_owned);
+	}
 	dispatch_mach_send_refs_t dmsr = dm->dm_send_refs;
 	bool disconnected = (options & DMRU_DISCONNECTED);
 	bool wakeup = false;
+	bool was_registered = _dispatch_unote_registered(dmr);
 
 	_dispatch_debug("machport[0x%08x]: unregistering for%s reply%s, ctxt %p",
 			(mach_port_t)dmr->du_ident, sync_waiter ? " sync" : "",
@@ -331,7 +397,25 @@ _dispatch_mach_reply_unregister(dispatch_mach_t dm,
 		_dispatch_unfair_lock_unlock(&dmsr->dmsr_replies_lock);
 	}
 
-	if (_dispatch_unote_registered(dmr) &&
+	// If we successfully unregister an async reply unote, that unote will be
+	// immediately freed. We need some information from the unote to construct
+	// the message we pass XPC to tell it about cancellation. We could
+	// pre-build the whole message, but the message takes ownership of the
+	// voucher away from the unote, which we don't want to do in case
+	// unregistration fails. So we cache the properties that we need from the
+	// unote, and use them to construct the message after unregistration.
+	mach_port_t dmr_reply_port = MACH_PORT_NULL;
+	pthread_priority_t dmr_priority = 0;
+	void *dmr_ctxt = NULL;
+	voucher_t dmr_voucher = NULL;
+	if (!sync_waiter && was_registered) {
+		dmr_reply_port = (mach_port_t)dmr->du_ident;
+		dmr_priority = dmr->dmr_priority;
+		dmr_ctxt = dmr->dmr_ctxt;
+		dmr_voucher = dmr->dmr_voucher;
+	}
+
+	if (was_registered &&
 			!_dispatch_unote_unregister(dmr, options & DMRU_DUU_MASK)) {
 		dispatch_assert(!sync_waiter); // sync waiters never use kevent
 		if (options & DMRU_CANCEL) {
@@ -342,23 +426,45 @@ _dispatch_mach_reply_unregister(dispatch_mach_t dm,
 		return;
 	}
 
-	dispatch_mach_msg_t dmsgr = NULL;
+	// rdar://158789661: It's possible that another thread was concurrently
+	// delivering this reply to its reply queue while we, on the channel queue,
+	// were trying to unregister it due to disconnection. In that case, we
+	// don't know that dmr->dmr_ctxt is still valid since libxpc can free it at
+	// any point on the reply queue (which is not serialized with the reply
+	// delivering thread if the reply is handled on the main queue). However,
+	// if we make it here then we know that the reply isn't being delivered
+	// because unote_unregister succeeded - if the reply were in flight the
+	// knote would have been disabled, and disabled EV_DISPATCH2 knotes return
+	// an error when other threads attempt to delete them without EV_ENABLE.
 	dispatch_queue_t drq = NULL;
-	if (disconnected) {
-		if (dm->dm_is_xpc && dmr->dmr_ctxt) {
-			drq = _dispatch_mach_msg_context_async_reply_queue(dm, dmr->dmr_ctxt);
-		}
-		dmsgr = _dispatch_mach_msg_create_reply_disconnected(NULL, dmr,
-				drq ? DISPATCH_MACH_ASYNC_WAITER_DISCONNECTED
-				: DISPATCH_MACH_DISCONNECTED);
-		// _dispatch_mach_msg_create_reply_disconnected() consumes the voucher
-		dispatch_assert(dmr->dmr_voucher == NULL);
-	} else if (dmr->dmr_voucher) {
-		_voucher_release(dmr->dmr_voucher);
-		dmr->dmr_voucher = NULL;
+	if (disconnected && dm->dm_is_xpc && dmr_ctxt) {
+		drq = _dispatch_mach_msg_context_async_reply_queue(dm, dmr_ctxt);
 	}
-	if (!sync_waiter) {
-		_dispatch_unote_dispose(dmr);
+
+	dispatch_mach_msg_t dmsgr = NULL;
+	if (sync_waiter || !was_registered) {
+		// On this path, we can still access dmr because we didn't pass
+		// ownership of it to kevent.
+		if (disconnected) {
+			dmsgr = _dispatch_mach_msg_create_reply_disconnected(NULL, dmr,
+					drq ? DISPATCH_MACH_ASYNC_WAITER_DISCONNECTED
+					: DISPATCH_MACH_DISCONNECTED);
+			// _dispatch_mach_msg_create_reply_disconnected() consumes the voucher
+			dispatch_assert(dmr->dmr_voucher == NULL);
+		} else if (dmr->dmr_voucher) {
+			_voucher_release(dmr->dmr_voucher);
+			dmr->dmr_voucher = NULL;
+		}
+	} else {
+		if (disconnected) {
+			dmsgr = _dispatch_mach_msg_create_async_reply_disconnected(
+					dmr_reply_port, dmr_priority, dmr_ctxt, dmr_voucher,
+					drq ? DISPATCH_MACH_ASYNC_WAITER_DISCONNECTED :
+					DISPATCH_MACH_DISCONNECTED);
+		} else if (dmr_voucher) {
+			_voucher_release(dmr_voucher);
+			dmr_voucher = NULL;
+		}
 	}
 
 	if (dmsgr) {
@@ -472,30 +578,13 @@ _dispatch_mach_reply_kevent_register(dispatch_mach_t dm, mach_port_t reply_port,
 #pragma mark -
 #pragma mark dispatch_mach_msg
 
-DISPATCH_ALWAYS_INLINE DISPATCH_CONST
-static inline bool
-_dispatch_use_mach_special_reply_port(void)
-{
-#if DISPATCH_USE_MACH_SEND_SYNC_OVERRIDE
-	return true;
-#else
-#define thread_get_special_reply_port() ({__builtin_trap(); MACH_PORT_NULL;})
-	return false;
-#endif
-}
-
 static void
 _dispatch_destruct_reply_port(mach_port_t reply_port,
 		enum thread_destruct_special_reply_port_rights rights)
 {
 	kern_return_t kr = KERN_SUCCESS;
 
-	if (_dispatch_use_mach_special_reply_port()) {
-		kr = thread_destruct_special_reply_port(reply_port, rights);
-	} else if (rights == THREAD_SPECIAL_REPLY_PORT_ALL ||
-			rights == THREAD_SPECIAL_REPLY_PORT_RECEIVE_ONLY) {
-		kr = mach_port_destruct(mach_task_self(), reply_port, 0, 0);
-	}
+	kr = thread_destruct_special_reply_port(reply_port, rights);
 	DISPATCH_VERIFY_MIG(kr);
 	dispatch_assume_zero(kr);
 }
@@ -504,25 +593,16 @@ static mach_port_t
 _dispatch_get_thread_reply_port(void)
 {
 	mach_port_t reply_port, mrp;
-	if (_dispatch_use_mach_special_reply_port()) {
-		mrp = _dispatch_get_thread_special_reply_port();
-	} else {
-		mrp = _dispatch_get_thread_mig_reply_port();
-	}
+	mrp = _dispatch_get_thread_special_reply_port();
 	if (mrp) {
 		reply_port = mrp;
 		_dispatch_debug("machport[0x%08x]: borrowed thread sync reply port",
 				reply_port);
 	} else {
-		if (_dispatch_use_mach_special_reply_port()) {
-			reply_port = thread_get_special_reply_port();
-			_dispatch_set_thread_special_reply_port(reply_port);
-		} else {
-			reply_port = mach_reply_port();
-			_dispatch_set_thread_mig_reply_port(reply_port);
-		}
+		reply_port = thread_get_special_reply_port();
+		_dispatch_set_thread_special_reply_port(reply_port);
 		if (unlikely(!MACH_PORT_VALID(reply_port))) {
-			DISPATCH_CLIENT_CRASH(_dispatch_use_mach_special_reply_port(),
+			DISPATCH_CLIENT_CRASH(0,
 				"Unable to allocate reply port, possible port leak");
 		}
 		_dispatch_debug("machport[0x%08x]: allocated thread sync reply port",
@@ -535,12 +615,7 @@ _dispatch_get_thread_reply_port(void)
 static void
 _dispatch_clear_thread_reply_port(mach_port_t reply_port)
 {
-	mach_port_t mrp;
-	if (_dispatch_use_mach_special_reply_port()) {
-		mrp = _dispatch_get_thread_special_reply_port();
-	} else {
-		mrp = _dispatch_get_thread_mig_reply_port();
-	}
+	mach_port_t mrp = _dispatch_get_thread_special_reply_port();
 	if (reply_port != mrp) {
 		if (mrp) {
 			_dispatch_debug("machport[0x%08x]: did not clear thread sync reply "
@@ -548,11 +623,7 @@ _dispatch_clear_thread_reply_port(mach_port_t reply_port)
 		}
 		return;
 	}
-	if (_dispatch_use_mach_special_reply_port()) {
-		_dispatch_set_thread_special_reply_port(MACH_PORT_NULL);
-	} else {
-		_dispatch_set_thread_mig_reply_port(MACH_PORT_NULL);
-	}
+	_dispatch_set_thread_special_reply_port(MACH_PORT_NULL);
 	_dispatch_debug_machport(reply_port);
 	_dispatch_debug("machport[0x%08x]: cleared thread sync reply port",
 			reply_port);
@@ -562,23 +633,14 @@ static void
 _dispatch_set_thread_reply_port(mach_port_t reply_port)
 {
 	_dispatch_debug_machport(reply_port);
-	mach_port_t mrp;
-	if (_dispatch_use_mach_special_reply_port()) {
-		mrp = _dispatch_get_thread_special_reply_port();
-	} else {
-		mrp = _dispatch_get_thread_mig_reply_port();
-	}
+	mach_port_t mrp = _dispatch_get_thread_special_reply_port();
 	if (mrp) {
 		_dispatch_destruct_reply_port(reply_port,
 				THREAD_SPECIAL_REPLY_PORT_ALL);
 		_dispatch_debug("machport[0x%08x]: deallocated sync reply port "
 				"(found 0x%08x)", reply_port, mrp);
 	} else {
-		if (_dispatch_use_mach_special_reply_port()) {
-			_dispatch_set_thread_special_reply_port(reply_port);
-		} else {
-			_dispatch_set_thread_mig_reply_port(reply_port);
-		}
+		_dispatch_set_thread_special_reply_port(reply_port);
 		_dispatch_debug("machport[0x%08x]: restored thread sync reply port",
 				reply_port);
 	}
@@ -626,7 +688,8 @@ _dispatch_mach_msg_get_reason(dispatch_mach_msg_t dmsg, mach_error_t *err_ptr)
 
 static inline dispatch_mach_msg_t
 _dispatch_mach_msg_create_recv(mach_msg_header_t *hdr, mach_msg_size_t siz,
-		dispatch_mach_reply_refs_t dmr, uint32_t flags, pthread_priority_t pp)
+	mach_msg_aux_header_t *aux_hdr, dispatch_mach_reply_refs_t dmr,
+	uint32_t flags, pthread_priority_t pp)
 {
 	dispatch_mach_msg_destructor_t destructor;
 	dispatch_mach_msg_t dmsg;
@@ -638,7 +701,7 @@ _dispatch_mach_msg_create_recv(mach_msg_header_t *hdr, mach_msg_size_t siz,
 		voucher = dmr->dmr_voucher;
 		dmr->dmr_voucher = NULL; // transfer reference
 	} else {
-		voucher = voucher_create_with_mach_msg(hdr);
+		voucher = _voucher_create_with_mach_msgv(hdr, aux_hdr);
 		pp = _dispatch_priority_compute_propagated(pp, 0);
 	}
 
@@ -673,7 +736,7 @@ _dispatch_mach_no_senders_invoke(dispatch_mach_t dm)
 
 void
 _dispatch_mach_merge_msg(dispatch_unote_t du, uint32_t flags,
-		mach_msg_header_t *hdr, mach_msg_size_t siz,
+		mach_msg_header_t *hdr, mach_msg_size_t siz, mach_msg_aux_header_t *aux_hdr,
 		pthread_priority_t msg_pp, pthread_priority_t ovr_pp)
 
 {
@@ -717,7 +780,7 @@ _dispatch_mach_merge_msg(dispatch_unote_t du, uint32_t flags,
 		// out to keep the promise that DISPATCH_MACH_DISCONNECTED is the last
 		// event sent.
 		dispatch_mach_msg_t dmsg;
-		dmsg = _dispatch_mach_msg_create_recv(hdr, siz, NULL, flags, msg_pp);
+		dmsg = _dispatch_mach_msg_create_recv(hdr, siz, aux_hdr, NULL, flags, msg_pp);
 		_dispatch_mach_handle_or_push_received_msg(dm, dmsg, ovr_pp);
 	}
 
@@ -735,7 +798,7 @@ _dispatch_mach_merge_msg(dispatch_unote_t du, uint32_t flags,
 
 void
 _dispatch_mach_reply_merge_msg(dispatch_unote_t du, uint32_t flags,
-		mach_msg_header_t *hdr, mach_msg_size_t siz,
+		mach_msg_header_t *hdr, mach_msg_size_t siz, mach_msg_aux_header_t *aux_hdr,
 		pthread_priority_t msg_pp, pthread_priority_t ovr_pp)
 {
 	dispatch_mach_reply_refs_t dmr = du._dmr;
@@ -748,7 +811,7 @@ _dispatch_mach_reply_merge_msg(dispatch_unote_t du, uint32_t flags,
 			hdr->msgh_local_port, hdr->msgh_id, hdr->msgh_remote_port);
 
 	if (!canceled) {
-		dmsg = _dispatch_mach_msg_create_recv(hdr, siz, dmr, flags, msg_pp);
+		dmsg = _dispatch_mach_msg_create_recv(hdr, siz, aux_hdr, dmr, flags, msg_pp);
 	}
 
 	if (dmsg) {
@@ -968,6 +1031,26 @@ _dispatch_mach_msg_disconnected(dispatch_mach_t dm, mach_port_t local_port,
 }
 
 static inline dispatch_mach_msg_t
+_dispatch_mach_msg_create_async_reply_disconnected(mach_port_t reply_port,
+		pthread_priority_t priority, void *ctxt, voucher_t voucher,
+		dispatch_mach_reason_t reason)
+{
+	dispatch_mach_msg_t dmsgr;
+
+	mach_msg_header_t *hdr;
+	dmsgr = dispatch_mach_msg_create(NULL, sizeof(mach_msg_header_t),
+			DISPATCH_MACH_MSG_DESTRUCTOR_DEFAULT, &hdr);
+	hdr->msgh_local_port = reply_port;
+	dmsgr->dmsg_priority = priority;
+	dmsgr->do_ctxt = ctxt;
+	dmsgr->dmsg_voucher = voucher;
+	_dispatch_mach_msg_set_reason(dmsgr, 0, reason);
+	_dispatch_debug("machport[0x%08x]: reply disconnected, ctxt %p",
+			hdr->msgh_local_port, dmsgr->do_ctxt);
+	return dmsgr;
+}
+
+static inline dispatch_mach_msg_t
 _dispatch_mach_msg_create_reply_disconnected(dispatch_object_t dou,
 		dispatch_mach_reply_refs_t dmr, dispatch_mach_reason_t reason)
 {
@@ -1050,6 +1133,24 @@ _dispatch_mach_msg_not_sent(dispatch_mach_t dm, dispatch_object_t dou,
 	}
 }
 
+DISPATCH_ALWAYS_INLINE
+static inline mach_msg_priority_t
+_dispatch_mach_send_priority(dispatch_mach_msg_t dmsg,
+		dispatch_qos_t qos_ovr, mach_msg_option_t *opts)
+{
+	qos_ovr = _dispatch_qos_propagate(qos_ovr);
+	if (qos_ovr) {
+		mach_msg_qos_t qos;
+		int relpri;
+
+		qos = (mach_msg_qos_t)_dispatch_qos_from_pp(dmsg->dmsg_priority);
+		relpri = _pthread_priority_relpri(dmsg->dmsg_priority);
+		*opts |= MACH_SEND_OVERRIDE;
+		return mach_msg_priority_encode((mach_msg_qos_t)qos_ovr, qos, relpri);
+	}
+	return MACH_MSG_PRIORITY_UNSPECIFIED;
+}
+
 DISPATCH_NOINLINE
 static uint32_t
 _dispatch_mach_msg_send(dispatch_mach_t dm, dispatch_object_t dou,
@@ -1060,13 +1161,17 @@ _dispatch_mach_msg_send(dispatch_mach_t dm, dispatch_object_t dou,
 	dispatch_mach_msg_t dmsg = dou._dmsg, dmsgr = NULL;
 	voucher_t voucher = dmsg->dmsg_voucher;
 	dispatch_queue_t drq = NULL;
-	mach_voucher_t ipc_kvoucher = MACH_VOUCHER_NULL;
 	uint32_t send_status = 0;
-	bool clear_voucher = false, kvoucher_move_send = false;
+	bool clear_voucher = false;
 	mach_msg_header_t *msg = _dispatch_mach_msg_get_msg(dmsg);
 	bool is_reply = (MACH_MSGH_BITS_REMOTE(msg->msgh_bits) ==
 			MACH_MSG_TYPE_MOVE_SEND_ONCE);
 	mach_port_t reply_port = dmsg->dmsg_reply;
+#if DISPATCH_SEND_ACTIVITY_IN_MSGV
+	mach_msg_vector_t send_vecs[2] = {};
+	_voucher_mach_udata_aux_s aux = {};
+	mach_msg_size_t udata_sz = 0;
+#endif
 	if (!is_reply) {
 		dm->dm_needs_mgr = 0;
 		if (unlikely(dsrr->dmsr_checkin && dmsg != dsrr->dmsr_checkin)) {
@@ -1077,8 +1182,19 @@ _dispatch_mach_msg_send(dispatch_mach_t dm, dispatch_object_t dou,
 				dm->dm_needs_mgr = true;
 				goto out;
 			}
+			// Tag the checkin message with a voucher and priority and necessary
+			// options
+			(void) _dispatch_mach_send_msg_prepare(dm, dsrr->dmsr_checkin, 0);
 			if (unlikely(!_dispatch_mach_msg_send(dm,
 					dsrr->dmsr_checkin, NULL, qos, DM_SEND_INVOKE_NONE))) {
+
+				// We failed to send the checkin message, clear the voucher on
+				// it and let the retry tag it with the voucher later.
+				voucher_t v = dsrr->dmsr_checkin->dmsg_voucher;
+				if (v) {
+					_voucher_release(v);
+					dsrr->dmsr_checkin->dmsg_voucher = NULL;
+				}
 				goto out;
 			}
 			if (dm->dm_arm_no_senders) {
@@ -1108,24 +1224,27 @@ _dispatch_mach_msg_send(dispatch_mach_t dm, dispatch_object_t dou,
 				opts |= MACH_SEND_NOTIFY;
 			}
 			opts |= MACH_SEND_TIMEOUT;
-			if (dmsg->dmsg_priority != _voucher_get_priority(voucher)) {
-				ipc_kvoucher = _voucher_create_mach_voucher_with_priority(
-						voucher, dmsg->dmsg_priority);
+#if DISPATCH_SEND_ACTIVITY_IN_MSGV
+			if (voucher && voucher->v_activity) {
+				udata_sz = offsetof(_voucher_mach_udata_s, _vmu_after_activity);
+
+				aux.udata = (_voucher_mach_udata_s){
+					.vmu_magic           = VOUCHER_MAGIC_V3,
+					/* .vmu_priority is unused */
+					.vmu_activity        = voucher->v_activity,
+					.vmu_activity_pid    = voucher->v_activity_creator,
+					.vmu_parent_activity = voucher->v_parent_activity,
+				};
 			}
+			if (udata_sz) {
+				aux.header.msgdh_size = sizeof(mach_msg_aux_header_t) + udata_sz;
+			}
+#endif
 			_dispatch_voucher_debug("mach-msg[%p] msg_set", voucher, dmsg);
-			if (ipc_kvoucher) {
-				kvoucher_move_send = true;
-				clear_voucher = _voucher_mach_msg_set_mach_voucher(msg,
-						ipc_kvoucher, kvoucher_move_send);
-			} else {
-				clear_voucher = _voucher_mach_msg_set(msg, voucher);
-			}
-			if (qos) {
-				opts |= MACH_SEND_OVERRIDE;
-				msg_priority = (mach_msg_priority_t)
-						_dispatch_priority_compute_propagated(
-						_dispatch_qos_to_pp(qos), 0);
-			}
+			// _voucher_get_mach_voucher() skips mach voucher creation if
+			// activity_in_msgv is true.
+			clear_voucher = _voucher_mach_msg_set(msg, voucher);
+			msg_priority = _dispatch_mach_send_priority(dmsg, qos, &opts);
 			if (reply_port && dm->dm_strict_reply) {
 				opts |= MACH_MSG_STRICT_REPLY;
 			}
@@ -1134,15 +1253,33 @@ _dispatch_mach_msg_send(dispatch_mach_t dm, dispatch_object_t dou,
 		if (reply_port) _dispatch_debug_machport(reply_port);
 		if (msg_opts & DISPATCH_MACH_WAIT_FOR_REPLY) {
 			if (dwr->dwr_refs.dmr_reply_port_owned) {
-				if (_dispatch_use_mach_special_reply_port()) {
-					opts |= MACH_SEND_SYNC_OVERRIDE;
-				}
+				opts |= MACH_SEND_SYNC_OVERRIDE;
 				_dispatch_clear_thread_reply_port(reply_port);
 			}
 			_dispatch_mach_reply_waiter_register(dm, dwr, reply_port, dmsg);
 		}
+
+#if DISPATCH_SEND_ACTIVITY_IN_MSGV
+		send_vecs[MACH_MSGV_IDX_MSG] = (mach_msg_vector_t){
+			.msgv_data = (mach_vm_address_t)msg,
+			.msgv_rcv_addr = 0,
+			.msgv_send_size = msg->msgh_size,
+			.msgv_rcv_size = 0,
+		};
+		send_vecs[MACH_MSGV_IDX_AUX] = (mach_msg_vector_t){
+			.msgv_data = (mach_vm_address_t)&aux,
+			.msgv_rcv_addr = 0,
+			.msgv_send_size = udata_sz ? aux.header.msgdh_size : 0,
+			.msgv_rcv_size = 0,
+		};
+
+		kr = mach_msg2(send_vecs, (mach_msg_option64_t)opts |
+			MACH64_MSG_VECTOR | MACH64_SEND_USER_CALL,
+			*msg, 2, 0, MACH_PORT_NULL, 0, msg_priority);
+#else
 		kr = mach_msg(msg, opts, msg->msgh_size, 0, MACH_PORT_NULL, 0,
 				msg_priority);
+#endif
 		_dispatch_debug("machport[0x%08x]: sent msg id 0x%x, ctxt %p, "
 				"opts 0x%x, msg_opts 0x%x, kvoucher 0x%08x, reply on 0x%08x: "
 				"%s - 0x%x", msg->msgh_remote_port, msg->msgh_id, dmsg->do_ctxt,
@@ -1158,30 +1295,35 @@ _dispatch_mach_msg_send(dispatch_mach_t dm, dispatch_object_t dou,
 				DISPATCH_CLIENT_CRASH(kr, "Voucher port corruption");
 			}
 			mach_voucher_t kv;
-			kv = _voucher_mach_msg_clear(msg, kvoucher_move_send);
-			if (kvoucher_move_send) ipc_kvoucher = kv;
+			kv = _voucher_mach_msg_clear(msg, false);
 		}
 	}
 	if (kr == MACH_SEND_TIMED_OUT && (opts & MACH_SEND_TIMEOUT)) {
+		if (msg->msgh_remote_port == MACH_PORT_DEAD) {
+			// It's possible that the remote port may have died after the
+			// attempt to enqueue the message timed out.  In this case, the
+			// pseudo-receive will copy-out MOVE_SEND over the disposition and
+			// MACH_PORT_DEAD for the remote port name, without giving us a
+			// deadname ref for the send right name.
+			//
+			// When we next attempt to resend this message, we'll overwrite the
+			// remote port back to the channel send right.  It is therefore
+			// crucial that we reset the disposition to COPY_SEND, since the ref
+			// the MOVE_SEND was referring to never actually arrived.
+			//
+			// rdar://77994175
+
+			msg->msgh_bits &= ~((mach_msg_bits_t)MACH_MSGH_BITS_REMOTE_MASK);
+			msg->msgh_bits |= MACH_MSG_TYPE_COPY_SEND;
+		}
+
 		if (opts & MACH_SEND_NOTIFY) {
 			_dispatch_mach_notification_set_armed(dsrr);
 		} else {
 			// send kevent must be installed on the manager queue
 			dm->dm_needs_mgr = true;
 		}
-		if (ipc_kvoucher) {
-			_dispatch_kvoucher_debug("reuse on re-send", ipc_kvoucher);
-			voucher_t ipc_voucher;
-			ipc_voucher = _voucher_create_with_priority_and_mach_voucher(
-					voucher, dmsg->dmsg_priority, ipc_kvoucher);
-			_dispatch_voucher_debug("mach-msg[%p] replace voucher[%p]",
-					ipc_voucher, dmsg, voucher);
-			if (dmsg->dmsg_voucher) _voucher_release(dmsg->dmsg_voucher);
-			dmsg->dmsg_voucher = ipc_voucher;
-		}
 		goto out;
-	} else if (ipc_kvoucher && (kr || !kvoucher_move_send)) {
-		_voucher_dealloc_mach_voucher(ipc_kvoucher);
 	}
 	dispatch_mach_recv_refs_t dmrr = dm->dm_recv_refs;
 	if (!(msg_opts & DISPATCH_MACH_WAIT_FOR_REPLY) && !kr && reply_port &&
@@ -1341,7 +1483,7 @@ again:
 		} while ((dc = next_dc));
 	}
 
-	os_atomic_rmw_loop2o(dmsr, dmsr_state, old_state, new_state, release, {
+	os_atomic_rmw_loop(&dmsr->dmsr_state, old_state, new_state, release, {
 		if (old_state & DISPATCH_MACH_STATE_DIRTY) {
 			new_state = old_state;
 			new_state &= ~DISPATCH_MACH_STATE_DIRTY;
@@ -1360,7 +1502,7 @@ partial_drain:
 
 	if (_dispatch_object_has_type(dc,
 			DISPATCH_CONTINUATION_TYPE(MACH_SEND_BARRIER))) {
-		os_atomic_rmw_loop2o(dmsr, dmsr_state, old_state, new_state, release, {
+		os_atomic_rmw_loop(&dmsr->dmsr_state, old_state, new_state, release, {
 			new_state = old_state;
 			new_state |= DISPATCH_MACH_STATE_DIRTY;
 			new_state |= DISPATCH_MACH_STATE_PENDING_BARRIER;
@@ -1368,7 +1510,7 @@ partial_drain:
 			new_state &= ~DISPATCH_MACH_STATE_RECEIVED_OVERRIDE;
 		});
 	} else {
-		os_atomic_rmw_loop2o(dmsr, dmsr_state, old_state, new_state, release, {
+		os_atomic_rmw_loop(&dmsr->dmsr_state, old_state, new_state, release, {
 			new_state = old_state;
 			if (old_state & (DISPATCH_MACH_STATE_DIRTY |
 					DISPATCH_MACH_STATE_RECEIVED_OVERRIDE)) {
@@ -1391,7 +1533,7 @@ out:
 	qos = _dmsr_state_max_qos(new_state);
 	if (unlikely(new_state & DISPATCH_MACH_STATE_UNLOCK_MASK)) {
 		os_atomic_thread_fence(dependency);
-		dmsr = os_atomic_force_dependency_on(dmsr, new_state);
+		dmsr = os_atomic_inject_dependency(dmsr, new_state);
 		goto again;
 	}
 
@@ -1445,7 +1587,7 @@ _dispatch_mach_send_invoke(dispatch_mach_t dm, dispatch_invoke_flags_t flags,
 
 	dispatch_qos_t oq_floor = _dispatch_get_basepri_override_qos_floor();
 retry:
-	os_atomic_rmw_loop2o(dmsr, dmsr_state, old_state, new_state, acquire, {
+	os_atomic_rmw_loop(&dmsr->dmsr_state, old_state, new_state, acquire, {
 		new_state = old_state;
 		if (unlikely((old_state & canlock_mask) != canlock_state)) {
 			if (!(send_flags & DM_SEND_INVOKE_MAKE_DIRTY)) {
@@ -1516,8 +1658,12 @@ _dispatch_mach_send_push(dispatch_mach_t dm, dispatch_object_t dou,
 	uint64_t old_state, new_state, state_flags = 0;
 	struct dispatch_object_s *prev;
 	dispatch_wakeup_flags_t wflags = 0;
-	bool is_send_barrier = (dou._dc->do_vtable == DC_VTABLE(MACH_SEND_BARRIER));
+	bool is_send_barrier = false;
 	dispatch_tid owner;
+
+	if (_dispatch_object_has_vtable(dou._dc)) {
+		is_send_barrier = (dou._dc->do_vtable == DC_VTABLE(MACH_SEND_BARRIER));
+	}
 
 	// <rdar://problem/25896179&26266265> the send queue needs to retain
 	// the mach channel if not empty, for the whole duration of this call
@@ -1535,7 +1681,7 @@ _dispatch_mach_send_push(dispatch_mach_t dm, dispatch_object_t dou,
 			state_flags |= DISPATCH_MACH_STATE_PENDING_BARRIER;
 		}
 
-		os_atomic_rmw_loop2o(dmsr, dmsr_state, old_state, new_state, release, {
+		os_atomic_rmw_loop(&dmsr->dmsr_state, old_state, new_state, release, {
 			new_state = _dmsr_state_merge_override(old_state, qos);
 			new_state |= state_flags;
 		});
@@ -1546,7 +1692,7 @@ _dispatch_mach_send_push(dispatch_mach_t dm, dispatch_object_t dou,
 			_dispatch_release_2_no_dispose(dm);
 		}
 	} else {
-		os_atomic_rmw_loop2o(dmsr, dmsr_state, old_state, new_state, relaxed, {
+		os_atomic_rmw_loop(&dmsr->dmsr_state, old_state, new_state, relaxed, {
 			new_state = _dmsr_state_merge_override(old_state, qos);
 			if (old_state == new_state) {
 				os_atomic_rmw_loop_give_up(break);
@@ -1599,7 +1745,7 @@ _dispatch_mach_send_push_and_trydrain(dispatch_mach_t dm,
 
 	if (unlikely(dmsr->dmsr_disconnect_cnt ||
 			(dm->dq_atomic_flags & DSF_CANCELED))) {
-		os_atomic_rmw_loop2o(dmsr, dmsr_state, old_state, new_state, release, {
+		os_atomic_rmw_loop(&dmsr->dmsr_state, old_state, new_state, release, {
 			new_state = _dmsr_state_merge_override(old_state, qos);
 			new_state |= state_flags;
 		});
@@ -1613,7 +1759,7 @@ _dispatch_mach_send_push_and_trydrain(dispatch_mach_t dm,
 	canlock_mask = DISPATCH_MACH_STATE_UNLOCK_MASK |
 			DISPATCH_MACH_STATE_PENDING_BARRIER;
 	if (state_flags) {
-		os_atomic_rmw_loop2o(dmsr, dmsr_state, old_state, new_state, seq_cst, {
+		os_atomic_rmw_loop(&dmsr->dmsr_state, old_state, new_state, seq_cst, {
 			new_state = _dmsr_state_merge_override(old_state, qos);
 			new_state |= state_flags;
 			if (likely((old_state & canlock_mask) == 0)) {
@@ -1627,7 +1773,7 @@ _dispatch_mach_send_push_and_trydrain(dispatch_mach_t dm,
 			wflags &= ~(dispatch_wakeup_flags_t)DISPATCH_WAKEUP_CONSUME_2;
 		}
 	} else {
-		os_atomic_rmw_loop2o(dmsr, dmsr_state, old_state, new_state, acquire, {
+		os_atomic_rmw_loop(&dmsr->dmsr_state, old_state, new_state, acquire, {
 			new_state = _dmsr_state_merge_override(old_state, qos);
 			if (new_state == old_state) {
 				os_atomic_rmw_loop_give_up(return false);
@@ -1759,13 +1905,11 @@ _dispatch_mach_checkin_options(void)
 	return options;
 }
 
-
-
 static inline mach_msg_option_t
 _dispatch_mach_send_options(void)
 {
-	mach_msg_option_t options = 0;
-	return options;
+	//rdar://problem/13740985&47300191&47605096
+	return (_dispatch_is_background_thread() ? MACH_SEND_NOIMPORTANCE : 0);
 }
 
 DISPATCH_ALWAYS_INLINE
@@ -1786,8 +1930,7 @@ _dispatch_mach_send_msg_prepare(dispatch_mach_t dm,
 		dmsg->dmsg_priority = 0;
 	} else {
 		unsigned int flags = DISPATCH_PRIORITY_PROPAGATE_CURRENT;
-		if ((options & DISPATCH_MACH_WAIT_FOR_REPLY) &&
-				_dispatch_use_mach_special_reply_port()) {
+		if (options & DISPATCH_MACH_WAIT_FOR_REPLY) {
 			// TODO: remove QoS contribution of sync IPC messages to send queue
 			// rdar://31848737
 			flags |= DISPATCH_PRIORITY_PROPAGATE_FOR_SYNC_IPC;
@@ -1924,11 +2067,9 @@ _dispatch_mach_send_and_wait_for_reply(dispatch_mach_t dm,
 	*returned_send_result = _dispatch_mach_send_msg(dm, dmsg, &dc_wait,options);
 	if (dwr->dwr_refs.dmr_reply_port_owned) {
 		_dispatch_clear_thread_reply_port(reply_port);
-		if (_dispatch_use_mach_special_reply_port()) {
-			// link special reply port to send right for remote receive right
-			// TODO: extend to pre-connect phase <rdar://problem/31823384>
-			send = dm->dm_send_refs->dmsr_send;
-		}
+		// link special reply port to send right for remote receive right
+		// TODO: extend to pre-connect phase <rdar://problem/31823384>
+		send = dm->dm_send_refs->dmsr_send;
 	}
 	dmsg = _dispatch_mach_msg_reply_recv(dm, dwr, reply_port, send);
 #if DISPATCH_DEBUG
@@ -2027,10 +2168,33 @@ _dispatch_mach_cancel(dispatch_mach_t dm)
 		duu_options |= DMRU_PROBE;
 	}
 
+	// We pass DMRU_NO_DEFER to prevent the event subsystem from deferring the
+	// EV_DELETE kevent. We can't have the event system take an sref on the
+	// channel for the sigterm ref, since we'll also take one for the recv ref.
+	// Taking an sref here would put the channel on the defer freelist twice.
+	// We also can't have the event subsystem free the unote, since we aren't
+	// serialized with other threads delivering sigterm notifications if the
+	// channel isn't wl backed (rdar://157943534). The only safe thing is to do
+	// the unregistration immediately, and leave the allocation alive until the
+	// mach channel is deallocated.  There's a short circuit in
+	// _dispatch_unote_unregister that causes it to return true immediately if
+	// the unote isn't registered, which is why it's safe to unregister
+	// multiple times if we go into DSF_NEEDS_EVENT.
 	dispatch_xpc_term_refs_t dxtr = dm->dm_xpc_term_refs;
-	if (dxtr && !_dispatch_unote_unregister(dxtr, duu_options)) {
+	if (dxtr && !_dispatch_unote_unregister(dxtr,
+			duu_options | DMRU_NO_DEFER)) {
 		uninstalled = false;
 	}
+
+	// Before rdar://147852703, we unregistered both the sigterm ref and the
+	// receive ref with DMRU_DELETE_ACK, which allows us to unregister the
+	// unote while another thread is concurrently merging the event (if it's
+	// already cleared the ARM bit). This was fine, because the unote held a
+	// reference to the channel, and the unote's lifetime was tied to the
+	// channel's (the unote was deallocated in mach_channel_dispose). Now that
+	// we free the sigterm ref inside of unote_unregister, we can't do that. We
+	// still deallocate the receive ref unote based on the channel lifetime (in
+	// _dispatch_mach_dealloc), so it's safe for this unregistration.
 
 	dispatch_mach_recv_refs_t dmrr = dm->dm_recv_refs;
 	mach_port_t local_port = (mach_port_t)dmrr->du_ident;
@@ -2127,7 +2291,7 @@ _dispatch_mach_reconnect_invoke(dispatch_mach_t dm, dispatch_object_t dou)
 			dmsr->dmsr_send = dmsr_send;
 			dmsr->dmsr_checkin = dmsr_checkin;
 		}
-		(void)os_atomic_dec2o(dmsr, dmsr_disconnect_cnt, relaxed);
+		(void)os_atomic_dec(&dmsr->dmsr_disconnect_cnt, relaxed);
 	}
 	return disconnected;
 }
@@ -2138,7 +2302,7 @@ dispatch_mach_reconnect(dispatch_mach_t dm, mach_port_t send,
 		dispatch_mach_msg_t checkin)
 {
 	dispatch_mach_send_refs_t dmsr = dm->dm_send_refs;
-	(void)os_atomic_inc2o(dmsr, dmsr_disconnect_cnt, relaxed);
+	(void)os_atomic_inc(&dmsr->dmsr_disconnect_cnt, relaxed);
 	if (MACH_PORT_VALID(send) && checkin) {
 		dispatch_mach_msg_t dmsg = checkin;
 		dispatch_retain(dmsg);
@@ -2229,6 +2393,15 @@ _dispatch_mach_handoff_context(mach_port_t port)
 
 	dih->dih_dc.dc_other = (void *)(uintptr_t)port;
 	return dihc;
+}
+
+bool
+dispatch_mach_can_handoff_4libxpc(void)
+{
+	dispatch_thread_context_t dtc;
+
+	dtc = _dispatch_thread_context_find(_dispatch_mach_msg_context_key);
+	return dtc && dtc->dtc_dmsg && dtc->dtc_dih->dih_dc.dc_other == NULL;
 }
 
 static void
@@ -2502,7 +2675,7 @@ _dispatch_mach_barrier_set_vtable(dispatch_continuation_t dc,
 {
 	dc->dc_data = (void *)dc->dc_flags;
 	dc->dc_other = dm;
-	dc->do_vtable = vtable; // Must be after dc_flags load, dc_vtable aliases
+	dc->do_vtable = vtable; // Must be after dc_flags load, do_vtable aliases
 }
 
 DISPATCH_NOINLINE
@@ -2608,8 +2781,8 @@ _dispatch_mach_install(dispatch_mach_t dm, dispatch_wlh_t wlh,
 	dispatch_assert(!dm->ds_is_installed);
 	dm->ds_is_installed = true;
 
-	uint32_t disconnect_cnt = os_atomic_load2o(dm->dm_send_refs,
-			dmsr_disconnect_cnt, relaxed);
+	uint32_t disconnect_cnt = os_atomic_load(
+			&dm->dm_send_refs->dmsr_disconnect_cnt, relaxed);
 	if (unlikely(disconnect_cnt & DISPATCH_MACH_NEVER_CONNECTED)) {
 		DISPATCH_CLIENT_CRASH(disconnect_cnt, "Channel never connected");
 	}
@@ -2867,9 +3040,30 @@ static void
 _dispatch_mach_sigterm_invoke(void *ctx)
 {
 	dispatch_mach_t dm = ctx;
-	uint32_t duu_options = DUU_DELETE_ACK | DUU_MUST_SUCCEED;
+	// We're serialized with _dispatch_mach_cancel and
+	// _dispatch_mach_deallocate here, so it's safe to have the event subsystem
+	// take ownership of the xpc sigterm unote as long as we null out the
+	// pointer on the channel. If we go through this path, we don't need to
+	// unregister the term ref again (this must succeed), and we don't need to
+	// free the unote in _dispatch_mach_dealloc.
+	uint32_t duu_options = DUU_DELETE_ACK | DUU_MUST_SUCCEED | DUU_PASS_OWNERSHIP;
 	_dispatch_unote_unregister(dm->dm_xpc_term_refs, duu_options);
-	if (!(_dispatch_queue_atomic_flags(dm) & DSF_CANCELED)) {
+	dm->dm_xpc_term_refs = NULL;
+
+	// If we've been cancelled, it's possible that we delayed cancellation
+	// because we were waiting for this sigterm event. If that's the case, when
+	// we retry cancellation after this, we should act as though we aren't
+	// waiting for an event (i.e. do a DMRU_PROBE unregister against the
+	// receive ref, if it exists). Both this function and _dispatch_mach_cancel
+	// run isolated to the channel, so we can't be racing with a concurrent set
+	// of the DSF_NEEDS_EVENT bit from there.
+	dispatch_queue_flags_t flags = _dispatch_queue_atomic_flags_clear_orig(dm,
+			DSF_NEEDS_EVENT);
+	// We only set DSF_NEEDS_EVENT when we fail unregistration of one of the
+	// unotes in _dispatch_mach_cancel, which implies DSF_CANCELED
+	dispatch_assert(!(flags & DSF_NEEDS_EVENT) || (flags & DSF_CANCELED));
+
+	if (!(flags & DSF_CANCELED)) {
 		dispatch_mach_recv_refs_t dmrr = dm->dm_recv_refs;
 		_dispatch_client_callout4(dmrr->dmrr_handler_ctxt,
 				DISPATCH_MACH_SIGTERM_RECEIVED, NULL, 0,
@@ -3052,6 +3246,36 @@ _dispatch_mach_msg_async_reply_invoke(dispatch_continuation_t dc,
 	_dispatch_continuation_free(dc);
 }
 
+void
+dispatch_mach_msg_get_filter_policy_id(dispatch_mach_msg_t msg, mach_msg_filter_id *filter_id)
+{
+	mach_msg_trailer_t *tlr = NULL;
+	mach_msg_mac_trailer_t *mac_tlr;
+
+	if (!filter_id) {
+		DISPATCH_CLIENT_CRASH((uintptr_t)filter_id, "Filter id should be non-NULL");
+	}
+
+	mach_msg_header_t *hdr = dispatch_mach_msg_get_msg(msg, NULL);
+	if (!hdr) {
+		DISPATCH_CLIENT_CRASH((uintptr_t)msg, "Messsage should be non-NULL");
+	}
+	tlr = (mach_msg_trailer_t *)((unsigned char *)hdr +
+			round_msg(hdr->msgh_size));
+
+	// The trailer should always be of format zero.
+	if (tlr->msgh_trailer_type != MACH_MSG_TRAILER_FORMAT_0) {
+		DISPATCH_INTERNAL_CRASH(tlr->msgh_trailer_type, "Trailer format is invalid");
+	}
+
+	if (tlr->msgh_trailer_size >= sizeof(mach_msg_mac_trailer_t)) {
+		mac_tlr = (mach_msg_mac_trailer_t *)tlr;
+		*filter_id = mac_tlr->msgh_ad;
+	} else {
+		DISPATCH_INTERNAL_CRASH(tlr->msgh_trailer_size, "Trailer doesn't contain filter policy id");
+	}
+}
+
 #pragma mark -
 #pragma mark dispatch_mig_server
 
@@ -3091,7 +3315,7 @@ dispatch_mig_server(dispatch_source_t ds, size_t maxmsgsz,
 		dispatch_mig_callback_t callback)
 {
 	mach_msg_options_t options = MACH_RCV_MSG | MACH_RCV_TIMEOUT
-		| MACH_RCV_TRAILER_ELEMENTS(MACH_RCV_TRAILER_CTX)
+		| MACH_RCV_TRAILER_ELEMENTS(MACH_RCV_TRAILER_AV)
 		| MACH_RCV_TRAILER_TYPE(MACH_MSG_TRAILER_FORMAT_0) | MACH_RCV_VOUCHER;
 	mach_msg_options_t tmp_options;
 	mig_reply_error_t *bufTemp, *bufRequest, *bufReply;
@@ -3117,7 +3341,9 @@ dispatch_mig_server(dispatch_source_t ds, size_t maxmsgsz,
 	tmp_options = options;
 	// XXX FIXME -- change this to not starve out the target queue
 	for (;;) {
-		if (DISPATCH_QUEUE_IS_SUSPENDED(ds) || (--cnt == 0)) {
+		dispatch_queue_flags_t dqf = _dispatch_queue_atomic_flags(ds);
+		if (DISPATCH_QUEUE_IS_SUSPENDED(ds) || (dqf & DSF_CANCELED) ||
+				(--cnt == 0)) {
 			options &= ~MACH_RCV_MSG;
 			tmp_options &= ~MACH_RCV_MSG;
 

@@ -59,7 +59,7 @@ _dispatch_thread_switch(dispatch_lock value, dispatch_lock_options_t flags,
 #pragma mark - semaphores
 
 #if USE_MACH_SEM
-#if __has_include(<os/semaphore_private.h>)
+#if __has_include(<os/semaphore_private.h>) && !TARGET_OS_SIMULATOR
 #include <os/semaphore_private.h>
 #define DISPATCH_USE_OS_SEMAPHORE_CACHE 1
 #else
@@ -109,7 +109,7 @@ _dispatch_sema4_create_slow(_dispatch_sema4_t *s4, int policy)
 }
 
 void
-_dispatch_sema4_dispose_slow(_dispatch_sema4_t *sema, int policy)
+_dispatch_sema4_dispose_slow(_dispatch_sema4_t *sema, int __unused policy)
 {
 	semaphore_t sema_port = *sema;
 	*sema = MACH_PORT_DEAD;
@@ -193,7 +193,10 @@ _dispatch_sema4_signal(_dispatch_sema4_t *sema, long count)
 void
 _dispatch_sema4_wait(_dispatch_sema4_t *sema)
 {
-	int ret = sem_wait(sema);
+	int ret = 0;
+	do {
+		ret = sem_wait(sema);
+	} while (ret == -1 && errno == EINTR);
 	DISPATCH_SEMAPHORE_VERIFY_RET(ret);
 }
 
@@ -257,8 +260,7 @@ _pop_timer_resolution(DWORD ms)
 	if (ms) timeEndPeriod(ms);
 }
 
-void
-_dispatch_sema4_create_slow(_dispatch_sema4_t *s4, int policy DISPATCH_UNUSED)
+void _dispatch_sema4_init(_dispatch_sema4_t *sema, int policy DISPATCH_UNUSED)
 {
 	HANDLE tmp;
 
@@ -268,7 +270,7 @@ _dispatch_sema4_create_slow(_dispatch_sema4_t *s4, int policy DISPATCH_UNUSED)
 		_dispatch_temporary_resource_shortage();
 	}
 
-	if (!os_atomic_cmpxchg(s4, 0, tmp, relaxed)) {
+	if (!os_atomic_cmpxchg(sema, 0, tmp, relaxed)) {
 		CloseHandle(tmp);
 	}
 }
@@ -305,7 +307,7 @@ _dispatch_sema4_timedwait(_dispatch_sema4_t *sema, dispatch_time_t timeout)
 	nsec = _dispatch_timeout(timeout);
 	msec = (DWORD)(nsec / (uint64_t)1000000);
 	resolution = _push_timer_resolution(msec);
-	wait_result = WaitForSingleObject(sema, msec);
+	wait_result = WaitForSingleObject(*sema, msec);
 	_pop_timer_resolution(resolution);
 	return wait_result == WAIT_TIMEOUT;
 }
@@ -336,10 +338,12 @@ _dlock_wait(uint32_t *uaddr, uint32_t val, uint32_t timeout, uint32_t flags)
 			if (timeout == 0) {
 				continue;
 			}
-			/* FALLTHROUGH */
+			DISPATCH_FALLTHROUGH;
 		case ETIMEDOUT:
 		case EFAULT:
 			return -rc;
+		case EOWNERDEAD:
+			DISPATCH_CLIENT_CRASH(val, "Owner in ulock is unknown - possible memory corruption");
 		default:
 			DISPATCH_INTERNAL_CRASH(-rc, "ulock_wait() failed");
 		}
@@ -405,48 +409,69 @@ _dispatch_futex(uint32_t *uaddr, int op, uint32_t val,
 	return (int)syscall(SYS_futex, uaddr, op | opflags, val, timeout, uaddr2, val3);
 }
 
+// returns 0, ETIMEDOUT, EFAULT, EINTR, EWOULDBLOCK
+DISPATCH_ALWAYS_INLINE
+static inline int
+_futex_blocking_op(uint32_t *uaddr, int futex_op, uint32_t val,
+		const struct timespec *timeout, int flags)
+{
+	for (;;) {
+		int rc = _dispatch_futex(uaddr, futex_op, val, timeout, NULL, 0, flags);
+		if (!rc) {
+			return 0;
+		}
+		switch (errno) {
+		case EINTR:
+			/*
+			 * if we have a timeout, we need to return for the caller to
+			 * recompute the new deadline, else just go back to wait.
+			 */
+			if (timeout == 0) {
+				continue;
+			}
+			DISPATCH_FALLTHROUGH;
+		case ETIMEDOUT:
+		case EFAULT:
+		case EWOULDBLOCK:
+			return errno;
+		default:
+			DISPATCH_INTERNAL_CRASH(errno, "_futex_op() failed");
+		}
+	}
+}
+
 static int
 _dispatch_futex_wait(uint32_t *uaddr, uint32_t val,
 		const struct timespec *timeout, int opflags)
 {
-	_dlock_syscall_switch(err,
-		_dispatch_futex(uaddr, FUTEX_WAIT, val, timeout, NULL, 0, opflags),
-		case 0: case EWOULDBLOCK: case ETIMEDOUT: return err;
-		default: DISPATCH_CLIENT_CRASH(err, "futex_wait() failed");
-	);
+	return _futex_blocking_op(uaddr, FUTEX_WAIT, val, timeout, opflags);
 }
 
 static void
 _dispatch_futex_wake(uint32_t *uaddr, int wake, int opflags)
 {
-	int rc;
-	_dlock_syscall_switch(err,
-		rc = _dispatch_futex(uaddr, FUTEX_WAKE, (uint32_t)wake, NULL, NULL, 0, opflags),
-		case 0: return;
-		default: DISPATCH_CLIENT_CRASH(err, "futex_wake() failed");
-	);
+	int rc = _dispatch_futex(uaddr, FUTEX_WAKE, (uint32_t)wake, NULL, NULL, 0,
+			opflags);
+	if (rc >= 0 || errno == ENOENT) return;
+	DISPATCH_INTERNAL_CRASH(errno, "_dlock_wake() failed");
 }
 
 static void
 _dispatch_futex_lock_pi(uint32_t *uaddr, struct timespec *timeout, int detect,
 	      int opflags)
 {
-	_dlock_syscall_switch(err,
-		_dispatch_futex(uaddr, FUTEX_LOCK_PI, (uint32_t)detect, timeout,
-				NULL, 0, opflags),
-		case 0: return;
-		default: DISPATCH_CLIENT_CRASH(errno, "futex_lock_pi() failed");
-	);
+	int err = _futex_blocking_op(uaddr, FUTEX_LOCK_PI, (uint32_t)detect,
+			timeout, opflags);
+	if (err == 0) return;
+	DISPATCH_CLIENT_CRASH(err, "futex_lock_pi() failed");
 }
 
 static void
 _dispatch_futex_unlock_pi(uint32_t *uaddr, int opflags)
 {
-	_dlock_syscall_switch(err,
-		_dispatch_futex(uaddr, FUTEX_UNLOCK_PI, 0, NULL, NULL, 0, opflags),
-		case 0: return;
-		default: DISPATCH_CLIENT_CRASH(errno, "futex_unlock_pi() failed");
-	);
+	int rc = _dispatch_futex(uaddr, FUTEX_UNLOCK_PI, 0, NULL, NULL, 0, opflags);
+	if (rc == 0) return;
+	DISPATCH_CLIENT_CRASH(errno, "futex_unlock_pi() failed");
 }
 
 #endif
@@ -475,16 +500,17 @@ _dispatch_wait_on_address(uint32_t volatile *_address, uint32_t value,
 			(nsecs = _dispatch_timeout(timeout)) != 0);
 	return rc;
 #elif HAVE_FUTEX
+	(void)flags;
 	if (nsecs != DISPATCH_TIME_FOREVER) {
 		struct timespec ts = {
-			.tv_sec = (__typeof__(ts.tv_sec))(nsec / NSEC_PER_SEC),
-			.tv_nsec = (__typeof__(ts.tv_nsec))(nsec % NSEC_PER_SEC),
+			.tv_sec = (__typeof__(ts.tv_sec))(nsecs / NSEC_PER_SEC),
+			.tv_nsec = (__typeof__(ts.tv_nsec))(nsecs % NSEC_PER_SEC),
 		};
 		return _dispatch_futex_wait(address, value, &ts, FUTEX_PRIVATE_FLAG);
 	}
 	return _dispatch_futex_wait(address, value, NULL, FUTEX_PRIVATE_FLAG);
 #elif defined(_WIN32)
-	WaitOnAddress(address, (PVOID)(uintptr_t)value, sizeof(value), INFINITE);
+	return WaitOnAddress(address, &value, sizeof(value), INFINITE) == TRUE;
 #else
 #error _dispatch_wait_on_address unimplemented for this platform
 #endif
@@ -518,21 +544,71 @@ _dispatch_thread_event_signal_slow(dispatch_thread_event_t dte)
 #endif
 }
 
+#if HAVE_UL_COMPARE_AND_WAIT && HAVE_UL_UNFAIR_LOCK
+void
+_dispatch_thread_main_event_signal_slow(dispatch_thread_event_t dte)
+{
+	void *uaddr = &dte->dte_value;
+	uint32_t flags = UL_UNFAIR_LOCK | ULF_WAKE_ALLOW_NON_OWNER | ULF_NO_ERRNO;
+	int rc = __ulock_wake(flags, uaddr, 0);
+	if (rc == 0 || rc == -ENOENT) return;
+	DISPATCH_INTERNAL_CRASH(-rc, "ulock_wake() failed");
+}
+
+void
+_dispatch_thread_main_event_wait_slow(dispatch_thread_event_t dte)
+{
+	for (;;) {
+		uint32_t value = os_atomic_load(&dte->dte_value, acquire);
+		if (likely((value & DTE_VALUE_CHECK_MASK) == DTE_VALUE_SIGNALLED)) {
+			return;
+		}
+		if (unlikely((value & DTE_VALUE_CHECK_MASK) != DTE_VALUE_WAITING)) {
+			DISPATCH_INTERNAL_CRASH(value, "Corrupt thread event value");
+		}
+		uint32_t flags = UL_UNFAIR_LOCK | ULF_NO_ERRNO;
+		int rc = __ulock_wait(flags, &dte->dte_value, value, 0);
+		if (likely((rc == 0) || (rc == -EFAULT) || (rc == -EINTR))) {
+			continue;
+		}
+		if (rc == -EOWNERDEAD) {
+			// The main thread exited between when we decided to do an unfair
+			// lock wait and when we tried to block. We need to transition to
+			// doing a normal thread event wait, so we try to swap the value
+			// from the current TP + 2 bit encoding over to -1 (the unsignalled
+			// thread event value) and do that transition. This needs to be
+			// done with acquire ordering because we do an early bail if the
+			// main queue drainer signals us before the swap.
+			value = os_atomic_xchg(&dte->dte_value,
+					DTE_VALUE_COMPARE_AND_WAIT_WAITED, acquire);
+			if ((value & DTE_VALUE_CHECK_MASK) == DTE_VALUE_SIGNALLED) {
+				// Main queue drainer beat us to the swap
+				return;
+			} else {
+				return _dispatch_thread_event_wait_slow(dte);
+			}
+		}
+		DISPATCH_INTERNAL_CRASH(rc, "Unexpected __ulock_wait error");
+	}
+}
+#endif
+
 void
 _dispatch_thread_event_wait_slow(dispatch_thread_event_t dte)
 {
 #if HAVE_UL_COMPARE_AND_WAIT || HAVE_FUTEX
 	for (;;) {
 		uint32_t value = os_atomic_load(&dte->dte_value, acquire);
-		if (likely(value == 0)) return;
-		if (unlikely(value != UINT32_MAX)) {
+		if (likely(value == DTE_VALUE_COMPARE_AND_WAIT_SIGNALLED)) return;
+		if (unlikely(value != DTE_VALUE_COMPARE_AND_WAIT_WAITED)) {
 			DISPATCH_CLIENT_CRASH(value, "Corrupt thread event value");
 		}
 #if HAVE_UL_COMPARE_AND_WAIT
-		int rc = _dispatch_ulock_wait(&dte->dte_value, UINT32_MAX, 0, 0);
+		int rc = _dispatch_ulock_wait(&dte->dte_value,
+				DTE_VALUE_COMPARE_AND_WAIT_WAITED, 0, 0);
 		dispatch_assert(rc == 0 || rc == EFAULT || rc == EINTR);
 #elif HAVE_FUTEX
-		_dispatch_futex_wait(&dte->dte_value, UINT32_MAX,
+		_dispatch_futex_wait(&dte->dte_value, DTE_VALUE_COMPARE_AND_WAIT_WAITED,
 				NULL, FUTEX_PRIVATE_FLAG);
 #endif
 	}
@@ -625,7 +701,9 @@ _dispatch_once_wait(dispatch_once_gate_t dgo)
 {
 	dispatch_lock self = _dispatch_lock_value_for_self();
 	uintptr_t old_v, new_v;
+#if HAVE_UL_UNFAIR_LOCK || HAVE_FUTEX
 	dispatch_lock *lock = &dgo->dgo_gate.dgl_lock;
+#endif
 	uint32_t timeout = 1;
 
 	for (;;) {
@@ -654,7 +732,7 @@ _dispatch_once_wait(dispatch_once_gate_t dgo)
 		_dispatch_futex_wait(lock, (dispatch_lock)new_v, NULL,
 				FUTEX_PRIVATE_FLAG);
 #else
-		_dispatch_thread_switch(new_v, flags, timeout++);
+		_dispatch_thread_switch(new_v, 0, timeout++);
 #endif
 		(void)timeout;
 	}

@@ -80,7 +80,7 @@
 #endif
 
 DISPATCH_NOT_TAIL_CALLED DISPATCH_EXPORT
-void *_dispatch_wait_for_enqueuer(void **ptr);
+void *_dispatch_wait_for_enqueuer(void **ptr, void **tailp);
 
 #pragma mark -
 #pragma mark _dispatch_contention_wait_until
@@ -94,15 +94,20 @@ void *_dispatch_wait_for_enqueuer(void **ptr);
 #ifndef DISPATCH_CONTENTION_SPINS_MIN
 #define DISPATCH_CONTENTION_SPINS_MIN (32 - 1)
 #endif
-#if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
+#if (TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR) || DISPATCH_TARGET_DK_EMBEDDED
 #define _dispatch_contention_spins() \
 		((DISPATCH_CONTENTION_SPINS_MIN) + ((DISPATCH_CONTENTION_SPINS_MAX) - \
 		(DISPATCH_CONTENTION_SPINS_MIN)) / 2)
 #elif defined(_WIN32)
-#define _dispatch_contention_spins() ({                                        \
-		unsigned int _value;                                           \
-		rand_s(&_value);                                               \
-		(_value & DISPATCH_CONTENTION_SPINS_MAX) | DISPATCH_CONTENTION_SPINS_MIN; })
+// Use randomness to prevent threads from resonating at the same frequency and
+// permanently contending. Windows doesn't provide rand_r(), so use a simple
+// LCG. (msvcrt has rand_s(), but its security guarantees aren't optimal here.)
+#define _dispatch_contention_spins() ({ \
+		static os_atomic(unsigned int) _seed = 1; \
+		unsigned int _next = os_atomic_load(&_seed, relaxed); \
+		os_atomic_store(&_seed, _next * 1103515245 + 12345, relaxed); \
+		((_next >> 24) & (DISPATCH_CONTENTION_SPINS_MAX)) | \
+				(DISPATCH_CONTENTION_SPINS_MIN); })
 #else
 // Use randomness to prevent threads from resonating at the same
 // frequency and permanently contending.
@@ -135,26 +140,80 @@ void *_dispatch_wait_for_enqueuer(void **ptr);
 #pragma mark -
 #pragma mark _dispatch_preemption_yield
 
+/* Don't allow directed yield to enqueuer if !_pthread_has_direct_tsd() */
+#ifndef DISPATCH_HAVE_YIELD_TO_ENQUEUER
+#if PTHREAD_HAVE_YIELD_TO_ENQUEUER && !TARGET_OS_SIMULATOR
+#define DISPATCH_HAVE_YIELD_TO_ENQUEUER 1
+#else
+#define DISPATCH_HAVE_YIELD_TO_ENQUEUER 0
+#endif
+#endif /* DISPATCH_HAVE_YIELD_TO_ENQUEUER */
+
 #if HAVE_MACH
 #if defined(SWITCH_OPTION_OSLOCK_DEPRESS)
 #define DISPATCH_YIELD_THREAD_SWITCH_OPTION SWITCH_OPTION_OSLOCK_DEPRESS
 #else
 #define DISPATCH_YIELD_THREAD_SWITCH_OPTION SWITCH_OPTION_DEPRESS
 #endif
+
 #define _dispatch_preemption_yield(n) thread_switch(MACH_PORT_NULL, \
 		DISPATCH_YIELD_THREAD_SWITCH_OPTION, (mach_msg_timeout_t)(n))
 #define _dispatch_preemption_yield_to(th, n) thread_switch(th, \
 		DISPATCH_YIELD_THREAD_SWITCH_OPTION, (mach_msg_timeout_t)(n))
+#elif HAVE_PTHREAD_YIELD_NP
+#define _dispatch_preemption_yield(n) ({ (void)n; pthread_yield_np(); })
+#define _dispatch_preemption_yield_to(th, n) { (void)n; pthread_yield_np(); }
+#elif defined(_WIN32)
+#define _dispatch_preemption_yield(n) ({ (void)n; Sleep(0); })
+#define _dispatch_preemption_yield_to(th, n) { (void)n; Sleep(0); }
 #else
-#define _dispatch_preemption_yield(n) pthread_yield_np()
-#define _dispatch_preemption_yield_to(th, n) pthread_yield_np()
+#define _dispatch_preemption_yield(n) ({ (void)n; sched_yield(); })
+#define _dispatch_preemption_yield_to(th, n) { (void)n; sched_yield(); }
 #endif // HAVE_MACH
+
+#if DISPATCH_HAVE_YIELD_TO_ENQUEUER
+#define _dispatch_set_enqueuer_for(ptr) \
+		_dispatch_thread_setspecific(dispatch_enqueue_key, (void *) (ptr));
+#define _dispatch_clear_enqueuer() \
+		_dispatch_thread_setspecific(dispatch_enqueue_key, NULL);
+#define _dispatch_yield_to_enqueuer(q, n) \
+		(void) _pthread_yield_to_enqueuer_4dispatch(dispatch_enqueue_key, q, n)
+
+#define _dispatch_wait_for_enqueuer_until(q, c) ({ \
+		__typeof__(c) _c; \
+		int _spins = -(DISPATCH_WAIT_SPINS); \
+		for (;;) { \
+			if (likely(_c = (c))) break; \
+			if (unlikely(_spins++ >= 0)) { \
+				_dispatch_yield_to_enqueuer((void *) (q), (unsigned int) (_spins)); \
+			} else { \
+				dispatch_hardware_pause(); \
+			} \
+		} \
+		_c; })
+
+#else
+#define _dispatch_set_enqueuer_for(ptr)
+#define _dispatch_clear_enqueuer(ptr)
+#define _dispatch_yield_to_enqueuer(q, n) \
+		((void) (q), _dispatch_preemption_yield(n))
+#endif /* DISPATCH_HAVE_YIELD_TO_ENQUEUER */
+
+#if DISPATCH_HAVE_YIELD_TO_ENQUEUER
+#define FIREHOSE_YIELD_TO_ENQUEUER 1
+#else
+#define FIREHOSE_YIELD_TO_ENQUEUER 0
+#endif /* FIREHOSE_YIELD_TO_ENQUEUER */
 
 #pragma mark -
 #pragma mark _dispatch_contention_usleep
 
 #ifndef DISPATCH_CONTENTION_USLEEP_START
+#if defined(_WIN32)
+#define DISPATCH_CONTENTION_USLEEP_START 1000   // Must be >= 1ms for Sleep()
+#else
 #define DISPATCH_CONTENTION_USLEEP_START 500
+#endif
 #endif
 #ifndef DISPATCH_CONTENTION_USLEEP_MAX
 #define DISPATCH_CONTENTION_USLEEP_MAX 100000
@@ -170,20 +229,7 @@ void *_dispatch_wait_for_enqueuer(void **ptr);
 #endif
 #else
 #if defined(_WIN32)
-DISPATCH_INLINE void
-_dispatch_contention_usleep(uint64_t useconds) {
-	static BOOL bQPFExecuted = FALSE;
-	static LARGE_INTEGER liFreq;
-	LARGE_INTEGER liStart, liNow;
-
-	if (!bQPFExecuted)
-		bQPFExecuted = QueryPerformanceFrequency(&liFreq);
-
-	QueryPerformanceCounter(&liStart);
-	do {
-		QueryPerformanceCounter(&liNow);
-	} while ((liNow.QuadPart - liStart.QuadPart) / (float)liFreq.QuadPart * 1000 * 1000 < useconds);
-}
+#define _dispatch_contention_usleep(u) Sleep((u) / 1000)
 #else
 #define _dispatch_contention_usleep(u) usleep((u))
 #endif

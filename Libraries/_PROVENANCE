@@ -13,15 +13,14 @@ from them.
   license file, so its 65 files without a notice of their own are left out
   (55 tests, three manual pages, plockstat.d, two lua scripts, an lldb
   script and three install scripts; none is built).
-- libdispatch: libdispatch-1173.100.2 (133 of 144) (SPDX:Apache-2.0)
-- Libsystem/sdk25 (on the darwin25 branch): ten headers of
-  libdispatch-1542.100.32 (Darwin 25), unmodified, that libplatform-375 and
-  libpthread-539 include while libdispatch is still 1173 (until stage 3,
-  block 1, step 4): os/clock.h, os/object.h, os/workgroup*.h
-  (SPDX:Apache-2.0; clock.h, workgroup_base.h and the three
-  workgroup_*private.h carry no notice and are under the repository's
-  LICENSE, as libdispatch's is). Libraries/Libsystem/darwin25.mk puts them
-  in Darwin 25's header root, for those components alone.
+- libdispatch: on the darwin25 branch, libdispatch-1542.100.32 (Darwin 25,
+  tag of github.com/apple-oss-distributions/libdispatch), unmodified on
+  import but for its CODEOWNERS (SPDX:Apache-2.0, LICENSE; its files
+  without a notice of their own, config.h, os/clock.h, workgroup and
+  eventlink headers and the Windows stubs, are under it). Its dispatch/,
+  os/ and private/ go into Darwin 25's header root
+  (Libraries/Libsystem/darwin25.mk), for the components already moved; the
+  SDK keeps Darwin 19's until Libc moves.
 - libfirehose_kernel, on the darwin25 branch: firehose_buffer.c,
   firehose_buffer_internal.h and firehose_inline_internal.h of
   libdispatch-1542.100.32's src/firehose, Darwin 25 (commit

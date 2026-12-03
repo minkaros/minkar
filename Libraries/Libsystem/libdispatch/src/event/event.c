@@ -30,7 +30,7 @@ static void _dispatch_timer_unote_unregister(dispatch_timer_source_refs_t dt);
 DISPATCH_NOINLINE
 static dispatch_unote_t
 _dispatch_unote_create(dispatch_source_type_t dst,
-		uintptr_t handle, unsigned long mask)
+		uintptr_t handle, uintptr_t mask)
 {
 	dispatch_unote_linkage_t dul;
 	dispatch_unote_class_t du;
@@ -51,7 +51,7 @@ _dispatch_unote_create(dispatch_source_type_t dst,
 	}
 	du->du_type = dst;
 	du->du_can_be_wlh = dst->dst_per_trigger_qos;
-	du->du_ident = (uint32_t)handle;
+	du->du_ident = (dispatch_unote_ident_t)handle;
 	du->du_filter = dst->dst_filter;
 	du->du_fflags = (__typeof__(du->du_fflags))mask;
 	if (dst->dst_flags & EV_UDATA_SPECIFIC) {
@@ -63,7 +63,7 @@ _dispatch_unote_create(dispatch_source_type_t dst,
 DISPATCH_NOINLINE
 dispatch_unote_t
 _dispatch_unote_create_with_handle(dispatch_source_type_t dst,
-		uintptr_t handle, unsigned long mask)
+		uintptr_t handle, uintptr_t mask)
 {
 	if (!handle) {
 		return DISPATCH_UNOTE_NULL;
@@ -74,7 +74,7 @@ _dispatch_unote_create_with_handle(dispatch_source_type_t dst,
 DISPATCH_NOINLINE
 dispatch_unote_t
 _dispatch_unote_create_with_fd(dispatch_source_type_t dst,
-		uintptr_t handle, unsigned long mask)
+		uintptr_t handle, uintptr_t mask)
 {
 #if !TARGET_OS_MAC // <rdar://problem/27756657>
 	if (handle > INT_MAX) {
@@ -87,7 +87,7 @@ _dispatch_unote_create_with_fd(dispatch_source_type_t dst,
 DISPATCH_NOINLINE
 dispatch_unote_t
 _dispatch_unote_create_without_handle(dispatch_source_type_t dst,
-		uintptr_t handle, unsigned long mask)
+		uintptr_t handle, uintptr_t mask)
 {
 	if (handle) {
 		return DISPATCH_UNOTE_NULL;
@@ -97,14 +97,9 @@ _dispatch_unote_create_without_handle(dispatch_source_type_t dst,
 
 DISPATCH_NOINLINE
 void
-_dispatch_unote_dispose(dispatch_unote_t du)
+_dispatch_unote_dealloc(dispatch_unote_t du)
 {
 	void *ptr = du._du;
-#if HAVE_MACH
-	if (du._du->dmrr_handler_is_block) {
-		Block_release(du._dmrr->dmrr_handler_ctxt);
-	}
-#endif
 	if (du._du->du_is_timer) {
 		if (unlikely(du._dt->dt_heap_entry[DTH_TARGET_ID] != DTH_INVALID_ID ||
 				du._dt->dt_heap_entry[DTH_DEADLINE_ID] != DTH_INVALID_ID)) {
@@ -179,16 +174,20 @@ bool
 _dispatch_unote_unregister(dispatch_unote_t du, uint32_t flags)
 {
 	if (!_dispatch_unote_registered(du)) {
+		dispatch_assert(!(flags & DUU_PASS_OWNERSHIP));
 		return true;
 	}
 	switch (du._du->du_filter) {
 	case DISPATCH_EVFILT_CUSTOM_ADD:
 	case DISPATCH_EVFILT_CUSTOM_OR:
 	case DISPATCH_EVFILT_CUSTOM_REPLACE:
+		// Currently, we only expect to pass these flags for direct unotes.
+		dispatch_assert(!(flags & (DUU_PASS_OWNERSHIP | DUU_NO_DEFER)));
 		_dispatch_unote_state_set(du, DU_STATE_UNREGISTERED);
 		return true;
 	}
 	if (du._du->du_is_timer) {
+		dispatch_assert(!(flags & (DUU_PASS_OWNERSHIP | DUU_NO_DEFER)));
 		_dispatch_timer_unote_unregister(du._dt);
 		return true;
 	}
@@ -199,6 +198,7 @@ _dispatch_unote_unregister(dispatch_unote_t du, uint32_t flags)
 #endif
 
 	dispatch_assert(flags & DUU_DELETE_ACK);
+	dispatch_assert(!(flags & (DUU_PASS_OWNERSHIP | DUU_NO_DEFER)));
 	return _dispatch_unote_unregister_muxed(du);
 }
 
@@ -206,7 +206,7 @@ _dispatch_unote_unregister(dispatch_unote_t du, uint32_t flags)
 
 static dispatch_unote_t
 _dispatch_source_data_create(dispatch_source_type_t dst, uintptr_t handle,
-		unsigned long mask)
+		uintptr_t mask)
 {
 	if (handle || mask) {
 		return DISPATCH_UNOTE_NULL;
@@ -227,7 +227,6 @@ const dispatch_source_type_s _dispatch_source_type_data_add = {
 	.dst_flags      = EV_UDATA_SPECIFIC|EV_CLEAR,
 	.dst_action     = DISPATCH_UNOTE_ACTION_PASS_DATA,
 	.dst_size       = sizeof(struct dispatch_source_refs_s),
-	.dst_strict     = false,
 
 	.dst_create     = _dispatch_source_data_create,
 	.dst_merge_evt  = NULL,
@@ -239,7 +238,6 @@ const dispatch_source_type_s _dispatch_source_type_data_or = {
 	.dst_flags      = EV_UDATA_SPECIFIC|EV_CLEAR,
 	.dst_action     = DISPATCH_UNOTE_ACTION_PASS_DATA,
 	.dst_size       = sizeof(struct dispatch_source_refs_s),
-	.dst_strict     = false,
 
 	.dst_create     = _dispatch_source_data_create,
 	.dst_merge_evt  = NULL,
@@ -251,7 +249,6 @@ const dispatch_source_type_s _dispatch_source_type_data_replace = {
 	.dst_flags      = EV_UDATA_SPECIFIC|EV_CLEAR,
 	.dst_action     = DISPATCH_UNOTE_ACTION_PASS_DATA,
 	.dst_size       = sizeof(struct dispatch_source_refs_s),
-	.dst_strict     = false,
 
 	.dst_create     = _dispatch_source_data_create,
 	.dst_merge_evt  = NULL,
@@ -271,7 +268,6 @@ const dispatch_source_type_s _dispatch_source_type_read = {
 #endif // DISPATCH_EVENT_BACKEND_KEVENT
 	.dst_action     = DISPATCH_UNOTE_ACTION_SOURCE_SET_DATA,
 	.dst_size       = sizeof(struct dispatch_source_refs_s),
-	.dst_strict     = false,
 
 	.dst_create     = _dispatch_unote_create_with_fd,
 	.dst_merge_evt  = _dispatch_source_merge_evt,
@@ -289,7 +285,6 @@ const dispatch_source_type_s _dispatch_source_type_write = {
 #endif // DISPATCH_EVENT_BACKEND_KEVENT
 	.dst_action     = DISPATCH_UNOTE_ACTION_SOURCE_SET_DATA,
 	.dst_size       = sizeof(struct dispatch_source_refs_s),
-	.dst_strict     = false,
 
 	.dst_create     = _dispatch_unote_create_with_fd,
 	.dst_merge_evt  = _dispatch_source_merge_evt,
@@ -299,7 +294,7 @@ const dispatch_source_type_s _dispatch_source_type_write = {
 
 static dispatch_unote_t
 _dispatch_source_signal_create(dispatch_source_type_t dst, uintptr_t handle,
-		unsigned long mask)
+		uintptr_t mask)
 {
 	if (handle >= NSIG) {
 		return DISPATCH_UNOTE_NULL;
@@ -313,7 +308,6 @@ const dispatch_source_type_s _dispatch_source_type_signal = {
 	.dst_flags      = DISPATCH_EV_DIRECT|EV_CLEAR,
 	.dst_action     = DISPATCH_UNOTE_ACTION_SOURCE_ADD_DATA,
 	.dst_size       = sizeof(struct dispatch_source_refs_s),
-	.dst_strict     = false,
 
 	.dst_create     = _dispatch_source_signal_create,
 	.dst_merge_evt  = _dispatch_source_merge_evt,
@@ -601,7 +595,9 @@ _dispatch_timer_heap_max_target_before(dispatch_timer_heap_t dth, uint64_t limit
 			// skip subtree since none of the targets below can be before limit
 			idx = _dispatch_timer_heap_walk_skip(idx, count);
 		} else {
-			target = tmp;
+			if (tmp > target) {
+				target = tmp;
+			}
 			idx = _dispatch_timer_heap_walk_next(idx, count);
 		}
 	}
@@ -857,7 +853,7 @@ _dispatch_timer_unote_register(dispatch_timer_source_refs_t dt,
 		dispatch_assert(_dispatch_unote_wlh(dt) == NULL);
 		_dispatch_unote_state_set(dt, DISPATCH_WLH_ANON, 0);
 	}
-	if (os_atomic_load2o(dt, dt_pending_config, relaxed)) {
+	if (os_atomic_load(&dt->dt_pending_config, relaxed)) {
 		_dispatch_timer_unote_configure(dt);
 	}
 }
@@ -867,7 +863,7 @@ _dispatch_timer_unote_configure(dispatch_timer_source_refs_t dt)
 {
 	dispatch_timer_config_t dtc;
 
-	dtc = os_atomic_xchg2o(dt, dt_pending_config, NULL, dependency);
+	dtc = os_atomic_xchg(&dt->dt_pending_config, NULL, dependency);
 	if (dtc->dtc_clock != _dispatch_timer_flags_to_clock(dt->du_timer_flags)) {
 		dt->du_timer_flags &= ~_DISPATCH_TIMER_CLOCK_MASK;
 		dt->du_timer_flags |= _dispatch_timer_flags_from_clock(dtc->dtc_clock);
@@ -876,7 +872,7 @@ _dispatch_timer_unote_configure(dispatch_timer_source_refs_t dt)
 	free(dtc);
 	// Clear any pending data that might have accumulated on
 	// older timer params <rdar://problem/8574886>
-	os_atomic_store2o(dt, ds_pending_data, 0, relaxed);
+	os_atomic_store(&dt->ds_pending_data, 0, relaxed);
 
 	if (_dispatch_unote_armed(dt)) {
 		return _dispatch_timer_unote_resume(dt);
@@ -933,13 +929,13 @@ _dispatch_timer_unote_unregister(dispatch_timer_source_refs_t dt)
 
 static dispatch_unote_t
 _dispatch_source_timer_create(dispatch_source_type_t dst,
-		uintptr_t handle, unsigned long mask)
+		uintptr_t handle, uintptr_t mask)
 {
 	dispatch_timer_source_refs_t dt;
 
 	// normalize flags
 	if (mask & DISPATCH_TIMER_STRICT) {
-		mask &= ~(unsigned long)DISPATCH_TIMER_BACKGROUND;
+		mask &= ~(uintptr_t)DISPATCH_TIMER_BACKGROUND;
 	}
 	if (mask & ~dst->dst_mask) {
 		return DISPATCH_UNOTE_NULL;
@@ -990,7 +986,6 @@ const dispatch_source_type_s _dispatch_source_type_timer = {
 	.dst_timer_flags    = 0,
 	.dst_action         = DISPATCH_UNOTE_ACTION_SOURCE_TIMER,
 	.dst_size           = sizeof(struct dispatch_timer_source_refs_s),
-	.dst_strict         = false,
 
 	.dst_create         = _dispatch_source_timer_create,
 	.dst_merge_evt      = _dispatch_source_merge_evt,
@@ -1004,6 +999,7 @@ const dispatch_source_type_s _dispatch_source_type_timer_with_clock = {
 	.dst_timer_flags    = 0,
 	.dst_action         = DISPATCH_UNOTE_ACTION_SOURCE_TIMER,
 	.dst_size           = sizeof(struct dispatch_timer_source_refs_s),
+	.dst_strict         = true,
 
 	.dst_create         = _dispatch_source_timer_create,
 	.dst_merge_evt      = _dispatch_source_merge_evt,
@@ -1059,13 +1055,13 @@ _dispatch_timers_run(dispatch_timer_heap_t dth, uint32_t tidx,
 			_dispatch_timer_unote_disarm(dr, dth); // +2 is consumed by _merge_evt()
 			_dispatch_wlh_release(_dispatch_unote_wlh(dr));
 			_dispatch_unote_state_set(dr, DU_STATE_UNREGISTERED);
-			os_atomic_store2o(dr, ds_pending_data, 2, relaxed);
+			os_atomic_store(&dr->ds_pending_data, 2, relaxed);
 			_dispatch_trace_timer_fire(dr, 1, 1);
 			dux_merge_evt(dr, EV_ONESHOT, 0, 0);
 			continue;
 		}
 
-		if (os_atomic_load2o(dr, dt_pending_config, relaxed)) {
+		if (os_atomic_load(&dr->dt_pending_config, relaxed)) {
 			_dispatch_timer_unote_configure(dr);
 			continue;
 		}
@@ -1089,9 +1085,9 @@ _dispatch_timers_run(dispatch_timer_heap_t dth, uint32_t tidx,
 		// to make sure _dispatch_source_timer_data() will recompute the proper
 		// number of fired events when the source is resumed, and also use the
 		// MISSED marker for this similar purpose.
-		if (unlikely(os_atomic_load2o(dr, ds_pending_data, relaxed))) {
+		if (unlikely(os_atomic_load(&dr->ds_pending_data, relaxed))) {
 			_dispatch_timer_unote_disarm(dr, dth);
-			pending = os_atomic_or_orig2o(dr, ds_pending_data,
+			pending = os_atomic_or_orig(&dr->ds_pending_data,
 					DISPATCH_TIMER_DISARMED_MARKER, relaxed);
 		} else {
 			pending = _dispatch_timer_unote_compute_missed(dr, now, 0) << 1;
@@ -1102,11 +1098,11 @@ _dispatch_timers_run(dispatch_timer_heap_t dth, uint32_t tidx,
 				// armed, we need to take new retain counts
 				_dispatch_retain_unote_owner(dr);
 				_dispatch_timer_unote_arm(dr, dth, tidx);
-				os_atomic_store2o(dr, ds_pending_data, pending, relaxed);
+				os_atomic_store(&dr->ds_pending_data, pending, relaxed);
 			} else {
 				_dispatch_timer_unote_disarm(dr, dth);
 				pending |= DISPATCH_TIMER_DISARMED_MARKER;
-				os_atomic_store2o(dr, ds_pending_data, pending, release);
+				os_atomic_store(&dr->ds_pending_data, pending, release);
 			}
 		}
 		_dispatch_trace_timer_fire(dr, pending >> 1, pending >> 1);

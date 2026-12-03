@@ -47,14 +47,17 @@ DISPATCH_CLASS_DECL(channel, QUEUE);
 		dm_cancel_handler_called:1, \
 		dm_is_xpc:1, \
 		dm_arm_no_senders:1, \
+		dm_made_sendrights:1, \
 		dm_strict_reply:1, \
-		__ds_flags_pad : 9; \
+		__ds_flags_pad : 8; \
 	uint16_t __dq_flags_separation[0]; \
 	uint16_t \
 		/* set under the send queue lock */ \
 		dm_needs_mgr:1, \
 		dm_disconnected:1, \
-		__dm_flags_pad : 14
+		__dm_flags_pad : 14; \
+	/* threads hold a list of sources they hold an sref on across park */ \
+	uintptr_t ds_sref_linkage
 
 struct dispatch_source_s {
 	DISPATCH_SOURCE_CLASS_HEADER(source);
@@ -68,7 +71,9 @@ struct dispatch_channel_s {
 dispatch_assert_valid_lane_type(dispatch_channel_s);
 dispatch_static_assert(sizeof(struct dispatch_channel_s) <= 128);
 
+bool _dispatch_source_is_timer(dispatch_source_t ds);
 void _dispatch_source_xref_dispose(dispatch_source_t ds);
+void _dispatch_source_dealloc(dispatch_object_t dou);
 void _dispatch_source_dispose(dispatch_source_t ds, bool *allow_free);
 void _dispatch_source_activate(dispatch_source_t ds);
 void _dispatch_source_invoke(dispatch_source_t ds,
