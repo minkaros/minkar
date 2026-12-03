@@ -25,7 +25,7 @@ CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-I${.OBJDIR} -I${.CURDIR} -I${ASLCOMMON} -I${LIBASL} \
 	-I${ROOT_SOURCE_DIR}/Libraries/zlib \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
-	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private \
+	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch-1173/private \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_c \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_notify \

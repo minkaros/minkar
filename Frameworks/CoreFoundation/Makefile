@@ -131,7 +131,7 @@ CFLAGS = -O2 -ObjC -DCF_BUILDING_CF -DU_SHOW_CPLUSPLUS_API -DU_SHOW_DRAFT_API \
 	-I${XNU_USERLAND}/osfmk \
 	-I${.OBJDIR} -I${ROOT_SOURCE_DIR}/Frameworks \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
-	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private \
+	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch-1173/private \
 	-I${ROOT_SOURCE_DIR}/Libraries/openbsm \
 	-DU_DISABLE_RENAMING=1 \
 	-I${ROOT_SOURCE_DIR}/Libraries/ICU/source/i18n \

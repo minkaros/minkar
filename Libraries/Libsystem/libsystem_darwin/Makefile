@@ -29,7 +29,7 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${.CURDIR:H}/libsystem_c/stdtime/FreeBSD \
 	-I${.CURDIR:H}/libsystem_c \
 	-I${.CURDIR:H}/liblaunch \
-	-I${.CURDIR:H}/libdispatch/private \
+	-I${.CURDIR:H}/libdispatch-1173/private \
 	-I${.CURDIR:H}/private \
 	-I${.CURDIR}/h \
 	-I${.CURDIR}/../../openbsm \

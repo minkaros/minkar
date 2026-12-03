@@ -17,7 +17,7 @@ CFLAGS = -Os --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-I${.CURDIR}/../liblaunch \
 	-I${.CURDIR}/../private \
 	-I${.CURDIR}/../libsystem_c \
-	-I${.CURDIR}/../libdispatch/private  \
+	-I${.CURDIR}/../libdispatch-1173/private  \
 	-I${.OBJDIR} \
 	-I${ROOT_BINARY_DIR}/${CpuArch} \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \

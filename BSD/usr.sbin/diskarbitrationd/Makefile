@@ -34,7 +34,7 @@ CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${MINKAR_SDKROOT}/usr/local/include \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_notify \
-	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private \
+	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch-1173/private \
 	-I${ROOT_SOURCE_DIR}/BSD/lib/libutil
 LDFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-fuse-ld=${LD}

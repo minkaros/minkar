@@ -16,7 +16,7 @@ IOKIT_HDRS = ${MINKAR_SDKROOT}/System/Library/Frameworks/IOKit.framework/Version
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -I${.OBJDIR} \
 	-I${IOKIT_HDRS}/PrivateHeaders -I${MINKAR_SDKROOT}/usr/local/include \
-	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private
+	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch-1173/private
 LDFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-fuse-ld=${LD}
 LDADD += -framework CoreFoundation -framework IOKit -lbsm

@@ -35,7 +35,7 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${.OBJDIR}/include -I${.OBJDIR} -I${.CURDIR}/DiskArbitration \
 	-I${.CURDIR}/diskarbitrationd -I${.CURDIR}/compat \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
-	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch/private
+	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch-1173/private
 
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-framework CoreFoundation -framework IOKit -lSystem

@@ -20,7 +20,10 @@ from them.
   eventlink headers and the Windows stubs, are under it). Its dispatch/,
   os/ and private/ go into Darwin 25's header root
   (Libraries/Libsystem/darwin25.mk), for the components already moved; the
-  SDK keeps Darwin 19's until Libc moves.
+  SDK keeps Darwin 19's until Libc moves. Libsystem/libdispatch-1173/private:
+  the private headers of libdispatch-1173 as the tree had them
+  (SPDX:Apache-2.0, unmodified), for the components still on Darwin 19
+  that include <dispatch/private.h>, until the SDK moves.
 - libfirehose_kernel, on the darwin25 branch: firehose_buffer.c,
   firehose_buffer_internal.h and firehose_inline_internal.h of
   libdispatch-1542.100.32's src/firehose, Darwin 25 (commit

@@ -118,7 +118,7 @@ HDRS = -I${.CURDIR} \
 	-I${.CURDIR}/membership.subproj \
 	-I${.CURDIR}/../liblaunch \
 	-I${.CURDIR}/../libsystem_notify \
-	-I${.CURDIR}/../libdispatch/private \
+	-I${.CURDIR}/../libdispatch-1173/private \
 	-I${.CURDIR}/../libresolv \
 	-I${.CURDIR}/../../openbsm \
 	-I${.CURDIR}/../libsystem_c/locale \
