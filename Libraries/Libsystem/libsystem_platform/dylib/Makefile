@@ -6,7 +6,7 @@ DYLIB_LDFLAGS = --sysroot=${MINKAR_SDKROOT} -shared -dylib \
 	-Wl,-syslibroot,${MINKAR_SDKROOT}/usr/lib \
         -mmacos-version-min=${MACOS_VERSION_MIN} -fuse-ld=${LD} \
         -Wl,-install_name,/usr/lib/system/libsystem_platform.dylib \
-        -Wl,-current_version,220 -Wl,-compatibility_version,1.0.0 \
+        -Wl,-current_version,375.120.2 -Wl,-compatibility_version,1.0.0 \
         -Wl,-search_paths_first -umbrella System \
         -Wl,-force_load,lib${LIB}.a \
         -L${MINKAR_SDKROOT}/usr/lib/system -L${MINKAR_SDKROOT}/usr/lib \

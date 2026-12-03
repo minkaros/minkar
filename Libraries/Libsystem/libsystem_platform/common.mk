@@ -1,7 +1,12 @@
+# libplatform-375.120.2 (Darwin 25), built against Darwin 25's own headers:
+# its include/, private/ and internal/, then the ones the kernel's build
+# installs (KERNEL_SDKROOT), before the SDK's, which are still Darwin 19's
+# (stage 3, block 1, step 2).
 SRCS = \
         simple/asl.c \
         simple/getenv.c \
         simple/string_io.c \
+        simple/log_simple.c \
         string/generic/memmove.c \
         string/generic/strcpy.c \
         string/generic/strlen.c \
@@ -20,10 +25,15 @@ SRCS = \
         string/generic/strlcpy.c \
         string/generic/strstr.c \
         string/generic/strncmp.c \
+        string/generic/memcmp_zero.c \
         force_libplatform_to_build.c \
         os/alloc_once.c \
         os/lock.c \
         os/semaphore.c \
+        os/apt_private.c \
+        os/script_config.c \
+        os/security_config.c \
+        timingsafe/x86_64/timingsafe.c \
         ucontext/x86_64/_ctx_start.s \
         ucontext/x86_64/_setcontext.s \
         ucontext/x86_64/getcontext.s \
@@ -43,8 +53,8 @@ SRCS = \
         atomics/common/MKGetTimeBaseInfo.c \
         atomics/x86_64/OSAtomic.s \
         atomics/x86_64/pfz.s \
-        atomics/init.c \
-        introspection/introspection.c
+        atomics/x86_64/OSAtomicFifo.c \
+        atomics/init.c
 
 # Optimised (it was built at -O0: every memmove word by word through the
 # stack). No builtins: the compiler must not turn memmove's or memset's
@@ -55,9 +65,13 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -O
         -fno-common -fverbose-asm -momit-leaf-frame-pointer -DPRIVATE \
         -DDISPATCH_USE_DTRACE=0 -D_FORTIFY_SOURCE=0 -DOS_UNFAIR_LOCK_INLINE=0 \
         -DOSATOMIC_USE_INLINED=0 -DOSATOMIC_DEPRECATED=0 ${SEED_DEFS} \
-        -DOSSPINLOCK_USE_INLINED=0 -I${XNU_USERLAND}/bsd \
-        -I${.CURDIR}/../private -I${.CURDIR}/internal -I${.CURDIR}/os/resolver \
-        -I${XNU_USERLAND}/libsyscall/wrappers \
+        -DOSSPINLOCK_USE_INLINED=0 \
+        -I${.CURDIR}/private -I${.CURDIR}/include -I${.CURDIR}/internal \
+        -I${.CURDIR}/os/resolver \
+        -I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
+        -I${KERNEL_SDKROOT}/usr/local/include -I${KERNEL_SDKROOT}/usr/include \
+        -I${XNU_SOURCE_DIR}/libsyscall/wrappers \
+        -I${MINKAR_SDKROOT}/usr/local/include \
         -I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
         ${CFLAGS.${.TARGET:T}}
 
