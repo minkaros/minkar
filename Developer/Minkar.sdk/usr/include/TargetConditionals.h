@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2008 by Apple Inc.. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -315,6 +316,48 @@
         #define TARGET_RT_MAC_CFM        1
     #endif
     
+#endif
+
+/*
+ * Minkar: the platform macros newer headers (Darwin 25's) test, for the Mac:
+ * every other platform is 0; the arm64 CPU is 1 when compiling for it.
+ */
+#ifndef TARGET_OS_IOS
+#define TARGET_OS_IOS 0
+#endif
+#ifndef TARGET_OS_TV
+#define TARGET_OS_TV 0
+#endif
+#ifndef TARGET_OS_WATCH
+#define TARGET_OS_WATCH 0
+#endif
+#ifndef TARGET_OS_BRIDGE
+#define TARGET_OS_BRIDGE 0
+#endif
+#ifndef TARGET_OS_MACCATALYST
+#define TARGET_OS_MACCATALYST 0
+#endif
+#ifndef TARGET_OS_SIMULATOR
+#define TARGET_OS_SIMULATOR 0
+#endif
+#ifndef TARGET_OS_DRIVERKIT
+#define TARGET_OS_DRIVERKIT 0
+#endif
+#ifndef TARGET_OS_VISION
+#define TARGET_OS_VISION 0
+#endif
+#ifndef TARGET_OS_EXCLAVEKIT
+#define TARGET_OS_EXCLAVEKIT 0
+#endif
+#ifndef TARGET_OS_EXCLAVECORE
+#define TARGET_OS_EXCLAVECORE 0
+#endif
+#ifndef TARGET_CPU_ARM64
+#if defined(__arm64__)
+#define TARGET_CPU_ARM64 1
+#else
+#define TARGET_CPU_ARM64 0
+#endif
 #endif
 
 #endif  /* __TARGETCONDITIONALS__ */
