@@ -5,7 +5,14 @@ these trees blob by blob with each project's tags (identical files of
 the total in parentheses; the rest are Minkar's changes); this file said
 "Branch: rel/macOS-12" and dyld-1066.8 before, but no component comes
 from them.
-- libpthread: libpthread-416.100.3 (105 of 115) (SPDX:APSL-2.0)
+- libpthread: on the darwin25 branch, libpthread-539.100.4 (Darwin 25, tag
+  of github.com/apple-oss-distributions/libpthread): src/ (at the top of
+  libsystem_pthread), include/, private/, kern/, xcodescripts/,
+  lldbmacros/, man/, tests/, tools/ and the Xcode project, unmodified on
+  import (SPDX:APSL-2.0, SPDX:Apache-2.0 per file). The repository has no
+  license file, so its 65 files without a notice of their own are left out
+  (55 tests, three manual pages, plockstat.d, two lua scripts, an lldb
+  script and three install scripts; none is built).
 - libdispatch: libdispatch-1173.100.2 (133 of 144) (SPDX:Apache-2.0)
 - libfirehose_kernel, on the darwin25 branch: firehose_buffer.c,
   firehose_buffer_internal.h and firehose_inline_internal.h of

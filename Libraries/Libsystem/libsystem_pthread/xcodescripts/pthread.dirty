@@ -13,6 +13,7 @@ __pthread_free
 __pthread_keys
 __pthread_malloc
 __pthread_ptr_munge_token
+__pthread_workgroup_functions
 _exitf
 
 # int-sized
@@ -20,7 +21,6 @@ ___is_threaded
 ___pthread_supported_features
 ___pthread_tsd_lock
 ___pthread_tsd_max
-___unix_conforming
 __main_qos
 __pthread_count
 __pthread_list_lock

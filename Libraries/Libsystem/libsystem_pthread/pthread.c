@@ -49,15 +49,8 @@
  * POSIX Pthread Library
  */
 
-#include "resolver.h"
+#include <mach/port.h>
 #include "internal.h"
-#include "private.h"
-#include "workqueue_private.h"
-#include "introspection_private.h"
-#include "qos_private.h"
-#include "tsd_private.h"
-#include "pthread/stack_np.h"
-#include "offsets.h" // included to validate the offsets at build time
 
 #include <stdlib.h>
 #include <errno.h>
@@ -66,6 +59,7 @@
 #include <mach/mach_init.h>
 #include <mach/mach_vm.h>
 #include <mach/mach_sync_ipc.h>
+#include <mach/thread_switch.h>
 #include <sys/time.h>
 #include <sys/resource.h>
 #include <sys/sysctl.h>
@@ -78,31 +72,17 @@
 #if __has_include(<ptrauth.h>)
 #include <ptrauth.h>
 #endif // __has_include(<ptrauth.h>)
+#include <os/thread_self_restrict.h>
+#include <os/tsd.h>
 
-#include <_simple.h>
-#include <platform/string.h>
-#include <platform/compat.h>
-
-#include <stack_logging.h>
-
-// Defined in libsyscall; initialized in libmalloc
-extern malloc_logger_t *__syscall_logger;
-
-extern int __sysctl(int *name, u_int namelen, void *oldp, size_t *oldlenp,
-		void *newp, size_t newlen);
-extern void __exit(int) __attribute__((noreturn));
-extern int __pthread_kill(mach_port_t, int);
-
-extern void _pthread_joiner_wake(pthread_t thread);
-
-#if !VARIANT_DYLD
-PTHREAD_NOEXPORT extern struct _pthread *_main_thread_ptr;
-#define main_thread() (_main_thread_ptr)
-#endif // VARIANT_DYLD
+#if _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+#include <mach-o/dyld_priv.h>
+#include <mach-o/loader.h>
+#include <mach-o/getsect.h>
+#endif // _PTHREAD_CONFIG_JIT_WRITE_PROTECT
 
 // Default stack size is 512KB; independent of the main thread's stack size.
 #define DEFAULT_STACK_SIZE (size_t)(512 * 1024)
-
 
 //
 // Global constants
@@ -114,7 +94,7 @@ PTHREAD_NOEXPORT extern struct _pthread *_main_thread_ptr;
  * start of the next page.  There's also one page worth of allocation
  * below stacksize for the guard page. <rdar://problem/19941744>
  */
-#define PTHREAD_SIZE ((size_t)mach_vm_round_page(sizeof(struct _pthread)))
+#define PTHREAD_SIZE ((size_t)mach_vm_round_page(sizeof(struct pthread_s)))
 #define PTHREAD_ALLOCADDR(stackaddr, stacksize) ((stackaddr - stacksize) - vm_page_size)
 #define PTHREAD_ALLOCSIZE(stackaddr, stacksize) ((round_page((uintptr_t)stackaddr) + PTHREAD_SIZE) - (uintptr_t)PTHREAD_ALLOCADDR(stackaddr, stacksize))
 
@@ -128,15 +108,16 @@ static const pthread_attr_t _pthread_attr_default = {
 	// compile time constant for _pthread_default_priority(0)
 	.qosclass  = (1U << (THREAD_QOS_LEGACY - 1 + _PTHREAD_PRIORITY_QOS_CLASS_SHIFT)) |
 			((uint8_t)-1 & _PTHREAD_PRIORITY_PRIORITY_MASK),
+	.work_interval_port = MACH_PORT_NULL,
 };
 
 #if PTHREAD_LAYOUT_SPI
 
 const struct pthread_layout_offsets_s pthread_layout_offsets = {
 	.plo_version = 1,
-	.plo_pthread_tsd_base_offset = offsetof(struct _pthread, tsd),
+	.plo_pthread_tsd_base_offset = offsetof(struct pthread_s, tsd),
 	.plo_pthread_tsd_base_address_offset = 0,
-	.plo_pthread_tsd_entry_size = sizeof(((struct _pthread *)NULL)->tsd[0]),
+	.plo_pthread_tsd_entry_size = sizeof(((struct pthread_s *)NULL)->tsd[0]),
 };
 
 #endif // PTHREAD_LAYOUT_SPI
@@ -148,7 +129,7 @@ const struct pthread_layout_offsets_s pthread_layout_offsets = {
 // This global should be used (carefully) by anyone needing to know if a
 // pthread (other than the main thread) has been created.
 int __is_threaded = 0;
-int __unix_conforming = 0;
+const int __unix_conforming = 1; // we're always conformant, but it's exported
 
 //
 // Global internal variables
@@ -163,10 +144,11 @@ uint32_t _main_qos;
 
 #if VARIANT_DYLD
 // The main thread's pthread_t
-struct _pthread _main_thread __attribute__((aligned(64))) = { };
-#define main_thread() (&_main_thread)
+struct pthread_s _main_thread OS_ALIGNED(64);
 #else // VARIANT_DYLD
-struct _pthread *_main_thread_ptr;
+pthread_t _main_thread_ptr;
+void *(*_pthread_malloc)(size_t);
+void (*_pthread_free)(void *);
 #endif // VARIANT_DYLD
 
 #if PTHREAD_DEBUG_LOG
@@ -188,21 +170,23 @@ static int _pthread_count = 1;
 static int pthread_concurrency;
 uintptr_t _pthread_ptr_munge_token;
 
+static bool pthread_yield_to_zero = true;
+
+
 static void (*exitf)(int) = __exit;
-#if !VARIANT_DYLD
-static void *(*_pthread_malloc)(size_t) = NULL;
-static void (*_pthread_free)(void *) = NULL;
-#endif // !VARIANT_DYLD
+
+// workgroup support
+static struct pthread_workgroup_functions_s *_pthread_workgroup_functions;
 
 // work queue support data
-PTHREAD_NORETURN
+OS_NORETURN OS_COLD
 static void
 __pthread_invalid_keventfunction(void **events, int *nevents)
 {
 	PTHREAD_CLIENT_CRASH(0, "Invalid kqworkq setup");
 }
 
-PTHREAD_NORETURN
+OS_NORETURN OS_COLD
 static void
 __pthread_invalid_workloopfunction(uint64_t *workloop_id, void **events, int *nevents)
 {
@@ -221,6 +205,17 @@ static mach_vm_address_t __pthread_stack_hint = 0x30000000;
 #error no __pthread_stack_hint for this architecture
 #endif
 
+void
+_pthread_globals_init(void *ctx)
+{
+	pthread_globals_t globals = ctx;
+	for (thread_qos_t qos = 0; qos < THREAD_QOS_LAST; qos++) {
+		globals->qmp_logical[qos] = QOS_PARALLELISM_NOT_QUERIED;
+		globals->qmp_physical[qos] = QOS_PARALLELISM_NOT_QUERIED;
+		globals->cluster_physical[qos] = QOS_PARALLELISM_NOT_QUERIED;
+	}
+}
+
 //
 // Function prototypes
 //
@@ -234,9 +229,6 @@ static void _pthread_set_self_dyld(void);
 #endif // VARIANT_DYLD
 static inline void _pthread_set_self_internal(pthread_t);
 
-static void _pthread_dealloc_reply_port(pthread_t t);
-static void _pthread_dealloc_special_reply_port(pthread_t t);
-
 static inline void __pthread_started_thread(pthread_t t);
 
 static void _pthread_exit(pthread_t self, void *value_ptr) __dead2;
@@ -245,10 +237,6 @@ static inline void _pthread_introspection_thread_create(pthread_t t);
 static inline void _pthread_introspection_thread_start(pthread_t t);
 static inline void _pthread_introspection_thread_terminate(pthread_t t);
 static inline void _pthread_introspection_thread_destroy(pthread_t t);
-
-extern void _pthread_set_self(pthread_t);
-extern void start_wqthread(pthread_t self, mach_port_t kport, void *stackaddr, void *unused, int reuse); // trampoline into _pthread_wqthread
-extern void thread_start(pthread_t self, mach_port_t kport, void *(*fun)(void *), void * funarg, size_t stacksize, unsigned int flags); // trampoline into _pthread_start
 
 /*
  * Flags filed passed to bsdthread_create and back in pthread_start
@@ -268,32 +256,23 @@ extern void thread_start(pthread_t self, mach_port_t kport, void *(*fun)(void *)
 #define PTHREAD_START_POLICY_MASK 0xff
 #define PTHREAD_START_IMPORTANCE_MASK 0xffff
 
-extern pthread_t __bsdthread_create(void *(*func)(void *), void * func_arg, void * stack, pthread_t  thread, unsigned int flags);
-extern int __bsdthread_register(void (*)(pthread_t, mach_port_t, void *(*)(void *), void *, size_t, unsigned int), void (*)(pthread_t, mach_port_t, void *, void *, int), int,void (*)(pthread_t, mach_port_t, void *(*)(void *), void *, size_t, unsigned int), int32_t *,__uint64_t);
-extern int __bsdthread_terminate(void * freeaddr, size_t freesize, mach_port_t kport, mach_port_t joinsem);
-extern __uint64_t __thread_selfid( void );
-
-#if __LP64__
-_Static_assert(offsetof(struct _pthread, tsd) == 224, "TSD LP64 offset");
-#else
-_Static_assert(offsetof(struct _pthread, tsd) == 176, "TSD ILP32 offset");
-#endif
-_Static_assert(offsetof(struct _pthread, tsd) + _PTHREAD_STRUCT_DIRECT_THREADID_OFFSET
-		== offsetof(struct _pthread, thread_id),
-		"_PTHREAD_STRUCT_DIRECT_THREADID_OFFSET is correct");
-
 #pragma mark pthread attrs
-
-_Static_assert(sizeof(struct _pthread_attr_t) == sizeof(__darwin_pthread_attr_t),
-		"internal pthread_attr_t == external pthread_attr_t");
 
 int
 pthread_attr_destroy(pthread_attr_t *attr)
 {
 	int ret = EINVAL;
 	if (attr->sig == _PTHREAD_ATTR_SIG) {
-		attr->sig = 0;
-		ret = 0;
+		if (MACH_PORT_VALID(attr->work_interval_port)) {
+			ret = mach_port_mod_refs(mach_task_self(), attr->work_interval_port,
+					MACH_PORT_RIGHT_SEND, -1);
+			if (ret == KERN_SUCCESS) {
+				attr->sig = 0;
+			}
+		} else {
+			attr->sig = 0;
+			ret = 0;
+		}
 	}
 	return ret;
 }
@@ -320,7 +299,7 @@ pthread_attr_getinheritsched(const pthread_attr_t *attr, int *inheritsched)
 	return ret;
 }
 
-static PTHREAD_ALWAYS_INLINE void
+static OS_ALWAYS_INLINE void
 _pthread_attr_get_schedparam(const pthread_attr_t *attr,
 		struct sched_param *param)
 {
@@ -400,6 +379,8 @@ pthread_attr_setschedparam(pthread_attr_t *attr, const struct sched_param *param
 	return ret;
 }
 
+#define _PTHREAD_POLICY_IS_FIXEDPRI(x) ((x) == SCHED_RR || (x) == SCHED_FIFO)
+
 int
 pthread_attr_setschedpolicy(pthread_attr_t *attr, int policy)
 {
@@ -459,7 +440,7 @@ pthread_attr_setstackaddr(pthread_attr_t *attr, void *stackaddr)
 {
 	int ret = EINVAL;
 	if (attr->sig == _PTHREAD_ATTR_SIG &&
-			((uintptr_t)stackaddr % vm_page_size) == 0) {
+			((mach_vm_address_t)stackaddr & vm_page_mask) == 0) {
 		attr->stackaddr = stackaddr;
 		attr->defaultguardpage = false;
 		attr->guardsize = 0;
@@ -488,9 +469,16 @@ pthread_attr_getstacksize(const pthread_attr_t *attr, size_t *stacksize)
 int
 pthread_attr_setstacksize(pthread_attr_t *attr, size_t stacksize)
 {
+#if TARGET_OS_OSX
+	// If the caller is doing something reasonable, help them out.
+	if (stacksize % 0x1000 == 0) {
+		stacksize = round_page(stacksize);
+	}
+#endif // TARGET_OS_OSX
+
 	int ret = EINVAL;
 	if (attr->sig == _PTHREAD_ATTR_SIG &&
-			(stacksize % vm_page_size) == 0 &&
+			((stacksize & vm_page_mask) == 0) &&
 			stacksize >= PTHREAD_STACK_MIN) {
 		attr->stacksize = stacksize;
 		ret = 0;
@@ -517,8 +505,8 @@ pthread_attr_setstack(pthread_attr_t *attr, void *stackaddr, size_t stacksize)
 {
 	int ret = EINVAL;
 	if (attr->sig == _PTHREAD_ATTR_SIG &&
-			((uintptr_t)stackaddr % vm_page_size) == 0 &&
-			(stacksize % vm_page_size) == 0 &&
+			(((mach_vm_address_t)stackaddr & vm_page_mask) == 0) &&
+			((stacksize & vm_page_mask) == 0) &&
 			stacksize >= PTHREAD_STACK_MIN) {
 		attr->stackaddr = (void *)((uintptr_t)stackaddr + stacksize);
 		attr->stacksize = stacksize;
@@ -530,8 +518,16 @@ pthread_attr_setstack(pthread_attr_t *attr, void *stackaddr, size_t stacksize)
 int
 pthread_attr_setguardsize(pthread_attr_t *attr, size_t guardsize)
 {
+#if TARGET_OS_OSX
+	// If the caller is doing something reasonable, help them out.
+	if (guardsize % 0x1000 == 0) {
+		guardsize = round_page(guardsize);
+	}
+#endif // TARGET_OS_OSX
+
 	int ret = EINVAL;
-	if (attr->sig == _PTHREAD_ATTR_SIG && (guardsize % vm_page_size) == 0) {
+	if (attr->sig == _PTHREAD_ATTR_SIG &&
+			(guardsize & vm_page_mask) == 0) {
 		/* Guardsize of 0 is valid, means no guard */
 		attr->defaultguardpage = false;
 		attr->guardsize = guardsize;
@@ -573,6 +569,19 @@ pthread_attr_setcpupercent_np(pthread_attr_t *attr, int percent,
 	return ret;
 }
 
+int
+pthread_attr_setworkinterval_np(pthread_attr_t *attr, mach_port_t work_interval_port)
+{
+	int ret = EINVAL;
+	if (attr->sig == _PTHREAD_ATTR_SIG && MACH_PORT_VALID(work_interval_port)) {
+		ret = mach_port_mod_refs(mach_task_self(), work_interval_port, MACH_PORT_RIGHT_SEND, 1);
+		if (ret == KERN_SUCCESS) {
+			attr->work_interval_port = work_interval_port;
+		}
+	}
+	return ret;
+}
+
 #pragma mark pthread lifetime
 
 // Allocate a thread structure, stack and guard page.
@@ -601,8 +610,8 @@ _pthread_allocate(const pthread_attr_t *attrs, void **stack,
 		PTHREAD_CLIENT_CRASH(attrs->stacksize, "Stack size in attrs is too small");
 	}
 
-	if (os_unlikely(((uintptr_t)attrs->stackaddr % vm_page_size) != 0)) {
-		PTHREAD_CLIENT_CRASH(attrs->stacksize, "Unaligned stack addr in attrs");
+	if (os_unlikely((mach_vm_address_t)attrs->stackaddr & vm_page_mask)) {
+		PTHREAD_CLIENT_CRASH(attrs->stackaddr, "Unaligned stack addr in attrs");
 	}
 
 	// Allocate a pthread structure if necessary
@@ -655,8 +664,8 @@ _pthread_allocate(const pthread_attr_t *attrs, void **stack,
 		// the allocations. <rdar://36418708>
 		int eventTypeFlags = stack_logging_type_vm_allocate;
 		__syscall_logger(eventTypeFlags | VM_MAKE_TAG(VM_MEMORY_STACK),
-						 (uintptr_t)mach_task_self(), (uintptr_t)allocsize, 0,
-						 (uintptr_t)allocaddr, 0);
+				(uintptr_t)mach_task_self(), (uintptr_t)allocsize, 0,
+				(uintptr_t)allocaddr, 0);
 	}
 
 	// The stack grows down.
@@ -682,7 +691,7 @@ _pthread_allocate(const pthread_attr_t *attrs, void **stack,
 	return t;
 }
 
-PTHREAD_NOINLINE
+OS_NOINLINE
 void
 _pthread_deallocate(pthread_t t, bool from_mach_thread)
 {
@@ -703,7 +712,7 @@ _pthread_deallocate(pthread_t t, bool from_mach_thread)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wreturn-stack-address"
 
-PTHREAD_NOINLINE
+OS_NOINLINE
 static void*
 _pthread_current_stack_address(void)
 {
@@ -713,7 +722,7 @@ _pthread_current_stack_address(void)
 
 #pragma clang diagnostic pop
 
-void
+static void
 _pthread_joiner_wake(pthread_t thread)
 {
 	uint32_t *exit_gate = &thread->tl_exit_gate;
@@ -729,8 +738,28 @@ _pthread_joiner_wake(pthread_t thread)
 	}
 }
 
+static void
+_pthread_dealloc_reply_port(pthread_t self)
+{
+	mach_port_t port = _pthread_tsd_slot(self, MIG_REPLY);
+	if (port != MACH_PORT_NULL) {
+		// this will also set the TSD to MACH_PORT_NULL
+		mig_dealloc_reply_port(port);
+	}
+}
+
+static void
+_pthread_dealloc_special_reply_port(pthread_t self)
+{
+	mach_port_t port = _pthread_tsd_slot(self, MACH_SPECIAL_REPLY);
+	if (port != MACH_PORT_NULL) {
+		_pthread_tsd_slot(self, MACH_SPECIAL_REPLY) = MACH_PORT_NULL;
+		thread_destruct_special_reply_port(port, THREAD_SPECIAL_REPLY_PORT_ALL);
+	}
+}
+
 // Terminates the thread if called from the currently running thread.
-PTHREAD_NORETURN PTHREAD_NOINLINE PTHREAD_NOT_TAIL_CALLED
+OS_NORETURN OS_NOINLINE OS_NOT_TAIL_CALLED
 static void
 _pthread_terminate(pthread_t t, void *exit_value)
 {
@@ -769,14 +798,14 @@ _pthread_terminate(pthread_t t, void *exit_value)
 		freesize_stack = 0;
 	}
 
-	mach_port_t kport = _pthread_kernel_thread(t);
+	mach_port_t kport = _pthread_tsd_slot(t, MACH_THREAD_SELF);
 	bool keep_thread_struct = false, needs_wake = false;
 	semaphore_t custom_stack_sema = MACH_PORT_NULL;
 
 	_pthread_dealloc_special_reply_port(t);
 	_pthread_dealloc_reply_port(t);
 
-	_PTHREAD_LOCK(_pthread_list_lock);
+	_pthread_lock_lock(&_pthread_list_lock);
 
 	// This piece of code interacts with pthread_join. It will always:
 	// - set tl_exit_gate to MACH_PORT_DEAD (thread exited)
@@ -803,7 +832,7 @@ _pthread_terminate(pthread_t t, void *exit_value)
 		TAILQ_REMOVE(&__pthread_head, t, tl_plist);
 	}
 
-	_PTHREAD_UNLOCK(_pthread_list_lock);
+	_pthread_lock_unlock(&_pthread_list_lock);
 
 	if (needs_wake) {
 		// When we found a waiter, we want to drop the very contended list lock
@@ -814,12 +843,12 @@ _pthread_terminate(pthread_t t, void *exit_value)
 		// - the exiting thread tries to set tl_joiner_cleans_up to true
 		// Whoever does it first commits the other guy to cleanup the pthread_t
 		_pthread_joiner_wake(t);
-		_PTHREAD_LOCK(_pthread_list_lock);
+		_pthread_lock_lock(&_pthread_list_lock);
 		if (t->tl_join_ctx) {
 			t->tl_joiner_cleans_up = true;
 			keep_thread_struct = true;
 		}
-		_PTHREAD_UNLOCK(_pthread_list_lock);
+		_pthread_lock_unlock(&_pthread_list_lock);
 	}
 
 	//
@@ -845,7 +874,7 @@ _pthread_terminate(pthread_t t, void *exit_value)
 	PTHREAD_INTERNAL_CRASH(t, "thread didn't terminate");
 }
 
-PTHREAD_NORETURN
+OS_NORETURN
 static void
 _pthread_terminate_invoke(pthread_t t, void *exit_value)
 {
@@ -871,7 +900,6 @@ _pthread_terminate_invoke(pthread_t t, void *exit_value)
 
 #pragma mark pthread start / body
 
-PTHREAD_NORETURN
 void
 _pthread_start(pthread_t self, mach_port_t kport,
 		__unused void *(*fun)(void *), __unused void *arg,
@@ -886,7 +914,7 @@ _pthread_start(pthread_t self, mach_port_t kport,
 				"thread_set_tsd_base() wasn't called by the kernel");
 	}
 	PTHREAD_DEBUG_ASSERT(MACH_PORT_VALID(kport));
-	PTHREAD_DEBUG_ASSERT(_pthread_kernel_thread(self) == kport);
+	PTHREAD_DEBUG_ASSERT(_pthread_tsd_slot(self, MACH_THREAD_SELF) == kport);
 	_pthread_validate_signature(self);
 	_pthread_markcancel_if_canceled(self, kport);
 
@@ -895,24 +923,24 @@ _pthread_start(pthread_t self, mach_port_t kport,
 	_pthread_exit(self, (self->fun)(self->arg));
 }
 
-PTHREAD_ALWAYS_INLINE
+OS_ALWAYS_INLINE
 static inline void
 _pthread_struct_init(pthread_t t, const pthread_attr_t *attrs,
 		void *stackaddr, size_t stacksize, void *freeaddr, size_t freesize)
 {
 	_pthread_init_signature(t);
-	t->tsd[_PTHREAD_TSD_SLOT_PTHREAD_SELF] = t;
-	t->tsd[_PTHREAD_TSD_SLOT_ERRNO] = &t->err_no;
+	_pthread_tsd_slot(t, PTHREAD_SELF) = t;
+	_pthread_tsd_slot(t, ERRNO) = &t->err_no;
 	if (attrs->schedset == 0) {
-		t->tsd[_PTHREAD_TSD_SLOT_PTHREAD_QOS_CLASS] = attrs->qosclass;
+		_pthread_tsd_slot(t, PTHREAD_QOS_CLASS) = attrs->qosclass;
 	} else {
-		t->tsd[_PTHREAD_TSD_SLOT_PTHREAD_QOS_CLASS] =
+		_pthread_tsd_slot(t, PTHREAD_QOS_CLASS) =
 				_pthread_unspecified_priority();
 	}
-	t->tsd[_PTHREAD_TSD_SLOT_PTR_MUNGE] = _pthread_ptr_munge_token;
+	_pthread_tsd_slot(t, PTR_MUNGE) = _pthread_ptr_munge_token;
 	t->tl_has_custom_stack = (attrs->stackaddr != NULL);
 
-	_PTHREAD_LOCK_INIT(t->lock);
+	_pthread_lock_init(&t->lock);
 
 	t->stackaddr = stackaddr;
 	t->stackbottom = stackaddr - stacksize;
@@ -930,13 +958,6 @@ _pthread_struct_init(pthread_t t, const pthread_attr_t *attrs,
 
 #pragma mark pthread public interface
 
-/* Need to deprecate this in future */
-int
-_pthread_is_threaded(void)
-{
-	return __is_threaded;
-}
-
 /* Non portable public api to know whether this process has(had) atleast one thread
  * apart from main thread. There could be race if there is a thread in the process of
  * creation at the time of call . It does not tell whether there are more than one thread
@@ -948,8 +969,6 @@ pthread_is_threaded_np(void)
 	return __is_threaded;
 }
 
-
-PTHREAD_NOEXPORT_VARIANT
 mach_port_t
 pthread_mach_thread_np(pthread_t t)
 {
@@ -958,27 +977,25 @@ pthread_mach_thread_np(pthread_t t)
 	return kport;
 }
 
-PTHREAD_NOEXPORT_VARIANT
 pthread_t
 pthread_from_mach_thread_np(mach_port_t kernel_thread)
 {
-	struct _pthread *p = NULL;
+	pthread_t p = NULL;
 
 	/* No need to wait as mach port is already known */
-	_PTHREAD_LOCK(_pthread_list_lock);
+	_pthread_lock_lock(&_pthread_list_lock);
 
 	TAILQ_FOREACH(p, &__pthread_head, tl_plist) {
-		if (_pthread_kernel_thread(p) == kernel_thread) {
+		if (_pthread_tsd_slot(p, MACH_THREAD_SELF) == kernel_thread) {
 			break;
 		}
 	}
 
-	_PTHREAD_UNLOCK(_pthread_list_lock);
+	_pthread_lock_unlock(&_pthread_list_lock);
 
 	return p;
 }
 
-PTHREAD_NOEXPORT_VARIANT
 size_t
 pthread_get_stacksize_np(pthread_t t)
 {
@@ -1032,7 +1049,7 @@ pthread_get_stacksize_np(pthread_t t)
 
 	if (_pthread_validate_thread_and_list_lock(t)) {
 		size = t->stackaddr - t->stackbottom;;
-		_PTHREAD_UNLOCK(_pthread_list_lock);
+		_pthread_lock_unlock(&_pthread_list_lock);
 	}
 
 out:
@@ -1041,7 +1058,6 @@ out:
 	return size ? size : DEFAULT_STACK_SIZE;
 }
 
-PTHREAD_NOEXPORT_VARIANT
 void *
 pthread_get_stackaddr_np(pthread_t t)
 {
@@ -1055,63 +1071,8 @@ pthread_get_stackaddr_np(pthread_t t)
 	}
 
 	void *addr = t->stackaddr;
-	_PTHREAD_UNLOCK(_pthread_list_lock);
+	_pthread_lock_unlock(&_pthread_list_lock);
 	return addr;
-}
-
-
-static mach_port_t
-_pthread_reply_port(pthread_t t)
-{
-	void *p;
-	if (t == NULL) {
-		p = _pthread_getspecific_direct(_PTHREAD_TSD_SLOT_MIG_REPLY);
-	} else {
-		p = t->tsd[_PTHREAD_TSD_SLOT_MIG_REPLY];
-	}
-	return (mach_port_t)(uintptr_t)p;
-}
-
-static void
-_pthread_set_reply_port(pthread_t t, mach_port_t reply_port)
-{
-	void *p = (void *)(uintptr_t)reply_port;
-	if (t == NULL) {
-		_pthread_setspecific_direct(_PTHREAD_TSD_SLOT_MIG_REPLY, p);
-	} else {
-		t->tsd[_PTHREAD_TSD_SLOT_MIG_REPLY] = p;
-	}
-}
-
-static void
-_pthread_dealloc_reply_port(pthread_t t)
-{
-	mach_port_t reply_port = _pthread_reply_port(t);
-	if (reply_port != MACH_PORT_NULL) {
-		mig_dealloc_reply_port(reply_port);
-	}
-}
-
-static mach_port_t
-_pthread_special_reply_port(pthread_t t)
-{
-	void *p;
-	if (t == NULL) {
-		p = _pthread_getspecific_direct(_PTHREAD_TSD_SLOT_MACH_SPECIAL_REPLY);
-	} else {
-		p = t->tsd[_PTHREAD_TSD_SLOT_MACH_SPECIAL_REPLY];
-	}
-	return (mach_port_t)(uintptr_t)p;
-}
-
-static void
-_pthread_dealloc_special_reply_port(pthread_t t)
-{
-	mach_port_t special_reply_port = _pthread_special_reply_port(t);
-	if (special_reply_port != MACH_PORT_NULL) {
-		thread_destruct_special_reply_port(special_reply_port,
-				THREAD_SPECIAL_REPLY_PORT_ALL);
-	}
 }
 
 pthread_t
@@ -1127,12 +1088,11 @@ pthread_main_np(void)
 	return pthread_self() == main_thread();
 }
 
-
 static int
 _pthread_threadid_slow(pthread_t thread, uint64_t *thread_id)
 {
 	unsigned int info_count = THREAD_IDENTIFIER_INFO_COUNT;
-	mach_port_t thport = _pthread_kernel_thread(thread);
+	mach_port_t thport = _pthread_tsd_slot(thread, MACH_THREAD_SELF);
 	struct thread_identifier_info info;
 	kern_return_t kr;
 
@@ -1140,7 +1100,11 @@ _pthread_threadid_slow(pthread_t thread, uint64_t *thread_id)
 			(thread_info_t)&info, &info_count);
 	if (kr == KERN_SUCCESS && info.thread_id) {
 		*thread_id = info.thread_id;
+#if __LP64__
 		os_atomic_store(&thread->thread_id, info.thread_id, relaxed);
+#else
+		os_atomic_store_wide(&thread->thread_id, info.thread_id, relaxed);
+#endif
 		return 0;
 	}
 	return EINVAL;
@@ -1151,7 +1115,6 @@ _pthread_threadid_slow(pthread_t thread, uint64_t *thread_id)
  * thread's thread_id. So folks don't have to call pthread_self, in addition to
  * us doing it, if they just want their thread_id.
  */
-PTHREAD_NOEXPORT_VARIANT
 int
 pthread_threadid_np(pthread_t thread, uint64_t *thread_id)
 {
@@ -1167,18 +1130,33 @@ pthread_threadid_np(pthread_t thread, uint64_t *thread_id)
 	} else if (!_pthread_validate_thread_and_list_lock(thread)) {
 		res = ESRCH;
 	} else {
+#if __LP64__
 		*thread_id = os_atomic_load(&thread->thread_id, relaxed);
+#else
+		*thread_id = os_atomic_load_wide(&thread->thread_id, relaxed);
+#endif
 		if (os_unlikely(*thread_id == 0)) {
 			// there is a race at init because the thread sets its own TID.
 			// correct this by asking mach
 			res = _pthread_threadid_slow(thread, thread_id);
 		}
-		_PTHREAD_UNLOCK(_pthread_list_lock);
+		_pthread_lock_unlock(&_pthread_list_lock);
 	}
 	return res;
 }
 
-PTHREAD_NOEXPORT_VARIANT
+int
+pthread_cpu_number_np(size_t *cpu_id)
+{
+	if (cpu_id == NULL)  {
+		errno = EINVAL;
+		return errno;
+	}
+
+	*cpu_id = _os_cpu_number();
+	return 0;
+}
+
 int
 pthread_getname_np(pthread_t thread, char *threadname, size_t len)
 {
@@ -1192,10 +1170,9 @@ pthread_getname_np(pthread_t thread, char *threadname, size_t len)
 	}
 
 	strlcpy(threadname, thread->pthread_name, len);
-	_PTHREAD_UNLOCK(_pthread_list_lock);
+	_pthread_lock_unlock(&_pthread_list_lock);
 	return 0;
 }
-
 
 int
 pthread_setname_np(const char *name)
@@ -1210,7 +1187,6 @@ pthread_setname_np(const char *name)
 
 	_pthread_validate_signature(self);
 
-	/* protytype is in pthread_internals.h */
 	res = __proc_info(5, getpid(), 2, (uint64_t)0, (void*)name, (int)len);
 	if (res == 0) {
 		if (len > 0) {
@@ -1223,24 +1199,292 @@ pthread_setname_np(const char *name)
 
 }
 
-PTHREAD_ALWAYS_INLINE
-static inline void
-__pthread_add_thread(pthread_t t, bool from_mach_thread)
+#if TARGET_OS_OSX || PTHREAD_TARGET_OS_IOS_ONLY
+
+#if _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+
+#if !__LP64__
+#error _PTHREAD_CONFIG_JIT_WRITE_PROTECT should imply __LP64__
+#endif // !__LP64__
+
+static union _pthread_jit_config_u {
+	struct {
+		bool allowlist_enabled;
+		bool allowlist_freeze_late;
+		bool allowlist_frozen;
+		uint32_t allowlist_count;
+		pthread_jit_write_callback_t allowlist[];
+	};
+	uint8_t page[PAGE_MAX_SIZE];
+} _pthread_jit_config OS_ALIGNED(PAGE_MAX_SIZE);
+
+_Static_assert(sizeof(_pthread_jit_config) == PAGE_MAX_SIZE,
+		"_pthread_jit_config size must be PAGE_MAX_SIZE");
+
+#define _PTHREAD_JIT_ALLOWLIST_CAPACITY \
+		((PAGE_MAX_SIZE - offsetof(union _pthread_jit_config_u, allowlist)) / \
+		sizeof(pthread_jit_write_callback_t))
+
+static _pthread_lock _pthread_jit_config_lock = _PTHREAD_LOCK_INITIALIZER;
+
+static void
+_pthread_jit_write_protect_global_init(void)
 {
-	if (from_mach_thread) {
-		_PTHREAD_LOCK_FROM_MACH_THREAD(_pthread_list_lock);
-	} else {
-		_PTHREAD_LOCK(_pthread_list_lock);
+	// On lockdown-default platforms, we lock down the allowlist if the process
+	// is JIT-entitled at all.  Otherwise, we lock down only if the process
+	// specifically has the JIT-allowlist entitlement.
+#if _PTHREAD_CONFIG_JIT_LOCKDOWN_DEFAULT
+	bool allowlist_feature_enabled =
+			(__pthread_supported_features & PTHREAD_FEATURE_JIT_ENTITLED);
+#else
+	bool allowlist_feature_enabled =
+			(__pthread_supported_features & PTHREAD_FEATURE_JIT_ALLOWLIST);
+#endif
+	if (os_thread_self_restrict_rwx_is_supported() &&
+			allowlist_feature_enabled) {
+		union _pthread_jit_config_u *config = &_pthread_jit_config;
+
+		uintptr_t alignment = ((uintptr_t)config) % PAGE_MAX_SIZE;
+		if (alignment != 0) {
+			PTHREAD_INTERNAL_CRASH(alignment, "jit config invalid alignment");
+		}
+
+		// Remap the config page as permanent.  Note that this discards any
+		// previous content, so all changes to the config must come _after_ this
+		// point.
+		//
+		// TODO: find a suitable tag for this memory (rdar://75202626)
+		mach_vm_address_t allocaddr = (mach_vm_address_t)config;
+		kern_return_t kr = mach_vm_map(mach_task_self(), &allocaddr,
+				sizeof(*config), PAGE_MAX_SIZE - 1,
+				VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE | VM_FLAGS_PERMANENT,
+				MEMORY_OBJECT_NULL, 0, FALSE, VM_PROT_DEFAULT, VM_PROT_DEFAULT,
+				VM_INHERIT_DEFAULT);
+		if (kr != KERN_SUCCESS || allocaddr != (mach_vm_address_t)config) {
+			PTHREAD_INTERNAL_CRASH(kr, "jit config vm_map PERMANENT failed");
+		}
+
+		config->allowlist_enabled = true;
+		if (__pthread_supported_features & PTHREAD_FEATURE_JIT_FREEZE_LATE) {
+			config->allowlist_freeze_late = true;
+		}
+	}
+}
+
+static void
+_pthread_jit_write_protect_bulk_image_load_callback(unsigned int image_count,
+		const struct mach_header *mhs[], __unused const char *paths[])
+{
+	union _pthread_jit_config_u *config = &_pthread_jit_config;
+
+	if (config->allowlist_freeze_late) {
+		_pthread_lock_lock(&_pthread_jit_config_lock);
 	}
 
+	// Ignore dlopen()s after the allowlist is frozen
+	if (config->allowlist_frozen) {
+		goto done;
+	}
+
+	for (unsigned int i = 0; i < image_count; i++) {
+		const struct mach_header_64 *mh = (const struct mach_header_64 *)mhs[i];
+
+		if (mh->flags & MH_DYLIB_IN_CACHE) {
+			// Internal code should use os_thread_self_restrict_rwx*()
+			continue;
+		}
+
+		unsigned long size = 0;
+		uint8_t *data = getsectiondata(mh, "__DATA_CONST", "__pth_jit_func",
+				&size);
+		if (!data || !size ||
+				(size % sizeof(pthread_jit_write_callback_t) != 0)) {
+			continue;
+		}
+
+		const pthread_jit_write_callback_t *image_allowlist =
+				(const pthread_jit_write_callback_t *)data;
+		size_t image_allowlist_count = size / sizeof(image_allowlist[0]);
+
+		// Copy allowed function pointers from the section up to the
+		// NULL-terminator
+		for (size_t j = 0; j < image_allowlist_count && image_allowlist[j]; j++) {
+			if (config->allowlist_count >= _PTHREAD_JIT_ALLOWLIST_CAPACITY) {
+				PTHREAD_CLIENT_CRASH(config->allowlist_count,
+						"Too many pthread jit write callbacks");
+			}
+
+			config->allowlist[config->allowlist_count] = image_allowlist[j];
+			config->allowlist_count++;
+		}
+	}
+
+done:
+	if (config->allowlist_freeze_late) {
+		_pthread_lock_unlock(&_pthread_jit_config_lock);
+	}
+}
+
+static void
+_pthread_jit_write_protect_freeze_config(void)
+{
+	union _pthread_jit_config_u *config = &_pthread_jit_config;
+
+	// By protecting config read-only with set_maximum, prevent an attack
+	// from later altering its protection back to writeable.
+	kern_return_t kr = mach_vm_protect(mach_task_self(),
+			(mach_vm_address_t)config, sizeof(*config),
+			/* set_maximum */ true, VM_PROT_READ);
+	if (kr != KERN_SUCCESS) {
+		PTHREAD_INTERNAL_CRASH(kr, "jit config vm_protect() failed");
+	}
+
+}
+
+static void
+_pthread_jit_write_protect_late_init(void)
+{
+	union _pthread_jit_config_u *config = &_pthread_jit_config;
+	if (config->allowlist_enabled) {
+		if (__pthread_supported_features & PTHREAD_FEATURE_JIT_ALLOWLIST) {
+			// Iterate all initial images for allowed functions
+			_dyld_register_for_bulk_image_loads(
+					_pthread_jit_write_protect_bulk_image_load_callback);
+		}
+
+		if (!config->allowlist_freeze_late) {
+			// Since there's no way to un-register the image load callback, just
+			// remember that we're no longer interested in new images
+			config->allowlist_frozen = true;
+			_pthread_jit_write_protect_freeze_config();
+		}
+	}
+}
+
+#endif // _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+
+#if TARGET_OS_OSX
+
+void
+pthread_jit_write_protect_np(int enable)
+{
+	if (!os_thread_self_restrict_rwx_is_supported()) {
+		return;
+	}
+
+	if (enable) {
+		os_thread_self_restrict_rwx_to_rx();
+	} else {
+		os_thread_self_restrict_rwx_to_rw();
+	}
+
+#if _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+	// Validate _after_ toggling.
+	union _pthread_jit_config_u *config = &_pthread_jit_config;
+	if (config->allowlist_enabled) {
+		if (!enable) {
+			os_thread_self_restrict_rwx_to_rx();
+		}
+
+		PTHREAD_CLIENT_CRASH(0,
+				"pthread_jit_write_protect_np() disallowed by allowlist");
+	}
+#endif // _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+}
+
+#endif // TARGET_OS_OSX
+
+int
+pthread_jit_write_protect_supported_np()
+{
+	return os_thread_self_restrict_rwx_is_supported();
+}
+
+int
+pthread_jit_write_with_callback_np(pthread_jit_write_callback_t callback,
+		void *ctx)
+{
+#if _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+	if (!os_thread_self_restrict_rwx_is_supported()) {
+		return callback(ctx);
+	}
+
+	// The toggle to RW must come before validation.  If we validate before
+	// toggling, an attack might try to jump into the middle of the body after
+	// the validation.
+	os_thread_self_restrict_rwx_to_rw();
+
+	union _pthread_jit_config_u *config = &_pthread_jit_config;
+	if (config->allowlist_enabled) {
+		if (!config->allowlist_frozen) {
+			PTHREAD_CLIENT_CRASH(config->allowlist_freeze_late,
+					"pthread_jit_write_with_callback_np() called before "
+					"pthread_jit_write_freeze_callbacks_np()");
+		}
+
+		uint32_t i;
+		for (i = 0; i < config->allowlist_count; i++) {
+			if (config->allowlist[i] == callback) {
+				break;
+			}
+		}
+
+		if (i == config->allowlist_count) {
+			// Just to be safe, toggle back to RX before bailing out
+			os_thread_self_restrict_rwx_to_rx();
+
+			PTHREAD_CLIENT_CRASH((uintptr_t)callback,
+					"pthread_jit_write_with_callback_np() callback not in allowlist");
+		}
+	}
+
+	int rv = callback(ctx);
+
+	os_thread_self_restrict_rwx_to_rx();
+
+	return rv;
+#else // _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+	return callback(ctx);
+#endif // _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+}
+
+void
+pthread_jit_write_freeze_callbacks_np(void)
+{
+#if _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+	if (!os_thread_self_restrict_rwx_is_supported()) {
+		return;
+	}
+
+	union _pthread_jit_config_u *config = &_pthread_jit_config;
+
+	if (!config->allowlist_freeze_late) {
+		PTHREAD_CLIENT_CRASH(0, "pthread_jit_write_freeze_callbacks_np() "
+				"called but freeze-late entitlement is missing");
+	}
+
+	_pthread_lock_lock(&_pthread_jit_config_lock);
+	if (config->allowlist_frozen) {
+		PTHREAD_CLIENT_CRASH(0,
+				"pthread_jit_write_freeze_callbacks_np() already called");
+	}
+	config->allowlist_frozen = true;
+	_pthread_lock_unlock(&_pthread_jit_config_lock);
+
+	_pthread_jit_write_protect_freeze_config();
+#endif // _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+}
+
+#endif // TARGET_OS_OSX || PTHREAD_TARGET_OS_IOS_ONLY
+
+OS_ALWAYS_INLINE
+static inline void
+__pthread_add_thread(pthread_t t, mach_port_t self, bool from_mach_thread)
+{
+	_pthread_lock_lock(&_pthread_list_lock, self);
 	TAILQ_INSERT_TAIL(&__pthread_head, t, tl_plist);
 	_pthread_count++;
-
-	if (from_mach_thread) {
-		_PTHREAD_UNLOCK_FROM_MACH_THREAD(_pthread_list_lock);
-	} else {
-		_PTHREAD_UNLOCK(_pthread_list_lock);
-	}
+	_pthread_lock_unlock(&_pthread_list_lock, self);
 
 	if (!from_mach_thread) {
 		// PR-26275485: Mach threads will likely crash trying to run
@@ -1251,31 +1495,21 @@ __pthread_add_thread(pthread_t t, bool from_mach_thread)
 	}
 }
 
-PTHREAD_ALWAYS_INLINE
+OS_ALWAYS_INLINE
 static inline void
-__pthread_undo_add_thread(pthread_t t, bool from_mach_thread)
+__pthread_undo_add_thread(pthread_t t, mach_port_t self)
 {
-	if (from_mach_thread) {
-		_PTHREAD_LOCK_FROM_MACH_THREAD(_pthread_list_lock);
-	} else {
-		_PTHREAD_LOCK(_pthread_list_lock);
-	}
-
+	_pthread_lock_lock(&_pthread_list_lock, self);
 	TAILQ_REMOVE(&__pthread_head, t, tl_plist);
 	_pthread_count--;
-
-	if (from_mach_thread) {
-		_PTHREAD_UNLOCK_FROM_MACH_THREAD(_pthread_list_lock);
-	} else {
-		_PTHREAD_UNLOCK(_pthread_list_lock);
-	}
+	_pthread_lock_unlock(&_pthread_list_lock, self);
 }
 
-PTHREAD_ALWAYS_INLINE
+OS_ALWAYS_INLINE
 static inline void
 __pthread_started_thread(pthread_t t)
 {
-	mach_port_t kport = _pthread_kernel_thread(t);
+	mach_port_t kport = _pthread_tsd_slot(t, MACH_THREAD_SELF);
 	if (os_unlikely(!MACH_PORT_VALID(kport))) {
 		PTHREAD_CLIENT_CRASH(kport,
 				"Unable to allocate thread port, possible port leak");
@@ -1294,6 +1528,8 @@ _pthread_create(pthread_t *thread, const pthread_attr_t *attrs,
 	pthread_t t = NULL;
 	void *stack = NULL;
 	bool from_mach_thread = (create_flags & _PTHREAD_CREATE_FROM_MACH_THREAD);
+	mach_port_t self_kport;
+	int rc = 0;
 
 	if (attrs == NULL) {
 		attrs = &_pthread_attr_default;
@@ -1318,14 +1554,20 @@ _pthread_create(pthread_t *thread, const pthread_attr_t *attrs,
 
 	__is_threaded = 1;
 
-	t =_pthread_allocate(attrs, &stack, from_mach_thread);
+	t = _pthread_allocate(attrs, &stack, from_mach_thread);
 	if (t == NULL) {
 		return EAGAIN;
 	}
 
+	if (os_unlikely(from_mach_thread)) {
+		self_kport = mach_thread_self();
+	} else {
+		self_kport = _pthread_mach_thread_self_direct();
+	}
+
 	t->arg = arg;
 	t->fun = start_routine;
-	__pthread_add_thread(t, from_mach_thread);
+	__pthread_add_thread(t, self_kport, from_mach_thread);
 
 	if (__bsdthread_create(start_routine, arg, stack, t, flags) ==
 			(pthread_t)-1) {
@@ -1333,14 +1575,18 @@ _pthread_create(pthread_t *thread, const pthread_attr_t *attrs,
 			PTHREAD_CLIENT_CRASH(0,
 					"Unable to allocate thread port, possible port leak");
 		}
-		__pthread_undo_add_thread(t, from_mach_thread);
+		__pthread_undo_add_thread(t, self_kport);
 		_pthread_deallocate(t, from_mach_thread);
-		return EAGAIN;
+		t = NULL;
+		rc = EAGAIN;
+	}
+	if (from_mach_thread) {
+		mach_port_deallocate(mach_task_self(), self_kport);
 	}
 
 	// n.b. if a thread is created detached and exits, t will be invalid
 	*thread = t;
-	return 0;
+	return rc;
 }
 
 int
@@ -1367,8 +1613,30 @@ pthread_create_suspended_np(pthread_t *thread, const pthread_attr_t *attr,
 	return _pthread_create(thread, attr, start_routine, arg, flags);
 }
 
+void
+pthread_install_workgroup_functions_np(
+		const struct pthread_workgroup_functions_s *pwgf)
+{
+	if (_pthread_workgroup_functions) {
+		PTHREAD_CLIENT_CRASH((uintptr_t)_pthread_workgroup_functions,
+				"workgroup functions already installed");
+	}
 
-PTHREAD_NOEXPORT_VARIANT
+	_pthread_workgroup_functions = pwgf;
+}
+
+int
+pthread_create_with_workgroup_np(pthread_t *thread, os_workgroup_t wg,
+		const pthread_attr_t *attr, void *(*start_routine)(void *), void *arg)
+{
+	if (!_pthread_workgroup_functions) {
+		PTHREAD_CLIENT_CRASH(0, "workgroup functions not yet installed");
+	}
+
+	return _pthread_workgroup_functions->pwgf_create_with_workgroup(thread, wg,
+			attr, start_routine, arg);
+}
+
 int
 pthread_detach(pthread_t thread)
 {
@@ -1391,7 +1659,7 @@ pthread_detach(pthread_t thread)
 			wake = true;
 		}
 	}
-	_PTHREAD_UNLOCK(_pthread_list_lock);
+	_pthread_lock_unlock(&_pthread_list_lock);
 
 	if (join) {
 		pthread_join(thread, NULL);
@@ -1401,7 +1669,6 @@ pthread_detach(pthread_t thread)
 	return res;
 }
 
-PTHREAD_NOEXPORT_VARIANT
 int
 pthread_kill(pthread_t th, int sig)
 {
@@ -1424,7 +1691,6 @@ pthread_kill(pthread_t th, int sig)
 	return ret;
 }
 
-PTHREAD_NOEXPORT_VARIANT
 int
 __pthread_workqueue_setkill(int enable)
 {
@@ -1433,21 +1699,11 @@ __pthread_workqueue_setkill(int enable)
 	}
 }
 
-
-/* For compatibility... */
-
-pthread_t
-_pthread_self(void)
-{
-	return pthread_self();
-}
-
 /*
  * Terminate a thread.
  */
-extern int __disable_threadsignal(int);
 
-PTHREAD_NORETURN
+OS_NORETURN
 static void
 _pthread_exit(pthread_t self, void *exit_value)
 {
@@ -1483,8 +1739,13 @@ pthread_exit(void *exit_value)
 	_pthread_exit(self, exit_value);
 }
 
+int
+pthread_self_is_exiting_np(void)
+{
+	return (os_atomic_load(&pthread_self()->cancel_state, relaxed) &
+			_PTHREAD_CANCEL_EXITING) != 0;
+}
 
-PTHREAD_NOEXPORT_VARIANT
 int
 pthread_getschedparam(pthread_t thread, int *policy, struct sched_param *param)
 {
@@ -1494,13 +1755,11 @@ pthread_getschedparam(pthread_t thread, int *policy, struct sched_param *param)
 
 	if (policy) *policy = thread->tl_policy;
 	if (param) *param = thread->tl_param;
-	_PTHREAD_UNLOCK(_pthread_list_lock);
+	_pthread_lock_unlock(&_pthread_list_lock);
 	return 0;
 }
 
-
-
-PTHREAD_ALWAYS_INLINE
+OS_ALWAYS_INLINE
 static inline int
 pthread_setschedparam_internal(pthread_t thread, mach_port_t kport, int policy,
 		const struct sched_param *param)
@@ -1510,32 +1769,35 @@ pthread_setschedparam_internal(pthread_t thread, mach_port_t kport, int policy,
 	mach_msg_type_number_t count;
 	kern_return_t ret;
 
+	if (os_unlikely(thread->wqthread)) {
+		return ENOTSUP;
+	}
+
 	switch (policy) {
-		case SCHED_OTHER:
-			bases.ts.base_priority = param->sched_priority;
-			base = (policy_base_t)&bases.ts;
-			count = POLICY_TIMESHARE_BASE_COUNT;
-			break;
-		case SCHED_FIFO:
-			bases.fifo.base_priority = param->sched_priority;
-			base = (policy_base_t)&bases.fifo;
-			count = POLICY_FIFO_BASE_COUNT;
-			break;
-		case SCHED_RR:
-			bases.rr.base_priority = param->sched_priority;
-			/* quantum isn't public yet */
-			bases.rr.quantum = param->quantum;
-			base = (policy_base_t)&bases.rr;
-			count = POLICY_RR_BASE_COUNT;
-			break;
-		default:
-			return EINVAL;
+	case SCHED_OTHER:
+		bases.ts.base_priority = param->sched_priority;
+		base = (policy_base_t)&bases.ts;
+		count = POLICY_TIMESHARE_BASE_COUNT;
+		break;
+	case SCHED_FIFO:
+		bases.fifo.base_priority = param->sched_priority;
+		base = (policy_base_t)&bases.fifo;
+		count = POLICY_FIFO_BASE_COUNT;
+		break;
+	case SCHED_RR:
+		bases.rr.base_priority = param->sched_priority;
+		/* quantum isn't public yet */
+		bases.rr.quantum = param->quantum;
+		base = (policy_base_t)&bases.rr;
+		count = POLICY_RR_BASE_COUNT;
+		break;
+	default:
+		return EINVAL;
 	}
 	ret = thread_policy(kport, policy, base, count, TRUE);
 	return (ret != KERN_SUCCESS) ? EINVAL : 0;
 }
 
-PTHREAD_NOEXPORT_VARIANT
 int
 pthread_setschedparam(pthread_t t, int policy, const struct sched_param *param)
 {
@@ -1545,7 +1807,7 @@ pthread_setschedparam(pthread_t t, int policy, const struct sched_param *param)
 	// since the main thread will not get de-allocated from underneath us
 	if (t == pthread_self() || t == main_thread()) {
 		_pthread_validate_signature(t);
-		kport = _pthread_kernel_thread(t);
+		kport = _pthread_tsd_slot(t, MACH_THREAD_SELF);
 	} else {
 		bypass = 0;
 		if (!_pthread_is_valid(t, &kport)) {
@@ -1557,7 +1819,7 @@ pthread_setschedparam(pthread_t t, int policy, const struct sched_param *param)
 	if (res) return res;
 
 	if (bypass) {
-		_PTHREAD_LOCK(_pthread_list_lock);
+		_pthread_lock_lock(&_pthread_list_lock);
 	} else if (!_pthread_validate_thread_and_list_lock(t)) {
 		// Ensure the thread is still valid.
 		return ESRCH;
@@ -1565,10 +1827,9 @@ pthread_setschedparam(pthread_t t, int policy, const struct sched_param *param)
 
 	t->tl_policy = policy;
 	t->tl_param = *param;
-	_PTHREAD_UNLOCK(_pthread_list_lock);
+	_pthread_lock_unlock(&_pthread_list_lock);
 	return 0;
 }
-
 
 int
 sched_get_priority_min(int policy)
@@ -1588,11 +1849,7 @@ pthread_equal(pthread_t t1, pthread_t t2)
 	return (t1 == t2);
 }
 
-/*
- * Force LLVM not to optimise this to a call to __pthread_set_self, if it does
- * then _pthread_set_self won't be bound when secondary threads try and start up.
- */
-PTHREAD_NOINLINE
+OS_NOINLINE
 void
 _pthread_set_self(pthread_t p)
 {
@@ -1609,8 +1866,8 @@ _pthread_set_self(pthread_t p)
 // _pthread_set_self_dyld is noinline+noexport to allow the option for
 // static libsyscall to adopt this as the entry point from mach_init if
 // desired
-PTHREAD_NOINLINE PTHREAD_NOEXPORT
-void
+OS_NOINLINE
+static void
 _pthread_set_self_dyld(void)
 {
 	pthread_t p = main_thread();
@@ -1625,26 +1882,29 @@ _pthread_set_self_dyld(void)
 	// this, TSD access will fail and crash if it uses bits of Libc prior to
 	// library initialization. __pthread_init will finish the initialization
 	// during library init.
-	p->tsd[_PTHREAD_TSD_SLOT_PTHREAD_SELF] = p;
-	p->tsd[_PTHREAD_TSD_SLOT_ERRNO] = &p->err_no;
+	_pthread_tsd_slot(p, PTHREAD_SELF) = p;
+	_pthread_tsd_slot(p, ERRNO) = &p->err_no;
 	_thread_set_tsd_base(&p->tsd[0]);
 }
 #endif // VARIANT_DYLD
 
-PTHREAD_ALWAYS_INLINE
+OS_ALWAYS_INLINE
 static inline void
 _pthread_set_self_internal(pthread_t p)
 {
+#if __LP64__
 	os_atomic_store(&p->thread_id, __thread_selfid(), relaxed);
+#else
+	os_atomic_store_wide(&p->thread_id, __thread_selfid(), relaxed);
+#endif
 
 	if (os_unlikely(p->thread_id == -1ull)) {
 		PTHREAD_INTERNAL_CRASH(0, "failed to set thread_id");
 	}
 }
 
-
 // <rdar://problem/28984807> pthread_once should have an acquire barrier
-PTHREAD_ALWAYS_INLINE
+OS_ALWAYS_INLINE
 static inline void
 _os_once_acquire(os_once_t *predicate, void *context, os_function_t function)
 {
@@ -1669,7 +1929,6 @@ __pthread_once_handler(void *context)
 	ctx->pthread_once->sig = _PTHREAD_ONCE_SIG;
 }
 
-PTHREAD_NOEXPORT_VARIANT
 int
 pthread_once(pthread_once_t *once_control, void (*init_routine)(void))
 {
@@ -1679,7 +1938,6 @@ pthread_once(pthread_once_t *once_control, void (*init_routine)(void))
 	} while (once_control->sig == _PTHREAD_ONCE_SIG_init);
 	return 0;
 }
-
 
 int
 pthread_getconcurrency(void)
@@ -1697,30 +1955,9 @@ pthread_setconcurrency(int new_level)
 	return 0;
 }
 
-#if !defined(VARIANT_STATIC)
-void *
-malloc(size_t sz)
-{
-	if (_pthread_malloc) {
-		return _pthread_malloc(sz);
-	} else {
-		return NULL;
-	}
-}
-
-void
-free(void *p)
-{
-	if (_pthread_free) {
-		_pthread_free(p);
-	}
-}
-#endif // VARIANT_STATIC
-
 /*
  * Perform package initialization - called automatically when application starts
  */
-struct ProgramVars; /* forward reference */
 
 #if !VARIANT_DYLD
 static unsigned long
@@ -1791,6 +2028,14 @@ parse_ptr_munge_params(const char *envp[], const char *apple[])
 		token = _pthread_strtoul(p, &s, 16);
 		bzero((char *)p, strlen(p));
 	}
+	/*
+	 * In DEBUG we allow the environment variable to override the kernel
+	 * security setting, including setting it to 0 which is helpful during
+	 * debugging sessions.
+	 *
+	 * For other cases, the token must be set by the kernel or the environment
+	 * variable to a non 0 value.
+	 */
 #if !DEBUG
 	if (!token) {
 #endif
@@ -1805,12 +2050,23 @@ parse_ptr_munge_params(const char *envp[], const char *apple[])
 	if (!token) {
 		PTHREAD_INTERNAL_CRASH(token, "Token from the kernel is 0");
 	}
-#endif // DEBUG
+#endif // !DEBUG
 
 	_pthread_ptr_munge_token = token;
 	// we need to refresh the main thread signature now that we changed
 	// the munge token. We need to do it while TSAN will not look at it
 	_pthread_init_signature(_main_thread_ptr);
+}
+
+static void
+parse_main_thread_port(const char *apple[], mach_port_name_t *main_th)
+{
+       const char *p, *s;
+       p = _simple_getenv(apple, "th_port");
+       if (p) {
+               *main_th = (mach_port_name_t)_pthread_strtoul(p, &s, 16);
+               bzero((char *)p, strlen(p));
+       }
 }
 
 int
@@ -1831,8 +2087,7 @@ __pthread_init(const struct _libpthread_functions *pthread_funcs,
 	// libpthread.a in dyld "owns" the main thread structure itself and sets
 	// up the tsd to point to it. So take the pthread_self() from there
 	// and make it our main thread point.
-	pthread_t thread = (pthread_t)_pthread_getspecific_direct(
-			_PTHREAD_TSD_SLOT_PTHREAD_SELF);
+	pthread_t thread = _pthread_self_direct();
 	if (os_unlikely(thread == NULL)) {
 		PTHREAD_INTERNAL_CRASH(0, "PTHREAD_SELF TSD not initialized");
 	}
@@ -1894,13 +2149,17 @@ __pthread_init(const struct _libpthread_functions *pthread_funcs,
 			stackaddr, stacksize, allocaddr, allocsize);
 	thread->tl_joinable = true;
 
+	// Get main thread port name from the kernel.
+	mach_port_name_t main_th_port = MACH_PORT_NULL;
+	parse_main_thread_port(apple, &main_th_port);
+
 	// Finish initialization with common code that is reinvoked on the
 	// child side of a fork.
 
 	// Finishes initialization of main thread attributes.
 	// Initializes the thread list and add the main thread.
 	// Calls _pthread_set_self() to prepare the main thread for execution.
-	_pthread_main_thread_init(thread);
+	_pthread_main_thread_init(thread, main_th_port);
 
 	struct _pthread_registration_data registration_data;
 	// Set up kernel entry points with __bsdthread_register.
@@ -1909,6 +2168,9 @@ __pthread_init(const struct _libpthread_functions *pthread_funcs,
 	// Have pthread_key and pthread_mutex do their init envvar checks.
 	_pthread_key_global_init(envp);
 	_pthread_mutex_global_init(envp, &registration_data);
+#if _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+	_pthread_jit_write_protect_global_init();
+#endif
 
 #if PTHREAD_DEBUG_LOG
 	_SIMPLE_STRING path = _simple_salloc();
@@ -1919,23 +2181,54 @@ __pthread_init(const struct _libpthread_functions *pthread_funcs,
 	_pthread_debugstart = mach_absolute_time();
 #endif
 
+	const char *envvar = _simple_getenv(envp, "PTHREAD_YIELD_TO_ZERO");
+	if (envvar) {
+		pthread_yield_to_zero = (envvar[0] == '1');
+	}
+
+
 	return 0;
 }
+
+// NOTE: all releases aligned with macOS 11.4 export __pthread_late_init(), but
+// it is only currently called on TARGET_OS_OSX.
+void
+__pthread_late_init(const char *envp[], const char *apple[],
+		const struct ProgramVars *vars)
+{
+#if _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+	_pthread_jit_write_protect_late_init();
+#endif // _PTHREAD_CONFIG_JIT_WRITE_PROTECT
+}
+
 #endif // !VARIANT_DYLD
 
-PTHREAD_NOEXPORT void
-_pthread_main_thread_init(pthread_t p)
+void
+_pthread_main_thread_init(pthread_t p, mach_port_name_t main_thread_port)
 {
 	TAILQ_INIT(&__pthread_head);
-	_PTHREAD_LOCK_INIT(_pthread_list_lock);
-	_PTHREAD_LOCK_INIT(p->lock);
-	_pthread_set_kernel_thread(p, mach_thread_self());
-	_pthread_set_reply_port(p, mach_reply_port());
+	_pthread_lock_init(&_pthread_list_lock);
+	_pthread_lock_init(&p->lock);
 	p->__cleanup_stack = NULL;
 	p->tl_join_ctx = NULL;
 	p->tl_exit_gate = MACH_PORT_NULL;
-	p->tsd[__TSD_SEMAPHORE_CACHE] = (void*)(uintptr_t)SEMAPHORE_NULL;
-	p->tsd[__TSD_MACH_SPECIAL_REPLY] = 0;
+
+	if (main_thread_port != MACH_PORT_NULL) {
+		_pthread_tsd_slot(p, MACH_THREAD_SELF) = main_thread_port;
+	} else {
+		// Can't get thread port from kernel or we are forking, fallback to mach_thread_self
+		_pthread_tsd_slot(p, MACH_THREAD_SELF) = mach_thread_self();
+	}
+
+	mach_port_t mig_reply_port = MACH_PORT_NULL;
+	mach_port_options_t opts = {
+		.flags = MPO_REPLY_PORT,
+	};
+	mach_port_construct(mach_task_self(), &opts, NULL, &mig_reply_port);
+	_pthread_tsd_slot(p, MIG_REPLY) = mig_reply_port;
+
+	_pthread_tsd_slot(p, MACH_SPECIAL_REPLY) = MACH_PORT_NULL;
+	_pthread_tsd_slot(p, SEMAPHORE_CACHE) = SEMAPHORE_NULL;
 
 	// Initialize the list of threads with the new main thread.
 	TAILQ_INSERT_HEAD(&__pthread_head, p, tl_plist);
@@ -1944,32 +2237,68 @@ _pthread_main_thread_init(pthread_t p)
 	_pthread_introspection_thread_start(p);
 }
 
-PTHREAD_NOEXPORT
 void
 _pthread_main_thread_postfork_init(pthread_t p)
 {
-	_pthread_main_thread_init(p);
+	_pthread_main_thread_init(p, MACH_PORT_NULL);
 	_pthread_set_self_internal(p);
 }
 
+__attribute__((disable_tail_calls))
 int
 sched_yield(void)
 {
-	swtch_pri(0);
+	if (os_likely(pthread_yield_to_zero)) {
+		swtch_pri(0);
+	} else {
+		thread_switch(THREAD_NULL, SWITCH_OPTION_NONE, 0);
+	}
 	return 0;
 }
 
-// XXX remove
-void
-cthread_yield(void)
+int
+_pthread_yield_to_enqueuer_4dispatch(unsigned long tsd_slot, void *expected_val,
+		unsigned int timeout_ms)
 {
-	sched_yield();
-}
+	mach_port_t enqueuer_port = MACH_PORT_NULL;
 
-void
-pthread_yield_np(void)
-{
-	sched_yield();
+	_pthread_lock_lock(&_pthread_list_lock);
+
+	/* If there are multiple enqueuers to the same queue, this logic does not
+	 * protect us from repeatedly yielding to the same thread which may not be
+	 * able to unblock us. But that is only a major problem if that thread is
+	 * constantly enqueueing to the same queue in a loop. We've not encountered
+	 * that scenario enough to handle that here.
+	 */
+	pthread_t p = NULL;
+	TAILQ_FOREACH(p, &__pthread_head, tl_plist) {
+		if (expected_val) {
+			if (p->tsd[tsd_slot] == expected_val) {
+				enqueuer_port = _pthread_tsd_slot(p, MACH_THREAD_SELF);
+				break;
+			}
+		} else {
+			if (p->tsd[tsd_slot] != NULL) {
+				enqueuer_port = _pthread_tsd_slot(p, MACH_THREAD_SELF);
+				break;
+			}
+		}
+	}
+	_pthread_lock_unlock(&_pthread_list_lock);
+
+	/* This will either do a directed yield if we found a potential enqueuer, or
+	 * do a suppress.
+	 *
+	 * Technically this is racey since we are referencing the enqueuer_port
+	 * without taking an additional reference to it under the list_lock. But
+	 * thread_switch falls back to a suppressed yield if the port is not an
+	 * actual valid thread_port anymore so that's a better win for perf rather
+	 * than taking refs
+	 */
+	thread_switch(enqueuer_port, SWITCH_OPTION_OSLOCK_DEPRESS,
+		(mach_msg_timeout_t) timeout_ms);
+
+	return 0;
 }
 
 // Libsystem knows about this symbol and exports it to libsyscall
@@ -1991,38 +2320,34 @@ pthread_current_stack_contains_np(const void *addr, size_t length)
 	return stack_base <= begin && end <= stack_top;
 }
 
-
-
 // Libsystem knows about this symbol and exports it to libsyscall
-PTHREAD_NOEXPORT_VARIANT
+
 void
-_pthread_clear_qos_tsd(mach_port_t thread_port)
+_pthread_clear_qos_tsd(mach_port_t port)
 {
-	if (thread_port == MACH_PORT_NULL || (uintptr_t)_pthread_getspecific_direct(_PTHREAD_TSD_SLOT_MACH_THREAD_SELF) == thread_port) {
+	pthread_priority_t pp = _pthread_unspecified_priority();
+
+	if (port == MACH_PORT_NULL || _pthread_mach_thread_self_direct() == port) {
 		/* Clear the current thread's TSD, that can be done inline. */
-		_pthread_setspecific_direct(_PTHREAD_TSD_SLOT_PTHREAD_QOS_CLASS,
-				_pthread_unspecified_priority());
+		_pthread_setspecific_direct(_PTHREAD_TSD_SLOT_PTHREAD_QOS_CLASS, pp);
 	} else {
 		pthread_t p;
 
-		_PTHREAD_LOCK(_pthread_list_lock);
+		_pthread_lock_lock(&_pthread_list_lock);
 
 		TAILQ_FOREACH(p, &__pthread_head, tl_plist) {
-			mach_port_t kp = _pthread_kernel_thread(p);
-			if (thread_port == kp) {
-				p->tsd[_PTHREAD_TSD_SLOT_PTHREAD_QOS_CLASS] =
-						_pthread_unspecified_priority();
+			mach_port_t kp = _pthread_tsd_slot(p, MACH_THREAD_SELF);
+			if (port == kp) {
+				_pthread_tsd_slot(p, PTHREAD_QOS_CLASS) = pp;
 				break;
 			}
 		}
 
-		_PTHREAD_UNLOCK(_pthread_list_lock);
+		_pthread_lock_unlock(&_pthread_list_lock);
 	}
 }
 
-
 #pragma mark pthread/stack_np.h public interface
-
 
 #if defined(__i386__) || defined(__x86_64__) || defined(__arm__) || defined(__arm64__)
 #if __ARM64_ARCH_8_32__
@@ -2048,6 +2373,15 @@ pthread_stack_frame_decode_np(uintptr_t frame_addr, uintptr_t *return_addr)
 {
 	struct frame_data *frame = (struct frame_data *)frame_addr;
 
+#if __has_feature(ptrauth_calls)
+	/* In the case of Swift async backtraces, the context pointer read from
+	 * the OS stack is signed and will be passed here as `frame_addr`.
+	 * There is no harm in generally stripping this pointer which solves
+	 * this usecase.
+	 */
+	frame = ptrauth_strip(frame, ptrauth_key_process_dependent_data);
+#endif
+
 	if (return_addr) {
 #if __has_feature(ptrauth_calls)
 		*return_addr = (uintptr_t)ptrauth_strip((void *)frame->ret_addr,
@@ -2057,26 +2391,42 @@ pthread_stack_frame_decode_np(uintptr_t frame_addr, uintptr_t *return_addr)
 #endif /* __has_feature(ptrauth_calls) */
 	}
 
+	uintptr_t next_frame = frame->frame_addr_next;
 #if __has_feature(ptrauth_calls)
-	return (uintptr_t)ptrauth_strip((void *)frame->frame_addr_next,
+	next_frame = (uintptr_t)ptrauth_strip((void *)next_frame,
 			ptrauth_key_frame_pointer);
 #endif /* __has_feature(ptrauth_calls) */
-	return (uintptr_t)frame->frame_addr_next;
-}
+#if __LP64__
+	/*
+	 * On our 64 bit platforms the top byte of the frame pointer
+	 * in userspace should always be zeros. Some ABIs might use
+	 * this byte to stash extended information about the frame
+	 * (for example the Swift concurrency ABI does this). On arm64
+	 * TBI makes dereferencing it transparent, but people might
+	 * want to do arithmetic on the resulting pointer.
+	 */
+	/*
+	 * Strip the top byte of the pointer, unconditionally.
+	 */
+	next_frame = next_frame & ~0xFF00000000000000ul;
+#endif /* __LP64__ */
 
+	return next_frame;
+}
 
 #pragma mark pthread workqueue support routines
 
-
-PTHREAD_NOEXPORT void
+void
 _pthread_bsdthread_init(struct _pthread_registration_data *data)
 {
 	bzero(data, sizeof(*data));
 	data->version = sizeof(struct _pthread_registration_data);
 	data->dispatch_queue_offset = __PTK_LIBDISPATCH_KEY0 * sizeof(void *);
 	data->return_to_kernel_offset = __TSD_RETURN_TO_KERNEL * sizeof(void *);
-	data->tsd_offset = offsetof(struct _pthread, tsd);
+	data->tsd_offset = offsetof(struct pthread_s, tsd);
 	data->mach_thread_self_offset = __TSD_MACH_THREAD_SELF * sizeof(void *);
+	data->joinable_offset_bits = CHAR_BIT * (offsetof(struct pthread_s, tl_policy) + 1);
+	data->wq_quantum_expiry_offset = __PTK_LIBDISPATCH_KEY10 * sizeof(void *);
 
 	int rv = __bsdthread_register(thread_start, start_wqthread, (int)PTHREAD_SIZE,
 			(void*)data, (uintptr_t)sizeof(*data), data->dispatch_queue_offset);
@@ -2107,7 +2457,7 @@ _pthread_bsdthread_init(struct _pthread_registration_data *data)
 
 	if (_pthread_priority_thread_qos(main_qos) != THREAD_QOS_UNSPECIFIED) {
 		_pthread_set_main_qos(main_qos);
-		main_thread()->tsd[_PTHREAD_TSD_SLOT_PTHREAD_QOS_CLASS] = main_qos;
+		_pthread_tsd_slot(main_thread(), PTHREAD_QOS_CLASS) = main_qos;
 	}
 
 	if (data->stack_addr_hint) {
@@ -2120,19 +2470,19 @@ _pthread_bsdthread_init(struct _pthread_registration_data *data)
 	}
 }
 
-PTHREAD_NOINLINE
+OS_NOINLINE
 static void
-_pthread_wqthread_legacy_worker_wrap(pthread_priority_t pp)
+_pthread_wqthread_legacy_worker_wrap(pthread_workqueue_function2_arg_t workq_function2_arg)
 {
 	/* Old thread priorities are inverted from where we have them in
 	 * the new flexible priority scheme. The highest priority is zero,
 	 * up to 2, with background at 3.
 	 */
 	pthread_workqueue_function_t func = (pthread_workqueue_function_t)__libdispatch_workerfunction;
-	bool overcommit = (pp & _PTHREAD_PRIORITY_OVERCOMMIT_FLAG);
+	bool overcommit = (workq_function2_arg & _PTHREAD_PRIORITY_OVERCOMMIT_FLAG);
 	int opts = overcommit ? WORKQ_ADDTHREADS_OPTION_OVERCOMMIT : 0;
 
-	switch (_pthread_priority_thread_qos(pp)) {
+	switch (_pthread_priority_thread_qos(workq_function2_arg)) {
 	case THREAD_QOS_USER_INITIATED:
 		return (*func)(WORKQ_HIGH_PRIOQUEUE, opts, NULL);
 	case THREAD_QOS_LEGACY:
@@ -2148,10 +2498,10 @@ _pthread_wqthread_legacy_worker_wrap(pthread_priority_t pp)
 	case THREAD_QOS_BACKGROUND:
 		return (*func)(WORKQ_BG_PRIOQUEUE, opts, NULL);
 	}
-	PTHREAD_INTERNAL_CRASH(pp, "Invalid pthread priority for the legacy interface");
+	PTHREAD_INTERNAL_CRASH(workq_function2_arg, "Invalid pthread priority for the legacy interface");
 }
 
-PTHREAD_ALWAYS_INLINE
+OS_ALWAYS_INLINE
 static inline pthread_priority_t
 _pthread_wqthread_priority(int flags)
 {
@@ -2168,6 +2518,7 @@ _pthread_wqthread_priority(int flags)
 	if (flags & WQ_FLAG_THREAD_OVERCOMMIT) {
 		pp |= _PTHREAD_PRIORITY_OVERCOMMIT_FLAG;
 	}
+
 	if (flags & WQ_FLAG_THREAD_PRIO_QOS) {
 		qos = (thread_qos_t)(flags & WQ_FLAG_THREAD_PRIO_MASK);
 		pp = _pthread_priority_make_from_thread_qos(qos, 0, pp);
@@ -2180,7 +2531,7 @@ _pthread_wqthread_priority(int flags)
 	return pp;
 }
 
-PTHREAD_NOINLINE
+OS_NOINLINE
 static void
 _pthread_wqthread_setup(pthread_t self, mach_port_t kport, void *stacklowaddr,
 		int flags)
@@ -2192,7 +2543,7 @@ _pthread_wqthread_setup(pthread_t self, mach_port_t kport, void *stacklowaddr,
 			PTHREAD_ALLOCADDR(stackaddr, stacksize),
 			PTHREAD_ALLOCSIZE(stackaddr, stacksize));
 
-	_pthread_set_kernel_thread(self, kport);
+	_pthread_tsd_slot(self, MACH_THREAD_SELF) = kport;
 	self->wqthread = 1;
 	self->wqkillset = 0;
 	self->tl_joinable = false;
@@ -2203,23 +2554,23 @@ _pthread_wqthread_setup(pthread_t self, mach_port_t kport, void *stacklowaddr,
 				"thread_set_tsd_base() wasn't called by the kernel");
 	}
 	_pthread_set_self_internal(self);
-	__pthread_add_thread(self, false);
+	__pthread_add_thread(self, kport, false);
 	__pthread_started_thread(self);
 }
 
-PTHREAD_NORETURN PTHREAD_NOINLINE
+OS_NORETURN OS_NOINLINE
 static void
 _pthread_wqthread_exit(pthread_t self)
 {
-	pthread_priority_t pp;
+	const thread_qos_t WORKQ_THREAD_QOS_CLEANUP = THREAD_QOS_LEGACY;
+	pthread_priority_t pp = _pthread_tsd_slot(self, PTHREAD_QOS_CLASS);
 	thread_qos_t qos;
 
-	pp = (pthread_priority_t)self->tsd[_PTHREAD_TSD_SLOT_PTHREAD_QOS_CLASS];
 	qos = _pthread_priority_thread_qos(pp);
 	if (qos == THREAD_QOS_UNSPECIFIED || qos > WORKQ_THREAD_QOS_CLEANUP) {
 		// Reset QoS to something low for the cleanup process
 		pp = _pthread_priority_make_from_thread_qos(WORKQ_THREAD_QOS_CLEANUP, 0, 0);
-		self->tsd[_PTHREAD_TSD_SLOT_PTHREAD_QOS_CLASS] = (void *)pp;
+		_pthread_tsd_slot(self, PTHREAD_QOS_CLASS) = pp;
 	}
 
 	_pthread_exit(self, NULL);
@@ -2247,6 +2598,13 @@ _pthread_wqthread(pthread_t self, mach_port_t kport, void *stacklowaddr,
 
 	self->tsd[_PTHREAD_TSD_SLOT_PTHREAD_QOS_CLASS] = (void *)pp;
 
+	// Only used for conveying to libdispatch that the thread is coming out to
+	// handle a cooperative request.
+	pthread_workqueue_function2_arg_t workq_function2_arg = pp;
+	if (flags & WQ_FLAG_THREAD_COOPERATIVE) {
+		workq_function2_arg |= _PTHREAD_PRIORITY_COOPERATIVE_FLAG;
+	}
+
 	// avoid spills on the stack hard to keep used stack space minimal
 	if (os_unlikely(nkevents == WORKQ_EXIT_THREAD_NKEVENT)) {
 		_pthread_wqthread_exit(self);
@@ -2265,12 +2623,12 @@ _pthread_wqthread(pthread_t self, mach_port_t kport, void *stacklowaddr,
 		__workq_kernreturn(WQOPS_THREAD_KEVENT_RETURN, self->arg, self->wq_nevents, 0);
 	} else {
 		self->fun = (void *(*)(void*))__libdispatch_workerfunction;
-		self->arg = (void *)(uintptr_t)pp;
+		self->arg = (void *)(uintptr_t)workq_function2_arg;
 		self->wq_nevents = 0;
 		if (os_likely(__workq_newapi)) {
-			(*__libdispatch_workerfunction)(pp);
+			(*__libdispatch_workerfunction)(workq_function2_arg);
 		} else {
-			_pthread_wqthread_legacy_worker_wrap(pp);
+			_pthread_wqthread_legacy_worker_wrap(workq_function2_arg);
 		}
 		__workq_kernreturn(WQOPS_THREAD_RETURN, NULL, 0, 0);
 	}
@@ -2283,12 +2641,13 @@ _pthread_wqthread(pthread_t self, mach_port_t kport, void *stacklowaddr,
 	 */
 }
 
-
 #pragma mark pthread workqueue API for libdispatch
-
 
 _Static_assert(WORKQ_KEVENT_EVENT_BUFFER_LEN == WQ_KEVENT_LIST_LEN,
 		"Kernel and userland should agree on the event list size");
+
+#define PTHREAD_WORKLOOP_CREATE_OPTIONS_MASK \
+		(uint64_t)(PTHREAD_WORKLOOP_CREATE_WITH_BOUND_THREAD)
 
 void
 pthread_workqueue_setdispatchoffset_np(int offset)
@@ -2308,15 +2667,15 @@ pthread_workqueue_setup(struct pthread_workqueue_config *cfg, size_t cfg_size)
 	}
 
 	switch (cfg->version) {
-		case 1:
-			min_size = offsetof(struct pthread_workqueue_config, queue_label_offs);
-			break;
-		case 2:
-			min_size = sizeof(struct pthread_workqueue_config);
-			break;
-		default:
-			return EINVAL;
-		}
+	case 1:
+		min_size = offsetof(struct pthread_workqueue_config, queue_label_offs);
+		break;
+	case 2:
+		min_size = sizeof(struct pthread_workqueue_config);
+		break;
+	default:
+		return EINVAL;
+	}
 
 	if (!cfg || cfg_size < min_size) {
 		return EINVAL;
@@ -2487,6 +2846,22 @@ _pthread_workqueue_addthreads(int numthreads, pthread_priority_t priority)
 }
 
 int
+_pthread_workqueue_add_cooperativethreads(int numthreads, pthread_priority_t priority)
+{
+	int res = 0;
+
+	if (__libdispatch_workerfunction == NULL) {
+		return EPERM;
+	}
+
+	res = __workq_kernreturn(WQOPS_QUEUE_REQTHREADS2, NULL, numthreads, (int)priority);
+	if (res == -1) {
+		res = errno;
+	}
+	return res;
+}
+
+int
 _pthread_workqueue_set_event_manager_priority(pthread_priority_t priority)
 {
 	int res = __workq_kernreturn(WQOPS_SET_EVENT_MANAGER_PRIORITY, NULL, (int)priority, 0);
@@ -2494,6 +2869,15 @@ _pthread_workqueue_set_event_manager_priority(pthread_priority_t priority)
 		res = errno;
 	}
 	return res;
+}
+
+int
+_pthread_workqueue_allow_send_signals(int preserve_signum)
+{
+	// For chroot, the syscall would just return EINVAL until the
+	// build platform moves to SunburstE.
+	sigset_t set = sigmask(preserve_signum);
+	return __bsdthread_ctl(BSDTHREAD_CTL_WORKQ_ALLOW_SIGMASK, set, 0, 0);
 }
 
 int
@@ -2505,7 +2889,7 @@ _pthread_workloop_create(uint64_t workloop_id, uint64_t options, pthread_attr_t 
 		.kqwlp_flags = 0,
 	};
 
-	if (!attr) {
+	if ((!attr) || (options & ~PTHREAD_WORKLOOP_CREATE_OPTIONS_MASK)) {
 		return EINVAL;
 	}
 
@@ -2523,6 +2907,15 @@ _pthread_workloop_create(uint64_t workloop_id, uint64_t options, pthread_attr_t 
 		params.kqwlp_flags |= KQ_WORKLOOP_CREATE_CPU_PERCENT;
 		params.kqwlp_cpu_percent = attr->cpupercent;
 		params.kqwlp_cpu_refillms = attr->refillms;
+	}
+
+	if (MACH_PORT_VALID(attr->work_interval_port)) {
+		params.kqwlp_flags |= KQ_WORKLOOP_CREATE_WORK_INTERVAL;
+		params.kqwl_wi_port = attr->work_interval_port;
+	}
+
+	if (options & PTHREAD_WORKLOOP_CREATE_WITH_BOUND_THREAD) {
+		params.kqwlp_flags |= KQ_WORKLOOP_CREATE_WITH_BOUND_THREAD;
 	}
 
 	int res = __kqueue_workloop_ctl(KQ_WORKLOOP_CREATE, 0, &params,
@@ -2549,9 +2942,7 @@ _pthread_workloop_destroy(uint64_t workloop_id)
 	return res;
 }
 
-
 #pragma mark Introspection SPI for libpthread.
-
 
 static pthread_introspection_hook_t _pthread_introspection_hook;
 
@@ -2563,11 +2954,22 @@ pthread_introspection_hook_install(pthread_introspection_hook_t hook)
 	return prev;
 }
 
-PTHREAD_NOINLINE
+static inline void
+_pthread_introspection_call_hook(unsigned int event,
+		pthread_t thread, void *addr, size_t size)
+{
+	pthread_t self = pthread_self();
+	uint16_t old = self->introspection;
+	self->introspection = (uint16_t)event;
+	_pthread_introspection_hook(event, thread, addr, size);
+	self->introspection = old;
+}
+
+OS_NOINLINE
 static void
 _pthread_introspection_hook_callout_thread_create(pthread_t t)
 {
-	_pthread_introspection_hook(PTHREAD_INTROSPECTION_THREAD_CREATE, t, t,
+	_pthread_introspection_call_hook(PTHREAD_INTROSPECTION_THREAD_CREATE, t, t,
 			PTHREAD_SIZE);
 }
 
@@ -2578,7 +2980,7 @@ _pthread_introspection_thread_create(pthread_t t)
 	_pthread_introspection_hook_callout_thread_create(t);
 }
 
-PTHREAD_NOINLINE
+OS_NOINLINE
 static void
 _pthread_introspection_hook_callout_thread_start(pthread_t t)
 {
@@ -2592,7 +2994,7 @@ _pthread_introspection_hook_callout_thread_start(pthread_t t)
 		freesize = t->freesize - PTHREAD_SIZE;
 		freeaddr = t->freeaddr;
 	}
-	_pthread_introspection_hook(PTHREAD_INTROSPECTION_THREAD_START, t,
+	_pthread_introspection_call_hook(PTHREAD_INTROSPECTION_THREAD_START, t,
 			freeaddr, freesize);
 }
 
@@ -2603,7 +3005,7 @@ _pthread_introspection_thread_start(pthread_t t)
 	_pthread_introspection_hook_callout_thread_start(t);
 }
 
-PTHREAD_NOINLINE
+OS_NOINLINE
 static void
 _pthread_introspection_hook_callout_thread_terminate(pthread_t t)
 {
@@ -2617,7 +3019,7 @@ _pthread_introspection_hook_callout_thread_terminate(pthread_t t)
 		freesize = t->freesize - PTHREAD_SIZE;
 		freeaddr = t->freeaddr;
 	}
-	_pthread_introspection_hook(PTHREAD_INTROSPECTION_THREAD_TERMINATE, t,
+	_pthread_introspection_call_hook(PTHREAD_INTROSPECTION_THREAD_TERMINATE, t,
 			freeaddr, freesize);
 }
 
@@ -2628,11 +3030,11 @@ _pthread_introspection_thread_terminate(pthread_t t)
 	_pthread_introspection_hook_callout_thread_terminate(t);
 }
 
-PTHREAD_NOINLINE
+OS_NOINLINE
 static void
 _pthread_introspection_hook_callout_thread_destroy(pthread_t t)
 {
-	_pthread_introspection_hook(PTHREAD_INTROSPECTION_THREAD_DESTROY, t, t,
+	_pthread_introspection_call_hook(PTHREAD_INTROSPECTION_THREAD_DESTROY, t, t,
 			PTHREAD_SIZE);
 }
 
@@ -2643,9 +3045,8 @@ _pthread_introspection_thread_destroy(pthread_t t)
 	_pthread_introspection_hook_callout_thread_destroy(t);
 }
 
-
-#if !VARIANT_DYLD
 #pragma mark libplatform shims
+#if !VARIANT_DYLD
 
 #include <platform/string.h>
 
