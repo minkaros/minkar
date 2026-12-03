@@ -67,11 +67,13 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -O
         -DOSATOMIC_USE_INLINED=0 -DOSATOMIC_DEPRECATED=0 ${SEED_DEFS} \
         -DOSSPINLOCK_USE_INLINED=0 \
         -I${.CURDIR}/private -I${.CURDIR}/include -I${.CURDIR}/internal \
-        -I${.CURDIR}/os/resolver \
-        -I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
-        -I${KERNEL_SDKROOT}/usr/local/include -I${KERNEL_SDKROOT}/usr/include \
+        -I${.CURDIR}/os/resolver ${D25_CFLAGS} \
         -I${XNU_SOURCE_DIR}/libsyscall/wrappers \
+        -I${.CURDIR}/../private \
         -I${MINKAR_SDKROOT}/usr/local/include \
         -I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
         ${CFLAGS.${.TARGET:T}}
 
+# Darwin 25's header root (darwin25.mk), filled before its objects build.
+.include "${ROOT_SOURCE_DIR}/Libraries/Libsystem/darwin25.mk"
+${SRCS:R:S/$/.o/}: ${SDK25}/.stamp-${.CURDIR:T}

@@ -2,6 +2,8 @@ SUBDIR =
 LIB = system_platform
 SEED_DEFS = -DLONG_BIT=64
 
+# libCrashReporterClient.a: its own crash annotations (gCRAnnotations), as
+# 375's CR_LDFLAGS links them.
 DYLIB_LDFLAGS = --sysroot=${MINKAR_SDKROOT} -shared -dylib \
 	-Wl,-syslibroot,${MINKAR_SDKROOT}/usr/lib \
         -mmacos-version-min=${MACOS_VERSION_MIN} -fuse-ld=${LD} \
@@ -11,6 +13,7 @@ DYLIB_LDFLAGS = --sysroot=${MINKAR_SDKROOT} -shared -dylib \
         -Wl,-force_load,lib${LIB}.a \
         -L${MINKAR_SDKROOT}/usr/lib/system -L${MINKAR_SDKROOT}/usr/lib \
         -lsystem_kernel -ldyld \
+        ${MINKAR_SDKROOT}/usr/lib/system/libCrashReporterClient.a \
         -Wl,-alias_list,${.CURDIR:H}/xcodeconfig/libplatform.aliases
 
 .PATH: ${.CURDIR}/..
