@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1999-2007 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -46,6 +47,7 @@ LEAF(___ptrace, 0)
 LEAF(___ptrace, 0)
 	xorq	%rax,%rax
 	PICIFY(_errno)
+	NON_LAZY_STUB(_errno)
 	movl	%eax,(%r11)
 	UNIX_SYSCALL_NONAME(ptrace, 4, cerror)
 	ret

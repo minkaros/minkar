@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1999-2010 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -94,6 +95,7 @@ L1:
 	//child here...
 	xorq	%rax, %rax
 	PICIFY(__current_pid)
+	NON_LAZY_STUB(__current_pid)
 	movl	%eax,(%r11)
 L2:
 	// parent ends up here skipping child portion

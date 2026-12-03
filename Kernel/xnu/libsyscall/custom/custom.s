@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1999-2015 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  * 
@@ -96,7 +97,7 @@ __thread_set_tsd_base:
 	.globl _i386_get_ldt
 	ALIGN
 _i386_get_ldt:
-	movl    $SYSCALL_CONSTRUCT_MDEP(6), %eax
+	movl    $ SYSCALL_CONSTRUCT_MDEP(6), %eax
 	MACHDEP_SYSCALL_TRAP
 	jnb		2f
 	movq	%rax, %rdi
@@ -107,7 +108,7 @@ _i386_get_ldt:
 	.globl _i386_set_ldt
 	ALIGN
 _i386_set_ldt:
-	movl    $SYSCALL_CONSTRUCT_MDEP(5), %eax
+	movl    $ SYSCALL_CONSTRUCT_MDEP(5), %eax
 	MACHDEP_SYSCALL_TRAP
 	jnb		2f
 	movq	%rax, %rdi

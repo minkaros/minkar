@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 #
 # Copyright (c) 2010 Apple Inc. All rights reserved.
+# Modifications Copyright (c) 2026 The Minkar contributors
 #
 # @APPLE_OSREFERENCE_LICENSE_HEADER_START@
 # 
@@ -61,12 +62,16 @@ undef $f;
 chomp(my $CC = `xcrun -sdk "$ENV{'SDKROOT'}" -find cc`);
 my @CFLAGS = (
 	"-x assembler-with-cpp",
+	"-mmacos-version-min=$ENV{'MACOS_VERSION_MIN'}",
 	"-c",
 	"-isysroot", $ENV{'SDKROOT'} || "/",
 	"-I".$ENV{"SDKROOT"}."/".$ENV{"SDK_INSTALL_HEADERS_ROOT"}."/usr/include",
 	"-I".$ENV{"SDKROOT"}."/".$ENV{"SDK_INSTALL_HEADERS_ROOT"}."/usr/local/include",
 	"-I".$ENV{"SDKROOT"}."/".$ENV{"SDK_INSTALL_HEADERS_ROOT"}."/System/Library/Frameworks/System.framework/PrivateHeaders",
 );
+# Minkar: headers searched before the SDK's (the kernel's own, while the
+# SDK's are still an older kernel's).
+unshift(@CFLAGS, split(/ /, $ENV{'OTHER_CFLAGS'})) if $ENV{'OTHER_CFLAGS'};
 
 chomp(my $LIBTOOL = `xcrun -sdk "$ENV{'SDKROOT'}" -find libtool`);
 my @LIBTOOLFLAGS = (
@@ -79,7 +84,7 @@ for my $arch (@archs) {
 }
 
 # do each compile
-my $jobs = `sysctl -n hw.ncpu` + 2;
+my $jobs = `nproc` + 2;
 
 for my $src (@sources) {
 	if ($jobs == 0) {
