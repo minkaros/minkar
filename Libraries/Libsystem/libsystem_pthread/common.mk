@@ -21,8 +21,6 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -Os -momit-leaf-frame-pointer \
 	-D__PTHREAD_BUILDING_PTHREAD__ -D__PTHREAD_EXPOSE_INTERNALS__ \
 	-DOS_ATOMIC_CONFIG_MEMORY_ORDER_DEPENDENCY=1 \
 	-I${XNU_USERLAND}/bsd \
-	-I${LIBSYSBIN}/libsystem_kernel/mig_hdr/include \
-	-I${LIBSYSBIN}/libsystem_kernel/mig_hdr/local/include \
 	-I${.CURDIR} -I${.CURDIR}/private -I${.CURDIR}/../private \
 	-I${.CURDIR}/resolver -I${.CURDIR}/../libsystem_c/darwin \
 	-I${MINKAR_SDKROOT}/usr/local/include/pthread \

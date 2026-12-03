@@ -1,7 +1,17 @@
 SUBDIR =
 SLF = /System/Library/Frameworks
 SYSPRIVHDR = System.framework/Versions/B/PrivateHeaders
-XNU = ${XNU_USERLAND}
+# Darwin 25's libsyscall, from the kernel's own xnu (stage 3, block 1, step 1):
+# its mach_msg() is mach_msg2, which the kernel asks of every task.
+XNU = ${XNU_SOURCE_DIR}
+# Its headers as the kernel's build installs them (KERNEL_SDKROOT), found
+# before the SDK's, which are still Darwin 19's.
+# Before xnu's sources (bsd/sys/cdefs.h there is every platform's; the
+# installed one is the Mac's). Private ones first, as in the SDK; and the
+# assembler macros of its
+# EXTERNAL_HEADERS/architecture (UNWIND_EPILOGUE), newer than the SDK's.
+XNU_HDRS = -I${.OBJDIR}/xnu-external -I${KERNEL_SDKROOT}${SLF}/${SYSPRIVHDR} \
+	-I${KERNEL_SDKROOT}/usr/local/include -I${KERNEL_SDKROOT}/usr/include
 MACH_DEFS != echo ${XNU}/osfmk/mach/*.defs
 
 .PATH: ${XNU}/libsyscall
@@ -33,6 +43,7 @@ CFLAGS = -Os -fno-builtin \
 	-DNO_SYSCALL_LEGACY -DCF_OPEN_SOURCE -DCF_EXCLUDE_CSTD_HEADERS \
 	-DDEBUG -D_FORTIFY_SOURCE=0 -DDARWIN_C_SOURCE=DARWIN_C_FULL \
 	-DPRIVATE -DTARGET_OS_BRIDGE=0 -D__DARWIN_UNIX03 \
+	${XNU_HDRS} \
 	-I${XNU}/bsd -I${XNU}/libsyscall/mach -I${.OBJDIR} \
 	-I${XNU}/libsyscall/os \
 	-I${XNU}/libsyscall/wrappers/spawn \
@@ -74,7 +85,6 @@ SRCS = \
 	legacy/connect.c \
 	legacy/mprotect.c \
 	legacy/msync.c \
-	legacy/open.c \
 	legacy/select-pre1050.c \
 	legacy/select.c \
 	legacy/getaudit.c
@@ -97,7 +107,9 @@ SRCS += \
 	cancelable/select.c \
 	cancelable/select-cancel.c \
 	cancelable/sigsuspend.c \
-	cancelable/sigsuspend-cancel.c
+	cancelable/sigsuspend-cancel.c \
+	cancelable/open.c \
+	open-base.c
 
 # custom syscall wrappers
 SRCS += \
@@ -106,6 +118,10 @@ SRCS += \
 # Public names for system calls generated only with two underscores
 SRCS += \
 	sigaltstack.c
+
+# vfork(), which Darwin 25's libsyscall left to Libc, until Libc moves too
+SRCS += \
+	vfork.c
 
 # These Skywalk sources are all empty in the public xnu
 SRCS += \
@@ -177,7 +193,16 @@ SRCS += \
 	string/strcpy.c \
 	string/strlcpy.c \
 	alloc_once.c \
-	log_data.c
+	log_data.c \
+	event_wrappers.c \
+	exclaves.c \
+	kern_debug.c \
+	nfsclnt.c \
+	spawn/posix_spawn_filtering.c \
+	statfs_ext.c \
+	system-version-compat.c \
+	system-version-compat-support.c \
+	os_log_coprocessor.c
 
 # mach traps
 SRCS += \
@@ -209,16 +234,19 @@ SRCS += \
 	mach_right.c \
 	thread_act.c \
 	mach_port.c \
-	mach_vm.c
+	mach_vm.c \
+	mach_eventlink.c \
+	task.c \
+	vm_reclaim.c
 #OBJS = ${SRCS:S/.c$/.o/:S/.s$/.o/}
 
 LDFLAGS = \
 	-umbrella System -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-L${MINKAR_SDKROOT}/usr/lib/system \
 	-Wl,-install_name,/usr/lib/system/libsystem_kernel.dylib \
-	-Wl,-current_version,6153.0.168 -Wl,-compatibility_version,1.0.0
+	-Wl,-current_version,12377.121.6 -Wl,-compatibility_version,1.0.0
 
-MIG_FLAGS = -novouchers -arch ${CpuArch} -cc ${MIGCC} \
+MIG_FLAGS = -novouchers -arch ${CpuArch} -cc ${MIGCC} ${XNU_HDRS} \
 	-I${MINKAR_SDKROOT}/usr/include -I${MINKAR_SDKROOT}/usr/local/include \
 	-mmacos-version-min=${MACOS_VERSION_MIN} -fno-stack-check \
 	-fno-stack-protector
@@ -230,8 +258,13 @@ copy_defs: ${MACH_DEFS}
 	mkdir -p ${MINKAR_SDKROOT}${SLF}/${SYSPRIVHDR}/mach
 	rsync -cL ${MACH_DEFS} ${MINKAR_SDKROOT}${SLF}/${SYSPRIVHDR}/mach/
 
+${.OBJDIR}/xnu-external/architecture: ${XNU}/EXTERNAL_HEADERS/architecture
+	mkdir -p ${.OBJDIR}/xnu-external
+	ln -sfn ${.ALLSRC} ${.TARGET}
+
 # Generate syscall stubs - 24614EF311E7C98600E78584 libsyscalls.a
-${.OBJDIR}/libsyscalls.a: ${XNU}/bsd/kern/syscalls.master copy_defs
+${.OBJDIR}/libsyscalls.a: ${XNU}/bsd/kern/syscalls.master copy_defs \
+	${.OBJDIR}/xnu-external/architecture
 	mkdir -p ${.OBJDIR}/sys
 	env SDKROOT=${MINKAR_SDKROOT} BUILT_PRODUCTS_DIR=${.OBJDIR} \
 	DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
@@ -241,6 +274,7 @@ ${.OBJDIR}/libsyscalls.a: ${XNU}/bsd/kern/syscalls.master copy_defs
 	  ${XNU}/bsd/kern/syscalls.master ${XNU}/libsyscall/custom \
 	  ${XNU}/libsyscall/Platforms MacOSX ${.OBJDIR}/sys
 	env SDKROOT=${MINKAR_SDKROOT} SDK_INSTALL_HEADERS_ROOT=. \
+	OTHER_CFLAGS="${XNU_HDRS}" MACOS_VERSION_MIN=${MACOS_VERSION_MIN} \
 	BUILT_PRODUCTS_DIR=${.OBJDIR} \
 	DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer PATH=${TOOLS}:${PATH} \
 	ARCHS=${CpuArch} SRCROOT=${XNU}/libsyscall OBJROOT=${.OBJDIR} \
@@ -250,14 +284,14 @@ ${.OBJDIR}/libsyscalls.a: ${XNU}/bsd/kern/syscalls.master copy_defs
 # The MIG interfaces libsystem_kernel implements the client side of (the
 # MIGS list of libsyscall's mach_install_mig.sh, plus netname).
 MACH_USER_DEFS = clock.defs clock_priv.defs clock_reply.defs exc.defs \
-	host_priv.defs host_security.defs lock_set.defs mach_host.defs \
+	host_priv.defs host_security.defs mach_eventlink.defs mach_host.defs \
 	mach_port.defs mach_voucher.defs memory_entry.defs processor.defs \
 	processor_set.defs restartable.defs task.defs thread_act.defs \
 	vm_map.defs mach_vm.defs servers/netname.defs
 
 # bash runs the script: it uses [[ ]], and /bin/sh is dash on Debian and
 # Ubuntu (the CI runners).
-${.OBJDIR}/libmach.a: ${MACH_DEFS}
+${.OBJDIR}/libmach.a: ${MACH_DEFS} ${.OBJDIR}/xnu-external/architecture
 	mkdir -p ${.OBJDIR}/obj/mig_hdr/include/mach \
 	  ${.OBJDIR}/obj/mig_hdr/include/servers \
 	  ${.OBJDIR}/obj/internal_hdr/include/mach \
@@ -282,22 +316,24 @@ ${.OBJDIR}/libmach.a: ${MACH_DEFS}
 	done
 	${AR} rcs ${.TARGET} ${.OBJDIR}/obj64/*.o
 
-.for def in thread_act.defs mach_port.defs vm_map.defs mach_vm.defs
-${.OBJDIR}/mach/${def:R}_internal.h: ${XNU}/libsyscall/mach/${def}
-	mkdir -p ${.OBJDIR}/mach
-	${MIG} ${MIG_FLAGS} -header ${.TARGET} ${.ALLSRC}
-
-${.OBJDIR}/lib${LIB}.a: ${.OBJDIR}/mach/${def:R}_internal.h
-# These include them: also with -j.
-thread_act.o mach_port.o mach_vm.o: ${.OBJDIR}/mach/${def:R}_internal.h
-.endfor
+# The *_internal.h headers come from mach_install_mig.sh (internal_hdr),
+# which makes them, as libsyscall needs, for a 32-bit architecture.
 
 lib${LIB}.a: ${.OBJDIR}/libmach.a ${.OBJDIR}/libsyscalls.a
+# Every object includes MIG's headers (mig_hdr), which libmach.a's rule
+# generates: also with -j, and from a clean object directory.
+${SRCS:R:S/$/.o/}: ${.OBJDIR}/libmach.a
 
-${.OBJDIR}/_libc_funcptr.o: ${XNU}/libsyscall/wrappers/_libc_funcptr.c
-	${CC} -c ${.ALLSRC} -o ${.TARGET} ${CFLAGS}
+${.OBJDIR}/_libc_funcptr.o: ${XNU}/libsyscall/wrappers/_libc_funcptr.c ${.OBJDIR}/libmach.a
+	${CC} -c ${XNU}/libsyscall/wrappers/_libc_funcptr.c -o ${.TARGET} ${CFLAGS}
 
-${.OBJDIR}/lib${LIB}.dylib: ${.OBJDIR}/_libc_funcptr.o lib${LIB}.a
+# dyld's static libkernel.a also carries the weak stand-ins of
+# _libc_weak_funcptr.c (malloc, the voucher calls), as Darwin 25's
+# Libsyscall_static does; the dylib must not, or they would hide the real ones.
+${.OBJDIR}/_libc_weak_funcptr.o: ${XNU}/libsyscall/wrappers/_libc_weak_funcptr.c ${.OBJDIR}/libmach.a
+	${CC} -c ${XNU}/libsyscall/wrappers/_libc_weak_funcptr.c -o ${.TARGET} ${CFLAGS}
+
+${.OBJDIR}/lib${LIB}.dylib: ${.OBJDIR}/_libc_funcptr.o ${.OBJDIR}/_libc_weak_funcptr.o lib${LIB}.a
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/lib/kernel
 	${TOOLS}/llvm-libtool-darwin -static -no_warning_for_no_symbols \
 	  -o ${.OBJDIR}/libkernel.a ${.OBJDIR}/lib${LIB}.a \
@@ -306,7 +342,7 @@ ${.OBJDIR}/lib${LIB}.dylib: ${.OBJDIR}/_libc_funcptr.o lib${LIB}.a
 	  -Wl,-force_load,${.OBJDIR}/libkernel.a \
 	  -Wl,-force_load,${.OBJDIR}/_libc_funcptr.o \
 	  -Wl,-install_name,/usr/lib/system/libsystem_kernel.dylib \
-	  -Wl,-current_version,6153.0.168 \
+	  -Wl,-current_version,12377.121.6 \
 	  -Wl,-compatibility_version,1.0.0 \
 	  -L${MINKAR_SDKROOT}/usr/lib/system -lsystem_c -ldyld
 	rsync -cL ${.TARGET} ${MINKAR_SDKROOT}/usr/lib/system/
@@ -323,7 +359,10 @@ ${.OBJDIR}/lib${LIB}.dylib: ${.OBJDIR}/_libc_funcptr.o lib${LIB}.a
 	rsync -c ${XNU}/libsyscall/wrappers/libproc/libproc_internal.h \
 	  ${XNU}/libsyscall/wrappers/spawn/spawn_private.h \
 	  ${MINKAR_SDKROOT}/usr/local/include/
-	rsync -cL ${.OBJDIR}/libkernel.a \
+	${TOOLS}/llvm-libtool-darwin -static -no_warning_for_no_symbols \
+	  -o ${.OBJDIR}/libkernel_static.a ${.OBJDIR}/libkernel.a \
+	  ${.OBJDIR}/_libc_weak_funcptr.o
+	rsync -cL ${.OBJDIR}/libkernel_static.a \
 	  ${MINKAR_SDKROOT}/usr/local/lib/kernel/libkernel.a
 
 .include <bsd.lib.mk>

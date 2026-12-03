@@ -309,3 +309,24 @@ int DNSServiceRefSockFD(DNSServiceRef sdRef)
     (void)sdRef;
     return -1;
 }
+
+/*
+ * Minkar: Darwin 25 has no shared_region_map_and_slide_np system call (438
+ * is nosys) and its libsyscall no stub for it. dyld only calls it to map a
+ * shared cache, which Minkar does not have.
+ */
+struct shared_file_mapping_np;
+struct dyld_cache_slide_info2;
+int __shared_region_map_and_slide_np(int fd, uint32_t count,
+    const struct shared_file_mapping_np *mappings, long slide,
+    const struct dyld_cache_slide_info2 *slideInfo, size_t slideInfoSize);
+
+int
+__shared_region_map_and_slide_np(int fd, uint32_t count,
+    const struct shared_file_mapping_np *mappings, long slide,
+    const struct dyld_cache_slide_info2 *slideInfo, size_t slideInfoSize)
+{
+	(void)fd; (void)count; (void)mappings; (void)slide; (void)slideInfo; (void)slideInfoSize;
+	errno = ENOSYS;
+	return -1;
+}

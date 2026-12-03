@@ -19,7 +19,6 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -Os -w -momit-leaf-frame-pointer \
 	-Wno-int-conversion -Wno-implicit-int \
 	-Wno-implicit-function-declaration \
 	-I${XNU_USERLAND}/bsd \
-	-I${.CURDIR:H}/libsystem_kernel/mig_hdr/include \
 	-I${.CURDIR:H}/private -I${.CURDIR}/internal \
 	-I${.CURDIR}/resolver -I${MINKAR_SDKROOT}${SLF}/${SYSPRIVHDR} \
 	-I${ROOT_BINARY_DIR}/${CpuArch}
