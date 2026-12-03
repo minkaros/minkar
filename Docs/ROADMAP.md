@@ -173,8 +173,10 @@ KX3, `devel` stays on Darwin 19.6.0 and new framework and desktop code builds on
 - [x] KX1 — Darwin 25 boots in QEMU to gate M2 on a branch; after 19.6.0 ships and after R1.
   Done 2 Dec 2026: the image built from `darwin25` at `8dce76435d` passes gate M2 under TCG
   and KVM, and the system boots on PC 1 with Darwin 19's userland
-  ([ADR 0003, sections 11 and 12](ADR/0003-Kernel-Upgrade.md)). Three shortcuts marked
-  `SHORTCUT(KX1 2.6)` stay until the userland moves to Darwin 25.
+  ([ADR 0003, sections 11 and 12](ADR/0003-Kernel-Upgrade.md)). Of the three shortcuts
+  marked `SHORTCUT(KX1 2.6)`, the legacy `mach_msg` trap is gone (`0a8b9f69d6`: the
+  userland's libsyscall is Darwin 25's); Mach hardening and platform restrictions stay off
+  until the userland's IPC moves to Darwin 25 too.
 - [ ] KX2 — Every gate in QEMU, on PC 1 and on PC 2.
 - [ ] KX3 — `devel` moves to Darwin 25; Darwin 19 becomes the 19.6.x maintenance branch.
 

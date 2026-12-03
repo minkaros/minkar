@@ -178,8 +178,10 @@ compila con los dos kernels.
 - [x] KX1 — Darwin 25 arranca en QEMU hasta el gate M2 en una rama; después de publicar 19.6.0 y después de R1.
   Hecho el 2 dic 2026: la imagen compilada desde `darwin25` en `8dce76435d` pasa el gate M2
   con TCG y con KVM, y el sistema arranca en el PC 1 con el userland de Darwin 19
-  ([ADR 0003, secciones 11 y 12](ADR/0003-Kernel-Upgrade.md)). Tres atajos marcados
-  `SHORTCUT(KX1 2.6)` siguen hasta que el userland pase a Darwin 25.
+  ([ADR 0003, secciones 11 y 12](ADR/0003-Kernel-Upgrade.md)). De los tres atajos marcados
+  `SHORTCUT(KX1 2.6)`, la trampa antigua de `mach_msg` ya no está (`0a8b9f69d6`: el
+  libsyscall del userland es el de Darwin 25); el endurecimiento de Mach y las restricciones
+  de plataforma siguen apagados hasta que el IPC del userland pase también a Darwin 25.
 - [ ] KX2 — Todos los gates en QEMU, en el PC 1 y en el PC 2.
 - [ ] KX3 — `devel` pasa a Darwin 25; Darwin 19 queda como la rama de mantenimiento de 19.6.x.
 
