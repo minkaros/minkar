@@ -37,7 +37,7 @@ __FBSDID("$FreeBSD: src/lib/libc/string/ffsll.c,v 1.1 2008/11/03 10:22:19 kib Ex
  * Find First Set bit
  */
 int
-ffsll(unsigned long long mask)
+ffsll(long long mask)
 {
 #if __has_builtin(__builtin_ffsll)
 	return __builtin_ffsll(mask);
@@ -57,13 +57,9 @@ ffsll(unsigned long long mask)
 #endif
 }
 
-/* Why is this guarded behind a variant? The ffs function is used in 
- * libsystem_asl and other places, and nothing else seems to expose it.
- * Perhaps meant to be an aliased symbol - for now, just exposing this.
- */
-//#if VARIANT_DYLD && TARGET_OS_SIMULATOR
+#if VARIANT_DYLD && TARGET_OS_SIMULATOR
 int
-ffsl(unsigned long mask)
+ffsl(long mask)
 {
 #if __has_builtin(__builtin_ffsl)
 	return __builtin_ffsl(mask);
@@ -84,7 +80,7 @@ ffsl(unsigned long mask)
 }
 
 int
-ffs(unsigned int mask)
+ffs(int mask)
 {
 #if __has_builtin(__builtin_ffs)
 	return __builtin_ffs(mask);
@@ -103,5 +99,5 @@ ffs(unsigned int mask)
 	return (bit);
 #endif
 }
-//#endif
+#endif
 

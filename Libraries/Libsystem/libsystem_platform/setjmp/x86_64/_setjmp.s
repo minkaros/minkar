@@ -87,6 +87,7 @@ LEAF(__setjmp, 0)
 	// return 0
 	xorl	%eax, %eax
 	ret
+	UNWIND_EPILOGUE
 
 
 LEAF(__longjmp, 0)
@@ -104,6 +105,7 @@ LEAF(__longjmp, 0)
 	movq	%rsi, %rbp
 	movq	JB_RSP(%rdi), %rsi
 	_OS_PTR_UNMUNGE(%rsi)
+	movsbq	(%rsi), %r12	// probe to detect absolutely corrupt stack pointers
 	movq	%rsi, %rsp
 	movq	JB_R12(%rdi), %r12
 	movq	JB_R13(%rdi), %r13
@@ -122,3 +124,4 @@ LEAF(__longjmp, 0)
 	cld
 
 	jmp		*%rsi
+	UNWIND_EPILOGUE

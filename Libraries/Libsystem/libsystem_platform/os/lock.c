@@ -32,6 +32,7 @@
 #include <mach/thread_switch.h>
 #include <mach/mach_time.h>
 #include <os/tsd.h>
+#include <os/os_sync_wait_on_address.h>
 
 #pragma mark -
 #pragma mark _os_lock_base_t
@@ -72,8 +73,7 @@ _os_lock_corruption_abort(void *lock_ptr OS_UNUSED, uintptr_t lock_value)
 #pragma mark -
 #pragma mark OSSpinLock
 
-OS_NOEXPORT OS_NOINLINE void _OSSpinLockLockSlow(volatile OSSpinLock *l);
-
+OS_ATOMIC_EXPORT OS_NOINLINE void _OSSpinLockLockSlow(volatile OSSpinLock *l);
 OS_ATOMIC_EXPORT void OSSpinLockLock(volatile OSSpinLock *l);
 OS_ATOMIC_EXPORT bool OSSpinLockTry(volatile OSSpinLock *l);
 OS_ATOMIC_EXPORT int spin_lock_try(volatile OSSpinLock *l);
@@ -85,10 +85,11 @@ static const OSSpinLock _OSSpinLockLocked = 1;
 static const OSSpinLock _OSSpinLockLocked = -1;
 #endif
 
-
-
 #if OS_ATOMIC_UP
 // Don't spin on UP
+#elif defined(__arm__) || defined(__arm64__)
+#define OS_LOCK_SPIN_SPIN_TRIES 100
+#define OS_LOCK_SPIN_PAUSE() os_hardware_wfe()
 #else
 #define OS_LOCK_SPIN_SPIN_TRIES 1000
 #define OS_LOCK_SPIN_PAUSE() os_hardware_pause()
@@ -98,16 +99,23 @@ OS_ALWAYS_INLINE
 static uint64_t
 _os_lock_yield_deadline(mach_msg_timeout_t timeout)
 {
-	uint64_t abstime = timeout * NSEC_PER_MSEC;
-#if !(defined(__i386__) || defined(__x86_64__))
+	uint64_t abstime = timeout;
+#if defined(__arm__)
+	// some armv7 targets do not have div, like the armv7 arch
+	// so hardcode the most typical clock resolution it has
+	// as we don't really need accuracy here anyway
+	abstime *= NSEC_PER_MSEC * 128 / 3;
+#elif defined(__i386__) || defined(__x86_64__)
+	// abstime is in nanoseconds
+#else
 	mach_timebase_info_data_t tbi;
 	kern_return_t kr = mach_timebase_info(&tbi);
 	if (kr) return UINT64_MAX;
-	abstime *= tbi.denom;
-	abstime /= tbi.numer;
+	abstime *= (NSEC_PER_MSEC * tbi.denom / tbi.numer);
 #endif
 	return mach_absolute_time() + abstime;
 }
+
 
 OS_ALWAYS_INLINE
 static bool
@@ -147,6 +155,50 @@ _OSSpinLockLockSlow(volatile OSSpinLock *l)
 {
 	return _OSSpinLockLockYield(l); // Don't spin on UP
 }
+#elif defined(__arm64__)
+// Exclusive monitor must be held during WFE <rdar://problem/22300054>
+#if defined(__ARM_ARCH_8_2__)
+void
+_OSSpinLockLockSlow(volatile OSSpinLock *l)
+{
+	uint32_t tries = OS_LOCK_SPIN_SPIN_TRIES;
+	OSSpinLock lock;
+_spin:
+	while (unlikely(lock = os_atomic_load_exclusive(l, relaxed))) {
+		if (unlikely(lock != _OSSpinLockLocked)) {
+			os_atomic_clear_exclusive();
+			return _os_lock_corruption_abort((void *)l, (uintptr_t)lock);
+		}
+		if (unlikely(!tries--)) {
+			os_atomic_clear_exclusive();
+			return _OSSpinLockLockYield(l);
+		}
+		OS_LOCK_SPIN_PAUSE();
+	}
+	os_atomic_clear_exclusive();
+	bool r = os_atomic_cmpxchg(l, 0, _OSSpinLockLocked, acquire);
+	if (likely(r)) return;
+	goto _spin;
+}
+#else // !__ARM_ARCH_8_2__
+void
+_OSSpinLockLockSlow(volatile OSSpinLock *l)
+{
+	uint32_t tries = OS_LOCK_SPIN_SPIN_TRIES;
+	OSSpinLock lock;
+	os_atomic_rmw_loop(l, lock, _OSSpinLockLocked, acquire, if (unlikely(lock)){
+		if (unlikely(lock != _OSSpinLockLocked)) {
+			os_atomic_rmw_loop_give_up(return
+					_os_lock_corruption_abort((void *)l, (uintptr_t)lock));
+		}
+		if (unlikely(!tries--)) {
+			os_atomic_rmw_loop_give_up(return _OSSpinLockLockYield(l));
+		}
+		OS_LOCK_SPIN_PAUSE();
+		continue;
+	});
+}
+#endif // !__ARM_ARCH_8_2__
 #else // !OS_ATOMIC_UP
 void
 _OSSpinLockLockSlow(volatile OSSpinLock *l)
@@ -166,7 +218,6 @@ _spin:
 	goto _spin;
 }
 #endif // !OS_ATOMIC_UP
-
 
 
 #if OS_LOCK_OSSPINLOCK_IS_NOSPINLOCK && !TARGET_OS_SIMULATOR
@@ -342,7 +393,7 @@ _handoff:
 		// Redrive the handoff every 1ms until switching to wait
 		if (option == SWITCH_OPTION_OSLOCK_WAIT) timeout++;
 	}
-	bool r = os_atomic_cmpxchgv2o(l, osl_owner, MACH_PORT_NULL, self, &owner,
+	bool r = os_atomic_cmpxchgv(&l->osl_owner, MACH_PORT_NULL, self, &owner,
 			acquire);
 	if (likely(r)) return;
 	goto _handoff;
@@ -352,7 +403,7 @@ void
 _os_lock_handoff_lock(_os_lock_handoff_t l)
 {
 	os_lock_owner_t self = _os_lock_owner_get_self();
-	bool r = os_atomic_cmpxchg2o(l, osl_owner, MACH_PORT_NULL, self, acquire);
+	bool r = os_atomic_cmpxchg(&l->osl_owner, MACH_PORT_NULL, self, acquire);
 	if (likely(r)) return;
 	return _os_lock_handoff_lock_slow(l);
 }
@@ -361,14 +412,14 @@ bool
 _os_lock_handoff_trylock(_os_lock_handoff_t l)
 {
 	os_lock_owner_t self = _os_lock_owner_get_self();
-	bool r = os_atomic_cmpxchg2o(l, osl_owner, MACH_PORT_NULL, self, acquire);
+	bool r = os_atomic_cmpxchg(&l->osl_owner, MACH_PORT_NULL, self, acquire);
 	return r;
 }
 
 void
 _os_lock_handoff_unlock(_os_lock_handoff_t l)
 {
-	os_atomic_store2o(l, osl_owner, MACH_PORT_NULL, release);
+	os_atomic_store(&l->osl_owner, MACH_PORT_NULL, release);
 }
 
 
@@ -409,13 +460,10 @@ OS_ATOMIC_EXPORT void os_unfair_lock_lock_with_options(os_unfair_lock_t lock,
 OS_ATOMIC_EXPORT bool os_unfair_lock_trylock(os_unfair_lock_t lock);
 OS_ATOMIC_EXPORT void os_unfair_lock_unlock(os_unfair_lock_t lock);
 
-OS_ATOMIC_EXPORT void os_unfair_lock_lock_no_tsd_4libpthread(
-		os_unfair_lock_t lock);
-OS_ATOMIC_EXPORT void os_unfair_lock_unlock_no_tsd_4libpthread(
-		os_unfair_lock_t lock);
-OS_ATOMIC_EXPORT void os_unfair_lock_lock_with_options_4Libc(
-		os_unfair_lock_t lock, os_unfair_lock_options_t options);
-OS_ATOMIC_EXPORT void os_unfair_lock_unlock_4Libc(os_unfair_lock_t lock);
+OS_ATOMIC_EXPORT void os_unfair_lock_lock_no_tsd(os_unfair_lock_t lock,
+		os_unfair_lock_options_t options, mach_port_t mts);
+OS_ATOMIC_EXPORT void os_unfair_lock_unlock_no_tsd(os_unfair_lock_t lock,
+		mach_port_t mts);
 
 OS_NOINLINE OS_NORETURN OS_COLD
 void _os_unfair_lock_recursive_abort(os_lock_owner_t owner);
@@ -430,10 +478,15 @@ _Static_assert(OS_UNFAIR_LOCK_DATA_SYNCHRONIZATION ==
 _Static_assert(OS_UNFAIR_LOCK_ADAPTIVE_SPIN ==
 		ULF_WAIT_ADAPTIVE_SPIN,
 		"check value for OS_UNFAIR_LOCK_ADAPTIVE_SPIN");
+
+_Static_assert(OS_UNFAIR_LOCK_DEADLINE == ULF_DEADLINE,
+		"check value for OS_UNFAIR_LOCK_DEADLINE");
+
 #define OS_UNFAIR_LOCK_OPTIONS_MASK \
 		(os_unfair_lock_options_t)(OS_UNFAIR_LOCK_DATA_SYNCHRONIZATION | \
-				OS_UNFAIR_LOCK_ADAPTIVE_SPIN)
+				OS_UNFAIR_LOCK_ADAPTIVE_SPIN | OS_UNFAIR_LOCK_DEADLINE)
 #define OS_UNFAIR_LOCK_ALLOW_ANONYMOUS_OWNER 0x01000000u
+
 
 
 OS_NOINLINE OS_NORETURN OS_COLD
@@ -456,14 +509,57 @@ OS_NOINLINE OS_NORETURN OS_COLD
 void
 _os_unfair_lock_corruption_abort(os_ulock_value_t current)
 {
-	__LIBPLATFORM_CLIENT_CRASH__(current, "os_unfair_lock is corrupt");
+	if (current >= 0x200 && current <= 0x40000) {
+		/*
+		 * 0x103 tends to be mach_task_self()
+		 * and up to 0x400 ports (512) is pretty common.
+		 * so it might be a thread leaving without unlocking
+		 */
+		__LIBPLATFORM_CLIENT_CRASH__(current,
+				"os_unfair_lock is corrupt, "
+				"or owner thread exited without unlocking");
+	} else {
+		__LIBPLATFORM_CLIENT_CRASH__(current, "os_unfair_lock is corrupt");
+	}
 }
 
 
+#if defined(__i386__) || defined(__x86_64__)
+
+#define _os_lock_deadline_to_duration(deadline_abs) deadline_abs
+#define _os_lock_duration_to_deadline(timeout_ns) timeout_ns
+
+#elif defined(__arm__)
+
+#define _os_lock_deadline_to_duration(deadline_abs) ({ \
+	uint64_t _delta_abs = deadline_abs - mach_absolute_time(); \
+	_delta_abs * 128 / 3; \
+})
+#define _os_lock_duration_to_deadline(timeout_ns) ({ \
+	mach_absolute_time() + (timeout_ns * 3 / 128);
+})
+
+#else
+
+#define _os_lock_deadline_to_duration(deadline_abs) ({ \
+	mach_timebase_info_data_t tbi; \
+	mach_timebase_info(&tbi); \
+	uint64_t _delta_abs = deadline_abs - mach_absolute_time(); \
+	_delta_abs * tbi.numer / tbi.denom; \
+})
+#define _os_lock_duration_to_deadline(timeout_ns) ({ \
+	mach_timebase_info_data_t tbi; \
+	mach_timebase_info(&tbi); \
+	uint64_t abstime = timeout_ns * tbi.denom / tbi.numer; \
+	mach_absolute_time() + abstime; \
+})
+
+#endif
+
 OS_NOINLINE
-static void
-_os_unfair_lock_lock_slow(_os_unfair_lock_t l, os_lock_owner_t self,
-		os_unfair_lock_options_t options)
+static bool
+_os_unfair_lock_lock_slow(_os_unfair_lock_t l,
+		os_unfair_lock_options_t options, uint64_t duration, os_lock_owner_t self)
 {
 	os_unfair_lock_options_t allow_anonymous_owner =
 			options & OS_UNFAIR_LOCK_ALLOW_ANONYMOUS_OWNER;
@@ -471,24 +567,25 @@ _os_unfair_lock_lock_slow(_os_unfair_lock_t l, os_lock_owner_t self,
 	if (unlikely(options & ~OS_UNFAIR_LOCK_OPTIONS_MASK)) {
 		__LIBPLATFORM_CLIENT_CRASH__(options, "Invalid options");
 	}
+
 	os_ulock_value_t current, new, waiters_mask = 0;
-	while (unlikely((current = os_atomic_load2o(l, oul_value, relaxed)) !=
+	while (unlikely((current = os_atomic_load(&l->oul_value, relaxed)) !=
 			OS_LOCK_NO_OWNER)) {
 _retry:
 		if (unlikely(OS_ULOCK_IS_OWNER(current, self, allow_anonymous_owner))) {
-			return _os_unfair_lock_recursive_abort(self);
+			_os_unfair_lock_recursive_abort(self);
 		}
 		new = current & ~OS_ULOCK_NOWAITERS_BIT;
 		if (current != new) {
 			// Clear nowaiters bit in lock value before waiting
-			if (!os_atomic_cmpxchgv2o(l, oul_value, current, new, &current,
+			if (!os_atomic_cmpxchgv(&l->oul_value, current, new, &current,
 					relaxed)){
 				continue;
 			}
 			current = new;
 		}
-		int ret = __ulock_wait(UL_UNFAIR_LOCK | ULF_NO_ERRNO | options,
-				l, current, 0);
+		int ret = __ulock_wait2(UL_UNFAIR_LOCK | ULF_NO_ERRNO | options,
+				l, current, duration, 0);
 		if (unlikely(ret < 0)) {
 			switch (-ret) {
 			case EINTR:
@@ -497,8 +594,10 @@ _retry:
 			case EOWNERDEAD:
 				_os_unfair_lock_corruption_abort(current);
 				break;
+			case ETIMEDOUT:
+				return false;
 			default:
-				__LIBPLATFORM_INTERNAL_CRASH__(-ret, "ulock_wait failure");
+				__LIBPLATFORM_INTERNAL_CRASH__(-ret, "ulock_wait2 failure");
 			}
 		}
 		if (ret > 0) {
@@ -507,15 +606,16 @@ _retry:
 		}
 	}
 	new = self & ~waiters_mask;
-	bool r = os_atomic_cmpxchgv2o(l, oul_value, OS_LOCK_NO_OWNER, new,
+	bool r = os_atomic_cmpxchgv(&l->oul_value, OS_LOCK_NO_OWNER, new,
 			&current, acquire);
 	if (unlikely(!r)) goto _retry;
+	return true; // Successfully acquired
 }
 
 OS_NOINLINE
 static void
-_os_unfair_lock_unlock_slow(_os_unfair_lock_t l, os_ulock_value_t current,
-		os_lock_owner_t self, os_unfair_lock_options_t options)
+_os_unfair_lock_unlock_slow(_os_unfair_lock_t l, os_lock_owner_t self,
+		os_ulock_value_t current, os_unfair_lock_options_t options)
 {
 	os_unfair_lock_options_t allow_anonymous_owner =
 			options & OS_UNFAIR_LOCK_ALLOW_ANONYMOUS_OWNER;
@@ -547,9 +647,9 @@ os_unfair_lock_lock(os_unfair_lock_t lock)
 {
 	_os_unfair_lock_t l = (_os_unfair_lock_t)lock;
 	os_lock_owner_t self = _os_lock_owner_get_self();
-	bool r = os_atomic_cmpxchg2o(l, oul_value, OS_LOCK_NO_OWNER, self, acquire);
+	bool r = os_atomic_cmpxchg(&l->oul_value, OS_LOCK_NO_OWNER, self, acquire);
 	if (likely(r)) return;
-	return _os_unfair_lock_lock_slow(l, self, OS_UNFAIR_LOCK_NONE);
+	return (void) _os_unfair_lock_lock_slow(l, OS_UNFAIR_LOCK_NONE, 0, self);
 }
 
 void
@@ -558,9 +658,9 @@ os_unfair_lock_lock_with_options(os_unfair_lock_t lock,
 {
 	_os_unfair_lock_t l = (_os_unfair_lock_t)lock;
 	os_lock_owner_t self = _os_lock_owner_get_self();
-	bool r = os_atomic_cmpxchg2o(l, oul_value, OS_LOCK_NO_OWNER, self, acquire);
+	bool r = os_atomic_cmpxchg(&l->oul_value, OS_LOCK_NO_OWNER, self, acquire);
 	if (likely(r)) return;
-	return _os_unfair_lock_lock_slow(l, self, options);
+	return (void) _os_unfair_lock_lock_slow(l, options, 0, self);
 }
 
 bool
@@ -568,8 +668,61 @@ os_unfair_lock_trylock(os_unfair_lock_t lock)
 {
 	_os_unfair_lock_t l = (_os_unfair_lock_t)lock;
 	os_lock_owner_t self = _os_lock_owner_get_self();
-	bool r = os_atomic_cmpxchg2o(l, oul_value, OS_LOCK_NO_OWNER, self, acquire);
+	bool r = os_atomic_cmpxchg(&l->oul_value, OS_LOCK_NO_OWNER, self, acquire);
 	return r;
+}
+
+OS_ALWAYS_INLINE
+static bool
+_os_unfair_lock_trylock_with_options_deadline_inline(_os_unfair_lock_t l,
+		os_unfair_lock_options_t options, uint64_t timeout, os_lock_owner_t self)
+{
+	// Until the chroot moves to Sunburst, handle any deadlines as timeouts.
+
+	return _os_unfair_lock_lock_slow(l, options, timeout, self);
+}
+
+static bool
+_os_unfair_lock_trylock_with_options_deadline(_os_unfair_lock_t l,
+		os_unfair_lock_options_t options, uint64_t timeout, os_lock_owner_t self)
+{
+	if (timeout < mach_absolute_time()) return false;
+	return _os_unfair_lock_trylock_with_options_deadline_inline(l, options, timeout, self);
+}
+
+static bool
+_os_unfair_lock_trylock_with_options_duration(_os_unfair_lock_t l,
+		os_unfair_lock_options_t options, uint64_t timeout_ns, os_lock_owner_t self)
+{
+	uint64_t time_to_wait;
+	time_to_wait = _os_lock_duration_to_deadline(timeout_ns);
+	options |= OS_UNFAIR_LOCK_DEADLINE;
+
+	return _os_unfair_lock_trylock_with_options_deadline_inline(l, options, time_to_wait, self);
+}
+
+static bool
+_os_unfair_lock_trylock_with_options_slow(_os_unfair_lock_t l,
+		os_unfair_lock_options_t options, uint64_t timeout, os_lock_owner_t self)
+{
+	if (!(options & OS_UNFAIR_LOCK_DEADLINE)) {
+		if (timeout == 0) return false;
+		return _os_unfair_lock_trylock_with_options_duration(l, options, timeout, self);
+	}
+
+	return _os_unfair_lock_trylock_with_options_deadline(l, options, timeout, self);
+}
+
+bool
+os_unfair_lock_trylock_with_options(os_unfair_lock_t lock,
+		os_unfair_lock_options_t options, uint64_t timeout)
+{
+	_os_unfair_lock_t l = (_os_unfair_lock_t) lock;
+	os_lock_owner_t self = _os_lock_owner_get_self();
+	bool r = os_atomic_cmpxchg(&l->oul_value, OS_LOCK_NO_OWNER, self, acquire);
+	if (likely(r)) return r;
+
+	return _os_unfair_lock_trylock_with_options_slow(l, options, timeout, self);
 }
 
 void
@@ -578,42 +731,56 @@ os_unfair_lock_unlock(os_unfair_lock_t lock)
 	_os_unfair_lock_t l = (_os_unfair_lock_t)lock;
 	os_lock_owner_t self = _os_lock_owner_get_self();
 	os_ulock_value_t current;
-	current = os_atomic_xchg2o(l, oul_value, OS_LOCK_NO_OWNER, release);
+	current = os_atomic_xchg(&l->oul_value, OS_LOCK_NO_OWNER, release);
 	if (likely(current == self)) return;
-	return _os_unfair_lock_unlock_slow(l, current, self, 0);
+	return _os_unfair_lock_unlock_slow(l, self, current, 0);
 }
 
 void
-os_unfair_lock_lock_no_tsd_4libpthread(os_unfair_lock_t lock)
+os_unfair_lock_lock_no_tsd(os_unfair_lock_t lock,
+		os_unfair_lock_options_t options, mach_port_t self)
 {
 	_os_unfair_lock_t l = (_os_unfair_lock_t)lock;
-	os_lock_owner_t self = OS_ULOCK_ANONYMOUS_OWNER;
-	bool r = os_atomic_cmpxchg2o(l, oul_value, OS_LOCK_NO_OWNER, self, acquire);
+	bool r = os_atomic_cmpxchg(&l->oul_value, OS_LOCK_NO_OWNER, self, acquire);
 	if (likely(r)) return;
-	return _os_unfair_lock_lock_slow(l, self,
-			OS_UNFAIR_LOCK_DATA_SYNCHRONIZATION|
-			OS_UNFAIR_LOCK_ALLOW_ANONYMOUS_OWNER);
+	return (void) _os_unfair_lock_lock_slow(l, options, 0, self);
 }
 
 void
-os_unfair_lock_unlock_no_tsd_4libpthread(os_unfair_lock_t lock)
+os_unfair_lock_unlock_no_tsd(os_unfair_lock_t lock, mach_port_t self)
 {
 	_os_unfair_lock_t l = (_os_unfair_lock_t)lock;
-	os_lock_owner_t self = OS_ULOCK_ANONYMOUS_OWNER;
 	os_ulock_value_t current;
-	current = os_atomic_xchg2o(l, oul_value, OS_LOCK_NO_OWNER, release);
+	current = os_atomic_xchg(&l->oul_value, OS_LOCK_NO_OWNER, release);
 	if (likely(current == self)) return;
-	return _os_unfair_lock_unlock_slow(l, current, self,
-			OS_UNFAIR_LOCK_ALLOW_ANONYMOUS_OWNER);
+	return _os_unfair_lock_unlock_slow(l, self, current, 0);
+}
+
+// Following section is an API surface of existing
+// os_unfair_lock_lock_with_options SPIs surface and its variants.
+
+_Static_assert(OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN ==
+			   ULF_WAIT_ADAPTIVE_SPIN,
+		"check value for OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN");
+
+OS_ATOMIC_EXPORT void os_unfair_lock_lock_with_flags(os_unfair_lock_t lock,
+	os_unfair_lock_flags_t flags);
+
+void
+os_unfair_lock_lock_with_flags(os_unfair_lock_t lock,
+	os_unfair_lock_flags_t flags)
+{
+	return os_unfair_lock_lock_with_options(lock,
+		(os_unfair_lock_options_t)flags);
 }
 
 
 void
-os_unfair_lock_assert_owner(os_unfair_lock_t lock)
+os_unfair_lock_assert_owner(const os_unfair_lock *lock)
 {
-	_os_unfair_lock_t l = (_os_unfair_lock_t)lock;
+	const struct _os_unfair_lock_s *l = (const struct _os_unfair_lock_s *)lock;
 	os_lock_owner_t self = _os_lock_owner_get_self();
-	os_ulock_value_t current = os_atomic_load2o(l, oul_value, relaxed);
+	os_ulock_value_t current = os_atomic_load(&l->oul_value, relaxed);
 	if (unlikely(OS_ULOCK_IS_NOT_OWNER(current, self, 0))) {
 		__LIBPLATFORM_CLIENT_CRASH__(current, "Assertion failed: "
 				"Lock unexpectedly not owned by current thread");
@@ -621,11 +788,11 @@ os_unfair_lock_assert_owner(os_unfair_lock_t lock)
 }
 
 void
-os_unfair_lock_assert_not_owner(os_unfair_lock_t lock)
+os_unfair_lock_assert_not_owner(const os_unfair_lock *lock)
 {
-	_os_unfair_lock_t l = (_os_unfair_lock_t)lock;
+	const struct _os_unfair_lock_s *l = (const struct _os_unfair_lock_s *)lock;
 	os_lock_owner_t self = _os_lock_owner_get_self();
-	os_ulock_value_t current = os_atomic_load2o(l, oul_value, relaxed);
+	os_ulock_value_t current = os_atomic_load(&l->oul_value, relaxed);
 	if (unlikely(OS_ULOCK_IS_OWNER(current, self, 0))) {
 		__LIBPLATFORM_CLIENT_CRASH__(current, "Assertion failed: "
 				"Lock unexpectedly owned by current thread");
@@ -648,9 +815,6 @@ void os_unfair_recursive_lock_unlock(os_unfair_recursive_lock_t lock);
 
 OS_ATOMIC_EXPORT
 bool os_unfair_recursive_lock_tryunlock4objc(os_unfair_recursive_lock_t lock);
-
-OS_ATOMIC_EXPORT
-void os_unfair_recursive_lock_unlock_forked_child(os_unfair_recursive_lock_t lock);
 
 
 static inline os_lock_owner_t
@@ -676,7 +840,7 @@ os_unfair_recursive_lock_lock_with_options(os_unfair_recursive_lock_t lock,
 	os_lock_owner_t cur, self = _os_lock_owner_get_self();
 	_os_unfair_lock_t l = (_os_unfair_lock_t)&lock->ourl_lock;
 
-	if (likely(os_atomic_cmpxchgv2o(l, oul_value,
+	if (likely(os_atomic_cmpxchgv(&l->oul_value,
 			OS_LOCK_NO_OWNER, self, &cur, acquire))) {
 		return;
 	}
@@ -686,7 +850,7 @@ os_unfair_recursive_lock_lock_with_options(os_unfair_recursive_lock_t lock,
 		return;
 	}
 
-	return _os_unfair_lock_lock_slow(l, self, options);
+	return (void) _os_unfair_lock_lock_slow(l, options, 0, self);
 }
 
 bool
@@ -695,7 +859,7 @@ os_unfair_recursive_lock_trylock(os_unfair_recursive_lock_t lock)
 	os_lock_owner_t cur, self = _os_lock_owner_get_self();
 	_os_unfair_lock_t l = (_os_unfair_lock_t)&lock->ourl_lock;
 
-	if (likely(os_atomic_cmpxchgv2o(l, oul_value,
+	if (likely(os_atomic_cmpxchgv(&l->oul_value,
 			OS_LOCK_NO_OWNER, self, &cur, acquire))) {
 		return true;
 	}
@@ -725,9 +889,9 @@ _os_unfair_recursive_lock_unlock(os_unfair_recursive_lock_t lock,
 
 	_os_unfair_lock_t l = (_os_unfair_lock_t)lock;
 	os_ulock_value_t current;
-	current = os_atomic_xchg2o(l, oul_value, OS_LOCK_NO_OWNER, release);
+	current = os_atomic_xchg(&l->oul_value, OS_LOCK_NO_OWNER, release);
 	if (likely(current == self)) return;
-	return _os_unfair_lock_unlock_slow(l, current, self, 0);
+	return _os_unfair_lock_unlock_slow(l, self, current, 0);
 }
 
 void
@@ -748,6 +912,7 @@ os_unfair_recursive_lock_tryunlock4objc(os_unfair_recursive_lock_t lock)
 	}
 	return false;
 }
+
 
 void
 os_unfair_recursive_lock_unlock_forked_child(os_unfair_recursive_lock_t lock)
@@ -817,7 +982,7 @@ _os_nospin_lock_lock_slow(_os_nospin_lock_t l)
 	os_lock_owner_t self = _os_lock_owner_get_self();
 	os_ulock_value_t current, new, waiters_mask = 0;
 	uint32_t timeout = 1;
-	while (unlikely((current = os_atomic_load2o(l, oul_value, relaxed)) !=
+	while (unlikely((current = os_atomic_load(&l->oul_value, relaxed)) !=
 			OS_LOCK_NO_OWNER)) {
 _retry:
 		new = current & ~OS_ULOCK_NOWAITERS_BIT;
@@ -825,7 +990,7 @@ _retry:
 		// be 1, check that new didn't become 0 (unlocked) by clearing this bit
 		if (current != new && new) {
 			// Clear nowaiters bit in lock value before waiting
-			if (!os_atomic_cmpxchgv2o(l, oul_value, current, new, &current,
+			if (!os_atomic_cmpxchgv(&l->oul_value, current, new, &current,
 					relaxed)){
 				continue;
 			}
@@ -851,7 +1016,7 @@ _retry:
 		}
 	}
 	new = self & ~waiters_mask;
-	bool r = os_atomic_cmpxchgv2o(l, oul_value, OS_LOCK_NO_OWNER, new,
+	bool r = os_atomic_cmpxchgv(&l->oul_value, OS_LOCK_NO_OWNER, new,
 			&current, acquire);
 	if (unlikely(!r)) goto _retry;
 }
@@ -887,7 +1052,7 @@ void
 _os_nospin_lock_lock(_os_nospin_lock_t l)
 {
 	os_lock_owner_t self = _os_lock_owner_get_self();
-	bool r = os_atomic_cmpxchg2o(l, oul_value, OS_LOCK_NO_OWNER, self, acquire);
+	bool r = os_atomic_cmpxchg(&l->oul_value, OS_LOCK_NO_OWNER, self, acquire);
 	if (likely(r)) return;
 	return _os_nospin_lock_lock_slow(l);
 }
@@ -896,7 +1061,7 @@ bool
 _os_nospin_lock_trylock(_os_nospin_lock_t l)
 {
 	os_lock_owner_t self = _os_lock_owner_get_self();
-	bool r = os_atomic_cmpxchg2o(l, oul_value, OS_LOCK_NO_OWNER, self, acquire);
+	bool r = os_atomic_cmpxchg(&l->oul_value, OS_LOCK_NO_OWNER, self, acquire);
 	return r;
 }
 
@@ -905,7 +1070,7 @@ _os_nospin_lock_unlock(_os_nospin_lock_t l)
 {
 	os_lock_owner_t self = _os_lock_owner_get_self();
 	os_ulock_value_t current;
-	current = os_atomic_xchg2o(l, oul_value, OS_LOCK_NO_OWNER, release);
+	current = os_atomic_xchg(&l->oul_value, OS_LOCK_NO_OWNER, release);
 	if (likely(current == self)) return;
 	return _os_nospin_lock_unlock_slow(l, current);
 }
@@ -1171,5 +1336,190 @@ _os_once(os_once_t *val, void *ctxt, os_function_t func)
 		return _os_once_callout(og, ctxt, func, self);
 	}
 	return _os_once_gate_wait(og, ctxt, func, self);
+}
+
+
+#pragma mark -
+#pragma mark os_sync_wait_on_address
+
+#define OS_SYNC_WAIT_ON_ADDRESS_FLAGS_MASK \
+		(os_sync_wait_on_address_flags_t)(OS_SYNC_WAIT_ON_ADDRESS_SHARED)
+
+#define OS_SYNC_WAKE_BY_ADDRESS_FLAGS_MASK \
+		(os_sync_wake_by_address_flags_t)(OS_SYNC_WAKE_BY_ADDRESS_SHARED)
+
+#define OS_ADDR_SIZE_VALID(size) \
+		((size == 4) || (size == 8))
+
+OS_ATOMIC_EXPORT int os_sync_wait_on_address(void *addr,
+										uint64_t value,
+										size_t size,
+										os_sync_wait_on_address_flags_t flags);
+
+OS_ATOMIC_EXPORT int os_sync_wait_on_address_with_deadline(void *addr,
+										uint64_t value,
+										size_t size,
+										os_sync_wait_on_address_flags_t flags,
+										os_clockid_t clockid,
+										uint64_t deadline);
+
+OS_ATOMIC_EXPORT int os_sync_wait_on_address_with_timeout(void *addr,
+										uint64_t value,
+										size_t size,
+										os_sync_wait_on_address_flags_t flags,
+										os_clockid_t clockid,
+										uint64_t timeout_ns);
+
+OS_ATOMIC_EXPORT int os_sync_wake_by_address_any(void *addr,
+										size_t size,
+										os_sync_wake_by_address_flags_t flags);
+
+OS_ATOMIC_EXPORT int os_sync_wake_by_address_all(void *addr,
+										size_t size,
+										os_sync_wake_by_address_flags_t flags);
+
+OS_ALWAYS_INLINE
+static uint32_t
+_os_ulock_operation(size_t size, bool is_shared)
+{
+	switch(size) {
+		case 4:
+			return (is_shared ?
+				UL_COMPARE_AND_WAIT_SHARED : UL_COMPARE_AND_WAIT);
+		case 8:
+			return (is_shared ?
+				UL_COMPARE_AND_WAIT64_SHARED : UL_COMPARE_AND_WAIT64);
+	}
+	return 0;
+}
+
+int
+os_sync_wait_on_address_with_deadline(void *addr,
+									  uint64_t value,
+									  size_t size,
+									  os_sync_wait_on_address_flags_t flags,
+									  os_clockid_t clockid,
+									  uint64_t deadline)
+{
+	if (unlikely((flags & ~OS_SYNC_WAIT_ON_ADDRESS_FLAGS_MASK) ||
+				 !OS_ADDR_SIZE_VALID(size) ||
+				 !deadline)) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	// The default kernel implementation uses MAT today.
+	if (clockid != OS_CLOCK_MACH_ABSOLUTE_TIME) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	uint32_t ul_operation = _os_ulock_operation(size,
+								(flags & OS_SYNC_WAIT_ON_ADDRESS_SHARED));
+
+	uint32_t ul_flags = ULF_DEADLINE | ULF_NO_ERRNO;
+
+
+	int ret = __ulock_wait2(ul_operation | ul_flags, addr, value, deadline, 0);
+	if (unlikely(ret < 0)) {
+		errno = -ret;
+		return -1;
+	}
+	return ret;
+}
+
+int
+os_sync_wait_on_address_with_timeout(void *addr,
+									 uint64_t value,
+									 size_t size,
+									 os_sync_wait_on_address_flags_t flags,
+									 os_clockid_t clockid,
+									 uint64_t timeout_ns)
+{
+	if (unlikely((flags & ~OS_SYNC_WAIT_ON_ADDRESS_FLAGS_MASK) ||
+				 !OS_ADDR_SIZE_VALID(size) ||
+				 !timeout_ns)) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	// The default kernel implementation uses MAT today.
+	if (clockid != OS_CLOCK_MACH_ABSOLUTE_TIME) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	uint32_t ul_operation = _os_ulock_operation(size,
+								(flags & OS_SYNC_WAIT_ON_ADDRESS_SHARED));
+	int ret = __ulock_wait2(ul_operation | ULF_NO_ERRNO,
+								addr, value, timeout_ns, 0);
+	if (unlikely(ret < 0)) {
+		errno = -ret;
+		return -1;
+	}
+	return ret;
+}
+
+int
+os_sync_wait_on_address(void *addr,
+						uint64_t value,
+						size_t size,
+						os_sync_wait_on_address_flags_t flags)
+{
+	if (unlikely((flags & ~OS_SYNC_WAIT_ON_ADDRESS_FLAGS_MASK) ||
+				 !OS_ADDR_SIZE_VALID(size))) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	uint32_t ul_operation = _os_ulock_operation(size,
+								(flags & OS_SYNC_WAIT_ON_ADDRESS_SHARED));
+	int ret = __ulock_wait2(ul_operation | ULF_NO_ERRNO,
+								addr, value, 0 /* timeout */, 0);
+	if (unlikely(ret < 0)) {
+		errno = -ret;
+		return -1;
+	}
+	return ret;
+}
+
+OS_ALWAYS_INLINE
+static int
+_os_sync_wake_by_address(void *addr,
+						 size_t size,
+						 os_sync_wake_by_address_flags_t flags,
+						 uint32_t ul_flags) {
+
+	if (unlikely((flags & ~OS_SYNC_WAKE_BY_ADDRESS_FLAGS_MASK) ||
+				 !OS_ADDR_SIZE_VALID(size))) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	uint32_t ul_operation = _os_ulock_operation(size,
+								(flags & OS_SYNC_WAKE_BY_ADDRESS_SHARED));
+	int ret = __ulock_wake(ul_operation | ul_flags | ULF_NO_ERRNO, addr, 0);
+	if (unlikely(ret < 0)) {
+		errno = -ret;
+		return -1;
+	}
+	return ret;
+}
+
+int
+os_sync_wake_by_address_any(void *addr,
+							size_t size,
+							os_sync_wake_by_address_flags_t flags)
+{
+	/* The default behaviour of __ulock_wake is to wake any. */
+	return _os_sync_wake_by_address(addr, size, flags, 0);
+}
+
+int
+os_sync_wake_by_address_all(void *addr,
+							size_t size,
+							os_sync_wake_by_address_flags_t flags)
+{
+	return _os_sync_wake_by_address(addr, size, flags, ULF_WAKE_ALL);
 }
 

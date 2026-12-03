@@ -13,7 +13,13 @@ from them.
   701f4d1a24ae), unmodified (SPDX:Apache-2.0)
 - CommonCrypto: CommonCrypto-60165.120.1, the version Darwin 19.6.0 lists
   (not compared file by file) (SPDX:APSL-2.0)
-- libplatform: libplatform-220.100.1 (77 of 83) (SPDX:APSL-2.0)
+- libplatform: on the darwin25 branch, libplatform-375.120.2 (Darwin 25,
+  tag of github.com/apple-oss-distributions/libplatform): src/ (at the top
+  of libsystem_platform), internal/, include/, private/, xcodeconfig/ and
+  .upstream_base_commits, unmodified on import (SPDX:APSL-2.0,
+  SPDX:Apache-2.0, BSD per file; LICENSE is the repository's Apache-2.0).
+  Its include/ and private/ are its own build's: the components still on
+  Darwin 19 keep Libraries/Libsystem/private and the seed SDK's headers.
 - libmalloc: libmalloc-283.100.6 (279 of 284) (SPDX:APSL-2.0)
 - Libinfo: Libinfo-538 (175 of 190) (SPDX:APSL-2.0); since 1 Dec 2026 its
   rpc.subproj and nis.subproj are OpenBSD's code instead (below)

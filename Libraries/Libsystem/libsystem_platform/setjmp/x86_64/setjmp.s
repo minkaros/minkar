@@ -68,6 +68,7 @@ LEAF(_sigsetjmp, 0)
 	cmpl	$0, %esi		// if savemask != 0
 	jne	_setjmp			 // setjmp(jmpbuf);
 	jmp	L_do__setjmp		// else _setjmp(jmpbuf);
+	UNWIND_EPILOGUE
 
 LEAF(_setjmp, 0)
 	pushq	%rdi			// Preserve the jmp_buf across the call
@@ -93,12 +94,14 @@ LEAF(_setjmp, 0)
 
 L_do__setjmp:
 	BRANCH_EXTERN(__setjmp)
+	UNWIND_EPILOGUE
 
 LEAF(_siglongjmp, 0)
 	// %rdi is sigjmp_buf * jmpbuf;
 	cmpl	$0, JB_SAVEMASK(%rdi)      // if jmpbuf[_JBLEN] != 0
 	jne	_longjmp		//     longjmp(jmpbuf, var);
 	jmp	L_do__longjmp	       // else _longjmp(jmpbuf, var);
+	UNWIND_EPILOGUE
 
 LEAF(_longjmp, 0)
 	// %rdi is address of jmp_buf (saved context)
@@ -109,7 +112,7 @@ LEAF(_longjmp, 0)
 	movq	%rsp, %rsi			// set = address where we stored the mask
 	xorq	%rdx, %rdx			// oset = NULL
 	CALL_EXTERN_AGAIN(_sigprocmask)
-	
+
 	// Restore sigaltstack status
 	movq	16(%rsp), %rdi			// Grab jmpbuf but leave it on the stack
 	movl 	JB_ONSTACK(%rdi), %edi		// Pass old state to _sigunaltstack()

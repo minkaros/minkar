@@ -50,8 +50,11 @@ OS_ENUM(os_log_type, uint8_t,
 	OS_LOG_TYPE_DEBUG   = 0x02,
 );
 #else // !TARGET_OS_DRIVERKIT
+#include <os/log_simple_private.h>
 
 #define ASL_LOG_PATH _PATH_LOG
+
+#include "os/internal.h"
 
 extern ssize_t __sendto(int, const void *, size_t, int, const struct sockaddr *, socklen_t);
 extern int __gettimeofday(struct timeval *, struct timezone *);
@@ -69,7 +72,7 @@ struct asl_context {
 	bool asl_enabled;
 	const char *progname;
 	int asl_fd;
-#if TARGET_OS_SIMULATOR && !TARGET_OS_IOSMAC
+#if TARGET_OS_SIMULATOR && !TARGET_OS_MACCATALYST
 	const char *sim_log_path;
 	os_unfair_lock sim_connect_lock;
 #else
@@ -80,8 +83,7 @@ struct asl_context {
 static struct asl_context* _simple_asl_get_context(void);
 static void _simple_asl_init_context(void *ctx);
 static int _simple_asl_connect(const char *log_path);
-static void _simple_asl_connect_once(void * __unused arg);
-static int _simple_asl_get_fd(void);
+int _simple_asl_get_fd(void);
 
 /*
  * Simplified ASL log interface; does not use malloc.  Unfortunately, this
@@ -131,14 +133,42 @@ _simple_asl_connect(const char *log_path)
 	return fd;
 }
 
+#if !TARGET_OS_SIMULATOR || TARGET_OS_MACCATALYST
 static void
 _simple_asl_connect_once(void * __unused once_arg)
 {
 	struct asl_context *ctx = _simple_asl_get_context();
+	// Need to check whether we're potentially arriving after
+	// _os_log_simple_reinit_4launchd
+	if (ctx->asl_fd == -1) {
+		ctx->asl_fd = _simple_asl_connect(ASL_LOG_PATH);
+	}
+}
+#endif
+
+void
+_os_log_simple_reinit_4launchd(void)
+{
+#if TARGET_OS_SIMULATOR && !TARGET_OS_MACCATALYST
+	// nothing to do; the regular setup flow should work because the connection
+	// attempt won't happen until IOS_SIMULATOR_SYSLOG_SOCKET is set in the
+	// environment, which launchd doesn't do until after the socket is ready to
+	// connect
+#else
+	struct asl_context *ctx = _simple_asl_get_context();
+	if (!ctx->asl_enabled) {
+		return;
+	}
+
+	if (ctx->asl_fd != -1) {
+		__LIBPLATFORM_CLIENT_CRASH__(ctx->asl_fd, "asl fd already initialized");
+	}
+
 	ctx->asl_fd = _simple_asl_connect(ASL_LOG_PATH);
+#endif
 }
 
-static int
+int
 _simple_asl_get_fd(void)
 {
 	struct asl_context *ctx = _simple_asl_get_context();
@@ -146,7 +176,7 @@ _simple_asl_get_fd(void)
 		return -1;
 	}
 
-#if TARGET_OS_SIMULATOR && !TARGET_OS_IOSMAC
+#if TARGET_OS_SIMULATOR && !TARGET_OS_MACCATALYST
 	os_unfair_lock_lock_with_options(&ctx->sim_connect_lock,
 			OS_UNFAIR_LOCK_DATA_SYNCHRONIZATION);
 	if (ctx->sim_log_path) {
@@ -302,22 +332,11 @@ _simple_asl_send(_SIMPLE_STRING __b)
 void
 _simple_asl_log_prog(int level, const char *facility, const char *message, const char *prog)
 {
+#if !TARGET_OS_DRIVERKIT
+	_os_log_simple_shim(os_log_simple_type_from_asl(level), facility, message);
+#else // TARGET_OS_DRIVERKIT
 	_SIMPLE_STRING b = _simple_asl_msg_new();
 	if (b == NULL) return;
-
-#if !TARGET_OS_DRIVERKIT
-	char lstr[2];
-	if (level < 0) level = 0;
-	if (level > 7) level = 7;
-	lstr[0] = level + '0';
-	lstr[1] = '\0';
-
-	_simple_asl_msg_set(b, "Sender", prog);
-	_simple_asl_msg_set(b, "Level", lstr);
-	_simple_asl_msg_set(b, "Facility", facility);
-	_simple_asl_msg_set(b, "Message", message);
-	_simple_asl_send(b);
-#else // TARGET_OS_DRIVERKIT
 	if (prog) _simple_asl_msg_set(b, "Sender", prog);
 	_simple_asl_msg_set(b, "Facility", facility);
 	_simple_asl_msg_set(b, "Message", message);
@@ -328,8 +347,8 @@ _simple_asl_log_prog(int level, const char *facility, const char *message, const
 	char *cp;
 	cp = _simple_string(b);
 	log_data_as_kernel(0, type, cp, strlen(cp) + 1);
-#endif // TARGET_OS_DRIVERKIT
 	_simple_sfree(b);
+#endif // TARGET_OS_DRIVERKIT
 }
 
 void

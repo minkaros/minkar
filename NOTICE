@@ -104,7 +104,9 @@ license, BSD-3-Clause or GPL-2.0, at the user's choice, per its headers
 
 Apple open source - Apache License 2.0
 - libdispatch (Libraries/Libsystem/libdispatch/LICENSE)
-- libsystem_platform (Libraries/Libsystem/libsystem_platform/LICENSE)
+- libsystem_platform (Libraries/Libsystem/libsystem_platform/LICENSE); its
+  files without a notice of their own (OSAtomicFifo.c and .h,
+  ucontext/arm64/mcontext.c, force_libplatform_to_build.c) are under it
 - launchd and launchctl (BSD/sbin/launchd, BSD/bin/launchctl), per file
   headers
 - mDNSResponder (BSD/usr.sbin/mDNSResponder/LICENSE; some files are
