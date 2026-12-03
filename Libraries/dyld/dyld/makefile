@@ -128,7 +128,13 @@ all: ${LIB}
 
 ${LIB}: ${.OBJDIR}/${LIB}
 
-${.OBJDIR}/${LIB}: ${OBJS}
+# The static libraries it links (libsyscall's, libplatform's, libpthread's,
+# Libc's), so that a new one relinks dyld.
+DYLD_STATIC_LIBS = ${MINKAR_SDKROOT}/usr/local/lib/kernel/libkernel.a \
+	${MINKAR_SDKROOT}/usr/local/lib/dyld/libplatform.a \
+	${MINKAR_SDKROOT}/usr/local/lib/dyld/libpthread.a \
+	${MINKAR_SDKROOT}/usr/local/lib/dyld/libc.a
+${.OBJDIR}/${LIB}: ${OBJS} ${DYLD_STATIC_LIBS:@l@${exists($l):?$l:}@}
 	${CC} -fuse-ld=${LD} -o ${.TARGET} ${OBJS:O:u} ${LDFLAGS}
 	mkdir -p ${MINKAR_SDKROOT}/usr/lib ${ROOT_BINARY_DIR}/sysroot/usr/lib
 	rsync -cL ${.TARGET} ${MINKAR_SDKROOT}/usr/lib/
