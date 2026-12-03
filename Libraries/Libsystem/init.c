@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2007, 2008, 2011-2013 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -51,6 +52,7 @@ extern void mach_init(void);			// from libsystem_kernel.dylib
 extern void __libplatform_init(void *future_use, const char *envp[], const char *apple[], const struct ProgramVars *vars);
 extern void __pthread_init(const struct _libpthread_functions *libpthread_funcs, const char *envp[], const char *apple[], const struct ProgramVars *vars);	// from libsystem_pthread.dylib
 extern void __malloc_init(const char *apple[]); // from libsystem_malloc.dylib
+extern void __malloc_late_init(const void *); // from libsystem_malloc.dylib (Minkar)
 extern void __keymgr_initializer(void);		// from libkeymgr.dylib
 extern void _dyld_initializer(void);		// from libdyld.dylib
 extern void libdispatch_init(void);		// from libdispatch.dylib
@@ -203,12 +205,22 @@ libSystem_initializer(int argc,
 #endif
 	};
 	
-	static const struct _malloc_functions malloc_funcs = {
+	/*
+	 * Minkar: libsystem_malloc is libmalloc-812 (Darwin 25), whose late
+	 * init is __malloc_late_init(), with this layout (its struct
+	 * _malloc_late_init, version 1), while this file is still
+	 * Libsystem-1281's.
+	 */
+	static const struct {
+		unsigned long version;
+		void *(*dlopen)(const char *path, int mode);
+		void *(*dlsym)(void *handle, const char *symbol);
+		bool internal_diagnostics;
+	} malloc_late_init = {
 		.version = 1,
-#if !TARGET_OS_DRIVERKIT
 		.dlopen = dlopen,
 		.dlsym = dlsym,
-#endif
+		.internal_diagnostics = false,
 	};
 	
 	_libSystem_ktrace0(ARIADNE_LIFECYCLE_libsystem_init | DBG_FUNC_START);
@@ -272,7 +284,7 @@ libSystem_initializer(int argc,
 	_libSystem_ktrace_init_func(DARWIN);
 #endif // !TARGET_OS_DRIVERKIT
 
-	__stack_logging_early_finished(&malloc_funcs);
+	__malloc_late_init(&malloc_late_init);
 
         __libcxx_init();
 
