@@ -69,9 +69,11 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	${XNU_USERLAND}/bsd/sys/make_symbol_aliasing.sh \
 		${MINKAR_SDKROOT} ${.OBJDIR}/_symbol_aliasing.h
 	rsync -c ${.OBJDIR}/_symbol_aliasing.h ${MINKAR_SDKROOT}/usr/include/sys/_symbol_aliasing.h
+	# libpthread's sys/ headers, Darwin 19's, from this seed (until the SDK
+	# moves to Darwin 25 with Libc): a script of libpthread-416's, kept here.
 	cd ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_pthread && \
 		env DSTROOT=${MINKAR_SDKROOT} SDK_INSTALL_HEADERS_ROOT=. \
-		sh xcodescripts/install-sys-headers.sh
+		sh ${.CURDIR}/install-pthread-sys-headers.sh
 	mkdir -p ${MINKAR_SDKROOT}/usr/include/objc
 	rsync -cL ${objc_path}/runtime/runtime.h ${objc_path}/runtime/objc.h \
 		${objc_path}/runtime/objc-sync.h ${objc_path}/runtime/objc-exception.h \
