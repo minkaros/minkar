@@ -33,6 +33,8 @@ D25_HEADERS =		${LIBSYSTEM_SRC}/libsystem_platform/include:usr/include \
 	${LIBSYSTEM_SRC}/libsystem_platform/private:usr/local/include \
 	${LIBSYSTEM_SRC}/libsystem_pthread/include:usr/include \
 	${LIBSYSTEM_SRC}/libsystem_pthread/private:usr/local/include \
+	${LIBSYSTEM_SRC}/libsystem_malloc/include:usr/include \
+	${LIBSYSTEM_SRC}/libsystem_malloc/private:usr/local/include \
 	${XNU_SOURCE_DIR}/libsyscall/os:usr/local/include/os
 ${SDK25}/.stamp-${.CURDIR:T}: .PHONY
 	mkdir -p ${SDK25}/usr/include ${SDK25}/System/Library/Frameworks/System.framework

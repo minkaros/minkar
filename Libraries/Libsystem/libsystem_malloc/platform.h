@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2015 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -103,7 +104,8 @@
 #define CONFIG_MADVISE_STYLE MADV_FREE_REUSABLE
 
 #if MALLOC_TARGET_64BIT && !TARGET_OS_WATCH && !MALLOC_TARGET_EXCLAVES
-#define CONFIG_NANOZONE 1
+/* Minkar: the nano zone stays off, as it was with libmalloc-283 (57e5142029). */
+#define CONFIG_NANOZONE 0 /*1*/
 #else
 #define CONFIG_NANOZONE 0
 #endif
@@ -238,7 +240,12 @@
 
 #define MALLOC_ZERO_POLICY_DEFAULT MALLOC_ZERO_ON_FREE
 
-#if MALLOC_TARGET_64BIT
+/*
+ * Minkar: xzone malloc stays off for now, as the nano zone: the magazine
+ * allocator of libmalloc-283 goes on, until xzone is tried on Darwin 25
+ * (it also needs userland corecrypto's SHA-256, which Minkar has not).
+ */
+#if 0 /* MALLOC_TARGET_64BIT */
 #define CONFIG_XZONE_MALLOC 1
 #else
 #define CONFIG_XZONE_MALLOC 0
