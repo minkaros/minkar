@@ -109,9 +109,8 @@ conviven dos kernels:
   hasta que `darwin25` sustituya a Darwin 19 en `devel` (KX3).
 - Si algo nuevo de `devel` no compila sobre Darwin 25, se arregla en `devel` de forma que
   sirva a los dos.
-- La CI compila también `darwin25`; la arranca cuando el gate M2 pase allí. Desde que
-  el kernel de Darwin 25 entró sin cambios (30 nov 2026), su compilación se detiene en
-  la etapa `Kernel` hasta que se traigan los cambios de Minkar al kernel (KX1, ADR 0003).
+- La CI compila también `darwin25` y la arranca hasta el gate M2, que pasa allí desde
+  el 2 dic 2026 (KX1, ADR 0003). El gate BC corre en ella cuando su userland pase a Darwin 25.
 
 ## Atajos de desarrollo
 

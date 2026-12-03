@@ -13,8 +13,8 @@
 #
 # The repository is public. A run takes more than an hour, so the CI runs
 # only on pushes and pull requests to main, on pushes to darwin25 (the new
-# kernel's branch, Docs/CONTRIBUTING.md: built, not booted, until gate M2
-# passes there) and when started by hand (Actions > build and boottest >
+# kernel's branch, Docs/CONTRIBUTING.md: built and booted up to gate M2;
+# gate BC there once the userland has moved) and when started by hand (Actions > build and boottest >
 # Run workflow, on any branch). devel's
 # batches are verified locally before they are pushed (component tests,
 # gate M2, the full suite when shared parts change).
@@ -40,9 +40,11 @@ permissions:
 env:
   # Same layout as a local build: sources here, build tree next to them.
   BUILD_DIR: /home/runner/work/minkar/build
-  # darwin25 is built but not booted (no image, no gates M2 and BC) until
-  # gate M2 passes on its kernel.
-  BOOTS: ${{ github.ref_name != 'darwin25' && github.base_ref != 'darwin25' }}
+  # darwin25 is built and booted up to gate M2 (it passes there since
+  # 2026-12-02); gate BC runs on it once its userland has moved to Darwin 25
+  # (stage 3, block 5).
+  BOOTS: true
+  RUNS_BC: ${{ github.ref_name != 'darwin25' && github.base_ref != 'darwin25' }}
 
 jobs:
   # The progress pages are generated from Docs/progress/status.toml: they
@@ -143,7 +145,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Gate BC's probe and runner
-        if: env.BOOTS == 'true'
+        if: env.RUNS_BC == 'true'
         # Tests/BC in /usr/local/tests/bc, before the image is made.
         run: |
           sudo env SUBDIR= bmake -m "$PWD/BSD/share/mk" bc-tools > "$BUILD_DIR/logs/bc-tools.log" 2>&1 || {
@@ -178,7 +180,7 @@ jobs:
         run: tools/ci/host-setup.sh annotate-log "$BUILD_DIR/boottest-M2.log" "$BUILD_DIR/logs/image.log"
 
       - name: Gate BC (every designated app)
-        if: env.BOOTS == 'true'
+        if: env.RUNS_BC == 'true'
         # Every app of tools/symbols/reference-apps.tsv, downloaded by its
         # URL and SHA-256 (the symbol report's downloads, reused) and run in
         # the image; an app that does not start yet is recorded, one that
