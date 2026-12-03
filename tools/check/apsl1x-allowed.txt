@@ -82,17 +82,6 @@ Kernel/xnu/bsd/kern/kern_codesigning.c	APSL-1.1
 Kernel/xnu/bsd/kern/kern_trustcache.c	APSL-1.1
 Kernel/xnu/bsd/kern/stackshot.c	APSL-1.1
 Kernel/xnu/bsd/kern/sys_record_event.c	APSL-1.1
-Kernel/xnu/bsd/man/man2/clonefile.2	APSL-1.1
-Kernel/xnu/bsd/man/man2/exchangedata.2	APSL-1.1
-Kernel/xnu/bsd/man/man2/fs_snapshot_create.2	APSL-1.1
-Kernel/xnu/bsd/man/man2/fsctl.2	APSL-1.1
-Kernel/xnu/bsd/man/man2/fsgetpath.2	APSL-1.1
-Kernel/xnu/bsd/man/man2/getattrlist.2	APSL-1.1
-Kernel/xnu/bsd/man/man2/getattrlistbulk.2	APSL-1.1
-Kernel/xnu/bsd/man/man2/searchfs.2	APSL-1.1
-Kernel/xnu/bsd/man/man2/sem_open.2	APSL-1.1
-Kernel/xnu/bsd/man/man2/setattrlist.2	APSL-1.1
-Kernel/xnu/bsd/man/man5/core.5	APSL-1.2
 Kernel/xnu/bsd/sys/code_signing.h	APSL-1.1
 Kernel/xnu/bsd/sys/code_signing_internal.h	APSL-1.1
 Kernel/xnu/bsd/sys/kdebug_common.h	APSL-1.1

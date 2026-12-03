@@ -1,88 +1,106 @@
-.\""Copyright (c) 2001-2020 Apple Inc. All Rights Reserved.
-.\"The contents of this file constitute Original Code as defined in and are 
-.\"subject to the Apple Public Source License Version 1.2 (the 'License'). 
-.\"You may not use this file except in compliance with the
-.\"License. Please obtain a copy of the License at 
-.\"http://www.apple.com/publicsource and read it before using this file.
-.\"
-.\"This Original Code and all software distributed under the License are
-.\"distributed on an 'AS IS' basis, WITHOUT WARRANTY OF ANY KIND, EITHER
-.\"EXPRESS OR IMPLIED, AND APPLE
-.\"HEREBY DISCLAIMS ALL SUCH WARRANTIES, INCLUDING WITHOUT LIMITATION, ANY 
-.\"WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE,
-.\"QUIET ENJOYMENT OR NON-INFRINGEMENT. Please see the License for the 
-.\"specific language governing rights and limitations under the License."
-.Dd December 22, 2020
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\" Copyright (c) 2026 The Minkar contributors
+.\" Part of Minkar.
+.Dd December 1, 2026
 .Dt CORE 5
 .Os
 .Sh NAME
 .Nm core
-.Nd memory image file format
+.Nd memory image of a process that ended on a signal
 .Sh SYNOPSIS
-.In sys/param.h
+.In mach-o/loader.h
 .Sh DESCRIPTION
-A small number of signals which cause abnormal termination of a process
-also cause a record of the process's in-core state to be written
-to disk for later examination by one of the available debuggers.
-(See
-.Xr sigaction 2 . )
-This memory image is written to a file named by default
-.Pa core.pid ,
-where
-.Va pid
-is the process ID of the process,
-in the
-.Pa /cores
-directory,
-provided the terminated process had write permission in the directory,
-and the directory existed.
+When a process is ended by one of the signals whose default action
+dumps core
+.Po
+.Dv SIGQUIT ,
+.Dv SIGILL ,
+.Dv SIGTRAP ,
+.Dv SIGABRT ,
+.Dv SIGEMT ,
+.Dv SIGFPE ,
+.Dv SIGBUS ,
+.Dv SIGSEGV
+and
+.Dv SIGSYS ;
+see
+.Xr sigaction 2
+.Pc ,
+the system writes an image of its memory and of its threads' registers to
+a core file, for a debugger to read with the program it came from.
 .Pp
-The maximum size of a core file is limited by
-.Xr setrlimit 2 .
-Files which would be larger than the limit are not created.
+A core file is a Mach-O file
+.Pq see Xr Mach-O 5
+of type
+.Dv MH_CORE ,
+with the process's architecture: a header, then a
+.Dv LC_SEGMENT_64
+.Pq or Dv LC_SEGMENT
+load command for each region of the address space, giving its address,
+size and protections, then one
+.Dv LC_THREAD
+command per thread holding its register state, and an
+.Dv LC_NOTE
+command whose owner is
+.Dq addrable bits
+and whose data gives the number of bits of the process's addresses that
+are significant; after the commands come the contents of the regions,
+at the offsets their segments give, and the notes' data.
 .Pp
-The core file consists of the
-.Xr Mach-O 5
-header as  described in the
-.Aq Pa mach-o/loader.h
-file.
-The remainder of the core
-file consists of various sections described in the
-.Xr Mach-O 5
-header.
-.Sh NOTE
-Core dumps are disabled by default under Darwin/macOS.
-To re-enable core dumps, do one of the following
+The file is written only when:
+.Bl -bullet
+.It
+the
+.Va kern.coredump
+.Xr sysctl 8
+variable is 1, the default;
+.It
+the process is not running a set-user-ID or set-group-ID program, unless
+.Va kern.sugid_coredump
+is 1 (the default is 0);
+.It
+the size of the process's address space is below its
+.Dv RLIMIT_CORE
+resource limit
+.Pq see Xr getrlimit 2 ,
+which is 0 unless raised, for instance with the shell's
+.Ic ulimit -c unlimited ;
+.It
+the file can be created, and if it exists, it is a regular file with a
+single link.
+.El
 .Pp
-* For subsequent processes spawned by launchd and their child processes, a privileged user can issue the command
-.Bd -literal -offset indent
-# launchctl limit core unlimited
-.Ed
-.Pp
-* For susequent processes spawned by a shell, use
-.Xr ulimit 1
-or
-.Xr limit 1
-depending upon the shell.
-.Bd -literal -offset indent
-% ulimit \-c unlimited
-.Ed
-or
-.Bd -literal -offset indent
-% limit coredumpsize unlimited
-.Ed
-.Pp
-To disable core dumps, set the limit to 0 using one of the aforementioned ways.
+The file's name comes from the
+.Va kern.corefile
+variable, a pattern in which
+.Ql \&%N
+stands for the program's name,
+.Ql \&%P
+for the process ID,
+.Ql \&%U
+for the user ID and
+.Ql \&%%
+for a percent sign.
+The default is
+.Pa /cores/core.%P .
+A driver running in user space uses the
+.Va kern.drivercorefile
+pattern instead, by default
+.Pa /private/var/dextcores/%N.core .
+A process holding the
+.Dq com.apple.private.custom-coredump-location
+entitlement names its own file, inside the default directory.
+A core file is readable only by its owner, the process's user.
+.Sh FILES
+.Bl -tag -width /cores
+.It Pa /cores
+the directory that receives core files by default
+.It Pa /private/var/dextcores
+the one that receives the core files of drivers
+.El
 .Sh SEE ALSO
 .Xr lldb 1 ,
-.Xr setrlimit 2 ,
+.Xr getrlimit 2 ,
 .Xr sigaction 2 ,
-.Xr launchd.conf 5 ,
-.Xr launchd.plist 5 ,
 .Xr Mach-O 5 ,
 .Xr sysctl 8
-.Sh HISTORY
-A
-.Nm
-file format appeared in
-.At v1 .

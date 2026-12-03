@@ -1,177 +1,129 @@
-.\"	$Darwin$
-.\"
-.\" Copyright (c) 2000-2002 Apple Computer, Inc. All rights reserved.
-.\"
-.\" @APPLE_LICENSE_HEADER_START@
-.\" 
-.\" The contents of this file constitute Original Code as defined in and
-.\" are subject to the Apple Public Source License Version 1.1 (the
-.\" "License").  You may not use this file except in compliance with the
-.\" License.  Please obtain a copy of the License at
-.\" http://www.apple.com/publicsource and read it before using this file.
-.\" 
-.\" This Original Code and all software distributed under the License are
-.\" distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY KIND, EITHER
-.\" EXPRESS OR IMPLIED, AND APPLE HEREBY DISCLAIMS ALL SUCH WARRANTIES,
-.\" INCLUDING WITHOUT LIMITATION, ANY WARRANTIES OF MERCHANTABILITY,
-.\" FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT.  Please see the
-.\" License for the specific language governing rights and limitations
-.\" under the License.
-.\" 
-.\" @APPLE_LICENSE_HEADER_END@
-.\"
-.Dd June 8, 2000
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\" Copyright (c) 2026 The Minkar contributors
+.\" Part of Minkar.
+.Dd December 1, 2026
 .Dt SEM_OPEN 2
-.Os Darwin
+.Os
 .Sh NAME
 .Nm sem_open
-.Nd initialize and open a named semaphore
+.Nd open or create a named semaphore
 .Sh SYNOPSIS
-.Fd #include <semaphore.h>
-.Ft sem_t *
+.In semaphore.h
+.Ft "sem_t *"
+.Fn sem_open "const char *name" "int oflag" ...
+.Ft "sem_t *"
 .Fo sem_open
 .Fa "const char *name"
 .Fa "int oflag"
-.Fa "..."
+.Fa "mode_t mode"
+.Fa "unsigned int value"
 .Fc
-.Pp
-The parameters "mode_t mode" and "unsigned int value"
-are optional.
 .Sh DESCRIPTION
-The named semaphore named
-.Fa name
-is initialized and opened as specified by the argument
-.Fa oflag
-and a semaphore descriptor is returned to the calling process.
-.Pp
-The value of
-.Fa oflag
-is formed by
-.Em or Ns 'ing
-the following values:
-.Pp
-.Bd -literal -offset indent -compact
-O_CREAT		create the semaphore if it does not exist
-O_EXCL		error if create and semaphore exists
-.Ed
-.Pp
-If
-.Dv O_CREAT
-is specified,
 .Fn sem_open
-requires an additional two arguments.
+gives the calling process access to the named semaphore
+.Fa name ,
+creating it if
+.Fa oflag
+asks for that.
+The semaphore can then be used with
+.Xr sem_wait 2 ,
+.Xr sem_trywait 2
+and
+.Xr sem_post 2 ,
+and given back with
+.Xr sem_close 2 .
+.Pp
+The name is a string of at most
+.Dv PSEMNAMLEN
+(31) bytes counting its terminating null.
+It is not a path: every process that opens the same string gets the same
+semaphore, and it does not appear in the file system.
+By convention it starts with a slash.
+.Pp
+.Fa oflag
+is 0 or a combination of these flags from
+.In fcntl.h :
+.Bl -tag -width O_EXCL
+.It Dv O_CREAT
+Create the semaphore if it does not exist.
+Two more arguments follow
+.Fa oflag :
+the permissions
 .Fa mode
-specifies the permissions for the semaphore as described in
-.Xr chmod 2
-and modified by the process' umask value (see
-.Xr umask 2 ) .
-The semaphore is created with an initial
+of the new semaphore, read and write bits as for a file (see
+.Xr chmod 2 ) ,
+and its initial
 .Fa value ,
-which must be less than or equal to
+at most
 .Dv SEM_VALUE_MAX .
-.Pp
-If
-.Dv O_EXCL
-is specified and the semaphore exists,
-.Fn sem_open
-fails.  The check for the existence of the semaphore and the creation
-of the semaphore are atomic with respect to all processes calling
-.Fn sem_open
-with
+The owner of the new semaphore is the effective user and group of the
+calling process.
+If the semaphore exists,
 .Dv O_CREAT
-and
-.Dv O_EXCL
-set.
+alone has no effect and the extra arguments are ignored.
+.It Dv O_EXCL
+With
+.Dv O_CREAT ,
+fail if the semaphore already exists.
+The check and the creation are a single step.
+.El
 .Pp
-When a new semaphore is created, it is given the user ID and group ID
-which correspond to the effective user and group IDs of the calling
-process. There is no visible entry in the file system for the created
-object in this implementation.
+Opening an existing semaphore checks its permissions against the
+process's credentials, as for a file.
 .Pp
-There are additional restrictions for non-macOS platforms only: if the
-calling process is signed with a Team ID entitlement, then
-.Fa name
-is
-.Ql namespaced ,
-meaning calls to
+A child made with
+.Xr fork 2
+has the semaphores its parent had open.
+A semaphore lasts until it has been removed with
+.Xr sem_unlink 2
+and every process that opened it has closed it.
+.Pp
+Unnamed semaphores
+.Pf ( Xr sem_init 3 )
+are not provided.
+.Sh RETURN VALUES
+On success,
 .Fn sem_open
-or
-.Fn sem_unlink
-will not observe any semaphores created by processes signed with different Team
-IDs. If a process lacks a Team ID entitlement, then
-.Fn sem_open
-and
-.Fn sem_unlink
-operate on a global namespace, which is always searched as a fallback.
-.Pp
-The returned semaphore descriptor is available to the calling process
-until it is closed with
-.Fn sem_close ,
-or until the caller exits or execs.
-.Pp
-If a process makes repeated calls to
-.Fn sem_open ,
-with the same
-.Fa name
-argument, the same descriptor is returned for each successful call,
-unless
-.Fn sem_unlink
-has been called on the semaphore in the interim.
-.Pp
-If
-.Fn sem_open
-fails for any reason, it will return a value of
+returns the address of the semaphore.
+Otherwise it returns
 .Dv SEM_FAILED
 and sets
-.Va errno .
-On success, it returns a semaphore descriptor.
+.Va errno
+to indicate the error.
 .Sh ERRORS
-The named semaphore is opened unless:
+.Fn sem_open
+fails if:
 .Bl -tag -width Er
 .It Bq Er EACCES
-The required permissions (for reading and/or writing)
-are denied for the given flags; or
-.Dv O_CREAT
-is specified, the object does not exist, and permission to
-create the semaphore is denied.
+The semaphore exists and its permissions do not allow the access asked
+for, or it could not be created.
 .It Bq Er EEXIST
 .Dv O_CREAT
 and
 .Dv O_EXCL
-were specified and the semaphore exists.
+were both given and the semaphore exists.
 .It Bq Er EINTR
-The
-.Fn sem_open
-operation was interrupted by a signal.
+A signal interrupted the call.
 .It Bq Er EINVAL
-The
-.Fn shm_open
-operation is not supported; or
 .Dv O_CREAT
-is specified and
+was given with a
 .Fa value
-exceeds
-.Dv SEM_VALUE_MAX .
+greater than
+.Dv SEM_VALUE_MAX ,
+or the semaphore is being removed.
 .It Bq Er EMFILE
-The process has already reached its limit for semaphores or file
-descriptors in use.
+The process has as many descriptors open as it may.
 .It Bq Er ENAMETOOLONG
 .Fa name
-exceeded
-.Dv PSEMNAMLEN
-characters, or Team ID of calling binary exceeded
-.Dv
-PSEMTEAMIDLEN
-characters.
+is longer than
+.Dv PSEMNAMLEN .
 .It Bq Er ENFILE
-Too many semaphores or file descriptors are open on the system.
+The system has as many files open as it may.
 .It Bq Er ENOENT
 .Dv O_CREAT
-is not set and the named semaphore does not exist.
-.It Bq Er ENOSPC
-.Dv O_CREAT
-is specified, the file does not exist, and there is insufficient
-space available to create the semaphore.
+was not given and the semaphore does not exist.
+.It Bq Er ENOMEM
+There is not enough memory to create the semaphore.
 .El
 .Sh SEE ALSO
 .Xr sem_close 2 ,
@@ -181,8 +133,12 @@ space available to create the semaphore.
 .Xr sem_wait 2 ,
 .Xr semctl 2 ,
 .Xr semget 2 ,
-.Xr semop 2 ,
-.Xr umask 2
+.Xr semop 2
+.Sh STANDARDS
+.Fn sem_open
+conforms to
+.St -p1003.1-2008 .
 .Sh HISTORY
 .Fn sem_open
-is specified in the POSIX Realtime Extension (1003.1b-1993/1003.1i-1995).
+first appeared in
+.St -p1003.1b-93 .
