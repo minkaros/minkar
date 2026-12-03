@@ -31,6 +31,9 @@ CFLAGS.os_nexus.o = -fno-builtin
 CFLAGS.cpu_copy_in_cksum_gen.o = -fno-builtin
 CFLAGS.cpu_in_cksum_gen.o = -fno-builtin
 CFLAGS.os_channel_event.o = -fno-builtin
+# sys/os_log_coprocessor.h wants <os/log.h> (os_log_type_t), which the SDK
+# has only once libsystem_trace is built: xnu's, when it is missing.
+CFLAGS.os_log_coprocessor.o = -idirafter ${XNU}/libkern
 
 CFLAGS = -Os -fno-builtin \
 	--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
