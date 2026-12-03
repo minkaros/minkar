@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2015-2017 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -184,6 +185,34 @@ __BEGIN_DECLS
 typedef struct work_interval *work_interval_t;
 typedef struct work_interval_instance *work_interval_instance_t;
 typedef struct work_interval_data *work_interval_data_t;
+
+/*
+ * Minkar: the work interval instances libdispatch's os_workgroup uses, which
+ * the published sources leave out; libsystem_kernel has Minkar's own, on
+ * work_interval_notify() (Libraries/Libsystem/libsystem_kernel/
+ * work_interval_instance.c). They return 0, or -1 with errno set.
+ */
+struct work_interval_data {
+	uint64_t wid_external_wakeups;
+	uint64_t wid_total_wakeups;
+	uint64_t wid_cycles;
+	uint64_t wid_instructions;
+	uint64_t wid_user_time_mach;
+	uint64_t wid_system_time_mach;
+};
+
+work_interval_instance_t work_interval_instance_alloc(work_interval_t interval_handle);
+void    work_interval_instance_free(work_interval_instance_t instance);
+void    work_interval_instance_clear(work_interval_instance_t instance);
+void    work_interval_instance_set_start(work_interval_instance_t instance, uint64_t start);
+void    work_interval_instance_set_deadline(work_interval_instance_t instance, uint64_t deadline);
+void    work_interval_instance_set_finish(work_interval_instance_t instance, uint64_t finish);
+void    work_interval_instance_set_complexity(work_interval_instance_t instance, uint64_t complexity);
+int     work_interval_instance_start(work_interval_instance_t instance);
+int     work_interval_instance_update(work_interval_instance_t instance);
+int     work_interval_instance_finish(work_interval_instance_t instance);
+void    work_interval_instance_get_telemetry_data(work_interval_instance_t instance,
+    struct work_interval_data *data, size_t size);
 
 /*
  * Create a new work interval handle.

@@ -126,6 +126,11 @@ SRCS += \
 SRCS += \
 	vfork.c
 
+# Work interval instances, which libdispatch's workgroups use and the
+# published libsyscall leaves out (Minkar's own)
+SRCS += \
+	work_interval_instance.c
+
 # These Skywalk sources are all empty in the public xnu
 SRCS += \
 	skywalk/os_packet.c \
