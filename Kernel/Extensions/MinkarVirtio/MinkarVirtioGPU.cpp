@@ -280,7 +280,7 @@ MinkarVirtioGPU::readDisplayInfo(UInt32 *width, UInt32 *height)
 }
 
 /* A new resource of the mode's size, its pixels attached and scanned out;
- * the previous one goes. The console draws into it. */
+ * the previous resource goes. The console draws into it. */
 bool
 MinkarVirtioGPU::showMode(unsigned index)
 {
@@ -289,11 +289,19 @@ MinkarVirtioGPU::showMode(unsigned index)
 	UInt32 resource = fNextResource++;
 	struct virtio_gpu_ctrl_hdr response;
 
-	IOBufferMemoryDescriptor *backing = IOBufferMemoryDescriptor::inTaskWithPhysicalMask(
-	    kernel_task, kIODirectionInOut | kIOMemoryPhysicallyContiguous,
-	    length, 0xFFFFFFFFFFFFF000ULL);
-	if (backing == NULL)
-		return false;
+	/* The pixels stay where they are while they fit: the window server and
+	 * the console map them through the aperture, and those mappings outlive
+	 * a mode change. A bigger mode takes new pages; the old ones are kept
+	 * until the driver goes, never freed while something may map them. */
+	IOBufferMemoryDescriptor *backing = fBacking;
+	bool fresh = backing == NULL || backing->getLength() < length;
+	if (fresh) {
+		backing = IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task,
+		    kIODirectionInOut | kIOMemoryPhysicallyContiguous, length,
+		    0xFFFFFFFFFFFFF000ULL);
+		if (backing == NULL)
+			return false;
+	}
 	bzero(backing->getBytesNoCopy(), length);
 
 	struct virtio_gpu_resource_create_2d create;
@@ -320,7 +328,8 @@ MinkarVirtioGPU::showMode(unsigned index)
 	    !command(&attach, sizeof(attach), &response, sizeof(response)) || !okNoData(&response) ||
 	    !command(&scanout, sizeof(scanout), &response, sizeof(response)) || !okNoData(&response)) {
 		LOG("cannot show %ux%u", m->width, m->height);
-		backing->release();
+		if (fresh)
+			backing->release();
 		return false;
 	}
 	if (fResource != 0) {
@@ -331,7 +340,13 @@ MinkarVirtioGPU::showMode(unsigned index)
 		command(&unref, sizeof(unref), &response, sizeof(response));
 	}
 	IOLockLock(fLock);
-	OSSafeReleaseNULL(fBacking);
+	if (fresh && fBacking != NULL) {
+		if (fRetired == NULL)
+			fRetired = OSArray::withCapacity(kMaxModes);
+		/* Without room to keep it, it leaks rather than being freed. */
+		if (fRetired != NULL && fRetired->setObject(fBacking))
+			fBacking->release();
+	}
 	fBacking = backing;
 	fResource = resource;
 	fCurrent = index;
@@ -462,6 +477,7 @@ MinkarVirtioGPU::free()
 	OSSafeReleaseNULL(fTimer);
 	OSSafeReleaseNULL(fWorkLoop);
 	OSSafeReleaseNULL(fBacking);
+	OSSafeReleaseNULL(fRetired);
 	OSSafeReleaseNULL(fCommand);
 	OSSafeReleaseNULL(fQueue);
 	OSSafeReleaseNULL(fVirtio);

@@ -42,6 +42,7 @@
 #include <IOKit/IOTimerEventSource.h>
 #include <IOKit/IOWorkLoop.h>
 #include <IOKit/IOBufferMemoryDescriptor.h>
+#include <libkern/c++/OSArray.h>
 #include <IOKit/graphics/IOFramebuffer.h>
 #include <IOKit/pci/IOPCIDevice.h>
 
@@ -103,6 +104,7 @@ private:
 	unsigned			fModeCount;
 	unsigned			fCurrent;	/* index in fModes */
 	IOBufferMemoryDescriptor *	fBacking;	/* the current mode's pixels */
+	OSArray *			fRetired;	/* earlier, smaller backings */
 	UInt32				fResource;	/* its host resource, or 0 */
 	UInt32				fNextResource;
 	UInt32				fFlushOrigin;	/* x << 16 | y */
