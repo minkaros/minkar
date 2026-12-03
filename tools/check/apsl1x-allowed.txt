@@ -70,7 +70,6 @@ Kernel/xnu/SETUP/config/openp.c	APSL-1.0
 Kernel/xnu/SETUP/config/searchp.c	APSL-1.0
 Kernel/xnu/bsd/conf/Makefile.template	APSL-1.1
 Kernel/xnu/bsd/dev/dtrace/scripts/darwin.d	APSL-1.1
-Kernel/xnu/bsd/dev/dtrace/scripts/errno.d	APSL-1.1
 Kernel/xnu/bsd/dev/dtrace/scripts/io.d	APSL-1.1
 Kernel/xnu/bsd/dev/dtrace/scripts/ptrauth_arm64.d	APSL-1.1
 Kernel/xnu/bsd/i386/_limits.h	APSL-1.1

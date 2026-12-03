@@ -42,11 +42,11 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(91 on 2026-12-03, on the darwin25 branch), and the CI refuses any new
+(90 on 2026-12-03, on the darwin25 branch), and the CI refuses any new
 one. By component:
 - Kernel/xnu (xnu-12377.121.6, on the darwin25 branch, transitional until
   replaced after this branch's gate M2): 9 under the APSL 1.0 (SETUP's
-  config, EXTERNAL_HEADERS/architecture/byte_order.h) and 21 under the
+  config, EXTERNAL_HEADERS/architecture/byte_order.h) and 20 under the
   APSL 1.1 (bsd/kern/kdebug.c, kdebug_common.c, kdebug_triage.c,
   stackshot.c, sys_record_event.c, kern_codesigning.c, kern_trustcache.c
   and code_signing/xnu.c, their headers in bsd/sys, osfmk/vm/pmap_cs.h,
@@ -58,7 +58,8 @@ one. By component:
   and shm_unlink, the same as devel's (their originals are the same in
   both kernels); the manual pages of clonefile, exchangedata, fsctl,
   fsgetpath, fs_snapshot_create, getattrlist, getattrlistbulk, searchfs,
-  sem_open and setattrlist and core(5), written for xnu-12377; and
+  sem_open and setattrlist, core(5) and the dtrace script errno.d,
+  written for xnu-12377; and
   bsd/kern/lockdown_mode.c and bsd/sys/lockdown_mode.h, which say lockdown
   mode is always off. bsd/vfs/vnode_if.sh, bsd/miscfs/devfs/reproto.sh,
   bsd/sys/trusted_execution_monitor.h and the TestDextRematch test
