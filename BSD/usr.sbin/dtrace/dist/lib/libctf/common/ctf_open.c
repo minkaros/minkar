@@ -23,6 +23,7 @@
 /*
  * Copyright 2006 Sun Microsystems, Inc.  All rights reserved.
  * Use is subject to license terms.
+ * Portions Copyright (c) 2026 The Minkar contributors
  */
 
 #include <ctf_impl.h>
@@ -407,6 +408,19 @@ init_symtab(ctf_file_t *fp, const ctf_header_t *hp,
  * Initialize the type ID translation table with the byte offset of each type,
  * and initialize the hash tables of each named type.
  */
+/*
+ * Whether a type already hashed is a root type (visible at the top level).
+ */
+static int
+type_is_root(ctf_file_t *fp, ctf_id_t type)
+{
+	const void *tp;
+
+	if ((tp = ctf_lookup_by_id(&fp, type)) == NULL)
+		return (1);
+	return (LCTF_INFO_ROOT(fp, get_type_ctt_info(fp, tp)) != 0);
+}
+
 static int
 init_types(ctf_file_t *fp, const ctf_header_t *cth)
 {
@@ -612,6 +626,14 @@ init_types(ctf_file_t *fp, const ctf_header_t *cth)
 				    LCTF_INDEX_TO_TYPE(fp, id, child), get_type_ctt_name(fp, tp));
 				if (err != 0 && err != ECTF_STRTAB)
 					return (err);
+			} else if (LCTF_INFO_ROOT(fp, get_type_ctt_info(fp, tp)) &&
+			    !type_is_root(fp, hep->h_type)) {
+				/*
+				 * A root type takes its name over from a
+				 * bit-field's: the CTF may list the bit-field
+				 * widths of a base type before the type itself.
+				 */
+				hep->h_type = LCTF_INDEX_TO_TYPE(fp, id, child);
 			} else if (ctf_type_encoding(fp, hep->h_type,
 			    &cte) == 0 && cte.cte_bits == 0) {
 				/*
