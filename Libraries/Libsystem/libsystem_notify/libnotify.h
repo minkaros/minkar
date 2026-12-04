@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2003-2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -210,7 +211,9 @@ typedef struct
 	table_n_t proc_table;
 	os_map_64_t event_table;
 	name_info_t **controlled_name;
+#if !defined(__MINKAR__)	// no XPC event publisher (launchd matching) yet
 	xpc_event_publisher_t event_publisher;
+#endif
 	uint32_t flags;
 	uint32_t controlled_name_count;
 	os_unfair_lock lock;

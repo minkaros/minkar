@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2003-2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -532,6 +533,11 @@ _internal_send(notify_state_t *ns, client_t *c,
 
 		case NOTIFY_TYPE_XPC_EVENT:
 		{
+#if defined(__MINKAR__)
+			// No XPC event publisher (launchd matching) yet: notifyd
+			// registers no such client.
+			return NOTIFY_STATUS_TOKEN_FIRE_FAILED;
+#else
 			xpc_object_t payload = xpc_dictionary_create(NULL, NULL, 0);
 			xpc_dictionary_set_string(payload, NOTIFY_XPC_EVENT_PAYLOAD_KEY_NAME, c->name_info->name);
 
@@ -565,6 +571,7 @@ _internal_send(notify_state_t *ns, client_t *c,
 			c->state_and_type &= ~NOTIFY_CLIENT_STATE_TIMEOUT;
 
 			return NOTIFY_STATUS_OK;
+#endif // __MINKAR__
 		}
 
 		case NOTIFY_TYPE_COMMON_PORT:
@@ -1106,7 +1113,9 @@ _notify_lib_register_xpc_event(notify_state_t *ns, const char *name, pid_t pid, 
 
 	_notify_state_lock(&ns->lock);
 
+#if !defined(__MINKAR__)
 	assert(ns->event_publisher != NULL);
+#endif
 
 	status = _internal_register_common(ns, name, pid, token, uid, gid, &c);
 	if (status != NOTIFY_STATUS_OK)

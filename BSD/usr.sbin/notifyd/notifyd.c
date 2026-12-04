@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2003-2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -44,7 +45,9 @@
 #include <bsm/libbsm.h>
 #include <servers/bootstrap.h>
 #include <os/trace_private.h>
+#if	!defined(__MINKAR__)
 #include <sandbox.h>
+#endif	// !__MINKAR__
 #include <os/variant_private.h>
 #include <sys/reboot.h>
 
@@ -1308,7 +1311,7 @@ main(int argc, const char *argv[])
 	notify_set_options(NOTIFY_OPT_DISABLE);
 	os_trace_set_mode(OS_TRACE_MODE_DISABLE);
 
-#if TARGET_OS_OSX
+#if TARGET_OS_OSX && !defined(__MINKAR__)	// no sandbox on Minkar
 	if (sandbox_init("com.apple.notifyd", SANDBOX_NAMED, NULL) != 0){
 		exit(EXIT_FAILURE);
 	}
@@ -1406,6 +1409,14 @@ main(int argc, const char *argv[])
 #endif
 	// dispatch_mach_connect happens in XPC_EVENT_PUBLISHER_ACTION_INITIAL_BARRIER
 
+#if defined(__MINKAR__)
+	// No XPC event publisher (launchd matching, com.apple.notifyd.matching)
+	// yet: connect the channels as its initial barrier would.
+	dispatch_mach_connect(global.mach_notifs_channel, global.mach_notify_port,
+			MACH_PORT_NULL, NULL);
+	dispatch_mach_connect(global.mach_channel, global.server_port,
+			MACH_PORT_NULL, NULL);
+#else // __MINKAR__
 	xpc_event_publisher_t publisher = xpc_event_publisher_create("com.apple.notifyd.matching", global.workloop);
 	global.notify_state.event_publisher = publisher;
 	xpc_event_publisher_set_handler(publisher,
@@ -1432,6 +1443,7 @@ main(int argc, const char *argv[])
 	});
 	xpc_event_publisher_set_throttling(publisher, INFLIGHT_XPC_EVENT_HARD_LIMIT);
 	xpc_event_publisher_activate(publisher);
+#endif // __MINKAR__
 
 	/* Set up SIGUSR1 */
 	global.sig_usr1_src = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL,

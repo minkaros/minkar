@@ -2,11 +2,10 @@
 # Copyright (c) 2026 The Minkar contributors
 # Part of Minkar.
 #
-# notifyd, Apple's notification server (libnotify-241, APSL, in the tree):
+# notifyd, Apple's notification server (Libnotify-348, APSL, in the tree):
 # serves notify(3) (libsystem_notify) on the Mach service
 # com.apple.system.notification_center. __MINKAR__ marks the changes:
-# no sandbox checks (Minkar has no sandbox), and a name's public service
-# closed by its info (service_close_info) instead of as an index.
+# no sandbox (notifyd neither enters one nor checks its clients').
 
 SUBDIR =
 MK_WERROR = no
@@ -18,7 +17,7 @@ LIBNOTIFY = ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_notify
 SLF =	/System/Library/Frameworks
 
 .PATH: ${.OBJDIR}
-SRCS =	notifyd.c notify_proc.c pathwatch.c service.c timer.c \
+SRCS =	notifyd.c notify_proc.c pathwatch.c service.c \
 	notify_ipcServer.c notifyServer.c
 
 CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
@@ -33,7 +32,7 @@ CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-idirafter${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-fuse-ld=${LD}
-LDADD =	-lbsm
+LDADD =	-lbsm ${MINKAR_SDKROOT}/usr/local/lib/libCrashReporterClient.a
 
 MIGFLAGS = -novouchers --sysroot=${MINKAR_SDKROOT} \
 	-mmacos-version-min=${MACOS_VERSION_MIN} -DPRIVATE

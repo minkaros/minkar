@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2003-2010 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -44,7 +45,9 @@
 #include "notify_ipcServer.h"
 #include "notify_internal.h"
 #include "notifyServer.h"
+#if	!defined(__MINKAR__)
 #include <sandbox.h>
+#endif	// !__MINKAR__
 #include <os/reason_private.h>
 
 static void proc_add_client(proc_data_t *pdata, client_t *c, pid_t pid);
@@ -663,7 +666,12 @@ static bool check_access_to_post_restricted_name(const char *name, audit_token_t
 }
 
 static bool check_access_to_post_name(char *name, audit_token_t audit) {
+#if	defined(__MINKAR__)	// no sandbox on Minkar: nothing is sandboxed
+	(void)name; (void)audit;
+	return true;
+#else	// __MINKAR__
 	return (sandbox_check_by_audit_token(audit, "darwin-notification-post", (enum sandbox_filter_type)SANDBOX_FILTER_NOTIFICATION, name) == 0);
+#endif	// __MINKAR__
 }
 
 kern_return_t __notify_server_post_3
@@ -1723,10 +1731,12 @@ kern_return_t __notify_server_dump
 	// Things starting with "forbidden-" will be automatically denied for any
 	// sandboxed process, so if this returns non-zero, then that means the
 	// process is in a sandbox and thus can't use this api
+#if	!defined(__MINKAR__)	// no sandbox on Minkar: nothing is sandboxed
 	if (sandbox_check_by_audit_token(audit, "forbidden-remote-device-admin", SANDBOX_FILTER_NONE)) {
 		mach_port_deallocate(mach_task_self(), fileport);
 		return KERN_SUCCESS;
 	}
+#endif	// !__MINKAR__
 
 	if (!has_entitlement(audit, NOTIFY_STATE_ENTITLEMENT)) {
 		mach_port_deallocate(mach_task_self(), fileport);
@@ -1764,7 +1774,7 @@ kern_return_t __notify_server_dump
 static uid_t
 xpc_event_token_get_uid(uint64_t event_token)
 {
-#if TARGET_OS_OSX
+#if TARGET_OS_OSX && !defined(__MINKAR__)	// no XPC event publisher yet
 	au_asid_t asid = xpc_event_publisher_get_subscriber_asid(global.notify_state.event_publisher, event_token);
 
 	auditinfo_addr_t info = { 0 };
