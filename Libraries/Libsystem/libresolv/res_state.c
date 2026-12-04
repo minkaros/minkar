@@ -80,8 +80,17 @@ use_global_state(void)
 		return (1);
 
 	if (minos_requires_global < 0) {
+#if defined(__MINKAR__) && !defined(dyld_2024_SU_E_os_versions)
+		/*
+		 * Minkar: the SDK's dyld_priv.h does not have this version
+		 * set until dyld moves to Darwin 25; until then every
+		 * program keeps the process-wide _res, as before.
+		 */
+		minos_requires_global = 1;
+#else
 		minos_requires_global =
 		    !dyld_program_minos_at_least(dyld_2024_SU_E_os_versions);
+#endif
 	}
 
 	return (minos_requires_global);

@@ -27,6 +27,38 @@
  */
 
 /*
- * port_after.h: what BIND's portability layer defines after the system
- * headers. Darwin needs nothing here; the sources include it.
+ * md5.h: the MD5Init/MD5Update/MD5Final interface hmac_link.c uses for
+ * HMAC-MD5 (TSIG), over CommonCrypto's MD5.
  */
+
+#ifndef _MINKAR_RESOLV_MD5_H_
+#define _MINKAR_RESOLV_MD5_H_
+
+#include <CommonCrypto/CommonDigest.h>
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+
+typedef CC_MD5_CTX MD5_CTX;
+
+static inline void
+MD5Init(MD5_CTX *ctx)
+{
+	CC_MD5_Init(ctx);
+}
+
+static inline void
+MD5Update(MD5_CTX *ctx, const void *data, unsigned int len)
+{
+	CC_MD5_Update(ctx, data, len);
+}
+
+static inline void
+MD5Final(unsigned char digest[CC_MD5_DIGEST_LENGTH], MD5_CTX *ctx)
+{
+	CC_MD5_Final(digest, ctx);
+}
+
+#pragma clang diagnostic pop
+
+#endif /* _MINKAR_RESOLV_MD5_H_ */
