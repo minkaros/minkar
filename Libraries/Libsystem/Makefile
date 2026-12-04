@@ -13,7 +13,7 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -w \
 	-idirafter${XNU_USERLAND}/bsd \
 	-idirafter${XNU_USERLAND}/libsyscall/mach \
 	-idirafter${XNU_USERLAND}/libsyscall/wrappers \
-	-I${.CURDIR}/libsystem_c/include \
+	-idirafter${.CURDIR}/libsystem_c/include \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${ROOT_BINARY_DIR}/${CpuArch} \
 	-I${MINKAR_SDKROOT}/usr/include \
