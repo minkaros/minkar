@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2004-2019 Apple, Inc. All rights reserved.
+ * Copyright (c) 2004-2024 Apple, Inc. All rights reserved.
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -39,6 +39,7 @@
 #include <sys/attr.h>
 #include <sys/syscall.h>
 #include <sys/param.h>
+#include <sys/paths.h>
 #include <sys/mount.h>
 #include <sys/acl.h>
 #include <libkern/OSByteOrder.h>
@@ -46,6 +47,7 @@
 #include <fts.h>
 #include <libgen.h>
 #include <sys/clonefile.h>
+#include <System/sys/fsctl.h>
 #include <System/sys/content_protection.h>
 
 #ifdef VOL_CAP_FMT_DECMPFS_COMPRESSION
@@ -54,15 +56,9 @@
 
 #include <TargetConditionals.h>
 #if !TARGET_OS_IPHONE
-#ifndef NO_QUARANTINE
 #include <quarantine.h>
-#endif
 
-#ifdef NO_QUARANTINE
-#define	XATTR_QUARANTINE_NAME ""
-#else
 #define	XATTR_QUARANTINE_NAME qtn_xattr_name
-#endif
 #else /* TARGET_OS_IPHONE */
 #define qtn_file_t void *
 #define QTN_SERIALIZED_DATA_MAX 0
@@ -85,16 +81,33 @@ static int qtn_file_set_flags(__unused void *x, __unused uint32_t flags) { retur
 #include "copyfile_private.h"
 #include "xattr_flags.h"
 
+#define XATTR_MAX_BUFFER_SIZE     (32 * 1024 * 1024) // 32 MiB
+#define XATTR_MAX_GET_RETRIES     3
+#define XATTR_MAX_GET_RSRC_SIZE   (1024 * 1024) // 1 MiB
 #define XATTR_ROOT_INSTALLED_NAME "com.apple.root.installed"
 
+#define S_ISSUD                   (S_ISUID | S_ISGID) // Mask for setuid/setgid bits
+
 enum cfInternalFlags {
-	cfDelayAce                = 1 << 0, /* set if ACE shouldn't be set until post-order traversal */
-	cfMakeFileInvisible       = 1 << 1, /* set if kFinderInvisibleMask is on src */
-	cfSawDecmpEA              = 1 << 2, /* set if we've seen a com.apple.decmpfs xattr */
-	cfSrcProtSupportValid     = 1 << 3, /* set if cfSrcSupportsCProtect is valid */
-	cfSrcSupportsCProtect     = 1 << 4, /* set if src supports MNT_CPROTECT */
-	cfDstProtSupportValid     = 1 << 5, /* set if cfDstSupportsCProtect is valid */
-	cfDstSupportsCProtect     = 1 << 6, /* set if dst supports MNT_CPROTECT */
+	cfDelayAce                = 1 << 0,  /* set if ACE shouldn't be set until post-order traversal */
+	cfMakeFileInvisible       = 1 << 1,  /* set if kFinderInvisibleMask is on src */
+	cfPreserveCompression     = 1 << 2,  /* set if we should preserve compression onto dst */
+	cfSrcProtSupportValid     = 1 << 3,  /* set if cfSrcSupportsCProtect is valid */
+	cfSrcSupportsCProtect     = 1 << 4,  /* set if src supports MNT_CPROTECT */
+	cfDstProtSupportValid     = 1 << 5,  /* set if cfDstSupportsCProtect is valid */
+	cfDstSupportsCProtect     = 1 << 6,  /* set if dst supports MNT_CPROTECT */
+	cfSrcFdOpenedByUs         = 1 << 7,  /* set if src_fd opened by copyfile_open() */
+	cfDstFdOpenedByUs         = 1 << 8,  /* set if dst_fd opened by copyfile_open() */
+	cfDontSetCProtect         = 1 << 9,  /* set if caller wants to prevent explicit cprotect changes on dst */
+	cfCopyUsingRsrcFds        = 1 << 10, /* set if src's resource fork should be copied via copyfile_data() */
+	cfCloneSucceeded          = 1 << 11, /* set if COPYFILE_CLONE on src succeeded */
+	cfSetDestinationPerms     = 1 << 12, /* set if we should revert permissions on dst on error */
+	cfForbidCrossMount        = 1 << 13, /* set if COPYFILE_RECURSIVE must not cross mounts */
+	cfAlwaysCopySuidBits      = 1 << 14, /* set if we should copy setuid bits even if src/dst vols don't support them */
+	cfForbidCopySuidBits      = 1 << 15, /* set if COPYFILE_CLONE fallback should not copy setuid bits */
+	cfDstCheckExistingSlinks  = 1 << 16, /* set if we should check for existing symlinks at the destination */
+	cfCheckFtsInfo            = 1 << 17, /* set if we should check our source file type against an FTSENT * */
+	cfCheckFtsInfoAsLink      = 1 << 18, /* set if cfCheckFtsInfo is set and the source is actually known to be a symlink */
 };
 
 #define COPYFILE_MNT_CPROTECT_MASK (cfSrcProtSupportValid | cfSrcSupportsCProtect | cfDstProtSupportValid | cfDstSupportsCProtect)
@@ -105,39 +118,47 @@ enum cfInternalFlags {
  * associated file-descriptors, the stat information for the
  * source file, the security information for the source file,
  * the flags passed in for the copy, a pointer to place statistics
- * (not currently implemented), debug flags, and a pointer to callbacks
- * (not currently implemented).
+ * (not currently implemented), debug flags, buffer sizes (if specified),
+ * and other helpful state information.
  */
 struct _copyfile_state
 {
 	char *src;
 	char *dst;
 	int src_fd;
+	int src_rsrc_fd;
 	int dst_fd;
+	int dst_rsrc_fd;
 	struct stat sb;
+	struct stat *rsrc_sb; // Dynamically allocated, be careful.
 	filesec_t fsec;
 	copyfile_flags_t flags;
 	unsigned int	internal_flags;
 	void *stats;
-	uint32_t debug;
 	copyfile_callback_t	statuscb;
 	void	*ctx;
-#ifdef NO_QUARANTINE
-    void *qinfo;
-#else
 	qtn_file_t qinfo;	/* Quarantine information -- probably NULL */
-#endif
 	filesec_t original_fsec;
 	filesec_t permissive_fsec;
+	char *xattr_name;
+	FTSENT *recurse_entry;
 	off_t totalCopied;
 	int err;
-	char *xattr_name;
+	uint32_t debug;
 	xattr_operation_intent_t copyIntent;
-	bool was_cloned;
+	uint32_t src_bsize;
+	uint32_t dst_bsize;
 };
 
 #define GET_PROT_CLASS(fd) fcntl((fd), F_GETPROTECTIONCLASS)
 #define SET_PROT_CLASS(fd, prot_class) fcntl((fd), F_SETPROTECTIONCLASS, (prot_class))
+
+typedef struct copyfile_bsizes {
+	size_t cb_src_bsize;
+	size_t cb_dst_bsize;
+	size_t cb_src_minbsize;
+	size_t cb_dst_minbsize;
+} copyfile_bsizes_t;
 
 struct acl_entry {
 	u_int32_t       ae_magic;
@@ -183,7 +204,10 @@ doesdecmpfs(int fd) {
 		vol_capabilities_attr_t volAttrs;
 	} volattrs;
 
-	(void)fstatfs(fd, &sfs);
+	rv = fstatfs(fd, &sfs);
+	if (rv != 0) {
+		return 0;
+	}
 	strlcpy(volroot, sfs.f_mntonname, sizeof(volroot));
 
 	memset(&attrs, 0, sizeof(attrs));
@@ -202,14 +226,49 @@ doesdecmpfs(int fd) {
 }
 
 static int
-does_copy_protection(int fd)
+fd_volume_has_feature(int fd, long mnt_flag)
 {
 	struct statfs sfs;
 
 	if (fstatfs(fd, &sfs) == -1)
 		return -1;
 
+	return ((sfs.f_flags & mnt_flag) == mnt_flag);
+}
+
+static bool
+path_does_copy_protection(const char *path)
+{
+	struct statfs sfs;
+
+	if (statfs(path, &sfs) == -1) {
+		char parent_path[MAXPATHLEN];
+
+		if (errno != ENOENT)
+			return false;
+
+		// If the path doesn't exist,
+		// try to get its parent path and re-attempt the statfs().
+		if (dirname_r(path, parent_path) == NULL)
+			return false;
+
+		if (statfs(parent_path, &sfs) == -1)
+			return false;
+	}
+
 	return ((sfs.f_flags & MNT_CPROTECT) == MNT_CPROTECT);
+}
+
+static int
+do_copy_protected_open(const char *path, int flags, int class, int dpflags, int mode)
+{
+	// The passed-in protection class is meaningful, so use open_dprotected_np().
+	if (path_does_copy_protection(path)) {
+		return open_dprotected_np(path, flags, class, dpflags, mode);
+	}
+
+	// Fall-back to regular open().
+	return open(path, flags, mode);
 }
 
 static void
@@ -305,7 +364,7 @@ done:
  */
 static int copyfile_open	(copyfile_state_t);
 static int copyfile_close	(copyfile_state_t);
-static int copyfile_data	(copyfile_state_t);
+static int copyfile_data	(copyfile_state_t, bool);
 static int copyfile_stat	(copyfile_state_t);
 static int copyfile_security	(copyfile_state_t);
 static int copyfile_xattr	(copyfile_state_t);
@@ -357,9 +416,6 @@ static int copyfile_quarantine(copyfile_state_t);
 
 static int copyfile_quarantine(copyfile_state_t s)
 {
-#ifdef NO_QUARANTINE
-    return 0;
-#else
 	int rv = 0;
 	if (s->qinfo == NULL)
 	{
@@ -380,7 +436,6 @@ static int copyfile_quarantine(copyfile_state_t s)
 	}
 done:
 	return rv;
-#endif
 }
 
 static int
@@ -429,6 +484,14 @@ add_uberace(acl_t *acl)
 	}
 	if (acl_add_perm(permset, ACL_WRITE_SECURITY) == -1) {
 		copyfile_warn("add ACL_WRITE_SECURITY");
+		goto error_exit;
+	}
+	/*
+	 * Align with Samba and windows implementations, and add
+	 * ACL_SYNCHRONIZE for an allow ACE.
+	 */
+	if (acl_add_perm(permset, ACL_SYNCHRONIZE) == -1) {
+		copyfile_warn("add ACL_SYNCHRONIZE");
 		goto error_exit;
 	}
 	if (acl_set_tag_type(entry, ACL_EXTENDED_ALLOW) == -1) {
@@ -558,8 +621,6 @@ reset_security(copyfile_state_t s)
 	 * only copy what was requested, and that we don't stomp
 	 * on what wasn't requested.
 	 */
-
-#ifdef COPYFILE_RECURSIVE
 	if (s->dst_fd > -1) {
 		struct stat sbuf;
 
@@ -571,40 +632,6 @@ reset_security(copyfile_state_t s)
 		if (!(s->internal_flags & cfDelayAce))
 			remove_uberace(s->dst_fd, &sbuf);
 	}
-#else
-	if (s->permissive_fsec && (s->flags & COPYFILE_SECURITY) != COPYFILE_SECURITY) {
-		if (s->flags & COPYFILE_ACL) {
-			/* Just need to reset the BSD information -- mode, owner, group */
-			(void)fchown(s->dst_fd, s->dst_sb.st_uid, s->dst_sb.st_gid);
-			(void)fchmod(s->dst_fd, s->dst_sb.st_mode);
-		} else {
-			/*
-			 * flags is either COPYFILE_STAT, or neither; if it's
-			 * neither, then we restore both ACL and POSIX permissions;
-			 * if it's STAT, however, then we only want to restore the
-			 * ACL (which may be empty).  We do that by removing the
-			 * POSIX information from the filesec object.
-			 */
-			if (s->flags & COPYFILE_STAT) {
-				copyfile_unset_posix_fsec(s->original_fsec);
-			}
-			if (fchmodx_np(s->dst_fd, s->original_fsec) < 0 && errno != ENOTSUP)
-				copyfile_warn("restoring security information");
-		}
-	}
-
-	if (s->permissive_fsec) {
-		filesec_free(s->permissive_fsec);
-		s->permissive_fsec = NULL;
-	}
-
-	if (s->original_fsec) {
-		filesec_free(s->original_fsec);
-		s->original_fsec = NULL;
-	}
-#endif
-
-	return;
 }
 
 /*
@@ -639,12 +666,10 @@ copytree(copyfile_state_t s)
 	int (*sfunc)(const char *, struct stat *);
 	copyfile_callback_t status = NULL;
 	char srcisdir = 0, dstisdir = 0, dstexists = 0;
+	bool srcislinktodir = false;
 	struct stat sbuf;
 	char *src, *dst;
 	const char *dstpathsep = "";
-#ifdef NOTYET
-	char srcpath[PATH_MAX * 2 + 1], dstpath[PATH_MAX * 2 + 1];
-#endif
 	char *srcroot;
 	FTS *fts = NULL;
 	FTSENT *ftsent;
@@ -683,6 +708,19 @@ copytree(copyfile_state_t s)
 	}
 	if ((sbuf.st_mode & S_IFMT) == S_IFDIR) {
 		srcisdir = 1;
+		// Also check if this directory is actually a link on disk;
+		// this matters when we do file-type checking later on.
+		if (sfunc == stat) {
+			struct stat sbuf_logical;
+
+			if (lstat(src, &sbuf_logical) == -1) {
+				retval = -1;
+				goto done;
+			}
+			if ((sbuf_logical.st_mode & S_IFMT) == S_IFLNK) {
+				srcislinktodir = true;
+			}
+		}
 	}
 
 	sfunc = (flags & COPYFILE_NOFOLLOW_DST) ? lstat : stat;
@@ -698,26 +736,6 @@ copytree(copyfile_state_t s)
 		}
 	}
 
-#ifdef NOTYET
-	// This doesn't handle filesystem crossing and case sensitivity
-	// So there's got to be a better way
-
-	if (realpath(src, srcpath) == NULL) {
-		retval = -1;
-		goto done;
-	}
-
-	if (realpath(dst, dstpath) == NULL &&
-		(errno == ENOENT && realpath(dirname(dst), dstpath) == NULL)) {
-		retval = -1;
-		goto done;
-	}
-	if (strstr(srcpath, dstpath) != NULL) {
-		errno = EINVAL;
-		retval = -1;
-		goto done;
-	}
-#endif
 	srcroot = basename((char*)src);
 	if (srcroot == NULL) {
 		retval = -1;
@@ -755,9 +773,18 @@ copytree(copyfile_state_t s)
 		// append (fts_path + strlen(src)) to dst?
 		dstpathsep = "";
 		offset = strlen(src);
+		// if src ends with `/`, keep at least one `/` at the string pointed by src + offset
+		if (srcisdir && (offset > 0) && (src[offset - 1] == '/')) {
+			offset--;
+		}
 	}
 
-	// COPYFILE_RECURSIVE is always done physically: see 11717978.
+	/*
+	 * COPYFILE_RECURSIVE is always done physically: see 11717978.
+	 * (This does not mean we copy symlinks physically every time -
+	 * that is still determined by the presence/absence of COPYFILE_NOFOLLOW_SRC
+	 * and COPYFILE_CLONE. We just do our FTS iterations physically.)
+	 */
 	fts_flags |= FTS_PHYSICAL;
 	if (!(s->flags & (COPYFILE_NOFOLLOW_SRC|COPYFILE_CLONE))) {
 		// Follow 'src', even if it's a symlink, unless instructed not to
@@ -765,170 +792,226 @@ copytree(copyfile_state_t s)
 		fts_flags |= FTS_COMFOLLOW;
 	}
 
-	fts = fts_open((char * const *)paths, fts_flags, NULL);
+	if (s->internal_flags & cfForbidCrossMount) {
+		fts_flags |= FTS_XDEV;
+	}
 
+	/*
+	 * When symlinks are present, we'll skip copying them initially.
+	 * After we copy all other files, we'll go through the hierarchy
+	 * again, and only copy symlinks we see.
+	 * (If no symlinks are found, we only need one pass here.)
+	 * This makes sure we properly handle the case that a symlink and
+	 * a directory have names that conflict on the destination.
+	 * (It's possible that we may see different symlinks in the second
+	 * pass than we would've seen earlier, or none at all.)
+	*/
 	status = s->statuscb;
-	while ((ftsent = fts_read(fts)) != NULL) {
-		int rv = 0;
-		char *dstfile = NULL;
-		int cmd = 0;
-		copyfile_state_t tstate = copyfile_state_alloc();
-		if (tstate == NULL) {
-			errno = ENOMEM;
-			retval = -1;
+	bool need_second_pass = false;
+	for (int directory_pass = 0; directory_pass < 2; directory_pass++) {
+
+		if (directory_pass && !need_second_pass) {;
 			break;
 		}
-		tstate->statuscb = s->statuscb;
-		tstate->ctx = s->ctx;
-		if (last_dev == ftsent->fts_dev) {
-			tstate->internal_flags |= (s->internal_flags & COPYFILE_MNT_CPROTECT_MASK);
-		} else {
-			last_dev = ftsent->fts_dev;
-		}
-		asprintf(&dstfile, "%s%s%s", dst, dstpathsep, ftsent->fts_path + offset);
-		if (dstfile == NULL) {
-			copyfile_state_free(tstate);
-			errno = ENOMEM;
-			retval = -1;
-			break;
-		}
-		switch (ftsent->fts_info) {
-			case FTS_D:
-				tstate->internal_flags |= cfDelayAce;
-				cmd = COPYFILE_RECURSE_DIR;
-				break;
-			case FTS_SL:
-			case FTS_SLNONE:
-			case FTS_DEFAULT:
-			case FTS_F:
-				cmd = COPYFILE_RECURSE_FILE;
-				break;
-			case FTS_DP:
-				cmd = COPYFILE_RECURSE_DIR_CLEANUP;
-				break;
-			case FTS_DNR:
-			case FTS_ERR:
-			case FTS_NS:
-			case FTS_NSOK:
-			default:
-				errno = ftsent->fts_errno;
-				if (status) {
-					rv = (*status)(COPYFILE_RECURSE_ERROR, COPYFILE_ERR, tstate, ftsent->fts_path, dstfile, s->ctx);
-					if (rv == COPYFILE_SKIP || rv == COPYFILE_CONTINUE) {
-						errno = 0;
-						goto skipit;
-					}
-					if (rv == COPYFILE_QUIT) {
-						retval = -1;
-						goto stopit;
-					}
-				} else {
-					retval = -1;
-					goto stopit;
-				}
-			case FTS_DOT:
-				goto skipit;
 
+		if (fts) {
+			fts_close(fts);
 		}
+		fts = fts_open((char * const *)paths, fts_flags, NULL);
 
-		if (cmd == COPYFILE_RECURSE_DIR || cmd == COPYFILE_RECURSE_FILE) {
-			if (status) {
-				rv = (*status)(cmd, COPYFILE_START, tstate, ftsent->fts_path, dstfile, s->ctx);
-				if (rv == COPYFILE_SKIP) {
-					if (cmd == COPYFILE_RECURSE_DIR) {
-						rv = fts_set(fts, ftsent, FTS_SKIP);
-						if (rv == -1) {
-							rv = (*status)(0, COPYFILE_ERR, tstate, ftsent->fts_path, dstfile, s->ctx);
-							if (rv == COPYFILE_QUIT)
-								retval = -1;
-						}
-					}
-					goto skipit;
+		while ((ftsent = fts_read(fts)) != NULL) {
+			if (ftsent->fts_info == FTS_SL || ftsent->fts_info == FTS_SLNONE) {
+				if (directory_pass == 0) {
+					// We saw at least one symlink,
+					// so we'll need to iterate this directory again
+					// to copy it over.
+					// (Note that this may be triggered if the root directory
+					// is a symlink and we did not set FTS_COMFOLLOW above.)
+					need_second_pass = true;
+					continue;
 				}
-				if (rv == COPYFILE_QUIT) {
-					retval = -1; errno = 0;
-					goto stopit;
-				}
+			} else if (directory_pass) {
+				// Our second time around,
+				// we do not need to copy anything but symlinks.
+				continue;
 			}
-			// Since we don't support cloning directories this code depends on copyfile()
-			// falling back to a regular directory copy.
-			int tmp_flags = (cmd == COPYFILE_RECURSE_DIR) ? (flags & ~COPYFILE_STAT) : flags;
-			rv = copyfile(ftsent->fts_path, dstfile, tstate, tmp_flags);
-			if (rv < 0) {
-				if (status) {
-					rv = (*status)(cmd, COPYFILE_ERR, tstate, ftsent->fts_path, dstfile, s->ctx);
-					if (rv == COPYFILE_QUIT) {
-						retval = -1;
-						goto stopit;
-					} else
-						rv = 0;
-					goto skipit;
-				} else {
-					retval = -1;
-					goto stopit;
-				}
+
+			int rv = 0;
+			char *dstfile = NULL;
+			int cmd = 0;
+			copyfile_state_t tstate = copyfile_state_alloc();
+			if (tstate == NULL) {
+				errno = ENOMEM;
+				retval = -1;
+				goto done;
 			}
-			if (status) {
-				rv = (*status)(cmd, COPYFILE_FINISH, tstate, ftsent->fts_path, dstfile, s->ctx);
-				if (rv == COPYFILE_QUIT) {
-					retval = -1; errno = 0;
-					goto stopit;
-				}
-			}
-		} else if (cmd == COPYFILE_RECURSE_DIR_CLEANUP) {
-			if (status) {
-				rv = (*status)(cmd, COPYFILE_START, tstate, ftsent->fts_path, dstfile, s->ctx);
-				if (rv == COPYFILE_QUIT) {
-					retval = -1; errno = 0;
-					goto stopit;
-				} else if (rv == COPYFILE_SKIP) {
-					rv = 0;
-					goto skipit;
-				}
-			}
-			rv = copyfile(ftsent->fts_path, dstfile, tstate, (flags & COPYFILE_NOFOLLOW) | COPYFILE_STAT);
-			if (rv < 0) {
-				if (status) {
-					rv = (*status)(COPYFILE_RECURSE_DIR_CLEANUP, COPYFILE_ERR, tstate, ftsent->fts_path, dstfile, s->ctx);
-					if (rv == COPYFILE_QUIT) {
-						retval = -1;
-						goto stopit;
-					} else if (rv == COPYFILE_SKIP || rv == COPYFILE_CONTINUE) {
-						if (rv == COPYFILE_CONTINUE)
-							errno = 0;
-						retval = 0;
-						goto skipit;
-					}
-				} else {
-					retval = -1;
-					goto stopit;
-				}
+			tstate->statuscb = s->statuscb;
+			tstate->ctx = s->ctx;
+			tstate->copyIntent = s->copyIntent;
+			// If asked to by our caller, make sure that we check for
+			// an already existing destination that is a symlink.
+			if (s->internal_flags & cfDstCheckExistingSlinks)
+				tstate->internal_flags |= cfDstCheckExistingSlinks;
+			if (last_dev == ftsent->fts_dev) {
+				tstate->internal_flags |= (s->internal_flags & COPYFILE_MNT_CPROTECT_MASK);
 			} else {
+				last_dev = ftsent->fts_dev;
+			}
+			asprintf(&dstfile, "%s%s%s", dst, dstpathsep, ftsent->fts_path + offset);
+			if (dstfile == NULL) {
+				copyfile_state_free(tstate);
+				errno = ENOMEM;
+				retval = -1;
+				goto done;
+			}
+			tstate->recurse_entry = ftsent;
+			tstate->internal_flags |= cfCheckFtsInfo;
+			switch (ftsent->fts_info) {
+				case FTS_D:
+					tstate->internal_flags |= cfDelayAce;
+					cmd = COPYFILE_RECURSE_DIR;
+					if (srcislinktodir && !strcmp(src, ftsent->fts_path)) {
+						tstate->internal_flags |= cfCheckFtsInfoAsLink;
+					}
+					break;
+				case FTS_SL:
+				case FTS_SLNONE:
+				case FTS_DEFAULT:
+				case FTS_F:
+					cmd = COPYFILE_RECURSE_FILE;
+					break;
+				case FTS_DP:
+					cmd = COPYFILE_RECURSE_DIR_CLEANUP;
+					if (srcislinktodir && !strcmp(src, ftsent->fts_path)) {
+						tstate->internal_flags |= cfCheckFtsInfoAsLink;
+					}
+					break;
+				case FTS_DNR:
+				case FTS_ERR:
+				case FTS_NS:
+				case FTS_NSOK:
+				default:
+					errno = ftsent->fts_errno;
+					if (status) {
+						rv = (*status)(COPYFILE_RECURSE_ERROR, COPYFILE_ERR, tstate, ftsent->fts_path, dstfile, s->ctx);
+						if (rv == COPYFILE_SKIP || rv == COPYFILE_CONTINUE) {
+							errno = 0;
+							goto skipit;
+						}
+						if (rv == COPYFILE_QUIT) {
+							retval = -1;
+							goto stopit;
+						}
+					} else {
+						retval = -1;
+						goto stopit;
+					}
+				case FTS_DOT:
+					goto skipit;
+
+			}
+
+			if (cmd == COPYFILE_RECURSE_DIR || cmd == COPYFILE_RECURSE_FILE) {
 				if (status) {
-					rv = (*status)(COPYFILE_RECURSE_DIR_CLEANUP, COPYFILE_FINISH, tstate, ftsent->fts_path, dstfile, s->ctx);
+					rv = (*status)(cmd, COPYFILE_START, tstate, ftsent->fts_path, dstfile, s->ctx);
+					if (rv == COPYFILE_SKIP) {
+						if (cmd == COPYFILE_RECURSE_DIR) {
+							rv = fts_set(fts, ftsent, FTS_SKIP);
+							if (rv == -1) {
+								rv = (*status)(0, COPYFILE_ERR, tstate, ftsent->fts_path, dstfile, s->ctx);
+								if (rv == COPYFILE_QUIT)
+									retval = -1;
+							}
+						}
+						goto skipit;
+					}
 					if (rv == COPYFILE_QUIT) {
 						retval = -1; errno = 0;
 						goto stopit;
 					}
 				}
+				// Since we don't support cloning directories this code depends on copyfile()
+				// falling back to a regular directory copy.
+				int tmp_flags = (cmd == COPYFILE_RECURSE_DIR) ? (flags & ~COPYFILE_STAT) : flags;
+				rv = copyfile(ftsent->fts_path, dstfile, tstate, tmp_flags);
+				if (rv < 0) {
+					if (status) {
+						rv = (*status)(cmd, COPYFILE_ERR, tstate, ftsent->fts_path, dstfile, s->ctx);
+						if (rv == COPYFILE_QUIT) {
+							retval = -1;
+							goto stopit;
+						} else
+							rv = 0;
+						goto skipit;
+					} else {
+						retval = -1;
+						goto stopit;
+					}
+				}
+				if (status) {
+					rv = (*status)(cmd, COPYFILE_FINISH, tstate, ftsent->fts_path, dstfile, s->ctx);
+					if (rv == COPYFILE_QUIT) {
+						retval = -1; errno = 0;
+						goto stopit;
+					}
+				}
+			} else if (cmd == COPYFILE_RECURSE_DIR_CLEANUP) {
+				if (status) {
+					rv = (*status)(cmd, COPYFILE_START, tstate, ftsent->fts_path, dstfile, s->ctx);
+					if (rv == COPYFILE_QUIT) {
+						retval = -1; errno = 0;
+						goto stopit;
+					} else if (rv == COPYFILE_SKIP) {
+						rv = 0;
+						goto skipit;
+					}
+				}
+				rv = copyfile(ftsent->fts_path, dstfile, tstate, (flags & COPYFILE_NOFOLLOW) | COPYFILE_STAT);
+				if (rv < 0) {
+					if (status) {
+						rv = (*status)(COPYFILE_RECURSE_DIR_CLEANUP, COPYFILE_ERR, tstate, ftsent->fts_path, dstfile, s->ctx);
+						if (rv == COPYFILE_QUIT) {
+							retval = -1;
+							goto stopit;
+						} else if (rv == COPYFILE_SKIP || rv == COPYFILE_CONTINUE) {
+							if (rv == COPYFILE_CONTINUE)
+								errno = 0;
+							retval = 0;
+							goto skipit;
+						}
+					} else {
+						retval = -1;
+						goto stopit;
+					}
+				} else {
+					if (status) {
+						rv = (*status)(COPYFILE_RECURSE_DIR_CLEANUP, COPYFILE_FINISH, tstate, ftsent->fts_path, dstfile, s->ctx);
+						if (rv == COPYFILE_QUIT) {
+							retval = -1; errno = 0;
+							goto stopit;
+						}
+					}
+				}
+
+				rv = 0;
 			}
+		skipit:
+		stopit:
+			s->internal_flags &= ~COPYFILE_MNT_CPROTECT_MASK;
+			s->internal_flags |= (tstate->internal_flags & COPYFILE_MNT_CPROTECT_MASK);
 
-			rv = 0;
+			copyfile_state_free(tstate);
+			free(dstfile);
+			if (retval == -1)
+				goto done;
 		}
-	skipit:
-	stopit:
-		s->internal_flags &= ~COPYFILE_MNT_CPROTECT_MASK;
-		s->internal_flags |= (tstate->internal_flags & COPYFILE_MNT_CPROTECT_MASK);
-
-		copyfile_state_free(tstate);
-		free(dstfile);
-		if (retval == -1)
-			break;
 	}
 
 done:
-	if (fts)
+	if (fts) {
 		fts_close(fts);
+		fts = NULL;
+	}
 
 	copyfile_debug(1, "returning: %d errno %d\n", retval, errno);
 	return retval;
@@ -945,6 +1028,7 @@ int fcopyfile(int src_fd, int dst_fd, copyfile_state_t state, copyfile_flags_t f
 	int ret = 0;
 	copyfile_state_t s = state;
 	struct stat dst_sb;
+	bool dst_stat_ok = true;
 
 	if (src_fd < 0 || dst_fd < 0)
 	{
@@ -987,16 +1071,27 @@ int fcopyfile(int src_fd, int dst_fd, copyfile_state_t state, copyfile_flags_t f
 	if (s->dst_fd == -2 && dst_fd > -1)
 		s->dst_fd = dst_fd;
 
-	(void)fstat(s->dst_fd, &dst_sb);
+	if (fstat(s->dst_fd, &dst_sb) < 0)
+		 dst_stat_ok = false;
+
 	(void)fchmod(s->dst_fd, (dst_sb.st_mode & ~S_IFMT) | (S_IRUSR | S_IWUSR));
 
 	(void)copyfile_quarantine(s);
 
+	if (flags & COPYFILE_NOCACHE) {
+		// note - this may change the caching policy of the fds even after returning from fcopyfile()
+		(void)fcntl(s->src_fd, F_NOCACHE, 1);
+		(void)fcntl(s->dst_fd, F_NOCACHE, 1);
+	}
+
 	ret = copyfile_internal(s, flags);
 
-	if (ret >= 0 && !(s->flags & COPYFILE_STAT))
+	if (dst_stat_ok && !(s->flags & COPYFILE_STAT))
 	{
+		// Our work here can reset errno, so save its result in advance.
+		errno_t _errsv = errno;
 		(void)fchmod(s->dst_fd, dst_sb.st_mode & ~S_IFMT);
+		errno = _errsv;
 	}
 
 	if (s->err) {
@@ -1023,7 +1118,7 @@ int fcopyfile(int src_fd, int dst_fd, copyfile_state_t state, copyfile_flags_t f
  * In both cases, we inherit the flags provided
  * to copyfile call and clone the file.
  * Both these flags are equivalent to
- * (COPYFILE_EXCL | COPYFILE_ACL | COPYFILE_STAT | COPYFILE_XATTR | COPYFILE_DATA)
+ * (COPYFILE_EXCL | COPYFILE_STAT | COPYFILE_XATTR | COPYFILE_DATA)
  * With force clone flag set, we return failure if cloning fails,
  * however, in case of best try flag, we fallback to the copy method.
  */
@@ -1035,6 +1130,14 @@ static int copyfile_clone(copyfile_state_t state)
 	// cloning the target of symlinks (since that may be a directory).
 	int cloneFlags = CLONE_NOFOLLOW;
 	struct stat src_sb;
+
+	if (state->flags & COPYFILE_ACL) {
+		/*
+		 * clonefile(2) does not clone ACLs by default,
+		 * so only do so if requested separately.
+		 */
+		cloneFlags |= CLONE_ACL;
+	}
 
 	if (lstat(state->src, &src_sb) != 0)
 	{
@@ -1071,7 +1174,7 @@ static int copyfile_clone(copyfile_state_t state)
 			 * and let the caller figure out how they want to
 			 * deal.
 			 */
-			state->was_cloned = true;
+			state->internal_flags |= cfCloneSucceeded;
 
 			/*
 			 * COPYFILE_MOVE tells us to attempt removing
@@ -1089,6 +1192,74 @@ static int copyfile_clone(copyfile_state_t state)
 		ret = -1;
 	}
 	return ret;
+}
+
+/*
+ * Check if two provided paths are identical,
+ * and if we're able to determine that, return true.
+ */
+static bool copyfile_paths_identical(const char *src, const char *dst)
+{
+	struct attrlist attrs;
+	struct statfs sfs;
+	struct stat src_sb, dst_sb;
+	char volroot[MAXPATHLEN + 1];
+	struct {
+		uint32_t length;
+		vol_capabilities_attr_t volAttrs;
+	} volattrs;
+	char *real_src_path = NULL, *real_dst_path = NULL;
+
+	// Common case: the destination does not exist.
+	if ((stat(dst, &dst_sb) == -1) || (stat(src, &src_sb) == -1))
+		return false;
+
+	// If both files exist, then we next try to check file IDs.
+	// This requires that the underlying filesystem support persistent file IDs.
+	if (statfs(src, &sfs) == -1)
+		return false;
+
+	strlcpy(volroot, sfs.f_mntonname, sizeof(volroot));
+	memset(&attrs, 0, sizeof(attrs));
+	attrs.bitmapcount = ATTR_BIT_MAP_COUNT;
+	attrs.volattr = ATTR_VOL_CAPABILITIES;
+
+	if (getattrlist(volroot, &attrs, &volattrs, sizeof(volattrs), 0) == -1)
+		return false;
+
+	// If the underlying devices are not the same, then the files are not the same.
+	if (src_sb.st_dev != dst_sb.st_dev)
+		return false;
+
+	if ((volattrs.volAttrs.capabilities[VOL_CAPABILITIES_FORMAT] & VOL_CAP_FMT_PERSISTENTOBJECTIDS) &&
+		(volattrs.volAttrs.valid[VOL_CAPABILITIES_FORMAT] & VOL_CAP_FMT_PERSISTENTOBJECTIDS)) {
+		// The underlying source filesystem supports persistent file IDs,
+		// so if our two files have the same file ID on the same device,
+		// they are identical.
+		return (src_sb.st_ino == dst_sb.st_ino);
+	}
+
+	// Finally, if we don't support persistent file ID's,
+	// we fall back to path comparisons.
+	real_src_path = realpath(src, NULL);
+	if (real_src_path == NULL)
+		goto exit;
+
+	real_dst_path = realpath(dst, NULL);
+	if (real_dst_path == NULL)
+		goto exit;
+
+	if (strncasecmp(src, dst, MAXPATHLEN) == 0)
+		return true;
+
+exit:
+	if (real_src_path)
+		free(real_src_path);
+
+	if (real_dst_path)
+		free(real_dst_path);
+
+	return false;
 }
 
 /*
@@ -1148,6 +1319,20 @@ int copyfile(const char *src, const char *dst, copyfile_state_t state, copyfile_
 	COPYFILE_SET_FNAME(src, s);
 	COPYFILE_SET_FNAME(dst, s);
 
+	if (!(s->flags & COPYFILE_CHECK)) {
+		// We have no work to do if `src` and `dst` point to the same place.
+		if (copyfile_paths_identical(src, dst)) {
+			// ...but return an error if requested to do so.
+			if (s->flags & COPYFILE_EXCL) {
+				s->err = EEXIST;
+				goto error_exit;
+			}
+
+			ret = 0;
+			goto exit;
+		}
+	}
+
 	if (s->flags & COPYFILE_RECURSIVE) {
 		ret = copytree(s);
 		goto exit;
@@ -1155,20 +1340,49 @@ int copyfile(const char *src, const char *dst, copyfile_state_t state, copyfile_
 
 	if (s->flags & (COPYFILE_CLONE_FORCE | COPYFILE_CLONE))
 	{
-		ret = copyfile_clone(s);
-		if (ret == 0) {
-			goto exit;
-		} else if (s->flags & COPYFILE_CLONE_FORCE) {
+		// clonefile(2) clones every xattr, which may not line up
+		// with the copy intent we're provided with.
+		if (!s->copyIntent) {
+			ret = copyfile_clone(s);
+			if (ret == 0) {
+				goto exit;
+			}
+		}
+
+		if (s->flags & COPYFILE_CLONE_FORCE) {
+			if (!s->err) {
+				s->err = ENOTSUP;
+			}
 			goto error_exit;
 		}
+
 		// cloning failed. Inherit clonefile flags required for
 		// falling back to copyfile.
-		s->flags |= (COPYFILE_ACL | COPYFILE_EXCL | COPYFILE_NOFOLLOW_SRC |
+		// (We do not pass `COPYFILE_ACL` here unless it was passed
+		// along with the initial COPYFILE_CLONE, because clonefile()
+		// does not copy ACLs by default.)
+		// We also do not copy set-userid like bits unless
+		// previously asked for by the caller.
+		s->flags |= (COPYFILE_EXCL | COPYFILE_NOFOLLOW_SRC |
 					 COPYFILE_STAT | COPYFILE_XATTR | COPYFILE_DATA);
 
 		s->flags &= ~COPYFILE_CLONE;
+		if (!(s->internal_flags & cfAlwaysCopySuidBits)) {
+			s->internal_flags |= cfForbidCopySuidBits;
+		}
 		flags = s->flags;
 		ret = 0;
+	}
+
+	/*
+	 * If COPYFILE_CHECK is set in flags, then all we are going to do
+	 * is see what kinds of things WOULD have been copied (see
+	 * copyfile_check() below).  We return that value.
+	 */
+	if (COPYFILE_CHECK & flags)
+	{
+		ret = copyfile_check(s);
+		goto exit;
 	}
 
 	/*
@@ -1200,12 +1414,17 @@ int copyfile(const char *src, const char *dst, copyfile_state_t state, copyfile_
 			 * Set the permissions for the destination to our copy.
 			 * We should get ENOTSUP from any filesystem that simply
 			 * doesn't support it.
+			 * If we fail later, we need to reset these.
 			 */
-			if (chmodx_np(s->dst, s->permissive_fsec) < 0 && errno != ENOTSUP)
+			if (chmodx_np(s->dst, s->permissive_fsec) < 0)
 			{
-				copyfile_warn("setting security information");
-				filesec_free(s->permissive_fsec);
-				s->permissive_fsec = NULL;
+				if (errno != ENOTSUP) {
+					copyfile_warn("setting security information");
+					filesec_free(s->permissive_fsec);
+					s->permissive_fsec = NULL;
+				}
+			} else {
+				s->internal_flags |= cfSetDestinationPerms;
 			}
 		}
 	} else if (errno == ENOENT) {
@@ -1213,15 +1432,9 @@ int copyfile(const char *src, const char *dst, copyfile_state_t state, copyfile_
 	}
 
 	/*
-	 * If COPYFILE_CHECK is set in flags, then all we are going to do
-	 * is see what kinds of things WOULD have been copied (see
-	 * copyfile_check() below).  We return that value.
+	 * Open src and dst, creating dst if necessary.
 	 */
-	if (COPYFILE_CHECK & flags)
-	{
-		ret = copyfile_check(s);
-		goto exit;
-	} else if ((ret = copyfile_open(s)) < 0)
+	if ((ret = copyfile_open(s)) < 0)
 		goto error_exit;
 
 	(void)fcntl(s->src_fd, F_NOCACHE, 1);
@@ -1234,16 +1447,11 @@ int copyfile(const char *src, const char *dst, copyfile_state_t state, copyfile_
 	if (ret == -1)
 		goto error_exit;
 
-#ifdef COPYFILE_RECURSIVE
-	if (!(flags & COPYFILE_STAT)) {
-		if (!createdst)
-		{
-			/* Just need to reset the BSD information -- mode, owner, group */
-			(void)fchown(s->dst_fd, dst_sb.st_uid, dst_sb.st_gid);
-			(void)fchmod(s->dst_fd, dst_sb.st_mode);
-		}
+	if (!(flags & COPYFILE_STAT) && !createdst) {
+		/* Just need to reset the BSD information -- mode, owner, group */
+		(void)fchown(s->dst_fd, dst_sb.st_uid, dst_sb.st_gid);
+		(void)fchmod(s->dst_fd, dst_sb.st_mode);
 	}
-#endif
 
 	reset_security(s);
 
@@ -1264,6 +1472,20 @@ exit:
 	return ret;
 
 error_exit:
+	// Since we failed, we attempt to reset dst's permissions
+	// to what they were before we were called, using paths
+	// since that's all that's guaranteed to exist.
+	if (s && (s->internal_flags & cfSetDestinationPerms) && !createdst) {
+		// Our work here can reset errno, so save its result in advance.
+		errno_t _errsv = errno;
+
+		/* Just need to reset the BSD information -- mode, owner, group */
+		(void)chown(s->dst, dst_sb.st_uid, dst_sb.st_gid);
+		(void)chmod(s->dst, dst_sb.st_mode);
+
+		errno = _errsv;
+	}
+
 	ret = -1;
 	if (s && s->err) {
 		errno = s->err;
@@ -1369,7 +1591,6 @@ static int copyfile_internal(copyfile_state_t s, copyfile_flags_t flags)
 	 * to apply it to dst_fd.  We don't care if
 	 * it fails, not yet anyway.
 	 */
-#ifndef NO_QUARANTINE
 	if (s->qinfo)
 	{
 		int qr;
@@ -1399,6 +1620,9 @@ static int copyfile_internal(copyfile_state_t s, copyfile_flags_t flags)
 
 		qr = qtn_file_apply_to_fd(s->qinfo, s->dst_fd);
 		if (qr != 0) {
+			// Allow a callback to terminate the copy,
+			// but ignore the failure otherwise - the kernel knows
+			// how to mark these files as appropriate.
 			if (s->statuscb) {
 				int rv;
 
@@ -1409,13 +1633,9 @@ static int copyfile_internal(copyfile_state_t s, copyfile_flags_t flags)
 					s->err = errno = (qr < 0 ? ENOTSUP : qr);
 					goto error_exit;
 				}
-			} else {
-				s->err = errno = (qr < 0 ? ENOTSUP : qr);
-				goto error_exit;
 			}
 		}
 	}
-#endif
 
 	/*
 	 * COPYFILE_XATTR tells us to copy the extended attributes;
@@ -1442,7 +1662,7 @@ static int copyfile_internal(copyfile_state_t s, copyfile_flags_t flags)
 	 */
 	if ((COPYFILE_DATA|COPYFILE_DATA_SPARSE) & flags)
 	{
-		if ((ret = copyfile_data(s)) < 0)
+		if ((ret = copyfile_data(s, false)) < 0)
 		{
 			copyfile_warn("error processing data");
 			if (s->dst && unlink(s->dst))
@@ -1491,7 +1711,9 @@ copyfile_state_t copyfile_state_alloc(void)
 	if (s != NULL)
 	{
 		s->src_fd = -2;
+		s->src_rsrc_fd = -2;
 		s->dst_fd = -2;
+		s->dst_rsrc_fd = -2;
 		if (s->fsec) {
 			filesec_free(s->fsec);
 			s->fsec = NULL;
@@ -1509,6 +1731,8 @@ copyfile_state_t copyfile_state_alloc(void)
  */
 int copyfile_state_free(copyfile_state_t s)
 {
+	int error = 0;
+
 	if (s != NULL)
 	{
 		if (s->fsec)
@@ -1520,25 +1744,26 @@ int copyfile_state_free(copyfile_state_t s)
 		if (s->permissive_fsec)
 			filesec_free(s->permissive_fsec);
 
-#ifndef NO_QUARANTINE
 		if (s->qinfo)
 			qtn_file_free(s->qinfo);
-#endif
 
 		if (copyfile_close(s) < 0)
 		{
 			copyfile_warn("error closing files");
-			return -1;
+			error = -1;
+			// Free as much as possible.
 		}
 		if (s->xattr_name)
 			free(s->xattr_name);
+		if (s->rsrc_sb)
+			free(s->rsrc_sb);
 		if (s->dst)
 			free(s->dst);
 		if (s->src)
 			free(s->src);
 		free(s);
 	}
-	return 0;
+	return error;
 }
 
 /*
@@ -1547,15 +1772,25 @@ int copyfile_state_free(copyfile_state_t s)
  */
 static int copyfile_close(copyfile_state_t s)
 {
+	int error = 0;
+
 	if (s->src && s->src_fd >= 0)
 		close(s->src_fd);
 
+	if (s->src && s->src_rsrc_fd >= 0)
+		close(s->src_rsrc_fd);
+
 	if (s->dst && s->dst_fd >= 0) {
 		if (close(s->dst_fd))
-			return -1;
+			error = -1;
 	}
 
-	return 0;
+	if (s->dst && s->dst_rsrc_fd >= 0) {
+		if (close(s->dst_rsrc_fd))
+			error = -1;
+	}
+
+	return error;
 }
 
 /*
@@ -1577,45 +1812,8 @@ static filesec_t copyfile_fix_perms(copyfile_state_t s __unused, filesec_t *fsec
 
 	if (filesec_get_property(ret_fsec, FILESEC_ACL, &acl) == 0)
 	{
-#ifdef COPYFILE_RECURSIVE
 		if (add_uberace(&acl))
 			goto error_exit;
-#else
-		acl_entry_t entry;
-		acl_permset_t permset;
-		uuid_t qual;
-
-		if (mbr_uid_to_uuid(getuid(), qual) != 0)
-			goto error_exit;
-
-		/*
-		 * First, we create an entry, and give it the special name
-		 * of ACL_FIRST_ENTRY, thus guaranteeing it will be first.
-		 * After that, we clear out all the permissions in it, and
-		 * add three permissions:  WRITE_DATA, WRITE_ATTRIBUTES, and
-		 * WRITE_EXTATTRIBUTES.  We put these into an ACE that allows
-		 * the functionality, and put this into the ACL.
-		 */
-		if (acl_create_entry_np(&acl, &entry, ACL_FIRST_ENTRY) == -1)
-			goto error_exit;
-		if (acl_get_permset(entry, &permset) == -1)
-			goto error_exit;
-		if (acl_clear_perms(permset) == -1)
-			goto error_exit;
-		if (acl_add_perm(permset, ACL_WRITE_DATA) == -1)
-			goto error_exit;
-		if (acl_add_perm(permset, ACL_WRITE_ATTRIBUTES) == -1)
-			goto error_exit;
-		if (acl_add_perm(permset, ACL_WRITE_EXTATTRIBUTES) == -1)
-			goto error_exit;
-		if (acl_set_tag_type(entry, ACL_EXTENDED_ALLOW) == -1)
-			goto error_exit;
-
-		if(acl_set_permset(entry, permset) == -1)
-			goto error_exit;
-		if(acl_set_qualifier(entry, qual) == -1)
-			goto error_exit;
-#endif
 
 		if (filesec_set_property(ret_fsec, FILESEC_ACL, &acl) != 0)
 			goto error_exit;
@@ -1696,7 +1894,7 @@ static int copyfile_unset_acl(copyfile_state_t s)
  */
 static int copyfile_open(copyfile_state_t s)
 {
-	int oflags = O_EXCL | O_CREAT | O_WRONLY;
+	int oflags = O_EXCL | O_CREAT;
 	int islnk = 0, isdir = 0, isreg = 0;
 	int osrc = 0, dsrc = 0;
 	int prot_class = PROTECTION_CLASS_DEFAULT;
@@ -1705,6 +1903,10 @@ static int copyfile_open(copyfile_state_t s)
 
 	if (s->src && s->src_fd == -2)
 	{
+		mode_t expected_type = 0;
+		struct stat repeat_sb;
+
+		/* Stat the file so that we know what file type we're looking at. */
 		if ((COPYFILE_NOFOLLOW_SRC & s->flags ? lstatx_np : statx_np)
 			(s->src, &s->sb, s->fsec))
 		{
@@ -1761,12 +1963,186 @@ static int copyfile_open(copyfile_state_t s)
 			return -1;
 		}
 		copyfile_debug(2, "open successful on source (%s)", s->src);
+		s->internal_flags |= cfSrcFdOpenedByUs;
+
+		if (fstat(s->src_fd, &repeat_sb)) {
+			copyfile_warn("fstat on open fd failed for %s\n", s->src);
+			return -1;
+		}
+
+		if (s->sb.st_dev != repeat_sb.st_dev ||
+			s->sb.st_ino != repeat_sb.st_ino ||
+			(s->sb.st_mode & S_IFMT) != (repeat_sb.st_mode & S_IFMT)) {
+			copyfile_warn("file %s changed behind our feet", s->src);
+			s->err = EBADF;
+			return -1;
+		}
+
+		/*
+		 * Now that we've called open(2),
+		 * re-check that the file on disk hasn't changed file type.
+		 * If cfCheckFtsInfo is set, we were passed an expected file type
+		 * and we need to do the lstat(2). Otherwise, we do a stat of the same
+		 * flavor we did above and make sure nothing's changed.
+		 */
+		if (s->internal_flags & cfCheckFtsInfo) {
+			/*
+			 * We are requested to make sure the source file's type
+			 * has not changed since it was provided to us.
+			 * This is useful for COPYFILE_RECURSIVE, where arbitrarily
+			 * long periods of time can pass between a file was initially
+			 * discovered by our FTS iteration and when it arrives here.
+			 * Note that here we use lstat(2) regardless of COPYFILE_NOFOLLOW_SRC
+			 * because our caller is expected to have the real file type
+			 * of the source, not whatever it points to.
+			 */
+			if (!s->recurse_entry) {
+				s->err = errno = ENOENT;
+				copyfile_warn("missing FTS entry during recursive copy\n");
+				return -1;
+			} else if (lstat(s->src, &repeat_sb)) {
+				copyfile_warn("repeat stat on %s\n", s->src);
+				return -1;
+			}
+
+			switch (s->recurse_entry->fts_info) {
+				case FTS_SL:
+				case FTS_SLNONE:
+					expected_type = S_IFLNK;
+					break;
+				case FTS_D:
+				case FTS_DP:
+					expected_type = S_IFDIR;
+					break;
+				case FTS_F:
+					expected_type = S_IFREG;
+					break;
+				case FTS_DEFAULT:
+				default:
+					/* No verification possible. */
+					break;
+			}
+			if (s->internal_flags & cfCheckFtsInfoAsLink) {
+				// Our caller told us that the file type passed here
+				// should be ignored and we should instead expect a symbolic link.
+				// (This is useful if our caller already followed the symbolic link
+				// and passed us the stat buffer after following that link -
+				// the flag is necessary because we may need to use that stat buffer
+				// for callback-functions that need to see the destination of the symlink.)
+				expected_type = S_IFLNK;
+			}
+		} else {
+			// We can just use the existing stat buffer's type
+			// as our expected type - this will be a regular file,
+			// directory, or symlink (or in the case where /dev/null
+			// is the source, a character device).
+			expected_type = s->sb.st_mode & S_IFMT;
+
+			if ((COPYFILE_NOFOLLOW_SRC & s->flags ? lstat : stat)
+				(s->src, &repeat_sb)) {
+				copyfile_warn("repeat stat on %s\n", s->src);
+				return -1;
+			}
+		}
+
+		if ((repeat_sb.st_mode & S_IFMT) != expected_type) {
+			s->err = errno = EBADF;
+			copyfile_warn("file type (%u) does not match expected %u on %s\n",
+				(uint32_t)(repeat_sb.st_mode & S_IFMT), (uint32_t)expected_type,
+				s->src);
+
+			return -1;
+		}
 
 		(void)copyfile_quarantine(s);
+
+		/*
+		 * If we're copying extended attributes, check if the resource fork
+		 * (if any) is large. If so, open the resource fork file descriptor
+		 * so we can copy it via copyfile_data().
+		 * This can be more performant since we will preallocate space for
+		 * the fork, and can use regular read/write calls).
+		 * If the extended attribute is too small, we'll copy it using
+		 * copyfile_rsrc(), which will use getxattr/sexattr().
+		 * Either approach cuts down on the dynamic memory usage required
+		 * to copy the resource fork, since we will not malloc() a potentially
+		 * very large sized buffer in copyfile_xattr().
+		 *
+		 * Since we have no openat(fd, _PATH_RSRCFORKSPEC), we cannot do this
+		 * for fcopyfile() - in that case, we will always use copyfile_rsrc().
+		 */
+		if (isreg && (s->flags & COPYFILE_XATTR)) {
+			int options = 0;
+			if ((s->flags & COPYFILE_DATA) && (s->sb.st_flags & UF_COMPRESSED) &&
+				doesdecmpfs(s->src_fd)) {
+				options |= XATTR_SHOWCOMPRESSION;
+			}
+			if (s->flags & COPYFILE_NOFOLLOW_SRC) {
+				options |= XATTR_NOFOLLOW;
+			}
+
+			const ssize_t rsrc_size = fgetxattr(s->src_fd, XATTR_RESOURCEFORK_NAME,
+				NULL, 0, 0, options);
+			errno = 0;
+
+			if (rsrc_size > XATTR_MAX_GET_RSRC_SIZE) {
+				copyfile_debug(2, "%s has large resource fork, will use namedfork to copy", s->src);
+
+				/*
+				 * Allocate the resource fork stat structure -
+				 * if this, the [l]stat(2), or the open(2) fails,
+				 * we'll fallback to copying the resource fork
+				 * via getxattr()/setxattr(), like other xattrs.
+				 */
+				char src_rsrc_path[MAXPATHLEN];
+				snprintf(src_rsrc_path, MAXPATHLEN, "%s%s", s->src, _PATH_RSRCFORKSPEC);
+
+				s->rsrc_sb = malloc(sizeof(struct stat));
+				if (s->rsrc_sb && (COPYFILE_NOFOLLOW_SRC & s->flags ? lstat : stat)
+					(src_rsrc_path, s->rsrc_sb))
+				{
+					copyfile_warn("stat on %s", src_rsrc_path);
+					free(s->rsrc_sb);
+					s->rsrc_sb = NULL;
+				}
+
+				/*
+				 * Open the resource fork. If we're unsuccessful,
+				 * we will fall back to using getxattr()/setxattr().
+				 */
+				if (!s->rsrc_sb || (s->src_rsrc_fd = open(src_rsrc_path, O_RDONLY | osrc, 0)) < 0) {
+					copyfile_warn("malloc/stat/open on %s", src_rsrc_path);
+					errno = 0;
+				} else {
+					copyfile_debug(2, "open successful on source rsrc (%s)", src_rsrc_path);
+					s->internal_flags |= cfCopyUsingRsrcFds;
+				}
+			}
+		}
 	}
 
 	if (s->dst && s->dst_fd == -2)
 	{
+		/*
+		 * Per <rdar://60074298>, only open files for writing if we expect
+		 * to modify the file's content. This avoids undesirable side effects
+		 * of O_WRONLY when we're only modifying metadata/attributes.
+		 *
+		 * The calls needed by COPYFILE_METADATA (e.g. fchown(), fchmod(),
+		 * fchflags(), futimes(), fsetattrlist(), f{set,remove}xattr(), and
+		 * acl_set_fd()) are safe to use with O_RDONLY descriptors. They
+		 * operate on the underlying vnode_t, as path-based variants do.
+		 * These usually only need write permissions in st_mode or ACLs.
+		 */
+		const copyfile_flags_t writable_flags = (COPYFILE_DATA | COPYFILE_DATA_SPARSE);
+		if (COPYFILE_PACK & s->flags) {
+			oflags |= O_WRONLY; // always writes file content
+		} else if (COPYFILE_UNPACK & s->flags) {
+			oflags |= O_RDONLY; // only updates metadata
+		} else {
+			oflags |= (writable_flags & s->flags) ? O_WRONLY : O_RDONLY;
+		}
+
 		/*
 		 * COPYFILE_UNLINK tells us to try removing the destination
 		 * before we create it.  We don't care if the file doesn't
@@ -1793,20 +2169,24 @@ static int copyfile_open(copyfile_state_t s)
 
 		if (!(s->internal_flags & cfSrcProtSupportValid))
 		{
-			if ((error = does_copy_protection(s->src_fd)) > 0)
+			if ((error = fd_volume_has_feature(s->src_fd, MNT_CPROTECT)) > 0)
 			{
 				s->internal_flags |= cfSrcSupportsCProtect;
 			}
 			else if (error < 0)
 			{
-				copyfile_warn("does_copy_protection failed on (%s) with error <%d>", s->src, errno);
+				copyfile_warn("failed to determine copy protection on (%s) with error <%d>", s->src, errno);
 				return -1;
 			}
 			s->internal_flags |= cfSrcProtSupportValid;
 		}
 
-		/* copy protection is only valid for regular files and directories. */
-		if ((isreg || isdir) && (s->internal_flags & cfSrcSupportsCProtect))
+		/*
+		 * Copy protection is only valid for regular files and directories,
+		 * and only if the caller has not asked us to skip it on the destination.
+		 */
+		if ((isreg || isdir) && (s->internal_flags & cfSrcSupportsCProtect) &&
+			!(s->internal_flags & cfDontSetCProtect))
 		{
 			prot_class = GET_PROT_CLASS(s->src_fd);
 			if (prot_class < 0)
@@ -1817,7 +2197,8 @@ static int copyfile_open(copyfile_state_t s)
 		}
 
 		if (islnk) {
-			size_t sz = (size_t)s->sb.st_size + 1;
+			// some implementations may not populate the st_size for symbolic links
+			size_t sz = (size_t)(s->sb.st_size ? s->sb.st_size + 1 : PATH_MAX + 1);
 			char *bp;
 
 			bp = calloc(1, sz);
@@ -1852,6 +2233,25 @@ static int copyfile_open(copyfile_state_t s)
 					copyfile_warn("Cannot make directory %s", s->dst);
 					return -1;
 				}
+
+				/*
+				 * A file already exists at the destination.
+				 * If we're checking for existing symlinks and it's a symlink,
+				 * it's time to bail out.
+				 */
+				if (s->internal_flags & cfDstCheckExistingSlinks) {
+					struct stat dst_sb;
+					if (lstat(s->dst, &dst_sb) == -1) {
+						copyfile_warn("Cannot lstat destination %s", s->dst);
+						return -1;
+					}
+
+					if (S_ISLNK(dst_sb.st_mode)) {
+						s->err = errno = EBADF;
+						copyfile_warn("Destination %s already exists as a symlink, refusing to copy", s->dst);
+						return -1;
+					}
+				}
 			}
 			s->dst_fd = open(s->dst, O_RDONLY | dsrc);
 			if (s->dst_fd == -1) {
@@ -1859,7 +2259,8 @@ static int copyfile_open(copyfile_state_t s)
 				return -1;
 			}
 			set_cprot_explicit = 1;
-		} else while((s->dst_fd = open_dprotected_np(s->dst, oflags | dsrc, prot_class, 0, s->sb.st_mode | S_IWUSR)) < 0)
+		} else while((s->dst_fd = do_copy_protected_open(s->dst, oflags | dsrc, prot_class,
+			0, s->sb.st_mode | S_IWUSR)) < 0)
 		{
 			/*
 			 * We set S_IWUSR because fsetxattr does not -- at the time this comment
@@ -1885,8 +2286,10 @@ static int copyfile_open(copyfile_state_t s)
 					}
 					continue;
 				case EACCES:
-					if(chmod(s->dst, (s->sb.st_mode | S_IWUSR) & ~S_IFMT) == 0)
+					if (chmod(s->dst, (s->sb.st_mode | S_IWUSR) & ~S_IFMT) == 0) {
+						s->internal_flags |= cfSetDestinationPerms;
 						continue;
+					}
 					else {
 						/*
 						 * If we're trying to write to a directory to which we don't
@@ -1913,18 +2316,19 @@ static int copyfile_open(copyfile_state_t s)
 			return -1;
 		}
 		copyfile_debug(2, "open successful on destination (%s)", s->dst);
+		s->internal_flags |= cfDstFdOpenedByUs;
 
 		if (s->internal_flags & cfSrcSupportsCProtect)
 		{
 			if (!(s->internal_flags & cfDstProtSupportValid))
 			{
-				if ((error = does_copy_protection(s->dst_fd)) > 0)
+				if ((error = fd_volume_has_feature(s->dst_fd, MNT_CPROTECT)) > 0)
 				{
 					s->internal_flags |= cfDstSupportsCProtect;
 				}
 				else if (error < 0)
 				{
-					copyfile_warn("does_copy_protection failed on (%s) with error <%d>", s->dst, errno);
+					copyfile_warn("failed to determine copy protection on (%s) with error <%d>", s->dst, errno);
 					return -1;
 				}
 				s->internal_flags |= cfDstProtSupportValid;
@@ -1932,16 +2336,47 @@ static int copyfile_open(copyfile_state_t s)
 
 			if ((isreg || isdir)
 				&& set_cprot_explicit
-				&& (s->internal_flags & cfDstSupportsCProtect))
+				&& (s->internal_flags & cfDstSupportsCProtect)
+				&& !(s->internal_flags & cfDontSetCProtect))
 			{
 				/* Protection class is set in open_dprotected_np for regular files that aren't truncated.
-				 * We set the protection class here for truncated files and directories.
+				 * We set the protection class here for truncated files and directories,
+				 * unless the caller has requested us not to.
 				 */
 				if (SET_PROT_CLASS(s->dst_fd, prot_class) != 0)
 				{
 					copyfile_warn("SET_PROT_CLASS failed on (%s) with error <%d>", s->dst, errno);
 					return -1;
 				}
+			}
+		}
+
+		/*
+		 * If we opened the resource fork file descriptor for the source above
+		 * it's now time to open the corresponding file descriptor for the destination.
+		 * (We use regular open(2) here, since we've already determined copy protection above.
+		 * We pass O_TRUNC here as copyfile_xattr() starts off by removing all xattrs anyway.)
+		 * If this fails, like above we fall back to using copyfile_rsrc().
+		 */
+		if (s->internal_flags & cfCopyUsingRsrcFds) {
+			char dst_rsrc_path[MAXPATHLEN];
+			snprintf(dst_rsrc_path, MAXPATHLEN, "%s%s", s->dst, _PATH_RSRCFORKSPEC);
+
+			s->dst_rsrc_fd = open(dst_rsrc_path, O_WRONLY | O_CREAT | O_TRUNC, s->sb.st_mode | S_IWUSR);
+			if (s->dst_rsrc_fd == -1) {
+				copyfile_warn("open on %s", dst_rsrc_path);
+
+				// Fallback to copying the resource fork via setxattr(), like other xattrs.
+				free(s->rsrc_sb);
+				s->rsrc_sb = NULL;
+				if (close(s->src_rsrc_fd))
+					copyfile_warn("error closing source rsrc file descriptor");
+				s->src_rsrc_fd = -1;
+
+				s->internal_flags &= ~(cfCopyUsingRsrcFds);
+				errno = 0;
+			} else {
+				copyfile_debug(2, "open successful on destination rsrc (%s)", dst_rsrc_path);
 			}
 		}
 	}
@@ -1970,9 +2405,7 @@ static copyfile_flags_t copyfile_check(copyfile_state_t s)
 	acl_t acl = NULL;
 	copyfile_flags_t ret = 0;
 	int nofollow = (s->flags & COPYFILE_NOFOLLOW_SRC);
-#ifndef NO_QUARANTINE
 	qtn_file_t qinfo;
-#endif
 
 	if (!s->src)
 	{
@@ -2000,7 +2433,7 @@ static copyfile_flags_t copyfile_check(copyfile_state_t s)
 
 	if (acl)
 		acl_free(acl);
-#ifndef NO_QUARANTINE
+
 	if (s->qinfo) {
 		/* If the state has had quarantine info set already, we use that */
 		ret |= ((s->flags & COPYFILE_XATTR) ? COPYFILE_XATTR : COPYFILE_ACL);
@@ -2044,8 +2477,63 @@ static copyfile_flags_t copyfile_check(copyfile_state_t s)
 			ret |= qret;
 		}
 	}
-#endif
 	return ret;
+}
+
+static errno_t copyfile_set_bsdflags(copyfile_state_t s, const uint32_t new_flags, const uint32_t preserve_flags)
+{
+	struct fsioc_cas_bsdflags cas;
+	struct stat dst_sb;
+	uint32_t added_flags = 0;
+	int ret, i;
+
+	// Grab the set of flags currently set on the destination.
+	if (fstat(s->dst_fd, &dst_sb) == 0) {
+		added_flags = (dst_sb.st_flags & preserve_flags);
+	} else if (preserve_flags != 0) {
+		copyfile_debug(1, "couldn't stat destination file for st_flags (%d)", errno);
+		return errno; // fail since we need the current st_flags
+	}
+
+	/*
+	 * Before falling back to fchflags(), try to atomically set BSD flags using
+	 * fsctl(FSIOC_CAS_BSDFLAGS), which is required on filesystems that support it.
+	 */
+#define MAX_CAS_BSDFLAGS_LOOPS	4
+	for (i = 0; i < MAX_CAS_BSDFLAGS_LOOPS; i++) {
+		cas.expected_flags = dst_sb.st_flags;
+		cas.new_flags = new_flags | added_flags;
+		cas.actual_flags = ~0;
+		errno = 0;
+
+		ret = ffsctl(s->dst_fd, FSIOC_CAS_BSDFLAGS, &cas, 0);
+		if (ret == 0 && dst_sb.st_flags == cas.actual_flags) {
+			// Successfully updated via FSIOC_CAS_BSDFLAGS.
+			return 0;
+		} else if (ret == 0) {
+			// FSIOC_CAS_BSDFLAGS is supported, but our changes were not applied
+			// because actual_flags changed beneath us. Latch the updated st_flags,
+			// re-compute added_flags, and retry.
+			dst_sb.st_flags = cas.actual_flags;
+			added_flags = (cas.actual_flags & preserve_flags);
+			continue;
+		} else if (ret != 0 && errno != EAGAIN) {
+			// FSIOC_CAS_BSDFLAGS isn't supported or another error occured,
+			// so just use fchflags() and exit.
+			break;
+		}
+	}
+
+	ret = fchflags(s->dst_fd, new_flags | added_flags);
+	if (ret == 0) {
+		// Successfully updated via fchflags().
+		return 0;
+	} else {
+		// We are unable to set BSD flags, so return the underlying error.
+		// Callers must decide whether it is fatal--historically it was not.
+		copyfile_debug(1, "fchflags failed on %s (%d)", s->dst ? s->dst : "(null dst)", errno);
+		return errno;
+	}
 }
 
 /*
@@ -2074,10 +2562,13 @@ static int copyfile_data_sparse(copyfile_state_t s, size_t input_blk_size, size_
 	if (!(s->flags & COPYFILE_DATA_SPARSE)) {
 		// Don't attempt this unless the right flags are passed.
 		return ENOTSUP;
-	} else if (src_size <= 0) {
+	} else if (src_size < 0) {
 		// The file size of our source is invalid; there's nothing to copy.
 		errno = EINVAL;
 		goto error_exit;
+	} else if (src_size == 0) {
+		// This is a zero-length file: no work to do.
+		goto exit;
 	}
 
 	// Since a major underlying filesystem requires that holes are block-aligned,
@@ -2340,59 +2831,59 @@ error_exit:
 }
 
 /*
- * Attempt to copy the data section of a file.  Using blockisize
- * is not necessarily the fastest -- it might be desirable to
- * specify a blocksize, somehow.  But it's a size that should be
- * guaranteed to work.
+ * Calculate the input (source file) and output (destination) block sizes,
+ * using any provided by the state if valid.
+ * Our output block size can be no greater than our input block size,
+ * and is also limited by the source file size.
  */
-static int copyfile_data(copyfile_state_t s)
+static void copyfile_get_bsizes(copyfile_state_t s, bool copy_rsrc, copyfile_bsizes_t *bsizes)
 {
-	size_t blen;
-	char *bp = 0;
-	ssize_t nread;
-	int ret = 0;
 	size_t iBlocksize = 0, iMinblocksize = 0;
 	size_t oBlocksize = 0, oMinblocksize = 0; // If 0, we don't support sparse copying.
 	const size_t blocksize_limit = 1 << 30; // 1 GiB
+
+	struct stat *sb;
+	int src_fd = -1, dst_fd = -1;
 	struct statfs sfs;
-	copyfile_callback_t status = s->statuscb;
 
-	/* Unless it's a normal file, we don't copy.  For now, anyway */
-	if ((s->sb.st_mode & S_IFMT) != S_IFREG)
-		return 0;
+	// Determine the file descriptors / stat buffers to look at
+	// (it is the caller's responsibility to make sure these are valid).
+	src_fd = copy_rsrc ? s->src_rsrc_fd : s->src_fd;
+	dst_fd = copy_rsrc ? s->dst_rsrc_fd : s->dst_fd;
+	sb = copy_rsrc ? s->rsrc_sb : &s->sb;
 
-#ifdef VOL_CAP_FMT_DECMPFS_COMPRESSION
-	if (s->internal_flags & cfSawDecmpEA) {
-		if (s->sb.st_flags & UF_COMPRESSED) {
-			if ((s->flags & COPYFILE_STAT) == 0) {
-				if (fchflags(s->dst_fd, UF_COMPRESSED) == 0) {
-					goto exit;
-				}
-			}
-		}
-	}
-#endif
-
-	// Calculate the input and output block sizes.
-	// Our output block size can be no greater than our input block size.
-	if (fstatfs(s->src_fd, &sfs) == -1) {
-		iBlocksize = s->sb.st_blksize;
+	// Get default and fall-back values for the input blocksize.
+	if (fstatfs(src_fd, &sfs) == -1) {
+		iBlocksize = sb->st_blksize;
 	} else {
 		iBlocksize = sfs.f_iosize;
 		iMinblocksize = sfs.f_bsize;
 	}
 
-	if (fstatfs(s->dst_fd, &sfs) == -1) {
+	// Get default and fall-back values for the output blocksize.
+	if (fstatfs(dst_fd, &sfs) == -1) {
 		oBlocksize = iBlocksize;
 	} else {
 		oBlocksize = (sfs.f_iosize == 0) ? iBlocksize : MIN((size_t) sfs.f_iosize, iBlocksize);
 		oMinblocksize = sfs.f_bsize;
 	}
 
+	// If the user has provided a valid source blocksize, use it instead.
+	if (s->src_bsize >= iMinblocksize) {
+		iBlocksize = s->src_bsize;
+	}
+
+	// If the user has provided a valid destination blocksize, use it instead,
+	// unless it is larger than the source blocksize.
+	if (s->dst_bsize >= oMinblocksize && s->dst_bsize <= iBlocksize) {
+		oBlocksize = s->dst_bsize;
+	}
+
 	// 6453525 and 34848916 require us to limit our blocksize to resonable values.
-	if ((size_t) s->sb.st_size < iBlocksize && iMinblocksize > 0) {
-		copyfile_debug(3, "rounding up block size from fsize: %lld to multiple of %zu\n", s->sb.st_size, iMinblocksize);
-		iBlocksize = roundup((size_t) s->sb.st_size, iMinblocksize);
+	if ((size_t) sb->st_size < iBlocksize && iMinblocksize > 0) {
+		copyfile_debug(3, "rounding up block size from fsize: %lld to multiple of %zu\n",
+			s->sb.st_size, iMinblocksize);
+		iBlocksize = roundup((size_t) sb->st_size, iMinblocksize);
 		oBlocksize = MIN(oBlocksize, iBlocksize);
 	}
 
@@ -2401,12 +2892,78 @@ static int copyfile_data(copyfile_state_t s)
 		oBlocksize = MIN(oBlocksize, iBlocksize);
 	}
 
+	// Save our decided values.
+	bsizes->cb_src_bsize = iBlocksize;
+	bsizes->cb_src_minbsize = iMinblocksize;
+	bsizes->cb_dst_bsize = oBlocksize;
+	bsizes->cb_dst_minbsize = oMinblocksize;
+
+	// Make sure any system calls we made here that failed
+	// don't set any user-visible error.
+	errno = 0;
+}
+
+/*
+ * Attempt to copy the data section of a file,
+ * using a conservative blocksize or one provided by the user, if valid.
+ */
+static int copyfile_data(copyfile_state_t s, bool copy_rsrc)
+{
+	size_t blen;
+	char *bp = 0;
+	ssize_t nread;
+	off_t totalCopied = 0;
+	size_t iBlocksize = 0, iMinblocksize = 0;
+	size_t oBlocksize = 0, oMinblocksize = 0;
+	copyfile_callback_t status = s->statuscb;
+	copyfile_bsizes_t copy_bsizes = {0};
+	bool use_errno = true;
+	int src_fd = -1, dst_fd = -1;
+	int ret = 0;
+
+	/* Unless it's a normal file, we don't copy.  For now, anyway */
+	if ((s->sb.st_mode & S_IFMT) != S_IFREG)
+		return 0;
+
+#ifdef DECMPFS_XATTR_NAME
+	if (!copy_rsrc && (s->internal_flags & cfPreserveCompression)) {
+		// Set UF_COMPRESSED immediately and preserve existing st_flags.
+		//
+		// Since compression transfers the entirety of src to dst, we skip
+		// this if we detect non-zero file offsets during fcopyfile(). We
+		// only return early if UF_COMPRESSED was actually set on the file.
+		const bool src_at_start = (s->internal_flags & cfSrcFdOpenedByUs) || lseek(s->src_fd, 0, SEEK_CUR) == 0;
+		const bool dst_at_start = (s->internal_flags & cfDstFdOpenedByUs) || lseek(s->dst_fd, 0, SEEK_CUR) == 0;
+		if (src_at_start && dst_at_start) {
+			if (copyfile_set_bsdflags(s, UF_COMPRESSED, UINT32_MAX) == 0) {
+				struct stat dst_sb;
+				if ((fstat(s->dst_fd, &dst_sb) == 0) && (dst_sb.st_flags & UF_COMPRESSED)) {
+					goto exit;
+				}
+			}
+		}
+
+		// Since we are unable to preserve compression, delete the relevant
+		// xattrs that were set by COPYFILE_XATTR to reclaim disk space.
+		(void)fremovexattr(s->dst_fd, DECMPFS_XATTR_NAME, XATTR_SHOWCOMPRESSION);
+		(void)fremovexattr(s->dst_fd, XATTR_RESOURCEFORK_NAME, XATTR_SHOWCOMPRESSION);
+	}
+#endif
+
+	copyfile_get_bsizes(s, copy_rsrc, &copy_bsizes);
+	iBlocksize = copy_bsizes.cb_src_bsize;
+	iMinblocksize = copy_bsizes.cb_src_minbsize;
+	oBlocksize = copy_bsizes.cb_dst_bsize;
+	oMinblocksize = copy_bsizes.cb_dst_minbsize;
+
 	copyfile_debug(3, "input block size: %zu output block size: %zu\n", iBlocksize, oBlocksize);
 
-	s->totalCopied = 0;
+	if (!copy_rsrc) {
+		s->totalCopied = 0;
+	}
 
 	// If requested, attempt a sparse copy.
-	if (s->flags & COPYFILE_DATA_SPARSE) {
+	if (!copy_rsrc && s->flags & COPYFILE_DATA_SPARSE) {
 		// Check if the source & destination volumes both support sparse files.
 		long min_hole_size = MIN(fpathconf(s->src_fd, _PC_MIN_HOLE_SIZE),
 								 fpathconf(s->dst_fd, _PC_MIN_HOLE_SIZE));
@@ -2437,6 +2994,9 @@ static int copyfile_data(copyfile_state_t s)
 		}
 	}
 
+	src_fd = copy_rsrc ? s->src_rsrc_fd : s->src_fd;
+	dst_fd = copy_rsrc ? s->dst_rsrc_fd : s->dst_fd;
+
 	if ((bp = malloc(iBlocksize)) == NULL)
 		return -1;
 
@@ -2445,31 +3005,32 @@ static int copyfile_data(copyfile_state_t s)
 	/* If supported, do preallocation for Xsan / HFS / apfs volumes */
 #ifdef F_PREALLOCATE
 	{
+		const off_t src_bytes_allocated = copy_rsrc ? s->rsrc_sb->st_size : s->sb.st_size;
 		off_t dst_bytes_allocated = 0;
 		struct stat dst_sb;
 
-		if (fstat(s->dst_fd, &dst_sb) == 0) {
+		if (fstat(dst_fd, &dst_sb) == 0) {
 			// The destination may already have
 			// preallocated space we can use.
 			dst_bytes_allocated = dst_sb.st_blocks * S_BLKSIZE;
 		}
 
-		if (dst_bytes_allocated < s->sb.st_size) {
+		if (dst_bytes_allocated < src_bytes_allocated) {
 			fstore_t fst;
 
 			fst.fst_flags = 0;
 			fst.fst_posmode = F_PEOFPOSMODE;
 			fst.fst_offset = 0;
-			fst.fst_length = s->sb.st_size - dst_bytes_allocated;
+			fst.fst_length = src_bytes_allocated - dst_bytes_allocated;
 
 			copyfile_debug(3, "preallocating %lld bytes on destination", fst.fst_length);
 			/* Ignore errors; this is merely advisory. */
-			(void)fcntl(s->dst_fd, F_PREALLOCATE, &fst);
+			(void)fcntl(dst_fd, F_PREALLOCATE, &fst);
 		}
 	}
 #endif
 
-	while ((nread = read(s->src_fd, bp, blen)) > 0)
+	while ((nread = read(src_fd, bp, blen)) > 0)
 	{
 		ssize_t nwritten;
 		size_t left = nread;
@@ -2477,7 +3038,7 @@ static int copyfile_data(copyfile_state_t s)
 		int loop = 0;
 
 		while (left > 0) {
-			nwritten = write(s->dst_fd, ptr, MIN(left, oBlocksize));
+			nwritten = write(dst_fd, ptr, MIN(left, oBlocksize));
 			switch (nwritten) {
 				case 0:
 					if (++loop > 5) {
@@ -2490,12 +3051,29 @@ static int copyfile_data(copyfile_state_t s)
 				case -1:
 					copyfile_warn("writing to output file got error");
 					if (status) {
-						int rv = (*status)(COPYFILE_COPY_DATA, COPYFILE_ERR, s, s->src, s->dst, s->ctx);
+						int rv = (*status)(copy_rsrc ? COPYFILE_COPY_XATTR : COPYFILE_COPY_DATA, COPYFILE_ERR,
+							s, s->src, s->dst, s->ctx);
 						if (rv == COPYFILE_SKIP) {	// Skip the data copy
 							ret = 0;
 							goto exit;
 						}
-						if (rv == COPYFILE_CONTINUE) {	// Retry the write
+
+						if (copy_rsrc) {
+							if (rv == COPYFILE_CONTINUE) {
+								ret = 0;
+								goto exit;
+							} else if (rv == COPYFILE_QUIT) {
+								/*
+								 * Since our caller thinks of this fork as an xattr,
+								 * we mirror copyfile_xattr()'s handling of COPYFILE_QUIT -
+								 * do not set errno until the end of the caller of
+								 * copyfile_internal(). (Also, do not use its value
+								 * for the state error variable.)
+								 */
+								s->err = ECANCELED;
+								use_errno = false;
+							}
+						} else if (rv == COPYFILE_CONTINUE) {	// Retry the write
 							errno = 0;
 							continue;
 						}
@@ -2508,31 +3086,37 @@ static int copyfile_data(copyfile_state_t s)
 					loop = 0;
 					break;
 			}
-			s->totalCopied += nwritten;
-			if (status) {
-				int rv = (*status)(COPYFILE_COPY_DATA, COPYFILE_PROGRESS,  s, s->src, s->dst, s->ctx);
-				if (rv == COPYFILE_QUIT) {
-					ret = -1; s->err = errno = ECANCELED;
-					goto exit;
+
+			totalCopied += nwritten;
+			if (!copy_rsrc) {
+				s->totalCopied += nwritten;
+				if (status) {
+					int rv = (*status)(COPYFILE_COPY_DATA, COPYFILE_PROGRESS, s, s->src, s->dst, s->ctx);
+					if (rv == COPYFILE_QUIT) {
+						ret = -1; s->err = errno = ECANCELED;
+						goto exit;
+					}
 				}
 			}
 		}
 	}
 	if (nread < 0)
 	{
-		copyfile_warn("reading from %s", s->src ? s->src : "(null src)");
+		copyfile_warn("reading from %s %s", s->src ? s->src : "(null src)", copy_rsrc ? "" : "(rsrc)");
 		ret = -1;
 		goto exit;
 	}
 
-	if (ftruncate(s->dst_fd, s->totalCopied) < 0)
+	// This is wrong if fcopyfile() is given a dst_fd with a non-zero starting
+	// offset, but we need to preserve the existing behavior for compatibility.
+	if (ftruncate(dst_fd, totalCopied) < 0)
 	{
 		ret = -1;
 		goto exit;
 	}
 
 exit:
-	if (ret == -1)
+	if (ret == -1 && use_errno)
 	{
 		s->err = errno;
 	}
@@ -2549,11 +3133,13 @@ exit:
 static int copyfile_security(copyfile_state_t s)
 {
 	int copied = 0;
+	bool use_fchmodx_np = true;
 	struct stat sb;
 	acl_t acl_src = NULL, acl_tmp = NULL, acl_dst = NULL;
 	int ret = 0;
 	filesec_t tmp_fsec = NULL;
 	filesec_t fsec_dst = filesec_init();
+	mode_t backup_mode_set;
 
 	if (fsec_dst == NULL)
 		return -1;
@@ -2661,13 +3247,50 @@ no_acl:
 	if (tmp_fsec == NULL) {
 		goto error_exit;
 	}
+	backup_mode_set = s->sb.st_mode;
+
+	/*
+	 * See if we need to filter destination perms
+	 * (in this case, inside the filesec).
+	 * The rule is to copy setuid-style bits
+	 * (when we're also doing COPYFILE_STAT) unless
+	 * the caller has not asked us to always copy them AND
+	 * (the source or destination volume does not support them OR
+	 * we're imitating COPYFILE_CLONE-style behavior).
+	 */
+	if ((s->flags & COPYFILE_STAT) &&
+		!(s->internal_flags & cfAlwaysCopySuidBits) &&
+		((s->internal_flags & cfForbidCopySuidBits) ||
+		fd_volume_has_feature(s->src_fd, MNT_NOSUID) > 0 ||
+		fd_volume_has_feature(s->dst_fd, MNT_NOSUID) > 0)) {
+
+		mode_t filesec_mode = 0;
+
+		if (filesec_get_property(tmp_fsec, FILESEC_MODE, &filesec_mode) == 0 &&
+			(filesec_mode & S_ISSUD)) {
+
+			// Filter out SUID from the filesec's mode_t.
+			filesec_mode &= ~S_ISSUD;
+			if (filesec_set_property(tmp_fsec, FILESEC_MODE, &filesec_mode) != 0) {
+				/*
+				 * We failed to update the filesec's mode_t.
+				 * This isn't fatal - we'll rely on the fallback code
+				 * below that also runs when fchmodx_np() fails.
+				 */
+				use_fchmodx_np = false;
+			}
+		}
+
+		backup_mode_set &= ~S_ISSUD;
+	}
+
 
 	switch (COPYFILE_SECURITY & s->flags) {
 		case COPYFILE_ACL:
 			copyfile_unset_posix_fsec(tmp_fsec);
 			/* FALLTHROUGH */
 		case COPYFILE_ACL | COPYFILE_STAT:
-			if (fchmodx_np(s->dst_fd, tmp_fsec) < 0) {
+			if (!use_fchmodx_np || fchmodx_np(s->dst_fd, tmp_fsec) < 0) {
 				acl_t acl = NULL;
 				/*
 				 * The call could have failed for a number of reasons, since
@@ -2687,7 +3310,7 @@ no_acl:
 
 #define NS(x)	((x) ? (x) : "(null string)")
 				if ((s->flags & COPYFILE_STAT) &&
-					fchmod(s->dst_fd, s->sb.st_mode) == -1) {
+					fchmod(s->dst_fd, backup_mode_set) == -1) {
 					copyfile_warn("could not change mode of destination file %s to match source file %s", NS(s->dst), NS(s->src));
 				}
 				(void)fchown(s->dst_fd, s->sb.st_uid, s->sb.st_gid);
@@ -2701,7 +3324,7 @@ no_acl:
 #undef NS
 			break;
 		case COPYFILE_STAT:
-			(void)fchmod(s->dst_fd, s->sb.st_mode);
+			(void)fchmod(s->dst_fd, backup_mode_set);
 			break;
 	}
 	filesec_free(tmp_fsec);
@@ -2727,14 +3350,28 @@ error_exit:
  */
 static int copyfile_stat(copyfile_state_t s)
 {
-	unsigned int added_flags = 0, dst_flags = 0;
+	uint32_t preserve_flags = 0, dst_flags = 0;
 	struct attrlist attrlist;
-	struct stat dst_sb;
 	struct {
 		/* Order of these structs matters for setattrlist. */
 		struct timespec mod_time;
 		struct timespec acc_time;
 	} ma_times;
+	mode_t new_perms = s->sb.st_mode & ~S_IFMT;
+
+	/*
+	 * See if we need to filter destination perms.
+	 * The rule is to copy setuid-style bits unless
+	 * the caller has not asked us to always copy them AND
+	 * (the source or destination volume does not support them OR
+	 * we're imitating COPYFILE_CLONE-style behavior).
+	 */
+	if (!(s->internal_flags & cfAlwaysCopySuidBits) &&
+		((s->internal_flags & cfForbidCopySuidBits) ||
+		fd_volume_has_feature(s->src_fd, MNT_NOSUID) > 0 ||
+		fd_volume_has_feature(s->dst_fd, MNT_NOSUID) > 0)) {
+		new_perms &= ~S_ISSUD;
+	}
 
 	/* Try to set m/atimes using setattrlist(), for nanosecond precision. */
 	memset(&attrlist, 0, sizeof(attrlist));
@@ -2748,22 +3385,23 @@ static int copyfile_stat(copyfile_state_t s)
 	(void)fchown(s->dst_fd, s->sb.st_uid, s->sb.st_gid);
 
 	/* This may have already been done in copyfile_security() */
-	(void)fchmod(s->dst_fd, s->sb.st_mode & ~S_IFMT);
+	(void)fchmod(s->dst_fd, new_perms);
+
+	/* Copy file flags, masking out any we don't want to preserve */
+	dst_flags = (s->sb.st_flags & ~COPYFILE_OMIT_FLAGS);
 
 	/*
 	 * NFS doesn't support chflags; ignore errors as a result, since
 	 * we don't return failure for this.
 	 */
 	if (s->internal_flags & cfMakeFileInvisible)
-		added_flags |= UF_HIDDEN;
+		dst_flags |= UF_HIDDEN;
 
 	/*
 	 * We need to check if certain flags were set on the destination
 	 * by the kernel.  If they were, don't drop them.
 	 */
-	if (fstat(s->dst_fd, &dst_sb))
-		return -1;
-	added_flags |= (dst_sb.st_flags & COPYFILE_PRESERVE_FLAGS);
+	preserve_flags |= COPYFILE_PRESERVE_FLAGS;
 
 	/*
 	 * The caller requested that copyfile attempts to preserve UF_TRACKED
@@ -2772,12 +3410,103 @@ static int copyfile_stat(copyfile_state_t s)
 	 * documents for instance.
 	 */
 	if (s->flags & COPYFILE_PRESERVE_DST_TRACKED) {
-		added_flags |= (dst_sb.st_flags & UF_TRACKED);
+		preserve_flags |= UF_TRACKED;
 	}
 
-	/* Copy file flags, masking out any we don't want to preserve */
-	dst_flags = (s->sb.st_flags & ~COPYFILE_OMIT_FLAGS) | added_flags;
-	(void)fchflags(s->dst_fd, dst_flags);
+	/*
+	 * We need to first attempt changing flags using FSIOC_CAS_BSDFLAGS,
+	 * as some bits like UF_COMPRESSED are only manipulable via that interface.
+	 *
+	 * Not all filesystems support BSD flags (example: NFS), so ignore errors.
+	 */
+	(void)copyfile_set_bsdflags(s, dst_flags, preserve_flags);
+
+	if ((dst_flags & UF_COMPRESSED) && !(dst_flags & (UF_IMMUTABLE|SF_IMMUTABLE|UF_APPEND|SF_APPEND))) {
+		/*
+		 * FSIOC_CAS_BSDFLAGS(UF_COMPRESSED) resets file times,
+		 * so let's set them again if we didn't already set UF_IMMUTABLE.
+		 */
+		(void)fsetattrlist(s->dst_fd, &attrlist, &ma_times, sizeof(ma_times), 0);
+	}
+
+	return 0;
+}
+
+/*
+ * Copy the resource fork in pieces using fsetxattr()'s position argument,
+ * using an already malloc()ed buffer (along with size).
+ * If the buffer is smaller than the resource fork's size and our threshold,
+ * realloc() that buffer to an appropriate iosize, but not larger than
+ * that threshold - unlink in copyfile_xattr(), where we have no choice
+ * but to malloc() the entire xattr size (since there is no way to
+ * set non-resource fork xattrs in pieces).
+ */
+static int copyfile_rsrc(copyfile_state_t s, void **xa_buf, ssize_t *buf_size, int look_for_decmpea)
+{
+	ssize_t xa_size, nread;
+	uint32_t rsrc_pos = 0;
+	void *buf;
+
+	// Determine if we need to realloc() our provided buffer.
+	xa_size = fgetxattr(s->src_fd, XATTR_RESOURCEFORK_NAME, 0, 0, 0, look_for_decmpea);
+	if (xa_size < 0) {
+		// Match behavior for other xattrs - continue with the next xattr.
+		return ENOTSUP;
+	} else if ((xa_size > *buf_size) && (*buf_size < XATTR_MAX_GET_RSRC_SIZE)) {
+		// realloc() `buf` to the minimum of the resource fork size or our maximum,
+		// saving its actual size back for the caller.
+		*xa_buf = reallocf(*xa_buf, MIN(xa_size, XATTR_MAX_GET_RSRC_SIZE));
+		if (*xa_buf == NULL) {
+			copyfile_warn("realloc for resource fork failed");
+			*buf_size = 0;
+			return -1;
+		}
+		*buf_size = MIN(xa_size, XATTR_MAX_GET_RSRC_SIZE);
+	}
+
+	buf = *xa_buf;
+	/*
+	 * Now, loop over the xattr data, buf_size at a time.
+	 * Unlike with read()/write(), getxattr()/setxattr() are atomic
+	 * (they will not give us partial reads or writes).
+	 */
+	while ((nread = fgetxattr(s->src_fd, XATTR_RESOURCEFORK_NAME, buf,
+			(size_t)*buf_size, rsrc_pos, look_for_decmpea)) > 0) {
+
+		if (fsetxattr(s->dst_fd, XATTR_RESOURCEFORK_NAME, buf, nread, rsrc_pos, look_for_decmpea) < 0) {
+			copyfile_warn("writing to resource fork got error");
+
+			if (s->statuscb) {
+				int rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_ERR, s,
+					s->src, s->dst, s->ctx);
+				if (rv == COPYFILE_QUIT)
+				{
+					s->err = ECANCELED;
+					return -1;
+				} else {
+					// Stop the copy, but return success,
+					// allowing the caller to proceed to the next xattr.
+					return 0;
+				}
+			} else {
+				return -1;
+			}
+		}
+
+		rsrc_pos += nread;
+	}
+
+	if (nread < 0) {
+		/*
+		 * Here, we intentionally do not match the behavior
+		 * of copyfile_xattr() in the case where we have written
+		 * some of the xattr already, as the destination will not be empty.
+		 */
+		copyfile_warn("resource fork getxattr failed");
+		if (rsrc_pos > 0) {
+			return -1;
+		}
+	}
 
 	return 0;
 }
@@ -2795,31 +3524,53 @@ static int copyfile_stat(copyfile_state_t s)
 static int copyfile_xattr(copyfile_state_t s)
 {
 	char *name;
-	char *namebuf, *end;
+	char *namebuf = NULL;
+	char *end;
 	ssize_t xa_size;
 	void *xa_dataptr;
-	ssize_t bufsize = 4096;
+	ssize_t xa_bufsize = 4096;
+	ssize_t namebuf_size = 0;
 	ssize_t asize;
-	ssize_t nsize;
+	ssize_t list_size;
 	int ret = 0;
 	int look_for_decmpea = 0;
+	int tries_left = XATTR_MAX_GET_RETRIES;
 
 	/* delete EAs on destination */
-	if ((nsize = flistxattr(s->dst_fd, 0, 0, 0)) > 0)
+dst_restart:
+	if ((list_size = flistxattr(s->dst_fd, 0, 0, 0)) > 0)
 	{
-		if ((namebuf = (char *) malloc(nsize)) == NULL)
-			return -1;
-		else
-			nsize = flistxattr(s->dst_fd, namebuf, nsize, 0);
+		/* this is always true on the first call: no buffer yet (namebuf_size == 0) */
+		if (list_size > namebuf_size) {
+			if (list_size > XATTR_MAX_BUFFER_SIZE) {
+				copyfile_warn("destination's xattr list size (%zu) exceeds the threshold (%d); trying to allocate", list_size, XATTR_MAX_BUFFER_SIZE);
+			}
+			namebuf_size = list_size;
+			void *tdptr = namebuf;
 
-		if (nsize > 0) {
+			if ((namebuf =
+				 (void *) realloc((void *) namebuf, namebuf_size)) == NULL)
+			{
+				if (tdptr) {
+					free(tdptr);
+				}
+				return -1;
+			}
+		}
+		list_size = flistxattr(s->dst_fd, namebuf, namebuf_size, 0);
+
+		if ((list_size < 0) && (errno == ERANGE) && (tries_left > 0)) {
+			/* `namebuf` is too small - try again */
+			tries_left--;
+			goto dst_restart;
+		} else if (list_size > 0) {
 			/*
 			 * With this, end points to the last byte of the allocated buffer
 			 * This *should* be NUL, from flistxattr, but if it's not, we can
 			 * set it anyway -- it'll result in a truncated name, which then
 			 * shouldn't match when we get them later.
 			 */
-			end = namebuf + nsize - 1;
+			end = namebuf + list_size - 1;
 			if (*end != 0)
 				*end = 0;
 			for (name = namebuf; name <= end; name += strlen(name) + 1) {
@@ -2830,15 +3581,24 @@ static int copyfile_xattr(copyfile_state_t s)
 				fremovexattr(s->dst_fd, name,0);
 			}
 		}
-		free(namebuf);
-	} else
-		if (nsize < 0)
-		{
-			if (errno == ENOTSUP || errno == EPERM)
-				return 0;
-			else
-				return -1;
+	}
+	else if (list_size < 0)
+	{
+		if (namebuf) {
+			free(namebuf);
 		}
+		if (errno == ENOTSUP || errno == EPERM) {
+			return 0;
+		} else {
+			return -1;
+		}
+	}
+	if (namebuf) {
+		free(namebuf);
+	}
+	namebuf = NULL;
+	namebuf_size = 0;
+	tries_left = XATTR_MAX_GET_RETRIES;
 
 #ifdef DECMPFS_XATTR_NAME
 	if ((s->flags & COPYFILE_DATA) &&
@@ -2850,24 +3610,50 @@ static int copyfile_xattr(copyfile_state_t s)
 #endif
 
 	/* get name list of EAs on source */
-	if ((nsize = flistxattr(s->src_fd, 0, 0, look_for_decmpea)) < 0)
+src_restart:
+	if ((list_size = flistxattr(s->src_fd, 0, 0, look_for_decmpea)) <= 0)
 	{
-		if (errno == ENOTSUP || errno == EPERM)
+		if (namebuf) {
+			free(namebuf);
+		}
+
+		if (list_size == 0) {
 			return 0;
-		else
+		} else if (errno == ENOTSUP || errno == EPERM) {
+			return 0;
+		} else {
 			return -1;
-	} else
-		if (nsize == 0)
-			return 0;
+		}
+	}
 
-	if ((namebuf = (char *) malloc(nsize)) == NULL)
-		return -1;
-	else
-		nsize = flistxattr(s->src_fd, namebuf, nsize, look_for_decmpea);
+	/* this is always true on the first call: no buffer yet (namebuf_size == 0) */
+	if (list_size > namebuf_size) {
+		if (list_size > XATTR_MAX_BUFFER_SIZE) {
+			copyfile_warn("source's xattr list size (%zu) exceeds the threshold (%d); trying to allocate", list_size, XATTR_MAX_BUFFER_SIZE);
+		}
+		namebuf_size = list_size;
+		void *tdptr = namebuf;
+		if ((namebuf =
+			 (void *) realloc((void *) namebuf, namebuf_size)) == NULL)
+		{
+			if (tdptr) {
+				free(tdptr);
+			}
+			return -1;
+		}
+	}
 
-	if (nsize <= 0) {
-		free(namebuf);
-		return (int)nsize;
+	list_size = flistxattr(s->src_fd, namebuf, namebuf_size, look_for_decmpea);
+
+	if ((list_size < 0) && (errno == ERANGE) && (tries_left > 0)) {
+		/* `namebuf` is too small - try again */
+		tries_left--;
+		goto src_restart;
+	} else if (list_size <= 0) {
+		if (namebuf) {
+			free(namebuf);
+		}
+		return (int)list_size;
 	}
 
 	/*
@@ -2876,11 +3662,11 @@ static int copyfile_xattr(copyfile_state_t s)
 	 * set it anyway -- it'll result in a truncated name, which then
 	 * shouldn't match when we get them later.
 	 */
-	end = namebuf + nsize - 1;
+	end = namebuf + list_size - 1;
 	if (*end != 0)
 		*end = 0;
 
-	if ((xa_dataptr = (void *) malloc(bufsize)) == NULL) {
+	if ((xa_dataptr = (void *) malloc(xa_bufsize)) == NULL) {
 		free(namebuf);
 		return -1;
 	}
@@ -2896,26 +3682,110 @@ static int copyfile_xattr(copyfile_state_t s)
 		if (strncmp(name, XATTR_QUARANTINE_NAME, end - name) == 0)
 			continue;
 
+		// If we have a copy intention stated, and the EA is to be ignored, we ignore it
+		if (s->copyIntent
+			&& xattr_preserve_for_intent(name, s->copyIntent) == 0)
+			continue;
+
+		s->xattr_name = strdup(name);
+
+		if (s->statuscb) {
+			int rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_START, s, s->src, s->dst, s->ctx);
+			if (rv == COPYFILE_QUIT) {
+				s->err = ECANCELED;
+				goto out;
+			} else if (rv == COPYFILE_SKIP) {
+				continue;
+			}
+		}
+
+		/*
+		 * If the xattr is a resource fork, is large,
+		 * and we came in from regular copyfile(),
+		 * copy it via the resource fork file descriptors.
+		 * Otherwise, copy it with fsetxattr() in pieces.
+		 * (Either approach avoids a large malloc().)
+		 */
+		if (strncmp(name, XATTR_RESOURCEFORK_NAME, end - name) == 0)
+		{
+			if (s->internal_flags & cfCopyUsingRsrcFds) {
+				/*
+				 * Do the copy. This handles errors, and sets s->err.
+				 * (We don't modify errno here.)
+				 */
+				ret = copyfile_data(s, true);
+				if (ret != 0) {
+					copyfile_debug(2, "Resource fork copy (fd) failed (%d - state %d - errno %d)",
+						ret, s->err, errno);
+					if (s->err == ECANCELED) {
+						// (Don't call the status callback with COPYFILE_FINISH.)
+						goto out;
+					}
+				}
+			} else {
+				/*
+				 * No resource file descriptors are available, so we need to copy
+				 * the resource fork in pieces.
+				 * (This handles errors like copyfile_data().)
+				 * This will take the existing xattr data buffer and size, and possibly
+				 * alter them (NULLing/zeroing them out on error, possibly growing
+				 * them otherwise).
+				 */
+				ret = copyfile_rsrc(s, &xa_dataptr, &xa_bufsize, look_for_decmpea);
+				if (ret != 0) {
+					copyfile_debug(2, "Resource fork copy (fsetxattr) failed (%d - state %d - errno %d)",
+						ret, s->err, errno);
+
+					if (s->err == ECANCELED) {
+						// (Don't call the status callback with COPYFILE_FINISH.)
+						goto out;
+					}
+
+					// If the initial fgetxattr() to get the resource fork's size
+					// fails, don't report the error.
+					if (ret == ENOTSUP) {
+						ret = 0;
+					}
+				}
+			}
+
+			// Regardless, continue to the next xattr.
+			goto finish_xattr_copy;
+		}
+
+		tries_left = XATTR_MAX_GET_RETRIES;
+get_restart:
+
 		if ((xa_size = fgetxattr(s->src_fd, name, 0, 0, 0, look_for_decmpea)) < 0)
 		{
 			continue;
 		}
 
-		if (xa_size > bufsize)
+		if (xa_size > xa_bufsize)
 		{
+			if (xa_size > XATTR_MAX_BUFFER_SIZE) {
+				copyfile_warn("xattr named %s has size (%zu), which exceeds the threshold (%d); trying to allocate",
+					name, xa_size, XATTR_MAX_BUFFER_SIZE);
+			}
 			void *tdptr = xa_dataptr;
-			bufsize = xa_size;
+			xa_bufsize = xa_size;
 			if ((xa_dataptr =
-				 (void *) realloc((void *) xa_dataptr, bufsize)) == NULL)
+				 (void *) realloc((void *) xa_dataptr, xa_bufsize)) == NULL)
 			{
 				free(tdptr);
+				xa_bufsize = 0;
 				ret = -1;
 				continue;
 			}
 		}
 
-		if ((asize = fgetxattr(s->src_fd, name, xa_dataptr, xa_size, 0, look_for_decmpea)) < 0)
+		if ((asize = fgetxattr(s->src_fd, name, xa_dataptr, xa_bufsize, 0, look_for_decmpea)) < 0)
 		{
+			if ((errno == ERANGE) && (tries_left > 0)) {
+				/* `xa_dataptr` is too small - try again */
+				tries_left--;
+				goto get_restart;
+			}
 			continue;
 		}
 
@@ -2973,6 +3843,9 @@ static int copyfile_xattr(copyfile_state_t s)
 				case 11: /* LZFSE-compressed data in xattr */
 				case 12: /* 64k chunked LZFSE-compressed data in resource fork */
 
+				case 13: /* LZBITMAP-compressed data in xattr */
+				case 14: /* 64k chunked LZBITMAP-compressed data in resource fork */
+
 					/* valid compression type, we want to copy. */
 					break;
 
@@ -2988,42 +3861,24 @@ static int copyfile_xattr(copyfile_state_t s)
 				      OSSwapLittleToHostInt32(hdr->compression_type), name, s->src ? s->src : "(null string)");
 					continue;
 			}
-			s->internal_flags |= cfSawDecmpEA;
+
+			/* Tell copyfile_data() to preserve compression only when supported. */
+			if (look_for_decmpea) {
+				s->internal_flags |= cfPreserveCompression;
+			}
 		}
 #endif
 
-		// If we have a copy intention stated, and the EA is to be ignored, we ignore it
-		if (s->copyIntent
-			&& xattr_preserve_for_intent(name, s->copyIntent) == 0)
-			continue;
-
-		s->xattr_name = strdup(name);
-
-		if (s->statuscb) {
-			int rv;
-			rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_START, s, s->src, s->dst, s->ctx);
-			if (rv == COPYFILE_QUIT) {
-				s->err = ECANCELED;
-				goto out;
-			} else if (rv == COPYFILE_SKIP) {
-				continue;
-			}
-		}
 		if (fsetxattr(s->dst_fd, name, xa_dataptr, xa_size, 0, look_for_decmpea) < 0)
 		{
 			int error = errno;
 			if (error == EPERM && strcmp(name, XATTR_ROOT_INSTALLED_NAME) == 0) {
-				//Silently ignore if we fail to set XATTR_ROOT_INSTALLED_NAME
-				errno = error;
+				// Silently ignore if we fail to set XATTR_ROOT_INSTALLED_NAME.
 				continue;
 			}
 			else if (s->statuscb)
 			{
-				int rv;
-				error = errno;
-				if (s->xattr_name == NULL)
-					s->xattr_name = strdup(name);
-				rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_ERR, s, s->src, s->dst, s->ctx);
+				int rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_ERR, s, s->src, s->dst, s->ctx);
 				if (rv == COPYFILE_QUIT)
 				{
 					s->err = ECANCELED;
@@ -3033,20 +3888,18 @@ static int copyfile_xattr(copyfile_state_t s)
 			}
 			else
 			{
-				errno = error;
 				ret = -1;
 				copyfile_warn("could not set attributes %s on destination file descriptor", name);
 				continue;
 			}
 		}
-		if (s->statuscb) {
-			int rv;
-			if (s->xattr_name == NULL)
-				s->xattr_name = strdup(name);
 
-			rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_FINISH, s, s->src, s->dst, s->ctx);
+finish_xattr_copy:
+		if (s->statuscb) {
+			int rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_FINISH, s, s->src, s->dst, s->ctx);
 			if (rv == COPYFILE_QUIT) {
 				s->err = ECANCELED;
+				ret = -1;
 				goto out;
 			}
 		}
@@ -3088,21 +3941,8 @@ int copyfile_state_get(copyfile_state_t s, uint32_t flag, void *ret)
 			*(char**)ret = s->dst;
 			break;
 		case COPYFILE_STATE_QUARANTINE:
-#ifdef NO_QUARANTINE
-            ret = NULL;
-#else
 			*(qtn_file_t*)ret = s->qinfo;
-#endif
 			break;
-#if 0
-		case COPYFILE_STATE_STATS:
-			ret = s->stats.global;
-			break;
-		case COPYFILE_STATE_PROGRESS_CB:
-			ret = s->callbacks.progress;
-			break;
-#endif
-#ifdef	COPYFILE_STATE_STATUS_CB
 		case COPYFILE_STATE_STATUS_CB:
 			*(copyfile_callback_t*)ret = s->statuscb;
 			break;
@@ -3112,19 +3952,39 @@ int copyfile_state_get(copyfile_state_t s, uint32_t flag, void *ret)
 		case COPYFILE_STATE_COPIED:
 			*(off_t*)ret = s->totalCopied;
 			break;
-#endif
-#ifdef COPYFILE_STATE_XATTRNAME
 		case COPYFILE_STATE_XATTRNAME:
 			*(char**)ret = s->xattr_name;
 			break;
-#endif
 #ifdef COPYFILE_STATE_INTENT
 		case COPYFILE_STATE_INTENT:
 			*(xattr_operation_intent_t*)ret = s->copyIntent;
 			break;
 #endif
 		case COPYFILE_STATE_WAS_CLONED:
-			*(bool *)ret = s->was_cloned;
+			*(bool *)ret = ((s->internal_flags & cfCloneSucceeded) == cfCloneSucceeded);
+			break;
+		case COPYFILE_STATE_BSIZE:
+			OS_FALLTHROUGH;
+		case COPYFILE_STATE_SRC_BSIZE:
+			*(uint32_t*)ret = s->src_bsize;
+			break;
+		case COPYFILE_STATE_DST_BSIZE:
+			*(uint32_t*)ret = s->dst_bsize;
+			break;
+		case COPYFILE_STATE_FORBID_CROSS_MOUNT:
+			*(bool *)ret = ((s->internal_flags & cfForbidCrossMount) == cfForbidCrossMount);
+			break;
+		case COPYFILE_STATE_NOCPROTECT:
+			*(uint32_t*)ret = (s->internal_flags & cfDontSetCProtect) ? 1 : 0;
+			break;
+		case COPYFILE_STATE_PRESERVE_SUID:
+			*(uint32_t *)ret = ((s->internal_flags & cfAlwaysCopySuidBits) == cfAlwaysCopySuidBits);
+			break;
+		case COPYFILE_STATE_RECURSIVE_SRC_FTSENT:
+			*(const FTSENT **)ret = s->recurse_entry;
+			break;
+		case COPYFILE_STATE_FORBID_DST_EXISTING_SYMLINKS:
+			*(uint32_t*)ret = (s->internal_flags & cfDstCheckExistingSlinks) ? 1 : 0;
 			break;
 		default:
 			errno = EINVAL;
@@ -3173,9 +4033,6 @@ int copyfile_state_set(copyfile_state_t s, uint32_t flag, const void * thing)
 			copyfile_set_string(s->dst, thing);
 			break;
 		case COPYFILE_STATE_QUARANTINE:
-#ifdef NO_QUARANTINE
-            s->qinfo = NULL;
-#else
 			if (s->qinfo)
 			{
 				qtn_file_free(s->qinfo);
@@ -3183,29 +4040,53 @@ int copyfile_state_set(copyfile_state_t s, uint32_t flag, const void * thing)
 			}
 			if (*(qtn_file_t*)thing)
 				s->qinfo = qtn_file_clone(*(qtn_file_t*)thing);
-#endif
 			break;
-#if 0
-		case COPYFILE_STATE_STATS:
-			s->stats.global = thing;
-			break;
-		case COPYFILE_STATE_PROGRESS_CB:
-			s->callbacks.progress = thing;
-			break;
-#endif
-#ifdef COPYFILE_STATE_STATUS_CB
 		case COPYFILE_STATE_STATUS_CB:
 			s->statuscb = (copyfile_callback_t)thing;
 			break;
 		case COPYFILE_STATE_STATUS_CTX:
 			s->ctx = (void*)thing;
 			break;
-#endif
 #ifdef COPYFILE_STATE_INTENT
 		case COPYFILE_STATE_INTENT:
 			s->copyIntent = *(xattr_operation_intent_t*)thing;
 			break;
 #endif
+		case COPYFILE_STATE_SRC_BSIZE:
+			s->src_bsize = *(uint32_t*)thing;
+			break;
+		case COPYFILE_STATE_DST_BSIZE:
+			s->dst_bsize = *(uint32_t*)thing;
+			break;
+		case COPYFILE_STATE_BSIZE:
+			s->src_bsize = *(uint32_t*)thing;
+			s->dst_bsize = s->src_bsize;
+			break;
+		case COPYFILE_STATE_FORBID_CROSS_MOUNT:
+			if (*(bool*)thing)
+				s->internal_flags |= cfForbidCrossMount;
+			break;
+		case COPYFILE_STATE_NOCPROTECT:
+			if ((*(uint32_t *)thing) > 0) {
+				s->internal_flags |= cfDontSetCProtect;
+			} else {
+				s->internal_flags &= ~cfDontSetCProtect;
+			}
+			break;
+		case COPYFILE_STATE_PRESERVE_SUID:
+			if ((*(uint32_t *)thing) > 0) {
+				s->internal_flags |= cfAlwaysCopySuidBits;
+			} else {
+				s->internal_flags &= ~cfAlwaysCopySuidBits;
+			}
+			break;
+		case COPYFILE_STATE_FORBID_DST_EXISTING_SYMLINKS:
+			if ((*(uint32_t *)thing) > 0) {
+				s->internal_flags |= cfDstCheckExistingSlinks;
+			} else {
+				s->internal_flags &= ~cfDstCheckExistingSlinks;
+			}
+			break;
 		default:
 			errno = EINVAL;
 			return -1;
@@ -3594,6 +4475,198 @@ swap_attrhdr(attr_header_t *ah)
 
 static const u_int32_t emptyfinfo[8] = {0};
 
+
+static int copyfile_unpack_quarantine(copyfile_state_t s, attr_entry_t *entry, void *dataptr)
+{
+    qtn_file_t tqinfo = NULL;
+    int error = 0;
+
+    if (s->qinfo == NULL)
+    {
+        tqinfo = qtn_file_alloc();
+        if (tqinfo)
+        {
+            int x;
+            if ((x = qtn_file_init_with_data(tqinfo, dataptr, entry->length)) != 0)
+            {
+                copyfile_warn("qtn_file_init_with_data failed: %s", qtn_error(x));
+                qtn_file_free(tqinfo);
+                tqinfo = NULL;
+            }
+        }
+    }
+    else
+    {
+        tqinfo = s->qinfo;
+    }
+
+    if (tqinfo)
+    {
+        int x;
+        x = qtn_file_apply_to_fd(tqinfo, s->dst_fd);
+        if (x != 0) {
+            copyfile_warn("qtn_file_apply_to_fd failed: %s", qtn_error(x));
+            if (s->statuscb) {
+                int rv;
+                s->xattr_name = (char*)XATTR_QUARANTINE_NAME;
+                rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_ERR, s, s->src, s->dst, s->ctx);
+                s->xattr_name = NULL;
+                if (rv == COPYFILE_QUIT) {
+                    error = s->err = x < 0 ? ENOTSUP : errno;
+                }
+            } else {
+                error = s->err = x < 0 ? ENOTSUP : errno;
+            }
+        }
+    }
+    if (tqinfo && !s->qinfo)
+    {
+        qtn_file_free(tqinfo);
+    }
+
+    return error;
+
+}
+static int copyfile_unpack_acl(copyfile_state_t s, uint32_t entry_length, void *dataptr)
+{
+    acl_t acl;
+    struct stat sb;
+    int retry = 1;
+    char *tcp = dataptr;
+    int error = 0;
+
+    /*
+     * acl_from_text() requires a NUL-terminated string.  The ACL EA,
+     * however, may not be NUL-terminated.  So in that case, we need to
+     * copy it to a +1 sized buffer, to ensure it's got a terminated string.
+     */
+    if (tcp[entry_length - 1] != 0) {
+        char *tmpstr = malloc(entry_length + 1);
+        if (tmpstr == NULL) {
+            error = -1;
+            goto acl_done;
+        }
+        // Can't use strlcpy here: tcp is not NUL-terminated!
+        memcpy(tmpstr, tcp, entry_length);
+        tmpstr[entry_length] = 0;
+        acl = acl_from_text(tmpstr);
+        free(tmpstr);
+    } else {
+        acl = acl_from_text(tcp);
+    }
+
+    if (acl != NULL)
+    {
+        filesec_t fsec_tmp = {};
+
+        if ((fsec_tmp = filesec_init()) == NULL)
+            error = -1;
+        else if((error = fstatx_np(s->dst_fd, &sb, fsec_tmp)) < 0)
+            error = -1;
+        else if (filesec_set_property(fsec_tmp, FILESEC_ACL, &acl) < 0)
+            error = -1;
+        else {
+            while (fchmodx_np(s->dst_fd, fsec_tmp) < 0)
+            {
+                if (errno == ENOTSUP)
+                {
+                    if (retry && !copyfile_unset_acl(s))
+                    {
+                        retry = 0;
+                        continue;
+                    }
+                }
+                copyfile_warn("setting security information");
+                error = -1;
+                break;
+            }
+        }
+        if (!error) {
+            s->internal_flags |= cfSetDestinationPerms;
+        }
+        acl_free(acl);
+        filesec_free(fsec_tmp);
+    }
+
+acl_done:
+    return error;
+
+}
+
+static int copyfile_unpack_xattr(copyfile_state_t s, attr_entry_t *entry, void *dataptr)
+{
+
+    int error = 0;
+
+    if (s->copyIntent ||
+        xattr_preserve_for_intent((char*)entry->name, s->copyIntent) == 1) {
+        if (s->statuscb) {
+            int rv;
+            s->xattr_name = strdup((char*)entry->name);
+            s->totalCopied = 0;
+            rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_START, s, s->src, s->dst, s->ctx);
+            if (s->xattr_name) {
+                free(s->xattr_name);
+                s->xattr_name = NULL;
+            }
+            if (rv == COPYFILE_QUIT) {
+                s->err = ECANCELED;
+                error = -1;
+                goto xattr_done;
+            }
+        }
+        //Silently ignore failure to set XATTR_ROOT_INSTALLED_NAME
+        int result = fsetxattr(s->dst_fd, (char *)entry->name, dataptr, entry->length, 0, 0);
+        int errorcode = errno;
+        if (result == -1 && !(errorcode == EPERM &&
+                             strcmp((char*)entry->name, XATTR_ROOT_INSTALLED_NAME) == 0)) {
+            errno = errorcode;
+            if (COPYFILE_VERBOSE & s->flags)
+                copyfile_warn("error %d setting attribute %s", errorcode, entry->name);
+            if (s->statuscb) {
+                int rv;
+
+                s->xattr_name = strdup((char*)entry->name);
+                rv = (s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_ERR, s, s->src, s->dst, s->ctx);
+                if (s->xattr_name) {
+                    free(s->xattr_name);
+                    s->xattr_name = NULL;
+                }
+                if (rv == COPYFILE_QUIT) {
+                    error = -1;
+                    goto xattr_done;
+                }
+            } else {
+                error = -1;
+                goto xattr_done;
+            }
+        } else if (s->statuscb) {
+            int rv;
+            errno = errorcode;
+            s->xattr_name = strdup((char*)entry->name);
+            s->totalCopied = entry->length;
+            rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_FINISH, s, s->src, s->dst, s->ctx);
+            if (s->xattr_name) {
+                free(s->xattr_name);
+                s->xattr_name = NULL;
+            }
+            if (rv == COPYFILE_QUIT) {
+                error = -1;
+                s->err = ECANCELED;
+                goto xattr_done;
+            }
+        } else {
+            errno = errorcode;
+        }
+    }
+
+xattr_done:
+    return error;
+
+}
+
+
+
 /*
  * Given an Apple Double file in src, turn it into a
  * normal file (possibly with multiple forks, EAs, and
@@ -3606,6 +4679,10 @@ static int copyfile_unpack(copyfile_state_t s)
 	apple_double_header_t *adhdr;
 	ssize_t hdrsize;
 	int error = 0;
+	//we treat any acl specially here
+    uint8_t *acl_dataptr = NULL;
+    uint32_t acl_entry_length = 0;
+
 
 	if (s->sb.st_size < ATTR_MAX_HDR_SIZE)
 		hdrsize = (ssize_t)s->sb.st_size;
@@ -3714,8 +4791,7 @@ static int copyfile_unpack(copyfile_state_t s)
 		count = attrhdr->num_attrs;
 		entry = (attr_entry_t *)&attrhdr[1];
 
-		for (i = 0; i < count; i++)
-		{
+		for (i = 0; i < count; i++) {
 			/*
 			 * First we do some simple sanity checking.
 			 * +) See if entry is within the buffer's range;
@@ -3807,29 +4883,6 @@ static int copyfile_unpack(copyfile_state_t s)
 			copyfile_debug(3, "extracting \"%s\" (%d bytes) at offset %u",
 						   entry->name, entry->length, entry->offset);
 
-#if 0
-			dataptr = (char *)attrhdr + entry->offset;
-
-			if (dataptr > endptr || dataptr < buffer) {
-				copyfile_debug(1, "Entry %d overflows:  offset = %u", i, entry->offset);
-				error = -1;
-				s->err = EINVAL;	/* Invalid buffer */
-				goto exit;
-			}
-
-			if (((char*)dataptr + entry->length) > (char*)endptr ||
-				(((char*)dataptr + entry->length) < (char*)buffer) ||
-				(entry->length > (size_t)hdrsize)) {
-				if (COPYFILE_VERBOSE & s->flags)
-					copyfile_warn("Incomplete or corrupt attribute entry");
-				copyfile_debug(1, "Entry %d length overflows:  offset = %u, length = %u",
-							   i, entry->offset, entry->length);
-				error = -1;
-				s->err = EINVAL;	/* Invalid buffer */
-				goto exit;
-			}
-
-#else
 			dataptr = malloc(entry->length);
 			if (dataptr == NULL) {
 				copyfile_debug(1, "no memory for %u bytes\n", entry->length);
@@ -3843,201 +4896,57 @@ static int copyfile_unpack(copyfile_state_t s)
 				s->err = EINVAL;
 				goto exit;
 			}
-#endif
 
+            /* Quarantine and the acl-storing EA are treated specially.  Handle those first */
 			if (strcmp((char*)entry->name, XATTR_QUARANTINE_NAME) == 0)
 			{
-#ifndef NO_QUARANTINE
-				qtn_file_t tqinfo = NULL;
-
-				if (s->qinfo == NULL)
-				{
-					tqinfo = qtn_file_alloc();
-					if (tqinfo)
-					{
-						int x;
-						if ((x = qtn_file_init_with_data(tqinfo, dataptr, entry->length)) != 0)
-						{
-							copyfile_warn("qtn_file_init_with_data failed: %s", qtn_error(x));
-							qtn_file_free(tqinfo);
-							tqinfo = NULL;
-						}
-					}
-				}
-				else
-				{
-					tqinfo = s->qinfo;
-				}
-				if (tqinfo)
-				{
-					int x;
-					x = qtn_file_apply_to_fd(tqinfo, s->dst_fd);
-					if (x != 0) {
-						copyfile_warn("qtn_file_apply_to_fd failed: %s", qtn_error(x));
-						if (s->statuscb) {
-							int rv;
-							s->xattr_name = (char*)XATTR_QUARANTINE_NAME;
-							rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_ERR, s, s->src, s->dst, s->ctx);
-							s->xattr_name = NULL;
-							if (rv == COPYFILE_QUIT) {
-								error = s->err = x < 0 ? ENOTSUP : errno;
-								goto exit;
-							}
-						} else {
-							error = s->err = x < 0 ? ENOTSUP : errno;
-							goto exit;
-						}
-					}
-				}
-				if (tqinfo && !s->qinfo)
-				{
-					qtn_file_free(tqinfo);
-				}
-#endif
+                error = copyfile_unpack_quarantine(s, entry, dataptr);
+                if (error) {
+                    goto exit;
+                }
 			}
-			/* Look for ACL data */
 			else if (strcmp((char*)entry->name, XATTR_SECURITY_NAME) == 0)
 			{
-				acl_t acl;
-				struct stat sb;
-				int retry = 1;
-				char *tcp = dataptr;
-
-				if (entry->length == 0) {
-					/* Not sure how we got here, but we had one case
-					 * where it was 0.  In a normal EA, we can have a 0-byte
-					 * payload.  That means nothing in this case, so we'll
-					 * simply skip the EA.
-					 */
-					error = 0;
-					goto acl_done;
-				}
+				error = 0;
 				/*
-				 * acl_from_text() requires a NUL-terminated string.  The ACL EA,
-				 * however, may not be NUL-terminated.  So in that case, we need to
-				 * copy it to a +1 sized buffer, to ensure it's got a terminated string.
+				 * There may be degenerate cases where
+				 * where length was 0 (with XATTR_SECURITY_NAME).
+				 * In a normal EA, we can have a 0-byte payload.  That
+				 * means nothing in this case, so we'll simply skip the EA.
 				 */
-				if (tcp[entry->length - 1] != 0) {
-					char *tmpstr = malloc(entry->length + 1);
-					if (tmpstr == NULL) {
+				if (entry->length != 0) {
+					acl_dataptr = malloc(entry->length);
+					if (!acl_dataptr) {
 						error = -1;
 						goto exit;
 					}
-					// Can't use strlcpy here: tcp is not NUL-terminated!
-					memcpy(tmpstr, tcp, entry->length);
-					tmpstr[entry->length] = 0;
-					acl = acl_from_text(tmpstr);
-					free(tmpstr);
-				} else {
-					acl = acl_from_text(tcp);
-				}
-
-				if (acl != NULL)
-				{
-					filesec_t fsec_tmp;
-
-					if ((fsec_tmp = filesec_init()) == NULL)
-						error = -1;
-					else if((error = fstatx_np(s->dst_fd, &sb, fsec_tmp)) < 0)
-						error = -1;
-					else if (filesec_set_property(fsec_tmp, FILESEC_ACL, &acl) < 0)
-						error = -1;
-					else {
-						while (fchmodx_np(s->dst_fd, fsec_tmp) < 0)
-						{
-			    if (errno == ENOTSUP)
-				{
-					if (retry && !copyfile_unset_acl(s))
-					{
-						retry = 0;
-						continue;
-					}
-				}
-			    copyfile_warn("setting security information");
-			    error = -1;
-			    break;
-						}
-					}
-					acl_free(acl);
-					filesec_free(fsec_tmp);
-
-				acl_done:
-					if (error == -1)
-						goto exit;
+					/*
+					 * NOTE: the ACL must be applied LAST in order to ensure that newly placed ACL
+					 * itself does not prevent us from applying the other EAs (incl. quarantine).
+					 *
+					 * We gather state on the nature of the acl we want to apply, but we skip processing
+					 * until we can be last (including after setting FinderInfo && rsrc fork)
+					 */
+					memcpy(acl_dataptr, dataptr, entry->length);
+					acl_entry_length = entry->length;
 				}
 			}
 			/* And, finally, everything else */
 			else
 			{
-				if (s->copyIntent ||
-					xattr_preserve_for_intent((char*)entry->name, s->copyIntent) == 1) {
-					if (s->statuscb) {
-						int rv;
-						s->xattr_name = strdup((char*)entry->name);
-						s->totalCopied = 0;
-						rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_START, s, s->src, s->dst, s->ctx);
-						if (s->xattr_name) {
-							free(s->xattr_name);
-							s->xattr_name = NULL;
-						}
-						if (rv == COPYFILE_QUIT) {
-							s->err = ECANCELED;
-							error = -1;
-							goto exit;
-						}
-					}
-					//Silently ignore failure to set XATTR_ROOT_INSTALLED_NAME
-					int result = fsetxattr(s->dst_fd, (char *)entry->name, dataptr, entry->length, 0, 0);
-					int errorcode = errno;
-					if (result == -1 && !(errorcode == EPERM &&
-										 strcmp((char*)entry->name, XATTR_ROOT_INSTALLED_NAME) == 0)) {
-						errno = errorcode;
-						if (COPYFILE_VERBOSE & s->flags)
-							copyfile_warn("error %d setting attribute %s", errorcode, entry->name);
-						if (s->statuscb) {
-							int rv;
+                error = copyfile_unpack_xattr(s, entry, dataptr);
+                if (error == -1) {
+                    goto exit;
+                }
+            }
 
-							s->xattr_name = strdup((char*)entry->name);
-							rv = (s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_ERR, s, s->src, s->dst, s->ctx);
-							if (s->xattr_name) {
-								free(s->xattr_name);
-								s->xattr_name = NULL;
-							}
-							if (rv == COPYFILE_QUIT) {
-								error = -1;
-								goto exit;
-							}
-						} else {
-							error = -1;
-							goto exit;
-						}
-					} else if (s->statuscb) {
-						int rv;
-						errno = errorcode;
-						s->xattr_name = strdup((char*)entry->name);
-						s->totalCopied = entry->length;
-						rv = (*s->statuscb)(COPYFILE_COPY_XATTR, COPYFILE_FINISH, s, s->src, s->dst, s->ctx);
-						if (s->xattr_name) {
-							free(s->xattr_name);
-							s->xattr_name = NULL;
-						}
-						if (rv == COPYFILE_QUIT) {
-							error = -1;
-							s->err = ECANCELED;
-							goto exit;
-						}
-					} else {
-						errno = errorcode;
-					}
-				}
-			}
 			if (dataptr) {
 				free(dataptr);
 				dataptr = NULL;
 			}
 			entry = ATTR_NEXT(entry);
-		}
-	}
+		} // end for loop over all entries
+	} // end if block ; size > FINFO
 
 	/*
 	 * Extract the Finder Info.
@@ -4097,6 +5006,7 @@ static int copyfile_unpack(copyfile_state_t s)
 		if (SWAP16(*fFlags) & kFinderInvisibleMask)
 			s->internal_flags |= cfMakeFileInvisible;
 	}
+
 skip_fi:
 
 	/*
@@ -4170,7 +5080,7 @@ skip_fi:
 		{
 			/*
 			 * For filesystems that do not natively support named attributes,
-			 * the kernel creates an AppleDouble file that -- for compatabilty
+			 * the kernel creates an AppleDouble file that -- for compatibility
 			 * reasons -- has a resource fork containing nothing but a rsrcfork_header_t
 			 * structure that says there are no resources.  So, if fsetxattr has
 			 * failed, and the resource fork is that empty structure, *and* the
@@ -4229,6 +5139,24 @@ skip_fi:
 			free(rsrcforkdata);
 	}
 
+	/*
+	 * Apply ACL:
+	 *
+	 * Now that we have restored all of the extended attributes, quarantine bits,
+	 * finderinfos (if available), and restored the resource fork, go ahead and
+	 * add the ACL, if it was there.  This is because the acl might contain
+	 * deny-modes that prevent us from setting all of those things.
+	 */
+
+    if (acl_dataptr) {
+        // UNPACK AND ASSIGN ACL
+        error = copyfile_unpack_acl (s, acl_entry_length, acl_dataptr);
+        if (error == -1) {
+            goto exit;
+        }
+    }
+
+
 	if (COPYFILE_STAT & s->flags)
 	{
 		error = copyfile_stat(s);
@@ -4236,13 +5164,13 @@ skip_fi:
 exit:
 	if (buffer) free(buffer);
 	if (dataptr) free(dataptr);
+	if (acl_dataptr) free(acl_dataptr);
 	return error;
 }
 
 static int copyfile_pack_quarantine(copyfile_state_t s, void **buf, ssize_t *len)
 {
 	int ret = 0;
-#ifndef NO_QUARANTINE
 	char qbuf[QTN_SERIALIZED_DATA_MAX];
 	size_t qlen = sizeof(qbuf);
 
@@ -4265,7 +5193,6 @@ static int copyfile_pack_quarantine(copyfile_state_t s, void **buf, ssize_t *len
 		*len = qlen;
 	}
 done:
-#endif
 	return ret;
 }
 
@@ -4803,6 +5730,7 @@ static int copyfile_pack(copyfile_state_t s)
 		}
 #endif
 		free(databuf);
+		databuf = NULL;
 
 		copyfile_debug(3, "copied %ld bytes of \"%s\" data @ offset 0x%08x", datasize, nameptr, entry->offset);
 	next:
@@ -4841,6 +5769,7 @@ static int copyfile_pack(copyfile_state_t s)
 exit:
 	if (filehdr) free(filehdr);
 	if (attrnamebuf) free(attrnamebuf);
+	if (databuf) free(databuf);
 
 	if (error)
 		return error;
