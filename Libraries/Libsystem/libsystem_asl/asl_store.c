@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2007-2011 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -41,6 +42,8 @@ extern uint32_t asl_file_match_next(asl_file_t *s, asl_msg_list_t *qlist, asl_ms
 extern int asl_file_create(const char *path, uid_t uid, gid_t gid, mode_t mode);
 
 #define SECONDS_PER_DAY 86400
+
+char *strdup(const char *);
 
 /* 
  * The ASL Store is organized as a set of files in a common directory.

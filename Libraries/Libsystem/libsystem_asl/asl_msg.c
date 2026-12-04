@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2009-2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -43,6 +44,8 @@
 #include <libkern/OSAtomic.h>
 #include <asl_msg.h>
 #include <asl_msg_list.h>
+
+char *strdup(const char *);
 
 #define TOKEN_NULL  0
 #define TOKEN_OPEN  1

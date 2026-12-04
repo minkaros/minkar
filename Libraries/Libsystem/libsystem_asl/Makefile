@@ -33,7 +33,8 @@ CFLAGS = -Os -DXPC_DEBUG -DMACH -D__APPLE__ -D__DARWIN_C_LEVEL=__DARWIN_C_FULL \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders \
 	-idirafter${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/PrivateHeaders \
 	-I${.CURDIR:H}/private -I${.OBJDIR} \
-	-include${MINKAR_SDKROOT}/usr/include/stdatomic.h
+	-include${MINKAR_SDKROOT}/usr/include/stdatomic.h \
+	-Dos_log_with_args_4syslog=os_log_with_args
 
 MIG_FLAGS = -DPRIVATE -DXPC_DEBUG -DMACH -D__APPLE__ -fblocks \
     --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}
@@ -48,7 +49,7 @@ LDFLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} -umbrella System \
 	-lsystem_pthread -lsystem_malloc -lsystem_c -lsystem_trace \
 	-lsystem_notify -ldispatch -lxpc -llaunch -Wl,-upward-lsystem_info \
 	-Wl,-install_name,/usr/lib/system/libsystem_asl.dylib \
-	-Wl,-current_version,377.0.1 -Wl,-compatibility_version,1.0.0
+	-Wl,-current_version,406 -Wl,-compatibility_version,1.0.0
 
 all: ${.OBJDIR}/lib${LIB}.dylib
 

@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1999-2015 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -122,6 +123,17 @@ _syslog_asl_client(void)
 	pthread_mutex_unlock(&_sl_lock);
 
 	return sl_asl;
+}
+
+/**
+ * Shim to os_log_shim_enabled: whether a message goes to the unified log
+ * (os_log, for logd to keep) instead of syslogd. Minkar: there is no logd
+ * yet, so nothing would keep it: syslog messages go to syslogd.
+ */
+static bool os_log_shim_enabled(void *addr)
+{
+    (void)addr;
+    return false;
 }
 
 static void

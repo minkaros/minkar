@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2013 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -25,6 +26,7 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h> // fls()
 #include <stdlib.h>
 #include <sys/types.h>
 #include <sys/event.h>
