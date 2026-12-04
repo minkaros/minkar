@@ -57,6 +57,9 @@ struct file_list {
 #define FF_BOUNDS	0x2	/* bound-checks */
 #define FF_BOUNDS_PEND	0x4	/* bound-checks-pending */
 
+#define HF_COUNT	0x1	/* htab: a count header, NNAME */
+#define HF_OPTION	0x2	/* htab: an OPTIONS/ entry */
+
 /* A list of names (the parser's %union refers to it). */
 struct idlst {
 	char		*id;
@@ -80,8 +83,9 @@ extern int		yyline;
 
 /*
  * The files the configuration selects, in the order of the lists, and the
- * OPTIONS/ entries (f_obj is the header's name, f_kind is 1 when the
- * entry's condition holds).
+ * headers, in the order their names first appear there: OPTIONS/ entries
+ * (f_obj is the header's name, f_kind is 1 when the entry's condition
+ * holds; f_flags has HF_OPTION) and count headers (HF_COUNT).
  */
 extern struct file_list	*ftab;
 extern struct file_list	*htab;
@@ -98,6 +102,7 @@ void	init_dev(struct device *);
 char	*path(const char *);
 char	*upper(const char *);
 int	dev_count(const struct device *);
+const struct device *find_device(const char *);
 int	is_enabled(const char *);
 const char *option_value(const char *);
 FILE	*open_output(const char *, char **);

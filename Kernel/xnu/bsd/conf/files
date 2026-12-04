@@ -6,7 +6,6 @@
 #
 
 OPTIONS/config_macf			optional config_macf
-OPTIONS/debug				optional debug
 OPTIONS/mach_assert			optional mach_assert
 OPTIONS/mach_ldebug			optional mach_ldebug
 OPTIONS/quota				optional quota

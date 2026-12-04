@@ -15,10 +15,12 @@
  * or a pseudo-device; "not name" when name is not). The markers are
  * bound-checks and bound-checks-pending (the bounds-safety flags of
  * makedefs/MakeInc.def) and xnu-library (the file also goes in LIBOBJS).
- * A path under an OPTIONS directory names an option header (mkheaders.c);
- * any other path is a source, .c, .cpp or .s, relative to sourcedir, or
- * to the build directory when it starts with "./". Objects are named
- * after the source, without its directory: .c and .s give .o, .cpp .cpo.
+ * A path under an OPTIONS directory names an option header, and the first
+ * name of a source's condition may name a count header (mkheaders.c,
+ * add_count_header()); any other path is a source, .c, .cpp or .s,
+ * relative to sourcedir, or to the build directory when it starts with
+ * "./". Objects are named after the source, without its directory: .c and
+ * .s give .o, .cpp .cpo.
  *
  * The Makefile is Makefile.template with these lines replaced:
  *
@@ -35,8 +37,10 @@
 
 #define _GNU_SOURCE		/* asprintf */
 
+#include <ctype.h>
 #include <errno.h>
 #include <limits.h>
+#include <strings.h>
 
 #include "config.h"
 
@@ -96,25 +100,73 @@ is_options_path(const char *fpath)
 	       strstr(fpath, "/OPTIONS/") != NULL;
 }
 
-static void
-add_option_header(const char *fpath, int selected)
+/*
+ * The header of that name, whatever the case, made at the end of the list
+ * when it is new. Header names are in lower case, as the original tool
+ * writes them (san's files list has OPTIONS/CONFIG_KASAN: config_kasan.h).
+ */
+static struct file_list *
+header_entry(const char *fpath, const char *base)
 {
 	struct file_list *fl;
-	const char *base;
+	char *p;
 
-	base = strrchr(fpath, '/') + 1;
-	for (fl = htab; fl != NULL; fl = fl->f_next) {
-		if (eq(fl->f_obj, base)) {
-			fl->f_kind |= selected;
-			return;
-		}
-	}
-	fl = new_entry(fpath, base, selected, 0);
+	for (fl = htab; fl != NULL; fl = fl->f_next)
+		if (strcasecmp(fl->f_obj, base) == 0)
+			return fl;
+	fl = new_entry(fpath, base, 0, 0);
+	for (p = fl->f_obj; *p != '\0'; p++)
+		*p = (char)tolower((unsigned char)*p);
 	if (htail == NULL)
 		htab = fl;
 	else
 		htail->f_next = fl;
 	htail = fl;
+	return fl;
+}
+
+static void
+add_option_header(const char *fpath, int selected)
+{
+	struct file_list *fl;
+
+	fl = header_entry(fpath, strrchr(fpath, '/') + 1);
+	fl->f_kind |= selected;
+	fl->f_flags |= HF_OPTION;
+}
+
+/*
+ * The first name of a source's condition gets a count header when it is a
+ * pseudo-device or is not in the configuration (an option that is not a
+ * pseudo-device does not; loop is both and gets one), and on a line that
+ * names a source again, whatever it is: the original tool does so
+ * (bsd: kern_core.c, then again for config_ucoredump, gives
+ * "#define NCONFIG_UCOREDUMP 0" with the option on).
+ */
+static void
+add_count_header(const char *name, int again)
+{
+	if (!again && find_device(name) == NULL && option_value(name) != NULL)
+		return;
+	header_entry(name, name)->f_flags |= HF_COUNT;
+}
+
+/* Whether a source path was on an earlier line of the lists. */
+static int
+seen_before(const char *fpath)
+{
+	static struct idlst *seen;
+	struct idlst *id;
+
+	for (id = seen; id != NULL; id = id->id_next)
+		if (eq(id->id, fpath))
+			return 1;
+	if ((id = calloc(1, sizeof(*id))) == NULL)
+		fatal("out of memory");
+	id->id = ns(fpath);
+	id->id_next = seen;
+	seen = id;
+	return 0;
 }
 
 static void
@@ -152,7 +204,7 @@ read_list(const char *name, int required)
 	char where[PATH_MAX], buf[4096];
 	char *tok[MAXTOKENS], *p, *save;
 	FILE *fp;
-	int line = 0, n, i, selected, negate, flags, names;
+	int line = 0, n, i, selected, negate, flags, names, again;
 
 	if ((fp = openp(config_directory, name, where, sizeof(where), "r")) == NULL) {
 		if (!required && errno == ENOENT)
@@ -189,6 +241,7 @@ read_list(const char *name, int required)
 		flags = 0;
 		negate = 0;
 		names = 0;
+		again = is_options_path(tok[0]) ? -1 : seen_before(tok[0]);
 		for (i = 2; i < n; i++) {
 			if (eq(tok[i], "bound-checks")) {
 				flags |= FF_BOUNDS;
@@ -202,7 +255,8 @@ read_list(const char *name, int required)
 				if (selected == 1 && !eq(tok[1], "optional"))
 					fatal("%s:%d: %s: a standard file has no "
 					    "condition", where, line, tok[i]);
-				names++;
+				if (names++ == 0 && again >= 0)
+					add_count_header(tok[i], again);
 				if (is_enabled(tok[i]) == negate)
 					selected = 0;
 				negate = 0;

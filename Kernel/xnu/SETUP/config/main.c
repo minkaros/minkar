@@ -90,6 +90,18 @@ dev_count(const struct device *dp)
 	return dp->d_slave == UNKNOWN || dp->d_slave < 0 ? 1 : dp->d_slave;
 }
 
+/* The pseudo-device of that name, whatever the case, or NULL. */
+const struct device *
+find_device(const char *name)
+{
+	struct device *dp;
+
+	for (dp = dtab; dp != NULL; dp = dp->d_next)
+		if (strcasecmp(dp->d_name, name) == 0)
+			return dp;
+	return NULL;
+}
+
 /*
  * Whether a name of the files lists is in the configuration: an option or a
  * pseudo-device of that name, whatever the case (the files lists write
