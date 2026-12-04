@@ -7,15 +7,16 @@ SRCS = 	./removefile_random.c \
 	./removefile.c
 MK_WERROR = no
 
+# NO_QUARANTINE until quarantine.h is implemented; no APFS (out of scope).
 CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
         -D"VERSION_INFO_PREFIX=__attribute__((visibility(\"hidden\")))" \
-        -DNO_QUARANTINE # until quarantine.h implemented
+        -DNO_QUARANTINE -DMINKAR_NO_APFS=1
 CFLAGS += -I${.CURDIR}/../liblaunch -I${MINKAR_SDKROOT}/usr/include \
         -I${MINKAR_SDKROOT}/usr/local/include/kernel
 
 # same version as copyfile
 LDFLAGS = -Wl,-syslibroot,${MINKAR_SDKROOT}/usr/lib -L${MINKAR_SDKROOT}/usr/lib \
-        -L${MINKAR_SDKROOT}/usr/lib/system -Wl,-current_version,48 \
+        -L${MINKAR_SDKROOT}/usr/lib/system -Wl,-current_version,85 \
         -Wl,-install_name,/usr/lib/system/libremovefile.dylib -umbrella System \
         -Wl,-compatibility_version,1 -mmacos-version-min=${MACOS_VERSION_MIN} \
         -lsystem_kernel -lsystem_c -lsystem_malloc -ldyld -fuse-ld=${LD}
