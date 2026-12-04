@@ -1,0 +1,236 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
+ *
+ * mach_error_string()'s strings for the IOKit error system (sys_iokit,
+ * <IOKit/IOReturn.h>), included by error_codes.c: err_iokit_sub, indexed
+ * through err_iokit_sub_map by err_get_sub(), and in each subsystem the
+ * strings indexed through its own map by err_get_code().
+ *
+ * The subsystems and strings are those mach_error_type() and
+ * mach_error_string() give on the reference system, measured for every
+ * code of the error system; a code they give "unknown error code" for is
+ * NO_SUCH_ERROR here or outside the maps. Subsystems 3, 6 and 7 are named
+ * "(iokit/?", without the closing parenthesis, as they are there.
+ */
+
+/* (iokit/common): codes 1, 700-752 */
+static const struct error_sparse_map err_codes_iokit_common_map[] = {
+	{ 1, 1 },
+	{ 700, 752 },
+};
+
+static const char * const err_codes_iokit_common[] = {
+	/*    1 */ "(iokit/common) invalid - should never be seen",
+	/*  700 */ "(iokit/common) general error",
+	/*  701 */ "(iokit/common) can't allocate memory",
+	/*  702 */ "(iokit/common) resource shortage",
+	/*  703 */ "(iokit/common) error during IPC",
+	/*  704 */ "(iokit/common) no such device",
+	/*  705 */ "(iokit/common) privilege violation",
+	/*  706 */ "(iokit/common) invalid argument",
+	/*  707 */ "(iokit/common) device read locked",
+	/*  708 */ "(iokit/common) device write locked",
+	/*  709 */ "(iokit/common) exclusive access and device already open",
+	/*  710 */ "(iokit/common) sent/received messages had different msg_id",
+	/*  711 */ "(iokit/common) unsupported function",
+	/*  712 */ "(iokit/common) misc. VM failure",
+	/*  713 */ "(iokit/common) internal error",
+	/*  714 */ "(iokit/common) General I/O error",
+	/*  715 */ "(iokit/common) ???",
+	/*  716 */ "(iokit/common) can't acquire lock",
+	/*  717 */ "(iokit/common) device not open",
+	/*  718 */ "(iokit/common) read not supported",
+	/*  719 */ "(iokit/common) write not supported",
+	/*  720 */ "(iokit/common) alignment error",
+	/*  721 */ "(iokit/common) Media Error",
+	/*  722 */ "(iokit/common) device(s) still open",
+	/*  723 */ "(iokit/common) rld failure",
+	/*  724 */ "(iokit/common) DMA failure",
+	/*  725 */ "(iokit/common) Device Busy",
+	/*  726 */ "(iokit/common) I/O Timeout",
+	/*  727 */ "(iokit/common) device offline",
+	/*  728 */ "(iokit/common) not ready",
+	/*  729 */ "(iokit/common) device not attached",
+	/*  730 */ "(iokit/common) no DMA channels left",
+	/*  731 */ "(iokit/common) no space for data",
+	/*  732 */ "(iokit/common) ???",
+	/*  733 */ "(iokit/common) port already exists",
+	/*  734 */ "(iokit/common) can't wire down physical memory",
+	/*  735 */ "(iokit/common) no interrupt attached",
+	/*  736 */ "(iokit/common) no DMA frames enqueued",
+	/*  737 */ "(iokit/common) oversized msg received on interrupt port",
+	/*  738 */ "(iokit/common) not permitted",
+	/*  739 */ "(iokit/common) no power to device",
+	/*  740 */ "(iokit/common) media not present",
+	/*  741 */ "(iokit/common) media not formatted",
+	/*  742 */ "(iokit/common) no such mode",
+	/*  743 */ "(iokit/common) data underrun",
+	/*  744 */ "(iokit/common) data overrun",
+	/*  745 */ "(iokit/common) the device is not working properly!",
+	/*  746 */ "(iokit/common) a completion routine is required",
+	/*  747 */ "(iokit/common) operation aborted",
+	/*  748 */ "(iokit/common) bus bandwidth would be exceeded",
+	/*  749 */ "(iokit/common) device not responding",
+	/*  750 */ "(iokit/common) isochronous I/O request for distant past!",
+	/*  751 */ "(iokit/common) isochronous I/O request for distant future",
+	/*  752 */ "(iokit/common) data was not found",
+};
+
+/* (iokit/usb): codes 1-16, 73-97 */
+static const struct error_sparse_map err_codes_iokit_usb_map[] = {
+	{ 1, 16 },
+	{ 73, 97 },
+};
+
+static const char * const err_codes_iokit_usb[] = {
+	/*    1 */ "(iokit/usb) USB Controller Error: bad CRC received",
+	/*    2 */ "(iokit/usb) USB Controller Error:  bitstuffing",
+	/*    3 */ "(iokit/usb) USB Controller Error: Bad data toggle",
+	/*    4 */ NO_SUCH_ERROR,
+	/*    5 */ NO_SUCH_ERROR,
+	/*    6 */ "(iokit/usb) USB Controller Error: PID CRC error",
+	/*    7 */ "(iokit/usb) USB Controller Error: Bad or wrong PID",
+	/*    8 */ NO_SUCH_ERROR,
+	/*    9 */ NO_SUCH_ERROR,
+	/*   10 */ "(iokit/usb) Reserved",
+	/*   11 */ "(iokit/usb) Reserved",
+	/*   12 */ "(iokit/usb) USB Controller: Buffer Overrun",
+	/*   13 */ "(iokit/usb) USB Controller: Buffer Underrun ",
+	/*   14 */ "(iokit/usb) Transaction was not sent on the bus",
+	/*   15 */ "(iokit/usb) Transaction was not sent on the bus",
+	/*   16 */ "(iokit/usb) USB Controller: Link Error",
+	/*   73 */ "(iokit/usb) device is not high speed, ehci driver returns error",
+	/*   74 */ "(iokit/usb) synchronous usb request on the workloop thread",
+	/*   75 */ "(iokit/usb) high speed hub error during split transaction",
+	/*   76 */ "(iokit/usb) user land isoch call with unprepared frame-list",
+	/*   77 */ "(iokit/usb) user land isoch call with unprepared data buffer",
+	/*   78 */ "(iokit/usb) interface ref not recognized",
+	/*   79 */ "(iokit/usb) pipe has stalled, error needs to be cleared",
+	/*   80 */ "(iokit/usb) transaction has been returned to the caller",
+	/*   81 */ "(iokit/usb) transaction timed out",
+	/*   82 */ NO_SUCH_ERROR,
+	/*   83 */ NO_SUCH_ERROR,
+	/*   84 */ NO_SUCH_ERROR,
+	/*   85 */ NO_SUCH_ERROR,
+	/*   86 */ "(iokit/usb) configuration not found",
+	/*   87 */ "(iokit/usb) endpoint not found",
+	/*   88 */ NO_SUCH_ERROR,
+	/*   89 */ NO_SUCH_ERROR,
+	/*   90 */ NO_SUCH_ERROR,
+	/*   91 */ NO_SUCH_ERROR,
+	/*   92 */ NO_SUCH_ERROR,
+	/*   93 */ "(iokit/usb) not enough power for selected configuration",
+	/*   94 */ "(iokit/usb) not enough pipes in interface",
+	/*   95 */ "(iokit/usb) no async port",
+	/*   96 */ "(iokit/usb) too many pipes",
+	/*   97 */ "(iokit/usb) pipe ref not recognized",
+};
+
+/* (iokit/firewire): codes 1-32, 257-260, 2000-2002 */
+static const struct error_sparse_map err_codes_iokit_firewire_map[] = {
+	{ 1, 32 },
+	{ 257, 260 },
+	{ 2000, 2002 },
+};
+
+static const char * const err_codes_iokit_firewire[] = {
+	/*    1 */ "(iokit/firewire) can't find requested entry in config ROM",
+	/*    2 */ "(iokit/firewire) command pending (internal)",
+	/*    3 */ "(iokit/firewire) DCL callback is final callback (internal)",
+	/*    4 */ "(iokit/firewire) device rom changed, ref is no longer valid",
+	/*    5 */ "(iokit/firewire) kIOFireWireAlreadyRegistered",
+	/*    6 */ "(iokit/firewire) kIOFireWireMultipleTalkers",
+	/*    7 */ "(iokit/firewire) kIOFireWireChannelActive",
+	/*    8 */ "(iokit/firewire) kIOFireWireNoListenerOrTalker",
+	/*    9 */ "(iokit/firewire) kIOFireWireNoChannels",
+	/*   10 */ "(iokit/firewire) requested isoch channel is in use",
+	/*   11 */ "(iokit/firewire) kIOFireWireSeparateBus",
+	/*   12 */ "(iokit/firewire) kIOFireWireBadSelfIDs",
+	/*   13 */ "(iokit/firewire) kIOFireWireLowCableVoltage",
+	/*   14 */ "(iokit/firewire) kIOFireWireInsufficientPower",
+	/*   15 */ "(iokit/firewire) all transaction labels are in use",
+	/*   16 */ "(iokit/firewire) rcode 0, resp_complete",
+	/*   17 */ "(iokit/firewire) rcode 1, reserved",
+	/*   18 */ "(iokit/firewire) rcode 2, reserved",
+	/*   19 */ "(iokit/firewire) rcode 3, reserved",
+	/*   20 */ "(iokit/firewire) rcode 4, resp_conflict_error",
+	/*   21 */ "(iokit/firewire) rcode 5, resp_data_error",
+	/*   22 */ "(iokit/firewire) rcode 6, resp_type_error",
+	/*   23 */ "(iokit/firewire) rcode 7, resp_address_error",
+	/*   24 */ "(iokit/firewire) rcode 8, reserved",
+	/*   25 */ "(iokit/firewire) rcode 9, reserved",
+	/*   26 */ "(iokit/firewire) rcode 10, reserved",
+	/*   27 */ "(iokit/firewire) rcode 11, reserved",
+	/*   28 */ "(iokit/firewire) rcode 12, reserved",
+	/*   29 */ "(iokit/firewire) rcode 13, reserved",
+	/*   30 */ "(iokit/firewire) rcode 14, reserved",
+	/*   31 */ "(iokit/firewire) rcode 15, reserved",
+	/*   32 */ "(iokit/firewire) bus reset occurred, generation does not match",
+	/*  257 */ "(iokit/firewire) DCL program contains an illegal DCL",
+	/*  258 */ "(iokit/firewire) kIOFireWireTalkingAndListening",
+	/*  259 */ "(iokit/firewire) system sleep, DCL program stopped",
+	/*  260 */ "(iokit/firewire) command is actively completing (internal)",
+	/* 2000 */ "(iokit/firewire) device offline, please close device object",
+	/* 2001 */ "(iokit/firewire) more power may be available",
+	/* 2002 */ "(iokit/firewire) IOFireWire plane in registry updated",
+};
+
+/* (iokit/bluetooth): codes 0-4 */
+static const struct error_sparse_map err_codes_iokit_bluetooth_map[] = {
+	{ 0, 4 },
+};
+
+static const char * const err_codes_iokit_bluetooth[] = {
+	/*    0 */ "(iokit/bluetooth) unknown error",
+	/*    1 */ "(iokit/bluetooth) interrupted operation, hardware reset",
+	/*    2 */ "(iokit/bluetooth) connection to device already exists",
+	/*    3 */ "(iokit/bluetooth) no HCI controller",
+	/*    4 */ "(iokit/bluetooth) changing power states is unsupported",
+};
+
+/* The subsystems: 0-9, then sub_iokit_vendor and sub_iokit_reserved. */
+static const struct error_sparse_map err_iokit_sub_map[] = {
+	{ 0, 9 },
+	{ 4094, 4095 },
+};
+
+static const struct error_subsystem err_iokit_sub[] = {
+	/*    0 */ {
+		"(iokit/common)",
+		errlib_count(err_codes_iokit_common),
+		err_codes_iokit_common,
+		err_codes_iokit_common_map,
+		errlib_count(err_codes_iokit_common_map),
+	},
+	/*    1 */ {
+		"(iokit/usb)",
+		errlib_count(err_codes_iokit_usb),
+		err_codes_iokit_usb,
+		err_codes_iokit_usb_map,
+		errlib_count(err_codes_iokit_usb_map),
+	},
+	/*    2 */ {
+		"(iokit/firewire)",
+		errlib_count(err_codes_iokit_firewire),
+		err_codes_iokit_firewire,
+		err_codes_iokit_firewire_map,
+		errlib_count(err_codes_iokit_firewire_map),
+	},
+	/*    3 */ { "(iokit/?", 0, NULL, NULL, 0 },
+	/*    4 */ { "(iokit/blkstorage)", 0, NULL, NULL, 0 },
+	/*    5 */ { "(iokit/graphics)", 0, NULL, NULL, 0 },
+	/*    6 */ { "(iokit/?", 0, NULL, NULL, 0 },
+	/*    7 */ { "(iokit/?", 0, NULL, NULL, 0 },
+	/*    8 */ {
+		"(iokit/bluetooth)",
+		errlib_count(err_codes_iokit_bluetooth),
+		err_codes_iokit_bluetooth,
+		err_codes_iokit_bluetooth_map,
+		errlib_count(err_codes_iokit_bluetooth_map),
+	},
+	/*    9 */ { "(iokit/pmu)", 0, NULL, NULL, 0 },
+	/* 4094 */ { "(iokit/vendor)", 0, NULL, NULL, 0 },
+	/* 4095 */ { "(iokit/reserved)", 0, NULL, NULL, 0 },
+};

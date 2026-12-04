@@ -68,14 +68,7 @@
 #include "errorlib.h"
 #if !TARGET_OS_DRIVERKIT
 #include "err_libkern.sub"
-/*
- * Minkar: IOKit's error strings are left out until err_iokit.sub (under the
- * APSL 1.1, and naming FireWire headers Minkar no longer has) is rewritten
- * in a clean room; mach_error_string() reports them as unknown meanwhile.
- */
-#if MINKAR_ERR_IOKIT
 #include "err_iokit.sub"
-#endif
 #endif // !TARGET_OS_DRIVERKIT
 #include "err_ipc.sub"
 #include "err_kern.sub"
@@ -160,7 +153,6 @@ const struct error_system _mach_errors[err_max_system + 1] = {
 		.subsystem = err_libkern_sub,
 	},
 
-#if MINKAR_ERR_IOKIT
 	/* 0x38; err_iokit */
 	{
 		.max_sub = errlib_count(err_iokit_sub),
@@ -169,9 +161,6 @@ const struct error_system _mach_errors[err_max_system + 1] = {
 		.map_table = err_iokit_sub_map,
 		.map_count = errlib_count(err_iokit_sub_map)
 	},
-#else
-	/* 0x38 */ errorlib_system_null,
-#endif
 #else
 	/* 0x37 */ errorlib_system_null, /* 0x38 */ errorlib_system_null,
 #endif // TARGET_OS_DRIVERKIT
