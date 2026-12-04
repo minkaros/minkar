@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2014 by Apple Inc.. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -367,6 +368,42 @@
         #define TARGET_RT_MAC_CFM        1
     #endif
     
+#endif
+
+/* The platform macros Darwin 25's headers test (with -Wundef-prefix=TARGET_OS_):
+   this file is the macOS one. */
+#ifndef TARGET_OS_OSX
+#define TARGET_OS_OSX 1
+#endif
+#ifndef TARGET_OS_IOS
+#define TARGET_OS_IOS 0
+#endif
+#ifndef TARGET_OS_TV
+#define TARGET_OS_TV 0
+#endif
+#ifndef TARGET_OS_WATCH
+#define TARGET_OS_WATCH 0
+#endif
+#ifndef TARGET_OS_VISION
+#define TARGET_OS_VISION 0
+#endif
+#ifndef TARGET_OS_BRIDGE
+#define TARGET_OS_BRIDGE 0
+#endif
+#ifndef TARGET_OS_DRIVERKIT
+#define TARGET_OS_DRIVERKIT 0
+#endif
+#ifndef TARGET_OS_MACCATALYST
+#define TARGET_OS_MACCATALYST 0
+#endif
+#ifndef TARGET_OS_SIMULATOR
+#define TARGET_OS_SIMULATOR 0
+#endif
+#ifndef TARGET_OS_EXCLAVEKIT
+#define TARGET_OS_EXCLAVEKIT 0
+#endif
+#ifndef TARGET_OS_EXCLAVECORE
+#define TARGET_OS_EXCLAVECORE 0
 #endif
 
 #endif  /* __TARGETCONDITIONALS__ */

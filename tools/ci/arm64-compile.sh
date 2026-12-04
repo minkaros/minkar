@@ -33,8 +33,8 @@ cp -R "$BUILD_DIR/Developer/Platforms/Minkar.platform/Developer/SDKs/Minkar.sdk/
 mkdir -p "$inc/frameworks/System.framework/PrivateHeaders/arm"
 cp "$XNU"/osfmk/mach/arm/*.h "$XNU"/osfmk/arm/asm.h "$inc/mach/arm/"
 cp "$XNU"/osfmk/arm64/asm.h "$inc/mach/arm64/"
-cp "$XNU"/bsd/arm/*.h "$XNU"/osfmk/arm/arch.h "$inc/arm/"
-cp "$XNU"/libkern/libkern/arm/OSByteOrder.h "$inc/libkern/arm/"
+cp "$XNU"/bsd/arm/*.h "$XNU"/osfmk/arm/arch.h "$XNU"/osfmk/arm/cpu_capabilities.h "$inc/arm/"
+cp "$XNU"/libkern/libkern/arm/OSByteOrder.h "$XNU"/libkern/libkern/arm/_OSByteOrder.h "$inc/libkern/arm/"
 cp "$XNU"/osfmk/arm/cpu_capabilities.h "$inc/frameworks/System.framework/PrivateHeaders/arm/"
 cp "$SRC"/BSD/include/TargetConditionals.h "$inc/first/"
 
