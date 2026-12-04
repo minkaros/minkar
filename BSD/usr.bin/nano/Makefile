@@ -10,7 +10,7 @@
 # UTF-8 through the SDK's ncurses (wide, as on macOS: libncurses, not the
 # host's pkg-config; configure looks for its functions in -lncursesw, so
 # the answers are given), no translations (no gettext) and no libmagic.
-# Installs /usr/bin/nano with rnano and pico (as on macOS) beside it, the
+# Installs /usr/bin/nano with pico (as on the reference system) beside it, the
 # syntax files in /usr/share/nano and an /etc/nanorc that uses them.
 
 all: ${.OBJDIR}/.installed
@@ -36,9 +36,8 @@ ${.OBJDIR}/.installed: ${.OBJDIR}/src/nano ${.CURDIR}/nanorc
 	    ${SYSROOT_DIR}/usr/share/man/man5 ${SYSROOT_DIR}/usr/share/nano \
 	    ${SYSROOT_DIR}/etc
 	install -C -m 0555 -o 0 -g 0 ${.OBJDIR}/src/nano ${SYSROOT_DIR}/usr/bin/nano
-	ln -sf nano ${SYSROOT_DIR}/usr/bin/rnano
 	ln -sf nano ${SYSROOT_DIR}/usr/bin/pico
-	install -C -m 0444 ${.CURDIR}/dist/doc/nano.1 ${.CURDIR}/dist/doc/rnano.1 \
+	install -C -m 0444 ${.CURDIR}/dist/doc/nano.1 \
 	    ${SYSROOT_DIR}/usr/share/man/man1/
 	ln -sf nano.1 ${SYSROOT_DIR}/usr/share/man/man1/pico.1
 	install -C -m 0444 ${.CURDIR}/dist/doc/nanorc.5 ${SYSROOT_DIR}/usr/share/man/man5/
