@@ -106,7 +106,7 @@ LDFLAGS = -Wl,-static -Wl,-dylinker -Wl,-fixup_chains -Wl,-data_const \
 	-Wl,-section_order,__DATA,__all_image_info:__nl_symbol_ptr:__got:__auth_ptr:__const:__crash_info:__data:__bss:__common \
 	-mmacos-version-min=${MACOS_VERSION_MIN} \
 	-L${MINKAR_SDKROOT}/usr/local/lib/dyld -lc -lpthread -lplatform \
-	-L${MINKAR_SDKROOT}/usr/lib/system -lCrashReporterClient \
+	${MINKAR_SDKROOT}/usr/local/lib/libCrashReporterClient.a \
 	-L${MINKAR_SDKROOT}/usr/lib -lunwind -lc++ -lc++abi \
 	-L${MINKAR_SDKROOT}/usr/local/lib/kernel -lkernel
 
