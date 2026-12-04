@@ -6,6 +6,7 @@ removefile
 system_asl
 system_blocks
 system_c
+system_collections
 system_darwin
 system_info
 system_sim_kernel system_kernel

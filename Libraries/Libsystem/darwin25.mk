@@ -36,7 +36,8 @@ D25_HEADERS =		${LIBSYSTEM_SRC}/libsystem_platform/include:usr/include \
 	${LIBSYSTEM_SRC}/libdispatch/dispatch:usr/include/dispatch \
 	${LIBSYSTEM_SRC}/libdispatch/os:usr/include/os \
 	${LIBSYSTEM_SRC}/libdispatch/private:usr/local/include/dispatch \
-	${XNU_SOURCE_DIR}/libsyscall/os:usr/local/include/os
+	${XNU_SOURCE_DIR}/libsyscall/os:usr/local/include/os \
+	${LIBSYSTEM_SRC}/libsystem_c/collections/PublicHeader:usr/include/os
 ${SDK25}/.stamp-${.CURDIR:T}: .PHONY
 	mkdir -p ${SDK25}/usr/include ${SDK25}/System/Library/Frameworks/System.framework
 	ln -sfn ${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
