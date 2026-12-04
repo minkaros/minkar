@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2008-2011 Apple Inc.  All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -35,7 +36,12 @@
 #include <arpa/inet.h>
 #include <dispatch/dispatch.h>
 #include "si_module.h"
+#if defined(__MINKAR__)
+/* Minkar: no DarwinDirectory; lookups go through the modules below. */
+static inline bool _darwin_directory_enabled(void) { return false; }
+#else
 #include "darwin_directory_enabled.h"
+#endif
 
 #define _PATH_SI_CONF "/etc/sysinfo.conf"
 
@@ -982,8 +988,14 @@ si_module_static_search(void)
 #ifdef DS_AVAILABLE
 			"ds",
 #endif
-			"mdns",
+			/*
+			 * Minkar: the flat files before mDNSResponder. Its POSIX
+			 * build does not read /etc/hosts (only the reference
+			 * platform's does), so a name or address in it went to
+			 * DNS first: getnameinfo of 127.0.0.1 took 30 s.
+			 */
 			"file",
+			"mdns",
 		};
 
 		int count = sizeof(modules) / sizeof(char *);

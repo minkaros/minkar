@@ -16,6 +16,9 @@
 enum {
     XPC_PIPE_PRIVILEGED = (1ULL << 0),
     XPC_PIPE_USE_SYNC_IPC_OVERRIDE = (1ULL << 1),
+    /* Darwin 25's Libinfo asks for it; Minkar's pipes carry no QoS yet,
+       so it is accepted and has no effect. */
+    XPC_PIPE_PROPAGATE_QOS = (1ULL << 2),
 };
 /* The names libinfo uses: a service only a privileged (root) job holds. */
 #define XPC_PIPE_FLAG_PRIVILEGED XPC_PIPE_PRIVILEGED

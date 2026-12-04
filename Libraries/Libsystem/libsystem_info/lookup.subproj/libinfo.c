@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2008-2018 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -44,7 +45,12 @@
 #include <dispatch/dispatch.h>
 #include <mach-o/dyld_priv.h>
 #include <sys/stat.h>
+#if defined(__MINKAR__)
+/* Minkar: no DarwinDirectory; lookups go through the modules below. */
+static inline bool _darwin_directory_enabled(void) { return false; }
+#else
 #include "darwin_directory_enabled.h"
+#endif
 
 #define SOCK_UNSPEC 0
 #define IPPROTO_UNSPEC 0
@@ -819,7 +825,19 @@ _getgrouplist_2_internal(const char *name, gid_t basegid, gid_t **groups)
 
 	item = si_grouplist(si_search(), name, INT_MAX);
 	LI_set_thread_item(CATEGORY_GROUPLIST, item);
-	if (item == NULL) return -1;
+	if (item == NULL) {
+		/*
+		 * Minkar: the file module finds no list for a user who is
+		 * in no group besides the primary one (nobody, for one);
+		 * that user's list is the base group alone, as
+		 * getgrouplist() already answers.
+		 */
+		gids = calloc(1, sizeof(gid_t));
+		if (gids == NULL) return -1;
+		gids[0] = basegid;
+		(*groups) = gids;
+		return 1;
+	}
 
 	gl = (si_grouplist_t *) ((uintptr_t) item + sizeof(si_item_t));
 
