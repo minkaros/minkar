@@ -47,6 +47,10 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	env SRCROOT=${libc_path} DSTROOT=${.OBJDIR}/libc-headers \
 		SDK_INSTALL_HEADERS_ROOT=. "PATH=${TOOLS}:${PATH}" ARCHS="${CpuArch} " \
 		VARIANT_PLATFORM_NAME=macosx bash ${libc_path}/xcodescripts/headers.sh
+	# libdarwin's os_variant SPI, which headers.sh does not install (asl,
+	# Libnotify, Security and mDNSResponder include it).
+	rsync -c ${libc_path}/os/variant_private.h \
+	    ${.OBJDIR}/libc-headers/usr/local/include/os/
 	# The other Darwin 25 components' headers (D25_HEADERS), staged too.
 	rm -rf ${.OBJDIR}/d25-headers && mkdir -p ${.OBJDIR}/d25-headers
 .for pair in ${D25_HEADERS}
