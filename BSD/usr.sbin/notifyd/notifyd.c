@@ -1,6 +1,5 @@
 /*
  * Copyright (c) 2003-2012 Apple Inc. All rights reserved.
- * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -44,11 +43,14 @@
 #include <TargetConditionals.h>
 #include <bsm/libbsm.h>
 #include <servers/bootstrap.h>
+#include <os/trace_private.h>
+#include <sandbox.h>
+#include <os/variant_private.h>
+#include <sys/reboot.h>
 
 #include "pathwatch.h"
 #include "service.h"
 #include "pathwatch.h"
-#include "timer.h"
 
 #include "notify_internal.h"
 #include "notify.h"
@@ -60,7 +62,8 @@
 #define CRSetCrashLogMessage(msg) /**/
 
 #define forever for(;;)
-#define IndexNull -1
+#define IndexNull (unsigned int)~0
+#define is_internal_build() (os_variant_has_internal_diagnostics("com.apple.notifyd"))
 
 /* Compile flags */
 #define RUN_TIME_CHECKS
@@ -71,16 +74,25 @@ static char *_config_file_path;
 
 static char *_debug_log_path;
 #define DEBUG_LOG_PATH _debug_log_path
+
+static char *_jetsam_log_path;
+#define JETSAM_LOG_PATH _jetsam_log_path
 #else
 #define CONFIG_FILE_PATH "/etc/notify.conf"
 #define DEBUG_LOG_PATH "/var/log/notifyd.log"
+#define JETSAM_LOG_PATH "/var/run/notifyd_jetsam.log"
 #endif
 
+#define JETSAM_PANIC_PROB_THRESHOLD (RAND_MAX / 10) // 0.1 probability
 
+#define __write_status(file, ret, fmt, ...) \
+do { \
+if (fprintf(file, fmt, ##__VA_ARGS__) < 0) \
+	return ret; \
+} while(0)
 
-#define N_NOTIFY_TYPES 6
-
-static int notifyd_token;
+#define write_status(file, fmt, ...) __write_status(file, , fmt, ##__VA_ARGS__)
+#define write_status_bool(file, fmt, ...) __write_status(file, false, fmt, ##__VA_ARGS__)
 
 static char *status_file = NULL;
 
@@ -107,17 +119,19 @@ get_notifyd_workloop(void)
 	return global.workloop;
 }
 
-static const char *
+const char *
 notify_type_name(uint32_t t)
 {
 	switch (t)
 	{
-		case NOTIFY_TYPE_NONE:   return "none  ";
-		case NOTIFY_TYPE_MEMORY: return "memory";
-		case NOTIFY_TYPE_PLAIN:  return "plain ";
-		case NOTIFY_TYPE_PORT:   return "port  ";
-		case NOTIFY_TYPE_FILE:   return "file  ";
-		case NOTIFY_TYPE_SIGNAL: return "signal";
+		case NOTIFY_TYPE_NONE:      return "none  ";
+		case NOTIFY_TYPE_MEMORY:    return "memory";
+		case NOTIFY_TYPE_PLAIN:     return "plain ";
+		case NOTIFY_TYPE_PORT:      return "port  ";
+		case NOTIFY_TYPE_FILE:      return "file  ";
+		case NOTIFY_TYPE_SIGNAL:    return "signal";
+		case NOTIFY_TYPE_XPC_EVENT: return "event ";
+		case NOTIFY_TYPE_COMMON_PORT:      return "common";
 		default: return "unknown";
 	}
 
@@ -128,40 +142,48 @@ fprint_client(FILE *f, client_t *c)
 {
 	if (c == NULL)
 	{
-		fprintf(f, "NULL client\n");
+		write_status(f, "NULL client\n");
 		return;
 	}
 
-	fprintf(f, "client_id: %llu\n", c->cid.hash_key);
-	fprintf(f, "pid: %d\n", c->cid.pid);
-	fprintf(f, "token: %d\n", c->cid.token);
-	fprintf(f, "lastval: %u\n", c->lastval);
-	fprintf(f, "suspend_count: %u\n", c->suspend_count);
-	fprintf(f, "type: %s\n", notify_type_name(c->state_and_type & NOTIFY_TYPE_MASK));
-	switch(c->state_and_type & NOTIFY_TYPE_MASK)
+	write_status(f, "client_id: %llu\n", c->cid.hash_key);
+	write_status(f, "pid: %d\n", c->cid.pid);
+	write_status(f, "token: %d\n", c->cid.token);
+	write_status(f, "lastval: %u\n", c->lastval);
+	write_status(f, "suspend_count: %u\n", c->suspend_count);
+	write_status(f, "type: %s\n", notify_type_name(notify_get_type(c->state_and_type)));
+	switch(notify_get_type(c->state_and_type))
 	{
-		case NOTIFY_TYPE_NONE:
-			break;
-
-		case NOTIFY_TYPE_PLAIN:
-			break;
-
-		case NOTIFY_TYPE_MEMORY:
-			break;
-
 		case NOTIFY_TYPE_PORT:
-			fprintf(f, "mach port: 0x%08x\n", c->deliver.port);
+			write_status(f, "mach port: 0x%08x\n", c->deliver.port);
 			break;
 
 		case NOTIFY_TYPE_FILE:
-			fprintf(f, "fd: %d\n", c->deliver.fd);
+			write_status(f, "fd: %d\n", c->deliver.fd);
 			break;
 
 		case NOTIFY_TYPE_SIGNAL:
-			fprintf(f, "signal: %d\n", c->deliver.sig);
+			write_status(f, "signal: %d\n", c->deliver.sig);
 			break;
 
-		default: break;
+		case NOTIFY_TYPE_XPC_EVENT:
+			if (c->state_and_type & NOTIFY_CLIENT_STATE_THROTTLED)
+			{
+				write_status(f, "xpc event: %llu (throttled)\n", c->deliver.event_token);
+			} else {
+				write_status(f, "xpc event: %llu\n", c->deliver.event_token);
+			}
+			break;
+
+		case NOTIFY_TYPE_COMMON_PORT:
+			write_status(f, "common port\n");
+			break;
+
+		case NOTIFY_TYPE_NONE:
+		case NOTIFY_TYPE_PLAIN:
+		case NOTIFY_TYPE_MEMORY:
+		default:
+			break;
 	}
 }
 
@@ -171,31 +193,44 @@ fprint_quick_client(FILE *f, client_t *c)
 	if (c == NULL) return;
 
 	//client_id,pid,token,lastval,suspend_count,0,type,type-info
-	fprintf(f, "%llu,%d,%d,%u,%u,%u,", c->cid.hash_key, c->cid.pid, c->cid.token,
+	write_status(f, "%llu,%d,%d,%u,%u,%u,", c->cid.hash_key, c->cid.pid, c->cid.token,
 			c->lastval, c->suspend_count, 0);
 
-	switch(c->state_and_type & NOTIFY_TYPE_MASK)
+	switch(notify_get_type(c->state_and_type))
 	{
 	case NOTIFY_TYPE_PORT:
-		fprintf(f, "port,0x%08x\n", c->deliver.port);
+		write_status(f, "port,0x%08x\n", c->deliver.port);
 		break;
 
 	case NOTIFY_TYPE_FILE:
-		fprintf(f, "fd,%d\n", c->deliver.fd);
+		write_status(f, "fd,%d\n", c->deliver.fd);
 		break;
 
 	case NOTIFY_TYPE_SIGNAL:
-		fprintf(f, "signal,%d\n", c->deliver.sig);
+		write_status(f, "signal,%d\n", c->deliver.sig);
 		break;
 
 	case NOTIFY_TYPE_MEMORY:
-		fprintf(f, "check,0\n");
+		write_status(f, "check,0\n");
+		break;
+
+	case NOTIFY_TYPE_XPC_EVENT:
+		if (c->state_and_type & NOTIFY_CLIENT_STATE_THROTTLED)
+		{
+			write_status(f, "event-throttled,%llu\n", c->deliver.event_token);
+		} else {
+			write_status(f, "event,%llu\n", c->deliver.event_token);
+		}
+		break;
+
+	case NOTIFY_TYPE_COMMON_PORT:
+		write_status(f, "common-port\n");
 		break;
 
 	case NOTIFY_TYPE_NONE:
 	case NOTIFY_TYPE_PLAIN:
 	default:
-		fprintf(f, "other,0\n");
+		write_status(f, "other,0\n");
 		break;
 	}
 }
@@ -213,28 +248,28 @@ fprint_quick_name_info(FILE *f, name_info_t *n)
 	// <client info>
 	// <client info>
 	// ...
-	fprintf(f, "name:%s\n", n->name);
-	fprintf(f, "info:%llu,%u,%u,%03x,%u,%u,%u,", n->name_id, n->uid, n->gid, n->access, n->refcount, n->postcount,
+	write_status(f, "name:%s\n", n->name);
+	write_status(f, "info:%llu,%u,%u,%03x,%u,%u,%u,", n->name_id, n->uid, n->gid, n->access, n->refcount, n->postcount,
 		n->last_hour_postcount);
-	if (n->slot == -1)
+	if (n->slot == SLOT_NONE)
 	{
-		fprintf(f, "-1,");
+		write_status(f, "-1,");
 	}
 	else
 	{
-		fprintf(f, "%u,", n->slot);
+		write_status(f, "%u,", n->slot);
 	}
 
-	fprintf(f, "%u,%llu\n", n->val, n->state);
+	write_status(f, "%u,%llu\n", n->val, n->state);
 
-	fprintf(f, "clients:\n");
+	write_status(f, "clients:\n");
 
 	LIST_FOREACH(c, &n->subscriptions, client_subscription_entry)
 	{
 		fprint_quick_client(f, c);
 	}
 
-	fprintf(f, "\n");
+	write_status(f, "\n");
 
 }
 
@@ -246,51 +281,53 @@ fprint_name_info(FILE *f, const char *name, name_info_t *n, pid_t *max_pid)
 
 	if (n == NULL)
 	{
-		fprintf(f, "%s unknown\n", name);
+		write_status(f, "%s unknown\n", name);
 		return;
 	}
 
-	fprintf(f, "name: %s\n", n->name);
-	fprintf(f, "id: %llu\n", n->name_id);
-	fprintf(f, "uid: %u\n", n->uid);
-	fprintf(f, "gid: %u\n", n->gid);
-	fprintf(f, "access: %03x\n", n->access);
-	fprintf(f, "refcount: %u\n", n->refcount);
-	fprintf(f, "postcount: %u\n", n->postcount);
-	fprintf(f, "last hour postcount: %u\n", n->last_hour_postcount);
-	if (n->slot == -1) fprintf(f, "slot: -unassigned-");
+	write_status(f, "name: %s\n", n->name);
+	write_status(f, "id: %llu\n", n->name_id);
+	write_status(f, "uid: %u\n", n->uid);
+	write_status(f, "gid: %u\n", n->gid);
+	write_status(f, "access: %03x\n", n->access);
+	write_status(f, "refcount: %u\n", n->refcount);
+	write_status(f, "postcount: %u\n", n->postcount);
+	write_status(f, "last hour postcount: %u\n", n->last_hour_postcount);
+	if (n->slot == SLOT_NONE) write_status(f, "slot: -unassigned-");
 	else
 	{
-		fprintf(f, "slot: %u", n->slot);
-		if (global.shared_memory_refcount[n->slot] != -1)
-			fprintf(f, " = %u (%u)", global.shared_memory_base[n->slot], global.shared_memory_refcount[n->slot]);
+		write_status(f, "slot: %u", n->slot);
+		if (global.shared_memory_refcount[n->slot] != SLOT_NONE)
+			write_status(f, " = %u (%u)", global.shared_memory_base[n->slot], global.shared_memory_refcount[n->slot]);
 	}
-	fprintf(f, "\n");
-	fprintf(f, "val: %u\n", n->val);
-	fprintf(f, "state: %llu\n", n->state);
+	write_status(f, "\n");
+	write_status(f, "val: %u\n", n->val);
+	write_status(f, "state: %llu\n", n->state);
 
 	for (i = 0; i < N_NOTIFY_TYPES; i++) reg[i] = 0;
 
 	LIST_FOREACH(c, &n->subscriptions, client_subscription_entry)
 	{
-		if ((c->cid.pid != (pid_t)-1) && (c->cid.pid > *max_pid)) *max_pid = c->cid.pid;
+		if ((c->cid.pid != (uint32_t)~0) && (c->cid.pid > (uint32_t)*max_pid)) *max_pid = (pid_t)c->cid.pid;
 
-		switch (c->state_and_type & NOTIFY_TYPE_MASK)
+		switch (notify_get_type(c->state_and_type))
 		{
 			case NOTIFY_TYPE_MEMORY: reg[1]++; break;
 			case NOTIFY_TYPE_PLAIN:  reg[2]++; break;
 			case NOTIFY_TYPE_PORT:   reg[3]++; break;
 			case NOTIFY_TYPE_FILE:   reg[4]++; break;
 			case NOTIFY_TYPE_SIGNAL: reg[5]++; break;
+			case NOTIFY_TYPE_XPC_EVENT: reg[6]++; break;
+			case NOTIFY_TYPE_COMMON_PORT: reg[7]++; break;
 			default: reg[0]++;
 		}
 	}
 
-	fprintf(f, "types: none %u   memory %u   plain %u   port %u   file %u   signal %u\n", reg[0], reg[1], reg[2], reg[3], reg[4], reg[5]);
+	write_status(f, "types: none %u   memory %u   plain %u   port %u   file %u   signal %u   event %u   common %u\n", reg[0], reg[1], reg[2], reg[3], reg[4], reg[5], reg[6], reg[7]);
 
 	LIST_FOREACH(c, &n->subscriptions, client_subscription_entry)
 	{
-		fprintf(f, "\n");
+		write_status(f, "\n");
 		fprint_client(f, c);
 	}
 }
@@ -298,153 +335,131 @@ fprint_name_info(FILE *f, const char *name, name_info_t *n, pid_t *max_pid)
 static void
 fprint_quick_status(FILE *f)
 {
-	int32_t i;
+	uint32_t i;
 
-	fprintf(f, "--- GLOBALS ---\n");
-	fprintf(f, "%u slots (current id %u)\n", global.nslots, global.slot_id);
-	fprintf(f, "%u log_cutoff (default %u)\n", global.log_cutoff, global.log_default);
-	fprintf(f, "\n");
+	write_status(f, "--- GLOBALS ---\n");
+	write_status(f, "%u slots (current id %u)\n", global.nslots, global.slot_id);
+	write_status(f, "%u log_cutoff (default %u)\n", global.log_cutoff, global.log_default);
+	write_status(f, "\n");
 
-	fprintf(f, "--- STATISTICS ---\n");
-	fprintf(f, "post         %llu\n", call_statistics.post);
-	fprintf(f, "    id       %llu\n", call_statistics.post_by_id);
-	fprintf(f, "    name     %llu\n", call_statistics.post_by_name);
-	fprintf(f, "    fetch    %llu\n", call_statistics.post_by_name_and_fetch_id);
-	fprintf(f, "    no_op    %llu\n", call_statistics.post_no_op);
-	fprintf(f, "\n");
-	fprintf(f, "register     %llu\n", call_statistics.reg);
-	fprintf(f, "    plain    %llu\n", call_statistics.reg_plain);
-	fprintf(f, "    check    %llu\n", call_statistics.reg_check);
-	fprintf(f, "    signal   %llu\n", call_statistics.reg_signal);
-	fprintf(f, "    file     %llu\n", call_statistics.reg_file);
-	fprintf(f, "    port     %llu\n", call_statistics.reg_port);
-	fprintf(f, "\n");
-	fprintf(f, "check        %llu\n", call_statistics.check);
-	fprintf(f, "cancel       %llu\n", call_statistics.cancel);
-	fprintf(f, "cleanup      %llu\n", call_statistics.cleanup);
-	fprintf(f, "regenerate   %llu\n", call_statistics.regenerate);
-	fprintf(f, "checkin      %llu\n", call_statistics.checkin);
-	fprintf(f, "\n");
-	fprintf(f, "suspend      %llu\n", call_statistics.suspend);
-	fprintf(f, "resume       %llu\n", call_statistics.resume);
-	fprintf(f, "suspend_pid  %llu\n", call_statistics.suspend_pid);
-	fprintf(f, "resume_pid   %llu\n", call_statistics.resume_pid);
-	fprintf(f, "\n");
-	fprintf(f, "get_state    %llu\n", call_statistics.get_state);
-	fprintf(f, "    id       %llu\n", call_statistics.get_state_by_id);
-	fprintf(f, "    client   %llu\n", call_statistics.get_state_by_client);
-	fprintf(f, "    fetch    %llu\n", call_statistics.get_state_by_client_and_fetch_id);
-	fprintf(f, "\n");
-	fprintf(f, "set_state    %llu\n", call_statistics.set_state);
-	fprintf(f, "    id       %llu\n", call_statistics.set_state_by_id);
-	fprintf(f, "    client   %llu\n", call_statistics.set_state_by_client);
-	fprintf(f, "    fetch    %llu\n", call_statistics.set_state_by_client_and_fetch_id);
-	fprintf(f, "\n");
-	fprintf(f, "set_owner    %llu\n", call_statistics.set_owner);
-	fprintf(f, "\n");
-	fprintf(f, "set_access   %llu\n", call_statistics.set_access);
-	fprintf(f, "\n");
-	fprintf(f, "monitor      %llu\n", call_statistics.monitor_file);
-	fprintf(f, "svc_path     %llu\n", call_statistics.service_path);
-	fprintf(f, "svc_timer    %llu\n", call_statistics.service_timer);
+	write_status(f, "--- STATISTICS ---\n");
+	write_status(f, "post         %llu\n", call_statistics.post);
+	write_status(f, "    id       %llu\n", call_statistics.post_by_id);
+	write_status(f, "    name     %llu\n", call_statistics.post_by_name);
+	write_status(f, "    fetch    %llu\n", call_statistics.post_by_name_and_fetch_id);
+	write_status(f, "    no_op    %llu\n", call_statistics.post_no_op);
+	write_status(f, "\n");
+	write_status(f, "register     %llu\n", call_statistics.reg);
+	write_status(f, "    plain    %llu\n", call_statistics.reg_plain);
+	write_status(f, "    check    %llu\n", call_statistics.reg_check);
+	write_status(f, "    signal   %llu\n", call_statistics.reg_signal);
+	write_status(f, "    file     %llu\n", call_statistics.reg_file);
+	write_status(f, "    port     %llu\n", call_statistics.reg_port);
+	write_status(f, "    event    %llu\n", call_statistics.reg_xpc_event);
+	write_status(f, "    common   %llu\n", call_statistics.reg_common);
+	write_status(f, "\n");
+	write_status(f, "check        %llu\n", call_statistics.check);
+	write_status(f, "cancel       %llu\n", call_statistics.cancel);
+	write_status(f, "cleanup      %llu\n", call_statistics.cleanup);
+	write_status(f, "regenerate   %llu\n", call_statistics.regenerate);
+	write_status(f, "checkin      %llu\n", call_statistics.checkin);
+	write_status(f, "\n");
+	write_status(f, "suspend      %llu\n", call_statistics.suspend);
+	write_status(f, "resume       %llu\n", call_statistics.resume);
+	write_status(f, "suspend_pid  %llu\n", call_statistics.suspend_pid);
+	write_status(f, "resume_pid   %llu\n", call_statistics.resume_pid);
+	write_status(f, "\n");
+	write_status(f, "get_state    %llu\n", call_statistics.get_state);
+	write_status(f, "    id       %llu\n", call_statistics.get_state_by_id);
+	write_status(f, "    client   %llu\n", call_statistics.get_state_by_client);
+	write_status(f, "    fetch    %llu\n", call_statistics.get_state_by_client_and_fetch_id);
+	write_status(f, "\n");
+	write_status(f, "set_state    %llu\n", call_statistics.set_state);
+	write_status(f, "    id       %llu\n", call_statistics.set_state_by_id);
+	write_status(f, "    client   %llu\n", call_statistics.set_state_by_client);
+	write_status(f, "    fetch    %llu\n", call_statistics.set_state_by_client_and_fetch_id);
+	write_status(f, "\n");
+	write_status(f, "set_owner    %llu\n", call_statistics.set_owner);
+	write_status(f, "\n");
+	write_status(f, "set_access   %llu\n", call_statistics.set_access);
+	write_status(f, "\n");
+	write_status(f, "monitor      %llu\n", call_statistics.monitor_file);
+	write_status(f, "svc_path     %llu\n", call_statistics.service_path);
 
 	{
 		char buf[128];
 		strftime(buf, 128, "%a, %d %b %Y %T %z", localtime(&global.last_reset_time));
-		fprintf(f, "last reset time was %s\n", buf);
+		write_status(f, "last reset time was %s\n", buf);
 	}
 
-	fprintf(f, "\n");
-	fprintf(f, "name         alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_name_alloc , global.notify_state.stat_name_free, global.notify_state.stat_name_alloc - global.notify_state.stat_name_free);
-	fprintf(f, "subscription alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_client_alloc , global.notify_state.stat_client_free, global.notify_state.stat_client_alloc - global.notify_state.stat_client_free);
-	fprintf(f, "portproc     alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_portproc_alloc , global.notify_state.stat_portproc_free, global.notify_state.stat_portproc_alloc - global.notify_state.stat_portproc_free);
-	fprintf(f, "\n");
+	write_status(f, "\n");
+	write_status(f, "name         alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_name_alloc , global.notify_state.stat_name_free, global.notify_state.stat_name_alloc - global.notify_state.stat_name_free);
+	write_status(f, "subscription alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_client_alloc , global.notify_state.stat_client_free, global.notify_state.stat_client_alloc - global.notify_state.stat_client_free);
+	write_status(f, "portproc     alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_portproc_alloc , global.notify_state.stat_portproc_free, global.notify_state.stat_portproc_alloc - global.notify_state.stat_portproc_free);
+	write_status(f, "\n");
 
-	fprintf(f, "port count   %u\n", global.notify_state.port_table.count);
-	fprintf(f, "proc count   %u\n", global.notify_state.proc_table.count);
-	fprintf(f, "\n");
+	write_status(f, "port count   %zu\n", os_set_count(&global.notify_state.port_table.set));
+	write_status(f, "proc count   %zu\n", os_set_count(&global.notify_state.proc_table.set));
+	write_status(f, "\n");
 
-	fprintf(f, "--- NAME TABLE ---\n");
-	fprintf(f, "Name Info: id, uid, gid, access, refcount, postcount, last hour postcount, slot, val, state\n");
-	fprintf(f, "Client Info: client_id, pid,token, lastval, suspend_count, 0, 0, type, type-info\n\n\n");
+	write_status(f, "--- NAME TABLE ---\n");
+	write_status(f, "Name Info: id, uid, gid, access, refcount, postcount, last hour postcount, slot, val, state\n");
+	write_status(f, "Client Info: client_id, pid,token, lastval, suspend_count, pending, 0, type, type-info\n\n\n");
 
 	_nc_table_foreach(&global.notify_state.name_table, ^bool(void *n) {
 		fprint_quick_name_info(f, n);
-		fprintf(f, "\n");
+		write_status_bool(f, "\n");
 		return true;
 	});
 
-	fprintf(f, "--- NAME COUNT %u ---\n", global.notify_state.name_table.count);
-	fprintf(f, "\n");
+	write_status(f, "--- NAME COUNT %zu ---\n", os_set_count(&global.notify_state.name_table.set));
+	write_status(f, "\n");
 
-	fprintf(f, "--- CONTROLLED NAME ---\n");
+	write_status(f, "--- CONTROLLED NAME ---\n");
 	for (i = 0; i < global.notify_state.controlled_name_count; i++)
 	{
-		fprintf(f, "%s %u %u %03x\n", global.notify_state.controlled_name[i]->name, global.notify_state.controlled_name[i]->uid, global.notify_state.controlled_name[i]->gid, global.notify_state.controlled_name[i]->access);
+		write_status(f, "%s %u %u %03x\n", global.notify_state.controlled_name[i]->name, global.notify_state.controlled_name[i]->uid, global.notify_state.controlled_name[i]->gid, global.notify_state.controlled_name[i]->access);
 	}
-	fprintf(f, "--- CONTROLLED NAME COUNT %u ---\n", global.notify_state.controlled_name_count);
-	fprintf(f, "\n");
+	write_status(f, "--- CONTROLLED NAME COUNT %u ---\n", global.notify_state.controlled_name_count);
+	write_status(f, "\n");
 
-	fprintf(f, "--- PUBLIC SERVICE ---\n");
-
-	_nc_table_foreach(&global.notify_state.name_table, ^bool(void *_n) {
-		name_info_t *n = _n;
+	write_status(f, "--- PUBLIC SERVICE ---\n");
+	
+	_nc_table_foreach_64(&global.notify_state.client_table, ^bool(void *_c){
+		client_t *c = _c;
+		name_info_t *n = c->name_info;
 		svc_info_t *info;
 		path_node_t *node;
-		timer_t *timer;
+		
+		info = service_info_get(c->service_index);
 
-		if (n->private == NULL) return true;
-
-		info = (svc_info_t *)n->private;
-
+		if (info == NULL) return true;
+ 
 		if (info->type == 0)
 		{
-			fprintf(f, "Null service: %s\n", n->name);
+			write_status_bool(f, "Null service: %s\n", n->name);
 		}
 		if (info->type == SERVICE_TYPE_PATH_PUBLIC)
 		{
 			node = (path_node_t *)info->private;
-			fprintf(f, "Path Service: %s <- %s\n", n->name, node->path);
-		}
-		else if (info->type == SERVICE_TYPE_TIMER_PUBLIC)
-		{
-			timer = (timer_t *)info->private;
-			switch (timer->type)
-			{
-				case TIME_EVENT_ONESHOT:
-				{
-					fprintf(f, "Time Service: %s <- Oneshot %llu\n", n->name, timer->start);
-					break;
-				}
-				case TIME_EVENT_CLOCK:
-				{
-					fprintf(f, "Time Service: %s <- Clock start %lld freq %u end %lld\n", n->name, timer->start, timer->freq, timer->end);
-					break;
-				}
-				case TIME_EVENT_CAL:
-				{
-					fprintf(f, "Time Service: %s <- Calendar start %lld freq %u end %lld day %d\n", n->name, timer->start, timer->freq, timer->end, timer->day);
-					break;
-				}
-			}
+			write_status_bool(f, "Path Service: %s <- %s\n", n->name, node->path);
 		}
 		else
 		{
-			fprintf(f, "Unknown service: %s (%u)\n", n->name, info->type);
+			write_status_bool(f, "Unknown service: %s (%u)\n", n->name, info->type);
 		}
 		return true;
 	});
 
-	fprintf(f, "--- PUBLIC SERVICE COUNT %u ---\n", global.notify_state.name_table.count);
-	fprintf(f, "\n");
+	write_status(f, "--- PUBLIC SERVICE COUNT %zu ---\n", os_set_count(&global.notify_state.name_table.set));
+	write_status(f, "\n");
 
-	fprintf(f, "--- PRIVATE SERVICE ---\n");
+	write_status(f, "--- PRIVATE SERVICE ---\n");
 	_nc_table_foreach_64(&global.notify_state.client_table, ^bool(void *_c) {
 		client_t *c = _c;
 		svc_info_t *info;
 		name_info_t *n;
 		path_node_t *node;
-		timer_t *timer;
 
 		if (c->service_index == 0) return true;
 
@@ -453,208 +468,164 @@ fprint_quick_status(FILE *f)
 
 		if (info->type == 0)
 		{
-			fprintf(f, "PID %u Null service: %s\n", c->cid.pid, n->name);
+			write_status_bool(f, "PID %u Null service: %s\n", c->cid.pid, n->name);
 		}
 		if (info->type == SERVICE_TYPE_PATH_PRIVATE)
 		{
 			node = (path_node_t *)info->private;
-			fprintf(f, "PID %u Path Service: %s <- %s\n", c->cid.pid, n->name, node->path);
-		}
-		else if (info->type == SERVICE_TYPE_TIMER_PRIVATE)
-		{
-			timer = (timer_t *)info->private;
-			switch (timer->type)
-			{
-				case TIME_EVENT_ONESHOT:
-				{
-					fprintf(f, "PID %u Time Service: %s <- Oneshot %"PRId64"\n", c->cid.pid, n->name, timer->start);
-					break;
-				}
-				case TIME_EVENT_CLOCK:
-				{
-					fprintf(f, "PID %u Time Service: %s <- Clock start %"PRId64" freq %"PRIu32" end %"PRId64"\n", c->cid.pid, n->name, timer->start, timer->freq, timer->end);
-					break;
-				}
-				case TIME_EVENT_CAL:
-				{
-					fprintf(f, "PID %u Time Service: %s <- Calendar start %"PRId64" freq %"PRIu32" end %"PRId64" day %"PRId32"\n", c->cid.pid, n->name, timer->start, timer->freq, timer->end, timer->day);
-					break;
-				}
-			}
+			write_status_bool(f, "PID %u Path Service: %s <- %s\n", c->cid.pid, n->name, node->path);
 		}
 		return true;
 	});
 
-	fprintf(f, "--- PRIVATE SERVICE COUNT %u ---\n", global.notify_state.client_table.count);
-	fprintf(f, "\n");
-
+	write_status(f, "--- PRIVATE SERVICE COUNT %zu ---\n", os_set_count(&global.notify_state.client_table.set));
+	write_status(f, "\n");
+	write_status(f, "-- END --\n");
 }
 
 static void
 fprint_status(FILE *f)
 {
 	__block pid_t pid, max_pid;
-	int32_t i;
+	uint32_t i;
 
 	max_pid = 0;
 
-	fprintf(f, "--- GLOBALS ---\n");
-	fprintf(f, "%u slots (current id %u)\n", global.nslots, global.slot_id);
-	fprintf(f, "%u log_cutoff (default %u)\n", global.log_cutoff, global.log_default);
-	fprintf(f, "\n");
+	write_status(f, "--- GLOBALS ---\n");
+	write_status(f, "%u slots (current id %u)\n", global.nslots, global.slot_id);
+	write_status(f, "%u log_cutoff (default %u)\n", global.log_cutoff, global.log_default);
+	write_status(f, "\n");
 
-	fprintf(f, "--- STATISTICS ---\n");
-	fprintf(f, "post         %llu\n", call_statistics.post);
-	fprintf(f, "    id       %llu\n", call_statistics.post_by_id);
-	fprintf(f, "    name     %llu\n", call_statistics.post_by_name);
-	fprintf(f, "    fetch    %llu\n", call_statistics.post_by_name_and_fetch_id);
-	fprintf(f, "    no_op    %llu\n", call_statistics.post_no_op);
-	fprintf(f, "\n");
-	fprintf(f, "register     %llu\n", call_statistics.reg);
-	fprintf(f, "    plain    %llu\n", call_statistics.reg_plain);
-	fprintf(f, "    check    %llu\n", call_statistics.reg_check);
-	fprintf(f, "    signal   %llu\n", call_statistics.reg_signal);
-	fprintf(f, "    file     %llu\n", call_statistics.reg_file);
-	fprintf(f, "    port     %llu\n", call_statistics.reg_port);
-	fprintf(f, "\n");
-	fprintf(f, "check        %llu\n", call_statistics.check);
-	fprintf(f, "cancel       %llu\n", call_statistics.cancel);
-	fprintf(f, "cleanup      %llu\n", call_statistics.cleanup);
-	fprintf(f, "regenerate   %llu\n", call_statistics.regenerate);
-	fprintf(f, "checkin      %llu\n", call_statistics.checkin);
-	fprintf(f, "\n");
-	fprintf(f, "suspend      %llu\n", call_statistics.suspend);
-	fprintf(f, "resume       %llu\n", call_statistics.resume);
-	fprintf(f, "suspend_pid  %llu\n", call_statistics.suspend_pid);
-	fprintf(f, "resume_pid   %llu\n", call_statistics.resume_pid);
-	fprintf(f, "\n");
-	fprintf(f, "get_state    %llu\n", call_statistics.get_state);
-	fprintf(f, "    id       %llu\n", call_statistics.get_state_by_id);
-	fprintf(f, "    client   %llu\n", call_statistics.get_state_by_client);
-	fprintf(f, "    fetch    %llu\n", call_statistics.get_state_by_client_and_fetch_id);
-	fprintf(f, "\n");
-	fprintf(f, "set_state    %llu\n", call_statistics.set_state);
-	fprintf(f, "    id       %llu\n", call_statistics.set_state_by_id);
-	fprintf(f, "    client   %llu\n", call_statistics.set_state_by_client);
-	fprintf(f, "    fetch    %llu\n", call_statistics.set_state_by_client_and_fetch_id);
-	fprintf(f, "\n");
-	fprintf(f, "set_owner    %llu\n", call_statistics.set_owner);
-	fprintf(f, "\n");
-	fprintf(f, "set_access   %llu\n", call_statistics.set_access);
-	fprintf(f, "\n");
-	fprintf(f, "monitor      %llu\n", call_statistics.monitor_file);
-	fprintf(f, "svc_path     %llu\n", call_statistics.service_path);
-	fprintf(f, "svc_timer    %llu\n", call_statistics.service_timer);
+	write_status(f, "--- STATISTICS ---\n");
+	write_status(f, "post         %llu\n", call_statistics.post);
+	write_status(f, "    id       %llu\n", call_statistics.post_by_id);
+	write_status(f, "    name     %llu\n", call_statistics.post_by_name);
+	write_status(f, "    fetch    %llu\n", call_statistics.post_by_name_and_fetch_id);
+	write_status(f, "    no_op    %llu\n", call_statistics.post_no_op);
+	write_status(f, "\n");
+	write_status(f, "register     %llu\n", call_statistics.reg);
+	write_status(f, "    plain    %llu\n", call_statistics.reg_plain);
+	write_status(f, "    check    %llu\n", call_statistics.reg_check);
+	write_status(f, "    signal   %llu\n", call_statistics.reg_signal);
+	write_status(f, "    file     %llu\n", call_statistics.reg_file);
+	write_status(f, "    port     %llu\n", call_statistics.reg_port);
+	write_status(f, "    event    %llu\n", call_statistics.reg_xpc_event);
+	write_status(f, "    common   %llu\n", call_statistics.reg_common);
+	write_status(f, "\n");
+	write_status(f, "check        %llu\n", call_statistics.check);
+	write_status(f, "cancel       %llu\n", call_statistics.cancel);
+	write_status(f, "cleanup      %llu\n", call_statistics.cleanup);
+	write_status(f, "regenerate   %llu\n", call_statistics.regenerate);
+	write_status(f, "checkin      %llu\n", call_statistics.checkin);
+	write_status(f, "\n");
+	write_status(f, "suspend      %llu\n", call_statistics.suspend);
+	write_status(f, "resume       %llu\n", call_statistics.resume);
+	write_status(f, "suspend_pid  %llu\n", call_statistics.suspend_pid);
+	write_status(f, "resume_pid   %llu\n", call_statistics.resume_pid);
+	write_status(f, "\n");
+	write_status(f, "get_state    %llu\n", call_statistics.get_state);
+	write_status(f, "    id       %llu\n", call_statistics.get_state_by_id);
+	write_status(f, "    client   %llu\n", call_statistics.get_state_by_client);
+	write_status(f, "    fetch    %llu\n", call_statistics.get_state_by_client_and_fetch_id);
+	write_status(f, "\n");
+	write_status(f, "set_state    %llu\n", call_statistics.set_state);
+	write_status(f, "    id       %llu\n", call_statistics.set_state_by_id);
+	write_status(f, "    client   %llu\n", call_statistics.set_state_by_client);
+	write_status(f, "    fetch    %llu\n", call_statistics.set_state_by_client_and_fetch_id);
+	write_status(f, "\n");
+	write_status(f, "set_owner    %llu\n", call_statistics.set_owner);
+	write_status(f, "\n");
+	write_status(f, "set_access   %llu\n", call_statistics.set_access);
+	write_status(f, "\n");
+	write_status(f, "monitor      %llu\n", call_statistics.monitor_file);
+	write_status(f, "svc_path     %llu\n", call_statistics.service_path);
 
 
 	{
 		char buf[128];
 		strftime(buf, 128, "%a, %d %b %Y %T %z", localtime(&global.last_reset_time));
-		fprintf(f, "last reset time was %s\n", buf);
+		write_status(f, "last reset time was %s\n", buf);
 	}
 
-	fprintf(f, "\n");
-	fprintf(f, "name         alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_name_alloc , global.notify_state.stat_name_free, global.notify_state.stat_name_alloc - global.notify_state.stat_name_free);
-	fprintf(f, "subscription alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_client_alloc , global.notify_state.stat_client_free, global.notify_state.stat_client_alloc - global.notify_state.stat_client_free);
-	fprintf(f, "portproc     alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_portproc_alloc , global.notify_state.stat_portproc_free, global.notify_state.stat_portproc_alloc - global.notify_state.stat_portproc_free);
-	fprintf(f, "\n");
+	write_status(f, "\n");
+	write_status(f, "name         alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_name_alloc , global.notify_state.stat_name_free, global.notify_state.stat_name_alloc - global.notify_state.stat_name_free);
+	write_status(f, "subscription alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_client_alloc , global.notify_state.stat_client_free, global.notify_state.stat_client_alloc - global.notify_state.stat_client_free);
+	write_status(f, "portproc     alloc %9u   free %9u   extant %9u\n", global.notify_state.stat_portproc_alloc , global.notify_state.stat_portproc_free, global.notify_state.stat_portproc_alloc - global.notify_state.stat_portproc_free);
+	write_status(f, "\n");
 
-	fprintf(f, "port count   %u\n", global.notify_state.port_table.count);
-	fprintf(f, "proc count   %u\n", global.notify_state.proc_table.count);
-	fprintf(f, "\n");
+	write_status(f, "port count   %zu\n", os_set_count(&global.notify_state.port_table.set));
+	write_status(f, "proc count   %zu\n", os_set_count(&global.notify_state.proc_table.set));
+	write_status(f, "\n");
 
-	fprintf(f, "--- NAME TABLE ---\n");
+	write_status(f, "--- NAME TABLE ---\n");
 
 	_nc_table_foreach(&global.notify_state.name_table, ^bool(void *_n) {
 		name_info_t *n = _n;
 		fprint_name_info(f, n->name, n, &max_pid);
-		fprintf(f, "\n");
+		write_status_bool(f, "\n");
 		return true;
 	});
 
-	fprintf(f, "--- NAME COUNT %u ---\n", global.notify_state.name_table.count);
-	fprintf(f, "\n");
+	write_status(f, "--- NAME COUNT %zu ---\n", os_set_count(&global.notify_state.name_table.set));
+	write_status(f, "\n");
 
-	fprintf(f, "--- SUBSCRIPTION TABLE ---\n");
+	write_status(f, "--- SUBSCRIPTION TABLE ---\n");
 
 	_nc_table_foreach_64(&global.notify_state.client_table, ^bool (void *_c) {
 		client_t *c = _c;
-		fprintf(f, "%d\n", c->cid.pid);
+		write_status_bool(f, "%d\n", c->cid.pid);
 		return true;
 	});
 
-	fprintf(f, "--- SUBSCRIPTION COUNT %u ---\n", global.notify_state.client_table.count);
-	fprintf(f, "\n");
+	write_status(f, "--- SUBSCRIPTION COUNT %zu ---\n", os_set_count(&global.notify_state.client_table.set));
+	write_status(f, "\n");
 
-	fprintf(f, "--- CONTROLLED NAME ---\n");
+	write_status(f, "--- CONTROLLED NAME ---\n");
 	for (i = 0; i < global.notify_state.controlled_name_count; i++)
 	{
-		fprintf(f, "%s %u %u %03x\n", global.notify_state.controlled_name[i]->name, global.notify_state.controlled_name[i]->uid, global.notify_state.controlled_name[i]->gid, global.notify_state.controlled_name[i]->access);
+		write_status(f, "%s %u %u %03x\n", global.notify_state.controlled_name[i]->name, global.notify_state.controlled_name[i]->uid, global.notify_state.controlled_name[i]->gid, global.notify_state.controlled_name[i]->access);
 	}
-	fprintf(f, "--- CONTROLLED NAME COUNT %u ---\n", global.notify_state.controlled_name_count);
-	fprintf(f, "\n");
+	write_status(f, "--- CONTROLLED NAME COUNT %u ---\n", global.notify_state.controlled_name_count);
+	write_status(f, "\n");
 
-	fprintf(f, "--- PUBLIC SERVICE ---\n");
+	write_status(f, "--- PUBLIC SERVICE ---\n");
 
-	_nc_table_foreach(&global.notify_state.name_table, ^bool(void *_n) {
-		name_info_t *n = _n;
+	_nc_table_foreach_64(&global.notify_state.client_table, ^bool(void *_c){
+		client_t *c = _c;
+		name_info_t *n = c->name_info;
 		svc_info_t *info;
 		path_node_t *node;
-		timer_t *timer;
 
-		if (n->private == NULL) return true;
-
-		info = (svc_info_t *)n->private;
+		info = service_info_get(c->service_index);
+	
+		if (info == NULL) return true;
 
 		if (info->type == 0)
 		{
-			fprintf(f, "Null service: %s\n", n->name);
+			write_status_bool(f, "Null service: %s\n", n->name);
 		}
 		if (info->type == SERVICE_TYPE_PATH_PUBLIC)
 		{
 			node = (path_node_t *)info->private;
-			fprintf(f, "Path Service: %s <- %s\n", n->name, node->path);
-		}
-		else if (info->type == SERVICE_TYPE_TIMER_PUBLIC)
-		{
-			timer = (timer_t *)info->private;
-			switch (timer->type)
-			{
-				case TIME_EVENT_ONESHOT:
-				{
-					fprintf(f, "Time Service: %s <- Oneshot %llu\n", n->name, timer->start);
-					break;
-				}
-				case TIME_EVENT_CLOCK:
-				{
-					fprintf(f, "Time Service: %s <- Clock start %lld freq %u end %lld\n", n->name, timer->start, timer->freq, timer->end);
-					break;
-				}
-				case TIME_EVENT_CAL:
-				{
-					fprintf(f, "Time Service: %s <- Calendar start %lld freq %u end %lld day %d\n", n->name, timer->start, timer->freq, timer->end, timer->day);
-					break;
-				}
-			}
+			write_status_bool(f, "Path Service: %s <- %s\n", n->name, node->path);
 		}
 		else
 		{
-			fprintf(f, "Unknown service: %s (%u)\n", n->name, info->type);
+			write_status_bool(f, "Unknown service: %s (%u)\n", n->name, info->type);
 		}
 		return true;
 	});
 
-	fprintf(f, "--- PUBLIC SERVICE COUNT %u ---\n", global.notify_state.name_table.count);
-	fprintf(f, "\n");
+	write_status(f, "--- PUBLIC SERVICE COUNT %zu ---\n", os_set_count(&global.notify_state.name_table.set));
+	write_status(f, "\n");
 
-	fprintf(f, "--- PRIVATE SERVICE ---\n");
+	write_status(f, "--- PRIVATE SERVICE ---\n");
 
 	_nc_table_foreach_64(&global.notify_state.client_table, ^bool (void *_c) {
 		client_t *c = _c;
 		name_info_t *n;
 		svc_info_t *info;
 		path_node_t *node;
-		timer_t *timer;
 
         if (c->service_index == 0) return true;
 
@@ -663,45 +634,23 @@ fprint_status(FILE *f)
 
 		if (info->type == 0)
 		{
-			fprintf(f, "PID %u Null service: %s\n", c->cid.pid, n->name);
+			write_status_bool(f, "PID %u Null service: %s\n", c->cid.pid, n->name);
 		}
 		if (info->type == SERVICE_TYPE_PATH_PRIVATE)
 		{
 			node = (path_node_t *)info->private;
-			fprintf(f, "PID %u Path Service: %s <- %s\n", c->cid.pid, n->name, node->path);
-		}
-		else if (info->type == SERVICE_TYPE_TIMER_PRIVATE)
-		{
-			timer = (timer_t *)info->private;
-			switch (timer->type)
-			{
-				case TIME_EVENT_ONESHOT:
-				{
-					fprintf(f, "PID %u Time Service: %s <- Oneshot %"PRId64"\n", c->cid.pid, n->name, timer->start);
-					break;
-				}
-				case TIME_EVENT_CLOCK:
-				{
-					fprintf(f, "PID %u Time Service: %s <- Clock start %"PRId64" freq %"PRIu32" end %"PRId64"\n", c->cid.pid, n->name, timer->start, timer->freq, timer->end);
-					break;
-				}
-				case TIME_EVENT_CAL:
-				{
-					fprintf(f, "PID %u Time Service: %s <- Calendar start %"PRId64" freq %"PRIu32" end %"PRId64" day %"PRId32"\n", c->cid.pid, n->name, timer->start, timer->freq, timer->end, timer->day);
-					break;
-				}
-			}
+			write_status_bool(f, "PID %u Path Service: %s <- %s\n", c->cid.pid, n->name, node->path);
 		}
 		return true;
 	});
 
-	fprintf(f, "--- PRIVATE SERVICE COUNT %u ---\n", global.notify_state.client_table.count);
-	fprintf(f, "\n");
+	write_status(f, "--- PRIVATE SERVICE COUNT %zu ---\n", os_set_count(&global.notify_state.client_table.set));
+	write_status(f, "\n");
 
-	fprintf(f, "--- PROCESSES ---\n");
+	write_status(f, "--- PROCESSES ---\n");
 	for (pid = 0; pid <= max_pid; pid++)
 	{
-		int mem_count, plain_count, file_count, port_count, sig_count;
+		int mem_count, plain_count, file_count, port_count, sig_count, event_count, common_port_count;
 		proc_data_t *pdata;
 		client_t *c;
 
@@ -713,9 +662,11 @@ fprint_status(FILE *f)
 		file_count = 0;
 		port_count = 0;
 		sig_count = 0;
+		event_count = 0;
+		common_port_count = 0;
 
 		LIST_FOREACH(c, &pdata->clients, client_pid_entry) {
-			switch(c->state_and_type & NOTIFY_TYPE_MASK) {
+			switch(notify_get_type(c->state_and_type)) {
 			case NOTIFY_TYPE_NONE:
 				break;
 
@@ -739,22 +690,40 @@ fprint_status(FILE *f)
 				sig_count++;
 				break;
 
+			case NOTIFY_TYPE_XPC_EVENT:
+				event_count++;
+				break;
+
+			case NOTIFY_TYPE_COMMON_PORT:
+				common_port_count++;
+				break;
+
 			default:
 				break;
 			}
 		}
 
-		fprintf(f, "pid: %u   ", pid);
+		write_status(f, "pid: %u   ", pid);
 
-		fprintf(f, "memory %u   plain %u   port %u   file %u   signal %u\n",
-				mem_count, plain_count, port_count, file_count, sig_count);
+		write_status(f, "memory %u   plain %u   port %u   file %u   signal %u   event %u   common %u\n",
+				mem_count, plain_count, port_count, file_count, sig_count, event_count, common_port_count);
 		LIST_FOREACH(c, &pdata->clients, client_pid_entry) {
-			fprintf(f, "  %s: %s\n", notify_type_name(c->state_and_type & NOTIFY_TYPE_MASK), c->name_info->name);
+			write_status(f, "  %s: %s\n", notify_type_name(notify_get_type(c->state_and_type)), c->name_info->name);
 		}
 
-		fprintf(f, "\n");
+		write_status(f, "\n");
 	}
-	fprintf(f, "\n");
+	write_status(f, "-- END --\n");
+}
+
+static void
+fcopy(FILE *dst, FILE *src)
+{
+	int c;
+
+	while ((c = fgetc(src)) != EOF) {
+		fputc(c, dst);
+	}
 }
 
 void
@@ -779,6 +748,14 @@ dump_status(uint32_t level, int fd)
 	}
 
 	if (f == NULL) return;
+
+	if (is_internal_build()) {
+		FILE *jetsam = fopen(JETSAM_LOG_PATH, "r");
+		if (jetsam != NULL) {
+			fcopy(f, jetsam);
+			fclose(jetsam);
+		}
+	}
 
 	if (level == STATUS_REQUEST_SHORT) fprint_quick_status(f);
 	else if (level == STATUS_REQUEST_LONG) fprint_status(f);
@@ -888,7 +865,7 @@ daemon_post_client(uint64_t cid)
 	c = _nc_table_find_64(&global.notify_state.client_table, cid);
 	if (c == NULL) return;
 
-	if ((c->state_and_type & NOTIFY_TYPE_MEMORY) && (c->name_info != NULL) && (c->name_info->slot != (uint32_t)-1))
+	if (notify_is_type(c->state_and_type, NOTIFY_TYPE_MEMORY) && (c->name_info != NULL) && (c->name_info->slot != (uint32_t)-1))
 	{
 		global.shared_memory_base[c->name_info->slot]++;
 	}
@@ -953,7 +930,7 @@ string_list_free(char **l)
 static char **
 string_insert(char *s, char **l, unsigned int x)
 {
-	int i, len;
+	unsigned int i, len;
 
 	if (s == NULL) return l;
 	if (l == NULL)
@@ -1079,7 +1056,7 @@ init_config(void)
 	val64 <<= 32;
 	val64 |= NOTIFY_IPC_VERSION;
 
-	_notify_lib_register_plain(&global.notify_state, NOTIFY_IPC_VERSION_NAME, -1, notifyd_token++, -1, 0, 0, &nid);
+	_notify_lib_register_plain(&global.notify_state, NOTIFY_IPC_VERSION_NAME, -1, global.next_no_client_token++, -1, 0, 0, &nid);
 	_notify_lib_set_state(&global.notify_state, nid, val64, 0, 0);
 
 	/* Check config file */
@@ -1110,7 +1087,11 @@ init_config(void)
 		line[strlen(line) - 1] = '\0';
 		args = explode(line, "\t ");
 		argslen = string_list_length(args);
-		if (argslen == 0) continue;
+		if (argslen == 0)
+		{
+			string_list_free(args);
+			continue;
+		}
 
 		if (!strcasecmp(args[0], "monitor")) {
 			if (argslen < 3)
@@ -1118,22 +1099,10 @@ init_config(void)
 				string_list_free(args);
 				continue;
 			}
-			_notify_lib_register_plain(&global.notify_state, args[1], -1, notifyd_token++, -1, 0, 0, &nid);
+			_notify_lib_register_plain(&global.notify_state, args[1], -1, global.next_no_client_token++, -1, 0, 0, &nid);
 
 			dispatch_async(global.workloop, ^{
 				service_open_path(args[1], args[2], 0, 0);
-				string_list_free(args);
-			});
-		} else if (!strcasecmp(args[0], "timer")) {
-			if (argslen < 3)
-			{
-				string_list_free(args);
-				continue;
-			}
-			_notify_lib_register_plain(&global.notify_state, args[1], -1, notifyd_token++, -1, 0, 0, &nid);
-
-			dispatch_async(global.workloop, ^{
-				service_open_timer(args[1], args[2]);
 				string_list_free(args);
 			});
 		} else if (!strcasecmp(args[0], "set")) {
@@ -1143,7 +1112,7 @@ init_config(void)
 				continue;
 			}
 
-			_notify_lib_register_plain(&global.notify_state, args[1], -1, notifyd_token++, -1, 0, 0, &nid);
+			_notify_lib_register_plain(&global.notify_state, args[1], -1, global.next_no_client_token++, -1, 0, 0, &nid);
 			if (argslen == 3)
 			{
 				val64 = atoll(args[2]);
@@ -1173,6 +1142,8 @@ init_config(void)
 		} else if (!strcasecmp(args[0], "quit")) {
 			string_list_free(args);
 			break;
+		} else {
+			string_list_free(args);
 		}
 
 	}
@@ -1192,6 +1163,35 @@ notifyd_mach_channel_handler(void *context, dispatch_mach_reason_t reason,
 			mach_msg_destroy(dispatch_mach_msg_get_msg(message, NULL));
 		}
 	}
+}
+
+static void
+notifyd_dump_status_on_jetsam(void)
+{
+	FILE* f;
+
+	unlink(JETSAM_LOG_PATH);
+	f = fopen(JETSAM_LOG_PATH, "w");
+	if (f == NULL) {
+		return;
+	}
+
+	write_status(f, "-- JETSAM LOG BEGIN ---\n");
+	fprint_quick_status(f);
+	write_status(f, "-- JETSAM LOG END ---\n");
+	fclose(f);
+}
+
+static void __unused
+notifyd_panic_on_jetsam(void)
+{
+	reboot_np(RB_PANIC, "notifyd reached 80% of its memory limit");
+}
+
+static void
+notifyd_jetsam(void)
+{
+	notifyd_dump_status_on_jetsam();
 }
 
 kern_return_t
@@ -1291,19 +1291,28 @@ main(int argc, const char *argv[])
 {
 	const char *service_name;
 	const char *shm_name;
-	uint32_t i, status;
+	int i;
+	uint32_t status;
 	struct rlimit rlim;
 	kern_return_t kr;
 
 #if TARGET_OS_SIMULATOR
 	asprintf(&_config_file_path, "%s/private/etc/notify.conf", getenv("SIMULATOR_ROOT"));
 	asprintf(&_debug_log_path, "%s/var/log/notifyd.log", getenv("SIMULATOR_LOG_ROOT"));
+	asprintf(&_jetsam_log_path, "%s/var/run/notifyd_jetsam.log", getenv("SIMULATOR_LOG_ROOT"));
 #endif
 
 	service_name = NOTIFY_SERVICE_NAME;
 	shm_name = SHM_ID;
 
 	notify_set_options(NOTIFY_OPT_DISABLE);
+	os_trace_set_mode(OS_TRACE_MODE_DISABLE);
+
+#if TARGET_OS_OSX
+	if (sandbox_init("com.apple.notifyd", SANDBOX_NAMED, NULL) != 0){
+		exit(EXIT_FAILURE);
+	}
+#endif
 
 	/* remove limit of number of file descriptors */
 	rlim.rlim_max = RLIM_INFINITY;
@@ -1318,8 +1327,10 @@ main(int argc, const char *argv[])
 
 	memset(&call_statistics, 0, sizeof(struct call_statistics_s));
 
+	global.call_stats = &call_statistics;
 	global.nslots = getpagesize() / sizeof(uint32_t);
 	_notify_lib_notify_state_init(&global.notify_state, NOTIFY_STATE_ENABLE_RESEND);
+	global.next_no_client_token = 1;
 
 	global.log_cutoff = ASL_LEVEL_ERR;
 	global.log_path = strdup(DEBUG_LOG_PATH);
@@ -1383,8 +1394,7 @@ main(int argc, const char *argv[])
 	global.mach_notifs_channel = dispatch_mach_create_f("com.apple.notifyd.mach-notifs",
 			global.workloop, NULL, mach_notifs_handle);
 	dispatch_set_qos_class_fallback(global.mach_notifs_channel, QOS_CLASS_USER_INITIATED);
-	dispatch_mach_connect(global.mach_notifs_channel, global.mach_notify_port,
-			MACH_PORT_NULL, NULL);
+	// dispatch_mach_connect happens in XPC_EVENT_PUBLISHER_ACTION_INITIAL_BARRIER
 
 	global.mach_channel = dispatch_mach_create_f("com.apple.notifyd.channel",
 			global.workloop, NULL, notifyd_mach_channel_handler);
@@ -1394,7 +1404,34 @@ main(int argc, const char *argv[])
 #else
 	dispatch_set_qos_class_fallback(global.mach_channel, QOS_CLASS_BACKGROUND);
 #endif
-	dispatch_mach_connect(global.mach_channel, global.server_port, MACH_PORT_NULL, NULL);
+	// dispatch_mach_connect happens in XPC_EVENT_PUBLISHER_ACTION_INITIAL_BARRIER
+
+	xpc_event_publisher_t publisher = xpc_event_publisher_create("com.apple.notifyd.matching", global.workloop);
+	global.notify_state.event_publisher = publisher;
+	xpc_event_publisher_set_handler(publisher,
+			^(xpc_event_publisher_action_t action, uint64_t event_token, xpc_object_t descriptor) {
+				switch (action) {
+				case XPC_EVENT_PUBLISHER_ACTION_ADD:
+					notifyd_matching_register(event_token, descriptor);
+					break;
+				case XPC_EVENT_PUBLISHER_ACTION_REMOVE:
+					notifyd_matching_unregister(event_token);
+					break;
+				case XPC_EVENT_PUBLISHER_ACTION_INITIAL_BARRIER:
+					dispatch_mach_connect(
+							global.mach_notifs_channel, global.mach_notify_port,
+							MACH_PORT_NULL, NULL);
+					dispatch_mach_connect(
+							global.mach_channel, global.server_port,
+							MACH_PORT_NULL, NULL);
+					break;
+				}
+			});
+	xpc_event_publisher_set_error_handler(publisher, ^(int error) {
+		NOTIFY_INTERNAL_CRASH(error, "Event publisher error");
+	});
+	xpc_event_publisher_set_throttling(publisher, INFLIGHT_XPC_EVENT_HARD_LIMIT);
+	xpc_event_publisher_activate(publisher);
 
 	/* Set up SIGUSR1 */
 	global.sig_usr1_src = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL,
@@ -1431,7 +1468,21 @@ main(int argc, const char *argv[])
 		notify_reset_stats();
 	});
 	dispatch_activate(global.stat_reset_src);
-	notify_reset_stats();
+
+	/* Set up handler for memory pressure notification */
+	if (is_internal_build()) {
+		global.memory_pressure_src = dispatch_source_create(DISPATCH_SOURCE_TYPE_MEMORYPRESSURE, 0,
+															DISPATCH_MEMORYPRESSURE_PROC_LIMIT_WARN, global.workloop);
+		assert(global.memory_pressure_src != NULL);
+		dispatch_source_set_event_handler(global.memory_pressure_src, ^{
+			notifyd_jetsam();
+		});
+		dispatch_activate(global.memory_pressure_src);
+	}
+
+	dispatch_async(global.workloop, ^{
+		notify_reset_stats();
+	});
 
 	dispatch_main();
 }

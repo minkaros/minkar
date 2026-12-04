@@ -1,6 +1,5 @@
 /*
  * Copyright (c) 2009-2010 Apple Inc. All rights reserved.
- * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -74,9 +73,7 @@
 #include <fcntl.h>
 #include <assert.h>
 #include <tzfile.h>
-#if	!defined(__MINKAR__)
 #include <sandbox.h>
-#endif	// !__MINKAR__
 #include <bsm/libbsm.h>
 #include "pathwatch.h"
 #include "notifyd.h"
@@ -135,6 +132,10 @@ static void _path_node_update(path_node_t *pnode, uint32_t flags, vnode_t *vnode
 static int
 _path_stat(const char *path, int link, uid_t uid, gid_t gid)
 {
+#if TARGET_OS_IPHONE
+	// Prune on embedded. It never works as identified in rdar://167445250.
+	return PATH_STAT_ACCESS;
+#else // TARGET_OS_IPHONE
 	struct stat sb;
 	gid_t orig_gidset[NGROUPS_MAX];
 	int ngroups, status, stat_status;
@@ -176,7 +177,6 @@ _path_stat(const char *path, int link, uid_t uid, gid_t gid)
 	pthread_setugid_np(uid, gid);
 
 	/* stat the file */
-	stat_status = -1;
 	if (link != 0)
 	{
 		stat_status = lstat(path, &sb);
@@ -208,6 +208,7 @@ _path_stat(const char *path, int link, uid_t uid, gid_t gid)
 	}
 
 	return PATH_STAT_FAILED;
+#endif // TARGET_OS_IPHONE
 }
 
 /*
@@ -236,11 +237,7 @@ _path_stat_check_access(const char *path, audit_token_t audit, bool client_is_no
 	}
 
 	/* Don't perform stat if sandbox won't allow it. (15907527) */
-#if	defined(__MINKAR__)	// no sandbox on Minkar: nothing is sandboxed
-	if (0) {
-#else	// __MINKAR__
 	if (!client_is_notifyd && (sandbox_check_by_audit_token(audit, "file-read-metadata", SANDBOX_FILTER_PATH | SANDBOX_CHECK_NO_REPORT, path) != 0)) {
-#endif	// __MINKAR__
 		return PATH_STAT_ACCESS;
 	}
 
@@ -359,7 +356,7 @@ _vnode_event(vnode_t *vnode)
 	if (vnode == NULL) return;
 	if ((vnode->src != NULL) && (dispatch_source_testcancel(vnode->src))) return;
 
-	ulf = dispatch_source_get_data(vnode->src);
+	ulf = vnode->src ? dispatch_source_get_data(vnode->src) : 0;
 	flags = (uint32_t)ulf;
 
 	memset(&sb, 0, sizeof(struct stat));
@@ -491,7 +488,7 @@ _vnode_create_real_path(const char *path, uint32_t type, path_node_t *pnode)
  * frees any that have no path nodes.
  */
 static void
-_vnode_sweep()
+_vnode_sweep(void)
 {
 	uint32_t i, j, new_vnode_count, new_path_node_count;
 	vnode_t **new_source, *vnode;
@@ -685,7 +682,7 @@ path_node_close(path_node_t *pnode)
 }
 
 static void
-_pathwatch_init()
+_pathwatch_init(void)
 {
 	char buf[MAXPATHLEN];
 
@@ -753,7 +750,9 @@ _path_node_init(const char *path)
 		{
 			name = malloc(len + 1);
 			assert(name != NULL);
-			strncpy(name, start, len);
+			if (start != NULL) {
+				strncpy(name, start, len);
+			}
 			name[len] = '\0';
 		}
 
@@ -854,7 +853,9 @@ _path_node_update(path_node_t *pnode, uint32_t flags, vnode_t *vnode)
 			{
 				/* suspend pnode->src, and fire it after PNODE_COALESCE_TIME */
 				pnode->flags |= PATH_SRC_SUSPENDED;
-				dispatch_suspend(pnode->src);
+				if (pnode->src) {
+					dispatch_suspend(pnode->src);
+				}
 
 				dispatch_time_t delay = dispatch_time(DISPATCH_TIME_NOW, PNODE_COALESCE_TIME);
 				_path_node_retain(pnode);
@@ -866,7 +867,9 @@ _path_node_update(path_node_t *pnode, uint32_t flags, vnode_t *vnode)
 				});
 			}
 
-			dispatch_source_merge_data(pnode->src, data);
+			if (pnode->src) {
+				dispatch_source_merge_data(pnode->src, data);
+			}
 		}
 	}
 
@@ -941,8 +944,6 @@ path_node_create(const char *path, audit_token_t audit, bool is_notifyd, uint32_
 	pnode->audit = audit;
 
 	_path_node_update(pnode, 0, NULL);
-
-	dispatch_retain(queue);
 
 	pnode->src = dispatch_source_create(DISPATCH_SOURCE_TYPE_DATA_OR, 0, 0, queue);
 	pnode->flags = mask & PATH_NODE_ALL;

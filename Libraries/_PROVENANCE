@@ -62,7 +62,13 @@ from them.
   headers are still the seed SDK's
 - Libinfo: Libinfo-538 (175 of 190) (SPDX:APSL-2.0); since 1 Dec 2026 its
   rpc.subproj and nis.subproj are OpenBSD's code instead (below)
-- Libnotify: Libnotify-241.100.2 (35 of 39) (SPDX:APSL-2.0)
+- Libnotify: on the darwin25 branch, Libnotify-348.120.4 (Darwin 25, tag
+  of github.com/apple-oss-distributions/Libnotify): the library's sources
+  in libsystem_notify, notifyd's in BSD/usr.sbin/notifyd and notifyutil's
+  in BSD/usr.bin/notifyutil, unmodified on import (SPDX:APSL-2.0). Its
+  APPLE_LICENSE is the APSL 1.1, so its files without a notice of their
+  own are left out (notify_old_ipc.defs, the build scripts, notify.conf
+  and the tests); notifyd's timer.c and timer.h, gone in 348, are removed.
 - Libsystem: Libsystem-1281.100.1 (its own 13 files; the directory holds
   the other components too) (SPDX:APSL-2.0)
 - Libc: on the darwin25 branch, Libc-1752.120.2 (Darwin 25, tag of

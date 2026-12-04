@@ -1,6 +1,5 @@
 /*
  * Copyright (c) 2003-2012 Apple Inc. All rights reserved.
- * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -39,7 +38,7 @@
 #include <mach/mach_time.h>
 #include <sys/mman.h>
 #include <sys/fcntl.h>
-#include <sys/fileport.h>	/* Minkar: Darwin 25 has fileport_t only there */
+#include <sys/fileport.h>
 #include <sys/time.h>
 #include <bootstrap_priv.h>
 #include <errno.h>
@@ -48,6 +47,7 @@
 #include <os/lock_private.h>
 #include <os/reason_private.h>
 #include <os/variant_private.h>
+#include <os/log_simple_private.h>
 #include <TargetConditionals.h>
 #include <AvailabilityMacros.h>
 #include <Block.h>
@@ -87,11 +87,48 @@ static uint32_t _libnotify_debug = DEBUG_ALL;
 #define SELF_PREFIX_LEN 5
 
 #define COMMON_SELF_PORT_KEY "self.com.apple.system.notify.common"
+#define LOOPBACK_MODE_ENTITLEMENT "com.apple.developer.web-browser-engine.restrict.notifyd"
+#define INTROSPECTION_ENTITLEMENT "com.apple.private.darwin-notification.introspect"
+#define INTROSPECTION_NAME_PREFIX_CHAR '*'
 
 #define MULTIPLE_REGISTRATION_WARNING_TRIGGER 500
 
 #define NID_UNSET 0xffffffffffffffffL
 #define NID_CALLED_ONCE 0xfffffffffffffffeL
+
+// If connection to notifyd tries, we retry a total of
+// NOTIFY_SERVER_RETRY_NUMBER times, waiting in between each attempt for
+// NOTIFY_SERVER_RETRY_WAIT_US microseconds.
+#define NOTIFY_SERVER_RETRY_WAIT_US 100000
+#define NOTIFY_SERVER_RETRY_NUMBER 50
+
+#define notification_name_is_self(name) \
+	(!strncmp(name, SELF_PREFIX, SELF_PREFIX_LEN) || notification_loopback_mode_enabled())
+#define assert_loopback_disabled() \
+if(os_unlikely(notification_loopback_mode_enabled())) \
+{ \
+	NOTIFY_CLIENT_CRASH(0, "loopback mode enabled but process wants to IPC to notifyd"); \
+}
+
+#define notification_introspection_expect_exempt(name) \
+if(os_unlikely(!_notification_introspection_is_exempt(name))) {\
+	simulate_crash("LIBNOTIFY INTROSPECT: registering for non-exempt notification %s", name);\
+}
+
+#define LIBNOTIFY_LOGGING_ENVVAR "DarwinNotificationLogging"
+#define __notify_log(fmt, lvl, ...) \
+os_log_simple_with_subsystem(OS_LOG_SIMPLE_TYPE_ ## lvl, "com.apple.libnotify", fmt, ##__VA_ARGS__)
+
+#define _notify_log_debug(fmt, ...) __notify_log(fmt, DEBUG, ##__VA_ARGS__)
+#define _notify_log(fmt, ...) __notify_log(fmt, DEFAULT, ##__VA_ARGS__)
+
+#define NOTIFY_LOG(name, fmt, ...) \
+{ \
+if (_notify_log_enabled(name)) { \
+	_notify_log("[%s] " fmt, name, ##__VA_ARGS__); \
+} \
+}
+
 
 /*
  * Details about registrations, tokens, dispatch (NOTIFY_OPT_DISPATCH), IPC versions, and etc.
@@ -188,7 +225,7 @@ typedef struct __registration_node_s
 
 	/* client-facing parts of a notification */
 	int fd;
-	int signal;
+	int signal_or_xtra_mp;
 	mach_port_t mp;
 	dispatch_queue_t queue;
 	notify_handler_t block;
@@ -217,6 +254,11 @@ static void registration_node_release(registration_node_t *r);
 static void registration_node_release_locked(notify_globals_t globals, registration_node_t *r);
 static void notify_release_file_descriptor_locked(notify_globals_t globals, int fd);
 static void notify_release_mach_port_locked(notify_globals_t globals, mach_port_t mp, uint32_t flags);
+static uint32_t notify_register_coalesced_registration(const char *name, int flags, int *out_token, notify_globals_t globals, mach_port_t extra_mp);
+static bool notification_loopback_mode_enabled(void);
+static bool _notification_introspection_is_exempt(const char *);
+static bool _notify_log_enabled(const char *);
+static registration_node_t * registration_node_find(uint32_t token);
 
 // TSAN doesn't know about os_unfair_lock_with_options
 #if defined(__has_feature)
@@ -246,24 +288,47 @@ os_unfair_lock_unlock(x);
 inline static int32_t
 atomic_refcount_release(atomic_uint_fast32_t *val)
 {
-	int32_t result = atomic_fetch_sub_explicit(val, 1, memory_order_release);
+	int32_t result = os_atomic_dec(val, release);
 	// Crash right away if we underrun our refcounts
 	// as this indicates a bug in our logic
-	assert(result > 0);
-	// result == 1 means that this was the last reference so any changes
+	assert(result >= 0);
+	// result == 0 means that this was the last reference so any changes
 	// made to the refcounted object need to be visible to all threads
 	// at this point. c.f. "Release-Acquire ordering" at
     // http://en.cppreference.com/w/cpp/atomic/memory_order
-	if (result == 1) atomic_thread_fence(memory_order_acquire);
-	return result - 1;
+	if (result == 0) os_atomic_thread_fence(acquire);
+	return result;
 }
 
 // returns the result after the increment
 inline static int32_t
 atomic_increment32(atomic_uint_fast32_t *val)
 {
-	int32_t result = atomic_fetch_add_explicit(val, 1, memory_order_relaxed);
-	return result + 1;
+	return os_atomic_inc(val, relaxed);
+}
+
+/*
+ * Check if notification registration limit would be exceeded.
+ * Only call this for registrations that result in IPC to notifyd.
+ * Uses a smaller threshold to account for concurrent registrations.
+ */
+static inline void
+check_ipc_registration_limit(notify_globals_t globals, const char *name)
+{
+	uint32_t count = os_atomic_load(&globals->ipc_registration_count, acquire);
+	if (os_unlikely(count >= (NOTIFY_MAX_REGISTRATIONS_PER_CLIENT - 100))) {
+		char reason_string[256];
+		snprintf(reason_string, sizeof(reason_string),
+				 "BUG IN CLIENT OF LIBNOTIFY: exceeded registration limit. "
+				 "Last registration was for name %s", name);
+		os_crash(reason_string);
+	}
+}
+
+static inline uint32_t
+allocate_token_id(notify_globals_t globals)
+{
+	return atomic_increment32(&globals->token_id);
 }
 
 inline static void
@@ -276,6 +341,12 @@ inline static void
 registration_node_retain(registration_node_t *reg)
 {
 	atomic_increment32(&reg->refcount);
+}
+
+inline static uint32_t
+client_opts(notify_globals_t globals)
+{
+	return os_atomic_load(&globals->client_opts, relaxed);
 }
 
 __printflike(2, 3)
@@ -303,41 +374,14 @@ _notify_client_log(int level, const char *fmt, ...)
 
 #if !TARGET_OS_SIMULATOR && !TARGET_OS_OSX
 
-static const uint32_t LAUNCHD_PID = 1;
-
-// do this so we don't have to link against libtrace
-__printflike(1, 2)
-static void
-simulate_crash(char *fmt, ...)
-{
-	char *desc = NULL;
-	va_list ap;
-	int len;
-
-	if (getpid() == LAUNCHD_PID) {
-		return;
-	}
-
-	va_start(ap, fmt);
-	len = vasprintf(&desc, fmt, ap);
-	va_end(ap);
-
-	if (desc == NULL) {
-		return;
-	}
-
-	os_fault_with_payload(OS_REASON_LIBSYSTEM, OS_REASON_LIBSYSTEM_CODE_FAULT,
-			desc, len + 1, desc, 0);
-	free(desc);
-}
-
 #define REPORT_BAD_BEHAVIOR(...)							\
 	if(os_variant_has_internal_diagnostics("libnotify.simulate_crash"))		\
 	{										\
-		simulate_crash(__VA_ARGS__);						\
+		_simulate_crash(__VA_ARGS__);						\
 	} else {									\
 		_notify_client_log(ASL_LEVEL_ERR, __VA_ARGS__);				\
-	}
+	}										\
+	(void)0 // This allows ; after the macro and the compiler will optimize it out
 
 #else /* !TARGET_OS_SIMULATOR && !TARGET_OS_OSX */
 
@@ -366,6 +410,17 @@ _notify_strdup_if_mutable(const char *str, bool *needs_free)
 
 #define INITIAL_TOKEN_ID 1
 
+#define NUM_LOGGED_WRONG_CANARY 3
+
+#if 64 < CANARY_COUNT
+#error CANARY_COUNT too large to be represented in bitvector in _check_canary()
+#endif
+#if CANARY_COUNT < NUM_LOGGED_WRONG_CANARY
+#error NUM_LOGGED_WRONG_CANARY too large; set equal to or lower than CANARY_COUNT
+#endif
+
+static const uint64_t canary_const = 0xAAAAaaaaAAAAaaaaULL;
+
 /*
  * Initialization of global variables. Called once per process.
  */
@@ -374,8 +429,12 @@ _notify_init_globals(void * /* notify_globals_t */ _globals)
 {
 	notify_globals_t globals = _globals;
 
+	for (uint64_t idx = 0; idx < CANARY_COUNT; idx += 1) {
+		globals->canary[idx] = canary_const;
+	}
 	globals->notify_lock = OS_UNFAIR_LOCK_INIT;
-	globals->token_id = INITIAL_TOKEN_ID;
+	os_atomic_store(&globals->token_id, INITIAL_TOKEN_ID, relaxed);
+	os_atomic_store(&globals->ipc_registration_count, 0, relaxed);
 	globals->notify_common_token = -1;
 	globals->check_lock = OS_UNFAIR_LOCK_INIT;
 	_nc_table_init(&globals->name_node_table, offsetof(name_node_t, name));
@@ -384,13 +443,96 @@ _notify_init_globals(void * /* notify_globals_t */ _globals)
 	_notify_lib_notify_state_init(&globals->self_state, NOTIFY_STATE_USE_LOCKS);
 }
 
+static inline void
+_check_canary(notify_globals_t globals) {
+	uint64_t ne_bits = 0;
+	size_t cnt = 0;
+	uint64_t wrong[NUM_LOGGED_WRONG_CANARY];
+	for (size_t idx = 0; idx < CANARY_COUNT; idx += 1) {
+		uint64_t canary = globals->canary[idx];
+		if (os_unlikely(canary_const != canary)) {
+			ne_bits |= (1ULL << idx);
+			if (cnt == 0) {
+				memset(wrong, 0, sizeof(wrong));
+			}
+			if (cnt < NUM_LOGGED_WRONG_CANARY) {
+				wrong[cnt] = canary;
+				cnt += 1;
+			}
+		}
+	}
+	if (ne_bits != 0) {
+		REPORT_BAD_BEHAVIOR("BUG IN LIBNOTIFY CLIENT: internal data structure corrupted [0x%04llx, 0x%llx, 0x%llx, 0x%llx]]", ne_bits, wrong[0], wrong[1], wrong[2]);
+		// Reset canary to (1) avoid further reports of this corruption, and (2) detect the next corruption.
+		for (uint64_t idx = 0; idx < CANARY_COUNT; idx += 1) {
+			globals->canary[idx] = canary_const;
+		}
+	}
+}
+
 __attribute__((__pure__))
 static inline notify_globals_t
 _notify_globals(void)
 {
-	return (notify_globals_t)os_alloc_once(OS_ALLOC_ONCE_KEY_LIBSYSTEM_NOTIFY,
+	notify_globals_t globals = (notify_globals_t)os_alloc_once(OS_ALLOC_ONCE_KEY_LIBSYSTEM_NOTIFY,
 			sizeof(struct notify_globals_s), &_notify_init_globals);
+
+	static uintptr_t _globals_lookup_counter = 0;
+	_globals_lookup_counter += 1;
+	if ((_globals_lookup_counter & 0x3) == 0) {
+		_check_canary(globals);
+	}
+	return globals;
 }
+
+#pragma mark -
+#pragma mark Old IPC base support
+
+// XXX HACK - these subsets of the header don't namespace according to the userprefix
+#define __Request__notify_old_ipc_subsystem__defined
+#define __Reply__notify_old_ipc_subsystem__defined
+#include "notify_old_ipc.h"
+
+
+#ifndef _ipc_base_call
+#define _ipc_base_call(routine, ...) \
+	_new_ipc_base##routine(__VA_ARGS__)
+#endif
+
+// Note: there's no need to add new routines here, as notifyd versions using the
+// old base won't support them anyway.
+
+#define _notify_server_check(...) _ipc_base_call(_notify_server_check, ##__VA_ARGS__)
+#define _notify_server_get_state(...) _ipc_base_call(_notify_server_get_state, ##__VA_ARGS__)
+#define _notify_server_suspend(...) _ipc_base_call(_notify_server_suspend, ##__VA_ARGS__)
+#define _notify_server_resume(...) _ipc_base_call(_notify_server_resume, ##__VA_ARGS__)
+#define _notify_server_suspend_pid(...) _ipc_base_call(_notify_server_suspend_pid, ##__VA_ARGS__)
+#define _notify_server_resume_pid(...) _ipc_base_call(_notify_server_resume_pid, ##__VA_ARGS__)
+#define _notify_server_post_2(...) _ipc_base_call(_notify_server_post_2, ##__VA_ARGS__)
+#define _notify_server_post_3(...) _ipc_base_call(_notify_server_post_3, ##__VA_ARGS__)
+#define _notify_server_post_4(...) _ipc_base_call(_notify_server_post_4, ##__VA_ARGS__)
+#define _notify_server_register_plain_2(...) _ipc_base_call(_notify_server_register_plain_2, ##__VA_ARGS__)
+#define _notify_server_register_check_2(...) _ipc_base_call(_notify_server_register_check_2, ##__VA_ARGS__)
+#define _notify_server_register_signal_2(...) _ipc_base_call(_notify_server_register_signal_2, ##__VA_ARGS__)
+#define _notify_server_register_file_descriptor_2(...) _ipc_base_call(_notify_server_register_file_descriptor_2, ##__VA_ARGS__)
+#define _notify_server_register_mach_port_2(...) _ipc_base_call(_notify_server_register_mach_port_2, ##__VA_ARGS__)
+#define _notify_server_cancel_2(...) _ipc_base_call(_notify_server_cancel_2, ##__VA_ARGS__)
+#define _notify_server_get_state_2(...) _ipc_base_call(_notify_server_get_state_2, ##__VA_ARGS__)
+#define _notify_server_get_state_3(...) _ipc_base_call(_notify_server_get_state_3, ##__VA_ARGS__)
+#define _notify_server_set_state_2(...) _ipc_base_call(_notify_server_set_state_2, ##__VA_ARGS__)
+#define _notify_server_set_state_3(...) _ipc_base_call(_notify_server_set_state_3, ##__VA_ARGS__)
+#define _notify_server_monitor_file_2(...) _ipc_base_call(_notify_server_monitor_file_2, ##__VA_ARGS__)
+#define _notify_server_regenerate(...) _ipc_base_call(_notify_server_regenerate, ##__VA_ARGS__)
+#define _notify_server_checkin(...) _ipc_base_call(_notify_server_checkin, ##__VA_ARGS__)
+#define _notify_server_dump(...) _ipc_base_call(_notify_server_dump, ##__VA_ARGS__)
+#define _notify_generate_common_port(...) _ipc_base_call(_notify_generate_common_port, ##__VA_ARGS__)
+#define _notify_server_register_common_port(...) _ipc_base_call(_notify_server_register_common_port, ##__VA_ARGS__)
+#define _notify_server_register_mach_port_3(...) _ipc_base_call(_notify_server_register_mach_port_3, ##__VA_ARGS__)
+#define _filtered_notify_server_checkin(...) _ipc_base_call(_filtered_notify_server_checkin, ##__VA_ARGS__)
+#define _filtered_notify_server_post(...) _ipc_base_call(_filtered_notify_server_post, ##__VA_ARGS__)
+#define _filtered_notify_server_regenerate(...) _ipc_base_call(_filtered_notify_server_regenerate, ##__VA_ARGS__)
+#define _filtered_notify_server_set_state_2(...) _ipc_base_call(_filtered_notify_server_set_state_2, ##__VA_ARGS__)
+#define _filtered_notify_server_set_state_3(...) _ipc_base_call(_filtered_notify_server_set_state_3, ##__VA_ARGS__)
 
 #pragma mark -
 #pragma mark name_node_t
@@ -441,7 +583,7 @@ name_node_for_name_locked(notify_globals_t globals, const char *name, uint64_t n
 			goto done;
 		}
 
-		n->refcount = 1;
+		os_atomic_store(&n->refcount, 1, relaxed);
 		n->name_id = nid;
 		TAILQ_INIT(&n->coalesced);
 		n->coalesce_base_token = NOTIFY_TOKEN_INVALID;
@@ -485,7 +627,7 @@ name_node_delete_locked(notify_globals_t globals, name_node_t *n)
 	if (_libnotify_debug & DEBUG_NODES) _notify_client_log(ASL_LEVEL_NOTICE, "name_node_release name %s refcount %d %p FREE", n->name, n->refcount, n);
 #endif
 
-	_nc_table_delete(&globals->name_node_table, n->name);
+	_nc_table_delete(&globals->name_node_table, n->name, &n->name);
 	if (n->needs_free) {
 		free(n->name);
 	}
@@ -614,7 +756,7 @@ notify_is_valid_token(int val)
 	mutex_lock("global", &globals->notify_lock, __func__, __LINE__);
 	registration_node_t *r = _nc_table_find_n(&globals->registration_table, val);
 	if (r == NULL) valid = false;
-	else if (r->flags & NOTIFY_TYPE_COALESCE_BASE) valid = false;
+	else if (r->flags & NOTIFY_FLAG_COALESCE_BASE) valid = false;
 	mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
 
 #ifdef DEBUG
@@ -631,11 +773,13 @@ registration_node_free_locked(notify_globals_t globals, registration_node_t *r)
 
 	name_node_t *n = r->name_node;
 
-	if (r->flags & NOTIFY_TYPE_COALESCED)
+	NOTIFY_LOG(n->name, "canceling notification: token=%d flags=0x%x", r->token, r->flags);
+
+	if (r->flags & NOTIFY_FLAG_COALESCED)
 	{
 		name_node_remove_coalesced_registration_locked(globals, n, r);
 	}
-	else if (r->flags & NOTIFY_TYPE_COALESCE_BASE)
+	else if (r->flags & NOTIFY_FLAG_COALESCE_BASE)
 	{
 		mutex_lock(n->name, &n->lock, __func__, __LINE__);
 		n->coalesce_base_token = NOTIFY_TOKEN_INVALID;
@@ -652,6 +796,9 @@ registration_node_free_locked(notify_globals_t globals, registration_node_t *r)
 
 	notify_release_file_descriptor_locked(globals, r->fd);
 	notify_release_mach_port_locked(globals, r->mp, r->flags);
+	if(((r->flags & NOTIFY_TYPE_MASK) == NOTIFY_TYPE_COMMON_PORT) && (r->signal_or_xtra_mp != MACH_PORT_NULL)) {
+		notify_release_mach_port_locked(globals, (mach_port_t)r->signal_or_xtra_mp, r->flags | NOTIFY_FLAG_RELEASE_SEND);
+	}
 	free(r->path);
 
 	if (r->block != NULL) dispatch_async_f(r->queue, r->block, (dispatch_function_t)_Block_release);
@@ -677,7 +824,12 @@ registration_node_delete_locked(notify_globals_t globals, registration_node_t *r
 	if (_libnotify_debug & DEBUG_NODES) _notify_client_log(ASL_LEVEL_NOTICE, "%s token %u refcount %d flags 0x%08x %p FREE", __func__, r->token, r->refcount, r->flags, r);
 #endif
 
-	_nc_table_delete_n(&globals->registration_table, r->token);
+	/* Only decrement for IPC registrations (not self or coalesced non-base) */
+	if (!(r->flags & NOTIFY_FLAG_SELF) && !(r->flags & NOTIFY_FLAG_COALESCED)) {
+		os_atomic_dec(&globals->ipc_registration_count, release);
+	}
+
+	_nc_table_delete_n(&globals->registration_table, r->token, &r->token);
 
 	uint32_t reg_token = r->token;
 	uint32_t reg_flags = r->flags;
@@ -696,10 +848,12 @@ registration_node_delete_locked(notify_globals_t globals, registration_node_t *r
 		return;
 	}
 
-	if (reg_flags & NOTIFY_TYPE_COALESCE_BASE)
+	assert_loopback_disabled();
+
+	if (reg_flags & NOTIFY_FLAG_COALESCE_BASE)
 	{
 #ifdef DEBUG
-		if (_libnotify_debug & DEBUG_CANCEL) _notify_client_log(ASL_LEVEL_NOTICE, "notify_cancel token %d NOTIFY_TYPE_COALESCE_BASE", reg_token);
+		if (_libnotify_debug & DEBUG_CANCEL) _notify_client_log(ASL_LEVEL_NOTICE, "notify_cancel token %d NOTIFY_FLAG_COALESCE_BASE", reg_token);
 #endif
 #ifdef DEBUG
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
@@ -707,7 +861,7 @@ registration_node_delete_locked(notify_globals_t globals, registration_node_t *r
 		return;
 	}
 	kern_return_t kstatus = KERN_SUCCESS;
-	if ((reg_flags & NOTIFY_TYPE_COALESCED) == 0)
+	if ((reg_flags & NOTIFY_FLAG_COALESCED) == 0)
 	{
 		// hold lock across async server call
 		kstatus = _notify_server_cancel_2(globals->notify_server_port, reg_token);
@@ -777,7 +931,10 @@ shm_attach(uint32_t size)
 	shmfd = shm_open(SHM_ID, O_RDONLY, 0);
 	if (shmfd == -1)
 	{
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed on line %d with errno %d", __func__, __LINE__, errno);
+		// Do not simulated crash on sandbox violation.
+		if (errno != EPERM) {
+		    REPORT_BAD_BEHAVIOR("Libnotify: %s failed on line %d with errno %d", __func__, __LINE__, errno);
+		}
 		return false;
 	}
 
@@ -808,6 +965,78 @@ shm_detach(void)
 }
 #endif
 
+static void
+_notify_lib_set_common_port(notify_globals_t globals, mach_port_t mp)
+{
+	globals->notify_common_port = mp;
+
+	globals->notify_dispatch_source = dispatch_source_create(DISPATCH_SOURCE_TYPE_MACH_RECV, mp, 0, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0));
+	dispatch_set_context(globals->notify_dispatch_source, globals);
+	dispatch_source_set_event_handler_f(globals->notify_dispatch_source, _notify_dispatch_handle);
+	dispatch_source_set_cancel_handler(globals->notify_dispatch_source, ^{
+		mach_port_destruct(mach_task_self(), mp, 0, 0);
+	});
+
+	dispatch_resume(globals->notify_dispatch_source);
+}
+
+static bool
+_notify_log_enabled(const char *name) {
+	notify_globals_t globals = _notify_globals();
+
+	if (!globals->logging) {
+		return false;
+	}
+
+	if (globals->logging->global) {
+		return true;
+	}
+
+	return os_set_find(&globals->logging->notifications, name) != NULL;
+}
+
+static struct _notify_logging_s _notify_logging_global =
+{
+	.global = true,
+	.notifications = {NULL}
+};
+
+static struct _notify_logging_s *
+_notify_lib_init_logging(void) {
+	if (!os_variant_has_internal_diagnostics("com.apple.libnotify")) {
+		return NULL;
+	}
+
+	const char *logging = getenv(LIBNOTIFY_LOGGING_ENVVAR);
+	if (logging == NULL) {
+		return NULL;
+	}
+
+	if (strcmp(logging, "1") == 0) {
+		_notify_log("enabled logging for all notifications");
+		return &_notify_logging_global;
+	} else {
+		struct _notify_logging_s *result = calloc(1, sizeof(struct _notify_logging_s));
+		result->global = false;
+		os_set_init(&result->notifications, NULL);
+
+		char *notification_str = strdup(logging);
+		for (char *lasts, *n = strtok_r(notification_str, ",", &lasts);
+		     n != NULL; n = strtok_r(NULL, ",", &lasts)) {
+			struct _str_container_s {
+				const char *str;
+			};
+			struct _str_container_s *strcntr = calloc(1, sizeof(struct _str_container_s));
+			strcntr->str = strdup(n);
+			os_set_insert(&result->notifications, (void *)&strcntr->str);
+			_notify_log("enabled logging for %s", n);
+		}
+		free(notification_str);
+
+		return result;
+	}
+}
+
 /*
  * _notify_lib_init is called for each new registration (event = EVENT_INIT).
  * It is also called to re-initialize when the library has detected that
@@ -817,15 +1046,45 @@ static uint32_t
 _notify_lib_init_locked(notify_globals_t globals, uint32_t event)
 {
 	__block kern_return_t kstatus;
-	int status;
+	uint32_t status;
 
 	/* notifyd sets NOTIFY_OPT_DISABLE to avoid re-entrancy issues */
-	if (globals->client_opts & NOTIFY_OPT_DISABLE) return NOTIFY_STATUS_OPT_DISABLE;
+	if (client_opts(globals) & NOTIFY_OPT_DISABLE) return NOTIFY_STATUS_OPT_DISABLE;
 
 	/* We need to hold the global lock here otherwise "first" is racy */
 	/* But then we don't need dispatch_once -- clean this up in 39829810 */
 	os_unfair_lock_assert_owner(&globals->notify_lock);
-	
+
+	globals->logging = _notify_lib_init_logging();
+
+	/*
+	 * _dispatch_is_multithreaded() tells us if it is safe to use dispatch queues for
+	 * a shared port for all registrations (NOTIFY_OPT_DISPATCH), and to watch for notifyd
+	 * exiting / restarting (NOTIFY_OPT_REGEN).
+	 */
+	if (_dispatch_is_multithreaded()) {
+		os_atomic_or(&globals->client_opts, NOTIFY_OPT_DISPATCH | NOTIFY_OPT_REGEN, relaxed);
+	}
+
+	/*
+	 * In loopback mode, the client never talks to notifyd. So we skip bootstrap lookups
+	 * and monitoring notifyd.
+	 */
+	if (notification_loopback_mode_enabled() && (client_opts(globals) & NOTIFY_OPT_DISPATCH)) {
+		if (MACH_PORT_VALID(globals->notify_common_port)) {
+			return NOTIFY_STATUS_OK;
+		}
+
+		mach_port_t mp = MACH_PORT_NULL;
+		kstatus = mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &mp);
+		if (kstatus == KERN_SUCCESS) {
+			_notify_lib_set_common_port(globals, mp);
+			return NOTIFY_STATUS_OK;
+		} else {
+			return NOTIFY_STATUS_FAILED;
+		}
+	}
+
 	/* Look up the notifyd server port just once. */
 	kstatus = KERN_SUCCESS;
 	dispatch_once(&globals->notify_server_port_once, ^{
@@ -838,29 +1097,39 @@ _notify_lib_init_locked(notify_globals_t globals, uint32_t event)
 	}
 
 	/*
-	 * _dispatch_is_multithreaded() tells us if it is safe to use dispatch queues for
-	 * a shared port for all registrations (NOTIFY_OPT_DISPATCH), and to watch for notifyd
-	 * exiting / restarting (NOTIFY_OPT_REGEN).
-	 */
-	if (_dispatch_is_multithreaded()) {
-		globals->client_opts |= (NOTIFY_OPT_DISPATCH | NOTIFY_OPT_REGEN);
-	}
-
-	/*
 	 * Look up the server's PID and supported IPC version on the first call,
 	 * and on a regeneration event (when the server has restarted).
 	 */
 	pid_t last_pid = globals->notify_server_pid;
 	if ((last_pid == 0) || (event == EVENT_REGEN))
 	{
-		uint32_t version, new_pid;
+		uint32_t version;
+		pid_t new_pid;
 
 		globals->notify_server_pid = 0;
 
-		kstatus = _notify_server_checkin(globals->notify_server_port, &version, &new_pid, &status);
+		kstatus = _new_ipc_base_notify_server_checkin(globals->notify_server_port, &version, (uint32_t *)&new_pid, (int *)&status);
+
+
 		if (kstatus != KERN_SUCCESS)
 		{
+
+			kstatus = _filtered_notify_server_checkin(globals->notify_server_port, &version, (uint32_t *)&new_pid, (int *)&status);
+			if (kstatus == KERN_SUCCESS)
+			{
+				// If only the filtered checkin works - we know this client
+				// is filtered, which is only supported for dispatch-enabled clients.
+				os_atomic_or(&globals->client_opts, NOTIFY_OPT_DISPATCH | NOTIFY_OPT_REGEN | NOTIFY_OPT_FILTERED, relaxed);
+			}
+		}
+
+		if (kstatus != KERN_SUCCESS)
+		{
+		    if (kstatus == MACH_SEND_INVALID_DEST) {
+			status = NOTIFY_STATUS_SERVER_NOT_FOUND;
+		    } else {
 			status = NOTIFY_STATUS_SERVER_CHECKIN_FAILED;
+		    }
 		}
 		if (status != NOTIFY_STATUS_OK)
 		{
@@ -886,6 +1155,15 @@ _notify_lib_init_locked(notify_globals_t globals, uint32_t event)
 			dispatch_release(globals->server_proc_source);
 			globals->server_proc_source = NULL;
 		}
+
+		if (MACH_PORT_VALID(globals->notify_common_port)) {
+			if (globals->notify_dispatch_source) {
+				dispatch_source_cancel(globals->notify_dispatch_source);
+				dispatch_release(globals->notify_dispatch_source);
+				globals->notify_dispatch_source = NULL;
+			}
+			globals->notify_common_port = MACH_PORT_NULL;
+		}
 	}
 
 
@@ -893,7 +1171,7 @@ _notify_lib_init_locked(notify_globals_t globals, uint32_t event)
 	 * Create a source (DISPATCH_SOURCE_TYPE_PROC) to invoke _notify_lib_regenerate if notifyd restarts.
 	 * Available in IPC version 2.
 	 */
-	if ((globals->server_proc_source == NULL) && (globals->client_opts & NOTIFY_OPT_REGEN) && (globals->notify_server_pid != 0))
+	if ((globals->server_proc_source == NULL) && (client_opts(globals) & NOTIFY_OPT_REGEN) && (globals->notify_server_pid != 0))
 	{
 		globals->server_proc_source = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, (uintptr_t)globals->notify_server_pid, DISPATCH_PROC_EXIT, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0));
 		dispatch_source_set_event_handler_f(globals->server_proc_source, _notify_lib_server_restart_handler);
@@ -903,27 +1181,27 @@ _notify_lib_init_locked(notify_globals_t globals, uint32_t event)
 	/*
 	 * Create the shared multiplex port if NOTIFY_OPT_DISPATCH is set.
 	 */
-	if (((globals->client_opts & NOTIFY_OPT_DISPATCH) && (globals->notify_common_port == MACH_PORT_NULL)) ||
-	    ((globals->client_opts & NOTIFY_OPT_DISPATCH) && (globals->notify_common_port == MACH_PORT_DEAD)))
+	if ((client_opts(globals) & NOTIFY_OPT_DISPATCH) &&
+	    ((globals->notify_common_port == MACH_PORT_NULL) || (globals->notify_common_port == MACH_PORT_DEAD)))
 	{
-		mach_port_options_t opts = {
-			.flags = MPO_CONTEXT_AS_GUARD | MPO_STRICT | MPO_QLIMIT,
-			.mpl.mpl_qlimit = 16,
-		};
-		mach_port_context_t guard = (uintptr_t)globals;
-		kern_return_t kr;
 		mach_port_t mp;
 
-		kr = mach_port_construct(mach_task_self(), &opts, guard, &mp);
-		if (kr != KERN_SUCCESS) {
-			NOTIFY_CLIENT_CRASH(kr, "mach_port_construct() failed: possible port leak");
+		// kstatus is the status of the mig call and status is the status of the server-side routine
+		kstatus = _notify_generate_common_port(globals->notify_server_port, &status, &mp);
+		if (kstatus != KERN_SUCCESS)
+		{
+		    if (kstatus == MACH_SEND_INVALID_DEST) {
+			status = NOTIFY_STATUS_SERVER_NOT_FOUND;
+		    } else {
+			status = NOTIFY_STATUS_SERVER_CHECKIN_FAILED;
+		    }
 		}
-		globals->notify_common_port = mp;
+		if (status != NOTIFY_STATUS_OK)
+		{
+			return status;
+		}
 
-		globals->notify_dispatch_source = dispatch_source_create(DISPATCH_SOURCE_TYPE_MACH_RECV, mp, 0, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0));
-		dispatch_set_context(globals->notify_dispatch_source, globals);
-		dispatch_source_set_event_handler_f(globals->notify_dispatch_source, _notify_dispatch_handle);
-		dispatch_resume(globals->notify_dispatch_source);
+		_notify_lib_set_common_port(globals, mp);
 	}
 
 	return NOTIFY_STATUS_OK;
@@ -954,8 +1232,11 @@ _notify_fork_child(void)
 	 * Also disable notify in the forked child of a multi-threaded parent that
 	 * used dispatch, since notify will use dispatch, and that will blow up.
 	 */
-	if (globals->notify_server_port != MACH_PORT_NULL) globals->client_opts = NOTIFY_OPT_DISABLE;
-	if (_dispatch_is_fork_of_multithreaded_parent()) globals->client_opts = NOTIFY_OPT_DISABLE;
+	if (globals->notify_server_port != MACH_PORT_NULL ||
+		_dispatch_is_fork_of_multithreaded_parent())
+	{
+		os_atomic_store(&globals->client_opts, NOTIFY_OPT_DISABLE, relaxed);
+	}
 
 	_notify_lib_notify_state_init(&globals->self_state, NOTIFY_STATE_USE_LOCKS);
 	globals->notify_server_port = MACH_PORT_NULL;
@@ -1007,7 +1288,7 @@ client_registration_create_base( __attribute__((nonnull)) const char * name, uin
 		goto client_registration_create_fail;
 	}
 
-	reg_node->refcount = 1;
+	os_atomic_store(&reg_node->refcount, 1, relaxed);
 	reg_node->token = token;
 	_nc_table_insert_n(&globals->registration_table, &reg_node->token);
 
@@ -1025,15 +1306,23 @@ client_registration_create_base( __attribute__((nonnull)) const char * name, uin
 #endif
 
 	/* no need to regenerate a coalesced registration */
-	if (flags & NOTIFY_TYPE_COALESCED) flags &= ~NOTIFY_FLAG_REGEN;
+	if (flags & NOTIFY_FLAG_COALESCED) flags &= ~NOTIFY_FLAG_REGEN;
 
 	reg_node->flags = flags;
 	reg_node->slot = slot;
 	reg_node->val = 0;
 	reg_node->fd = fd;
 	reg_node->mp = mp;
-	reg_node->signal = sig;
+	reg_node->signal_or_xtra_mp = sig;
 	reg_node->client_id = cid;
+
+	/*
+	 * Increment IPC registration count for registrations that result in IPC to notifyd.
+	 * This matches the decrement in registration_node_delete_locked().
+	 */
+	if (!(flags & NOTIFY_FLAG_SELF) && !(flags & NOTIFY_FLAG_COALESCED)) {
+		os_atomic_inc(&globals->ipc_registration_count, release);
+	}
 
 	/*
 	 * Registration nodes retain their name node, so in theory we should
@@ -1047,21 +1336,30 @@ client_registration_create_base( __attribute__((nonnull)) const char * name, uin
 	 * If dispatch is available, add this registration to the name node's dispatch list.
 	 * Doesn't apply to polled types (memory and plain).
 	 */
-	if ((globals->client_opts & NOTIFY_OPT_DISPATCH) && (flags & NOTIFY_TYPE_DELIVERED) && (flags & NOTIFY_TYPE_COALESCED))
+	if ((client_opts(globals) & NOTIFY_OPT_DISPATCH) && (flags & NOTIFY_FLAG_COALESCED))
 	{
+		bool delivered = notify_is_type(flags, NOTIFY_TYPE_PORT) ||
+				notify_is_type(flags, NOTIFY_TYPE_FILE) ||
+				notify_is_type(flags, NOTIFY_TYPE_SIGNAL) ||
+				notify_is_type(flags, NOTIFY_TYPE_XPC_EVENT) ||
+				notify_is_type(flags, NOTIFY_TYPE_COMMON_PORT);
+		if (delivered) {
 #ifdef DEBUG
-		if (_libnotify_debug & DEBUG_REGISTRATION) _notify_client_log(ASL_LEVEL_NOTICE, "Add coalesced registration %p to name %s name node %p base %p", reg_node, name, name_node, name_node->coalesce_base);
+			if (_libnotify_debug & DEBUG_REGISTRATION) _notify_client_log(ASL_LEVEL_NOTICE, "Add coalesced registration %p to name %s name node %p base %p", reg_node, name, name_node, name_node->coalesce_base);
 #endif
-		name_node_add_coalesced_registration_locked(name_node, reg_node, create_base);
+			name_node_add_coalesced_registration_locked(name_node, reg_node, create_base);
+		}
 	}
 
-	warn_count = name_node->refcount;
+	warn_count = os_atomic_load(&name_node->refcount, relaxed);
     
 	if ((!name_node->has_been_warned) && (warn_count == MULTIPLE_REGISTRATION_WARNING_TRIGGER))
 	{
 		name_node->has_been_warned = true;
 		REPORT_BAD_BEHAVIOR("notify name \"%s\" has been registered %d times - this may be a leak", name, warn_count);
 	}
+
+	NOTIFY_LOG(name_node->name, "registered for notification: token=%d flags=0x%x", reg_node->token, reg_node->flags);
 
 	mutex_unlock(name_node->name, &name_node->lock, __func__, __LINE__);
 	mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
@@ -1078,7 +1376,8 @@ client_registration_create(const char *name, uint64_t nid, uint32_t token, uint3
 	return client_registration_create_base(name, nid, token, cid, slot, flags, sig, fd, mp, false);
 }
 
-/*
+/**
+ * Create base registrations for IPC coalesced registrations.
  * N.B. base_registration_create is called from notify_register_mach_port(), which holds the global lock
  */
 static uint32_t
@@ -1118,16 +1417,20 @@ base_registration_create_locked(notify_globals_t globals, __attribute__((nonnull
 	}
 #endif
 
-	reg_node->refcount = 1;
+	os_atomic_store(&reg_node->refcount, 1, relaxed);
 	reg_node->token = token;
 	reg_node->client_id = token;
-	reg_node->flags = flags | NOTIFY_TYPE_COALESCE_BASE;
+	reg_node->flags = flags | NOTIFY_FLAG_COALESCE_BASE;
 	reg_node->mp = mp;
 	reg_node->val = 0;
 	reg_node->slot = SLOT_NONE;
 	reg_node->fd = FD_NONE;
-	reg_node->signal = SIGNAL_NONE;
+	reg_node->signal_or_xtra_mp = SIGNAL_NONE;
 	reg_node->name_node = name_node;
+
+	os_assert_zero(reg_node->flags & NOTIFY_FLAG_SELF);
+	os_assert_zero(reg_node->flags & NOTIFY_FLAG_COALESCED);
+	os_atomic_inc(&globals->ipc_registration_count, release);
 
 	/*
 	 * Registration nodes retain their name node, so in theory we should
@@ -1139,6 +1442,8 @@ base_registration_create_locked(notify_globals_t globals, __attribute__((nonnull
 	name_node->coalesce_base_token = token;
 
 	_nc_table_insert_n(&globals->registration_table, &reg_node->token);
+
+	NOTIFY_LOG(name_node->name, "registered for notification token=%d flags=0x%x", reg_node->token, reg_node->flags);
 	return NOTIFY_STATUS_OK;
 }
 
@@ -1172,7 +1477,6 @@ _notify_lib_regenerate_registration(registration_node_t *r)
 	int status;
 	int new_slot = SLOT_NONE;
 	kern_return_t kstatus;
-	mach_port_t port;
 	uint64_t new_nid = NID_UNSET;
 	size_t pathlen;
 	char *name = r->name_node->name;
@@ -1182,19 +1486,6 @@ _notify_lib_regenerate_registration(registration_node_t *r)
 	if (r->flags & NOTIFY_FLAG_SELF) return;
 	if ((r->flags & NOTIFY_FLAG_REGEN) == 0) return;
 
-	port = MACH_PORT_NULL;
-	if (r->flags & NOTIFY_TYPE_PORT)
-	{
-		if(r->flags & NOTIFY_TYPE_COALESCED || r->flags & NOTIFY_TYPE_COALESCE_BASE)
-		{
-			port = globals->notify_common_port;
-		}
-		else
-		{
-			port = r->mp;
-		}
-	}
-
 	if(!check_name_access(name, geteuid()))
 	{
 		REPORT_BAD_BEHAVIOR("BUG IN LIBNOTIFY CLIENT: registration held for restricted name %s with process uid %d",
@@ -1203,18 +1494,33 @@ _notify_lib_regenerate_registration(registration_node_t *r)
 
 	pathlen = 0;
 	if (r->path != NULL) pathlen = strlen(r->path) + 1;
-	type = r->flags & 0x000000ff;
+	type = r->flags & NOTIFY_TYPE_MASK;
 
-	kstatus = _notify_server_regenerate(globals->notify_server_port, (caddr_t)name, r->token, type, port, r->signal,
-			r->slot, r->set_state_val, r->set_state_time, r->path, (mach_msg_type_number_t)pathlen,
-			r->path_flags, &new_slot, &new_nid, &status);
+	int remaining_retries = NOTIFY_SERVER_RETRY_NUMBER;
+	do {
+		if (os_unlikely(client_opts(globals) & NOTIFY_OPT_FILTERED)) {
+			kstatus = _filtered_notify_server_regenerate(globals->notify_server_port, (caddr_t)name, r->token, type,
+				MACH_PORT_NULL, (type == NOTIFY_TYPE_SIGNAL) ? r->signal_or_xtra_mp : 0,
+				r->slot, r->set_state_val, r->set_state_time, r->path, (mach_msg_type_number_t)pathlen,
+				r->path_flags, &new_slot, &new_nid, &status);
+		} else {
+			kstatus = _notify_server_regenerate(globals->notify_server_port, (caddr_t)name, r->token, type,
+				MACH_PORT_NULL, (type == NOTIFY_TYPE_SIGNAL) ? r->signal_or_xtra_mp : 0,
+				r->slot, r->set_state_val, r->set_state_time, r->path, (mach_msg_type_number_t)pathlen,
+				r->path_flags, &new_slot, &new_nid, &status);
+		}
+		if (kstatus == KERN_SUCCESS) {
+			break;
+		}
+		usleep(NOTIFY_SERVER_RETRY_WAIT_US);
+	} while (remaining_retries-- > 0);
 
 	assert(kstatus == KERN_SUCCESS);
 
 	if(status != NOTIFY_STATUS_OK && status != NOTIFY_STATUS_DUP_CLIENT &&
 	   status != NOTIFY_STATUS_NO_REGEN_NEEDED)
 	{
-		REPORT_BAD_BEHAVIOR("Libnotify: _notify_server_regnerate failed for name %s", name);
+		REPORT_BAD_BEHAVIOR("Libnotify: _notify_server_regnerate failed for name %s with status %d (flags: %x, token %d)", name, status, r->flags, r->token);
 	}
 
 
@@ -1231,7 +1537,7 @@ _notify_lib_regenerate_locked(notify_globals_t globals)
 {
 	uint32_t result;
 
-	if ((globals->client_opts & NOTIFY_OPT_REGEN) == 0) return NOTIFY_STATUS_OK;
+	if ((client_opts(globals) & NOTIFY_OPT_REGEN) == 0) return NOTIFY_STATUS_OK;
 
 	/* if _notify_lib_init_lockec returns an error, regeneration is unnecessary */
 	result = _notify_lib_init_locked(globals, EVENT_REGEN);
@@ -1275,10 +1581,10 @@ regenerate_check(notify_globals_t globals)
 {
 	uint32_t result = NOTIFY_STATUS_OK;
 
-	if ((globals->client_opts & NOTIFY_OPT_REGEN) == 0) return NOTIFY_STATUS_OK;
+	if ((client_opts(globals) & NOTIFY_OPT_REGEN) == 0) return NOTIFY_STATUS_OK;
 
 	mutex_lock("global", &globals->notify_lock, __func__, __LINE__);
-	if ((globals->shm_base != NULL) && (globals->shm_base[0] != globals->notify_server_pid))
+	if ((globals->shm_base != NULL) && ((pid_t)globals->shm_base[0] != globals->notify_server_pid))
 	{
 		result = _notify_lib_regenerate_locked(globals);
 	}
@@ -1291,7 +1597,8 @@ regenerate_check(notify_globals_t globals)
 static void
 notify_retain_file_descriptor(int clnt, int srv)
 {
-	int x, i;
+	uint32_t x, i;
+
 	notify_globals_t globals = _notify_globals();
 
 	if (clnt < 0) return;
@@ -1299,13 +1606,13 @@ notify_retain_file_descriptor(int clnt, int srv)
 
 	mutex_lock("global", &globals->notify_lock, __func__, __LINE__);
 
-	x = -1;
-	for (i = 0; (i < globals->fd_count) && (x < 0); i++)
+	x = SLOT_NONE;
+	for (i = 0; (i < globals->fd_count) && (x == SLOT_NONE); i++)
 	{
 		if (globals->fd_clnt[i] == clnt) x = i;
 	}
 
-	if (x >= 0)
+	if (x != SLOT_NONE)
 	{
 		globals->fd_refcount[x]++;
 		mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
@@ -1348,17 +1655,17 @@ notify_release_file_descriptor_locked(notify_globals_t globals, int fd)
 {
 	os_unfair_lock_assert_owner(&globals->notify_lock);
 
-	int x, i, j;
+	uint32_t x, i, j;
 
 	if (fd < 0) return;
 
-	x = -1;
-	for (i = 0; (i < globals->fd_count) && (x < 0); i++)
+	x = SLOT_NONE;
+	for (i = 0; (i < globals->fd_count) && (x == SLOT_NONE); i++)
 	{
 		if (globals->fd_clnt[i] == fd) x = i;
 	}
 
-	if (x < 0)
+	if (x == SLOT_NONE)
 	{
 		return;
 	}
@@ -1424,7 +1731,7 @@ notify_retain_mach_port(notify_globals_t globals, mach_port_t mp, int flags)
 
 	struct mp_entry *entries = globals->mp_list;
 
-	for (int i = 0; i < globals->mp_count; i++)
+	for (uint32_t i = 0; i < globals->mp_count; i++)
 	{
 		if (entries[i].mpl_port_name == mp) {
 			entries[i].mpl_refs++;
@@ -1433,7 +1740,7 @@ notify_retain_mach_port(notify_globals_t globals, mach_port_t mp, int flags)
 		}
 	}
 
-	int x = globals->mp_count;
+	uint32_t x = globals->mp_count;
 	globals->mp_count++;
 
 	if (x >= globals->mp_size) {
@@ -1462,14 +1769,14 @@ static void
 notify_release_mach_port_locked(notify_globals_t globals, mach_port_t mp, uint32_t flags)
 {
 	struct mp_entry *entries = globals->mp_list;
-	int x = -1;
+	uint32_t x = SLOT_NONE;
 
 	os_unfair_lock_assert_owner(&globals->notify_lock);
 
 	if (mp == MACH_PORT_NULL) return;
 	if (mp == globals->notify_common_port) return;
 
-	for (int i = 0; i < globals->mp_count; i++)
+	for (uint32_t i = 0; i < globals->mp_count; i++)
 	{
 		if (entries[i].mpl_port_name == mp) {
 			x = i;
@@ -1477,7 +1784,7 @@ notify_release_mach_port_locked(notify_globals_t globals, mach_port_t mp, uint32
 		}
 	}
 
-	if (x < 0)
+	if (x == SLOT_NONE)
 	{
 		return;
 	}
@@ -1528,14 +1835,18 @@ notify_set_options(uint32_t opts)
 	notify_globals_t globals = _notify_globals();
 
 	/* NOTIFY_OPT_DISABLE can be unset with NOTIFY_OPT_ENABLE */
-	if (globals->client_opts & NOTIFY_OPT_DISABLE)
+	if (client_opts(globals) & NOTIFY_OPT_DISABLE)
 	{
-		if ((opts & NOTIFY_OPT_ENABLE) == 0) return;
-
+		if (!(opts & NOTIFY_OPT_ENABLE))
+		{
+			globals->saved_opts |= opts;
+			return;
+		}
+		
 		/* re-enable by swapping in the saved server port and saved opts*/
 		mutex_lock("global", &globals->notify_lock, __func__, __LINE__);
 
-		globals->client_opts = globals->saved_opts;
+		os_atomic_store(&globals->client_opts, globals->saved_opts, relaxed);
 		globals->notify_server_port = globals->saved_server_port;
 
 		mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
@@ -1550,8 +1861,7 @@ notify_set_options(uint32_t opts)
 	{
 		mutex_lock("global", &globals->notify_lock, __func__, __LINE__);
 
-		globals->saved_opts = globals->client_opts;
-		globals->client_opts = NOTIFY_OPT_DISABLE;
+		globals->saved_opts = os_atomic_xchg(&globals->client_opts, NOTIFY_OPT_DISABLE, relaxed);
 
 		globals->saved_server_port = globals->notify_server_port;
 		globals->notify_server_port = MACH_PORT_NULL;
@@ -1560,10 +1870,118 @@ notify_set_options(uint32_t opts)
 		return;
 	}
 
-	globals->client_opts = opts;
+	os_atomic_or(&globals->client_opts, opts, relaxed);
 
 	/* call _notify_lib_init to create ports / dispatch sources as required */
 	_notify_lib_init(globals, EVENT_INIT);
+}
+
+static bool
+check_entitlement(const char *entitlement, bool (^evaluate)(xpc_object_t))
+{
+	bool result = false;
+
+	xpc_object_t value = xpc_copy_entitlement_for_token(entitlement, NULL);
+	if (value) {
+		result = evaluate(value);
+		xpc_release(value);
+	}
+
+	return result;
+}
+
+static void
+_notification_introspection_init(notify_globals_t globals)
+{
+	__block struct _notify_introspect_exempt_s *exempt_notifications = NULL;
+	__block size_t num_exempt_notifications = 0;
+
+	bool enabled = check_entitlement(INTROSPECTION_ENTITLEMENT, ^bool (xpc_object_t entitlement){
+		if (xpc_get_type(entitlement) != XPC_TYPE_ARRAY) {
+			NOTIFY_CLIENT_CRASH(0, "entitlement " INTROSPECTION_ENTITLEMENT " must be a non-empty *array* of strings");
+			return false;
+		}
+
+		size_t num_notifications = xpc_array_get_count(entitlement);
+		if (!num_notifications) {
+			NOTIFY_CLIENT_CRASH(0, "entitlement " INTROSPECTION_ENTITLEMENT " must be a *non-empty* array of strings");
+			return false;
+		}
+
+		exempt_notifications = calloc(num_notifications, sizeof(struct _notify_introspect_exempt_s));
+		assert(exempt_notifications != NULL);
+		num_exempt_notifications = num_notifications;
+
+		return xpc_array_apply(entitlement, ^bool (size_t index, xpc_object_t value){
+			if (xpc_get_type(value) != XPC_TYPE_STRING) {
+				NOTIFY_CLIENT_CRASH(0, "entitlement " INTROSPECTION_ENTITLEMENT " must be a non-empty array of *strings*");
+				return false;
+			}
+
+
+			const char *str = xpc_string_get_string_ptr(value);
+			size_t len = xpc_string_get_length(value);
+			exempt_notifications[index].str = strdup(str);
+			exempt_notifications[index].len = len;
+
+			return true;
+		});
+	});
+
+	struct _notify_introspect_s *introspect = &globals->introspect;
+	introspect->enabled = enabled;
+	introspect->num_exempt_notifications = num_exempt_notifications;
+	introspect->exempt_notifications = exempt_notifications;
+}
+
+static bool
+_notification_introspection_is_exempt(const char *notification)
+{
+	static dispatch_once_t once;
+	notify_globals_t globals = _notify_globals();
+
+	dispatch_once(&once, ^{
+		// No locking needed within this function since all access
+		// to introspect has to go through dispatch_once
+		_notification_introspection_init(globals);
+	});
+
+	struct _notify_introspect_s *introspect = &globals->introspect;
+
+	if (!notification || !introspect->enabled) {
+		return true;
+	}
+
+	const struct _notify_introspect_exempt_s *exempt = introspect->exempt_notifications;
+
+	for (size_t i = 0; i < introspect->num_exempt_notifications; i++) {
+		if (exempt[i].str[exempt[i].len - 1] == INTROSPECTION_NAME_PREFIX_CHAR) {
+			if (strncmp(notification, exempt[i].str, exempt[i].len - 1) == 0) {
+				return true;
+			}
+		} else {
+			if (strcmp(notification, exempt[i].str) == 0) {
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+static bool
+notification_loopback_mode_enabled(void)
+{
+	static dispatch_once_t once;
+	static bool cached_result;
+
+	dispatch_once(&once, ^{
+		cached_result = check_entitlement(LOOPBACK_MODE_ENTITLEMENT, ^bool (xpc_object_t entitlement){
+			return (entitlement == XPC_BOOL_TRUE);
+		});
+	});
+
+	return cached_result;
 }
 
 /**
@@ -1574,13 +1992,15 @@ static bool
 should_claim_root_access(void)
 {
 	static dispatch_once_t once;
-	static bool has_root_entitlement;
+	static bool cached_result;
+
 	dispatch_once(&once, ^{
-		xpc_object_t entitlement = xpc_copy_entitlement_for_token(ROOT_ENTITLEMENT_KEY, NULL);
-		if (entitlement == XPC_BOOL_TRUE) has_root_entitlement = true;
-		if (entitlement) xpc_release(entitlement);
+		cached_result = check_entitlement(ROOT_ENTITLEMENT_KEY, ^bool (xpc_object_t entitlement){
+			return (entitlement == XPC_BOOL_TRUE);
+		});
 	});
-	return has_root_entitlement;
+
+	return cached_result;
 }
 
 /*
@@ -1663,7 +2083,7 @@ notify_post(const char *name)
 		return NOTIFY_STATUS_INVALID_NAME;
 	}
 
-	if (!strncmp(name, SELF_PREFIX, SELF_PREFIX_LEN))
+	if (notification_name_is_self(name))
 	{
 		_notify_lib_post(&globals->self_state, name, 0, 0);
 #ifdef DEBUG
@@ -1694,7 +2114,21 @@ notify_post(const char *name)
 	if (n != NULL)
 	{
         mutex_lock(n->name, &n->lock, __func__, __LINE__);
-		if (n->name_id == NID_UNSET)
+		if (os_unlikely(client_opts(globals) & NOTIFY_OPT_FILTERED)) {
+			kstatus = _filtered_notify_server_post(globals->notify_server_port, (caddr_t)name, should_claim_root_access());
+			if (kstatus != KERN_SUCCESS)
+			{
+				name_node_unlock_and_release(n);
+#ifdef DEBUG
+				if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+
+				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+						NOTIFY_STATUS_SERVER_POST_4_FAILED, kstatus, __LINE__);
+				return NOTIFY_STATUS_FAILED;
+			}
+		}
+		else if (n->name_id == NID_UNSET)
 		{
 			/* First post goes using the name string. */
 			kstatus = _notify_server_post_4(globals->notify_server_port, (caddr_t)name, should_claim_root_access());
@@ -1705,8 +2139,8 @@ notify_post(const char *name)
 				if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
 
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__,
-						NOTIFY_STATUS_SERVER_POST_4_FAILED, __LINE__);
+				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+						NOTIFY_STATUS_SERVER_POST_4_FAILED, kstatus, __LINE__);
 				return NOTIFY_STATUS_FAILED;
 			}
 
@@ -1714,20 +2148,29 @@ notify_post(const char *name)
 		}
 		else if (n->name_id == NID_CALLED_ONCE)
 		{
+			status = NOTIFY_STATUS_SERVER_POST_2_FAILED;
 			/* Post and fetch the name ID.  Slow, but subsequent posts will be very fast. */
 			kstatus = _notify_server_post_2(globals->notify_server_port, (caddr_t)name, &nid, (int32_t *)&status, should_claim_root_access());
-			if (kstatus != KERN_SUCCESS)
+			if (kstatus != KERN_SUCCESS || (status != NOTIFY_STATUS_OK && status != NOTIFY_STATUS_NO_NID))
 			{
-                name_node_unlock_and_release(n);
+				name_node_unlock_and_release(n);
 #ifdef DEBUG
 				if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__,
-						    NOTIFY_STATUS_SERVER_POST_2_FAILED, __LINE__);
+				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+						    status, kstatus, __LINE__);
 				return NOTIFY_STATUS_FAILED;
 			}
 
-			name_node_set_nid_locked(n, nid);
+			if (status == NOTIFY_STATUS_NO_NID) {
+				// This means that notifyd doesn't have a nid for
+				// this name. By setting this to NID_UNSET, the
+				// next post will be by name, and then the one
+				// after that will attempt to query the nid again.
+				name_node_set_nid_locked(n, NID_UNSET);
+			} else {
+				name_node_set_nid_locked(n, nid);
+			}
 		}
 		else
 		{
@@ -1735,17 +2178,17 @@ notify_post(const char *name)
 			kstatus = _notify_server_post_3(globals->notify_server_port, n->name_id, should_claim_root_access());
 			if (kstatus != KERN_SUCCESS)
 			{
-                name_node_unlock_and_release(n);
+				name_node_unlock_and_release(n);
 #ifdef DEBUG
 				if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__,
-						    NOTIFY_STATUS_SERVER_POST_3_FAILED, __LINE__);
+				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+						    NOTIFY_STATUS_SERVER_POST_3_FAILED, kstatus, __LINE__);
 				return NOTIFY_STATUS_FAILED;
 			}
 		}
 
-        name_node_unlock_and_release(n);
+		name_node_unlock_and_release(n);
 #ifdef DEBUG
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
@@ -1753,14 +2196,18 @@ notify_post(const char *name)
 	}
 
 	/* Do an async post using the name string. Fast (but not as fast as using name ID). */
-	kstatus = _notify_server_post_4(globals->notify_server_port, (caddr_t)name, should_claim_root_access());
+	if (os_unlikely(client_opts(globals) & NOTIFY_OPT_FILTERED)) {
+		kstatus = _filtered_notify_server_post(globals->notify_server_port, (caddr_t)name, should_claim_root_access());
+	} else {
+		kstatus = _notify_server_post_4(globals->notify_server_port, (caddr_t)name, should_claim_root_access());
+	}
 	if (kstatus != KERN_SUCCESS)
 	{
 #ifdef DEBUG
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__,
-				NOTIFY_STATUS_SERVER_POST_4_FAILED, __LINE__);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+				NOTIFY_STATUS_SERVER_POST_4_FAILED, kstatus, __LINE__);
 		return NOTIFY_STATUS_FAILED;
 	}
 
@@ -1782,11 +2229,17 @@ _notify_dispatch_local_notification(registration_node_t *r)
 #ifdef DEBUG
 	if (_libnotify_debug & DEBUG_NOTIFICATION)
 	{
-		if (r->flags & NOTIFY_TYPE_COALESCED) _notify_client_log(ASL_LEVEL_NOTICE, "coalesced notification for token %d (name %s)", r->token, r->name_node->name);
-		else if (r->flags & NOTIFY_TYPE_COALESCE_BASE) _notify_client_log(ASL_LEVEL_NOTICE, "coalesced base notification for token %d (name %s)", r->token, r->name_node->name);
+		if (r->flags & NOTIFY_FLAG_COALESCED) _notify_client_log(ASL_LEVEL_NOTICE, "coalesced notification for token %d (name %s)", r->token, r->name_node->name);
+		else if (r->flags & NOTIFY_FLAG_COALESCE_BASE) _notify_client_log(ASL_LEVEL_NOTICE, "coalesced base notification for token %d (name %s)", r->token, r->name_node->name);
 		else _notify_client_log(ASL_LEVEL_NOTICE, "dispatch notification for token %d (name %s)", r->token, r->name_node->name);
 	}
 #endif
+
+	if (r->flags & NOTIFY_FLAG_SUSPENDED)
+	{
+		r->flags |= NOTIFY_FLAG_DEFERRED_POST;
+		return;
+	}
 
 	/*
 	 * If the block calls notify_cancel, the node can get trashed, so
@@ -1798,7 +2251,6 @@ _notify_dispatch_local_notification(registration_node_t *r)
 	dispatch_queue_t thequeue = r->queue;
 	dispatch_retain(thequeue);
 
-#if DISPATCH_USE_DTRACE
 	/*
 	 * If DTrace probes are currently active that deal with the delivery of a
 	 * notification, then the name needs to live until the end of the delivery.
@@ -1809,7 +2261,6 @@ _notify_dispatch_local_notification(registration_node_t *r)
 	{
 		name = strdup(r->name_node->name);
 	}
-#endif
 
 	// notify_dispatch_source runs on a DISPATCH_QUEUE_PRIORITY_HIGH queue (IN
 	// QoS). Dispatching directly from that queue to the client queue taints the
@@ -1823,19 +2274,13 @@ _notify_dispatch_local_notification(registration_node_t *r)
 		if (_libnotify_debug & DEBUG_NOTIFICATION) _notify_client_log(ASL_LEVEL_NOTICE, "-> dispatch_async token %d (%svalid) registration node %p", token, valid ? "" : "in", r);
 #endif
 		/* check if the token is still valid: it may have been cancelled */
-#if DISPATCH_USE_DTRACE
 		if (name) NOTIFY_DELIVER_START(name);
-#endif
 		if (valid) theblock(token);
-#if DISPATCH_USE_DTRACE
 		if (name) NOTIFY_DELIVER_END(name);
-#endif
 		_Block_release(theblock);
 		dispatch_release(thequeue);
 
-#if DISPATCH_USE_DTRACE
 		if (name) free(name);
-#endif
 #ifdef DEBUG
 		if (_libnotify_debug & DEBUG_NOTIFICATION) _notify_client_log(ASL_LEVEL_NOTICE, "<- dispatch_async token %d", token);
 #endif
@@ -1887,7 +2332,7 @@ _notify_dispatch_handle(void *context)
 
 		mutex_lock(n->name, &n->lock, __func__, __LINE__);
 
-		if (r->flags & NOTIFY_TYPE_COALESCE_BASE)
+		if (r->flags & NOTIFY_FLAG_COALESCE_BASE)
 		{
 			registration_node_t *x;
 			TAILQ_FOREACH(x, &n->coalesced, registration_coalesced_entry)
@@ -1909,8 +2354,8 @@ _notify_dispatch_handle(void *context)
 #pragma mark -
 #pragma mark registration
 
-uint32_t
-notify_register_dispatch(const char *name, int *out_token, dispatch_queue_t queue, notify_handler_t handler)
+static uint32_t
+_notify_register_dispatch_with_extra_mp(const char *name, int *out_token, dispatch_queue_t queue, notify_handler_t handler, mach_port_t extra_mp)
 {
 #ifdef DEBUG
 	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "-> %s\n", __func__);
@@ -1953,7 +2398,7 @@ notify_register_dispatch(const char *name, int *out_token, dispatch_queue_t queu
 	/* client is using dispatch: enable local demux / dispatch and regeneration */
 	notify_set_options(NOTIFY_OPT_DISPATCH | NOTIFY_OPT_REGEN);
 
-	status = notify_register_mach_port(name, &globals->notify_common_port, NOTIFY_REUSE | _NOTIFY_COMMON_PORT, out_token);
+	status = notify_register_coalesced_registration(name, NOTIFY_REUSE | _NOTIFY_COMMON_PORT, out_token, globals, extra_mp);
 	if (status != NOTIFY_STATUS_OK)
 	{
 #ifdef DEBUG
@@ -1984,6 +2429,14 @@ notify_register_dispatch(const char *name, int *out_token, dispatch_queue_t queu
 	return NOTIFY_STATUS_OK;
 }
 
+uint32_t
+notify_register_dispatch(const char *name, int *out_token, dispatch_queue_t queue, notify_handler_t handler)
+{
+	notification_introspection_expect_exempt(name);
+
+	return _notify_register_dispatch_with_extra_mp(name, out_token, queue, handler, MACH_PORT_NULL);
+}
+
 /* note this does not get self names */
 static uint32_t
 notify_register_mux_fd(const char *name, int *out_token, int rfd, int wfd)
@@ -1993,14 +2446,19 @@ notify_register_mux_fd(const char *name, int *out_token, int rfd, int wfd)
 	int val;
 	notify_globals_t globals = _notify_globals();
 
-	status = NOTIFY_STATUS_OK;
-
 	if (globals->notify_common_port == MACH_PORT_NULL) return NOTIFY_STATUS_COMMON_PORT_NULL;
 
-	status = notify_register_mach_port(name, &globals->notify_common_port, NOTIFY_REUSE | _NOTIFY_COMMON_PORT, out_token);
-
+	status = notify_register_coalesced_registration(name, NOTIFY_REUSE | _NOTIFY_COMMON_PORT, out_token, globals, MACH_PORT_NULL);
+	
+	if (status != NOTIFY_STATUS_OK)
+	{
+		return status;
+	}
 	r = registration_node_find(*out_token);
-	if (r == NULL) return NOTIFY_STATUS_TOKEN_NOT_FOUND;
+	if (r == NULL)
+	{
+		return NOTIFY_STATUS_TOKEN_NOT_FOUND;
+	}
 
 	r->token = *out_token;
 	r->fd = rfd;
@@ -2032,6 +2490,8 @@ notify_register_check(const char *name, int *out_token)
 	uint32_t cid;
 	notify_globals_t globals = _notify_globals();
 
+	notification_introspection_expect_exempt(name);
+
 	status = regenerate_check(globals);
 	if (status != NOTIFY_STATUS_OK)
 	{
@@ -2044,6 +2504,10 @@ notify_register_check(const char *name, int *out_token)
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
 		return status;
+	}
+
+	if (os_unlikely(client_opts(globals) & NOTIFY_OPT_FILTERED)) {
+	    return notify_register_plain(name, out_token);
 	}
 
 	if (name == NULL)
@@ -2064,9 +2528,9 @@ notify_register_check(const char *name, int *out_token)
 
 	*out_token = -1;
 
-	if (!strncmp(name, SELF_PREFIX, SELF_PREFIX_LEN))
+	if (notification_name_is_self(name))
 	{
-		token = atomic_increment32(&globals->token_id);
+		token = allocate_token_id(globals);
 		status = _notify_lib_register_plain(&globals->self_state, name, NOTIFY_CLIENT_SELF, token, SLOT_NONE, 0, 0, &nid);
 		if (status != NOTIFY_STATUS_OK)
 		{
@@ -2123,8 +2587,8 @@ notify_register_check(const char *name, int *out_token)
 		}
 	}
 
-	token = atomic_increment32(&globals->token_id);
-	kstatus = KERN_SUCCESS;
+	check_ipc_registration_limit(globals, name);
+	token = allocate_token_id(globals);
 	cid = token;
 	kstatus = _notify_server_register_check_2(globals->notify_server_port, (caddr_t)name, token, &shmsize, &slot, &nid, (int32_t *)&status);
 
@@ -2134,8 +2598,8 @@ notify_register_check(const char *name, int *out_token)
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
 
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d (kstatus: %d)", __func__,
-				NOTIFY_STATUS_REG_CHECK_2_FAILED, __LINE__, kstatus);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+				NOTIFY_STATUS_REG_CHECK_2_FAILED, kstatus, __LINE__);
 		return NOTIFY_STATUS_FAILED;
 	}
 
@@ -2163,17 +2627,8 @@ notify_register_check(const char *name, int *out_token)
 				if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
 				mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
-				return NOTIFY_STATUS_FAILED;
-			}
-
-			if (globals->shm_base == NULL)
-			{
-#ifdef DEBUG
-				if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-				mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__,
-							NOTIFY_STATUS_SHM_BASE_REMAINS_NULL, __LINE__);
+				/* Cancel the server-side registration to avoid leak (rdar://172291342) */
+				_notify_server_cancel_2(globals->notify_server_port, token);
 				return NOTIFY_STATUS_FAILED;
 			}
 		}
@@ -2223,6 +2678,8 @@ notify_register_plain(const char *name, int *out_token)
 	uint32_t cid;
 	notify_globals_t globals = _notify_globals();
 
+	notification_introspection_expect_exempt(name);
+
 	status = regenerate_check(globals);
 	if (status != NOTIFY_STATUS_OK)
 	{
@@ -2245,9 +2702,9 @@ notify_register_plain(const char *name, int *out_token)
 		return NOTIFY_STATUS_INVALID_NAME;
 	}
 
-	if (!strncmp(name, SELF_PREFIX, SELF_PREFIX_LEN))
+	if (notification_name_is_self(name))
 	{
-		token = atomic_increment32(&globals->token_id);
+		token = allocate_token_id(globals);
 		status = _notify_lib_register_plain(&globals->self_state, name, NOTIFY_CLIENT_SELF, token, SLOT_NONE, 0, 0, &nid);
 		if (status != NOTIFY_STATUS_OK)
 		{
@@ -2305,15 +2762,17 @@ notify_register_plain(const char *name, int *out_token)
 		}
 	}
 
-	token = atomic_increment32(&globals->token_id);
+	check_ipc_registration_limit(globals, name);
+	token = allocate_token_id(globals);
 	cid = token;
 	kstatus = _notify_server_register_plain_2(globals->notify_server_port, (caddr_t)name, token);
+
 	if (kstatus != KERN_SUCCESS)
 	{
 #ifdef DEBUG
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, NOTIFY_STATUS_REG_PLAIN_2_FAILED, __LINE__);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__, NOTIFY_STATUS_REG_PLAIN_2_FAILED, kstatus, __LINE__);
 		return NOTIFY_STATUS_FAILED;
 	}
 
@@ -2356,6 +2815,8 @@ notify_register_signal(const char *name, int sig, int *out_token)
 	uint32_t cid;
 	notify_globals_t globals = _notify_globals();
 
+	notification_introspection_expect_exempt(name);
+
 	status = regenerate_check(globals);
 	if (status != NOTIFY_STATUS_OK)
 	{
@@ -2378,9 +2839,9 @@ notify_register_signal(const char *name, int sig, int *out_token)
 		return NOTIFY_STATUS_INVALID_NAME;
 	}
 
-	if (!strncmp(name, SELF_PREFIX, SELF_PREFIX_LEN))
+	if (notification_name_is_self(name))
 	{
-		token = atomic_increment32(&globals->token_id);
+		token = allocate_token_id(globals);
 		status = _notify_lib_register_signal(&globals->self_state, name, NOTIFY_CLIENT_SELF, token, sig, 0, 0, &nid);
 		if (status != NOTIFY_STATUS_OK)
 		{
@@ -2420,7 +2881,7 @@ notify_register_signal(const char *name, int sig, int *out_token)
 		return NOTIFY_STATUS_OK;
 	}
 
-	if (globals->client_opts & NOTIFY_OPT_DISPATCH)
+	if (client_opts(globals) & NOTIFY_OPT_DISPATCH)
 	{
 		status = notify_register_dispatch(name, out_token, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^(int unused){ kill(getpid(), sig); });
 		if(IS_INTERNAL_ERROR(status))
@@ -2451,7 +2912,8 @@ notify_register_signal(const char *name, int sig, int *out_token)
 		}
 	}
 
-	token = atomic_increment32(&globals->token_id);
+	check_ipc_registration_limit(globals, name);
+	token = allocate_token_id(globals);
 	cid = token;
 	kstatus = _notify_server_register_signal_2(globals->notify_server_port, (caddr_t)name, token, sig);
 	if (kstatus != KERN_SUCCESS)
@@ -2459,7 +2921,7 @@ notify_register_signal(const char *name, int sig, int *out_token)
 #ifdef DEBUG
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d (kstatus: %d)", __func__, NOTIFY_STATUS_REG_SIGNAL_2_FAILED, __LINE__, kstatus);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__, NOTIFY_STATUS_REG_SIGNAL_2_FAILED, kstatus, __LINE__);
 		return NOTIFY_STATUS_FAILED;
 	}
 
@@ -2486,6 +2948,484 @@ notify_register_signal(const char *name, int sig, int *out_token)
 	return NOTIFY_STATUS_OK;
 }
 
+// Assumes notify_port already exists
+static uint32_t
+notify_register_mach_port_self(const char *name, mach_port_name_t *notify_port, int flags, int *out_token, notify_globals_t globals)
+{
+#ifdef DEBUG
+	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "-> %s\n", __func__);
+#endif
+
+	assert(globals);
+	assert(name);
+
+	kern_return_t kstatus;
+	uint32_t token;
+	uint64_t nid;
+	uint32_t status;
+	uint32_t cid;
+	bool mine = false;
+
+	if ((flags & NOTIFY_REUSE) == 0)
+	{
+		/* caller wants a new port: create a new port with a receive right */
+		mine = true;
+		kstatus = mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, notify_port);
+		if (kstatus != KERN_SUCCESS)
+		{
+#ifdef DEBUG
+			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+					    NOTIFY_STATUS_MACH_PORT_ALLOC_FAILED, kstatus, __LINE__);
+			return NOTIFY_STATUS_FAILED;
+		}
+	}
+	else if (!MACH_PORT_VALID(*notify_port))
+	{
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+		return NOTIFY_STATUS_INVALID_PORT;
+	}
+
+	/* we need to donate a Send right to the client */
+	kstatus = mach_port_insert_right(mach_task_self(), *notify_port, *notify_port, MACH_MSG_TYPE_MAKE_SEND);
+	if (kstatus != KERN_SUCCESS)
+	{
+		if (mine) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+		return NOTIFY_STATUS_INVALID_PORT;
+	}
+
+	token = allocate_token_id(globals);
+	status = _notify_lib_register_mach_port(&globals->self_state, name, NOTIFY_CLIENT_SELF, token, *notify_port, 0, 0, &nid);
+	if (status != NOTIFY_STATUS_OK)
+	{
+		if (mine) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
+		if (IS_INTERNAL_ERROR(status))
+		{
+			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+			status = NOTIFY_STATUS_FAILED;
+		}
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+
+		return status;
+	}
+
+	cid = token;
+	status = client_registration_create(name, nid, token, cid, SLOT_NONE,
+					    NOTIFY_FLAG_SELF | NOTIFY_TYPE_PORT, SIGNAL_NONE, FD_NONE, *notify_port);
+
+	if (status != NOTIFY_STATUS_OK)
+	{
+		if (mine) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
+		_notify_lib_cancel(&globals->self_state, NOTIFY_CLIENT_SELF, token);
+		if (IS_INTERNAL_ERROR(status))
+		{
+			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+			status = NOTIFY_STATUS_FAILED;
+		}
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE,
+								     "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+		return status;
+	}
+
+	*out_token = token;
+	notify_retain_mach_port(globals, *notify_port, flags);
+	NOTIFY_REGISTER_MACH_PORT(name, *notify_port, flags, token);
+
+#ifdef DEBUG
+	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+	return NOTIFY_STATUS_OK;
+}
+
+// Assumes no dispatch
+// Assumes notify_port already exists
+// Assumes not self
+static uint32_t
+notify_register_mach_port_no_dispatch(const char *name, mach_port_name_t *notify_port, int flags, int *out_token, notify_globals_t globals)
+{
+#ifdef DEBUG
+	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "-> %s\n", __func__);
+#endif
+
+	assert(globals);
+	assert(name);
+	assert(strncmp(name, SELF_PREFIX, SELF_PREFIX_LEN));
+	assert_loopback_disabled();
+
+	uint32_t token;
+	uint32_t cid;
+	kern_return_t kstatus;
+	uint32_t status;
+	bool mine = false;
+
+	if (((flags & NOTIFY_REUSE) != 0) && !MACH_PORT_VALID(*notify_port))
+	{
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+		return NOTIFY_STATUS_INVALID_PORT;
+	}
+
+	if (globals->notify_server_port == MACH_PORT_NULL)
+	{
+		status = _notify_lib_init(globals, EVENT_INIT);
+		if (status != NOTIFY_STATUS_OK)
+		{
+			if(IS_INTERNAL_ERROR(status))
+			{
+				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+				status = NOTIFY_STATUS_FAILED;
+			}
+			return status;
+		}
+	}
+
+	check_ipc_registration_limit(globals, name);
+	token = allocate_token_id(globals);
+	cid = token;
+
+	if ((flags & NOTIFY_REUSE) == 0) {
+		mine = true;
+		uint32_t status = NOTIFY_STATUS_OK;
+		*notify_port = MACH_PORT_NULL;
+		kstatus = _notify_server_register_mach_port_3(globals->notify_server_port, (caddr_t)name, token, &status, notify_port);
+		if (status != NOTIFY_STATUS_OK) {
+			assert(*notify_port == MACH_PORT_NULL);
+			if (IS_INTERNAL_ERROR(status))
+			{
+				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+				status = NOTIFY_STATUS_FAILED;
+			}
+#ifdef DEBUG
+			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+			return status;
+		}
+	} else {
+		kstatus = _notify_server_register_mach_port_2(globals->notify_server_port, (caddr_t)name, token, *notify_port);
+	}
+
+	if (kstatus != KERN_SUCCESS)
+	{
+		if (mine) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+				    NOTIFY_STATUS_REG_MACH_PORT_2_FAILED, kstatus, __LINE__);
+		return NOTIFY_STATUS_FAILED;
+	}
+
+	status = client_registration_create_base(name, NID_UNSET, token, cid, SLOT_NONE,
+						 NOTIFY_TYPE_PORT, SIGNAL_NONE, FD_NONE, *notify_port, false);
+
+	if(status != NOTIFY_STATUS_OK)
+	{
+		if (mine) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
+		if (IS_INTERNAL_ERROR(status))
+		{
+			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+			status = NOTIFY_STATUS_FAILED;
+		}
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+		return status;
+	}
+
+	notify_retain_mach_port(globals, *notify_port, flags);
+	NOTIFY_REGISTER_MACH_PORT(name, *notify_port, flags, token);
+
+	if(out_token) {
+		*out_token = token;
+	}
+
+#ifdef DEBUG
+	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+	return NOTIFY_STATUS_OK;
+}
+
+static uint32_t
+notify_register_coalesced_registration(const char *name, int flags, int *out_token, notify_globals_t globals, mach_port_t extra_mp)
+{
+#ifdef DEBUG
+	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "-> %s\n", __func__);
+#endif
+
+	assert(globals);
+	assert(name);
+
+	if(notification_name_is_self(name)) {
+		return notify_register_mach_port_self(name, &globals->notify_common_port, flags, out_token, globals);
+	}
+
+	uint32_t status;
+	name_node_t *n;
+	bool create_base = false;
+	uint32_t token;
+	uint32_t cid;
+	kern_return_t kstatus;
+	uint32_t tflags = NOTIFY_TYPE_COMMON_PORT | NOTIFY_FLAG_REGEN;
+
+	/* initialize if necessary */
+	if ((globals->notify_server_port == MACH_PORT_NULL) ||
+	    !MACH_PORT_VALID(globals->notify_common_port))
+	{
+		status = _notify_lib_init(globals, EVENT_INIT);
+		if (status != NOTIFY_STATUS_OK)
+		{
+			/// Do not simulated crash if we are unable to talk to notifyd.
+			/// This happens only in one of the following two scenarios:
+			/// 1. __Shutdown__: simulated crashes for shutdown has been problematic for a long time
+			/// 	(see: rdar://78407301)
+			/// 2. __Sandbox Violation__: sandbox has its own telemetry and crash reporting
+			if (status != NOTIFY_STATUS_OPT_DISABLE && status != NOTIFY_STATUS_SERVER_NOT_FOUND) {
+				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+			}
+#ifdef DEBUG
+			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+			return status;
+		}
+	}
+
+	/*
+	 * Dance to protect n->coalesce_base.
+	 *
+	 * We take globals->notify_lock here.  That prevents any other thread
+	 * from looking up and/or creating a name node.  We hold the lock
+	 * until the name_node (n) is created if necessary, and n->coalesce_base
+	 * has been set if it was NULL. The code below is the only code that
+	 * assigns a value to n->coalesce_base, so even if some other thread has
+	 * the name node, they won't clobber the value.
+	 */
+	mutex_lock("global", &globals->notify_lock, __func__, __LINE__);
+
+	n = _nc_table_find(&globals->name_node_table, name);
+	if (n == NULL)
+	{
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_REGISTRATION) _notify_client_log(ASL_LEVEL_NOTICE, "%s [%d]: name table find %s -> NULL", __func__, __LINE__, name);
+#endif
+		create_base = true;
+	}
+	else if (n->coalesce_base == NULL)
+	{
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_REGISTRATION) _notify_client_log(ASL_LEVEL_NOTICE, "%s [%d]: name table find %s -> %p, coalesce_base = NULL", __func__, __LINE__, name, n);
+#endif
+		create_base = true;
+	}
+#ifdef DEBUG
+	else
+	{
+		if (_libnotify_debug & DEBUG_REGISTRATION) _notify_client_log(ASL_LEVEL_NOTICE, "%s [%d]: name table find %s -> %p, coalesce_base = %p", __func__, __LINE__, name, n, n->coalesce_base);
+	}
+#endif
+
+	if (create_base)
+	{
+		/* base of coalesced registrations gets a private token */
+		check_ipc_registration_limit(globals, name);
+		token = allocate_token_id(globals);
+
+		kstatus = _notify_server_register_common_port(globals->notify_server_port, (caddr_t)name, token);
+		if (kstatus != KERN_SUCCESS)
+		{
+			mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
+#ifdef DEBUG
+			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+					    NOTIFY_STATUS_REG_MACH_PORT_2_FAILED, kstatus, __LINE__);
+			return NOTIFY_STATUS_FAILED;
+		}
+
+		status = base_registration_create_locked(globals, name, NID_UNSET, token, tflags,
+							 globals->notify_common_port);
+		if (status != NOTIFY_STATUS_OK)
+		{
+			mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
+			if (IS_INTERNAL_ERROR(status))
+			{
+				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+				status = NOTIFY_STATUS_FAILED;
+			}
+#ifdef DEBUG
+			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+
+			return status;
+		}
+
+	}
+
+	/* we will need a pointer to the name node below - look it up while we still have the global lock */
+	n = _nc_table_find(&globals->name_node_table, name);
+
+	if(!create_base){
+		registration_node_retain(n->coalesce_base);
+	}
+
+	/* release globals->notify_lock here */
+	mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
+
+	/* caller's token */
+	token = allocate_token_id(globals);
+	cid = token;
+	tflags |= NOTIFY_FLAG_COALESCED;
+
+	/*
+	 * If this call to notify_register_mach_port created the coalesce_base registration,
+	 * we avoid an extra retain here. It is created with a refcount of 1, and it would get retained
+	 * by the coalesced registration created in client_registration_create_base below.  We
+	 * want the refcount to be equal to the number of registrations in the coalesce list.
+	 * We pass create_base down to client_registration_create_base to indicate that it should avoid
+	 * the extra retain -- see name_node_add_coalesced_registration()
+	 */
+	status = client_registration_create_base(name, NID_UNSET, token, cid, SLOT_NONE,
+						 tflags, MACH_PORT_VALID(extra_mp) ? extra_mp : MACH_PORT_NULL, FD_NONE, globals->notify_server_port, create_base);
+
+	if(!create_base){
+		registration_node_release(n->coalesce_base);
+	}
+
+	if(status != NOTIFY_STATUS_OK){
+		if (IS_INTERNAL_ERROR(status))
+		{
+			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+			status = NOTIFY_STATUS_FAILED;
+		}
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+		return status;
+	}
+
+	notify_retain_mach_port(globals, globals->notify_server_port, flags);
+
+	if (out_token) {
+		*out_token = token;
+	}
+
+	return NOTIFY_STATUS_OK;
+}
+
+static void notify_mach_port(int token, mach_port_t port, notify_globals_t globals) {
+	mach_msg_empty_send_t msg;
+	kern_return_t kstatus;
+
+	/* send empty message to the port with msgh_id = token; */
+	memset(&msg, 0, sizeof(msg));
+	msg.header.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, MACH_MSGH_BITS_ZERO);
+	msg.header.msgh_remote_port = port;
+	msg.header.msgh_local_port = MACH_PORT_NULL;
+	msg.header.msgh_size = sizeof(mach_msg_empty_send_t);
+	msg.header.msgh_id = token;
+
+	kstatus = mach_msg(&msg.header, MACH_SEND_MSG | MACH_SEND_TIMEOUT, msg.header.msgh_size, 0, MACH_PORT_NULL, 0, MACH_PORT_NULL);
+	if (kstatus == MACH_SEND_TIMED_OUT)
+	{
+		dispatch_once(&globals->make_background_send_queue_once, ^{
+			globals->background_send_queue = dispatch_queue_create("com.apple.notify.background.local.notification", NULL);
+		});
+
+		if (globals->background_send_queue != NULL) dispatch_async(globals->background_send_queue, ^{
+			mach_msg_empty_send_t msg;
+
+			/* send empty message to the port with msgh_id = token; */
+			memset(&msg, 0, sizeof(msg));
+			msg.header.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, MACH_MSGH_BITS_ZERO);
+			msg.header.msgh_remote_port = port;
+			msg.header.msgh_local_port = MACH_PORT_NULL;
+			msg.header.msgh_size = sizeof(mach_msg_empty_send_t);
+			msg.header.msgh_id = token;
+
+			mach_msg(&msg.header, MACH_SEND_MSG, msg.header.msgh_size, 0, MACH_PORT_NULL, 0, MACH_PORT_NULL);
+		});
+	}
+}
+
+static uint32_t
+notify_register_mach_port_via_dispatch(const char *name, mach_port_name_t *notify_port, int flags, int *out_token, notify_globals_t globals)
+{
+#ifdef DEBUG
+	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "-> %s\n", __func__);
+#endif
+
+	bool mine = false;
+	uint32_t return_status;
+	kern_return_t kstatus;
+	mach_port_t port;
+
+	if ((flags & NOTIFY_REUSE) == 0)
+	{
+		/* caller wants a new port: create a new port with a receive right */
+		mine = true;
+		kstatus = mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, notify_port);
+		if (kstatus != KERN_SUCCESS)
+		{
+#ifdef DEBUG
+			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+					    NOTIFY_STATUS_MACH_PORT_ALLOC_FAILED, kstatus, __LINE__);
+			return NOTIFY_STATUS_FAILED;
+		}
+	}
+
+	port = *notify_port;
+
+	if (!MACH_PORT_VALID(port))
+	{
+		return NOTIFY_STATUS_INVALID_PORT;
+	}
+
+	/*
+	 * If we use dispatch to forward notifications to this port, the the library needs the send right.
+	 */
+	kstatus = mach_port_insert_right(mach_task_self(), port, port, MACH_MSG_TYPE_MAKE_SEND);
+	if (kstatus != KERN_SUCCESS)
+	{
+		if (mine) mach_port_destruct(mach_task_self(), port, 0, 0);
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+		return NOTIFY_STATUS_INVALID_PORT;
+	}
+
+	return_status = _notify_register_dispatch_with_extra_mp(name, out_token, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0),
+						 ^(int token){
+		notify_mach_port(token, port, globals);
+	}, *notify_port);
+
+	if(return_status != NOTIFY_STATUS_OK && mine) {
+		mach_port_destruct(mach_task_self(), port, 0, 0);
+	}
+
+	if (return_status == NOTIFY_STATUS_OK) {
+		notify_retain_mach_port(globals, *notify_port, flags);
+		NOTIFY_REGISTER_MACH_PORT(name, *notify_port, flags, *out_token);
+	}
+
+
+#ifdef DEBUG
+	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+	return return_status;
+}
 
 /*
  * Port ownership rules:
@@ -2506,17 +3446,11 @@ notify_register_mach_port(const char *name, mach_port_name_t *notify_port, int f
 	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "-> %s\n", __func__);
 #endif
 
-	kern_return_t kstatus;
 	uint32_t status;
-	uint64_t nid;
-	task_t task;
-	int token, mine;
-	uint32_t cid, tflags;
-	registration_node_t *r;
-	name_node_t *n = NULL;
-	mach_port_name_t port;
+
 	notify_globals_t globals = _notify_globals();
-	bool create_base = false;
+
+	notification_introspection_expect_exempt(name);
 
 	status = regenerate_check(globals);
 	if (status != NOTIFY_STATUS_OK)
@@ -2548,364 +3482,27 @@ notify_register_mach_port(const char *name, mach_port_name_t *notify_port, int f
 		return NOTIFY_STATUS_INVALID_PORT;
 	}
 
-	mine = 0;
-	task = mach_task_self();
-
-	if ((flags & NOTIFY_REUSE) == 0)
+	if (notification_name_is_self(name))
 	{
-		/* caller wants a new port: create a new port with a receive right */
-		mine = 1;
-		kstatus = mach_port_allocate(task, MACH_PORT_RIGHT_RECEIVE, notify_port);
-		if (kstatus != KERN_SUCCESS)
-		{
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__,
-					    NOTIFY_STATUS_MACH_PORT_ALLOC_FAILED, __LINE__);
-			return NOTIFY_STATUS_FAILED;
-		}
-	}
-	else if (!MACH_PORT_VALID(*notify_port))
-	{
-		return NOTIFY_STATUS_INVALID_PORT;
-	}
-
-	if (!strncmp(name, SELF_PREFIX, SELF_PREFIX_LEN))
-	{
-		/* we need to donate a Send right to the client */
-		kstatus = mach_port_insert_right(mach_task_self(), *notify_port, *notify_port, MACH_MSG_TYPE_MAKE_SEND);
-		if (kstatus != KERN_SUCCESS)
-		{
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-			return NOTIFY_STATUS_INVALID_PORT;
-		}
-
-		token = atomic_increment32(&globals->token_id);
-		status = _notify_lib_register_mach_port(&globals->self_state, name, NOTIFY_CLIENT_SELF, token, *notify_port, 0, 0, &nid);
-		if (status != NOTIFY_STATUS_OK)
-		{
-			if (mine == 1) mach_port_destruct(mach_task_self(), *notify_port, -1, 0);
-			if (IS_INTERNAL_ERROR(status))
-			{
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
-				status = NOTIFY_STATUS_FAILED;
-			}
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-			
-			return status;
-		}
-
-		cid = token;
-		status = client_registration_create(name, nid, token, cid, SLOT_NONE,
-				NOTIFY_FLAG_SELF | NOTIFY_TYPE_PORT, SIGNAL_NONE, FD_NONE, *notify_port);
-
-		if (status != NOTIFY_STATUS_OK)
-		{
-			if (mine == 1) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
-			_notify_lib_cancel(&globals->self_state, NOTIFY_CLIENT_SELF, token);
-			if (IS_INTERNAL_ERROR(status))
-			{
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
-				status = NOTIFY_STATUS_FAILED;
-			}
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE,
-					"<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-			return status;
-		}
-
-		*out_token = token;
-		notify_retain_mach_port(globals, *notify_port, flags);
-		NOTIFY_REGISTER_MACH_PORT(name, *notify_port, flags, token);
-
 #ifdef DEBUG
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-		return NOTIFY_STATUS_OK;
+		return notify_register_mach_port_self(name, notify_port, flags, out_token, globals);
 	}
-
-	/* initialize if necessary */
-	if ((globals->notify_server_port == MACH_PORT_NULL) ||
-	    ((globals->client_opts & NOTIFY_OPT_DISPATCH) && !MACH_PORT_VALID(globals->notify_common_port)))
+	else if ((client_opts(globals) & NOTIFY_OPT_DISPATCH) && ((flags & NOTIFY_NO_DISPATCH) == 0))
 	{
-		status = _notify_lib_init(globals, EVENT_INIT);
-		if (status != NOTIFY_STATUS_OK)
-		{
-			/* error occurred: release receive right (if a new one was allocated) and the send right we added */
-			if (mine == 1) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
-			if (IS_INTERNAL_ERROR(status))
-			{
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
-				status = NOTIFY_STATUS_FAILED;
-			}
 #ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-			return status;
-		}
-	}
-
-	if (globals->client_opts & NOTIFY_OPT_DISPATCH)
-	{
-		/*
-		 * If it is a notify_register_mach_port(), we'll receive the
-		 * notification on notify_common_port anyway,
-		 * and forward it to the caller's port.
-		 */
-		port = globals->notify_common_port;
+		return notify_register_mach_port_via_dispatch(name, notify_port, flags, out_token, globals);
 	}
 	else
 	{
-		/* we'll register to receive the notification on the caller's port */
-		port = *notify_port;
+#ifdef DEBUG
+		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
+#endif
+		return notify_register_mach_port_no_dispatch(name, notify_port, flags, out_token, globals);
 	}
-
-	tflags = NOTIFY_TYPE_PORT | NOTIFY_FLAG_REGEN;
-
-	token = -1;
-	cid = -1;
-
-	if ((globals->client_opts & NOTIFY_OPT_DISPATCH) && ((flags & NOTIFY_NO_DISPATCH) == 0))
-	{
-		/*
-		 * Dance to protect n->coalesce_base.
-		 *
-		 * We take globals->notify_lock here.  That prevents any other thread
-		 * from looking up and/or creating a name node.  We hold the lock
-		 * until the name_node (n) is created if necessary, and n->coalesce_base
-		 * has been set if it was NULL. The code below is the only code that
-		 * assigns a value to n->coalesce_base, so even if some other thread has
-		 * the name node, they won't clobber the value.
-		 */
-		mutex_lock("global", &globals->notify_lock, __func__, __LINE__);
-
-		n = _nc_table_find(&globals->name_node_table, name);
-		if (n == NULL)
-		{
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_REGISTRATION) _notify_client_log(ASL_LEVEL_NOTICE, "%s [%d]: name table find %s -> NULL", __func__, __LINE__, name);
-#endif
-			create_base = true;
-		}
-		else if (n->coalesce_base == NULL)
-		{
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_REGISTRATION) _notify_client_log(ASL_LEVEL_NOTICE, "%s [%d]: name table find %s -> %p, coalesce_base = NULL", __func__, __LINE__, name, n);
-#endif
-			create_base = true;
-		}
-#ifdef DEBUG
-		else
-		{
-			if (_libnotify_debug & DEBUG_REGISTRATION) _notify_client_log(ASL_LEVEL_NOTICE, "%s [%d]: name table find %s -> %p, coalesce_base = %p", __func__, __LINE__, name, n, n->coalesce_base);
-		}
-#endif
-
-		if (create_base)
-		{
-			/* base of coalesced registrations gets a private token */
-			token = atomic_increment32(&globals->token_id);
-			cid = token;
-
-			kstatus = _notify_server_register_mach_port_2(globals->notify_server_port, (caddr_t)name, token, globals->notify_common_port);
-			if (kstatus != KERN_SUCCESS)
-			{
-				mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
-				if (mine == 1) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
-#ifdef DEBUG
-				if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d (kstatus: %d)", __func__,
-						    NOTIFY_STATUS_REG_MACH_PORT_2_FAILED, __LINE__, kstatus);
-				return NOTIFY_STATUS_FAILED;
-			}
-
-			status = base_registration_create_locked(globals, name, NID_UNSET, token, tflags,
-					globals->notify_common_port);
-			if (status != NOTIFY_STATUS_OK)
-			{
-				mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
-				if (mine == 1) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
-				if (IS_INTERNAL_ERROR(status))
-				{
-					REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
-					status = NOTIFY_STATUS_FAILED;
-				}
-#ifdef DEBUG
-				if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-				
-				return status;
-			}
-
-		}
-
-		/* we will need a pointer to the name node below - look it up while we still have the global lock */
-		n = _nc_table_find(&globals->name_node_table, name);
-
-		if(!create_base){
-			registration_node_retain(n->coalesce_base);
-		}
-
-		/* release globals->notify_lock here */
-		mutex_unlock("global", &globals->notify_lock, __func__, __LINE__);
-
-		/* caller's token */
-		token = atomic_increment32(&globals->token_id);
-		cid = token;
-		tflags |= NOTIFY_TYPE_COALESCED;
-
-		/*
-		 * If this call to notify_register_mach_port created the coalesce_base registration,
-		 * we avoid an extra retain here. It is created with a refcount of 1, and it would get retained
-		 * by the coalesced registration created in client_registration_create_base below.  We
-		 * want the refcount to be equal to the number of registrations in the coalesce list.
-		 * We pass create_base down to client_registration_create_base to indicate that it should avoid
-		 * the extra retain -- see name_node_add_coalesced_registration()
-		 */
-		status = client_registration_create_base(name, NID_UNSET, token, cid, SLOT_NONE,
-				tflags, SIGNAL_NONE, FD_NONE, *notify_port, create_base);
-
-		if(!create_base){
-			registration_node_release(n->coalesce_base);
-		}
-
-		if(status != NOTIFY_STATUS_OK){
-			if (mine == 1) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
-			if (IS_INTERNAL_ERROR(status))
-			{
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
-				status = NOTIFY_STATUS_FAILED;
-			}
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-			return status;
-		}
-
-	}
-	else
-	{
-		token = atomic_increment32(&globals->token_id);
-		cid = token;
-
-		kstatus = _notify_server_register_mach_port_2(globals->notify_server_port, (caddr_t)name, token, port);
-		if (kstatus != KERN_SUCCESS)
-		{
-			if (mine == 1) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
-			mach_port_deallocate(task, *notify_port);
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-
-			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d (kstatus: %d)", __func__,
-					NOTIFY_STATUS_REG_MACH_PORT_2_FAILED, __LINE__, kstatus);
-			return NOTIFY_STATUS_FAILED;
-		}
-
-		status = client_registration_create_base(name, NID_UNSET, token, cid, SLOT_NONE,
-				tflags, SIGNAL_NONE, FD_NONE, *notify_port, false);
-
-		if(status != NOTIFY_STATUS_OK)
-		{
-			if (mine == 1) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
-			if (IS_INTERNAL_ERROR(status))
-			{
-				REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
-				status = NOTIFY_STATUS_FAILED;
-			}
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-			return status;
-		}
-	}
-
-	if ((globals->client_opts & NOTIFY_OPT_DISPATCH) && (flags & _NOTIFY_COMMON_PORT) == 0)
-	{
-		/*
-		 * If we use dispatch to forward notifications to this port, the the library needs the send right.
-		 */
-		kstatus = mach_port_insert_right(task, *notify_port, *notify_port, MACH_MSG_TYPE_MAKE_SEND);
-		if (kstatus != KERN_SUCCESS)
-		{
-			if (mine == 1) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-			return NOTIFY_STATUS_INVALID_PORT;
-		}
-
-		r = registration_node_find(token);
-		if (r == NULL)
-		{
-#ifdef DEBUG
-			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__,
-					    NOTIFY_STATUS_TOKEN_NOT_FOUND, __LINE__);
-			return NOTIFY_STATUS_FAILED;
-		}
-
-		/* remember to release the send right when this gets cancelled */
-		r->flags |= NOTIFY_FLAG_RELEASE_SEND;
-
-		port = *notify_port;
-		r->queue = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0);
-		dispatch_retain(r->queue);
-		r->block = (notify_handler_t)Block_copy(^(int unused){
-			mach_msg_empty_send_t msg;
-			kern_return_t kstatus;
-
-			/* send empty message to the port with msgh_id = token; */
-			memset(&msg, 0, sizeof(msg));
-			msg.header.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, MACH_MSGH_BITS_ZERO);
-			msg.header.msgh_remote_port = port;
-			msg.header.msgh_local_port = MACH_PORT_NULL;
-			msg.header.msgh_size = sizeof(mach_msg_empty_send_t);
-			msg.header.msgh_id = token;
-
-			kstatus = mach_msg(&msg.header, MACH_SEND_MSG | MACH_SEND_TIMEOUT, msg.header.msgh_size, 0, MACH_PORT_NULL, 0, MACH_PORT_NULL);
-			if (kstatus == MACH_SEND_TIMED_OUT)
-			{
-				dispatch_once(&globals->make_background_send_queue_once, ^{
-					globals->background_send_queue = dispatch_queue_create("com.apple.notify.background.local.notification", NULL);
-				});
-
-				if (globals->background_send_queue != NULL) dispatch_async(globals->background_send_queue, ^{
-					mach_msg_empty_send_t msg;
-					kern_return_t kstatus;
-
-					/* send empty message to the port with msgh_id = token; */
-					memset(&msg, 0, sizeof(msg));
-					msg.header.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND, MACH_MSGH_BITS_ZERO);
-					msg.header.msgh_remote_port = port;
-					msg.header.msgh_local_port = MACH_PORT_NULL;
-					msg.header.msgh_size = sizeof(mach_msg_empty_send_t);
-					msg.header.msgh_id = token;
-
-					kstatus = mach_msg(&msg.header, MACH_SEND_MSG, msg.header.msgh_size, 0, MACH_PORT_NULL, 0, MACH_PORT_NULL);
-				});
-			}
-		});
-
-		registration_node_release(r);
-	}
-
-	*out_token = token;
-	notify_retain_mach_port(globals, *notify_port, flags);
-	NOTIFY_REGISTER_MACH_PORT(name, *notify_port, flags, token);
-
-#ifdef DEBUG
-	if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
-#endif
-	return NOTIFY_STATUS_OK;
 }
 
 uint32_t
@@ -2922,6 +3519,8 @@ notify_register_file_descriptor(const char *name, int *notify_fd, int flags, int
 	kern_return_t kstatus;
 	uint32_t cid = -1;
 	notify_globals_t globals = _notify_globals();
+
+	notification_introspection_expect_exempt(name);
 
 	status = regenerate_check(globals);
 	if (status != NOTIFY_STATUS_OK)
@@ -2963,7 +3562,7 @@ notify_register_file_descriptor(const char *name, int *notify_fd, int flags, int
 		if (pipe(fdpair) < 0)
 		{
 #ifdef DEBUG
-			if (_libnotify_debug & DEBUG_USER) _notify_client_log(ASL_LEVEL_ERR, "notify_register_file_descriptor %s [non-reused[ pipe failed errno=%d [%s]\n, name, errno, strerror(errno)");
+			if (_libnotify_debug & DEBUG_USER) _notify_client_log(ASL_LEVEL_ERR, "notify_register_file_descriptor %s [non-reused[ pipe failed errno=%d [%s]\n", name, errno, strerror(errno));
 			if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
 			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__,
@@ -2995,9 +3594,9 @@ notify_register_file_descriptor(const char *name, int *notify_fd, int flags, int
 		fdpair[1] = globals->fd_srv[i];
 	}
 
-	if (!strncmp(name, SELF_PREFIX, SELF_PREFIX_LEN))
+	if (notification_name_is_self(name))
 	{
-		token = atomic_increment32(&globals->token_id);
+		token = allocate_token_id(globals);
 		status = _notify_lib_register_file_descriptor(&globals->self_state, name, NOTIFY_CLIENT_SELF, token, fdpair[1], 0, 0, &nid);
 		if (status != NOTIFY_STATUS_OK)
 		{
@@ -3046,7 +3645,7 @@ notify_register_file_descriptor(const char *name, int *notify_fd, int flags, int
 		return NOTIFY_STATUS_OK;
 	}
 
-	if (globals->client_opts & NOTIFY_OPT_DISPATCH)
+	if (client_opts(globals) & NOTIFY_OPT_DISPATCH)
 	{
 		/*
 		 * Use dispatch to do a write() on fdpair[1] when notified.
@@ -3122,7 +3721,8 @@ notify_register_file_descriptor(const char *name, int *notify_fd, int flags, int
 		return NOTIFY_STATUS_FAILED;
 	}
 
-	token = atomic_increment32(&globals->token_id);
+	check_ipc_registration_limit(globals, name);
+	token = allocate_token_id(globals);
 	kstatus = _notify_server_register_file_descriptor_2(globals->notify_server_port, (caddr_t)name, token, (mach_port_t)fileport);
 	if (kstatus != KERN_SUCCESS)
 	{
@@ -3136,8 +3736,8 @@ notify_register_file_descriptor(const char *name, int *notify_fd, int flags, int
 		if (_libnotify_debug & DEBUG_USER) _notify_client_log(ASL_LEVEL_ERR, "notify_register_file_descriptor %s  _notify_server_register_file_descriptor[_2] failed status=0x%08xu\n", name, kstatus);
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d (kstatus: %d)", __func__,
-				    NOTIFY_STATUS_REG_FD_2_FAILED, __LINE__, kstatus);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+				    NOTIFY_STATUS_REG_FD_2_FAILED, kstatus, __LINE__);
 		return NOTIFY_STATUS_FAILED;
 	}
 
@@ -3192,7 +3792,7 @@ notify_check(int token, int *check)
 	if (check == NULL)
 	{
 #ifdef DEBUG
-		if (_libnotify_debug & DEBUG_USER) _notify_client_log(ASL_LEVEL_ERR, "notify_check check=NULL\n", token);
+		if (_libnotify_debug & DEBUG_USER) _notify_client_log(ASL_LEVEL_ERR, "notify_check check=NULL for token %d\n", token);
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
 		return NOTIFY_STATUS_NULL_INPUT;
@@ -3219,7 +3819,9 @@ notify_check(int token, int *check)
 		goto release_and_return;
 	}
 
-	if (r->flags & NOTIFY_TYPE_MEMORY)
+	assert_loopback_disabled();
+
+	if (notify_is_type(r->flags, NOTIFY_TYPE_MEMORY))
 	{
 		if (globals->shm_base == NULL)
 		{
@@ -3265,7 +3867,7 @@ notify_check(int token, int *check)
 	}
 
 	tid = token;
-	if (r->flags & NOTIFY_TYPE_COALESCED) tid = r->name_node->coalesce_base_token;
+	if (r->flags & NOTIFY_FLAG_COALESCED) tid = r->name_node->coalesce_base_token;
 
 	kstatus = _notify_server_check(globals->notify_server_port, tid, check, (int32_t *)&status);
 #ifdef DEBUG
@@ -3339,9 +3941,11 @@ notify_peek(int token, uint32_t *val)
 		goto release_and_return;
 	}
 
+	assert_loopback_disabled();
+
 	status = NOTIFY_STATUS_INVALID_REQUEST;
 
-	if (r->flags & NOTIFY_TYPE_MEMORY)
+	if (notify_is_type(r->flags, NOTIFY_TYPE_MEMORY))
 	{
 		if (globals->shm_base == NULL)
 		{
@@ -3422,6 +4026,8 @@ notify_monitor_file(int token, char *path, int flags)
 		return NOTIFY_STATUS_INVALID_REQUEST;
 	}
 
+	assert_loopback_disabled();
+
 	/* can only monitor one path with a token */
 	if (r->path != NULL)
 	{
@@ -3465,7 +4071,7 @@ notify_monitor_file(int token, char *path, int flags)
 	{
 		int xtoken = token;
 		int len = (uint32_t)(strlen(path) + 1);
-		if (r->flags & NOTIFY_TYPE_COALESCED) xtoken = r->name_node->coalesce_base_token;
+		if (r->flags & NOTIFY_FLAG_COALESCED) xtoken = r->name_node->coalesce_base_token;
 
 		kstatus = _notify_server_monitor_file_2(globals->notify_server_port, xtoken, path, len, flags);
 	}
@@ -3480,8 +4086,8 @@ notify_monitor_file(int token, char *path, int flags)
 #ifdef DEBUG
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d (kstatus: %d)", __func__,
-				    NOTIFY_STATUS_STRDUP_FAILED, __LINE__, kstatus);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+				    NOTIFY_STATUS_STRDUP_FAILED, kstatus, __LINE__);
 		return NOTIFY_STATUS_SERVER_MONITOR_FILE_2_FAILED;
 	}
 
@@ -3579,6 +4185,8 @@ notify_get_state(int token, uint64_t *state)
 		return status;
 	}
 
+	assert_loopback_disabled();
+
 	if (globals->notify_server_port == MACH_PORT_NULL)
 	{
 		status = _notify_lib_init(globals, EVENT_INIT);
@@ -3601,7 +4209,7 @@ notify_get_state(int token, uint64_t *state)
 	{
 		name_node_t *name_node = r->name_node;
 		int xtoken = token;
-		if (r->flags & NOTIFY_TYPE_COALESCED) xtoken = name_node->coalesce_base_token;
+		if (r->flags & NOTIFY_FLAG_COALESCED) xtoken = name_node->coalesce_base_token;
 
 		// This is a race, but it is safe. The worst case is that nid is looked-up and set twice.
 		mutex_lock(name_node->name, &name_node->lock, __func__, __LINE__);
@@ -3629,7 +4237,7 @@ notify_get_state(int token, uint64_t *state)
 
 	if(IS_INTERNAL_ERROR(status))
 	{
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__, status, kstatus, __LINE__);
 		status = NOTIFY_STATUS_FAILED;
 	}
 #ifdef DEBUG
@@ -3700,6 +4308,8 @@ notify_set_state(int token, uint64_t state)
 		return status;
 	}
 
+	assert_loopback_disabled();
+
 	if (globals->notify_server_port == MACH_PORT_NULL)
 	{
 		status = _notify_lib_init(globals, EVENT_INIT);
@@ -3724,7 +4334,7 @@ notify_set_state(int token, uint64_t state)
 	{
 		name_node_t *name_node = r->name_node;
 		int xtoken = token;
-		if (r->flags & NOTIFY_TYPE_COALESCED) xtoken = name_node->coalesce_base_token;
+		if (r->flags & NOTIFY_FLAG_COALESCED) xtoken = name_node->coalesce_base_token;
 
 		// This is a race, but it is safe. The worst case is that nid is looked-up and set twice.
 		mutex_lock(name_node->name, &name_node->lock, __func__, __LINE__);
@@ -3733,13 +4343,21 @@ notify_set_state(int token, uint64_t state)
 
 		if ((nid == NID_UNSET) || (nid == NID_CALLED_ONCE))
 		{
-			kstatus = _notify_server_set_state_3(globals->notify_server_port, xtoken, state, (uint64_t *)&nid, (int32_t *)&status, should_claim_root_access());
+			if (os_unlikely(client_opts(globals) & NOTIFY_OPT_FILTERED)) {
+				kstatus = _filtered_notify_server_set_state_3(globals->notify_server_port, xtoken, state, (uint64_t *)&nid, (int32_t *)&status, should_claim_root_access());
+			} else {
+				kstatus = _notify_server_set_state_3(globals->notify_server_port, xtoken, state, (uint64_t *)&nid, (int32_t *)&status, should_claim_root_access());
+			}
 			if ((kstatus == KERN_SUCCESS) && (status == NOTIFY_STATUS_OK)) name_node_set_nid(name_node, nid);
 		}
 		else
 		{
 			status = NOTIFY_STATUS_OK;
-			kstatus = _notify_server_set_state_2(globals->notify_server_port, nid, state, should_claim_root_access());
+			if (os_unlikely(client_opts(globals) & NOTIFY_OPT_FILTERED)) {
+				kstatus = _filtered_notify_server_set_state_2(globals->notify_server_port, nid, state, should_claim_root_access());
+			} else {
+				kstatus = _notify_server_set_state_2(globals->notify_server_port, nid, state, should_claim_root_access());
+			}
 		}
 	}
 
@@ -3755,8 +4373,8 @@ notify_set_state(int token, uint64_t state)
 #ifdef DEBUG
 		if (_libnotify_debug & DEBUG_API) _notify_client_log(ASL_LEVEL_NOTICE, "<- %s [%d]\n", __func__, __LINE__ + 2);
 #endif
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__,
-				NOTIFY_STATUS_SERVER_SET_STATE_2_FAILED, __LINE__);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__,
+				NOTIFY_STATUS_SERVER_SET_STATE_2_FAILED, kstatus, __LINE__);
 		return NOTIFY_STATUS_FAILED;
 	}
 
@@ -3820,8 +4438,8 @@ notify_suspend(int token)
 #endif
 
 	registration_node_t *r;
-	uint32_t status, tid;
-	kern_return_t kstatus;
+	uint32_t status;
+	kern_return_t kstatus = KERN_SUCCESS;
 	notify_globals_t globals = _notify_globals();
 
 	status = regenerate_check(globals);
@@ -3857,6 +4475,8 @@ notify_suspend(int token)
 		return NOTIFY_STATUS_OK;
 	}
 
+	assert_loopback_disabled();
+
 	if (globals->notify_server_port == MACH_PORT_NULL)
 	{
 		status = _notify_lib_init(globals, EVENT_INIT);
@@ -3876,13 +4496,16 @@ notify_suspend(int token)
 		}
 	}
 
-	int xtoken = token;
-	if (r->flags & NOTIFY_TYPE_COALESCED) xtoken = r->name_node->coalesce_base_token;
 
-	tid = xtoken;
-	if (r->flags & NOTIFY_TYPE_COALESCED) tid = r->name_node->coalesce_base_token;
-
-	kstatus = _notify_server_suspend(globals->notify_server_port, tid, (int32_t *)&status);
+	mutex_lock(r->name_node->name, &r->name_node->lock, __func__, __LINE__);
+	if (r->flags & NOTIFY_FLAG_COALESCED)
+	{
+		r->flags |= NOTIFY_FLAG_SUSPENDED;
+		mutex_unlock(r->name_node->name, &r->name_node->lock, __func__, __LINE__);
+	} else {
+		mutex_unlock(r->name_node->name, &r->name_node->lock, __func__, __LINE__);
+		kstatus = _notify_server_suspend(globals->notify_server_port, token, (int32_t *)&status);
+	}
 
 	registration_node_release(r);
 
@@ -3890,7 +4513,7 @@ notify_suspend(int token)
 
 	if(IS_INTERNAL_ERROR(status))
 	{
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__, status, kstatus, __LINE__);
 		status = NOTIFY_STATUS_FAILED;
 	}
 
@@ -3908,8 +4531,8 @@ notify_resume(int token)
 #endif
 
 	registration_node_t *r;
-	uint32_t status, tid;
-	kern_return_t kstatus;
+	uint32_t status;
+	kern_return_t kstatus = KERN_SUCCESS;
 	notify_globals_t globals = _notify_globals();
 
 	status = regenerate_check(globals);
@@ -3945,6 +4568,8 @@ notify_resume(int token)
 		return NOTIFY_STATUS_OK;
 	}
 
+	assert_loopback_disabled();
+
 	if (globals->notify_server_port == MACH_PORT_NULL)
 	{
 		status = _notify_lib_init(globals, EVENT_INIT);
@@ -3964,13 +4589,22 @@ notify_resume(int token)
 		}
 	}
 
-	int xtoken = token;
-	if (r->flags & NOTIFY_TYPE_COALESCED) xtoken = r->name_node->coalesce_base_token;
+	mutex_lock(r->name_node->name, &r->name_node->lock, __func__, __LINE__);
+	if (r->flags & NOTIFY_FLAG_COALESCED)
+	{
+		bool deferred_post = r->flags & NOTIFY_FLAG_DEFERRED_POST;
+		r->flags &= ~(NOTIFY_FLAG_SUSPENDED | NOTIFY_FLAG_DEFERRED_POST);
+		mutex_unlock(r->name_node->name, &r->name_node->lock, __func__, __LINE__);
 
-	tid = xtoken;
-	if (r->flags & NOTIFY_TYPE_COALESCED) tid = r->name_node->coalesce_base_token;
+		if (deferred_post)
+		{
+			_notify_dispatch_local_notification(r);
+		}
 
-	kstatus = _notify_server_resume(globals->notify_server_port, tid, (int32_t *)&status);
+	} else {
+		mutex_unlock(r->name_node->name, &r->name_node->lock, __func__, __LINE__);
+		kstatus = _notify_server_resume(globals->notify_server_port, token, (int32_t *)&status);
+	}
 
 	registration_node_release(r);
 
@@ -3978,7 +4612,7 @@ notify_resume(int token)
 
 	if(IS_INTERNAL_ERROR(status))
 	{
-		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
+		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d (%d) on line %d", __func__, status, kstatus, __LINE__);
 		status = NOTIFY_STATUS_FAILED;
 	}
 
@@ -4125,7 +4759,7 @@ notify_dump_status(const char *filepath)
 	}
 
 
-	file_descriptor = creat(filepath,  S_IWUSR);
+	file_descriptor = creat(filepath,  S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 	if(file_descriptor < 0)
 	{
 		REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d (errno: %d)", __func__, NOTIFY_STATUS_FAILED, __LINE__, errno);
