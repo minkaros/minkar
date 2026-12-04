@@ -11,9 +11,11 @@ all: ${.OBJDIR}/lib${LIB}.dylib
 
 ${.OBJDIR}/lib${LIB}.a: ${OBJS}
 	rm -f ${.TARGET}
-	mkdir -p ${.TARGET:H} ${MINKAR_SDKROOT}/usr/lib
+	mkdir -p ${.TARGET:H} ${MINKAR_SDKROOT}/usr/local/lib
 	${AR} rcs ${.TARGET} CRClientCPP.o CRClient.o
-	rsync -cL ${.TARGET} ${MINKAR_SDKROOT}/usr/lib/system/
+	# In usr/local/lib, as Darwin 25's SDK has it: ld64 takes a .tbd beside
+	# a .a for the .a, and usr/lib/system has the bootstrap stub's.
+	rsync -cL ${.TARGET} ${MINKAR_SDKROOT}/usr/local/lib/
 
 ${.OBJDIR}/lib${LIB}.dylib: ${.OBJDIR}/lib${LIB}.a
 	${CC} -o ${.TARGET} -shared -dylib -umbrella System -nostdlib \

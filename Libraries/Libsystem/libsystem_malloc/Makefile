@@ -47,7 +47,7 @@ LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wl,-current_version,812.100.31 -Wl,-compatibility_version,1.0.0 \
 	-Wl,-search_paths_first -L${MINKAR_SDKROOT}/usr/lib/system  \
 	-Wl,-force_load,${.OBJDIR}/lib${LIB}.a \
-	${MINKAR_SDKROOT}/usr/lib/system/libCrashReporterClient.a \
+	${MINKAR_SDKROOT}/usr/local/lib/libCrashReporterClient.a \
 	-lsystem_platform -lsystem_pthread -Wl,-upward-lsystem_c \
 	-ldyld -lsystem_kernel \
 	-Wl,-interposable_list,${.CURDIR}/xcodeconfig/interposable.list

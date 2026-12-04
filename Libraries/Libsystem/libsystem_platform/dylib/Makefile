@@ -13,7 +13,7 @@ DYLIB_LDFLAGS = --sysroot=${MINKAR_SDKROOT} -shared -dylib \
         -Wl,-force_load,lib${LIB}.a \
         -L${MINKAR_SDKROOT}/usr/lib/system -L${MINKAR_SDKROOT}/usr/lib \
         -lsystem_kernel -ldyld \
-        ${MINKAR_SDKROOT}/usr/lib/system/libCrashReporterClient.a \
+        ${MINKAR_SDKROOT}/usr/local/lib/libCrashReporterClient.a \
         -Wl,-alias_list,${.CURDIR:H}/xcodeconfig/libplatform.aliases
 
 .PATH: ${.CURDIR}/..

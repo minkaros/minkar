@@ -8,7 +8,7 @@ LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-shared -dylib -rdynamic -nodefaultlibs -Wl,-search_paths_first \
 	-all_load -L${MINKAR_SDKROOT}/usr/lib/system -umbrella System \
 	-ldyld -lsystem_platform -lsystem_c -lsystem_kernel -lcompiler_rt \
-	${MINKAR_SDKROOT}/usr/lib/system/libCrashReporterClient.a \
+	${MINKAR_SDKROOT}/usr/local/lib/libCrashReporterClient.a \
 	-Wl,-dirty_data_list,${.CURDIR}/xcodescripts/pthread.dirty \
 	-Wl,-alias_list,${.CURDIR}/xcodescripts/pthread.aliases
 ACFLAGS = ${CFLAGS}
