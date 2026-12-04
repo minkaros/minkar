@@ -18,16 +18,16 @@ SRCS = compat-43/FreeBSD/creat.c \
 
 CFLAGS += -DBUILDING_VARIANT -DVARIANT_CANCELABLE \
 	-U__DARWIN_NON_CANCELABLE -D__DARWIN_NON_CANCELABLE=0 \
-	-I${XNU_USERLAND}/bsd \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/bsd \
+	-I${XNU_SOURCE_DIR}/bsd \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/fbsdcompat \
-	-I${XNU_USERLAND}/libsyscall/mach \
-	-I${XNU_USERLAND}/libsyscall/wrappers/spawn \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${XNU_SOURCE_DIR}/libsyscall/mach \
+	-I${XNU_SOURCE_DIR}/libsyscall/wrappers/spawn \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/regex/TRE -I${.CURDIR:H}/regex/FreeBSD \
 	-I${.CURDIR:H}/locale/FreeBSD -I${.CURDIR:H}/stdtime/FreeBSD \
 	-I${.CURDIR:H}/../private -I${SDK_SOURCE_DIR}/usr/include \
-	-I${XNU_USERLAND}/libkern \
+	-I${XNU_SOURCE_DIR}/libkern \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
 	${CFLAGS.${.TARGET:T}}
 

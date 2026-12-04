@@ -2,6 +2,17 @@
 SUBDIR =
 LIB = Base
 SRCS = \
+	sys/OSMemoryNotification.c \
+	sys/_libc_atfork.c \
+	emulated/brk.c \
+	emulated/bsd_signal.c \
+	darwin/kvm.c \
+	darwin/libc_hooks.c \
+	darwin/subsystem.c \
+	gen/nanosleep.c \
+	compat-43/sigaltstk.c \
+	compat-43/sigcompat.c \
+	stdlib/strtofp.c \
 	emulated/lchflags.c \
 	emulated/lchmod.c \
 	emulated/lutimes.c \
@@ -64,7 +75,6 @@ SRCS = \
 	uuid/uuidsrc/unparse.c \
 	emulated/tcgetsid.c \
 	sys/_libc_init.c \
-	sys/_libc_fork_child.c \
 	sys/chmodx_np.c \
 	sys/crt_externs.c \
 	sys/fork.c \
@@ -94,28 +104,30 @@ SRCS = \
 SLF = /System/Library/Frameworks
 CFLAGS += -DHAVE_STDINT_H -DPRIVATE \
 	-I${.CURDIR:H}/include \
-	-I${XNU_USERLAND}/bsd \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/bsd \
-	-I${XNU_USERLAND}/libsyscall/mach \
+	-I${XNU_SOURCE_DIR}/bsd \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
+	-I${XNU_SOURCE_DIR}/libsyscall/mach \
 	-I${.CURDIR:H}/fbsdcompat \
 	-I${.CURDIR:H}/gdtoa \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/../private \
 	-I${.CURDIR:H}/../libsystem_info/membership.subproj \
 	-I${.CURDIR:H}/../libsystem_info/lookup.subproj \
 	-I${.CURDIR:H}/../libsystem_notify \
-	-I${XNU_USERLAND}/libkern \
+	-I${XNU_SOURCE_DIR}/libkern \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
-	-I${XNU_USERLAND}/libsyscall/wrappers/spawn \
-	-I${XNU_USERLAND}/libkern \
+	-I${XNU_SOURCE_DIR}/libsyscall/wrappers/spawn \
+	-I${XNU_SOURCE_DIR}/libkern \
 	-I${SDK_SOURCE_DIR}/usr/include \
-	-I${XNU_USERLAND}/EXTERNAL_HEADERS \
+	-idirafter ${XNU_SOURCE_DIR}/EXTERNAL_HEADERS \
 	-Wimplicit-fallthrough -Wno-unknown-pragmas -Wno-assume \
 	-Wformat-nonliteral -Wno-vla-extension -Wundef-prefix=SUPPORT_ \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
 	${CFLAGS.${.TARGET:T}}
 
 CFLAGS.bcopy.o = -momit-leaf-frame-pointer
+# A dyld version constant dyld-750's header lacks (until dyld moves).
+CFLAGS.fts.o = -include ${ROOT_SOURCE_DIR}/Libraries/Libsystem/minkar_dyld_versions.h
 # crypt() itself is minkar_crypt/minkar_crypt.c, which calls this for DES.
 CFLAGS.crypt.o = -Dcrypt=__crypt_des
 CFLAGS.xprintf_all_in_one.o = -I${.CURDIR:H}/stdio/FreeBSD

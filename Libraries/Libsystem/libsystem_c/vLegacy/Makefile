@@ -3,13 +3,11 @@ SUBDIR =
 MK_WERROR = no
 LIB = vLegacy
 SRCS = compat-43/FreeBSD/creat.c \
+	stdlib/strtofp.c \
 	compat-43/setregid.c \
 	compat-43/setreuid.c \
 	compat-43/sigcompat.c \
 	compat-43/FreeBSD/killpg.c \
-	gdtoa/FreeBSD/gdtoa-strtof.c \
-	gdtoa/FreeBSD/gdtoa-strtod.c \
-	gdtoa/FreeBSD/gdtoa-strtodg.c \
 	gen/FreeBSD/clock.c \
 	gen/confstr.c \
 	gen/crypt.c \
@@ -53,17 +51,17 @@ SRCS = compat-43/FreeBSD/creat.c \
 CFLAGS += -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -U__DARWIN_64_BIT_INO_T \
 	-D__DARWIN_64_BIT_INO_T=0 -DBUILDING_VARIANT -DVARIANT_LEGACY \
 	-DHAVE_MBSTATE_T -D__isthreaded \
-	-I${.CURDIR:H}/include -I${XNU_USERLAND}/bsd \
+	-I${.CURDIR:H}/include -I${XNU_SOURCE_DIR}/bsd \
 	-I${.CURDIR:H}/../private -I${.CURDIR:H}/fbsdcompat \
-	-I${XNU_USERLAND}/libsyscall/mach \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${XNU_SOURCE_DIR}/libsyscall/mach \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/gdtoa -I${.CURDIR:H}/../private/pthread \
-	-I${.CURDIR:H}/regex/TRE -I${XNU_USERLAND}/libkern \
+	-I${.CURDIR:H}/regex/TRE -I${XNU_SOURCE_DIR}/libkern \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
 	${CFLAGS.${.TARGET:T}}
 
-#BEFORE include ${XNU_USERLAND}/bsd
-#AFTER ../private fbsdcompat ${XNU_USERLAND}/libsyscall/mach
+#BEFORE include ${XNU_SOURCE_DIR}/bsd
+#AFTER ../private fbsdcompat ${XNU_SOURCE_DIR}/libsyscall/mach
 
 CFLAGS.creat.o = -DLIBC_ALIAS_CREAT -include${.CURDIR:H}/fbsdcompat/sys/cdefs.h
 CFLAGS.setregid.o = -DLIBC_ALIAS_SETREGID -include${.CURDIR:H}/include/sys/cdefs.h
@@ -76,7 +74,7 @@ CFLAGS.fnmatch.o = -DLIBC_ALIAS_FNMATCH -include${.CURDIR:H}/include/sys/cdefs.h
 CFLAGS.lockf.o = -DLIBC_ALIAS_LOCKF -include${.CURDIR:H}/include/sys/cdefs.h
 CFLAGS.nice.o = -DLIBC_ALIAS_NICE
 CFLAGS.pause.o = -DLIBC_ALIAS_PAUSE -include${.CURDIR:H}/fbsdcompat/sys/cdefs.h
-CFLAGS.popen.o = -DLIBC_ALIAS_POPEN -I${XNU_USERLAND}/libsyscall/wrappers/spawn
+CFLAGS.popen.o = -DLIBC_ALIAS_POPEN -I${XNU_SOURCE_DIR}/libsyscall/wrappers/spawn
 CFLAGS.setmode.o = -DLIBC_ALIAS_SETMODE
 CFLAGS.sleep.o = -DLIBC_ALIAS_SLEEP -include${.CURDIR:H}/fbsdcompat/sys/cdefs.h
 CFLAGS.termios.o = -DLIBC_ALIAS_TCDRAIN -include${.CURDIR:H}/fbsdcompat/sys/cdefs.h
@@ -99,15 +97,15 @@ CFLAGS.getopt.o = -DLIBC_ALIAS_GETOPT
 CFLAGS.putenv.o = -DLIBC_ALIAS_PUTENV
 CFLAGS.realpath.o = -DLIBC_ALIAS_REALPATH
 CFLAGS.setenv.o = -DLIBC_ALIAS_REALPATH
-CFLAGS.system.o = -DLIBC_ALIAS_SYSTEM -include${.CURDIR:H}/fbsdcompat/sys/cdefs.h -I${XNU_USERLAND}/libsyscall/wrappers/spawn
+CFLAGS.system.o = -DLIBC_ALIAS_SYSTEM -include${.CURDIR:H}/fbsdcompat/sys/cdefs.h -I${XNU_SOURCE_DIR}/libsyscall/wrappers/spawn
 CFLAGS.localtime.o = -DLIBC_ALIAS_MKTIME
 CFLAGS.strptime.o = -DLIBC_ALIAS_STRPTIME -DLIBC_ALIAS_STRPTIME_L
 CFLAGS.msgctl.o = -DLIBC_ALIAS_MSGCTL -DKERNEL -D_LIBC_NO_FEATURE_VERIFICATION \
-	-I${XNU_USERLAND}/osfmk
+	-I${XNU_SOURCE_DIR}/osfmk
 CFLAGS.semctl.o = -DLIBC_ALIAS_SEMCTL -DKERNEL -D_LIBC_NO_FEATURE_VERIFICATION \
-	-I${XNU_USERLAND}/osfmk
+	-I${XNU_SOURCE_DIR}/osfmk
 CFLAGS.shmctl.o = -DLIBC_ALIAS_SHMCTL -DKERNEL -D_LIBC_NO_FEATURE_VERIFICATION \
-	-I${XNU_USERLAND}/osfmk
+	-I${XNU_SOURCE_DIR}/osfmk
 
 .include <bsd.lib.mk>
 

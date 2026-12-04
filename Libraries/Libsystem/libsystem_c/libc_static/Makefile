@@ -27,15 +27,15 @@ SRCS += x86_64/gen/mcount.s
 CFLAGS += -UBUILDING_VARIANT -U__DARWIN_NON_CANCELABLE \
 	-DVARIANT_STATIC -DVARIANT_CANCELABLE -DVARIANT_DARWINEXTSN  \
 	-D__DARWIN_NON_CANCELABLE=0 \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/bsd \
-	-I${XNU_USERLAND}/libsyscall/mach \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
+	-I${XNU_SOURCE_DIR}/libsyscall/mach \
 	-I${.CURDIR:H}/fbsdcompat -I${.CURDIR:H}/gdtoa \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/../private \
 	-I${.CURDIR:H}/../libsystem_info/membership.subproj \
 	-I${.CURDIR:H}/../libsystem_info/lookup.subproj \
-	-I${XNU_USERLAND}/bsd \
-	-I${XNU_USERLAND}/libkern
+	-I${XNU_SOURCE_DIR}/bsd \
+	-I${XNU_SOURCE_DIR}/libkern
 ACFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}
 
 all: libc.a

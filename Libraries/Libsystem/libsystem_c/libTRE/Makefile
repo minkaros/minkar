@@ -13,13 +13,13 @@ SRCS = regex/TRE/lib/regcomp.c \
 	regex/TRE/lib/tre-stack.c
 
 CFLAGS += -DHAVE_STDINT_H -DHAVE_CONFIG_H \
-	-I${XNU_USERLAND}/bsd \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/bsd \
-	-I${XNU_USERLAND}/libsyscall/mach \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${XNU_SOURCE_DIR}/bsd \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
+	-I${XNU_SOURCE_DIR}/libsyscall/mach \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/regex/TRE -I${.CURDIR:H}/regex/FreeBSD \
 	-I${.CURDIR:H}/locale/FreeBSD -I${.CURDIR:H}/stdtime/FreeBSD \
 	-I${.CURDIR:H}/../private -I${SDK_SOURCE_DIR}/usr/include \
-	-I${XNU_USERLAND}/libkern
+	-I${XNU_SOURCE_DIR}/libkern
 
 .include <bsd.lib.mk>

@@ -17,12 +17,12 @@ SRCS = gen/fts.c \
 
 CFLAGS += -DPRIVATE -U__DARWIN_64_BIT_INO_T -D__DARWIN_64_BIT_INO_T=0 \
 	-DBUILDING_VARIANT -DVARIANT_INODE32 -D__isthreaded \
-	-I${.CURDIR:H}/include -I${XNU_USERLAND}/bsd \
-	-I${XNU_USERLAND}/libsyscall/mach \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${.CURDIR:H}/include -I${XNU_SOURCE_DIR}/bsd \
+	-I${XNU_SOURCE_DIR}/libsyscall/mach \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/../private -I${.CURDIR:H}/fbsdcompat \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
-	-include${XNU_USERLAND}/bsd/sys/dirent.h \
+	-include${XNU_SOURCE_DIR}/bsd/sys/dirent.h \
 	${CFLAGS.${.TARGET:T}}
 
 CFLAGS.glob.o = -DLIBC_ALIAS_GLOB
@@ -34,7 +34,7 @@ CFLAGS.scandir.o = -include${.CURDIR:H}/gen/__dirent.h
 CFLAGS.seekdir.o = -DLIBC_ALIAS_SEEKDIR -include${.CURDIR:H}/gen/__dirent.h
 CFLAGS.telldir.o = -DLIBC_ALIAS__SEEKDIR -DLIBC_ALIAS_TELLDIR \
 	-include${.CURDIR:H}/gen/__dirent.h
-CFLAGS.fts.o = -DLIBC_ALIAS_FTS_CHILDREN -DLIBC_ALIAS_FTS_CLOSE \
+CFLAGS.fts.o = -include ${ROOT_SOURCE_DIR}/Libraries/Libsystem/minkar_dyld_versions.h -DLIBC_ALIAS_FTS_CHILDREN -DLIBC_ALIAS_FTS_CLOSE \
 	-DLIBC_ALIAS_FTS_OPEN -DLIBC_ALIAS_FTS_OPEN_B \
 	-DLIBC_ALIAS_FTS_READ -DLIBC_ALIAS_FTS_SET
 CFLAGS.nftw.o = -DLIBC_ALIAS_FTW -DLIBC_ALIAS_NFTW

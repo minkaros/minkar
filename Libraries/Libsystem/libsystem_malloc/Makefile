@@ -37,7 +37,7 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -Os -w -momit-leaf-frame-pointer \
 	-idirafter ${XNU_SOURCE_DIR}/EXTERNAL_HEADERS ${CFLAGS.${.TARGET:T}}
 
 # A dyld version constant dyld-750's header lacks (minkar_dyld_versions.h).
-CFLAGS.malloc.o = -include ${MALLOC_SRC}/minkar_dyld_versions.h
+CFLAGS.malloc.o = -include ${LIBSYS_SRC}/minkar_dyld_versions.h
 
 ACFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}
 

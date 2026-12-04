@@ -2,13 +2,18 @@
 SUBDIR = 
 LIB = FreeBSD
 SRCS =  compat-43/FreeBSD/gethostid.c \
+	compat-43/FreeBSD/creat.c \
+	gen/FreeBSD/pause.c \
+	stdlib/FreeBSD/quick_exit.c \
+	string/FreeBSD/strchrnul.c \
+	stdlib/FreeBSD/strtonum.c \
+	gen/FreeBSD/wait.c \
 	compat-43/FreeBSD/getwd.c \
 	compat-43/FreeBSD/killpg.c \
 	compat-43/FreeBSD/sethostid.c \
 	compat-43/FreeBSD/setpgrp.c \
 	compat-43/FreeBSD/setrgid.c \
 	compat-43/FreeBSD/setruid.c \
-	compat-43/sigcompat.c \
  \
 	db/btree/FreeBSD/bt_close.c \
 	db/btree/FreeBSD/bt_conv.c \
@@ -46,22 +51,13 @@ SRCS =  compat-43/FreeBSD/gethostid.c \
 	gdtoa/FreeBSD/gdtoa-dmisc.c \
 	gdtoa/FreeBSD/gdtoa-dtoa.c \
 	gdtoa/FreeBSD/gdtoa-gdtoa.c \
-	gdtoa/FreeBSD/gdtoa-gethex.c \
 	gdtoa/FreeBSD/gdtoa-gmisc.c \
-	gdtoa/FreeBSD/gdtoa-hd_init.c \
-	gdtoa/FreeBSD/gdtoa-hexnan.c \
 	gdtoa/FreeBSD/gdtoa-misc.c \
 	gdtoa/FreeBSD/gdtoa-smisc.c \
-	gdtoa/FreeBSD/gdtoa-strtod.c \
-	gdtoa/FreeBSD/gdtoa-strtodg.c \
-	gdtoa/FreeBSD/gdtoa-strtof.c \
-	gdtoa/FreeBSD/gdtoa-strtopdd.c \
-	gdtoa/FreeBSD/gdtoa-strtord.c \
 	gdtoa/FreeBSD/gdtoa-sum.c \
 	gdtoa/FreeBSD/gdtoa-ulp.c \
 	gdtoa/FreeBSD/glue.c \
  \
-	gen/nanosleep.c \
 	gen/FreeBSD/_rand48.c \
 	gen/FreeBSD/alarm.c \
 	gen/FreeBSD/arc4random.c \
@@ -425,7 +421,6 @@ SRCS =  compat-43/FreeBSD/gethostid.c \
 	stdlib/FreeBSD/radixsort.c \
 	stdlib/FreeBSD/rand.c \
 	stdlib/FreeBSD/random.c \
-	stdlib/FreeBSD/reallocf.c \
 	stdlib/FreeBSD/realpath.c \
 	stdlib/FreeBSD/remque.c \
 	stdlib/FreeBSD/setenv.c \
@@ -455,33 +450,28 @@ SRCS =  compat-43/FreeBSD/gethostid.c \
 	stdlib/FreeBSD/psort_b.c \
 	stdlib/FreeBSD/psort_r.c 
 
-.if "${CpuArch}" == "x86_64"
-SRCS += gdtoa/FreeBSD/gdtoa-strtopx.c gdtoa/FreeBSD/machdep_ldisx.c
-.else if "${CpuArch}" == "arm64"
-SRCS += gdtoa/FreeBSD/machdep_ldisd.c
-.endif
 
 SLF = /System/Library/Frameworks
 CFLAGS += -DHAVE_STDINT_H -D__isthreaded -DPRIVATE -I${.CURDIR:H}/include \
-	-I${XNU_USERLAND}/bsd \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/bsd \
-	-I${XNU_USERLAND}/libsyscall/mach \
+	-I${XNU_SOURCE_DIR}/bsd \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
+	-I${XNU_SOURCE_DIR}/libsyscall/mach \
 	-I${.CURDIR:H}/fbsdcompat \
 	-I${.CURDIR:H}/gdtoa \
 	-I${.CURDIR:H}/gdtoa/FreeBSD \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/../private \
 	-I${.CURDIR:H}/../libsystem_info/membership.subproj \
 	-I${.CURDIR:H}/../libsystem_info/lookup.subproj \
 	-I${.CURDIR:H}/../libsystem_info/gen.subproj \
 	-I${.CURDIR:H}/../libsystem_notify \
 	-I${.CURDIR:H}/../libsystem_blocks \
-	-I${XNU_USERLAND}/libkern \
-	-I${XNU_USERLAND}/libsyscall/wrappers/spawn \
-        -I${XNU_USERLAND}/libsyscall/wrappers/libproc \
+	-I${XNU_SOURCE_DIR}/libkern \
+	-I${XNU_SOURCE_DIR}/libsyscall/wrappers/spawn \
+        -I${XNU_SOURCE_DIR}/libsyscall/wrappers/libproc \
 	-I${SDK_SOURCE_DIR}/usr/include \
 	-I${SDK_SOURCE_DIR}/usr/include -I${SDK_SOURCE_DIR}/usr/include/arpa \
-	-I${XNU_USERLAND}/EXTERNAL_HEADERS \
+	-idirafter ${XNU_SOURCE_DIR}/EXTERNAL_HEADERS \
 	-Wimplicit-fallthrough -Wno-unknown-pragmas -Wno-assume \
 	-Wformat-nonliteral -Wno-vla-extension -Wundef-prefix=SUPPORT_ \
 	-include${.CURDIR}/../fbsdcompat/_fbsd_compat_.h \
@@ -543,7 +533,10 @@ CFLAGS.xprintf_str.o = -I${.CURDIR:H}/stdio
 CFLAGS.xprintf_time.o = -I${.CURDIR:H}/stdio
 CFLAGS.xprintf_vis.o = -I${.CURDIR:H}/stdio
 CFLAGS.xprintf.o = -I${.CURDIR:H}/stdio
-CFLAGS.arc4random.o = -I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders
+# os/assumes.h's inline helpers call strerror() before arc4random.c
+# includes <string.h>, whose declaration carries an asm label.
+CFLAGS.arc4random.o = -I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders \
+	-include ${.CURDIR:H}/include/string.h
 CFLAGS.vfprintf.o = -I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders
 CFLAGS.psort.o = -I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders
 CFLAGS.psort_b.o = -DI_AM_PSORT_B \

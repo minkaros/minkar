@@ -41,6 +41,11 @@ COMMON_DEFS = -D__LIBC__ -D_FORTIFY_SOURCE=0 -DPR_13085474_CHECK=0 \
 	-D__DARWIN_UNIX03 -D__DARWIN_64_BIT_INO_T -D__DARWIN_NON_CANCELABLE \
 	-D__DARWIN_VERS_1050
 
+# Libc-1752 (Darwin 25), built against its own headers, then Darwin 25's
+# (darwin25.mk), before the SDK's, still Darwin 19's (stage 3, block 1,
+# step 5).
+.include "${ROOT_SOURCE_DIR}/Libraries/Libsystem/darwin25.mk"
+
 CFLAGS = -Os --target=${CpuArch}-apple-darwin --sysroot=${MINKAR_SDKROOT} \
 	 ${COMMON_DEFS} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-std=gnu11 -fdollars-in-identifiers -fno-common -fverbose-asm -w \
@@ -51,10 +56,12 @@ CFLAGS = -Os --target=${CpuArch}-apple-darwin --sysroot=${MINKAR_SDKROOT} \
 	-isystem${ROOT_BINARY_DIR}/${CpuArch} \
 	-isystem${MINKAR_SDKROOT}/usr/local/include \
 	-isystem${MINKAR_SDKROOT}/usr/include \
-	-I${.CURDIR}/fbsdcompat -I${.CURDIR}/include -I${.CURDIR}/gen \
+	-I${.CURDIR}/fbsdcompat -I${.CURDIR} -I${.CURDIR}/include -I${.CURDIR}/gen \
 	-I${.CURDIR}/locale -I${.CURDIR}/locale/FreeBSD \
 	-I${.CURDIR}/stdtime/FreeBSD -I${.CURDIR}/darwin \
-	-I${XNU_USERLAND}/libsyscall/wrappers/spawn
+	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_trace/xnu-6153 \
+	${D25_CFLAGS} \
+	-I${XNU_SOURCE_DIR}/libsyscall/wrappers/spawn
 .export CFLAGS
 
 ACFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}
@@ -134,7 +141,6 @@ LDFLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wl,-interposable_list,${.OBJDIR}/interposable.list \
 	-Wl,-unexported_symbols_list,${.OBJDIR}/unexport.list \
 	-Wl,-alias_list,${.CURDIR}/xcodescripts/alias.list \
-	-Wl,-order_file,${.CURDIR}/xcodescripts/Libc.order \
 	-lsystem_malloc -lsystem_platform -lsystem_pthread -lsystem_kernel \
 	-lmacho -ldyld -llaunch -lsystem_m -lCrashReporterClient
 

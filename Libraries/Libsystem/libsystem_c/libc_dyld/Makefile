@@ -3,6 +3,7 @@ SUBDIR =
 MK_WERROR = no
 LIB = c_dyld
 SRCS = gen/FreeBSD/arc4random.c \
+	libc_dyld/minkar_reallocf.c \
 	gen/FreeBSD/closedir.c \
 	gen/dirfd.c \
 	gen/FreeBSD/getcwd.c \
@@ -19,7 +20,6 @@ SRCS = gen/FreeBSD/arc4random.c \
 	stdlib/FreeBSD/heapsort.c \
 	stdlib/FreeBSD/merge.c \
 	stdlib/FreeBSD/qsort.c \
-	stdlib/FreeBSD/reallocf.c \
 	stdlib/FreeBSD/realpath.c \
 	string/bcopy.c \
 	string/strcat.c \
@@ -32,21 +32,21 @@ SRCS = gen/FreeBSD/arc4random.c \
 
 CFLAGS += -DPRIVATE -U__DARWIN_NON_CANCELABLE -D__DARWIN_NON_CANCELABLE=0 \
 	-DVARIANT_STATIC -DVARIANT_CANCELABLE -DVARIANT_DARWINEXTSN \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/bsd \
-	-I${XNU_USERLAND}/libsyscall/mach \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
+	-I${XNU_SOURCE_DIR}/libsyscall/mach \
 	-I${.CURDIR:H}/fbsdcompat -I${.CURDIR:H}/gdtoa \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/../private \
 	-I${.CURDIR:H}/../libsystem_info/membership.subproj \
 	-I${.CURDIR:H}/../libsystem_info/lookup.subproj \
 	-I${.CURDIR:H}/../libsystem_blocks \
-	-I${XNU_USERLAND}/bsd \
-	-I${XNU_USERLAND}/libkern \
+	-I${XNU_SOURCE_DIR}/bsd \
+	-I${XNU_SOURCE_DIR}/libkern \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
 	${CFLAGS.${.TARGET:T}}
 
 SLF = /System/Library/Frameworks
-CFLAGS.arc4random.o = -include${MINKAR_SDKROOT}/usr/include/os/availability.h \
+CFLAGS.arc4random.o = -include ${.CURDIR:H}/include/string.h -include${MINKAR_SDKROOT}/usr/include/os/availability.h \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders
 
 CFLAGS.closedir.o = -DLIBC_ALIAS_CLOSEDIR \
