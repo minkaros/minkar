@@ -50,11 +50,8 @@
 #include <bootstrap_priv.h>
 #include <pthread.h>
 #include <dispatch/dispatch.h>
-#define OS_ATOMIC_USE_INLINED 1
 #include <libkern/OSAtomic.h>
-#ifdef HAVE_OS_ACTIVITY
 #include <os/activity.h>
-#endif
 #include <os/log.h>
 #include <os/log_private.h>
 #include <asl_ipc.h>
@@ -271,7 +268,11 @@ _asl_global_init()
 		char *str = getenv("ASL_DISABLE");
 		if ((str == NULL) || strcmp(str, "1"))
 		{
-			bootstrap_look_up2(bootstrap_port, ASL_SERVICE_NAME, &_asl_global.server_port, 0, BOOTSTRAP_PRIVILEGED_SERVER);
+			kern_return_t kstatus = bootstrap_look_up2(bootstrap_port, ASL_SERVICE_NAME, &_asl_global.server_port, 0, BOOTSTRAP_PRIVILEGED_SERVER);
+			if (kstatus != KERN_SUCCESS)
+			{
+				_asl_global.server_port = MACH_PORT_NULL;
+			}
 		}
 	});
 }
@@ -815,7 +816,7 @@ asl_vlog(asl_object_t client, asl_object_t msg, int level, const char *format, v
 		os_log_type_t type = shim_asl_to_log_type[level];
 
 		va_copy(ap_copy, ap);
-		os_log_with_args(OS_LOG_DEFAULT, type, format, ap_copy, addr);
+        os_log_with_args_4syslog(OS_LOG_DEFAULT, type, format, ap_copy, addr);
 		va_end(ap_copy);
 
 		if (eval & EVAL_TEXT_FILE)
@@ -882,7 +883,7 @@ asl_log(asl_object_t client, asl_object_t msg, int level, const char *format, ..
 		os_log_type_t type = shim_asl_to_log_type[level];
 
 		va_start(ap, format);
-		os_log_with_args(OS_LOG_DEFAULT, type, format, ap, addr);
+        os_log_with_args_4syslog(OS_LOG_DEFAULT, type, format, ap, addr);
 		va_end(ap);
 
 		if (eval & EVAL_TEXT_FILE)
@@ -927,7 +928,7 @@ asl_log_message(int level, const char *format, ...)
 		os_log_type_t type = shim_asl_to_log_type[level];
 
 		va_start(ap, format);
-		os_log_with_args(OS_LOG_DEFAULT, type, format, ap, addr);
+        os_log_with_args_4syslog(OS_LOG_DEFAULT, type, format, ap, addr);
 		va_end(ap);
 
 		if (eval & EVAL_TEXT_FILE)
@@ -1057,9 +1058,7 @@ asl_base_msg(asl_client_t *asl, uint32_t level, const struct timeval *tv, const 
 	char aux_val[64];
 	asl_msg_t *aux;
 	int status;
-#ifdef HAVE_OS_ACTIVITY
 	os_activity_id_t osaid;
-#endif
 
 	aux = asl_msg_new(ASL_TYPE_MSG);
 	if (aux == NULL) return NULL;
@@ -1085,14 +1084,12 @@ asl_base_msg(asl_client_t *asl, uint32_t level, const struct timeval *tv, const 
 	asl_msg_set_key_val(aux, ASL_KEY_PID, aux_val);
 
 	/* OSActivityID */
-#ifdef HAVE_OS_ACTIVITY
 	osaid = os_activity_get_identifier(OS_ACTIVITY_CURRENT, NULL);
 	if (osaid)
 	{
 		snprintf(aux_val, sizeof(aux_val), "0x%016llx", osaid);
 		asl_msg_set_key_val(aux, ASL_KEY_OS_ACTIVITY_ID, aux_val);
 	}
-#endif
 
 	/* Sender */
 	if ((sstr == NULL) && (asl != NULL))
@@ -1580,7 +1577,7 @@ os_log_with_args_wrapper(void *addr, int level, const char *format, ...)
 	os_log_type_t type = shim_asl_to_log_type[level];
 
 	va_start(ap, format);
-	os_log_with_args(OS_LOG_DEFAULT, type, format, ap, addr);
+    os_log_with_args_4syslog(OS_LOG_DEFAULT, type, format, ap, addr);
 	va_end(ap);
 }
 
@@ -1608,7 +1605,7 @@ asl_client_internal_send(asl_object_t obj, asl_object_t msg, void *addr)
 
 		/*
 		 * If the return address and the format string are from different
-		 * binaries, os_log_with_args will not record the return address.
+		 * binaries, os_log_with_args_4syslog will not record the return address.
 		 * Work around this by passing a dynamic format string.
 		 */
 		char dynamic_format[] = "%s";

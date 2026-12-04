@@ -55,6 +55,11 @@ from them.
   (SPDX:APSL-2.0; its files without a notice of their own, the tests and
   the install script, are under its APPLE_LICENSE). Its headers replace
   the seed SDK's copies.
+- libsystem_asl: on the darwin25 branch, the sources of syslog-406's
+  libsystem_asl.tproj/src (Darwin 25, tag of
+  github.com/apple-oss-distributions/syslog), and its aslcommon/asl_ipc.defs
+  (the same as BSD/syslog's), unmodified on import (SPDX:APSL-2.0); its
+  headers are still the seed SDK's
 - Libinfo: Libinfo-538 (175 of 190) (SPDX:APSL-2.0); since 1 Dec 2026 its
   rpc.subproj and nis.subproj are OpenBSD's code instead (below)
 - Libnotify: Libnotify-241.100.2 (35 of 39) (SPDX:APSL-2.0)
