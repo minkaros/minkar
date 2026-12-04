@@ -9,15 +9,15 @@ if [ "${PLATFORM_NAME/iphone/}" != "${PLATFORM_NAME}" ]; then exit 0; fi
 OSV="$DSTROOT"/usr/local/OpenSourceVersions
 OSL="$DSTROOT"/usr/local/OpenSourceLicenses
 mkdir -p -m 0755 "$OSV" "$OSL"
-install -C -m 0444 removefile.plist "$OSV"
-install -C -m 0444 LICENSE "$OSL"/removefile.txt
+install -o "$INSTALL_OWNER" -g "$INSTALL_GROUP" -m 0444 removefile.plist "$OSV"
+install -o "$INSTALL_OWNER" -g "$INSTALL_GROUP" -m 0444 LICENSE "$OSL"/removefile.txt
 
 function InstallManPages() {
 	for MANPAGE in "$@"; do
 		SECTION=`basename "${MANPAGE/*./}"`
 		MANDIR="$DSTROOT"/usr/share/man/man"$SECTION"
-		install -d -m 0755 "$MANDIR"
-		install -C -m 0444 "$MANPAGE" "$MANDIR"
+		install -d -o "$INSTALL_OWNER" -g "$INSTALL_GROUP" -m 0755 "$MANDIR"
+		install -o "$INSTALL_OWNER" -g "$INSTALL_GROUP" -m 0444 "$MANPAGE" "$MANDIR"
 	done
 }
 
@@ -27,7 +27,7 @@ function LinkManPages() {
 	MANDIR="$DSTROOT"/usr/share/man/man"$SECTION"
 	shift
 	for LINK in "$@"; do
-		ln -f "$MANDIR/$MANPAGE" "$MANDIR/$LINK"
+		ln -hf "$MANDIR/$MANPAGE" "$MANDIR/$LINK"
 	done
 }
 
@@ -36,7 +36,8 @@ LinkManPages removefile.3 \
 	removefile_state_alloc.3 \
 	removefile_state_free.3 \
 	removefile_state_get.3 \
-	removefile_state_set.3
+	removefile_state_set.3 \
+	removefileat.3
 
 InstallManPages checkint.3 
 LinkManPages checkint.3 \
