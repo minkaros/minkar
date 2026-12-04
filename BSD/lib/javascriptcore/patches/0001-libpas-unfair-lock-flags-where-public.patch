@@ -4,9 +4,25 @@ It is public from macOS 15 on (__MAC_OS_X_VERSION_MIN_REQUIRED); built
 for an older system (Minkar is API 19, 10.15), libpas takes the plain
 os_unfair_lock_lock, as it does where the flags are not available.
 
---- a/Source/bmalloc/libpas/src/libpas/pas_lock.h	2026-11-07 01:12:26.241844759 -0500
-+++ b/Source/bmalloc/libpas/src/libpas/pas_lock.h	2026-11-07 01:12:26.269844182 -0500
-@@ -69,7 +69,7 @@
+The lock SPI (os/lock_private.h) is taken only when the build turns on
+its inline functions (OS_UNFAIR_LOCK_INLINE), the one way libpas uses
+it; without them each lock is an assertion that fails, so libpas
+crashed on its first allocation once the SDK had that header (Darwin
+25's libplatform). Otherwise the public lock, as above.
+
+--- a/Source/bmalloc/libpas/src/libpas/pas_lock.h
++++ b/Source/bmalloc/libpas/src/libpas/pas_lock.h
+@@ -54,7 +54,8 @@
+ 
+ #if PAS_OS(DARWIN)
+ 
+-#if defined(__has_include) && __has_include(<os/lock_private.h>) && (defined(LIBPAS) || defined(PAS_BMALLOC))
++#if defined(__has_include) && __has_include(<os/lock_private.h>) && (defined(LIBPAS) || defined(PAS_BMALLOC)) \
++    && defined(OS_UNFAIR_LOCK_INLINE) && OS_UNFAIR_LOCK_INLINE
+ #define PAS_USE_ULOCK_SPI 1
+ #define PAS_USE_ULOCK_FLAGS_API 0
+ #if !defined(OS_UNFAIR_LOCK_INLINE) || !OS_UNFAIR_LOCK_INLINE
+@@ -69,7 +70,7 @@
  #define OS_UNFAIR_LOCK_DATA_SYNCHRONIZATION 0x00010000
  #define OS_UNFAIR_LOCK_ADAPTIVE_SPIN 0x00040000
  
