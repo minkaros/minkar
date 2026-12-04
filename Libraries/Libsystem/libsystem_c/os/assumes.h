@@ -1,4 +1,5 @@
 /* Copyright (c) 2012, 2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -95,14 +96,16 @@ OS_ASSUME_PTR_ABI_SINGLE_BEGIN
 
 #define __os_crash_fmt(fmt, ...) \
 	({ \
-		const char *__null_terminated __fmt_tmp = NULL; \
-		char __buf[OS_CRASH_MSG_BUFSZ] = { 0 }; \
-		char *__OS_CSTR __composed = __unsafe_forge_null_terminated(char *__null_terminated, os_log_send_and_compose( \
-				OS_LOG_F_SEND | OS_LOG_F_COMPOSE, \
-				&__fmt_tmp, __buf, sizeof(__buf), \
-				OS_LOG_DEFAULT, OS_LOG_TYPE_ERROR, \
-				fmt, __VA_ARGS__)); \
-		_os_crash_msg(__fmt_tmp, __composed); \
+		/* Minkar: through libsystem_trace's os_log_pack (Minkar's own), */ \
+		/* which has no os_log_send_and_compose(). */ \
+	 	uint8_t buffer[1024]; \
+		size_t enclen = __os_log_encode(buffer, 1024, fmt, __VA_ARGS__, 0); \
+		const size_t size = os_log_pack_size(fmt, buffer, 0); \
+		uint8_t buf[size] __attribute__((aligned(alignof(os_log_pack_s)))); \
+		os_log_pack_t pack = (os_log_pack_t)&buf; \
+		uint8_t *payload = os_log_pack_fill(pack, size, errno, __builtin_return_address(0), fmt); \
+		memcpy(payload, buffer, enclen); \
+		_os_crash_fmt(pack, size); \
 		os_hardware_trap(); \
 	})
 

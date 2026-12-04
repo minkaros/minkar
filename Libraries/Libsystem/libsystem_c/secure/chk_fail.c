@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2007-2013 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -57,7 +58,8 @@
  * and always do overlap checks.
  */
 __attribute__ ((visibility ("hidden")))
-uint32_t __chk_assert_no_overlap = 1;
+/* Minkar: overlapping copies are not fatal, as on Darwin 19 (ravynOS). */
+uint32_t __chk_assert_no_overlap = 0;
 
 #if PR_13085474_CHECK
 static bool

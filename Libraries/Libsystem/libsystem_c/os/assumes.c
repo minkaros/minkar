@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2011, 2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -245,15 +246,19 @@ _os_crash_fmt_impl(os_log_pack_t pack, size_t pack_size)
 	_os_crash_impl(message);
 
 	/*
-	 * If libtrace has been initialized then we can call it
+	 * Minkar: libsystem_trace (Minkar's own) is looked up at run time, as
+	 * libsystem_c links before it; without it, or without its
+	 * os_log_pack_send_and_compose(), only the format string is kept.
 	 */
-	if (dlopen("libsystem_trace.dylib", RTLD_NOLOAD | RTLD_LAZY) == NULL) {
-		return false;
-	}
+	char *(*_os_log_pack_send_and_compose)(os_log_pack_t, os_log_t,
+			os_log_type_t, char *, size_t) =
+	    dlsym(RTLD_DEFAULT, "os_log_pack_send_and_compose");
+	if (!_os_log_pack_send_and_compose) return false;
 
-	extern char *os_log_pack_send_and_compose(os_log_pack_t, os_log_t, os_log_type_t, char *, size_t);
+	os_log_t __os_log_default = dlsym(RTLD_DEFAULT, "_os_log_default");
+	if (!__os_log_default) return false;
 
-	char *composed = os_log_pack_send_and_compose(pack, OS_LOG_DEFAULT,
+	char *composed = _os_log_pack_send_and_compose(pack, __os_log_default,
 			OS_LOG_TYPE_ERROR, NULL, 0);
 
 	abort_with_payload(OS_REASON_LIBSYSTEM, OS_REASON_LIBSYSTEM_CODE_FAULT, pack, pack_size, composed, 0);

@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1999-2018 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -149,7 +150,11 @@ __thread_stack_pcs(vm_address_t *buffer, unsigned max, unsigned *nb,
 	frame = __builtin_frame_address(0);
 	next = (void*)pthread_stack_frame_decode_np((uintptr_t)frame, NULL);
 
+#if MINKAR_DYLD_HAS_STACK_RANGE
 	_dyld_stack_range(&dyldstackbot, &dyldstacktop);
+#endif
+	/* Minkar: dyld-750 runs on the thread's stack and has no stack of its
+	 * own, so no _dyld_stack_range() and the range stays empty. */
 
 	if (!ISALIGNED(frame)) {
 		return 0;

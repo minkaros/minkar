@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2017 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -38,7 +39,8 @@
 #include "dirstat.h"
 #include "dirstat_collection.h"
 
-#if !TARGET_OS_SIMULATOR
+/* Minkar: no APFS (out of scope), so the fallback that walks the tree. */
+#if 0 && !TARGET_OS_SIMULATOR
 #define HAS_APFS
 #endif
 

@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2023 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -284,7 +285,13 @@ int	 putenv(char *_LIBC_CSTR) __DARWIN_ALIAS(putenv);
 int	 putenv(char *_LIBC_CSTR) LIBC_ALIAS(putenv);
 #endif /* !LIBC_ALIAS_PUTENV */
 //End-Libc
+/* Minkar: as on Darwin 19 (ravynOS), kexts that include this header next to
+ * libkern's <libkern/libkern.h> (with <os/object.h> first) see its random(). */
+#ifdef __OS_OBJECT__
+unsigned int random(void) __swift_unavailable("Use arc4random instead.");
+#else
 long	 random(void) __swift_unavailable("Use arc4random instead.");
+#endif
 int	 rand_r(unsigned *) __swift_unavailable("Use arc4random instead.");
 //Begin-Libc
 #ifdef __LIBC__
