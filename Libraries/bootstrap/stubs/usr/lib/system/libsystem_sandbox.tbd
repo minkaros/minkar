@@ -19,6 +19,7 @@
         "text": {
           "global": [
             "_sandbox_check",
+            "_sandbox_check_by_audit_token",
             "_sandbox_free_error",
             "_sandbox_init",
             "_sandbox_init_with_parameters",

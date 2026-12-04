@@ -112,6 +112,10 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	# XPC's public headers are libxpc's own (one copy, kept with its code).
 	rsync -cL ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libxpc/xpc/*.h \
 		${MINKAR_SDKROOT}/usr/include/xpc/
+	# copyfile's headers are its own as well, here and not in its build:
+	# libc++ (Kernel's stage, before Libsystem) includes copyfile.h.
+	cd ${ROOT_SOURCE_DIR}/Libraries/Libsystem/copyfile && rsync -c copyfile.h \
+		copyfile_private.h xattr_flags.h xattr_properties.h ${MINKAR_SDKROOT}/usr/include/
 
 SUBDIR = rpcsvc
 

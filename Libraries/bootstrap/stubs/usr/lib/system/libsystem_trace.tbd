@@ -47,6 +47,7 @@
             "__os_activity_initiate",
             "__os_activity_initiate_f",
             "__os_activity_label_useraction",
+            "__os_log_create",
             "__os_log_debug",
             "__os_log_emit_buffer",
             "__os_log_emit_va",

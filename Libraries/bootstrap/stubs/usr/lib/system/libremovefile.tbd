@@ -2,7 +2,7 @@
   "main_library": {
     "current_versions": [
       {
-        "version": "48"
+        "version": "85"
       }
     ],
     "exported_symbols": [
@@ -15,12 +15,14 @@
             "___removefile_rename_unlink",
             "___removefile_sunlink",
             "___removefile_tree_walker",
+            "___removefile_tree_walker_slim",
             "_removefile",
             "_removefile_cancel",
             "_removefile_state_alloc",
             "_removefile_state_free",
             "_removefile_state_get",
-            "_removefile_state_set"
+            "_removefile_state_set",
+            "_removefileat"
           ]
         }
       }

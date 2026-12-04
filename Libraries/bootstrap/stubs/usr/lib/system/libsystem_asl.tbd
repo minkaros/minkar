@@ -2,7 +2,7 @@
   "main_library": {
     "current_versions": [
       {
-        "version": "377.0.1"
+        "version": "406"
       }
     ],
     "exported_symbols": [
@@ -26,10 +26,7 @@
             "__asl_server_create_aux_link",
             "__asl_server_match",
             "__asl_server_message",
-            "__asl_server_prune",
-            "__asl_server_query",
             "__asl_server_query_2",
-            "__asl_server_query_timeout",
             "__asl_server_register_direct_watch",
             "_asl_add_log_file",
             "_asl_add_output",

@@ -25,8 +25,6 @@ ${.OBJDIR}/lib${LIB}.dylib: lib${LIB}.a
 	mkdir -p ${SYSROOT_DIR}/usr/lib/system ${MINKAR_SDKROOT}/usr/lib/system
 	rsync -cL ${.TARGET} ${MINKAR_SDKROOT}/usr/lib/system/
 	rsync -cL ${.TARGET} ${SYSROOT_DIR}/usr/lib/system/
-	cd ${.CURDIR} && rsync -c copyfile.h copyfile_private.h xattr_flags.h \
-	  xattr_properties.h ${MINKAR_SDKROOT}/usr/include/
 	cd ${.CURDIR} && env PLATFORM=MacOSX DSTROOT=${MINKAR_SDKROOT} \
           bash ${.CURDIR}/xcodescripts/install_files.sh
 
