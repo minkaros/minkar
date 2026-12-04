@@ -153,6 +153,15 @@ os-activity-header: .PHONY
 	rsync -cL ${.CURDIR}/libsystem_trace/activity.h ${MINKAR_SDKROOT}/usr/include/os
 	rsync -cL ${.CURDIR}/libsystem_trace/stub.h ${MINKAR_SDKROOT}/usr/local/include/minkar
 
+# <sys/cdefs.h> includes libc-features.h, which libsystem_c generates:
+# Libsystem's own objects and libmacho, the first sub-library, include it
+# before libsystem_c's turn comes. Make it first, with libsystem_c's rule,
+# so a build from scratch finds it.
+_LIBC_FEATURES =	${ROOT_BINARY_DIR}/${CpuArch}/libc-features.h
+${SRCS:R:S/$/.o/} all_subdir_${DIRPRFX}${SUBDIR:[1]}: ${_LIBC_FEATURES}
+${_LIBC_FEATURES}:
+	${MAKE} -C ${.CURDIR}/libsystem_c ${.TARGET}
+
 # libSystem re-exports them all: linked after them, also with -j (a new
 # one was not there yet when it was linked).
 .for d in ${SUBDIR}

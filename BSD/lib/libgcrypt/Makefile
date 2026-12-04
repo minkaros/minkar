@@ -9,7 +9,10 @@ SUBDIR =
 EXTLIB =	libgcrypt
 EXTLIB_SYSTEM =	autotools
 # libgpg-error's gpgrt-config, in the SDK (it finds gpg-error.pc beside it).
-EXTLIB_ENV =	GPGRT_CONFIG=${SDK}/usr/local/webkit/bin/gpgrt-config
+# Its build-host tool (gost-s-box) is made with CC_FOR_BUILD, gcc unless
+# told: the host's cc, as libgpg-error, dash and bash do.
+EXTLIB_ENV =	GPGRT_CONFIG=${SDK}/usr/local/webkit/bin/gpgrt-config \
+		CC_FOR_BUILD=cc
 # The C versions of the multi-precision routines (their assembly is not
 # assembled for this target).
 EXTLIB_OPTIONS = --disable-doc --disable-asm

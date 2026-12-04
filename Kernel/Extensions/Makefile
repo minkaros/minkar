@@ -21,7 +21,9 @@ all: kernelcache
 EXTENSIONS = ${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/Extensions
 XNU_OBJDIR = ${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu
 
-kernelcache: ${SUBDIR}
+# Made again when the kernel is, not only when a kext is: a kernel built
+# alone (ONLY_STAGE=Kernel) would otherwise boot from the old cache.
+kernelcache: ${SUBDIR} ${XNU_OBJDIR}/sym/kernel
 	@echo Generating prelinked kernel cache
 	${TOOLS}/plktool --fileset ${.OBJDIR}/${.TARGET}.tmp \
 	${XNU_OBJDIR}/sym/kernel \
