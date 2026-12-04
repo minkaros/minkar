@@ -82,7 +82,8 @@ an x86-64 CPU with AVX if the boot test runs under KVM.
   yacc, public domain: libxkbcommon's parser is generated with it, not
   bison), `ruby` (2.5 or later: JavaScriptCore's build generates code
   with it), and `gperf` and `unifdef` (WebCore's build generates its
-  lookup tables and WebKit's GLib headers with them)
+  lookup tables and WebKit's GLib headers with them), and `bzip2 lbzip2`
+  (tar unpacks the `.tar.bz2` downloads, pcre2's among them, with them)
 * Bootable image and boot test: `nasm gdisk dosfstools mtools hfsprogs`,
   `qemu-system-x86 ovmf` (the boot test runs QEMU under TCG unless
   `BOOTTEST_ACCEL=kvm`; its VM is an Ivy Bridge, `-cpu IvyBridge`, since
