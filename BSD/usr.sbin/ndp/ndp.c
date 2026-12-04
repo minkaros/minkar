@@ -84,6 +84,9 @@
 #include <net/if_dl.h>
 #include <net/if_types.h>
 #include <net/route.h>
+#ifndef RTF_LLDATA
+#define RTF_LLDATA	RTF_LLINFO	/* Minkar: Darwin 25's name for it (0x400) */
+#endif
 
 #include <netinet/in.h>
 #include <netinet/if_ether.h>
@@ -779,6 +782,7 @@ again:
 			xo_emit("{d:/ %-9.9s}{e:expires_sec/%d}", "expired", expire_in);
 
 		char *lle_state = "";
+#ifndef __APPLE__	/* Minkar: Darwin 25 reports no neighbor state here (no rmx_state) */
 		switch (rtm->rtm_rmx.rmx_state) {
 		case ND6_LLINFO_NOSTATE:
 			lle_state = "N";
@@ -807,6 +811,7 @@ again:
 			lle_state = "?";
 			break;
 		}
+#endif
 		xo_emit(" {:neighbor-state/%s}", lle_state);
 
 		isrouter = rtm->rtm_flags & RTF_GATEWAY;

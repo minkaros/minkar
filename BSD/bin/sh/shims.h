@@ -11,8 +11,9 @@
 
 typedef int (*fn_t)(const void *, const void *, void *);
 
-char * strchrnul(char * s, char ch);
+/* strchrnul(): Libc-1752 has it. */
 int eaccess(const char * p, int mode);
+/* reallocarray(): defined in libbsdcompat; strchrnul() is Libc-1752's. */
 void * reallocarray(void * p, size_t n, size_t size);
 int qsort_s(void * base, size_t nmemb, size_t size, fn_t compar, void * thunk);
 

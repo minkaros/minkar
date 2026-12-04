@@ -20,15 +20,7 @@ set -eu
 : "${BUILD_DIR:?}"
 SRC=$(pwd)
 OUT=$BUILD_DIR/arm64
-# The arm headers come from the XNU the SDK's headers come from: Kernel/xnu,
-# or, while the userland stays on an older kernel than Kernel/xnu's, the one
-# Kernel/xnu-userland/MANIFEST pins (the Makefile's XNU_USERLAND).
 XNU=$SRC/Kernel/xnu
-if [ -f "$SRC/Kernel/xnu-userland/MANIFEST" ]; then
-	commit=$(awk '$1 == "commit" { print substr($2, 1, 12) }' "$SRC/Kernel/xnu-userland/MANIFEST")
-	XNU=$BUILD_DIR/src-cache/minkar-xnu19-$commit/Kernel/xnu
-	[ -d "$XNU" ] || { echo "arm64-compile: no $XNU (the build fetches it)" >&2; exit 1; }
-fi
 JOBS=${JOBS:-4}
 
 inc=$OUT/include

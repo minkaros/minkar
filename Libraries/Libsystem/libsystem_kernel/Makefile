@@ -327,6 +327,20 @@ ${.OBJDIR}/libmach.a: ${MACH_DEFS} ${.OBJDIR}/xnu-external/architecture
 # The *_internal.h headers come from mach_install_mig.sh (internal_hdr),
 # which makes them, as libsyscall needs, for a 32-bit architecture.
 
+# The MIG interfaces' user headers (mach/task.h, mach/mach_host.h...) into
+# the SDK, as Darwin 25's Libsyscall installs them (its xnu no longer does):
+# before anything else of the userland builds (Kernel's installhdrs_userland).
+mig-headers: .PHONY ${.OBJDIR}/libmach.a
+	mkdir -p ${MINKAR_SDKROOT}/usr/include ${MINKAR_SDKROOT}/usr/local/include
+	# The public <mach/mach.h> without its PRIVATE part (the aux data of
+	# mach_msg2, whose types only the private <mach/message.h> has), as
+	# Libsyscall installs it.
+	${UNIFDEF} -UPRIVATE -o ${.OBJDIR}/mig_hdr/include/mach/mach.h.public \
+	    ${.OBJDIR}/mig_hdr/include/mach/mach.h || [ $$? -eq 1 ]
+	rsync -rc --exclude=mach/mach.h ${.OBJDIR}/mig_hdr/include/ ${MINKAR_SDKROOT}/usr/include/
+	rsync -c ${.OBJDIR}/mig_hdr/include/mach/mach.h.public ${MINKAR_SDKROOT}/usr/include/mach/mach.h
+	rsync -rc ${.OBJDIR}/mig_hdr/local/include/ ${MINKAR_SDKROOT}/usr/local/include/
+
 lib${LIB}.a: ${.OBJDIR}/libmach.a ${.OBJDIR}/libsyscalls.a
 # Every object includes MIG's headers (mig_hdr), which libmach.a's rule
 # generates: also with -j, and from a clean object directory.
@@ -365,6 +379,7 @@ ${.OBJDIR}/lib${LIB}.dylib: ${.OBJDIR}/_libc_funcptr.o ${.OBJDIR}/_libc_weak_fun
 	  ${XNU}/libsyscall/wrappers/libproc/libproc.h || test $$? -eq 1
 	rsync -c ${.OBJDIR}/libproc.h ${XNU}/libsyscall/wrappers/spawn/spawn.h ${MINKAR_SDKROOT}/usr/include/
 	rsync -c ${XNU}/libsyscall/wrappers/libproc/libproc_internal.h \
+	  ${XNU}/libsyscall/wrappers/libproc/libproc_private.h \
 	  ${XNU}/libsyscall/wrappers/spawn/spawn_private.h \
 	  ${MINKAR_SDKROOT}/usr/local/include/
 	${TOOLS}/llvm-libtool-darwin -static -no_warning_for_no_symbols \

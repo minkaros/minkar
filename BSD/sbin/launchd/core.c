@@ -36,6 +36,11 @@
 #include <mach/exception.h>
 #include <mach/host_reboot.h>
 #include <sys/types.h>
+#include <sys/fileport.h>	/* Darwin 25 declares fileport_t only here */
+#ifndef TASK_SEATBELT_PORT
+/* Darwin 25 retired it (only a log level depends on it here). */
+#define TASK_SEATBELT_PORT	7
+#endif
 #include <sys/queue.h>
 #include <sys/event.h>
 #include <sys/stat.h>

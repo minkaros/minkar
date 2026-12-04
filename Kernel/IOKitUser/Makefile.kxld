@@ -23,11 +23,14 @@ SRCS =	kxld.c \
 	kxld_versionmin.c
 
 CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
-	-I${.CURDIR:H}/xnu/libkern -I${.CURDIR:H}/xnu/EXTERNAL_HEADERS \
-	-I${.CURDIR:H}/xnu/libkern/libkern -DPRIVATE -g \
+	-idirafter${.CURDIR:H}/xnu/libkern -idirafter${.CURDIR:H}/xnu/EXTERNAL_HEADERS \
+	-idirafter${.CURDIR:H}/xnu/libkern/libkern -DPRIVATE -g \
 	-Wno-nullability-completeness
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}
 
 all: lib${LIB}.a
 
+# kxld_sym.c needs Mach-O's stabs (N_BNSYM...): xnu's <mach-o/stab.h>,
+# not the SDK's BSD one, which now comes first.
+CFLAGS.kxld_sym.o = -include ${.CURDIR:H}/xnu/EXTERNAL_HEADERS/mach-o/stab.h
 .include <bsd.lib.mk>

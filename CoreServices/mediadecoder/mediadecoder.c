@@ -33,6 +33,7 @@
 #include <string.h>
 #include <sys/param.h>
 #include <sys/stat.h>
+#include <sys/fileport.h>	/* Darwin 25 declares fileport_t only here */
 #include <syslog.h>
 #include <unistd.h>
 

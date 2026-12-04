@@ -25,7 +25,7 @@ CLEANFILES += pmServer.c pmServer.h
 # The server side of IOKit's powermanagement subsystem.
 pmServer.c pmServer.h: ${ROOT_SOURCE_DIR}/Kernel/IOKitUser/pwr_mgt.subproj/powermanagement.defs
 	${MIG} -cc ${CC} -novouchers -DIOKIT -DPRIVATE \
-	    -I${XNU_USERLAND}/osfmk -I${IOKIT_HDRS}/Headers \
+	    -idirafter${XNU_USERLAND}/osfmk -I${IOKIT_HDRS}/Headers \
 	    -mmacos-version-min=${MACOS_VERSION_MIN} \
 	    -header /dev/null -user /dev/null -server pmServer.c \
 	    -sheader pmServer.h ${.ALLSRC}

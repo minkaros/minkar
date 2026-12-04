@@ -27,6 +27,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <sys/fileport.h>	/* Darwin 25 declares fileport_t only here */
 #include <unistd.h>
 
 extern int fileport_makeport(int fd, mach_port_t *port);

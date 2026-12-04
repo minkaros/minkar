@@ -12,29 +12,10 @@
 #include <stdint.h>
 #include <strings.h>
 
-char *
-strchrnul(char * s, char ch)
-{
-	char * result = strchr(s, ch);
-	if (!result)
-		return &s[strlen(s)];
-	return result;
-}
-
 int
 eaccess(const char *p, int mode)
 {
 	return access(p, mode);
-}
-
-void *
-reallocarray(void * p, size_t n, size_t size)
-{
-	if (size != 0 && n > SIZE_MAX / size) {
-		errno = ENOMEM;
-		return NULL;
-	}
-	return realloc(p, n * size);
 }
 
 /* C11's qsort_s through Darwin's qsort_r, whose comparator takes the

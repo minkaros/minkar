@@ -95,6 +95,12 @@ CWARNFLAGS.clang+=	-Wno-error=unused-but-set-parameter
 CWARNFLAGS.clang+=	-Wno-error=cast-function-type-mismatch
 .endif
 .endif # WARNS <= 6
+# Minkar: Darwin 25's headers name bridgeos in their availability macros,
+# a platform this clang does not know; it ignores the attribute and warns.
+CWARNFLAGS.clang+=	-Wno-error=availability
+# Libc-1752 marks vfork() and others deprecated (posix_spawn instead): the
+# FreeBSD commands that call them keep building, with the warning.
+CWARNFLAGS.clang+=	-Wno-error=deprecated-declarations
 .if ${WARNS} <= 3
 CWARNFLAGS.clang+=	-Wno-tautological-compare -Wno-unused-value\
 		-Wno-parentheses-equality -Wno-unused-function -Wno-enum-conversion

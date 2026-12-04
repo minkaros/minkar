@@ -65,6 +65,10 @@ ${CROSS}: ${.CURDIR}/darwin-toolchain.cmake.in ${.CURDIR}/shims/xcrun.in
 # Concurrency (async/await, tasks, actors) on the system's libdispatch:
 # it needs the compiler built with swift-syntax (#isolation).
 # objc_setHook_lazyClassNamer is API 20: weakly imported, left undefined.
+# No priority escalation: Darwin 25's SDK has dispatch's
+# swift_concurrency_private.h, which turns it on, but libdispatch-1542 lacks
+# the SPI it calls (dispatch_thread_override_self_with_base), and the
+# runtime targets 10.15, where it was off.
 ${BUILD}/.minkar-setup: ${SRC}/.minkar-patches ${CROSS} ${.CURDIR}/Makefile
 	rm -rf ${BUILD}
 	${TOOLENV} cmake -G Ninja -S ${SRC} -B ${BUILD} \
@@ -94,6 +98,7 @@ ${BUILD}/.minkar-setup: ${SRC}/.minkar-patches ${CROSS} ${.CURDIR}/Makefile
 	    -DSWIFT_ENABLE_VOLATILE=OFF -DSWIFT_STDLIB_ENABLE_CXX_INTEROP=OFF \
 	    -DSWIFT_BUILD_STDLIB_CXX_MODULE=OFF -DSWIFT_STDLIB_BUILD_PRIVATE=OFF \
 	    -DSWIFT_BUILD_STDLIB_EXTRA_TOOLCHAIN_CONTENT=OFF \
+	    -DSWIFT_STDLIB_EXTRA_C_COMPILE_FLAGS="-DSWIFT_CONCURRENCY_ENABLE_PRIORITY_ESCALATION=0" \
 	    > ${.OBJDIR}/stdlib-config.log 2>&1 || { tail -30 ${.OBJDIR}/stdlib-config.log; exit 1; }
 	touch ${.TARGET}
 

@@ -8,14 +8,13 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -w \
 	-Wno-implicit-function-declaration \
 	-Wno-int-conversion -Wno-implicit-int -fno-common \
 	-I${.CURDIR}/libsystem_c/darwin \
-	-I${XNU_USERLAND}/EXTERNAL_HEADERS \
+	-idirafter${XNU_USERLAND}/EXTERNAL_HEADERS \
 	-I${MINKAR_SDKROOT}/usr/include/pthread -I${.CURDIR}/private \
-	-I${XNU_USERLAND}/bsd \
-	-I${XNU_USERLAND}/libsyscall/mach \
-	-I${XNU_USERLAND}/libsyscall/wrappers \
+	-idirafter${XNU_USERLAND}/bsd \
+	-idirafter${XNU_USERLAND}/libsyscall/mach \
+	-idirafter${XNU_USERLAND}/libsyscall/wrappers \
 	-I${.CURDIR}/libsystem_c/include \
-	-I${XNU_USERLAND_OBJ}/bsd \
-	-I${XNU_USERLAND_OBJ}/EXPORT_HDRS/osfmk \
+	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${ROOT_BINARY_DIR}/${CpuArch} \
 	-I${MINKAR_SDKROOT}/usr/include \
 	-I${MINKAR_SDKROOT}/usr/local/include \

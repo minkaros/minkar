@@ -22,7 +22,7 @@ CFLAGS = -DAPPLE_OSX_mDNSResponder -D_DARWIN_C_SOURCE \
 	-I${ROOT_SOURCE_DIR}/BSD/usr.sbin/mDNSResponder/mDNSCore \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders \
-	-I${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers
+	-idirafter${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers
 
 LDFLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} -umbrella System \
 	-Wl,-syslibroot,${MINKAR_SDKROOT}/usr/lib \

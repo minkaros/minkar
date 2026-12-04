@@ -121,7 +121,7 @@ CFLAGS = -DOMITPENDINGKEYCAPS \
 	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
 	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/san \
 	-include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
-	-include${MINKAR_SDKROOT}/usr/local/include/kernel/os/object.h \
+	-include${MINKAR_SDKROOT}/usr/include/os/object.h \
 	${CFLAGS.${.TARGET}}
 
 LDFLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} --sysroot=${MINKAR_SDKROOT} \

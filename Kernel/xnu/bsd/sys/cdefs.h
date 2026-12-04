@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2018 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -67,6 +68,15 @@
 #ifndef _CDEFS_H_
 #define _CDEFS_H_
 
+
+/*
+ * Minkar: the userland includes this header from xnu's sources too, not
+ * only as installhdrs writes it for one platform (unifdef, which takes this
+ * block out). There, without a platform, it is the Mac's, as installed.
+ */
+#if !defined(KERNEL) && !defined(XNU_PLATFORM_AppleTVOS) && !defined(XNU_PLATFORM_AppleTVSimulator) && !defined(XNU_PLATFORM_BridgeOS) && !defined(XNU_PLATFORM_DriverKit) && !defined(XNU_PLATFORM_iPhoneNanoSimulator) && !defined(XNU_PLATFORM_iPhoneOS) && !defined(XNU_PLATFORM_iPhoneOSNano) && !defined(XNU_PLATFORM_iPhoneSimulator) && !defined(XNU_PLATFORM_MacOSX) && !defined(XNU_PLATFORM_tvOS) && !defined(XNU_PLATFORM_tvSimulator) && !defined(XNU_PLATFORM_WatchOS) && !defined(XNU_PLATFORM_WatchSimulator) && !defined(XNU_PLATFORM_XROS) && !defined(XNU_PLATFORM_XRSimulator)
+#define XNU_PLATFORM_MacOSX 1
+#endif
 #if defined(__cplusplus)
 #define __BEGIN_DECLS   extern "C" {
 #define __END_DECLS     }

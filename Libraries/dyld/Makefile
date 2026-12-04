@@ -42,18 +42,18 @@ COMMONFLAGS = -Os -w --target=${CpuArch}-apple-darwin -dylib \
 	-Wno-nullability-completeness -Wno-incompatible-sysroot \
 	-Wno-availability -nostdinc++ -I${SDK_SOURCE_DIR}/usr/include/c++/v1 \
 	-I${.CURDIR}/src -I${.CURDIR}/dyld3/shared-cache \
-	-I${XNU_USERLAND}/bsd -I${.CURDIR}/dyld3 \
-	-I${.CURDIR}/../Libsystem/libsystem_c/include \
-	-I${.CURDIR}/../Libsystem/libsystem_c/locale \
-	-I${.CURDIR}/../Libsystem/libsystem_c/locale/FreeBSD \
-	-I${.CURDIR}/../Libsystem/libsystem_c/stdtime \
-	-I${.CURDIR}/../Libsystem/libsystem_c/stdtime/FreeBSD \
+	-idirafter${XNU_USERLAND}/bsd -I${.CURDIR}/dyld3 \
+	-idirafter${.CURDIR}/../Libsystem/libsystem_c/include \
+	-idirafter${.CURDIR}/../Libsystem/libsystem_c/locale \
+	-idirafter${.CURDIR}/../Libsystem/libsystem_c/locale/FreeBSD \
+	-idirafter${.CURDIR}/../Libsystem/libsystem_c/stdtime \
+	-idirafter${.CURDIR}/../Libsystem/libsystem_c/stdtime/FreeBSD \
 	-I${.CURDIR}/../Libsystem/private \
 	-I${.CURDIR}/../Libsystem/liblaunch -I${.CURDIR}/../openbsm \
-	-I${XNU_USERLAND}/libkern \
-	-I${XNU_USERLAND}/libsyscall/wrappers/libproc \
+	-idirafter${XNU_USERLAND}/libkern \
+	-idirafter${XNU_USERLAND}/libsyscall/wrappers/libproc \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
-	-I${XNU_USERLAND}/EXTERNAL_HEADERS
+	-idirafter${XNU_USERLAND}/EXTERNAL_HEADERS
 
 C_INCS= \
 	-include${SDK_SOURCE_DIR}/usr/include/AvailabilityInternal.h \
@@ -61,7 +61,7 @@ C_INCS= \
 	-include${SDK_SOURCE_DIR}/usr/include/AvailabilityMacros.h \
 	-include${SDK_SOURCE_DIR}/usr/include/Availability.h \
 	-include${SDK_SOURCE_DIR}/usr/include/mach.h \
-	-include${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_c/include/xlocale/_stdlib.h
+	-include${MINKAR_SDKROOT}/usr/include/xlocale/_stdlib.h
 
 CFLAGS.Loading.o = -fvisibility=hidden -fno-exceptions
 CFLAGS.MachOFile.o = -fno-exceptions

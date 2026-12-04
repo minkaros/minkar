@@ -43,10 +43,9 @@ PLATFORM_DIR=${ROOT_BINARY_DIR}/Developer/Platforms/Minkar.platform
 
 # The SUBDIRs (added to this list by bsd.subdir.mk) after xnu, as before.
 all: ${TARGETS} .WAIT
-# Two sets of headers (Docs/ADR/0003-Kernel-Upgrade.md, KX1): Darwin 19's
-# xnu (XNU_USERLAND, fetched by Developer/Minkar.sdk) installs the
-# userland's into Minkar.sdk, as before; xnu-12377 installs the kernel's
-# own into KERNEL_SDKROOT, which the kernel and the kexts build against.
+# xnu-12377 installs its headers twice: the userland's into Minkar.sdk
+# (XNU_USERLAND, the same xnu since stage 3, block 1, step 1) and the
+# kernel's into KERNEL_SDKROOT, which the kernel and the kexts build against.
 installhdrs: .PHONY installhdrs_userland installhdrs_kernel
 
 installhdrs_userland: .PHONY
@@ -68,7 +67,9 @@ installhdrs_userland: .PHONY
 		DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer HOST_FLEX=flex \
 		SYMROOT=${ROOT_BINARY_DIR} HOST_CC=${HOST_CC} HOST_BISON=bison \
 		HOST_CXX=${HOST_CXX} HOST_LD=${HOST_LD} \
-		HOST_CODESIGN_ALLOCATE=/bin/true installhdrs
+		HOST_CODESIGN_ALLOCATE=/bin/true ${XNU_HOST} installhdrs
+	# Darwin 25's xnu leaves the MIG interfaces' user headers to libsyscall.
+	${MAKE} -C ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_kernel mig-headers
 
 # The kernel's headers that are not xnu's (Kernel/include: Darwin 25's
 # firehose SPI) are looked up before the SDK's, which are the userland's.

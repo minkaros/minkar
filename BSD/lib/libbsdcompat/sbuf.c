@@ -35,6 +35,7 @@
 
 #include <sys/types.h>
 #include <sys/sbuf.h>
+#include "bsdcompat.h"
 
 #include <ctype.h>
 #include <stdarg.h>

@@ -48,8 +48,6 @@ SOFTWARE.*/
 #define CF_RC_BITS 0
 #endif
 
-typedef void *malloc_zone_t;
-
 // From Apple docs:
 // Returns a Boolean value that indicates whether the receiver is an instance of given class
 // or an instance of any class that inherits from that class.

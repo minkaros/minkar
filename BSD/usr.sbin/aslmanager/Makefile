@@ -31,7 +31,7 @@ CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_notify \
 	-I${MINKAR_SDKROOT}/usr/local/include \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/PrivateHeaders \
-	-idirafter ${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers
+	-idirafter${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-fuse-ld=${LD}
 LDADD =	-lbsm ${MINKAR_SDKROOT}/usr/lib/libz.a

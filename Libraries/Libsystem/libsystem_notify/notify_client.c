@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2003-2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -38,6 +39,7 @@
 #include <mach/mach_time.h>
 #include <sys/mman.h>
 #include <sys/fcntl.h>
+#include <sys/fileport.h>	/* Minkar: Darwin 25 has fileport_t only there */
 #include <sys/time.h>
 #include <bootstrap_priv.h>
 #include <errno.h>

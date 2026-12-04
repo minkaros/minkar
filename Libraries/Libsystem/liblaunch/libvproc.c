@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1999-2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_APACHE_LICENSE_HEADER_START@
  * 
@@ -603,7 +604,7 @@ _spawn_via_launchd(const char *label, const char *const *argv, const struct spaw
 			for (tmpp = spawn_attrs->spawn_env; *tmpp; tmpp++) {
 				char *eqoff, tmpstr[strlen(*tmpp) + 1];
 
-				strcpy(tmpstr, *tmpp, strlen(*tmpp));
+				strlcpy(tmpstr, *tmpp, sizeof(tmpstr));
 
 				eqoff = strchr(tmpstr, '=');
 

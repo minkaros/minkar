@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2001-2020 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -105,6 +106,10 @@
 #include <IOKit/network/IONetworkInterface.h>
 #include <IOKit/network/IONetworkStack.h>
 #include <IOKit/usb/USB.h>
+/* Minkar: Darwin 25's <net/if_var_private.h> defines if_type and
+ * if_typelen (if_data's fields); here they are variable names. */
+#undef if_type
+#undef if_typelen
 
 #ifdef kIONetworkStackUserCommandKey
 #define	USE_REGISTRY_ENTRY_ID

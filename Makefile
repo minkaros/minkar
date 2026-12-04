@@ -152,13 +152,11 @@ MACOS_VERSION_MIN = 10.15
 RUNTIME_SPEC_PATH = ${ROOT_SOURCE_DIR}/Developer/xcbuild/Specifications
 
 XNU_SOURCE_DIR = ${ROOT_SOURCE_DIR}/Kernel/xnu
-# Darwin 19's xnu, for the userland: pinned in Kernel/xnu-userland/MANIFEST
-# and fetched by Developer/Minkar.sdk (BSD/lib/libdrm/fetch.sh). Its build
-# products (EXPORT_HDRS) go to XNU_USERLAND_OBJ. Darwin 25's kernel
-# installs its headers into KERNEL_SDKROOT, for the kernel and the kexts.
-XNU_USERLAND_MANIFEST = ${ROOT_SOURCE_DIR}/Kernel/xnu-userland/MANIFEST
-XNU_USERLAND_COMMIT != awk '$$1 == "commit" { print substr($$2, 1, 12) }' ${XNU_USERLAND_MANIFEST}
-XNU_USERLAND = ${ROOT_BINARY_DIR}/src-cache/minkar-xnu19-${XNU_USERLAND_COMMIT}/Kernel/xnu
+# The userland's xnu: the kernel's own (Darwin 25) since stage 3, block 1,
+# step 5. Its userland headers go into Minkar.sdk (installhdrs_userland,
+# build products in XNU_USERLAND_OBJ); the kernel's build installs them
+# into KERNEL_SDKROOT too, for the kernel and the kexts.
+XNU_USERLAND = ${XNU_SOURCE_DIR}
 XNU_USERLAND_OBJ = ${ROOT_BINARY_DIR}/Kernel/xnu-userland
 KERNEL_SDKROOT = ${ROOT_BINARY_DIR}/Kernel/sdk
 KEXT_SOURCE_DIR = ${ROOT_SOURCE_DIR}/Kernel/Extensions
@@ -195,7 +193,7 @@ SUBDIR :=	${ONLY_STAGE}
 	MINKAR_SDKROOT_MACOSX SYSROOT_DIR TARGET_TRIPLE MAKEOBJDIRPREFIX \
 	TOOLCHAIN TOOLS SRCTOP OBJTOP SRCROOT OBJROOT MK_AUTO_OBJ MK_UNIFIED_OBJDIR \
 	HOST_CC HOST_CXX HOST_AR SOURCE_DATE_EPOCH TOOLCHAIN_SOURCE TOOLCHAIN_SRC \
-	LLVM_HOST_DIR XNU_USERLAND_MANIFEST XNU_USERLAND XNU_USERLAND_OBJ \
+	LLVM_HOST_DIR XNU_USERLAND XNU_USERLAND_OBJ \
 	KERNEL_SDKROOT
 
 version:

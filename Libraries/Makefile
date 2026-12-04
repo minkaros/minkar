@@ -37,10 +37,17 @@ all: libcxx_dylib compiler_rt
 #                  LLVM BUILTINS AND RUNTIME
 # ------------------------------------------------------------------------
 
+# The toolchain's compiler-rt (21.1.6-swift6.4.2-3) adds its own
+# include/runtime to the Darwin builtins' include path on a Linux host, and
+# its os/base.h and availability headers there are older than the SDK's,
+# Darwin 25's, which libdispatch's headers need (os_version_check.c). The
+# builtins take no flags of ours, so clang drops that -I itself
+# (CCC_OVERRIDE_OPTIONS), until the toolchain's copies are current.
+RUNTIME_NO_TC_HEADERS = CCC_OVERRIDE_OPTIONS="x-I${TOOLCHAIN_SRC}/llvm/compiler-rt/lib/builtins/../../../../include/runtime"
 RUNTIME_FLAGS = "--sysroot=${MINKAR_SDKROOT} -B${TOOLCHAIN}/usr/bin \
-	-I${XNU_USERLAND}/bsd \
-	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
+	-idirafter${XNU_USERLAND}/bsd \
+	-idirafter ${MINKAR_SDKROOT}/usr/local/include/kernel \
 	-Wno-incompatible-sysroot -Wno-user-defined-literals \
 	-Wno-nullability-completeness -Wno-expansion-to-defined \
 	-Wno-unused-command-line-argument \
@@ -75,7 +82,7 @@ runtime: bootstrap_stubs
 	-DCOMPILER_RT_BUILD_ORC=OFF -DCOMPILER_RT_EXTERNALIZE_DEBUGINFO=OFF \
 	-DCOMPILER_RT_BUILD_CTX_PROFILE=OFF -DCOMPILER_RT_BUILD_GWP_ASAN=OFF \
 	-DCOMPILER_RT_HAS_ATOMIC_KEYWORD=ON -DCOMPILER_RT_EXCLUDE_ATOMIC_BUILTIN=OFF 
-	env MAKEFLAGS="" .MAKEFLAGS="" \
+	env MAKEFLAGS="" .MAKEFLAGS="" ${RUNTIME_NO_TC_HEADERS} \
 		${GMAKE} -C${.OBJDIR}/llvm_target/compiler-rt -j${.MAKE.JOBS}
 	rsync -cL ${.OBJDIR}/llvm_target/compiler-rt/lib/minkar/libclang_rt.osx.a \
 	  ${MINKAR_SDKROOT}/usr/lib/
@@ -88,7 +95,7 @@ runtime: bootstrap_stubs
 #                           LIBUNWIND
 # ------------------------------------------------------------------------
 LIBUNWIND_FLAGS = -target ${CpuArch}-apple-darwin -isysroot${MINKAR_SDKROOT} \
-	-I${XNU_USERLAND}/bsd -fuse-ld=${LD} \
+	-idirafter${XNU_USERLAND}/bsd -fuse-ld=${LD} \
 	-I${MINKAR_SDKROOT}/usr/include/c++/v1 \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-Wno-incompatible-sysroot -Wno-user-defined-literals \
@@ -212,7 +219,7 @@ compiler_rt_exported: runtime
 	-DCOMPILER_RT_BUILD_CTX_PROFILE=OFF -DCOMPILER_RT_BUILD_GWP_ASAN=OFF \
 	-DCOMPILER_RT_HAS_ATOMIC_KEYWORD=ON -DCOMPILER_RT_EXCLUDE_ATOMIC_BUILTIN=OFF \
 	-DCOMPILER_RT_BUILTINS_HIDE_SYMBOLS=OFF
-	env MAKEFLAGS="" .MAKEFLAGS="" \
+	env MAKEFLAGS="" .MAKEFLAGS="" ${RUNTIME_NO_TC_HEADERS} \
 		${GMAKE} -C${.OBJDIR}/llvm_target/compiler-rt-exported -j${.MAKE.JOBS}
 
 compiler_rt: runtime libunwind libcxx compiler_rt_exported

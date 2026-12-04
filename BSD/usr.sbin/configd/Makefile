@@ -64,7 +64,7 @@ CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_notify \
 	-I${ROOT_SOURCE_DIR}/BSD/usr.sbin/mDNSResponder/mDNSShared \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/PrivateHeaders \
-	-idirafter ${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers \
+	-idirafter${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers \
 	-idirafter ${ROOT_SOURCE_DIR}/Kernel/Extensions/IOStorageFamily
 
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \

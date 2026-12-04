@@ -23,7 +23,7 @@ CFLAGS = -DMACH -D__APPLE__ -g -O2 -fblocks \
 	-I${.CURDIR}/../../openbsm -I${MINKAR_SDKROOT}/usr/local/include \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders \
-	-I${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/PrivateHeaders \
+	-idirafter${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/PrivateHeaders \
 	-include${MINKAR_SDKROOT}/usr/include/stdatomic.h
 
 LDFLAGS = -Wl,-syslibroot,${MINKAR_SDKROOT}/usr/lib \

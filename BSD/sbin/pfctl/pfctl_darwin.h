@@ -36,4 +36,17 @@
 #define TAILQ_END(head)			NULL
 #endif
 
+/* pf_ruleset.c's (built here): Darwin 25's <net/pfvar.h> declares them
+ * for the kernel only (KERNEL_PRIVATE). */
+struct pf_ruleset;
+struct pf_anchor;
+struct pf_rule;
+int	pf_get_ruleset_number(u_int8_t);
+void	pf_init_ruleset(struct pf_ruleset *);
+struct pf_anchor	*pf_find_anchor(const char *);
+struct pf_ruleset	*pf_find_ruleset(const char *);
+struct pf_ruleset	*pf_find_or_create_ruleset(const char *);
+void	pf_remove_if_empty_ruleset(struct pf_ruleset *);
+int	pf_anchor_setup(struct pf_rule *, const struct pf_ruleset *, const char *);
+
 #endif /* !_PFCTL_DARWIN_H */

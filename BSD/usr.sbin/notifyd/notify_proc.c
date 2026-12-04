@@ -34,6 +34,7 @@
 #include <sys/sysctl.h>
 #include <pthread.h>
 #include <sys/fcntl.h>
+#include <sys/fileport.h>	/* Darwin 25 declares fileport_t only here */
 #include <dispatch/private.h>
 #include <assert.h>
 #include "notify.h"

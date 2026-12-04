@@ -450,6 +450,19 @@ audit_triggers(mach_port_t __unused audit_port, int trigger)
 }
 
 /*
+ * Minkar: Darwin 25's audit_triggers.defs adds audit_analytics(), by which
+ * the kernel names a process that used auditing, for the vendor's usage
+ * statistics. Minkar keeps none: the message is taken and dropped.
+ */
+kern_return_t
+audit_analytics(mach_port_t __unused audit_port,
+    string_t __unused caller_id, string_t __unused caller_name)
+{
+
+	return (KERN_SUCCESS);
+}
+
+/*
  * Implementation of the auditd_control() MIG simpleroutine.  Simply a 
  * wrapper function.  This handles input from the audit(1) tool.
  */

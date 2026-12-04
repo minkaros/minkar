@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000, 2001, 2003-2005, 2008-2011, 2013, 2015-2017, 2019 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -39,6 +40,7 @@
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <sys/fileport.h>	/* Minkar: Darwin 25 has fileport_t only there */
 
 Boolean
 SCDynamicStoreNotifyFileDescriptor(SCDynamicStoreRef	store,

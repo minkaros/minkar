@@ -4,25 +4,16 @@ PLATFORM_DIR = ${ROOT_BINARY_DIR}/Developer/Platforms/Minkar.platform
 FPATH = /System/Library/Frameworks/System.framework
 libc_path = ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_c
 objc_path = ${ROOT_SOURCE_DIR}/Libraries/objc4
+# D25_HEADERS: the headers of libplatform, libpthread, libmalloc,
+# libdispatch and libsyscall's os/, Darwin 25's, as their builds see them.
+.include "${ROOT_SOURCE_DIR}/Libraries/Libsystem/darwin25.mk"
 
 all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
-	# Darwin 19's xnu, which the userland's headers and libsyscall come
-	# from while the kernel is Darwin 25's (Kernel/xnu-userland/MANIFEST).
-	sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh ${XNU_USERLAND_MANIFEST} \
-	    ${ROOT_BINARY_DIR}/src-cache > /dev/null
 	mkdir -p ${MINKAR_SDKROOT}${FPATH}/Versions/B
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/include
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/lib
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/bin
 	mkdir -p ${MINKAR_SDKROOT}/usr/include
-	# libdispatch's <os/object.h> and the os/ headers it pulls in, where
-	# <dispatch/dispatch.h> looks for them (their sources are with the
-	# kernel copies in usr/local/include/kernel/os).
-	mkdir -p ${MINKAR_SDKROOT}/usr/include/os
-.for h in object.h object_private.h voucher_private.h voucher_activity_private.h \
-	firehose_buffer_private.h firehose_server_private.h generic_unix_base.h
-	rsync -cL ${.CURDIR}/usr/local/include/kernel/os/${h} ${MINKAR_SDKROOT}/usr/include/os/
-.endfor
 	mkdir -p ${MINKAR_SDKROOT}/usr/lib
 	mkdir -p ${MINKAR_SDKROOT}/usr/bin
 	rsync -cL ${.CURDIR}/SDKSettings.plist ${.CURDIR}/SDKSettings.json \
@@ -56,24 +47,30 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	env SRCROOT=${libc_path} DSTROOT=${.OBJDIR}/libc-headers \
 		SDK_INSTALL_HEADERS_ROOT=. "PATH=${TOOLS}:${PATH}" ARCHS="${CpuArch} " \
 		VARIANT_PLATFORM_NAME=macosx bash ${libc_path}/xcodescripts/headers.sh
-	# The SDK's own files here, but not the headers Libc installs (its
-	# older copies here would replace them, and each pass would write
-	# them again).
+	# The other Darwin 25 components' headers (D25_HEADERS), staged too.
+	rm -rf ${.OBJDIR}/d25-headers && mkdir -p ${.OBJDIR}/d25-headers
+.for pair in ${D25_HEADERS}
+	mkdir -p ${.OBJDIR}/d25-headers/${pair:C/^[^:]*://}
+	rsync -rc --include='*/' --include='*.h' --exclude='*' \
+	    ${pair:C/:.*$//}/ ${.OBJDIR}/d25-headers/${pair:C/^[^:]*://}/
+.endfor
+	# The userland log's private headers libsystem_trace (Minkar's own) is
+	# written against, and Libc's os/assumes.h uses (os_log_pack_t).
+	rsync -rc ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_trace/xnu-6153/os/ \
+	    ${.OBJDIR}/d25-headers/usr/local/include/os/
+	# The SDK's own files here, but not the headers Libc and the others
+	# install (their older copies here would replace them, and each pass
+	# would write them again).
 	cd ${.OBJDIR}/libc-headers && find . -type f | sed 's|^\.||' > ${.OBJDIR}/libc-headers.list
+	cd ${.OBJDIR}/d25-headers && find . -type f | sed 's|^\.||' >> ${.OBJDIR}/libc-headers.list
 	rsync -rlc --exclude-from=${.OBJDIR}/libc-headers.list ${.CURDIR}/usr ${.CURDIR}/System ${MINKAR_SDKROOT}/
+	rsync -rlc ${.OBJDIR}/d25-headers/ ${MINKAR_SDKROOT}/
 	rsync -rlc ${.OBJDIR}/libc-headers/ ${MINKAR_SDKROOT}/
-	rsync -cL ${ROOT_SOURCE_DIR}/Libraries/Libsystem/private/pthread/tsd_private.h \
-		${MINKAR_SDKROOT}/usr/local/include/pthread/
 	# Generated files are made here and copied by content, so unchanged
 	# ones keep their dates (what includes them is not built again).
 	${XNU_USERLAND}/bsd/sys/make_symbol_aliasing.sh \
 		${MINKAR_SDKROOT} ${.OBJDIR}/_symbol_aliasing.h
 	rsync -c ${.OBJDIR}/_symbol_aliasing.h ${MINKAR_SDKROOT}/usr/include/sys/_symbol_aliasing.h
-	# libpthread's sys/ headers, Darwin 19's, from this seed (until the SDK
-	# moves to Darwin 25 with Libc): a script of libpthread-416's, kept here.
-	cd ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_pthread && \
-		env DSTROOT=${MINKAR_SDKROOT} SDK_INSTALL_HEADERS_ROOT=. \
-		sh ${.CURDIR}/install-pthread-sys-headers.sh
 	mkdir -p ${MINKAR_SDKROOT}/usr/include/objc
 	rsync -cL ${objc_path}/runtime/runtime.h ${objc_path}/runtime/objc.h \
 		${objc_path}/runtime/objc-sync.h ${objc_path}/runtime/objc-exception.h \

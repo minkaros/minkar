@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2007-2015 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -24,6 +25,7 @@
 #include <TargetConditionals.h>
 
 #include <sys/types.h>
+#include <sys/fileport.h>	/* Darwin 25 declares fileport_t only here */
 #include <sys/stat.h>
 #include <stdio.h>
 #include <stdlib.h>

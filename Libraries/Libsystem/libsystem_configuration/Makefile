@@ -27,7 +27,7 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${.CURDIR}/../libdispatch-1173/private -I${.CURDIR}/../liblaunch \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/PrivateHeaders \
 	-I${MINKAR_SDKROOT}/usr/local/include \
-	-idirafter ${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers
+	-idirafter${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/Headers
 
 LDFLAGS = -Wl,-syslibroot,${MINKAR_SDKROOT}/usr/lib -umbrella System \
 	-L${MINKAR_SDKROOT}/usr/lib -L${MINKAR_SDKROOT}/usr/lib/system \

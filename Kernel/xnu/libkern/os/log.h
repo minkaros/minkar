@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2015-2023 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -159,6 +160,30 @@ OS_ENUM(os_log_type, uint8_t,
 OS_EXPORT OS_NOTHROW OS_WARN_RESULT OS_OBJECT_RETURNS_RETAINED
 os_log_t
 os_log_create(const char *subsystem, const char *category);
+
+/*!
+ * @function os_log_type_enabled
+ *
+ * @abstract
+ * Returns if a log message of the given type would be recorded for a
+ * particular log object.
+ *
+ * @param log
+ * Pass OS_LOG_DEFAULT or a log object previously created with os_log_create.
+ *
+ * @param type
+ * The type of message (OS_LOG_TYPE_DEFAULT, _INFO, _DEBUG, _ERROR, _FAULT).
+ *
+ * @result
+ * Returns 'true' if messages of that type are enabled.
+ *
+ * Minkar: the SDK's public <os/log.h> is this one, and libsystem_trace
+ * (Minkar's own) exports this function, as on Darwin 19 (aca373f14f).
+ */
+__WATCHOS_AVAILABLE(3.0) __OSX_AVAILABLE(10.12) __IOS_AVAILABLE(10.0) __TVOS_AVAILABLE(10.0)
+OS_EXPORT OS_NOTHROW OS_WARN_RESULT
+bool
+os_log_type_enabled(os_log_t log, os_log_type_t type);
 
 /*!
  * @function os_log_info_enabled

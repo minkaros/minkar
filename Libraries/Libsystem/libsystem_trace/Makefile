@@ -8,7 +8,8 @@ CFLAGS = -Os -fno-builtin -mmacos-version-min=${MACOS_VERSION_MIN} --sysroot=${M
 	-ObjC -x objective-c -fblocks \
 	-DNUL=\'\0\' -Wno-nullability-completeness \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
-	-I${XNU_USERLAND}/libkern \
+	-I${.CURDIR}/xnu-6153 \
+	-idirafter${XNU_USERLAND}/libkern \
 	-I${ROOT_SOURCE_DIR}/Frameworks \
 	-I${MINKAR_SDKROOT}/usr/include \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/PrivateHeaders

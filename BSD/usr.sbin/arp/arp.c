@@ -48,6 +48,9 @@
 #include <net/if_dl.h>
 #include <net/if_types.h>
 #include <net/route.h>
+#ifndef RTF_LLDATA
+#define RTF_LLDATA	RTF_LLINFO	/* Minkar: Darwin 25's name for it (0x400) */
+#endif
 
 #include <netinet/in.h>
 #include <netinet/if_ether.h>

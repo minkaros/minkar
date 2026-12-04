@@ -141,6 +141,29 @@
 #ifndef sbuf_new_auto
 #define	sbuf_new_auto()	sbuf_new(NULL, NULL, 0, SBUF_AUTOEXTEND)
 #endif
+/* Its functions: Darwin 25's <sys/sbuf.h> declares them for the kernel
+ * only (KERNEL_PRIVATE); Darwin 19's did for everyone. */
+#include <stdarg.h>
+struct sbuf;
+__BEGIN_DECLS
+struct sbuf	*sbuf_new(struct sbuf *, char *, int, int);
+void	 sbuf_clear(struct sbuf *);
+int	 sbuf_setpos(struct sbuf *, int);
+int	 sbuf_bcat(struct sbuf *, const void *, size_t);
+int	 sbuf_bcpy(struct sbuf *, const void *, size_t);
+int	 sbuf_cat(struct sbuf *, const char *);
+int	 sbuf_cpy(struct sbuf *, const char *);
+int	 sbuf_vprintf(struct sbuf *, const char *, va_list) __printflike(2, 0);
+int	 sbuf_printf(struct sbuf *, const char *, ...) __printflike(2, 3);
+int	 sbuf_putc(struct sbuf *, int);
+int	 sbuf_trim(struct sbuf *);
+int	 sbuf_overflowed(struct sbuf *);
+void	 sbuf_finish(struct sbuf *);
+char	*sbuf_data(struct sbuf *);
+int	 sbuf_len(struct sbuf *);
+int	 sbuf_done(struct sbuf *);
+void	 sbuf_delete(struct sbuf *);
+__END_DECLS
 #ifndef __containerof
 #define	__containerof(x, s, m)	((s *)(void *)((char *)(x) - offsetof(s, m)))
 #endif

@@ -34,6 +34,7 @@
 #include <unistd.h>
 #include <corecrypto/cc_priv.h>
 #include <libc_private.h>
+#include <_libc_init.h>	// Minkar: Libc-1752 keeps struct _libc_functions here
 #include <pthread.h>
 #include <pthread/private.h>
 #if !TARGET_OS_DRIVERKIT
