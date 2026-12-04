@@ -377,10 +377,18 @@ static int socket_check_create(kauth_cred_t cred, int domain, int type, int prot
 
 /* ---- Sysctls and signals ---- */
 
-static int system_check_sysctlbyname(kauth_cred_t cred, const char *namestring, int *, size_t, user_addr_t old,
-    size_t, user_addr_t newvalue, size_t) {
+static int system_check_sysctlbyname(kauth_cred_t cred, const char *namestring, int *name, size_t namelen,
+    user_addr_t old, size_t, user_addr_t newvalue, size_t) {
 	Profile *p = cred_profile(cred);
 	if (p == NULL || namestring == NULL)
+		return 0;
+	/*
+	 * The tree's own nodes (0.x: sysctl.name, .next, .name2oid, .oidfmt)
+	 * describe the tree and hold no data; name2oid takes the name as its
+	 * "new" value. Darwin 25's Libc reaches every sysctl by name through
+	 * name2oid first, so they are not the profile's to decide.
+	 */
+	if (name != NULL && namelen > 0 && name[0] == 0)
 		return 0;
 	Check *c = check_alloc();
 	if (c == NULL)
