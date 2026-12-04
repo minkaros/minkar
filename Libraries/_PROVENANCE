@@ -61,7 +61,15 @@ from them.
   (the same as BSD/syslog's), unmodified on import (SPDX:APSL-2.0); its
   headers are still the seed SDK's
 - Libinfo: Libinfo-538 (175 of 190) (SPDX:APSL-2.0); since 1 Dec 2026 its
-  rpc.subproj and nis.subproj are OpenBSD's code instead (below)
+  rpc.subproj and nis.subproj are OpenBSD's code instead (below). On the
+  darwin25 branch, the eleven lookup.subproj files under the APSL 2.0 that
+  Libinfo-600 (Darwin 25, tag of github.com/apple-oss-distributions/Libinfo)
+  changed are its versions, unmodified on import: cache_module.c,
+  ds_module.c, file_module.c, kvbuf.c, libinfo.c, mdns_module.c,
+  muser_module.c, search_module.c, si_getaddrinfo.c, si_module.c and
+  si_module.h. Its files under the APSL 1.1 and those without a notice of
+  their own (its APPLE_LICENSE is the APSL 1.1: od_debug, DarwinDirectory)
+  are left out; the rest stays as above.
 - Libnotify: on the darwin25 branch, Libnotify-348.120.4 (Darwin 25, tag
   of github.com/apple-oss-distributions/Libnotify): the library's sources
   in libsystem_notify, notifyd's in BSD/usr.sbin/notifyd and notifyutil's

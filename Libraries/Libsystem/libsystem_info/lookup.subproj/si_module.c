@@ -63,7 +63,7 @@ typedef struct si_async_workunit_s
 	uint32_t err;
 	/* async support below */
 	uint32_t flags;
-	_Atomic(int32_t) refcount;
+	int32_t refcount;
 	void *callback;
 	void *context;
 	mach_port_t port;
@@ -80,6 +80,7 @@ static si_async_workunit_t *si_async_worklist = NULL;
 
 si_mod_t *si_module_static_search(void);
 si_mod_t *si_module_static_cache(void);
+si_mod_t *si_module_static_cache_file(void);
 si_mod_t *si_module_static_file(void);
 #ifdef MUSER_AVAILABLE
 si_mod_t *si_module_static_muser(void);
@@ -88,6 +89,9 @@ si_mod_t *si_module_static_muser(void);
 si_mod_t *si_module_static_ds(void);
 #endif
 si_mod_t *si_module_static_mdns(void);
+#ifdef DARWIN_DIRECTORY_AVAILABLE
+si_mod_t *si_module_static_darwin_directory(void);
+#endif
 
 static void *
 si_mod_dlsym(void *so, const char *name, const char *sym)
@@ -184,6 +188,8 @@ si_module_with_name(const char *name)
 	{
 		{ "search", si_module_static_search, NULL },
 		{ "cache", si_module_static_cache, NULL },
+		/* only used for getpwuid(< SYSTEM_UID_LIMIT) */
+		{ "cache_file", si_module_static_cache_file, NULL },
 		{ "file", si_module_static_file, NULL },
 #ifdef MUSER_AVAILABLE
 		{ "muser", si_module_static_muser, NULL },
@@ -192,6 +198,9 @@ si_module_with_name(const char *name)
 		{ "ds", si_module_static_ds, NULL },
 #endif
 		{ "mdns", si_module_static_mdns, NULL },
+#ifdef DARWIN_DIRECTORY_AVAILABLE
+		{ "darwin_directory", si_module_static_darwin_directory, NULL },
+#endif
 		{ NULL, NULL },
 	};
 
@@ -265,7 +274,7 @@ si_module_retain(si_mod_t *si)
 	if (si == NULL) return NULL;
 	if (si->flags & SI_MOD_FLAG_STATIC) return si;
 
-	atomic_fetch_add(&si->refcount, 1);
+	OSAtomicIncrement32Barrier(&si->refcount);
 
 	return si;
 }
@@ -279,7 +288,7 @@ si_module_release(si_mod_t *si)
 	if (si == NULL) return;
 	if (si->flags & SI_MOD_FLAG_STATIC) return;
 
-	i = atomic_fetch_sub(&si->refcount, 1);
+	i = OSAtomicDecrement32Barrier(&si->refcount);
 	if (i > 0) return;
 
 	pthread_mutex_lock(&module_mutex);
@@ -506,6 +515,13 @@ si_item_match(si_item_t *item, int cat, const void *name, uint32_t num, int whic
 
 LIBINFO_EXPORT
 int
+si_module_allows_caching(si_mod_t *si)
+{
+	return si != NULL && si->vtable->sim_is_valid != NULL;
+}
+
+LIBINFO_EXPORT
+int
 si_item_is_valid(si_item_t *item)
 {
 	si_mod_t *si;
@@ -514,8 +530,7 @@ si_item_is_valid(si_item_t *item)
 
 	si = item->src;
 
-	if (si == NULL) return 0;
-	if (si->vtable->sim_is_valid == NULL) return 0;
+	if (!si_module_allows_caching(si)) return 0;
 
 	return si->vtable->sim_is_valid(si, item);
 }
@@ -1038,7 +1053,7 @@ si_async_workunit_release(si_async_workunit_t *r)
 {
 	if (r == NULL) return;
 
-	if (atomic_fetch_sub(&(r->refcount), 1) != 0) return;
+	if (OSAtomicDecrement32Barrier(&(r->refcount)) != 0) return;
 
 #ifdef CALL_TRACE
 	fprintf(stderr, "** %s freeing worklist item %p\n", __func__, r);
@@ -1090,7 +1105,7 @@ si_async_launchpad(si_async_workunit_t *r)
 	 * Otherwise, setting it here prevents si_async_cancel from cancelling:
 	 * too late to cancel now!
 	 */
-	if (atomic_fetch_or((_Atomic(uint32_t) *)&(r->flags), WORKUNIT_CANCELLED_BIT_ADDRESS) == 1)
+	if (OSAtomicTestAndSetBarrier(WORKUNIT_CANCELLED_BIT_ADDRESS, &(r->flags)) == 1)
 	{
 		si_async_workunit_release(r);
 #ifdef CALL_TRACE
@@ -1179,7 +1194,7 @@ si_async_cancel(mach_port_t p)
 	 * Test and set the WORKUNIT_CANCELLED flag.
 	 * If it was already set, this work item has been executed - too late to really cancel.
 	 */
-	if (atomic_fetch_or((_Atomic(uint32_t) *)&(r->flags), WORKUNIT_CANCELLED_BIT_ADDRESS) == 1)
+	if (OSAtomicTestAndSetBarrier(WORKUNIT_CANCELLED_BIT_ADDRESS, &(r->flags)) == 1)
 	{
 		/* already executed */
 #ifdef CALL_TRACE

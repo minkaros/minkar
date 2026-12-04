@@ -1,6 +1,5 @@
 /*
- * Copyright (c) 2008-2018 Apple Inc. All rights reserved.
- * Modifications Copyright (c) 2026 The Minkar contributors
+ * Copyright (c) 2008-2022 Apple Inc. All rights reserved.
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -25,6 +24,7 @@
 #ifdef DS_AVAILABLE
 
 #include "libinfo_common.h"
+#include "od_debug.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -89,8 +89,7 @@ typedef struct
 } ds_si_private_t;
 
 extern uint32_t gL1CacheEnabled;
-/* Minkar: defined here, membership.c being built without the service. */
-int _si_opendirectory_disabled;
+extern int _si_opendirectory_disabled;
 
 static pthread_key_t _ds_serv_cache_key = 0;
 static xpc_pipe_t __od_pipe;	/* use accessor only */
@@ -130,6 +129,24 @@ static void
 _ds_serv_cache_free(void *x)
 {
 	if (x != NULL) si_item_release(x);
+}
+
+static void
+_od_xpc_pipe_close(void)
+{
+	if (__od_pipe != NULL) {
+		xpc_release(__od_pipe);
+		__od_pipe = NULL;
+	}
+}
+
+LIBINFO_EXPORT
+void
+lookup_close_connections()
+{
+	pthread_mutex_lock(&mutex);
+	_od_xpc_pipe_close();
+	pthread_mutex_unlock(&mutex);
 }
 
 LIBINFO_EXPORT
@@ -173,15 +190,14 @@ _od_xpc_pipe(bool resetPipe)
 
 	pthread_mutex_lock(&mutex);
 	if (resetPipe) {
-		xpc_release(__od_pipe);
-		__od_pipe = NULL;
+		_od_xpc_pipe_close();
 	}
 
 	if (__od_pipe == NULL) {
-		if (!issetugid() && getenv("OD_DEBUG_MODE") != NULL) {
+		if (!issetugid() && od_debug_enabled()) {
 			__od_pipe = xpc_pipe_create(kODMachLibinfoPortNameDebug, 0);
 		} else {
-			__od_pipe = xpc_pipe_create(kODMachLibinfoPortName, XPC_PIPE_FLAG_PRIVILEGED);
+			__od_pipe = xpc_pipe_create(kODMachLibinfoPortName, XPC_PIPE_PRIVILEGED | XPC_PIPE_PROPAGATE_QOS);
 		}
 	}
 
@@ -219,7 +235,7 @@ int
 _ds_running(void)
 {
 	kern_return_t status;
-	char *od_debug_mode = NULL;
+	bool od_debug_mode = false;
 
 	if (_ds_port != MACH_PORT_NULL) return 1;
 
@@ -227,7 +243,7 @@ _ds_running(void)
 	pthread_atfork(NULL, NULL, _ds_child);
 
 	if (!issetugid()) {
-		od_debug_mode = getenv("OD_DEBUG_MODE");
+		od_debug_mode = od_debug_enabled();
 	}
 
 	if (od_debug_mode) {
