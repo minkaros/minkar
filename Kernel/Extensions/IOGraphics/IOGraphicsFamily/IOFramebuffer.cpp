@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1998-2000 Apple Computer, Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -2334,9 +2335,6 @@ inline void IOFramebuffer::CheckShield( IOFramebuffer * inst )
     IOFB_END(CheckShield,0,0,0);
 }
 
-#include "AppleLogo.h"
-#include "AppleLogo2X.h"
-
 extern "C" size_t lzvn_decode(void * __restrict dst, size_t dst_size, const void * __restrict src, size_t src_size);
 
 #define rgb108(x) (((x) << 2) | ((x) >> 6))
@@ -2363,57 +2361,10 @@ static void IOFramebufferBootInitFB(IOVirtualAddress frameBuffer,
 	else
 		return;
 
-	if (!logo) logoData = NULL;
-	else
-	{
-		if (gIOFBBlackBootTheme)
-		{
-			if (2 == logo)
-			{
-				src      = &gAppleLogoBlack2XPacked[0];
-				clut     = &gAppleLogoBlack2XClut[0];
-				srcSize  = sizeof(gAppleLogoBlack2XPacked);
-				clutSize = sizeof(gAppleLogoBlack2XClut) / 3;
-			}
-			else
-			{
-				src      = &gAppleLogoBlackPacked[0];
-				clut     = &gAppleLogoBlackClut[0];
-				srcSize  = sizeof(gAppleLogoBlackPacked);
-				clutSize = sizeof(gAppleLogoBlackClut) / 3;
-			}
-		}
-		else
-		{
-			if (2 == logo)
-			{
-				src      = &gAppleLogo2XPacked[0];
-				clut     = &gAppleLogo2XClut[0];
-				srcSize  = sizeof(gAppleLogo2XPacked);
-				clutSize = sizeof(gAppleLogo2XClut) / 3;
-			}
-			else
-			{
-				src      = &gAppleLogoPacked[0];
-				clut     = &gAppleLogoClut[0];
-				srcSize  = sizeof(gAppleLogoPacked);
-				clutSize = sizeof(gAppleLogoClut) / 3;
-			}
-		}
-
-		lw  = (2 == logo) ? kAppleLogo2XWidth  : kAppleLogoWidth;
-		lh  = (2 == logo) ? kAppleLogo2XHeight : kAppleLogoHeight;
-		ox = (framebufferWidth - lw) / 2;
-		oy = (framebufferHeight - lh) / 2;
-
-		logoData = IONew(uint8_t, lw * lh);
-		if (!logoData) logo = 0;
-		else
-		{
-			unpackedSize = lzvn_decode(logoData, lw * lh, src, srcSize);
-			if (unpackedSize != (lw * lh)) logo = 0;
-		}
-	}
+	/* Minkar draws no vendor logo here: only the background. */
+	logo = 0;
+	logoData = NULL;
+	lw = lh = ox = oy = 0;
 
 	out = (uint32_t *) frameBuffer;
 	for (y = 0; y < framebufferHeight; y++)
