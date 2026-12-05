@@ -26,7 +26,8 @@ SRCS = gen/FreeBSD/arc4random.c \
 	string/FreeBSD/strdup.c \
 	string/FreeBSD/strrchr.c \
 	sys/gettimeofday.c \
-	sys/_libc_init.c
+	sys/_libc_init.c \
+	darwin/subsystem.c
 
 	#stdlib/FreeBSD/atexit.c 
 
@@ -63,6 +64,9 @@ CFLAGS.nanosleep.o = -DLIBC_ALIAS_NANOSLEEP
 CFLAGS.realpath.o = -DLIBC_ALIAS_REALPATH
 CFLAGS.gettimeofday.o = -I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders
 CFLAGS._libc_init.o = -I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders
+# dyld-1378 opens and stats files through the subsystem root (_subsystem_init,
+# open_with_subsystem, stat_with_subsystem); dyld has no __strlcat_chk.
+CFLAGS.subsystem.o = -I${.CURDIR:H}/darwin -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0
 
 all: lib${LIB}.a copylib
 
