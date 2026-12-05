@@ -27,7 +27,7 @@
 #include <IOKit/IOUserClient.h>
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Winconsistent-missing-override"
-#include <IOKit/pci/IOAGPDevice.h>
+#include <IOKit/pci/IOPCIDevice.h>
 #pragma clang diagnostic pop
 
 #include <IOKit/graphics/IOFramebuffer.h>
