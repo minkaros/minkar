@@ -61,7 +61,7 @@ LIBDYLD_SRCS =	libdyld/dyld_process_info.cpp \
 	minkar/availability.c minkar/objc_constants.c
 
 # Minkar's corecrypto (BSD-2): the SHA digests dyld checks code
-# directories and UUIDs with, in both.
+# directories and UUIDs with, in both (libdyld does not export them).
 CC_SRCS =	cc_clear.c algorithms/digest.c algorithms/sha1.c algorithms/sha2.c
 
 # Each variant's objects in its own directory (objs-VARIANT).
@@ -159,7 +159,7 @@ LINK_FLAGS =	--target=${CpuArch}-apple-macosx${MACOS_VERSION_MIN} \
 	--sysroot=${MINKAR_SDKROOT} -fuse-ld=${LD} -nostdlib
 
 ${.OBJDIR}/dyld: ${OBJS.dyld} ${OBJS.mach_o} ${OBJS.corecrypto} \
-    ${DYLD_STATIC_LIBS:@l@${exists($l):?$l:}@}
+    ${DYLD_STATIC_LIBS:@l@${exists($l):?$l:}@} ${.CURDIR}/Makefile
 	${CXX} ${LINK_FLAGS} -o ${.TARGET} ${OBJS.dyld} ${OBJS.mach_o} ${OBJS.corecrypto} \
 	    -Wl,-dylinker -Wl,-dylinker_install_name,/usr/lib/dyld \
 	    -Wl,-fixup_chains -Wl,-data_const -Wl,-no_inits -Wl,-dead_strip \
@@ -169,7 +169,7 @@ ${.OBJDIR}/dyld: ${OBJS.dyld} ${OBJS.mach_o} ${OBJS.corecrypto} \
 	    -Wl,-section_order,__TPRO_CONST,__data:__auth_got:__allocator \
 	    ${DYLD_STATIC_LIBS}
 
-${.OBJDIR}/libdyld.dylib: ${OBJS.libdyld} ${OBJS.mach_o} ${OBJS.corecrypto}
+${.OBJDIR}/libdyld.dylib: ${OBJS.libdyld} ${OBJS.mach_o} ${OBJS.corecrypto} ${.CURDIR}/Makefile
 	${CXX} ${LINK_FLAGS} -dynamiclib -o ${.TARGET} \
 	    ${OBJS.libdyld} ${OBJS.mach_o} ${OBJS.corecrypto} \
 	    -install_name /usr/lib/system/libdyld.dylib \
@@ -177,8 +177,9 @@ ${.OBJDIR}/libdyld.dylib: ${OBJS.libdyld} ${OBJS.mach_o} ${OBJS.corecrypto}
 	    -Wl,-no_inits -Wl,-dead_strip -Wl,-data_const \
 	    -Wl,-dirty_data_list,${.CURDIR}/configs/libdyld.dirty \
 	    "-Wl,-unexported_symbol,__ZNSt3*" \
+	    "-Wl,-unexported_symbol,_cc*" \
 	    -L${MINKAR_SDKROOT}/usr/lib/system -L${MINKAR_SDKROOT}/usr/lib \
-	    ${MINKAR_SDKROOT}/usr/local/lib/libCrashReporterClient.a \
+	    -lCrashReporterClient \
 	    -Wl,-no_warn_unused_dylibs \
 	    -Wl,-upward-lsystem_platform -Wl,-upward-lsystem_malloc \
 	    -Wl,-upward-lsystem_c -Wl,-upward-lsystem_pthread \
