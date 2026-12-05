@@ -57,7 +57,8 @@ LIBDYLD_SRCS =	libdyld/dyld_process_info.cpp \
 	common/MachOFile.cpp common/MachOLayout.cpp common/MachOLoaded.cpp \
 	common/ProcessAtlas.cpp common/SafeVMPrimitives.cpp \
 	common/TargetPolicy.cpp common/Utilities.cpp \
-	lsl/Allocator.cpp lsl/PVLEInt64.cpp
+	lsl/Allocator.cpp lsl/PVLEInt64.cpp \
+	minkar/availability.c
 
 # Minkar's corecrypto (BSD-2): the SHA digests dyld checks code
 # directories and UUIDs with, in both.
