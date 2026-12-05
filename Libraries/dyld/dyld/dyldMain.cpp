@@ -1,6 +1,7 @@
 /* -*- mode: C++; c-basic-offset: 4; tab-width: 4 -*-
  *
  * Copyright (c) 2020 Apple Inc. All rights reserved.
+ * Portions Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -1333,6 +1334,20 @@ static void initializeLibc(KernelArgs* kernArgs, void* dyldSharedCache) __attrib
 
     // setup so that open_with_subsystem() works
     _subsystem_init(apple);
+
+    // Minkar: a process started without standard descriptors (PID 1, from
+    // the kernel) gets the missing ones, never as a controlling terminal
+    // (O_NOCTTY): /dev/console for PID 1, /dev/null for any other.
+    for ( int fd = 0; fd <= 2; fd++ ) {
+        if ( ::fcntl(fd, F_GETFD) != -1 )
+            continue;
+        const char* path = (::getpid() == 1) ? "/dev/console" : "/dev/null";
+        int nfd = ::open(path, (fd == 0 ? O_RDONLY : O_WRONLY) | O_NOCTTY);
+        if ( (nfd >= 0) && (nfd != fd) ) {
+            ::dup2(nfd, fd);
+            ::close(nfd);
+        }
+    }
 #endif // TARGET_OS_EXCLAVEKIT
 }
 
