@@ -116,6 +116,12 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	# libc++ (Kernel's stage, before Libsystem) includes copyfile.h.
 	cd ${ROOT_SOURCE_DIR}/Libraries/Libsystem/copyfile && rsync -c copyfile.h \
 		copyfile_private.h xattr_flags.h xattr_properties.h ${MINKAR_SDKROOT}/usr/include/
+	# The resolver's public headers are libresolv's, as it installs them:
+	# <nameser.h>, with <arpa/nameser.h> a link to it, <resolv.h>, <dns.h>
+	# and <dns_util.h>. They must match the library's struct __res_state.
+	cd ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libresolv && rsync -c resolv.h \
+		nameser.h dns.h dns_util.h ${MINKAR_SDKROOT}/usr/include/
+	ln -sfn ../nameser.h ${MINKAR_SDKROOT}/usr/include/arpa/nameser.h
 
 SUBDIR = rpcsvc
 
