@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2019 Apple Inc. All rights reserved.
+ * Portions Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -3111,6 +3112,31 @@ Loader::ResolvedSymbol Loader::resolveSymbol(Diagnostics& diag, RuntimeState& st
         if ( result.targetLoader->hasExportedSymbol(diag, state, symbolName, Loader::staticLink, Loader::skipResolver, &result, &alreadySearched) ) {
             return result;
         }
+#if BUILDING_DYLD
+        // Minkar: some symbols the reference platform's CoreFoundation
+        // exports are Foundation's in Minkar, and some of its Foundation's
+        // are AppKit's. A program linked against CoreFoundation (or
+        // Foundation) for one of them finds it in the image Minkar has it
+        // in, if that image is loaded.
+        static const struct { const char* from; const char* to; } moved[] = {
+            { "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+              "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation" },
+            { "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+              "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit" },
+        };
+        const char* targetPath = result.targetLoader->path(state);
+        for ( const auto& m : moved ) {
+            if ( strcmp(targetPath, m.from) != 0 )
+                continue;
+            for ( const Loader* ldr : state.loaded ) {
+                if ( strcmp(ldr->path(state), m.to) != 0 )
+                    continue;
+                STACK_ALLOC_ARRAY(const Loader*, searchedMoved, state.loaded.size());
+                if ( ldr->hasExportedSymbol(diag, state, symbolName, Loader::staticLink, Loader::skipResolver, &result, &searchedMoved) )
+                    return result;
+            }
+        }
+#endif
     }
 #if !SUPPORT_CREATING_PREMAPPEDLOADERS
     const DylibPatch*  ignorePatchTable;
