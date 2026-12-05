@@ -42,7 +42,7 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(74 on 2026-12-04, on the darwin25 branch), and the CI refuses any new
+(79 on 2026-12-05, on the darwin25 branch), and the CI refuses any new
 one. By component:
 - Kernel/xnu (xnu-12377.121.6, on the darwin25 branch, transitional until
   replaced after this branch's gate M2): 13 under the APSL 1.1
@@ -85,6 +85,10 @@ one. By component:
 - Kernel/IOKitUser: none. IOCFUnserialize.yacc (and the
   IOCFUnserialize.tab.c made from it) is now libkern's
   OSUnserializeXML.y, under the APSL 2.0, made to build CF objects
+- Libraries/dyld (dyld-1378, on the darwin25 branch, transitional by the
+  maintainer's decision of 2026-12-03, until written in a clean room): 5
+  under the APSL 1.0, common/Defines.h, common/TargetPolicy.cpp and .h,
+  lsl/UUID.h and lsl/Vector.h
 - Libraries: libsystem_info (its APPLE_LICENSE, the text of the APSL
   1.1, which no file of it uses any more) and libsystem_notify (1, APSL
   1.1). dyld's chroot_util, which nothing installed or used, is gone

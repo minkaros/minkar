@@ -23,10 +23,17 @@
 #ifndef _DYLD_PROCESS_INFO_
 #define _DYLD_PROCESS_INFO_
 
+#include <TargetConditionals.h>
+#if !TARGET_OS_EXCLAVEKIT
+  #include <dispatch/dispatch.h>
+  #include <mach/mach.h>
+  #include <stdint.h>
+  #include <unistd.h>
+#endif
 #include <stdbool.h>
-#include <unistd.h>
-#include <mach/mach.h>
-#include <dispatch/dispatch.h>
+
+
+
 #include <uuid/uuid.h>
 
 //FIXME we should include dyld_priv.h, but we need to do this to workaround a header search path bug in tapi
@@ -49,7 +56,7 @@ extern "C" {
 //
 //
 
-enum dyld_notify_mode { dyld_notify_adding=0, dyld_notify_removing=1, dyld_notify_remove_all=2 };
+enum dyld_notify_mode { dyld_notify_adding=0, dyld_notify_removing=1, dyld_notify_remove_all=2, dyld_notify_dyld_moved=3 };
 // void _dyld_debugger_notification(enum dyld_notify_mode, unsigned long count, uint64_t machHeaders[]);
 
 
@@ -61,6 +68,12 @@ struct dyld_process_cache_info {
     bool        privateCache;           // process is using a private copy of its dyld cache
 };
 typedef struct dyld_process_cache_info dyld_process_cache_info;
+
+struct dyld_process_aot_cache_info {
+    uuid_t      cacheUUID;
+    uint64_t    cacheBaseAddress;
+};
+typedef struct dyld_process_aot_cache_info dyld_process_aot_cache_info;
 
 enum {
     dyld_process_state_not_started              = 0x00,     // process is suspended, dyld has not started running yet
@@ -83,6 +96,7 @@ typedef struct dyld_process_state_info dyld_process_state_info;
 
 typedef const struct dyld_process_info_base* dyld_process_info;
 
+#if !TARGET_OS_EXCLAVEKIT
 //
 // Generate a dyld_process_info object for specified task.
 //
@@ -105,8 +119,14 @@ extern void  _dyld_process_info_get_state(dyld_process_info info, dyld_process_s
 // fill in struct with info about dyld cache in use by process
 extern void  _dyld_process_info_get_cache(dyld_process_info info, dyld_process_cache_info* cacheInfo);
 
+// fill in struct with info about aot cache in use by process
+extern void  _dyld_process_info_get_aot_cache(dyld_process_info info, dyld_process_aot_cache_info* aotCacheInfo);
+
 // iterate all images in process
 extern void _dyld_process_info_for_each_image(dyld_process_info info, void (^callback)(uint64_t machHeaderAddress, const uuid_t uuid, const char* path));
+
+// iterate all aot images in process
+extern void _dyld_process_info_for_each_aot_image(dyld_process_info info, bool (^callback)(uint64_t x86Address, uint64_t aotAddress, uint64_t aotSize, uint8_t* aotImageKey, size_t aotImageKeySize))  __API_UNAVAILABLE(ios, tvos, watchos) __API_UNAVAILABLE(bridgeos);
 
 // iterate all segments in an image
 extern void _dyld_process_info_for_each_segment(dyld_process_info info, uint64_t machHeaderAddress, void (^callback)(uint64_t segmentAddress, uint64_t segmentSize, const char* segmentName));
@@ -135,6 +155,8 @@ extern void _dyld_process_info_notify_main(dyld_process_info_notify objc, void (
 // stop notifications and invalid dyld_process_info_notify object
 extern void  _dyld_process_info_notify_release(dyld_process_info_notify object);
 extern void  _dyld_process_info_notify_retain(dyld_process_info_notify object);
+
+#endif // !TARGET_OS_EXCLAVEKIT
 
 
 #ifdef __cplusplus
