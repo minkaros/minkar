@@ -1,0 +1,179 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
+ *
+ * What the PCI family's own files and its close users (the configurator,
+ * IOACPIFamily) share and drivers do not: the state behind
+ * IOPCIDevice::reserved and IOPCIBridge::reserved, the family's globals,
+ * and the controller of message-signalled interrupts.
+ *
+ * Written for Minkar in a clean room, from the users of this header in the
+ * tree (IOPCIConfigurator.cpp, IOPCIRange.cpp, IOACPIFamily's platform
+ * expert and ACPIPCIBridge) and the MSI and MSI-X chapters of the PCI Local
+ * Bus specification.
+ */
+
+#ifndef _IOKIT_PCI_IOPCIPRIVATE_H
+#define _IOKIT_PCI_IOPCIPRIVATE_H
+
+#include <IOKit/IOInterruptController.h>
+#include <IOKit/IOLocks.h>
+#include <libkern/OSDebug.h>
+#include <IOKit/pci/IOPCIBridge.h>
+
+struct IOPCIConfigEntry;
+struct IOPCIRange;
+
+/* What the family keeps for each function. */
+struct IOPCIDeviceExpansionData {
+	/* The configurator's entry for the function (it sets and clears it). */
+	IOPCIConfigEntry * configEntry;
+
+	/* Capability offsets, 0 when absent. */
+	UInt16 powerCap;
+	UInt16 msiCap;
+	UInt16 msixCap;
+	UInt16 expressCap;
+
+	/* Message-signalled interrupts: the controller's first vector for the
+	 * function, how many, and from which capability. */
+	IOPCIMessagedInterruptController * msiController;
+	UInt32        msiFirstVector;
+	UInt32        msiCount;
+	UInt8         msiMode;          /* kMSIModeNone, ...MSI, ...MSIX */
+	UInt8         msiEnabled;       /* the capability's enable bit is set */
+	UInt16        msiControl;       /* the capability's control register */
+	IOMemoryMap * msixTable;        /* the BAR holding the MSI-X table */
+	IOByteCount   msixTableOffset;
+	IOMemoryMap * msixPending;      /* the BAR holding the pending bits */
+	IOByteCount   msixPendingOffset;
+	UInt32        msiMessage[3];    /* address low, high, data of vector 0 */
+
+	/* The port of the first I/O range, for ioRead/ioWrite without a map. */
+	UInt32        ioBase;
+	bool          hasIO;
+
+	/* PCI power state (0 = D0) and the header saved across a power off. */
+	UInt8         pciPowerState;
+	bool          stateSaved;
+	UInt32        savedHeader[16];
+	UInt16        savedExpressControl[3];
+
+	/* Read-modify-writes of the command and MSI registers. */
+	IOSimpleLock * lock;
+};
+
+enum {
+	kMSIModeNone = 0,
+	kMSIModeMSI  = 1,
+	kMSIModeMSIX = 2
+};
+
+/* What the family keeps for each bridge. */
+struct IOPCIBridgeExpansionData {
+	/* The windows a host bridge reported (addBridge...Range), by
+	 * kIOPCIResourceType*: the configurator reads them. */
+	IOPCIRange * rangeLists[kIOPCIResourceTypeCount];
+	IOWorkLoop * workLoop;
+	bool         hostBridge;
+	bool         published;
+};
+
+/* The power states of nubs and bridges (IOPCIDevice.cpp). */
+extern IOPMPowerState gIOPCIPowerStates[kIOPCIDevicePowerStateCount];
+
+/* Most message vectors a function with MSI-X gets. */
+#define kIOPCIMaxMSIXVectors 8
+
+/* The family's globals (IOPCIBridge.cpp). */
+extern const IORegistryPlane * gIOPCIACPIPlane;
+extern UInt32                  gIOPCIFlags;
+extern const OSSymbol *        gIOPCIHPTypeKey;
+extern const OSSymbol *        gIOPCITunnelledKey;
+extern const OSSymbol *        gIOPCIHotplugCapableKey;
+extern const OSSymbol *        gIOPCIThunderboltKey;
+extern const OSSymbol *        gIOPCIDeviceHiddenKey;
+
+/*
+ * Properties of ACPI namespace devices the configurator reads (the path of
+ * a nub's ACPI device, its _DSD-style properties, and one of those that
+ * marks a port whose link comes and goes). Minkar's IOACPIFamily publishes
+ * none of them yet; the names follow the identifiers.
+ */
+#ifndef kACPIDevicePathKey
+#define kACPIDevicePathKey       "acpi-path"
+#endif
+#ifndef kACPIDevicePropertiesKey
+#define kACPIDevicePropertiesKey "device-properties"
+#endif
+#ifndef kACPIPCILinkChangeKey
+#define kACPIPCILinkChangeKey    "PCILinkChange"
+#endif
+
+/* The platform functions the family asks the platform expert for. */
+#define kIOPCIGetMessagedInterruptControllerFunction "GetMessagedInterruptController"
+#define kIOPCIGetMessagedInterruptAddressFunction    "GetMessagedInterruptAddress"
+#define kIOPCIResolvePCIInterruptFunction            "ResolvePCIInterrupt"
+#define kIOPCISetDeviceInterruptsFunction            "SetDeviceInterrupts"
+
+/*
+ * The controller of the processor vectors that PCI functions raise with
+ * messages (MSI and MSI-X). The platform expert makes one, for its range
+ * of free vectors, and passes it every interrupt on them (handleInterrupt,
+ * with the processor vector as the source). The bridges give each function
+ * that can signal messages a block of its vectors, as interrupt sources
+ * after the function's pin.
+ */
+class IOPCIMessagedInterruptController : public IOInterruptController
+{
+	OSDeclareDefaultStructors(IOPCIMessagedInterruptController)
+
+protected:
+	UInt32            fFirstVector;    /* the processor vector of vector 0 */
+	UInt32            fVectorCount;
+	UInt32 *          fAllocated;      /* one bit per vector */
+	UInt8 *           fPending;        /* raised while disabled */
+	IOSimpleLock *    fAllocLock;
+	const OSSymbol *  fName;
+	bool              fPublished;
+
+	void              updateFree(void);
+
+public:
+	/* vectorCount vectors, the first one being processor vector firstVector. */
+	virtual bool init(UInt32 vectorCount, UInt32 firstVector);
+	virtual void free(void) APPLE_KEXT_OVERRIDE;
+
+	/* Keeps vectors [first, first + count) (relative to firstVector) from use. */
+	virtual bool reserveVectors(UInt32 first, UInt32 count);
+
+	/* A block of count vectors; aligned to count (a power of two), as MSI
+	 * wants, when aligned. Returns the first or -1. */
+	SInt32 allocateVectors(UInt32 count, bool aligned = true);
+	void   deallocateVectors(UInt32 first, UInt32 count);
+
+	/* Shows the controller in the service plane, under the platform
+	 * expert, and lets interrupt sources find it by name. Once. */
+	void   publish(IOService * platform);
+
+	/* The processor vector of a vector of this controller. */
+	UInt32 processorVector(UInt32 vector) const { return fFirstVector + vector; }
+	const OSSymbol * getName(void) const { return fName; }
+
+	/* IOInterruptController */
+	virtual IOReturn getInterruptType(IOService * nub, int source,
+	    int * interruptType) APPLE_KEXT_OVERRIDE;
+	virtual IOInterruptAction getInterruptHandlerAddress(void) APPLE_KEXT_OVERRIDE;
+	virtual IOReturn handleInterrupt(void * refCon, IOService * nub, int source) APPLE_KEXT_OVERRIDE;
+	virtual bool vectorCanBeShared(IOInterruptVectorNumber vectorNumber,
+	    IOInterruptVector * vector) APPLE_KEXT_OVERRIDE;
+	virtual void initVector(IOInterruptVectorNumber vectorNumber,
+	    IOInterruptVector * vector) APPLE_KEXT_OVERRIDE;
+	virtual void disableVectorHard(IOInterruptVectorNumber vectorNumber,
+	    IOInterruptVector * vector) APPLE_KEXT_OVERRIDE;
+	virtual void enableVector(IOInterruptVectorNumber vectorNumber,
+	    IOInterruptVector * vector) APPLE_KEXT_OVERRIDE;
+};
+
+#endif /* _IOKIT_PCI_IOPCIPRIVATE_H */
