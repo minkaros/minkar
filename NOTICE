@@ -67,8 +67,15 @@ one. By component:
   mode is always off. bsd/vfs/vnode_if.sh, bsd/miscfs/devfs/reproto.sh,
   bsd/sys/trusted_execution_monitor.h and the TestDextRematch test
   service, which nothing on x86-64 needs, are gone
-- Kernel/Extensions, APSL 1.1: IOGraphics (42), IOPCIFamily (13)
-  and AppleI386PCI (3). IOACPIFamily's IOACPIPlatformDevice.cpp and its
+- Kernel/Extensions, APSL 1.1: IOGraphics (42). IOPCIFamily's
+  IOPCIDevice, IOPCIBridge (with IOPCI2PCIBridge) and
+  IOPCIMessagedInterruptController, their headers IOPCIDevice.h,
+  IOPCIBridge.h and IOPCIPrivate.h, and AppleI386PCI's host bridge
+  driver are Minkar's own (BSD-2-Clause), written in a clean room.
+  IOPCIFamily's IOAGPDevice.h, IOPCIDeviceMappedIO.cpp and VT-d sources
+  (vtd.c, dmar.h, balloc.c, rballoc.c), which nothing built or included,
+  and AppleI386PCI.h and AppleI386PCI's copy of PICShared.h are gone.
+  IOACPIFamily's IOACPIPlatformDevice.cpp and its
   three headers (include/IOKit/acpi) are Minkar's own (BSD-2-Clause),
   written in a clean room, and IOACPIInlineIO.h is gone. AppleAPIC's
   I/O APIC driver
