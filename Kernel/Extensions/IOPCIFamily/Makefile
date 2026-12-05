@@ -10,7 +10,6 @@ SRCS = IOPCIBridge.cpp \
 	IOPCIDevice.cpp \
 	IOPCIDeviceI386.cpp \
 	IOPCIConfigurator.cpp \
-	IOPCIDeviceMappedIO.cpp \
 	IOPCIRange.cpp \
 	IOPCIMessagedInterruptController.cpp
 #	PCIDriverKit/IOPCIDevice.iig
@@ -33,9 +32,6 @@ CFLAGS = -DPRIVATE=1 -DACPI_SUPPORT=1 \
 
 CXXSTD = gnu++17
 CSTD = gnu11
-
-CFLAGS.IOPCIDevice.o = -include${.CURDIR}/iig_shims.h
-
 
 #add_library(PCIDriverKitPEX8733 STATIC
 #	./PEX8733/PCIDriverKitPEX8733/PCIDriverKitPEX8733.iig
