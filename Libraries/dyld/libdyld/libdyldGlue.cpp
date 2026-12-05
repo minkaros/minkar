@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2017 Apple Inc. All rights reserved.
+ * Portions Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -842,10 +843,14 @@ uint32_t _dyld_launch_mode()
     return gAPIs->_dyld_launch_mode();
 }
 
+// Minkar: without a shared cache, dyld's own answer is always no; Minkar's
+// (minkar/objc_constants.c) looks in the loaded images' __cfstring sections.
+extern "C" bool minkar_dyld_is_objc_constant(DyldObjCConstantKind kind, const void* addr);
+
 bool _dyld_is_objc_constant(DyldObjCConstantKind kind, const void* addr)
 {
     checkTPROState();
-    return gAPIs->_dyld_is_objc_constant(kind, addr);
+    return minkar_dyld_is_objc_constant(kind, addr);
 }
 
 bool _dyld_has_fix_for_radar(const char* rdar)
