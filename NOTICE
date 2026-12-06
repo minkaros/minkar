@@ -72,8 +72,9 @@ one. By component:
   IOBacklightDisplay, IODisplayWrangler, IOI2CInterface and the headers
   in IOKit/graphics and IOKit/i2c) is Minkar's own (BSD-2-Clause),
   written in a clean room; IONDRVSupport, IOBootFramebuffer, the cursor
-  blitters, bmcompress.h, the wrangler's user clients and the private
-  headers no built file includes are gone. IOPCIFamily's
+  blitters, bmcompress.h, the wrangler's user clients, the private
+  headers no built file includes and IOGraphicsInterfaceTypes.h are
+  gone. IOPCIFamily's
   IOPCIDevice, IOPCIBridge (with IOPCI2PCIBridge) and
   IOPCIMessagedInterruptController, their headers IOPCIDevice.h,
   IOPCIBridge.h and IOPCIPrivate.h, and AppleI386PCI's host bridge
