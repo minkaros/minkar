@@ -55,7 +55,6 @@ SRCS +=	dis_tables.c dt_isadep.c darwin_shim.c
 MAN =
 YFLAGS =	-d -t	# -t: yydebug, which dt_cc.c sets
 LFLAGS =	-l	# lex's yytext[], which dt_impl.h declares
-LIBSYSTEM_PRIVATE =	${ROOT_SOURCE_DIR}/Libraries/Libsystem/private
 DT_INC =	-I${.OBJDIR} -I${.OBJDIR}/inc -I${DIST}/compat/opensolaris \
 	-I${DIST}/compat/opensolaris/sys \
 	-I${DIST}/include -I${DIST}/lib/libelf -I${DIST}/lib/libctf/common \
@@ -63,7 +62,7 @@ DT_INC =	-I${.OBJDIR} -I${.OBJDIR}/inc -I${DIST}/compat/opensolaris \
 	-I${DIST}/lib/libdtrace/apple -I${DIST}/lib/libdtrace/i386
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -DPRIVATE -DCTF_OLD_VERSIONS -DMINKAR_NO_OS_LOG ${DT_INC} \
-	-idirafter ${XNU}/libkern -idirafter ${LIBSYSTEM_PRIVATE} \
+	-idirafter ${XNU}/libkern \
 	-include ${.CURDIR}/dtrace_minkar.h
 CXXFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -DPRIVATE -DMINKAR_NO_OS_LOG ${DT_INC} -std=c++11 \

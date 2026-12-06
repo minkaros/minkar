@@ -16,7 +16,6 @@ INCLUDES = -I${KERNEL_SDKROOT}/usr/local/include/kernel \
 	  -I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern \
 	  -I${ROOT_SOURCE_DIR}/Kernel/xnu/libkern/firehose \
 	  -I${ROOT_SOURCE_DIR}/Kernel/xnu/bsd \
-	  -I${.CURDIR}/../Libsystem/private \
 	  -I${SDK_SOURCE_DIR}/usr/include \
 	  -I${MINKAR_SDKROOT}/usr/local/include \
 	  -I${MINKAR_SDKROOT}/usr/local/include/kernel
