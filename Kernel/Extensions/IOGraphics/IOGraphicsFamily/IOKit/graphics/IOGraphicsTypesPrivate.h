@@ -40,10 +40,11 @@
 extern "C" {
 #endif
 
-/* The window server's connection's methods (WSDisplay.m uses the ones it
- * needs by number). */
+/* The window server's connection's methods that IOFramebufferUserClient
+ * dispatches (WSDisplay.m calls 1, 2, 4, 5, 6, 7 and 19 by number). Every
+ * selector below kIOFBMethodCount takes a call of a fixed shape; the
+ * others return kIOReturnUnsupported. */
 enum {
-	kIOFBMethodCreateSharedCursor		= 0,	/* in: version, width, height */
 	kIOFBMethodGetPixelInformation		= 1,	/* in: mode, depth, aperture; out: struct */
 	kIOFBMethodGetCurrentDisplayMode	= 2,	/* out: mode, depth */
 	kIOFBMethodSetStartupDisplayMode	= 3,	/* in: mode, depth */
@@ -53,14 +54,7 @@ enum {
 	kIOFBMethodGetDisplayModes		= 7,	/* out: IDs */
 	kIOFBMethodGetVRAMMapOffset		= 8,	/* in: aperture; out: offset */
 	kIOFBMethodSetBounds			= 9,	/* in: IOGBounds */
-	kIOFBMethodSetNewCursor			= 10,	/* in: frame, ... */
-	kIOFBMethodSetGammaTable		= 11,	/* in: channels, count, width; data */
-	kIOFBMethodSetCursorVisible		= 12,	/* in: visible */
-	kIOFBMethodSetCursorPosition		= 13,	/* in: x, y */
 	kIOFBMethodAcknowledgeNotification	= 14,
-	kIOFBMethodSetColorConvertTable		= 15,
-	kIOFBMethodSetCLUTWithEntries		= 16,	/* in: index, options; entries */
-	kIOFBMethodValidateDetailedTiming	= 17,
 	kIOFBMethodGetAttribute			= 18,	/* in: attribute; out: value */
 	kIOFBMethodSetAttribute			= 19,	/* in: attribute, value */
 	kIOFBMethodCount			= 20
@@ -75,11 +69,6 @@ enum {
  * the highest level (0: no backlight to set), setAttribute sets one. */
 enum {
 	kConnectionMinkarBacklight	= 'mbkl'
-};
-
-/* IODisplayConnect's flags (kIODisplayConnectFlagsKey). */
-enum {
-	kIODisplayConnectFlagBuiltIn	= 0x00000001
 };
 
 #ifdef __cplusplus
