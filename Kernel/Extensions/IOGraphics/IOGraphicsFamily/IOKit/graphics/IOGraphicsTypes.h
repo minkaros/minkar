@@ -302,9 +302,9 @@ enum {
 /* IODisplayParameters: a dictionary of parameters, each a dictionary of
  * value, min and max. */
 #define kIODisplayParametersKey		"IODisplayParameters"
-#define kIODisplayValueKey		"kIODisplayValueKey"
-#define kIODisplayMinValueKey		"kIODisplayMinValueKey"
-#define kIODisplayMaxValueKey		"kIODisplayMaxValueKey"
+#define kIODisplayValueKey		"value"
+#define kIODisplayMinValueKey		"min"
+#define kIODisplayMaxValueKey		"max"
 #define kIODisplayParametersCommitKey	"kIODisplayParametersCommitKey"
 
 /* The parameters themselves (their keys in IODisplayParameters). */
