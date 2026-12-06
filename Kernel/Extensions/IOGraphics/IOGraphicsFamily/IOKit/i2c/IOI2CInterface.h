@@ -46,7 +46,7 @@ extern "C" {
 #endif
 
 #define kIOI2CInterfaceClassName	"IOI2CInterface"
-#define kIOI2CInterfaceIDKey		"IOI2CInterfaceID"
+#define kIOI2CInterfaceIDKey		"kIOI2CInterfaceIDKey"
 
 /* Framebuffer buses: a number in the low bits. */
 enum {
