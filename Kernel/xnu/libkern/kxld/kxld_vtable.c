@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2008 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -30,10 +31,8 @@
 #include <sys/types.h>
 
 #if KERNEL
-    #ifdef MACH_ASSERT
-	#undef MACH_ASSERT
-    #endif
-    #define MACH_ASSERT 1
+/* Minkar: the kernel's own assert(); forcing MACH_ASSERT needs the
+ * mach_assert static key, which only kernels built with it have. */
     #include <kern/assert.h>
 #else
     #include <assert.h>

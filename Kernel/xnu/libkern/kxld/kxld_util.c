@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2007-2016 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -246,7 +247,8 @@ kxld_free(void *ptr, size_t size __unused)
 #endif
 
 #if KERNEL
-	kheap_free(KHEAP_DEFAULT, ptr, size);
+	/* Minkar: the heap kxld allocates from (Darwin 25 checks it). */
+	kheap_free(KHEAP_DATA_PRIVATE, ptr, size);
 #else
 	free(ptr);
 #endif
@@ -258,7 +260,8 @@ void
 kxld_page_free_untracked(void *ptr, size_t size __unused)
 {
 #if KERNEL
-	kheap_free(KHEAP_DEFAULT, ptr, round_page(size));
+	/* Minkar: the heap kxld allocates from (Darwin 25 checks it). */
+	kheap_free(KHEAP_DATA_PRIVATE, ptr, round_page(size));
 #else /* !KERNEL */
 	free(ptr);
 #endif /* KERNEL */
