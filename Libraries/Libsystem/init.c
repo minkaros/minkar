@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2007, 2008, 2011-2013 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -87,6 +88,7 @@ extern void _libsecinit_initializer(void);        // from libsecinit.dylib
 extern void _libtrace_init(void);		// from libsystem_trace.dylib
 extern void _container_init(const char *apple[]); // from libsystem_containermanager.dylib
 extern void __libdarwin_init(void);		// from libsystem_darwin.dylib
+extern void __libcxx_init(void);		// from libc++.1.dylib (Minkar)
 
 
 // clear qos tsd (from pthread)
@@ -294,7 +296,11 @@ libSystem_initializer(int argc,
 	_libc_initializer(&libc_funcs, envp, apple, vars);
 	_libSystem_ktrace_init_func(LIBC);
 
-#if !TARGET_OS_DRIVERKIT && defined(__LP64__)
+/*
+ * Minkar: there is no libsystem_sanitizers (an optional library here, as in
+ * optionallibs): its initializer is called only when it is there.
+ */
+#if !TARGET_OS_DRIVERKIT && defined(__LP64__) && defined(HAVE_SYSTEM_SANITIZERS)
 	_sanitizers_init(envp, apple);
 	_libSystem_ktrace_init_func(SANITIZERS);
 #endif
@@ -353,14 +359,21 @@ libSystem_initializer(int argc,
 #if !TARGET_OS_DRIVERKIT
 		.dlopen = dlopen,
 		.dlsym = dlsym,
-		// this must come after _libxpc_initializer()
-		.internal_diagnostics = os_variant_has_internal_diagnostics("com.apple.libsystem"),
+		/*
+		 * Minkar: never an internal build. Asking libdarwin would make
+		 * every process look for the internal content and profiles at
+		 * start, as nothing caches the answer in the kernel here.
+		 */
+		.internal_diagnostics = false,
 #else
 		.msl = msl_symbols,
 #endif
 	};
 
 	__malloc_late_init(&mli);
+
+	// Minkar: libc++'s initializer (its lazy init patch).
+	__libcxx_init();
 
 #if !TARGET_OS_IPHONE
 	/* <rdar://problem/22139800> - Preserve the old behavior of apple[] for
