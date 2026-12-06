@@ -1,3 +1,6 @@
+# From ravynOS.
+# Modifications Copyright (c) 2026 The Minkar contributors
+#
 # getline, strlcpy/strlcat and wcsdup (with its reallocarr) come from libc,
 # as upstream's configure would decide. vis/unvis do not: libc's are the
 # older ones (other flag values, no VIS_DQ, VIS_SHELL or VIS_NOLOCALE), so
@@ -41,7 +44,7 @@ SRCS =  chared.c \
         fcns.h \
         help.h
 
-CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${.CURDIR}/src -I${.CURDIR} -I${.OBJDIR}
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
         -fuse-ld=${LD}

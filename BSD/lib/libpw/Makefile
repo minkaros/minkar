@@ -15,7 +15,7 @@ SUBDIR =
 LIB =	pw
 SRCS =	pw_util.c pw_scan.c pw_fields.c flopen.c
 MK_WERROR = no
-CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -I${.CURDIR} \
 	-I${ROOT_SOURCE_DIR}/BSD/lib/libbsdcompat/include -include bsdcompat.h
 
