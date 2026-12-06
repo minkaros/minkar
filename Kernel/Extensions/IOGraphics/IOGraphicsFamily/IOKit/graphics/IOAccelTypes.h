@@ -27,9 +27,10 @@
  */
 
 /*
- * IOAccelTypes.h: the types an accelerator's surface connection
- * (IOAccelSurfaceConnect.h) passes: rectangles, regions, a surface's
- * memory as the client sees it.
+ * IOAccelTypes.h: the types IOKit.framework's accelerator surface calls
+ * (IOAccelSurfaceControl.c) pass. No driver in Minkar's tree publishes an
+ * accelerator, so only what those calls name is here; the ones that pass
+ * a structure by pointer and length take it as an opaque type.
  */
 
 #ifndef _IOKIT_IOACCELTYPES_H
@@ -41,66 +42,33 @@
 extern "C" {
 #endif
 
-#define IOACCEL_TYPES_REV	12
-
-/* A system-wide identifier (IOAccelCreateAccelID: the display wrangler
- * hands them out). */
+/* A system-wide identifier (IOAccelCreateAccelID). */
 typedef SInt32 IOAccelID;
 
-enum {
-	kIOAccelPrivateID	= 0x00000001
-};
-
+/* What IOAccelSetSurfaceFramebufferShapeWithBacking reads of a region's
+ * bounds: its height. */
 typedef struct IOAccelBounds {
-	SInt16	x;
-	SInt16	y;
-	SInt16	w;
 	SInt16	h;
 } IOAccelBounds;
 
-typedef struct IOAccelSize {
-	SInt16	w;
-	SInt16	h;
-} IOAccelSize;
-
-/* A region: its bounds, then num_rects rectangles. */
+/* A region: its bounds, followed by num_rects more IOAccelBounds. */
 typedef struct IOAccelDeviceRegion {
 	UInt32		num_rects;
 	IOAccelBounds	bounds;
-	IOAccelBounds	rect[0];
 } IOAccelDeviceRegion;
 
 #define IOACCEL_SIZEOF_DEVICE_REGION(_rgn_) \
 	(sizeof(IOAccelDeviceRegion) + (_rgn_)->num_rects * sizeof(IOAccelBounds))
 
-/* A surface's memory, as a lock returns it. */
-typedef struct IOAccelSurfaceInformation {
-	IOVirtualAddress	address[4];
-	UInt32			width;
-	UInt32			height;
-	UInt32			rowBytes;
-	UInt32			pixelFormat;
-	IOOptionBits		flags;
-	IOFixed			colorTemperature[4];
-	UInt32			typeDependent[4];
-} IOAccelSurfaceInformation;
+/* Passed by pointer and length; their contents are the driver's. */
+typedef struct IOAccelSurfaceInformation IOAccelSurfaceInformation;
+typedef struct IOAccelSurfaceScaling IOAccelSurfaceScaling;
 
-/* A rectangle of a surface to read into the client's memory. */
+/* IOAccelReadSurface sends sizeof() of this; nothing in the tree reads or
+ * fills its contents. */
 typedef struct IOAccelSurfaceReadData {
-	SInt32			x;
-	SInt32			y;
-	SInt32			w;
-	SInt32			h;
-	UInt32			client_row_bytes;
-	IOVirtualAddress	client_addr;
+	UInt8	opaque[32];
 } IOAccelSurfaceReadData;
-
-/* What a surface's content is scaled to, and from which part of it. */
-typedef struct IOAccelSurfaceScaling {
-	IOAccelBounds	buffer;
-	IOAccelSize	source;
-	UInt32		reserved[8];
-} IOAccelSurfaceScaling;
 
 #ifdef __cplusplus
 }
