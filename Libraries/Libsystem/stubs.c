@@ -1,13 +1,12 @@
+/*
+ * Modifications Copyright (c) 2026 The Minkar contributors
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
 
 typedef __UINT64_TYPE__ stub_uint64_t;
-
-void
-__keymgr_initializer(void)
-{
-}
 
 void
 _libSC_info_fork_child(void)
