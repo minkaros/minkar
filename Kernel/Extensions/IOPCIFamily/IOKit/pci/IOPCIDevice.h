@@ -207,6 +207,9 @@ public:
 	virtual IOService * matchLocation(IOService * client) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn getResources(void) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn setPowerState(unsigned long state, IOService * whatDevice) APPLE_KEXT_OVERRIDE;
+	/* Registering the pin source turns unused messages off (IOPCIDevice.cpp). */
+	virtual IOReturn registerInterrupt(int source, OSObject * target,
+	    IOInterruptAction handler, void * refCon = NULL) APPLE_KEXT_OVERRIDE;
 
 	/* Configuration space of any function, through this one's bridge. */
 	virtual UInt32 configRead32(IOPCIAddressSpace space, UInt8 offset);
