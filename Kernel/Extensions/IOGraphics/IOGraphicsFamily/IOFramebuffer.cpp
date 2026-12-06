@@ -786,13 +786,6 @@ IOFramebuffer::getStartupDisplayMode(IODisplayModeID *displayMode, IOIndex *dept
 }
 
 IOReturn
-IOFramebuffer::getTimingInfoForDisplayMode(IODisplayModeID, IOTimingInformation *info)
-{
-	bzero(info, sizeof(*info));
-	return kIOReturnUnsupported;
-}
-
-IOReturn
 IOFramebuffer::validateDetailedTiming(void *, IOByteCount)
 {
 	return kIOReturnUnsupported;
@@ -800,12 +793,6 @@ IOFramebuffer::validateDetailedTiming(void *, IOByteCount)
 
 IOReturn
 IOFramebuffer::setDetailedTimings(OSArray *)
-{
-	return kIOReturnUnsupported;
-}
-
-IOReturn
-IOFramebuffer::setCLUTWithEntries(IOColorEntry *, UInt32, UInt32, IOOptionBits)
 {
 	return kIOReturnUnsupported;
 }
@@ -842,18 +829,11 @@ IOFramebuffer::getAttributeForConnection(IOIndex connectIndex, IOSelect attribut
     uintptr_t *value)
 {
 	/* With no driver to ask, the one connection is enabled. */
-	if (connectIndex == 0 && value != NULL &&
-	    (attribute == kConnectionEnable || attribute == kConnectionCheckEnable)) {
+	if (connectIndex == 0 && value != NULL && attribute == kConnectionCheckEnable) {
 		*value = 1;
 		return kIOReturnSuccess;
 	}
 	return kIOReturnUnsupported;
-}
-
-bool
-IOFramebuffer::convertCursorImage(void *, IOHardwareCursorDescriptor *, IOHardwareCursorInfo *)
-{
-	return false;
 }
 
 IOReturn
