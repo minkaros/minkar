@@ -1,3 +1,6 @@
+# fsck_hfs, from ravynOS.
+# Modifications Copyright (c) 2026 The Minkar contributors
+
 SUBDIR =
 MK_WERROR = no
 
@@ -23,7 +26,7 @@ LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 SUBDIR = dfalib
 
 all: all_subdir_BSD/sbin/fsck_hfs/dfalib to-sysroot
-# The link happens in ${PROG}.full (debug files on), which needs libdfa.
+# The link (in ${PROG}, or ${PROG}.full with debug files on) needs libdfa.
 ${PROG} ${PROG}.full: all_subdir_BSD/sbin/fsck_hfs/dfalib
 
 to-sysroot: ${PROG}

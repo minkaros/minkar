@@ -1,4 +1,6 @@
 #
+# Modifications Copyright (c) 2026 The Minkar contributors
+#
 # Option file for bmake builds. These options are available to all users of
 # bmake (including the source tree userland and kernel builds). They generally
 # control how binaries are made, shared vs dynamic, etc and some general options
@@ -52,7 +54,6 @@ __<bsd.opts.mk>__:	.NOTMAIN
 
 __DEFAULT_YES_OPTIONS = \
     ASSERT_DEBUG \
-    DEBUG_FILES \
     DOCCOMPRESS \
     INCLUDES \
     INSTALLLIB \
@@ -71,12 +72,17 @@ __DEFAULT_YES_OPTIONS = \
     WARNS \
     WERROR
 
+# DEBUG_FILES is off in Minkar: its ELF debug files (objcopy's
+# --only-keep-debug and --add-gnu-debuglink) mean nothing for Mach-O, were
+# never installed, and nothing reads them; a program's debugging
+# information, when wanted, is a dSYM (dsymutil), as for the kernel.
 __DEFAULT_NO_OPTIONS = \
     ASAN \
     BIND_NOW \
     BRANCH_PROTECTION \
     CCACHE_BUILD \
     CTF \
+    DEBUG_FILES \
     INSTALL_AS_USER \
     MANSPLITPKG \
     RETPOLINE \
