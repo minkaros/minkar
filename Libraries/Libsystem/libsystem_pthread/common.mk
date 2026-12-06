@@ -27,7 +27,7 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -Os -momit-leaf-frame-pointer \
 	-I${LIBSYS_SRC}/libsystem_pthread/private \
 	-I${LIBSYS_SRC}/libsystem_pthread/resolver ${D25_CFLAGS} \
 	-I${XNU_SOURCE_DIR}/libsyscall/wrappers/spawn \
-	-I${LIBSYS_SRC}/private -I${LIBSYS_SRC}/libsystem_c/darwin \
+	-I${LIBSYS_SRC}/libsystem_c/darwin \
 	-I${ROOT_BINARY_DIR}/${CpuArch} -I${MINKAR_SDKROOT}${SLF}/${SYSPRIVHDR}
 
 .include "${ROOT_SOURCE_DIR}/Libraries/Libsystem/darwin25.mk"

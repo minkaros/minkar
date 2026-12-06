@@ -23,7 +23,6 @@ CFLAGS = -DXNU_KERNEL_PRIVATE -DMACH_KERNEL_PRIVATE \
 	-Wno-incompatible-library-redeclaration -Wno-undef-prefix \
 	-I${.CURDIR}/kern -I${.CURDIR} \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem \
-	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
 	-I${MINKAR_SDKROOT}/usr/local/include \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
 	-I${KERNEL_SDKROOT}${SLF}/Kernel.framework/Versions/A/PrivateHeaders \

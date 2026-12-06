@@ -72,7 +72,6 @@ COMMONFLAGS = -Os --sysroot=${MINKAR_SDKROOT} \
 		-Wno-deprecated-declarations \
 		-I${.CURDIR}/runtime -I${.OBJDIR} -I${.CURDIR}/minkar/include \
 		-idirafter${XNU_USERLAND}/bsd \
-		-I${.CURDIR}/../Libsystem/private \
 		-I${.CURDIR}/../Libsystem/libsystem_blocks \
 		-I${MINKAR_SDKROOT}/usr/local/include \
 		-I${MINKAR_SDKROOT}/usr/local/include/kernel \

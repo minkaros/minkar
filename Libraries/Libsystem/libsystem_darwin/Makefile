@@ -36,7 +36,6 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${.CURDIR:H}/liblaunch \
 	-I${LIBDARWIN} -I${LIBDARWIN}/h -I${.CURDIR}/minkar \
 	-I${.CURDIR:H}/libsystem_trace/xnu-6153 ${D25_CFLAGS} \
-	-I${.CURDIR:H}/private \
 	-I${.CURDIR}/../../openbsm \
 	-I${XNU_SOURCE_DIR}/libsyscall/wrappers/spawn \
 	-I${XNU_SOURCE_DIR}/libsyscall/wrappers/libproc \

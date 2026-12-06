@@ -9,7 +9,7 @@ CFLAGS = -Os -fno-builtin --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACO
         -Wno-implicit-function-declaration \
         -Wno-int-conversion -Wno-implicit-int \
         -fno-stack-protector -fno-stack-check -fno-builtin \
-        -I${.CURDIR} -I${.CURDIR}/../private -I${ROOT_BINARY_DIR}/${CpuArch}
+        -I${.CURDIR} -I${ROOT_BINARY_DIR}/${CpuArch}
 
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} \
     -umbrella System -L${MINKAR_SDKROOT}/usr/lib \

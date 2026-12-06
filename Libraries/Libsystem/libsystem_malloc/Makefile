@@ -30,7 +30,6 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -Os -w -momit-leaf-frame-pointer \
 	-Wno-implicit-function-declaration \
 	-I${MALLOC_SRC} -I${MALLOC_SRC}/include -I${MALLOC_SRC}/private \
 	-I${MALLOC_SRC}/resolver ${D25_CFLAGS} \
-	-I${LIBSYS_SRC}/private \
 	-I${MINKAR_SDKROOT}/usr/local/include \
 	-I${MINKAR_SDKROOT}${SLF}/${SYSPRIVHDR} \
 	-I${ROOT_BINARY_DIR}/${CpuArch} \
