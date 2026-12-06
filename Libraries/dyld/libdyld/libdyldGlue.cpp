@@ -649,49 +649,10 @@ uint32_t  dyld_get_program_min_watch_os_version()
 //
 // MARK: --- APIs added iOS 10, macOS 10.12, watchOS 3.0 ---
 //
-// Minkar, TRANSITIONAL (stage 3, block 1, step 7a): remove this bridge
-// with objc4-951 (step 7b), which registers through
-// _dyld_objc_register_callbacks itself. The Objective-C runtime of Darwin
-// 19 (objc4-787) registers with _dyld_objc_notify_register, which
-// dyld-1378 no longer supports: its callbacks are given to dyld as
-// version 4 ones, the images' paths and headers passed on as arrays.
-static _dyld_objc_notify_mapped   sMinkarObjCMapped;
-static _dyld_objc_notify_init     sMinkarObjCInit;
-
-static void minkarObjCMapped(unsigned count, const struct _dyld_objc_notify_mapped_info infos[],
-                             _dyld_objc_mark_image_mutable)
-{
-    if ( count == 0 )
-        return;
-    const char**                paths = (const char**)malloc(count * sizeof(const char*));
-    const struct mach_header**  mhs   = (const struct mach_header**)malloc(count * sizeof(const struct mach_header*));
-    if ( (paths == nullptr) || (mhs == nullptr) )
-        abort();
-    for ( unsigned i = 0; i < count; ++i ) {
-        paths[i] = infos[i].path;
-        mhs[i]   = infos[i].mh;
-    }
-    sMinkarObjCMapped(count, paths, mhs);
-    free(paths);
-    free(mhs);
-}
-
-static void minkarObjCInit(const struct _dyld_objc_notify_mapped_info* info)
-{
-    sMinkarObjCInit(info->path, info->mh);
-}
-
 void _dyld_objc_notify_register(_dyld_objc_notify_mapped m, _dyld_objc_notify_init i, _dyld_objc_notify_unmapped u)
 {
-    sMinkarObjCMapped = m;
-    sMinkarObjCInit   = i;
-    struct _dyld_objc_callbacks_v4 callbacks = {};
-    callbacks.version  = 4;
-    callbacks.mapped   = &minkarObjCMapped;
-    callbacks.init     = &minkarObjCInit;
-    callbacks.unmapped = u;
-    callbacks.patches  = nullptr;
-    _dyld_objc_register_callbacks((const struct _dyld_objc_callbacks*)&callbacks);
+    checkTPROState();
+    gAPIs->_dyld_objc_notify_register(m, i, u);
 }
 
 bool _dyld_get_image_uuid(const mach_header* mh, uuid_t uuid)
