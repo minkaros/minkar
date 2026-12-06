@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2010-2012 Apple Inc. All rights reserved.
+ * Portions Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -110,15 +111,18 @@ static void _initializeSwiftRefcountingThenCallRelease(id objc);
 PtrauthGlobalAtomicFunction<id(*)(id)> swiftRetain{&_initializeSwiftRefcountingThenCallRetain};
 PtrauthGlobalAtomicFunction<void(*)(id)> swiftRelease{&_initializeSwiftRefcountingThenCallRelease};
 
-extern "C" id swift_retain(id);
-extern "C" void swift_release(id);
-
+// Minkar: its linker (ld64) has no delay-init (-delay-lswiftCore), so
+// swift_retain/release are looked up when a Swift object first needs them;
+// libswiftCore is loaded by then.
 ALWAYS_INLINE
 static void _initializeSwiftRefcounting() {
-    swiftRetain.store(swift_retain, memory_order_relaxed);
-    ASSERT(swiftRetain.load(memory_order_relaxed));
-    swiftRelease.store(swift_release, memory_order_relaxed);
-    ASSERT(swiftRelease.load(memory_order_relaxed));
+    auto retain = (id(*)(id))dlsym(RTLD_DEFAULT, "swift_retain");
+    auto release = (void(*)(id))dlsym(RTLD_DEFAULT, "swift_release");
+    if (!retain || !release) {
+        _objc_fatal("swift_retain or swift_release not found");
+    }
+    swiftRetain.store(retain, memory_order_relaxed);
+    swiftRelease.store(release, memory_order_relaxed);
 }
 
 static id _initializeSwiftRefcountingThenCallRetain(id objc) {
