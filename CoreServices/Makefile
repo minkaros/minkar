@@ -88,5 +88,8 @@ SUBDIR += ../Kernel/Extensions/MinkarCodeIntegrity/tests
 SUBDIR += ../Kernel/Extensions/IOHIDFamily/tests/hidevents
 # The AMD GPU driver's user client from a program (G2; it needs IOKit).
 SUBDIR += ../Kernel/Extensions/MinkarDRM/tests/gputest
+# Darwin 25's Mach IPC hardening, from a platform binary (minkar-tests
+# image/mach-hardening.sh; it needs IOKit and SystemConfiguration).
+SUBDIR += ../Kernel/tests/mach-hardening
 
 .include <bsd.subdir.mk>
