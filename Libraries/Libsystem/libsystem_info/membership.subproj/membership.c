@@ -283,7 +283,14 @@ mbr_identifier_translate(int id_type, const void *identifier,
 	return 0;
 }
 
-/* Is the user uid a member of the group gid (primary or listed)? */
+/*
+ * Is the user uid a member of the group gid: its primary group, a group
+ * that lists it, or a group that has one of those as a nested group, at
+ * any depth, as the reference system answers and mbr_check_membership(3)
+ * documents ("direct or indirect via a nested group")? getgrouplist(3)
+ * gives that list: the local database follows nested groups there, so a
+ * user's list of groups (id) and this answer agree.
+ */
 static int
 is_member(uid_t uid, gid_t gid, int *ismember)
 {

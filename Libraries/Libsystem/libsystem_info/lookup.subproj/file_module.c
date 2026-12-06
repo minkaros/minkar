@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2008-2015 Apple Inc.  All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -984,33 +985,94 @@ _fsi_get_group(si_mod_t *si, const char *name, gid_t gid, int which)
 	return all;
 }
 
+/*
+ * Minkar: a user's groups from /etc/group, nested groups included.
+ *
+ * A user is in a group when the group lists the user's name, and also
+ * when the group lists the name of another group the user is in (the
+ * primary group counts), at any depth: the reference system counts a
+ * group's nested groups in mbr_check_membership(3) and in a user's list
+ * of groups (id), and mbr_check_membership(3) documents membership
+ * "direct or indirect via a nested group". /etc/group has no field of
+ * its own for nested groups, so a member that is not a user and is the
+ * name of a group is a nested group (the image's own /etc/group lists
+ * admin in _lpadmin that way). A name that is both a user's and a
+ * group's is the user, as before: the tools that write /etc/group
+ * (directoryd's ODRecordAddValue, sysadminctl) only write users' names,
+ * and the user reading never makes anyone a member of more groups than
+ * before. Groups that only reach each other through a cycle add nothing.
+ */
+
+typedef struct
+{
+	char *line;
+	char **members;
+	int nmembers;
+	const char *name;
+	gid_t gid;
+	int in;		/* the user is in this group */
+	int *ref;	/* per member, the group it names, or -1 */
+} _fsi_grent_t;
+
+static int
+_fsi_group_index(_fsi_grent_t *g, int n, const char *name)
+{
+	int i;
+
+	for (i = 0; i < n; i++)
+	{
+		if (string_equal(g[i].name, name)) return i;
+	}
+
+	return -1;
+}
+
+static int
+_fsi_gid_in(_fsi_grent_t *g, int n, gid_t gid, int have_base, gid_t basegid)
+{
+	int i;
+
+	if (have_base && gid == basegid) return 1;
+
+	for (i = 0; i < n; i++)
+	{
+		if (g[i].in && g[i].gid == gid) return 1;
+	}
+
+	return 0;
+}
+
 static void *
 _fsi_get_grouplist(si_mod_t *si, const char *user)
 {
-	char **tokens, **members;
-	int ntokens, i, match, gidcount;
+	char **tokens;
+	int ntokens, i, j, k, ngr, gidcount, have_base, changed;
 	char *line;
-	si_item_t *item;
+	si_item_t *item, *uitem;
 	FILE *f;
 	uint64_t va, vb;
-	gid_t gid, basegid;
+	gid_t basegid;
 	gid_t *gidlist;
 	struct passwd *pw;
+	_fsi_grent_t *gr, *tmp;
 
 	if (user == NULL) return NULL;
 
 	gidlist = NULL;
 	gidcount = 0;
-	f = NULL;
+	gr = NULL;
+	ngr = 0;
+	item = NULL;
+	have_base = 0;
 	basegid = -1;
 
-	item = si->vtable->sim_user_byname(si, user);
-	if (item != NULL)
+	uitem = si->vtable->sim_user_byname(si, user);
+	if (uitem != NULL)
 	{
-		pw = (struct passwd *)((uintptr_t)item + sizeof(si_item_t));
+		pw = (struct passwd *)((uintptr_t)uitem + sizeof(si_item_t));
 		basegid = pw->pw_gid;
-		si_item_release(item);
-		item = NULL;
+		have_base = 1;
+		si_item_release(uitem);
 	}
 
 	f = fopen(_PATH_GROUP, "r");
@@ -1018,15 +1080,15 @@ _fsi_get_grouplist(si_mod_t *si, const char *user)
 
 	_fsi_get_validation(si, VALIDATION_GROUP, _PATH_GROUP, f, &va, &vb);
 
+	/* Every group, with its members, and whether it lists the user. */
 	forever
 	{
 		line = _fsi_get_line(f);
 		if (line == NULL) break;
 
-		if (line[0] == '#') 
+		if (line[0] == '#')
 		{
 			free(line);
-			line = NULL;
 			continue;
 		}
 
@@ -1035,44 +1097,114 @@ _fsi_get_grouplist(si_mod_t *si, const char *user)
 		if (ntokens != 4)
 		{
 			free(tokens);
+			free(line);
 			continue;
 		}
 
-		ntokens = 0;
-		members = _fsi_tokenize(tokens[3], ",", 1, &ntokens);
-
-		match = 0;
-		gid = -2;
-
-		for (i = 0; i < ntokens; i++)
+		tmp = (_fsi_grent_t *)reallocf(gr, (ngr + 1) * sizeof(_fsi_grent_t));
+		if (tmp == NULL)
 		{
-			if (string_equal(user, members[i]))
+			free(tokens);
+			free(line);
+			gr = NULL;
+			ngr = 0;
+			break;
+		}
+		gr = tmp;
+
+		memset(&gr[ngr], 0, sizeof(_fsi_grent_t));
+		gr[ngr].line = line;
+		gr[ngr].name = tokens[0];
+		gr[ngr].gid = atoi(tokens[2]);
+		gr[ngr].members = _fsi_tokenize(tokens[3], ",", 1, &gr[ngr].nmembers);
+		free(tokens);
+
+		for (i = 0; i < gr[ngr].nmembers; i++)
+		{
+			if (string_equal(user, gr[ngr].members[i]))
 			{
-				gid = atoi(tokens[2]);
-				match = 1;
+				gr[ngr].in = 1;
 				break;
 			}
 		}
 
-		free(tokens); 
-		free(members);
-		free(line);
-		line = NULL;
+		ngr++;
+	}
 
-		if (match == 1)
+	fclose(f);
+
+	/* Which members name a group (and not a user). */
+	for (i = 0; i < ngr; i++)
+	{
+		if (gr[i].nmembers == 0) continue;
+
+		gr[i].ref = (int *)calloc(gr[i].nmembers, sizeof(int));
+		if (gr[i].ref == NULL) continue;
+
+		for (j = 0; j < gr[i].nmembers; j++)
 		{
-			gidlist = (gid_t *) reallocf(gidlist, (gidcount + 1) * sizeof(gid_t));
-			if (gidlist == NULL)
+			gr[i].ref[j] = -1;
+			k = _fsi_group_index(gr, ngr, gr[i].members[j]);
+			if (k < 0) continue;
+
+			uitem = si->vtable->sim_user_byname(si, gr[i].members[j]);
+			if (uitem != NULL)
 			{
+				si_item_release(uitem);
+				continue;
+			}
+
+			gr[i].ref[j] = k;
+		}
+	}
+
+	/* Groups that name a group the user is in, until nothing changes. */
+	do
+	{
+		changed = 0;
+		for (i = 0; i < ngr; i++)
+		{
+			if (gr[i].in || gr[i].ref == NULL) continue;
+
+			for (j = 0; j < gr[i].nmembers; j++)
+			{
+				k = gr[i].ref[j];
+				if (k < 0) continue;
+
+				if (_fsi_gid_in(gr, ngr, gr[k].gid, have_base, basegid))
+				{
+					gr[i].in = 1;
+					changed = 1;
+					break;
+				}
+			}
+		}
+	} while (changed);
+
+	for (i = 0; i < ngr; i++)
+	{
+		if (gr[i].in)
+		{
+			gid_t *glist = (gid_t *)reallocf(gidlist, (gidcount + 1) * sizeof(gid_t));
+			if (glist == NULL)
+			{
+				gidlist = NULL;
 				gidcount = 0;
 				break;
 			}
 
-			gidlist[gidcount++] = gid;
+			gidlist = glist;
+			gidlist[gidcount++] = gr[i].gid;
 		}
 	}
 
-	fclose(f);
+	for (i = 0; i < ngr; i++)
+	{
+		free(gr[i].ref);
+		free(gr[i].members);
+		free(gr[i].line);
+	}
+	free(gr);
 
 	if (gidcount != 0) {
 		item = (si_item_t *)LI_ils_create("L4488s4@", (unsigned long)si, CATEGORY_GROUPLIST, 1, va, vb, user, gidcount, 
