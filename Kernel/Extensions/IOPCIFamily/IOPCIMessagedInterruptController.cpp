@@ -17,6 +17,12 @@
  * are left ("MSIFree") and the name sources find it by
  * ("InterruptControllerName").
  *
+ * When the last of a function's message sources loses its handler, the
+ * function goes back to its pin: MSI (or MSI-X) Enable and the command
+ * register's Interrupt Disable are cleared (PCI Local Bus specification
+ * 3.0, 6.2.2 and 6.8). A driver that tries messages and then falls back to
+ * the pin gets its pin interrupt.
+ *
  * Masking: an MSI-X vector and an MSI vector of a function with per-vector
  * masking are masked in the function, which then holds the message and
  * raises it when unmasked (PCI Local Bus specification, 6.8.3.4 and
@@ -239,6 +245,41 @@ deviceOf(IOInterruptVector * vector, UInt32 vectorNumber, UInt32 * index)
 	}
 	*index = vectorNumber - device->reserved->msiFirstVector;
 	return device;
+}
+
+bool
+IOPCIMessagedInterruptController::functionHasHandlers(IOPCIDevice * device)
+{
+	IOPCIDeviceExpansionData * r = device->reserved;
+
+	if (r == NULL || r->msiController != this) {
+		return false;
+	}
+	for (UInt32 v = r->msiFirstVector;
+	    v < r->msiFirstVector + r->msiCount && v < fVectorCount; v++) {
+		if (vectors[v].interruptRegistered) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+ * xnu masks the vector (disableVectorHard) and forgets its handler; once
+ * none of the function's vectors has one, its messages go off and its pin
+ * is enabled again.
+ */
+IOReturn
+IOPCIMessagedInterruptController::unregisterInterrupt(IOService * nub, int source)
+{
+	IOPCIDevice * device = OSDynamicCast(IOPCIDevice, nub);
+	IOReturn ret = super::unregisterInterrupt(nub, source);
+
+	if (ret == kIOReturnSuccess && device != NULL && device->reserved != NULL
+	    && !functionHasHandlers(device)) {
+		device->messagedInterruptEnable(false, 0);
+	}
+	return ret;
 }
 
 IOReturn
