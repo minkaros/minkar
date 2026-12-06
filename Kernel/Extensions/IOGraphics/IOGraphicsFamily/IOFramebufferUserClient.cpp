@@ -1,0 +1,349 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ *
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+ * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+ * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ * SUCH DAMAGE.
+ */
+
+/*
+ * The connections a task opens on an IOFramebuffer (see
+ * IOFramebufferUserClient.h).
+ */
+
+#include <IOKit/IOLib.h>
+#include <IOKit/graphics/IOGraphicsTypesPrivate.h>
+#include "IOFramebufferUserClient.h"
+
+/* IOKitKeys.h names these; the kernel headers the kexts build against may
+ * predate them. */
+#ifndef kIOUserClientSharedInstanceKey
+#define kIOUserClientSharedInstanceKey	"IOUserClientSharedInstance"
+#endif
+#ifndef kIOUserClientDefaultLockingKey
+#define kIOUserClientDefaultLockingKey	"IOUserClientDefaultLocking"
+#endif
+
+/* ---- The window server's connection ------------------------------------ */
+
+#undef super
+#define super IOUserClient
+OSDefineMetaClassAndStructors(IOFramebufferUserClient, IOUserClient);
+
+IOFramebufferUserClient *
+IOFramebufferUserClient::withTask(task_t owningTask)
+{
+	IOFramebufferUserClient *client = OSTypeAlloc(IOFramebufferUserClient);
+
+	if (client != NULL && !client->init()) {
+		client->release();
+		return NULL;
+	}
+	if (client != NULL) {
+		client->fTask = owningTask;
+		client->setProperty(kIOUserClientDefaultLockingKey, kOSBooleanTrue);
+	}
+	return client;
+}
+
+bool
+IOFramebufferUserClient::start(IOService *provider)
+{
+	fFramebuffer = OSDynamicCast(IOFramebuffer, provider);
+	if (fFramebuffer == NULL || !super::start(provider))
+		return false;
+	if (IOFBServerAttach(fFramebuffer, this) != kIOReturnSuccess)
+		return false;
+	fOpen = true;
+	return true;
+}
+
+IOReturn
+IOFramebufferUserClient::clientClose(void)
+{
+	if (fOpen) {
+		fOpen = false;
+		IOFBServerDetach(fFramebuffer, this);
+	}
+	if (!isInactive())
+		terminate();
+	return kIOReturnSuccess;
+}
+
+IOReturn
+IOFramebufferUserClient::clientDied(void)
+{
+	return clientClose();
+}
+
+IOService *
+IOFramebufferUserClient::getService(void)
+{
+	return fFramebuffer;
+}
+
+/* Memory types kIOFBSystemAperture and kIOFBVRAMMemory: the current
+ * mode's pixels. There is no cursor memory: the window server draws the
+ * cursor. */
+IOReturn
+IOFramebufferUserClient::clientMemoryForType(UInt32 type, IOOptionBits *options,
+    IOMemoryDescriptor **memory)
+{
+	IOMemoryDescriptor *mem;
+
+	if (type != kIOFBSystemAperture && type != kIOFBVRAMMemory)
+		return kIOReturnBadArgument;
+	mem = IOFBCopyApertureMemory(fFramebuffer, kIOFBSystemAperture);
+	if (mem == NULL)
+		return kIOReturnNoResources;
+	*options = 0;
+	*memory = mem;		/* the caller releases it */
+	return kIOReturnSuccess;
+}
+
+static IOReturn
+methodGetPixelInformation(IOFramebuffer *fb, IOExternalMethodArguments *args)
+{
+	IOPixelInformation info;
+
+	if (args->structureOutputSize != sizeof(info))
+		return kIOReturnBadArgument;
+	bzero(&info, sizeof(info));
+	IOReturn err = fb->getPixelInformation((IODisplayModeID)args->scalarInput[0],
+	    (IOIndex)args->scalarInput[1], (IOPixelAperture)args->scalarInput[2], &info);
+	if (err == kIOReturnSuccess)
+		bcopy(&info, args->structureOutput, sizeof(info));
+	return err;
+}
+
+static IOReturn
+methodGetCurrentDisplayMode(IOFramebuffer *fb, IOExternalMethodArguments *args)
+{
+	IODisplayModeID mode = 0;
+	IOIndex depth = 0;
+
+	IOReturn err = fb->getCurrentDisplayMode(&mode, &depth);
+	if (err == kIOReturnSuccess) {
+		args->scalarOutput[0] = (uint32_t)mode;
+		args->scalarOutput[1] = (uint32_t)depth;
+		args->scalarOutputCount = 2;
+	}
+	return err;
+}
+
+static IOReturn
+methodGetInformationForDisplayMode(IOFramebuffer *fb, IOExternalMethodArguments *args)
+{
+	IODisplayModeInformation info;
+
+	if (args->structureOutputSize < sizeof(info))
+		return kIOReturnBadArgument;
+	bzero(&info, sizeof(info));
+	IOReturn err = fb->getInformationForDisplayMode((IODisplayModeID)args->scalarInput[0],
+	    &info);
+	if (err == kIOReturnSuccess)	/* the caller's size stays as it was */
+		bcopy(&info, args->structureOutput, sizeof(info));
+	return err;
+}
+
+static IOReturn
+methodGetDisplayModes(IOFramebuffer *fb, IOExternalMethodArguments *args)
+{
+	IOItemCount count = fb->getDisplayModeCount();
+	size_t bytes = (size_t)count * sizeof(IODisplayModeID);
+	IODisplayModeID *ids;
+
+	if (args->structureOutputSize < sizeof(IODisplayModeID))
+		return kIOReturnBadArgument;
+	if (count == 0) {
+		args->structureOutputSize = 0;
+		return kIOReturnSuccess;
+	}
+	ids = (IODisplayModeID *)IOMallocZeroData(bytes);
+	if (ids == NULL)
+		return kIOReturnNoMemory;
+	IOReturn err = fb->getDisplayModes(ids);
+	if (err == kIOReturnSuccess) {
+		size_t out = bytes < args->structureOutputSize ? bytes : args->structureOutputSize;
+		bcopy(ids, args->structureOutput, out);
+		args->structureOutputSize = (uint32_t)out;
+	}
+	IOFreeData(ids, bytes);
+	return err;
+}
+
+/* The shape of a method's arguments: scalars in and out, and whether it
+ * takes a struct in or out. A call of another shape is a bad argument. */
+struct MethodShape {
+	int8_t		scalarsIn;	/* -1: any number */
+	uint8_t		scalarsOut;
+	uint8_t		structIn;	/* smallest size, 0: none */
+	bool		structOut;
+};
+
+static const MethodShape sShapes[kIOFBMethodCount] = {
+	{ 3, 0, 0, false },	/* kIOFBMethodCreateSharedCursor */
+	{ 3, 0, 0, true },	/* kIOFBMethodGetPixelInformation */
+	{ 0, 2, 0, false },	/* kIOFBMethodGetCurrentDisplayMode */
+	{ 2, 0, 0, false },	/* kIOFBMethodSetStartupDisplayMode */
+	{ 2, 0, 0, false },	/* kIOFBMethodSetDisplayMode */
+	{ 1, 0, 0, true },	/* kIOFBMethodGetInformationForDisplayMode */
+	{ 0, 1, 0, false },	/* kIOFBMethodGetDisplayModeCount */
+	{ 0, 0, 0, true },	/* kIOFBMethodGetDisplayModes */
+	{ 1, 1, 0, false },	/* kIOFBMethodGetVRAMMapOffset */
+	{ 0, 0, sizeof(IOGBounds), false },	/* kIOFBMethodSetBounds */
+	{ -2, 0, 0, false },	/* kIOFBMethodSetNewCursor never */
+	{ -2, 0, 0, false },	/* kIOFBMethodSetGammaTable never */
+	{ 1, 0, 0, false },	/* kIOFBMethodSetCursorVisible */
+	{ 2, 0, 0, false },	/* kIOFBMethodSetCursorPosition */
+	{ -1, 0, 0, false },	/* kIOFBMethodAcknowledgeNotification */
+	{ 1, 0, 0, false },	/* kIOFBMethodSetColorConvertTable */
+	{ 2, 0, 0, false },	/* kIOFBMethodSetCLUTWithEntries */
+	{ 0, 0, 0, false },	/* kIOFBMethodValidateDetailedTiming */
+	{ 1, 1, 0, false },	/* kIOFBMethodGetAttribute */
+	{ 2, 0, 0, false },	/* kIOFBMethodSetAttribute */
+};
+
+static bool
+shapeMatches(const MethodShape &m, const IOExternalMethodArguments *args)
+{
+	if (m.scalarsIn == -2)
+		return false;
+	if (m.scalarsIn >= 0 && args->scalarInputCount != (uint32_t)m.scalarsIn)
+		return false;
+	if (m.scalarsIn == -1 && args->scalarInputCount > 16)
+		return false;
+	if (args->scalarOutputCount != m.scalarsOut)
+		return false;
+	if (m.structIn != 0 ? args->structureInputSize < m.structIn :
+	    args->structureInputSize != 0)
+		return false;
+	bool hasOut = args->structureOutputSize != 0 || args->structureOutputDescriptor != NULL;
+	return m.structOut ? args->structureOutputDescriptor == NULL && args->structureOutput != NULL :
+	    !hasOut;
+}
+
+IOReturn
+IOFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *args,
+    IOExternalMethodDispatch *, OSObject *, void *)
+{
+	IOFramebuffer *fb = fFramebuffer;
+
+	if (selector >= kIOFBMethodCount || !shapeMatches(sShapes[selector], args))
+		return kIOReturnBadArgument;
+	if (fb == NULL || !fOpen)
+		return kIOReturnNotOpen;
+	switch (selector) {
+	case kIOFBMethodGetPixelInformation:
+		return methodGetPixelInformation(fb, args);
+	case kIOFBMethodGetCurrentDisplayMode:
+		return methodGetCurrentDisplayMode(fb, args);
+	case kIOFBMethodSetStartupDisplayMode:
+		return fb->setStartupDisplayMode((IODisplayModeID)args->scalarInput[0],
+		    (IOIndex)args->scalarInput[1]);
+	case kIOFBMethodSetDisplayMode:
+		return IOFBServerSetDisplayMode(fb, (IODisplayModeID)args->scalarInput[0],
+		    (IOIndex)args->scalarInput[1]);
+	case kIOFBMethodGetInformationForDisplayMode:
+		return methodGetInformationForDisplayMode(fb, args);
+	case kIOFBMethodGetDisplayModeCount:
+		args->scalarOutput[0] = fb->getDisplayModeCount();
+		return kIOReturnSuccess;
+	case kIOFBMethodGetDisplayModes:
+		return methodGetDisplayModes(fb, args);
+	case kIOFBMethodGetVRAMMapOffset:
+		args->scalarOutput[0] = 0;	/* the aperture starts the mapping */
+		return kIOReturnSuccess;
+	case kIOFBMethodSetBounds:
+	case kIOFBMethodAcknowledgeNotification:
+		return kIOReturnSuccess;
+	case kIOFBMethodGetAttribute: {
+		uintptr_t value = 0;
+		IOReturn err = fb->getAttribute((IOSelect)args->scalarInput[0], &value);
+		args->scalarOutput[0] = value;
+		return err;
+	}
+	case kIOFBMethodSetAttribute:
+		return fb->setAttribute((IOSelect)args->scalarInput[0],
+		    (uintptr_t)args->scalarInput[1]);
+	default:
+		/* The hardware cursor, colour tables and timings: not from here. */
+		return kIOReturnUnsupported;
+	}
+}
+
+/* ---- The shared connection --------------------------------------------- */
+
+/* One instance for every task that opens it while a window server has the
+ * framebuffer; it serves no memory and no methods. */
+OSDefineMetaClassAndStructors(IOFramebufferSharedUserClient, IOUserClient);
+
+IOFramebufferSharedUserClient *
+IOFramebufferSharedUserClient::withTask(task_t owningTask)
+{
+	IOFramebufferSharedUserClient *client = OSTypeAlloc(IOFramebufferSharedUserClient);
+
+	if (client != NULL && !client->init()) {
+		client->release();
+		return NULL;
+	}
+	if (client != NULL) {
+		client->fTask = owningTask;
+		client->setProperty(kIOUserClientSharedInstanceKey, kOSBooleanTrue);
+		client->setProperty(kIOUserClientDefaultLockingKey, kOSBooleanTrue);
+	}
+	return client;
+}
+
+bool
+IOFramebufferSharedUserClient::start(IOService *provider)
+{
+	fFramebuffer = OSDynamicCast(IOFramebuffer, provider);
+	return fFramebuffer != NULL && super::start(provider);
+}
+
+/* Shared: a task's close leaves the instance for the others. */
+IOReturn
+IOFramebufferSharedUserClient::clientClose(void)
+{
+	return kIOReturnSuccess;
+}
+
+IOService *
+IOFramebufferSharedUserClient::getService(void)
+{
+	return fFramebuffer;
+}
+
+IOReturn
+IOFramebufferSharedUserClient::clientMemoryForType(UInt32, IOOptionBits *, IOMemoryDescriptor **)
+{
+	return kIOReturnBadArgument;
+}
+
+IOReturn
+IOFramebufferSharedUserClient::externalMethod(uint32_t, IOExternalMethodArguments *,
+    IOExternalMethodDispatch *, OSObject *, void *)
+{
+	return kIOReturnUnsupported;
+}
