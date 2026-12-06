@@ -47,56 +47,22 @@ extern "C" {
 
 #define kIOI2CInterfaceClassName	"IOI2CInterface"
 #define kIOI2CInterfaceIDKey		"IOI2CInterfaceID"
-#define kIOI2CBusTypeKey		"IOI2CBusType"
-#define kIOI2CTransactionTypesKey	"IOI2CTransactionTypes"
-#define kIOI2CSupportedCommFlagsKey	"IOI2CSupportedCommFlags"
 
 /* Framebuffer buses: a number in the low bits. */
 enum {
 	kIOI2CBusNumberMask	= 0x000000ff
 };
 
-/* kIOI2CBusTypeKey */
-enum {
-	kIOI2CBusTypeI2C	= 1
-};
-
-/* What a request does on the bus. */
-enum {
-	kIOI2CNoTransactionType			= 0,
-	kIOI2CSimpleTransactionType		= 1,	/* address, data */
-	kIOI2CDDCciReplyTransactionType		= 2,	/* DDC/CI reply */
-	kIOI2CCombinedTransactionType		= 3,	/* write, restart, read */
-	kIOI2CDisplayPortNativeTransactionType	= 4
-};
-
-/* commFlags */
-enum {
-	kIOI2CUseSubAddressCommFlag		= 0x00000002
-};
-
 /*
- * A request. sendBuffer and replyBuffer are addresses in the caller's
- * task; result is the request's outcome once it is done.
+ * A request: how many bytes to send and to read back, and where. The
+ * addresses are in the caller's task; the I2C user client replaces them
+ * with kernel addresses of its inline buffer before startIO.
  */
 typedef struct IOI2CRequest {
-	IOOptionBits		sendTransactionType;
-	IOOptionBits		replyTransactionType;
-	uint32_t		sendAddress;
-	uint32_t		replyAddress;
-	uint8_t			sendSubAddress;
-	uint8_t			replySubAddress;
-	uint8_t			__reservedA[2];
-	IOOptionBits		commFlags;
-	uint64_t		minReplyDelay;		/* nanoseconds */
-	IOReturn		result;
 	uint32_t		sendBytes;
 	uint32_t		replyBytes;
-	uint32_t		__reservedB;
 	vm_address_t		sendBuffer;
 	vm_address_t		replyBuffer;
-	void *			completion;	/* unused: requests are synchronous */
-	uint32_t		__reservedC[8];
 } IOI2CRequest;
 
 #ifndef KERNEL
