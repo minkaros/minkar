@@ -11,11 +11,10 @@ MAN =	launchctl.1
 
 LIBLAUNCH =	${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch
 LAUNCHD =	${ROOT_SOURCE_DIR}/BSD/sbin/launchd
-LIBSYSTEM =	${ROOT_SOURCE_DIR}/Libraries/Libsystem
 
 CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-DPRIVATE -fblocks -Wno-nullability-completeness \
-	-I${LAUNCHD} -I${LIBLAUNCH} -I${LIBSYSTEM}/private \
+	-I${LAUNCHD} -I${LIBLAUNCH} \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/PrivateHeaders \
 	-I${MINKAR_SDKROOT}/usr/local/include
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \

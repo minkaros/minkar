@@ -12,13 +12,11 @@ MAN =	launchd.conf.5 launchd.plist.5 launchd.8
 .PATH: ${.OBJDIR}
 
 LIBLAUNCH =	${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch
-LIBSYSTEM =	${ROOT_SOURCE_DIR}/Libraries/Libsystem
 XNU =		${XNU_USERLAND}
 
 COMMONFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-DPRIVATE -fblocks \
 	-I${.OBJDIR} -I${.CURDIR} -I${LIBLAUNCH} \
-	-I${LIBSYSTEM}/private \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/PrivateHeaders \
 	-I${MINKAR_SDKROOT}/usr/local/include
 
