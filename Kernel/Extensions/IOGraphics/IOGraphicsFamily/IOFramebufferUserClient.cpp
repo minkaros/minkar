@@ -208,7 +208,7 @@ struct MethodShape {
 };
 
 static const MethodShape sShapes[kIOFBMethodCount] = {
-	{ 3, 0, 0, false },	/* kIOFBMethodCreateSharedCursor */
+	{ 3, 0, 0, false },	/* 0 */
 	{ 3, 0, 0, true },	/* kIOFBMethodGetPixelInformation */
 	{ 0, 2, 0, false },	/* kIOFBMethodGetCurrentDisplayMode */
 	{ 2, 0, 0, false },	/* kIOFBMethodSetStartupDisplayMode */
@@ -218,14 +218,14 @@ static const MethodShape sShapes[kIOFBMethodCount] = {
 	{ 0, 0, 0, true },	/* kIOFBMethodGetDisplayModes */
 	{ 1, 1, 0, false },	/* kIOFBMethodGetVRAMMapOffset */
 	{ 0, 0, sizeof(IOGBounds), false },	/* kIOFBMethodSetBounds */
-	{ -2, 0, 0, false },	/* kIOFBMethodSetNewCursor never */
-	{ -2, 0, 0, false },	/* kIOFBMethodSetGammaTable never */
-	{ 1, 0, 0, false },	/* kIOFBMethodSetCursorVisible */
-	{ 2, 0, 0, false },	/* kIOFBMethodSetCursorPosition */
+	{ -2, 0, 0, false },	/* 10: never */
+	{ -2, 0, 0, false },	/* 11: never */
+	{ 1, 0, 0, false },	/* 12 */
+	{ 2, 0, 0, false },	/* 13 */
 	{ -1, 0, 0, false },	/* kIOFBMethodAcknowledgeNotification */
-	{ 1, 0, 0, false },	/* kIOFBMethodSetColorConvertTable */
-	{ 2, 0, 0, false },	/* kIOFBMethodSetCLUTWithEntries */
-	{ 0, 0, 0, false },	/* kIOFBMethodValidateDetailedTiming */
+	{ 1, 0, 0, false },	/* 15 */
+	{ 2, 0, 0, false },	/* 16 */
+	{ 0, 0, 0, false },	/* 17 */
 	{ 1, 1, 0, false },	/* kIOFBMethodGetAttribute */
 	{ 2, 0, 0, false },	/* kIOFBMethodSetAttribute */
 };
