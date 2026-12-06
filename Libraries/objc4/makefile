@@ -48,6 +48,14 @@ objc-probes.h: ${.CURDIR}/runtime/objc-probes.d
 	    printf "#define %s(...) do { } while (0)\n#define %s_ENABLED() (0)\n", n, n }' \
 	    ${.ALLSRC} > ${.TARGET}.tmp && mv ${.TARGET}.tmp ${.TARGET}
 
+# objc-runtime-new.mm includes libdarwin's <os/bsd.h>, which reaches the
+# SDK only when Libsystem (built after objc4) installs libsystem_darwin's
+# headers: here it is a link to the source, found after everything else.
+LIBDARWIN_H = ${.CURDIR}/../Libsystem/libsystem_c/libdarwin/h
+libdarwin/os/bsd.h: ${LIBDARWIN_H}/bsd.h
+	mkdir -p ${.TARGET:H}
+	ln -sf ${.ALLSRC} ${.TARGET}
+
 CFLAGS.objc-auto.o = -fexceptions
 CFLAGS.objc-exception.o = -fexceptions
 CFLAGS.objc-lockdebug.o = -Os
@@ -71,6 +79,7 @@ COMMONFLAGS = -Os --sysroot=${MINKAR_SDKROOT} \
 		-idirafter${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 		-I${ROOT_BINARY_DIR}/${CpuArch} \
 		-idirafter${.CURDIR}/../Libsystem/libsystem_c \
+		-idirafter${.OBJDIR}/libdarwin \
 		${CFLAGS.${.TARGET:T}}
 
 # As objc.xcodeproj builds it: objc-config.h picks the features
@@ -134,4 +143,4 @@ ${.OBJDIR}/libobjc.A.dylib: lib${LIB}.a ${.OBJDIR}/libobjc-trampolines.dylib
 .include <bsd.lib.mk>
 
 # After bsd.lib.mk, which makes OBJS.
-${OBJS}: objc-probes.h
+${OBJS}: objc-probes.h libdarwin/os/bsd.h
