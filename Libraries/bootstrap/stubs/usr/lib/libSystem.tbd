@@ -39,7 +39,6 @@
             "R8289209$_time",
             "R8289209$_unlink",
             "R8289209$_write",
-            "___keymgr_initializer",
             "__libSC_info_fork_child",
             "__libSC_info_fork_parent",
             "__libSC_info_fork_prepare",
@@ -48,9 +47,7 @@
             "_cc_atfork_child",
             "_cc_atfork_parent",
             "_cc_atfork_prepare",
-            "_libSystem_atfork_child",
-            "_libSystem_atfork_parent",
-            "_libSystem_atfork_prepare",
+            "_libSystem_init_after_boot_tasks_4launchd",
             "_responsibility_spawnattrs_setdisclaim"
           ]
         }
