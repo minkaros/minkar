@@ -58,6 +58,24 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	rsync -rc --include='*/' --include='*.h' --exclude='*' \
 	    ${pair:C/:.*$//}/ ${.OBJDIR}/d25-headers/${pair:C/^[^:]*://}/
 .endfor
+	# Darwin 25's <mach-o/loader.h> and <mach-o/stab.h> (xnu's), which
+	# dyld-1378's headers need (visionOS's platform numbers).
+	mkdir -p ${.OBJDIR}/d25-headers/usr/include/mach-o
+	rsync -c ${XNU_SOURCE_DIR}/EXTERNAL_HEADERS/mach-o/loader.h \
+	    ${XNU_SOURCE_DIR}/EXTERNAL_HEADERS/mach-o/stab.h \
+	    ${.OBJDIR}/d25-headers/usr/include/mach-o/
+	# dyld-1378's headers (<mach-o/dyld.h>, <mach-o/dyld_priv.h>, <dlfcn.h>
+	# and the rest of its include/), with the version constants
+	# <mach-o/dyld_priv.h> includes, from AvailabilityVersions' template.
+	rsync -rc --include='*/' --include='*.h' --exclude='*' \
+	    ${ROOT_SOURCE_DIR}/Libraries/dyld/include/ ${.OBJDIR}/d25-headers/usr/include/
+	python3 ${ROOT_SOURCE_DIR}/Kernel/AvailabilityVersions/expand.py \
+	    ${ROOT_SOURCE_DIR}/Kernel/AvailabilityVersions/templates/dyld_version_defines.h \
+	    ${.OBJDIR}/d25-headers/usr/include/mach-o/dyld_version_defines.h
+	# <mach-o/dyld.h> marks some functions with DYLD_EXCLAVEKIT_UNAVAILABLE,
+	# which no header defines (a platform this SDK does not have): gone.
+	sed -i 's/ DYLD_EXCLAVEKIT_UNAVAILABLE//' \
+	    ${.OBJDIR}/d25-headers/usr/include/mach-o/dyld.h
 	# The userland log's private headers libsystem_trace (Minkar's own) is
 	# written against, and Libc's os/assumes.h uses (os_log_pack_t).
 	rsync -rc ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_trace/xnu-6153/os/ \
