@@ -92,8 +92,8 @@ struct IOFramebufferState {
 	IOGPoint			cursorLoc;
 	bool				cursorVisible;
 
-	IOFramebufferSharedUserClient *	shared;
-	SInt32				index;		/* in start order */	/* one instance for every task */
+	IOFramebufferSharedUserClient *	shared;		/* one instance for every task */
+	SInt32				index;		/* in start order */
 	IODisplayParameterHandler *	params;		/* IODisplayParameters */
 
 	/* What the kernel console was last given (setupForCurrentConfig
@@ -204,6 +204,9 @@ IOFramebuffer::start(IOService *provider)
 	PMinit();
 	setProperty("IOPMStrictTreeOrder", kOSBooleanTrue);
 	provider->joinPMtree(this);
+	/* Full power until children (the displays) join, as measured: the
+	 * reference shows ChildProxyPowerState -1 on the framebuffer. */
+	temporaryPowerClampOn();
 
 	UInt32 scale = 0;
 	setProperty(kIOFBIntegratedKey, kOSBooleanTrue);
@@ -325,7 +328,10 @@ IOFramebuffer::newUserClient(task_t owningTask, void *securityID, UInt32 type,
 		*handler = fState->shared;
 		return kIOReturnSuccess;
 	default:
-		return kIOReturnUnsupported;
+		/* No such connection: logged as a bad argument, as the
+		 * reference build does, and Unsupported to the caller. */
+		err = kIOReturnBadArgument;
+		break;
 	}
 	logOpenFailure(this, fState, err);
 	return kIOReturnUnsupported;
@@ -450,6 +456,23 @@ consoleModeChange(IOFramebuffer *fb, IOFramebufferState *st)
 	OSSafeReleaseNULL(mem);
 	pe->setConsoleInfo(info, kPEDisableScreen);
 	pe->setConsoleInfo(info, kPEEnableScreen);
+}
+
+/* The first window server of the boot takes the screen: the kernel console
+ * stops drawing (kPEDisableScreen, with no enable after it), once for the
+ * whole system. Later servers do nothing to it (a mode change still stops
+ * and restarts it, consoleModeChange); the reference build does the same. */
+static bool sConsoleHandedOver;
+
+static void
+consoleHandOver(IOFramebuffer *fb, IOFramebufferState *st)
+{
+	IOPlatformExpert *pe = fb->getPlatform();
+
+	if (pe == NULL || !st->consoleKnown || sConsoleHandedOver)
+		return;
+	sConsoleHandedOver = true;
+	pe->setConsoleInfo(NULL, kPEDisableScreen);
 }
 
 /* The console as the driver or the booter left it. */
@@ -593,6 +616,7 @@ IOFBServerAttach(IOFramebuffer *fb, IOFramebufferUserClient *client)
 	if (err != kIOReturnSuccess)
 		return err;
 	st->server = client;
+	consoleHandOver(fb, st);
 	return kIOReturnSuccess;
 }
 

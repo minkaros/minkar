@@ -85,9 +85,9 @@ IODisplayWrangler::start(IOService *provider)
 		PMstop();
 		return false;
 	}
-	/* The driver asks for nothing: the displays' power is the tickles'. */
-	changePowerStateTo(0);
-	activityTickle(kIOPMSuperclassPolicy1, kIODisplayWranglerOnState);
+	/* On from the start, as the device's own wish (the reference logs
+	 * "DevicePowerState (ps 0, 0->4)"); the idle timer lowers it. */
+	changePowerStateToPriv(kIODisplayWranglerOnState);
 
 	gWrangler = this;
 	registerService();
@@ -193,6 +193,10 @@ IODisplayWrangler::setAggressiveness(unsigned long type, unsigned long newLevel)
 {
 	if (type == kPMMinutesToDim) {
 		fMinutesToSleep = (UInt32)newLevel;
+		/* A new display sleep time counts as activity: the timer starts
+		 * from now with the whole dim time (the reference shows the full
+		 * period, not what is left since boot). */
+		super::activityTickle(kIOPMSuperclassPolicy1, kIODisplayWranglerOnState);
 		updateIdlePeriod();
 	}
 	return super::setAggressiveness(type, newLevel);

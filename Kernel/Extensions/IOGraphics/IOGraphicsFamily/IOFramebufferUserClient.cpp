@@ -161,8 +161,12 @@ methodGetInformationForDisplayMode(IOFramebuffer *fb, IOExternalMethodArguments 
 	bzero(&info, sizeof(info));
 	IOReturn err = fb->getInformationForDisplayMode((IODisplayModeID)args->scalarInput[0],
 	    &info);
-	if (err == kIOReturnSuccess)	/* the caller's size stays as it was */
+	if (err == kIOReturnSuccess) {
+		/* Every mode the driver lists can be set: valid and safe, as the
+		 * reference build reports them (3.3). The caller's size stays. */
+		info.flags |= kDisplayModeValidFlag | kDisplayModeSafeFlag;
 		bcopy(&info, args->structureOutput, sizeof(info));
+	}
 	return err;
 }
 
@@ -173,7 +177,10 @@ methodGetDisplayModes(IOFramebuffer *fb, IOExternalMethodArguments *args)
 	size_t bytes = (size_t)count * sizeof(IODisplayModeID);
 	IODisplayModeID *ids;
 
-	if (args->structureOutputSize < sizeof(IODisplayModeID))
+	/* Room for the whole list (at least one id), as the reference build
+	 * asks: 4 bytes with one mode, 36 with nine. */
+	if (args->structureOutputSize < sizeof(IODisplayModeID) ||
+	    args->structureOutputSize < bytes)
 		return kIOReturnBadArgument;
 	if (count == 0) {
 		args->structureOutputSize = 0;
@@ -184,9 +191,8 @@ methodGetDisplayModes(IOFramebuffer *fb, IOExternalMethodArguments *args)
 		return kIOReturnNoMemory;
 	IOReturn err = fb->getDisplayModes(ids);
 	if (err == kIOReturnSuccess) {
-		size_t out = bytes < args->structureOutputSize ? bytes : args->structureOutputSize;
-		bcopy(ids, args->structureOutput, out);
-		args->structureOutputSize = (uint32_t)out;
+		bcopy(ids, args->structureOutput, bytes);
+		args->structureOutputSize = (uint32_t)bytes;
 	}
 	IOFreeData(ids, bytes);
 	return err;
