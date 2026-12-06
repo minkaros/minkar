@@ -14,7 +14,6 @@ CXXSTD = gnu++11
 .PATH: ${TOOLCHAIN_SRC}/lzvndecode
 SRCS = IOGOPFramebuffer.cpp \
         IOGraphicsDevice.cpp \
-        IOBootFramebuffer.cpp \
         IOFramebuffer.cpp \
         IOI2CInterface.cpp \
         IODisplay.cpp \
@@ -37,7 +36,6 @@ CFLAGS = -DKERNEL -DPRIVATE \
 	-I${.CURDIR:H}/IOPCIFamily \
 	-I${.CURDIR:H}/IOACPIFamily/include \
         -I${.CURDIR}/GTrace/Kernel -I${.CURDIR}/GMetric -I${.CURDIR} \
-        -I${.CURDIR}/IONDRVSupport \
         -I${TOOLCHAIN_SRC}/lzvndecode \
 	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/osfmk \
 	-I${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/Kernel/xnu/EXPORT_HDRS/libkern \
@@ -45,7 +43,7 @@ CFLAGS = -DKERNEL -DPRIVATE \
 	-I${ROOT_SOURCE_DIR}/Kernel/xnu/EXTERNAL_HEADERS
 CFLAGS += -include${.CURDIR}/shims.h
 
-#SUBDIR = IOGraphicsFamily IONDRVSupport
+#SUBDIR = IOGraphicsFamily
 
 .include <minkar.kext.mk>
 .include <bsd.subdir.mk>
