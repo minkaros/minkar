@@ -10,8 +10,14 @@
  * `space'. Configuration cycles go through the bridge. Message-signalled
  * interrupts: setupMessagedInterrupts gives the function vectors of the
  * platform's IOPCIMessagedInterruptController and programs its MSI (or
- * MSI-X) capability with the messages, leaving it off; the controller turns
- * it on when a driver enables a source.
+ * MSI-X) capability with the messages. MSI is left off until a driver
+ * enables a source. MSI-X is turned on at once, with every vector masked,
+ * because a function may tie its vectors to its queues when the driver
+ * creates them, before the driver registers a handler (QEMU's NVMe
+ * controller does). Registering the pin source while no message source has
+ * a handler turns the messages off, and so does unregistering the last
+ * message source (IOPCIMessagedInterruptController::unregisterInterrupt),
+ * so the pin is the function's interrupt again.
  *
  * Written for Minkar in a clean room, from the users of IOPCIDevice in the
  * tree, the PCI Local Bus specification (configuration header,
@@ -517,8 +523,9 @@ msixWord(IOMemoryMap * map, IOByteCount offset)
  * Gives the function its message vectors and makes them interrupt sources
  * after the ones it has (its pin's, if any). MSI is used when the function
  * has it, with one message; otherwise MSI-X, with one vector per table
- * entry up to kIOPCIMaxMSIXVectors. Either is left off until a source is
- * enabled.
+ * entry up to kIOPCIMaxMSIXVectors. MSI is left off until a source is
+ * enabled; MSI-X is turned on with its vectors masked (see the top of the
+ * file).
  */
 IOReturn
 IOPCIDevice::setupMessagedInterrupts(void)
@@ -618,6 +625,9 @@ IOPCIDevice::setupMessagedInterrupts(void)
 	reserved->msiController = ic;
 	reserved->msiFirstVector = (UInt32)vector;
 	reserved->msiCount = count;
+	if (reserved->msiMode == kMSIModeMSIX) {
+		messagedInterruptEnable(true, 0);
+	}
 
 	/* The sources: the controller's name and a specifier per vector. */
 	controllers = OSDynamicCast(OSArray, getProperty(gIOInterruptControllersKey));
@@ -683,6 +693,29 @@ IOPCIDevice::messagedInterruptEnable(bool enable, UInt32 index)
 
 	/* With messages on, the pin must stay quiet (PCI 6.8.1.3). */
 	updateCommand(enable ? 0 : kCommandINTxDisable, enable ? kCommandINTxDisable : 0);
+}
+
+/*
+ * A driver that registers the pin source (one whose type is not
+ * kIOInterruptTypePCIMessaged) while none of the message sources has a
+ * handler gets its pin: the messages go off and Interrupt Disable is
+ * cleared, since a function with MSI-X Enable set does not use its pin
+ * (PCI Local Bus specification 3.0, 6.8.2.3).
+ */
+IOReturn
+IOPCIDevice::registerInterrupt(int source, OSObject * target,
+    IOInterruptAction handler, void * refCon)
+{
+	int type;
+
+	if (reserved != NULL && reserved->msiEnabled
+	    && getInterruptType(source, &type) == kIOReturnSuccess
+	    && (type & kIOInterruptTypePCIMessaged) == 0
+	    && (reserved->msiController == NULL
+	    || !reserved->msiController->functionHasHandlers(this))) {
+		messagedInterruptEnable(false, 0);
+	}
+	return super::registerInterrupt(source, target, handler, refCon);
 }
 
 bool
