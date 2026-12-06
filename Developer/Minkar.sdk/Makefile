@@ -58,6 +58,9 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	rsync -rc --include='*/' --include='*.h' --exclude='*' \
 	    ${pair:C/:.*$//}/ ${.OBJDIR}/d25-headers/${pair:C/^[^:]*://}/
 .endfor
+	# Libsystem's <os/alloc_once_private.h> (D25_ALLOC_ONCE).
+	mkdir -p ${.OBJDIR}/d25-headers/usr/local/include/os
+	rsync -c ${D25_ALLOC_ONCE} ${.OBJDIR}/d25-headers/usr/local/include/os/
 	# Darwin 25's <mach-o/loader.h> and <mach-o/stab.h> (xnu's), which
 	# dyld-1378's headers need (visionOS's platform numbers).
 	mkdir -p ${.OBJDIR}/d25-headers/usr/include/mach-o

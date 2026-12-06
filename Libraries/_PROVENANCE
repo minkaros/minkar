@@ -85,6 +85,9 @@ from them.
   optionallibs, Libsystem.xcconfig, the Xcode project, enable_asan_mode
   and three xcodescripts. Its new files (featureflags/Libsystem.plist and
   the ExclaveKit lists) are not taken: nothing in Minkar reads them.
+  Its alloc_once_private.h (the same in 1281.100.1 and 1356) is at the top
+  of the directory, as upstream, and the SDK installs it as
+  <os/alloc_once_private.h>.
 - Libc: on the darwin25 branch, Libc-1752.120.2 (Darwin 25, tag of
   github.com/apple-oss-distributions/Libc), unmodified on import into
   libsystem_c (SPDX:APSL-2.0, with BSD, MIT and Apache files; its files
