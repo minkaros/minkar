@@ -105,26 +105,34 @@ for d in bin sbin usr/bin usr/sbin; do
 	done
 done | tee /dev/stderr | wc -l | awk '{ print "install-pages: " $1 " links" }'
 
-# The names a page gives in its NAME section (mdoc .Nm lines before .Nd).
-page_names() {
-	awk '/^\.Sh NAME/ { on = 1; next }
-	    on && /^\.(Nd|Sh)/ { exit }
-	    on && /^\.Nm/ { for (i = 2; i <= NF; i++) if ($i != ",") {
-		sub(/,$/, "", $i); print $i } }' "$1"
-}
+# The names a page gives in its NAME section (mdoc .Nm lines before .Nd),
+# read once for every page of man1 and man8 into an index of "name page"
+# lines, in the pages' order: a command takes the first page that names it.
+# (One awk per page and command was ~90 000 processes, about 3 minutes in
+# every pass of the stage.)
+index=$(mktemp)
+trap 'rm -f "$index"' EXIT
+set --
+for page in "$root"/usr/share/man/man1/*.1 "$root"/usr/share/man/man8/*.8; do
+	[ -f "$page" ] && set -- "$@" "$page"
+done
+: > "$index"
+[ $# -eq 0 ] || awk 'FNR == 1 { on = 0 }
+    on == 2 { next }
+    /^\.Sh NAME/ { on = 1; next }
+    on && /^\.(Nd|Sh)/ { on = 2; next }
+    on && /^\.Nm/ { for (i = 2; i <= NF; i++) if ($i != ",") {
+	sub(/,$/, "", $i); print $i " " FILENAME } }' "$@" > "$index"
 
 for d in bin sbin usr/bin usr/sbin; do
 	[ -d "$root/$d" ] || continue
 	for cmd in "$root/$d"/*; do
 		name=${cmd##*/}
 		page_of "$name" >/dev/null && continue
-		for page in "$root"/usr/share/man/man1/*.1 "$root"/usr/share/man/man8/*.8; do
-			[ -f "$page" ] || continue
-			page_names "$page" | grep -qxF -- "$name" || continue
-			file=${page##*/}
-			ln -f "$page" "${page%/*}/$name.${file##*.}"
-			echo "  ${page%/*}/$name.${file##*.} -> $file" | sed "s|$root/usr/share/man/||"
-			break
-		done
+		page=$(awk -v n="$name" '$1 "" == n "" { print substr($0, length(n) + 2); exit }' "$index")
+		[ -n "$page" ] || continue
+		file=${page##*/}
+		ln -f "$page" "${page%/*}/$name.${file##*.}"
+		echo "  ${page%/*}/$name.${file##*.} -> $file" | sed "s|$root/usr/share/man/||"
 	done
 done | tee /dev/stderr | wc -l | awk '{ print "install-pages: " $1 " named in a page" }'
