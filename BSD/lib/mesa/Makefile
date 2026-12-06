@@ -4,10 +4,11 @@
 #
 # Mesa's Vulkan driver for AMD GPUs (RADV), on Minkar's libdrm:
 # /usr/lib/libvulkan_radeon.dylib and its ICD manifest in
-# /usr/share/vulkan/icd.d. And, from a second build of the same tree, EGL
-# and OpenGL ES (libEGL, libGLESv2) on the gallium drivers softpipe (in
-# software, everywhere) and zink (OpenGL on the Vulkan driver), with EGL's
-# surfaceless platform: what WebKit (W2) draws with. Mesa (MIT) is fetched at MANIFEST's version and
+# /usr/share/vulkan/icd.d. And, from the same build, EGL and OpenGL ES
+# (libEGL, libGLESv2) on the gallium drivers softpipe (in software,
+# everywhere) and zink (OpenGL on the Vulkan driver), with EGL's
+# surfaceless platform: what WebKit (W2) draws with. One build for both,
+# so the code they share (NIR, util, SPIR-V...) is compiled once. Mesa (MIT) is fetched at MANIFEST's version and
 # checked against its SHA-256, copied and patched here (patches/), and built
 # with Meson (minkar-cross.ini.in). The build tools come pinned too:
 # glslang (MANIFEST.glslang), built for the build host, and Meson and Mako
@@ -40,7 +41,6 @@ BUILD =		${.OBJDIR}/build
 CROSS =		${.OBJDIR}/minkar-cross.ini
 LDWRAP =	${.OBJDIR}/ld64-meson
 RADV =		${BUILD}/src/amd/vulkan/libvulkan_radeon.dylib
-BUILD_GL =	${.OBJDIR}/build-gl
 GALLIUM =	libgallium-26.2.6.dylib
 GL_LIBS =	src/egl/libEGL.1.dylib src/mesa/glapi/es2api/libGLESv2.2.dylib \
 		src/gallium/targets/dri/${GALLIUM}
@@ -52,17 +52,15 @@ TOOLENV =	env -u MACOSX_DEPLOYMENT_TARGET -u IPHONEOS_DEPLOYMENT_TARGET \
 		-u XROS_DEPLOYMENT_TARGET -u DRIVERKIT_DEPLOYMENT_TARGET \
 		PATH=${VENV}/bin:${HOST}/bin:$${PATH}
 
-# Only RADV, without LLVM (ACO compiles the shaders), with the Metal
-# surface WSI (CAMetalLayer), no other APIs for now.
-MESON_OPTIONS =	-Dbuildtype=release -Dprefix=/usr -Dplatforms=macos -Dgallium-drivers= \
-		-Dvulkan-drivers=amd -Dllvm=disabled -Dglx=disabled -Degl=disabled \
-		-Dgbm=disabled -Dopengl=false -Dgles1=disabled -Dgles2=disabled \
-		-Dexpat=disabled -Dzstd=disabled -Dvalgrind=disabled -Dlibunwind=disabled \
-		-Dbuild-tests=false -Dvideo-codecs= -Dvulkan-layers= -Dtools=
-
-# EGL and OpenGL ES: softpipe and zink, no LLVM (llvmpipe later).
-MESON_GL_OPTIONS = -Dbuildtype=release -Dprefix=/usr -Dplatforms= \
-		-Dgallium-drivers=softpipe,zink -Dvulkan-drivers= -Dllvm=disabled \
+# RADV, without LLVM (ACO compiles the shaders), with the Metal surface
+# WSI (CAMetalLayer, the macos platform); EGL and OpenGL ES on softpipe and
+# zink, no LLVM (llvmpipe later), with EGL's surfaceless platform as its
+# native one (macos is no EGL platform). Built apart until 6 Dec 2026, the
+# GL libraries now see the macos platform too: zink includes
+# CAMetalLayer.h, and its Vulkan dispatch tables have Metal's entry points;
+# its MoltenVK code stays out (patch 0007).
+MESON_OPTIONS =	-Dbuildtype=release -Dprefix=/usr -Dplatforms=macos \
+		-Dgallium-drivers=softpipe,zink -Dvulkan-drivers=amd -Dllvm=disabled \
 		-Dglx=disabled -Degl=enabled -Dgbm=disabled -Dopengl=true \
 		-Dgles1=disabled -Dgles2=enabled -Dexpat=disabled -Dzstd=disabled \
 		-Dvalgrind=disabled -Dlibunwind=disabled -Dbuild-tests=false \
@@ -116,12 +114,13 @@ ${BUILD}/.minkar-setup: ${SRC}/.minkar-patches ${CROSS} ${VENV}/.minkar-requirem
 	    { tail -30 ${.OBJDIR}/meson-setup.log; exit 1; }
 	touch ${.TARGET}
 
-build-radv: .PHONY ${BUILD}/.minkar-setup
+# One ninja for both: two on the same build directory would race.
+build-mesa: .PHONY ${BUILD}/.minkar-setup
 	${TOOLENV} ninja -C ${BUILD} ${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD} \
 	    src/amd/vulkan/libvulkan_radeon.dylib \
-	    src/amd/vulkan/radeon_icd.x86_64.json
+	    src/amd/vulkan/radeon_icd.x86_64.json ${GL_LIBS}
 
-install-radv: .PHONY build-radv
+install-radv: .PHONY build-mesa
 	mkdir -p ${SYSROOT_DIR}/usr/lib ${SYSROOT_DIR}/usr/share/vulkan/icd.d
 	rsync -cL ${RADV} ${.OBJDIR}/libvulkan_radeon.dylib
 	${TC}/install_name_tool -id /usr/lib/libvulkan_radeon.dylib ${.OBJDIR}/libvulkan_radeon.dylib
@@ -129,22 +128,11 @@ install-radv: .PHONY build-radv
 	install -C -m 0444 ${BUILD}/src/amd/vulkan/radeon_icd.x86_64.json ${SYSROOT_DIR}/usr/share/vulkan/icd.d/
 	install -C -m 0444 ${SRC}/licenses/MIT ${SYSROOT_DIR}/usr/share/vulkan/LICENSE.mesa
 
-${BUILD_GL}/.minkar-setup: ${SRC}/.minkar-patches ${CROSS} ${VENV}/.minkar-requirements \
-    ${HOST}/bin/glslangValidator ${.CURDIR}/Makefile
-	rm -rf ${BUILD_GL}
-	${TOOLENV} meson setup ${BUILD_GL} ${SRC} \
-	    --cross-file=${CROSS} ${MESON_GL_OPTIONS} > ${.OBJDIR}/meson-setup-gl.log 2>&1 || \
-	    { tail -30 ${.OBJDIR}/meson-setup-gl.log; exit 1; }
-	touch ${.TARGET}
-
-build-gl: .PHONY ${BUILD_GL}/.minkar-setup
-	${TOOLENV} ninja -C ${BUILD_GL} ${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD} ${GL_LIBS}
-
 # The libraries named for /usr/lib, in the SDK (headers and pkg-config
 # files too, for WebKit's dependencies) and the system.
-install-gl: .PHONY build-gl
+install-gl: .PHONY build-mesa
 .for lib in ${GL_LIBS}
-	rsync -cL ${BUILD_GL}/${lib} ${.OBJDIR}/${lib:T}
+	rsync -cL ${BUILD}/${lib} ${.OBJDIR}/${lib:T}
 	${TC}/install_name_tool -id /usr/lib/${lib:T} ${.OBJDIR}/${lib:T}
 	${TC}/install_name_tool -change @rpath/${GALLIUM} /usr/lib/${GALLIUM} ${.OBJDIR}/${lib:T}
 .endfor
@@ -160,7 +148,7 @@ install-gl: .PHONY build-gl
 	rsync -rlc ${SRC}/include/EGL ${SRC}/include/GLES2 ${SRC}/include/GLES3 ${SRC}/include/KHR \
 	    ${MINKAR_SDKROOT}/usr/include/
 	for pc in egl glesv2; do \
-	    sed -e 's|^prefix=.*|prefix=${MINKAR_SDKROOT}/usr|' ${BUILD_GL}/meson-private/$$pc.pc \
+	    sed -e 's|^prefix=.*|prefix=${MINKAR_SDKROOT}/usr|' ${BUILD}/meson-private/$$pc.pc \
 	        > ${MINKAR_SDKROOT}/usr/lib/pkgconfig/$$pc.pc.new; \
 	    cmp -s ${MINKAR_SDKROOT}/usr/lib/pkgconfig/$$pc.pc.new ${MINKAR_SDKROOT}/usr/lib/pkgconfig/$$pc.pc && \
 	        rm -f ${MINKAR_SDKROOT}/usr/lib/pkgconfig/$$pc.pc.new || \
@@ -169,7 +157,7 @@ install-gl: .PHONY build-gl
 	install -C -m 0444 ${SRC}/licenses/MIT ${SYSROOT_DIR}/usr/share/vulkan/LICENSE.mesa
 
 clean: .PHONY
-	rm -rf ${SRC} ${BUILD} ${BUILD_GL} ${VENV} ${HOST} ${.OBJDIR}/glslang-build ${CROSS} ${LDWRAP} \
+	rm -rf ${SRC} ${BUILD} ${.OBJDIR}/build-gl ${VENV} ${HOST} ${.OBJDIR}/glslang-build ${CROSS} ${LDWRAP} \
 	    ${.OBJDIR}/libvulkan_radeon.dylib ${.OBJDIR}/meson-setup.log
 
 .include <bsd.prog.mk>
