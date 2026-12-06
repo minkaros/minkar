@@ -214,16 +214,16 @@ ${CROSS}: ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in ${ROOT_SOURCE_DIR}
 	echo "sys_root = '${SDK}'" >> ${.TARGET}
 	sed -i "s|^pkg_config_libdir = .*|pkg_config_libdir = ['${SDK}/usr/lib/pkgconfig', '${SDK}/usr/local/lib/pkgconfig', '${SDK}${PRIVATE_DEV}/lib/pkgconfig']|" ${.TARGET}
 
-# The build host's tools, as a second cross file: written when the
-# Makefile is read, and only when it changes (Meson is set up again then).
-.if !(defined(EXTLIB_HOST) && ${EXTLIB_HOST} == "yes")
-_HOST_INI != mkdir -p ${.OBJDIR} && { echo '[binaries]'; \
-	for t in ${HOST_TOOLS}; do \
-		[ -x ${HOST_PREFIX}/bin/$$t ] && echo "$$t = '${HOST_PREFIX}/bin/$$t'"; \
-	done; true; } > ${HOST_INI}.new && \
-	{ cmp -s ${HOST_INI}.new ${HOST_INI} || mv ${HOST_INI}.new ${HOST_INI}; } && \
-	rm -f ${HOST_INI}.new; echo
-.endif
+# The build host's tools, as a second cross file: every one of them,
+# built yet or not, so the file is the same whatever the order of the
+# build. (It used to name only the tools glib/host had installed when the
+# Makefile was read: the libraries read before it got an empty file, and
+# the next pass, finding the tools, set them up and built them again.) A
+# library whose build runs one of them waits for glib/host (SUBDIR_DEPEND);
+# Meson looks a tool up only when a build asks for it.
+${HOST_INI}: ${MK_DIR}/minkar.extlib.mk
+	{ echo '[binaries]'; \
+	  for t in ${HOST_TOOLS}; do echo "$$t = '${HOST_PREFIX}/bin/$$t'"; done; } > ${.TARGET}
 
 ${CMAKE_TC}: ${MK_DIR}/minkar.extlib.mk
 	{ echo 'set(CMAKE_SYSTEM_NAME Darwin)'; \
