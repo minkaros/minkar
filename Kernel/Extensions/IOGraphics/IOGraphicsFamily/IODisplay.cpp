@@ -547,7 +547,8 @@ bool IODisplay::doDataSet(const OSSymbol *, OSData *) { return false; }
 bool IODisplay::doUpdate(void) { return true; }
 
 /* IODisplayParameters from IOKit.framework's IODisplaySetParameters: each
- * value goes to the handler that owns it; "commit" lets them save. */
+ * value goes to the handler that owns it; the commit key
+ * (kIODisplayParametersCommitKey) lets them save. */
 IOReturn
 IODisplay::setProperties(OSObject *properties)
 {

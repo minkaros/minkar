@@ -29,9 +29,9 @@
 /*
  * IOBacklightDisplay and AppleBacklightDisplay: a built-in panel whose
  * backlight the framebuffer can set (connection attribute
- * kConnectionMinkarBacklight). It adds the "brightness" parameter to
- * IODisplayParameters, dims the backlight with the wrangler's dim state
- * and turns it off with display sleep.
+ * kConnectionMinkarBacklight). It adds the brightness parameter
+ * (kIODisplayBrightnessKey) to IODisplayParameters, dims the backlight
+ * with the wrangler's dim state and turns it off with display sleep.
  */
 
 #include <IOKit/IOLib.h>
