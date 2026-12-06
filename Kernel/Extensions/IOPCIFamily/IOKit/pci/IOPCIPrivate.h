@@ -157,11 +157,15 @@ public:
 	 * expert, and lets interrupt sources find it by name. Once. */
 	void   publish(IOService * platform);
 
+	/* Whether one of the function's vectors has a handler. */
+	bool   functionHasHandlers(IOPCIDevice * device);
+
 	/* The processor vector of a vector of this controller. */
 	UInt32 processorVector(UInt32 vector) const { return fFirstVector + vector; }
 	const OSSymbol * getName(void) const { return fName; }
 
 	/* IOInterruptController */
+	virtual IOReturn unregisterInterrupt(IOService * nub, int source) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn getInterruptType(IOService * nub, int source,
 	    int * interruptType) APPLE_KEXT_OVERRIDE;
 	virtual IOInterruptAction getInterruptHandlerAddress(void) APPLE_KEXT_OVERRIDE;
