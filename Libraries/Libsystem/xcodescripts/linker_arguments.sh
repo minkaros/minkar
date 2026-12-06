@@ -1,4 +1,4 @@
-#!/bin/bash 
+#!/bin/bash -x
 
 if [ $# -ne 5 ]; then
     echo "Usage: $0 <archs> <variants> <outputdir> <sdkroot> <srcroot>" 1>&2
@@ -13,7 +13,6 @@ OUTPUTDIR="$3"
 SDKROOT="$4"
 SRCROOT="$5"
 
-export DEVELOPER_DIR
 LIBSYS="${SDKROOT}/${SDK_INSTALL_ROOT}/usr/local/lib/system"
 LSYS="${SDKROOT}/${SDK_INSTALL_ROOT}/usr/lib/system"
 
@@ -25,7 +24,7 @@ for arch in ${ARCHS}; do
 	OUTPUTCONFIG="${OUTPUTDIR}/config.${arch}.${variant}.h"
 	TEMPDIR="${OUTPUTDIR}/linker_arguments_tmp"
 
-	SDK_INSTALL_VARIANT="${DRIVERKIT:+_driverkit}"
+	SDK_INSTALL_VARIANT="${DRIVERKIT:+_driverkit}${EXCLAVEKIT:+_exclavekit}"
 
 	mkdir -p "${TEMPDIR}"
 
@@ -54,11 +53,9 @@ for arch in ${ARCHS}; do
 	# non-normal variants can always link against normal clients
 	cd ${LSYS} && ls lib*.{dylib,tbd,api,spi} | sed -E -e 's/_(debug|profile|static)\././' | while read l; do
 		if [ "${l: -6}" == ".dylib" ]; then
-			xcrun -sdk "${SDKROOT}" lipo "${LSYS}/${l}" -verify_arch "${arch}" #2>/dev/null
+			xcrun -sdk "${SDKROOT}" lipo "${LSYS}/${l}" -verify_arch "${arch}" 2>/dev/null
 		else
-			# Minkar: the toolchain has LLVM's llvm-readtapi, not tapi; extracting
-			# the architecture fails when the stub does not have it.
-			xcrun -sdk "${SDKROOT}" llvm-readtapi -extract -arch "${arch}" "${LSYS}/${l}" -o "${OBJROOT:-/tmp}/verify-arch.$$.tbd" 2>/dev/null
+			xcrun -sdk "${SDKROOT}" tapi archive "${LSYS}/${l}" --verify-arch "${arch}" 2>/dev/null
 		fi
 		if [ $? -eq 0 ]; then
 			  echo "${l}"
@@ -117,7 +114,12 @@ for arch in ${ARCHS}; do
 		LPATH="${LIBSYS}/lib${lib}.a"
 	    fi
 	    echo "-Wl,-force_load,${LPATH}"
-	done >> "${OUTPUTFILE}"	    
+	done >> "${OUTPUTFILE}"
+
+    if ! [[ -z "$DRIVERKIT" ]]; then
+        echo "-iframeworkwithsysroot${DRIVERKITROOT}/System/Library/PrivateFrameworks" >> "${OUTPUTFILE}"
+        echo "-weak_framework MallocStackLogging" >> "${OUTPUTFILE}"
+    fi
 
 	echo "Final contents of ${OUTPUTFILE}:"
 	cat "${OUTPUTFILE}"

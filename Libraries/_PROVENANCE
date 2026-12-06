@@ -78,7 +78,13 @@ from them.
   own are left out (notify_old_ipc.defs, the build scripts, notify.conf
   and the tests); notifyd's timer.c and timer.h, gone in 348, are removed.
 - Libsystem: Libsystem-1281.100.1 (its own 13 files; the directory holds
-  the other components too) (SPDX:APSL-2.0)
+  the other components too) (SPDX:APSL-2.0). On the darwin25 branch, the
+  files of those that Libsystem-1356 (Darwin 25, tag of
+  github.com/apple-oss-distributions/Libsystem) changed are its versions,
+  unmodified on import: init.c, CompatibilityHacks.c, requiredlibs,
+  optionallibs, Libsystem.xcconfig, the Xcode project, enable_asan_mode
+  and three xcodescripts. Its new files (featureflags/Libsystem.plist and
+  the ExclaveKit lists) are not taken: nothing in Minkar reads them.
 - Libc: on the darwin25 branch, Libc-1752.120.2 (Darwin 25, tag of
   github.com/apple-oss-distributions/Libc), unmodified on import into
   libsystem_c (SPDX:APSL-2.0, with BSD, MIT and Apache files; its files
