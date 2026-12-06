@@ -27,40 +27,12 @@
  */
 
 /*
- * IOGraphicsEngine.h: the memory a framebuffer's drawing engine shares
- * with its clients (kIOFBEngineControllerConnectType). Minkar's drivers
- * have no such engine; the layout is kept for clients that check it.
+ * IOGraphicsEngine.h: defines nothing. Minkar's framebuffers have no
+ * drawing engine to share with clients; the file stays because
+ * IODisplayLib.c (IOKit.framework) includes it.
  */
 
 #ifndef _IOKIT_IOGRAPHICSENGINE_H
 #define _IOKIT_IOGRAPHICSENGINE_H
-
-#include <IOKit/IOTypes.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-typedef struct IOGraphicsEngineContext {
-	volatile int		contextLock;	/* taken with an atomic exchange */
-	IOOptionBits		state;
-	void *			owner;		/* the client holding the engine */
-	UInt32			version;
-	UInt32			structSize;
-	UInt32			reserved[8];
-} IOGraphicsEngineContext;
-
-enum {
-	kIOGraphicsEngineContextVersion	= 1
-};
-
-/* Connection kIOFBEngineControllerConnectType's memory type. */
-enum {
-	kIOGraphicsEngineContextMemory	= 0
-};
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif /* ! _IOKIT_IOGRAPHICSENGINE_H */
