@@ -131,6 +131,10 @@ Apple open source - Apache License 2.0
   ucontext/arm64/mcontext.c, force_libplatform_to_build.c) are under it
 - launchd and launchctl (BSD/sbin/launchd, BSD/bin/launchctl), per file
   headers
+- liblaunch (Libraries/Libsystem/liblaunch), launchd-842's library, per
+  file headers; launch.h, helper.defs and launchd.ops, launchd-842's files
+  without a notice of their own, are under launchd-842's Apache-2.0. See
+  Libraries/_PROVENANCE
 - mDNSResponder (BSD/usr.sbin/mDNSResponder/LICENSE; some files are
   BSD-3-Clause, per their headers)
 
@@ -174,6 +178,12 @@ headers
 - OpenPAM (Libraries/OpenPAM/openpam/LICENSE)
 - OpenSSH (Libraries/OpenSSH/openssh/LICENCE)
 - bmake, the system's make (BSD/usr.bin/make/dist/LICENSE)
+- libxpc (Libraries/Libsystem/libxpc), from NextBSD, Copyright 2014-2015
+  iXsystems, Inc. - BSD-2-Clause, per file headers; ravynOS's
+  xpc_runtime.c, Copyright (C) 2026 Zoe Knox - MIT, per its header; with
+  MPack 0.5.1 (mpack.c, mpack.h, mpack-config.h), Copyright (c) 2015
+  Nicholas Fraser - MIT, per the headers of mpack.c and mpack.h. See
+  Libraries/_PROVENANCE
 
 Cocotron - MIT (Frameworks/Foundation/LICENSE.txt,
 Frameworks/CoreServices/LICENSE.txt)

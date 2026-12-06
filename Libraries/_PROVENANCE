@@ -131,6 +131,28 @@ tests and the lldb scripts, none of which the build uses. Five files are under t
 (NOTICE).
 - dyld (SPDX:APSL-2.0, SPDX:APSL-1.0 in five files)
 
+Carried over from ravynOS (github.com/ravynsoft/ravynos), as Minkar forked
+it; not compared with an upstream tag file by file
+- liblaunch (Libraries/Libsystem/liblaunch): launchd-842's liblaunch, which
+  ravynOS took as BSD/old-launchd/liblaunch (51cd14312f, 2026-01-17) and
+  moved here; job.defs and job_types.defs are ravynOS's protocol, kept
+  identical to BSD/sbin/launchd's (91b426f401). SPDX:Apache-2.0 per file;
+  launch.h, helper.defs and launchd.ops, launchd-842's files without a
+  notice of their own, are under launchd-842's Apache-2.0; the Makefile,
+  ravynOS's and Minkar's, is under BSD-2-Clause. Minkar's changes since
+  are in git log.
+- libxpc (Libraries/Libsystem/libxpc): NextBSD's libxpc (iXsystems,
+  2014-2015; SPDX:BSD-2-Clause per file), with ravynOS's changes
+  (f472e9f2de, 2026-02-02) and xpc_runtime.c (Zoe Knox, 2026; its header
+  says BSD-2-Clause and carries the MIT text) and Minkar's own files
+  (SPDX:BSD-2-Clause: xpc_bundle.c, xpc_extras.c, xpc_init.c, xpc_pipe.c,
+  xpc_plist.c and the public headers in xpc/). MPack 0.5.1 (mpack.c,
+  mpack.h; mpack-config.h is its sample configuration, without a notice
+  of its own), Nicholas Fraser, SPDX:MIT. xpc/launchd.h and the Makefiles
+  have no notice of their own and are under BSD-2-Clause (ravynOS's
+  LICENSE-ravynOS). The python/ and examples/ directories (iXsystems,
+  BSD-2-Clause) are not built.
+
 Imported from icu4c-78.3-sources.tgz
 - ICU (SPDX:Unicode-3.0)
 
