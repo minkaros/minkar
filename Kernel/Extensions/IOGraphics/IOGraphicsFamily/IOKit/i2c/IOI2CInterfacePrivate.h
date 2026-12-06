@@ -44,18 +44,13 @@ extern "C" {
 enum {
 	kIOI2CUserClientLock		= 0,	/* no arguments */
 	kIOI2CUserClientUnlock		= 1,	/* no arguments */
-	kIOI2CUserClientRequest		= 2,	/* IOI2CBuffer in and out */
-	kIOI2CUserClientMethodCount	= 3
-};
-
-enum {
-	kIOI2CInlineBufferBytes		= 1024
+	kIOI2CUserClientRequest		= 2	/* IOI2CBuffer in and out */
 };
 
 /* A request and its data, copied whole in both directions. */
 typedef struct IOI2CBuffer {
 	IOI2CRequest	request;
-	UInt8		inlineBuffer[kIOI2CInlineBufferBytes];
+	UInt8		inlineBuffer[1024];
 } IOI2CBuffer;
 
 #ifdef __cplusplus

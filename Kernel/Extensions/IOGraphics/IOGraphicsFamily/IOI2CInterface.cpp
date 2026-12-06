@@ -49,7 +49,6 @@ IOI2CInterface::registerI2C(UInt64 id)
 		return false;
 	fID = id;
 	setProperty(kIOI2CInterfaceIDKey, id, 64);
-	setProperty(kIOI2CBusTypeKey, (unsigned long long)kIOI2CBusTypeI2C, 32);
 	registerService();
 	return true;
 }
@@ -188,6 +187,7 @@ IOI2CInterfaceUserClient::externalMethod(uint32_t selector, IOExternalMethodArgu
 		IOI2CBuffer *in = (IOI2CBuffer *)(uintptr_t)args->structureInput;
 		IOI2CBuffer *out = (IOI2CBuffer *)args->structureOutput;
 		IOI2CBuffer *buf;
+		IOReturn err;
 
 		if (!fLocked)
 			return kIOReturnNotOpen;
@@ -204,14 +204,14 @@ IOI2CInterfaceUserClient::externalMethod(uint32_t selector, IOExternalMethodArgu
 		/* The data is inline: the driver sees kernel addresses. */
 		buf->request.sendBuffer = (vm_address_t)&buf->inlineBuffer[0];
 		buf->request.replyBuffer = (vm_address_t)&buf->inlineBuffer[0];
-		buf->request.completion = NULL;
-		buf->request.result = fInterface->startIO(&buf->request);
+		err = fInterface->startIO(&buf->request);
 		buf->request.sendBuffer = 0;
 		buf->request.replyBuffer = 0;
 		bcopy(buf, out, sizeof(*buf));
 		args->structureOutputSize = sizeof(*buf);
 		IOFreeType(buf, IOI2CBuffer);
-		return kIOReturnSuccess;
+		/* The request's outcome is the call's: IOI2CSendRequest returns it. */
+		return err;
 	}
 	default:
 		return kIOReturnUnsupported;
