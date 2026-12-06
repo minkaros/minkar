@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2020 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -89,6 +90,7 @@
  */
 
 #include <console/video_console.h>
+#include <console/boot_progress.h>
 #include <console/serial_protos.h>
 
 #include <kern/kern_types.h>
@@ -2930,6 +2932,12 @@ initialize_screen(PE_Video * boot_vinfo, unsigned int op)
 		}
 	}
 
+	/* Minkar (2026): a display driver's new framebuffer gets the boot
+	   screen drawn again, while the graphical boot goes on. */
+	if (boot_vinfo != NULL) {
+		boot_progress_screen(&vinfo);
+	}
+
 	graphics_now = gc_graphics_boot && !gc_desire_text;
 	switch (op) {
 	case kPEGraphicsMode:
@@ -2972,18 +2980,21 @@ initialize_screen(PE_Video * boot_vinfo, unsigned int op)
 		break;
 
 	case kPEDisableScreen:
+		boot_progress_pause(TRUE);     /* Minkar */
 		if (gc_acquired) {
 			gc_pause( TRUE, graphics_now );
 		}
 		break;
 
 	case kPEEnableScreen:
+		boot_progress_pause(FALSE);    /* Minkar */
 		if (gc_acquired) {
 			gc_pause( FALSE, graphics_now );
 		}
 		break;
 
 	case kPETextScreen:
+		boot_progress_stop();          /* Minkar: text instead */
 		if (console_is_serial()) {
 			break;
 		}
@@ -3004,6 +3015,7 @@ initialize_screen(PE_Video * boot_vinfo, unsigned int op)
 		break;
 
 	case kPEReleaseScreen:
+		boot_progress_stop();          /* Minkar */
 		gc_acquired = FALSE;
 		gc_desire_text = FALSE;
 		gc_enable( FALSE );
@@ -3078,6 +3090,12 @@ vcattach(void)
 #endif /* defined(__x86_64__ */
 #endif /* defined(CONFIG_VC_PROGRESS_METER_SUPPORT) */
 	simple_lock_init(&vc_progress_lock, 0);
+
+	/* Minkar (2026): the boot screen the loader drew goes on, its bar
+	   drawn by boot_progress.c. */
+	if (gc_graphics_boot) {
+		boot_progress_start(&vinfo);
+	}
 
 	if (gc_graphics_boot == FALSE) {
 		long index;

@@ -175,7 +175,7 @@ boot_progress_start(const struct vc_info *v)
 		return;
 	}
 	logo_box(v, &left, &top, &size);
-	bp.logo = (uint32_t *)kalloc((vm_size_t)size * size * sizeof(uint32_t));
+	bp.logo = (uint32_t *)kalloc_data((vm_size_t)size * size * sizeof(uint32_t), Z_WAITOK);
 	if (bp.logo != NULL) {
 		bp.logoSize = size;
 		for (unsigned int y = 0; y < size; y++) {
