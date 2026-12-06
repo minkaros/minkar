@@ -27,57 +27,12 @@
  */
 
 /*
- * IOGraphicsInterface.h: the user-space blit plug-in interface of a
- * graphics accelerator, a CFPlugIn the window server could load. Minkar
- * loads none (its window server composites itself); the identifiers below
- * are Minkar's own and match no other system's plug-ins.
+ * IOGraphicsInterface.h: defines nothing. Minkar has no user-space
+ * accelerator plug-ins (its window server composites on its own); the
+ * file stays because IOGraphicsLib.h includes it.
  */
 
 #ifndef _IOKIT_IOGRAPHICSINTERFACE_H
 #define _IOKIT_IOGRAPHICSINTERFACE_H
-
-#ifndef KERNEL
-#include <CoreFoundation/CFPlugInCOM.h>
-#endif
-#include <IOKit/graphics/IOGraphicsInterfaceTypes.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-#ifndef KERNEL
-
-/* The plug-in type and its interface. */
-#define kIOGraphicsAcceleratorTypeID CFUUIDGetConstantUUIDWithBytes(NULL, \
-	0x6d, 0x69, 0x6e, 0x6b, 0x61, 0x72, 0x47, 0x41, \
-	0x8a, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01)
-#define kIOGraphicsAcceleratorInterfaceID CFUUIDGetConstantUUIDWithBytes(NULL, \
-	0x6d, 0x69, 0x6e, 0x6b, 0x61, 0x72, 0x47, 0x49, \
-	0x8a, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01)
-
-#define kIOGraphicsAcceleratorInterfaceRevision	1
-
-typedef struct IOGraphicsAcceleratorInterfaceStruct {
-	IUNKNOWN_C_GUTS;
-	UInt32 interfaceVersion;
-	UInt32 revision;
-	IOReturn (*Start)(void *self, CFDictionaryRef properties, io_service_t service);
-	IOReturn (*Reset)(void *self, IOOptionBits options);
-	IOReturn (*CopyCapabilities)(void *self, FourCharCode select, CFTypeRef *capabilities);
-	IOReturn (*Flush)(void *self, IOOptionBits options);
-	IOReturn (*Synchronize)(void *self, UInt32 options, UInt32 x, UInt32 y,
-	    UInt32 w, UInt32 h);
-	IOReturn (*GetBeamPosition)(void *self, IOOptionBits options, SInt32 *position);
-	IOReturn (*Blit)(void *self, IOOptionBits options, IOBlitType type,
-	    void *operation, IOBlitSourceType sourceType, void *source);
-	IOReturn (*WaitComplete)(void *self, IOOptionBits options);
-	IOReturn (*Stop)(void *self, IOOptionBits options);
-} IOGraphicsAcceleratorInterface;
-
-#endif /* !KERNEL */
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif /* ! _IOKIT_IOGRAPHICSINTERFACE_H */
