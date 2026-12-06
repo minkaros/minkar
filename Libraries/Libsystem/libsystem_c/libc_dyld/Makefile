@@ -37,7 +37,6 @@ CFLAGS += -DPRIVATE -U__DARWIN_NON_CANCELABLE -D__DARWIN_NON_CANCELABLE=0 \
 	-I${XNU_SOURCE_DIR}/libsyscall/mach \
 	-I${.CURDIR:H}/fbsdcompat -I${.CURDIR:H}/gdtoa \
 	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
-	-I${.CURDIR:H}/../private \
 	-I${.CURDIR:H}/../libsystem_info/membership.subproj \
 	-I${.CURDIR:H}/../libsystem_info/lookup.subproj \
 	-I${.CURDIR:H}/../libsystem_blocks \

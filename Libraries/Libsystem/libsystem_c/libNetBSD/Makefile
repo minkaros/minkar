@@ -12,7 +12,7 @@ CFLAGS += -DHAVE_STDINT_H \
 	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${XNU_SOURCE_DIR}/libsyscall/mach \
 	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
-	-I${.CURDIR:H}/nbsdcompat -I${.CURDIR:H}/../private \
+	-I${.CURDIR:H}/nbsdcompat \
 	-I${SDK_SOURCE_DIR}/usr/include \
 	-I${XNU_SOURCE_DIR}/libkern \
 	-include${.CURDIR:H}/nbsdcompat/_nbsd_compat_.h

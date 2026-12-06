@@ -20,7 +20,7 @@ CFLAGS += -DPRIVATE -U__DARWIN_64_BIT_INO_T -D__DARWIN_64_BIT_INO_T=0 \
 	-I${.CURDIR:H}/include -I${XNU_SOURCE_DIR}/bsd \
 	-I${XNU_SOURCE_DIR}/libsyscall/mach \
 	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
-	-I${.CURDIR:H}/../private -I${.CURDIR:H}/fbsdcompat \
+	-I${.CURDIR:H}/fbsdcompat \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
 	-include${XNU_SOURCE_DIR}/bsd/sys/dirent.h \
 	${CFLAGS.${.TARGET:T}}

@@ -460,7 +460,6 @@ CFLAGS += -DHAVE_STDINT_H -D__isthreaded -DPRIVATE -I${.CURDIR:H}/include \
 	-I${.CURDIR:H}/gdtoa \
 	-I${.CURDIR:H}/gdtoa/FreeBSD \
 	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
-	-I${.CURDIR:H}/../private \
 	-I${.CURDIR:H}/../libsystem_info/membership.subproj \
 	-I${.CURDIR:H}/../libsystem_info/lookup.subproj \
 	-I${.CURDIR:H}/../libsystem_info/gen.subproj \

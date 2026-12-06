@@ -22,7 +22,7 @@ SRCS = secure/strlcat_chk.c \
 	secure/vsnprintf_chk.c
 
 CFLAGS += -DHAVE_STDINT_H -DHAVE_CONFIG_H -fno-builtin \
-	-I${XNU_SOURCE_DIR}/bsd -I${.CURDIR:H}/../private
+	-I${XNU_SOURCE_DIR}/bsd
 
 # A dyld version constant dyld-750's header lacks (until dyld moves).
 CFLAGS.stdio_init.o = -include ${ROOT_SOURCE_DIR}/Libraries/Libsystem/minkar_dyld_versions.h
