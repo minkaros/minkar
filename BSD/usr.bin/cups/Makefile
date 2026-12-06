@@ -50,7 +50,7 @@ ${BUILD}/scheduler/cupsd: ${.CURDIR}/Makefile ${.CURDIR}/MANIFEST
 	    > ${.OBJDIR}/configure.log 2>&1 || \
 	    { tail -30 ${.OBJDIR}/configure.log; exit 1; }
 	cd ${BUILD} && env -u CFLAGS -u LDFLAGS -u CXXFLAGS MAKEFLAGS="" \
-	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} > ${.OBJDIR}/build.log 2>&1 || \
+	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} ${NESTED_LOAD} > ${.OBJDIR}/build.log 2>&1 || \
 	    { grep -B2 -A6 'error' ${.OBJDIR}/build.log | head -40; exit 1; }
 
 ${.OBJDIR}/.installed: ${BUILD}/scheduler/cupsd ${.CURDIR}/pdfcopy ${.CURDIR}/pdf.convs \

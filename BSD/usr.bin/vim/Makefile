@@ -17,7 +17,7 @@
 
 all: ${.OBJDIR}/.installed
 
-VIM_JOBS =	-j${.MAKE.JOBS:U1}
+VIM_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 VIM_DARWIN = vim_cv_toupper_broken=no vim_cv_terminfo=yes \
 	vim_cv_tgetent=zero vim_cv_getcwd_broken=no \

@@ -279,6 +279,11 @@ ${VENV}/.minkar-requirements: ${REQUIREMENTS}
 
 EXTLIB_TOP =	${SRC}${EXTLIB_SUBDIR:D/${EXTLIB_SUBDIR}}
 
+# ninja's jobs: bmake's (ninja's default, the CPUs plus two, when bmake
+# runs alone), held back while the machine is loaded (NESTED_LOAD, from
+# the top Makefile).
+NINJA_JOBS =	${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD}
+
 # Configure again when the tree, the build files or the Makefile change.
 .if defined(EXTLIB_HOST) && ${EXTLIB_HOST} == "yes"
 .if ${EXTLIB_SYSTEM} == "meson"
@@ -293,20 +298,20 @@ SETUP_CMD =	cmake -G Ninja -S ${EXTLIB_TOP} -B ${BUILD} -DCMAKE_BUILD_TYPE=Relea
 .else
 .error minkar.extlib.mk: EXTLIB_HOST builds with meson or cmake
 .endif
-BUILD_CMD =	ninja -C ${BUILD} ${EXTLIB_TARGETS}
+BUILD_CMD =	ninja -C ${BUILD} ${NINJA_JOBS} ${EXTLIB_TARGETS}
 .elif ${EXTLIB_SYSTEM} == "meson"
 SETUP_DEPS =	${CROSS} ${HOST_INI} ${VENV}/.minkar-requirements
 SETUP_CMD =	meson setup ${BUILD} ${EXTLIB_TOP} --cross-file=${CROSS} --cross-file=${HOST_INI} \
 		--wrap-mode=nodownload \
 		-Dbuildtype=release -Dprefix=/usr -Dlibdir=lib -Ddefault_library=shared ${EXTLIB_OPTIONS}
-BUILD_CMD =	ninja -C ${BUILD} ${EXTLIB_TARGETS}
+BUILD_CMD =	ninja -C ${BUILD} ${NINJA_JOBS} ${EXTLIB_TARGETS}
 STAGE_CMD =	DESTDIR=${STAGE} ninja -C ${BUILD} install
 .elif ${EXTLIB_SYSTEM} == "cmake"
 SETUP_DEPS =	${CMAKE_TC}
 SETUP_CMD =	cmake -G Ninja -S ${EXTLIB_TOP} -B ${BUILD} -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TC} \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
 		-DCMAKE_INSTALL_NAME_DIR=${LIB_DEST} -DBUILD_SHARED_LIBS=ON ${EXTLIB_OPTIONS}
-BUILD_CMD =	ninja -C ${BUILD} ${EXTLIB_TARGETS}
+BUILD_CMD =	ninja -C ${BUILD} ${NINJA_JOBS} ${EXTLIB_TARGETS}
 STAGE_CMD =	DESTDIR=${STAGE} ninja -C ${BUILD} install
 .elif ${EXTLIB_SYSTEM} == "autotools"
 SETUP_DEPS =
@@ -321,13 +326,13 @@ STAGE_CMD =	gmake -C ${BUILD} DESTDIR=${STAGE} install
 SETUP_DEPS =
 SETUP_CMD =	mkdir -p ${BUILD} && cd ${BUILD} && ${EXTLIB_TOP}/configure \
 		--prefix=/usr --libdir=/usr/lib ${EXTLIB_OPTIONS}
-BUILD_CMD =	gmake -C ${BUILD} -j${.MAKE.JOBS:U1} ${EXTLIB_TARGETS}
+BUILD_CMD =	gmake -C ${BUILD} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} ${EXTLIB_TARGETS}
 STAGE_CMD =	gmake -C ${BUILD} DESTDIR=${STAGE} install
 .else
 .error minkar.extlib.mk: EXTLIB_SYSTEM ${EXTLIB_SYSTEM}: meson, cmake, autotools or configure
 .endif
 .if ${EXTLIB_SYSTEM} == "autotools" && !(defined(EXTLIB_HOST) && ${EXTLIB_HOST} == "yes")
-BUILD_CMD =	gmake -C ${BUILD} -j${.MAKE.JOBS:U1} ${EXTLIB_TARGETS}
+BUILD_CMD =	gmake -C ${BUILD} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} ${EXTLIB_TARGETS}
 .endif
 
 .if defined(EXTLIB_STAGE_CMD)

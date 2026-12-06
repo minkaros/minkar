@@ -86,7 +86,7 @@ ${HOST}/bin/glslangValidator: ${.CURDIR}/MANIFEST.glslang
 	cmake -G Ninja -S $$src -B ${.OBJDIR}/glslang-build -DCMAKE_BUILD_TYPE=Release \
 	    -DCMAKE_INSTALL_PREFIX=${HOST} -DENABLE_OPT=OFF -DENABLE_HLSL=OFF \
 	    -DBUILD_EXTERNAL=OFF -DGLSLANG_TESTS=OFF -DBUILD_TESTING=OFF > /dev/null && \
-	ninja -C ${.OBJDIR}/glslang-build install > /dev/null
+	ninja -C ${.OBJDIR}/glslang-build ${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD} install > /dev/null
 
 # Meson and Mako, pinned, in a venv of the build directory.
 ${VENV}/.minkar-requirements: ${.CURDIR}/requirements.txt
@@ -116,7 +116,8 @@ ${BUILD}/.minkar-setup: ${SRC}/.minkar-patches ${CROSS} ${VENV}/.minkar-requirem
 	touch ${.TARGET}
 
 build-radv: .PHONY ${BUILD}/.minkar-setup
-	${TOOLENV} ninja -C ${BUILD} src/amd/vulkan/libvulkan_radeon.dylib \
+	${TOOLENV} ninja -C ${BUILD} ${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD} \
+	    src/amd/vulkan/libvulkan_radeon.dylib \
 	    src/amd/vulkan/radeon_icd.x86_64.json
 
 install-radv: .PHONY build-radv
@@ -136,7 +137,7 @@ ${BUILD_GL}/.minkar-setup: ${SRC}/.minkar-patches ${CROSS} ${VENV}/.minkar-requi
 	touch ${.TARGET}
 
 build-gl: .PHONY ${BUILD_GL}/.minkar-setup
-	${TOOLENV} ninja -C ${BUILD_GL} ${GL_LIBS}
+	${TOOLENV} ninja -C ${BUILD_GL} ${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD} ${GL_LIBS}
 
 # The libraries named for /usr/lib, in the SDK (headers and pkg-config
 # files too, for WebKit's dependencies) and the system.

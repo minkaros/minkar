@@ -26,7 +26,7 @@ FETCH =		sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
 CACHE =		${ROOT_BINARY_DIR}/src-cache
 PY_VERSION !=	awk '$$1 == "version" { print $$2 }' ${.CURDIR}/MANIFEST
 HOST_PYTHON =	${ROOT_BINARY_DIR}/extlib-host/python-${PY_VERSION}
-JOBS =		-j${.MAKE.JOBS:U1}
+JOBS =		-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 GMAKE =		MAKEFLAGS="" ${TOOLS}/gmake
 SDK =		${MINKAR_SDKROOT}
 

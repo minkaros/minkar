@@ -33,7 +33,7 @@ ${.OBJDIR}/tcpdump/tcpdump: ${.CURDIR}/Makefile
 	    --disable-universal --disable-usb --disable-netmap \
 	    --disable-bluetooth --disable-dbus --disable-rdma --without-libnl
 	cd ${.OBJDIR}/libpcap && env -u CFLAGS -u LDFLAGS -u MACOSX_DEPLOYMENT_TARGET MAKEFLAGS="" \
-	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} libpcap.a pcap-config
+	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} ${NESTED_LOAD} libpcap.a pcap-config
 	cd ${.OBJDIR}/tcpdump && env -u CFLAGS -u LDFLAGS -u MACOSX_DEPLOYMENT_TARGET \
 	    CC=${CC} AR=${AR} RANLIB=${RANLIB} PKG_CONFIG=false \
 	    ac_cv_buggy_ether_ntohost=no \
@@ -43,7 +43,7 @@ ${.OBJDIR}/tcpdump/tcpdump: ${.CURDIR}/Makefile
 	    --host=${CpuArch}-apple-darwin19 --without-crypto --without-smi \
 	    --without-cap-ng
 	cd ${.OBJDIR}/tcpdump && env -u CFLAGS -u LDFLAGS -u MACOSX_DEPLOYMENT_TARGET MAKEFLAGS="" \
-	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} tcpdump
+	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} ${NESTED_LOAD} tcpdump
 
 ${.OBJDIR}/.installed: ${.OBJDIR}/tcpdump/tcpdump
 	mkdir -p ${SYSROOT_DIR}/usr/sbin ${SYSROOT_DIR}/usr/share/man/man1 \

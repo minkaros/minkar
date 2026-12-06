@@ -15,7 +15,7 @@
 
 all: ${.OBJDIR}/.installed
 
-NANO_JOBS =	-j${.MAKE.JOBS:U1}
+NANO_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 ${.OBJDIR}/src/nano: ${.CURDIR}/Makefile
 	sh ${ROOT_SOURCE_DIR}/tools/build/autotools-times.sh ${.CURDIR}/dist

@@ -50,7 +50,7 @@ ${BUILD}/.minkar-setup: ${.CURDIR}/MANIFEST ${HEADERS}/.minkar-installed ${.CURD
 	touch ${.TARGET}
 
 build-loader: .PHONY ${BUILD}/.minkar-setup
-	${TOOLENV} ninja -C ${BUILD} vulkan
+	${TOOLENV} ninja -C ${BUILD} ${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD} vulkan
 
 install-loader: .PHONY build-loader
 	mkdir -p ${SYSROOT_DIR}/usr/lib ${SYSROOT_DIR}/usr/share/vulkan/icd.d \

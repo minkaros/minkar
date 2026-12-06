@@ -15,7 +15,7 @@
 
 all: ${.OBJDIR}/.installed
 
-DASH_JOBS =	-j${.MAKE.JOBS:U1}
+DASH_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 ${.OBJDIR}/src/dash: ${.CURDIR}/Makefile ${.CURDIR}/signames.c
 	sh ${ROOT_SOURCE_DIR}/tools/build/autotools-times.sh ${.CURDIR}/dist

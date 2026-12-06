@@ -1,3 +1,6 @@
+# ICU (libicucore), from ravynOS.
+# Modifications Copyright (c) 2026 The Minkar contributors
+
 MK_WERROR = no
 LIB = icu
 
@@ -30,7 +33,7 @@ all: libicucore.A.dylib
 
 # gmake gets as many jobs as this make (MAKEFLAGS is cleared: bmake's
 # flags mean nothing to it).
-ICU_JOBS =	-j${.MAKE.JOBS:U1}
+ICU_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 lib${LIB}.a: ${.CURDIR}/Makefile
 .if "${.MAKE.OS}" != "Darwin"

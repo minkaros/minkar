@@ -1,6 +1,8 @@
 # ------------------------------------------------------------------------
 #  MINKAR BUILD SYSTEM - Darwin Base System
 # ------------------------------------------------------------------------
+# From ravynOS.
+# Modifications Copyright (c) 2026 The Minkar contributors
 
 DERIVED_DATA_DIR = ${.OBJDIR}
 MK_WERROR = no
@@ -83,7 +85,7 @@ runtime: bootstrap_stubs
 	-DCOMPILER_RT_BUILD_CTX_PROFILE=OFF -DCOMPILER_RT_BUILD_GWP_ASAN=OFF \
 	-DCOMPILER_RT_HAS_ATOMIC_KEYWORD=ON -DCOMPILER_RT_EXCLUDE_ATOMIC_BUILTIN=OFF 
 	env MAKEFLAGS="" .MAKEFLAGS="" ${RUNTIME_NO_TC_HEADERS} \
-		${GMAKE} -C${.OBJDIR}/llvm_target/compiler-rt -j${.MAKE.JOBS}
+		${GMAKE} -C${.OBJDIR}/llvm_target/compiler-rt -j${.MAKE.JOBS} ${NESTED_LOAD}
 	rsync -cL ${.OBJDIR}/llvm_target/compiler-rt/lib/minkar/libclang_rt.osx.a \
 	  ${MINKAR_SDKROOT}/usr/lib/
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/lib/kernel
@@ -127,7 +129,7 @@ libunwind: runtime
 	-DLIBUNWIND_ENABLE_SHARED=OFF -DLIBUNWIND_WEAK_PTHREAD_LIB=ON \
 	-DLIBUNWIND_LIBCXX_PATH=${TOOLCHAIN_SRC}/llvm/libcxx
 	env MAKEFLAGS="" .MAKEFLAGS="" \
-		${GMAKE} -C${.OBJDIR}/llvm_target/libunwind -j${.MAKE.JOBS}
+		${GMAKE} -C${.OBJDIR}/llvm_target/libunwind -j${.MAKE.JOBS} ${NESTED_LOAD}
 	rsync -cL ${.OBJDIR}/llvm_target/libunwind/lib/libunwind.a \
 		${MINKAR_SDKROOT}/usr/lib/
 	rsync -cL ${TOOLCHAIN_SRC}/llvm/libunwind/include/unwind.h \
@@ -181,7 +183,7 @@ libcxx: libunwind
         -DLIBCXXABI_SILENT_TERMINATE=ON \
 	&& \
 	env MAKEFLAGS="" .MAKEFLAGS="" MACOSX_DEPLOYMENT_TARGET="" \
-		${GMAKE} -C${.OBJDIR}/llvm_target/libcxx -j${.MAKE.JOBS}
+		${GMAKE} -C${.OBJDIR}/llvm_target/libcxx -j${.MAKE.JOBS} ${NESTED_LOAD}
 	rsync -cL ${.OBJDIR}/llvm_target/libcxx/lib/libc++.a \
 		${.OBJDIR}/llvm_target/libcxx/lib/libc++abi.a \
 		${.OBJDIR}/llvm_target/libcxx/lib/libc++experimental.a \
@@ -220,7 +222,7 @@ compiler_rt_exported: runtime
 	-DCOMPILER_RT_HAS_ATOMIC_KEYWORD=ON -DCOMPILER_RT_EXCLUDE_ATOMIC_BUILTIN=OFF \
 	-DCOMPILER_RT_BUILTINS_HIDE_SYMBOLS=OFF
 	env MAKEFLAGS="" .MAKEFLAGS="" ${RUNTIME_NO_TC_HEADERS} \
-		${GMAKE} -C${.OBJDIR}/llvm_target/compiler-rt-exported -j${.MAKE.JOBS}
+		${GMAKE} -C${.OBJDIR}/llvm_target/compiler-rt-exported -j${.MAKE.JOBS} ${NESTED_LOAD}
 
 compiler_rt: runtime libunwind libcxx compiler_rt_exported
 	@echo compiler_rt dependencies built

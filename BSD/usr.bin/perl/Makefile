@@ -29,7 +29,7 @@ all: ${.OBJDIR}/.installed
 FETCH =		sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
 CACHE =		${ROOT_BINARY_DIR}/src-cache
 PERL_VERSION !=	awk '$$1 == "version" { print $$2 }' ${.CURDIR}/MANIFEST
-JOBS =		-j${.MAKE.JOBS:U1}
+JOBS =		-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 GMAKE =		MAKEFLAGS="" ${TOOLS}/gmake
 SDK =		${MINKAR_SDKROOT}
 TC_BIN =	${TOOLCHAIN}/usr/bin

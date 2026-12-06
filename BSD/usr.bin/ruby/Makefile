@@ -22,7 +22,7 @@ FETCH =		sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
 CACHE =		${ROOT_BINARY_DIR}/src-cache
 RUBY_VERSION !=	awk '$$1 == "version" { print $$2 }' ${.CURDIR}/MANIFEST
 HOST_RUBY =	${ROOT_BINARY_DIR}/extlib-host/ruby-${RUBY_VERSION}
-JOBS =		-j${.MAKE.JOBS:U1}
+JOBS =		-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 GMAKE =		MAKEFLAGS="" ${TOOLS}/gmake
 
 SDK_CFLAGS =	--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
