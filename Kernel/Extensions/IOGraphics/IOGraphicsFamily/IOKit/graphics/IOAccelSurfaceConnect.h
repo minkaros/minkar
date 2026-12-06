@@ -27,9 +27,9 @@
  */
 
 /*
- * IOAccelSurfaceConnect.h: the methods of an accelerator's surface
- * connections (IOAccelSurfaceControl.c in IOKit.framework calls them) and
- * the bits they take.
+ * IOAccelSurfaceConnect.h: the connection types, method numbers and bits
+ * IOKit.framework's accelerator surface calls (IOAccelSurfaceControl.c)
+ * use.
  */
 
 #ifndef _IOKIT_IOACCELSURFACECONNECT_H
@@ -49,7 +49,7 @@ enum {
 };
 
 /* The methods, in this order. */
-enum eIOAccelSurfaceMethods {
+enum {
 	kIOAccelSurfaceSetIDMode,		/* in: window ID, mode bits */
 	kIOAccelSurfaceSetShape,		/* in: options, framebuffer; region */
 	kIOAccelSurfaceSetShapeBackingAndLength, /* in: options, fb, backing,
@@ -66,58 +66,16 @@ enum eIOAccelSurfaceMethods {
 	kIOAccelSurfaceWriteUnlockOptions,	/* in: options */
 	kIOAccelSurfaceQueryLock,
 	kIOAccelSurfaceFlush,			/* in: framebuffer mask, options */
-	kIOAccelSurfaceRead,			/* in: IOAccelSurfaceReadData */
-	kIOAccelNumSurfaceMethods
+	kIOAccelSurfaceRead			/* in: IOAccelSurfaceReadData */
 };
 
-/* kIOAccelSurfaceSetIDMode's mode bits. */
+/* IOAccelCreateSurface's mode bits. */
 typedef enum eIOAccelSurfaceModeBits {
-	kIOAccelSurfaceModeColorDepth1555	= 0x00000002,
-	kIOAccelSurfaceModeColorDepth8888	= 0x00000003,
-	kIOAccelSurfaceModeColorDepthBGRA32	= 0x00000004,
-	kIOAccelSurfaceModeColorDepthYUV	= 0x00000005,
-	kIOAccelSurfaceModeColorDepthYUV9	= 0x00000006,
-	kIOAccelSurfaceModeColorDepthYUV12	= 0x00000007,
-	kIOAccelSurfaceModeColorDepthYUV2	= 0x00000008,
-	kIOAccelSurfaceModeColorDepthBits	= 0x0000000f,
-	kIOAccelSurfaceModeStereoBit		= 0x00000010,
-	kIOAccelSurfaceModeWindowedBit		= 0x00000020,
-	kIOAccelSurfaceModeSurface2		= 0x00000100,
-	kIOAccelSurfaceModeBeamSync		= 0x00008000
+	kIOAccelSurfaceModeSurface2		= 0x00000100
 } eIOAccelSurfaceModeBits;
 
-/* kIOAccelSurfaceSetShape's options. */
-typedef enum eIOAccelSurfaceShapeBits {
-	kIOAccelSurfaceShapeNone		= 0x00000000,
-	kIOAccelSurfaceShapeBlockingBit		= 0x00000001,
-	kIOAccelSurfaceShapeNonBlockingBit	= 0x00000002,
-	kIOAccelSurfaceShapeNonSimpleBit	= 0x00000004,
-	kIOAccelSurfaceShapeIdentityScaleBit	= 0x00000008,
-	kIOAccelSurfaceShapeFrameSyncBit	= 0x00000010,
-	kIOAccelSurfaceShapeBeamSyncBit		= 0x00000020,
-	kIOAccelSurfaceShapeStaleBackingBit	= 0x00000040,
-	kIOAccelSurfaceShapeAssemblyBit		= 0x00000080,
-	kIOAccelSurfaceShapeWaitEnabledBit	= 0x00000100
-} eIOAccelSurfaceShapeBits;
-
-/* Lock options. */
-enum {
-	kIOAccelSurfaceLockInBacking	= 0,
-	kIOAccelSurfaceLockInAccel	= 1,
-	kIOAccelSurfaceLockInDontCare	= 2,
-	kIOAccelSurfaceLockInMask	= 3
-};
-
-/* kIOAccelSurfaceControl's selectors. */
-enum {
-	kIOAccelSurfaceFlushOptions	= 0,
-	kIOAccelSurfaceGetState		= 1
-};
-
-enum {
-	kIOAccelSurfaceStateNone	= 0x00000000,
-	kIOAccelSurfaceStateIdleBit	= 0x00000001
-};
+/* The shape calls' options. */
+typedef IOOptionBits eIOAccelSurfaceShapeBits;
 
 #ifdef __cplusplus
 }
