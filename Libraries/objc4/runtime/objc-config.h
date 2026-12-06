@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1999-2002, 2005-2008 Apple Inc.  All Rights Reserved.
+ * Portions Copyright (c) 2026 The Minkar contributors
  * 
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -367,7 +368,9 @@
 // Whether to use Rosetta APIs. macOS and iOS use it, but not simulators or
 // other platforms. visionOS sets TARGET_OS_IOS in the internal SDK so we need
 // to explicitly exclude that
-#if   (TARGET_OS_OSX || TARGET_OS_IOS) && !TARGET_OS_VISION && !TARGET_OS_SIMULATOR
+// Minkar has no Rosetta: its build sets OBJC_USE_ROSETTA to 0.
+#if defined(OBJC_USE_ROSETTA)
+#elif (TARGET_OS_OSX || TARGET_OS_IOS) && !TARGET_OS_VISION && !TARGET_OS_SIMULATOR
 #define OBJC_USE_ROSETTA 1
 #else
 #define OBJC_USE_ROSETTA 0

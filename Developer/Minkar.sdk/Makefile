@@ -100,7 +100,6 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 		${objc_path}/runtime/message.h ${objc_path}/runtime/NSObject.h \
 		${objc_path}/runtime/NSObjCRuntime.h ${objc_path}/runtime/objc-runtime.h \
 		${objc_path}/runtime/Object.h ${objc_path}/runtime/Protocol.h \
-		${objc_path}/runtime/Module \
 		${MINKAR_SDKROOT}/usr/include/objc/
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/include/objc
 	rsync -cL ${objc_path}/runtime/maptable.h ${objc_path}/runtime/NSObject-internal.h \
@@ -113,9 +112,10 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	# ObjectiveC (objc4's, as objc4's own build makes it), Dispatch
 	# (libdispatch's for Darwin) and os.
 	rsync -cL ${.CURDIR}/modules/Darwin.modulemap ${MINKAR_SDKROOT}/usr/include/module.modulemap
-	# (objc4 here has no List.h: its List submodule is left out.)
-	${TOOLS}/unifdef -DBUILD_FOR_OSX ${objc_path}/runtime/Module/module.modulemap | \
-		awk '/^  module List \{/ { skip = 1 } !skip { print } skip && /^  \}/ { skip = 0 }' \
+	# objc4 installs its map as usr/include/ObjectiveC.modulemap, its
+	# paths under objc/; here it is objc/module.modulemap, paths and all.
+	${TOOLS}/unifdef -k -DBUILD_FOR_OSX ${objc_path}/runtime/Module/ObjectiveC.modulemap | \
+		sed -e 's#umbrella "objc"#umbrella "."#' -e 's#header "objc/#header "#' \
 		> ${.OBJDIR}/objc.modulemap
 	rsync -c ${.OBJDIR}/objc.modulemap ${MINKAR_SDKROOT}/usr/include/objc/module.modulemap
 	rsync -cL ${objc_path}/runtime/Module/ObjectiveC.apinotes ${MINKAR_SDKROOT}/usr/include/objc/

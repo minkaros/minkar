@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2017 Apple Inc.  All Rights Reserved.
+ * Portions Copyright (c) 2026 The Minkar contributors
  * 
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -35,6 +36,21 @@
 #else
 #define UNUSED_WITHOUT_PTRAUTH __unused
 #define __ptrauth(key, address, discriminator)
+// Minkar: LLVM's <ptrauth.h> (clang 21) does not define these without
+// pointer authentication, and its clang has no __ptrauth_restricted_intptr.
+#define __ptrauth_restricted_intptr(key, address, discriminator)
+#ifndef __ptrauth_objc_method_list_pointer
+#define __ptrauth_objc_method_list_pointer
+#endif
+#ifndef __ptrauth_objc_sel
+#define __ptrauth_objc_sel
+#endif
+#ifndef __ptrauth_objc_class_ro
+#define __ptrauth_objc_class_ro
+#endif
+#ifndef ptrauth_function_pointer_type_discriminator
+#define ptrauth_function_pointer_type_discriminator(__type) ((ptrauth_extra_data_t)0)
+#endif
 #endif
 
 #if __has_feature(ptrauth_calls)
