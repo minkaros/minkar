@@ -148,8 +148,10 @@ apart).
 
 **Order, easiest first** (from the inventory):
 
-1. The five that `minkar.extlib.mk` already builds from an in-tree copy (`EXTLIB_SOURCE`):
-   fontconfig, freetype, libxml2, libjpeg, libpng. The rule exists; only the source changes.
+1. The three that `minkar.extlib.mk` already builds from an in-tree copy (`EXTLIB_SOURCE`):
+   freetype, libjpeg, libpng. The rule exists; only the source changes. fontconfig and
+   libxml2 are no longer built in `BSD`: their dylibs are linked from the static libraries
+   CoreText builds, so they move with CoreText's copies.
 2. Unmodified components with their own build system (66), for example vim, openssl, bind,
    git, sudo, zsh, nano, libtiff, ksh, tcpdump, rsync, tcsh, htop, liburcu, libuv, dash and
    ncurses (whose committed build output goes with it).

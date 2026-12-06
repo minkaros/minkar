@@ -15,14 +15,17 @@ SUBDIR_DEPEND_glib =	pcre2 libffi
 SUBDIR_DEPEND_glib/host =	pcre2/host
 SUBDIR_DEPEND_libsoup =	glib glib/host nghttp2 brotli libpsl
 SUBDIR_DEPEND_freetype =	libpng brotli
-SUBDIR_DEPEND_fontconfig =	freetype expat
+# fontconfig and libxml2 link the static libraries CoreText built (in the
+# Frameworks stage); fontconfig links libxml2 and FreeType's dylibs.
+SUBDIR_DEPEND_fontconfig =	freetype libxml2
 SUBDIR_DEPEND_harfbuzz =	freetype glib
 SUBDIR_DEPEND_woff2 =	brotli
 SUBDIR_DEPEND_libgcrypt =	libgpg-error
 SUBDIR_DEPEND_libxslt =	libxml2
 SUBDIR_DEPEND_ffmpeg =	dav1d
+# Skia (in WebKit) parses XML with Expat.
 SUBDIR_DEPEND_wpewebkit =	glib glib/host libsoup harfbuzz fontconfig freetype libepoxy libgcrypt \
-			libtasn1 libjpeg libpng libwebp woff2 libxml2 libxslt libxkbcommon
+			libtasn1 libjpeg libpng libwebp woff2 libxml2 libxslt libxkbcommon expat
 
 .include <bsd.subdir.mk>
 
