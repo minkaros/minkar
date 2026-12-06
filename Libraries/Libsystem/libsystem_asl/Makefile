@@ -32,7 +32,7 @@ CFLAGS = -Os -DXPC_DEBUG -DMACH -D__APPLE__ -D__DARWIN_C_LEVEL=__DARWIN_C_FULL \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/Versions/B/PrivateHeaders \
 	-idirafter${MINKAR_SDKROOT}${SLF}/Kernel.framework/Versions/A/PrivateHeaders \
-	-I${.CURDIR:H}/private -I${.OBJDIR} \
+	-I${.OBJDIR} \
 	-include${MINKAR_SDKROOT}/usr/include/stdatomic.h \
 	-Dos_log_with_args_4syslog=os_log_with_args
 

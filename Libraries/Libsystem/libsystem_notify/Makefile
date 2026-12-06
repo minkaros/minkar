@@ -15,7 +15,6 @@ CFLAGS = -Os --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-DTARGET_OS_BRIDGE=0 \
 	-w -Wno-int-conversion -Wno-implicit-int \
 	-I${.CURDIR}/../liblaunch \
-	-I${.CURDIR}/../private \
 	-I${.CURDIR}/../libsystem_c \
 	-I${.CURDIR}/../libdispatch-1173/private  \
 	-I${.OBJDIR} \
