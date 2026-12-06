@@ -151,7 +151,7 @@ toolchain's two archives already downloaded), with
 | `Frameworks` | 33 min 46 s |
 | `Kernel/Extensions` | 1 min 22 s |
 | `CoreServices` | 2 min 20 s |
-| `BSD` (WPE WebKit and JavaScriptCore, Mesa, FFmpeg, Ruby, Python, Perl...) | 55 min 12 s |
+| `BSD` (WPE WebKit, Mesa, FFmpeg, Ruby, Python, Perl...) | 55 min 12 s |
 | `Frameworks/WebKit` | 7 s (its engine is built in `BSD`) |
 | `SystemLibrary` | 43 s |
 | Everything after `Developer` | 1 h 45 min |

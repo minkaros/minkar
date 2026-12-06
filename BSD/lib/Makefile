@@ -1,6 +1,9 @@
+# BSD's libraries, from ravynOS.
+# Modifications Copyright (c) 2026 The Minkar contributors
+
 SUBDIR_PARALLEL =
 # libcompression is built by Frameworks: Foundation links it.
-SUBDIR = bzip2 libsqlite3 libxar ncurses libedit libutil libxo libbsdcompat libmd libarchive libfetch libmagic libpw libdqfile libuv liburcu libdrm libdrm/tests vulkan-loader mesa mesa/tests pcre2 libffi glib pcre2/host glib/host nghttp2 brotli libpsl libsoup expat libpng libjpeg libwebp woff2 freetype fontconfig harfbuzz libgpg-error libgcrypt libtasn1 xkeyboard-config libxkbcommon libepoxy libxml2 libxslt javascriptcore wpewebkit dav1d ffmpeg
+SUBDIR = bzip2 libsqlite3 libxar ncurses libedit libutil libxo libbsdcompat libmd libarchive libfetch libmagic libpw libdqfile libuv liburcu libdrm libdrm/tests vulkan-loader mesa mesa/tests pcre2 libffi glib pcre2/host glib/host nghttp2 brotli libpsl libsoup expat libpng libjpeg libwebp woff2 freetype fontconfig harfbuzz libgpg-error libgcrypt libtasn1 xkeyboard-config libxkbcommon libepoxy libxml2 libxslt wpewebkit dav1d ffmpeg
 SUBDIR_DEPEND_libedit =	ncurses
 SUBDIR_DEPEND_libdrm/tests =	libdrm
 SUBDIR_DEPEND_mesa =	libdrm

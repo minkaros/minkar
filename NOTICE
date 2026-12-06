@@ -306,9 +306,9 @@ Other components
   (SystemLibrary/Fonts/MANIFEST.notoemoji; its OFL.txt, installed with it)
 
 GPL and LGPL components in the image
-Each LGPL library is installed as a dynamic library (or, for
-JavaScriptCore, a framework), so it can be replaced; programs link it, no
-GPL or LGPL code is linked statically into Minkar's own.
+Each LGPL library is installed as a dynamic library, so it can be
+replaced; programs link it, no GPL or LGPL code is linked statically into
+Minkar's own.
 - GNU bash 5.3 - GPL-3.0-or-later (BSD/usr.bin/bash/dist/COPYING; its
   readline: BSD/usr.bin/bash/dist/lib/readline/COPYING)
 - GNU nano 9.3 - GPL-3.0-or-later (BSD/usr.bin/nano/dist/COPYING)
@@ -342,15 +342,11 @@ GPL or LGPL code is linked statically into Minkar's own.
   (BSD/lib/libgpg-error/MANIFEST, COPYING.LIB)
 - GNU Libtasn1 4.20.0 - LGPL-2.1-or-later, a dynamic library
   (BSD/lib/libtasn1/MANIFEST, COPYING)
-- JavaScriptCore, from WebKit at WPE WebKit 2.54.2's commit -
-  LGPL-2.1-or-later and BSD-2-Clause, per file, a framework
-  (/usr/lib/webkit/JavaScriptCore.framework) (BSD/lib/javascriptcore/MANIFEST;
-  Source/JavaScriptCore/COPYING.LIB, installed with it)
 - Perl 5.40.5 - the GPL (version 1 or later) or the Artistic License,
   at the user's choice (BSD/usr.bin/perl/MANIFEST; its Copying and
   Artistic, installed in /usr/share/licenses/perl)
-- WPE WebKit 2.54.2 (WebCore, WebKit's processes, the WPE platform),
-  from WebKit at its commit - LGPL-2.1-or-later and BSD-2-Clause, per
+- WPE WebKit 2.54.2 (WebCore, JavaScriptCore, WebKit's processes, the
+  WPE platform), from WebKit at its commit - LGPL-2.1-or-later and BSD-2-Clause, per
   file, a dynamic library (/usr/lib/webkit/libWPEWebKit-2.0.dylib)
   (BSD/lib/wpewebkit/MANIFEST; its LICENSE-LGPL-2.1 and LICENSE-APPLE,
   installed in /usr/share/licenses/wpewebkit)
@@ -378,7 +374,7 @@ GPL or LGPL code is linked statically into Minkar's own.
 - libwebp-test-data - BSD-3-Clause, as libwebp
   (BSD/lib/libwebp/MANIFEST.libwebp-test-data), for gate W0
 - WebKit's JSTests and its test runner - BSD-2-Clause and LGPL, per file
-  (BSD/lib/javascriptcore/MANIFEST), for gate W1
+  (Tests/W1/MANIFEST), for gate W1, run with WPE WebKit's own jsc
 - Colorizer 0.2.1 and XMLCoder 0.17.1 - MIT
   (Tests/M3/xcbeautify/MANIFEST.*), for gate M3
 

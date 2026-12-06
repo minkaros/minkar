@@ -45,13 +45,7 @@
 #   EXTLIB_LICENSES     license files in the source tree, installed in
 #                       /usr/share/licenses/${EXTLIB}
 #   EXTLIB_SUBDIR       the source tree's subdirectory to build, if not the top
-#   EXTLIB_FRAMEWORKS   frameworks the project installs in lib (names without
-#                       .framework), copied to LIB_DEST with their install
-#                       names there
-#   EXTLIB_HELPERS      programs of the build directory put in a framework,
-#                       as PATH:FRAMEWORK (e.g. bin/jsc:JavaScriptCore): in
-#                       its Versions/Current/Helpers, using it from LIB_DEST
-#   EXTLIB_ENV          more environment for every step
+#   EXTLIB_ENV         more environment for every step
 #   EXTLIB_SUBPROJECTS  Meson subprojects to put in the tree, each fetched by
 #                       ${EXTLIB_DIR}/MANIFEST.<name> (Meson itself downloads
 #                       nothing: --wrap-mode=nodownload)
@@ -462,25 +456,6 @@ _install-extlib: .PHONY
 			rsync -lc $$f ${SDK}${LIB_DEST}/ && rsync -lc $$f ${SYSROOT_DIR}${LIB_DEST}/ || exit 1; \
 		done; \
 	done
-	for fw in ${EXTLIB_FRAMEWORKS}; do \
-		d=${STAGE}/usr/lib/$$fw.framework; \
-		test -d $$d || { echo "minkar.extlib.mk: $$fw.framework not built" >&2; exit 1; }; \
-		v=$$(readlink $$d/Versions/Current); \
-		${TC}/install_name_tool -id ${LIB_DEST}/$$fw.framework/Versions/$$v/$$fw $$d/Versions/$$v/$$fw || exit 1; \
-		for dest in ${SDK}${LIB_DEST} ${SYSROOT_DIR}${LIB_DEST}; do \
-			rsync -rlc --delete $$d $$dest/ || exit 1; \
-		done; \
-	done
-	for h in ${EXTLIB_HELPERS}; do \
-		prog=${BUILD}/$${h%%:*}; fw=$${h##*:}; \
-		test -f $$prog || { echo "minkar.extlib.mk: $${h%%:*} not built" >&2; exit 1; }; \
-		v=$$(readlink ${SYSROOT_DIR}${LIB_DEST}/$$fw.framework/Versions/Current); \
-		dir=${SYSROOT_DIR}${LIB_DEST}/$$fw.framework/Versions/$$v/Helpers; \
-		mkdir -p $$dir && rsync -cL $$prog $$dir/ || exit 1; \
-		old=$$(${TC}/otool -L $$prog | awk -v f="/$$fw.framework/" 'NR > 1 && index($$1, f) { print $$1 }'); \
-		[ -z "$$old" ] || ${TC}/install_name_tool -change $$old \
-		    ${LIB_DEST}/$$fw.framework/Versions/$$v/$$fw $$dir/$${prog##*/} || exit 1; \
-	done
 	for m in ${EXTLIB_MODULES}; do \
 		f=${STAGE}/usr/$$m; test -f $$f || { echo "minkar.extlib.mk: $$m not built" >&2; exit 1; }; \
 		for dep in $$(${TC}/otool -L $$f | awk '$$1 ~ /^@rpath\// { print $$1 }'); do \
@@ -515,7 +490,6 @@ _INSTALLS =	${TEST_DIR}
 _INSTALLS =	${HOST_PREFIX}
 .else
 _INSTALLS =	${EXTLIB_LIBS:@l@${SYSROOT_DIR}${LIB_DEST}/${l}@} \
-		${EXTLIB_FRAMEWORKS:@f@${SYSROOT_DIR}${LIB_DEST}/${f}.framework@} \
 		${EXTLIB_DATA:@d@${SYSROOT_DIR}/${d}@} \
 		${EXTLIB_MODULES:@m@${SYSROOT_DIR}/usr/${m}@}
 .endif

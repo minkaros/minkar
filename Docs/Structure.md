@@ -142,8 +142,9 @@ started (2026-11-30):
 
 **What moves:** each third-party component under `BSD` (and `GNU`) becomes a manifest
 (url, sha256, version) plus a `patches/` directory, built through `minkar.extlib.mk`, one
-component per commit. 33 components are already pinned downloads (31 by URL and SHA-256,
-WebKit and JavaScriptCore by git commit).
+component per commit. 32 components are already pinned downloads (31 by URL and SHA-256,
+WPE WebKit by git commit; its JavaScriptCore, which gate W1 tests, is no longer built
+apart).
 
 **Order, easiest first** (from the inventory):
 

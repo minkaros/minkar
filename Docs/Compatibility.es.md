@@ -187,7 +187,7 @@ IOSurface, MediaPlayer, OpenDirectory (en parte), OpenGL (Mesa, en vistas y capa
 OSAKit, PDFKit, PreferencePanes, Quartz, QuartzCore, QuickLook, ScreenCaptureKit, ScriptingBridge (en parte), SecurityInterface (el candado), Security (un
 subconjunto), ServiceManagement, System, SystemConfiguration, UniformTypeIdentifiers,
 UserNotifications, VideoToolbox (decodificación), WebKit (sobre el motor de WPE WebKit),
-XCTest y JavaScriptCore (privado). Presentes, a la espera del hardware o de un bloque
+XCTest y JavaScriptCore (privado, dentro de WPE WebKit). Presentes, a la espera del hardware o de un bloque
 posterior: CoreMIDI, Metal, MetalKit, Vision, CoreLocation, LocalAuthentication,
 AuthenticationServices, IOBluetooth.
 

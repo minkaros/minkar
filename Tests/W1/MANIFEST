@@ -1,0 +1,21 @@
+# Gate W1's JSTests and WebKit's test runner (BSD-2-Clause and LGPL, per
+# file), from WebKit's repository at the commit WPE WebKit 2.54.2 was
+# made from (its tag wpewebkit-2.54.2, BSD/lib/wpewebkit/MANIFEST), whose
+# jsc the gate runs: that release's tarball leaves out the JavaScript
+# tests. Only these parts of the tree are fetched; git checks every object
+# against the commit. (The paths are the ones the JSCOnly build of
+# JavaScriptCore fetched, so the tree already in a source cache serves.)
+git https://github.com/WebKit/WebKit.git
+commit 32717fabcb9dcad9aa00a54ef1f23e41ee64e849
+name webkit
+path CMakeLists.txt
+path Source/CMakeLists.txt
+path Source/cmake
+path Source/WTF
+path Source/bmalloc
+path Source/JavaScriptCore
+path Source/ThirdParty/unifdef
+path Source/ThirdParty/gtest
+path JSTests
+path Tools/Scripts
+version 2.54.2

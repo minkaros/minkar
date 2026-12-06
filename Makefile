@@ -1,6 +1,8 @@
 # ------------------------------------------------------------------------
 #  MINKAR BUILD SYSTEM - TOP LEVEL
 # ------------------------------------------------------------------------
+# From ravynOS.
+# Modifications Copyright (c) 2026 The Minkar contributors
 
 # The Minkar release (what users see) and the API version it is compatible
 # with (ProductVersion: what @available, operatingSystemVersion and
@@ -360,15 +362,18 @@ w0-check-vm: .PHONY
 # Gate W1: JavaScriptCore passes JSTests' suites (Tests/W1/check-host.sh,
 # WebKit's own runner over ssh) on a machine running Minkar: W1_HOST=
 # user@address[:port], W1_SSH_KEY the key to log in with, W1_SUITES some
-# suites only (es6.yaml stress ...). The results go to W1_OUT.
+# suites only (es6.yaml stress ...). The results go to W1_OUT. The jsc is
+# WPE WebKit's (W1_JSC, built by BSD/lib/wpewebkit and not installed): the
+# JavaScriptCore the system ships, linked into it statically.
 W1_OUT ?=	${ROOT_BINARY_DIR:U${.OBJDIR}}/w1-results
+W1_JSC ?=	${MAKEOBJDIRPREFIX}${.CURDIR:tA}/BSD/lib/wpewebkit/build/bin/jsc
 w1-check: .PHONY
 .if !defined(W1_HOST)
 	@echo "w1-check: W1_HOST=user@address[:port] (a machine running Minkar) is required" >&2; false
 .else
-	webkit=$$(sh ${.CURDIR}/BSD/lib/libdrm/fetch.sh ${.CURDIR}/BSD/lib/javascriptcore/MANIFEST \
+	webkit=$$(sh ${.CURDIR}/BSD/lib/libdrm/fetch.sh ${.CURDIR}/Tests/W1/MANIFEST \
 	    ${ROOT_BINARY_DIR:U${.OBJDIR}}/src-cache) && \
-	sh ${.CURDIR}/Tests/W1/check-host.sh ${SYSROOT_DIR} $$webkit ${W1_HOST} "${W1_SSH_KEY:U}" \
+	sh ${.CURDIR}/Tests/W1/check-host.sh ${W1_JSC} $$webkit ${W1_HOST} "${W1_SSH_KEY:U}" \
 	    ${W1_OUT} ${W1_SUITES:U}
 .endif
 

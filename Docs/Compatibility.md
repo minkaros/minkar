@@ -184,7 +184,7 @@ MediaPlayer, OpenDirectory (part), OpenGL (Mesa, in views and layers), OSAKit, P
 PreferencePanes, Quartz, QuartzCore, QuickLook, ScreenCaptureKit, ScriptingBridge (part), Security (a subset), SecurityInterface (the lock),
 ServiceManagement,
 System, SystemConfiguration, UniformTypeIdentifiers, UserNotifications, VideoToolbox
-(decoding), WebKit (on WPE WebKit's engine), XCTest, and JavaScriptCore (private).
+(decoding), WebKit (on WPE WebKit's engine), XCTest, and JavaScriptCore (private, inside WPE WebKit).
 Present but waiting on hardware or a later block: CoreMIDI, Metal, MetalKit, Vision,
 CoreLocation, LocalAuthentication, AuthenticationServices, IOBluetooth.
 

@@ -9,7 +9,10 @@
 # Mach and XPC; it draws with Skia on Mesa's EGL. Media is not GStreamer's:
 # <audio>, <video> and Web Audio play on the system's AVFoundation and
 # AudioToolbox (patch 0012, AU6). The patches make it build
-# for API 19 (10.15) on Minkar's toolchain, on top of JavaScriptCore's.
+# for API 19 (10.15) on Minkar's toolchain: JavaScriptCore's own first
+# (patches/jsc), then WebKit's. Its jsc shell (build/bin/jsc), which
+# links JavaScriptCore statically, is what gate W1 runs; it is not
+# installed.
 
 SUBDIR =
 EXTLIB =	wpewebkit
@@ -20,7 +23,7 @@ JSC_PATCHES =	0001-libpas-unfair-lock-flags-where-public.patch \
 		0004-wtf-packed-includes-mach-vm-types.patch \
 		0005-wtf-jsconly-darwin-time-zone-notifications.patch \
 		0006-cmake-codesign-executable.patch
-EXTLIB_PATCHES = ${JSC_PATCHES:@p@../../javascriptcore/patches/${p}@} \
+EXTLIB_PATCHES = ${JSC_PATCHES:@p@jsc/${p}@} \
 		0001-cmake-wpe-on-darwin-without-cocoa-bundles.patch \
 		0002-cmake-glib-include-dir-in-sysroot.patch \
 		0003-wtf-wpe-on-darwin.patch \
