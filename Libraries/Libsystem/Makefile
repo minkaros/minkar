@@ -3,6 +3,10 @@ MK_WERROR = no
 LIB = System.B
 SRCS = init.c CompatibilityHacks.c stubs.c responsibility.c
 
+# init.c includes <xpc/private.h>, whose <xpc/xpc.h> includes <launch.h>:
+# liblaunch installs it in the SDK only after libSystem's own objects are
+# built, so in a build from scratch it comes from liblaunch's source
+# (-idirafter below).
 CFLAGS = --sysroot=${MINKAR_SDKROOT} -w \
 	-mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-implicit-function-declaration \
@@ -14,6 +18,7 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -w \
 	-idirafter${XNU_USERLAND}/libsyscall/mach \
 	-idirafter${XNU_USERLAND}/libsyscall/wrappers \
 	-idirafter${XNU_USERLAND}/libsyscall/wrappers/spawn \
+	-idirafter${.CURDIR}/liblaunch \
 	-idirafter${.CURDIR}/libsystem_c/include \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${ROOT_BINARY_DIR}/${CpuArch} \
