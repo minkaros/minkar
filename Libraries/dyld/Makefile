@@ -178,6 +178,7 @@ ${.OBJDIR}/libdyld.dylib: ${OBJS.libdyld} ${OBJS.mach_o} ${OBJS.corecrypto} ${.C
 	    -Wl,-dirty_data_list,${.CURDIR}/configs/libdyld.dirty \
 	    "-Wl,-unexported_symbol,__ZNSt3*" \
 	    "-Wl,-unexported_symbol,_cc*" \
+	    "-Wl,-unexported_symbol,__Z*PatchTable*" \
 	    -L${MINKAR_SDKROOT}/usr/lib/system -L${MINKAR_SDKROOT}/usr/lib \
 	    -lCrashReporterClient \
 	    -Wl,-no_warn_unused_dylibs \
