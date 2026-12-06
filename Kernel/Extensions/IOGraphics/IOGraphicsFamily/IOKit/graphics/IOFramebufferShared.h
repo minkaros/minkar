@@ -27,78 +27,15 @@
  */
 
 /*
- * IOFramebufferShared.h: the memory an IOFramebuffer shares with the
- * window server for the cursor (connection kIOFBSharedConnectType,
- * memory type kIOFBCursorMemory). The server writes the cursor's images
- * and position; the framebuffer shows it (by hardware or by drawing it)
- * and moves it as IOHIDSystem reports the pointer.
+ * IOFramebufferShared.h: defines nothing. Minkar's framebuffers share no
+ * cursor memory with the window server, which draws the cursor itself.
+ * The file stays because IOGraphicsLib.h includes it, and through it
+ * IOGraphicsTypes.h.
  */
 
 #ifndef _IOKIT_IOFRAMEBUFFERSHARED_H
 #define _IOKIT_IOFRAMEBUFFERSHARED_H
 
-#include <IOKit/IOTypes.h>
 #include <IOKit/graphics/IOGraphicsTypes.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-#define IOFB_SHMEM_VERSION	3	/* StdFBShmem_t.version */
-
-enum {
-	kIOFBMaxCursorDepth	= 32,
-	kIOFBNumCursorFrames	= 4,	/* the wait cursor's frames, and the arrow */
-	kIOFBNumCursorFramesShift = 2,
-	kIOFBMaxCursorWidth	= 64,
-	kIOFBMaxCursorHeight	= 64
-};
-
-/* A lock word the server and the kernel take with an atomic exchange. */
-typedef volatile int IOFBShmemLock;
-
-/* The cursor's pixels: 32 bits per pixel, premultiplied ARGB. */
-typedef struct StdFBShmem_t {
-	IOFBShmemLock	cursorSema;
-	int		frame;		/* which of the frames is shown */
-	char		cursorShow;	/* > 0: hidden by that many requests */
-	char		cursorObscured;
-	char		shieldFlag;
-	char		shielded;
-	IOGBounds	saveRect;	/* under the cursor, when drawn */
-	IOGBounds	shieldRect;
-	IOGPoint	cursorLoc;	/* the hot spot, in the screen's pixels */
-	IOGBounds	cursorRect;	/* where the cursor is drawn */
-	IOGBounds	oldCursorRect;
-	IOGBounds	screenBounds;	/* the screen, in desktop coordinates */
-	int		version;
-	int		structSize;
-	AbsoluteTime	vblTime;	/* the last vertical blank */
-	AbsoluteTime	vblDelta;	/* between the last two */
-	UInt64		vblCount;
-	unsigned int	reservedC[23];
-	unsigned char	hardwareCursorCapable;
-	unsigned char	hardwareCursorActive;
-	unsigned char	hardwareCursorShields;
-	unsigned char	reservedB;
-	IOGSize		cursorSize[kIOFBNumCursorFrames];
-	IOGPoint	hotSpot[kIOFBNumCursorFrames];
-	/* The frames' pixels, each kIOFBMaxCursorWidth x kIOFBMaxCursorHeight
-	 * (cursorSize says how much of it is used). */
-	unsigned int	cursor[kIOFBNumCursorFrames]
-			    [kIOFBMaxCursorWidth * kIOFBMaxCursorHeight];
-} StdFBShmem_t;
-
-/* Methods of the shared connection (kIOFBSharedConnectType). */
-enum {
-	kIOFBSharedMethodSetCursorImage		= 0,	/* in: frame */
-	kIOFBSharedMethodSetCursorState		= 1,	/* in: x, y, visible */
-	kIOFBSharedMethodGetCursorState		= 2,	/* out: x, y, visible */
-	kIOFBSharedMethodCount			= 3
-};
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif /* ! _IOKIT_IOFRAMEBUFFERSHARED_H */
