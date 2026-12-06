@@ -30,7 +30,7 @@ LDFLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-L${MINKAR_SDKROOT}/usr/local/lib/system \
 	-L${MINKAR_SDKROOT}/usr/lib -Wl,-no_warn_inits \
 	-Wl,-install_name,/usr/lib/libSystem.B.dylib \
-	-Wl,-current_version,1254 \
+	-Wl,-current_version,1356 \
 	-Wl,-compatibility_version,1.0.0 \
 	-nodefaultlibs -dylib -Wl,-search_paths_first \
 	-Wl,-reexport-lsystem_c -Wl,-reexport-lsystem_blocks \
