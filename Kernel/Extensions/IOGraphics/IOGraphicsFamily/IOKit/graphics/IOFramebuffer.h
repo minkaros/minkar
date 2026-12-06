@@ -46,7 +46,6 @@
 #include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOLocks.h>
 #include <IOKit/graphics/IOGraphicsDevice.h>
-#include <IOKit/graphics/IOFramebufferShared.h>
 
 class IOFramebuffer;
 class IODisplay;
