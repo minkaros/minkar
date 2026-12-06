@@ -42,7 +42,7 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(79 on 2026-12-05, on the darwin25 branch), and the CI refuses any new
+(21 on 2026-12-05, on the darwin25 branch), and the CI refuses any new
 one. By component:
 - Kernel/xnu (xnu-12377.121.6, on the darwin25 branch, transitional until
   replaced after this branch's gate M2): 13 under the APSL 1.1
@@ -67,7 +67,13 @@ one. By component:
   mode is always off. bsd/vfs/vnode_if.sh, bsd/miscfs/devfs/reproto.sh,
   bsd/sys/trusted_execution_monitor.h and the TestDextRematch test
   service, which nothing on x86-64 needs, are gone
-- Kernel/Extensions, APSL 1.1: IOGraphics (42). IOPCIFamily's
+- Kernel/Extensions, APSL 1.1: none. IOGraphics's family
+  (IOFramebuffer, IOFramebufferUserClient, IOGraphicsDevice, IODisplay,
+  IOBacklightDisplay, IODisplayWrangler, IOI2CInterface and the headers
+  in IOKit/graphics and IOKit/i2c) is Minkar's own (BSD-2-Clause),
+  written in a clean room; IONDRVSupport, IOBootFramebuffer, the cursor
+  blitters, bmcompress.h, the wrangler's user clients and the private
+  headers no built file includes are gone. IOPCIFamily's
   IOPCIDevice, IOPCIBridge (with IOPCI2PCIBridge) and
   IOPCIMessagedInterruptController, their headers IOPCIDevice.h,
   IOPCIBridge.h and IOPCIPrivate.h, and AppleI386PCI's host bridge
