@@ -2622,6 +2622,9 @@ __attribute__((objc_nonlazy_class))
                 "not available without CoreFoundation");
 }
 
+#if 0
+// Minkar: these are Foundation's, in its NSObject (Foundation) category.
+
 // Replaced by CF (returns an NSMethodSignature)
 + (NSMethodSignature *)methodSignatureForSelector:(SEL)sel {
     _objc_fatal("+[NSObject methodSignatureForSelector:] "
@@ -2641,6 +2644,7 @@ __attribute__((objc_nonlazy_class))
 - (void)forwardInvocation:(NSInvocation *)invocation {
     [self doesNotRecognizeSelector:(invocation ? [invocation selector] : 0)];
 }
+#endif
 
 + (id)forwardingTargetForSelector:(SEL)sel {
     return nil;
