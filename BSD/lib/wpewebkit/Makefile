@@ -61,6 +61,20 @@ EXTLIB_OPTIONS = -DPORT=WPE -DDEVELOPER_MODE=OFF \
 		-DENABLE_API_TESTS=OFF -DENABLE_MINIBROWSER=OFF \
 		-DUSE_SYSTEM_MALLOC=OFF -DUSE_SYSTEM_UNIFDEF=ON -DUNIFDEF_EXECUTABLE=/usr/bin/unifdef \
 		-DMig_EXECUTABLE=${TC}/mig -DWEBKIT_CODESIGN_EXECUTABLE=${TC}/codesign
+# With ccache (MINKAR_CCACHE=yes): WebKit's files use precompiled headers
+# (-include-pch), which ccache will not cache with its strict default.
+# With pch_defines and time_macros it does, and hashes the .pch file's
+# contents with the rest. The headers are built without timestamps and
+# checked by content, so that a header cached in an earlier build matches
+# the sources of this one. time_macros leaves out the only two users of
+# the time macros, mimalloc's banner (__DATE__, __TIME__) and JSC's
+# bytecode cache version (__TIMESTAMP__): from the cache, they keep the
+# date of the build that compiled them, with the same sources.
+.if ${MINKAR_CCACHE:Uno} == "yes"
+PCH_FLAGS =	-Xclang -fno-pch-timestamp -fpch-validate-input-files-content
+EXTLIB_ENV =	MINKAR_CCACHE_SLOPPINESS=pch_defines,time_macros \
+		CFLAGS="${PCH_FLAGS}" CXXFLAGS="${PCH_FLAGS}"
+.endif
 # One library (the WPE platform is in it); its processes in /usr/lib/webkit,
 # and the injected bundle the web process loads.
 EXTLIB_LIBS =	libWPEWebKit-2.0.1.dylib

@@ -150,6 +150,69 @@ MACOSX_DEPLOYMENT_TARGET = 10.15
 MINKAR_NCPU != getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1
 NESTED_LOAD = -l${MINKAR_NCPU}
 
+# ccache (optional, off by default; Docs/BUILDING.md): MINKAR_CCACHE=yes
+# compiles C, C++ and Objective-C through ccache, with the cache in
+# MINKAR_CCACHE_DIR (default: build/../ccache, outside the source and the
+# build trees, so it outlives a build from scratch), up to
+# MINKAR_CCACHE_SIZE. The compilers become two scripts (MINKAR_CC and
+# MINKAR_CXX, in build/ccache-bin) that run the toolchain's clang through
+# ccache: one word each, as CC and CXX, which the Makefiles hand to
+# configure scripts and CMake as they are (FreeBSD's WITH_CCACHE_BUILD of
+# bsd.compiler.mk puts "ccache clang" in CC, two words those break on).
+# The external libraries take them in their CMake, Meson and autotools
+# files. ccache's direct mode hashes every header a file includes, the
+# SDK's among them, and the command line with its --sysroot; sloppiness
+# is left empty (strict) whatever ccache's own configuration says, so a
+# header changed in the SDK is never served from the cache. A build can
+# ask for more in MINKAR_CCACHE_SLOPPINESS: WebKit, whose files use
+# precompiled headers, which ccache caches only with pch_defines and
+# time_macros (BSD/lib/wpewebkit/Makefile). No CCACHE_BASEDIR: objects
+# are shared between builds of the same checkout, not across checkouts,
+# whose paths (__FILE__) they would carry. ccache identifies the compiler
+# by its contents, not by its date (its default): a build from scratch
+# unpacks the toolchain again, and with the date nothing would be found.
+.if ${MINKAR_CCACHE:Uno} == "yes"
+MINKAR_CCACHE_DIR ?=	${ROOT_BINARY_DIR:H}/ccache
+MINKAR_CCACHE_SIZE ?=	30G
+CCACHE_PROG !=		command -v ccache || echo ccache-not-found
+.if !exists(${CCACHE_PROG})
+.error MINKAR_CCACHE=yes: no ccache on the build host (apt install ccache)
+.endif
+# The rest of the toolchain's tools are linked beside the two scripts:
+# CMake looks for install_name_tool, ar, ranlib and the rest in the
+# compiler's directory.
+_CCACHE_BIN =		${ROOT_BINARY_DIR}/ccache-bin
+_CCACHE_SETUP !=	mkdir -p ${_CCACHE_BIN} ${MINKAR_CCACHE_DIR} && \
+	for c in clang clang++; do \
+		printf '\#!/bin/sh\nexport CCACHE_DIR=%s CCACHE_MAXSIZE=%s CCACHE_COMPILERCHECK=content CCACHE_SLOPPINESS="$${MINKAR_CCACHE_SLOPPINESS-}"\nexec %s %s/%s "$$@"\n' \
+		    ${MINKAR_CCACHE_DIR} ${MINKAR_CCACHE_SIZE} ${CCACHE_PROG} ${TOOLS} $$c \
+		    > ${_CCACHE_BIN}/$$c.new && chmod 0755 ${_CCACHE_BIN}/$$c.new && \
+		{ cmp -s ${_CCACHE_BIN}/$$c.new ${_CCACHE_BIN}/$$c || \
+		    mv -f ${_CCACHE_BIN}/$$c.new ${_CCACHE_BIN}/$$c; } && \
+		rm -f ${_CCACHE_BIN}/$$c.new; \
+	done; \
+	for t in ${TOOLS}/*; do \
+		n=$${t\#\#*/}; \
+		case $$n in clang|clang++) continue;; esac; \
+		[ -e "$$t" ] && [ ! -e ${_CCACHE_BIN}/$$n ] && ln -s "$$t" ${_CCACHE_BIN}/$$n; \
+	done; echo
+MINKAR_CC =		${_CCACHE_BIN}/clang
+MINKAR_CXX =		${_CCACHE_BIN}/clang++
+CCACHE_DIR =		${MINKAR_CCACHE_DIR}
+.export MINKAR_CC MINKAR_CXX CCACHE_DIR
+.endif
+# Some builds look for ccache themselves and use it once it is installed,
+# with ccache's own cache in root's home: WebKit's CMake (WebKitCCache.cmake)
+# and Meson for the build host's compilers (glib/host, pcre2/host). WebKit's
+# never (with MINKAR_CCACHE=yes the scripts above already wrap its
+# compilers), and ccache nowhere unless MINKAR_CCACHE=yes asks for it.
+WK_USE_CCACHE =		NO
+.if ${MINKAR_CCACHE:Uno} != "yes"
+CCACHE_DISABLE =	1
+.export CCACHE_DISABLE
+.endif
+.export WK_USE_CCACHE
+
 # Reproducible builds: __DATE__, __TIME__ and the tools that honour
 # SOURCE_DATE_EPOCH use the last commit's date, not the build's
 # (the toolchain's tools/MANIFEST). root's git needs safe.directory here.

@@ -142,6 +142,49 @@ Resultados, bajo `../build`:
 * `sysroot/` - el sistema de archivos raíz
 * `kernelcache` - el kernel preenlazado y las extensiones
 
+### ccache (opcional)
+
+`MINKAR_CCACHE=yes` compila C, C++ y Objective-C a través de
+[ccache](https://ccache.dev) (`apt install ccache`; `host-setup.sh
+packages` lo instala). Está apagado por omisión, y apagado no cambia
+nada más.
+
+    sudo env MINKAR_CCACHE=yes tools/ci/build-stages.sh
+    sudo bmake -m /work/minkar/BSD/share/mk -j20 MINKAR_CCACHE=yes
+
+* `MINKAR_CCACHE_DIR`: la caché, por omisión `ccache` junto al árbol de
+  compilación (`../ccache` desde él: fuera de los árboles de fuentes y de
+  compilación, así que borrar `../build` para compilar desde cero la
+  conserva).
+* `MINKAR_CCACHE_SIZE`: su tamaño máximo, por omisión `30G`. Una
+  compilación de todo ocupa unos 1,4 GB (medido el 7 de diciembre de 2026).
+* Los compiladores pasan a ser dos scripts, `../build/ccache-bin/clang` y
+  `clang++`, que ejecutan los del toolchain a través de ccache: son `CC` y
+  `CXX` para lo que compila bmake y los compiladores de los ficheros de
+  CMake, Meson y autotools de las bibliotecas externas. Swift no pasa por
+  la caché.
+* Una cabecera cambiada en el SDK nunca sale de la caché: el modo directo
+  de ccache calcula el hash de cada cabecera que incluye un fichero y de
+  la orden, con su `--sysroot`, y los scripts dejan vacía su
+  `sloppiness` (estricta), diga lo que diga la configuración de ccache.
+* WebKit es la excepción: sus ficheros usan cabeceras precompiladas, que
+  ccache solo guarda con la `sloppiness` `pch_defines` y `time_macros`.
+  La compilación de WebKit pide esas dos (`MINKAR_CCACHE_SLOPPINESS`),
+  genera sus cabeceras precompiladas sin marcas de tiempo y hace que
+  clang las compruebe por contenido; ccache calcula el hash del
+  contenido del fichero `.pch`. Sus dos usos de las macros de tiempo (el
+  banner de mimalloc y la versión de la caché de bytecode de
+  JavaScriptCore) conservan, desde la caché, la fecha de la compilación
+  que los generó. Sin ccache, el CMake de WebKit y las compilaciones de
+  Meson para el host ya no lo usan por su cuenta.
+* Encenderlo o apagarlo en un árbol de compilación que ya existe llega a
+  las bibliotecas externas cuando se vuelven a configurar (desde cero, o
+  tras un cambio de `minkar.extlib.mk`); lo demás lo toma enseguida.
+* ccache identifica el compilador por su contenido (`compiler_check =
+  content`), no por su fecha: una compilación desde cero vuelve a
+  desempaquetar el toolchain.
+* `ccache -s` con `CCACHE_DIR` apuntando a la caché muestra sus aciertos.
+
 ## Tiempos esperados
 
 Medido desde cero el 30 nov 2026, en `devel` `5cfe359f5b` (después de R1),

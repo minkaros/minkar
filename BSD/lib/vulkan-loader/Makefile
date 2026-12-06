@@ -26,7 +26,8 @@ TOOLENV =	env -u MACOSX_DEPLOYMENT_TARGET -u IPHONEOS_DEPLOYMENT_TARGET
 all: install-loader
 
 ${TOOLFILE}: ${.CURDIR}/minkar-toolchain.cmake.in
-	sed -e 's|@TC@|${TC}|g' -e 's|@SDK@|${MINKAR_SDKROOT}|g' ${.ALLSRC} > ${.TARGET}
+	sed -e 's|@TC@/clang++|${MINKAR_CXX:U${TC}/clang++}|g' -e 's|@TC@/clang|${MINKAR_CC:U${TC}/clang}|g' \
+	    -e 's|@TC@|${TC}|g' -e 's|@SDK@|${MINKAR_SDKROOT}|g' ${.ALLSRC} > ${.TARGET}
 
 # Vulkan-Headers installed in the object directory, for the loader's CMake
 # (its VulkanHeaders package and registry).

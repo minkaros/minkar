@@ -19,7 +19,7 @@ EXTLIB_PRIVATE = media
 EXTLIB_PATCHES = 0001-apple-frameworks-only-with-toolbox.patch \
 		 0002-h264-decode-order-with-low-delay.patch
 EXTLIB_OPTIONS = --enable-cross-compile --target-os=darwin --arch=x86_64 \
-		--cc="${TC}/clang ${TARGET_FLAGS}" --cxx="${TC}/clang++ ${TARGET_FLAGS}" \
+		--cc="${EXTLIB_CC} ${TARGET_FLAGS}" --cxx="${EXTLIB_CXX} ${TARGET_FLAGS}" \
 		--ld="${TC}/clang ${TARGET_FLAGS} -fuse-ld=${TC}/ld64" \
 		--ar=${TC}/llvm-ar --ranlib=${TC}/llvm-ranlib --nm=${TC}/llvm-nm \
 		--strip=${TC}/llvm-strip --x86asmexe=nasm --pkg-config=pkg-config \

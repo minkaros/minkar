@@ -117,6 +117,10 @@ MK_DIR :=		${.PARSEDIR}
 FETCH =			sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
 EXTLIB_CACHE ?=		${ROOT_BINARY_DIR:U${.OBJDIR}}/src-cache
 TC =			${TOOLCHAIN}/usr/bin
+# The compilers: the toolchain's clang and clang++, or with MINKAR_CCACHE=yes
+# the scripts the top Makefile makes to run them through ccache.
+EXTLIB_CC =		${MINKAR_CC:U${TC}/clang}
+EXTLIB_CXX =		${MINKAR_CXX:U${TC}/clang++}
 SDK =			${MINKAR_SDKROOT}
 PYTHON3 ?=		python3
 
@@ -209,7 +213,8 @@ ${CROSS}: ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in ${ROOT_SOURCE_DIR}
     ${MK_DIR}/minkar.extlib.mk
 	sed -e 's|@TC@|${TC}|g' ${ROOT_SOURCE_DIR}/BSD/lib/mesa/ld64-meson.in > ${LDWRAP}
 	chmod 0755 ${LDWRAP}
-	sed -e 's|@TC@|${TC}|g' -e 's|@SDK@|${SDK}|g' -e 's|@LD@|${LDWRAP}|g' \
+	sed -e 's|@TC@/clang++|${EXTLIB_CXX}|g' -e 's|@TC@/clang|${EXTLIB_CC}|g' \
+	    -e 's|@TC@|${TC}|g' -e 's|@SDK@|${SDK}|g' -e 's|@LD@|${LDWRAP}|g' \
 	    ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in > ${.TARGET}
 	echo "sys_root = '${SDK}'" >> ${.TARGET}
 	sed -i "s|^pkg_config_libdir = .*|pkg_config_libdir = ['${SDK}/usr/lib/pkgconfig', '${SDK}/usr/local/lib/pkgconfig', '${SDK}${PRIVATE_DEV}/lib/pkgconfig']|" ${.TARGET}
@@ -228,8 +233,8 @@ ${HOST_INI}: ${MK_DIR}/minkar.extlib.mk
 ${CMAKE_TC}: ${MK_DIR}/minkar.extlib.mk
 	{ echo 'set(CMAKE_SYSTEM_NAME Darwin)'; \
 	  echo 'set(CMAKE_SYSTEM_PROCESSOR x86_64)'; \
-	  echo 'set(CMAKE_C_COMPILER ${TC}/clang)'; \
-	  echo 'set(CMAKE_CXX_COMPILER ${TC}/clang++)'; \
+	  echo 'set(CMAKE_C_COMPILER ${EXTLIB_CC})'; \
+	  echo 'set(CMAKE_CXX_COMPILER ${EXTLIB_CXX})'; \
 	  echo 'set(CMAKE_AR ${TC}/llvm-ar)'; \
 	  echo 'set(CMAKE_RANLIB ${TC}/llvm-ranlib)'; \
 	  echo 'set(CMAKE_INSTALL_NAME_TOOL ${TC}/install_name_tool)'; \
@@ -252,8 +257,8 @@ ${CMAKE_TC}: ${MK_DIR}/minkar.extlib.mk
 # The linker in CC itself (libtool drops LDFLAGS when it links a library),
 # unused when CC only compiles. Libtool links a library with undefined
 # symbols allowed unless the deployment target says a recent system.
-AUTOTOOLS_ENV =	CC="${TC}/clang ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -Qunused-arguments" \
-		CXX="${TC}/clang++ ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -Qunused-arguments" \
+AUTOTOOLS_ENV =	CC="${EXTLIB_CC} ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -Qunused-arguments" \
+		CXX="${EXTLIB_CXX} ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -Qunused-arguments" \
 		CFLAGS="-O2 ${WARN_FLAGS}" CXXFLAGS="-O2 ${WARN_FLAGS}" \
 		LDFLAGS="-fuse-ld=${TC}/ld64" AR=${TC}/llvm-ar RANLIB=${TC}/llvm-ranlib \
 		NM=${TC}/llvm-nm STRIP=${TC}/llvm-strip LD=${TC}/ld64 \

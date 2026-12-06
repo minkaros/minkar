@@ -17,12 +17,13 @@
 set -eu
 
 # Docs/BUILDING.md, "Host requirements". "time" is /usr/bin/time, for
-# build-stages.sh.
+# build-stages.sh; ccache is for MINKAR_CCACHE=yes (optional, off by
+# default: Docs/BUILDING.md, "ccache").
 BUILD_PACKAGES="clang lld cmake ninja-build python3 python3-venv git curl \
 libxml2-dev libpng-dev uuid-dev libssl-dev zlib1g-dev libbsd-dev \
 libacl1-dev libc++-dev libc++abi-dev libedit-dev libffi-dev \
 libicu-dev libkqueue-dev libblocksruntime-dev libsqlite3-dev autoconf automake libtool pkg-config \
-bmake make csh bison flex byacc time ruby gperf unifdef"
+bmake make csh bison flex byacc time ruby gperf unifdef ccache"
 # Open CF-lite (APSL, host only): plktool and xcbuild link it.
 OPENCFLITE_REPO=https://github.com/gerickson/opencflite.git
 OPENCFLITE_TAG=opencflite-635.21.8

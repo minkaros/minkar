@@ -103,7 +103,8 @@ ${VENV}/.minkar-requirements: ${.CURDIR}/requirements.txt
 ${CROSS}: ${.CURDIR}/minkar-cross.ini.in ${.CURDIR}/ld64-meson.in
 	sed -e 's|@TC@|${TC}|g' ${.CURDIR}/ld64-meson.in > ${LDWRAP}
 	chmod 0755 ${LDWRAP}
-	sed -e 's|@TC@|${TC}|g' -e 's|@SDK@|${MINKAR_SDKROOT}|g' -e 's|@LD@|${LDWRAP}|g' \
+	sed -e 's|@TC@/clang++|${MINKAR_CXX:U${TC}/clang++}|g' -e 's|@TC@/clang|${MINKAR_CC:U${TC}/clang}|g' \
+	    -e 's|@TC@|${TC}|g' -e 's|@SDK@|${MINKAR_SDKROOT}|g' -e 's|@LD@|${LDWRAP}|g' \
 	    ${.CURDIR}/minkar-cross.ini.in > ${.TARGET}
 
 # Set up again when the tree, the cross file or the options change.
