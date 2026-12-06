@@ -9,10 +9,11 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -w \
 	-Wno-int-conversion -Wno-implicit-int -fno-common \
 	-I${.CURDIR}/libsystem_c/darwin \
 	-idirafter${XNU_USERLAND}/EXTERNAL_HEADERS \
-	-I${MINKAR_SDKROOT}/usr/include/pthread -I${.CURDIR}/private \
+	-I${MINKAR_SDKROOT}/usr/include/pthread \
 	-idirafter${XNU_USERLAND}/bsd \
 	-idirafter${XNU_USERLAND}/libsyscall/mach \
 	-idirafter${XNU_USERLAND}/libsyscall/wrappers \
+	-idirafter${XNU_USERLAND}/libsyscall/wrappers/spawn \
 	-idirafter${.CURDIR}/libsystem_c/include \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${ROOT_BINARY_DIR}/${CpuArch} \
@@ -53,7 +54,9 @@ LDFLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} \
 
 all: lib${LIB}.dylib
 
-${.OBJDIR}/config.${CpuArch}.normal.h:
+# Made again when the lists change (the script adds to the file).
+${.OBJDIR}/config.${CpuArch}.normal.h: ${.CURDIR}/requiredlibs ${.CURDIR}/optionallibs
+	rm -f ${.TARGET}
 	DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
 	RUNTIME_SPEC_PATH=${TOOLCHAIN}/Library/Xcode/Specifications \
 	PATH=${TOOLS}:${PATH} \
