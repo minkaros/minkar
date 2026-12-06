@@ -96,7 +96,17 @@ from them.
   unmodified, and its log_private.h with the types ravynOS and Minkar added
   for libsystem_trace (marked in the file). Darwin 25's libkern has a
   kernel-only encoder of another shape.
-- objc4: objc4-787.1 (363 of 379) (SPDX:APSL-2.0)
+- objc4: on the darwin25 branch, objc4-951.7 (Darwin 25, tag of
+  github.com/apple-oss-distributions/objc4, commit ebfe77e), in place of
+  objc4-787.1 (devel keeps 787.1). Imported unmodified, the whole
+  repository: the runtime, the Swift overlay's sources (ObjectiveC), its
+  tests, the tools and the Xcode project (SPDX:APSL-2.0; its files without
+  a notice of their own, such as the module maps and the build files, are
+  under its APPLE_LICENSE, the APSL 2.0). LLVM's headers in runtime keep
+  their notices: llvm-AlignOf.h, llvm-DenseMap.h, llvm-DenseMapInfo.h,
+  llvm-DenseSet.h and llvm-MathExtras.h (SPDX:NCSA, as in 787.1) and
+  llvm-type_traits.h (SPDX:Apache-2.0 WITH LLVM-exception). Minkar's
+  build of it and its changes follow.
 - libsystem_blocks is not libclosure: it is swift-corelibs' BlocksRuntime
   (SPDX:Apache-2.0 WITH Swift-exception)
 

@@ -1,8 +1,13 @@
 #include <TargetConditionals.h>
-#include <mach/vm_param.h>
+#include "objc-vm.h"
 
 #if __LP64__
+#if __arm64e__
+// 0x6AE1
+# define PTR(x) .quad x@AUTH(da, 27361, addr)
+#else
 # define PTR(x) .quad x
+#endif
 #else
 # define PTR(x) .long x
 #endif
@@ -14,14 +19,17 @@
 .align 3
 .private_extern __objc_opt_data
 __objc_opt_data:
-.long 15 /* table.version */
+.long 16 /* table.version */
 .long 0 /* table.flags */
 .long 0 /* table.selopt_offset */
 .long 0 /* table.headeropt_ro_offset */
 .long 0 /* table.clsopt_offset */	
 .long 0 /* table.protocolopt_offset */
 .long 0 /* table.headeropt_rw_offset */
-.space PAGE_MAX_SIZE-28
+.long 0 /* table.unused_protocolopt2_offset */
+.long 0 /* table.largeSharedCachesClassOffset */
+.long 0 /* table.largeSharedCachesProtocolOffset */
+.space PAGE_MAX_SIZE-40
 
 
 /* section of pointers that the shared cache optimizer wants to know about */
@@ -31,9 +39,13 @@ __objc_opt_data:
 #if TARGET_OS_OSX  &&  __i386__
 // old ABI
 .globl .objc_class_name_Protocol
+lobjc_opt_ptrs:
 PTR(.objc_class_name_Protocol)
 #else
 // new ABI
 .globl _OBJC_CLASS_$_Protocol
+lobjc_opt_ptrs:
 PTR(_OBJC_CLASS_$_Protocol)
 #endif
+
+.no_dead_strip lobjc_opt_ptrs
