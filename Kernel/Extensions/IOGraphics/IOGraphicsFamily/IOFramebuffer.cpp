@@ -308,9 +308,11 @@ IOFramebuffer::newUserClient(task_t owningTask, void *securityID, UInt32 type,
 		*handler = client;
 		return kIOReturnSuccess;
 	case kIOFBSharedConnectType:
-		/* Only while a window server has the framebuffer; one instance
-		 * shared by every task (kIOUserClientSharedInstanceKey). */
-		if (fState->server == NULL) {
+		/* One instance shared by every task
+		 * (kIOUserClientSharedInstanceKey). It is first made while a
+		 * window server has the framebuffer; once made, it stays and
+		 * opens without one, as the reference build does. */
+		if (fState->shared == NULL && fState->server == NULL) {
 			err = kIOReturnNotOpen;
 			break;
 		}
