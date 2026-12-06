@@ -163,14 +163,10 @@ public:
 	virtual IOReturn setDisplayMode(IODisplayModeID displayMode, IOIndex depth);
 	virtual IOReturn setStartupDisplayMode(IODisplayModeID displayMode, IOIndex depth);
 	virtual IOReturn getStartupDisplayMode(IODisplayModeID *displayMode, IOIndex *depth);
-	virtual IOReturn getTimingInfoForDisplayMode(IODisplayModeID displayMode,
-	    IOTimingInformation *info);
 	virtual IOReturn validateDetailedTiming(void *description, IOByteCount descripSize);
 	virtual IOReturn setDetailedTimings(OSArray *array);
 
 	/* ---- Implemented by the driver: colour ----------------------- */
-	virtual IOReturn setCLUTWithEntries(IOColorEntry *colors, UInt32 index,
-	    UInt32 numEntries, IOOptionBits options);
 	virtual IOReturn setGammaTable(UInt32 channelCount, UInt32 dataCount,
 	    UInt32 dataWidth, void *data);
 
@@ -184,8 +180,6 @@ public:
 	    IOSelect attribute, uintptr_t value);
 	virtual IOReturn getAttributeForConnection(IOIndex connectIndex,
 	    IOSelect attribute, uintptr_t *value);
-	virtual bool convertCursorImage(void *cursorImage,
-	    IOHardwareCursorDescriptor *description, IOHardwareCursorInfo *cursor);
 	virtual IOReturn getAppleSense(IOIndex connectIndex, UInt32 *senseType,
 	    UInt32 *primary, UInt32 *extended, UInt32 *displayType);
 	virtual IOReturn connectFlags(IOIndex connectIndex, IODisplayModeID displayMode,

@@ -190,7 +190,6 @@ public:
 
 extern const OSSymbol *gIODisplayParametersKey;
 extern const OSSymbol *gIODisplayBrightnessKey;
-extern const OSSymbol *gIODisplayContrastKey;
 extern const OSSymbol *gIODisplayCommitKey;
 extern const OSSymbol *gIODisplayValueKey;
 extern const OSSymbol *gIODisplayMinValueKey;

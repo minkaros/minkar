@@ -48,7 +48,6 @@
 
 const OSSymbol *gIODisplayParametersKey;
 const OSSymbol *gIODisplayBrightnessKey;
-const OSSymbol *gIODisplayContrastKey;
 const OSSymbol *gIODisplayCommitKey;
 const OSSymbol *gIODisplayValueKey;
 const OSSymbol *gIODisplayMinValueKey;
@@ -61,7 +60,6 @@ makeSymbols(void)
 		return;
 	gIODisplayParametersKey = OSSymbol::withCStringNoCopy(kIODisplayParametersKey);
 	gIODisplayBrightnessKey = OSSymbol::withCStringNoCopy(kIODisplayBrightnessKey);
-	gIODisplayContrastKey = OSSymbol::withCStringNoCopy(kIODisplayContrastKey);
 	gIODisplayCommitKey = OSSymbol::withCStringNoCopy(kIODisplayParametersCommitKey);
 	gIODisplayValueKey = OSSymbol::withCStringNoCopy(kIODisplayValueKey);
 	gIODisplayMinValueKey = OSSymbol::withCStringNoCopy(kIODisplayMinValueKey);
