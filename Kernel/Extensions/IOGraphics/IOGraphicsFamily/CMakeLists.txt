@@ -6,14 +6,12 @@ add_kext_bundle(IOGraphicsFamily
 
 target_sources(IOGraphicsFamily PRIVATE
 	IOBacklightDisplay.cpp
-	IOBootFramebuffer.cpp
 	IODisplay.cpp
 	IODisplayWrangler.cpp
 	IOFramebuffer.cpp
 	IOFramebufferUserClient.cpp
 	IOGraphicsDevice.cpp
 	IOKit/graphics/tl/osmemory.cpp
-	IODisplayWranglerUserClients.cpp
 	IOI2CInterface.cpp
 	../GTrace/Kernel/GTrace.cpp
 	../GMetric/GMetric.cpp)
