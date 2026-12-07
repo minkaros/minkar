@@ -1,3 +1,4 @@
+# Modifications Copyright (c) 2026 The Minkar contributors
 FRAMEWORK=Onyx2D
 FMWK_COMPAT_VERSION = 1.0.0
 
@@ -261,8 +262,11 @@ LDFLAGS += ${.OBJDIR}/jpeg/libjpeg.a ${.OBJDIR}/png/libpng.a \
 
 # The jpeg, png and tiff builds generate headers (jconfig.h, pnglibconf.h,
 # tiffconf.h) that the sources and freetype include: they go first, also
-# with -j (the objects are added to this list after the .WAIT).
-lib${FRAMEWORK}.a: libjpeg.a libpng.a libtiff.a .WAIT freetype
+# with -j (everything else is added to this list after the .WAITs). Not
+# prerequisites of the library: they are never files, and made it and the
+# framework out of date in every build. The framework is linked again when
+# the archives they make change (minkar.framework.mk: files in LDFLAGS).
+all: libjpeg.a libpng.a libtiff.a .WAIT freetype .WAIT
 all_subdir_${DIRPRFX}freetype: libpng.a
 
 libjpeg.a:

@@ -1,3 +1,4 @@
+# Modifications Copyright (c) 2026 The Minkar contributors
 MK_WERROR = no
 SUBDIR =
 
@@ -44,18 +45,20 @@ GT_OBJDIR =	${.OBJDIR}/gettext-tiny
 
 libintl: ${.CURDIR:H}/gettext-tiny/Makefile
 	mkdir -p ${GT_OBJDIR}
-	cd ${.CURDIR:H}/gettext-tiny && cp -Rp Makefile install.sh data include \
+	# Copied by content and built by its own Makefile's dependencies: a
+	# fresh copy and its objects removed in every build made libintl.a,
+	# and what links it (CoreText), new each time.
+	cd ${.CURDIR:H}/gettext-tiny && rsync -rlc Makefile install.sh data include \
 	    libintl m4 src ${GT_OBJDIR}/
-	rm -f ${GT_OBJDIR}/src/*.o ${GT_OBJDIR}/libintl/*.o
 	cd ${GT_OBJDIR} && \
 	CC=${CC} CXX=${CXX} LD=${CC} AR=${AR} RANLIB=${RANLIB} \
 	NM=${NM} LIBTOOL=${LIBTOOL} \
 	LDFLAGS="-fuse-ld=${LD} --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}" \
 	CFLAGS="--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}" \
 	MAKEFLAGS="" ${GMAKE} LIBINTL=1 -C ${GT_OBJDIR}
-	rsync -ctL ${GT_OBJDIR}/libintl.a ${MINKAR_SDKROOT}/usr/lib
-	rsync -ctL ${GT_OBJDIR}/include/libintl.h ${MINKAR_SDKROOT}/usr/include
-	rsync -ctL ${GT_OBJDIR}/msgfmt ${GT_OBJDIR}/msgmerge \
+	rsync -cL ${GT_OBJDIR}/libintl.a ${MINKAR_SDKROOT}/usr/lib
+	rsync -cL ${GT_OBJDIR}/include/libintl.h ${MINKAR_SDKROOT}/usr/include
+	rsync -cL ${GT_OBJDIR}/msgfmt ${GT_OBJDIR}/msgmerge \
 		${SYSROOT_DIR}/usr/bin/
 
 
