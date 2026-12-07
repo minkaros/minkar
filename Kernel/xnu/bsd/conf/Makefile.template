@@ -61,13 +61,27 @@ COMP_SUBDIRS =
 %MACHDEP
 
 #
-# Per-object flags. No warning is listed here: the build passes
-# BUILD_WERROR=0 (Kernel/makefile), so no warning stops it.
+# Flags of every C object, and only of the C objects: the C++ object
+# (vfs_exclave_fs_helper.cpo) shares $(CFLAGS) with them and the assembly
+# ones do not take them.
+#   MACH_KERNEL     kernel side of osfmk/mach/message.h, osfmk/mach/mig.h
+#                   and iokit/IOKit/IOTypes.h
+#   _KERNEL_BUILD   no header of the tree tests it today
+#   DRIVER_PRIVATE  struct pseudo_init and pseudo_inits[] in
+#                   bsd/dev/busvar.h (bsd_init.c walks them, config's
+#                   ioconf.c defines them)
+# and one warning, on for all of them: out-of-bounds pointer arithmetic.
 #
-# struct pseudo_init and pseudo_inits[] (bsd/dev/busvar.h, which needs
-# DRIVER_PRIVATE): bsd_init.c walks them, config's ioconf.c defines them.
-bsd_init.o_CFLAGS_ADD += -DDRIVER_PRIVATE
-ioconf.o_CFLAGS_ADD += -DDRIVER_PRIVATE
+BSD_COBJS_CFLAGS = -DMACH_KERNEL -D_KERNEL_BUILD -DDRIVER_PRIVATE
+BSD_COBJS_CWARNFLAGS = -Warray-bounds-pointer-arithmetic
+
+define BSD_COBJ_FLAGS
+$1_CFLAGS_ADD += $$(BSD_COBJS_CFLAGS)
+$1_CWARNFLAGS_ADD += $$(BSD_COBJS_CWARNFLAGS)
+endef
+$(foreach o,$(COBJS),$(eval $(call BSD_COBJ_FLAGS,$o)))
+
+#
 # The VM's unsafe types as structs (osfmk/mach/vm_types_unsafe.h): these
 # two unwrap them (.UNSAFE), as osfmk/vm/*.c do.
 kern_mman.o_CFLAGS_ADD += -DVM_UNSAFE_TYPES
