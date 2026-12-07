@@ -44,7 +44,8 @@ EXTLIB_PATCHES = ${JSC_PATCHES:@p@jsc/${p}@} \
 		0012-webcore-media-on-minkar-avfoundation.patch \
 		0013-webcore-skia-no-image-atlases-on-minkar.patch \
 		0014-webkit-auxiliary-processes-without-app-descriptors.patch \
-		0015-wpe-inspector-resources-only-with-the-inspector-ui.patch
+		0015-wpe-inspector-resources-only-with-the-inspector-ui.patch \
+		0016-webkit-shared-serializers-in-six-files.patch
 # Libraries of WebKit's own (BSD/lib, private) are in the SDK's
 # usr/local/webkit and /usr/lib/webkit. No Web Inspector: neither the
 # remote inspector nor its user interface, a developer's tool nothing in
