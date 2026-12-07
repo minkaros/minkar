@@ -85,10 +85,18 @@ EXTLIB_OPTIONS = -DPORT=WPE -DDEVELOPER_MODE=OFF \
 # the time macros, mimalloc's banner (__DATE__, __TIME__) and JSC's
 # bytecode cache version (__TIMESTAMP__): from the cache, they keep the
 # date of the build that compiled them, with the same sources.
+# gperf goes through gperf-full-paths.sh, which names the .gperf file of
+# five tables (CSS properties and values, HTTP header names, the
+# selectors' pseudo-classes and pseudo-elements) by its full path in
+# their #line directives: by a relative one, ccache gave up on every file
+# that includes one, and they were compiled again in every build,
+# WebCore's longest unified source among them.
 .if ${MINKAR_CCACHE:Uno} == "yes"
 PCH_FLAGS =	-Xclang -fno-pch-timestamp -fpch-validate-input-files-content
 EXTLIB_ENV =	MINKAR_CCACHE_SLOPPINESS=pch_defines,time_macros \
 		CFLAGS="${PCH_FLAGS}" CXXFLAGS="${PCH_FLAGS}"
+GPERF_WRAPPER =	${.OBJDIR}/gperf-full-paths
+EXTLIB_OPTIONS += -DGPERF_EXECUTABLE=${GPERF_WRAPPER}
 .endif
 # One library (the WPE platform is in it); its processes in /usr/lib/webkit,
 # and the injected bundle the web process loads.
@@ -99,3 +107,10 @@ EXTLIB_MODULES = lib/webkit/wpe-webkit-2.0/WPEWebProcess \
 EXTLIB_LICENSES = Source/WebCore/LICENSE-LGPL-2.1 Source/WebCore/LICENSE-APPLE
 
 .include <minkar.extlib.mk>
+
+.if ${MINKAR_CCACHE:Uno} == "yes"
+${BUILD}/.minkar-setup: ${GPERF_WRAPPER}
+${GPERF_WRAPPER}: ${.CURDIR}/gperf-full-paths.sh
+	cp ${.CURDIR}/gperf-full-paths.sh ${.TARGET}
+	chmod 0755 ${.TARGET}
+.endif
