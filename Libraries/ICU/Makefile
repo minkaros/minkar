@@ -35,29 +35,45 @@ all: libicucore.A.dylib
 # flags mean nothing to it).
 ICU_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
-lib${LIB}.a: ${.CURDIR}/Makefile
+# configure runs only when it, runConfigureICU or this Makefile change (its
+# config.status is the target): run in every build, it wrote ICU's headers
+# and makefiles again and gmake rebuilt the data. gmake itself runs every
+# time (it knows ICU's own dependencies), and libicucore is linked again
+# only when one of its objects or libicudata is newer than it.
+ICU_CONFIGURE =	${.CURDIR}/source/configure ${.CURDIR}/Makefile
 .if "${.MAKE.OS}" != "Darwin"
+${.OBJDIR}/native/config.status: ${ICU_CONFIGURE}
 	mkdir -p ${.OBJDIR}/native
 	# Only the build tools are used from the host build.
 	cd ${.OBJDIR}/native; ${.CURDIR}/source/configure \
-	  --disable-samples --disable-tests --disable-extras \
-	  && MAKEFLAGS="" ${GMAKE} ${ICU_JOBS}
+	  --disable-samples --disable-tests --disable-extras
+
+# The host build first: the target's uses its tools.
+${.OBJDIR}/target/config.status: ${.OBJDIR}/native/config.status
 .endif
+${.OBJDIR}/target/config.status: ${ICU_CONFIGURE} ${.CURDIR}/source/runConfigureICU
 	mkdir -p ${.OBJDIR}/target
 	cd ${.OBJDIR}/target; ICU_CROSS_BUILD=1 SDKROOT=${MINKAR_SDKROOT} \
 	  CFLAGS="${CFLAGS}" CXXFLAGS="${CXXFLAGS}" LDFLAGS="${LDFLAGS:N-licudata}" \
 	  CC=${CC} CXX=${CXX} LD=${LD} AR=${AR} STRIP=${STRIP} MAKEFLAGS="" \
 	  ${.CURDIR}/source/runConfigureICU MacOSX ${EXTRA_FLAGS}
-	MAKEFLAGS="" ${GMAKE} ${ICU_JOBS} -C ${.OBJDIR}/target
 
-libicucore.A.dylib: lib${LIB}.a
-	${TOOLS}/install_name_tool -id /usr/lib/libicudata.dylib \
-	  ${.OBJDIR}/target/lib/libicudata.dylib
-	${CC} -v -o ${.TARGET} -shared -dylib -Wl,-all_load \
-	  -Wl,-install_name,/usr/lib/${.TARGET} \
-	  -Wl,-current_version,78.3 -Wl,-compatibility_version,1 \
-	  $$(find ${.OBJDIR}/target/common ${.OBJDIR}/target/i18n \
-	  ${.OBJDIR}/target/io -name '*.o') -L${.OBJDIR}/target/lib ${LDFLAGS}
+libicucore.A.dylib: .PHONY ${.OBJDIR}/target/config.status
+.if "${.MAKE.OS}" != "Darwin"
+	MAKEFLAGS="" ${GMAKE} ${ICU_JOBS} -C ${.OBJDIR}/native
+.endif
+	MAKEFLAGS="" ${GMAKE} ${ICU_JOBS} -C ${.OBJDIR}/target
+	if [ ! -e ${.TARGET} ] || [ -n "$$(find ${.OBJDIR}/target/common \
+	  ${.OBJDIR}/target/i18n ${.OBJDIR}/target/io ${.OBJDIR}/target/lib \
+	  -newer ${.TARGET} \( -name '*.o' -o -name 'libicudata*' \) -print | head -1)" ]; then \
+	  ${TOOLS}/install_name_tool -id /usr/lib/libicudata.dylib \
+	    ${.OBJDIR}/target/lib/libicudata.dylib || exit 1; \
+	  ${CC} -v -o ${.TARGET} -shared -dylib -Wl,-all_load \
+	    -Wl,-install_name,/usr/lib/${.TARGET} \
+	    -Wl,-current_version,78.3 -Wl,-compatibility_version,1 \
+	    $$(find ${.OBJDIR}/target/common ${.OBJDIR}/target/i18n \
+	    ${.OBJDIR}/target/io -name '*.o') -L${.OBJDIR}/target/lib ${LDFLAGS} || exit 1; \
+	fi
 .for dir in ${MINKAR_SDKROOT} ${SYSROOT_DIR}
 	mkdir -p ${dir}/usr/lib ${dir}/usr/include
 	rsync -cL ${.OBJDIR}/${.TARGET} ${dir}/usr/lib/
