@@ -1,3 +1,4 @@
+# Modifications Copyright (c) 2026 The Minkar contributors
 SUBDIR =
 SLF = /System/Library/Frameworks
 SYSPRIVHDR = System.framework/Versions/B/PrivateHeaders
@@ -262,17 +263,26 @@ MIG_FLAGS = -novouchers -arch ${CpuArch} -cc ${MIGCC} ${XNU_HDRS} \
 all: lib${LIB}.dylib
 lib${LIB}.dylib: ${.OBJDIR}/lib${LIB}.dylib
 
-copy_defs: ${MACH_DEFS}
+# A file, not a target that is never there: as one, it made the syscall
+# stubs below out of date in every build (generated and assembled again,
+# and libsystem_kernel, libkernel.a and dyld linked again).
+${.OBJDIR}/copy_defs.stamp: ${MACH_DEFS}
 	mkdir -p ${MINKAR_SDKROOT}${SLF}/${SYSPRIVHDR}/mach
 	rsync -cL ${MACH_DEFS} ${MINKAR_SDKROOT}${SLF}/${SYSPRIVHDR}/mach/
+	touch ${.TARGET}
 
 ${.OBJDIR}/xnu-external/architecture: ${XNU}/EXTERNAL_HEADERS/architecture
 	mkdir -p ${.OBJDIR}/xnu-external
 	ln -sfn ${.ALLSRC} ${.TARGET}
 
 # Generate syscall stubs - 24614EF311E7C98600E78584 libsyscalls.a
-${.OBJDIR}/libsyscalls.a: ${XNU}/bsd/kern/syscalls.master copy_defs \
-	${.OBJDIR}/xnu-external/architecture
+# Made again when the syscall table, the scripts, the hand-written stubs
+# and their headers (custom/), the platform's list or this Makefile change.
+SYSCALL_INPUTS != find ${XNU}/libsyscall/custom ${XNU}/libsyscall/Platforms -print
+${.OBJDIR}/libsyscalls.a: ${XNU}/bsd/kern/syscalls.master ${.OBJDIR}/copy_defs.stamp \
+	${.OBJDIR}/xnu-external/architecture ${SYSCALL_INPUTS} \
+	${XNU}/libsyscall/xcodescripts/create-syscalls.pl \
+	${XNU}/libsyscall/xcodescripts/compile-syscalls.pl ${.CURDIR}/Makefile
 	mkdir -p ${.OBJDIR}/sys
 	env SDKROOT=${MINKAR_SDKROOT} BUILT_PRODUCTS_DIR=${.OBJDIR} \
 	DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
