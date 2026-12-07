@@ -1,3 +1,4 @@
+# Modifications Copyright (c) 2026 The Minkar contributors
 MK_WERROR = no
 
 LIB = System.B
@@ -71,18 +72,21 @@ ${.OBJDIR}/config.${CpuArch}.normal.h: ${.CURDIR}/requiredlibs ${.CURDIR}/option
 # (OBJS is only set later, by bsd.lib.mk.)
 ${SRCS:R:S/$/.o/}: ${.OBJDIR}/config.${CpuArch}.normal.h
 
+# Linked in the object directory and copied by content: linked straight
+# into the SDK, it was linked in every build (the target was never there)
+# and its new date made everything linked against libSystem link again.
 libunwind.dylib: ${.OBJDIR}/../llvm_target/libunwind/lib/libunwind.a
 	mkdir -p ${MINKAR_SDKROOT}/usr/lib/system ${SYSROOT_DIR}/usr/lib/system
 	${CC} -umbrella System -Wl,-all_load -fuse-ld=${LD} -shared \
-	  -dylib -o ${MINKAR_SDKROOT}/usr/lib/system/libunwind.dylib \
+	  -dylib -o ${.OBJDIR}/libunwind.dylib \
 	  -Wl,-install_name,/usr/lib/system/libunwind.dylib \
 	  -Wl,-compatibility_version,1.0.0 -Wl,-current_version,35.4 \
 	  -L${MINKAR_SDKROOT}/usr/lib -L${MINKAR_SDKROOT}/usr/lib/system \
 	  -mmacosx-version-min=${MACOS_VERSION_MIN} ${.ALLSRC} \
 	  -lsystem_c -lsystem_pthread -lsystem_platform -lcompiler_rt \
 	  -lsystem_malloc -ldyld
-	rsync -cL ${MINKAR_SDKROOT}/usr/lib/system/libunwind.dylib \
-		${SYSROOT_DIR}/usr/lib/system/
+	rsync -c ${.OBJDIR}/libunwind.dylib ${MINKAR_SDKROOT}/usr/lib/system/
+	rsync -c ${.OBJDIR}/libunwind.dylib ${SYSROOT_DIR}/usr/lib/system/
 
 ${.OBJDIR}/lib${LIB}.dylib: ${.OBJDIR}/config.${CpuArch}.normal.h \
 lib${LIB}.a libunwind.dylib copyfile
