@@ -169,8 +169,14 @@ TOOLENV =	env -u MACOSX_DEPLOYMENT_TARGET PATH=${VENV}/bin:${HOST_PREFIX}/bin:$$
 all: install-extlib
 
 # The tree with our patches, made again when they or the manifest change,
-# or the recipe (where EXTLIB_PATCHES is: a patch taken off the list
-# changes no file the tree depends on otherwise). An autotools tree's
+# or the list of patches (a patch taken off the list changes no file the
+# tree depends on otherwise). Their dates only say when to look: the
+# stamp holds a checksum of the patches, the manifests and the list, and
+# the tree is made again only when it differs, so a recipe edited for
+# anything else (a comment, an option, ninja's jobs) keeps it. A source
+# tree in the repository (EXTLIB_SOURCE) is copied again whenever its
+# Makefile changes, as before: its files are not in the checksum. An
+# autotools tree's
 # generated files are made newer than their sources, in their order
 # (aclocal.m4, then what is made from it, a second later: the same instant
 # is not enough, as find touches them in its own order), both in the past:
@@ -186,8 +192,17 @@ _EXTLIB_PRISTINE =	echo ${EXTLIB_SOURCE}
 _EXTLIB_ORIGIN =	${EXTLIB_MANIFEST}
 _EXTLIB_PRISTINE =	${FETCH} ${EXTLIB_MANIFEST} ${EXTLIB_CACHE}
 .endif
-${SRC}/.minkar-patches: ${EXTLIB_PATCHES:@p@${EXTLIB_DIR}/patches/${p}@} ${_EXTLIB_ORIGIN} \
-    ${EXTLIB_SUBPROJECTS:@p@${EXTLIB_DIR}/MANIFEST.${p}@} ${.CURDIR}/Makefile
+_EXTLIB_TREE_FILES =	${EXTLIB_PATCHES:@p@${EXTLIB_DIR}/patches/${p}@} ${_EXTLIB_ORIGIN} \
+			${EXTLIB_SUBPROJECTS:@p@${EXTLIB_DIR}/MANIFEST.${p}@}
+_EXTLIB_TREE_KEY =	{ echo ${EXTLIB_SYSTEM:Q} ${EXTLIB_PATCHES:Q} ${EXTLIB_SUBPROJECTS:Q} \
+			    ${EXTLIB_SUBPROJECTS_DIR:Q} ${_EXTLIB_PRISTINE:Q}; \
+			  cat ${_EXTLIB_TREE_FILES}; } | cksum
+${SRC}/.minkar-patches: ${_EXTLIB_TREE_FILES} ${.CURDIR}/Makefile
+	@key=$$(${_EXTLIB_TREE_KEY}) && \
+	if [ -d ${SRC} ] && [ "$$key" = "$$(cat ${.TARGET} 2>/dev/null)" ]; then \
+		touch ${.TARGET}; exit 0; \
+	fi && \
+	echo "${EXTLIB}: source tree made with its patches" && \
 	pristine=$$(${_EXTLIB_PRISTINE}) && \
 	rm -rf ${SRC} ${SRC}.part && cp -a $$pristine ${SRC}.part && \
 	for sp in ${EXTLIB_SUBPROJECTS}; do \
@@ -204,8 +219,8 @@ ${SRC}/.minkar-patches: ${EXTLIB_PATCHES:@p@${EXTLIB_DIR}/patches/${p}@} ${_EXTL
 		find ${SRC}.part \( -name configure -o -name config.h.in -o \
 		    -name Makefile.in \) -exec touch -d @$$((t + 1)) {} +; \
 	fi && \
-	mv ${SRC}.part ${SRC}
-	cat ${.ALLSRC} | cksum > ${.TARGET}
+	mv ${SRC}.part ${SRC} && \
+	echo "$$key" > ${.TARGET}
 
 # The build files for each system: Meson's cross file (with its linker
 # wrapper), a CMake toolchain file, or the environment autotools takes.
@@ -290,7 +305,7 @@ EXTLIB_TOP =	${SRC}${EXTLIB_SUBDIR:D/${EXTLIB_SUBDIR}}
 # own (WPE WebKit's).
 NINJA_JOBS ?=	${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD}
 
-# Configure again when the tree, the build files or the Makefile change.
+# How each build system configures, builds and installs.
 .if defined(EXTLIB_HOST) && ${EXTLIB_HOST} == "yes"
 .if ${EXTLIB_SYSTEM} == "meson"
 SETUP_DEPS =	${VENV}/.minkar-requirements
@@ -345,11 +360,35 @@ BUILD_CMD =	gmake -C ${BUILD} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} ${EXTLIB_TARGETS
 STAGE_CMD =	${EXTLIB_STAGE_CMD}
 .endif
 
+# Like the tree, the configuration is keyed by what it is made from, not by
+# the dates of the recipe and this file: the configure command and its
+# environment as given (EXTLIB_OPTIONS, EXTLIB_ENV), the build files
+# (SETUP_DEPS: the CMake toolchain file, Meson's cross files, the pinned
+# Meson) and the tree's own key. When the key is the same, nothing is
+# configured or built again. When only the configuration changed, a CMake
+# build is configured again in place, from an empty cache (an option taken
+# off the command line does not stay in it), and ninja builds again only
+# what the new configuration changes; a new tree, or another build system,
+# starts from an empty build directory.
+_EXTLIB_SETUP_KEY =	{ echo ${SETUP_CMD:Q}; echo ${TOOLENV:Q}; \
+			  cat ${SETUP_DEPS} ${SRC}/.minkar-patches; } | cksum
 ${BUILD}/.minkar-setup: ${SRC}/.minkar-patches ${SETUP_DEPS} ${.CURDIR}/Makefile ${MK_DIR}/minkar.extlib.mk
-	rm -rf ${BUILD}
-	${TOOLENV} sh -c '${SETUP_CMD}' > ${.OBJDIR}/setup.log 2>&1 || \
-	    { tail -40 ${.OBJDIR}/setup.log; exit 1; }
-	touch ${.TARGET}
+	@key=$$(${_EXTLIB_SETUP_KEY}) && \
+	if [ "$$key" = "$$(cat ${.TARGET} 2>/dev/null)" ]; then \
+		touch ${.TARGET}; exit 0; \
+	fi && \
+	tree=$$(cat ${SRC}/.minkar-patches) && \
+	if [ ${EXTLIB_SYSTEM} = cmake ] && [ -f ${BUILD}/CMakeCache.txt ] && \
+	    [ "$$tree" = "$$(cat ${BUILD}/.minkar-tree 2>/dev/null)" ]; then \
+		echo "${EXTLIB}: configured again, its build kept"; \
+		rm -rf ${BUILD}/CMakeCache.txt ${BUILD}/CMakeFiles/[0-9]*; \
+	else \
+		echo "${EXTLIB}: configured from an empty build directory"; \
+		rm -rf ${BUILD}; \
+	fi && \
+	{ ${TOOLENV} sh -c '${SETUP_CMD}' > ${.OBJDIR}/setup.log 2>&1 || \
+	    { tail -40 ${.OBJDIR}/setup.log; exit 1; }; } && \
+	echo "$$tree" > ${BUILD}/.minkar-tree && echo "$$key" > ${.TARGET}
 
 build-extlib: .PHONY ${BUILD}/.minkar-setup
 	${TOOLENV} sh -c '${BUILD_CMD}'
