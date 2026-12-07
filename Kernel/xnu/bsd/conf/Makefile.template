@@ -82,10 +82,13 @@ endef
 $(foreach o,$(COBJS),$(eval $(call BSD_COBJ_FLAGS,$o)))
 
 #
-# The VM's unsafe types as structs (osfmk/mach/vm_types_unsafe.h): these
-# two unwrap them (.UNSAFE), as osfmk/vm/*.c do.
-kern_mman.o_CFLAGS_ADD += -DVM_UNSAFE_TYPES
-vm_unix.o_CFLAGS_ADD += -DVM_UNSAFE_TYPES
+# The VM's unsafe types as structs (osfmk/mach/vm_types_unsafe.h), for
+# every object of bsd/vm, as osfmk does for osfmk/vm, and for kern_mman.c,
+# which unwraps them (.UNSAFE) too.
+#
+BSD_VM_UNSAFE_OBJS = kern_mman.o \
+	$(patsubst %.c,%.o,$(notdir $(wildcard $(SRCROOT)/bsd/vm/*.c)))
+$(foreach o,$(BSD_VM_UNSAFE_OBJS),$(eval $o_CFLAGS_ADD += -DVM_UNSAFE_TYPES))
 
 #
 # The sources made from the system call list: makesyscalls.sh writes one
