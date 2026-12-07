@@ -18,20 +18,23 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	mkdir -p ${MINKAR_SDKROOT}/usr/bin
 	rsync -cL ${.CURDIR}/SDKSettings.plist ${.CURDIR}/SDKSettings.json \
 		${.CURDIR}/Entitlements.plist ${MINKAR_SDKROOT}/
-	ln -sf Versions/Current/PrivateHeaders ${MINKAR_SDKROOT}${FPATH}/PrivateHeaders
+	# -n: links to directories are replaced, not made again inside the
+	# directory (which changed its date in every build, and dyld, which
+	# depends on it, was compiled again).
+	ln -sfn Versions/Current/PrivateHeaders ${MINKAR_SDKROOT}${FPATH}/PrivateHeaders
 	# The SPI_ availability macros Darwin 25's private headers use, from
 	# AvailabilityVersions' template (Kernel/AvailabilityVersions/expand.py).
 	python3 ${ROOT_SOURCE_DIR}/Kernel/AvailabilityVersions/expand.py \
 	    ${ROOT_SOURCE_DIR}/Kernel/AvailabilityVersions/templates/AvailabilityInternalPrivate.h \
 	    ${MINKAR_SDKROOT}/usr/local/include/AvailabilityInternalPrivate.h
-	ln -sf Versions/Current/Resources ${MINKAR_SDKROOT}${FPATH}/Resources
-	ln -sf B ${MINKAR_SDKROOT}${FPATH}/Versions/Current
+	ln -sfn Versions/Current/Resources ${MINKAR_SDKROOT}${FPATH}/Resources
+	ln -sfn B ${MINKAR_SDKROOT}${FPATH}/Versions/Current
 	ln -sf Versions/Current/System ${MINKAR_SDKROOT}${FPATH}/System
 	ln -sf ../../../../../../usr/lib/libSystem.B.dylib ${MINKAR_SDKROOT}${FPATH}/Versions/B/System
 	ln -sf libSystem.B.dylib ${MINKAR_SDKROOT}/usr/lib/libSystem.dylib
 	mkdir -p ${MINKAR_SDKROOT}/System/Library/Frameworks/Kernel.framework/Versions/A
-	ln -sf Versions/A/Headers ${MINKAR_SDKROOT}/System/Library/Frameworks/Kernel.framework/Headers
-	ln -sf Versions/A/PrivateHeaders ${MINKAR_SDKROOT}/System/Library/Frameworks/Kernel.framework/PrivateHeaders
+	ln -sfn Versions/A/Headers ${MINKAR_SDKROOT}/System/Library/Frameworks/Kernel.framework/Headers
+	ln -sfn Versions/A/PrivateHeaders ${MINKAR_SDKROOT}/System/Library/Frameworks/Kernel.framework/PrivateHeaders
 	# xnu installs IOReturn.h & co. in IOKit.framework/Versions/A, and
 	# Libsystem includes them as <IOKit/...> before IOKitUser is built.
 	mkdir -p ${MINKAR_SDKROOT}/System/Library/Frameworks/IOKit.framework/Versions/A/Headers \
