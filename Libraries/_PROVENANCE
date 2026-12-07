@@ -130,9 +130,11 @@ the documentation). Of the shared cache builder and the other tools, only
 the four headers dyld's sources include: cache_builder/Types.h and
 Error.h, other-tools/FileUtils.h and Trie.hpp. Left out: the rest of the
 shared cache builder, ld-prime and its other tools, the frameworks, the
-tests and the lldb scripts, none of which the build uses. Five files are under the APSL 1.0, transitional
+tests and the lldb scripts, none of which the build uses. Five files that were under the APSL 1.0
+(common/Defines.h, common/TargetPolicy.cpp and .h, lsl/UUID.h and
+lsl/Vector.h) are Minkar's own (BSD-2-Clause), written in a clean room
 (NOTICE).
-- dyld (SPDX:APSL-2.0, SPDX:APSL-1.0 in five files)
+- dyld (SPDX:APSL-2.0; BSD-2-Clause in five files of Minkar's own)
 
 Carried over from ravynOS (github.com/ravynsoft/ravynos), as Minkar forked
 it; not compared with an upstream tag file by file

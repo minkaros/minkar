@@ -16,8 +16,3 @@ Kernel/xnu/bsd/sys/trust_caches.h	APSL-1.1
 Kernel/xnu/osfmk/vm/pmap_cs.h	APSL-1.1
 Libraries/Libsystem/libsystem_info/APPLE_LICENSE	APSL-1.1
 Libraries/Libsystem/libsystem_notify/APPLE_LICENSE	APSL-1.1
-Libraries/dyld/common/Defines.h	APSL-1.0
-Libraries/dyld/common/TargetPolicy.cpp	APSL-1.0
-Libraries/dyld/common/TargetPolicy.h	APSL-1.0
-Libraries/dyld/lsl/UUID.h	APSL-1.0
-Libraries/dyld/lsl/Vector.h	APSL-1.0
