@@ -3,7 +3,7 @@
 
 SUBDIR_PARALLEL =
 # libcompression is built by Frameworks: Foundation links it.
-SUBDIR = bzip2 libsqlite3 libxar ncurses libedit libutil libxo libbsdcompat libmd libarchive libfetch libmagic libpw libdqfile libuv liburcu libdrm libdrm/tests vulkan-loader mesa mesa/tests pcre2 libffi glib pcre2/host glib/host nghttp2 brotli libpsl libsoup expat libpng libjpeg libwebp woff2 freetype fontconfig harfbuzz libgpg-error libgcrypt libtasn1 xkeyboard-config libxkbcommon libepoxy libxml2 libxslt wpewebkit dav1d ffmpeg
+SUBDIR = bzip2 libsqlite3 libxar ncurses libedit libutil libxo libbsdcompat libmd libarchive libfetch libmagic libpw libdqfile libuv liburcu libdrm libdrm/tests vulkan-loader mesa mesa/tests pcre2 libffi glib pcre2/host glib/host nghttp2 brotli libpsl libsoup expat libpng libjpeg libwebp woff2 freetype fontconfig harfbuzz libgpg-error libgcrypt libtasn1 xkeyboard-config libxkbcommon libepoxy libxml2 libxslt dav1d ffmpeg
 SUBDIR_DEPEND_libedit =	ncurses
 SUBDIR_DEPEND_libdrm/tests =	libdrm
 SUBDIR_DEPEND_mesa =	libdrm
@@ -23,9 +23,11 @@ SUBDIR_DEPEND_woff2 =	brotli
 SUBDIR_DEPEND_libgcrypt =	libgpg-error
 SUBDIR_DEPEND_libxslt =	libxml2
 SUBDIR_DEPEND_ffmpeg =	dav1d
-# Skia (in WebKit) parses XML with Expat.
-SUBDIR_DEPEND_wpewebkit =	glib glib/host libsoup harfbuzz fontconfig freetype libepoxy libgcrypt \
-			libtasn1 libjpeg libpng libwebp woff2 libxml2 libxslt libxkbcommon expat
+# WPE WebKit is not here: it builds from ../Makefile (lib/wpewebkit) once
+# the whole of lib is done (the libraries it uses: glib, libsoup, harfbuzz,
+# fontconfig, FreeType, libepoxy, libgcrypt, libtasn1, the image
+# libraries, libxml2, libxslt, libxkbcommon, and Expat for Skia), so that
+# the programs, which wait for lib, need not wait for it too.
 
 .include <bsd.subdir.mk>
 
