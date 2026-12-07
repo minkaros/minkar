@@ -224,15 +224,24 @@ ${SRC}/.minkar-patches: ${_EXTLIB_TREE_FILES} ${.CURDIR}/Makefile
 
 # The build files for each system: Meson's cross file (with its linker
 # wrapper), a CMake toolchain file, or the environment autotools takes.
+# Each is written to a new file that replaces the old one only when its
+# text changed: Meson and the CMake build files read them and redo the
+# whole configuration when one of them is newer, as after an edit to
+# this file that does not change them.
+_EXTLIB_REPLACE =	if cmp -s ${.TARGET}.new ${.TARGET}; then rm -f ${.TARGET}.new; \
+			else mv ${.TARGET}.new ${.TARGET}; fi
+
 ${CROSS}: ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in ${ROOT_SOURCE_DIR}/BSD/lib/mesa/ld64-meson.in \
     ${MK_DIR}/minkar.extlib.mk
-	sed -e 's|@TC@|${TC}|g' ${ROOT_SOURCE_DIR}/BSD/lib/mesa/ld64-meson.in > ${LDWRAP}
-	chmod 0755 ${LDWRAP}
+	sed -e 's|@TC@|${TC}|g' ${ROOT_SOURCE_DIR}/BSD/lib/mesa/ld64-meson.in > ${LDWRAP}.new
+	chmod 0755 ${LDWRAP}.new
+	if cmp -s ${LDWRAP}.new ${LDWRAP}; then rm -f ${LDWRAP}.new; else mv ${LDWRAP}.new ${LDWRAP}; fi
 	sed -e 's|@TC@/clang++|${EXTLIB_CXX}|g' -e 's|@TC@/clang|${EXTLIB_CC}|g' \
 	    -e 's|@TC@|${TC}|g' -e 's|@SDK@|${SDK}|g' -e 's|@LD@|${LDWRAP}|g' \
-	    ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in > ${.TARGET}
-	echo "sys_root = '${SDK}'" >> ${.TARGET}
-	sed -i "s|^pkg_config_libdir = .*|pkg_config_libdir = ['${SDK}/usr/lib/pkgconfig', '${SDK}/usr/local/lib/pkgconfig', '${SDK}${PRIVATE_DEV}/lib/pkgconfig']|" ${.TARGET}
+	    ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in > ${.TARGET}.new
+	echo "sys_root = '${SDK}'" >> ${.TARGET}.new
+	sed -i "s|^pkg_config_libdir = .*|pkg_config_libdir = ['${SDK}/usr/lib/pkgconfig', '${SDK}/usr/local/lib/pkgconfig', '${SDK}${PRIVATE_DEV}/lib/pkgconfig']|" ${.TARGET}.new
+	${_EXTLIB_REPLACE}
 
 # The build host's tools, as a second cross file: every one of them,
 # built yet or not, so the file is the same whatever the order of the
@@ -243,8 +252,16 @@ ${CROSS}: ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in ${ROOT_SOURCE_DIR}
 # Meson looks a tool up only when a build asks for it.
 ${HOST_INI}: ${MK_DIR}/minkar.extlib.mk
 	{ echo '[binaries]'; \
-	  for t in ${HOST_TOOLS}; do echo "$$t = '${HOST_PREFIX}/bin/$$t'"; done; } > ${.TARGET}
+	  for t in ${HOST_TOOLS}; do echo "$$t = '${HOST_PREFIX}/bin/$$t'"; done; } > ${.TARGET}.new
+	${_EXTLIB_REPLACE}
 
+# No CMAKE_OSX_ARCHITECTURES: the target's -target flag names the
+# architecture. Set here as a plain variable, a project whose policies
+# predate CMP0126 saw it empty on its first run and x86_64 on every later
+# one, run by ninja: that run renamed the precompiled headers, rebuilt
+# every file that uses one (all of WebKit), and passed them as
+# "-Xarch_x86_64 -include", a form in which ccache does not see the
+# precompiled header and serves objects built with an older one.
 ${CMAKE_TC}: ${MK_DIR}/minkar.extlib.mk
 	{ echo 'set(CMAKE_SYSTEM_NAME Darwin)'; \
 	  echo 'set(CMAKE_SYSTEM_PROCESSOR x86_64)'; \
@@ -256,7 +273,6 @@ ${CMAKE_TC}: ${MK_DIR}/minkar.extlib.mk
 	  echo 'set(CMAKE_LINKER ${TC}/ld64)'; \
 	  echo 'set(CMAKE_OSX_SYSROOT ${SDK})'; \
 	  echo 'set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15)'; \
-	  echo 'set(CMAKE_OSX_ARCHITECTURES x86_64)'; \
 	  echo 'set(CMAKE_C_FLAGS_INIT "${TARGET_FLAGS} ${WARN_FLAGS}")'; \
 	  echo 'set(CMAKE_CXX_FLAGS_INIT "${TARGET_FLAGS} ${WARN_FLAGS}")'; \
 	  echo 'set(CMAKE_SHARED_LINKER_FLAGS_INIT "${TARGET_FLAGS} -fuse-ld=${TC}/ld64")'; \
@@ -267,7 +283,8 @@ ${CMAKE_TC}: ${MK_DIR}/minkar.extlib.mk
 	  echo 'set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)'; \
 	  echo 'set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)'; \
 	  echo 'set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)'; \
-	} > ${.TARGET}
+	} > ${.TARGET}.new
+	${_EXTLIB_REPLACE}
 
 # The linker in CC itself (libtool drops LDFLAGS when it links a library),
 # unused when CC only compiles. Libtool links a library with undefined
