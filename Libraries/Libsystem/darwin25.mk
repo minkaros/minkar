@@ -41,7 +41,16 @@ D25_HEADERS =		${LIBSYSTEM_SRC}/libsystem_platform/include:usr/include \
 # Libsystem's own <os/alloc_once_private.h>: the keys of os_alloc_once, which
 # libplatform's <os/alloc_once_impl.h> leaves to it (Libsystem-1356's file).
 D25_ALLOC_ONCE =	${LIBSYSTEM_SRC}/alloc_once_private.h
-${SDK25}/.stamp-${.CURDIR:T}: .PHONY
+# The stamp is a file, made again only when one of those headers, or a
+# directory of them (a header added or removed), is newer: as a .PHONY
+# prerequisite it made every object out of date, and each build compiled
+# all of Libsystem's Darwin 25 components and dyld again. The objects
+# depend on the stamp, so a changed header still rebuilds them all; the
+# copies they include keep their dates while their contents do not change.
+D25_HEADER_DIRS =	${D25_HEADERS:C/:.*$//}
+D25_HEADER_INPUTS != find ${D25_HEADER_DIRS} \( -type d -o -name '*.h' \) -print
+${SDK25}/.stamp-${.CURDIR:T}: ${D25_HEADER_INPUTS} ${D25_ALLOC_ONCE} \
+    ${ROOT_SOURCE_DIR}/Libraries/Libsystem/darwin25.mk
 	mkdir -p ${SDK25}/usr/include ${SDK25}/System/Library/Frameworks/System.framework
 	ln -sfn ${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	    ${SDK25}/System/Library/Frameworks/System.framework/PrivateHeaders
@@ -52,3 +61,4 @@ ${SDK25}/.stamp-${.CURDIR:T}: .PHONY
 .endfor
 	mkdir -p ${SDK25}/usr/local/include/os
 	rsync -c ${D25_ALLOC_ONCE} ${SDK25}/usr/local/include/os/
+	touch ${.TARGET}
