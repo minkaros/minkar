@@ -124,7 +124,6 @@ CFLAGS += \
 	-idirafter${XNU_USERLAND}/libkern -idirafter${XNU_USERLAND}/iokit \
 	-I${.OBJDIR} \
 	-I${MINKAR_SDKROOT}/usr/local/include \
-	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch-1173/private \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/liblaunch \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
@@ -148,8 +147,7 @@ CXXFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} 
 	-fcolor-diagnostics ${DEFS} ${CFLAGS.${.TARGET:T}} -DOS_ATOMIC_USES_CXX=0 \
 	-I${ROOT_SOURCE_DIR}/Frameworks	\
 	-I${ROOT_SOURCE_DIR}/Frameworks/Foundation/Headers \
-	-I${MINKAR_SDKROOT}${SLF}/System.framework/PrivateHeaders \
-	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private
+	-I${MINKAR_SDKROOT}${SLF}/System.framework/PrivateHeaders
 
 CFLAGS.msgtracer_client.o = -I${.CURDIR}
 CFLAGS.IOMIGMachPort.o = -include${MINKAR_SDKROOT}/usr/include/mach/error.h
@@ -207,7 +205,7 @@ CFLAGS.IOHIDLib.o = -Wno-elaborated-enum-base \
 	-I${.CURDIR} \
 	-I${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/pwr_mgt \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h \
-	-include${ROOT_SOURCE_DIR}/Libraries/Libsystem/private/_simple.h \
+	-include${MINKAR_SDKROOT}/usr/local/include/_simple.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/hid/IOHIDProperties.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/hid/IOHIDEventSystemClientPrivate.h
 CFLAGS.KextManager.o = -I${.OBJDIR}
@@ -231,7 +229,6 @@ CFLAGS.IOHIDEvent.o = -ObjC++ -Wno-elaborated-enum-base -idirafter${XNU_USERLAND
 	-include${MINKAR_SDKROOT}/usr/include/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h
 CFLAGS.IOHIDDevice.o = -Wno-elaborated-enum-base -idirafter${XNU_USERLAND}/libkern \
-	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/private \
 	-I${ROOT_SOURCE_DIR}/Libraries/Libsystem/libdispatch-1173/private \
 	-include${MINKAR_SDKROOT}/usr/include/i386/endian.h \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \

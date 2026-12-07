@@ -16,7 +16,7 @@ COMMONFLAGS = --sysroot=${MINKAR_SDKROOT} -g -DPRIVATE \
 	-I${MINKAR_SDKROOT}/usr/local/include \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
 	-idirafter${XNU_USERLAND}/libsyscall/wrappers/libproc \
-	-I${.CURDIR:H} -I${.OBJDIR} -I${.CURDIR:H}/private \
+	-I${.CURDIR:H} -I${.OBJDIR} \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-idirafter${XNU_USERLAND}/osfmk
 

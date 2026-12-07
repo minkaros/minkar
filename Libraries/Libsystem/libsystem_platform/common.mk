@@ -69,7 +69,6 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -O
         -I${.CURDIR}/private -I${.CURDIR}/include -I${.CURDIR}/internal \
         -I${.CURDIR}/os/resolver ${D25_CFLAGS} \
         -I${XNU_SOURCE_DIR}/libsyscall/wrappers \
-        -I${.CURDIR}/../private \
         -I${MINKAR_SDKROOT}/usr/local/include \
         -I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
         ${CFLAGS.${.TARGET:T}}

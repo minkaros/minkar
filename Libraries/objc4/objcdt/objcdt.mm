@@ -23,10 +23,13 @@
 
 #include "objc-private.h"
 #include "objc-ptrauth.h"
+#include "NSObject-private.h"
 #include <stdio.h>
 #include <sysexits.h>
 #include <getopt.h>
 #include <pthread.h>
+#include <sys/sysctl.h>
+#include <string>
 
 int main(int argc, const char *argv[])
 {

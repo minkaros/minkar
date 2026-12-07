@@ -22,7 +22,7 @@
  */
 
 #include <TargetConditionals.h>
-#if __x86_64__  &&  !(TARGET_OS_SIMULATOR && !TARGET_OS_IOSMAC)
+#if __x86_64__  &&  !(TARGET_OS_SIMULATOR && !TARGET_OS_MACCATALYST)
 
 #include "isa.h"
 
@@ -139,6 +139,10 @@ _objc_restartableRanges:
 #define GETIMP 101
 #define LOOKUP 102
 
+#define MSGSEND 200
+#define METHOD_INVOKE 201
+#define METHOD_INVOKE_STRET 202
+
 
 /********************************************************************
  *
@@ -227,21 +231,28 @@ LExit$0:
 // for a function call.
 //////////////////////////////////////////////////////////////////////
 
-.macro SAVE_REGS
+.macro SAVE_REGS kind
 
+.if \kind != MSGSEND && \kind != METHOD_INVOKE && \kind != METHOD_INVOKE_STRET
+.abort Unknown kind.
+.endif
 	push	%rbp
 	mov	%rsp, %rbp
 
-	sub	$$0x80+8, %rsp		// +8 for alignment
+	sub	$0x80, %rsp
 
 	movdqa	%xmm0, -0x80(%rbp)
 	push	%rax			// might be xmm parameter count
 	movdqa	%xmm1, -0x70(%rbp)
 	push	%a1
 	movdqa	%xmm2, -0x60(%rbp)
+.if \kind == MSGSEND || \kind == METHOD_INVOKE_STRET
 	push	%a2
+.endif
 	movdqa	%xmm3, -0x50(%rbp)
+.if \kind == MSGSEND || \kind == METHOD_INVOKE
 	push	%a3
+.endif
 	movdqa	%xmm4, -0x40(%rbp)
 	push	%a4
 	movdqa	%xmm5, -0x30(%rbp)
@@ -249,6 +260,9 @@ LExit$0:
 	movdqa	%xmm6, -0x20(%rbp)
 	push	%a6
 	movdqa	%xmm7, -0x10(%rbp)
+.if \kind == MSGSEND
+	push	%r10
+.endif
 
 .endmacro
 
@@ -261,8 +275,12 @@ LExit$0:
 // SAVE_REGS.
 //////////////////////////////////////////////////////////////////////
 
-.macro RESTORE_REGS
+.macro RESTORE_REGS kind
 
+.if \kind == MSGSEND
+	pop	%r10
+	orq	$2, %r10 // for the sake of instrumentations, remember it was the slowpath
+.endif
 	movdqa	-0x80(%rbp), %xmm0
 	pop	%a6
 	movdqa	-0x70(%rbp), %xmm1
@@ -270,9 +288,13 @@ LExit$0:
 	movdqa	-0x60(%rbp), %xmm2
 	pop	%a4
 	movdqa	-0x50(%rbp), %xmm3
+.if \kind == MSGSEND || \kind == METHOD_INVOKE
 	pop	%a3
+.endif
 	movdqa	-0x40(%rbp), %xmm4
+.if \kind == MSGSEND || \kind == METHOD_INVOKE_STRET
 	pop	%a2
+.endif
 	movdqa	-0x30(%rbp), %xmm5
 	pop	%a1
 	movdqa	-0x20(%rbp), %xmm6
@@ -447,29 +469,38 @@ LLookupEnd$2:
 
 .macro MethodTableLookup
 
-	SAVE_REGS
+	SAVE_REGS MSGSEND
 
-	// lookUpImpOrForward(obj, sel, cls, LOOKUP_INITIALIZE | LOOKUP_RESOLVER)
-.if $0 == NORMAL
-	// receiver already in a1
-	// selector already in a2
-.else
+	// lookUpImpOrForward(obj, sel, cls, <flags>)
+.if $0 == STRET
 	movq	%a2, %a1
 	movq	%a3, %a2
+.else
+	// receiver already in a1
+	// selector already in a2
 .endif
 	movq	%r10, %a3
-	movl	$$3, %a4d
+.if $0 == FPRET
+	// flags are LOOKUP_INITIALIZE | LOOKUP_RESOLVER | LOOKUP_FPRET
+	movl	$(1 << 0) | (1 << 1) | (1 << 4), %a4d
+.elseif $0 == FP2RET
+	// flags are LOOKUP_INITIALIZE | LOOKUP_RESOLVER | LOOKUP_FP2RET
+	movl	$(1 << 0) | (1 << 1) | (1 << 5), %a4d
+.else
+	// flags are LOOKUP_INITIALIZE | LOOKUP_RESOLVER
+	movl	$(1 << 0) | (1 << 1), %a4d
+.endif
 	call	_lookUpImpOrForward
 
 	// IMP is now in %rax
 	movq	%rax, %r11
 
-	RESTORE_REGS
+	RESTORE_REGS MSGSEND
 
-.if $0 == NORMAL
-	test	%r11, %r11		// set ne for nonstret forwarding
-.else
+.if $0 == STRET
 	cmp	%r11, %r11		// set eq for stret forwarding
+.else
+	test	%r11, %r11		// set ne for nonstret forwarding
 .endif
 
 .endmacro
@@ -789,7 +820,7 @@ LCacheMiss_objc_msgSendSuper:
 	ENTRY _objc_msgSendSuper2
 	UNWIND _objc_msgSendSuper2, NoFrame
 	
-	// objc_super->class is superclass of class to search
+	// objc_super->class is subclass of class to search
 	
 // search the cache (objc_super in %a1)
 	movq	class(%a1), %r10	// cls = objc_super->class
@@ -808,7 +839,7 @@ LCacheMiss_objc_msgSendSuper2:
 
 	ENTRY _objc_msgLookupSuper2
 	
-	// objc_super->class is superclass of class to search
+	// objc_super->class is subclass of class to search
 	
 // search the cache (objc_super in %a1)
 	movq	class(%a1), %r10	// cls = objc_super->class
@@ -860,7 +891,7 @@ LCacheMiss_objc_msgLookupSuper2:
 // cache miss: go search the method lists
 LCacheMiss_objc_msgSend_fpret:
 	// isa still in r10
-	jmp	__objc_msgSend_uncached
+	jmp	__objc_msgSend_fpret_uncached
 
 	END_ENTRY _objc_msgSend_fpret
 
@@ -880,7 +911,7 @@ LCacheMiss_objc_msgSend_fpret:
 // cache miss: go search the method lists
 LCacheMiss_objc_msgLookup_fpret:
 	// isa still in r10
-	jmp	__objc_msgLookup_uncached
+	jmp	__objc_msgLookup_fpret_uncached
 
 	END_ENTRY _objc_msgLookup_fpret
 
@@ -920,7 +951,7 @@ LCacheMiss_objc_msgLookup_fpret:
 // cache miss: go search the method lists
 LCacheMiss_objc_msgSend_fp2ret:
 	// isa still in r10
-	jmp	__objc_msgSend_uncached
+	jmp	__objc_msgSend_fp2ret_uncached
 
 	END_ENTRY _objc_msgSend_fp2ret
 
@@ -940,7 +971,7 @@ LCacheMiss_objc_msgSend_fp2ret:
 // cache miss: go search the method lists
 LCacheMiss_objc_msgLookup_fp2ret:
 	// isa still in r10
-	jmp	__objc_msgLookup_uncached
+	jmp	__objc_msgLookup_fp2ret_uncached
 
 	END_ENTRY _objc_msgLookup_fp2ret
 
@@ -1147,6 +1178,32 @@ LCacheMiss_objc_msgLookupSuper2_stret:
 	END_ENTRY __objc_msgSend_stret_uncached
 
 	
+	STATIC_ENTRY __objc_msgSend_fpret_uncached
+	UNWIND __objc_msgSend_fpret_uncached, FrameWithNoSaves
+
+	// THIS IS NOT A CALLABLE C FUNCTION
+	// Out-of-band r10 is the searched class
+
+	// r10 is already the class to search
+	MethodTableLookup FPRET		// r11 = IMP
+	jmp	*%r11			// goto *imp
+
+	END_ENTRY __objc_msgSend_fpret_uncached
+
+
+	STATIC_ENTRY __objc_msgSend_fp2ret_uncached
+	UNWIND __objc_msgSend_fp2ret_uncached, FrameWithNoSaves
+
+	// THIS IS NOT A CALLABLE C FUNCTION
+	// Out-of-band r10 is the searched class
+
+	// r10 is already the class to search
+	MethodTableLookup FP2RET	// r11 = IMP
+	jmp	*%r11			// goto *imp
+
+	END_ENTRY __objc_msgSend_fp2ret_uncached
+
+
 	STATIC_ENTRY __objc_msgLookup_uncached
 	UNWIND __objc_msgLookup_uncached, FrameWithNoSaves
 	
@@ -1159,7 +1216,7 @@ LCacheMiss_objc_msgLookupSuper2_stret:
 
 	END_ENTRY __objc_msgLookup_uncached
 
-	
+
 	STATIC_ENTRY __objc_msgLookup_stret_uncached
 	UNWIND __objc_msgLookup_stret_uncached, FrameWithNoSaves
 	
@@ -1171,6 +1228,32 @@ LCacheMiss_objc_msgLookupSuper2_stret:
 	ret
 
 	END_ENTRY __objc_msgLookup_stret_uncached
+
+
+	STATIC_ENTRY __objc_msgLookup_fpret_uncached
+	UNWIND __objc_msgLookup_fpret_uncached, FrameWithNoSaves
+
+	// THIS IS NOT A CALLABLE C FUNCTION
+	// Out-of-band r10 is the searched class
+
+	// r10 is already the class to search
+	MethodTableLookup FPRET		// r11 = IMP
+	ret
+
+	END_ENTRY __objc_msgLookup_fpret_uncached
+
+	
+	STATIC_ENTRY __objc_msgLookup_fp2ret_uncached
+	UNWIND __objc_msgLookup_fp2ret_uncached, FrameWithNoSaves
+
+	// THIS IS NOT A CALLABLE C FUNCTION
+	// Out-of-band r10 is the searched class
+
+	// r10 is already the class to search
+	MethodTableLookup FP2RET	// r11 = IMP
+	ret
+
+	END_ENTRY __objc_msgLookup_fp2ret_uncached
 
 	
 /********************************************************************
@@ -1257,13 +1340,12 @@ LCacheMiss_objc_msgLookupSuper2_stret:
 
 L_method_invoke_small:
 	// Small methods require a call to handle swizzling.
-	SAVE_REGS
+	SAVE_REGS METHOD_INVOKE
 	movq	%a2, %a1
 	call	__method_getImplementationAndName
-	movq	%rdx, %r10
+	movq	%rdx, %a2
 	movq	%rax, %r11
-	RESTORE_REGS
-	movq	%r10, %a2
+	RESTORE_REGS METHOD_INVOKE
 	jmp	*%r11
 
 	END_ENTRY _method_invoke
@@ -1282,13 +1364,12 @@ L_method_invoke_small:
 
 L_method_invoke_stret_small:
 	// Small methods require a call to handle swizzling.
-	SAVE_REGS
+	SAVE_REGS METHOD_INVOKE_STRET
 	movq	%a3, %a1
 	call	__method_getImplementationAndName
-	movq	%rdx, %r10
+	movq	%rdx, %a3
 	movq	%rax, %r11
-	RESTORE_REGS
-	movq	%r10, %a3
+	RESTORE_REGS METHOD_INVOKE_STRET
 	jmp	*%r11
 
 	END_ENTRY _method_invoke_stret

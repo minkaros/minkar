@@ -23,7 +23,7 @@ CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${CONFIGD}/dnsinfo -I${CONFIGD}/nwi -I${CONFIGD}/libSystemConfiguration \
 	-I${CONFIGD}/config-agent-info -I${CONFIGD}/Plugins/IPMonitor \
 	-I${ROOT_SOURCE_DIR}/Frameworks/SystemConfiguration/compat \
-	-I${.CURDIR}/../private -I${.CURDIR}/../libsystem_c \
+	-I${.CURDIR}/../libsystem_c \
 	-I${.CURDIR}/../libdispatch-1173/private -I${.CURDIR}/../liblaunch \
 	-I${MINKAR_SDKROOT}${SLF}/System.framework/PrivateHeaders \
 	-I${MINKAR_SDKROOT}/usr/local/include \

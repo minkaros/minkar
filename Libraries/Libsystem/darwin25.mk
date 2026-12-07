@@ -38,6 +38,9 @@ D25_HEADERS =		${LIBSYSTEM_SRC}/libsystem_platform/include:usr/include \
 	${LIBSYSTEM_SRC}/libdispatch/private:usr/local/include/dispatch \
 	${XNU_SOURCE_DIR}/libsyscall/os:usr/local/include/os \
 	${LIBSYSTEM_SRC}/libsystem_c/collections/PublicHeader:usr/include/os
+# Libsystem's own <os/alloc_once_private.h>: the keys of os_alloc_once, which
+# libplatform's <os/alloc_once_impl.h> leaves to it (Libsystem-1356's file).
+D25_ALLOC_ONCE =	${LIBSYSTEM_SRC}/alloc_once_private.h
 ${SDK25}/.stamp-${.CURDIR:T}: .PHONY
 	mkdir -p ${SDK25}/usr/include ${SDK25}/System/Library/Frameworks/System.framework
 	ln -sfn ${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
@@ -47,3 +50,5 @@ ${SDK25}/.stamp-${.CURDIR:T}: .PHONY
 	rsync -rc --include='*/' --include='*.h' --exclude='*' \
 	    ${pair:C/:.*$//}/ ${SDK25}/${pair:C/^[^:]*://}/
 .endfor
+	mkdir -p ${SDK25}/usr/local/include/os
+	rsync -c ${D25_ALLOC_ONCE} ${SDK25}/usr/local/include/os/

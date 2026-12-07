@@ -35,8 +35,8 @@ from them.
   of libsystem_platform), internal/, include/, private/, xcodeconfig/ and
   .upstream_base_commits, unmodified on import (SPDX:APSL-2.0,
   SPDX:Apache-2.0, BSD per file; LICENSE is the repository's Apache-2.0).
-  Its include/ and private/ are its own build's: the components still on
-  Darwin 19 keep Libraries/Libsystem/private and the seed SDK's headers.
+  Its include/ and private/ are installed in the SDK (usr/include and
+  usr/local/include), where the other components take them from.
 - libmalloc: on the darwin25 branch, libmalloc-812.100.31 (Darwin 25, tag of
   github.com/apple-oss-distributions/libmalloc): src/ (at the top of
   libsystem_malloc, with xzone_malloc/, SPDX:MIT, derived from mimalloc),
@@ -78,7 +78,16 @@ from them.
   own are left out (notify_old_ipc.defs, the build scripts, notify.conf
   and the tests); notifyd's timer.c and timer.h, gone in 348, are removed.
 - Libsystem: Libsystem-1281.100.1 (its own 13 files; the directory holds
-  the other components too) (SPDX:APSL-2.0)
+  the other components too) (SPDX:APSL-2.0). On the darwin25 branch, the
+  files of those that Libsystem-1356 (Darwin 25, tag of
+  github.com/apple-oss-distributions/Libsystem) changed are its versions,
+  unmodified on import: init.c, CompatibilityHacks.c, requiredlibs,
+  optionallibs, Libsystem.xcconfig, the Xcode project, enable_asan_mode
+  and three xcodescripts. Its new files (featureflags/Libsystem.plist and
+  the ExclaveKit lists) are not taken: nothing in Minkar reads them.
+  Its alloc_once_private.h (the same in 1281.100.1 and 1356) is at the top
+  of the directory, as upstream, and the SDK installs it as
+  <os/alloc_once_private.h>.
 - Libc: on the darwin25 branch, Libc-1752.120.2 (Darwin 25, tag of
   github.com/apple-oss-distributions/Libc), unmodified on import into
   libsystem_c (SPDX:APSL-2.0, with BSD, MIT and Apache files; its files
@@ -96,14 +105,59 @@ from them.
   unmodified, and its log_private.h with the types ravynOS and Minkar added
   for libsystem_trace (marked in the file). Darwin 25's libkern has a
   kernel-only encoder of another shape.
-- objc4: objc4-787.1 (363 of 379) (SPDX:APSL-2.0)
+- objc4: on the darwin25 branch, objc4-951.7 (Darwin 25, tag of
+  github.com/apple-oss-distributions/objc4, commit ebfe77e), in place of
+  objc4-787.1 (devel keeps 787.1). Imported unmodified, the whole
+  repository: the runtime, the Swift overlay's sources (ObjectiveC), its
+  tests, the tools and the Xcode project (SPDX:APSL-2.0; its files without
+  a notice of their own, such as the module maps and the build files, are
+  under its APPLE_LICENSE, the APSL 2.0). LLVM's headers in runtime keep
+  their notices: llvm-AlignOf.h, llvm-DenseMap.h, llvm-DenseMapInfo.h,
+  llvm-DenseSet.h and llvm-MathExtras.h (SPDX:NCSA, as in 787.1) and
+  llvm-type_traits.h (SPDX:Apache-2.0 WITH LLVM-exception). Minkar's
+  build of it and its changes follow.
 - libsystem_blocks is not libclosure: it is swift-corelibs' BlocksRuntime
   (SPDX:Apache-2.0 WITH Swift-exception)
 
 Imported from GitHub: apple-oss-distributions/dyld.git
-Tag: dyld-750.6, Darwin 19.6.0's (1243 of 1291 files identical; the tree
-moved to it in 47603124d4, and this file still said dyld-1066.8)
-- dyld (SPDX:APSL-2.0)
+Tag: dyld-1378 (commit fd8d0c4), Darwin 25's, on the darwin25 branch
+(devel keeps dyld-750.6, Darwin 19.6.0's). Imported unmodified: dyld/,
+libdyld/, libdyld_introspection/, common/, mach_o/, lsl/, include/,
+configs/, build-scripts/, doc/, the Xcode project and APPLE_LICENSE (the
+APSL 2.0, which covers its files without a notice of their own: the
+configs, the build scripts, dyld.exp and dyld.dirty, lsl/README.md and
+the documentation). Of the shared cache builder and the other tools, only
+the four headers dyld's sources include: cache_builder/Types.h and
+Error.h, other-tools/FileUtils.h and Trie.hpp. Left out: the rest of the
+shared cache builder, ld-prime and its other tools, the frameworks, the
+tests and the lldb scripts, none of which the build uses. Five files are under the APSL 1.0, transitional
+(NOTICE).
+- dyld (SPDX:APSL-2.0, SPDX:APSL-1.0 in five files)
+
+Carried over from ravynOS (github.com/ravynsoft/ravynos), as Minkar forked
+it; not compared with an upstream tag file by file
+- liblaunch (Libraries/Libsystem/liblaunch): launchd-842's liblaunch, which
+  ravynOS took as BSD/old-launchd/liblaunch (51cd14312f, 2026-01-17) and
+  moved here; job.defs and job_types.defs are ravynOS's protocol, kept
+  identical to BSD/sbin/launchd's (91b426f401). SPDX:Apache-2.0 per file;
+  helper.defs and launchd.ops, launchd-842's files without a notice of
+  their own, are under launchd-842's Apache-2.0; launch.h has no notice and
+  its origin is not confirmed (its text follows the reference platform's
+  public header, not launchd-842's), so it is to be rewritten in a clean
+  room; the Makefile,
+  ravynOS's and Minkar's, is under BSD-2-Clause. Minkar's changes since
+  are in git log.
+- libxpc (Libraries/Libsystem/libxpc): NextBSD's libxpc (iXsystems,
+  2014-2015; SPDX:BSD-2-Clause per file), with ravynOS's changes
+  (f472e9f2de, 2026-02-02) and xpc_runtime.c (Zoe Knox, 2026; its header
+  says BSD-2-Clause and carries the MIT text) and Minkar's own files
+  (SPDX:BSD-2-Clause: xpc_bundle.c, xpc_extras.c, xpc_init.c, xpc_pipe.c,
+  xpc_plist.c and the public headers in xpc/). MPack 0.5.1 (mpack.c,
+  mpack.h; mpack-config.h is its sample configuration, without a notice
+  of its own), Nicholas Fraser, SPDX:MIT. xpc/launchd.h and the Makefiles
+  have no notice of their own and are under BSD-2-Clause (ravynOS's
+  LICENSE-ravynOS). The python/ and examples/ directories (iXsystems,
+  BSD-2-Clause) are not built.
 
 Imported from icu4c-78.3-sources.tgz
 - ICU (SPDX:Unicode-3.0)

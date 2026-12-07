@@ -58,6 +58,27 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	rsync -rc --include='*/' --include='*.h' --exclude='*' \
 	    ${pair:C/:.*$//}/ ${.OBJDIR}/d25-headers/${pair:C/^[^:]*://}/
 .endfor
+	# Libsystem's <os/alloc_once_private.h> (D25_ALLOC_ONCE).
+	mkdir -p ${.OBJDIR}/d25-headers/usr/local/include/os
+	rsync -c ${D25_ALLOC_ONCE} ${.OBJDIR}/d25-headers/usr/local/include/os/
+	# Darwin 25's <mach-o/loader.h> and <mach-o/stab.h> (xnu's), which
+	# dyld-1378's headers need (visionOS's platform numbers).
+	mkdir -p ${.OBJDIR}/d25-headers/usr/include/mach-o
+	rsync -c ${XNU_SOURCE_DIR}/EXTERNAL_HEADERS/mach-o/loader.h \
+	    ${XNU_SOURCE_DIR}/EXTERNAL_HEADERS/mach-o/stab.h \
+	    ${.OBJDIR}/d25-headers/usr/include/mach-o/
+	# dyld-1378's headers (<mach-o/dyld.h>, <mach-o/dyld_priv.h>, <dlfcn.h>
+	# and the rest of its include/), with the version constants
+	# <mach-o/dyld_priv.h> includes, from AvailabilityVersions' template.
+	rsync -rc --include='*/' --include='*.h' --exclude='*' \
+	    ${ROOT_SOURCE_DIR}/Libraries/dyld/include/ ${.OBJDIR}/d25-headers/usr/include/
+	python3 ${ROOT_SOURCE_DIR}/Kernel/AvailabilityVersions/expand.py \
+	    ${ROOT_SOURCE_DIR}/Kernel/AvailabilityVersions/templates/dyld_version_defines.h \
+	    ${.OBJDIR}/d25-headers/usr/include/mach-o/dyld_version_defines.h
+	# <mach-o/dyld.h> marks some functions with DYLD_EXCLAVEKIT_UNAVAILABLE,
+	# which no header defines (a platform this SDK does not have): gone.
+	sed -i 's/ DYLD_EXCLAVEKIT_UNAVAILABLE//' \
+	    ${.OBJDIR}/d25-headers/usr/include/mach-o/dyld.h
 	# The userland log's private headers libsystem_trace (Minkar's own) is
 	# written against, and Libc's os/assumes.h uses (os_log_pack_t).
 	rsync -rc ${ROOT_SOURCE_DIR}/Libraries/Libsystem/libsystem_trace/xnu-6153/os/ \
@@ -82,7 +103,6 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 		${objc_path}/runtime/message.h ${objc_path}/runtime/NSObject.h \
 		${objc_path}/runtime/NSObjCRuntime.h ${objc_path}/runtime/objc-runtime.h \
 		${objc_path}/runtime/Object.h ${objc_path}/runtime/Protocol.h \
-		${objc_path}/runtime/Module \
 		${MINKAR_SDKROOT}/usr/include/objc/
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/include/objc
 	rsync -cL ${objc_path}/runtime/maptable.h ${objc_path}/runtime/NSObject-internal.h \
@@ -95,9 +115,10 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	# ObjectiveC (objc4's, as objc4's own build makes it), Dispatch
 	# (libdispatch's for Darwin) and os.
 	rsync -cL ${.CURDIR}/modules/Darwin.modulemap ${MINKAR_SDKROOT}/usr/include/module.modulemap
-	# (objc4 here has no List.h: its List submodule is left out.)
-	${TOOLS}/unifdef -DBUILD_FOR_OSX ${objc_path}/runtime/Module/module.modulemap | \
-		awk '/^  module List \{/ { skip = 1 } !skip { print } skip && /^  \}/ { skip = 0 }' \
+	# objc4 installs its map as usr/include/ObjectiveC.modulemap, its
+	# paths under objc/; here it is objc/module.modulemap, paths and all.
+	${TOOLS}/unifdef -k -DBUILD_FOR_OSX ${objc_path}/runtime/Module/ObjectiveC.modulemap | \
+		sed -e 's#umbrella "objc"#umbrella "."#' -e 's#header "objc/#header "#' \
 		> ${.OBJDIR}/objc.modulemap
 	rsync -c ${.OBJDIR}/objc.modulemap ${MINKAR_SDKROOT}/usr/include/objc/module.modulemap
 	rsync -cL ${objc_path}/runtime/Module/ObjectiveC.apinotes ${MINKAR_SDKROOT}/usr/include/objc/

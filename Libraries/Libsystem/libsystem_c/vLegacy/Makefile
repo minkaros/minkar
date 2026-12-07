@@ -52,16 +52,16 @@ CFLAGS += -U__DARWIN_UNIX03 -D__DARWIN_UNIX03=0 -U__DARWIN_64_BIT_INO_T \
 	-D__DARWIN_64_BIT_INO_T=0 -DBUILDING_VARIANT -DVARIANT_LEGACY \
 	-DHAVE_MBSTATE_T -D__isthreaded \
 	-I${.CURDIR:H}/include -I${XNU_SOURCE_DIR}/bsd \
-	-I${.CURDIR:H}/../private -I${.CURDIR:H}/fbsdcompat \
+	-I${.CURDIR:H}/fbsdcompat \
 	-I${XNU_SOURCE_DIR}/libsyscall/mach \
 	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
-	-I${.CURDIR:H}/gdtoa -I${.CURDIR:H}/../private/pthread \
+	-I${.CURDIR:H}/gdtoa \
 	-I${.CURDIR:H}/regex/TRE -I${XNU_SOURCE_DIR}/libkern \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
 	${CFLAGS.${.TARGET:T}}
 
 #BEFORE include ${XNU_SOURCE_DIR}/bsd
-#AFTER ../private fbsdcompat ${XNU_SOURCE_DIR}/libsyscall/mach
+#AFTER fbsdcompat ${XNU_SOURCE_DIR}/libsyscall/mach
 
 CFLAGS.creat.o = -DLIBC_ALIAS_CREAT -include${.CURDIR:H}/fbsdcompat/sys/cdefs.h
 CFLAGS.setregid.o = -DLIBC_ALIAS_SETREGID -include${.CURDIR:H}/include/sys/cdefs.h

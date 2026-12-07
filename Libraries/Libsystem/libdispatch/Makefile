@@ -46,7 +46,6 @@ CFLAGS = -Os -fvisibility=hidden -DTARGET_OS_BRIDGE=0 -DHAVE_CONFIG_H -DHAVE_MAC
 	-I${LIBSYS_SRC}/libsystem_blocks \
 	-I${XNU_SOURCE_DIR}/libsyscall/wrappers/libproc \
 	-I${ROOT_SOURCE_DIR}/Frameworks/Foundation/Headers \
-	-I${LIBSYS_SRC}/private \
 	-I${MINKAR_SDKROOT}/usr/local/include \
 	-I${MINKAR_SDKROOT}/usr/local/include/kernel \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders

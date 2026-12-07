@@ -24,9 +24,9 @@
 #define _DYLD_IMAGES_
 
 #include <stdbool.h>
-#include <unistd.h>
-#include <mach/mach.h>
 #include <uuid/uuid.h>
+#include <TargetConditionals.h>
+
 
 #if defined(__cplusplus) && (BUILDING_LIBDYLD || BUILDING_DYLD)
 #include <atomic>
@@ -69,7 +69,7 @@ extern "C" {
  *
  */
 
-enum dyld_image_mode { dyld_image_adding=0, dyld_image_removing=1, dyld_image_info_change=2 };
+enum dyld_image_mode { dyld_image_adding=0, dyld_image_removing=1, dyld_image_info_change=2, dyld_image_dyld_moved=3 };
 
 struct dyld_image_info {
 	const struct mach_header*	imageLoadAddress;	/* base address image is mapped into */
@@ -82,6 +82,19 @@ struct dyld_image_info {
 struct dyld_uuid_info {
 	const struct mach_header*	imageLoadAddress;	/* base address image is mapped into */
 	uuid_t						imageUUID;			/* UUID of image */
+};
+
+#define DYLD_AOT_IMAGE_KEY_SIZE 32
+struct dyld_aot_image_info {
+    const struct mach_header*   x86LoadAddress;
+    const struct mach_header*   aotLoadAddress;
+    uint64_t                    aotImageSize;
+    uint8_t                     aotImageKey[DYLD_AOT_IMAGE_KEY_SIZE]; // uniquely identifying SHA-256 key for this aot
+};
+
+struct dyld_aot_shared_cache_info {
+    const uintptr_t cacheBaseAddress;
+    uuid_t          cacheUUID;
 };
 
 typedef void (*dyld_image_notifier)(enum dyld_image_mode mode, uint32_t infoCount, const struct dyld_image_info info[]);
@@ -97,7 +110,14 @@ enum {	dyld_error_kind_none=0,
 /* internal limit */ 
 #define DYLD_MAX_PROCESS_INFO_NOTIFY_COUNT  8
 
-struct dyld_all_image_infos {
+// Must be aligned to support atomic updates
+// Note sim cannot assume alignment until all host dylds are new enough
+#if TARGET_OS_SIMULATOR
+struct dyld_all_image_infos
+#else
+struct __attribute__((aligned(16))) dyld_all_image_infos
+#endif
+{
 	uint32_t						version;		/* 1 in Mac OS X 10.4 and 10.5 */
 	uint32_t						infoArrayCount;
 #if defined(__cplusplus) && (BUILDING_LIBDYLD || BUILDING_DYLD)
@@ -145,16 +165,30 @@ struct dyld_all_image_infos {
 	uint64_t						infoArrayChangeTimestamp;
 #endif
 	const char*						dyldPath;
-	mach_port_t						notifyPorts[DYLD_MAX_PROCESS_INFO_NOTIFY_COUNT];
-#if __LP64__
-	uintptr_t						reserved[13-(DYLD_MAX_PROCESS_INFO_NOTIFY_COUNT/2)];
+#if TARGET_OS_EXCLAVEKIT
+	uint32_t						notifyPorts[DYLD_MAX_PROCESS_INFO_NOTIFY_COUNT];
 #else
-	uintptr_t						reserved[13-DYLD_MAX_PROCESS_INFO_NOTIFY_COUNT];
+    mach_port_t                     notifyPorts[DYLD_MAX_PROCESS_INFO_NOTIFY_COUNT];
 #endif
+#if __LP64__
+	uintptr_t						reserved[11-(DYLD_MAX_PROCESS_INFO_NOTIFY_COUNT/2)];
+#else
+	uintptr_t						reserved[9-DYLD_MAX_PROCESS_INFO_NOTIFY_COUNT];
+#endif
+    // The following fields were added in version 18 (previously they were reserved padding fields)
+    uint64_t                        sharedCacheFSID;
+    uint64_t                        sharedCacheFSObjID;
 	/* the following field is only in version 16 (macOS 10.13, iOS 11.0) and later */
     uintptr_t                       compact_dyld_image_info_addr;
     size_t                          compact_dyld_image_info_size;
-    uint32_t                        platform; // FIXME: really a dyld_platform_t, but those aren't exposed here. 
+    uint32_t                        platform; // FIXME: really a dyld_platform_t, but those aren't exposed here.
+
+    /* the following field is only in version 17 (macOS 10.16) and later */
+    uint32_t                          aotInfoCount;
+    const struct dyld_aot_image_info* aotInfoArray;
+    uint64_t                          aotInfoArrayChangeTimestamp;
+    uintptr_t                         aotSharedCacheBaseAddress;
+    uint8_t                           aotSharedCacheUUID[16];
 };
 
 /*

@@ -3,16 +3,22 @@ MK_WERROR = no
 LIB = System.B
 SRCS = init.c CompatibilityHacks.c stubs.c responsibility.c
 
+# init.c includes <xpc/private.h>, whose <xpc/xpc.h> includes <launch.h>:
+# liblaunch installs it in the SDK only after libSystem's own objects are
+# built, so in a build from scratch it comes from liblaunch's source
+# (-idirafter below).
 CFLAGS = --sysroot=${MINKAR_SDKROOT} -w \
 	-mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-implicit-function-declaration \
 	-Wno-int-conversion -Wno-implicit-int -fno-common \
 	-I${.CURDIR}/libsystem_c/darwin \
 	-idirafter${XNU_USERLAND}/EXTERNAL_HEADERS \
-	-I${MINKAR_SDKROOT}/usr/include/pthread -I${.CURDIR}/private \
+	-I${MINKAR_SDKROOT}/usr/include/pthread \
 	-idirafter${XNU_USERLAND}/bsd \
 	-idirafter${XNU_USERLAND}/libsyscall/mach \
 	-idirafter${XNU_USERLAND}/libsyscall/wrappers \
+	-idirafter${XNU_USERLAND}/libsyscall/wrappers/spawn \
+	-idirafter${.CURDIR}/liblaunch \
 	-idirafter${.CURDIR}/libsystem_c/include \
 	-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${ROOT_BINARY_DIR}/${CpuArch} \
@@ -29,7 +35,7 @@ LDFLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-L${MINKAR_SDKROOT}/usr/local/lib/system \
 	-L${MINKAR_SDKROOT}/usr/lib -Wl,-no_warn_inits \
 	-Wl,-install_name,/usr/lib/libSystem.B.dylib \
-	-Wl,-current_version,1254 \
+	-Wl,-current_version,1356 \
 	-Wl,-compatibility_version,1.0.0 \
 	-nodefaultlibs -dylib -Wl,-search_paths_first \
 	-Wl,-reexport-lsystem_c -Wl,-reexport-lsystem_blocks \
@@ -53,7 +59,9 @@ LDFLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} \
 
 all: lib${LIB}.dylib
 
-${.OBJDIR}/config.${CpuArch}.normal.h:
+# Made again when the lists change (the script adds to the file).
+${.OBJDIR}/config.${CpuArch}.normal.h: ${.CURDIR}/requiredlibs ${.CURDIR}/optionallibs
+	rm -f ${.TARGET}
 	DEVELOPER_DIR=${ROOT_BINARY_DIR}/Developer \
 	RUNTIME_SPEC_PATH=${TOOLCHAIN}/Library/Xcode/Specifications \
 	PATH=${TOOLS}:${PATH} \

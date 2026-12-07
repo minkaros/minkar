@@ -10,7 +10,6 @@ SRCS =	runtime/hashtable2.mm \
 	runtime/maptable.mm \
 	runtime/objc-auto.mm \
 	runtime/objc-cache.mm \
-	runtime/objc-class-old.mm \
 	runtime/objc-class.mm \
 	runtime/objc-errors.mm \
 	runtime/objc-exception.mm \
@@ -21,30 +20,41 @@ SRCS =	runtime/hashtable2.mm \
 	runtime/objc-loadmethod.mm \
 	runtime/objc-lockdebug.mm \
 	runtime/objc-runtime-new.mm \
-	runtime/objc-runtime-old.mm \
 	runtime/objc-runtime.mm \
-	runtime/objc-sel-set.mm \
 	runtime/objc-sel.mm \
 	runtime/objc-sync.mm \
 	runtime/objc-typeencoding.mm \
 	runtime/Object.mm \
 	runtime/Protocol.mm \
-	runtime/OldClasses.subproj/List.m \
 	runtime/Messengers.subproj/objc-msg-x86_64.s \
+	runtime/objc-magicsel.m \
 	runtime/objc-accessors.mm \
 	runtime/objc-references.mm \
 	runtime/objc-os.mm \
-	runtime/objc-file-old.mm \
 	runtime/objc-block-trampolines.mm \
 	runtime/objc-sel-table.s \
 	runtime/objc-weak.mm \
 	runtime/NSObject.mm \
 	runtime/objc-opt.mm \
-	runtime/objc-zalloc.mm \
-	runtime/objc-cache-old.mm \
-	runtime/objc-sel-old.mm
-SRCS+=	macho.c
-	# ./runtime/objc-probes.d # FIXME: need to generate .h from this
+	runtime/objc-zalloc.mm
+
+# objc-os.h includes objc-probes.h, which dtrace -h makes from objc-probes.d.
+# Minkar has no dtrace -h on the build host: each probe is an empty macro
+# (as the runtime's own -O0 builds without dtrace would have it).
+CLEANFILES += objc-probes.h
+objc-probes.h: ${.CURDIR}/runtime/objc-probes.d
+	awk '/^[ \t]*probe / { n = $$0; sub(/^[ \t]*probe[ \t]+/, "", n); \
+	    sub(/\(.*/, "", n); gsub(/__/, "_", n); n = "OBJC_RUNTIME_" toupper(n); \
+	    printf "#define %s(...) do { } while (0)\n#define %s_ENABLED() (0)\n", n, n }' \
+	    ${.ALLSRC} > ${.TARGET}.tmp && mv ${.TARGET}.tmp ${.TARGET}
+
+# objc-runtime-new.mm includes libdarwin's <os/bsd.h>, which reaches the
+# SDK only when Libsystem (built after objc4) installs libsystem_darwin's
+# headers: here it is a link to the source, found after everything else.
+LIBDARWIN_H = ${.CURDIR}/../Libsystem/libsystem_c/libdarwin/h
+libdarwin/os/bsd.h: ${LIBDARWIN_H}/bsd.h
+	mkdir -p ${.TARGET:H}
+	ln -sf ${.ALLSRC} ${.TARGET}
 
 CFLAGS.objc-auto.o = -fexceptions
 CFLAGS.objc-exception.o = -fexceptions
@@ -60,41 +70,42 @@ COMMONFLAGS = -Os --sysroot=${MINKAR_SDKROOT} \
 		-fno-objc-convert-messages-to-runtime-calls \
 		-fblocks \
 		-Wno-deprecated-declarations \
-		-I${.CURDIR}/runtime \
+		-I${.CURDIR}/runtime -I${.OBJDIR} -I${.CURDIR}/minkar/include \
 		-idirafter${XNU_USERLAND}/bsd \
-		-I${.CURDIR}/../Libsystem/private \
 		-I${.CURDIR}/../Libsystem/libsystem_blocks \
 		-I${MINKAR_SDKROOT}/usr/local/include \
 		-I${MINKAR_SDKROOT}/usr/local/include/kernel \
-		-I${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
-		-I${ROOT_BINARY_DIR}/${CpuArch} ${CFLAGS.${.TARGET:T}}
+		-idirafter${MINKAR_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
+		-I${ROOT_BINARY_DIR}/${CpuArch} \
+		-idirafter${.CURDIR}/../Libsystem/libsystem_c \
+		-idirafter${.OBJDIR}/libdarwin \
+		${CFLAGS.${.TARGET:T}}
 
-# SUPPORT_PREOPT and __OBJC2__ add support for the dyld objc shared cache
-COMMONFLAGS += -D_LIBC_NO_FEATURE_VERIFICATION -DTARGET_OS_IOSMAC=0 \
-	      -DTARGET_OS_OSX=1 -D__OBJC2__ -DSUPPORT_PREOPT -DNDEBUG \
-              -DSUPPORT_DIRECT_THREAD_KEYS -DSUPPORT_RETURN_AUTORELEASE \
-              -DSUPPORT_NONPOINTER_ISA
+# As objc.xcodeproj builds it: objc-config.h picks the features
+# (SUPPORT_PREOPT, SUPPORT_NONPOINTER_ISA...) for the target; only what
+# OBJC_EXPORT marks is exported.
+COMMONFLAGS += -D_LIBC_NO_FEATURE_VERIFICATION -DOS_OBJECT_USE_OBJC=0 \
+	      -DOBJC_USE_ROSETTA=0 \
+	      -DNDEBUG=1 -fvisibility=hidden
 
-CFLAGS = ${COMMONFLAGS} -std=gnu11
-OBJCFLAGS = ${COMMONFLAGS} -std=gnu11 \
+CFLAGS = ${COMMONFLAGS} -std=gnu17
+OBJCFLAGS = ${COMMONFLAGS} -std=gnu17 \
 	    -fno-objc-convert-messages-to-runtime-calls
-OBJCXXFLAGS = ${COMMONFLAGS} -std=gnu++14 \
-	      -fno-objc-convert-messages-to-runtime-calls
+OBJCXXFLAGS = -fno-exceptions -fno-rtti ${COMMONFLAGS} -std=gnu++20 \
+	      -D_LIBCPP_VISIBLE="" -fno-objc-convert-messages-to-runtime-calls
 # The .m and .mm rules do not use CFLAGS: their header dependencies
 # (bsd.dep.mk's DEPEND_CFLAGS) are added here, or a changed header (such
 # as NSObject.h) leaves stale objects behind.
 OBJCFLAGS += ${${DEPEND_CFLAGS_CONDITION}:?${DEPEND_CFLAGS}:}
 OBJCXXFLAGS += ${${DEPEND_CFLAGS_CONDITION}:?${DEPEND_CFLAGS}:}
-CXXFLAGS = ${COMMONFLAGS} -std=gnu++14 -D_LIBCPP_VISIBLE=""
+CXXFLAGS = -fno-exceptions -fno-rtti ${COMMONFLAGS} -std=gnu++20 -D_LIBCPP_VISIBLE=""
 ACFLAGS = ${COMMONFLAGS}
 
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -L${MINKAR_SDKROOT}/usr/lib \
 	-mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wl,-install_name,/usr/lib/libobjc.A.dylib -Wl,-current_version,228 \
 	-Wl,-compatibility_version,1  \
-	-Wl,-order_file,${.CURDIR}/libobjc.order \
-	-Wl,-interposable_list,${.CURDIR}/interposable.txt \
-	-Wl,-sectalign,__DATA,__data,0x1000 -lc++ \
+	-Wl,-sectalign,__DATA,__objc_data,0x1000 -lc++ \
 	-Wl,-unexported_symbols_list,${.CURDIR}/unexported_symbols \
 	-lobjc-trampolines -lSystem
 
@@ -129,3 +140,6 @@ ${.OBJDIR}/libobjc.A.dylib: lib${LIB}.a ${.OBJDIR}/libobjc-trampolines.dylib
 #)
 
 .include <bsd.lib.mk>
+
+# After bsd.lib.mk, which makes OBJS.
+${OBJS}: objc-probes.h libdarwin/os/bsd.h

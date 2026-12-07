@@ -26,7 +26,7 @@ CFLAGS += -DBUILDING_VARIANT -DVARIANT_CANCELABLE \
 	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
 	-I${.CURDIR:H}/regex/TRE -I${.CURDIR:H}/regex/FreeBSD \
 	-I${.CURDIR:H}/locale/FreeBSD -I${.CURDIR:H}/stdtime/FreeBSD \
-	-I${.CURDIR:H}/../private -I${SDK_SOURCE_DIR}/usr/include \
+	-I${SDK_SOURCE_DIR}/usr/include \
 	-I${XNU_SOURCE_DIR}/libkern \
 	-include${.CURDIR:H}/fbsdcompat/_fbsd_compat_.h \
 	${CFLAGS.${.TARGET:T}}

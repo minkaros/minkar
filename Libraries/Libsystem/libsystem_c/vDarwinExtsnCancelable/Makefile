@@ -10,7 +10,7 @@ SRCS = gen/FreeBSD/popen.c \
 
 CFLAGS += -DBUILDING_VARIANT -DVARIANT_CANCELABLE -DVARIANT_DARWINEXTSN \
 	-DPRIVATE -I${.CURDIR:H}/fbsdcompat -I${.CURDIR:H}/include \
-	-I${XNU_SOURCE_DIR}/bsd -I${.CURDIR:H}/../private \
+	-I${XNU_SOURCE_DIR}/bsd \
 	-I${XNU_SOURCE_DIR}/libsyscall/mach \
 	-I${XNU_SOURCE_DIR}/libsyscall/wrappers/spawn \
 	-I${KERNEL_SDKROOT}/System/Library/Frameworks/System.framework/Versions/B/PrivateHeaders \
