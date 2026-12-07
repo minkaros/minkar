@@ -19,7 +19,6 @@ RESOURCES_FILES = Info.plist
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
 # Its own headers as <SecurityInterface/...>, from the framework being built.
 CFLAGS += -fobjc-arc -F${.OBJDIR} -F${FMWKS} -Wno-nullability-completeness
-SFAuthorizationView.o: _copy_headers
 LDFLAGS += -F${FMWKS} -framework AppKit -framework Foundation -framework Security -lobjc
 
 fmwk-install-hook:
@@ -29,3 +28,6 @@ fmwk-install-hook:
 	rsync -rlc --delete ${.OBJDIR}/${FRAMEWORK}.framework ${SYSROOT_DIR}/System/Library/Frameworks
 
 .include <minkar.framework.mk>
+# Its objects include the copies in the bundle: built after they are made
+# again (FMWK_HEADERS_STAMP is set by minkar.framework.mk).
+SFAuthorizationView.o: ${FMWK_HEADERS_STAMP}
