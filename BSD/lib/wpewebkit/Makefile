@@ -43,9 +43,13 @@ EXTLIB_PATCHES = ${JSC_PATCHES:@p@jsc/${p}@} \
 		0011-webkit-glib-content-types-as-mime-types.patch \
 		0012-webcore-media-on-minkar-avfoundation.patch \
 		0013-webcore-skia-no-image-atlases-on-minkar.patch \
-		0014-webkit-auxiliary-processes-without-app-descriptors.patch
+		0014-webkit-auxiliary-processes-without-app-descriptors.patch \
+		0015-wpe-inspector-resources-only-with-the-inspector-ui.patch
 # Libraries of WebKit's own (BSD/lib, private) are in the SDK's
-# usr/local/webkit and /usr/lib/webkit.
+# usr/local/webkit and /usr/lib/webkit. No Web Inspector: neither the
+# remote inspector nor its user interface, a developer's tool nothing in
+# Minkar uses (its resources were never installed); packing them took
+# about three minutes, before WebCore could start (patch 0015).
 EXTLIB_OPTIONS = -DPORT=WPE -DDEVELOPER_MODE=OFF \
 		-DCMAKE_INCLUDE_PATH=${PRIVATE_DEV}/include -DCMAKE_LIBRARY_PATH=${PRIVATE_LIB} \
 		-DCMAKE_INSTALL_LIBEXECDIR=lib/webkit \
@@ -65,6 +69,7 @@ EXTLIB_OPTIONS = -DPORT=WPE -DDEVELOPER_MODE=OFF \
 		-DENABLE_PDFJS=OFF -DENABLE_SPELLCHECK=OFF -DENABLE_BUBBLEWRAP_SANDBOX=OFF \
 		-DUSE_SYSPROF_CAPTURE=OFF -DENABLE_WEBGL=OFF -DENABLE_GPU_PROCESS=OFF \
 		-DENABLE_API_TESTS=OFF -DENABLE_MINIBROWSER=OFF \
+		-DENABLE_REMOTE_INSPECTOR=OFF -DENABLE_WEBINSPECTORUI=OFF \
 		-DUSE_SYSTEM_MALLOC=OFF -DUSE_SYSTEM_UNIFDEF=ON -DUNIFDEF_EXECUTABLE=/usr/bin/unifdef \
 		-DMig_EXECUTABLE=${TC}/mig -DWEBKIT_CODESIGN_EXECUTABLE=${TC}/codesign
 # With ccache (MINKAR_CCACHE=yes): WebKit's files use precompiled headers
