@@ -92,7 +92,9 @@ ${.OBJDIR}/stage/usr/bin/perl: ${SRC}/config.h
 	    echo "perl: build paths left in Config" >&2; exit 1; fi
 
 ${.OBJDIR}/.installed: ${.OBJDIR}/stage/usr/bin/perl
-	rsync -rlc ${.OBJDIR}/stage/usr/bin/ ${SYSROOT_DIR}/usr/bin/
+	# shasum is md5's (BSD/sbin/md5): perl's script would replace it
+	# depending on which of the two directories installs last.
+	rsync -rlc --exclude shasum ${.OBJDIR}/stage/usr/bin/ ${SYSROOT_DIR}/usr/bin/
 	rsync -rlc --exclude .packlist ${.OBJDIR}/stage/usr/lib/perl5/ ${SYSROOT_DIR}/usr/lib/perl5/
 	rsync -rlc ${.OBJDIR}/stage/usr/share/man/ ${SYSROOT_DIR}/usr/share/man/
 	mkdir -p ${SYSROOT_DIR}/usr/share/licenses/perl
