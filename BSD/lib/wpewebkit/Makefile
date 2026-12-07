@@ -16,6 +16,12 @@
 
 SUBDIR =
 EXTLIB =	wpewebkit
+# The longest part of the BSD stage, and its end: a job for every CPU,
+# without the load limit the other builds have (NESTED_LOAD), which fill
+# whatever it leaves. Held to bmake's 20 jobs and the load limit, it took
+# 2976 s on the 24-thread build host instead of 1930 s with ninja's
+# default of 26 jobs.
+NINJA_JOBS =	-j${MINKAR_NCPU}
 EXTLIB_SYSTEM =	cmake
 JSC_PATCHES =	0001-libpas-unfair-lock-flags-where-public.patch \
 		0002-wtf-exception-port-option-where-the-kernel-has-it.patch \

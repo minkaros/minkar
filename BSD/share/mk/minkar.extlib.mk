@@ -286,8 +286,9 @@ EXTLIB_TOP =	${SRC}${EXTLIB_SUBDIR:D/${EXTLIB_SUBDIR}}
 
 # ninja's jobs: bmake's (ninja's default, the CPUs plus two, when bmake
 # runs alone), held back while the machine is loaded (NESTED_LOAD, from
-# the top Makefile).
-NINJA_JOBS =	${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD}
+# the top Makefile). A library on the stage's critical path can set its
+# own (WPE WebKit's).
+NINJA_JOBS ?=	${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD}
 
 # Configure again when the tree, the build files or the Makefile change.
 .if defined(EXTLIB_HOST) && ${EXTLIB_HOST} == "yes"
