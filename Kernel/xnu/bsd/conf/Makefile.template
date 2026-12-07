@@ -1,0 +1,174 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Minkar contributors
+# Part of Minkar.
+#
+# The build of the BSD part of the kernel. bsd/conf/Makefile copies this
+# file, through SETUP/config, into the object directory of each kernel
+# configuration ($(TARGET)/$(CURRENT_KERNEL_CONFIG)), and config fills in
+# the lines that start with '%':
+#
+#   %OBJS %LIBOBJS %CFILES %CXXFILES %SFILES  the objects and sources that
+#                                             bsd/conf/files* select
+#   %MACHDEP                                  bsd/conf/Makefile.<machine>
+#   %RULES                                    one rule per object, made of
+#                                             makedefs/MakeInc.rule's
+#                                             C_RULE_*, P_RULE_* and S_RULE_*
+#
+# What is left here: the flags every BSD object is built with, the sources
+# made from bsd/kern/syscalls.master, the per-object flags, when an object
+# must be rebuilt, and the list of objects the kernel is linked from.
+#
+
+export MakeInc_cmd=${SRCROOT}/makedefs/MakeInc.cmd
+export MakeInc_def=${SRCROOT}/makedefs/MakeInc.def
+export MakeInc_rule=${SRCROOT}/makedefs/MakeInc.rule
+export MakeInc_dir=${SRCROOT}/makedefs/MakeInc.dir
+
+include $(MakeInc_cmd)
+include $(MakeInc_def)
+
+#
+# Every object sees the configuration's options (meta_features.h) and the
+# kernel's private BSD interfaces. BSD_BUILD makes bsd/sys/kernel_types.h
+# give the BSD sources the full types and the SET, CLR and ISSET macros;
+# KERNEL_BUILD makes bsd/sys/dtrace_glue.h give sys/dtrace.h the kernel's
+# types (cred_t, kthread_t, minor_t...), and only bsd includes dtrace.h.
+#
+CFLAGS += -include meta_features.h -DBSD_KERNEL_PRIVATE -DBSD_BUILD \
+	-DKERNEL_BUILD
+SFLAGS += -include meta_features.h
+
+#
+# No generated subdirectory (no MIG interface is built here).
+#
+COMP_SUBDIRS =
+
+#
+# Never removed by an interrupted build.
+#
+.PRECIOUS: Makefile
+
+%OBJS
+
+%LIBOBJS
+
+%CFILES
+
+%CXXFILES
+
+%SFILES
+
+%MACHDEP
+
+#
+# Per-object flags. No warning is listed here: the build passes
+# BUILD_WERROR=0 (Kernel/makefile), so no warning stops it.
+#
+# struct pseudo_init and pseudo_inits[] (bsd/dev/busvar.h, which needs
+# DRIVER_PRIVATE): bsd_init.c walks them, config's ioconf.c defines them.
+bsd_init.o_CFLAGS_ADD += -DDRIVER_PRIVATE
+ioconf.o_CFLAGS_ADD += -DDRIVER_PRIVATE
+# The VM's unsafe types as structs (osfmk/mach/vm_types_unsafe.h): these
+# two unwrap them (.UNSAFE), as osfmk/vm/*.c do.
+kern_mman.o_CFLAGS_ADD += -DVM_UNSAFE_TYPES
+vm_unix.o_CFLAGS_ADD += -DVM_UNSAFE_TYPES
+
+#
+# The sources made from the system call list: makesyscalls.sh writes one
+# of them, in the current directory, per mode. bsd/conf/files names them
+# "./name.c"; only the ones the configuration selects are made.
+#
+MAKESYSCALLS = $(SRCROOT)/bsd/kern/makesyscalls.sh
+
+init_sysent.c_SYSCALLS_MODE = table
+syscalls.c_SYSCALLS_MODE = names
+audit_kevents.c_SYSCALLS_MODE = audit
+systrace_args.c_SYSCALLS_MODE = systrace
+
+SYSCALLS_SOURCES = init_sysent.c syscalls.c audit_kevents.c systrace_args.c
+
+$(SYSCALLS_SOURCES): $(TARGET)/bsd.syscalls.master $(MAKESYSCALLS)
+	@$(LOG_GENERATE) "$@$(Color0) from $(ColorF)$(<F)$(Color0)"
+	$(_v)$(MAKESYSCALLS) $< $($@_SYSCALLS_MODE) > /dev/null
+
+#
+# The list of objects MakeInc.kernel links the kernel (filelist) and its
+# library (libfilelist) from, one path per line.
+#
+define BSD_NEWLINE
+
+
+endef
+BSD_EMPTY :=
+BSD_SPACE := $(BSD_EMPTY) $(BSD_EMPTY)
+
+bsd_objlist = $(subst $(BSD_SPACE),$(BSD_NEWLINE),$(strip \
+	$(addprefix $(TARGET)/$(CURRENT_KERNEL_CONFIG)/,$1)))
+
+$(COMPONENT).filelist: $(OBJS)
+	@$(LOG_LDFILELIST) "$(COMPONENT)"
+	$(file >$@,$(call bsd_objlist,$(OBJS)))
+
+ifeq ($(XNU_LibAllFiles),1)
+LIBOBJS := $(OBJS)
+endif
+
+$(COMPONENT).libfilelist: $(LIBOBJS)
+	@$(LOG_LDFILELIST) "lib$(COMPONENT)"
+	$(file >$@,$(call bsd_objlist,$(LIBOBJS)))
+
+ifeq ($(RC_ProjectName),xnu_libraries)
+do_all: $(COMPONENT).libfilelist
+else
+do_all: $(COMPONENT).filelist
+endif
+
+do_build_all:: do_all
+
+%RULES
+
+include $(MakeInc_rule)
+include $(MakeInc_dir)
+
+#
+# When an object is rebuilt. Headers: the compiler's -MD files, which
+# config's %RULES include. Flags: every object has a file, <object>.flags,
+# with what its compile line is made of (the compiler, the global and the
+# per-object flags, and the rule); it is rewritten only when that changes,
+# so changing one object's flags rebuilds that object alone, and changing
+# the global ones rebuilds them all. Done here, at the end, once every
+# per-object variable is set (%MACHDEP and %RULES set some), with make's
+# own $(file): no shell and no rule that runs every time.
+#
+#
+# The per-object words go in once each, in order: MakeInc.def appends to
+# CFLAGS_BOUND_CHECKS, which it exports, every time it is read, so each
+# nested or restarted make gives it one more -Wno-error=self-assign; the
+# same flags, but a file that changed every build, and 269 objects
+# rebuilt for nothing (measured). These lists are short.
+#
+bsd_uniq = $(if $1,$(firstword $1) $(call bsd_uniq,$(filter-out $(firstword $1),$1)))
+bsd_flags_c = $(KCC) $(CFLAGS) $(CWARNFLAGS) $(INCFLAGS) \
+	| $(call bsd_uniq,$($1_CFLAGS_RM)) | $(call bsd_uniq,$($1_CFLAGS_ADD)) \
+	| $(call bsd_uniq,$($1_CWARNFLAGS_ADD)) | $(call bsd_uniq,$($1_INCFLAGS)) \
+	| $($1_VERIFIER) | $(value C_RULE_1A)
+bsd_flags_cxx = $(KC++) $(CXXFLAGS) $(CFLAGS) $(CXXWARNFLAGS) $(INCFLAGS) \
+	| $(call bsd_uniq,$($1_CFLAGS_RM)) | $(call bsd_uniq,$($1_CFLAGS_ADD)) \
+	| $(call bsd_uniq,$($1_CXXWARNFLAGS_ADD)) | $(call bsd_uniq,$($1_INCFLAGS)) \
+	| $($1_VERIFIER) | $(value P_RULE_1A)
+bsd_flags_s = $(S_KCC) $(SFLAGS) $(INCFLAGS) \
+	| $(call bsd_uniq,$($1_SFLAGS_ADD)) | $(call bsd_uniq,$($1_INCFLAGS)) \
+	| $(value S_RULE_1A)
+
+define bsd_flags_check
+ifneq ($$(file <$1.flags),$$(strip $$(call $2,$1)))
+$$(file >$1.flags,$$(strip $$(call $2,$1)))
+endif
+endef
+
+$(foreach o,$(COBJS),$(eval $(call bsd_flags_check,$o,bsd_flags_c)))
+$(foreach o,$(CXXOBJS),$(eval $(call bsd_flags_check,$o,bsd_flags_cxx)))
+$(foreach o,$(SOBJS),$(eval $(call bsd_flags_check,$o,bsd_flags_s)))
+
+$(OBJS): %: %.flags
+$(OBJS:=.flags): ;
