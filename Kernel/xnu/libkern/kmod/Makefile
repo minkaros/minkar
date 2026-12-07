@@ -1,3 +1,4 @@
+# Modifications Copyright (c) 2026 The Minkar contributors
 MK_WERROR = no
 SUBDIR =
 LIB = kmod
@@ -11,8 +12,10 @@ LIBDIR = ${MINKAR_SDKROOT}/usr/local/lib/kernel
 
 all: copyfile
 
+# Copied by content: an unchanged libkmod.a keeps its date, and the kexts
+# that link it are not linked again.
 copyfile: lib${LIB}.a
 	mkdir -p ${LIBDIR}
-	cp -f ${.OBJDIR}/lib${LIB}.a ${LIBDIR}
+	rsync -c ${.OBJDIR}/lib${LIB}.a ${LIBDIR}/
 
 .include <bsd.lib.mk>
