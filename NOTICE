@@ -132,10 +132,9 @@ Apple open source - Apache License 2.0
   headers
 - liblaunch (Libraries/Libsystem/liblaunch), launchd-842's library, per
   file headers; helper.defs and launchd.ops, launchd-842's files without a
-  notice of their own, are under launchd-842's Apache-2.0. launch.h has no
-  notice and its origin is not confirmed: it follows the reference
-  platform's public header, not launchd-842's; it is to be rewritten in a
-  clean room. See Libraries/_PROVENANCE
+  notice of their own, are under launchd-842's Apache-2.0. launch.h is
+  Minkar's own (BSD-2-Clause), written in a clean room. See
+  Libraries/_PROVENANCE
 - mDNSResponder (BSD/usr.sbin/mDNSResponder/LICENSE; some files are
   BSD-3-Clause, per their headers)
 
