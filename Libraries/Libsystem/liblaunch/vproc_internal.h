@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2006-2007 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_APACHE_LICENSE_HEADER_START@
  * 
@@ -68,6 +69,28 @@ _vproc_grab_subset(mach_port_t bp, mach_port_t *reqport, mach_port_t *rcvright, 
 		mach_port_array_t *ports, mach_msg_type_number_t *portCnt);
 
 kern_return_t _vprocmgr_getsocket(name_t);
+
+/*
+ * Minkar: port queues, how job.defs moves a list of ports without an
+ * out-of-line port array (refused by the kernel's Mach hardening).
+ *
+ * _vproc_portq_make() puts the ports, in order and with the given
+ * disposition, into a fresh port, one message with one port descriptor
+ * each, and returns its receive right in *queue (MACH_PORT_NULL when cnt
+ * is 0). The caller moves that right in a message.
+ *
+ * _vproc_portq_take() takes cnt send rights out of a received queue,
+ * without blocking, into ports[]. On failure no right is left in ports[].
+ * It leaves the queue's receive right alone: _vproc_portq_destroy() drops
+ * it, with whatever is still queued. (A MIG server that returns an error
+ * must not drop it: the request is destroyed for it, queue included.)
+ */
+#define VPROC_PORTQ_MAX 1024 /* MACH_PORT_QLIMIT_MAX */
+kern_return_t _vproc_portq_make(const mach_port_t *ports, mach_msg_type_number_t cnt,
+		mach_msg_type_name_t disposition, mach_port_t *queue);
+kern_return_t _vproc_portq_take(mach_port_t queue, mach_msg_type_number_t cnt,
+		mach_port_t *ports);
+void _vproc_portq_destroy(mach_port_t queue);
 
 struct logmsg_s {
 	union {

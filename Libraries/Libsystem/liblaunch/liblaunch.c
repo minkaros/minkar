@@ -190,7 +190,6 @@ static void launch_client_init(void);
 #if 0
 static void launch_msg_getmsgs(launch_data_t m, void *context);
 #endif
-static launch_data_t launch_msg_internal(launch_data_t d);
 static void launch_mach_checkin_service(launch_data_t obj, const char *key, void *context);
 
 void
@@ -872,131 +871,126 @@ launch_data_unpack(uint8_t *data, size_t data_size, int *fds, size_t fd_cnt, siz
 	return r;
 }
 
+/*
+ * Minkar: one launch_msg() as a job.defs ipc_request. The descriptors go
+ * as fileports in a port queue (_vproc_portq_make()), not as an
+ * out-of-line port array, which the kernel's Mach hardening refuses; the
+ * reply's come back the same way. Also used by
+ * launch_socket_service_check_in().
+ */
 launch_data_t
 launch_msg_internal(launch_data_t d)
 {
 	vm_offset_t request = 0;
 	mach_msg_type_number_t requestCnt;
-	mach_port_array_t request_fds;
-	mach_msg_type_number_t request_fdsCnt;
+	mach_port_t request_fdq = MACH_PORT_NULL;
 	vm_offset_t reply = 0;
 	mach_msg_type_number_t replyCnt = 0;
-	mach_port_array_t reply_fds = NULL;
-	mach_msg_type_number_t reply_fdsCnt = 0;
-	launch_data_t ldreply = 0;
-	size_t i;
+	mach_port_t reply_fdq = MACH_PORT_NULL;
+	natural_t reply_nfds = 0;
+	launch_data_t ldreply, result = NULL;
+	mach_port_t fps[128];
+	int out_fds[128];
+	int in_fds[128];
+	size_t nout_fds = 0;
 	size_t nfds = 0;
+	size_t i;
 	kern_return_t kr;
 
 	requestCnt = 1024 * 1024;
 	mig_allocate(&request, requestCnt);
-	if(!request)
-		goto out_bad;
+	if (!request)
+		return (NULL);
 
-	int out_fds[128];
-	size_t nout_fds = 0;
 	size_t sz = launch_data_pack(d, (void *)request, requestCnt, out_fds, &nout_fds);
-	if (!sz) {
-		goto out_bad;
+	if (!sz || nout_fds > 128) {
+		mig_deallocate(request, requestCnt);
+		return (NULL);
 	}
 
-	if (nout_fds) {
-		if (nout_fds > 128) {
-			goto out_bad;
+	for (i = 0; i < nout_fds; i++) {
+		/* Worst case we insert MACH_PORT_NULL: the queue moves the rights,
+		 * so they are not ours after a successful send. */
+		fps[i] = MACH_PORT_NULL;
+		if (fileport_makeport(out_fds[i], &fps[i]) != 0) {
+			fprintf(stderr, "Could not pack request descriptor at index: %zu: %d: %s", i, errno, strerror(errno));
 		}
-
-		request_fdsCnt = nout_fds * sizeof(sizeof(out_fds[0]));
-		mig_allocate((vm_address_t *)&request_fds, request_fdsCnt);
-		if (!request_fds) {
-			goto out_bad;
-		}
-
-		for (i = 0; i < nout_fds; i++) {
-			mach_port_t fp = MACH_PORT_NULL;
-			/* Whatever. Worst case is that we insert MACH_PORT_NULL. Not a big
-			 * deal. Note, these get stuffed into an array whose disposition is
-			 * mach_port_move_send_t, so we don't have to worry about them after
-			 * returning.
-			 */
-			if (fileport_makeport(out_fds[i], &fp) != 0) {
-				fprintf(stderr, "Could not pack response descriptor at index: %zu: %d: %s", i, errno, strerror(errno));
-			}
-			request_fds[i] = fp;
-		}
-	} else {
-		request_fds = NULL;
-		request_fdsCnt = 0;
+	}
+	kr = _vproc_portq_make(fps, (mach_msg_type_number_t)nout_fds, MACH_MSG_TYPE_MOVE_SEND, &request_fdq);
+	if (kr != KERN_SUCCESS) {
+		/* Cannot happen (a fresh port with room for every message); the
+		 * fileports not yet queued stay with us. */
+		mig_deallocate(request, requestCnt);
+		return (NULL);
 	}
 
 	kr = vproc_mig_ipc_request(bootstrap_port,
 		request,
 		requestCnt,
-		request_fds,
-		request_fdsCnt,
+		request_fdq,
+		(natural_t)nout_fds,
 		&reply,
 		&replyCnt,
-		&reply_fds,
-		&reply_fdsCnt,
+		&reply_fdq,
+		&reply_nfds,
 		0);
 
 	/* request went out with "dealloc" (job.defs): the kernel has unmapped
 	 * it, and the reply may now live at the same address. */
+	if (kr == MACH_SEND_INVALID_DEST) {
+		/* Never sent: the queue and the request are still ours. */
+		_vproc_portq_destroy(request_fdq);
+		mig_deallocate(request, requestCnt);
+	}
 	request = 0;
 	if (kr != KERN_SUCCESS)
-		goto out_bad;
+		return (NULL);
 
-	nfds = reply_fdsCnt / sizeof((reply_fds)[0]);
-	if (nfds > 128) {
-		fprintf(stderr, "Too many incoming descriptors: %zu", nfds);
-		goto out_bad;
+	if (reply_nfds > 128) {
+		fprintf(stderr, "Too many incoming descriptors: %u", reply_nfds);
+		_vproc_portq_destroy(reply_fdq);
+		goto out;
+	}
+	kr = _vproc_portq_take(reply_fdq, reply_nfds, fps);
+	_vproc_portq_destroy(reply_fdq);
+	if (kr != KERN_SUCCESS) {
+		fprintf(stderr, "Bad descriptor queue in legacy IPC reply.");
+		goto out;
 	}
 
-	int in_fds[128];
+	nfds = reply_nfds;
 	for (i = 0; i < nfds; i++) {
-		in_fds[i] = _fd(fileport_makefd(reply_fds[i]));
+		in_fds[i] = _fd(fileport_makefd(fps[i]));
 		if (in_fds[i] == -1) {
 			fprintf(stderr, "Bad descriptor passed in legacy IPC request at index: %zu", i);
 		}
+		/* The descriptor holds the file now; the fileport goes. */
+		if (MACH_PORT_VALID(fps[i]))
+			(void)mach_port_deallocate(mach_task_self(), fps[i]);
 	}
-
 
 	size_t dataoff = 0;
 	size_t fdoff = 0;
 	ldreply = launch_data_unpack((void *)reply, replyCnt, in_fds, nfds, &dataoff, &fdoff);
 	if (!ldreply) {
 		fprintf(stderr, "Invalid legacy IPC reply passed.");
-		goto out_bad;
+		for (i = 0; i < nfds; i++) {
+			if (in_fds[i] != -1)
+				(void)close(in_fds[i]);
+		}
+		goto out;
 	}
 
 	/* The unpacked reply points into the reply buffer: copy it out, then
-	 * give the buffer and the descriptor ports' array back. */
-	launch_data_t result = launch_data_copy(ldreply);
-	mig_deallocate(reply, replyCnt);
-	if (reply_fds) {
-		mig_deallocate((vm_address_t)reply_fds, reply_fdsCnt);
-	}
+	 * give the buffer back. */
+	result = launch_data_copy(ldreply);
 
-	return (result);
-
-out_bad:
-	for (i = 0; i < nfds; i++) {
-		(void)close(in_fds[i]);
-	}
-
-//	for (i = 0; i < nout_fds; i++) {
-//		(void)launchd_mport_deallocate((*reply_fds)[i]);
-//	}
-
-	if (request) {
-		mig_deallocate(request, requestCnt);
-	}
-
-	/* ldreply, if any, lives in the reply buffer. */
+out:
 	if (reply) {
 		mig_deallocate(reply, replyCnt);
 	}
 
-	return (NULL);
+	return (result);
 }
 
 int

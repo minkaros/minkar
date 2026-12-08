@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1999-2006 Apple Computer, Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_APACHE_LICENSE_HEADER_START@
  * 
@@ -23,11 +24,10 @@
  * Copyright, 1990.  All rights reserved.
  */
 
-/* These really should be a part of the standard types... */
-type mach_port_move_send_array_t = array[] of mach_port_move_send_t
-	ctype: mach_port_array_t;
-type mach_port_make_send_array_t = array[] of mach_port_make_send_t
-	ctype: mach_port_array_t;
+/*
+ * Minkar: no port array types. Lists of ports travel as port queues
+ * (see job.defs), never as out-of-line port arrays.
+ */
 
 type pid_t = integer_t;
 type pid_array_t = ^array [] of pid_t;

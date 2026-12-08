@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2007-2012 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_APACHE_LICENSE_HEADER_START@
  * 
@@ -78,6 +79,9 @@ _launch_globals(void) {
 	return _launch_globals_impl();
 #endif
 }
+
+/* Minkar: one launch_msg() round trip to launchd, inside liblaunch only. */
+__attribute__((visibility("hidden"))) launch_data_t launch_msg_internal(launch_data_t d);
 
 #pragma GCC visibility push(default)
 

@@ -37,6 +37,14 @@ import "vproc_internal.h";
 userprefix vproc_mig_;
 serverprefix job_mig_;
 
+/*
+ * Minkar: no routine sends an out-of-line array of ports. The kernel's Mach
+ * hardening refuses them to ordinary ports, so a list of ports travels as
+ * a port queue (the receive right of a fresh port holding one message per
+ * port, each with a single port descriptor, in order) plus its count:
+ * _vproc_portq_make() and _vproc_portq_take() in liblaunch's libvproc.c.
+ */
+
 routine
 create_server(
 				j			: job_t;
@@ -127,7 +135,8 @@ take_subset(
 out				reqport		: mach_port_move_send_t;
 out				recvport	: mach_port_move_receive_t;
 out				jobs		: pointer_t, dealloc;
-out				ports		: mach_port_move_send_array_t, dealloc
+out				portq		: mach_port_move_receive_t;
+out				portcnt		: natural_t
 );
 
 routine
@@ -211,7 +220,7 @@ skip; /* Formerly embedded_wait. */
 routine
 lookup_children(
 				j			: job_t;
-out 			childports	: mach_port_move_send_array_t, dealloc;
+out				childportq	: mach_port_move_receive_t;
 out				childnames	: name_array_t, dealloc;
 out				childprops	: bootstrap_property_array_t, dealloc
 );
@@ -281,16 +290,19 @@ routine
 ipc_request(
 				j		: job_t;
 				request		: pointer_t, dealloc;
-				request_fds	: mach_port_move_send_array_t;
+				request_fdq	: mach_port_move_receive_t;
+				request_nfds	: natural_t;
 out				reply		: pointer_t, dealloc;
-out				reply_fds	: mach_port_move_send_array_t, dealloc;
+out				reply_fdq	: mach_port_move_receive_t;
+out				reply_nfds	: natural_t;
 				asport		: mach_port_t
 );
 
 routine
 get_listener_port_rights(
 				j			: job_t;
-out				sports		: mach_port_make_send_array_t, dealloc
+out				sportq		: mach_port_move_receive_t;
+out				sportcnt	: natural_t
 );
 
 routine

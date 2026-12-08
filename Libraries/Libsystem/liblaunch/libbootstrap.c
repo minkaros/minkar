@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 1999-2005 Apple Computer, Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_APACHE_LICENSE_HEADER_START@
  * 
@@ -189,11 +190,48 @@ bootstrap_look_up_per_user(mach_port_t bp, const name_t service_name, uid_t targ
 	return kr;
 }
 
+/*
+ * Minkar: the children's ports come in a port queue (job.defs), one per
+ * name; the caller still gets an array, as before.
+ */
 kern_return_t
 bootstrap_lookup_children(mach_port_t bp, mach_port_array_t *children, name_array_t *names, bootstrap_property_array_t *properties, mach_msg_type_number_t *n_children)
 {
-	mach_msg_type_number_t junk = 0;
-	return vproc_mig_lookup_children(bp, children, &junk, names, n_children, properties, &junk);
+	mach_msg_type_number_t nprops = 0;
+	mach_port_t portq = MACH_PORT_NULL;
+	mach_port_array_t ports = NULL;
+	kern_return_t kr;
+
+	*children = NULL;
+	*n_children = 0;
+
+	kr = vproc_mig_lookup_children(bp, &portq, names, n_children, properties, &nprops);
+	if (kr != KERN_SUCCESS) {
+		return kr;
+	}
+
+	if (*n_children > VPROC_PORTQ_MAX || nprops != *n_children) {
+		kr = KERN_INVALID_VALUE;
+	} else if (*n_children > 0) {
+		mig_allocate((vm_address_t *)&ports, *n_children * sizeof(ports[0]));
+		kr = ports ? _vproc_portq_take(portq, *n_children, ports) : KERN_RESOURCE_SHORTAGE;
+	}
+	_vproc_portq_destroy(portq);
+
+	if (kr != KERN_SUCCESS) {
+		if (ports) {
+			mig_deallocate((vm_address_t)ports, *n_children * sizeof(ports[0]));
+		}
+		mig_deallocate((vm_address_t)*names, *n_children * sizeof((*names)[0]));
+		mig_deallocate((vm_address_t)*properties, nprops * sizeof((*properties)[0]));
+		*names = NULL;
+		*properties = NULL;
+		*n_children = 0;
+		return kr;
+	}
+
+	*children = ports;
+	return KERN_SUCCESS;
 }
 
 kern_return_t
