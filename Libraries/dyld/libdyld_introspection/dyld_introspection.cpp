@@ -1,6 +1,7 @@
 /* -*- mode: C++; c-basic-offset: 4; tab-width: 4 -*-
  *
  * Copyright (c) 2016 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -90,8 +91,16 @@ const IntrospectionVtable* dyldFrameworkIntrospectionVtable() {
             return;
         }
         // We want to use the atlas, so try to open up Dyld.framework
+        // Minkar: Dyld.framework is optional. Without it (or without its
+        // vtable) libdyld's own implementation below is used.
         void* handle = dlopen("/System/Library/PrivateFrameworks/Dyld.framework/Dyld", RTLD_LOCAL);
+        if (handle == nullptr) {
+            return;
+        }
         vtable = (IntrospectionVtable*)dlsym(handle, "_dyld_legacy_introspection_vtable");
+        if (vtable == nullptr) {
+            return;
+        }
         if (vtable->version >= 3) {
             *(vtable->allImageInfos) = (mach_vm_address_t)gAPIs->_dyld_all_image_infos_TEMP();
         }
