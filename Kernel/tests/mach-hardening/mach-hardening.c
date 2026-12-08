@@ -27,7 +27,7 @@
  *                                 and SCDynamicStore, each a request and its
  *                                 answer
  *   mach-hardening launch-msg     launch_msg's request and answer, on its own:
- *                                 until stage 3 step 9e its protocol sends
+ *                                 before stage 3 step 9e its protocol sent
  *                                 out-of-line port arrays, which the
  *                                 hardening refuses
  *

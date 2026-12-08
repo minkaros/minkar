@@ -1918,7 +1918,7 @@ SYSCTL_PROC(_vm, OID_AUTO, shared_region_control,
 
 #if XNU_TARGET_OS_OSX && defined(__MINKAR__)
 /*
- * SHORTCUT(KX1 2.6), what remains of it after stage 3 step 9d: the
+ * SHORTCUT(KX1 2.6), what remains of it after stage 3 step 9e: the
  * platform binaries that still break Darwin 25's Mach hardening rules
  * and are opted out of them, by the signing identifier in their code
  * signature. Every other task, platform or not, third party apps
@@ -1933,19 +1933,10 @@ SYSCTL_PROC(_vm, OID_AUTO, shared_region_control,
  */
 static const char *const minkar_mach_hardening_exclusions[] = {
 	/*
-	 * Out-of-line port arrays in the job.defs replies (537) and the
-	 * forwarding of its clients' send-once reply rights
-	 * (look_up2_forward, parent_forward); leaves in step 9f, after 9e.
+	 * The forwarding of its clients' send-once reply rights
+	 * (look_up2_forward, parent_forward); leaves in step 9f.
 	 */
 	"org.minkar.launchd",
-	/* launch_msg: out-of-line port arrays in job.defs (437); leaves in step 9e. */
-	"org.minkar.launchctl",
-	/* launch_msg check-in: out-of-line port arrays in job.defs; leaves in step 9e. */
-	"org.minkar.kextstart",
-	/* launch_msg check-in: out-of-line port arrays in job.defs; leaves in step 9e. */
-	"org.minkar.syslogd",
-	/* launch_msg check-in: out-of-line port arrays in job.defs; leaves in step 9e. */
-	"org.minkar.cupsd",
 };
 
 static bool
