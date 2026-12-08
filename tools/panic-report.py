@@ -35,7 +35,13 @@ kernel (and, for frames in a kext, from that kext's binary).
   tools/panic-report.py --kernel kernel.unstripped [--kexts DIR] console.log
 
 The kernel's UUID must match the one in the panic, or the names would be
-wrong; the slide comes from "Kernel slide:" or from the __HIB text base.
+wrong. The slide comes from "Kernel text base:" or the __HIB text base
+(each against the kernel's own segment), else from "Kernel slide:". Both
+the Darwin 19 and the Darwin 25 panic formats are read: Darwin 25 does not
+quote the message, names the process on "Panicked task ...: pid N: NAME"
+and "Process name corresponding to current thread (0x...): NAME", and its
+"Kernel slide:" is taken against the kernelcache, not the kernel, so it is
+used only when no text base is printed.
 With llvm-symbolizer on PATH and a dSYM next to the kernel, frames also
 get their file and line. Exit status: 0 a panic was found and
 symbolicated, 1 no panic in the log, 2 a usage or input error.
@@ -167,7 +173,8 @@ def parse_panic(text):
         return None
     m = PANIC_RE.search(lines[start])
     panic = {'caller': int(m.group(1), 16), 'message': m.group(2).strip(), 'frames': [],
-             'kexts': [], 'uuid': None, 'slide': None, 'hib': None, 'process': None}
+             'kexts': [], 'uuid': None, 'slide': None, 'text': None, 'hib': None,
+             'process': None}
     for line in lines[start + 1:]:
         if line.startswith('panic(cpu'):
             break
@@ -182,10 +189,15 @@ def parse_panic(text):
             continue
         for key, pat in (('uuid', r'Kernel UUID: ([0-9A-F-]+)'),
                          ('slide', r'Kernel slide:\s+(0x[0-9a-f]+)'),
-                         ('hib', r'__HIB\s+text base: (0x[0-9a-f]+)'),
-                         ('process', r'BSD process name corresponding to current thread: (\S+)')):
+                         ('text', r'Kernel text base:\s+(0x[0-9a-f]+)'),
+                         ('hib', r'__HIB\s+text base:\s+(0x[0-9a-f]+)'),
+                         # Darwin 19, then Darwin 25's two forms.
+                         ('process', r'^BSD process name corresponding to current thread: (\S+)'),
+                         ('process', r'^Process name corresponding to current thread'
+                                     r' \(0x[0-9a-f]+\): (\S+)'),
+                         ('process', r'^Panicked task 0x[0-9a-f]+: .*: pid \d+: (\S+)')):
             mm = re.search(pat, line)
-            if mm:
+            if mm and panic.get(key) is None:
                 panic[key] = mm.group(1)
     return panic
 
@@ -216,10 +228,12 @@ def report(panic, kernel, kexts_dir):
     if panic['uuid'] and kernel.uuid and panic['uuid'] != kernel.uuid:
         out.append('WARNING: the panic is from kernel %s, but %s is %s: names may be wrong'
                    % (panic['uuid'], kernel.path, kernel.uuid))
-    if panic['slide'] is not None:
-        slide = int(panic['slide'], 16)
+    if panic['text'] is not None and '__TEXT' in kernel.segments:
+        slide = int(panic['text'], 16) - kernel.segments['__TEXT'][0]
     elif panic['hib'] is not None and '__HIB' in kernel.segments:
         slide = int(panic['hib'], 16) - kernel.segments['__HIB'][0]
+    elif panic['slide'] is not None:
+        slide = int(panic['slide'], 16)
     else:
         slide = 0
     out.append('Kernel %s, slide 0x%x' % (kernel.uuid or '(no UUID)', slide))
