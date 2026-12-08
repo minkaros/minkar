@@ -30,6 +30,8 @@
 
 #include <mach/mach.h>
 #include <mach/mach_port.h>
+#include <sys/codesign.h>
+#include <string.h>
 #include <sys/types.h>
 #include <sys/syslog.h>
 #include <sys/stat.h>
@@ -234,6 +236,35 @@ bootstrap_lookup_children(mach_port_t bp, mach_port_array_t *children, name_arra
 	return KERN_SUCCESS;
 }
 
+/*
+ * Minkar: whether the reply to a lookup came from launchd itself (the
+ * platform binary, as its code signature says). A per-user launchd
+ * forwards every privileged lookup to its parent and passes on only
+ * replies from root, but the reply then carries its own credentials.
+ */
+static bool
+_bootstrap_server_is_launchd(audit_token_t *tok)
+{
+	static const char launchd_id[] = "org.minkar.launchd";
+	uint32_t flags = 0;
+	struct {
+		uint32_t magic;
+		uint32_t length;
+		char id[sizeof(launchd_id)];
+	} blob;
+	pid_t pid = (pid_t)tok->val[5];
+
+	if (csops_audittoken(pid, CS_OPS_STATUS, &flags, sizeof(flags), tok) != 0 ||
+	    (flags & (CS_VALID | CS_PLATFORM_BINARY)) != (CS_VALID | CS_PLATFORM_BINARY)) {
+		return false;
+	}
+	memset(&blob, 0, sizeof(blob));
+	if (csops_audittoken(pid, CS_OPS_IDENTITY, &blob, sizeof(blob), tok) != 0) {
+		return false;
+	}
+	return strcmp(blob.id, launchd_id) == 0;
+}
+
 kern_return_t
 bootstrap_look_up(mach_port_t bp, const name_t service_name, mach_port_t *sp)
 {
@@ -283,7 +314,7 @@ out:
 
 		server_euid = au_tok.val[1];
 
-		if (server_euid) {
+		if (server_euid && !_bootstrap_server_is_launchd(&au_tok)) {
 			mach_port_deallocate(mach_task_self(), *sp);
 			*sp = MACH_PORT_NULL;
 			kr = BOOTSTRAP_NOT_PRIVILEGED;
