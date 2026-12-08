@@ -4165,12 +4165,11 @@ fwexec(const char *const *argv, int *wstatus)
 	int wstatus2;
 	pid_t p;
 
-	/* We'd use posix_spawnp(), but we want to workaround: 6288899 */
-	if ((p = vfork()) == -1) {
+	/* Minkar: posix_spawnp(), not vfork(), which Darwin 25 keeps only
+	 * as a compatibility system call (CONFIG_VFORK). */
+	errno = posix_spawnp(&p, argv[0], NULL, NULL, (char *const *)argv, environ);
+	if (errno != 0) {
 		return -1;
-	} else if (p == 0) {
-		execvp(argv[0], (char *const *)argv);
-		_exit(EXIT_FAILURE);
 	}
 
 	if (waitpid(p, wstatus ? wstatus : &wstatus2, 0) == -1) {
