@@ -33,8 +33,8 @@
  * (each zone's introspection, read from the process); then, from the
  * roots (its writable memory outside malloc: globals and stacks, and its
  * threads' registers), every word that points into a block marks it,
- * and the blocks it reaches in turn. What is left unmarked leaked: no
- * pointer to it is left.
+ * and the blocks it reaches in turn (a word with flags in its top byte
+ * counts too). What is left unmarked leaked: no pointer to it is left.
  *
  * libmalloc is not at the same address in every process here (no shared
  * cache): the process's image list gives its libmalloc's address, and
@@ -314,11 +314,21 @@ skipped(mach_vm_address_t a)
 static struct block **work;
 static size_t nwork, awork;
 
+/*
+ * A user address on x86-64 is below 2^47, so a word's top byte is free
+ * for flags: objc keeps a class's rw data pointer in its bits with bit
+ * 63 set (FAST_IS_RW_POINTER, objc4-951). A word that points nowhere as
+ * it is counts as a pointer without its top byte.
+ */
+#define TOP_BYTE_MASK	0x00ffffffffffffffULL
+
 static void
 reach(mach_vm_address_t v)
 {
 	struct block *b = find_block(v);
 
+	if (b == NULL && (v & ~TOP_BYTE_MASK) != 0)
+		b = find_block(v & TOP_BYTE_MASK);
 	if (b == NULL || b->reached)
 		return;
 	b->reached = true;
