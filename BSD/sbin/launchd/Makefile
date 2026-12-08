@@ -53,9 +53,14 @@ internal.h internalServer.h internalUser.c internalServer.c: ${.CURDIR}/internal
 notify.h notifyServer.h notifyServer.c: ${.CURDIR}/notify.defs
 	${MIG} ${MIG_FLAGS} -header notify.h -sheader notifyServer.h \
 	    -user /dev/null -server notifyServer.c ${.CURDIR}/notify.defs
-mach_excServer.h mach_excServer.c: ${.CURDIR}/mach_exc.defs
-	${MIG} ${MIG_FLAGS} -header /dev/null -sheader mach_excServer.h \
-	    -user /dev/null -server mach_excServer.c ${.CURDIR}/mach_exc.defs
+# The SDK's (Darwin 25) exception interface, with the identity protected
+# routine with state: launchd registers its exception ports with
+# EXCEPTION_STATE_IDENTITY_PROTECTED, as Darwin 25 asks of hardened tasks.
+MACH_EXC_DEFS =	${MINKAR_SDKROOT}/usr/include/mach/mach_exc.defs
+mach_excServer.h mach_excServer.c: ${MACH_EXC_DEFS}
+	${MIG} ${MIG_FLAGS} -DMACH_EXC_SERVER_TASKIDTOKEN_STATE=1 \
+	    -header /dev/null -sheader mach_excServer.h \
+	    -user /dev/null -server mach_excServer.c ${MACH_EXC_DEFS}
 helper.h helperServer.h: ${.CURDIR}/helper.defs
 	${MIG} ${MIG_FLAGS} -header helper.h -sheader helperServer.h \
 	    -user /dev/null -server /dev/null ${.CURDIR}/helper.defs

@@ -6525,6 +6525,10 @@ job_setup_exception_port(job_t j, task_t target_task)
 		return;
 	}
 
+	/* Minkar: the handlers get a task identity token, not the task and
+	 * thread ports (EXCEPTION_STATE_IDENTITY_PROTECTED): Darwin 25 asks it
+	 * of hardened tasks and of the host's exception ports.
+	 */
 #if defined (__ppc__) || defined(__ppc64__)
 	f = PPC_THREAD_STATE64;
 #elif defined(__i386__) || defined(__x86_64__)
@@ -6536,7 +6540,7 @@ job_setup_exception_port(job_t j, task_t target_task)
 #endif
 
 	if (likely(target_task)) {
-		kern_return_t kr = task_set_exception_ports(target_task, EXC_MASK_CRASH | EXC_MASK_GUARD | EXC_MASK_RESOURCE, exc_port, EXCEPTION_STATE_IDENTITY | MACH_EXCEPTION_CODES, f);
+		kern_return_t kr = task_set_exception_ports(target_task, EXC_MASK_CRASH | EXC_MASK_GUARD | EXC_MASK_RESOURCE, exc_port, EXCEPTION_STATE_IDENTITY_PROTECTED | MACH_EXCEPTION_CODES, f);
 		if (kr) {
 			if (kr != MACH_SEND_INVALID_DEST) {
 				(void)job_assumes_zero(j, kr);
@@ -6546,7 +6550,7 @@ job_setup_exception_port(job_t j, task_t target_task)
 		}
 	} else if (pid1_magic && the_exception_server) {
 		mach_port_t mhp = mach_host_self();
-		(void)job_assumes_zero(j, host_set_exception_ports(mhp, EXC_MASK_CRASH | EXC_MASK_GUARD | EXC_MASK_RESOURCE, the_exception_server, EXCEPTION_STATE_IDENTITY | MACH_EXCEPTION_CODES, f));
+		(void)job_assumes_zero(j, host_set_exception_ports(mhp, EXC_MASK_CRASH | EXC_MASK_GUARD | EXC_MASK_RESOURCE, the_exception_server, EXCEPTION_STATE_IDENTITY_PROTECTED | MACH_EXCEPTION_CODES, f));
 		(void)job_assumes_zero(j, launchd_mport_deallocate(mhp));
 	}
 }

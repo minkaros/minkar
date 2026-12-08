@@ -1300,6 +1300,37 @@ catch_mach_exception_raise_state_identity(mach_port_t exception_port __attribute
 	return KERN_SUCCESS;
 }
 
+/*
+ * Minkar: what launchd's exception ports get since they are registered
+ * with EXCEPTION_STATE_IDENTITY_PROTECTED: a thread ID and a task identity
+ * token instead of the thread and task ports.
+ */
+kern_return_t
+catch_mach_exception_raise_state_identity_protected(mach_port_t exception_port __attribute__((unused)),
+		uint64_t thread_id, mach_port_t task_id_token,
+		exception_type_t exception, mach_exception_data_t code, mach_msg_type_number_t codeCnt,
+		int *flavor, thread_state_t old_state, mach_msg_type_number_t old_stateCnt,
+		thread_state_t new_state, mach_msg_type_number_t *new_stateCnt)
+{
+	mach_port_t name = MACH_PORT_NULL;
+	pid_t p4t = -1;
+
+	if (task_identity_token_get_task_port(task_id_token, TASK_FLAVOR_NAME, &name) == KERN_SUCCESS) {
+		(void)pid_for_task(name, &p4t);
+		(void)os_assumes_zero(launchd_mport_deallocate(name));
+	}
+
+	launchd_syslog(LOG_NOTICE, "%s(): PID: %d thread: 0x%llx type: 0x%x code: %p codeCnt: 0x%x flavor: %p old_state: %p old_stateCnt: 0x%x new_state: %p new_stateCnt: %p",
+			__func__, p4t, thread_id, exception, code, codeCnt, flavor, old_state, old_stateCnt, new_state, new_stateCnt);
+
+	memcpy(new_state, old_state, old_stateCnt * sizeof(old_state[0]));
+	*new_stateCnt = old_stateCnt;
+
+	(void)os_assumes_zero(launchd_mport_deallocate(task_id_token));
+
+	return KERN_SUCCESS;
+}
+
 // FIXME: should this be thread safe? With dispatch_once?
 uint64_t
 runtime_get_uniqueid(void)
