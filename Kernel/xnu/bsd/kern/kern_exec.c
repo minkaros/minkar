@@ -1916,6 +1916,76 @@ SYSCTL_PROC(_vm, OID_AUTO, shared_region_control,
     0, 0, rsr_version_sysctl, "I", "");
 #endif /* XNU_TARGET_OS_OSX */
 
+#if XNU_TARGET_OS_OSX && defined(__MINKAR__)
+/*
+ * SHORTCUT(KX1 2.6), what remains of it after stage 3 step 9d: the
+ * platform binaries that still break Darwin 25's Mach hardening rules
+ * and are opted out of them, by the signing identifier in their code
+ * signature. Every other task, platform or not, third party apps
+ * included, gets the hardening. The list comes from the census of step
+ * 9c; each entry leaves in the substep that fixes its binary, together
+ * with a test that runs it hardened, and step 9j removes the empty list
+ * and this function.
+ *
+ * Only a platform binary can match: its CodeDirectory hash is in the
+ * trust cache, and the identifier is read from that same CodeDirectory,
+ * so it cannot be chosen by the binary's author. Matching is exact.
+ */
+static const char *const minkar_mach_hardening_exclusions[] = {
+	/*
+	 * Out-of-line port arrays in the job.defs replies (537) and the
+	 * forwarding of its clients' send-once reply rights
+	 * (look_up2_forward, parent_forward); leaves in step 9f, after 9e.
+	 */
+	"org.minkar.launchd",
+	/* launch_msg: out-of-line port arrays in job.defs (437); leaves in step 9e. */
+	"org.minkar.launchctl",
+	/* launch_msg check-in: out-of-line port arrays in job.defs; leaves in step 9e. */
+	"org.minkar.kextstart",
+	/* launch_msg check-in: out-of-line port arrays in job.defs; leaves in step 9e. */
+	"org.minkar.syslogd",
+	/* launch_msg check-in: out-of-line port arrays in job.defs; leaves in step 9e. */
+	"org.minkar.cupsd",
+};
+
+static bool
+minkar_mach_hardening_excluded(struct image_params *imgp, load_result_t *load_result)
+{
+	struct cs_blob *blob;
+	const CS_CodeDirectory *cd;
+	const char *identity;
+
+	if (!load_result->platform_binary) {
+		return false;
+	}
+	blob = csvnode_get_blob(imgp->ip_vp, imgp->ip_arch_offset);
+	if (blob == NULL || !blob->csb_platform_binary) {
+		return false;
+	}
+	/*
+	 * The CodeDirectory whose hash the trust cache matched (csb_cd), not
+	 * the first one in the superblob, which csblob_get_identity() reads.
+	 * cs_validate_codedirectory() checked that the identifier lies
+	 * inside it and ends with a NUL.
+	 */
+	cd = blob->csb_cd;
+	if (cd == NULL || cd->identOffset == 0) {
+		return false;
+	}
+	identity = (const char *)cd + ntohl(cd->identOffset);
+	for (size_t i = 0; i < ARRAY_COUNT(minkar_mach_hardening_exclusions); i++) {
+		if (strcmp(minkar_mach_hardening_exclusions[i], identity) == 0) {
+			if (cs_debug) {
+				printf("Disabling mach hardening on task, listed platform binary %s: pid = %d\n",
+				    identity, proc_getpid(vfs_context_proc(imgp->ip_vfs_context)));
+			}
+			return true;
+		}
+	}
+	return false;
+}
+#endif /* XNU_TARGET_OS_OSX && __MINKAR__ */
+
 /*
  * exec_mach_imgact
  *
@@ -2481,13 +2551,15 @@ grade:
 #if XNU_TARGET_OS_OSX
 #if defined(__MINKAR__)
 	/*
-	 * SHORTCUT(KX1 2.6): Minkar's userland is still Darwin 19's, which
-	 * knows neither reply port semantics nor Darwin 25's other Mach
-	 * hardening rules; every task is opted out, as this kernel does for
-	 * tasks loading third party plugins, until the userland moves to
-	 * Darwin 25; taken in KX1 2.6.
+	 * SHORTCUT(KX1 2.6): taken in KX1 2.6 for every task, since Darwin
+	 * 19's userland knew no Darwin 25 Mach hardening; since stage 3 step
+	 * 9d only the platform binaries in minkar_mach_hardening_exclusions
+	 * (above exec_mach_imgact) are opted out, as this kernel does for
+	 * tasks loading third party plugins. Step 9j removes it.
 	 */
-	task_disable_mach_hardening(task);
+	if (minkar_mach_hardening_excluded(imgp, &load_result)) {
+		task_disable_mach_hardening(task);
+	}
 #endif /* __MINKAR__ */
 	/* Disable mach hardening for all 1P tasks which load 3P plugins */
 	if (imgp->ip_flags & IMGPF_3P_PLUGINS) {
