@@ -607,19 +607,6 @@ extern bool ipc_should_mark_immovable_send(
  *  - true          The port is allowed to be stashed
  *  - false         The port is immovable send and should not be stashed
  */
-#if XNU_TARGET_OS_OSX && defined(__MINKAR__)
-/*
- * SHORTCUT(KX1 2.6), with the list of kern_exec.c
- * (minkar_mach_hardening_exclusions): a task opted out of the Mach
- * hardening may move the send-once rights of strict reply ports
- * (IOT_REPLY_PORT) it was given, as Darwin 19's launchd does when it
- * forwards a client's request with the client's reply port
- * (look_up2_forward, parent_forward). Step 9f removes it, with launchd
- * from the list.
- */
-extern bool minkar_task_moves_reply_rights(task_t task);
-#endif /* XNU_TARGET_OS_OSX && __MINKAR__ */
-
 extern bool ipc_can_stash_naked_send(
 	ipc_port_t port);
 
