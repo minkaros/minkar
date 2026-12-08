@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2023 Apple Computer, Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -1065,9 +1066,29 @@ ipc_should_mark_immovable_send(
 		return false;
 	}
 
+#if XNU_TARGET_OS_OSX && defined(__MINKAR__)
+	/* SHORTCUT(KX1 2.6): see minkar_task_moves_reply_rights() */
+	if (label.io_type == IOT_REPLY_PORT && minkar_task_moves_reply_rights(curr_task)) {
+		return false;
+	}
+#endif /* XNU_TARGET_OS_OSX && __MINKAR__ */
+
 	/* special cases are handled, now we refer to the default policy */
 	return !ipc_policy(label)->pol_movable_send;
 }
+
+#if XNU_TARGET_OS_OSX && defined(__MINKAR__)
+/*
+ * SHORTCUT(KX1 2.6): only the tasks kern_exec.c opts out of the Mach
+ * hardening (its list of platform binaries; step 9f removes this).
+ */
+bool
+minkar_task_moves_reply_rights(task_t task)
+{
+	return task != TASK_NULL && task != kernel_task &&
+	       task_opted_out_mach_hardening(task);
+}
+#endif /* XNU_TARGET_OS_OSX && __MINKAR__ */
 
 /* requires: nothing locked, port is valid */
 static bool

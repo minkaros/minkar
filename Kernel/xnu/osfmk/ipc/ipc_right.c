@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2007 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -2494,7 +2495,13 @@ ipc_right_copyin(
 			goto invalid_right;
 		}
 
-		if (ip_is_reply_port(port) && copyin_reason != IPC_COPYIN_KMSG_DESTINATION) {
+		if (ip_is_reply_port(port) && copyin_reason != IPC_COPYIN_KMSG_DESTINATION
+#if XNU_TARGET_OS_OSX && defined(__MINKAR__)
+		    /* SHORTCUT(KX1 2.6): see minkar_task_moves_reply_rights() */
+		    && !(space == current_space() &&
+		    minkar_task_moves_reply_rights(current_task()))
+#endif /* XNU_TARGET_OS_OSX && __MINKAR__ */
+		    ) {
 			ip_mq_unlock(port);
 			mach_port_guard_exception(name,
 			    MPG_PAYLOAD(MPG_FLAGS_INVALID_RIGHT_COPYIN, copyin_reason, msgt_name),
