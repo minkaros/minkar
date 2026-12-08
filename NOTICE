@@ -100,6 +100,11 @@ Apple open source - Apache License 2.0
 - libsystem_platform (Libraries/Libsystem/libsystem_platform/LICENSE)
 - launchd and launchctl (BSD/sbin/launchd, BSD/bin/launchctl), per file
   headers
+- liblaunch (Libraries/Libsystem/liblaunch), launchd-842's library, per
+  file headers; helper.defs and launchd.ops, launchd-842's files without a
+  notice of their own, are under launchd-842's Apache-2.0. launch.h is
+  Minkar's own (BSD-2-Clause), written in a clean room. See
+  Libraries/_PROVENANCE
 - mDNSResponder (BSD/usr.sbin/mDNSResponder/LICENSE; some files are
   BSD-3-Clause, per their headers)
 
