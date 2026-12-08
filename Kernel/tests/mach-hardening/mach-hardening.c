@@ -22,10 +22,14 @@
  *                                 fatal under platform restrictions
  *   mach-hardening spawn CASE     runs "mach-hardening CASE" in a child and
  *                                 reports how it ended and its exit reason
- *   mach-hardening roundtrip      launch_msg, bootstrap_look_up, an XPC pipe,
+ *   mach-hardening roundtrip      bootstrap_look_up, an XPC pipe,
  *                                 CFMessagePort, IOServiceGetMatchingServices
  *                                 and SCDynamicStore, each a request and its
  *                                 answer
+ *   mach-hardening launch-msg     launch_msg's request and answer, on its own:
+ *                                 until stage 3 step 9e its protocol sends
+ *                                 out-of-line port arrays, which the
+ *                                 hardening refuses
  *
  * Every line printed is "key: value" or "key=value", for the test to match.
  */
@@ -452,9 +456,15 @@ rt_scdynamicstore(void)
 }
 
 static int
-roundtrip(void)
+launch_msg_roundtrip(void)
 {
 	rt_launch_msg();
+	return failures != 0;
+}
+
+static int
+roundtrip(void)
+{
 	rt_bootstrap();
 	rt_xpc_pipe();
 	rt_cfmessageport();
@@ -486,9 +496,11 @@ main(int argc, char *argv[])
 		return abort_reason();
 	if (argc == 2 && strcmp(argv[1], "roundtrip") == 0)
 		return roundtrip();
+	if (argc == 2 && strcmp(argv[1], "launch-msg") == 0)
+		return launch_msg_roundtrip();
 	if (argc == 3 && strcmp(argv[1], "spawn") == 0)
 		return spawn(argv[0], argv[2]);
 	fprintf(stderr, "usage: mach-hardening status | kobject-reply | invalid-name | "
-	    "abort-reason | roundtrip | spawn CASE\n");
+	    "abort-reason | roundtrip | launch-msg | spawn CASE\n");
 	return 2;
 }
