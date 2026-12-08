@@ -1,7 +1,7 @@
 .\" SPDX-License-Identifier: BSD-2-Clause
 .\" Copyright (c) 2026 The Minkar contributors
 .\" Part of Minkar.
-.Dd October 30, 2026
+.Dd December 8, 2026
 .Dt LEAKS 1
 .Os Minkar
 .Sh NAME
@@ -26,7 +26,8 @@ The process goes on when
 is done.
 .Pp
 The search is conservative: any word that holds an address inside a
-block counts as a pointer to it, so a leak can go unseen, but a block
+block counts as a pointer to it, with or without flags in its top byte
+(as the Objective-C runtime keeps in a class), so a leak can go unseen, but a block
 shown leaked has no pointer to it.
 .Pp
 A process is named by its pid or by part of its name.
