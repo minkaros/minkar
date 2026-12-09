@@ -20,6 +20,11 @@
  * input sanitizer register theirs with ktriage_register_subsystem_strings().
  * A message reads "<prefix><message>", with the record's argument, when not
  * zero, in hexadecimal before the newline.
+ *
+ * The subsystem and event codes and the messages are Minkar's own: only the
+ * kernel and the tree's lldb macros read them, and <sys/kdebug_triage.h> is
+ * installed only as a private header. If anything outside comes to read
+ * them, they become interface and need a source.
  */
 
 #include <sys/param.h>
@@ -37,9 +42,9 @@ static const char *triage_vm_strings[KDBG_TRIAGE_VM_MAX] = {
 	[KDBG_TRIAGE_VM_ADDRESS_NOT_FOUND] =
 	    "the address is not mapped\n",
 	[KDBG_TRIAGE_VM_ALLOCATE_KERNEL_BADFLAGS_ERROR] =
-	    "kernel allocation with invalid flags\n",
+	    "allocation with flags user space may not pass\n",
 	[KDBG_TRIAGE_VM_ALLOCATE_KERNEL_BADMAP_ERROR] =
-	    "kernel allocation in an invalid map\n",
+	    "kernel allocation without a map\n",
 	[KDBG_TRIAGE_VM_ALLOCATE_KERNEL_BADSIZE_ERROR] =
 	    "kernel allocation of an invalid size\n",
 	[KDBG_TRIAGE_VM_ALLOCATE_KERNEL_VMMAPENTER_ERROR] =
@@ -95,9 +100,9 @@ static const char *triage_vm_strings[KDBG_TRIAGE_VM_MAX] = {
 	[KDBG_TRIAGE_VM_GUARDPAGE_FAULT] =
 	    "fault on a guard page\n",
 	[KDBG_TRIAGE_VM_MAP_ENTER_MEM_ENTRY_PARTIAL] =
-	    "partial mapping of a memory entry\n",
+	    "mapping a memory entry needed an extra size adjustment\n",
 	[KDBG_TRIAGE_VM_NO_DATA] =
-	    "the pager returned no data\n",
+	    "the pager's data request failed\n",
 	[KDBG_TRIAGE_VM_NONZERO_PREEMPTION_LEVEL] =
 	    "fault with preemption disabled\n",
 	[KDBG_TRIAGE_VM_OBJECT_NO_PAGER] =
@@ -113,7 +118,7 @@ static const char *triage_vm_strings[KDBG_TRIAGE_VM_MAX] = {
 	[KDBG_TRIAGE_VM_OBJECT_NO_PAGER_UNMOUNT] =
 	    "the object's file system was unmounted\n",
 	[KDBG_TRIAGE_VM_OBJECT_NOT_ALIVE] =
-	    "the object is being terminated\n",
+	    "the object is no longer alive\n",
 	[KDBG_TRIAGE_VM_OBJECT_SHADOW_SEVERED] =
 	    "the object's shadow chain was severed\n",
 	[KDBG_TRIAGE_VM_PAGE_HAS_ERROR] =
@@ -125,15 +130,15 @@ static const char *triage_vm_strings[KDBG_TRIAGE_VM_MAX] = {
 	[KDBG_TRIAGE_VM_PURGEABLE_FAULT_ERROR] =
 	    "fault on emptied purgeable memory\n",
 	[KDBG_TRIAGE_VM_SOFT_MODE_DISABLE_TRACED] =
-	    "soft mode not applied to a traced process\n",
+	    "soft mode disabled: the process was traced\n",
 	[KDBG_TRIAGE_VM_IOPL_ON_EXEC_PAGE] =
-	    "I/O page list refused on an executable page\n",
+	    "wiring an executable page for I/O writes\n",
 	[KDBG_TRIAGE_VM_SUBMAP_COPY_STRAT_FAILED] =
 	    "copying a submap entry failed\n",
 	[KDBG_TRIAGE_VM_SUBMAP_NO_COW_ON_EXECUTABLE] =
 	    "no copy-on-write of an executable submap entry\n",
 	[KDBG_TRIAGE_VM_SUCCESS_NO_PAGE] =
-	    "the pager succeeded without providing the page\n",
+	    "fault completed without a page\n",
 	[KDBG_TRIAGE_VM_TEXT_CORRUPTION] =
 	    "corrupted text page detected\n",
 	[KDBG_TRIAGE_VM_UPL_WRITE_ON_EXEC_REGION] =
@@ -173,7 +178,7 @@ static const char *triage_dyld_pager_strings[KDBG_TRIAGE_DYLD_PAGER_MAX] = {
 	[KDBG_TRIAGE_DYLD_PAGER_CHAIN_OUT_OF_RANGE] =
 	    "fixup chain leaves the page\n",
 	[KDBG_TRIAGE_DYLD_PAGER_DELTA_TOO_LARGE] =
-	    "fixup chain delta too large\n",
+	    "fixup chain delta crosses into the next page\n",
 	[KDBG_TRIAGE_DYLD_PAGER_INVALID_AUTH_KEY] =
 	    "invalid pointer authentication key\n",
 	[KDBG_TRIAGE_DYLD_PAGER_MEMORY_SHORTAGE] =
@@ -205,11 +210,11 @@ static const char *triage_apple_protect_pager_strings[KDBG_TRIAGE_APPLE_PROTECT_
 static const char *triage_corpse_strings[KDBG_TRIAGE_CORPSE_MAX] = {
 	[KDBG_TRIAGE_CORPSE_PREFIX] = "Corpse - ",
 	[KDBG_TRIAGE_CORPSE_BLOCKED_JETSAM] =
-	    "not created: blocked by memory pressure\n",
+	    "not created: blocked by jetsam\n",
 	[KDBG_TRIAGE_CORPSE_DISABLED_FOR_PROC] =
 	    "not created: disabled for this process\n",
 	[KDBG_TRIAGE_CORPSE_FAIL_LIBGMALLOC] =
-	    "not created: process uses libgmalloc\n",
+	    "not created: the map does not reuse entries (libgmalloc)\n",
 	[KDBG_TRIAGE_CORPSE_PROC_TOO_BIG] =
 	    "not created: process too big\n",
 	[KDBG_TRIAGE_CORPSES_DISABLED] =
@@ -244,8 +249,9 @@ struct triage_record {
 	uint64_t tr_arg;
 };
 
-static LCK_GRP_DECLARE(triage_lck_grp, "ktriage");
-static LCK_SPIN_DECLARE(triage_lock, &triage_lck_grp);
+/* The group's variable and name are Minkar's own (internal, no source needed). */
+static LCK_GRP_DECLARE(triage_ring_grp, "triage-ring");
+static LCK_SPIN_DECLARE(triage_lock, &triage_ring_grp);
 
 /* Protected by triage_lock. */
 static struct triage_record triage_ring[TRIAGE_RING_SIZE];
