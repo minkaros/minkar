@@ -966,7 +966,9 @@ static UInt8 IOPCIIsHotplugPort(IORegistryEntry * bridgeDevice)
         {
             IOReturn   ret;
             UInt32     result32 = 0;
+#ifdef kACPIPCILinkChangeKey
             OSObject * obj;
+#endif
 
             ret = child->evaluateInteger("_RMV", &result32);
             if (kIOReturnSuccess == ret)
@@ -974,6 +976,7 @@ static UInt8 IOPCIIsHotplugPort(IORegistryEntry * bridgeDevice)
                 if (result32)
                     type = kPCIHotPlugRoot;
             }
+#ifdef kACPIPCILinkChangeKey	/* MINKAR-INTERFACE-UNSOURCED: see IOPCIPrivate.h */
             else if ((obj = child->copyProperty(kACPIDevicePropertiesKey)))
             {
                 OSDictionary * dict;
@@ -981,6 +984,7 @@ static UInt8 IOPCIIsHotplugPort(IORegistryEntry * bridgeDevice)
                   && dict->getObject(kACPIPCILinkChangeKey))
                     type = kPCILinkChange;
             }
+#endif
         }
     }
     if (rp)
@@ -1131,7 +1135,9 @@ void CLASS::bridgeConnectDeviceTree(IOPCIConfigEntry * bridge)
 
     FOREACH_CHILD(bridge, child)
     {
-        if (child->dtEntry && child->dtEntry->getProperty(gIOPCIDeviceHiddenKey))
+        /* gIOPCIDeviceHiddenKey is NULL while it has no value (IOPCIPrivate.h). */
+        if (gIOPCIDeviceHiddenKey && child->dtEntry
+          && child->dtEntry->getProperty(gIOPCIDeviceHiddenKey))
         {
             child->deviceState |= kPCIDeviceStateHidden;
         }
