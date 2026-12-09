@@ -47,7 +47,15 @@ enum {
 	kIOI2CUserClientRequest		= 2	/* IOI2CBuffer in and out */
 };
 
-/* A request and its data, copied whole in both directions. */
+/*
+ * A request and its data, copied whole in both directions.
+ *
+ * MINKAR-INTERFACE-UNSOURCED: no allowed input gives IOI2CBuffer's layout.
+ * This one is Minkar's own, shared by IOKit.framework and the tree's I2C
+ * user client; an app that calls the user client itself, rather than
+ * IOI2CSendRequest, may not find it laid out as it expects. The
+ * maintainer decides.
+ */
 typedef struct IOI2CBuffer {
 	IOI2CRequest	request;
 	UInt8		inlineBuffer[1024];

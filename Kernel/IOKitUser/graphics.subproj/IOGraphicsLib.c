@@ -214,9 +214,13 @@ IOReturn IOI2CInterfaceClose( IOI2CConnectRef connect, IOOptionBits options __un
 IOReturn IOI2CSendRequest( IOI2CConnectRef connect, IOOptionBits options __unused, 
                            IOI2CRequest * request )
 {
-    kern_return_t kr;
+    kern_return_t kr, unlock;
     IOI2CBuffer   buffer;
 
+    /* MINKAR-INTERFACE-UNSOURCED: the completion routine's prototype is
+     * not known (IOI2CInterface.h), so asynchronous requests are not done. */
+    if( request->completion)
+        return( kIOReturnUnsupported );
     if( request->sendBytes > sizeof(buffer.inlineBuffer))
         return( kIOReturnOverrun );
     if( request->replyBytes > sizeof(buffer.inlineBuffer))
@@ -240,13 +244,28 @@ IOReturn IOI2CSendRequest( IOI2CConnectRef connect, IOOptionBits options __unuse
                 NULL,    0, &buffer, len,               // Input
                 NULL, NULL, &buffer, &len);             // Output
 
-    if( buffer.request.replyBytes)
-        bcopy( &buffer.inlineBuffer[0], (void *)  request->replyBuffer, buffer.request.replyBytes );
-    *request = buffer.request;
+    if( kIOReturnSuccess == kr) {
+        /* The transaction's own result is in request->result. The caller's
+         * buffers stay its own: the kernel hands back none. */
+        vm_address_t sendBuffer  = request->sendBuffer;
+        vm_address_t replyBuffer = request->replyBuffer;
+        uint32_t     replyBytes  = request->replyBytes;
 
-    return IOConnectCallMethod(connect->connect, 1,     // Index
+        if( buffer.request.replyBytes > replyBytes)
+            buffer.request.replyBytes = replyBytes;
+        if( buffer.request.replyBytes && replyBuffer)
+            bcopy( &buffer.inlineBuffer[0], (void *) replyBuffer, buffer.request.replyBytes );
+        *request = buffer.request;
+        request->sendBuffer  = sendBuffer;
+        request->replyBuffer = replyBuffer;
+        request->completion  = NULL;
+    }
+
+    unlock = IOConnectCallMethod(connect->connect, 1,   // Index
                 NULL,    0, NULL,    0,                 // Input
                 NULL, NULL, NULL, NULL);                // Output
+
+    return( (kIOReturnSuccess != kr) ? kr : unlock );
 }
 
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
