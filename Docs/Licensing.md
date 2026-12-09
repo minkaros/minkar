@@ -42,6 +42,15 @@ What a rewrite may start from, and what it may not:
   replaced.
 - Internal names (statics, locals, macros that are not exported) are chosen by whoever
   rewrites the file.
+- **Interface values are not invented.** A value that can be seen from outside the file is
+  interface, not internal code: an IOKit registry key, a sysctl or notification name, a
+  selector or message number, a trace code, a string of a protocol. A published binary
+  carries the original value compiled in, and must find it. Such a value is taken from an
+  allowed input, which the commit cites. The allowed inputs, in this order: a release of
+  the same component published under a free license; third-party open source that uses
+  the value (Firefox's sources may be read for this, as decided on 2026-11-26); public
+  documentation. When none gives the value, whoever writes the file stops and asks; a
+  provisional value is never written.
 - A file rewritten from an input that is not allowed is marked as having an incident, and
   is rewritten again by another session before it enters a published branch.
 
