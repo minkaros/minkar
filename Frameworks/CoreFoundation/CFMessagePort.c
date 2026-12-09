@@ -639,6 +639,11 @@ Boolean CFMessagePortSetName(CFMessagePortRef ms, CFStringRef name) {
         CFMachPortRef native = NULL;
         kern_return_t ret;
         mach_port_t bs, mp;
+        // The extra rights flag is the current port's: the old port's
+        // rights are released by what it says now, the new port's set
+        // below.
+        Boolean oldExtraMachRef = __CFMessagePortExtraMachRef(ms);
+        Boolean newExtraMachRef = false;
         task_get_bootstrap_port(mach_task_self(), &bs);
         ret = bootstrap_check_in(bs, (char *)utfname, &mp); /* If we're started by launchd or the old mach_init */
         if (ret == KERN_SUCCESS) {
@@ -646,7 +651,11 @@ Boolean CFMessagePortSetName(CFMessagePortRef ms, CFStringRef name) {
             if (KERN_SUCCESS == ret) {
                 CFMachPortContext ctx = {0, ms, NULL, NULL, NULL};
                 native = CFMachPortCreateWithPort(allocator, mp, __CFMessagePortDummyCallback, &ctx, NULL);
-		__CFMessagePortSetExtraMachRef(ms);
+                if (native) {
+                    newExtraMachRef = true;
+                } else {
+                    mach_port_destroy(mach_task_self(), mp);
+                }
             } else {
                 mach_port_destroy(mach_task_self(), mp);
                 CFAllocatorDeallocate(kCFAllocatorSystemDefault, utfname);
@@ -678,8 +687,13 @@ Boolean CFMessagePortSetName(CFMessagePortRef ms, CFStringRef name) {
         }
         CFMachPortSetInvalidationCallBack(native, __CFMessagePortInvalidationCallBack);
         ms->_port = native;
+        if (newExtraMachRef) {
+            __CFMessagePortSetExtraMachRef(ms);
+        } else {
+            __CFMessagePortUnsetExtraMachRef(ms);
+        }
 	if (NULL != oldPort && oldPort != native) {
-	    if (__CFMessagePortExtraMachRef(ms)) {
+	    if (oldExtraMachRef) {
 		mach_port_mod_refs(mach_task_self(), CFMachPortGetPort(oldPort), MACH_PORT_RIGHT_SEND, -1);
 		mach_port_mod_refs(mach_task_self(), CFMachPortGetPort(oldPort), MACH_PORT_RIGHT_RECEIVE, -1);
 	    }
