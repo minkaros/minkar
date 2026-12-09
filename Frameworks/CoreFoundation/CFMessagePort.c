@@ -558,6 +558,9 @@ static CFMessagePortRef __CFMessagePortCreateRemote(CFAllocatorRef allocator, CF
     native = (KERN_SUCCESS == ret) ? CFMachPortCreateWithPort(allocator, port, __CFMessagePortDummyCallback, &ctx, NULL) : NULL;
     CFAllocatorDeallocate(kCFAllocatorSystemDefault, utfname);
     if (NULL == native) {
+	// the send (or dead name) right the lookup gave is ours: the
+	// invalidation that releases it runs only for a valid port
+	if (KERN_SUCCESS == ret) mach_port_deallocate(mach_task_self(), port);
 	// name is released by deallocation
 	CFRelease(memory);
 	return NULL;
