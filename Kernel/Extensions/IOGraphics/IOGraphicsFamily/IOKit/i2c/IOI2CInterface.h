@@ -57,16 +57,60 @@ enum {
 };
 
 /*
- * A request: how many bytes to send and to read back, and where. The
- * addresses are in the caller's task; the I2C user client replaces them
- * with kernel addresses of its inline buffer before startIO.
+ * A request: one I2C transaction, a send (write) to a device and a reply
+ * (read) from it, either of them optional, carried out at once on the
+ * bus. Its layout is interface: an app fills it in and passes it to
+ * IOI2CSendRequest. The fields are those of the public documentation's
+ * declaration of IOI2CRequest, in its LP64 form, packed to 4 bytes: 124
+ * bytes in all, as two open source users declare it too (the commit that
+ * wrote this cites the three).
+ *
+ * When IOI2CSendRequest returns kIOReturnSuccess the transaction's own
+ * result is in result (the documentation of IOI2CSendRequest). The
+ * buffers are addresses in the caller's task; the I2C user client gives
+ * the driver kernel addresses of its inline buffer instead.
  */
+#if !defined(__LP64__)
+#error IOI2CRequest: Minkar declares only its LP64 layout
+#endif
+
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the documentation names the completion
+ * routine's type but no allowed input gives its prototype; only its size,
+ * a pointer, is known. A request with a completion (an asynchronous one)
+ * is not supported.
+ */
+typedef void *			IOI2CRequestCompletion;
+
+#pragma pack(push, 4)
 typedef struct IOI2CRequest {
+	IOOptionBits		sendTransactionType;
+	IOOptionBits		replyTransactionType;
+	uint32_t		sendAddress;
+	uint32_t		replyAddress;
+	uint8_t			sendSubAddress;
+	uint8_t			replySubAddress;
+	uint8_t			__reservedA[2];
+	uint64_t		minReplyDelay;
+	IOReturn		result;
+	IOOptionBits		commFlags;
+	uint32_t		__padA;
 	uint32_t		sendBytes;
+	uint32_t		__reservedB[2];
+	uint32_t		__padB;
 	uint32_t		replyBytes;
+	IOI2CRequestCompletion	completion;
 	vm_address_t		sendBuffer;
 	vm_address_t		replyBuffer;
+	uint32_t		__reservedC[10];
 } IOI2CRequest;
+#pragma pack(pop)
+
+#ifdef __cplusplus
+static_assert(sizeof(IOI2CRequest) == 124, "IOI2CRequest is 124 bytes");
+#else
+_Static_assert(sizeof(IOI2CRequest) == 124, "IOI2CRequest is 124 bytes");
+#endif
 
 #ifndef KERNEL
 
