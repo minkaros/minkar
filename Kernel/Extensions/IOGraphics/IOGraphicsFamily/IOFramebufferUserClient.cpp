@@ -33,6 +33,8 @@
 
 #include <IOKit/IOLib.h>
 #include <IOKit/graphics/IOGraphicsTypesPrivate.h>
+#include <libkern/OSAtomic.h>
+#include <sys/proc.h>
 #include "IOFramebufferUserClient.h"
 
 /* IOKitKeys.h names these; the kernel headers the kexts build against may
@@ -43,6 +45,46 @@
 #ifndef kIOUserClientDefaultLockingKey
 #define kIOUserClientDefaultLockingKey	"IOUserClientDefaultLocking"
 #endif
+
+/* ---- Noisy stubs ------------------------------------------------------- */
+
+/* Whether value is new to slots (number + 1 each, 0 for a free slot), and
+ * keeps it if so. Once the slots are full nothing more is logged. */
+static bool
+stubFirstCall(volatile UInt32 *slots, UInt32 value)
+{
+	UInt32 mark = value + 1;
+
+	if (mark == 0)
+		return false;
+	for (unsigned i = 0; i < kIOFBStubsLogged; i++) {
+		if (slots[i] == mark)
+			return false;
+		if (slots[i] == 0 && OSCompareAndSwap(0, mark, &slots[i]))
+			return true;
+		if (slots[i] == mark)
+			return false;
+	}
+	return false;
+}
+
+/* A line in the kernel log for a call the connection does not implement,
+ * with the calling process (these calls run in its context). */
+static void
+stubLog(const char *connection, const char *what, UInt32 number, bool shaped)
+{
+	char name[32] = "";
+
+	proc_selfname(name, sizeof(name));
+	IOLog("IOFramebuffer: %s connection, %s[%d]: %s %u is not implemented "
+	    "(noisy stub)%s\n", connection, name, proc_selfpid(), what, (unsigned)number,
+	    shaped ? "" : "; the call's arguments have another shape");
+}
+
+/* The shared connection is one instance for every task: its stubs are
+ * logged once per boot. */
+static volatile UInt32 sSharedMethodsLogged[kIOFBStubsLogged];
+static volatile UInt32 sSharedTypesLogged[kIOFBStubsLogged];
 
 /* ---- The window server's connection ------------------------------------ */
 
@@ -103,16 +145,19 @@ IOFramebufferUserClient::getService(void)
 }
 
 /* Memory types kIOFBSystemAperture and kIOFBVRAMMemory: the current
- * mode's pixels. There is no cursor memory: the window server draws the
- * cursor. */
+ * mode's pixels. Any other type, the cursor's shared memory among them
+ * (Minkar's window server draws the cursor), is a noisy stub. */
 IOReturn
 IOFramebufferUserClient::clientMemoryForType(UInt32 type, IOOptionBits *options,
     IOMemoryDescriptor **memory)
 {
 	IOMemoryDescriptor *mem;
 
-	if (type != kIOFBSystemAperture && type != kIOFBVRAMMemory)
-		return kIOReturnBadArgument;
+	if (type != kIOFBSystemAperture && type != kIOFBVRAMMemory) {
+		if (stubFirstCall(fTypesLogged, type))
+			stubLog("server", "memory type", type, true);
+		return kIOReturnUnsupported;
+	}
 	mem = IOFBCopyApertureMemory(fFramebuffer, kIOFBSystemAperture);
 	if (mem == NULL)
 		return kIOReturnNoResources;
@@ -199,16 +244,18 @@ methodGetDisplayModes(IOFramebuffer *fb, IOExternalMethodArguments *args)
 }
 
 /* The shape of a method's arguments: scalars in and out, and whether it
- * takes a struct in or out. A call of another shape is a bad argument. */
+ * takes a struct in or out. A call of another shape is a bad argument.
+ * A stub has a shape but no function here: a noisy stub. */
 struct MethodShape {
-	int8_t		scalarsIn;	/* -1: any number */
+	int8_t		scalarsIn;	/* -1: any number, -2: never */
 	uint8_t		scalarsOut;
 	uint8_t		structIn;	/* smallest size, 0: none */
 	bool		structOut;
+	bool		stub;
 };
 
 static const MethodShape sShapes[kIOFBMethodCount] = {
-	{ 3, 0, 0, false },	/* 0 */
+	{ 3, 0, 0, false, true },	/* 0 */
 	{ 3, 0, 0, true },	/* kIOFBMethodGetPixelInformation */
 	{ 0, 2, 0, false },	/* kIOFBMethodGetCurrentDisplayMode */
 	{ 2, 0, 0, false },	/* kIOFBMethodSetStartupDisplayMode */
@@ -220,12 +267,12 @@ static const MethodShape sShapes[kIOFBMethodCount] = {
 	{ 0, 0, sizeof(IOGBounds), false },	/* kIOFBMethodSetBounds */
 	{ -2, 0, 0, false },	/* 10: never */
 	{ -2, 0, 0, false },	/* 11: never */
-	{ 1, 0, 0, false },	/* 12 */
-	{ 2, 0, 0, false },	/* 13 */
+	{ 1, 0, 0, false, true },	/* 12 */
+	{ 2, 0, 0, false, true },	/* 13 */
 	{ -1, 0, 0, false },	/* kIOFBMethodAcknowledgeNotification */
-	{ 1, 0, 0, false },	/* 15 */
-	{ 2, 0, 0, false },	/* 16 */
-	{ 0, 0, 0, false },	/* 17 */
+	{ 1, 0, 0, false, true },	/* 15 */
+	{ 2, 0, 0, false, true },	/* 16 */
+	{ 0, 0, 0, false, true },	/* 17 */
 	{ 1, 1, 0, false },	/* kIOFBMethodGetAttribute */
 	{ 2, 0, 0, false },	/* kIOFBMethodSetAttribute */
 };
@@ -255,10 +302,20 @@ IOFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
 {
 	IOFramebuffer *fb = fFramebuffer;
 
-	if (selector >= kIOFBMethodCount || !shapeMatches(sShapes[selector], args))
+	if (selector >= kIOFBMethodCount)
+		return kIOReturnBadArgument;
+	const MethodShape &m = sShapes[selector];
+	bool shaped = shapeMatches(m, args);
+	/* A stub is logged even when its arguments have another shape: the
+	 * log is how its callers are found. */
+	if (m.stub && stubFirstCall(fMethodsLogged, selector))
+		stubLog("server", "method", selector, shaped);
+	if (!shaped)
 		return kIOReturnBadArgument;
 	if (fb == NULL || !fOpen)
 		return kIOReturnNotOpen;
+	if (m.stub)
+		return kIOReturnUnsupported;
 	switch (selector) {
 	case kIOFBMethodGetPixelInformation:
 		return methodGetPixelInformation(fb, args);
@@ -293,7 +350,7 @@ IOFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
 		return fb->setAttribute((IOSelect)args->scalarInput[0],
 		    (uintptr_t)args->scalarInput[1]);
 	default:
-		/* The hardware cursor, colour tables and timings: not from here. */
+		/* Every selector below kIOFBMethodCount is a function or a stub. */
 		return kIOReturnUnsupported;
 	}
 }
@@ -342,14 +399,19 @@ IOFramebufferSharedUserClient::getService(void)
 }
 
 IOReturn
-IOFramebufferSharedUserClient::clientMemoryForType(UInt32, IOOptionBits *, IOMemoryDescriptor **)
+IOFramebufferSharedUserClient::clientMemoryForType(UInt32 type, IOOptionBits *,
+    IOMemoryDescriptor **)
 {
-	return kIOReturnBadArgument;
+	if (stubFirstCall(sSharedTypesLogged, type))
+		stubLog("shared", "memory type", type, true);
+	return kIOReturnUnsupported;
 }
 
 IOReturn
-IOFramebufferSharedUserClient::externalMethod(uint32_t, IOExternalMethodArguments *,
+IOFramebufferSharedUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *,
     IOExternalMethodDispatch *, OSObject *, void *)
 {
+	if (stubFirstCall(sSharedMethodsLogged, selector))
+		stubLog("shared", "method", selector, true);
 	return kIOReturnUnsupported;
 }
