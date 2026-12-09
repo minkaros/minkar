@@ -1309,8 +1309,8 @@ gpu_details(io_registry_entry_t gpu, struct item *it)
 		add_str(one, "_spdisplays_resolution", "Resolution", 0, "%u x %u",
 		    width, height);
 	add_str(one, "spdisplays_online", "Online", 0, "Yes");
-	add_sub(displays, "spdisplays_display", display[0] ? display : "Display",
-	    one);
+	/* The label outlives display[]: the item's own copy of the name. */
+	add_sub(displays, "spdisplays_display", one->name, one);
 	add_sub(it, "spdisplays_ndrvs", "Displays", displays);
 }
 
