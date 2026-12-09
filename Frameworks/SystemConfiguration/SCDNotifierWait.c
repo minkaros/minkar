@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000, 2001, 2004, 2006, 2009-2011, 2015-2017, 2019 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -59,6 +60,27 @@ waitForMachMessage(mach_port_t port)
 
 	return notify_msg.msg.header.msgh_id;
 }
+
+
+#if	defined(__MINKAR__)
+/*
+ * Remove our receive right, and our send right too if we still hold it: a
+ * request that was not sent left it here, one that reached the server took
+ * it (also when the server died before replying, MIG_SERVER_DIED).
+ */
+static void
+removePort(mach_port_t port)
+{
+	mach_port_urefs_t	srefs	= 0;
+
+	if ((mach_port_get_refs(mach_task_self(), port, MACH_PORT_RIGHT_SEND, &srefs) == KERN_SUCCESS) &&
+	    (srefs > 0)) {
+		(void) mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_SEND, -(mach_port_delta_t)srefs);
+	}
+	(void) mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_RECEIVE, -1);
+	return;
+}
+#endif	// __MINKAR__
 
 
 Boolean
@@ -142,6 +164,24 @@ SCDynamicStoreNotifyWait(SCDynamicStoreRef store)
 			       0,
 			       (int *)&sc_status);
 
+#if	defined(__MINKAR__)
+	if ((status == MACH_SEND_INVALID_RIGHT) || (status == MIG_SERVER_DIED)) {
+		/*
+		 * Our send right is gone: it was not ours to pass, or it went to a
+		 * server that died with the request. Passing the port again would
+		 * fail the same way, without end. Reconnect the session for the
+		 * next call and give up on this one.
+		 */
+		removePort(port);
+		(void) __SCDynamicStoreCheckRetryAndHandleError(store,
+								status,
+								&sc_status,
+								"SCDynamicStoreNotifyWait notifyviaport()");
+		_SCErrorSet(kSCStatusNoStoreServer);
+		return FALSE;
+	}
+#endif	// __MINKAR__
+
 	if (__SCDynamicStoreCheckRetryAndHandleError(store,
 						     status,
 						     &sc_status,
@@ -150,6 +190,9 @@ SCDynamicStoreNotifyWait(SCDynamicStoreRef store)
 	}
 
 	if (status != KERN_SUCCESS) {
+#if	defined(__MINKAR__)
+		removePort(port);
+#else	// __MINKAR__
 		if ((status == MACH_SEND_INVALID_DEST) || (status == MIG_SERVER_DIED)) {
 			/* remove the send right that we tried (but failed) to pass to the server */
 			(void) mach_port_deallocate(mach_task_self(), port);
@@ -157,6 +200,7 @@ SCDynamicStoreNotifyWait(SCDynamicStoreRef store)
 
 		/* remove our receive right  */
 		(void) mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_RECEIVE, -1);
+#endif	// __MINKAR__
 	}
 
 	if (sc_status != kSCStatusOK) {
