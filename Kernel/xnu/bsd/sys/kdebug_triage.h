@@ -16,11 +16,14 @@
  * sanitizer) define their codes themselves and register their tables with
  * ktriage_register_subsystem_strings().
  *
- * The values of the subsystems and of the codes are Minkar's: they only
+ * The subsystem and event codes, and the messages in kdebug_triage.c, are
+ * Minkar's own: only the kernel and the tree's lldb macros read them, and
+ * this header is installed only as a private header. If anything outside
+ * comes to read them, they become interface and need a source. They only
  * have to agree between this header and kdebug_triage.c. Codes are listed
  * in alphabetical order.
  *
- * This header is also installed for user space; it defines no functions.
+ * This header defines no functions.
  */
 
 #ifndef BSD_SYS_KDEBUG_TRIAGE_H
