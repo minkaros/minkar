@@ -50,8 +50,9 @@ What a rewrite may start from, and what it may not:
   release of the same component whose own license header is a free license, checked file
   by file, never by component (a release may mix licenses: most of IOGraphics-600,
   `IOGraphicsTypes.h` included, is under the APSL 1.1); third-party open source that uses
-  the value (Firefox's sources may be read for this, as decided on 2026-11-26); public
-  documentation. When none gives the value, whoever writes the file stops and asks; a
+  the value (Firefox's sources may be read for this, as decided on 2026-11-26), only the
+  files the project wrote itself, never the vendor's headers it carries, each pinned by
+  commit and its license checked file by file; public documentation. When none gives the value, whoever writes the file stops and asks; a
   provisional value is never written.
 - A file rewritten from an input that is not allowed is marked as having an incident, and
   is rewritten again by another session before it enters a published branch.
