@@ -1243,6 +1243,19 @@ _notify_fork_child(void)
 	globals->notify_server_port = MACH_PORT_NULL;
 	globals->notify_server_pid = 0;
 
+#if defined(__MINKAR__)
+	/*
+	 * The child has none of the parent's port rights, and the names may
+	 * already denote other rights: forget them without releasing them (a
+	 * release of a name that is not the child's is a guard exception).
+	 * The parent's dispatch sources are not cancelled for the same reason.
+	 */
+	globals->saved_server_port = MACH_PORT_NULL;
+	globals->notify_common_port = MACH_PORT_NULL;
+	globals->notify_dispatch_source = NULL;
+	globals->server_proc_source = NULL;
+#endif // __MINKAR__
+
 	globals->fd_count = 0;
 	globals->fd_clnt = NULL;
 	globals->fd_srv = NULL;
@@ -1792,6 +1805,16 @@ notify_release_mach_port_locked(notify_globals_t globals, mach_port_t mp, uint32
 
 	if (entries[x].mpl_refs > 1) {
 		entries[x].mpl_refs--;
+#if defined(__MINKAR__)
+		/*
+		 * Each forwarding registration made its own send right
+		 * (notify_register_mach_port_via_dispatch): release this one's,
+		 * or it outlives the registration.
+		 */
+		if (flags & NOTIFY_FLAG_RELEASE_SEND) {
+			mach_port_deallocate(mach_task_self(), mp);
+		}
+#endif // __MINKAR__
 		return;
 	}
 
@@ -3013,7 +3036,13 @@ notify_register_mach_port_self(const char *name, mach_port_name_t *notify_port, 
 	status = _notify_lib_register_mach_port(&globals->self_state, name, NOTIFY_CLIENT_SELF, token, *notify_port, 0, 0, &nid);
 	if (status != NOTIFY_STATUS_OK)
 	{
+#if defined(__MINKAR__)
+		/* The self state did not take the send right made above. */
+		if (mine) mach_port_destruct(mach_task_self(), *notify_port, -1, 0);
+		else mach_port_deallocate(mach_task_self(), *notify_port);
+#else // __MINKAR__
 		if (mine) mach_port_destruct(mach_task_self(), *notify_port, 0, 0);
+#endif // __MINKAR__
 		if (IS_INTERNAL_ERROR(status))
 		{
 			REPORT_BAD_BEHAVIOR("Libnotify: %s failed with code %d on line %d", __func__, status, __LINE__);
@@ -3347,6 +3376,10 @@ static void notify_mach_port(int token, mach_port_t port, notify_globals_t globa
 	kstatus = mach_msg(&msg.header, MACH_SEND_MSG | MACH_SEND_TIMEOUT, msg.header.msgh_size, 0, MACH_PORT_NULL, 0, MACH_PORT_NULL);
 	if (kstatus == MACH_SEND_TIMED_OUT)
 	{
+#if defined(__MINKAR__)
+		/* the timed-out message came back with its copy of the send right */
+		mach_msg_destroy(&msg.header);
+#endif // __MINKAR__
 		dispatch_once(&globals->make_background_send_queue_once, ^{
 			globals->background_send_queue = dispatch_queue_create("com.apple.notify.background.local.notification", NULL);
 		});
@@ -3420,9 +3453,17 @@ notify_register_mach_port_via_dispatch(const char *name, mach_port_name_t *notif
 		notify_mach_port(token, port, globals);
 	}, *notify_port);
 
+#if defined(__MINKAR__)
+	/* No registration took the send right made above. */
+	if (return_status != NOTIFY_STATUS_OK) {
+		if (mine) mach_port_destruct(mach_task_self(), port, -1, 0);
+		else mach_port_deallocate(mach_task_self(), port);
+	}
+#else // __MINKAR__
 	if(return_status != NOTIFY_STATUS_OK && mine) {
 		mach_port_destruct(mach_task_self(), port, 0, 0);
 	}
+#endif // __MINKAR__
 
 	if (return_status == NOTIFY_STATUS_OK) {
 		notify_retain_mach_port(globals, *notify_port, flags);
