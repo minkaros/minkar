@@ -98,13 +98,17 @@ its files with each upstream tag.
 | hfs | hfs-556.60.1 (Darwin 20's, adapted) | hfs-715.120.4 | APSL |
 | IOPCIFamily | IOPCIFamily-370.141.1 | IOPCIFamily-726.100.6 | APSL-1.1, APSL-2.0 |
 | IOHIDFamily | IOHIDFamily-1446.140.2 | IOHIDFamily-2238.120.5 | APSL-2.0 |
-| IOGraphics | IOGraphics-576.1 | IOGraphics-600 | APSL-2.0 |
+| IOGraphics | IOGraphics-576.1 | IOGraphics-600 | APSL-1.1 in most files (`IOGraphicsTypes.h` among them), APSL-2.0 in one; checked file by file by the license headers on 2026-12-08 |
 | IOStorageFamily | IOStorageFamily-238.120.1 | IOStorageFamily-337.100.1 | APSL-2.0 |
 | IOATAFamily | IOATAFamily-256 | IOATAFamily-264 | APSL-2.0 |
 | msdosfs | msdosfs-411.100.3 | msdosfs-788.100.31 | APSL-2.0 |
 | AppleFileSystemDriver | AppleFileSystemDriver-23 | AppleFileSystemDriver-31 | APSL-2.0 |
 | CommonCrypto | in Libsystem | CommonCrypto-600035 | APSL-2.0 |
 | AvailabilityVersions | (generated headers) | AvailabilityVersions-157.2, needed to build xnu | APSL-2.0 |
+
+The license column is per component; a component may mix licenses file by file, as
+IOGraphics-600 does. Before a file of a release is used as a free source, its own license
+header is checked ([Licensing.md](../Licensing.md#how-a-file-goes)).
 
 **No Darwin 25 version published:**
 

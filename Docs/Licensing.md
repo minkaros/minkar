@@ -46,8 +46,10 @@ What a rewrite may start from, and what it may not:
   interface, not internal code: an IOKit registry key, a sysctl or notification name, a
   selector or message number, a trace code, a string of a protocol. A published binary
   carries the original value compiled in, and must find it. Such a value is taken from an
-  allowed input, which the commit cites. The allowed inputs, in this order: a release of
-  the same component published under a free license; third-party open source that uses
+  allowed input, which the commit cites. The allowed inputs, in this order: a file of a
+  release of the same component whose own license header is a free license, checked file
+  by file, never by component (a release may mix licenses: most of IOGraphics-600,
+  `IOGraphicsTypes.h` included, is under the APSL 1.1); third-party open source that uses
   the value (Firefox's sources may be read for this, as decided on 2026-11-26); public
   documentation. When none gives the value, whoever writes the file stops and asks; a
   provisional value is never written.
