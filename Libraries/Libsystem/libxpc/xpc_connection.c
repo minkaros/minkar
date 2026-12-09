@@ -61,6 +61,11 @@ pid_t getpid(void);
 
 static void xpc_connection_deliver_error(struct xpc_connection *conn, xpc_object_t error);
 
+/* Every connection (none is freed yet), for fork(). */
+static TAILQ_HEAD(, xpc_connection) xpc_connections =
+    TAILQ_HEAD_INITIALIZER(xpc_connections);
+static pthread_mutex_t xpc_connections_lock = PTHREAD_MUTEX_INITIALIZER;
+
 static dispatch_queue_t
 xpc_default_target(void)
 {
@@ -97,6 +102,9 @@ xpc_connection_alloc(const char *name, dispatch_queue_t targetq)
 	conn->xc_target_queue = targetq;
 	dispatch_set_target_queue(conn->xc_recv_queue, targetq ? targetq : xpc_default_target());
 	dispatch_suspend(conn->xc_recv_queue);
+	pthread_mutex_lock(&xpc_connections_lock);
+	TAILQ_INSERT_TAIL(&xpc_connections, conn, xc_all);
+	pthread_mutex_unlock(&xpc_connections_lock);
 	return (conn);
 }
 
@@ -172,7 +180,7 @@ xpc_connection_create_from_endpoint(xpc_endpoint_t endpoint)
 		return (NULL);
 	conn->xc_local_port = (xpc_port_t)xpc_new_receive_port();
 	/* A send right of the connection's own (a receive endpoint makes one). */
-	mach_port_t port = ep->xo_port;
+	mach_port_t port = _xpc_object_port(ep);
 	if (MACH_PORT_VALID(port) && ((ep->xo_flags & _XPC_PORT_RECEIVE) ?
 	    mach_port_insert_right(mach_task_self(), port, port, MACH_MSG_TYPE_MAKE_SEND) :
 	    mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_SEND, 1)) == KERN_SUCCESS)
@@ -879,3 +887,39 @@ xpc_connection_destroy_peer(void *context __unused)
 {
 }
 
+#pragma mark fork()
+
+void
+_xpc_connection_atfork_prepare(void)
+{
+	pthread_mutex_lock(&xpc_connections_lock);
+}
+
+void
+_xpc_connection_atfork_parent(void)
+{
+	pthread_mutex_unlock(&xpc_connections_lock);
+}
+
+/*
+ * In the child, every connection is its parent's: its ports are names the
+ * child does not have (or that name other rights), and its sources do not
+ * run. Each one is cancelled without a word: no right is released, no
+ * event is delivered, and a message sent on it fails as on any cancelled
+ * connection.
+ */
+void
+_xpc_connection_atfork_child(void)
+{
+	struct xpc_connection *conn;
+
+	pthread_mutex_init(&xpc_connections_lock, NULL);
+	TAILQ_FOREACH(conn, &xpc_connections, xc_all) {
+		pthread_mutex_init(&conn->xc_lock, NULL);
+		conn->xc_local_port = (xpc_port_t)MACH_PORT_NULL;
+		conn->xc_remote_port = (xpc_port_t)MACH_PORT_NULL;
+		conn->xc_cancelled = true;
+		conn->xc_error_sent = true;
+		conn->xc_proc_pid = 0;
+	}
+}

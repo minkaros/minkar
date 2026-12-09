@@ -33,9 +33,17 @@
  * The kernel hands it over as the task's bootstrap special port, and a
  * forked child gets the one its parent set up for it (launchd gives each
  * job its own), so it is read again after fork().
+ *
+ * A forked child has no other right of its parent's, and a name its parent
+ * used may name a new right of the child's. So the child also starts a new
+ * generation of port rights (every right an object holds from before the
+ * fork reads as none and is never released), cancels every connection
+ * without touching its ports, and forgets the app's services it had
+ * started (xpc_internal.h).
  */
 
 #include <xpc/xpc.h>
+#include "xpc_internal.h"
 
 /* liblaunch (libbootstrap.c): sets bootstrap_port from the task. */
 extern void bootstrap_init(void);
@@ -46,6 +54,8 @@ void xpc_atfork_prepare(void);
 void xpc_atfork_parent(void);
 void xpc_atfork_child(void);
 
+uint32_t _xpc_port_generation;
+
 void
 _libxpc_initializer(void)
 {
@@ -55,15 +65,20 @@ _libxpc_initializer(void)
 void
 xpc_atfork_prepare(void)
 {
+	_xpc_connection_atfork_prepare();
 }
 
 void
 xpc_atfork_parent(void)
 {
+	_xpc_connection_atfork_parent();
 }
 
 void
 xpc_atfork_child(void)
 {
+	_xpc_port_generation++;
 	bootstrap_init();
+	_xpc_connection_atfork_child();
+	_xpc_bundle_atfork_child();
 }

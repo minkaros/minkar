@@ -139,6 +139,8 @@ struct xpc_object {
 	volatile _Atomic(uint32_t)	xo_refcnt;
 	size_t			xo_size;
 	xpc_u			xo_u;
+	/* Minkar: the fork generation its port right belongs to. */
+	uint32_t		xo_port_gen;
 #ifdef __MACH__
 	audit_token_t *		xo_audit_token;
 #endif
@@ -209,6 +211,7 @@ struct xpc_connection {
 	bool			xc_error_sent;	/* XPC_ERROR_CONNECTION_INVALID */
 	bool			xc_bundled;	/* a service in the app's bundle */
 	bool			xc_interrupted;	/* INTERRUPTED sent for this instance */
+	TAILQ_ENTRY(xpc_connection) xc_all;	/* every connection, for fork() */
 };
 
 struct xpc_resource {
@@ -247,6 +250,24 @@ size_t _xpc_resource_add(struct xpc_resource_list *list,
 __private_extern__ void _xpc_port_dispose(mach_port_t port,
     mach_msg_type_name_t disposition);
 
+/*
+ * fork(): a child has none of its parent's port rights, and a name the
+ * parent used may name another right in the child. Every right an object
+ * holds belongs to the generation it was made in; fork() starts a new
+ * one in the child, where the older rights read as MACH_PORT_NULL and are
+ * never released.
+ */
+__private_extern__ uint32_t _xpc_port_generation;
+static inline mach_port_t
+_xpc_object_port(const struct xpc_object *xo)
+{
+	return (xo->xo_port_gen == _xpc_port_generation ? xo->xo_u.port : MACH_PORT_NULL);
+}
+/* Connections (xpc_connection.c) and app services (xpc_bundle.c). */
+__private_extern__ void _xpc_connection_atfork_prepare(void);
+__private_extern__ void _xpc_connection_atfork_parent(void);
+__private_extern__ void _xpc_connection_atfork_child(void);
+__private_extern__ void _xpc_bundle_atfork_child(void);
 
 struct xpc_transport {
     	const char *		xt_name;

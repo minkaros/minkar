@@ -161,7 +161,8 @@ xpc_shmem_map(xpc_object_t xshmem, void **region)
 	struct xpc_object *xo = xshmem;
 	vm_address_t address = 0;
 
-	if (xo == NULL || xo->xo_xpc_type != _XPC_TYPE_SHMEM || region == NULL)
+	if (xo == NULL || xo->xo_xpc_type != _XPC_TYPE_SHMEM || region == NULL ||
+	    !MACH_PORT_VALID(_xpc_object_port(xo)))
 		return (0);
 	if (vm_map(mach_task_self(), &address, xo->xo_size, 0, VM_FLAGS_ANYWHERE, xo->xo_port, 0, FALSE,
 	    VM_PROT_READ | VM_PROT_WRITE, VM_PROT_READ | VM_PROT_WRITE, VM_INHERIT_NONE) != KERN_SUCCESS)

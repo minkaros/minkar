@@ -444,3 +444,16 @@ _xpc_bundle_handoff(mach_port_t listener)
 		exit(EXIT_SUCCESS);
 	return (true);
 }
+
+/*
+ * fork(): the services are the parent's children and the rights to them
+ * the parent's. The child forgets them without releasing anything (the
+ * list may have been changing in another thread: it is dropped, not
+ * walked); a lookup in the child starts the service again.
+ */
+void
+_xpc_bundle_atfork_child(void)
+{
+	bundled_list = NULL;
+	pthread_mutex_init(&bundled_lock, NULL);
+}

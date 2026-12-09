@@ -207,14 +207,15 @@ xpc_object_destroy(struct xpc_object *xo)
 	if (xo->xo_xpc_type == _XPC_TYPE_FD && xo->xo_fd >= 0)
 		close(xo->xo_fd);
 	/* A send right whose port died is a dead name: deallocate takes both. */
-	if (xo->xo_xpc_type == _XPC_TYPE_ENDPOINT && MACH_PORT_VALID(xo->xo_port)) {
+	/* A right from before a fork() is not this process's: it stays. */
+	if (xo->xo_xpc_type == _XPC_TYPE_ENDPOINT && MACH_PORT_VALID(_xpc_object_port(xo))) {
 		if (xo->xo_flags & _XPC_PORT_RECEIVE)
 			mach_port_mod_refs(mach_task_self(), xo->xo_port,
 			    MACH_PORT_RIGHT_RECEIVE, -1);
 		else
 			mach_port_deallocate(mach_task_self(), xo->xo_port);
 	}
-	if (xo->xo_xpc_type == _XPC_TYPE_SHMEM && MACH_PORT_VALID(xo->xo_port))
+	if (xo->xo_xpc_type == _XPC_TYPE_SHMEM && MACH_PORT_VALID(_xpc_object_port(xo)))
 		mach_port_deallocate(mach_task_self(), xo->xo_port);
 	if (xo->xo_xpc_type == _XPC_TYPE_STRING)
 		free(xo->xo_str);

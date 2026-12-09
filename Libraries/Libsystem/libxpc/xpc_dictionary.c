@@ -305,7 +305,7 @@ xpc2mpack(mpack_writer_t *writer, xpc_object_t obj)
 	case _XPC_TYPE_ENDPOINT: {
 		struct xpc_object *xo = obj;
 		bool receive = (xo->xo_flags & _XPC_PORT_RECEIVE) != 0;
-		mach_port_t port = xo->xo_port;
+		mach_port_t port = _xpc_object_port(xo);
 		size_t index = (size_t)-1;
 
 		/* A receive right moves once: an object met again is nil. */
@@ -329,7 +329,7 @@ xpc2mpack(mpack_writer_t *writer, xpc_object_t obj)
 
 	case _XPC_TYPE_SHMEM: {
 		struct xpc_object *xo = obj;
-		mach_port_t port = xo->xo_port;
+		mach_port_t port = _xpc_object_port(xo);
 		size_t index = _xpc_resources == NULL || !MACH_PORT_VALID(port) ? (size_t)-1 :
 		    _xpc_resource_add(_xpc_resources, port, MACH_MSG_TYPE_COPY_SEND);
 		char payload[12];
@@ -467,7 +467,7 @@ xpc_dictionary_copy_mach_send(xpc_object_t xdict, const char *key)
 
 	/* A send right of the caller's own. */
 	if (xotmp == NULL || xotmp->xo_xpc_type != _XPC_TYPE_ENDPOINT ||
-	    (xotmp->xo_flags & _XPC_PORT_RECEIVE) || !MACH_PORT_VALID(xotmp->xo_port))
+	    (xotmp->xo_flags & _XPC_PORT_RECEIVE) || !MACH_PORT_VALID(_xpc_object_port(xotmp)))
 		return (MACH_PORT_NULL);
 	/* The port died: no right to give (the caller would release ours). */
 	if (mach_port_mod_refs(mach_task_self(), xotmp->xo_port, MACH_PORT_RIGHT_SEND, 1) != KERN_SUCCESS)
@@ -485,7 +485,7 @@ xpc_dictionary_extract_mach_recv(xpc_object_t xdict, const char *key)
 	if (xotmp == NULL || xotmp->xo_xpc_type != _XPC_TYPE_ENDPOINT ||
 	    !(xotmp->xo_flags & _XPC_PORT_RECEIVE))
 		return (MACH_PORT_NULL);
-	port = xotmp->xo_port;
+	port = _xpc_object_port(xotmp);
 	xotmp->xo_port = MACH_PORT_NULL;
 	return (port);
 }
