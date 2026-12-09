@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2004-2015 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -1793,6 +1794,11 @@ _asl_auxiliary(asl_msg_t *msg, const char *title, const char *uti, const char *u
 
 	if (status != 0)
 	{
+#if defined(__MINKAR__)
+		/* release whatever the failed reply carried */
+		if (MACH_PORT_VALID(fileport)) mach_port_deallocate(mach_task_self(), fileport);
+		if (newurl != NULL) vm_deallocate(mach_task_self(), (vm_address_t)newurl, newurllen);
+#endif // __MINKAR__
 		asl_msg_release(aux);
 		return status;
 	}
