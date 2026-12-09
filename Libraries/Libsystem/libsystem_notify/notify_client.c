@@ -1882,14 +1882,6 @@ check_entitlement(const char *entitlement, bool (^evaluate)(xpc_object_t))
 {
 	bool result = false;
 
-#if defined(__MINKAR__)
-	// Minkar's libxpc answers true for any entitlement, not the value the
-	// process holds; the client's are opt-in features (loopback mode,
-	// introspection) that no process on Minkar has.
-	(void)entitlement; (void)evaluate;
-	return result;
-#endif
-
 	xpc_object_t value = xpc_copy_entitlement_for_token(entitlement, NULL);
 	if (value) {
 		result = evaluate(value);
