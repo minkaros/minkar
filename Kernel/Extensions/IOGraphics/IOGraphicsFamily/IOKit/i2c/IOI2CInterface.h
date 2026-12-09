@@ -46,7 +46,10 @@ extern "C" {
 #endif
 
 #define kIOI2CInterfaceClassName	"IOI2CInterface"
-#define kIOI2CInterfaceIDKey		"kIOI2CInterfaceIDKey"
+/* MINKAR-INTERFACE-UNSOURCED: kIOI2CInterfaceIDKey (an interface's ID in
+ * the registry) has no allowed input for its value and is not defined: the
+ * ID is kept but not published, and IOI2CCopyInterfaceForID cannot match
+ * on it. The maintainer decides. */
 
 /* Framebuffer buses: a number in the low bits. */
 enum {
@@ -94,7 +97,7 @@ class IOI2CInterface : public IOService
 	OSDeclareDefaultStructors(IOI2CInterface);
 
 protected:
-	UInt64		fID;		/* kIOI2CInterfaceIDKey */
+	UInt64		fID;		/* registerI2C's id */
 	IOLock *	fBusLock;
 	IOService *	fBusOwner;	/* the client that locked the bus */
 

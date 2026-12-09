@@ -79,6 +79,12 @@ struct IOI2CConnect
 
 IOReturn IOI2CCopyInterfaceForID( CFTypeRef identifier, io_service_t * interface )
 {
+#ifndef kIOI2CInterfaceIDKey
+    /* MINKAR-INTERFACE-UNSOURCED: the ID's key has no value (IOI2CInterface.h). */
+    (void) identifier;
+    (void) interface;
+    return( kIOReturnUnsupported );
+#else
     CFMutableDictionaryRef dict, matching;
     mach_port_t            masterPort;
     kern_return_t          kr;
@@ -107,10 +113,17 @@ IOReturn IOI2CCopyInterfaceForID( CFTypeRef identifier, io_service_t * interface
     }
 
     return( kr );
+#endif /* kIOI2CInterfaceIDKey */
 }
 
 IOReturn IOFBGetI2CInterfaceCount( io_service_t framebuffer, IOItemCount * count )
 {
+#ifndef kIOFBI2CInterfaceIDsKey
+    /* MINKAR-INTERFACE-UNSOURCED: the buses' key has no value (IOGraphicsTypes.h). */
+    (void) framebuffer;
+    *count = 0;
+    return( kIOReturnSuccess );
+#else
     CFArrayRef   array;
 
     array = IORegistryEntryCreateCFProperty( framebuffer, CFSTR(kIOFBI2CInterfaceIDsKey),
@@ -122,10 +135,18 @@ IOReturn IOFBGetI2CInterfaceCount( io_service_t framebuffer, IOItemCount * count
         *count = 0;
 
     return( kIOReturnSuccess );
+#endif /* kIOFBI2CInterfaceIDsKey */
 }
 
 IOReturn IOFBCopyI2CInterfaceForBus( io_service_t framebuffer, IOOptionBits bus, io_service_t * interface )
 {
+#ifndef kIOFBI2CInterfaceIDsKey
+    /* MINKAR-INTERFACE-UNSOURCED: the buses' key has no value (IOGraphicsTypes.h). */
+    (void) framebuffer;
+    (void) bus;
+    (void) interface;
+    return( kIOReturnNoDevice );
+#else
     IOReturn     kr = kIOReturnNoDevice;
     CFArrayRef   array;
     CFIndex      index;
@@ -152,6 +173,7 @@ IOReturn IOFBCopyI2CInterfaceForBus( io_service_t framebuffer, IOOptionBits bus,
     CFRelease( array );
 
     return( kr );
+#endif /* kIOFBI2CInterfaceIDsKey */
 }
 
 IOReturn IOI2CInterfaceOpen( io_service_t interface, IOOptionBits options,

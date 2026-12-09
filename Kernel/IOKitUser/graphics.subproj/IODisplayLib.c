@@ -249,7 +249,13 @@ IODisplayCreateOverrides( io_service_t framebuffer, IOOptionBits options,
                     if (CFDictionaryGetTypeID() != CFGetTypeID(obj2))
                         continue;
                     candidate = obj2;
+#ifdef kIODisplayOverrideMatchingKey
                     matching = CFDictionaryGetValue(candidate, CFSTR(kIODisplayOverrideMatchingKey));
+#else
+                    /* MINKAR-INTERFACE-UNSOURCED: the key has no value
+                     * (IOGraphicsTypes.h): the first override applies. */
+                    matching = NULL;
+#endif
                     if (!matching)
                         break;
                     if (CFDictionaryGetTypeID() != CFGetTypeID(matching))
@@ -296,7 +302,12 @@ IODisplayCreateOverrides( io_service_t framebuffer, IOOptionBits options,
             continue;
         bdl = CFBundleCreate( kCFAllocatorDefault, url);
         if( bdl) {
+#ifdef kDisplayBundleKey
             CFDictionarySetValue( dict, CFSTR(kDisplayBundleKey), bdl);
+#endif
+            /* MINKAR-INTERFACE-UNSOURCED: without kDisplayBundleKey the
+             * bundle is not passed on in the dictionary;
+             * GenerateProductName opens it itself. */
             CFRelease(bdl);
         }
         CFRelease(url);
@@ -683,7 +694,25 @@ static void GenerateProductName( CFMutableDictionaryRef dict,
             return;
         CFRetain(key);
     }
+#ifdef kDisplayBundleKey
     bdl = (CFBundleRef) CFDictionaryGetValue( dict, CFSTR(kDisplayBundleKey));
+    if( bdl)
+        CFRetain( bdl );
+#else
+    /* MINKAR-INTERFACE-UNSOURCED: kDisplayBundleKey has no value
+     * (IOGraphicsTypes.h), so the bundle IODisplayCreateOverrides made is not
+     * in the dictionary; open the same one here. */
+    bdl = NULL;
+    {
+        CFURLRef url = CFURLCreateFromFileSystemRepresentation( kCFAllocatorDefault,
+                            (const UInt8 *) DISPLAY_BUNDLE_PATH,
+                            strlen(DISPLAY_BUNDLE_PATH), true );
+        if( url) {
+            bdl = CFBundleCreate( kCFAllocatorDefault, url );
+            CFRelease( url );
+        }
+    }
+#endif
 
     if( !key) {
         char sbuf[ 128 ];
@@ -703,8 +732,11 @@ static void GenerateProductName( CFMutableDictionaryRef dict,
 
         key = CFStringCreateWithCString( kCFAllocatorDefault, name,
                                             kCFStringEncodingMacRoman );
-        if( !key)
+        if( !key) {
+            if( bdl)
+                CFRelease( bdl );
             return;
+        }
     }
 
     if( bdl) {
@@ -732,6 +764,7 @@ static void GenerateProductName( CFMutableDictionaryRef dict,
             CFRelease( localizations );
             CFRelease( ctx.dict );
         }
+        CFRelease( bdl );
     }
     CFRelease( key );
 }
@@ -913,12 +946,14 @@ _IODisplayCreateInfoDictionary(
         if( num)
             CFNumberGetValue( num, kCFNumberSInt32Type, &product );
 
+#ifdef kAppleDisplayTypeKey	/* MINKAR-INTERFACE-UNSOURCED: see IOGraphicsTypes.h */
         num = CFDictionaryGetValue( regDict, CFSTR(kAppleDisplayTypeKey) );
         if( num) {
             CFNumberGetValue( num, kCFNumberSInt32Type, &displayType );
             if( (vendor == kDisplayVendorIDUnknown) && (displayType == 10))
                 product = kDisplayProductIDGeneric;
         }
+#endif
 
         data = CFDictionaryGetValue( regDict, CFSTR(kIODisplayEDIDKey) );
 
@@ -1053,8 +1088,10 @@ _IODisplayCreateInfoDictionary(
 
         if( kDisplayGestaltBrightnessAffectsGammaMask & sint)
             CFDictionaryAddValue( dict, CFSTR(kDisplayBrightnessAffectsGamma), kCFBooleanTrue );
+#ifdef kDisplayViewAngleAffectsGamma	/* MINKAR-INTERFACE-UNSOURCED */
         if( kDisplayGestaltViewAngleAffectsGammaMask & sint)
             CFDictionaryAddValue( dict, CFSTR(kDisplayViewAngleAffectsGamma), kCFBooleanTrue );
+#endif
 
         if (!(kIODisplayNoProductName & options))
             GenerateProductName( dict, edid, displayType, options );
@@ -1066,12 +1103,20 @@ _IODisplayCreateInfoDictionary(
             CFDictionarySetValue( dict, CFSTR(kIODisplayIsDigitalKey), kCFBooleanTrue );
 
             if( kDisplayAppleVendorID == vendor) {
+                /* MINKAR-INTERFACE-UNSOURCED: three of these keys have no
+                 * value (IOGraphicsTypes.h). */
+#ifdef kDisplayFixedPixelFormat
                 CFDictionaryAddValue( dict, CFSTR(kDisplayFixedPixelFormat), kCFBooleanTrue );
+#endif
+#ifdef kDisplaySubPixelLayout
                 sint = kDisplaySubPixelLayoutRGB;
                 makeInt( CFSTR( kDisplaySubPixelLayout ), sint );
+#endif
 
                 CFDictionaryRemoveValue( dict, CFSTR(kDisplayBrightnessAffectsGamma) );
+#ifdef kDisplayViewAngleAffectsGamma
                 CFDictionarySetValue( dict, CFSTR(kDisplayViewAngleAffectsGamma), kCFBooleanTrue );
+#endif
             }
         }
 
@@ -1113,6 +1158,9 @@ _IODisplayCreateInfoDictionary(
         makeInt( CFSTR( kDisplayVerticalImageSize ), sint );
 
         // color info
+#if defined(kDisplayRedPointX) && defined(kDisplayWhiteGamma)
+        /* MINKAR-INTERFACE-UNSOURCED: the chromaticity and gamma keys have
+         * no value (IOGraphicsTypes.h); the dictionary goes without them. */
         low = edid->colorCharacteristics[0];
 
         fnum = (edid->colorCharacteristics[2] << 2) | ((low >> 6) & 3);
@@ -1148,6 +1196,10 @@ _IODisplayCreateInfoDictionary(
         fnum = edid->displayParams[3];
         fnum = (fnum + 100.0) / 100.0;
         addFloat( CFSTR( kDisplayWhiteGamma ) );
+#else
+        (void) low;
+        (void) fnum;
+#endif
 
         if (IODisplayIsHDMISink(dict)) {
             CFDictionarySetValue(dict, CFSTR(kIODisplayIsHDMISinkKey), kCFBooleanTrue);

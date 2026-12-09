@@ -273,24 +273,24 @@ enum {
 #define kDisplayProductID		"DisplayProductID"
 #define kDisplaySerialNumber		"DisplaySerialNumber"
 #define kDisplayProductName		"DisplayProductName"
-#define kDisplayBundleKey		"kDisplayBundleKey"
 #define kDisplayWeekOfManufacture	"DisplayWeekManufacture"
 #define kDisplayYearOfManufacture	"DisplayYearManufacture"
 #define kDisplayHorizontalImageSize	"DisplayHorizontalImageSize"
 #define kDisplayVerticalImageSize	"DisplayVerticalImageSize"
-#define kDisplayRedPointX		"kDisplayRedPointX"
-#define kDisplayRedPointY		"kDisplayRedPointY"
-#define kDisplayGreenPointX		"kDisplayGreenPointX"
-#define kDisplayGreenPointY		"kDisplayGreenPointY"
-#define kDisplayBluePointX		"kDisplayBluePointX"
-#define kDisplayBluePointY		"kDisplayBluePointY"
-#define kDisplayWhitePointX		"kDisplayWhitePointX"
-#define kDisplayWhitePointY		"kDisplayWhitePointY"
-#define kDisplayWhiteGamma		"kDisplayWhiteGamma"
 #define kDisplayBrightnessAffectsGamma	"DisplayBrightnessAffectsGamma"
-#define kDisplayViewAngleAffectsGamma	"kDisplayViewAngleAffectsGamma"
-#define kDisplayFixedPixelFormat	"kDisplayFixedPixelFormat"
-#define kDisplaySubPixelLayout		"kDisplaySubPixelLayout"
+
+/*
+ * MINKAR-INTERFACE-UNSOURCED: no allowed input gives the value of these
+ * info-dictionary keys, so they are not defined here (a provisional value
+ * is never written; Docs/Licensing.md). IOKit.framework leaves them out of
+ * IODisplayCreateInfoDictionary. The maintainer decides.
+ *   kDisplayBundleKey
+ *   kDisplayRedPointX, kDisplayRedPointY, kDisplayGreenPointX,
+ *   kDisplayGreenPointY, kDisplayBluePointX, kDisplayBluePointY,
+ *   kDisplayWhitePointX, kDisplayWhitePointY, kDisplayWhiteGamma
+ *   kDisplayViewAngleAffectsGamma, kDisplayFixedPixelFormat,
+ *   kDisplaySubPixelLayout
+ */
 
 /* ---- Keys: properties in the I/O Registry ---------------------------- */
 
@@ -303,8 +303,12 @@ enum {
 #define kIODisplayIsDigitalKey		"IODisplayIsDigital"
 #define kIODisplayPrefKeyKey		"IODisplayPrefsKey"
 #define kIODisplayAttributesKey		"IODisplayAttributes"
-#define kIODisplayOverrideMatchingKey	"kIODisplayOverrideMatchingKey"
-#define kAppleDisplayTypeKey		"kAppleDisplayTypeKey"
+/*
+ * MINKAR-INTERFACE-UNSOURCED: kAppleDisplayTypeKey (on an IODisplay) and
+ * kIODisplayOverrideMatchingKey (in a display override) have no allowed
+ * input for their value and are not defined. Nothing in the tree publishes
+ * either; IOKit.framework reads them only when they are defined.
+ */
 
 /* IODisplayParameters: a dictionary of parameters, each a dictionary of
  * value, min and max. */
@@ -320,7 +324,9 @@ enum {
 /* On an IOFramebuffer */
 #define kIOFBTransformKey		"IOFBTransform"
 #define kIOFBBuiltInKey			"built-in"
-#define kIOFBI2CInterfaceIDsKey		"kIOFBI2CInterfaceIDsKey"
+/* MINKAR-INTERFACE-UNSOURCED: kIOFBI2CInterfaceIDsKey (a framebuffer's I2C
+ * buses) has no allowed input for its value and is not defined; without
+ * it IOFBGetI2CInterfaceCount finds no bus. */
 #define kIOFBMemorySizeKey		"IOFBMemorySize"
 
 /* On an accelerator, and on a framebuffer pointing at one */
