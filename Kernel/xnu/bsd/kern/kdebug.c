@@ -195,8 +195,15 @@ kd_typefilter_allows(uint32_t debugid)
 }
 
 /*
- * Whether the class and subclass filters let `debugid` in. Events of the
- * DBG_TRACE class always pass: they describe the trace itself.
+ * Whether the class and subclass filters let `debugid` in. The range
+ * filters (KDBG_CLASSTYPE, KDBG_SUBCLSTYPE, KDBG_RANGETYPE) and the value
+ * filter (KDBG_VALCHECK) treat DBG_TRACE events like any other (measured
+ * on the reference with 2 and 8 CPUs: with a filter that lets only DBG_APPS 1
+ * through, no DBG_TRACE event of a new thread, an exec or a trace string
+ * is recorded, and neither TRACE_WRITING_EVENTS event of KERN_KDWRITETR or
+ * KERN_KDWRITETR_V3; with CLASSTYPE 7..8, or 0..255, they are). The
+ * TRACE_LOST_EVENTS record of a read is not an emitted event and is not
+ * filtered (kdebug_common.c).
  */
 static inline bool
 kd_class_allows(uint32_t debugid, bool explicit_only)
@@ -207,15 +214,13 @@ kd_class_allows(uint32_t debugid, bool explicit_only)
 		return kd_typefilter_allows(debugid);
 	}
 	if (flags & KDBG_RANGECHECK) {
-		return (debugid >= kd_range_lo && debugid <= kd_range_hi) ||
-		       KDBG_EXTRACT_CLASS(debugid) == DBG_TRACE;
+		return debugid >= kd_range_lo && debugid <= kd_range_hi;
 	}
 	if (flags & KDBG_VALCHECK) {
 		uint32_t id = debugid & ~KDBG_FUNC_MASK;
 
 		return id == kd_values[0] || id == kd_values[1] ||
-		       id == kd_values[2] || id == kd_values[3] ||
-		       KDBG_EXTRACT_CLASS(debugid) == DBG_TRACE;
+		       id == kd_values[2] || id == kd_values[3];
 	}
 	return !explicit_only;
 }
