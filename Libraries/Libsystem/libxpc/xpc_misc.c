@@ -93,19 +93,52 @@ _xpc_resource_add(struct xpc_resource_list *list, mach_port_t port,
 	list->items[list->count].xr_type = XPC_RESOURCE_PORT;
 	list->items[list->count].xr_port = port;
 	list->items[list->count].xr_disposition = disposition;
+	list->items[list->count].xr_owner = NULL;
 	return (list->count++);
 }
 
-/* The rights a packed message made for itself (fileports): its own. */
-static void
-xpc_resources_release(struct xpc_resource_list *list, bool sent)
+/* A right this task got in a message, released by the type it came as. */
+void
+_xpc_port_dispose(mach_port_t port, mach_msg_type_name_t disposition)
 {
-	for (size_t i = 0; i < list->count; i++)
-		if (!sent && list->items[i].xr_disposition == MACH_MSG_TYPE_MOVE_SEND)
-			mach_port_deallocate(mach_task_self(), list->items[i].xr_port);
+	if (!MACH_PORT_VALID(port))
+		return;
+	if (disposition == MACH_MSG_TYPE_PORT_RECEIVE)
+		mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_RECEIVE, -1);
+	else
+		mach_port_deallocate(mach_task_self(), port);
+}
+
+/*
+ * After a send. Sent, or taken and destroyed by the kernel: the rights the
+ * message moved are gone, and a moved receive right leaves its object.
+ * Kept (the kernel took nothing): the fileports packing made are released,
+ * and a receive right stays with its object.
+ */
+static void
+xpc_resources_release(struct xpc_resource_list *list, bool kept)
+{
+	for (size_t i = 0; i < list->count; i++) {
+		struct xpc_resource *res = &list->items[i];
+
+		if (res->xr_disposition == MACH_MSG_TYPE_MOVE_RECEIVE) {
+			if (!kept && res->xr_owner != NULL)
+				res->xr_owner->xo_port = MACH_PORT_NULL;
+		} else if (kept && res->xr_disposition == MACH_MSG_TYPE_MOVE_SEND) {
+			mach_port_deallocate(mach_task_self(), res->xr_port);
+		}
+	}
 	free(list->items);
 	list->items = NULL;
 	list->count = list->capacity = 0;
+}
+
+/* Rights received and not taken by an object. */
+static void
+xpc_resources_dispose(struct xpc_resource *items, size_t count)
+{
+	for (size_t i = 0; i < count; i++)
+		_xpc_port_dispose(items[i].xr_port, items[i].xr_disposition);
 }
 
 static int
@@ -173,10 +206,14 @@ xpc_object_destroy(struct xpc_object *xo)
 	/* Minkar: an object owns its descriptor and its port right. */
 	if (xo->xo_xpc_type == _XPC_TYPE_FD && xo->xo_fd >= 0)
 		close(xo->xo_fd);
-	if (xo->xo_xpc_type == _XPC_TYPE_ENDPOINT && MACH_PORT_VALID(xo->xo_port))
-		mach_port_mod_refs(mach_task_self(), xo->xo_port,
-		    (xo->xo_flags & _XPC_PORT_RECEIVE) ? MACH_PORT_RIGHT_RECEIVE :
-		    MACH_PORT_RIGHT_SEND, -1);
+	/* A send right whose port died is a dead name: deallocate takes both. */
+	if (xo->xo_xpc_type == _XPC_TYPE_ENDPOINT && MACH_PORT_VALID(xo->xo_port)) {
+		if (xo->xo_flags & _XPC_PORT_RECEIVE)
+			mach_port_mod_refs(mach_task_self(), xo->xo_port,
+			    MACH_PORT_RIGHT_RECEIVE, -1);
+		else
+			mach_port_deallocate(mach_task_self(), xo->xo_port);
+	}
 	if (xo->xo_xpc_type == _XPC_TYPE_SHMEM && MACH_PORT_VALID(xo->xo_port))
 		mach_port_deallocate(mach_task_self(), xo->xo_port);
 	if (xo->xo_xpc_type == _XPC_TYPE_STRING)
@@ -379,6 +416,17 @@ ld2xpc(launch_data_t ld)
 		xo = xpc_array_create(NULL, 0);
 		for (uint64_t i = 0; i < ld->_array_cnt; i++)
 			xpc_array_append_value(xo, ld2xpc(ld->_array[i]));
+	} else if (ld->type == LAUNCH_DATA_FD) {
+		/* The object closes its descriptor: a copy of the data's. */
+		val.fd = ld->fd >= 0 ? dup((int)ld->fd) : -1;
+		xo = _xpc_prim_create(_XPC_TYPE_FD, val, 1);
+	} else if (ld->type == LAUNCH_DATA_MACHPORT) {
+		/* The object releases its right: a send right of its own. */
+		val.port = (mach_port_t)ld->mp;
+		if (MACH_PORT_VALID(val.port) && mach_port_mod_refs(mach_task_self(),
+		    val.port, MACH_PORT_RIGHT_SEND, 1) != KERN_SUCCESS)
+			val.port = MACH_PORT_NULL;
+		xo = _xpc_prim_create(_XPC_TYPE_ENDPOINT, val, 0);
 	} else {
 		val.ui = ld->mp;
 		xo = _xpc_prim_create(ld_to_xpc_type[ld->type], val, ld->string_len);	
@@ -412,13 +460,14 @@ xpc_pipe_send(xpc_object_t xobj, uint64_t id, xpc_port_t local, xpc_port_t remot
 	_xpc_resources = NULL;
 	if (err != 0) {
 		debugf("pack failed");
-		xpc_resources_release(&resources, false);
+		xpc_resources_release(&resources, true);
 		return (-1);
 	}
 
+	bool kept = false;
 	err = transport->xt_send(local, remote, buf, size, resources.items,
-	    resources.count);
-	xpc_resources_release(&resources, err == 0);
+	    resources.count, &kept);
+	xpc_resources_release(&resources, err != 0 && kept);
 	free(buf);
 	if (err != 0) {
 		errno = err;
@@ -452,24 +501,31 @@ xpc_pipe_receive(xpc_port_t local, xpc_port_t *remote, xpc_object_t *result,
 	if (length < sizeof(*header) || header->length > length - sizeof(*header) ||
 	    header->version != XPC_PROTOCOL_VERSION) {
 		debugf("invalid message");
-		for (size_t i = 0; i < nresources; i++)
-			mach_port_deallocate(mach_task_self(), items[i].xr_port);
-		free(items);
-		free(buffer);
-		return (-1);
+		*result = NULL;
+	} else {
+		*id = header->id;
+		resources.items = items;
+		resources.count = resources.capacity = nresources;
+		_xpc_resources = &resources;
+		*result = xpc_unpack((char *)buffer + sizeof(*header), header->length);
+		_xpc_resources = NULL;
 	}
-
-	*id = header->id;
-	resources.items = items;
-	resources.count = resources.capacity = nresources;
-	_xpc_resources = &resources;
-	*result = xpc_unpack((char *)buffer + sizeof(*header), header->length);
-	_xpc_resources = NULL;
+	/* What no object took (an object takes its right and clears it). */
+	xpc_resources_dispose(items, nresources);
 	free(items);
 	free(buffer);
 
-	if (*result == NULL)
+	/* A message is a dictionary (xpc_pipe_send() sends nothing else). */
+	if (*result != NULL && xpc_get_type(*result) != XPC_TYPE_DICTIONARY) {
+		xpc_release(*result);
+		*result = NULL;
+	}
+	if (*result == NULL) {
+		/* Its reply right goes with it. */
+		_xpc_port_dispose((mach_port_t)*remote, MACH_MSG_TYPE_PORT_SEND);
+		*remote = (xpc_port_t)MACH_PORT_NULL;
 		return (-1);
+	}
 
 	/* A message from the wire: xpc_dictionary_create_reply() may answer it. */
 	((struct xpc_object *)*result)->xo_flags |= _XPC_FROM_WIRE;

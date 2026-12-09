@@ -542,11 +542,16 @@ xpc_copy(xpc_object_t obj)
 			return _xpc_prim_create(xo->xo_xpc_type, xo->xo_u, 1);
 
 		case _XPC_TYPE_ENDPOINT:
+			/* A receive right has one owner: the object itself. */
+			if (xo->xo_flags & _XPC_PORT_RECEIVE)
+				return (xpc_retain(obj));
 			/* A copy holds a send right of its own. */
-			if (!(xo->xo_flags & _XPC_PORT_RECEIVE) && MACH_PORT_VALID(xo->xo_port))
-				mach_port_mod_refs(mach_task_self(), xo->xo_port, MACH_PORT_RIGHT_SEND, 1);
-			return _xpc_prim_create_flags(xo->xo_xpc_type, xo->xo_u, 1,
-			    xo->xo_flags & _XPC_PORT_RECEIVE);
+			if (MACH_PORT_VALID(xo->xo_port) && mach_port_mod_refs(mach_task_self(),
+			    xo->xo_port, MACH_PORT_RIGHT_SEND, 1) != KERN_SUCCESS) {
+				xpc_u none = { .port = MACH_PORT_NULL };
+				return _xpc_prim_create(xo->xo_xpc_type, none, 1);
+			}
+			return _xpc_prim_create(xo->xo_xpc_type, xo->xo_u, 1);
 
 		case _XPC_TYPE_STRING:
 			return xpc_string_create(xpc_string_get_string_ptr(xo));

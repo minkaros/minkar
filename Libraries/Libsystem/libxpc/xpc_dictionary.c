@@ -97,7 +97,9 @@ mpack2xpc_extension(int8_t type, const char *data, size_t length)
 		struct xpc_resource *res = read_resource(data, length);
 		xpc_u val;
 
-		if (res == NULL)
+		/* The right must be what the tag says: the object releases it so. */
+		if (res == NULL || res->xr_disposition != (type == XPC_MPACK_EXT_RECEIVE ?
+		    MACH_MSG_TYPE_PORT_RECEIVE : MACH_MSG_TYPE_PORT_SEND))
 			return (NULL);
 		val.port = res->xr_port;
 		res->xr_port = MACH_PORT_NULL;		/* the object has it */
@@ -110,7 +112,7 @@ mpack2xpc_extension(int8_t type, const char *data, size_t length)
 		uint64_t size = 0;
 		xpc_u val;
 
-		if (res == NULL)
+		if (res == NULL || res->xr_disposition != MACH_MSG_TYPE_PORT_SEND)
 			return (NULL);
 		for (int i = 4; i < 12; i++)
 			size = size << 8 | (uint8_t)data[i];
@@ -124,7 +126,7 @@ mpack2xpc_extension(int8_t type, const char *data, size_t length)
 		struct xpc_object *xo;
 		xpc_u val;
 
-		if (res == NULL)
+		if (res == NULL || res->xr_disposition != MACH_MSG_TYPE_PORT_SEND)
 			return (NULL);
 		val.fd = fileport_makefd(res->xr_port);
 		mach_port_deallocate(mach_task_self(), res->xr_port);
@@ -205,8 +207,12 @@ mpack2xpc(const mpack_node_t node)
 			xpc_object_t value = mpack2xpc(
 			    mpack_node_map_value_at(node, i));
 
-			if (value == NULL)
+			if (value == NULL || key == NULL) {
+				free(key);
+				if (value != NULL)
+					xpc_release(value);
 				continue;
+			}
 			xpc_dictionary_set_value(xotmp, key, value);
 			xpc_release(value);	/* the dictionary keeps it */
 			free(key);		/* and copies the key */
@@ -299,25 +305,33 @@ xpc2mpack(mpack_writer_t *writer, xpc_object_t obj)
 	case _XPC_TYPE_ENDPOINT: {
 		struct xpc_object *xo = obj;
 		bool receive = (xo->xo_flags & _XPC_PORT_RECEIVE) != 0;
-		size_t index = _xpc_resources == NULL ? (size_t)-1 :
-		    _xpc_resource_add(_xpc_resources, xo->xo_port,
-		    receive ? MACH_MSG_TYPE_MOVE_RECEIVE : MACH_MSG_TYPE_COPY_SEND);
+		mach_port_t port = xo->xo_port;
+		size_t index = (size_t)-1;
 
+		/* A receive right moves once: an object met again is nil. */
+		if (receive && _xpc_resources != NULL)
+			for (size_t i = 0; i < _xpc_resources->count; i++)
+				if (_xpc_resources->items[i].xr_owner == xo)
+					port = MACH_PORT_NULL;
+		if (MACH_PORT_VALID(port) && _xpc_resources != NULL)
+			index = _xpc_resource_add(_xpc_resources, port,
+			    receive ? MACH_MSG_TYPE_MOVE_RECEIVE : MACH_MSG_TYPE_COPY_SEND);
 		if (index == (size_t)-1) {
 			mpack_write_nil(writer);
 			break;
 		}
-		/* A receive right leaves with the message. */
+		/* A receive right leaves its object once the message is sent. */
 		if (receive)
-			xo->xo_port = MACH_PORT_NULL;
+			_xpc_resources->items[index].xr_owner = xo;
 		write_index(writer, receive ? XPC_MPACK_EXT_RECEIVE : XPC_MPACK_EXT_ENDPOINT, index);
 		break;
 	}
 
 	case _XPC_TYPE_SHMEM: {
 		struct xpc_object *xo = obj;
-		size_t index = _xpc_resources == NULL ? (size_t)-1 :
-		    _xpc_resource_add(_xpc_resources, xo->xo_port, MACH_MSG_TYPE_COPY_SEND);
+		mach_port_t port = xo->xo_port;
+		size_t index = _xpc_resources == NULL || !MACH_PORT_VALID(port) ? (size_t)-1 :
+		    _xpc_resource_add(_xpc_resources, port, MACH_MSG_TYPE_COPY_SEND);
 		char payload[12];
 		uint64_t size = xo->xo_size;
 
@@ -434,9 +448,11 @@ xpc_dictionary_set_mach_send(xpc_object_t xdict, const char *key,
 	struct xpc_object *xotmp;
 	xpc_u val;
 
-	/* The dictionary holds a send right of its own. */
-	if (MACH_PORT_VALID(port))
-		mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_SEND, 1);
+	/* The dictionary holds a send right of its own (none if the port died:
+	 * a dead name cannot gain a send right). */
+	if (MACH_PORT_VALID(port) &&
+	    mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_SEND, 1) != KERN_SUCCESS)
+		port = MACH_PORT_NULL;
 	val.port = port;
 	xotmp = _xpc_prim_create(_XPC_TYPE_ENDPOINT, val, 0);
 
@@ -453,7 +469,9 @@ xpc_dictionary_copy_mach_send(xpc_object_t xdict, const char *key)
 	if (xotmp == NULL || xotmp->xo_xpc_type != _XPC_TYPE_ENDPOINT ||
 	    (xotmp->xo_flags & _XPC_PORT_RECEIVE) || !MACH_PORT_VALID(xotmp->xo_port))
 		return (MACH_PORT_NULL);
-	mach_port_mod_refs(mach_task_self(), xotmp->xo_port, MACH_PORT_RIGHT_SEND, 1);
+	/* The port died: no right to give (the caller would release ours). */
+	if (mach_port_mod_refs(mach_task_self(), xotmp->xo_port, MACH_PORT_RIGHT_SEND, 1) != KERN_SUCCESS)
+		return (MACH_PORT_NULL);
 	return (xotmp->xo_port);
 }
 
