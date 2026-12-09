@@ -93,22 +93,26 @@ extern const OSSymbol *        gIOPCIHPTypeKey;
 extern const OSSymbol *        gIOPCITunnelledKey;
 extern const OSSymbol *        gIOPCIHotplugCapableKey;
 extern const OSSymbol *        gIOPCIThunderboltKey;
+/* MINKAR-INTERFACE-UNSOURCED: no allowed input gives the name of the
+ * property that hides a function, so this stays NULL and the configurator
+ * hides none. The maintainer decides. */
 extern const OSSymbol *        gIOPCIDeviceHiddenKey;
 
 /*
  * Properties of ACPI namespace devices the configurator reads (the path of
- * a nub's ACPI device, its _DSD-style properties, and one of those that
- * marks a port whose link comes and goes). Minkar's IOACPIFamily publishes
- * none of them yet; the names follow the identifiers.
+ * a nub's ACPI device and its _DSD-style properties). Minkar's IOACPIFamily
+ * publishes none of them yet.
+ *
+ * MINKAR-INTERFACE-UNSOURCED: kACPIPCILinkChangeKey (the property among
+ * those that marks a port whose link comes and goes) has no allowed input
+ * for its value and is not defined; the configurator does without it. The
+ * maintainer decides.
  */
 #ifndef kACPIDevicePathKey
 #define kACPIDevicePathKey       "acpi-path"
 #endif
 #ifndef kACPIDevicePropertiesKey
 #define kACPIDevicePropertiesKey "device-properties"
-#endif
-#ifndef kACPIPCILinkChangeKey
-#define kACPIPCILinkChangeKey    "PCILinkChange"
 #endif
 
 /* The platform functions the family asks the platform expert for. */
