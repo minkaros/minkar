@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2015 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -2183,7 +2184,13 @@ static int32_t __CFRunLoopRun(CFRunLoopRef rl, CFRunLoopModeRef rlm, CFTimeInter
 		mach_msg_header_t *reply = NULL;
 		sourceHandledThisLoop = __CFRunLoopDoSource1(rl, rlm, rls, msg, msg->msgh_size, &reply) || sourceHandledThisLoop;
 		if (NULL != reply) {
-		    (void)mach_msg(reply, MACH_SEND_MSG, reply->msgh_size, 0, MACH_PORT_NULL, 0, MACH_PORT_NULL);
+		    kern_return_t sendRet = mach_msg(reply, MACH_SEND_MSG, reply->msgh_size, 0, MACH_PORT_NULL, 0, MACH_PORT_NULL);
+		    // A reply the kernel did not take (the requester is gone and
+		    // its send-once right is a dead name) still holds that right
+		    // and any memory it carries: destroy it, as a MIG server does.
+		    if (MACH_SEND_INVALID_DEST == sendRet || MACH_SEND_TIMED_OUT == sendRet || MACH_SEND_INTERRUPTED == sendRet) {
+			mach_msg_destroy(reply);
+		    }
 		    CFAllocatorDeallocate(kCFAllocatorSystemDefault, reply);
 		}
 	    }
