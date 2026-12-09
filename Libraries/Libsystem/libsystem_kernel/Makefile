@@ -123,10 +123,6 @@ SRCS += \
 SRCS += \
 	sigaltstack.c
 
-# vfork(), which Darwin 25's libsyscall left to Libc, until Libc moves too
-SRCS += \
-	vfork.c
-
 # Work interval instances, which libdispatch's workgroups use and the
 # published libsyscall leaves out (Minkar's own)
 SRCS += \
@@ -291,6 +287,10 @@ ${.OBJDIR}/libsyscalls.a: ${XNU}/bsd/kern/syscalls.master ${.OBJDIR}/copy_defs.s
 	${XNU}/libsyscall/xcodescripts/create-syscalls.pl \
 	  ${XNU}/bsd/kern/syscalls.master ${XNU}/libsyscall/custom \
 	  ${XNU}/libsyscall/Platforms MacOSX ${.OBJDIR}/sys
+	# No ___vfork: the kernel has no vfork(2) (trap 66 is nosys without
+	# CONFIG_VFORK), and Libc's vfork() is fork() (__fork). The script takes
+	# every #if of syscalls.master as true, so it would make the stub.
+	sed -i -e '/\/___vfork\.s$$/d' ${.OBJDIR}/sys/stubs.list
 	env SDKROOT=${MINKAR_SDKROOT} SDK_INSTALL_HEADERS_ROOT=. \
 	OTHER_CFLAGS="${XNU_HDRS}" MACOS_VERSION_MIN=${MACOS_VERSION_MIN} \
 	BUILT_PRODUCTS_DIR=${.OBJDIR} \
