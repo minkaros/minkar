@@ -84,3 +84,24 @@ xnu's files, so work on them is not shared:
 Already done: dtrace's files under the APSL 1.1 are Minkar's own, and minkar-toolchain's CTF
 tools have none. hfs.util is rewritten in a clean room (BSD-2-Clause), and fstyp_hfs,
 which nothing used, is gone.
+
+## What the rewrites of IOGraphics and IOPCIFamily left out
+
+The clean-room rewrites of IOGraphics and IOPCIFamily on `darwin25` (5–6 Dec 2026) keep only
+what the tree uses: IOGraphics went from about 14,600 lines to 2,100. An audit on 2026-12-08
+compared what each family offered with what the rewrite offers, and what the tree and the
+designated apps' binaries ask for. It found 34 parts left out. What happens to each kind,
+as the maintainer decided on 2026-12-08:
+
+| Left out | Risk | What happens |
+|---|---|---|
+| Display registry keys whose value was the name of their own macro (`a8fbedd68d`): the published values, which binaries compile in, were not used | high | Corrected now, in a clean room, from cited allowed inputs only; a test reads the keys as a published binary does (gate M4) |
+| Saving and restoring PCI devices' state across sleep, ASPM, LTR | medium | A requirement of system sleep (ACPI S3) |
+| Hardware gamma and color lookup tables | medium | With color management |
+| The C++ ABI of `IOFramebuffer`, `IOPCIDevice` and `IOPCIBridge` (virtual method order, reserved slots, layout) | medium | Preserved from now on; on 2026-12-08 the rewrites do not match it yet (reserved slots missing) |
+| Custom display timings, DDC over I2C, backlight fades, VT-d, Thunderbolt and PCIe hot-plug, the older MSI interface | medium | Wait until a designated binary, the noisy-stub log or the test hardware asks for them; Thunderbolt is on PC 2's list of checks |
+| The boot framebuffer, IONDRVSupport, the blit plug-in, the hardware cursor and its shared memory, AGP, mapped I/O for non-x86 | low | Out |
+
+Whatever an app or a driver could call that was left out comes back as a noisy stub, not as
+a missing symbol. The audit's tables, which name the originals' contents, are kept outside
+the repository.
