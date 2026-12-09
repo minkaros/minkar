@@ -41,9 +41,9 @@ extern "C" {
 #endif
 
 /* The window server's connection's methods that IOFramebufferUserClient
- * dispatches (WSDisplay.m calls 1, 2, 4, 5, 6, 7 and 19 by number). Every
- * selector below kIOFBMethodCount takes a call of a fixed shape; the
- * others return kIOReturnUnsupported. */
+ * dispatches (WSDisplay.m calls 1, 2, 4, 5, 6, 7 and 19 by number). Each
+ * takes a call of a fixed shape. Any other selector is not implemented: a
+ * noisy stub (kIOReturnUnsupported and a line in the kernel log). */
 enum {
 	kIOFBMethodGetPixelInformation		= 1,	/* in: mode, depth, aperture; out: struct */
 	kIOFBMethodGetCurrentDisplayMode	= 2,	/* out: mode, depth */
