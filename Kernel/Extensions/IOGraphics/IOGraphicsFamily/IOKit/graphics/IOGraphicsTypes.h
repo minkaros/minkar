@@ -262,15 +262,22 @@ enum {
 
 /* ---- Keys: IODisplayCreateInfoDictionary and the display overrides --- */
 
+/*
+ * A key's value is interface: a published binary carries it compiled in
+ * and must find it. Each value below comes from an allowed input
+ * (Docs/Licensing.md, "How a file goes"), and the commit that set it
+ * cites the project, file, line and commit it was taken from.
+ */
+
 #define kDisplayVendorID		"DisplayVendorID"
 #define kDisplayProductID		"DisplayProductID"
 #define kDisplaySerialNumber		"DisplaySerialNumber"
-#define kDisplayProductName		"kDisplayProductName"
+#define kDisplayProductName		"DisplayProductName"
 #define kDisplayBundleKey		"kDisplayBundleKey"
-#define kDisplayWeekOfManufacture	"kDisplayWeekOfManufacture"
-#define kDisplayYearOfManufacture	"kDisplayYearOfManufacture"
-#define kDisplayHorizontalImageSize	"kDisplayHorizontalImageSize"
-#define kDisplayVerticalImageSize	"kDisplayVerticalImageSize"
+#define kDisplayWeekOfManufacture	"DisplayWeekManufacture"
+#define kDisplayYearOfManufacture	"DisplayYearManufacture"
+#define kDisplayHorizontalImageSize	"DisplayHorizontalImageSize"
+#define kDisplayVerticalImageSize	"DisplayVerticalImageSize"
 #define kDisplayRedPointX		"kDisplayRedPointX"
 #define kDisplayRedPointY		"kDisplayRedPointY"
 #define kDisplayGreenPointX		"kDisplayGreenPointX"
@@ -288,14 +295,14 @@ enum {
 /* ---- Keys: properties in the I/O Registry ---------------------------- */
 
 /* On an IODisplay (AppleDisplay, AppleBacklightDisplay) */
-#define kIODisplayEDIDKey		"kIODisplayEDIDKey"
-#define kIODisplayEDIDOriginalKey	"kIODisplayEDIDOriginalKey"
+#define kIODisplayEDIDKey		"IODisplayEDID"
+#define kIODisplayEDIDOriginalKey	"IODisplayEDIDOriginal"
 #define kIODisplayLocationKey		"IODisplayLocation"
 #define kIODisplayConnectFlagsKey	"IODisplayConnectFlags"
-#define kIODisplayHasBacklightKey	"kIODisplayHasBacklightKey"
-#define kIODisplayIsDigitalKey		"kIODisplayIsDigitalKey"
+#define kIODisplayHasBacklightKey	"IODisplayHasBacklight"
+#define kIODisplayIsDigitalKey		"IODisplayIsDigital"
 #define kIODisplayPrefKeyKey		"IODisplayPrefsKey"
-#define kIODisplayAttributesKey		"kIODisplayAttributesKey"
+#define kIODisplayAttributesKey		"IODisplayAttributes"
 #define kIODisplayOverrideMatchingKey	"kIODisplayOverrideMatchingKey"
 #define kAppleDisplayTypeKey		"kAppleDisplayTypeKey"
 
@@ -305,20 +312,20 @@ enum {
 #define kIODisplayValueKey		"value"
 #define kIODisplayMinValueKey		"min"
 #define kIODisplayMaxValueKey		"max"
-#define kIODisplayParametersCommitKey	"kIODisplayParametersCommitKey"
+#define kIODisplayParametersCommitKey	"commit"
 
 /* The parameters themselves (their keys in IODisplayParameters). */
-#define kIODisplayBrightnessKey		"kIODisplayBrightnessKey"
+#define kIODisplayBrightnessKey		"brightness"
 
 /* On an IOFramebuffer */
 #define kIOFBTransformKey		"IOFBTransform"
-#define kIOFBBuiltInKey			"kIOFBBuiltInKey"
+#define kIOFBBuiltInKey			"built-in"
 #define kIOFBI2CInterfaceIDsKey		"kIOFBI2CInterfaceIDsKey"
 #define kIOFBMemorySizeKey		"IOFBMemorySize"
 
 /* On an accelerator, and on a framebuffer pointing at one */
-#define kIOAccelTypesKey		"kIOAccelTypesKey"
-#define kIOAccelIndexKey		"kIOAccelIndexKey"
+#define kIOAccelTypesKey		"IOAccelTypes"
+#define kIOAccelIndexKey		"IOAccelIndex"
 #define kIOAcceleratorClassName		"IOAccelerator"
 
 #ifdef __cplusplus
