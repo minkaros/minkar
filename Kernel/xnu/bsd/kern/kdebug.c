@@ -1764,6 +1764,17 @@ kd_sysctl_op(int op, int value, bool has_value, struct sysctl_req *req)
 		error = kd_with_fd(value, kd_events_to_sink, &job);
 		if (error == 0) {
 			req->oldidx = (size_t)job.count;
+			/*
+			 * Once written, the matching end event, with the number of
+			 * events written in its first argument and the others zero,
+			 * stays in the storage (measured on the reference with 2
+			 * and 8 CPUs, 20 writes, raw and V3: 0x0702000e, arg1 the
+			 * length returned (90616 after a write that returned
+			 * 90616), before any event emitted after the call;
+			 * filtered like any DBG_TRACE event).
+			 */
+			kernel_debug(TRACE_WRITING_EVENTS | DBG_FUNC_END,
+			    (uintptr_t)job.count, 0, 0, 0, 0);
 		}
 		return error;
 	case KERN_KDWRITEMAP:
