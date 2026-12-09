@@ -1591,6 +1591,12 @@ __asl_server_create_aux_link
 	if (kstatus != KERN_SUCCESS)
 	{
 		free(url);
+#if defined(__MINKAR__)
+		/* a failed call returns no file: release the port made above */
+		mach_port_deallocate(mach_task_self(), *fileport);
+		*fileport = MACH_PORT_NULL;
+		*newurlCnt = 0;
+#endif // __MINKAR__
 		*status = ASL_STATUS_FAILED;
 		return KERN_SUCCESS;
 	}
