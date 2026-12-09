@@ -1208,12 +1208,14 @@ kd_read_events(struct kd_sink *s, uint64_t max, bool chunked, uint64_t *count)
  * The legacy map file: RAW_header, thread_count map entries (the threads,
  * then zeroed entries), the CPU map, padded to a page. Without a thread map
  * the entries are all zero and the result is ENODATA, after writing the
- * file. thread_count is measured: 148 threads give 512 and 448 give 768
- * (the count plus 256, rounded up to 256), and without a map it is 384
- * (8 CPUs, 4 GiB; whether it depends on either was not measured).
+ * file. thread_count is measured on the reference: with n threads in the
+ * map it is (n / 128 + 3) * 128, in steps of 128 entries (a page of 32-byte
+ * entries) at n = 256, 384, 512, ...; 1980 measurements, n from 151 to
+ * 2596, with 1, 2, 4, 8 and 16 CPUs, none off the rule. Without a map it
+ * is 384, the same rule with n = 0.
  */
-#define KD_MAP_FILE_ROUND    256U
-#define KD_MAP_FILE_EMPTY    384U
+#define KD_MAP_FILE_STEP     128U
+#define KD_MAP_FILE_SPARE    3U
 static int
 kd_write_map(struct kd_sink *s)
 {
@@ -1228,9 +1230,7 @@ kd_write_map(struct kd_sink *s)
 
 	clock_get_calendar_microtime(&secs, &usecs);
 	hdr.version_no = RAW_VERSION1;
-	slots = have_map ?
-	    roundup(kd_map_count + KD_MAP_FILE_ROUND, KD_MAP_FILE_ROUND) :
-	    KD_MAP_FILE_EMPTY;
+	slots = (used / KD_MAP_FILE_STEP + KD_MAP_FILE_SPARE) * KD_MAP_FILE_STEP;
 	hdr.thread_count = (int)slots;
 	hdr.TOD_secs = (uint64_t)secs;
 	hdr.TOD_usecs = (uint32_t)usecs;
