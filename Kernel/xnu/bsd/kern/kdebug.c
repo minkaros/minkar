@@ -1107,6 +1107,15 @@ kdebug_startup(void)
 	kd_report_boot_args();
 	if (PE_parse_boot_argn("trace", &n, sizeof(n)) && n != 0) {
 		if (kd_kernel_setup(n) == 0) {
+			/*
+			 * Boot tracing does not wrap: once the storage is full it
+			 * stops, keeping the first events (measured on the
+			 * reference with trace=1, 100000 and 300000 and 1 to 16
+			 * CPUs: KERN_KDGETBUF right after boot reads flags
+			 * 0x8000010a, KDBG_NOWRAP and KDBG_WRAPPED set, and nolog
+			 * 1). trace_wake= was not measured and keeps wrapping.
+			 */
+			kd_flag_set(KDBG_NOWRAP);
 			kdebug_enable = KDEBUG_ENABLE_TRACE;
 			kd_publish_state();
 		}
