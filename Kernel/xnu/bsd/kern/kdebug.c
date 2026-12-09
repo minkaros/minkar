@@ -937,12 +937,13 @@ kdebug_reset(void)
 	kd_publish_state();
 }
 
-static int kd_setup_streams(uint32_t nstreams, uint32_t ncpus);
+static int kd_setup_streams(uint32_t nstreams, uint32_t ncpus,
+    uint32_t min_blocks);
 
 static int
 kd_setup(void)
 {
-	return kd_setup_streams(kd_cpumap_count(), kd_cpus());
+	return kd_setup_streams(kd_cpumap_count(), kd_cpus(), KDS_MIN_BLOCKS);
 }
 
 /*
@@ -951,11 +952,23 @@ kd_setup(void)
  * with trace_wake=<n_events> on the wake path out of hibernation (Intel
  * only).
  *
- * At STARTUP(KTRACE) no process exists and the number of CPUs is not known
- * yet (ml_wait_max_cpus() would wait for the platform), so the storage gets
- * a stream for every possible CPU and coprocessor, its minimum size counts
- * one CPU, and no thread map is made. The kernel owns ktrace until user space resets it.
+ * At STARTUP(KTRACE) no process exists and ml_wait_max_cpus() would wait
+ * for the platform, so the storage gets a stream for every possible CPU
+ * and coprocessor, its minimum size counts the CPUs of
+ * ml_early_cpu_max_number() (osfmk/machine/machine_routines.h:90-103,
+ * usable after STARTUP_SUB_TUNABLES; on x86 the CPUs ACPI reports, capped
+ * by cpus=, osfmk/i386/machine_routines.c:855-865 and i386_init.c:966-972,
+ * all APSL 2.0), and no thread map is made. The kernel owns ktrace until
+ * user space resets it.
  */
+
+static uint32_t
+kd_boot_cpus(void)
+{
+	int max = ml_early_cpu_max_number();
+
+	return (uint32_t)MIN(MAX(max + 1, 1), (int)KDS_MAX_CPUS);
+}
 
 static int
 kd_kernel_setup(uint32_t nevents)
@@ -965,7 +978,8 @@ kd_kernel_setup(uint32_t nevents)
 	ktrace_start_single_threaded();
 	ktrace_kernel_configure(KTRACE_KDEBUG);
 	kd_nevents_asked = (int)MIN(nevents, (uint32_t)INT32_MAX);
-	error = kd_setup_streams(KDS_MAX_STREAMS, 1);
+	error = kd_setup_streams(KDS_MAX_STREAMS, kd_boot_cpus(),
+	    KDS_MIN_BLOCKS_BOOT);
 	ktrace_end_single_threaded();
 	return error;
 }
@@ -1033,11 +1047,11 @@ kd_max_events(void)
 }
 
 /*
- * `nstreams` streams are made; the minimum size counts `ncpus` CPUs (see
- * KDS_MIN_BLOCKS in kdebug_store.h).
+ * `nstreams` streams are made; the minimum size is `min_blocks` blocks plus
+ * KDS_MIN_BLOCKS_PER_CPU per CPU of `ncpus` (see kdebug_store.h).
  */
 static int
-kd_setup_streams(uint32_t nstreams, uint32_t ncpus)
+kd_setup_streams(uint32_t nstreams, uint32_t ncpus, uint32_t min_blocks)
 {
 	uint64_t want = (kd_nevents_asked > 0) ? (uint64_t)kd_nevents_asked : 0;
 	uint64_t blocks;
@@ -1046,7 +1060,7 @@ kd_setup_streams(uint32_t nstreams, uint32_t ncpus)
 
 	want = MIN(want, kd_max_events());
 	blocks = want / KDS_BLOCK_EVENTS;
-	blocks = MAX(blocks, KDS_MIN_BLOCKS + (uint64_t)KDS_MIN_BLOCKS_PER_CPU * ncpus);
+	blocks = MAX(blocks, min_blocks + (uint64_t)KDS_MIN_BLOCKS_PER_CPU * ncpus);
 	nevents = (uint32_t)MIN(blocks * KDS_BLOCK_EVENTS,
 	    (uint64_t)INT32_MAX / KDS_BLOCK_EVENTS * KDS_BLOCK_EVENTS);
 
