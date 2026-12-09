@@ -153,6 +153,8 @@ pbs_clear(mach_port_t server, audit_token_t token, pb_name_t name, int32_t *coun
 	return KERN_SUCCESS;
 }
 
+/* The request's out-of-line bytes (here and in pbs_promise) belong to the
+   MIG stub, which deallocates them when the routine returns. */
 kern_return_t
 pbs_set_data(mach_port_t server, audit_token_t token, pb_name_t name, int32_t count,
     pb_name_t type, uint8_t *bytes, mach_msg_type_number_t bytesCnt, int32_t *result)
@@ -184,7 +186,6 @@ pbs_set_data(mach_port_t server, audit_token_t token, pb_name_t name, int32_t co
 done:
 	if (t != NULL)
 		CFRelease(t);
-	mach_vm_deallocate(mach_task_self(), (mach_vm_address_t)(uintptr_t)bytes, bytesCnt);
 	return KERN_SUCCESS;
 }
 
@@ -306,7 +307,6 @@ pbs_promise(mach_port_t server, audit_token_t token, pb_name_t name, int32_t cou
 		p->provider = port;
 		*result = 0;
 	}
-	mach_vm_deallocate(mach_task_self(), (mach_vm_address_t)(uintptr_t)kinds, kindsCnt);
 	return KERN_SUCCESS;
 }
 
