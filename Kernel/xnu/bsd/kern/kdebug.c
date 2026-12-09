@@ -992,12 +992,119 @@ kd_kernel_setup(uint32_t nevents)
  * one-letter boot-arg, the console message when boot tracing starts, and
  * the kdebug debug sysctl node with its two children. None has a source
  * among the allowed files and none is a number that can be measured.
+ * Instead, a boot-arg that starts with "trace_" and that kdebug does not
+ * read is reported on the console (kd_report_boot_args() below).
  */
+
+#define KD_BOOT_ARG_PREFIX "trace_"
+
+/* The "trace_" boot-args kdebug reads; "trace" itself has no underscore. */
+static const char *const kd_boot_args_read[] = { "trace_wake" };
+
+/*
+ * The command line is walked as PE_parse_boot_argn() reads it
+ * (pexpert/gen/bootargs.c:96-186 and isargsep() at 321-328, APSL 2.0):
+ * arguments are separated by spaces and tabs, and a name ends at '=' or at
+ * a separator. A name may start with '-' (a flag); such a name does not
+ * start with "trace_".
+ */
+static inline bool
+kd_boot_arg_sep(char c)
+{
+	return c == ' ' || c == '\t' || c == '\0';
+}
+
+static size_t
+kd_boot_arg_name_len(const char *arg)
+{
+	size_t len = 0;
+
+	while (!kd_boot_arg_sep(arg[len]) && arg[len] != '=') {
+		len++;
+	}
+	return len;
+}
+
+/* The next argument at or after `p`, or NULL at the end of the line. */
+static const char *
+kd_boot_arg_next(const char *p)
+{
+	while (*p == ' ' || *p == '\t') {
+		p++;
+	}
+	return *p == '\0' ? NULL : p;
+}
+
+static const char *
+kd_boot_arg_skip(const char *p)
+{
+	while (!kd_boot_arg_sep(*p)) {
+		p++;
+	}
+	return p;
+}
+
+static bool
+kd_boot_arg_is_read(const char *name, size_t len)
+{
+	for (size_t i = 0; i < sizeof(kd_boot_args_read) /
+	    sizeof(kd_boot_args_read[0]); i++) {
+		if (strlen(kd_boot_args_read[i]) == len &&
+		    strncmp(kd_boot_args_read[i], name, len) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* Whether an argument before `arg` on the line has the same name. */
+static bool
+kd_boot_arg_seen(const char *line, const char *arg, size_t len)
+{
+	for (const char *p = kd_boot_arg_next(line); p != NULL && p < arg;
+	    p = kd_boot_arg_next(kd_boot_arg_skip(p))) {
+		if (kd_boot_arg_name_len(p) == len && strncmp(p, arg, len) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/*
+ * Reports, once each, the boot-args that start with "trace_" and that
+ * kdebug does not read, under the name they came with: an unsupported
+ * tracing boot-arg is not ignored in silence (maintainer's decision of
+ * 2026-12-09). The line comes from PE_boot_args()
+ * (pexpert/pexpert/pexpert.h:348, APSL 2.0). The message is Minkar's own.
+ */
+static void
+kd_report_boot_args(void)
+{
+	const char *line = PE_boot_args();
+	size_t plen = strlen(KD_BOOT_ARG_PREFIX);
+
+	if (line == NULL) {
+		return;
+	}
+	for (const char *p = kd_boot_arg_next(line); p != NULL;
+	    p = kd_boot_arg_next(kd_boot_arg_skip(p))) {
+		size_t len = kd_boot_arg_name_len(p);
+
+		if (len < plen || strncmp(p, KD_BOOT_ARG_PREFIX, plen) != 0 ||
+		    kd_boot_arg_is_read(p, len) || kd_boot_arg_seen(line, p, len)) {
+			continue;
+		}
+		printf("kdebug: boot-arg %.*s is not supported, ignored\n",
+		    (int)len, p);
+	}
+}
+
 void
 kdebug_startup(void)
 {
 	uint32_t n = 0;
 
+	kd_report_boot_args();
 	if (PE_parse_boot_argn("trace", &n, sizeof(n)) && n != 0) {
 		if (kd_kernel_setup(n) == 0) {
 			kdebug_enable = KDEBUG_ENABLE_TRACE;
