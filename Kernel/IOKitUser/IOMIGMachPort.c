@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2009 Apple, Inc.  All Rights Reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -51,6 +52,7 @@ typedef struct __IOMIGMachPort {
     dispatch_mach_t                     dispatchChannel;
     
     CFMachPortRef                       port;
+    Boolean                             callerPort;  // receive right given by the caller, ours to release
     CFRunLoopSourceRef                  source;
     CFIndex                             maxMessageSize;
     
@@ -106,12 +108,17 @@ void __IOMIGMachPortRelease(CFTypeRef object)
     
     if ( migPort->port ) {
         CFMachPortInvalidate(migPort->port);
-        kern_return_t kr =  mach_port_mod_refs(mach_task_self(),
-                                               CFMachPortGetPort(migPort->port),
-                                               MACH_PORT_RIGHT_RECEIVE,
-                                               -1);
-        if (kr != KERN_SUCCESS) {
-            os_log_error(__IOMIGMachPortLog(), "__IOMIGMachPortRelease mach_port_mod_refs:%s", mach_error_string(kr));
+        // A port made by CFMachPortCreate is its CFMachPort's: releasing it
+        // releases its receive and send rights. Releasing the receive right
+        // here too left the send right a dead name that CF could not release.
+        if ( migPort->callerPort ) {
+            kern_return_t kr =  mach_port_mod_refs(mach_task_self(),
+                                                   CFMachPortGetPort(migPort->port),
+                                                   MACH_PORT_RIGHT_RECEIVE,
+                                                   -1);
+            if (kr != KERN_SUCCESS) {
+                os_log_error(__IOMIGMachPortLog(), "__IOMIGMachPortRelease mach_port_mod_refs:%s", mach_error_string(kr));
+            }
         }
 
         CFRelease(migPort->port);
@@ -165,6 +172,7 @@ IOMIGMachPortRef IOMIGMachPortCreate(CFAllocatorRef allocator, CFIndex maxMessag
             CFMachPortCreate(allocator, __IOMIGMachPortPortCallback, &context, NULL);
     
     require(migPort->port, exit);
+    migPort->callerPort = (port != MACH_PORT_NULL);
 
     // The following code was previously active. It's redundant, and in fact, will always result in error.
     // Receive rights can only ever have user ref count of 1. Attempting to modify the ref count of
