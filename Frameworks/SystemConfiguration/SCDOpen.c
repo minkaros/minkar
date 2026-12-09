@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2006, 2008-2020 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -212,6 +213,9 @@ childForkHandler()
 	/* the process has forked (and we are the child process) */
 
 	_sc_server = MACH_PORT_NULL;
+#if	defined(__MINKAR__)
+	__SCThreadSpecificDataForkChild();
+#endif	// __MINKAR__
 	return;
 }
 
