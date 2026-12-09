@@ -1,6 +1,5 @@
 /*
  * Copyright (c) 2023 Apple Computer, Inc. All rights reserved.
- * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
