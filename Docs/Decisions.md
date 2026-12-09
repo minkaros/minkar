@@ -2,13 +2,16 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-08.
+wants to know why something is the way it is. Last reviewed: 2026-12-09.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-09 | Interface values are corrected in clean-room groups in this order: IOGraphics (5c), then `kdebug_triage.h` and the triage messages, then xnu's small files (`err_*.sub`, `byte_order.h`, dtrace, stackshot), then devel's kdebug names that came from the 2026-12-01 incident, then PS/2, APIC and ACPI; kdebug stays on `darwin25` until its correction | [Licensing.md](Licensing.md) |
+| 2026-12-09 | WebKit's sandbox profiles are not a third-party source for interface values (the vendor's files, even under BSD); the host's Linux headers (GPL-2.0) may be cited for hardware numbers only (ports, commands, registers of PS/2, the 8259 and the I/O APIC), never for code; public datasheets too | [Licensing.md](Licensing.md) |
+| 2026-12-09 | Third-party sources without a license (or whose file says it comes from an unlicensed one) and published ioreg dumps are not sources; projects that work on the vendor's binaries count when the cited file is their own and shows no disassembly or copied header; when sources disagree, the clean room chooses from the files and records why | [Licensing.md](Licensing.md) |
 | 2026-12-08 | The driver ABI of IOGraphics and IOPCIFamily is Minkar's own: the tree's drivers are built against it, binary drivers made for the reference platform are not promised to load in these families, and it is never restored from the original or a binary of it; each class reserves slots of its own (the writer chooses how many); a driver method comes back only if a kext of the tree or a citable open source driver asks for it | [Licensing.md](Licensing.md#what-the-rewrites-of-iographics-and-iopcifamily-left-out) |
 | 2026-12-08 | What the IOGraphics and IOPCIFamily rewrites left out: the display keys valued after their macros are corrected now from cited allowed inputs; PCI state across sleep goes with ACPI S3, hardware gamma with color management; the rest waits for a designated binary, the stub log or the test hardware (Thunderbolt on PC 2's list); low-risk parts stay out; what apps use (six connection selectors, the cursor's shared memory) comes back as noisy stubs | [Licensing.md](Licensing.md#what-the-rewrites-of-iographics-and-iopcifamily-left-out) |
 | 2026-12-08 | A value visible from outside its file (an IOKit registry key, a sysctl or notification name, a selector or message number, a trace code, a protocol's string) is interface: it is taken from a cited allowed input (a free release of the same component, third-party open source that uses it, public documentation); when there is none, the writer stops and asks, and never writes a provisional value | [Licensing.md](Licensing.md#how-a-file-goes) |
