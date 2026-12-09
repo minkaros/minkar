@@ -52,8 +52,21 @@ What a rewrite may start from, and what it may not:
   `IOGraphicsTypes.h` included, is under the APSL 1.1); third-party open source that uses
   the value (Firefox's sources may be read for this, as decided on 2026-11-26), only the
   files the project wrote itself, never the vendor's headers it carries, each pinned by
-  commit and its license checked file by file; public documentation. When none gives the value, whoever writes the file stops and asks; a
+  commit and its license checked file by file; public documentation; a measurement of
+  numbers on Minkar's own reference build made with the originals (never the vendor's
+  system), by a program that passes numeric values and does not include the original
+  header. When none gives the value, whoever writes the file stops and asks; a
   provisional value is never written.
+- **What is not interface is Minkar's own.** A value that no binary outside the tree can
+  see (no designated app, nothing outside the kernel that is not the tree's, a header
+  installed only as private) is chosen by whoever writes the file, and the file says why.
+  So far: the layout of `printerdb.h`'s structures (`prdb_get` and `prdb_getbyname` return
+  NULL) and kdebug's triage codes and messages (only the kernel and the tree's lldb macros
+  read them). If something outside comes to read such a value, it becomes interface and
+  needs a source.
+- **A file without a license header.** To distribute it, it takes the license of the
+  repository it comes from (decided on 2026-12-03). To use it as a source of values for a
+  rewrite, only its own header counts: without one it is not a source.
 - A file rewritten from an input that is not allowed is marked as having an incident, and
   is rewritten again by another session before it enters a published branch.
 
