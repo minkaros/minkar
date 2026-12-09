@@ -40,6 +40,16 @@
 #define KDS_MIN_BLOCKS         64U
 #define KDS_MIN_BLOCKS_PER_CPU 4U
 
+/*
+ * The storage the trace=<n> boot-arg makes has at least 128 blocks plus 4
+ * per CPU, the CPUs being those of the machine (measured on the reference
+ * with trace=1, read with KERN_KDGETBUF right after boot: 1, 2, 4, 8 and
+ * 16 CPUs give 270336, 278528, 294912, 327680 and 393216; 8 CPUs with
+ * 2 GiB and with trace=100000 give 327680; trace=300000 gives 299008 with
+ * 1 CPU and 327680 with 8).
+ */
+#define KDS_MIN_BLOCKS_BOOT    128U
+
 /* Memory is taken in regions of 16 blocks (internal, not visible). */
 #define KDS_BLOCKS_PER_REGION 16U
 #define KDS_REGION_EVENTS     (KDS_BLOCKS_PER_REGION * KDS_BLOCK_EVENTS)
