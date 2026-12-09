@@ -472,7 +472,13 @@ it), 2 not applicable. The 13 marked for M2 were carried or set aside in `67801f
 **2.6 Darwin 19's userland on Darwin 25.** `vfork(2)` is back as CONFIG_VFORK, run as
 `fork(2)` (`e7fd7e606c`). Three shortcuts, marked `SHORTCUT(KX1 2.6)` and taken when the
 userland moves to Darwin 25: the legacy `mach_msg` trap is allowed, every task is opted
-out of Mach hardening, and no binary gets platform restrictions (`e7fd7e606c`). Under KVM
+out of Mach hardening, and no binary gets platform restrictions (`e7fd7e606c`). The first
+went with Darwin 25's libsyscall (`0a8b9f69d6`). In stage 3, step 9, the opt-out became a
+list of platform binaries (`4798d875ce`), emptied as launchd, launchctl, kextstart, syslogd
+and cupsd were fixed (`a17e1d6271`, `7b99c2981e`) and then removed (`b2f203d2f7`): every
+task gets Mach hardening. `vfork(2)` went too (`7f03d30fc9`): launchd and launchctl no
+longer call `vfork()`, Libc's `vfork()` is `fork()`, and trap 66 is `nosys` as upstream.
+Platform restrictions stay off. Under KVM
 the TSC is measured against the PIT under any hypervisor, and machine lockdown waits until
 every processor has started (`7048bfee3a`). kextstart's boot message does on Minkar what
 kernelmanagerd does in Darwin 25, and `kern.console_quiet` came from `devel`
