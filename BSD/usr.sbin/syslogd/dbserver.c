@@ -621,6 +621,10 @@ db_query(asl_msg_list_t *query, asl_msg_list_t **res, uint64_t startid, int coun
 	return status;
 }
 
+#if defined(__MINKAR__)
+static void cancel_session(task_name_t task_name);
+#endif // __MINKAR__
+
 static void
 register_session(task_name_t task_name, pid_t pid)
 {
@@ -657,10 +661,25 @@ register_session(task_name_t task_name, pid_t pid)
 
 	/* register for port death notification */
 	previous = MACH_PORT_NULL;
+#if defined(__MINKAR__)
+	asl_client_count_increment();
+
+	/*
+	 * A task that is already gone left a dead name, and no notification
+	 * will come for it: cancel the session now, which releases the name.
+	 */
+	if (mach_port_request_notification(mach_task_self(), task_name, MACH_NOTIFY_DEAD_NAME, 0, global.dead_session_port, MACH_MSG_TYPE_MAKE_SEND_ONCE, &previous) != KERN_SUCCESS)
+	{
+		cancel_session(task_name);
+		return;
+	}
+	mach_port_deallocate(mach_task_self(), previous);
+#else // __MINKAR__
 	mach_port_request_notification(mach_task_self(), task_name, MACH_NOTIFY_DEAD_NAME, 0, global.dead_session_port, MACH_MSG_TYPE_MAKE_SEND_ONCE, &previous);
 	mach_port_deallocate(mach_task_self(), previous);
 
 	asl_client_count_increment();
+#endif // __MINKAR__
 }
 
 static void
