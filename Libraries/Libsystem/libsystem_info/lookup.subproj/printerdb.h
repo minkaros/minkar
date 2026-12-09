@@ -5,6 +5,12 @@
  *
  * The printer database (printcap-style entries: names and properties).
  * Written for Minkar from the interface of the system's published header.
+ *
+ * The layout of prdb_property and prdb_ent is Minkar's own (decided
+ * 2026-12-09, Docs/Decisions.md on darwin25): prdb_get and prdb_getbyname
+ * in libinfo.c return NULL, so no binary ever receives these structures.
+ * If a prdb_* function ever returns data again, the layout becomes
+ * interface and needs a cited source.
  */
 
 #ifndef _PRDB_H_
