@@ -46,6 +46,7 @@
 #include <mach/vm_map.h>
 #include <vm/vm_kern_xnu.h>
 #include <os/atomic_private.h>
+#include <pexpert/pexpert.h>
 
 #include "kdebug_store.h"
 
@@ -59,7 +60,8 @@ unsigned int kdebug_enable = 0;
 
 /*
  * Read by the panic path (osfmk/kern/debug.c): whether to write the events
- * to a file. Nothing sets it, so a panic writes no file.
+ * to a file. Nothing sets it, so a panic writes no file (the panic boot-arg
+ * is MINKAR-INTERFACE-UNSOURCED, see kdebug_startup()).
  */
 unsigned int write_trace_on_panic = 0;
 
@@ -74,6 +76,15 @@ static uint32_t kd_nevents;             /* after KERN_KDSETUP */
 
 /* KDBG_RANGECHECK: events with lo <= debugid <= hi pass. */
 static uint32_t kd_range_lo, kd_range_hi;
+
+/*
+ * KDBG_VALCHECK: events whose debugid, without the function bits, equals
+ * one of the four values pass (measured: with values 0x21000004,
+ * 0x22000005, 0x23000004 and 0x24000004, debugids 0x21000004-7,
+ * 0x23000004-7 and 0x24000004-7 passed; nothing of class 0x22, nor other
+ * codes or subclasses).
+ */
+static uint32_t kd_values[4];
 
 /* KDBG_TYPEFILTER_CHECK: one bit per class and subclass. */
 static uint8_t *kd_typefilter;
@@ -103,10 +114,14 @@ struct kd_coproc {
 };
 static struct kd_coproc kd_coprocs[KDS_MAX_COPROCS];
 static uint32_t kd_ncoprocs;
-static LCK_GRP_DECLARE(kd_lck_grp, "kdebug");
-static LCK_MTX_DECLARE(kd_coproc_lock, &kd_lck_grp);
+/* The group's variable and name are Minkar's own (internal, no source needed). */
+static LCK_GRP_DECLARE(kd_coproc_grp, "kdebug-coprocessors");
+static LCK_MTX_DECLARE(kd_coproc_lock, &kd_coproc_grp);
 
 static uint32_t kd_ncpus;
+
+/* trace_wake= made the storage at boot; kdebug_wake() enables it. */
+static bool kd_wake_armed;
 
 static uint32_t
 kd_cpus(void)
@@ -193,6 +208,13 @@ kd_class_allows(uint32_t debugid, bool explicit_only)
 	}
 	if (flags & KDBG_RANGECHECK) {
 		return (debugid >= kd_range_lo && debugid <= kd_range_hi) ||
+		       KDBG_EXTRACT_CLASS(debugid) == DBG_TRACE;
+	}
+	if (flags & KDBG_VALCHECK) {
+		uint32_t id = debugid & ~KDBG_FUNC_MASK;
+
+		return id == kd_values[0] || id == kd_values[1] ||
+		       id == kd_values[2] || id == kd_values[3] ||
 		       KDBG_EXTRACT_CLASS(debugid) == DBG_TRACE;
 	}
 	return !explicit_only;
@@ -315,7 +337,16 @@ kd_emit(uint32_t debugid, uintptr_t arg1, uintptr_t arg2, uintptr_t arg3,
 	if (!kd_class_allows(debugid, (flags & KDBG_FILTER_ONLY) != 0)) {
 		return;
 	}
-	if (!(flags & KDBG_NON_PROCESS) && !kd_process_allows()) {
+	/*
+	 * Scheduler events and the trace's own pass the process filter
+	 * (measured: DBG_MACH/DBG_MACH_SCHED events of a process that was not
+	 * selected, or was excluded, are recorded, and so is
+	 * TRACE_WRITING_EVENTS written by an excluded process).
+	 */
+	if (!(flags & KDBG_NON_PROCESS) &&
+	    KDBG_EXTRACT_CLASS(debugid) != DBG_TRACE &&
+	    (debugid & KDBG_CSC_MASK) != KDBG_EVENTID(DBG_MACH, DBG_MACH_SCHED, 0) &&
+	    !kd_process_allows()) {
 		return;
 	}
 
@@ -552,6 +583,15 @@ kdebug_proc_name_args(struct proc *proc, long args[static 4])
 }
 
 #pragma mark - Coprocessors
+
+/*
+ * MINKAR-INTERFACE-UNSOURCED, not emitted: TRACE_TIMESTAMPS,
+ * TRACE_RETROGRADE_EVENTS and TRACE_PAST_EVENTS (their codes are in
+ * bsd/sys/kdebug.h:1015,1019,1020 of xnu-12377.121.6, but not when or with
+ * which arguments they are written). The reference wrote none of them in
+ * plain, wrapped, no-wrap, live and written traces; the two last concern
+ * coprocessors, which cannot be registered on its RELEASE kernel.
+ */
 
 static void
 kd_coprocs_call(kd_callback_type reason, void *arg)
@@ -873,6 +913,7 @@ kdebug_reset(void)
 	ktrace_assert_lock_held();
 
 	kernel_debug_disable();
+	kd_wake_armed = false;
 	kds_free();
 	kd_map_free();
 	if (kd_flag(KDBG_PIDCHECK | KDBG_PIDEXCLUDE)) {
@@ -882,6 +923,7 @@ kdebug_reset(void)
 		bzero(kd_typefilter, KDBG_TYPEFILTER_BITMAP_SIZE);
 	}
 	kd_range_lo = kd_range_hi = 0;
+	bzero(kd_values, sizeof(kd_values));
 	bzero(kd_matchers, sizeof(kd_matchers));
 	kd_match_hit = false;
 	kd_nevents_asked = 0;
@@ -890,47 +932,128 @@ kdebug_reset(void)
 	kd_publish_state();
 }
 
-/*
- * STARTUP(KTRACE), from bsd/kern/kern_ktrace.c. Nothing is traced at boot
- * (no caller asks for boot-time tracing), so there is nothing to prepare.
- */
-void
-kdebug_startup(void)
-{
-}
-
-/* Tracing is not started on wake; the time spent on it is none. */
-uint64_t
-kdebug_wake(void)
-{
-	return 0;
-}
+static int kd_setup_streams(uint32_t nstreams, uint32_t ncpus);
 
 static int
 kd_setup(void)
 {
-	uint64_t want = (kd_nevents_asked > 0) ? (uint64_t)kd_nevents_asked : 0;
-	uint64_t limit = (max_mem / 4) / sizeof(kd_buf);
-	uint32_t regions;
+	return kd_setup_streams(kd_cpumap_count(), kd_cpus());
+}
+
+/*
+ * Boot-args, named in bsd/sys/ktrace.h of xnu-12377.121.6 (lines 89-92,
+ * APSL 2.0): with trace=<n_events> the kernel starts tracing at boot, and
+ * with trace_wake=<n_events> on the wake path out of hibernation (Intel
+ * only).
+ *
+ * At STARTUP(KTRACE) no process exists and the number of CPUs is not known
+ * yet (ml_wait_max_cpus() would wait for the platform), so the storage gets
+ * a stream for every possible CPU and coprocessor, its minimum size counts
+ * one CPU, and no thread map is made. The kernel owns ktrace until user space resets it.
+ */
+
+static int
+kd_kernel_setup(uint32_t nevents)
+{
 	int error;
 
-	if (want > limit) {
-		want = limit;
+	ktrace_start_single_threaded();
+	ktrace_kernel_configure(KTRACE_KDEBUG);
+	kd_nevents_asked = (int)MIN(nevents, (uint32_t)INT32_MAX);
+	error = kd_setup_streams(KDS_MAX_STREAMS, 1);
+	ktrace_end_single_threaded();
+	return error;
+}
+
+/*
+ * STARTUP(KTRACE), from bsd/kern/kern_ktrace.c.
+ *
+ * MINKAR-INTERFACE-UNSOURCED, not read: the boot-args for wrapping mode,
+ * for a type filter at boot and for writing the events at panic, the
+ * one-letter boot-arg, the console message when boot tracing starts, and
+ * the kdebug debug sysctl node with its two children. None has a source
+ * among the allowed files and none is a number that can be measured.
+ */
+void
+kdebug_startup(void)
+{
+	uint32_t n = 0;
+
+	if (PE_parse_boot_argn("trace", &n, sizeof(n)) && n != 0) {
+		if (kd_kernel_setup(n) == 0) {
+			kdebug_enable = KDEBUG_ENABLE_TRACE;
+			kd_publish_state();
+		}
+		return;
 	}
-	regions = (uint32_t)(want / KDS_REGION_EVENTS);
-	if (regions < KDS_MIN_REGIONS) {
-		regions = KDS_MIN_REGIONS;
+	/* The wake path cannot allocate: the storage is made now. */
+	if (PE_parse_boot_argn("trace_wake", &n, sizeof(n)) && n != 0 &&
+	    kd_kernel_setup(n) == 0) {
+		kd_wake_armed = true;
 	}
+}
+
+/*
+ * From the wake path (osfmk/i386/acpi.c) while tracing is off: starts the
+ * tracing trace_wake= asked for, once, if user space has not reset ktrace
+ * since boot. Returns the time it took.
+ */
+uint64_t
+kdebug_wake(void)
+{
+	uint64_t start;
+
+	if (!kd_wake_armed) {
+		return 0;
+	}
+	kd_wake_armed = false;
+	if (!kd_flag(KDBG_BUFINIT)) {
+		return 0;
+	}
+	start = mach_absolute_time();
+	kdebug_enable = KDEBUG_ENABLE_TRACE;
+	kd_publish_state();
+	return mach_absolute_time() - start;
+}
+
+/*
+ * The most events the storage may hold: half of the memory (measured with
+ * 4288217088 bytes: asking for 2147483647 events gives 33501184, the
+ * 33501696 of max_mem / 2 / 64 rounded down to whole blocks).
+ */
+static uint64_t
+kd_max_events(void)
+{
+	return (max_mem / 2) / sizeof(kd_buf);
+}
+
+/*
+ * `nstreams` streams are made; the minimum size counts `ncpus` CPUs (see
+ * KDS_MIN_BLOCKS in kdebug_store.h).
+ */
+static int
+kd_setup_streams(uint32_t nstreams, uint32_t ncpus)
+{
+	uint64_t want = (kd_nevents_asked > 0) ? (uint64_t)kd_nevents_asked : 0;
+	uint64_t blocks;
+	uint32_t nevents;
+	int error;
+
+	want = MIN(want, kd_max_events());
+	blocks = want / KDS_BLOCK_EVENTS;
+	blocks = MAX(blocks, KDS_MIN_BLOCKS + (uint64_t)KDS_MIN_BLOCKS_PER_CPU * ncpus);
+	nevents = (uint32_t)MIN(blocks * KDS_BLOCK_EVENTS,
+	    (uint64_t)INT32_MAX / KDS_BLOCK_EVENTS * KDS_BLOCK_EVENTS);
 
 	kernel_debug_disable();
 	kd_map_free();
 	kd_flag_clear(KDBG_BUFINIT | KDBG_WRAPPED);
 	kd_nevents = 0;
-	error = kds_init(regions * KDS_REGION_EVENTS, kd_cpumap_count());
+	error = kds_init(nevents, nstreams);
 	if (error != 0) {
 		return error;
 	}
-	kd_nevents = regions * KDS_REGION_EVENTS;
+	kd_nevents = nevents;
 	kd_nevents_asked = (int)kd_nevents;
 	kd_flag_set(KDBG_BUFINIT);
 	return 0;
@@ -1082,10 +1205,15 @@ kd_read_events(struct kd_sink *s, uint64_t max, bool chunked, uint64_t *count)
 }
 
 /*
- * The legacy map file: RAW_header, the thread map, the CPU map, padded to
- * a page. Without a thread map the header says 0 threads and the result
- * is ENODATA (the reference also writes the file then).
+ * The legacy map file: RAW_header, thread_count map entries (the threads,
+ * then zeroed entries), the CPU map, padded to a page. Without a thread map
+ * the entries are all zero and the result is ENODATA, after writing the
+ * file. thread_count is measured: 148 threads give 512 and 448 give 768
+ * (the count plus 256, rounded up to 256), and without a map it is 384
+ * (8 CPUs, 4 GiB; whether it depends on either was not measured).
  */
+#define KD_MAP_FILE_ROUND    256U
+#define KD_MAP_FILE_EMPTY    384U
 static int
 kd_write_map(struct kd_sink *s)
 {
@@ -1095,11 +1223,15 @@ kd_write_map(struct kd_sink *s)
 	void *cpumap;
 	size_t cpumap_size, written;
 	bool have_map = kd_flag(KDBG_MAPINIT);
+	uint32_t slots, used = have_map ? kd_map_count : 0;
 	int error;
 
 	clock_get_calendar_microtime(&secs, &usecs);
 	hdr.version_no = RAW_VERSION1;
-	hdr.thread_count = have_map ? (int)kd_map_count : 0;
+	slots = have_map ?
+	    roundup(kd_map_count + KD_MAP_FILE_ROUND, KD_MAP_FILE_ROUND) :
+	    KD_MAP_FILE_EMPTY;
+	hdr.thread_count = (int)slots;
 	hdr.TOD_secs = (uint64_t)secs;
 	hdr.TOD_usecs = (uint32_t)usecs;
 
@@ -1109,9 +1241,21 @@ kd_write_map(struct kd_sink *s)
 	}
 	error = kd_sink_write(s, &hdr, sizeof(hdr));
 	written = sizeof(hdr);
-	if (error == 0 && have_map) {
-		error = kd_sink_write(s, kd_map, kd_map_count * sizeof(kd_threadmap));
-		written += kd_map_count * sizeof(kd_threadmap);
+	if (error == 0 && used != 0) {
+		error = kd_sink_write(s, kd_map, used * sizeof(kd_threadmap));
+		written += used * sizeof(kd_threadmap);
+	}
+	if (error == 0) {
+		size_t zsize = (slots - used) * sizeof(kd_threadmap);
+		void *zeros = kalloc_data(zsize, Z_WAITOK | Z_ZERO);
+
+		if (zeros == NULL) {
+			error = ENOMEM;
+		} else {
+			error = kd_sink_write(s, zeros, zsize);
+			written += zsize;
+			kfree_data(zeros, zsize);
+		}
 	}
 	if (error == 0) {
 		error = kd_sink_write(s, cpumap, cpumap_size);
@@ -1189,33 +1333,15 @@ kd_map_to_sink(struct kd_sink *s, __unused void *arg)
 }
 
 /*
- * At panic and shutdown: the events, in the chunked format, to a new file.
- * No lock is taken: at panic it could be held by a stopped thread.
+ * At panic and shutdown (bsd/kern/kern_shutdown.c:259-262 and
+ * osfmk/kern/debug.c:325-327,1312 of xnu-12377.121.6 name the callers and
+ * the paths). MINKAR-INTERFACE-UNSOURCED: the format of the file has no
+ * source and cannot be measured (the test disk does not keep what the VM
+ * writes), so nothing is written.
  */
 void
-kdbg_dump_trace_to_file(const char *filename, bool reenable)
+kdbg_dump_trace_to_file(__unused const char *filename, __unused bool reenable)
 {
-	vfs_context_t ctx = vfs_context_kernel();
-	struct kd_events_job job = { .chunked = true };
-	struct kd_sink s = { 0 };
-	unsigned int was = kdebug_enable;
-	vnode_t vp;
-
-	if (!kd_flag(KDBG_BUFINIT) || filename == NULL) {
-		return;
-	}
-	kernel_debug_disable();
-	if (vnode_open(filename, O_CREAT | FWRITE | O_NOFOLLOW, 0600, 0, &vp,
-	    ctx) == 0) {
-		s.ks_vp = vp;
-		s.ks_ctx = ctx;
-		(void)kd_events_to_sink(&s, &job);
-		vnode_close(vp, FWRITE, ctx);
-	}
-	if (reenable && was != 0 && kd_flag(KDBG_BUFINIT)) {
-		kdebug_enable = was;
-		kd_publish_state();
-	}
 }
 
 #pragma mark - kern.kdebug
@@ -1267,10 +1393,32 @@ kd_set_regs(struct sysctl_req *req)
 	}
 	switch (reg.type) {
 	case KDBG_CLASSTYPE:
+		/*
+		 * Classes value1 <= class < value2, each taken modulo 256; with
+		 * value2 0 modulo 256 no class passes (measured: (1, 3) passes 1-2,
+		 * (254, 255) passes 254, (255, 0), (1, 256) and (254, 256) pass
+		 * none, (256, 258) passes 0-1).
+		 */
 		kd_range_lo = (reg.value1 & 0xff) << KDBG_CLASS_OFFSET;
-		kd_range_hi = ((reg.value2 & 0xff) << KDBG_CLASS_OFFSET) - 1;
+		if ((reg.value2 & 0xff) == 0) {
+			kd_range_lo = 1;
+			kd_range_hi = 0;
+		} else {
+			kd_range_hi = ((reg.value2 & 0xff) << KDBG_CLASS_OFFSET) - 1;
+		}
 		break;
 	case KDBG_SUBCLSTYPE:
+		/*
+		 * One subclass, both values taken modulo 256; subclass 255
+		 * lets nothing pass (measured: (33, 5) passes 33/5, (33, 300)
+		 * passes 33/44, (289, 5) passes 33/5, and (33, 255), (34, 255),
+		 * (0, 255), (32, 255) and (255, 255) pass nothing).
+		 */
+		if ((reg.value2 & 0xff) == 0xff) {
+			kd_range_lo = 1;
+			kd_range_hi = 0;
+			break;
+		}
 		kd_range_lo = ((reg.value1 & 0xff) << KDBG_CLASS_OFFSET) |
 		    ((reg.value2 & 0xff) << KDBG_SUBCLASS_OFFSET);
 		kd_range_hi = kd_range_lo | ~KDBG_CSC_MASK;
@@ -1280,12 +1428,22 @@ kd_set_regs(struct sysctl_req *req)
 		kd_range_hi = reg.value2;
 		break;
 	case KDBG_TYPENONE:
-		kd_flag_clear(KDBG_RANGECHECK);
+		kd_flag_clear(KDBG_RANGECHECK | KDBG_VALCHECK);
+		return 0;
+	case KDBG_VALCHECK:
+		/* The flag's value: bsd/sys/kdebug_private.h:459 (APSL 2.0). */
+		kd_values[0] = reg.value1;
+		kd_values[1] = reg.value2;
+		kd_values[2] = reg.value3;
+		kd_values[3] = reg.value4;
+		kd_flag_clear(KDBG_TYPEFILTER_CHECK | KDBG_RANGECHECK);
+		kd_flag_set(KDBG_VALCHECK);
+		kd_publish_state();
 		return 0;
 	default:
 		return EINVAL;
 	}
-	kd_flag_clear(KDBG_TYPEFILTER_CHECK);
+	kd_flag_clear(KDBG_TYPEFILTER_CHECK | KDBG_VALCHECK);
 	kd_flag_set(KDBG_RANGECHECK);
 	kd_publish_state();
 	return 0;
@@ -1344,7 +1502,7 @@ kd_set_typefilter(struct sysctl_req *req)
 		memset(tmp + (DBG_TRACE << KDBG_CLASS_OFFSET >> KDBG_CSC_OFFSET) / 8,
 		    0xff, 256 / 8);
 		memcpy(kd_typefilter, tmp, KDBG_TYPEFILTER_BITMAP_SIZE);
-		kd_flag_clear(KDBG_RANGECHECK);
+		kd_flag_clear(KDBG_RANGECHECK | KDBG_VALCHECK);
 		kd_flag_set(KDBG_TYPEFILTER_CHECK);
 		kd_publish_state();
 		kd_coprocs_call(KD_CALLBACK_TYPEFILTER_CHANGED, kd_typefilter);
@@ -1509,7 +1667,7 @@ kd_op_reads(int op)
 }
 
 static int
-kd_sysctl_op(int op, int value, struct sysctl_req *req)
+kd_sysctl_op(int op, int value, bool has_value, struct sysctl_req *req)
 {
 	struct kd_events_job job = { 0 };
 	int error;
@@ -1530,10 +1688,16 @@ kd_sysctl_op(int op, int value, struct sysctl_req *req)
 	case KERN_KDENABLE:
 		return kd_enable(value);
 	case KERN_KDSETBUF:
-		if (value < 0) {
+		/*
+		 * The value is taken as unsigned and capped at once to half of
+		 * the memory (measured with 4288217088 bytes: -1 reads back as
+		 * 33501696 before KERN_KDSETUP, that is max_mem / 2 / 64).
+		 */
+		if (!has_value) {
 			return EINVAL;
 		}
-		kd_nevents_asked = value;
+		kd_nevents_asked = (int)MIN((uint64_t)(uint32_t)value,
+		    MIN(kd_max_events(), (uint64_t)INT32_MAX));
 		return 0;
 	case KERN_KDGETBUF:
 		return kd_get_info(req);
@@ -1545,6 +1709,7 @@ kd_sysctl_op(int op, int value, struct sysctl_req *req)
 	case KERN_KDSETREG:
 		return kd_set_regs(req);
 	case KERN_KDGETREG:
+		/* Measured: EINVAL, the buffer left untouched. */
 		return EINVAL;
 	case KERN_KDREADTR:
 		if (!kd_flag(KDBG_BUFINIT)) {
@@ -1581,8 +1746,16 @@ kd_sysctl_op(int op, int value, struct sysctl_req *req)
 		if (!kd_flag(KDBG_BUFINIT)) {
 			return EINVAL;
 		}
+		/*
+		 * All the events are written, whatever the length passed, and
+		 * the length returned is their number; the file holds a
+		 * TRACE_WRITING_EVENTS start event with zero arguments near its
+		 * end (measured with lengths 1, 50, 1000, 5000 and 50000, raw
+		 * and V3).
+		 */
 		job.chunked = (op == KERN_KDWRITETR_V3);
-		job.max = (req->oldptr == USER_ADDR_NULL) ? req->oldlen : 0;
+		job.max = 0;
+		kernel_debug(TRACE_WRITING_EVENTS | DBG_FUNC_START, 0, 0, 0, 0, 0);
 		error = kd_with_fd(value, kd_events_to_sink, &job);
 		if (error == 0) {
 			req->oldidx = (size_t)job.count;
@@ -1612,6 +1785,10 @@ kd_sysctl_op(int op, int value, struct sysctl_req *req)
 	case KERN_KDGET_EDM:
 		return kd_edm(req, false);
 	case KERN_KDTEST:
+		/*
+		 * Measured: ENOTSUP for tests 1, 2, 3, 5 and 8 (the reference is
+		 * a RELEASE kernel; the DEVELOPMENT tests are not provided).
+		 */
 	default:
 		return ENOTSUP;
 	}
@@ -1636,7 +1813,7 @@ sysctl_kdebug_ops SYSCTL_HANDLER_ARGS
 	error = kd_op_reads(op) ? ktrace_read_check() :
 	    ktrace_configure(KTRACE_KDEBUG);
 	if (error == 0) {
-		error = kd_sysctl_op(op, value, req);
+		error = kd_sysctl_op(op, value, namelen > 1, req);
 	}
 	ktrace_unlock();
 	return error;
@@ -1698,6 +1875,15 @@ kdebug_trace_string(__unused struct proc *p,
 	}
 	if (KDBG_EXTRACT_CLASS(uap->debugid) == DBG_TRACE) {
 		return EPERM;
+	}
+	/*
+	 * A debugid the class filter drops returns 0, without error and without
+	 * events, before any other argument is looked at (measured: a new
+	 * string, a reused ID, an invalidation and a DBG_FUNC_START debugid all
+	 * return 0 when filtered; the last is EINVAL when not filtered).
+	 */
+	if (!kd_class_allows(uap->debugid, false)) {
+		return 0;
 	}
 	if (uap->str != USER_ADDR_NULL) {
 		size_t done = 0;

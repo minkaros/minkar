@@ -30,18 +30,26 @@
 #include <stdint.h>
 
 /*
- * KERN_KDSETBUF rounds down to whole regions of 16384 events, with at least
- * ten of them (measured: 0, 1, 1000 and 2000 give 163840; 1000000 gives
- * 999424).
+ * KERN_KDSETUP rounds the size asked down to whole blocks of 2048 events,
+ * with at least 64 blocks plus 4 per CPU (measured on the reference with
+ * 1, 2, 4, 8 and 16 CPUs: 0 to 2000 events give 139264, 147456, 163840,
+ * 196608 and 262144; 200000 gives 198656, 1000000 gives 999424, 4000000
+ * gives 3999744 and 16770848 gives 16769024).
  */
-#define KDS_REGION_EVENTS 16384U
-#define KDS_MIN_REGIONS   10U
-#define KDS_BLOCK_EVENTS  1024U
-#define KDS_BLOCKS_PER_REGION (KDS_REGION_EVENTS / KDS_BLOCK_EVENTS)
+#define KDS_BLOCK_EVENTS       2048U
+#define KDS_MIN_BLOCKS         64U
+#define KDS_MIN_BLOCKS_PER_CPU 4U
+
+/* Memory is taken in regions of 16 blocks (internal, not visible). */
+#define KDS_BLOCKS_PER_REGION 16U
+#define KDS_REGION_EVENTS     (KDS_BLOCKS_PER_REGION * KDS_BLOCK_EVENTS)
 
 /*
  * Streams: one per CPU (cpu_number() is below KDS_MAX_CPUS), then one per
- * registered coprocessor.
+ * registered coprocessor. Both limits are internal and could not be
+ * measured: the reference is a RELEASE kernel, so KERN_KDTEST (the only
+ * way to register coprocessors from user space) returns ENOTSUP. 256 CPUs
+ * is above the 24 threads of PC 2.
  */
 #define KDS_MAX_CPUS    256U
 #define KDS_MAX_COPROCS 8U

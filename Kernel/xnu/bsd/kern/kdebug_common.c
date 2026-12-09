@@ -119,13 +119,14 @@ kds_release_memory(vm_offset_t *regions, uint32_t nregions,
 
 /*
  * Called with tracing disabled and the ktrace lock held; any storage is
- * freed first. `nevents` is a whole number of regions.
+ * freed first. `nevents` is a whole number of blocks.
  */
 int
 kds_init(uint32_t nevents, uint32_t nstreams)
 {
-	uint32_t nregions = nevents / KDS_REGION_EVENTS;
-	uint32_t nblocks = nregions * KDS_BLOCKS_PER_REGION;
+	uint32_t nblocks = nevents / KDS_BLOCK_EVENTS;
+	uint32_t nregions = (nblocks + KDS_BLOCKS_PER_REGION - 1) /
+	    KDS_BLOCKS_PER_REGION;
 	vm_offset_t *regions;
 	struct kds_block *blocks;
 	boolean_t intr;
