@@ -1916,65 +1916,6 @@ SYSCTL_PROC(_vm, OID_AUTO, shared_region_control,
     0, 0, rsr_version_sysctl, "I", "");
 #endif /* XNU_TARGET_OS_OSX */
 
-#if XNU_TARGET_OS_OSX && defined(__MINKAR__)
-/*
- * SHORTCUT(KX1 2.6), what remains of it after stage 3 step 9f: an empty
- * list. It held the platform binaries that broke Darwin 25's Mach
- * hardening rules, opted out of them by the signing identifier in their
- * code signature; the census of step 9c found five, and the last one,
- * launchd, left in step 9f. Every task, platform or not, third party
- * apps included, gets the hardening. The list stays only so that steps
- * 9g-9i can put an entry back, with its reason and the substep that
- * removes it, if their audits need one; step 9j removes the list, this
- * function and its call in exec_mach_imgact().
- *
- * Only a platform binary can match: its CodeDirectory hash is in the
- * trust cache, and the identifier is read from that same CodeDirectory,
- * so it cannot be chosen by the binary's author. Matching is exact.
- */
-static const char *const minkar_mach_hardening_exclusions[] = {
-	NULL,	/* empty since step 9f */
-};
-
-static bool
-minkar_mach_hardening_excluded(struct image_params *imgp, load_result_t *load_result)
-{
-	struct cs_blob *blob;
-	const CS_CodeDirectory *cd;
-	const char *identity;
-
-	if (!load_result->platform_binary) {
-		return false;
-	}
-	blob = csvnode_get_blob(imgp->ip_vp, imgp->ip_arch_offset);
-	if (blob == NULL || !blob->csb_platform_binary) {
-		return false;
-	}
-	/*
-	 * The CodeDirectory whose hash the trust cache matched (csb_cd), not
-	 * the first one in the superblob, which csblob_get_identity() reads.
-	 * cs_validate_codedirectory() checked that the identifier lies
-	 * inside it and ends with a NUL.
-	 */
-	cd = blob->csb_cd;
-	if (cd == NULL || cd->identOffset == 0) {
-		return false;
-	}
-	identity = (const char *)cd + ntohl(cd->identOffset);
-	for (size_t i = 0; i < ARRAY_COUNT(minkar_mach_hardening_exclusions); i++) {
-		if (minkar_mach_hardening_exclusions[i] != NULL &&
-		    strcmp(minkar_mach_hardening_exclusions[i], identity) == 0) {
-			if (cs_debug) {
-				printf("Disabling mach hardening on task, listed platform binary %s: pid = %d\n",
-				    identity, proc_getpid(vfs_context_proc(imgp->ip_vfs_context)));
-			}
-			return true;
-		}
-	}
-	return false;
-}
-#endif /* XNU_TARGET_OS_OSX && __MINKAR__ */
-
 /*
  * exec_mach_imgact
  *
@@ -2538,19 +2479,6 @@ grade:
 	}
 
 #if XNU_TARGET_OS_OSX
-#if defined(__MINKAR__)
-	/*
-	 * SHORTCUT(KX1 2.6): taken in KX1 2.6 for every task, since Darwin
-	 * 19's userland knew no Darwin 25 Mach hardening; since stage 3 step
-	 * 9d only the platform binaries in minkar_mach_hardening_exclusions
-	 * (above exec_mach_imgact) are opted out, as this kernel does for
-	 * tasks loading third party plugins, and since step 9f that list is
-	 * empty. Step 9j removes it.
-	 */
-	if (minkar_mach_hardening_excluded(imgp, &load_result)) {
-		task_disable_mach_hardening(task);
-	}
-#endif /* __MINKAR__ */
 	/* Disable mach hardening for all 1P tasks which load 3P plugins */
 	if (imgp->ip_flags & IMGPF_3P_PLUGINS) {
 		if (cs_debug) {
