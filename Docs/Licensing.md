@@ -98,10 +98,19 @@ as the maintainer decided on 2026-12-08:
 | Display registry keys whose value was the name of their own macro (`a8fbedd68d`): the published values, which binaries compile in, were not used | high | Corrected now, in a clean room, from cited allowed inputs only; a test reads the keys as a published binary does (gate M4) |
 | Saving and restoring PCI devices' state across sleep, ASPM, LTR | medium | A requirement of system sleep (ACPI S3) |
 | Hardware gamma and color lookup tables | medium | With color management |
-| The C++ ABI of `IOFramebuffer`, `IOPCIDevice` and `IOPCIBridge` (virtual method order, reserved slots, layout) | medium | Preserved from now on; on 2026-12-08 the rewrites do not match it yet (reserved slots missing) |
+| The C++ ABI of `IOFramebuffer`, `IOPCIDevice` and `IOPCIBridge` (virtual method order, reserved slots, layout) | medium | Minkar's own, see below |
 | Custom display timings, DDC over I2C, backlight fades, VT-d, Thunderbolt and PCIe hot-plug, the older MSI interface | medium | Wait until a designated binary, the noisy-stub log or the test hardware asks for them; Thunderbolt is on PC 2's list of checks |
 | The boot framebuffer, IONDRVSupport, the blit plug-in, the hardware cursor and its shared memory, AGP, mapped I/O for non-x86 | low | Out |
 
-Whatever an app or a driver could call that was left out comes back as a noisy stub, not as
-a missing symbol. The audit's tables, which name the originals' contents, are kept outside
-the repository.
+The driver ABI of these two families is Minkar's own (decided on 2026-12-08). The tree's
+drivers are built against it; loading binary drivers made for the reference platform into
+these two families is not promised, and the ABI is never restored from the original or
+from a binary built from it. Each class reserves slots of its own so it can grow without
+breaking the tree's drivers; whoever writes the class chooses how many. A driver method
+comes back only when a kext of the tree, or an open source driver that can be cited, asks
+for it.
+
+What apps use does come back, as noisy stubs: the window server connection's six missing
+selectors and the cursor's shared memory, with the tree's IOKit library as their source.
+The audit's tables and its measurements of the originals' binaries are kept outside the
+repository and do not reach whoever writes the code.
