@@ -7,8 +7,7 @@
  * hardening (minkar-tests image/mach-hardening.sh). It is installed in
  * the sysroot, so the image build signs it and puts it in the static
  * trust cache: it runs as a platform binary, which gets the strictest
- * IPC policy and the platform restrictions once the kernel's shortcuts
- * are gone (SHORTCUT(KX1 2.6), kern_exec.c).
+ * IPC policy and the platform restrictions.
  *
  *   mach-hardening status         the task's IPC space policy, platform
  *                                 restrictions and EXC_GUARD behaviour
