@@ -33,6 +33,22 @@
 
 #define super IOService
 OSDefineMetaClassAndStructors(IOPCIDevice, IOService);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 0);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 1);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 2);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 3);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 4);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 5);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 6);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 7);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 8);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 9);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 10);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 11);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 12);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 13);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 14);
+OSMetaClassDefineReservedUnused(IOPCIDevice, 15);
 
 /* The command register's bits the family manages. */
 enum {

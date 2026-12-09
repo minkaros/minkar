@@ -123,6 +123,26 @@ public:
 	IOReturn messagedInterruptAddress(UInt32 vector, UInt32 message[3]);
 	bool resolveIntx(IOPCIDevice * nub, UInt8 pin, UInt32 * gsi);
 	bool addRange(UInt32 type, UInt64 start, UInt64 length);
+
+	/* Room for the class to grow without moving its subclasses' methods.
+	 * The driver ABI of this family is Minkar's own (Docs/Licensing.md);
+	 * the number of slots is the family's choice. */
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 0);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 1);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 2);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 3);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 4);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 5);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 6);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 7);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 8);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 9);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 10);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 11);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 12);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 13);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 14);
+	OSMetaClassDeclareReservedUnused(IOPCIBridge, 15);
 };
 
 /* The bus behind a PCI-to-PCI bridge; its provider is the bridge's nub. */
@@ -149,6 +169,18 @@ public:
 	virtual void   configWrite16(IOPCIAddressSpace space, UInt8 offset, UInt16 data) APPLE_KEXT_OVERRIDE;
 	virtual UInt8  configRead8(IOPCIAddressSpace space, UInt8 offset) APPLE_KEXT_OVERRIDE;
 	virtual void   configWrite8(IOPCIAddressSpace space, UInt8 offset, UInt8 data) APPLE_KEXT_OVERRIDE;
+
+	/* Room for the class to grow without moving its subclasses' methods.
+	 * The driver ABI of this family is Minkar's own (Docs/Licensing.md);
+	 * the number of slots is the family's choice. */
+	OSMetaClassDeclareReservedUnused(IOPCI2PCIBridge, 0);
+	OSMetaClassDeclareReservedUnused(IOPCI2PCIBridge, 1);
+	OSMetaClassDeclareReservedUnused(IOPCI2PCIBridge, 2);
+	OSMetaClassDeclareReservedUnused(IOPCI2PCIBridge, 3);
+	OSMetaClassDeclareReservedUnused(IOPCI2PCIBridge, 4);
+	OSMetaClassDeclareReservedUnused(IOPCI2PCIBridge, 5);
+	OSMetaClassDeclareReservedUnused(IOPCI2PCIBridge, 6);
+	OSMetaClassDeclareReservedUnused(IOPCI2PCIBridge, 7);
 };
 
 #endif /* _IOKIT_PCI_IOPCIBRIDGE_H */
