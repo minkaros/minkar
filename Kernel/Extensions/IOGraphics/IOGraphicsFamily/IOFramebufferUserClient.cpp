@@ -48,43 +48,66 @@
 
 /* ---- Noisy stubs ------------------------------------------------------- */
 
-/* Whether value is new to slots (number + 1 each, 0 for a free slot), and
- * keeps it if so. Once the slots are full nothing more is logged. */
-static bool
-stubFirstCall(volatile UInt32 *slots, UInt32 value)
-{
-	UInt32 mark = value + 1;
+/*
+ * The numbers already logged this boot, for one connection kind and one
+ * kind of call (methods or memory types). Bounded whatever a caller
+ * sends: a bit per number below kStubLowNumbers, kStubHighSlots slots for
+ * the rest; when those are full, one line says so and larger numbers are
+ * no longer logged.
+ */
+#define kStubLowNumbers	256
+#define kStubHighSlots	16
 
-	if (mark == 0)
-		return false;
-	for (unsigned i = 0; i < kIOFBStubsLogged; i++) {
-		if (slots[i] == mark)
+struct StubLogged {
+	volatile UInt32	low[kStubLowNumbers / 32];
+	volatile UInt32	high[kStubHighSlots];	/* number + 1; 0: free */
+	volatile UInt32	full;
+};
+
+static StubLogged sServerMethods, sServerTypes, sSharedMethods, sSharedTypes;
+
+/* Whether number has not been logged yet in logged, marking it if so.
+ * *full is set by the one call that finds the slots used up. */
+static bool
+stubFirstCall(StubLogged *logged, UInt32 number, bool *full)
+{
+	*full = false;
+	if (number < kStubLowNumbers) {
+		UInt32 bit = 1U << (number % 32);
+		return (OSBitOrAtomic(bit, &logged->low[number / 32]) & bit) == 0;
+	}
+	UInt32 mark = number + 1;	/* number >= kStubLowNumbers: mark != 0 */
+	for (unsigned i = 0; i < kStubHighSlots; i++) {
+		if (logged->high[i] == mark)
 			return false;
-		if (slots[i] == 0 && OSCompareAndSwap(0, mark, &slots[i]))
+		if (logged->high[i] == 0 && OSCompareAndSwap(0, mark, &logged->high[i]))
 			return true;
-		if (slots[i] == mark)
+		if (logged->high[i] == mark)
 			return false;
 	}
+	*full = OSCompareAndSwap(0, 1, &logged->full);
 	return false;
 }
 
-/* A line in the kernel log for a call the connection does not implement,
- * with the calling process (these calls run in its context). */
-static void
-stubLog(const char *connection, const char *what, UInt32 number, bool shaped)
+/* The noisy stub: kIOReturnUnsupported, and a line in the kernel log the
+ * first time a number comes this boot, with the number and the calling
+ * process (these calls run in its context). */
+static IOReturn
+stub(StubLogged *logged, const char *connection, const char *what, UInt32 number)
 {
 	char name[32] = "";
+	bool full;
 
-	proc_selfname(name, sizeof(name));
-	IOLog("IOFramebuffer: %s connection, %s[%d]: %s %u is not implemented "
-	    "(noisy stub)%s\n", connection, name, proc_selfpid(), what, (unsigned)number,
-	    shaped ? "" : "; the call's arguments have another shape");
+	if (stubFirstCall(logged, number, &full)) {
+		proc_selfname(name, sizeof(name));
+		IOLog("IOFramebuffer: %s connection, %s[%d]: %s %u is not implemented "
+		    "(noisy stub)\n", connection, name, proc_selfpid(), what, (unsigned)number);
+	} else if (full) {
+		IOLog("IOFramebuffer: %s connection: too many unimplemented %s numbers; "
+		    "the rest are not logged this boot\n", connection, what);
+	}
+	return kIOReturnUnsupported;
 }
-
-/* The shared connection is one instance for every task: its stubs are
- * logged once per boot. */
-static volatile UInt32 sSharedMethodsLogged[kIOFBStubsLogged];
-static volatile UInt32 sSharedTypesLogged[kIOFBStubsLogged];
 
 /* ---- The window server's connection ------------------------------------ */
 
@@ -145,19 +168,15 @@ IOFramebufferUserClient::getService(void)
 }
 
 /* Memory types kIOFBSystemAperture and kIOFBVRAMMemory: the current
- * mode's pixels. Any other type, the cursor's shared memory among them
- * (Minkar's window server draws the cursor), is a noisy stub. */
+ * mode's pixels. Any other type is not implemented: a noisy stub. */
 IOReturn
 IOFramebufferUserClient::clientMemoryForType(UInt32 type, IOOptionBits *options,
     IOMemoryDescriptor **memory)
 {
 	IOMemoryDescriptor *mem;
 
-	if (type != kIOFBSystemAperture && type != kIOFBVRAMMemory) {
-		if (stubFirstCall(fTypesLogged, type))
-			stubLog("server", "memory type", type, true);
-		return kIOReturnUnsupported;
-	}
+	if (type != kIOFBSystemAperture && type != kIOFBVRAMMemory)
+		return stub(&sServerTypes, "server", "memory type", type);
 	mem = IOFBCopyApertureMemory(fFramebuffer, kIOFBSystemAperture);
 	if (mem == NULL)
 		return kIOReturnNoResources;
@@ -243,45 +262,38 @@ methodGetDisplayModes(IOFramebuffer *fb, IOExternalMethodArguments *args)
 	return err;
 }
 
-/* The shape of a method's arguments: scalars in and out, and whether it
- * takes a struct in or out. A call of another shape is a bad argument.
- * A stub has a shape but no function here: a noisy stub. */
+/* The shape of an implemented method's arguments: scalars in and out,
+ * and whether it takes a struct in or out. A call of another shape is a
+ * bad argument. A selector without an entry is not implemented. */
 struct MethodShape {
-	int8_t		scalarsIn;	/* -1: any number, -2: never */
+	bool		implemented;
+	int8_t		scalarsIn;	/* -1: any number up to 16 */
 	uint8_t		scalarsOut;
 	uint8_t		structIn;	/* smallest size, 0: none */
 	bool		structOut;
-	bool		stub;
 };
 
 static const MethodShape sShapes[kIOFBMethodCount] = {
-	{ 3, 0, 0, false, true },	/* 0 */
-	{ 3, 0, 0, true },	/* kIOFBMethodGetPixelInformation */
-	{ 0, 2, 0, false },	/* kIOFBMethodGetCurrentDisplayMode */
-	{ 2, 0, 0, false },	/* kIOFBMethodSetStartupDisplayMode */
-	{ 2, 0, 0, false },	/* kIOFBMethodSetDisplayMode */
-	{ 1, 0, 0, true },	/* kIOFBMethodGetInformationForDisplayMode */
-	{ 0, 1, 0, false },	/* kIOFBMethodGetDisplayModeCount */
-	{ 0, 0, 0, true },	/* kIOFBMethodGetDisplayModes */
-	{ 1, 1, 0, false },	/* kIOFBMethodGetVRAMMapOffset */
-	{ 0, 0, sizeof(IOGBounds), false },	/* kIOFBMethodSetBounds */
-	{ -2, 0, 0, false },	/* 10: never */
-	{ -2, 0, 0, false },	/* 11: never */
-	{ 1, 0, 0, false, true },	/* 12 */
-	{ 2, 0, 0, false, true },	/* 13 */
-	{ -1, 0, 0, false },	/* kIOFBMethodAcknowledgeNotification */
-	{ 1, 0, 0, false, true },	/* 15 */
-	{ 2, 0, 0, false, true },	/* 16 */
-	{ 0, 0, 0, false, true },	/* 17 */
-	{ 1, 1, 0, false },	/* kIOFBMethodGetAttribute */
-	{ 2, 0, 0, false },	/* kIOFBMethodSetAttribute */
+	{ false },				/* 0 */
+	{ true, 3, 0, 0, true },		/* kIOFBMethodGetPixelInformation */
+	{ true, 0, 2, 0, false },		/* kIOFBMethodGetCurrentDisplayMode */
+	{ true, 2, 0, 0, false },		/* kIOFBMethodSetStartupDisplayMode */
+	{ true, 2, 0, 0, false },		/* kIOFBMethodSetDisplayMode */
+	{ true, 1, 0, 0, true },		/* kIOFBMethodGetInformationForDisplayMode */
+	{ true, 0, 1, 0, false },		/* kIOFBMethodGetDisplayModeCount */
+	{ true, 0, 0, 0, true },		/* kIOFBMethodGetDisplayModes */
+	{ true, 1, 1, 0, false },		/* kIOFBMethodGetVRAMMapOffset */
+	{ true, 0, 0, sizeof(IOGBounds), false },	/* kIOFBMethodSetBounds */
+	{ false }, { false }, { false }, { false },	/* 10-13 */
+	{ true, -1, 0, 0, false },		/* kIOFBMethodAcknowledgeNotification */
+	{ false }, { false }, { false },	/* 15-17 */
+	{ true, 1, 1, 0, false },		/* kIOFBMethodGetAttribute */
+	{ true, 2, 0, 0, false },		/* kIOFBMethodSetAttribute */
 };
 
 static bool
 shapeMatches(const MethodShape &m, const IOExternalMethodArguments *args)
 {
-	if (m.scalarsIn == -2)
-		return false;
 	if (m.scalarsIn >= 0 && args->scalarInputCount != (uint32_t)m.scalarsIn)
 		return false;
 	if (m.scalarsIn == -1 && args->scalarInputCount > 16)
@@ -302,20 +314,12 @@ IOFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
 {
 	IOFramebuffer *fb = fFramebuffer;
 
-	if (selector >= kIOFBMethodCount)
-		return kIOReturnBadArgument;
-	const MethodShape &m = sShapes[selector];
-	bool shaped = shapeMatches(m, args);
-	/* A stub is logged even when its arguments have another shape: the
-	 * log is how its callers are found. */
-	if (m.stub && stubFirstCall(fMethodsLogged, selector))
-		stubLog("server", "method", selector, shaped);
-	if (!shaped)
+	if (selector >= kIOFBMethodCount || !sShapes[selector].implemented)
+		return stub(&sServerMethods, "server", "method", selector);
+	if (!shapeMatches(sShapes[selector], args))
 		return kIOReturnBadArgument;
 	if (fb == NULL || !fOpen)
 		return kIOReturnNotOpen;
-	if (m.stub)
-		return kIOReturnUnsupported;
 	switch (selector) {
 	case kIOFBMethodGetPixelInformation:
 		return methodGetPixelInformation(fb, args);
@@ -350,8 +354,8 @@ IOFramebufferUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
 		return fb->setAttribute((IOSelect)args->scalarInput[0],
 		    (uintptr_t)args->scalarInput[1]);
 	default:
-		/* Every selector below kIOFBMethodCount is a function or a stub. */
-		return kIOReturnUnsupported;
+		/* Not reached: every implemented selector has its case. */
+		return stub(&sServerMethods, "server", "method", selector);
 	}
 }
 
@@ -402,16 +406,12 @@ IOReturn
 IOFramebufferSharedUserClient::clientMemoryForType(UInt32 type, IOOptionBits *,
     IOMemoryDescriptor **)
 {
-	if (stubFirstCall(sSharedTypesLogged, type))
-		stubLog("shared", "memory type", type, true);
-	return kIOReturnUnsupported;
+	return stub(&sSharedTypes, "shared", "memory type", type);
 }
 
 IOReturn
 IOFramebufferSharedUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments *,
     IOExternalMethodDispatch *, OSObject *, void *)
 {
-	if (stubFirstCall(sSharedMethodsLogged, selector))
-		stubLog("shared", "method", selector, true);
-	return kIOReturnUnsupported;
+	return stub(&sSharedMethods, "shared", "method", selector);
 }
