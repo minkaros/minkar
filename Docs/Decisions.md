@@ -2,13 +2,18 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-03.
+wants to know why something is the way it is. Last reviewed: 2026-12-08.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-08 | A value visible from outside its file (an IOKit registry key, a sysctl or notification name, a selector or message number, a trace code, a protocol's string) is interface: it is taken from a cited allowed input (a free release of the same component, third-party open source that uses it, public documentation); when there is none, the writer stops and asks, and never writes a provisional value | [Licensing.md](Licensing.md#how-a-file-goes) |
+| 2026-12-08 | The clean-room rewrites of IOGraphics and IOPCIFamily on `darwin25` (5–6 Dec) stay, subject to gate M4, brought forward for these two families (QEMU and PC 1); if M4 fails because of a rewrite, that family's original comes back, listed in `tools/check/apsl1x-allowed.txt`, and the rewrite is set aside. Replaces the decision of 2026-12-02, not recorded here until now, to leave both families untouched for now | [Licensing.md](Licensing.md) |
+| 2026-12-08 | `Kernel/xnu/bsd/conf/Makefile.template` stays BSD-2-Clause (accepted on 2026-12-07): of the 465 significant lines it shares with the original, 430 are per-object warning flags generated from a measurement of the compiler's output, so the build fixes them; only the form of those lines was taken from the sibling templates | [Licensing.md](Licensing.md) |
+| 2026-12-08 | The build changes of 2026-12-07 are accepted on `darwin25` only, including those that change what the build produces (WPE WebKit without the Web Inspector, no JSCOnly JavaScriptCore, no `libharfbuzz-subset`, BSD's libraries at `-O2`); none goes to `devel` | [ADR 0003](ADR/0003-Kernel-Upgrade.md) |
+| 2026-12-08 | One version is maintained: there is no 19.6.x after 19.6.0, and what was planned for 19.6.x moves to 25.x; stage 4 (KX3) makes no Darwin 19 maintenance branch, and the tag `v19.6.0` stays as the reference | [ROADMAP.md](ROADMAP.md#versions) |
 | 2026-12-02 | Darwin 25's boot collection is a fileset (option B2): `plktool --fileset` wraps the prelinked kernel in an `MH_FILESET` header with one `LC_FILESET_ENTRY` per kext, linked in place and unslid, and the EFI loader passes it in `boot_args` revision 1; confirmed by the maintainer on 2026-12-03 | [ADR 0003](ADR/0003-Kernel-Upgrade.md#12-kx1-stage-2-checkpoints-4-to-7-2-dec-2026) |
 | 2026-12-01 | Until stage 3 moves the userland, Darwin 19's userland runs on the Darwin 25 kernel: it builds with Darwin 19's kernel headers and libsyscall, fetched pinned by `Kernel/xnu-userland/MANIFEST`, with DARWIN_VERSION 19.6.0; block 1 of stage 3 removes it; confirmed by the maintainer on 2026-12-03 | [ADR 0003](ADR/0003-Kernel-Upgrade.md#11-kx1-stage-2-checkpoints-1-to-3-30-nov--1-dec-2026) |
 | 2026-12-01 | The vendor compiler's type builtins are replaced by stand-ins in `alloc_util.h` (`0f23994826`), which give up typed allocation's isolation; stage 3's block 4 brings the isolation back or writes down what prevents it and what is lost; confirmed by the maintainer on 2026-12-03 | [ADR 0003](ADR/0003-Kernel-Upgrade.md#11-kx1-stage-2-checkpoints-1-to-3-30-nov--1-dec-2026) |
