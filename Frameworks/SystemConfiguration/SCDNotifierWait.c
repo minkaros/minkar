@@ -221,6 +221,10 @@ SCDynamicStoreNotifyWait(SCDynamicStoreRef store)
 #ifdef	DEBUG
 		SC_log(LOG_DEBUG, "notifier port closed, port %d", port);
 #endif	/* DEBUG */
+#if	defined(__MINKAR__)
+		/* nobody can send to it any more: remove our receive right */
+		(void) mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_RECEIVE, -1);
+#endif	// __MINKAR__
 		_SCErrorSet(kSCStatusNoStoreServer);
 		return FALSE;
 	}
