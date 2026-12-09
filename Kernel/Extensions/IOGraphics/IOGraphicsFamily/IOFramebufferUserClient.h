@@ -36,7 +36,16 @@
  *       IOGraphicsTypesPrivate.h.
  *   kIOFBSharedConnectType: anyone, while a window server has the
  *       framebuffer. One instance for all; no memory and no methods.
+ *
+ * What a connection does not do (a method it has no function for, a
+ * memory type it does not serve, such as the cursor's shared memory) is a
+ * noisy stub: kIOReturnUnsupported, and a line in the kernel log naming
+ * the caller, once per connection on the server's and once per boot on
+ * the shared one.
  */
+
+/* How many distinct method numbers and memory types a connection logs. */
+#define kIOFBStubsLogged	8
 
 #ifndef _IOFRAMEBUFFERUSERCLIENT_H
 #define _IOFRAMEBUFFERUSERCLIENT_H
@@ -51,6 +60,9 @@ class IOFramebufferUserClient : public IOUserClient
 	IOFramebuffer *	fFramebuffer;
 	task_t		fTask;
 	bool		fOpen;
+	/* Noisy stubs already logged on this connection (number + 1; 0 free). */
+	volatile UInt32	fMethodsLogged[kIOFBStubsLogged];
+	volatile UInt32	fTypesLogged[kIOFBStubsLogged];
 
 public:
 	static IOFramebufferUserClient *withTask(task_t owningTask);
