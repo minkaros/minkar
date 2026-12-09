@@ -41,7 +41,35 @@
 #include "LSSessionUser.h"	/* MIG, generated */
 
 static pthread_mutex_t serverLock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_once_t serverOnce = PTHREAD_ONCE_INIT;
 static mach_port_t server = MACH_PORT_NULL;
+
+static void
+forkPrepare(void)
+{
+	pthread_mutex_lock(&serverLock);
+}
+
+static void
+forkParent(void)
+{
+	pthread_mutex_unlock(&serverLock);
+}
+
+/* A forked child does not have the parent's send right: the name means
+ * nothing (or something else) there, so it looks the daemon up again. */
+static void
+forkChild(void)
+{
+	server = MACH_PORT_NULL;
+	pthread_mutex_unlock(&serverLock);
+}
+
+static void
+registerForkHandlers(void)
+{
+	pthread_atfork(forkPrepare, forkParent, forkChild);
+}
 
 /* The daemon's port, looked up once; again after the daemon restarted. */
 static mach_port_t
@@ -49,6 +77,7 @@ lookUpServer(int again)
 {
 	mach_port_t port;
 
+	pthread_once(&serverOnce, registerForkHandlers);
 	pthread_mutex_lock(&serverLock);
 	if (again && server != MACH_PORT_NULL) {
 		mach_port_deallocate(mach_task_self(), server);
