@@ -345,6 +345,8 @@ static void replyBytes(const void *bytes, size_t len, uint8_t **out, mach_msg_ty
 	*outLen = (mach_msg_type_number_t)len;
 }
 
+/* The request's out-of-line bytes (here and in iosd_set_values) belong to
+   the MIG stub, which deallocates them when the routine returns. */
 kern_return_t
 iosd_create(mach_port_t server, audit_token_t token, mach_port_t session, mach_port_t memory,
     uint64_t allocSize, uint8_t *properties, mach_msg_type_number_t propertiesCnt,
@@ -365,7 +367,6 @@ iosd_create(mach_port_t server, audit_token_t token, mach_port_t session, mach_p
 	s->next = surfaces;
 	surfaces = s;
 	hold(s, pid);
-	mach_vm_deallocate(mach_task_self(), (mach_vm_address_t)properties, propertiesCnt);
 	*surfaceID = s->surfaceID;
 	*result = 0;
 	return KERN_SUCCESS;
@@ -476,7 +477,6 @@ iosd_set_values(mach_port_t server, audit_token_t token, uint32_t surfaceID, uin
 		s->values = copyBytes(values, valuesCnt);
 		s->valuesLen = valuesCnt;
 	}
-	mach_vm_deallocate(mach_task_self(), (mach_vm_address_t)values, valuesCnt);
 	*result = s ? 0 : -1;
 	return KERN_SUCCESS;
 }
