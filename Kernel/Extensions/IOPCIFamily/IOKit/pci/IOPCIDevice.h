@@ -291,6 +291,26 @@ public:
 	bool     messagedInterruptCanMask(void);
 	UInt32   ioPort(UInt16 offset, IOMemoryMap * map);
 	UInt16   updateCommand(UInt16 clear, UInt16 set);
+
+	/* Room for the class to grow without moving its subclasses' methods.
+	 * The driver ABI of this family is Minkar's own (Docs/Licensing.md);
+	 * the number of slots is the family's choice. */
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 0);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 1);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 2);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 3);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 4);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 5);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 6);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 7);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 8);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 9);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 10);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 11);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 12);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 13);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 14);
+	OSMetaClassDeclareReservedUnused(IOPCIDevice, 15);
 };
 
 #endif /* _IOKIT_PCI_IOPCIDEVICE_H */

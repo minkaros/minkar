@@ -117,6 +117,22 @@ IOPCIFamilyInitialize(void)
 
 #define super IOService
 OSDefineMetaClassAndAbstractStructors(IOPCIBridge, IOService);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 0);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 1);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 2);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 3);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 4);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 5);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 6);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 7);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 8);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 9);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 10);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 11);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 12);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 13);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 14);
+OSMetaClassDefineReservedUnused(IOPCIBridge, 15);
 
 bool
 IOPCIBridge::init(OSDictionary * propTable)
@@ -829,6 +845,14 @@ IOPCIBridge::messagedInterruptAddress(UInt32 vector, UInt32 message[3])
 #undef super
 #define super IOPCIBridge
 OSDefineMetaClassAndStructors(IOPCI2PCIBridge, IOPCIBridge);
+OSMetaClassDefineReservedUnused(IOPCI2PCIBridge, 0);
+OSMetaClassDefineReservedUnused(IOPCI2PCIBridge, 1);
+OSMetaClassDefineReservedUnused(IOPCI2PCIBridge, 2);
+OSMetaClassDefineReservedUnused(IOPCI2PCIBridge, 3);
+OSMetaClassDefineReservedUnused(IOPCI2PCIBridge, 4);
+OSMetaClassDefineReservedUnused(IOPCI2PCIBridge, 5);
+OSMetaClassDefineReservedUnused(IOPCI2PCIBridge, 6);
+OSMetaClassDefineReservedUnused(IOPCI2PCIBridge, 7);
 
 IOService *
 IOPCI2PCIBridge::probe(IOService * provider, SInt32 * score)
