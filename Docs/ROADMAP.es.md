@@ -1,7 +1,7 @@
 # Hoja de ruta
 
 Qué busca Minkar, cómo se mide, qué está hecho y qué queda abierto. Última revisión:
-27 nov 2026. Es una copia de [ROADMAP.md](ROADMAP.md) y se actualiza en el mismo commit.
+10 dic 2026. Es una copia de [ROADMAP.md](ROADMAP.md) y se actualiza en el mismo commit.
 
 El estado de un vistazo está en [Progress.md](Progress.md), generada desde
 `progress/status.toml`; hasta dónde llega cada app designada, en
@@ -38,10 +38,12 @@ las apps designadas que necesitan uno mayor pasan el gate BC.
 | Minkar | Kernel | Qué la cierra |
 | --- | --- | --- |
 | 19.6.0 | Darwin 19.6.0 | Los gates M5 y M6 (con el audio AU1–AU6 y AU8–AU10) y el conjunto de apps 19 en verde (BC4) |
-| 19.6.x | Darwin 19.6.0 | Correcciones, MB4, D4, K4, las apps A5–A10, el audio AU7, las pruebas en el PC 2; `ProductVersion` puede subir por conjuntos de apps |
-| 25.x | Darwin 25 | KX3: todos los gates pasan con el kernel nuevo |
+| 25.x | Darwin 25 | KX3: todos los gates pasan con el kernel nuevo; después correcciones, MB4, D4, K4, las apps A5–A10, el audio AU7, las pruebas en el PC 2; `ProductVersion` puede subir por conjuntos de apps |
 | Después | Su Darwin | Apps designadas, arm64, SwiftUI, rendimiento |
 
+- Se mantiene una sola versión (decidido el 8 dic 2026): no hay 19.6.x después de 19.6.0, y
+  lo previsto para 19.6.x está en 25.x. KX3 no crea una rama de mantenimiento de Darwin 19;
+  la etiqueta `v19.6.0` queda como referencia.
 - `ProductUserVisibleVersion` muestra la versión (19.6.0); `sw_vers` imprime
   `Minkar 19.6.0 (kernel Darwin 19.6.0)`; `uname -r` sigue en 19.6.0 hasta KX3.
 - `@available`, `NSProcessInfo` y `LSMinimumSystemVersion` leen `ProductVersion`; cada
@@ -80,7 +82,7 @@ las apps designadas que necesitan uno mayor pasan el gate BC.
 
 Lo que quedó de estas fases:
 
-- Procesadores AMD, x2APIC, arrancar sin `pci_keep_console=1`; en el PC 1, DNS por IPv6, ACPI S3 y Wi-Fi. El reposo del sistema (ACPI S3) va en 19.6.x: en 19.6.0, Reposo apaga la pantalla y una tecla la enciende de nuevo.
+- Procesadores AMD, x2APIC, arrancar sin `pci_keep_console=1`; en el PC 1, DNS por IPv6, ACPI S3 y Wi-Fi. El reposo del sistema (ACPI S3) va en 25.x: en 19.6.0, Reposo apaga la pantalla y una tecla la enciende de nuevo.
 - Stubs ruidosos en todas partes, la caché compartida de dyld, libSystem optimizada; la prueba de velocidad de Rainbow en el gate M3.
 - Perfiles de aprovisionamiento comprobados; la fase 3 del sandbox (IOKit, mapeos, información de procesos, preferencias).
 - Lecturas NVMe a 1 MB/s en QEMU.
@@ -96,9 +98,9 @@ de las pruebas), y otra vez el 28 nov 2026 por el mantenedor, con una sesión, e
 instalado desde el medio de publicación (`Minkar-19.6.0.img`, `b57f1c58dc`).
 
 - [x] LoginWindow: Directory Services, la sesión Aqua del usuario y sus `LaunchAgents`, la pantalla bloqueada. `637ca4f310`
-- [x] Menús: MB0–MB3 (MB4 en 19.6.x).
-- [x] Dock: D0–D3 (D4 en 19.6.x).
-- [x] Files: K0–K3 (K4 en 19.6.x).
+- [x] Menús: MB0–MB3 (MB4 en 25.x).
+- [x] Dock: D0–D3 (D4 en 25.x).
+- [x] Files: K0–K3 (K4 en 25.x).
 - [x] Preferencias del sistema: la app y sus paneles, revisados frente a la referencia (pruebas `general-pane`, `users-pane`, `network-pane`).
 - [x] El lenguaje visual de Atlas: aspectos claro y oscuro, colores de acento y de resaltado; aprobado el 25 nov 2026. `97657a1692`
 - [x] Órdenes: `lsappinfo`, `mdls`, `mdfind`, `mdutil` (sin índice), `say` (pruebas `lsappinfo`, `md-commands`, `say`).
@@ -119,8 +121,8 @@ QEMU, los gates M2–M4 y BC, `install-gate.sh`, `check-release.sh` y la suite c
 - [x] Compresión de HFS+: lectura (zlib, LZVN, LZFSE) y escritura con `ditto --hfsCompression` (prueba `hfs-compression`).
 - [x] Adaptación de hfs terminada: la lista de sysctl se construye una vez, aserciones según la configuración del kernel. `e0ef2f1168`
 - [x] Instalador del sistema: medio USB, Instalador y Asistente; instala en el PC 1 (24 nov 2026; prueba `install-gate.sh`). `4bee1bce14`
-- [x] Apps: A0–A4 ([Atlas.md](Atlas.md#5-applications)); A5–A10 en 19.6.x.
-- [x] Órdenes: gitk y git gui sobre Tcl/Tk Aqua, `osascript`, `opendiff` (pruebas `tcltk-git`, `osascript`, `opendiff`); `tmutil` en 19.6.x.
+- [x] Apps: A0–A4 ([Atlas.md](Atlas.md#5-applications)); A5–A10 en 25.x.
+- [x] Órdenes: gitk y git gui sobre Tcl/Tk Aqua, `osascript`, `opendiff` (pruebas `tcltk-git`, `osascript`, `opendiff`); `tmutil` en 25.x.
 - [x] Autorización de Security: authd, el Authorization Agent, el candado de los paneles (pruebas `authorization`, `pane-lock`). `725fc8177d`
 - [x] Imprimir por red: cupsd, sus órdenes, el panel Impresoras y el panel de impresión; una impresora de red imprime desde el PC 1.
 - [x] Imprimir por USB: `IOUSBInterfaceUserClient`, el plug-in de IOUSBLib, el backend USB de CUPS, un anillo por endpoint bulk en el driver xHCI y los modelos PDF genéricos del panel Impresoras; una impresora láser añadida desde el panel imprime en el PC 1 (28 nov 2026; pruebas `usb-apps`, `printers-pane`). `e75ceafe13` `ed2cb97416`
@@ -140,7 +142,7 @@ QEMU, los gates M2–M4 y BC, `install-gate.sh`, `check-release.sh` y la suite c
 Frameworks propios de Minkar sobre FFmpeg (LGPL) y dav1d; sin GTK, Qt ni GStreamer.
 
 - [x] AU1–AU6 — IOAudioFamily y HDA, el servicio de audio y CoreAudio, AudioToolbox, FFmpeg y dav1d, CoreMedia y AVFoundation, los medios de WebKit. `f39b73ee62`
-- [ ] AU7 — USB Audio Class 2.0; en 19.6.x.
+- [ ] AU7 — USB Audio Class 2.0; en 25.x.
 - [x] AU8 — CoreMIDI: midiserver, extremos virtuales entre procesos, el IAC Driver (prueba `coremidi`). `22ade151db`
 - [x] AU9 — Alojar Audio Units; conversiones de vDSP, vForce y vImage de Accelerate (prueba `au-hosting`). `2f42b66c97`
 - [x] AU10 — Plug-ins del servidor, dispositivos agregados, tomas de proceso; latencia y deriva medidas en el PC 1. `33ad929fb2`
@@ -156,7 +158,7 @@ estructuras se mantienen como en la plataforma de referencia.
 - [x] BC1 — La matriz generada, [Compatibility.es.md](Compatibility.es.md).
 - [ ] BC2 — Casos del cargador: chained fixups, `LC_BUILD_VERSION`, binarios universales, frameworks incrustados, firmas y hardened runtime, `SYSTEM_VERSION_COMPAT`; parcial.
 - [ ] BC3 — Auditoría de ABI a partir de las codificaciones de tipos de los binarios de las apps, sin las cabeceras del fabricante.
-- [x] BC4 — El conjunto de apps 19 funciona (`works` en el gate BC): TextMate, Platypus, Sloth, Firefox, Hex Fiend (KeepingYouAwake en 19.6.x; Thunderbird retirado de las apps designadas el 2026-11-29); `28cdede29a`, de nuevo sobre `8de197835c`.
+- [x] BC4 — El conjunto de apps 19 funciona (`works` en el gate BC): TextMate, Platypus, Sloth, Firefox, Hex Fiend (KeepingYouAwake en 25.x; Thunderbird retirado de las apps designadas el 2026-11-29); `28cdede29a`, de nuevo sobre `8de197835c`.
 - [ ] BC5… — Un grupo de apps designadas por cada subida de `ProductVersion`.
 
 ### Carril ARM — arm64
@@ -171,8 +173,8 @@ Con el kernel nuevo, y por ahora solo en una máquina virtual.
 ### Carril KX — Kernel nuevo: Darwin 25
 
 `xnu-12377.121.6`, primero x86-64; detalle en [ADR 0003](ADR/0003-Kernel-Upgrade.md).
-Hasta KX3, `devel` sigue en Darwin 19.6.0 y el código nuevo de frameworks y escritorio
-compila con los dos kernels.
+Hasta KX3, `devel` sigue en Darwin 19.6.0. Desde el 9 dic 2026 `devel` no recibe más
+cambios: todo arreglo va a `darwin25`, que ya tiene todo lo de `devel`.
 
 - [x] KX0 — ADR 0003 aceptado para x86-64, con condiciones; una comprobación de que Darwin 25 compila.
 - [x] KX1 — Darwin 25 arranca en QEMU hasta el gate M2 en una rama; después de publicar 19.6.0 y después de R1.
@@ -184,8 +186,19 @@ compila con los dos kernels.
   el endurecimiento de Mach (`b2f203d2f7`: sin lista de exclusiones), `vfork(2)` ya no está
   (`7f03d30fc9`) y todo binario de plataforma lleva las restricciones de plataforma
   (`4bc556614c`): no queda ninguno de los tres, y sshd no levanta guardas de puertos Mach.
-- [ ] KX2 — Todos los gates en QEMU, en el PC 1 y en el PC 2.
-- [ ] KX3 — `devel` pasa a Darwin 25; Darwin 19 queda como la rama de mantenimiento de 19.6.x.
+- [ ] KX2 — Todos los gates en QEMU, en el PC 1 y en el PC 2. Antes, la etapa 3 lleva el
+  userland a Darwin 25. Bloques 0 y 1 hechos el 10 dic 2026
+  ([ADR 0003, sección 13](ADR/0003-Kernel-Upgrade.md)): libsyscall, libplatform,
+  libpthread, libmalloc, libdispatch, Libc, las hojas, dyld-1378 sin caché compartida,
+  objc4-951 y Libsystem-1356 son los de Darwin 25; el barrido de IPC arregló launchd,
+  liblaunch, libxpc, libnotify, syslogd, los puertos de CoreFoundation, IOKitUser y
+  SystemConfiguration, así que toda tarea lleva el endurecimiento de Mach y todo binario de
+  plataforma las restricciones de plataforma. El gate M2 pasa con KVM y con TCG, también el
+  M3, el gate BC como antes, y el gate M4 en QEMU y en el PC 1 (`86ce7c2867`, `7a84d43a3e`). Queda:
+  los ficheros de firma de código en la sala limpia, las relajaciones que lista el ADR (casi
+  todas en el bloque 4), el PC 2.
+- [ ] KX3 — `devel` pasa a Darwin 25. No se crea una rama de mantenimiento de Darwin 19; la
+  etiqueta `v19.6.0` queda como referencia.
 
 ### Carril SU — SwiftUI
 
@@ -205,29 +218,31 @@ El núcleo se queda en un repositorio; el resto sale por pasos. Detalle en
 
 - [x] R0 — El inventario y Structure.md (aceptado); no se mueve nada. `697a4f2656` `a3f373ba29`
 - [x] R1 — El toolchain a su propio repositorio ([minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain), versión 21.1.6-swift6.4.2-1), como artefacto fijado, con AArch64 (30 Nov 2026; [Structure.md](Structure.md#how-it-was-done)). `a4724777a2` `70bcc08709` `02c4588bce` `5cfe359f5b`
-- [ ] R2 — Las fuentes de terceros de BSD como descargas fijadas más parches; 19.6.x.
-- [ ] R3 — La CI publica cada capa compilada; 19.6.x, después de R1.
+- [ ] R2 — Las fuentes de terceros de BSD como descargas fijadas más parches; 25.x.
+- [ ] R3 — La CI publica cada capa compilada; 25.x, después de R1.
 - [ ] R4 — Las apps de Atlas a su propio repositorio, compiladas con el SDK publicado.
 
 ### Pista de la GPU
 
 En paralelo con todo, y base del requisito de rendimiento. GCN 1.0 (PC 2): G1–G4 hechos,
-falta G5 (Metal); sus relojes y las pruebas en el PC 2, en 19.6.x. RDNA2 (PC 1): R0–R2
+falta G5 (Metal); sus relojes y las pruebas en el PC 2, en 25.x. RDNA2 (PC 1): R0–R2
 hechos, sigue R2b; R3–R4 dan allí la GPU a WebRender y al compositor. Después Intel Gen9.
 Detalle en [GPU.md](GPU.md).
 
 ## Próximos pasos
 
-Cuando salga 19.6.0:
+19.6.0 ya salió, y R1 y KX1 están hechos. Ahora, en la rama `darwin25`
+([CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-rama-del-kernel-nuevo-darwin25)):
 
-1. KX1 — Darwin 25 arranca x86-64 en QEMU hasta el gate M2, en la rama `darwin25`
-   ([ADR 0003](ADR/0003-Kernel-Upgrade.md); [CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-rama-del-kernel-nuevo-darwin25)).
-   R1, el toolchain como repositorio propio con AArch64, está hecho.
+1. El resto de la etapa 3 del cambio de kernel: los ficheros de firma de código reescritos en
+   la sala limpia, después las relajaciones que lista la sección 13 del ADR 0003
+   (entitlements, asignación tipada, los stubs de AMFI).
+2. KX2: todos los gates en el PC 1 y en el PC 2; después KX3, `devel` con Darwin 25.
 
-En 19.6.x: los casos del cargador (BC2), y la subida de `ProductVersion` por encima de 10.15
-cuando el siguiente grupo de apps designadas pase el gate BC; KeepingYouAwake, el audio USB
-(AU7), el reposo (S3), las apps A5–A10, MB4, D4, K4 y las pruebas en el PC 2. La GPU (R2b en
-el PC 1) en paralelo.
+En 25.x, después de KX3: los casos del cargador (BC2), y la subida de `ProductVersion` por
+encima de 10.15 cuando el siguiente grupo de apps designadas pase el gate BC;
+KeepingYouAwake, el audio USB (AU7), el reposo (S3), las apps A5–A10, MB4, D4, K4, R2, R3 y
+las pruebas en el PC 2. La GPU (R2b en el PC 1) en paralelo.
 
 ## Riesgos
 

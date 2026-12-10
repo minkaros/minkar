@@ -1,7 +1,7 @@
 # Roadmap
 
 What Minkar aims at, how it is measured, what is done and what is open. Last reviewed:
-2026-11-27. Spanish copy: [ROADMAP.es.md](ROADMAP.es.md).
+2026-12-10. Spanish copy: [ROADMAP.es.md](ROADMAP.es.md).
 
 The state at a glance is [Progress.md](Progress.md), generated from
 `progress/status.toml`; how far each designated app gets is
@@ -37,10 +37,12 @@ the designated apps that need a higher one pass gate BC.
 | Minkar | Kernel | What closes it |
 | --- | --- | --- |
 | 19.6.0 | Darwin 19.6.0 | Gates M5 and M6 (with audio AU1–AU6 and AU8–AU10) and app set 19 green (BC4) |
-| 19.6.x | Darwin 19.6.0 | Fixes, MB4, D4, K4, apps A5–A10, audio AU7, the tests on PC 2; `ProductVersion` may rise by app sets |
-| 25.x | Darwin 25 | KX3: every gate passes on the new kernel |
+| 25.x | Darwin 25 | KX3: every gate passes on the new kernel; then fixes, MB4, D4, K4, apps A5–A10, audio AU7, the tests on PC 2; `ProductVersion` may rise by app sets |
 | Later | Its Darwin | Designated apps, arm64, SwiftUI, performance |
 
+- One version is maintained (decided 8 Dec 2026): there is no 19.6.x after 19.6.0, and what
+  was planned for 19.6.x is in 25.x. KX3 makes no Darwin 19 maintenance branch; the tag
+  `v19.6.0` stays as the reference.
 - `ProductUserVisibleVersion` shows the release (19.6.0); `sw_vers` prints
   `Minkar 19.6.0 (kernel Darwin 19.6.0)`; `uname -r` stays 19.6.0 until KX3.
 - `@available`, `NSProcessInfo` and `LSMinimumSystemVersion` read `ProductVersion`; every
@@ -78,7 +80,7 @@ the designated apps that need a higher one pass gate BC.
 
 Left from these phases:
 
-- AMD processors, x2APIC, boot without `pci_keep_console=1`; on PC 1, IPv6 DNS, ACPI S3 and Wi-Fi. System sleep (ACPI S3) is in 19.6.x: in 19.6.0, Sleep turns the display off and a key turns it on again.
+- AMD processors, x2APIC, boot without `pci_keep_console=1`; on PC 1, IPv6 DNS, ACPI S3 and Wi-Fi. System sleep (ACPI S3) is in 25.x: in 19.6.0, Sleep turns the display off and a key turns it on again.
 - Noisy stubs everywhere, dyld's shared cache, an optimized libSystem; Rainbow's speed test in gate M3.
 - Provisioning profiles checked; the sandbox's phase 3 (IOKit, mappings, process information, preferences).
 - NVMe reads at 1 MB/s in QEMU.
@@ -94,9 +96,9 @@ again on 28 Nov 2026 by the maintainer, with a session, on a system installed fr
 release medium (`Minkar-19.6.0.img`, `b57f1c58dc`).
 
 - [x] LoginWindow: Directory Services, the user's Aqua session and its `LaunchAgents`, Lock Screen. `637ca4f310`
-- [x] Menus: MB0–MB3 (MB4 in 19.6.x).
-- [x] Dock: D0–D3 (D4 in 19.6.x).
-- [x] Files: K0–K3 (K4 in 19.6.x).
+- [x] Menus: MB0–MB3 (MB4 in 25.x).
+- [x] Dock: D0–D3 (D4 in 25.x).
+- [x] Files: K0–K3 (K4 in 25.x).
 - [x] System Preferences: the app and its panes, reviewed against the reference (tests `general-pane`, `users-pane`, `network-pane`).
 - [x] The Atlas visual language: light and dark appearances, accent and highlight colors; approved 25 Nov 2026. `97657a1692`
 - [x] Commands: `lsappinfo`, `mdls`, `mdfind`, `mdutil` (no index), `say` (tests `lsappinfo`, `md-commands`, `say`).
@@ -116,8 +118,8 @@ QEMU, gates M2–M4 and BC, `install-gate.sh`, `check-release.sh` and the full s
 - [x] HFS+ compression: read (zlib, LZVN, LZFSE) and written by `ditto --hfsCompression` (test `hfs-compression`).
 - [x] hfs's adaptation finished: the sysctl list built once, assertions as the kernel's configuration says. `e0ef2f1168`
 - [x] System installer: USB medium, Installer and Setup; installs on PC 1 (24 Nov 2026; test `install-gate.sh`). `4bee1bce14`
-- [x] Apps: A0–A4 ([Atlas.md](Atlas.md#5-applications)); A5–A10 in 19.6.x.
-- [x] Commands: gitk and git gui on Tcl/Tk Aqua, `osascript`, `opendiff` (tests `tcltk-git`, `osascript`, `opendiff`); `tmutil` in 19.6.x.
+- [x] Apps: A0–A4 ([Atlas.md](Atlas.md#5-applications)); A5–A10 in 25.x.
+- [x] Commands: gitk and git gui on Tcl/Tk Aqua, `osascript`, `opendiff` (tests `tcltk-git`, `osascript`, `opendiff`); `tmutil` in 25.x.
 - [x] Security's authorization: authd, the Authorization Agent, the panes' lock (tests `authorization`, `pane-lock`). `725fc8177d`
 - [x] Printing over the network: cupsd, its commands, the Printers pane and the print panel; a network printer prints from PC 1.
 - [x] Printing over USB: `IOUSBInterfaceUserClient`, IOUSBLib's plug-in, CUPS's USB backend, a ring per bulk endpoint in the xHCI driver, and the Printers pane's generic PDF models; a laser printer added from the pane prints on PC 1 (28 Nov 2026; tests `usb-apps`, `printers-pane`). `e75ceafe13` `ed2cb97416`
@@ -137,7 +139,7 @@ QEMU, gates M2–M4 and BC, `install-gate.sh`, `check-release.sh` and the full s
 Minkar's own frameworks on FFmpeg (LGPL) and dav1d; no GTK, Qt or GStreamer.
 
 - [x] AU1–AU6 — IOAudioFamily and HDA, the audio service and CoreAudio, AudioToolbox, FFmpeg and dav1d, CoreMedia and AVFoundation, WebKit's media. `f39b73ee62`
-- [ ] AU7 — USB Audio Class 2.0; in 19.6.x.
+- [ ] AU7 — USB Audio Class 2.0; in 25.x.
 - [x] AU8 — CoreMIDI: midiserver, virtual endpoints between processes, the IAC Driver (test `coremidi`). `22ade151db`
 - [x] AU9 — Hosting Audio Units; Accelerate's vDSP, vForce and vImage conversions (test `au-hosting`). `2f42b66c97`
 - [x] AU10 — Server plug-ins, aggregate devices, process taps; latency and drift measured on PC 1. `33ad929fb2`
@@ -152,7 +154,7 @@ public ivar layouts and struct sizes stay as on the reference platform.
 - [x] BC1 — The generated matrix, [Compatibility.md](Compatibility.md).
 - [ ] BC2 — Loader cases: chained fixups, `LC_BUILD_VERSION`, universal binaries, embedded frameworks, signatures and hardened runtime, `SYSTEM_VERSION_COMPAT`; partial.
 - [ ] BC3 — ABI audit from the type encodings in the apps' binaries, without the vendor's headers.
-- [x] BC4 — App set 19 working (`works` in gate BC): TextMate, Platypus, Sloth, Firefox, Hex Fiend (KeepingYouAwake in 19.6.x; Thunderbird removed from the designated apps on 2026-11-29); `28cdede29a`, again on `8de197835c`.
+- [x] BC4 — App set 19 working (`works` in gate BC): TextMate, Platypus, Sloth, Firefox, Hex Fiend (KeepingYouAwake in 25.x; Thunderbird removed from the designated apps on 2026-11-29); `28cdede29a`, again on `8de197835c`.
 - [ ] BC5… — One group of designated apps per `ProductVersion` rise.
 
 ### Lane ARM — arm64
@@ -167,7 +169,8 @@ On the new kernel, in a virtual machine only for now.
 ### Lane KX — New kernel: Darwin 25
 
 `xnu-12377.121.6`, x86-64 first; detail in [ADR 0003](ADR/0003-Kernel-Upgrade.md). Until
-KX3, `devel` stays on Darwin 19.6.0 and new framework and desktop code builds on both.
+KX3, `devel` stays on Darwin 19.6.0. Since 9 Dec 2026 `devel` takes no more changes: every
+fix goes to `darwin25`, which already holds everything on `devel`.
 
 - [x] KX0 — ADR 0003 accepted for x86-64, with conditions; a compile-only check of Darwin 25.
 - [x] KX1 — Darwin 25 boots in QEMU to gate M2 on a branch; after 19.6.0 ships and after R1.
@@ -179,8 +182,18 @@ KX3, `devel` stays on Darwin 19.6.0 and new framework and desktop code builds on
   hardening (`b2f203d2f7`: no exclusion list), `vfork(2)` is gone (`7f03d30fc9`) and every
   platform binary gets platform restrictions (`4bc556614c`): none of the three is left, and sshd
   raises no Mach port guards.
-- [ ] KX2 — Every gate in QEMU, on PC 1 and on PC 2.
-- [ ] KX3 — `devel` moves to Darwin 25; Darwin 19 becomes the 19.6.x maintenance branch.
+- [ ] KX2 — Every gate in QEMU, on PC 1 and on PC 2. Stage 3 moves the userland to
+  Darwin 25 first. Blocks 0 and 1 done 10 Dec 2026
+  ([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)): libsyscall, libplatform,
+  libpthread, libmalloc, libdispatch, Libc, the leaves, dyld-1378 without a shared cache,
+  objc4-951 and Libsystem-1356 are Darwin 25's; the IPC sweep fixed launchd, liblaunch,
+  libxpc, libnotify, syslogd, CoreFoundation's ports, IOKitUser and SystemConfiguration, so
+  every task gets Mach hardening and every platform binary platform restrictions. Gate M2
+  passes under KVM and TCG, gate M3 too, gate BC as before, and gate M4 in QEMU and on PC 1
+  (`86ce7c2867`, `7a84d43a3e`). Left: the code-signing files in the clean room, the
+  relaxations listed in the ADR (block 4 for most), PC 2.
+- [ ] KX3 — `devel` moves to Darwin 25. No Darwin 19 maintenance branch is made; the tag
+  `v19.6.0` stays as the reference.
 
 ### Lane SU — SwiftUI
 
@@ -200,28 +213,31 @@ The core stays in one repository; the rest leaves it in steps. Detail in
 
 - [x] R0 — The inventory and Structure.md (accepted); nothing moves. `697a4f2656` `a3f373ba29`
 - [x] R1 — The toolchain to its own repository ([minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain), release 21.1.6-swift6.4.2-1), as a pinned artifact, with AArch64 (30 Nov 2026; [Structure.md](Structure.md#how-it-was-done)). `a4724777a2` `70bcc08709` `02c4588bce` `5cfe359f5b`
-- [ ] R2 — BSD's third-party sources as pinned downloads plus patches; 19.6.x.
-- [ ] R3 — The CI publishes each built layer; 19.6.x, after R1.
+- [ ] R2 — BSD's third-party sources as pinned downloads plus patches; 25.x.
+- [ ] R3 — The CI publishes each built layer; 25.x, after R1.
 - [ ] R4 — Atlas's apps to their own repository, built against the published SDK.
 
 ### GPU track
 
 In parallel with everything, feeding the performance requirement. GCN 1.0 (PC 2): G1–G4
-done, G5 (Metal) left; its clocks and the tests on PC 2 in 19.6.x. RDNA2 (PC 1): R0–R2
+done, G5 (Metal) left; its clocks and the tests on PC 2 in 25.x. RDNA2 (PC 1): R0–R2
 done, R2b next; R3–R4 give WebRender and the compositor the GPU there. Then Intel Gen9.
 Detail in [GPU.md](GPU.md).
 
 ## Next steps
 
-After 19.6.0 ships:
+19.6.0 shipped, and R1 and KX1 are done. Now, on the `darwin25` branch
+([CONTRIBUTING.md](CONTRIBUTING.md#the-new-kernels-branch-darwin25)):
 
-1. KX1 — Darwin 25 boots x86-64 in QEMU to gate M2, on the `darwin25` branch
-   ([ADR 0003](ADR/0003-Kernel-Upgrade.md); [CONTRIBUTING.md](CONTRIBUTING.md#the-new-kernels-branch-darwin25)).
-   R1, the toolchain as its own repository with AArch64, is done.
+1. The rest of stage 3 of the kernel move: the code-signing files rewritten in the clean
+   room, then the relaxations ADR 0003 section 13 lists (entitlements, typed allocation,
+   AMFI's stubs).
+2. KX2: every gate on PC 1 and PC 2; then KX3, `devel` on Darwin 25.
 
-In 19.6.x: the loader's cases (BC2), and `ProductVersion` rising past 10.15 when the next
-group of designated apps passes gate BC; KeepingYouAwake, USB audio (AU7), sleep (S3), the
-apps A5–A10, MB4, D4, K4, and the tests on PC 2. The GPU (R2b on PC 1) in parallel.
+In 25.x, after KX3: the loader's cases (BC2), and `ProductVersion` rising past 10.15 when
+the next group of designated apps passes gate BC; KeepingYouAwake, USB audio (AU7), sleep
+(S3), the apps A5–A10, MB4, D4, K4, R2, R3 and the tests on PC 2. The GPU (R2b on PC 1) in
+parallel.
 
 ## Risks
 
