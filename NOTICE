@@ -42,13 +42,14 @@ Apple open source - earlier versions of the Apple Public Source License
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
 view. Minkar is replacing these files with its own or with free ones
 (Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(10 on 2026-12-08, on the darwin25 branch), and the CI refuses any new
+(3 on 2026-12-10, on the darwin25 branch), and the CI refuses any new
 one. By component:
-- Kernel/xnu (xnu-12377.121.6, on the darwin25 branch, transitional until
-  replaced after this branch's gate M2): 7 under the APSL 1.1
-  (bsd/kern/kern_codesigning.c, kern_trustcache.c and code_signing/xnu.c,
-  their headers in bsd/sys, and osfmk/vm/pmap_cs.h).
+- Kernel/xnu (xnu-12377.121.6, on the darwin25 branch): none left under
+  the APSL 1.x.
   Minkar's own (BSD-2-Clause), written in a clean room for xnu-12377:
+  code signing and trust caches (bsd/kern/kern_codesigning.c,
+  kern_trustcache.c and code_signing/xnu.c, bsd/sys/code_signing.h,
+  code_signing_internal.h and trust_caches.h, and osfmk/vm/pmap_cs.h),
   kdebug (bsd/kern/kdebug.c, kdebug_common.c, kdebug_store.h and
   kdebug_triage.c, and bsd/sys/kdebug_triage.h; bsd/sys/kdebug_common.h
   is gone), SETUP's config, bsd/conf/Makefile.template,
