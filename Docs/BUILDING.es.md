@@ -89,7 +89,8 @@ corre bajo KVM.
   con él, no con bison), `ruby` (2.5 o posterior: la compilación de
   JavaScriptCore genera código con él), y `gperf` y `unifdef` (la
   compilación de WebCore genera con ellos sus tablas de búsqueda y las
-  cabeceras GLib de WebKit).
+  cabeceras GLib de WebKit), y `bzip2 lbzip2` (tar desempaqueta con ellos
+  las descargas `.tar.bz2`, entre ellas la de pcre2).
 * Imagen arrancable y prueba de arranque: `nasm gdisk dosfstools mtools hfsprogs`,
   `qemu-system-x86 ovmf` (la prueba de arranque usa QEMU con TCG salvo con
   `BOOTTEST_ACCEL=kvm`; su VM es un Ivy Bridge, `-cpu IvyBridge`, porque

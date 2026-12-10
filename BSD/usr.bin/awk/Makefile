@@ -1,6 +1,6 @@
 # awk: the One True AWK (Lucent/AT&T license, LICENSE), from FreeBSD's
 # contrib/one-true-awk in git history. awkgram.y needs the host's byacc;
-# maketab runs on the host to make proctab.c. nawk is a link.
+# maketab runs on the host to make proctab.c.
 
 SUBDIR =
 MK_WERROR = no
@@ -35,7 +35,6 @@ all: to-sysroot
 to-sysroot: ${PROG}
 	mkdir -p ${SYSROOT_DIR}/usr/bin
 	install -C -m 0555 ${PROG} ${SYSROOT_DIR}/usr/bin/
-	ln -f ${SYSROOT_DIR}/usr/bin/awk ${SYSROOT_DIR}/usr/bin/nawk
 
 .include <bsd.prog.mk>
 
