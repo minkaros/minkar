@@ -13,6 +13,10 @@
  * code of the error system; a code they give "unknown error code" for is
  * NO_SUCH_ERROR here or outside the maps. Subsystems 3, 6 and 7 are named
  * "(iokit/?", without the closing parenthesis, as they are there.
+ *
+ * (iokit/usb) was measured again on 2026-12-10, codes 0 to 0x1f and 0x40
+ * to 0x6f, and matches. The reference build's libsystem_kernel is still
+ * Darwin 19's libsyscall.
  */
 
 /* (iokit/common): codes 1, 700-752 */
@@ -78,7 +82,13 @@ static const char * const err_codes_iokit_common[] = {
 	/*  752 */ "(iokit/common) data was not found",
 };
 
-/* (iokit/usb): codes 1-16, 73-97 */
+/*
+ * (iokit/usb): codes 1-16, 73-97.
+ * MINKAR-INTERFACE-UNSOURCED: a text for codes 4, 5, 8, 9, 82-85 and
+ * 88-92 (0xe0004004 ... 0xe000405c). The reference gives "unknown error
+ * code" for them; <IOKit/usb/USB.h> names 82 (kIOUSBPortWasSuspended) but
+ * gives no text, and nothing else gives one.
+ */
 static const struct error_sparse_map err_codes_iokit_usb_map[] = {
 	{ 1, 16 },
 	{ 73, 97 },

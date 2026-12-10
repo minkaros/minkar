@@ -9,8 +9,14 @@
  * error_codes.c puts the table in the error system.
  *
  * Written for Minkar in a clean room, from those headers, errorlib.h and
- * the strings mach_error_string() returns for every libkern code,
- * measured one by one.
+ * the strings mach_error_type() and mach_error_string() return on the
+ * reference build for every code of subsystems 0 to 5, 0 to 0x2f each
+ * (measured 2026-12-10). The reference build's libsystem_kernel is still
+ * Darwin 19's libsyscall: its text ends at kOSKextReturnSystemPolicy
+ * (0x1b), and the codes after it give "unknown error code".
+ * MINKAR-INTERFACE-UNSOURCED: a text for the kext collection codes of
+ * <libkern/OSKextLib.h> (kOSKextReturnKCLoadFailure and its sub-codes,
+ * 0x1c to 0x1f). No allowed input gives one, so they have none here.
  */
 
 #include <libkern/OSReturn.h>
@@ -68,10 +74,6 @@ static const char * const err_codes_libkern_kext[] = {
 	"(libkern/kext) kext request timed out",
 	"(libkern/kext) kext is stopping and cannot issue requests",
 	"(libkern/kext) system policy prevents loading",
-	"(libkern/kext) loading/mapping of a kext collection failed",
-	"(libkern/kext) mapping of the SystemKC failed",
-	"(libkern/kext) loading/mapping of the AuxiliaryKC failed",
-	"(libkern/kext) loading of both Auxiliary and System KCs failed",
 };
 
 /* Indexed by err_get_sub(): sub_libkern_common, _metaclass, _kext. */
