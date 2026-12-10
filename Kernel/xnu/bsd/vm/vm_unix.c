@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2021 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_OSREFERENCE_LICENSE_HEADER_START@
  *
@@ -1277,7 +1278,21 @@ shared_region_check_np(
 		} else {
 			/* retrieve address of its first mapping... */
 			kr = vm_shared_region_start_address(shared_region, &start_address);
-			if (kr != KERN_SUCCESS) {
+			if (kr == KERN_INVALID_ADDRESS) {
+				/*
+				 * Minkar: the shared region is empty. Minkar has
+				 * no shared cache yet, so dyld finds it empty in
+				 * every process and loads its libraries one by
+				 * one: not an error, and logged only at the debug
+				 * level (it printed two lines for each process).
+				 */
+				SHARED_REGION_TRACE_DEBUG(("shared_region: %p [%d(%s)] "
+				    "check_np(0x%llx) shared region is empty\n",
+				    (void *)VM_KERNEL_ADDRPERM(current_thread()),
+				    proc_getpid(p), p->p_comm,
+				    (uint64_t)uap->start_address));
+				error = ENOMEM;
+			} else if (kr != KERN_SUCCESS) {
 				SHARED_REGION_TRACE_ERROR(("shared_region: %p [%d(%s)] "
 				    "check_np(0x%llx) "
 				    "vm_shared_region_start_address() returned 0x%x\n",
