@@ -11,14 +11,22 @@
  *   enum NXByteOrder   NX_UnknownByteOrder, NX_LittleEndian, NX_BigEndian
  *   NXHostByteOrder()  the byte order of the machine compiled for
  *   NXSwap{Short,Int,Long,LongLong}(x)
- *                      x with its bytes reversed, at the width of its type
- *                      (Long is unsigned long: 64 bits on LP64)
+ *                      x with its bytes reversed: 2, 4, 4 and 8 bytes. Long
+ *                      reverses 4 bytes on LP64 too: <mach-o/fat.h> gives
+ *                      FAT_CIGAM (0xbebafeca) as NXSwapLong(FAT_MAGIC)
+ *                      (0xcafebabe), and FAT_CIGAM_64 likewise
  *   NXSwap{Big,Little}<T>ToHost(x), NXSwapHost<T>To{Big,Little}(x)
  *                      for T in Short, Int, Long, LongLong, Float, Double
  *   NXSwappedFloat, NXSwappedDouble, NXConvert{Host,Swapped}<T>To{...}()
  *                      a float or a double as the bits of an integer of its
  *                      size, so that a swapped value is never loaded into
  *                      a floating-point register
+ *
+ * MINKAR-INTERFACE-UNSOURCED: the types of NXSwappedFloat and
+ * NXSwappedDouble and of the functions that take or give them, and the
+ * argument and result type of the NXSwap*Long* functions. No allowed input
+ * gives them, and they cannot be measured on the reference build without
+ * compiling against the header this one replaces.
  */
 
 #ifndef _ARCHITECTURE_BYTE_ORDER_H_
@@ -64,11 +72,7 @@ NXSwapInt(unsigned int x)
 static __inline__ unsigned long
 NXSwapLong(unsigned long x)
 {
-#if defined(__LP64__)
-	return (unsigned long)OSSwapInt64((uint64_t)x);
-#else
 	return (unsigned long)OSSwapInt32((uint32_t)x);
-#endif
 }
 
 static __inline__ unsigned long long
