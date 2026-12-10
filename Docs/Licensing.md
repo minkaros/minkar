@@ -16,6 +16,17 @@ it, and when the list names a file that no longer is (`apsl1x.py --update` takes
 
 Most of what is left is built (about 60,000 lines).
 
+On `darwin25`, on 10 Dec 2026, the list has ten entries. Seven are xnu files of code signing
+and the trust cache, which entered with xnu-12377 as transitional:
+`bsd/kern/code_signing/xnu.c`, `bsd/kern/kern_codesigning.c`, `bsd/kern/kern_trustcache.c`,
+`bsd/sys/code_signing.h`, `bsd/sys/code_signing_internal.h`, `bsd/sys/trust_caches.h` and
+`osfmk/vm/pmap_cs.h`. Their group was moved ahead of stage 3's block 4 on 9 Dec and is being
+rewritten in the clean room now. The other three are license texts, not code: the
+`APPLE_LICENSE` of hfs (the APSL 1.2) and those of libsystem_info and libsystem_notify (the
+APSL 1.1). Everything else under the APSL 1.x on that branch has been rewritten: xnu's small
+files, kdebug, IOPCIFamily, AppleI386PCI, IOGraphics and dyld-1378's files under the APSL 1.0
+([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)).
+
 ## How a file goes
 
 In this order of preference:
@@ -72,6 +83,30 @@ What a rewrite may start from, and what it may not:
 
 The records of incidents and the audit table are kept outside the repository.
 
+## How the clean room works
+
+- Each group is a list of files. Before the rewrite, the originals are set aside in a
+  commit of their own ("the originals set aside before the rewrite").
+- A new session that has not read the files writes the group, in an environment of its
+  own, from a brief that names the files, the symptoms to fix and the tests, never the
+  original's values.
+- What it writes is collected, scanned for copies of the originals, audited, built and
+  tested (gate M2 and the group's own tests), and only then taken into `darwin25`. When the
+  audit finds something, a revision group follows (5b, 5c, 5d-2, makefile-template-2,
+  membership, kdebug's revision).
+- Behaviour is measured on Minkar's reference build made with the originals, never on the
+  vendor's system. Before each group, the SHA-256 of the reference image is checked against
+  the one meant for that group, so that the session measures the group's originals and not
+  its rewrite.
+
+**The reference incident of 9 Dec 2026.** Group 5d (three faults gate M4 found in
+IOPCIFamily and IOGraphics) was measured, once, on a reference image built on 7 Dec, after
+the rewrites of those two families had been taken: its "reference" values were the
+rewrites' own. The audit found it. The reference with the originals was put back, and
+revision group 5d-2 measured again: the MSI-X and display sleep fixes stood, and the second
+framebuffer's OpenGL index was corrected (`7a84d43a3e`). The SHA-256 check before each group
+is how it is prevented.
+
 ## Which branch
 
 The kernels of `devel` (Darwin 19) and `darwin25` (Darwin 25) carry different versions of
@@ -90,9 +125,9 @@ xnu's files, so work on them is not shared:
 | L0 | NOTICE lists everything under the APSL 1.x; the CI refuses new files | done 1 Dec 2026 |
 | L1 | Remove what is not used; carry dtrace's replacement from the darwin25 branch | done 1 Dec 2026 |
 | L2 | Per component: is there a free release, or a BSD equivalent? A report; the maintainer decides | a week |
-| L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), once, on `darwin25` after its gate M2 | 2–4 weeks |
-| L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | 4–8 weeks |
-| L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | 2–4 weeks |
+| L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), once, on `darwin25` after its gate M2 | The small files and kdebug done on `darwin25` (4–9 Dec 2026); code signing in the clean room |
+| L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | AppleAPIC and ApplePS2Controller Minkar's own (their interface values are taken again in a later group), IOATAFamily and AppleIntelPIIXATA removed (1 Dec 2026); IOPCIFamily, AppleI386PCI and IOGraphics rewritten on `darwin25` (5–10 Dec 2026) |
+| L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | dyld done on `darwin25` (7 Dec 2026) |
 | L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | days |
 
 Already done: dtrace's files under the APSL 1.1 are Minkar's own, and minkar-toolchain's CTF
