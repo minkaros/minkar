@@ -27,7 +27,15 @@
  * its first bytes. kern.stackshot_estimate_adj: the percentage
  * kern_stackshot.c adds to its estimate of a stackshot's size, 0 to 100,
  * a legacy experiment factor. kern.stackshot_single_thread (hidden): the
- * boot-arg of that name.
+ * boot-arg of that name. The three sysctls' kinds, formats and
+ * descriptions are those of the reference's release kernel, measured with
+ * sysctl's {0,4} and {0,5} queries (2026-12-10): 0x84e00002 "IU",
+ * 0xd0680002 "IU" and 0x85e00005 "S,stackshot_stats".
+ *
+ * Not done: the reference's checks of the stackshot entitlements, their
+ * boot-args, report and test sysctls (none of them exists in its release
+ * kernel, measured 2026-12-10, and root without the entitlement takes a
+ * stackshot there), and the CoreAnalytics report.
  */
 
 #include <sys/param.h>
@@ -59,12 +67,11 @@ extern unsigned int stackshot_single_thread;
 kern_return_t kern_stack_snapshot_with_reason(char *reason);
 
 /*
- * The reference kernel has a lock group of this name, with one mutex
- * (host_lockgroup_info), for its report of the processes that take
+ * The reference kernel has a lock group of this name (host_lockgroup_info,
+ * measured 2026-12-10), for its report of the processes that take
  * stackshots with or without the stackshot entitlement, a CoreAnalytics
- * event (tests/stackshot_tests.m, stackshot_entitlement_report_test).
- * Minkar has no CoreAnalytics and the report is not made: the lock and its
- * group are kept, under the same name, for when it is.
+ * event. Minkar has no CoreAnalytics and the report is not made: the lock
+ * and its group are kept, under the same name, for when it is.
  */
 static LCK_GRP_DECLARE(stackshot_entitlement_report_grp, "stackshot_entitlement_repot");
 static LCK_MTX_DECLARE(stackshot_entitlement_report_mtx, &stackshot_entitlement_report_grp);
@@ -72,7 +79,11 @@ static LCK_MTX_DECLARE(stackshot_entitlement_report_mtx, &stackshot_entitlement_
 /*
  * kern_stack_snapshot_internal() and stack_microstackshot() return Mach
  * errors, and pass on some errnos as they are (a failed copyout's EFAULT
- * arrives as 14, KERN_ABORTED). The conversion the reference makes:
+ * arrives as 14, KERN_ABORTED). The conversion, each case with its source:
+ * the errno the reference gives (measured 2026-12-10 with system calls 491
+ * and 492 made to fail on purpose), or libsyscall's description of
+ * stackshot_capture_with_config()'s results (libsyscall/wrappers/
+ * stackshot.c) with the error osfmk/kern/kern_stackshot.c returns for it.
  */
 static int
 stackshot_errno(kern_return_t kr)
@@ -80,21 +91,33 @@ stackshot_errno(kern_return_t kr)
 	switch (kr) {
 	case KERN_SUCCESS:
 		return 0;
-	case KERN_NO_SPACE:
+	case KERN_NO_SPACE:             /* microstackshot, small buffer: 28 */
 		return ENOSPC;
-	case KERN_NO_ACCESS:
+	case KERN_NO_ACCESS:            /* STACKSHOT_TRYLOCK from user: 1 */
 		return EPERM;
-	case KERN_NOT_IN_SET:
+	case KERN_NOT_IN_SET:           /* no kernel buffer to retrieve: 2 */
 		return ENOENT;
-	case KERN_ABORTED:
+	case KERN_ABORTED:              /* unwritable sc_out_buffer_addr: 4 */
 		return EINTR;
 	case KERN_RESOURCE_SHORTAGE:
+		/*
+		 * libsyscall: "ENOMEM if the kernel is unable to allocate
+		 * memory"; kern_stackshot.c returns KERN_RESOURCE_SHORTAGE
+		 * when its buffer cannot be allocated.
+		 */
 		return ENOMEM;
-	case KERN_NOT_SUPPORTED:
+	case KERN_NOT_SUPPORTED:        /* no STACKSHOT_KCDATA_FORMAT: 45 */
 		return ENOTSUP;
-	case KERN_INVALID_ARGUMENT:
+	case KERN_INVALID_ARGUMENT:     /* no sc_out_size_addr: 22 */
 		return EINVAL;
 	default:
+		/*
+		 * MINKAR-INTERFACE-UNSOURCED: the errno of
+		 * KERN_OPERATION_TIMED_OUT, KERN_INSUFFICIENT_BUFFER_SIZE,
+		 * KERN_MEMORY_PRESENT, KERN_FAILURE and every other
+		 * kern_return_t. No allowed input gives them, and user space
+		 * cannot make the reference return them.
+		 */
 		return mach_to_bsd_errno(kr);
 	}
 }
@@ -146,7 +169,12 @@ microstackshot(proc_t p, struct microstackshot_args *uap, int32_t *retval)
 /*
  * For kexts: a whole-system stackshot kept in the kernel's buffer, which
  * user space then collects with STACKSHOT_RETRIEVE_EXISTING_BUFFER. The
- * reason goes to the kernel log.
+ * reason goes to the kernel log. Its only callers, IOHIDFamily's
+ * stackshot key chords, ignore the result.
+ * MINKAR-INTERFACE-UNSOURCED: the value returned and sc_flags (which the
+ * stackshot records as "stackshot_in_flags"). On the reference, neither
+ * IOHIDFamily's key chord (PS/2 or USB keyboard) nor anything else left a
+ * stackshot in the kernel's buffer to measure them from.
  */
 kern_return_t
 kern_stack_snapshot_with_reason(char *reason)
@@ -172,7 +200,9 @@ EXPERIMENT_FACTOR_LEGACY_UINT(_kern, stackshot_estimate_adj, &stackshot_estimate
  * The stackshot_single_thread boot-arg (kern_stackshot.c): stackshots are
  * taken on one CPU. Read-only in a release kernel, where the tunable is
  * fixed after startup; writeable in a development or debug one, where it is
- * an ordinary variable (TUNABLE_DEV_WRITEABLE).
+ * an ordinary variable (TUNABLE_DEV_WRITEABLE). The release flags are the
+ * reference's, measured; MINKAR-INTERFACE-UNSOURCED: the development and
+ * debug flags (there is no development or debug reference to measure).
  */
 SYSCTL_UINT(_kern, OID_AUTO, stackshot_single_thread,
 #if DEVELOPMENT || DEBUG
