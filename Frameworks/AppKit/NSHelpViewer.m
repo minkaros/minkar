@@ -4,7 +4,7 @@
  * Part of Minkar.
  *
  * An app's help book, shown by AppKit itself (-[NSApplication showHelp:])
- * until Atlas has its Help app (19.6.x): one window for the app with the
+ * until Atlas has its Help app (25.x): one window for the app with the
  * book's page, Back and Home. A link inside the book opens its page in
  * the window; any other goes to the app that opens it.
  */
