@@ -19,6 +19,11 @@
  * the proc(4) pr_flag and pr_stype values (PR_*, SOBJ_*), and the kernel's
  * P_LP64, TH_* thread states and THREAD_TAG_* tags (bsd/sys/proc.h,
  * osfmk/kern/thread.h).
+ *
+ * Where no allowed input gives an interface value of this file (the
+ * library does not load on the reference build, whose kernel lacks the
+ * members it translates from, so nothing of it can be measured there), the
+ * value is marked MINKAR-INTERFACE-UNSOURCED and waits for a source.
  */
 
 #pragma D depends_on module mach_kernel
@@ -36,17 +41,20 @@ inline char PR_MODEL_ILP32 = 1;
 inline char PR_MODEL_LP64 = 2;
 #pragma D binding "1.0" PR_MODEL_LP64
 
-/* lwpsinfo_t's pr_state, with pr_sname's letter */
-inline char SSLEEP = 1;		/* 'S' */
-#pragma D binding "1.0" SSLEEP
+/*
+ * lwpsinfo_t's pr_state, with pr_sname's letter. SIDL to SZOMB are the
+ * kernel's process status values (bsd/sys/proc.h, "Status values").
+ */
+inline char SIDL = 1;		/* 'I' */
+#pragma D binding "1.0" SIDL
 inline char SRUN = 2;		/* 'R' */
 #pragma D binding "1.0" SRUN
-inline char SZOMB = 3;		/* 'Z' */
-#pragma D binding "1.0" SZOMB
+inline char SSLEEP = 3;		/* 'S' */
+#pragma D binding "1.0" SSLEEP
 inline char SSTOP = 4;		/* 'T' */
 #pragma D binding "1.0" SSTOP
-inline char SIDL = 5;		/* 'I' */
-#pragma D binding "1.0" SIDL
+inline char SZOMB = 5;		/* 'Z' */
+#pragma D binding "1.0" SZOMB
 inline char SONPROC = 6;	/* 'O' */
 #pragma D binding "1.0" SONPROC
 inline char SWAIT = 7;		/* 'W' */
@@ -126,7 +134,9 @@ inline int P_LP64 = 0x00000004;		/* a 64-bit process */
 /*
  * struct uthread's uu_flag: a thread lending its address space to a vfork
  * child. This kernel runs vfork(2) as fork(2) (bsd/kern/kern_fork.c), so
- * no thread has it; the bit is one bsd/sys/user.h leaves unused.
+ * no thread has it.
+ * MINKAR-INTERFACE-UNSOURCED: the value; this branch's bsd/sys/user.h no
+ * longer defines UT_VFORK, and Darwin 19's (devel) is not in this tree.
  */
 inline int UT_VFORK = 0x40000000;
 #pragma D binding "1.0" UT_VFORK
@@ -147,7 +157,7 @@ inline int TH_TERMINATE2 = 0x20;	/* on the termination queue */
 inline int TH_IDLE = 0x80;		/* a processor's idle thread */
 #pragma D binding "1.0" TH_IDLE
 
-/* struct thread's thread_tag (osfmk/kern/thread.h) */
+/* struct thread's thread_tag (osfmk/kern/thread.h, thread_tag_t) */
 inline int THREAD_TAG_MAINTHREAD = 0x01;
 #pragma D binding "1.0" THREAD_TAG_MAINTHREAD
 inline int THREAD_TAG_CALLOUT = 0x02;
@@ -163,8 +173,15 @@ inline processor_t PROCESSOR_NULL = (processor_t)0;
 inline int MINKAR_TH_MODE_REALTIME = 1;
 inline int MINKAR_TH_MODE_FIXED = 2;
 
-/* The current thread's process and BSD thread (bsd_kern.c's get_bsdthread_info). */
-inline struct proc *curproc = curthread->t_tro->tro_proc;
+/*
+ * The current thread's process, as current_proc() gives it
+ * (bsd/kern/bsd_stubs.c): the thread's read-only proc pointer
+ * (osfmk/kern/thread.h, tro_proc), or the kernel's process (kernproc,
+ * bsd/kern/bsd_init.c) for a thread that has none. And its BSD thread
+ * (bsd_kern.c's get_bsdthread_info).
+ */
+inline struct proc *curproc = (curthread->t_tro->tro_proc != NULL) ?
+    curthread->t_tro->tro_proc : `kernproc;
 #pragma D attributes Stable/Private/Common curproc
 #pragma D binding "1.0" curproc
 
@@ -180,6 +197,8 @@ inline struct uthread *uthread =
  * (VROOT, bsd/sys/vnode_internal.h) is named by where it is mounted
  * ("/" for the boot volume, whose vnode carries the volume's name), and a
  * process with no directory (the kernel) gives "/".
+ * MINKAR-INTERFACE-UNSOURCED: what cwd and root give; neither can be
+ * measured on the reference build.
  */
 inline string cwd = (curproc->p_fd.fd_cdir == NULL) ? "/" :
     (curproc->p_fd.fd_cdir->v_flag & 0x000001 /* VROOT */) ?
@@ -197,6 +216,14 @@ inline string root = (curproc->p_fd.fd_rdir == NULL) ? "/" :
 #pragma D attributes Stable/Stable/Common root
 #pragma D binding "1.0" root
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the order and types of psinfo_t's members
+ * (pr_fname and pr_psargs among them), and the members lwpsinfo_t has,
+ * their order, types and values (pr_flag, pr_lwpid, pr_wchan, pr_state,
+ * pr_sname, pr_syscall, pr_clname, pr_bindpro). The DTrace documentation
+ * is not in this tree, scripts/procfs.d's own header names no license, and
+ * the reference build cannot load the library.
+ */
 typedef struct psinfo {
 	int		pr_flag;	/* process flags (p_flag) */
 	int		pr_nlwp;	/* number of threads */
@@ -209,7 +236,7 @@ typedef struct psinfo {
 	gid_t		pr_gid;		/* real group id */
 	gid_t		pr_egid;	/* effective group id */
 	uintptr_t	pr_addr;	/* address of the struct proc */
-	dev_t		pr_ttydev;	/* controlling terminal, or -1 */
+	dev_t		pr_ttydev;	/* controlling terminal, or NODEV */
 	string		pr_fname;	/* name of the executable */
 	string		pr_psargs;	/* the start of the argument list */
 	int		pr_argc;	/* initial argument count */
@@ -235,7 +262,15 @@ translator psinfo_t < struct proc *P > {
 	pr_gid = P->p_rgid;
 	pr_egid = P->p_gid;
 	pr_addr = (uintptr_t)P;
-	pr_ttydev = (dev_t)-1;
+	/*
+	 * The session's controlling terminal (bsd/sys/proc_internal.h:
+	 * p_pgrp, pg_session, s_ttyp; bsd/sys/tty.h: t_dev), or NODEV
+	 * (bsd/sys/param.h) for a process without one.
+	 */
+	pr_ttydev = (P->p_pgrp.__smr_ptr == NULL ||
+	    P->p_pgrp.__smr_ptr->pg_session == NULL ||
+	    P->p_pgrp.__smr_ptr->pg_session->s_ttyp == NULL) ? (dev_t)-1 :
+	    P->p_pgrp.__smr_ptr->pg_session->s_ttyp->t_dev;
 	pr_fname = stringof(P->p_comm);
 	pr_psargs = stringof(P->p_comm);
 	pr_argc = P->p_argc;

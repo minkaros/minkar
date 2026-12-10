@@ -19,6 +19,11 @@
  * (bsd/sys/file_internal.h), with the open(2) flags of <sys/fcntl.h> for
  * fi_oflags and the DTYPE_* descriptor types. The library does not depend
  * on the io provider, so fds[] is there when the kernel has none.
+ *
+ * Where no allowed input gives an interface value of this file (the D
+ * libraries do not load on the reference build, so nothing of them can be
+ * measured there), the value is marked MINKAR-INTERFACE-UNSOURCED and
+ * waits for a source.
  */
 
 #pragma D depends_on library darwin.d
@@ -75,6 +80,10 @@ inline int B_CALL = 0x00800000;
 inline int B_WASDIRTY = 0x02000000;
 #pragma D binding "1.0" B_WASDIRTY
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the order of bufinfo_t's members (the DTrace
+ * documentation that gives it is not in this tree).
+ */
 typedef struct bufinfo {
 	int		b_flags;	/* B_* flags */
 	size_t		b_bcount;	/* number of bytes */
@@ -101,6 +110,10 @@ translator bufinfo_t < struct buf *B > {
 	b_edev = B->b_dev;
 };
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: what dev_name, dev_statname and dev_pathname
+ * give.
+ */
 typedef struct devinfo {
 	int		dev_major;	/* major number */
 	int		dev_minor;	/* minor number */
@@ -121,6 +134,11 @@ translator devinfo_t < struct buf *B > {
 	    stringof(B->b_vp->v_mount->mnt_vfsstat.f_mntfromname);
 };
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: what fi_name, fi_dirname, fi_pathname,
+ * fi_offset and fi_mount give for a struct buf, and fi_name, fi_dirname,
+ * fi_pathname and fi_mount for a vnode.
+ */
 typedef struct fileinfo {
 	string		fi_name;	/* file name */
 	string		fi_dirname;	/* parent directory's name */
@@ -151,7 +169,11 @@ translator fileinfo_t < struct buf *B > {
 	fi_oflags = 0;
 };
 
-/* open(2) flags, as fi_oflags shows them (<sys/fcntl.h>) */
+/*
+ * open(2) flags, as fi_oflags shows them (<sys/fcntl.h>).
+ * MINKAR-INTERFACE-UNSOURCED: the D version these identifiers, DTYPE_*
+ * and fds are bound to ("1.0" here).
+ */
 inline int O_RDONLY = 0x00000000;
 #pragma D binding "1.0" O_RDONLY
 inline int O_WRONLY = 0x00000001;
