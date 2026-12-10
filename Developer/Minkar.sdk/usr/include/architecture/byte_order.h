@@ -144,6 +144,20 @@ NXSwapDouble(NXSwappedDouble x)
 #define __NX_FROM_LITTLE(swap, x)       (x)
 #endif
 
+/*
+ * A Long is a 4-byte quantity in this interface: <mach-o/fat.h> gives
+ * FAT_CIGAM (0xbebafeca) as NXSwapLong(FAT_MAGIC) (0xcafebabe). So the
+ * Long conversions between little-endian and the host give those 4 bytes
+ * whether or not they swap them, as the big-endian ones do through
+ * NXSwapLong: on a little-endian host the upper half of an LP64 long is
+ * not carried over.
+ */
+#if defined(__BIG_ENDIAN__)
+#define __NX_LITTLE_LONG(x)             NXSwapLong(x)
+#else
+#define __NX_LITTLE_LONG(x)             ((unsigned long)(uint32_t)(x))
+#endif
+
 static __inline__ unsigned short
 NXSwapBigShortToHost(unsigned short x)
 {
@@ -231,7 +245,7 @@ NXSwapLittleIntToHost(unsigned int x)
 static __inline__ unsigned long
 NXSwapLittleLongToHost(unsigned long x)
 {
-	return __NX_FROM_LITTLE(NXSwapLong, x);
+	return __NX_LITTLE_LONG(x);
 }
 
 static __inline__ unsigned long long
@@ -267,7 +281,7 @@ NXSwapHostIntToLittle(unsigned int x)
 static __inline__ unsigned long
 NXSwapHostLongToLittle(unsigned long x)
 {
-	return __NX_FROM_LITTLE(NXSwapLong, x);
+	return __NX_LITTLE_LONG(x);
 }
 
 static __inline__ unsigned long long
@@ -290,5 +304,6 @@ NXSwapHostFloatToLittle(float x)
 
 #undef __NX_FROM_BIG
 #undef __NX_FROM_LITTLE
+#undef __NX_LITTLE_LONG
 
 #endif /* _ARCHITECTURE_BYTE_ORDER_H_ */
