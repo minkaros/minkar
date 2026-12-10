@@ -33,15 +33,63 @@ O2FontRef O2FontCreateWithDataProvider_platform(O2DataProviderRef provider) {
 
 @implementation O2Font_FT
 
+/* Minkar: the library's faces are opened and closed one at a time. FreeType
+   keeps them in a list of its driver's, which FT_New_Face adds to and
+   FT_Done_Face takes from: Firefox's GPU process opened and closed web
+   fonts' faces on several WebRender threads at once, and crashed in
+   FT_Done_Face walking a list another thread had broken. */
+static pthread_mutex_t libraryLock=PTHREAD_MUTEX_INITIALIZER;
+
 FT_Library O2FontSharedFreeTypeLibrary(){
    static FT_Library library=NULL;
 
+   pthread_mutex_lock(&libraryLock);
    if(library==NULL){
     if(FT_Init_FreeType(&library)!=0)
      NSLog(@"FT_Init_FreeType failed");
    }
+   pthread_mutex_unlock(&libraryLock);
 
    return library;
+}
+
+static FT_Error newFace(NSString *path,NSData *data,FT_Long index,FT_Face *face){
+   FT_Library library=O2FontSharedFreeTypeLibrary();
+   FT_Error   error;
+
+   pthread_mutex_lock(&libraryLock);
+   if(path!=nil)
+    error=FT_New_Face(library,[path fileSystemRepresentation],index,face);
+   else
+    error=FT_New_Memory_Face(library,[data bytes],[data length],index,face);
+   pthread_mutex_unlock(&libraryLock);
+   return error;
+}
+
+static void doneFace(FT_Face face){
+   pthread_mutex_lock(&libraryLock);
+   FT_Done_Face(face);
+   pthread_mutex_unlock(&libraryLock);
+}
+
+/* The face's own lock (recursive: a locked caller's -setPixelSize: takes
+   it again). */
+static void makeFaceLock(O2Font_FT *self){
+   pthread_mutexattr_t attributes;
+
+   pthread_mutexattr_init(&attributes);
+   pthread_mutexattr_settype(&attributes,PTHREAD_MUTEX_RECURSIVE);
+   pthread_mutex_init(&self->_faceLock,&attributes);
+   pthread_mutexattr_destroy(&attributes);
+   self->_faceLockMade=YES;
+}
+
+-(void)lockFace {
+   pthread_mutex_lock(&_faceLock);
+}
+
+-(void)unlockFace {
+   pthread_mutex_unlock(&_faceLock);
 }
 
 /* Minkar: CoreText's, so the fonts an app registers there are found here. */
@@ -269,6 +317,9 @@ static void readFace(O2Font_FT *self,NSString *name) {
    const char *psName;
 
    self=[super initWithDataProvider:provider];
+   if(self==nil)
+    return nil;
+   makeFaceLock(self);
    data=O2DataProviderCopyData(provider);
    if(data==NULL || CFDataGetLength(data)==0){
     if(data!=NULL)
@@ -277,7 +328,7 @@ static void readFace(O2Font_FT *self,NSString *name) {
     return nil;
    }
    _data=(NSData *)data;
-   if(FT_New_Memory_Face(O2FontSharedFreeTypeLibrary(),[_data bytes],[_data length],0,&_face)!=0){
+   if(newFace(nil,_data,0,&_face)!=0){
     _face=NULL;
     [self release];
     return nil;
@@ -290,6 +341,9 @@ static void readFace(O2Font_FT *self,NSString *name) {
 
 -initWithFontName:(NSString *)name {
    self = [super initWithFontName:name];
+   if(self==nil)
+    return nil;
+   makeFaceLock(self);
 
    FT_Long   index=0;
    NSString *filename=filenameAndIndexForPattern([self class],name,&index);
@@ -309,7 +363,7 @@ static void readFace(O2Font_FT *self,NSString *name) {
     }
    }
 
-   FT_Error ret=FT_New_Face(O2FontSharedFreeTypeLibrary(),[filename fileSystemRepresentation],index,&_face);
+   FT_Error ret=newFace(filename,nil,index,&_face);
 
    if(ret!=0){
     NSLog(@"FT_New_Face returned %d",ret);
@@ -338,7 +392,9 @@ static void readFace(O2Font_FT *self,NSString *name) {
 
 -(void)dealloc {
    if(_face!=NULL)
-    FT_Done_Face(_face);
+    doneFace(_face);
+   if(_faceLockMade)
+    pthread_mutex_destroy(&_faceLock);
    [_path release];
    [_data release];
    [_variations release];
@@ -364,27 +420,35 @@ static const char *const kASCIINames[95] = {
 -(NSString *)copyGlyphNameForGlyph:(O2Glyph)glyph {
    char name[128];
 
+   NSString *result=nil;
+
    if(_face==NULL)
     return [@".notdef" copy];
+   [self lockFace];
    if(FT_HAS_GLYPH_NAMES(_face) && FT_Get_Glyph_Name(_face,glyph,name,sizeof(name))==0 && name[0]!='\0')
-    return [[NSString alloc] initWithUTF8String:name];
-
-   FT_UInt  index;
-   FT_ULong code=FT_Get_First_Char(_face,&index);
-   while(index!=0){
-    if(index==glyph){
-     if(code>=32 && code<127)
-      return [[NSString alloc] initWithUTF8String:kASCIINames[code-32]];
-     return [[NSString alloc] initWithFormat:@"uni%04lX",(unsigned long)code];
+    result=[[NSString alloc] initWithUTF8String:name];
+   else {
+    FT_UInt  index;
+    FT_ULong code=FT_Get_First_Char(_face,&index);
+    while(index!=0){
+     if(index==glyph){
+      if(code>=32 && code<127)
+       result=[[NSString alloc] initWithUTF8String:kASCIINames[code-32]];
+      else
+       result=[[NSString alloc] initWithFormat:@"uni%04lX",(unsigned long)code];
+      break;
+     }
+     code=FT_Get_Next_Char(_face,code,&index);
     }
-    code=FT_Get_Next_Char(_face,code,&index);
    }
-   return [@".notdef" copy];
+   [self unlockFace];
+   return (result!=nil)?result:[@".notdef" copy];
 }
 
 -(BOOL)getGlyphBBoxes:(const O2Glyph *)glyphs count:(size_t)count rects:(O2Rect *)rects {
    if(_face==NULL)
     return NO;
+   [self lockFace];
    for(size_t i=0;i<count;i++){
     if(FT_Load_Glyph(_face,glyphs[i],FT_LOAD_NO_SCALE|FT_LOAD_NO_HINTING|FT_LOAD_NO_BITMAP)!=0){
      rects[i]=O2RectZero;
@@ -395,6 +459,7 @@ static const char *const kASCIINames[95] = {
    }
    /* The face's size is set again before the next scaled load. */
    _pixelSize=0;
+   [self unlockFace];
    return YES;
 }
 
@@ -409,14 +474,11 @@ static const char *const kASCIINames[95] = {
 
    if(_face==NULL || !FT_HAS_MULTIPLE_MASTERS(_face) || [variations count]==0)
     return [self retain];
-   if(_path!=nil)
-    error=FT_New_Face(O2FontSharedFreeTypeLibrary(),[_path fileSystemRepresentation],_faceIndex,&face);
-   else
-    error=FT_New_Memory_Face(O2FontSharedFreeTypeLibrary(),[_data bytes],[_data length],0,&face);
+   error=newFace(_path,_data,(_path!=nil)?_faceIndex:0,&face);
    if(error!=0)
     return [self retain];
    if(FT_Get_MM_Var(face,&mm)!=0){
-    FT_Done_Face(face);
+    doneFace(face);
     return [self retain];
    }
 
@@ -450,6 +512,7 @@ static const char *const kASCIINames[95] = {
    FT_Done_MM_Var(O2FontSharedFreeTypeLibrary(),mm);
 
    copy=NSAllocateObject([O2Font_FT class],0,NULL);
+   makeFaceLock(copy);
    copy->_name=[_name copy];
    copy->_provider=(_provider!=NULL)?O2DataProviderRetain(_provider):NULL;
    copy->_face=face;
@@ -470,10 +533,12 @@ static const char *const kASCIINames[95] = {
 }
 
 -(void)setPixelSize:(CGFloat)size {
+   [self lockFace];
    if(size!=_pixelSize){
     FT_Set_Char_Size(_face,0,(FT_F26Dot6)(size*64),72,72);
     _pixelSize=size;
    }
+   [self unlockFace];
 }
 
 /* An sfnt table's bytes ('post', 'OS/2', ...); nil when the font has none. */
@@ -482,15 +547,19 @@ static const char *const kASCIINames[95] = {
 -(NSData *)copyTableForTag:(uint32_t)tag {
    FT_ULong length=0;
 
-   if(_face==NULL || FT_Load_Sfnt_Table(_face,tag,0,NULL,&length)!=0 || length==0)
+   void    *bytes=NULL;
+
+   if(_face==NULL)
     return nil;
-   void *bytes=malloc(length);
+   [self lockFace];
+   if(FT_Load_Sfnt_Table(_face,tag,0,NULL,&length)==0 && length>0 && (bytes=malloc(length))!=NULL &&
+      FT_Load_Sfnt_Table(_face,tag,0,bytes,&length)!=0){
+    free(bytes);
+    bytes=NULL;
+   }
+   [self unlockFace];
    if(bytes==NULL)
     return nil;
-   if(FT_Load_Sfnt_Table(_face,tag,0,bytes,&length)!=0){
-    free(bytes);
-    return nil;
-   }
    return [[NSData alloc] initWithBytesNoCopy:bytes length:length freeWhenDone:YES];
 }
 
@@ -503,8 +572,10 @@ static const char *const kASCIINames[95] = {
    if(_face==NULL || !FT_IS_SFNT(_face))
     return nil;
    tags=[[NSMutableArray alloc] init];
+   [self lockFace];
    for(FT_UInt i=0;FT_Sfnt_Table_Info(_face,i,&tag,&length)==0;i++)
     [tags addObject:[NSNumber numberWithUnsignedInt:(uint32_t)tag]];
+   [self unlockFace];
    return tags;
 }
 
@@ -513,14 +584,26 @@ static const char *const kASCIINames[95] = {
    return 0;
 }
 
+/* A character's glyph, the face locked. */
+static O2Glyph glyphOf(O2Font_FT *self,FT_ULong character){
+   O2Glyph glyph;
+
+   if(self->_face==NULL)
+    return 0;
+   pthread_mutex_lock(&self->_faceLock);
+   glyph=FT_Get_Char_Index(self->_face,character);
+   pthread_mutex_unlock(&self->_faceLock);
+   return glyph;
+}
+
 -(O2Glyph)glyphForCharacter:(unichar)character {
-   return (_face!=NULL)?FT_Get_Char_Index(_face,character):0;
+   return glyphOf(self,character);
 }
 
 /* Minkar: a character past U+FFFF (an emoji), for KTFont's surrogate
    pairs. */
 -(O2Glyph)_glyphForLongCharacter:(uint32_t)character {
-   return (_face!=NULL)?FT_Get_Char_Index(_face,character):0;
+   return glyphOf(self,character);
 }
 
 /* Minkar: a PDF font's byte codes: each byte's character from the text
@@ -544,10 +627,10 @@ static const char *const kASCIINames[95] = {
      break;
    }
    for(i=0;i<256;i++){
-    FT_UInt glyph=(_face!=NULL)?FT_Get_Char_Index(_face,unicode[i]):0;
+    FT_UInt glyph=glyphOf(self,unicode[i]);
 
-    if(glyph==0 && _face!=NULL && encoding==kO2EncodingFontSpecific)
-     glyph=FT_Get_Char_Index(_face,0xF000+i);
+    if(glyph==0 && encoding==kO2EncodingFontSpecific)
+     glyph=glyphOf(self,0xF000+i);
     glyphs[i]=glyph;
    }
    return [[O2Encoding alloc] initWithGlyphs:glyphs unicode:unicode];
@@ -558,26 +641,37 @@ static const char *const kASCIINames[95] = {
  * took seconds for a font of tens of thousands of glyphs (CJK), on every
  * font made. */
 -(void)fetchAdvances {
-   FT_Fixed *units=NSZoneMalloc(NULL,sizeof(FT_Fixed)*(_numberOfGlyphs>0?_numberOfGlyphs:1));
+   FT_Fixed *units;
+   int      *advances;
    O2Glyph   glyph;
 
-   _advances=NSZoneMalloc(NULL,sizeof(int)*(_numberOfGlyphs>0?_numberOfGlyphs:1));
+   /* Once, and whole before it is seen: another thread may ask at once. */
+   [self lockFace];
+   if(_advances!=NULL){
+    [self unlockFace];
+    return;
+   }
+   units=NSZoneMalloc(NULL,sizeof(FT_Fixed)*(_numberOfGlyphs>0?_numberOfGlyphs:1));
+   advances=NSZoneMalloc(NULL,sizeof(int)*(_numberOfGlyphs>0?_numberOfGlyphs:1));
    if(_numberOfGlyphs>0 && FT_Get_Advances(_face,0,(FT_UInt)_numberOfGlyphs,FT_LOAD_NO_SCALE,units)==0){
     for(glyph=0;glyph<_numberOfGlyphs;glyph++)
-     _advances[glyph]=(int)units[glyph];
+     advances[glyph]=(int)units[glyph];
    }
    else {
     [self setPixelSize:_unitsPerEm];
     for(glyph=0;glyph<_numberOfGlyphs;glyph++){
      FT_Load_Glyph(_face, glyph, FT_LOAD_DEFAULT);
 
-     _advances[glyph]=_face->glyph->advance.x/(float)(2<<5);
+     advances[glyph]=_face->glyph->advance.x/(float)(2<<5);
     }
    }
    NSZoneFree(NULL,units);
+   __atomic_store_n(&_advances,advances,__ATOMIC_RELEASE);
+   [self unlockFace];
 }
 
 -(NSCharacterSet *)coveredCharacterSet {
+    [self lockFace];
     if(_coveredCharSet == nil) {
         NSMutableCharacterSet *set = [[NSMutableCharacterSet alloc] init];
         uint32_t code, first, last, index;
@@ -597,6 +691,7 @@ static const char *const kASCIINames[95] = {
         }
         _coveredCharSet = set;
     }
+    [self unlockFace];
     return _coveredCharSet;
 }
 

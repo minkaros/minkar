@@ -153,6 +153,10 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
 
    FT_GlyphSlot slot=face->glyph;
 
+   /* Minkar: the face is this thread's until its glyphs are drawn: its
+      size, transform and glyph slot are the face's, and a font made from
+      data is drawn on several threads at once (WebRender's). */
+   [font lockFace];
    [font setPixelSize:gState->_pointSize];
 
    /* Minkar: the glyphs drawn as the text matrix and the CTM make them
@@ -226,6 +230,7 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
    }
    if(subpixel || transformed)
     FT_Set_Transform(face,NULL,NULL);
+   [font unlockFace];
    
    O2PaintRelease(paint);
 
