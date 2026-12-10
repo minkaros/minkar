@@ -143,10 +143,24 @@ __END_DECLS
  * without amfi_get_out_of_my_way, MINKAR-INTERFACE-UNSOURCED): they are 0
  * here, inside the kernel only, so a test of any of them is false. They
  * are not given to kexts or user space.
+ *
+ * What that costs: a DEVELOPMENT or DEBUG kernel does test the first two
+ * (CS_CONFIG_INTEGRITY_SKIP in bsd/kern/ubc_subr.c, CS_CONFIG_GET_OUT_OF_MY_WAY
+ * in osfmk/kern/startup.c), but because they are 0 the modes that depend
+ * on them are never turned on there: skipping the integrity check of
+ * signed pages, and amfi_get_out_of_my_way (which turns Mach hardening
+ * off). CS_CONFIG_CSM_ENABLED (osfmk/kern/zalloc.c) is tested by every
+ * kernel, and is false as it should be without a monitor.
+ *
+ * Where the bits' positions may come from, if a program ever needs them:
+ * public documentation, or third-party open source cited by commit, with
+ * its license checked file by file (Docs/Licensing.md). Never a
+ * measurement on the vendor's system. If neither gives them, the
+ * maintainer decides.
  */
-#define CS_CONFIG_INTEGRITY_SKIP        ((code_signing_config_t)0)
-#define CS_CONFIG_GET_OUT_OF_MY_WAY     ((code_signing_config_t)0)
-#define CS_CONFIG_CSM_ENABLED           ((code_signing_config_t)0)
+#define CS_CONFIG_INTEGRITY_SKIP        ((code_signing_config_t)0)      /* MINKAR-INTERFACE-UNSOURCED */
+#define CS_CONFIG_GET_OUT_OF_MY_WAY     ((code_signing_config_t)0)      /* MINKAR-INTERFACE-UNSOURCED */
+#define CS_CONFIG_CSM_ENABLED           ((code_signing_config_t)0)      /* MINKAR-INTERFACE-UNSOURCED */
 
 #endif /* XNU_KERNEL_PRIVATE */
 
