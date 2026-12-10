@@ -125,19 +125,28 @@ OSDefineMetaClassAndAbstractStructors(IOFramebuffer, IOGraphicsDevice);
 static SInt32 sFramebufferCount;
 
 /*
- * IOFramebufferOpenGLIndex (kIOFBOpenGLIndexKey). Its value was measured on
- * Minkar's reference build with two displays (9 Dec 2026, QEMU, virtio-vga
- * and virtio-gpu-pci, image/multi-display.sh's set-up, ioreg): 0 on both
- * framebuffers, each the only framebuffer of its PCI device. Every
- * framebuffer driver of the tree (IOGOPFramebuffer, MinkarVirtioGPU,
- * MinkarAMDFramebuffer) makes one framebuffer per device, so a framebuffer
- * alone on its device gets 0.
+ * IOFramebufferOpenGLIndex (kIOFBOpenGLIndexKey). Measured on Minkar's
+ * reference build (9 Dec 2026, QEMU, ioreg; two or three framebuffers:
+ * virtio-vga or the standard VGA plus one or two virtio-gpu-pci, each
+ * framebuffer the only one of its PCI device; eighteen boots, eleven
+ * measured, seven ended by MinkarVirtioGPU's known panic): every
+ * framebuffer has the property, and the values are 0, 1, ... n - 1, each
+ * used once. Which framebuffer gets which value changes from boot to boot:
+ * not the PCI order, not the size, not which display is the main one; in
+ * ten of the eleven boots it was the order in which the framebuffers were
+ * created (their registry IDs), and in one two of them were swapped, as
+ * when one starts before another created earlier. So each framebuffer
+ * takes the next value of a counter when it starts; a single framebuffer
+ * gets 0.
  *
  * MINKAR-INTERFACE-UNSOURCED: the value for a framebuffer that is not the
  * first one on its device has no allowed input (no licensed source names
  * it, and the tree's drivers cannot make such a set-up to measure), so such
- * a framebuffer gets no IOFramebufferOpenGLIndex. The maintainer decides.
+ * a framebuffer gets no IOFramebufferOpenGLIndex and takes no value of the
+ * counter. The maintainer decides.
  */
+static SInt32 sOpenGLIndexCount;
+
 static bool
 firstOnItsDevice(IOFramebuffer *fb, IOService *provider)
 {
@@ -249,7 +258,8 @@ IOFramebuffer::start(IOService *provider)
 	setProperty(kIOFBTransformKey, 0ULL, 64);
 	setProperty(kIOFBUIScaleKey, &scale, sizeof(scale));
 	if (firstOnItsDevice(this, provider))
-		setProperty(kIOFBOpenGLIndexKey, 0ULL, 32);
+		setProperty(kIOFBOpenGLIndexKey,
+		    (UInt64)(UInt32)OSIncrementAtomic(&sOpenGLIndexCount), 32);
 	fState->params = OSTypeAlloc(IOFramebufferParameterHandler);
 	if (fState->params != NULL && fState->params->init())
 		setProperty(kIODisplayParametersKey, fState->params);
