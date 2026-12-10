@@ -140,7 +140,7 @@ __END_DECLS
  * osfmk/kern/startup.c, osfmk/kern/zalloc.c). Minkar's kernel never sets
  * any of them, and their bits in security.codesigning.config have no
  * allowed source (the reference build reports the same value with and
- * without amfi_get_out_of_my_way, MINKAR-INTERFACE-UNSOURCED): they are 0
+ * without amfi_get_out_of_my_way): they are 0
  * here, inside the kernel only, so a test of any of them is false. They
  * are not given to kexts or user space.
  *
