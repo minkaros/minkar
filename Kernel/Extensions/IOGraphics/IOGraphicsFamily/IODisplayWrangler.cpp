@@ -36,7 +36,9 @@
  * domain's kPMMinutesToDim, pmset's displaysleep) and sleep at it. A
  * display-sleep assertion makes the root domain call setIgnoreIdleTimer,
  * which stops the steps. IORequestIdle (pmset displaysleepnow, the root
- * domain before a demanded sleep) steps down to sleep at once.
+ * domain before a demanded sleep) steps down to sleep at once. While the
+ * displays sleep the timer is parked; coming back from sleep restarts it
+ * (setPowerState), so the displays dim and sleep again after each wake.
  */
 
 #include <IOKit/IOLib.h>
@@ -124,6 +126,8 @@ IODisplayWrangler::initialPowerStateForDomainState(IOPMPowerFlags domainState)
 IOReturn
 IODisplayWrangler::setPowerState(unsigned long powerStateOrdinal, IOService *)
 {
+	unsigned long previous = fPowerState;
+
 	if (powerStateOrdinal >= kIODisplayWranglerPowerStateCount)
 		return kIOReturnBadArgument;
 	fPowerState = powerStateOrdinal;
@@ -131,6 +135,18 @@ IODisplayWrangler::setPowerState(unsigned long powerStateOrdinal, IOService *)
 		fForceIdle = false;
 		updateIdlePeriod();
 	}
+	/*
+	 * Back from display sleep: the idle timer must start again. While
+	 * the displays sleep, nextIdleTimeout() parks it (kNeverSeconds), and
+	 * xnu does not restart it when a tickle raises the power
+	 * (IOServicePM.cpp, actionPMWorkQueueRetire restarts it only after a
+	 * drop), so it would stay parked and the displays would not sleep
+	 * again. A new period restarts it (kIOPMRequestTypeSetIdleTimerPeriod),
+	 * and that request is served after this change, in the new state.
+	 */
+	if (previous <= kIODisplayWranglerSleepState &&
+	    powerStateOrdinal > kIODisplayWranglerSleepState)
+		updateIdlePeriod();
 	return IOPMAckImplied;
 }
 
@@ -161,6 +177,10 @@ SInt32
 IODisplayWrangler::nextIdleTimeout(AbsoluteTime currentTime, AbsoluteTime lastActivity,
     unsigned int powerState)
 {
+	/* While a rise is still under way xnu passes the old state; the
+	 * state setPowerState() has already set is the one to time from. */
+	if (fPowerState > powerState)
+		powerState = (unsigned int)fPowerState;
 	if (fForceIdle)
 		return powerState > kIODisplayWranglerSleepState ? kForcedStepSeconds : kNeverSeconds;
 	if (fMinutesToSleep == 0 || powerState <= kIODisplayWranglerSleepState)
