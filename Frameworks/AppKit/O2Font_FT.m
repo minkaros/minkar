@@ -10,7 +10,6 @@
 #import "O2Font_FT.h"
 #import <Onyx2D/O2Encoding.h>
 #import <Onyx2D/O2Context.h>
-#import <Onyx2D/O2Font_freetype.h>
 #include FT_TRUETYPE_TABLES_H
 
 O2FontRef O2FontCreateWithFontName_platform(NSString *name) {
