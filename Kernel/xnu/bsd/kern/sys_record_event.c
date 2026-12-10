@@ -18,6 +18,11 @@
  * The event and the payload are cut to SYSTEM_EVENT_EVENT_MAX and
  * SYSTEM_EVENT_PAYLOAD_MAX bytes (with their NUL), the sizes the kernel's
  * own events are cut to.
+ *
+ * MINKAR-INTERFACE-UNSOURCED: the result for a type or subsystem out of
+ * range, for an event or payload that is too long, and for one that cannot
+ * be read. No allowed input gives them, and the reference cannot be made
+ * to show them: every caller without the entitlement gets EPERM first.
  */
 
 #include <sys/param.h>
