@@ -274,6 +274,9 @@ The numbering is that of the proposed version's questions.
    kernel. launchd-842 and CF-Lite have no Darwin 25 version: they stay and are adapted.
    Checking launchd against Darwin 25's libxpc and boot interfaces is part of KX1.
    libunwind, libc++ and compiler-rt still come from the tree's toolchain.
+   *Corrected on 2026-12-06: the kernel does not need IOKitUser, kext_tools or configd to
+   move (only IOKitUser's MIG is regenerated); they move when gate BC asks for it. In stage
+   3 IOKitUser and configd were rebuilt and audited, not upgraded (section 13).*
 10. **Gate M2's minimum.** Determined in KX1 by test boots, taking kexts out one at a
     time. Section 5's "KX1" column is the starting point.
 11. **Kernel version policy.** Resolved by the frame above.
@@ -495,6 +498,128 @@ adds `com.apple.kpi.kcov` and `IOSystemStateNotification`. The desktop comes up.
 GATE=M2` (17 of 17 markers) under TCG with 2 processors and under KVM with 4. Open, not
 blocking: E1000 gets no interrupts under TCG and polls (not under KVM). The Mach port guards
 that sshd's children raised are gone since stage 3, step 9 (`256e3e15ff`).
+
+## 13. Stage 3, blocks 0 and 1: the userland on Darwin 25 (3–10 Dec 2026)
+
+Stage 3 moves the userland of `darwin25` from Darwin 19 to Darwin 25. Block 0 took stock of
+what stage 2 left: the noisy stubs it added and an inventory of every shortcut and security
+relaxation (kept outside the tree; what is still open is at the end of this section).
+Block 1 moved the components one at a time: each imported unmodified with its provenance,
+then Minkar's changes carried, built against Darwin 25's headers, and gate M2 after each.
+
+**Steps 0 to 8: the components.**
+
+| Step | What | Commits |
+| --- | --- | --- |
+| 0 | Minkar's own expander for AvailabilityVersions' templates (`VersionMap.h`, `dyld_version_defines.h`); Darwin 25's `SPI_` availability macros in the SDK | `371abbd5ce`, `027fdce354` |
+| 1a | Darwin 25's libsyscall, on `mach_msg2`; the legacy `mach_msg` trap refused again, as in Darwin 25 (shortcut #3 of 2.6 gone) | `e13ded52be`, `d4ac92095b`, `0a8b9f69d6` |
+| 2 | libplatform-375 and libpthread-539, together; `XNU_USERLAND_PTHREAD` gone | `fab269766a`, `25db5cf9e3`, `bc93cfad1b`, `9e8b918291`, `7465c59d3d` |
+| 3 | libmalloc-812 | `2667a7be14`, `d656858308` |
+| 4 | libdispatch-1542 | `aa70cefca8`, `3c7eb16a55` |
+| 5 | Libc-1752 and libdarwin; the SDK takes Darwin 25's headers and Darwin 19's xnu (`Kernel/xnu-userland`) is retired | `93d8d92005`, `f2515bab5c`, `0ff1120ba6`, `2f56eafeaf` |
+| 6 | The leaves: removefile-85, copyfile-240, syslog-406's libsystem_asl, Libnotify-348, `os_map`/`os_set` from Libc-1752, Libinfo-600's APSL 2.0 lookup files (Minkar's substitutes stay for its APSL 1.x parts), libresolv-96 | `0be712fc00`, `33f01854f3`, `cb83da4913`, `7b9c7dac84`, `e23d302f43`, `f89dc155bd`, `67b6fb4317`, `7394776c9b`, `68928fa99c`, `9468903d64`, `4f1d194912`, `0e59ccbc89`, `6cc9a36bdd` |
+| 7a | dyld-1378 without a shared cache (option (c)); Minkar's changes carried: `_availability_version_check`, `_dyld_is_objc_constant`, the symbols moved from CoreFoundation and Foundation, standard descriptors for a process started without them | `25878fd44d`, `36fafb0119`, `d50146f3b9`, `c1e90cbb03`, `f289ff51eb`, `3ccea36bc9` |
+| 7b | objc4-951; libdyld's transitional bridge for objc4-787 removed | `5119e04f53`, `d0841459b1`, `abd746f2cb` |
+| 8 | Libsystem-1356; libSystem's current version is 1356 | `c94ac8e347`, `5f7b0634fb`, `e408ff45af`, `d8f14cc890` |
+
+Found on the way and fixed: libdyld's remote introspection crashed without
+`Dyld.framework`, which Minkar does not have (`57e610a373`); `leaks` missed blocks whose
+pointers carry objc4-951's flags in their top byte (`2e235bd310`); `sample` lists dyld among
+the images (`4df1f0545b`).
+
+**Step 9: the IPC sweep.** Every component that moves Mach ports was made to work under
+Darwin 25's Mach hardening and platform restrictions, and the two kernel shortcuts that
+switched them off were removed.
+
+| Sub | What | Commits |
+| --- | --- | --- |
+| 9a | liblaunch and libxpc in `NOTICE` and `_PROVENANCE`; a platform helper for the hardening test (`Kernel/tests/mach-hardening`, in the trust cache) | `6a9dbed716`, `8db978fe27`, `c707afbf7e` |
+| 9b | `Libraries/Libsystem/private` (Darwin 19's private headers) gone: 38 Makefiles take Darwin 25's; objects compared before and after, code and data identical | `752bbd72a6` … `681cc771b0` |
+| 9c | A census, not committed: a kernel that logs instead of raising the hardening guards, through the base tests and the full suite. It gave the first list (launchd, launchctl, kextstart, syslogd, cupsd) and the sites to fix | — |
+| 9d | The global opt-out became a list of platform binaries, matched by the signing identifier of the code directory the trust cache names; third-party apps hardened from here on, as on the reference system | `78f605e75e`, `4798d875ce`, `ac6ae20565` |
+| 9e | `job.defs` moves lists of ports without out-of-line port arrays, both sides at once; launchctl, kextstart, syslogd and cupsd leave the list | `19f8319b43`, `a17e1d6271` |
+| 9f | launchd: forwarded requests get their reply through a proxy port, exception ports with `EXCEPTION_STATE_IDENTITY_PROTECTED`, no `vfork()`; launchd leaves the list, which is empty | `bd92cc1738`, `6118df9e3f`, `efd04139ca`, `7b99c2981e`, `91b7c62c39` |
+| 9g | libxpc: rights released once and by their type; a forked child forgets its parent's rights; `xpc_copy_entitlement_for_token` reads the kernel's entitlements | `3c22fd12fe`, `256e3e15ff`, `a9b0cb0cbd` |
+| 9h | libnotify (entitlements, rights, fork), syslogd and libsystem_asl (a failed `create_aux_link`, a dead task's session, the message tracer pipe after fork) | `de5d8096d5`, `6b028a4b2c`, `5f8cfa1a5a`, `00f4dcc194`, `fade237115` |
+| 9i | CFMessagePort, CFRunLoop, IOKitUser's `IOMIGMachPort`, SystemConfiguration (a dead server's notification port, `SCDynamicStoreNotifyWait`, the per-thread session after fork); IOKitUser and configd keep their versions | `ff9ccbb3d6`, `eb01e5a8ae`, `1f1c5c6e8a`, `2c4b541468`, `db7ab584f4`, `3d474b923b`, `2574436cd9`, `b66b6ea772` |
+| 9j | The exclusion list and its `SHORTCUT(KX1 2.6)` removed; `CONFIG_VFORK`, libsystem_kernel's `vfork.c` and `___vfork` removed (Libc-1752's `vfork()` is `fork()`; nothing imports `___vfork`) | `b2f203d2f7`, `7f03d30fc9`, `723156f72d` |
+| 9k | pboard and iosurfaced no longer free a request's out-of-line bytes that MIG frees; LaunchServices' session forgotten after fork; platform restrictions for platform binaries (`kern_exec.c` identical to the import) | `1d3db6cbd3`, `a8b57ce9e4`, `84a1419bc7`, `4bc556614c`, `86ce7c2867` |
+
+**The Mach-hardening exception list.** It existed from 9d to 9j: five platform binaries in
+9d, four left it in 9e, launchd in 9f, and the empty table, its lookup and its comment were
+removed in 9j (`b2f203d2f7`). No task is opted out of Mach hardening, and every platform
+binary gets platform restrictions level 3 (`4bc556614c`), so its port and virtual-memory
+guards are fatal. With 9k's image (`86ce7c2867`) the only guards in a full run of the tests
+are the intended ones of the tests `mach-hardening` and `mach-msg2`; sshd raises none.
+
+**Clean-room groups taken into `darwin25`.** Files under the APSL 1.x, and interface values
+whose only origin was not an allowed input, were rewritten by separate sessions
+(Licensing.md). Each group's originals were set aside in a commit of their own before the
+rewrite.
+
+| Group | What | Commits | What it fixed |
+| --- | --- | --- | --- |
+| 1, 1b | xnu's config tool, `byte_order.h`, `err_iokit.sub`, `sys_record_event.c`, `stackshot.c`, `_limits.h`, dtrace's `darwin.d` and `io.d` | `bfff22d4ea` … `00f734dbfc`, `ba63a05a91`, `413520a676` | 16 xnu files no longer under the APSL 1.1 |
+| 4, 4b | IOPCIFamily (headers, MSI controller, `IOPCIDevice`, `IOPCIBridge`) and AppleI386PCI's host bridge | `ef250bfb6f` … `9382e4932a`, `e38164b730`, `809a7a1e71` | Both off the APSL 1.1; 4b: MSI-X turned on only once its vectors are set up, and a function gets its pin back, so NVMe interrupts arrive |
+| 5, 5b | IOGraphics: headers, `IOGraphicsDevice`, `IODisplayWrangler`, `IODisplay`, `IOI2CInterface`, `IOFramebuffer` and its user clients; 5b kept only the names something uses | `b72609288a` … `f439acd61f`, `ea02c79260` … `76637e496a` | IOGraphics off the APSL 1.1, from about 14,600 lines to 2,100 |
+| 5c | IOGraphics' and IOPCIFamily's interface values | `c8539830f9` … `ebe0cf065f` | Registry and info-dictionary keys from cited sources, keys without one left without a value, `IOI2CRequest` as published, reserved slots, noisy stubs for the framebuffer connections' missing calls |
+| 5d, 5d-2 | Three faults gate M4 found in QEMU | `f0262259b9`, `3c6053f0b5`, `7a96fde9bb`, `7a84d43a3e` | Every MSI-X entry is a source, with a vector only while a handler is registered; the display idle timer restarts after a wake; each framebuffer gets its own OpenGL index |
+| launch-h | liblaunch's `launch.h`, which carried a public header's text without a notice | `96e4d1ec95`, `56d19d336e`, `41b1108733` | `launch.h` is Minkar's own (BSD-2-Clause) |
+| makefile-template | `bsd/conf/Makefile.template` | `0612a630da`, `81a51b03e4`, `bb7f922e90`, `3e6c43269d`, `6699ec01d3` | BSD-2-Clause; the second round restored the per-object flags, and the 498 objects build as before |
+| dyld | dyld-1378's five files under the APSL 1.0 (`common/Defines.h`, `common/TargetPolicy.{h,cpp}`, `lsl/UUID.h`, `lsl/Vector.h`) | `a65fa8cd99`, `a1c1abb70d`, `80a289c3fa`, `1d597516d1`, `8bca18a965`, `7c323fadce` | dyld has no file under the APSL 1.0 |
+| kdebug | kdebug, its storage and its triage strings; on 9 Dec, a revision of its interface values | `74620d30b9`, `50a26b6f5a`, `5324cbb0e9`, `b64f842c9f`; `001a3d12e9` … `50193fd3d4` | kdebug off the APSL 1.1; triage codes and messages Minkar's own; values from sources and measurements; boot tracing's minimum storage, and it stops when full; unread `trace_` boot-args reported (BootArgs.md) |
+| membership | A revision of libsystem_info's membership code | `bfe41cb78c` (on `devel`, `f6beb8d201`) | Nested groups in `/etc/group` count again, so an administrator is in `_lpadmin` |
+| printerdb | `printerdb.h` | `705bfd014d` (on `devel`, `7198f48d00`) | The layout of `prdb_property` and `prdb_ent` declared Minkar's own |
+
+**Where block 1 ends.** At `86ce7c2867` (9k): gate M2 17 of 17 under KVM and TCG, gate M3
+22 of 22, the full suite failing only tests that failed before the step or pass when run
+alone, and gate BC with the same apps working, app by app, as before step 9. With the 5d
+groups, gate M4 passes in QEMU and on PC 1 (`7a84d43a3e`, `3312b6f427`). IOKitUser and
+configd keep their versions: they were rebuilt and audited, not upgraded.
+
+**What is left after block 1.** The shortcuts and relaxations are listed below with what
+retires each:
+
+- Typed allocation without isolation, the AMFI and corecrypto noisy stubs, root acting as
+  the kext catalogue's manager and the filter of kernel external components: block 4.
+- The code-signing group (seven xnu files under the APSL 1.1), moved ahead of block 4 on
+  9 Dec; it is being rewritten in the clean room.
+- dyld's relaxations: no shared cache, the code-signing policy and the sandbox
+  answered inside dyld, an empty process snapshot.
+- Deferred by decision: `xpc_event_publisher_*` until after KX3 unless an app or a service
+  asks; the stubs of Libsystem's `stubs.c` (`_libtrace_init`, `_libSC_info_fork_*`).
+- PC 2 for gate M4 and the rest of KX2; the boot progress bar's race with MinkarAMDGPU's mode
+  change, seen in QEMU in 9e and 9f, not yet fixed.
+
+### Shortcuts and relaxations still in the tree
+
+What `darwin25` still accepts or skips that Darwin 25 would enforce, with where it is, why,
+and what retires it. `git grep -n 'SHORTCUT(KX1'` finds nothing in code; its four hits are
+this ADR's history and the ROADMAP's.
+
+**Kernel.**
+
+| What | Where | Why | Retired by |
+| --- | --- | --- | --- |
+| Typed allocation without isolation | `libkern/os/alloc_util.h`, stand-ins for `__builtin_xnu_type_*` (`0f23994826`) | The tree's clang lacks the vendor compiler's builtins: `kalloc_type` only tells data from pointers | Block 4: the builtins in the tree's clang (clean room), or a written record of what prevents it and what is lost |
+| root acts as the kext catalogue's manager | `iokit/Kernel/IOUserClient.cpp`, `IOCatalogueSendData` (`67801fd44a`) | Minkar has no entitlement in kextstart's signature for it | Block 4: kextstart signed with the catalogue-management entitlement in the trust cache; root without it gets `kIOReturnNotPrivileged` |
+| kextstart sends `kIOCatalogKextdFinishedLaunching` | `IOUserClient.cpp`, same function (`8dce76435d`) | Minkar has no kernelmanagerd; a design choice, not a Darwin 19 leftover | Stays, guarded by the entitlement above |
+| Kexts need not carry the vendor's copyright string | `libkern/c++/OSKext.cpp`, the copyright check (`9820909db1`) | The tree's kexts are Minkar's | Stays (decision of `devel`) |
+| Kernel external components are not filtered by bundle ID | `libsa/bootstrap.cpp`, `loadKernelExternalComponents` (`9820909db1`) | The filter only knows the vendor's prefix; the security extensions' filter is on | Block 4: a filter for `org.minkar.` |
+| AMFI noisy stubs: XML to DER, DER-only entitlements, the monitor paths, legacy profile exemptions, UDID, `query_context_to_object`, image4 trust caches | `Kernel/Extensions/MinkarCodeIntegrity/AMFIInterface.cpp` (`8a200a1fc4`) | No published implementation; written from the callers | Block 4: each one implemented or justified |
+| corecrypto's HMAC entries log and fail | `Kernel/Extensions/corecrypto/kext/cc_kernel_api.c` (`b9be7d0fb9`) | The kext has no HMAC yet; nothing in the kernel calls it | Block 4 |
+
+**dyld and libdyld.**
+
+| What | Where | Why | Retired by |
+| --- | --- | --- | --- |
+| No shared cache: every dylib is loaded from disk, page-in linking is off, prebuilt loaders are never used, and their layout version is a constant | `Libraries/dyld/Makefile`; `minkar/include/PrebuiltLoader_version.h` | Option (c) of block 1: the published cache builder is empty and needs unpublished parts; dyld-1378 runs without a cache by design | A cache builder of Minkar's own, with the performance work after 25.x |
+| The code-signing policy allows every process `@`-paths, `DYLD_*` path and print variables, a custom shared cache, fallback paths, failed insertions and interposing | `minkar/dyld_stubs.c`, `amfi_check_dyld_policy_self` | Minkar's kernel has no such policy; the answer is what dyld-750 allowed every process. The embedded, development and libSystem-override variables stay refused | Block 4: MinkarCodeIntegrity answers per process (restricted, hardened runtime, entitlements) and dyld asks it |
+| The sandbox never denies a path or a system call to dyld | `minkar/dyld_stubs.c`, `sandbox_check` | dyld is static and cannot call libsystem_sandbox; dyld only asks to word its errors | When the sandbox ([ADR 0004](0004-App-Sandbox.md)) can answer dyld from the kernel |
+| Remote introspection falls back to libdyld's own code without `Dyld.framework` | `libdyld_introspection/dyld_introspection.cpp`, `dyldFrameworkIntrospectionVtable` (`57e610a373`) | Minkar has no `Dyld.framework`; without the check every `_dyld_process_info_*` call crashed | Stays, unless Minkar ships that framework |
+| Process snapshots are empty | `common/AAREncoder.cpp`, `encodeFile`, `encodeLink` (as published) | dyld-1378's published encoder has empty bodies, so the compact information `dyld_process_snapshot_*` reads is empty | An encoder of Minkar's own, when a tool of the tree or a designated app needs snapshots |
+| Symbols the reference platform's CoreFoundation exports are found in Foundation, and some of Foundation's in AppKit | `dyld/Loader.cpp`, `Loader::resolveSymbol` (`f289ff51eb`) | Minkar's frameworks are split differently ([ADR 0008](0008-CF-Bridge-Symbols.md), option A) | Stays while the symbols live where they do |
+| `_dyld_is_objc_constant` answers from the images' `__cfstring` sections | `libdyld/libdyldGlue.cpp`, `minkar/objc_constants.c` (`c1e90cbb03`) | Without a cache dyld's own answer is always no | With a shared cache |
 
 ## Consequences
 
