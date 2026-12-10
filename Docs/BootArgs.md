@@ -66,6 +66,17 @@ the GPUs that light no display and `2` on every GPU.
 | minkaramd_garttest=1\|2 | MinkarDRM    | After the DMA check, the same through the GART |
 | minkaramd_gfxtest=1\|2 | MinkarDRM     | G2's command processor check, AMD's microcode loaded |
 
+### Kernel tracing at boot (kdebug, Darwin 25)
+
+On the `darwin25` branch kdebug reads two boot arguments (`bsd/kern/kdebug.c`,
+`kdebug_startup`). Numbers are given as `name=value`.
+
+| Flag           | Description |
+|----------------|-------------|
+| trace=n        | Starts kernel tracing at boot, with storage for `n` events: the request is capped at half of memory, and the storage is at least 128 blocks of 2048 events plus 4 blocks per processor (those the firmware reports, capped by `cpus=`). Boot tracing does not wrap: when the storage is full it stops and keeps the first events. `0` or absent: no tracing at boot |
+| trace_wake=n   | Read only without `trace=`. The storage for `n` events is made at boot, and tracing starts once, on the first wake from sleep, if user space has not reset tracing since boot. This tracing wraps |
+| trace_wrap, trace_panic, any other `trace_` name | Not read. Each such name on the command line is reported once on the console: `kdebug: boot-arg <name> is not supported, ignored` |
+
 ### Architecture-specific flags: ARM64
 ```
     alternate_debugger_init
@@ -385,10 +396,6 @@ the GPUs that light no display and `2` on every GPU.
     timebase_validation
     tlbto_us
     tlto_us
-    trace
-    trace_panic
-    trace_wake
-    trace_wrap
     tracephyreadus
     tracephywriteus
     ts_htable_buckets
