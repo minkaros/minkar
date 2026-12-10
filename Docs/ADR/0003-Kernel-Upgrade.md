@@ -594,8 +594,8 @@ retires each:
 ### Shortcuts and relaxations still in the tree
 
 What `darwin25` still accepts or skips that Darwin 25 would enforce, with where it is, why,
-and what retires it. `git grep -n 'SHORTCUT(KX1'` finds nothing in code; its four hits are
-this ADR's history and the ROADMAP's.
+and what retires it. `git grep -n 'SHORTCUT(KX1'` finds nothing in code, only the history
+in this ADR and in the ROADMAP.
 
 **Kernel.**
 
