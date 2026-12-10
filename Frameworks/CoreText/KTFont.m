@@ -1,4 +1,5 @@
 /* Copyright (c) 2006-2008 Christopher J. W. Lloyd
+   Modifications Copyright (c) 2026 The Minkar contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -15,6 +16,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @interface NSObject (KTFontLongCharacter)
 -(CGGlyph)_glyphForLongCharacter:(uint32_t)character;
 @end
+
+/* AppKit's NSFont answers this (NSFont.m): the NSFont of a CGFont. */
+@interface NSObject (KTFontGraphicsFont)
++(id)_fontWithGraphicsFont:(CGFontRef)font size:(CGFloat)size;
+@end
+
+/* CoreGraphics (private): whether a CGFont was made from data. */
+extern bool _CGFontIsMadeFromData(CGFontRef font);
 
 
 @implementation KTFont
@@ -63,9 +72,17 @@ static BOOL bridgesSelector(SEL selector) {
    id font=objc_getAssociatedObject(self,&bridgedFontKey);
 
    if(font==nil && nsFontClass()!=Nil){
-    NSString *name=[(NSString *)CGFontCopyPostScriptName(_font) autorelease];
+    /* A font made from data is its own face: by its name it was the
+       installed font of that name (a web page's Roboto subset is
+       "Roboto-Regular"), with other glyph numbers. */
+    if(_font!=NULL && _CGFontIsMadeFromData(_font) &&
+       [nsFontClass() respondsToSelector:@selector(_fontWithGraphicsFont:size:)])
+     font=((id (*)(id,SEL,CGFontRef,CGFloat))objc_msgSend)(nsFontClass(),@selector(_fontWithGraphicsFont:size:),_font,[self pointSize]);
+    else {
+     NSString *name=[(NSString *)CGFontCopyPostScriptName(_font) autorelease];
 
-    font=((id (*)(id,SEL,id,CGFloat))objc_msgSend)(nsFontClass(),@selector(fontWithName:size:),name,[self pointSize]);
+     font=((id (*)(id,SEL,id,CGFloat))objc_msgSend)(nsFontClass(),@selector(fontWithName:size:),name,[self pointSize]);
+    }
     if(font!=nil)
      objc_setAssociatedObject(self,&bridgedFontKey,font,OBJC_ASSOCIATION_RETAIN);
    }
