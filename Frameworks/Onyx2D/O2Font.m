@@ -466,6 +466,12 @@ O2FontPlatformType O2FontGetPlatformType(O2Font *self) {
    return self->_platformType;
 }
 
+/* Minkar: whether the font was made from data (a web page's font, a
+   document's) rather than found by name. */
+BOOL O2FontIsMadeFromData(O2FontRef self) {
+   return self!=NULL && self->_provider!=NULL;
+}
+
 CFStringRef O2FontCopyFullName(O2FontRef self) {
    return (CFStringRef)[self->_name copy];
 }

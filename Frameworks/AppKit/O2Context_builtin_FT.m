@@ -1,3 +1,4 @@
+/* Modifications Copyright (c) 2026 The Minkar contributors */
 #import "O2Context_builtin_FT.h"
 #import <Onyx2D/O2GraphicsState.h>
 #import "O2Font_FT.h"
@@ -191,8 +192,18 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
      FT_Set_Transform(face,transformed?&ftMatrix:NULL,&delta);
     }
     ftError=FT_Load_Glyph(face,glyphs[i],FT_LOAD_DEFAULT);
-    if(ftError)
-     continue; 
+    if(ftError){
+     /* Minkar: said once per font: a glyph number of another font (one
+        found by name instead of the one made from data) drew nothing. */
+     static O2Font_FT *lastMissing;
+
+     if(lastMissing!=font){
+      lastMissing=font;
+      NSLog(@"O2Context: glyph %u of font %@ (%ld glyphs) not drawn: FreeType error %d",
+            (unsigned)glyphs[i],[(NSString *)O2FontCopyFullName(font) autorelease],(long)face->num_glyphs,ftError);
+     }
+     continue;
+    }
       
     ftError=FT_Render_Glyph(face->glyph,FT_RENDER_MODE_NORMAL);
     if(ftError)
