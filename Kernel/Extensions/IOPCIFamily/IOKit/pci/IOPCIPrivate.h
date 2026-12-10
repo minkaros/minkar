@@ -36,11 +36,16 @@ struct IOPCIDeviceExpansionData {
 	UInt16 msixCap;
 	UInt16 expressCap;
 
-	/* Message-signalled interrupts: the controller's first vector for the
-	 * function, how many, and from which capability. */
+	/* Message-signalled interrupts. Every entry the function has (one for
+	 * MSI, the MSI-X table's Table Size) is an interrupt source, from
+	 * msiFirstSource on; an entry gets a vector of the controller only
+	 * while a driver has a handler on its source (msiVectors[entry], or
+	 * kIOPCIMessagedNoVector). */
 	IOPCIMessagedInterruptController * msiController;
-	UInt32        msiFirstVector;
-	UInt32        msiCount;
+	UInt32        msiFirstSource;
+	UInt32        msiEntries;
+	UInt32 *      msiVectors;
+	IOLock *      msiLock;          /* assigning and releasing vectors */
 	UInt8         msiMode;          /* kMSIModeNone, ...MSI, ...MSIX */
 	UInt8         msiEnabled;       /* the capability's enable bit is set */
 	UInt16        msiControl;       /* the capability's control register */
@@ -48,7 +53,7 @@ struct IOPCIDeviceExpansionData {
 	IOByteCount   msixTableOffset;
 	IOMemoryMap * msixPending;      /* the BAR holding the pending bits */
 	IOByteCount   msixPendingOffset;
-	UInt32        msiMessage[3];    /* address low, high, data of vector 0 */
+	UInt32        msiMessage[3];    /* MSI: address low, high, data */
 
 	/* The port of the first I/O range, for ioRead/ioWrite without a map. */
 	UInt32        ioBase;
@@ -83,8 +88,13 @@ struct IOPCIBridgeExpansionData {
 /* The power states of nubs and bridges (IOPCIDevice.cpp). */
 extern IOPMPowerState gIOPCIPowerStates[kIOPCIDevicePowerStateCount];
 
-/* Most message vectors a function with MSI-X gets. */
-#define kIOPCIMaxMSIXVectors 8
+/*
+ * An entry without a vector. Its source's specifier carries it in place of
+ * the vector's number until a driver registers a handler on the source;
+ * then the specifier carries the vector's number. Minkar's own value: only
+ * this family reads the specifiers of its message sources.
+ */
+#define kIOPCIMessagedNoVector 0xFFFFFFFFU
 
 /* The family's globals (IOPCIBridge.cpp). */
 extern const IORegistryPlane * gIOPCIACPIPlane;
@@ -125,9 +135,10 @@ extern const OSSymbol *        gIOPCIDeviceHiddenKey;
  * The controller of the processor vectors that PCI functions raise with
  * messages (MSI and MSI-X). The platform expert makes one, for its range
  * of free vectors, and passes it every interrupt on them (handleInterrupt,
- * with the processor vector as the source). The bridges give each function
- * that can signal messages a block of its vectors, as interrupt sources
- * after the function's pin.
+ * with the processor vector as the source). Each entry of a function that
+ * can signal messages is an interrupt source after the function's pin; an
+ * entry gets one of the controller's vectors when a driver registers its
+ * source and gives it back when the source is unregistered.
  */
 class IOPCIMessagedInterruptController : public IOInterruptController
 {
@@ -138,11 +149,15 @@ protected:
 	UInt32            fVectorCount;
 	UInt32 *          fAllocated;      /* one bit per vector */
 	UInt8 *           fPending;        /* raised while disabled */
+	UInt32 *          fEntry;          /* each vector's entry in its function */
 	IOSimpleLock *    fAllocLock;
 	const OSSymbol *  fName;
 	bool              fPublished;
 
 	void              updateFree(void);
+	bool              sourceVector(IOService * nub, int source, UInt32 * vector);
+	IOPCIDevice *     deviceOf(IOInterruptVector * vector, UInt32 vectorNumber,
+	    UInt32 * entry);
 
 public:
 	/* vectorCount vectors, the first one being processor vector firstVector. */
@@ -168,8 +183,17 @@ public:
 	UInt32 processorVector(UInt32 vector) const { return fFirstVector + vector; }
 	const OSSymbol * getName(void) const { return fName; }
 
-	/* IOInterruptController */
+	/* Which entry of its function a vector was given to. */
+	void   setVectorEntry(UInt32 vector, UInt32 entry);
+
+	/* IOInterruptController. A source gets its vector when it is
+	 * registered and gives it back when it is unregistered. */
+	virtual IOReturn registerInterrupt(IOService * nub, int source, void * target,
+	    IOInterruptHandler handler, void * refCon) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn unregisterInterrupt(IOService * nub, int source) APPLE_KEXT_OVERRIDE;
+	virtual IOReturn enableInterrupt(IOService * nub, int source) APPLE_KEXT_OVERRIDE;
+	virtual IOReturn disableInterrupt(IOService * nub, int source) APPLE_KEXT_OVERRIDE;
+	virtual IOReturn causeInterrupt(IOService * nub, int source) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn getInterruptType(IOService * nub, int source,
 	    int * interruptType) APPLE_KEXT_OVERRIDE;
 	virtual IOInterruptAction getInterruptHandlerAddress(void) APPLE_KEXT_OVERRIDE;

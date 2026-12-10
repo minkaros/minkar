@@ -8,9 +8,14 @@
  * The platform expert (IOACPIFamily) makes one for the processor vectors it
  * leaves free, keeps back those the kernel uses (reserveVectors), and sends
  * it every interrupt on its vectors with the processor vector as the
- * source. The vectors of a function are interrupt sources of its nub, after
- * its pin's; each source's specifier is two words: the vector's number here
- * and the source's type (kIOInterruptTypePCIMessaged).
+ * source. The entries of a function (its MSI message, or every entry of its
+ * MSI-X table) are interrupt sources of its nub, after its pin's; each
+ * source's specifier is two words: the vector's number here and the
+ * source's type (kIOInterruptTypePCIMessaged). A source has a vector only
+ * while a driver has a handler on it: registerInterrupt asks the function
+ * for one (IOPCIDevice::messagedVectorAssign) and unregisterInterrupt gives
+ * it back; until then its specifier carries kIOPCIMessagedNoVector, and
+ * enabling, disabling or causing it does nothing.
  *
  * The controller is shown in the service plane under the platform expert,
  * with its range ("Base Vector Number", "Vector Count"), how many vectors
@@ -56,13 +61,16 @@ IOPCIMessagedInterruptController::init(UInt32 vectorCount, UInt32 firstVector)
 	words = (vectorCount + 31) / 32;
 	fAllocated = IONew(UInt32, words);
 	fPending = IONew(UInt8, vectorCount);
+	fEntry = IONew(UInt32, vectorCount);
 	vectors = IONew(IOInterruptVector, vectorCount);
 	fAllocLock = IOSimpleLockAlloc();
-	if (fAllocated == NULL || fPending == NULL || vectors == NULL || fAllocLock == NULL) {
+	if (fAllocated == NULL || fPending == NULL || fEntry == NULL || vectors == NULL
+	    || fAllocLock == NULL) {
 		return false;
 	}
 	bzero(fAllocated, words * sizeof(UInt32));
 	bzero(fPending, vectorCount);
+	bzero(fEntry, vectorCount * sizeof(UInt32));
 	bzero(vectors, vectorCount * sizeof(IOInterruptVector));
 	for (UInt32 i = 0; i < vectorCount; i++) {
 		vectors[i].interruptLock = IOLockAlloc();
@@ -136,6 +144,9 @@ IOPCIMessagedInterruptController::free(void)
 	}
 	if (fPending != NULL) {
 		IODelete(fPending, UInt8, fVectorCount);
+	}
+	if (fEntry != NULL) {
+		IODelete(fEntry, UInt32, fVectorCount);
 	}
 	if (fAllocLock != NULL) {
 		IOSimpleLockFree(fAllocLock);
@@ -230,21 +241,51 @@ IOPCIMessagedInterruptController::deallocateVectors(UInt32 first, UInt32 count)
 	updateFree();
 }
 
-/* The function a source of this controller belongs to, and its index there. */
-static IOPCIDevice *
-deviceOf(IOInterruptVector * vector, UInt32 vectorNumber, UInt32 * index)
+void
+IOPCIMessagedInterruptController::setVectorEntry(UInt32 vector, UInt32 entry)
+{
+	if (vector < fVectorCount) {
+		fEntry[vector] = entry;
+	}
+}
+
+/* The function a registered vector of this controller belongs to, and the
+ * vector's entry there. */
+IOPCIDevice *
+IOPCIMessagedInterruptController::deviceOf(IOInterruptVector * vector, UInt32 vectorNumber,
+    UInt32 * index)
 {
 	IOPCIDevice * device = OSDynamicCast(IOPCIDevice, vector->nub);
+	UInt32 entry;
 
-	if (device == NULL || device->reserved == NULL) {
+	if (device == NULL || device->reserved == NULL || vectorNumber >= fVectorCount) {
 		return NULL;
 	}
-	if (vectorNumber < device->reserved->msiFirstVector
-	    || vectorNumber >= device->reserved->msiFirstVector + device->reserved->msiCount) {
+	entry = fEntry[vectorNumber];
+	if (entry >= device->reserved->msiEntries
+	    || device->reserved->msiVectors[entry] != vectorNumber) {
 		return NULL;
 	}
-	*index = vectorNumber - device->reserved->msiFirstVector;
+	*index = entry;
 	return device;
+}
+
+/* The vector a source has now, if any. */
+bool
+IOPCIMessagedInterruptController::sourceVector(IOService * nub, int source, UInt32 * vector)
+{
+	IOPCIDevice * device = OSDynamicCast(IOPCIDevice, nub);
+	UInt32 entry, v;
+
+	if (device == NULL || !device->messagedEntry(source, &entry)) {
+		return false;
+	}
+	v = device->reserved->msiVectors[entry];
+	if (v == kIOPCIMessagedNoVector || v >= fVectorCount) {
+		return false;
+	}
+	*vector = v;
+	return true;
 }
 
 bool
@@ -252,12 +293,13 @@ IOPCIMessagedInterruptController::functionHasHandlers(IOPCIDevice * device)
 {
 	IOPCIDeviceExpansionData * r = device->reserved;
 
-	if (r == NULL || r->msiController != this) {
+	if (r == NULL || r->msiController != this || r->msiVectors == NULL) {
 		return false;
 	}
-	for (UInt32 v = r->msiFirstVector;
-	    v < r->msiFirstVector + r->msiCount && v < fVectorCount; v++) {
-		if (vectors[v].interruptRegistered) {
+	for (UInt32 i = 0; i < r->msiEntries; i++) {
+		UInt32 v = r->msiVectors[i];
+
+		if (v < fVectorCount && vectors[v].interruptRegistered) {
 			return true;
 		}
 	}
@@ -265,21 +307,93 @@ IOPCIMessagedInterruptController::functionHasHandlers(IOPCIDevice * device)
 }
 
 /*
- * xnu masks the vector (disableVectorHard) and forgets its handler; once
- * none of the function's vectors has one, its messages go off and its pin
- * is enabled again.
+ * The source's entry gets a vector first; xnu's IOInterruptController then
+ * reads its number from the specifier and keeps the handler on it. If xnu
+ * refuses (the source already has a handler: vectors here are not shared),
+ * a vector given by this call goes back.
+ */
+IOReturn
+IOPCIMessagedInterruptController::registerInterrupt(IOService * nub, int source,
+    void * target, IOInterruptHandler handler, void * refCon)
+{
+	IOPCIDevice * device = OSDynamicCast(IOPCIDevice, nub);
+	UInt32 entry;
+	bool assigned;
+	IOReturn ret;
+
+	if (device == NULL || !device->messagedEntry(source, &entry)) {
+		return kIOReturnNoInterrupt;
+	}
+	ret = device->messagedVectorAssign(entry, &assigned);
+	if (ret != kIOReturnSuccess) {
+		return ret;
+	}
+	ret = super::registerInterrupt(nub, source, target, handler, refCon);
+	if (ret != kIOReturnSuccess && assigned) {
+		device->messagedVectorRelease(entry);
+	}
+	return ret;
+}
+
+/*
+ * xnu masks the vector (disableVectorHard) and forgets its handler; the
+ * vector goes back to the controller, and once none of the function's
+ * entries has a handler, its messages go off and its pin is enabled again.
  */
 IOReturn
 IOPCIMessagedInterruptController::unregisterInterrupt(IOService * nub, int source)
 {
 	IOPCIDevice * device = OSDynamicCast(IOPCIDevice, nub);
-	IOReturn ret = super::unregisterInterrupt(nub, source);
+	UInt32 vector, entry;
+	IOReturn ret;
 
-	if (ret == kIOReturnSuccess && device != NULL && device->reserved != NULL
-	    && !functionHasHandlers(device)) {
+	if (!sourceVector(nub, source, &vector)) {
+		return kIOReturnSuccess;        /* nothing registered on it */
+	}
+	ret = super::unregisterInterrupt(nub, source);
+	if (ret != kIOReturnSuccess) {
+		return ret;
+	}
+	if (device->messagedEntry(source, &entry)) {
+		device->messagedVectorRelease(entry);
+	}
+	if (!functionHasHandlers(device)) {
 		device->messagedInterruptEnable(false, 0);
 	}
 	return ret;
+}
+
+IOReturn
+IOPCIMessagedInterruptController::enableInterrupt(IOService * nub, int source)
+{
+	UInt32 vector;
+
+	if (!sourceVector(nub, source, &vector)) {
+		return kIOReturnNoInterrupt;
+	}
+	return super::enableInterrupt(nub, source);
+}
+
+IOReturn
+IOPCIMessagedInterruptController::disableInterrupt(IOService * nub, int source)
+{
+	UInt32 vector;
+
+	if (!sourceVector(nub, source, &vector)) {
+		return kIOReturnSuccess;
+	}
+	return super::disableInterrupt(nub, source);
+}
+
+IOReturn
+IOPCIMessagedInterruptController::causeInterrupt(IOService * nub, int source)
+{
+	UInt32 vector;
+
+	if (!sourceVector(nub, source, &vector)) {
+		return kIOReturnNoInterrupt;
+	}
+	return super::causeInterrupt(nub, source);
 }
 
 IOReturn

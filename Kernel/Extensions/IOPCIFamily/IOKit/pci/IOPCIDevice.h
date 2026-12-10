@@ -289,6 +289,9 @@ public:
 	void     messagedInterruptEnable(bool enable, UInt32 index);
 	void     messagedInterruptMask(bool mask, UInt32 index);
 	bool     messagedInterruptCanMask(void);
+	bool     messagedEntry(int source, UInt32 * entry);
+	IOReturn messagedVectorAssign(UInt32 entry, bool * assigned);
+	void     messagedVectorRelease(UInt32 entry);
 	UInt32   ioPort(UInt16 offset, IOMemoryMap * map);
 	UInt16   updateCommand(UInt16 clear, UInt16 set);
 
