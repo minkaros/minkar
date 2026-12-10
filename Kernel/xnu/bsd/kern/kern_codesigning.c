@@ -34,7 +34,7 @@
  * five bits is has no allowed source, so the value is kept whole and none
  * of the flags the kernel tests (<sys/code_signing.h>) is among them.
  */
-#define CS_CONFIG_REPORTED      ((code_signing_config_t)0x7C000000)
+#define CS_CONFIG_REPORTED      ((code_signing_config_t)0x7C000000)     /* MINKAR-INTERFACE-UNSOURCED */
 
 static SECURITY_READ_ONLY_LATE(code_signing_monitor_type_t) cs_monitor_type = CS_MONITOR_TYPE_NONE;
 static SECURITY_READ_ONLY_LATE(code_signing_config_t) cs_config;
