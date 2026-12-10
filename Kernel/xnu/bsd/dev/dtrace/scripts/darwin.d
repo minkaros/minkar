@@ -265,9 +265,16 @@ translator psinfo_t < struct proc *P > {
 	/*
 	 * The session's controlling terminal (bsd/sys/proc_internal.h:
 	 * p_pgrp, pg_session, s_ttyp; bsd/sys/tty.h: t_dev), or NODEV
-	 * (bsd/sys/param.h) for a process without one.
+	 * (bsd/sys/param.h) for a process without one. A process has one
+	 * only while P_CONTROLT (0x00000002, bsd/sys/proc.h) is set in its
+	 * p_flag, as the kernel's own readers of the terminal decide
+	 * (bsd/kern/kern_sysctl.c and proc_info.c, e_tdev; kern_acct.c,
+	 * ac_tty); tty.c sets the flag when the terminal is attached and
+	 * kern_proc.c clears it when a new session starts. The pointer
+	 * tests only keep the translator from reading through NULL.
 	 */
-	pr_ttydev = (P->p_pgrp.__smr_ptr == NULL ||
+	pr_ttydev = ((P->p_flag & 0x00000002 /* P_CONTROLT */) == 0 ||
+	    P->p_pgrp.__smr_ptr == NULL ||
 	    P->p_pgrp.__smr_ptr->pg_session == NULL ||
 	    P->p_pgrp.__smr_ptr->pg_session->s_ttyp == NULL) ? (dev_t)-1 :
 	    P->p_pgrp.__smr_ptr->pg_session->s_ttyp->t_dev;
