@@ -123,6 +123,42 @@ OSDefineMetaClassAndAbstractStructors(IOFramebuffer, IOGraphicsDevice);
 
 /* Framebuffers started so far: each one's index (display-A, -B, ...). */
 static SInt32 sFramebufferCount;
+
+/*
+ * IOFramebufferOpenGLIndex (kIOFBOpenGLIndexKey). Its value was measured on
+ * Minkar's reference build with two displays (9 Dec 2026, QEMU, virtio-vga
+ * and virtio-gpu-pci, image/multi-display.sh's set-up, ioreg): 0 on both
+ * framebuffers, each the only framebuffer of its PCI device. Every
+ * framebuffer driver of the tree (IOGOPFramebuffer, MinkarVirtioGPU,
+ * MinkarAMDFramebuffer) makes one framebuffer per device, so a framebuffer
+ * alone on its device gets 0.
+ *
+ * MINKAR-INTERFACE-UNSOURCED: the value for a framebuffer that is not the
+ * first one on its device has no allowed input (no licensed source names
+ * it, and the tree's drivers cannot make such a set-up to measure), so such
+ * a framebuffer gets no IOFramebufferOpenGLIndex. The maintainer decides.
+ */
+static bool
+firstOnItsDevice(IOFramebuffer *fb, IOService *provider)
+{
+	OSIterator *children;
+	OSObject *child;
+	bool first = true;
+
+	if (provider == NULL)
+		return true;
+	children = provider->getChildIterator(gIOServicePlane);
+	if (children == NULL)
+		return true;
+	while ((child = children->getNextObject()) != NULL) {
+		if (child != fb && OSDynamicCast(IOFramebuffer, child) != NULL) {
+			first = false;
+			break;
+		}
+	}
+	children->release();
+	return first;
+}
 OSMetaClassDefineReservedUnused(IOFramebuffer, 0);
 OSMetaClassDefineReservedUnused(IOFramebuffer, 1);
 OSMetaClassDefineReservedUnused(IOFramebuffer, 2);
@@ -212,7 +248,8 @@ IOFramebuffer::start(IOService *provider)
 	setProperty(kIOFBIntegratedKey, kOSBooleanTrue);
 	setProperty(kIOFBTransformKey, 0ULL, 64);
 	setProperty(kIOFBUIScaleKey, &scale, sizeof(scale));
-	setProperty(kIOFBOpenGLIndexKey, 0ULL, 32);
+	if (firstOnItsDevice(this, provider))
+		setProperty(kIOFBOpenGLIndexKey, 0ULL, 32);
 	fState->params = OSTypeAlloc(IOFramebufferParameterHandler);
 	if (fState->params != NULL && fState->params->init())
 		setProperty(kIODisplayParametersKey, fState->params);
