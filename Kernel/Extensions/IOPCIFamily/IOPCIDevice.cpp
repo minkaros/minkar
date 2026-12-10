@@ -8,16 +8,23 @@
  * The configurator makes the nub in the device tree plane; the bridge of
  * its bus publishes it (IOPCIBridge::publishNub), which sets `parent' and
  * `space'. Configuration cycles go through the bridge. Message-signalled
- * interrupts: setupMessagedInterrupts gives the function vectors of the
- * platform's IOPCIMessagedInterruptController and programs its MSI (or
- * MSI-X) capability with the messages. MSI is left off until a driver
- * enables a source. MSI-X is turned on at once, with every vector masked,
- * because a function may tie its vectors to its queues when the driver
- * creates them, before the driver registers a handler (QEMU's NVMe
- * controller does). Registering the pin source while no message source has
- * a handler turns the messages off, and so does unregistering the last
- * message source (IOPCIMessagedInterruptController::unregisterInterrupt),
- * so the pin is the function's interrupt again.
+ * interrupts: setupMessagedInterrupts makes every entry of the function's
+ * MSI capability (one message) or MSI-X table (its Table Size, PCI Local
+ * Bus specification 3.0, 6.8.2.3) an interrupt source of the nub, after
+ * its pin's. An entry gets a vector of the platform's
+ * IOPCIMessagedInterruptController, and its message, only when a driver
+ * registers a handler on its source, and gives it back when the handler
+ * is unregistered (messagedVectorAssign, messagedVectorRelease), so the
+ * controller's vectors go only to the sources drivers use. MSI is left
+ * off until a driver enables a source. MSI-X is turned on at once, with
+ * every entry masked, because a function may tie its entries to its
+ * queues when the driver creates them, before the driver registers a
+ * handler (QEMU's NVMe controller does); a masked entry sends nothing
+ * (6.8.2.9), and its message is written while it is still masked.
+ * Registering the pin source while no message source has a handler turns
+ * the messages off, and so does unregistering the last message source
+ * (IOPCIMessagedInterruptController::unregisterInterrupt), so the pin is
+ * the function's interrupt again.
  *
  * Written for Minkar in a clean room, from the users of IOPCIDevice in the
  * tree, the PCI Local Bus specification (configuration header,
@@ -106,7 +113,8 @@ IOPCIDevice::initReserved(void)
 	}
 	bzero(reserved, sizeof(*reserved));
 	reserved->lock = IOSimpleLockAlloc();
-	return reserved->lock != NULL;
+	reserved->msiLock = IOLockAlloc();
+	return reserved->lock != NULL && reserved->msiLock != NULL;
 }
 
 bool
@@ -125,14 +133,23 @@ void
 IOPCIDevice::free(void)
 {
 	if (reserved != NULL) {
-		if (reserved->msiController != NULL && reserved->msiCount != 0) {
-			reserved->msiController->deallocateVectors(reserved->msiFirstVector,
-			    reserved->msiCount);
+		if (reserved->msiVectors != NULL) {
+			for (UInt32 i = 0; i < reserved->msiEntries; i++) {
+				if (reserved->msiVectors[i] != kIOPCIMessagedNoVector
+				    && reserved->msiController != NULL) {
+					reserved->msiController->deallocateVectors(
+						reserved->msiVectors[i], 1);
+				}
+			}
+			IODelete(reserved->msiVectors, UInt32, reserved->msiEntries);
 		}
 		OSSafeReleaseNULL(reserved->msixTable);
 		OSSafeReleaseNULL(reserved->msixPending);
 		if (reserved->lock != NULL) {
 			IOSimpleLockFree(reserved->lock);
+		}
+		if (reserved->msiLock != NULL) {
+			IOLockFree(reserved->msiLock);
 		}
 		IODelete(reserved, IOPCIDeviceExpansionData, 1);
 		reserved = NULL;
@@ -536,26 +553,24 @@ msixWord(IOMemoryMap * map, IOByteCount offset)
 }
 
 /*
- * Gives the function its message vectors and makes them interrupt sources
- * after the ones it has (its pin's, if any). MSI is used when the function
- * has it, with one message; otherwise MSI-X, with one vector per table
- * entry up to kIOPCIMaxMSIXVectors. MSI is left off until a source is
- * enabled; MSI-X is turned on with its vectors masked (see the top of the
+ * Makes every entry of the function's MSI capability (one message) or, without
+ * MSI, of its MSI-X table an interrupt source, after the ones it has (its
+ * pin's, if any). No vector is taken here: a source gets one when a driver
+ * registers it (messagedVectorAssign). The specifier of a source without a
+ * vector carries kIOPCIMessagedNoVector. MSI is left off until a source is
+ * enabled; MSI-X is turned on with every entry masked (see the top of the
  * file).
  */
 IOReturn
 IOPCIDevice::setupMessagedInterrupts(void)
 {
 	IOPCIMessagedInterruptController * ic;
-	UInt32 message[3];
-	UInt32 count;
-	SInt32 vector;
+	UInt32 entries;
 	UInt16 cap, control;
 	OSArray * controllers;
 	OSArray * specifiers;
-	IOReturn ret;
 
-	if (reserved->msiCount != 0) {
+	if (reserved->msiEntries != 0) {
 		return kIOReturnSuccess;
 	}
 	if (reserved->msiCap == 0 && reserved->msixCap == 0) {
@@ -569,36 +584,18 @@ IOPCIDevice::setupMessagedInterrupts(void)
 	if (reserved->msiCap != 0) {
 		cap = reserved->msiCap;
 		control = extendedConfigRead16(cap + kMSIControl);
-		count = 1;
-		vector = ic->allocateVectors(count, true);
-		if (vector < 0) {
-			return kIOReturnNoResources;
-		}
-		ret = parent->messagedInterruptAddress(ic->processorVector((UInt32)vector), message);
-		if (ret != kIOReturnSuccess) {
-			ic->deallocateVectors((UInt32)vector, count);
-			return ret;
-		}
+		entries = 1;
 		control &= ~(kMSIControlEnable | kMSIControlMMEMask);  /* one message */
 		extendedConfigWrite16(cap + kMSIControl, control);
-		extendedConfigWrite32(cap + kMSIAddressLow, message[0]);
-		if (control & kMSIControl64Bit) {
-			extendedConfigWrite32(cap + kMSIAddressHigh, message[1]);
-			extendedConfigWrite16(cap + 0x0C, (UInt16)message[2]);
-		} else {
-			extendedConfigWrite16(cap + 0x08, (UInt16)message[2]);
-		}
 		reserved->msiControl = control;
 		reserved->msiMode = kMSIModeMSI;
-		bcopy(message, reserved->msiMessage, sizeof(message));
 		setProperty(kIOPCIMSIModeKey, kOSBooleanTrue);
 	} else {
-		UInt32 tableAt, pendingAt, entries;
+		UInt32 tableAt, pendingAt;
 
 		cap = reserved->msixCap;
 		control = extendedConfigRead16(cap + kMSIXControl);
 		entries = (UInt32)(control & kMSIXControlSizeMask) + 1;
-		count = entries < kIOPCIMaxMSIXVectors ? entries : kIOPCIMaxMSIXVectors;
 		tableAt = extendedConfigRead32(cap + kMSIXTable);
 		pendingAt = extendedConfigRead32(cap + kMSIXPending);
 		reserved->msixTable = mapMSIXStructure(this, tableAt, &reserved->msixTableOffset);
@@ -607,72 +604,218 @@ IOPCIDevice::setupMessagedInterrupts(void)
 			OSSafeReleaseNULL(reserved->msixPending);
 			return kIOReturnNoResources;
 		}
-		vector = ic->allocateVectors(count, false);
-		if (vector < 0) {
-			OSSafeReleaseNULL(reserved->msixTable);
-			OSSafeReleaseNULL(reserved->msixPending);
-			return kIOReturnNoResources;
-		}
-		/* Every entry masked; the first count carry a message each. */
+		/* Every entry masked, until a driver's handler is on it. */
 		for (UInt32 i = 0; i < entries; i++) {
 			IOByteCount entry = reserved->msixTableOffset + i * kMSIXEntrySize;
 
 			*msixWord(reserved->msixTable, entry + kMSIXEntryControl) = kMSIXEntryMasked;
-			if (i >= count) {
-				continue;
-			}
-			ret = parent->messagedInterruptAddress(
-				ic->processorVector((UInt32)vector + i), message);
-			if (ret != kIOReturnSuccess) {
-				ic->deallocateVectors((UInt32)vector, count);
-				OSSafeReleaseNULL(reserved->msixTable);
-				OSSafeReleaseNULL(reserved->msixPending);
-				return ret;
-			}
-			*msixWord(reserved->msixTable, entry + kMSIXEntryAddressLow) = message[0];
-			*msixWord(reserved->msixTable, entry + kMSIXEntryAddressHigh) = message[1];
-			*msixWord(reserved->msixTable, entry + kMSIXEntryData) = message[2];
 		}
 		control &= ~kMSIXControlEnable;
 		extendedConfigWrite16(cap + kMSIXControl, control);
 		reserved->msiControl = control;
 		reserved->msiMode = kMSIModeMSIX;
 	}
-	reserved->msiController = ic;
-	reserved->msiFirstVector = (UInt32)vector;
-	reserved->msiCount = count;
-	if (reserved->msiMode == kMSIModeMSIX) {
-		messagedInterruptEnable(true, 0);
-	}
-
-	/* The sources: the controller's name and a specifier per vector. */
-	controllers = OSDynamicCast(OSArray, getProperty(gIOInterruptControllersKey));
-	specifiers = OSDynamicCast(OSArray, getProperty(gIOInterruptSpecifiersKey));
-	controllers = controllers ? OSArray::withArray(controllers, controllers->getCount() + count)
-	    : OSArray::withCapacity(count);
-	specifiers = specifiers ? OSArray::withArray(specifiers, specifiers->getCount() + count)
-	    : OSArray::withCapacity(count);
-	if (controllers == NULL || specifiers == NULL) {
-		OSSafeReleaseNULL(controllers);
-		OSSafeReleaseNULL(specifiers);
+	reserved->msiVectors = IONew(UInt32, entries);
+	if (reserved->msiVectors == NULL) {
+		OSSafeReleaseNULL(reserved->msixTable);
+		OSSafeReleaseNULL(reserved->msixPending);
+		reserved->msiMode = kMSIModeNone;
 		return kIOReturnNoMemory;
 	}
-	for (UInt32 i = 0; i < count; i++) {
-		UInt32 spec[2] = { (UInt32)vector + i, kIOInterruptTypePCIMessaged };
+	for (UInt32 i = 0; i < entries; i++) {
+		reserved->msiVectors[i] = kIOPCIMessagedNoVector;
+	}
+
+	/* The sources: the controller's name and a specifier per entry. */
+	controllers = OSDynamicCast(OSArray, getProperty(gIOInterruptControllersKey));
+	specifiers = OSDynamicCast(OSArray, getProperty(gIOInterruptSpecifiersKey));
+	reserved->msiFirstSource = specifiers != NULL ? specifiers->getCount() : 0;
+	controllers = controllers ? OSArray::withArray(controllers, controllers->getCount() + entries)
+	    : OSArray::withCapacity(entries);
+	specifiers = specifiers ? OSArray::withArray(specifiers, specifiers->getCount() + entries)
+	    : OSArray::withCapacity(entries);
+	if (controllers == NULL || specifiers == NULL
+	    || controllers->getCount() != reserved->msiFirstSource) {
+		OSSafeReleaseNULL(controllers);
+		OSSafeReleaseNULL(specifiers);
+		IODelete(reserved->msiVectors, UInt32, entries);
+		reserved->msiVectors = NULL;
+		OSSafeReleaseNULL(reserved->msixTable);
+		OSSafeReleaseNULL(reserved->msixPending);
+		reserved->msiMode = kMSIModeNone;
+		return kIOReturnNoMemory;
+	}
+	for (UInt32 i = 0; i < entries; i++) {
+		UInt32 spec[2] = { kIOPCIMessagedNoVector, kIOInterruptTypePCIMessaged };
 		OSData * data = OSData::withBytes(spec, sizeof(spec));
 
 		if (data == NULL) {
+			entries = i;
 			break;
 		}
 		controllers->setObject(ic->getName());
 		specifiers->setObject(data);
 		data->release();
 	}
+	reserved->msiController = ic;
+	reserved->msiEntries = entries;
 	setProperty(gIOInterruptControllersKey, controllers);
 	setProperty(gIOInterruptSpecifiersKey, specifiers);
 	controllers->release();
 	specifiers->release();
+	if (reserved->msiMode == kMSIModeMSIX) {
+		messagedInterruptEnable(true, 0);
+	}
 	return kIOReturnSuccess;
+}
+
+/* Whether source is one of the function's message entries, and which. */
+bool
+IOPCIDevice::messagedEntry(int source, UInt32 * entry)
+{
+	if (reserved == NULL || reserved->msiEntries == 0 || source < 0
+	    || (UInt32)source < reserved->msiFirstSource
+	    || (UInt32)source - reserved->msiFirstSource >= reserved->msiEntries) {
+		return false;
+	}
+	*entry = (UInt32)source - reserved->msiFirstSource;
+	return true;
+}
+
+/*
+ * Puts a specifier carrying vector on the entry's source: in the nub's
+ * IOInterruptSpecifiers, and where xnu's IOInterruptController reads it
+ * (_interruptSources[].vectorData, which points at the property's own
+ * object, so the property must hold the same object). Called with msiLock.
+ */
+static bool
+setEntrySpecifier(IOPCIDevice * device, UInt32 source, UInt32 vector)
+{
+	UInt32 spec[2] = { vector, kIOInterruptTypePCIMessaged };
+	OSArray * specifiers = OSDynamicCast(OSArray,
+	    device->getProperty(gIOInterruptSpecifiersKey));
+	OSData * data;
+
+	if (specifiers == NULL || source >= specifiers->getCount()) {
+		return false;
+	}
+	data = OSData::withBytes(spec, sizeof(spec));
+	specifiers = OSArray::withArray(specifiers);
+	if (data == NULL || specifiers == NULL) {
+		OSSafeReleaseNULL(data);
+		OSSafeReleaseNULL(specifiers);
+		return false;
+	}
+	specifiers->replaceObject(source, data);
+	device->setProperty(gIOInterruptSpecifiersKey, specifiers);
+	if (device->_interruptSources != NULL
+	    && (int)source < device->_numInterruptSources) {
+		device->_interruptSources[source].vectorData = data;
+	}
+	specifiers->release();
+	data->release();
+	return true;
+}
+
+/*
+ * Gives the entry a vector of the controller and writes its message: into
+ * the MSI capability, or into the entry of the MSI-X table, which stays
+ * masked until its source is enabled. *assigned says whether this call gave
+ * it (false when the entry had one already).
+ */
+IOReturn
+IOPCIDevice::messagedVectorAssign(UInt32 entry, bool * assigned)
+{
+	IOPCIMessagedInterruptController * ic = reserved->msiController;
+	UInt32 message[3];
+	SInt32 vector;
+	IOReturn ret;
+
+	*assigned = false;
+	if (ic == NULL || entry >= reserved->msiEntries) {
+		return kIOReturnBadArgument;
+	}
+	IOLockLock(reserved->msiLock);
+	if (reserved->msiVectors[entry] != kIOPCIMessagedNoVector) {
+		IOLockUnlock(reserved->msiLock);
+		return kIOReturnSuccess;
+	}
+	vector = ic->allocateVectors(1, false);
+	if (vector < 0) {
+		IOLockUnlock(reserved->msiLock);
+		return kIOReturnNoResources;
+	}
+	ret = parent->messagedInterruptAddress(ic->processorVector((UInt32)vector), message);
+	if (ret != kIOReturnSuccess) {
+		ic->deallocateVectors((UInt32)vector, 1);
+		IOLockUnlock(reserved->msiLock);
+		return ret;
+	}
+	if (reserved->msiMode == kMSIModeMSI) {
+		UInt16 cap = reserved->msiCap;
+
+		extendedConfigWrite32(cap + kMSIAddressLow, message[0]);
+		if (reserved->msiControl & kMSIControl64Bit) {
+			extendedConfigWrite32(cap + kMSIAddressHigh, message[1]);
+			extendedConfigWrite16(cap + 0x0C, (UInt16)message[2]);
+		} else {
+			extendedConfigWrite16(cap + 0x08, (UInt16)message[2]);
+		}
+		bcopy(message, reserved->msiMessage, sizeof(message));
+	} else {
+		IOByteCount at = reserved->msixTableOffset + entry * kMSIXEntrySize;
+
+		*msixWord(reserved->msixTable, at + kMSIXEntryControl) = kMSIXEntryMasked;
+		*msixWord(reserved->msixTable, at + kMSIXEntryAddressLow) = message[0];
+		*msixWord(reserved->msixTable, at + kMSIXEntryAddressHigh) = message[1];
+		*msixWord(reserved->msixTable, at + kMSIXEntryData) = message[2];
+		(void)*msixWord(reserved->msixTable, at + kMSIXEntryControl);
+	}
+	ic->setVectorEntry((UInt32)vector, entry);
+	if (!setEntrySpecifier(this, reserved->msiFirstSource + entry, (UInt32)vector)) {
+		ic->deallocateVectors((UInt32)vector, 1);
+		IOLockUnlock(reserved->msiLock);
+		return kIOReturnNoMemory;
+	}
+	reserved->msiVectors[entry] = (UInt32)vector;
+	*assigned = true;
+	IOLockUnlock(reserved->msiLock);
+	return kIOReturnSuccess;
+}
+
+/* Takes the entry's vector back: the entry is masked and has no message. */
+void
+IOPCIDevice::messagedVectorRelease(UInt32 entry)
+{
+	IOPCIMessagedInterruptController * ic = reserved->msiController;
+	UInt32 vector;
+
+	if (ic == NULL || entry >= reserved->msiEntries) {
+		return;
+	}
+	IOLockLock(reserved->msiLock);
+	vector = reserved->msiVectors[entry];
+	if (vector == kIOPCIMessagedNoVector) {
+		IOLockUnlock(reserved->msiLock);
+		return;
+	}
+	/* Without memory for the new specifier the entry keeps its vector. */
+	if (!setEntrySpecifier(this, reserved->msiFirstSource + entry, kIOPCIMessagedNoVector)) {
+		IOLockUnlock(reserved->msiLock);
+		return;
+	}
+	if (reserved->msiMode == kMSIModeMSIX) {
+		IOByteCount at = reserved->msixTableOffset + entry * kMSIXEntrySize;
+
+		*msixWord(reserved->msixTable, at + kMSIXEntryControl) = kMSIXEntryMasked;
+		(void)*msixWord(reserved->msixTable, at + kMSIXEntryControl);
+		*msixWord(reserved->msixTable, at + kMSIXEntryAddressLow) = 0;
+		*msixWord(reserved->msixTable, at + kMSIXEntryAddressHigh) = 0;
+		*msixWord(reserved->msixTable, at + kMSIXEntryData) = 0;
+	}
+	reserved->msiVectors[entry] = kIOPCIMessagedNoVector;
+	ic->deallocateVectors(vector, 1);
+	IOLockUnlock(reserved->msiLock);
 }
 
 void
