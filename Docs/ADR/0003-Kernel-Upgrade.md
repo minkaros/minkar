@@ -478,7 +478,12 @@ list of platform binaries (`4798d875ce`), emptied as launchd, launchctl, kextsta
 and cupsd were fixed (`a17e1d6271`, `7b99c2981e`) and then removed (`b2f203d2f7`): every
 task gets Mach hardening. `vfork(2)` went too (`7f03d30fc9`): launchd and launchctl no
 longer call `vfork()`, Libc's `vfork()` is `fork()`, and trap 66 is `nosys` as upstream.
-Platform restrictions stay off. Under KVM
+Platform restrictions came back last (`4bc556614c`), once the guards they make fatal were
+fixed where they were raised: libxpc and libsystem_asl forgot the parent's ports in a forked
+child (`256e3e15ff`, `fade237115`), and so does LaunchServices' session (`84a1419bc7`);
+pboard and iosurfaced no longer free a request's out-of-line bytes that MIG frees
+(`1d3db6cbd3`, `a8b57ce9e4`). Every platform binary gets restrictions level 3, so its Mach
+port and virtual-memory guards are fatal, and no `SHORTCUT(KX1 2.6)` is left. Under KVM
 the TSC is measured against the PIT under any hypervisor, and machine lockdown waits until
 every processor has started (`7048bfee3a`). kextstart's boot message does on Minkar what
 kernelmanagerd does in Darwin 25, and `kern.console_quiet` came from `devel`
@@ -488,8 +493,8 @@ adds `com.apple.kpi.kcov` and `IOSystemStateNotification`. The desktop comes up.
 
 **2.7 Gate M2.** The image built whole from `darwin25` at `8dce76435d` passes `boottest
 GATE=M2` (17 of 17 markers) under TCG with 2 processors and under KVM with 4. Open, not
-blocking: sshd's children still raise Mach port guards (reported, no longer fatal), and
-E1000 gets no interrupts under TCG and polls (not under KVM).
+blocking: E1000 gets no interrupts under TCG and polls (not under KVM). The Mach port guards
+that sshd's children raised are gone since stage 3, step 9 (`256e3e15ff`).
 
 ## Consequences
 

@@ -176,8 +176,9 @@ KX3, `devel` stays on Darwin 19.6.0 and new framework and desktop code builds on
   ([ADR 0003, sections 11 and 12](ADR/0003-Kernel-Upgrade.md)). Of the three shortcuts
   marked `SHORTCUT(KX1 2.6)`, the legacy `mach_msg` trap is gone (`0a8b9f69d6`: the
   userland's libsyscall is Darwin 25's), and since stage 3, step 9, every task gets Mach
-  hardening (`b2f203d2f7`: no exclusion list) and `vfork(2)` is gone (`7f03d30fc9`);
-  platform restrictions stay off until the userland's IPC moves to Darwin 25 too.
+  hardening (`b2f203d2f7`: no exclusion list), `vfork(2)` is gone (`7f03d30fc9`) and every
+  platform binary gets platform restrictions (`4bc556614c`): none of the three is left, and sshd
+  raises no Mach port guards.
 - [ ] KX2 — Every gate in QEMU, on PC 1 and on PC 2.
 - [ ] KX3 — `devel` moves to Darwin 25; Darwin 19 becomes the 19.6.x maintenance branch.
 
