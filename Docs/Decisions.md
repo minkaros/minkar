@@ -2,13 +2,16 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-09.
+wants to know why something is the way it is. Last reviewed: 2026-12-10.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-09 | `devel` takes no more fixes until KX3: every fix goes to `darwin25`, after checking with `git cherry` that nothing of `devel` is missing there (`bde0f6ec36` merged the last three); `devel` moves to Darwin 25 at KX3 | [ROADMAP.md](ROADMAP.md#lane-kx--new-kernel-darwin-25) |
+| 2026-12-09 | The code-signing group (seven xnu files under the APSL 1.1: code signing, the trust cache, `pmap_cs.h`) is rewritten now, ahead of stage 3's block 4, where it was placed on 2026-12-03 | [Licensing.md](Licensing.md#where-it-stands) |
+| 2026-12-09 | The clean room does not wait for the maintainer between groups: when a group ends, its work is collected, audited, built and tested, taken into `darwin25` if it passes, and the next group starts; the maintainer is asked only when a test fails without a clear fix or there is a clean-room incident | [Licensing.md](Licensing.md#how-the-clean-room-works) |
 | 2026-12-09 | kdebug's triage codes and messages are Minkar's own: nothing outside the kernel reads them (no designated app, nothing outside xnu in the tree; `kdebug_triage.h` is installed only as a private header); the rest of kdebug's interface values are measured as numbers only on Minkar's reference build; kdebug's internal names without a source are renamed by a session that has not seen the original, and `KDS_MAX_CPUS` is an internal limit of Minkar's own, not below the test machines' processors (PC 2 has 24 threads), or the measured value if it can be measured from outside | [Licensing.md](Licensing.md) |
 | 2026-12-09 | A file without a license header takes its repository's license to be distributed (2026-12-03), but is not a source of values for a rewrite: only its own header counts. Unused files of that kind (dyld's Xcode build scripts, for example) are noted to be removed later | [Licensing.md](Licensing.md) |
 | 2026-12-09 | The libsystem_info values whose only origin is the 2026-12-01 incident (`membership.h`, `membershipPriv.h`, `ntsid.h`) are taken again from allowed inputs in a clean-room group, after PS/2, APIC and ACPI: third-party open source (only the project's own files, pinned by commit, license checked file by file), the public documentation of the SID format, or a measurement on Minkar's reference build made with the originals (never the vendor's system), by a program that passes numeric values and does not include the original header. Libinfo-600 is not a source (its four headers are still under the APSL 1.1). A value that matches again keeps its code and gets its source recorded; one with no input stays marked and goes back to the maintainer. The layout of `prdb_property` and `prdb_ent` (`printerdb.h`) is Minkar's own: `prdb_get` and `prdb_getbyname` return NULL, so no binary receives them; if `prdb_*` ever returns data again, the layout becomes interface and needs a source | [Licensing.md](Licensing.md) |
