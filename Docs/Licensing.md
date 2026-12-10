@@ -163,3 +163,39 @@ What apps use does come back, as noisy stubs: the window server connection's six
 selectors and the cursor's shared memory, with the tree's IOKit library as their source.
 The audit's tables and its measurements of the originals' binaries are kept outside the
 repository and do not reach whoever writes the code.
+
+## Interface values without a source
+
+A clean-room rewrite writes an interface value (a number, a key, a field order, a boot-arg, a
+sysctl) only from an allowed input: a licensed file of the tree that uses it, a public
+specification or documentation, or a measurement of Minkar's reference build from outside.
+When none gives it, the code says `MINKAR-INTERFACE-UNSOURCED` next to it and no provisional
+value is written. This is the inventory; `git grep MINKAR-INTERFACE-UNSOURCED` must find
+nothing that is not listed here.
+
+| Where | What has no source | What Minkar does |
+|---|---|---|
+| `IOFramebuffer.cpp` | `IOFramebufferOpenGLIndex` of a framebuffer that is not the first on its device | The next value of the counter, as for any other framebuffer |
+| `IOGraphicsTypes.h`, `IODisplayLib.c` | The info-dictionary keys `kDisplayBundleKey`, the chromaticity and gamma keys (`kDisplayRedPointX` … `kDisplayWhiteGamma`), `kDisplayViewAngleAffectsGamma`, `kDisplayFixedPixelFormat`, `kDisplaySubPixelLayout` | Not defined; `IODisplayCreateInfoDictionary` leaves them out |
+| `IOGraphicsTypes.h`, `IODisplayLib.c` | `kAppleDisplayTypeKey`, `kIODisplayOverrideMatchingKey` | Not defined; the first display override applies |
+| `IOGraphicsTypes.h`, `IOGraphicsLib.c` | `kIOFBI2CInterfaceIDsKey` | Not defined; `IOFBGetI2CInterfaceCount` finds no bus |
+| `IOI2CInterface.h`, `IOI2CInterface.cpp`, `IOGraphicsLib.c` | `kIOI2CInterfaceIDKey` | Not defined; the ID is kept but not published, and `IOI2CCopyInterfaceForID` matches nothing |
+| `IOI2CInterface.h`, `IOGraphicsLib.c` | The prototype of an I2C request's completion routine | Asynchronous requests are not done |
+| `IOI2CInterfacePrivate.h` | The layout of `IOI2CBuffer` | Minkar's own, shared by IOKit.framework and the tree's user client |
+| `IOPCIPrivate.h`, `IOPCIBridge.cpp` | The name of the property that hides a PCI function | `gIOPCIDeviceHiddenKey` is NULL; no function is hidden |
+| `IOPCIPrivate.h`, `IOPCIConfigurator.cpp` | `kACPIPCILinkChangeKey` | Not defined; the configurator does without it |
+| `kdebug.c` | The boot-args for wrapping mode, a type filter at boot and writing the events at panic; the one-letter boot-arg; the console message when boot tracing starts; the kdebug debug sysctl node | Not read; a `trace_` boot-arg kdebug does not read is reported on the console |
+| `kdebug.c` | When and with which arguments `TRACE_TIMESTAMPS`, `TRACE_RETROGRADE_EVENTS` and `TRACE_PAST_EVENTS` are written | Not emitted |
+| `kdebug.c` | The format of the file of events written at panic | No file is written |
+| `code_signing.h` | The field order of `cs_profile_register_t` | The caller's initializer order, `uuid` last |
+| `code_signing_internal.h` | The arguments and results of the code-signing functions exported to kexts that nothing in the tree calls | Noisy stubs that read no argument |
+| `code_signing.h` | The bits of `CS_CONFIG_INTEGRITY_SKIP`, `CS_CONFIG_GET_OUT_OF_MY_WAY` and `CS_CONFIG_CSM_ENABLED` | 0, inside the kernel only (decided 10 Dec 2026) |
+| `kern_codesigning.c` | Which flag each bit of the value `security.codesigning.config` reports is | The measured value, `0x7C000000`, kept whole as `CS_CONFIG_REPORTED` (decided 10 Dec 2026) |
+
+**The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
+a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
+build does. The limit: on a DEVELOPMENT or DEBUG kernel the modes that depend on them
+(skipping the integrity check, `amfi_get_out_of_my_way`) are not turned on either, because
+the bits are 0. If a program ever needs the position of the bits, the allowed sources are
+public documentation or cited third-party open source code; never a measurement on the
+vendor's system. If there is neither, the maintainer decides.
