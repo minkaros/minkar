@@ -19,8 +19,8 @@ image.
 | --- | --- | --- | --- |
 | R0 | The inventory and this document. Nothing moves | Now (2026-11-20) | It does not touch the build |
 | R1 | The toolchain (`Developer/Default.xctoolchain`) to its own repository; the tree uses it as a prebuilt artifact pinned by SHA-256. In the same step, AArch64 joins LLVM's targets | Right after 19.6.0 ships, before KX1 | It has to be built again for arm64 anyway, and the new kernel starts on the cleaned structure |
-| R2 | BSD's third-party sources become pinned downloads plus a directory of patches, through `minkar.extlib.mk` | During 19.6.x, one component per commit | A mechanical, reversible change, with no risk for the first release |
-| R3 | The CI publishes each built layer (toolchain, kernel and kexts, base sysroot), so a change builds only its own layer | During 19.6.x, after R1 | It needs the toolchain to be an artifact already |
+| R2 | BSD's third-party sources become pinned downloads plus a directory of patches, through `minkar.extlib.mk` | During 25.x, one component per commit | A mechanical, reversible change, with no risk for the first release |
+| R3 | The CI publishes each built layer (toolchain, kernel and kexts, base sysroot), so a change builds only its own layer | During 25.x, after R1 | It needs the toolchain to be an artifact already |
 | R4 | Atlas's apps (Terminal, Text Editor, System Monitor, Logs, and A5–A10 as they come) to their own repository, built against the published `Minkar.sdk` | After 19.6.0, once the SDK is published | It needs a published, stable SDK |
 
 **Before 19.6.0 ships, nothing of R1–R4 is done.** Until R1, arm64 in the CI (ARM0) used

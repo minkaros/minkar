@@ -195,12 +195,12 @@ AuthenticationServices, IOBluetooth.
 
 | Servicio | Estado | Notas |
 | --- | --- | --- |
-| Indexado para búsquedas | Plan (19.6.x, K4) | `MDItem` y `mdls`, `mdfind` (busca en el disco), `mdutil`; sin indexador todavía (decidido el 23 nov 2026) |
+| Indexado para búsquedas | Plan (25.x, K4) | `MDItem` y `mdls`, `mdfind` (busca en el disco), `mdutil`; sin indexador todavía (decidido el 23 nov 2026) |
 | Imprimir en impresoras | Partial | Impresoras de red que aceptan PDF (IPP Everywhere) con `cupsd`, PrintCore y el panel Impresoras; las USB en 19.6.0 |
 | Wi-Fi y Bluetooth | Decide | Todavía sin drivers |
 | Cámara y captura de vídeo | Decide | |
 | Autorización (authd, derechos, contraseña de administrador) | Hecho | authd y cliente APSL, el Agente de autorización de Atlas, `AuthorizationExecuteWithPrivileges`, el candado de los paneles (SecurityInterface) |
 | Llavero con cifrado | Plan | El subconjunto actual de Security se sustituye por las fuentes APSL de Security |
-| Copias de seguridad (`tmutil`) | Plan (19.6.x) | Se mueve con las copias de seguridad (decidido el 23 nov 2026) |
+| Copias de seguridad (`tmutil`) | Plan (25.x) | Se mueve con las copias de seguridad (decidido el 23 nov 2026) |
 | Accesibilidad (lector de pantalla, servidor de accesibilidad) | Decide | Existen los ajustes y el contenido propio del framework Accessibility |
 | Asistente de voz, dictado, almacenamiento en la nube, tienda de apps, continuidad entre dispositivos | Out | Servicios del fabricante |

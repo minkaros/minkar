@@ -3,7 +3,7 @@
 Atlas is Minkar's desktop: the session (login, menu bar, Dock, Files, System Preferences)
 and the apps a person needs every day. This document holds its design rules, how each
 part is built, and the milestones still open; for contributors to the desktop. Last
-reviewed: 2026-11-27. Phases 5 and 6 of [ROADMAP.md](ROADMAP.md).
+reviewed: 2026-12-10. Phases 5 and 6 of [ROADMAP.md](ROADMAP.md).
 
 Where the reference platform has a known design (which process does what, preference
 keys, public APIs, standard menus), Atlas follows it. A shortcut is allowed during
@@ -52,10 +52,10 @@ code marks it `// SHORTCUT(<milestone>):`.
 
 | Part | Milestones | Done | Open |
 | --- | --- | --- | --- |
-| Menus (chapter 3) | MB0–MB4 | MB0, MB1, MB2, MB3 | MB4 (19.6.x) |
-| Dock (chapter 4) | D0–D4 | D0, D1, D2, D3 | D4 (partial; 19.6.x) |
-| Files (chapter 4) | K0–K4 | K0, K1, K2, K3 | K4 (19.6.x) |
-| Applications (chapter 5) | A0–A10 | A0, A1, A2, A3, A4 | A5–A10 (19.6.x) |
+| Menus (chapter 3) | MB0–MB4 | MB0, MB1, MB2, MB3 | MB4 (25.x) |
+| Dock (chapter 4) | D0–D4 | D0, D1, D2, D3 | D4 (partial; 25.x) |
+| Files (chapter 4) | K0–K4 | K0, K1, K2, K3 | K4 (25.x) |
+| Applications (chapter 5) | A0–A10 | A0, A1, A2, A3, A4 | A5–A10 (25.x) |
 | Notifications (5.4) | N0–N2 | N0, N1, N2 | — |
 | Window and text services (5.5) | W0–W4 | W0, W1, W2, W3 | W4 (to decide) |
 
@@ -168,7 +168,7 @@ and Force Quit stays available.
 - [x] MB1 — Menu Extras as `.menu` bundles and the full status item API. Local test `menubar-extras`.
 - [x] MB2 — Window menu, Open Recent, Help search, alternates, scrolling, Enter Full Screen, accessibility. Tests `menus-mb2`, `menus`.
 - [x] MB3 — The full system menu: Recent Items, Force Quit, Sleep, Lock Screen. Tests `system-menu`, `loginwindow`, `lock-screen`.
-- [ ] **MB4 — Services and the menu bar's behavior** (19.6.x): the services daemon and
+- [ ] **MB4 — Services and the menu bar's behavior** (25.x): the services daemon and
   menu; hiding in full screen; auto-hide.
 
 Measured the same way in the VM and on the physical machines: the time from a click on a
@@ -264,12 +264,12 @@ keeps room for them.
 - [x] D1 — The Dock's new core, preferences in the reference keys, desktop pictures. `8cfe7115db`, `f6c2d254be`
 - [x] D2 — Reordering, tile menus, autohide, magnification, Open at Login, minimizing into tiles. `5c083e0b97`; test `dock-minimize`
 - [x] D3 — Dock tile service, minimized windows, the app switcher. Local test `dock-d3`.
-- [ ] **D4 — Stacks and Trash** (19.6.x). Done: the Trash tile (files dropped go to the Trash, volumes are ejected; tests `drag-apps`, `desktop-icons`). Left: stacks, other volumes' `.Trashes`.
+- [ ] **D4 — Stacks and Trash** (25.x). Done: the Trash tile (files dropped go to the Trash, volumes are ejected; tests `drag-apps`, `desktop-icons`). Left: stacks, other volumes' `.Trashes`.
 - [x] K0 — Prerequisites: fseventsd and FSEvents, LaunchServices' Open With, AppKit's file views (tests `fsevents`, `appkit-file-views`). `d87116be1c`
 - [x] K1 — Browsing: sidebar, icon, list and column views, opening, Get Info, reveal. `896749b380`, `906f12eae4`
 - [x] K2 — File operations with progress and undo, drag and drop, Trash with Put Back, Open With. Tests `files-ops`, `drag-apps`.
 - [x] K3 — Desktop icons and volumes with eject, disk image double-click. Test `desktop-icons`.
-- [ ] **K4 — Later work** (19.6.x): search on the metadata index (`mdfind`), tags, previews.
+- [ ] **K4 — Later work** (25.x): search on the metadata index (`mdfind`), tags, previews.
 
 Measured the same way in the VM and on the physical machines: idle CPU of the Dock and
 Files (near zero), and the time from a Dock click to the app's first window.
@@ -288,7 +288,7 @@ Files (near zero), and the time from a Dock click to the app's first window.
 The apps a desktop for daily use needs, Minkar's own and in Cocoa. Shared foundations
 first (A0), so every app gets the same About window, preferences, help, localization and
 document handling. A0–A4 are required for Minkar 19.6.0; A5–A10 and the second set follow
-in 19.6.x; a web browser (Firefox) and an IDE are long-term work.
+in 25.x (there is no 19.6.x; decided 8 Dec 2026); a web browser (Firefox) and an IDE are long-term work.
 
 ### 5.1 The apps
 
@@ -307,7 +307,7 @@ in 19.6.x; a web browser (Firefox) and an IDE are long-term work.
 | A9 | Calculator (Calculadora) | Basic, scientific and programmer modes | AppKit |
 | A10 | Archive Manager (Gestor de archivadores) | zip, tar and xz archives from Files | libarchive, `ditto` |
 
-The second set, also 19.6.x: Fonts (CoreText font management), Passwords and Keys
+The second set, also 25.x: Fonts (CoreText font management), Passwords and Keys
 (Security), Color Picker (ColorSync on Little CMS), Script Editor (`osascript`), Help (the
 Help menu), Characters (ICU).
 
@@ -378,4 +378,4 @@ The system adds items to every app's menus. W0–W3 are part of Minkar 19.6.0.
 - **M6 and Minkar 19.6.0** (a desktop for daily use): MB2 and MB3, D2 and D3, K2 and K3,
   the apps A0–A4, notifications N0–N1 and the window services W0–W3; the browser is not
   required.
-- **19.6.x:** MB4, D4, K4, N2, the apps A5–A10 and the second set.
+- **25.x:** MB4, D4, K4, the apps A5–A10 and the second set.
