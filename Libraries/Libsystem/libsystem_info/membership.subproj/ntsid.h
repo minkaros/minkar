@@ -11,8 +11,10 @@
  * order and types). No allowed input gives the user-space type: the
  * kernel's <sys/kauth.h> describes the kernel's ntsid_t, not this one, so
  * it is not a source for nt_sid_t's layout or packing (maintainer's
- * decision, 11 Dec 2026). The members written before are kept, with the
- * natural alignment of their types and no packing; the maintainer decides.
+ * decision, 11 Dec 2026). The members written there are kept, with the
+ * natural alignment of their types and no packing, because apps use this
+ * interface; their only recorded origin is the incident of 1 Dec 2026,
+ * and the layout has no allowed source.
  */
 
 #ifndef _NTSID_H_

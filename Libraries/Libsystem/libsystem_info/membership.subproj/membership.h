@@ -30,10 +30,12 @@
 #define ID_TYPE_USERNAME	4	/* ffi.factor:164 */
 #define ID_TYPE_GROUPNAME	5	/* ffi.factor:165 */
 /*
- * MINKAR-INTERFACE-UNSOURCED: no allowed input gives ID_TYPE_UUID,
- * ID_TYPE_GROUP_NFS or ID_TYPE_USER_NFS, and none can be measured (the
- * reference build's membership calls are not the original's). The values
- * written before are kept; the maintainer decides.
+ * MINKAR-INTERFACE-UNSOURCED: ID_TYPE_UUID, ID_TYPE_GROUP_NFS and
+ * ID_TYPE_USER_NFS. No allowed input gives them, and membership is not
+ * measured, since the reference build's answers are not the original's.
+ * The values written there (6, 7, 8) are kept because apps use this
+ * interface; their only recorded origin is the incident of 1 Dec 2026,
+ * and they have no allowed source.
  */
 #define ID_TYPE_UUID		6
 #define ID_TYPE_GROUP_NFS	7
