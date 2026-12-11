@@ -1760,6 +1760,12 @@ static char standardButtonsKey;
     for(NSInteger kind=NSWindowCloseButton;kind<=NSWindowZoomButton;kind++)
      [buttons addObject:[NSWindow standardWindowButton:kind forStyleMask:_styleMask]];
     objc_setAssociatedObject(self,&standardButtonsKey,buttons,OBJC_ASSOCIATION_RETAIN);
+    /* Their frames are the frame view's from the start: apps measure the
+       three before the window is first drawn (Firefox sizes its tab
+       strip's button box by their union, and would get one button's
+       width until the next time it looked). */
+    if([_backgroundView isKindOfClass:[NSThemeFrame class]])
+     [(NSThemeFrame *)_backgroundView _layoutControls];
     [_backgroundView setNeedsDisplay:YES];
    }
    return [buttons objectAtIndex:value];
