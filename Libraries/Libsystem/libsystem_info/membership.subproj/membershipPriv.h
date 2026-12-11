@@ -4,8 +4,17 @@
  * Part of Minkar.
  *
  * The private side of membership: names, string forms, identifier
- * translation and the membership cache. Written for Minkar from the
- * interface of the system's header and its users.
+ * translation and the membership cache.
+ *
+ * Sources of the values (clean-room group libsystem_info, 11 Dec 2026):
+ * - MBR_UU_STRING_SIZE: the size of a UUID's string form, uuid_string_t,
+ *   37 bytes: Kernel/xnu/bsd/sys/_types.h (__darwin_uuid_string_t, APSL
+ *   2.0) and BSD/include/apple/uuid/uuid.h (BSD).
+ * - MBR_MAX_SID_STRING_SIZE: mbr_sid_to_string(3)'s buffer, "at least 194
+ *   characters" (mbr_uid_to_uuid.3 in this directory, BSD).
+ * - The others have no allowed source and cannot be measured (the
+ *   reference build's membership calls are not the original's): they are
+ *   marked, with the values written before kept; the maintainer decides.
  */
 
 #ifndef _MEMBERSHIPPRIV_H_
@@ -15,16 +24,22 @@
 #include <ntsid.h>
 #include <os/availability.h>
 
-#define MBR_UU_STRING_SIZE	37
-#define MBR_MAX_SID_STRING_SIZE	200
+#define MBR_UU_STRING_SIZE	37	/* sizeof(uuid_string_t) */
+#define MBR_MAX_SID_STRING_SIZE	194	/* mbr_uid_to_uuid.3 */
 
+/* MINKAR-INTERFACE-UNSOURCED: SID_TYPE_USER, SID_TYPE_GROUP. */
 #define SID_TYPE_USER		0
 #define SID_TYPE_GROUP		1
 
+/* MINKAR-INTERFACE-UNSOURCED: MBR_REC_TYPE_USER, MBR_REC_TYPE_GROUP. */
 #define MBR_REC_TYPE_USER	1
 #define MBR_REC_TYPE_GROUP	2
 
-/* Further kinds of identifier, beside membership.h's. */
+/*
+ * Further kinds of identifier, beside membership.h's.
+ * MINKAR-INTERFACE-UNSOURCED: ID_TYPE_UID_OR_GID, ID_TYPE_NAME,
+ * ID_TYPE_WINDOWS_FQN.
+ */
 #define ID_TYPE_UID_OR_GID	30
 #define ID_TYPE_NAME		31
 #define ID_TYPE_WINDOWS_FQN	32
