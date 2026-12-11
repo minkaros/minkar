@@ -52,8 +52,11 @@
 #define FACILITY_UTMPX	"com.apple.system.utmpx"
 #define FACILITY_LASTLOG	"com.apple.system.lastlog"
 
-/* Measured: the duration every query of the history gives asl_match(). */
-#define ASL_QUERY_TIMEOUT	4000000
+/*
+ * Measured: the time limit every query of the login history gives
+ * asl_match(), in microseconds (asl.h), so 4 seconds.
+ */
+#define HISTORY_SEARCH_LIMIT_USEC	4000000
 
 const char __utx_magic__[UTMPX_MAGIC] = __UTX_MAGIC__;
 
@@ -469,7 +472,7 @@ history(const char *const *facilities, const char *user, int forward,
 		asl_release(q);
 	}
 	res = asl_match(NULL, list, &last, forward ? 0 : SIZE_MAX, count,
-	    ASL_QUERY_TIMEOUT, forward ? ASL_MATCH_DIRECTION_FORWARD :
+	    HISTORY_SEARCH_LIMIT_USEC, forward ? ASL_MATCH_DIRECTION_FORWARD :
 	    ASL_MATCH_DIRECTION_REVERSE);
 	asl_release(list);
 	return (res);
