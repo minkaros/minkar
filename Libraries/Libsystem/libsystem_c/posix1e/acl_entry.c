@@ -102,18 +102,18 @@ acl_delete_entry(acl_t acl, acl_entry_t entry)
 
 	_ACL_VALIDATE_ACL(acl);
 	_ACL_VALIDATE_ENTRY(entry);
-	_ACL_VALIDATE_ENTRY_CONTAINED(acl, entry);
-
 	/*
-	 * Minkar: the index stays a ptrdiff_t; an entry past the ACL's last
-	 * (see _ACL_VALIDATE_ENTRY_CONTAINED) then moves nothing and only the
-	 * last slot goes.
+	 * Minkar: an empty ACL gives EINVAL, a deliberate difference from the
+	 * reference build (ratified by the maintainer, 11 Dec 2026).
 	 */
-	index = entry - &acl->a_ace[0];
 	if (acl->a_entries <= 0) {
 		errno = EINVAL;
 		return (-1);
 	}
+	/* Minkar: an entry that is not the ACL's own gives EINVAL (aclvar.h). */
+	_ACL_VALIDATE_ENTRY_CONTAINED(acl, entry);
+
+	index = entry - &acl->a_ace[0];
 	/* copy following entries down & invalidate last slot */
 	acl->a_entries--;
 	for (i = index; i < acl->a_entries; i++)
