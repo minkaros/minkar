@@ -16,6 +16,14 @@
 
 class ApplePS2Controller;
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the order of the virtual methods matters
+ * only to a driver built for the reference platform against the original
+ * header; no allowed input gives it, so it stays as written and the
+ * maintainer decides (see ApplePS2Device.h). Reserved slots, _expansionData
+ * and install/uninstallPowerControlAction are left out: nothing in the
+ * tree asks for them.
+ */
 class ApplePS2MouseDevice : public IOService
 {
 	OSDeclareDefaultStructors(ApplePS2MouseDevice);

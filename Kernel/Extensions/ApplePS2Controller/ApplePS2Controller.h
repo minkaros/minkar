@@ -26,7 +26,11 @@
 class ApplePS2KeyboardDevice;
 class ApplePS2MouseDevice;
 
-/* The two ports, as the nubs name themselves to the controller. */
+/*
+ * The two ports, as the nubs name themselves to the controller. Minkar's
+ * own (Docs/Licensing.md): only this kext's controller and its two nubs
+ * pass them to each other, so no binary outside the tree sees them.
+ */
 enum {
 	kPS2KeyboardID = 0,
 	kPS2MouseID = 1,
@@ -35,6 +39,15 @@ enum {
 
 #define kPS2StrayBytes	32
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the order of the virtual methods (and the
+ * layout) of ApplePS2Controller matter only to a driver built for the
+ * reference platform against the original header; no allowed input gives
+ * them, so they stay as written and the maintainer decides (see
+ * ApplePS2Device.h). Its power management (setPowerState, power states,
+ * getWorkLoop) is left out: nothing in the tree asks for it, and the
+ * platform does not sleep.
+ */
 class ApplePS2Controller : public IOService
 {
 	OSDeclareDefaultStructors(ApplePS2Controller);
