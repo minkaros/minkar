@@ -327,18 +327,21 @@ IOACPIPlatformDevice::releaseGlobalLock(UInt32 lockToken)
 	}
 }
 
-/* The expert gives back the event's source number on this device, or a
- * negative value. */
+/*
+ * What the expert gives back, unchanged: the event's interrupt source on
+ * this device, or a negative value (ACPIPlatformExpert.cpp, APSL 2.0:
+ * installDeviceInterruptForFixedEvent and installDeviceInterruptForGPE
+ * return an SInt32). Without an expert, -1.
+ */
 IOReturn
 IOACPIPlatformDevice::installInterruptForFixedEvent(UInt32 fixedEvent)
 {
 	ACPIPlatformExpert *pe = expertOf(this);
 
 	if (pe == NULL) {
-		return kIOReturnNotReady;
+		return -1;
 	}
-	return pe->installDeviceInterruptForFixedEvent(this, fixedEvent) < 0 ?
-	       kIOReturnError : kIOReturnSuccess;
+	return (IOReturn)pe->installDeviceInterruptForFixedEvent(this, fixedEvent);
 }
 
 IOReturn
@@ -348,10 +351,10 @@ IOACPIPlatformDevice::installInterruptForGPE(UInt32 gpeNumber, void *gpeBlockDev
 	ACPIPlatformExpert *pe = expertOf(this);
 
 	if (pe == NULL) {
-		return kIOReturnNotReady;
+		return -1;
 	}
-	return pe->installDeviceInterruptForGPE(this, gpeNumber, gpeBlockDevice,
-	           options) < 0 ? kIOReturnError : kIOReturnSuccess;
+	return (IOReturn)pe->installDeviceInterruptForGPE(this, gpeNumber,
+	           gpeBlockDevice, options);
 }
 
 #pragma mark Power

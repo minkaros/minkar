@@ -20,6 +20,18 @@
 #include <IOKit/IOPlatformExpert.h>
 #include <IOKit/acpi/IOACPITypes.h>
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the order of the virtual methods, the
+ * instance members, initACPIPowerManagement's return type and access, the
+ * type of the I/O methods' map parameter and the methods' default
+ * arguments matter only to a kext built for the reference platform
+ * against the original header (the tree's only client, IOPCIFamily, uses
+ * none of them). No allowed input gives them and the reference build has
+ * no instance of the class to measure, so they stay as written and the
+ * maintainer decides. Left out, because nothing in the tree asks for
+ * them: the class's kTypeDevice, kTypeProcessor and kTypePowerResource,
+ * and its own power management (power states, joinPMtree).
+ */
 class IOACPIPlatformDevice : public IOPlatformDevice
 {
 	OSDeclareDefaultStructors(IOACPIPlatformDevice);
@@ -96,7 +108,13 @@ public:
 	    const mach_timespec_t *timeout = NULL);
 	virtual void releaseGlobalLock(UInt32 lockToken);
 
-	/* ACPI events as this device's interrupts. */
+	/*
+	 * ACPI events as this device's interrupts. Each returns what the
+	 * platform expert's installDeviceInterruptForFixedEvent and
+	 * installDeviceInterruptForGPE return (ACPIPlatformExpert.cpp, APSL
+	 * 2.0, an SInt32): the event's interrupt source on this device, or a
+	 * negative number if it has none.
+	 */
 	virtual IOReturn installInterruptForFixedEvent(UInt32 fixedEvent);
 	virtual IOReturn installInterruptForGPE(UInt32 gpeNumber,
 	    void *gpeBlockDevice, IOOptionBits options);
