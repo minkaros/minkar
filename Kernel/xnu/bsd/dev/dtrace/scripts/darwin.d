@@ -133,8 +133,11 @@ inline int P_LP64 = 0x00000004;		/* a 64-bit process */
 
 /*
  * struct uthread's uu_flag: a thread lending its address space to a vfork
- * child. This kernel runs vfork(2) as fork(2) (bsd/kern/kern_fork.c), so
- * no thread has it.
+ * child. This kernel has no vfork(2): config/MASTER* do not set
+ * CONFIG_VFORK, so trap 66 is nosys (bsd/kern/syscalls.master),
+ * bsd/kern/kern_fork.c has no vfork path, libsystem_kernel makes no
+ * __vfork stub (its Makefile), and libsystem_c's vfork() forks as fork()
+ * does (sys/fork.c, _do_fork). So no thread has it.
  * MINKAR-INTERFACE-UNSOURCED: the value; this branch's bsd/sys/user.h no
  * longer defines UT_VFORK, and Darwin 19's (devel) is not in this tree.
  */
