@@ -11,7 +11,9 @@
  * MINKAR-INTERFACE-UNSOURCED: the four values. No allowed input gives
  * them, and they cannot be measured: the clean-room reference build
  * exports no checkpw() (clean-room group libsystem_info, 11 Dec 2026).
- * The values written before are kept; the maintainer decides.
+ * The values written there (0, -1, -2, -3) are kept because apps use this
+ * interface; their only recorded origin is the incident of 1 Dec 2026,
+ * and they have no allowed source.
  */
 
 #ifndef _SECURITY_CHECKPW_H_
