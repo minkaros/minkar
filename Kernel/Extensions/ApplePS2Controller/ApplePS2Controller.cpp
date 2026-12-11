@@ -24,7 +24,12 @@
 
 OSDefineMetaClassAndStructors(ApplePS2Controller, IOService);
 
-/* The interrupt each port raises: the nub's interrupt n is IRQ n. */
+/*
+ * The interrupt each port raises: the nub's interrupt n is IRQ n.
+ * Measured on Minkar's reference build made with the originals (QEMU 8.2's
+ * ioapic trace events): its controller unmasks the I/O APIC's pins 1 and
+ * 12 (vectors 0x41 and 0x4C), and nothing else, as it starts.
+ */
 static const int kPortIRQ[kPS2PortCount] = { 1, 12 };
 
 /* How long to wait for the 8042 or a device, in 10 µs polls (250 ms). */
@@ -346,12 +351,13 @@ ApplePS2Controller::uninstallInterruptAction(int port)
  * Both ports quiet and their interrupts off while the command byte is
  * set: keyboard interrupt on, translation to set 1 (which the keyboard
  * driver reads), both clocks running. The mouse driver turns the mouse's
- * interrupt on itself.
+ * interrupt on itself. The command byte's other bits stay as the 8042
+ * reports them; if it does not answer, only translation is set.
  */
 void
 ApplePS2Controller::setUpController(void)
 {
-	UInt8 commandByte = kCB_SystemFlag | kCB_TranslateMode;
+	UInt8 commandByte = kCB_TranslateMode;
 
 	IOLockLock(_portLock);
 	writeCommandPort(kCP_DisableKeyboardClock);
