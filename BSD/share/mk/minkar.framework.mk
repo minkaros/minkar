@@ -184,7 +184,9 @@ FMWK_BUNDLE_ID ?= org.minkar.${FRAMEWORK}
 ${FRAMEWORK}: _info_plist
 .ORDER: _resource_files _info_plist
 
-_info_plist: .PHONY ${FRAMEWORK_DIR}
+# The bundle directory may exist without Resources (a build stopped
+# halfway, or headers copied first): depend on Resources itself.
+_info_plist: .PHONY ${FRAMEWORK_DIR} ${RESOURCES_DIR}
 .if !empty(INFO_PLIST) && exists(${.CURDIR}/${INFO_PLIST})
 	sed -e 's/[$$][({]EXECUTABLE_NAME[)}]/${FRAMEWORK}/g' \
 	    -e 's/[$$][({]PRODUCT_NAME[^)}]*[)}]/${FRAMEWORK}/g' \
@@ -273,6 +275,24 @@ ${FRAMEWORK_DIR}:
 		ln -sf Versions/${FMWK_VERSION}/${FRAMEWORK} ${FRAMEWORK})
 .endif
 	(cd "${FRAMEWORK_DIR}/Versions"; ln -sf ${FMWK_VERSION} Current)
+
+# The bundle directory may already exist (its headers copied, or a build
+# stopped halfway), and then ${FRAMEWORK_DIR}'s recipe does not run: make
+# the bundle's top-level links here too, every time (they are cheap, and
+# nothing depends on them as files).
+${FRAMEWORK}: _fmwk_links
+.ORDER: _fmwk_links fmwk-install-hook
+_fmwk_links: .PHONY ${FRAMEWORK_DIR}
+	mkdir -p "${FRAMEWORK_DIR}/Versions/${FMWK_VERSION}/Resources"
+	(cd "${FRAMEWORK_DIR}"; \
+		ln -sfn Versions/${FMWK_VERSION}/Headers Headers; \
+		ln -sfn Versions/${FMWK_VERSION}/PrivateHeaders PrivateHeaders; \
+		ln -sfn Versions/${FMWK_VERSION}/Resources Resources)
+.if defined(SRCS) && !empty(SRCS)
+	(cd ${FRAMEWORK_DIR}; \
+		ln -sfn Versions/${FMWK_VERSION}/${FRAMEWORK} ${FRAMEWORK})
+.endif
+	(cd "${FRAMEWORK_DIR}/Versions"; ln -sfn ${FMWK_VERSION} Current)
 
 .include <bsd.subdir.mk>
 .include <bsd.lib.mk>
