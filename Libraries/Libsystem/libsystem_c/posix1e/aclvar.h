@@ -26,6 +26,7 @@
 #include <sys/fcntl.h>
 #include <errno.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /*
  * The magic number is the first member of both structures:
@@ -102,15 +103,22 @@ struct _acl_flagset {
 		}							\
 	} while (0)
 /*
- * Only the lower bound is checked, as measured: acl_delete_entry() with an
- * entry that lies below the ACL's first is refused (EINVAL), and one that
- * lies past its entries (another ACL's, higher in memory) is taken and
- * removes the ACL's last entry. acl_delete_entry() keeps the index as a
- * ptrdiff_t, so such an entry never writes outside the ACL.
+ * The entry must be one of the ACL's own: at or above its first entry,
+ * below the end of its entries and on an entry's boundary; an entry that
+ * lies below the ACL or above it (another ACL's, higher in memory) gives
+ * EINVAL, and so does every entry when the ACL is empty. This is a
+ * deliberate difference from the reference build, which checks only the
+ * lower bound, takes an entry that lies above the ACL and removes the
+ * ACL's last entry (maintainer's decision, 11 Dec 2026). The addresses
+ * are compared as integers, since the entry need not point into the ACL.
  */
 #define _ACL_VALIDATE_ENTRY_CONTAINED(a, e)				\
 	do {								\
-		if ((e) < &(a)->a_ace[0]) {				\
+		uintptr_t _first = (uintptr_t)&(a)->a_ace[0];		\
+		uintptr_t _end = (uintptr_t)&(a)->a_ace[(a)->a_entries]; \
+		uintptr_t _at = (uintptr_t)(e);				\
+		if (_at < _first || _at >= _end ||			\
+		    (_at - _first) % sizeof(struct _acl_entry) != 0) {	\
 			errno = EINVAL;					\
 			return (-1);					\
 		}							\
