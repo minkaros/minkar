@@ -108,8 +108,7 @@ enum {
 /*
  * Device types (setDeviceType).
  * MINKAR-INTERFACE-UNSOURCED: no allowed input gives the values of the
- * device types, and the reference build has no IOACPIPlatformDevice to
- * measure. kIOACPIDeviceTypeDevice is kept because a new device takes it;
+ * device types. kIOACPIDeviceTypeDevice is kept because a new device takes it;
  * kIOACPIDeviceTypeProcessor, kIOACPIDeviceTypeThermalZone and
  * kIOACPIDeviceTypePowerResource, which nothing in the tree uses, are not
  * defined (a provisional value is never written). The maintainer decides.

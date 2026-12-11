@@ -15,18 +15,14 @@
 #define _PICSHARED_H
 
 /* Processor vectors below this are the processor's own exceptions.
- * Measured on Minkar's reference build made with the originals: its I/O
- * APIC controller reports "Base Vector Number" 64 and programs pin n with
- * vector 0x40 + n (QEMU 8.2's ioapic trace events). */
+ * IOACPIFamily's util.cpp (MIT) gives each io-apic nub a
+ * "Base Vector Number" of its first GSI + 0x40. */
 #define kPICBaseVector          0x40
 
 /*
  * An interrupt specifier on the I/O APIC is two 32-bit words: the global
  * system interrupt (GSI), then these flags. The platform expert writes
- * them so (ACPIPlatformExpert.cpp, setNubDeviceInterrupt, APSL 2.0); on the
- * reference build a PCI device's specifier is {16, 1} and the SCI's
- * {9, 1}, and its controller programs pin 16 with vector 0x50 and pin 9
- * level triggered (QEMU 8.2's ioapic trace events).
+ * them so (ACPIPlatformExpert.cpp, setNubDeviceInterrupt, APSL 2.0).
  *
  * MINKAR-INTERFACE-UNSOURCED: whether the first word is the GSI or the
  * pin of the controller it names (the same on an I/O APIC whose first GSI
