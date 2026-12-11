@@ -1,4 +1,5 @@
 /* Copyright (c) 2006-2007 Christopher J. W. Lloyd <cjwl@objc.net>
+   Modifications Copyright (c) 2026 The Minkar contributors
 
  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -2829,6 +2830,14 @@ static BOOL textSetting(NSString *key) {
     }
     [layoutManager drawBackgroundForGlyphRange:gRange atPoint:origin];
     [layoutManager drawGlyphsForGlyphRange:gRange atPoint:origin];
+    /* With no text, the placeholder where the text would start. */
+    NSAttributedString *placeholder=[self placeholderAttributedString];
+    if(placeholder!=nil && [[self textStorage] length]==0){
+        CGFloat padding=[[self textContainer] lineFragmentPadding];
+        NSRect  bounds=[self bounds];
+        [placeholder drawInRect:NSMakeRect(origin.x+padding,origin.y,
+            NSWidth(bounds)-origin.x-2*padding,NSHeight(bounds)-origin.y)];
+    }
     if([self shouldDrawInsertionPoint]){
         [self updateInsertionPointStateAndRestartTimer:NO];
         [self drawInsertionPointInRect:_insertionPointRect color:_insertionPointColor turnedOn:_insertionPointOn];
@@ -3616,6 +3625,15 @@ static char markedRangeKey;
 }
 
 
+
+static char placeholderKey;
+-(NSAttributedString *)placeholderAttributedString {
+   return objc_getAssociatedObject(self,&placeholderKey);
+}
+-(void)setPlaceholderAttributedString:(NSAttributedString *)value {
+   objc_setAssociatedObject(self,&placeholderKey,value,OBJC_ASSOCIATION_COPY);
+   [self setNeedsDisplay:YES];
+}
 
 static char linkDetectionKey;
 -(BOOL)isAutomaticLinkDetectionEnabled {

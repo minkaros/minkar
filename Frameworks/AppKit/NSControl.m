@@ -604,6 +604,15 @@ static NSMutableDictionary *cellClassDictionary = nil;
    [self setNeedsDisplay:YES];
 }
 
+-(NSWritingDirection)baseWritingDirection {
+   return [[self cell] baseWritingDirection];
+}
+
+-(void)setBaseWritingDirection:(NSWritingDirection)value {
+   [[self cell] setBaseWritingDirection:value];
+   [self setNeedsDisplay:YES];
+}
+
 -(BOOL)usesSingleLineMode {
    return [[self cell] usesSingleLineMode];
 }

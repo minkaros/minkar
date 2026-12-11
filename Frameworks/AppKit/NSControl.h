@@ -110,6 +110,7 @@ APPKIT_EXPORT NSString *const NSControlTextDidEndEditingNotification;
 - (NSSize)sizeThatFits:(NSSize)size;
 
 @property NSLineBreakMode lineBreakMode;
+@property NSWritingDirection baseWritingDirection;
 @property BOOL usesSingleLineMode;
 @property NSControlSize controlSize;
 @property (getter=isHighlighted) BOOL highlighted;

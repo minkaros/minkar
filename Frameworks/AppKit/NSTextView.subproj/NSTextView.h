@@ -219,6 +219,8 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 
 /* Kept: the substitutions themselves are not made yet. */
+/* Drawn while the view has no text. */
+@property (copy) NSAttributedString *placeholderAttributedString;
 @property (getter=isAutomaticLinkDetectionEnabled) BOOL automaticLinkDetectionEnabled;
 @property (getter=isAutomaticQuoteSubstitutionEnabled) BOOL automaticQuoteSubstitutionEnabled;
 @property (getter=isAutomaticDashSubstitutionEnabled) BOOL automaticDashSubstitutionEnabled;
