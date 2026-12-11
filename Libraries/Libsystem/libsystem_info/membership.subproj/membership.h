@@ -4,8 +4,17 @@
  * Part of Minkar.
  *
  * Users' and groups' UUIDs and SIDs, and group membership: see
- * mbr_uid_to_uuid(3) and mbr_check_membership(3). Written for Minkar from
- * the interface of the system's published header.
+ * mbr_uid_to_uuid(3) and mbr_check_membership(3).
+ *
+ * The ID_TYPE_* values are interface: a published binary passes them as
+ * numbers. Their sources (clean-room group libsystem_info, 11 Dec 2026):
+ * Factor's io.files.acls.macos.ffi (BSD-2-Clause; factor/factor at
+ * b06f8940900afa53f5673bca46525e765898bad7,
+ * extra/io/files/acls/macos/ffi/ffi.factor, lines 161-168), with
+ * ID_TYPE_UID and ID_TYPE_GID also in posixutils-rs (MIT; rustcoreutils/
+ * posixutils-rs at ed241d2f4e63646a12e1903a644775780a135503,
+ * plib/src/acl/darwin.rs, lines 74-75). Those with no allowed source are
+ * marked.
  */
 
 #ifndef _MEMBERSHIP_H_
@@ -15,17 +24,23 @@
 #include <ntsid.h>
 
 /* The kinds of identifier mbr_identifier_to_uuid() takes. */
-#define ID_TYPE_UID		0
-#define ID_TYPE_GID		1
-#define ID_TYPE_SID		3
-#define ID_TYPE_USERNAME	4
-#define ID_TYPE_GROUPNAME	5
+#define ID_TYPE_UID		0	/* ffi.factor:161, darwin.rs:74 */
+#define ID_TYPE_GID		1	/* ffi.factor:162, darwin.rs:75 */
+#define ID_TYPE_SID		3	/* ffi.factor:163 */
+#define ID_TYPE_USERNAME	4	/* ffi.factor:164 */
+#define ID_TYPE_GROUPNAME	5	/* ffi.factor:165 */
+/*
+ * MINKAR-INTERFACE-UNSOURCED: no allowed input gives ID_TYPE_UUID,
+ * ID_TYPE_GROUP_NFS or ID_TYPE_USER_NFS, and none can be measured (the
+ * reference build's membership calls are not the original's). The values
+ * written before are kept; the maintainer decides.
+ */
 #define ID_TYPE_UUID		6
 #define ID_TYPE_GROUP_NFS	7
 #define ID_TYPE_USER_NFS	8
-#define ID_TYPE_GSS_EXPORT_NAME	10
-#define ID_TYPE_X509_DN		11
-#define ID_TYPE_KERBEROS	12
+#define ID_TYPE_GSS_EXPORT_NAME	10	/* ffi.factor:166 */
+#define ID_TYPE_X509_DN		11	/* ffi.factor:167 */
+#define ID_TYPE_KERBEROS	12	/* ffi.factor:168 */
 
 __BEGIN_DECLS
 
