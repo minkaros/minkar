@@ -12,9 +12,11 @@
  *   2.0) and BSD/include/apple/uuid/uuid.h (BSD).
  * - MBR_MAX_SID_STRING_SIZE: mbr_sid_to_string(3)'s buffer, "at least 194
  *   characters" (mbr_uid_to_uuid.3 in this directory, BSD).
- * - The others have no allowed source and cannot be measured (the
- *   reference build's membership calls are not the original's): they are
- *   marked, with the values written before kept; the maintainer decides.
+ * - The others are marked MINKAR-INTERFACE-UNSOURCED: no allowed input
+ *   gives them, and membership is not measured, since the reference
+ *   build's answers are not the original's. The values written there are
+ *   kept because apps use this interface; their only recorded origin is
+ *   the incident of 1 Dec 2026, and they have no allowed source.
  */
 
 #ifndef _MEMBERSHIPPRIV_H_
@@ -27,18 +29,28 @@
 #define MBR_UU_STRING_SIZE	37	/* sizeof(uuid_string_t) */
 #define MBR_MAX_SID_STRING_SIZE	194	/* mbr_uid_to_uuid.3 */
 
-/* MINKAR-INTERFACE-UNSOURCED: SID_TYPE_USER, SID_TYPE_GROUP. */
+/*
+ * MINKAR-INTERFACE-UNSOURCED: SID_TYPE_USER, SID_TYPE_GROUP. Kept because
+ * apps use this interface; their only recorded origin is the incident of
+ * 1 Dec 2026, and they have no allowed source.
+ */
 #define SID_TYPE_USER		0
 #define SID_TYPE_GROUP		1
 
-/* MINKAR-INTERFACE-UNSOURCED: MBR_REC_TYPE_USER, MBR_REC_TYPE_GROUP. */
+/*
+ * MINKAR-INTERFACE-UNSOURCED: MBR_REC_TYPE_USER, MBR_REC_TYPE_GROUP. Kept
+ * because apps use this interface; their only recorded origin is the
+ * incident of 1 Dec 2026, and they have no allowed source.
+ */
 #define MBR_REC_TYPE_USER	1
 #define MBR_REC_TYPE_GROUP	2
 
 /*
  * Further kinds of identifier, beside membership.h's.
  * MINKAR-INTERFACE-UNSOURCED: ID_TYPE_UID_OR_GID, ID_TYPE_NAME,
- * ID_TYPE_WINDOWS_FQN.
+ * ID_TYPE_WINDOWS_FQN. Kept because apps use this interface; their only
+ * recorded origin is the incident of 1 Dec 2026, and they have no allowed
+ * source.
  */
 #define ID_TYPE_UID_OR_GID	30
 #define ID_TYPE_NAME		31

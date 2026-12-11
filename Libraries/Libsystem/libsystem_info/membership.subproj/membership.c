@@ -12,8 +12,9 @@
  * Only those manual pages are a source for what the calls answer: the
  * original asks a closed service, so it cannot be measured (clean-room
  * group libsystem_info, 11 Dec 2026). What they do not document is marked
- * MINKAR-INTERFACE-UNSOURCED below, keeping what the code did before; the
- * maintainer decides.
+ * MINKAR-INTERFACE-UNSOURCED below: what the code did before is kept
+ * because apps use this interface; its only recorded origin is the
+ * incident of 1 Dec 2026, and it has no allowed source.
  *
  * A user's UUID is FFFFEEEE-DDDD-CCCC-BBBB-AAAA followed by its uid in
  * hexadecimal, a group's ABCDEFAB-CDEF-ABCD-EFAB-CDEF followed by its gid
@@ -225,7 +226,9 @@ mbr_identifier_translate(int id_type, const void *identifier,
 	/*
 	 * MINKAR-INTERFACE-UNSOURCED: the result for a NULL identifier or an
 	 * identifier_size of 0 (EINVAL here, and EINVAL from the size checks
-	 * below) is not documented.
+	 * below) is not documented. Kept because apps use this interface; its
+	 * only recorded origin is the incident of 1 Dec 2026, and it has no
+	 * allowed source.
 	 */
 	if (identifier == NULL || result == NULL)
 		return EINVAL;
@@ -258,6 +261,8 @@ mbr_identifier_translate(int id_type, const void *identifier,
 	 * MINKAR-INTERFACE-UNSOURCED: what a translation to the same kind
 	 * (UID to UID, GID to GID) gives, and the targets ID_TYPE_UID_OR_GID
 	 * and ID_TYPE_NAME (not supported here: EIO), are not documented.
+	 * Kept because apps use this interface; its only recorded origin is
+	 * the incident of 1 Dec 2026, and it has no allowed source.
 	 */
 	switch (target_type) {
 	case ID_TYPE_UUID:
@@ -396,7 +401,9 @@ mbr_check_membership_ext(int userid_type, const void *userid,
 	/*
 	 * MINKAR-INTERFACE-UNSOURCED: which group identifier kinds are taken
 	 * (ID_TYPE_GROUPNAME is not, here) and the result for one that is not
-	 * (EIO here) are not documented.
+	 * (EIO here) are not documented. Kept because apps use this interface;
+	 * its only recorded origin is the incident of 1 Dec 2026, and it has
+	 * no allowed source.
 	 */
 	switch (groupid_type) {
 	case ID_TYPE_GID:
