@@ -47,6 +47,10 @@ ${.OBJDIR}/native/config.status: ${ICU_CONFIGURE}
 	# Only the build tools are used from the host build.
 	cd ${.OBJDIR}/native; ${.CURDIR}/source/configure \
 	  --disable-samples --disable-tests --disable-extras
+	# The target's configure reads native/config/icucross.mk, which only
+	# building the host tree writes: build it now, or a build from scratch
+	# stops at the target's configure.
+	MAKEFLAGS="" ${GMAKE} ${ICU_JOBS} -C ${.OBJDIR}/native
 
 # The host build first: the target's uses its tools.
 ${.OBJDIR}/target/config.status: ${.OBJDIR}/native/config.status
