@@ -7,6 +7,18 @@
  * access control lists. Written for Minkar from the library that
  * implements it (posix1e/), the kernel's <sys/kauth.h> whose values the
  * rights and flags share, and the published ABI values of the constants.
+ *
+ * Sources of the acl_tag_t, acl_type_t, acl_entry_id_t and
+ * ACL_FLAG_DEFER_INHERIT values (clean-room group libsystem_info,
+ * 11 Dec 2026): Factor's io.files.acls.macos.ffi (BSD-2-Clause;
+ * factor/factor at b06f8940900afa53f5673bca46525e765898bad7,
+ * extra/io/files/acls/macos/ffi/ffi.factor) and posixutils-rs (MIT;
+ * rustcoreutils/posixutils-rs at ed241d2f4e63646a12e1903a644775780a135503,
+ * plib/src/acl/darwin.rs), with the line of each below; each was also
+ * measured on the reference build (~/ref-libinfo): acl_get_entry() and
+ * acl_create_entry_np() take the positions as given, acl_get_file() takes
+ * only ACL_TYPE_EXTENDED, a new entry's tag is 0, and acl_to_text() names
+ * flag 1 "defer_inherit".
  */
 
 #ifndef _SYS_ACL_H
@@ -72,32 +84,38 @@ typedef enum {
 
 /* The kind of an entry. */
 typedef enum {
-	ACL_UNDEFINED_TAG	= 0,
+	ACL_UNDEFINED_TAG	= 0,	/* ffi.factor:73 */
 	ACL_EXTENDED_ALLOW	= __DARWIN_ACL_EXTENDED_ALLOW,
 	ACL_EXTENDED_DENY	= __DARWIN_ACL_EXTENDED_DENY
 } acl_tag_t;
 
 /* Which ACL of an object; only ACL_TYPE_EXTENDED is supported. */
 typedef enum {
-	ACL_TYPE_EXTENDED	= 0x00000100,
-	ACL_TYPE_ACCESS		= 0x00000000,
-	ACL_TYPE_DEFAULT	= 0x00000001,
-	ACL_TYPE_AFS		= 0x00000002,
-	ACL_TYPE_CODA		= 0x00000003,
-	ACL_TYPE_NTFS		= 0x00000004,
-	ACL_TYPE_NWFS		= 0x00000005
+	ACL_TYPE_EXTENDED	= 0x00000100,	/* ffi.factor:24, darwin.rs:69 */
+	ACL_TYPE_ACCESS		= 0x00000000,	/* ffi.factor:26 */
+	ACL_TYPE_DEFAULT	= 0x00000001,	/* ffi.factor:27 */
+	ACL_TYPE_AFS		= 0x00000002,	/* ffi.factor:28 */
+	ACL_TYPE_CODA		= 0x00000003,	/* ffi.factor:29 */
+	ACL_TYPE_NTFS		= 0x00000004,	/* ffi.factor:30 */
+	ACL_TYPE_NWFS		= 0x00000005	/* ffi.factor:31 */
 } acl_type_t;
 
 /* Positions for acl_get_entry() and acl_create_entry_np(). */
 typedef enum {
-	ACL_FIRST_ENTRY		= 0,
-	ACL_NEXT_ENTRY		= -1,
-	ACL_LAST_ENTRY		= -2
+	ACL_FIRST_ENTRY		= 0,	/* ffi.factor:19, darwin.rs:70 */
+	ACL_NEXT_ENTRY		= -1,	/* ffi.factor:20, darwin.rs:71 */
+	ACL_LAST_ENTRY		= -2	/* ffi.factor:21 */
 } acl_entry_id_t;
+
+/*
+ * MINKAR-INTERFACE-UNSOURCED: ACL_UNDEFINED_ID is not defined. acl(9)
+ * names it without a value, FreeBSD's ((uid_t)-1) is FreeBSD's only, and
+ * no call of this interface returns or takes it, so it cannot be measured.
+ */
 
 /* Flags of an ACL (the first two) and of an entry (the others). */
 typedef enum {
-	ACL_FLAG_DEFER_INHERIT		= (1 << 0),
+	ACL_FLAG_DEFER_INHERIT		= (1 << 0),	/* ffi.factor:85 */
 	ACL_FLAG_NO_INHERIT		= __DARWIN_ACL_FLAG_NO_INHERIT,
 	ACL_ENTRY_INHERITED		= __DARWIN_ACL_ENTRY_INHERITED,
 	ACL_ENTRY_FILE_INHERIT		= __DARWIN_ACL_ENTRY_FILE_INHERIT,
@@ -147,6 +165,11 @@ extern int	acl_delete_perm(acl_permset_t permset_d, acl_perm_t perm);
 extern int	acl_get_perm_np(acl_permset_t permset_d, acl_perm_t perm);
 extern int	acl_get_permset(acl_entry_t entry_d, acl_permset_t *permset_p);
 extern int	acl_set_permset(acl_entry_t entry_d, acl_permset_t permset_d);
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the availability annotations of the three
+ * permset mask calls; none is written (no allowed input gives them, and
+ * their manual page has no HISTORY).
+ */
 extern int	acl_maximal_permset_mask_np(acl_permset_mask_t *mask_p);
 extern int	acl_get_permset_mask_np(acl_entry_t entry_d,
 		    acl_permset_mask_t *mask_p);
