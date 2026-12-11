@@ -46,6 +46,9 @@ las apps designadas que necesitan uno mayor pasan el gate BC.
   la etiqueta `v19.6.0` queda como referencia.
 - `ProductUserVisibleVersion` muestra la versión (19.6.0); `sw_vers` imprime
   `Minkar 19.6.0 (kernel Darwin 19.6.0)`; `uname -r` sigue en 19.6.0 hasta KX3.
+- Los dos primeros dígitos de la versión son el número de Darwin del kernel y el tercero es
+  de Minkar (decidido el 11 dic 2026). `darwin25` es 25.5.0, sobre Darwin 25.5.0, «Pre Alpha»
+  mientras se hace; `devel` sigue en 19.6.1 hasta KX3.
 - `@available`, `NSProcessInfo` y `LSMinimumSystemVersion` leen `ProductVersion`; cada
   símbolo que falta es un stub ruidoso, así que `@available` no oculta ningún hueco
   silencioso. `SYSTEM_VERSION_COMPAT` para binarios enlazados con un SDK anterior está por

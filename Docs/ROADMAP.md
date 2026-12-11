@@ -45,6 +45,9 @@ the designated apps that need a higher one pass gate BC.
   `v19.6.0` stays as the reference.
 - `ProductUserVisibleVersion` shows the release (19.6.0); `sw_vers` prints
   `Minkar 19.6.0 (kernel Darwin 19.6.0)`; `uname -r` stays 19.6.0 until KX3.
+- The first two digits of the release are the kernel's Darwin number and the third is
+  Minkar's (decided 11 Dec 2026). `darwin25` is 25.5.0, on Darwin 25.5.0, "Pre Alpha"
+  while it is being made; `devel` keeps 19.6.1 until KX3.
 - `@available`, `NSProcessInfo` and `LSMinimumSystemVersion` read `ProductVersion`; every
   missing symbol is a noisy stub, so `@available` hides no silent gap.
   `SYSTEM_VERSION_COMPAT` for binaries linked against an older SDK is still to do.
