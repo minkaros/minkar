@@ -651,6 +651,11 @@ getlastlogxbyname(const char *name, struct lastlogx *ll)
 		have = 1;
 	}
 	asl_release(res);
+	/*
+	 * Minkar: when nothing is found, errno is not set to the reference
+	 * build's 21; a deliberate difference, ratified by the maintainer
+	 * (11 Dec 2026).
+	 */
 	if (!have)
 		return (NULL);
 	if (ll == NULL && (ll = malloc(sizeof(*ll))) == NULL)
