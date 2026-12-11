@@ -65,7 +65,12 @@ acl_create_entry_np(acl_t *acl_p, acl_entry_t *entry_p, int index)
 	}
 	if (index == ACL_LAST_ENTRY)
 		index = ap->a_entries;
-	if (index > ap->a_entries) {
+	/*
+	 * Minkar: a negative index other than ACL_LAST_ENTRY wrote in front of
+	 * the first entry. Measured on the reference build: ACL_NEXT_ENTRY
+	 * (-1) and an index past the end are refused with ERANGE.
+	 */
+	if (index < 0 || index > ap->a_entries) {
 		errno = ERANGE;
 		return(-1);
 	}
@@ -93,19 +98,29 @@ acl_create_entry(acl_t *acl_p, acl_entry_t *entry_p)
 int
 acl_delete_entry(acl_t acl, acl_entry_t entry)
 {
-	int	i;
+	ptrdiff_t	i, index;
 
 	_ACL_VALIDATE_ACL(acl);
 	_ACL_VALIDATE_ENTRY(entry);
 	_ACL_VALIDATE_ENTRY_CONTAINED(acl, entry);
 
+	/*
+	 * Minkar: the index stays a ptrdiff_t; an entry past the ACL's last
+	 * (see _ACL_VALIDATE_ENTRY_CONTAINED) then moves nothing and only the
+	 * last slot goes.
+	 */
+	index = entry - &acl->a_ace[0];
+	if (acl->a_entries <= 0) {
+		errno = EINVAL;
+		return (-1);
+	}
 	/* copy following entries down & invalidate last slot */
 	acl->a_entries--;
-	for (i = entry - &acl->a_ace[0]; i < acl->a_entries; i++)
+	for (i = index; i < acl->a_entries; i++)
 		acl->a_ace[i] = acl->a_ace[i + 1];
 	acl->a_ace[acl->a_entries].ae_magic = 0;
 	/* Sync up the iterator's position if necessary */
-	if (acl->a_last_get >= (entry - &acl->a_ace[0]))
+	if (acl->a_last_get >= index)
 	  acl->a_last_get--;
 
 	return(0);
