@@ -157,12 +157,19 @@ inline int TH_TERMINATE2 = 0x20;	/* on the termination queue */
 inline int TH_IDLE = 0x80;		/* a processor's idle thread */
 #pragma D binding "1.0" TH_IDLE
 
-/* struct thread's thread_tag (osfmk/kern/thread.h, thread_tag_t) */
-inline int THREAD_TAG_MAINTHREAD = 0x01;
+/*
+ * struct thread's thread_tag: values and type from osfmk/kern/thread.h
+ * (lines 163-166, thread_tag_t, an options type of uint16_t; line 980,
+ * the member).
+ * MINKAR-INTERFACE-UNSOURCED: the binding version of the three tags. No
+ * allowed input gives it, and the reference build's D libraries do not
+ * load, so dtrace -xversion cannot measure it there.
+ */
+inline thread_tag_t THREAD_TAG_MAINTHREAD = 0x01;
 #pragma D binding "1.0" THREAD_TAG_MAINTHREAD
-inline int THREAD_TAG_CALLOUT = 0x02;
+inline thread_tag_t THREAD_TAG_CALLOUT = 0x02;
 #pragma D binding "1.0" THREAD_TAG_CALLOUT
-inline int THREAD_TAG_IOWORKLOOP = 0x04;
+inline thread_tag_t THREAD_TAG_IOWORKLOOP = 0x04;
 #pragma D binding "1.0" THREAD_TAG_IOWORKLOOP
 
 /* osfmk/mach/mach_types.h */
