@@ -402,6 +402,13 @@ put_machdep(FILE *fp)
  * and values as meta_features.h, so a source that has both sees the same
  * macro twice. Exported: the generated-file subdirectories (COMP_SUBDIRS)
  * are built by sub-makes.
+ *
+ * MINKAR-INTERFACE-UNSOURCED: the contents of CONFIG_DEFINES (which
+ * options, their order, and how each flag and value is written). No
+ * written source gives it, and the reference build keeps only the kernel,
+ * the kexts and the image, not the Makefiles config made for it, so the
+ * output cannot be compared; what is written here is what the tree's
+ * consumers need (MakeInc.def's DEFINES), and waits for a source.
  */
 static void
 config_defines(FILE *out)
