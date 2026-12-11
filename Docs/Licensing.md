@@ -4,7 +4,9 @@ Minkar's own code is BSD-2-Clause; third-party code keeps its license, listed in
 [NOTICE](../NOTICE). Some of the code Minkar comes from is still under versions 1.0, 1.1
 and 1.2 of the Apple Public Source License. The FSF does not consider those versions free
 licenses (it does consider version 2.0 free, though incompatible with the GPL), so Minkar
-is replacing every file under them. This page is the plan and its state.
+replaced every file under them on `darwin25`; `devel`, frozen on Darwin 19, keeps its own
+until it moves to Darwin 25 (KX3). This page is how it was done, the clean room it used, and
+the interface values that still have no source.
 
 ## Where it stands
 
@@ -16,16 +18,16 @@ it, and when the list names a file that no longer is (`apsl1x.py --update` takes
 
 Most of what is left is built (about 60,000 lines).
 
-On `darwin25`, on 10 Dec 2026, the list has ten entries. Seven are xnu files of code signing
-and the trust cache, which entered with xnu-12377 as transitional:
-`bsd/kern/code_signing/xnu.c`, `bsd/kern/kern_codesigning.c`, `bsd/kern/kern_trustcache.c`,
-`bsd/sys/code_signing.h`, `bsd/sys/code_signing_internal.h`, `bsd/sys/trust_caches.h` and
-`osfmk/vm/pmap_cs.h`. Their group was moved ahead of stage 3's block 4 on 9 Dec and is being
-rewritten in the clean room now. The other three are license texts, not code: the
-`APPLE_LICENSE` of hfs (the APSL 1.2) and those of libsystem_info and libsystem_notify (the
-APSL 1.1). Everything else under the APSL 1.x on that branch has been rewritten: xnu's small
-files, kdebug, IOPCIFamily, AppleI386PCI, IOGraphics and dyld-1378's files under the APSL 1.0
-([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)).
+On `darwin25`, on 11 Dec 2026, the list is empty: no file there is under the APSL 1.x.
+The last code under it, xnu's code signing and trust cache files, was rewritten in the clean
+room. The last three entries were license texts: those of hfs (the APSL 1.2) and of
+libsystem_info and libsystem_notify (the APSL 1.1). Every file next to them is under the
+APSL 2.0 or Minkar's own license, so each text is now the APSL 2.0's, as in the other
+components, and NOTICE no longer has a section for the APSL 1.x. The CI check stays, with
+an empty list, so that no file under the APSL 1.x comes back.
+Everything else was rewritten too: xnu's small files, kdebug, IOPCIFamily, AppleI386PCI,
+IOGraphics, ApplePS2Controller, AppleAPIC, IOACPIFamily and dyld-1378's files under the
+APSL 1.0 ([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)).
 
 ## How a file goes
 
@@ -128,7 +130,7 @@ xnu's files, so work on them is not shared:
 | L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), once, on `darwin25` after its gate M2 | The small files and kdebug done on `darwin25` (4–9 Dec 2026); code signing in the clean room |
 | L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | AppleAPIC and ApplePS2Controller Minkar's own (their interface values are taken again in a later group), IOATAFamily and AppleIntelPIIXATA removed (1 Dec 2026); IOPCIFamily, AppleI386PCI and IOGraphics rewritten on `darwin25` (5–10 Dec 2026) |
 | L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | dyld done on `darwin25` (7 Dec 2026) |
-| L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | days |
+| L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | done on `darwin25` (11 Dec 2026); `devel` gets it at KX3 |
 
 Already done: dtrace's files under the APSL 1.1 are Minkar's own, and minkar-toolchain's CTF
 tools have none. hfs.util is rewritten in a clean room (BSD-2-Clause), and fstyp_hfs,

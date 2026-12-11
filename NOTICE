@@ -23,7 +23,7 @@ Project code
   (LICENSE-ravynOS); some files are under MIT, per their headers.
 
 Apple open source (Darwin) - Apple Public Source License 2.0
-(APPLE_LICENSE, and the APPLE_LICENSE next to each component)
+(the APPLE_LICENSE next to each component)
 - XNU kernel (Kernel/xnu)
 - Kernel extensions: IOGraphics, IOPCIFamily (part),
   IOStorageFamily, hfs (the kext), msdosfs, AppleAPIC (part),
@@ -38,86 +38,12 @@ Apple open source (Darwin) - Apple Public Source License 2.0
   DiskArbitration (Frameworks/DiskArbitration/APPLE_LICENSE)
 - syslog, configd (BSD)
 
-Apple open source - earlier versions of the Apple Public Source License
-Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's
-view. Minkar is replacing these files with its own or with free ones
-(Docs/Licensing.md); tools/check/apsl1x-allowed.txt lists each of them
-(3 on 2026-12-10, on the darwin25 branch), and the CI refuses any new
-one. By component:
-- Kernel/xnu (xnu-12377.121.6, on the darwin25 branch): none left under
-  the APSL 1.x.
-  Minkar's own (BSD-2-Clause), written in a clean room for xnu-12377:
-  code signing and trust caches (bsd/kern/kern_codesigning.c,
-  kern_trustcache.c and code_signing/xnu.c, bsd/sys/code_signing.h,
-  code_signing_internal.h and trust_caches.h, and osfmk/vm/pmap_cs.h),
-  kdebug (bsd/kern/kdebug.c, kdebug_common.c, kdebug_store.h and
-  kdebug_triage.c, and bsd/sys/kdebug_triage.h; bsd/sys/kdebug_common.h
-  is gone), SETUP's config, bsd/conf/Makefile.template,
-  EXTERNAL_HEADERS/architecture/byte_order.h,
-  bsd/i386/_limits.h, bsd/kern/stackshot.c and sys_record_event.c,
-  libsyscall's err_iokit.sub and the dtrace scripts darwin.d and io.d;
-  the arm64 dtrace script ptrauth_arm64.d is gone until arm64 boots.
-  Also Minkar's own (BSD-2-Clause):
-  libsyscall/mach/err_libkern.sub; SETUP/decomment, libkern's
-  version.h.template, the dtrace script signal.d and the manual pages of
-  getdirentriesattr, sem_close, sem_post, sem_unlink, sem_wait, shm_open
-  and shm_unlink, the same as devel's (their originals are the same in
-  both kernels); the manual pages of clonefile, exchangedata, fsctl,
-  fsgetpath, fs_snapshot_create, getattrlist, getattrlistbulk, searchfs,
-  sem_open and setattrlist, core(5) and the dtrace script errno.d,
-  written for xnu-12377; and
-  bsd/kern/lockdown_mode.c and bsd/sys/lockdown_mode.h, which say lockdown
-  mode is always off. bsd/vfs/vnode_if.sh, bsd/miscfs/devfs/reproto.sh,
-  bsd/sys/trusted_execution_monitor.h and the TestDextRematch test
-  service, which nothing on x86-64 needs, are gone
-- Kernel/Extensions, APSL 1.1: none. IOGraphics's family
-  (IOFramebuffer, IOFramebufferUserClient, IOGraphicsDevice, IODisplay,
-  IOBacklightDisplay, IODisplayWrangler, IOI2CInterface and the headers
-  in IOKit/graphics and IOKit/i2c) is Minkar's own (BSD-2-Clause),
-  written in a clean room; IONDRVSupport, IOBootFramebuffer, the cursor
-  blitters, bmcompress.h, the wrangler's user clients, the private
-  headers no built file includes and IOGraphicsInterfaceTypes.h are
-  gone. IOPCIFamily's
-  IOPCIDevice, IOPCIBridge (with IOPCI2PCIBridge) and
-  IOPCIMessagedInterruptController, their headers IOPCIDevice.h,
-  IOPCIBridge.h and IOPCIPrivate.h, and AppleI386PCI's host bridge
-  driver are Minkar's own (BSD-2-Clause), written in a clean room.
-  IOPCIFamily's IOAGPDevice.h, IOPCIDeviceMappedIO.cpp and VT-d sources
-  (vtd.c, dmar.h, balloc.c, rballoc.c), which nothing built or included,
-  and AppleI386PCI.h and AppleI386PCI's copy of PICShared.h are gone.
-  IOACPIFamily's IOACPIPlatformDevice.cpp and its
-  three headers (include/IOKit/acpi) are Minkar's own (BSD-2-Clause),
-  written in a clean room, and IOACPIInlineIO.h is gone. AppleAPIC's
-  I/O APIC driver
-  (AppleAPIC.cpp, AppleAPIC.h), Apple8259PIC.h and PICShared.h are
-  Minkar's own (BSD-2-Clause), written in a clean room. IOATAFamily and
-  AppleIntelPIIXATA (IDE/PATA disks, which no supported machine uses)
-  are gone, and so is AppleI386PCI's AGP driver (two Intel AGP
-  chipsets from about 2002).
-  ApplePS2Controller's controller, nubs and ApplePS2Device.h are
-  Minkar's own (BSD-2-Clause), written in a clean room. hfs's
-  APPLE_LICENSE, the text of the APSL 1.2, no longer
-  covers any file: hfs.util is Minkar's own (BSD-2-Clause) and fstyp_hfs
-  is gone
-- Kernel/IOKitUser: none. IOCFUnserialize.yacc (and the
-  IOCFUnserialize.tab.c made from it) is now libkern's
-  OSUnserializeXML.y, under the APSL 2.0, made to build CF objects
-- Libraries/dyld (dyld-1378): none. common/Defines.h,
-  common/TargetPolicy.cpp and .h, lsl/UUID.h and lsl/Vector.h are
-  Minkar's own (BSD-2-Clause), written in a clean room
-- Libraries: libsystem_info (its APPLE_LICENSE, the text of the APSL
-  1.1, which no file of it uses any more) and libsystem_notify (1, APSL
-  1.1). dyld's chroot_util, which nothing installed or used, is gone
-- Frameworks: none. IOKit's firewire header, which only err_iokit.sub
-  included, is gone
-
 Apple open source - dtrace (BSD/usr.sbin/dtrace): dtrace-338.100.1, with
 libctf from dtrace-413 on the darwin25 branch - the CDDL 1.0, the Apple
 Public Source License 2.0 and (libdwarf) the LGPL 2.0, per file
-(BSD/usr.sbin/dtrace/dist/APPLE_LICENSE). Its files under the APSL 1.1
-are replaced by Minkar's own (BSD-2-Clause): ctfconvert's array and atom,
+(BSD/usr.sbin/dtrace/dist/APPLE_LICENSE). ctfconvert's array and atom,
 libelf's msg.h and clscook_ELF64.c, and compat/opensolaris's darwin_shim.c
-and .h; scripts/dt_cpp.h, which nothing builds or installs, is removed.
+and .h are Minkar's own (BSD-2-Clause).
 
 PureDarwin - corecrypto (Kernel/Extensions/corecrypto, part): Apache
 License 2.0, as its repository's LICENSE.md states; see Kernel/_PROVENANCE
