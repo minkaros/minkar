@@ -93,6 +93,11 @@ ask(int call, const char *name, int class, int type, u_char *answer,
 		rcode = pk[3] & 0x0f;
 		ancount = (pk[6] << 8) | pk[7];
 	}
+	/*
+	 * Minkar: a NULL answer gives -1 with NO_RECOVERY, a deliberate
+	 * difference from the reference build (ratified by the maintainer,
+	 * 11 Dec 2026).
+	 */
 	if (len < NS_HFIXEDSZ || pk == NULL || anslen < 0 ||
 	    answer == NULL) {
 		h_errno = NO_RECOVERY;
