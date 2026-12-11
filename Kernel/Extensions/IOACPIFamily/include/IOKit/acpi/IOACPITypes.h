@@ -49,7 +49,12 @@ enum {
 };
 
 /* An address in one of those spaces; in PCI configuration space, the
- * register of a function by segment, bus, device and function. */
+ * register of a function by segment, bus, device and function.
+ * MINKAR-INTERFACE-UNSOURCED: no allowed input gives the original's
+ * layout of IOACPIAddress; only the platform expert and this family pass
+ * it, so it stays as written and the maintainer decides. The address
+ * space descriptor type (IOACPIAddressSpaceDescriptor) is left out:
+ * nothing in the tree asks for it. */
 typedef union {
 	UInt64 addr64;
 	struct {
@@ -62,7 +67,9 @@ typedef union {
 	} pci;
 } IOACPIAddress;
 
-/* What an address space handler is asked to do. */
+/* What an address space handler is asked to do. ACPICA's
+ * include/actypes.h (20250807, BSD-3-Clause option), ACPI_READ and
+ * ACPI_WRITE. */
 enum {
 	kIOACPIAddressSpaceOpRead  = 0,
 	kIOACPIAddressSpaceOpWrite = 1,
@@ -98,15 +105,24 @@ enum {
 	kIOACPIDeviceStatusBatteryPresent = 0x10,
 };
 
-/* Device types (setDeviceType). */
+/*
+ * Device types (setDeviceType).
+ * MINKAR-INTERFACE-UNSOURCED: no allowed input gives the values of the
+ * device types, and the reference build has no IOACPIPlatformDevice to
+ * measure. kIOACPIDeviceTypeDevice is kept because a new device takes it;
+ * kIOACPIDeviceTypeProcessor, kIOACPIDeviceTypeThermalZone and
+ * kIOACPIDeviceTypePowerResource, which nothing in the tree uses, are not
+ * defined (a provisional value is never written). The maintainer decides.
+ */
 enum {
 	kIOACPIDeviceTypeDevice         = 0,
-	kIOACPIDeviceTypeProcessor      = 1,
-	kIOACPIDeviceTypeThermalZone    = 2,
-	kIOACPIDeviceTypePowerResource  = 3,
 };
 
-/* ACPI fixed events (installInterruptForFixedEvent). */
+/* ACPI fixed events (installInterruptForFixedEvent). ACPICA's
+ * include/actypes.h (20250807, BSD-3-Clause option): ACPI_EVENT_PMTIMER,
+ * ACPI_EVENT_GLOBAL, ACPI_EVENT_POWER_BUTTON, ACPI_EVENT_SLEEP_BUTTON and
+ * ACPI_EVENT_RTC. kIOACPIMessageDeviceNotification is left out: nothing in
+ * the tree sends or waits for it. */
 enum {
 	kIOACPIFixedEventPMTimer        = 0,
 	kIOACPIFixedEventGlobalLock     = 1,
