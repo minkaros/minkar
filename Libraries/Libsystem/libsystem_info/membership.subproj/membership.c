@@ -5,10 +5,15 @@
  *
  * Membership without a directory service: UUIDs of users and groups, and
  * group membership, from the local user and group databases (getpwuid(3),
- * getgrgid(3), getgrouplist(3)). Written for Minkar in a clean room, from
- * the published mbr_uid_to_uuid(3) and mbr_check_membership(3), the
- * interface of the headers, and the answers of the code it replaces,
- * measured call by call (Minkar's image/libinfo-membership test).
+ * getgrgid(3), getgrouplist(3)). Written for Minkar from the published
+ * mbr_uid_to_uuid(3) and mbr_check_membership(3) (this directory) and the
+ * interface of the headers.
+ *
+ * Only those manual pages are a source for what the calls answer: the
+ * original asks a closed service, so it cannot be measured (clean-room
+ * group libsystem_info, 11 Dec 2026). What they do not document is marked
+ * MINKAR-INTERFACE-UNSOURCED below, keeping what the code did before; the
+ * maintainer decides.
  *
  * A user's UUID is FFFFEEEE-DDDD-CCCC-BBBB-AAAA followed by its uid in
  * hexadecimal, a group's ABCDEFAB-CDEF-ABCD-EFAB-CDEF followed by its gid
@@ -63,7 +68,12 @@ parse_uuid(const uuid_t uu, uint32_t *id)
 	return type;
 }
 
-/* A name given with its length, which may or may not count a NUL. */
+/*
+ * A name given with its length, which may or may not count a NUL. The name
+ * ends at its first NUL or after size bytes, whichever comes first: only
+ * those bytes are read, so a size larger than the name (a caller's
+ * sentinel such as (size_t)-1) never reads past its NUL.
+ */
 static char *
 copy_name(const void *identifier, size_t size)
 {
@@ -72,8 +82,7 @@ copy_name(const void *identifier, size_t size)
 
 	if (s == NULL)
 		return NULL;
-	while (size > 0 && s[size - 1] == '\0')
-		size--;
+	size = strnlen(s, size);
 	if ((name = malloc(size + 1)) == NULL)
 		return NULL;
 	memcpy(name, s, size);
@@ -213,6 +222,11 @@ mbr_identifier_translate(int id_type, const void *identifier,
 	int type, rt;
 	void *out = NULL;
 
+	/*
+	 * MINKAR-INTERFACE-UNSOURCED: the result for a NULL identifier or an
+	 * identifier_size of 0 (EINVAL here, and EINVAL from the size checks
+	 * below) is not documented.
+	 */
 	if (identifier == NULL || result == NULL)
 		return EINVAL;
 
@@ -240,6 +254,11 @@ mbr_identifier_translate(int id_type, const void *identifier,
 	}
 	rt = type == ID_TYPE_UID ? MBR_REC_TYPE_USER : MBR_REC_TYPE_GROUP;
 
+	/*
+	 * MINKAR-INTERFACE-UNSOURCED: what a translation to the same kind
+	 * (UID to UID, GID to GID) gives, and the targets ID_TYPE_UID_OR_GID
+	 * and ID_TYPE_NAME (not supported here: EIO), are not documented.
+	 */
 	switch (target_type) {
 	case ID_TYPE_UUID:
 		if ((out = malloc(sizeof(uuid_t))) == NULL)
@@ -286,10 +305,10 @@ mbr_identifier_translate(int id_type, const void *identifier,
 /*
  * Is the user uid a member of the group gid: its primary group, a group
  * that lists it, or a group that has one of those as a nested group, at
- * any depth, as the reference system answers and mbr_check_membership(3)
- * documents ("direct or indirect via a nested group")? getgrouplist(3)
- * gives that list: the local database follows nested groups there, so a
- * user's list of groups (id) and this answer agree.
+ * any depth, as mbr_check_membership(3) documents ("direct or indirect via
+ * a nested group")? getgrouplist(3) gives that list: the local database
+ * follows nested groups there (Minkar's own decision, 10 Dec 2026, see
+ * file_module.c), so a user's list of groups (id) and this answer agree.
  */
 static int
 is_member(uid_t uid, gid_t gid, int *ismember)
@@ -374,6 +393,11 @@ mbr_check_membership_ext(int userid_type, const void *userid,
 	*ismember = 0;
 	if ((r = user_id(userid_type, userid, userid_size, &uid)) != 0)
 		return r;
+	/*
+	 * MINKAR-INTERFACE-UNSOURCED: which group identifier kinds are taken
+	 * (ID_TYPE_GROUPNAME is not, here) and the result for one that is not
+	 * (EIO here) are not documented.
+	 */
 	switch (groupid_type) {
 	case ID_TYPE_GID:
 		gid = *(const gid_t *)groupid;
