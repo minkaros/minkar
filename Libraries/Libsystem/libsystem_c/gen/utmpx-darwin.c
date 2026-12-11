@@ -209,12 +209,19 @@ fill_user(struct utmpx *u)
  *   it is 0, with the caller's.
  * - LOGIN_PROCESS, USER_PROCESS: an empty ut_user, with the name of the
  *   caller's real user ID (not getlogin()'s).
- * - USER_PROCESS: an empty ut_line with the terminal's name (ENOTTY when
- *   there is no terminal, even when ut_id is set), then an empty ut_id
- *   with the last four characters of ut_line.
- * - DEAD_PROCESS: only when ut_id is empty, ut_line as for USER_PROCESS
- *   and then ut_id from it; with ut_id set it needs no line.
+ * - USER_PROCESS, for pututxline(): an empty ut_line with the terminal's
+ *   name (ENOTTY when there is no terminal, even when ut_id is set), then
+ *   an empty ut_id with the last four characters of ut_line.
+ * - DEAD_PROCESS, and USER_PROCESS for getutxid() (onlyid): only when
+ *   ut_id is empty, an empty ut_line as above (ENOTTY without a terminal)
+ *   and then ut_id from it; with ut_id set nothing is filled in and no
+ *   terminal is needed, so getutxid() looks the record up by that ut_id.
  * - INIT_PROCESS and LOGIN_PROCESS never fill in ut_line or ut_id.
+ * getutxid() with the mask was measured on the clean-room reference build
+ * (clean-room group libsystem_info-2, 11 Dec 2026): for each type it
+ * takes, with and without a terminal, with ut_id set and empty and ut_line
+ * set and empty, on a file of known records; it never changes the
+ * caller's record.
  */
 const struct utmpx *
 _utmpx_working_copy(const struct utmpx *utx, struct utmpx *temp, int onlyid)
@@ -233,13 +240,13 @@ _utmpx_working_copy(const struct utmpx *utx, struct utmpx *temp, int onlyid)
 		return (temp);
 
 	/* ut_id is what getutxid() and pututxline() match records by. */
-	if (type == USER_PROCESS) {
+	if (type == USER_PROCESS && !onlyid) {
 		if (is_empty(temp->ut_line, sizeof(temp->ut_line)) &&
 		    fill_line(temp) != 0)
 			return (NULL);
 		if (is_empty(temp->ut_id, sizeof(temp->ut_id)))
 			fill_id(temp);
-	} else if (type == DEAD_PROCESS &&
+	} else if ((type == USER_PROCESS || type == DEAD_PROCESS) &&
 	    is_empty(temp->ut_id, sizeof(temp->ut_id))) {
 		if (is_empty(temp->ut_line, sizeof(temp->ut_line)) &&
 		    fill_line(temp) != 0)
