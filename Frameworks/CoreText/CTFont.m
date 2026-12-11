@@ -235,6 +235,7 @@ CFStringRef CTFontCopyPostScriptName(CTFontRef font) {
 }
 
 extern CFStringRef _CGFontCopyNameForID(CGFontRef font,uint16_t nameID);
+extern bool _CGFontIsMadeFromData(CGFontRef font);
 
 /* The family in the font's name table, as fontconfig and the font manager
    name it ("Liberation Sans"); a font standing in for another one keeps
@@ -298,6 +299,17 @@ CTFontRef CTFontCreateCopyWithSymbolicTraits(CTFontRef font, CGFloat size, const
          (wanted==kCTFontTraitBold)?@"Bold":(wanted==kCTFontTraitItalic)?@"Italic":@"Regular";
    if(size<=0)
     size=[self pointSize];
+   /* A font made from data keeps its own face when it has the traits
+      asked (a copy at another size, or traits it already has): by its
+      name it was the installed font of that name (a web page's Roboto
+      subset is "Roboto-Regular"), whose glyph numbers are not the
+      subset's. Another face is looked for by name, as before. */
+   if([self _cgFont]!=NULL && _CGFontIsMadeFromData([self _cgFont])){
+    CTFontSymbolicTraits own=CTFontGetSymbolicTraits(font)&(kCTFontTraitBold|kCTFontTraitItalic);
+
+    if(own==wanted)
+     return CTFontCreateWithGraphicsFont([self _cgFont],size,NULL,NULL);
+   }
    cgFont=CGFontCreateWithFontName((CFStringRef)[NSString stringWithFormat:@"%@-%@",family,style]);
    if(cgFont==NULL)
     return NULL;

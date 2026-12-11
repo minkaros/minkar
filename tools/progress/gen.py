@@ -206,7 +206,7 @@ def metro(d, t):
     H = top + (len(lines) - 1) * step + 100
     o = header(W, H, 'Minkar milestones by plan, %s' % d['updated'], t)
     o.append(text(left, 30, 'Minkar milestones by plan', 20, t['fg'], 700))
-    o.append(text(left, 54, '%s · devel %s' % (d['updated'], d['commit']), 14, t['muted']))
+    o.append(text(left, 54, '%s · %s %s' % (d['updated'], branch(d), d['commit']), 14, t['muted']))
 
     # Gate chips, guides and capsules, under the lines.
     chip_y = 84
@@ -403,7 +403,7 @@ def board(d, t):
     H = max(heights) + 16
     o = header(W, H, 'Minkar work board, %s' % d['updated'], t)
     o.append(text(pad, 30, 'Minkar work board', 20, t['fg'], 700))
-    o.append(text(pad, 52, '%s · devel %s' % (d['updated'], d['commit']), 13, t['muted']))
+    o.append(text(pad, 52, '%s · %s %s' % (d['updated'], branch(d), d['commit']), 13, t['muted']))
     for x0, title, parts in body:
         o.append('<rect x="%s" y="%s" width="%s" height="%s" rx="10" fill="%s"/>'
                  % (num(x0), num(head_h), num(cw), num(H - head_h - 8), t['col']))
@@ -415,13 +415,18 @@ def board(d, t):
 
 # ---------------------------------------------------------------- summary table
 
+def branch(d):
+    """The branch status.toml's commit is on ("branch", devel when not set)."""
+    return d.get('branch', 'devel')
+
+
 BEGIN, END = '<!-- progress:summary:begin -->', '<!-- progress:summary:end -->'
 SQUARE = {'done': '🟩', 'current': '🟦', 'partial': '🟨', 'todo': '⬜'}
 WORDS = {
-    'en': dict(updated='Updated %s, devel `%s`', head=('Plan', 'Progress', '', 'Now', 'Next'),
+    'en': dict(updated='Updated %s, %s `%s`', head=('Plan', 'Progress', '', 'Now', 'Next'),
                gates='**Gates**', done='done', current='in progress', partial='partial',
                todo='to do'),
-    'es': dict(updated='Actualizado el %s, devel `%s`',
+    'es': dict(updated='Actualizado el %s, %s `%s`',
                head=('Plan', 'Avance', '', 'Ahora', 'Siguiente'), gates='**Gates**',
                done='hecho', current='en curso', partial='parcial', todo='por hacer'),
 }
@@ -445,7 +450,7 @@ def summary(d, lang):
         row('[%s](%s)' % (l['name'], doc), [s[2] for s in l['stations']],
             [s[0] for s in l['stations']])
     legend = ' · '.join('%s %s' % (SQUARE[s], w[s]) for s in STATES)
-    return '\n'.join([BEGIN, '_%s_' % (w['updated'] % (d['updated'], d['commit'])), '',
+    return '\n'.join([BEGIN, '_%s_' % (w['updated'] % (d['updated'], branch(d), d['commit'])), '',
                       *rows, '', legend, END])
 
 
@@ -469,7 +474,7 @@ def readme_status(d, lang):
         out += ['**%s**' % head, '']
         out += ['- %s' % item for item in r[key + suffix]]
         out.append('')
-    out.append('_%s_' % (WORDS[lang]['updated'] % (d['updated'], d['commit'])))
+    out.append('_%s_' % (WORDS[lang]['updated'] % (d['updated'], branch(d), d['commit'])))
     return '\n'.join(out + [README_END])
 
 
@@ -542,8 +547,8 @@ def warn_if_stale(d, status):
     except (OSError, subprocess.CalledProcessError):
         return
     if last and not (last.startswith(d['commit']) or d['commit'].startswith(last)):
-        print('progress: status.toml names devel %s, but the last change outside Docs/ is '
-              '%s: set "commit" (and "updated") to it' % (d['commit'], last), file=sys.stderr)
+        print('progress: status.toml names %s %s, but the last change outside Docs/ is '
+              '%s: set "commit" (and "updated") to it' % (branch(d), d['commit'], last), file=sys.stderr)
 
 
 def main():

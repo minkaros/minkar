@@ -1,3 +1,4 @@
+# Modifications Copyright (c) 2026 The Minkar contributors
 .PATH: ${TOOLCHAIN_SRC}/cctools/libmacho
 
 SUBDIR =
@@ -13,13 +14,15 @@ LDFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} 
 	-fuse-ld=${LD}
 
 
-all: lib${LIB}.dylib
+# The headers are copied by content, before anything else is built (.WAIT)
+# but not as a prerequisite of the library: unchanged ones keep their
+# dates, and nothing is compiled or linked again when nothing changed.
+all: prep .WAIT lib${LIB}.dylib
 
-prep:
-	cp -Rf ${TOOLCHAIN_SRC}/include/stuff ${.OBJDIR}
-	cp -Rf ${TOOLCHAIN_SRC}/include/mach-o ${.OBJDIR}
+prep: .PHONY
+	rsync -rlc ${TOOLCHAIN_SRC}/include/stuff ${TOOLCHAIN_SRC}/include/mach-o ${.OBJDIR}/
 
-lib${LIB}.dylib: prep lib${LIB}.a
+lib${LIB}.dylib: lib${LIB}.a
 	${CC} -o ${.TARGET} --sysroot=${MINKAR_SDKROOT} -umbrella System \
 	  -mmacos-version-min=${MACOS_VERSION_MIN} -shared -dylib \
 	  -Wl,-install_name,/usr/lib/system/libmacho.dylib ${LDFLAGS} \

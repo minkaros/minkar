@@ -10,7 +10,7 @@ LIB = xo
 
 SRCS = libxo.c xo_encoder.c xo_syslog.c
 
-CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${.CURDIR} -I${ROOT_SOURCE_DIR}/BSD/lib/libutil \
 	-DXO_ENCODERDIR=\"/usr/lib/libxo/encoder\" \
 	-Wno-nullability-completeness

@@ -31,7 +31,7 @@ SRCS =	PosixDaemon.c mDNSPosix.c mDNSUNP.c posix_utilities.c \
 	uds_daemon.c mDNSDebug.c dnssd_ipc.c GenLinkedList.c PlatformCommon.c \
 	ClientRequests.c dso.c dso-transport.c
 
-CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${MDNS}/mDNSCore -I${MDNS}/mDNSShared -I${MDNS}/DSO \
 	-I${MDNS}/ServiceRegistration -I${MDNS}/mDNSPosix -fwrapv \
 	-DMDNS_UDS_SERVERPATH=\"/var/run/mDNSResponder\" \

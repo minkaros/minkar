@@ -11,7 +11,9 @@ EXTLIB_SYSTEM =	meson
 EXTLIB_OPTIONS = -Dfreetype=enabled -Dglib=enabled -Dicu=enabled -Dgobject=disabled -Dcairo=disabled \
 		-Dcoretext=disabled -Dchafa=disabled -Dgraphite2=disabled -Dintrospection=disabled \
 		-Ddocs=disabled -Dtests=disabled -Dbenchmark=disabled -Dutilities=disabled
-EXTLIB_LIBS =	libharfbuzz.0.dylib libharfbuzz-icu.0.dylib libharfbuzz-subset.0.dylib
+# No libharfbuzz-subset: nothing links it (patches/0001).
+EXTLIB_PATCHES = 0001-no-subset-library.patch
+EXTLIB_LIBS =	libharfbuzz.0.dylib libharfbuzz-icu.0.dylib
 EXTLIB_LICENSES = COPYING
 
 .include <minkar.extlib.mk>

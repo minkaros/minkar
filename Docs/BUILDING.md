@@ -82,7 +82,8 @@ an x86-64 CPU with AVX if the boot test runs under KVM.
   yacc, public domain: libxkbcommon's parser is generated with it, not
   bison), `ruby` (2.5 or later: JavaScriptCore's build generates code
   with it), and `gperf` and `unifdef` (WebCore's build generates its
-  lookup tables and WebKit's GLib headers with them)
+  lookup tables and WebKit's GLib headers with them), and `bzip2 lbzip2`
+  (tar unpacks the `.tar.bz2` downloads, pcre2's among them, with them)
 * Bootable image and boot test: `nasm gdisk dosfstools mtools hfsprogs`,
   `qemu-system-x86 ovmf` (the boot test runs QEMU under TCG unless
   `BOOTTEST_ACCEL=kvm`; its VM is an Ivy Bridge, `-cpu IvyBridge`, since
@@ -133,6 +134,46 @@ Outputs, under `../build`:
 * `sysroot/` - the root file system
 * `kernelcache` - the prelinked kernel and extensions
 
+### ccache (optional)
+
+`MINKAR_CCACHE=yes` compiles C, C++ and Objective-C through
+[ccache](https://ccache.dev) (`apt install ccache`; `host-setup.sh
+packages` installs it). It is off by default, and nothing else changes
+when it is off.
+
+    sudo env MINKAR_CCACHE=yes tools/ci/build-stages.sh
+    sudo bmake -m /work/minkar/BSD/share/mk -j20 MINKAR_CCACHE=yes
+
+* `MINKAR_CCACHE_DIR`: the cache, by default `ccache` beside the build
+  tree (`../ccache` from it: outside the source and the build trees, so
+  removing `../build` for a build from scratch keeps it).
+* `MINKAR_CCACHE_SIZE`: its maximum size, by default `30G`. A build of
+  everything fills about 1.4 GB (measured 7 Dec 2026).
+* The compilers become two scripts, `../build/ccache-bin/clang` and
+  `clang++`, which run the toolchain's through ccache; they are `CC` and
+  `CXX` for the bmake builds and the compilers of the external libraries'
+  CMake, Meson and autotools files. Swift is not cached.
+* A header changed in the SDK is never served from the cache: ccache's
+  direct mode hashes every header a file includes and the command line,
+  `--sysroot` included, and the scripts leave its sloppiness empty
+  (strict), whatever ccache's own configuration says.
+* WebKit is the exception: its files use precompiled headers, which
+  ccache caches only with the `pch_defines` and `time_macros`
+  sloppiness. WebKit's build asks for those two
+  (`MINKAR_CCACHE_SLOPPINESS`), builds its precompiled headers without
+  timestamps and has clang check them by content; ccache hashes the
+  `.pch` file's contents. Its two uses of the time macros (mimalloc's
+  banner, JavaScriptCore's bytecode cache version) keep, from the cache,
+  the date of the build that compiled them. Without ccache, WebKit's
+  CMake and Meson's host builds no longer pick it up on their own.
+* Turning it on or off in a build tree that already exists reaches the
+  external libraries when they are set up again (from scratch, or after
+  a change to `minkar.extlib.mk`); the rest takes it at once.
+* ccache identifies the compiler by its contents (`compiler_check =
+  content`), not by its date: a build from scratch unpacks the toolchain
+  again.
+* `ccache -s` with `CCACHE_DIR` set to the cache shows its hits.
+
 ## Expected times
 
 Measured from scratch on 2026-11-30, at `devel` `5cfe359f5b` (after R1), on
@@ -151,7 +192,7 @@ toolchain's two archives already downloaded), with
 | `Frameworks` | 33 min 46 s |
 | `Kernel/Extensions` | 1 min 22 s |
 | `CoreServices` | 2 min 20 s |
-| `BSD` (WPE WebKit and JavaScriptCore, Mesa, FFmpeg, Ruby, Python, Perl...) | 55 min 12 s |
+| `BSD` (WPE WebKit, Mesa, FFmpeg, Ruby, Python, Perl...) | 55 min 12 s |
 | `Frameworks/WebKit` | 7 s (its engine is built in `BSD`) |
 | `SystemLibrary` | 43 s |
 | Everything after `Developer` | 1 h 45 min |

@@ -17,7 +17,7 @@
 
 all: ${.OBJDIR}/.installed
 
-RSYNC_JOBS =	-j${.MAKE.JOBS:U1}
+RSYNC_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 ${.OBJDIR}/rsync: ${.CURDIR}/Makefile
 	sh ${ROOT_SOURCE_DIR}/tools/build/autotools-times.sh ${.CURDIR}/dist

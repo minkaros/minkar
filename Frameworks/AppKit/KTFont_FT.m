@@ -89,6 +89,7 @@
    FT_Face    face=[o2Font face];
 
    int i;
+   [o2Font lockFace];
    for(i=0; i<length; i++)
    {
       /* Minkar: a surrogate pair is its character's glyph, the second
@@ -103,20 +104,24 @@
       }
       glyphs[i]=FT_Get_Char_Index(face, characters[i]);
    }
+   [o2Font unlockFace];
 }
 
 /* A glyph's advance at this size, loaded once: loading it runs the font's
    hinting, and layout and drawing ask for it again and again. */
 static CGFloat cachedAdvance(KTFont_FT *self,CGGlyph glyph) {
-   NSNumber *key=[NSNumber numberWithUnsignedShort:glyph];
-   NSNumber *value;
+   NSNumber  *key=[NSNumber numberWithUnsignedShort:glyph];
+   NSNumber  *value;
+   O2Font_FT *o2Font=(O2Font_FT *)self->_font;
+   CGFloat    advance=0;
 
+   /* The cache and the face, one thread at a time: a font is used on
+      several (WebRender's), and other fonts of the same face load too. */
+   [o2Font lockFace];
    if(self->_advanceCache==nil)
     self->_advanceCache=[[NSMutableDictionary alloc] init];
    if((value=[self->_advanceCache objectForKey:key])==nil){
-    O2Font_FT *o2Font=(O2Font_FT *)self->_font;
-    FT_Face    face=[o2Font face];
-    CGFloat    advance=0;
+    FT_Face face=[o2Font face];
 
     [o2Font setPixelSize:self->_size];
     /* The pen's advance (26.6 fixed point), not the bitmap's left side
@@ -126,7 +131,9 @@ static CGFloat cachedAdvance(KTFont_FT *self,CGGlyph glyph) {
     value=[NSNumber numberWithDouble:advance];
     [self->_advanceCache setObject:value forKey:key];
    }
-   return [value doubleValue];
+   advance=[value doubleValue];
+   [o2Font unlockFace];
+   return advance;
 }
 
 -(void)getAdvancements:(CGSize *)advancements forGlyphs:(const CGGlyph *)glyphs count:(unsigned)count {
@@ -252,15 +259,15 @@ static int outlineCubicTo(const FT_Vector *c1,const FT_Vector *c2,const FT_Vecto
 
    if(face==NULL || face->units_per_EM==0)
     return path;
-   @synchronized(o2Font){
-    if(FT_Load_Glyph(face,glyph,FT_LOAD_NO_SCALE|FT_LOAD_NO_HINTING|FT_LOAD_NO_BITMAP)==0 &&
-       face->glyph->format==FT_GLYPH_FORMAT_OUTLINE){
-     state.scale=_size/face->units_per_EM;
-     FT_Outline_Decompose(&face->glyph->outline,&funcs,&state);
-     if(state.open)
-      CGPathCloseSubpath(path);
-    }
+   [o2Font lockFace];
+   if(FT_Load_Glyph(face,glyph,FT_LOAD_NO_SCALE|FT_LOAD_NO_HINTING|FT_LOAD_NO_BITMAP)==0 &&
+      face->glyph->format==FT_GLYPH_FORMAT_OUTLINE){
+    state.scale=_size/face->units_per_EM;
+    FT_Outline_Decompose(&face->glyph->outline,&funcs,&state);
+    if(state.open)
+     CGPathCloseSubpath(path);
    }
+   [o2Font unlockFace];
    return path;
 }
 

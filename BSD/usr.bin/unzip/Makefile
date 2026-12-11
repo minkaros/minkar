@@ -31,7 +31,7 @@ ${.OBJDIR}/build/unzip: ${.CURDIR}/Makefile
 .endfor
 	cd ${.OBJDIR}/build && patch -s -p1 < ${.CURDIR}/patches/minkar-altered-version.patch
 	cd ${.OBJDIR}/build && env -u CFLAGS -u LDFLAGS MAKEFLAGS="" \
-	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} -f unix/Makefile unzip \
+	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -f unix/Makefile unzip \
 	    CC=${CC} LD=${CC} IZ_BZIP2=${BZ} D_USE_BZ2= LIBBZ2= \
 	    CFLAGS="--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -O2 -Wno-nullability-completeness" \
 	    LOCAL_UNZIP="${UNZIP_LOC}" \

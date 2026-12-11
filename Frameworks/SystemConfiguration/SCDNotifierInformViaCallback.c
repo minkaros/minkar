@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2000-2005, 2008-2019 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -53,6 +54,33 @@ removeReceiveRight(SCDynamicStoreRef store, mach_port_t port)
 }
 
 
+#if	defined(__MINKAR__)
+/*
+ * Remove our receive right, and our send right too if we still hold it: a
+ * request that was not sent left it here, one that reached the server took
+ * it (also when the server died before replying, MIG_SERVER_DIED).
+ */
+static void
+removeRights(SCDynamicStoreRef store, mach_port_t port)
+{
+	mach_port_urefs_t	srefs	= 0;
+
+	if (mach_port_get_refs(mach_task_self(), port, MACH_PORT_RIGHT_SEND, &srefs) != KERN_SUCCESS) {
+		srefs = 0;
+	}
+#ifdef	HAVE_MACHPORT_GUARDS
+	(void) mach_port_destruct(mach_task_self(), port, -(mach_port_delta_t)srefs, (mach_port_context_t)store);
+#else	// HAVE_MACHPORT_GUARDS
+	if (srefs > 0) {
+		(void) mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_SEND, -(mach_port_delta_t)srefs);
+	}
+	(void) mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_RECEIVE, -1);
+#endif	// HAVE_MACHPORT_GUARDS
+	return;
+}
+#endif	// __MINKAR__
+
+
 #define	MAX_INVALID_RIGHT_RETRY	3
 
 static mach_port_t
@@ -67,6 +95,7 @@ addNotifyPort(SCDynamicStoreRef store)
 	int					sc_status;
 	SCDynamicStorePrivateRef		storePrivate	= (SCDynamicStorePrivateRef)store;
 	int					try		= 0;
+	Boolean					portGone;
 
 	/* allocate a mach port for the SCDynamicStore notifications */
 
@@ -139,7 +168,19 @@ addNotifyPort(SCDynamicStoreRef store)
 	__MACH_PORT_DEBUG(TRUE, "*** addNotifyPort", port);
 	kr = notifyviaport(storePrivate->server, port, 0, (int *)&sc_status);
 
-	if (kr == MACH_SEND_INVALID_RIGHT) {
+#if	defined(__MINKAR__)
+	/*
+	 * MIG_SERVER_DIED: the request reached the server, and the send right
+	 * it moved went with it when the server died. As with
+	 * MACH_SEND_INVALID_RIGHT, passing this port again cannot work (the
+	 * retry failed with MACH_SEND_INVALID_RIGHT and a guard): remove it
+	 * and allocate another.
+	 */
+	portGone = (kr == MACH_SEND_INVALID_RIGHT) || (kr == MIG_SERVER_DIED);
+#else	// __MINKAR__
+	portGone = (kr == MACH_SEND_INVALID_RIGHT);
+#endif	// __MINKAR__
+	if (portGone) {
 		/*
 		 * the notifyviaport() call was not able to pass/process
 		 * the [notify port] send right.  This was most likely due
@@ -154,14 +195,18 @@ addNotifyPort(SCDynamicStoreRef store)
 		       try,
 		       mach_error_string(kr));
 
+#if	defined(__MINKAR__)
+		removeRights(store, port);
+#else	// __MINKAR__
 		removeReceiveRight(store, port);
+#endif	// __MINKAR__
 	}
 
 	if (__SCDynamicStoreCheckRetryAndHandleError(store,
 						     kr,
 						     &sc_status,
 						     "SCDynamicStore callback notifyviaport()")) {
-		if (kr == MACH_SEND_INVALID_RIGHT) {
+		if (portGone) {
 			if (try <= MAX_INVALID_RIGHT_RETRY) {
 				goto retry_allocate;
 			}
@@ -179,11 +224,18 @@ addNotifyPort(SCDynamicStoreRef store)
 	}
 
 	if (kr != KERN_SUCCESS) {
+#if	defined(__MINKAR__)
+		/* a port already removed above is not removed again */
+		if (!portGone) {
+			removeRights(store, port);
+		}
+#else	// __MINKAR__
 		if ((kr == MACH_SEND_INVALID_DEST) || (kr == MIG_SERVER_DIED)) {
 			/* remove the send right that we tried (but failed) to pass to the server */
 			(void) mach_port_deallocate(mach_task_self(), port);
 		}
 		removeReceiveRight(store, port);
+#endif	// __MINKAR__
 		goto fail;
 	}
 

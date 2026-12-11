@@ -318,8 +318,6 @@ update_thread(void *nothing __attribute__((unused)))
 	return NULL;
 }
 
-#define PID1_CRASH_LOGFILE "/var/log/launchd-pid1.crash"
-
 /* This hack forces the dynamic linker to resolve these symbols ASAP */
 static __attribute__((unused)) typeof(sync) *__junk_dyld_trick1 = sync;
 static __attribute__((unused)) typeof(sleep) *__junk_dyld_trick2 = sleep;
@@ -405,7 +403,6 @@ do_pid1_crash_diagnosis_mode2(const char *msg)
 	fprintf(stdout, "    gdb attach %d\n", getppid());
 	fprintf(stdout, "To exit this shell and shut down:\n");
 	fprintf(stdout, "    kill -9 1\n");
-	fprintf(stdout, "A sample of PID 1 has been written to %s\n", PID1_CRASH_LOGFILE);
 	fprintf(stdout, "\n");
 	fflush(stdout);
 
@@ -419,30 +416,9 @@ fatal_signal_handler(int sig, siginfo_t *si, void *uap __attribute__((unused)))
 {
 	const char *doom_why = "at instruction";
 	char msg[128];
-#if 0
-	char *sample_args[] = { "/usr/bin/sample", "1", "1", "-file", PID1_CRASH_LOGFILE, NULL };
-	pid_t sample_p;
-	int wstatus;
-#endif
 
 	crash_addr = si->si_addr;
 	crash_pid = si->si_pid;
-#if 0
-	setenv("XPC_SERVICES_UNAVAILABLE", "1", 0);
-	unlink(PID1_CRASH_LOGFILE);
-
-	switch ((sample_p = vfork())) {
-	case 0:
-		execve(sample_args[0], sample_args, environ);
-		_exit(EXIT_FAILURE);
-		break;
-	default:
-		waitpid(sample_p, &wstatus, 0);
-		break;
-	case -1:
-		break;
-	}
-#endif
 	switch (sig) {
 	default:
 	case 0:

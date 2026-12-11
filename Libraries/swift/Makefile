@@ -104,7 +104,7 @@ ${BUILD}/.minkar-setup: ${SRC}/.minkar-patches ${CROSS} ${.CURDIR}/Makefile
 	touch ${.TARGET}
 
 build-swift-runtime: .PHONY ${BUILD}/.minkar-setup
-	${TOOLENV} ninja -j${JOBS:U10} -C ${BUILD} ${TARGETS} \
+	${TOOLENV} ninja -j${JOBS:U10} ${NESTED_LOAD} -C ${BUILD} ${TARGETS} \
 	    > ${.OBJDIR}/stdlib-build.log 2>&1 || \
 	    { grep -A8 FAILED ${.OBJDIR}/stdlib-build.log | head -40; exit 1; }
 

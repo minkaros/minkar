@@ -61,6 +61,11 @@ pid_t getpid(void);
 
 static void xpc_connection_deliver_error(struct xpc_connection *conn, xpc_object_t error);
 
+/* Every connection (none is freed yet), for fork(). */
+static TAILQ_HEAD(, xpc_connection) xpc_connections =
+    TAILQ_HEAD_INITIALIZER(xpc_connections);
+static pthread_mutex_t xpc_connections_lock = PTHREAD_MUTEX_INITIALIZER;
+
 static dispatch_queue_t
 xpc_default_target(void)
 {
@@ -97,6 +102,9 @@ xpc_connection_alloc(const char *name, dispatch_queue_t targetq)
 	conn->xc_target_queue = targetq;
 	dispatch_set_target_queue(conn->xc_recv_queue, targetq ? targetq : xpc_default_target());
 	dispatch_suspend(conn->xc_recv_queue);
+	pthread_mutex_lock(&xpc_connections_lock);
+	TAILQ_INSERT_TAIL(&xpc_connections, conn, xc_all);
+	pthread_mutex_unlock(&xpc_connections_lock);
 	return (conn);
 }
 
@@ -171,9 +179,12 @@ xpc_connection_create_from_endpoint(xpc_endpoint_t endpoint)
 	if ((conn = xpc_connection_alloc(NULL, NULL)) == NULL)
 		return (NULL);
 	conn->xc_local_port = (xpc_port_t)xpc_new_receive_port();
-	if (MACH_PORT_VALID(ep->xo_port) &&
-	    mach_port_mod_refs(mach_task_self(), ep->xo_port, MACH_PORT_RIGHT_SEND, 1) == KERN_SUCCESS)
-		conn->xc_remote_port = (xpc_port_t)ep->xo_port;
+	/* A send right of the connection's own (a receive endpoint makes one). */
+	mach_port_t port = _xpc_object_port(ep);
+	if (MACH_PORT_VALID(port) && ((ep->xo_flags & _XPC_PORT_RECEIVE) ?
+	    mach_port_insert_right(mach_task_self(), port, port, MACH_MSG_TYPE_MAKE_SEND) :
+	    mach_port_mod_refs(mach_task_self(), port, MACH_PORT_RIGHT_SEND, 1)) == KERN_SUCCESS)
+		conn->xc_remote_port = (xpc_port_t)port;
 	return ((xpc_connection_t)conn);
 }
 
@@ -273,25 +284,54 @@ xpc_connection_deliver_error(struct xpc_connection *conn, xpc_object_t error)
 	xpc_connection_deliver(conn, error);
 }
 
-/* The remote port died: the peer is gone, or the service ended. */
+/*
+ * The receive right of a client (not a listener: a listener's port is the
+ * service's, or its peers answer on it), once nothing listens on it.
+ */
+static void
+xpc_connection_destroy_local(struct xpc_connection *conn)
+{
+	mach_port_t local = (mach_port_t)conn->xc_local_port;
+
+	if (conn->xc_parent != NULL || (conn->xc_flags & XPC_CONNECTION_MACH_SERVICE_LISTENER))
+		return;
+	conn->xc_local_port = (xpc_port_t)MACH_PORT_NULL;
+	if (MACH_PORT_VALID(local))
+		mach_port_mod_refs(mach_task_self(), local, MACH_PORT_RIGHT_RECEIVE, -1);
+}
+
+/*
+ * The remote port died: the peer is gone, or the service ended. The
+ * source watches the remote send right by name, so the right is released
+ * by its cancel handler, once the source no longer uses the name.
+ */
 static void
 xpc_connection_watch_remote(struct xpc_connection *conn)
 {
 	mach_port_t remote = (mach_port_t)conn->xc_remote_port;
+	dispatch_source_t ds;
 
 	if (!MACH_PORT_VALID(remote) || conn->xc_dead_source != NULL)
 		return;
-	conn->xc_dead_source = dispatch_source_create(DISPATCH_SOURCE_TYPE_MACH_SEND,
+	ds = dispatch_source_create(DISPATCH_SOURCE_TYPE_MACH_SEND,
 	    remote, DISPATCH_MACH_SEND_DEAD, conn->xc_send_queue);
-	dispatch_source_set_event_handler(conn->xc_dead_source, ^{
-		dispatch_source_cancel(conn->xc_dead_source);
+	if (ds == NULL)
+		return;
+	conn->xc_dead_source = ds;
+	dispatch_source_set_cancel_handler(ds, ^{
+		if ((mach_port_t)conn->xc_remote_port == remote)
+			conn->xc_remote_port = (xpc_port_t)MACH_PORT_NULL;
+		mach_port_deallocate(mach_task_self(), remote);
+		dispatch_release(ds);
+	});
+	dispatch_source_set_event_handler(ds, ^{
 		bool named = conn->xc_parent == NULL && conn->xc_name != NULL;
 		if (named) {
 			/* The next message looks the service up again. */
-			mach_port_deallocate(mach_task_self(), (mach_port_t)conn->xc_remote_port);
 			conn->xc_remote_port = (xpc_port_t)MACH_PORT_NULL;
-			dispatch_release(conn->xc_dead_source);
-			conn->xc_dead_source = NULL;
+			if (conn->xc_dead_source == ds)
+				conn->xc_dead_source = NULL;
+			dispatch_source_cancel(ds);
 			/* Once per instance: its process exit may say it too. */
 			if (!conn->xc_interrupted) {
 				conn->xc_interrupted = true;
@@ -301,7 +341,7 @@ xpc_connection_watch_remote(struct xpc_connection *conn)
 			xpc_connection_deliver_error(conn, XPC_ERROR_CONNECTION_INVALID);
 		}
 	});
-	dispatch_resume(conn->xc_dead_source);
+	dispatch_resume(ds);
 }
 
 /*
@@ -366,9 +406,17 @@ xpc_connection_resume(xpc_connection_t xconn)
 			}
 		} else if (conn->xc_parent == NULL) {
 			if (MACH_PORT_VALID((mach_port_t)conn->xc_local_port)) {
-				conn->xc_recv_source = transport->xt_create_client_source(
+				dispatch_source_t rs = transport->xt_create_client_source(
 				    conn->xc_local_port, conn, conn->xc_send_queue);
-				dispatch_resume(conn->xc_recv_source);
+
+				conn->xc_recv_source = rs;
+				/* Nothing listens on the port any more: it goes. */
+				dispatch_source_set_cancel_handler(rs, ^{
+					xpc_connection_destroy_local(conn);
+					conn->xc_recv_source = NULL;
+					dispatch_release(rs);
+				});
+				dispatch_resume(rs);
 			}
 			if (MACH_PORT_VALID((mach_port_t)conn->xc_remote_port))
 				xpc_connection_watch_remote(conn);
@@ -558,10 +606,18 @@ xpc_connection_cancel(xpc_connection_t xconn)
 	dispatch_async(conn->xc_send_queue, ^{
 		struct xpc_connection *parent = conn->xc_parent;
 
+		/* Its own rights go with their sources' cancel handlers, or now. */
 		if (conn->xc_recv_source != NULL && parent == NULL)
 			dispatch_source_cancel(conn->xc_recv_source);
-		if (conn->xc_dead_source != NULL)
+		else
+			xpc_connection_destroy_local(conn);
+		if (conn->xc_dead_source != NULL) {
 			dispatch_source_cancel(conn->xc_dead_source);
+			conn->xc_dead_source = NULL;
+		} else if (MACH_PORT_VALID((mach_port_t)conn->xc_remote_port)) {
+			mach_port_deallocate(mach_task_self(), (mach_port_t)conn->xc_remote_port);
+			conn->xc_remote_port = (xpc_port_t)MACH_PORT_NULL;
+		}
 		if (conn->xc_proc_source != NULL)
 			dispatch_source_cancel(conn->xc_proc_source);
 		if (parent != NULL) {
@@ -831,3 +887,39 @@ xpc_connection_destroy_peer(void *context __unused)
 {
 }
 
+#pragma mark fork()
+
+void
+_xpc_connection_atfork_prepare(void)
+{
+	pthread_mutex_lock(&xpc_connections_lock);
+}
+
+void
+_xpc_connection_atfork_parent(void)
+{
+	pthread_mutex_unlock(&xpc_connections_lock);
+}
+
+/*
+ * In the child, every connection is its parent's: its ports are names the
+ * child does not have (or that name other rights), and its sources do not
+ * run. Each one is cancelled without a word: no right is released, no
+ * event is delivered, and a message sent on it fails as on any cancelled
+ * connection.
+ */
+void
+_xpc_connection_atfork_child(void)
+{
+	struct xpc_connection *conn;
+
+	pthread_mutex_init(&xpc_connections_lock, NULL);
+	TAILQ_FOREACH(conn, &xpc_connections, xc_all) {
+		pthread_mutex_init(&conn->xc_lock, NULL);
+		conn->xc_local_port = (xpc_port_t)MACH_PORT_NULL;
+		conn->xc_remote_port = (xpc_port_t)MACH_PORT_NULL;
+		conn->xc_cancelled = true;
+		conn->xc_error_sent = true;
+		conn->xc_proc_pid = 0;
+	}
+}

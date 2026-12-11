@@ -45,13 +45,7 @@
 #   EXTLIB_LICENSES     license files in the source tree, installed in
 #                       /usr/share/licenses/${EXTLIB}
 #   EXTLIB_SUBDIR       the source tree's subdirectory to build, if not the top
-#   EXTLIB_FRAMEWORKS   frameworks the project installs in lib (names without
-#                       .framework), copied to LIB_DEST with their install
-#                       names there
-#   EXTLIB_HELPERS      programs of the build directory put in a framework,
-#                       as PATH:FRAMEWORK (e.g. bin/jsc:JavaScriptCore): in
-#                       its Versions/Current/Helpers, using it from LIB_DEST
-#   EXTLIB_ENV          more environment for every step
+#   EXTLIB_ENV         more environment for every step
 #   EXTLIB_SUBPROJECTS  Meson subprojects to put in the tree, each fetched by
 #                       ${EXTLIB_DIR}/MANIFEST.<name> (Meson itself downloads
 #                       nothing: --wrap-mode=nodownload)
@@ -123,6 +117,10 @@ MK_DIR :=		${.PARSEDIR}
 FETCH =			sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
 EXTLIB_CACHE ?=		${ROOT_BINARY_DIR:U${.OBJDIR}}/src-cache
 TC =			${TOOLCHAIN}/usr/bin
+# The compilers: the toolchain's clang and clang++, or with MINKAR_CCACHE=yes
+# the scripts the top Makefile makes to run them through ccache.
+EXTLIB_CC =		${MINKAR_CC:U${TC}/clang}
+EXTLIB_CXX =		${MINKAR_CXX:U${TC}/clang++}
 SDK =			${MINKAR_SDKROOT}
 PYTHON3 ?=		python3
 
@@ -171,8 +169,14 @@ TOOLENV =	env -u MACOSX_DEPLOYMENT_TARGET PATH=${VENV}/bin:${HOST_PREFIX}/bin:$$
 all: install-extlib
 
 # The tree with our patches, made again when they or the manifest change,
-# or the recipe (where EXTLIB_PATCHES is: a patch taken off the list
-# changes no file the tree depends on otherwise). An autotools tree's
+# or the list of patches (a patch taken off the list changes no file the
+# tree depends on otherwise). Their dates only say when to look: the
+# stamp holds a checksum of the patches, the manifests and the list, and
+# the tree is made again only when it differs, so a recipe edited for
+# anything else (a comment, an option, ninja's jobs) keeps it. A source
+# tree in the repository (EXTLIB_SOURCE) is copied again whenever its
+# Makefile changes, as before: its files are not in the checksum. An
+# autotools tree's
 # generated files are made newer than their sources, in their order
 # (aclocal.m4, then what is made from it, a second later: the same instant
 # is not enough, as find touches them in its own order), both in the past:
@@ -188,8 +192,17 @@ _EXTLIB_PRISTINE =	echo ${EXTLIB_SOURCE}
 _EXTLIB_ORIGIN =	${EXTLIB_MANIFEST}
 _EXTLIB_PRISTINE =	${FETCH} ${EXTLIB_MANIFEST} ${EXTLIB_CACHE}
 .endif
-${SRC}/.minkar-patches: ${EXTLIB_PATCHES:@p@${EXTLIB_DIR}/patches/${p}@} ${_EXTLIB_ORIGIN} \
-    ${EXTLIB_SUBPROJECTS:@p@${EXTLIB_DIR}/MANIFEST.${p}@} ${.CURDIR}/Makefile
+_EXTLIB_TREE_FILES =	${EXTLIB_PATCHES:@p@${EXTLIB_DIR}/patches/${p}@} ${_EXTLIB_ORIGIN} \
+			${EXTLIB_SUBPROJECTS:@p@${EXTLIB_DIR}/MANIFEST.${p}@}
+_EXTLIB_TREE_KEY =	{ echo ${EXTLIB_SYSTEM:Q} ${EXTLIB_PATCHES:Q} ${EXTLIB_SUBPROJECTS:Q} \
+			    ${EXTLIB_SUBPROJECTS_DIR:Q} ${_EXTLIB_PRISTINE:Q}; \
+			  cat ${_EXTLIB_TREE_FILES}; } | cksum
+${SRC}/.minkar-patches: ${_EXTLIB_TREE_FILES} ${.CURDIR}/Makefile
+	@key=$$(${_EXTLIB_TREE_KEY}) && \
+	if [ -d ${SRC} ] && [ "$$key" = "$$(cat ${.TARGET} 2>/dev/null)" ]; then \
+		touch ${.TARGET}; exit 0; \
+	fi && \
+	echo "${EXTLIB}: source tree made with its patches" && \
 	pristine=$$(${_EXTLIB_PRISTINE}) && \
 	rm -rf ${SRC} ${SRC}.part && cp -a $$pristine ${SRC}.part && \
 	for sp in ${EXTLIB_SUBPROJECTS}; do \
@@ -206,43 +219,60 @@ ${SRC}/.minkar-patches: ${EXTLIB_PATCHES:@p@${EXTLIB_DIR}/patches/${p}@} ${_EXTL
 		find ${SRC}.part \( -name configure -o -name config.h.in -o \
 		    -name Makefile.in \) -exec touch -d @$$((t + 1)) {} +; \
 	fi && \
-	mv ${SRC}.part ${SRC}
-	cat ${.ALLSRC} | cksum > ${.TARGET}
+	mv ${SRC}.part ${SRC} && \
+	echo "$$key" > ${.TARGET}
 
 # The build files for each system: Meson's cross file (with its linker
 # wrapper), a CMake toolchain file, or the environment autotools takes.
+# Each is written to a new file that replaces the old one only when its
+# text changed: Meson and the CMake build files read them and redo the
+# whole configuration when one of them is newer, as after an edit to
+# this file that does not change them.
+_EXTLIB_REPLACE =	if cmp -s ${.TARGET}.new ${.TARGET}; then rm -f ${.TARGET}.new; \
+			else mv ${.TARGET}.new ${.TARGET}; fi
+
 ${CROSS}: ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in ${ROOT_SOURCE_DIR}/BSD/lib/mesa/ld64-meson.in \
     ${MK_DIR}/minkar.extlib.mk
-	sed -e 's|@TC@|${TC}|g' ${ROOT_SOURCE_DIR}/BSD/lib/mesa/ld64-meson.in > ${LDWRAP}
-	chmod 0755 ${LDWRAP}
-	sed -e 's|@TC@|${TC}|g' -e 's|@SDK@|${SDK}|g' -e 's|@LD@|${LDWRAP}|g' \
-	    ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in > ${.TARGET}
-	echo "sys_root = '${SDK}'" >> ${.TARGET}
-	sed -i "s|^pkg_config_libdir = .*|pkg_config_libdir = ['${SDK}/usr/lib/pkgconfig', '${SDK}/usr/local/lib/pkgconfig', '${SDK}${PRIVATE_DEV}/lib/pkgconfig']|" ${.TARGET}
+	sed -e 's|@TC@|${TC}|g' ${ROOT_SOURCE_DIR}/BSD/lib/mesa/ld64-meson.in > ${LDWRAP}.new
+	chmod 0755 ${LDWRAP}.new
+	if cmp -s ${LDWRAP}.new ${LDWRAP}; then rm -f ${LDWRAP}.new; else mv ${LDWRAP}.new ${LDWRAP}; fi
+	sed -e 's|@TC@/clang++|${EXTLIB_CXX}|g' -e 's|@TC@/clang|${EXTLIB_CC}|g' \
+	    -e 's|@TC@|${TC}|g' -e 's|@SDK@|${SDK}|g' -e 's|@LD@|${LDWRAP}|g' \
+	    ${ROOT_SOURCE_DIR}/BSD/lib/mesa/minkar-cross.ini.in > ${.TARGET}.new
+	echo "sys_root = '${SDK}'" >> ${.TARGET}.new
+	sed -i "s|^pkg_config_libdir = .*|pkg_config_libdir = ['${SDK}/usr/lib/pkgconfig', '${SDK}/usr/local/lib/pkgconfig', '${SDK}${PRIVATE_DEV}/lib/pkgconfig']|" ${.TARGET}.new
+	${_EXTLIB_REPLACE}
 
-# The build host's tools, as a second cross file: written when the
-# Makefile is read, and only when it changes (Meson is set up again then).
-.if !(defined(EXTLIB_HOST) && ${EXTLIB_HOST} == "yes")
-_HOST_INI != mkdir -p ${.OBJDIR} && { echo '[binaries]'; \
-	for t in ${HOST_TOOLS}; do \
-		[ -x ${HOST_PREFIX}/bin/$$t ] && echo "$$t = '${HOST_PREFIX}/bin/$$t'"; \
-	done; true; } > ${HOST_INI}.new && \
-	{ cmp -s ${HOST_INI}.new ${HOST_INI} || mv ${HOST_INI}.new ${HOST_INI}; } && \
-	rm -f ${HOST_INI}.new; echo
-.endif
+# The build host's tools, as a second cross file: every one of them,
+# built yet or not, so the file is the same whatever the order of the
+# build. (It used to name only the tools glib/host had installed when the
+# Makefile was read: the libraries read before it got an empty file, and
+# the next pass, finding the tools, set them up and built them again.) A
+# library whose build runs one of them waits for glib/host (SUBDIR_DEPEND);
+# Meson looks a tool up only when a build asks for it.
+${HOST_INI}: ${MK_DIR}/minkar.extlib.mk
+	{ echo '[binaries]'; \
+	  for t in ${HOST_TOOLS}; do echo "$$t = '${HOST_PREFIX}/bin/$$t'"; done; } > ${.TARGET}.new
+	${_EXTLIB_REPLACE}
 
+# No CMAKE_OSX_ARCHITECTURES: the target's -target flag names the
+# architecture. Set here as a plain variable, a project whose policies
+# predate CMP0126 saw it empty on its first run and x86_64 on every later
+# one, run by ninja: that run renamed the precompiled headers, rebuilt
+# every file that uses one (all of WebKit), and passed them as
+# "-Xarch_x86_64 -include", a form in which ccache does not see the
+# precompiled header and serves objects built with an older one.
 ${CMAKE_TC}: ${MK_DIR}/minkar.extlib.mk
 	{ echo 'set(CMAKE_SYSTEM_NAME Darwin)'; \
 	  echo 'set(CMAKE_SYSTEM_PROCESSOR x86_64)'; \
-	  echo 'set(CMAKE_C_COMPILER ${TC}/clang)'; \
-	  echo 'set(CMAKE_CXX_COMPILER ${TC}/clang++)'; \
+	  echo 'set(CMAKE_C_COMPILER ${EXTLIB_CC})'; \
+	  echo 'set(CMAKE_CXX_COMPILER ${EXTLIB_CXX})'; \
 	  echo 'set(CMAKE_AR ${TC}/llvm-ar)'; \
 	  echo 'set(CMAKE_RANLIB ${TC}/llvm-ranlib)'; \
 	  echo 'set(CMAKE_INSTALL_NAME_TOOL ${TC}/install_name_tool)'; \
 	  echo 'set(CMAKE_LINKER ${TC}/ld64)'; \
 	  echo 'set(CMAKE_OSX_SYSROOT ${SDK})'; \
 	  echo 'set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15)'; \
-	  echo 'set(CMAKE_OSX_ARCHITECTURES x86_64)'; \
 	  echo 'set(CMAKE_C_FLAGS_INIT "${TARGET_FLAGS} ${WARN_FLAGS}")'; \
 	  echo 'set(CMAKE_CXX_FLAGS_INIT "${TARGET_FLAGS} ${WARN_FLAGS}")'; \
 	  echo 'set(CMAKE_SHARED_LINKER_FLAGS_INIT "${TARGET_FLAGS} -fuse-ld=${TC}/ld64")'; \
@@ -253,13 +283,14 @@ ${CMAKE_TC}: ${MK_DIR}/minkar.extlib.mk
 	  echo 'set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)'; \
 	  echo 'set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)'; \
 	  echo 'set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)'; \
-	} > ${.TARGET}
+	} > ${.TARGET}.new
+	${_EXTLIB_REPLACE}
 
 # The linker in CC itself (libtool drops LDFLAGS when it links a library),
 # unused when CC only compiles. Libtool links a library with undefined
 # symbols allowed unless the deployment target says a recent system.
-AUTOTOOLS_ENV =	CC="${TC}/clang ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -Qunused-arguments" \
-		CXX="${TC}/clang++ ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -Qunused-arguments" \
+AUTOTOOLS_ENV =	CC="${EXTLIB_CC} ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -Qunused-arguments" \
+		CXX="${EXTLIB_CXX} ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -Qunused-arguments" \
 		CFLAGS="-O2 ${WARN_FLAGS}" CXXFLAGS="-O2 ${WARN_FLAGS}" \
 		LDFLAGS="-fuse-ld=${TC}/ld64" AR=${TC}/llvm-ar RANLIB=${TC}/llvm-ranlib \
 		NM=${TC}/llvm-nm STRIP=${TC}/llvm-strip LD=${TC}/ld64 \
@@ -285,7 +316,13 @@ ${VENV}/.minkar-requirements: ${REQUIREMENTS}
 
 EXTLIB_TOP =	${SRC}${EXTLIB_SUBDIR:D/${EXTLIB_SUBDIR}}
 
-# Configure again when the tree, the build files or the Makefile change.
+# ninja's jobs: bmake's (ninja's default, the CPUs plus two, when bmake
+# runs alone), held back while the machine is loaded (NESTED_LOAD, from
+# the top Makefile). A library on the stage's critical path can set its
+# own (WPE WebKit's).
+NINJA_JOBS ?=	${.MAKE.JOBS:D-j${.MAKE.JOBS}} ${NESTED_LOAD}
+
+# How each build system configures, builds and installs.
 .if defined(EXTLIB_HOST) && ${EXTLIB_HOST} == "yes"
 .if ${EXTLIB_SYSTEM} == "meson"
 SETUP_DEPS =	${VENV}/.minkar-requirements
@@ -299,20 +336,20 @@ SETUP_CMD =	cmake -G Ninja -S ${EXTLIB_TOP} -B ${BUILD} -DCMAKE_BUILD_TYPE=Relea
 .else
 .error minkar.extlib.mk: EXTLIB_HOST builds with meson or cmake
 .endif
-BUILD_CMD =	ninja -C ${BUILD} ${EXTLIB_TARGETS}
+BUILD_CMD =	ninja -C ${BUILD} ${NINJA_JOBS} ${EXTLIB_TARGETS}
 .elif ${EXTLIB_SYSTEM} == "meson"
 SETUP_DEPS =	${CROSS} ${HOST_INI} ${VENV}/.minkar-requirements
 SETUP_CMD =	meson setup ${BUILD} ${EXTLIB_TOP} --cross-file=${CROSS} --cross-file=${HOST_INI} \
 		--wrap-mode=nodownload \
 		-Dbuildtype=release -Dprefix=/usr -Dlibdir=lib -Ddefault_library=shared ${EXTLIB_OPTIONS}
-BUILD_CMD =	ninja -C ${BUILD} ${EXTLIB_TARGETS}
+BUILD_CMD =	ninja -C ${BUILD} ${NINJA_JOBS} ${EXTLIB_TARGETS}
 STAGE_CMD =	DESTDIR=${STAGE} ninja -C ${BUILD} install
 .elif ${EXTLIB_SYSTEM} == "cmake"
 SETUP_DEPS =	${CMAKE_TC}
 SETUP_CMD =	cmake -G Ninja -S ${EXTLIB_TOP} -B ${BUILD} -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TC} \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib \
 		-DCMAKE_INSTALL_NAME_DIR=${LIB_DEST} -DBUILD_SHARED_LIBS=ON ${EXTLIB_OPTIONS}
-BUILD_CMD =	ninja -C ${BUILD} ${EXTLIB_TARGETS}
+BUILD_CMD =	ninja -C ${BUILD} ${NINJA_JOBS} ${EXTLIB_TARGETS}
 STAGE_CMD =	DESTDIR=${STAGE} ninja -C ${BUILD} install
 .elif ${EXTLIB_SYSTEM} == "autotools"
 SETUP_DEPS =
@@ -327,24 +364,48 @@ STAGE_CMD =	gmake -C ${BUILD} DESTDIR=${STAGE} install
 SETUP_DEPS =
 SETUP_CMD =	mkdir -p ${BUILD} && cd ${BUILD} && ${EXTLIB_TOP}/configure \
 		--prefix=/usr --libdir=/usr/lib ${EXTLIB_OPTIONS}
-BUILD_CMD =	gmake -C ${BUILD} -j${.MAKE.JOBS:U1} ${EXTLIB_TARGETS}
+BUILD_CMD =	gmake -C ${BUILD} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} ${EXTLIB_TARGETS}
 STAGE_CMD =	gmake -C ${BUILD} DESTDIR=${STAGE} install
 .else
 .error minkar.extlib.mk: EXTLIB_SYSTEM ${EXTLIB_SYSTEM}: meson, cmake, autotools or configure
 .endif
 .if ${EXTLIB_SYSTEM} == "autotools" && !(defined(EXTLIB_HOST) && ${EXTLIB_HOST} == "yes")
-BUILD_CMD =	gmake -C ${BUILD} -j${.MAKE.JOBS:U1} ${EXTLIB_TARGETS}
+BUILD_CMD =	gmake -C ${BUILD} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} ${EXTLIB_TARGETS}
 .endif
 
 .if defined(EXTLIB_STAGE_CMD)
 STAGE_CMD =	${EXTLIB_STAGE_CMD}
 .endif
 
+# Like the tree, the configuration is keyed by what it is made from, not by
+# the dates of the recipe and this file: the configure command and its
+# environment as given (EXTLIB_OPTIONS, EXTLIB_ENV), the build files
+# (SETUP_DEPS: the CMake toolchain file, Meson's cross files, the pinned
+# Meson) and the tree's own key. When the key is the same, nothing is
+# configured or built again. When only the configuration changed, a CMake
+# build is configured again in place, from an empty cache (an option taken
+# off the command line does not stay in it), and ninja builds again only
+# what the new configuration changes; a new tree, or another build system,
+# starts from an empty build directory.
+_EXTLIB_SETUP_KEY =	{ echo ${SETUP_CMD:Q}; echo ${TOOLENV:Q}; \
+			  cat ${SETUP_DEPS} ${SRC}/.minkar-patches; } | cksum
 ${BUILD}/.minkar-setup: ${SRC}/.minkar-patches ${SETUP_DEPS} ${.CURDIR}/Makefile ${MK_DIR}/minkar.extlib.mk
-	rm -rf ${BUILD}
-	${TOOLENV} sh -c '${SETUP_CMD}' > ${.OBJDIR}/setup.log 2>&1 || \
-	    { tail -40 ${.OBJDIR}/setup.log; exit 1; }
-	touch ${.TARGET}
+	@key=$$(${_EXTLIB_SETUP_KEY}) && \
+	if [ "$$key" = "$$(cat ${.TARGET} 2>/dev/null)" ]; then \
+		touch ${.TARGET}; exit 0; \
+	fi && \
+	tree=$$(cat ${SRC}/.minkar-patches) && \
+	if [ ${EXTLIB_SYSTEM} = cmake ] && [ -f ${BUILD}/CMakeCache.txt ] && \
+	    [ "$$tree" = "$$(cat ${BUILD}/.minkar-tree 2>/dev/null)" ]; then \
+		echo "${EXTLIB}: configured again, its build kept"; \
+		rm -rf ${BUILD}/CMakeCache.txt ${BUILD}/CMakeFiles/[0-9]*; \
+	else \
+		echo "${EXTLIB}: configured from an empty build directory"; \
+		rm -rf ${BUILD}; \
+	fi && \
+	{ ${TOOLENV} sh -c '${SETUP_CMD}' > ${.OBJDIR}/setup.log 2>&1 || \
+	    { tail -40 ${.OBJDIR}/setup.log; exit 1; }; } && \
+	echo "$$tree" > ${BUILD}/.minkar-tree && echo "$$key" > ${.TARGET}
 
 build-extlib: .PHONY ${BUILD}/.minkar-setup
 	${TOOLENV} sh -c '${BUILD_CMD}'
@@ -462,25 +523,6 @@ _install-extlib: .PHONY
 			rsync -lc $$f ${SDK}${LIB_DEST}/ && rsync -lc $$f ${SYSROOT_DIR}${LIB_DEST}/ || exit 1; \
 		done; \
 	done
-	for fw in ${EXTLIB_FRAMEWORKS}; do \
-		d=${STAGE}/usr/lib/$$fw.framework; \
-		test -d $$d || { echo "minkar.extlib.mk: $$fw.framework not built" >&2; exit 1; }; \
-		v=$$(readlink $$d/Versions/Current); \
-		${TC}/install_name_tool -id ${LIB_DEST}/$$fw.framework/Versions/$$v/$$fw $$d/Versions/$$v/$$fw || exit 1; \
-		for dest in ${SDK}${LIB_DEST} ${SYSROOT_DIR}${LIB_DEST}; do \
-			rsync -rlc --delete $$d $$dest/ || exit 1; \
-		done; \
-	done
-	for h in ${EXTLIB_HELPERS}; do \
-		prog=${BUILD}/$${h%%:*}; fw=$${h##*:}; \
-		test -f $$prog || { echo "minkar.extlib.mk: $${h%%:*} not built" >&2; exit 1; }; \
-		v=$$(readlink ${SYSROOT_DIR}${LIB_DEST}/$$fw.framework/Versions/Current); \
-		dir=${SYSROOT_DIR}${LIB_DEST}/$$fw.framework/Versions/$$v/Helpers; \
-		mkdir -p $$dir && rsync -cL $$prog $$dir/ || exit 1; \
-		old=$$(${TC}/otool -L $$prog | awk -v f="/$$fw.framework/" 'NR > 1 && index($$1, f) { print $$1 }'); \
-		[ -z "$$old" ] || ${TC}/install_name_tool -change $$old \
-		    ${LIB_DEST}/$$fw.framework/Versions/$$v/$$fw $$dir/$${prog##*/} || exit 1; \
-	done
 	for m in ${EXTLIB_MODULES}; do \
 		f=${STAGE}/usr/$$m; test -f $$f || { echo "minkar.extlib.mk: $$m not built" >&2; exit 1; }; \
 		for dep in $$(${TC}/otool -L $$f | awk '$$1 ~ /^@rpath\// { print $$1 }'); do \
@@ -515,7 +557,6 @@ _INSTALLS =	${TEST_DIR}
 _INSTALLS =	${HOST_PREFIX}
 .else
 _INSTALLS =	${EXTLIB_LIBS:@l@${SYSROOT_DIR}${LIB_DEST}/${l}@} \
-		${EXTLIB_FRAMEWORKS:@f@${SYSROOT_DIR}${LIB_DEST}/${f}.framework@} \
 		${EXTLIB_DATA:@d@${SYSROOT_DIR}/${d}@} \
 		${EXTLIB_MODULES:@m@${SYSROOT_DIR}/usr/${m}@}
 .endif

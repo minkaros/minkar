@@ -386,9 +386,73 @@ xpc_create_from_plist(uint8_t *buf, size_t length)
 /* sys/codesign.h (private): the kernel's copy of a process's entitlements,
  * a blob header and an XML property list. */
 #define CS_OPS_ENTITLEMENTS_BLOB	7
+int csops(pid_t pid, unsigned int ops, void *useraddr, size_t usersize);
 int csops_audittoken(pid_t pid, unsigned int ops, void *useraddr, size_t usersize,
     audit_token_t *token);
+pid_t getpid(void);
 xpc_object_t xpc_connection_copy_entitlement_value(xpc_connection_t, const char *);
+
+/* csops() of this process, or csops_audittoken() of the token's. */
+static int
+entitlements_op(pid_t pid, audit_token_t *token, void *buf, size_t size)
+{
+	if (token == NULL)
+		return (csops(pid, CS_OPS_ENTITLEMENTS_BLOB, buf, size));
+	return (csops_audittoken(pid, CS_OPS_ENTITLEMENTS_BLOB, buf, size, token));
+}
+
+/*
+ * The entitlements of a process (this one with no token), as the kernel
+ * validated them when it started: the signature's XML property list, a
+ * dictionary. NULL when it has none, or is not the process of the token.
+ */
+static xpc_object_t
+copy_entitlements(pid_t pid, audit_token_t *token)
+{
+	struct { uint32_t magic, length; } header;
+	xpc_object_t all = NULL;
+	uint32_t length;
+	char *blob;
+
+	if (pid <= 0)
+		return (NULL);
+	/* The blob's size first (the header comes back with ERANGE), then all. */
+	header.length = 0;
+	entitlements_op(pid, token, &header, sizeof(header));
+	length = ntohl(header.length);
+	if (length <= sizeof(header) || length > (1 << 20))
+		return (NULL);
+	blob = malloc(length);
+	if (blob == NULL)
+		return (NULL);
+	if (entitlements_op(pid, token, blob, length) == 0)
+		all = xpc_create_from_plist((uint8_t *)blob + sizeof(header),
+		    length - sizeof(header));
+	free(blob);
+	if (all != NULL && xpc_get_type(all) != XPC_TYPE_DICTIONARY) {
+		xpc_release(all);
+		all = NULL;
+	}
+	return (all);
+}
+
+/* One entitlement's value, or all of them with no key; a boolean is
+ * XPC_BOOL_TRUE or XPC_BOOL_FALSE, which callers compare against. */
+static xpc_object_t
+copy_entitlement(pid_t pid, audit_token_t *token, const char *key)
+{
+	xpc_object_t all = copy_entitlements(pid, token), value;
+
+	if (all == NULL || key == NULL)
+		return (all);
+	value = xpc_dictionary_get_value(all, key);
+	if (value != NULL && xpc_get_type(value) == XPC_TYPE_BOOL)
+		value = xpc_bool_get_value(value) ? XPC_BOOL_TRUE : XPC_BOOL_FALSE;
+	else if (value != NULL)
+		xpc_retain(value);
+	xpc_release(all);
+	return (value);
+}
 
 /*
  * The value of one entitlement of the process at the other end of the
@@ -399,38 +463,27 @@ xpc_object_t
 xpc_connection_copy_entitlement_value(xpc_connection_t xconn, const char *entitlement)
 {
 	struct xpc_connection *conn = (struct xpc_connection *)xconn;
-	struct { uint32_t magic, length; } header;
 	audit_token_t token;
-	xpc_object_t all, value = NULL;
-	uint32_t length;
-	char *blob;
 
 	if (conn == NULL || entitlement == NULL)
 		return (NULL);
 	token = conn->xc_creds.xc_audit_token;
-	pid_t pid = conn->xc_creds.xc_remote_pid;
-	if (pid <= 0)
-		return (NULL);
-	/* The blob's size first (the header comes back with ERANGE), then all. */
-	header.length = 0;
-	csops_audittoken(pid, CS_OPS_ENTITLEMENTS_BLOB, &header, sizeof(header), &token);
-	length = ntohl(header.length);
-	if (length <= sizeof(header) || length > (1 << 20))
-		return (NULL);
-	blob = malloc(length);
-	if (blob == NULL)
-		return (NULL);
-	if (csops_audittoken(pid, CS_OPS_ENTITLEMENTS_BLOB, blob, length, &token) == 0) {
-		all = xpc_create_from_plist((uint8_t *)blob + sizeof(header),
-		    length - sizeof(header));
-		if (all != NULL && xpc_get_type(all) == XPC_TYPE_DICTIONARY) {
-			value = xpc_dictionary_get_value(all, entitlement);
-			if (value != NULL)
-				xpc_retain(value);
-		}
-		if (all != NULL)
-			xpc_release(all);
-	}
-	free(blob);
-	return (value);
+	return (copy_entitlement(conn->xc_creds.xc_remote_pid, &token, entitlement));
+}
+
+/*
+ * The same for the process of an audit token (launchd, notifyd: the
+ * sender of a MIG request), or for this process with no token; with no
+ * key, the dictionary of all of them. It answered true for any key and
+ * any process; Darwin 25's kernel gives the XML entitlements to userland
+ * (CS_OPS_ENTITLEMENTS_BLOB, read through MinkarCodeIntegrity), so it
+ * reads them. CS_OPS_DER_ENTITLEMENTS_BLOB is not used: the kernel cannot
+ * turn XML into DER yet.
+ */
+xpc_object_t
+xpc_copy_entitlement_for_token(const char *key, audit_token_t *token)
+{
+	pid_t pid = token != NULL ? (pid_t)token->val[5] : getpid();
+
+	return (copy_entitlement(pid, token, key));
 }

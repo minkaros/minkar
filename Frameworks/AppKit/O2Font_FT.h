@@ -1,6 +1,7 @@
 #import <Onyx2D/O2Font.h>
 
 #import <stddef.h>
+#import <pthread.h>
 #import <ft2build.h>
 #import FT_FREETYPE_H
 #import FT_RENDER_H
@@ -15,9 +16,16 @@
     FT_Long _faceIndex;		/* the face in that file (a collection has several) */
     NSData *_data;		/* the bytes the face is read from, or nil */
     NSDictionary *_variations;	/* axis name -> value, for an instance */
+    pthread_mutex_t _faceLock;	/* the face is used by one thread at a time */
+    BOOL _faceLockMade;
 }
 
 - (FT_Face)face;
+/* A FreeType face is not to be used by two threads at once (its glyph
+ * slot, size and streams are shared): -face and what it gives are used
+ * between these, which nest. */
+- (void)lockFace;
+- (void)unlockFace;
 /* Sets the face's size, only when it changes: FreeType runs the font's
  * hinting program again on every change, the same size or not. */
 - (void)setPixelSize:(CGFloat)size;

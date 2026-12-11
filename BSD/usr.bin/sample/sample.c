@@ -85,6 +85,7 @@ struct thread_samples {
 static task_t target = MACH_PORT_NULL;
 static bool suspended;
 static struct image *images;
+static struct image *image_at(mach_vm_address_t);
 static size_t nimages;
 static struct thread_samples *threads;
 static size_t nthreads, athreads;
@@ -135,7 +136,53 @@ read_target(mach_vm_address_t addr, void *buf, mach_vm_size_t size)
 	    got == size);
 }
 
-/* The images dyld loaded, with where each one's __TEXT begins and ends. */
+/* An image at base, with where its __TEXT ends, and its path. */
+static void
+add_image(mach_vm_address_t base, mach_vm_address_t path)
+{
+	struct image *im = &images[nimages];
+	struct mach_header_64 mh;
+	char *cmds, *p;
+	uint32_t c;
+
+	im->base = base;
+	if (!read_target(im->base, &mh, sizeof(mh)) ||
+	    mh.magic != MH_MAGIC_64)
+		return;
+	cmds = xcalloc(1, mh.sizeofcmds);
+	if (!read_target(im->base + sizeof(mh), cmds, mh.sizeofcmds)) {
+		free(cmds);
+		return;
+	}
+	im->end = im->base;
+	for (c = 0, p = cmds; c < mh.ncmds &&
+	    p + sizeof(struct load_command) <= cmds + mh.sizeofcmds; c++) {
+		struct load_command *lc = (struct load_command *)p;
+
+		if (lc->cmdsize == 0)
+			break;
+		if (lc->cmd == LC_SEGMENT_64) {
+			struct segment_command_64 *sc = (void *)p;
+
+			if (strcmp(sc->segname, "__TEXT") == 0)
+				im->end = im->base + sc->vmsize;
+		}
+		p += lc->cmdsize;
+	}
+	free(cmds);
+	memset(im->path, 0, sizeof(im->path));
+	if (!read_target(path, im->path, sizeof(im->path) - 1))
+		read_target(path, im->path, 256);
+	im->name = strrchr(im->path, '/') ? strrchr(im->path, '/') + 1 :
+	    im->path;
+	nimages++;
+}
+
+/*
+ * The images dyld loaded, with where each one's __TEXT begins and ends,
+ * and dyld itself, which is not in its own list (on Darwin 25 a
+ * program's first frame, start, is in dyld).
+ */
 static void
 read_images(void)
 {
@@ -143,6 +190,7 @@ read_images(void)
 	mach_msg_type_number_t n = TASK_DYLD_INFO_COUNT;
 	struct dyld_all_image_infos all;
 	struct dyld_image_info *infos;
+	mach_vm_address_t dyld;
 	uint32_t i;
 
 	if (task_info(target, TASK_DYLD_INFO, (task_info_t)&di, &n) !=
@@ -155,48 +203,15 @@ read_images(void)
 		free(infos);
 		return;
 	}
-	images = xcalloc(all.infoArrayCount, sizeof(*images));
-	for (i = 0; i < all.infoArrayCount; i++) {
-		struct image *im = &images[nimages];
-		struct mach_header_64 mh;
-		char *cmds, *p;
-		uint32_t c;
-
-		im->base = (mach_vm_address_t)(uintptr_t)infos[i].imageLoadAddress;
-		if (!read_target(im->base, &mh, sizeof(mh)) ||
-		    mh.magic != MH_MAGIC_64)
-			continue;
-		cmds = xcalloc(1, mh.sizeofcmds);
-		if (!read_target(im->base + sizeof(mh), cmds, mh.sizeofcmds)) {
-			free(cmds);
-			continue;
-		}
-		im->end = im->base;
-		for (c = 0, p = cmds; c < mh.ncmds &&
-		    p + sizeof(struct load_command) <= cmds + mh.sizeofcmds; c++) {
-			struct load_command *lc = (struct load_command *)p;
-
-			if (lc->cmdsize == 0)
-				break;
-			if (lc->cmd == LC_SEGMENT_64) {
-				struct segment_command_64 *sc = (void *)p;
-
-				if (strcmp(sc->segname, "__TEXT") == 0)
-					im->end = im->base + sc->vmsize;
-			}
-			p += lc->cmdsize;
-		}
-		free(cmds);
-		memset(im->path, 0, sizeof(im->path));
-		if (!read_target((mach_vm_address_t)(uintptr_t)
-		    infos[i].imageFilePath, im->path, sizeof(im->path) - 1))
-			read_target((mach_vm_address_t)(uintptr_t)
-			    infos[i].imageFilePath, im->path, 256);
-		im->name = strrchr(im->path, '/') ? strrchr(im->path, '/') + 1 :
-		    im->path;
-		nimages++;
-	}
+	images = xcalloc(all.infoArrayCount + 1, sizeof(*images));
+	for (i = 0; i < all.infoArrayCount; i++)
+		add_image((mach_vm_address_t)(uintptr_t)
+		    infos[i].imageLoadAddress, (mach_vm_address_t)(uintptr_t)
+		    infos[i].imageFilePath);
 	free(infos);
+	dyld = (mach_vm_address_t)(uintptr_t)all.dyldImageLoadAddress;
+	if (dyld != 0 && image_at(dyld) == NULL)
+		add_image(dyld, (mach_vm_address_t)(uintptr_t)all.dyldPath);
 }
 
 static int

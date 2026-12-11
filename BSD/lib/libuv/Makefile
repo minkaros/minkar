@@ -28,4 +28,4 @@ ${.OBJDIR}/stage/lib/libuv.a: ${.CURDIR}/Makefile
 	    -DLIBUV_BUILD_SHARED=OFF -DLIBUV_BUILD_TESTS=OFF \
 	    -DLIBUV_BUILD_BENCH=OFF -DBUILD_TESTING=OFF \
 	    -DCMAKE_INSTALL_PREFIX=${.OBJDIR}/stage -DCMAKE_INSTALL_LIBDIR=lib
-	env -u CFLAGS -u LDFLAGS ninja -C ${.OBJDIR}/build -j${.MAKE.JOBS:U1} install
+	env -u CFLAGS -u LDFLAGS ninja -C ${.OBJDIR}/build -j${.MAKE.JOBS:U1} ${NESTED_LOAD} install

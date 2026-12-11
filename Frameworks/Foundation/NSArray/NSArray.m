@@ -537,11 +537,31 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 	return ret;
 }
 
+// Minkar: the mutations pointer is a slot of the state that never changes
+// (it pointed at the object, whose isa word changes whenever another thread
+// retains or releases it: the retain count is in the non-pointer isa). A
+// subclass that changes its count between two calls is reported mutated;
+// mutable subclasses with their own storage override this with a counter.
+OBJC_EXPORT void objc_enumerationMutation(id collection);
+
 -(NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)state objects:(id *)stackbuf count:(NSUInteger)length;
 {
-	NSInteger numObjects=MIN([self count] - state->extra[0], length);
+	NSUInteger count=[self count];
+	NSInteger numObjects;
 	NSInteger i=state->extra[0];
 	NSInteger j=0;
+
+	if(state->state==0){
+		state->state=1;
+		state->extra[1]=count;
+		state->mutationsPtr=&state->extra[2];
+	}
+	else if(count!=state->extra[1]){
+		objc_enumerationMutation(self);
+		state->extra[1]=count;
+	}
+
+	numObjects=(count>state->extra[0]) ? MIN(count-state->extra[0], length) : 0;
 	state->itemsPtr=stackbuf;
 
 	for(j=0; j<numObjects; j++, i++)
@@ -550,8 +570,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 	}
 
 	state->extra[0]+=numObjects;
-	
-	state->mutationsPtr=(unsigned long *)self;
 
 	return numObjects;
 }

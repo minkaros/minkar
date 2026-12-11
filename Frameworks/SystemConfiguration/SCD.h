@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2011, 2016-2018 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -45,6 +46,11 @@ __BEGIN_DECLS
 
 __SCThreadSpecificDataRef
 __SCGetThreadSpecificData		(void);
+
+#if	defined(__MINKAR__)
+void
+__SCThreadSpecificDataForkChild		(void);
+#endif	// __MINKAR__
 
 
 #pragma mark -

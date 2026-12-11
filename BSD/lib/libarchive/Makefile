@@ -1,3 +1,6 @@
+# From ravynOS.
+# Modifications Copyright (c) 2026 The Minkar contributors
+#
 # libarchive (Tim Kientzle and others, BSD-2: COPYING), from FreeBSD's
 # contrib/libarchive in git history (src/), for bsdtar. Static library.
 # config_minkar.h is FreeBSD's config adjusted for Darwin: no ACLs or
@@ -41,7 +44,7 @@ SRCS =	archive_acl.c archive_blake2sp_ref.c archive_blake2s_ref.c archive_check_
 	archive_write_set_format_warc.c archive_write_set_format_xar.c archive_write_set_format_zip.c archive_write_set_passphrase.c \
 	archive_write_set_options.c filter_fork_posix.c
 
-CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness \
 	-DPLATFORM_CONFIG_H=\"${.CURDIR}/config_minkar.h\" \
 	-DHAVE_BZLIB_H=1 -DHAVE_LIBLZMA=1 -DHAVE_LZMA_H=1 -DHAVE_SYSCONF=1 \

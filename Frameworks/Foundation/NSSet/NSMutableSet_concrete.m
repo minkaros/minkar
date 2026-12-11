@@ -81,8 +81,10 @@ NSSet *NSMutableSet_concreteNewWithArray(NSZone *zone,NSArray *array) {
 }
 
 // Minkar: enumerates a snapshot of the members, and a mutation of the collection
-// during the loop raises (mutationsPtr pointed at the object's class, which
-// never changes, so a loop that mutated never stopped).
+// during the loop raises (mutationsPtr pointed at the object's isa word,
+// which a mutation does not change, so a loop that mutated never stopped;
+// and which the non-pointer isa's retain count does change, so a retain
+// or release by another thread was taken for a mutation).
 -(NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)state objects:(id *)stackbuf count:(NSUInteger)length {
    NSArray       *items;
    NSUInteger     n;

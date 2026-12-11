@@ -10,7 +10,7 @@
 SUBDIR =
 LIB =	dqfile
 SRCS =	dqfile.c
-CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -I${.CURDIR}
 
 all: lib${LIB}.a

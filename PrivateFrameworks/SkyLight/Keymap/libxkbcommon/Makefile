@@ -46,9 +46,11 @@ SRCS = \
 	src/utf8.c \
 	src/utils.c
 
-# Objects keep the source tree layout; create it at parse time.
+# Objects keep the source tree layout; create it at parse time. The empty
+# config.h only when it is missing: touched in every build, it made every
+# object (and SkyLight and what links it) out of date.
 _OBJ_DIRS != mkdir -p ${.OBJDIR}/src/compose ${.OBJDIR}/src/xkbcomp && \
-	touch ${.OBJDIR}/config.h && echo ok
+	{ test -e ${.OBJDIR}/config.h || touch ${.OBJDIR}/config.h; } && echo ok
 
 YACC_BIN ?= byacc
 

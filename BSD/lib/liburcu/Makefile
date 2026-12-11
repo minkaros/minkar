@@ -27,7 +27,7 @@ ${STAGE}/usr/lib/liburcu.8.dylib: ${.CURDIR}/Makefile
 	LDFLAGS="--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -fuse-ld=${LD}" \
 	${.CURDIR}/dist/configure --prefix=/usr --host=${CpuArch}-apple-darwin19 \
 	    --disable-static --enable-shared
-	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -j${.MAKE.JOBS:U1} -C src
+	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C src
 	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -C src install DESTDIR=${STAGE}
 	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -C include install DESTDIR=${STAGE}
 	# libtool's .la files name /usr/lib paths of the build machine.

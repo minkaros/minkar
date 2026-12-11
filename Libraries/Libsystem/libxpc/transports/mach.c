@@ -1,6 +1,7 @@
 /*
  * Copyright 2014-2015 iXsystems, Inc.
  * All rights reserved
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted providing that the following conditions
@@ -41,30 +42,27 @@
 #include "../xpc_internal.h"
 
 
+/* The service's send right, and a receive right of our own for its
+ * answers (sent as the reply port with MAKE_SEND, so no send right is
+ * kept). Nothing is left behind on failure. */
 static int
 mach_lookup(const char *name, xpc_port_t *local, xpc_port_t *remote)
 {
 	mach_port_t mp, rmp;
 	kern_return_t kr;
 
-	kr = mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE,
-	    &mp);
-	if (kr != KERN_SUCCESS) {
-		errno = EPERM;
-		return (-1);
-	}
-
-	kr = mach_port_insert_right(mach_task_self(), mp, mp,
-	    MACH_MSG_TYPE_MAKE_SEND);
-	if (kr != KERN_SUCCESS) {
-		errno = EPERM;
-		return (-1);
-	}
-
 	kr = bootstrap_look_up(bootstrap_port, name, &rmp);
 	if (kr != KERN_SUCCESS) {
 		debugf("bootstrap_look_up failed kr=%d", kr);
 		errno = EBUSY;
+		return (-1);
+	}
+
+	kr = mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE,
+	    &mp);
+	if (kr != KERN_SUCCESS) {
+		mach_port_deallocate(mach_task_self(), rmp);
+		errno = EPERM;
 		return (-1);
 	}
 
@@ -161,14 +159,41 @@ struct xpc_mach_message {
 	mach_msg_port_descriptor_t	ports[];
 };
 
+/*
+ * Whether a failed send left the message's rights with the sender. The
+ * kernel takes nothing when it cannot copy in the header (the destination
+ * or reply right is bad) or get a buffer; once it has copied the header in,
+ * a failure destroys every right the message carried, the body's too
+ * (ipc_kmsg_copyin_body). A send that fails after the copy-in gives the
+ * rights back in the message (pseudo-receive); with no timeout and no
+ * MACH_SEND_INTERRUPT that does not happen here.
+ */
+static bool
+mach_send_kept_rights(kern_return_t kr)
+{
+	switch (kr) {
+	case MACH_SEND_INVALID_DEST:
+	case MACH_SEND_INVALID_REPLY:
+	case MACH_SEND_INVALID_HEADER:
+	case MACH_SEND_INVALID_VOUCHER:
+	case MACH_SEND_NO_BUFFER:
+	case MACH_SEND_MSG_TOO_SMALL:
+	case MACH_SEND_TOO_LARGE:
+		return (true);
+	default:
+		return (false);
+	}
+}
+
 static int
 mach_send(xpc_port_t local, xpc_port_t remote, void *buf, size_t len,
-    struct xpc_resource *res, size_t nres)
+    struct xpc_resource *res, size_t nres, bool *kept)
 {
 	struct xpc_mach_message *message;
 	size_t size = sizeof(*message) + nres * sizeof(mach_msg_port_descriptor_t);
 	kern_return_t kr;
 
+	*kept = true;
 	if ((message = calloc(1, size)) == NULL)
 		return (ENOMEM);
 	message->header.msgh_bits = MACH_MSGH_BITS_COMPLEX |
@@ -195,6 +220,7 @@ mach_send(xpc_port_t local, xpc_port_t remote, void *buf, size_t len,
 	free(message);
 	if (kr != KERN_SUCCESS) {
 		debugf("failed, kr=%d", kr);
+		*kept = mach_send_kept_rights(kr);
 		return (kr == MACH_SEND_INVALID_DEST ? EPIPE : EINVAL);
 	}
 	return (0);
@@ -213,6 +239,7 @@ mach_recv(xpc_port_t local, xpc_port_t *remote, void **buf, size_t *len,
 	*len = 0;
 	*res = NULL;
 	*nres = 0;
+	*remote = (xpc_port_t)MACH_PORT_NULL;
 	for (;;) {
 		mach_msg_size_t room = size + MAX_TRAILER_SIZE;
 
@@ -234,7 +261,6 @@ mach_recv(xpc_port_t local, xpc_port_t *remote, void **buf, size_t *len,
 		return (-1);
 	}
 
-	*remote = (xpc_port_t)header->msgh_remote_port;
 	trailer = (mach_msg_audit_trailer_t *)((char *)header + round_msg(header->msgh_size));
 	if (creds != NULL) {
 		/* The token's fields: auid, euid, egid, ruid, rgid, pid, asid. */
@@ -258,23 +284,42 @@ mach_recv(xpc_port_t local, xpc_port_t *remote, void **buf, size_t *len,
 		free(header);
 		return (-1);
 	}
+	/* Every other descriptor is a port; anything else, and the whole
+	 * message goes. */
+	for (mach_msg_size_t i = 0; i < count - 1; i++)
+		if (message->ports[i].type != MACH_MSG_PORT_DESCRIPTOR) {
+			mach_msg_destroy(header);
+			free(header);
+			return (-1);
+		}
 	*len = message->data.size;
 	*buf = malloc(*len ? *len : 1);
 	if (*buf != NULL && *len > 0)
 		memcpy(*buf, message->data.address, *len);
+	if (*buf != NULL && count > 1 &&
+	    (*res = calloc(count - 1, sizeof(struct xpc_resource))) == NULL) {
+		free(*buf);
+		*buf = NULL;
+	}
+	if (*buf == NULL) {
+		/* No memory: the message, its rights and the reply right go. */
+		mach_msg_destroy(header);
+		free(header);
+		*len = 0;
+		return (-1);
+	}
 	vm_deallocate(mach_task_self(), (vm_address_t)message->data.address, message->data.size);
 
-	if (count > 1) {
-		*res = calloc(count - 1, sizeof(struct xpc_resource));
-		for (mach_msg_size_t i = 0; i < count - 1; i++) {
-			(*res)[i].xr_type = XPC_RESOURCE_PORT;
-			(*res)[i].xr_port = message->ports[i].name;
-			(*res)[i].xr_disposition = message->ports[i].disposition;
-		}
-		*nres = count - 1;
+	*remote = (xpc_port_t)header->msgh_remote_port;
+	for (mach_msg_size_t i = 0; i < count - 1; i++) {
+		(*res)[i].xr_type = XPC_RESOURCE_PORT;
+		(*res)[i].xr_port = message->ports[i].name;
+		/* The type received: MACH_MSG_TYPE_PORT_{SEND,SEND_ONCE,RECEIVE}. */
+		(*res)[i].xr_disposition = message->ports[i].disposition;
 	}
+	*nres = count > 1 ? count - 1 : 0;
 	free(header);
-	return (*buf != NULL ? (int)*len : -1);
+	return ((int)*len);
 }
 
 struct xpc_transport mach_transport = {

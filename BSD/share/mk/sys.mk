@@ -1,3 +1,5 @@
+# Modifications Copyright (c) 2026 The Minkar contributors
+
 
 unix		?=	Minkar
 .FreeBSD	?=	false
@@ -148,11 +150,16 @@ AS		?=	${TOOLS}/as
 AFLAGS		?=
 ACFLAGS		?=
 
+# The compilers: the toolchain's, or with MINKAR_CCACHE=yes the scripts
+# the top Makefile makes to run them through ccache (MINKAR_CC and
+# MINKAR_CXX, exported under those names only: an exported CC would be
+# the compiler of every configure script run for the build host).
+
 .if defined(%POSIX)
-CC		?=	${TOOLS}/clang
+CC		?=	${MINKAR_CC:U${TOOLS}/clang}
 CFLAGS		?=	-O
 .else
-CC		?=	${TOOLS}/clang
+CC		?=	${MINKAR_CC:U${TOOLS}/clang}
 CFLAGS		?=	-O2 -pipe
 .if defined(NO_STRICT_ALIASING)
 CFLAGS		+=	-fno-strict-aliasing
@@ -181,7 +188,7 @@ CTFDUMP		?=	${TOOLS}/ctfdump
 CTFFLAGS	+=	-g
 .endif
 
-CXX		?=	${TOOLS}/clang++
+CXX		?=	${MINKAR_CXX:U${TOOLS}/clang++}
 CXXFLAGS	?=	${CFLAGS:N-std=*:N-Wnested-externs:N-W*-prototypes:N-Wno-pointer-sign:N-Wold-style-definition}
 IR_CXXFLAGS	?=	${STATIC_CXXFLAGS:N-O*} ${CXXFLAGS:N-O*}
 PO_CXXFLAGS	?=	${CXXFLAGS}

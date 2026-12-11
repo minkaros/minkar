@@ -68,6 +68,9 @@ ${.OBJDIR}/Combine.o: ${HELPERS}/module.modulemap
 	    -emit-module-interface-path ${MODULE}/${MODTRIPLE}.swiftinterface \
 	    -emit-module-doc-path ${MODULE}/${MODTRIPLE}.swiftdoc \
 	    $$(find ${SRC}/Sources/OpenCombine -name '*.swift' | sort) -o ${.TARGET}
+	# swiftc leaves an unchanged object as it was, with its old date: it
+	# would be out of date (and compiled again) in every build.
+	touch ${.TARGET}
 
 ${.OBJDIR}/helpers.o: ${HELPERS}/module.modulemap
 	${TOOLENV} ${TC}/clang++ -c -O2 -std=c++14 -target ${TRIPLE} \
@@ -92,8 +95,9 @@ ${VERS}/Combine: ${.OBJDIR}/Combine.o ${.OBJDIR}/helpers.o ${.CURDIR}/Info.plist
 install-combine: .PHONY ${VERS}/Combine
 .for d in ${MINKAR_SDKROOT} ${SYSROOT_DIR}
 	mkdir -p ${d}/System/Library/Frameworks
-	rm -rf ${d}/System/Library/Frameworks/Combine.framework
-	rsync -rlc ${FMWK} ${d}/System/Library/Frameworks/
+	# By content, what is gone removed: unchanged files keep their dates
+	# (removed and copied again, the module was new in every build).
+	rsync -rlc --delete ${FMWK} ${d}/System/Library/Frameworks/
 .endfor
 
 clean: .PHONY

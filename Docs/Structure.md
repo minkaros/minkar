@@ -19,8 +19,8 @@ image.
 | --- | --- | --- | --- |
 | R0 | The inventory and this document. Nothing moves | Now (2026-11-20) | It does not touch the build |
 | R1 | The toolchain (`Developer/Default.xctoolchain`) to its own repository; the tree uses it as a prebuilt artifact pinned by SHA-256. In the same step, AArch64 joins LLVM's targets | Right after 19.6.0 ships, before KX1 | It has to be built again for arm64 anyway, and the new kernel starts on the cleaned structure |
-| R2 | BSD's third-party sources become pinned downloads plus a directory of patches, through `minkar.extlib.mk` | During 19.6.x, one component per commit | A mechanical, reversible change, with no risk for the first release |
-| R3 | The CI publishes each built layer (toolchain, kernel and kexts, base sysroot), so a change builds only its own layer | During 19.6.x, after R1 | It needs the toolchain to be an artifact already |
+| R2 | BSD's third-party sources become pinned downloads plus a directory of patches, through `minkar.extlib.mk` | During 25.x, one component per commit | A mechanical, reversible change, with no risk for the first release |
+| R3 | The CI publishes each built layer (toolchain, kernel and kexts, base sysroot), so a change builds only its own layer | During 25.x, after R1 | It needs the toolchain to be an artifact already |
 | R4 | Atlas's apps (Terminal, Text Editor, System Monitor, Logs, and A5–A10 as they come) to their own repository, built against the published `Minkar.sdk` | After 19.6.0, once the SDK is published | It needs a published, stable SDK |
 
 **Before 19.6.0 ships, nothing of R1–R4 is done.** Until R1, arm64 in the CI (ARM0) used
@@ -142,13 +142,16 @@ started (2026-11-30):
 
 **What moves:** each third-party component under `BSD` (and `GNU`) becomes a manifest
 (url, sha256, version) plus a `patches/` directory, built through `minkar.extlib.mk`, one
-component per commit. 33 components are already pinned downloads (31 by URL and SHA-256,
-WebKit and JavaScriptCore by git commit).
+component per commit. 32 components are already pinned downloads (31 by URL and SHA-256,
+WPE WebKit by git commit; its JavaScriptCore, which gate W1 tests, is no longer built
+apart).
 
 **Order, easiest first** (from the inventory):
 
-1. The five that `minkar.extlib.mk` already builds from an in-tree copy (`EXTLIB_SOURCE`):
-   fontconfig, freetype, libxml2, libjpeg, libpng. The rule exists; only the source changes.
+1. The three that `minkar.extlib.mk` already builds from an in-tree copy (`EXTLIB_SOURCE`):
+   freetype, libjpeg, libpng. The rule exists; only the source changes. fontconfig and
+   libxml2 are no longer built in `BSD`: their dylibs are linked from the static libraries
+   CoreText builds, so they move with CoreText's copies.
 2. Unmodified components with their own build system (66), for example vim, openssl, bind,
    git, sudo, zsh, nano, libtiff, ksh, tcpdump, rsync, tcsh, htop, liburcu, libuv, dash and
    ncurses (whose committed build output goes with it).

@@ -1,3 +1,6 @@
+# From ravynOS.
+# Modifications Copyright (c) 2026 The Minkar contributors
+#
 # sudo 1.9.15p5 (ISC, LICENSE.md; approved for Minkar 2026-10-24), built
 # with its own configure for the Minkar target (cross build) in the
 # object directory, then GNU make. PAM (/etc/pam.d/sudo), BSM audit,
@@ -32,7 +35,7 @@ config.status: ${.CURDIR}/configure
 
 build-sudo: config.status .PHONY
 	# DEVEL= : keep the shipped gram.c, toke.c, getdate.c (no yacc/flex).
-	env MAKEFLAGS= ${GMAKE} -j${.MAKE.JOBS} DEVEL=
+	env MAKEFLAGS= ${GMAKE} -j${.MAKE.JOBS} ${NESTED_LOAD} DEVEL=
 
 install-sudo: build-sudo .PHONY
 	mkdir -p ${SYSROOT_DIR}/usr/bin ${SYSROOT_DIR}/usr/sbin

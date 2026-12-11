@@ -18,6 +18,12 @@
 # made from bsd/kern/syscalls.master, the per-object flags, when an object
 # must be rebuilt, and the list of objects the kernel is linked from.
 #
+# The per-object warning lines are generated from a measurement of the
+# compiler's output, so the build fixes what they say; most of the lines
+# that match the vendor's template are these. Only the form of the lines
+# follows the sibling templates in this directory. Decided on 2026-12-08
+# (Docs/Decisions.md).
+#
 
 export MakeInc_cmd=${SRCROOT}/makedefs/MakeInc.cmd
 export MakeInc_def=${SRCROOT}/makedefs/MakeInc.def

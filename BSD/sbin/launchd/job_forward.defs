@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2007 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_APACHE_LICENSE_HEADER_START@
  * 
@@ -39,10 +40,15 @@ skip; /* check_in */
 
 skip; /* register2 */
 
+/*
+ * Minkar: rp is a send-once right made from launchd's proxy port for the
+ * reply (launchd_fwd in core.c), not the client's reply right moved on.
+ */
+
 simpleroutine
 look_up2_forward(
 				j				: job_t;
-replyport		rp				: mach_port_move_send_once_t;
+replyport		rp				: mach_port_make_send_once_t;
 				servicename		: name_t;
 				targetpid		: pid_t;
 				instanceid		: uuid_t;
@@ -54,6 +60,6 @@ skip; /* send_signal */
 simpleroutine
 parent_forward(
                 j				: job_t;
-replyport		rp				: mach_port_move_send_once_t
+replyport		rp				: mach_port_make_send_once_t
 );
 

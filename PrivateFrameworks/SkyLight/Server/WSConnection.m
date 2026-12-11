@@ -85,9 +85,10 @@ static SLSConnectionID nextConnectionID = 1;
 	mach_port_deallocate(mach_task_self(), name);
 	[connections removeObject:dead];
 
+	BOOL menuBar = WSEventsShowsMenuBar(dead);
 	unsigned windows = WSWindowsConnectionDied(dead);
 	WSTapsConnectionDied(dead);
-	WSEventsConnectionDied(dead);
+	WSEventsConnectionDied(dead, menuBar);
 	WSDisplayServicesConnectionDied(dead);
 	fprintf(stderr, "WindowServer: connection %d (pid %d) closed, %u window(s) released\n",
 	    dead.connectionID, dead.pid, windows);

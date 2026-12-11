@@ -13,7 +13,7 @@
 
 all: ${.OBJDIR}/.installed
 
-HTOP_JOBS =	-j${.MAKE.JOBS:U1}
+HTOP_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 ${.OBJDIR}/htop: ${.CURDIR}/Makefile
 	sh ${ROOT_SOURCE_DIR}/tools/build/autotools-times.sh ${.CURDIR}/dist

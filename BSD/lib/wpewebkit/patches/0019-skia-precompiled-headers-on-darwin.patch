@@ -1,0 +1,49 @@
+Skia: the standard headers and its own most used ones precompiled
+
+Skia, the largest part of the build, has no unified sources and no
+precompiled header: each of its ~840 files parsed the standard
+library's headers and SkTypes.h and SkRefCnt.h again. They are
+precompiled once on Darwin. The four files built for other instruction
+sets (-march, -mavx2, -mavx512*) go without: a header precompiled
+without those flags cannot be used with them.
+
+--- a/Source/ThirdParty/skia/CMakeLists.txt
++++ b/Source/ThirdParty/skia/CMakeLists.txt
+@@ -1180,4 +1180,37 @@
+     WEBKIT_ADD_COMPILER_FLAGS(CXX SOURCE src/opts/SkOpts_lasx.cpp -mlasx)
+ endif ()
+ 
++# Minkar: the standard library's headers and Skia's most included ones,
++# precompiled once for the library's ~800 files (Skia has no unified
++# sources). The files built for other instruction sets (-march, -mavx2)
++# cannot use a header precompiled without them, and go without.
++if (CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND COMPILER_IS_CLANG)
++    target_precompile_headers(Skia PRIVATE
++        "$<$<COMPILE_LANGUAGE:CXX>:<algorithm$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<array$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<atomic$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<cmath$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<cstdint$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<cstring$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<functional$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<limits$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<memory$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<optional$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<string$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<string_view$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<tuple$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<type_traits$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<utility$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:<vector$<ANGLE-R>>"
++        "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/include/core/SkTypes.h>"
++        "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/include/core/SkRefCnt.h>"
++    )
++    set_source_files_properties(
++        src/opts/SkOpts_hsw.cpp
++        src/opts/SkOpts_skx.cpp
++        modules/skcms/src/skcms_TransformHsw.cc
++        modules/skcms/src/skcms_TransformSkx.cc
++        PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
++endif ()
++
+ add_library(Skia::Skia ALIAS Skia)

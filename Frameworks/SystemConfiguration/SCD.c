@@ -107,6 +107,29 @@ __SCGetThreadSpecificData()
 }
 
 
+#if	defined(__MINKAR__)
+/*
+ * In a forked child: the forking thread's NULL session holds a send right
+ * of the parent's, under a name that means nothing here (or another right
+ * that reuses it). Forget it, without releasing it, so that the next call
+ * opens a session of the child's own.
+ */
+__private_extern__
+void
+__SCThreadSpecificDataForkChild(void)
+{
+	__SCThreadSpecificDataRef	tsd;
+
+	pthread_once(&tsKeyInitialized, __SCThreadSpecificKeyInitialize);
+	tsd = pthread_getspecific(tsDataKey);
+	if ((tsd != NULL) && (tsd->_sc_store != NULL)) {
+		((SCDynamicStorePrivateRef)tsd->_sc_store)->server = MACH_PORT_NULL;
+	}
+	return;
+}
+#endif	// __MINKAR__
+
+
 #pragma mark -
 #pragma mark Logging
 

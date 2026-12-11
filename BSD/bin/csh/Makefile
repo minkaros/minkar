@@ -15,7 +15,7 @@
 
 all: ${.OBJDIR}/.installed
 
-TCSH_JOBS =	-j${.MAKE.JOBS:U1}
+TCSH_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 # What configure cannot run when cross-compiling, answered for Darwin.
 TCSH_DARWIN =	ac_cv_func_getpgrp_void=yes ac_cv_func_mbrtowc=yes \

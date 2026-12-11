@@ -409,7 +409,14 @@ scheduleDelivery(FSEventStreamRef s, double delay)
 	if (s->queue != NULL) {
 		FSEventStreamRetain(s);
 		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), s->queue, ^{
-			deliver(s);
+			/* Not once stopped or invalidated: the callback's info may
+			   be gone with its owner (Files' window controller, after
+			   Close Window, got its folder's events and crashed). */
+			pthread_mutex_lock(&s->lock);
+			int live = s->started && s->queue != NULL;
+			pthread_mutex_unlock(&s->lock);
+			if (live)
+				deliver(s);
 			FSEventStreamRelease(s);
 		});
 	} else if (s->runLoop != NULL) {

@@ -14,7 +14,7 @@ MK_DEBUG_FILES = no
 PROG =	log
 SRCS =	log.m logdUser.c
 LOGD =	${ROOT_SOURCE_DIR}/CoreServices/logd
-CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -Wno-incompatible-sysroot -I${.OBJDIR} -I${LOGD}
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -fuse-ld=${LD}
 LDADD =	-framework Foundation -lobjc

@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2019 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -35,11 +36,22 @@ static xpc_pipe_t _mt_shim_pipe;
 void
 _asl_mt_shim_fork_child(void)
 {
+#if defined(__MINKAR__)
+    /*
+     * libSystem runs this before xpc_atfork_child(), while libxpc still
+     * takes the pipe's send right for the child's own: invalidating or
+     * releasing the pipe here would release a name the child does not
+     * hold. Forget it instead (a small leak per fork without exec, as
+     * libsystem_info does with its pipe).
+     */
+    _mt_shim_pipe = NULL;
+#else // __MINKAR__
     if (_mt_shim_pipe) {
         xpc_pipe_invalidate(_mt_shim_pipe);
         xpc_release(_mt_shim_pipe);
         _mt_shim_pipe = NULL;
     }
+#endif // __MINKAR__
     _mt_shim_lock = OS_UNFAIR_LOCK_INIT;
 }
 

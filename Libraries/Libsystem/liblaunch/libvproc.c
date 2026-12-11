@@ -376,6 +376,149 @@ vproc_standby_end(vproc_t vp __unused, vproc_standby_t vpt __unused)
 
 }
 
+#pragma mark Port queues
+/*
+ * Minkar: see vproc_internal.h. One message per port keeps every message
+ * to a single inline port descriptor, which the hardening allows to any
+ * port; the queue is an ordinary port, so moving its receive right is
+ * allowed too.
+ */
+#define VPROC_PORTQ_MSGID 0x706f7271 /* 'porq' */
+
+typedef struct {
+	mach_msg_header_t header;
+	mach_msg_body_t body;
+	mach_msg_port_descriptor_t port;
+} vproc_portq_msg_t;
+
+typedef union {
+	vproc_portq_msg_t msg;
+	struct {
+		vproc_portq_msg_t msg;
+		mach_msg_max_trailer_t trailer;
+	} rcv;
+} vproc_portq_buf_t;
+
+kern_return_t
+_vproc_portq_make(const mach_port_t *ports, mach_msg_type_number_t cnt,
+	mach_msg_type_name_t disposition, mach_port_t *queue)
+{
+	mach_port_t q = MACH_PORT_NULL;
+	mach_port_limits_t limits;
+	mach_msg_type_number_t i;
+	kern_return_t kr;
+
+	*queue = MACH_PORT_NULL;
+	if (cnt == 0) {
+		return KERN_SUCCESS;
+	}
+	if (cnt > VPROC_PORTQ_MAX) {
+		return KERN_RESOURCE_SHORTAGE;
+	}
+
+	kr = mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &q);
+	if (kr != KERN_SUCCESS) {
+		return kr;
+	}
+
+	/* Room for every message, so no send below can block. */
+	limits.mpl_qlimit = cnt;
+	kr = mach_port_set_attributes(mach_task_self(), q, MACH_PORT_LIMITS_INFO,
+			(mach_port_info_t)&limits, MACH_PORT_LIMITS_INFO_COUNT);
+	if (kr != KERN_SUCCESS) {
+		goto fail;
+	}
+
+	for (i = 0; i < cnt; i++) {
+		vproc_portq_msg_t msg;
+
+		memset(&msg, 0, sizeof(msg));
+		msg.header.msgh_bits = MACH_MSGH_BITS_SET(MACH_MSG_TYPE_MAKE_SEND, 0, 0,
+				MACH_MSGH_BITS_COMPLEX);
+		msg.header.msgh_size = sizeof(msg);
+		msg.header.msgh_remote_port = q;
+		msg.header.msgh_local_port = MACH_PORT_NULL;
+		msg.header.msgh_id = VPROC_PORTQ_MSGID;
+		msg.body.msgh_descriptor_count = 1;
+		msg.port.name = ports[i];
+		msg.port.disposition = disposition;
+		msg.port.type = MACH_MSG_PORT_DESCRIPTOR;
+
+		kr = mach_msg(&msg.header, MACH_SEND_MSG | MACH_SEND_TIMEOUT, sizeof(msg), 0,
+				MACH_PORT_NULL, 0, MACH_PORT_NULL);
+		if (kr != MACH_MSG_SUCCESS) {
+			goto fail;
+		}
+	}
+
+	*queue = q;
+	return KERN_SUCCESS;
+
+fail:
+	/* Destroying the queue releases the rights already queued. */
+	(void)mach_port_mod_refs(mach_task_self(), q, MACH_PORT_RIGHT_RECEIVE, -1);
+	return kr;
+}
+
+kern_return_t
+_vproc_portq_take(mach_port_t queue, mach_msg_type_number_t cnt, mach_port_t *ports)
+{
+	kern_return_t kr = KERN_SUCCESS;
+	mach_msg_type_number_t i, got = 0;
+
+	if (cnt > VPROC_PORTQ_MAX || (cnt != 0 && !MACH_PORT_VALID(queue))) {
+		return KERN_INVALID_ARGUMENT;
+	}
+
+	for (i = 0; i < cnt; i++) {
+		vproc_portq_buf_t buf;
+		mach_msg_header_t *hdr = &buf.msg.header;
+
+		memset(&buf, 0, sizeof(buf));
+		kr = mach_msg(hdr, MACH_RCV_MSG | MACH_RCV_TIMEOUT, 0, sizeof(buf), queue, 0,
+				MACH_PORT_NULL);
+		if (kr != MACH_MSG_SUCCESS) {
+			break;
+		}
+
+		/* Exactly what _vproc_portq_make() sends, or nothing is taken. */
+		if (hdr->msgh_id != VPROC_PORTQ_MSGID ||
+				hdr->msgh_size != sizeof(vproc_portq_msg_t) ||
+				!(hdr->msgh_bits & MACH_MSGH_BITS_COMPLEX) ||
+				MACH_MSGH_BITS_REMOTE(hdr->msgh_bits) != 0 ||
+				buf.msg.body.msgh_descriptor_count != 1 ||
+				buf.msg.port.type != MACH_MSG_PORT_DESCRIPTOR ||
+				(MACH_PORT_VALID(buf.msg.port.name) &&
+				buf.msg.port.disposition != MACH_MSG_TYPE_PORT_SEND)) {
+			mach_msg_destroy(hdr);
+			kr = KERN_INVALID_RIGHT;
+			break;
+		}
+
+		ports[got++] = buf.msg.port.name;
+	}
+
+	if (kr != KERN_SUCCESS) {
+		for (i = 0; i < got; i++) {
+			if (MACH_PORT_VALID(ports[i])) {
+				(void)mach_port_deallocate(mach_task_self(), ports[i]);
+			}
+			ports[i] = MACH_PORT_NULL;
+		}
+	}
+
+	return kr;
+}
+
+void
+_vproc_portq_destroy(mach_port_t queue)
+{
+	/* Whatever is still queued goes with the queue. */
+	if (MACH_PORT_VALID(queue)) {
+		(void)mach_port_mod_refs(mach_task_self(), queue, MACH_PORT_RIGHT_RECEIVE, -1);
+	}
+}
+
 #pragma mark Miscellaneous SPI
 kern_return_t
 _vproc_grab_subset(mach_port_t bp, mach_port_t *reqport, mach_port_t *rcvright,
@@ -386,11 +529,35 @@ _vproc_grab_subset(mach_port_t bp, mach_port_t *reqport, mach_port_t *rcvright,
 	vm_offset_t outdata = 0;
 	size_t data_offset = 0;
 	launch_data_t out_obj;
+	mach_port_t portq = MACH_PORT_NULL;
+	natural_t portq_cnt = 0;
 	kern_return_t kr;
 
-	if ((kr = vproc_mig_take_subset(bp, reqport, rcvright, &outdata, &outdata_cnt, ports, portCnt))) {
+	*ports = NULL;
+	*portCnt = 0;
+
+	if ((kr = vproc_mig_take_subset(bp, reqport, rcvright, &outdata, &outdata_cnt, &portq, &portq_cnt))) {
 		goto out;
 	}
+
+	/* Minkar: the services' ports come in a port queue (job.defs); the
+	 * caller still gets them as an array it gives back with
+	 * mig_deallocate(). */
+	if (portq_cnt > VPROC_PORTQ_MAX) {
+		kr = KERN_RESOURCE_SHORTAGE;
+	} else if (portq_cnt > 0) {
+		mig_allocate((vm_address_t *)ports, portq_cnt * sizeof((*ports)[0]));
+		kr = *ports ? _vproc_portq_take(portq, portq_cnt, *ports) : KERN_RESOURCE_SHORTAGE;
+	}
+	_vproc_portq_destroy(portq);
+	if (kr != KERN_SUCCESS) {
+		if (*ports) {
+			mig_deallocate((vm_address_t)*ports, portq_cnt * sizeof((*ports)[0]));
+			*ports = NULL;
+		}
+		goto out;
+	}
+	*portCnt = portq_cnt;
 
 	if ((out_obj = launch_data_unpack((void *)outdata, outdata_cnt, NULL, 0, &data_offset, NULL))) {
 		*outval = launch_data_copy(out_obj);
@@ -1036,47 +1203,20 @@ launch_wait(mach_port_t port)
 }
 
 //#ifndef __FreeBSD__
+/*
+ * Minkar: the check-in as any other launch_msg() (launch_msg_internal(),
+ * port queues for the descriptors). It sent a malloc()ed buffer as a
+ * "dealloc" out-of-line region, and an out-of-line port array.
+ */
 launch_data_t
 launch_socket_service_check_in(void)
 {
 	launch_data_t reply = NULL;
+	launch_data_t req = launch_data_new_string(LAUNCH_KEY_CHECKIN);
 
-	size_t big_enough = 10 * 1024;
-	void *buff = malloc(big_enough);
-	if (buff) {
-		launch_data_t req = launch_data_new_string(LAUNCH_KEY_CHECKIN);
-		if (req) {
-			size_t sz = launch_data_pack(req, buff, big_enough, NULL, NULL);
-			if (sz) {
-				vm_address_t sreply = 0;
-				mach_msg_size_t sreplyCnt = 0;
-				mach_port_array_t fdps = NULL;
-				mach_msg_size_t fdpsCnt = 0;
-				kern_return_t kr = vproc_mig_ipc_request(bootstrap_port, (vm_address_t)buff, sz, NULL, 0, &sreply, &sreplyCnt, &fdps, &fdpsCnt, _audit_session_self());
-				if (kr == BOOTSTRAP_SUCCESS) {
-					int fds[128];
-
-					size_t i = 0;
-					size_t nfds = fdpsCnt / sizeof(fdps[0]);
-					for (i = 0; i < nfds; i++) {
-						fds[i] = fileport_makefd(fdps[i]);
-						(void)mach_port_deallocate(mach_task_self(), fdps[i]);
-					}
-
-					size_t dataoff = 0;
-					size_t fdoff = 0;
-					reply = launch_data_unpack((void *)sreply, sreplyCnt, fds, nfds, &dataoff, &fdoff);
-					reply = launch_data_copy(reply);
-
-					mig_deallocate(sreply, sreplyCnt);
-					mig_deallocate((vm_address_t)fdps, fdpsCnt);
-				}
-			}
-
-			launch_data_free(req);
-		}
-
-		free(buff);
+	if (req) {
+		reply = launch_msg_internal(req);
+		launch_data_free(req);
 	}
 
 	return reply;

@@ -307,7 +307,12 @@ static void drawRun(CTRun *run, CGContextRef context, CFRange range, CGPoint ori
 
    if(count<=0 || start<0 || start+count>run->_count)
     return;
-   cgFont=CGFontCreateWithFontName((CFStringRef)[(NSString *)CTFontCopyFullName((CTFontRef)run->_font) autorelease]);
+   /* The run's own face: by its name, a font made from data (a web page's,
+      named as an installed font) drew its glyph numbers with another
+      font's glyphs. */
+   cgFont=CTFontCopyGraphicsFont((CTFontRef)run->_font,NULL);
+   if(cgFont==NULL)
+    cgFont=CGFontCreateWithFontName((CFStringRef)[(NSString *)CTFontCopyFullName((CTFontRef)run->_font) autorelease]);
    CGContextSaveGState(context);
    if(color!=NULL && !fromContext)
     CGContextSetFillColorWithColor(context,color);

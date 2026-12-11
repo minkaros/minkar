@@ -19,7 +19,7 @@ all: ${.OBJDIR}/.installed
 
 FETCH =		sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
 CACHE =		${ROOT_BINARY_DIR}/src-cache
-JOBS =		-j${.MAKE.JOBS:U1}
+JOBS =		-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 GMAKE =		MAKEFLAGS="" ${TOOLS}/gmake
 FW =		System/Library/Frameworks/Tcl.framework
 V =		8.6

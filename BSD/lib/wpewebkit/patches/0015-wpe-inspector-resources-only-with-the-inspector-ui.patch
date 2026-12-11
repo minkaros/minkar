@@ -1,0 +1,30 @@
+WPE: the Web Inspector's resources only with the Web Inspector UI
+
+PlatformWPE.cmake builds and installs inspector.gresource (the Web
+Inspector's user interface) whatever ENABLE_WEBINSPECTORUI says; with the
+option off, the resources it packs are not generated and the build fails.
+They are built and installed only with the option on, as WebCore already
+does with its dependency on WebInspectorUI.
+
+--- a/Source/WebKit/PlatformWPE.cmake
++++ b/Source/WebKit/PlatformWPE.cmake
+@@ -592,12 +592,14 @@
+     )
+ endif ()
+ 
+-WEBKIT_BUILD_INSPECTOR_GRESOURCES(
+-    "${WebInspectorUI_DERIVED_SOURCES_DIR}"
+-    "${CMAKE_BINARY_DIR}/share/inspector.gresource"
+-)
++if (ENABLE_WEBINSPECTORUI)
++    WEBKIT_BUILD_INSPECTOR_GRESOURCES(
++        "${WebInspectorUI_DERIVED_SOURCES_DIR}"
++        "${CMAKE_BINARY_DIR}/share/inspector.gresource"
++    )
+ 
+-install(FILES "${CMAKE_BINARY_DIR}/share/inspector.gresource" DESTINATION "${CMAKE_INSTALL_FULL_DATADIR}/wpe-webkit-${WPE_API_VERSION}")
++    install(FILES "${CMAKE_BINARY_DIR}/share/inspector.gresource" DESTINATION "${CMAKE_INSTALL_FULL_DATADIR}/wpe-webkit-${WPE_API_VERSION}")
++endif ()
+ 
+ add_library(WPEInjectedBundle MODULE "${WEBKIT_DIR}/WebProcess/InjectedBundle/API/glib/WebKitInjectedBundleMain.cpp")
+ WEBKIT_ADD_PREFIX_HEADER(WPEInjectedBundle WebKitPrefix.h PREFIX_LANGUAGES CXX)

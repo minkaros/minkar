@@ -29,7 +29,7 @@ all: ${.OBJDIR}/.installed
 FETCH =		sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
 CACHE =		${ROOT_BINARY_DIR}/src-cache
 PERL_VERSION !=	awk '$$1 == "version" { print $$2 }' ${.CURDIR}/MANIFEST
-JOBS =		-j${.MAKE.JOBS:U1}
+JOBS =		-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 GMAKE =		MAKEFLAGS="" ${TOOLS}/gmake
 SDK =		${MINKAR_SDKROOT}
 TC_BIN =	${TOOLCHAIN}/usr/bin
@@ -92,7 +92,9 @@ ${.OBJDIR}/stage/usr/bin/perl: ${SRC}/config.h
 	    echo "perl: build paths left in Config" >&2; exit 1; fi
 
 ${.OBJDIR}/.installed: ${.OBJDIR}/stage/usr/bin/perl
-	rsync -rlc ${.OBJDIR}/stage/usr/bin/ ${SYSROOT_DIR}/usr/bin/
+	# shasum is md5's (BSD/sbin/md5): perl's script would replace it
+	# depending on which of the two directories installs last.
+	rsync -rlc --exclude shasum ${.OBJDIR}/stage/usr/bin/ ${SYSROOT_DIR}/usr/bin/
 	rsync -rlc --exclude .packlist ${.OBJDIR}/stage/usr/lib/perl5/ ${SYSROOT_DIR}/usr/lib/perl5/
 	rsync -rlc ${.OBJDIR}/stage/usr/share/man/ ${SYSROOT_DIR}/usr/share/man/
 	mkdir -p ${SYSROOT_DIR}/usr/share/licenses/perl

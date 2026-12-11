@@ -2,20 +2,59 @@
 # Copyright (c) 2026 The Minkar contributors
 # Part of Minkar.
 #
-# libxml2 2.12.4 (MIT; Copyright), the copy CoreText builds statically
-# (Frameworks/CoreText/libxml2), built from it as /usr/lib/libxml2.2.dylib,
-# as the reference platform has it, for libxslt and WebKit (W0): one
-# libxml2 shared by the libraries that pass its documents to each other.
-# On zlib and iconv, without lzma, ICU or Python.
+# libxml2 2.12 (MIT; Copyright) as /usr/lib/libxml2.2.dylib, as the
+# reference platform has it, for libxslt and WebKit (W0): one libxml2
+# shared by the libraries that pass its documents to each other.
+#
+# Not compiled here: the dylib is linked from the static library CoreText
+# builds and installs in the SDK (Frameworks/CoreText/libxml2, a stage
+# before this one), whole, so there is one libxml2 build, on zlib, iconv
+# and lzma, without ICU or Python. Its exports are the same as those of
+# the library's own shared build: the internal functions are hidden in
+# the objects themselves (XML_HIDDEN). Its headers come with CoreText's
+# installation; the pkg-config file is the shared library's.
 
-SUBDIR =
-EXTLIB =	libxml2
-EXTLIB_SOURCE =	${ROOT_SOURCE_DIR}/Frameworks/CoreText/libxml2
-EXTLIB_PUBLIC =	yes
-EXTLIB_SYSTEM =	cmake
-EXTLIB_OPTIONS = -DLIBXML2_WITH_LZMA=OFF -DLIBXML2_WITH_ICU=OFF -DLIBXML2_WITH_PYTHON=OFF \
-		-DLIBXML2_WITH_TESTS=OFF -DLIBXML2_WITH_PROGRAMS=OFF -DLIBXML2_WITH_SAX1=ON
-EXTLIB_LIBS =	libxml2.2.dylib
-EXTLIB_LICENSES = Copyright
+TC =		${TOOLCHAIN}/usr/bin
+SDK =		${MINKAR_SDKROOT}
+XML2_SRC =	${ROOT_SOURCE_DIR}/Frameworks/CoreText/libxml2
+XML2_A =	${SDK}/usr/lib/libxml2.a
+XML2_VERSION != sed -n 's/^m4_define(\[\(MAJOR\|MINOR\|MICRO\)_VERSION\], *\([0-9]*\))$$/\2/p' \
+		${XML2_SRC}/configure.ac | paste -sd. -
+DYLIB =		libxml2.${XML2_VERSION}.dylib
+TARGET_FLAGS =	-target x86_64-apple-macosx10.15 --sysroot=${SDK} -mmacos-version-min=10.15
 
-.include <minkar.extlib.mk>
+all: install-libxml2
+
+${DYLIB}: ${XML2_A} ${.CURDIR}/Makefile
+	${TC}/clang ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -dynamiclib \
+	    -install_name /usr/lib/libxml2.2.dylib \
+	    -compatibility_version 2.0.0 -current_version ${XML2_VERSION} \
+	    -Wl,-force_load,${XML2_A} -lz -liconv -llzma -Wl,-dead_strip_dylibs \
+	    -o ${.TARGET}.new
+	mv -f ${.TARGET}.new ${.TARGET}
+
+libxml-2.0.pc: ${.CURDIR}/Makefile
+	{ echo 'prefix=/usr'; echo 'exec_prefix=$${prefix}'; echo 'libdir=/usr/lib'; \
+	  echo 'includedir=$${prefix}/include'; echo 'modules=1'; echo; \
+	  echo 'Name: libXML'; echo 'Version: ${XML2_VERSION}'; \
+	  echo 'Description: libXML library version2.'; \
+	  echo 'Requires.private: zlib'; \
+	  echo 'Libs: -L$${libdir} -lxml2'; \
+	  echo 'Libs.private: -llzma -liconv -lm'; \
+	  echo 'Cflags: -I$${includedir}/libxml2'; } > ${.TARGET}
+
+install-libxml2: .PHONY ${DYLIB} libxml-2.0.pc
+.for d in ${SDK} ${SYSROOT_DIR}
+	mkdir -p ${d}/usr/lib
+	rsync -c ${DYLIB} ${d}/usr/lib/
+	ln -sf ${DYLIB} ${d}/usr/lib/libxml2.2.dylib
+	ln -sf libxml2.2.dylib ${d}/usr/lib/libxml2.dylib
+.endfor
+	mkdir -p ${SDK}/usr/lib/pkgconfig ${SYSROOT_DIR}/usr/share/licenses/libxml2
+	rsync -c libxml-2.0.pc ${SDK}/usr/lib/pkgconfig/
+	install -C -m 0444 ${XML2_SRC}/Copyright ${SYSROOT_DIR}/usr/share/licenses/libxml2/
+
+clean: .PHONY
+	rm -f ${.OBJDIR}/${DYLIB} ${.OBJDIR}/libxml-2.0.pc
+
+.include <bsd.prog.mk>

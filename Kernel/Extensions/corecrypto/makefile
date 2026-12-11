@@ -1,3 +1,4 @@
+# Modifications Copyright (c) 2026 The Minkar contributors
 MK_WERROR = no
 SUBDIR =
 KEXT = corecrypto
@@ -49,7 +50,8 @@ all: copyheaders
 
 copyheaders:
 	mkdir -p ${.OBJDIR}/include/corecrypto
-	cp -f ${.CURDIR}/cc_abort.h ${.OBJDIR}/include/corecrypto
+	# By content: an unchanged header keeps its date.
+	rsync -c ${.CURDIR}/cc_abort.h ${.OBJDIR}/include/corecrypto/
 
 SUBDIR =
 

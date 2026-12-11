@@ -40,8 +40,8 @@ ${.OBJDIR}/bin/dig/dig: ${.CURDIR}/Makefile
 	    --with-readline=libedit --without-libxml2 --without-json-c \
 	    --without-zlib --without-lmdb --disable-geoip --without-gssapi \
 	    --without-libidn2 --without-jemalloc --disable-dnstap
-	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -j${.MAKE.JOBS:U1} -C lib
-	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -j${.MAKE.JOBS:U1} -C bin/dig
+	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C lib
+	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C bin/dig
 	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -C doc/man dig.1 host.1 nslookup.1
 	rm -rf ${.OBJDIR}/stage
 	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -C lib install DESTDIR=${.OBJDIR}/stage

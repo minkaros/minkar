@@ -97,6 +97,7 @@ O2FontRef O2FontRetain(O2FontRef self);
 void O2FontRelease(O2FontRef self);
 
 O2FontPlatformType O2FontGetPlatformType(O2Font *self);
+BOOL O2FontIsMadeFromData(O2FontRef self);
 CFStringRef O2FontCopyFullName(O2FontRef self);
 int O2FontGetUnitsPerEm(O2FontRef self);
 int O2FontGetAscent(O2FontRef self);

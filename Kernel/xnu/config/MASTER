@@ -137,8 +137,6 @@ options		CONFIG_MNT_ROOTSNAP # allow rooting from snapshot # <config_mnt_rootsna
 options 	CONFIG_ROSV_STARTUP # allow read-only system volume startup # <config_rosv_startup>
 options		CONFIG_FIRMLINKS # support "firmlinks" # <config_firmlinks>
 options 	CONFIG_MOUNT_VM # mount VM volume on startup # <config_mount_vm>
-# Minkar: the vfork system call, run as fork (kern_fork.c)
-options 	CONFIG_VFORK # vfork(2) # <config_vfork>
 options 	CONFIG_MOUNT_PREBOOTRECOVERY # mount Preboot and/or Recovery volume on startup # <config_mount_prebootrecovery>
 options		CONFIG_DATALESS_FILES # support dataless file materialization # <config_dataless_files>
 options         CONFIG_BASESYSTEMROOT # mount BaseSystem as initial root filesystem on some kinds of startup # <config_basesystemroot>

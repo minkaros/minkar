@@ -16,6 +16,17 @@ it, and when the list names a file that no longer is (`apsl1x.py --update` takes
 
 Most of what is left is built (about 60,000 lines).
 
+On `darwin25`, on 10 Dec 2026, the list has ten entries. Seven are xnu files of code signing
+and the trust cache, which entered with xnu-12377 as transitional:
+`bsd/kern/code_signing/xnu.c`, `bsd/kern/kern_codesigning.c`, `bsd/kern/kern_trustcache.c`,
+`bsd/sys/code_signing.h`, `bsd/sys/code_signing_internal.h`, `bsd/sys/trust_caches.h` and
+`osfmk/vm/pmap_cs.h`. Their group was moved ahead of stage 3's block 4 on 9 Dec and is being
+rewritten in the clean room now. The other three are license texts, not code: the
+`APPLE_LICENSE` of hfs (the APSL 1.2) and those of libsystem_info and libsystem_notify (the
+APSL 1.1). Everything else under the APSL 1.x on that branch has been rewritten: xnu's small
+files, kdebug, IOPCIFamily, AppleI386PCI, IOGraphics and dyld-1378's files under the APSL 1.0
+([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)).
+
 ## How a file goes
 
 In this order of preference:
@@ -42,10 +53,59 @@ What a rewrite may start from, and what it may not:
   replaced.
 - Internal names (statics, locals, macros that are not exported) are chosen by whoever
   rewrites the file.
+- **Interface values are not invented.** A value that can be seen from outside the file is
+  interface, not internal code: an IOKit registry key, a sysctl or notification name, a
+  selector or message number, a trace code, a string of a protocol. A published binary
+  carries the original value compiled in, and must find it. Such a value is taken from an
+  allowed input, which the commit cites. The allowed inputs, in this order: a file of a
+  release of the same component whose own license header is a free license, checked file
+  by file, never by component (a release may mix licenses: most of IOGraphics-600,
+  `IOGraphicsTypes.h` included, is under the APSL 1.1); third-party open source that uses
+  the value (Firefox's sources may be read for this, as decided on 2026-11-26), only the
+  files the project wrote itself, never the vendor's headers it carries, each pinned by
+  commit and its license checked file by file; public documentation; a measurement of
+  numbers on Minkar's own reference build made with the originals (never the vendor's
+  system), by a program that passes numeric values and does not include the original
+  header. When none gives the value, whoever writes the file stops and asks; a
+  provisional value is never written.
+- **What is not interface is Minkar's own.** A value that no binary outside the tree can
+  see (no designated app, nothing outside the kernel that is not the tree's, a header
+  installed only as private) is chosen by whoever writes the file, and the file says why.
+  So far: the layout of `printerdb.h`'s structures (`prdb_get` and `prdb_getbyname` return
+  NULL) and kdebug's triage codes and messages (only the kernel and the tree's lldb macros
+  read them). If something outside comes to read such a value, it becomes interface and
+  needs a source.
+- **A file without a license header.** To distribute it, it takes the license of the
+  repository it comes from (decided on 2026-12-03). To use it as a source of values for a
+  rewrite, only its own header counts: without one it is not a source.
 - A file rewritten from an input that is not allowed is marked as having an incident, and
   is rewritten again by another session before it enters a published branch.
 
 The records of incidents and the audit table are kept outside the repository.
+
+## How the clean room works
+
+- Each group is a list of files. Before the rewrite, the originals are set aside in a
+  commit of their own ("the originals set aside before the rewrite").
+- A new session that has not read the files writes the group, in an environment of its
+  own, from a brief that names the files, the symptoms to fix and the tests, never the
+  original's values.
+- What it writes is collected, scanned for copies of the originals, audited, built and
+  tested (gate M2 and the group's own tests), and only then taken into `darwin25`. When the
+  audit finds something, a revision group follows (5b, 5c, 5d-2, makefile-template-2,
+  membership, kdebug's revision).
+- Behaviour is measured on Minkar's reference build made with the originals, never on the
+  vendor's system. Before each group, the SHA-256 of the reference image is checked against
+  the one meant for that group, so that the session measures the group's originals and not
+  its rewrite.
+
+**The reference incident of 9 Dec 2026.** Group 5d (three faults gate M4 found in
+IOPCIFamily and IOGraphics) was measured, once, on a reference image built on 7 Dec, after
+the rewrites of those two families had been taken: its "reference" values were the
+rewrites' own. The audit found it. The reference with the originals was put back, and
+revision group 5d-2 measured again: the MSI-X and display sleep fixes stood, and the second
+framebuffer's OpenGL index was corrected (`7a84d43a3e`). The SHA-256 check before each group
+is how it is prevented.
 
 ## Which branch
 
@@ -65,11 +125,94 @@ xnu's files, so work on them is not shared:
 | L0 | NOTICE lists everything under the APSL 1.x; the CI refuses new files | done 1 Dec 2026 |
 | L1 | Remove what is not used; carry dtrace's replacement from the darwin25 branch | done 1 Dec 2026 |
 | L2 | Per component: is there a free release, or a BSD equivalent? A report; the maintainer decides | a week |
-| L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), once, on `darwin25` after its gate M2 | 2–4 weeks |
-| L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | 4–8 weeks |
-| L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | 2–4 weeks |
+| L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), once, on `darwin25` after its gate M2 | The small files and kdebug done on `darwin25` (4–9 Dec 2026); code signing in the clean room |
+| L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | AppleAPIC and ApplePS2Controller Minkar's own (their interface values are taken again in a later group), IOATAFamily and AppleIntelPIIXATA removed (1 Dec 2026); IOPCIFamily, AppleI386PCI and IOGraphics rewritten on `darwin25` (5–10 Dec 2026) |
+| L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | dyld done on `darwin25` (7 Dec 2026) |
 | L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | days |
 
 Already done: dtrace's files under the APSL 1.1 are Minkar's own, and minkar-toolchain's CTF
 tools have none. hfs.util is rewritten in a clean room (BSD-2-Clause), and fstyp_hfs,
 which nothing used, is gone.
+
+## What the rewrites of IOGraphics and IOPCIFamily left out
+
+The clean-room rewrites of IOGraphics and IOPCIFamily on `darwin25` (5–6 Dec 2026) keep only
+what the tree uses: IOGraphics went from about 14,600 lines to 2,100. An audit on 2026-12-08
+compared what each family offered with what the rewrite offers, and what the tree and the
+designated apps' binaries ask for. It found 34 parts left out. What happens to each kind,
+as the maintainer decided on 2026-12-08:
+
+| Left out | Risk | What happens |
+|---|---|---|
+| Display registry keys whose value was the name of their own macro (`a8fbedd68d`): the published values, which binaries compile in, were not used | high | Corrected now, in a clean room, from cited allowed inputs only; a test reads the keys as a published binary does (gate M4) |
+| Saving and restoring PCI devices' state across sleep, ASPM, LTR | medium | A requirement of system sleep (ACPI S3) |
+| Hardware gamma and color lookup tables | medium | With color management |
+| The C++ ABI of `IOFramebuffer`, `IOPCIDevice` and `IOPCIBridge` (virtual method order, reserved slots, layout) | medium | Minkar's own, see below |
+| Custom display timings, DDC over I2C, backlight fades, VT-d, Thunderbolt and PCIe hot-plug, the older MSI interface | medium | Wait until a designated binary, the noisy-stub log or the test hardware asks for them; Thunderbolt is on PC 2's list of checks |
+| The boot framebuffer, IONDRVSupport, the blit plug-in, the hardware cursor and its shared memory, AGP, mapped I/O for non-x86 | low | Out |
+
+The driver ABI of these two families is Minkar's own (decided on 2026-12-08). The tree's
+drivers are built against it; loading binary drivers made for the reference platform into
+these two families is not promised, and the ABI is never restored from the original or
+from a binary built from it. Each class reserves slots of its own so it can grow without
+breaking the tree's drivers; whoever writes the class chooses how many. A driver method
+comes back only when a kext of the tree, or an open source driver that can be cited, asks
+for it.
+
+What apps use does come back, as noisy stubs: the window server connection's six missing
+selectors and the cursor's shared memory, with the tree's IOKit library as their source.
+The audit's tables and its measurements of the originals' binaries are kept outside the
+repository and do not reach whoever writes the code.
+
+## Interface values without a source
+
+A clean-room rewrite writes an interface value (a number, a key, a field order, a boot-arg, a
+sysctl) only from an allowed input: a licensed file of the tree that uses it, a public
+specification or documentation, or a measurement of Minkar's reference build from outside.
+When none gives it, the code says `MINKAR-INTERFACE-UNSOURCED` next to it and no provisional
+value is written. This is the inventory; `git grep MINKAR-INTERFACE-UNSOURCED` must find
+nothing that is not listed here.
+
+| Where | What has no source | What Minkar does |
+|---|---|---|
+| `IOFramebuffer.cpp` | `IOFramebufferOpenGLIndex` of a framebuffer that is not the first on its device | The next value of the counter, as for any other framebuffer |
+| `IOGraphicsTypes.h`, `IODisplayLib.c` | The info-dictionary keys `kDisplayBundleKey`, the chromaticity and gamma keys (`kDisplayRedPointX` … `kDisplayWhiteGamma`), `kDisplayViewAngleAffectsGamma`, `kDisplayFixedPixelFormat`, `kDisplaySubPixelLayout` | Not defined; `IODisplayCreateInfoDictionary` leaves them out |
+| `IOGraphicsTypes.h`, `IODisplayLib.c` | `kAppleDisplayTypeKey`, `kIODisplayOverrideMatchingKey` | Not defined; the first display override applies |
+| `IOGraphicsTypes.h`, `IOGraphicsLib.c` | `kIOFBI2CInterfaceIDsKey` | Not defined; `IOFBGetI2CInterfaceCount` finds no bus |
+| `IOI2CInterface.h`, `IOI2CInterface.cpp`, `IOGraphicsLib.c` | `kIOI2CInterfaceIDKey` | Not defined; the ID is kept but not published, and `IOI2CCopyInterfaceForID` matches nothing |
+| `IOI2CInterface.h`, `IOGraphicsLib.c` | The prototype of an I2C request's completion routine | Asynchronous requests are not done |
+| `IOI2CInterfacePrivate.h` | The layout of `IOI2CBuffer` | Minkar's own, shared by IOKit.framework and the tree's user client |
+| `IOPCIPrivate.h`, `IOPCIBridge.cpp` | The name of the property that hides a PCI function | `gIOPCIDeviceHiddenKey` is NULL; no function is hidden |
+| `IOPCIPrivate.h`, `IOPCIConfigurator.cpp` | `kACPIPCILinkChangeKey` | Not defined; the configurator does without it |
+| `kdebug.c` | The boot-args for wrapping mode, a type filter at boot and writing the events at panic; the one-letter boot-arg; the console message when boot tracing starts; the kdebug debug sysctl node | Not read; a `trace_` boot-arg kdebug does not read is reported on the console |
+| `kdebug.c` | When and with which arguments `TRACE_TIMESTAMPS`, `TRACE_RETROGRADE_EVENTS` and `TRACE_PAST_EVENTS` are written | Not emitted |
+| `kdebug.c` | The format of the file of events written at panic | No file is written |
+| `code_signing.h` | The field order of `cs_profile_register_t` | The caller's initializer order, `uuid` last |
+| `code_signing_internal.h` | The arguments and results of the code-signing functions exported to kexts that nothing in the tree calls | Noisy stubs that read no argument |
+| `code_signing.h` | The bits of `CS_CONFIG_INTEGRITY_SKIP`, `CS_CONFIG_GET_OUT_OF_MY_WAY` and `CS_CONFIG_CSM_ENABLED` | 0, inside the kernel only (decided 10 Dec 2026) |
+| `kern_codesigning.c` | Which flag each bit of the value `security.codesigning.config` reports is | The measured value, `0x7C000000`, kept whole as `CS_CONFIG_REPORTED` (decided 10 Dec 2026) |
+| `stackshot.c` | The errno for `KERN_OPERATION_TIMED_OUT`, `KERN_INSUFFICIENT_BUFFER_SIZE`, `KERN_MEMORY_PRESENT`, `KERN_FAILURE` and every other `kern_return_t` not listed | `mach_to_bsd_errno()` |
+| `stackshot.c` | The result and `sc_flags` of `kern_stack_snapshot_with_reason` | Its callers (IOHIDFamily's key chords) ignore the result |
+| `stackshot.c` | The flags of `kern.stackshot_single_thread` on a DEVELOPMENT or DEBUG kernel | Writeable there; the RELEASE flags are measured |
+| `sys_record_event.c` | The result for a type or subsystem out of range, a string that is too long, and one that cannot be read | `EINVAL`, or the error of reading the string; callers without the entitlement get `EPERM` first |
+| `err_iokit.sub` | A text for the USB codes 4, 5, 8, 9, 82–85 and 88–92 | None: `mach_error_string` gives "unknown error code", as the reference build does |
+| `err_libkern.sub` | A text for the kext-collection codes 0x1c–0x1f | None: "unknown error code" |
+| `architecture/byte_order.h` (xnu and the SDK) | The types of `NXSwappedFloat`, `NXSwappedDouble` and of the functions that use them; the argument and result type of the `NXSwap*Long*` functions | `unsigned long`; the little-endian Long conversions keep 4 bytes, from `<mach-o/fat.h>` (APSL 2.0; accepted as the source on 10 Dec 2026) |
+| `SETUP/config/mkmakefile.c` | The contents of `CONFIG_DEFINES` (which options, their order and spelling) | What the tree's makefiles need (decided 10 Dec 2026) |
+| `darwin.d` | `UT_VFORK`'s value; what `cwd` and `root` give; the order and types of `psinfo_t`'s members and the members of `lwpsinfo_t`; the binding version of `THREAD_TAG_*` (decided 10 Dec 2026) | The values written there; the library does not load on the reference build, so nothing in it can be measured |
+| `io.d` | The order of `bufinfo_t`'s members; what `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of the `O_*`, `DTYPE_*` and `fds` identifiers | The values written there, for the same reason |
+
+**The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
+a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
+build does. The limit: on a DEVELOPMENT or DEBUG kernel the modes that depend on them
+(skipping the integrity check, `amfi_get_out_of_my_way`) are not turned on either, because
+the bits are 0. If a program ever needs the position of the bits, the allowed sources are
+public documentation or cited third-party open source code; never a measurement on the
+vendor's system. If there is neither, the maintainer decides.
+
+**Nested groups (decided 10 Dec 2026).** `mbr_check_membership(3)` counts a group's nested
+groups, as its manual page in the tree documents. That a user's list of groups
+(`getgrouplist(3)`, `initgroups(3)`, `id`) counts them too has no source: it is Minkar's own
+decision, so that every answer about membership comes from one list and they never disagree
+(libsystem_info's `file_module.c`). It had first been taken from a measurement on the vendor's
+system (6 Dec 2026), which the rule above no longer allows.

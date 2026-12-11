@@ -1,9 +1,11 @@
+# ncurses, from ravynOS.
+# Modifications Copyright (c) 2026 The Minkar contributors
 
 all: ${.OBJDIR}/.installed
 
 # gmake gets as many jobs as this make (MAKEFLAGS is cleared: bmake's
 # flags mean nothing to it).
-NCURSES_JOBS =	-j${.MAKE.JOBS:U1}
+NCURSES_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 # The terminfo database is compiled on the build host. Use a tic built from
 # these sources without mixed-case names, so /usr/share/terminfo uses the

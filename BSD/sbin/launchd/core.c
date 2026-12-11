@@ -4696,23 +4696,27 @@ job_start_child(job_t j)
 	        j->jetsam_priority, j->jetsam_memlimit));
 #endif
 
-	mach_port_array_t sports = NULL;
-	mach_msg_type_number_t sports_cnt = 0;
-	kern_return_t kr = vproc_mig_get_listener_port_rights(bootstrap_port, &sports, &sports_cnt);
-	if (kr == 0 && sports_cnt) {
-		/* For some reason, this SPI takes a count as a signed quantity. */
-		(void)posix_spawnattr_set_importancewatch_port_np(&spattr, (int)sports_cnt, sports);
+	/* Minkar: the rights come in a port queue (job.defs). */
+	mach_port_t sportq = MACH_PORT_NULL;
+	natural_t sports_cnt = 0;
+	kern_return_t kr = vproc_mig_get_listener_port_rights(bootstrap_port, &sportq, &sports_cnt);
+	if (kr == 0) {
+		mach_port_t *sports = NULL;
 
-		/* All "count" parameters in MIG are counts of the array. So an array of
-		 * mach_port_t containing 10 elements will have a count of ten, but it
-		 * will occupy 40 bytes. So we must do the multiplication here to pass
-		 * the correct size.
-		 *
-		 * Note that we do NOT release the send rights. We need them to be valid
-		 * at the time they are passed to posix_spawn(2). When we exec(3) using
-		 * posix_spawn(2), they'll be cleaned up anyway.
-		 */
-		mig_deallocate((vm_address_t)sports, sports_cnt * sizeof(sports[0]));
+		if (sports_cnt > VPROC_PORTQ_MAX) {
+			job_log(j, LOG_ERR, "Too many listener port rights: %u", sports_cnt);
+		} else if (sports_cnt && job_assumes(j, (sports = calloc(sports_cnt, sizeof(sports[0]))) != NULL) &&
+				job_assumes_zero(j, _vproc_portq_take(sportq, sports_cnt, sports)) == KERN_SUCCESS) {
+			/* For some reason, this SPI takes a count as a signed quantity. */
+			(void)posix_spawnattr_set_importancewatch_port_np(&spattr, (int)sports_cnt, sports);
+
+			/* Note that we do NOT release the send rights. We need them to be
+			 * valid at the time they are passed to posix_spawn(2). When we
+			 * exec(3) using posix_spawn(2), they'll be cleaned up anyway.
+			 */
+		}
+		free(sports);
+		_vproc_portq_destroy(sportq);
 	} else if (kr != BOOTSTRAP_UNKNOWN_SERVICE) {
 		(void)job_assumes_zero(j, kr);
 	}
@@ -6521,6 +6525,10 @@ job_setup_exception_port(job_t j, task_t target_task)
 		return;
 	}
 
+	/* Minkar: the handlers get a task identity token, not the task and
+	 * thread ports (EXCEPTION_STATE_IDENTITY_PROTECTED): Darwin 25 asks it
+	 * of hardened tasks and of the host's exception ports.
+	 */
 #if defined (__ppc__) || defined(__ppc64__)
 	f = PPC_THREAD_STATE64;
 #elif defined(__i386__) || defined(__x86_64__)
@@ -6532,7 +6540,7 @@ job_setup_exception_port(job_t j, task_t target_task)
 #endif
 
 	if (likely(target_task)) {
-		kern_return_t kr = task_set_exception_ports(target_task, EXC_MASK_CRASH | EXC_MASK_GUARD | EXC_MASK_RESOURCE, exc_port, EXCEPTION_STATE_IDENTITY | MACH_EXCEPTION_CODES, f);
+		kern_return_t kr = task_set_exception_ports(target_task, EXC_MASK_CRASH | EXC_MASK_GUARD | EXC_MASK_RESOURCE, exc_port, EXCEPTION_STATE_IDENTITY_PROTECTED | MACH_EXCEPTION_CODES, f);
 		if (kr) {
 			if (kr != MACH_SEND_INVALID_DEST) {
 				(void)job_assumes_zero(j, kr);
@@ -6542,7 +6550,7 @@ job_setup_exception_port(job_t j, task_t target_task)
 		}
 	} else if (pid1_magic && the_exception_server) {
 		mach_port_t mhp = mach_host_self();
-		(void)job_assumes_zero(j, host_set_exception_ports(mhp, EXC_MASK_CRASH | EXC_MASK_GUARD | EXC_MASK_RESOURCE, the_exception_server, EXCEPTION_STATE_IDENTITY | MACH_EXCEPTION_CODES, f));
+		(void)job_assumes_zero(j, host_set_exception_ports(mhp, EXC_MASK_CRASH | EXC_MASK_GUARD | EXC_MASK_RESOURCE, the_exception_server, EXCEPTION_STATE_IDENTITY_PROTECTED | MACH_EXCEPTION_CODES, f));
 		(void)job_assumes_zero(j, launchd_mport_deallocate(mhp));
 	}
 }
@@ -8709,8 +8717,12 @@ job_mig_post_fork_ping(job_t j, task_t child_task, mach_port_t *asport)
 	return 0;
 }
 
+/*
+ * Minkar: the send rights go in a port queue made with MAKE_SEND, not as
+ * an out-of-line port array (job.defs).
+ */
 kern_return_t
-job_mig_get_listener_port_rights(job_t j, mach_port_array_t *sports, mach_msg_type_number_t *sports_cnt)
+job_mig_get_listener_port_rights(job_t j, mach_port_t *sportq, natural_t *sports_cnt)
 {
 	if (!j) {
 		return BOOTSTRAP_NO_MEMORY;
@@ -8728,8 +8740,11 @@ job_mig_get_listener_port_rights(job_t j, mach_port_array_t *sports, mach_msg_ty
 		return BOOTSTRAP_UNKNOWN_SERVICE;
 	}
 
-	mach_port_array_t sports2 = NULL;
-	mig_allocate((vm_address_t *)&sports2, cnt * sizeof(sports2[0]));
+	if (cnt > VPROC_PORTQ_MAX) {
+		return BOOTSTRAP_NO_MEMORY;
+	}
+
+	mach_port_t *sports2 = calloc(cnt, sizeof(sports2[0]));
 	if (!sports2) {
 		return BOOTSTRAP_NO_MEMORY;
 	}
@@ -8742,8 +8757,12 @@ job_mig_get_listener_port_rights(job_t j, mach_port_array_t *sports, mach_msg_ty
 		}
 	}
 
-	*sports = sports2;
-	*sports_cnt = cnt;
+	kern_return_t kr = _vproc_portq_make(sports2, (mach_msg_type_number_t)cnt, MACH_MSG_TYPE_MAKE_SEND, sportq);
+	free(sports2);
+	if (job_assumes_zero(j, kr) != KERN_SUCCESS) {
+		return BOOTSTRAP_NO_MEMORY;
+	}
+	*sports_cnt = (natural_t)cnt;
 
 	return KERN_SUCCESS;
 }
@@ -9193,6 +9212,170 @@ job_mig_register2(job_t j, name_t servicename, mach_port_t serviceport, uint64_t
 	return BOOTSTRAP_SUCCESS;
 }
 
+/*
+ * Minkar: requests forwarded to the parent bootstrap (look_up2_forward,
+ * parent_forward) go out with a send-once right of a proxy port of ours,
+ * not with the client's reply right: Darwin 25 makes the send-once right
+ * of a strict reply port immovable, so a hardened launchd cannot pass it
+ * on. The proxy port waits in the port set; when the parent's reply
+ * arrives, it is sent on to the client's reply right, which launchd kept
+ * (MIG_NO_REPLY). A forward with BOOTSTRAP_PRIVILEGED_SERVER passes only
+ * a reply from root, which the client would otherwise check itself: the
+ * client now sees this launchd's credentials (see libbootstrap.c).
+ */
+#define LAUNCHD_FWD_LOOK_UP2_REPLY	504	/* job.defs: look_up2 is 404 */
+#define LAUNCHD_FWD_PARENT_REPLY	506	/* job.defs: parent is 406 */
+
+struct launchd_fwd {
+	LIST_ENTRY(launchd_fwd) sle;
+	mach_port_t proxy;		/* receive right, in the port set */
+	mach_port_t client;		/* the client's send-once reply right */
+	mach_msg_id_t reply_id;
+	bool privileged;
+};
+
+static LIST_HEAD(, launchd_fwd) launchd_fwds = LIST_HEAD_INITIALIZER(launchd_fwds);
+
+static boolean_t launchd_fwd_demux(mach_msg_header_t *msg, mach_msg_header_t *reply);
+
+static struct launchd_fwd *
+launchd_fwd_new(job_t j, mach_port_t client, mach_msg_id_t reply_id, bool privileged)
+{
+	struct launchd_fwd *f = calloc(1, sizeof(*f));
+	if (!job_assumes(j, f != NULL)) {
+		return NULL;
+	}
+
+	if (job_assumes_zero(j, launchd_mport_create_recv(&f->proxy)) != KERN_SUCCESS) {
+		free(f);
+		return NULL;
+	}
+	if (job_assumes_zero(j, runtime_add_mport(f->proxy, launchd_fwd_demux)) != KERN_SUCCESS) {
+		runtime_remove_mport(f->proxy);
+		(void)job_assumes_zero(j, launchd_mport_close_recv(f->proxy));
+		free(f);
+		return NULL;
+	}
+
+	f->client = client;
+	f->reply_id = reply_id;
+	f->privileged = privileged;
+	LIST_INSERT_HEAD(&launchd_fwds, f, sle);
+	return f;
+}
+
+/* Frees the proxy; the client's reply right is not touched. */
+static void
+launchd_fwd_free(struct launchd_fwd *f)
+{
+	LIST_REMOVE(f, sle);
+	runtime_remove_mport(f->proxy);
+	(void)os_assumes_zero(launchd_mport_close_recv(f->proxy));
+	free(f);
+}
+
+static void
+launchd_fwd_send(mach_msg_header_t *msg)
+{
+	mach_msg_return_t mr = mach_msg(msg, MACH_SEND_MSG | MACH_SEND_TIMEOUT, msg->msgh_size, 0, MACH_PORT_NULL, 0, MACH_PORT_NULL);
+	if (mr != MACH_MSG_SUCCESS) {
+		/* The client is gone or does not take its reply: drop it. */
+		launchd_syslog(LOG_DEBUG, "Could not pass on a forwarded reply: 0x%x", mr);
+		mach_msg_destroy(msg);
+	}
+}
+
+/* Answers the client with an error, as MIG would. */
+static void
+launchd_fwd_fail(struct launchd_fwd *f, kern_return_t kr)
+{
+	mig_reply_error_t r = {
+		.Head = {
+			.msgh_bits = MACH_MSGH_BITS_SET(MACH_MSG_TYPE_MOVE_SEND_ONCE, 0, 0, 0),
+			.msgh_size = sizeof(r),
+			.msgh_remote_port = f->client,
+			.msgh_id = f->reply_id,
+		},
+		.NDR = NDR_record,
+		.RetCode = kr,
+	};
+	launchd_fwd_send(&r.Head);
+}
+
+/*
+ * The parent's reply to a forwarded request: a MIG reply with at most
+ * one port descriptor (look_up2's and parent's port), or an error reply;
+ * or the notice that the parent dropped our send-once right.
+ */
+static boolean_t
+launchd_fwd_demux(mach_msg_header_t *msg, mach_msg_header_t *reply)
+{
+	mig_reply_error_t *r = (mig_reply_error_t *)reply;
+	struct launchd_fwd *f = NULL;
+
+	/* Nothing for the runtime to answer: the reply goes out from here. */
+	r->Head.msgh_bits = 0;
+	r->Head.msgh_remote_port = MACH_PORT_NULL;
+	r->Head.msgh_local_port = MACH_PORT_NULL;
+	r->Head.msgh_size = sizeof(*r);
+	r->Head.msgh_id = msg->msgh_id + 100;
+	r->NDR = NDR_record;
+	r->RetCode = MIG_NO_REPLY;
+
+	LIST_FOREACH(f, &launchd_fwds, sle) {
+		if (f->proxy == msg->msgh_local_port) {
+			break;
+		}
+	}
+	if (!os_assumes(f != NULL)) {
+		mach_msg_destroy(msg);
+		return true;
+	}
+
+	if (msg->msgh_id == MACH_NOTIFY_SEND_ONCE) {
+		/* What the client's MIG stub reports when it gets this notice. */
+		launchd_fwd_fail(f, MIG_SERVER_DIED);
+		launchd_fwd_free(f);
+		return true;
+	}
+
+	bool complex = msg->msgh_bits & MACH_MSGH_BITS_COMPLEX;
+	bool valid = msg->msgh_id == f->reply_id;
+	if (valid && complex) {
+		mach_msg_body_t *body = (mach_msg_body_t *)(msg + 1);
+		mach_msg_port_descriptor_t *pd = (mach_msg_port_descriptor_t *)(body + 1);
+		valid = msg->msgh_size >= sizeof(*msg) + sizeof(*body) + sizeof(*pd)
+			&& body->msgh_descriptor_count == 1
+			&& pd->type == MACH_MSG_PORT_DESCRIPTOR
+			&& (pd->disposition == MACH_MSG_TYPE_PORT_SEND || pd->name == MACH_PORT_NULL);
+	} else if (valid) {
+		valid = msg->msgh_size >= sizeof(mig_reply_error_t);
+	}
+
+	uid_t server_euid = audit_token_to_euid(*runtime_get_caller_token());
+
+	if (!valid) {
+		launchd_syslog(LOG_ERR, "Unexpected reply 0x%x to a forwarded request", msg->msgh_id);
+		mach_msg_destroy(msg);
+		launchd_fwd_fail(f, MIG_REPLY_MISMATCH);
+	} else if (f->privileged && server_euid != 0) {
+		launchd_syslog(LOG_ERR, "A privileged lookup was answered by UID %u, not root", server_euid);
+		mach_msg_destroy(msg);
+		launchd_fwd_fail(f, BOOTSTRAP_NOT_PRIVILEGED);
+	} else {
+		/* The rights received go on to the client as they came. */
+		msg->msgh_bits = MACH_MSGH_BITS_SET(MACH_MSG_TYPE_MOVE_SEND_ONCE, 0, 0,
+				complex ? MACH_MSGH_BITS_COMPLEX : 0);
+		msg->msgh_remote_port = f->client;
+		msg->msgh_local_port = MACH_PORT_NULL;
+		msg->msgh_voucher_port = MACH_PORT_NULL;
+		launchd_fwd_send(msg);
+	}
+
+	launchd_fwd_free(f);
+	return true;
+}
+
 kern_return_t
 job_mig_look_up2(job_t j, mach_port_t srp, name_t servicename, mach_port_t *serviceportp, pid_t target_pid, uuid_t instance_id, uint64_t flags)
 {
@@ -9226,7 +9409,13 @@ job_mig_look_up2(job_t j, mach_port_t srp, name_t servicename, mach_port_t *serv
 	}
 #endif
 
-	if (per_pid_lookup) {
+	if (privileged && inherited_bootstrap_port != MACH_PORT_NULL) {
+		/* Minkar: a launchd with a parent forwards every privileged
+		 * lookup and never answers one itself, because the client takes
+		 * its answers to those as root's (launchd_fwd).
+		 */
+		ms = NULL;
+	} else if (per_pid_lookup) {
 		ms = jobmgr_lookup_service(j->mgr, servicename, false, target_pid);
 	} else {
 		if (xpc_req) {
@@ -9322,7 +9511,15 @@ job_mig_look_up2(job_t j, mach_port_t srp, name_t servicename, mach_port_t *serv
 		/* Clients potentially check the audit token of the reply to verify that
 		 * the returned send right is trustworthy.
 		 */
-		(void)job_assumes_zero(j, vproc_mig_look_up2_forward(inherited_bootstrap_port, srp, servicename, target_pid, instance_id, flags));
+		struct launchd_fwd *f = launchd_fwd_new(j, srp, LAUNCHD_FWD_LOOK_UP2_REPLY, privileged);
+		if (!f) {
+			return BOOTSTRAP_NO_MEMORY;
+		}
+		kr = vproc_mig_look_up2_forward(inherited_bootstrap_port, f->proxy, servicename, target_pid, instance_id, flags);
+		if (job_assumes_zero(j, kr) != KERN_SUCCESS) {
+			launchd_fwd_free(f);
+			return kr;
+		}
 		return MIG_NO_REPLY;
 	} else if (pid1_magic && j->anonymous && ldc->euid >= 500 && strcasecmp(j->mgr->name, VPROCMGR_SESSION_LOGINWINDOW) == 0) {
 		/* 5240036 Should start background session when a lookup of CCacheServer
@@ -9356,8 +9553,16 @@ job_mig_parent(job_t j, mach_port_t srp, mach_port_t *parentport)
 	} else if (MACH_PORT_NULL == inherited_bootstrap_port) {
 		*parentport = jm->jm_port;
 	} else {
-		(void)job_assumes_zero(j, vproc_mig_parent_forward(inherited_bootstrap_port, srp));
-		// The previous routine moved the reply port, we're forced to return MIG_NO_REPLY now
+		// Minkar: the reply comes back through a proxy port (launchd_fwd)
+		struct launchd_fwd *f = launchd_fwd_new(j, srp, LAUNCHD_FWD_PARENT_REPLY, false);
+		if (!f) {
+			return BOOTSTRAP_NO_MEMORY;
+		}
+		kern_return_t kr = vproc_mig_parent_forward(inherited_bootstrap_port, f->proxy);
+		if (job_assumes_zero(j, kr) != KERN_SUCCESS) {
+			launchd_fwd_free(f);
+			return kr;
+		}
 		return MIG_NO_REPLY;
 	}
 	return BOOTSTRAP_SUCCESS;
@@ -9481,9 +9686,13 @@ out_bad:
 	return BOOTSTRAP_NO_MEMORY;
 }
 
+/*
+ * Minkar: the children's send rights go in a port queue, in the order of
+ * the names, not as an out-of-line port array (job.defs).
+ */
 kern_return_t
-job_mig_lookup_children(job_t j, mach_port_array_t *child_ports,
-	mach_msg_type_number_t *child_ports_cnt, name_array_t *child_names,
+job_mig_lookup_children(job_t j, mach_port_t *child_portq,
+	name_array_t *child_names,
 	mach_msg_type_number_t *child_names_cnt,
 	bootstrap_property_array_t *child_properties,
 	mach_msg_type_number_t *child_properties_cnt)
@@ -9524,11 +9733,15 @@ job_mig_lookup_children(job_t j, mach_port_array_t *child_ports,
 		return BOOTSTRAP_NO_CHILDREN;
 	}
 
-	mach_port_array_t _child_ports = NULL;
+	mach_port_t *_child_ports = NULL;
 	name_array_t _child_names = NULL;
 	bootstrap_property_array_t _child_properties = NULL;
 
-	mig_allocate((vm_address_t *)&_child_ports, cnt * sizeof(_child_ports[0]));
+	if (cnt > VPROC_PORTQ_MAX) {
+		return BOOTSTRAP_NO_MEMORY;
+	}
+
+	_child_ports = calloc(cnt, sizeof(_child_ports[0]));
 	if (!job_assumes(j, _child_ports != NULL)) {
 		kr = BOOTSTRAP_NO_MEMORY;
 		goto out_bad;
@@ -9581,12 +9794,19 @@ job_mig_lookup_children(job_t j, mach_port_array_t *child_ports,
 		}
 	}
 
+	kr = _vproc_portq_make(_child_ports, cnt, MACH_MSG_TYPE_MOVE_SEND, child_portq);
+	if (job_assumes_zero(j, kr) != KERN_SUCCESS) {
+		/* Cannot happen (a fresh port with room for every message); if it
+		 * does, the rights not yet queued stay with us. */
+		kr = BOOTSTRAP_NO_MEMORY;
+		goto out_bad;
+	}
+	free(_child_ports);
+
 	*child_names_cnt = cnt;
-	*child_ports_cnt = cnt;
 	*child_properties_cnt = cnt;
 
 	*child_names = _child_names;
-	*child_ports = _child_ports;
 	*child_properties = _child_properties;
 
 	unsigned int i = 0;
@@ -9596,9 +9816,7 @@ job_mig_lookup_children(job_t j, mach_port_array_t *child_ports,
 
 	return BOOTSTRAP_SUCCESS;
 out_bad:
-	if (_child_ports) {
-		mig_deallocate((vm_address_t)_child_ports, cnt * sizeof(_child_ports[0]));
-	}
+	free(_child_ports);
 
 	if (_child_names) {
 		mig_deallocate((vm_address_t)_child_names, cnt * sizeof(_child_names[0]));
@@ -10035,13 +10253,17 @@ job_mig_switch_to_session(job_t j, mach_port_t requestor_port, name_t session_na
 	return KERN_SUCCESS;
 }
 
+/*
+ * Minkar: the services' send rights go in a port queue, in the order of
+ * the array, not as an out-of-line port array (job.defs).
+ */
 kern_return_t
 job_mig_take_subset(job_t j, mach_port_t *reqport, mach_port_t *rcvright,
 		vm_offset_t *outdata, mach_msg_type_number_t *outdataCnt,
-		mach_port_array_t *portsp, unsigned int *ports_cnt)
+		mach_port_t *portq, natural_t *ports_cnt)
 {
 	launch_data_t tmp_obj, tmp_dict, outdata_obj_array = NULL;
-	mach_port_array_t ports = NULL;
+	mach_port_t *ports = NULL;
 	unsigned int cnt = 0, cnt2 = 0;
 	size_t packed_size;
 	struct machservice *ms;
@@ -10097,8 +10319,11 @@ job_mig_take_subset(job_t j, mach_port_t *reqport, mach_port_t *rcvright,
 	 * loginwindow makes the Aqua one) is moved too: the empty list
 	 * allocates nothing, which is not a failure (move_subset failed with
 	 * BOOTSTRAP_NO_MEMORY). */
+	if (cnt > VPROC_PORTQ_MAX) {
+		goto out_bad;
+	}
 	if (cnt > 0) {
-		mig_allocate((vm_address_t *)&ports, cnt * sizeof(ports[0]));
+		ports = calloc(cnt, sizeof(ports[0]));
 		if (!job_assumes(j, ports != NULL)) {
 			goto out_bad;
 		}
@@ -10150,9 +10375,13 @@ job_mig_take_subset(job_t j, mach_port_t *reqport, mach_port_t *rcvright,
 		goto out_bad;
 	}
 
+	if (job_assumes_zero(j, _vproc_portq_make(ports, cnt, MACH_MSG_TYPE_MOVE_SEND, portq)) != KERN_SUCCESS) {
+		goto out_bad;
+	}
+	free(ports);
+
 	launch_data_free(outdata_obj_array);
 
-	*portsp = ports;
 	*ports_cnt = cnt;
 
 	*reqport = jm->req_port;
@@ -10174,9 +10403,7 @@ out_bad:
 	if (*outdata) {
 		mig_deallocate(*outdata, *outdataCnt);
 	}
-	if (ports) {
-		mig_deallocate((vm_address_t)ports, cnt * sizeof(ports[0]));
-	}
+	free(ports);
 
 	return BOOTSTRAP_NO_MEMORY;
 }
@@ -11800,45 +12027,60 @@ job_do_legacy_ipc_request(job_t j, launch_data_t request, mach_port_t asport __a
 #define LAUNCHD_MAX_LEGACY_FDS 128
 #define countof(x) (sizeof((x)) / sizeof((x[0])))
 
+/*
+ * Minkar: the request's and the reply's descriptors travel as fileports in
+ * port queues (job.defs), not as out-of-line port arrays. The request's
+ * memory, its queue and asport are released here only on success; on an
+ * error return the MIG runtime destroys the request, so they must still
+ * be there. A reply that cannot be packed becomes an errno reply.
+ */
 kern_return_t
-job_mig_ipc_request(job_t j, vm_offset_t request, 
-	mach_msg_type_number_t requestCnt, mach_port_array_t request_fds,
-	mach_msg_type_number_t request_fdsCnt, vm_offset_t *reply,
-	mach_msg_type_number_t *replyCnt, mach_port_array_t *reply_fdps,
-	mach_msg_type_number_t *reply_fdsCnt, mach_port_t asport)
+job_mig_ipc_request(job_t j, vm_offset_t request,
+	mach_msg_type_number_t requestCnt, mach_port_t request_fdq,
+	natural_t request_nfds, vm_offset_t *reply,
+	mach_msg_type_number_t *replyCnt, mach_port_t *reply_fdq,
+	natural_t *reply_nfds, mach_port_t asport)
 {
 	if (!j) {
 		return BOOTSTRAP_NO_MEMORY;
 	}
 
-	/* TODO: Once we support actions other than checking in, we must check the
-	 * sandbox capabilities and EUID of the requestort.
-	 */
-	size_t nout_fdps = 0;
-	size_t nfds = request_fdsCnt / sizeof(request_fds[0]);
+	size_t nfds = request_nfds;
 	if (nfds > LAUNCHD_MAX_LEGACY_FDS) {
 		job_log(j, LOG_ERR, "Too many incoming descriptors: %lu", nfds);
 		return BOOTSTRAP_NO_MEMORY;
 	}
 
+	mach_port_t fps[LAUNCHD_MAX_LEGACY_FDS];
 	int in_fds[LAUNCHD_MAX_LEGACY_FDS];
+	int out_fds[LAUNCHD_MAX_LEGACY_FDS];
+	size_t nout_fds = 0;
 	size_t i = 0;
+	kern_return_t kr = _vproc_portq_take(request_fdq, (mach_msg_type_number_t)nfds, fps);
+	if (kr != KERN_SUCCESS) {
+		job_log(j, LOG_ERR, "Bad descriptor queue in legacy IPC request: 0x%x", kr);
+		return BOOTSTRAP_NO_MEMORY;
+	}
+
 	for (i = 0; i < nfds; i++) {
-		in_fds[i] = fileport_makefd(request_fds[i]);
+		in_fds[i] = fileport_makefd(fps[i]);
 		if (in_fds[i] == -1) {
 			job_log(j, LOG_ERR, "Bad descriptor passed in legacy IPC request at index: %lu", i);
 		}
 		/*
-		 * Minkar: the fileport's send right was moved to us; once it is a
-		 * descriptor, drop it, or the fileport keeps the file (a job's
-		 * socket) open after the descriptor is closed, as at unload.
+		 * Minkar: once it is a descriptor, drop the fileport's send
+		 * right, or the fileport keeps the file (a job's socket) open
+		 * after the descriptor is closed, as at unload.
 		 */
-		(void)launchd_mport_deallocate(request_fds[i]);
+		if (MACH_PORT_VALID(fps[i])) {
+			(void)launchd_mport_deallocate(fps[i]);
+		}
 	}
 
-	// DON'T goto outbad before this point.
 	*reply = 0;
-	*reply_fdps = NULL;
+	*replyCnt = 0;
+	*reply_fdq = MACH_PORT_NULL;
+	*reply_nfds = 0;
 	launch_data_t ldreply = NULL;
 
 	size_t dataoff = 0;
@@ -11846,94 +12088,85 @@ job_mig_ipc_request(job_t j, vm_offset_t request,
 	launch_data_t ldrequest = launch_data_unpack((void *)request, requestCnt, in_fds, nfds, &dataoff, &fdoff);
 	if (!ldrequest) {
 		job_log(j, LOG_ERR, "Invalid legacy IPC request passed.");
-		goto out_bad;
+		for (i = 0; i < nfds; i++) {
+			if (in_fds[i] != -1) {
+				(void)close(in_fds[i]);
+			}
+		}
+		errno = EINVAL;
+	} else {
+		ldreply = job_do_legacy_ipc_request(j, ldrequest, asport);
 	}
 
-	ldreply = job_do_legacy_ipc_request(j, ldrequest, asport);
-	if (!ldreply) {
-		ldreply = launch_data_new_errno(errno);
+	/* An answer that cannot be sent becomes an errno answer, and that
+	 * one carries no descriptors. */
+	int err = 0;
+	for (;;) {
 		if (!ldreply) {
-			goto out_bad;
-		}
-	}
-
-	*replyCnt = 10 * 1024 * 1024;
-	mig_allocate(reply, *replyCnt);
-	if (!*reply) {
-		goto out_bad;
-	}
-
-	int out_fds[LAUNCHD_MAX_LEGACY_FDS];
-	size_t nout_fds = 0;
-	size_t sz = launch_data_pack(ldreply, (void *)*reply, *replyCnt, out_fds, &nout_fds);
-	if (!sz) {
-		job_log(j, LOG_ERR, "Could not pack legacy IPC reply.");
-		goto out_bad;
-	}
-
-	if (nout_fds) {
-		if (nout_fds > 128) {
-			job_log(j, LOG_ERR, "Too many outgoing descriptors: %lu", nout_fds);
-			goto out_bad;
+			ldreply = launch_data_new_errno(err ? err : (errno ? errno : EINVAL));
+			if (!ldreply) {
+				break;
+			}
 		}
 
-		*reply_fdsCnt = nout_fds * sizeof((*reply_fdps)[0]);
-		mig_allocate((vm_address_t *)reply_fdps, *reply_fdsCnt);
-		if (!*reply_fdps) {
-			goto out_bad;
+		*replyCnt = 10 * 1024 * 1024;
+		mig_allocate(reply, *replyCnt);
+		if (!*reply) {
+			err = ENOMEM;
+			break;
+		}
+
+		nout_fds = 0;
+		size_t sz = launch_data_pack(ldreply, (void *)*reply, *replyCnt, out_fds, &nout_fds);
+		if (!sz || nout_fds > LAUNCHD_MAX_LEGACY_FDS) {
+			job_log(j, LOG_ERR, "Could not pack legacy IPC reply (%lu descriptors).", nout_fds);
+			goto retry;
 		}
 
 		for (i = 0; i < nout_fds; i++) {
-			mach_port_t fp = MACH_PORT_NULL;
-			/* Whatever. Worst case is that we insert MACH_PORT_NULL. Not a big
-			 * deal. Note, these get stuffed into an array whose disposition is
-			 * mach_port_move_send_t, so we don't have to worry about them after
-			 * returning.
+			/* Whatever. Worst case is that we insert MACH_PORT_NULL. The
+			 * queue moves the rights: once it is made, they are not ours.
 			 */
-			if (fileport_makeport(out_fds[i], &fp) != 0) {
+			fps[i] = MACH_PORT_NULL;
+			if (fileport_makeport(out_fds[i], &fps[i]) != 0) {
 				job_log(j, LOG_ERR, "Could not pack response descriptor at index: %lu: %d: %s", i, errno, strerror(errno));
 			}
-			(*reply_fdps)[i] = fp;
+		}
+		kr = _vproc_portq_make(fps, (mach_msg_type_number_t)nout_fds, MACH_MSG_TYPE_MOVE_SEND, reply_fdq);
+		if (job_assumes_zero(j, kr) != KERN_SUCCESS) {
+			/* Cannot happen (a fresh port with room for every message);
+			 * the fileports not yet queued stay with us. */
+			goto retry;
 		}
 
-		nout_fdps = nout_fds;
-	} else {
-		*reply_fdsCnt = 0;
-	}
+		*reply_nfds = (natural_t)nout_fds;
+		launch_data_free(ldreply);
 
-	mig_deallocate(request, requestCnt);
-	launch_data_free(ldreply);
-	ldreply = NULL;
+		mig_deallocate(request, requestCnt);
+		_vproc_portq_destroy(request_fdq);
+		// Unused for now.
+		(void)launchd_mport_deallocate(asport);
 
-	// Unused for now.
-	(void)launchd_mport_deallocate(asport);
+		return BOOTSTRAP_SUCCESS;
 
-	return BOOTSTRAP_SUCCESS;
-
-out_bad:
-	for (i = 0; i < nfds; i++) {
-		(void)close(in_fds[i]);
-	}
-
-	for (i = 0; i < nout_fds; i++) {
-		(void)launchd_mport_deallocate((*reply_fdps)[i]);
-	}
-
-	if (*reply) {
+retry:
 		mig_deallocate(*reply, *replyCnt);
+		*reply = 0;
+		if (err) {
+			/* Not even the errno answer fits. */
+			break;
+		}
+		launch_data_free(ldreply);
+		ldreply = NULL;
+		err = EINVAL;
 	}
 
-	/* We should never hit this since the last goto out is in the case that
-	 * allocating this fails.
-	 */
-	if (*reply_fdps) {
-		mig_deallocate((vm_address_t)*reply_fdps, *reply_fdsCnt);
-	}
-
+	/* No answer at all (launchd out of memory): the MIG runtime destroys
+	 * the request. */
 	if (ldreply) {
 		launch_data_free(ldreply);
 	}
-
+	*replyCnt = 0;
 	return BOOTSTRAP_NO_MEMORY;
 }
 

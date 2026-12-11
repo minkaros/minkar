@@ -127,5 +127,5 @@ bash, zsh, ksh, tcsh (also `csh`) and dash are in `/etc/shells`.
   (`mount_smbfs`; Samba is GPL). Also `fdesctl`. Minkar's file systems are HFS+, FAT and
   exFAT.
 - The reference system's tools that need a later phase (`tmutil`, with backups
-  in 19.6.x) are listed in
+  in 25.x) are listed in
   [ROADMAP.md](ROADMAP.md).

@@ -32,8 +32,9 @@
 # commit that closes a milestone updates this file and runs
 # "bmake progress" (Docs/CONTRIBUTING.md).
 
-updated = "2026-11-30"
-commit  = "655b1cf877"
+updated = "2026-12-10"
+commit  = "91591bcfc8"
+branch  = "darwin25"
 
 deps = [["ws", 555, "dock"], ["fw", 490, "files"], ["fw", 590, "webkit"]]
 
@@ -178,7 +179,7 @@ name = "Apps · DMG"
 color = "green"
 doc = "Atlas.md#5-applications"
 # Atlas's apps (A0 to A4 for 19.6.0, chapter 5; A5 to A10, moved to 19.6.x
-# on 2026-11-20, done on 2026-11-29) and DMG installs (Phase 6).
+# on 2026-11-20 and to 25.x on 2026-12-08, done on 2026-11-29) and DMG installs (Phase 6).
 stations = [
   ["A0 base", 805, "done"], ["A1 Terminal", 860, "done"], ["A2 Text Editor", 915, "done"],
   ["A3–A4 · DMG", 970, "done"], ["A5–A10", 1025, "done"],
@@ -303,9 +304,9 @@ progress = [
   "GPU drivers: the display on PC 1's RDNA2 (R2b), then its rings and Vulkan (R3–R4)",
 ]
 next = [
-  "KX1, Darwin 25 to gate M2 on the darwin25 branch; R1, the toolchain as its own repository, is done",
-  "19.6.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2",
-  "After 19.6.x: Darwin 25, arm64 in QEMU, SwiftUI",
+  "Darwin 25 on the darwin25 branch: gate M2 passed; stage 3 moves the userland and replaces the APSL 1.x, then KX2 and KX3",
+  "25.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2",
+  "After 25.x: arm64 in QEMU, SwiftUI, performance",
 ]
 works_es = [
   "Arranca en PC x86-64 genéricos (PC 1, PC 2) y en QEMU, desde SATA, NVMe o virtio, con todas las CPU",
@@ -322,9 +323,9 @@ progress_es = [
   "Drivers de GPU: la pantalla de la RDNA2 del PC 1 (R2b), después sus anillos y Vulkan (R3–R4)",
 ]
 next_es = [
-  "KX1, Darwin 25 hasta el gate M2 en la rama darwin25; R1, el toolchain como repositorio propio, está hecho",
-  "19.6.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2",
-  "Después de 19.6.x: Darwin 25, arm64 en QEMU, SwiftUI",
+  "Darwin 25 en la rama darwin25: gate M2 pasado; la etapa 3 mueve el userland y sustituye la APSL 1.x, después KX2 y KX3",
+  "25.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2",
+  "Después de 25.x: arm64 en QEMU, SwiftUI, rendimiento",
 ]
 
 [board]
@@ -346,24 +347,18 @@ note = "a display the firmware did not light, the scaler; then R3–R4 for WebRe
 line = "gpu"
 
 [[board.next]]
-title = "R1: the toolchain's own repository"
-note = "a prebuilt artifact pinned by SHA-256, AArch64 in its LLVM targets; the maintainer creates the repository"
-line = "r"
-
-[[board.next]]
-title = "KX1: Darwin 25 to gate M2"
-note = "x86-64 in QEMU, in its own branch, with the minimum own kexts ported"
+title = "Darwin 25: stage 3, then KX2"
+note = "gate M2 passed in QEMU; the userland on Darwin 25, the APSL 1.x replaced in a clean room; then every gate in QEMU, PC 1 and PC 2"
 line = "kx"
 
 [[board.later]]
-group = "Minkar 19.6.x"
-items = [["Apps A5–A10", "apps"], ["MB4, D4, K4", "mb"], ["AU7: USB audio", "audio"],
+group = "Minkar 25.x"
+items = [["Darwin 25 (KX2–KX3)", "kx"], ["Apps A5–A10", "apps"], ["MB4, D4, K4", "mb"], ["AU7: USB audio", "audio"],
   ["BC2–BC3: the loader, the ABI audit", "bc"], ["The tests on PC 2", "gpu"]]
 
 [[board.later]]
-group = "After 19.6.x"
-items = [["Darwin 25 (KX1–KX3, Minkar 25.x)", "kx"],
-  ["arm64 boot in QEMU (ARM1–ARM3)", "arm"], ["SwiftUI: own layer, SwiftCrossUI engine (SU2–SU4)", "su"],
+group = "After 25.x"
+items = [["arm64 boot in QEMU (ARM1–ARM3)", "arm"], ["SwiftUI: own layer, SwiftCrossUI engine (SU2–SU4)", "su"],
   ["Performance ≥ the reference system", "gpu"]]
 
 [[board.done]]

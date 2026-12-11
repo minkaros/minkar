@@ -1,0 +1,25 @@
+WTF: its prefix header precompiled on Darwin
+
+WTF has no unified sources, and on WPE no precompiled header either:
+each of its ~190 files parsed the same WTF headers again (17 s a file
+in the middle). The Cocoa ports precompile WTFPrefix.h; WPE on Darwin
+now does the same.
+
+--- a/Source/WTF/wtf/PlatformWPE.cmake
++++ b/Source/WTF/wtf/PlatformWPE.cmake
+@@ -136,3 +136,15 @@
+         SysProfCapture::SysProfCapture
+     )
+ endif ()
++
++# Minkar: WTF's prefix header, precompiled, as on the Cocoa ports, for its
++# C++ files (Objective-C++ ones, as darwin/OSLogPrintStream.mm, cannot use
++# a header precompiled for C++).
++if (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
++    WEBKIT_ADD_PREFIX_HEADER(WTF WTFPrefix.h PREFIX_LANGUAGES CXX PREFIX_NO_CODEGEN)
++    foreach (_source IN LISTS WTF_SOURCES)
++        if (_source MATCHES "\\.mm$")
++            set_source_files_properties(${_source} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
++        endif ()
++    endforeach ()
++endif ()

@@ -55,13 +55,17 @@ install-headers: .PHONY
 # The shell's object is shell.o: sqlite3.o is the library's (sqlite3.c),
 # and writing the shell over it put the shell in libsqlite3.a on the next
 # build.
-sqlite3: ${.CURDIR}/dist/shell.c lib${LIB}.dylib
-	mkdir -p ${SYSROOT_DIR}/usr/bin
+# Built in the object directory and copied by content: linked straight
+# into the system root, the shell was compiled again in every build (the
+# target was never there).
+shell.o: ${.CURDIR}/dist/shell.c ${.CURDIR}/dist/sqlite3.h ${.CURDIR}/Makefile
 	${CC} ${CFLAGS} -o shell.o -c ${.CURDIR}/dist/shell.c
-	${CC} ${LDFLAGS} -o ${SYSROOT_DIR}/usr/bin/sqlite3 shell.o \
-	  -L${.OBJDIR} -lsqlite3
+sqlite3: shell.o lib${LIB}.dylib
+	${CC} ${LDFLAGS} -o ${.TARGET} shell.o -L${.OBJDIR} -lsqlite3
+	mkdir -p ${SYSROOT_DIR}/usr/bin
+	rsync -c ${.TARGET} ${SYSROOT_DIR}/usr/bin/sqlite3
 
-CLEANFILES += shell.o
+CLEANFILES += shell.o sqlite3
 
 man-page: .PHONY
 	mkdir -p ${SYSROOT_DIR}/usr/share/man/man1

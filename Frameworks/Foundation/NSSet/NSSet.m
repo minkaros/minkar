@@ -1,4 +1,5 @@
 /* Copyright (c) 2006-2007 Christopher J. W. Lloyd
+   Modifications Copyright (c) 2026 The Minkar contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -364,14 +365,27 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     return result;
 }
 
+// Minkar: the mutations pointer is a slot of the state that never changes
+// (it pointed at the object, whose isa word changes whenever another thread
+// retains or releases it: the retain count is in the non-pointer isa). A
+// subclass whose count changes between two calls is reported mutated.
+OBJC_EXPORT void objc_enumerationMutation(id collection);
+
 -(NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)state objects:(id *)stackbuf count:(NSUInteger)length;
 {
 	NSInteger i;
+	NSUInteger count=[self count];
 	state->itemsPtr=stackbuf;
 	
-	state->mutationsPtr=(unsigned long*)self;
-	if(!state->state)
+	if(!state->state){
 		state->state=(unsigned long)[self objectEnumerator];
+		state->extra[0]=count;
+		state->mutationsPtr=&state->extra[1];
+	}
+	else if(count!=state->extra[0]){
+		objc_enumerationMutation(self);
+		state->extra[0]=count;
+	}
 
 	id en=(id)state->state;
 	

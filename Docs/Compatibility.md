@@ -184,7 +184,7 @@ MediaPlayer, OpenDirectory (part), OpenGL (Mesa, in views and layers), OSAKit, P
 PreferencePanes, Quartz, QuartzCore, QuickLook, ScreenCaptureKit, ScriptingBridge (part), Security (a subset), SecurityInterface (the lock),
 ServiceManagement,
 System, SystemConfiguration, UniformTypeIdentifiers, UserNotifications, VideoToolbox
-(decoding), WebKit (on WPE WebKit's engine), XCTest, and JavaScriptCore (private).
+(decoding), WebKit (on WPE WebKit's engine), XCTest, and JavaScriptCore (private, inside WPE WebKit).
 Present but waiting on hardware or a later block: CoreMIDI, Metal, MetalKit, Vision,
 CoreLocation, LocalAuthentication, AuthenticationServices, IOBluetooth.
 
@@ -192,12 +192,12 @@ CoreLocation, LocalAuthentication, AuthenticationServices, IOBluetooth.
 
 | Service | Status | Notes |
 | --- | --- | --- |
-| Search indexing | Plan (19.6.x, K4) | `MDItem` and `mdls`, `mdfind` (it searches the disk), `mdutil`; no indexer yet (decided 2026-11-23) |
+| Search indexing | Plan (25.x, K4) | `MDItem` and `mdls`, `mdfind` (it searches the disk), `mdutil`; no indexer yet (decided 2026-11-23) |
 | Printing to printers | Partial | Network printers that take PDF (IPP Everywhere) through `cupsd`, PrintCore and the Printers pane; USB printers in 19.6.0 |
 | Wi-Fi and Bluetooth | Decide | No drivers yet |
 | Camera and video capture | Decide | |
 | Authorization (authd, rights, administrator's password) | Done | APSL authd and client, Atlas's Authorization Agent, `AuthorizationExecuteWithPrivileges`, the panes' lock (SecurityInterface) |
 | Keychain with encryption | Plan | The current Security subset is replaced by the APSL Security sources |
-| Backups (`tmutil`) | Plan (19.6.x) | Moved with backups (decided 2026-11-23) |
+| Backups (`tmutil`) | Plan (25.x) | Moved with backups (decided 2026-11-23) |
 | Accessibility (screen reader, accessibility server) | Decide | The Accessibility framework's settings and custom content exist |
 | Voice assistant, dictation, cloud storage, app store, device handoff | Out | The vendor's services |

@@ -390,7 +390,9 @@ MinkarE1000::watchTx()
 {
 	uint32_t tdh = readReg(E1000_TDH);
 
-	if (fTxInUse == 0 || fTxClean != fTxWatchClean || tdh != fTxWatchTDH) {
+	/* Without a link, descriptors wait for it: that is not a hang. */
+	if (fTxInUse == 0 || fTxClean != fTxWatchClean || tdh != fTxWatchTDH ||
+	    (getLinkStatus() & kIONetworkLinkActive) == 0) {
 		fTxHungTicks = 0;
 	} else if (++fTxHungTicks >= 2) {
 		LOG("transmit unit hung (%u descriptors pending, TDH %u, TDT %u); resetting it",
@@ -627,6 +629,15 @@ MinkarE1000::outputPacket(mbuf_t m, void *)
 		freePacket(m);
 		if (fNetStats != NULL)
 			fNetStats->outputErrors++;
+		return kIOReturnOutputDropped;
+	}
+	/*
+	 * Without a link the controller sends nothing: what the stack still
+	 * hands over (IPv6 and multicast announcements on a port with no
+	 * cable) is dropped here, not left in the ring.
+	 */
+	if ((getLinkStatus() & kIONetworkLinkActive) == 0) {
+		freePacket(m);
 		return kIOReturnOutputDropped;
 	}
 	slots = (UInt32)((len + kBufferSize - 1) / kBufferSize);

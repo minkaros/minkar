@@ -25,7 +25,7 @@ SRCS =	scutil.c cache.c commands.c dictionary.c net.c net_interface.c \
 SRCS +=	InterfaceNamerControlPrefs.c IPMonitorControlPrefs.c sc_sha256.c
 .PATH: ${CONFIGD}/Plugins/common ${SC}/compat
 
-CFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-fblocks -DPRIVATE -DTARGET_OS_BRIDGE=0 -Wno-nullability-completeness \
 	-Wno-elaborated-enum-base -Wno-deprecated-declarations \
 	-I${.CURDIR} -I${CONFIGD}/Plugins/IPMonitor -I${CONFIGD}/dnsinfo \

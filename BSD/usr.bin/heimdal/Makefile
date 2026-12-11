@@ -48,9 +48,9 @@ ${.OBJDIR}/xtools/asn1_compile: ${.CURDIR}/Makefile
 	cd ${.OBJDIR}/host && env -u CFLAGS -u LDFLAGS -u CXXFLAGS \
 	    -u MACOSX_DEPLOYMENT_TARGET CC=cc PKG_CONFIG=false \
 	    ${.CURDIR}/dist/configure ${H_OPTS}
-	cd ${.OBJDIR}/host && ${GM} -j${.MAKE.JOBS:U1} -C include
+	cd ${.OBJDIR}/host && ${GM} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C include
 .for d in lib/roken lib/vers lib/com_err lib/libedit lib/sl lib/asn1
-	cd ${.OBJDIR}/host && ${GM} -j${.MAKE.JOBS:U1} -C ${d}
+	cd ${.OBJDIR}/host && ${GM} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C ${d}
 .endfor
 	rsync -cL ${.OBJDIR}/host/lib/asn1/asn1_compile ${.OBJDIR}/host/lib/sl/slc \
 	    ${.OBJDIR}/host/lib/com_err/compile_et ${.OBJDIR}/xtools/
@@ -67,9 +67,9 @@ ${.OBJDIR}/cross/kuser/kinit: ${.OBJDIR}/xtools/asn1_compile
 	    ${.CURDIR}/dist/configure --prefix=/usr --sysconfdir=/etc \
 	    --host=${CpuArch}-apple-darwin19 \
 	    --with-cross-tools=${.OBJDIR}/xtools/ ${H_OPTS}
-	cd ${.OBJDIR}/cross && ${GM} -j${.MAKE.JOBS:U1} -C include
-	cd ${.OBJDIR}/cross && ${GM} -j${.MAKE.JOBS:U1} -C lib
-	cd ${.OBJDIR}/cross && ${GM} -j${.MAKE.JOBS:U1} -C kuser kinit kdestroy heimtools
+	cd ${.OBJDIR}/cross && ${GM} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C include
+	cd ${.OBJDIR}/cross && ${GM} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C lib
+	cd ${.OBJDIR}/cross && ${GM} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C kuser kinit kdestroy heimtools
 
 ${.OBJDIR}/.installed: ${.OBJDIR}/cross/kuser/kinit
 	mkdir -p ${SYSROOT_DIR}/usr/bin ${SYSROOT_DIR}/usr/share/man/man1

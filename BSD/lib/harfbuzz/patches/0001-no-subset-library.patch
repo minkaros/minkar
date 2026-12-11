@@ -1,0 +1,44 @@
+No libharfbuzz-subset: nothing in Minkar links the font subsetter (WPE
+WebKit links libharfbuzz and libharfbuzz-icu only), and hb-subset.cc was
+the last object of the library, on the way to WebKit. The library and
+its amalgamated source are not built by default, not installed, and have
+no pkg-config file or headers.
+
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -626,13 +626,14 @@
+   cpp_args: cpp_args + extra_hb_cpp_args,
+   soversion: hb_so_version,
+   version: version,
+-  install: true,
++  build_by_default: false,
++  install: false,
+   darwin_versions: darwin_versions,
+   link_language: chosen_linker,
+ )
+ 
+ custom_target('harfbuzz-subset.cc',
+-  build_by_default: true,
++  build_by_default: false,
+   output: 'harfbuzz-subset.cc',
+   input: hb_base_sources + hb_subset_sources,
+   command: [find_program('gen-harfbuzzcc.py'),
+@@ -763,12 +764,6 @@
+   version: meson.project_version(),
+ )
+ 
+-pkgmod.generate(libharfbuzz_subset,
+-  description: 'HarfBuzz font subsetter',
+-  requires: ['harfbuzz = @0@'.format(meson.project_version())],
+-  subdirs: [meson.project_name()],
+-  version: meson.project_version(),
+-)
+ 
+ libharfbuzz_icu_dep = null_dep
+ if have_icu and not have_icu_builtin
+@@ -1048,4 +1043,4 @@
+   endforeach
+ endif
+ 
+-install_headers(hb_headers + hb_subset_headers, subdir: meson.project_name())
++install_headers(hb_headers, subdir: meson.project_name())

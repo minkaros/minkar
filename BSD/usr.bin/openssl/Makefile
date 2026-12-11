@@ -33,7 +33,7 @@ ${.OBJDIR}/build/apps/openssl: ${.CURDIR}/Makefile
 	    perl ./Configure darwin64-x86_64 --prefix=/usr --libdir=lib \
 	    --openssldir=/private/etc/ssl shared no-tests
 	cd ${.OBJDIR}/build && env -u CFLAGS -u LDFLAGS -u CXXFLAGS MAKEFLAGS="" \
-	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} build_sw
+	    ${TOOLS}/gmake -j${.MAKE.JOBS:U1} ${NESTED_LOAD} build_sw
 	cd ${.OBJDIR}/build && env -u CFLAGS -u LDFLAGS -u CXXFLAGS MAKEFLAGS="" \
 	    ${TOOLS}/gmake install_sw install_ssldirs DESTDIR=${STAGE}
 	cd ${.OBJDIR}/build && env -u CFLAGS -u LDFLAGS -u CXXFLAGS MAKEFLAGS="" \

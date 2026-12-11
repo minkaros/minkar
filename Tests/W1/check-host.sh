@@ -5,22 +5,24 @@
 #
 # Gate W1 (JavaScriptCore): JSTests' suites, run with WebKit's own runner
 # (Tools/Scripts/run-jsc-stress-tests) on a machine running Minkar, over
-# ssh, with the jsc of the sysroot, in --quick mode (each test in its most
+# ssh, with WPE WebKit's jsc, in --quick mode (each test in its most
 # telling configurations, as WebKit's bots run it on pull requests).
 #
-#   check-host.sh SYSROOT WEBKIT HOST KEY OUT [SUITE...]
+#   check-host.sh JSC WEBKIT HOST KEY OUT [SUITE...]
 #
+# JSC is the jsc shell WPE WebKit's build makes (BSD/lib/wpewebkit's
+# build/bin/jsc): JavaScriptCore linked in statically, and only the
+# system's libraries besides, so it runs from anywhere on the host.
 # HOST is user@address[:port]; KEY the private key to log in with (may be
 # empty); OUT where the results go, a directory per suite (its passed,
 # failed and noresult lists). Each suite runs in /var/tmp/w1 on the host,
 # emptied before and after it (its tests and outputs take hundreds of MB).
 # A failure listed in skip.txt (the test's name, then the reason) does
 # not fail the gate. Ends with "w1-check: PASS" or "w1-check: FAIL".
-sysroot=$1 webkit=$2 host=$3 key=$4 out=$5; shift 5
+jsc=$1 webkit=$2 host=$3 key=$4 out=$5; shift 5
 here=$(cd "$(dirname "$0")" && pwd)
 suites=${*:-"es6.yaml stress modules.yaml complex.yaml typeProfiler.yaml controlFlowProfiler.yaml exceptionFuzz.yaml executableAllocationFuzz.yaml microbenchmarks.yaml ChakraCore.yaml wasm.yaml mozilla/mozilla-tests.yaml"}
-jsc=$sysroot/usr/lib/webkit/JavaScriptCore.framework/Versions/Current/Helpers/jsc
-[ -x "$jsc" ] || { echo "w1-check: no jsc in $sysroot" >&2; exit 1; }
+[ -x "$jsc" ] || { echo "w1-check: no jsc at $jsc (build BSD/lib/wpewebkit)" >&2; exit 1; }
 [ -d "$webkit/JSTests" ] || { echo "w1-check: no JSTests in $webkit" >&2; exit 1; }
 mkdir -p "$out"
 out=$(cd "$out" && pwd)

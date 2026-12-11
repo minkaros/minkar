@@ -1,3 +1,4 @@
+# Modifications Copyright (c) 2026 The Minkar contributors
 MK_WERROR = no
 SUBDIR =
 KEXT = IOHIDFamily
@@ -58,7 +59,10 @@ copyheaders:
 	rsync -cL ${.CURDIR}/IOHIDFamily/IOHIDInterface.h \
 	    ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/hid/
 	mkdir -p ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/usb
-	touch ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/usb/IOUSBHostFamily.h
+	# Empty, made once: touched in every build, what includes it was
+	# compiled again each time.
+	test -e ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/usb/IOUSBHostFamily.h || \
+	    touch ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/usb/IOUSBHostFamily.h
 	mkdir -p ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/hidsystem
 	rsync -cL ${.CURDIR}/IOHIDFamily/IOHIDUsageTables.h \
 	    ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/hidsystem

@@ -90,8 +90,13 @@ typedef int (*xpc_transport_lookup)(const char *, xpc_port_t *, xpc_port_t *);
 typedef char *(*xpc_transport_port_to_string)(xpc_port_t);
 typedef int (*xpc_transport_port_compare)(xpc_port_t, xpc_port_t);
 typedef int (*xpc_transport_release)(xpc_port_t);
+/*
+ * Minkar: on failure, *kept says whether the rights the message was to
+ * carry are still the sender's (the kernel took nothing) or are gone
+ * (the kernel took and destroyed them).
+ */
 typedef int (*xpc_transport_send)(xpc_port_t, xpc_port_t, void *buf,
-    size_t len, struct xpc_resource *, size_t);
+    size_t len, struct xpc_resource *, size_t, bool *kept);
 /* Minkar: the message is allocated by the transport (any size); free it. */
 typedef int(*xpc_transport_recv)(xpc_port_t, xpc_port_t*, void **buf,
     size_t *len, struct xpc_resource **, size_t *, struct xpc_credentials *);
@@ -134,6 +139,8 @@ struct xpc_object {
 	volatile _Atomic(uint32_t)	xo_refcnt;
 	size_t			xo_size;
 	xpc_u			xo_u;
+	/* Minkar: the fork generation its port right belongs to. */
+	uint32_t		xo_port_gen;
 #ifdef __MACH__
 	audit_token_t *		xo_audit_token;
 #endif
@@ -204,6 +211,7 @@ struct xpc_connection {
 	bool			xc_error_sent;	/* XPC_ERROR_CONNECTION_INVALID */
 	bool			xc_bundled;	/* a service in the app's bundle */
 	bool			xc_interrupted;	/* INTERRUPTED sent for this instance */
+	TAILQ_ENTRY(xpc_connection) xc_all;	/* every connection, for fork() */
 };
 
 struct xpc_resource {
@@ -216,6 +224,8 @@ struct xpc_resource {
 	    mach_port_t		xr_port;
 	};
 	mach_msg_type_name_t	xr_disposition;
+	/* Sending: the object a moved receive right leaves, once it is sent. */
+	struct xpc_object *	xr_owner;
 };
 
 /*
@@ -236,6 +246,28 @@ __private_extern__ mach_port_t _xpc_bundle_lookup(const char *name);
 __private_extern__ bool _xpc_bundle_handoff(mach_port_t listener);
 size_t _xpc_resource_add(struct xpc_resource_list *list,
     mach_port_t port, mach_msg_type_name_t disposition);
+/* A right this task got in a message, released by its received type. */
+__private_extern__ void _xpc_port_dispose(mach_port_t port,
+    mach_msg_type_name_t disposition);
+
+/*
+ * fork(): a child has none of its parent's port rights, and a name the
+ * parent used may name another right in the child. Every right an object
+ * holds belongs to the generation it was made in; fork() starts a new
+ * one in the child, where the older rights read as MACH_PORT_NULL and are
+ * never released.
+ */
+__private_extern__ uint32_t _xpc_port_generation;
+static inline mach_port_t
+_xpc_object_port(const struct xpc_object *xo)
+{
+	return (xo->xo_port_gen == _xpc_port_generation ? xo->xo_u.port : MACH_PORT_NULL);
+}
+/* Connections (xpc_connection.c) and app services (xpc_bundle.c). */
+__private_extern__ void _xpc_connection_atfork_prepare(void);
+__private_extern__ void _xpc_connection_atfork_parent(void);
+__private_extern__ void _xpc_connection_atfork_child(void);
+__private_extern__ void _xpc_bundle_atfork_child(void);
 
 struct xpc_transport {
     	const char *		xt_name;

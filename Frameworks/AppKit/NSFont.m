@@ -1,5 +1,6 @@
 /* Copyright (c) 2006-2007 Christopher J. W. Lloyd <cjwl@objc.net>
    Copyright (c) 2022-2024 Zoe Knox <zoe@ravynsoft.com>
+   Modifications Copyright (c) 2026 The Minkar contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -165,12 +166,17 @@ static NSLock *_cacheLock=nil;
     [_cacheLock unlock];
 }
 
+/* Minkar: the font itself, not the first one of its name and size: a font
+   outside the cache (one made from a CTFont of data, named as an installed
+   font) took the installed font's entry away when it went, and a second
+   font of one name left its own entry pointing at freed memory. */
 +(void)removeFontFromCache:(NSFont *)font {
-    [_cacheLock lock];
-   unsigned long i=[self _cacheIndexOfFontWithName:[font fontName] size:[font pointSize]];
+   unsigned long i;
 
-   if(i!=NSNotFound)
-    _fontCache[i]=nil;
+    [_cacheLock lock];
+   for(i=0;i<_fontCacheSize;i++)
+    if(_fontCache[i]==font)
+     _fontCache[i]=nil;
     [_cacheLock unlock];
 }
 
@@ -422,6 +428,36 @@ static NSString *interFaceForWeight(NSFontWeight weight){
                 self = nil;
         }
         return self;
+}
+
+/* Minkar (private, CoreText's KTFont asks for it): the NSFont of a font
+   made from data (a web page's, a document's), its own face. By its name
+   it was the installed font of that name (a page's Roboto subset is
+   "Roboto-Regular"), whose glyph numbers are not the subset's. It is not
+   put in the cache, which finds fonts by name. */
+-(id)_initWithGraphicsFont:(CGFontRef)cgFont size:(CGFloat)size {
+   if(cgFont==NULL){
+    [self release];
+    return nil;
+   }
+   _name=(NSString *)CGFontCopyPostScriptName(cgFont);
+   if(_name==nil)
+    _name=@"";
+   _pointSize=(size>0)?size:12;
+   _matrix[0]=_pointSize;
+   _matrix[1]=0;
+   _matrix[2]=0;
+   _matrix[3]=_pointSize;
+   _matrix[4]=0;
+   _matrix[5]=0;
+   _encoding=NSUnicodeStringEncoding;
+   _cgFont=CGFontRetain(cgFont);
+   _ctFont=CTFontCreateWithGraphicsFont(_cgFont,_pointSize,NULL,NULL);
+   return self;
+}
+
++(NSFont *)_fontWithGraphicsFont:(CGFontRef)cgFont size:(CGFloat)size {
+   return [[[NSFont alloc] _initWithGraphicsFont:cgFont size:size] autorelease];
 }
 
 -(void)dealloc {

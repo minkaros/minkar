@@ -14,7 +14,7 @@ all: ${.OBJDIR}/.installed
 
 # gmake gets as many jobs as this make (MAKEFLAGS is cleared: bmake's
 # flags mean nothing to it).
-ZSH_JOBS =	-j${.MAKE.JOBS:U1}
+ZSH_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 # Linux-only modules, and those needing libraries Minkar lacks.
 ZSH_NO_MODULES = attr|cap|db/gdbm|pcre|example

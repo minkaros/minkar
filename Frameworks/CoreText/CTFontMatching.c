@@ -21,6 +21,7 @@
 #include <string.h>
 
 extern CFStringRef _CGFontCopyNameForID(CGFontRef font, uint16_t nameID);
+extern bool _CGFontIsMadeFromData(CGFontRef font);
 
 /* A font made from memory keeps its bytes here (not a public key). */
 static const CFStringRef kFontDataAttribute = CFSTR("_CTFontDataAttribute");
@@ -510,13 +511,19 @@ CTFontDescriptorRef CTFontCopyFontDescriptor(CTFontRef font) {
     CFStringRef psName = CGFontCopyPostScriptName(cg);
     double size = CTFontGetSize(font);
     CFNumberRef sizeNumber = CFNumberCreate(NULL, kCFNumberDoubleType, &size);
-    FcPattern *p = copyPatternOfFont(psName);
+    /* A font made from data is described by itself, even when an installed
+       font has its name: a web page's subset of Roboto is "Roboto-Regular"
+       too, and a font made from a descriptor of the installed one drew the
+       page's glyph numbers with the installed font's glyphs (Firefox on
+       PC 1: "Official" drew as "O cial", its ffi ligature lost). */
+    FcPattern *p = (cg != NULL && _CGFontIsMadeFromData(cg)) ? NULL : copyPatternOfFont(psName);
     CTFontDescriptorRef result;
     if (p != NULL) {
         result = descriptorFromPattern(p, sizeNumber);
         FcPatternDestroy(p);
     } else {
-        /* A font fontconfig does not know (made from data): its own names. */
+        /* A font made from data, or one fontconfig does not know: its own
+           names, and the font itself. */
         CFMutableDictionaryRef d = newMutable();
         CFStringRef s;
         if (psName != NULL)

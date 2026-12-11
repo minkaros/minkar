@@ -56,10 +56,49 @@ RESOURCES_DIR = ${FRAMEWORK_DIR}/Versions/${FMWK_VERSION}/Resources
 HEADER_DIR = ${FRAMEWORK_DIR}/Versions/${FMWK_VERSION}/Headers
 PRIVHDR_DIR = ${FRAMEWORK_DIR}/Versions/${FMWK_VERSION}/PrivateHeaders
 
+.if defined(SRCS) && !empty(SRCS)
+# The binary is a file target, linked again only when what it is made of
+# changes: the library, this Makefile, the files LDFLAGS names in the
+# source or object directory (-sectcreate data, symbol lists, archives),
+# and every file the linker read the last time (its -dependency_info: the
+# libraries and frameworks it linked against). ${FRAMEWORK} alone is not a
+# file: as the link's target it linked every framework again in every build.
+FRAMEWORK_BIN =	${FRAMEWORK_DIR}/Versions/${FMWK_VERSION}/${FRAMEWORK}
+_FMWK_LINK_DEPS = ${.OBJDIR}/.depend.fmwk-link
+_FMWK_LINK_FILES = ${LDFLAGS:S/,/ /g:M${.CURDIR}/*} ${LDFLAGS:S/,/ /g:M${.OBJDIR}/*}
+# ${FRAMEWORK} stays as the name of the whole: phony, and with its own
+# (empty) commands, so that no suffix rule makes it from a source of the
+# same name (DiskArbitration.c).
+${FRAMEWORK}: .PHONY ${FRAMEWORK_DIR} .WAIT ${FRAMEWORK_BIN}
+	@:
+.if !empty(_FMWK_LINK_FILES)
+# Made by another directory's build (an archive), or not at all yet.
+${_FMWK_LINK_FILES}: .OPTIONAL
+.endif
+# Without the linker's list (a new object directory, or one linked
+# before it was kept), link once to make it.
+.if !exists(${_FMWK_LINK_DEPS})
+_fmwk_link_deps_missing: .PHONY
+${FRAMEWORK_BIN}: _fmwk_link_deps_missing
+.endif
+${FRAMEWORK_BIN}: lib${LIB}.a ${.CURDIR}/Makefile ${_FMWK_LINK_FILES}
+	mkdir -p ${.TARGET:H}
+	${CC} -shared -dylib -o ${.TARGET} \
+	  -Wl,-force_load,${.OBJDIR}/lib${LIB}.a ${LDFLAGS} \
+	  -Wl,-dependency_info,${_FMWK_LINK_DEPS}.dat
+	# ld64's dependency info: an opcode byte and a path per entry, 0x10
+	# for each file read.
+	{ echo '${.TARGET}: \'; \
+	  tr '\0' '\n' < ${_FMWK_LINK_DEPS}.dat | sed -n 's/^\x10\(.*\)$$/  \1 \\/p'; \
+	  echo; } > ${_FMWK_LINK_DEPS}.tmp
+	mv -f ${_FMWK_LINK_DEPS}.tmp ${_FMWK_LINK_DEPS}
+.dinclude "${_FMWK_LINK_DEPS}"
+.else
 ${FRAMEWORK}: ${FRAMEWORK_DIR} lib${LIB}.a
 	${CC} -shared -dylib \
 	  -o ${FRAMEWORK_DIR}/Versions/${FMWK_VERSION}/${FRAMEWORK} \
 	  -Wl,-force_load,${.OBJDIR}/lib${LIB}.a ${LDFLAGS}
+.endif
 
 .if defined(HEADERS) && !empty(HEADERS)
 ${HEADER_DIR}:
@@ -67,28 +106,43 @@ ${HEADER_DIR}:
 
 # -L: a header may be a symbolic link to the sources it comes from (rsync
 # skips links otherwise, silently).
-_copy_headers: ${HEADER_DIR}
+# A stamp file, made again only when a header is newer: the library
+# depends on it, and a target that is never a file (_copy_headers, which
+# stays as its name) made the library and the framework out of date in
+# every build.
+FMWK_HEADERS_STAMP =	${.OBJDIR}/fmwk-headers.stamp
+_FMWK_APINOTES =	${ROOT_SOURCE_DIR}/Developer/Minkar.sdk/apinotes/${FRAMEWORK}.apinotes
+${FMWK_HEADERS_STAMP}: ${HEADERS:S|^|${.CURDIR}/|}
+	mkdir -p ${HEADER_DIR}
 .for hdr in ${HEADERS}
 	rsync -cL ${.CURDIR}/${hdr} ${HEADER_DIR}/${hdr:T}
 .endfor
-.if exists(${ROOT_SOURCE_DIR}/Developer/Minkar.sdk/apinotes/${FRAMEWORK}.apinotes)
+.if exists(${_FMWK_APINOTES})
 	# How Swift sees this framework (Developer/Minkar.sdk/apinotes/README.md).
-	rsync -c ${ROOT_SOURCE_DIR}/Developer/Minkar.sdk/apinotes/${FRAMEWORK}.apinotes ${HEADER_DIR}/
+	rsync -c ${_FMWK_APINOTES} ${HEADER_DIR}/
 .endif
+	touch ${.TARGET}
+.if exists(${_FMWK_APINOTES})
+${FMWK_HEADERS_STAMP}: ${_FMWK_APINOTES}
+.endif
+_copy_headers: ${FMWK_HEADERS_STAMP}
 
 ${FRAMEWORK}: _copy_headers
-_fmwk_headers += _copy_headers
+_fmwk_headers += ${FMWK_HEADERS_STAMP}
 .endif
 
 .if defined(PRIVATE_HEADERS) && !empty(PRIVATE_HEADERS)
-_copy_private_headers: ${FRAMEWORK_DIR}
+FMWK_PRIVATE_HEADERS_STAMP =	${.OBJDIR}/fmwk-private-headers.stamp
+${FMWK_PRIVATE_HEADERS_STAMP}: ${PRIVATE_HEADERS:S|^|${.CURDIR}/|}
 	mkdir -p ${PRIVHDR_DIR}
 .for hdr in ${PRIVATE_HEADERS}
 	rsync -cL ${.CURDIR}/${hdr} ${PRIVHDR_DIR}/${hdr:T}
 .endfor
+	touch ${.TARGET}
+_copy_private_headers: ${FMWK_PRIVATE_HEADERS_STAMP}
 
 ${FRAMEWORK}: _copy_private_headers
-_fmwk_headers += _copy_private_headers
+_fmwk_headers += ${FMWK_PRIVATE_HEADERS_STAMP}
 .endif
 
 .if defined(SRCS) && !empty(SRCS) && !empty(_fmwk_headers)

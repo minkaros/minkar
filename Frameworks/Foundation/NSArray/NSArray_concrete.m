@@ -1,4 +1,5 @@
 /* Copyright (c) 2006-2007 Christopher J. W. Lloyd
+   Modifications Copyright (c) 2026 The Minkar contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -115,8 +116,11 @@ NSArray *NSArray_concreteWithArrayRange(NSArray *array,NSRange range) {
    state->itemsPtr=_objects;
    state->state=_count;
    
-   state->mutationsPtr=(unsigned long*)self;
-	
+   // Minkar: an immutable array never changes; the mutations pointer
+   // aimed at the object's isa word, which changes with every retain and
+   // release by another thread (non-pointer isa holds the retain count).
+   state->mutationsPtr=&state->extra[0];
+
    return _count;
 }
 

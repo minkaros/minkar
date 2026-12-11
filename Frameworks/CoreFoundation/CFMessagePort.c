@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2015 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  *
@@ -557,6 +558,9 @@ static CFMessagePortRef __CFMessagePortCreateRemote(CFAllocatorRef allocator, CF
     native = (KERN_SUCCESS == ret) ? CFMachPortCreateWithPort(allocator, port, __CFMessagePortDummyCallback, &ctx, NULL) : NULL;
     CFAllocatorDeallocate(kCFAllocatorSystemDefault, utfname);
     if (NULL == native) {
+	// the send (or dead name) right the lookup gave is ours: the
+	// invalidation that releases it runs only for a valid port
+	if (KERN_SUCCESS == ret) mach_port_deallocate(mach_task_self(), port);
 	// name is released by deallocation
 	CFRelease(memory);
 	return NULL;
@@ -638,6 +642,11 @@ Boolean CFMessagePortSetName(CFMessagePortRef ms, CFStringRef name) {
         CFMachPortRef native = NULL;
         kern_return_t ret;
         mach_port_t bs, mp;
+        // The extra rights flag is the current port's: the old port's
+        // rights are released by what it says now, the new port's set
+        // below.
+        Boolean oldExtraMachRef = __CFMessagePortExtraMachRef(ms);
+        Boolean newExtraMachRef = false;
         task_get_bootstrap_port(mach_task_self(), &bs);
         ret = bootstrap_check_in(bs, (char *)utfname, &mp); /* If we're started by launchd or the old mach_init */
         if (ret == KERN_SUCCESS) {
@@ -645,7 +654,11 @@ Boolean CFMessagePortSetName(CFMessagePortRef ms, CFStringRef name) {
             if (KERN_SUCCESS == ret) {
                 CFMachPortContext ctx = {0, ms, NULL, NULL, NULL};
                 native = CFMachPortCreateWithPort(allocator, mp, __CFMessagePortDummyCallback, &ctx, NULL);
-		__CFMessagePortSetExtraMachRef(ms);
+                if (native) {
+                    newExtraMachRef = true;
+                } else {
+                    mach_port_destroy(mach_task_self(), mp);
+                }
             } else {
                 mach_port_destroy(mach_task_self(), mp);
                 CFAllocatorDeallocate(kCFAllocatorSystemDefault, utfname);
@@ -677,8 +690,13 @@ Boolean CFMessagePortSetName(CFMessagePortRef ms, CFStringRef name) {
         }
         CFMachPortSetInvalidationCallBack(native, __CFMessagePortInvalidationCallBack);
         ms->_port = native;
+        if (newExtraMachRef) {
+            __CFMessagePortSetExtraMachRef(ms);
+        } else {
+            __CFMessagePortUnsetExtraMachRef(ms);
+        }
 	if (NULL != oldPort && oldPort != native) {
-	    if (__CFMessagePortExtraMachRef(ms)) {
+	    if (oldExtraMachRef) {
 		mach_port_mod_refs(mach_task_self(), CFMachPortGetPort(oldPort), MACH_PORT_RIGHT_SEND, -1);
 		mach_port_mod_refs(mach_task_self(), CFMachPortGetPort(oldPort), MACH_PORT_RIGHT_RECEIVE, -1);
 	    }
@@ -888,6 +906,31 @@ static void __CFMessagePortReplyCallBack(CFMachPortRef port, void *msg, CFIndex 
     __CFMessagePortUnlock(ms);
 }
 
+/* A request that mach_msg() did not send. When the kernel had already
+ * copied it in (a send timeout), it handed the message back as if received:
+ * the destination as a send right of its own, the reply right as a
+ * send-once right under a new name, and out-of-line data in a new region;
+ * all three are released here. When it failed before that (a destination
+ * that is a dead name, for one), the message is as it was built: the reply
+ * field still names the reply port, whose send right belongs to its
+ * CFMachPort, and the out-of-line data is the caller's; nothing to release. */
+static void __CFMessagePortReleaseUnsentRequest(mach_msg_base_t *msg, const void *bytes) {
+    mach_msg_header_t *hdr = &msg->header;
+    if (MACH_MSG_TYPE_MOVE_SEND != MACH_MSGH_BITS_REMOTE(hdr->msgh_bits)) return;   // built with COPY_SEND: never copied in
+    if (MACH_PORT_VALID(hdr->msgh_remote_port)) {
+        mach_port_deallocate(mach_task_self(), hdr->msgh_remote_port);
+    }
+    if (MACH_MSG_TYPE_MOVE_SEND_ONCE == MACH_MSGH_BITS_LOCAL(hdr->msgh_bits) && MACH_PORT_VALID(hdr->msgh_local_port)) {
+        mach_port_deallocate(mach_task_self(), hdr->msgh_local_port);
+    }
+    if ((hdr->msgh_bits & MACH_MSGH_BITS_COMPLEX) && 1 == msg->body.msgh_descriptor_count) {
+        mach_msg_ool_descriptor_t *ool = &((struct __CFMessagePortMachMessage *)msg)->ool;
+        if (MACH_MSG_OOL_DESCRIPTOR == ool->type && NULL != ool->address && ool->address != bytes && 0 < ool->size) {
+            vm_deallocate(mach_task_self(), (vm_address_t)ool->address, ool->size);
+        }
+    }
+}
+
 SInt32 CFMessagePortSendRequest(CFMessagePortRef remote, SInt32 msgid, CFDataRef data, CFTimeInterval sendTimeout, CFTimeInterval rcvTimeout, CFStringRef replyMode, CFDataRef *returnDatap) {
     mach_msg_base_t *sendmsg;
     CFRunLoopRef currentRL = CFRunLoopGetCurrent();
@@ -947,8 +990,7 @@ SInt32 CFMessagePortSendRequest(CFMessagePortRef remote, SInt32 msgid, CFDataRef
     ret = mach_msg((mach_msg_header_t *)sendmsg, MACH_SEND_MSG|sendOpts, sendmsg->header.msgh_size, 0, MACH_PORT_NULL, sendTimeOut, MACH_PORT_NULL);
     __CFMessagePortLock(remote);
     if (KERN_SUCCESS != ret) {
-	// need to deallocate the send-once right that might have been created
-	if (replyMode != NULL) mach_port_deallocate(mach_task_self(), ((mach_msg_header_t *)sendmsg)->msgh_local_port);
+	__CFMessagePortReleaseUnsentRequest(sendmsg, (data ? CFDataGetBytePtr(data) : NULL));
 	if (didRegister) {
 	    CFRunLoopRemoveSource(currentRL, source, replyMode);
 	}

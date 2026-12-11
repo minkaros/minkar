@@ -183,6 +183,14 @@ CFStringRef _CGFontCopyNameForID(CGFontRef self,uint16_t nameID) {
    return result;
 }
 
+/* Minkar (private): a font made from data (CGFontCreateWithDataProvider),
+   not an installed one: CoreText keeps it in its descriptors, since its
+   name may find another font (a web page's subset named as the installed
+   font it was cut from). */
+bool _CGFontIsMadeFromData(CGFontRef self) {
+   return O2FontIsMadeFromData(self);
+}
+
 CFStringRef CGFontCopyPostScriptName(CGFontRef self) {
    CFStringRef name;
 

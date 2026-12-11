@@ -1,0 +1,115 @@
+WebKit: the Shared serializers in six files
+
+The generated serializers are split into one file per bundle, by
+directory; nearly all of WebKit's IPC types are in Shared, most of them
+from WebCoreArgumentCoders.serialization.in, so GeneratedSerializersShared
+was ~60,000 lines and 2.6 MB, the longest compile of WebKit (about four
+minutes) and the last thing built before the library is linked: for
+nearly three minutes it ran alone. The Shared bundle's types and enums
+are now spread, in order, over six files (SharedPart1 to SharedPart6)
+that compile in parallel, each declaring the nested types' coders of all
+six, as the one file did. GeneratedSerializersShared stays, nearly empty,
+so the build's file lists keep it. Every other bundle, and the header,
+are unchanged.
+
+--- a/Source/WebKit/Scripts/generate-serializers.py
++++ b/Source/WebKit/Scripts/generate-serializers.py
+@@ -65,6 +65,15 @@
+ 
+ COMMON_BUNDLE = 'Common'
+ 
++# Minkar: bundles too large for one translation unit, split into this many
++# parts (<bundle>Part1, <bundle>Part2...), their types and enums in input
++# order; the bundle's own file stays, empty. The Shared bundle (mostly
++# WebCoreArgumentCoders.serialization.in) was a ~60,000-line file, the
++# last and longest compile of the whole build.
++SPLIT_BUNDLES = {
++    'Shared': 6,
++}
++
+ # Pre-sort by length descending so the first match in derive_bundle is the
+ # longest one (longest-prefix-wins).
+ _SORTED_BUNDLE_PREFIXES = sorted(BUNDLE_PREFIXES, key=len, reverse=True)
+@@ -72,7 +81,26 @@
+ # Bundle names used when emitting --split-by-directory output, in the order
+ # they appear in BUNDLE_PREFIXES, with COMMON_BUNDLE last. Each named bundle
+ # is emitted as GeneratedSerializers<name>.{mm,cpp}.
+-ALL_BUNDLES = [p.replace('/', '') for p in BUNDLE_PREFIXES] + [COMMON_BUNDLE]
++ALL_BUNDLES = [p.replace('/', '') for p in BUNDLE_PREFIXES] + \
++    [f'{b}Part{i + 1}' for b, n in SPLIT_BUNDLES.items() for i in range(n)] + [COMMON_BUNDLE]
++
++
++def split_family(bundle):
++    """A part's whole family of parts (which declare the nested types any of
++    them defines, as one file did), or the bundle itself."""
++    for name, parts in SPLIT_BUNDLES.items():
++        family = {f'{name}Part{i + 1}' for i in range(parts)}
++        if bundle in family:
++            return family
++    return bundle
++
++
++def split_bundles(items):
++    """Spread the items of each SPLIT_BUNDLES bundle over its parts, in order."""
++    for bundle, parts in SPLIT_BUNDLES.items():
++        members = [item for item in items if item.bundle == bundle]
++        for index, item in enumerate(members):
++            item.bundle = f'{bundle}Part{index * parts // len(members) + 1}'
+ 
+ 
+ def derive_bundle(input_file_path):
+@@ -111,6 +139,8 @@
+     """Filter helper used by argument_coder_declarations and generate_impl."""
+     if bundle_filter is None:
+         return True
++    if isinstance(bundle_filter, set):
++        return getattr(item, 'bundle', None) in bundle_filter
+     return getattr(item, 'bundle', None) == bundle_filter
+ 
+ # Supported type attributes:
+@@ -1310,7 +1340,7 @@
+             result.append(f'#endif // {type.condition}')
+         result.append('')
+ 
+-    result = result + argument_coder_declarations(serialized_types, False, generating_webkit_platform_impl, bundle_filter=bundle_filter)
++    result = result + argument_coder_declarations(serialized_types, False, generating_webkit_platform_impl, bundle_filter=split_family(bundle_filter))
+     result.append('')
+ 
+     for type in serialized_types:
+@@ -2177,6 +2207,8 @@
+             for objc_wrapped_type in new_objc_wrapped_types:
+                 objc_wrapped_types.append(objc_wrapped_type)
+     headers = sorted(header_set)
++    split_bundles(serialized_types)
++    split_bundles(serialized_enums)
+ 
+     serialized_types = resolve_inheritance(serialized_types)
+ 
+--- a/Source/WebKit/CMakeLists.txt
++++ b/Source/WebKit/CMakeLists.txt
+@@ -1171,6 +1171,12 @@
+     ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersSharedWebCoreArgumentCodersNetwork.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersSharedWebCoreArgumentCodersPayment.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersSharedWebCoreArgumentCodersStorage.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersSharedPart1.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersSharedPart2.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersSharedPart3.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersSharedPart4.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersSharedPart5.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersSharedPart6.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersWebProcess.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersGPUProcess.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializersNetworkProcess.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+@@ -1193,6 +1199,12 @@
+     GeneratedSerializersSharedWebCoreArgumentCodersNetwork.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     GeneratedSerializersSharedWebCoreArgumentCodersPayment.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     GeneratedSerializersSharedWebCoreArgumentCodersStorage.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    GeneratedSerializersSharedPart1.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    GeneratedSerializersSharedPart2.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    GeneratedSerializersSharedPart3.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    GeneratedSerializersSharedPart4.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    GeneratedSerializersSharedPart5.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
++    GeneratedSerializersSharedPart6.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     GeneratedSerializersWebProcess.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     GeneratedSerializersGPUProcess.${WebKit_GENERATED_SERIALIZERS_SUFFIX}
+     GeneratedSerializersNetworkProcess.${WebKit_GENERATED_SERIALIZERS_SUFFIX}

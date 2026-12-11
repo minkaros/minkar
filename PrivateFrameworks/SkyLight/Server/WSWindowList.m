@@ -45,7 +45,10 @@
 #include "WindowServerServer.h"	/* MIG server side */
 
 /* IOSurfaces kept per window: a CAMetalLayer's drawables, three, and one
- * to spare. */
+ * to spare; and more for a list of layers (SLSWindowSetLayers) longer
+ * than that: all its surfaces and as many spare (a video's frames turn
+ * through a few). Fewer than the list made every list look each surface
+ * up again. */
 enum { kRecentIOSurfaces = 16 };
 
 @interface WSWindow ()
@@ -1062,9 +1065,11 @@ wss_window_commit(mach_port_t server, audit_token_t token, uint32_t window, uint
 /* The window shows an IOSurface of its app, or again buffers of its own
  * (surface 0). */
 /* An IOSurface of the window's app, of this size: one it showed lately
- * again (so what the compositor took of it is kept), else looked up. */
+ * again (so what the compositor took of it is kept), else looked up.
+ * listCount: the layers of the list it is for (0: not for one). */
 static WSIOSurfaceBacking *
-recentIOSurface(WSWindow *w, uint32_t surfaceID, uint32_t width, uint32_t height)
+recentIOSurface(WSWindow *w, uint32_t surfaceID, uint32_t width, uint32_t height,
+    NSUInteger listCount)
 {
 	WSIOSurfaceBacking *backing = nil;
 
@@ -1080,7 +1085,8 @@ recentIOSurface(WSWindow *w, uint32_t surfaceID, uint32_t width, uint32_t height
 		w.recentIOSurfaces = [NSMutableArray array];
 	[w.recentIOSurfaces removeObjectIdenticalTo:backing];
 	[w.recentIOSurfaces addObject:backing];
-	if (w.recentIOSurfaces.count > kRecentIOSurfaces)
+	NSUInteger keep = MAX((NSUInteger)kRecentIOSurfaces, 2 * MAX(w.underLayers.count, listCount));
+	while (w.recentIOSurfaces.count > keep)
 		[w.recentIOSurfaces removeObjectAtIndex:0];
 	return backing;
 }
@@ -1115,7 +1121,7 @@ wss_window_set_layer_iosurface(mach_port_t server, audit_token_t token, uint32_t
 		return KERN_SUCCESS;
 	}
 	WSIOSurfaceBacking *backing = recentIOSurface(w, surfaceID, (uint32_t)width,
-	    (uint32_t)height);
+	    (uint32_t)height, 0);
 	if (backing == nil) {
 		*result = kSLSErrorIllegalArgument;	/* none, or not BGRA of that size */
 		return KERN_SUCCESS;
@@ -1208,7 +1214,7 @@ wss_window_set_layers(mach_port_t server, audit_token_t token, uint32_t window,
 		int32_t y1 = MIN(MIN(l.clipY + l.clipHeight, l.y + (int32_t)dh), wh);
 		if (l.surfaceID == 0 || l.width == 0 || l.height == 0 || x1 <= x0 || y1 <= y0)
 			continue;
-		WSIOSurfaceBacking *backing = recentIOSurface(w, l.surfaceID, l.width, l.height);
+		WSIOSurfaceBacking *backing = recentIOSurface(w, l.surfaceID, l.width, l.height, count);
 		if (backing == nil) {
 			*result = kSLSErrorIllegalArgument;	/* none, or not BGRA or YCbCr of that size */
 			return KERN_SUCCESS;
@@ -1274,7 +1280,7 @@ wss_window_set_iosurface(mach_port_t server, audit_token_t token, uint32_t windo
 		return KERN_SUCCESS;
 	}
 	WSIOSurfaceBacking *backing = recentIOSurface(w, surfaceID, (uint32_t)ceil(w.frame.width),
-	    (uint32_t)ceil(w.frame.height));
+	    (uint32_t)ceil(w.frame.height), 0);
 	if (backing == nil) {
 		*result = kSLSErrorIllegalArgument;	/* none, or not BGRA of its size */
 		return KERN_SUCCESS;

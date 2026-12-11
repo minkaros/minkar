@@ -28,7 +28,7 @@ BASH_DARWIN = bash_cv_wexitstatus_offset=8 bash_cv_sys_named_pipes=present \
 	bash_cv_dup2_broken=no bash_cv_pgrp_pipe=no bash_cv_unusable_rtsigs=no \
 	bash_cv_ulimit_maxfds=yes bash_cv_getenv_redef=yes
 
-BASH_JOBS =	-j${.MAKE.JOBS:U1}
+BASH_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 
 ${.OBJDIR}/bash: ${.CURDIR}/Makefile
 	sh ${ROOT_SOURCE_DIR}/tools/build/autotools-times.sh ${.CURDIR}/dist

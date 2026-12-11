@@ -1,0 +1,35 @@
+WebKit: its processes and injected bundle reuse its precompiled header
+
+On WPE every target that uses WebKitPrefix.h precompiles it again: the
+web and network processes and the injected bundle each built their own
+~110 MB header, for one or two files each. The reason, in the macro's
+own comment, is ELF's -fPIE against -fPIC; on Darwin, Mach-O, the
+targets are compiled alike and the header is reused (REUSE_FROM), as on
+the Cocoa ports.
+
+--- a/Source/cmake/WebKitMacros.cmake
++++ b/Source/cmake/WebKitMacros.cmake
+@@ -163,9 +163,10 @@
+ # REUSE_FROM is only safe where producer and consumer compile flags match exactly.
+ # That fails on GCC (per-target BUILDING_* define -> -Werror=invalid-pch) and on
+ # ELF clang when an executable reuses a library PCH (-fPIE vs -fPIC). Fall back
+-# to a per-target prefix header on those ports.
++# to a per-target prefix header on those ports. WPE on Darwin (Minkar) is
++# Mach-O, where every target is compiled position-independent alike.
+ function(WEBKIT_REUSE_PREFIX_HEADER _target _from _header)
+-    if (COMPILER_IS_CLANG AND APPLE AND NOT PORT STREQUAL "WPE")
++    if (COMPILER_IS_CLANG AND APPLE AND (NOT PORT STREQUAL "WPE" OR CMAKE_SYSTEM_NAME STREQUAL "Darwin"))
+         target_precompile_headers(${_target} REUSE_FROM ${_from})
+     else ()
+         WEBKIT_ADD_PREFIX_HEADER(${_target} ${_header} PREFIX_NO_CODEGEN ${ARGN})
+--- a/Source/WebKit/PlatformWPE.cmake
++++ b/Source/WebKit/PlatformWPE.cmake
+@@ -602,7 +602,7 @@
+ endif ()
+ 
+ add_library(WPEInjectedBundle MODULE "${WEBKIT_DIR}/WebProcess/InjectedBundle/API/glib/WebKitInjectedBundleMain.cpp")
+-WEBKIT_ADD_PREFIX_HEADER(WPEInjectedBundle WebKitPrefix.h PREFIX_LANGUAGES CXX)
++WEBKIT_REUSE_PREFIX_HEADER(WPEInjectedBundle WebKit WebKitPrefix.h PREFIX_LANGUAGES CXX)
+ target_link_libraries(WPEInjectedBundle WebKit)
+ 
+ target_include_directories(WPEInjectedBundle PRIVATE $<TARGET_PROPERTY:WebKit,INCLUDE_DIRECTORIES>)

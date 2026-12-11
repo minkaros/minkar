@@ -30,11 +30,11 @@ mismo commit.
 
 **Siguiente**
 
-- KX1, Darwin 25 hasta el gate M2 en la rama darwin25; R1, el toolchain como repositorio propio, está hecho
-- 19.6.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2
-- Después de 19.6.x: Darwin 25, arm64 en QEMU, SwiftUI
+- Darwin 25 en la rama darwin25: gate M2 pasado; la etapa 3 mueve el userland y sustituye la APSL 1.x, después KX2 y KX3
+- 25.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2
+- Después de 25.x: arm64 en QEMU, SwiftUI, rendimiento
 
-_Actualizado el 2026-11-30, devel `655b1cf877`_
+_Actualizado el 2026-12-10, darwin25 `91591bcfc8`_
 <!-- progress:readme:end -->
 
 Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y hasta dónde:

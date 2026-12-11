@@ -994,10 +994,11 @@ _fsi_get_group(si_mod_t *si, const char *name, gid_t gid, int which)
  *
  * A user is in a group when the group lists the user's name, and also
  * when the group lists the name of another group the user is in (the
- * primary group counts), at any depth: the reference system counts a
- * group's nested groups in mbr_check_membership(3) and in a user's list
- * of groups (id), and mbr_check_membership(3) documents membership
- * "direct or indirect via a nested group". /etc/group has no field of
+ * primary group counts), at any depth: mbr_check_membership(3) documents
+ * membership "direct or indirect via a nested group". That a user's list
+ * of groups (getgrouplist(3), initgroups(3), id) counts nested groups too
+ * is Minkar's own decision (10 Dec 2026): every answer about membership
+ * comes from this one list, so they never disagree. /etc/group has no field of
  * its own for nested groups, so a member that is not a user and is the
  * name of a group is a nested group (the image's own /etc/group lists
  * admin in _lpadmin that way). A name that is both a user's and a

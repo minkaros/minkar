@@ -143,11 +143,9 @@ it; not compared with an upstream tag file by file
   moved here; job.defs and job_types.defs are ravynOS's protocol, kept
   identical to BSD/sbin/launchd's (91b426f401). SPDX:Apache-2.0 per file;
   helper.defs and launchd.ops, launchd-842's files without a notice of
-  their own, are under launchd-842's Apache-2.0; launch.h has no notice and
-  its origin is not confirmed (its text follows the reference platform's
-  public header, not launchd-842's), so it is to be rewritten in a clean
-  room; the Makefile,
-  ravynOS's and Minkar's, is under BSD-2-Clause. Minkar's changes since
+  their own, are under launchd-842's Apache-2.0; launch.h is Minkar's own
+  (BSD-2-Clause), written in a clean room; the Makefile, ravynOS's and
+  Minkar's, is under BSD-2-Clause. Minkar's changes since
   are in git log.
 - libxpc (Libraries/Libsystem/libxpc): NextBSD's libxpc (iXsystems,
   2014-2015; SPDX:BSD-2-Clause per file), with ravynOS's changes

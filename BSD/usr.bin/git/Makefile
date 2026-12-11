@@ -17,7 +17,7 @@
 
 SUBDIR =
 GIT_VERSION =	2.56.0
-GIT_JOBS =	-j${.MAKE.JOBS:U1}
+GIT_JOBS =	-j${.MAKE.JOBS:U1} ${NESTED_LOAD}
 GIT_SRC =	${.OBJDIR}/src
 
 # What git's Makefile reads from uname on a Darwin 19 host (as lsof).
