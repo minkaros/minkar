@@ -15,7 +15,7 @@
  * extra/io/files/acls/macos/ffi/ffi.factor) and posixutils-rs (MIT;
  * rustcoreutils/posixutils-rs at ed241d2f4e63646a12e1903a644775780a135503,
  * plib/src/acl/darwin.rs), with the line of each below; each was also
- * measured on the reference build (~/ref-libinfo): acl_get_entry() and
+ * measured on the clean-room reference build: acl_get_entry() and
  * acl_create_entry_np() take the positions as given, acl_get_file() takes
  * only ACL_TYPE_EXTENDED, a new entry's tag is 0, and acl_to_text() names
  * flag 1 "defer_inherit".

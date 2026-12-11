@@ -13,7 +13,7 @@
  * its own struct acl_entry for a debugging macro with another magic
  * number, and reads only the permission word through acl_permset_t.)
  * What the checks accept and refuse is behavior an application sees: it
- * was measured on the reference build (~/ref-libinfo, clean-room group
+ * was measured on the clean-room reference build (clean-room group
  * libsystem_info, 11 Dec 2026), and each check says what.
  */
 

@@ -34,8 +34,8 @@ int res_query(const char *, int, int, u_char *, int);
 int res_search(const char *, int, int, u_char *, int);
 
 /*
- * What these calls answer is measured on the reference build
- * (~/ref-libinfo, clean-room group libsystem_info, 11 Dec 2026), and the
+ * What these calls answer is measured on the clean-room reference build
+ * (clean-room group libsystem_info, 11 Dec 2026), and the
  * rules for a reply that is an error or has no answers come from
  * Libraries/Libsystem/libresolv/res_query.c (ISC AND BSD-3-Clause,
  * res_nquery):

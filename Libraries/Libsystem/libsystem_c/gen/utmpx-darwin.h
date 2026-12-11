@@ -11,7 +11,7 @@
  * The magic tag, struct _utmpx and TEST_UTMPX_T's message are Minkar's
  * own decision (11 Dec 2026): utmpx_t is opaque, and no published binary
  * sees inside it. Which of these symbols libSystem exports is interface:
- * on the reference build (~/ref-libinfo, clean-room group libsystem_info,
+ * on the clean-room reference build (clean-room group libsystem_info,
  * 11 Dec 2026) dlsym() finds none of __utx_magic__, _utmpx_asl,
  * _utmpx_working_copy, _utmpx32_64 and _utmpx64_32, so they are hidden;
  * their callers are all in libsystem_c.

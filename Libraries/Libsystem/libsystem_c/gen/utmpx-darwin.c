@@ -23,7 +23,7 @@
  * What an application sees of all this (which records reach the log and
  * with which keys and values, which messages are read back and how, what
  * UTMPX_AUTOFILL_MASK fills in, and the answers for bad handles) was
- * measured on the reference build (~/ref-libinfo, clean-room group
+ * measured on the clean-room reference build (clean-room group
  * libsystem_info, 11 Dec 2026), from outside: a program's calls to the
  * asl(3) API, the log's contents (syslog -F raw) and the calls' results.
  * The measurement is cited where each is done.
