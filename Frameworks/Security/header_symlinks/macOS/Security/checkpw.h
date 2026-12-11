@@ -6,7 +6,12 @@
  * The results of checking a user's password, written for Minkar from how
  * its users take them: authd's engine.c, which calls checkpw_internal and
  * goes on only on CHECKPW_SUCCESS, and Minkar's checkpw_internal
- * (minkar/authd/checkpw.c). Their values are Minkar's choice.
+ * (minkar/authd/checkpw.c).
+ *
+ * MINKAR-INTERFACE-UNSOURCED: the four values. No allowed input gives
+ * them, and they cannot be measured: the reference build (~/ref-libinfo)
+ * exports no checkpw() (clean-room group libsystem_info, 11 Dec 2026).
+ * The values written before are kept; the maintainer decides.
  */
 
 #ifndef _SECURITY_CHECKPW_H_
