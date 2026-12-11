@@ -6,6 +6,15 @@
  * The private layout behind acl_t and acl_entry_t, and the checks the
  * posix1e functions make on their arguments. Written for Minkar from the
  * functions that use it.
+ *
+ * The magic numbers and the layout of struct _acl and struct _acl_entry
+ * are Minkar's own decision (11 Dec 2026): acl_t and acl_entry_t are
+ * opaque, and no published binary sees inside them. (copyfile.c declares
+ * its own struct acl_entry for a debugging macro with another magic
+ * number, and reads only the permission word through acl_permset_t.)
+ * What the checks accept and refuse is behavior an application sees: it
+ * was measured on the reference build (~/ref-libinfo, clean-room group
+ * libsystem_info, 11 Dec 2026), and each check says what.
  */
 
 #ifndef _POSIX1E_ACLVAR_H_
@@ -59,11 +68,23 @@ struct _acl_flagset {
 	ACL_READ_SECURITY | ACL_WRITE_SECURITY | ACL_CHANGE_OWNER |	\
 	ACL_SYNCHRONIZE)
 
+/*
+ * Measured: NULL, _FILESEC_REMOVE_ACL, memory of zeros or of 0xff bytes,
+ * and an entry passed as an ACL are refused (EINVAL) by acl_valid,
+ * acl_dup, acl_to_text, acl_get_entry and acl_create_entry; acl_size,
+ * acl_copy_ext and acl_set_file treat _FILESEC_REMOVE_ACL on their own.
+ */
 #define _ACL_VALID_ACL(a)						\
 	((a) != NULL && (void *)(a) != _FILESEC_REMOVE_ACL &&		\
 	    ((struct _acl *)(a))->a_magic == _ACL_ACL_MAGIC)
+/*
+ * Measured: acl_get_flagset_np(_FILESEC_REMOVE_ACL) is refused (EINVAL);
+ * it tries the argument as an entry after an ACL, so an entry is not
+ * _FILESEC_REMOVE_ACL either.
+ */
 #define _ACL_VALID_ENTRY(e)						\
-	((e) != NULL && ((struct _acl_entry *)(e))->ae_magic == _ACL_ENTRY_MAGIC)
+	((e) != NULL && (void *)(e) != _FILESEC_REMOVE_ACL &&		\
+	    ((struct _acl_entry *)(e))->ae_magic == _ACL_ENTRY_MAGIC)
 
 /* These return -1 with errno EINVAL from the calling function. */
 #define _ACL_VALIDATE_ACL(a)						\
@@ -80,10 +101,16 @@ struct _acl_flagset {
 			return (-1);					\
 		}							\
 	} while (0)
+/*
+ * Only the lower bound is checked, as measured: acl_delete_entry() with an
+ * entry that lies below the ACL's first is refused (EINVAL), and one that
+ * lies past its entries (another ACL's, higher in memory) is taken and
+ * removes the ACL's last entry. acl_delete_entry() keeps the index as a
+ * ptrdiff_t, so such an entry never writes outside the ACL.
+ */
 #define _ACL_VALIDATE_ENTRY_CONTAINED(a, e)				\
 	do {								\
-		if ((e) < &(a)->a_ace[0] ||				\
-		    (e) >= &(a)->a_ace[(a)->a_entries]) {		\
+		if ((e) < &(a)->a_ace[0]) {				\
 			errno = EINVAL;					\
 			return (-1);					\
 		}							\
