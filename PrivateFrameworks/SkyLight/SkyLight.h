@@ -48,7 +48,7 @@ extern "C" {
 #define kSLSServiceName		"org.minkar.WindowServer"
 
 /* The interface version both sides are built for. */
-#define kSLSInterfaceVersion	27
+#define kSLSInterfaceVersion	28
 
 typedef int32_t SLSConnectionID;
 
@@ -551,7 +551,12 @@ typedef struct {
 
 #define kSLSWindowLayerFlipped	0x1
 
-#define kSLSMaxWindowLayers	16
+/* Up to 64 a window (interface version 28; 16 before): a browser window
+ * filling a large display has more than 16 tiles, and a window with more
+ * layers than this is drawn by its app instead, its whole tree, at every
+ * change (Firefox playing a video: its main thread drew the window at
+ * every frame and did not answer clicks). */
+#define kSLSMaxWindowLayers	64
 
 int SLSWindowSetLayers(SLSWindowID window, const SLSWindowLayer *layers, uint32_t count);
 
