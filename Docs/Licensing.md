@@ -4,7 +4,9 @@ Minkar's own code is BSD-2-Clause; third-party code keeps its license, listed in
 [NOTICE](../NOTICE). Some of the code Minkar comes from is still under versions 1.0, 1.1
 and 1.2 of the Apple Public Source License. The FSF does not consider those versions free
 licenses (it does consider version 2.0 free, though incompatible with the GPL), so Minkar
-is replacing every file under them. This page is the plan and its state.
+replaced every file under them on `darwin25`; `devel`, frozen on Darwin 19, keeps its own
+until it moves to Darwin 25 (KX3). This page is how it was done, the clean room it used, and
+the interface values that still have no source.
 
 ## Where it stands
 
@@ -16,16 +18,16 @@ it, and when the list names a file that no longer is (`apsl1x.py --update` takes
 
 Most of what is left is built (about 60,000 lines).
 
-On `darwin25`, on 10 Dec 2026, the list has ten entries. Seven are xnu files of code signing
-and the trust cache, which entered with xnu-12377 as transitional:
-`bsd/kern/code_signing/xnu.c`, `bsd/kern/kern_codesigning.c`, `bsd/kern/kern_trustcache.c`,
-`bsd/sys/code_signing.h`, `bsd/sys/code_signing_internal.h`, `bsd/sys/trust_caches.h` and
-`osfmk/vm/pmap_cs.h`. Their group was moved ahead of stage 3's block 4 on 9 Dec and is being
-rewritten in the clean room now. The other three are license texts, not code: the
-`APPLE_LICENSE` of hfs (the APSL 1.2) and those of libsystem_info and libsystem_notify (the
-APSL 1.1). Everything else under the APSL 1.x on that branch has been rewritten: xnu's small
-files, kdebug, IOPCIFamily, AppleI386PCI, IOGraphics and dyld-1378's files under the APSL 1.0
-([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)).
+On `darwin25`, on 11 Dec 2026, the list is empty: no file there is under the APSL 1.x.
+The last code under it, xnu's code signing and trust cache files, was rewritten in the clean
+room. The last three entries were license texts: those of hfs (the APSL 1.2) and of
+libsystem_info and libsystem_notify (the APSL 1.1). Every file next to them is under the
+APSL 2.0 or Minkar's own license, so each text is now the APSL 2.0's, as in the other
+components, and NOTICE no longer has a section for the APSL 1.x. The CI check stays, with
+an empty list, so that no file under the APSL 1.x comes back.
+Everything else was rewritten too: xnu's small files, kdebug, IOPCIFamily, AppleI386PCI,
+IOGraphics, ApplePS2Controller, AppleAPIC, IOACPIFamily and dyld-1378's files under the
+APSL 1.0 ([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)).
 
 ## How a file goes
 
@@ -128,7 +130,7 @@ xnu's files, so work on them is not shared:
 | L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), once, on `darwin25` after its gate M2 | The small files and kdebug done on `darwin25` (4–9 Dec 2026); code signing in the clean room |
 | L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | AppleAPIC and ApplePS2Controller Minkar's own (their interface values are taken again in a later group), IOATAFamily and AppleIntelPIIXATA removed (1 Dec 2026); IOPCIFamily, AppleI386PCI and IOGraphics rewritten on `darwin25` (5–10 Dec 2026) |
 | L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | dyld done on `darwin25` (7 Dec 2026) |
-| L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | days |
+| L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | done on `darwin25` (11 Dec 2026); `devel` gets it at KX3 |
 
 Already done: dtrace's files under the APSL 1.1 are Minkar's own, and minkar-toolchain's CTF
 tools have none. hfs.util is rewritten in a clean room (BSD-2-Clause), and fstyp_hfs,
@@ -166,6 +168,13 @@ repository and do not reach whoever writes the code.
 
 ## Interface values without a source
 
+**The libsystem_info incident of 1 Dec 2026.** That day a clean-room session rewrote
+libsystem_info's membership and the headers around it; the audit recorded the rewrite as an
+incident. Some of the values it wrote are interface that apps use, and no allowed input has
+given them since. They are kept and marked, the rows below say so, and they are never
+counted as taken from a source. When a public source turns up, it is cited and the mark is
+removed (decided 11 Dec 2026).
+
 A clean-room rewrite writes an interface value (a number, a key, a field order, a boot-arg, a
 sysctl) only from an allowed input: a licensed file of the tree that uses it, a public
 specification or documentation, or a measurement of Minkar's reference build from outside.
@@ -201,13 +210,13 @@ nothing that is not listed here.
 | `SETUP/config/mkmakefile.c` | The contents of `CONFIG_DEFINES` (which options, their order and spelling) | What the tree's makefiles need (decided 10 Dec 2026) |
 | `darwin.d` | `UT_VFORK`'s value; what `cwd` and `root` give; the order and types of `psinfo_t`'s members and the members of `lwpsinfo_t`; the binding version of `THREAD_TAG_*` (decided 10 Dec 2026) | The values written there; the library does not load on the reference build, so nothing in it can be measured |
 | `io.d` | The order of `bufinfo_t`'s members; what `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of the `O_*`, `DTYPE_*` and `fds` identifiers | The values written there, for the same reason |
-| `membership.h` | `ID_TYPE_UUID`, `ID_TYPE_GROUP_NFS`, `ID_TYPE_USER_NFS` | The values written there (6, 7, 8); membership is not measured, since the reference build's answers are not the original's |
-| `membershipPriv.h` | `SID_TYPE_USER`, `SID_TYPE_GROUP`, `MBR_REC_TYPE_USER`, `MBR_REC_TYPE_GROUP`, `ID_TYPE_UID_OR_GID`, `ID_TYPE_NAME`, `ID_TYPE_WINDOWS_FQN` | The values written there, for the same reason |
-| `ntsid.h` | The layout of `nt_sid_t` (its members, their order and types); the kernel's `<sys/kauth.h>` describes `ntsid_t`, not the user-space type, so it is not a source for its layout or packing (decided 11 Dec 2026) | The members written there, with the natural alignment of their types and no packing |
-| `membership.c` | What `mbr_identifier_translate` gives for a NULL identifier or a size of 0, for a translation to the same kind, and for the targets `ID_TYPE_UID_OR_GID` and `ID_TYPE_NAME`; which group kinds `mbr_check_membership_ext` takes (not `ID_TYPE_GROUPNAME`) and what it gives for another | What the code did before: `EINVAL`, a copy, and `EIO` |
+| `membership.h` | `ID_TYPE_UUID`, `ID_TYPE_GROUP_NFS`, `ID_TYPE_USER_NFS` | The values written there (6, 7, 8); membership is not measured, since the reference build's answers are not the original's. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
+| `membershipPriv.h` | `SID_TYPE_USER`, `SID_TYPE_GROUP`, `MBR_REC_TYPE_USER`, `MBR_REC_TYPE_GROUP`, `ID_TYPE_UID_OR_GID`, `ID_TYPE_NAME`, `ID_TYPE_WINDOWS_FQN` | The values written there, for the same reason. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
+| `ntsid.h` | The layout of `nt_sid_t` (its members, their order and types); the kernel's `<sys/kauth.h>` describes `ntsid_t`, not the user-space type, so it is not a source for its layout or packing (decided 11 Dec 2026) | The members written there, with the natural alignment of their types and no packing. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
+| `membership.c` | What `mbr_identifier_translate` gives for a NULL identifier or a size of 0, for a translation to the same kind, and for the targets `ID_TYPE_UID_OR_GID` and `ID_TYPE_NAME`; which group kinds `mbr_check_membership_ext` takes (not `ID_TYPE_GROUPNAME`) and what it gives for another | What the code did before: `EINVAL`, a copy, and `EIO`. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 | `sys/acl.h` (libsystem_c and the SDK's two copies) | `ACL_UNDEFINED_ID` | Not defined; acl(9) names it without a value, and FreeBSD's `((uid_t)-1)` is FreeBSD's only |
 | `sys/acl.h` (libsystem_c and the SDK's two copies) | The availability annotations of `acl_maximal_permset_mask_np`, `acl_get_permset_mask_np`, `acl_set_permset_mask_np` | None written |
-| `checkpw.h` (Security) | `CHECKPW_SUCCESS`, `CHECKPW_UNKNOWNUSER`, `CHECKPW_BADPASSWORD`, `CHECKPW_FAILURE` | The values written there (0, -1, -2, -3); the reference build exports no `checkpw()`, so they cannot be measured |
+| `checkpw.h` (Security) | `CHECKPW_SUCCESS`, `CHECKPW_UNKNOWNUSER`, `CHECKPW_BADPASSWORD`, `CHECKPW_FAILURE` | The values written there (0, -1, -2, -3); the reference build exports no `checkpw()`, so they cannot be measured. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference

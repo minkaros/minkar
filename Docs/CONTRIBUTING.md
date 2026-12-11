@@ -52,7 +52,7 @@ Follow the code of conduct.
 
 New code is licensed under the BSD 2-clause license.
 
-No new file under versions 1.x of the APSL may enter: Minkar is replacing those it still has ([Licensing.md](Licensing.md)), and the CI checks it.
+No file under versions 1.x of the APSL may enter: Minkar has replaced all of them on `darwin25` ([Licensing.md](Licensing.md)), and the CI checks it.
 
 If you have _ever_ seen the reference platform's proprietary code (not APSL-licensed or other open-source stuff) then you may *not* contribute code to Minkar. Sorry :( However, you may be able to contribute in other ways!
 
