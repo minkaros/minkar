@@ -26,9 +26,8 @@ OSDefineMetaClassAndStructors(ApplePS2Controller, IOService);
 
 /*
  * The interrupt each port raises: the nub's interrupt n is IRQ n.
- * Measured on Minkar's reference build made with the originals (QEMU 8.2's
- * ioapic trace events): its controller unmasks the I/O APIC's pins 1 and
- * 12 (vectors 0x41 and 0x4C), and nothing else, as it starts.
+ * FreeBSD's manual pages in the tree (BSD/share/man/man4, BSD-2-Clause):
+ * atkbd.4 gives the keyboard irq 1 and psm.4 the PS/2 mouse irq 12.
  */
 static const int kPortIRQ[kPS2PortCount] = { 1, 12 };
 

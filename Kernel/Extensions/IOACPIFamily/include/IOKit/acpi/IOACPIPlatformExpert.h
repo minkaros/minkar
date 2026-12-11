@@ -6,10 +6,7 @@
  * <IOKit/acpi/IOACPIPlatformExpert.h>: what a client of the ACPI platform
  * includes. Minkar's platform expert (ACPIPlatformExpert) is internal to
  * IOACPIFamily; clients reach ACPI through IOACPIPlatformDevice. There is
- * no IOACPIPlatformExpert class: nothing in the tree asks for one, and the
- * reference build made with the originals registers no such class either
- * (its IOKitDiagnostics list every class, IOACPIPlatformDevice among them,
- * and not this one).
+ * no IOACPIPlatformExpert class: nothing in the tree asks for one.
  *
  * Written for Minkar in a clean room, from the header's users.
  */

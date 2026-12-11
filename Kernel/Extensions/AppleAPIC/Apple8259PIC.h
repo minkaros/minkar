@@ -44,9 +44,7 @@
 /*
  * MINKAR-INTERFACE-UNSOURCED: no allowed input on disk gives kPIC_ICW1_SNGL,
  * kPIC_ICW1_LTIM or kPIC_OCW3_RIS, which nothing in the tree uses, so they
- * are not defined (a provisional value is never written). The reference
- * build never starts this controller (no "8259-pic" nub: no instance of
- * the class in its registry), so nothing here can be measured on it.
+ * are not defined (a provisional value is never written).
  */
 
 /* ICW1 */
@@ -60,8 +58,7 @@
 
 /* OCW2 */
 #define kPIC_OCW2_LEVEL(n)      ((n) & 0x07)
-/* MINKAR-INTERFACE-UNSOURCED: no allowed input on disk, and nothing to
- * measure (see above). Kept because ackInterrupt uses it; the maintainer
+/* MINKAR-INTERFACE-UNSOURCED: no allowed input on disk gives it. Kept because ackInterrupt uses it; the maintainer
  * decides. */
 #define kPIC_OCW2_EOI           0x20
 #define kPIC_OCW2_SL            0x40    /* the level is given */

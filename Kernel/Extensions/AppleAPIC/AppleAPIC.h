@@ -29,10 +29,11 @@
  * _MASK, IOA_R_REDIRECTION), the build host's Linux
  * arch/x86/include/asm/io_apic.h (GPL-2.0, the numbers only: union
  * IO_APIC_reg_00 and IO_APIC_reg_01, whose "entries" field is 8 bits from
- * bit 16), and a measurement on Minkar's reference build made with the
- * originals (QEMU 8.2's ioapic trace events): it selects register 0x01 at
- * offset 0x00, reads 0x00170020 at offset 0x10 and reports "Vector Count"
- * 24, so the field is the last entry's number, the pins one more.
+ * bit 16).
+ * MINKAR-INTERFACE-UNSOURCED: that the field holds the last entry's
+ * number, so the pins are one more (AppleAPIC.cpp's _pinCount), has no
+ * allowed input on disk. Kept because the controller uses it; the
+ * maintainer decides.
  */
 #define kIOAPICRegisterSelect   0x00
 #define kIOAPICRegisterWindow   0x10

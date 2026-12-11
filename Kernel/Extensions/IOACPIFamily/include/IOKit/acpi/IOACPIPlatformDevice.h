@@ -26,9 +26,8 @@
  * type of the I/O methods' map parameter and the methods' default
  * arguments matter only to a kext built for the reference platform
  * against the original header (the tree's only client, IOPCIFamily, uses
- * none of them). No allowed input gives them and the reference build has
- * no instance of the class to measure, so they stay as written and the
- * maintainer decides. Left out, because nothing in the tree asks for
+ * none of them). No allowed input gives them, so they stay as written and
+ * the maintainer decides. Left out, because nothing in the tree asks for
  * them: the class's kTypeDevice, kTypeProcessor and kTypePowerResource,
  * and its own power management (power states, joinPMtree).
  */
