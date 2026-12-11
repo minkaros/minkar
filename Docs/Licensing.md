@@ -209,3 +209,10 @@ build does. The limit: on a DEVELOPMENT or DEBUG kernel the modes that depend on
 the bits are 0. If a program ever needs the position of the bits, the allowed sources are
 public documentation or cited third-party open source code; never a measurement on the
 vendor's system. If there is neither, the maintainer decides.
+
+**Nested groups (decided 10 Dec 2026).** `mbr_check_membership(3)` counts a group's nested
+groups, as its manual page in the tree documents. That a user's list of groups
+(`getgrouplist(3)`, `initgroups(3)`, `id`) counts them too has no source: it is Minkar's own
+decision, so that every answer about membership comes from one list and they never disagree
+(libsystem_info's `file_module.c`). It had first been taken from a measurement on the vendor's
+system (6 Dec 2026), which the rule above no longer allows.
