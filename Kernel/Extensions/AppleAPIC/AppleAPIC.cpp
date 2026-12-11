@@ -96,7 +96,8 @@ AppleAPIC::start(IOService *provider)
 	}
 	_regs = (volatile UInt32 *)_map->getVirtualAddress();
 
-	_pinCount = ((readRegister(kIOAPICVersion) >> 16) & 0xff) + 1;
+	_pinCount = ((readRegister(kIOAPICVersion) >> kIOAPICVersionLastEntryShift) &
+	    kIOAPICVersionLastEntryMask) + 1;
 	_vectorCount = _gsiBase + _pinCount;
 
 	vectors = (IOInterruptVector *)IOMalloc(_vectorCount * sizeof(IOInterruptVector));
@@ -113,7 +114,9 @@ AppleAPIC::start(IOService *provider)
 		}
 	}
 
+#ifdef kHandleSleepWakeFunctionName	/* MINKAR-INTERFACE-UNSOURCED: see PICShared.h */
 	_handleSleepWakeFunction = OSSymbol::withCString(kHandleSleepWakeFunctionName);
+#endif
 
 	resetVectorTable();
 
@@ -201,6 +204,8 @@ AppleAPIC::setVectorPhysicalDestination(UInt32 gsi, UInt32 apicID)
 	writeVectorEntry(gsi);
 }
 
+/* The first word read as the GSI: MINKAR-INTERFACE-UNSOURCED, see
+ * PICShared.h. */
 bool
 AppleAPIC::specifierFor(IOService *nub, int source, UInt32 *gsi, UInt32 *flags)
 {

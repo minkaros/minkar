@@ -22,11 +22,24 @@
 
 #define AppleAPIC AppleAPICInterruptController
 
-/* Registers, through the index (IOREGSEL) and data (IOWIN) windows. */
+/*
+ * Registers, through the index (IOREGSEL) and data (IOWIN) windows.
+ * Sources: xnu's osfmk/i386/apic.h (APSL 2.0: IOAPIC_RSELECT,
+ * IOAPIC_RWINDOW, IOA_R_ID, IOA_R_VERSION, IOA_R_VERSION_ME_SHIFT and
+ * _MASK, IOA_R_REDIRECTION), the build host's Linux
+ * arch/x86/include/asm/io_apic.h (GPL-2.0, the numbers only: union
+ * IO_APIC_reg_00 and IO_APIC_reg_01, whose "entries" field is 8 bits from
+ * bit 16), and a measurement on Minkar's reference build made with the
+ * originals (QEMU 8.2's ioapic trace events): it selects register 0x01 at
+ * offset 0x00, reads 0x00170020 at offset 0x10 and reports "Vector Count"
+ * 24, so the field is the last entry's number, the pins one more.
+ */
 #define kIOAPICRegisterSelect   0x00
 #define kIOAPICRegisterWindow   0x10
 #define kIOAPICID               0x00
 #define kIOAPICVersion          0x01
+#define kIOAPICVersionLastEntryShift 16
+#define kIOAPICVersionLastEntryMask  0xff
 #define kIOAPICRedirection(n)   (0x10 + 2 * (n))        /* low; high is +1 */
 
 /* A redirection table entry. */
@@ -47,6 +60,12 @@ enum {
 	kDestinationShift       = 24,           /* in h32 */
 };
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the order of the virtual methods and the
+ * layout of the class matter only to a kext built for the reference
+ * platform against the original header; no allowed input gives them, so
+ * they stay as written and the maintainer decides.
+ */
 class AppleAPIC : public IOInterruptController
 {
 	OSDeclareDefaultStructors(AppleAPIC);
