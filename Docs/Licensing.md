@@ -168,6 +168,13 @@ repository and do not reach whoever writes the code.
 
 ## Interface values without a source
 
+**The libsystem_info incident of 1 Dec 2026.** That day a clean-room session rewrote
+libsystem_info's membership and the headers around it; the audit recorded the rewrite as an
+incident. Some of the values it wrote are interface that apps use, and no allowed input has
+given them since. They are kept and marked, the rows below say so, and they are never
+counted as taken from a source. When a public source turns up, it is cited and the mark is
+removed (decided 11 Dec 2026).
+
 A clean-room rewrite writes an interface value (a number, a key, a field order, a boot-arg, a
 sysctl) only from an allowed input: a licensed file of the tree that uses it, a public
 specification or documentation, or a measurement of Minkar's reference build from outside.
@@ -203,13 +210,13 @@ nothing that is not listed here.
 | `SETUP/config/mkmakefile.c` | The contents of `CONFIG_DEFINES` (which options, their order and spelling) | What the tree's makefiles need (decided 10 Dec 2026) |
 | `darwin.d` | `UT_VFORK`'s value; what `cwd` and `root` give; the order and types of `psinfo_t`'s members and the members of `lwpsinfo_t`; the binding version of `THREAD_TAG_*` (decided 10 Dec 2026) | The values written there; the library does not load on the reference build, so nothing in it can be measured |
 | `io.d` | The order of `bufinfo_t`'s members; what `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of the `O_*`, `DTYPE_*` and `fds` identifiers | The values written there, for the same reason |
-| `membership.h` | `ID_TYPE_UUID`, `ID_TYPE_GROUP_NFS`, `ID_TYPE_USER_NFS` | The values written there (6, 7, 8); membership is not measured, since the reference build's answers are not the original's |
-| `membershipPriv.h` | `SID_TYPE_USER`, `SID_TYPE_GROUP`, `MBR_REC_TYPE_USER`, `MBR_REC_TYPE_GROUP`, `ID_TYPE_UID_OR_GID`, `ID_TYPE_NAME`, `ID_TYPE_WINDOWS_FQN` | The values written there, for the same reason |
-| `ntsid.h` | The layout of `nt_sid_t` (its members, their order and types); the kernel's `<sys/kauth.h>` describes `ntsid_t`, not the user-space type, so it is not a source for its layout or packing (decided 11 Dec 2026) | The members written there, with the natural alignment of their types and no packing |
-| `membership.c` | What `mbr_identifier_translate` gives for a NULL identifier or a size of 0, for a translation to the same kind, and for the targets `ID_TYPE_UID_OR_GID` and `ID_TYPE_NAME`; which group kinds `mbr_check_membership_ext` takes (not `ID_TYPE_GROUPNAME`) and what it gives for another | What the code did before: `EINVAL`, a copy, and `EIO` |
+| `membership.h` | `ID_TYPE_UUID`, `ID_TYPE_GROUP_NFS`, `ID_TYPE_USER_NFS` | The values written there (6, 7, 8); membership is not measured, since the reference build's answers are not the original's. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
+| `membershipPriv.h` | `SID_TYPE_USER`, `SID_TYPE_GROUP`, `MBR_REC_TYPE_USER`, `MBR_REC_TYPE_GROUP`, `ID_TYPE_UID_OR_GID`, `ID_TYPE_NAME`, `ID_TYPE_WINDOWS_FQN` | The values written there, for the same reason. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
+| `ntsid.h` | The layout of `nt_sid_t` (its members, their order and types); the kernel's `<sys/kauth.h>` describes `ntsid_t`, not the user-space type, so it is not a source for its layout or packing (decided 11 Dec 2026) | The members written there, with the natural alignment of their types and no packing. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
+| `membership.c` | What `mbr_identifier_translate` gives for a NULL identifier or a size of 0, for a translation to the same kind, and for the targets `ID_TYPE_UID_OR_GID` and `ID_TYPE_NAME`; which group kinds `mbr_check_membership_ext` takes (not `ID_TYPE_GROUPNAME`) and what it gives for another | What the code did before: `EINVAL`, a copy, and `EIO`. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 | `sys/acl.h` (libsystem_c and the SDK's two copies) | `ACL_UNDEFINED_ID` | Not defined; acl(9) names it without a value, and FreeBSD's `((uid_t)-1)` is FreeBSD's only |
 | `sys/acl.h` (libsystem_c and the SDK's two copies) | The availability annotations of `acl_maximal_permset_mask_np`, `acl_get_permset_mask_np`, `acl_set_permset_mask_np` | None written |
-| `checkpw.h` (Security) | `CHECKPW_SUCCESS`, `CHECKPW_UNKNOWNUSER`, `CHECKPW_BADPASSWORD`, `CHECKPW_FAILURE` | The values written there (0, -1, -2, -3); the reference build exports no `checkpw()`, so they cannot be measured |
+| `checkpw.h` (Security) | `CHECKPW_SUCCESS`, `CHECKPW_UNKNOWNUSER`, `CHECKPW_BADPASSWORD`, `CHECKPW_FAILURE` | The values written there (0, -1, -2, -3); the reference build exports no `checkpw()`, so they cannot be measured. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
