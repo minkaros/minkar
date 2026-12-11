@@ -8,7 +8,8 @@
  * asked of the system's lookup modules (the "mdns" module, through
  * mDNSResponder), which hand back the DNS reply packet; the full resolver
  * is libresolv's. Written for Minkar from the lookup modules' interface
- * (lookup.subproj/si_module.h) and the published res_query(3).
+ * (lookup.subproj/si_module.h) and the published res_query(3); the
+ * answers' sources are below.
  */
 
 #include <sys/types.h>
@@ -32,15 +33,27 @@ int res_init(void);
 int res_query(const char *, int, int, u_char *, int);
 int res_search(const char *, int, int, u_char *, int);
 
+/*
+ * What these calls answer is measured on the reference build
+ * (~/ref-libinfo, clean-room group libsystem_info, 11 Dec 2026), and the
+ * rules for a reply that is an error or has no answers come from
+ * Libraries/Libsystem/libresolv/res_query.c (ISC AND BSD-3-Clause,
+ * res_nquery):
+ * - res_init() changes nothing in _res: every byte of _res read zero
+ *   before it, after it, and after a query made without it.
+ * - When the lookup module gives no reply, h_errno is HOST_NOT_FOUND,
+ *   whatever the module's own status (a NULL name: the module says
+ *   NO_RECOVERY, res_query's h_errno is HOST_NOT_FOUND).
+ * - A negative anslen is noticed only once there is a reply: NO_RECOVERY
+ *   then, HOST_NOT_FOUND when there is none.
+ * - A reply is returned whole (its length, as much as fits copied), and a
+ *   successful call leaves h_errno as it was.
+ */
 struct __res_state _res;
 
 int
 res_init(void)
 {
-	_res.retrans = RES_TIMEOUT;
-	_res.retry = RES_DFLRETRY;
-	_res.options = RES_DEFAULT | RES_INIT;
-	_res.ndots = 1;
 	return 0;
 }
 
@@ -55,33 +68,51 @@ ask(int call, const char *name, int class, int type, u_char *answer,
 	si_mod_t *si;
 	si_item_t *item;
 	si_dnspacket_t *p;
+	const u_char *pk;
 	uint32_t err = SI_STATUS_NO_ERROR;
-	int len;
-
-	if (name == NULL || answer == NULL || anslen < 0) {
-		h_errno = NO_RECOVERY;
-		return -1;
-	}
-	if ((_res.options & RES_INIT) == 0)
-		res_init();
+	int len, rcode = ns_r_noerror, ancount = 0;
 
 	si = si_module_with_name("mdns");
 	if (si == NULL) {
-		h_errno = NO_RECOVERY;
+		h_errno = HOST_NOT_FOUND;
 		return -1;
 	}
 	item = si_item_call(si, call, name, NULL, NULL, (uint32_t)class,
 	    (uint32_t)type, &err);
 	if (item == NULL) {
-		h_errno = err != SI_STATUS_NO_ERROR ? (int)err : HOST_NOT_FOUND;
+		h_errno = HOST_NOT_FOUND;
 		si_module_release(si);
 		return -1;
 	}
 
 	p = (si_dnspacket_t *)((uintptr_t)item + sizeof(si_item_t));
 	len = p->dns_packet_len;
-	if (len < 0 || p->dns_packet == NULL) {
+	pk = (const u_char *)p->dns_packet;
+	if (pk != NULL && len >= NS_HFIXEDSZ) {
+		/* The header's RCODE and ANCOUNT (RFC 1035, 4.1.1). */
+		rcode = pk[3] & 0x0f;
+		ancount = (pk[6] << 8) | pk[7];
+	}
+	if (len < NS_HFIXEDSZ || pk == NULL || anslen < 0 ||
+	    answer == NULL) {
 		h_errno = NO_RECOVERY;
+		len = -1;
+	} else if (rcode != ns_r_noerror || ancount == 0) {
+		/* libresolv's res_nquery, for the same reply. */
+		switch (rcode) {
+		case ns_r_nxdomain:
+			h_errno = HOST_NOT_FOUND;
+			break;
+		case ns_r_servfail:
+			h_errno = TRY_AGAIN;
+			break;
+		case ns_r_noerror:
+			h_errno = NO_DATA;
+			break;
+		default:
+			h_errno = NO_RECOVERY;
+			break;
+		}
 		len = -1;
 	} else {
 		memcpy(answer, p->dns_packet, len < anslen ? len : anslen);
