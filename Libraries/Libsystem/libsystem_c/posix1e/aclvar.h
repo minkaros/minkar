@@ -70,21 +70,38 @@ struct _acl_flagset {
 	ACL_SYNCHRONIZE)
 
 /*
- * Measured: NULL, _FILESEC_REMOVE_ACL, memory of zeros or of 0xff bytes,
- * and an entry passed as an ACL are refused (EINVAL) by acl_valid,
- * acl_dup, acl_to_text, acl_get_entry and acl_create_entry; acl_size,
- * acl_copy_ext and acl_set_file treat _FILESEC_REMOVE_ACL on their own.
+ * A small integer cast to a pointer is never an ACL or an entry, and is
+ * refused before it is read. Measured on the clean-room reference build
+ * (clean-room group libsystem_info-3, 11 Dec 2026) with every value from
+ * 0 to 256 as the acl_t or acl_entry_t argument of acl_valid, acl_dup,
+ * acl_get_tag_type, acl_get_flagset_np and acl_delete_entry, and with 0,
+ * 1, 2, 3, 4, 8, 0x10, 0xff, 0x100, 0xfff, 0x1000, 0xffff and 0x10000 for
+ * every public function that takes one: 0 to 0x10 are refused (EINVAL),
+ * and from 0x11 up the reference build reads the address and the program
+ * dies of SIGSEGV. Minkar refuses everything below _ACL_MIN_ADDRESS
+ * (EINVAL): a deliberate difference from the reference build, which
+ * crashes on 0x11 to 0xfff. The bound is Minkar's own: the first page,
+ * where no allocation lies.
+ */
+#define _ACL_MIN_ADDRESS	0x1000
+#define _ACL_PLAUSIBLE(p)	((uintptr_t)(p) >= _ACL_MIN_ADDRESS)
+/*
+ * Measured: NULL, _FILESEC_REMOVE_ACL (both below _ACL_MIN_ADDRESS),
+ * memory of zeros or of 0xff bytes, and an entry passed as an ACL are
+ * refused (EINVAL) by acl_valid, acl_dup, acl_to_text, acl_get_entry and
+ * acl_create_entry; acl_size, acl_copy_ext and acl_set_file treat
+ * _FILESEC_REMOVE_ACL on their own.
  */
 #define _ACL_VALID_ACL(a)						\
-	((a) != NULL && (void *)(a) != _FILESEC_REMOVE_ACL &&		\
+	(_ACL_PLAUSIBLE(a) &&						\
 	    ((struct _acl *)(a))->a_magic == _ACL_ACL_MAGIC)
 /*
  * Measured: acl_get_flagset_np(_FILESEC_REMOVE_ACL) is refused (EINVAL);
  * it tries the argument as an entry after an ACL, so an entry is not
- * _FILESEC_REMOVE_ACL either.
+ * _FILESEC_REMOVE_ACL either (nor NULL nor a small value, as above).
  */
 #define _ACL_VALID_ENTRY(e)						\
-	((e) != NULL && (void *)(e) != _FILESEC_REMOVE_ACL &&		\
+	(_ACL_PLAUSIBLE(e) &&						\
 	    ((struct _acl_entry *)(e))->ae_magic == _ACL_ENTRY_MAGIC)
 
 /* These return -1 with errno EINVAL from the calling function. */
