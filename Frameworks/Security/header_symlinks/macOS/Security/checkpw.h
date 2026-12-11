@@ -9,7 +9,7 @@
  * (minkar/authd/checkpw.c).
  *
  * MINKAR-INTERFACE-UNSOURCED: the four values. No allowed input gives
- * them, and they cannot be measured: the reference build (~/ref-libinfo)
+ * them, and they cannot be measured: the clean-room reference build
  * exports no checkpw() (clean-room group libsystem_info, 11 Dec 2026).
  * The values written before are kept; the maintainer decides.
  */
