@@ -41,29 +41,45 @@
 #define kPIC_OCW2(p)            (p)
 #define kPIC_OCW3(p)            (p)
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: no allowed input on disk gives kPIC_ICW1_SNGL,
+ * kPIC_ICW1_LTIM or kPIC_OCW3_RIS, which nothing in the tree uses, so they
+ * are not defined (a provisional value is never written). The reference
+ * build never starts this controller (no "8259-pic" nub: no instance of
+ * the class in its registry), so nothing here can be measured on it.
+ */
+
 /* ICW1 */
 #define kPIC_ICW1_IC4           0x01    /* an ICW4 follows */
-#define kPIC_ICW1_SNGL          0x02    /* single chip */
-#define kPIC_ICW1_LTIM          0x08    /* level triggered */
 #define kPIC_ICW1_MBO           0x10    /* marks ICW1 */
 
-/* ICW4 */
+/* ICW4. kPIC_ICW4_AEOI: the build host's Linux
+ * arch/x86/include/asm/i8259.h, PIC_ICW4_AEOI (GPL-2.0, the number only). */
 #define kPIC_ICW4_uPM           0x01    /* 8086 mode */
 #define kPIC_ICW4_AEOI          0x02    /* automatic end of interrupt */
 
 /* OCW2 */
 #define kPIC_OCW2_LEVEL(n)      ((n) & 0x07)
+/* MINKAR-INTERFACE-UNSOURCED: no allowed input on disk, and nothing to
+ * measure (see above). Kept because ackInterrupt uses it; the maintainer
+ * decides. */
 #define kPIC_OCW2_EOI           0x20
 #define kPIC_OCW2_SL            0x40    /* the level is given */
 #define kPIC_OCW2_R             0x80    /* rotate */
 
 /* OCW3 */
-#define kPIC_OCW3_RIS           0x01    /* read the in-service register */
 #define kPIC_OCW3_RR            0x02    /* read a register */
 #define kPIC_OCW3_MBO           0x08    /* marks OCW3 */
 
 extern OSSymbol *gIntelPICName;
 
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the order of the virtual methods and the
+ * members of Apple8259PICInterruptController matter only to a kext built
+ * for the reference platform against the original header; no allowed
+ * input gives them, so they stay as Apple8259PIC.cpp needs them and the
+ * maintainer decides.
+ */
 class Apple8259PIC : public IOInterruptController
 {
 	OSDeclareDefaultStructors(Apple8259PIC);
