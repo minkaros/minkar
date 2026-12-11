@@ -7,6 +7,14 @@
  * state behind a utmpx_t, the 32-bit record the file holds on every
  * architecture, and the helpers that log a record to the system log.
  * Written for Minkar from the code that uses it.
+ *
+ * The magic tag, struct _utmpx and TEST_UTMPX_T's message are Minkar's
+ * own decision (11 Dec 2026): utmpx_t is opaque, and no published binary
+ * sees inside it. Which of these symbols libSystem exports is interface:
+ * on the reference build (~/ref-libinfo, clean-room group libsystem_info,
+ * 11 Dec 2026) dlsym() finds none of __utx_magic__, _utmpx_asl,
+ * _utmpx_working_copy, _utmpx32_64 and _utmpx64_32, so they are hidden;
+ * their callers are all in libsystem_c.
  */
 
 #ifndef _UTMPX_DARWIN_H_
@@ -41,7 +49,8 @@ struct utmpx32 {
 /* A utmpx_t starts with this tag, which TEST_UTMPX_T checks. */
 #define UTMPX_MAGIC	8
 #define __UTX_MAGIC__	"utmpx\0\0\0"
-extern const char __utx_magic__[UTMPX_MAGIC];
+extern const char __utx_magic__[UTMPX_MAGIC]
+		    __attribute__((visibility("hidden")));
 
 struct _utmpx {
 	char		magic[UTMPX_MAGIC];
@@ -77,7 +86,8 @@ void		 __setutxent(struct _utmpx *);
 int		 __utmpxname(struct _utmpx *, const char *);
 
 /* Logs a record to the login history (the wtmpx and lastlogx of old). */
-void		 _utmpx_asl(const struct utmpx *);
+void		 _utmpx_asl(const struct utmpx *)
+		    __attribute__((visibility("hidden")));
 
 /*
  * The record with the UTMPX_*_MASK bits taken out of ut_type and, with
@@ -85,10 +95,13 @@ void		 _utmpx_asl(const struct utmpx *);
  * when onlyid is set); in temp, or NULL with errno set.
  */
 const struct utmpx *_utmpx_working_copy(const struct utmpx *utx,
-		    struct utmpx *temp, int onlyid);
+		    struct utmpx *temp, int onlyid)
+		    __attribute__((visibility("hidden")));
 
-void		 _utmpx32_64(const struct utmpx32 *, struct utmpx *);
-void		 _utmpx64_32(const struct utmpx *, struct utmpx32 *);
+void		 _utmpx32_64(const struct utmpx32 *, struct utmpx *)
+		    __attribute__((visibility("hidden")));
+void		 _utmpx64_32(const struct utmpx *, struct utmpx32 *)
+		    __attribute__((visibility("hidden")));
 
 __END_DECLS
 

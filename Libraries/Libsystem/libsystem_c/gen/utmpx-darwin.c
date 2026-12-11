@@ -19,6 +19,14 @@
  *   getutxent_wtmp() reads the first back (or a file of records, after
  *   wtmpxname()), getlastlogx() the user's newest of the second. syslogd
  *   lets only the admin group read them, its default.
+ *
+ * What an application sees of all this (which records reach the log and
+ * with which keys and values, which messages are read back and how, what
+ * UTMPX_AUTOFILL_MASK fills in, and the answers for bad handles) was
+ * measured on the reference build (~/ref-libinfo, clean-room group
+ * libsystem_info, 11 Dec 2026), from outside: a program's calls to the
+ * asl(3) API, the log's contents (syslog -F raw) and the calls' results.
+ * The measurement is cited where each is done.
  */
 
 #include <sys/types.h>
@@ -30,6 +38,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <stdint.h>
 #include <pthread.h>
 #include <pwd.h>
 #include <stdio.h>
@@ -42,6 +51,9 @@
 
 #define FACILITY_UTMPX	"com.apple.system.utmpx"
 #define FACILITY_LASTLOG	"com.apple.system.lastlog"
+
+/* Measured: the duration every query of the history gives asl_match(). */
+#define ASL_QUERY_TIMEOUT	4000000
 
 const char __utx_magic__[UTMPX_MAGIC] = __UTX_MAGIC__;
 
@@ -70,7 +82,14 @@ _openutx(const char *fname)
 int
 _closeutx(utmpx_t U)
 {
-	TEST_UTMPX_T("_closeutx", U);
+	/*
+	 * Measured: NULL, or memory that is not a handle, gives -1 with errno
+	 * EINVAL (the other calls stop the process, TEST_UTMPX_T).
+	 */
+	if (U == NULL || memcmp(U->magic, __utx_magic__, UTMPX_MAGIC) != 0) {
+		errno = EINVAL;
+		return (-1);
+	}
 	UTMPX_LOCK(U);
 	__endutxent(U);
 	if (!U->utfile_system)
@@ -181,11 +200,26 @@ fill_user(struct utmpx *u)
 	return (0);
 }
 
+/*
+ * What UTMPX_AUTOFILL_MASK fills in, as measured (endutxent(3) and
+ * utmpx.h only say that it fills in what is missing):
+ * - EMPTY: nothing.
+ * - Every other type, known or not: ut_tv, when both its members are 0.
+ * - INIT_PROCESS, LOGIN_PROCESS, USER_PROCESS, DEAD_PROCESS: ut_pid when
+ *   it is 0, with the caller's.
+ * - LOGIN_PROCESS, USER_PROCESS: an empty ut_user, with the name of the
+ *   caller's real user ID (not getlogin()'s).
+ * - USER_PROCESS: an empty ut_line with the terminal's name (ENOTTY when
+ *   there is no terminal, even when ut_id is set), then an empty ut_id
+ *   with the last four characters of ut_line.
+ * - DEAD_PROCESS: only when ut_id is empty, ut_line as for USER_PROCESS
+ *   and then ut_id from it; with ut_id set it needs no line.
+ * - INIT_PROCESS and LOGIN_PROCESS never fill in ut_line or ut_id.
+ */
 const struct utmpx *
 _utmpx_working_copy(const struct utmpx *utx, struct utmpx *temp, int onlyid)
 {
 	short type;
-	int process;
 
 	if (utx == NULL) {
 		errno = EINVAL;
@@ -195,23 +229,18 @@ _utmpx_working_copy(const struct utmpx *utx, struct utmpx *temp, int onlyid)
 	type = utx->ut_type &
 	    ~(UTMPX_AUTOFILL_MASK | UTMPX_DEAD_IF_CORRESPONDING_MASK);
 	temp->ut_type = type;
-	if ((utx->ut_type & UTMPX_AUTOFILL_MASK) == 0)
+	if ((utx->ut_type & UTMPX_AUTOFILL_MASK) == 0 || type == EMPTY)
 		return (temp);
 
-	switch (type) {
-	case INIT_PROCESS:
-	case LOGIN_PROCESS:
-	case USER_PROCESS:
-	case DEAD_PROCESS:
-		process = 1;
-		break;
-	default:
-		process = 0;
-		break;
-	}
-
 	/* ut_id is what getutxid() and pututxline() match records by. */
-	if (process && is_empty(temp->ut_id, sizeof(temp->ut_id))) {
+	if (type == USER_PROCESS) {
+		if (is_empty(temp->ut_line, sizeof(temp->ut_line)) &&
+		    fill_line(temp) != 0)
+			return (NULL);
+		if (is_empty(temp->ut_id, sizeof(temp->ut_id)))
+			fill_id(temp);
+	} else if (type == DEAD_PROCESS &&
+	    is_empty(temp->ut_id, sizeof(temp->ut_id))) {
 		if (is_empty(temp->ut_line, sizeof(temp->ut_line)) &&
 		    fill_line(temp) != 0)
 			return (NULL);
@@ -220,18 +249,20 @@ _utmpx_working_copy(const struct utmpx *utx, struct utmpx *temp, int onlyid)
 	if (onlyid)
 		return (temp);
 
-	if (type == USER_PROCESS &&
-	    is_empty(temp->ut_line, sizeof(temp->ut_line)) &&
-	    fill_line(temp) != 0)
-		return (NULL);
-	if (process && temp->ut_pid == 0)
-		temp->ut_pid = getpid();
+	switch (type) {
+	case INIT_PROCESS:
+	case LOGIN_PROCESS:
+	case USER_PROCESS:
+	case DEAD_PROCESS:
+		if (temp->ut_pid == 0)
+			temp->ut_pid = getpid();
+		break;
+	}
 	if ((type == USER_PROCESS || type == LOGIN_PROCESS) &&
 	    is_empty(temp->ut_user, sizeof(temp->ut_user)) &&
 	    fill_user(temp) != 0)
 		return (NULL);
-	if (type != EMPTY && type != RUN_LVL &&
-	    temp->ut_tv.tv_sec == 0 && temp->ut_tv.tv_usec == 0)
+	if (temp->ut_tv.tv_sec == 0 && temp->ut_tv.tv_usec == 0)
 		(void)gettimeofday(&temp->ut_tv, NULL);
 	return (temp);
 }
@@ -256,121 +287,183 @@ field(char *out, size_t outsize, const char *in, size_t insize)
 	out[n] = '\0';
 }
 
+/*
+ * One message per record, as measured on the reference build:
+ * - a client of its own, asl_open(NULL, NULL, ASL_OPT_NO_REMOTE), opened
+ *   for every record, EMPTY included (ASL_OPT_NO_REMOTE: asl(3), and
+ *   Libraries/Libsystem/libsystem_asl/asl.c, APSL 2.0, which then does
+ *   not register for remote control);
+ * - every type but EMPTY is logged, unknown types too;
+ * - facility com.apple.system.lastlog for USER_PROCESS, and only that;
+ *   com.apple.system.utmpx for every other type;
+ * - the keys in this order: Facility, Level "5" (ASL_LEVEL_NOTICE as a
+ *   number), ut_user (when not empty), ut_id, ut_line (when not empty),
+ *   ut_pid (when above 0: -7 and -1 are left out), ut_type, ut_tv.tv_sec, ut_tv.tv_usec, ut_host
+ *   (when not empty), Message; no Time or TimeNanoSec, so the log stamps
+ *   the message with the time it is sent;
+ * - ut_id as its four characters when all four are printable ASCII, and
+ *   otherwise as "0x%02x 0x%02x 0x%02x 0x%02x" of the signed characters
+ *   (0x80 gives 0xffffff80);
+ * - the Message: see message() below.
+ */
+static int
+id_printable(const char *id)
+{
+	int i;
+
+	for (i = 0; i < _UTX_IDSIZE; i++)
+		if ((unsigned char)id[i] < 0x20 || (unsigned char)id[i] > 0x7e)
+			return (0);
+	return (1);
+}
+
+static void
+message(char *out, size_t size, const struct utmpx *u, const char *line)
+{
+	switch (u->ut_type) {
+	case RUN_LVL:
+	case ACCOUNTING:
+	case SIGNATURE:
+		snprintf(out, size, "%s", type_names[u->ut_type]);
+		break;
+	case BOOT_TIME:
+	case OLD_TIME:
+	case NEW_TIME:
+	case SHUTDOWN_TIME:
+		snprintf(out, size, "%s: %ld %d", type_names[u->ut_type],
+		    (long)u->ut_tv.tv_sec, (int)u->ut_tv.tv_usec);
+		break;
+	case INIT_PROCESS:
+	case LOGIN_PROCESS:
+		snprintf(out, size, "%s: %d", type_names[u->ut_type],
+		    (int)u->ut_pid);
+		break;
+	case USER_PROCESS:
+	case DEAD_PROCESS:
+		snprintf(out, size, "%s: %d %s", type_names[u->ut_type],
+		    (int)u->ut_pid, line);
+		break;
+	default:
+		snprintf(out, size, "ut_type=%d", (int)u->ut_type);
+		break;
+	}
+}
+
 void
 _utmpx_asl(const struct utmpx *u)
 {
 	char user[_UTX_USERSIZE + 1], line[_UTX_LINESIZE + 1];
-	char host[_UTX_HOSTSIZE + 1], msg[_UTX_USERSIZE + _UTX_LINESIZE +
-	    _UTX_HOSTSIZE + 64], buf[64];
-	const unsigned char *id = (const unsigned char *)u->ut_id;
-	asl_object_t m;
+	char host[_UTX_HOSTSIZE + 1], msg[_UTX_LINESIZE + 64], buf[64];
+	const char *id = u->ut_id;
+	asl_object_t client, m;
 
-	/*
-	 * syslogd writes each boot's record itself; nothing else in a
-	 * record without a type belongs in the history.
-	 */
-	if (u->ut_type == BOOT_TIME || u->ut_type == EMPTY ||
-	    u->ut_type == SIGNATURE || u->ut_type < 0 ||
-	    u->ut_type > SHUTDOWN_TIME)
+	client = asl_open(NULL, NULL, ASL_OPT_NO_REMOTE);
+	if (u->ut_type == EMPTY || (m = asl_new(ASL_TYPE_MSG)) == NULL) {
+		if (client != NULL)
+			asl_release(client);
 		return;
-	if ((m = asl_new(ASL_TYPE_MSG)) == NULL)
-		return;
+	}
 
 	field(user, sizeof(user), u->ut_user, sizeof(u->ut_user));
 	field(line, sizeof(line), u->ut_line, sizeof(u->ut_line));
 	field(host, sizeof(host), u->ut_host, sizeof(u->ut_host));
 
-	asl_set(m, ASL_KEY_FACILITY, FACILITY_UTMPX);
-	asl_set(m, ASL_KEY_LEVEL, ASL_STRING_NOTICE);
+	asl_set(m, ASL_KEY_FACILITY, u->ut_type == USER_PROCESS ?
+	    FACILITY_LASTLOG : FACILITY_UTMPX);
+	snprintf(buf, sizeof(buf), "%d", ASL_LEVEL_NOTICE);
+	asl_set(m, ASL_KEY_LEVEL, buf);
+	if (user[0] != '\0')
+		asl_set(m, "ut_user", user);
+	if (id_printable(id)) {
+		memcpy(buf, id, _UTX_IDSIZE);
+		buf[_UTX_IDSIZE] = '\0';
+	} else
+		snprintf(buf, sizeof(buf), "0x%02x 0x%02x 0x%02x 0x%02x",
+		    id[0], id[1], id[2], id[3]);
+	asl_set(m, "ut_id", buf);
+	if (line[0] != '\0')
+		asl_set(m, "ut_line", line);
+	if (u->ut_pid > 0) {
+		snprintf(buf, sizeof(buf), "%d", (int)u->ut_pid);
+		asl_set(m, "ut_pid", buf);
+	}
+	snprintf(buf, sizeof(buf), "%d", (int)u->ut_type);
+	asl_set(m, "ut_type", buf);
 	snprintf(buf, sizeof(buf), "%ld", (long)u->ut_tv.tv_sec);
-	asl_set(m, ASL_KEY_TIME, buf);
 	asl_set(m, "ut_tv.tv_sec", buf);
 	snprintf(buf, sizeof(buf), "%d", (int)u->ut_tv.tv_usec);
 	asl_set(m, "ut_tv.tv_usec", buf);
-	snprintf(buf, sizeof(buf), "%u", (unsigned)u->ut_tv.tv_usec * 1000);
-	asl_set(m, ASL_KEY_TIME_NSEC, buf);
-	snprintf(buf, sizeof(buf), "%d", (int)u->ut_type);
-	asl_set(m, "ut_type", buf);
-	snprintf(buf, sizeof(buf), "%d", (int)u->ut_pid);
-	asl_set(m, "ut_pid", buf);
-	snprintf(buf, sizeof(buf), "0x%02x 0x%02x 0x%02x 0x%02x",
-	    id[0], id[1], id[2], id[3]);
-	asl_set(m, "ut_id", buf);
-	if (user[0] != '\0')
-		asl_set(m, "ut_user", user);
-	if (line[0] != '\0')
-		asl_set(m, "ut_line", line);
 	if (host[0] != '\0')
 		asl_set(m, "ut_host", host);
-
-	snprintf(msg, sizeof(msg), "%s:%s%s%s%s%s%s pid %d",
-	    type_names[u->ut_type], user[0] ? " " : "", user,
-	    line[0] ? " " : "", line, host[0] ? " from " : "", host,
-	    (int)u->ut_pid);
+	message(msg, sizeof(msg), u, line);
 	asl_set(m, ASL_KEY_MSG, msg);
 
-	asl_send(NULL, m);
-	/* A login is also the user's last login. */
-	if (u->ut_type == USER_PROCESS) {
-		asl_set(m, ASL_KEY_FACILITY, FACILITY_LASTLOG);
-		asl_send(NULL, m);
-	}
+	asl_send(client, m);
 	asl_release(m);
+	if (client != NULL)
+		asl_release(client);
 }
 
-/* A message of the history as a record; -1 when it is not one. */
-static int
+/*
+ * A message of the history as a record, as measured: every message
+ * matched is one (a missing key leaves its field empty or 0), numbers are
+ * read as strtol(3) reads them, and ut_id is the first four characters of
+ * the key's value, copied as they are.
+ */
+static void
 from_message(asl_object_t m, struct utmpx *u)
 {
 	const char *v;
-	char *end;
-	int i;
 
-	if ((v = asl_get(m, "ut_type")) == NULL)
-		return (-1);
 	memset(u, 0, sizeof(*u));
-	u->ut_type = (short)strtol(v, NULL, 10);
+	if ((v = asl_get(m, "ut_type")) != NULL)
+		u->ut_type = (short)strtol(v, NULL, 10);
 	if ((v = asl_get(m, "ut_pid")) != NULL)
 		u->ut_pid = (pid_t)strtol(v, NULL, 10);
 	if ((v = asl_get(m, "ut_tv.tv_sec")) != NULL)
-		u->ut_tv.tv_sec = (time_t)strtoll(v, NULL, 10);
+		u->ut_tv.tv_sec = (time_t)strtol(v, NULL, 10);
 	if ((v = asl_get(m, "ut_tv.tv_usec")) != NULL)
 		u->ut_tv.tv_usec = (suseconds_t)strtol(v, NULL, 10);
 	if ((v = asl_get(m, "ut_id")) != NULL)
-		for (i = 0; i < _UTX_IDSIZE && *v != '\0'; i++, v = end) {
-			u->ut_id[i] = (char)strtoul(v, &end, 16);
-			if (end == v)
-				break;
-		}
+		strncpy(u->ut_id, v, sizeof(u->ut_id));
 	if ((v = asl_get(m, "ut_user")) != NULL)
 		strncpy(u->ut_user, v, sizeof(u->ut_user));
 	if ((v = asl_get(m, "ut_line")) != NULL)
 		strncpy(u->ut_line, v, sizeof(u->ut_line));
 	if ((v = asl_get(m, "ut_host")) != NULL)
 		strncpy(u->ut_host, v, sizeof(u->ut_host));
-	return (0);
 }
 
-/* The messages of a facility, all or those with key == value. */
+/*
+ * The history's messages, as measured: getutxent_wtmp() asks for both
+ * facilities (one query each, in one list), every message, oldest first
+ * (start 0) or newest first (start SIZE_MAX); getlastlogxbyname() asks
+ * for the newest lastlog message whose ut_user is the name (count 1).
+ */
 static asl_object_t
-history(const char *facility, const char *key, const char *value)
+history(const char *const *facilities, const char *user, int forward,
+    size_t count)
 {
 	asl_object_t q, list, res;
 	size_t last = 0;
 
-	if ((q = asl_new(ASL_TYPE_QUERY)) == NULL)
+	if ((list = asl_new(ASL_TYPE_LIST)) == NULL)
 		return (NULL);
-	asl_set_query(q, ASL_KEY_FACILITY, facility, ASL_QUERY_OP_EQUAL);
-	if (key != NULL)
-		asl_set_query(q, key, value, ASL_QUERY_OP_EQUAL);
-	if ((list = asl_new(ASL_TYPE_LIST)) == NULL) {
+	for (; *facilities != NULL; facilities++) {
+		if ((q = asl_new(ASL_TYPE_QUERY)) == NULL) {
+			asl_release(list);
+			return (NULL);
+		}
+		asl_set_query(q, ASL_KEY_FACILITY, *facilities,
+		    ASL_QUERY_OP_EQUAL);
+		if (user != NULL)
+			asl_set_query(q, "ut_user", user, ASL_QUERY_OP_EQUAL);
+		asl_append(list, q);
 		asl_release(q);
-		return (NULL);
 	}
-	asl_append(list, q);
-	asl_release(q);
-	res = asl_match(NULL, list, &last, 0, 0, 0,
-	    ASL_MATCH_DIRECTION_FORWARD);
+	res = asl_match(NULL, list, &last, forward ? 0 : SIZE_MAX, count,
+	    ASL_QUERY_TIMEOUT, forward ? ASL_MATCH_DIRECTION_FORWARD :
+	    ASL_MATCH_DIRECTION_REVERSE);
 	asl_release(list);
 	return (res);
 }
@@ -419,18 +512,24 @@ wtmp_add(const struct utmpx *u, size_t *cap)
 	return (0);
 }
 
+/* The log's records, already in the order they are handed out. */
 static void
 wtmp_load_log(void)
 {
+	static const char *const facilities[] = {
+		FACILITY_UTMPX, FACILITY_LASTLOG, NULL
+	};
 	asl_object_t res, m;
 	struct utmpx u;
 	size_t cap = 0;
 
-	if ((res = history(FACILITY_UTMPX, NULL, NULL)) == NULL)
+	if ((res = history(facilities, NULL, wtmp.forward, 0)) == NULL)
 		return;
-	while ((m = asl_next(res)) != NULL)
-		if (from_message(m, &u) == 0 && wtmp_add(&u, &cap) != 0)
+	while ((m = asl_next(res)) != NULL) {
+		from_message(m, &u);
+		if (wtmp_add(&u, &cap) != 0)
 			break;
+	}
 	asl_release(res);
 }
 
@@ -439,7 +538,7 @@ wtmp_load_file(const char *path)
 {
 	struct utmpx32 u32;
 	struct utmpx u;
-	size_t cap = 0;
+	size_t cap = 0, i;
 	FILE *fp;
 
 	if ((fp = fopen(path, "r")) == NULL)
@@ -452,6 +551,12 @@ wtmp_load_file(const char *path)
 			break;
 	}
 	fclose(fp);
+	/* Oldest first in the file; newest first when asked. */
+	for (i = 0; !wtmp.forward && i < wtmp.count / 2; i++) {
+		u = wtmp.recs[i];
+		wtmp.recs[i] = wtmp.recs[wtmp.count - 1 - i];
+		wtmp.recs[wtmp.count - 1 - i] = u;
+	}
 }
 
 void
@@ -468,7 +573,6 @@ struct utmpx *
 getutxent_wtmp(void)
 {
 	struct utmpx *u = NULL;
-	size_t i;
 
 	pthread_mutex_lock(&wtmp.lock);
 	if (wtmp.open && !wtmp.loaded) {
@@ -480,9 +584,7 @@ getutxent_wtmp(void)
 		wtmp.next = 0;
 	}
 	if (wtmp.next < wtmp.count) {
-		i = wtmp.forward ? wtmp.next : wtmp.count - 1 - wtmp.next;
-		wtmp.next++;
-		wtmp.ut = wtmp.recs[i];
+		wtmp.ut = wtmp.recs[wtmp.next++];
 		u = &wtmp.ut;
 	}
 	pthread_mutex_unlock(&wtmp.lock);
@@ -521,34 +623,35 @@ wtmpxname(const char *fname)
 	return (1);
 }
 
-/* The last login: the user's newest lastlog record. */
-
+/*
+ * The last login, as measured: the newest com.apple.system.lastlog
+ * message whose ut_user is the name, whatever its ut_type.
+ */
 struct lastlogx *
 getlastlogxbyname(const char *name, struct lastlogx *ll)
 {
+	static const char *const facilities[] = { FACILITY_LASTLOG, NULL };
 	asl_object_t res, m;
-	struct utmpx u, found;
+	struct utmpx u;
 	int have = 0;
 
 	if (name == NULL || *name == '\0')
 		return (NULL);
-	if ((res = history(FACILITY_LASTLOG, "ut_user", name)) == NULL)
+	if ((res = history(facilities, name, 0, 1)) == NULL)
 		return (NULL);
-	while ((m = asl_next(res)) != NULL)
-		if (from_message(m, &u) == 0 && u.ut_type == USER_PROCESS &&
-		    strncmp(u.ut_user, name, sizeof(u.ut_user)) == 0) {
-			found = u;
-			have = 1;
-		}
+	if ((m = asl_next(res)) != NULL) {
+		from_message(m, &u);
+		have = 1;
+	}
 	asl_release(res);
 	if (!have)
 		return (NULL);
 	if (ll == NULL && (ll = malloc(sizeof(*ll))) == NULL)
 		return (NULL);
 	memset(ll, 0, sizeof(*ll));
-	ll->ll_tv = found.ut_tv;
-	memcpy(ll->ll_line, found.ut_line, sizeof(ll->ll_line));
-	memcpy(ll->ll_host, found.ut_host, sizeof(ll->ll_host));
+	ll->ll_tv = u.ut_tv;
+	memcpy(ll->ll_line, u.ut_line, sizeof(ll->ll_line));
+	memcpy(ll->ll_host, u.ut_host, sizeof(ll->ll_host));
 	return (ll);
 }
 
