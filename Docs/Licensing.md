@@ -191,6 +191,16 @@ nothing that is not listed here.
 | `code_signing_internal.h` | The arguments and results of the code-signing functions exported to kexts that nothing in the tree calls | Noisy stubs that read no argument |
 | `code_signing.h` | The bits of `CS_CONFIG_INTEGRITY_SKIP`, `CS_CONFIG_GET_OUT_OF_MY_WAY` and `CS_CONFIG_CSM_ENABLED` | 0, inside the kernel only (decided 10 Dec 2026) |
 | `kern_codesigning.c` | Which flag each bit of the value `security.codesigning.config` reports is | The measured value, `0x7C000000`, kept whole as `CS_CONFIG_REPORTED` (decided 10 Dec 2026) |
+| `stackshot.c` | The errno for `KERN_OPERATION_TIMED_OUT`, `KERN_INSUFFICIENT_BUFFER_SIZE`, `KERN_MEMORY_PRESENT`, `KERN_FAILURE` and every other `kern_return_t` not listed | `mach_to_bsd_errno()` |
+| `stackshot.c` | The result and `sc_flags` of `kern_stack_snapshot_with_reason` | Its callers (IOHIDFamily's key chords) ignore the result |
+| `stackshot.c` | The flags of `kern.stackshot_single_thread` on a DEVELOPMENT or DEBUG kernel | Writeable there; the RELEASE flags are measured |
+| `sys_record_event.c` | The result for a type or subsystem out of range, a string that is too long, and one that cannot be read | `EINVAL`, or the error of reading the string; callers without the entitlement get `EPERM` first |
+| `err_iokit.sub` | A text for the USB codes 4, 5, 8, 9, 82–85 and 88–92 | None: `mach_error_string` gives "unknown error code", as the reference build does |
+| `err_libkern.sub` | A text for the kext-collection codes 0x1c–0x1f | None: "unknown error code" |
+| `architecture/byte_order.h` (xnu and the SDK) | The types of `NXSwappedFloat`, `NXSwappedDouble` and of the functions that use them; the argument and result type of the `NXSwap*Long*` functions | `unsigned long`; the little-endian Long conversions keep 4 bytes, from `<mach-o/fat.h>` (APSL 2.0; accepted as the source on 10 Dec 2026) |
+| `SETUP/config/mkmakefile.c` | The contents of `CONFIG_DEFINES` (which options, their order and spelling) | What the tree's makefiles need (decided 10 Dec 2026) |
+| `darwin.d` | `UT_VFORK`'s value; what `cwd` and `root` give; the order and types of `psinfo_t`'s members and the members of `lwpsinfo_t`; the binding version of `THREAD_TAG_*` (decided 10 Dec 2026) | The values written there; the library does not load on the reference build, so nothing in it can be measured |
+| `io.d` | The order of `bufinfo_t`'s members; what `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of the `O_*`, `DTYPE_*` and `fds` identifiers | The values written there, for the same reason |
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
