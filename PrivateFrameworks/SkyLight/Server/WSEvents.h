@@ -54,8 +54,12 @@ void WSRouteEventAt(SLSEvent *event, uint32_t location);
 BOOL WSTapsFilter(SLSEvent *event, uint32_t location);
 @class WSConnection;
 void WSTapsConnectionDied(WSConnection *connection);
-/* A client went away: if it was the front app, the one before it is. */
-void WSEventsConnectionDied(WSConnection *connection);
+/* A client went away: if it was the front app, the one before it is;
+ * also when its menu bar was on the screen (menuBar) and the front app
+ * shows no window (an agent's). */
+void WSEventsConnectionDied(WSConnection *connection, BOOL menuBar);
+/* The connection's menu bar is on the screen. */
+BOOL WSEventsShowsMenuBar(WSConnection *connection);
 /* The front app's connection, or nil. */
 WSConnection *WSFrontConnection(void);
 /* How long the connection has left its events unread, in seconds. */

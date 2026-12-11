@@ -289,7 +289,8 @@ nextFrontAfter(WSConnection *gone)
 	NSArray<WSWindow *> *windows = WSWindowStack();
 
 	for (WSWindow *w in windows)
-		if (w.owner != nil && w.owner != gone && w.level >= 0 && w.level < kSLSDockWindowLevel)
+		if (w.owner != nil && w.owner != gone && w.level >= 0 && w.level < kSLSDockWindowLevel &&
+		    w.frame.width > 0 && w.frame.height > 0)
 			return w.owner;
 	for (WSWindow *w in windows)
 		if (w.owner != nil && w.owner != gone && w.level == kSLSDesktopIconWindowLevel)
@@ -297,11 +298,37 @@ nextFrontAfter(WSConnection *gone)
 	return activationOrder.firstObject;
 }
 
+BOOL
+WSEventsShowsMenuBar(WSConnection *c)
+{
+	for (WSWindow *w in WSWindowStack())
+		if (w.owner == c && w.level == kSLSMainMenuWindowLevel)
+			return YES;
+	return NO;
+}
+
+/* A window of the connection on the screen that shows something (an
+ * empty frame shows nothing). */
+static BOOL
+showsWindow(WSConnection *c)
+{
+	for (WSWindow *w in WSWindowStack())
+		if (w.owner == c && w.frame.width > 0 && w.frame.height > 0)
+			return YES;
+	return NO;
+}
+
 void
-WSEventsConnectionDied(WSConnection *c)
+WSEventsConnectionDied(WSConnection *c, BOOL menuBar)
 {
 	[activationOrder removeObject:c];
-	if (c != frontConnection)
+	/* Not the front app: still as if it were when its menu bar was the
+	 * one on the screen and the front app shows nothing (an agent with
+	 * no window, Firefox's crash reporter before its window came): else
+	 * the menu bar stays with the system menu only. An agent with a
+	 * window on the screen keeps the front. */
+	if (c != frontConnection && !(menuBar && (frontConnection == nil ||
+	    !showsWindow(frontConnection))))
 		return;
 	WSConnection *next = nextFrontAfter(c);
 	makeFront(next);
