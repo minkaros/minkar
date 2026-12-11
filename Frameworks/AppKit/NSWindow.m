@@ -579,6 +579,11 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
     /* A window kept when closed still has its server window. */
     [self _releaseServerWindow];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
+    /* What setDelegate: registered for the delegate ends with the window:
+       a later window at the same address would reach a delegate that may
+       be gone (Files' window controller, after Close Window). */
+    if(_delegate!=nil)
+     [[NSNotificationCenter defaultCenter] removeObserver:_delegate name:nil object:self];
     [_contentViewController removeObserver:self forKeyPath:@"title" context:&contentTitleContext];
     [_contentViewController release];
     if(_context)
