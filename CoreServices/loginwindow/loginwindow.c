@@ -384,13 +384,13 @@ static char selfPath[PATH_MAX];
  * user's program goes through a fresh copy of this one (-exec), which
  * takes the user's launchd as its bootstrap, then the user's IDs. */
 static pid_t
-spawnAsUser(const char *exe, char *const argv[])
+spawnAsUserWith(const char *exe, char *const argv[], char *const envp[])
 {
 	pid_t pid;
 	int err;
 
 	if (sessionUser.uid == 0) {
-		err = posix_spawn(&pid, exe, NULL, NULL, argv, environ);
+		err = posix_spawn(&pid, exe, NULL, NULL, argv, envp);
 	} else {
 		char *args[64];
 		int n = 0;
@@ -401,13 +401,19 @@ spawnAsUser(const char *exe, char *const argv[])
 		for (int i = 1; argv[i] != NULL && n < 63; i++)
 			args[n++] = argv[i];
 		args[n] = NULL;
-		err = posix_spawn(&pid, selfPath, NULL, NULL, args, environ);
+		err = posix_spawn(&pid, selfPath, NULL, NULL, args, envp);
 	}
 	if (err != 0) {
 		errno = err;
 		return -1;
 	}
 	return pid;
+}
+
+static pid_t
+spawnAsUser(const char *exe, char *const argv[])
+{
+	return spawnAsUserWith(exe, argv, environ);
 }
 
 /* -exec EXE ARGS...: as root, in the environment of the session (USER,
@@ -702,7 +708,21 @@ static void
 startApp(int i)
 {
 	char *argv[] = { sessionApps[i].exe, NULL };
-	pid_t pid = spawnAsUser(sessionApps[i].exe, argv);
+	/* SLS_SESSION_APP: with no window server after its wait, the app
+	 * ends (SkyLight) and is started again here, rather than running on
+	 * without one when the server comes back. */
+	size_t n = 0;
+	while (environ[n] != NULL)
+		n++;
+	char **envp = calloc(n + 2, sizeof(char *));
+	pid_t pid = -1;
+	if (envp != NULL) {
+		memcpy(envp, environ, n * sizeof(char *));
+		envp[n] = "SLS_SESSION_APP=1";
+		pid = spawnAsUserWith(sessionApps[i].exe, argv, envp);
+		free(envp);
+	} else
+		errno = ENOMEM;
 	int err = pid > 0 ? 0 : errno;
 
 	sessionApps[i].pid = err == 0 ? pid : 0;
