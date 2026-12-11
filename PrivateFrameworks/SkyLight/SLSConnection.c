@@ -27,6 +27,7 @@
  */
 
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
@@ -70,6 +71,10 @@ openMainConnection(void)
 	opened = 1;
 	int refuse = denied;
 	pthread_mutex_unlock(&stateLock);
+	/* A session application (loginwindow keeps it running and says so in
+	 * SLS_SESSION_APP); not passed on to the programs it starts. */
+	int sessionApp = getenv("SLS_SESSION_APP") != NULL;
+	unsetenv("SLS_SESSION_APP");
 	if (refuse)
 		return;
 
@@ -83,12 +88,24 @@ openMainConnection(void)
 		if (kr == KERN_SUCCESS)
 			break;
 		serverPort = MACH_PORT_NULL;
-		if (kr != BOOTSTRAP_UNKNOWN_SERVICE || tries >= 40 || getenv("SLS_NO_WAIT") != NULL)
+		if (kr != BOOTSTRAP_UNKNOWN_SERVICE || getenv("SLS_NO_WAIT") != NULL)
 			return;
 		if (textOnly < 0)
 			textOnly = textConsole();
 		if (textOnly)
 			return;
+		if (tries >= 40) {
+			/* A session application without a server would run on
+			 * without one when it comes back (never drawn, never in
+			 * front): it ends instead, and loginwindow starts it
+			 * again, until the server is there. */
+			if (sessionApp) {
+				fprintf(stderr, "%s: no window server; exiting to be started again\n",
+				    getprogname());
+				_exit(75);
+			}
+			return;
+		}
 		usleep(250000);
 	}
 	if (mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &clientPort) !=

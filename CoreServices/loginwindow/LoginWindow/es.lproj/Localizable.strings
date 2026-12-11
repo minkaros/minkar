@@ -4,7 +4,11 @@
 
 "Name" = "Nombre";
 "Password" = "Contraseña";
-"Enter Password" = "Introduce la contraseña";
+"Enter your password." = "Introduce tu contraseña.";
+"Enter your name and password." = "Introduce tu nombre y tu contraseña.";
+"Incorrect password. Try again." = "Contraseña incorrecta. Inténtalo de nuevo.";
+"Incorrect name or password." = "Nombre o contraseña incorrectos.";
+"EEEE, MMMM d" = "EEEE, d 'de' MMMM";
 "Other…" = "Otro…";
 "Back" = "Atrás";
 "Sleep" = "Reposo";
