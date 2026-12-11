@@ -158,7 +158,12 @@ main 812dcfae7c77), Copyright (c) 1983, 1993, 1994 The Regents of the
 University of California - BSD-3-Clause. dns.subproj/res_query.c,
 membership.subproj (membership.c, membership.h, membershipPriv.h,
 ntsid.h) and lookup.subproj's kvbuf.h and printerdb.h are Minkar's own
-(BSD-2-Clause), written in a clean room.
+(BSD-2-Clause), written in a clean room. The interface values of
+membership.h and of libsystem_c's sys/acl.h cite as their sources Factor's
+extra/io/files/acls/macos/ffi/ffi.factor at b06f8940900a (Copyright (C)
+2010 Doug Coleman - BSD-2-Clause) and posixutils-rs's
+plib/src/acl/darwin.rs at ed241d2f4e63 (Copyright (c) 2026 Jeff Garzik -
+MIT); no code of either is used.
 
 FreeBSD and BSD components - BSD-2-Clause and BSD-3-Clause, per file
 headers
