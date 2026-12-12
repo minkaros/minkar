@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+ SPDX-License-Identifier: BSD-2-Clause
+ Copyright (c) 2026 The Minkar contributors
+ Part of Minkar.
+
+ The hfs.fs bundle, installed in /System/Library/Filesystems by
+ BSD/sbin/hfs_util, which fills in the version. Its name, "hfs", is the
+ file system kind diskarbitrationd reports.
+
+ diskarbitrationd (DAProbe.c, DAFileSystem.c) reads:
+ - FSMediaTypes: which media it probes with hfs.util -p, matched against
+   their IOMedia properties. The partition contents of HFS Plus volumes
+   (GPT HFS Plus and boot partitions; APM Apple_HFS, Apple_HFSX and
+   Apple_Boot, which IOStorageFamily also gives MBR types 0xAF and 0xAB)
+   come first, then a whole disk with no partitions, which only goes
+   after the typed contents and before those of msdos.fs and exfat.fs
+   (4000 and 4500).
+ - FSPersonalities: the program that repairs a volume. The names are
+   diskutil's; the names users see come from FSPrivate.c.
+ fsck(8) and mount(8) find fsck_hfs and mount_hfs in Resources by name.
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>English</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.apple.filesystems.hfs</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>hfs</string>
+	<key>CFBundlePackageType</key>
+	<string>fs  </string>
+	<key>CFBundleShortVersionString</key>
+	<string>$HFS_VERSION</string>
+	<key>CFBundleVersion</key>
+	<string>$HFS_VERSION</string>
+	<key>FSMediaTypes</key>
+	<dict>
+		<key>48465300-0000-11AA-AA11-00306543ECAC</key>
+		<dict>
+			<key>FSMediaProperties</key>
+			<dict>
+				<key>Content Hint</key>
+				<string>48465300-0000-11AA-AA11-00306543ECAC</string>
+				<key>Leaf</key>
+				<true/>
+			</dict>
+			<key>FSProbeArguments</key>
+			<string>-p</string>
+			<key>FSProbeExecutable</key>
+			<string>hfs.util</string>
+			<key>FSProbeOrder</key>
+			<integer>1000</integer>
+		</dict>
+		<key>426F6F74-0000-11AA-AA11-00306543ECAC</key>
+		<dict>
+			<key>FSMediaProperties</key>
+			<dict>
+				<key>Content Hint</key>
+				<string>426F6F74-0000-11AA-AA11-00306543ECAC</string>
+				<key>Leaf</key>
+				<true/>
+			</dict>
+			<key>FSProbeArguments</key>
+			<string>-p</string>
+			<key>FSProbeExecutable</key>
+			<string>hfs.util</string>
+			<key>FSProbeOrder</key>
+			<integer>1000</integer>
+		</dict>
+		<key>Apple_HFS</key>
+		<dict>
+			<key>FSMediaProperties</key>
+			<dict>
+				<key>Content Hint</key>
+				<string>Apple_HFS</string>
+				<key>Leaf</key>
+				<true/>
+			</dict>
+			<key>FSProbeArguments</key>
+			<string>-p</string>
+			<key>FSProbeExecutable</key>
+			<string>hfs.util</string>
+			<key>FSProbeOrder</key>
+			<integer>1000</integer>
+		</dict>
+		<key>Apple_HFSX</key>
+		<dict>
+			<key>FSMediaProperties</key>
+			<dict>
+				<key>Content Hint</key>
+				<string>Apple_HFSX</string>
+				<key>Leaf</key>
+				<true/>
+			</dict>
+			<key>FSProbeArguments</key>
+			<string>-p</string>
+			<key>FSProbeExecutable</key>
+			<string>hfs.util</string>
+			<key>FSProbeOrder</key>
+			<integer>1000</integer>
+		</dict>
+		<key>Apple_Boot</key>
+		<dict>
+			<key>FSMediaProperties</key>
+			<dict>
+				<key>Content Hint</key>
+				<string>Apple_Boot</string>
+				<key>Leaf</key>
+				<true/>
+			</dict>
+			<key>FSProbeArguments</key>
+			<string>-p</string>
+			<key>FSProbeExecutable</key>
+			<string>hfs.util</string>
+			<key>FSProbeOrder</key>
+			<integer>1000</integer>
+		</dict>
+		<key>Partitionless</key>
+		<dict>
+			<key>FSMediaProperties</key>
+			<dict>
+				<key>Leaf</key>
+				<true/>
+				<key>Whole</key>
+				<true/>
+			</dict>
+			<key>FSProbeArguments</key>
+			<string>-p</string>
+			<key>FSProbeExecutable</key>
+			<string>hfs.util</string>
+			<key>FSProbeOrder</key>
+			<integer>3000</integer>
+		</dict>
+	</dict>
+	<key>FSPersonalities</key>
+	<dict>
+		<key>HFS+</key>
+		<dict>
+			<key>FSRepairExecutable</key>
+			<string>fsck_hfs</string>
+		</dict>
+		<key>Journaled HFS+</key>
+		<dict>
+			<key>FSRepairExecutable</key>
+			<string>fsck_hfs</string>
+		</dict>
+		<key>Case-sensitive HFS+</key>
+		<dict>
+			<key>FSRepairExecutable</key>
+			<string>fsck_hfs</string>
+		</dict>
+		<key>Case-sensitive Journaled HFS+</key>
+		<dict>
+			<key>FSRepairExecutable</key>
+			<string>fsck_hfs</string>
+		</dict>
+	</dict>
+</dict>
+</plist>
