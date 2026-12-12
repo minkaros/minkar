@@ -10,7 +10,9 @@
  version it stays compatible with. The makefile fills in the bundle
  identifier and version (minkar.kext.mk). Its personality starts
  com_apple_filesystems_hfs_encodings (hfs_encodings_kext.cpp) once BSD
- is up, as hfs.kext's does.
+ is up, as hfs.kext's does. The KPI versions are those the reference
+ system's kernel, built from the same xnu, reports for its KPIs
+ (kextstat).
 -->
 <plist version="1.0">
 <dict>
@@ -51,17 +53,17 @@
 	<key>OSBundleLibraries</key>
 	<dict>
 		<key>com.apple.kpi.bsd</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.iokit</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.libkern</key>
-		<string>9.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.mach</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.private</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.unsupported</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 	</dict>
 	<key>OSBundleRequired</key>
 	<string>Root</string>
