@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+ SPDX-License-Identifier: BSD-2-Clause
+ Copyright (c) 2026 The Minkar contributors
+ Part of Minkar.
+
+ notifyd, the notify(3) server (BSD/usr.sbin/notifyd). It checks in the
+ Mach service libsystem_notify looks up (NOTIFY_SERVICE_NAME) and reads
+ /etc/notify.conf at startup. It runs from boot as root and launchd
+ restarts it if it exits: every process that posts or observes a
+ notify(3) name depends on it.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.apple.notifyd</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/sbin/notifyd</string>
+	</array>
+	<key>MachServices</key>
+	<dict>
+		<key>com.apple.system.notification_center</key>
+		<true/>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+</dict>
+</plist>
