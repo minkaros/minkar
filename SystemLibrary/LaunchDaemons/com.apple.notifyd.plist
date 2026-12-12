@@ -10,6 +10,12 @@
  /etc/notify.conf at startup. Kept alive, it runs from boot as root and
  launchd restarts it if it exits: every process that posts or observes
  a notify(3) name depends on it.
+
+ Its environment, besides what launchd gives every job, is ASL_DISABLE=1
+ (measured: launchd starts the reference build's notifyd with it, and
+ configd without it), as for syslogd: libsystem_asl (asl.c) then does
+ not look up syslogd's service, which notifyd, started early and needed
+ by everything, does not wait for.
 -->
 <plist version="1.0">
 <dict>
@@ -19,6 +25,11 @@
 	<array>
 		<string>/usr/sbin/notifyd</string>
 	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>ASL_DISABLE</key>
+		<string>1</string>
+	</dict>
 	<key>MachServices</key>
 	<dict>
 		<key>com.apple.system.notification_center</key>
