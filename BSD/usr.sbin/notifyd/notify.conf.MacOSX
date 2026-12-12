@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Minkar contributors
+# Part of Minkar.
+#
+# notifyd(8) configuration, installed as /etc/notify.conf and read once
+# at startup (init_config in notifyd.c). notifyd ignores the file unless
+# root owns it and it is not world-writable. Fields are separated by tabs
+# or spaces; every line, the last one too, must end with a newline.
+#
+#   reserve name [uid [gid [access]]]
+#       Owner and access of a name, or of every name under a prefix that
+#       ends in ".". access is six characters, rw for the user, the
+#       group and others, "-" for a right not given.
+#   monitor name path
+#       Post name whenever path changes.
+#   set name [value]
+#       Create name, with value as its state.
+#
+# Only root may post names under com.apple.system.; the clock_set name
+# may also be posted by group 266.
+reserve	com.apple.system.	0	0	rwr-r-
+reserve	com.apple.system.clock_set	0	266	rwrwr-
+#
+# The time zone (libsystem_c localtime.c observes it for /etc/localtime)
+# and the files libsystem_info reads with notify validation
+# (file_module.c: hosts, services, protocols).
+monitor	com.apple.system.timezone	/etc/localtime
+monitor	com.apple.system.info:/etc/hosts	/etc/hosts
+monitor	com.apple.system.info:/etc/services	/etc/services
+monitor	com.apple.system.info:/etc/protocols	/etc/protocols
