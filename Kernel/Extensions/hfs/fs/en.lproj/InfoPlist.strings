@@ -1,0 +1,10 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
+ *
+ * English strings of the hfs.fs bundle (Info.plist). The names users see
+ * for HFS Plus volumes come from DiskArbitration's FSPrivate.c.
+ */
+
+CFBundleName = "hfs";
