@@ -24,15 +24,11 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>English</string>
-	<key>CFBundleIdentifier</key>
-	<string>com.apple.filesystems.hfs</string>
+	<string>en</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
 	<string>hfs</string>
-	<key>CFBundlePackageType</key>
-	<string>fs  </string>
 	<key>CFBundleShortVersionString</key>
 	<string>$HFS_VERSION</string>
 	<key>CFBundleVersion</key>

@@ -7,9 +7,9 @@
 
  notifyd, the notify(3) server (BSD/usr.sbin/notifyd). It checks in the
  Mach service libsystem_notify looks up (NOTIFY_SERVICE_NAME) and reads
- /etc/notify.conf at startup. It runs from boot as root and launchd
- restarts it if it exits: every process that posts or observes a
- notify(3) name depends on it.
+ /etc/notify.conf at startup. Kept alive, it runs from boot as root and
+ launchd restarts it if it exits: every process that posts or observes
+ a notify(3) name depends on it.
 -->
 <plist version="1.0">
 <dict>
@@ -24,8 +24,6 @@
 		<key>com.apple.system.notification_center</key>
 		<true/>
 	</dict>
-	<key>RunAtLoad</key>
-	<true/>
 	<key>KeepAlive</key>
 	<true/>
 </dict>
