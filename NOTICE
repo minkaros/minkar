@@ -100,10 +100,11 @@ an APSL 1.x text. By component:
   Minkar's own (BSD-2-Clause), written in a clean room. hfs.util
   is Minkar's own (BSD-2-Clause) and fstyp_hfs is gone. hfs's
   APPLE_LICENSE is the text of the APSL 1.2, as hfs was published, and
-  covers hfs's files with no license notice of their own: its tests, the
-  livefiles plug-ins, CopyHFSMeta, hfs-alloc-trace, the Xcode project,
-  the kexts' Info.plist files, and some of fsck_hfs, mount_hfs and
-  newfs_hfs (BSD/sbin), which come from the same repository
+  covers hfs's files with no license notice of their own that are still
+  in the tree: the Info.plist files of the hfs and HFSEncodings kexts and
+  of the hfs.fs bundle with its strings, and fsck_hfs's decomposition
+  tables and uuid.c (BSD/sbin/fsck_hfs, from the same repository); the
+  rest of them, which nothing used, were removed on 12 Dec 2026
 - Kernel/IOKitUser: none. IOCFUnserialize.yacc (and the
   IOCFUnserialize.tab.c made from it) is now libkern's
   OSUnserializeXML.y, under the APSL 2.0, made to build CF objects
