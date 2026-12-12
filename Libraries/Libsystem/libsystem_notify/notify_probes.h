@@ -27,9 +27,9 @@
  */
 
 /*
- * The DTrace probes of notify_probes.d, as "dtrace -h" would declare them
- * with no provider: they do nothing and are never enabled. (Minkar has no
- * dtrace to generate the real header yet.)
+ * The DTrace probes libnotify's sources call, as no-ops that are never
+ * enabled. Minkar has no dtrace, so there is no provider definition to
+ * generate a header from; one goes here with dtrace, if it comes.
  */
 
 #ifndef _NOTIFY_PROBES_H_

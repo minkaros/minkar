@@ -7,8 +7,8 @@ SRCS = libnotify.c notify_client.c table.c
 SRCS += notify_ipcUser.c notify_old_ipcUser.c
 SLF = /System/Library/Frameworks
 
-# notify_probes.h stands in for the header dtrace -h would generate from
-# notify_probes.d: the probes are no-ops.
+# notify_probes.h declares the DTrace probes the sources call, as no-ops
+# (Minkar has no dtrace).
 
 CFLAGS = -Os --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-DPRIVATE -D__APPLE__ -fblocks -DDISPATCH_USE_DTRACE=0 \

@@ -108,8 +108,6 @@ SRCS = 	./dns.subproj/herror.c \
 SRCS += notify_ipcUser.c
 SLF = /System/Library/Frameworks
 
-# FIXME: zoe 2/10/26 - Should generate notify_probes.h from .d with dtrace
-
 HDRS = -I${.CURDIR} \
 	-I${.CURDIR}/Libinfo \
 	-I${.CURDIR}/gen.subproj \
