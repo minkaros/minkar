@@ -75,8 +75,14 @@ from them.
   in libsystem_notify, notifyd's in BSD/usr.sbin/notifyd and notifyutil's
   in BSD/usr.bin/notifyutil, unmodified on import (SPDX:APSL-2.0). Its
   APPLE_LICENSE is the APSL 1.1, so its files without a notice of their
-  own are left out (notify_old_ipc.defs, the build scripts, notify.conf
-  and the tests); notifyd's timer.c and timer.h, gone in 348, are removed.
+  own were not imported (notify_old_ipc.defs among them); notifyd's
+  timer.c and timer.h, gone in 348, are removed. Others of that kind had
+  come with the earlier import and inherit the APSL 1.1
+  (tools/check/apsl1x-origins.txt): those nothing built or installed (the
+  tests, the Xcode project and its settings, the build scripts, the
+  entitlements, the sandbox profile and the notify.conf of other
+  platforms) were removed on 12 Dec 2026; notify_probes.d, notify.conf
+  and notifyd's launchd plist are used and wait to be replaced.
 - Libsystem: Libsystem-1281.100.1 (its own 13 files; the directory holds
   the other components too) (SPDX:APSL-2.0). On the darwin25 branch, the
   files of those that Libsystem-1356 (Darwin 25, tag of

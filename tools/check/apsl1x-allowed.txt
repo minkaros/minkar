@@ -13,13 +13,7 @@ BSD/sbin/fsck_hfs/fsck_hfs.osx.entitlements	APSL-1.2	inherited
 BSD/sbin/mount_hfs/mount_hfs.ios.entitlements	APSL-1.2	inherited
 BSD/sbin/mount_hfs/mount_hfs.osx.entitlements	APSL-1.2	inherited
 BSD/sbin/newfs_hfs/newfs_hfs.entitlements	APSL-1.2	inherited
-BSD/usr.bin/notifyutil/notifyutil_entitlements.plist	APSL-1.1	inherited
-BSD/usr.sbin/notifyd/com.apple.notifyd.plist	APSL-1.1	inherited
-BSD/usr.sbin/notifyd/com.apple.notifyd.sb	APSL-1.1	inherited
 BSD/usr.sbin/notifyd/notify.conf.MacOSX	APSL-1.1	inherited
-BSD/usr.sbin/notifyd/notify.conf.iOSSimulator	APSL-1.1	inherited
-BSD/usr.sbin/notifyd/notify.conf.iPhone	APSL-1.1	inherited
-BSD/usr.sbin/notifyd/xcodescripts/mk_notify_conf.sh	APSL-1.1	inherited
 Kernel/Extensions/hfs/APPLE_LICENSE	APSL-1.2
 Kernel/Extensions/hfs/CopyHFSMeta/CopyHFSMeta.entitlements	APSL-1.2	inherited
 Kernel/Extensions/hfs/CopyHFSMeta/Data.h	APSL-1.2	inherited
@@ -236,30 +230,6 @@ Libraries/Libsystem/libsystem_info/nis.subproj/ypprot_err.3	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/rpc.subproj/README	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/xcodescripts/Libinfo.xcconfig	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/xcodescripts/install_files.sh	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/.gitignore	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_notify/APPLE_LICENSE	APSL-1.1
-Libraries/Libsystem/libsystem_notify/Libnotify.xcodeproj/project.pbxproj	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/Libnotify.xcodeproj/xcshareddata/xcschemes/xctests.xcscheme	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_notify/notify_probes.d	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/Makefile	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/dispatch_cancel_in_block.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/notify_benchmark.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/notify_control.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/notify_disable_test.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/notify_many_dups.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/notify_pathwatch.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/notify_qos.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/notify_regenerate.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/notify_register_signal.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/notify_sigusr.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/parallel_register_cancel.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/tests/random_test.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/xcodeconfig/base.xcconfig	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/xcodeconfig/libnotify.xcconfig	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/xcodeconfig/notifyd.xcconfig	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/xcodeconfig/notifyutil.xcconfig	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/xcodescripts/no-sim-man.sh	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/xcodescripts/sim-compat-symlink.sh	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/xctests/Info.plist	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_notify/xctests/RegisterTests.m	APSL-1.1	inherited
 SystemLibrary/LaunchDaemons/com.apple.notifyd.plist	APSL-1.1	inherited

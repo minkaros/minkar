@@ -113,11 +113,10 @@ an APSL 1.x text. By component:
 - Libraries: libsystem_info and libsystem_notify. Their APPLE_LICENSE is
   the text of the APSL 1.1, as Libinfo and Libnotify were published, and
   covers their files with no license notice of their own (among them
-  libsystem_info's si_compare.c and .h, which are built, and
-  libsystem_notify's tests); also notifyd's and notifyutil's
-  (BSD/usr.sbin/notifyd, BSD/usr.bin/notifyutil, among them notify.conf)
-  and notifyd's launchd plist (SystemLibrary/LaunchDaemons), which come
-  from Libnotify. dyld's chroot_util, which nothing installed or used, is
+  libsystem_info's si_compare.c and .h and libsystem_notify's
+  notify_probes.d, which are built); also notifyd's notify.conf
+  (BSD/usr.sbin/notifyd) and its launchd plist (SystemLibrary/LaunchDaemons),
+  which come from Libnotify. dyld's chroot_util, which nothing installed or used, is
   gone
 - Frameworks: none. IOKit's firewire header, which only err_iokit.sub
   included, is gone
