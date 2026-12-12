@@ -62,6 +62,17 @@ LICENSED = re.compile(
     r'|licen[cs]ed? (?:to|under)', re.I)
 TEXTS = ('APPLE_LICENSE',)
 OTHER_TEXTS = ('LICENSE', 'LICENCE', 'COPYING')
+# A license text stops the walk up only if it is the directory's own:
+# LICENSE, LICENCE or COPYING, bare or as a document (.txt, .md, .rst).
+# A text with any other suffix (LICENSE.unicode, LICENSE-docs, COPYING.GPLv2)
+# licenses particular files beside it, so the files without a header of
+# their own still inherit from the nearest root above.
+WHOLE_DIRECTORY = re.compile(r'(LICENSE|LICENCE|COPYING)(\.(txt|md|rst))?$',
+                             re.IGNORECASE)
+
+
+def whole_directory_text(base):
+    return bool(WHOLE_DIRECTORY.match(base))
 
 
 def read_head(path):
@@ -141,7 +152,7 @@ def scan(repo, roots, own):
     for d, (v, release) in roots.items():
         allroots[d] = (v, release)
     others = set(os.path.dirname(rel) for rel in files
-                 if os.path.basename(rel).startswith(OTHER_TEXTS))
+                 if whole_directory_text(os.path.basename(rel)))
 
     def root_of(rel):
         if rel in allroots:  # a single file whose release is elsewhere
