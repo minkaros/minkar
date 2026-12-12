@@ -10,7 +10,9 @@
  com_apple_filesystems_hfs (core/hfs_iokit.cpp) once BSD is up, which
  registers the "hfs" file system: there is no kextd to load the kext on
  a mount, and the root volume is HFS Plus. The text encodings it uses
- come from hfs_encodings.kext, in its PlugIns.
+ come from hfs_encodings.kext, in its PlugIns. The KPI versions are
+ those the reference system's kernel, built from the same xnu, reports
+ for its KPIs (kextstat).
 -->
 <plist version="1.0">
 <dict>
@@ -51,17 +53,17 @@
 		<key>com.apple.filesystems.hfs.encodings.kext</key>
 		<string>1</string>
 		<key>com.apple.kpi.bsd</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.iokit</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.libkern</key>
-		<string>9.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.mach</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.private</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 		<key>com.apple.kpi.unsupported</key>
-		<string>8.0.0</string>
+		<string>25.5.0</string>
 	</dict>
 	<key>OSBundleRequired</key>
 	<string>Root</string>
