@@ -161,6 +161,40 @@ _Static_assert(__alignof__(struct _acl) == __alignof__(struct _acl_entry),
 			return (-1);					\
 		}							\
 	} while (0)
+/*
+ * What an acl_permset_t or acl_flagset_t must be before the word behind
+ * it is read or written. Measured on the clean-room reference build with
+ * every public function that takes one (clean-room group
+ * libsystem_info-5, 11 Dec 2026; the values and results are in its
+ * record): it checks nothing.
+ *
+ * - NULL, _FILESEC_REMOVE_ACL, small positive values (0x2 to 0x1100 one
+ *   by one, then up to 0x100000000) and small negative ones (-0x1 to
+ *   -0x1100, then down to -0x100000000): SIGSEGV.
+ * - A valid permset or flagset (of an entry, or of an ACL) moved by -4 to
+ *   +8 bytes: the word at that address is used and the call succeeds.
+ * - Memory that is not mapped: SIGSEGV (SIGBUS for a PROT_NONE page),
+ *   also 2 bytes before the end of a mapped page followed by an unmapped
+ *   one. Mapped memory of zeros, the last word of a mapped page and the
+ *   permset or flagset of an ACL given back with acl_free(): the call
+ *   succeeds.
+ *
+ * Minkar refuses (EINVAL) the first and the last page of the address
+ * space, the bounds of _ACL_PLAUSIBLE, where the reference build crashes:
+ * that is a deliberate difference. Alignment is not checked: a misaligned
+ * word is used, as on the reference build, so a pointer that runs into an
+ * unmapped page, and any other unmapped memory, still crashes.
+ */
+#define _ACL_VALID_SET(s)						\
+	((uintptr_t)(s) >= _ACL_MIN_ADDRESS &&				\
+	    (uintptr_t)(s) <= _ACL_MAX_ADDRESS)
+#define _ACL_VALIDATE_SET(s)						\
+	do {								\
+		if (!_ACL_VALID_SET(s)) {				\
+			errno = EINVAL;					\
+			return (-1);					\
+		}							\
+	} while (0)
 #define _ACL_VALIDATE_PERM(p)						\
 	do {								\
 		if (((u_int64_t)(p) & ~(u_int64_t)_ACL_PERMS_MASK) != 0) { \
