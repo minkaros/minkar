@@ -93,7 +93,14 @@ OpenDeviceByUUID(void *uuidp, char **nameptr)
 	if (debug)
 		plog("external journal device name = `%s'\n", name);
 
-	fd = opendev(name, O_RDONLY, OPENDEV_PART, &path);
+	/*
+	 * The partition named, not its whole disk: with OPENDEV_PART,
+	 * opendev(3) opens the raw partition, the one for the entire disk
+	 * (disk5s2 becomes /dev/rdisk5), where the journal's offset, which
+	 * is relative to its own partition, finds no journal. Without it,
+	 * opendev opens /dev/r<name>.
+	 */
+	fd = opendev(name, O_RDONLY, 0, &path);
 	if (fd == -1)
 		return -1;
 
