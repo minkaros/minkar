@@ -32,7 +32,20 @@ are files with no license notice of their own, which take, to be distributed, th
 the repository they come from (decided on 2026-12-03), and those repositories were published
 with these texts. Changing the text next to a file does not change its license. On
 12 Dec 2026 the three texts were put back as published, with NOTICE's section for the
-APSL 1.x, and the files that inherit them are being counted.
+APSL 1.x.
+
+`apsl1x.py` counts those files too. A file with no license statement of its own is under
+the license that the nearest `APPLE_LICENSE` above it was published with;
+[tools/check/apsl1x-origins.txt](../tools/check/apsl1x-origins.txt) pins each published
+version, names the places whose release's text is elsewhere (notifyd and notifyutil come from
+Libnotify, fsck_hfs, mount_hfs and newfs_hfs from hfs) and the files there that did not come
+from the release (ravynOS's makefiles). The check fails while a text under the APSL 1.x is
+replaced and files still inherit it. On 12 Dec 2026 the list has 261 entries: the three texts
+and 258 files that inherit them: 204 of hfs (193 in its directory, 11 in fsck_hfs, mount_hfs
+and newfs_hfs), 21 of libsystem_info, 25 of libsystem_notify, and 8 of notifyd, notifyutil and
+notifyd's launchd plist. Most are unused (tests, the livefiles plug-ins, CopyHFSMeta, Xcode projects); the
+kexts' Info.plist files, notify.conf, notifyd's plist, libsystem_info's `si_compare.c` and
+fsck_hfs's decomposition data are built or installed.
 
 ## How a file goes
 
@@ -136,7 +149,7 @@ carried different versions of xnu's files, so work on them was not shared:
 | L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), once, on `darwin25` after its gate M2 | The small files and kdebug done on `darwin25` (4–9 Dec 2026); code signing in the clean room |
 | L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | AppleAPIC and ApplePS2Controller Minkar's own (their interface values are taken again in a later group), IOATAFamily and AppleIntelPIIXATA removed (1 Dec 2026); IOPCIFamily, AppleI386PCI and IOGraphics rewritten on `darwin25` (5–10 Dec 2026) |
 | L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | dyld done on `darwin25` (7 Dec 2026) |
-| L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | Not done: marked done on 11 Dec 2026 and reopened on 12 Dec 2026, because files without a license notice of their own still inherit the APSL 1.x; `darwin19` keeps its files |
+| L6 | No file under the APSL 1.x anywhere, by its header, its text or inheritance: closed by `apsl1x.py`'s output with no file listed, never by an empty list alone; NOTICE has no such section | Not done: marked done on 11 Dec 2026 and reopened on 12 Dec 2026, because files without a license notice of their own still inherit the APSL 1.x; `darwin19` keeps its files |
 
 Already done: dtrace's files under the APSL 1.1 are Minkar's own, and minkar-toolchain's CTF
 tools have none. hfs.util is rewritten in a clean room (BSD-2-Clause), and fstyp_hfs,
