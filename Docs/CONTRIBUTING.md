@@ -1,7 +1,7 @@
 # Contributing to Minkar
 
 How to help Minkar: where to start, the rules for code and documentation, and how work
-reaches `devel`. For anyone about to send a first change. Last reviewed: 2026-11-21.
+reaches `devel`. For anyone about to send a first change. Last reviewed: 2026-12-12.
 Spanish copy: [CONTRIBUTING.es.md](CONTRIBUTING.es.md).
 
 ## Where to start
@@ -52,7 +52,7 @@ Follow the code of conduct.
 
 New code is licensed under the BSD 2-clause license.
 
-No file under versions 1.x of the APSL may enter: Minkar has replaced all of them on `darwin25` ([Licensing.md](Licensing.md)), and the CI checks it.
+No file under versions 1.x of the APSL may enter: Minkar has replaced all of them on `devel` ([Licensing.md](Licensing.md)), and the CI checks it.
 
 If you have _ever_ seen the reference platform's proprietary code (not APSL-licensed or other open-source stuff) then you may *not* contribute code to Minkar. Sorry :( However, you may be able to contribute in other ways!
 
@@ -83,26 +83,16 @@ of `minkaros/minkar-toolchain` named in `tools/toolchain/MANIFEST.bin` and
 has both archives uploaded before the commit that pins it is pushed, so the
 branch builds from a clean clone.
 
-### The new kernel's branch: `darwin25`
+The CI builds `devel` and boots it up to gate M2. Gate BC runs on it once its
+userland has moved to Darwin 25 (stage 3, block 5).
 
-Until the kernel move closes (lane KX, KX3; [ADR 0003](ADR/0003-Kernel-Upgrade.md)),
-two kernels live side by side:
+### Darwin 19's line: `darwin19`
 
-- `devel` stays on Darwin 19.6.0: its `kern.osrelease`, `uname -r`, `DARWIN_VERSION`
-  and `TARGET_TRIPLE` do not change.
-- `darwin25` is where Darwin 25 is brought up. It was made from `devel` after R1
-  ([Structure.md](Structure.md)); the kernel's sources and what moves with it go there
-  only.
-- New framework and desktop code is written on `devel`, and must build on both
-  kernels: it does not depend on an interface only one of them has. Code that does
-  belongs on `darwin25`.
-- `devel` is merged into `darwin25` (`git merge devel` on `darwin25`), at least once a
-  week; the conflicts are resolved on `darwin25`. Never the other way, never a rebase,
-  until `darwin25` replaces Darwin 19 on `devel` (KX3).
-- If something new on `devel` does not build on Darwin 25, it is fixed on `devel` in a
-  way that serves both.
-- The CI builds `darwin25` too and boots it up to gate M2, which passes there since
-  2 Dec 2026 (KX1, ADR 0003). Gate BC runs on it once its userland has moved to Darwin 25.
+There is one working branch, `devel`, on Darwin 25. Darwin 19's line is the branch
+`darwin19`: it is frozen, takes no more changes and is not maintained; the tag
+`v19.6.0` is its published release. Until 12 Dec 2026 `devel` was Darwin 19's line and
+Darwin 25 was brought up on a branch named `darwin25`; texts written before that date
+use those names ([Decisions.md](Decisions.md)).
 
 ## Development shortcuts
 

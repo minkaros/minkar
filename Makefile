@@ -8,7 +8,7 @@
 # with (ProductVersion: what @available, operatingSystemVersion and
 # LSMinimumSystemVersion compare against; API 19 is 10.15). The release
 # follows the kernel's Darwin number: the first two digits are the kernel's
-# (Darwin 25.5.0 on darwin25), the third is Minkar's. "Pre Alpha" says it is
+# (Darwin 25.5.0 on devel), the third is Minkar's. "Pre Alpha" says it is
 # still being made.
 PROD_VERSION = 25.5.0
 PROD_COMPAT_VERSION = 10.15

@@ -1,7 +1,7 @@
 # Hoja de ruta
 
 Qué busca Minkar, cómo se mide, qué está hecho y qué queda abierto. Última revisión:
-10 dic 2026. Es una copia de [ROADMAP.md](ROADMAP.md) y se actualiza en el mismo commit.
+12 dic 2026. Es una copia de [ROADMAP.md](ROADMAP.md) y se actualiza en el mismo commit.
 
 El estado de un vistazo está en [Progress.md](Progress.md), generada desde
 `progress/status.toml`; hasta dónde llega cada app designada, en
@@ -38,17 +38,17 @@ las apps designadas que necesitan uno mayor pasan el gate BC.
 | Minkar | Kernel | Qué la cierra |
 | --- | --- | --- |
 | 19.6.0 | Darwin 19.6.0 | Los gates M5 y M6 (con el audio AU1–AU6 y AU8–AU10) y el conjunto de apps 19 en verde (BC4) |
-| 25.x | Darwin 25 | KX3: todos los gates pasan con el kernel nuevo; después correcciones, MB4, D4, K4, las apps A5–A10, el audio AU7, las pruebas en el PC 2; `ProductVersion` puede subir por conjuntos de apps |
+| 25.x | Darwin 25 | KX2 y KX3: todos los gates pasan con el kernel nuevo; después correcciones, MB4, D4, K4, las apps A5–A10, el audio AU7, las pruebas en el PC 2; `ProductVersion` puede subir por conjuntos de apps |
 | Después | Su Darwin | Apps designadas, arm64, SwiftUI, rendimiento |
 
 - Se mantiene una sola versión (decidido el 8 dic 2026): no hay 19.6.x después de 19.6.0, y
-  lo previsto para 19.6.x está en 25.x. KX3 no crea una rama de mantenimiento de Darwin 19;
-  la etiqueta `v19.6.0` queda como referencia.
+  lo previsto para 19.6.x está en 25.x. Darwin 19 no se mantiene: su línea es la rama
+  `darwin19`, congelada, y la etiqueta `v19.6.0` queda como referencia.
 - `ProductUserVisibleVersion` muestra la versión (19.6.0); `sw_vers` imprime
-  `Minkar 19.6.0 (kernel Darwin 19.6.0)`; `uname -r` sigue en 19.6.0 hasta KX3.
+  `Minkar 19.6.0 (kernel Darwin 19.6.0)`; `uname -r` sigue en 19.6.0 en `darwin19`.
 - Los dos primeros dígitos de la versión son el número de Darwin del kernel y el tercero es
-  de Minkar (decidido el 11 dic 2026). `darwin25` es 25.5.0, sobre Darwin 25.5.0, «Pre Alpha»
-  mientras se hace; `devel` sigue en 19.6.1 hasta KX3.
+  de Minkar (decidido el 11 dic 2026). `devel` es 25.5.0, sobre Darwin 25.5.0, «Pre Alpha»
+  mientras se hace; `darwin19` sigue en 19.6.1.
 - `@available`, `NSProcessInfo` y `LSMinimumSystemVersion` leen `ProductVersion`; cada
   símbolo que falta es un stub ruidoso, así que `@available` no oculta ningún hueco
   silencioso. `SYSTEM_VERSION_COMPAT` para binarios enlazados con un SDK anterior está por
@@ -69,7 +69,7 @@ las apps designadas que necesitan uno mayor pasan el gate BC.
 
 ## Arquitectura
 
-- Darwin 19.6.0 hasta KX3, después Darwin 25; objc4, CF-Lite, Foundation con el overlay `libswiftFoundation`, Swift 6.4.2, Combine desde OpenCombine.
+- Darwin 25 en `devel` (Darwin 19.6.0 en `darwin19`, congelada); objc4, CF-Lite, Foundation con el overlay `libswiftFoundation`, Swift 6.4.2, Combine desde OpenCombine.
 - Un AppKit basado en Cocotron, el [servidor de ventanas](WindowServer.md) y el escritorio propios, [Atlas](Atlas.md); WPE WebKit bajo un `WebKit.framework` propio.
 - Un compositor pensado para la GPU (Vulkan), Mesa, Metal sobre darling-metal e Indium ([GPU.md](GPU.md)); [SwiftUI](SwiftUI.md) sobre un motor adaptado de SwiftCrossUI.
 
@@ -176,8 +176,9 @@ Con el kernel nuevo, y por ahora solo en una máquina virtual.
 ### Carril KX — Kernel nuevo: Darwin 25
 
 `xnu-12377.121.6`, primero x86-64; detalle en [ADR 0003](ADR/0003-Kernel-Upgrade.md).
-Hasta KX3, `devel` sigue en Darwin 19.6.0. Desde el 9 dic 2026 `devel` no recibe más
-cambios: todo arreglo va a `darwin25`, que ya tiene todo lo de `devel`.
+Desde el 12 dic 2026 `devel` está sobre Darwin 25 y la línea de Darwin 19 es `darwin19`,
+congelada; antes, Darwin 25 se levantaba en una rama llamada `darwin25` (las entradas de
+abajo usan los nombres de su día).
 
 - [x] KX0 — ADR 0003 aceptado para x86-64, con condiciones; una comprobación de que Darwin 25 compila.
 - [x] KX1 — Darwin 25 arranca en QEMU hasta el gate M2 en una rama; después de publicar 19.6.0 y después de R1.
@@ -200,8 +201,10 @@ cambios: todo arreglo va a `darwin25`, que ya tiene todo lo de `devel`.
   M3, el gate BC como antes, y el gate M4 en QEMU y en el PC 1 (`86ce7c2867`, `7a84d43a3e`). Queda:
   los ficheros de firma de código en la sala limpia, las relajaciones que lista el ADR (casi
   todas en el bloque 4), el PC 2.
-- [ ] KX3 — `devel` pasa a Darwin 25. No se crea una rama de mantenimiento de Darwin 19; la
-  etiqueta `v19.6.0` queda como referencia.
+- [x] KX3 — `devel` pasa a Darwin 25. Hecho en cuanto a la rama el 12 dic 2026: `darwin25`
+  se renombró `devel`, y la `devel` anterior `darwin19`, congelada y sin mantenimiento; la
+  etiqueta `v19.6.0` queda como referencia. Lo que deja KX2 (bloques 4 a 6 de la etapa 3,
+  los gates en el PC 2) sigue abierto, en `devel`.
 
 ### Carril SU — SwiftUI
 
@@ -234,13 +237,13 @@ Detalle en [GPU.md](GPU.md).
 
 ## Próximos pasos
 
-19.6.0 ya salió, y R1 y KX1 están hechos. Ahora, en la rama `darwin25`
-([CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-rama-del-kernel-nuevo-darwin25)):
+19.6.0 ya salió, y R1 y KX1 están hechos. Ahora, en `devel`, sobre Darwin 25
+([CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-línea-de-darwin-19-darwin19)):
 
 1. El resto de la etapa 3 del cambio de kernel: los ficheros de firma de código reescritos en
    la sala limpia, después las relajaciones que lista la sección 13 del ADR 0003
    (entitlements, asignación tipada, los stubs de AMFI).
-2. KX2: todos los gates en el PC 1 y en el PC 2; después KX3, `devel` con Darwin 25.
+2. KX2: todos los gates en el PC 1 y en el PC 2 (KX3, `devel` con Darwin 25, está hecho en cuanto a la rama).
 
 En 25.x, después de KX3: los casos del cargador (BC2), y la subida de `ProductVersion` por
 encima de 10.15 cuando el siguiente grupo de apps designadas pase el gate BC;

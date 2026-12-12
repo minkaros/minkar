@@ -30,11 +30,11 @@ mismo commit.
 
 **Siguiente**
 
-- Darwin 25 en la rama darwin25: gate M2 pasado; la etapa 3 mueve el userland y sustituye la APSL 1.x, después KX2 y KX3
+- Darwin 25 en devel (Darwin 19 en darwin19, congelada): gate M2 pasado; la etapa 3 mueve el userland y sustituye la APSL 1.x, después KX2
 - 25.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2
 - Después de 25.x: arm64 en QEMU, SwiftUI, rendimiento
 
-_Actualizado el 2026-12-10, darwin25 `91591bcfc8`_
+_Actualizado el 2026-12-12, devel `eda1ec1519`_
 <!-- progress:readme:end -->
 
 Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y hasta dónde:

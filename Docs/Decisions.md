@@ -2,13 +2,14 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-11.
+wants to know why something is the way it is. Last reviewed: 2026-12-12.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-12 | One working branch, on Darwin 25: `darwin25` is renamed `devel`, and the old `devel` (Darwin 19) is renamed `darwin19`, frozen and not maintained; the tag `v19.6.0` stays the published release and `main` does not move until the maintainer says so. Names in older rows: `devel` before this date is today's `darwin19`; `darwin25` is today's `devel`. KX3 is done for the branch; what KX2 leaves stays open | [CONTRIBUTING.md](CONTRIBUTING.md#darwin-19s-line-darwin19) |
 | 2026-12-11 | On `darwin25` `PROD_VERSION` is 25.5.0: the Minkar version follows its kernel's Darwin number, the first two digits being the kernel's and the third Minkar's (as 19.6.0 on Darwin 19.6.0); `PROD_FAMILY` stays "Pre Alpha" while it is being made, `PROD_COMPAT_VERSION` stays 10.15, and `devel` keeps 19.6.1 until KX3. Replaces, for `darwin25`, the 19.6.1 of 2026-11-30 | [ROADMAP.md](ROADMAP.md#versions) |
 | 2026-12-09 | `devel` takes no more fixes until KX3: every fix goes to `darwin25`, after checking with `git cherry` that nothing of `devel` is missing there (`bde0f6ec36` merged the last three); `devel` moves to Darwin 25 at KX3 | [ROADMAP.md](ROADMAP.md#lane-kx--new-kernel-darwin-25) |
 | 2026-12-09 | The code-signing group (seven xnu files under the APSL 1.1: code signing, the trust cache, `pmap_cs.h`) is rewritten now, ahead of stage 3's block 4, where it was placed on 2026-12-03 | [Licensing.md](Licensing.md#where-it-stands) |

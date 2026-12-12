@@ -12,18 +12,19 @@
 # (Docs/Structure.md, R1).
 #
 # The repository is public. A run takes more than an hour, so the CI runs
-# only on pushes and pull requests to main, on pushes to darwin25 (the new
-# kernel's branch, Docs/CONTRIBUTING.md: built and booted up to gate M2;
-# gate BC there once the userland has moved) and when started by hand (Actions > build and boottest >
-# Run workflow, on any branch). devel's
+# only on pushes and pull requests to main, on pushes to devel (the working
+# branch, on Darwin 25, Docs/CONTRIBUTING.md: built and booted up to gate
+# M2; gate BC there once the userland has moved) and when started by hand
+# (Actions > build and boottest > Run workflow, on any branch). devel's
 # batches are verified locally before they are pushed (component tests,
-# gate M2, the full suite when shared parts change).
+# gate M2, the full suite when shared parts change). darwin19, Darwin 19's
+# frozen line, takes no pushes.
 
 name: build and boottest
 
 on:
   push:
-    branches: [main, darwin25]
+    branches: [main, devel]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -40,11 +41,11 @@ permissions:
 env:
   # Same layout as a local build: sources here, build tree next to them.
   BUILD_DIR: /home/runner/work/minkar/build
-  # darwin25 is built and booted up to gate M2 (it passes there since
-  # 2026-12-02); gate BC runs on it once its userland has moved to Darwin 25
-  # (stage 3, block 5).
+  # devel (Darwin 25) is built and booted up to gate M2 (it passes there
+  # since 2026-12-02, when the branch was still named darwin25); gate BC
+  # runs on it once its userland has moved to Darwin 25 (stage 3, block 5).
   BOOTS: true
-  RUNS_BC: ${{ github.ref_name != 'darwin25' && github.base_ref != 'darwin25' }}
+  RUNS_BC: ${{ github.ref_name != 'devel' && github.base_ref != 'devel' }}
 
 jobs:
   # The progress pages are generated from Docs/progress/status.toml: they

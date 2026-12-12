@@ -32,9 +32,9 @@
 # commit that closes a milestone updates this file and runs
 # "bmake progress" (Docs/CONTRIBUTING.md).
 
-updated = "2026-12-10"
-commit  = "91591bcfc8"
-branch  = "darwin25"
+updated = "2026-12-12"
+commit  = "eda1ec1519"
+branch  = "devel"
 
 deps = [["ws", 555, "dock"], ["fw", 490, "files"], ["fw", 590, "webkit"]]
 
@@ -304,7 +304,7 @@ progress = [
   "GPU drivers: the display on PC 1's RDNA2 (R2b), then its rings and Vulkan (R3–R4)",
 ]
 next = [
-  "Darwin 25 on the darwin25 branch: gate M2 passed; stage 3 moves the userland and replaces the APSL 1.x, then KX2 and KX3",
+  "Darwin 25 on devel (Darwin 19 on darwin19, frozen): gate M2 passed; stage 3 moves the userland and replaces the APSL 1.x, then KX2",
   "25.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2",
   "After 25.x: arm64 in QEMU, SwiftUI, performance",
 ]
@@ -323,7 +323,7 @@ progress_es = [
   "Drivers de GPU: la pantalla de la RDNA2 del PC 1 (R2b), después sus anillos y Vulkan (R3–R4)",
 ]
 next_es = [
-  "Darwin 25 en la rama darwin25: gate M2 pasado; la etapa 3 mueve el userland y sustituye la APSL 1.x, después KX2 y KX3",
+  "Darwin 25 en devel (Darwin 19 en darwin19, congelada): gate M2 pasado; la etapa 3 mueve el userland y sustituye la APSL 1.x, después KX2",
   "25.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2",
   "Después de 25.x: arm64 en QEMU, SwiftUI, rendimiento",
 ]

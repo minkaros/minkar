@@ -7,7 +7,7 @@
 # xnu 19.6 carries. dist/ is the tag's tree (github.com/apple-oss-
 # distributions/dtrace, tarball sha256
 # d39f9d77a4851d12916e2a2475ae29d6d54e9419a4ceed67ad54d6c7866d8d3f)
-# without its tests and Xcode project. On the darwin25 branch, libctf
+# without its tests and Xcode project. On devel (Darwin 25), libctf
 # (dist/lib/libctf) and its format (dist/compat/opensolaris/sys/ctf.h) are
 # dtrace-413's (github.com/apple-oss-distributions/dtrace, commit
 # 4e57fe5c4dcf): Darwin 25's kernel carries CTF version 4, whose 32-bit

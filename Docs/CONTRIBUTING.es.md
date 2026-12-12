@@ -2,7 +2,7 @@
 
 Cómo ayudar a Minkar: por dónde empezar, las reglas del código y de la documentación, y
 cómo llega el trabajo a `devel`. Para quien va a enviar su primer cambio. Última
-revisión: 21 nov 2026. Es una copia de [CONTRIBUTING.md](CONTRIBUTING.md) y se actualiza
+revisión: 12 dic 2026. Es una copia de [CONTRIBUTING.md](CONTRIBUTING.md) y se actualiza
 en el mismo commit.
 
 ## Por dónde empezar
@@ -60,7 +60,7 @@ Sigue el código de conducta.
 
 El código nuevo va bajo la licencia BSD de 2 cláusulas.
 
-No puede entrar ningún fichero bajo las versiones 1.x de la APSL: Minkar los ha sustituido todos en `darwin25` ([Licensing.md](Licensing.md), en inglés), y la CI lo comprueba.
+No puede entrar ningún fichero bajo las versiones 1.x de la APSL: Minkar los ha sustituido todos en `devel` ([Licensing.md](Licensing.md), en inglés), y la CI lo comprueba.
 
 Si _alguna vez_ has visto el código propietario de la plataforma de referencia (no el que
 tiene licencia APSL u otra libre), *no* puedes contribuir código a Minkar. Lo sentimos.
@@ -91,26 +91,16 @@ y `MANIFEST.src` (la misma en los dos; `fetch.sh` lo comprueba) tiene su
 etiqueta y sus dos archivos subidos antes de subir el commit que la fija, para
 que la rama compile desde un clon limpio.
 
-### La rama del kernel nuevo: `darwin25`
+La CI compila `devel` y la arranca hasta el gate M2. El gate BC corre en ella cuando su
+userland pase a Darwin 25 (etapa 3, bloque 5).
 
-Hasta que cierre el cambio de kernel (carril KX, KX3; [ADR 0003](ADR/0003-Kernel-Upgrade.md)),
-conviven dos kernels:
+### La línea de Darwin 19: `darwin19`
 
-- `devel` sigue en Darwin 19.6.0: su `kern.osrelease`, `uname -r`, `DARWIN_VERSION` y
-  `TARGET_TRIPLE` no cambian.
-- `darwin25` es donde se levanta Darwin 25. Se creó desde `devel` después de R1
-  ([Structure.md](Structure.md)); las fuentes del kernel y lo que se mueve con él van
-  solo ahí.
-- El código nuevo de frameworks y del escritorio se escribe en `devel`, y debe compilar
-  sobre los dos kernels: no depende de una interfaz que solo tenga uno de ellos. El
-  código que sí depende va en `darwin25`.
-- `devel` se integra en `darwin25` (`git merge devel` en `darwin25`) al menos una vez por
-  semana; los conflictos se resuelven en `darwin25`. Nunca al revés, nunca con rebase,
-  hasta que `darwin25` sustituya a Darwin 19 en `devel` (KX3).
-- Si algo nuevo de `devel` no compila sobre Darwin 25, se arregla en `devel` de forma que
-  sirva a los dos.
-- La CI compila también `darwin25` y la arranca hasta el gate M2, que pasa allí desde
-  el 2 dic 2026 (KX1, ADR 0003). El gate BC corre en ella cuando su userland pase a Darwin 25.
+Hay una sola rama de trabajo, `devel`, sobre Darwin 25. La línea de Darwin 19 es la rama
+`darwin19`: está congelada, no recibe más cambios y no se mantiene; la etiqueta `v19.6.0`
+es su versión publicada. Hasta el 12 dic 2026 `devel` era la línea de Darwin 19 y Darwin 25
+se levantaba en una rama llamada `darwin25`; los textos escritos antes de esa fecha usan
+esos nombres ([Decisions.md](Decisions.md), en inglés).
 
 ## Atajos de desarrollo
 

@@ -2,7 +2,7 @@
 
 Cómo compilar Minkar, hacer una imagen arrancable y arrancarla en QEMU, con el anfitrión
 que necesita, las capas y los gates de la compilación, y los errores frecuentes. Para
-quien compila el árbol. Última revisión: 21 nov 2026. Es una copia de
+quien compila el árbol. Última revisión: 12 dic 2026. Es una copia de
 [BUILDING.md](BUILDING.md) y se actualiza en el mismo commit.
 
 ## Inicio rápido
@@ -483,9 +483,9 @@ que falla:
 ## Integración continua
 
 `.github/workflows/build-boottest.yml` se ejecuta con los push y pull
-requests a `main`, con los push a `darwin25` (la rama del kernel nuevo, que
-compila pero no arranca hasta que el gate M2 pase allí;
-[CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-rama-del-kernel-nuevo-darwin25)) y a mano (Actions > build and boottest > Run workflow, en
+requests a `main`, con los push a `devel` (la rama de trabajo, sobre Darwin 25, que
+compila y arranca hasta el gate M2; el gate BC allí cuando su userland haya pasado;
+[CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-línea-de-darwin-19-darwin19)) y a mano (Actions > build and boottest > Run workflow, en
 cualquier rama): una ejecución tarda más de dos horas, así que los lotes de
 `devel` se verifican en local. Los cambios van primero a
 `devel`. En un runner Ubuntu 24.04 alojado por GitHub:
