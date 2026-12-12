@@ -208,12 +208,8 @@ Kernel/Extensions/hfs/tests/hfs-tests.xcconfig	APSL-1.2	inherited
 Kernel/Extensions/hfs/tests/img-to-c.c	APSL-1.2	inherited
 Kernel/Extensions/hfs/tests/systemx.c	APSL-1.2	inherited
 Kernel/Extensions/hfs/tests/systemx.h	APSL-1.2	inherited
-Libraries/Libsystem/libsystem_info/.gitignore	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/APPLE_LICENSE	APSL-1.1
-Libraries/Libsystem/libsystem_info/Libinfo.xcodeproj/project.pbxproj	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/Libinfo/libinfo_common.h	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_info/Libinfo/pseudo_private.h	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_info/Libinfo/pseudo_public.h	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/lookup.subproj/si_compare.c	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/lookup.subproj/si_compare.h	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/nis.subproj/yp_all.3	APSL-1.1	inherited
@@ -227,8 +223,6 @@ Libraries/Libsystem/libsystem_info/nis.subproj/yp_order.3	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/nis.subproj/yp_unbind.3	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/nis.subproj/yperr_string.3	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/nis.subproj/ypprot_err.3	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_info/rpc.subproj/README	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_info/xcodescripts/Libinfo.xcconfig	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_info/xcodescripts/install_files.sh	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_notify/APPLE_LICENSE	APSL-1.1
 Libraries/Libsystem/libsystem_notify/notify_probes.d	APSL-1.1	inherited

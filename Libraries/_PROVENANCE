@@ -69,7 +69,13 @@ from them.
   muser_module.c, search_module.c, si_getaddrinfo.c, si_module.c and
   si_module.h. Its files under the APSL 1.1 and those without a notice of
   their own (its APPLE_LICENSE is the APSL 1.1: od_debug, DarwinDirectory)
-  are left out; the rest stays as above.
+  are left out; the rest stays as above. Files with no notice of their own
+  from Libinfo-538 inherit the APSL 1.1 (tools/check/apsl1x-origins.txt):
+  those nothing built or installed (the Xcode project and its settings,
+  pseudo_public.h and pseudo_private.h, rpc.subproj's README, .gitignore)
+  were removed on 12 Dec 2026; si_compare.c and .h, libinfo_common.h,
+  install_files.sh and nis.subproj's manual pages, which are used, wait to
+  be replaced.
 - Libnotify: on the darwin25 branch, Libnotify-348.120.4 (Darwin 25, tag
   of github.com/apple-oss-distributions/Libnotify): the library's sources
   in libsystem_notify, notifyd's in BSD/usr.sbin/notifyd and notifyutil's
