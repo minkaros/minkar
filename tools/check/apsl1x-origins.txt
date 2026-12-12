@@ -27,6 +27,8 @@ own	Kernel/Extensions/hfs/Makefile	ravynOS's bmake makefile (bac9c34d7e); not in
 own	Kernel/Extensions/hfs/hfs_encodings/makefile	ravynOS's bmake makefile (bac9c34d7e); not in any hfs tag
 own	BSD/sbin/fsck_hfs/Makefile	ravynOS's bmake makefile (91cefcc08b); not in any hfs tag
 own	BSD/sbin/fsck_hfs/dfalib/Makefile	ravynOS's bmake makefile (91cefcc08b); not in any hfs tag
+own	BSD/sbin/fsck_hfs/dfalib/unicode/UnicodeData-2.1.2.txt	the Unicode Character Database 2.1.2, under dfalib/LICENSE.unicode; not in any hfs tag
+own	BSD/sbin/fsck_hfs/dfalib/unicode/UnicodeData-3.1.0.txt	the Unicode Character Database 3.1.0, under dfalib/LICENSE.unicode; not in any hfs tag
 own	BSD/sbin/fsck_hfs/dfalib/include/Errors.h	ravynOS's include_next stub (91cefcc08b); not in any hfs tag
 own	BSD/sbin/fsck_hfs/dfalib/include/HFSVolumes.h	ravynOS's include_next stub (91cefcc08b); not in any hfs tag
 own	BSD/sbin/fsck_hfs/dfalib/include/MacMemory.h	ravynOS's include_next stub (91cefcc08b); not in any hfs tag

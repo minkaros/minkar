@@ -95,6 +95,16 @@ class Apsl1xTest(unittest.TestCase):
         found, _, _ = self.found()
         self.assertNotIn('c/third/x.c', found)
 
+    def test_suffixed_text_does_not_stop_the_walk(self):
+        self.write('c/APPLE_LICENSE', APSL11)
+        self.write('c/data/LICENSE.unicode', 'Unicode License\n')
+        self.write('c/data/x.c', 'int x;\n')
+        self.write('c/doc/LICENSE.txt', 'MIT License\n')
+        self.write('c/doc/y.c', 'int y;\n')
+        found, _, _ = self.found()
+        self.assertIn('c/data/x.c', found)
+        self.assertNotIn('c/doc/y.c', found)
+
     def test_replaced_text_does_not_free_its_files(self):
         # The case of 2026-12-11: the text next to the files was replaced
         # by the APSL 2.0's while header-less files still inherited it.
