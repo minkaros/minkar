@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2004, 2010 Apple Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -49,10 +50,17 @@
 #  error __DARWIN_ACL_FLAG_NO_INHERIT != KAUTH_ACL_NO_INHERIT
 #endif
 
+/*
+ * A flagset is checked with _ACL_VALIDATE_SET before its word is used
+ * (aclvar.h): where the reference build crashes on the first or the last
+ * page of the address space, Minkar returns -1 with errno EINVAL, a
+ * deliberate difference (clean-room group libsystem_info-5).
+ */
+
 int
 acl_add_flag_np(acl_flagset_t flags, acl_flag_t flag)
 {
-	/* XXX validate flags */
+	_ACL_VALIDATE_SET(flags);
 	/* XXX validate flag */
 
 	flags->af_flags |= flag;
@@ -62,7 +70,7 @@ acl_add_flag_np(acl_flagset_t flags, acl_flag_t flag)
 int
 acl_clear_flags_np(acl_flagset_t flags)
 {
-	/* XXX validate flags */
+	_ACL_VALIDATE_SET(flags);
 
 	flags->af_flags = 0;
 	return(0);
@@ -71,7 +79,7 @@ acl_clear_flags_np(acl_flagset_t flags)
 int
 acl_delete_flag_np(acl_flagset_t flags, acl_flag_t flag)
 {
-	/* XXX validate flags */
+	_ACL_VALIDATE_SET(flags);
 	/* XXX validate flag */
 
 	flags->af_flags &= ~flag;
@@ -81,7 +89,7 @@ acl_delete_flag_np(acl_flagset_t flags, acl_flag_t flag)
 int
 acl_get_flag_np(acl_flagset_t flagset, acl_flag_t flag)
 {
-	/* XXX validate flags */
+	_ACL_VALIDATE_SET(flagset);
 	/* XXX validate flag */
 
 	return((flag & flagset->af_flags) ? 1 : 0);
@@ -110,6 +118,7 @@ acl_set_flagset_np(void *obj, acl_flagset_t flagset)
 	struct _acl		*ap = (struct _acl *)obj;
 	struct _acl_entry	*ep = (struct _acl_entry *)obj;
 	
+	_ACL_VALIDATE_SET(flagset);
 	if (_ACL_VALID_ACL(ap)) {
 		ap->a_flags = flagset->af_flags;
 	} else if (_ACL_VALID_ENTRY(ep)) {
