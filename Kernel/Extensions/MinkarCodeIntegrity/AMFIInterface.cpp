@@ -864,3 +864,58 @@ mci_register_interfaces(void)
 	LOG("AMFI interface %u (trust cache %u, entitlements %u) and image4 interface registered",
 	    KERN_AMFI_INTERFACE_VERSION, sAMFI.TrustCache.version, sAMFI.OSEntitlements.version);
 }
+
+/*
+ * dyld's policy (amfi_check_dyld_policy_self, Libraries/dyld/minkar/
+ * dyld_stubs.c, through mpo_policy_syscall in MinkarCodeIntegrity.cpp): what
+ * the calling process lets dyld do with its environment and paths. Block 4
+ * of stage 3 (ADR 0003, section 13; decided 12 Dec 2026, option A).
+ *
+ * Restricted: dyld takes no DYLD_* variable from the environment, does not
+ * expand @executable_path or the main executable's @loader_path rpaths, and
+ * has no fallback paths; only interposing. A process is restricted when
+ *   - it is setuid or setgid, its main executable has a __RESTRICT segment
+ *     (dyld's input) or the kernel marks it CS_RESTRICT: the rule of
+ *     dyld-750's fallback, configureProcessRestrictions in dyld2.cpp
+ *     (published, APSL 2.0), which this replaces;
+ *   - it is a platform binary (in the trust cache) and System Integrity
+ *     Protection is on (CSR_ALLOW_TASK_FOR_PID refused), as dyld-750 tied
+ *     CS_RESTRICT to SIP. No main executable of the system uses @-paths.
+ * Hardened: a process with the hardened runtime and without
+ * com.apple.security.cs.allow-dyld-environment-variables, the entitlement
+ * the public documentation of the hardened runtime names for it, gets no
+ * DYLD_* variable (paths, printing, the shared cache's directory); it keeps
+ * its @-paths (apps load their own frameworks through them), the fallback
+ * paths and interposing.
+ * Anything else gets what dyld-750's fallback gave an unrestricted process:
+ * all of the above, and no failed insertions, as there. dyld-750's
+ * loosening for library validation (CS_REQUIRE_LV) is not carried: stricter,
+ * never less safe. The embedded, development and libSystem-override
+ * variables stay refused to everyone.
+ */
+#define MCI_DYLD_IN_RESTRICT_SEG	(1ULL << 1)	/* dyld/minkar/include/libamfi.h */
+#define MCI_DYLD_OUT_AT_PATH		(1ULL << 0)
+#define MCI_DYLD_OUT_PATH_VARS		(1ULL << 1)
+#define MCI_DYLD_OUT_CUSTOM_CACHE	(1ULL << 2)
+#define MCI_DYLD_OUT_FALLBACK_PATHS	(1ULL << 3)
+#define MCI_DYLD_OUT_PRINT_VARS		(1ULL << 4)
+#define MCI_DYLD_OUT_INTERPOSING	(1ULL << 6)
+
+extern "C" int csr_check(uint32_t mask);
+#define MCI_CSR_ALLOW_TASK_FOR_PID	(1 << 2)	/* bsd/sys/csr.h */
+
+uint64_t
+mci_dyld_policy(struct proc *p, uint64_t input)
+{
+	if ((input & MCI_DYLD_IN_RESTRICT_SEG) || proc_issetugid(p) || cs_restricted(p) ||
+	    (csproc_get_platform_binary(p) && csr_check(MCI_CSR_ALLOW_TASK_FOR_PID) != 0)) {
+		return MCI_DYLD_OUT_INTERPOSING;
+	}
+	if (csproc_hardened_runtime(p) &&
+	    query_boolean(entitlements_of_proc(p),
+	    "com.apple.security.cs.allow-dyld-environment-variables") != KERN_SUCCESS) {
+		return MCI_DYLD_OUT_AT_PATH | MCI_DYLD_OUT_FALLBACK_PATHS | MCI_DYLD_OUT_INTERPOSING;
+	}
+	return MCI_DYLD_OUT_AT_PATH | MCI_DYLD_OUT_PATH_VARS | MCI_DYLD_OUT_CUSTOM_CACHE |
+	       MCI_DYLD_OUT_FALLBACK_PATHS | MCI_DYLD_OUT_PRINT_VARS | MCI_DYLD_OUT_INTERPOSING;
+}

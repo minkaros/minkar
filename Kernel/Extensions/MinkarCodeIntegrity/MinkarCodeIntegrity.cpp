@@ -305,6 +305,27 @@ check_signature(struct vnode *vp, struct label *label __unused,
 	return 0;
 }
 
+/*
+ * __mac_syscall("MinkarCodeIntegrity", call, arg): MCI_SYSCALL_DYLD_POLICY
+ * answers dyld (Libraries/dyld/minkar/dyld_stubs.c) for the calling process.
+ */
+static int
+policy_syscall(struct proc *p, int call, user_addr_t arg)
+{
+	struct mci_dyld_policy_args args;
+	int error;
+
+	if (call != MCI_SYSCALL_DYLD_POLICY) {
+		return ENOSYS;
+	}
+	error = copyin(arg, &args, sizeof(args));
+	if (error) {
+		return error;
+	}
+	args.output = mci_dyld_policy(p, args.input);
+	return copyout(&args, arg, sizeof(args));
+}
+
 static struct mac_policy_ops sOps;
 
 extern "C" kern_return_t MinkarCodeIntegrity_start(kmod_info_t *ki, void *data);
@@ -335,6 +356,7 @@ MinkarCodeIntegrity_start(kmod_info_t *ki __unused, void *data __unused)
 	}
 	mci_register_interfaces();
 	sOps.mpo_vnode_check_signature = check_signature;
+	sOps.mpo_policy_syscall = policy_syscall;
 	error = mac_policy_register(&sConf, &sHandle, data);
 	if (error) {
 		LOG("mac_policy_register failed: %d", error);
