@@ -1,0 +1,52 @@
+Minkar: kBootArgsFlagCSRBoot only with "csr-boot" "yes" in the boot plist.
+
+The loader passed it on every boot, and with it the kernel allows
+everything but CSR_ALWAYS_ENFORCED_FLAGS, as when started from a
+BaseSystem: System Integrity Protection was off whatever
+csr-active-config said. Now csr-active-config alone says what it allows,
+unless the boot plist asks for the flag.
+
+diff -ru a/MdeModulePkg/Application/Loader/config.c b/MdeModulePkg/Application/Loader/config.c
+--- a/MdeModulePkg/Application/Loader/config.c	2026-12-12 10:36:06.939749524 -0500
++++ b/MdeModulePkg/Application/Loader/config.c	2026-12-12 10:36:17.606257932 -0500
+@@ -83,6 +83,8 @@
+         CopyValue(gBootConfig.GraphicsMode, sizeof(gBootConfig.GraphicsMode), val, valLen);
+     } else if(isString && KeyMatch(key, keyLen, "startup-sound")) {
+         CopyValue(gBootConfig.StartupSound, sizeof(gBootConfig.StartupSound), val, valLen);
++    } else if(isString && KeyMatch(key, keyLen, "csr-boot")) {
++        CopyValue(gBootConfig.CsrBoot, sizeof(gBootConfig.CsrBoot), val, valLen);
+     } else if(isString && KeyMatch(key, keyLen, "platform-uuid")) {
+         CopyValue(gBootConfig.PlatformUUID, sizeof(gBootConfig.PlatformUUID), val, valLen);
+     } else if(!isString && KeyMatch(key, keyLen, "loader-pause")) {
+diff -ru a/MdeModulePkg/Application/Loader/config.h b/MdeModulePkg/Application/Loader/config.h
+--- a/MdeModulePkg/Application/Loader/config.h	2026-12-12 10:36:06.951748971 -0500
++++ b/MdeModulePkg/Application/Loader/config.h	2026-12-12 10:36:17.606257932 -0500
+@@ -42,6 +42,7 @@
+     UINT32  LoaderPause;        // "loader-pause" -> seconds to show the loader's output
+     CHAR8   GraphicsMode[16];   // "graphics-mode" -> "WIDTHxHEIGHT" or "max"; empty: the firmware's
+     CHAR8   StartupSound[8];    // "startup-sound" -> "off" or "on"; empty: left as it is
++    CHAR8   CsrBoot[8];         // "csr-boot" -> "yes": kBootArgsFlagCSRBoot; else not passed
+     UINT32  KeyWait;            // "key-wait" -> milliseconds the boot keys are looked for (Minkar)
+     UINT32  PickerTimeout;      // "picker-timeout" -> seconds the picker counts down; 0: it waits (Minkar)
+ } BOOT_CONFIG;
+diff -ru a/MdeModulePkg/Application/Loader/loader.c b/MdeModulePkg/Application/Loader/loader.c
+--- a/MdeModulePkg/Application/Loader/loader.c	2026-12-12 10:36:06.926750123 -0500
++++ b/MdeModulePkg/Application/Loader/loader.c	2026-12-12 10:36:17.607257886 -0500
+@@ -1264,11 +1264,16 @@
+         *(UINT64 *)(VOID *)&BootArgs->_reserved[0] = gKCHeaderPhys;
+     }
+     BootArgs->EFIMode = 64;
++    /* Minkar: kBootArgsFlagCSRBoot (the kernel then allows everything but
++     * CSR_ALWAYS_ENFORCED_FLAGS, as when started from a BaseSystem) only
++     * with "csr-boot" "yes" in the boot plist; otherwise csr-active-config
++     * alone says what System Integrity Protection allows. */
+     BootArgs->Flags = kBootArgsFlagCSRActiveConfig
+                     | kBootArgsFlagCSRConfigMode 
+-                    | kBootArgsFlagCSRBoot
+                     | kBootArgsFlagBlack        // no progress meter
+                     | kBootArgsFlagBlackBg;
++    if (AsciiStrCmp(gBootConfig.CsrBoot, "yes") == 0)
++        BootArgs->Flags |= kBootArgsFlagCSRBoot;
+     AsciiStrCpyS(BootArgs->CommandLine, 1024, gBootConfig.BootArgs);
+     BootArgs->VideoV1 = videoV1;
+     BootArgs->DeviceTree = VMADDR((UINTN)DTB - gStageDelta);

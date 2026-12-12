@@ -78,3 +78,10 @@ environment:/environ/getenv expects getenv() to keep '=' in a name, as the refer
 #
 # D-Bus's machine ID (/etc/machine-id): Minkar has no D-Bus.
 gdbus-peer:/gdbus/codegen-peer-to-peer needs D-Bus's /etc/machine-id
+#
+# DYLD_INSERT_LIBRARIES into a platform binary: every program in the image is
+# in the static trust cache, and dyld refuses DYLD_* variables to platform
+# binaries while System Integrity Protection is on (csr-active-config 0x3FB,
+# Docs/BootArgs.md). The test passes on an image built with
+# CSR_ACTIVE_CONFIG=0x3FF.
+gutils-user-database needs DYLD_INSERT_LIBRARIES, refused to platform binaries with System Integrity Protection on

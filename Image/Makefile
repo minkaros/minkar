@@ -51,7 +51,8 @@ EFILOADER_PATCHES =	efiloader-0001-macho-16-char-names.patch \
 			efiloader-0011-boot-once.patch \
 			efiloader-0012-graphical-boot.patch \
 			efiloader-0013-kernel-entry.patch \
-			efiloader-0014-fileset-collection.patch
+			efiloader-0014-fileset-collection.patch \
+			efiloader-0015-csr-boot.patch
 
 EFILOADER_SRC ?=	${ROOT_BINARY_DIR}/src/efiloader
 EFILOADER_TOOLS =	${ROOT_BINARY_DIR}/src/efiloader-tools
@@ -67,6 +68,14 @@ KERNELCACHE ?=		${ROOT_BINARY_DIR}/kernelcache
 # port, which the tests read); the installer and the systems it installs
 # boot graphical (INSTALLER_BOOT_ARGS).
 BOOT_ARGS ?=		-v debug=0x14e serial=3 keepsyms=1 msgbuf=1048576
+# csr-active-config for the image's loader plist (Docs/BootArgs.md); unset,
+# the loader's default, 0x3FB. The clean room's reference images use 0x3FF
+# (with CSR_ALLOW_TASK_FOR_PID) so DYLD_INSERT_LIBRARIES reaches platform
+# binaries for interposition measurements.
+CSR_ACTIVE_CONFIG ?=
+.if !empty(CSR_ACTIVE_CONFIG)
+CSR_ARGS =		--csr-active-config ${CSR_ACTIVE_CONFIG}
+.endif
 # PID 1 until launchd runs (gate M1); empty to boot /sbin/launchd itself.
 INIT ?=			/sbin/minkarinit
 .if !empty(INIT)
@@ -196,6 +205,7 @@ image: ${LOADER} ${PICKER_ICONS}/.done
 	    --kernelcache ${KERNELCACHE} --loader ${LOADER} --output ${IMAGE} \
 	    --picker-icons ${PICKER_ICONS} \
 	    --size-mb ${IMAGE_SIZE_MB} --boot-args "${BOOT_ARGS}" \
+	    ${CSR_ARGS} \
 	    ${INIT_ARGS}
 
 # The installation medium (I3, the maintainer's choices of 23 Nov 2026):
