@@ -29,11 +29,11 @@ Last reviewed: 2026-11-27. Spanish: [README.es.md](README.es.md).
 
 **Next**
 
-- Darwin 25 on the darwin25 branch: gate M2 passed; stage 3 moves the userland and replaces the APSL 1.x, then KX2 and KX3
+- Darwin 25 on devel (Darwin 19 on darwin19, frozen): gate M2 passed; stage 3 moves the userland and replaces the APSL 1.x, then KX2
 - 25.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2
 - After 25.x: arm64 in QEMU, SwiftUI, performance
 
-_Updated 2026-12-10, darwin25 `91591bcfc8`_
+_Updated 2026-12-12, devel `eda1ec1519`_
 <!-- progress:readme:end -->
 
 Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how far:

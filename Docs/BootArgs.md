@@ -68,7 +68,7 @@ the GPUs that light no display and `2` on every GPU.
 
 ### Kernel tracing at boot (kdebug, Darwin 25)
 
-On the `darwin25` branch kdebug reads two boot arguments (`bsd/kern/kdebug.c`,
+On `devel` (Darwin 25) kdebug reads two boot arguments (`bsd/kern/kdebug.c`,
 `kdebug_startup`). Numbers are given as `name=value`.
 
 | Flag           | Description |

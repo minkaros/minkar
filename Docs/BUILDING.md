@@ -2,7 +2,7 @@
 
 How to build Minkar, make a bootable image and boot it in QEMU, with the host it needs,
 the build's layers and gates, and the errors people hit. For anyone building the tree.
-Last reviewed: 2026-11-21. Spanish copy: [BUILDING.es.md](BUILDING.es.md).
+Last reviewed: 2026-12-12. Spanish copy: [BUILDING.es.md](BUILDING.es.md).
 
 ## Quick start
 
@@ -453,9 +453,9 @@ and prints the end of the log of a stage that fails:
 ## Continuous integration
 
 `.github/workflows/build-boottest.yml` runs on pushes and pull requests
-to `main`, on pushes to `darwin25` (the new kernel's branch, which it
-builds but does not boot until gate M2 passes there;
-[CONTRIBUTING.md](CONTRIBUTING.md#the-new-kernels-branch-darwin25)) and by hand (Actions > build and boottest > Run workflow, on
+to `main`, on pushes to `devel` (the working branch, on Darwin 25, which it
+builds and boots up to gate M2; gate BC there once its userland has moved;
+[CONTRIBUTING.md](CONTRIBUTING.md#darwin-19s-line-darwin19)) and by hand (Actions > build and boottest > Run workflow, on
 any branch): a run takes more than two hours, so `devel`'s batches are
 verified locally. Changes go to `devel` first. On a
 GitHub-hosted Ubuntu 24.04 runner it:

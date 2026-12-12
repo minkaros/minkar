@@ -8,7 +8,7 @@
 # with (ProductVersion: what @available, operatingSystemVersion and
 # LSMinimumSystemVersion compare against; API 19 is 10.15). The release
 # follows the kernel's Darwin number: the first two digits are the kernel's
-# (Darwin 25.5.0 on darwin25), the third is Minkar's. "Pre Alpha" says it is
+# (Darwin 25.5.0 on devel), the third is Minkar's. "Pre Alpha" says it is
 # still being made.
 PROD_VERSION = 25.5.0
 PROD_COMPAT_VERSION = 10.15
@@ -111,11 +111,11 @@ TOOLCHAIN_SRC = ${ROOT_BINARY_DIR}/src-cache/minkar-toolchain-${TOOLCHAIN_VERSIO
 LLVM_HOST_DIR = ${ROOT_BINARY_DIR}/toolchain/llvm_host
 .endif
 
-# The userland's Darwin version (its target triple): still Darwin 19's, as
-# its headers and libsyscall are (XNU_USERLAND), while the kernel is Darwin
-# 25's and reports its own version (Kernel/makefile). It changes when the
-# userland moves (Docs/ADR/0003-Kernel-Upgrade.md, KX1).
-DARWIN_VERSION = 19.6.0
+# The Darwin version of the kernel and the userland (stage 3 of
+# Docs/ADR/0003-Kernel-Upgrade.md moved the userland to Darwin 25). It and
+# TARGET_TRIPLE are only exported; the kernel reports its own version
+# (Kernel/makefile).
+DARWIN_VERSION = 25.5.0
 
 # LLVM's version: from its sources, or before they are fetched, from the
 # release's manifest.
@@ -134,13 +134,13 @@ LLVM_MAJOR = ${LLVM_VERSION_MAJOR}
 LLVM_MINOR = ${LLVM_VERSION_MINOR}
 LLVM_PATCH = ${LLVM_VERSION_PATCH}
 
-PROD_MAJOR != echo ${PROD_VERSION} | sed 's/^([0-9]+\.\*)/\\1/'
-PROD_MINOR != echo ${PROD_VERSION} | sed 's/^[0-9]+\.([0-9]+)\./\\1/'
-PROD_PATCH != echo ${PROD_VERSION} | sed 's/([0-9]+)$$/\\1/'
+PROD_MAJOR = ${PROD_VERSION:C/\..*//}
+PROD_MINOR = ${PROD_VERSION:C/^[0-9]*\.//:C/\..*//}
+PROD_PATCH = ${PROD_VERSION:C/^[0-9]*\.[0-9]*\.?//}
 
-DARWIN_MAJOR != echo ${DARWIN_VERSION} | sed 's/^([0-9]+\.\*)/\\1/'
-DARWIN_MINOR != echo ${DARWIN_VERSION} | sed 's/^[0-9]+\.([0-9]+)\./\\1/'
-DARWIN_PATCH != echo ${DARWIN_VERSION} | sed 's/([0-9]+)$$/\\1/'
+DARWIN_MAJOR = ${DARWIN_VERSION:C/\..*//}
+DARWIN_MINOR = ${DARWIN_VERSION:C/^[0-9]*\.//:C/\..*//}
+DARWIN_PATCH = ${DARWIN_VERSION:C/^[0-9]*\.[0-9]*\.?//}
 
 MACOSX_DEPLOYMENT_TARGET = 10.15
 

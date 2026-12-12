@@ -4,9 +4,10 @@ Minkar's own code is BSD-2-Clause; third-party code keeps its license, listed in
 [NOTICE](../NOTICE). Some of the code Minkar comes from is still under versions 1.0, 1.1
 and 1.2 of the Apple Public Source License. The FSF does not consider those versions free
 licenses (it does consider version 2.0 free, though incompatible with the GPL), so Minkar
-replaced every file under them on `darwin25`; `devel`, frozen on Darwin 19, keeps its own
-until it moves to Darwin 25 (KX3). This page is how it was done, the clean room it used, and
-the interface values that still have no source.
+is replacing every file under them on `devel` (Darwin 25; the branch was named `darwin25`
+until 12 Dec 2026); `darwin19`, Darwin 19's frozen line, keeps its own. This page is the
+plan and its state, the clean room it uses, and the interface values that still have no
+source.
 
 ## Where it stands
 
@@ -18,16 +19,33 @@ it, and when the list names a file that no longer is (`apsl1x.py --update` takes
 
 Most of what is left is built (about 60,000 lines).
 
-On `darwin25`, on 11 Dec 2026, the list is empty: no file there is under the APSL 1.x.
-The last code under it, xnu's code signing and trust cache files, was rewritten in the clean
-room. The last three entries were license texts: those of hfs (the APSL 1.2) and of
-libsystem_info and libsystem_notify (the APSL 1.1). Every file next to them is under the
-APSL 2.0 or Minkar's own license, so each text is now the APSL 2.0's, as in the other
-components, and NOTICE no longer has a section for the APSL 1.x. The CI check stays, with
-an empty list, so that no file under the APSL 1.x comes back.
-Everything else was rewritten too: xnu's small files, kdebug, IOPCIFamily, AppleI386PCI,
-IOGraphics, ApplePS2Controller, AppleAPIC, IOACPIFamily and dyld-1378's files under the
-APSL 1.0 ([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)).
+On `darwin25` (now `devel`), on 11 Dec 2026, no file had a header under the APSL 1.x any
+more: the last code under it, xnu's code signing and trust cache files, was rewritten in the
+clean room, as were xnu's small files, kdebug, IOPCIFamily, AppleI386PCI, IOGraphics,
+ApplePS2Controller, AppleAPIC, IOACPIFamily and dyld-1378's files under the APSL 1.0
+([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)).
+
+That is not the end of it. The same day, `43a77efd99` replaced the last three entries, the
+license texts of hfs (the APSL 1.2) and of libsystem_info and libsystem_notify (the APSL
+1.1), with the APSL 2.0's, saying they no longer covered any file. They did: next to them
+are files with no license notice of their own, which take, to be distributed, the license of
+the repository they come from (decided on 2026-12-03), and those repositories were published
+with these texts. Changing the text next to a file does not change its license. On
+12 Dec 2026 the three texts were put back as published, with NOTICE's section for the
+APSL 1.x.
+
+`apsl1x.py` counts those files too. A file with no license statement of its own is under
+the license that the nearest `APPLE_LICENSE` above it was published with;
+[tools/check/apsl1x-origins.txt](../tools/check/apsl1x-origins.txt) pins each published
+version, names the places whose release's text is elsewhere (notifyd and notifyutil come from
+Libnotify, fsck_hfs, mount_hfs and newfs_hfs from hfs) and the files there that did not come
+from the release (ravynOS's makefiles). The check fails while a text under the APSL 1.x is
+replaced and files still inherit it. On 12 Dec 2026 the list has 261 entries: the three texts
+and 258 files that inherit them: 204 of hfs (193 in its directory, 11 in fsck_hfs, mount_hfs
+and newfs_hfs), 21 of libsystem_info, 25 of libsystem_notify, and 8 of notifyd, notifyutil and
+notifyd's launchd plist. Most are unused (tests, the livefiles plug-ins, CopyHFSMeta, Xcode projects); the
+kexts' Info.plist files, notify.conf, notifyd's plist, libsystem_info's `si_compare.c` and
+fsck_hfs's decomposition data are built or installed.
 
 ## How a file goes
 
@@ -93,13 +111,24 @@ The records of incidents and the audit table are kept outside the repository.
   own, from a brief that names the files, the symptoms to fix and the tests, never the
   original's values.
 - What it writes is collected, scanned for copies of the originals, audited, built and
-  tested (gate M2 and the group's own tests), and only then taken into `darwin25`. When the
+  tested (gate M2 and the group's own tests), and only then taken into `devel` (`darwin25` until 12 Dec 2026). When the
   audit finds something, a revision group follows (5b, 5c, 5d-2, makefile-template-2,
   membership, kdebug's revision).
 - Behaviour is measured on Minkar's reference build made with the originals, never on the
-  vendor's system. Before each group, the SHA-256 of the reference image is checked against
-  the one meant for that group, so that the session measures the group's originals and not
-  its rewrite.
+  vendor's system (decided on 2026-12-10). The reference is built by the main session, the
+  auditor, without debugging symbols or internal names (the kernel keeps only its global
+  symbols, the kexts are built with `strip -x`). Before each round of measurements its
+  SHA-256 is checked against the one meant for that group, so that the session measures the
+  group's originals and not its rewrite; the session measures on a copy and deletes the copy
+  when it is done, and never while a full build is running.
+- How it is measured (decided on 2026-12-11): by passing values and reading results, and by
+  intercepting the public calls a program of the session makes on the reference build (their
+  names and arguments, with `DYLD_INSERT_LIBRARIES`). Never by dumping the library's internal
+  memory, disassembling, or `strings` or `nm` on the image's binaries. What a rewrite
+  reproduces is the effect a caller can see; a difference that depends only on a private
+  layout is not imitated (`acl_get_flag_np` on a flagset shifted inside an ACL).
+- A symbol the original declares and does not define is left that way (`acl_valid_link_np`,
+  decided on 2026-12-11).
 
 **The reference incident of 9 Dec 2026.** Group 5d (three faults gate M4 found in
 IOPCIFamily and IOGraphics) was measured, once, on a reference image built on 7 Dec, after
@@ -109,15 +138,36 @@ revision group 5d-2 measured again: the MSI-X and display sleep fixes stood, and
 framebuffer's OpenGL index was corrected (`7a84d43a3e`). The SHA-256 check before each group
 is how it is prevented.
 
+## Where Minkar is stricter than the reference
+
+Where the reference build crashes or corrupts data, Minkar returns an error; where it leaves an
+`errno` that no documentation gives, Minkar does not imitate it. Minkar may be stricter than
+the reference, never less safe (decided on 2026-12-11; the freed ACL's entry on 2026-12-12).
+Each difference has its test, in the image tests:
+
+| Call | The reference | Minkar | Test |
+|---|---|---|---|
+| `acl_delete_entry` on an empty ACL | crashes | `EINVAL` | `libc-deliberate-differences` |
+| `acl_delete_entry` with an entry outside the ACL given | reads past the ACL | `EINVAL` | `libc-deliberate-differences` |
+| `acl_delete_entry` with an entry of an ACL already freed | returns 0 | `EINVAL` | `libc-deliberate-differences` |
+| The ACL functions with invalid pointers (NULL, small values, misaligned, mapped memory that is no ACL) | crash | `EINVAL`; unmapped memory may still crash, as there | `libc-acl-pointers` |
+| `res_query` with a NULL answer buffer | crashes | -1 | `libc-deliberate-differences` |
+| `getlastlogxbyname` finding nothing | leaves `errno` 21 | leaves `errno` alone | `libc-deliberate-differences` |
+
+**Not measured yet** (decided on 2026-12-12): what `acl_get_permset` and `acl_get_flagset_np`
+do with an invalid output pointer; and the flag functions do not check the flag value they are
+given, which is measured when another ACL group opens for another reason.
+
 ## Which branch
 
-The kernels of `devel` (Darwin 19) and `darwin25` (Darwin 25) carry different versions of
-xnu's files, so work on them is not shared:
+Since 12 Dec 2026 there is one working branch, `devel`, on Darwin 25; `darwin19`, Darwin 19's
+line, is frozen. Until then the kernels of `devel` (Darwin 19) and `darwin25` (Darwin 25)
+carried different versions of xnu's files, so work on them was not shared:
 
-- On `devel` the lane only touches what is the same under both kernels: the kexts of the
+- On `devel` the lane only touched what is the same under both kernels: the kexts of the
   tree, the userland and the frameworks.
-- xnu's files (`Kernel/xnu`, milestone L3) are done once, on `darwin25`, after that
-  branch passes gate M2.
+- xnu's files (`Kernel/xnu`, milestone L3) were done once, on `darwin25`, after that
+  branch passed gate M2.
 - The lane does not move while a checkpoint of the kernel move's stage 2 is open.
 
 ## Milestones
@@ -130,7 +180,7 @@ xnu's files, so work on them is not shared:
 | L3 | The kernel: xnu's files under the APSL 1.x (kdebug, stackshot, code signing, trust cache, SETUP...), once, on `darwin25` after its gate M2 | The small files and kdebug done on `darwin25` (4–9 Dec 2026); code signing in the clean room |
 | L4 | The kexts from Darwin 19 (AppleAPIC, AppleI386PCI, ApplePS2Controller, AppleIntelPIIXATA, IOATAFamily, IOPCIFamily, IOGraphics...), after checking which the target hardware still needs | AppleAPIC and ApplePS2Controller Minkar's own (their interface values are taken again in a later group), IOATAFamily and AppleIntelPIIXATA removed (1 Dec 2026); IOPCIFamily, AppleI386PCI and IOGraphics rewritten on `darwin25` (5–10 Dec 2026) |
 | L5 | The userland: libsystem_info, libsystem_c, dyld, IOKit's headers, what Security still builds, with the userland's move to Darwin 25 | dyld done on `darwin25` (7 Dec 2026) |
-| L6 | No file under the APSL 1.x anywhere: the list is empty and NOTICE has no such section | done on `darwin25` (11 Dec 2026); `devel` gets it at KX3 |
+| L6 | No file under the APSL 1.x anywhere, by its header, its text or inheritance: closed by `apsl1x.py`'s output with no file listed, never by an empty list alone; NOTICE has no such section | Not done: marked done on 11 Dec 2026 and reopened on 12 Dec 2026, because files without a license notice of their own still inherit the APSL 1.x; `darwin19` keeps its files |
 
 Already done: dtrace's files under the APSL 1.1 are Minkar's own, and minkar-toolchain's CTF
 tools have none. hfs.util is rewritten in a clean room (BSD-2-Clause), and fstyp_hfs,

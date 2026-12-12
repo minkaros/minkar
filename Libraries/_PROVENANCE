@@ -69,14 +69,26 @@ from them.
   muser_module.c, search_module.c, si_getaddrinfo.c, si_module.c and
   si_module.h. Its files under the APSL 1.1 and those without a notice of
   their own (its APPLE_LICENSE is the APSL 1.1: od_debug, DarwinDirectory)
-  are left out; the rest stays as above.
+  are left out; the rest stays as above. Files with no notice of their own
+  from Libinfo-538 inherit the APSL 1.1 (tools/check/apsl1x-origins.txt):
+  those nothing built or installed (the Xcode project and its settings,
+  pseudo_public.h and pseudo_private.h, rpc.subproj's README, .gitignore)
+  were removed on 12 Dec 2026; si_compare.c and .h, libinfo_common.h,
+  install_files.sh and nis.subproj's manual pages, which are used, wait to
+  be replaced.
 - Libnotify: on the darwin25 branch, Libnotify-348.120.4 (Darwin 25, tag
   of github.com/apple-oss-distributions/Libnotify): the library's sources
   in libsystem_notify, notifyd's in BSD/usr.sbin/notifyd and notifyutil's
   in BSD/usr.bin/notifyutil, unmodified on import (SPDX:APSL-2.0). Its
   APPLE_LICENSE is the APSL 1.1, so its files without a notice of their
-  own are left out (notify_old_ipc.defs, the build scripts, notify.conf
-  and the tests); notifyd's timer.c and timer.h, gone in 348, are removed.
+  own were not imported (notify_old_ipc.defs among them); notifyd's
+  timer.c and timer.h, gone in 348, are removed. Others of that kind had
+  come with the earlier import and inherit the APSL 1.1
+  (tools/check/apsl1x-origins.txt): those nothing built or installed (the
+  tests, the Xcode project and its settings, the build scripts, the
+  entitlements, the sandbox profile and the notify.conf of other
+  platforms) were removed on 12 Dec 2026; notify_probes.d, notify.conf
+  and notifyd's launchd plist are used and wait to be replaced.
 - Libsystem: Libsystem-1281.100.1 (its own 13 files; the directory holds
   the other components too) (SPDX:APSL-2.0). On the darwin25 branch, the
   files of those that Libsystem-1356 (Darwin 25, tag of

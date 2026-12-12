@@ -45,7 +45,15 @@
   hfs_japanese.kmodproj's two, not built); 61 with the vendor's copyright
   and no license text and 88 with no notice at all (livefiles plug-ins,
   CopyHFSMeta, tests, none of them built). The component's APPLE_LICENSE
-  file is the text of the APSL 1.2.)
+  file is the text of the APSL 1.2.) Those files with no license notice
+  inherit the APSL 1.2 (tools/check/apsl1x-origins.txt); the ones nothing
+  built or installed (the tests, the livefiles plug-ins, CopyHFSMeta,
+  hfs-alloc-trace, libhfs_metadata, the Xcode project, hfs_util's icons
+  and entitlements, core's iOS plist and scripts, and fsck_hfs's,
+  mount_hfs's and newfs_hfs's entitlements and notes) were removed on
+  12 Dec 2026; the kexts' and hfs.fs's Info.plist files and strings and
+  fsck_hfs's decomposition tables and uuid.c are used and wait to be
+  replaced.
 - kext_tools: kext_tools-623.120.1 (SPDX:APSL-2.0)
 - AvailabilityVersions: on this branch (darwin25), the header templates
   (templates/) of AvailabilityVersions-157.2, Darwin 25 (commit

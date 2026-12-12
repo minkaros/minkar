@@ -4,7 +4,7 @@ This page is generated from [progress/status.toml](progress/status.toml) by
 `bmake progress`; [ROADMAP.md](ROADMAP.md) is the source of truth.
 
 <!-- progress:summary:begin -->
-_Updated 2026-12-10, darwin25 `91591bcfc8`_
+_Updated 2026-12-12, devel `eda1ec1519`_
 
 | Plan | Progress |  | Now | Next |
 | --- | --- | --- | --- | --- |
