@@ -73,9 +73,11 @@ from them.
   from Libinfo-538 inherit the APSL 1.1 (tools/check/apsl1x-origins.txt):
   those nothing built or installed (the Xcode project and its settings,
   pseudo_public.h and pseudo_private.h, rpc.subproj's README, .gitignore)
-  were removed on 12 Dec 2026; si_compare.c and .h, libinfo_common.h,
-  install_files.sh and nis.subproj's manual pages, which are used, wait to
-  be replaced.
+  were removed on 12 Dec 2026. On the same day libinfo_common.h and
+  xcodescripts/install_files.sh were rewritten in a clean room
+  (BSD-2-Clause, Minkar's) and nis.subproj's yp_*.3 pages removed: the
+  script installs ypclnt.3 (OpenBSD's) under their names. si_compare.c
+  and .h, which are used, wait to be replaced.
 - Libnotify: on the darwin25 branch, Libnotify-348.120.4 (Darwin 25, tag
   of github.com/apple-oss-distributions/Libnotify): the library's sources
   in libsystem_notify, notifyd's in BSD/usr.sbin/notifyd and notifyutil's
@@ -87,8 +89,9 @@ from them.
   (tools/check/apsl1x-origins.txt): those nothing built or installed (the
   tests, the Xcode project and its settings, the build scripts, the
   entitlements, the sandbox profile and the notify.conf of other
-  platforms) were removed on 12 Dec 2026; notify_probes.d, notify.conf
-  and notifyd's launchd plist are used and wait to be replaced.
+  platforms) were removed on 12 Dec 2026, and notify_probes.d too, as
+  nothing used it; notify.conf and notifyd's launchd plist were rewritten
+  in a clean room the same day (BSD-2-Clause, Minkar's).
 - Libsystem: Libsystem-1281.100.1 (its own 13 files; the directory holds
   the other components too) (SPDX:APSL-2.0). On the darwin25 branch, the
   files of those that Libsystem-1356 (Darwin 25, tag of

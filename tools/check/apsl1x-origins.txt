@@ -13,24 +13,9 @@
 # (hfs, Libinfo, Libnotify) on 2026-12-12: each inheriting file is identical
 # to a file of one of the tags, or a modified copy of one.
 
-root	Kernel/Extensions/hfs	APSL-1.2	hfs-556.60.1 and hfs-715.120.4
-root	BSD/sbin/fsck_hfs	APSL-1.2	hfs-556.60.1 (fsck_hfs)
-root	BSD/sbin/mount_hfs	APSL-1.2	hfs-556.60.1 (mount_hfs)
-root	BSD/sbin/newfs_hfs	APSL-1.2	hfs-556.60.1 (newfs_hfs)
 root	Libraries/Libsystem/libsystem_info	APSL-1.1	Libinfo-538 and Libinfo-600
-root	Libraries/Libsystem/libsystem_notify	APSL-1.1	Libnotify-348.120.4
-root	BSD/usr.sbin/notifyd	APSL-1.1	Libnotify-348.120.4 (notifyd)
-root	BSD/usr.bin/notifyutil	APSL-1.1	Libnotify-348.120.4 (notifyutil)
-root	SystemLibrary/LaunchDaemons/com.apple.notifyd.plist	APSL-1.1	Libnotify (notifyd/com.apple.notifyd.plist, modified)
 
 own	Kernel/Extensions/hfs/Makefile	ravynOS's bmake makefile (bac9c34d7e); not in any hfs tag
 own	Kernel/Extensions/hfs/hfs_encodings/makefile	ravynOS's bmake makefile (bac9c34d7e); not in any hfs tag
-own	BSD/sbin/fsck_hfs/Makefile	ravynOS's bmake makefile (91cefcc08b); not in any hfs tag
-own	BSD/sbin/fsck_hfs/dfalib/Makefile	ravynOS's bmake makefile (91cefcc08b); not in any hfs tag
-own	BSD/sbin/fsck_hfs/dfalib/include/Errors.h	ravynOS's include_next stub (91cefcc08b); not in any hfs tag
-own	BSD/sbin/fsck_hfs/dfalib/include/HFSVolumes.h	ravynOS's include_next stub (91cefcc08b); not in any hfs tag
-own	BSD/sbin/fsck_hfs/dfalib/include/MacMemory.h	ravynOS's include_next stub (91cefcc08b); not in any hfs tag
-own	BSD/sbin/mount_hfs/Makefile	ravynOS's bmake makefile (b54bb7b711); not in any hfs tag
-own	BSD/sbin/newfs_hfs/Makefile	ravynOS's bmake makefile (7ed3ee4abe); not in any hfs tag
 own	Libraries/Libsystem/libsystem_info/makefile	ravynOS's bmake makefile (bac9c34d7e); not in any Libinfo tag
 own	Libraries/Libsystem/libsystem_notify/Makefile	ravynOS's bmake makefile (bac9c34d7e); not in any Libnotify tag
