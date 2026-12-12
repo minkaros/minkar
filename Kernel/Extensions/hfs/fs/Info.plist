@@ -17,6 +17,13 @@
    come first, then a whole disk with no partitions, which only goes
    after the typed contents and before those of msdos.fs and exfat.fs
    (4000 and 4500).
+ - autodiskmount, in an FSMediaTypes entry (DAProbe.c): false keeps a
+   volume found there from being mounted when its disk appears (it is
+   still recognized, and mounts when asked). Measured on the reference
+   build, with disks attached without hdiutil's DiskArbitration session:
+   HFS Plus volumes in GPT 426F6F74-... and APM Apple_Boot partitions are
+   not mounted by themselves; those in GPT 48465300-..., APM Apple_HFS
+   and Apple_HFSX partitions and on a disk with no partitions are.
  - FSPersonalities: the program that repairs a volume. The names are
    diskutil's; the names users see come from FSPrivate.c.
  fsck(8) and mount(8) find fsck_hfs and mount_hfs in Resources by name.
@@ -53,6 +60,8 @@
 		</dict>
 		<key>426F6F74-0000-11AA-AA11-00306543ECAC</key>
 		<dict>
+			<key>autodiskmount</key>
+			<false/>
 			<key>FSMediaProperties</key>
 			<dict>
 				<key>Content Hint</key>
@@ -101,6 +110,8 @@
 		</dict>
 		<key>Apple_Boot</key>
 		<dict>
+			<key>autodiskmount</key>
+			<false/>
 			<key>FSMediaProperties</key>
 			<dict>
 				<key>Content Hint</key>
