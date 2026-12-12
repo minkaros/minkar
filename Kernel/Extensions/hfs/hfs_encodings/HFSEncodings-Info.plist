@@ -17,7 +17,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>English</string>
+	<string>en</string>
 	<key>CFBundleExecutable</key>
 	<string>hfs_encodings</string>
 	<key>CFBundleIdentifier</key>
