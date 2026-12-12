@@ -68,6 +68,9 @@ ${.OBJDIR}/cross/kuser/kinit: ${.OBJDIR}/xtools/asn1_compile
 	    --host=${CpuArch}-apple-darwin19 \
 	    --with-cross-tools=${.OBJDIR}/xtools/ ${H_OPTS}
 	cd ${.OBJDIR}/cross && ${GM} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C include
+	# lib/gssapi's test programs include gkrb5_err.h but only the library's
+	# objects depend on it, so with -j one may build before it exists.
+	cd ${.OBJDIR}/cross && ${GM} -C lib/gssapi gkrb5_err.h
 	cd ${.OBJDIR}/cross && ${GM} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C lib
 	cd ${.OBJDIR}/cross && ${GM} -j${.MAKE.JOBS:U1} ${NESTED_LOAD} -C kuser kinit kdestroy heimtools
 
