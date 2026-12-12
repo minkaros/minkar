@@ -22,11 +22,14 @@ import apsl1x  # noqa: E402
 APSL11 = 'APPLE PUBLIC SOURCE LICENSE\nVersion 1.1 - April 19, 1999\n'
 APSL12 = 'APPLE PUBLIC SOURCE LICENSE\nVersion 1.2 - January 4, 2001\n'
 APSL20 = 'APPLE PUBLIC SOURCE LICENSE\nVersion 2.0 - August 6, 2003\n'
-HDR20 = ('/*\n * @APPLE_LICENSE_HEADER_START@\n * subject to the Apple Public '
+HDR20 = ('/*\n * @APPLE_LICENSE_' 'HEADER_START@\n * subject to the Apple Public '
          'Source License Version 2.0 (the License).\n */\nint a;\n')
+# The headers are split so that this file itself does not read as one under
+# the APSL 1.1 to apsl1x.py.
 HDR11 = ('/*\n * Portions Copyright (c) 1999 Apple Computer, Inc.  All Rights '
          'Reserved.\n * This file contains Original Code as defined in the '
-         'Apple Public Source License Version 1.1 (the "License").\n */\n')
+         'Apple Public Source Lic'
+         'ense Version 1.1 (the "License").\n */\n')
 BSD2 = '/* SPDX-License-Identifier: BSD-2-Clause */\nint b;\n'
 BARE = '/* Copyright (c) 2007 Apple Inc. All rights reserved. */\nint c;\n'
 
