@@ -4,7 +4,6 @@
 # license of its repository (tools/check/apsl1x-origins.txt).
 BSD/sbin/fsck_hfs/dfalib/DecompData.h	APSL-1.2	inherited
 BSD/sbin/fsck_hfs/dfalib/DecompDataEnums.h	APSL-1.2	inherited
-BSD/sbin/fsck_hfs/dfalib/DecompMakeData.c	APSL-1.2	inherited
 BSD/sbin/fsck_hfs/dfalib/uuid.c	APSL-1.2	inherited
 BSD/usr.sbin/notifyd/notify.conf.MacOSX	APSL-1.1	inherited
 Kernel/Extensions/hfs/APPLE_LICENSE	APSL-1.2

@@ -10,7 +10,6 @@ SRCS =  BTree.c \
         BTreeTreeOps.c \
         BlockCache.c \
         CatalogCheck.c \
-        DecompMakeData.c \
         HardLinkCheck.c \
         SAllocate.c \
         SBTree.c \
