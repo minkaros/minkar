@@ -12,8 +12,9 @@
 # copied into the VM by boottest. The app is installed as a user would:
 # a disk image attached with hdiutil and the app copied to /Applications
 # with ditto, a zip or a tar expanded there. Then BUNDLE's EXECUTABLE is
-# started with the probe (bcprobe.dylib) and watched for SECONDS (40 by
-# default) until it shows a window or exits. One line says how far it
+# started as published, with nothing inserted into it, and watched for
+# SECONDS (40 by default) until it shows a window or exits; bcwatch follows
+# from outside how far dyld got in it (before-main or at-start). One line says how far it
 # got, then the app is quit and removed:
 #
 #   bc: NAME stage=N result=WORD menus=yes|no reason=TEXT
@@ -37,7 +38,7 @@
 
 name=$1 archive=$2 bundle=$3 exe=$4 wait=${5:-40}
 work=/private/tmp/bc/$name
-probe=/usr/local/tests/bc/bcprobe.dylib
+watch=/usr/local/tests/bc/bcwatch
 app=/Applications/$bundle
 
 report() {
@@ -330,7 +331,10 @@ as_user() {
 
 # Starts the app (OUT: its output file); sets launcher and pid.
 launch() {
-	as_user "DYLD_INSERT_LIBRARIES=$probe BCPROBE_OUT='$work/probe.txt' exec '$app/Contents/MacOS/$exe'" \
+	# The watcher first: it waits for the app's process (decided 12 Dec
+	# 2026: the published binary, nothing inserted).
+	"$watch" "$work/dyld.txt" "$app/Contents/MacOS/$exe" "$wait" > /dev/null 2>&1 &
+	as_user "exec '$app/Contents/MacOS/$exe'" \
 	    > "$1" 2>&1 < /dev/null &
 	launcher=$!
 	# The app's own process: the newest whose command line starts with its
@@ -399,7 +403,8 @@ dyld=$(grep -m 3 -E "Library not loaded|Symbol not found|Referenced from|Reason:
 # launchctl asuser says "Couldn't spawn command" whenever the command
 # ends with a status other than 0: the app's own last line says more.
 last=$(grep -v -e '^ *$' -e "^Couldn't spawn command" "$work/out.txt" | tail -1)
-if ! grep -q '^init$' "$work/probe.txt" 2>/dev/null; then
+sleep 0.5
+if ! grep -q '^init$' "$work/dyld.txt" 2>/dev/null; then
 	report 3 before-main "exit status $rc; $last"
 fi
-report 4 at-start "exit status $rc$(grep -q '^main-queue$' "$work/probe.txt" && echo ', after its run loop started'); $last"
+report 4 at-start "exit status $rc$(grep -q '^main$' "$work/dyld.txt" && echo ', after its main started'); $last"
