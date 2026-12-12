@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2004-2010 Apple, Inc. All rights reserved.
+ * Modifications Copyright (c) 2026 The Minkar contributors
  *
  * @APPLE_LICENSE_HEADER_START@
  * 
@@ -85,10 +86,17 @@
 #  error __DARWIN_ACL_SYNCHRONIZE != KAUTH_VNODE_SYNCHRONIZE
 #endif
 
+/*
+ * A permset is checked with _ACL_VALIDATE_SET before its word is used
+ * (aclvar.h): where the reference build crashes on the first or the last
+ * page of the address space, Minkar returns -1 with errno EINVAL, a
+ * deliberate difference (clean-room group libsystem_info-5).
+ */
+
 int
 acl_add_perm(acl_permset_t permset, acl_perm_t perm)
 {
-	/* XXX validate perms */
+	_ACL_VALIDATE_SET(permset);
 	_ACL_VALIDATE_PERM(perm);
 
 	permset->ap_perms |= perm;
@@ -98,7 +106,7 @@ acl_add_perm(acl_permset_t permset, acl_perm_t perm)
 int
 acl_clear_perms(acl_permset_t permset)
 {
-	/* XXX validate perms */
+	_ACL_VALIDATE_SET(permset);
 
 	permset->ap_perms = 0;
 	return(0);
@@ -107,7 +115,7 @@ acl_clear_perms(acl_permset_t permset)
 int
 acl_delete_perm(acl_permset_t permset, acl_perm_t perm)
 {
-	/* XXX validate perms */
+	_ACL_VALIDATE_SET(permset);
 	_ACL_VALIDATE_PERM(perm);
 
 	permset->ap_perms &= ~perm;
@@ -117,6 +125,7 @@ acl_delete_perm(acl_permset_t permset, acl_perm_t perm)
 int
 acl_get_perm_np(acl_permset_t permset, acl_perm_t perm)
 {
+	_ACL_VALIDATE_SET(permset);
 	_ACL_VALIDATE_PERM(perm);
 
 	return((perm & permset->ap_perms) ? 1 : 0);
@@ -135,6 +144,7 @@ int
 acl_set_permset(acl_entry_t entry, acl_permset_t permset)
 {
 	_ACL_VALIDATE_ENTRY(entry);
+	_ACL_VALIDATE_SET(permset);
 
 	entry->ae_perms = permset->ap_perms;
 	return(0);
