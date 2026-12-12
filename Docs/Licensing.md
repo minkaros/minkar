@@ -115,9 +115,20 @@ The records of incidents and the audit table are kept outside the repository.
   audit finds something, a revision group follows (5b, 5c, 5d-2, makefile-template-2,
   membership, kdebug's revision).
 - Behaviour is measured on Minkar's reference build made with the originals, never on the
-  vendor's system. Before each group, the SHA-256 of the reference image is checked against
-  the one meant for that group, so that the session measures the group's originals and not
-  its rewrite.
+  vendor's system (decided on 2026-12-10). The reference is built by the main session, the
+  auditor, without debugging symbols or internal names (the kernel keeps only its global
+  symbols, the kexts are built with `strip -x`). Before each round of measurements its
+  SHA-256 is checked against the one meant for that group, so that the session measures the
+  group's originals and not its rewrite; the session measures on a copy and deletes the copy
+  when it is done, and never while a full build is running.
+- How it is measured (decided on 2026-12-11): by passing values and reading results, and by
+  intercepting the public calls a program of the session makes on the reference build (their
+  names and arguments, with `DYLD_INSERT_LIBRARIES`). Never by dumping the library's internal
+  memory, disassembling, or `strings` or `nm` on the image's binaries. What a rewrite
+  reproduces is the effect a caller can see; a difference that depends only on a private
+  layout is not imitated (`acl_get_flag_np` on a flagset shifted inside an ACL).
+- A symbol the original declares and does not define is left that way (`acl_valid_link_np`,
+  decided on 2026-12-11).
 
 **The reference incident of 9 Dec 2026.** Group 5d (three faults gate M4 found in
 IOPCIFamily and IOGraphics) was measured, once, on a reference image built on 7 Dec, after
@@ -126,6 +137,26 @@ rewrites' own. The audit found it. The reference with the originals was put back
 revision group 5d-2 measured again: the MSI-X and display sleep fixes stood, and the second
 framebuffer's OpenGL index was corrected (`7a84d43a3e`). The SHA-256 check before each group
 is how it is prevented.
+
+## Where Minkar is stricter than the reference
+
+Where the reference build crashes or corrupts data, Minkar returns an error; where it leaves an
+`errno` that no documentation gives, Minkar does not imitate it. Minkar may be stricter than
+the reference, never less safe (decided on 2026-12-11; the freed ACL's entry on 2026-12-12).
+Each difference has its test, in the image tests:
+
+| Call | The reference | Minkar | Test |
+|---|---|---|---|
+| `acl_delete_entry` on an empty ACL | crashes | `EINVAL` | `libc-deliberate-differences` |
+| `acl_delete_entry` with an entry outside the ACL given | reads past the ACL | `EINVAL` | `libc-deliberate-differences` |
+| `acl_delete_entry` with an entry of an ACL already freed | returns 0 | `EINVAL` | `libc-deliberate-differences` |
+| The ACL functions with invalid pointers (NULL, small values, misaligned, mapped memory that is no ACL) | crash | `EINVAL`; unmapped memory may still crash, as there | `libc-acl-pointers` |
+| `res_query` with a NULL answer buffer | crashes | -1 | `libc-deliberate-differences` |
+| `getlastlogxbyname` finding nothing | leaves `errno` 21 | leaves `errno` alone | `libc-deliberate-differences` |
+
+**Not measured yet** (decided on 2026-12-12): what `acl_get_permset` and `acl_get_flagset_np`
+do with an invalid output pointer; and the flag functions do not check the flag value they are
+given, which is measured when another ACL group opens for another reason.
 
 ## Which branch
 

@@ -256,4 +256,4 @@ parallel.
 | `ProductVersion` raised with the API incomplete | Noisy stubs; gate BC before each rise |
 | Designated apps that are not representative | The list reviewed at each rise |
 | Unpublished pieces of the new kernel | Listed in ADR 0003; a prototype on a branch |
-| Licenses and clean room | A license review on every import |
+| Licenses and clean room | A license review on every import; interface values without a source are never invented: on 12 Dec 2026, 94 marks `MINKAR-INTERFACE-UNSOURCED` in 41 files of the tree, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |
