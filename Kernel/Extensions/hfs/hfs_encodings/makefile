@@ -4,7 +4,7 @@ KEXT = hfs_encodings
 KERNEL_PRIVATE = yes
 INFO_PLIST = HFSEncodings-Info.plist
 BUNDLE_IDENTIFIER = com.apple.filesystems.hfs.encodings.kext
-BUNDLE_VERSION = 1.0.0
+BUNDLE_VERSION = 1
 
 SRCS = hfs_encodinghint.c \
 	hfs_encodings_kext.cpp\
