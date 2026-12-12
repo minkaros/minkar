@@ -70,21 +70,42 @@ struct _acl_flagset {
 	ACL_SYNCHRONIZE)
 
 /*
- * A small integer cast to a pointer is never an ACL or an entry, and is
- * refused before it is read. Measured on the clean-room reference build
- * (clean-room group libsystem_info-3, 11 Dec 2026) with every value from
- * 0 to 256 as the acl_t or acl_entry_t argument of acl_valid, acl_dup,
- * acl_get_tag_type, acl_get_flagset_np and acl_delete_entry, and with 0,
- * 1, 2, 3, 4, 8, 0x10, 0xff, 0x100, 0xfff, 0x1000, 0xffff and 0x10000 for
- * every public function that takes one: 0 to 0x10 are refused (EINVAL),
- * and from 0x11 up the reference build reads the address and the program
- * dies of SIGSEGV. Minkar refuses everything below _ACL_MIN_ADDRESS
- * (EINVAL): a deliberate difference from the reference build, which
- * crashes on 0x11 to 0xfff. The bound is Minkar's own: the first page,
- * where no allocation lies.
+ * What a pointer must be before the structure behind it is read. Measured
+ * on the clean-room reference build with every public function that takes
+ * an acl_t or an acl_entry_t (clean-room groups libsystem_info-3 and
+ * libsystem_info-4, 11 Dec 2026; the values and results are in
+ * libsystem_info-4's record):
+ *
+ * - Small positive values (0x2 to 0x1100 one by one, then up to
+ *   0x100000000): 0x2 to 0x10 are refused (EINVAL); from 0x11 up the
+ *   reference build reads the address and dies of SIGSEGV.
+ * - Small negative values (-0x1 to -0x1100 one by one, then down to
+ *   -0x100000000): -0x1 to -0x10 are refused (EINVAL); from -0x11 down it
+ *   dies of SIGSEGV.
+ * - An ACL or an entry moved by -4 to +8 bytes, or one passed as the
+ *   other and moved by 1 to 3: refused (EINVAL).
+ * - Memory that is not mapped: SIGSEGV (SIGBUS for a PROT_NONE page);
+ *   also a pointer 2 bytes before the end of a mapped page followed by an
+ *   unmapped one. Mapped memory of zeros is refused (EINVAL).
+ *
+ * Minkar refuses (EINVAL) the first page and the last page of the address
+ * space, and any pointer not aligned as struct _acl and struct _acl_entry
+ * are, before it reads anything. Where the reference build crashes (0x11
+ * to 0xfff, -0x11 to -0x1000, a misaligned pointer at a page's end) that
+ * is a deliberate difference; the bounds are Minkar's own: no allocation
+ * lies in either page, and every ACL and entry is aligned. Unmapped
+ * memory that passes these checks still crashes, as on the reference
+ * build.
  */
 #define _ACL_MIN_ADDRESS	0x1000
-#define _ACL_PLAUSIBLE(p)	((uintptr_t)(p) >= _ACL_MIN_ADDRESS)
+#define _ACL_MAX_ADDRESS	(UINTPTR_MAX - _ACL_MIN_ADDRESS)
+#define _ACL_ALIGN_MASK		(__alignof__(struct _acl_entry) - 1)
+_Static_assert(__alignof__(struct _acl) == __alignof__(struct _acl_entry),
+    "ACLs and entries are checked with one alignment");
+#define _ACL_PLAUSIBLE(p)						\
+	((uintptr_t)(p) >= _ACL_MIN_ADDRESS &&				\
+	    (uintptr_t)(p) <= _ACL_MAX_ADDRESS &&			\
+	    ((uintptr_t)(p) & _ACL_ALIGN_MASK) == 0)
 /*
  * Measured: NULL, _FILESEC_REMOVE_ACL (both below _ACL_MIN_ADDRESS),
  * memory of zeros or of 0xff bytes, and an entry passed as an ACL are
