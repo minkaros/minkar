@@ -46,6 +46,7 @@
 #include <TargetConditionals.h>
 #include "netdb_async.h"
 #include "si_compare.h"
+#include "si_compare_internal.h"
 #include "si_module.h"
 
 #define SOCK_UNSPEC 0
@@ -912,7 +913,7 @@ _gai_addr_sort(const void *a, const void *b)
 /*
  * Minkar: sorts the entries as qsort with _gai_addr_sort does, with what
  * the kernel says about each destination asked once for the whole sort
- * (si_compare.h's snapshot), instead of again for every comparison.
+ * (si_compare_internal.h's snapshot), instead of again for every comparison.
  * Returns false, leaving the list as it was, if memory runs out.
  */
 static bool

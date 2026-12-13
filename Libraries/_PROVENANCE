@@ -85,8 +85,10 @@ from them.
   same day (the maintainer's decision of 12 Dec 2026) si_getaddrinfo.c
   was changed to sort getaddrinfo's answers with one reading of the
   network data for the whole sort (si_compare.h's snapshot functions);
-  it keeps the APSL 2.0, Apple's notice and its "Modifications
-  Copyright" line. The bootstrap stub
+  it keeps the APSL 2.0, the original notice and its "Modifications
+  Copyright" line. On 13 Dec 2026 the snapshot functions moved to
+  lookup.subproj/si_compare_internal.h (BSD-2-Clause, Minkar's), which
+  is not installed. The bootstrap stub
   Libraries/bootstrap/stubs/usr/lib/system/libsystem_info.tbd lost
   _si_destination_create_control_socket and _set_loopback_ifindex,
   which the library no longer has and nothing in the tree uses.
