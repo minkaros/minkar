@@ -19,6 +19,8 @@ void boot_progress_start(const struct vc_info *v);
 void boot_progress_screen(const struct vc_info *v);
 /* The bar to percent (it only moves forward; 100 ends it). */
 void boot_progress_set(unsigned int percent);
+/* The kernel's timers run: the bar creeps on from here. */
+void boot_progress_timers_ready(void);
 unsigned int boot_progress_get(void);
 /* The console turned off (pause) and on again. */
 void boot_progress_pause(boolean_t pause);

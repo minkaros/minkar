@@ -57,7 +57,7 @@ extern "C" {
 void InitIOKit(void *dtTop);
 void ConfigureIOKit(void);
 void StartIOKitMatching(void);
-void boot_progress_set(unsigned int percent);   /* Minkar: the boot screen's bar */
+void boot_progress_timers_ready(void);   /* Minkar: the boot screen's bar */
 void IORegistrySetOSBuildVersion(char * build_version);
 void IORecordProgressBackbuffer(void * buffer, size_t size, uint32_t theme);
 
@@ -180,9 +180,9 @@ StartIOKitMatching(void)
 {
 	SOCD_TRACE_XNU(START_IOKIT, SOCD_TRACE_MODE_NONE);
 	assert(gRootNub != NULL);
-	/* Minkar: the boot screen's bar, its 15 % step: the drivers are
-	   matched from here until the root device is found (25 %). */
-	boot_progress_set(15);
+	/* Minkar: the boot screen's bar creeps on from here: the drivers are
+	   matched until the root device is found (25 %). */
+	boot_progress_timers_ready();
 	bool ok = gRootNub->startIOServiceMatching();
 	if (__improbable(!ok)) {
 		panic("Failed to start IOService matching");
