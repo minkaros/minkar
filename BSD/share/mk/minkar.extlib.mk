@@ -553,6 +553,13 @@ _install-extlib: .PHONY
 _INSTALLED =	${.OBJDIR}/.minkar-installed
 .if defined(EXTLIB_TEST) && ${EXTLIB_TEST} == "yes"
 _INSTALLS =	${TEST_DIR}
+# A test's runner and its list of left-out tests are installed with it.
+_INSTALL_INPUTS =
+.for f in run.sh skip.txt
+.if exists(${.CURDIR}/${f})
+_INSTALL_INPUTS += ${.CURDIR}/${f}
+.endif
+.endfor
 .elif defined(EXTLIB_HOST) && ${EXTLIB_HOST} == "yes"
 _INSTALLS =	${HOST_PREFIX}
 .else
@@ -562,7 +569,7 @@ _INSTALLS =	${EXTLIB_LIBS:@l@${SYSROOT_DIR}${LIB_DEST}/${l}@} \
 .endif
 install-extlib: .PHONY build-extlib
 	@uptodate=yes; \
-	for f in ${.CURDIR}/Makefile ${MK_DIR}/minkar.extlib.mk; do \
+	for f in ${.CURDIR}/Makefile ${MK_DIR}/minkar.extlib.mk ${_INSTALL_INPUTS}; do \
 		[ ${_INSTALLED} -nt $$f ] || uptodate=no; \
 	done; \
 	for f in ${_INSTALLS}; do [ -e $$f ] || uptodate=no; done; \
