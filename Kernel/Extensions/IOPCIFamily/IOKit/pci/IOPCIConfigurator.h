@@ -344,6 +344,12 @@ class IOPCIConfigurator : public IOService
 
     IOPCIRange *            fConsoleRange;
     IOPCIScalar             fPFMConsole;
+    /* Minkar: the device and BAR the firmware's console is in, and the
+       BAR's address then (see configure()). */
+    IOPCIConfigEntry *      fConsoleDevice;
+    int                     fConsoleBar;
+    IOPCIScalar             fConsoleBarStart;
+    IOPCIScalar             fConsoleFirmware;
 
     OSSet *                 fChangedServices;
     uint32_t				fWaitingPause;
@@ -378,6 +384,7 @@ protected:
 	int32_t bridgeFinalizeConfigProc(void * unused, IOPCIConfigEntry * bridge);
 
     void    configure(uint32_t options);
+    bool    consoleBarKept(void);
     void    bridgeScanBus(IOPCIConfigEntry * bridge, uint8_t busNum);
 
     void    logAllocatorRange(IOPCIConfigEntry * device, IOPCIRange * range, char c);
