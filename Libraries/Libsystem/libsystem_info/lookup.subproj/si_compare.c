@@ -39,6 +39,7 @@
 #define SIC_NETSRC_VERSION	2
 
 #define SIC_FLAG_DEPRECATED	0x0004	/* NETSRC_FLAG_IP6_DEPRECATED */
+#define SIC_FLAG_OPTIMISTIC	0x0008	/* NETSRC_FLAG_IP6_OPTIMISTIC */
 #define SIC_FLAG_ROUTEABLE	0x0020	/* NETSRC_FLAG_ROUTEABLE */
 #define SIC_FLAG_DIRECT		0x0040	/* NETSRC_FLAG_DIRECT */
 
@@ -458,16 +459,29 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 		return r;
 
 	/*
-	 * Rule 3 compares whether the source addresses are deprecated, the
-	 * other way round from RFC 6724, as the reference build does
-	 * (measured: 2001:db8:7::2, whose source 2001:db8:7::15 is
-	 * deprecated, is preferred to 2001:db8:8::2, whose source is not,
-	 * and, against the scope rule, to fe80::2; registro-si-compare.md,
-	 * class 2). Kept so that published binaries see the order they were
-	 * built against; the maintainer is asked whether to follow the RFC.
+	 * Rule 3: avoid deprecated addresses. RFC 6724, section 6: "If
+	 * Source(DA) is deprecated and Source(DB) is not, then prefer DB."
+	 * A deliberate difference from the reference build, which prefers
+	 * the destination whose source is deprecated (measured,
+	 * registro-si-compare.md, class 2); the maintainer decided on
+	 * 12 Dec 2026 to follow the RFC.
 	 */
-	if ((r = SIC_PREFER(d1.rep.flags & SIC_FLAG_DEPRECATED,
-	    d2.rep.flags & SIC_FLAG_DEPRECATED)) != 0)
+	if ((r = SIC_PREFER(!(d1.rep.flags & SIC_FLAG_DEPRECATED),
+	    !(d2.rep.flags & SIC_FLAG_DEPRECATED))) != 0)
+		return r;
+
+	/*
+	 * Rule 3 bis: avoid optimistic addresses (RFC 4429, Optimistic
+	 * Duplicate Address Detection, whose address selection prefers a
+	 * preferred address to an optimistic one): if Source(DA) is
+	 * optimistic and Source(DB) is not, prefer DB, and the other way
+	 * round. The kernel marks such a source with netsrc's
+	 * NETSRC_FLAG_IP6_OPTIMISTIC. Decided by the maintainer on
+	 * 12 Dec 2026 together with rule 3, whatever the reference build
+	 * does (registro-si-compare-2.md, point 2).
+	 */
+	if ((r = SIC_PREFER(!(d1.rep.flags & SIC_FLAG_OPTIMISTIC),
+	    !(d2.rep.flags & SIC_FLAG_OPTIMISTIC))) != 0)
 		return r;
 
 	/* Rule 4 (home addresses) has nothing to go on: no mobile IPv6. */
