@@ -277,7 +277,9 @@ source is deprecated, or optimistic, goes after one whose source is not, where t
 build puts it first. Equal destinations compare equal and the comparison is symmetric, where
 the reference build's per-process cache makes a destination it holds win over one it has to ask
 about (a destination compared with itself, or one first given with a malformed `sa_len`, changes
-later results). getaddrinfo reads the network data once per sort and gives the order
+later results; after a malformed call the reference build also stops preferring a directly
+attached destination for the rest of the process, measured 13 Dec 2026). In Minkar a call never
+depends on an earlier one. getaddrinfo reads the network data once per sort and gives the order
 pairwise comparisons give. Each has its test in
 `si-compare`, which fails on the reference build for these cases only. Minkar keeps the kernel's
 answers for one second per process, as the reference build does (measured: from when they were
