@@ -327,7 +327,18 @@ sic_request(struct sic_dst *d, struct sic_request *req)
 	 * link-local and goes first).
 	 */
 	family_len = sic_family_len(d->sa);
-	if (d->sa->sa_len < family_len) {
+	if (d->sa->sa_len < 2) {
+		/*
+		 * A sa_len of 0 or 1, which does not even cover sa_family,
+		 * gives a scope smaller than any other: such a destination goes
+		 * before every other malformed IP one (sa_len 2 to 15 for IPv4,
+		 * 2 to 27 for IPv6), whatever either address is, and ties with
+		 * another of sa_len 0 or 1 (measured, registro-si-compare-3.md,
+		 * point 4: 7 addresses of each family, every short sa_len, both
+		 * orders, with statistics true and false, one call per process).
+		 */
+		d->scope = 0;
+	} else if (d->sa->sa_len < family_len) {
 		union sic_sockaddr part;
 
 		memset(&part, 0, sizeof(part));
