@@ -489,6 +489,21 @@ sic_usable(const struct sic_dst *d)
 	return d->answered && sic_is_ip(&d->rep.src.sa);
 }
 
+/* Connection history (with statistics): only failed attempts, more than 10. */
+static bool
+sic_failing(const struct sic_dst *d)
+{
+	return d->answered && d->rep.connection_attempts > 10 &&
+	    d->rep.connection_successes == 0;
+}
+
+/* Connection history (with statistics): at least one success. */
+static bool
+sic_succeeded(const struct sic_dst *d)
+{
+	return d->answered && d->rep.connection_successes > 0;
+}
+
 /*
  * Is the destination's source an address of an encapsulating transition
  * mechanism, as RFC 6724's policy table names them: 6to4 (2002::/16,
@@ -835,11 +850,19 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 	 * NETSRC_FLAG_ROUTEABLE, goes after one it finds a route for, above).
 	 *
 	 * The connection history netsrc gives (attempts and successes on the
-	 * destination's route) does not change the order (measured,
-	 * registro-si-compare-2.md, point 4: from none to 17136 attempts and
-	 * 9072 successes, routes with nearly every connection failed against
-	 * routes with nearly every one succeeded, both ways, always 0), and
-	 * Minkar does not use it.
+	 * destination's route): a destination with more than 10 attempts and
+	 * no success goes after one with successes, before every rule below,
+	 * the loopback one included (measured, registro-si-compare-3.md,
+	 * point 2: 1 to 10 attempts without success tie with a route with
+	 * successes, 11 to 401 lose; against a route without history, or
+	 * another one with only failed attempts, they tie; one success is
+	 * enough not to lose; the other route's failed attempts do not
+	 * matter). registro-si-compare-2.md, point 4, saw no difference
+	 * because its failing routes had a few successes.
+	 * MINKAR-INTERFACE-UNSOURCED: a route with successes also has a round
+	 * trip time and one without has none, so whether the reference build
+	 * goes by the successes or by the round trip time could not be told
+	 * apart; Minkar goes by the successes.
 	 *
 	 * MINKAR-INTERFACE-UNSOURCED: what else the reference build might
 	 * order by when statistics is true could not be measured in the test
@@ -851,6 +874,9 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 	 * against an unknown one does not change it.
 	 */
 	if (statistics) {
+		if ((r = SIC_PREFER(!sic_failing(d1) || !sic_succeeded(d2),
+		    !sic_failing(d2) || !sic_succeeded(d1))) != 0)
+			return r;
 		/* Prefer a destination reached through a loopback interface. */
 		if ((r = SIC_PREFER(d1->loopback, d2->loopback)) != 0)
 			return r;
