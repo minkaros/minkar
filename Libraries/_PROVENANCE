@@ -81,7 +81,10 @@ from them.
   (BSD-2-Clause, Minkar's): from their callers, RFC 6724, the kernel's
   netsrc control (Kernel/xnu/bsd/net/netsrc.h and netsrc.c, APSL 2.0)
   and measurements of Minkar's reference build; no code from FreeBSD's
-  getaddrinfo.c, which was reviewed for the group, was taken.
+  getaddrinfo.c, which was reviewed for the group, was taken. The
+  bootstrap stub Libraries/bootstrap/stubs/usr/lib/system/libsystem_info.tbd
+  lost _si_destination_create_control_socket and _set_loopback_ifindex,
+  which the library no longer has and nothing in the tree uses.
 - Libnotify: on the darwin25 branch, Libnotify-348.120.4 (Darwin 25, tag
   of github.com/apple-oss-distributions/Libnotify): the library's sources
   in libsystem_notify, notifyd's in BSD/usr.sbin/notifyd and notifyutil's
