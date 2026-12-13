@@ -873,9 +873,15 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 	 * point 2: 10.0.3.2, directly on en1 once en1 has no IPv4 address, so
 	 * with no source and not routeable, with 3 successes goes before
 	 * 10.0.2.9, directly on en0, and 127.0.0.9, on lo0, both routeable
-	 * with 15 failed attempts; with statistics false it goes after them;
-	 * with only failed attempts it goes after every routeable
-	 * destination, by rule 1).
+	 * with 15 failed attempts; with statistics false it goes after them,
+	 * by rule 1). With 15 failed attempts and no success instead, it
+	 * goes after every routeable destination measured, with statistics
+	 * true and false (the same point). Against 10.0.2.2, which has
+	 * successes, this rule decides when statistics is true (rule 1 would
+	 * give the same order, so this case alone does not tell them apart);
+	 * against 10.0.2.8 and 8.8.8.8, without history, and against 10.0.2.9
+	 * and 127.0.0.9, with only failed attempts too, this rule ties and
+	 * rule 1 decides.
 	 * So this rule is not transitive: with three destinations otherwise
 	 * alike, one with only failures (F), one without history (N) and one
 	 * with successes (S), F ties with N and N with S, but S goes before F.
