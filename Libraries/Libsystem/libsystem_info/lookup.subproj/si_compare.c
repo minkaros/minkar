@@ -2,7 +2,8 @@
  * SPDX-License-Identifier: BSD-2-Clause
  * Copyright (c) 2026 The Minkar contributors
  *
- * Destination address ordering for libsystem_info (si_compare.h).
+ * Destination address ordering for libsystem_info (si_compare.h, and
+ * si_compare_internal.h within the library).
  *
  * Written in a clean room. The interface comes from the callers
  * (lookup.subproj/si_getaddrinfo.c, configd's IPMonitor/ip_plugin.c); the
@@ -33,6 +34,7 @@
 #include <unistd.h>
 
 #include "si_compare.h"
+#include "si_compare_internal.h"
 
 /*
  * The netsrc kernel control: its name, request and version 2 reply
