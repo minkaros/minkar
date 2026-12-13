@@ -287,15 +287,29 @@ source is deprecated, or optimistic, goes after one whose source is not, where t
 build puts it first. Equal destinations compare equal and the comparison is symmetric, where the
 reference build's per-process cache makes a destination it holds win over one it has to ask
 about (a destination compared with itself, or one first given with a malformed `sa_len`, changes
-later results within that second). Past the second, a call with a malformed `sa_len` that
-reaches at least one byte of the address, or is 0 or 1 (measured: 0, 1, 5 to 8, 10, 12, 14 and
-15 for IPv4; 0, 1, 16, 20, 24, 26 and 27 for IPv6), changes the later results of the reference
-build's process for every pair measured, with statistics true and false, whatever the malformed
-address, for as long as measured (two minutes for one pair; measured 13 Dec 2026 on seven IPv4
-and IPv6 pairs, each decided by another rule: directly attached, loopback, routeable, history;
-so it is not only the directly-attached rule, nor only the statistics rules, nor only the
-malformed address; `sa_len` 2, 3 and 4 for IPv4 and 2 and 8 for IPv6, which reach no byte of it,
-change nothing). In Minkar a call never depends on an earlier one. getaddrinfo reads the network
+later results within that second). Past the second, the reference build's process gives other
+results after one call with a malformed `sa_len`. Measured 13 Dec 2026, one process per
+malformed call, then seven pairs 1.2 s later, each decided by another rule when statistics is
+true: four by the directly-attached rule (10.0.2.2 and 10.0.3.2 against 8.8.8.8, 10.0.2.2
+against 9.9.9.9, fec0::2 against fec0::99), one by the loopback rule (192.0.2.5 through lo0
+against 10.0.2.2), one by the routeable check (2001:db8::1 against 2001:db8::2 through an
+interface that does not exist) and one by the connection history (127.0.0.9 with 15 refused
+connections against 10.0.2.2). The malformed calls that change them: 10.0.2.2 with `sa_len` 0,
+1, 5 to 8, 10, 12, 14 and 15, and fec0::2 with 0, 1, 16, 20, 24, 26 and 27, each as the first
+argument with statistics true; and, with `sa_len` 8 (or 0 for both), the call with statistics
+false, as the second argument, against an IPv6 destination, with both malformed (fe80::1 and
+10.0.2.2) and with another address (192.0.2.77, in no pair). After any of them, with statistics
+true six of the seven pairs change (the four directly attached ones from 1 to 0, the loopback one
+from 1 to -1, the history one from -1 to 1) and the routeable one stays 1; with statistics false
+one changes (the routeable one, from -1 to 1) and the other six stay as they were. Both then give
+the same result for each pair. So it is not only the directly-attached rule, nor only the
+statistics rules, nor only the malformed address. How long: the first directly-attached pair
+measured with statistics true still changed at 1.2, 5.2, 20.2, 60.2 and 120.2 s after
+10.0.2.2 with `sa_len` 8; after fec0::2 with `sa_len` 0, the loopback pair still changed at
+93.9 s and that directly-attached pair at 95 s; every other case was measured at 1.2 s only.
+Measured to change nothing: 10.0.2.2 with `sa_len` 2, 3 and 4 and fec0::2 with 2 and 8 (which
+reach no byte of the address), `sa_len` 29, and `si_destination_compare_no_dependencies`. Other
+lengths, addresses, pairs and times were not measured. In Minkar a call never depends on an earlier one. getaddrinfo reads the network
 data once per sort and gives the order pairwise comparisons give (checked in `si-compare`'s
 class 16 with lists of three to eight destinations that every pair orders strictly, in several
 input orders; where the history makes the comparison intransitive, class 17, both give the
