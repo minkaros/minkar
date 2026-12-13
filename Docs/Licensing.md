@@ -289,12 +289,14 @@ reference build's per-process cache makes a destination it holds win over one it
 about (a destination compared with itself, or one first given with a malformed `sa_len`, changes
 later results within that second). Past the second, the reference build's process gives other
 results after one call with a malformed `sa_len`. Measured 13 Dec 2026, one process per
-malformed call, then seven pairs 1.2 s later, each decided by another rule when statistics is
-true: four by the directly-attached rule (10.0.2.2 and 10.0.3.2 against 8.8.8.8, 10.0.2.2
-against 9.9.9.9, fec0::2 against fec0::99), one by the loopback rule (192.0.2.5 through lo0
-against 10.0.2.2), one by the routeable check (2001:db8::1 against 2001:db8::2 through an
-interface that does not exist) and one by the connection history (127.0.0.9 with 15 refused
-connections against 10.0.2.2). The malformed calls that change them: 10.0.2.2 with `sa_len` 0,
+malformed call, then seven pairs 1.2 s later. Each pair is one that a rule applied only with
+statistics true decides (before any malformed call, its result with statistics true differs
+from its result with statistics false), and four of them share a rule, so four rules in all:
+the directly-attached rule four pairs (10.0.2.2 and 10.0.3.2 against 8.8.8.8, 10.0.2.2 against
+9.9.9.9, fec0::2 against fec0::99), the loopback rule one (192.0.2.5 through lo0 against
+10.0.2.2), the routeable check one (2001:db8::1 against 2001:db8::2 through an interface that
+does not exist) and the connection history one (127.0.0.9 with 15 refused connections against
+10.0.2.2). The malformed calls that change them: 10.0.2.2 with `sa_len` 0,
 1, 5 to 8, 10, 12, 14 and 15, and fec0::2 with 0, 1, 16, 20, 24, 26 and 27, each as the first
 argument with statistics true; and, with `sa_len` 8 (or 0 for both), the call with statistics
 false, as the second argument, against an IPv6 destination, with both malformed (fe80::1 and
