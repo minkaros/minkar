@@ -490,6 +490,22 @@ sic_usable(const struct sic_dst *d)
 }
 
 /*
+ * Is the destination's source an address of an encapsulating transition
+ * mechanism, as RFC 6724's policy table names them: 6to4 (2002::/16,
+ * RFC 3056) or Teredo (2001::/32, RFC 4380)? (rule 7)
+ */
+static bool
+sic_transition_source(const struct sic_dst *d)
+{
+	const uint8_t *a = d->rep.src.sin6.sin6_addr.s6_addr;
+
+	if (!d->answered || d->rep.src.sa.sa_family != AF_INET6)
+		return false;
+	return (a[0] == 0x20 && a[1] == 0x02) ||
+	    (a[0] == 0x20 && a[1] == 0x01 && a[2] == 0 && a[3] == 0);
+}
+
+/*
  * What the kernel answered, kept for a second (decided by the maintainer
  * on 12 Dec 2026, after measuring that getaddrinfo asking the kernel on
  * every call was slower than on the reference build). As on the reference
@@ -886,12 +902,22 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 		return d1->rep.dstprecedence > d2->rep.dstprecedence ? 1 : -1;
 
 	/*
-	 * Rule 7 (prefer native transport) is not applied, as on the
-	 * reference build (measured, registro-si-compare-2.md, point 3: a
-	 * destination reached through the 6to4 interface stf0 and one reached
-	 * natively through en1, the same in all else, are ordered by rule 9
-	 * alone, both with statistics true and false).
+	 * Rule 7: prefer native transport. A destination whose source is a
+	 * 6to4 (2002::/16) or Teredo (2001::/32) address goes after one whose
+	 * source is not, whatever interface either goes out through
+	 * (measured, registro-si-compare-3.md, point 1: with labels and
+	 * precedences tied, a native ULA or global source beats a 6to4 or
+	 * Teredo one, on stf0 or on en0, even where rule 9 favours the
+	 * tunnelled one; 6to4 against Teredo, and a 3ffe::/16 source against a
+	 * native one, tie; a native source on the tunnel interface gif0, with
+	 * its endpoints set, is not affected; rule 6 comes first). Both with
+	 * statistics true and false. MINKAR-INTERFACE-UNSOURCED: whether the
+	 * reference build goes by the source's address or by its label in the
+	 * kernel's policy table could not be told apart with the default
+	 * table; Minkar goes by the address, as RFC 6724 names the mechanisms.
 	 */
+	if ((r = SIC_PREFER(!sic_transition_source(d1), !sic_transition_source(d2))) != 0)
+		return r;
 
 	/* Rule 8: prefer smaller scope. */
 	if (d1->scope != d2->scope)
