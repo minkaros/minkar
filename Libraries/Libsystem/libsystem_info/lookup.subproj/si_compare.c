@@ -842,6 +842,33 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 		return 0;
 
 	/*
+	 * With statistics true, the connection history netsrc gives (attempts
+	 * and successes on the destination's route) comes first: a destination
+	 * with more than 10 attempts and no success goes after one with
+	 * successes, before every rule below (measured, registro-si-compare-3.md,
+	 * point 2: 1 to 10 attempts without success tie with a route with
+	 * successes, 11 to 401 lose; against a route without history, or
+	 * another one with only failed attempts, they tie; one success is
+	 * enough not to lose; the other route's failed attempts do not
+	 * matter). registro-si-compare-2.md, point 4, saw no difference
+	 * because its failing routes had a few successes. It comes before
+	 * rule 1 and NETSRC_FLAG_ROUTEABLE (measured, registro-si-compare-4.md,
+	 * point 2: 10.0.3.2, directly on en1 once en1 has no IPv4 address, so
+	 * with no source and not routeable, with 3 successes goes before
+	 * 10.0.2.9, directly on en0, and 127.0.0.9, on lo0, both routeable
+	 * with 15 failed attempts; with statistics false it goes after them;
+	 * with only failed attempts it goes after every routeable
+	 * destination, by rule 1).
+	 * MINKAR-INTERFACE-UNSOURCED: a route with successes also has a round
+	 * trip time and one without has none, so whether the reference build
+	 * goes by the successes or by the round trip time could not be told
+	 * apart; Minkar goes by the successes.
+	 */
+	if (statistics && (r = SIC_PREFER(!sic_failing(d1) || !sic_succeeded(d2),
+	    !sic_failing(d2) || !sic_succeeded(d1))) != 0)
+		return r;
+
+	/*
 	 * Rule 1: avoid unusable destinations, those netsrc gives no IP
 	 * source for (an IPv6 destination always gets one, :: when there is
 	 * no route); with statistics true, then those it finds no route for.
@@ -864,21 +891,6 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 	 * 6724's rule 2; a destination the kernel finds no route for, without
 	 * NETSRC_FLAG_ROUTEABLE, goes after one it finds a route for, above).
 	 *
-	 * The connection history netsrc gives (attempts and successes on the
-	 * destination's route): a destination with more than 10 attempts and
-	 * no success goes after one with successes, before every rule below,
-	 * the loopback one included (measured, registro-si-compare-3.md,
-	 * point 2: 1 to 10 attempts without success tie with a route with
-	 * successes, 11 to 401 lose; against a route without history, or
-	 * another one with only failed attempts, they tie; one success is
-	 * enough not to lose; the other route's failed attempts do not
-	 * matter). registro-si-compare-2.md, point 4, saw no difference
-	 * because its failing routes had a few successes.
-	 * MINKAR-INTERFACE-UNSOURCED: a route with successes also has a round
-	 * trip time and one without has none, so whether the reference build
-	 * goes by the successes or by the round trip time could not be told
-	 * apart; Minkar goes by the successes.
-	 *
 	 * MINKAR-INTERFACE-UNSOURCED: what else the reference build might
 	 * order by when statistics is true could not be measured in the test
 	 * VM, where every round trip time the kernel records is its minimum,
@@ -889,9 +901,6 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 	 * against an unknown one does not change it.
 	 */
 	if (statistics) {
-		if ((r = SIC_PREFER(!sic_failing(d1) || !sic_succeeded(d2),
-		    !sic_failing(d2) || !sic_succeeded(d1))) != 0)
-			return r;
 		/*
 		 * Both routeable here, or neither. Between two destinations the
 		 * kernel finds no usable route for, being on a directly attached
