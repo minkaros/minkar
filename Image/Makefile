@@ -59,8 +59,10 @@ EFILOADER_TOOLS =	${ROOT_BINARY_DIR}/src/efiloader-tools
 LOADER =		${EFILOADER_SRC}/Build/EmulatorX64/DEBUG_CLANGDWARF/X64/loader.efi
 
 IMAGE ?=		${ROOT_BINARY_DIR}/Minkar.img
-# 3 GB: room for large apps (Firefox) and their caches in the test VMs.
-IMAGE_SIZE_MB ?=	3072
+# 4.5 GB: room for large apps and their caches in the test VMs; gate BC
+# installs UTM (1.4 GB) on a system that leaves 1.4 GB of 3 GB free. A
+# sparse file: only what is written takes room on the host.
+IMAGE_SIZE_MB ?=	4608
 KERNELCACHE ?=		${ROOT_BINARY_DIR}/kernelcache
 # msgbuf: dmesg keeps the whole boot (a release kernel's 16 KB fill before
 # the login; the NVMe test reads its driver's boot lines there). -v: the
