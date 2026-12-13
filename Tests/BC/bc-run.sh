@@ -396,8 +396,10 @@ fi
 wait "$launcher"
 rc=$?
 dmesg > "$work/dmesg.after"
-refused=$(diff "$work/dmesg.before" "$work/dmesg.after" | grep "MinkarCodeIntegrity: refused" | head -1)
-[ -n "$refused" ] && report 1 signature "${refused#> }"
+# From the policy's own words on: a kernel line printed without a newline
+# before it (a TCP connection's summary) or a timestamp is not the reason.
+refused=$(diff "$work/dmesg.before" "$work/dmesg.after" | grep -o "MinkarCodeIntegrity: refused.*" | head -1)
+[ -n "$refused" ] && report 1 signature "$refused"
 dyld=$(grep -m 3 -E "Library not loaded|Symbol not found|Referenced from|Reason: " "$work/out.txt" | sed 's/^ *//' | tr '\n' ' ')
 [ -n "$dyld" ] && report 2 no-load "$dyld"
 # launchctl asuser says "Couldn't spawn command" whenever the command
