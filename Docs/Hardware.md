@@ -81,7 +81,7 @@ requirement above; it was `-cpu Westmere` until 7 Nov 2026; with
 | Network | Intel I219-V (PCH LAN) | ping on the LAN (`MinkarE1000`); TSO only at 1000 Mb/s, after the transmit unit hung at 100 Mb/s (2026-11-15) |
 | Network | Intel I211 | DHCP and ping on the LAN (`MinkarE1000`) |
 | Sound | HDMI through the RX 6600 (`MinkarHDA`) | The display's speakers, 48 kHz stereo (2026-11-15, R2) |
-| Wi-Fi | Intel (M.2) | No driver |
+| Wi-Fi and Bluetooth | Broadcom BCM94360CS2 (BCM4360, 802.11ac; PCI 14e4:43a0, subsystem 106b:0117), the Bluetooth half on USB | No driver; the PCI device is seen (2026-12-13). The Bluetooth device on the root hub's port 7 is not configured: its descriptor is read only in part |
 
 Images for it are built with `GRAPHICS_MODE=native` and the boot arguments
 `-v debug=0x14e keepsyms=1 kprintf_console=1 pci_keep_console=1
