@@ -345,9 +345,15 @@ sic_request(struct sic_dst *d, struct sic_request *req)
 		 * 8.8.8.8 through interface 99, both orders, statistics true and
 		 * false). That measurement does not tell which rule decides: rule
 		 * 8, by this scope 0, or an earlier one would give the same order.
-		 * For sa_len 2 to 4 of 169.254.1.1, whose scope is global, it
-		 * does: they also beat 169.254.1.1 through interface 99, which
-		 * rule 8 would put first, so a rule before rule 8 decides there.
+		 * For sa_len 2 to 4 of 169.254.1.1 it does. Their scope compares
+		 * as global (measured, registro-si-compare-6.md, point 4: sa_len
+		 * 2, 3 and 4 of 169.254.1.1, 8.8.8.8, 127.0.0.1 and 10.0.2.2, which
+		 * reach no byte of the address, tie with 169.254.1.1 and 8.8.8.8 of
+		 * sa_len 5, which are global, and go after 169.254.1.1 of sa_len 6
+		 * and 7 and 127.0.0.1 of sa_len 5 and 7, which are link-local,
+		 * both orders, statistics true and false, one call per process),
+		 * and they also beat 169.254.1.1 through interface 99, which rule
+		 * 8 would put first, so a rule before rule 8 decides there.
 		 * MINKAR-INTERFACE-UNSOURCED: in Minkar rule 5 decides first for
 		 * sa_len 0 and 1 too (the malformed destination's labels, both 0,
 		 * match; the other's source label is 0 and its destination label
