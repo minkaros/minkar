@@ -323,7 +323,13 @@ reference build for these cases only. Minkar keeps the kernel's answers for one 
 process, as the reference build does (measured: from when they were asked for, not renewed by
 use, not dropped by a route change; decided 12 Dec 2026 so that repeated resolutions are not
 slower than on the reference build), but only to avoid asking again: the comparison never
-depends on where an answer came from.
+depends on where an answer came from. With statistics true the comparison also has strict
+cycles (A before B, B before C, C before A), the same on both: measured on 13 Dec 2026 with
+every pair of six IPv4 destinations within one network state, three cycles, each through
+10.0.3.2 with successes and no usable route, and qsort(3) of one of those trios gives the same
+three input-dependent orders on both. In Minkar the history rule, rule 1 and the loopback and
+directly-attached rules make them; which rule decides each pair on the reference build was not
+measured.
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
