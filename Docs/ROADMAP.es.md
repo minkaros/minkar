@@ -198,12 +198,17 @@ abajo usan los nombres de su día).
   liblaunch, libxpc, libnotify, syslogd, los puertos de CoreFoundation, IOKitUser y
   SystemConfiguration, así que toda tarea lleva el endurecimiento de Mach y todo binario de
   plataforma las restricciones de plataforma. El gate M2 pasa con KVM y con TCG, también el
-  M3, el gate BC como antes, y el gate M4 en QEMU y en el PC 1 (`86ce7c2867`, `7a84d43a3e`). Queda:
-  los ficheros de firma de código en la sala limpia, las relajaciones que lista el ADR (casi
-  todas en el bloque 4), el PC 2.
+  M3, el gate BC como antes, y el gate M4 en QEMU y en el PC 1 (`86ce7c2867`, `7a84d43a3e`). Los
+  ficheros de firma de código se reescribieron en la sala limpia (10 dic 2026). Bloque 4
+  hecho el 13 dic 2026: los atajos del ADR retirados o anotados como permanentes
+  (`d585f5cfa0`, `5e4f2bcb27`, `6d362369ed`, `435504ba73`), System Integrity Protection
+  aplicada (`0cf145a744`), los binarios de plataforma con `CS_KILL` y `CS_HARD`
+  (`68f9c60211`), y las kexts, el escritorio, el instalador y los gates M5 y M6 pasando en
+  QEMU. Queda: el bloque 5 (el gate BC sobre Darwin 25 frente a la matriz de 19.6.0) y el
+  bloque 6 (el PC 1 desde el medio de instalación, y el PC 2).
 - [x] KX3 — `devel` pasa a Darwin 25. Hecho en cuanto a la rama el 12 dic 2026: `darwin25`
   se renombró `devel`, y la `devel` anterior `darwin19`, congelada y sin mantenimiento; la
-  etiqueta `v19.6.0` queda como referencia. Lo que deja KX2 (bloques 4 a 6 de la etapa 3,
+  etiqueta `v19.6.0` queda como referencia. Lo que deja KX2 (bloques 5 y 6 de la etapa 3,
   los gates en el PC 2) sigue abierto, en `devel`.
 
 ### Carril SU — SwiftUI
@@ -240,9 +245,9 @@ Detalle en [GPU.md](GPU.md).
 19.6.0 ya salió, y R1 y KX1 están hechos. Ahora, en `devel`, sobre Darwin 25
 ([CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-línea-de-darwin-19-darwin19)):
 
-1. El resto de la etapa 3 del cambio de kernel: los ficheros de firma de código reescritos en
-   la sala limpia, después las relajaciones que lista la sección 13 del ADR 0003
-   (entitlements, asignación tipada, los stubs de AMFI).
+1. El resto de la etapa 3 del cambio de kernel: el bloque 5, el gate BC sobre Darwin 25
+   frente a la matriz de 19.6.0, y después el bloque 6, el PC 1 desde el medio de
+   instalación y el PC 2.
 2. KX2: todos los gates en el PC 1 y en el PC 2 (KX3, `devel` con Darwin 25, está hecho en cuanto a la rama).
 
 En 25.x, después de KX3: los casos del cargador (BC2), y la subida de `ProductVersion` por
@@ -261,4 +266,4 @@ las pruebas en el PC 2. La GPU (R2b en el PC 1) en paralelo.
 | `ProductVersion` subida con la API incompleta | Stubs ruidosos; el gate BC antes de cada subida |
 | Apps designadas poco representativas | La lista se revisa en cada subida |
 | Piezas no publicadas del kernel nuevo | Listadas en el ADR 0003; un prototipo en una rama |
-| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan: el 12 dic 2026, 94 marcas `MINKAR-INTERFACE-UNSOURCED` en 41 ficheros del árbol, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |
+| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan: el 13 dic 2026, 104 marcas `MINKAR-INTERFACE-UNSOURCED` en 46 ficheros del árbol, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |

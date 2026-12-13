@@ -32,8 +32,8 @@
 # commit that closes a milestone updates this file and runs
 # "bmake progress" (Docs/CONTRIBUTING.md).
 
-updated = "2026-12-12"
-commit  = "eda1ec1519"
+updated = "2026-12-13"
+commit  = "d10c91a425"
 branch  = "devel"
 
 deps = [["ws", 555, "dock"], ["fw", 490, "files"], ["fw", 590, "webkit"]]
@@ -97,7 +97,7 @@ rows = ["mb", "dock", "files", "apps", "webkit", "audio", "bc"]
 id = "R25"
 title = "Minkar 25.x"
 label = "25.x"
-state = "todo"
+state = "current"
 x = 1110
 rows = ["kx"]
 
@@ -251,9 +251,10 @@ id = "kx"
 name = "Lane KX"
 color = "slate"
 doc = "ROADMAP.md#lane-kx--new-kernel-darwin-25"
-# Darwin 25 (D5): the ADR now, the prototype after 19.6.0.
-stations = [["KX0 ADR", 915, "done"], ["KX1 M2", 1010, "todo"], ["KX2 all", 1060, "todo"],
-  ["KX3", 1110, "todo"]]
+# Darwin 25 (D5): KX1 on 2 Dec 2026; KX3, devel on Darwin 25, on 12 Dec 2026;
+# KX2 (every gate in QEMU, PC 1 and PC 2) is what is left.
+stations = [["KX0 ADR", 915, "done"], ["KX1 M2", 1010, "done"], ["KX2 all", 1060, "current"],
+  ["KX3", 1110, "done"]]
 
 [[line]]
 id = "arm"
@@ -299,12 +300,12 @@ works = [
   "Firefox, Hex Fiend, Skim, TextMate, Platypus and Sloth from their published binaries",
 ]
 progress = [
-  "Minkar 19.6.0 (gate M6 passed): its publication, with the maintainer's confirmation",
+  "Darwin 25 on devel: stage 3's blocks 5 (gate BC) and 6 (PC 1 and PC 2), then KX2 closes",
   "Firefox in daily use: every symbol it imports exists; its unchecked messages done",
   "GPU drivers: the display on PC 1's RDNA2 (R2b), then its rings and Vulkan (R3–R4)",
 ]
 next = [
-  "Darwin 25 on devel (Darwin 19 on darwin19, frozen): gate M2 passed; stage 3 moves the userland and replaces the APSL 1.x, then KX2",
+  "Minkar 25.x on Darwin 25: every gate in QEMU, PC 1 and PC 2, then its release",
   "25.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2",
   "After 25.x: arm64 in QEMU, SwiftUI, performance",
 ]
@@ -318,12 +319,12 @@ works_es = [
   "Firefox, Hex Fiend, Skim, TextMate, Platypus y Sloth desde sus binarios publicados",
 ]
 progress_es = [
-  "Minkar 19.6.0 (gate M6 pasado): su publicación, con la confirmación del mantenedor",
+  "Darwin 25 en devel: los bloques 5 (gate BC) y 6 (PC 1 y PC 2) de la etapa 3, y después se cierra KX2",
   "Firefox en el uso diario: existen todos los símbolos que importa; hechos sus mensajes sin comprobar",
   "Drivers de GPU: la pantalla de la RDNA2 del PC 1 (R2b), después sus anillos y Vulkan (R3–R4)",
 ]
 next_es = [
-  "Darwin 25 en devel (Darwin 19 en darwin19, congelada): gate M2 pasado; la etapa 3 mueve el userland y sustituye la APSL 1.x, después KX2",
+  "Minkar 25.x sobre Darwin 25: todos los gates en QEMU, PC 1 y PC 2, y después su publicación",
   "25.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2",
   "Después de 25.x: arm64 en QEMU, SwiftUI, rendimiento",
 ]
@@ -337,9 +338,9 @@ note = "every symbol it imports exists; its unchecked messages (downloads, <sele
 line = "bc"
 
 [[board.now]]
-title = "Minkar 19.6.0, published"
-note = "Pre Alpha; devel to main, the tag and the image, each with the maintainer's confirmation"
-line = "apps"
+title = "Darwin 25: stage 3, blocks 5 and 6"
+note = "gate BC on Darwin 25 against 19.6.0's matrix; then PC 1 from the medium and PC 2"
+line = "kx"
 
 [[board.now]]
 title = "GPU: PC 1's RX 6600 (R2b)"
@@ -347,19 +348,39 @@ note = "a display the firmware did not light, the scaler; then R3–R4 for WebRe
 line = "gpu"
 
 [[board.next]]
-title = "Darwin 25: stage 3, then KX2"
-note = "gate M2 passed in QEMU; the userland on Darwin 25, the APSL 1.x replaced in a clean room; then every gate in QEMU, PC 1 and PC 2"
+title = "KX2, then Minkar 25.x"
+note = "every gate on Darwin 25 in QEMU, PC 1 and PC 2 on one commit; then the release"
 line = "kx"
 
 [[board.later]]
 group = "Minkar 25.x"
-items = [["Darwin 25 (KX2–KX3)", "kx"], ["Apps A5–A10", "apps"], ["MB4, D4, K4", "mb"], ["AU7: USB audio", "audio"],
+items = [["Darwin 25 (KX2)", "kx"], ["Apps A5–A10", "apps"], ["MB4, D4, K4", "mb"], ["AU7: USB audio", "audio"],
   ["BC2–BC3: the loader, the ABI audit", "bc"], ["The tests on PC 2", "gpu"]]
 
 [[board.later]]
 group = "After 25.x"
 items = [["arm64 boot in QEMU (ARM1–ARM3)", "arm"], ["SwiftUI: own layer, SwiftCrossUI engine (SU2–SU4)", "su"],
   ["Performance ≥ the reference system", "gpu"]]
+
+[[board.done]]
+title = "No file under the APSL 1.x"
+note = "the last code rewritten in a clean room, the last three texts removed; apsl1x.py lists nothing (L6) · 13 dec"
+line = "kx"
+
+[[board.done]]
+title = "Darwin 25: stage 3, block 4"
+note = "the ADR's shortcuts retired, SIP enforced, CS_KILL on platform binaries; kexts, M5 and M6 in QEMU · 13 dec"
+line = "kx"
+
+[[board.done]]
+title = "devel on Darwin 25 (KX3)"
+note = "darwin25 renamed devel; Darwin 19's line is darwin19, frozen · 12 dec"
+line = "kx"
+
+[[board.done]]
+title = "Darwin 25 boots to gate M2 (KX1)"
+note = "xnu-12377.121.6 in QEMU with the minimum own kexts ported · 2 dec"
+line = "kx"
 
 [[board.done]]
 title = "Gate M6: Minkar 19.6.0"
@@ -370,23 +391,3 @@ line = "apps"
 title = "Firefox's imports, all of them"
 note = "2414 of 2414 symbols: ScreenCaptureKit, AuthenticationServices' passkeys, Accessibility, Security · 27 nov"
 line = "bc"
-
-[[board.done]]
-title = "Video composed by the server"
-note = "scaled and YCbCr layers composed by the window server: Firefox from 103 % to 7 % with a video · 27 nov"
-line = "ws"
-
-[[board.done]]
-title = "Gate M5"
-note = "from boot a session, an app from the Dock, Files, a resolution change, on PC 1 · 26 nov"
-line = "atlas"
-
-[[board.done]]
-title = "The visual language"
-note = "light and dark appearances, accent and highlight colors; approved by the maintainer · 25 nov"
-line = "atlas"
-
-[[board.done]]
-title = "AU8–AU10"
-note = "CoreMIDI, Audio Unit hosting and Accelerate, server plug-ins and aggregate devices · 24 nov"
-line = "audio"

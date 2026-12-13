@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1182" viewBox="0 0 1200 1182" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img" aria-label="Minkar milestones by plan, 2026-12-12">
-<title>Minkar milestones by plan, 2026-12-12</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1182" viewBox="0 0 1200 1182" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img" aria-label="Minkar milestones by plan, 2026-12-13">
+<title>Minkar milestones by plan, 2026-12-13</title>
 <rect width="1200" height="1182" fill="#ffffff"/>
 <text x="20" y="30" font-size="20" font-weight="700" fill="#1f2328" text-anchor="start">Minkar milestones by plan</text>
-<text x="20" y="54" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">2026-12-12 · devel eda1ec1519</text>
+<text x="20" y="54" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">2026-12-13 · devel d10c91a425</text>
 <line x1="160" y1="95" x2="160" y2="110" stroke="#1f2328" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="2 4"/>
 <rect x="139" y="72" width="42" height="24" rx="12" fill="#1f2328" stroke="#1f2328" stroke-width="1.5"/>
 <text x="160" y="89" font-size="13.5" font-weight="700" fill="#ffffff" text-anchor="middle">M0</text>
@@ -217,16 +217,16 @@
 <text x="1060" y="855" font-size="13.5" font-weight="500" fill="#59636e" text-anchor="middle">BC5…</text>
 <text x="20" y="895" font-size="15" font-weight="700" fill="#57606a" text-anchor="start">Lane KX</text>
 <line x1="915" y1="890" x2="1110" y2="890" stroke="#57606a" stroke-opacity=".22" stroke-width="8" stroke-linecap="round"/>
-<line x1="915" y1="890" x2="915" y2="890" stroke="#57606a" stroke-opacity=".55" stroke-width="8" stroke-linecap="round"/>
-<line x1="915" y1="890" x2="915" y2="890" stroke="#57606a" stroke-opacity="1" stroke-width="8" stroke-linecap="round"/>
+<line x1="915" y1="890" x2="1110" y2="890" stroke="#57606a" stroke-opacity=".55" stroke-width="8" stroke-linecap="round"/>
+<line x1="915" y1="890" x2="1110" y2="890" stroke="#57606a" stroke-opacity="1" stroke-width="8" stroke-linecap="round"/>
 <circle cx="915" cy="890" r="10" fill="#57606a" stroke="#ffffff" stroke-width="3"/><path d="M910.5 890 l3 3 l6 -6.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
 <text x="915" y="919" font-size="13.5" font-weight="500" fill="#1f2328" text-anchor="middle">KX0 ADR</text>
-<circle cx="1010" cy="890" r="8" fill="#ffffff" stroke="#57606a" stroke-opacity=".7" stroke-width="2.5"/>
-<text x="1010" y="919" font-size="13.5" font-weight="500" fill="#59636e" text-anchor="middle">KX1 M2</text>
-<circle cx="1060" cy="890" r="8" fill="#ffffff" stroke="#57606a" stroke-opacity=".7" stroke-width="2.5"/>
-<text x="1060" y="872" font-size="13.5" font-weight="500" fill="#59636e" text-anchor="middle">KX2 all</text>
-<circle cx="1110" cy="890" r="8" fill="#ffffff" stroke="#57606a" stroke-opacity=".7" stroke-width="2.5"/>
-<text x="1110" y="919" font-size="13.5" font-weight="500" fill="#59636e" text-anchor="middle">KX3</text>
+<circle cx="1010" cy="890" r="10" fill="#57606a" stroke="#ffffff" stroke-width="3"/><path d="M1005.5 890 l3 3 l6 -6.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1010" y="919" font-size="13.5" font-weight="500" fill="#1f2328" text-anchor="middle">KX1 M2</text>
+<circle cx="1060" cy="890" r="17" fill="#57606a" fill-opacity=".2"/><circle cx="1060" cy="890" r="10" fill="#ffffff" stroke="#57606a" stroke-width="5"/>
+<text x="1060" y="872" font-size="13.5" font-weight="700" fill="#1f2328" text-anchor="middle">KX2 all</text>
+<circle cx="1110" cy="890" r="10" fill="#57606a" stroke="#ffffff" stroke-width="3"/><path d="M1105.5 890 l3 3 l6 -6.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1110" y="919" font-size="13.5" font-weight="500" fill="#1f2328" text-anchor="middle">KX3</text>
 <text x="20" y="959" font-size="15" font-weight="700" fill="#bc4c00" text-anchor="start">Lane ARM</text>
 <line x1="915" y1="954" x2="1160" y2="954" stroke="#bc4c00" stroke-opacity=".22" stroke-width="8" stroke-linecap="round"/>
 <line x1="915" y1="954" x2="915" y2="954" stroke="#bc4c00" stroke-opacity=".55" stroke-width="8" stroke-linecap="round"/>

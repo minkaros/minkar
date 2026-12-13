@@ -194,11 +194,16 @@ their day).
   libxpc, libnotify, syslogd, CoreFoundation's ports, IOKitUser and SystemConfiguration, so
   every task gets Mach hardening and every platform binary platform restrictions. Gate M2
   passes under KVM and TCG, gate M3 too, gate BC as before, and gate M4 in QEMU and on PC 1
-  (`86ce7c2867`, `7a84d43a3e`). Left: the code-signing files in the clean room, the
-  relaxations listed in the ADR (block 4 for most), PC 2.
+  (`86ce7c2867`, `7a84d43a3e`). The code-signing files were rewritten in the clean room
+  (10 Dec 2026). Block 4 done 13 Dec 2026: the ADR's shortcuts retired or recorded as
+  staying (`d585f5cfa0`, `5e4f2bcb27`, `6d362369ed`, `435504ba73`), System Integrity
+  Protection enforced (`0cf145a744`), platform binaries with `CS_KILL` and `CS_HARD`
+  (`68f9c60211`), and the kexts, the desktop, the installer and gates M5 and M6 passing in
+  QEMU. Left: block 5 (gate BC on Darwin 25 against 19.6.0's matrix) and block 6 (PC 1
+  from the installation medium, and PC 2).
 - [x] KX3 — `devel` moves to Darwin 25. Done for the branch on 12 Dec 2026: `darwin25` was
   renamed `devel`, and the old `devel` `darwin19`, frozen and not maintained; the tag
-  `v19.6.0` stays as the reference. What KX2 leaves (blocks 4 to 6 of stage 3, the gates on
+  `v19.6.0` stays as the reference. What KX2 leaves (blocks 5 and 6 of stage 3, the gates on
   PC 2) is still open, on `devel`.
 
 ### Lane SU — SwiftUI
@@ -235,9 +240,8 @@ Detail in [GPU.md](GPU.md).
 19.6.0 shipped, and R1 and KX1 are done. Now, on `devel`, on Darwin 25
 ([CONTRIBUTING.md](CONTRIBUTING.md#darwin-19s-line-darwin19)):
 
-1. The rest of stage 3 of the kernel move: the code-signing files rewritten in the clean
-   room, then the relaxations ADR 0003 section 13 lists (entitlements, typed allocation,
-   AMFI's stubs).
+1. The rest of stage 3 of the kernel move: block 5, gate BC on Darwin 25 against
+   19.6.0's matrix, then block 6, PC 1 from the installation medium and PC 2.
 2. KX2: every gate on PC 1 and PC 2 (KX3, `devel` on Darwin 25, is done for the branch).
 
 In 25.x, after KX3: the loader's cases (BC2), and `ProductVersion` rising past 10.15 when
@@ -256,4 +260,4 @@ parallel.
 | `ProductVersion` raised with the API incomplete | Noisy stubs; gate BC before each rise |
 | Designated apps that are not representative | The list reviewed at each rise |
 | Unpublished pieces of the new kernel | Listed in ADR 0003; a prototype on a branch |
-| Licenses and clean room | A license review on every import; interface values without a source are never invented: on 12 Dec 2026, 94 marks `MINKAR-INTERFACE-UNSOURCED` in 41 files of the tree, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |
+| Licenses and clean room | A license review on every import; interface values without a source are never invented: on 13 Dec 2026, 104 marks `MINKAR-INTERFACE-UNSOURCED` in 46 files of the tree, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |
