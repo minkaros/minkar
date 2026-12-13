@@ -518,9 +518,11 @@ sic_succeeded(const struct sic_dst *d)
 }
 
 /*
- * Is the destination's source an address of an encapsulating transition
- * mechanism, as RFC 6724's policy table names them: 6to4 (2002::/16,
- * RFC 3056) or Teredo (2001::/32, RFC 4380)? (rule 7)
+ * Is the destination's source a 6to4 (2002::/16, RFC 3056) or Teredo
+ * (2001::/32, RFC 4380) address, the two encapsulating transition
+ * mechanisms measured on the reference build? (rule 7) An IPv4-compatible
+ * source (::/96, RFC 4291, section 2.5.5.1), which RFC 6724's policy table
+ * also lists, is not one of them: see rule 7.
  */
 static bool
 sic_transition_source(const struct sic_dst *d)
@@ -967,7 +969,16 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 	 * statistics true and false. MINKAR-INTERFACE-UNSOURCED: whether the
 	 * reference build goes by the source's address or by its label in the
 	 * kernel's policy table could not be told apart with the default
-	 * table; Minkar goes by the address, as RFC 6724 names the mechanisms.
+	 * table; Minkar goes by the address, 2002::/16 and 2001::/32 only,
+	 * the prefixes of the two mechanisms measured.
+	 * MINKAR-INTERFACE-UNSOURCED: an IPv4-compatible source (::/96, which
+	 * RFC 6724's policy table also lists, with its own label) could not be
+	 * measured: the kernel refuses to assign such an address
+	 * (Kernel/xnu/bsd/netinet6/in6.c, in6_control: SIOCAIFADDR_IN6 gives
+	 * EINVAL for it; measured on the reference build,
+	 * registro-si-compare-3.md, point 1, with ::a00:20f/96), so it is
+	 * never a source there. Minkar does not count it as a transition
+	 * source.
 	 */
 	if ((r = SIC_PREFER(!sic_transition_source(d1), !sic_transition_source(d2))) != 0)
 		return r;
