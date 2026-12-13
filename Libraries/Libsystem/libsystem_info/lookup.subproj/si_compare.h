@@ -18,6 +18,7 @@
 #include <sys/cdefs.h>
 #include <sys/socket.h>
 #include <stdbool.h>
+#include <stddef.h>
 
 __BEGIN_DECLS
 
@@ -39,6 +40,32 @@ int si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
  */
 int si_destination_compare_no_dependencies(const struct sockaddr *dst1,
     const struct sockaddr *dst2);
+
+/*
+ * Within libsystem_info only (not exported): what the kernel says about a
+ * list of destinations, asked once, for sorting them all. getaddrinfo
+ * (si_getaddrinfo.c) takes one for each answer it sorts, sorts with it and
+ * frees it, so that the kernel is asked once per destination and the
+ * interface list read once per sort, not again for every comparison;
+ * nothing is kept between calls. dst holds count destinations (none NULL);
+ * they must stay valid until the snapshot is freed. Returns NULL when
+ * memory runs out.
+ */
+typedef struct si_destination_snapshot si_destination_snapshot_t;
+
+__attribute__((visibility("hidden")))
+si_destination_snapshot_t *si_destination_snapshot_create(
+    const struct sockaddr * const *dst, size_t count, bool statistics);
+
+/*
+ * Fills order[0 .. count-1] with the destinations' indexes, the most
+ * desirable first, as qsort(3) with si_destination_compare would.
+ */
+__attribute__((visibility("hidden")))
+void si_destination_snapshot_sort(si_destination_snapshot_t *snapshot, size_t *order);
+
+__attribute__((visibility("hidden")))
+void si_destination_snapshot_free(si_destination_snapshot_t *snapshot);
 
 __END_DECLS
 

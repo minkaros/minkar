@@ -909,6 +909,53 @@ _gai_addr_sort(const void *a, const void *b)
 	return si_destination_compare(sq, 0, sp, 0, true);
 }
 
+/*
+ * Minkar: sorts the entries as qsort with _gai_addr_sort does, with what
+ * the kernel says about each destination asked once for the whole sort
+ * (si_compare.h's snapshot), instead of again for every comparison.
+ * Returns false, leaving the list as it was, if memory runs out.
+ */
+static bool
+_gai_sort_snapshot(si_list_t *list)
+{
+	const struct sockaddr **dst;
+	si_item_t **entry;
+	size_t *order;
+	si_destination_snapshot_t *snapshot;
+	uint32_t i, n = list->count;
+
+	dst = calloc(n, sizeof(*dst));
+	order = calloc(n, sizeof(*order));
+	entry = calloc(n, sizeof(*entry));
+	if ((dst == NULL) || (order == NULL) || (entry == NULL))
+	{
+		free(dst);
+		free(order);
+		free(entry);
+		return false;
+	}
+
+	for (i = 0; i < n; i++)
+	{
+		si_addrinfo_t *a = (si_addrinfo_t *)((uintptr_t)list->entry[i] + sizeof(si_item_t));
+		dst[i] = (const struct sockaddr *)a->ai_addr.x;
+		entry[i] = list->entry[i];
+	}
+
+	snapshot = si_destination_snapshot_create(dst, n, true);
+	if (snapshot != NULL)
+	{
+		si_destination_snapshot_sort(snapshot, order);
+		si_destination_snapshot_free(snapshot);
+		for (i = 0; i < n; i++) list->entry[i] = entry[order[i]];
+	}
+
+	free(dst);
+	free(order);
+	free(entry);
+	return (snapshot != NULL);
+}
+
 static si_list_t *
 _gai_sort_list(si_list_t *in, uint32_t flags)
 {
@@ -979,7 +1026,10 @@ _gai_sort_list(si_list_t *in, uint32_t flags)
 		free(in);
 	}
 
-	qsort(&out->entry[0], out->count, sizeof(si_item_t *), _gai_addr_sort);
+	if ((out->count > 1) && !_gai_sort_snapshot(out))
+	{
+		qsort(&out->entry[0], out->count, sizeof(si_item_t *), _gai_addr_sort);
+	}
 	return out;
 }
 

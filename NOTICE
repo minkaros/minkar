@@ -119,7 +119,8 @@ text. By component:
   1.1, as Libinfo was published; no file of it inherits that license any
   more. lookup.subproj/si_compare.c and .h, which had no notice of their
   own, are Minkar's own (BSD-2-Clause) since 12 Dec 2026, written in a
-  clean room. Since 12 Dec
+  clean room; lookup.subproj/si_getaddrinfo.c (APSL 2.0) was modified
+  the same day to sort with one reading of the network data. Since 12 Dec
   2026 libinfo_common.h and install_files.sh (libsystem_info), and
   notifyd's notify.conf (BSD/usr.sbin/notifyd) and launchd plist
   (SystemLibrary/LaunchDaemons), which came from Libnotify, are Minkar's
