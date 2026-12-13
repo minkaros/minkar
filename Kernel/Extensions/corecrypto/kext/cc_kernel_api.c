@@ -41,9 +41,10 @@
  * this kext's PRNG. Only kmem's generators exist, so random_generate takes
  * that kind of context.
  *
- * Digests: over this kext's ccdigest implementations. HMAC: the kext has
- * none yet (its cchmac entries are stubs), so these log and fail too.
- * Nothing in the kernel calls the digest or HMAC entries.
+ * Digests: over this kext's ccdigest implementations. HMAC: over the
+ * kext's own (algorithms/hmac.c), which the table's cchmac entries give
+ * too. Nothing in the kernel calls these digest or HMAC entries yet; IPsec
+ * AH and flow divert call the table's cchmac entries.
  */
 
 #include <stddef.h>
@@ -56,9 +57,9 @@
 #include <corecrypto/ccsha1.h>
 #include <corecrypto/ccsha2.h>
 #include <corecrypto/ccrng.h>
+#include <corecrypto/cchmac.h>
+#include "../algorithms/hmac.h"
 #include "cc_kernel_api.h"
-
-#define UNSUPPORTED()	printf("corecrypto: %s is not implemented\n", __func__)
 
 #pragma mark Random
 
@@ -243,57 +244,107 @@ cc_digest(crypto_digest_alg_t alg, const void *data, size_t data_size,
 	memset(full, 0, sizeof(full));
 }
 
-#pragma mark HMAC (not implemented)
+#pragma mark HMAC
+
+static const struct ccdigest_info *
+hmac_info_checked(crypto_digest_alg_t alg, size_t ctx_size)
+{
+	const struct ccdigest_info *di = digest_info(alg);
+	if (di == NULL || ctx_size < cchmac_di_size(di)) {
+		panic("corecrypto: HMAC %u with a context of %zu bytes", alg, ctx_size);
+	}
+	return di;
+}
 
 size_t
 cc_hmac_ctx_size(crypto_digest_alg_t alg)
 {
-	UNSUPPORTED();
-	return 0;
+	const struct ccdigest_info *di = digest_info(alg);
+	return di != NULL ? cchmac_di_size(di) : 0;
 }
 
 void
 cc_hmac_init(crypto_digest_alg_t alg, void *ctx, size_t ctx_size,
     const void *key, size_t key_size)
 {
-	UNSUPPORTED();
+	const struct ccdigest_info *di = hmac_info_checked(alg, ctx_size);
+	pdchmac_init_fn(di, (cchmac_ctx_t)ctx, key_size, key);
 }
 
 void
 cc_hmac_update(crypto_digest_alg_t alg, void *ctx, size_t ctx_size,
     const void *data, size_t data_size)
 {
-	UNSUPPORTED();
+	const struct ccdigest_info *di = hmac_info_checked(alg, ctx_size);
+	pdchmac_update_fn(di, (cchmac_ctx_t)ctx, data_size, data);
 }
 
+/* The tag, truncated to tag_size when that is shorter. */
 void
 cc_hmac_final_generate(crypto_digest_alg_t alg, void *ctx, size_t ctx_size,
     void *tag, size_t tag_size)
 {
-	UNSUPPORTED();
-	memset(tag, 0, tag_size);
+	const struct ccdigest_info *di = hmac_info_checked(alg, ctx_size);
+	uint8_t full[CCSHA512_OUTPUT_SIZE];
+
+	pdchmac_final_fn(di, (cchmac_ctx_t)ctx, full);
+	memcpy(tag, full, tag_size < di->output_size ? tag_size : di->output_size);
+	cc_clear(sizeof(full), full);
+}
+
+/*
+ * A tag compared in constant time over tag_size bytes; an empty tag or one
+ * longer than the digest is not accepted.
+ */
+static bool
+tag_matches(const struct ccdigest_info *di, const uint8_t *full, const void *tag, size_t tag_size)
+{
+	return tag_size > 0 && tag_size <= di->output_size &&
+	       cc_cmp_safe(tag_size, full, tag) == 0;
 }
 
 bool
 cc_hmac_final_verify(crypto_digest_alg_t alg, void *ctx, size_t ctx_size,
     const void *tag, size_t tag_size)
 {
-	UNSUPPORTED();
-	return false;
+	const struct ccdigest_info *di = hmac_info_checked(alg, ctx_size);
+	uint8_t full[CCSHA512_OUTPUT_SIZE];
+	bool ok;
+
+	pdchmac_final_fn(di, (cchmac_ctx_t)ctx, full);
+	ok = tag_matches(di, full, tag, tag_size);
+	cc_clear(sizeof(full), full);
+	return ok;
 }
 
 void
 cc_hmac_generate(crypto_digest_alg_t alg, const void *key, size_t key_size,
     const void *data, size_t data_size, void *tag, size_t tag_size)
 {
-	UNSUPPORTED();
-	memset(tag, 0, tag_size);
+	const struct ccdigest_info *di = digest_info(alg);
+	uint8_t full[CCSHA512_OUTPUT_SIZE];
+
+	if (di == NULL) {
+		panic("corecrypto: HMAC %u", alg);
+	}
+	pdchmac_fn(di, key_size, key, data_size, data, full);
+	memcpy(tag, full, tag_size < di->output_size ? tag_size : di->output_size);
+	cc_clear(sizeof(full), full);
 }
 
 bool
 cc_hmac_verify(crypto_digest_alg_t alg, const void *key, size_t key_size,
     const void *data, size_t data_size, const void *tag, size_t tag_size)
 {
-	UNSUPPORTED();
-	return false;
+	const struct ccdigest_info *di = digest_info(alg);
+	uint8_t full[CCSHA512_OUTPUT_SIZE];
+	bool ok;
+
+	if (di == NULL) {
+		panic("corecrypto: HMAC %u", alg);
+	}
+	pdchmac_fn(di, key_size, key, data_size, data, full);
+	ok = tag_matches(di, full, tag, tag_size);
+	cc_clear(sizeof(full), full);
+	return ok;
 }

@@ -28,7 +28,7 @@
 
 /*
  * The corecrypto kext's function table entries Minkar does not implement
- * (HMAC, AES-XTS and AES-GCM, DES and triple DES, RC4, Blowfish, CAST):
+ * (AES-XTS and AES-GCM, DES and triple DES, RC4, Blowfish, CAST):
  * the kernel paths that use them are not used by Minkar yet. Each logs
  * its first use. Written for Minkar from the table's published interface
  * (Kernel/xnu/libkern/libkern/crypto/register_crypto.h).
@@ -43,14 +43,6 @@
 #include <corecrypto/ccrc4.h>
 
 __BEGIN_DECLS
-void pdchmac_init_fn_dummy(const struct ccdigest_info *di, cchmac_ctx_t ctx,
-    unsigned long key_len, const void *key);
-void pdchmac_update_fn_dummy(const struct ccdigest_info *di, cchmac_ctx_t ctx,
-    unsigned long data_len, const void *data);
-void pdchmac_final_fn_dummy(const struct ccdigest_info *di, cchmac_ctx_t ctx,
-    unsigned char *mac);
-void pdchmac_fn_dummy(const struct ccdigest_info *di, unsigned long key_len,
-    const void *key, unsigned long data_len, const void *data, unsigned char *mac);
 
 extern const struct ccmode_gcm pdcaes_gcm_encrypt_dummy;
 extern const struct ccmode_gcm pdcaes_gcm_decrypt_dummy;
