@@ -278,7 +278,11 @@ build puts it first. Equal destinations compare equal and the comparison is symm
 the reference build's per-process cache makes a destination it holds win over one it has to ask
 about (a destination compared with itself, or one first given with a malformed `sa_len`, changes
 later results). getaddrinfo reads the network data once per sort. Each has its test in
-`si-compare`, which fails on the reference build for these cases only.
+`si-compare`, which fails on the reference build for these cases only. Minkar keeps the kernel's
+answers for one second per process, as the reference build does (measured: from when they were
+asked for, not renewed by use, not dropped by a route change; decided 12 Dec 2026 so that
+repeated resolutions are not slower than on the reference build), but only to avoid asking again:
+the comparison never depends on where an answer came from.
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference

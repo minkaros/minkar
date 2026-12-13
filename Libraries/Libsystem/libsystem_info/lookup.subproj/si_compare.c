@@ -28,6 +28,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "si_compare.h"
@@ -488,6 +490,157 @@ sic_usable(const struct sic_dst *d)
 }
 
 /*
+ * What the kernel answered, kept for a second (decided by the maintainer
+ * on 12 Dec 2026, after measuring that getaddrinfo asking the kernel on
+ * every call was slower than on the reference build). As on the reference
+ * build (measured, registro-si-compare-2.md, "cache"): an answer is kept
+ * per process for one second from when it was asked for, by address,
+ * scope and the interface asked through; using it does not renew it, and
+ * a change of the routes does not drop it. Unlike the reference build the
+ * cache only saves asking again: the comparison never looks at whether an
+ * answer came from it, so equal destinations still compare equal and
+ * every comparison is symmetric. A destination not sent to the kernel
+ * (a malformed one) is never kept.
+ */
+#define SIC_CACHE_SIZE		128
+#define SIC_CACHE_NSEC		1000000000ULL
+
+struct sic_cache_key {
+	uint32_t family;
+	uint32_t ifscope;
+	uint32_t scope_id;
+	uint8_t addr[16];
+};
+
+struct sic_cache_entry {
+	bool used;
+	uint64_t time;
+	struct sic_cache_key key;
+	struct sic_reply rep;
+};
+
+static struct {
+	pthread_mutex_t mutex;
+	pthread_once_t once;
+	size_t next;			/* the slot to fill next, the oldest */
+	struct sic_cache_entry entry[SIC_CACHE_SIZE];
+	uint64_t loopback_time;		/* the loopback interfaces, when read */
+	bool loopback_valid;
+	size_t loopback_count;
+	uint16_t loopback[8];
+} sic_cache = { .mutex = PTHREAD_MUTEX_INITIALIZER, .once = PTHREAD_ONCE_INIT };
+
+static void
+sic_cache_prepare(void)
+{
+	pthread_mutex_lock(&sic_cache.mutex);
+}
+
+static void
+sic_cache_parent(void)
+{
+	pthread_mutex_unlock(&sic_cache.mutex);
+}
+
+/* A child starts with nothing kept. */
+static void
+sic_cache_child(void)
+{
+	for (size_t i = 0; i < SIC_CACHE_SIZE; i++)
+		sic_cache.entry[i].used = false;
+	sic_cache.loopback_valid = false;
+	pthread_mutex_unlock(&sic_cache.mutex);
+}
+
+static void
+sic_cache_init(void)
+{
+	(void)pthread_atfork(sic_cache_prepare, sic_cache_parent, sic_cache_child);
+}
+
+static uint64_t
+sic_now(void)
+{
+	return clock_gettime_nsec_np(CLOCK_MONOTONIC);
+}
+
+static bool
+sic_fresh(uint64_t then, uint64_t now)
+{
+	return now - then < SIC_CACHE_NSEC;
+}
+
+/* The key of a request: its address, without the port. */
+static void
+sic_cache_key(const struct sic_request *req, struct sic_cache_key *key)
+{
+	memset(key, 0, sizeof(*key));
+	key->family = req->dst.sa.sa_family;
+	key->ifscope = req->ifscope;
+	if (key->family == AF_INET) {
+		memcpy(key->addr, &req->dst.sin.sin_addr, sizeof(req->dst.sin.sin_addr));
+	} else {
+		memcpy(key->addr, &req->dst.sin6.sin6_addr, sizeof(req->dst.sin6.sin6_addr));
+		key->scope_id = req->dst.sin6.sin6_scope_id;
+	}
+}
+
+/* Fills a destination's answer from the cache; false if it holds none. */
+static bool
+sic_cache_find(struct sic_dst *d, const struct sic_request *req, uint64_t now)
+{
+	struct sic_cache_key key;
+	bool found = false;
+
+	sic_cache_key(req, &key);
+	pthread_mutex_lock(&sic_cache.mutex);
+	for (size_t i = 0; i < SIC_CACHE_SIZE; i++) {
+		struct sic_cache_entry *e = &sic_cache.entry[i];
+		if (e->used && sic_fresh(e->time, now) &&
+		    memcmp(&e->key, &key, sizeof(key)) == 0) {
+			d->rep = e->rep;
+			found = true;
+			break;
+		}
+	}
+	pthread_mutex_unlock(&sic_cache.mutex);
+	if (found)
+		sic_answer(d, sizeof(d->rep));
+	return found;
+}
+
+/* Keeps the answers of a batch just asked about, asked at time "then". */
+static void
+sic_cache_add(struct sic_dst **d, const struct sic_request *req, size_t n, uint64_t then)
+{
+	struct sic_cache_key key;
+
+	pthread_mutex_lock(&sic_cache.mutex);
+	for (size_t j = 0; j < n; j++) {
+		struct sic_cache_entry *e = NULL;
+		if (!d[j]->answered)
+			continue;
+		sic_cache_key(&req[j], &key);
+		for (size_t i = 0; i < SIC_CACHE_SIZE; i++) {
+			if (sic_cache.entry[i].used &&
+			    memcmp(&sic_cache.entry[i].key, &key, sizeof(key)) == 0) {
+				e = &sic_cache.entry[i];
+				break;
+			}
+		}
+		if (e == NULL) {
+			e = &sic_cache.entry[sic_cache.next];
+			sic_cache.next = (sic_cache.next + 1) % SIC_CACHE_SIZE;
+		}
+		e->used = true;
+		e->time = then;
+		e->key = key;
+		e->rep = d[j]->rep;
+	}
+	pthread_mutex_unlock(&sic_cache.mutex);
+}
+
+/*
  * Reads the indexes of the loopback interfaces from the interface list
  * (sysctl NET_RT_IFLIST, struct if_msghdr of <net/if.h>), into a buffer on
  * the stack when the list fits in it. False if it cannot be read, or
@@ -533,15 +686,16 @@ sic_read_loopback(uint16_t *index, size_t max, size_t *count)
 /*
  * Marks the destinations reached through a loopback interface. The list
  * is not read when every answered destination goes through the same
- * interface: the loopback rule could not tell them apart.
+ * interface: the loopback rule could not tell them apart. What it says is
+ * kept for a second, as the kernel's answers are.
  */
 static void
-sic_mark_loopback(struct sic_dst *d, size_t count)
+sic_mark_loopback(struct sic_dst *d, size_t count, uint64_t now)
 {
 	uint16_t loopback[8];
 	size_t n = 0, i, j;
 	int ifindex = -1;
-	bool several = false;
+	bool several = false, found = false;
 
 	for (i = 0; i < count; i++) {
 		if (!d[i].answered)
@@ -551,8 +705,25 @@ sic_mark_loopback(struct sic_dst *d, size_t count)
 		else if (d[i].rep.ifindex != ifindex)
 			several = true;
 	}
-	if (!several || !sic_read_loopback(loopback, 8, &n))
+	if (!several)
 		return;
+	pthread_mutex_lock(&sic_cache.mutex);
+	if (sic_cache.loopback_valid && sic_fresh(sic_cache.loopback_time, now)) {
+		n = sic_cache.loopback_count;
+		memcpy(loopback, sic_cache.loopback, n * sizeof(loopback[0]));
+		found = true;
+	}
+	pthread_mutex_unlock(&sic_cache.mutex);
+	if (!found) {
+		if (!sic_read_loopback(loopback, 8, &n))
+			return;
+		pthread_mutex_lock(&sic_cache.mutex);
+		sic_cache.loopback_count = n;
+		memcpy(sic_cache.loopback, loopback, n * sizeof(loopback[0]));
+		sic_cache.loopback_time = now;
+		sic_cache.loopback_valid = true;
+		pthread_mutex_unlock(&sic_cache.mutex);
+	}
 	for (i = 0; i < count; i++)
 		for (j = 0; j < n; j++)
 			if (d[i].answered && d[i].rep.ifindex == loopback[j])
@@ -560,8 +731,9 @@ sic_mark_loopback(struct sic_dst *d, size_t count)
 }
 
 /*
- * Asks the kernel about every destination, on one socket, in batches;
- * with statistics it also finds the loopback interfaces.
+ * Finds out about every destination: from the cache, or by asking the
+ * kernel on one socket, opened only if needed, in batches; with statistics
+ * it also finds the loopback interfaces.
  */
 static void
 sic_fill(struct sic_dst *d, size_t count, bool statistics)
@@ -569,24 +741,36 @@ sic_fill(struct sic_dst *d, size_t count, bool statistics)
 	struct sic_request req[SIC_BATCH];
 	struct sic_dst *batch[SIC_BATCH];
 	size_t n = 0;
-	int s;
+	int s = -1;
+	bool opened = false;
+	uint64_t now;
 
-	s = sic_netsrc_open();
+	pthread_once(&sic_cache.once, sic_cache_init);
+	now = sic_now();
 	for (size_t i = 0; i < count; i++) {
-		if (!sic_request(&d[i], &req[n]) || s < 0)
+		if (!sic_request(&d[i], &req[n]) || sic_cache_find(&d[i], &req[n], now))
+			continue;
+		if (!opened) {
+			s = sic_netsrc_open();
+			opened = true;
+		}
+		if (s < 0)
 			continue;
 		batch[n++] = &d[i];
 		if (n == SIC_BATCH) {
 			sic_ask_batch(s, batch, req, n);
+			sic_cache_add(batch, req, n, now);
 			n = 0;
 		}
 	}
-	if (n > 0)
+	if (n > 0) {
 		sic_ask_batch(s, batch, req, n);
+		sic_cache_add(batch, req, n, now);
+	}
 	if (s >= 0)
 		close(s);
 	if (statistics)
-		sic_mark_loopback(d, count);
+		sic_mark_loopback(d, count, now);
 }
 
 /*
@@ -750,14 +934,14 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 		return 0;
 
 	/*
-	 * Each call asks the kernel afresh and keeps nothing. The reference
-	 * build keeps the answers in a cache of its own for a few seconds
-	 * and, while it does, prefers a destination it found there to one it
-	 * had to ask about (measured: a destination compared with itself is
-	 * less desirable than itself on a process's first call). Minkar does
-	 * not: equal destinations compare equal, and comparing b with a gives
-	 * the opposite of comparing a with b (a deliberate difference, decided
-	 * by the maintainer on 12 Dec 2026; registro-si-compare.md, class 5).
+	 * The answers come from the kernel or from the cache of answers kept
+	 * for a second (above). The reference build, while it keeps an
+	 * answer, also prefers a destination it found there to one it had to
+	 * ask about (measured: a destination compared with itself is less
+	 * desirable than itself on a process's first call). Minkar does not:
+	 * equal destinations compare equal, and comparing b with a gives the
+	 * opposite of comparing a with b (a deliberate difference, decided by
+	 * the maintainer on 12 Dec 2026; registro-si-compare.md, class 5).
 	 */
 	memset(d, 0, sizeof(d));
 	d[0].sa = dst1;

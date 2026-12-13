@@ -46,8 +46,9 @@ int si_destination_compare_no_dependencies(const struct sockaddr *dst1,
  * list of destinations, asked once, for sorting them all. getaddrinfo
  * (si_getaddrinfo.c) takes one for each answer it sorts, sorts with it and
  * frees it, so that the kernel is asked once per destination and the
- * interface list read once per sort, not again for every comparison;
- * nothing is kept between calls. dst holds count destinations (none NULL);
+ * interface list read once per sort, not again for every comparison
+ * (and not at all while si_compare.c's one-second cache of the kernel's
+ * answers holds them). dst holds count destinations (none NULL);
  * they must stay valid until the snapshot is freed. Returns NULL when
  * memory runs out.
  */
