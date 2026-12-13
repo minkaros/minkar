@@ -102,7 +102,8 @@ from them.
   Docs/Licensing.md changed, to say no more than was measured (group
   si-compare-5, registro-si-compare-5.md); the loopback rule's place,
   skipped between two destinations without a usable route, was then
-  measured on the reference build with lo0 without addresses, and is
+  measured on the reference build with lo0 without addresses (one IPv4
+  destination through lo0; IPv6 not measured), and is
   no longer marked unsourced. The bootstrap stub
   Libraries/bootstrap/stubs/usr/lib/system/libsystem_info.tbd lost
   _si_destination_create_control_socket and _set_loopback_ifindex,
