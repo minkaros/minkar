@@ -22,7 +22,9 @@
  * a step and then jumped): every 50 ms it creeps on toward the next step
  * of the boot, slower as it nears 85 % of the way there, and catches up
  * quickly, without a jump, when a step is reached. The tick starts at the
- * 25 % step (bsd_init), when the kernel's timers run.
+ * 15 % step (IOKit's matching starts), when the kernel's timers run: on
+ * PC 1 the drivers and the wait for the root device took most of the
+ * boot, with the bar standing at 10 % (the maintainer, 13 Dec 2026).
  */
 
 #include <kern/kalloc.h>
@@ -286,7 +288,7 @@ boot_progress_set(unsigned int percent)
 		if (percent == 100) {
 			bp.active = FALSE;
 		}
-		start = (bp.active && bp.tick == NULL && percent >= 25);
+		start = (bp.active && bp.tick == NULL && percent >= 15);
 	}
 	simple_unlock(&bp_lock);
 	if (start) {
