@@ -17,6 +17,9 @@
 #include <sys/ioctl.h>
 #include <sys/sysctl.h>
 #include <sys/kern_control.h>
+#include <sys/socket_private.h>
+#include <sys/uio.h>
+#include <fcntl.h>
 #include <sys/sys_domain.h>
 #include <net/if.h>
 #include <net/route.h>
@@ -75,6 +78,9 @@ _Static_assert(sizeof(struct sic_reply) == 56, "netsrc reply");
 /* What is known about one destination. */
 struct sic_dst {
 	const struct sockaddr *sa;
+	int ifindex;			/* the interface to ask through, 0 any */
+	size_t index;			/* its place in a snapshot */
+	bool statistics;		/* the snapshot's */
 	int scope;			/* the destination's scope */
 	bool answered;			/* netsrc answered */
 	struct sic_reply rep;
@@ -249,17 +255,26 @@ si_destination_compare_no_dependencies(const struct sockaddr *dst1,
 	return 0;
 }
 
-/* Opens a socket on the netsrc control, or returns -1. */
+
+/*
+ * Opens a socket on the netsrc control, or returns -1. It does not block
+ * (the control answers a request while it is sent, so the answer is there
+ * to read at once), raises no SIGPIPE, is not inherited across exec, and
+ * is closed as soon as every destination has been asked about.
+ */
 static int
 sic_netsrc_open(void)
 {
 	struct ctl_info info;
 	struct sockaddr_ctl sc;
-	int s;
+	int s, on = 1;
 
 	s = socket(PF_SYSTEM, SOCK_DGRAM, SYSPROTO_CONTROL);
 	if (s < 0)
 		return -1;
+	if (fcntl(s, F_SETFD, FD_CLOEXEC) != 0 ||
+	    setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on)) != 0)
+		goto fail;
 	memset(&info, 0, sizeof(info));
 	strlcpy(info.ctl_name, SIC_NETSRC_NAME, sizeof(info.ctl_name));
 	if (ioctl(s, CTLIOCGINFO, &info) != 0)
@@ -270,6 +285,9 @@ sic_netsrc_open(void)
 	sc.ss_sysaddr = AF_SYS_CONTROL;
 	sc.sc_id = info.ctl_id;
 	if (connect(s, (struct sockaddr *)&sc, sizeof(sc)) != 0)
+		goto fail;
+	/* A new socket has no other status flag to keep. */
+	if (fcntl(s, F_SETFL, O_NONBLOCK) != 0)
 		goto fail;
 	return s;
 fail:
@@ -288,13 +306,15 @@ sic_family_len(const struct sockaddr *sa)
 	return 0;
 }
 
-/* Asks the kernel about one destination. */
-static void
-sic_lookup(int s, struct sic_dst *d, int ifindex)
+/*
+ * Prepares the request for one destination and clears what is known about
+ * it. Returns false when the destination is not asked about: it then has
+ * no answer, and is unusable.
+ */
+static bool
+sic_request(struct sic_dst *d, struct sic_request *req)
 {
-	struct sic_request req;
 	size_t len, family_len;
-	ssize_t n;
 
 	/*
 	 * The scope is that of the first sa_len bytes of the address, the
@@ -317,42 +337,119 @@ sic_lookup(int s, struct sic_dst *d, int ifindex)
 	}
 	d->answered = false;
 	d->src_scope = -1;
+	d->loopback = false;
 	memset(&d->rep, 0, sizeof(d->rep));
-	if (s < 0 || !sic_is_ip(d->sa) || d->sa->sa_len > sizeof(req.dst))
-		return;
+	if (!sic_is_ip(d->sa) || d->sa->sa_len > sizeof(req->dst))
+		return false;
 	/*
 	 * A sa_len shorter than the family's address, or the unspecified
 	 * address, is refused by the kernel (netsrc.c: EINVAL), so such a
 	 * destination gets no answer and is unusable, as on the reference
 	 * build (measured, registro-si-compare-2.md, point 5: sa_len 0 to 15
-	 * for IPv4, 0 to 27 for IPv6). It is not sent.
+	 * for IPv4, 0 to 27 for IPv6). It is not sent: in a batch, the
+	 * kernel's refusal would stop the requests after it.
 	 */
 	if (d->sa->sa_len < family_len)
-		return;
+		return false;
 	if (d->sa->sa_family == AF_INET ?
 	    ((const struct sockaddr_in *)(const void *)d->sa)->sin_addr.s_addr == INADDR_ANY :
 	    IN6_IS_ADDR_UNSPECIFIED(&((const struct sockaddr_in6 *)(const void *)d->sa)->sin6_addr))
-		return;
-	memset(&req, 0, sizeof(req));
-	req.ver = SIC_NETSRC_VERSION;
-	req.ifscope = (uint32_t)ifindex;
+		return false;
+	memset(req, 0, sizeof(*req));
+	req->ver = SIC_NETSRC_VERSION;
+	req->ifscope = (uint32_t)d->ifindex;
 	/*
 	 * sa_len bytes, but never more than the family's address holds: a
-	 * longer sa_len (up to sizeof(req.dst)) is still compared, as on the
+	 * longer sa_len (up to sizeof(req->dst)) is still compared, as on the
 	 * reference build, without reading past the address.
 	 */
 	len = d->sa->sa_len;
 	if (len > family_len)
 		len = family_len;
-	memcpy(&req.dst, d->sa, len);
-	if (send(s, &req, sizeof(req), 0) != (ssize_t)sizeof(req))
+	memcpy(&req->dst, d->sa, len);
+	return true;
+}
+
+/* Keeps netsrc's answer for a destination, if it is a whole one. */
+static void
+sic_answer(struct sic_dst *d, size_t len)
+{
+	if (len != sizeof(d->rep)) {
+		memset(&d->rep, 0, sizeof(d->rep));
 		return;
-	n = recv(s, &d->rep, sizeof(d->rep), 0);
-	if (n != (ssize_t)sizeof(d->rep))
-		return;
+	}
 	d->answered = true;
 	if (sic_is_ip(&d->rep.src.sa))
 		d->src_scope = sic_scope(&d->rep.src.sa);
+}
+
+/* Asks about one destination, with a request and an answer of its own. */
+static void
+sic_ask_one(int s, struct sic_dst *d, const struct sic_request *req)
+{
+	ssize_t n;
+
+	if (send(s, req, sizeof(*req), 0) != (ssize_t)sizeof(*req))
+		return;
+	n = recv(s, &d->rep, sizeof(d->rep), 0);
+	sic_answer(d, n < 0 ? 0 : (size_t)n);
+}
+
+/* Throws away any answer still queued on the socket. */
+static void
+sic_drain(int s)
+{
+	struct sic_reply r;
+
+	while (recv(s, &r, sizeof(r), 0) > 0)
+		continue;
+}
+
+/* Destinations asked about with one sendmsg_x and one recvmsg_x. */
+#define SIC_BATCH	32
+
+/*
+ * Asks about up to SIC_BATCH destinations with a single call each way
+ * (sendmsg_x and recvmsg_x of <sys/socket_private.h>; the kernel control
+ * takes a list of requests, netsrc answers each one in order while the
+ * list is sent). Destinations left without an answer, if the kernel took
+ * or answered only part of the list, are asked about one at a time, after
+ * any answer left over is thrown away.
+ */
+static void
+sic_ask_batch(int s, struct sic_dst **d, const struct sic_request *req, size_t n)
+{
+	struct msghdr_x out[SIC_BATCH], in[SIC_BATCH];
+	struct iovec out_iov[SIC_BATCH], in_iov[SIC_BATCH];
+	ssize_t sent, got = 0;
+	size_t i;
+
+	memset(out, 0, n * sizeof(out[0]));
+	memset(in, 0, n * sizeof(in[0]));
+	for (i = 0; i < n; i++) {
+		out_iov[i].iov_base = (void *)(uintptr_t)&req[i];
+		out_iov[i].iov_len = sizeof(req[i]);
+		out[i].msg_iov = &out_iov[i];
+		out[i].msg_iovlen = 1;
+		in_iov[i].iov_base = &d[i]->rep;
+		in_iov[i].iov_len = sizeof(d[i]->rep);
+		in[i].msg_iov = &in_iov[i];
+		in[i].msg_iovlen = 1;
+	}
+	sent = sendmsg_x(s, out, (u_int)n, 0);
+	if (sent > 0)
+		got = recvmsg_x(s, in, (u_int)sent, MSG_DONTWAIT);
+	if (got < 0)
+		got = 0;
+	for (i = 0; i < (size_t)got; i++)
+		sic_answer(d[i], in[i].msg_datalen);
+	if ((size_t)got == n)
+		return;
+	sic_drain(s);
+	for (; i < n; i++) {
+		memset(&d[i]->rep, 0, sizeof(d[i]->rep));
+		sic_ask_one(s, d[i], &req[i]);
+	}
 }
 
 /*
@@ -391,75 +488,128 @@ sic_usable(const struct sic_dst *d)
 }
 
 /*
- * The interfaces that are loopback interfaces, from the interface list
- * (sysctl NET_RT_IFLIST, struct if_msghdr of <net/if.h>).
+ * Reads the indexes of the loopback interfaces from the interface list
+ * (sysctl NET_RT_IFLIST, struct if_msghdr of <net/if.h>), into a buffer on
+ * the stack when the list fits in it. False if it cannot be read, or
+ * there are more than "max" of them.
  */
-static void
-sic_mark_loopback(struct sic_dst *d1, struct sic_dst *d2)
+static bool
+sic_read_loopback(uint16_t *index, size_t max, size_t *count)
 {
 	int mib[6] = { CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST, 0 };
-	size_t len = 0;
-	char *buf, *p;
+	char stack[4096], *buf = stack, *p;
+	size_t len = sizeof(stack);
+	bool ok = true;
 
-	d1->loopback = d2->loopback = false;
-	if (sysctl(mib, 6, NULL, &len, NULL, 0) != 0 || len == 0)
-		return;
-	if ((buf = malloc(len)) == NULL)
-		return;
-	if (sysctl(mib, 6, buf, &len, NULL, 0) == 0) {
-		for (p = buf; p + sizeof(struct if_msghdr) <= buf + len;) {
-			const struct if_msghdr *ifm = (const struct if_msghdr *)(void *)p;
-			if (ifm->ifm_msglen == 0)
-				break;
-			if (ifm->ifm_type == RTM_IFINFO && (ifm->ifm_flags & IFF_LOOPBACK) != 0) {
-				if (d1->answered && d1->rep.ifindex == ifm->ifm_index)
-					d1->loopback = true;
-				if (d2->answered && d2->rep.ifindex == ifm->ifm_index)
-					d2->loopback = true;
-			}
-			p += ifm->ifm_msglen;
+	*count = 0;
+	if (sysctl(mib, 6, buf, &len, NULL, 0) != 0) {
+		len = 0;
+		if (sysctl(mib, 6, NULL, &len, NULL, 0) != 0 || len == 0 ||
+		    (buf = malloc(len)) == NULL)
+			return false;
+		if (sysctl(mib, 6, buf, &len, NULL, 0) != 0) {
+			free(buf);
+			return false;
 		}
 	}
-	free(buf);
+	for (p = buf; p + sizeof(struct if_msghdr) <= buf + len;) {
+		const struct if_msghdr *ifm = (const struct if_msghdr *)(void *)p;
+		if (ifm->ifm_msglen == 0)
+			break;
+		if (ifm->ifm_type == RTM_IFINFO && (ifm->ifm_flags & IFF_LOOPBACK) != 0) {
+			if (*count == max) {
+				ok = false;
+				break;
+			}
+			index[(*count)++] = ifm->ifm_index;
+		}
+		p += ifm->ifm_msglen;
+	}
+	if (buf != stack)
+		free(buf);
+	return ok;
 }
 
-int
-si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
-    const struct sockaddr *dst2, int dst2_ifindex, bool statistics)
+/*
+ * Marks the destinations reached through a loopback interface. The list
+ * is not read when every answered destination goes through the same
+ * interface: the loopback rule could not tell them apart.
+ */
+static void
+sic_mark_loopback(struct sic_dst *d, size_t count)
 {
-	struct sic_dst d1, d2;
-	int r, s;
+	uint16_t loopback[8];
+	size_t n = 0, i, j;
+	int ifindex = -1;
+	bool several = false;
 
-	if (dst1 == NULL || dst2 == NULL)
+	for (i = 0; i < count; i++) {
+		if (!d[i].answered)
+			continue;
+		if (ifindex == -1)
+			ifindex = d[i].rep.ifindex;
+		else if (d[i].rep.ifindex != ifindex)
+			several = true;
+	}
+	if (!several || !sic_read_loopback(loopback, 8, &n))
+		return;
+	for (i = 0; i < count; i++)
+		for (j = 0; j < n; j++)
+			if (d[i].answered && d[i].rep.ifindex == loopback[j])
+				d[i].loopback = true;
+}
+
+/*
+ * Asks the kernel about every destination, on one socket, in batches;
+ * with statistics it also finds the loopback interfaces.
+ */
+static void
+sic_fill(struct sic_dst *d, size_t count, bool statistics)
+{
+	struct sic_request req[SIC_BATCH];
+	struct sic_dst *batch[SIC_BATCH];
+	size_t n = 0;
+	int s;
+
+	s = sic_netsrc_open();
+	for (size_t i = 0; i < count; i++) {
+		if (!sic_request(&d[i], &req[n]) || s < 0)
+			continue;
+		batch[n++] = &d[i];
+		if (n == SIC_BATCH) {
+			sic_ask_batch(s, batch, req, n);
+			n = 0;
+		}
+	}
+	if (n > 0)
+		sic_ask_batch(s, batch, req, n);
+	if (s >= 0)
+		close(s);
+	if (statistics)
+		sic_mark_loopback(d, count);
+}
+
+/*
+ * Compares two destinations already looked up. Equal answers give 0, and
+ * every rule is symmetric: comparing b with a gives the opposite of
+ * comparing a with b.
+ */
+static int
+sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
+{
+	int r;
+
+	if (d1->sa == NULL || d2->sa == NULL)
 		return 0;
-	if (sic_compare_family(dst1, dst2, &r))
+	if (sic_compare_family(d1->sa, d2->sa, &r))
 		return r;
 	/*
 	 * An address longer than the kernel's request can hold is not
 	 * compared at all (measured: with sa_len 29 to 255 the result is 0
 	 * both ways; 28, sizeof(struct sockaddr_in6), is still compared).
 	 */
-	if (dst1->sa_len > sizeof(union sic_sockaddr) || dst2->sa_len > sizeof(union sic_sockaddr))
+	if (d1->sa->sa_len > sizeof(union sic_sockaddr) || d2->sa->sa_len > sizeof(union sic_sockaddr))
 		return 0;
-
-	/*
-	 * Each call asks the kernel afresh. The reference build keeps the
-	 * answers in a cache of its own for a few seconds and, while it does,
-	 * prefers a destination it found there to one it had to ask about
-	 * (measured: a destination compared with itself is less desirable
-	 * than itself on a process's first call). That depends only on the
-	 * cache's private state and is not imitated: equal destinations
-	 * compare equal (registro-si-compare.md, class 5).
-	 */
-	memset(&d1, 0, sizeof(d1));
-	memset(&d2, 0, sizeof(d2));
-	d1.sa = dst1;
-	d2.sa = dst2;
-	s = sic_netsrc_open();
-	sic_lookup(s, &d1, dst1_ifindex);
-	sic_lookup(s, &d2, dst2_ifindex);
-	if (s >= 0)
-		close(s);
 
 	/*
 	 * Rule 1: avoid unusable destinations, those netsrc gives no IP
@@ -470,10 +620,10 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 	 * 169.254.1.1 before 8.8.8.8 with no route for either, by rule 8;
 	 * fec0::2 before 10.0.2.2 with no route for either, by this rule).
 	 */
-	if ((r = SIC_PREFER(sic_usable(&d1), sic_usable(&d2))) != 0)
+	if ((r = SIC_PREFER(sic_usable(d1), sic_usable(d2))) != 0)
 		return r;
-	if (statistics && (r = SIC_PREFER(d1.rep.flags & SIC_FLAG_ROUTEABLE,
-	    d2.rep.flags & SIC_FLAG_ROUTEABLE)) != 0)
+	if (statistics && (r = SIC_PREFER(d1->rep.flags & SIC_FLAG_ROUTEABLE,
+	    d2->rep.flags & SIC_FLAG_ROUTEABLE)) != 0)
 		return r;
 
 	/*
@@ -501,18 +651,17 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 	 * against an unknown one does not change it.
 	 */
 	if (statistics) {
-		sic_mark_loopback(&d1, &d2);
 		/* Prefer a destination reached through a loopback interface. */
-		if ((r = SIC_PREFER(d1.loopback, d2.loopback)) != 0)
+		if ((r = SIC_PREFER(d1->loopback, d2->loopback)) != 0)
 			return r;
 		/* Prefer a destination on a directly attached network. */
-		if ((r = SIC_PREFER(d1.rep.flags & SIC_FLAG_DIRECT,
-		    d2.rep.flags & SIC_FLAG_DIRECT)) != 0)
+		if ((r = SIC_PREFER(d1->rep.flags & SIC_FLAG_DIRECT,
+		    d2->rep.flags & SIC_FLAG_DIRECT)) != 0)
 			return r;
 	}
 
 	/* Rule 2: prefer matching scope. */
-	if ((r = SIC_PREFER(d1.scope == d1.src_scope, d2.scope == d2.src_scope)) != 0)
+	if ((r = SIC_PREFER(d1->scope == d1->src_scope, d2->scope == d2->src_scope)) != 0)
 		return r;
 
 	/*
@@ -523,8 +672,8 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 	 * registro-si-compare.md, class 2); the maintainer decided on
 	 * 12 Dec 2026 to follow the RFC.
 	 */
-	if ((r = SIC_PREFER(!(d1.rep.flags & SIC_FLAG_DEPRECATED),
-	    !(d2.rep.flags & SIC_FLAG_DEPRECATED))) != 0)
+	if ((r = SIC_PREFER(!(d1->rep.flags & SIC_FLAG_DEPRECATED),
+	    !(d2->rep.flags & SIC_FLAG_DEPRECATED))) != 0)
 		return r;
 
 	/*
@@ -537,20 +686,20 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 	 * 12 Dec 2026 together with rule 3, whatever the reference build
 	 * does (registro-si-compare-2.md, point 2).
 	 */
-	if ((r = SIC_PREFER(!(d1.rep.flags & SIC_FLAG_OPTIMISTIC),
-	    !(d2.rep.flags & SIC_FLAG_OPTIMISTIC))) != 0)
+	if ((r = SIC_PREFER(!(d1->rep.flags & SIC_FLAG_OPTIMISTIC),
+	    !(d2->rep.flags & SIC_FLAG_OPTIMISTIC))) != 0)
 		return r;
 
 	/* Rule 4 (home addresses) has nothing to go on: no mobile IPv6. */
 
 	/* Rule 5: prefer matching label. */
-	if ((r = SIC_PREFER(d1.rep.label == d1.rep.dstlabel,
-	    d2.rep.label == d2.rep.dstlabel)) != 0)
+	if ((r = SIC_PREFER(d1->rep.label == d1->rep.dstlabel,
+	    d2->rep.label == d2->rep.dstlabel)) != 0)
 		return r;
 
 	/* Rule 6: prefer higher precedence. */
-	if (d1.rep.dstprecedence != d2.rep.dstprecedence)
-		return d1.rep.dstprecedence > d2.rep.dstprecedence ? 1 : -1;
+	if (d1->rep.dstprecedence != d2->rep.dstprecedence)
+		return d1->rep.dstprecedence > d2->rep.dstprecedence ? 1 : -1;
 
 	/*
 	 * Rule 7 (prefer native transport) is not applied, as on the
@@ -561,8 +710,8 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 	 */
 
 	/* Rule 8: prefer smaller scope. */
-	if (d1.scope != d2.scope)
-		return d1.scope < d2.scope ? 1 : -1;
+	if (d1->scope != d2->scope)
+		return d1->scope < d2->scope ? 1 : -1;
 
 	/*
 	 * Rule 9: prefer the longest matching prefix, between two IPv6
@@ -572,16 +721,119 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 	 * with 2001:db8::1, 3000::1 and 1000::1; 6000::1, which shares one,
 	 * loses to 2001:db8::1).
 	 */
-	if (d1.sa->sa_family == AF_INET6 && d2.sa->sa_family == AF_INET6 &&
-	    d1.rep.src.sa.sa_family == AF_INET6 && d2.rep.src.sa.sa_family == AF_INET6) {
-		int m1 = sic_common_prefix(&d1.rep.src.sin6.sin6_addr,
-		    &((const struct sockaddr_in6 *)(const void *)d1.sa)->sin6_addr);
-		int m2 = sic_common_prefix(&d2.rep.src.sin6.sin6_addr,
-		    &((const struct sockaddr_in6 *)(const void *)d2.sa)->sin6_addr);
+	if (d1->sa->sa_family == AF_INET6 && d2->sa->sa_family == AF_INET6 &&
+	    d1->rep.src.sa.sa_family == AF_INET6 && d2->rep.src.sa.sa_family == AF_INET6) {
+		int m1 = sic_common_prefix(&d1->rep.src.sin6.sin6_addr,
+		    &((const struct sockaddr_in6 *)(const void *)d1->sa)->sin6_addr);
+		int m2 = sic_common_prefix(&d2->rep.src.sin6.sin6_addr,
+		    &((const struct sockaddr_in6 *)(const void *)d2->sa)->sin6_addr);
 		if (m1 > 0 && m2 > 0 && m1 != m2)
 			return m1 > m2 ? 1 : -1;
 	}
 
 	/* Rule 10: otherwise leave the order unchanged. */
 	return 0;
+}
+
+int
+si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
+    const struct sockaddr *dst2, int dst2_ifindex, bool statistics)
+{
+	struct sic_dst d[2];
+	int r;
+
+	if (dst1 == NULL || dst2 == NULL)
+		return 0;
+	if (sic_compare_family(dst1, dst2, &r))
+		return r;
+	if (dst1->sa_len > sizeof(union sic_sockaddr) || dst2->sa_len > sizeof(union sic_sockaddr))
+		return 0;
+
+	/*
+	 * Each call asks the kernel afresh and keeps nothing. The reference
+	 * build keeps the answers in a cache of its own for a few seconds
+	 * and, while it does, prefers a destination it found there to one it
+	 * had to ask about (measured: a destination compared with itself is
+	 * less desirable than itself on a process's first call). Minkar does
+	 * not: equal destinations compare equal, and comparing b with a gives
+	 * the opposite of comparing a with b (a deliberate difference, decided
+	 * by the maintainer on 12 Dec 2026; registro-si-compare.md, class 5).
+	 */
+	memset(d, 0, sizeof(d));
+	d[0].sa = dst1;
+	d[0].ifindex = dst1_ifindex;
+	d[1].sa = dst2;
+	d[1].ifindex = dst2_ifindex;
+	sic_fill(d, 2, statistics);
+	return sic_compare(&d[0], &d[1], statistics);
+}
+
+/* A snapshot: the destinations, each with what the kernel said about it. */
+struct si_destination_snapshot {
+	size_t count;
+	bool statistics;
+	struct sic_dst *dst;
+	struct sic_dst **sorted;
+};
+
+si_destination_snapshot_t *
+si_destination_snapshot_create(const struct sockaddr * const *dst, size_t count,
+    bool statistics)
+{
+	si_destination_snapshot_t *s;
+
+	if ((s = calloc(1, sizeof(*s))) == NULL)
+		return NULL;
+	s->count = count;
+	s->statistics = statistics;
+	if (count > 0) {
+		s->dst = calloc(count, sizeof(*s->dst));
+		s->sorted = calloc(count, sizeof(*s->sorted));
+		if (s->dst == NULL || s->sorted == NULL) {
+			si_destination_snapshot_free(s);
+			return NULL;
+		}
+	}
+	for (size_t i = 0; i < count; i++) {
+		s->dst[i].sa = dst[i];
+		s->dst[i].index = i;
+		s->dst[i].statistics = statistics;
+		s->sorted[i] = &s->dst[i];
+	}
+	sic_fill(s->dst, count, statistics);
+	return s;
+}
+
+/*
+ * qsort(3)'s order, most desirable first: the second element against the
+ * first, as si_getaddrinfo.c's _gai_addr_sort calls si_destination_compare.
+ */
+static int
+sic_sort_compare(const void *a, const void *b)
+{
+	const struct sic_dst *da = *(const struct sic_dst * const *)a;
+	const struct sic_dst *db = *(const struct sic_dst * const *)b;
+
+	return sic_compare(db, da, da->statistics);
+}
+
+void
+si_destination_snapshot_sort(si_destination_snapshot_t *s, size_t *order)
+{
+	if (s == NULL)
+		return;
+	if (s->count > 1)
+		qsort(s->sorted, s->count, sizeof(*s->sorted), sic_sort_compare);
+	for (size_t i = 0; i < s->count; i++)
+		order[i] = s->sorted[i]->index;
+}
+
+void
+si_destination_snapshot_free(si_destination_snapshot_t *s)
+{
+	if (s == NULL)
+		return;
+	free(s->dst);
+	free(s->sorted);
+	free(s);
 }

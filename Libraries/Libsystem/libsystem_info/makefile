@@ -146,6 +146,11 @@ CFLAGS.${f:T} += -include ${.CURDIR}/rpc.subproj/openbsd_compat.h \
 	-I${.CURDIR}/rpc.subproj -I${.CURDIR}/nis.subproj
 .endfor
 
+# si_compare.c sends its requests to the kernel's netsrc control with
+# sendmsg_x and reads the answers with recvmsg_x, from the SDK's private
+# <sys/socket_private.h>; that directory comes after the public headers.
+CFLAGS.si_compare.c += -idirafter ${MINKAR_SDKROOT}/usr/local/include
+
 MIG_FLAGS = -mmacos-version-min=${MACOS_VERSION_MIN} ${HDRS} -D__MigTypeCheck
 
 # The library's own versions, as its stub in Libraries/bootstrap/stubs

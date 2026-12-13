@@ -274,8 +274,11 @@ nothing that is not listed here.
 **si_compare's deliberate differences (decided 12 Dec 2026).** libsystem_info's destination
 ordering follows RFC 6724's rule 3 and RFC 4429's rule 3 bis as written: a destination whose
 source is deprecated, or optimistic, goes after one whose source is not, where the reference
-build puts it first. Each has its test in `si-compare`, which fails on the reference build for
-these cases only.
+build puts it first. Equal destinations compare equal and the comparison is symmetric, where
+the reference build's per-process cache makes a destination it holds win over one it has to ask
+about (a destination compared with itself, or one first given with a malformed `sa_len`, changes
+later results). getaddrinfo reads the network data once per sort. Each has its test in
+`si-compare`, which fails on the reference build for these cases only.
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
