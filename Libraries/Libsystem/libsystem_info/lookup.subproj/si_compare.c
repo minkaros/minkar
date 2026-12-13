@@ -877,13 +877,27 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 		if ((r = SIC_PREFER(!sic_failing(d1) || !sic_succeeded(d2),
 		    !sic_failing(d2) || !sic_succeeded(d1))) != 0)
 			return r;
-		/* Prefer a destination reached through a loopback interface. */
-		if ((r = SIC_PREFER(d1->loopback, d2->loopback)) != 0)
-			return r;
-		/* Prefer a destination on a directly attached network. */
-		if ((r = SIC_PREFER(d1->rep.flags & SIC_FLAG_DIRECT,
-		    d2->rep.flags & SIC_FLAG_DIRECT)) != 0)
-			return r;
+		/*
+		 * Both routeable here, or neither. Between two destinations the
+		 * kernel finds no usable route for, being on a directly attached
+		 * network makes no difference (measured, registro-si-compare-3.md,
+		 * point 3: 10.0.3.2 directly on en1 with no IPv4 address there
+		 * against 192.0.2.2 through a gateway on en1, and 3001:a::1
+		 * directly on stf0 with no IPv6 address there, source ::, against
+		 * one with no route, tie). MINKAR-INTERFACE-UNSOURCED: the same
+		 * for the loopback rule, which could not be measured there: a
+		 * loopback interface always has addresses, so a destination
+		 * through it is always routeable.
+		 */
+		if ((d1->rep.flags & SIC_FLAG_ROUTEABLE) != 0) {
+			/* Prefer a destination reached through a loopback interface. */
+			if ((r = SIC_PREFER(d1->loopback, d2->loopback)) != 0)
+				return r;
+			/* Prefer a destination on a directly attached network. */
+			if ((r = SIC_PREFER(d1->rep.flags & SIC_FLAG_DIRECT,
+			    d2->rep.flags & SIC_FLAG_DIRECT)) != 0)
+				return r;
+		}
 	}
 
 	/* Rule 2: prefer matching scope. */
