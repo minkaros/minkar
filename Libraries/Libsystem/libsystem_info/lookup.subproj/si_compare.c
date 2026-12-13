@@ -338,6 +338,18 @@ sic_request(struct sic_dst *d, struct sic_request *req)
 		 * another of sa_len 0 or 1 (measured, registro-si-compare-3.md,
 		 * point 4: 7 addresses of each family, every short sa_len, both
 		 * orders, with statistics true and false, one call per process).
+		 * Against a well-formed destination netsrc gives no IP source,
+		 * rule 8 is never reached: rule 5 decides first (the malformed
+		 * destination's labels, both 0, match; the other's source label
+		 * is 0 and its destination label is not), and the malformed one
+		 * goes first (measured, registro-si-compare-4.md, point 6:
+		 * sa_len 0 and 1 of four IPv4 and four IPv6 addresses against
+		 * 192.0.2.6, 169.254.1.1 and 8.8.8.8 through interface 99, both
+		 * orders, statistics true and false; sa_len 2 to 4 of
+		 * 169.254.1.1, whose scope is global, also beat 169.254.1.1
+		 * through interface 99, which rule 8 would put first; against
+		 * 127.0.0.1 through interface 99, which has a source, rule 1
+		 * puts the malformed one after).
 		 */
 		d->scope = 0;
 	} else if (d->sa->sa_len < family_len) {
