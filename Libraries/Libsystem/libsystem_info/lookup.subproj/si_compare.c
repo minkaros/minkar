@@ -859,6 +859,16 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 	 * with 15 failed attempts; with statistics false it goes after them;
 	 * with only failed attempts it goes after every routeable
 	 * destination, by rule 1).
+	 * So this rule is not transitive: with three destinations otherwise
+	 * alike, one with only failures (F), one without history (N) and one
+	 * with successes (S), F ties with N and N with S, but S goes before F.
+	 * A sort then gives an order that depends on the input's
+	 * (registro-si-compare-4.md, point 4: on the reference build, three
+	 * loopback aliases in the six input orders, one process each, with
+	 * qsort(3) and with getaddrinfo: F N S gives F N S, F S N and S F N
+	 * give S F N, N F S and N S F give N S F, S N F gives S N F, the same
+	 * three times). Minkar keeps the rule as measured, ties included, and
+	 * gives the same orders; every result is a permutation of the input.
 	 * MINKAR-INTERFACE-UNSOURCED: a route with successes also has a round
 	 * trip time and one without has none, so whether the reference build
 	 * goes by the successes or by the round trip time could not be told
