@@ -4,6 +4,4 @@
 # license of its repository (tools/check/apsl1x-origins.txt).
 Kernel/Extensions/hfs/APPLE_LICENSE	APSL-1.2
 Libraries/Libsystem/libsystem_info/APPLE_LICENSE	APSL-1.1
-Libraries/Libsystem/libsystem_info/lookup.subproj/si_compare.c	APSL-1.1	inherited
-Libraries/Libsystem/libsystem_info/lookup.subproj/si_compare.h	APSL-1.1	inherited
 Libraries/Libsystem/libsystem_notify/APPLE_LICENSE	APSL-1.1

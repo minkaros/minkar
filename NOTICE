@@ -116,8 +116,10 @@ text. By component:
   common/TargetPolicy.cpp and .h, lsl/UUID.h and lsl/Vector.h are
   Minkar's own (BSD-2-Clause), written in a clean room
 - Libraries: libsystem_info. Its APPLE_LICENSE is the text of the APSL
-  1.1, as Libinfo was published, and covers its files with no license
-  notice of their own: si_compare.c and .h, which are built. Since 12 Dec
+  1.1, as Libinfo was published; no file of it inherits that license any
+  more. lookup.subproj/si_compare.c and .h, which had no notice of their
+  own, are Minkar's own (BSD-2-Clause) since 12 Dec 2026, written in a
+  clean room. Since 12 Dec
   2026 libinfo_common.h and install_files.sh (libsystem_info), and
   notifyd's notify.conf (BSD/usr.sbin/notifyd) and launchd plist
   (SystemLibrary/LaunchDaemons), which came from Libnotify, are Minkar's

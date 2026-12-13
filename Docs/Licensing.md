@@ -45,7 +45,9 @@ and 258 files that inherit them: 204 of hfs (193 in its directory, 11 in fsck_hf
 and newfs_hfs), 21 of libsystem_info, 25 of libsystem_notify, and 8 of notifyd, notifyutil and
 notifyd's launchd plist. Most are unused (tests, the livefiles plug-ins, CopyHFSMeta, Xcode projects); the
 kexts' Info.plist files, notify.conf, notifyd's plist, libsystem_info's `si_compare.c` and
-fsck_hfs's decomposition data are built or installed.
+fsck_hfs's decomposition data are built or installed. Later that day `si_compare.c` and
+`si_compare.h` were rewritten in a clean room (BSD-2-Clause), and no longer inherit the
+APSL 1.1.
 
 ## How a file goes
 
@@ -267,6 +269,7 @@ nothing that is not listed here.
 | `sys/acl.h` (libsystem_c and the SDK's two copies) | `ACL_UNDEFINED_ID` | Not defined; acl(9) names it without a value, and FreeBSD's `((uid_t)-1)` is FreeBSD's only |
 | `sys/acl.h` (libsystem_c and the SDK's two copies) | The availability annotations of `acl_maximal_permset_mask_np`, `acl_get_permset_mask_np`, `acl_set_permset_mask_np` | None written |
 | `checkpw.h` (Security) | `CHECKPW_SUCCESS`, `CHECKPW_UNKNOWNUSER`, `CHECKPW_BADPASSWORD`, `CHECKPW_FAILURE` | The values written there (0, -1, -2, -3); the reference build exports no `checkpw()`, so they cannot be measured. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
+| `si_compare.c` (libsystem_info) | Whether `si_destination_compare` with statistics orders by two different round trip times, by kinds of interface other than loopback (Wi-Fi, cellular, tunnels), or by netsrc's AWDL and temporary-address flags: the test VM records only the minimum round trip time and has only Ethernet and loopback interfaces | None of them is used; a known round trip time against an unknown one, and failed against successful connection attempts, measured to make no difference |
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
