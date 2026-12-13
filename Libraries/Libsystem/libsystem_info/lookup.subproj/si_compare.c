@@ -495,7 +495,13 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 	if (d1.rep.dstprecedence != d2.rep.dstprecedence)
 		return d1.rep.dstprecedence > d2.rep.dstprecedence ? 1 : -1;
 
-	/* Rule 7 (native transport) has nothing to go on either. */
+	/*
+	 * Rule 7 (prefer native transport) is not applied, as on the
+	 * reference build (measured, registro-si-compare-2.md, point 3: a
+	 * destination reached through the 6to4 interface stf0 and one reached
+	 * natively through en1, the same in all else, are ordered by rule 9
+	 * alone, both with statistics true and false).
+	 */
 
 	/* Rule 8: prefer smaller scope. */
 	if (d1.scope != d2.scope)
