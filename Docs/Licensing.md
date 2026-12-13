@@ -299,11 +299,15 @@ measured with statistics true still changed at 1.2, 5.2, 20.2, 60.2 and 120.2 s 
 93.9 s and that directly-attached pair at 95 s; every other case was measured at 1.2 s only.
 Measured to change nothing: 10.0.2.2 with `sa_len` 2, 3 and 4 and fec0::2 with 2 and 8 (which
 reach no byte of the address), `sa_len` 29, and `si_destination_compare_no_dependencies`. Other
-lengths, addresses, pairs and times were not measured. In Minkar a call never depends on an earlier one. getaddrinfo reads the network
-data once per sort and gives the order pairwise comparisons give (checked in `si-compare`'s
-class 16 with lists of three to eight destinations that every pair orders strictly, in several
-input orders; where the history makes the comparison intransitive, class 17, both give the
-reference build's input-dependent orders). Each of these differences has its test in
+lengths, addresses, pairs and times were not measured. In Minkar a call never depends on an
+earlier one. getaddrinfo reads the network data once per sort and gives the order pairwise
+comparisons give. Checked in `si-compare`'s class 16 with destinations that every pair orders
+strictly: getaddrinfo against qsort(3) with `si_destination_compare` on lists of three and of
+seven, each in six input orders; lists of eight (the seven and `fe80::2%en0`, which a DNS name
+cannot give) with qsort(3) only, in six input orders; no list of four to six, nor of more than
+eight. Where the history makes the comparison intransitive (class 17, three destinations in
+their six input orders, with getaddrinfo and with qsort(3)), both give the reference build's
+input-dependent orders. Each of these differences has its test in
 `si-compare` (the malformed call's both within the second and past it), which fails on the
 reference build for these cases only. Minkar keeps the kernel's answers for one second per
 process, as the reference build does (measured: from when they were asked for, not renewed by

@@ -90,9 +90,17 @@ from them.
   lookup.subproj/si_compare_internal.h (BSD-2-Clause, Minkar's), which
   is not installed. Later on 13 Dec 2026 si_compare.c's connection
   history rule moved before rule 1 and its comments were narrowed to
-  what was measured (rule 7's prefixes, the IPv4-compatible case, the
-  history's transitivity, sa_len 0 and 1), all from measurements of the
-  reference build. The bootstrap stub
+  what was measured on the reference build: that rule 7 puts a 6to4
+  (2002::/16) or Teredo (2001::/32) source after a native one, that the
+  history rule is not transitive, and the order of a sa_len of 0 or 1.
+  Not measured, marked MINKAR-INTERFACE-UNSOURCED and listed in
+  Docs/Licensing.md: how rule 7 treats an IPv4-compatible source,
+  whether rule 7 goes by the source's address or by its label, whether
+  the history goes by the successes or by the round trip time, and
+  which rule puts a sa_len of 0 or 1 before a destination without a
+  source. Later still on 13 Dec 2026 only si_compare.c's comments and
+  Docs/Licensing.md changed, to say no more than was measured (group
+  si-compare-5, registro-si-compare-5.md). The bootstrap stub
   Libraries/bootstrap/stubs/usr/lib/system/libsystem_info.tbd lost
   _si_destination_create_control_socket and _set_loopback_ifindex,
   which the library no longer has and nothing in the tree uses.
