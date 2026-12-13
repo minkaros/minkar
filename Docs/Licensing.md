@@ -271,6 +271,12 @@ nothing that is not listed here.
 | `checkpw.h` (Security) | `CHECKPW_SUCCESS`, `CHECKPW_UNKNOWNUSER`, `CHECKPW_BADPASSWORD`, `CHECKPW_FAILURE` | The values written there (0, -1, -2, -3); the reference build exports no `checkpw()`, so they cannot be measured. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 | `si_compare.c` (libsystem_info) | Whether `si_destination_compare` with statistics orders by two different round trip times, by kinds of interface other than loopback (Wi-Fi, cellular, tunnels), or by netsrc's AWDL and temporary-address flags: the test VM records only the minimum round trip time and has only Ethernet and loopback interfaces | None of them is used; a known round trip time against an unknown one, and failed against successful connection attempts, measured to make no difference |
 
+**si_compare's deliberate differences (decided 12 Dec 2026).** libsystem_info's destination
+ordering follows RFC 6724's rule 3 and RFC 4429's rule 3 bis as written: a destination whose
+source is deprecated, or optimistic, goes after one whose source is not, where the reference
+build puts it first. Each has its test in `si-compare`, which fails on the reference build for
+these cases only.
+
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
 build does. The limit: on a DEVELOPMENT or DEBUG kernel the modes that depend on them
