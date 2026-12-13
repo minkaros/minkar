@@ -1,0 +1,141 @@
+Minkar: the boot picker without flicker; the loader's log with times.
+
+The picker's countdown drew the whole picker each second, the screen
+filled with black first: on PC 1 the screen flickered every second.
+A tick now draws only the countdown's line; the whole picker is drawn
+at first and after a key.
+
+Each line of \Minkar\loader.log starts with the milliseconds since the
+loader started (the TSC, its rate measured against Stall), to see where
+a boot spends its time. On PC 1 it showed the kernel cache read in
+30 ms: the boot screen's bar standing still came from the kernel.
+
+diff -ru a/MdeModulePkg/Application/Loader/loader.c b/MdeModulePkg/Application/Loader/loader.c
+--- a/MdeModulePkg/Application/Loader/loader.c	2026-12-13 16:05:58.622882706 -0500
++++ b/MdeModulePkg/Application/Loader/loader.c	2026-12-13 16:20:05.063942192 -0500
+@@ -44,6 +44,29 @@
+ /* Minkar: the graphical boot is on: the log is kept, not shown. */
+ STATIC BOOLEAN gQuiet;
+ 
++/*
++ * Minkar: each line of the log starts with the milliseconds since the
++ * loader started, by the TSC (its rate measured against the firmware's
++ * Stall when the loader starts), to see where a boot spends its time.
++ */
++STATIC UINT64 gStartTsc, gTscPerMs;
++STATIC BOOLEAN gMidLine;
++
++STATIC UINT64 ReadTsc(VOID)
++{
++    UINT32 Low, High;
++
++    asm volatile("rdtsc" : "=a"(Low), "=d"(High));
++    return ((UINT64)High << 32) | Low;
++}
++
++STATIC VOID StartClock(VOID)
++{
++    gStartTsc = ReadTsc();
++    gBS->Stall(10 * 1000);
++    gTscPerMs = (ReadTsc() - gStartTsc) / 10;
++}
++
+ UINTN EFIAPI LogPrint(IN CONST CHAR16 *Format, ...)
+ {
+     VA_LIST Args;
+@@ -55,8 +78,13 @@
+     VA_END(Args);
+     if (!gQuiet)
+         gST->ConOut->OutputString(gST->ConOut, Line);
+-    for (UINTN i = 0; Line[i] != 0 && gLogLength < sizeof(gLog) - 1; i++)
++    for (UINTN i = 0; Line[i] != 0 && gLogLength < sizeof(gLog) - 1; i++) {
++        if (!gMidLine && Line[i] != L'\n' && gTscPerMs != 0 && gLogLength < sizeof(gLog) - 16)
++            gLogLength += AsciiSPrint(gLog + gLogLength, sizeof(gLog) - gLogLength, "%6lu ",
++                                      (ReadTsc() - gStartTsc) / gTscPerMs);
++        gMidLine = Line[i] != L'\n';
+         gLog[gLogLength++] = (Line[i] < 0x80) ? (CHAR8)Line[i] : '?';
++    }
+     return Length;
+ }
+ /*
+@@ -1092,6 +1120,7 @@
+        verbose (its text is shown then, from the log): a graphical boot
+        showed the loader's first lines before the picker. */
+     gQuiet = TRUE;
++    StartClock();
+     Print(UEFI_STR(":: Minkar EFI Loader %s\n"), VERSION_STR);
+     LoadBootConfig();
+     SetGraphicsMode();
+diff -ru a/MdeModulePkg/Application/Loader/picker.c b/MdeModulePkg/Application/Loader/picker.c
+--- a/MdeModulePkg/Application/Loader/picker.c	2026-12-13 16:05:58.624882610 -0500
++++ b/MdeModulePkg/Application/Loader/picker.c	2026-12-13 16:06:50.855359821 -0500
+@@ -377,6 +377,27 @@
+ }
+ 
+ /*
++ * The countdown's line, between the row and the buttons: its band cleared
++ * and the line drawn again, nothing else. The countdown's tick draws only
++ * this: drawing the whole picker each second made the screen flicker.
++ */
++STATIC VOID DrawCountdown(EFI_GRAPHICS_OUTPUT_PROTOCOL *GOP, EFI_HII_FONT_PROTOCOL *Font, PICKER_ENTRY *Entries,
++                          UINTN Left_s)
++{
++    UINTN W = GOP->Mode->Info->HorizontalResolution, H = GOP->Mode->Info->VerticalResolution;
++    UINTN Zoom = H >= 1800 ? 2 : 1;
++    UINTN Top = Scale(840, H);
++
++    GOP->Blt(GOP, (EFI_GRAPHICS_OUTPUT_BLT_PIXEL *)&kBlack, EfiBltVideoFill, 0, 0, 0, Top,
++             W, EFI_GLYPH_HEIGHT * Zoom + 2, 0);
++    if (Left_s > 0) {
++        CHAR16 Line[64];
++        UnicodeSPrint(Line, sizeof(Line), UEFI_STR("Starting %s in %u s"), Entries[0].Name, Left_s);
++        DrawLabel(GOP, Font, Line, W / 2, Top, Zoom);
++    }
++}
++
++/*
+  * The whole picker. Focus: 0 the entries (Chosen is the one), 1 the restart
+  * button, 2 the shut down button.
+  */
+@@ -421,11 +442,7 @@
+         DrawIcon(GOP, &gIcons[b == 0 ? IconRestart : IconShutdown], x, By, Button, Lit ? &kHighlight : &kBlack);
+     }
+     /* The countdown, between the row and the buttons, until a key. */
+-    if (Left_s > 0) {
+-        CHAR16 Line[64];
+-        UnicodeSPrint(Line, sizeof(Line), UEFI_STR("Starting %s in %u s"), Entries[0].Name, Left_s);
+-        DrawLabel(GOP, Font, Line, W / 2, Scale(840, H), Zoom);
+-    }
++    DrawCountdown(GOP, Font, Entries, Left_s);
+ }
+ 
+ STATIC VOID DrawText(PICKER_ENTRY *Entries, UINTN N, UINTN Chosen, UINTN Left_s)
+@@ -512,13 +529,19 @@
+          EFI_ERROR(gBS->SetTimer(Tick, TimerPeriodic, 10000000))))
+         Left_s = 0;
+ 
++    /* The whole picker is drawn at first and after a key; a tick of the
++       countdown draws only its line. */
++    BOOLEAN Whole = TRUE;
+     for (;;) {
+         EFI_INPUT_KEY Key;
+         UINTN Index = 0;
+-        if (Graphical)
++        if (Graphical && Whole)
+             DrawGraphical(GOP, Font, Entries, N, Chosen, Focus, Left_s);
++        else if (Graphical)
++            DrawCountdown(GOP, Font, Entries, Left_s);
+         else
+             DrawText(Entries, N, Chosen, Left_s);
++        Whole = FALSE;
+         EFI_EVENT Events[2] = { gST->ConIn->WaitForKey, Tick };
+         gBS->WaitForEvent(Left_s > 0 ? 2 : 1, Events, &Index);
+         if (Index == 1) {
+@@ -533,6 +556,7 @@
+             continue;
+         /* A key: the countdown stops. */
+         Left_s = 0;
++        Whole = TRUE;
+         BOOLEAN Back = Graphical ? Key.ScanCode == SCAN_LEFT : Key.ScanCode == SCAN_UP;
+         BOOLEAN Next = Graphical ? Key.ScanCode == SCAN_RIGHT : Key.ScanCode == SCAN_DOWN;
+         if (Focus == 0 && Back && Chosen > 0)

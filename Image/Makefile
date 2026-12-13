@@ -52,7 +52,8 @@ EFILOADER_PATCHES =	efiloader-0001-macho-16-char-names.patch \
 			efiloader-0012-graphical-boot.patch \
 			efiloader-0013-kernel-entry.patch \
 			efiloader-0014-fileset-collection.patch \
-			efiloader-0015-csr-boot.patch
+			efiloader-0015-csr-boot.patch \
+			efiloader-0016-picker-and-log-times.patch
 
 EFILOADER_SRC ?=	${ROOT_BINARY_DIR}/src/efiloader
 EFILOADER_TOOLS =	${ROOT_BINARY_DIR}/src/efiloader-tools
