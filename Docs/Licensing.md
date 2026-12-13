@@ -280,7 +280,9 @@ about (a destination compared with itself, or one first given with a malformed `
 later results; after a malformed call the reference build also stops preferring a directly
 attached destination for the rest of the process, measured 13 Dec 2026). In Minkar a call never
 depends on an earlier one. getaddrinfo reads the network data once per sort and gives the order
-pairwise comparisons give. Each has its test in
+pairwise comparisons give (checked in `si-compare`'s class 16 with lists of three to eight
+destinations that every pair orders strictly, in several input orders; where the history makes
+the comparison intransitive, class 17, both give the reference build's input-dependent orders). Each has its test in
 `si-compare`, which fails on the reference build for these cases only. Minkar keeps the kernel's
 answers for one second per process, as the reference build does (measured: from when they were
 asked for, not renewed by use, not dropped by a route change; decided 12 Dec 2026 so that
