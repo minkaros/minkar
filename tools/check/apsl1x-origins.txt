@@ -12,13 +12,19 @@
 # Checked against the published tags of github.com/apple-oss-distributions
 # (hfs, Libinfo, Libnotify) on 2026-12-12: each inheriting file is identical
 # to a file of one of the tags, or a modified copy of one.
+#
+# A retired root keeps its line: its APSL 1.x text is gone from the tree
+# (the files beside it with a header of their own are under the APSL 2.0,
+# whose text is APSL-2.0.txt there), and the line still makes any new file
+# without a license of its own there count as inheriting the version it
+# names, so that it is caught.
 
-root	Kernel/Extensions/hfs	APSL-1.2	hfs-556.60.1 and hfs-715.120.4
+root	Kernel/Extensions/hfs	APSL-1.2	hfs-556.60.1 and hfs-715.120.4; retired: its APPLE_LICENSE removed on 2026-12-13, no file inherits it
 root	BSD/sbin/fsck_hfs	APSL-1.2	hfs-556.60.1 (fsck_hfs)
 root	BSD/sbin/mount_hfs	APSL-1.2	hfs-556.60.1 (mount_hfs)
 root	BSD/sbin/newfs_hfs	APSL-1.2	hfs-556.60.1 (newfs_hfs)
-root	Libraries/Libsystem/libsystem_info	APSL-1.1	Libinfo-538 and Libinfo-600
-root	Libraries/Libsystem/libsystem_notify	APSL-1.1	Libnotify-348.120.4
+root	Libraries/Libsystem/libsystem_info	APSL-1.1	Libinfo-538 and Libinfo-600; retired: its APPLE_LICENSE removed on 2026-12-13, no file inherits it
+root	Libraries/Libsystem/libsystem_notify	APSL-1.1	Libnotify-348.120.4; retired: its APPLE_LICENSE removed on 2026-12-13, no file inherits it
 root	BSD/usr.sbin/notifyd	APSL-1.1	Libnotify-348.120.4 (notifyd)
 root	BSD/usr.bin/notifyutil	APSL-1.1	Libnotify-348.120.4 (notifyutil)
 root	SystemLibrary/LaunchDaemons/com.apple.notifyd.plist	APSL-1.1	Libnotify (notifyd/com.apple.notifyd.plist, modified)
