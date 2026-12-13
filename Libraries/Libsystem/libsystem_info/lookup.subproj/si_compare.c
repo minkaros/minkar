@@ -331,15 +331,11 @@ sic_common_prefix(const struct in6_addr *a, const struct in6_addr *b)
 	return n;
 }
 
-/* Is the destination usable: did the kernel find a source address for it? */
+/* Is the destination usable: did the kernel give an IP source address for it? */
 static bool
-sic_usable(const struct sic_dst *d, bool statistics)
+sic_usable(const struct sic_dst *d)
 {
-	if (!d->answered || !sic_is_ip(&d->rep.src.sa))
-		return false;
-	if (statistics && (d->rep.flags & SIC_FLAG_ROUTEABLE) == 0)
-		return false;
-	return true;
+	return d->answered && sic_is_ip(&d->rep.src.sa);
 }
 
 /*
@@ -413,11 +409,20 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 	if (s >= 0)
 		close(s);
 
-	/* Rule 1: avoid unusable destinations. */
-	if ((r = SIC_PREFER(sic_usable(&d1, statistics), sic_usable(&d2, statistics))) != 0)
+	/*
+	 * Rule 1: avoid unusable destinations, those netsrc gives no IP
+	 * source for (an IPv6 destination always gets one, :: when there is
+	 * no route); with statistics true, then those it finds no route for.
+	 * When both are unusable the other rules still order them, on what
+	 * netsrc answered (measured, registro-si-compare-2.md, point 1:
+	 * 169.254.1.1 before 8.8.8.8 with no route for either, by rule 8;
+	 * fec0::2 before 10.0.2.2 with no route for either, by this rule).
+	 */
+	if ((r = SIC_PREFER(sic_usable(&d1), sic_usable(&d2))) != 0)
 		return r;
-	if (!sic_usable(&d1, statistics))
-		return 0;
+	if (statistics && (r = SIC_PREFER(d1.rep.flags & SIC_FLAG_ROUTEABLE,
+	    d2.rep.flags & SIC_FLAG_ROUTEABLE)) != 0)
+		return r;
 
 	/*
 	 * What the system knows about the destinations, with statistics
