@@ -277,23 +277,74 @@ fail:
 	return -1;
 }
 
+/* The size of a family's socket address, or 0 for another family. */
+static size_t
+sic_family_len(const struct sockaddr *sa)
+{
+	if (sa->sa_family == AF_INET)
+		return sizeof(struct sockaddr_in);
+	if (sa->sa_family == AF_INET6)
+		return sizeof(struct sockaddr_in6);
+	return 0;
+}
+
 /* Asks the kernel about one destination. */
 static void
 sic_lookup(int s, struct sic_dst *d, int ifindex)
 {
 	struct sic_request req;
+	size_t len, family_len;
 	ssize_t n;
 
-	d->scope = sic_scope(d->sa);
+	/*
+	 * The scope is that of the first sa_len bytes of the address, the
+	 * rest taken as zero: a destination with a short sa_len, which the
+	 * kernel does not answer for, is otherwise compared by its scope
+	 * alone (measured, registro-si-compare-2.md, point 5: with sa_len 5,
+	 * 169.254.1.1 ties with 8.8.8.8, both global; with 6 it is
+	 * link-local and goes first).
+	 */
+	family_len = sic_family_len(d->sa);
+	if (d->sa->sa_len < family_len) {
+		union sic_sockaddr part;
+
+		memset(&part, 0, sizeof(part));
+		memcpy(&part, d->sa, d->sa->sa_len);
+		part.sa.sa_family = d->sa->sa_family;
+		d->scope = sic_scope(&part.sa);
+	} else {
+		d->scope = sic_scope(d->sa);
+	}
 	d->answered = false;
 	d->src_scope = -1;
 	memset(&d->rep, 0, sizeof(d->rep));
-	if (s < 0 || d->sa->sa_len > sizeof(req.dst))
+	if (s < 0 || !sic_is_ip(d->sa) || d->sa->sa_len > sizeof(req.dst))
+		return;
+	/*
+	 * A sa_len shorter than the family's address, or the unspecified
+	 * address, is refused by the kernel (netsrc.c: EINVAL), so such a
+	 * destination gets no answer and is unusable, as on the reference
+	 * build (measured, registro-si-compare-2.md, point 5: sa_len 0 to 15
+	 * for IPv4, 0 to 27 for IPv6). It is not sent.
+	 */
+	if (d->sa->sa_len < family_len)
+		return;
+	if (d->sa->sa_family == AF_INET ?
+	    ((const struct sockaddr_in *)(const void *)d->sa)->sin_addr.s_addr == INADDR_ANY :
+	    IN6_IS_ADDR_UNSPECIFIED(&((const struct sockaddr_in6 *)(const void *)d->sa)->sin6_addr))
 		return;
 	memset(&req, 0, sizeof(req));
 	req.ver = SIC_NETSRC_VERSION;
 	req.ifscope = (uint32_t)ifindex;
-	memcpy(&req.dst, d->sa, d->sa->sa_len);
+	/*
+	 * sa_len bytes, but never more than the family's address holds: a
+	 * longer sa_len (up to sizeof(req.dst)) is still compared, as on the
+	 * reference build, without reading past the address.
+	 */
+	len = d->sa->sa_len;
+	if (len > family_len)
+		len = family_len;
+	memcpy(&req.dst, d->sa, len);
 	if (send(s, &req, sizeof(req), 0) != (ssize_t)sizeof(req))
 		return;
 	n = recv(s, &d->rep, sizeof(d->rep), 0);
