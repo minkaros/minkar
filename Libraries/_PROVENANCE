@@ -104,7 +104,13 @@ from them.
   skipped between two destinations without a usable route, was then
   measured on the reference build with lo0 without addresses (one IPv4
   destination through lo0; IPv6 not measured), and is
-  no longer marked unsourced. The bootstrap stub
+  no longer marked unsourced. Later still on 13 Dec 2026 (group
+  si-compare-6, registro-si-compare-6.md) only comments and
+  Docs/Licensing.md changed again: the lo0 measurement per value of
+  statistics, the strict cycles that the comparison has with
+  statistics true on the reference build as in Minkar (measured with
+  every pair of six destinations), and the scope of a sa_len of 2 to 4
+  (measured). The bootstrap stub
   Libraries/bootstrap/stubs/usr/lib/system/libsystem_info.tbd lost
   _si_destination_create_control_socket and _set_loopback_ifindex,
   which the library no longer has and nothing in the tree uses.
