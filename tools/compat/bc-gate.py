@@ -339,13 +339,13 @@ def tree_commit():
         return '?'
 
 
-def write_results(path, rows, product, seconds):
+def write_results(path, rows, product, seconds, commit):
     with open(path, 'w') as f:
         f.write('# Gate BC\'s results (tools/compat/bc-gate.py --update), the source of\n'
                 '# Docs/Compatibility.md ("bmake progress"). Stages: %s.\n'
                 '# Checked %s on %s; ProductVersion %s; the gate took %d minutes.\n'
                 % (', '.join('%d %s' % x for x in enumerate(STAGES)),
-                   datetime.date.today().isoformat(), tree_commit(), product or '?',
+                   datetime.date.today().isoformat(), commit, product or '?',
                    round(seconds / 60)))
         f.write('\t'.join(COLUMNS) + '\n')
         for r in rows:
@@ -369,6 +369,9 @@ def main(argv=None):
                    help='copy each archive over ssh, without the apps disk')
     args, boottest_args = p.parse_known_args(argv)
 
+    # The tree as the gate starts, before the results are written into it
+    # (--update), which would mark it as changed.
+    commit = tree_commit()
     started = time.monotonic()
     fetch = subprocess.run([sys.executable, '-B', FETCH, '--dest', args.apps,
                             '--manifest', args.manifest])
@@ -424,7 +427,7 @@ def main(argv=None):
 
     out = args.results if args.update else (
         args.out or os.path.join(os.path.dirname(os.path.abspath(args.log)), 'bc-results.tsv'))
-    write_results(out, rows, product, seconds)
+    write_results(out, rows, product, seconds, commit)
     print('bc-gate: %d apps, %d with a window, %d working, in %d minutes; results in %s' % (
         len(rows), sum(r['result'] in ('window', 'works') for r in rows),
         sum(r['result'] == 'works' for r in rows), round(seconds / 60), out))
