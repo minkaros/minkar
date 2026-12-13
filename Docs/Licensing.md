@@ -274,20 +274,28 @@ nothing that is not listed here.
 **si_compare's deliberate differences (decided 12 Dec 2026).** libsystem_info's destination
 ordering follows RFC 6724's rule 3 and RFC 4429's rule 3 bis as written: a destination whose
 source is deprecated, or optimistic, goes after one whose source is not, where the reference
-build puts it first. Equal destinations compare equal and the comparison is symmetric, where
-the reference build's per-process cache makes a destination it holds win over one it has to ask
+build puts it first. Equal destinations compare equal and the comparison is symmetric, where the
+reference build's per-process cache makes a destination it holds win over one it has to ask
 about (a destination compared with itself, or one first given with a malformed `sa_len`, changes
-later results; after a malformed call the reference build also stops preferring a directly
-attached destination for the rest of the process, measured 13 Dec 2026). In Minkar a call never
-depends on an earlier one. getaddrinfo reads the network data once per sort and gives the order
-pairwise comparisons give (checked in `si-compare`'s class 16 with lists of three to eight
-destinations that every pair orders strictly, in several input orders; where the history makes
-the comparison intransitive, class 17, both give the reference build's input-dependent orders). Each has its test in
-`si-compare`, which fails on the reference build for these cases only. Minkar keeps the kernel's
-answers for one second per process, as the reference build does (measured: from when they were
-asked for, not renewed by use, not dropped by a route change; decided 12 Dec 2026 so that
-repeated resolutions are not slower than on the reference build), but only to avoid asking again:
-the comparison never depends on where an answer came from.
+later results within that second). Past the second, a call with a malformed `sa_len` that
+reaches at least one byte of the address, or is 0 or 1 (measured: 0, 1, 5 to 8, 10, 12, 14 and
+15 for IPv4; 0, 1, 16, 20, 24, 26 and 27 for IPv6), changes the later results of the reference
+build's process for every pair measured, with statistics true and false, whatever the malformed
+address, for as long as measured (two minutes for one pair; measured 13 Dec 2026 on seven IPv4
+and IPv6 pairs, each decided by another rule: directly attached, loopback, routeable, history;
+so it is not only the directly-attached rule, nor only the statistics rules, nor only the
+malformed address; `sa_len` 2, 3 and 4 for IPv4 and 2 and 8 for IPv6, which reach no byte of it,
+change nothing). In Minkar a call never depends on an earlier one. getaddrinfo reads the network
+data once per sort and gives the order pairwise comparisons give (checked in `si-compare`'s
+class 16 with lists of three to eight destinations that every pair orders strictly, in several
+input orders; where the history makes the comparison intransitive, class 17, both give the
+reference build's input-dependent orders). Each of these differences has its test in
+`si-compare` (the malformed call's both within the second and past it), which fails on the
+reference build for these cases only. Minkar keeps the kernel's answers for one second per
+process, as the reference build does (measured: from when they were asked for, not renewed by
+use, not dropped by a route change; decided 12 Dec 2026 so that repeated resolutions are not
+slower than on the reference build), but only to avoid asking again: the comparison never
+depends on where an answer came from.
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
