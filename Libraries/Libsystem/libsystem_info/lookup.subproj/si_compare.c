@@ -942,10 +942,16 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 		 * point 3: 10.0.3.2 directly on en1 with no IPv4 address there
 		 * against 192.0.2.2 through a gateway on en1, and 3001:a::1
 		 * directly on stf0 with no IPv6 address there, source ::, against
-		 * one with no route, tie). MINKAR-INTERFACE-UNSOURCED: the same
-		 * for the loopback rule, which could not be measured there: a
-		 * loopback interface always has addresses, so a destination
-		 * through it is always routeable.
+		 * one with no route, tie). Nor does being reached through a
+		 * loopback interface (measured, registro-si-compare-5.md, lo0
+		 * without addresses: 192.0.2.5, routed through lo0 once lo0 has no
+		 * address, so with no source and not routeable, ties in both orders,
+		 * with statistics true and false, with 192.0.2.6 through an
+		 * interface that does not exist, with 10.0.3.2 directly on en1 with
+		 * no IPv4 address there and with 192.0.2.2 through a gateway on en1;
+		 * it goes after 8.8.8.8, which is routeable; with lo0's addresses
+		 * back it goes first against all four again, so the loopback rule
+		 * applies only when it is routeable).
 		 */
 		if ((d1->rep.flags & SIC_FLAG_ROUTEABLE) != 0) {
 			/* Prefer a destination reached through a loopback interface. */
