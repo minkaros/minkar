@@ -431,17 +431,23 @@ si_destination_compare(const struct sockaddr *dst1, int dst1_ifindex,
 	 * list, and prefers a destination reached through a loopback
 	 * interface, then one on a directly attached network, before RFC
 	 * 6724's rule 2; a destination the kernel finds no route for, without
-	 * NETSRC_FLAG_ROUTEABLE, is unusable).
+	 * NETSRC_FLAG_ROUTEABLE, goes after one it finds a route for, above).
 	 *
-	 * MINKAR-INTERFACE-UNSOURCED: what else the reference build orders by
-	 * when statistics is true could not be measured in the test VM, where
-	 * every round trip time the kernel records is its minimum, 32, and
-	 * every interface is Ethernet or loopback: whether two different
-	 * round trip times, other kinds of interface (Wi-Fi, cellular,
-	 * tunnels) or the AWDL and temporary-address flags of netsrc's answer
-	 * change the order. Minkar uses none of them. Measured: neither a
-	 * known round trip time against an unknown one, nor connection
-	 * attempts that failed against ones that succeeded, changes it.
+	 * The connection history netsrc gives (attempts and successes on the
+	 * destination's route) does not change the order (measured,
+	 * registro-si-compare-2.md, point 4: from none to 17136 attempts and
+	 * 9072 successes, routes with nearly every connection failed against
+	 * routes with nearly every one succeeded, both ways, always 0), and
+	 * Minkar does not use it.
+	 *
+	 * MINKAR-INTERFACE-UNSOURCED: what else the reference build might
+	 * order by when statistics is true could not be measured in the test
+	 * VM, where every round trip time the kernel records is its minimum,
+	 * 32, and every interface is Ethernet, loopback or a tunnel: whether
+	 * two different round trip times, Wi-Fi or cellular interfaces, or
+	 * the AWDL and temporary-address flags of netsrc's answer change the
+	 * order. Minkar uses none of them. Measured: a known round trip time
+	 * against an unknown one does not change it.
 	 */
 	if (statistics) {
 		sic_mark_loopback(&d1, &d2);
