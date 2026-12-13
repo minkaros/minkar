@@ -75,6 +75,14 @@ gone() { ! alive; }
 front() { /usr/local/bin/wsctl front 2>/dev/null | grep -q "^front pid=$pid "; }
 titled() { "$keys" titles "$pid" | grep -q -F "$1"; }
 
+# Whether the app's process (PID) crashed since FILE's copy of the kernel's
+# log: the kernel keeps a corpse of a process ended by an exception and says
+# so ("NAME[PID] Corpse allowed"). Minkar writes no crash report yet, so
+# this is the word a crash leaves.
+crashed() {
+	dmesg | diff "$1" - | grep -q "\[$2\] Corpse allowed"
+}
+
 # Stops at window, saying how far works got.
 short() {
 	report 6 window "$shown; works: $1"
@@ -113,6 +121,7 @@ check_menus() {
 check_quit() {
 	to_front || short "quit: it does not come to the front"
 	before=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
+	dmesg > "$work/dmesg.quit"
 	"$keys" cmd+q
 	# Its question first, when it asks one (Firefox: close the window and
 	# quit?): its default button, Quit, as a user answers it.
@@ -123,6 +132,7 @@ check_quit() {
 	[ $rc -ge 128 ] && short "quit: ended by signal $((rc - 128))"
 	after=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
 	[ "$after" -gt "$before" ] && short "quit: a crash report was written"
+	crashed "$work/dmesg.quit" "$pid" && short "quit: it crashed (the kernel kept its corpse)"
 	return 0
 }
 
@@ -405,6 +415,7 @@ dyld=$(grep -m 3 -E "Library not loaded|Symbol not found|Referenced from|Reason:
 # launchctl asuser says "Couldn't spawn command" whenever the command
 # ends with a status other than 0: the app's own last line says more.
 last=$(grep -v -e '^ *$' -e "^Couldn't spawn command" "$work/out.txt" | tail -1)
+crashed "$work/dmesg.before" "$pid" && last="it crashed (the kernel kept its corpse); $last"
 sleep 0.5
 if ! grep -q '^init$' "$work/dyld.txt" 2>/dev/null; then
 	report 3 before-main "exit status $rc; $last"
