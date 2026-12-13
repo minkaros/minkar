@@ -891,7 +891,8 @@ sic_compare(const struct sic_dst *d1, const struct sic_dst *d2, bool statistics)
 	 * qsort(3) and with getaddrinfo: F N S gives F N S, F S N and S F N
 	 * give S F N, N F S and N S F give N S F, S N F gives S N F, the same
 	 * three times). Minkar keeps the rule as measured, ties included, and
-	 * gives the same orders; every result is a permutation of the input.
+	 * gives the same orders (si-compare's class 17); why every result is a
+	 * permutation of the input is said at sic_sort_compare.
 	 * MINKAR-INTERFACE-UNSOURCED: a route with successes also has a round
 	 * trip time and one without has none, so whether the reference build
 	 * goes by the successes or by the round trip time could not be told
@@ -1123,6 +1124,25 @@ si_destination_snapshot_create(const struct sockaddr * const *dst, size_t count,
 /*
  * qsort(3)'s order, most desirable first: the second element against the
  * first, as si_getaddrinfo.c's _gai_addr_sort calls si_destination_compare.
+ *
+ * With statistics the comparison is not transitive (the connection
+ * history, in sic_compare), so the order of such a list depends on the
+ * qsort(3) implementation as well as on the input's order. Here that is
+ * the tree's Libraries/Libsystem/libsystem_c/stdlib/FreeBSD/qsort.c (built
+ * by libsystem_c/libFreeBSD/Makefile), which getaddrinfo also uses, through
+ * this function or, when the snapshot cannot be made, through
+ * _gai_addr_sort. Whatever the comparison returns, it gives a permutation
+ * of its input: qsort.c only swaps elements (swap, vecswap and the
+ * insertion sort, _isort, for short lists) within the bounds it was
+ * given, and past its recursion depth it calls heapsort(3), in
+ * libsystem_c/stdlib/FreeBSD/heapsort.c, which moves each element through
+ * one saved copy and puts it back ("no element is 'lost'"), and which
+ * returns without touching the list if that copy cannot be allocated.
+ * Checked by reading those two files, not by a test of their own. The
+ * intransitivity measured on the reference build goes through ties only:
+ * no strict cycle (A before B, B before C, C before A) was found in any
+ * measured comparison, with statistics true or false
+ * (registro-si-compare-5.md, point 4).
  */
 static int
 sic_sort_compare(const void *a, const void *b)
