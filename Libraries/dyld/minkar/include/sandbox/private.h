@@ -5,9 +5,8 @@
  *
  * What dyld asks the sandbox: whether a path or a system call would be
  * denied to the process (only to word its error messages). dyld is
- * linked statically and cannot call libsystem_sandbox: Minkar's dyld
- * answers "not denied" itself (minkar/dyld_stubs.c), as dyld-750 did when
- * built without the sandbox. The names and the filter values are
+ * linked statically and cannot call libsystem_sandbox: Minkar's dyld asks
+ * the kernel's sandbox policy itself (minkar/dyld_stubs.c). The names and the filter values are
  * libsystem_sandbox's (its sandbox.h).
  */
 
