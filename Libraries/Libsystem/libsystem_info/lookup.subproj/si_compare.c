@@ -1153,11 +1153,29 @@ si_destination_snapshot_create(const struct sockaddr * const *dst, size_t count,
  * libsystem_c/stdlib/FreeBSD/heapsort.c, which moves each element through
  * one saved copy and puts it back ("no element is 'lost'"), and which
  * returns without touching the list if that copy cannot be allocated.
- * Checked by reading those two files, not by a test of their own. The
- * intransitivity measured on the reference build goes through ties only:
- * no strict cycle (A before B, B before C, C before A) was found in any
- * measured comparison, with statistics true or false
- * (registro-si-compare-5.md, point 4).
+ * Checked by reading those two files, not by a test of their own.
+ *
+ * With statistics true the comparison also has strict cycles (A before
+ * B, B before C, C before A), on the reference build as in this code:
+ * the history rule comes before rule 1, the loopback and the
+ * directly-attached rules after it. Measured
+ * (registro-si-compare-6.md, point 2: every pair of six IPv4
+ * destinations, in both orders, within one network state; 10.0.3.2,
+ * directly on en1 once en1 has no IPv4 address, so with no source and
+ * not routeable, with 3 successes): 10.0.3.2 before 127.0.0.9 on lo0
+ * (15 failed attempts, by the history), 127.0.0.9 before 10.0.2.8 on
+ * en0 (no history, by the loopback rule), 10.0.2.8 before 10.0.3.2 (by
+ * rule 1); and the same way with 10.0.2.9 on en0 (15 failed attempts)
+ * before 8.8.8.8 (by the directly-attached rule) and with 127.0.0.9
+ * before 8.8.8.8, each of them before 10.0.3.2 by rule 1. The rules
+ * named are this code's, which gives every one of those comparisons
+ * as measured; the measurement shows the cycles, not which rule of the
+ * reference build decides each pair. qsort(3) of 10.0.3.2, 127.0.0.9 and
+ * 10.0.2.8 then gives one of three orders, depending on the input's
+ * order, on both. With 10.0.3.2 with only failed attempts instead, or
+ * with statistics false, no strict cycle was measured among those six,
+ * nor among four IPv6 destinations (3001:a::1 with no source among
+ * them).
  */
 static int
 sic_sort_compare(const void *a, const void *b)
