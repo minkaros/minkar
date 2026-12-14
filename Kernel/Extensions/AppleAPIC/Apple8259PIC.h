@@ -21,18 +21,23 @@
 
 #define Apple8259PIC Apple8259PICInterruptController
 
-/* Lines: 8 on each chip. */
+/* Lines: 8 on each chip.
+ * MINKAR-INTERFACE-UNSOURCED: kNumVectors, kPICSlaveID and kClockIRQ cite no source. */
 #define kNumVectors             16
 #define kPICSlaveID             2       /* the master's line for the slave */
 #define kClockIRQ               0
 
-/* I/O ports. */
+/* I/O ports.
+ * MINKAR-INTERFACE-UNSOURCED: the base ports 0x20 and 0xA0 cite no source. */
 #define kPIC1BasePort           0x20
 #define kPIC2BasePort           0xA0
+/* MINKAR-INTERFACE-UNSOURCED: the ELCR ports 0x4D0 and 0x4D1 are not the 8259A's but the
+ * chipset's; no source is cited. */
 #define kPIC1TriggerTypePort    0x4D0   /* edge/level control (ELCR) */
 #define kPIC2TriggerTypePort    0x4D1
 
-/* Command words and the port each goes to. */
+/* Command words and the port each goes to.
+ * MINKAR-INTERFACE-UNSOURCED: which port (base or base + 1) each word goes to cites no source. */
 #define kPIC_ICW1(p)            (p)
 #define kPIC_ICW2(p)            ((p) + 1)
 #define kPIC_ICW3(p)            ((p) + 1)
@@ -47,16 +52,18 @@
  * OCW3_RIS), but nothing in the tree uses them, so they are not defined.
  */
 
-/* ICW1 */
+/* ICW1. MINKAR-INTERFACE-UNSOURCED: kPIC_ICW1_IC4 and kPIC_ICW1_MBO cite no source. */
 #define kPIC_ICW1_IC4           0x01    /* an ICW4 follows */
 #define kPIC_ICW1_MBO           0x10    /* marks ICW1 */
 
 /* ICW4. kPIC_ICW4_AEOI: the build host's Linux
  * arch/x86/include/asm/i8259.h, PIC_ICW4_AEOI (GPL-2.0, the number only). */
+/* MINKAR-INTERFACE-UNSOURCED: kPIC_ICW4_uPM cites no source. */
 #define kPIC_ICW4_uPM           0x01    /* 8086 mode */
 #define kPIC_ICW4_AEOI          0x02    /* automatic end of interrupt */
 
-/* OCW2 */
+/* OCW2. MINKAR-INTERFACE-UNSOURCED: the level mask (0x07), kPIC_OCW2_SL and kPIC_OCW2_R cite
+ * no source. */
 #define kPIC_OCW2_LEVEL(n)      ((n) & 0x07)
 /* kPIC_OCW2_EOI: FreeBSD release/14.2.0, sys/dev/ic/i8259.h (BSD-2-Clause),
  * OCW2_EOI. */
@@ -64,7 +71,7 @@
 #define kPIC_OCW2_SL            0x40    /* the level is given */
 #define kPIC_OCW2_R             0x80    /* rotate */
 
-/* OCW3 */
+/* OCW3. MINKAR-INTERFACE-UNSOURCED: kPIC_OCW3_RR and kPIC_OCW3_MBO cite no source. */
 #define kPIC_OCW3_RR            0x02    /* read a register */
 #define kPIC_OCW3_MBO           0x08    /* marks OCW3 */
 

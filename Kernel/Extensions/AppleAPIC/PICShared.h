@@ -34,6 +34,8 @@
  * no license header of its own and so is not a source (2026-12-09), and
  * nothing in the tree sets or reads them.
  */
+/* MINKAR-INTERFACE-UNSOURCED: the values of kInterruptTriggerLevel and kInterruptPolarityLow
+ * cite no source. */
 enum {
 	kInterruptTriggerLevel  = 0x1,  /* else edge */
 	kInterruptPolarityLow   = 0x2,  /* else active high */
