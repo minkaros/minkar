@@ -339,7 +339,10 @@ every pair of six IPv4 destinations within one network state, three cycles, each
 three input-dependent orders on both. In Minkar the history rule, rule 1 and the loopback and
 directly-attached rules make them; which rule decides each pair on the reference build was not
 measured. `si-compare` checks the three cycles, the pairs they are made of and those sorts, with
-another address on lo0 (127.0.0.19), and passes on both builds.
+another address on lo0 (127.0.0.19), and passes on both builds. The same pairs also have cycles
+with ties, three destinations whose results no order with ties gives (10.0.2.2 ties with 10.0.2.8
+and 10.0.2.8 with 10.0.2.9, but 10.0.2.2 goes before 10.0.2.9): three with statistics true, the
+same on both, none with statistics false; `si_compare.c` lists them.
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference

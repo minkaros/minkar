@@ -1166,7 +1166,9 @@ si_destination_snapshot_create(const struct sockaddr * const *dst, size_t count,
  * (registro-si-compare-6.md, point 2, scenario B: every pair of six IPv4
  * destinations, in both orders, within one network state) and what this
  * code gives for the same pairs, the same results. Five of the six
- * destinations (the sixth, 10.0.2.2, with successes, is in no cycle):
+ * destinations are in these strict cycles; the sixth, 10.0.2.2 (on en0,
+ * 20 successes), is in none of them, though it is in two of the cycles
+ * with ties below:
  *   R   10.0.3.2, directly on en1 once en1 has no IPv4 address, so with
  *       no source and not routeable; 3 successes;
  *   D0  10.0.2.8, directly on en0 by a host route; no history;
@@ -1185,8 +1187,26 @@ si_destination_snapshot_create(const struct sockaddr * const *dst, size_t count,
  * statistics true or false, do the same six destinations when R has only
  * failed attempts (15 and no success), nor four IPv6 destinations
  * (3001:a::1, whose source is ::, 2001:db8::1, 2001:db8:5::9 and
- * fec0::2). Only cycles of three were looked for. The image test
- * si-compare checks the three cycles, the ten pairs among these five
+ * fec0::2). Only cycles of three were looked for.
+ *
+ * Besides the strict cycles, with statistics true the same pairs have
+ * cycles with ties: three destinations whose results no order, ties
+ * allowed, gives (two pairs tie and the third does not, or one pair
+ * ties and the other two put one of its destinations before and the
+ * other after the third). Three, with "X ties Y" meaning that both
+ * si_destination_compare(X, Y) and si_destination_compare(Y, X) give 0:
+ *   10.0.2.2 ties D0, D0 ties DF, 10.0.2.2 before DF;
+ *   10.0.2.2 before DL, DL before D0, D0 ties 10.0.2.2;
+ *   D0 before R, R before DF, DF ties D0.
+ * When R has only failed attempts, the first two and not the third; with
+ * statistics false, and among the four IPv6 destinations, none. Every
+ * trio of the measured pairs was checked against every order with ties
+ * (registro-si-compare-8.md, point 2); the same on both builds. Which
+ * rule of either build makes each tie is not said here.
+ *
+ * The image test si-compare checks the three strict cycles, the ten
+ * pairs among these five destinations (so the third cycle with ties too,
+ * though not as a cycle; the first two take 10.0.2.2 and are not checked)
  * and the six sorts, with 127.0.0.19 for DL, and passes on both builds
  * (registro-si-compare-7.md, point 3).
  *
