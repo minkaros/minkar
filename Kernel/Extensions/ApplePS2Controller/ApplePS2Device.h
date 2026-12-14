@@ -21,6 +21,12 @@
  *           I8042_DATA_REG.
  *  [freebsd] FreeBSD's manual pages in the tree (BSD/share/man/man4,
  *           BSD-2-Clause): atkbdc.4 (the controller's port 0x060).
+ *  [atkbdcreg] FreeBSD release/14.2.0, sys/dev/atkbdc/atkbdcreg.h
+ *           (BSD-3-Clause; the numbers and their meaning only): the
+ *           macros named next to each value.
+ *  [atkbd]  FreeBSD release/14.2.0, sys/dev/atkbdc/atkbd.c (BSD-2-Clause;
+ *           the numbers and their meaning only): how its keyboard driver
+ *           reads the bytes the keyboard sends.
  * MINKAR-INTERFACE-UNSOURCED marks what no allowed input gives.
  */
 
@@ -31,9 +37,9 @@
 
 /* The 8042's ports. [linux-ppc] I8042_DATA_REG; [freebsd] atkbdc.4. */
 #define kDataPort		0x60	/* read: output buffer; write: input buffer */
-/* MINKAR-INTERFACE-UNSOURCED: no allowed input on disk gives the command
- * and status port. Kept because the controller uses it; the maintainer
- * decides. */
+/* [atkbdcreg] KBD_STATUS_PORT and KBD_COMMAND_PORT are 4 into the
+ * controller's ports, where KBD_DATA_PORT is 0; [freebsd] atkbdc.4 puts the
+ * controller at 0x060, so 0x060 + 4. */
 #define kCommandPort		0x64	/* read: status; write: a controller command */
 
 /* Status register bits. [linux] I8042_STR_OBF, _IBF, _AUXDATA. */
@@ -56,7 +62,9 @@
  * _XLATE.
  * MINKAR-INTERFACE-UNSOURCED: kCB_SystemFlag has no allowed input and is
  * not defined (a provisional value is never written); the controller
- * keeps the command byte's other bits as it reads them. */
+ * keeps the command byte's other bits as it reads them. [atkbdcreg] names
+ * a bit of the command byte KBD_RESERVED_BITS, reserved, not a system
+ * flag, so it is not a source for it. */
 #define kCB_EnableKeyboardIRQ	0x01
 #define kCB_EnableMouseIRQ	0x02
 #define kCB_DisableKeyboardClock 0x10
@@ -64,42 +72,53 @@
 #define kCB_TranslateMode	0x40	/* scan code set 2 arrives as set 1 */
 
 /* Device commands (written to the data port, for the keyboard or mouse).
- * MINKAR-INTERFACE-UNSOURCED: no allowed input on disk gives these five.
- * Kept because the keyboard and mouse drivers send them; the maintainer
- * decides. */
+ * [atkbdcreg] KBDC_SET_LEDS; KBDC_SEND_DEV_ID and PSMC_SEND_DEV_ID;
+ * PSMC_SET_SAMPLING_RATE; KBDC_ENABLE_KBD and PSMC_ENABLE_DEV;
+ * KBDC_SET_DEFAULTS and PSMC_SET_DEFAULTS. */
 #define kDP_SetKeyboardLEDs	0xED
 #define kDP_GetId		0xF2
 #define kDP_SetMouseSampleRate	0xF3
 #define kDP_Enable		0xF4
 #define kDP_SetDefaults		0xF6
-/* MINKAR-INTERFACE-UNSOURCED: sent when a driver stops; no allowed input
- * on disk gives it. Kept because the drivers use it;
- * the maintainer decides. */
+/* Sent when a driver stops. [atkbdcreg] KBDC_DISABLE_KBD and
+ * PSMC_DISABLE_DEV give this value for disabling the keyboard and the
+ * mouse. MINKAR-INTERFACE-UNSOURCED: that the device also goes back to its
+ * defaults, as the name says, has no allowed input. Kept because the
+ * drivers use it; the maintainer decides. */
 #define kDP_SetDefaultsAndDisable 0xF5
 /*
- * MINKAR-INTERFACE-UNSOURCED: no allowed input gives the value of these
- * device commands, which nothing in the tree sends, so they are not
- * defined (a provisional value is never written; Docs/Licensing.md):
- *   kDP_Echo, kDP_SetKeyboardScanSet, kDP_SetKeyboardTypematic,
- *   kDP_Resend, kDP_Reset, kDP_SetMouseScaling1To1,
- *   kDP_SetMouseScaling2To1, kDP_SetMouseResolution,
- *   kDP_GetMouseInformation, kDP_SetMouseStreamMode, kDP_RequestMouseData
+ * Device commands that nothing in the tree sends, so they are not defined
+ * (Docs/Licensing.md). These have a source, should they be needed:
+ * kDP_Echo ([atkbdcreg] KBDC_ECHO), kDP_SetKeyboardScanSet
+ * (KBDC_SET_SCANCODE_SET), kDP_SetKeyboardTypematic (KBDC_SET_TYPEMATIC),
+ * kDP_Reset (KBDC_RESET_KBD and PSMC_RESET_DEV), kDP_SetMouseScaling1To1
+ * (PSMC_SET_SCALING11), kDP_SetMouseScaling2To1 (PSMC_SET_SCALING21),
+ * kDP_SetMouseResolution (PSMC_SET_RESOLUTION), kDP_SetMouseStreamMode
+ * (PSMC_SET_STREAM_MODE), kDP_RequestMouseData (PSMC_SEND_DEV_DATA).
+ * MINKAR-INTERFACE-UNSOURCED: kDP_Resend ([atkbdcreg] has a device's
+ * reply asking to resend, not a command) and kDP_GetMouseInformation
+ * ([atkbdcreg] has PSMC_SEND_DEV_STATUS, a status request, not named as
+ * information) have no allowed input; a provisional value is never
+ * written.
  */
 
-/* Bytes from the devices.
- * MINKAR-INTERFACE-UNSOURCED: no allowed input on disk gives these three.
- * Kept because the controller and the keyboard driver use them; the
- * maintainer decides. */
+/* Bytes from the devices. kSC_Extend and kSC_UpBit: [atkbd], which takes
+ * this prefix to mean that the next byte is an extended key, and this bit
+ * to mean that the key went up. kSC_Acknowledge: [atkbdcreg] KBD_ACK and
+ * PSM_ACK. */
 #define kSC_Extend		0xE0	/* set 1: an extended key follows */
 #define kSC_UpBit		0x80	/* set 1: the key went up */
 #define kSC_Acknowledge		0xFA
-/* MINKAR-INTERFACE-UNSOURCED: a device's request to resend; no allowed
- * input on disk gives it. Kept because the controller and the keyboard driver use it;
- * the maintainer decides. */
+/* A device's request to resend. [atkbdcreg] KBD_RESEND and PSM_RESEND. */
 #define kSC_Resend		0xFE
 /*
- * MINKAR-INTERFACE-UNSOURCED: kSC_Pause, kSC_SelfTestPassed and kSC_Echo
- * have no allowed input and nothing in the tree reads them: not defined.
+ * Nothing in the tree reads kSC_Echo, kSC_Pause or kSC_SelfTestPassed, so
+ * they are not defined. kSC_Echo has a source ([atkbdcreg] KBD_ECHO).
+ * MINKAR-INTERFACE-UNSOURCED: kSC_Pause and kSC_SelfTestPassed have no
+ * allowed input ([atkbd] shows the prefix the Pause key sends, not that
+ * it is kSC_Pause; [atkbdcreg] has the reply to a reset, KBD_RESET_DONE,
+ * and to the controller's test, KBD_DIAG_DONE, not one named as a
+ * self-test); a provisional value is never written.
  */
 
 /*
