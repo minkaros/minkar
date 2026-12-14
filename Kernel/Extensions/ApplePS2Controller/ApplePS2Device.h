@@ -37,9 +37,14 @@
 
 /* The 8042's ports. [linux-ppc] I8042_DATA_REG; [freebsd] atkbdc.4. */
 #define kDataPort		0x60	/* read: output buffer; write: input buffer */
-/* [atkbdcreg] KBD_STATUS_PORT and KBD_COMMAND_PORT are 4 into the
- * controller's ports, where KBD_DATA_PORT is 0; [freebsd] atkbdc.4 puts the
- * controller at 0x060, so 0x060 + 4. */
+/* No source writes 0x64; the value is the sum of two cited facts:
+ * 1. FreeBSD release/14.2.0 (commit c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7),
+ *    sys/dev/atkbdc/atkbdcreg.h, BSD-3-Clause: KBD_STATUS_PORT and
+ *    KBD_COMMAND_PORT are 4, where KBD_DATA_PORT is 0 ([atkbdcreg]).
+ * 2. FreeBSD's atkbdc.4 in this tree (BSD/share/man/man4/atkbdc.4, as of
+ *    commit 299546814f, BSD-2-Clause): the controller's port is 0x060
+ *    ([freebsd]).
+ * 0x060 + 4 = 0x64. */
 #define kCommandPort		0x64	/* read: status; write: a controller command */
 
 /* Status register bits. [linux] I8042_STR_OBF, _IBF, _AUXDATA. */
