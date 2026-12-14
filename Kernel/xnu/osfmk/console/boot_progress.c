@@ -206,8 +206,15 @@ boot_progress_screen(const struct vc_info *v)
 	if (bp.active && usable(v) &&
 	    (v->v_baseaddr != bp.screen.v_baseaddr || v->v_width != bp.screen.v_width ||
 	    v->v_height != bp.screen.v_height || v->v_rowbytes != bp.screen.v_rowbytes)) {
+		/* The same framebuffer mapped again (a display driver taking the
+		 * console calls once per operation, each with a new mapping): the
+		 * screen is drawn there already. Drawing it again cleared it
+		 * first, and the logo blinked once per call on PC 1. */
+		boolean_t same = v->v_physaddr != 0 && v->v_physaddr == bp.screen.v_physaddr &&
+		    v->v_width == bp.screen.v_width && v->v_height == bp.screen.v_height &&
+		    v->v_rowbytes == bp.screen.v_rowbytes;
 		bp.screen = *v;
-		if (!bp.paused) {
+		if (!bp.paused && !same) {
 			draw_screen(&bp.screen);
 		}
 	}
