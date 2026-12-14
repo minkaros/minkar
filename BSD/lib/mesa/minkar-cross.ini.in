@@ -10,12 +10,12 @@ strip = '@TC@/llvm-strip'
 pkg-config = '/usr/bin/pkg-config'
 
 [built-in options]
-c_args = ['-DHAVE_TSERVER', '-DMESA_MINKAR', '-target', 'x86_64-apple-macosx10.15', '--sysroot=@SDK@', '-mmacos-version-min=10.15', '-Wno-nullability-completeness', '-Wno-incompatible-sysroot']
-objc_args = ['-DHAVE_TSERVER', '-DMESA_MINKAR', '-target', 'x86_64-apple-macosx10.15', '--sysroot=@SDK@', '-mmacos-version-min=10.15', '-Wno-nullability-completeness', '-Wno-incompatible-sysroot']
-cpp_args = ['-DHAVE_TSERVER', '-DMESA_MINKAR', '-target', 'x86_64-apple-macosx10.15', '--sysroot=@SDK@', '-mmacos-version-min=10.15', '-Wno-nullability-completeness', '-Wno-incompatible-sysroot']
-c_link_args = ['-target', 'x86_64-apple-macosx10.15', '--sysroot=@SDK@', '-mmacos-version-min=10.15', '-fuse-ld=@LD@']
-objc_link_args = ['-target', 'x86_64-apple-macosx10.15', '--sysroot=@SDK@', '-mmacos-version-min=10.15', '-fuse-ld=@LD@']
-cpp_link_args = ['-target', 'x86_64-apple-macosx10.15', '--sysroot=@SDK@', '-mmacos-version-min=10.15', '-fuse-ld=@LD@']
+c_args = ['-DHAVE_TSERVER', '-DMESA_MINKAR', '-target', 'x86_64-apple-macosx11.0', '--sysroot=@SDK@', '-mmacos-version-min=11.0', '-Wno-nullability-completeness', '-Wno-incompatible-sysroot']
+objc_args = ['-DHAVE_TSERVER', '-DMESA_MINKAR', '-target', 'x86_64-apple-macosx11.0', '--sysroot=@SDK@', '-mmacos-version-min=11.0', '-Wno-nullability-completeness', '-Wno-incompatible-sysroot']
+cpp_args = ['-DHAVE_TSERVER', '-DMESA_MINKAR', '-target', 'x86_64-apple-macosx11.0', '--sysroot=@SDK@', '-mmacos-version-min=11.0', '-Wno-nullability-completeness', '-Wno-incompatible-sysroot']
+c_link_args = ['-target', 'x86_64-apple-macosx11.0', '--sysroot=@SDK@', '-mmacos-version-min=11.0', '-fuse-ld=@LD@']
+objc_link_args = ['-target', 'x86_64-apple-macosx11.0', '--sysroot=@SDK@', '-mmacos-version-min=11.0', '-fuse-ld=@LD@']
+cpp_link_args = ['-target', 'x86_64-apple-macosx11.0', '--sysroot=@SDK@', '-mmacos-version-min=11.0', '-fuse-ld=@LD@']
 
 [host_machine]
 system = 'darwin'

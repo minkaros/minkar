@@ -21,7 +21,7 @@ XML2_A =	${SDK}/usr/lib/libxml2.a
 XML2_VERSION != sed -n 's/^m4_define(\[\(MAJOR\|MINOR\|MICRO\)_VERSION\], *\([0-9]*\))$$/\2/p' \
 		${XML2_SRC}/configure.ac | paste -sd. -
 DYLIB =		libxml2.${XML2_VERSION}.dylib
-TARGET_FLAGS =	-target x86_64-apple-macosx10.15 --sysroot=${SDK} -mmacos-version-min=10.15
+TARGET_FLAGS =	-target x86_64-apple-macosx11.0 --sysroot=${SDK} -mmacos-version-min=11.0
 
 all: install-libxml2
 
