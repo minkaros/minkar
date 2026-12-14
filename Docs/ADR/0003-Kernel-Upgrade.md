@@ -589,7 +589,8 @@ retires each:
 - Deferred by decision: `xpc_event_publisher_*` until after KX3 unless an app or a service
   asks; the stubs of Libsystem's `stubs.c` (`_libtrace_init`, `_libSC_info_fork_*`).
 - PC 2 for gate M4 and the rest of KX2, with `MinkarBGE` (the BCM57762), which QEMU cannot test: stage 3's block 6 (decided on 13 Dec 2026); the boot progress bar's race with MinkarAMDGPU's mode
-  change, seen in QEMU in 9e and 9f, not yet fixed.
+  change, seen in QEMU in 9e and 9f: fixed in `356844b1b0` (the bar is not drawn while the
+  console's framebuffer is mapped again; section 14).
 
 ### Shortcuts and relaxations still in the tree
 
@@ -622,6 +623,42 @@ in this ADR and in the ROADMAP.
 | Process snapshots are empty | `common/AAREncoder.cpp`, `encodeFile`, `encodeLink` (as published) | dyld-1378's published encoder has empty bodies, so the compact information `dyld_process_snapshot_*` reads is empty | An encoder of Minkar's own, when a tool of the tree or a designated app needs snapshots. Checked in block 4 (12 Dec 2026): no designated app imports `dyld_process_snapshot_*` and nothing in the tree but libdyld's own introspection calls them, so it stays (confirmed by the maintainer on 13 Dec 2026) |
 | Symbols the reference platform's CoreFoundation exports are found in Foundation, and some of Foundation's in AppKit | `dyld/Loader.cpp`, `Loader::resolveSymbol` (`f289ff51eb`) | Minkar's frameworks are split differently ([ADR 0008](0008-CF-Bridge-Symbols.md), option A) | Stays while the symbols live where they do |
 | `_dyld_is_objc_constant` answers from the images' `__cfstring` sections | `libdyld/libdyldGlue.cpp`, `minkar/objc_constants.c` (`c1e90cbb03`) | Without a cache dyld's own answer is always no | With a shared cache |
+
+## 14. Stage 3, blocks 5 and 6: gate BC and the physical machines (13–14 Dec 2026)
+
+**Block 5, gate BC.** The baseline is `Docs/progress/compatibility.tsv` at `v19.6.0`. On
+`a49867a365` (gate log and matrix in the evidence of that commit), with SIP at `0x3FB` and
+the published binaries unmodified, every app reaches at least the stage it reached then:
+TextMate, Platypus, Sloth, Firefox, Hex Fiend and Skim work; KeepingYouAwake and VLC start
+without a window; iTerm2, KeePassXC and UTM stop at the signature (restricted entitlements
+their embedded profiles grant, which Minkar does not verify yet: they stay blocked, by
+decision); Transmission, IINA and LibreOffice do not load (QuickLookUI, PIP and Kerberos
+are missing); VSCodium's DMG does not mount. Two apps went further: Cyberduck from
+at-start to window (`2279705922`, `54bc9ea510`, `acff948327`, `759b15e930`), UTM from
+install to signature.
+
+**Block 6, the machines.** On `a49867a365` gates M2, M3, M4, BC, M5, M6 and the
+installation pass in QEMU. PC 1 was installed from the medium of `8562e34206` and updated
+to `a49867a365` keeping its accounts; there M2, M3 and M4's display part pass. M4's
+session part, M5 and M6 need a session opened at the machine and are left. PC 2 is the
+build host: the tests meant for it ran on PC 1 (decided 13 Dec 2026), so its GCN 1.0
+display and its BCM57762 (`MinkarBGE`) are untested on hardware and not taken as working.
+
+**The boot screen on PC 1.** A graphical boot showed black for about seven seconds
+between the picker and the login. Four causes, each fixed:
+
+- The tick of the boot progress bar drew into a mapping the console was freeing when a
+  display driver took it (a page fault in QEMU): `356844b1b0`.
+- The picker cleared the screen through the firmware's text console, which put its own
+  mode back; the loader then set the boot's mode again: `b4c3c7c889`.
+- The console was given the driver's framebuffer three times, each redrawing the screen:
+  `cd4da26b0c`.
+- The RX 6600's driver turned the transmitter off and on twice, for the 60 Hz mode and for
+  the HDMI link; both now go in one change, and the console has drawn the boot screen
+  before the display engine shows the new framebuffer: `a49867a365`.
+
+The faster native mode makes the display resynchronise once, a change of refresh rate no
+driver can avoid.
 
 ## Consequences
 
