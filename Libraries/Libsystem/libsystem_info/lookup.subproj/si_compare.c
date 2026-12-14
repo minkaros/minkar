@@ -1162,26 +1162,41 @@ si_destination_snapshot_create(const struct sockaddr * const *dst, size_t count,
  * Checked by reading those two files, not by a test of their own.
  *
  * With statistics true the comparison also has strict cycles (A before
- * B, B before C, C before A), on the reference build as in this code:
- * the history rule comes before rule 1, the loopback and the
- * directly-attached rules after it. Measured
- * (registro-si-compare-6.md, point 2: every pair of six IPv4
- * destinations, in both orders, within one network state; 10.0.3.2,
- * directly on en1 once en1 has no IPv4 address, so with no source and
- * not routeable, with 3 successes): 10.0.3.2 before 127.0.0.9 on lo0
- * (15 failed attempts, by the history), 127.0.0.9 before 10.0.2.8 on
- * en0 (no history, by the loopback rule), 10.0.2.8 before 10.0.3.2 (by
- * rule 1); and the same way with 10.0.2.9 on en0 (15 failed attempts)
- * before 8.8.8.8 (by the directly-attached rule) and with 127.0.0.9
- * before 8.8.8.8, each of them before 10.0.3.2 by rule 1. The rules
- * named are this code's, which gives every one of those comparisons
- * as measured; the measurement shows the cycles, not which rule of the
- * reference build decides each pair. qsort(3) of 10.0.3.2, 127.0.0.9 and
- * 10.0.2.8 then gives one of three orders, depending on the input's
- * order, on both. With 10.0.3.2 with only failed attempts instead, or
- * with statistics false, no strict cycle was measured among those six,
- * nor among four IPv6 destinations (3001:a::1 with no source among
- * them).
+ * B, B before C, C before A). What was measured on the reference build
+ * (registro-si-compare-6.md, point 2, scenario B: every pair of six IPv4
+ * destinations, in both orders, within one network state) and what this
+ * code gives for the same pairs, the same results. Five of the six
+ * destinations (the sixth, 10.0.2.2, with successes, is in no cycle):
+ *   R   10.0.3.2, directly on en1 once en1 has no IPv4 address, so with
+ *       no source and not routeable; 3 successes;
+ *   D0  10.0.2.8, directly on en0 by a host route; no history;
+ *   DF  10.0.2.9, the same; 15 failed attempts and no success;
+ *   DL  127.0.0.9, on lo0; 15 failed attempts and no success;
+ *   N   8.8.8.8, through en0's default route; no history.
+ * "X before Y" below means that si_destination_compare(X, Y) gives 1 and
+ * si_destination_compare(Y, X) gives -1, with statistics true. The three
+ * cycles, each written as three such pairs:
+ *   R before DL, DL before D0, D0 before R;
+ *   R before DF, DF before N, N before R;
+ *   R before DL, DL before N, N before R.
+ * qsort(3) of R, DL and D0 in their six input orders gives three orders,
+ * R DL D0, D0 R DL and DL D0 R, each from two input orders, on both.
+ * With statistics false those pairs give no strict cycle; nor, with
+ * statistics true or false, do the same six destinations when R has only
+ * failed attempts (15 and no success), nor four IPv6 destinations
+ * (3001:a::1, whose source is ::, 2001:db8::1, 2001:db8:5::9 and
+ * fec0::2). Only cycles of three were looked for.
+ *
+ * The measurement shows these results, not which rule of the reference
+ * build decides each pair. In this code, whose rules come in the order
+ * of sic_compare (the history rule; rule 1 and the routeable check; then
+ * the loopback and the directly-attached rules), R goes before DL and DF
+ * by the history rule (R has successes, they have failures only); D0
+ * and N go before R by rule 1 (R has no source; the history rule ties,
+ * since D0 and N have no history); DL goes before D0 and N by the
+ * loopback rule; and DF goes before N by the directly-attached rule
+ * (between DL, DF, D0 and N the history rule ties: none of them has a
+ * success).
  */
 static int
 sic_sort_compare(const void *a, const void *b)
