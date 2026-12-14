@@ -17,6 +17,8 @@ __BEGIN_DECLS
 void boot_progress_start(const struct vc_info *v);
 /* The console's framebuffer changed: the boot screen drawn there again. */
 void boot_progress_screen(const struct vc_info *v);
+/* The console's framebuffer about to be remapped: nothing drawn until then. */
+void boot_progress_screen_moving(void);
 /* The bar to percent (it only moves forward; 100 ends it). */
 void boot_progress_set(unsigned int percent);
 /* The kernel's timers run: the bar creeps on from here. */

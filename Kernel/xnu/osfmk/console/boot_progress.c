@@ -52,6 +52,7 @@ static const unsigned int steps[] = { 10, 15, 25, 40, 50, 60, 75, 100 };
 static struct {
 	boolean_t       active;
 	boolean_t       paused;         /* the console off for a while */
+	boolean_t       moving;         /* the console's framebuffer being remapped */
 	unsigned int    percent;        /* the last step reported */
 	unsigned int    shown;          /* the bar drawn, in tenths of a percent */
 	thread_call_t   tick;
@@ -201,6 +202,7 @@ boot_progress_screen(const struct vc_info *v)
 		return;
 	}
 	simple_lock(&bp_lock, LCK_GRP_NULL);
+	bp.moving = FALSE;
 	if (bp.active && usable(v) &&
 	    (v->v_baseaddr != bp.screen.v_baseaddr || v->v_width != bp.screen.v_width ||
 	    v->v_height != bp.screen.v_height || v->v_rowbytes != bp.screen.v_rowbytes)) {
@@ -209,6 +211,21 @@ boot_progress_screen(const struct vc_info *v)
 			draw_screen(&bp.screen);
 		}
 	}
+	simple_unlock(&bp_lock);
+}
+
+/* The console is about to map a display driver's framebuffer and unmap
+ * the one the bar is drawn in: nothing is drawn until boot_progress_screen
+ * gives the new one. The tick runs on another processor meanwhile, and
+ * drew into the freed mapping (a page fault in draw_bar, 13 Dec 2026). */
+void
+boot_progress_screen_moving(void)
+{
+	if (!bp.active) {
+		return;
+	}
+	simple_lock(&bp_lock, LCK_GRP_NULL);
+	bp.moving = TRUE;
 	simple_unlock(&bp_lock);
 }
 
@@ -253,7 +270,7 @@ tick(__unused thread_call_param_t p0, __unused thread_call_param_t p1)
 		}
 		if (shown != bp.shown) {
 			bp.shown = shown;
-			if (!bp.paused) {
+			if (!bp.paused && !bp.moving) {
 				draw_bar(&bp.screen, shown);
 			}
 		}
@@ -281,7 +298,7 @@ boot_progress_set(unsigned int percent)
 		/* Before the tick runs (and at the end), drawn at once. */
 		if (bp.tick == NULL || percent == 100) {
 			bp.shown = percent * 10;
-			if (!bp.paused) {
+			if (!bp.paused && !bp.moving) {
 				draw_bar(&bp.screen, bp.shown);
 			}
 		}
@@ -333,7 +350,7 @@ boot_progress_pause(boolean_t pause)
 	simple_lock(&bp_lock, LCK_GRP_NULL);
 	if (bp.active && bp.paused != pause) {
 		bp.paused = pause;
-		if (!pause) {
+		if (!pause && !bp.moving) {
 			draw_screen(&bp.screen);
 		}
 	}

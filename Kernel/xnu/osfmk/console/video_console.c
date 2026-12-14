@@ -2807,6 +2807,10 @@ initialize_screen(PE_Video * boot_vinfo, unsigned int op)
 		struct vc_info new_vinfo = vinfo;
 		boolean_t makeMapping = FALSE;
 
+		/* Minkar (2026): the boot screen's bar stops drawing while the
+		   framebuffer's mapping changes (boot_progress_screen below). */
+		boot_progress_screen_moving();
+
 		/*
 		 *	Copy parameters
 		 */
