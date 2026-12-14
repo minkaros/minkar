@@ -325,7 +325,8 @@ every pair of six IPv4 destinations within one network state, three cycles, each
 10.0.3.2 with successes and no usable route, and qsort(3) of one of those trios gives the same
 three input-dependent orders on both. In Minkar the history rule, rule 1 and the loopback and
 directly-attached rules make them; which rule decides each pair on the reference build was not
-measured.
+measured. `si-compare` checks the three cycles, the pairs they are made of and those sorts, with
+another address on lo0 (127.0.0.19), and passes on both builds.
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference

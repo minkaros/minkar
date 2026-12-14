@@ -1185,7 +1185,10 @@ si_destination_snapshot_create(const struct sockaddr * const *dst, size_t count,
  * statistics true or false, do the same six destinations when R has only
  * failed attempts (15 and no success), nor four IPv6 destinations
  * (3001:a::1, whose source is ::, 2001:db8::1, 2001:db8:5::9 and
- * fec0::2). Only cycles of three were looked for.
+ * fec0::2). Only cycles of three were looked for. The image test
+ * si-compare checks the three cycles, the ten pairs among these five
+ * and the six sorts, with 127.0.0.19 for DL, and passes on both builds
+ * (registro-si-compare-7.md, point 3).
  *
  * The measurement shows these results, not which rule of the reference
  * build decides each pair. In this code, whose rules come in the order
