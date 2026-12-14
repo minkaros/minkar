@@ -1123,11 +1123,19 @@ MinkarAMDFramebuffer::takeOver(IOService *provider, const PE_Video *bootInfo)
 
 	/* The firmware's picture copied into ours before the framebuffer is
 	 * registered: once it is, the window server may draw in it at once,
-	 * and a copy after that would cover its picture. */
-	IODeviceMemory *theirs = IODeviceMemory::withSubRange(fVRAM, fFirmwareOffset,
-	    (IOByteCount)fFirmwarePitch * 4 * fModes[0].height);
-	IOMemoryMap *from = theirs != NULL ? theirs->map(kIOMapInhibitCache | kIOMapReadOnly) : NULL;
-	OSSafeReleaseNULL(theirs);
+	 * and a copy after that would cover its picture. Only for a verbose
+	 * boot (its text): the copy reads the VRAM uncached, about 20 s for
+	 * PC 1's 3440x1440, with the window server waiting for the
+	 * framebuffer. A graphical boot's screen (the logo and the bar) is
+	 * drawn again by the kernel's console on ours (boot_progress.c). */
+	int verbose = 0;
+	IOMemoryMap *from = NULL;
+	if (PE_parse_boot_argn("-v", &verbose, sizeof(verbose))) {
+		IODeviceMemory *theirs = IODeviceMemory::withSubRange(fVRAM, fFirmwareOffset,
+		    (IOByteCount)fFirmwarePitch * 4 * fModes[0].height);
+		from = theirs != NULL ? theirs->map(kIOMapInhibitCache | kIOMapReadOnly) : NULL;
+		OSSafeReleaseNULL(theirs);
+	}
 	uint8_t *to = (uint8_t *)fMap->getVirtualAddress();
 	if (from != NULL) {
 		const uint8_t *p = (const uint8_t *)from->getVirtualAddress();
