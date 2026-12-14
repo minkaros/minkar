@@ -4,11 +4,11 @@ This page is generated from [progress/status.toml](progress/status.toml) by
 `bmake progress`; [ROADMAP.md](ROADMAP.md) is the source of truth.
 
 <!-- progress:summary:begin -->
-_Updated 2026-12-12, devel `eda1ec1519`_
+_Updated 2026-12-13, devel `d10c91a425`_
 
 | Plan | Progress |  | Now | Next |
 | --- | --- | --- | --- | --- |
-| **Gates** | 🟩🟩🟩🟩🟩🟩🟩⬜ | 7 / 8 | — | Minkar 25.x |
+| **Gates** | 🟩🟩🟩🟩🟩🟩🟩🟦 | 7 / 8 | Minkar 25.x | — |
 | [Phases 0–2](ROADMAP.md) | 🟩🟩🟩 | 3 / 3 | — | — |
 | [Frameworks](ROADMAP.md#closed-phases) | 🟩🟨🟨🟨🟨🟩🟨🟩🟩 | 4 / 9 | libSystem, Foundation, CF-Lite, Security, Swift 6 | — |
 | [WindowServer](WindowServer.md) | 🟩🟩🟩🟩🟩🟩🟩🟩🟦 | 8 / 9 | WS6 | — |
@@ -21,7 +21,7 @@ _Updated 2026-12-12, devel `eda1ec1519`_
 | [GPU track](GPU.md) | 🟩🟨🟩🟦 | 2 / 4 | G4–G5 | — |
 | [Audio](ROADMAP.md#audio-and-media) | 🟩🟩⬜ | 2 / 3 | — | AU7 USB |
 | [Lane BC](ROADMAP.md#lane-bc--binary-compatibility) | 🟩🟩🟩🟨⬜🟩⬜ | 4 / 7 | BC2 loader | BC3 ABI |
-| [Lane KX](ROADMAP.md#lane-kx--new-kernel-darwin-25) | 🟩⬜⬜⬜ | 1 / 4 | — | KX1 M2 |
+| [Lane KX](ROADMAP.md#lane-kx--new-kernel-darwin-25) | 🟩🟩🟦🟩 | 3 / 4 | KX2 all | — |
 | [Lane ARM](ROADMAP.md#lane-arm--arm64) | 🟩⬜⬜⬜ | 1 / 4 | — | ARM1 M2 |
 | [Lane SU](ROADMAP.md#lane-su--swiftui) | 🟦🟩🟦⬜⬜⬜ | 1 / 6 | SU0 report, SU1 design | SU2 engine |
 | [Lane R](ROADMAP.md#lane-r--structure) | 🟩🟩⬜⬜⬜ | 2 / 5 | — | R2 BSD |

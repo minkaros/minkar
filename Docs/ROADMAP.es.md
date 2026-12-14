@@ -190,7 +190,7 @@ abajo usan los nombres de su día).
   el endurecimiento de Mach (`b2f203d2f7`: sin lista de exclusiones), `vfork(2)` ya no está
   (`7f03d30fc9`) y todo binario de plataforma lleva las restricciones de plataforma
   (`4bc556614c`): no queda ninguno de los tres, y sshd no levanta guardas de puertos Mach.
-- [ ] KX2 — Todos los gates en QEMU, en el PC 1 y en el PC 2. Antes, la etapa 3 lleva el
+- [x] KX2 — Todos los gates en QEMU, en el PC 1 y en el PC 2. Antes, la etapa 3 lleva el
   userland a Darwin 25. Bloques 0 y 1 hechos el 10 dic 2026
   ([ADR 0003, sección 13](ADR/0003-Kernel-Upgrade.md)): libsyscall, libplatform,
   libpthread, libmalloc, libdispatch, Libc, las hojas, dyld-1378 sin caché compartida,
@@ -198,13 +198,23 @@ abajo usan los nombres de su día).
   liblaunch, libxpc, libnotify, syslogd, los puertos de CoreFoundation, IOKitUser y
   SystemConfiguration, así que toda tarea lleva el endurecimiento de Mach y todo binario de
   plataforma las restricciones de plataforma. El gate M2 pasa con KVM y con TCG, también el
-  M3, el gate BC como antes, y el gate M4 en QEMU y en el PC 1 (`86ce7c2867`, `7a84d43a3e`). Queda:
-  los ficheros de firma de código en la sala limpia, las relajaciones que lista el ADR (casi
-  todas en el bloque 4), el PC 2.
+  M3, el gate BC como antes, y el gate M4 en QEMU y en el PC 1 (`86ce7c2867`, `7a84d43a3e`). Los
+  ficheros de firma de código se reescribieron en la sala limpia (10 dic 2026). Bloque 4
+  hecho el 13 dic 2026: los atajos del ADR retirados o anotados como permanentes
+  (`d585f5cfa0`, `5e4f2bcb27`, `6d362369ed`, `435504ba73`), System Integrity Protection
+  aplicada (`0cf145a744`), los binarios de plataforma con `CS_KILL` y `CS_HARD`
+  (`68f9c60211`), y las kexts, el escritorio, el instalador y los gates M5 y M6 pasando en
+  QEMU. Bloque 5 hecho el 14 dic 2026: con Darwin 25 el gate BC llega tan lejos como la
+  matriz de 19.6.0 en todas las apps, y más lejos en Cyberduck y UTM
+  ([ADR 0003, sección 14](ADR/0003-Kernel-Upgrade.md)). Bloque 6: sobre `a49867a365` pasan en
+  QEMU los gates M2, M3, M4, BC, M5, M6 y el de instalación; el PC 1, instalado desde el medio
+  de `8562e34206` y actualizado a `a49867a365`, pasa M2, M3, M4, M5 y el DMG de M6
+  (14 dic 2026). Cerrado el 14 dic 2026 por decisión del mantenedor, con el hardware propio
+  del PC 2 (GCN 1.0, la BCM57762) sin probar: las pruebas pensadas para el PC 2 se pasaron en
+  el PC 1, y ese hardware va con las pruebas en el PC 2 en 25.x.
 - [x] KX3 — `devel` pasa a Darwin 25. Hecho en cuanto a la rama el 12 dic 2026: `darwin25`
   se renombró `devel`, y la `devel` anterior `darwin19`, congelada y sin mantenimiento; la
-  etiqueta `v19.6.0` queda como referencia. Lo que deja KX2 (bloques 4 a 6 de la etapa 3,
-  los gates en el PC 2) sigue abierto, en `devel`.
+  etiqueta `v19.6.0` queda como referencia. KX2 se cerró el 14 dic 2026.
 
 ### Carril SU — SwiftUI
 
@@ -240,10 +250,7 @@ Detalle en [GPU.md](GPU.md).
 19.6.0 ya salió, y R1 y KX1 están hechos. Ahora, en `devel`, sobre Darwin 25
 ([CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-línea-de-darwin-19-darwin19)):
 
-1. El resto de la etapa 3 del cambio de kernel: los ficheros de firma de código reescritos en
-   la sala limpia, después las relajaciones que lista la sección 13 del ADR 0003
-   (entitlements, asignación tipada, los stubs de AMFI).
-2. KX2: todos los gates en el PC 1 y en el PC 2 (KX3, `devel` con Darwin 25, está hecho en cuanto a la rama).
+La etapa 3 y KX2 están hechos (14 dic 2026); KX3, `devel` con Darwin 25, está hecho en cuanto a la rama.
 
 En 25.x, después de KX3: los casos del cargador (BC2), y la subida de `ProductVersion` por
 encima de 10.15 cuando el siguiente grupo de apps designadas pase el gate BC;
@@ -261,4 +268,4 @@ las pruebas en el PC 2. La GPU (R2b en el PC 1) en paralelo.
 | `ProductVersion` subida con la API incompleta | Stubs ruidosos; el gate BC antes de cada subida |
 | Apps designadas poco representativas | La lista se revisa en cada subida |
 | Piezas no publicadas del kernel nuevo | Listadas en el ADR 0003; un prototipo en una rama |
-| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan: el 12 dic 2026, 94 marcas `MINKAR-INTERFACE-UNSOURCED` en 41 ficheros del árbol, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |
+| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan: el 13 dic 2026, 104 marcas `MINKAR-INTERFACE-UNSOURCED` en 46 ficheros del árbol, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |

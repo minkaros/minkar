@@ -309,7 +309,11 @@ static inline id childOfItemAtIndex(NSOutlineView *self,id item,int index){
 
     [self invalidateRowCache];
 
-    _outlineTableColumn=[[[self tableColumns] objectAtIndex:0] retain];
+    /* Minkar: an outline view archived without columns (the app adds
+       them, and sets the outline column, in code: Cyberduck's browser)
+       has none yet. */
+    if([[self tableColumns] count]>0)
+     _outlineTableColumn=[[[self tableColumns] objectAtIndex:0] retain];
    }
     else {
         [NSException raise:NSInvalidArgumentException format:@"-[%@ %s] is not implemented for coder %@",[self class],sel_getName(_cmd),coder];

@@ -320,7 +320,8 @@ def run(*cmd, **kwargs):
     return subprocess.run(cmd, check=True, **kwargs)
 
 
-def boot_plist(boot_args, volume_uuid, loader_pause=0, graphics_mode=None, volume_name=None):
+def boot_plist(boot_args, volume_uuid, loader_pause=0, graphics_mode=None, volume_name=None,
+               csr_active_config=None):
     config = {
         'boot-args': boot_args,
         'boot-file': '\\Minkar\\kernelcache',
@@ -335,6 +336,10 @@ def boot_plist(boot_args, volume_uuid, loader_pause=0, graphics_mode=None, volum
     if graphics_mode:
         # "WIDTHxHEIGHT" or "max": the display mode the loader sets.
         config['graphics-mode'] = graphics_mode
+    if csr_active_config is not None:
+        # What System Integrity Protection allows (Docs/BootArgs.md);
+        # absent, the loader's default.
+        config['csr-active-config'] = csr_active_config
     return plistlib.dumps(config, fmt=plistlib.FMT_XML)
 
 
@@ -411,7 +416,8 @@ def build(args):
         shutil.copyfile(args.kernelcache, os.path.join(esp_dir, 'Minkar', 'kernelcache'))
         with open(os.path.join(esp_dir, 'Minkar', 'org.minkar.boot.plist'), 'wb') as f:
             f.write(boot_plist(args.boot_args, volume_uuid, args.loader_pause,
-                               args.graphics_mode, args.volume_name))
+                               args.graphics_mode, args.volume_name,
+                               args.csr_active_config))
         # The boot screen's logo (the loader draws it unless booting verbose).
         os.makedirs(os.path.join(esp_dir, 'Minkar', 'Boot'))
         pngraw.main([args.boot_logo, os.path.join(esp_dir, 'Minkar', 'Boot', 'logo.raw')])
@@ -524,6 +530,9 @@ def main(argv=None):
     p.add_argument('--graphics-mode', metavar='WxH|max',
                    help='display mode the loader sets: native (the display\'s own, from its EDID), WIDTHxHEIGHT (or the '
                         'largest that fits) or max; default: the firmware\'s')
+    p.add_argument('--csr-active-config', type=lambda v: int(v, 0), metavar='FLAGS',
+                   help='csr-active-config in the loader\'s plist (e.g. 0x3FF); default: '
+                        'none, the loader\'s own (0x3FB)')
     args = p.parse_args(argv)
     build(args)
 

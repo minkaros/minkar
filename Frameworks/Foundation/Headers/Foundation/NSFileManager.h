@@ -165,6 +165,7 @@ typedef NS_OPTIONS(NSUInteger, NSVolumeEnumerationOptions) {
 @property (readonly, copy) NSURL *homeDirectoryForCurrentUser;
 @property (readonly, copy) NSURL *temporaryDirectory;
 - (nullable NSURL *)homeDirectoryForUser:(NSString *)userName;
+- (nullable NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier;
 - (nullable NSArray<NSURL *> *)contentsOfDirectoryAtURL:(NSURL *)url includingPropertiesForKeys:(nullable NSArray<NSURLResourceKey> *)keys
                                                 options:(NSDirectoryEnumerationOptions)mask error:(NSError **)error;
 - (nullable NSDirectoryEnumerator<NSURL *> *)enumeratorAtURL:(NSURL *)url includingPropertiesForKeys:(nullable NSArray<NSURLResourceKey> *)keys

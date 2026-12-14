@@ -1099,6 +1099,23 @@ static NSDictionary *readBookmark(NSData *data) {
     return [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES];
 }
 
+/* An application group's shared container: "Group Containers/" and the
+ * group's identifier, in the user's Library, made if it is not there yet
+ * (the public documentation: the system creates it the first time it is
+ * asked for). nil for no identifier. Minkar has no app sandbox yet, so the
+ * group is not checked against the app's entitlements. */
+- (NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier {
+    if ([groupIdentifier length] == 0 || [groupIdentifier rangeOfString:@"/"].location != NSNotFound ||
+        [groupIdentifier isEqualToString:@"."] || [groupIdentifier isEqualToString:@".."])
+        return nil;
+    NSString *path = [[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Group Containers"]
+                         stringByAppendingPathComponent:groupIdentifier];
+    if (![self createDirectoryAtPath:path withIntermediateDirectories:YES
+                          attributes:@{ NSFilePosixPermissions: @0700 } error:NULL])
+        return nil;
+    return [NSURL fileURLWithPath:path isDirectory:YES];
+}
+
 - (NSArray *)contentsOfDirectoryAtURL:(NSURL *)url includingPropertiesForKeys:(NSArray *)keys
                               options:(NSDirectoryEnumerationOptions)mask error:(NSError **)error {
     NSString *path = [url path];

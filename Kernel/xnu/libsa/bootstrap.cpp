@@ -637,14 +637,13 @@ KLDBootstrap::loadKernelExternalComponents(void)
 
 	while ((bundleID = OSDynamicCast(OSString, keyIterator->getNextObject()))) {
 		const char * bundle_id = bundleID->getCStringNoCopy();
-#if !defined(__MINKAR__) /* FIXME: filter for ours too? */
+
 		/* Skip extensions whose bundle IDs don't start with "com.apple.kec.".
 		 */
 		if (!bundle_id ||
 		    (strncmp(bundle_id, COM_APPLE_KEC, CONST_STRLEN(COM_APPLE_KEC)) != 0)) {
 			continue;
 		}
-#endif
 
 		theKext = OSDynamicCast(OSKext, extensionsDict->getObject(bundleID));
 		if (!theKext) {

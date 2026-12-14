@@ -26,58 +26,23 @@
  * SUCH DAMAGE.
  */
 
-/*
- * bcprobe.dylib: gate BC's probe (Docs/ROADMAP.md, lane BC). Inserted
- * into a published app with DYLD_INSERT_LIBRARIES, it appends to the file
- * $BCPROBE_OUT:
- *
- *   init        when its initializer runs: dyld loaded the app and every
- *               library it links, and bound their symbols;
- *   main-queue  when the main queue first runs a block: the app's main
- *               function is running its run loop.
- *
- * bc-run.sh reads them to tell where an app that does not show a window
- * stopped. The variable is removed so that the app's own children are
- * not probed.
- */
+/* HMAC (RFC 2104) for the function table's cchmac entries; see hmac.c. */
 
-#include <dispatch/dispatch.h>
-#include <fcntl.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
+#ifndef _MINKAR_CC_HMAC_H_
+#define _MINKAR_CC_HMAC_H_
 
-static char out[1024];
+#include <corecrypto/ccdigest.h>
+#include <corecrypto/cchmac.h>
 
-static void
-mark(const char *what)
-{
-	int fd = open(out, O_WRONLY | O_CREAT | O_APPEND, 0644);
+__BEGIN_DECLS
+void pdchmac_init_fn(const struct ccdigest_info *di, cchmac_ctx_t ctx,
+    unsigned long key_len, const void *key);
+void pdchmac_update_fn(const struct ccdigest_info *di, cchmac_ctx_t ctx,
+    unsigned long data_len, const void *data);
+void pdchmac_final_fn(const struct ccdigest_info *di, cchmac_ctx_t ctx,
+    unsigned char *mac);
+void pdchmac_fn(const struct ccdigest_info *di, unsigned long key_len,
+    const void *key, unsigned long data_len, const void *data, unsigned char *mac);
+__END_DECLS
 
-	if (fd < 0)
-		return;
-	write(fd, what, strlen(what));
-	write(fd, "\n", 1);
-	close(fd);
-}
-
-static void
-main_queue(void *context)
-{
-	(void)context;
-	mark("main-queue");
-}
-
-__attribute__((constructor)) static void
-bcprobe_init(void)
-{
-	const char *path = getenv("BCPROBE_OUT");
-
-	if (path == NULL || strlen(path) >= sizeof(out))
-		return;
-	strcpy(out, path);
-	unsetenv("BCPROBE_OUT");
-	unsetenv("DYLD_INSERT_LIBRARIES");
-	mark("init");
-	dispatch_async_f(dispatch_get_main_queue(), NULL, main_queue);
-}
+#endif /* _MINKAR_CC_HMAC_H_ */

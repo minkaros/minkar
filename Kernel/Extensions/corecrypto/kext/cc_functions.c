@@ -3,6 +3,7 @@
 #include <corecrypto/cc_abort.h>
 #include <corecrypto/ccmd5.h>
 #include <corecrypto/ccsha1.h>
+#include "../algorithms/hmac.h"
 #include "../algorithms/unsupported.h"
 
 extern void pdcdigest_init(const struct ccdigest_info *di, ccdigest_ctx_t ctx);
@@ -30,10 +31,10 @@ const struct crypto_functions pdcrypto_internal_functions = {
 	.ccsha256_di = &ccsha256_ltc_di,
 	.ccsha384_di = &ccsha384_ltc_di,
 	.ccsha512_di = &ccsha512_ltc_di,
-	.cchmac_init_fn = pdchmac_init_fn_dummy,
-	.cchmac_update_fn = pdchmac_update_fn_dummy,
-	.cchmac_final_fn = pdchmac_final_fn_dummy,
-	.cchmac_fn = pdchmac_fn_dummy,
+	.cchmac_init_fn = pdchmac_init_fn,
+	.cchmac_update_fn = pdchmac_update_fn,
+	.cchmac_final_fn = pdchmac_final_fn,
+	.cchmac_fn = pdchmac_fn,
 	.ccaes_ecb_encrypt = &pdcaes_ecb_encrypt,
 	.ccaes_ecb_decrypt = &pdcaes_ecb_decrypt,
 	.ccaes_cbc_encrypt = &pdcaes_cbc_encrypt,

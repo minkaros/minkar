@@ -57,4 +57,14 @@ void mci_register_interfaces(void);
 /* A new, empty entitlements object for a signature (released by the caller). */
 OSObject *mci_entitlements_create(void);
 
+/* dyld's policy for a process (AMFIInterface.cpp). */
+uint64_t mci_dyld_policy(struct proc *p, uint64_t input);
+
+/* mpo_policy_syscall's calls (__mac_syscall("MinkarCodeIntegrity", ...)). */
+#define MCI_SYSCALL_DYLD_POLICY	1
+struct mci_dyld_policy_args {
+	uint64_t input;		/* dyld's input flags */
+	uint64_t output;	/* the answer */
+};
+
 #endif /* MINKAR_CODE_INTEGRITY_H */

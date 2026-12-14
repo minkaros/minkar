@@ -44,6 +44,16 @@
 #define POWER_H		58
 #define POWER		32
 
+/* Where the user tiles' bottom edge goes on a screen of that height: the
+ * tiles, the fields under them and the hint together a little under the
+ * middle, clear of the clock (they were a third of the way up, low on a
+ * wide screen). The fields go 112 points under it. */
+static CGFloat
+tilesBottom(CGFloat height)
+{
+    return round(height / 2 - 40);
+}
+
 /* The Atlas desktop's color (Atlas.md, visual language), under the
    picture or in its place. */
 static NSColor *backgroundColor(void)
@@ -675,12 +685,12 @@ typedef enum { PowerSleep, PowerRestart, PowerShutDown } PowerKind;
     [content addSubview:_date];
     [content addSubview:_clock];
 
-    /* The users, about two thirds down. */
+    /* The users, about the middle of the screen. */
     _tiles = [[NSView alloc] initWithFrame:NSZeroRect];
     [content addSubview:_tiles];
 
     /* Under them the fields, a line for a hint or an error, and Back. */
-    _form = [[NSView alloc] initWithFrame:NSMakeRect(round(midX - 120), round(height / 3 - 122), 240, 130)];
+    _form = [[NSView alloc] initWithFrame:NSMakeRect(round(midX - 120), tilesBottom(height) - 112, 240, 130)];
     _nameField = [[EntryField alloc] initWithFrame:NSMakeRect(35, 102, FIELD_W, FIELD_H)];
     [_nameField setPlaceholder:NSLocalizedString(@"Name", nil)];
     [_nameField setTarget:self];
@@ -744,7 +754,7 @@ typedef enum { PowerSleep, PowerRestart, PowerShutDown } PowerKind;
     CGFloat tileWidth = [entries count] == 1 ? 2 * TILE_W : TILE_W, width = tileWidth * [entries count];
 
     [[_tiles subviews] makeObjectsPerformSelector:@selector(removeFromSuperview)];
-    [_tiles setFrame:NSMakeRect(round(NSWidth(screen) / 2 - width / 2), round(NSHeight(screen) / 3 - 10), width, TILE_H)];
+    [_tiles setFrame:NSMakeRect(round(NSWidth(screen) / 2 - width / 2), tilesBottom(NSHeight(screen)), width, TILE_H)];
     for (NSUInteger i = 0; i < [entries count]; i++) {
         UserTile *tile = [[UserTile alloc] initWithFrame:NSMakeRect(i * tileWidth, 0, tileWidth, TILE_H)];
         NSDictionary *u = entries[i];

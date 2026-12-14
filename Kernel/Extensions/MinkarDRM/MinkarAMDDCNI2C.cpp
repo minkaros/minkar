@@ -499,11 +499,21 @@ MinkarAMDFramebuffer::setTimingDCN(const struct edid_mode *m)
 	if (transmitterDCN(false, before) != kIOReturnSuccess)
 		return kIOReturnIOError;
 	bool clock = dmcubPixelClock(m->clock);
+	/* An HDMI link put off at start goes in with this change: the
+	 * display resynchronises once, not once for each. */
+	bool hdmi = clock && fHDMIPending && canSwitchToHDMIDCN();
+	if (hdmi) {
+		fHDMIPending = false;
+		fPixelKHz = m->clock;		/* the audio's clock regeneration */
+		setupHDMIDCN();
+	}
 	IOReturn rc = transmitterDCN(true, clock ? m->clock : before);
 	if (!clock || rc != kIOReturnSuccess) {
 		LOG("%u kHz: not set", m->clock);
 		return kIOReturnIOError;
 	}
+	if (hdmi)
+		LOG("the link is HDMI now, with the new clock");
 	fPixelKHz = m->clock;
 	fDisplayOn = true;
 	measureRefresh();

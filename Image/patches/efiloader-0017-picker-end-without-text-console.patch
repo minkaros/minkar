@@ -1,0 +1,31 @@
+Minkar: the end of the graphical boot picker without the text console.
+
+The picker cleared the screen with the text console's ClearScreen when a
+disk was chosen. On PC 1 the firmware's text console then put its own
+mode back (1024x768); the loader set the boot's mode again before the
+kernel ("The firmware left graphics mode 0: setting it again") and the
+display resynchronised: about three seconds black between the picker
+and the boot screen. The graphical picker now fills the screen with
+black through the graphics output instead.
+
+diff -ru a/MdeModulePkg/Application/Loader/picker.c b/MdeModulePkg/Application/Loader/picker.c
+--- a/MdeModulePkg/Application/Loader/picker.c	2026-12-13 23:33:41.316434549 -0500
++++ b/MdeModulePkg/Application/Loader/picker.c	2026-12-13 23:33:41.346433168 -0500
+@@ -585,7 +585,16 @@
+     if (Tick != NULL)
+         gBS->CloseEvent(Tick);
+     FreeIcons();
+-    gST->ConOut->ClearScreen(gST->ConOut);
++    if (Graphical) {
++        /* Black, from the graphics output: the text console's
++           ClearScreen put the firmware's own mode back on PC 1 (1024x768),
++           the loader set the boot's mode again before the kernel, and the
++           display resynchronised, three seconds black after the picker. */
++        EFI_GRAPHICS_OUTPUT_BLT_PIXEL Black = { 0, 0, 0, 0 };
++        GOP->Blt(GOP, &Black, EfiBltVideoFill, 0, 0, 0, 0,
++            GOP->Mode->Info->HorizontalResolution, GOP->Mode->Info->VerticalResolution, 0);
++    } else
++        gST->ConOut->ClearScreen(gST->ConOut);
+     Print(UEFI_STR("[] Boot picker: %s\n"), Entries[Chosen].Name);
+     return Entries[Chosen].Volume == NULL ? Entries[Chosen].Keys : BootKeysNone;
+ }

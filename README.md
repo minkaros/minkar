@@ -23,17 +23,17 @@ Last reviewed: 2026-11-27. Spanish: [README.es.md](README.es.md).
 
 **In progress**
 
-- Minkar 19.6.0 (gate M6 passed): its publication, with the maintainer's confirmation
+- Darwin 25 on devel: stage 3's blocks 5 (gate BC) and 6 (PC 1 and PC 2), then KX2 closes
 - Firefox in daily use: every symbol it imports exists; its unchecked messages done
 - GPU drivers: the display on PC 1's RDNA2 (R2b), then its rings and Vulkan (R3–R4)
 
 **Next**
 
-- Darwin 25 on devel (Darwin 19 on darwin19, frozen): gate M2 passed; stage 3 moves the userland and replaces the APSL 1.x, then KX2
+- Minkar 25.x on Darwin 25: every gate in QEMU, PC 1 and PC 2, then its release
 - 25.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2
 - After 25.x: arm64 in QEMU, SwiftUI, performance
 
-_Updated 2026-12-12, devel `eda1ec1519`_
+_Updated 2026-12-13, devel `d10c91a425`_
 <!-- progress:readme:end -->
 
 Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how far:

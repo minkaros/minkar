@@ -24,17 +24,17 @@ mismo commit.
 
 **En curso**
 
-- Minkar 19.6.0 (gate M6 pasado): su publicación, con la confirmación del mantenedor
+- Darwin 25 en devel: los bloques 5 (gate BC) y 6 (PC 1 y PC 2) de la etapa 3, y después se cierra KX2
 - Firefox en el uso diario: existen todos los símbolos que importa; hechos sus mensajes sin comprobar
 - Drivers de GPU: la pantalla de la RDNA2 del PC 1 (R2b), después sus anillos y Vulkan (R3–R4)
 
 **Siguiente**
 
-- Darwin 25 en devel (Darwin 19 en darwin19, congelada): gate M2 pasado; la etapa 3 mueve el userland y sustituye la APSL 1.x, después KX2
+- Minkar 25.x sobre Darwin 25: todos los gates en QEMU, PC 1 y PC 2, y después su publicación
 - 25.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2
 - Después de 25.x: arm64 en QEMU, SwiftUI, rendimiento
 
-_Actualizado el 2026-12-12, devel `eda1ec1519`_
+_Actualizado el 2026-12-13, devel `d10c91a425`_
 <!-- progress:readme:end -->
 
 Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y hasta dónde:

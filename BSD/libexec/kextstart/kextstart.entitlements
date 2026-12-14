@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Darwin 25's kernel takes IOCatalogueSendData only from a process
+	     with this entitlement (kIOCatalogManagementEntitlement,
+	     libkern/OSKextLibPrivate.h; IOUserClient.cpp). -->
+	<key>com.apple.private.security.iocatalog-management</key>
+	<true/>
+</dict>
+</plist>

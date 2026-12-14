@@ -68,7 +68,6 @@ BSD/usr.bin/ditto
 BSD/usr.bin/dscacheutil
 BSD/usr.bin/du
 BSD/usr.bin/false
-BSD/usr.bin/fetch
 BSD/usr.bin/file
 BSD/usr.bin/finger
 BSD/usr.bin/fs_usage

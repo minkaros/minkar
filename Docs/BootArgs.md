@@ -14,10 +14,54 @@ these keys; any other key is ignored.
 | boot-file         | string  | The kernelcache, by default `\Minkar\kernelcache` |
 | boot-uuid         | string  | The root volume's UUID                          |
 | platform-uuid     | string  | The machine's UUID                              |
-| csr-active-config | integer | The kernel's security restriction flags (CSR) |
+| csr-active-config | integer | What System Integrity Protection allows; absent, `0x3FB` (see below) |
+| csr-boot          | string  | `yes`: the kernel allows everything but device configuration and recovery systems, as when started from a recovery system; absent, `csr-active-config` alone decides (see below) |
 | graphics-mode     | string  | `native`, `max` or `WIDTHxHEIGHT`: the display mode the kernel gets; absent, the firmware's |
 | loader-pause      | integer | Seconds the loader's output stays on the screen (at most 120) |
 | startup-sound     | string  | `off` or `on`: the firmware's startup sound, on machines whose firmware plays one (it keeps its volume in the NVRAM variable `SystemAudioVolume`); takes effect at the next power-on. Absent, it is left as it is |
+
+## System Integrity Protection
+
+The kernel checks System Integrity Protection's flags (`bsd/sys/csr.h`) against
+`csr-active-config`. Until 12 Dec 2026 the loader also passed `kBootArgsFlagCSRBoot`
+on every boot, so the kernel allowed everything (Minkar 19.6.0 shipped that way); now
+only `csr-boot` `yes` passes it.
+
+The default, `0x3FB`, is an intermediate step (Decisions.md, 12 Dec 2026):
+
+| Bit | Flag | In `0x3FB` | What it allows in Minkar |
+|---|---|---|---|
+| 0x001 | `CSR_ALLOW_UNTRUSTED_KEXTS` | yes | kexts not in the trust cache (kext_tools) |
+| 0x002 | `CSR_ALLOW_UNRESTRICTED_FS` | yes | writing files marked `SF_RESTRICTED` and the shared cache's directory |
+| 0x004 | `CSR_ALLOW_TASK_FOR_PID` | **no** | `DYLD_*` variables in platform binaries; `host_set_special_port` from a process other than launchd |
+| 0x008 | `CSR_ALLOW_KERNEL_DEBUGGER` | yes | the kernel debugger and the kernel's task port |
+| 0x010 | `CSR_ALLOW_APPLE_INTERNAL` | yes | internal paths of dtrace, Security, kext_tools, libdarwin and dyld |
+| 0x020 | `CSR_ALLOW_UNRESTRICTED_DTRACE` | yes | dtrace on protected processes, destructive actions |
+| 0x040 | `CSR_ALLOW_UNRESTRICTED_NVRAM` | yes | nothing checks it |
+| 0x080 | `CSR_ALLOW_DEVICE_CONFIGURATION` | yes | checked even with `csr-boot`; nothing else in the tree |
+| 0x100 | `CSR_ALLOW_ANY_RECOVERY_OS` | yes | booting an image without a verified chunklist; checked even with `csr-boot` |
+| 0x200 | `CSR_ALLOW_UNAPPROVED_KEXTS` | yes | nothing checks it |
+| 0x400 | `CSR_ALLOW_EXECUTABLE_POLICY_OVERRIDE` | no | nothing checks it |
+| 0x800 | `CSR_ALLOW_UNAUTHENTICATED_ROOT` | no | nothing checks it |
+| 0x1000 | `CSR_ALLOW_RESEARCH_GUESTS` | no | nothing checks it |
+
+`task_for_pid` does not depend on these flags: root may still inspect any process
+(sample, leaks, lldb, `dtrace -p`).
+
+To relax it on one machine, edit `\Minkar\org.minkar.boot.plist` on its EFI partition:
+
+- `csr-active-config` `0x3FF` (1023): `0x3FB` plus `CSR_ALLOW_TASK_FOR_PID`, so
+  `DYLD_INSERT_LIBRARIES`, `DYLD_PRINT_*`, libgmalloc through launchd and `dtrace -c`
+  reach platform binaries again;
+- `csr-boot` `yes`: everything, as Minkar 19.6.0 did.
+
+An image gets the first from the build: `bmake image CSR_ACTIVE_CONFIG=0x3FF`. The clean
+room's reference images are built that way, because their measurements interpose on
+platform binaries with `DYLD_INSERT_LIBRARIES`.
+
+The next steps: `0x3F1` (without `CSR_ALLOW_UNRESTRICTED_FS` and
+`CSR_ALLOW_KERNEL_DEBUGGER`) after block 4, and `0`, everything enforced, before Minkar
+leaves Pre Alpha.
 
 ## Kernel flags
 

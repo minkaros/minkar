@@ -39,32 +39,6 @@
 
 #define UNSUPPORTED()	printf("corecrypto: %s is not implemented\n", __func__)
 
-void
-pdchmac_init_fn_dummy(const struct ccdigest_info *di, cchmac_ctx_t ctx,
-    unsigned long key_len, const void *key)
-{
-	UNSUPPORTED();
-}
-
-void
-pdchmac_update_fn_dummy(const struct ccdigest_info *di, cchmac_ctx_t ctx,
-    unsigned long data_len, const void *data)
-{
-	UNSUPPORTED();
-}
-
-void
-pdchmac_final_fn_dummy(const struct ccdigest_info *di, cchmac_ctx_t ctx, unsigned char *mac)
-{
-	UNSUPPORTED();
-}
-
-void
-pdchmac_fn_dummy(const struct ccdigest_info *di, unsigned long key_len, const void *key,
-    unsigned long data_len, const void *data, unsigned char *mac)
-{
-	UNSUPPORTED();
-}
 
 static int
 ecb_init(const struct ccmode_ecb *ecb, ccecb_ctx *ctx, size_t key_len, const void *key)

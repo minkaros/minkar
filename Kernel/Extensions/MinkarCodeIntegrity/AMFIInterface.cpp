@@ -61,7 +61,10 @@
 #include <IOKit/IOLocks.h>
 #include <libkern/c++/OSArray.h>
 #include <libkern/c++/OSBoolean.h>
+#include <libkern/c++/OSCollectionIterator.h>
+#include <libkern/c++/OSDictionary.h>
 #include <libkern/c++/OSString.h>
+#include <libkern/c++/OSSymbol.h>
 #include <libkern/c++/OSUnserialize.h>
 #include <libkern/OSAtomic.h>
 
@@ -161,6 +164,8 @@ public:
 	OSDictionary   *fDict;
 	CS_GenericBlob *fXML;
 	size_t          fXMLLength;
+	CS_GenericBlob * volatile fDER;	/* made from fDict on first request */
+	size_t          fDERLength;
 	volatile SInt32 fState;		/* kStateEmpty, kStateRead, kStateInvalid */
 
 	enum { kStateEmpty = 0, kStateRead = 1, kStateInvalid = 2 };
@@ -181,6 +186,10 @@ MinkarEntitlements::free()
 	if (fXML != NULL) {
 		IOFreeData(fXML, fXMLLength);
 		fXML = NULL;
+	}
+	if (fDER != NULL) {
+		IOFreeData(fDER, fDERLength);
+		fDER = NULL;
 	}
 	OSObject::free();
 }
@@ -275,16 +284,260 @@ ent_get_xml(void *os_entitlements, CS_GenericBlob **blob)
 	return true;
 }
 
+#pragma mark DER entitlements
+
+/*
+ * The DER form of the entitlements, as signatures carry it next to the XML
+ * (CSSLOT_DER_ENTITLEMENTS): [APPLICATION 16] { INTEGER 1, dictionary },
+ * a dictionary being [CONTEXT 16] { SEQUENCE { UTF8String key, value } ... }
+ * with its entries in the byte order of their keys, a value a BOOLEAN, a
+ * UTF8String, a SEQUENCE (an array) or a dictionary. Worked out from the 33
+ * distinct pairs of XML and DER entitlements in the designated apps'
+ * signatures (third-party binaries, 12 Dec 2026), which this encoding
+ * reproduces byte for byte. Those pairs hold no number, data, date or real:
+ * entitlements with one are not encoded.
+ */
+#define DER_MAX_DEPTH	32
+
+static size_t
+der_length_size(size_t len)
+{
+	size_t n = 1;
+	if (len >= 0x80) {
+		for (size_t v = len; v != 0; v >>= 8) {
+			n++;
+		}
+	}
+	return n;
+}
+
+static size_t
+der_tlv_size(size_t len)
+{
+	return 1 + der_length_size(len) + len;
+}
+
+/* Writes a tag and a length; returns where the contents go. */
+static uint8_t *
+der_put_header(uint8_t *p, uint8_t tag, size_t len)
+{
+	*p++ = tag;
+	if (len < 0x80) {
+		*p++ = (uint8_t)len;
+		return p;
+	}
+	size_t n = der_length_size(len) - 1;
+	*p++ = (uint8_t)(0x80 | n);
+	for (size_t i = n; i > 0; i--) {
+		*p++ = (uint8_t)(len >> ((i - 1) * 8));
+	}
+	return p;
+}
+
+/* A dictionary's keys in byte order (strcmp compares as unsigned char). */
+static const OSSymbol **
+der_sorted_keys(OSDictionary *dict, unsigned int *count)
+{
+	unsigned int n = dict->getCount();
+	*count = n;
+	if (n == 0) {
+		return NULL;
+	}
+	const OSSymbol **keys = (const OSSymbol **)IOMallocZeroData(n * sizeof(*keys));
+	if (keys == NULL) {
+		return NULL;
+	}
+	OSCollectionIterator *it = OSCollectionIterator::withCollection(dict);
+	unsigned int i = 0;
+	const OSSymbol *key;
+	while (it != NULL && i < n && (key = OSDynamicCast(OSSymbol, it->getNextObject())) != NULL) {
+		unsigned int j = i++;
+		while (j > 0 && strcmp(keys[j - 1]->getCStringNoCopy(), key->getCStringNoCopy()) > 0) {
+			keys[j] = keys[j - 1];
+			j--;
+		}
+		keys[j] = key;
+	}
+	OSSafeReleaseNULL(it);
+	if (i != n) {
+		IOFreeData(keys, n * sizeof(*keys));
+		return NULL;
+	}
+	return keys;
+}
+
+static bool der_contents_size(OSObject *obj, unsigned int depth, uint8_t *tag, size_t *len);
+
+static bool
+der_dict_contents_size(OSDictionary *dict, unsigned int depth, size_t *len)
+{
+	unsigned int n;
+	const OSSymbol **keys = der_sorted_keys(dict, &n);
+	size_t total = 0;
+	bool ok = keys != NULL || n == 0;
+
+	for (unsigned int i = 0; ok && i < n; i++) {
+		uint8_t tag;
+		size_t vlen;
+		ok = der_contents_size(dict->getObject(keys[i]), depth + 1, &tag, &vlen);
+		if (ok) {
+			total += der_tlv_size(der_tlv_size(keys[i]->getLength()) + der_tlv_size(vlen));
+		}
+	}
+	if (keys != NULL) {
+		IOFreeData(keys, n * sizeof(*keys));
+	}
+	*len = total;
+	return ok;
+}
+
+/* A value's tag and the length of its contents; false for what is not encoded. */
+static bool
+der_contents_size(OSObject *obj, unsigned int depth, uint8_t *tag, size_t *len)
+{
+	if (obj == NULL || depth > DER_MAX_DEPTH) {
+		return false;
+	}
+	if (OSDynamicCast(OSBoolean, obj) != NULL) {
+		*tag = 0x01;
+		*len = 1;
+		return true;
+	}
+	if (OSString *str = OSDynamicCast(OSString, obj)) {
+		*tag = 0x0c;
+		*len = str->getLength();
+		return true;
+	}
+	if (OSArray *array = OSDynamicCast(OSArray, obj)) {
+		size_t total = 0;
+		for (unsigned int i = 0; i < array->getCount(); i++) {
+			uint8_t t;
+			size_t l;
+			if (!der_contents_size(array->getObject(i), depth + 1, &t, &l)) {
+				return false;
+			}
+			total += der_tlv_size(l);
+		}
+		*tag = 0x30;
+		*len = total;
+		return true;
+	}
+	if (OSDictionary *dict = OSDynamicCast(OSDictionary, obj)) {
+		*tag = 0xb0;
+		return der_dict_contents_size(dict, depth, len);
+	}
+	LOG("entitlements with a %s value are not encoded in DER",
+	    obj->getMetaClass()->getClassName());
+	return false;
+}
+
+/* Writes a value whose size der_contents_size gave; returns the end. */
+static uint8_t *
+der_put(uint8_t *p, OSObject *obj, unsigned int depth)
+{
+	uint8_t tag;
+	size_t len;
+
+	if (!der_contents_size(obj, depth, &tag, &len)) {
+		return NULL;
+	}
+	p = der_put_header(p, tag, len);
+	if (OSBoolean *b = OSDynamicCast(OSBoolean, obj)) {
+		*p++ = b->isTrue() ? 0xff : 0x00;
+	} else if (OSString *str = OSDynamicCast(OSString, obj)) {
+		memcpy(p, str->getCStringNoCopy(), len);
+		p += len;
+	} else if (OSArray *array = OSDynamicCast(OSArray, obj)) {
+		for (unsigned int i = 0; p != NULL && i < array->getCount(); i++) {
+			p = der_put(p, array->getObject(i), depth + 1);
+		}
+	} else if (OSDictionary *dict = OSDynamicCast(OSDictionary, obj)) {
+		unsigned int n;
+		const OSSymbol **keys = der_sorted_keys(dict, &n);
+		if (keys == NULL && n != 0) {
+			return NULL;
+		}
+		for (unsigned int i = 0; p != NULL && i < n; i++) {
+			OSObject *value = dict->getObject(keys[i]);
+			uint8_t vtag;
+			size_t vlen, klen = keys[i]->getLength();
+			if (!der_contents_size(value, depth + 1, &vtag, &vlen)) {
+				p = NULL;
+				break;
+			}
+			p = der_put_header(p, 0x30, der_tlv_size(klen) + der_tlv_size(vlen));
+			p = der_put_header(p, 0x0c, klen);
+			memcpy(p, keys[i]->getCStringNoCopy(), klen);
+			p += klen;
+			p = der_put(p, value, depth + 1);
+		}
+		if (keys != NULL) {
+			IOFreeData(keys, n * sizeof(*keys));
+		}
+	}
+	return p;
+}
+
+/* The DER blob for a dictionary, in a CS_GenericBlob; NULL when it cannot be made. */
+static CS_GenericBlob *
+der_blob(OSDictionary *dict, size_t *blob_len)
+{
+	static const uint8_t version[] = { 0x02, 0x01, 0x01 };
+	uint8_t tag;
+	size_t dlen;
+
+	if (!der_contents_size(dict, 0, &tag, &dlen)) {
+		return NULL;
+	}
+	size_t inner = sizeof(version) + der_tlv_size(dlen);
+	size_t total = sizeof(CS_GenericBlob) + der_tlv_size(inner);
+	if (total > ENTITLEMENTS_MAX) {
+		return NULL;
+	}
+	CS_GenericBlob *blob = (CS_GenericBlob *)IOMallocZeroData(total);
+	if (blob == NULL) {
+		return NULL;
+	}
+	uint8_t *start = (uint8_t *)blob + sizeof(CS_GenericBlob);
+	uint8_t *p = der_put_header(start, 0x70, inner);
+	memcpy(p, version, sizeof(version));
+	p = der_put(p + sizeof(version), dict, 0);
+	if (p != (uint8_t *)blob + total) {
+		IOFreeData(blob, total);
+		return NULL;
+	}
+	blob->magic = htonl(CSMAGIC_EMBEDDED_DER_ENTITLEMENTS);
+	blob->length = htonl((uint32_t)total);
+	*blob_len = total;
+	return blob;
+}
+
 /*
  * CS_OPS_DER_ENTITLEMENTS_BLOB (bsd/kern/kern_proc.c:3964) asks for the
- * XML entitlements converted to DER when the signature has no DER blob.
- * Minkar has no DER encoder yet.
+ * XML entitlements converted to DER when the signature has no DER blob. The
+ * caller copies the blob out and does not free it: it stays with the
+ * entitlements, made once.
  */
 static bool
-ent_get_transmuted(void *os_entitlements __unused, const CS_GenericBlob **blob __unused)
+ent_get_transmuted(void *os_entitlements, const CS_GenericBlob **blob)
 {
-	STUB_ONCE("OSEntitlements_get_transmuted (XML to DER)");
-	return false;
+	MinkarEntitlements *ent = entitlements_of(os_entitlements);
+	if (ent == NULL || ent->fState != MinkarEntitlements::kStateRead || ent->fDict == NULL) {
+		return false;
+	}
+	if (ent->fDER == NULL) {
+		size_t len = 0;
+		CS_GenericBlob *der = der_blob(ent->fDict, &len);
+		if (der == NULL) {
+			return false;
+		}
+		ent->fDERLength = len;
+		if (!OSCompareAndSwapPtr(NULL, der, &ent->fDER)) {
+			IOFreeData(der, len);
+		}
+	}
+	*blob = ent->fDER;
+	return true;
 }
 
 /*
@@ -302,7 +555,7 @@ ent_adjust_context(void *os_entitlements, struct cs_blob *blob,
 		return KERN_SUCCESS;
 	}
 	if (ce_ctx != NULL) {
-		/* Only with a code signing monitor, which x86-64 does not have. */
+		/* Only with a code signing monitor: CODE_SIGNING_MONITOR is 0. */
 		STUB_ONCE("OSEntitlements.adjustContext with a monitor context");
 		return KERN_NOT_SUPPORTED;
 	}
@@ -325,6 +578,11 @@ ent_adjust_context(void *os_entitlements, struct cs_blob *blob,
 		const CS_GenericBlob *der = NULL;
 		size_t der_len = 0;
 		if (csblob_get_der_entitlements(blob, &der, &der_len) == 0 && der != NULL) {
+			/*
+			 * None of the 966 Mach-O files of the designated apps
+			 * has DER entitlements without XML (12 Dec 2026): the
+			 * stub says so if one comes.
+			 */
 			STUB_ONCE("DER-only entitlements (read as none)");
 		}
 	}
@@ -335,7 +593,10 @@ ent_adjust_context(void *os_entitlements, struct cs_blob *blob,
 	return KERN_SUCCESS;
 }
 
-/* ubc_subr.c:4461, only with a code signing monitor. */
+/*
+ * ubc_subr.c:4461, inside #if CODE_SIGNING_MONITOR, which is 0 on every
+ * kernel Minkar builds (bsd/sys/code_signing.h): never compiled in.
+ */
 static kern_return_t
 ent_adjust_context_with_monitor(void *os_entitlements __unused,
     const CEQueryContext_t ce_ctx __unused, const void *monitor_sig_obj __unused,
@@ -438,7 +699,11 @@ ent_copy_object_proc(const proc_t proc, const char *name, void **object)
 	return copy_object(entitlements_of_proc(proc), name, object);
 }
 
-/* No caller in the kernel (amfi.h's get_legacy_profile_exemptions, get_udid). */
+/*
+ * No caller in the kernel: amfi.h declares get_legacy_profile_exemptions,
+ * get_udid and query_context_to_object, and nothing in xnu-12377.121.6
+ * calls them.
+ */
 static bool
 stub_legacy_profile_exemptions(const uint8_t **profile __unused, size_t *length __unused)
 {
@@ -594,8 +859,9 @@ tc_load_module(TrustCacheRuntime_t *rt, const TCType_t type, TrustCache_t *tc,
 }
 
 /*
- * kern_trustcache.c:646: an image4 payload and its manifest. Minkar's
- * image4 interface validates no manifests, so none is loaded.
+ * An image4 payload and its manifest. The kernel's only caller is the arm
+ * pmap's (osfmk/arm/pmap/pmap.c, PMAP_CS_PPL_MONITOR); no x86-64 path
+ * reaches it, and Minkar's image4 interface validates no manifests.
  */
 static TCReturn_t
 tc_load(TrustCacheRuntime_t *rt __unused, TCType_t type __unused, TrustCache_t *tc __unused,
@@ -863,4 +1129,59 @@ mci_register_interfaces(void)
 	amfi_interface_register(&sAMFI);
 	LOG("AMFI interface %u (trust cache %u, entitlements %u) and image4 interface registered",
 	    KERN_AMFI_INTERFACE_VERSION, sAMFI.TrustCache.version, sAMFI.OSEntitlements.version);
+}
+
+/*
+ * dyld's policy (amfi_check_dyld_policy_self, Libraries/dyld/minkar/
+ * dyld_stubs.c, through mpo_policy_syscall in MinkarCodeIntegrity.cpp): what
+ * the calling process lets dyld do with its environment and paths. Block 4
+ * of stage 3 (ADR 0003, section 13; decided 12 Dec 2026, option A).
+ *
+ * Restricted: dyld takes no DYLD_* variable from the environment, does not
+ * expand @executable_path or the main executable's @loader_path rpaths, and
+ * has no fallback paths; only interposing. A process is restricted when
+ *   - it is setuid or setgid, its main executable has a __RESTRICT segment
+ *     (dyld's input) or the kernel marks it CS_RESTRICT: the rule of
+ *     dyld-750's fallback, configureProcessRestrictions in dyld2.cpp
+ *     (published, APSL 2.0), which this replaces;
+ *   - it is a platform binary (in the trust cache) and System Integrity
+ *     Protection is on (CSR_ALLOW_TASK_FOR_PID refused), as dyld-750 tied
+ *     CS_RESTRICT to SIP. No main executable of the system uses @-paths.
+ * Hardened: a process with the hardened runtime and without
+ * com.apple.security.cs.allow-dyld-environment-variables, the entitlement
+ * the public documentation of the hardened runtime names for it, gets no
+ * DYLD_* variable (paths, printing, the shared cache's directory); it keeps
+ * its @-paths (apps load their own frameworks through them), the fallback
+ * paths and interposing.
+ * Anything else gets what dyld-750's fallback gave an unrestricted process:
+ * all of the above, and no failed insertions, as there. dyld-750's
+ * loosening for library validation (CS_REQUIRE_LV) is not carried: stricter,
+ * never less safe. The embedded, development and libSystem-override
+ * variables stay refused to everyone.
+ */
+#define MCI_DYLD_IN_RESTRICT_SEG	(1ULL << 1)	/* dyld/minkar/include/libamfi.h */
+#define MCI_DYLD_OUT_AT_PATH		(1ULL << 0)
+#define MCI_DYLD_OUT_PATH_VARS		(1ULL << 1)
+#define MCI_DYLD_OUT_CUSTOM_CACHE	(1ULL << 2)
+#define MCI_DYLD_OUT_FALLBACK_PATHS	(1ULL << 3)
+#define MCI_DYLD_OUT_PRINT_VARS		(1ULL << 4)
+#define MCI_DYLD_OUT_INTERPOSING	(1ULL << 6)
+
+extern "C" int csr_check(uint32_t mask);
+#define MCI_CSR_ALLOW_TASK_FOR_PID	(1 << 2)	/* bsd/sys/csr.h */
+
+uint64_t
+mci_dyld_policy(struct proc *p, uint64_t input)
+{
+	if ((input & MCI_DYLD_IN_RESTRICT_SEG) || proc_issetugid(p) || cs_restricted(p) ||
+	    (csproc_get_platform_binary(p) && csr_check(MCI_CSR_ALLOW_TASK_FOR_PID) != 0)) {
+		return MCI_DYLD_OUT_INTERPOSING;
+	}
+	if (csproc_hardened_runtime(p) &&
+	    query_boolean(entitlements_of_proc(p),
+	    "com.apple.security.cs.allow-dyld-environment-variables") != KERN_SUCCESS) {
+		return MCI_DYLD_OUT_AT_PATH | MCI_DYLD_OUT_FALLBACK_PATHS | MCI_DYLD_OUT_INTERPOSING;
+	}
+	return MCI_DYLD_OUT_AT_PATH | MCI_DYLD_OUT_PATH_VARS | MCI_DYLD_OUT_CUSTOM_CACHE |
+	       MCI_DYLD_OUT_FALLBACK_PATHS | MCI_DYLD_OUT_PRINT_VARS | MCI_DYLD_OUT_INTERPOSING;
 }

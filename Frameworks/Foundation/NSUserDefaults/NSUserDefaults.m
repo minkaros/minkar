@@ -588,6 +588,18 @@ static BOOL creatingStandardDefaults;
 	
 }
 
+/* Minkar: key-value coding on the defaults' keys, as the public
+   documentation describes them (observed with key-value observing): a
+   key's value is its default, nil when it has none, and setting it sets
+   the default. Sparkle observes its keys so. */
+-valueForKey:(NSString *)key {
+   return [self objectForKey:key];
+}
+
+-(void)setValue:value forKey:(NSString *)key {
+   [self setObject:value forKey:key];
+}
+
 -(void)setObject:value forKey:(NSString *)key {
 	@synchronized(self) {
         // We'll remove from the persistant domain the values that are equal to the registered one

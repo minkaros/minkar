@@ -32,8 +32,8 @@
  * The kernel gives every well-formed code signature CS_VALID and then asks
  * the MAC policies about it (mac_vnode_check_signature). This policy adds
  * CS_SIGNED, so the kernel reads the signature's entitlements, and
- * CS_PLATFORM_BINARY when the CodeDirectory's hash is in the static trust
- * cache that the image build writes. Entitlements are restricted except
+ * CS_PLATFORM_BINARY, CS_KILL and CS_HARD when the CodeDirectory's hash is
+ * in the static trust cache that the image build writes. Entitlements are restricted except
  * for com.apple.security.* and, decided on 13 Nov 2026 for third-party
  * apps, the identity and provisioning profile ones
  * (com.apple.application-identifier, com.apple.developer.*): those let a
@@ -287,7 +287,16 @@ check_signature(struct vnode *vp, struct label *label __unused,
 
 	*cs_flags |= CS_SIGNED;
 	if (platform) {
-		*cs_flags |= CS_PLATFORM_BINARY;
+		/*
+		 * A platform binary's pages must match its signature: a page that
+		 * does not is refused (CS_HARD) and the process killed (CS_KILL,
+		 * bsd/kern/kern_cs.c, cs_invalid_page). The trust cache knows the
+		 * CodeDirectory's hash, not the pages, so without these a platform
+		 * signature put on changed code still ran as platform. A debugger
+		 * or dtrace's pid provider that attaches clears both first
+		 * (cs_allow_invalid), as this policy does not refuse it.
+		 */
+		*cs_flags |= CS_PLATFORM_BINARY | CS_KILL | CS_HARD;
 	}
 
 	/*
@@ -303,6 +312,27 @@ check_signature(struct vnode *vp, struct label *label __unused,
 		ent->release();
 	}
 	return 0;
+}
+
+/*
+ * __mac_syscall("MinkarCodeIntegrity", call, arg): MCI_SYSCALL_DYLD_POLICY
+ * answers dyld (Libraries/dyld/minkar/dyld_stubs.c) for the calling process.
+ */
+static int
+policy_syscall(struct proc *p, int call, user_addr_t arg)
+{
+	struct mci_dyld_policy_args args;
+	int error;
+
+	if (call != MCI_SYSCALL_DYLD_POLICY) {
+		return ENOSYS;
+	}
+	error = copyin(arg, &args, sizeof(args));
+	if (error) {
+		return error;
+	}
+	args.output = mci_dyld_policy(p, args.input);
+	return copyout(&args, arg, sizeof(args));
 }
 
 static struct mac_policy_ops sOps;
@@ -335,6 +365,7 @@ MinkarCodeIntegrity_start(kmod_info_t *ki __unused, void *data __unused)
 	}
 	mci_register_interfaces();
 	sOps.mpo_vnode_check_signature = check_signature;
+	sOps.mpo_policy_syscall = policy_syscall;
 	error = mac_policy_register(&sConf, &sHandle, data);
 	if (error) {
 		LOG("mac_policy_register failed: %d", error);

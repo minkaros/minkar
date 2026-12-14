@@ -12,8 +12,9 @@
 # copied into the VM by boottest. The app is installed as a user would:
 # a disk image attached with hdiutil and the app copied to /Applications
 # with ditto, a zip or a tar expanded there. Then BUNDLE's EXECUTABLE is
-# started with the probe (bcprobe.dylib) and watched for SECONDS (40 by
-# default) until it shows a window or exits. One line says how far it
+# started as published, with nothing inserted into it, and watched for
+# SECONDS (40 by default) until it shows a window or exits; bcwatch follows
+# from outside how far dyld got in it (before-main or at-start). One line says how far it
 # got, then the app is quit and removed:
 #
 #   bc: NAME stage=N result=WORD menus=yes|no reason=TEXT
@@ -37,7 +38,7 @@
 
 name=$1 archive=$2 bundle=$3 exe=$4 wait=${5:-40}
 work=/private/tmp/bc/$name
-probe=/usr/local/tests/bc/bcprobe.dylib
+watch=/usr/local/tests/bc/bcwatch
 app=/Applications/$bundle
 
 report() {
@@ -73,6 +74,14 @@ exactly() { [ "$(visible)" -eq "$1" ]; }
 gone() { ! alive; }
 front() { /usr/local/bin/wsctl front 2>/dev/null | grep -q "^front pid=$pid "; }
 titled() { "$keys" titles "$pid" | grep -q -F "$1"; }
+
+# Whether the app's process (PID) crashed since FILE's copy of the kernel's
+# log: the kernel keeps a corpse of a process ended by an exception and says
+# so ("NAME[PID] Corpse allowed"). Minkar writes no crash report yet, so
+# this is the word a crash leaves.
+crashed() {
+	dmesg | diff "$1" - | grep -q "\[$2\] Corpse allowed"
+}
 
 # Stops at window, saying how far works got.
 short() {
@@ -112,6 +121,7 @@ check_menus() {
 check_quit() {
 	to_front || short "quit: it does not come to the front"
 	before=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
+	dmesg > "$work/dmesg.quit"
 	"$keys" cmd+q
 	# Its question first, when it asks one (Firefox: close the window and
 	# quit?): its default button, Quit, as a user answers it.
@@ -122,6 +132,7 @@ check_quit() {
 	[ $rc -ge 128 ] && short "quit: ended by signal $((rc - 128))"
 	after=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
 	[ "$after" -gt "$before" ] && short "quit: a crash report was written"
+	crashed "$work/dmesg.quit" "$pid" && short "quit: it crashed (the kernel kept its corpse)"
 	return 0
 }
 
@@ -330,7 +341,10 @@ as_user() {
 
 # Starts the app (OUT: its output file); sets launcher and pid.
 launch() {
-	as_user "DYLD_INSERT_LIBRARIES=$probe BCPROBE_OUT='$work/probe.txt' exec '$app/Contents/MacOS/$exe'" \
+	# The watcher first: it waits for the app's process (decided 12 Dec
+	# 2026: the published binary, nothing inserted).
+	"$watch" "$work/dyld.txt" "$app/Contents/MacOS/$exe" "$wait" > /dev/null 2>&1 &
+	as_user "exec '$app/Contents/MacOS/$exe'" \
 	    > "$1" 2>&1 < /dev/null &
 	launcher=$!
 	# The app's own process: the newest whose command line starts with its
@@ -392,14 +406,18 @@ fi
 wait "$launcher"
 rc=$?
 dmesg > "$work/dmesg.after"
-refused=$(diff "$work/dmesg.before" "$work/dmesg.after" | grep "MinkarCodeIntegrity: refused" | head -1)
-[ -n "$refused" ] && report 1 signature "${refused#> }"
+# From the policy's own words on: a kernel line printed without a newline
+# before it (a TCP connection's summary) or a timestamp is not the reason.
+refused=$(diff "$work/dmesg.before" "$work/dmesg.after" | grep -o "MinkarCodeIntegrity: refused.*" | head -1)
+[ -n "$refused" ] && report 1 signature "$refused"
 dyld=$(grep -m 3 -E "Library not loaded|Symbol not found|Referenced from|Reason: " "$work/out.txt" | sed 's/^ *//' | tr '\n' ' ')
 [ -n "$dyld" ] && report 2 no-load "$dyld"
 # launchctl asuser says "Couldn't spawn command" whenever the command
 # ends with a status other than 0: the app's own last line says more.
 last=$(grep -v -e '^ *$' -e "^Couldn't spawn command" "$work/out.txt" | tail -1)
-if ! grep -q '^init$' "$work/probe.txt" 2>/dev/null; then
+crashed "$work/dmesg.before" "$pid" && last="it crashed (the kernel kept its corpse); $last"
+sleep 0.5
+if ! grep -q '^init$' "$work/dyld.txt" 2>/dev/null; then
 	report 3 before-main "exit status $rc; $last"
 fi
-report 4 at-start "exit status $rc$(grep -q '^main-queue$' "$work/probe.txt" && echo ', after its run loop started'); $last"
+report 4 at-start "exit status $rc$(grep -q '^main$' "$work/dyld.txt" && echo ', after its main started'); $last"

@@ -1094,11 +1094,16 @@ MinkarAMDFramebuffer::takeOver(IOService *provider, const PE_Video *bootInfo)
 		if (fPixelKHz != 0 && fDMCUBMail != ~0ULL)
 			addTimedModes();
 		/* An HDMI sink the firmware lit as DVI: HDMI, for its audio
-		 * ("minkaramd_hdmi=0" keeps DVI). */
+		 * ("minkaramd_hdmi=0" keeps DVI). Not now: the switch makes
+		 * the display resynchronise, a few seconds black, and the boot
+		 * screen (the logo, the bar) would be lost; the link changes
+		 * with the faster native mode (setTimingDCN), which makes the
+		 * display resynchronise anyway, or else when the window server
+		 * takes the display (newUserClient). */
 		UInt32 hdmi = 1;
 		PE_parse_boot_argn("minkaramd_hdmi", &hdmi, sizeof(hdmi));
-		if (hdmi != 0 && fDIGMode == 2 && switchToHDMIDCN() == kIOReturnSuccess)
-			;
+		if (hdmi != 0 && fDIGMode == 2)
+			fHDMIPending = true;
 		else
 			setupAudioDCN();
 		/* The display sleeps with the system's display sleep;
@@ -1123,11 +1128,19 @@ MinkarAMDFramebuffer::takeOver(IOService *provider, const PE_Video *bootInfo)
 
 	/* The firmware's picture copied into ours before the framebuffer is
 	 * registered: once it is, the window server may draw in it at once,
-	 * and a copy after that would cover its picture. */
-	IODeviceMemory *theirs = IODeviceMemory::withSubRange(fVRAM, fFirmwareOffset,
-	    (IOByteCount)fFirmwarePitch * 4 * fModes[0].height);
-	IOMemoryMap *from = theirs != NULL ? theirs->map(kIOMapInhibitCache | kIOMapReadOnly) : NULL;
-	OSSafeReleaseNULL(theirs);
+	 * and a copy after that would cover its picture. Only for a verbose
+	 * boot (its text): the copy reads the VRAM uncached, about 20 s for
+	 * PC 1's 3440x1440, with the window server waiting for the
+	 * framebuffer. A graphical boot's screen (the logo and the bar) is
+	 * drawn again by the kernel's console on ours (boot_progress.c). */
+	int verbose = 0;
+	IOMemoryMap *from = NULL;
+	if (PE_parse_boot_argn("-v", &verbose, sizeof(verbose))) {
+		IODeviceMemory *theirs = IODeviceMemory::withSubRange(fVRAM, fFirmwareOffset,
+		    (IOByteCount)fFirmwarePitch * 4 * fModes[0].height);
+		from = theirs != NULL ? theirs->map(kIOMapInhibitCache | kIOMapReadOnly) : NULL;
+		OSSafeReleaseNULL(theirs);
+	}
 	uint8_t *to = (uint8_t *)fMap->getVirtualAddress();
 	if (from != NULL) {
 		const uint8_t *p = (const uint8_t *)from->getVirtualAddress();
@@ -1144,19 +1157,32 @@ MinkarAMDFramebuffer::takeOver(IOService *provider, const PE_Video *bootInfo)
 	if (fDCN && PE_parse_boot_argn("minkaramd_pattern", &pattern, sizeof(pattern)) && pattern != 0)
 		showPitchPatternDCN();
 
+	/* The console first, then the display: the console draws the boot
+	 * screen (the logo, the bar) into our framebuffer while the display
+	 * still shows the firmware's, so the switch shows no black frame. */
+	fCurrent = 0;
+	setConsole(true);
 	if (!scanOut(fOffset, fModes[0].width, fModes[0].height, pitchFor(fModes[0].width), true)) {
-		/* Give the display back as it was. */
+		/* Give the display and the console back as they were. */
 		scanOut(fFirmwareOffset, fModes[0].width, fModes[0].height, fFirmwarePitch, true);
+		PE_Video theirs;
+		bzero(&theirs, sizeof(theirs));
+		theirs.v_baseAddr = (fVRAM->getPhysicalAddress() + fFirmwareOffset) | 1;
+		theirs.v_width = fModes[0].width;
+		theirs.v_height = fModes[0].height;
+		theirs.v_depth = 32;
+		theirs.v_rowBytes = fFirmwarePitch * 4;
+		theirs.v_display = GRAPHICS_MODE;
+		theirs.v_scale = kPEScaleFactor1x;
+		getPlatform()->setConsoleInfo(&theirs, kPEBaseAddressChange);
 		LOG("the display engine did not take our framebuffer");
 		return false;
 	}
-	fCurrent = 0;
-	/* "minkaramd_fliptest=1": R1's flip test (the console, still on the
-	 * firmware's buffer meanwhile, shows two pictures while it runs). */
+	/* "minkaramd_fliptest=1": R1's flip test (it shows two pictures while
+	 * it runs; the console's comes back with the next mode set). */
 	UInt32 flipTest = 0;
 	if (fDCN && PE_parse_boot_argn("minkaramd_fliptest", &flipTest, sizeof(flipTest)) && flipTest != 0)
 		flipTestDCN();
-	setConsole(true);
 	setBestNativeMode();
 	publishTimings();
 
@@ -1444,6 +1470,23 @@ bool
 MinkarAMDFramebuffer::isConsoleDevice(void)
 {
 	return true;
+}
+
+/* The window server's connection: the display is its from now on, and
+ * an HDMI link put off at start (the boot screen) is made now, before it
+ * draws. */
+IOReturn
+MinkarAMDFramebuffer::newUserClient(task_t owningTask, void *securityID, UInt32 type,
+    IOUserClient **handler)
+{
+	IOReturn r = super::newUserClient(owningTask, securityID, type, handler);
+
+	if (r == kIOReturnSuccess && type == kIOFBServerConnectType && fHDMIPending) {
+		fHDMIPending = false;
+		if (switchToHDMIDCN() != kIOReturnSuccess)
+			setupAudioDCN();
+	}
+	return r;
 }
 
 /* The display's power, as the display wrangler sets it (0: asleep). */

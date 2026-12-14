@@ -93,6 +93,8 @@ public:
 	virtual bool isConsoleDevice(void) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn setAttribute(IOSelect attribute, uintptr_t value) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn setProperties(OSObject *properties) APPLE_KEXT_OVERRIDE;
+	virtual IOReturn newUserClient(task_t owningTask, void *securityID, UInt32 type,
+	    IOUserClient **handler) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn powerStateDidChangeTo(IOPMPowerFlags capabilities, unsigned long state,
 	    IOService *whom) APPLE_KEXT_OVERRIDE;
 	virtual bool hasDDCConnect(IOIndex connectIndex) APPLE_KEXT_OVERRIDE;
@@ -191,6 +193,8 @@ private:
 	bool configureAudioEndpointDCN(unsigned endpoint, unsigned *channels);
 	bool setupAudioDCN();
 	IOReturn switchToHDMIDCN();
+	bool canSwitchToHDMIDCN();
+	void setupHDMIDCN();
 	bool displayClocksCarryDCN(uint32_t pixelKHz);
 	uint32_t		fSMUDALBase;	/* the DAL mailbox that answers; 0 none */
 	bool raiseDisplayClocksDCN(uint32_t pixelKHz);
@@ -236,6 +240,7 @@ private:
 	uint32_t		fPixelKHz;	/* the mode's pixel clock */
 	bool			fDisplayOn;
 	bool			fDPMS;		/* follow the wrangler (minkaramd_dpms) */
+	bool			fHDMIPending;	/* to HDMI when the window server takes the display */
 	uint64_t		fDMCUBMail;	/* its mailbox in VRAM; ~0: none */
 	/* DCN: the display wrangler, whose power the display follows. */
 	IOService *		fWrangler;

@@ -588,8 +588,9 @@ retires each:
   answered inside dyld, an empty process snapshot.
 - Deferred by decision: `xpc_event_publisher_*` until after KX3 unless an app or a service
   asks; the stubs of Libsystem's `stubs.c` (`_libtrace_init`, `_libSC_info_fork_*`).
-- PC 2 for gate M4 and the rest of KX2; the boot progress bar's race with MinkarAMDGPU's mode
-  change, seen in QEMU in 9e and 9f, not yet fixed.
+- PC 2 for gate M4 and the rest of KX2, with `MinkarBGE` (the BCM57762), which QEMU cannot test: stage 3's block 6 (decided on 13 Dec 2026); the boot progress bar's race with MinkarAMDGPU's mode
+  change, seen in QEMU in 9e and 9f: fixed in `356844b1b0` (the bar is not drawn while the
+  console's framebuffer is mapped again; section 14).
 
 ### Shortcuts and relaxations still in the tree
 
@@ -601,25 +602,67 @@ in this ADR and in the ROADMAP.
 
 | What | Where | Why | Retired by |
 | --- | --- | --- | --- |
-| Typed allocation without isolation | `libkern/os/alloc_util.h`, stand-ins for `__builtin_xnu_type_*` (`0f23994826`) | The tree's clang lacks the vendor compiler's builtins: `kalloc_type` only tells data from pointers | Block 4: the builtins in the tree's clang (clean room), or a written record of what prevents it and what is lost |
-| root acts as the kext catalogue's manager | `iokit/Kernel/IOUserClient.cpp`, `IOCatalogueSendData` (`67801fd44a`) | Minkar has no entitlement in kextstart's signature for it | Block 4: kextstart signed with the catalogue-management entitlement in the trust cache; root without it gets `kIOReturnNotPrivileged` |
+| Typed allocation without isolation | `libkern/os/alloc_util.h`, stand-ins for `__builtin_xnu_type_*` (`0f23994826`) | The tree's clang lacks the vendor compiler's builtins: `kalloc_type` only tells data from pointers | **Recorded in block 4** (stays; confirmed by the maintainer on 13 Dec 2026). What prevents the builtins: they are not in the published llvm-project (swift-6.4.2-RELEASE has none of `__builtin_xnu_type_*`), so they would be a patch of Minkar's own to the toolchain, built in its own repository (R1) and written clean room from their consumers in this tree (`kalloc.h`, `IOLib.h`, `osfmk/kern/kalloc.c`, which parse the signature and the summary). What is lost meanwhile: kalloc_type puts types of one size in the same buckets whatever their layout, so a freed object can be reused as another type; and in C++ a plain struct (trivially copyable, standard layout) counts as data only even when it holds pointers, so it is allocated in the data heap. Not done in block 4: the toolchain step is the maintainer's (R1 releases) |
+| ~~root acts as the kext catalogue's manager~~ | `iokit/Kernel/IOUserClient.cpp`, `IOCatalogueSendData` (`67801fd44a`) | Minkar had no entitlement in kextstart's signature for it | **Retired in block 4** (`1732772385`): kextstart is signed with `com.apple.private.security.iocatalog-management` and is in the trust cache; root without it gets the kernel's faked success, as published (test `kext-catalogue`) |
 | kextstart sends `kIOCatalogKextdFinishedLaunching` | `IOUserClient.cpp`, same function (`8dce76435d`) | Minkar has no kernelmanagerd; a design choice, not a Darwin 19 leftover | Stays, guarded by the entitlement above |
 | Kexts need not carry the vendor's copyright string | `libkern/c++/OSKext.cpp`, the copyright check (`9820909db1`) | The tree's kexts are Minkar's | Stays (decision of `devel`) |
-| Kernel external components are not filtered by bundle ID | `libsa/bootstrap.cpp`, `loadKernelExternalComponents` (`9820909db1`) | The filter only knows the vendor's prefix; the security extensions' filter is on | Block 4: a filter for `org.minkar.` |
-| AMFI noisy stubs: XML to DER, DER-only entitlements, the monitor paths, legacy profile exemptions, UDID, `query_context_to_object`, image4 trust caches | `Kernel/Extensions/MinkarCodeIntegrity/AMFIInterface.cpp` (`8a200a1fc4`) | No published implementation; written from the callers | Block 4: each one implemented or justified |
-| corecrypto's HMAC entries log and fail | `Kernel/Extensions/corecrypto/kext/cc_kernel_api.c` (`b9be7d0fb9`) | The kext has no HMAC yet; nothing in the kernel calls it | Block 4 |
+| ~~Kernel external components are not filtered by bundle ID~~ | `libsa/bootstrap.cpp`, `loadKernelExternalComponents` (`9820909db1`) | The filter only knows the published prefix | **Retired in block 4** (`1732772385`): the published filter, `com.apple.kec.`; the tree's two external components (pthread, corecrypto) already use it and no other kext claims the key |
+| ~~AMFI noisy stubs: XML to DER, DER-only entitlements, the monitor paths, legacy profile exemptions, UDID, `query_context_to_object`, image4 trust caches~~ | `Kernel/Extensions/MinkarCodeIntegrity/AMFIInterface.cpp` (`8a200a1fc4`) | No published implementation; written from the callers | **Retired in block 4**, each one implemented or justified: XML to DER implemented (`csops` `CS_OPS_DER_ENTITLEMENTS_BLOB`; VSCodium's Electron framework imports `csops`), the encoding worked out from the 33 distinct XML and DER pairs in the designated apps' signatures; in the image the kernel gives the apps' own DER byte for byte for the 28 an ad hoc probe may claim (the policy refuses the other 5 at exec: they hold entitlements restricted outside the trust cache, `com.apple.vm.*` and `keychain-access-groups`) (test `image/der-entitlements`). Justified and kept as noisy stubs: the two monitor paths (`CODE_SIGNING_MONITOR` is 0, so they are not compiled in), image4 trust caches (only the arm pmap calls `TrustCache.load`), legacy profile exemptions, UDID and `query_context_to_object` (no caller in xnu), DER-only entitlements (none of the designated apps' 966 Mach-O files has them). None of them logged in gates M2, M3, M4, W0 and BC |
+| ~~A platform binary with a page changed after signing runs on: the trust cache knows the CodeDirectory's hash, not the pages, and platform binaries carry no `CS_KILL` or `CS_HARD`~~ | `Kernel/Extensions/MinkarCodeIntegrity/MinkarCodeIntegrity.cpp`, `check_signature`; not listed before 12 Dec 2026 (found by the code-signing battery of 3.1) | Neither the reference image nor the rewrite set them | **Retired in block 4**: the policy sets both with `CS_PLATFORM_BINARY`; such a binary is killed when the page is touched (test `image/codesign-rejection`); a debugger that attaches clears them (`cs_allow_invalid`) ([Decisions](../Decisions.md)) |
+| ~~System Integrity Protection is off: the loader passes `kBootArgsFlagCSRBoot` on every boot, so `csr_check` allows everything but device configuration and recovery systems~~ | efiloader `loader.c` (`efiloader-0002`); not listed before 12 Dec 2026 | Darwin 19's bring-up; Minkar 19.6.0 shipped with it | **Retired in block 4**: only the loader key `csr-boot` passes the flag; `csr-active-config` decides, by default `0x3FB`, an intermediate step towards `0x3F1` and then `0` ([BootArgs.md](../BootArgs.md#system-integrity-protection)) |
+| ~~corecrypto's HMAC entries log and fail~~ | `Kernel/Extensions/corecrypto/kext/cc_kernel_api.c` (`b9be7d0fb9`) | The kext had no HMAC; the by-algorithm entries have no caller, but IPsec AH and flow divert call the table's `cchmac` entries (not listed before 12 Dec 2026: they were stubs too, and gave a zeroed MAC) | **Retired in block 4**: the kext's own HMAC (`algorithms/hmac.c`, RFC 2104) behind both, checked at start with RFC 4231's test case 2; the host test compares 630 cases with Python's `hmac` (tests `unit/corecrypto-hmac`, `image/corecrypto-hmac`) |
 
 **dyld and libdyld.**
 
 | What | Where | Why | Retired by |
 | --- | --- | --- | --- |
 | No shared cache: every dylib is loaded from disk, page-in linking is off, prebuilt loaders are never used, and their layout version is a constant | `Libraries/dyld/Makefile`; `minkar/include/PrebuiltLoader_version.h` | Option (c) of block 1: the published cache builder is empty and needs unpublished parts; dyld-1378 runs without a cache by design | A cache builder of Minkar's own, with the performance work after 25.x |
-| The code-signing policy allows every process `@`-paths, `DYLD_*` path and print variables, a custom shared cache, fallback paths, failed insertions and interposing | `minkar/dyld_stubs.c`, `amfi_check_dyld_policy_self` | Minkar's kernel has no such policy; the answer is what dyld-750 allowed every process. The embedded, development and libSystem-override variables stay refused | Block 4: MinkarCodeIntegrity answers per process (restricted, hardened runtime, entitlements) and dyld asks it |
-| The sandbox never denies a path or a system call to dyld | `minkar/dyld_stubs.c`, `sandbox_check` | dyld is static and cannot call libsystem_sandbox; dyld only asks to word its errors | When the sandbox ([ADR 0004](0004-App-Sandbox.md)) can answer dyld from the kernel |
+| ~~The code-signing policy allows every process `@`-paths, `DYLD_*` path and print variables, a custom shared cache, fallback paths, failed insertions and interposing~~ | `minkar/dyld_stubs.c`, `amfi_check_dyld_policy_self` | Minkar's kernel had no such policy | **Retired in block 4** (`51f36122a0`): dyld asks MinkarCodeIntegrity (`__mac_syscall`), which answers per process: a restricted process (setuid or setgid, a `__RESTRICT` segment, `CS_RESTRICT`, or a platform binary while System Integrity Protection is on) gets only interposing; a hardened one without `com.apple.security.cs.allow-dyld-environment-variables` no `DYLD_*` variables; the rest what dyld-750 allowed (test `codesign-rejection`) |
+| ~~The sandbox never denies a path or a system call to dyld~~ | `minkar/dyld_stubs.c`, `sandbox_check` | dyld is static and cannot call libsystem_sandbox; dyld only asks to word its errors | **Retired in block 4**: dyld's `sandbox_check` asks MinkarSandbox through `__mac_syscall` (`SB_CALL_CHECK`, the call libsystem_sandbox's uses), so a load the process's profile denies is reported as "file system sandbox blocked open(...)" (test `image/dyld-sandbox`) |
 | Remote introspection falls back to libdyld's own code without `Dyld.framework` | `libdyld_introspection/dyld_introspection.cpp`, `dyldFrameworkIntrospectionVtable` (`57e610a373`) | Minkar has no `Dyld.framework`; without the check every `_dyld_process_info_*` call crashed | Stays, unless Minkar ships that framework |
-| Process snapshots are empty | `common/AAREncoder.cpp`, `encodeFile`, `encodeLink` (as published) | dyld-1378's published encoder has empty bodies, so the compact information `dyld_process_snapshot_*` reads is empty | An encoder of Minkar's own, when a tool of the tree or a designated app needs snapshots |
+| Process snapshots are empty | `common/AAREncoder.cpp`, `encodeFile`, `encodeLink` (as published) | dyld-1378's published encoder has empty bodies, so the compact information `dyld_process_snapshot_*` reads is empty | An encoder of Minkar's own, when a tool of the tree or a designated app needs snapshots. Checked in block 4 (12 Dec 2026): no designated app imports `dyld_process_snapshot_*` and nothing in the tree but libdyld's own introspection calls them, so it stays (confirmed by the maintainer on 13 Dec 2026) |
 | Symbols the reference platform's CoreFoundation exports are found in Foundation, and some of Foundation's in AppKit | `dyld/Loader.cpp`, `Loader::resolveSymbol` (`f289ff51eb`) | Minkar's frameworks are split differently ([ADR 0008](0008-CF-Bridge-Symbols.md), option A) | Stays while the symbols live where they do |
 | `_dyld_is_objc_constant` answers from the images' `__cfstring` sections | `libdyld/libdyldGlue.cpp`, `minkar/objc_constants.c` (`c1e90cbb03`) | Without a cache dyld's own answer is always no | With a shared cache |
+
+## 14. Stage 3, blocks 5 and 6: gate BC and the physical machines (13–14 Dec 2026)
+
+**Block 5, gate BC.** The baseline is `Docs/progress/compatibility.tsv` at `v19.6.0`. On
+`a49867a365` (gate log and matrix in the evidence of that commit), with SIP at `0x3FB` and
+the published binaries unmodified, every app reaches at least the stage it reached then:
+TextMate, Platypus, Sloth, Firefox, Hex Fiend and Skim work; KeepingYouAwake and VLC start
+without a window; iTerm2, KeePassXC and UTM stop at the signature (restricted entitlements
+their embedded profiles grant, which Minkar does not verify yet: they stay blocked, by
+decision); Transmission, IINA and LibreOffice do not load (QuickLookUI, PIP and Kerberos
+are missing); VSCodium's DMG does not mount. Two apps went further: Cyberduck from
+at-start to window (`2279705922`, `54bc9ea510`, `acff948327`, `759b15e930`), UTM from
+install to signature.
+
+**Block 6, the machines.** On `a49867a365` gates M2, M3, M4, BC, M5, M6 and the
+installation pass in QEMU. PC 1 was installed from the medium of `8562e34206` and updated
+to `a49867a365` keeping its accounts; there M2, M3 and M4 pass (35 checks, M4's session
+part once the maintainer logged in at the machine), and so do M5 (`tools/m5-gate.sh`: the
+session, the Dock, Files, a display mode change and back) and M6's DMG (`tools/m6-dmg.sh`:
+Hex Fiend downloaded, mounted, copied and opened), on 14 Dec 2026. PC 2 is the
+build host: the tests meant for it ran on PC 1 (decided 13 Dec 2026), so its GCN 1.0
+display and its BCM57762 (`MinkarBGE`) are untested on hardware and not taken as working.
+KX2 was closed on 14 Dec 2026 by the maintainer's decision with that hardware untested; it
+goes with the tests on PC 2 in 25.x.
+
+**The boot screen on PC 1.** A graphical boot showed black for about seven seconds
+between the picker and the login. Four causes, each fixed:
+
+- The tick of the boot progress bar drew into a mapping the console was freeing when a
+  display driver took it (a page fault in QEMU): `356844b1b0`.
+- The picker cleared the screen through the firmware's text console, which put its own
+  mode back; the loader then set the boot's mode again: `b4c3c7c889`.
+- The console was given the driver's framebuffer three times, each redrawing the screen:
+  `cd4da26b0c`.
+- The RX 6600's driver turned the transmitter off and on twice, for the 60 Hz mode and for
+  the HDMI link; both now go in one change, and the console has drawn the boot screen
+  before the display engine shows the new framebuffer: `a49867a365`.
+
+The faster native mode makes the display resynchronise once, a change of refresh rate no
+driver can avoid.
 
 ## Consequences
 

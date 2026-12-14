@@ -19,6 +19,7 @@ SRCS = \
     kext/cc_kernel_api.c \
     algorithms/cckprng.c \
     algorithms/digest.c \
+    algorithms/hmac.c \
     algorithms/md5.c \
     algorithms/sha1.c \
     algorithms/sha2.c \

@@ -369,7 +369,7 @@ m3-tools: .PHONY
 
 # Gate BC (Docs/ROADMAP.md, lane BC): the designated apps' published
 # binaries (tools/symbols/reference-apps.tsv) run in the image. 'bc-tools'
-# puts Tests/BC's probe and runner in the sysroot, before 'bmake image';
+# puts Tests/BC's watcher and runner in the sysroot, before 'bmake image';
 # 'bc-check' downloads the apps to BC_APPS (kept between runs, never put
 # in the image), boots the image and runs each one, and fails on a
 # regression against Docs/progress/compatibility.tsv. BC_UPDATE=yes writes

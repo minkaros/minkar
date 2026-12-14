@@ -2702,6 +2702,36 @@ void CLASS::iterate(const char * what, IterateProc topProc, IterateProc bottomPr
     DLOG("iterate %s: end(%d)\n", what, revisits);
 }
 
+/*
+ * Minkar: whether the device the console is in still decodes the console's
+ * BAR at the address the firmware gave it: memory decoding on and the BAR
+ * (both halves of a 64-bit one) unchanged.
+ */
+bool CLASS::consoleBarKept(void)
+{
+    IOPCIConfigEntry * device = fConsoleDevice;
+    int                bar = fConsoleBar;
+    uint32_t           offset, low;
+    IOPCIScalar        address;
+
+    if (!device || (bar < kIOPCIRangeBAR0) || (bar > kIOPCIRangeBAR5))
+        return (false);
+    if (!(kIOPCICommandMemorySpace & configRead16(device, kIOPCIConfigCommand)))
+        return (false);
+    offset  = kIOPCIConfigBaseAddress0 + bar * 4;
+    low     = configRead32(device, offset);
+    if (low & 1)
+        return (false);                         /* an I/O BAR */
+    address = low & ~0xfULL;
+    if (((low >> 1) & 3) == 2)                  /* 64 bits */
+    {
+        if (bar == kIOPCIRangeBAR5)
+            return (false);
+        address |= ((IOPCIScalar) configRead32(device, offset + 4)) << 32;
+    }
+    return ((address != 0) && (address == fConsoleBarStart));
+}
+
 //---------------------------------------------------------------------------
 
 void CLASS::configure(uint32_t options)
@@ -2729,6 +2759,7 @@ void CLASS::configure(uint32_t options)
                 consoleInfo.v_width, consoleInfo.v_height, fPFMConsole);
         }
         fConsoleRange = NULL;
+        fConsoleDevice = NULL;
         /*
          * Minkar: pci_keep_console=1 leaves the console on while PCI is
          * configured, to see on a PC's screen where configuration stops.
@@ -2750,6 +2781,19 @@ void CLASS::configure(uint32_t options)
         {
             if (fConsoleRange->start)
                 fPFMConsole += fConsoleRange->start;
+            else if (consoleBarKept())
+            {
+                /*
+                 * Minkar: the console's BAR was not given a range, but the
+                 * device still decodes it where the firmware put it (PC 1's
+                 * GPU, behind its bridges): the console stays there. It
+                 * was lost, and the kernel's console (the boot screen's
+                 * bar) stayed off until the display driver started.
+                 */
+                fPFMConsole = fConsoleFirmware;
+                fConsoleRange = NULL;
+                IOLog("console kept at 0x%llx, where the firmware put it\n", fPFMConsole);
+            }
             else
                 fPFMConsole = 0;
         }
@@ -3202,6 +3246,10 @@ int32_t CLASS::bridgeAllocateResources(IOPCIConfigEntry * bridge, uint32_t typeM
 				&& (fPFMConsole < (childRange->start + childRange->proposedSize)))
 			{
 				DLOG("  hit console\n");
+				fConsoleDevice = child;
+				fConsoleBar = rangeIndex;
+				fConsoleBarStart = childRange->start;
+				fConsoleFirmware = fPFMConsole;
 				fPFMConsole -= childRange->start;
 				fConsoleRange = childRange;
 			}
