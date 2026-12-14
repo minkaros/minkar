@@ -21,7 +21,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 +allocWithZone:(NSZone *)zone {
    if(self==[NSAttributedString class])
-    return NSAllocateObject([NSAttributedString_placeholder class],0,NULL);
+    return [NSAttributedString_placeholder sharedPlaceholder];
 
    return NSAllocateObject(self,0,zone);
 }
