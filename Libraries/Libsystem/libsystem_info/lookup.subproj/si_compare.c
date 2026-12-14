@@ -1204,11 +1204,15 @@ si_destination_snapshot_create(const struct sockaddr * const *dst, size_t count,
  * (registro-si-compare-8.md, point 2); the same on both builds. Which
  * rule of either build makes each tie is not said here.
  *
- * The image test si-compare checks the three strict cycles, the ten
- * pairs among these five destinations (so the third cycle with ties too,
- * though not as a cycle; the first two take 10.0.2.2 and are not checked)
- * and the six sorts, with 127.0.0.19 for DL, and passes on both builds
- * (registro-si-compare-7.md, point 3).
+ * The image test si-compare measures every pair of the six, with
+ * 127.0.0.19 for DL, within one network state, and checks their results,
+ * the three strict cycles and the three cycles with ties, as cycles,
+ * none with statistics false nor without dependencies, and the six
+ * sorts; it passes on both builds (registro-si-compare-7.md, point 3;
+ * registro-si-compare-9.md, point 2). There 10.0.2.2 has failed
+ * attempts as well as successes (1200 and 802 on the reference build,
+ * from the test's earlier classes), and its five pairs give, on both,
+ * the results they give in scenario B.
  *
  * The measurement shows these results, not which rule of the reference
  * build decides each pair. In this code, whose rules come in the order
