@@ -5943,7 +5943,7 @@ set_dns(CFArrayRef val_search_domains,
 	CFIndex	n;
 
 	SCPrint(TRUE, f, CFSTR("#\n"));
-	SCPrint(TRUE, f, CFSTR("# macOS Notice\n"));
+	SCPrint(TRUE, f, CFSTR("# Notice\n"));
 	SCPrint(TRUE, f, CFSTR("#\n"));
 	SCPrint(TRUE, f, CFSTR("# This file is not consulted for DNS hostname resolution, address\n"));
 	SCPrint(TRUE, f, CFSTR("# resolution, or the DNS query routing mechanism used by most\n"));
