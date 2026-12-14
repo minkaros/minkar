@@ -16,7 +16,7 @@ the designated apps use, at any API level.
 - **The release follows the kernel:** Minkar 19.6.0 on Darwin 19.6.0, 25.x on Darwin 25.
   `ProductUserVisibleVersion` and `sw_vers` show it; `uname -r` and `kern.osrelease` say the
   kernel's version.
-- **`ProductVersion` is the compatibility value** (10.15 today), never the release.
+- **`ProductVersion` is the compatibility value** (11.0 since 14 Dec 2026, 10.15 before), never the release.
   `@available`, `NSProcessInfo`, LaunchServices and libSystem's
   `_availability_version_check` read it.
 - **It rises by app sets (D2):** to the minimum version a group of designated apps requires
