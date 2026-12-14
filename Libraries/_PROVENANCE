@@ -116,7 +116,12 @@ from them.
   rule of the reference build decides them not being measured, and the
   comment on the strict cycles separates what was measured from this
   code's rules; the image test si-compare checks the cycles on both
-  builds. The bootstrap stub
+  builds. Later still on 13 Dec 2026 (group si-compare-8,
+  registro-si-compare-8.md) only comments and Docs/Licensing.md changed
+  again: Minkar gives the malformed call's pairs the reference build's
+  results before any malformed call, not after one that changes them,
+  and the comparison's cycles with ties are told from its strict ones.
+  The bootstrap stub
   Libraries/bootstrap/stubs/usr/lib/system/libsystem_info.tbd lost
   _si_destination_create_control_socket and _set_loopback_ifindex,
   which the library no longer has and nothing in the tree uses.
