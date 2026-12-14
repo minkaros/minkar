@@ -158,7 +158,11 @@ def describe(apps_dir, app):
 
 
 def version_key(v):
-    return [int(x) if x.isdigit() else 0 for x in v.split('.')] + [0, 0, 0]
+    # Trailing zeros dropped, so that 11.0.0 and 11.0 compare equal.
+    key = [int(x) if x.isdigit() else 0 for x in v.split('.')]
+    while key and key[-1] == 0:
+        key.pop()
+    return key
 
 
 # The apps disk: a FAT32 disk image holding every app's archive, attached
