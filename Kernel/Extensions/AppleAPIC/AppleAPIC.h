@@ -30,10 +30,11 @@
  * arch/x86/include/asm/io_apic.h (GPL-2.0, the numbers only: union
  * IO_APIC_reg_00 and IO_APIC_reg_01, whose "entries" field is 8 bits from
  * bit 16).
- * MINKAR-INTERFACE-UNSOURCED: that the field holds the last entry's
- * number, so the pins are one more (AppleAPIC.cpp's _pinCount), has no
- * allowed input on disk. Kept because the controller uses it; the
- * maintainer decides.
+ * That the field holds the last entry's number, so the pins are one more
+ * (AppleAPIC.cpp's _pinCount): FreeBSD release/14.2.0,
+ * sys/x86/x86/io_apic.c (BSD-2-Clause), which reads IOAPIC_VER and adds 1
+ * to its IOART_VER_MAXREDIR field (sys/x86/include/apicreg.h,
+ * BSD-2-Clause: 0x00ff0000, MAXREDIRSHIFT 16) to count the pins.
  */
 #define kIOAPICRegisterSelect   0x00
 #define kIOAPICRegisterWindow   0x10

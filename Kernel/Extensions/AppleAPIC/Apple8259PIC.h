@@ -42,9 +42,9 @@
 #define kPIC_OCW3(p)            (p)
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: no allowed input on disk gives kPIC_ICW1_SNGL,
- * kPIC_ICW1_LTIM or kPIC_OCW3_RIS, which nothing in the tree uses, so they
- * are not defined (a provisional value is never written).
+ * kPIC_ICW1_SNGL, kPIC_ICW1_LTIM and kPIC_OCW3_RIS have a source (FreeBSD
+ * release/14.2.0, sys/dev/ic/i8259.h, BSD-2-Clause: ICW1_SNGL, ICW1_LTIM,
+ * OCW3_RIS), but nothing in the tree uses them, so they are not defined.
  */
 
 /* ICW1 */
@@ -58,8 +58,8 @@
 
 /* OCW2 */
 #define kPIC_OCW2_LEVEL(n)      ((n) & 0x07)
-/* MINKAR-INTERFACE-UNSOURCED: no allowed input on disk gives it. Kept because ackInterrupt uses it; the maintainer
- * decides. */
+/* kPIC_OCW2_EOI: FreeBSD release/14.2.0, sys/dev/ic/i8259.h (BSD-2-Clause),
+ * OCW2_EOI. */
 #define kPIC_OCW2_EOI           0x20
 #define kPIC_OCW2_SL            0x40    /* the level is given */
 #define kPIC_OCW2_R             0x80    /* rotate */
