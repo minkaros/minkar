@@ -317,16 +317,34 @@ edidHDMI(const uint8_t *e, unsigned bytes)
 IOReturn
 MinkarAMDFramebuffer::switchToHDMIDCN()
 {
-	unsigned d = (unsigned)fDIGFE, be = (unsigned)fDIGBE;
-
 	if (fDIGFE < 0 || fDIGBE < 0 || fPixelKHz == 0)
 		return kIOReturnNotReady;
 	if (fDIGMode == 3)
 		return kIOReturnSuccess;
-	if (fDIGMode != 2 || !edidHDMI(fEDID, fEDIDBytes))
+	if (!canSwitchToHDMIDCN())
 		return kIOReturnUnsupported;
 	if (fDisplayOn && transmitterDCN(false, fPixelKHz) != kIOReturnSuccess)
 		return kIOReturnIOError;
+	setupHDMIDCN();
+	if (fDisplayOn && transmitterDCN(true, fPixelKHz) != kIOReturnSuccess)
+		return kIOReturnIOError;
+	LOG("the link is HDMI now");
+	return kIOReturnSuccess;
+}
+
+/* A DVI link the firmware lit for an HDMI sink. */
+bool
+MinkarAMDFramebuffer::canSwitchToHDMIDCN()
+{
+	return fDIGFE >= 0 && fDIGBE >= 0 && fDIGMode == 2 && edidHDMI(fEDID, fEDIDBytes);
+}
+
+/* The HDMI stream and its audio, with the transmitter off (it goes on
+ * again in HDMI mode, fDIGMode 3), at the pixel clock fPixelKHz. */
+void
+MinkarAMDFramebuffer::setupHDMIDCN()
+{
+	unsigned d = (unsigned)fDIGFE, be = (unsigned)fDIGBE;
 
 	update(this, dcn302_DIG_DIG_BE_CNTL[be], M(DIG_DIG_BE_CNTL, DIG_MODE), PUT(DIG_DIG_BE_CNTL, DIG_MODE, 3));
 	update(this, dcn302_DIG_DIG_CLOCK_PATTERN[be], M(DIG_DIG_CLOCK_PATTERN, DIG_CLOCK_PATTERN),
@@ -377,8 +395,4 @@ MinkarAMDFramebuffer::switchToHDMIDCN()
 
 	fDIGMode = 3;
 	setupAudioDCN();
-	if (fDisplayOn && transmitterDCN(true, fPixelKHz) != kIOReturnSuccess)
-		return kIOReturnIOError;
-	LOG("the link is HDMI now");
-	return kIOReturnSuccess;
 }
