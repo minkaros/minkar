@@ -1960,6 +1960,8 @@ static char standardButtonsKey;
 }
 
 static char titlebarSeparatorKey;
+static char toolbarStyleKey;
+static char subtitleKey;
 
 /* Atlas draws the title bar without a separator line of its own: the
    style is kept for the app (automatic until set). */
@@ -1969,6 +1971,24 @@ static char titlebarSeparatorKey;
 
 -(void)setTitlebarSeparatorStyle:(NSTitlebarSeparatorStyle)style {
    objc_setAssociatedObject(self,&titlebarSeparatorKey,[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
+}
+
+-(NSWindowToolbarStyle)toolbarStyle {
+   return [objc_getAssociatedObject(self,&toolbarStyleKey) integerValue];
+}
+
+-(void)setToolbarStyle:(NSWindowToolbarStyle)style {
+   objc_setAssociatedObject(self,&toolbarStyleKey,[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
+}
+
+-(NSString *)subtitle {
+   NSString *subtitle=objc_getAssociatedObject(self,&subtitleKey);
+
+   return (subtitle!=nil)?subtitle:@"";
+}
+
+-(void)setSubtitle:(NSString *)subtitle {
+   objc_setAssociatedObject(self,&subtitleKey,subtitle,OBJC_ASSOCIATION_COPY);
 }
 
 /* The title bar's buttons sit by the application's reading direction. */

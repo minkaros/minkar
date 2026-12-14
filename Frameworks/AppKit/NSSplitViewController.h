@@ -42,6 +42,7 @@ typedef NS_ENUM(NSInteger, NSSplitViewItemCollapseBehavior) {
     CGFloat _preferredThicknessFraction;
     CGFloat _automaticMaximumThickness;
     CGFloat _expandedThickness;
+    BOOL _allowsFullHeightLayout;
 }
 
 + (instancetype)splitViewItemWithViewController:(NSViewController *)viewController;
@@ -60,6 +61,9 @@ typedef NS_ENUM(NSInteger, NSSplitViewItemCollapseBehavior) {
 @property CGFloat preferredThicknessFraction;
 @property CGFloat automaticMaximumThickness;
 @property (getter=isSpringLoaded) BOOL springLoaded;
+/* Whether the item's view may extend under a full-size content view's
+   title bar. Kept; the split view lays its items out the same either way. */
+@property BOOL allowsFullHeightLayout API_AVAILABLE(macos(11.0));
 
 @end
 

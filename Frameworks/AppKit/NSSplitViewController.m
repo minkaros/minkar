@@ -29,6 +29,7 @@ const CGFloat NSSplitViewControllerAutomaticDimension=-1;
    _maximumThickness=NSSplitViewItemUnspecifiedDimension;
    _preferredThicknessFraction=NSSplitViewItemUnspecifiedDimension;
    _automaticMaximumThickness=NSSplitViewItemUnspecifiedDimension;
+   _allowsFullHeightLayout=YES;
    return self;
 }
 
@@ -108,6 +109,8 @@ const CGFloat NSSplitViewControllerAutomaticDimension=-1;
 -(void)setAutomaticMaximumThickness:(CGFloat)value { _automaticMaximumThickness=value; }
 -(BOOL)isSpringLoaded { return _springLoaded; }
 -(void)setSpringLoaded:(BOOL)flag { _springLoaded=flag; }
+-(BOOL)allowsFullHeightLayout { return _allowsFullHeightLayout; }
+-(void)setAllowsFullHeightLayout:(BOOL)flag { _allowsFullHeightLayout=flag; }
 
 -(void)_setCollapsedState:(BOOL)flag { _collapsed=flag; }
 -(CGFloat)_expandedThickness { return _expandedThickness; }

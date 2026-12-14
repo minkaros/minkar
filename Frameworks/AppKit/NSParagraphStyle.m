@@ -108,6 +108,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    _tailIndent=other->_tailIndent;
    _alignment=other->_alignment;
    _lineBreakMode=other->_lineBreakMode;
+   _lineBreakStrategy=other->_lineBreakStrategy;
    _minimumLineHeight=other->_minimumLineHeight;
    _maximumLineHeight=other->_maximumLineHeight;
    _lineHeightMultiple=other->_lineHeightMultiple;
@@ -215,6 +216,10 @@ static inline id mutableCopyWithZone(NSParagraphStyle *self,NSZone *zone){
 
 -(NSLineBreakMode)lineBreakMode {
    return _lineBreakMode;
+}
+
+-(NSLineBreakStrategy)lineBreakStrategy {
+   return _lineBreakStrategy;
 }
 
 -(CGFloat)minimumLineHeight {

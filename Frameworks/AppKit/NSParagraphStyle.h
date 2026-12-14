@@ -18,6 +18,13 @@ typedef enum {
     NSLineBreakByTruncatingMiddle
 } NSLineBreakMode;
 
+typedef NS_OPTIONS(NSUInteger, NSLineBreakStrategy) {
+    NSLineBreakStrategyNone = 0,
+    NSLineBreakStrategyPushOut = 1 << 0,
+    NSLineBreakStrategyHangulWordPriority = 1 << 1,
+    NSLineBreakStrategyStandard = 0xFFFF
+} API_AVAILABLE(macos(11.0));
+
 @interface NSParagraphStyle : NSObject <NSCopying, NSMutableCopying> {
     NSWritingDirection _writingDirection;
     CGFloat _paragraphSpacing;
@@ -38,6 +45,7 @@ typedef enum {
     NSArray *_tabStops;
     float _hyphenationFactor;
     float _tighteningFactorForTruncation;
+    NSLineBreakStrategy _lineBreakStrategy;
 }
 
 + (NSParagraphStyle *)defaultParagraphStyle;
@@ -58,6 +66,8 @@ typedef enum {
 
 - (NSTextAlignment)alignment;
 - (NSLineBreakMode)lineBreakMode;
+/* Kept and copied; line breaking does not use it yet. */
+- (NSLineBreakStrategy)lineBreakStrategy API_AVAILABLE(macos(11.0));
 
 - (CGFloat)minimumLineHeight;
 - (CGFloat)maximumLineHeight;
