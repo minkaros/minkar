@@ -342,7 +342,9 @@ measured. `si-compare` checks the three cycles, the pairs they are made of and t
 another address on lo0 (127.0.0.19), and passes on both builds. The same pairs also have cycles
 with ties, three destinations whose results no order with ties gives (10.0.2.2 ties with 10.0.2.8
 and 10.0.2.8 with 10.0.2.9, but 10.0.2.2 goes before 10.0.2.9): three with statistics true, the
-same on both, none with statistics false; `si_compare.c` lists them.
+same on both, none with statistics false; `si_compare.c` lists them. Since 14 Dec 2026 `si-compare`
+measures every pair of the six destinations within one network state and checks these cycles too, as
+cycles, and passes on both builds.
 
 **The code-signing configuration (decided 10 Dec 2026).** On a RELEASE x86-64 kernel without
 a code signing monitor none of the three flags is ever set, so 0 behaves as the reference
