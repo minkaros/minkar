@@ -262,6 +262,12 @@ nothing that is not listed here.
 | `Apple8259PIC.h`, `AppleAPIC.h` | The order of the virtual methods and the members of the 8259 and I/O APIC controller classes | As written |
 | `PICShared.h`, `AppleAPIC.cpp` | Whether the first word of an interrupt specifier on the I/O APIC is the GSI or the controller's pin | Read as the GSI (the same on an I/O APIC whose first GSI is 0) |
 | `PICShared.h`, `AppleAPIC.cpp` | The name of the platform function called on the interrupt controllers around system sleep | Not defined; the controllers answer no such function |
+| `Apple8259PIC.h` | The 8259 values that cite no source: `kNumVectors`, `kPICSlaveID`, `kClockIRQ`; the base ports 0x20 and 0xA0; which port (the base or the next) each command word goes to; `kPIC_ICW1_IC4`, `kPIC_ICW1_MBO`, `kPIC_ICW4_uPM`; OCW2's level mask, `kPIC_OCW2_SL` and `kPIC_OCW2_R`; `kPIC_OCW3_RR` and `kPIC_OCW3_MBO` (marked 14 Dec 2026; a later group cites them) | As written |
+| `Apple8259PIC.h` | The ELCR ports 0x4D0 and 0x4D1, the chipset's rather than the 8259A's (marked 14 Dec 2026) | As written |
+| `PICShared.h` | The values of `kInterruptTriggerLevel` and `kInterruptPolarityLow` (marked 14 Dec 2026) | As written |
+| `IOACPITypes.h` | The layout of `IOACPIAddress` | As written; `IOACPIAddressSpaceDescriptor` is left out, nothing in the tree asks for it |
+| `IOACPITypes.h` | The values of the ACPI device types | `kIOACPIDeviceTypeDevice` is 0, which a new device takes; the others are not defined |
+| `IOACPIPlatformDevice.h` | The order of the virtual methods, the instance members, `initACPIPowerManagement`'s return type and access, the type of the I/O methods' map parameter and the methods' default arguments | As written; the tree's only client, IOPCIFamily, uses none of them |
 | `kdebug.c` | The boot-args for wrapping mode, a type filter at boot and writing the events at panic; the one-letter boot-arg; the console message when boot tracing starts; the kdebug debug sysctl node | Not read; a `trace_` boot-arg kdebug does not read is reported on the console |
 | `kdebug.c` | When and with which arguments `TRACE_TIMESTAMPS`, `TRACE_RETROGRADE_EVENTS` and `TRACE_PAST_EVENTS` are written | Not emitted |
 | `kdebug.c` | The format of the file of events written at panic | No file is written |
