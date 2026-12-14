@@ -23,7 +23,11 @@ static pthread_mutex_t sLock = PTHREAD_MUTEX_INITIALIZER;
 static Value *sValues;
 static int sCount;
 
-/* ProductVersion (10.15): the version programs compare against. */
+/* ProductVersion: the version programs compare against. Without the plist,
+   the compatibility value the system was built with (PROD_COMPAT_VERSION). */
+#ifndef MINKAR_COMPAT_VERSION
+#error MINKAR_COMPAT_VERSION is set by the Makefile from PROD_COMPAT_VERSION
+#endif
 static void systemVersion(int *major, int *minor, int *bugfix) {
     static int parts[3] = { -1, 0, 0 };
     if (parts[0] < 0) {
@@ -31,7 +35,9 @@ static void systemVersion(int *major, int *minor, int *bugfix) {
                                                      kCFURLPOSIXPathStyle, false);
         CFReadStreamRef stream = url != NULL ? CFReadStreamCreateWithFile(NULL, url) : NULL;
         CFPropertyListRef plist = NULL;
-        parts[0] = 10; parts[1] = 15; parts[2] = 0;
+        parts[1] = 0; parts[2] = 0;
+        if (sscanf(MINKAR_COMPAT_VERSION, "%d.%d.%d", &parts[0], &parts[1], &parts[2]) < 1)
+            parts[0] = 0;
         if (stream != NULL && CFReadStreamOpen(stream)) {
             plist = CFPropertyListCreateWithStream(NULL, stream, 0, kCFPropertyListImmutable, NULL, NULL);
             CFReadStreamClose(stream);

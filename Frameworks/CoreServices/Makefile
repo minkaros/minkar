@@ -21,6 +21,8 @@ LDFLAGS += -framework CoreFoundation
 # Unicode collation (UnicodeUtilities.c) on the system's ICU, whose names
 # carry no version suffix.
 CFLAGS.UnicodeUtilities.c = -DU_DISABLE_RENAMING=1
+# Gestalt's version when SystemVersion.plist cannot be read.
+CFLAGS.Gestalt.c = -DMINKAR_COMPAT_VERSION=\"${PROD_COMPAT_VERSION}\"
 LDFLAGS += -licucore
 
 fmwk-install-hook:
