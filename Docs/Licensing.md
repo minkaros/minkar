@@ -293,13 +293,16 @@ malformed call, then seven pairs 1.2 s later. What the measurement shows of each
 before any malformed call, its result with statistics true differs from its result with
 statistics false. Which rule of the reference build decides each pair was not measured, as for
 the cycles below. The pairs were chosen with Minkar's rules that apply only with statistics true
-in mind, and are named here after the rule that decides them in Minkar's code, which gives each
-of them the reference build's results: four rules for seven pairs, the directly-attached rule
-four (10.0.2.2 and 10.0.3.2 against 8.8.8.8, 10.0.2.2 against 9.9.9.9, fec0::2 against
-fec0::99), the loopback rule one (192.0.2.5 through lo0 against 10.0.2.2), the routeable check
+in mind, and are named here after the rule that decides them in Minkar's code: four rules for
+seven pairs, the directly-attached rule four (10.0.2.2 and 10.0.3.2 against 8.8.8.8, 10.0.2.2
+against 9.9.9.9, fec0::2 against fec0::99), the loopback rule one (192.0.2.5 through lo0 against 10.0.2.2), the routeable check
 one (2001:db8::1 against 2001:db8::2 through an interface that does not exist) and the
-connection history one (127.0.0.9 with 15 refused connections against 10.0.2.2). The malformed
-calls that change them: 10.0.2.2 with `sa_len` 0,
+connection history one (127.0.0.9 with 15 refused connections against 10.0.2.2). Minkar's code
+gives each pair, with statistics true and false, the results the reference build gives before any
+malformed call (each pair in a new process) and after the malformed calls measured to change
+nothing (below); after a malformed call that changes the reference build's results, as described
+below, Minkar's stay those of before the call (measured with the same calls on Minkar's build).
+The malformed calls that change them: 10.0.2.2 with `sa_len` 0,
 1, 5 to 8, 10, 12, 14 and 15, and fec0::2 with 0, 1, 16, 20, 24, 26 and 27, each as the first
 argument with statistics true; and, with `sa_len` 8 (or 0 for both), the call with statistics
 false, as the second argument, against an IPv6 destination, with both malformed (fe80::1 and
