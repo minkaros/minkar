@@ -121,6 +121,11 @@ from them.
   again: Minkar gives the malformed call's pairs the reference build's
   results before any malformed call, not after one that changes them,
   and the comparison's cycles with ties are told from its strict ones.
+  On 14 Dec 2026 (group si-compare-9, registro-si-compare-9.md) only a
+  comment of si_compare.c and Docs/Licensing.md changed again: the image
+  test si-compare measures every pair of the six destinations of the
+  cycles within one network state and checks the cycles with ties as
+  cycles, on both builds.
   The bootstrap stub
   Libraries/bootstrap/stubs/usr/lib/system/libsystem_info.tbd lost
   _si_destination_create_control_socket and _set_loopback_ifindex,
