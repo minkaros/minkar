@@ -208,9 +208,8 @@ abajo usan los nombres de su día).
   matriz de 19.6.0 en todas las apps, y más lejos en Cyberduck y UTM
   ([ADR 0003, sección 14](ADR/0003-Kernel-Upgrade.md)). Bloque 6: sobre `a49867a365` pasan en
   QEMU los gates M2, M3, M4, BC, M5, M6 y el de instalación; el PC 1, instalado desde el medio
-  de `8562e34206` y actualizado a `a49867a365`, pasa M2, M3 y la parte de pantalla de M4.
-  Queda: en el PC 1, las partes de M4, M5 y M6 que necesitan una sesión abierta en la
-  máquina; el hardware propio del PC 2 (GCN 1.0, la BCM57762), sin probar.
+  de `8562e34206` y actualizado a `a49867a365`, pasa M2, M3, M4, M5 y el DMG de M6
+  (14 dic 2026). Queda: el hardware propio del PC 2 (GCN 1.0, la BCM57762), sin probar.
 - [x] KX3 — `devel` pasa a Darwin 25. Hecho en cuanto a la rama el 12 dic 2026: `darwin25`
   se renombró `devel`, y la `devel` anterior `darwin19`, congelada y sin mantenimiento; la
   etiqueta `v19.6.0` queda como referencia. Lo que deja KX2 (bloques 5 y 6 de la etapa 3,
@@ -250,8 +249,7 @@ Detalle en [GPU.md](GPU.md).
 19.6.0 ya salió, y R1 y KX1 están hechos. Ahora, en `devel`, sobre Darwin 25
 ([CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-línea-de-darwin-19-darwin19)):
 
-1. El resto del bloque 6 de la etapa 3: en el PC 1, las partes de los gates M4, M5 y M6
-   que necesitan una sesión abierta en la máquina; el hardware propio del PC 2.
+1. El resto del bloque 6 de la etapa 3: el hardware propio del PC 2.
 2. KX2: todos los gates en el PC 1 y en el PC 2 (KX3, `devel` con Darwin 25, está hecho en cuanto a la rama).
 
 En 25.x, después de KX3: los casos del cargador (BC2), y la subida de `ProductVersion` por

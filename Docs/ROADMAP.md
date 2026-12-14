@@ -202,9 +202,9 @@ their day).
   QEMU. Block 5 done 14 Dec 2026: gate BC on Darwin 25 reaches as far as 19.6.0's matrix for
   every app, and further for Cyberduck and UTM ([ADR 0003, section 14](ADR/0003-Kernel-Upgrade.md)).
   Block 6: on `a49867a365` gates M2, M3, M4, BC, M5, M6 and the installation pass in QEMU;
-  PC 1, installed from the medium of `8562e34206` and updated to `a49867a365`, passes M2, M3
-  and M4's display part. Left: on PC 1, the parts of M4, M5 and M6 that need a session
-  opened at the machine; PC 2's own hardware (GCN 1.0, the BCM57762), untested.
+  PC 1, installed from the medium of `8562e34206` and updated to `a49867a365`, passes M2, M3,
+  M4, M5 and M6's DMG (14 Dec 2026). Left: PC 2's own hardware (GCN 1.0, the BCM57762),
+  untested.
 - [x] KX3 — `devel` moves to Darwin 25. Done for the branch on 12 Dec 2026: `darwin25` was
   renamed `devel`, and the old `devel` `darwin19`, frozen and not maintained; the tag
   `v19.6.0` stays as the reference. What KX2 leaves (blocks 5 and 6 of stage 3, the gates on
@@ -244,8 +244,7 @@ Detail in [GPU.md](GPU.md).
 19.6.0 shipped, and R1 and KX1 are done. Now, on `devel`, on Darwin 25
 ([CONTRIBUTING.md](CONTRIBUTING.md#darwin-19s-line-darwin19)):
 
-1. The rest of stage 3's block 6: on PC 1, the parts of gates M4, M5 and M6 that need a
-   session opened at the machine; PC 2's own hardware.
+1. The rest of stage 3's block 6: PC 2's own hardware.
 2. KX2: every gate on PC 1 and PC 2 (KX3, `devel` on Darwin 25, is done for the branch).
 
 In 25.x, after KX3: the loader's cases (BC2), and `ProductVersion` rising past 10.15 when

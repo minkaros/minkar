@@ -639,8 +639,10 @@ install to signature.
 
 **Block 6, the machines.** On `a49867a365` gates M2, M3, M4, BC, M5, M6 and the
 installation pass in QEMU. PC 1 was installed from the medium of `8562e34206` and updated
-to `a49867a365` keeping its accounts; there M2, M3 and M4's display part pass. M4's
-session part, M5 and M6 need a session opened at the machine and are left. PC 2 is the
+to `a49867a365` keeping its accounts; there M2, M3 and M4 pass (35 checks, M4's session
+part once the maintainer logged in at the machine), and so do M5 (`tools/m5-gate.sh`: the
+session, the Dock, Files, a display mode change and back) and M6's DMG (`tools/m6-dmg.sh`:
+Hex Fiend downloaded, mounted, copied and opened), on 14 Dec 2026. PC 2 is the
 build host: the tests meant for it ran on PC 1 (decided 13 Dec 2026), so its GCN 1.0
 display and its BCM57762 (`MinkarBGE`) are untested on hardware and not taken as working.
 
