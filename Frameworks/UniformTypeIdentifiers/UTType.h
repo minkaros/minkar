@@ -15,6 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable UTType *)typeWithFilenameExtension:(NSString *)filenameExtension conformingToType:(UTType *)supertype;
 + (nullable UTType *)typeWithMIMEType:(NSString *)mimeType;
 + (nullable UTType *)typeWithMIMEType:(NSString *)mimeType conformingToType:(UTType *)supertype;
++ (nullable UTType *)typeWithTag:(NSString *)tag tagClass:(NSString *)tagClass conformingToType:(nullable UTType *)supertype;
 + (NSArray<UTType *> *)typesWithTag:(NSString *)tag tagClass:(NSString *)tagClass conformingToType:(nullable UTType *)supertype;
 @property (readonly, copy) NSString *identifier;
 @property (nullable, readonly, copy) NSString *preferredFilenameExtension;

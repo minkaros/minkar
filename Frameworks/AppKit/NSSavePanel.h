@@ -16,6 +16,8 @@ enum {
     NSFileHandlingPanelOKButton = NSOKButton,
 };
 
+@class UTType;
+
 @interface NSSavePanel : NSPanel {
     NSString *_dialogTitle;
 
@@ -70,6 +72,7 @@ enum {
 - (NSURL *)directoryURL;
 - (void)setDirectoryURL:(NSURL *)url;
 - (NSArray *)allowedFileTypes;
+@property (copy) NSArray<UTType *> *allowedContentTypes API_AVAILABLE(macos(11.0));
 - (BOOL)canCreateDirectories;
 - (BOOL)allowsOtherFileTypes;
 

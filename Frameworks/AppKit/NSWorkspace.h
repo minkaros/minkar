@@ -74,6 +74,8 @@ typedef NS_OPTIONS(NSUInteger, NSWorkspaceIconCreationOptions) {
     NSExclude10_4ElementsIconCreationOption = 1 << 2
 };
 
+@class UTType;
+
 @interface NSWorkspaceOpenConfiguration : NSObject <NSCopying> {
     BOOL _promptsUserIfNeeded;
     BOOL _addsToRecentItems;
@@ -121,6 +123,7 @@ APPKIT_EXPORT NSString *const NSWorkspaceDesktopImageFillColorKey;    /* NSColor
 - (NSImage *)iconForFile:(NSString *)path;
 - (NSImage *)iconForFiles:(NSArray *)array;
 - (NSImage *)iconForFileType:(NSString *)type;
+- (NSImage *)iconForContentType:(UTType *)contentType API_AVAILABLE(macos(11.0));
 - (NSString *)localizedDescriptionForType:(NSString *)type;
 - (BOOL)filenameExtension:(NSString *)extension isValidForType:(NSString *)type;
 - (NSString *)preferredFilenameExtensionForType:(NSString *)type;

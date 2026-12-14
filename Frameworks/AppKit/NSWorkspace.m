@@ -379,6 +379,12 @@ static NSImage *mimeIcon(NSString *name) {
    return [[icon copy] autorelease];
 }
 
+/* A content type's icon: its identifier's, as iconForFileType: finds it.
+   UniformTypeIdentifiers is not linked: the type answers -identifier. */
+-(NSImage *)iconForContentType:(UTType *)contentType {
+   return [self iconForFileType:[(id)contentType identifier]];
+}
+
 -(NSImage *)iconForFileType:(NSString *)type {
    /* Kinds, most particular first: a type conforming to one takes its icon. */
    static const char *const kinds[][2]={
