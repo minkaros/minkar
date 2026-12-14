@@ -186,7 +186,7 @@ their day).
   hardening (`b2f203d2f7`: no exclusion list), `vfork(2)` is gone (`7f03d30fc9`) and every
   platform binary gets platform restrictions (`4bc556614c`): none of the three is left, and sshd
   raises no Mach port guards.
-- [ ] KX2 — Every gate in QEMU, on PC 1 and on PC 2. Stage 3 moves the userland to
+- [x] KX2 — Every gate in QEMU, on PC 1 and on PC 2. Stage 3 moves the userland to
   Darwin 25 first. Blocks 0 and 1 done 10 Dec 2026
   ([ADR 0003, section 13](ADR/0003-Kernel-Upgrade.md)): libsyscall, libplatform,
   libpthread, libmalloc, libdispatch, Libc, the leaves, dyld-1378 without a shared cache,
@@ -203,12 +203,12 @@ their day).
   every app, and further for Cyberduck and UTM ([ADR 0003, section 14](ADR/0003-Kernel-Upgrade.md)).
   Block 6: on `a49867a365` gates M2, M3, M4, BC, M5, M6 and the installation pass in QEMU;
   PC 1, installed from the medium of `8562e34206` and updated to `a49867a365`, passes M2, M3,
-  M4, M5 and M6's DMG (14 Dec 2026). Left: PC 2's own hardware (GCN 1.0, the BCM57762),
-  untested.
+  M4, M5 and M6's DMG (14 Dec 2026). Closed on 14 Dec 2026 by the maintainer's decision,
+  with PC 2's own hardware (GCN 1.0, the BCM57762) untested: the tests meant for PC 2 ran on
+  PC 1, and that hardware goes with the tests on PC 2 in 25.x.
 - [x] KX3 — `devel` moves to Darwin 25. Done for the branch on 12 Dec 2026: `darwin25` was
   renamed `devel`, and the old `devel` `darwin19`, frozen and not maintained; the tag
-  `v19.6.0` stays as the reference. What KX2 leaves (blocks 5 and 6 of stage 3, the gates on
-  PC 2) is still open, on `devel`.
+  `v19.6.0` stays as the reference. KX2 closed on 14 Dec 2026.
 
 ### Lane SU — SwiftUI
 
@@ -244,8 +244,7 @@ Detail in [GPU.md](GPU.md).
 19.6.0 shipped, and R1 and KX1 are done. Now, on `devel`, on Darwin 25
 ([CONTRIBUTING.md](CONTRIBUTING.md#darwin-19s-line-darwin19)):
 
-1. The rest of stage 3's block 6: PC 2's own hardware.
-2. KX2: every gate on PC 1 and PC 2 (KX3, `devel` on Darwin 25, is done for the branch).
+Stage 3 and KX2 are done (14 Dec 2026); KX3, `devel` on Darwin 25, is done for the branch.
 
 In 25.x, after KX3: the loader's cases (BC2), and `ProductVersion` rising past 10.15 when
 the next group of designated apps passes gate BC; KeepingYouAwake, USB audio (AU7), sleep

@@ -645,6 +645,8 @@ session, the Dock, Files, a display mode change and back) and M6's DMG (`tools/m
 Hex Fiend downloaded, mounted, copied and opened), on 14 Dec 2026. PC 2 is the
 build host: the tests meant for it ran on PC 1 (decided 13 Dec 2026), so its GCN 1.0
 display and its BCM57762 (`MinkarBGE`) are untested on hardware and not taken as working.
+KX2 was closed on 14 Dec 2026 by the maintainer's decision with that hardware untested; it
+goes with the tests on PC 2 in 25.x.
 
 **The boot screen on PC 1.** A graphical boot showed black for about seven seconds
 between the picker and the login. Four causes, each fixed:

@@ -190,7 +190,7 @@ abajo usan los nombres de su día).
   el endurecimiento de Mach (`b2f203d2f7`: sin lista de exclusiones), `vfork(2)` ya no está
   (`7f03d30fc9`) y todo binario de plataforma lleva las restricciones de plataforma
   (`4bc556614c`): no queda ninguno de los tres, y sshd no levanta guardas de puertos Mach.
-- [ ] KX2 — Todos los gates en QEMU, en el PC 1 y en el PC 2. Antes, la etapa 3 lleva el
+- [x] KX2 — Todos los gates en QEMU, en el PC 1 y en el PC 2. Antes, la etapa 3 lleva el
   userland a Darwin 25. Bloques 0 y 1 hechos el 10 dic 2026
   ([ADR 0003, sección 13](ADR/0003-Kernel-Upgrade.md)): libsyscall, libplatform,
   libpthread, libmalloc, libdispatch, Libc, las hojas, dyld-1378 sin caché compartida,
@@ -209,11 +209,12 @@ abajo usan los nombres de su día).
   ([ADR 0003, sección 14](ADR/0003-Kernel-Upgrade.md)). Bloque 6: sobre `a49867a365` pasan en
   QEMU los gates M2, M3, M4, BC, M5, M6 y el de instalación; el PC 1, instalado desde el medio
   de `8562e34206` y actualizado a `a49867a365`, pasa M2, M3, M4, M5 y el DMG de M6
-  (14 dic 2026). Queda: el hardware propio del PC 2 (GCN 1.0, la BCM57762), sin probar.
+  (14 dic 2026). Cerrado el 14 dic 2026 por decisión del mantenedor, con el hardware propio
+  del PC 2 (GCN 1.0, la BCM57762) sin probar: las pruebas pensadas para el PC 2 se pasaron en
+  el PC 1, y ese hardware va con las pruebas en el PC 2 en 25.x.
 - [x] KX3 — `devel` pasa a Darwin 25. Hecho en cuanto a la rama el 12 dic 2026: `darwin25`
   se renombró `devel`, y la `devel` anterior `darwin19`, congelada y sin mantenimiento; la
-  etiqueta `v19.6.0` queda como referencia. Lo que deja KX2 (bloques 5 y 6 de la etapa 3,
-  los gates en el PC 2) sigue abierto, en `devel`.
+  etiqueta `v19.6.0` queda como referencia. KX2 se cerró el 14 dic 2026.
 
 ### Carril SU — SwiftUI
 
@@ -249,8 +250,7 @@ Detalle en [GPU.md](GPU.md).
 19.6.0 ya salió, y R1 y KX1 están hechos. Ahora, en `devel`, sobre Darwin 25
 ([CONTRIBUTING.es.md](CONTRIBUTING.es.md#la-línea-de-darwin-19-darwin19)):
 
-1. El resto del bloque 6 de la etapa 3: el hardware propio del PC 2.
-2. KX2: todos los gates en el PC 1 y en el PC 2 (KX3, `devel` con Darwin 25, está hecho en cuanto a la rama).
+La etapa 3 y KX2 están hechos (14 dic 2026); KX3, `devel` con Darwin 25, está hecho en cuanto a la rama.
 
 En 25.x, después de KX3: los casos del cargador (BC2), y la subida de `ProductVersion` por
 encima de 10.15 cuando el siguiente grupo de apps designadas pase el gate BC;
