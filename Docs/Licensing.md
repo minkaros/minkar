@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->89 marks in 42 files: 24 Minkar's own, 36 waiting and 29 open (24 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->86 marks in 42 files: 24 Minkar's own, 36 waiting and 26 open (21 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -313,8 +313,7 @@ it).
 
 | Where | What has no source | What Minkar does |
 |---|---|---|
-| `ApplePS2Device.h` | The PS/2 values whose meaning FreeBSD's sources (below) do not give: the command byte's `kCB_SystemFlag` (FreeBSD names the bit reserved); the device commands `kDP_Resend` (FreeBSD has the device's reply asking to resend, not a command) and `kDP_GetMouseInformation` (FreeBSD has a status request); the bytes `kSC_Pause` and `kSC_SelfTestPassed` (FreeBSD has the Pause key's prefix, and the replies to a reset and to the controller's test, not named so) | Not defined: nothing in the tree uses them |
-| `ApplePS2Device.h` | That `kDP_SetDefaultsAndDisable` also returns the device to its defaults, as its name says; its value is FreeBSD's command that disables the keyboard and the mouse | The value FreeBSD gives; the drivers send it when they stop |
+| `ApplePS2Device.h` | `kSC_Pause`, the byte the Pause key sends in scan code set 1: Brouwer's "Keyboard scancodes" and FreeBSD give the sequence that key sends (its prefix `e1`, which no other key uses), but no source says which single byte the name stands for (group unsourced-5, below) | Not defined: nothing in the tree uses it |
 | `err_iokit.sub` | A text for the USB codes 4, 5, 8, 9, 82–85 and 88–92 | None: `mach_error_string` gives "unknown error code", as the reference build does |
 | `err_libkern.sub` | A text for the kext-collection codes 0x1c–0x1f | None: "unknown error code" |
 | `architecture/byte_order.h` (xnu and the SDK) | The types of `NXSwappedFloat`, `NXSwappedDouble` and of the functions that use them; the argument and result type of the `NXSwap*Long*` functions | `unsigned long`; the little-endian Long conversions keep 4 bytes, from `<mach-o/fat.h>` (APSL 2.0; accepted as the source on 10 Dec 2026) |
@@ -369,6 +368,46 @@ and its meaning only (no code, comments or structures): `sys/x86/isa/clock.c` (B
 line 0 of the master, the value already written, which did not change; `Apple8259PIC.h` cites both
 files and its mark is removed. The comment-stripped files are the same as before and the compiled
 objects match.
+
+**The other PS/2 values (15 Dec 2026, group unsourced-5).** Five of the six PS/2 values of
+`ApplePS2Device.h` that FreeBSD's sources did not give with their meaning (group unsourced-1, above)
+were taken from public sources, each file's license checked by its own header or, without one, by the
+repository it was published in, the numbers and their meaning only (no code, comments or structures):
+NetBSD's src at commit `801ea1ad6f14feab69b483488d687ff4efba8e59`, `sys/dev/pckbport/pckbdreg.h`
+(SHA-256 `a958a7a5a828077631967d52eb80da2b103e82b02d365107562b23b7d099b7c2`) and
+`sys/dev/pckbport/pmsreg.h` (`a23a603fd036c8ef515bc2c1104e47e647ad7c31f78a5908c4593959df63f0cd`), with
+no license header of their own, so under the BSD license NetBSD publishes its repository with;
+Haiku at commit `32e15a42c828a983eb58b9ca54065d2681475a2f`,
+`src/add-ons/kernel/bus_managers/ps2/ps2_defs.h` (MIT;
+`d4821d11ca5553a88f0c94e0776b8a0c97220cdaaa3f5d58b757453ce86b464a`); and Andries Brouwer's public
+document "Keyboard scancodes", version 1.2g of 2009-07-07, pages `scancodes-1.html`
+(`2a6ae61f7358cc6266bffe489dedf82544f2dc02ae2c39f915c2909332f67d65`), `scancodes-11.html`
+(`38bd7ea1fd05e16fc6a10f1f5db96c2bc3d694cd8d18e2e1ae41cb95d2b1ce1d`), `scancodes-12.html`
+(`aa9a26c845d103c666c6249071a140bccabb0f1737c83b0c74fdc157c67f09e1`) and `scancodes-13.html`
+(`889605730c8f30d6b27690476d53212e8179d6434b577897e6bf850524fb9057`), which declares no license and
+which the maintainer accepted to cite for facts only. OpenBSD's `pckbdreg.h`, `pmsreg.h` and
+`i8042reg.h` at commit `76e74b3134c324036a9b69a305c3bba98c3f99bb` and NetBSD's `i8042reg.h` were read
+too and give the same numbers or another meaning; they are not cited. Linux was not used.
+- `kDP_SetDefaultsAndDisable` (0xF5, the value written, which did not change): to the keyboard it
+  restores the defaults and disables it (Brouwer, section 12, command f5; NetBSD's `KBC_DISABLE`); to
+  the mouse it only disables it (Brouwer, section 13, command f5; NetBSD's `PMS_DEV_DISABLE`).
+  Disabling is what the drivers send it for when they stop. Its mark is removed.
+- `kCB_SystemFlag`: bit 2 (0x04) of the 8042's command byte, "System flag" (Brouwer, section 11.2).
+  NetBSD's and OpenBSD's `i8042reg.h` name that bit of the command byte otherwise (`KC8_CPU`), and
+  their `KBS_WARM` is a bit of the status register, so they are not cited for it.
+- `kDP_Resend`: 0xFE, the host's command asking the keyboard or the mouse to resend (Brouwer, sections
+  12 and 13, command fe; NetBSD's `KBC_RESEND`), a command although the device's reply `kSC_Resend` has the
+  same number.
+- `kDP_GetMouseInformation`: 0xE9, "Get mouse information" (Brouwer, section 12), the mouse's status
+  request (section 13, command e9; Haiku's `PS2_CMD_MOUSE_GET_INFO`).
+- `kSC_SelfTestPassed`: 0xAA, what a device sends when its self-test passes (Brouwer, section 1.2, and
+  section 12, command ff; NetBSD's `KBR_BAT_DONE`). Haiku's `PS2_REPLY_TEST_PASSED` (0x55) is the
+  8042's own reply to its test (Brouwer, section 11.3), not a device's, and is not cited.
+
+Nothing in the tree uses the last four, so, as the header does for the other device commands with a
+source, they are cited in its comments and not defined; their marks are removed. `kSC_Pause` stays
+marked (row above): the sources give the sequence the Pause key sends, not which single byte the name
+stands for. No value written changed, and no value was defined. OBJETOS
 
 **The D libraries' values (14 Dec 2026, group unsourced-2).** The marks of `darwin.d` and `io.d`
 that are DTrace's common interface (the order and types of the translated structures' members, the
