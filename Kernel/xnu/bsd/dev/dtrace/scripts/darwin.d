@@ -62,7 +62,10 @@ inline char SWAIT = 7;		/* 'W' */
 
 /*
  * pr_flag values (the proc(4) interface, as in the DTrace documentation's
- * psinfo_t and lwpsinfo_t).
+ * psinfo_t and lwpsinfo_t). Every value and binding but PR_IDLE's is
+ * illumos's (illumos-gate f28739e5d85ee5bb8b160d6adf16cde9d5a4b7c4,
+ * usr/src/uts/common/sys/procfs.h and
+ * usr/src/lib/libdtrace/common/procfs.d.in, CDDL-1.0).
  */
 inline int PR_STOPPED = 0x00000001;	/* thread is stopped */
 #pragma D binding "1.0" PR_STOPPED
@@ -106,6 +109,10 @@ inline int PR_PTRACE = 0x04000000;	/* traced with ptrace(2) */
 #pragma D binding "1.0" PR_PTRACE
 inline int PR_MSFORK = 0x08000000;	/* microstate accounting inherited */
 #pragma D binding "1.0" PR_MSFORK
+/*
+ * MINKAR-INTERFACE-UNSOURCED: PR_IDLE's value and binding; illumos gives
+ * 0x00000400 and "1.4". No translator here sets it.
+ */
 inline int PR_IDLE = 0x10000000;	/* an idle thread */
 #pragma D binding "1.0" PR_IDLE
 
@@ -227,12 +234,22 @@ inline string root = (curproc->p_fd.fd_rdir == NULL) ? "/" :
 #pragma D binding "1.0" root
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the order and types of psinfo_t's members
- * (pr_fname and pr_psargs among them), and the members lwpsinfo_t has,
- * their order, types and values (pr_flag, pr_lwpid, pr_wchan, pr_state,
- * pr_sname, pr_syscall, pr_clname, pr_bindpro). The DTrace documentation
- * is not in this tree, scripts/procfs.d's own header names no license, and
- * the reference build cannot load the library.
+ * psinfo_t and lwpsinfo_t: the members both have in common with illumos's
+ * (illumos-gate f28739e5d85ee5bb8b160d6adf16cde9d5a4b7c4,
+ * usr/src/uts/common/sys/procfs.h, CDDL-1.0) are in illumos's relative
+ * order, with illumos's types except the ones named below. pr_sname's
+ * letters for SSTOP, SSLEEP, SRUN, SONPROC, SZOMB and SWAIT are those of
+ * illumos's lwpsinfo_t translator (usr/src/lib/libdtrace/common/procfs.d.in).
+ * MINKAR-INTERFACE-UNSOURCED: the types of pr_fname, pr_psargs and
+ * pr_clname (strings here, character arrays in illumos; FreeBSD's
+ * psinfo.d, release/14.2.0, also has pr_psargs as a string) and of
+ * pr_lwpid (uint64_t here, illumos's id_t is 32 bits); which of illumos's
+ * members are left out; the Darwin members pr_uniqueid and pr_basepri;
+ * pr_sname's 'I' for SIDL; and the values lwpsinfo_t's members are
+ * translated from (pr_flag, pr_lwpid, pr_wchan, pr_state, pr_syscall,
+ * pr_clname, pr_bindpro). FreeBSD orders lwpsinfo_t's members otherwise.
+ * scripts/procfs.d's own header names no license, and the reference build
+ * cannot load the library.
  */
 typedef struct psinfo {
 	int		pr_flag;	/* process flags (p_flag) */
@@ -250,8 +267,8 @@ typedef struct psinfo {
 	string		pr_fname;	/* name of the executable */
 	string		pr_psargs;	/* the start of the argument list */
 	int		pr_argc;	/* initial argument count */
-	user_addr_t	pr_argv;	/* initial argument vector */
-	user_addr_t	pr_envp;	/* initial environment vector */
+	uintptr_t	pr_argv;	/* initial argument vector */
+	uintptr_t	pr_envp;	/* initial environment vector */
 	char		pr_dmodel;	/* PR_MODEL_ILP32 or PR_MODEL_LP64 */
 	taskid_t	pr_taskid;	/* always 0 */
 	projid_t	pr_projid;	/* always 0 */

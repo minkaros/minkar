@@ -277,8 +277,9 @@ nothing that is not listed here.
 | `err_libkern.sub` | A text for the kext-collection codes 0x1c–0x1f | None: "unknown error code" |
 | `architecture/byte_order.h` (xnu and the SDK) | The types of `NXSwappedFloat`, `NXSwappedDouble` and of the functions that use them; the argument and result type of the `NXSwap*Long*` functions | `unsigned long`; the little-endian Long conversions keep 4 bytes, from `<mach-o/fat.h>` (APSL 2.0; accepted as the source on 10 Dec 2026) |
 | `SETUP/config/mkmakefile.c` | The contents of `CONFIG_DEFINES` (which options, their order and spelling) | What the tree's makefiles need (decided 10 Dec 2026) |
-| `darwin.d` | `UT_VFORK`'s value; what `cwd` and `root` give; the order and types of `psinfo_t`'s members and the members of `lwpsinfo_t`; the binding version of `THREAD_TAG_*` (decided 10 Dec 2026). illumos and FreeBSD were checked for the two structures on 14 Dec 2026 and give other types and, FreeBSD, another order (below) | The values written there; the library does not load on the reference build, so nothing in it can be measured |
-| `io.d` | The order of `bufinfo_t`'s members; what `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of the `O_*`, `DTYPE_*` and `fds` identifiers. illumos and FreeBSD were checked for `bufinfo_t` and the bindings on 14 Dec 2026 and give something else (below) | The values written there, for the same reason |
+| `darwin.d` | `UT_VFORK`'s value; what `cwd` and `root` give; in `psinfo_t` and `lwpsinfo_t`, the types of `pr_fname`, `pr_psargs`, `pr_clname` and `pr_lwpid`, which of illumos's members are left out, the Darwin members `pr_uniqueid` and `pr_basepri`, `pr_sname`'s 'I', and what `lwpsinfo_t`'s members are translated from (the order and the other types are illumos's since 14 Dec 2026, below); the binding version of `THREAD_TAG_*` (decided 10 Dec 2026) | The values written there; the library does not load on the reference build, so nothing in it can be measured |
+| `darwin.d` | `PR_IDLE`'s value and binding: illumos gives `0x00000400` and "1.4" (below) | `0x10000000` and "1.0", as written before; no translator sets it (decided 14 Dec 2026) |
+| `io.d` | What `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of `DTYPE_*` and of the `O_*` flags neither illumos nor FreeBSD defines (`bufinfo_t`'s order and the other bindings are illumos's and FreeBSD's since 14 Dec 2026, below) | The values written there, for the same reason |
 | `membership.h` | `ID_TYPE_UUID`, `ID_TYPE_GROUP_NFS`, `ID_TYPE_USER_NFS` | The values written there (6, 7, 8); membership is not measured, since the reference build's answers are not the original's. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 | `membershipPriv.h` | `SID_TYPE_USER`, `SID_TYPE_GROUP`, `MBR_REC_TYPE_USER`, `MBR_REC_TYPE_GROUP`, `ID_TYPE_UID_OR_GID`, `ID_TYPE_NAME`, `ID_TYPE_WINDOWS_FQN` | The values written there, for the same reason. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 | `ntsid.h` | The layout of `nt_sid_t` (its members, their order and types); the kernel's `<sys/kauth.h>` describes `ntsid_t`, not the user-space type, so it is not a source for its layout or packing (decided 11 Dec 2026) | The members written there, with the natural alignment of their types and no packing. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
@@ -314,23 +315,32 @@ at commit `f28739e5d85ee5bb8b160d6adf16cde9d5a4b7c4`, `usr/src/lib/libdtrace/com
 `release/14.2.0`, `cddl/lib/libdtrace/io.d` (`fd3b07d5f0b540be405a2198f64e18a9feda168341581649bea60bb73e8f40c5`),
 `psinfo.d` (`16ec4206f3a278c1a7fed017821d1c23bd03d5a6d678c9900b5c0a34b9027fac`) and `sched.d`
 (`bd6ffea1f51267cf7a2887fb587f4a757217ce38ff3234f47975801107394275`). None gave the value written for
-a marked item, so no mark was removed and nothing changed; the maintainer decides each difference:
+a marked item. The maintainer decided each difference the same day, and the files were changed to
+follow the sources where noted:
 - `bufinfo_t`: illumos has the same ten members and types, with `b_lblkno` before `b_blkno`; FreeBSD
   has `b_blkno` first, as `io.d`, but adds `b_cmd`, makes `b_bcount` a `long` and has no `b_iodone`
-  or `b_edev`. The two sources disagree with each other.
+  or `b_edev`. The two sources disagree with each other. Decided: illumos's order; `io.d` now has
+  `b_lblkno` before `b_blkno`, and its mark is removed.
 - The binding of the `O_*` flags that illumos and FreeBSD also define (`O_ACCMODE`, `O_RDONLY`,
   `O_WRONLY`, `O_RDWR`, `O_APPEND`, `O_CREAT`, `O_EXCL`, `O_NOCTTY`, `O_NONBLOCK`, `O_SYNC`,
   `O_TRUNC`) is "1.1" in both, and that of `fds` "1.1" in illumos; `io.d` binds them to "1.0". The
-  other `O_*` flags and `DTYPE_*` are in neither.
+  other `O_*` flags and `DTYPE_*` are in neither. Decided: those eleven flags and `fds` are bound to
+  "1.1"; the rest stay "1.0" and marked.
 - `psinfo_t` and `lwpsinfo_t`: the members `darwin.d` shares with illumos's `procfs.h` are in
   illumos's relative order, but there `pr_fname`, `pr_psargs` and `pr_clname` are character arrays,
   `pr_argv` and `pr_envp` are `uintptr_t` and `pr_lwpid` is an `id_t`; FreeBSD has `pr_psargs` as a
-  `string`, as here, no `pr_flag` in `psinfo_t`, and another order in `lwpsinfo_t`.
+  `string`, as here, no `pr_flag` in `psinfo_t`, and another order in `lwpsinfo_t`. Decided: illumos's
+  relative order and types are cited, `pr_argv` and `pr_envp` are now `uintptr_t` (the same size on
+  x86-64), and the strings and `pr_lwpid` stay as they are and marked (a 16-byte array would cut
+  Darwin's 17-byte `p_comm`, and a 32-bit `id_t` its 64-bit thread ids). `pr_sname`'s letters are
+  illumos's, but for 'I'.
 - The Darwin-specific marks (`UT_VFORK`, `THREAD_TAG_*`, what `cwd`, `root`, the `dev_*` names and
   the `fi_*` names give) are in neither source, which translate from their own kernels' structures.
 - Not marked, and found to differ: `PR_IDLE` is `0x00000400` with binding "1.4" in illumos
   (`procfs.h`, `procfs.d.in`), `0x10000000` with "1.0" in `darwin.d`; the other 21 `PR_*` values
-  and their bindings match. Both sources give their translators a binding version (`"1.0"`, and
+  and their bindings match, and are now cited. Decided: `PR_IDLE` is kept and marked; the tree's
+  `BSD/usr.sbin/dtrace/dist/scripts/procfs.d`, which is not installed and whose header names no
+  license (so it is no source), has the value written. Both sources give their translators a binding version (`"1.0"`, and
   `"1.1"` for illumos's `fileinfo_t` of a `struct file`); `darwin.d` and `io.d` give none.
 
 **si_compare's deliberate differences (decided 12 Dec 2026).** libsystem_info's destination
