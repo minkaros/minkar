@@ -103,7 +103,7 @@ extern const OSSymbol *        gIOPCIHPTypeKey;
 extern const OSSymbol *        gIOPCITunnelledKey;
 extern const OSSymbol *        gIOPCIHotplugCapableKey;
 extern const OSSymbol *        gIOPCIThunderboltKey;
-/* MINKAR-INTERFACE-UNSOURCED: no allowed input gives the name of the
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: no allowed input gives the name of the
  * property that hides a function, so this stays NULL and the configurator
  * hides none. The maintainer decides. */
 extern const OSSymbol *        gIOPCIDeviceHiddenKey;
@@ -113,7 +113,7 @@ extern const OSSymbol *        gIOPCIDeviceHiddenKey;
  * a nub's ACPI device and its _DSD-style properties). Minkar's IOACPIFamily
  * publishes none of them yet.
  *
- * MINKAR-INTERFACE-UNSOURCED: kACPIPCILinkChangeKey (the property among
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: kACPIPCILinkChangeKey (the property among
  * those that marks a port whose link comes and goes) has no allowed input
  * for its value and is not defined; the configurator does without it. The
  * maintainer decides.

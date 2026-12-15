@@ -274,4 +274,4 @@ las pruebas en el PC 2. La GPU (R2b en el PC 1) en paralelo.
 | `ProductVersion` subida con la API incompleta | Stubs ruidosos; el gate BC antes de cada subida |
 | Apps designadas poco representativas | La lista se revisa en cada subida |
 | Piezas no publicadas del kernel nuevo | Listadas en el ADR 0003; un prototipo en una rama |
-| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan: el 15 dic 2026, 93 marcas `MINKAR-INTERFACE-UNSOURCED` en 42 ficheros del árbol (sin contar `Docs` ni `Libraries/_PROVENANCE`, que solo nombran la marca), listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |
+| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan; las marcas, contadas por `tools/check/unsourced.py` (no a mano): <!-- unsourced:count:begin -->89 marcas en 42 ficheros: 24 propias de Minkar, 36 en espera y 29 abiertas (24 valores distintos)<!-- unsourced:count:end -->, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |

@@ -24,7 +24,9 @@
  * system interrupt (GSI), then these flags. The platform expert writes
  * them so (ACPIPlatformExpert.cpp, setNubDeviceInterrupt, APSL 2.0).
  *
- * MINKAR-INTERFACE-UNSOURCED: whether the first word is the GSI or the
+ * MINKAR-INTERFACE-UNSOURCED-WAITING (the specifiers are in the
+ * registry's IOInterruptSpecifiers, which user space can read): whether
+ * the first word is the GSI or the
  * pin of the controller it names (the same on an I/O APIC whose first GSI
  * is 0, the only kind QEMU has and the one the platform expert sends every
  * specifier to) has no allowed input; this file reads it as the GSI. The
@@ -34,21 +36,25 @@
  * no license header of its own and so is not a source (2026-12-09), and
  * nothing in the tree sets or reads them.
  */
-/* MINKAR-INTERFACE-UNSOURCED: the values of kInterruptTriggerLevel and kInterruptPolarityLow
- * cite no source. */
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the values of kInterruptTriggerLevel
+ * and kInterruptPolarityLow cite no source; they reach user space in
+ * IOInterruptSpecifiers. */
 enum {
 	kInterruptTriggerLevel  = 0x1,  /* else edge */
 	kInterruptPolarityLow   = 0x2,  /* else active high */
 };
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the name of the platform function a platform
- * expert calls on the interrupt controllers around system sleep has no
- * allowed input, and nothing in the tree calls it (the platform does not
- * sleep): kHandleSleepWakeFunctionName is not defined, and the
+ * MINKAR-OWN-INTERFACE (called only between the tree's platform expert and
+ * interrupt controllers; the header is installed nowhere outside the build (not
+ * in the SDK, not in the image), and kexts built for the reference platform are
+ * not a target (Docs/Decisions.md, 2026-12-15)): the name of the platform
+ * function a platform expert calls on the interrupt controllers around system
+ * sleep has no allowed input, and nothing in the tree calls it (the platform
+ * does not sleep): kHandleSleepWakeFunctionName is not defined, and the
  * controllers answer no such function until it has a source. The names
- * kSetVectorPhysicalDestination and kTimerVectorNumberKey are left out
- * too: nothing in the tree asks for them.
+ * kSetVectorPhysicalDestination and kTimerVectorNumberKey are left out too:
+ * nothing in the tree asks for them.
  */
 
 #endif /* _PICSHARED_H */

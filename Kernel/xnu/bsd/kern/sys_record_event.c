@@ -19,7 +19,9 @@
  * SYSTEM_EVENT_PAYLOAD_MAX bytes (with their NUL), the sizes the kernel's
  * own events are cut to.
  *
- * MINKAR-INTERFACE-UNSOURCED: the result for a type or subsystem out of
+ * MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15): only a process with
+ * SYSTEM_EVENT_ENTITLEMENT, a restricted entitlement that only the trust
+ * cache's binaries get, reads them. The result for a type or subsystem out of
  * range, for an event or payload that is too long, and for one that cannot
  * be read. No allowed input gives them, and the reference cannot be made
  * to show them: every caller without the entitlement gets EPERM first.

@@ -23,7 +23,7 @@
  * Where no allowed input gives an interface value of this file (the
  * library does not load on the reference build, whose kernel lacks the
  * members it translates from, so nothing of it can be measured there), the
- * value is marked MINKAR-INTERFACE-UNSOURCED and waits for a source.
+ * value is marked MINKAR-INTERFACE-UNSOURCED-WAITING and waits for a source.
  */
 
 #pragma D depends_on module mach_kernel
@@ -110,8 +110,8 @@ inline int PR_PTRACE = 0x04000000;	/* traced with ptrace(2) */
 inline int PR_MSFORK = 0x08000000;	/* microstate accounting inherited */
 #pragma D binding "1.0" PR_MSFORK
 /*
- * MINKAR-INTERFACE-UNSOURCED: PR_IDLE's value and binding; illumos gives
- * 0x00000400 and "1.4". No translator here sets it.
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: PR_IDLE's value and binding; illumos
+ * gives 0x00000400 and "1.4". No translator here sets it.
  */
 inline int PR_IDLE = 0x10000000;	/* an idle thread */
 #pragma D binding "1.0" PR_IDLE
@@ -140,13 +140,13 @@ inline int P_LP64 = 0x00000004;		/* a 64-bit process */
 
 /*
  * struct uthread's uu_flag: a thread lending its address space to a vfork
- * child. This kernel has no vfork(2): config/MASTER* do not set
- * CONFIG_VFORK, so trap 66 is nosys (bsd/kern/syscalls.master),
- * bsd/kern/kern_fork.c has no vfork path, libsystem_kernel makes no
- * __vfork stub (its Makefile), and libsystem_c's vfork() forks as fork()
- * does (sys/fork.c, _do_fork). So no thread has it.
- * MINKAR-INTERFACE-UNSOURCED: the value; this branch's bsd/sys/user.h no
- * longer defines UT_VFORK, and Darwin 19's (devel) is not in this tree.
+ * child. This kernel has no vfork(2): config/MASTER* do not set CONFIG_VFORK,
+ * so trap 66 is nosys (bsd/kern/syscalls.master), bsd/kern/kern_fork.c has no
+ * vfork path, libsystem_kernel makes no __vfork stub (its Makefile), and
+ * libsystem_c's vfork() forks as fork() does (sys/fork.c, _do_fork). So no
+ * thread has it. MINKAR-INTERFACE-UNSOURCED-WAITING: the value; this branch's
+ * bsd/sys/user.h no longer defines UT_VFORK, and Darwin 19's (devel) is not in
+ * this tree.
  */
 inline int UT_VFORK = 0x40000000;
 #pragma D binding "1.0" UT_VFORK
@@ -171,7 +171,7 @@ inline int TH_IDLE = 0x80;		/* a processor's idle thread */
  * struct thread's thread_tag: values and type from osfmk/kern/thread.h
  * (lines 163-166, thread_tag_t, an options type of uint16_t; line 980,
  * the member).
- * MINKAR-INTERFACE-UNSOURCED: the binding version of the three tags. No
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: the binding version of the three tags. No
  * allowed input gives it, and the reference build's D libraries do not
  * load, so dtrace -xversion cannot measure it there.
  */
@@ -214,7 +214,7 @@ inline struct uthread *uthread =
  * (VROOT, bsd/sys/vnode_internal.h) is named by where it is mounted
  * ("/" for the boot volume, whose vnode carries the volume's name), and a
  * process with no directory (the kernel) gives "/".
- * MINKAR-INTERFACE-UNSOURCED: what cwd and root give; neither can be
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: what cwd and root give; neither can be
  * measured on the reference build.
  */
 inline string cwd = (curproc->p_fd.fd_cdir == NULL) ? "/" :
@@ -240,7 +240,7 @@ inline string root = (curproc->p_fd.fd_rdir == NULL) ? "/" :
  * order, with illumos's types except the ones named below. pr_sname's
  * letters for SSTOP, SSLEEP, SRUN, SONPROC, SZOMB and SWAIT are those of
  * illumos's lwpsinfo_t translator (usr/src/lib/libdtrace/common/procfs.d.in).
- * MINKAR-INTERFACE-UNSOURCED: the types of pr_fname, pr_psargs and
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: the types of pr_fname, pr_psargs and
  * pr_clname (strings here, character arrays in illumos; FreeBSD's
  * psinfo.d, release/14.2.0, also has pr_psargs as a string) and of
  * pr_lwpid (uint64_t here, illumos's id_t is 32 bits); which of illumos's

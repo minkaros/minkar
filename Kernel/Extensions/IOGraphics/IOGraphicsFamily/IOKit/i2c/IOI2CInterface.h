@@ -46,10 +46,10 @@ extern "C" {
 #endif
 
 #define kIOI2CInterfaceClassName	"IOI2CInterface"
-/* MINKAR-INTERFACE-UNSOURCED: kIOI2CInterfaceIDKey (an interface's ID in
- * the registry) has no allowed input for its value and is not defined: the
- * ID is kept but not published, and IOI2CCopyInterfaceForID cannot match
- * on it. The maintainer decides. */
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: kIOI2CInterfaceIDKey (an interface's ID
+ * in the registry) has no allowed input for its value and is not defined: the
+ * ID is kept but not published, and IOI2CCopyInterfaceForID cannot match on it.
+ * The maintainer decides. */
 
 /* Framebuffer buses: a number in the low bits. */
 enum {
@@ -75,7 +75,7 @@ enum {
 #endif
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the documentation names the completion
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: the documentation names the completion
  * routine's type but no allowed input gives its prototype; only its size,
  * a pointer, is known. A request with a completion (an asynchronous one)
  * is not supported.

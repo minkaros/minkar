@@ -112,7 +112,8 @@ stackshot_errno(kern_return_t kr)
 		return EINVAL;
 	default:
 		/*
-		 * MINKAR-INTERFACE-UNSOURCED: the errno of
+		 * MINKAR-INTERFACE-UNSOURCED-WAITING (a root process outside
+		 * the tree can call stack_snapshot_with_config): the errno of
 		 * KERN_OPERATION_TIMED_OUT, KERN_INSUFFICIENT_BUFFER_SIZE,
 		 * KERN_MEMORY_PRESENT, KERN_FAILURE and every other
 		 * kern_return_t. No allowed input gives them, and user space
@@ -167,14 +168,15 @@ microstackshot(proc_t p, struct microstackshot_args *uap, int32_t *retval)
 }
 
 /*
- * For kexts: a whole-system stackshot kept in the kernel's buffer, which
- * user space then collects with STACKSHOT_RETRIEVE_EXISTING_BUFFER. The
- * reason goes to the kernel log. Its only callers, IOHIDFamily's
- * stackshot key chords, ignore the result.
- * MINKAR-INTERFACE-UNSOURCED: the value returned and sc_flags (which the
- * stackshot records as "stackshot_in_flags"). On the reference, neither
- * IOHIDFamily's key chord (PS/2 or USB keyboard) nor anything else left a
- * stackshot in the kernel's buffer to measure them from.
+ * For kexts: a whole-system stackshot kept in the kernel's buffer, which user
+ * space then collects with STACKSHOT_RETRIEVE_EXISTING_BUFFER. The reason goes
+ * to the kernel log. Its only callers, IOHIDFamily's stackshot key chords,
+ * ignore the result. MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15) (a
+ * kext call; its only callers are the tree's, and they ignore the result): the
+ * value returned and sc_flags (which the stackshot records as
+ * "stackshot_in_flags"). On the reference, neither IOHIDFamily's key chord
+ * (PS/2 or USB keyboard) nor anything else left a stackshot in the kernel's
+ * buffer to measure them from.
  */
 kern_return_t
 kern_stack_snapshot_with_reason(char *reason)
@@ -197,11 +199,12 @@ EXPERIMENT_FACTOR_LEGACY_UINT(_kern, stackshot_estimate_adj, &stackshot_estimate
     "adjust stackshot estimates up by this percentage");
 
 /*
- * The stackshot_single_thread boot-arg (kern_stackshot.c): stackshots are
- * taken on one CPU. Read-only in a release kernel, where the tunable is
- * fixed after startup; writeable in a development or debug one, where it is
- * an ordinary variable (TUNABLE_DEV_WRITEABLE). The release flags are the
- * reference's, measured; MINKAR-INTERFACE-UNSOURCED: the development and
+ * The stackshot_single_thread boot-arg (kern_stackshot.c): stackshots are taken
+ * on one CPU. Read-only in a release kernel, where the tunable is fixed after
+ * startup; writeable in a development or debug one, where it is an ordinary
+ * variable (TUNABLE_DEV_WRITEABLE). The release flags are the reference's,
+ * measured; MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15), only in a
+ * development or debug kernel Minkar builds for itself: the development and
  * debug flags (there is no development or debug reference to measure).
  */
 SYSCTL_UINT(_kern, OID_AUTO, stackshot_single_thread,

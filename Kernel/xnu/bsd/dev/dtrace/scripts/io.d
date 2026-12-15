@@ -22,7 +22,7 @@
  *
  * Where no allowed input gives an interface value of this file (the D
  * libraries do not load on the reference build, so nothing of them can be
- * measured there), the value is marked MINKAR-INTERFACE-UNSOURCED and
+ * measured there), the value is marked MINKAR-INTERFACE-UNSOURCED-WAITING and
  * waits for a source.
  */
 
@@ -114,8 +114,8 @@ translator bufinfo_t < struct buf *B > {
 };
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: what dev_name, dev_statname and dev_pathname
- * give.
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: what dev_name, dev_statname and
+ * dev_pathname give.
  */
 typedef struct devinfo {
 	int		dev_major;	/* major number */
@@ -138,7 +138,7 @@ translator devinfo_t < struct buf *B > {
 };
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: what fi_name, fi_dirname, fi_pathname,
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: what fi_name, fi_dirname, fi_pathname,
  * fi_offset and fi_mount give for a struct buf, and fi_name, fi_dirname,
  * fi_pathname and fi_mount for a vnode.
  */
@@ -173,15 +173,15 @@ translator fileinfo_t < struct buf *B > {
 };
 
 /*
- * open(2) flags, as fi_oflags shows them (<sys/fcntl.h>).
- * O_RDONLY is bound to "1.0" as measured on Minkar's reference build
- * (2026-12-14: it compiles under -xversion=1.0). illumos
- * (illumos-gate f28739e5d85ee5bb8b160d6adf16cde9d5a4b7c4,
- * usr/src/lib/libdtrace/common/io.d.in, CDDL-1.0) and FreeBSD
- * (release/14.2.0, cddl/lib/libdtrace/io.d, CDDL-1.0) bind it, and the
- * other ten flags they define, to "1.1": they differ from the measurement.
- * MINKAR-INTERFACE-UNSOURCED: the D version the other flags, DTYPE_* and
- * fds are bound to ("1.0" here; fds could not be measured).
+ * open(2) flags, as fi_oflags shows them (<sys/fcntl.h>). O_RDONLY is bound to
+ * "1.0" as measured on Minkar's reference build (2026-12-14: it compiles under
+ * -xversion=1.0). illumos (illumos-gate
+ * f28739e5d85ee5bb8b160d6adf16cde9d5a4b7c4,
+ * usr/src/lib/libdtrace/common/io.d.in, CDDL-1.0) and FreeBSD (release/14.2.0,
+ * cddl/lib/libdtrace/io.d, CDDL-1.0) bind it, and the other ten flags they
+ * define, to "1.1": they differ from the measurement.
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: the D version the other flags, DTYPE_*
+ * and fds are bound to ("1.0" here; fds could not be measured).
  */
 inline int O_RDONLY = 0x00000000;
 #pragma D binding "1.0" O_RDONLY

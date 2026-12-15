@@ -61,7 +61,7 @@ unsigned int kdebug_enable = 0;
 /*
  * Read by the panic path (osfmk/kern/debug.c): whether to write the events
  * to a file. Nothing sets it, so a panic writes no file (the panic boot-arg
- * is MINKAR-INTERFACE-UNSOURCED, see kdebug_startup()).
+ * is MINKAR-OWN-INTERFACE, see kdebug_startup()).
  */
 unsigned int write_trace_on_panic = 0;
 
@@ -590,7 +590,8 @@ kdebug_proc_name_args(struct proc *proc, long args[static 4])
 #pragma mark - Coprocessors
 
 /*
- * MINKAR-INTERFACE-UNSOURCED, not emitted: TRACE_TIMESTAMPS,
+ * MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15), not emitted, so nothing
+ * outside the tree reads them: TRACE_TIMESTAMPS,
  * TRACE_RETROGRADE_EVENTS and TRACE_PAST_EVENTS (their codes are in
  * bsd/sys/kdebug.h:1015,1019,1020 of xnu-12377.121.6, but not when or with
  * which arguments they are written). The reference wrote none of them in
@@ -987,13 +988,14 @@ kd_kernel_setup(uint32_t nevents)
 /*
  * STARTUP(KTRACE), from bsd/kern/kern_ktrace.c.
  *
- * MINKAR-INTERFACE-UNSOURCED, not read: the boot-args for wrapping mode,
- * for a type filter at boot and for writing the events at panic, the
- * one-letter boot-arg, the console message when boot tracing starts, and
- * the kdebug debug sysctl node with its two children. None has a source
- * among the allowed files and none is a number that can be measured.
- * Instead, a boot-arg that starts with "trace_" and that kdebug does not
- * read is reported on the console (kd_report_boot_args() below).
+ * MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15), not read, and none
+ * reaches user space: the boot-args for wrapping mode, for a type filter at
+ * boot and for writing the events at panic, the one-letter boot-arg, the
+ * console message when boot tracing starts, and the kdebug debug sysctl node
+ * with its two children. None has a source among the allowed files and none is
+ * a number that can be measured. Instead, a boot-arg that starts with "trace_"
+ * and that kdebug does not read is reported on the console
+ * (kd_report_boot_args() below).
  */
 
 #define KD_BOOT_ARG_PREFIX "trace_"
@@ -1469,10 +1471,11 @@ kd_map_to_sink(struct kd_sink *s, __unused void *arg)
 
 /*
  * At panic and shutdown (bsd/kern/kern_shutdown.c:259-262 and
- * osfmk/kern/debug.c:325-327,1312 of xnu-12377.121.6 name the callers and
- * the paths). MINKAR-INTERFACE-UNSOURCED: the format of the file has no
- * source and cannot be measured (the test disk does not keep what the VM
- * writes), so nothing is written.
+ * osfmk/kern/debug.c:325-327,1312 of xnu-12377.121.6 name the callers and the
+ * paths). MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15), no file is
+ * written for anything to read: the format of the file has no source and cannot
+ * be measured (the test disk does not keep what the VM writes), so nothing is
+ * written.
  */
 void
 kdbg_dump_trace_to_file(__unused const char *filename, __unused bool reenable)

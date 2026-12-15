@@ -139,10 +139,10 @@ static SInt32 sFramebufferCount;
  * takes the next value of a counter when it starts; a single framebuffer
  * gets 0.
  *
- * MINKAR-INTERFACE-UNSOURCED: the value for a framebuffer that is not the
- * first one on its device has no allowed input (no licensed source names
- * it, and the tree's drivers cannot make such a set-up to measure), so such
- * a framebuffer gets no IOFramebufferOpenGLIndex and takes no value of the
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: the value for a framebuffer that is not
+ * the first one on its device has no allowed input (no licensed source names
+ * it, and the tree's drivers cannot make such a set-up to measure), so such a
+ * framebuffer gets no IOFramebufferOpenGLIndex and takes no value of the
  * counter. The maintainer decides.
  */
 static SInt32 sOpenGLIndexCount;

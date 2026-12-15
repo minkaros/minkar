@@ -87,7 +87,7 @@ IOPCIFamilyInitialize(void)
 	gIOPCITunnelledKey = OSSymbol::withCStringNoCopy(kIOPCITunnelledKey);
 	gIOPCIHotplugCapableKey = OSSymbol::withCStringNoCopy("PCIHotplugCapable");
 	gIOPCIThunderboltKey = OSSymbol::withCStringNoCopy("PCI-Thunderbolt");
-	/* gIOPCIDeviceHiddenKey: MINKAR-INTERFACE-UNSOURCED, left NULL
+	/* gIOPCIDeviceHiddenKey: MINKAR-INTERFACE-UNSOURCED-WAITING, left NULL
 	 * (IOPCIPrivate.h). */
 	gIOPCIGetMSIControllerSymbol = OSSymbol::withCStringNoCopy(kIOPCIGetMessagedInterruptControllerFunction);
 	gIOPCIGetMSIAddressSymbol = OSSymbol::withCStringNoCopy(kIOPCIGetMessagedInterruptAddressFunction);

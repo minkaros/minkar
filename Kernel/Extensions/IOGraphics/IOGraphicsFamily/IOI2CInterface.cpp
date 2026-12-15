@@ -48,7 +48,7 @@ IOI2CInterface::registerI2C(UInt64 id)
 	if (fBusLock == NULL && (fBusLock = IOLockAlloc()) == NULL)
 		return false;
 	fID = id;
-#ifdef kIOI2CInterfaceIDKey	/* MINKAR-INTERFACE-UNSOURCED: see IOI2CInterface.h */
+#ifdef kIOI2CInterfaceIDKey	/* MINKAR-INTERFACE-UNSOURCED-WAITING: see IOI2CInterface.h */
 	setProperty(kIOI2CInterfaceIDKey, id, 64);
 #endif
 	registerService();

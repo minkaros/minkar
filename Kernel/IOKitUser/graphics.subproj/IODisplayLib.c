@@ -253,7 +253,7 @@ IODisplayCreateOverrides( io_service_t framebuffer, IOOptionBits options,
 #ifdef kIODisplayOverrideMatchingKey
                     matching = CFDictionaryGetValue(candidate, CFSTR(kIODisplayOverrideMatchingKey));
 #else
-                    /* MINKAR-INTERFACE-UNSOURCED: the key has no value
+                    /* MINKAR-INTERFACE-UNSOURCED-WAITING: the key has no value
                      * (IOGraphicsTypes.h): the first override applies. */
                     matching = NULL;
 #endif
@@ -306,7 +306,7 @@ IODisplayCreateOverrides( io_service_t framebuffer, IOOptionBits options,
 #ifdef kDisplayBundleKey
             CFDictionarySetValue( dict, CFSTR(kDisplayBundleKey), bdl);
 #endif
-            /* MINKAR-INTERFACE-UNSOURCED: without kDisplayBundleKey the
+            /* MINKAR-INTERFACE-UNSOURCED-WAITING: without kDisplayBundleKey the
              * bundle is not passed on in the dictionary;
              * GenerateProductName opens it itself. */
             CFRelease(bdl);
@@ -700,7 +700,7 @@ static void GenerateProductName( CFMutableDictionaryRef dict,
     if( bdl)
         CFRetain( bdl );
 #else
-    /* MINKAR-INTERFACE-UNSOURCED: kDisplayBundleKey has no value
+    /* MINKAR-INTERFACE-UNSOURCED-WAITING: kDisplayBundleKey has no value
      * (IOGraphicsTypes.h), so the bundle IODisplayCreateOverrides made is not
      * in the dictionary; open the same one here. */
     bdl = NULL;
@@ -947,7 +947,7 @@ _IODisplayCreateInfoDictionary(
         if( num)
             CFNumberGetValue( num, kCFNumberSInt32Type, &product );
 
-#ifdef kAppleDisplayTypeKey	/* MINKAR-INTERFACE-UNSOURCED: see IOGraphicsTypes.h */
+#ifdef kAppleDisplayTypeKey	/* MINKAR-INTERFACE-UNSOURCED-WAITING: see IOGraphicsTypes.h */
         num = CFDictionaryGetValue( regDict, CFSTR(kAppleDisplayTypeKey) );
         if( num) {
             CFNumberGetValue( num, kCFNumberSInt32Type, &displayType );
@@ -1089,7 +1089,7 @@ _IODisplayCreateInfoDictionary(
 
         if( kDisplayGestaltBrightnessAffectsGammaMask & sint)
             CFDictionaryAddValue( dict, CFSTR(kDisplayBrightnessAffectsGamma), kCFBooleanTrue );
-#ifdef kDisplayViewAngleAffectsGamma	/* MINKAR-INTERFACE-UNSOURCED */
+#ifdef kDisplayViewAngleAffectsGamma	/* MINKAR-INTERFACE-UNSOURCED-WAITING */
         if( kDisplayGestaltViewAngleAffectsGammaMask & sint)
             CFDictionaryAddValue( dict, CFSTR(kDisplayViewAngleAffectsGamma), kCFBooleanTrue );
 #endif
@@ -1104,8 +1104,8 @@ _IODisplayCreateInfoDictionary(
             CFDictionarySetValue( dict, CFSTR(kIODisplayIsDigitalKey), kCFBooleanTrue );
 
             if( kDisplayAppleVendorID == vendor) {
-                /* MINKAR-INTERFACE-UNSOURCED: three of these keys have no
-                 * value (IOGraphicsTypes.h). */
+                /* MINKAR-INTERFACE-UNSOURCED-WAITING: three of these keys have
+                 * no value (IOGraphicsTypes.h). */
 #ifdef kDisplayFixedPixelFormat
                 CFDictionaryAddValue( dict, CFSTR(kDisplayFixedPixelFormat), kCFBooleanTrue );
 #endif
@@ -1160,8 +1160,8 @@ _IODisplayCreateInfoDictionary(
 
         // color info
 #if defined(kDisplayRedPointX) && defined(kDisplayWhiteGamma)
-        /* MINKAR-INTERFACE-UNSOURCED: the chromaticity and gamma keys have
-         * no value (IOGraphicsTypes.h); the dictionary goes without them. */
+        /* MINKAR-INTERFACE-UNSOURCED-WAITING: the chromaticity and gamma keys
+         * have no value (IOGraphicsTypes.h); the dictionary goes without them. */
         low = edid->colorCharacteristics[0];
 
         fnum = (edid->colorCharacteristics[2] << 2) | ((low >> 6) & 3);

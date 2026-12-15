@@ -81,7 +81,8 @@ struct IOI2CConnect
 IOReturn IOI2CCopyInterfaceForID( CFTypeRef identifier, io_service_t * interface )
 {
 #ifndef kIOI2CInterfaceIDKey
-    /* MINKAR-INTERFACE-UNSOURCED: the ID's key has no value (IOI2CInterface.h). */
+    /* MINKAR-INTERFACE-UNSOURCED-WAITING: the ID's key has no value
+     * (IOI2CInterface.h). */
     (void) identifier;
     (void) interface;
     return( kIOReturnUnsupported );
@@ -120,7 +121,8 @@ IOReturn IOI2CCopyInterfaceForID( CFTypeRef identifier, io_service_t * interface
 IOReturn IOFBGetI2CInterfaceCount( io_service_t framebuffer, IOItemCount * count )
 {
 #ifndef kIOFBI2CInterfaceIDsKey
-    /* MINKAR-INTERFACE-UNSOURCED: the buses' key has no value (IOGraphicsTypes.h). */
+    /* MINKAR-INTERFACE-UNSOURCED-WAITING: the buses' key has no value
+     * (IOGraphicsTypes.h). */
     (void) framebuffer;
     *count = 0;
     return( kIOReturnSuccess );
@@ -142,7 +144,8 @@ IOReturn IOFBGetI2CInterfaceCount( io_service_t framebuffer, IOItemCount * count
 IOReturn IOFBCopyI2CInterfaceForBus( io_service_t framebuffer, IOOptionBits bus, io_service_t * interface )
 {
 #ifndef kIOFBI2CInterfaceIDsKey
-    /* MINKAR-INTERFACE-UNSOURCED: the buses' key has no value (IOGraphicsTypes.h). */
+    /* MINKAR-INTERFACE-UNSOURCED-WAITING: the buses' key has no value
+     * (IOGraphicsTypes.h). */
     (void) framebuffer;
     (void) bus;
     (void) interface;
@@ -218,7 +221,7 @@ IOReturn IOI2CSendRequest( IOI2CConnectRef connect, IOOptionBits options __unuse
     kern_return_t kr, unlock;
     IOI2CBuffer   buffer;
 
-    /* MINKAR-INTERFACE-UNSOURCED: the completion routine's prototype is
+    /* MINKAR-INTERFACE-UNSOURCED-WAITING: the completion routine's prototype is
      * not known (IOI2CInterface.h), so asynchronous requests are not done. */
     if( request->completion)
         return( kIOReturnUnsupported );

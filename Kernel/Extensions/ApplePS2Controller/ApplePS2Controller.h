@@ -40,13 +40,13 @@ enum {
 #define kPS2StrayBytes	32
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the order of the virtual methods (and the
- * layout) of ApplePS2Controller matter only to a driver built for the
- * reference platform against the original header; no allowed input gives
- * them, so they stay as written and the maintainer decides (see
- * ApplePS2Device.h). Its power management (setPowerState, power states,
- * getWorkLoop) is left out: nothing in the tree asks for it, and the
- * platform does not sleep.
+ * MINKAR-OWN-INTERFACE: the order of the virtual methods (and the layout) of
+ * ApplePS2Controller. Read only by the tree's ApplePS2Keyboard and
+ * ApplePS2Mouse, in the same kext; the header is installed nowhere outside the
+ * build (not in the SDK, not in the image), and kexts built for the reference
+ * platform are not a target (Docs/Decisions.md, 2026-12-15). Its power
+ * management (setPowerState, power states, getWorkLoop) is left out: nothing in
+ * the tree asks for it, and the platform does not sleep.
  */
 class ApplePS2Controller : public IOService
 {
