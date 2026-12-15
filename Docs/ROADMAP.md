@@ -36,7 +36,9 @@ it reports the compatibility level, never the Minkar version. Since 14 Dec 2026 
 was 10.15, and 11.0 earlier that day. It no longer rises by app sets: the designated apps that set
 back at 26.0 against 10.15 are recovered one at a time, and `main` does not advance (nor is
 25.5.0 published) until gate BC at 26.0 equals or passes the matrix of `a49867a365` (6 apps
-working, Cyberduck with a window).
+working, Cyberduck with a window). Met on 15 Dec 2026: gate BC at 26.0 gives 6 apps working and
+Cyberduck with a window, with Firefox and Cyberduck recovered through two API 21 methods of
+`NSWorkspace`; `main` advances when the maintainer confirms.
 
 | Minkar | Kernel | What closes it |
 | --- | --- | --- |

@@ -37,7 +37,9 @@ indica el nivel de compatibilidad, nunca la versión de Minkar. Desde el 14 dic 
 mantenedor; fue 10.15, y 11.0 ese mismo día antes. Ya no sube por conjuntos de apps: las apps
 designadas que retroceden con 26.0 respecto a 10.15 se recuperan de una en una, y `main` no
 avanza (ni se publica 25.5.0) hasta que el gate BC con 26.0 iguale o supere la matriz de
-`a49867a365` (6 apps funcionando, Cyberduck con ventana).
+`a49867a365` (6 apps funcionando, Cyberduck con ventana). Cumplido el 15 dic 2026: el gate BC con
+26.0 da 6 apps funcionando y Cyberduck con ventana, con Firefox y Cyberduck recuperadas mediante dos
+métodos de API 21 de `NSWorkspace`; `main` avanza cuando lo confirme el mantenedor.
 
 | Minkar | Kernel | Qué la cierra |
 | --- | --- | --- |
