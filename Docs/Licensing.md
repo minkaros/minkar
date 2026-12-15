@@ -285,7 +285,7 @@ nothing that is not listed here.
 | `SETUP/config/mkmakefile.c` | The contents of `CONFIG_DEFINES` (which options, their order and spelling) | What the tree's makefiles need (decided 10 Dec 2026) |
 | `darwin.d` | `UT_VFORK`'s value; what `cwd` and `root` give; in `psinfo_t` and `lwpsinfo_t`, the types of `pr_fname`, `pr_psargs`, `pr_clname` and `pr_lwpid`, which of illumos's members are left out, the Darwin members `pr_uniqueid` and `pr_basepri`, `pr_sname`'s 'I', and what `lwpsinfo_t`'s members are translated from (the order and the other types are illumos's since 14 Dec 2026, below); the binding version of `THREAD_TAG_*` (decided 10 Dec 2026) | The values written there; the library does not load on the reference build, so nothing in it can be measured |
 | `darwin.d` | `PR_IDLE`'s value and binding: illumos gives `0x00000400` and "1.4" (below) | `0x10000000` and "1.0", as written before; no translator sets it (decided 14 Dec 2026) |
-| `io.d` | What `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of `DTYPE_*` and of the `O_*` flags neither illumos nor FreeBSD defines (`bufinfo_t`'s order and the other bindings are illumos's and FreeBSD's since 14 Dec 2026, below) | The values written there, for the same reason |
+| `io.d` | What `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of `DTYPE_*`, of `fds` and of the `O_*` flags other than `O_RDONLY` (`bufinfo_t`'s order is illumos's and `O_RDONLY`'s binding was measured, 14 Dec 2026, below) | The values written there, for the same reason |
 | `membership.h` | `ID_TYPE_UUID`, `ID_TYPE_GROUP_NFS`, `ID_TYPE_USER_NFS` | The values written there (6, 7, 8); membership is not measured, since the reference build's answers are not the original's. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 | `membershipPriv.h` | `SID_TYPE_USER`, `SID_TYPE_GROUP`, `MBR_REC_TYPE_USER`, `MBR_REC_TYPE_GROUP`, `ID_TYPE_UID_OR_GID`, `ID_TYPE_NAME`, `ID_TYPE_WINDOWS_FQN` | The values written there, for the same reason. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 | `ntsid.h` | The layout of `nt_sid_t` (its members, their order and types); the kernel's `<sys/kauth.h>` describes `ntsid_t`, not the user-space type, so it is not a source for its layout or packing (decided 11 Dec 2026) | The members written there, with the natural alignment of their types and no packing. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
@@ -324,14 +324,18 @@ at commit `f28739e5d85ee5bb8b160d6adf16cde9d5a4b7c4`, `usr/src/lib/libdtrace/com
 a marked item. The maintainer decided each difference the same day, and the files were changed to
 follow the sources where noted:
 - `bufinfo_t`: illumos has the same ten members and types, with `b_lblkno` before `b_blkno`; FreeBSD
-  has `b_blkno` first, as `io.d`, but adds `b_cmd`, makes `b_bcount` a `long` and has no `b_iodone`
-  or `b_edev`. The two sources disagree with each other. Decided: illumos's order; `io.d` now has
+  has `b_blkno` first, as `io.d` had, but adds `b_cmd`, makes `b_bcount` a `long` and has no `b_iodone`
+  or `b_edev`. The two sources disagree with each other. Decided: illumos's order, once measured on
+  Minkar's reference build (`offsetof` in D: `b_lblkno` comes first there too); `io.d` now has
   `b_lblkno` before `b_blkno`, and its mark is removed.
 - The binding of the `O_*` flags that illumos and FreeBSD also define (`O_ACCMODE`, `O_RDONLY`,
   `O_WRONLY`, `O_RDWR`, `O_APPEND`, `O_CREAT`, `O_EXCL`, `O_NOCTTY`, `O_NONBLOCK`, `O_SYNC`,
   `O_TRUNC`) is "1.1" in both, and that of `fds` "1.1" in illumos; `io.d` binds them to "1.0". The
-  other `O_*` flags and `DTYPE_*` are in neither. Decided: those eleven flags and `fds` are bound to
-  "1.1"; the rest stay "1.0" and marked.
+  other `O_*` flags and `DTYPE_*` are in neither. Measured on Minkar's reference build: `O_RDONLY`
+  compiles under `-xversion=1.0`, so it is bound to "1.0" there; `fds` could not be measured (that
+  build does not declare it). Decided: the reference's behaviour stays: every flag and `fds` stay
+  "1.0"; `O_RDONLY` is cited as measured, illumos and FreeBSD are recorded as differing, and the
+  rest stay marked.
 - `psinfo_t` and `lwpsinfo_t`: the members `darwin.d` shares with illumos's `procfs.h` are in
   illumos's relative order, but there `pr_fname`, `pr_psargs` and `pr_clname` are character arrays,
   `pr_argv` and `pr_envp` are `uintptr_t` and `pr_lwpid` is an `id_t`; FreeBSD has `pr_psargs` as a

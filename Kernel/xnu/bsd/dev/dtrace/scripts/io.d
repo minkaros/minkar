@@ -83,7 +83,9 @@ inline int B_WASDIRTY = 0x02000000;
 /*
  * The members, their order and types are illumos's bufinfo_t
  * (illumos-gate f28739e5d85ee5bb8b160d6adf16cde9d5a4b7c4,
- * usr/src/lib/libdtrace/common/io.d.in, CDDL-1.0).
+ * usr/src/lib/libdtrace/common/io.d.in, CDDL-1.0). The order of
+ * b_lblkno and b_blkno was also measured on Minkar's reference build
+ * (2026-12-14) and is the same.
  */
 typedef struct bufinfo {
 	int		b_flags;	/* B_* flags */
@@ -172,26 +174,27 @@ translator fileinfo_t < struct buf *B > {
 
 /*
  * open(2) flags, as fi_oflags shows them (<sys/fcntl.h>).
- * The flags bound to "1.1" are bound to that version in illumos
+ * O_RDONLY is bound to "1.0" as measured on Minkar's reference build
+ * (2026-12-14: it compiles under -xversion=1.0). illumos
  * (illumos-gate f28739e5d85ee5bb8b160d6adf16cde9d5a4b7c4,
- * usr/src/lib/libdtrace/common/io.d.in, CDDL-1.0) and in FreeBSD
- * (release/14.2.0, cddl/lib/libdtrace/io.d, CDDL-1.0); fds below as in
- * illumos's io.d.in.
- * MINKAR-INTERFACE-UNSOURCED: the D version the flags still bound to "1.0"
- * (neither source defines them) and DTYPE_* are bound to.
+ * usr/src/lib/libdtrace/common/io.d.in, CDDL-1.0) and FreeBSD
+ * (release/14.2.0, cddl/lib/libdtrace/io.d, CDDL-1.0) bind it, and the
+ * other ten flags they define, to "1.1": they differ from the measurement.
+ * MINKAR-INTERFACE-UNSOURCED: the D version the other flags, DTYPE_* and
+ * fds are bound to ("1.0" here; fds could not be measured).
  */
 inline int O_RDONLY = 0x00000000;
-#pragma D binding "1.1" O_RDONLY
+#pragma D binding "1.0" O_RDONLY
 inline int O_WRONLY = 0x00000001;
-#pragma D binding "1.1" O_WRONLY
+#pragma D binding "1.0" O_WRONLY
 inline int O_RDWR = 0x00000002;
-#pragma D binding "1.1" O_RDWR
+#pragma D binding "1.0" O_RDWR
 inline int O_ACCMODE = 0x00000003;
-#pragma D binding "1.1" O_ACCMODE
+#pragma D binding "1.0" O_ACCMODE
 inline int O_NONBLOCK = 0x00000004;
-#pragma D binding "1.1" O_NONBLOCK
+#pragma D binding "1.0" O_NONBLOCK
 inline int O_APPEND = 0x00000008;
-#pragma D binding "1.1" O_APPEND
+#pragma D binding "1.0" O_APPEND
 inline int O_SHLOCK = 0x00000010;
 #pragma D binding "1.0" O_SHLOCK
 inline int O_EXLOCK = 0x00000020;
@@ -199,21 +202,21 @@ inline int O_EXLOCK = 0x00000020;
 inline int O_ASYNC = 0x00000040;
 #pragma D binding "1.0" O_ASYNC
 inline int O_SYNC = 0x00000080;
-#pragma D binding "1.1" O_SYNC
+#pragma D binding "1.0" O_SYNC
 inline int O_NOFOLLOW = 0x00000100;
 #pragma D binding "1.0" O_NOFOLLOW
 inline int O_CREAT = 0x00000200;
-#pragma D binding "1.1" O_CREAT
+#pragma D binding "1.0" O_CREAT
 inline int O_TRUNC = 0x00000400;
-#pragma D binding "1.1" O_TRUNC
+#pragma D binding "1.0" O_TRUNC
 inline int O_EXCL = 0x00000800;
-#pragma D binding "1.1" O_EXCL
+#pragma D binding "1.0" O_EXCL
 inline int O_RESOLVE_BENEATH = 0x00001000;
 #pragma D binding "1.0" O_RESOLVE_BENEATH
 inline int O_EVTONLY = 0x00008000;
 #pragma D binding "1.0" O_EVTONLY
 inline int O_NOCTTY = 0x00020000;
-#pragma D binding "1.1" O_NOCTTY
+#pragma D binding "1.0" O_NOCTTY
 inline int O_DIRECTORY = 0x00100000;
 #pragma D binding "1.0" O_DIRECTORY
 inline int O_SYMLINK = 0x00200000;
@@ -298,4 +301,4 @@ inline fileinfo_t fds[int fd] = xlate <fileinfo_t> (
     (fd >= 0 && fd < curproc->p_fd.fd_nfiles) ?
     curproc->p_fd.fd_ofiles[fd] : (struct fileproc *)NULL);
 #pragma D attributes Stable/Stable/Common fds
-#pragma D binding "1.1" fds
+#pragma D binding "1.0" fds
