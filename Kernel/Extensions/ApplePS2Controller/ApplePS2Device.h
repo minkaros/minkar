@@ -27,6 +27,19 @@
  *  [atkbd]  FreeBSD release/14.2.0, sys/dev/atkbdc/atkbd.c (BSD-2-Clause;
  *           the numbers and their meaning only): how its keyboard driver
  *           reads the bytes the keyboard sends.
+ *  [nb-kbd] NetBSD src at commit 801ea1ad6f14feab69b483488d687ff4efba8e59,
+ *           sys/dev/pckbport/pckbdreg.h (no license header of its own, so
+ *           under the BSD license NetBSD publishes its repository with;
+ *           the numbers and their meaning only).
+ *  [nb-pms] the same commit's sys/dev/pckbport/pmsreg.h (likewise).
+ *  [haiku]  Haiku at commit 32e15a42c828a983eb58b9ca54065d2681475a2f,
+ *           src/add-ons/kernel/bus_managers/ps2/ps2_defs.h (MIT; the
+ *           numbers and their meaning only).
+ *  [aeb]    Andries Brouwer, "Keyboard scancodes", version 1.2g of
+ *           2009-07-07, aeb.win.tue.nl/linux/kbd/ (a public document; facts
+ *           only, a number and its meaning): sections 1 (scancodes-1),
+ *           11 (scancodes-11, the 8042), 12 (scancodes-12, keyboard
+ *           commands) and 13 (scancodes-13, the mouse).
  * The marks of Docs/Licensing.md ("Interface values without a source")
  * say what no allowed input gives.
  */
@@ -66,11 +79,13 @@
 
 /* Command byte bits. [linux] I8042_CTR_KBDINT, _AUXINT, _KBDDIS, _AUXDIS,
  * _XLATE.
- * MINKAR-INTERFACE-UNSOURCED: kCB_SystemFlag has no allowed input and is
- * not defined (a provisional value is never written); the controller
- * keeps the command byte's other bits as it reads them. [atkbdcreg] names
- * a bit of the command byte KBD_RESERVED_BITS, reserved, not a system
- * flag, so it is not a source for it. */
+ * kCB_SystemFlag, which nothing in the tree sets, is not defined; the
+ * controller keeps the command byte's other bits as it reads them. It has
+ * a source, should it be needed: 0x04, [aeb] 11.2, the command byte's
+ * bit 2, "System flag" (SYSF), shown in bit 2 of the status register.
+ * Not cited for it: [atkbdcreg]'s KBD_RESERVED_BITS (a reserved bit), and
+ * NetBSD's and OpenBSD's i8042reg.h, whose KC8_CPU names bit 2 of the
+ * command byte otherwise and whose KBS_WARM is a status bit. */
 #define kCB_EnableKeyboardIRQ	0x01
 #define kCB_EnableMouseIRQ	0x02
 #define kCB_DisableKeyboardClock 0x10
@@ -88,9 +103,12 @@
 #define kDP_SetDefaults		0xF6
 /* Sent when a driver stops. [atkbdcreg] KBDC_DISABLE_KBD and
  * PSMC_DISABLE_DEV give this value for disabling the keyboard and the
- * mouse. MINKAR-INTERFACE-UNSOURCED: that the device also goes back to its
- * defaults, as the name says, has no allowed input. Kept because the
- * drivers use it; the maintainer decides. */
+ * mouse. To the keyboard it also restores the defaults, as the name says:
+ * [aeb] 12, command f5, "Set defaults and disable keyboard"; [nb-kbd]
+ * KBC_DISABLE, as KBC_SETDEFAULT but also disabling key scanning. To the
+ * mouse it only disables: [aeb] 13, command f5, "Mouse disable", which
+ * stops data reporting; [nb-pms] PMS_DEV_DISABLE ("mouse off"). Disabling
+ * is what the drivers need of it. */
 #define kDP_SetDefaultsAndDisable 0xF5
 /*
  * Device commands that nothing in the tree sends, so they are not defined
@@ -100,12 +118,13 @@
  * kDP_Reset (KBDC_RESET_KBD and PSMC_RESET_DEV), kDP_SetMouseScaling1To1
  * (PSMC_SET_SCALING11), kDP_SetMouseScaling2To1 (PSMC_SET_SCALING21),
  * kDP_SetMouseResolution (PSMC_SET_RESOLUTION), kDP_SetMouseStreamMode
- * (PSMC_SET_STREAM_MODE), kDP_RequestMouseData (PSMC_SEND_DEV_DATA).
- * MINKAR-INTERFACE-UNSOURCED: kDP_Resend ([atkbdcreg] has a device's
- * reply asking to resend, not a command) and kDP_GetMouseInformation
- * ([atkbdcreg] has PSMC_SEND_DEV_STATUS, a status request, not named as
- * information) have no allowed input; a provisional value is never
- * written.
+ * (PSMC_SET_STREAM_MODE), kDP_RequestMouseData (PSMC_SEND_DEV_DATA),
+ * kDP_Resend (0xFE: [aeb] 12 and 13, command fe, "Resend", a command to
+ * the keyboard or the mouse; [nb-kbd] KBC_RESEND, asking the keyboard to
+ * resend its last byte; not the device's reply kSC_Resend, although the
+ * number is the same) and kDP_GetMouseInformation (0xE9: [aeb] 12, "Get
+ * mouse information", and 13, command e9, a status request that returns
+ * three bytes; [haiku] PS2_CMD_MOUSE_GET_INFO).
  */
 
 /* Bytes from the devices. kSC_Extend and kSC_UpBit: [atkbd], which takes
@@ -119,12 +138,17 @@
 #define kSC_Resend		0xFE
 /*
  * Nothing in the tree reads kSC_Echo, kSC_Pause or kSC_SelfTestPassed, so
- * they are not defined. kSC_Echo has a source ([atkbdcreg] KBD_ECHO).
- * MINKAR-INTERFACE-UNSOURCED: kSC_Pause and kSC_SelfTestPassed have no
- * allowed input ([atkbd] shows the prefix the Pause key sends, not that
- * it is kSC_Pause; [atkbdcreg] has the reply to a reset, KBD_RESET_DONE,
- * and to the controller's test, KBD_DIAG_DONE, not one named as a
- * self-test); a provisional value is never written.
+ * they are not defined. kSC_Echo has a source ([atkbdcreg] KBD_ECHO), and
+ * so has kSC_SelfTestPassed (0xAA: [aeb] 1.2, "BAT (Basic Assurance Test)
+ * OK", and 12, command ff, whose self-test returns aa when it passes;
+ * [nb-kbd] KBR_BAT_DONE). Not cited for it: [haiku]
+ * PS2_REPLY_TEST_PASSED, the 8042's own reply to its self-test ([aeb]
+ * 11.3, command aa), not a device's.
+ * MINKAR-INTERFACE-UNSOURCED: kSC_Pause has no allowed input: [aeb] 1
+ * gives the sequence the Pause key sends in set 1 (e1 1d 45 e1 9d c5, its
+ * prefix e1 used by that key only) and [atkbd] its prefix, but no source
+ * says which single byte kSC_Pause is; a provisional value is never
+ * written.
  */
 
 /*
