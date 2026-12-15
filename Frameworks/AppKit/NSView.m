@@ -2012,6 +2012,7 @@ static char inputContextKey;
    if(removeFrom==nil)
     return;
    [removeFrom willRemoveSubview:self];
+   NSLayoutViewWillLeaveSuperview(self,removeFrom);
    [self _deepResignFirstResponder];
    [self _setSuperview:nil];
    [self _setWindow:nil];

@@ -44,8 +44,11 @@ static NSDocumentController *shared=nil;
 }
 
 -init {
+   /* The first controller made (by the app, a nib, or a subclass) is the
+      shared one for the life of the app: it is kept even when its maker
+      lets it go (a nib's top-level object, an autoreleased instance). */
    if(shared==nil)
-    shared=self;
+    shared=[self retain];
 
    _documents=[NSMutableArray new];
    _fileTypes=[[[[NSBundle mainBundle] infoDictionary] objectForKey:@"CFBundleDocumentTypes"] retain];
