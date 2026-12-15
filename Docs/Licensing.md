@@ -262,7 +262,6 @@ nothing that is not listed here.
 | `Apple8259PIC.h`, `AppleAPIC.h` | The order of the virtual methods and the members of the 8259 and I/O APIC controller classes | As written |
 | `PICShared.h`, `AppleAPIC.cpp` | Whether the first word of an interrupt specifier on the I/O APIC is the GSI or the controller's pin | Read as the GSI (the same on an I/O APIC whose first GSI is 0) |
 | `PICShared.h`, `AppleAPIC.cpp` | The name of the platform function called on the interrupt controllers around system sleep | Not defined; the controllers answer no such function |
-| `Apple8259PIC.h` | `kClockIRQ`, the 8259 line of the system timer: none of FreeBSD's sources (below, group unsourced-3) says which line it is. The other 8259 values marked on 14 Dec 2026 now cite those sources | As written |
 | `PICShared.h` | The values of `kInterruptTriggerLevel` and `kInterruptPolarityLow` (marked 14 Dec 2026) | As written |
 | `IOACPITypes.h` | The layout of `IOACPIAddress` | As written; `IOACPIAddressSpaceDescriptor` is left out, nothing in the tree asks for it |
 | `IOACPITypes.h` | The values of the ACPI device types | `kIOACPIDeviceTypeDevice` is 0, which a new device takes; the others are not defined |
@@ -320,8 +319,22 @@ addresses and the ports `atpic.c` writes each word to), and the ICW1, ICW4, OCW2
 matched the values already written, and none changed. Three bits have another name there: Minkar's
 `kPIC_ICW1_MBO`, `kPIC_ICW4_uPM` and `kPIC_OCW3_MBO` are FreeBSD's `ICW1_RESET`, `ICW4_8086` and
 `OCW3_SEL`, whose meaning the same header gives. OCW2's level mask is the sum of its three level bits.
-`kClockIRQ` has no source there and stays marked; `PICShared.h`'s marks are IOKit's interface, not the
-chip's, and FreeBSD does not give them for Darwin.
+`kClockIRQ` had no source there and stayed marked (group unsourced-4 cited it, below); `PICShared.h`'s
+marks are IOKit's interface, not the chip's, and FreeBSD does not give them for Darwin.
+
+**The system timer's 8259 line (15 Dec 2026, group unsourced-4).** `kClockIRQ` of `Apple8259PIC.h`
+was taken from FreeBSD's sources at the tag `release/14.2.0` (commit
+`c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7`), the file's license checked by its own header, the number
+and its meaning only (no code, comments or structures): `sys/x86/isa/clock.c` (BSD-3-Clause; SHA-256
+`2221b64561be5266b0cb619a6509e08892c5c0644e23514eade9652fc8f2df63`), the i8254 timer's driver, whose
+`attimer_attach` takes the timer's interrupt as source 0 (`intr_lookup_source(0)` and the IRQ resource
+0) and hooks its interrupt handler to it. That number is FreeBSD's own; group unsourced-3's
+`sys/x86/isa/atpic.c` (above) closes what it means on the 8259s: source 0 is `INTSRC(0)`, line
+0 % 8 on chip 0 / 8, the master (`IO_ICU1`'s, IRQ base 0), and `atpic_vector`, the number
+`atpic_handle_intr` indexes its sources by, is the chip's IRQ base plus the line. So the timer is
+line 0 of the master, the value already written, which did not change; `Apple8259PIC.h` cites both
+files and its mark is removed. The comment-stripped files are the same as before and the compiled
+objects match.
 
 **The D libraries' values (14 Dec 2026, group unsourced-2).** The marks of `darwin.d` and `io.d`
 that are DTrace's common interface (the order and types of the translated structures' members, the

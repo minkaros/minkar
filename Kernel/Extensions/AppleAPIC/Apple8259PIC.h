@@ -26,15 +26,23 @@
  * The sources cited below are FreeBSD's, at the tag release/14.2.0 (commit
  * c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7), each license checked by the file's own
  * header: sys/dev/ic/i8259.h (BSD-2-Clause), sys/x86/isa/icu.h (BSD-3-Clause),
- * sys/x86/isa/atpic.c (BSD-2-Clause), sys/x86/isa/elcr.c (BSD-2-Clause) and
- * sys/isa/isareg.h (BSD-3-Clause). Only the numbers and their meaning are taken.
+ * sys/x86/isa/atpic.c (BSD-2-Clause), sys/x86/isa/elcr.c (BSD-2-Clause),
+ * sys/isa/isareg.h (BSD-3-Clause) and sys/x86/isa/clock.c (BSD-3-Clause). Only
+ * the numbers and their meaning are taken.
  */
 
 /* Lines: 8 on each chip.
  * kNumVectors: atpic.c, NUM_ISA_IRQS (the lines of both chips; INTSRC puts
  * line n on chip n / 8).
  * kPICSlaveID: icu.h, ICU_SLAVEID (the master's line the slave is wired to).
- * MINKAR-INTERFACE-UNSOURCED: kClockIRQ cites no source. */
+ * kClockIRQ: FreeBSD release/14.2.0, sys/x86/isa/clock.c (BSD-3-Clause), whose
+ * attimer_attach takes the i8254 system timer's interrupt as source 0
+ * (intr_lookup_source(0), line 574; the IRQ resource 0 to 0, line 596) and
+ * hooks clkintr to it (line 604). atpic.c says that source 0 of the 8259s is
+ * line 0 of the master: INTSRC(0) (lines 115 and 157) puts it on chip 0 / 8,
+ * atpics[0], which is IO_ICU1's with IRQ base 0 (line 152), as line 0 % 8, and
+ * atpic_vector gives the base plus the line (lines 93 and 314-319), the number
+ * atpic_handle_intr indexes its sources by (line 530). */
 #define kNumVectors             16
 #define kPICSlaveID             2       /* the master's line for the slave */
 #define kClockIRQ               0
