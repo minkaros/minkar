@@ -11,7 +11,7 @@
 # (Darwin 25.5.0 on devel), the third is Minkar's. "Pre Alpha" says it is
 # still being made.
 PROD_VERSION = 25.5.0
-PROD_COMPAT_VERSION = 11.0
+PROD_COMPAT_VERSION = 26.0
 PROD_FAMILY = Pre Alpha
 
 # Set ONE arch and ONE config
@@ -142,7 +142,7 @@ DARWIN_MAJOR = ${DARWIN_VERSION:C/\..*//}
 DARWIN_MINOR = ${DARWIN_VERSION:C/^[0-9]*\.//:C/\..*//}
 DARWIN_PATCH = ${DARWIN_VERSION:C/^[0-9]*\.[0-9]*\.?//}
 
-MACOSX_DEPLOYMENT_TARGET = 11.0
+MACOSX_DEPLOYMENT_TARGET = 26.0
 
 # Nested build systems (ninja, GNU make) under bmake -j each take one of
 # bmake's job slots but run many jobs of their own: several at once took
@@ -222,7 +222,7 @@ SOURCE_DATE_EPOCH != git -c safe.directory='*' -C ${ROOT_SOURCE_DIR} log -1 --fo
 .if empty(SOURCE_DATE_EPOCH)
 SOURCE_DATE_EPOCH = 0
 .endif
-MACOS_VERSION_MIN = 11.0
+MACOS_VERSION_MIN = 26.0
 
 RUNTIME_SPEC_PATH = ${ROOT_SOURCE_DIR}/Developer/xcbuild/Specifications
 

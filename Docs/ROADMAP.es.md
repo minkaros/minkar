@@ -32,9 +32,12 @@ las macros de disponibilidad usan el número de versión.
 ## Versiones
 
 La versión de Minkar sigue el número de Darwin de su kernel. `ProductVersion` va aparte:
-indica el nivel de compatibilidad (11.0 desde el 14 dic 2026, por decisión del mantenedor;
-antes 10.15), nunca la versión de Minkar, y sube cuando las apps designadas que necesitan
-uno mayor pasan el gate BC.
+indica el nivel de compatibilidad, nunca la versión de Minkar. Desde el 14 dic 2026 es 26.0
+(API 25, una por detrás de la API actual de la plataforma de referencia), por decisión del
+mantenedor; fue 10.15, y 11.0 ese mismo día antes. Ya no sube por conjuntos de apps: las apps
+designadas que retroceden con 26.0 respecto a 10.15 se recuperan de una en una, y `main` no
+avanza (ni se publica 25.5.0) hasta que el gate BC con 26.0 iguale o supere la matriz de
+`a49867a365` (6 apps funcionando, Cyberduck con ventana).
 
 | Minkar | Kernel | Qué la cierra |
 | --- | --- | --- |
@@ -253,9 +256,9 @@ Detalle en [GPU.md](GPU.md).
 
 La etapa 3 y KX2 están hechos (14 dic 2026); KX3, `devel` con Darwin 25, está hecho en cuanto a la rama.
 
-En 25.x, después de KX3: los casos del cargador (BC2), y la subida de `ProductVersion` por
-encima de 11.0 cuando el siguiente grupo de apps designadas pase el gate BC;
-KeepingYouAwake, el audio USB (AU7), el reposo (S3), las apps A5–A10, MB4, D4, K4, R2, R3 y
+En 25.x, después de KX3: los casos del cargador (BC2); las apps que retroceden con
+`ProductVersion` 26.0 recuperadas, y después VLC, KeepingYouAwake, Cyberduck, VSCodium,
+Transmission, LibreOffice e IINA, una por paso con el gate BC; el audio USB (AU7), el reposo (S3), las apps A5–A10, MB4, D4, K4, R2, R3 y
 las pruebas en el PC 2. La GPU (R2b en el PC 1) en paralelo.
 
 ## Riesgos

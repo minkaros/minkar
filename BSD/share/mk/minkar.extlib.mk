@@ -144,7 +144,7 @@ PIP_WHEEL =		pip-25.0.1-py3-none-any.whl
 PIP_URL =		https://files.pythonhosted.org/packages/c9/bc/b7db44f5f39f9d0494071bddae6880eb645970366d0a200022a1a93d57f5/${PIP_WHEEL}
 PIP_SHA256 =		c46efd13b6aa8279f33f2864459c8ce587ea6a1a59ee20de055868d8f7688f7f
 
-TARGET_FLAGS =		-target x86_64-apple-macosx11.0 --sysroot=${SDK} -mmacos-version-min=11.0
+TARGET_FLAGS =		-target x86_64-apple-macosx26.0 --sysroot=${SDK} -mmacos-version-min=26.0
 WARN_FLAGS =		-Wno-nullability-completeness -Wno-incompatible-sysroot
 
 # The toolchain's clang refuses more than one *_DEPLOYMENT_TARGET in the
@@ -272,7 +272,7 @@ ${CMAKE_TC}: ${MK_DIR}/minkar.extlib.mk
 	  echo 'set(CMAKE_INSTALL_NAME_TOOL ${TC}/install_name_tool)'; \
 	  echo 'set(CMAKE_LINKER ${TC}/ld64)'; \
 	  echo 'set(CMAKE_OSX_SYSROOT ${SDK})'; \
-	  echo 'set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0)'; \
+	  echo 'set(CMAKE_OSX_DEPLOYMENT_TARGET 26.0)'; \
 	  echo 'set(CMAKE_C_FLAGS_INIT "${TARGET_FLAGS} ${WARN_FLAGS}")'; \
 	  echo 'set(CMAKE_CXX_FLAGS_INIT "${TARGET_FLAGS} ${WARN_FLAGS}")'; \
 	  echo 'set(CMAKE_SHARED_LINKER_FLAGS_INIT "${TARGET_FLAGS} -fuse-ld=${TC}/ld64")'; \
@@ -295,7 +295,7 @@ AUTOTOOLS_ENV =	CC="${EXTLIB_CC} ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -Qunused-ar
 		LDFLAGS="-fuse-ld=${TC}/ld64" AR=${TC}/llvm-ar RANLIB=${TC}/llvm-ranlib \
 		NM=${TC}/llvm-nm STRIP=${TC}/llvm-strip LD=${TC}/ld64 \
 		OTOOL=${TC}/otool OTOOL64=${TC}/otool lt_cv_prog_gnu_ld=no \
-		MACOSX_DEPLOYMENT_TARGET=11.0
+		MACOSX_DEPLOYMENT_TARGET=26.0
 
 # Meson, pinned, in a venv shared by the external libraries. They build in
 # parallel: under a lock, the first one makes it and the others wait and

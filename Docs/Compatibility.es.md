@@ -22,15 +22,15 @@ binarios designados solo los de iTerm2 y VSCodium usan chained fixups, y ninguno
 todavía a dyld: iTerm2 se detiene en su firma y VSCodium en su imagen de disco APFS.
 
 <!-- compat:matrix:begin -->
-_Comprobado: 2026-12-14 on 330d493697+; ProductVersion 11.0; the gate took 12 minutes._
+_Comprobado: 2026-12-15 on dc0612974a+; ProductVersion 26.0; the gate took 12 minutes._
 
-6 de 16 apps funcionan; 1 más muestran una ventana.
+5 de 16 apps funcionan; 1 más muestran una ventana.
 
 ### El conjunto 19 (BC4)
 
 | App | Versión | Mínima | Arquitecturas | Resultado | Menús | Motivo |
 | --- | --- | --- | --- | --- | --- | --- |
-| Firefox | 160.0 | 10.15 | arm64, x86_64 | `works` | sí | as minkar; a window at 0,22, 1280x708; menus, About, a local page loaded, its title shown, Quit and a second launch |
+| Firefox | 160.0 | 10.15 | arm64, x86_64 | `window` | sí | as minkar; a window at 0,22, 1280x708; works: menus: About (the app menu's first item) showed no window |
 | HexFiend | 2.18.1 | 10.14.6 | arm64, x86_64 | `works` | sí | as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch |
 | KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `no-window` | no | as minkar; running after 40s without a document window (only a panel, 416x169, at level 8);  |
 | Platypus | 5.4.1 | 10.11 | arm64, x86_64 | `works` | sí | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
@@ -41,16 +41,16 @@ _Comprobado: 2026-12-14 on 330d493697+; ProductVersion 11.0; the gate took 12 mi
 
 | App | Versión | Mínima | Arquitecturas | Resultado | Menús | Motivo |
 | --- | --- | --- | --- | --- | --- | --- |
-| Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | sí | as minkar; a window at 2,257, 621x529; works: no check of its own action yet |
-| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2880]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
-| iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `min-version` | no | requires 13.0, Minkar reports 11.0; run anyway: signature: as minkar; MinkarCodeIntegrity: refused /Applications/iTerm.app/Contents/MacOS/iTerm2: restricted entitlement keychain-access-groups outside the trust cache |
-| KeePassXC | 2.8.0 | 12.0 | x86_64 | `min-version` | no | requires 12.0, Minkar reports 11.0; run anyway: signature: as minkar; MinkarCodeIntegrity: refused /Applications/KeePassXC.app/Contents/MacOS/KeePassXC: restricted entitlement keychain-access-groups outside the trust cache |
-| LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `no-load` | no | as minkar; dyld[3317]: Library not loaded: /System/Library/Frameworks/Kerberos.framework/Versions/A/Kerberos Referenced from: <86541FA5-8982-3C73-909D-AF830383A5A3> /Applications/LibreOffice.app/Contents/Frameworks/libmergedlo.dylib Reason: tried: '/System/Library/Frameworks/Kerberos.framework/Versi |
+| Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `at-start` | no | as minkar; exit status 0, after its main started; it crashed (the kernel kept its corpse);  |
+| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2822]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
+| iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/iTerm.app/Contents/MacOS/iTerm2: restricted entitlement keychain-access-groups outside the trust cache |
+| KeePassXC | 2.8.0 | 12.0 | x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/KeePassXC.app/Contents/MacOS/KeePassXC: restricted entitlement keychain-access-groups outside the trust cache |
+| LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `no-load` | no | as minkar; dyld[3236]: Library not loaded: /System/Library/Frameworks/Kerberos.framework/Versions/A/Kerberos Referenced from: <86541FA5-8982-3C73-909D-AF830383A5A3> /Applications/LibreOffice.app/Contents/Frameworks/libmergedlo.dylib Reason: tried: '/System/Library/Frameworks/Kerberos.framework/Versi |
 | Skim | 1.7.19 | 10.13 | arm64, x86_64 | `works` | sí | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
-| Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `min-version` | no | requires 12.0, Minkar reports 11.0; run anyway: no-load: as minkar; dyld[2176]: Library not loaded: /System/Library/Frameworks/QuickLookUI.framework/Versions/A/QuickLookUI Referenced from: <31BF0B62-47E8-3703-BDF9-DB0914696214> /Applications/Transmission.app/Contents/MacOS/Transmission (built for macOS 12.0 which is newer than running OS) Reason: tried: ' |
-| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `min-version` | no | requires 12.0, Minkar reports 11.0; run anyway: signature: as minkar; MinkarCodeIntegrity: refused /Applications/UTM.app/Contents/MacOS/UTM: restricted entitlement com.apple.vm.device-access outside the trust cache |
-| VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `no-window` | no | as minkar; running after 40s without a document window (only a panel, 472x195, at level 8); 2026-12-14 23:52:23.748 VLC[2309:10a4a45c0] PDF unimplemented: /work/build/rename-clean/minkar/Frameworks/Onyx2D/O2PDFOperators.m 605 SMask not implemented, name=None |
-| VSCodium | 1.143.17232 | 12.0 | x86_64 | `min-version` | no | requires 12.0, Minkar reports 11.0; run anyway: install: hdiutil attach: hdiutil: attach failed - no mountable file systems |
+| Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2118]: Library not loaded: /System/Library/Frameworks/QuickLookUI.framework/Versions/A/QuickLookUI Referenced from: <31BF0B62-47E8-3703-BDF9-DB0914696214> /Applications/Transmission.app/Contents/MacOS/Transmission Reason: tried: '/System/Library/Frameworks/QuickLookUI.framework/Versi |
+| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/UTM.app/Contents/MacOS/UTM: restricted entitlement com.apple.vm.device-access outside the trust cache |
+| VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `no-window` | no | as minkar; running after 40s without a document window (only a panel, 472x195, at level 8); 2026-12-15 07:12:50.305 VLC[2251:114d835c0] PDF unimplemented: /work/build/rename-clean/minkar/Frameworks/Onyx2D/O2PDFOperators.m 605 SMask not implemented, name=None |
+| VSCodium | 1.143.17232 | 12.0 | x86_64 | `install` | no | hdiutil attach: hdiutil: attach failed - no mountable file systems |
 
 Resultados, del que menos llega al que más:
 

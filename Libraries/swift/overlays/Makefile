@@ -20,7 +20,7 @@ FETCH =		sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
 CACHE ?=	${ROOT_BINARY_DIR:U${.OBJDIR}}/src-cache
 TC =		${TOOLCHAIN}/usr/bin
 RESOURCE =	${TOOLCHAIN}/usr/lib/swift/macosx
-TRIPLE =	x86_64-apple-macosx11.0
+TRIPLE =	x86_64-apple-macosx26.0
 MODTRIPLE =	x86_64-apple-macos
 
 PATCHES =	0001-dispatch-without-runtime-headers.patch \

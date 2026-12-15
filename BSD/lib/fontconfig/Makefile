@@ -25,7 +25,7 @@ FC_CURRENT !=	echo $$((${FC_LIBT:[1]} + 1)).0.0
 DYLIB =		libfontconfig.${FC_MAJOR}.dylib
 LIB_DEST =	/usr/lib/webkit
 DEV_DEST =	/usr/local/webkit
-TARGET_FLAGS =	-target x86_64-apple-macosx11.0 --sysroot=${SDK} -mmacos-version-min=11.0
+TARGET_FLAGS =	-target x86_64-apple-macosx26.0 --sysroot=${SDK} -mmacos-version-min=26.0
 HEADERS =	fcfreetype.h fcprivate.h fontconfig.h
 
 all: install-fontconfig

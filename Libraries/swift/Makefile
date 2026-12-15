@@ -35,8 +35,12 @@ BUILD =		${.OBJDIR}/build
 SHIMS =		${.OBJDIR}/shims
 CROSS =		${.OBJDIR}/darwin-toolchain.cmake
 LIBDIR =	${BUILD}/lib/swift/macosx/x86_64
-LIBS =		libswiftCore.dylib libswiftDarwin.dylib libswift_Concurrency.dylib
-TARGETS =	swiftCore-macosx-x86_64 swiftDarwin-macosx-x86_64 swift_Concurrency-macosx-x86_64
+# _Builtin_float: Swift's overlay for clang's float.h module, which code
+# built against an SDK of 15.0 or later (this one says 26.0) links to.
+LIBS =		libswiftCore.dylib libswiftDarwin.dylib libswift_Concurrency.dylib \
+		libswift_Builtin_float.dylib
+TARGETS =	swiftCore-macosx-x86_64 swiftDarwin-macosx-x86_64 swift_Concurrency-macosx-x86_64 \
+		swift_Builtin_float-macosx-x86_64
 
 TOOLENV =	env -u MACOSX_DEPLOYMENT_TARGET PATH=${SHIMS}:$${PATH}
 

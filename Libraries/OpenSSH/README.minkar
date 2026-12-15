@@ -28,7 +28,7 @@ Our files:
       --without-hardening --disable-security-key --disable-pkcs11
 
   (CC is the toolchain's clang; CPPFLAGS, CFLAGS and LDFLAGS all carry
-  --sysroot=<SDK> -mmacos-version-min=11.0, or the header checks see the
+  --sysroot=<SDK> -mmacos-version-min=26.0, or the header checks see the
   host's headers.)
   Run it again when updating OpenSSH.
 * include/ - the headers configure makes in openbsd-compat/include for

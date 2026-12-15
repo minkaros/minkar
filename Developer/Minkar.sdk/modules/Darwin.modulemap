@@ -5,12 +5,21 @@
 // The C library and the system interfaces as a module, for Swift's
 // "import Darwin" (the overlay in Libraries/swift adds to it) and for
 // clang modules: usr/include/module.modulemap in the SDK.
-module Darwin [system] [extern_c] {
-  // The headers that define one type each (included by many others): a
-  // submodule each, so a type is visible wherever a header that uses it is.
+// The headers that define one type each (included by many others): a
+// submodule each, so a type is visible wherever a header that uses it is.
+// A module of their own, outside Darwin: the SDK says 26.0, so clang keeps
+// its own headers (stdint.h and the like) in modules of their own, and
+// those reach these types; were the types in Darwin, which includes
+// clang's headers, the two would depend on each other.
+module _DarwinTypes [system] [extern_c] {
   module _types_sys { umbrella "sys/_types" module * { export * } }
   module _types_pthread { umbrella "sys/_pthread" module * { export * } }
   module _types { umbrella "_types" module * { export * } }
+  export *
+}
+
+module Darwin [system] [extern_c] {
+  export _DarwinTypes
   module C {
     module assert { textual header "assert.h" export * }
     module ctype { header "ctype.h" export * }
