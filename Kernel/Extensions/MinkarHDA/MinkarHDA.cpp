@@ -900,6 +900,7 @@ MinkarHDA::tellDisplayAudioStarts()
     if (!fDisplay || fDisplayTold || fPCI == NULL)
         return;
     fDisplayTold = true;
+    LOG("a display's audio starts");
     OSIterator *it = IOService::getMatchingServices(IOService::serviceMatching("IOFramebuffer"));
     if (it == NULL)
         return;
@@ -910,8 +911,10 @@ MinkarHDA::tellDisplayAudioStarts()
         if (pci == NULL || pci->getBusNumber() != fPCI->getBusNumber() ||
             pci->getDeviceNumber() != fPCI->getDeviceNumber())
             continue;
-        if (fn != NULL)
-            fb->callPlatformFunction(fn, false, NULL, NULL, NULL, NULL);
+        if (fn != NULL) {
+            IOReturn r = fb->callPlatformFunction(fn, false, NULL, NULL, NULL, NULL);
+            LOG("a display's audio starts: told %s (0x%x)", fb->getName(), r);
+        }
     }
     OSSafeReleaseNULL(fn);
     it->release();

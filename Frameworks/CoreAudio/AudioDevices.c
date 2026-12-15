@@ -241,7 +241,7 @@ static Boolean isDisplayAudio(const Device *d) {
 
 /* The default output: the first device that is not a display's (the
    computer's own outputs), else the first device. */
-AudioDeviceID _AudioDeviceDefaultOutput(void) {
+static AudioDeviceID firstOutput(void) {
     AudioDeviceID id = kAudioObjectUnknown;
 
     pthread_mutex_lock(&devicesLock);
@@ -256,6 +256,76 @@ AudioDeviceID _AudioDeviceDefaultOutput(void) {
         id = devices[0].id;
     pthread_mutex_unlock(&devicesLock);
     return id;
+}
+
+/*
+ * The user's choice of output, kept as the device's UID in the user's
+ * preferences (domain org.minkar.audio), so every process plays to it and
+ * it is kept when the device comes back; a device that is not there is
+ * passed over. The system output (alerts, sound effects) follows the
+ * default output unless it was chosen apart.
+ */
+#define kAudioPreferences          CFSTR("org.minkar.audio")
+#define kDefaultOutputKey          CFSTR("DefaultOutputDevice")
+#define kDefaultSystemOutputKey    CFSTR("DefaultSystemOutputDevice")
+
+static int choiceToken = -1;
+static pthread_once_t choiceOnce = PTHREAD_ONCE_INIT;
+
+static void watchChoice(void) {
+    notify_register_check(kAudioDefaultOutputNotification, &choiceToken);
+}
+
+static AudioDeviceID chosenDevice(CFStringRef key) {
+    int changed = 0;
+
+    /* A choice made in another process since the last look. */
+    pthread_once(&choiceOnce, watchChoice);
+    if (choiceToken != -1 && notify_check(choiceToken, &changed) == NOTIFY_STATUS_OK && changed)
+        CFPreferencesAppSynchronize(kAudioPreferences);
+    CFPropertyListRef value = CFPreferencesCopyAppValue(key, kAudioPreferences);
+    AudioDeviceID id = kAudioObjectUnknown;
+
+    if (value != NULL && CFGetTypeID(value) == CFStringGetTypeID())
+        id = _AudioDeviceWithUID((CFStringRef)value);
+    if (value != NULL)
+        CFRelease(value);
+    return id;
+}
+
+AudioDeviceID _AudioDeviceDefaultOutput(void) {
+    AudioDeviceID id = chosenDevice(kDefaultOutputKey);
+
+    return id != kAudioObjectUnknown ? id : firstOutput();
+}
+
+AudioDeviceID _AudioDeviceDefaultSystemOutput(void) {
+    AudioDeviceID id = chosenDevice(kDefaultSystemOutputKey);
+
+    return id != kAudioObjectUnknown ? id : _AudioDeviceDefaultOutput();
+}
+
+/* A device chosen as the default output (system: the system output). The
+   default output's choice takes the system output with it, as long as that
+   was not chosen apart. Other processes hear of it by notification. */
+OSStatus _AudioDeviceSetDefaultOutput(AudioDeviceID id, Boolean system) {
+    char uid[512];
+
+    if (!_AudioDeviceGetUIDCString(id, uid, sizeof(uid)))
+        return kAudioHardwareBadDeviceError;
+    CFStringRef value = CFStringCreateWithCString(kCFAllocatorDefault, uid, kCFStringEncodingUTF8);
+    if (value == NULL)
+        return kAudioHardwareUnspecifiedError;
+    CFPreferencesSetAppValue(system ? kDefaultSystemOutputKey : kDefaultOutputKey, value, kAudioPreferences);
+    CFRelease(value);
+    Boolean saved = CFPreferencesAppSynchronize(kAudioPreferences);
+    notify_post(kAudioDefaultOutputNotification);
+    return saved ? noErr : kAudioHardwareUnspecifiedError;
+}
+
+/* Another process chose: read the preferences again. */
+void _AudioDeviceDefaultOutputChanged(void) {
+    CFPreferencesAppSynchronize(kAudioPreferences);
 }
 
 /* The first device with an input. */

@@ -1462,6 +1462,7 @@ MinkarAMDFramebuffer::callPlatformFunction(const OSSymbol *functionName, bool wa
     void *param1, void *param2, void *param3, void *param4)
 {
 	if (functionName != NULL && functionName->isEqualTo("MinkarHDMIAudioStart")) {
+		LOG("the display's audio starts%s", fHDMIPending ? ": to HDMI" : "");
 		if (!fHDMIPending)
 			return kIOReturnSuccess;
 		if (fHDMITimer != NULL)

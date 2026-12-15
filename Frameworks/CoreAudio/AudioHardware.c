@@ -92,7 +92,9 @@ OSStatus AudioObjectIsPropertySettable(AudioObjectID object, const AudioObjectPr
         return kAudioHardwareUnknownPropertyError;
     if (outIsSettable != NULL)
         *outIsSettable = object != kAudioObjectSystemObject ? _AudioDeviceIsPropertySettable(object, address)
-                                                            : address->mSelector == kAudioHardwarePropertyRunLoop;
+                                                            : (address->mSelector == kAudioHardwarePropertyRunLoop ||
+                                                               address->mSelector == kAudioHardwarePropertyDefaultOutputDevice ||
+                                                               address->mSelector == kAudioHardwarePropertyDefaultSystemOutputDevice);
     return noErr;
 }
 
@@ -156,8 +158,10 @@ OSStatus AudioObjectGetPropertyData(AudioObjectID object, const AudioObjectPrope
         break;
     }
     case kAudioHardwarePropertyDefaultOutputDevice:
-    case kAudioHardwarePropertyDefaultSystemOutputDevice:
         *(AudioObjectID *)outData = _AudioDeviceDefaultOutput();
+        break;
+    case kAudioHardwarePropertyDefaultSystemOutputDevice:
+        *(AudioObjectID *)outData = _AudioDeviceDefaultSystemOutput();
         break;
     case kAudioHardwarePropertyDefaultInputDevice:
         *(AudioObjectID *)outData = _AudioDeviceDefaultInput();
@@ -213,12 +217,15 @@ OSStatus AudioObjectSetPropertyData(AudioObjectID object, const AudioObjectPrope
         notificationRunLoop = *(const CFRunLoopRef *)data;
         return noErr;
     }
-    /* The default output is the first device, the only one for now. */
-    if ((address->mSelector == kAudioHardwarePropertyDefaultOutputDevice ||
-         address->mSelector == kAudioHardwarePropertyDefaultSystemOutputDevice) &&
-        dataSize >= sizeof(AudioObjectID) && data != NULL &&
-        *(const AudioObjectID *)data == _AudioDeviceDefaultOutput())
-        return noErr;
+    /* The default output and the system output: any device with an
+       output, kept for the user. */
+    if (address->mSelector == kAudioHardwarePropertyDefaultOutputDevice ||
+        address->mSelector == kAudioHardwarePropertyDefaultSystemOutputDevice) {
+        if (dataSize < sizeof(AudioObjectID) || data == NULL)
+            return kAudioHardwareBadPropertySizeError;
+        return _AudioDeviceSetDefaultOutput(*(const AudioObjectID *)data,
+            address->mSelector == kAudioHardwarePropertyDefaultSystemOutputDevice);
+    }
     return kAudioHardwareIllegalOperationError;
 }
 
@@ -320,15 +327,14 @@ static void volumeChanged(void) {
     pthread_mutex_unlock(&lock);
 }
 
-/* The device list changed (an aggregate made or destroyed): the system
-   object's listeners of it are told. */
-void _AudioHardwareDevicesChanged(void) {
+/* A property of the system object changed: its listeners of it are told. */
+static void systemPropertyChanged(AudioObjectPropertySelector selector) {
     pthread_mutex_lock(&lock);
     for (size_t i = 0; i < listenerCount; i++) {
         Listener l = listeners[i];
-        if (l.object != kAudioObjectSystemObject || !listensTo(&l, kAudioHardwarePropertyDevices))
+        if (l.object != kAudioObjectSystemObject || !listensTo(&l, selector))
             continue;
-        AudioObjectPropertyAddress address = { kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal,
+        AudioObjectPropertyAddress address = { selector, kAudioObjectPropertyScopeGlobal,
                                                kAudioObjectPropertyElementMain };
         if (l.block != NULL) {
             AudioObjectPropertyListenerBlock block = (AudioObjectPropertyListenerBlock)_Block_copy(l.block);
@@ -349,6 +355,11 @@ void _AudioHardwareDevicesChanged(void) {
     pthread_mutex_unlock(&lock);
 }
 
+/* The device list changed (an aggregate made or destroyed). */
+void _AudioHardwareDevicesChanged(void) {
+    systemPropertyChanged(kAudioHardwarePropertyDevices);
+}
+
 static void watchChanges(void) {
     static dispatch_once_t once;
 
@@ -357,6 +368,14 @@ static void watchChanges(void) {
         notify_register_dispatch(kVolumeChangedNotification, &token,
                                  dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0),
                                  ^(int t) { volumeChanged(); });
+        /* The default output chosen, here or in another process. */
+        notify_register_dispatch(kAudioDefaultOutputNotification, &token,
+                                 dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0),
+                                 ^(int t) {
+                                     _AudioDeviceDefaultOutputChanged();
+                                     systemPropertyChanged(kAudioHardwarePropertyDefaultOutputDevice);
+                                     systemPropertyChanged(kAudioHardwarePropertyDefaultSystemOutputDevice);
+                                 });
     });
 }
 
