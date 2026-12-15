@@ -262,8 +262,7 @@ nothing that is not listed here.
 | `Apple8259PIC.h`, `AppleAPIC.h` | The order of the virtual methods and the members of the 8259 and I/O APIC controller classes | As written |
 | `PICShared.h`, `AppleAPIC.cpp` | Whether the first word of an interrupt specifier on the I/O APIC is the GSI or the controller's pin | Read as the GSI (the same on an I/O APIC whose first GSI is 0) |
 | `PICShared.h`, `AppleAPIC.cpp` | The name of the platform function called on the interrupt controllers around system sleep | Not defined; the controllers answer no such function |
-| `Apple8259PIC.h` | The 8259 values that cite no source: `kNumVectors`, `kPICSlaveID`, `kClockIRQ`; the base ports 0x20 and 0xA0; which port (the base or the next) each command word goes to; `kPIC_ICW1_IC4`, `kPIC_ICW1_MBO`, `kPIC_ICW4_uPM`; OCW2's level mask, `kPIC_OCW2_SL` and `kPIC_OCW2_R`; `kPIC_OCW3_RR` and `kPIC_OCW3_MBO` (marked 14 Dec 2026; a later group cites them) | As written |
-| `Apple8259PIC.h` | The ELCR ports 0x4D0 and 0x4D1, the chipset's rather than the 8259A's (marked 14 Dec 2026) | As written |
+| `Apple8259PIC.h` | `kClockIRQ`, the 8259 line of the system timer: none of FreeBSD's sources (below, group unsourced-3) says which line it is. The other 8259 values marked on 14 Dec 2026 now cite those sources | As written |
 | `PICShared.h` | The values of `kInterruptTriggerLevel` and `kInterruptPolarityLow` (marked 14 Dec 2026) | As written |
 | `IOACPITypes.h` | The layout of `IOACPIAddress` | As written; `IOACPIAddressSpaceDescriptor` is left out, nothing in the tree asks for it |
 | `IOACPITypes.h` | The values of the ACPI device types | `kIOACPIDeviceTypeDevice` is 0, which a new device takes; the others are not defined |
@@ -305,6 +304,24 @@ and their meaning only (no code, comments or structures): `sys/dev/atkbdc/atkbdc
 `751d83271f91031ce1d5c6d12a82826d32b85560e9c0b364a5370e976147e8e9`) and `sys/x86/x86/io_apic.c` (BSD-2-Clause; `dcd92de983ca1d6737c978263855627566a79afbc9f7d2f2c0ca9779de13b5fd`). Every value
 matched the one already written, and none changed; the compiled kexts are the same. Each
 header cites the macro it takes a value from. What they do not give is in the rows above.
+
+**The 8259's and the ELCR's values (14 Dec 2026, group unsourced-3).** The values of
+`Apple8259PIC.h` that had been marked that day were taken from FreeBSD's sources at the tag
+`release/14.2.0` (commit `c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7`), each file's license checked by
+its own header, the numbers and their meaning only (no code, comments or structures):
+`sys/dev/ic/i8259.h` (BSD-2-Clause; SHA-256 `ff3d0bdc5701b767243b7600ef3e6d308cb5f25ced4f2c090d6aec5b1422c298`),
+`sys/x86/isa/icu.h` (BSD-3-Clause; `5d1742b56d1472898f96e47fb673cd79f2a9904b855dfe03d4a0dca4254c1188`),
+`sys/x86/isa/atpic.c` (BSD-2-Clause; `785e6797f040c7d7502d7afa9fd64a64356225d15ac7228399f1f9d380311319`),
+`sys/x86/isa/elcr.c` (BSD-2-Clause; `ecdf26ce704fa4f410fabe9b9b97dbaca742a47a17dd654484e73e8833f4d181`) and
+`sys/isa/isareg.h` (BSD-3-Clause; `50dad9ba490cf6c7e3e761991ddeebb0d4d1d246cef75139bc05935c6c2f02cf`).
+The number of lines and the slave's line, the base ports, the ELCR ports (the second is the first plus
+one, as `elcr.c` reads it), the port each command word goes to (from `i8259.h`'s even and odd
+addresses and the ports `atpic.c` writes each word to), and the ICW1, ICW4, OCW2 and OCW3 bits
+matched the values already written, and none changed. Three bits have another name there: Minkar's
+`kPIC_ICW1_MBO`, `kPIC_ICW4_uPM` and `kPIC_OCW3_MBO` are FreeBSD's `ICW1_RESET`, `ICW4_8086` and
+`OCW3_SEL`, whose meaning the same header gives. OCW2's level mask is the sum of its three level bits.
+`kClockIRQ` has no source there and stays marked; `PICShared.h`'s marks are IOKit's interface, not the
+chip's, and FreeBSD does not give them for Darwin.
 
 **The D libraries' values (14 Dec 2026, group unsourced-2).** The marks of `darwin.d` and `io.d`
 that are DTrace's common interface (the order and types of the translated structures' members, the
