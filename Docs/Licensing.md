@@ -239,10 +239,56 @@ removed (decided 11 Dec 2026).
 
 A clean-room rewrite writes an interface value (a number, a key, a field order, a boot-arg, a
 sysctl) only from an allowed input: a licensed file of the tree that uses it, a public
-specification or documentation, or a measurement of Minkar's reference build from outside.
-When none gives it, the code says `MINKAR-INTERFACE-UNSOURCED` next to it and no provisional
-value is written. This is the inventory; `git grep MINKAR-INTERFACE-UNSOURCED` must find
-nothing that is not listed here.
+specification or documentation, or a measurement of Minkar's reference build from outside,
+where the clean room's method allows it. Never a value made up, and never a measurement of the
+vendor's system. When no allowed input gives a value, no provisional one is written, and the
+code carries one of three marks next to it (decided 15 Dec 2026):
+
+- `MINKAR-OWN-INTERFACE`, **Minkar's own**: nothing outside the tree reads it (no app, no
+  third-party kext, no tool from outside), and the row says who does. Kexts built for the
+  reference platform are not a compatibility target, so a kext interface whose header is
+  installed nowhere outside the build is Minkar's own. Not counted as without a source.
+- `MINKAR-INTERFACE-UNSOURCED-WAITING`, **waiting**: something outside the tree could read it,
+  and nothing designated does today. Reopened when an app, a tool or a script asks for it.
+- `MINKAR-INTERFACE-UNSOURCED`, **open**: what apps use. It waits for a designated app that
+  fails on it, or for documentation or cited open source.
+
+The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
+document and the roadmap; legends that only explain the marks are not counted). A header
+installed in several places counts once per copy, and once among the distinct values:
+<!-- unsourced:count:begin -->89 marks in 42 files: 24 Minkar's own, 36 waiting and 29 open (24 distinct values)<!-- unsourced:count:end -->.
+`git grep` on the three marks must find nothing that is not listed below.
+
+### Minkar's own
+
+| Where | What has no source | What Minkar does | Who reads it |
+|---|---|---|---|
+| `ApplePS2Device.h` | The operations of a request and their numbers, `kMaxCommands`, the layout of `PS2Command` and `PS2Request` | As the tree's own ApplePS2Keyboard and ApplePS2Mouse need them; whether this driver ABI is Minkar's own, as IOGraphics's and IOPCIFamily's are, is the maintainer's decision | The tree's ApplePS2Keyboard and ApplePS2Mouse, in the same kext |
+| `ApplePS2Controller.h`, `ApplePS2KeyboardDevice.h`, `ApplePS2MouseDevice.h` | The order of the virtual methods (and the controller's layout) | As written; power management, reserved slots and the power control actions are left out | The tree's ApplePS2Keyboard and ApplePS2Mouse, in the same kext |
+| `Apple8259PIC.h`, `AppleAPIC.h` | The order of the virtual methods and the members of the 8259 and I/O APIC controller classes | As written | The tree's AppleAPIC and IOACPIFamily |
+| `PICShared.h`, `AppleAPIC.cpp` | The name of the platform function called on the interrupt controllers around system sleep | Not defined; the controllers answer no such function | The tree's platform expert and interrupt controllers (nothing calls it today) |
+| `IOACPITypes.h` | The layout of `IOACPIAddress` | As written; `IOACPIAddressSpaceDescriptor` is left out, nothing in the tree asks for it | The tree's platform expert and IOACPIFamily |
+| `IOACPITypes.h` | The values of the ACPI device types | `kIOACPIDeviceTypeDevice` is 0, which a new device takes; the others are not defined | IOACPIFamily; the type stays in the device and is never put in the registry |
+| `IOACPIPlatformDevice.h` | The order of the virtual methods, the instance members, `initACPIPowerManagement`'s return type and access, the type of the I/O methods' map parameter and the methods' default arguments | As written; the tree's only client, IOPCIFamily, uses none of them | The tree's IOACPIFamily and IOPCIFamily |
+| `kdebug.c` | The boot-args for wrapping mode, a type filter at boot and writing the events at panic; the one-letter boot-arg; the console message when boot tracing starts; the kdebug debug sysctl node | Not read; a `trace_` boot-arg kdebug does not read is reported on the console | Nobody: kdebug does not read them, and none reaches user space |
+| `kdebug.c` | When and with which arguments `TRACE_TIMESTAMPS`, `TRACE_RETROGRADE_EVENTS` and `TRACE_PAST_EVENTS` are written | Not emitted | Nobody: the events are not emitted |
+| `kdebug.c` | The format of the file of events written at panic | No file is written | Nobody: no file is written |
+| `code_signing.h` | The field order of `cs_profile_register_t` | The caller's initializer order, `uuid` last | Kexts, through `csblob_register_profile`; only the tree's are built against it |
+| `code_signing_internal.h` | The arguments and results of the code-signing functions exported to kexts that nothing in the tree calls | Noisy stubs that read no argument | Kexts; nothing in the tree calls them |
+| `code_signing.h` | The bits of `CS_CONFIG_INTEGRITY_SKIP`, `CS_CONFIG_GET_OUT_OF_MY_WAY` and `CS_CONFIG_CSM_ENABLED` | 0, inside the kernel only (decided 10 Dec 2026) | The kernel only (`XNU_KERNEL_PRIVATE`); being 0, they never show in `security.codesigning.config` |
+| `stackshot.c` | The result and `sc_flags` of `kern_stack_snapshot_with_reason` | Its callers (IOHIDFamily's key chords) ignore the result | Kexts; its only callers are the tree's, and they ignore the result |
+| `stackshot.c` | The flags of `kern.stackshot_single_thread` on a DEVELOPMENT or DEBUG kernel | Writeable there; the RELEASE flags are measured | Only a development or debug kernel Minkar builds for itself; the published kernel is RELEASE |
+| `sys_record_event.c` | The result for a type or subsystem out of range, a string that is too long, and one that cannot be read | `EINVAL`, or the error of reading the string; callers without the entitlement get `EPERM` first | Only a process with `com.apple.private.record_system_event`, a restricted entitlement only the trust cache's binaries get |
+| `SETUP/config/mkmakefile.c` | The contents of `CONFIG_DEFINES` (which options, their order and spelling) | What the tree's makefiles need (decided 10 Dec 2026) | The kernel's own build |
+
+### Waiting
+
+The display, I2C and PCI keys and the D libraries' values were put here on 15 Dec 2026. Four
+others were put here then because something outside the tree can read them, so they are not
+Minkar's own: the interrupt specifiers' first word and flags (in the registry's
+`IOInterruptSpecifiers`), the value `security.codesigning.config` reports (any process reads
+it), and the errno of `stack_snapshot_with_config` (a root process outside the tree can call
+it).
 
 | Where | What has no source | What Minkar does |
 |---|---|---|
@@ -255,35 +301,23 @@ nothing that is not listed here.
 | `IOI2CInterfacePrivate.h` | The layout of `IOI2CBuffer` | Minkar's own, shared by IOKit.framework and the tree's user client |
 | `IOPCIPrivate.h`, `IOPCIBridge.cpp` | The name of the property that hides a PCI function | `gIOPCIDeviceHiddenKey` is NULL; no function is hidden |
 | `IOPCIPrivate.h`, `IOPCIConfigurator.cpp` | `kACPIPCILinkChangeKey` | Not defined; the configurator does without it |
-| `ApplePS2Device.h` | The PS/2 values whose meaning FreeBSD's sources (below) do not give: the command byte's `kCB_SystemFlag` (FreeBSD names the bit reserved); the device commands `kDP_Resend` (FreeBSD has the device's reply asking to resend, not a command) and `kDP_GetMouseInformation` (FreeBSD has a status request); the bytes `kSC_Pause` and `kSC_SelfTestPassed` (FreeBSD has the Pause key's prefix, and the replies to a reset and to the controller's test, not named so) | Not defined: nothing in the tree uses them |
-| `ApplePS2Device.h` | That `kDP_SetDefaultsAndDisable` also returns the device to its defaults, as its name says; its value is FreeBSD's command that disables the keyboard and the mouse | The value FreeBSD gives; the drivers send it when they stop |
-| `ApplePS2Device.h` | The operations of a request and their numbers, `kMaxCommands`, the layout of `PS2Command` and `PS2Request` | As the tree's own ApplePS2Keyboard and ApplePS2Mouse need them; whether this driver ABI is Minkar's own, as IOGraphics's and IOPCIFamily's are, is the maintainer's decision |
-| `ApplePS2Controller.h`, `ApplePS2KeyboardDevice.h`, `ApplePS2MouseDevice.h` | The order of the virtual methods (and the controller's layout) | As written; power management, reserved slots and the power control actions are left out |
-| `Apple8259PIC.h`, `AppleAPIC.h` | The order of the virtual methods and the members of the 8259 and I/O APIC controller classes | As written |
 | `PICShared.h`, `AppleAPIC.cpp` | Whether the first word of an interrupt specifier on the I/O APIC is the GSI or the controller's pin | Read as the GSI (the same on an I/O APIC whose first GSI is 0) |
-| `PICShared.h`, `AppleAPIC.cpp` | The name of the platform function called on the interrupt controllers around system sleep | Not defined; the controllers answer no such function |
 | `PICShared.h` | The values of `kInterruptTriggerLevel` and `kInterruptPolarityLow` (marked 14 Dec 2026) | As written |
-| `IOACPITypes.h` | The layout of `IOACPIAddress` | As written; `IOACPIAddressSpaceDescriptor` is left out, nothing in the tree asks for it |
-| `IOACPITypes.h` | The values of the ACPI device types | `kIOACPIDeviceTypeDevice` is 0, which a new device takes; the others are not defined |
-| `IOACPIPlatformDevice.h` | The order of the virtual methods, the instance members, `initACPIPowerManagement`'s return type and access, the type of the I/O methods' map parameter and the methods' default arguments | As written; the tree's only client, IOPCIFamily, uses none of them |
-| `kdebug.c` | The boot-args for wrapping mode, a type filter at boot and writing the events at panic; the one-letter boot-arg; the console message when boot tracing starts; the kdebug debug sysctl node | Not read; a `trace_` boot-arg kdebug does not read is reported on the console |
-| `kdebug.c` | When and with which arguments `TRACE_TIMESTAMPS`, `TRACE_RETROGRADE_EVENTS` and `TRACE_PAST_EVENTS` are written | Not emitted |
-| `kdebug.c` | The format of the file of events written at panic | No file is written |
-| `code_signing.h` | The field order of `cs_profile_register_t` | The caller's initializer order, `uuid` last |
-| `code_signing_internal.h` | The arguments and results of the code-signing functions exported to kexts that nothing in the tree calls | Noisy stubs that read no argument |
-| `code_signing.h` | The bits of `CS_CONFIG_INTEGRITY_SKIP`, `CS_CONFIG_GET_OUT_OF_MY_WAY` and `CS_CONFIG_CSM_ENABLED` | 0, inside the kernel only (decided 10 Dec 2026) |
 | `kern_codesigning.c` | Which flag each bit of the value `security.codesigning.config` reports is | The measured value, `0x7C000000`, kept whole as `CS_CONFIG_REPORTED` (decided 10 Dec 2026) |
 | `stackshot.c` | The errno for `KERN_OPERATION_TIMED_OUT`, `KERN_INSUFFICIENT_BUFFER_SIZE`, `KERN_MEMORY_PRESENT`, `KERN_FAILURE` and every other `kern_return_t` not listed | `mach_to_bsd_errno()` |
-| `stackshot.c` | The result and `sc_flags` of `kern_stack_snapshot_with_reason` | Its callers (IOHIDFamily's key chords) ignore the result |
-| `stackshot.c` | The flags of `kern.stackshot_single_thread` on a DEVELOPMENT or DEBUG kernel | Writeable there; the RELEASE flags are measured |
-| `sys_record_event.c` | The result for a type or subsystem out of range, a string that is too long, and one that cannot be read | `EINVAL`, or the error of reading the string; callers without the entitlement get `EPERM` first |
-| `err_iokit.sub` | A text for the USB codes 4, 5, 8, 9, 82–85 and 88–92 | None: `mach_error_string` gives "unknown error code", as the reference build does |
-| `err_libkern.sub` | A text for the kext-collection codes 0x1c–0x1f | None: "unknown error code" |
-| `architecture/byte_order.h` (xnu and the SDK) | The types of `NXSwappedFloat`, `NXSwappedDouble` and of the functions that use them; the argument and result type of the `NXSwap*Long*` functions | `unsigned long`; the little-endian Long conversions keep 4 bytes, from `<mach-o/fat.h>` (APSL 2.0; accepted as the source on 10 Dec 2026) |
-| `SETUP/config/mkmakefile.c` | The contents of `CONFIG_DEFINES` (which options, their order and spelling) | What the tree's makefiles need (decided 10 Dec 2026) |
 | `darwin.d` | `UT_VFORK`'s value; what `cwd` and `root` give; in `psinfo_t` and `lwpsinfo_t`, the types of `pr_fname`, `pr_psargs`, `pr_clname` and `pr_lwpid`, which of illumos's members are left out, the Darwin members `pr_uniqueid` and `pr_basepri`, `pr_sname`'s 'I', and what `lwpsinfo_t`'s members are translated from (the order and the other types are illumos's since 14 Dec 2026, below); the binding version of `THREAD_TAG_*` (decided 10 Dec 2026) | The values written there; the library does not load on the reference build, so nothing in it can be measured |
 | `darwin.d` | `PR_IDLE`'s value and binding: illumos gives `0x00000400` and "1.4" (below) | `0x10000000` and "1.0", as written before; no translator sets it (decided 14 Dec 2026) |
 | `io.d` | What `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of `DTYPE_*`, of `fds` and of the `O_*` flags other than `O_RDONLY` (`bufinfo_t`'s order is illumos's and `O_RDONLY`'s binding was measured, 14 Dec 2026, below) | The values written there, for the same reason |
+
+### Open
+
+| Where | What has no source | What Minkar does |
+|---|---|---|
+| `ApplePS2Device.h` | The PS/2 values whose meaning FreeBSD's sources (below) do not give: the command byte's `kCB_SystemFlag` (FreeBSD names the bit reserved); the device commands `kDP_Resend` (FreeBSD has the device's reply asking to resend, not a command) and `kDP_GetMouseInformation` (FreeBSD has a status request); the bytes `kSC_Pause` and `kSC_SelfTestPassed` (FreeBSD has the Pause key's prefix, and the replies to a reset and to the controller's test, not named so) | Not defined: nothing in the tree uses them |
+| `ApplePS2Device.h` | That `kDP_SetDefaultsAndDisable` also returns the device to its defaults, as its name says; its value is FreeBSD's command that disables the keyboard and the mouse | The value FreeBSD gives; the drivers send it when they stop |
+| `err_iokit.sub` | A text for the USB codes 4, 5, 8, 9, 82–85 and 88–92 | None: `mach_error_string` gives "unknown error code", as the reference build does |
+| `err_libkern.sub` | A text for the kext-collection codes 0x1c–0x1f | None: "unknown error code" |
+| `architecture/byte_order.h` (xnu and the SDK) | The types of `NXSwappedFloat`, `NXSwappedDouble` and of the functions that use them; the argument and result type of the `NXSwap*Long*` functions | `unsigned long`; the little-endian Long conversions keep 4 bytes, from `<mach-o/fat.h>` (APSL 2.0; accepted as the source on 10 Dec 2026) |
 | `membership.h` | `ID_TYPE_UUID`, `ID_TYPE_GROUP_NFS`, `ID_TYPE_USER_NFS` | The values written there (6, 7, 8); membership is not measured, since the reference build's answers are not the original's. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 | `membershipPriv.h` | `SID_TYPE_USER`, `SID_TYPE_GROUP`, `MBR_REC_TYPE_USER`, `MBR_REC_TYPE_GROUP`, `ID_TYPE_UID_OR_GID`, `ID_TYPE_NAME`, `ID_TYPE_WINDOWS_FQN` | The values written there, for the same reason. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |
 | `ntsid.h` | The layout of `nt_sid_t` (its members, their order and types); the kernel's `<sys/kauth.h>` describes `ntsid_t`, not the user-space type, so it is not a source for its layout or packing (decided 11 Dec 2026) | The members written there, with the natural alignment of their types and no packing. Kept because apps use this interface; its only recorded origin is the incident of 1 Dec 2026, and it has no allowed source |

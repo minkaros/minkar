@@ -27,7 +27,8 @@
  *  [atkbd]  FreeBSD release/14.2.0, sys/dev/atkbdc/atkbd.c (BSD-2-Clause;
  *           the numbers and their meaning only): how its keyboard driver
  *           reads the bytes the keyboard sends.
- * MINKAR-INTERFACE-UNSOURCED marks what no allowed input gives.
+ * The marks of Docs/Licensing.md ("Interface values without a source")
+ * say what no allowed input gives.
  */
 
 #ifndef _APPLEPS2DEVICE_H
@@ -127,17 +128,16 @@
  */
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the rest of this header (the operations of a
- * request and their numbers, kMaxCommands, the layout of PS2Command and
- * PS2Request) is seen only by the drivers built with it: the tree's own
- * ApplePS2Keyboard and ApplePS2Mouse, in the same kext. A driver built for
- * the reference platform against the original header would see it too;
- * no allowed input gives the original's numbers or layout, so these stay
- * as written and the maintainer decides whether this driver ABI is
- * Minkar's own, as IOGraphics's and IOPCIFamily's are (2026-12-08).
- * PS2PowerControlAction and the operations that turn a device off and on
- * (kPS2C_DisableDevice, kPS2C_EnableDevice) are left out: nothing in the
- * tree asks for them.
+ * MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15): the rest of this header
+ * (the operations of a request and their numbers, kMaxCommands, the layout of
+ * PS2Command and PS2Request) is seen only by the drivers built with it: the
+ * tree's own ApplePS2Keyboard and ApplePS2Mouse, in the same kext. A driver
+ * built for the reference platform against the original header would see it
+ * too; no allowed input gives the original's numbers or layout, so these stay
+ * as written: this driver ABI is Minkar's own, as IOGraphics's and
+ * IOPCIFamily's are (2026-12-08). PS2PowerControlAction and the operations that
+ * turn a device off and on (kPS2C_DisableDevice, kPS2C_EnableDevice) are left
+ * out: nothing in the tree asks for them.
  */
 enum PS2CommandEnum {
 	kPS2C_ReadDataPort,		/* inOrOut gets the next byte */

@@ -114,7 +114,7 @@ AppleAPIC::start(IOService *provider)
 		}
 	}
 
-#ifdef kHandleSleepWakeFunctionName	/* MINKAR-INTERFACE-UNSOURCED: see PICShared.h */
+#ifdef kHandleSleepWakeFunctionName	/* MINKAR-OWN-INTERFACE: see PICShared.h */
 	_handleSleepWakeFunction = OSSymbol::withCString(kHandleSleepWakeFunctionName);
 #endif
 
@@ -204,7 +204,7 @@ AppleAPIC::setVectorPhysicalDestination(UInt32 gsi, UInt32 apicID)
 	writeVectorEntry(gsi);
 }
 
-/* The first word read as the GSI: MINKAR-INTERFACE-UNSOURCED, see
+/* The first word read as the GSI: MINKAR-INTERFACE-UNSOURCED-WAITING, see
  * PICShared.h. */
 bool
 AppleAPIC::specifierFor(IOService *nub, int source, UInt32 *gsi, UInt32 *flags)

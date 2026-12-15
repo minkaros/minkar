@@ -21,15 +21,15 @@
 #include <IOKit/acpi/IOACPITypes.h>
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the order of the virtual methods, the
- * instance members, initACPIPowerManagement's return type and access, the
- * type of the I/O methods' map parameter and the methods' default
- * arguments matter only to a kext built for the reference platform
- * against the original header (the tree's only client, IOPCIFamily, uses
- * none of them). No allowed input gives them, so they stay as written and
- * the maintainer decides. Left out, because nothing in the tree asks for
- * them: the class's kTypeDevice, kTypeProcessor and kTypePowerResource,
- * and its own power management (power states, joinPMtree).
+ * MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15) (the header is installed
+ * nowhere outside the build): the order of the virtual methods, the instance
+ * members, initACPIPowerManagement's return type and access, the type of the
+ * I/O methods' map parameter and the methods' default arguments matter only to
+ * a kext built for the reference platform against the original header (the
+ * tree's only client, IOPCIFamily, uses none of them). No allowed input gives
+ * the original's, so these are Minkar's own. Left out, because nothing in the
+ * tree asks for them: the class's kTypeDevice, kTypeProcessor and
+ * kTypePowerResource, and its own power management (power states, joinPMtree).
  */
 class IOACPIPlatformDevice : public IOPlatformDevice
 {

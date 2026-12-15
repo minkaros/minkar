@@ -31,8 +31,14 @@ availability macros use the version number.
 ## Versions
 
 The Minkar version follows the Darwin number of its kernel. `ProductVersion` is separate:
-it reports the compatibility level (10.15 today), never the Minkar version, and rises when
-the designated apps that need a higher one pass gate BC.
+it reports the compatibility level, never the Minkar version. Since 14 Dec 2026 it is 26.0
+(API 25, one behind the reference platform's current API), by the maintainer's decision; it
+was 10.15, and 11.0 earlier that day. It no longer rises by app sets: the designated apps that set
+back at 26.0 against 10.15 are recovered one at a time, and `main` does not advance (nor is
+25.5.0 published) until gate BC at 26.0 equals or passes the matrix of `a49867a365` (6 apps
+working, Cyberduck with a window). Met on 15 Dec 2026: gate BC at 26.0 gives 6 apps working and
+Cyberduck with a window, with Firefox and Cyberduck recovered through two API 21 methods of
+`NSWorkspace`; `main` advances when the maintainer confirms.
 
 | Minkar | Kernel | What closes it |
 | --- | --- | --- |
@@ -246,8 +252,9 @@ Detail in [GPU.md](GPU.md).
 
 Stage 3 and KX2 are done (14 Dec 2026); KX3, `devel` on Darwin 25, is done for the branch.
 
-In 25.x, after KX3: the loader's cases (BC2), and `ProductVersion` rising past 10.15 when
-the next group of designated apps passes gate BC; KeepingYouAwake, USB audio (AU7), sleep
+In 25.x, after KX3: the loader's cases (BC2); the apps that set back at `ProductVersion` 26.0
+recovered, then VLC, KeepingYouAwake, Cyberduck, VSCodium, Transmission, LibreOffice and IINA,
+one per step with gate BC; USB audio (AU7), sleep
 (S3), the apps A5–A10, MB4, D4, K4, R2, R3 and the tests on PC 2. The GPU (R2b on PC 1) in
 parallel.
 
@@ -262,4 +269,4 @@ parallel.
 | `ProductVersion` raised with the API incomplete | Noisy stubs; gate BC before each rise |
 | Designated apps that are not representative | The list reviewed at each rise |
 | Unpublished pieces of the new kernel | Listed in ADR 0003; a prototype on a branch |
-| Licenses and clean room | A license review on every import; interface values without a source are never invented: on 14 Dec 2026, 101 marks `MINKAR-INTERFACE-UNSOURCED` in 42 files of the tree (not counting `Docs` and `Libraries/_PROVENANCE`, which only name the mark), listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |
+| Licenses and clean room | A license review on every import; interface values without a source are never invented; the marks, counted by `tools/check/unsourced.py` (not by hand): <!-- unsourced:count:begin -->89 marks in 42 files: 24 Minkar's own, 36 waiting and 29 open (24 distinct values)<!-- unsourced:count:end -->, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |

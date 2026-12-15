@@ -32,8 +32,14 @@ las macros de disponibilidad usan el número de versión.
 ## Versiones
 
 La versión de Minkar sigue el número de Darwin de su kernel. `ProductVersion` va aparte:
-indica el nivel de compatibilidad (hoy 10.15), nunca la versión de Minkar, y sube cuando
-las apps designadas que necesitan uno mayor pasan el gate BC.
+indica el nivel de compatibilidad, nunca la versión de Minkar. Desde el 14 dic 2026 es 26.0
+(API 25, una por detrás de la API actual de la plataforma de referencia), por decisión del
+mantenedor; fue 10.15, y 11.0 ese mismo día antes. Ya no sube por conjuntos de apps: las apps
+designadas que retroceden con 26.0 respecto a 10.15 se recuperan de una en una, y `main` no
+avanza (ni se publica 25.5.0) hasta que el gate BC con 26.0 iguale o supere la matriz de
+`a49867a365` (6 apps funcionando, Cyberduck con ventana). Cumplido el 15 dic 2026: el gate BC con
+26.0 da 6 apps funcionando y Cyberduck con ventana, con Firefox y Cyberduck recuperadas mediante dos
+métodos de API 21 de `NSWorkspace`; `main` avanza cuando lo confirme el mantenedor.
 
 | Minkar | Kernel | Qué la cierra |
 | --- | --- | --- |
@@ -252,9 +258,9 @@ Detalle en [GPU.md](GPU.md).
 
 La etapa 3 y KX2 están hechos (14 dic 2026); KX3, `devel` con Darwin 25, está hecho en cuanto a la rama.
 
-En 25.x, después de KX3: los casos del cargador (BC2), y la subida de `ProductVersion` por
-encima de 10.15 cuando el siguiente grupo de apps designadas pase el gate BC;
-KeepingYouAwake, el audio USB (AU7), el reposo (S3), las apps A5–A10, MB4, D4, K4, R2, R3 y
+En 25.x, después de KX3: los casos del cargador (BC2); las apps que retroceden con
+`ProductVersion` 26.0 recuperadas, y después VLC, KeepingYouAwake, Cyberduck, VSCodium,
+Transmission, LibreOffice e IINA, una por paso con el gate BC; el audio USB (AU7), el reposo (S3), las apps A5–A10, MB4, D4, K4, R2, R3 y
 las pruebas en el PC 2. La GPU (R2b en el PC 1) en paralelo.
 
 ## Riesgos
@@ -268,4 +274,4 @@ las pruebas en el PC 2. La GPU (R2b en el PC 1) en paralelo.
 | `ProductVersion` subida con la API incompleta | Stubs ruidosos; el gate BC antes de cada subida |
 | Apps designadas poco representativas | La lista se revisa en cada subida |
 | Piezas no publicadas del kernel nuevo | Listadas en el ADR 0003; un prototipo en una rama |
-| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan: el 14 dic 2026, 101 marcas `MINKAR-INTERFACE-UNSOURCED` en 42 ficheros del árbol (sin contar `Docs` ni `Libraries/_PROVENANCE`, que solo nombran la marca), listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |
+| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan; las marcas, contadas por `tools/check/unsourced.py` (no a mano): <!-- unsourced:count:begin -->89 marcas en 42 ficheros: 24 propias de Minkar, 36 en espera y 29 abiertas (24 valores distintos)<!-- unsourced:count:end -->, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |

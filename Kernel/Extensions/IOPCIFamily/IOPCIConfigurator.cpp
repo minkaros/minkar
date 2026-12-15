@@ -976,7 +976,7 @@ static UInt8 IOPCIIsHotplugPort(IORegistryEntry * bridgeDevice)
                 if (result32)
                     type = kPCIHotPlugRoot;
             }
-#ifdef kACPIPCILinkChangeKey	/* MINKAR-INTERFACE-UNSOURCED: see IOPCIPrivate.h */
+#ifdef kACPIPCILinkChangeKey	/* MINKAR-INTERFACE-UNSOURCED-WAITING: see IOPCIPrivate.h */
             else if ((obj = child->copyProperty(kACPIDevicePropertiesKey)))
             {
                 OSDictionary * dict;

@@ -42,10 +42,11 @@ code_signing_unsupported(const char *name, bool *logged)
 
 /*
  * The functions below are exported to kexts (config/Private.exports) and
- * defined by the reference build (measured: its global symbols), but no
- * caller in the tree calls them, so nothing gives their arguments or
- * results (MINKAR-INTERFACE-UNSOURCED). Each is a noisy stub with one of
- * two shapes of Minkar's own, by what its name says it does:
+ * defined by the reference build (measured: its global symbols), but no caller
+ * in the tree calls them, so nothing gives their arguments or results
+ * (MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15): seen only by kexts,
+ * and kexts built for the reference platform are not a target). Each is a noisy
+ * stub with one of two shapes of Minkar's own, by what its name says it does:
  *
  * CODE_SIGNING_UNSUPPORTED_OPERATION: does nothing and returns
  *     KERN_NOT_SUPPORTED;

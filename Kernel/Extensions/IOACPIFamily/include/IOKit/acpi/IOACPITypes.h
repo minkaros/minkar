@@ -50,10 +50,10 @@ enum {
 
 /* An address in one of those spaces; in PCI configuration space, the
  * register of a function by segment, bus, device and function.
- * MINKAR-INTERFACE-UNSOURCED: no allowed input gives the original's
- * layout of IOACPIAddress; only the platform expert and this family pass
- * it, so it stays as written and the maintainer decides. The address
- * space descriptor type (IOACPIAddressSpaceDescriptor) is left out:
+ * MINKAR-OWN-INTERFACE (Docs/Decisions.md, 2026-12-15): the layout of
+ * IOACPIAddress; only the platform expert and this family pass it, and
+ * the header is installed nowhere outside the build. The address space
+ * descriptor type (IOACPIAddressSpaceDescriptor) is left out:
  * nothing in the tree asks for it. */
 typedef union {
 	UInt64 addr64;
@@ -106,12 +106,12 @@ enum {
 };
 
 /*
- * Device types (setDeviceType).
- * MINKAR-INTERFACE-UNSOURCED: no allowed input gives the values of the
- * device types. kIOACPIDeviceTypeDevice is kept because a new device takes it;
- * kIOACPIDeviceTypeProcessor, kIOACPIDeviceTypeThermalZone and
+ * Device types (setDeviceType). MINKAR-OWN-INTERFACE (Docs/Decisions.md,
+ * 2026-12-15): the values of the device types, kept in the device and never put
+ * in the registry. kIOACPIDeviceTypeDevice is kept because a new device takes
+ * it; kIOACPIDeviceTypeProcessor, kIOACPIDeviceTypeThermalZone and
  * kIOACPIDeviceTypePowerResource, which nothing in the tree uses, are not
- * defined (a provisional value is never written). The maintainer decides.
+ * defined (a provisional value is never written).
  */
 enum {
 	kIOACPIDeviceTypeDevice         = 0,

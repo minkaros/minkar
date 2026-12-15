@@ -280,7 +280,7 @@ enum {
 #define kDisplayBrightnessAffectsGamma	"DisplayBrightnessAffectsGamma"
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: no allowed input gives the value of these
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: no allowed input gives the value of these
  * info-dictionary keys, so they are not defined here (a provisional value
  * is never written; Docs/Licensing.md). IOKit.framework leaves them out of
  * IODisplayCreateInfoDictionary. The maintainer decides.
@@ -304,8 +304,8 @@ enum {
 #define kIODisplayPrefKeyKey		"IODisplayPrefsKey"
 #define kIODisplayAttributesKey		"IODisplayAttributes"
 /*
- * MINKAR-INTERFACE-UNSOURCED: kAppleDisplayTypeKey (on an IODisplay) and
- * kIODisplayOverrideMatchingKey (in a display override) have no allowed
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: kAppleDisplayTypeKey (on an IODisplay)
+ * and kIODisplayOverrideMatchingKey (in a display override) have no allowed
  * input for their value and are not defined. Nothing in the tree publishes
  * either; IOKit.framework reads them only when they are defined.
  */
@@ -324,9 +324,9 @@ enum {
 /* On an IOFramebuffer */
 #define kIOFBTransformKey		"IOFBTransform"
 #define kIOFBBuiltInKey			"built-in"
-/* MINKAR-INTERFACE-UNSOURCED: kIOFBI2CInterfaceIDsKey (a framebuffer's I2C
- * buses) has no allowed input for its value and is not defined; without
- * it IOFBGetI2CInterfaceCount finds no bus. */
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: kIOFBI2CInterfaceIDsKey (a framebuffer's
+ * I2C buses) has no allowed input for its value and is not defined; without it
+ * IOFBGetI2CInterfaceCount finds no bus. */
 #define kIOFBMemorySizeKey		"IOFBMemorySize"
 
 /* On an accelerator, and on a framebuffer pointing at one */

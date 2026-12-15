@@ -109,11 +109,11 @@
 extern OSSymbol *gIntelPICName;
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the order of the virtual methods and the
- * members of Apple8259PICInterruptController matter only to a kext built
- * for the reference platform against the original header; no allowed
- * input gives them, so they stay as Apple8259PIC.cpp needs them and the
- * maintainer decides.
+ * MINKAR-OWN-INTERFACE: the order of the virtual methods and the members of
+ * Apple8259PICInterruptController, as Apple8259PIC.cpp needs them. Read only by
+ * the tree's AppleAPIC kext, built with this header; the header is installed
+ * nowhere outside the build (not in the SDK, not in the image), and kexts built
+ * for the reference platform are not a target (Docs/Decisions.md, 2026-12-15).
  */
 class Apple8259PIC : public IOInterruptController
 {

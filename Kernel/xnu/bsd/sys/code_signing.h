@@ -54,11 +54,12 @@ struct pmap;
 struct cs_blob;
 
 /*
- * A provisioning profile to register with a signature
- * (csblob_register_profile, bsd/kern/ubc_subr.c:957-1019, which fills
- * every field). Kexts see it through that exported function; the fields'
- * order has no source and follows the caller's initializer, and uuid comes
- * last (MINKAR-INTERFACE-UNSOURCED).
+ * A provisioning profile to register with a signature (csblob_register_profile,
+ * bsd/kern/ubc_subr.c:957-1019, which fills every field). Kexts see it through
+ * that exported function; the fields' order has no source and follows the
+ * caller's initializer, and uuid comes last (MINKAR-OWN-INTERFACE
+ * (Docs/Decisions.md, 2026-12-15): seen only by kexts, and kexts built for the
+ * reference platform are not a target).
  */
 typedef struct cs_profile_register {
 	const void      *sig_data;
@@ -158,9 +159,9 @@ __END_DECLS
  * measurement on the vendor's system. If neither gives them, the
  * maintainer decides.
  */
-#define CS_CONFIG_INTEGRITY_SKIP        ((code_signing_config_t)0)      /* MINKAR-INTERFACE-UNSOURCED */
-#define CS_CONFIG_GET_OUT_OF_MY_WAY     ((code_signing_config_t)0)      /* MINKAR-INTERFACE-UNSOURCED */
-#define CS_CONFIG_CSM_ENABLED           ((code_signing_config_t)0)      /* MINKAR-INTERFACE-UNSOURCED */
+#define CS_CONFIG_INTEGRITY_SKIP        ((code_signing_config_t)0)      /* MINKAR-OWN-INTERFACE */
+#define CS_CONFIG_GET_OUT_OF_MY_WAY     ((code_signing_config_t)0)      /* MINKAR-OWN-INTERFACE */
+#define CS_CONFIG_CSM_ENABLED           ((code_signing_config_t)0)      /* MINKAR-OWN-INTERFACE */
 
 #endif /* XNU_KERNEL_PRIVATE */
 
