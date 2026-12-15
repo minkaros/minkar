@@ -283,6 +283,7 @@ MinkarHDAEngine::performAudioEngineStart()
     uint8_t tag = (uint8_t)(fStream + 1), inTag = 1;
     uint32_t sync = 1U << index;
 
+    c->tellDisplayAudioStarts();
     programStream(sd, fBDL, tag);
     /* The DAC takes the stream's tag, channels from 0, and its format. */
     c->verb(out->cad, out->dac, HDA_VERB_SET_CONVERTER_STREAM, (uint32_t)(tag << 4));

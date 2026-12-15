@@ -826,6 +826,7 @@ MinkarHDA::initHardware(IOService *provider)
         }
         LOG("a display's audio: \"%s\"", name);
     }
+    fDisplay = display;
     setDeviceName(display ? name : "High Definition Audio");
     setDeviceShortName(display ? "HDMI" : "HDA");
     setManufacturerName("Intel High Definition Audio");
@@ -885,4 +886,33 @@ MinkarHDA::free()
         fCommandLock = NULL;
     }
     super::free();
+}
+
+/*
+ * A display's audio plays for the first time: the display driver of the
+ * same graphics card (PCI function 0 of this device) may have kept the
+ * link as the firmware lit it (DVI, no audio) and makes it HDMI now
+ * ("MinkarHDMIAudioStart"). Once; a driver without the function ignores it.
+ */
+void
+MinkarHDA::tellDisplayAudioStarts()
+{
+    if (!fDisplay || fDisplayTold || fPCI == NULL)
+        return;
+    fDisplayTold = true;
+    OSIterator *it = IOService::getMatchingServices(IOService::serviceMatching("IOFramebuffer"));
+    if (it == NULL)
+        return;
+    const OSSymbol *fn = OSSymbol::withCString("MinkarHDMIAudioStart");
+    while (OSObject *o = it->getNextObject()) {
+        IOService *fb = OSDynamicCast(IOService, o);
+        IOPCIDevice *pci = fb != NULL ? OSDynamicCast(IOPCIDevice, fb->getProvider()) : NULL;
+        if (pci == NULL || pci->getBusNumber() != fPCI->getBusNumber() ||
+            pci->getDeviceNumber() != fPCI->getDeviceNumber())
+            continue;
+        if (fn != NULL)
+            fb->callPlatformFunction(fn, false, NULL, NULL, NULL, NULL);
+    }
+    OSSafeReleaseNULL(fn);
+    it->release();
 }

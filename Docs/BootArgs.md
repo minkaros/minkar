@@ -98,7 +98,6 @@ the GPUs that light no display and `2` on every GPU.
 | e1000_shared=1       | MinkarE1000     | Intel's shared code sets up every chip, not only the PCH LAN (I217 to I219) and the I210/I211 (to test it in QEMU) |
 | xhci_quiet=1         | MinkarXHCIPort  | No trace from the xHCI driver, so that other drivers' messages stay on a PC's screen |
 | minkaramd_fb=0       | MinkarDRM       | No framebuffer driver: the firmware's framebuffer stays (IOGOPFramebuffer) |
-| minkaramd_native=0   | MinkarDRM       | Keep the firmware's refresh rate instead of the native size's fastest |
 | minkaramd_hdmi=0     | MinkarDRM       | Keep an HDMI display the firmware lit as DVI on DVI (no HDMI audio) |
 | minkaramd_dpms=0     | MinkarDRM       | The display stays lit when the system's display sleeps |
 | minkaramd_psp=0      | MinkarDRM       | Leave Navi 23's security processor (PSP) alone: no SMU firmware, the firmware's display clocks |

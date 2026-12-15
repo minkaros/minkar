@@ -93,8 +93,9 @@ public:
 	virtual bool isConsoleDevice(void) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn setAttribute(IOSelect attribute, uintptr_t value) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn setProperties(OSObject *properties) APPLE_KEXT_OVERRIDE;
-	virtual IOReturn newUserClient(task_t owningTask, void *securityID, UInt32 type,
-	    IOUserClient **handler) APPLE_KEXT_OVERRIDE;
+	using IOFramebuffer::callPlatformFunction;
+	virtual IOReturn callPlatformFunction(const OSSymbol *functionName, bool waitForFunction,
+	    void *param1, void *param2, void *param3, void *param4) APPLE_KEXT_OVERRIDE;
 	virtual IOReturn powerStateDidChangeTo(IOPMPowerFlags capabilities, unsigned long state,
 	    IOService *whom) APPLE_KEXT_OVERRIDE;
 	virtual bool hasDDCConnect(IOIndex connectIndex) APPLE_KEXT_OVERRIDE;
@@ -107,8 +108,8 @@ public:
 	 * mode's rows). */
 	bool scanout(uint64_t *offset, uint64_t *bytes);
 	/* Navi 23: the SMU set up (MinkarAMDGPU's PSP thread); the modes
-	 * faster display clocks carry are offered, and the fastest native
-	 * one set. */
+	 * faster display clocks carry are offered. The firmware's mode stays
+	 * until one is chosen. */
 	void displayClocksReady();
 	IOReturn displayClocksReadyGated(void *, void *, void *, void *);
 	/* A page flip: the display shows bytes of VRAM at offset, of the
@@ -147,7 +148,6 @@ private:
 	bool findDisplay(uint64_t bootAddress);
 	void readSink();
 	IOReturn setTiming(const struct edid_mode *m, uint32_t stage, uint64_t *out);
-	void setBestNativeMode();
 	void addTimedModes();
 	void addScaledModes();
 	void tookTiming(const struct edid_mode *m);
@@ -161,6 +161,9 @@ private:
 	bool scaleTo(unsigned index);
 	bool readEDID(uint8_t *edid, unsigned *bytes);
 	static void hpdTimer(OSObject *owner, IOTimerEventSource *sender);
+	/* The HDMI link put off at start, made on the HPD work loop. */
+	static void hdmiTimer(OSObject *owner, IOTimerEventSource *sender);
+	void switchPendingHDMI();
 	void pollHPD();
 	void setConsole(bool acquire = false);
 	/* Navi 23's display engine (DCN 3.0.2, MinkarAMDFramebufferDCN.cpp):
@@ -240,7 +243,7 @@ private:
 	uint32_t		fPixelKHz;	/* the mode's pixel clock */
 	bool			fDisplayOn;
 	bool			fDPMS;		/* follow the wrangler (minkaramd_dpms) */
-	bool			fHDMIPending;	/* to HDMI when the window server takes the display */
+	bool			fHDMIPending;	/* to HDMI when the display's audio first plays */
 	uint64_t		fDMCUBMail;	/* its mailbox in VRAM; ~0: none */
 	/* DCN: the display wrangler, whose power the display follows. */
 	IOService *		fWrangler;
@@ -266,6 +269,7 @@ private:
 	 * in use again once the display answers. */
 	IOWorkLoop *		fHPDLoop;
 	IOTimerEventSource *	fHPDTimer;
+	IOTimerEventSource *	fHDMITimer;
 	struct amd_hpd		fHPDState;
 	unsigned		fRecoverTries;	/* left, after a plug */
 	UInt32			fPlugs, fUnplugs;
