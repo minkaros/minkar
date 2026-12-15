@@ -239,6 +239,31 @@ roundedShape(pixman_region32_t *shape, int x, int y, int w, int h)
 	}
 }
 
+/* How long the boot screen may stay before the first frame. */
+#define kFirstFrameHoldNanos	(3 * NSEC_PER_SEC)
+
+/* Whether windows with content (or shielding windows) cover the display. */
+static BOOL
+coversDisplay(NSArray<WSFrameItem *> *items, double ox, double oy, uint32_t width,
+    uint32_t height)
+{
+	pixman_region32_t covered;
+	pixman_region32_init(&covered);
+	for (WSFrameItem *item in items) {
+		WSSurface *surface = item.surface;
+		if (!item.solid && (surface == nil || !surface.committed || item.alpha <= 0))
+			continue;
+		int x = (int)floor(item.frame.x - ox), y = (int)floor(item.frame.y - oy);
+		int w = (int)ceil(item.frame.width), h = (int)ceil(item.frame.height);
+		if (w > 0 && h > 0)
+			pixman_region32_union_rect(&covered, &covered, x, y, (unsigned)w, (unsigned)h);
+	}
+	pixman_box32_t all = { 0, 0, (int32_t)width, (int32_t)height };
+	BOOL covers = pixman_region32_contains_rectangle(&covered, &all) == PIXMAN_REGION_IN;
+	pixman_region32_fini(&covered);
+	return covers;
+}
+
 @implementation WSCompositor {
 	WSDisplay *_display;
 	dispatch_queue_t _render;
@@ -249,6 +274,9 @@ roundedShape(pixman_region32_t *shape, int x, int y, int w, int h)
 	uint64_t _periodMicros;		/* the display link's */
 	BOOL _pending;			/* a frame is on its way */
 	BOOL _sleeping;			/* the link is suspended */
+	/* IPC queue only: the boot screen stays until the first frame. */
+	BOOL _shown;			/* a frame was presented */
+	uint64_t _holdUntil;		/* mach time; held no longer than this */
 	unsigned _idle;			/* ticks in a row with nothing to do */
 	double _originX, _originY;	/* the display's, global */
 	uint32_t _width, _height;
@@ -392,6 +420,9 @@ backendClass(void)
 	[self followRefreshRate];
 	__unsafe_unretained WSCompositor *me = self;	/* compositors live for good */
 	dispatch_source_set_event_handler(_link, ^{ [me tick]; });
+	mach_timebase_info_data_t tb;
+	mach_timebase_info(&tb);
+	_holdUntil = mach_absolute_time() + kFirstFrameHoldNanos * tb.denom / tb.numer;
 	dispatch_resume(_link);
 }
 
@@ -525,6 +556,21 @@ backendClass(void)
 	/* The windows and the damage are taken together, on the IPC queue. */
 	dispatch_async(WSIPCQueue, ^{
 		NSArray<WSFrameItem *> *items = WSWindowSnapshot();
+		/* Until windows cover the display (the login window's, the
+		 * desktop's), the boot screen stays: a first frame of black
+		 * between the kernel's logo and them was a blink. */
+		if (!self->_shown) {
+			pthread_mutex_lock(&self->_lock);
+			BOOL hold = mach_absolute_time() < self->_holdUntil &&
+			    !coversDisplay(items, self->_originX, self->_originY, self->_width,
+			    self->_height);
+			if (hold)
+				self->_pending = NO;
+			pthread_mutex_unlock(&self->_lock);
+			if (hold)
+				return;
+			self->_shown = YES;
+		}
 		SLSPoint cursor;
 		WSCursorShape *shape = nil;
 		BOOL cursorVisible = WSCursorSnapshot(&cursor, &shape);
