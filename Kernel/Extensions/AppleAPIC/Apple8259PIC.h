@@ -8,7 +8,8 @@
  * class that drives them (Apple8259PIC.cpp).
  *
  * Written for Minkar in a clean room, from Apple8259PIC.cpp, which uses
- * these declarations, and the public description of the 8259A.
+ * these declarations, and the public description of the 8259A. Its hardware
+ * values cite FreeBSD's sources (below).
  */
 
 #ifndef _APPLE8259PIC_H
@@ -21,23 +22,40 @@
 
 #define Apple8259PIC Apple8259PICInterruptController
 
+/*
+ * The sources cited below are FreeBSD's, at the tag release/14.2.0 (commit
+ * c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7), each license checked by the file's own
+ * header: sys/dev/ic/i8259.h (BSD-2-Clause), sys/x86/isa/icu.h (BSD-3-Clause),
+ * sys/x86/isa/atpic.c (BSD-2-Clause), sys/x86/isa/elcr.c (BSD-2-Clause) and
+ * sys/isa/isareg.h (BSD-3-Clause). Only the numbers and their meaning are taken.
+ */
+
 /* Lines: 8 on each chip.
- * MINKAR-INTERFACE-UNSOURCED: kNumVectors, kPICSlaveID and kClockIRQ cite no source. */
+ * kNumVectors: atpic.c, NUM_ISA_IRQS (the lines of both chips; INTSRC puts
+ * line n on chip n / 8).
+ * kPICSlaveID: icu.h, ICU_SLAVEID (the master's line the slave is wired to).
+ * MINKAR-INTERFACE-UNSOURCED: kClockIRQ cites no source. */
 #define kNumVectors             16
 #define kPICSlaveID             2       /* the master's line for the slave */
 #define kClockIRQ               0
 
 /* I/O ports.
- * MINKAR-INTERFACE-UNSOURCED: the base ports 0x20 and 0xA0 cite no source. */
+ * kPIC1BasePort and kPIC2BasePort: isareg.h, IO_ICU1 and IO_ICU2 (the first and
+ * second 8259A); atpic.c makes IO_ICU1's chip the master and IO_ICU2's the slave. */
 #define kPIC1BasePort           0x20
 #define kPIC2BasePort           0xA0
-/* MINKAR-INTERFACE-UNSOURCED: the ELCR ports 0x4D0 and 0x4D1 are not the 8259A's but the
- * chipset's; no source is cited. */
+/* The edge/level control register (ELCR), the chipset's rather than the 8259A's.
+ * kPIC1TriggerTypePort: elcr.c, ELCR_PORT. kPIC2TriggerTypePort is ELCR_PORT + 1:
+ * elcr.c's elcr_probe reads lines 0-7 at ELCR_PORT and lines 8-15 at the next
+ * port, a bit set meaning level triggered. */
 #define kPIC1TriggerTypePort    0x4D0   /* edge/level control (ELCR) */
 #define kPIC2TriggerTypePort    0x4D1
 
 /* Command words and the port each goes to.
- * MINKAR-INTERFACE-UNSOURCED: which port (base or base + 1) each word goes to cites no source. */
+ * i8259.h says ICW1, OCW2 and OCW3 are written to the even address (the base)
+ * and ICW2, ICW3, ICW4 and OCW1 to the odd one; atpic.c's i8259_init writes ICW1
+ * to the base, then ICW2, ICW3 and ICW4 to the base + ICU_IMR_OFFSET (icu.h, 1),
+ * and the mask (OCW1) there too, and OCW2 and OCW3 to the base. */
 #define kPIC_ICW1(p)            (p)
 #define kPIC_ICW2(p)            ((p) + 1)
 #define kPIC_ICW3(p)            ((p) + 1)
@@ -52,18 +70,22 @@
  * OCW3_RIS), but nothing in the tree uses them, so they are not defined.
  */
 
-/* ICW1. MINKAR-INTERFACE-UNSOURCED: kPIC_ICW1_IC4 and kPIC_ICW1_MBO cite no source. */
+/* ICW1. kPIC_ICW1_IC4: i8259.h, ICW1_IC4. kPIC_ICW1_MBO: i8259.h, ICW1_RESET,
+ * the bit that must be 1 in ICW1 and 0 in OCW2 and OCW3, so it marks ICW1. */
 #define kPIC_ICW1_IC4           0x01    /* an ICW4 follows */
 #define kPIC_ICW1_MBO           0x10    /* marks ICW1 */
 
 /* ICW4. kPIC_ICW4_AEOI: the build host's Linux
  * arch/x86/include/asm/i8259.h, PIC_ICW4_AEOI (GPL-2.0, the number only). */
-/* MINKAR-INTERFACE-UNSOURCED: kPIC_ICW4_uPM cites no source. */
+/* kPIC_ICW4_uPM: i8259.h, ICW4_8086 (8086 mode, the one icu.h's
+ * BASE_MASTER_MODE and BASE_SLAVE_MODE use). */
 #define kPIC_ICW4_uPM           0x01    /* 8086 mode */
 #define kPIC_ICW4_AEOI          0x02    /* automatic end of interrupt */
 
-/* OCW2. MINKAR-INTERFACE-UNSOURCED: the level mask (0x07), kPIC_OCW2_SL and kPIC_OCW2_R cite
- * no source. */
+/* OCW2. The level mask, 0x07, is the sum of i8259.h's three level bits
+ * OCW2_L0, OCW2_L1 and OCW2_L2. kPIC_OCW2_SL and kPIC_OCW2_R: i8259.h, OCW2_SL
+ * and OCW2_R; atpic.c's i8259_init sends them with level 2 to set the master's
+ * priority order to 3-7, 0-2, as Apple8259PIC.cpp does. */
 #define kPIC_OCW2_LEVEL(n)      ((n) & 0x07)
 /* kPIC_OCW2_EOI: FreeBSD release/14.2.0, sys/dev/ic/i8259.h (BSD-2-Clause),
  * OCW2_EOI. */
@@ -71,7 +93,8 @@
 #define kPIC_OCW2_SL            0x40    /* the level is given */
 #define kPIC_OCW2_R             0x80    /* rotate */
 
-/* OCW3. MINKAR-INTERFACE-UNSOURCED: kPIC_OCW3_RR and kPIC_OCW3_MBO cite no source. */
+/* OCW3. kPIC_OCW3_RR: i8259.h, OCW3_RR. kPIC_OCW3_MBO: i8259.h, OCW3_SEL, the
+ * bit that must be 1 in OCW3 and 0 in OCW2, so it marks OCW3. */
 #define kPIC_OCW3_RR            0x02    /* read a register */
 #define kPIC_OCW3_MBO           0x08    /* marks OCW3 */
 
