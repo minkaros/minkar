@@ -96,7 +96,13 @@ component:
   are gone, and so is AppleI386PCI's AGP driver (two Intel AGP
   chipsets from about 2002).
   ApplePS2Controller's controller, nubs and ApplePS2Device.h are
-  Minkar's own (BSD-2-Clause), written in a clean room. hfs.util
+  Minkar's own (BSD-2-Clause), written in a clean room. Some PS/2
+  values of ApplePS2Device.h cite as their sources Haiku's
+  src/add-ons/kernel/bus_managers/ps2/ps2_defs.h at 32e15a42c828
+  (Copyright 2004-2005 Haiku, Inc. - MIT), NetBSD's
+  sys/dev/pckbport/pckbdreg.h and pmsreg.h at 801ea1ad6f14 (BSD, the
+  license of NetBSD's repository) and Andries Brouwer's public document
+  "Keyboard scancodes" (v1.2g); no code or text of any is used. hfs.util
   is Minkar's own (BSD-2-Clause) and fstyp_hfs is gone. hfs's files
   with no license notice of their own, which took the APSL 1.2 of its
   APPLE_LICENSE, are gone: those nothing used were removed on 12 Dec
