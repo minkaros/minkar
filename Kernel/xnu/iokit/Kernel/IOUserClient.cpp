@@ -205,6 +205,8 @@ OSDefineMetaClassAndStructorsWithZone(IOMachPort, OSObject, ZC_ZFREE_CLEARMEM)
 
 static IOLock *         gIOObjectPortLock;
 IOLock *                gIOUserServerLock;
+static IOLock *         gIOPropertyMissLock;
+static OSSet *          gIOPropertyMisses;
 
 SECURITY_READ_ONLY_LATE(const struct io_filter_callbacks *) gIOUCFilterCallbacks;
 
@@ -1327,6 +1329,7 @@ IOUserClient::initialize( void )
 	gIOObjectPortLock       = IOLockAlloc();
 	gIOUserClientOwnersLock = IOLockAlloc();
 	gIOUserServerLock       = IOLockAlloc();
+	gIOPropertyMissLock     = IOLockAlloc();
 	assert(gIOObjectPortLock && gIOUserClientOwnersLock);
 
 #if IOTRACKING
@@ -3680,6 +3683,62 @@ IOCopyPropertyCompatible(IORegistryEntry * regEntry, const char * name)
 	return obj;
 }
 
+/*
+ * Minkar: the first time user space asks a display, framebuffer or PCI
+ * node for a property it does not have, the kernel log says so, once per
+ * class and key. Some keys of those families have no value in Minkar
+ * (Docs/Licensing.md, "Interface values without a source", the waiting
+ * ones): this shows which ones an app or a tool asks for. Only user
+ * space's lookups are seen, not those of kexts; at most
+ * kIOPropertyMissesMax keys are kept.
+ */
+#define kIOPropertyMissesMax    256
+
+static void
+IOLogPropertyMiss(IORegistryEntry * entry, const char * name)
+{
+	static const char * const families[] = {
+		"IOFramebuffer", "IODisplayConnect", "IODisplay", "IOPCIDevice",
+	};
+	const char * family = NULL;
+	char         key[160];
+	bool         first = false;
+
+	if (!entry || !name || !gIOPropertyMissLock) {
+		return;
+	}
+	for (unsigned int i = 0; i < sizeof(families) / sizeof(families[0]); i++) {
+		if (entry->metaCast(families[i])) {
+			family = families[i];
+			break;
+		}
+	}
+	if (!family) {
+		return;
+	}
+	snprintf(key, sizeof(key), "%s:%s", family, name);
+	const OSSymbol * sym = OSSymbol::withCString(key);
+	if (!sym) {
+		return;
+	}
+	IOLockLock(gIOPropertyMissLock);
+	if (!gIOPropertyMisses) {
+		gIOPropertyMisses = OSSet::withCapacity(16);
+	}
+	if (gIOPropertyMisses && !gIOPropertyMisses->containsObject(sym)
+	    && gIOPropertyMisses->getCount() < kIOPropertyMissesMax) {
+		first = gIOPropertyMisses->setObject(sym);
+	}
+	IOLockUnlock(gIOPropertyMissLock);
+	sym->release();
+	if (first) {
+		char pname[2 * MAXCOMLEN + 1];
+		proc_selfname(pname, sizeof(pname));
+		IOLog("IOKit: no property \"%s\" in %s %s (first query, by %s[%d])\n",
+		    name, family, entry->getName(), pname, proc_selfpid());
+	}
+}
+
 /* Routine io_registry_entry_get_property */
 kern_return_t
 is_io_registry_entry_get_property_bytes(
@@ -3708,6 +3767,7 @@ is_io_registry_entry_get_property_bytes(
 
 	obj = IOCopyPropertyCompatible(entry, property_name);
 	if (!obj) {
+		IOLogPropertyMiss(entry, property_name);
 		return kIOReturnNoResources;
 	}
 
@@ -3776,6 +3836,7 @@ is_io_registry_entry_get_property(
 
 	obj = IOCopyPropertyCompatible(entry, property_name);
 	if (!obj) {
+		IOLogPropertyMiss(entry, property_name);
 		return kIOReturnNotFound;
 	}
 
@@ -3824,6 +3885,7 @@ is_io_registry_entry_get_property_recursively(
 	obj = entry->copyProperty( property_name,
 	    IORegistryEntry::getPlane( plane ), options );
 	if (!obj) {
+		IOLogPropertyMiss(entry, property_name);
 		return kIOReturnNotFound;
 	}
 
@@ -4016,6 +4078,7 @@ is_io_registry_entry_get_property_bin_buf(
 		return kIOReturnNoMemory;
 	}
 
+	IORegistryEntry * asked = entry;
 	err = kIOReturnNotFound;
 	if (gIORegistryEntryPropertyKeysKey == sym) {
 		obj = entry->copyPropertyKeys();
@@ -4050,6 +4113,9 @@ is_io_registry_entry_get_property_bin_buf(
 
 	sym->release();
 	if (!obj) {
+		if (err == kIOReturnNotFound) {
+			IOLogPropertyMiss(asked, property_name);
+		}
 		return err;
 	}
 
