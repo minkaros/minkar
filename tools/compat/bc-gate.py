@@ -77,6 +77,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dylib_versions  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.normpath(os.path.join(HERE, '..', '..'))
 MANIFEST = os.path.join(TOP, 'tools', 'symbols', 'reference-apps.tsv')
@@ -369,6 +372,8 @@ def main(argv=None):
                    help='seconds each app gets to show a window (default: $BC_WAIT or 40)')
     p.add_argument('--timeout', type=int, default=int(os.environ.get('BC_TIMEOUT', 7200)))
     p.add_argument('--only', action='append', help='only this app (repeatable; for development)')
+    p.add_argument('--sysroot', help='the image\'s system, whose libraries\' compatibility versions '
+                   'are compared with what the apps ask for (default: sysroot next to --image)')
     p.add_argument('--no-apps-disk', action='store_true',
                    help='copy each archive over ssh, without the apps disk')
     args, boottest_args = p.parse_known_args(argv)
@@ -389,6 +394,21 @@ def main(argv=None):
         else:
             print('bc-gate: %s %s: not downloaded or no app in it' % (app['name'], app['version']),
                   file=sys.stderr)
+
+    # Each app's binaries against the tree's libraries: a compatibility
+    # version an app asks for above the tree's is said before the boot
+    # (16 Dec 2026: ten libraries were below it unnoticed). Not a failure:
+    # dyld may still load them, and the app's result says how far it got.
+    sysroot = args.sysroot or os.path.join(os.path.dirname(os.path.abspath(args.image)), 'sysroot')
+    versions = []
+    if os.path.isdir(sysroot):
+        for app in runnable:
+            bundle = find_bundle(os.path.join(args.apps, 'apps', app['name']))
+            versions += dylib_versions.check(sysroot, app['name'], bundle)
+    else:
+        print('bc-gate: no %s: compatibility versions not compared' % sysroot, file=sys.stderr)
+    for line in versions:
+        print('bc-gate: WARNING %s' % line, file=sys.stderr)
 
     # Locally, under KVM when the host has it: TCG is for the CI's runners
     # (and for whoever asks with --accel or $BOOTTEST_ACCEL).
@@ -437,6 +457,9 @@ def main(argv=None):
         sum(r['result'] == 'works' for r in rows), round(seconds / 60), out))
     for line in regressions:
         print('bc-gate: REGRESSION %s' % line, file=sys.stderr)
+    if versions:
+        print('bc-gate: %d libraries below the compatibility version an app asks for (WARNING '
+              'lines above)' % len(versions), file=sys.stderr)
     if fetch.returncode != 0:
         print('bc-gate: some downloads failed (above)', file=sys.stderr)
     if boot.returncode != 0:
