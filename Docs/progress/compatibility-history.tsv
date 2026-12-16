@@ -1,0 +1,4 @@
+# Gate BC, one line a pass with --update (tools/compat/bc-gate.py); lines
+# are only ever added. works and window count apps.
+date	commit	product	works	window	changed
+2026-12-16	583e878f5d	26.0	7	8	VLC no-window -> works
