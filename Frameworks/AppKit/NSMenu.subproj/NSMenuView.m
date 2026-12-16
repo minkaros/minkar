@@ -1399,15 +1399,20 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 				{
 					MENUDEBUG(@"Up...");
 					
-					unsigned oldIndex = [activeMenuView selectedItemIndex];
+					NSUInteger oldIndex = [activeMenuView selectedItemIndex];
 					NSArray *items = [activeMenuView itemArray];
+					if ([items count] == 0)
+						break;
+					/* NSUInteger: in a narrower type NSNotFound (nothing
+					   selected) became an index, and Up went to -2. With
+					   nothing selected, Up starts from the last item. */
 					// Look for the next enabled item by search up and wrapping around the bottom
-					unsigned newIndex = 0;
+					NSUInteger newIndex = [items count] - 1;
 					if (oldIndex != NSNotFound) {
 						newIndex = oldIndex == 0 ? [items count] - 1 : oldIndex - 1;
 					}
-					MENUDEBUG(@"oldIndex = %u", oldIndex);
-					MENUDEBUG(@"newIndex = %u", newIndex);
+					MENUDEBUG(@"oldIndex = %lu", (unsigned long)oldIndex);
+					MENUDEBUG(@"newIndex = %lu", (unsigned long)newIndex);
 					BOOL found = NO;
 					while (!found && newIndex != oldIndex) {
 						// Make sure we stop eventually
@@ -1435,16 +1440,18 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 				case kNSMenuKeyboardNavigationDown:
 				{
 					MENUDEBUG(@"Down...");
-					unsigned oldIndex = [activeMenuView selectedItemIndex];
+					NSUInteger oldIndex = [activeMenuView selectedItemIndex];
 					NSArray *items = [activeMenuView itemArray];
+					if ([items count] == 0)
+						break;
 					// Look for the next enabled item by search down and wrapping around to the top
-					unsigned newIndex = 0;
+					NSUInteger newIndex = 0;
 					if (oldIndex != NSNotFound) {
 						newIndex = oldIndex == [items count] -1 ? 0 : oldIndex + 1;
 					}
 					
-					MENUDEBUG(@"oldIndex = %u", oldIndex);
-					MENUDEBUG(@"newIndex = %u", newIndex);
+					MENUDEBUG(@"oldIndex = %lu", (unsigned long)oldIndex);
+					MENUDEBUG(@"newIndex = %lu", (unsigned long)newIndex);
 					BOOL found = NO;
 					while (!found && newIndex != oldIndex) {
 						// Make sure we stop eventually
@@ -1455,7 +1462,7 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 						NSMenuItem *item = [items objectAtIndex: newIndex];
 						if ([item isSeparatorItem] == NO &&
 							((ignoreEnabledState || [item isEnabled]) || [item hasSubmenu])) {
-							MENUDEBUG(@"selecting item: %u", item);
+							MENUDEBUG(@"selecting item: %@", item);
 							[activeMenuView setSelectedItemIndex: newIndex];
 							found = YES;
 						} else {
@@ -1519,16 +1526,18 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 				{
 					MENUDEBUG(@"Letter...");
 					NSString *letterString = [[NSString stringWithCharacters: &ch length: 1] uppercaseString];
-					unsigned oldIndex = [activeMenuView selectedItemIndex];
+					NSUInteger oldIndex = [activeMenuView selectedItemIndex];
 					NSArray *items = [activeMenuView itemArray];
+					if ([items count] == 0)
+						break;
 					// Look for the next enabled item by search down and wrapping around to the top
-					unsigned newIndex = 0;
+					NSUInteger newIndex = 0;
 					if (oldIndex != NSNotFound) {
 						newIndex = oldIndex == [items count] -1 ? 0 : oldIndex + 1;
 					}
 					
-					MENUDEBUG(@"oldIndex = %u", oldIndex);
-					MENUDEBUG(@"newIndex = %u", newIndex);
+					MENUDEBUG(@"oldIndex = %lu", (unsigned long)oldIndex);
+					MENUDEBUG(@"newIndex = %lu", (unsigned long)newIndex);
 					BOOL found = NO;
 					while (!found && newIndex != oldIndex) {
 						// Make sure we stop eventually
@@ -1540,7 +1549,7 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 						if ((ignoreEnabledState || [item isEnabled] == YES) || [item hasSubmenu] == YES) {
 							NSRange range = [[item title] rangeOfString: letterString];
 							if (range.location != NSNotFound) {
-								MENUDEBUG(@"selecting item: %u", item);
+								MENUDEBUG(@"selecting item: %@", item);
 								[activeMenuView setSelectedItemIndex: newIndex];
 								found = YES;
 							}
