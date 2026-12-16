@@ -66,6 +66,16 @@ Resultados, del que menos llega al que más:
 - `works`: además de la ventana, sus menús funcionan (su About se abre y se cierra), una acción propia hace lo que debe, comprobado por su efecto, sale limpia y vuelve a arrancar
 <!-- compat:matrix:end -->
 
+Una app que vive en la barra de menús (`LSUIElement` en su Info.plist, como KeepingYouAwake)
+no tiene ventana que mostrar (decidido el 2026-12-16): para ella, `window` es que su icono
+aparece en la barra de menús, y `works` es, en este orden, que un clic secundario en el
+icono abre su menú y Escape lo cierra, un clic la activa y se ve su efecto (KeepingYouAwake:
+corre `caffeinate`), otro clic la desactiva y el efecto termina, Salir desde su menú la
+cierra antes de 30 segundos sin fallo y sin dejar nada de lo que arrancó, y un segundo
+arranque vuelve a mostrar el icono. La pregunta de primer arranque que una app hace antes
+de su ventana (la de VLC) se contesta una vez como un usuario, con la opción que no activa
+red ni actualizaciones; las comprobaciones que siguen son las mismas.
+
 ## Bibliotecas que aún le faltan a cada app
 
 Para cada app designada que aún no funciona, las bibliotecas y frameworks del sistema que

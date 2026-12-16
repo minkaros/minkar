@@ -65,6 +65,16 @@ Results, from the least far to the furthest:
 - `works`: past its window, its menus work (its About opens and closes), an action of its own does what it should, checked by its effect, it quits cleanly and starts again
 <!-- compat:matrix:end -->
 
+An app that lives in the menu bar (`LSUIElement` in its Info.plist, such as KeepingYouAwake)
+has no window to show (decided 2026-12-16): for it, `window` means its item shows in the
+menu bar, and `works` means, in this order, that a secondary click on the item opens its
+menu and Escape closes it, a click turns it on and its effect shows (KeepingYouAwake:
+`caffeinate` runs), another click turns it off and the effect ends, Quit from its menu
+ends it within 30 seconds with no crash and nothing it started left running, and a
+second launch shows its item again. A first-run question an app asks before its window
+(VLC's) is answered once as a user would, with the choice that turns on no network
+access and no updates; the checks that follow are the same.
+
 ## Libraries each app still lacks
 
 For each designated app that does not work yet, the system libraries and frameworks its
