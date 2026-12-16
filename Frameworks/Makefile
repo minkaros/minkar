@@ -91,6 +91,8 @@ SUBDIR += PDFKit
 # apps link it; Quartz re-exports it).
 SUBDIR += QuickLookUI
 SUBDIR += Quartz
+# Empty, so that LibreOffice's libclewlo loads (decided 16 Dec 2026).
+SUBDIR += OpenCL
 # Frameworks Firefox links (13 Nov 2026): what it needs to load, each with
 # what Minkar can do today (see each Makefile).
 SUBDIR += AudioUnit
