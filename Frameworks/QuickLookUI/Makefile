@@ -2,9 +2,11 @@
 # Copyright (c) 2026 The Minkar contributors
 # Part of Minkar.
 #
-# QuickLookUI.framework: the classes of preview extensions
-# (QLPreviewProvider, QLPreviewReply, QLPreviewReplyAttachment), which
-# are noisy stubs: Minkar does not run .appex extensions. Only what the designated apps' binaries import.
+# QuickLookUI.framework: Quick Look's preview panel (QLPreviewPanel, which
+# was in Quartz before; Quartz re-exports this framework), and the
+# classes of preview extensions (QLPreviewProvider, QLPreviewReply,
+# QLPreviewReplyAttachment), which are noisy stubs: Minkar does not run
+# .appex extensions. Only what the designated apps' binaries import.
 
 MK_WERROR = no
 FRAMEWORK = QuickLookUI
@@ -13,8 +15,8 @@ FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
 # The current version has no source: 1.0.0 is Minkar's own value.
 FMWK_CURRENT_VERSION = 1.0.0
-SRCS = QLPreviewProvider.m QLPreviewReply.m
-HEADERS = QuickLookUI.h QLPreviewProvider.h QLPreviewReply.h
+SRCS = QLPreviewPanel.m QLPreviewProvider.m QLPreviewReply.m
+HEADERS = QuickLookUI.h QLPreviewPanel.h QLPreviewProvider.h QLPreviewReply.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks

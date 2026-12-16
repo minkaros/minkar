@@ -27,9 +27,10 @@
  */
 
 /*
- * QuickLookUI.framework: the classes a preview extension (.appex) is
- * made of.
+ * QuickLookUI.framework: Quick Look's preview panel, and the classes a
+ * preview extension (.appex) is made of.
  */
 
+#import <QuickLookUI/QLPreviewPanel.h>
 #import <QuickLookUI/QLPreviewProvider.h>
 #import <QuickLookUI/QLPreviewReply.h>

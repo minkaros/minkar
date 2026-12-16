@@ -87,7 +87,8 @@ SUBDIR += ../BSD/lib/libpixman
 SUBDIR += Carbon
 # PDF documents (Quartz re-exports it).
 SUBDIR += PDFKit
-# Quick Look's preview extensions' classes (designated apps link it).
+# Quick Look's preview panel and preview extensions' classes (designated
+# apps link it; Quartz re-exports it).
 SUBDIR += QuickLookUI
 SUBDIR += Quartz
 # Frameworks Firefox links (13 Nov 2026): what it needs to load, each with
@@ -175,7 +176,7 @@ OSAKit: Foundation
 Carbon: CoreServices ApplicationServices ../BSD/lib/libpixman
 PDFKit: AppKit CoreGraphics Onyx2D
 QuickLookUI: AppKit Foundation
-Quartz: AppKit QuickLook PDFKit
+Quartz: QuickLook QuickLookUI PDFKit QuartzCore
 CoreAudio: CoreFoundation ../Kernel/IOKitUser
 AudioUnit: AudioToolbox
 CoreMedia: CoreFoundation CoreVideo CoreAudio AudioToolbox
