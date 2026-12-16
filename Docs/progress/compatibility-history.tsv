@@ -4,3 +4,4 @@ date	commit	product	works	window	changed
 2026-12-16	583e878f5d	26.0	7	8	VLC no-window -> works
 2026-12-16	b4c79666c8	26.0	7	9	KeepingYouAwake no-window -> window
 2026-12-16	32910c4423	26.0	7	10	Transmission no-load -> window
+2026-12-16	7af9fba731	26.0	7	10	no change

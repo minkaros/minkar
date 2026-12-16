@@ -22,7 +22,7 @@ binarios designados solo los de iTerm2 y VSCodium usan chained fixups, y ninguno
 todavía a dyld: iTerm2 se detiene en su firma y VSCodium en su imagen de disco APFS.
 
 <!-- compat:matrix:begin -->
-_Comprobado: 2026-12-16 on 32910c4423; ProductVersion 26.0; the gate took 13 minutes._
+_Comprobado: 2026-12-16 on 7af9fba731; ProductVersion 26.0; the gate took 13 minutes._
 
 7 de 16 apps funcionan; 3 más muestran una ventana.
 
@@ -32,7 +32,7 @@ _Comprobado: 2026-12-16 on 32910c4423; ProductVersion 26.0; the gate took 13 min
 | --- | --- | --- | --- | --- | --- | --- |
 | Firefox | 160.0 | 10.15 | arm64, x86_64 | `works` | sí | as minkar; a window at 0,22, 1280x708; menus, About, a local page loaded, its title shown, Quit and a second launch |
 | HexFiend | 2.18.1 | 10.14.6 | arm64, x86_64 | `works` | sí | as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch |
-| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `window` | no | as minkar; its item in the menu bar at 1005,11; works: menu: a secondary click on its item opened no menu (it shows a panel, 416x169, at 432,316) |
+| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `window` | no | as minkar; its item in the menu bar at 1000,11; works: menu: a secondary click on its item opened no menu (it shows a panel, 416x169, at 432,316) |
 | Platypus | 5.4.1 | 10.11 | arm64, x86_64 | `works` | sí | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
 | Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | sí | as minkar; a window at 322,97, 892x633; menus, About, its list of open files has rows (launchd (147)), Quit and a second launch |
 | TextMate | 2.0.23 | 10.12 | arm64, x86_64 | `works` | sí | as minkar; a window at 426,164, 427x425; menus, About, a document typed into and saved, Quit and a second launch |
@@ -42,10 +42,10 @@ _Comprobado: 2026-12-16 on 32910c4423; ProductVersion 26.0; the gate took 13 min
 | App | Versión | Mínima | Arquitecturas | Resultado | Menús | Motivo |
 | --- | --- | --- | --- | --- | --- | --- |
 | Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | sí | as minkar; a window at 2,257, 621x529; works: no check of its own action yet |
-| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2349]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
+| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2347]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
 | iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/iTerm.app/Contents/MacOS/iTerm2: restricted entitlement keychain-access-groups outside the trust cache |
 | KeePassXC | 2.8.0 | 12.0 | x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/KeePassXC.app/Contents/MacOS/KeePassXC: restricted entitlement keychain-access-groups outside the trust cache |
-| LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `no-load` | no | as minkar; dyld[2792]: Library not loaded: /System/Library/Frameworks/Kerberos.framework/Versions/A/Kerberos Referenced from: <86541FA5-8982-3C73-909D-AF830383A5A3> /Applications/LibreOffice.app/Contents/Frameworks/libmergedlo.dylib Reason: tried: '/System/Library/Frameworks/Kerberos.framework/Versi |
+| LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `no-load` | no | as minkar; dyld[2790]: Library not loaded: /System/Library/Frameworks/OpenCL.framework/Versions/A/OpenCL Referenced from: <70EAFB96-3A1A-3946-B0A6-BB2C229D2DCD> /Applications/LibreOffice.app/Contents/Frameworks/libclewlo.dylib Reason: tried: '/System/Library/Frameworks/OpenCL.framework/Versions/A/Op |
 | Skim | 1.7.19 | 10.13 | arm64, x86_64 | `works` | sí | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
 | Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `window` | sí | as minkar; a window at 71,309, 480x309; works: no check of its own action yet |
 | UTM | 5.0.9 | 12.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/UTM.app/Contents/MacOS/UTM: restricted entitlement com.apple.vm.device-access outside the trust cache |
@@ -92,9 +92,9 @@ cambió.
 | --- | --- | ---: | --- |
 | KeepingYouAwake | `window` | 0 | — |
 | Transmission | `window` | 0 | — |
-| Cyberduck | `window` | 2 | JavaRuntimeSupport, Kerberos |
+| Cyberduck | `window` | 1 | JavaRuntimeSupport |
 | KeePassXC | `signature` | 4 | ColorSync, libncurses.5.4.dylib, Network, PCSC |
-| LibreOffice | `no-load` | 6 | CoreUI (private), Kerberos, libedit.3.dylib, libffi.dylib, OpenCL, QuickLookThumbnailing |
+| LibreOffice | `no-load` | 5 | CoreUI (private), libedit.3.dylib, libffi.dylib, OpenCL, QuickLookThumbnailing |
 | IINA | `no-load` | 13 | ColorSync, CoreDisplay, CryptoKit, JavaScriptCore, libcharset.1.dylib, libswiftAppKit.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, PIP (private), QuickLookThumbnailing, SafariServices, SwiftUI |
 | UTM | `signature` | 14 | CryptoKit, Hypervisor, libarchive.2.dylib, libncurses.5.4.dylib, libsasl2.2.dylib, libswiftAppKit.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, libswiftVirtualization.dylib, MetalFX, ParavirtualizedGraphics, SwiftUI, vmnet |
 | iTerm2 | `signature` | 16 | Charts, Contacts, CryptoKit, DeviceCheck, JavaScriptCore, libaprutil-1.0.dylib, libncurses.5.4.dylib, libsandbox.1.dylib, libswiftAppKit.dylib, libswiftAVFoundation.dylib, libswiftCoreMedia.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, libswiftWebKit.dylib, SwiftUI |
