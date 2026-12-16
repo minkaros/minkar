@@ -224,6 +224,10 @@ compiler_rt_exported: runtime
 	env MAKEFLAGS="" .MAKEFLAGS="" ${RUNTIME_NO_TC_HEADERS} \
 		${GMAKE} -C${.OBJDIR}/llvm_target/compiler-rt-exported -j${.MAKE.JOBS} ${NESTED_LOAD}
 
+# No compatibility version (0.0.0): LLVM's compiler-rt builds the Darwin
+# builtins only as static archives (compiler-rt/lib/builtins/CMakeLists.txt,
+# cmake/Modules/CompilerRTDarwinUtils.cmake: add_library STATIC), so no
+# published build gives this dylib one; no designated app links it.
 compiler_rt: runtime libunwind libcxx compiler_rt_exported
 	@echo compiler_rt dependencies built
 	mkdir -p ${RTLIB:H} ${RTOBJ:H} ${RTLIB2:H}

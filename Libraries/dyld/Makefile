@@ -169,6 +169,8 @@ ${.OBJDIR}/dyld: ${OBJS.dyld} ${OBJS.mach_o} ${OBJS.corecrypto} \
 	    -Wl,-section_order,__TPRO_CONST,__data:__auth_got:__allocator \
 	    ${DYLD_STATIC_LIBS}
 
+# No compatibility version (0.0.0), as in dyld's published sources:
+# configs/base.xcconfig leaves DYLIB_COMPATIBILITY_VERSION empty.
 ${.OBJDIR}/libdyld.dylib: ${OBJS.libdyld} ${OBJS.mach_o} ${OBJS.corecrypto} ${.CURDIR}/Makefile
 	${CXX} ${LINK_FLAGS} -dynamiclib -o ${.TARGET} \
 	    ${OBJS.libdyld} ${OBJS.mach_o} ${OBJS.corecrypto} \

@@ -47,6 +47,10 @@ ${.OBJDIR}/bin/dig/dig: ${.CURDIR}/Makefile
 	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -C lib install DESTDIR=${.OBJDIR}/stage
 	env -u CFLAGS -u LDFLAGS MAKEFLAGS="" ${TOOLS}/gmake -C bin/dig install DESTDIR=${.OBJDIR}/stage
 
+# The libraries' compatibility and current versions are 0.0.0, from
+# upstream's own build: lib/*/Makefile.am link with -release only, and
+# libtool passes no version to the Darwin linker then (ltmain.sh, "test -z
+# $vinfo && test -n $release": verstring empty for darwin).
 ${.OBJDIR}/.installed: ${.OBJDIR}/bin/dig/dig
 	mkdir -p ${SYSROOT_DIR}/usr/bin ${SYSROOT_DIR}/usr/share/man/man1 \
 	    ${SYSROOT_DIR}/usr/lib/bind9
