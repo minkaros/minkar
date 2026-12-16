@@ -487,16 +487,20 @@ esac
 inbar=no
 [ "$(defaults read "$app/Contents/Info" LSUIElement 2>/dev/null)" = 1 ] && inbar=yes
 
-window=no menus=no
+window=no menus=no asked=0
 for i in $(seq "$wait"); do
 	sleep 1
 	alive || break
-	if [ -n "$question" ] && bounds=$("$keys" panel "$pid"); then
+	# A click that comes before the panel takes events is lost: while it
+	# is still there, clicked again, as a user would, up to 3 times.
+	if [ -n "$question" ] && [ "$asked" -lt 3 ] && bounds=$("$keys" panel "$pid"); then
+		[ "$asked" -eq 0 ] && sleep 1
 		echo "$bounds $question" | {
 			read -r x y w h left up
 			"$keys" click $((x + w - left)) $((y + h - up))
 		}
-		question=
+		asked=$((asked + 1))
+		sleep 2
 		continue
 	fi
 	if [ $inbar = yes ] && item; then
