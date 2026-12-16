@@ -87,6 +87,8 @@ SUBDIR += ../BSD/lib/libpixman
 SUBDIR += Carbon
 # PDF documents (Quartz re-exports it).
 SUBDIR += PDFKit
+# Quick Look's preview extensions' classes (designated apps link it).
+SUBDIR += QuickLookUI
 SUBDIR += Quartz
 # Frameworks Firefox links (13 Nov 2026): what it needs to load, each with
 # what Minkar can do today (see each Makefile).
@@ -172,6 +174,7 @@ AudioToolbox: CoreFoundation CoreAudio ../BSD/lib/ffmpeg
 OSAKit: Foundation
 Carbon: CoreServices ApplicationServices ../BSD/lib/libpixman
 PDFKit: AppKit CoreGraphics Onyx2D
+QuickLookUI: AppKit Foundation
 Quartz: AppKit QuickLook PDFKit
 CoreAudio: CoreFoundation ../Kernel/IOKitUser
 AudioUnit: AudioToolbox
