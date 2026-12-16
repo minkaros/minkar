@@ -1,6 +1,6 @@
 # The sources of the toolchain release in MANIFEST.bin (its tag, as git
 # archive writes it): the system's own runtimes and a few host tools are
 # built from them (the top-level Makefile, TOOLCHAIN_SRC).
-version 21.1.6-swift6.4.2-3
-url https://github.com/minkaros/minkar-toolchain/releases/download/21.1.6-swift6.4.2-3/minkar-toolchain-21.1.6-swift6.4.2-3-src.tar.xz
-sha256 b74ca2585785b3ff37b5153c84d05cbb845026702d8f279b9c17d44c5bed8d30
+version 21.1.6-swift6.4.2-4
+url https://github.com/minkaros/minkar-toolchain/releases/download/21.1.6-swift6.4.2-4/minkar-toolchain-21.1.6-swift6.4.2-4-src.tar.xz
+sha256 0ece269d788abdabfea86ba5bcf9029d03a8c77536658dc61a809253939738a1
