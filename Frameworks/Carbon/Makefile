@@ -7,7 +7,12 @@
 MK_WERROR = no
 FRAMEWORK = Carbon
 FMWK_VERSION = A
-FMWK_COMPAT_VERSION = 1.0.0
+# The compatibility version is the highest a designated app's binary asks
+# for (iTerm2 3.7.8 and VLC 3.0.24: 2.0.0; read from their load commands
+# with otool -L on 16 Dec 2026). The current version stays as it was: it
+# has no source yet.
+FMWK_COMPAT_VERSION = 2.0.0
+FMWK_CURRENT_VERSION = 1.0.0
 SRCS = HIToolbox.c HIShape.c HITheme.c TextInputSources.c
 HEADERS = Carbon.h HIToolbox.h HIShape.h HITheme.h MacWindows.h Events.h TextInputSources.h
 SUBDIR =

@@ -2,7 +2,7 @@
   "main_library": {
     "compatibility_versions": [
       {
-        "version": "0"
+        "version": "1"
       }
     ],
     "current_versions": [

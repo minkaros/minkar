@@ -21,6 +21,10 @@ XML2_A =	${SDK}/usr/lib/libxml2.a
 XML2_VERSION != sed -n 's/^m4_define(\[\(MAJOR\|MINOR\|MICRO\)_VERSION\], *\([0-9]*\))$$/\2/p' \
 		${XML2_SRC}/configure.ac | paste -sd. -
 DYLIB =		libxml2.${XML2_VERSION}.dylib
+# The compatibility version is the highest a designated app's binary asks
+# for (LibreOffice 26.8.3: 10.0.0; read from their load commands with
+# otool -L on 16 Dec 2026). The current version stays libxml2's own.
+XML2_COMPAT_VERSION = 10.0.0
 TARGET_FLAGS =	-target x86_64-apple-macosx26.0 --sysroot=${SDK} -mmacos-version-min=26.0
 
 all: install-libxml2
@@ -28,7 +32,7 @@ all: install-libxml2
 ${DYLIB}: ${XML2_A} ${.CURDIR}/Makefile
 	${TC}/clang ${TARGET_FLAGS} -fuse-ld=${TC}/ld64 -dynamiclib \
 	    -install_name /usr/lib/libxml2.2.dylib \
-	    -compatibility_version 2.0.0 -current_version ${XML2_VERSION} \
+	    -compatibility_version ${XML2_COMPAT_VERSION} -current_version ${XML2_VERSION} \
 	    -Wl,-force_load,${XML2_A} -lz -liconv -llzma -Wl,-dead_strip_dylibs \
 	    -o ${.TARGET}.new
 	mv -f ${.TARGET}.new ${.TARGET}

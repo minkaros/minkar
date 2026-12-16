@@ -139,6 +139,11 @@ ${OUT}/NSValue.swift: ${SRC}/.minkar-patches
 	PYTHONPATH=${SRC}/utils python3 ${SRC}/utils/gyb.py -DCMAKE_SIZEOF_VOID_P=8 \
 	    --line-directive '' -o ${.TARGET} ${DARWIN}/Foundation/NSValue.swift.gyb
 
+# Each overlay's compatibility version is 1, as Swift's own build gives
+# every library of its standard library and overlays on Darwin
+# (stdlib/cmake/modules/AddSwiftStdlib.cmake of swift-6.4.2-RELEASE,
+# "LINKER:-compatibility_version,1"); designated apps ask for 1.0.0
+# (iTerm2, IINA). The current version stays unset: it has no source yet.
 .for o in ${OVERLAYS}
 ${OUT}/${o}.o: ${SHIMS}/module.modulemap ${SOURCES_${o}:S,^,${DARWIN}/${o}/,} ${GENERATED_${o}} ${.CURDIR}/Makefile \
 	    ${MINKAR_${o}:S,^,${.CURDIR}/${o}/,}
@@ -161,7 +166,7 @@ ${OUT}/libswift${o}.dylib: ${OUT}/${o}.o ${.CURDIR}/Makefile
 	done
 	${TOOLENV} ${TC}/clang -dynamiclib -target ${TRIPLE} -isysroot ${MINKAR_SDKROOT} \
 	    -fuse-ld=${TC}/ld64 -Wno-incompatible-sysroot \
-	    -install_name /usr/lib/swift/libswift${o}.dylib \
+	    -install_name /usr/lib/swift/libswift${o}.dylib -compatibility_version 1 \
 	    ${OUT}/${o}.o ${OBJC_${o}:R:S,^,${OUT}/${o}-,:S,$,.o,} \
 	    -L${MINKAR_SDKROOT}/usr/lib/swift -L${OUT} ${LIBS_${o}} -o ${.TARGET}
 .endfor
