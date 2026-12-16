@@ -160,6 +160,24 @@ def check(sysroot, app, bundle, missing=False):
     return lines
 
 
+def short_name(name):
+    """A library's name as the pages give it: a framework's name (private
+    ones marked), else the file's name."""
+    for top, mark in (('/System/Library/Frameworks/', ''),
+                      ('/System/Library/PrivateFrameworks/', ' (private)')):
+        if name.startswith(top) and '.framework/' in name:
+            return name[len(top):].split('.framework/', 1)[0] + mark
+    return os.path.basename(name)
+
+
+def missing_required(sysroot, bundle):
+    """The system libraries the bundle's binaries require (not only weakly)
+    that the tree does not have, by short name."""
+    return sorted({short_name(n) for n, e in requirements(bundle).items()
+                   if e['kinds'] - {'weak'} and tree_version(sysroot, n) is None},
+                  key=str.lower)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument('--sysroot', required=True)

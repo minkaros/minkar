@@ -10,6 +10,9 @@
 
 FRAMEWORK = SkyLight
 FMWK_INSTALL_DIR = /System/Library/PrivateFrameworks
+# Minkar's own framework: its versions are Minkar's, 1.0.0 (no designated
+# app links it).
+FMWK_COMPAT_VERSION = 1.0.0
 SUBDIR =
 MK_WERROR = no
 

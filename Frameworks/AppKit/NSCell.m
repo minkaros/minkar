@@ -1097,6 +1097,11 @@ static char sendMaskKey, menuKey, expansionKey;
    [self setContinuous:(mask&NSPeriodicMask)?YES:[self isContinuous]];
    return old?[old integerValue]:NSLeftMouseUpMask;
 }
+/* The mask sendActionOn: set (left mouse up when none was). */
+-(NSInteger)_sendActionMask {
+   NSNumber *mask=objc_getAssociatedObject(self,&sendMaskKey);
+   return mask?[mask integerValue]:NSLeftMouseUpMask;
+}
 -(NSMenu *)menu { return objc_getAssociatedObject(self,&menuKey); }
 -(void)setMenu:(NSMenu *)menu { objc_setAssociatedObject(self,&menuKey,menu,OBJC_ASSOCIATION_RETAIN); }
 -(NSMenu *)menuForEvent:(NSEvent *)event inRect:(NSRect)cellFrame ofView:(NSView *)view { return [self menu]; }

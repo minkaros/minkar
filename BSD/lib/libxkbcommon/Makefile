@@ -14,4 +14,7 @@ EXTLIB_OPTIONS = -Denable-x11=false -Denable-wayland=false -Denable-docs=false \
 EXTLIB_LIBS =	libxkbcommon.0.dylib
 EXTLIB_LICENSES = LICENSE
 
+# Compatibility and current version 0.0.0, from its own build: meson.build
+# gives the library version 0.13.2 and no soversion, and Meson (1.6.1,
+# mesonbuild/build.py) then takes the version's first number, 0, for both.
 .include <minkar.extlib.mk>

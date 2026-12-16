@@ -111,6 +111,9 @@ LDFLAGS = --sysroot=${MINKAR_SDKROOT} -L${MINKAR_SDKROOT}/usr/lib \
 
 all: ${.OBJDIR}/libobjc-trampolines.dylib ${.OBJDIR}/libobjc.A.dylib
 
+# No compatibility version (0.0.0), as in objc4's published project: its
+# objc-trampolines target sets only DYLIB_CURRENT_VERSION = 228
+# (objc.xcodeproj); no designated app links it (libobjc loads it).
 ${.OBJDIR}/libobjc-trampolines.dylib: ${.CURDIR}/runtime/objc-blocktramps-x86_64.s
 	${CC} --target=${CpuArch}-apple-darwin -x assembler-with-cpp \
 	  -mmacos-version-min=${MACOS_VERSION_MIN} \

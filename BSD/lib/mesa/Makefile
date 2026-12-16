@@ -42,6 +42,11 @@ CROSS =		${.OBJDIR}/minkar-cross.ini
 LDWRAP =	${.OBJDIR}/ld64-meson
 RADV =		${BUILD}/src/amd/vulkan/libvulkan_radeon.dylib
 GALLIUM =	libgallium-26.2.6.dylib
+# libgallium and libvulkan_radeon have compatibility and current version
+# 0.0.0, from Mesa's own build: their shared_library() calls
+# (src/gallium/targets/dri/meson.build, src/amd/vulkan/meson.build) give
+# no version or soversion, and Meson (1.6.1, mesonbuild/build.py) then
+# passes none to the linker.
 GL_LIBS =	src/egl/libEGL.1.dylib src/mesa/glapi/es2api/libGLESv2.2.dylib \
 		src/gallium/targets/dri/${GALLIUM}
 

@@ -3,7 +3,7 @@
 // Part of Minkar.
 // Built with ARC.
 
-#import <Quartz/QLPreviewPanel.h>
+#import <QuickLookUI/QLPreviewPanel.h>
 
 @implementation NSURL (QLPreviewConvenienceAdditions)
 - (NSURL *)previewItemURL { return self; }

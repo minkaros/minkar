@@ -64,6 +64,10 @@ static const CGFloat kItemPadding = 8;
 - (void)_showMenu:(NSMenu *)menu;
 @end
 
+@interface NSCell (NSStatusBarButtonMask)
+- (NSInteger)_sendActionMask;
+@end
+
 /* The window holding a status item: the window server places it. */
 @interface NSStatusBarWindow : NSPanel
 @end
@@ -121,10 +125,22 @@ extern NSColor *_NSTemplateTintColor;
         [super mouseDown:event];
 }
 
+/* A secondary click opens the item's menu; without one, the button sends
+   its action when sendActionOn: asked for the right button (on its press,
+   or on its release, the event the action then sees as current). */
 - (void)rightMouseDown:(NSEvent *)event {
+    NSInteger mask = [[self cell] _sendActionMask];
+
     if([_statusItem menu] != nil)
         [_statusItem _showMenu:[_statusItem menu]];
-    else
+    else if(mask & NSRightMouseDownMask)
+        [self sendAction:[self action] to:[self target]];
+    else if(mask & NSRightMouseUpMask) {
+        NSEvent *up = [NSApp nextEventMatchingMask:NSRightMouseUpMask untilDate:[NSDate distantFuture]
+            inMode:NSEventTrackingRunLoopMode dequeue:YES];
+        if(NSPointInRect([self convertPoint:[up locationInWindow] fromView:nil], [self bounds]))
+            [self sendAction:[self action] to:[self target]];
+    } else
         [super rightMouseDown:event];
 }
 

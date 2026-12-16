@@ -35,6 +35,14 @@
 #                  shows its window. The reason says how far it got.
 #
 # menus=yes when it also shows its menu bar.
+#
+# An app that lives in the menu bar (LSUIElement in its Info.plist) has no
+# window to show (decided 16 Dec 2026): for it, window (6) is its item in
+# the menu bar, and works (7) is, in this order: a secondary click on the
+# item opens its menu and Escape closes it, a click turns it on and its
+# effect shows, another click turns it off and the effect ends, Quit from
+# its menu ends it within 30 s with no crash and nothing it started left
+# running, and a second launch shows its item again.
 
 name=$1 archive=$2 bundle=$3 exe=$4 wait=${5:-40}
 work=/private/tmp/bc/$name
@@ -152,6 +160,76 @@ works() {
 	report 7 works "$shown; menus, About, $acted, Quit and a second launch"
 }
 
+# ---- An app in the menu bar --------------------------------------------
+
+# Its item's middle: sets ix and iy.
+item() {
+	b=$("$keys" status "$pid") || return 1
+	set -- $b
+	ix=$(($1 + $3 / 2)) iy=$(($2 + $4 / 2))
+}
+
+# The app's windows on screen, any level.
+shown_all() {
+	/usr/local/bin/wsctl windows 2>/dev/null |
+	    awk -v p="$pid" '$2 == p && $4 == "yes" { n++ } END { print n + 0 }'
+}
+all_more_than() { [ "$(shown_all)" -gt "$1" ]; }
+all_exactly() { [ "$(shown_all)" -eq "$1" ]; }
+
+# Stops at window, saying how far works got, and what panel it shows if
+# it shows one (a panel the app holds up takes every click).
+short_item() {
+	why=$1
+	b=$("$keys" panel "$pid") && set -- $b && b=" (it shows a panel, $3x$4, at $1,$2)"
+	short "$why${b:-}"
+}
+
+# What each app's click turns on, checked by its effect: on_NAME says
+# whether it is on, left_NAME prints what of it is still running once the
+# app has quit.
+on_KeepingYouAwake() { pgrep -P "$pid" -x caffeinate > /dev/null; }
+left_KeepingYouAwake() { pgrep -x caffeinate | tr '\n' ' '; }
+effect_KeepingYouAwake="caffeinate running"
+
+works_item() {
+	shown=$1
+	type "on_$name" > /dev/null 2>&1 || short "no check of its own action yet"
+	eval effect=\$effect_$name
+	# Settled: what it shows by itself at start comes first.
+	sleep 5
+	item || short_item "its item in the menu bar is gone"
+	n=$(shown_all)
+	"$keys" click "$ix" "$iy" right
+	wait_for 5 all_more_than "$n" || short_item "menu: a secondary click on its item opened no menu"
+	"$keys" esc
+	wait_for 5 all_exactly "$n" || short_item "menu: Escape did not close its menu"
+	"on_$name" && short_item "it is on before a click"
+	"$keys" click "$ix" "$iy"
+	wait_for 5 "on_$name" || short_item "a click on its item did not turn it on ($effect)"
+	"$keys" click "$ix" "$iy"
+	wait_for 5 "on_$name" && sleep 1
+	"on_$name" && short_item "a second click did not turn it off ($effect)"
+	# Quit, the last item of its menu (Up from the open menu chooses the
+	# last item).
+	before=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
+	dmesg > "$work/dmesg.quit"
+	"$keys" click "$ix" "$iy" right; sleep 1
+	"$keys" up return
+	wait_for 30 gone || short_item "quit: still running 30 s after Quit from its menu"
+	wait "$launcher" 2>/dev/null
+	rc=$?
+	[ $rc -ge 128 ] && short "quit: ended by signal $((rc - 128))"
+	after=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
+	[ "$after" -gt "$before" ] && short "quit: a crash report was written"
+	crashed "$work/dmesg.quit" "$pid" && short "quit: it crashed (the kernel kept its corpse)"
+	left=$("left_$name")
+	[ -z "$left" ] || short "quit: left running what it started (pid $left)"
+	launch "$work/out2.txt"
+	wait_for "$wait" item || short "second launch: no item in the menu bar in ${wait}s"
+	report 7 works "$shown; its menu, on and off ($effect), Quit and a second launch"
+}
+
 # ---- Each app's action, checked by its effect (stdout: what it did) -----
 
 # A file of the user's, for an app to open (opened as from Files).
@@ -246,6 +324,24 @@ action_Skim() {
 	wait_for 15 titled bc.pdf || { echo "the PDF's window did not open"; return 1; }
 	"$keys" cmd+w
 	echo "a PDF opened"
+}
+
+action_VLC() {
+	# Ten seconds of silence, 8 kHz mono 8-bit (a WAV header, then the
+	# samples at their middle value), opened as from Files: its window takes
+	# the file's name while it plays (a shorter file may end before it is
+	# seen).
+	{
+		printf 'RIFF\244\070\001\000WAVEfmt '
+		printf '\020\000\000\000\001\000\001\000\100\037\000\000\100\037\000\000\001\000\010\000'
+		printf 'data\200\070\001\000'
+		head -c 80000 /dev/zero | tr '\000' '\200'
+	} > "$work/tone.wav"
+	[ -n "$user" ] && chown "$user" "$work/tone.wav"
+	chmod 644 "$work/tone.wav"
+	as_user "open -a '$app' '$work/tone.wav'" > /dev/null 2>&1
+	wait_for 15 titled tone.wav || { echo "the sound file's name is not on its window (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	echo "a sound file opened, its name on the window"
 }
 
 # A child that ended stays a zombie until waited for, and kill -0 still
@@ -374,10 +470,43 @@ library=$(eval echo "~${user:-root}")/Library
 find "$library" -mindepth 1 -maxdepth 2 2>/dev/null | sort > "$work/library.before"
 launch "$work/out.txt"
 
-window=no menus=no
+# A first-run question some apps ask before their window, answered once
+# as a user answers it, with the choice that turns on no network access
+# and no updates (decided 16 Dec 2026); the checks that follow are the
+# same as for any app. VLC asks whether to look up album art and metadata
+# online: "No, Thanks", clicked (no key chooses it: Return is the other
+# button, Escape cancels the alert). AppKit lays the alert's buttons out
+# from its bottom right; that one's middle is 321 points left of the
+# panel's right edge and 32 above its bottom.
+case "$bundle" in
+VLC.app)	question="321 32" ;;
+*)		question= ;;
+esac
+
+# An app in the menu bar: its item is its window.
+inbar=no
+[ "$(defaults read "$app/Contents/Info" LSUIElement 2>/dev/null)" = 1 ] && inbar=yes
+
+window=no menus=no asked=0
 for i in $(seq "$wait"); do
 	sleep 1
 	alive || break
+	# A click that comes before the panel takes events is lost: while it
+	# is still there, clicked again, as a user would, up to 3 times.
+	if [ -n "$question" ] && [ "$asked" -lt 3 ] && bounds=$("$keys" panel "$pid"); then
+		[ "$asked" -eq 0 ] && sleep 1
+		echo "$bounds $question" | {
+			read -r x y w h left up
+			"$keys" click $((x + w - left)) $((y + h - up))
+		}
+		asked=$((asked + 1))
+		sleep 2
+		continue
+	fi
+	if [ $inbar = yes ] && item; then
+		window=yes
+		break
+	fi
 	list=$(/usr/local/bin/wsctl windows 2>/dev/null)
 	if printf '%s\n' "$list" | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 24 { f = 1 } END { exit !f }'; then
 		menus=yes
@@ -395,6 +524,9 @@ for i in $(seq "$wait"); do
 done
 
 if alive; then
+	if [ $window = yes ] && [ $inbar = yes ]; then
+		works_item "its item in the menu bar at $ix,$iy"
+	fi
 	if [ $window = yes ]; then
 		shown="$(/usr/local/bin/wsctl windows | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { print "a window at " $5 ", " $6; exit }')"
 		works "$shown"

@@ -38,8 +38,11 @@ writes it from a tools/symbols/symbol-inventory.py report (its imports.tsv
 and missing.tsv), run over the designated apps.
 
 Each page keeps its hand-written text; only what lies between the markers
-<!-- compat:matrix:begin/end --> and <!-- compat:frameworks:begin/end -->
-is replaced. The frameworks table lists each imported framework Minkar
+<!-- compat:matrix:begin/end -->, <!-- compat:frameworks:begin/end --> and
+<!-- compat:libraries:begin/end --> is replaced. The last comes from
+missing-libraries.tsv next to RESULTS.tsv (bc-gate.py --update writes it):
+each app that does not work yet with the libraries it requires that the
+tree lacks, the fewest first. The frameworks table lists each imported framework Minkar
 exports none of the symbols of, and each one the page's own hand-written
 list below the markers gives a status ("- **Name**: Status — note"); the
 first kind without a status is "Decide". Missing symbols of frameworks
@@ -49,6 +52,7 @@ depends only on the data and the pages, so CI can check they are current.
 
 import collections
 import csv
+import os
 import re
 import sys
 
@@ -81,7 +85,9 @@ TEXT = {
                                'and it did not show a window (the reason says how far it got)'),
                'not-run': 'the gate did not reach it'},
         yes='yes', no='no',
-        fw_head='| Framework | Apps | Symbols in Minkar | Status |'),
+        fw_head='| Framework | Apps | Symbols in Minkar | Status |',
+        lib_head='| App | Result | Missing | Libraries it requires that Minkar lacks |',
+        lib_none='every app that does not work yet has all the libraries it requires'),
     'es': dict(
         checked='Comprobado: %s',
         sets=('El conjunto 19 (BC4)',
@@ -103,7 +109,9 @@ TEXT = {
                                'mostró ventana (el motivo dice hasta dónde llegó)'),
                'not-run': 'el gate no llegó a ella'},
         yes='sí', no='no',
-        fw_head='| Framework | Apps | Símbolos en Minkar | Estado |'),
+        fw_head='| Framework | Apps | Símbolos en Minkar | Estado |',
+        lib_head='| App | Resultado | Faltan | Bibliotecas que requiere y Minkar no tiene |',
+        lib_none='a cada app que aún no funciona no le falta ninguna biblioteca obligatoria'),
 }
 
 
@@ -181,6 +189,19 @@ def frameworks(table, text, lang):
     return out
 
 
+def libraries(table, lang):
+    """Each app that does not work yet with the libraries it requires that
+    Minkar lacks: the fewest missing first."""
+    t = TEXT[lang]
+    if not table:
+        return ['_%s_' % t['lib_none']]
+    out = [t['lib_head'], '| --- | --- | ---: | --- |']
+    for r in sorted(table, key=lambda r: (int(r['missing']), r['app'].lower())):
+        out.append('| %s | `%s` | %s | %s |' % (r['app'], r['result'], r['missing'],
+                                               r['libraries'] or '—'))
+    return out
+
+
 def splice(text, name, lines, path):
     begin, end = '<!-- compat:%s:begin -->' % name, '<!-- compat:%s:end -->' % name
     if begin not in text or end not in text:
@@ -232,11 +253,16 @@ def main(argv):
                  '       matrix.py --frameworks SYMBOLS_DIR FRAMEWORKS.tsv')
     notes, rows = read(argv[1])
     table = read_frameworks(argv[2])
+    # Written by bc-gate.py --update next to the results.
+    lacking_path = os.path.join(os.path.dirname(os.path.abspath(argv[1])), 'missing-libraries.tsv')
+    lacking = read_frameworks(lacking_path) if os.path.exists(lacking_path) else None
     for path, lang in ((argv[3], 'en'), (argv[4], 'es')):
         with open(path, encoding='utf-8') as f:
             old = f.read()
         text = splice(old, 'matrix', matrix(notes, rows, lang), path)
         text = splice(text, 'frameworks', frameworks(table, text, lang), path)
+        if lacking is not None:
+            text = splice(text, 'libraries', libraries(lacking, lang), path)
         if text != old:
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(text)

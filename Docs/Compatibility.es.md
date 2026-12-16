@@ -22,9 +22,9 @@ binarios designados solo los de iTerm2 y VSCodium usan chained fixups, y ninguno
 todavía a dyld: iTerm2 se detiene en su firma y VSCodium en su imagen de disco APFS.
 
 <!-- compat:matrix:begin -->
-_Comprobado: 2026-12-15 on 8f492d11ba+; ProductVersion 26.0; the gate took 12 minutes._
+_Comprobado: 2026-12-16 on 32910c4423; ProductVersion 26.0; the gate took 13 minutes._
 
-6 de 16 apps funcionan; 1 más muestran una ventana.
+7 de 16 apps funcionan; 3 más muestran una ventana.
 
 ### El conjunto 19 (BC4)
 
@@ -32,7 +32,7 @@ _Comprobado: 2026-12-15 on 8f492d11ba+; ProductVersion 26.0; the gate took 12 mi
 | --- | --- | --- | --- | --- | --- | --- |
 | Firefox | 160.0 | 10.15 | arm64, x86_64 | `works` | sí | as minkar; a window at 0,22, 1280x708; menus, About, a local page loaded, its title shown, Quit and a second launch |
 | HexFiend | 2.18.1 | 10.14.6 | arm64, x86_64 | `works` | sí | as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch |
-| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `no-window` | no | as minkar; running after 40s without a document window (only a panel, 416x169, at level 8);  |
+| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `window` | no | as minkar; its item in the menu bar at 1005,11; works: menu: a secondary click on its item opened no menu (it shows a panel, 416x169, at 432,316) |
 | Platypus | 5.4.1 | 10.11 | arm64, x86_64 | `works` | sí | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
 | Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | sí | as minkar; a window at 322,97, 892x633; menus, About, its list of open files has rows (launchd (147)), Quit and a second launch |
 | TextMate | 2.0.23 | 10.12 | arm64, x86_64 | `works` | sí | as minkar; a window at 426,164, 427x425; menus, About, a document typed into and saved, Quit and a second launch |
@@ -42,14 +42,14 @@ _Comprobado: 2026-12-15 on 8f492d11ba+; ProductVersion 26.0; the gate took 12 mi
 | App | Versión | Mínima | Arquitecturas | Resultado | Menús | Motivo |
 | --- | --- | --- | --- | --- | --- | --- |
 | Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | sí | as minkar; a window at 2,257, 621x529; works: no check of its own action yet |
-| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2905]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
+| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2349]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
 | iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/iTerm.app/Contents/MacOS/iTerm2: restricted entitlement keychain-access-groups outside the trust cache |
 | KeePassXC | 2.8.0 | 12.0 | x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/KeePassXC.app/Contents/MacOS/KeePassXC: restricted entitlement keychain-access-groups outside the trust cache |
-| LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `no-load` | no | as minkar; dyld[3343]: Library not loaded: /System/Library/Frameworks/Kerberos.framework/Versions/A/Kerberos Referenced from: <86541FA5-8982-3C73-909D-AF830383A5A3> /Applications/LibreOffice.app/Contents/Frameworks/libmergedlo.dylib Reason: tried: '/System/Library/Frameworks/Kerberos.framework/Versi |
+| LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `no-load` | no | as minkar; dyld[2792]: Library not loaded: /System/Library/Frameworks/Kerberos.framework/Versions/A/Kerberos Referenced from: <86541FA5-8982-3C73-909D-AF830383A5A3> /Applications/LibreOffice.app/Contents/Frameworks/libmergedlo.dylib Reason: tried: '/System/Library/Frameworks/Kerberos.framework/Versi |
 | Skim | 1.7.19 | 10.13 | arm64, x86_64 | `works` | sí | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
-| Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2201]: Library not loaded: /System/Library/Frameworks/QuickLookUI.framework/Versions/A/QuickLookUI Referenced from: <31BF0B62-47E8-3703-BDF9-DB0914696214> /Applications/Transmission.app/Contents/MacOS/Transmission Reason: tried: '/System/Library/Frameworks/QuickLookUI.framework/Versi |
+| Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `window` | sí | as minkar; a window at 71,309, 480x309; works: no check of its own action yet |
 | UTM | 5.0.9 | 12.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/UTM.app/Contents/MacOS/UTM: restricted entitlement com.apple.vm.device-access outside the trust cache |
-| VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `no-window` | no | as minkar; running after 40s without a document window (only a panel, 472x195, at level 8); 2026-12-15 10:26:19.679 VLC[2334:11795f5c0] PDF unimplemented: /work/build/rename-clean/minkar/Frameworks/Onyx2D/O2PDFOperators.m 605 SMask not implemented, name=None |
+| VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `works` | sí | as minkar; a window at 418,22, 716x355; menus, About, a sound file opened, its name on the window, Quit and a second launch |
 | VSCodium | 1.143.17232 | 12.0 | x86_64 | `install` | no | hdiutil attach: hdiutil: attach failed - no mountable file systems |
 
 Resultados, del que menos llega al que más:
@@ -65,6 +65,41 @@ Resultados, del que menos llega al que más:
 - `window`: muestra una ventana (el motivo dice hasta dónde llegaron las comprobaciones de works)
 - `works`: además de la ventana, sus menús funcionan (su About se abre y se cierra), una acción propia hace lo que debe, comprobado por su efecto, sale limpia y vuelve a arrancar
 <!-- compat:matrix:end -->
+
+Una app que vive en la barra de menús (`LSUIElement` en su Info.plist, como KeepingYouAwake)
+no tiene ventana que mostrar (decidido el 2026-12-16): para ella, `window` es que su icono
+aparece en la barra de menús, y `works` es, en este orden, que un clic secundario en el
+icono abre su menú y Escape lo cierra, un clic la activa y se ve su efecto (KeepingYouAwake:
+corre `caffeinate`), otro clic la desactiva y el efecto termina, Salir desde su menú la
+cierra antes de 30 segundos sin fallo y sin dejar nada de lo que arrancó, y un segundo
+arranque vuelve a mostrar el icono. La pregunta de primer arranque que una app hace antes
+de su ventana (la de VLC) se contesta una vez como un usuario, con la opción que no activa
+red ni actualizaciones; las comprobaciones que siguen son las mismas.
+
+## Bibliotecas que aún le faltan a cada app
+
+Para cada app designada que aún no funciona, las bibliotecas y frameworks del sistema que
+requieren sus binarios (un enlace débil no cuenta) y que Minkar no tiene, de menos a más.
+El gate BC las lee de los comandos de carga de los propios binarios de la app y escribe
+[progress/missing-libraries.tsv](progress/missing-libraries.tsv) en cada pasada que
+actualiza la matriz. Cada pasada añade además una línea a
+[progress/compatibility-history.tsv](progress/compatibility-history.tsv), que solo crece:
+la fecha, el commit, el ProductVersion, cuántas apps funcionan y muestran ventana, y qué
+cambió.
+
+<!-- compat:libraries:begin -->
+| App | Resultado | Faltan | Bibliotecas que requiere y Minkar no tiene |
+| --- | --- | ---: | --- |
+| KeepingYouAwake | `window` | 0 | — |
+| Transmission | `window` | 0 | — |
+| Cyberduck | `window` | 2 | JavaRuntimeSupport, Kerberos |
+| KeePassXC | `signature` | 4 | ColorSync, libncurses.5.4.dylib, Network, PCSC |
+| LibreOffice | `no-load` | 6 | CoreUI (private), Kerberos, libedit.3.dylib, libffi.dylib, OpenCL, QuickLookThumbnailing |
+| IINA | `no-load` | 13 | ColorSync, CoreDisplay, CryptoKit, JavaScriptCore, libcharset.1.dylib, libswiftAppKit.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, PIP (private), QuickLookThumbnailing, SafariServices, SwiftUI |
+| UTM | `signature` | 14 | CryptoKit, Hypervisor, libarchive.2.dylib, libncurses.5.4.dylib, libsasl2.2.dylib, libswiftAppKit.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, libswiftVirtualization.dylib, MetalFX, ParavirtualizedGraphics, SwiftUI, vmnet |
+| iTerm2 | `signature` | 16 | Charts, Contacts, CryptoKit, DeviceCheck, JavaScriptCore, libaprutil-1.0.dylib, libncurses.5.4.dylib, libsandbox.1.dylib, libswiftAppKit.dylib, libswiftAVFoundation.dylib, libswiftCoreMedia.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, libswiftWebKit.dylib, SwiftUI |
+| VSCodium | `install` | 16 | AVFAudio, CoreBluetooth, CoreHaptics, CoreMediaIO, CoreML, CoreWLAN, CryptoTokenKit, ForceFeedback, GameController, GSS, libpmenergy.dylib, libpmsample.dylib, libsandbox.1.dylib, MediaAccessibility, Network, StoreKit |
+<!-- compat:libraries:end -->
 
 ## Frameworks que piden las apps designadas
 
