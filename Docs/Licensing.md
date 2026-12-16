@@ -407,7 +407,8 @@ too and give the same numbers or another meaning; they are not cited. Linux was 
 Nothing in the tree uses the last four, so, as the header does for the other device commands with a
 source, they are cited in its comments and not defined; their marks are removed. `kSC_Pause` stays
 marked (row above): the sources give the sequence the Pause key sends, not which single byte the name
-stands for. No value written changed, and no value was defined. OBJETOS
+stands for. No value written changed, and no value was defined. The objects of
+ApplePS2Controller are the same byte for byte.
 
 **The D libraries' values (14 Dec 2026, group unsourced-2).** The marks of `darwin.d` and `io.d`
 that are DTrace's common interface (the order and types of the translated structures' members, the

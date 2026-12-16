@@ -102,11 +102,12 @@ component:
   (Copyright 2004-2005 Haiku, Inc. - MIT), NetBSD's
   sys/dev/pckbport/pckbdreg.h and pmsreg.h at 801ea1ad6f14 (BSD, the
   license of NetBSD's repository) and Andries Brouwer's public document
-  "Keyboard scancodes" (v1.2g); no code or text of any is used. hfs.util
-  is Minkar's own (BSD-2-Clause) and fstyp_hfs is gone. hfs's files
-  with no license notice of their own, which took the APSL 1.2 of its
-  APPLE_LICENSE, are gone: those nothing used were removed on 12 Dec
-  2026, and the rest are Minkar's own since that day (BSD-2-Clause),
+  "Keyboard scancodes" (v1.2g); no code is used, only numbers, their
+  meanings and short quotations. hfs.util is Minkar's own (BSD-2-Clause)
+  and fstyp_hfs is gone. hfs's files with no license notice of their own,
+  which took the APSL 1.2 of its APPLE_LICENSE, are gone: those nothing
+  used were removed on 12 Dec 2026, and the rest are Minkar's own since
+  that day (BSD-2-Clause),
   written in a clean room: the Info.plist files of the hfs and
   HFSEncodings kexts and of the hfs.fs bundle with its strings, and
   fsck_hfs's uuid.c (BSD/sbin/fsck_hfs). fsck_hfs's decomposition tables
