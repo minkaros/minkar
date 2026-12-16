@@ -66,6 +66,20 @@ Resultados, del que menos llega al que más:
 - `works`: además de la ventana, sus menús funcionan (su About se abre y se cierra), una acción propia hace lo que debe, comprobado por su efecto, sale limpia y vuelve a arrancar
 <!-- compat:matrix:end -->
 
+## Bibliotecas que aún le faltan a cada app
+
+Para cada app designada que aún no funciona, las bibliotecas y frameworks del sistema que
+requieren sus binarios (un enlace débil no cuenta) y que Minkar no tiene, de menos a más.
+El gate BC las lee de los comandos de carga de los propios binarios de la app y escribe
+[progress/missing-libraries.tsv](progress/missing-libraries.tsv) en cada pasada que
+actualiza la matriz. Cada pasada añade además una línea a
+[progress/compatibility-history.tsv](progress/compatibility-history.tsv), que solo crece:
+la fecha, el commit, el ProductVersion, cuántas apps funcionan y muestran ventana, y qué
+cambió.
+
+<!-- compat:libraries:begin -->
+<!-- compat:libraries:end -->
+
 ## Frameworks que piden las apps designadas
 
 Cada framework que importa una app designada y que Minkar no tiene, y los que tiene solo

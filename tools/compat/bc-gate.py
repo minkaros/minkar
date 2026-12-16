@@ -86,6 +86,10 @@ MANIFEST = os.path.join(TOP, 'tools', 'symbols', 'reference-apps.tsv')
 FETCH = os.path.join(TOP, 'tools', 'symbols', 'fetch-reference-apps.py')
 BOOTTEST = os.path.join(TOP, 'Image', 'boottest.py')
 RESULTS = os.path.join(TOP, 'Docs', 'progress', 'compatibility.tsv')
+# Next to the results, written with --update: one line per pass, only ever
+# added to; and the libraries each app requires that the tree lacks.
+HISTORY = 'compatibility-history.tsv'
+LIBRARIES = 'missing-libraries.tsv'
 REMOTE = '/private/tmp/bc'
 RUNNER = '/usr/local/tests/bc/bc-run.sh'
 
@@ -359,6 +363,50 @@ def write_results(path, rows, product, seconds, commit):
             f.write('\t'.join(r[c].replace('\t', ' ') for c in COLUMNS) + '\n')
 
 
+def write_history(path, rows, last, product, commit):
+    """One line for this pass at the end of PATH, which only grows: the
+    date, the commit, ProductVersion, how many apps work and show a window,
+    and each app whose result changed since the last pass."""
+    changed = []
+    for r in rows:
+        before = last.get(r['app'])
+        if before is None:
+            changed.append('%s new: %s' % (r['app'], r['result']))
+        elif before['result'] != r['result'] or before['version'] != r['version']:
+            changed.append('%s %s%s -> %s%s' % (
+                r['app'], before['result'],
+                '' if before['version'] == r['version'] else ' (%s)' % before['version'],
+                r['result'],
+                '' if before['version'] == r['version'] else ' (%s)' % r['version']))
+    new = not os.path.exists(path)
+    with open(path, 'a') as f:
+        if new:
+            f.write('# Gate BC, one line a pass with --update (tools/compat/bc-gate.py); lines\n'
+                    '# are only ever added. works and window count apps.\n'
+                    'date\tcommit\tproduct\tworks\twindow\tchanged\n')
+        f.write('\t'.join([datetime.date.today().isoformat(), commit, product or '?',
+                           str(sum(r['result'] == 'works' for r in rows)),
+                           str(sum(r['result'] in ('window', 'works') for r in rows)),
+                           '; '.join(changed) or 'no change']) + '\n')
+
+
+def write_libraries(path, rows, lacking, commit):
+    """Each app that does not work yet, with the system libraries it
+    requires that the tree does not have (the source of a section of
+    Docs/Compatibility.md)."""
+    with open(path, 'w') as f:
+        f.write('# The libraries each designated app requires (not only weakly) that the\n'
+                '# tree lacks, read from the load commands of its binaries by\n'
+                '# tools/compat/bc-gate.py --update on %s. Source of a section of\n'
+                '# Docs/Compatibility.md ("bmake progress").\n' % commit)
+        f.write('app\tresult\tmissing\tlibraries\n')
+        for r in rows:
+            if r['result'] == 'works' or r['app'] not in lacking:
+                continue
+            libs = lacking[r['app']]
+            f.write('%s\t%s\t%d\t%s\n' % (r['app'], r['result'], len(libs), ', '.join(libs)))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument('--image', required=True)
@@ -400,11 +448,12 @@ def main(argv=None):
     # (16 Dec 2026: ten libraries were below it unnoticed). Not a failure:
     # dyld may still load them, and the app's result says how far it got.
     sysroot = args.sysroot or os.path.join(os.path.dirname(os.path.abspath(args.image)), 'sysroot')
-    versions = []
+    versions, lacking = [], {}
     if os.path.isdir(sysroot):
         for app in runnable:
             bundle = find_bundle(os.path.join(args.apps, 'apps', app['name']))
             versions += dylib_versions.check(sysroot, app['name'], bundle)
+            lacking[app['name']] = dylib_versions.missing_required(sysroot, bundle)
     else:
         print('bc-gate: no %s: compatibility versions not compared' % sysroot, file=sys.stderr)
     for line in versions:
@@ -452,6 +501,11 @@ def main(argv=None):
     out = args.results if args.update else (
         args.out or os.path.join(os.path.dirname(os.path.abspath(args.log)), 'bc-results.tsv'))
     write_results(out, rows, product, seconds, commit)
+    if args.update:
+        here = os.path.dirname(os.path.abspath(args.results))
+        write_history(os.path.join(here, HISTORY), rows, last, product, commit)
+        if lacking:
+            write_libraries(os.path.join(here, LIBRARIES), rows, lacking, commit)
     print('bc-gate: %d apps, %d with a window, %d working, in %d minutes; results in %s' % (
         len(rows), sum(r['result'] in ('window', 'works') for r in rows),
         sum(r['result'] == 'works' for r in rows), round(seconds / 60), out))

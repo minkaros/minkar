@@ -65,6 +65,20 @@ Results, from the least far to the furthest:
 - `works`: past its window, its menus work (its About opens and closes), an action of its own does what it should, checked by its effect, it quits cleanly and starts again
 <!-- compat:matrix:end -->
 
+## Libraries each app still lacks
+
+For each designated app that does not work yet, the system libraries and frameworks its
+binaries require (a weak link does not count) that Minkar does not have, the fewest
+first. Gate BC reads them from the load commands of the app's own binaries and writes
+[progress/missing-libraries.tsv](progress/missing-libraries.tsv) with each pass that
+updates the matrix. Each pass also adds a line to
+[progress/compatibility-history.tsv](progress/compatibility-history.tsv), which only
+grows: the date, the commit, ProductVersion, how many apps work and show a window, and
+what changed.
+
+<!-- compat:libraries:begin -->
+<!-- compat:libraries:end -->
+
 ## Frameworks the designated apps ask for
 
 Every framework a designated app imports that Minkar does not have, and the ones it has

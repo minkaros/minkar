@@ -248,6 +248,24 @@ action_Skim() {
 	echo "a PDF opened"
 }
 
+action_VLC() {
+	# Ten seconds of silence, 8 kHz mono 8-bit (a WAV header, then the
+	# samples at their middle value), opened as from Files: its window takes
+	# the file's name while it plays (a shorter file may end before it is
+	# seen).
+	{
+		printf 'RIFF\244\070\001\000WAVEfmt '
+		printf '\020\000\000\000\001\000\001\000\100\037\000\000\100\037\000\000\001\000\010\000'
+		printf 'data\200\070\001\000'
+		head -c 80000 /dev/zero | tr '\000' '\200'
+	} > "$work/tone.wav"
+	[ -n "$user" ] && chown "$user" "$work/tone.wav"
+	chmod 644 "$work/tone.wav"
+	as_user "open -a '$app' '$work/tone.wav'" > /dev/null 2>&1
+	wait_for 15 titled tone.wav || { echo "the sound file's name is not on its window (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	echo "a sound file opened, its name on the window"
+}
+
 # A child that ended stays a zombie until waited for, and kill -0 still
 # finds it.
 alive() {
@@ -374,10 +392,31 @@ library=$(eval echo "~${user:-root}")/Library
 find "$library" -mindepth 1 -maxdepth 2 2>/dev/null | sort > "$work/library.before"
 launch "$work/out.txt"
 
+# A first-run question some apps ask before their window, answered once
+# as a user answers it, with the choice that turns on no network access
+# and no updates (decided 16 Dec 2026); the checks that follow are the
+# same as for any app. VLC asks whether to look up album art and metadata
+# online: "No, Thanks", clicked (no key chooses it: Return is the other
+# button, Escape cancels the alert). AppKit lays the alert's buttons out
+# from its bottom right; that one's middle is 321 points left of the
+# panel's right edge and 32 above its bottom.
+case "$bundle" in
+VLC.app)	question="321 32" ;;
+*)		question= ;;
+esac
+
 window=no menus=no
 for i in $(seq "$wait"); do
 	sleep 1
 	alive || break
+	if [ -n "$question" ] && bounds=$("$keys" panel "$pid"); then
+		echo "$bounds $question" | {
+			read -r x y w h left up
+			"$keys" click $((x + w - left)) $((y + h - up))
+		}
+		question=
+		continue
+	fi
 	list=$(/usr/local/bin/wsctl windows 2>/dev/null)
 	if printf '%s\n' "$list" | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 24 { f = 1 } END { exit !f }'; then
 		menus=yes

@@ -9,6 +9,10 @@
  *
  *   bckeys KEY...
  *   bckeys titles PID    the titles of PID's windows on screen, one a line
+ *   bckeys panel PID     the bounds of PID's panel on screen (a window above
+ *                        the normal level, below the menu bar's): X Y W H
+ *   bckeys click X Y     a click of the left button at X, Y (screen points,
+ *                        from the top left), as a user's
  *
  * KEY is a key's name (return, esc, tab, space, delete, up, down, left,
  * right, f2, a..z, 0..9, comma, period, slash, minus), optionally after
@@ -121,11 +125,66 @@ titles(pid_t pid)
 	return 0;
 }
 
+/* The first of PID's windows on screen whose level is above the normal
+ * level and below the menu bar's: a panel, an alert. */
+static int
+panel(pid_t pid)
+{
+	CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
+	int found = 1;
+
+	if (list == NULL)
+		return 1;
+	for (CFIndex i = 0; i < CFArrayGetCount(list) && found; i++) {
+		CFDictionaryRef w = CFArrayGetValueAtIndex(list, i);
+		CFNumberRef owner = CFDictionaryGetValue(w, kCGWindowOwnerPID);
+		CFNumberRef layer = CFDictionaryGetValue(w, kCGWindowLayer);
+		CFDictionaryRef bounds = CFDictionaryGetValue(w, kCGWindowBounds);
+		int p = 0, l = 0;
+		CGRect r;
+
+		if (owner == NULL || layer == NULL || bounds == NULL ||
+		    !CFNumberGetValue(owner, kCFNumberIntType, &p) || p != pid ||
+		    !CFNumberGetValue(layer, kCFNumberIntType, &l) || l <= 0 || l >= 24 ||
+		    !CGRectMakeWithDictionaryRepresentation(bounds, &r))
+			continue;
+		printf("%d %d %d %d\n", (int)r.origin.x, (int)r.origin.y, (int)r.size.width,
+		    (int)r.size.height);
+		found = 0;
+	}
+	CFRelease(list);
+	return found;
+}
+
+/* A click of the left button at X, Y: the pointer moves there, the button
+ * goes down and up. */
+static int
+click(double x, double y)
+{
+	CGPoint at = CGPointMake(x, y);
+	CGEventType types[] = { kCGEventMouseMoved, kCGEventLeftMouseDown, kCGEventLeftMouseUp };
+
+	for (int i = 0; i < 3; i++) {
+		CGEventRef e = CGEventCreateMouseEvent(NULL, types[i], at, kCGMouseButtonLeft);
+
+		if (e == NULL)
+			return 1;
+		CGEventPost(kCGHIDEventTap, e);
+		CFRelease(e);
+		usleep(100000);
+	}
+	return 0;
+}
+
 int
 main(int argc, char *argv[])
 {
 	if (argc == 3 && strcmp(argv[1], "titles") == 0)
 		return titles((pid_t)atoi(argv[2]));
+	if (argc == 3 && strcmp(argv[1], "panel") == 0)
+		return panel((pid_t)atoi(argv[2]));
+	if (argc == 4 && strcmp(argv[1], "click") == 0)
+		return click(atof(argv[2]), atof(argv[3]));
 	if (argc < 2) {
 		fprintf(stderr, "usage: bckeys KEY...\n");
 		return 2;
