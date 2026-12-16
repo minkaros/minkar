@@ -17,7 +17,9 @@
  */
 
 #include <CoreFoundation/CoreFoundation.h>
+#include <CoreFoundation/CFRuntime.h>
 #include <mach/boolean.h>
+#include <pthread.h>
 #include <stdint.h>
 
 typedef const void *HIDRef;
@@ -131,4 +133,76 @@ void _IOHIDServiceReleasePrivate(HIDRef service) {
 
 void _IOHIDSessionReleasePrivate(HIDRef session) {
 	(void)session;
+}
+
+/*
+ * An event system client: a CF object that keeps the matching it is given.
+ * With no services in the system, it matches none (CopyServices gives
+ * NULL), so a client asking for sensors (btop's temperatures) finds none.
+ */
+typedef struct {
+	CFRuntimeBase base;
+	CFTypeRef matching;	/* a dictionary or an array of them, or NULL */
+} HIDEventSystemClient;
+
+static void clientFinalize(CFTypeRef object) {
+	HIDEventSystemClient *client = (HIDEventSystemClient *)object;
+	if (client->matching != NULL)
+		CFRelease(client->matching);
+}
+
+static const CFRuntimeClass clientClass = {
+	0, "IOHIDEventSystemClient", NULL, NULL, clientFinalize,
+	NULL, NULL, NULL, NULL, NULL, NULL
+};
+
+static CFTypeID clientTypeID = _kCFRuntimeNotATypeID;
+static pthread_once_t clientTypeOnce = PTHREAD_ONCE_INIT;
+
+static void clientRegister(void) {
+	clientTypeID = _CFRuntimeRegisterClass(&clientClass);
+}
+
+CFTypeID IOHIDEventSystemClientGetTypeID(void) {
+	pthread_once(&clientTypeOnce, clientRegister);
+	return clientTypeID;
+}
+
+HIDRef IOHIDEventSystemClientCreate(CFAllocatorRef allocator) {
+	return _CFRuntimeCreateInstance(allocator, IOHIDEventSystemClientGetTypeID(),
+	    sizeof(HIDEventSystemClient) - sizeof(CFRuntimeBase), NULL);
+}
+
+HIDRef IOHIDEventSystemClientCreateSimpleClient(CFAllocatorRef allocator) {
+	return IOHIDEventSystemClientCreate(allocator);
+}
+
+static void clientSetMatching(HIDRef object, CFTypeRef matching) {
+	HIDEventSystemClient *client = (HIDEventSystemClient *)object;
+	if (client == NULL || CFGetTypeID(client) != IOHIDEventSystemClientGetTypeID())
+		return;
+	if (matching != NULL)
+		CFRetain(matching);
+	if (client->matching != NULL)
+		CFRelease(client->matching);
+	client->matching = matching;
+}
+
+void IOHIDEventSystemClientSetMatching(HIDRef client, CFDictionaryRef matching) {
+	clientSetMatching(client, matching);
+}
+
+void IOHIDEventSystemClientSetMatchingMultiple(HIDRef client, CFArrayRef matching) {
+	clientSetMatching(client, matching);
+}
+
+/* No service has events yet. */
+HIDRef IOHIDServiceClientCopyEvent(HIDRef service, int64_t type, int32_t options, int64_t timestamp) {
+	(void)service; (void)type; (void)options; (void)timestamp;
+	return NULL;
+}
+
+double IOHIDEventGetFloatValue(HIDRef event, uint32_t field) {
+	(void)event; (void)field;
+	return 0.0;
 }

@@ -401,11 +401,10 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
    NSUnimplementedMethod();
 }
 
-/* The title bar's buttons are 14 x 16 points (the 12-point control in
-   their middle), as on the reference platform: apps that lay out their
-   title bar contents measure them. */
+/* The title bar's buttons are 18 x 18 points, Atlas's 18-point controls
+   (15 Dec 2026): apps that lay out their title bar contents measure them. */
 +(NSSize)_standardWindowButtonSize {
-   return NSMakeSize(14,16);
+   return NSMakeSize(18,18);
 }
 
 /* A button of the kind and size of a window's: close, minimize, zoom (the
@@ -1960,6 +1959,8 @@ static char standardButtonsKey;
 }
 
 static char titlebarSeparatorKey;
+static char toolbarStyleKey;
+static char subtitleKey;
 
 /* Atlas draws the title bar without a separator line of its own: the
    style is kept for the app (automatic until set). */
@@ -1969,6 +1970,24 @@ static char titlebarSeparatorKey;
 
 -(void)setTitlebarSeparatorStyle:(NSTitlebarSeparatorStyle)style {
    objc_setAssociatedObject(self,&titlebarSeparatorKey,[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
+}
+
+-(NSWindowToolbarStyle)toolbarStyle {
+   return [objc_getAssociatedObject(self,&toolbarStyleKey) integerValue];
+}
+
+-(void)setToolbarStyle:(NSWindowToolbarStyle)style {
+   objc_setAssociatedObject(self,&toolbarStyleKey,[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
+}
+
+-(NSString *)subtitle {
+   NSString *subtitle=objc_getAssociatedObject(self,&subtitleKey);
+
+   return (subtitle!=nil)?subtitle:@"";
+}
+
+-(void)setSubtitle:(NSString *)subtitle {
+   objc_setAssociatedObject(self,&subtitleKey,subtitle,OBJC_ASSOCIATION_COPY);
 }
 
 /* The title bar's buttons sit by the application's reading direction. */

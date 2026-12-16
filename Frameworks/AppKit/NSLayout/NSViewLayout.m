@@ -123,6 +123,34 @@ void NSLayoutViewDidMove(NSView *view) {
     NSLayoutSetNeedsLayout(view);
 }
 
+/* Removing a view removes the constraints that refer to it or to a view in
+   its subtree, held by its former superview and the views above it (the
+   documented behavior of removeFromSuperview). Constraints do not retain
+   their items: one left behind would name a view that may be freed. */
+static BOOL refersTo(id item,NSView *view) {
+   NSView *itemView=NSLayoutItemView(item);
+
+   return itemView!=nil && (itemView==view || [itemView isDescendantOf:view]);
+}
+
+void NSLayoutViewWillLeaveSuperview(NSView *view,NSView *superview) {
+   for(NSView *ancestor=superview;ancestor!=nil;ancestor=[ancestor superview]){
+    NSViewLayoutState *state=NSViewLayoutStateIfAny(ancestor);
+    NSMutableArray *gone=nil;
+
+    if(state==nil)
+     continue;
+    for(NSLayoutConstraint *constraint in state->constraints)
+     if(refersTo([constraint firstItem],view) || refersTo([constraint secondItem],view)){
+      if(gone==nil)
+       gone=[NSMutableArray array];
+      [gone addObject:constraint];
+     }
+    if(gone!=nil)
+     [ancestor removeConstraints:gone];
+   }
+}
+
 @implementation NSView (NSConstraintBasedLayoutInstallingConstraints)
 
 -(NSArray *)constraints {

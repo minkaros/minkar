@@ -29,6 +29,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (void)setAlignment:(NSTextAlignment)alignment;
 - (void)setLineBreakMode:(NSLineBreakMode)mode;
+- (void)setLineBreakStrategy:(NSLineBreakStrategy)strategy API_AVAILABLE(macos(11.0));
 
 - (void)setMinimumLineHeight:(CGFloat)height;
 - (void)setMaximumLineHeight:(CGFloat)height;

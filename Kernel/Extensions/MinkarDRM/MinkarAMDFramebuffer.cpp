@@ -901,33 +901,6 @@ MinkarAMDFramebuffer::addTimedModes()
 	}
 }
 
-/*
- * The native size at its fastest refresh rate (the maintainer's choice,
- * over the firmware's preferred mode), set at start; "minkaramd_native=0"
- * keeps the firmware's mode.
- */
-void
-MinkarAMDFramebuffer::setBestNativeMode()
-{
-	/* On DCN once the SMU gives the display clocks ("minkaramd_native=0"
-	 * keeps the firmware's rate). */
-	UInt32 enabled = fDCN ? (fSMUDALBase != 0) : 1;
-	int best = -1;
-
-	PE_parse_boot_argn("minkaramd_native", &enabled, sizeof(enabled));
-	if (enabled == 0)
-		return;
-	for (unsigned i = 0; i < fModeCount; i++)
-		if (fModes[i].timing >= 0 &&
-		    (best < 0 || fModes[i].refreshMilliHz > fModes[best].refreshMilliHz))
-			best = (int)i;
-	/* Only when it is faster than what the firmware set. */
-	if (best < 0 || fModes[best].refreshMilliHz <= fRefreshMilliHz + 500)
-		return;
-	if (!showMode((unsigned)best))
-		LOG("the faster native mode was not set; the firmware's stays");
-}
-
 bool
 MinkarAMDFramebuffer::hasDDCConnect(IOIndex connectIndex)
 {
@@ -1095,11 +1068,12 @@ MinkarAMDFramebuffer::takeOver(IOService *provider, const PE_Video *bootInfo)
 			addTimedModes();
 		/* An HDMI sink the firmware lit as DVI: HDMI, for its audio
 		 * ("minkaramd_hdmi=0" keeps DVI). Not now: the switch makes
-		 * the display resynchronise, a few seconds black, and the boot
-		 * screen (the logo, the bar) would be lost; the link changes
-		 * with the faster native mode (setTimingDCN), which makes the
-		 * display resynchronise anyway, or else when the window server
-		 * takes the display (newUserClient). */
+		 * the display resynchronise, a few seconds black. It is made
+		 * when the display's audio first plays (MinkarHDA calls
+		 * "MinkarHDMIAudioStart"), or with a mode that changes the
+		 * pixel clock (setTimingDCN), which resynchronises the display
+		 * anyway; a display whose audio is never used is never
+		 * switched. */
 		UInt32 hdmi = 1;
 		PE_parse_boot_argn("minkaramd_hdmi", &hdmi, sizeof(hdmi));
 		if (hdmi != 0 && fDIGMode == 2)
@@ -1183,7 +1157,6 @@ MinkarAMDFramebuffer::takeOver(IOService *provider, const PE_Video *bootInfo)
 	UInt32 flipTest = 0;
 	if (fDCN && PE_parse_boot_argn("minkaramd_fliptest", &flipTest, sizeof(flipTest)) && flipTest != 0)
 		flipTestDCN();
-	setBestNativeMode();
 	publishTimings();
 
 	setProperty(fDCN ? "MinkarDisplayPipe" : "MinkarDisplayCRTC", fCRTC, 32);
@@ -1221,6 +1194,10 @@ MinkarAMDFramebuffer::takeOver(IOService *provider, const PE_Video *bootInfo)
 			amd_hpd_init(&fHPDState, 1);
 			setProperty("MinkarDisplayConnected", true);
 			fHPDTimer->setTimeoutMS(kHPDPollMS);
+			fHDMITimer = IOTimerEventSource::timerEventSource(this,
+			    &MinkarAMDFramebuffer::hdmiTimer);
+			if (fHDMITimer != NULL && fHPDLoop->addEventSource(fHDMITimer) != kIOReturnSuccess)
+				OSSafeReleaseNULL(fHDMITimer);
 		} else {
 			OSSafeReleaseNULL(fHPDTimer);
 			OSSafeReleaseNULL(fHPDLoop);
@@ -1274,7 +1251,6 @@ MinkarAMDFramebuffer::displayClocksReadyGated(void *, void *, void *, void *)
 	if (fPixelKHz != 0 && fDMCUBMail != ~0ULL)
 		addTimedModes();
 	LOG("the display clocks are the SMU's: %u modes (were %u)", fModeCount, before);
-	setBestNativeMode();
 	return kIOReturnSuccess;
 }
 
@@ -1299,6 +1275,12 @@ MinkarAMDFramebuffer::free()
 	if (fWrangler != NULL) {
 		fWrangler->deRegisterInterestedDriver(this);
 		OSSafeReleaseNULL(fWrangler);
+	}
+	if (fHDMITimer != NULL) {
+		fHDMITimer->cancelTimeout();
+		if (fHDMITimer->getWorkLoop() != NULL)
+			fHDMITimer->getWorkLoop()->removeEventSource(fHDMITimer);
+		OSSafeReleaseNULL(fHDMITimer);
 	}
 	if (fHPDTimer != NULL) {
 		fHPDTimer->cancelTimeout();
@@ -1472,21 +1454,41 @@ MinkarAMDFramebuffer::isConsoleDevice(void)
 	return true;
 }
 
-/* The window server's connection: the display is its from now on, and
- * an HDMI link put off at start (the boot screen) is made now, before it
- * draws. */
+/* "MinkarHDMIAudioStart" (MinkarHDA, when the display's audio starts): an
+ * HDMI link put off at start is made now, on the HPD work loop, so the
+ * audio engine is not held while the display resynchronises. */
 IOReturn
-MinkarAMDFramebuffer::newUserClient(task_t owningTask, void *securityID, UInt32 type,
-    IOUserClient **handler)
+MinkarAMDFramebuffer::callPlatformFunction(const OSSymbol *functionName, bool waitForFunction,
+    void *param1, void *param2, void *param3, void *param4)
 {
-	IOReturn r = super::newUserClient(owningTask, securityID, type, handler);
-
-	if (r == kIOReturnSuccess && type == kIOFBServerConnectType && fHDMIPending) {
-		fHDMIPending = false;
-		if (switchToHDMIDCN() != kIOReturnSuccess)
-			setupAudioDCN();
+	if (functionName != NULL && functionName->isEqualTo("MinkarHDMIAudioStart")) {
+		LOG("the display's audio starts%s", fHDMIPending ? ": to HDMI" : "");
+		if (!fHDMIPending)
+			return kIOReturnSuccess;
+		if (fHDMITimer != NULL)
+			fHDMITimer->setTimeoutMS(1);
+		else
+			switchPendingHDMI();
+		return kIOReturnSuccess;
 	}
-	return r;
+	return super::callPlatformFunction(functionName, waitForFunction,
+	    param1, param2, param3, param4);
+}
+
+void
+MinkarAMDFramebuffer::hdmiTimer(OSObject *owner, IOTimerEventSource *)
+{
+	((MinkarAMDFramebuffer *)owner)->switchPendingHDMI();
+}
+
+void
+MinkarAMDFramebuffer::switchPendingHDMI()
+{
+	if (!fHDMIPending)
+		return;
+	fHDMIPending = false;
+	if (switchToHDMIDCN() != kIOReturnSuccess)
+		setupAudioDCN();
 }
 
 /* The display's power, as the display wrangler sets it (0: asleep). */

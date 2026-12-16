@@ -183,6 +183,14 @@ typedef NS_ENUM(NSInteger, NSTitlebarSeparatorStyle) {
     NSTitlebarSeparatorStyleShadow
 };
 
+typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
+    NSWindowToolbarStyleAutomatic,
+    NSWindowToolbarStyleExpanded,
+    NSWindowToolbarStylePreference,
+    NSWindowToolbarStyleUnified,
+    NSWindowToolbarStyleUnifiedCompact
+} API_AVAILABLE(macos(11.0));
+
 @interface NSWindow : NSResponder <NSAppearanceCustomization> {
     int _number;
     //CGLContextObj _cglContext;
@@ -525,6 +533,10 @@ typedef NS_ENUM(NSInteger, NSTitlebarSeparatorStyle) {
 @property (readonly) NSWindowOcclusionState occlusionState;
 /* The line under the title bar (API 11). */
 @property NSTitlebarSeparatorStyle titlebarSeparatorStyle;
+/* Kept; the toolbar is drawn the same way for every style. */
+@property NSWindowToolbarStyle toolbarStyle API_AVAILABLE(macos(11.0));
+/* Kept; the title bar shows the title only. */
+@property (copy) NSString *subtitle API_AVAILABLE(macos(11.0));
 - (NSRect)constrainFrameRect:(NSRect)rect toScreen:(NSScreen *)screen;
 
 - (NSWindow *)parentWindow;

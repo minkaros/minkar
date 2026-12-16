@@ -379,6 +379,12 @@ static NSImage *mimeIcon(NSString *name) {
    return [[icon copy] autorelease];
 }
 
+/* A content type's icon: its identifier's, as iconForFileType: finds it.
+   UniformTypeIdentifiers is not linked: the type answers -identifier. */
+-(NSImage *)iconForContentType:(UTType *)contentType {
+   return [self iconForFileType:[(id)contentType identifier]];
+}
+
 -(NSImage *)iconForFileType:(NSString *)type {
    /* Kinds, most particular first: a type conforming to one takes its icon. */
    static const char *const kinds[][2]={
@@ -575,13 +581,8 @@ static CFArrayRef copyCFURLs(NSArray *urls) {
    }
 }
 
--(NSURL *)URLForApplicationToOpenURL:(NSURL *)url {
-   if(url==nil)
-      return nil;
-   CFURLRef cf=copyCFURL(url);
-   CFURLRef app=cf ? LSCopyDefaultApplicationURLForURL(cf, kLSRolesAll, NULL) : NULL;
-   if(cf!=NULL)
-      CFRelease(cf);
+/* An application's file URL from LaunchServices', which it releases. */
+static NSURL *applicationURLFromCF(CFURLRef app) {
    NSURL *result=nil;
    char path[1024];
    if(app!=NULL && CFURLGetFileSystemRepresentation(app,true,(UInt8 *)path,sizeof(path)))
@@ -589,6 +590,110 @@ static CFArrayRef copyCFURLs(NSArray *urls) {
    if(app!=NULL)
       CFRelease(app);
    return result;
+}
+
+-(NSURL *)URLForApplicationToOpenURL:(NSURL *)url {
+   if(url==nil)
+      return nil;
+   CFURLRef cf=copyCFURL(url);
+   CFURLRef app=cf ? LSCopyDefaultApplicationURLForURL(cf, kLSRolesAll, NULL) : NULL;
+   if(cf!=NULL)
+      CFRelease(cf);
+   return applicationURLFromCF(app);
+}
+
+/* API 21. The content type's identifier, as iconForContentType: takes it:
+   UniformTypeIdentifiers is not linked. */
+-(NSURL *)URLForApplicationToOpenContentType:(UTType *)contentType {
+   NSString *identifier=[(id)contentType identifier];
+   if(identifier==nil)
+      return nil;
+   CFStringRef type=CFStringCreateWithCString(NULL,[identifier UTF8String],kCFStringEncodingUTF8);
+   CFURLRef app=type ? LSCopyDefaultApplicationURLForContentType(type, kLSRolesAll, NULL) : NULL;
+   if(type!=NULL)
+      CFRelease(type);
+   return applicationURLFromCF(app);
+}
+
+-(NSArray *)URLsForApplicationsToOpenURL:(NSURL *)url {
+   NSUnimplementedMethod();
+   return [NSArray array];
+}
+
+-(NSArray *)URLsForApplicationsToOpenContentType:(UTType *)contentType {
+   NSUnimplementedMethod();
+   return [NSArray array];
+}
+
+-(NSArray *)URLsForApplicationsWithBundleIdentifier:(NSString *)bundleIdentifier {
+   NSUnimplementedMethod();
+   return [NSArray array];
+}
+
+/* A completion handler called on a global queue, as the documentation
+   lets it be (an arbitrary queue), with error, which it retains. */
+static void completeLater(void (^completionHandler)(NSError *),NSError *error) {
+   void (^handler)(NSError *)=[completionHandler copy];
+
+   if(handler==NULL)
+      return;
+   [error retain];
+   dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
+      NSAutoreleasePool *pool=[NSAutoreleasePool new];
+
+      handler(error);
+      [error release];
+      [handler release];
+      [pool release];
+   });
+}
+
+static NSError *unsupportedError(void) {
+   return [NSError errorWithDomain:NSCocoaErrorDomain code:NSFeatureUnsupportedError userInfo:nil];
+}
+
+/* API 21. LaunchServices keeps the user's choice by bundle identifier.
+   The web schemes are left as they are: the reference system asks the
+   user before another application becomes the web browser, and Minkar
+   has no such question yet, so the change is refused as if declined. */
+-(void)setDefaultApplicationAtURL:(NSURL *)applicationURL toOpenURLsWithScheme:(NSString *)urlScheme completionHandler:(void (^)(NSError *error))completionHandler {
+   NSString *identifier=applicationURL ? [[NSBundle bundleWithURL:applicationURL] bundleIdentifier] : nil;
+   NSString *scheme=[urlScheme lowercaseString];
+   OSStatus status;
+
+   if(identifier==nil || [scheme length]==0)
+    status=kLSApplicationNotFoundErr;
+   else if([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"]) {
+    NSLog(@"NSWorkspace: %@ not made the handler of %@: the user is not asked yet",identifier,scheme);
+    completeLater(completionHandler,[NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
+    return;
+   }
+   else {
+    CFStringRef cfScheme=CFStringCreateWithCString(NULL,[scheme UTF8String],kCFStringEncodingUTF8);
+    CFStringRef cfIdentifier=CFStringCreateWithCString(NULL,[identifier UTF8String],kCFStringEncodingUTF8);
+
+    status=(cfScheme && cfIdentifier) ? LSSetDefaultHandlerForURLScheme(cfScheme,cfIdentifier) : kLSApplicationNotFoundErr;
+    if(cfScheme!=NULL)
+     CFRelease(cfScheme);
+    if(cfIdentifier!=NULL)
+     CFRelease(cfIdentifier);
+   }
+   completeLater(completionHandler,status==noErr ? nil : [NSError errorWithDomain:NSOSStatusErrorDomain code:status userInfo:nil]);
+}
+
+-(void)setDefaultApplicationAtURL:(NSURL *)applicationURL toOpenContentType:(UTType *)contentType completionHandler:(void (^)(NSError *error))completionHandler {
+   NSUnimplementedMethod();
+   completeLater(completionHandler,unsupportedError());
+}
+
+-(void)setDefaultApplicationAtURL:(NSURL *)applicationURL toOpenContentTypeOfFileAtURL:(NSURL *)url completionHandler:(void (^)(NSError *error))completionHandler {
+   NSUnimplementedMethod();
+   completeLater(completionHandler,unsupportedError());
+}
+
+-(void)setDefaultApplicationAtURL:(NSURL *)applicationURL toOpenFileAtURL:(NSURL *)url completionHandler:(void (^)(NSError *error))completionHandler {
+   NSUnimplementedMethod();
+   completeLater(completionHandler,unsupportedError());
 }
 
 -(NSURL *)URLForApplicationWithBundleIdentifier:(NSString *)bundleIdentifier {

@@ -13,7 +13,11 @@ SUBDIR =
 MK_WERROR = no
 FRAMEWORK = CoreImage
 FMWK_VERSION = A
-FMWK_COMPAT_VERSION = 1.0.0
+# The compatibility version is the highest a designated app's binary asks
+# for (iTerm2 3.7.8: 1.0.1; read from their load commands with otool -L on
+# 16 Dec 2026). The current version stays as it was: it has no source yet.
+FMWK_COMPAT_VERSION = 1.0.1
+FMWK_CURRENT_VERSION = 1.0.0
 SRCS = CIConstants.m CIColor.m CIVector.m CIImage.m CIContext.m \
 	CIFilter.m CIFilterRegistry.m CIBoxBlur.m CILinearGradient.m \
 	CIBloom.m CIAffineTransform.m CIPlugIn.m

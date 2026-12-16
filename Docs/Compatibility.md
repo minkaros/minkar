@@ -2,7 +2,7 @@
 
 How far each designated app's published binary gets on Minkar, and which frameworks those
 apps ask for that Minkar does not provide yet. For anyone choosing what to work on next.
-Last reviewed: 2026-12-13. Spanish copy: [Compatibility.es.md](Compatibility.es.md).
+Last reviewed: 2026-12-14. Spanish copy: [Compatibility.es.md](Compatibility.es.md).
 
 Framework work is ordered by this page and the noisy-stub log, whatever API level a symbol
 belongs to. The generated parts (between the `compat:` markers) come from `bmake progress`;
@@ -21,7 +21,7 @@ binaries only iTerm2's and VSCodium's use chained fixups, and neither reaches dy
 iTerm2 stops at its signature, VSCodium at its APFS disk image.
 
 <!-- compat:matrix:begin -->
-_Checked: 2026-12-14 on a49867a365; ProductVersion 10.15; the gate took 12 minutes._
+_Checked: 2026-12-15 on 8f492d11ba+; ProductVersion 26.0; the gate took 12 minutes._
 
 6 of 16 apps work; 1 more show a window.
 
@@ -41,15 +41,15 @@ _Checked: 2026-12-14 on a49867a365; ProductVersion 10.15; the gate took 12 minut
 | App | Version | Minimum | Architectures | Result | Menus | Reason |
 | --- | --- | --- | --- | --- | --- | --- |
 | Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | yes | as minkar; a window at 2,257, 621x529; works: no check of its own action yet |
-| IINA | 1.5.1 | 11 | arm64, x86_64 | `min-version` | no | requires 11, Minkar reports 10.15; run anyway: no-load: as minkar; dyld[2899]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA (built for macOS 11.0 which is newer than running OS) Reason: tried: '/System/Library/PrivateFr |
-| iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `min-version` | no | requires 13.0, Minkar reports 10.15; run anyway: signature: as minkar; MinkarCodeIntegrity: refused /Applications/iTerm.app/Contents/MacOS/iTerm2: restricted entitlement keychain-access-groups outside the trust cache |
-| KeePassXC | 2.8.0 | 12.0 | x86_64 | `min-version` | no | requires 12.0, Minkar reports 10.15; run anyway: signature: as minkar; MinkarCodeIntegrity: refused /Applications/KeePassXC.app/Contents/MacOS/KeePassXC: restricted entitlement keychain-access-groups outside the trust cache |
-| LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `min-version` | no | requires 11.0.0, Minkar reports 10.15; run anyway: no-load: as minkar; dyld[3336]: Library not loaded: /System/Library/Frameworks/Kerberos.framework/Versions/A/Kerberos Referenced from: <86541FA5-8982-3C73-909D-AF830383A5A3> /Applications/LibreOffice.app/Contents/Frameworks/libmergedlo.dylib (built for macOS 11.0 which is newer than running OS) Reason: tried |
+| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2905]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
+| iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/iTerm.app/Contents/MacOS/iTerm2: restricted entitlement keychain-access-groups outside the trust cache |
+| KeePassXC | 2.8.0 | 12.0 | x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/KeePassXC.app/Contents/MacOS/KeePassXC: restricted entitlement keychain-access-groups outside the trust cache |
+| LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `no-load` | no | as minkar; dyld[3343]: Library not loaded: /System/Library/Frameworks/Kerberos.framework/Versions/A/Kerberos Referenced from: <86541FA5-8982-3C73-909D-AF830383A5A3> /Applications/LibreOffice.app/Contents/Frameworks/libmergedlo.dylib Reason: tried: '/System/Library/Frameworks/Kerberos.framework/Versi |
 | Skim | 1.7.19 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
-| Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `min-version` | no | requires 12.0, Minkar reports 10.15; run anyway: no-load: as minkar; dyld[2195]: Library not loaded: /System/Library/Frameworks/QuickLookUI.framework/Versions/A/QuickLookUI Referenced from: <31BF0B62-47E8-3703-BDF9-DB0914696214> /Applications/Transmission.app/Contents/MacOS/Transmission (built for macOS 12.0 which is newer than running OS) Reason: tried: ' |
-| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `min-version` | no | requires 12.0, Minkar reports 10.15; run anyway: signature: as minkar; MinkarCodeIntegrity: refused /Applications/UTM.app/Contents/MacOS/UTM: restricted entitlement com.apple.vm.device-access outside the trust cache |
-| VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `no-window` | no | as minkar; running after 40s without a document window (only a panel, 472x195, at level 8); 2026-12-14 05:36:32.467 VLC[2328:1107bc5c0] PDF unimplemented: /work/build/rename-clean/minkar/Frameworks/Onyx2D/O2PDFOperators.m 605 SMask not implemented, name=None |
-| VSCodium | 1.143.17232 | 12.0 | x86_64 | `min-version` | no | requires 12.0, Minkar reports 10.15; run anyway: install: hdiutil attach: hdiutil: attach failed - no mountable file systems |
+| Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2201]: Library not loaded: /System/Library/Frameworks/QuickLookUI.framework/Versions/A/QuickLookUI Referenced from: <31BF0B62-47E8-3703-BDF9-DB0914696214> /Applications/Transmission.app/Contents/MacOS/Transmission Reason: tried: '/System/Library/Frameworks/QuickLookUI.framework/Versi |
+| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/UTM.app/Contents/MacOS/UTM: restricted entitlement com.apple.vm.device-access outside the trust cache |
+| VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `no-window` | no | as minkar; running after 40s without a document window (only a panel, 472x195, at level 8); 2026-12-15 10:26:19.679 VLC[2334:11795f5c0] PDF unimplemented: /work/build/rename-clean/minkar/Frameworks/Onyx2D/O2PDFOperators.m 605 SMask not implemented, name=None |
+| VSCodium | 1.143.17232 | 12.0 | x86_64 | `install` | no | hdiutil attach: hdiutil: attach failed - no mountable file systems |
 
 Results, from the least far to the furthest:
 

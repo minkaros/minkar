@@ -33,8 +33,8 @@ copy() { scp -q $opts ${key:+-i "$key"} -P "$port" "$@"; }
 pc="env -u MACOSX_DEPLOYMENT_TARGET PKG_CONFIG_LIBDIR=$sdk/usr/lib/pkgconfig:$sdk/usr/local/lib/pkgconfig:$sdk/usr/local/webkit/lib/pkgconfig PKG_CONFIG_PATH= PKG_CONFIG_SYSROOT_DIR=$sdk PKG_CONFIG_FDO_SYSROOT_RULES=1 pkg-config"
 flags=$($pc --cflags --libs wpe-webkit-2.0 wpe-platform-headless-2.0) ||
     { echo "w2-check: WPE WebKit is not in $sdk"; echo "w2-check: FAIL"; exit 1; }
-env -u MACOSX_DEPLOYMENT_TARGET "$tc/clang" -target x86_64-apple-macosx10.15 --sysroot="$sdk" \
-    -mmacos-version-min=10.15 -fuse-ld="$tc/ld64" -O2 -Wall -Wno-nullability-completeness \
+env -u MACOSX_DEPLOYMENT_TARGET "$tc/clang" -target x86_64-apple-macosx26.0 --sysroot="$sdk" \
+    -mmacos-version-min=26.0 -fuse-ld="$tc/ld64" -O2 -Wall -Wno-nullability-completeness \
     -o "$out/render" "$here/render.c" $flags ||
     { echo "w2-check: render does not build"; echo "w2-check: FAIL"; exit 1; }
 

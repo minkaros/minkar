@@ -16,11 +16,12 @@ the designated apps use, at any API level.
 - **The release follows the kernel:** Minkar 19.6.0 on Darwin 19.6.0, 25.x on Darwin 25.
   `ProductUserVisibleVersion` and `sw_vers` show it; `uname -r` and `kern.osrelease` say the
   kernel's version.
-- **`ProductVersion` is the compatibility value** (10.15 today), never the release.
+- **`ProductVersion` is the compatibility value** (26.0 since 14 Dec 2026; 10.15 before, and 11.0 earlier that day), never the release.
   `@available`, `NSProcessInfo`, LaunchServices and libSystem's
   `_availability_version_check` read it.
-- **It rises by app sets (D2):** to the minimum version a group of designated apps requires
-  when that group passes gate BC, not when an API level is complete (D1).
+- **It is one API behind the reference platform's current one (since 14 Dec 2026):** 26.0
+  (API 25). This replaces the rise by app sets (D2) decided on 20 Nov 2026: the apps that
+  set back at 26.0 are recovered one by one instead.
 - **Every missing symbol is a noisy stub**, so `@available` taking a missing API as present
   shows in the log instead of failing silently.
 - **Old binaries:** a `SystemVersionCompat`-style mechanism and `SYSTEM_VERSION_COMPAT=1`

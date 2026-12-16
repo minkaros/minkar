@@ -12,7 +12,8 @@
 #
 # Built as ../tcl builds Tcl: configure picks its Darwin build by asking
 # uname, which answers as Minkar does; nothing of it runs on the build host.
-# Its Aqua build is chosen when Cocoa.framework is there, which configure
+# Its Aqua build is chosen when Cocoa.framework is there, and it links
+# UniformTypeIdentifiers (weakly) when that is there, both of which configure
 # looks for on the build host: a copy of it looks in the SDK. Tk uses
 # QuickDraw's Point and Rect (MacTypes.h, QUICKDRAW_TYPES). Its link
 # runs nm on Mach-O objects (ours, ahead in PATH), and gives -sectcreate
@@ -49,7 +50,8 @@ ${STAGE}/${FW}/Versions/${V}/Tk: ${.CURDIR}/MANIFEST ${.CURDIR}/Makefile ${TCLFW
 	    > ${.OBJDIR}/fakebin/uname && chmod 755 ${.OBJDIR}/fakebin/uname && \
 	ln -sf ${NM} ${.OBJDIR}/fakebin/nm && \
 	cd ${.OBJDIR}/build && export PATH=${.OBJDIR}/fakebin:$$PATH && \
-	sed 's|test ! -d /System/Library/Frameworks/Cocoa.framework|test ! -d ${MINKAR_SDKROOT}/System/Library/Frameworks/Cocoa.framework|' \
+	sed -e 's|test ! -d /System/Library/Frameworks/Cocoa.framework|test ! -d ${MINKAR_SDKROOT}/System/Library/Frameworks/Cocoa.framework|' \
+	    -e 's|test -d "/System/Library/Frameworks/UniformTypeIdentifiers.framework"|test -d "${MINKAR_SDKROOT}/System/Library/Frameworks/UniformTypeIdentifiers.framework"|' \
 	    $$src/unix/configure > configure && chmod 755 configure && \
 	CC="${CC}" AR=${AR} RANLIB=${RANLIB} NM=${NM:Unm} \
 	CFLAGS="${SDK_CFLAGS} -O2 -DQUICKDRAW_TYPES=1" LDFLAGS="${SDK_LDFLAGS}" \

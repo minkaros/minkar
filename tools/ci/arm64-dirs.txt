@@ -198,7 +198,6 @@ Frameworks/UniformTypeIdentifiers
 Frameworks/UserNotifications
 Frameworks/VideoToolbox
 Frameworks/Vision
-Libraries/dyld
 Libraries/libiconv
 Libraries/Libsystem/copyfile
 Libraries/Libsystem/libcommonCrypto
@@ -207,9 +206,7 @@ Libraries/Libsystem/libresolv
 Libraries/Libsystem/libsystem_blocks
 Libraries/Libsystem/libsystem_coreservices
 Libraries/Libsystem/libsystem_info
-Libraries/Libsystem/libsystem_malloc
 Libraries/Libsystem/libsystem_notify
-Libraries/Libsystem/libsystem_pthread
 Libraries/objc4
 Libraries/openbsm/libbsm
 Libraries/zlib

@@ -146,6 +146,10 @@ private:
 
     IOInterruptEventSource   *fInterruptSource;
     MinkarHDAEngine          *fEngine;
+
+    bool                      fDisplay;         /* a display's codec (HDMI, DisplayPort) */
+    bool                      fDisplayTold;     /* its framebuffer told the audio plays */
+    void                      tellDisplayAudioStarts();
 };
 
 /* One output stream of the controller, feeding one output's DAC, and,

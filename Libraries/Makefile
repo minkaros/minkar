@@ -249,6 +249,12 @@ compiler_rt: runtime libunwind libcxx compiler_rt_exported
 # for _dlopen and _dlsym. We do not link directly to libdyld.
 
 CXXOBJ = ${.OBJDIR}/llvm_target/libcxx/lib/libc++.a
+# Its compatibility version is libc++'s ABI version, 1, as LLVM's own build
+# gives it: libcxx/CMakeLists.txt sets LIBCXX_ABI_VERSION to 1 (2 only for
+# the unstable ABI) and libcxx/src/CMakeLists.txt makes it the shared
+# library's SOVERSION, which CMake writes as the compatibility version on
+# Darwin. Designated apps ask for 1.0.0 (iTerm2, VLC, KeepingYouAwake).
+LIBCXX_COMPAT_VERSION = 1.0.0
 libcxx_dylib: libcxx
 	mkdir -p ${CXXLIB:H} ${CXXOBJ:H}
 	rm -f ${.OBJDIR}/libc++.1.dylib
@@ -256,6 +262,7 @@ libcxx_dylib: libcxx
 	  -mmacos-version-min=${MACOS_VERSION_MIN} \
 	  -fuse-ld=${LD} --sysroot=${MINKAR_SDKROOT} \
 	  -Wl,-install_name,/usr/lib/libc++.1.dylib \
+	  -Wl,-compatibility_version,${LIBCXX_COMPAT_VERSION} \
 	  -Wl,-current_version,${LLVM_VERSION} \
 	  -Wl,-force_load,${.OBJDIR}/llvm_target/libcxx/lib/libc++.a \
 	  -Wl,-force_load,${.OBJDIR}/llvm_target/libcxx/lib/libc++abi.a \

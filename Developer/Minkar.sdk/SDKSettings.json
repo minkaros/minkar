@@ -1,25 +1,25 @@
 {
- "CanonicalName": "macosx10.15",
+ "CanonicalName": "macosx26.0",
  "CustomProperties": {
   "KERNEL_EXTENSION_HEADER_SEARCH_PATHS": "$(KERNEL_FRAMEWORK)/PrivateHeaders $(KERNEL_FRAMEWORK_HEADERS)"
  },
- "DefaultDeploymentTarget": "10.15",
+ "DefaultDeploymentTarget": "26.0",
  "DefaultProperties": {
   "AD_HOC_CODE_SIGNING_ALLOWED": "YES",
   "CODE_SIGNING_REQUIRED": "YES",
   "CODE_SIGN_IDENTITY": "-",
   "DEFAULT_COMPILER": "com.apple.compilers.llvm.clang.1_0",
   "ENTITLEMENTS_REQUIRED": "NO",
-  "MACOSX_DEPLOYMENT_TARGET": "10.15",
+  "MACOSX_DEPLOYMENT_TARGET": "26.0",
   "PLATFORM_NAME": "macosx",
   "TEST_FRAMEWORK_SEARCH_PATHS": "$(inherited) $(PLATFORM_DIR)/Developer/Library/Frameworks",
   "TEST_LIBRARY_SEARCH_PATHS": "$(inherited) $(PLATFORM_DIR)/Developer/usr/lib"
  },
  "DefaultVariant": "macos",
- "DisplayName": "Minkar API 19",
+ "DisplayName": "Minkar API 25",
  "IsBaseSDK": "YES",
  "MaximumDeploymentTarget": "27.0.99",
- "MinimalDisplayName": "10.15",
+ "MinimalDisplayName": "26.0",
  "PropertyConditionFallbackNames": [],
  "SupportedTargets": {
   "macosx": {
@@ -28,7 +28,7 @@
    ],
    "BuildVersionPlatformID": "1",
    "ClangRuntimeLibraryPlatformName": "osx",
-   "DefaultDeploymentTarget": "10.15",
+   "DefaultDeploymentTarget": "26.0",
    "DeploymentTargetSettingName": "MACOSX_DEPLOYMENT_TARGET",
    "LLVMTargetTripleEnvironment": "",
    "LLVMTargetTripleSys": "macos",
@@ -36,7 +36,7 @@
    "MaximumDeploymentTarget": "27.0.99",
    "MinimumDeploymentTarget": "10.13",
    "PlatformFamilyName": "macOS",
-   "RecommendedDeploymentTarget": "10.15",
+   "RecommendedDeploymentTarget": "26.0",
    "SwiftConcurrencyMinimumDeploymentTarget": "10.15",
    "SwiftOSRuntimeMinimumDeploymentTarget": "10.14.4",
    "SystemPrefix": "",
@@ -60,5 +60,5 @@
    "Name": "macos"
   }
  ],
- "Version": "10.15"
+ "Version": "26.0"
 }

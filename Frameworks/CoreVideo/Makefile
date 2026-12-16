@@ -3,7 +3,12 @@
 # QuartzCore.h imports it, so AppKit cannot be imported from Swift
 # without it.
 FRAMEWORK = CoreVideo
-FMWK_COMPAT_VERSION = 1.0.0
+# The compatibility version is the highest a designated app's binary asks
+# for (iTerm2 3.7.8 and VLC 3.0.24: 1.2.0; read from their load commands
+# with otool -L on 16 Dec 2026). The current version stays as it was: it
+# has no source yet.
+FMWK_COMPAT_VERSION = 1.2.0
+FMWK_CURRENT_VERSION = 1.0.0
 
 SUBDIR =
 MK_INSTALLLIB = no

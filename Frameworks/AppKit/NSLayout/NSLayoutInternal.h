@@ -56,6 +56,9 @@ id NSLayoutAnchorFor(id item, NSLayoutAttribute attribute, Class kind);
 void NSLayoutViewDidResize(NSView *view);
 void NSLayoutViewDidChangeVisibility(NSView *view);
 void NSLayoutViewDidMove(NSView *view);
+// A view leaving its superview: the constraints above it that name it or a
+// view under it are removed.
+void NSLayoutViewWillLeaveSuperview(NSView *view,NSView *superview);
 
 // The layout pass over root's subtree; fitting: the smallest size the
 // constraints allow, with root's own size free (fittingSize).

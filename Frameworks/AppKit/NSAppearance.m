@@ -76,6 +76,19 @@ static NSArray *knownNames(void) {
    currentAppearance=appearance;
 }
 
+-(void)performAsCurrentDrawingAppearance:(void (^)(void))block {
+   NSAppearance *previous=[currentAppearance retain];
+
+   [NSAppearance setCurrentAppearance:self];
+   @try {
+      block();
+   }
+   @finally {
+      [NSAppearance setCurrentAppearance:previous];
+      [previous release];
+   }
+}
+
 -(NSAppearanceName)name {
    return _name;
 }

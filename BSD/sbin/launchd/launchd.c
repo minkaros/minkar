@@ -92,6 +92,7 @@ static void pfsystem_callback(void *, struct kevent *);
 static kq_callback kqpfsystem_callback = pfsystem_callback;
 
 static void pid1_magic_init(void);
+static void set_osproductversion(void);
 
 static void testfd_or_openfd(int fd, const char *path, int flags);
 static bool get_network_state(void);
@@ -471,6 +472,51 @@ pid1_magic_init(void)
 
 	launchd_audit_port = _audit_session_self();
 #endif // !TARGET_OS_EMBEDDED
+
+	set_osproductversion();
+}
+
+/*
+ * Minkar: kern.osproductversion is SystemVersion.plist's ProductVersion, the
+ * compatibility value programs compare against. The kernel lets only PID 1
+ * set it, once (kern_sysctl.c). The plist is read as text: only digits and
+ * dots are taken, and nothing is set when the key is not found.
+ */
+static void
+set_osproductversion(void)
+{
+	char buf[4096], version[48];
+	size_t n = 0, len;
+	const char *p, *q;
+	int fd = open("/System/Library/CoreServices/SystemVersion.plist", O_RDONLY | O_CLOEXEC);
+
+	if (fd == -1) {
+		return;
+	}
+	ssize_t r;
+	while (n < sizeof(buf) - 1 && (r = read(fd, buf + n, sizeof(buf) - 1 - n)) > 0) {
+		n += (size_t)r;
+	}
+	(void)close(fd);
+	buf[n] = '\0';
+
+	if ((p = strstr(buf, "<key>ProductVersion</key>")) == NULL ||
+	    (p = strstr(p, "<string>")) == NULL) {
+		return;
+	}
+	p += strlen("<string>");
+	for (q = p; (*q >= '0' && *q <= '9') || *q == '.'; q++) {
+		;
+	}
+	len = (size_t)(q - p);
+	if (len == 0 || len >= sizeof(version) || strncmp(q, "</string>", 9) != 0) {
+		return;
+	}
+	memcpy(version, p, len);
+	version[len] = '\0';
+	if (sysctlbyname("kern.osproductversion", NULL, NULL, version, len + 1) == -1) {
+		launchd_syslog(LOG_WARNING, "Could not set kern.osproductversion: %d: %s", errno, strerror(errno));
+	}
 }
 
 char *

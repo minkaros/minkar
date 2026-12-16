@@ -3,14 +3,14 @@
 <plist version="1.0">
 <dict>
 	<key>CanonicalName</key>
-	<string>macosx10.15</string>
+	<string>macosx26.0</string>
 	<key>CustomProperties</key>
 	<dict>
 		<key>KERNEL_EXTENSION_HEADER_SEARCH_PATHS</key>
 		<string>$(KERNEL_FRAMEWORK)/PrivateHeaders $(KERNEL_FRAMEWORK_HEADERS)</string>
 	</dict>
 	<key>DefaultDeploymentTarget</key>
-	<string>10.15</string>
+	<string>26.0</string>
 	<key>DefaultProperties</key>
 	<dict>
 		<key>AD_HOC_CODE_SIGNING_ALLOWED</key>
@@ -24,7 +24,7 @@
 		<key>ENTITLEMENTS_REQUIRED</key>
 		<string>NO</string>
 		<key>MACOSX_DEPLOYMENT_TARGET</key>
-		<string>10.15</string>
+		<string>26.0</string>
 		<key>PLATFORM_NAME</key>
 		<string>macosx</string>
 		<key>TEST_FRAMEWORK_SEARCH_PATHS</key>
@@ -35,13 +35,13 @@
 	<key>DefaultVariant</key>
 	<string>macos</string>
 	<key>DisplayName</key>
-	<string>Minkar API 19</string>
+	<string>Minkar API 25</string>
 	<key>IsBaseSDK</key>
 	<string>YES</string>
 	<key>MaximumDeploymentTarget</key>
 	<string>27.0.99</string>
 	<key>MinimalDisplayName</key>
-	<string>10.15</string>
+	<string>26.0</string>
 	<key>PropertyConditionFallbackNames</key>
 	<array/>
 	<key>SupportedTargets</key>
@@ -57,7 +57,7 @@
 			<key>ClangRuntimeLibraryPlatformName</key>
 			<string>osx</string>
 			<key>DefaultDeploymentTarget</key>
-			<string>10.15</string>
+			<string>26.0</string>
 			<key>DeploymentTargetSettingName</key>
 			<string>MACOSX_DEPLOYMENT_TARGET</string>
 			<key>LLVMTargetTripleEnvironment</key>
@@ -73,7 +73,7 @@
 			<key>PlatformFamilyName</key>
 			<string>macOS</string>
 			<key>RecommendedDeploymentTarget</key>
-			<string>10.15</string>
+			<string>26.0</string>
 			<key>SwiftConcurrencyMinimumDeploymentTarget</key>
 			<string>10.15</string>
 			<key>SwiftOSRuntimeMinimumDeploymentTarget</key>
@@ -85,7 +85,7 @@
 				<string>10.13</string>
 				<string>10.14</string>
 				<string>10.15</string>
-				<string>11.0</string>
+				<string>26.0</string>
 				<string>12.0</string>
 				<string>13.0</string>
 				<string>14.0</string>
@@ -105,6 +105,6 @@
 		</dict>
 	</array>
 	<key>Version</key>
-	<string>10.15</string>
+	<string>26.0</string>
 </dict>
 </plist>

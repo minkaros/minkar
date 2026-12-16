@@ -52,6 +52,12 @@ static NSMutableDictionary<NSString *, UTType *> *sTypes;
     return [self typeWithTag:kUTTagClassMIMEType tag:mimeType conformingTo:supertype];
 }
 
++ (UTType *)typeWithTag:(NSString *)tag tagClass:(NSString *)tagClass conformingToType:(UTType *)supertype {
+    if (tagClass == nil)
+        return nil;
+    return [self typeWithTag:(__bridge CFStringRef)tagClass tag:tag conformingTo:supertype];
+}
+
 + (NSArray *)typesWithTag:(NSString *)tag tagClass:(NSString *)tagClass conformingToType:(UTType *)supertype {
     NSArray *identifiers = CFBridgingRelease(UTTypeCreateAllIdentifiersForTag((__bridge CFStringRef)tagClass, (__bridge CFStringRef)tag,
         (__bridge CFStringRef)supertype.identifier));

@@ -9,8 +9,10 @@
 #import "FilesSegmentedControl.h"
 #import "FilesColors.h"
 
-static const CGFloat kSegmentWidth = 28;
-static const CGFloat kHeight = 24;
+/* Back and forward are 60 x 23 points, the view modes 90 x 23 (Atlas's
+   design for Files, 15 Dec 2026). */
+static const CGFloat kSegmentWidth = 30;
+static const CGFloat kHeight = 23;
 
 @implementation FilesSegmentedControl {
     NSArray<NSNumber *> *_glyphs;

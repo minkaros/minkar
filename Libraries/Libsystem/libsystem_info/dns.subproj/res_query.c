@@ -48,7 +48,12 @@ int res_search(const char *, int, int, u_char *, int);
  *   then, HOST_NOT_FOUND when there is none.
  * - A reply is returned whole (its length, as much as fits copied), and a
  *   successful call leaves h_errno as it was.
+ *
+ * resolv.h makes _res a macro (the calling thread's state) when built for
+ * 15.4 or later; the process-wide _res is still defined here for the
+ * programs built for older systems, which read it directly.
  */
+#undef _res
 struct __res_state _res;
 
 int

@@ -293,6 +293,29 @@ static NSString *panelText(NSString *english) {
    return _allowedFileTypes;
 }
 
+/* Content types (API 20): kept beside the panel (an associated object, so
+   the class's layout does not change), and the panel filters by their
+   preferred filename extensions, as it does by allowedFileTypes.
+   UniformTypeIdentifiers is not linked: the types answer by message. */
+static char allowedContentTypesKey;
+
+-(NSArray *)allowedContentTypes {
+   NSArray *types=objc_getAssociatedObject(self,&allowedContentTypesKey);
+   return types!=nil ? types : [NSArray array];
+}
+
+-(void)setAllowedContentTypes:(NSArray *)types {
+   NSMutableArray *extensions=[NSMutableArray array];
+
+   objc_setAssociatedObject(self,&allowedContentTypesKey,types,OBJC_ASSOCIATION_COPY);
+   for(id type in types){
+      NSString *extension=[type preferredFilenameExtension];
+      if(extension!=nil)
+         [extensions addObject:extension];
+   }
+   [self setAllowedFileTypes:[types count] ? extensions : nil];
+}
+
 -(BOOL)canCreateDirectories {
    return _canCreateDirectories;
 }

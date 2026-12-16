@@ -16,9 +16,9 @@ all: ${PROG_SWIFT}
 # compatibility libraries.
 ${PROG_SWIFT}: ${.CURDIR}/swift-hello.swift
 	env -u MACOSX_DEPLOYMENT_TARGET ${TC}/swiftc -frontend -c -O \
-	    -runtime-compatibility-version none -target x86_64-apple-macosx10.15 \
+	    -runtime-compatibility-version none -target x86_64-apple-macosx26.0 \
 	    -sdk ${MINKAR_SDKROOT} -module-name main ${.ALLSRC} -o ${.TARGET}.o
-	env -u MACOSX_DEPLOYMENT_TARGET ${TC}/clang -target x86_64-apple-macosx10.15 \
+	env -u MACOSX_DEPLOYMENT_TARGET ${TC}/clang -target x86_64-apple-macosx26.0 \
 	    -isysroot ${MINKAR_SDKROOT} -fuse-ld=${TC}/ld64 -Wno-incompatible-sysroot \
 	    ${.TARGET}.o -L${MINKAR_SDKROOT}/usr/lib/swift -lswiftCore \
 	    -Wl,-rpath,/usr/lib/swift -o ${.TARGET}

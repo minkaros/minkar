@@ -27,10 +27,11 @@
 #include <os/log.h>
 #include <CoreServices/CoreServices.h>
 
-/* The bar is the title bar too (a full-size content view): 52 points, a
-   unified toolbar's height on the reference platform, its controls in line
-   with the window's buttons. */
-static const CGFloat kBarHeight = 52, kStatusHeight = 22, kSidebarWidth = 170, kPathBarHeight = 22;
+/* The bar is the title bar too (a full-size content view), its controls
+   in line with the window's buttons: 39 points, which centers the 23-point
+   controls with 8 above and 8 below (Atlas's design for Files, 15 Dec
+   2026). */
+static const CGFloat kBarHeight = 39, kStatusHeight = 22, kSidebarWidth = 170, kPathBarHeight = 22;
 
 /* View's bars, for every window (the reference keeps them per window and
    remembers the last): the FilesShowSidebar, FilesShowStatusBar and
@@ -197,8 +198,8 @@ static NSTextField *label(CGFloat size, BOOL bold)
        The folder's name is in the middle of what is left. */
     NSSize nav = [_navigation naturalSize], modes = [_viewModes naturalSize];
     CGFloat mid = top + kBarHeight / 2;
-    CGFloat navX = showing(@"FilesShowSidebar", YES) ? kSidebarWidth + 10 : 84;
-    CGFloat modesX = NSWidth(b) - 10 - modes.width;
+    CGFloat navX = showing(@"FilesShowSidebar", YES) ? kSidebarWidth : 84;
+    CGFloat modesX = NSWidth(b) - 9 - modes.width;
     [_navigation setFrame:NSMakeRect(navX, floor(mid - nav.height / 2), nav.width, nav.height)];
     [_viewModes setFrame:NSMakeRect(modesX, floor(mid - modes.height / 2), modes.width, modes.height)];
     CGFloat left = navX + nav.width + 10, right = modesX - 10;
