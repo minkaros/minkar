@@ -72,8 +72,11 @@ extern void CGNativeBorderFrameWidthsForStyle(unsigned styleMask, CGFloat *top,
 const float NSWindowTitleHeight = 22;
 const float NSWindowEdgePad = 2;
 const float NSWindowCornerRadius = 8;
-const float NSWindowControlDiameter = 12;
-const float NSWindowControlSpacing = 8;
+/* The window's buttons: 18-point discs, 6 points apart, 11 points from the
+   window's left (Atlas's design, 15 Dec 2026). */
+const float NSWindowControlDiameter = 18;
+const float NSWindowControlSpacing = 6;
+static const CGFloat NSWindowControlLeft = 11;
 
 @interface NSTitlebarOverlayView : NSView
 @end
@@ -203,7 +206,10 @@ static void drawControl(O2Context *context, NSRect rect, int kind, BOOL enabled,
     O2ContextSetLineWidth(context, 1);
     O2ContextStrokeEllipseInRect(context, NSInsetRect(rect, 0.5, 0.5));
     if(enabled) {
-        CGFloat inset = 3.5, midX = NSMidX(rect), midY = NSMidY(rect);
+        /* The marks: a cross 6.75 points wide, a dash of 8, a plus of 9
+           (Atlas's design, on an 18-point disc). */
+        CGFloat inset = kind == kControlClose ? 5.625 : kind == kControlMini ? 5 : 4.5;
+        CGFloat midX = NSMidX(rect), midY = NSMidY(rect);
         CGFloat lo = NSMinX(rect) + inset, hi = NSMaxX(rect) - inset;
         CGFloat bottom = NSMinY(rect) + inset, top = NSMaxY(rect) - inset;
         O2Point lines[4];
@@ -666,23 +672,22 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
 }
 
 /* Where the close button's frame starts (its bottom left, in this view),
-   centered in the title bar: 7 points from the left in a plain title bar,
-   20 in a taller unified one (a toolbar's, as the reference platform lays
-   them out). The others follow 20 points apart. Apps that draw into the
+   centered in the title bar, 11 points from the left in a plain title bar
+   and in a taller one. The others follow 24 points apart. Apps that draw into the
    title bar move the three by giving their own (Firefox centers them in
    its tab strip). */
 -(NSPoint)_closeButtonOrigin {
     NSSize  size = [NSWindow _standardWindowButtonSize];
     CGFloat bar = [self _titlebarHeight];
 
-    return NSMakePoint(bar > NSWindowTitleHeight ? 20 : NSWindowControlSpacing - 1,
+    return NSMakePoint(NSWindowControlLeft,
         floor(NSHeight([self bounds]) - bar / 2 - size.height / 2));
 }
 
 /* At the left of the title bar: close, minimize, zoom, in the reference
    platform's order, sizes and spacing, which apps lay out their title bar
-   contents around (their look stays Atlas's own). Each button's frame is
-   14 x 16 points with the 12-point control in its middle. */
+   contents around (their look and sizes are Atlas's own). Each button's
+   frame is the 18-point control's square. */
 -(void)_layoutControls {
     NSWindow *window = [self window];
     NSSize size = [NSWindow _standardWindowButtonSize];

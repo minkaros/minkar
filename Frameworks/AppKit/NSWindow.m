@@ -401,11 +401,10 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
    NSUnimplementedMethod();
 }
 
-/* The title bar's buttons are 14 x 16 points (the 12-point control in
-   their middle), as on the reference platform: apps that lay out their
-   title bar contents measure them. */
+/* The title bar's buttons are 18 x 18 points, Atlas's 18-point controls
+   (15 Dec 2026): apps that lay out their title bar contents measure them. */
 +(NSSize)_standardWindowButtonSize {
-   return NSMakeSize(14,16);
+   return NSMakeSize(18,18);
 }
 
 /* A button of the kind and size of a window's: close, minimize, zoom (the
