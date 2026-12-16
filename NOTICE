@@ -103,7 +103,20 @@ component:
   sys/dev/pckbport/pckbdreg.h and pmsreg.h at 801ea1ad6f14 (BSD, the
   license of NetBSD's repository) and Andries Brouwer's public document
   "Keyboard scancodes" (v1.2g); no code is used, only numbers, their
-  meanings and short quotations. hfs.util is Minkar's own (BSD-2-Clause)
+  meanings and short quotations. Other values of ApplePS2Device.h and
+  of AppleAPIC cite FreeBSD at release/14.2.0 (commit c8918d6c7412), the
+  same way: for PS/2, sys/dev/atkbdc/atkbdcreg.h (BSD-3-Clause) and
+  sys/dev/atkbdc/atkbd.c (BSD-2-Clause); for the 8259, the ELCR and the
+  system timer's line, sys/dev/ic/i8259.h, sys/x86/isa/atpic.c and
+  sys/x86/isa/elcr.c (BSD-2-Clause), sys/x86/isa/icu.h, sys/isa/isareg.h
+  and sys/x86/isa/clock.c (BSD-3-Clause); for the I/O APIC,
+  sys/x86/include/apicreg.h and sys/x86/x86/io_apic.c (BSD-2-Clause).
+  The D libraries darwin.d and io.d (xnu's bsd/dev/dtrace/scripts) take
+  common DTrace types and values from illumos-gate at f28739e5d85e
+  (usr/src/lib/libdtrace/common's io.d.in and procfs.d.in, and
+  usr/src/uts/common/sys/procfs.h; CDDL-1.0) and from FreeBSD
+  release/14.2.0's cddl/lib/libdtrace/io.d (CDDL-1.0), the same way.
+  hfs.util is Minkar's own (BSD-2-Clause)
   and fstyp_hfs is gone. hfs's files with no license notice of their own,
   which took the APSL 1.2 of its APPLE_LICENSE, are gone: those nothing
   used were removed on 12 Dec 2026, and the rest are Minkar's own since
