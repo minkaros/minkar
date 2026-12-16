@@ -298,6 +298,31 @@ static BOOL findNeeded(NSView *view,NSHashTable *needed,NSHashTable *named) {
    return uses;
 }
 
+/* A view's safe area guide (Interface Builder archives it with this
+   identifier, among the view's layout guides) is its bounds less its
+   safeAreaInsets, required. The view's variables are its alignment
+   rectangle: its bounds are that rectangle out by alignmentRectInsets. */
+static NSString * const NSLayoutSafeAreaGuideIdentifier=@"NSViewSafeAreaLayoutGuide";
+
+static void placeSafeAreaGuide(NSLayoutPass *pass,NSView *view,NSLayoutGuide *guide) {
+   int          v=firstVariable(pass,view),g=firstVariable(pass,guide);
+   NSEdgeInsets i=insetsOf(view),s=[view safeAreaInsets];
+   double       offsets[4]={ s.left-i.left, s.top-i.top,
+                             (i.left+i.right)-(s.left+s.right), (i.top+i.bottom)-(s.top+s.bottom) };
+   int          which;
+
+   if(v<0 || g<0)
+    return;
+   for(which=LEFT;which<=HEIGHT;which++){
+    expression e={0};
+
+    term(&e,g+which,1);
+    term(&e,v+which,-1);
+    e.constant=-offsets[which-LEFT];
+    addRequired(pass,e,NSLayoutSolverEqual,[NSString stringWithFormat:@"the safe area of %@",view]);
+   }
+}
+
 static void collect(NSLayoutPass *pass,NSView *view) {
    NSRect frame;
 
@@ -314,6 +339,8 @@ static void collect(NSLayoutPass *pass,NSView *view) {
     NSEdgeInsets i=insetsOf(view);
 
     addItem(pass,guide,NSMakeRect(frame.origin.x-i.left+g.origin.x,frame.origin.y-i.top+g.origin.y,g.size.width,g.size.height));
+    if([[guide identifier] isEqualToString:NSLayoutSafeAreaGuideIdentifier])
+     placeSafeAreaGuide(pass,view,guide);
    }
    for(NSView *subview in [view subviews])
     collect(pass,subview);

@@ -231,6 +231,13 @@ static BOOL NSViewLayersEnabled=NO;
       [self setContentCompressionResistancePriority:p.height forOrientation:NSLayoutConstraintOrientationVertical];
      }
     }
+    /* Its layout guides, before the constraints that name them (Interface
+       Builder archives a view's safe area and margins guides here). A
+       constraint does not retain its items: a guide no view owns would be
+       freed and leave the constraint naming it. */
+    for(NSLayoutGuide *guide in [keyed decodeObjectForKey:@"NSViewLayoutGuides"])
+     if([guide isKindOfClass:[NSLayoutGuide class]])
+      [self addLayoutGuide:guide];
     {
      NSArray *constraints=[keyed decodeObjectForKey:@"NSViewConstraints"];
 
