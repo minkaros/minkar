@@ -1,14 +1,14 @@
 # The libraries each designated app requires (not only weakly) that the
 # tree lacks, read from the load commands of its binaries by
-# tools/compat/bc-gate.py --update on b4c79666c8. Source of a section of
+# tools/compat/bc-gate.py --update on 32910c4423. Source of a section of
 # Docs/Compatibility.md ("bmake progress").
 app	result	missing	libraries
 KeepingYouAwake	window	0	
-iTerm2	signature	17	Charts, Contacts, CryptoKit, DeviceCheck, JavaScriptCore, libaprutil-1.0.dylib, libncurses.5.4.dylib, libsandbox.1.dylib, libswiftAppKit.dylib, libswiftAVFoundation.dylib, libswiftCoreMedia.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, libswiftWebKit.dylib, QuickLookUI, SwiftUI
-Transmission	no-load	1	QuickLookUI
+iTerm2	signature	16	Charts, Contacts, CryptoKit, DeviceCheck, JavaScriptCore, libaprutil-1.0.dylib, libncurses.5.4.dylib, libsandbox.1.dylib, libswiftAppKit.dylib, libswiftAVFoundation.dylib, libswiftCoreMedia.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, libswiftWebKit.dylib, SwiftUI
+Transmission	window	0	
 KeePassXC	signature	4	ColorSync, libncurses.5.4.dylib, Network, PCSC
 IINA	no-load	13	ColorSync, CoreDisplay, CryptoKit, JavaScriptCore, libcharset.1.dylib, libswiftAppKit.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, PIP (private), QuickLookThumbnailing, SafariServices, SwiftUI
 Cyberduck	window	2	JavaRuntimeSupport, Kerberos
 UTM	signature	14	CryptoKit, Hypervisor, libarchive.2.dylib, libncurses.5.4.dylib, libsasl2.2.dylib, libswiftAppKit.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, libswiftVirtualization.dylib, MetalFX, ParavirtualizedGraphics, SwiftUI, vmnet
 LibreOffice	no-load	6	CoreUI (private), Kerberos, libedit.3.dylib, libffi.dylib, OpenCL, QuickLookThumbnailing
-VSCodium	install	17	AVFAudio, CoreBluetooth, CoreHaptics, CoreMediaIO, CoreML, CoreWLAN, CryptoTokenKit, ForceFeedback, GameController, GSS, libpmenergy.dylib, libpmsample.dylib, libsandbox.1.dylib, MediaAccessibility, Network, QuickLookUI, StoreKit
+VSCodium	install	16	AVFAudio, CoreBluetooth, CoreHaptics, CoreMediaIO, CoreML, CoreWLAN, CryptoTokenKit, ForceFeedback, GameController, GSS, libpmenergy.dylib, libpmsample.dylib, libsandbox.1.dylib, MediaAccessibility, Network, StoreKit
