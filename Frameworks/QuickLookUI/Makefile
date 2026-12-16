@@ -13,7 +13,8 @@ FRAMEWORK = QuickLookUI
 FMWK_VERSION = A
 # The compatibility version the designated apps were linked against.
 FMWK_COMPAT_VERSION = 1.0.0
-# The current version has no source: 1.0.0 is Minkar's own value.
+# The current version is Minkar's own: it only has to satisfy the
+# compatibility version 1.0.0 the designated apps ask for.
 FMWK_CURRENT_VERSION = 1.0.0
 SRCS = QLPreviewPanel.m QLPreviewProvider.m QLPreviewReply.m
 HEADERS = QuickLookUI.h QLPreviewPanel.h QLPreviewProvider.h QLPreviewReply.h
