@@ -2,13 +2,15 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-15.
+wants to know why something is the way it is. Last reviewed: 2026-12-16.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-16 | Atlas's window measures are the maintainer's own design of 2026-12-15, not taken from the reference platform: every window's standard buttons are 18-point discs in 18 × 18 frames, 24 points apart, 11 from the window's left (replacing the 14 × 16 frames); Files' bar is 39 points with 23-point controls. No measure that apps read changes unless the maintainer asks for it | [Atlas.md](Atlas.md#1-scope-and-rules), `204d2afce2`, `9f2401589a` |
+| 2026-12-16 | One line of work besides audio and GPU: the apps, starting with VLC and KeepingYouAwake; the clean-room groups for marks without a source stop until those two close | [ROADMAP.md](ROADMAP.md) |
 | 2026-12-15 | Kexts built for the reference platform are not a compatibility target, for every kext family of the tree (extends the decision of 2026-12-08 on IOGraphics and IOPCIFamily): a kext interface whose header is installed nowhere outside the build is Minkar's own | [Licensing.md](Licensing.md#interface-values-without-a-source) |
 | 2026-12-15 | Interface values without a source are of three kinds, each with its mark: Minkar's own (`MINKAR-OWN-INTERFACE`: nothing outside the tree reads it, and the row says who does; not counted as without a source), waiting (`MINKAR-INTERFACE-UNSOURCED-WAITING`: reopened when an app, a tool or a script asks for it) and open (`MINKAR-INTERFACE-UNSOURCED`: waits for a designated app that fails on it, or for documentation). A mark whose proof that nothing outside reads it fails goes to waiting. None is settled by making up a value or by measuring the vendor's system; measuring Minkar's reference build stays allowed where the clean room's method allows it. Licensing.md and the roadmap give the total and the three subtotals from `tools/check/unsourced.py`, never by hand | [Licensing.md](Licensing.md#interface-values-without-a-source) |
 | 2026-12-15 | Correction of `bdcf73f5d6`'s message (history is not rewritten): it says every mark left is of the reference's binary interface; four PS/2 hardware values of `ApplePS2Device.h` were among them too, and four of its 93 were legends that explain the mark, not values | [Licensing.md](Licensing.md#interface-values-without-a-source) |

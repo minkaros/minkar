@@ -28,6 +28,14 @@ code marks it `// SHORTCUT(<milestone>):`.
   appearance (General in System Preferences): light (pale, dark text) or dark
   (charcoal, light text); its template icons are drawn in its text color. The interface font is Inter and the fixed-pitch font Agave
   (both SIL OFL 1.1).
+- **Window measures** (the maintainer's design of 15 Dec 2026, Atlas's own, not taken
+  from the reference platform). Every window's close, minimize and zoom buttons are
+  18-point discs in 18 × 18 frames, 24 points from one to the next (6 between discs),
+  11 points from the window's left, centered in the title bar; they replace the earlier
+  14 × 16 frames. Files' bar is 39 points high, its 23-point controls (back and forward
+  60 × 23, the view modes 90 × 23) with 8 points above and below. Apps measure the
+  standard buttons' frames (Firefox lays out its tab strip with them): no measure apps
+  read changes unless the maintainer asks for it (test `appkit-window-button-frames`).
 - **Cursors.** Atlas's own (`SystemLibrary/Cursors/gen-cursors.py`, drawn from their
   geometry when the system is built): black glyphs outlined in white with a soft shadow,
   the hands white outlined in black, colored badges for copy, link, help and not allowed,
