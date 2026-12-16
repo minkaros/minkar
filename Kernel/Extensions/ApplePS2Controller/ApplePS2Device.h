@@ -13,17 +13,12 @@
  *
  * Where the values come from (Docs/Licensing.md: interface values are
  * taken from an allowed input, never invented):
- *  [linux]  the build host's Linux headers, include/linux/i8042.h of
- *           linux-headers-6.8.0-155 (GPL-2.0; the numbers only, as the
- *           maintainer allowed on 2026-12-09): I8042_STR_*, I8042_CTR_* and
- *           the low byte of I8042_CMD_*.
- *  [linux-ppc] the same headers' arch/powerpc/include/asm/io.h:
- *           I8042_DATA_REG.
  *  [freebsd] FreeBSD's manual pages in the tree (BSD/share/man/man4,
  *           BSD-2-Clause): atkbdc.4 (the controller's port 0x060).
- *  [atkbdcreg] FreeBSD release/14.2.0, sys/dev/atkbdc/atkbdcreg.h
- *           (BSD-3-Clause; the numbers and their meaning only): the
- *           macros named next to each value.
+ *  [atkbdcreg] FreeBSD release/14.2.0 (commit
+ *           c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7),
+ *           sys/dev/atkbdc/atkbdcreg.h (BSD-3-Clause; the numbers and their
+ *           meaning only): the macros named next to each value.
  *  [atkbd]  FreeBSD release/14.2.0, sys/dev/atkbdc/atkbd.c (BSD-2-Clause;
  *           the numbers and their meaning only): how its keyboard driver
  *           reads the bytes the keyboard sends.
@@ -36,7 +31,8 @@
  *           src/add-ons/kernel/bus_managers/ps2/ps2_defs.h (MIT; the
  *           numbers and their meaning only).
  *  [aeb]    Andries Brouwer, "Keyboard scancodes", version 1.2g of
- *           2009-07-07, aeb.win.tue.nl/linux/kbd/ (a public document; facts
+ *           2009-07-07 (as its index, scancodes.html, gives them),
+ *           aeb.win.tue.nl/linux/kbd/ (a public document; facts
  *           only, a number and its meaning): sections 1 (scancodes-1),
  *           11 (scancodes-11, the 8042), 12 (scancodes-12, keyboard
  *           commands) and 13 (scancodes-13, the mouse).
@@ -49,7 +45,7 @@
 
 #include <IOKit/IOService.h>
 
-/* The 8042's ports. [linux-ppc] I8042_DATA_REG; [freebsd] atkbdc.4. */
+/* The 8042's ports. [haiku] PS2_PORT_DATA; [freebsd] atkbdc.4. */
 #define kDataPort		0x60	/* read: output buffer; write: input buffer */
 /* No source writes 0x64; the value is the sum of two cited facts:
  * 1. FreeBSD release/14.2.0 (commit c8918d6c7412fce87922e9bd7e4f5c7d7ca96eb7),
@@ -61,12 +57,21 @@
  * 0x060 + 4 = 0x64. */
 #define kCommandPort		0x64	/* read: status; write: a controller command */
 
-/* Status register bits. [linux] I8042_STR_OBF, _IBF, _AUXDATA. */
+/* Status register bits. [haiku] PS2_STATUS_OUTPUT_BUFFER_FULL,
+ * PS2_STATUS_INPUT_BUFFER_FULL, PS2_STATUS_AUX_DATA; [atkbdcreg]
+ * KBDS_KBD_BUFFER_FULL, KBDS_INPUT_BUFFER_FULL. Not cited for 0x20:
+ * [atkbdcreg] KBDS_AUX_BUFFER_FULL (0x21, bits 0 and 5 together). */
 #define kSB_OutputBufferFull	0x01	/* a byte waits in the data port */
 #define kSB_InputBufferFull	0x02	/* the 8042 has not taken our last write */
 #define kSB_AuxOutputBufferFull	0x20	/* the waiting byte is the mouse's */
 
-/* Controller commands (written to the command port). [linux] I8042_CMD_*. */
+/* Controller commands (written to the command port), in this order:
+ * [haiku] PS2_CTRL_READ_CMD, _WRITE_CMD, _MOUSE_DISABLE, _MOUSE_ENABLE,
+ * _MOUSE_TEST, _SELF_TEST, _KEYBOARD_DISABLE, _KEYBOARD_ENABLE,
+ * _WRITE_AUX; [atkbdcreg] KBDC_GET_COMMAND_BYTE, KBDC_SET_COMMAND_BYTE,
+ * KBDC_DISABLE_AUX_PORT, KBDC_ENABLE_AUX_PORT, KBDC_TEST_AUX_PORT,
+ * KBDC_DIAGNOSE, KBDC_DISABLE_KBD_PORT, KBDC_ENABLE_KBD_PORT,
+ * KBDC_WRITE_TO_AUX. */
 #define kCP_GetCommandByte	0x20	/* the command byte follows in the data port */
 #define kCP_SetCommandByte	0x60	/* the command byte is written to the data port */
 #define kCP_DisableMouseClock	0xA7
@@ -77,8 +82,10 @@
 #define kCP_EnableKeyboardClock	0xAE
 #define kCP_TransmitToMouse	0xD4	/* the next data byte goes to the mouse */
 
-/* Command byte bits. [linux] I8042_CTR_KBDINT, _AUXINT, _KBDDIS, _AUXDIS,
- * _XLATE.
+/* Command byte bits, in this order: [haiku] PS2_BITS_KEYBOARD_INTERRUPT,
+ * _AUX_INTERRUPT, _KEYBOARD_DISABLED, _MOUSE_DISABLED,
+ * _TRANSLATE_SCANCODES; [atkbdcreg] KBD_ENABLE_KBD_INT, KBD_ENABLE_AUX_INT,
+ * KBD_DISABLE_KBD_PORT, KBD_DISABLE_AUX_PORT, KBD_TRANSLATION.
  * kCB_SystemFlag, which nothing in the tree sets, is not defined; the
  * controller keeps the command byte's other bits as it reads them. It has
  * a source, should it be needed: 0x04, [aeb] 11.2, the command byte's
