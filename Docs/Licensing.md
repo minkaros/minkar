@@ -424,11 +424,12 @@ atkbdc.4 in the tree. Brouwer's section 11 (the 8042) gives the same numbers and
 `scancodes.html` (`b94a1f603087c294a1a672479ea33fde87df2a4afb73b5de8d92960ad3bf463c`), gives the version
 and date cited, 1.2g of 2009-07-07. Not cited, with another meaning: FreeBSD's `KBDS_AUX_BUFFER_FULL`
 (0x21, the status register's bits 0 and 5 together, not bit 5 alone) and NetBSD's `KBS_TERR` (0x20, a
-transmission error). NetBSD's and OpenBSD's `i8042reg.h` give the other numbers with the same meaning
-and are not cited, the files with a license of their own being preferred. No source gave another
+transmission error). NetBSD's and OpenBSD's `i8042reg.h` give most of the other numbers too, but not
+the data port, and one of their comments (0x02) is unclear; they are not cited. No source gave another
 value; none is left without a source, and no mark was added. Only comments changed: the header without
-comments is the same, and no value written changed. The header no longer cites Linux, and its legend
-no longer lists it.
+comments is the same, and no value written changed: ApplePS2Controller's objects and kext are the
+same byte for byte, and gate M2 passes before and after (17 of 17). The header no longer cites Linux,
+and its legend no longer lists it.
 
 **The D libraries' values (14 Dec 2026, group unsourced-2).** The marks of `darwin.d` and `io.d`
 that are DTrace's common interface (the order and types of the translated structures' members, the
