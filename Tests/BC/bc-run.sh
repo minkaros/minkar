@@ -253,6 +253,32 @@ action_TextMate() {
 	echo "a document typed into and saved"
 }
 
+action_LibreOffice() {
+	user_file note.txt "hello
+"
+	as_user "open -a '$app' '$work/note.txt'" > /dev/null 2>&1
+	wait_for 40 titled note.txt || { echo "its document window did not open (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	# Its title comes before the document has loaded and its first
+	# launch's welcome dialog shows.
+	sleep 10
+	# That dialog, closed as a user would.
+	"$keys" esc; sleep 2
+	"$keys" text:minkar cmd+s
+	# Its question: keep the plain text format? Its buttons are reached
+	# with Tab, then Left (Use ODF Format) and Right (Use Text Format).
+	# (The dialog opens with no control focused yet, so Return alone does
+	# nothing: to be looked at in VCL's focus on Minkar.)
+	sleep 4
+	"$keys" tab; sleep 1
+	"$keys" left; sleep 1
+	"$keys" right; sleep 1
+	"$keys" return
+	wait_for 10 grep -q '^minkarhello' "$work/note.txt" ||
+	    { echo "typed and saved: the file has '$(head -c 40 "$work/note.txt")'"; return 1; }
+	"$keys" cmd+w
+	echo "a text document typed into and saved"
+}
+
 action_HexFiend() {
 	user_file data.bin AAAAAAAAAAAAAAAA
 	printf 'BAAAAAAAAAAAAAAAA' > "$work/expected.bin"
