@@ -8,7 +8,7 @@ MK_WERROR = no
 FRAMEWORK = AddressBook
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = AddressBook.m
+SRCS = AddressBook.m ABCAPI.m
 HEADERS = AddressBook.h
 SUBDIR =
 
