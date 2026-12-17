@@ -91,7 +91,9 @@ GENERATED_Foundation =	${OUT}/NSValue.swift
 # Minkar's own Swift in an overlay (in ${.CURDIR}/<overlay>): API the
 # header cannot name, and API 21's asynchronous API.
 MINKAR_Foundation =	FileHandle.swift AsyncBytes.swift URLSession+Async.swift \
-			CodableWithConfiguration.swift
+			CodableWithConfiguration.swift FormatStyle.swift SortComparator.swift \
+			AttributedString.swift LocalizationValue.swift ../MinkarStub.swift
+FLAGS_Foundation =	-I ${.CURDIR}/shims
 # What the apps' binaries import that Swift 5.4's overlays do not export
 # under that name (~/importados-swift.tsv, 17 Dec 2026).
 MINKAR_CoreGraphics =	CGAffineTransformABI.swift

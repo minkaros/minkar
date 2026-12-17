@@ -36,3 +36,24 @@ extension FileHandle {
         }
     }
 }
+
+// read(upToCount:) and readToEnd() (API 19) under the names the designated
+// apps' binaries import (~/importados-swift.tsv of the swift-overlays
+// group, 17 Dec 2026): methods of Foundation's overlay. Minkar's
+// NSFileHandle.h names the Objective-C methods so (NS_SWIFT_NAME), which
+// takes the names from an overlay method of the same signature; these
+// carry the overlay's symbols with @_silgen_name and call them, behind the
+// MinkarABI SPI.
+extension FileHandle {
+    @_spi(MinkarABI)
+    @_silgen_name("$sSo12NSFileHandleC10FoundationE9readToEndAC4DataVSgyKF")
+    public func _minkarReadToEnd() throws -> Data? {
+        return try readToEnd()
+    }
+
+    @_spi(MinkarABI)
+    @_silgen_name("$sSo12NSFileHandleC10FoundationE4read9upToCountAC4DataVSgSi_tKF")
+    public func _minkarRead(upToCount count: Int) throws -> Data? {
+        return try read(upToCount: count)
+    }
+}
