@@ -1,6 +1,6 @@
 # The libraries each designated app requires (not only weakly) that the
 # tree lacks, read from the load commands of its binaries by
-# tools/compat/bc-gate.py --update on 8287a2f9f0. Source of a section of
+# tools/compat/bc-gate.py --update on 75fe438abe. Source of a section of
 # Docs/Compatibility.md ("bmake progress").
 app	result	missing	libraries
 KeepingYouAwake	window	0	
