@@ -8,6 +8,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <CoreGraphics/CGGeometry.h>
 #import <CoreFoundation/CFData.h>
+#import <CoreGraphics/CGDataProvider.h>
 
 /* CF's naming rules for what the functions return (Create, Copy). */
 CF_IMPLICIT_BRIDGING_ENABLED
@@ -42,6 +43,9 @@ COREGRAPHICS_EXPORT CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
 COREGRAPHICS_EXPORT CGColorSpaceRef CGColorSpaceCreateDeviceGray(void);
 COREGRAPHICS_EXPORT CGColorSpaceRef CGColorSpaceCreateDeviceCMYK(void);
 COREGRAPHICS_EXPORT CGColorSpaceRef _Nullable CGColorSpaceCreatePattern(CGColorSpaceRef _Nullable baseSpace);
+COREGRAPHICS_EXPORT CGColorSpaceRef _Nullable CGColorSpaceCreateICCBased(size_t nComponents, const CGFloat *_Nullable range,
+                                                                CGDataProviderRef _Nullable profile,
+                                                                CGColorSpaceRef _Nullable alternate);
 
 COREGRAPHICS_EXPORT CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef self)
     CF_SWIFT_NAME(getter:CGColorSpace.model(self:));

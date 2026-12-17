@@ -28,6 +28,13 @@ const CFStringRef kMDItemFSLabel = CFSTR("kMDItemFSLabel");
 const CFStringRef kMDItemFSFinderFlags = CFSTR("kMDItemFSFinderFlags");
 const CFStringRef kMDItemFSCreatorCode = CFSTR("kMDItemFSCreatorCode");
 const CFStringRef kMDItemFSTypeCode = CFSTR("kMDItemFSTypeCode");
+/* Document attributes a Spotlight importer reports (LibreOffice's, 16 Dec
+   2026): the names of the public attribute reference. */
+const CFStringRef kMDItemTitle = CFSTR("kMDItemTitle");
+const CFStringRef kMDItemAuthors = CFSTR("kMDItemAuthors");
+const CFStringRef kMDItemDescription = CFSTR("kMDItemDescription");
+const CFStringRef kMDItemKeywords = CFSTR("kMDItemKeywords");
+const CFStringRef kMDItemTextContent = CFSTR("kMDItemTextContent");
 const CFStringRef kMDItemExecutableArchitectures = CFSTR("kMDItemExecutableArchitectures");
 const CFStringRef kMDItemCopyright = CFSTR("kMDItemCopyright");
 const CFStringRef kMDItemAlternateNames = CFSTR("kMDItemAlternateNames");

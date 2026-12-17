@@ -269,4 +269,4 @@ parallel.
 | `ProductVersion` raised with the API incomplete | Noisy stubs; gate BC before each rise |
 | Designated apps that are not representative | The list reviewed at each rise |
 | Unpublished pieces of the new kernel | Listed in ADR 0003; a prototype on a branch |
-| Licenses and clean room | A license review on every import; interface values without a source are never invented; the marks, counted by `tools/check/unsourced.py` (not by hand): <!-- unsourced:count:begin -->87 marks in 43 files: 24 Minkar's own, 37 waiting and 26 open (21 distinct values)<!-- unsourced:count:end -->, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |
+| Licenses and clean room | A license review on every import; interface values without a source are never invented; the marks, counted by `tools/check/unsourced.py` (not by hand): <!-- unsourced:count:begin -->91 marks in 47 files: 24 Minkar's own, 37 waiting and 30 open (25 distinct values)<!-- unsourced:count:end -->, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |

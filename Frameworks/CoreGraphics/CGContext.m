@@ -316,6 +316,10 @@ void CGContextSetShouldSmoothFonts(CGContextRef context,bool yesOrNo) {
    O2ContextSetShouldSmoothFonts(context,yesOrNo);
 }
 
+void CGContextSetAllowsFontSmoothing(CGContextRef context,bool allowsFontSmoothing) {
+   O2ContextSetAllowsFontSmoothing(context,allowsFontSmoothing);
+}
+
 void CGContextSetAllowsFontSubpixelPositioning(CGContextRef context,bool allowsFontSubpixelPositioning) {
    O2ContextSetAllowsFontSubpixelPositioning(context,allowsFontSubpixelPositioning);
 }

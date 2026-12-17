@@ -35,6 +35,22 @@ CGColorSpaceRef CGColorSpaceCreatePattern(CGColorSpaceRef baseSpace) {
    return O2ColorSpaceCreatePattern(baseSpace);
 }
 
+/* An ICC-based space: a space of the profile's number of components, as
+   the PDF reader makes one for an ICCBased stream (color matching uses
+   sRGB's profile for it, as for the device spaces); the alternate space
+   for another number of components. */
+CGColorSpaceRef CGColorSpaceCreateICCBased(size_t nComponents, const CGFloat *range, CGDataProviderRef profile, CGColorSpaceRef alternate) {
+   (void)range;
+   if(profile==NULL)
+    return NULL;
+   switch(nComponents){
+    case 1: return O2ColorSpaceCreateDeviceGray();
+    case 3: return O2ColorSpaceCreateDeviceRGB();
+    case 4: return O2ColorSpaceCreateDeviceCMYK();
+   }
+   return alternate!=NULL ? CGColorSpaceRetain(alternate) : NULL;
+}
+
 CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef self) {
    return O2ColorSpaceGetModel(self);
 }

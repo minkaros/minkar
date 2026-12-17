@@ -23,6 +23,8 @@ FOUNDATION_EXPORT NSString *const kABOtherLabel;
 FOUNDATION_EXPORT NSString *const kABDatabaseChangedExternallyNotification;
 // The values measured on the reference platform (2026-11-21).
 FOUNDATION_EXPORT NSString *const kABGroupNameProperty;
+FOUNDATION_EXPORT NSString *const kABTitleProperty;
+FOUNDATION_EXPORT NSString *const kABPersonRecordType;
 FOUNDATION_EXPORT NSString *const kABModificationDateProperty;
 FOUNDATION_EXPORT NSString *const kABCreationDateProperty;
 FOUNDATION_EXPORT NSString *const kABAddressCityKey;

@@ -15,6 +15,7 @@
 #import <AVFoundation/AVVideoSettings.h>
 #import <AVFoundation/AVAsset.h>
 #import <AVFoundation/AVAssetReader.h>
+#import <AVFoundation/AVAssetImageGenerator.h>
 #import <AVFoundation/AVPlayerItem.h>
 #import <AVFoundation/AVPlayer.h>
 #import <AVFoundation/AVPlayerLayer.h>

@@ -22,6 +22,8 @@ NSString * const NSAccessibilityShownMenuAttribute=@"AXShownMenu";
 NSString * const NSAccessibilitySizeAttribute=@"AXSize";
 NSString * const NSAccessibilitySubroleAttribute=@"AXSubrole";
 NSString * const NSAccessibilityTitleAttribute=@"AXTitle";
+/* WebKit's accessibility tests (LayoutTests/accessibility, identifier-expected.txt) name it. */
+NSString * const NSAccessibilityIdentifierAttribute=@"AXIdentifier";
 NSString * const NSAccessibilityTopLevelUIElementAttribute=@"AXTopLevelUIElement";
 NSString * const NSAccessibilityValueAttribute=@"AXValue";
 NSString * const NSAccessibilityValueDescriptionAttribute=@"AXValueDescription";
@@ -250,6 +252,10 @@ NSString * const NSAccessibilityValueIndicatorRole=@"AXValueIndicator";
 NSString * const NSAccessibilityWindowRole=@"AXWindow";
 
 NSString * const NSAccessibilityCloseButtonSubrole=@"AXCloseButton";
+/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name only. It holds its own name (decided 16 Dec 2026); see
+   Docs/Licensing.md. */
+NSString * const NSAccessibilityTabButtonSubrole=@"NSAccessibilityTabButtonSubrole";
 NSString * const NSAccessibilityDecrementArrowSubrole=@"AXDecrementArrow";
 NSString * const NSAccessibilityDecrementPageSubrole=@"AXDecrementPage";
 NSString * const NSAccessibilityDialogSubrole=@"AXDialog";

@@ -209,6 +209,23 @@
 
 @end
 
+@implementation MTLCommandBufferDescriptor
+
+- (instancetype)init {
+    if ((self = [super init]) != nil)
+        _retainedReferences = YES;
+    return self;
+}
+
+- (id)copyWithZone:(NSZone *)zone {
+    MTLCommandBufferDescriptor *copy = [[[self class] alloc] init];
+    copy.retainedReferences = self.retainedReferences;
+    copy.errorOptions = self.errorOptions;
+    return copy;
+}
+
+@end
+
 @implementation MTLCompileOptions
 
 - (instancetype)init {

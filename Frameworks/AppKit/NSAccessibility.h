@@ -20,6 +20,7 @@ APPKIT_EXPORT NSString *const NSAccessibilityShownMenuAttribute;
 APPKIT_EXPORT NSString *const NSAccessibilitySizeAttribute;
 APPKIT_EXPORT NSString *const NSAccessibilitySubroleAttribute;
 APPKIT_EXPORT NSString *const NSAccessibilityTitleAttribute;
+APPKIT_EXPORT NSString *const NSAccessibilityIdentifierAttribute;
 APPKIT_EXPORT NSString *const NSAccessibilityTopLevelUIElementAttribute;
 APPKIT_EXPORT NSString *const NSAccessibilityValueAttribute;
 APPKIT_EXPORT NSString *const NSAccessibilityValueDescriptionAttribute;
@@ -256,6 +257,7 @@ APPKIT_EXPORT NSString *const NSAccessibilityValueIndicatorRole;
 APPKIT_EXPORT NSString *const NSAccessibilityWindowRole;
 
 APPKIT_EXPORT NSString *const NSAccessibilityCloseButtonSubrole;
+APPKIT_EXPORT NSString *const NSAccessibilityTabButtonSubrole;
 APPKIT_EXPORT NSString *const NSAccessibilityDecrementArrowSubrole;
 APPKIT_EXPORT NSString *const NSAccessibilityDecrementPageSubrole;
 APPKIT_EXPORT NSString *const NSAccessibilityDialogSubrole;

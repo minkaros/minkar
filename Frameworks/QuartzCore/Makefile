@@ -9,6 +9,7 @@ SRCS= \
 	CAAnimationGroup.m \
 	CABase.m \
 	CABasicAnimation.m \
+	CAConstraintLayoutManager.m \
 	CALayer.m \
 	CAYUVImage.c \
 	CAShapeLayer.m \
@@ -31,6 +32,7 @@ HEADERS= \
 	CAAnimationGroup.h \
 	CABase.h \
 	CABasicAnimation.h \
+	CAConstraintLayoutManager.h \
 	CALayer.h \
 	CAShapeLayer.h \
 	CALayerContext.h \

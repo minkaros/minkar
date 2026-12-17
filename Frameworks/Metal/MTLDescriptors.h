@@ -154,6 +154,15 @@ typedef struct { double red, green, blue, alpha; } MTLClearColor;
 @property (nonatomic, assign) MTLLanguageVersion languageVersion;
 @end
 
+/* How a command buffer is made: whether it keeps its resources alive, and
+   which errors it reports (a set of MTLCommandBufferErrorOption flags; no
+   flag is named here yet, so none is set). */
+typedef NSUInteger MTLCommandBufferErrorOption;
+@interface MTLCommandBufferDescriptor : NSObject <NSCopying>
+@property (nonatomic, assign) BOOL retainedReferences;
+@property (nonatomic, assign) MTLCommandBufferErrorOption errorOptions;
+@end
+
 @interface MTLCaptureDescriptor : NSObject <NSCopying>
 @property (nonatomic, strong, nullable) id captureObject;
 @property (nonatomic, assign) MTLCaptureDestination destination;

@@ -134,6 +134,10 @@ CFTypeRef CTFontDescriptorCopyAttribute(CTFontDescriptorRef descriptor, CFString
     if (descriptor == NULL || attribute == NULL)
         return NULL;
     CFTypeRef value = CFDictionaryGetValue(descriptor->attributes, attribute);
+    /* Every font fontconfig finds is enabled: the font manager has no
+       disabled fonts. */
+    if (value == NULL && CFEqual(attribute, kCTFontEnabledAttribute))
+        value = kCFBooleanTrue;
     return value != NULL ? CFRetain(value) : NULL;
 }
 

@@ -39,6 +39,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    _fontState=nil;
    _patternPhase=O2SizeMake(0,0);
    _allowsFontSubpixelPositioning=YES;
+   _allowsFontSmoothing=YES;
    _shouldSubpixelPositionFonts=NO;
    _allowsFontSubpixelQuantization=YES;
    _shouldSubpixelQuantizeFonts=NO;

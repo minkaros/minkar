@@ -31,6 +31,9 @@ CF_EXPORT SecPolicyRef SecPolicyCreateBasicX509(void);
    825 days, as the reference requires of certificates issued since 1 July
    2019. */
 CF_EXPORT SecPolicyRef SecPolicyCreateSSL(Boolean server, CFStringRef hostname);
+/* A revocation-checking policy; trust evaluation does no revocation
+   check yet, so it adds none. */
+CF_EXPORT SecPolicyRef SecPolicyCreateRevocation(CFOptionFlags revocationFlags);
 CF_EXPORT CFDictionaryRef SecPolicyCopyProperties(SecPolicyRef policyRef);
 
 #endif

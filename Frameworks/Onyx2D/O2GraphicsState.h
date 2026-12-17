@@ -45,6 +45,7 @@ extern "C" {
     BOOL _shouldSmoothFonts;
     /* Minkar: whether glyphs may sit, and should sit, between pixels. */
     BOOL _allowsFontSubpixelPositioning;
+    BOOL _allowsFontSmoothing;
     BOOL _shouldSubpixelPositionFonts;
     BOOL _allowsFontSubpixelQuantization;
     BOOL _shouldSubpixelQuantizeFonts;

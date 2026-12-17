@@ -31,6 +31,9 @@ KEY(kCTFontURLAttribute, "NSCTFontURLAttribute");
 KEY(kCTFontVariationAttribute, "NSCTFontVariationAttribute");
 KEY(kCTFontVariationAxesAttribute, "NSCTFontVariationAxesAttribute");
 KEY(kCTFontLanguagesAttribute, "NSCTFontLanguagesAttribute");
+/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string. See Docs/Licensing.md. */
+KEY(kCTFontEnabledAttribute, "kCTFontEnabledAttribute");
 KEY(kCTFontFormatAttribute, "NSCTFontFormatAttribute");
 KEY(kCTFontFeaturesAttribute, "NSCTFontFeaturesAttribute");
 KEY(kCTFontOpenTypeFeatureTag, "CTFeatureOpenTypeTag");

@@ -1,4 +1,5 @@
 #import <QuartzCore/CALayer.h>
+#import <objc/runtime.h>
 #include <dispatch/dispatch.h>
 #import <IOSurface/IOSurfaceRef.h>
 #import <QuartzCore/CAAnimation.h>
@@ -675,7 +676,22 @@ COPY_PROPERTY(NSDictionary *,style,setStyle,_style)
    return _needsLayout;
 }
 
+static char layoutManagerKey;
+
+-(id)layoutManager {
+   return objc_getAssociatedObject(self,&layoutManagerKey);
+}
+
+-(void)setLayoutManager:(id)manager {
+   objc_setAssociatedObject(self,&layoutManagerKey,manager,OBJC_ASSOCIATION_RETAIN);
+   [self setNeedsLayout];
+}
+
 -(void)layoutSublayers {
+   id manager=[self layoutManager];
+
+   if([manager respondsToSelector:@selector(layoutSublayersOfLayer:)])
+    [manager layoutSublayersOfLayer:self];
    if([_delegate respondsToSelector:@selector(layoutSublayersOfLayer:)])
     [_delegate layoutSublayersOfLayer:self];
 }

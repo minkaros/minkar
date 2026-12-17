@@ -169,13 +169,13 @@ ${.OBJDIR}/crypt_minkar_crypt.o: ${.CURDIR}/minkar_crypt/minkar_crypt.c ${CRYPT_
 	${CC} ${CRYPT_CFLAGS} -c ${.CURDIR}/minkar_crypt/minkar_crypt.c -o ${.TARGET}
 
 lib${LIB}.dylib: lib${LIB}.a ${CRYPT_OBJS}
-	${CC} -shared -dylib -fuse-ld=${LD} -o ${.TARGET} ${.OBJDIR}/minkar_ccrng.o \
+	${CC} -shared -dylib -fuse-ld=${LD} -o ${.TARGET} ${.OBJDIR}/minkar_ccrng.o ${.OBJDIR}/minkar_pipe2.o \
 	  ${CRYPT_OBJS} ${LDFLAGS} -Wl,-unexported_symbol,___crypt_des
 	mkdir -p ${SYSROOT_DIR}/usr/lib/system ${MINKAR_SDKROOT}/usr/lib/system
 	rsync -cL ${.TARGET} ${SYSROOT_DIR}/usr/lib/system/
 	rsync -cL ${.TARGET} ${MINKAR_SDKROOT}/usr/lib/system/
 
-SRCS+=	minkar_ccrng.c
+SRCS+=	minkar_ccrng.c minkar_pipe2.c
 
 # Everything here includes <sys/cdefs.h>, which includes the generated
 # libc-features.h: make it first, also with -j. (The libBase... lines
