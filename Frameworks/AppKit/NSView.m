@@ -3052,8 +3052,28 @@ drawn:
    [[self window] flushWindow];
 }
 
+/* The view and its subviews drawn into another context, in that context's
+   current coordinates: the view's bounds origin at the context's origin,
+   turned over when the view and the context differ in being flipped
+   (LibreOffice draws its toolbars' backgrounds with an NSBox this way). */
 -(void)displayRectIgnoringOpacity:(NSRect)rect inContext:(NSGraphicsContext *)context {
-   NSUnimplementedMethod();
+   CGContextRef       port=[context graphicsPort];
+   NSRect             bounds=[self bounds];
+   CGAffineTransform  toContext=CGAffineTransformMakeTranslation(-NSMinX(bounds),-NSMinY(bounds));
+   CGAffineTransform  windowToContext;
+
+   if(context==nil || port==NULL)
+    return;
+   if([self isFlipped]!=[context isFlipped])
+    toContext=CGAffineTransformConcat(toContext,CGAffineTransformMake(1,0,0,-1,0,NSHeight(bounds)));
+   windowToContext=CGAffineTransformConcat(CGAffineTransformInvert([self transformToWindow]),toContext);
+   windowToContext=CGAffineTransformConcat(windowToContext,CGContextGetCTM(port));
+   [NSGraphicsContext saveGraphicsState];
+   [NSGraphicsContext setCurrentContext:context];
+   CGContextSaveGState(port);
+   cacheDisplayOfView(self,CGRectApplyAffineTransform(NSIntersectionRect(rect,bounds),[self transformToWindow]),windowToContext,context);
+   CGContextRestoreGState(port);
+   [NSGraphicsContext restoreGraphicsState];
 }
 
 -(void)drawRect:(NSRect)rect {

@@ -671,7 +671,7 @@ static void drawCentered(NSString *string,NSRect rect,NSDictionary *attributes){
     [[self backgroundColor] setFill];
     [[NSBezierPath bezierPathWithRoundedRect:NSInsetRect(calendar,1,1) xRadius:4 yRadius:4] fill];
    }
-   [[view graphicsStyle] drawTextFieldBorderInRect:calendar bezeledNotLine:YES];
+   [_NSGraphicsStyleForView(view) drawTextFieldBorderInRect:calendar bezeledNotLine:YES];
 
    /* The month and its arrows. */
    title=[NSString stringWithFormat:@"%@ %ld",[([self _showsClock]?[formatter shortStandaloneMonthSymbols]:[formatter standaloneMonthSymbols])
@@ -797,15 +797,15 @@ static void drawCentered(NSString *string,NSRect rect,NSDictionary *attributes){
     [[self backgroundColor] setFill];
     NSRectFill(NSInsetRect(bezel,1,1));
    }
-   [[_controlView graphicsStyle] drawTextFieldBorderInRect:bezel bezeledNotLine:YES];
+   [_NSGraphicsStyleForView(_controlView) drawTextFieldBorderInRect:bezel bezeledNotLine:YES];
 
    [self drawInteriorWithFrame:frame inView:view];
 
    if(_style==NSTextFieldDatePickerStyle)
     return;
 
-   [[_controlView graphicsStyle] drawStepperButtonInRect:[self _upArrowFrameForStepperFrame:stepper] clipRect:stepper enabled:[self isEnabled] highlighted:_isUpHighlighted upNotDown:YES];
-   [[_controlView graphicsStyle] drawStepperButtonInRect:[self _downArrowFrameForStepperFrame:stepper] clipRect:stepper enabled:[self isEnabled] highlighted:_isDownHighlighted upNotDown:NO];
+   [_NSGraphicsStyleForView(_controlView) drawStepperButtonInRect:[self _upArrowFrameForStepperFrame:stepper] clipRect:stepper enabled:[self isEnabled] highlighted:_isUpHighlighted upNotDown:YES];
+   [_NSGraphicsStyleForView(_controlView) drawStepperButtonInRect:[self _downArrowFrameForStepperFrame:stepper] clipRect:stepper enabled:[self isEnabled] highlighted:_isDownHighlighted upNotDown:NO];
 }
 
 -(void)selectComponentUnderPoint:(NSPoint)point inView:(NSView *)view {

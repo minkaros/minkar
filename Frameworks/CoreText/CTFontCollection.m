@@ -61,7 +61,15 @@ CFArrayRef CTFontCollectionCreateMatchingFontDescriptors(CTFontCollectionRef col
                 continue;
             CFSetAddValue(seen, name);
         }
-        CTFontDescriptorRef descriptor = CTFontDescriptorCreateWithNameAndSize(name, 0);
+        /* Each face with all its attributes (family, style, traits), as a
+           matched descriptor has them: callers read the traits without
+           asking first. */
+        CTFontDescriptorRef named = CTFontDescriptorCreateWithNameAndSize(name, 0);
+        CTFontDescriptorRef descriptor = named != NULL ? CTFontDescriptorCreateMatchingFontDescriptor(named, NULL) : NULL;
+        if (descriptor == NULL && named != NULL)
+            descriptor = CFRetain(named);
+        if (named != NULL)
+            CFRelease(named);
         if (descriptor != NULL) {
             CFArrayAppendValue(result, descriptor);
             CFRelease(descriptor);

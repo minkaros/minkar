@@ -38,7 +38,9 @@
 #include "detachedrep.h"
 #include "signerutils.h"
 #if TARGET_OS_OSX
+#if !defined(__MINKAR__)
 #include "csdatabase.h"
+#endif
 #endif
 #include "dirscanner.h"
 #include <CoreFoundation/CFURLAccess.h>
@@ -271,7 +273,10 @@ void SecStaticCode::detachedSignature(CFDataRef sigData)
 //
 void SecStaticCode::checkForSystemSignature()
 {
-#if TARGET_OS_OSX
+#if defined(__MINKAR__)
+	/* Minkar: no system database of detached signatures, so nothing to
+	   attach (csdatabase.cpp is not built). */
+#elif TARGET_OS_OSX
 	if (!this->isSigned()) {
 		SignatureDatabase db;
 		if (db.isOpen())
@@ -770,7 +775,9 @@ bool SecStaticCode::verifySignature()
 	}
 
 	DTRACK(CODESIGN_EVAL_STATIC_SIGNATURE, this, (char*)this->mainExecutablePath().c_str());
-#if TARGET_OS_OSX
+#if defined(__MINKAR__)
+	return minkarVerifySignature();
+#elif TARGET_OS_OSX
 	// decode CMS and extract SecTrust for verification
 	CFRef<CMSDecoderRef> cms;
 	MacOSError::check(CMSDecoderCreate(&cms.aref())); // create decoder
@@ -1064,6 +1071,153 @@ bool SecStaticCode::verifySignature()
 #endif
 }
 
+#if defined(__MINKAR__)
+//
+// Minkar: the signature's CMS checked by Minkar's SecCMS (on OpenSSL) and
+// its certificate chain by Minkar's SecTrust, with the outcome of the
+// TARGET_OS_OSX branch above, which works through CSSM:
+// - the chain must lead to a trusted anchor for code signing;
+// - with a valid timestamp, the chain is judged at the timestamp's time,
+//   and if the signature draws to the vendor's CA, so must the timestamp;
+// - without one, an expired or not yet valid chain is accepted when it was
+//   valid at the signing time, and the result says so (kSecCSConsiderExpiration);
+// - the leaf's team (subject OU) must match the CodeDirectory's team ID for
+//   the vendor's developer certificates;
+// - the hash agility attributes must list this code's CodeDirectories.
+// Revocation is not checked: kSecCSEnforceRevocationChecks fails.
+//
+extern "C" const void *_kSecCMSMinkarTimestampDate;
+extern "C" const void *_kSecCMSMinkarTimestampCertificates;
+
+static bool minkarTrustEvaluate(SecTrustRef trust, CFAbsoluteTime when)
+{
+	if (when != 0) {
+		CFRef<CFDateRef> date = CFDateCreate(NULL, when);
+		MacOSError::check(SecTrustSetVerifyDate(trust, date));
+	}
+	SecTrustResultType result;
+	MacOSError::check(SecTrustEvaluate(trust, &result));
+	return result == kSecTrustResultUnspecified || result == kSecTrustResultProceed;
+}
+
+bool SecStaticCode::minkarVerifySignature()
+{
+	if (mValidationFlags & kSecCSEnforceRevocationChecks) {
+		static dispatch_once_t once;
+		dispatch_once(&once, ^{
+			Syslog::notice("code signing: revocation checks are not implemented on Minkar (kSecCSEnforceRevocationChecks)");
+		});
+		MacOSError::throwMe(errSecCSUnimplemented);
+	}
+
+	CFDataRef sig = this->signature();
+	this->codeDirectory();	// load CodeDirectory (sets mDir)
+	mSigningTime = 0;
+	mSigningTimestamp = 0;
+
+	CFRef<CFDictionaryRef> attrs;
+	CFRef<CFArrayRef> vf_policies(createVerificationPolicies());
+	if (SecCMSVerifyCopyDataAndAttributes(sig, mBaseDir, vf_policies, &mTrust.aref(), NULL, &attrs.aref()) != errSecSuccess
+			|| !mTrust || !attrs)
+		MacOSError::throwMe(errSecCSSignatureFailed);
+
+	if (CFDateRef date = CFDateRef(CFDictionaryGetValue(attrs, kSecCMSSignDate)))
+		mSigningTime = CFDateGetAbsoluteTime(date);
+
+	// the v1 hash agility bag: the list of cdhashes
+	if (CFDataRef hashBag = CFDataRef(CFDictionaryGetValue(attrs, kSecCMSHashAgility))) {
+		CFRef<CFDictionaryRef> hashDict = makeCFDictionaryFrom(hashBag);
+		CFArrayRef cdList = hashDict ? CFArrayRef(CFDictionaryGetValue(hashDict, CFSTR("cdhashes"))) : NULL;
+		if (cdList == NULL || !CFEqual(cdList, this->cdHashes()))
+			MacOSError::throwMe(errSecCSSignatureFailed);
+	}
+
+	// the v2 one: every CodeDirectory's full cdhash, by digest
+	if (CFDictionaryRef hashAgilityV2 = CFDictionaryRef(CFDictionaryGetValue(attrs, kSecCMSHashAgilityV2))) {
+		if (CFDictionaryGetCount(hashAgilityV2) != (CFIndex)mCodeDirectories.size())
+			MacOSError::throwMe(errSecCSSignatureFailed);
+		bool foundOurs = false;
+		for (auto& entry : mCodeDirectories) {
+			SECOidTag tag = CodeDirectorySet::SECOidTagForAlgorithm(entry.first);
+			if (tag == SEC_OID_UNKNOWN)
+				continue;
+			CFRef<CFNumberRef> key = makeCFNumber(int(tag));
+			CFDataRef entryCdhash = (CFDataRef)CFDictionaryGetValue(hashAgilityV2, (void*)key.get());
+			CodeDirectory const *cd = (CodeDirectory const*)CFDataGetBytePtr(entry.second);
+			CFRef<CFDataRef> ourCdhash = cd->cdhash(false);
+			if (entryCdhash == NULL || !CFEqual(entryCdhash, ourCdhash))
+				MacOSError::throwMe(errSecCSSignatureFailed);
+			if (entry.first == this->hashAlgorithm())
+				foundOurs = true;
+		}
+		if (!foundOurs)
+			MacOSError::throwMe(errSecCSSignatureFailed);
+	}
+
+	// a timestamp counts only if its authority's chain is trusted for timestamping
+	CFArrayRef tsCerts = CFArrayRef(CFDictionaryGetValue(attrs, _kSecCMSMinkarTimestampCertificates));
+	SecCertificateRef tsRoot = NULL;
+	CFRef<SecTrustRef> tsTrust;
+	if (CFDateRef stamp = CFDateRef(CFDictionaryGetValue(attrs, _kSecCMSMinkarTimestampDate))) {
+		CFAbsoluteTime when = CFDateGetAbsoluteTime(stamp);
+		CFRef<CFArrayRef> ts_policies(createTimeStampingAndRevocationPolicies());
+		if (tsCerts == NULL || CFArrayGetCount(tsCerts) == 0
+				|| SecTrustCreateWithCertificates(tsCerts, ts_policies, &tsTrust.aref()) != errSecSuccess
+				|| !minkarTrustEvaluate(tsTrust, when)) {
+			Syslog::error("SecStaticCode: timestamp policy verification failed");
+			MacOSError::throwMe(CSSMERR_TP_NOT_TRUSTED);
+		}
+		mSigningTimestamp = when;
+		CFIndex tsCount = SecTrustGetCertificateCount(tsTrust);
+		tsRoot = tsCount > 0 ? SecTrustGetCertificateAtIndex(tsTrust, tsCount - 1) : NULL;
+	}
+
+	// the signer's chain: now, at the timestamp's time, or (expired) at the signing time
+	bool expired = false;
+	if (!minkarTrustEvaluate(mTrust, mSigningTimestamp)) {
+		if (mSigningTimestamp == 0 && mSigningTime != 0 && minkarTrustEvaluate(mTrust, mSigningTime)) {
+			CODESIGN_EVAL_STATIC_SIGNATURE_EXPIRED(this);
+			expired = true;
+		} else {
+			Syslog::error("SecStaticCode: verification failed (the signer's chain is not trusted)");
+			MacOSError::throwMe(CSSMERR_TP_NOT_TRUSTED);
+		}
+	}
+
+	CFIndex count = SecTrustGetCertificateCount(mTrust);
+	CFRef<CFMutableArrayRef> certs = CFArrayCreateMutable(kCFAllocatorDefault, count, &kCFTypeArrayCallBacks);
+	for (CFIndex i = 0; i < count; ++i)
+		CFArrayAppendValue(certs, SecTrustGetCertificateAtIndex(mTrust, i));
+	mCertChain = certs.get();
+
+	if (count > 0 && teamID() && SecStaticCode::isAppleDeveloperCert(mCertChain)) {
+		CFRef<CFStringRef> teamIDFromCert;
+		MacOSError::check(SecCertificateCopySubjectComponent((SecCertificateRef)CFArrayGetValueAtIndex(mCertChain, Requirement::leafCert),
+															 &CSSMOID_OrganizationalUnitName, &teamIDFromCert.aref()));
+		if (teamIDFromCert) {
+			CFRef<CFStringRef> teamIDFromCD = CFStringCreateWithCString(NULL, teamID(), kCFStringEncodingUTF8);
+			if (!teamIDFromCD)
+				MacOSError::throwMe(errSecCSInvalidTeamIdentifier);
+			if (CFStringCompare(teamIDFromCert, teamIDFromCD, 0) != kCFCompareEqualTo) {
+				Syslog::error("Team identifier in the signing certificate (%s) does not match the team identifier (%s) in the code directory",
+							  cfString(teamIDFromCert).c_str(), teamID());
+				MacOSError::throwMe(errSecCSBadTeamIdentifier);
+			}
+		}
+	}
+
+	if (mSigningTimestamp && count > 0)
+		if (isAppleCA(SecCertificateRef(CFArrayGetValueAtIndex(mCertChain, count - 1)))) {
+			if (tsRoot == NULL || !isAppleCA(tsRoot)) {
+				Syslog::error("SecStaticCode: timestamp policy verification failed (its authority does not draw to the same CA)");
+				MacOSError::throwMe(CSSMERR_TP_NOT_TRUSTED);
+			}
+		}
+
+	return expired;
+}
+#endif
+
 #if TARGET_OS_OSX
 //
 // Return the TP policy used for signature verification.
@@ -1083,7 +1237,12 @@ CFArrayRef SecStaticCode::createVerificationPolicies()
 		CFRef<SecPolicyRef> ssRef = SecPolicyCreateAppleSoftwareSigning();
 		return makeCFArray(1, ssRef.get());
 	}
-#if TARGET_OS_OSX
+#if defined(__MINKAR__)
+	/* Minkar: the code-signing policy by its public name (no CSSM TP);
+	   revocation is not checked (see minkarVerifySignature). */
+	CFRef<SecPolicyRef> core = SecPolicyCreateWithProperties(kSecPolicyAppleCodeSigning, NULL);
+	return makeCFArray(1, core.get());
+#elif TARGET_OS_OSX
 	CFRef<SecPolicyRef> core;
 	MacOSError::check(SecPolicyCopy(CSSM_CERT_X_509v3,
 									&CSSMOID_APPLE_TP_CODE_SIGNING, &core.aref()));
@@ -1113,7 +1272,7 @@ CFArrayRef SecStaticCode::createVerificationPolicies()
 CFArrayRef SecStaticCode::createTimeStampingAndRevocationPolicies()
 {
 	CFRef<SecPolicyRef> tsPolicy = SecPolicyCreateAppleTimeStamping();
-#if TARGET_OS_OSX
+#if TARGET_OS_OSX && !defined(__MINKAR__)
 	if (mValidationFlags & kSecCSNoNetworkAccess) {
 		// Skips all revocation since they require network connectivity
 		// therefore annihilates kSecCSEnforceRevocationChecks if present

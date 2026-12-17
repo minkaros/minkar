@@ -1134,6 +1134,10 @@ NSArray *_NSGraphicsStyleAccentChanged(void) {
 
 @end
 
+NSGraphicsStyle *_NSGraphicsStyleForView(NSView *view) {
+   return view!=nil?[view graphicsStyle]:[[[NSGraphicsStyle alloc] initWithView:nil] autorelease];
+}
+
 @implementation NSView(NSGraphicsStyle)
 
 -(NSGraphicsStyle *)graphicsStyle {

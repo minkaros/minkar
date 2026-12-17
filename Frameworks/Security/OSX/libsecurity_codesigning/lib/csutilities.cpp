@@ -85,7 +85,7 @@ void hashOfCertificate(const void *certData, size_t certLength, SHA1::Digest dig
 void hashOfCertificate(SecCertificateRef cert, SHA1::Digest digest)
 {
 	assert(cert);
-#if TARGET_OS_OSX
+#if TARGET_OS_OSX && !defined(__MINKAR__)
 	CSSM_DATA certData;
 	MacOSError::check(SecCertificateGetData(cert, &certData));
 	hashOfCertificate(certData.Data, certData.Length, digest);
@@ -105,7 +105,30 @@ bool verifyHash(SecCertificateRef cert, const Hashing::Byte *digest)
 	return !memcmp(dig, digest, SHA1::digestLength);
 }
 
-#if TARGET_OS_OSX
+#if defined(__MINKAR__)
+/* Minkar: the certificate's extensions and dates read by Minkar's own
+   SecCertificate (on OpenSSL), not through the CSSM certificate library. */
+extern "C" Boolean _SecCertificateHasExtension(SecCertificateRef cert, const uint8_t *oid, size_t oidLength);
+extern "C" Boolean _SecCertificateHasPolicy(SecCertificateRef cert, const uint8_t *oid, size_t oidLength);
+extern "C" CFDateRef _SecCertificateCopyExtensionDate(SecCertificateRef cert, const uint8_t *oid, size_t oidLength);
+
+bool certificateHasField(SecCertificateRef cert, const CSSM_OID &oid)
+{
+	assert(cert);
+	return _SecCertificateHasExtension(cert, oid.Data, oid.Length);
+}
+
+bool certificateHasPolicy(SecCertificateRef cert, const CSSM_OID &policyOid)
+{
+	assert(cert);
+	return _SecCertificateHasPolicy(cert, policyOid.Data, policyOid.Length);
+}
+
+CFDateRef certificateCopyFieldDate(SecCertificateRef cert, const CSSM_OID &policyOid)
+{
+	return _SecCertificateCopyExtensionDate(cert, policyOid.Data, policyOid.Length);
+}
+#elif TARGET_OS_OSX
 //
 // Check to see if a certificate contains a particular field, by OID. This works for extensions,
 // even ones not recognized by the local CL. It does not return any value, only presence.

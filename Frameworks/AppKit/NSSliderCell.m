@@ -225,7 +225,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 
 -(void)drawBarInside:(NSRect)frame flipped:(BOOL)isFlipped {
-   [[_controlView graphicsStyle] drawSliderTrackInRect:frame vertical:[self isVertical] hasTickMarks:(_numberOfTickMarks>0)?YES:NO];
+   [_NSGraphicsStyleForView(_controlView) drawSliderTrackInRect:frame vertical:[self isVertical] hasTickMarks:(_numberOfTickMarks>0)?YES:NO];
 }
 
 
@@ -255,7 +255,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
    percent=MAX(0,MIN(1,percent));
    NSRect knobRect;
-   NSSize knobSize=[[_controlView graphicsStyle] sliderKnobSizeForControlSize:[self controlSize]];
+   NSSize knobSize=[_NSGraphicsStyleForView(_controlView) sliderKnobSizeForControlSize:[self controlSize]];
 
    if ([self isVertical]) {
     knobRect.size.height=knobSize.width;
@@ -310,11 +310,11 @@ BOOL _NSSystemAppearanceIsDark(void);
 }
 
 -(void)drawKnob:(NSRect)rect {
-   [[_controlView graphicsStyle] drawSliderKnobInRect:rect vertical:[self isVertical] highlighted:[self isHighlighted] hasTickMarks:(_numberOfTickMarks>0)?YES:NO tickMarkPosition:_tickMarkPosition];
+   [_NSGraphicsStyleForView(_controlView) drawSliderKnobInRect:rect vertical:[self isVertical] highlighted:[self isHighlighted] hasTickMarks:(_numberOfTickMarks>0)?YES:NO tickMarkPosition:_tickMarkPosition];
 }
 
 -(void)drawTickMarks {
-   NSGraphicsStyle *style=[_controlView graphicsStyle];
+   NSGraphicsStyle *style=_NSGraphicsStyleForView(_controlView);
    int i;
 
    for(i=0;i<_numberOfTickMarks;i++)

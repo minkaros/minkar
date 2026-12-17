@@ -122,6 +122,8 @@ CSSM_RETURN CssmError::cssmError(const CommonError &error, CSSM_RETURN base)
 {
 	if (const CssmError *cssm = dynamic_cast<const CssmError *>(&error)) {
 		return cssmError(cssm->error, base);
+#if !defined(__MINKAR__)
+	/* Minkar: mach++.cpp is not built into Security, nothing throws its errors. */
 	} else if (const MachPlusPlus::Error *mach = dynamic_cast<const MachPlusPlus::Error *>(&error)) {
 		switch (mach->error) {
 		case BOOTSTRAP_UNKNOWN_SERVICE:
@@ -130,6 +132,7 @@ CSSM_RETURN CssmError::cssmError(const CommonError &error, CSSM_RETURN base)
 		default:
 			return CSSM_ERRCODE_INTERNAL_ERROR;
 		}
+#endif
 	} else {
 		return error.osStatus();
 	}

@@ -1,0 +1,30 @@
+Code signing in Security.framework (option B, decided 14 Dec 2026).
+
+The code-signing sources are the reference's open source, unchanged
+except where marked __MINKAR__ (APSL 2.0, Frameworks/Security/OSX):
+libsecurity_codesigning, the parts of libsecurity_utilities and
+libsecurity_cdsa_utilities it uses, libsecurity_asn1's and
+libsecurity_cssm's OID tables, OSX/utilities/SecAppleAnchor.c, one
+function of libsecurity_keychain's SecBase.cpp (keychain_errors.cpp), and
+the ANTLR 2 C++ runtime (public domain, libsecurity_codesigning/antlr2).
+
+What they ask of the rest of Security is Minkar's own (BSD-2-Clause):
+CMS.c, CertFields.c, DERReader.h, the code-signing parts of Crypto.c,
+Policy.c and Trust.c, codesigning/cs_shims.cpp, codesigning/shim and
+codesigning/dtrace-stubs.py. They follow RFC 5652 (CMS), RFC 3161 (time
+stamps), RFC 5280 and X.690 (certificates, DER) and the APSL sources
+above; the policy identifiers come from OSX/sec/Security/SecPolicy.list
+(APSL). Nothing was taken from the vendor's SDK, headers or binaries,
+nor from disassembly.
+
+The vendor's root certificates (SecAppleAnchor.c: Apple Root CA, G2,
+G3) are trusted for code signing and time stamping only, never for TLS.
+Their SHA-256, checked on 17 Dec 2026 against the certificates the
+vendor publishes on its certificate authority page
+(https://www.apple.com/certificateauthority/: AppleIncRootCertificate.cer,
+AppleRootCA-G2.cer, AppleRootCA-G3.cer), byte for byte equal to those in
+the source:
+
+  Apple Root CA       B0B1730ECBC7FF4505142C49F1295E6EDA6BCAED7E2C68C5BE91B5A11001F024
+  Apple Root CA - G2  C2B9B042DD57830E7D117DAC55AC8AE19407D38E41D88F3215BC3A890444A050
+  Apple Root CA - G3  63343ABFB89A6A03EBB57E9B3F5FA7BE7C4F5C756F3017B3A8C488C3653E9179

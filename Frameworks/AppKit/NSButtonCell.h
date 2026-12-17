@@ -74,6 +74,9 @@ typedef enum {
     NSBezelStyleRecessed = 13,
     NSBezelStyleRoundedDisclosure = 14,
     NSBezelStyleInline = 15,
+    /* API 23's names for two of them (the public documentation's renames). */
+    NSBezelStylePush = NSBezelStyleRounded,
+    NSBezelStyleFlexiblePush = NSBezelStyleRegularSquare,
 } NSBezelStyle;
 
 typedef enum {

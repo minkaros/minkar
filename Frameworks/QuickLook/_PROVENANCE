@@ -1,0 +1,28 @@
+QuickLook.framework: Minkar's own code (SPDX:BSD-2-Clause). No third-party
+code is imported, so NOTICE does not list it.
+
+QLThumbnailImageCreate (QLThumbnailImage.c) was written in a clean room on
+16 Dec 2026 (group quicklook-thumbnails), from:
+
+- The public developer documentation of Quick Look: QLThumbnailImageCreate
+  (a maximum size in points, kQLThumbnailOptionScaleFactorKey,
+  kQLThumbnailOptionIconModeKey, NULL when there is no thumbnail) and the
+  Quick Look Programming Guide's generators (.qlgenerator bundles in
+  ~/Library/QuickLook, /Library/QuickLook and /System/Library/QuickLook,
+  chosen by CFBundleDocumentTypes' LSItemContentTypes, loaded as CFPlugIns
+  of the generator type, and the types they declare in
+  UTImportedTypeDeclarations). Behavior only; the session wrote from its
+  knowledge of those pages, without network access to fetch them.
+- Minkar's own code: the generator interface and the requests
+  (QLGenerator.h, QuickLook.c), CoreGraphics' image sources and PDF pages,
+  LaunchServices' UTType functions, CoreFoundation's CFPlugIn and CFBundle,
+  and QuickLookThumbnailing, which calls it.
+
+No interface value was added: the option keys and the generator's UUIDs
+were already in the tree. What is Minkar's own (nothing outside the
+process sees it): the order the generator folders are searched in (the
+user's first), the choice of an exact type before a conforming one, a
+thumbnail never larger than its image, and the 16384-pixel side limit.
+
+Nothing was taken from the vendor's SDK, headers or binaries, nor from
+disassembly.

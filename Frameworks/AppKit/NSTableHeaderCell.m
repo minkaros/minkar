@@ -29,7 +29,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (void)drawWithFrame:(NSRect)cellFrame inView:(NSView *)controlView {
    _controlView=controlView;
-   [[controlView graphicsStyle] drawTableViewHeaderInRect:cellFrame highlighted:[self isHighlighted]];
+   [_NSGraphicsStyleForView(controlView) drawTableViewHeaderInRect:cellFrame highlighted:[self isHighlighted]];
    [[self attributedStringValue] _clipAndDrawInRect:[self titleRectForBounds:cellFrame] truncatingTail:(_lineBreakMode > NSLineBreakByClipping)];
 }
 

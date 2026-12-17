@@ -22,7 +22,10 @@
 #include "SecKey.h"
 #include "SecImportExport.h"
 #include "SecTransform.h"
-#include "SecCode.h"
+#include <Security/CSCommon.h>
+#include <Security/SecCode.h>
+#include <Security/SecStaticCode.h>
+#include <Security/SecRequirement.h>
 #include "SecPolicy.h"
 #include "SecTrust.h"
 #include "SecTrustSettings.h"

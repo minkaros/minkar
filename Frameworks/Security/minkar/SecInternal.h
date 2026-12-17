@@ -37,5 +37,8 @@ void *_SecCertificateGetX509(SecCertificateRef certificate);
 Boolean _SecPolicyIsSSL(SecPolicyRef policy);
 Boolean _SecPolicyIsServer(SecPolicyRef policy);
 CFStringRef _SecPolicyGetHostname(SecPolicyRef policy);
+Boolean _SecPolicyHasOid(SecPolicyRef policy, CFStringRef oid);
+extern const CFStringRef kSecPolicyAppleSoftwareSigning;
+CFArrayRef SecGetAppleTrustAnchors(bool allowNonProduction);
 
 #endif

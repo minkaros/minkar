@@ -8,6 +8,7 @@
 #include <CoreFoundation/CFRuntime.h>
 #include <dispatch/dispatch.h>
 #include <stdatomic.h>
+#include <math.h>
 
 const CFStringRef kQLPreviewPropertyDisplayNameKey = CFSTR("DisplayName");
 const CFStringRef kQLPreviewPropertyWidthKey = CFSTR("Width");
@@ -140,22 +141,50 @@ void QLPreviewRequestSetURLRepresentation(QLPreviewRequestRef p, CFURLRef url, C
         CFRelease(data);
 }
 
-static CGContextRef createContext(struct __QLRequest *r, CGSize size) {
-    size_t w = (size_t)(size.width > 0 ? size.width : 1), h = (size_t)(size.height > 0 ? size.height : 1);
+/* A bitmap of size points times scale pixels, scaled so that the caller
+   draws in points. */
+static CGContextRef createContext(struct __QLRequest *r, CGSize size, CGFloat scale) {
+    CGFloat width = size.width > 0 ? size.width : 1, height = size.height > 0 ? size.height : 1;
+    size_t w = (size_t)fmax(1, round(width * scale)), h = (size_t)fmax(1, round(height * scale));
     CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
     CGContextRef context = CGBitmapContextCreate(NULL, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast);
     CGColorSpaceRelease(space);
+    if (context != NULL)
+        CGContextScaleCTM(context, (CGFloat)w / width, (CGFloat)h / height);
     CGContextRelease(r->context);
     r->context = CGContextRetain(context);
     return context;
 }
 
 CGContextRef QLPreviewRequestCreateContext(QLPreviewRequestRef p, CGSize size, Boolean isBitmap, CFDictionaryRef properties) {
-    return createContext(R(p), size);
+    return createContext(R(p), size, 1);
 }
 
+/* The request's scale factor (kQLThumbnailOptionScaleFactorKey in its
+   options): 1 when it has none. */
+static CGFloat scaleFactor(struct __QLRequest *r) {
+    double scale = 1;
+    CFTypeRef value = r->options != NULL ? CFDictionaryGetValue(r->options, kQLThumbnailOptionScaleFactorKey) : NULL;
+    if (value != NULL && CFGetTypeID(value) == CFNumberGetTypeID() &&
+        CFNumberGetValue((CFNumberRef)value, kCFNumberDoubleType, &scale) && scale > 0 && isfinite(scale))
+        return (CGFloat)scale;
+    return 1;
+}
+
+/* The thumbnail's context: its size in points, never past the request's
+   maximum size (made smaller, with its proportions, when it would be),
+   measured in pixels at the request's scale factor, as the generator's
+   documentation has it: a 128 x 128 maximum at scale 2 is a context of
+   256 x 256 pixels, which the generator draws into in points. */
 CGContextRef QLThumbnailRequestCreateContext(QLThumbnailRequestRef t, CGSize size, Boolean isBitmap, CFDictionaryRef properties) {
-    return createContext(R(t), size);
+    struct __QLRequest *r = R(t);
+    CGSize max = r->maximumSize;
+    if (size.width > 0 && size.height > 0 && max.width > 0 && max.height > 0) {
+        CGFloat fit = fmin(1, fmin(max.width / size.width, max.height / size.height));
+        size.width *= fit;
+        size.height *= fit;
+    }
+    return createContext(r, size, scaleFactor(r));
 }
 
 /* What was drawn into the request's context becomes its image. */
@@ -198,12 +227,3 @@ CGImageRef _QLThumbnailRequestCopyImage(QLThumbnailRequestRef t) {
     return CGImageRetain(R(t)->image);
 }
 
-/* Applications: a document's thumbnail. There is no Quick Look host to
-   ask a generator yet. */
-CGImageRef QLThumbnailImageCreate(CFAllocatorRef allocator, CFURLRef url, CGSize maxThumbnailSize, CFDictionaryRef options) {
-    (void)allocator;
-    (void)url;
-    (void)maxThumbnailSize;
-    (void)options;
-    return NULL;
-}

@@ -538,7 +538,7 @@ static char menuItemKey;
 			face.origin.x += adjustment.origin.x;
 			face.origin.y += adjustment.origin.y;
 		}
-		[[controlView graphicsStyle] drawPopUpButtonArrowInFace:face pullsDown:_pullsDown enabled:[self isEnabled]];
+		[_NSGraphicsStyleForView(controlView) drawPopUpButtonArrowInFace:face pullsDown:_pullsDown enabled:[self isEnabled]];
 		return;
 	}
 
@@ -550,7 +550,7 @@ static char menuItemKey;
 		if (arrowImage == NULL) return;
 				
 		NSRect arrowFrame = [self _arrowRectForRect:frame];
-		[[controlView graphicsStyle] drawButtonImage:arrowImage inRect:arrowFrame enabled:YES mixed:YES];
+		[_NSGraphicsStyleForView(controlView) drawButtonImage:arrowImage inRect:arrowFrame enabled:YES mixed:YES];
 	}
 }
 

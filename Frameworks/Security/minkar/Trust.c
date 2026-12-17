@@ -16,6 +16,7 @@
 #include "SecInternal.h"
 #include <arpa/inet.h>
 #include <dlfcn.h>
+#include <string.h>
 #include <time.h>
 
 #define kLibCrypto "/usr/lib/libcrypto.3.dylib"
@@ -27,6 +28,8 @@ typedef struct x509_store_ctx_st X509_STORE_CTX;
 typedef struct stack_st OPENSSL_STACK;
 typedef struct asn1_string_st ASN1_TIME;
 typedef struct evp_md_st EVP_MD;
+typedef struct X509_extension_st X509_EXTENSION;
+typedef struct asn1_object_st ASN1_OBJECT;
 
 enum {
     X509_V_OK = 0,
@@ -35,8 +38,11 @@ enum {
     X509_CHECK_FLAG_NEVER_CHECK_SUBJECT = 0x20,
     X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT = 2,
     X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY = 20,
+    X509_V_ERR_UNHANDLED_CRITICAL_EXTENSION = 34,
     EXFLAG_XKUSAGE = 0x4,
     XKU_SSL_SERVER = 0x1,
+    XKU_CODE_SIGN = 0x8,
+    XKU_TIMESTAMP = 0x40,
     XKU_ANYEKU = 0x100,
 };
 
@@ -72,6 +78,15 @@ static struct {
     int (*i2d_X509)(X509 *, unsigned char **);
     const EVP_MD *(*EVP_sha256)(void);
     int (*EVP_Digest)(const void *, size_t, unsigned char *, unsigned int *, const EVP_MD *, void *);
+    void (*X509_STORE_set_verify_cb)(X509_STORE *, int (*)(int, X509_STORE_CTX *));
+    X509 *(*X509_STORE_CTX_get_current_cert)(const X509_STORE_CTX *);
+    void (*X509_STORE_CTX_set_error)(X509_STORE_CTX *, int);
+    int (*X509_get_ext_count)(const X509 *);
+    X509_EXTENSION *(*X509_get_ext)(const X509 *, int);
+    int (*X509_EXTENSION_get_critical)(const X509_EXTENSION *);
+    ASN1_OBJECT *(*X509_EXTENSION_get_object)(X509_EXTENSION *);
+    int (*X509_supported_extension)(X509_EXTENSION *);
+    int (*OBJ_obj2txt)(char *, int, const ASN1_OBJECT *, int);
 } T;
 
 static pthread_once_t sTrustOnce = PTHREAD_ONCE_INIT;
@@ -91,6 +106,9 @@ static void loadTrust(void) {
     LOAD(X509_check_ip_asc); LOAD(X509_get_extension_flags); LOAD(X509_get_extended_key_usage);
     LOAD(X509_get0_notBefore); LOAD(X509_get0_notAfter); LOAD(ASN1_TIME_diff); LOAD(X509_cmp_time);
     LOAD(X509_free); LOAD(i2d_X509); LOAD(EVP_sha256); LOAD(EVP_Digest);
+    LOAD(X509_STORE_set_verify_cb); LOAD(X509_STORE_CTX_get_current_cert); LOAD(X509_STORE_CTX_set_error);
+    LOAD(X509_get_ext_count); LOAD(X509_get_ext); LOAD(X509_EXTENSION_get_critical); LOAD(X509_EXTENSION_get_object);
+    LOAD(X509_supported_extension); LOAD(OBJ_obj2txt);
     if (!ok) {
         dlclose(T.image);
         T.image = NULL;
@@ -348,6 +366,34 @@ static Boolean nameMatches(X509 *leaf, CFStringRef hostname) {
     return T.X509_check_host(leaf, name, strlen(name), X509_CHECK_FLAG_NEVER_CHECK_SUBJECT, NULL) == 1;
 }
 
+/* Code signing: the vendor's certificates mark what they are for with
+   critical extensions of its own (its code-signing marker arcs,
+   1.2.840.113635.100.6.1 on leaves and .6.2 on intermediates), which the
+   code-signing requirements read (certificate leaf[field...]). For a
+   chain under a signing policy those are understood; any other critical
+   extension libcrypto does not know still fails the chain. */
+static Boolean isSigningMarker(X509_EXTENSION *extension) {
+    char oid[80];
+    int n = T.OBJ_obj2txt(oid, sizeof(oid), T.X509_EXTENSION_get_object(extension), 1);
+    return n > 0 && n < (int)sizeof(oid) &&
+        (strncmp(oid, "1.2.840.113635.100.6.1.", 23) == 0 || strncmp(oid, "1.2.840.113635.100.6.2.", 23) == 0);
+}
+
+static int signingVerifyCallback(int ok, X509_STORE_CTX *ctx) {
+    X509 *x;
+    if (ok || T.X509_STORE_CTX_get_error(ctx) != X509_V_ERR_UNHANDLED_CRITICAL_EXTENSION)
+        return ok;
+    if ((x = T.X509_STORE_CTX_get_current_cert(ctx)) == NULL)
+        return 0;
+    for (int i = 0; i < T.X509_get_ext_count(x); i++) {
+        X509_EXTENSION *extension = T.X509_get_ext(x, i);
+        if (T.X509_EXTENSION_get_critical(extension) && !T.X509_supported_extension(extension) && !isSigningMarker(extension))
+            return 0;
+    }
+    T.X509_STORE_CTX_set_error(ctx, X509_V_OK);
+    return 1;
+}
+
 static void evaluateLocked(struct __SecTrust *t) {
     CFMutableArrayRef failures = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
     X509 *leaf = x509Of(t->certificates, 0);
@@ -359,11 +405,24 @@ static void evaluateLocked(struct __SecTrust *t) {
     time_t now = (time_t)(SecTrustGetVerifyTime(t) + kCFAbsoluteTimeIntervalSince1970);
     CFIndex certificateCount = CFArrayGetCount(t->certificates);
 
+    /* Code signing and time stamping draw to the vendor's roots, kept for
+       that only (they are not among the system's anchors for TLS). */
+    Boolean signing = false;
+    for (CFIndex p = 0; p < CFArrayGetCount(t->policies); p++) {
+        SecPolicyRef policy = (SecPolicyRef)CFArrayGetValueAtIndex(t->policies, p);
+        if (_SecPolicyHasOid(policy, kSecPolicyAppleCodeSigning) || _SecPolicyHasOid(policy, kSecPolicyAppleTimeStamping))
+            signing = true;
+    }
     /* The anchors: the app's, and the system's unless only the app's. */
     if (t->anchors)
         for (CFIndex i = 0; i < CFArrayGetCount(t->anchors); i++)
             T.X509_STORE_add_cert(store, x509Of(t->anchors, i));
-    if (t->anchors == NULL || !t->anchorsOnly)
+    if (signing) {
+        T.X509_STORE_set_verify_cb(store, signingVerifyCallback);
+        CFArrayRef roots = SecGetAppleTrustAnchors(false);
+        for (CFIndex i = 0; roots != NULL && i < CFArrayGetCount(roots); i++)
+            T.X509_STORE_add_cert(store, x509Of(roots, i));
+    } else if (t->anchors == NULL || !t->anchorsOnly)
         T.X509_STORE_load_file(store, kSystemAnchors);
     /* An anchor need not be a root; time is checked here, not by libcrypto. */
     T.X509_STORE_set_flags(store, X509_V_FLAG_PARTIAL_CHAIN | X509_V_FLAG_NO_CHECK_TIME);
@@ -409,6 +468,16 @@ static void evaluateLocked(struct __SecTrust *t) {
         }
         if (tlsServer && _SecPolicyGetHostname(policy) != NULL && !nameMatches(leaf, _SecPolicyGetHostname(policy)))
             addFailure(failures, errSecHostNameMismatch);
+        /* The leaf's extended key usage: code signing, or time stamping. */
+        if (_SecPolicyHasOid(policy, kSecPolicyAppleCodeSigning) || _SecPolicyHasOid(policy, kSecPolicyAppleTimeStamping)) {
+            uint32_t wanted = _SecPolicyHasOid(policy, kSecPolicyAppleCodeSigning) ? XKU_CODE_SIGN : XKU_TIMESTAMP;
+            uint32_t usage = (T.X509_get_extension_flags(leaf) & EXFLAG_XKUSAGE) ? T.X509_get_extended_key_usage(leaf) : 0;
+            if (!(usage & wanted))
+                addFailure(failures, errSecInvalidExtendedKeyUsage);
+        }
+        /* No software-signing certificate is trusted on Minkar. */
+        if (_SecPolicyHasOid(policy, kSecPolicyAppleSoftwareSigning))
+            addFailure(failures, errSecNotTrusted);
     }
 
     /* What the user accepted for this certificate: the failure reported is

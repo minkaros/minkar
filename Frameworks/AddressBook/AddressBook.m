@@ -46,6 +46,76 @@ NSString *const kABUpdatedRecords = @"ABUpdatedRecords";
 NSString *const kABDeletedRecords = @"ABDeletedRecords";
 NSString *const kABDatabaseChangedNotification = @"ABDatabaseChangedNotification";
 
+/* A single value's type: what the Address Book references give each type
+   as its class (a string, a number, a date, an array, a dictionary, data,
+   date components). A number is a real when it holds a floating-point
+   value. */
+static ABPropertyType ABValueType(id value) {
+    if ([value isKindOfClass:[NSString class]])
+        return kABStringProperty;
+    if ([value isKindOfClass:[NSNumber class]]) {
+        const char *type = [(NSNumber *)value objCType];
+        return (type[0] == 'f' || type[0] == 'd') ? kABRealProperty : kABIntegerProperty;
+    }
+    if ([value isKindOfClass:[NSDate class]])
+        return kABDateProperty;
+    if ([value isKindOfClass:[NSArray class]])
+        return kABArrayProperty;
+    if ([value isKindOfClass:[NSDictionary class]])
+        return kABDictionaryProperty;
+    if ([value isKindOfClass:[NSData class]])
+        return kABDataProperty;
+    Class components = NSClassFromString(@"NSDateComponents");
+    if (components != Nil && [value isKindOfClass:components])
+        return kABDateComponentsProperty;
+    return kABErrorInProperty;
+}
+
+/* Each property's type, as the Address Book Objective-C Constants
+   Reference gives it in its tables of person and group properties
+   (clean room, 17 Dec 2026; see AddressBook.h). Properties both kinds of
+   record have: their unique ID, creation and modification dates. */
+static ABPropertyType ABRecordPropertyType(NSString *property) {
+    if ([property isEqualToString:kABUIDProperty])
+        return kABStringProperty;
+    if ([property isEqualToString:kABCreationDateProperty] || [property isEqualToString:kABModificationDateProperty])
+        return kABDateProperty;
+    return kABErrorInProperty;
+}
+
+static ABPropertyType ABPersonPropertyType(NSString *property) {
+    static NSDictionary<NSString *, NSNumber *> *types;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        types = @{
+            kABFirstNameProperty: @(kABStringProperty),
+            kABLastNameProperty: @(kABStringProperty),
+            kABNicknameProperty: @(kABStringProperty),
+            kABTitleProperty: @(kABStringProperty),
+            kABOrganizationProperty: @(kABStringProperty),
+            kABDepartmentProperty: @(kABStringProperty),
+            kABJobTitleProperty: @(kABStringProperty),
+            kABHomePageProperty: @(kABStringProperty),
+            kABNoteProperty: @(kABStringProperty),
+            kABBirthdayProperty: @(kABDateProperty),
+            kABPersonFlags: @(kABIntegerProperty),
+            kABEmailProperty: @(kABMultiStringProperty),
+            kABPhoneProperty: @(kABMultiStringProperty),
+            kABAddressProperty: @(kABMultiDictionaryProperty),
+            kABInstantMessageProperty: @(kABMultiDictionaryProperty),
+            kABOtherDatesProperty: @(kABMultiDateProperty),
+        };
+    });
+    NSNumber *type = property != nil ? types[property] : nil;
+    return type != nil ? (ABPropertyType)[type integerValue] : ABRecordPropertyType(property);
+}
+
+static ABPropertyType ABGroupPropertyType(NSString *property) {
+    if ([property isEqualToString:kABGroupNameProperty])
+        return kABStringProperty;
+    return ABRecordPropertyType(property);
+}
+
 @implementation ABMultiValue {
 @protected
     NSMutableArray *_values, *_labels, *_identifiers;
@@ -73,6 +143,16 @@ NSString *const kABDatabaseChangedNotification = @"ABDatabaseChangedNotification
 - (NSString *)identifierAtIndex:(NSUInteger)index { return index < _identifiers.count ? _identifiers[index] : nil; }
 - (NSUInteger)indexForIdentifier:(NSString *)identifier { return [_identifiers indexOfObject:identifier]; }
 - (NSString *)primaryIdentifier { return _primary ?: _identifiers.firstObject; }
+- (ABPropertyType)propertyType {
+    ABPropertyType type = kABErrorInProperty;
+    for (id value in _values) {
+        ABPropertyType one = ABValueType(value);
+        if (one == kABErrorInProperty || (type != kABErrorInProperty && one != type))
+            return kABErrorInProperty;
+        type = one;
+    }
+    return type == kABErrorInProperty ? kABErrorInProperty : (kABMultiValueMask | type);
+}
 - (NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)state objects:(id __unsafe_unretained [])buffer count:(NSUInteger)len {
     NSArray *values = _values;
     return [values countByEnumeratingWithState:state objects:(__autoreleasing id *)(void *)buffer count:len];
@@ -121,10 +201,12 @@ NSString *const kABDatabaseChangedNotification = @"ABDatabaseChangedNotification
 @end
 
 @implementation ABPerson
++ (ABPropertyType)typeOfProperty:(NSString *)property { return ABPersonPropertyType(property); }
 - (NSArray *)parentGroups { return @[]; }
 @end
 
 @implementation ABGroup
++ (ABPropertyType)typeOfProperty:(NSString *)property { return ABGroupPropertyType(property); }
 - (NSArray *)members { return @[]; }
 - (NSArray *)subgroups { return @[]; }
 - (NSArray *)parentGroups { return @[]; }

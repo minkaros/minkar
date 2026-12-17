@@ -20,6 +20,8 @@ CF_EXPORT const CFStringRef kSecPolicyClient;
 /* Policy identifiers (kSecPolicyOid's values). */
 CF_EXPORT const CFStringRef kSecPolicyAppleX509Basic;
 CF_EXPORT const CFStringRef kSecPolicyAppleSSL;
+CF_EXPORT const CFStringRef kSecPolicyAppleCodeSigning;
+CF_EXPORT const CFStringRef kSecPolicyAppleTimeStamping;
 
 CF_EXPORT CFTypeID SecPolicyGetTypeID(void);
 /* The basic checks: a chain to a trusted anchor, each certificate valid
@@ -31,6 +33,7 @@ CF_EXPORT SecPolicyRef SecPolicyCreateBasicX509(void);
    825 days, as the reference requires of certificates issued since 1 July
    2019. */
 CF_EXPORT SecPolicyRef SecPolicyCreateSSL(Boolean server, CFStringRef hostname);
+CF_EXPORT SecPolicyRef SecPolicyCreateWithProperties(CFTypeRef policyIdentifier, CFDictionaryRef properties);
 /* A revocation-checking policy; trust evaluation does no revocation
    check yet, so it adds none. */
 CF_EXPORT SecPolicyRef SecPolicyCreateRevocation(CFOptionFlags revocationFlags);

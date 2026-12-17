@@ -73,7 +73,14 @@ struct CFObjects {
 
 extern ModuleNexus<CFObjects> gCFObjects;
 
+#if defined(__MINKAR__)
+/* Minkar: no signature database (sqlite++ and csdatabase are not built),
+   so no SQLite errors to catch. */
+#define CSAPI_CATCH_DB(action)
+#else
 OSStatus dbError(const SQLite3::Error &err);
+#define CSAPI_CATCH_DB(action) catch (const SQLite3::Error &err) { action; }
+#endif
 
 // Embedded platform does not have this function so skip the conversion
 #if TARGET_OS_IPHONE
@@ -95,7 +102,7 @@ OSStatus dbError(const SQLite3::Error &err);
 		default: return err.osStatus(); \
 		}} \
     catch (const MacOSError &err) { return err.osStatus(); } \
-    catch (const SQLite3::Error &err) { return dbError(err); } \
+    CSAPI_CATCH_DB(return dbError(err)) \
     catch (const CommonError &err) { return SecKeychainErrFromOSStatus(err.osStatus()); } \
     catch (const std::bad_alloc &) { return errSecAllocate; } \
     catch (...) { Syslog::notice("unknown exception in CSAPI"); return errSecCSInternalError; } \
@@ -110,7 +117,7 @@ OSStatus dbError(const SQLite3::Error &err);
 		default: return CSError::cfError(errors, err.osStatus()); \
 		}} \
     catch (const MacOSError &err) { return CSError::cfError(errors, err.osStatus()); } \
-    catch (const SQLite3::Error &err) { return CSError::cfError(errors, dbError(err)); } \
+    CSAPI_CATCH_DB(return CSError::cfError(errors, dbError(err))) \
     catch (const CommonError &err) { return CSError::cfError(errors, SecKeychainErrFromOSStatus(err.osStatus())); } \
     catch (const std::bad_alloc &) { return CSError::cfError(errors, errSecAllocate); } \
     catch (...) { Syslog::notice("unknown exception in CSAPI"); return CSError::cfError(errors, errSecCSInternalError); } \
@@ -128,7 +135,7 @@ OSStatus dbError(const SQLite3::Error &err);
 		default: CSError::cfError(errors, err.osStatus()); \
 		}} \
     catch (const MacOSError &err) { CSError::cfError(errors, err.osStatus()); } \
-    catch (const SQLite3::Error &err) { CSError::cfError(errors, dbError(err)); } \
+    CSAPI_CATCH_DB(CSError::cfError(errors, dbError(err))) \
     catch (const CommonError &err) { CSError::cfError(errors, SecKeychainErrFromOSStatus(err.osStatus())); } \
     catch (const std::bad_alloc &) { CSError::cfError(errors, errSecAllocate); } \
     catch (...) { Syslog::notice("unknown exception in CSAPI"); CSError::cfError(errors, errSecCSInternalError); } \

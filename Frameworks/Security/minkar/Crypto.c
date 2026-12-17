@@ -471,6 +471,17 @@ SecCertificateRef SecCertificateCreateWithData(CFAllocatorRef allocator, CFDataR
     return x509 != NULL ? createCertificate(x509) : NULL;
 }
 
+SecCertificateRef SecCertificateCreateWithBytes(CFAllocatorRef allocator, const UInt8 *bytes, CFIndex length) {
+    CFDataRef data;
+    SecCertificateRef certificate;
+    if (bytes == NULL || length <= 0)
+        return NULL;
+    data = CFDataCreate(allocator, bytes, length);
+    certificate = SecCertificateCreateWithData(allocator, data);
+    CFRelease(data);
+    return certificate;
+}
+
 OSStatus SecCertificateCreateFromData(const CSSM_DATA *data, CSSM_CERT_TYPE type, CSSM_CERT_ENCODING encoding,
                                       SecCertificateRef *certificate) {
     if (data == NULL || certificate == NULL)
@@ -483,6 +494,27 @@ OSStatus SecCertificateCreateFromData(const CSSM_DATA *data, CSSM_CERT_TYPE type
 
 void *_SecCertificateGetX509(SecCertificateRef certificate) {
     return certificate != NULL ? ((struct __SecCertificate *)certificate)->x509 : NULL;
+}
+
+CFDataRef _SecCertificateGetDERData(SecCertificateRef certificate) {
+    return certificate != NULL ? ((struct __SecCertificate *)certificate)->der : NULL;
+}
+
+const UInt8 *SecCertificateGetBytePtr(SecCertificateRef certificate) {
+    return certificate != NULL ? CFDataGetBytePtr(((struct __SecCertificate *)certificate)->der) : NULL;
+}
+
+CFIndex SecCertificateGetLength(SecCertificateRef certificate) {
+    return certificate != NULL ? CFDataGetLength(((struct __SecCertificate *)certificate)->der) : 0;
+}
+
+/* The DER stays the certificate's: valid as long as the certificate is. */
+OSStatus SecCertificateGetData(SecCertificateRef certificate, CSSM_DATA *data) {
+    if (certificate == NULL || data == NULL)
+        return errSecParam;
+    data->Data = (uint8_t *)SecCertificateGetBytePtr(certificate);
+    data->Length = (size_t)SecCertificateGetLength(certificate);
+    return errSecSuccess;
 }
 
 CFDataRef SecCertificateCopyData(SecCertificateRef certificate) {
