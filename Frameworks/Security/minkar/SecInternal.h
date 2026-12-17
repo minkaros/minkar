@@ -47,6 +47,8 @@ Boolean _SecPolicyIsSSL(SecPolicyRef policy);
 Boolean _SecPolicyIsServer(SecPolicyRef policy);
 CFStringRef _SecPolicyGetHostname(SecPolicyRef policy);
 Boolean _SecPolicyHasOid(SecPolicyRef policy, CFStringRef oid);
+/* Every failure of a trust's last evaluation, as CFNumbers of OSStatus. */
+CFArrayRef _SecTrustCopyFailures(SecTrustRef trust);
 extern const CFStringRef kSecPolicyAppleSoftwareSigning;
 CFArrayRef SecGetAppleTrustAnchors(bool allowNonProduction);
 

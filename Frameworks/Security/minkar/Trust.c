@@ -136,6 +136,7 @@ struct __SecTrust {
     OSStatus failure;                 /* the first failure reported */
     CFArrayRef failures;              /* every failure, as CFNumbers */
     CFArrayRef chain;                 /* built and trusted, or NULL */
+    CSSM_TP_APPLE_EVIDENCE_INFO *evidence; /* SecTrustGetResult's, kept with the trust */
     Boolean networkFetchAllowed;
     pthread_mutex_t lock;
 };
@@ -146,6 +147,7 @@ static void trustFinalize(CFTypeRef cf) {
     for (size_t i = 0; i < sizeof(owned) / sizeof(*owned); i++)
         if (owned[i])
             CFRelease(owned[i]);
+    free(t->evidence);
     pthread_mutex_destroy(&t->lock);
 }
 
@@ -620,6 +622,56 @@ OSStatus SecTrustGetTrustResult(SecTrustRef trust, SecTrustResultType *result) {
 
 static CFArrayRef certificatesOf(struct __SecTrust *t) {
     return (t->evaluated && t->chain != NULL) ? t->chain : t->certificates;
+}
+
+/* The older form: the result, the chain (built, or as given when none was
+ * trusted) and one evidence record per certificate of it, which the trust
+ * keeps until it is released or evaluated again. */
+OSStatus SecTrustGetResult(SecTrustRef trust, SecTrustResultType *result, CFArrayRef *certChain,
+                           CSSM_TP_APPLE_EVIDENCE_INFO **statusChain) {
+    struct __SecTrust *t = (struct __SecTrust *)trust;
+    if (t == NULL)
+        return errSecParam;
+    ensureEvaluated(t);
+    pthread_mutex_lock(&t->lock);
+    CFArrayRef chain = certificatesOf(t);
+    CFIndex count = CFArrayGetCount(chain);
+    if (result != NULL)
+        *result = t->result;
+    if (certChain != NULL)
+        *certChain = CFArrayCreateCopy(NULL, chain);
+    if (statusChain != NULL) {
+        free(t->evidence);
+        t->evidence = calloc(count > 0 ? (size_t)count : 1, sizeof(CSSM_TP_APPLE_EVIDENCE_INFO));
+        for (CFIndex i = 0; t->evidence != NULL && i < count; i++) {
+            const void *certificate = CFArrayGetValueAtIndex(chain, i);
+            CSSM_TP_APPLE_EVIDENCE_INFO *e = &t->evidence[i];
+            e->Index = (uint32_t)i;
+            if (CFArrayContainsValue(t->certificates, CFRangeMake(0, CFArrayGetCount(t->certificates)), certificate))
+                e->StatusBits |= CSSM_CERT_STATUS_IS_IN_INPUT_CERTS;
+            if (t->anchors != NULL && CFArrayContainsValue(t->anchors, CFRangeMake(0, CFArrayGetCount(t->anchors)), certificate))
+                e->StatusBits |= CSSM_CERT_STATUS_IS_IN_ANCHORS;
+            X509 *x = _SecCertificateGetX509((SecCertificateRef)certificate);
+            if (x != NULL && T.X509_check_issued(x, x) == X509_V_OK)
+                e->StatusBits |= CSSM_CERT_STATUS_IS_ROOT;
+        }
+        *statusChain = t->evidence;
+    }
+    pthread_mutex_unlock(&t->lock);
+    return errSecSuccess;
+}
+
+/* For SecureTransport: every failure of the last evaluation, as CFNumbers
+ * of OSStatus (NULL when it was trusted). */
+CFArrayRef _SecTrustCopyFailures(SecTrustRef trust) {
+    struct __SecTrust *t = (struct __SecTrust *)trust;
+    if (t == NULL)
+        return NULL;
+    ensureEvaluated(t);
+    pthread_mutex_lock(&t->lock);
+    CFArrayRef failures = t->failures != NULL ? CFRetain(t->failures) : NULL;
+    pthread_mutex_unlock(&t->lock);
+    return failures;
 }
 
 CFIndex SecTrustGetCertificateCount(SecTrustRef trust) {

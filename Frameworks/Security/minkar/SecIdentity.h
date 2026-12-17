@@ -22,6 +22,8 @@ CF_IMPLICIT_BRIDGING_ENABLED
 CFTypeID SecIdentityGetTypeID(void);
 OSStatus SecIdentityCopyCertificate(SecIdentityRef identityRef, SecCertificateRef CF_RETURNS_RETAINED *certificateRef);
 OSStatus SecIdentityCopyPrivateKey(SecIdentityRef identityRef, SecKeyRef CF_RETURNS_RETAINED *privateKeyRef);
+OSStatus SecIdentityCreateWithCertificate(CFTypeRef keychainOrArray, SecCertificateRef certificateRef,
+                                          SecIdentityRef CF_RETURNS_RETAINED *identityRef);
 SecIdentityRef _Nullable SecIdentityCopyPreferred(CFStringRef name, CFArrayRef _Nullable keyUsage,
                                                   CFArrayRef _Nullable validIssuers);
 

@@ -53,6 +53,28 @@ CF_EXPORT OSStatus SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *resul
 /* Evaluated first if it was not. */
 CF_EXPORT OSStatus SecTrustGetTrustResult(SecTrustRef trust, SecTrustResultType *result);
 
+/* SecTrustGetResult's evidence, one record per certificate of the chain,
+ * with the reference platform's CDSA layout (APSL cssmapple.h). */
+enum {
+    CSSM_CERT_STATUS_EXPIRED = 0x00000001,
+    CSSM_CERT_STATUS_NOT_VALID_YET = 0x00000002,
+    CSSM_CERT_STATUS_IS_IN_INPUT_CERTS = 0x00000004,
+    CSSM_CERT_STATUS_IS_IN_ANCHORS = 0x00000008,
+    CSSM_CERT_STATUS_IS_ROOT = 0x00000010,
+    CSSM_CERT_STATUS_IS_FROM_NET = 0x00000020
+};
+typedef struct {
+    uint32_t StatusBits;
+    uint32_t NumStatusCodes;
+    int32_t *StatusCodes;
+    uint32_t Index;
+    struct { intptr_t DLHandle; intptr_t DBHandle; } DlDbHandle;
+    void *UniqueRecord;
+} CSSM_TP_APPLE_EVIDENCE_INFO;
+CF_EXPORT OSStatus SecTrustGetResult(SecTrustRef trust, SecTrustResultType *result, CFArrayRef *certChain,
+                                     CSSM_TP_APPLE_EVIDENCE_INFO **statusChain)
+    API_DEPRECATED("Use SecTrustGetTrustResult", macos(10.2, 10.7));
+
 /* The certificates: the chain built once evaluated and trusted, else
    those given. */
 CF_EXPORT CFIndex SecTrustGetCertificateCount(SecTrustRef trust);
