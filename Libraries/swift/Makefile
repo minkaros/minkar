@@ -29,6 +29,10 @@ LLVM_HOST =	${LLVM_HOST_DIR}
 # libdispatch's Swift job SPI weakly imported (API 21 has it, API 19 not).
 PATCHES =	0001-darwin-overlay-for-minkar.patch \
 		0002-dispatch-async-swift-job-weak.patch
+# And ours to the runtime's build, here (patches/), after those: the
+# force-load symbols binaries built against a later SDK import from
+# libswiftDarwin.
+LOCAL_PATCHES =	0001-darwin-force-load-symbols.patch
 
 SRC =		${.OBJDIR}/swift-src
 BUILD =		${.OBJDIR}/build
@@ -48,11 +52,15 @@ TOOLENV =	env -u MACOSX_DEPLOYMENT_TARGET PATH=${SHIMS}:$${PATH}
 
 all: install-swift-runtime
 
-${SRC}/.minkar-patches: ${PATCHES:@p@${SWIFT}/patches/${p}@} ${SWIFT}/MANIFEST
+${SRC}/.minkar-patches: ${PATCHES:@p@${SWIFT}/patches/${p}@} ${SWIFT}/MANIFEST \
+	    ${LOCAL_PATCHES:@p@${.CURDIR}/patches/${p}@}
 	pristine=$$(${FETCH} ${SWIFT}/MANIFEST ${CACHE}) && \
 	rm -rf ${SRC} ${SRC}.part && cp -a $$pristine ${SRC}.part && \
 	for p in ${PATCHES}; do \
 		patch -s -p1 -d ${SRC}.part < ${SWIFT}/patches/$$p || exit 1; \
+	done && \
+	for p in ${LOCAL_PATCHES}; do \
+		patch -s -p1 -d ${SRC}.part < ${.CURDIR}/patches/$$p || exit 1; \
 	done && \
 	mv ${SRC}.part ${SRC}
 	cat ${.ALLSRC} | cksum > ${.TARGET}

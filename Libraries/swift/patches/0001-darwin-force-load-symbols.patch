@@ -1,0 +1,41 @@
+--- a/stdlib/public/Platform/CMakeLists.txt
++++ b/stdlib/public/Platform/CMakeLists.txt
+@@ -523,6 +523,7 @@
+     Darwin/TiocConstants.swift
+     Darwin/POSIXError.swift
+     Darwin/MachError.swift
++    Darwin/MinkarForceLoad.c
+     "${SWIFT_SOURCE_DIR}/stdlib/linker-support/magic-symbols-for-install-name.c")
+ add_swift_target_library(swiftDarwin ${SWIFT_STDLIB_LIBRARY_BUILD_TYPES} IS_SDK_OVERLAY
+     ${swiftDarwin_minkar_sources}
+--- a/stdlib/public/Platform/Darwin/MinkarForceLoad.c
++++ b/stdlib/public/Platform/Darwin/MinkarForceLoad.c
+@@ -0,0 +1,28 @@
++/*
++ * SPDX-License-Identifier: BSD-2-Clause
++ * Copyright (c) 2026 The Minkar contributors
++ * Part of Minkar.
++ *
++ * The force-load symbols of the Darwin module's parts that later SDKs
++ * make modules of their own (_errno, _math, _signal, _stdio, _time,
++ * sys_time, unistd) and of _Builtin_float: binaries built against those
++ * SDKs import them from libswiftDarwin (~/importados-swift.tsv of the
++ * swift-overlays group, 17 Dec 2026). Minkar's SDK keeps those parts in
++ * Darwin, whose overlay is this library, so it defines them; they mark
++ * the library as loaded and hold nothing. _Builtin_float's own library
++ * (libswift_Builtin_float) defines its symbol too, for the binaries that
++ * import it from there.
++ */
++
++#define MINKAR_FORCE_LOAD(name) \
++	__attribute__((visibility("default"), used)) \
++	const char _swift_FORCE_LOAD_$_swift##name = 0;
++
++MINKAR_FORCE_LOAD(_Builtin_float)
++MINKAR_FORCE_LOAD(_errno)
++MINKAR_FORCE_LOAD(_math)
++MINKAR_FORCE_LOAD(_signal)
++MINKAR_FORCE_LOAD(_stdio)
++MINKAR_FORCE_LOAD(_time)
++MINKAR_FORCE_LOAD(sys_time)
++MINKAR_FORCE_LOAD(unistd)
