@@ -162,6 +162,11 @@ CFBundleRef _CFBundleCreateIfMightBeBundle(CFAllocatorRef allocator, CFURLRef ur
 CF_EXPORT
 CFBundleRef _CFBundleCreateWithExecutableURLIfMightBeBundle(CFAllocatorRef allocator, CFURLRef url);
 
+#if defined(__MINKAR__)
+CF_EXPORT
+CFBundleRef _CFBundleCreateUnique(CFAllocatorRef allocator, CFURLRef bundleURL);
+#endif
+
 
 /* Functions for examining the structure of a bundle */
 

@@ -87,6 +87,9 @@ struct __CFBundle {
     __CFPBinaryType _binaryType;
     Boolean _isLoaded;
     uint8_t _version;
+#if defined(__MINKAR__)
+    Boolean _isUnique; /* made by _CFBundleCreateUnique: in no table */
+#endif
     Boolean _sharesStringsFiles;
     char _padding[1];
     
