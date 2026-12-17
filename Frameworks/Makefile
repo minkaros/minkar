@@ -175,7 +175,7 @@ CoreVideo: OpenGL Foundation CoreGraphics IOSurface
 AppKit: CoreData QuartzCore ApplicationServices CoreServices AudioToolbox
 UserNotifications: Foundation
 ServiceManagement: CoreFoundation Security/minkar
-Security/minkar: CoreFoundation ../Kernel/IOKitUser
+Security/minkar: CoreFoundation ../Kernel/IOKitUser ../BSD/lib/libsqlite3
 AddressBook: Foundation
 AudioToolbox: CoreFoundation CoreAudio ../BSD/lib/ffmpeg
 OSAKit: Foundation
