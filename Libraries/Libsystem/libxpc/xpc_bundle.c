@@ -29,7 +29,8 @@
 
 /*
  * XPC services inside an application's bundle (Contents/XPCServices, one
- * .xpc bundle each).
+ * .xpc bundle each), and inside the frameworks it carries
+ * (Contents/Frameworks/<name>.framework/XPCServices).
  *
  * xpc_connection_create(name) in an app looks for a service of that name
  * (the bundle's directory "<name>.xpc", or the one whose CFBundleIdentifier
@@ -171,21 +172,20 @@ service_executable(const char *dir, char *out, size_t size)
 	return (stat(out, &st) == 0 && S_ISREG(st.st_mode) && access(out, X_OK) == 0);
 }
 
-/* The executable of the app's service called name. */
+/* The executable of the service called name in the XPCServices directory
+   dir: the bundle "<name>.xpc", or the one whose CFBundleIdentifier is
+   name. */
 static bool
-find_service(const char *name, char *exe, size_t size)
+find_service_in(const char *dir, const char *name, char *exe, size_t size)
 {
-	char contents[PATH_MAX], dir[PATH_MAX], plist[PATH_MAX];
+	char path[PATH_MAX], plist[PATH_MAX];
 	struct dirent *ent;
 	bool found = false;
 	DIR *d;
 
-	if (name == NULL || strchr(name, '/') != NULL || !app_contents(contents, sizeof(contents)))
-		return (false);
-	snprintf(dir, sizeof(dir), "%s/XPCServices/%s.xpc", contents, name);
-	if (service_executable(dir, exe, size))
+	snprintf(path, sizeof(path), "%s/%s.xpc", dir, name);
+	if (service_executable(path, exe, size))
 		return (true);
-	snprintf(dir, sizeof(dir), "%s/XPCServices", contents);
 	if ((d = opendir(dir)) == NULL)
 		return (false);
 	while (!found && (ent = readdir(d)) != NULL) {
@@ -198,12 +198,50 @@ find_service(const char *name, char *exe, size_t size)
 		if ((ident = plist_string(plist, "CFBundleIdentifier")) == NULL)
 			continue;
 		if (strcmp(ident, name) == 0) {
-			char sdir[PATH_MAX];
-
-			snprintf(sdir, sizeof(sdir), "%s/%s", dir, ent->d_name);
-			found = service_executable(sdir, exe, size);
+			snprintf(path, sizeof(path), "%s/%s", dir, ent->d_name);
+			found = service_executable(path, exe, size);
 		}
 		free(ident);
+	}
+	closedir(d);
+	return (found);
+}
+
+/*
+ * The executable of the app's service called name: in the app's own
+ * Contents/XPCServices, then in those of the frameworks the app carries
+ * (Contents/Frameworks/<name>.framework/XPCServices, the current version's),
+ * as a framework's services are its host app's.
+ */
+static bool
+find_service(const char *name, char *exe, size_t size)
+{
+	char contents[PATH_MAX], dir[PATH_MAX];
+	struct dirent *ent;
+	bool found = false;
+	DIR *d;
+
+	if (name == NULL || *name == '\0' || strchr(name, '/') != NULL ||
+	    !app_contents(contents, sizeof(contents)))
+		return (false);
+	snprintf(dir, sizeof(dir), "%s/XPCServices", contents);
+	if (find_service_in(dir, name, exe, size))
+		return (true);
+	snprintf(dir, sizeof(dir), "%s/Frameworks", contents);
+	if ((d = opendir(dir)) == NULL)
+		return (false);
+	while (!found && (ent = readdir(d)) != NULL) {
+		size_t n = strlen(ent->d_name);
+		char services[PATH_MAX];
+
+		if (n < 11 || strcmp(ent->d_name + n - 10, ".framework") != 0)
+			continue;
+		snprintf(services, sizeof(services), "%s/%s/Versions/Current/XPCServices", dir, ent->d_name);
+		found = find_service_in(services, name, exe, size);
+		if (!found) {
+			snprintf(services, sizeof(services), "%s/%s/XPCServices", dir, ent->d_name);
+			found = find_service_in(services, name, exe, size);
+		}
 	}
 	closedir(d);
 	return (found);
