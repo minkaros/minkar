@@ -58,6 +58,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSStatusItem.h>
 #import <objc/message.h>
 #import <pthread.h>
+#include <dlfcn.h>
 
 /* NSWindowRestoration.m */
 BOOL _NSQuitKeepsWindows(BOOL other);
@@ -254,6 +255,31 @@ extern void _CGDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSum
                 withObject:note waitUntilDone:NO
                 modes:[NSArray arrayWithObjects:NSDefaultRunLoopMode, NSEventTrackingRunLoopMode,
                        NSModalPanelRunLoopMode, nil]];
+        }
+        return;
+    }
+
+    /* One of the app's own hotkeys (Carbon's RegisterEventHotKey, which
+       registered it with the server): to Carbon's entry for the hot keys
+       of the process, which sends kEventHotKeyPressed or
+       kEventHotKeyReleased to the hot key's target on the main run loop.
+       Not an NSEvent and not a notification. Carbon is looked up, not
+       linked: AppKit does not load it, and an app that registered a hot
+       key has. The modifiers go as Carbon's (Carbon/HIToolbox.h: cmdKey
+       0x0100, shiftKey 0x0200, optionKey 0x0800, controlKey 0x1000). */
+    if(e->type == kSLSEventAppHotKey) {
+        static Boolean (*carbonHandleHotKey)(UInt32, UInt32, Boolean);
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            carbonHandleHotKey = (Boolean (*)(UInt32, UInt32, Boolean))dlsym(RTLD_DEFAULT, "_CarbonHandleHotKey");
+        });
+        if(carbonHandleHotKey != NULL) {
+            UInt32 modifiers = 0;
+            if(e->flags & NSShiftKeyMask)     modifiers |= 0x0200;
+            if(e->flags & NSControlKeyMask)   modifiers |= 0x1000;
+            if(e->flags & NSAlternateKeyMask) modifiers |= 0x0800;
+            if(e->flags & NSCommandKeyMask)   modifiers |= 0x0100;
+            carbonHandleHotKey(e->keyCode, modifiers, e->clickCount != 0);
         }
         return;
     }
