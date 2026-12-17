@@ -53,6 +53,35 @@ FOUNDATION_EXPORT NSString *const kABUpdatedRecords;
 FOUNDATION_EXPORT NSString *const kABDeletedRecords;
 FOUNDATION_EXPORT NSString *const kABDatabaseChangedNotification;
 
+// The types of properties and of multivalues' values (17 Dec 2026, clean
+// room, group carbon-events-abtypes): the names and values from the public
+// Address Book C Reference and Address Book Objective-C Constants
+// Reference ("Property Types"), written from the session's knowledge of
+// them without network access; to be checked by the audit. A multivalue's
+// type is its values' type with kABMultiValueMask. ABPropertyType is a
+// CFIndex there; a caller that reads it as 32 bits gets the same values.
+typedef CFIndex ABPropertyType;
+#define kABMultiValueMask 0x100
+enum {
+    kABErrorInProperty = 0x0,
+    kABStringProperty = 0x1,
+    kABIntegerProperty = 0x2,
+    kABRealProperty = 0x3,
+    kABDateProperty = 0x4,
+    kABArrayProperty = 0x5,
+    kABDictionaryProperty = 0x6,
+    kABDataProperty = 0x7,
+    kABDateComponentsProperty = 0x8,
+    kABMultiStringProperty = kABMultiValueMask | kABStringProperty,
+    kABMultiIntegerProperty = kABMultiValueMask | kABIntegerProperty,
+    kABMultiRealProperty = kABMultiValueMask | kABRealProperty,
+    kABMultiDateProperty = kABMultiValueMask | kABDateProperty,
+    kABMultiArrayProperty = kABMultiValueMask | kABArrayProperty,
+    kABMultiDictionaryProperty = kABMultiValueMask | kABDictionaryProperty,
+    kABMultiDataProperty = kABMultiValueMask | kABDataProperty,
+    kABMultiDateComponentsProperty = kABMultiValueMask | kABDateComponentsProperty
+};
+
 @interface ABMultiValue : NSObject <NSCopying, NSFastEnumeration>
 - (NSUInteger)count;
 - (id)valueAtIndex:(NSUInteger)index;
@@ -60,6 +89,9 @@ FOUNDATION_EXPORT NSString *const kABDatabaseChangedNotification;
 - (NSString *)identifierAtIndex:(NSUInteger)index;
 - (NSUInteger)indexForIdentifier:(NSString *)identifier;
 - (nullable NSString *)primaryIdentifier;
+// The values' type with kABMultiValueMask; kABErrorInProperty when the
+// list is empty or its values are not all of one type.
+- (ABPropertyType)propertyType;
 @end
 
 @interface ABMutableMultiValue : ABMultiValue
@@ -75,11 +107,15 @@ FOUNDATION_EXPORT NSString *const kABDatabaseChangedNotification;
 @end
 
 @interface ABPerson : ABRecord
+// A person's property's type; kABErrorInProperty for one people do not have.
++ (ABPropertyType)typeOfProperty:(NSString *)property;
 - (NSArray *)parentGroups;
 @end
 
 // A group of people. The book has no groups yet: they are all empty.
 @interface ABGroup : ABRecord
+// A group's property's type; kABErrorInProperty for one groups do not have.
++ (ABPropertyType)typeOfProperty:(NSString *)property;
 - (NSArray<ABPerson *> *)members;
 - (NSArray<ABGroup *> *)subgroups;
 - (NSArray<ABGroup *> *)parentGroups;

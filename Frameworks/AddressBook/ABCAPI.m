@@ -6,13 +6,13 @@
  * The address book's C interface (16 Dec 2026, for LibreOffice's address
  * book driver): the C functions are the Objective-C classes' methods, the
  * references the objects themselves. ABTypeOfProperty and
- * ABMultiValuePropertyType are noisy stubs until the property types'
- * values come from the documentation (a clean-room task).
+ * ABMultiValuePropertyType (17 Dec 2026, clean room, group
+ * carbon-events-abtypes) are +typeOfProperty: and -propertyType, with
+ * the types AddressBook.h takes from the documentation.
  * Built with ARC.
  */
 
 #import <AddressBook/AddressBook.h>
-#include <minkar/stub.h>
 
 /* MINKAR-INTERFACE-UNSOURCED: the strings of the two keys below; the
    documentation gives the names, not the strings (each holds its own
@@ -32,8 +32,8 @@ CFIndex ABMultiValueCount(ABMultiValueRef multiValue);
 CFTypeRef ABMultiValueCopyValueAtIndex(ABMultiValueRef multiValue, CFIndex index);
 CFStringRef ABMultiValueCopyLabelAtIndex(ABMultiValueRef multiValue, CFIndex index);
 CFStringRef ABCopyLocalizedPropertyOrLabel(CFStringRef labelOrProperty);
-UInt32 ABTypeOfProperty(ABAddressBookRef addressBook, CFStringRef recordType, CFStringRef property);
-UInt32 ABMultiValuePropertyType(ABMultiValueRef multiValue);
+ABPropertyType ABTypeOfProperty(ABAddressBookRef addressBook, CFStringRef recordType, CFStringRef property);
+ABPropertyType ABMultiValuePropertyType(ABMultiValueRef multiValue);
 
 ABAddressBookRef ABGetSharedAddressBook(void) {
     return (__bridge ABAddressBookRef)[ABAddressBook sharedAddressBook];
@@ -102,12 +102,21 @@ CFStringRef ABCopyLocalizedPropertyOrLabel(CFStringRef labelOrProperty) {
     return labelOrProperty != NULL ? CFStringCreateCopy(NULL, labelOrProperty) : NULL;
 }
 
-UInt32 ABTypeOfProperty(ABAddressBookRef addressBook, CFStringRef recordType, CFStringRef property) {
-    MINKAR_STUB();
-    return 0;
+/* A record type's property's type: a person's, or (as
+   ABCopyArrayOfPropertiesForRecordType does) a group's for any other
+   record type. kABErrorInProperty for a property that record type does
+   not have. */
+ABPropertyType ABTypeOfProperty(ABAddressBookRef addressBook, CFStringRef recordType, CFStringRef property) {
+    (void)addressBook;
+    if (recordType == NULL || property == NULL)
+        return kABErrorInProperty;
+    NSString *name = (__bridge NSString *)property;
+    if ([(__bridge NSString *)recordType isEqualToString:kABPersonRecordType])
+        return [ABPerson typeOfProperty:name];
+    return [ABGroup typeOfProperty:name];
 }
 
-UInt32 ABMultiValuePropertyType(ABMultiValueRef multiValue) {
-    MINKAR_STUB();
-    return 0;
+ABPropertyType ABMultiValuePropertyType(ABMultiValueRef multiValue) {
+    ABMultiValue *m = (__bridge ABMultiValue *)multiValue;
+    return [m isKindOfClass:[ABMultiValue class]] ? [m propertyType] : kABErrorInProperty;
 }
