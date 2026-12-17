@@ -16,7 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT NSString *const NSURLFileScheme;
 
-@interface NSURL : NSObject <NSCopying, NSCoding> {
+@interface NSURL : NSObject <NSCopying, NSSecureCoding> {
     NSURL *_baseURL;
     NSString *_string;
     NSString *_scheme;
