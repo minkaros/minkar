@@ -444,7 +444,18 @@ static void certificateFinalize(CFTypeRef cf) {
     if (c->der != NULL) CFRelease(c->der);
 }
 
-SEC_TYPE(SecCertificate, "SecCertificate", certificateFinalize)
+/* Two certificates are equal when their DER encodings are. */
+static Boolean certificateEqual(CFTypeRef a, CFTypeRef b) {
+    CFDataRef x = ((const struct __SecCertificate *)a)->der, y = ((const struct __SecCertificate *)b)->der;
+    return x != NULL && y != NULL ? CFEqual(x, y) : a == b;
+}
+
+static CFHashCode certificateHash(CFTypeRef cf) {
+    CFDataRef der = ((const struct __SecCertificate *)cf)->der;
+    return der != NULL ? CFHash(der) : (CFHashCode)cf;
+}
+
+SEC_TYPE_EQUAL(SecCertificate, "SecCertificate", certificateFinalize, certificateEqual, certificateHash)
 
 static SecCertificateRef createCertificate(X509 *x509) {
     unsigned char *der = NULL;

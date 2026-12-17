@@ -14,6 +14,8 @@
 #include <string.h>
 
 CFTypeID _SecRegisterClass(CFTypeID *storage, const char *name, void (*finalize)(CFTypeRef));
+CFTypeID _SecRegisterClassWithEquality(CFTypeID *storage, const char *name, void (*finalize)(CFTypeRef),
+                                       Boolean (*equal)(CFTypeRef, CFTypeRef), CFHashCode (*hash)(CFTypeRef));
 void *_SecCreateInstance(CFTypeID type, size_t size);
 
 /* A type registered on first use, with its GetTypeID function. */
@@ -21,6 +23,13 @@ void *_SecCreateInstance(CFTypeID type, size_t size);
     static CFTypeID Name##TypeID; \
     static pthread_once_t Name##Once = PTHREAD_ONCE_INIT; \
     static void Name##Register(void) { _SecRegisterClass(&Name##TypeID, label, finalizer); } \
+    CFTypeID Name##GetTypeID(void) { pthread_once(&Name##Once, Name##Register); return Name##TypeID; }
+
+/* The same, for a type whose values are equal by their contents. */
+#define SEC_TYPE_EQUAL(Name, label, finalizer, equal, hash) \
+    static CFTypeID Name##TypeID; \
+    static pthread_once_t Name##Once = PTHREAD_ONCE_INIT; \
+    static void Name##Register(void) { _SecRegisterClassWithEquality(&Name##TypeID, label, finalizer, equal, hash); } \
     CFTypeID Name##GetTypeID(void) { pthread_once(&Name##Once, Name##Register); return Name##TypeID; }
 
 /* libcrypto, loaded when first needed (it is built after the frameworks). */
