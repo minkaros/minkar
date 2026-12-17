@@ -6494,6 +6494,8 @@ static int drop_extents(struct apfsrw *fs, uint64_t stream_id,
     uint64_t *freed_blocks);
 
 // Patch the DSTREAM xfield sizes in place (spec p.106 j_dstream_t)
+static int inode_ensure_dstream(uint8_t *val, uint16_t *val_len);	// Minkar
+
 static int inode_set_dstream(uint8_t *val, uint16_t val_len, uint64_t size,
     uint64_t alloced)
 {
@@ -6591,7 +6593,9 @@ int apfsrw_set_file_content(struct apfsrw *fs, const char *path,
     now = apfsrw_now_ns();
     wr64(ival + offsetof(struct apfs_j_inode_val, mod_time), now);
     wr64(ival + offsetof(struct apfs_j_inode_val, change_time), now);
-    err = inode_set_dstream(ival, ivlen, size, nblocks * fs->block_size);
+    err = inode_ensure_dstream(ival, &ivlen);	// Minkar
+    if (err == APFSRW_OK)
+        err = inode_set_dstream(ival, ivlen, size, nblocks * fs->block_size);
     if (err != APFSRW_OK)
         goto fail;
     err = fstree_put(fs, key, 8, ival, ivlen, 1);
@@ -7171,6 +7175,50 @@ static int stream_fill_holes(struct apfsrw *fs, uint64_t stream_id,
     return err;
 }
 
+// Minkar: give an inode without a data stream (a decmpfs-compressed file, whose content lives
+// in xattrs) an empty j_dstream_t xfield, so its data fork can be written. The buffer is 1024 bytes
+static int inode_ensure_dstream(uint8_t *val, uint16_t *val_len)
+{
+    uint32_t fixed = (uint32_t)sizeof(struct apfs_j_inode_val);
+    uint32_t num, i, desc, data;
+
+    if (*val_len < fixed)
+        return APFSRW_EINVAL;
+    if (*val_len < fixed + 4U) {
+        wr16(val + fixed, 0);
+        wr16(val + fixed + 2, 0);
+        *val_len = (uint16_t)(fixed + 4U);
+    }
+    num = rd16(val + fixed);
+    desc = fixed + 4U;
+    data = desc + num * 4U;
+    if (data > *val_len)
+        return APFSRW_EINVAL;
+    for (i = 0; i < num; i++) {
+        uint8_t type = val[desc + i * 4U];
+        uint16_t fsize = rd16(val + desc + i * 4U + 2U);
+
+        if (data + fsize > *val_len)
+            return APFSRW_EINVAL;
+        if (type == APFS_INO_EXT_TYPE_DSTREAM)
+            return APFSRW_OK;
+        data += ((uint32_t)fsize + 7U) & ~7U;
+    }
+    if (data + 4U + 40U > 1024U || data > *val_len)
+        return APFSRW_EOVERFLOW;
+    // as inode_set_sparse: the new descriptor goes after the others, the field data after theirs
+    memmove(val + desc + num * 4U + 4U, val + desc + num * 4U,
+        data - (desc + num * 4U));
+    val[desc + num * 4U] = APFS_INO_EXT_TYPE_DSTREAM;
+    val[desc + num * 4U + 1U] = 0x20;
+    wr16(val + desc + num * 4U + 2U, 40);
+    memset(val + data + 4U, 0, 40);
+    wr16(val + fixed, (uint16_t)(num + 1));
+    wr16(val + fixed + 2, (uint16_t)(rd16(val + fixed + 2) + 40));
+    *val_len = (uint16_t)(data + 44U);
+    return APFSRW_OK;
+}
+
 static int stream_finish(struct apfsrw *fs, uint8_t *key, uint8_t *ival,
     uint16_t ivlen, uint64_t priv, uint64_t size, uint64_t alloced_blocks,
     int64_t delta)
@@ -7197,6 +7245,8 @@ static int stream_finish(struct apfsrw *fs, uint8_t *key, uint8_t *ival,
 
         (void)alloced_blocks;
         err = stream_fill_holes(fs, priv, size, &total, &sparse);
+        if (err == APFSRW_OK)
+            err = inode_ensure_dstream(ival, &ivlen);	// Minkar
         if (err == APFSRW_OK)
             err = inode_set_dstream(ival, ivlen, size, total);
         if (err == APFSRW_OK)
@@ -8531,6 +8581,86 @@ fail:
     return err;
 }
 
+// Minkar: drop one xattr record of fileid. A data-stream value (the resource fork, a value
+// too big to embed) owns extents under its xattr_obj_id and a DSTREAM_ID record: they go too,
+// and its blocks are freed. Inside the caller's transaction
+static int xattr_drop(struct apfsrw *fs, uint64_t fileid, const char *name)
+{
+    struct xattr_ctx c;
+    uint8_t key[10 + 256];
+    uint16_t klen = 0;
+    int err;
+
+    err = lookup_xattr(fs, fileid, name, &c);
+    if (err != APFSRW_OK)
+        return err;
+    if (c.flags & APFS_XATTR_DATA_STREAM) {
+        uint64_t oid, freed = 0;
+        uint8_t dkey[8];
+
+        if (c.len < 8)
+            return APFSRW_EINVAL;
+        oid = rd64(c.data);         // j_xattr_dstream_t.xattr_obj_id
+        err = drop_extents(fs, oid, &freed);
+        if (err != APFSRW_OK)
+            return err;
+        wr64(dkey, make_jkey(oid, APFS_TYPE_DSTREAM_ID));
+        err = fstree_del(fs, dkey, 8);
+        if (err != APFSRW_OK && err != APFSRW_ENOENT)
+            return err;
+        fs->alloc_delta -= (int64_t)freed;
+    }
+    err = xattr_key_for(fileid, name, key, &klen);
+    if (err != APFSRW_OK)
+        return err;
+    return fstree_del(fs, key, klen);
+}
+
+struct xattr_names {
+    char (*name)[256];
+    uint32_t n, cap;
+};
+
+static int xattr_names_cb(const struct apfsrw_xattr *x, void *ctx)
+{
+    struct xattr_names *l = (struct xattr_names *)ctx;
+
+    if (l->n == l->cap) {
+        uint32_t cap = l->cap ? l->cap * 2U : 8U;
+        void *p = realloc(l->name, (size_t)cap * sizeof(*l->name));
+
+        if (p == NULL)
+            return APFSRW_ENOMEM;
+        l->name = p;
+        l->cap = cap;
+    }
+    snprintf(l->name[l->n++], sizeof(l->name[0]), "%s", x->name);
+    return 0;
+}
+
+// Minkar: every xattr of a file being removed, so none is left without its inode
+static int xattr_drop_all(struct apfsrw *fs, uint64_t fileid)
+{
+    struct xattr_names l;
+    struct xattr_ctx c;
+    uint32_t i;
+    int err;
+
+    memset(&l, 0, sizeof(l));
+    memset(&c, 0, sizeof(c));
+    c.file_id = fileid;
+    c.cb = xattr_names_cb;
+    c.user = &l;
+    err = btree_walk_leaves_oid(fs, fs->root_tree_paddr, fileid, fileid,
+        xattr_cb, &c);
+    if (err == 1)
+        err = APFSRW_OK;
+    for (i = 0; err == APFSRW_OK && i < l.n; i++)
+        err = xattr_drop(fs, fileid, l.name[i]);
+    free(l.name);
+    return err;
+}
+
 int apfsrw_remove_xattr(struct apfsrw *fs, const char *path, const char *name)
 {
     struct xattr_ctx c;
@@ -8550,13 +8680,10 @@ int apfsrw_remove_xattr(struct apfsrw *fs, const char *path, const char *name)
     err = lookup_xattr(fs, fileid, name, &c);
     if (err != APFSRW_OK)
         return err;
-    // A stream-backed value owns extents. Dropping those is not done yet
-    if (c.flags & APFS_XATTR_DATA_STREAM)
-        return APFSRW_ENOTSUP;
-    err = xattr_key_for(fileid, name, key, &klen);
-    if (err != APFSRW_OK)
-        return err;
-    err = fstree_del(fs, key, klen);
+    (void)key;
+    (void)klen;
+    // Minkar: stream-backed values too, their extents freed
+    err = xattr_drop(fs, fileid, name);
     if (err != APFSRW_OK)
         goto fail;
     err = txn_finish(fs, rd64(&fs->apfs.apfs_next_obj_id), 0, 0, 0);
@@ -9037,6 +9164,11 @@ int apfsrw_unlink(struct apfsrw *fs, const char *path)
         err = APFSRW_ENOTEMPTY;
         goto fail;
     }
+
+    // Minkar: the file's xattrs go with its last link
+    err = xattr_drop_all(fs, fileid);
+    if (err != APFSRW_OK)
+        goto fail;
 
     // Symlinks keep their target in an xattr. Drop it with the inode
     if (dtype == APFSRW_DT_LNK) {
