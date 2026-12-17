@@ -1155,9 +1155,18 @@ apfs_write_done(struct apfs_mount *amp)
 		c->c_batch_abs = mach_absolute_time();
 		apfs_batch_arm(c);
 	}
-	if (++c->c_batch_ops >= APFS_BATCH_MAX_OPS ||
-	    apfsrw_batch_blocks(amp->rw) + apfsrw_batch_pending(amp->rw) >= APFS_BATCH_MAX_BLOCKS)
-		(void)apfs_batch_commit(c);
+	// Minkar: blocks a batch frees are free again only once it commits, so a batch takes at most a
+	// quarter of the free space: 32 MB was more than a small container (a 16 MB one ran out)
+	{
+		uint64_t room = c->c_free_blocks ? c->c_free_blocks : c->c_block_count;
+		uint64_t lim = APFS_BATCH_MAX_BLOCKS;
+
+		if (room / 4 < lim)
+			lim = room / 4 > 32 ? room / 4 : 32;
+		if (++c->c_batch_ops >= APFS_BATCH_MAX_OPS ||
+		    apfsrw_batch_blocks(amp->rw) + apfsrw_batch_pending(amp->rw) >= lim)
+			(void)apfs_batch_commit(c);
+	}
 	return 0;
 }
 
