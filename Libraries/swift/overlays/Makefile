@@ -92,6 +92,10 @@ GENERATED_Foundation =	${OUT}/NSValue.swift
 # header cannot name, and API 21's asynchronous API.
 MINKAR_Foundation =	FileHandle.swift AsyncBytes.swift URLSession+Async.swift \
 			CodableWithConfiguration.swift
+# What the apps' binaries import that Swift 5.4's overlays do not export
+# under that name (~/importados-swift.tsv, 17 Dec 2026).
+MINKAR_CoreGraphics =	CGAffineTransformABI.swift
+MINKAR_Dispatch =	DispatchWorkItem.swift
 OBJC_Foundation =	DataThunks.m
 # Dispatch.mm is written for ARC, DataThunks.m for manual retain and release.
 OBJCFLAGS_Dispatch =	-fobjc-arc
@@ -101,7 +105,10 @@ LIBS_ObjectiveC =	-lobjc
 # Dispatch retains the blocks it is given: CoreFoundation makes them
 # Objective-C objects (CFObjCClasses.c).
 LIBS_Dispatch =		-lobjc -framework CoreFoundation -framework Combine
-LIBS_CoreFoundation =	-framework CoreFoundation
+# CGFloat: binaries built against a later SDK look it up here
+# (CoreFoundation/libswiftCoreGraphics.tbd).
+LIBS_CoreFoundation =	-framework CoreFoundation \
+			-Wl,-reexport_library,${.CURDIR}/CoreFoundation/libswiftCoreGraphics.tbd
 LIBS_CoreGraphics =	-framework CoreGraphics -framework CoreFoundation
 LIBS_Foundation =	-framework Foundation -framework CoreFoundation -framework Combine -lobjc \
 			-lswiftObjectiveC -lswiftDispatch -lswiftCoreFoundation \
@@ -229,6 +236,8 @@ ${OUT}/libswift${o}.dylib: ${OUT}/${o}.o ${.CURDIR}/Makefile
 	    ${OUT}/${o}.o ${OBJC_${o}:R:S,^,${OUT}/${o}-,:S,$,.o,} \
 	    -L${MINKAR_SDKROOT}/usr/lib/swift -L${OUT} ${LIBS_${o}} -o ${.TARGET}
 .endfor
+
+${OUT}/libswiftCoreFoundation.dylib: ${.CURDIR}/CoreFoundation/libswiftCoreGraphics.tbd
 
 install-overlays: .PHONY ${OVERLAYS:S,^,${OUT}/libswift,:S,$,.dylib,}
 	mkdir -p ${SYSROOT_DIR}/usr/lib/swift ${MINKAR_SDKROOT}/usr/lib/swift ${RESOURCE} \

@@ -1,0 +1,21 @@
+--- !tapi-tbd
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Minkar contributors
+# Part of Minkar.
+#
+# libswiftCoreFoundation re-exports libswiftCoreGraphics: binaries built
+# against a later SDK look up CGFloat (its descriptor, metadata and
+# Codable conformances, as below) in libswiftCoreFoundation, older ones in
+# libswiftCoreGraphics (~/importados-swift.tsv of the swift-overlays
+# group, 17 Dec 2026). CGFloat stays in CoreGraphics's overlay; this stub
+# only names the library, for linking libswiftCoreFoundation before
+# libswiftCoreGraphics is built (it links against CoreFoundation's).
+tbd-version:     4
+targets:         [ x86_64-macos ]
+install-name:    '/usr/lib/swift/libswiftCoreGraphics.dylib'
+compatibility-version: 1
+exports:
+  - targets:     [ x86_64-macos ]
+    symbols:     [ '_$s12CoreGraphics7CGFloatVMn', '_$s12CoreGraphics7CGFloatVN',
+                   '_$s12CoreGraphics7CGFloatVSeAAMc', '_$s12CoreGraphics7CGFloatVSEAAMc' ]
+...
