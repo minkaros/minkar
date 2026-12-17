@@ -478,8 +478,10 @@ OSStatus HIThemeDrawMenuItem(const HIRect *inMenuRect, const HIRect *inItemRect,
    MINKAR-INTERFACE-UNSOURCED: the alignment of HIThemeTextInfo's members.
    The reference gives them and their types, not whether the structure is
    packed; written with each member's natural alignment (fontID, a UInt16,
-   is followed by two bytes of padding, font is at offset 40). See
-   Docs/Licensing.md. */
+   is followed by two bytes of padding, font is at offset 40). Until it
+   has a source, HIThemeDrawTextBox does not read font nor write
+   truncationHappened, which a packed structure would not hold there.
+   See Docs/Licensing.md. */
 typedef UInt32 HIThemeTextTruncation;
 enum { kHIThemeTextTruncationNone = 0, kHIThemeTextTruncationMiddle = 1, kHIThemeTextTruncationEnd = 2,
        kHIThemeTextTruncationDefault = 3 };
@@ -504,12 +506,11 @@ typedef struct HIThemeTextInfo {
     UInt32 truncationMaxLines;
     Boolean truncationHappened;
     UInt8 filler1;
-    CTFontRef font;     /* version 1: used instead of fontID when not NULL */
+    CTFontRef font;     /* version 1: not read yet (above) */
 } HIThemeTextInfo;
 
 /* Draws a CFString in inBounds, in the context's fill colour, with the
-   font, alignment and truncation of inTextInfo; sets its
-   truncationHappened. */
+   theme font, alignment and truncation of inTextInfo. */
 OSStatus HIThemeDrawTextBox(CFTypeRef inString, const HIRect *inBounds, HIThemeTextInfo *inTextInfo,
     CGContextRef inContext, HIThemeOrientation inOrientation);
 

@@ -220,9 +220,14 @@ OSStatus HIThemeDrawMenuItem(const HIRect *inMenuRect, const HIRect *inItemRect,
 
 /* ---- Text boxes ---- */
 
+/* HIThemeTextInfo's alignment has no source (HITheme.h): only the
+   members at the same offset packed or not (version, state, fontID) and
+   the enumerations after them, whose wrong values fall back to the
+   defaults, are read. font, a pointer that may lie past a packed
+   caller's structure, is not read, and truncationHappened, which may lie
+   past a packed version 0 structure, is not written: the theme font is
+   used, and the caller's truncationHappened is left as it was. */
 static CTFontRef copyTextFont(const HIThemeTextInfo *info) {
-    if (info->version >= kHIThemeTextInfoVersionOne && info->font != NULL)
-        return CFRetain(info->font);
     CTFontUIFontType type = HIThemeGetUIFontType(info->fontID);
     if (type == kCTFontUIFontNone)
         type = kCTFontUIFontSystem;
@@ -412,7 +417,7 @@ OSStatus HIThemeDrawTextBox(CFTypeRef inString, const HIRect *inBounds, HIThemeT
     }
     CGContextRestoreGState(inContext);
 
-    inTextInfo->truncationHappened = truncated;
+    (void)truncated;   /* not written: see copyTextFont */
     CFRelease(lines);
     if (typesetter != NULL)
         CFRelease(typesetter);
