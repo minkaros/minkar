@@ -241,11 +241,10 @@ static inline id CFBridgingRelease(CFTypeRef cf)
 #if __has_feature(objc_arc)
     return (__bridge_transfer id)cf;
 #else
-    if (cf == NULL)
-        return nil;
-    id obj = (id)cf; // CFTypeRef and id are toll‑free bridged
-    CFRelease(cf); // transfer ownership to objc
-    return obj;
+    /* Without ARC the caller's reference goes to the autorelease pool,
+       so the object lives until the pool drains, as it does under ARC
+       until the caller's last use. */
+    return [(id)cf autorelease];
 #endif
 }
 
