@@ -175,13 +175,11 @@ CF_EXTERN_C_BEGIN
 #define CF_SWIFT_UNAVAILABLE(_msg) __attribute__((availability(swift, unavailable, message=_msg)))
 #endif
 
-#define CF_OPEN_ENUM(_type, _name) \
-    enum __attribute__((enum_extensibility(open))) _name : _type _name; \
-    enum _name : _type
-
-#define CF_CLOSED_ENUM(_type, _name) \
-    enum __attribute__((enum_extensibility(closed))) _name : _type _name; \
-    enum _name : _type
+/* Minkar: as CF_ENUM, the fixed underlying type only where the language
+ * takes it (CFAvailability.h); in C, "typedef CF_CLOSED_ENUM(...) {" is a
+ * typedef of the type and an enum of its values. */
+#define CF_OPEN_ENUM(_type, _name) __CF_NAMED_ENUM(_type, _name)
+#define CF_CLOSED_ENUM(_type, _name) __CF_NAMED_CLOSED_ENUM(_type, _name)
 
 // Marks functions which return a CF type that needs to be released by the caller but whose names are not consistent with CoreFoundation naming rules. The recommended fix to this is to rename the functions, but this macro can be used to let the clang static analyzer know of any exceptions that cannot be fixed.
 // This macro is ONLY to be used in exceptional circumstances, not to annotate functions which conform to the CoreFoundation naming rules.
