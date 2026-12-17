@@ -500,6 +500,7 @@ int	 pause(void) LIBC_ALIAS_C(pause);
 //End-Libc
 
 int	 pipe(int [2]);
+int	 pipe2(int [2], int);
 
 //Begin-Libc
 #ifndef LIBC_ALIAS_READ

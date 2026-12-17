@@ -68,6 +68,20 @@ fpclassify(double x)
 	    FP_SUBNORMAL_, FP_ZERO_, x));
 }
 
+/* The functions <math.h>'s classification macros call in programs built
+   elsewhere (LibreOffice's liblcms2), one per type; the same classes. */
+int	__fpclassifyf(float x);
+int	__fpclassifyd(double x);
+int	__fpclassifyl(long double x);
+int __fpclassifyf(float x) { return (__builtin_fpclassify(FP_NAN_, FP_INFINITE_, FP_NORMAL_, FP_SUBNORMAL_, FP_ZERO_, x)); }
+int __fpclassifyd(double x) { return (fpclassify(x)); }
+int __fpclassifyl(long double x) { return (__builtin_fpclassify(FP_NAN_, FP_INFINITE_, FP_NORMAL_, FP_SUBNORMAL_, FP_ZERO_, x)); }
+
+/* How errors are reported: by floating-point exceptions, as <math.h>'s
+   math_errhandling says (MATH_ERREXCEPT, 2). */
+int	__math_errhandling(void);
+int __math_errhandling(void) { return (2); }
+
 bool isfinite(double x) { return (__builtin_isfinite(x)); }
 bool isinf(double x) { return (__builtin_isinf(x)); }
 bool isnormal(double x) { return (__builtin_isnormal(x)); }
