@@ -143,6 +143,8 @@ SUBDIR += Combine
 SUBDIR += ../Libraries/swift/overlays
 # XCTest, for test programs (Swift; on the Foundation overlay).
 SUBDIR += XCTest
+# CryptoKit, from swift-crypto (Swift; on the Foundation overlay).
+SUBDIR += CryptoKit
 
 all: ${SUBDIR}
 
@@ -221,6 +223,7 @@ QuickLook: CoreGraphics CoreFoundation
 Combine: ../Libraries/swift
 ../Libraries/swift/overlays: ../Libraries/swift CoreFoundation CoreGraphics Foundation Combine
 XCTest: ../Libraries/swift/overlays
+CryptoKit: ../Libraries/swift/overlays
 ../BSD/lib/ffmpeg: ../BSD/lib/dav1d
 
 .include <bsd.subdir.mk>
