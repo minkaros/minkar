@@ -37,10 +37,12 @@ CROSS =		${.OBJDIR}/darwin-toolchain.cmake
 LIBDIR =	${BUILD}/lib/swift/macosx/x86_64
 # _Builtin_float: Swift's overlay for clang's float.h module, which code
 # built against an SDK of 15.0 or later (this one says 26.0) links to.
+# Synchronization: Mutex and the atomics (macOS 15's API), which apps
+# built with Swift 6 load (a designated app imports Mutex, 17 Dec 2026).
 LIBS =		libswiftCore.dylib libswiftDarwin.dylib libswift_Concurrency.dylib \
-		libswift_Builtin_float.dylib
+		libswift_Builtin_float.dylib libswiftSynchronization.dylib
 TARGETS =	swiftCore-macosx-x86_64 swiftDarwin-macosx-x86_64 swift_Concurrency-macosx-x86_64 \
-		swift_Builtin_float-macosx-x86_64
+		swift_Builtin_float-macosx-x86_64 swiftSynchronization-macosx-x86_64
 
 TOOLENV =	env -u MACOSX_DEPLOYMENT_TARGET PATH=${SHIMS}:$${PATH}
 
@@ -99,7 +101,7 @@ ${BUILD}/.minkar-setup: ${SRC}/.minkar-patches ${CROSS} ${.CURDIR}/Makefile
 	    -DSWIFT_CONCURRENCY_GLOBAL_EXECUTOR=dispatch \
 	    -DSWIFT_ENABLE_EXPERIMENTAL_DISTRIBUTED=OFF \
 	    -DSWIFT_ENABLE_EXPERIMENTAL_STRING_PROCESSING=OFF \
-	    -DSWIFT_ENABLE_EXPERIMENTAL_OBSERVATION=OFF -DSWIFT_ENABLE_SYNCHRONIZATION=OFF \
+	    -DSWIFT_ENABLE_EXPERIMENTAL_OBSERVATION=OFF -DSWIFT_ENABLE_SYNCHRONIZATION=ON \
 	    -DSWIFT_ENABLE_VOLATILE=OFF -DSWIFT_STDLIB_ENABLE_CXX_INTEROP=OFF \
 	    -DSWIFT_BUILD_STDLIB_CXX_MODULE=OFF -DSWIFT_STDLIB_BUILD_PRIVATE=OFF \
 	    -DSWIFT_BUILD_STDLIB_EXTRA_TOOLCHAIN_CONTENT=OFF \
