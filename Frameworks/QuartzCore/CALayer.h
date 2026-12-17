@@ -160,6 +160,10 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 - (BOOL)needsLayout;
 - (void)layoutIfNeeded;
 - (void)layoutSublayers;
+/* Lays out the sublayers before the delegate does (an object answering
+   layoutSublayersOfLayer:, a CAConstraintLayoutManager say). Kept outside
+   the instance variables, whose layout stays as it is. */
+@property(retain) id layoutManager;
 - (CGPoint)convertPoint:(CGPoint)point fromLayer:(CALayer *)layer;
 - (CGPoint)convertPoint:(CGPoint)point toLayer:(CALayer *)layer;
 - (CGRect)convertRect:(CGRect)rect fromLayer:(CALayer *)layer;
