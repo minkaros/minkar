@@ -96,6 +96,30 @@ enum { kThemeMenuItemPlain = 0, kThemeMenuItemHierarchical = 1, kThemeMenuItemSc
 OSStatus GetThemeMenuSeparatorHeight(SInt16 *outHeight);
 OSStatus GetThemeMenuItemExtra(ThemeMenuItemType inItemType, SInt16 *outHeight, SInt16 *outWidth);
 
+/* Menus and their items (17 Dec 2026, clean room, group
+   carbon-events-abtypes): ThemeMenuType and ThemeMenuState with their
+   values, and the members of HIThemeMenuDrawInfo and
+   HIThemeMenuItemDrawInfo in their order, from the public HITheme
+   Reference and Appearance Manager Reference, written from the session's
+   knowledge of them without network access; to be checked by the
+   audit. */
+typedef UInt16 ThemeMenuType;
+enum { kThemeMenuTypePullDown = 0, kThemeMenuTypePopUp = 1, kThemeMenuTypeHierarchical = 2,
+       kThemeMenuTypeInactive = 0x0100 };
+typedef UInt16 ThemeMenuState;
+enum { kThemeMenuActive = 0, kThemeMenuSelected = 1, kThemeMenuDisabled = 3 };
+
+typedef struct HIThemeMenuDrawInfo {
+    UInt32 version;
+    ThemeMenuType menuType;
+} HIThemeMenuDrawInfo;
+
+typedef struct HIThemeMenuItemDrawInfo {
+    UInt32 version;
+    ThemeMenuItemType itemType;
+    ThemeMenuState state;
+} HIThemeMenuItemDrawInfo;
+
 /* ---- Fonts ---- */
 
 typedef UInt16 ThemeFontID;
@@ -432,6 +456,61 @@ typedef struct {
     ThemeBackgroundKind kind;
 } HIThemeBackgroundDrawInfo;
 OSStatus HIThemeApplyBackground(const HIRect *inBounds, const HIThemeBackgroundDrawInfo *inDrawInfo,
+    CGContextRef inContext, HIThemeOrientation inOrientation);
+
+/* ---- Menus ---- */
+
+/* A menu's background, and an item's: plain, selected (Atlas's
+   selection) or disabled. outContentRect, when given, is where the
+   item's content goes. */
+OSStatus HIThemeDrawMenuBackground(const HIRect *inMenuRect, const HIThemeMenuDrawInfo *inMenuDrawInfo,
+    CGContextRef inContext, HIThemeOrientation inOrientation);
+OSStatus HIThemeDrawMenuItem(const HIRect *inMenuRect, const HIRect *inItemRect,
+    const HIThemeMenuItemDrawInfo *inItemDrawInfo, CGContextRef inContext, HIThemeOrientation inOrientation,
+    HIRect *outContentRect);
+
+/* ---- Text boxes ---- */
+
+/* The text's alignment, truncation and options, and HIThemeTextInfo's
+   members in their order and its versions (17 Dec 2026, clean room, as
+   above): from the public HITheme Reference, written from the session's
+   knowledge of it without network access; to be checked by the audit.
+   MINKAR-INTERFACE-UNSOURCED: the alignment of HIThemeTextInfo's members.
+   The reference gives them and their types, not whether the structure is
+   packed; written with each member's natural alignment (fontID, a UInt16,
+   is followed by two bytes of padding, font is at offset 40). See
+   Docs/Licensing.md. */
+typedef UInt32 HIThemeTextTruncation;
+enum { kHIThemeTextTruncationNone = 0, kHIThemeTextTruncationMiddle = 1, kHIThemeTextTruncationEnd = 2,
+       kHIThemeTextTruncationDefault = 3 };
+typedef UInt32 HIThemeTextHorizontalFlush;
+enum { kHIThemeTextHorizontalFlushLeft = 0, kHIThemeTextHorizontalFlushCenter = 1,
+       kHIThemeTextHorizontalFlushRight = 2, kHIThemeTextHorizontalFlushDefault = 3 };
+typedef UInt32 HIThemeTextVerticalFlush;
+enum { kHIThemeTextVerticalFlushTop = 0, kHIThemeTextVerticalFlushCenter = 1,
+       kHIThemeTextVerticalFlushBottom = 2 };
+typedef OptionBits HIThemeTextBoxOptions;
+enum { kHIThemeTextBoxOptionNone = 0, kHIThemeTextBoxOptionStronglyVertical = (1 << 1) };
+enum { kHIThemeTextInfoVersionZero = 0, kHIThemeTextInfoVersionOne = 1 };
+
+typedef struct HIThemeTextInfo {
+    UInt32 version;
+    ThemeDrawState state;
+    ThemeFontID fontID;
+    HIThemeTextHorizontalFlush horizontalFlush;
+    HIThemeTextVerticalFlush verticalFlush;
+    HIThemeTextBoxOptions options;
+    HIThemeTextTruncation truncationPosition;
+    UInt32 truncationMaxLines;
+    Boolean truncationHappened;
+    UInt8 filler1;
+    CTFontRef font;     /* version 1: used instead of fontID when not NULL */
+} HIThemeTextInfo;
+
+/* Draws a CFString in inBounds, in the context's fill colour, with the
+   font, alignment and truncation of inTextInfo; sets its
+   truncationHappened. */
+OSStatus HIThemeDrawTextBox(CFTypeRef inString, const HIRect *inBounds, HIThemeTextInfo *inTextInfo,
     CGContextRef inContext, HIThemeOrientation inOrientation);
 
 #ifdef __cplusplus

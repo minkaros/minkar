@@ -13,13 +13,13 @@ FMWK_VERSION = A
 # has no source yet.
 FMWK_COMPAT_VERSION = 2.0.0
 FMWK_CURRENT_VERSION = 1.0.0
-SRCS = HIToolbox.c HIShape.c HITheme.c TextInputSources.c CarbonEvents.c CarbonEventStubs.c
+SRCS = HIToolbox.c HIShape.c HITheme.c HIThemeMenu.c TextInputSources.c CarbonEvents.c
 HEADERS = Carbon.h HIToolbox.h HIShape.h HITheme.h MacWindows.h Events.h TextInputSources.h CarbonEvents.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
 CFLAGS += -I${.CURDIR:H} -F${FMWKS} -I${MINKAR_SDKROOT}/usr/include/pixman-1
-LDFLAGS += -F${FMWKS} -Wl,-reexport_framework,CoreServices -Wl,-reexport_framework,ApplicationServices -framework CoreFoundation -framework CoreGraphics -lpixman-1
+LDFLAGS += -F${FMWKS} -Wl,-reexport_framework,CoreServices -Wl,-reexport_framework,ApplicationServices -framework CoreFoundation -framework CoreGraphics -framework CoreText -lobjc -lpixman-1
 
 fmwk-install-hook:
 	mkdir -p ${MINKAR_SDKROOT}/System/Library/Frameworks \
