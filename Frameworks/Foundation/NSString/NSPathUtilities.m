@@ -8,6 +8,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #include <pwd.h>
 #import <Foundation/NSPathUtilities.h>
+#include <string.h>
 #import <Foundation/NSHFSFileTypes.h>
 #import <Foundation/NSValue.h>
 #import <Foundation/NSDictionary.h>
@@ -374,6 +375,27 @@ extern char *NSString_unicodeToAnyCString(NSStringEncoding encoding,
 
 -(const uint16_t *)fileSystemRepresentationW {
    return [[NSFileManager defaultManager] fileSystemRepresentationWithPathW:self];
+}
+
+// The file system representation copied into cname, its terminating NUL
+// included; NO when it does not fit in max bytes or the string has none
+// (it is empty, or cannot be converted).
+-(BOOL)getFileSystemRepresentation:(char *)cname maxLength:(NSUInteger)max {
+   const char *rep;
+   size_t      length;
+
+   if(cname==NULL || max==0 || [self length]==0)
+    return NO;
+   @try {
+    rep=[self fileSystemRepresentation];
+   }
+   @catch(NSException *exception) {
+    return NO;
+   }
+   if(rep==NULL || (length=strlen(rep))+1>max)
+    return NO;
+   memcpy(cname,rep,length+1);
+   return YES;
 }
 
 // Minkar: this was missing. The real path of an existing file, without
