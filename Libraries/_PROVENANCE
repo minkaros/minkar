@@ -261,3 +261,13 @@ SHA-256 26f3e90591c130845d519e177a98163136b96ac153a4486c3f713d703d392898)
   a52cabe8adfa90050779397daa643b3a271f1aa1537ae5e7151699d296a3b034) in
   libsystem_info's gen.subproj and util.subproj (SPDX:ISC,
   SPDX:BSD-3-Clause), with Minkar's __APPLE__ changes
+- libffi: on devel (16 Dec 2026), libffi-40 (tag of
+  github.com/apple-oss-distributions/libffi, tarball SHA-256
+  92a07516242177db37b5a058827552fc704d8cc214e4f19449e97f6a37739ad7),
+  unmodified: LICENSE (MIT), README.md, darwin/README, darwin/include/
+  (its pregenerated headers, all), include/ffi_common.h, include/ffi_cfi.h,
+  src/{closures,dlmalloc,prep_cif,types,raw_api,java_raw_api,tramp}.c and
+  src/x86/{ffi64.c,ffiw64.c,unix64.S,win64.S,internal64.h,asmnames.h}.
+  Every file carries the MIT notice or none (then LICENSE's);
+  dlmalloc.c is in the public domain. The other architectures, the tests,
+  the documentation and the Xcode project are left out.
