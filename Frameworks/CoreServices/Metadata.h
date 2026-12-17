@@ -45,6 +45,11 @@ CF_EXPORT const CFStringRef kMDItemExecutableArchitectures;
 CF_EXPORT const CFStringRef kMDItemCopyright;
 CF_EXPORT const CFStringRef kMDItemAlternateNames;
 CF_EXPORT const CFStringRef kMDItemDocumentIdentifier;
+CF_EXPORT const CFStringRef kMDItemTitle;
+CF_EXPORT const CFStringRef kMDItemAuthors;
+CF_EXPORT const CFStringRef kMDItemDescription;
+CF_EXPORT const CFStringRef kMDItemKeywords;
+CF_EXPORT const CFStringRef kMDItemTextContent;
 
 /* A file's metadata, read from the file system and its type when asked
    (there is no index: mdfind searches the disk). */
