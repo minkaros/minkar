@@ -21,10 +21,21 @@ LDFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} 
 	-fuse-ld=${LD} -F${MINKAR_SDKROOT}${PFW}
 LDADD += -framework SkyLight
 
+# carbon-hotkey-test: an application's hot key from Carbon's
+# RegisterEventHotKey to its handler, through the server and AppKit (built
+# here, in the CoreServices stage, after Carbon).
+FW = /System/Library/Frameworks
+CLEANFILES += carbon-hotkey-test
+
 all: to-sysroot
 
-to-sysroot: ${PROG}
+carbon-hotkey-test: carbon-hotkey-test.c
+	${CC} ${CFLAGS} -F${MINKAR_SDKROOT}${FW} ${LDFLAGS} -F${MINKAR_SDKROOT}${FW} \
+	    -o ${.TARGET} ${.ALLSRC} -framework Carbon -framework CoreFoundation -lobjc
+
+to-sysroot: ${PROG} carbon-hotkey-test
 	mkdir -p ${SYSROOT_DIR}/usr/local/bin
 	install -C -m 0555 -o 0 -g 0 ${PROG} ${SYSROOT_DIR}/usr/local/bin/skylight-test
+	install -C -m 0555 -o 0 -g 0 carbon-hotkey-test ${SYSROOT_DIR}/usr/local/bin/carbon-hotkey-test
 
 .include <bsd.prog.mk>

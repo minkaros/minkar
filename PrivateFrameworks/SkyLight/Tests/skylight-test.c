@@ -38,6 +38,7 @@
 #include <spawn.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/select.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <string.h>
@@ -851,6 +852,117 @@ childMain(void)
 	return 0;
 }
 
+/*
+ * skylight-test apphotkey-try KEY MODIFIERS: registers that application
+ * hotkey in a process of its own; exits 0 when it is registered, 2 when
+ * another connection has it, 1 otherwise.
+ */
+static int
+appHotKeyTryMain(int argc, char *argv[])
+{
+	if (argc < 4)
+		return 1;
+	int r = SLSRegisterAppHotKey((uint16_t)strtoul(argv[2], NULL, 0),
+	    (uint32_t)strtoul(argv[3], NULL, 0), 1);
+	return r == kSLSErrorSuccess ? 0 : r == kSLSErrorCannotComplete ? 2 : 1;
+}
+
+static int
+appHotKeyTry(const char *self, uint16_t key, uint32_t modifiers)
+{
+	char k[16], m[16];
+	char *argv[] = { (char *)self, "apphotkey-try", k, m, NULL };
+	int status = 0;
+	pid_t child;
+
+	snprintf(k, sizeof(k), "%u", key);
+	snprintf(m, sizeof(m), "0x%x", modifiers);
+	if (posix_spawn(&child, self, NULL, NULL, argv, NULL) != 0 ||
+	    waitpid(child, &status, 0) != child || !WIFEXITED(status))
+		return -1;
+	return WEXITSTATUS(status);
+}
+
+/* Applications' own hotkeys (interface version 29): Control-Option-
+ * Command-H (key code 4). */
+static void
+testAppHotKeys(const char *self)
+{
+	const uint32_t mods = (1u << 18) | (1u << 19) | (1u << 20);
+
+	check(SLSRegisterAppHotKey(4, mods, 7) == kSLSErrorSuccess,
+	    "an application hotkey is registered", NULL);
+	check(SLSRegisterAppHotKey(5, mods, 7) == kSLSErrorIllegalArgument,
+	    "its identifier is not taken twice", NULL);
+	check(SLSRegisterAppHotKey(4, mods | (1u << 16), 8) == kSLSErrorIllegalArgument,
+	    "nor its key and modifiers (Caps Lock does not count)", NULL);
+	check(SLSRegisterAppHotKey(0x100, mods, 9) == kSLSErrorIllegalArgument,
+	    "a key code out of range is refused", NULL);
+	check(appHotKeyTry(self, 4, mods) == 2,
+	    "another process cannot register the same hotkey", NULL);
+	check(appHotKeyTry(self, 4, mods & ~(1u << 18)) == 0,
+	    "another process registers other modifiers, and they go when it exits", NULL);
+	check(SLSUnregisterAppHotKey(7) == kSLSErrorSuccess,
+	    "the hotkey is unregistered", NULL);
+	check(SLSUnregisterAppHotKey(7) == kSLSErrorIllegalArgument,
+	    "an identifier it does not have is refused", NULL);
+	check(appHotKeyTry(self, 4, mods) == 0,
+	    "another process registers it after that", NULL);
+	/* The server hears of the exit on its own: a moment later. */
+	int r = kSLSErrorCannotComplete;
+	for (int i = 0; i < 40 && r == kSLSErrorCannotComplete; i++) {
+		r = SLSRegisterAppHotKey(4, mods, 7);
+		if (r == kSLSErrorCannotComplete)
+			usleep(50000);
+	}
+	check(r == kSLSErrorSuccess && SLSUnregisterAppHotKey(7) == kSLSErrorSuccess,
+	    "and so does this one once that one exited", NULL);
+}
+
+/*
+ * skylight-test apphotkey KEY MODIFIERS ID: registers an application
+ * hotkey and prints the ones it gets, "apphotkey ID key=K flags=0x..
+ * down=D"; "unregister" on its standard input unregisters it.
+ */
+static int
+appHotKeyMain(int argc, char *argv[])
+{
+	SLSEvent events[kSLSMaxEvents];
+
+	if (argc < 5)
+		return 1;
+	uint32_t identifier = (uint32_t)strtoul(argv[4], NULL, 0);
+	int r = SLSRegisterAppHotKey((uint16_t)strtoul(argv[2], NULL, 0),
+	    (uint32_t)strtoul(argv[3], NULL, 0), identifier);
+	printf("registered %d\n", r);
+	fflush(stdout);
+	if (r != kSLSErrorSuccess)
+		return 2;
+	for (;;) {
+		uint32_t n = 0;
+		fd_set in;
+		struct timeval tv = { 0, 100000 };
+
+		FD_ZERO(&in);
+		FD_SET(0, &in);
+		if (select(1, &in, NULL, NULL, &tv) > 0) {
+			char line[32] = "";
+			if (fgets(line, sizeof(line), stdin) != NULL &&
+			    strncmp(line, "unregister", 10) == 0) {
+				printf("unregistered %d\n", SLSUnregisterAppHotKey(identifier));
+				fflush(stdout);
+			}
+		}
+		if (SLSReceiveEvents(events, kSLSMaxEvents, &n, 0) != kSLSErrorSuccess)
+			return 1;
+		for (uint32_t i = 0; i < n; i++)
+			if (events[i].type == kSLSEventAppHotKey)
+				printf("apphotkey %u key=%u flags=0x%x down=%d\n", events[i].buttonNumber,
+				    events[i].keyCode, events[i].flags, events[i].clickCount);
+		fflush(stdout);
+	}
+}
+
 static void
 testClientExit(const char *self)
 {
@@ -1286,6 +1398,10 @@ main(int argc, char *argv[])
 		return drawMain();
 	if (argc > 1 && strcmp(argv[1], "hotkeys") == 0)
 		return hotkeysMain();
+	if (argc > 1 && strcmp(argv[1], "apphotkey-try") == 0)
+		return appHotKeyTryMain(argc, argv);
+	if (argc > 1 && strcmp(argv[1], "apphotkey") == 0)
+		return appHotKeyMain(argc, argv);
 	if (argc > 1 && strcmp(argv[1], "gamma") == 0)
 		return gammaMain();
 	if (argc > 1 && strcmp(argv[1], "watch") == 0)
@@ -1309,6 +1425,7 @@ main(int argc, char *argv[])
 	testShadow();
 	testSurfaces();
 	testEvents();
+	testAppHotKeys(argv[0]);
 	testClientExit(argv[0]);
 	printf("skylight-test: %d passed, %d failed\n", passed, failed);
 	return failed;
