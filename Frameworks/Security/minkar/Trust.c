@@ -112,6 +112,7 @@ struct __SecTrust {
     Boolean anchorsOnly;
     CFDateRef verifyDate;             /* NULL: now */
     CFDataRef exceptions;
+    CFTypeRef ocspResponses;          /* given by the app, kept; not checked */
     Boolean evaluated;
     SecTrustResultType result;
     OSStatus failure;                 /* the first failure reported */
@@ -123,7 +124,7 @@ struct __SecTrust {
 
 static void trustFinalize(CFTypeRef cf) {
     struct __SecTrust *t = (struct __SecTrust *)cf;
-    CFTypeRef owned[] = { t->certificates, t->policies, t->anchors, t->verifyDate, t->exceptions, t->failures, t->chain };
+    CFTypeRef owned[] = { t->certificates, t->policies, t->anchors, t->verifyDate, t->exceptions, t->failures, t->chain, t->ocspResponses };
     for (size_t i = 0; i < sizeof(owned) / sizeof(*owned); i++)
         if (owned[i])
             CFRelease(owned[i]);
@@ -268,6 +269,21 @@ OSStatus SecTrustSetVerifyDate(SecTrustRef trust, CFDateRef verifyDate) {
 /* Whether missing intermediates and revocation may be fetched from the
    network. Evaluation here uses only the certificates given and the
    anchors, so the flag is kept and reported, and changes no result. */
+/* OCSP responses the app got (stapled, say): kept with the trust. No
+   revocation is checked yet, so they change no result. */
+OSStatus SecTrustSetOCSPResponse(SecTrustRef trust, CFTypeRef responseData) {
+    struct __SecTrust *t = (struct __SecTrust *)trust;
+    if (t == NULL)
+        return errSecParam;
+    if (responseData != NULL && CFGetTypeID(responseData) != CFDataGetTypeID() &&
+        CFGetTypeID(responseData) != CFArrayGetTypeID())
+        return errSecParam;
+    pthread_mutex_lock(&t->lock);
+    replace(&t->ocspResponses, responseData);
+    pthread_mutex_unlock(&t->lock);
+    return errSecSuccess;
+}
+
 OSStatus SecTrustSetNetworkFetchAllowed(SecTrustRef trust, Boolean allowFetch) {
     struct __SecTrust *t = (struct __SecTrust *)trust;
     if (t == NULL)

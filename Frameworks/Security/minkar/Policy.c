@@ -38,7 +38,7 @@ static SecPolicyRef createPolicy(CFStringRef oid, Boolean server, CFStringRef ho
     struct __SecPolicy *p = _SecCreateInstance(SecPolicyGetTypeID(), sizeof(struct __SecPolicy));
     if (p == NULL)
         return NULL;
-    p->oid = CFRetain(oid);
+    p->oid = oid != NULL ? CFRetain(oid) : NULL;
     p->server = server;
     p->hostname = hostname != NULL ? CFStringCreateCopy(NULL, hostname) : NULL;
     return p;
@@ -52,22 +52,33 @@ SecPolicyRef SecPolicyCreateSSL(Boolean server, CFStringRef hostname) {
     return createPolicy(kSecPolicyAppleSSL, server, hostname);
 }
 
+/* A revocation policy. Trust evaluation checks no revocation (no OCSP or
+   CRL client yet): a revocation policy adds no check, as when the status
+   cannot be fetched and no positive response is required. It has no
+   identifier among the properties (the documentation gives none). */
+SecPolicyRef SecPolicyCreateRevocation(CFOptionFlags revocationFlags) {
+    (void)revocationFlags;
+    return createPolicy(NULL, false, NULL);
+}
+
 CFDictionaryRef SecPolicyCopyProperties(SecPolicyRef policyRef) {
     struct __SecPolicy *p = (struct __SecPolicy *)policyRef;
     CFMutableDictionaryRef d;
     if (p == NULL)
         return NULL;
     d = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    CFDictionarySetValue(d, kSecPolicyOid, p->oid);
+    if (p->oid)
+        CFDictionarySetValue(d, kSecPolicyOid, p->oid);
     if (p->hostname)
         CFDictionarySetValue(d, kSecPolicyName, p->hostname);
-    if (CFEqual(p->oid, kSecPolicyAppleSSL))
+    if (p->oid != NULL && CFEqual(p->oid, kSecPolicyAppleSSL))
         CFDictionarySetValue(d, kSecPolicyClient, p->server ? kCFBooleanFalse : kCFBooleanTrue);
     return d;
 }
 
 Boolean _SecPolicyIsSSL(SecPolicyRef policy) {
-    return policy != NULL && CFEqual(((struct __SecPolicy *)policy)->oid, kSecPolicyAppleSSL);
+    CFStringRef oid = policy != NULL ? ((struct __SecPolicy *)policy)->oid : NULL;
+    return oid != NULL && CFEqual(oid, kSecPolicyAppleSSL);
 }
 
 Boolean _SecPolicyIsServer(SecPolicyRef policy) {
