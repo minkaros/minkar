@@ -282,6 +282,8 @@ static FcPattern *patternFor(CFDictionaryRef attributes) {
     addString(p, FC_POSTSCRIPT_NAME, CFDictionaryGetValue(attributes, kCTFontNameAttribute));
     addString(p, FC_FAMILY, CFDictionaryGetValue(attributes, kCTFontFamilyNameAttribute));
     addString(p, FC_STYLE, CFDictionaryGetValue(attributes, kCTFontStyleNameAttribute));
+    /* The display name is the face's full name ("DejaVu Sans Bold"). */
+    addString(p, FC_FULLNAME, CFDictionaryGetValue(attributes, kCTFontDisplayNameAttribute));
     CFURLRef url = CFDictionaryGetValue(attributes, kCTFontURLAttribute);
     char path[PATH_MAX];
     if (url != NULL && CFGetTypeID(url) == CFURLGetTypeID() &&
