@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->86 marks in 42 files: 24 Minkar's own, 36 waiting and 26 open (21 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->87 marks in 43 files: 24 Minkar's own, 37 waiting and 26 open (21 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -308,6 +308,7 @@ it).
 | `darwin.d` | `UT_VFORK`'s value; what `cwd` and `root` give; in `psinfo_t` and `lwpsinfo_t`, the types of `pr_fname`, `pr_psargs`, `pr_clname` and `pr_lwpid`, which of illumos's members are left out, the Darwin members `pr_uniqueid` and `pr_basepri`, `pr_sname`'s 'I', and what `lwpsinfo_t`'s members are translated from (the order and the other types are illumos's since 14 Dec 2026, below); the binding version of `THREAD_TAG_*` (decided 10 Dec 2026) | The values written there; the library does not load on the reference build, so nothing in it can be measured |
 | `darwin.d` | `PR_IDLE`'s value and binding: illumos gives `0x00000400` and "1.4" (below) | `0x10000000` and "1.0", as written before; no translator sets it (decided 14 Dec 2026) |
 | `io.d` | What `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of `DTYPE_*`, of `fds` and of the `O_*` flags other than `O_RDONLY` (`bufinfo_t`'s order is illumos's and `O_RDONLY`'s binding was measured, 14 Dec 2026, below) | The values written there, for the same reason |
+| `QLThumbnailErrors.h` | The string of `QLThumbnailErrorDomain` (the documentation gives the name and the `QLThumbnailError` codes, not the string) | Declared, not defined; the generator answers with `NSCocoaErrorDomain` errors (`NSFileReadNoSuchFileError`, `NSFileReadUnknownError`); no designated app imports the symbol |
 
 ### Open
 
