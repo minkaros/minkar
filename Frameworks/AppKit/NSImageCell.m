@@ -253,7 +253,7 @@ static CGFloat frameInset(NSImageFrameStyle style) {
      break;
 
     case NSImageFrameButton:
-     [[control graphicsStyle] drawPushButtonNormalInRect:frame defaulted:NO];
+     [_NSGraphicsStyleForView(control) drawPushButtonNormalInRect:frame defaulted:NO];
      frame=NSInsetRect(frame,4,4);
      break;
    }

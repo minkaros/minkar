@@ -145,6 +145,11 @@ APPKIT_EXPORT NSColor *_NSMenuBarTextColor(void);
 - (void)drawTextViewInsertionPointInRect:(NSRect)rect color:(NSColor *)color;
 @end
 
+/* The style a cell draws with: its view's, or the default one when it is
+   drawn with no view (drawWithFrame:inView:nil, as LibreOffice draws its
+   native controls into its own context). */
+APPKIT_EXPORT NSGraphicsStyle *_NSGraphicsStyleForView(NSView *view);
+
 @interface NSView (NSGraphicsStyle)
 - (NSGraphicsStyle *)graphicsStyle;
 @end

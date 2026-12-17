@@ -213,7 +213,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    if([self isBezeled]){
     [[NSColor textBackgroundColor] setFill];
     NSRectFill(valueRect);
-    [[control graphicsStyle] drawTextFieldBorderInRect:valueRect bezeledNotLine:YES];
+    [_NSGraphicsStyleForView(control) drawTextFieldBorderInRect:valueRect bezeledNotLine:YES];
    }
 
    valueRect=[self titleRectForBounds:frame];

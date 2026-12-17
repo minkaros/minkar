@@ -863,7 +863,7 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
 
     default:
      if(![self isBordered]){
-      [[_controlView graphicsStyle] drawUnborderedButtonInRect:frame defaulted:defaulted];
+      [_NSGraphicsStyleForView(_controlView) drawUnborderedButtonInRect:frame defaulted:defaulted];
      }
      else {
       /* Atlas's push buttons: a face of one height for each control size,
@@ -876,11 +876,11 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
        frame.size.height=height;
       }
       if(([self highlightsBy]&NSPushInCellMask) && [self isHighlighted])
-       [[_controlView graphicsStyle] drawPushButtonPressedInRect:frame];
+       [_NSGraphicsStyleForView(_controlView) drawPushButtonPressedInRect:frame];
       else if([self isVisuallyHighlighted])
-       [[_controlView graphicsStyle] drawPushButtonHighlightedInRect:frame];
+       [_NSGraphicsStyleForView(_controlView) drawPushButtonHighlightedInRect:frame];
       else
-       [[_controlView graphicsStyle] drawPushButtonNormalInRect:frame defaulted:defaulted];
+       [_NSGraphicsStyleForView(_controlView) drawPushButtonNormalInRect:frame defaulted:defaulted];
      }
      break;
    }
@@ -897,7 +897,7 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
     CGContextTranslateCTM(ctx,0,rect.size.height);
     CGContextScaleCTM(ctx,1,-1);
    }
-   [[controlView graphicsStyle] drawButtonImage:image inRect:NSMakeRect(0,0,rect.size.width,rect.size.height) enabled:enabled mixed:mixed];
+   [_NSGraphicsStyleForView(controlView) drawButtonImage:image inRect:NSMakeRect(0,0,rect.size.width,rect.size.height) enabled:enabled mixed:mixed];
    CGContextRestoreGState(ctx);
 }
 
@@ -1127,7 +1127,7 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize,NSSize frameSize,NSIma
    if(image==nil)
     imageSize=NSMakeSize(0,0);
    else if(_controlView)
-    imageSize=[[_controlView graphicsStyle] sizeOfButtonImage:image enabled:enabled mixed:mixed];
+    imageSize=[_NSGraphicsStyleForView(_controlView) sizeOfButtonImage:image enabled:enabled mixed:mixed];
     else
     imageSize=[image size];
 

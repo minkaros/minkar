@@ -358,7 +358,7 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
     switch([self bezelStyle]){
      default:
      case NSTextFieldSquareBezel:
-    [[control graphicsStyle] drawTextFieldBorderInRect:frame bezeledNotLine:YES];
+    [_NSGraphicsStyleForView(control) drawTextFieldBorderInRect:frame bezeledNotLine:YES];
     backRect=NSInsetRect(backRect,-1,-1);
       break;
 
@@ -378,7 +378,7 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
    }
    else {
     if([self isBordered]){
-     [[control graphicsStyle] drawTextFieldBorderInRect:frame bezeledNotLine:NO];
+     [_NSGraphicsStyleForView(control) drawTextFieldBorderInRect:frame bezeledNotLine:NO];
      backRect=NSInsetRect(backRect,-1,-1);
     }
    }
