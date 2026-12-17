@@ -560,14 +560,44 @@ static struct {
 	bool		idle;		/* and is done with it */
 } da;
 
+/*
+ * The image's disk, its slices, and the disks built on them, such as an
+ * APFS container's synthesized disk: an IOMedia above in the registry is
+ * the image's disk.
+ */
 static bool
 da_ours(DADiskRef disk)
 {
 	const char *bsd = DADiskGetBSDName(disk);
 	size_t n = strlen(da.disk);
+	io_service_t media;
+	io_iterator_t it;
+	io_registry_entry_t e;
+	bool ours = false;
 
-	return (bsd != NULL && n > 0 && strncmp(bsd, da.disk, n) == 0 &&
-	    (bsd[n] == '\0' || bsd[n] == 's'));
+	if (bsd == NULL || n == 0)
+		return (false);
+	if (strncmp(bsd, da.disk, n) == 0 && (bsd[n] == '\0' || bsd[n] == 's'))
+		return (true);
+	media = DADiskCopyIOMedia(disk);
+	if (media == MACH_PORT_NULL)
+		return (false);
+	if (IORegistryEntryCreateIterator(media, kIOServicePlane,
+	    kIORegistryIterateRecursively | kIORegistryIterateParents,
+	    &it) == KERN_SUCCESS) {
+		while (!ours && (e = IOIteratorNext(it)) != 0) {
+			char name[64];
+
+			if (IOObjectConformsTo(e, "IOMedia") &&
+			    string_property(e, "BSD Name", name, sizeof(name)) &&
+			    strcmp(name, da.disk) == 0)
+				ours = true;
+			IOObjectRelease(e);
+		}
+		IOObjectRelease(it);
+	}
+	IOObjectRelease(media);
+	return (ours);
 }
 
 /* diskarbitrationd's own mounts of the image's volumes are ours to make. */
@@ -612,6 +642,30 @@ da_open(void)
 	DASessionScheduleWithRunLoop(da.session, CFRunLoopGetCurrent(),
 	    kCFRunLoopDefaultMode);
 	return (true);
+}
+
+/* Runs the session until cond, or seconds pass. */
+static bool da_wait(bool *cond, double seconds);
+
+/*
+ * Waits for diskarbitrationd to be done with the image's disks, and with
+ * the disks that appear after (an APFS container's, published once its
+ * driver has read the partition), so -nomount's dissent covers them all.
+ */
+static void
+da_settle(void)
+{
+	bool never = false;
+	int rounds;
+
+	if (!da_wait(&da.appeared, 10))
+		return;
+	for (rounds = 0; rounds < 10; rounds++) {
+		da_wait(&da.idle, 30);
+		da_wait(&never, 1.0);
+		if (da.idle)
+			break;
+	}
 }
 
 /* Runs the session until cond, or seconds pass. */
@@ -808,8 +862,7 @@ attached:
 	if (usingda) {
 		/* diskarbitrationd probes the volumes: let it finish. */
 		strlcpy(da.disk, disk, sizeof(da.disk));
-		if (da_wait(&da.appeared, 10))
-			da_wait(&da.idle, 30);
+		da_settle();
 	} else
 		usleep(500000);	/* the partitions are published after */
 	n = list_media(disk, m, 32);
