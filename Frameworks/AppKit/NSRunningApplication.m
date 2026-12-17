@@ -100,14 +100,31 @@ static NSLock *applicationsLock;
     return result;
 }
 
+/*
+ * The app ended: its object says so, to key-value observers too (of
+ * "terminated", and of "isTerminated", the key path NSStringFromSelector
+ * gives for the getter, which apps observe).
+ */
 + (NSRunningApplication *)_applicationTerminated:(const LSSessionApp *)app {
     NSRunningApplication *result = [self _applicationForSessionApp:app];
+    BOOL changed;
 
+    [applicationsLock lock];
+    changed = !result->_terminated;
+    [applicationsLock unlock];
+    if (changed) {
+        [result willChangeValueForKey:@"terminated"];
+        [result willChangeValueForKey:@"isTerminated"];
+    }
     [applicationsLock lock];
     result->_terminated = YES;
     result->_active = NO;
     [applications removeObjectForKey:[NSNumber numberWithInt:app->pid]];
     [applicationsLock unlock];
+    if (changed) {
+        [result didChangeValueForKey:@"isTerminated"];
+        [result didChangeValueForKey:@"terminated"];
+    }
     return result;
 }
 
