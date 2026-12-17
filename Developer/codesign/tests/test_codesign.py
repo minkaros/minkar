@@ -188,6 +188,58 @@ class CodesignTests(unittest.TestCase):
         with self.assertRaises(codesign.SignError):
             codesign.verify(exe)
 
+    def test_seals_a_bundles_resources(self):
+        contents = os.path.join(self.dir, 'Tool.app', 'Contents')
+        for d in ('MacOS', 'Resources/en.lproj', 'Resources/Base.lproj'):
+            os.makedirs(os.path.join(contents, d))
+        with open(os.path.join(contents, 'Info.plist'), 'wb') as f:
+            f.write(plistlib.dumps({'CFBundleIdentifier': 'org.example.Tool'}))
+        files = {'PkgInfo': b'APPL????', 'Resources/icon.png': b'png', 'Resources/en.lproj/Main.strings': b'x',
+                 'Resources/Base.lproj/Main.nib': b'nib', 'Resources/en.lproj/locversion.plist': b'v',
+                 'Resources/.DS_Store': b'ds'}
+        for rel, data in files.items():
+            with open(os.path.join(contents, rel), 'wb') as f:
+                f.write(data)
+        os.symlink('icon.png', os.path.join(contents, 'Resources', 'alias.png'))
+        exe = os.path.join(contents, 'MacOS', 'Tool')
+        self.write(synthetic_macho(), exe)
+        codesign.sign(exe)
+        codesign.verify(exe)
+        seal_path = os.path.join(contents, '_CodeSignature', 'CodeResources')
+        with open(seal_path, 'rb') as f:
+            raw = f.read()
+        seal = plistlib.loads(raw)
+        self.assertEqual(sorted(seal['files2']), ['Resources/Base.lproj/Main.nib', 'Resources/alias.png',
+                                                  'Resources/en.lproj/Main.strings', 'Resources/icon.png'])
+        self.assertEqual(seal['files2']['Resources/icon.png'], {'hash2': hashlib.sha256(b'png').digest()})
+        self.assertEqual(seal['files2']['Resources/alias.png'], {'symlink': 'icon.png'})
+        self.assertTrue(seal['files2']['Resources/en.lproj/Main.strings']['optional'])
+        self.assertNotIn('optional', seal['files2']['Resources/Base.lproj/Main.nib'])
+        self.assertEqual(seal['files']['Resources/icon.png'], hashlib.sha1(b'png').digest())
+        self.assertEqual(seal['files']['Resources/en.lproj/Main.strings'],
+                         {'hash': hashlib.sha1(b'x').digest(), 'optional': True})
+        cd = self.blobs(exe)[codesign.CSSLOT_CODEDIRECTORY]
+        hash_offset = struct.unpack_from('>I', cd, 16)[0]
+        slot = cd[hash_offset - 3 * 32:hash_offset - 2 * 32]
+        self.assertEqual(slot, hashlib.sha256(raw).digest())
+        # A resource changed, added, removed: no longer valid.
+        for change in ('change', 'add', 'remove'):
+            if change == 'change':
+                path = os.path.join(contents, 'Resources', 'icon.png')
+                with open(path, 'ab') as f:
+                    f.write(b'!')
+            elif change == 'add':
+                path = os.path.join(contents, 'Resources', 'new.txt')
+                with open(path, 'wb') as f:
+                    f.write(b'new')
+            else:
+                path = os.path.join(contents, 'Resources', 'alias.png')
+                os.unlink(path)
+            with self.assertRaises(codesign.SignError):
+                codesign.verify(exe)
+            codesign.sign(exe, force=True)
+            codesign.verify(exe)
+
     def test_keeps_hard_links(self):
         link = os.path.join(self.dir, 'tool-link')
         os.link(self.path, link)

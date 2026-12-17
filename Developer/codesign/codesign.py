@@ -38,11 +38,18 @@ The signature is an embedded SuperBlob with a SHA-256 CodeDirectory
 (version 0x20400), an empty requirements set and, when given, the XML
 entitlements, which the kernel reads through IOUserClient entitlement
 checks. Ad-hoc signatures carry no certificate.
+
+A bundle's main executable (Contents/MacOS/NAME) also seals the bundle's
+resources: Contents/_CodeSignature/CodeResources lists every file's
+SHA-256 (and, for the legacy list, SHA-1) by the resource rules of the
+reference's open-source libsecurity_codesigning (BundleDiskRep's default
+rules, APSL), and its hash goes in the CodeDirectory's resource slot.
 """
 
 import hashlib
 import os
 import plistlib
+import re
 import struct
 import sys
 
@@ -59,6 +66,7 @@ CSMAGIC_EMBEDDED_ENTITLEMENTS = 0xFADE7171
 CSSLOT_CODEDIRECTORY = 0
 CSSLOT_INFOSLOT = 1
 CSSLOT_REQUIREMENTS = 2
+CSSLOT_RESOURCEDIR = 3
 CSSLOT_ENTITLEMENTS = 5
 SPECIAL_SLOTS = 5               # slots 1 (Info.plist) to 5 (entitlements)
 
@@ -85,6 +93,110 @@ def bundle_info_plist(path):
         return None
     info = os.path.join(contents, 'Info.plist')
     return info if os.path.isfile(info) else None
+
+
+# The default resource rules of a bundle with a Resources directory
+# (libsecurity_codesigning's BundleDiskRep::defaultResourceRules, APSL):
+# pattern -> True or {weight, optional, omit, nested}.
+RESOURCE_RULES = {
+    '^version.plist$': True,
+    '^Resources/': True,
+    '^Resources/.*\\.lproj/': {'optional': True, 'weight': 1000.0},
+    '^Resources/Base\\.lproj/': {'weight': 1010.0},
+    '^Resources/.*\\.lproj/locversion.plist$': {'omit': True, 'weight': 1100.0},
+}
+RESOURCE_RULES2 = {
+    '^.*': True,
+    '^[^/]+$': {'nested': True, 'weight': 10.0},
+    '^(Frameworks|SharedFrameworks|PlugIns|Plug-ins|XPCServices|Helpers|MacOS|Library/(Automator|Spotlight|LoginItems))/':
+        {'nested': True, 'weight': 10.0},
+    '.*\\.dSYM($|/)': {'weight': 11.0},
+    '^(.*/)?\\.DS_Store$': {'omit': True, 'weight': 2000.0},
+    '^Info\\.plist$': {'omit': True, 'weight': 20.0},
+    '^version\\.plist$': {'weight': 20.0},
+    '^embedded\\.provisionprofile$': {'weight': 20.0},
+    '^PkgInfo$': {'omit': True, 'weight': 20.0},
+    '^Resources/': {'weight': 20.0},
+    '^Resources/.*\\.lproj/': {'optional': True, 'weight': 1000.0},
+    '^Resources/Base\\.lproj/': {'weight': 1010.0},
+    '^Resources/.*\\.lproj/locversion.plist$': {'omit': True, 'weight': 1100.0},
+}
+
+
+def best_rule(rules, exclusions, relpath):
+    """The rule that applies to relpath (the highest weight among those
+    that match), as a dict; 'exclude' for an excluded path; None if none
+    matches."""
+    for pattern in exclusions:
+        if re.search(pattern, relpath):
+            return 'exclude'
+    best = None
+    for pattern, value in rules.items():
+        if re.search(pattern, relpath):
+            rule = value if isinstance(value, dict) else {}
+            weight = rule.get('weight', 1)
+            if best is None or weight > best[0]:
+                best = (weight, rule)
+    return best[1] if best else None
+
+
+def code_signature_cdhash(path):
+    """The cdhash of signed code (its CodeDirectory's SHA-256, truncated)."""
+    _, _, blobs = read_signature(path)
+    return hashlib.sha256(blobs[CSSLOT_CODEDIRECTORY]).digest()[:20]
+
+
+def resource_seal(contents, executable):
+    """The CodeResources property list of the bundle whose Contents
+    directory is contents, its main executable left out."""
+    exclusions = ['^_CodeSignature$', '^CodeResources$', '^_MASReceipt$',
+                  '^' + re.escape(os.path.relpath(executable, contents)) + '$']
+    files, files2 = {}, {}
+    for root, dirs, names in os.walk(contents):
+        dirs.sort()
+        rel_root = os.path.relpath(root, contents)
+        rel_root = '' if rel_root == '.' else rel_root + '/'
+        for d in list(dirs):
+            rule = best_rule(RESOURCE_RULES2, exclusions, rel_root + d)
+            full = os.path.join(root, d)
+            if rule == 'exclude':
+                dirs.remove(d)
+            elif os.path.islink(full):
+                dirs.remove(d)
+                names.append(d)
+            elif rule and rule.get('nested') and '.' in d:
+                raise SignError('%s: nested code (%s) is not sealed by this codesign' % (contents, rel_root + d))
+        for name in sorted(names):
+            rel = rel_root + name
+            full = os.path.join(root, name)
+            rule = best_rule(RESOURCE_RULES2, exclusions, rel)
+            if rule is None or rule == 'exclude' or rule.get('omit'):
+                continue
+            if os.path.islink(full):
+                seal = {'symlink': os.readlink(full)}
+            elif rule.get('nested'):
+                # Code beside the main executable: its cdhash and its
+                # (ad-hoc, implicit) designated requirement.
+                try:
+                    cdhash = code_signature_cdhash(full)
+                except SignError:
+                    raise SignError('%s: %s is not signed code' % (contents, rel))
+                seal = {'cdhash': cdhash, 'requirement': 'cdhash H"%s"' % cdhash.hex()}
+            else:
+                with open(full, 'rb') as f:
+                    seal = {'hash2': hashlib.sha256(f.read()).digest()}
+            if rule.get('optional'):
+                seal['optional'] = True
+            files2[rel] = seal
+            # The legacy (v1) list: regular files its own rules name.
+            rule1 = best_rule(RESOURCE_RULES, exclusions, rel)
+            if os.path.islink(full) or not os.path.isfile(full) or rule1 is None or rule1 == 'exclude' \
+                    or rule1.get('omit'):
+                continue
+            with open(full, 'rb') as f:
+                sha1 = hashlib.sha1(f.read()).digest()
+            files[rel] = {'hash': sha1, 'optional': True} if rule1.get('optional') else sha1
+    return {'files': files, 'files2': files2, 'rules': RESOURCE_RULES, 'rules2': RESOURCE_RULES2}
 
 
 def align(value, to):
@@ -219,6 +331,14 @@ def sign(path, identifier=None, entitlements=None, force=False, flags=0):
                 raise SignError('%s: cannot read Info.plist: %s' % (path, e))
     if identifier is None:
         identifier = os.path.basename(path)
+    # Its resources, sealed before the CodeDirectory is made.
+    contents = os.path.dirname(info) if info is not None else None
+    if contents is not None and os.path.isdir(os.path.join(contents, 'Resources')):
+        seal = plistlib.dumps(resource_seal(contents, os.path.abspath(path)), fmt=plistlib.FMT_XML)
+        os.makedirs(os.path.join(contents, '_CodeSignature'), exist_ok=True)
+        with open(os.path.join(contents, '_CodeSignature', 'CodeResources'), 'wb') as f:
+            f.write(seal)
+        special[CSSLOT_RESOURCEDIR] = seal
     entries = [(CSSLOT_REQUIREMENTS, special[CSSLOT_REQUIREMENTS])]
     if entitlements is not None:
         try:
@@ -333,6 +453,20 @@ def verify(path, verbose=False):
             with open(info, 'rb') as f:
                 if hashlib.sha256(f.read()).digest() != expect:
                     raise SignError('%s: Info.plist was modified' % path)
+    if nspecial >= CSSLOT_RESOURCEDIR:
+        expect = cd[hash_offset - CSSLOT_RESOURCEDIR * HASH_SIZE:hash_offset - (CSSLOT_RESOURCEDIR - 1) * HASH_SIZE]
+        if expect != b'\0' * HASH_SIZE:
+            info = bundle_info_plist(path)
+            seal = os.path.join(os.path.dirname(info), '_CodeSignature', 'CodeResources') if info else None
+            if seal is None or not os.path.isfile(seal):
+                raise SignError('%s: resources are sealed but CodeResources is missing' % path)
+            with open(seal, 'rb') as f:
+                if hashlib.sha256(f.read()).digest() != expect:
+                    raise SignError('%s: CodeResources was modified' % path)
+            current = resource_seal(os.path.dirname(info), os.path.abspath(path))
+            with open(seal, 'rb') as f:
+                if plistlib.load(f) != current:
+                    raise SignError('%s: a sealed resource was modified, added or removed' % path)
     if verbose:
         ident = cd[ident_offset:cd.index(b'\0', ident_offset)].decode()
         print('%s: valid on disk (identifier %s, flags 0x%x, %d pages)'
