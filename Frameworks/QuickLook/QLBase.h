@@ -16,8 +16,10 @@
 extern "C" {
 #endif
 
-/* A thumbnail of url no bigger than maxThumbnailSize, from the generator
-   of its type; NULL without one. */
+/* A thumbnail of url that fits in maxThumbnailSize (points) times the
+   scale factor (kQLThumbnailOptionScaleFactorKey), keeping its aspect
+   ratio: from the generator of its type, else for an image or a PDF;
+   NULL when there is none. Made in the calling process, synchronously. */
 CF_EXPORT CGImageRef QLThumbnailImageCreate(CFAllocatorRef allocator, CFURLRef url, CGSize maxThumbnailSize,
                                             CFDictionaryRef options);
 

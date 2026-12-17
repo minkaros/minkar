@@ -5,9 +5,10 @@
  *
  * Quick Look generators: plug-ins (CFPlugIn, of type kQLGeneratorTypeID)
  * that make a document's thumbnail and preview, and the calls they make
- * on the requests their host hands them. There is no Quick Look host
- * yet; the requests are made with _QLPreviewRequestCreate and
- * _QLThumbnailRequestCreate (private), which a host will use.
+ * on the requests their host hands them. The requests are made with
+ * _QLPreviewRequestCreate and _QLThumbnailRequestCreate (private):
+ * QLThumbnailImageCreate asks a generator for a thumbnail in the calling
+ * process; nothing asks for previews yet.
  */
 
 #ifndef __QLGENERATOR__

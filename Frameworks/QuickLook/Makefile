@@ -3,19 +3,22 @@
 # Part of Minkar.
 #
 # QuickLook.framework: the Quick Look generators' API (thumbnail and
-# preview requests) and QLThumbnailImageCreate.
+# preview requests) and QLThumbnailImageCreate, which makes a file's
+# thumbnail in the calling process: from an installed generator, or for
+# images (ImageIO, in CoreGraphics) and PDFs; the file's type comes from
+# LaunchServices (CoreServices).
 
 SUBDIR =
 MK_WERROR = no
 FRAMEWORK = QuickLook
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = QuickLook.c
+SRCS = QuickLook.c QLThumbnailImage.c
 HEADERS = QuickLook.h QLBase.h QLGenerator.h
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
 CFLAGS += -I${.CURDIR:H} -F${FMWKS} -Wno-nullability-completeness
-LDFLAGS += -F${FMWKS} -framework CoreGraphics -framework CoreFoundation
+LDFLAGS += -F${FMWKS} -framework CoreServices -framework CoreGraphics -framework CoreFoundation
 
 fmwk-install-hook:
 	mkdir -p ${MINKAR_SDKROOT}/System/Library/Frameworks \

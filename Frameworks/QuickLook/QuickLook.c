@@ -198,12 +198,3 @@ CGImageRef _QLThumbnailRequestCopyImage(QLThumbnailRequestRef t) {
     return CGImageRetain(R(t)->image);
 }
 
-/* Applications: a document's thumbnail. There is no Quick Look host to
-   ask a generator yet. */
-CGImageRef QLThumbnailImageCreate(CFAllocatorRef allocator, CFURLRef url, CGSize maxThumbnailSize, CFDictionaryRef options) {
-    (void)allocator;
-    (void)url;
-    (void)maxThumbnailSize;
-    (void)options;
-    return NULL;
-}
