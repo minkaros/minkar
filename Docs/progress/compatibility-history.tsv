@@ -7,3 +7,4 @@ date	commit	product	works	window	changed
 2026-12-16	7af9fba731	26.0	7	10	no change
 2026-12-16	139bb69865	26.0	7	10	no change
 2026-12-16	99950db8e4	26.0	7	10	LibreOffice no-load -> at-start
+2026-12-17	07e65d9b6e	26.0	7	11	LibreOffice at-start -> window
