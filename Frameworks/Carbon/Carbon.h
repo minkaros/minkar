@@ -14,6 +14,7 @@
 #include <ApplicationServices/ApplicationServices.h>
 #include <Carbon/HIToolbox.h>
 #include <Carbon/Events.h>
+#include <Carbon/CarbonEvents.h>
 #include <Carbon/TextInputSources.h>
 
 #endif

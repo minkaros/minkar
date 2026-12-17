@@ -13,8 +13,8 @@ FMWK_VERSION = A
 # has no source yet.
 FMWK_COMPAT_VERSION = 2.0.0
 FMWK_CURRENT_VERSION = 1.0.0
-SRCS = HIToolbox.c HIShape.c HITheme.c TextInputSources.c CarbonEventStubs.c
-HEADERS = Carbon.h HIToolbox.h HIShape.h HITheme.h MacWindows.h Events.h TextInputSources.h
+SRCS = HIToolbox.c HIShape.c HITheme.c TextInputSources.c CarbonEvents.c CarbonEventStubs.c
+HEADERS = Carbon.h HIToolbox.h HIShape.h HITheme.h MacWindows.h Events.h TextInputSources.h CarbonEvents.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
