@@ -1790,7 +1790,18 @@ static BOOL presentationOptionsValid(NSApplicationPresentationOptions o) {
 }
 
 -(BOOL)_presentationHidesMenuBar {
-   return ([self presentationOptions]&(NSApplicationPresentationHideMenuBar|NSApplicationPresentationAutoHideMenuBar))!=0;
+   return ([self presentationOptions]&(NSApplicationPresentationHideMenuBar|NSApplicationPresentationAutoHideMenuBar))!=0 ||
+          ![NSMenu menuBarVisible];
+}
+
+/* +[NSMenu setMenuBarVisible:]: the app's own menu bar, while it is in front. */
+-(void)_menuBarVisibilityChanged {
+   if(_isActive && _activationPolicy==NSApplicationActivationPolicyRegular){
+    if([self _presentationHidesMenuBar])
+     [NSMenuBarWindow _hideMenuBars];
+    else
+     [NSMenuBarWindow _showMenuBars];
+   }
 }
 
 /* What is in effect: the front app's options (this app's while it is). */

@@ -94,6 +94,10 @@ void _NSAppearancePop(BOOL was);
 /* Room around a callout for its shadow. */
 static const CGFloat kCalloutShadowMargin = 12;
 
+@interface NSApplication (NSMenuBarVisibility)
+-(void)_menuBarVisibilityChanged;
+@end
+
 @implementation NSMenu
 
 /* Opens the menu with its top left (or the given item's) at a point on
@@ -233,6 +237,22 @@ static const CGFloat kCalloutShadowMargin = 12;
 
 /* The view hears of it before the menu opens and after it closes, as on
    the reference (a view may change the menu then). */
+/* Whether the app's menu bar shows while it is in front: hidden, it is
+   neither seen nor chosen from, as with the presentation options that
+   hide it. */
+static BOOL menuBarHidden;
+
++(BOOL)menuBarVisible {
+   return !menuBarHidden;
+}
+
++(void)setMenuBarVisible:(BOOL)visible {
+   if(menuBarHidden==!visible)
+    return;
+   menuBarHidden=!visible;
+   [NSApp _menuBarVisibilityChanged];
+}
+
 +(void)popUpContextMenu:(NSMenu *)menu withEvent:(NSEvent *)event forView:(NSView *)view {
    NSWindow *window=[event window]?[event window]:[view window];
 

@@ -47,6 +47,8 @@ typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
 }
 
 + (void)popUpContextMenu:(NSMenu *)menu withEvent:(NSEvent *)event forView:(NSView *)view;
++ (BOOL)menuBarVisible;
++ (void)setMenuBarVisible:(BOOL)visible;
 + (void)popUpContextMenu:(NSMenu *)menu withEvent:(NSEvent *)event forView:(NSView *)view withFont:(NSFont *)font;
 - (BOOL)popUpMenuPositioningItem:(NSMenuItem *)item atLocation:(NSPoint)location inView:(NSView *)view;
 
