@@ -135,9 +135,13 @@ CFTypeRef CTFontDescriptorCopyAttribute(CTFontDescriptorRef descriptor, CFString
         return NULL;
     CFTypeRef value = CFDictionaryGetValue(descriptor->attributes, attribute);
     /* Every font fontconfig finds is enabled: the font manager has no
-       disabled fonts. */
-    if (value == NULL && CFEqual(attribute, kCTFontEnabledAttribute))
-        value = kCFBooleanTrue;
+       disabled fonts. A number, non-zero when enabled, as programs read it
+       (LibreOffice's vcl/quartz/SystemFontList.cxx, MPL-2.0, takes it with
+       CFNumberGetValue as an int). */
+    if (value == NULL && CFEqual(attribute, kCTFontEnabledAttribute)) {
+        int enabled = 1;
+        return CFNumberCreate(NULL, kCFNumberIntType, &enabled);
+    }
     return value != NULL ? CFRetain(value) : NULL;
 }
 
