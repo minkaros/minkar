@@ -93,6 +93,8 @@ SUBDIR += QuickLookUI
 SUBDIR += Quartz
 # Empty, so that LibreOffice's libclewlo loads (decided 16 Dec 2026).
 SUBDIR += OpenCL
+# Private, empty: LibreOffice's libvclplug_osxlo links it (16 Dec 2026).
+SUBDIR += ../PrivateFrameworks/CoreUI
 # Frameworks Firefox links (13 Nov 2026): what it needs to load, each with
 # what Minkar can do today (see each Makefile).
 SUBDIR += AudioUnit
