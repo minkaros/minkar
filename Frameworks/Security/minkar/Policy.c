@@ -16,6 +16,9 @@ const CFStringRef kSecPolicyClient = CFSTR("SecPolicyClient");
 
 const CFStringRef kSecPolicyAppleX509Basic = CFSTR("1.2.840.113635.100.1.2");
 const CFStringRef kSecPolicyAppleSSL = CFSTR("1.2.840.113635.100.1.3");
+const CFStringRef kSecPolicyAppleCodeSigning = CFSTR("1.2.840.113635.100.1.16");
+const CFStringRef kSecPolicyAppleTimeStamping = CFSTR("1.2.840.113635.100.1.20");
+const CFStringRef kSecPolicyAppleSoftwareSigning = CFSTR("1.2.840.113635.100.1.64");
 
 /* A policy: its identifier, and for SSL whether it checks a server and
    which name. */
@@ -59,6 +62,42 @@ SecPolicyRef SecPolicyCreateSSL(Boolean server, CFStringRef hostname) {
 SecPolicyRef SecPolicyCreateRevocation(CFOptionFlags revocationFlags) {
     (void)revocationFlags;
     return createPolicy(NULL, false, NULL);
+}
+
+/* Code signing (a signer's chain to the vendor's roots, the leaf for
+   code signing) and time stamping (a time-stamping authority's chain to
+   them, the leaf for time stamping): see Trust.c. */
+SecPolicyRef SecPolicyCreateAppleTimeStamping(void) {
+    return createPolicy(kSecPolicyAppleTimeStamping, false, NULL);
+}
+
+/* The vendor's own software-signing certificates: Minkar trusts none, so
+   no chain satisfies this policy. */
+SecPolicyRef SecPolicyCreateAppleSoftwareSigning(void) {
+    return createPolicy(kSecPolicyAppleSoftwareSigning, false, NULL);
+}
+
+/* A policy by its identifier: the ones above; for SSL, the name and side
+   from the properties. NULL for any other. */
+SecPolicyRef SecPolicyCreateWithProperties(CFTypeRef policyIdentifier, CFDictionaryRef properties) {
+    CFTypeRef name = properties != NULL ? CFDictionaryGetValue(properties, kSecPolicyName) : NULL;
+    CFTypeRef client = properties != NULL ? CFDictionaryGetValue(properties, kSecPolicyClient) : NULL;
+    if (policyIdentifier == NULL || CFGetTypeID(policyIdentifier) != CFStringGetTypeID())
+        return NULL;
+    if (CFEqual(policyIdentifier, kSecPolicyAppleX509Basic))
+        return SecPolicyCreateBasicX509();
+    if (CFEqual(policyIdentifier, kSecPolicyAppleSSL))
+        return SecPolicyCreateSSL(!(client != NULL && CFEqual(client, kCFBooleanTrue)),
+                                  name != NULL && CFGetTypeID(name) == CFStringGetTypeID() ? name : NULL);
+    if (CFEqual(policyIdentifier, kSecPolicyAppleCodeSigning) || CFEqual(policyIdentifier, kSecPolicyAppleTimeStamping) ||
+        CFEqual(policyIdentifier, kSecPolicyAppleSoftwareSigning))
+        return createPolicy(policyIdentifier, false, NULL);
+    return NULL;
+}
+
+Boolean _SecPolicyHasOid(SecPolicyRef policy, CFStringRef oid) {
+    CFStringRef own = policy != NULL ? ((struct __SecPolicy *)policy)->oid : NULL;
+    return own != NULL && CFEqual(own, oid);
 }
 
 CFDictionaryRef SecPolicyCopyProperties(SecPolicyRef policyRef) {

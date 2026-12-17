@@ -359,6 +359,10 @@ static CFStringRef kAMFINVRAMTrustedKeys = CFSTR("AMFITrustedKeys");
 
 CFArrayRef Requirement::Interpreter::getAdditionalTrustedAnchors()
 {
+#if defined(__MINKAR__)
+    /* Minkar: no trusted keys of AMFI in NVRAM. */
+    return NULL;
+#else
     __block CFRef<CFMutableArrayRef> keys = makeCFMutableArray(0);
 
     try {
@@ -399,6 +403,7 @@ CFArrayRef Requirement::Interpreter::getAdditionalTrustedAnchors()
         return NULL;
 
     return keys.yield();
+#endif
 }
 
 bool Requirement::Interpreter::appleLocalAnchored()
@@ -520,7 +525,9 @@ bool Requirement::Interpreter::trustedCert(int slot)
 SecTrustSettingsResult Requirement::Interpreter::trustSetting(SecCertificateRef cert, bool isAnchor)
 {
     // XXX: Not supported on embedded yet due to lack of supporting API
-#if TARGET_OS_OSX
+/* Minkar: no user or admin trust settings for code signing yet, so
+   "anchor trusted" holds for no certificate. */
+#if TARGET_OS_OSX && !defined(__MINKAR__)
 	// the SPI input is the uppercase hex form of the SHA-1 of the certificate...
 	assert(cert);
 	SHA1::Digest digest;

@@ -25,7 +25,13 @@
 
 #include "SecAppleAnchorPriv.h"
 #include "SecInternalReleasePriv.h"
+#if defined(__MINKAR__)
+/* Minkar: the few CF helpers used here, without SecCFWrappers.h (which
+   needs corecrypto). */
+#include <minkar_cfhelpers.h>
+#else
 #include "SecCFWrappers.h"
+#endif
 #include <Security/SecCertificatePriv.h>
 
 static CFDictionaryRef getAnchors(void);

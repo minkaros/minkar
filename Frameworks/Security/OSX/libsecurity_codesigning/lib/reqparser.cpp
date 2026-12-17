@@ -29,18 +29,29 @@
 #include "cserror.h"
 #include "codesigning_dtrace.h"
 #include <CoreFoundation/CoreFoundation.h>
+#if !defined(__MINKAR__)
 #include <security_utilities/osxcode.h>
+#endif
 #include <security_utilities/logging.h>
 
 namespace Security {
 namespace CodeSigning {
 
 
+#if defined(__MINKAR__)
+/* Minkar: the parser is linked into the framework, not loaded from the
+   csparser.bundle plug-in (osxcode.cpp is not built). */
+struct PluginHost {
+	PluginHost() : antlr(findAntlrPlugin()) { }
+	AntlrPlugin *antlr;
+};
+#else
 struct PluginHost {
 	PluginHost();
 	RefPointer<LoadableBundle> plugin;
 	AntlrPlugin *antlr;
 };
+#endif
 
 ModuleNexus<PluginHost> plugin;
 
@@ -49,6 +60,7 @@ ModuleNexus<PluginHost> plugin;
 // The PluginHost constructor runs under the protection of ModuleNexus's constructor,
 // so it doesn't have to worry about thread safety and such.
 //
+#if !defined(__MINKAR__)
 PluginHost::PluginHost()
 {
 	if (CFBundleRef securityFramework = CFBundleGetBundleWithIdentifier(CFSTR("com.apple.security")))
@@ -65,6 +77,7 @@ PluginHost::PluginHost()
     Syslog::warning("code signing problem: unable to load csparser plug-in");
 	MacOSError::throwMe(errSecCSInternalError);
 }
+#endif
 
 
 //

@@ -34,9 +34,16 @@ Apple open source (Darwin) - Apple Public Source License 2.0
   libresolv, copyfile, removefile (Libraries; removefile has parts
   under an MIT-style license, Libraries/Libsystem/removefile/LICENSE)
 - CoreFoundation, CFNetwork, Security (Frameworks/Security/OSX,
-  Frameworks/Security/securityd), OpenDirectory, DirectoryService,
+  Frameworks/Security/securityd; code signing, built into
+  Security.framework from libsecurity_codesigning, libsecurity_utilities
+  and libsecurity_cdsa_utilities), OpenDirectory, DirectoryService,
   DiskArbitration (Frameworks/DiskArbitration/APPLE_LICENSE)
 - syslog, configd (BSD)
+
+ANTLR 2 - public domain, credit asked
+(Frameworks/Security/OSX/libsecurity_codesigning/antlr2/LICENSE.txt)
+- The ANTLR 2 C++ runtime, which parses the code-signing requirement
+  language in Security.framework. ANTLR was developed by Terence Parr.
 
 Apple open source - what was under earlier versions of the APSL
 Versions 1.0, 1.1 and 1.2 of the APSL are not free licenses in the FSF's

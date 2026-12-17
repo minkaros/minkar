@@ -106,7 +106,18 @@ private:
 
 
 class SemaphoreWait {
+#if defined(__MINKAR__)
+	/* Minkar: clang moves a __block SemaphoreWait (LimitedAsync::perform)
+	   to the heap through a const copy; it passes the semaphore on, as the
+	   copy constructor below does. */
+public:
+	SemaphoreWait(const SemaphoreWait& originalWait)
+		: SemaphoreWait(const_cast<SemaphoreWait&>(originalWait)) {}
+private:
+	SemaphoreWait& operator=(const SemaphoreWait&);
+#else
 	NOCOPY(SemaphoreWait)
+#endif
 public:
 	SemaphoreWait(SemaphoreWait& originalWait);
 	SemaphoreWait(Semaphore& semaphore, dispatch_time_t timeout = DISPATCH_TIME_FOREVER);

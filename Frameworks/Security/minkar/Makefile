@@ -14,10 +14,13 @@ FMWK_COMPAT_VERSION = 1.0.0
 # Authorization is Apple's client (APSL, OSX/libsecurity_authorization),
 # which talks to authd (BSD/usr.sbin/authd), with its headers; only
 # AuthorizationExecuteWithPrivileges is ours (AuthorizationExecute.c).
-SRCS = SecBase.c AuthorizationExecute.c Authorization.c authutilities.c Keychain.c Crypto.c Transform.c Code.c \
+MINKAR_SRCS = SecBase.c AuthorizationExecute.c Keychain.c Crypto.c CertFields.c CMS.c Transform.c \
 	Policy.c Trust.c SecTask.c Identity.c
-HEADERS = Security.h SecBase.h include/Security/Authorization.h include/Security/AuthorizationTags.h \
-	include/Security/AuthorizationDB.h include/Security/AuthorizationPlugin.h SecItem.h SecKeychain.h SecCertificate.h SecKey.h SecImportExport.h SecTransform.h SecCode.h SecPolicy.h \
+SRCS = ${MINKAR_SRCS} Authorization.c authutilities.c
+HEADERS = Security.h SecBase.h SecBaseErrors.h include/Security/Authorization.h include/Security/AuthorizationTags.h \
+	include/Security/AuthorizationDB.h include/Security/AuthorizationPlugin.h SecItem.h SecKeychain.h SecCertificate.h SecKey.h SecImportExport.h SecTransform.h SecPolicy.h \
+	include/Security/CSCommon.h include/Security/SecCode.h include/Security/SecStaticCode.h \
+	include/Security/SecRequirement.h \
 	SecTrust.h SecTask.h SecTrustSettings.h SecIdentity.h
 SUBDIR =
 
@@ -27,13 +30,19 @@ APSL_AUTHD = ${.CURDIR}/../OSX/authd
 APSL_CFLAGS = -fblocks -Wno-everything -include ${APSL_AUTHD}/security.auth-Prefix.pch \
 	-I${.CURDIR}/authd/compat -I${APSL_AUTHD} -I${APSL_AUTH} -I${.CURDIR}/../header_symlinks/macOS \
 	-I${.CURDIR}/../header_symlinks -I${.CURDIR}/.. -I${.CURDIR}/../OSX
-CFLAGS.Authorization.c = ${APSL_CFLAGS}
-CFLAGS.authutilities.c = ${APSL_CFLAGS}
+CFLAGS.Authorization.c = ${MINKAR_INCS} ${APSL_CFLAGS}
+CFLAGS.authutilities.c = ${MINKAR_INCS} ${APSL_CFLAGS}
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
-# include/Security: the APSL Authorization headers, as <Security/...> while
-# the framework itself builds.
-CFLAGS += -I${.CURDIR} -I${.CURDIR}/include -F${FMWKS}
+# include/Security: the APSL Authorization and code-signing headers, as
+# <Security/...> while the framework itself builds. Only Minkar's own C
+# sources see Minkar's headers; the APSL code-signing sources see their
+# own (codesigning/codesigning.mk).
+MINKAR_INCS = -I${.CURDIR} -I${.CURDIR}/include
+.for f in ${MINKAR_SRCS}
+CFLAGS.${f} = ${MINKAR_INCS}
+.endfor
+CFLAGS += -F${FMWKS}
 LDFLAGS += -F${FMWKS} -framework CoreFoundation
 
 fmwk-install-hook:
@@ -41,6 +50,8 @@ fmwk-install-hook:
 	  ${SYSROOT_DIR}/System/Library/Frameworks
 	rsync -rlc --delete ${.OBJDIR}/${FRAMEWORK}.framework ${MINKAR_SDKROOT}/System/Library/Frameworks
 	rsync -rlc --delete ${.OBJDIR}/${FRAMEWORK}.framework ${SYSROOT_DIR}/System/Library/Frameworks
+
+.include "codesigning/codesigning.mk"
 
 # Optimised: it was built without any -O.
 CFLAGS += -O2

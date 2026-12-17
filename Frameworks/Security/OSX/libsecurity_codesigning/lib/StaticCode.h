@@ -218,6 +218,9 @@ protected:
 protected:
 	CFDictionaryRef getDictionary(CodeDirectory::SpecialSlot slot, bool check = true); // component value as a dictionary
 	bool verifySignature();
+#if defined(__MINKAR__)
+	bool minkarVerifySignature();
+#endif
 	CFArrayRef createVerificationPolicies();
 	CFArrayRef createTimeStampingAndRevocationPolicies();
 	

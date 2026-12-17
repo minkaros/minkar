@@ -31,8 +31,12 @@
 // specific disk representations created by the bestGuess() function
 #include "filediskrep.h"
 #include "bundlediskrep.h"
+#if !defined(__MINKAR__)
+/* Minkar: neither disk images nor the shared cache are read as code
+   (diskimagerep.cpp and slcrep.cpp are not built). */
 #include "slcrep.h"
-#if TARGET_OS_OSX
+#endif
+#if TARGET_OS_OSX && !defined(__MINKAR__)
 #include "diskimagerep.h"
 #endif
 
@@ -110,12 +114,14 @@ DiskRep *DiskRep::bestGuess(const char *path, const Context *ctx)
 		AutoFileDesc fd(path, O_RDONLY);
 		if (MachORep::candidate(fd))
 			return new MachORep(path, ctx);
-#if TARGET_OS_OSX
+#if TARGET_OS_OSX && !defined(__MINKAR__)
 		if (DiskImageRep::candidate(fd))
 			return new DiskImageRep(path);
 #endif
+#if !defined(__MINKAR__)
 		if (DYLDCacheRep::candidate(fd))
 			return new DYLDCacheRep(path);
+#endif
 
 		// ultimate fallback - the generic file representation
 		return new FileDiskRep(path);

@@ -42,6 +42,7 @@ CFObjects::CFObjects()
 }
 
 
+#if !defined(__MINKAR__)
 OSStatus dbError(const SQLite3::Error &err)
 {
 	switch (err.error) {
@@ -57,6 +58,7 @@ OSStatus dbError(const SQLite3::Error &err)
 		return SecKeychainErrFromOSStatus(err.osStatus());
 	}
 }
+#endif
 
 
 }	// CodeSigning
