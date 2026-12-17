@@ -20,8 +20,18 @@
 # hcrypto uses its own algorithms, not CommonCrypto (which lacks MD4).
 # Credentials go to a file cache (FILE:/tmp/krb5cc_<uid>): the API cache
 # Heimdal defaults to on Apple systems needs a service Minkar lacks.
+#
+# Kerberos.framework is made here from the same static libraries, so that
+# the programs that link it load (LibreOffice's libmergedlo, its PostgreSQL
+# driver and its libcurl, for GSS-API; Cyberduck's Java runtime, for
+# krb5). Its install name, compatibility version 5.0.0 and current
+# version 6.0.0 are the ones those programs' load commands record. It
+# exports only the 27 symbols they import (Kerberos.exports) and hides the
+# rest; it installs no headers, as nothing in the tree builds against it.
+# Kerberos_oids.c gives the two name-type variables RFC 2744 declares,
+# which Heimdal has only as macros.
 
-all: ${.OBJDIR}/.installed
+all: ${.OBJDIR}/.installed ${.OBJDIR}/.kerberos-installed
 
 HFLAGS =	--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}
 H_OPTS =	--disable-shared --enable-static --without-openssl \
@@ -82,4 +92,65 @@ ${.OBJDIR}/.installed: ${.OBJDIR}/cross/kuser/kinit
 .for m in kinit klist kdestroy
 	install -C -m 0444 ${.CURDIR}/dist/kuser/${m}.1 ${SYSROOT_DIR}/usr/share/man/man1/${m}.1
 .endfor
+	touch ${.TARGET}
+
+# Kerberos.framework. The libraries libgssapi needs, in libtool's order
+# (lib/gssapi/Makefile.am, lib/krb5/Makefile.am, lib/hcrypto/Makefile.am);
+# ld64 loads from each archive only the objects that are used. The system
+# libraries are configure's LIBS for the programs (libresolv for roken's
+# DNS lookups, CoreFoundation).
+KRB_FMWK =	${.OBJDIR}/Kerberos.framework
+KRB_BIN =	${KRB_FMWK}/Versions/A/Kerberos
+KRB_LIBS =	gssapi/.libs/libgssapi.a ntlm/.libs/libheimntlm.a \
+		krb5/.libs/libkrb5.a hx509/.libs/libhx509.a \
+		asn1/.libs/libasn1.a ipc/.libs/libheim-ipcc.a \
+		wind/.libs/libwind.a base/.libs/libheimbase.a \
+		hcrypto/.libs/libhcrypto.a com_err/.libs/libcom_err.a \
+		roken/.libs/libroken.a
+
+${.OBJDIR}/Kerberos_oids.o: ${.CURDIR}/Kerberos_oids.c ${.OBJDIR}/cross/kuser/kinit
+	${CC} ${HFLAGS} -O2 -Wno-nullability-completeness \
+	    -I${.OBJDIR}/cross/include -c ${.CURDIR}/Kerberos_oids.c -o ${.TARGET}
+
+# -u makes the linker take each exported symbol from its archive.
+${KRB_BIN}: ${.OBJDIR}/Kerberos_oids.o ${.CURDIR}/Kerberos.exports ${.CURDIR}/Makefile
+	mkdir -p ${.TARGET:H}
+	${CC} ${HFLAGS} -fuse-ld=${LD} -dynamiclib -o ${.TARGET} \
+	    -Wl,-install_name,/System/Library/Frameworks/Kerberos.framework/Versions/A/Kerberos \
+	    -Wl,-compatibility_version,5.0.0 -Wl,-current_version,6.0.0 \
+	    -Wl,-exported_symbols_list,${.CURDIR}/Kerberos.exports \
+	    $$(sed 's/^/-Wl,-u,/' ${.CURDIR}/Kerberos.exports) \
+	    -Wl,-dead_strip -Wl,-dead_strip_dylibs \
+	    ${.OBJDIR}/Kerberos_oids.o ${KRB_LIBS:S|^|${.OBJDIR}/cross/lib/|} \
+	    -lresolv -framework CoreFoundation
+
+${.OBJDIR}/.kerberos-installed: ${KRB_BIN}
+	mkdir -p ${KRB_FMWK}/Versions/A/Resources
+	(echo '<?xml version="1.0" encoding="UTF-8"?>'; \
+	 echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'; \
+	 echo '<plist version="1.0">'; \
+	 echo '<dict>'; \
+	 echo '	<key>CFBundleDevelopmentRegion</key>'; \
+	 echo '	<string>English</string>'; \
+	 echo '	<key>CFBundleExecutable</key>'; \
+	 echo '	<string>Kerberos</string>'; \
+	 echo '	<key>CFBundleIdentifier</key>'; \
+	 echo '	<string>org.minkar.Kerberos</string>'; \
+	 echo '	<key>CFBundleInfoDictionaryVersion</key>'; \
+	 echo '	<string>6.0</string>'; \
+	 echo '	<key>CFBundleName</key>'; \
+	 echo '	<string>Kerberos</string>'; \
+	 echo '	<key>CFBundlePackageType</key>'; \
+	 echo '	<string>FMWK</string>'; \
+	 echo '	<key>CFBundleShortVersionString</key>'; \
+	 echo '	<string>${PROD_VERSION:U1}</string>'; \
+	 echo '	<key>CFBundleVersion</key>'; \
+	 echo '	<string>${PROD_VERSION:U1}</string>'; \
+	 echo '</dict>'; \
+	 echo '</plist>') > ${KRB_FMWK}/Versions/A/Resources/Info.plist
+	cd ${KRB_FMWK}/Versions && ln -sfn A Current
+	cd ${KRB_FMWK} && ln -sfn Versions/Current/Kerberos Kerberos && \
+	    ln -sfn Versions/Current/Resources Resources
+	mkdir -p ${SYSROOT_DIR}/System/Library/Frameworks
+	rsync -rlc --delete ${KRB_FMWK} ${SYSROOT_DIR}/System/Library/Frameworks/
 	touch ${.TARGET}

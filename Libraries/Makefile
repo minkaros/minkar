@@ -21,7 +21,7 @@ SUBDIR = CrashReporterClient .WAIT MiscLibs .WAIT objc4 .WAIT Libsystem .WAIT \
 	dyld libfirehose_kernel Libsystem/libresolv .WAIT \
 	openbsm/libbsm openbsm/libauditd \
 	openbsm/bin/auditd openbsm/bin/audit openbsm/bin/praudit openbsm/bin/auditreduce \
-	ICU zlib libiconv OpenPAM OpenSSH mbedtls .WAIT bootstrap
+	ICU zlib libffi libiconv OpenPAM OpenSSH mbedtls .WAIT bootstrap
 # Swift's runtime (swift, swift/tests) is built by Frameworks: its
 # Objective-C parts include Foundation's headers.
 SUBDIR_DEPEND_openbsm/libauditd =	openbsm/libbsm

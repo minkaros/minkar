@@ -71,15 +71,23 @@ func.h: ${AHDR}
 help.h: ${ASRC}
 	AWK=awk sh ${.CURDIR}/src/makelist -bh ${.ALLSRC} > ${.TARGET}
 
-lib${LIB}.dylib: lib${LIB}.a
+# The reference platform's names and versions: the library is
+# /usr/lib/libedit.3.dylib, compatibility version 2.0.0, current version
+# 3.0.0 (what programs record, as LibreOffice's Python readline module
+# does); libedit.dylib and libreadline.dylib are links to it. Programs
+# linked before 16 Dec 2026 recorded libedit.dylib, version 1.0: the link
+# and the higher compatibility version keep them loading. The Makefile is
+# a dependency: it holds the name and the versions.
+lib${LIB}.dylib: lib${LIB}.a ${.CURDIR}/Makefile
 	${CC} ${LDFLAGS} -shared -o ${.TARGET} \
-	  -Wl,-install_name,/usr/lib/libedit.dylib \
-	  -Wl,-current_version,3.1 -Wl,-compatibility_version,1.0 \
+	  -Wl,-install_name,/usr/lib/libedit.3.dylib \
+	  -Wl,-current_version,3.0.0 -Wl,-compatibility_version,2.0.0 \
 	  -Wl,-force_load,${.OBJDIR}/lib${LIB}.a -lncurses
-	rsync -cL ${.OBJDIR}/lib${LIB}.dylib ${MINKAR_SDKROOT}/usr/lib/
-	rsync -cL ${.OBJDIR}/lib${LIB}.dylib ${SYSROOT_DIR}/usr/lib/
-	# As on macOS: libedit is also the readline library.
 .for d in ${MINKAR_SDKROOT} ${SYSROOT_DIR}
+	rm -f ${d}/usr/lib/libedit.dylib
+	rsync -cL ${.OBJDIR}/lib${LIB}.dylib ${d}/usr/lib/libedit.3.dylib
+	ln -sf libedit.3.dylib ${d}/usr/lib/libedit.dylib
+	# As on the reference platform: libedit is also the readline library.
 	ln -sf libedit.dylib ${d}/usr/lib/libreadline.dylib
 .endfor
 	mkdir -p ${MINKAR_SDKROOT}/usr/include/editline ${MINKAR_SDKROOT}/usr/include/readline
