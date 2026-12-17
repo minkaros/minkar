@@ -19,9 +19,15 @@
  *   data for its own type or typeWildCard, and asks Apple event coercion
  *   (CoreServices' AECoercePtr) for another type; its error is returned
  *   when there is none.
- * - Hot keys are kept in the process; the system's side gives them keys
- *   through _CarbonHandleHotKey (CarbonEventsPrivate.h), and their events
- *   are sent on the main run loop.
+ * - Hot keys are kept in the process and registered with the window
+ *   server (SkyLight's SLSRegisterAppHotKey), once for each key and
+ *   modifiers the process has, so that the key reaches this process
+ *   whichever application is in front, and not the front one. The server
+ *   sends the key back; AppKit gives it to _CarbonHandleHotKey
+ *   (CarbonEventsPrivate.h), and the events are sent on the main run
+ *   loop. A key and modifiers another application has registered are
+ *   refused with eventHotKeyExistsErr; without a window server (a text
+ *   console) the hot key is kept in the process only, and never fires.
  *
  * GetEventParameter with a buffer shorter than the parameter: the
  * reference gives no result code for it. It copies what fits, gives the
@@ -43,6 +49,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "CarbonEventsPrivate.h"
+#include <SkyLight/SkyLight.h>
 
 /* ---- Events ---- */
 
@@ -348,10 +355,39 @@ struct OpaqueEventHotKeyRef {
     EventTargetRef target;
     OptionBits options;
     Boolean down;
+    /* The window server's identifier for its key and modifiers, shared by
+       the process's hot keys that have them; 0 when the server has none. */
+    uint32_t serverID;
     struct OpaqueEventHotKeyRef *next;
 };
 
 static EventHotKeyRef hotKeys;   /* under the lock */
+static uint32_t lastServerID;    /* under the lock */
+
+/* Carbon's modifiers as the server's (NSEventModifierFlags: Shift 1 << 17,
+   Control 1 << 18, Option 1 << 19, Command 1 << 20, SkyLight.h's hotkeys). */
+static uint32_t serverModifiers(UInt32 modifiers) {
+    uint32_t flags = 0;
+
+    if (modifiers & shiftKey)
+        flags |= 1u << 17;
+    if (modifiers & controlKey)
+        flags |= 1u << 18;
+    if (modifiers & optionKey)
+        flags |= 1u << 19;
+    if (modifiers & cmdKey)
+        flags |= 1u << 20;
+    return flags;
+}
+
+/* The server's identifier another hot key of the process already has for
+   this key and modifiers, or 0 (under the lock). */
+static uint32_t sharedServerID(UInt32 keyCode, UInt32 modifiers, EventHotKeyRef except) {
+    for (EventHotKeyRef o = hotKeys; o != NULL; o = o->next)
+        if (o != except && o->keyCode == keyCode && o->modifiers == modifiers && o->serverID != 0)
+            return o->serverID;
+    return 0;
+}
 
 /* The right-hand modifier keys count as the left-hand ones. */
 static UInt32 hotKeyModifiers(UInt32 modifiers) {
@@ -383,14 +419,32 @@ OSStatus RegisterEventHotKey(UInt32 inHotKeyCode, UInt32 inHotKeyModifiers, Even
 
     pthread_mutex_lock(&lock);
     /* kEventHotKeyExclusive: the key is this hot key's alone, and is not
-       taken when another hot key has it (in the process; the window
-       server does not know an application's hot keys yet). */
+       taken when another hot key of the process has it; between processes
+       the window server gives a key and modifiers to one only. */
     for (EventHotKeyRef o = hotKeys; o != NULL; o = o->next) {
         if (o->keyCode == inHotKeyCode && o->modifiers == modifiers &&
             ((inOptions & kEventHotKeyExclusive) || (o->options & kEventHotKeyExclusive))) {
             pthread_mutex_unlock(&lock);
             free(k);
             return eventHotKeyExistsErr;
+        }
+    }
+    k->serverID = sharedServerID(inHotKeyCode, modifiers, NULL);
+    if (k->serverID == 0) {
+        uint32_t id = ++lastServerID;
+        if (id == 0)
+            id = ++lastServerID;
+        int r = inHotKeyCode > 0xFFFF ? kSLSErrorIllegalArgument :
+            SLSRegisterAppHotKey((uint16_t)inHotKeyCode, serverModifiers(modifiers), id);
+        if (r == kSLSErrorSuccess)
+            k->serverID = id;
+        else if (r != kSLSErrorFailure) {
+            /* kSLSErrorFailure: no window server, the hot key stays in
+               the process. Another application's key, or one the server
+               does not take, is refused. */
+            pthread_mutex_unlock(&lock);
+            free(k);
+            return r == kSLSErrorCannotComplete ? eventHotKeyExistsErr : paramErr;
         }
     }
     k->next = hotKeys;
@@ -409,6 +463,11 @@ OSStatus UnregisterEventHotKey(EventHotKeyRef inHotKey) {
         if (*link != inHotKey)
             continue;
         *link = inHotKey->next;
+        /* The last of the process's hot keys with that key and modifiers:
+           the server forgets it. */
+        if (inHotKey->serverID != 0 &&
+            sharedServerID(inHotKey->keyCode, inHotKey->modifiers, inHotKey) == 0)
+            SLSUnregisterAppHotKey(inHotKey->serverID);
         pthread_mutex_unlock(&lock);
         free(inHotKey);
         return noErr;
