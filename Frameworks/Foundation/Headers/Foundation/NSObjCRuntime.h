@@ -125,6 +125,25 @@
 #ifndef NS_DEPRECATED_IOS
 #define NS_DEPRECATED_IOS(_iosIntro, _iosDep, ...)
 #endif
+/* The same for a class: it is exported from its library. */
+#ifndef NS_CLASS_AVAILABLE
+#define NS_CLASS_AVAILABLE(_mac, _ios) __attribute__((visibility("default")))
+#endif
+#ifndef NS_CLASS_AVAILABLE_MAC
+#define NS_CLASS_AVAILABLE_MAC(_mac) __attribute__((visibility("default")))
+#endif
+#ifndef NS_CLASS_AVAILABLE_IOS
+#define NS_CLASS_AVAILABLE_IOS(_ios) __attribute__((visibility("default")))
+#endif
+#ifndef NS_CLASS_DEPRECATED
+#define NS_CLASS_DEPRECATED(_mac, _macDep, _ios, _iosDep, ...) __attribute__((visibility("default"))) __attribute__((deprecated(__VA_ARGS__)))
+#endif
+#ifndef NS_CLASS_DEPRECATED_MAC
+#define NS_CLASS_DEPRECATED_MAC(_macIntro, _macDep, ...) __attribute__((visibility("default"))) __attribute__((deprecated(__VA_ARGS__)))
+#endif
+#ifndef NS_CLASS_DEPRECATED_IOS
+#define NS_CLASS_DEPRECATED_IOS(_iosIntro, _iosDep, ...) __attribute__((visibility("default")))
+#endif
 #ifndef NS_NOESCAPE
 #define NS_NOESCAPE __attribute__((noescape))
 #endif
