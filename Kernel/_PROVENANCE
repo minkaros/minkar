@@ -1,6 +1,20 @@
 * Imported from GitHub: PureDarwin/PureDarwin.git
 - CMake build scripts
 - libkmod (SPDX:APSL-2.0)
+- Extensions/apfs, Extensions/ApfsFileSystemDriver and
+  ../BSD/sbin/apfs_util: PureDarwin's APFS (src/Kernel/Extensions/apfs,
+  src/Kernel/Extensions/ApfsFileSystemDriver, projects/libapfsrw's src/
+  apfsrw.c, apfsrw_kern.c, apfsrw_name.c, include/ and third_party/utf8proc,
+  src/Userspace/apfsutil's apfs.util.c and apfs.fs's Info.plist) at commit
+  2be95d0e314b83eced79e814d3359c0422aeae8a (2026-12-17; archive SHA-256
+  c53a105940d87c86be6349cbf6e7992b01f0d21387707524a5268032d1c4eaae),
+  imported unmodified on 2026-12-17 (SPDX:MIT; apfs.util MPL-2.0 OR
+  BSD-2-Clause; utf8proc MIT with the Unicode data license). Written, as
+  its README says, against the published APFS reference. Left out:
+  libapfsrw's userspace-only decoders (third_party/lzfse, BSD-3-Clause,
+  and third_party/libzbitmap, MIT, whose own notes say LZBITMAP was
+  reverse-engineered by black-box testing), its tools, tests and the CMake
+  files. Checked: no GPL text in any file.
 
 * Imported from GitHub: apple-oss-distributions (each project's own
   repository, at the tag the distribution-macOS repository lists for

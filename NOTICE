@@ -170,6 +170,17 @@ and .h are Minkar's own (BSD-2-Clause).
 PureDarwin - corecrypto (Kernel/Extensions/corecrypto, part): Apache
 License 2.0, as its repository's LICENSE.md states; see Kernel/_PROVENANCE
 
+PureDarwin - APFS (Kernel/Extensions/apfs, Kernel/Extensions/
+ApfsFileSystemDriver, BSD/sbin/apfs_util): the apfs kext and libapfsrw,
+MIT, Copyright (c) 2026 The PureDarwin Project, per their SPDX lines;
+apfs.util, MPL-2.0 OR BSD-2-Clause (used under BSD-2-Clause); the
+plists, BSD-2-Clause (PureDarwin's PUREDARWIN_LICENSE.txt). libapfsrw's
+third_party/utf8proc: MIT ("expat"), Copyright (c) 2014-2021 Steven G.
+Johnson, Jiahao Chen, Tony Kelman, Jonas Fonseca and other contributors,
+Copyright (c) 2009 Public Software Group e. V., with the Unicode data
+license for its tables (third_party/utf8proc/LICENSE.md). See
+Kernel/_PROVENANCE
+
 Intel - ACPICA (Kernel/Extensions/IOACPIFamily/acpica): Intel's ACPI
 license, BSD-3-Clause or GPL-2.0, at the user's choice, per its headers
 
