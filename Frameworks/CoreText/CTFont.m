@@ -636,8 +636,9 @@ static CTFontRef copyFallbackFont(CFStringRef name,CGFloat size) {
 }
 
 /* The font itself when it has the characters, else the face fontconfig
-   finds for the first one it lacks, at the same size. */
-CTFontRef CTFontCreateForString(CTFontRef font,CFStringRef string,CFRange range) {
+   finds for the first one it lacks, at the same size; a language (a BCP 47
+   tag) orders the faces fontconfig considers. */
+static CTFontRef createForString(CTFontRef font,CFStringRef string,CFRange range,CFStringRef language) {
    KTFont *self=ktFontOf(font);
 
    if(font==NULL)
@@ -671,7 +672,7 @@ CTFontRef CTFontCreateForString(CTFontRef font,CFStringRef string,CFRange range)
     if(glyph!=0)
      continue;
 
-    CFStringRef name=_CTFontCopyPostScriptNameForCharacter(c,NULL);
+    CFStringRef name=_CTFontCopyPostScriptNameForCharacter(c,language);
     CTFontRef   result=NULL;
 
     if(name!=NULL){
@@ -681,6 +682,14 @@ CTFontRef CTFontCreateForString(CTFontRef font,CFStringRef string,CFRange range)
     return (result!=NULL)?result:CFRetain(font);
    }
    return CFRetain(font);
+}
+
+CTFontRef CTFontCreateForString(CTFontRef font,CFStringRef string,CFRange range) {
+   return createForString(font,string,range,NULL);
+}
+
+CTFontRef CTFontCreateForStringWithLanguage(CTFontRef font,CFStringRef string,CFRange range,CFStringRef language) {
+   return createForString(font,string,range,language);
 }
 
 void CTFontDrawGlyphs(CTFontRef font,const CGGlyph glyphs[],const CGPoint positions[],size_t count,CGContextRef context) {
