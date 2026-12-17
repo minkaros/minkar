@@ -424,7 +424,9 @@ Minkar's own.
   WPE platform), from WebKit at its commit - LGPL-2.1-or-later and BSD-2-Clause, per
   file, a dynamic library (/usr/lib/webkit/libWPEWebKit-2.0.dylib)
   (BSD/lib/wpewebkit/MANIFEST; its LICENSE-LGPL-2.1 and LICENSE-APPLE,
-  installed in /usr/share/licenses/wpewebkit)
+  installed in /usr/share/licenses/wpewebkit); JavaScriptCore's public
+  headers, unmodified, in JavaScriptCore.framework - BSD-2-Clause
+  (Frameworks/JavaScriptCore/_PROVENANCE)
 - FFmpeg 9.0.2 (libavcodec, libavformat, libavutil, libswresample,
   libswscale) - LGPL-2.1-or-later,
   as built (no GPL or non-free parts), dynamic libraries in
