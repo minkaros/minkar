@@ -1232,6 +1232,10 @@ struct apfs_xattr_lookup_ctx {
 	size_t bufsize;
 	size_t outlen;
 	int found;
+	// Minkar: set to accept a data-stream value, which returns its object id and size
+	int want_stream;
+	uint64_t stream_oid, stream_size;
+	int is_stream;
 };
 
 static int
@@ -1274,8 +1278,20 @@ apfs_lookup_xattr_cb(struct apfs_mount *amp,
 		vb = (const uint8_t *)valp;
 		flags = (uint16_t)(vb[0] | (vb[1] << 8));
 		xdata_len = (uint16_t)(vb[2] | (vb[3] << 8));
-		if (!(flags & APFS_XATTR_DATA_EMBEDDED))
-			return ENOTSUP;
+		if (!(flags & APFS_XATTR_DATA_EMBEDDED)) {
+			// Minkar: j_xattr_dstream_t, xattr_obj_id then the j_dstream_t's size
+			if (!c->want_stream || !(flags & APFS_XATTR_DATA_STREAM) ||
+			    xdata_len < 16 || val_len < (uint16_t)(4 + 16))
+				return ENOTSUP;
+			memcpy(&c->stream_oid, vb + 4, 8);
+			memcpy(&c->stream_size, vb + 12, 8);
+			c->stream_oid = le64(c->stream_oid);
+			c->stream_size = le64(c->stream_size);
+			c->is_stream = 1;
+			c->outlen = 0;
+			c->found = 1;
+			return 1;
+		}
 		if (val_len < (uint16_t)(4 + xdata_len))
 			continue;
 		if (xdata_len > c->bufsize)
@@ -1289,9 +1305,10 @@ apfs_lookup_xattr_cb(struct apfs_mount *amp,
 	return 0;
 }
 
-int
-apfs_lookup_xattr(struct apfs_mount *amp, uint64_t fileid, const char *name,
-    void *buf, size_t bufsize, size_t *outlen)
+static int
+apfs_lookup_xattr_common(struct apfs_mount *amp, uint64_t fileid,
+    const char *name, void *buf, size_t bufsize, size_t *outlen,
+    uint64_t *stream_oid, uint64_t *stream_size)
 {
 	struct apfs_xattr_lookup_ctx c;
 	int error;
@@ -1305,6 +1322,7 @@ apfs_lookup_xattr(struct apfs_mount *amp, uint64_t fileid, const char *name,
 	c.namelen = strlen(name);
 	c.buf = buf;
 	c.bufsize = bufsize;
+	c.want_stream = (stream_oid != NULL);
 
 	error = apfs_btree_walk_leaves_oid(amp, fileid,
 	    fileid, apfs_lookup_xattr_cb, &c);
@@ -1313,7 +1331,29 @@ apfs_lookup_xattr(struct apfs_mount *amp, uint64_t fileid, const char *name,
 	if (!c.found)
 		return ENOATTR;
 	*outlen = c.outlen;
+	if (stream_oid != NULL) {
+		*stream_oid = c.is_stream ? c.stream_oid : 0;
+		*stream_size = c.is_stream ? c.stream_size : 0;
+	}
 	return 0;
+}
+
+int
+apfs_lookup_xattr(struct apfs_mount *amp, uint64_t fileid, const char *name,
+    void *buf, size_t bufsize, size_t *outlen)
+{
+	return apfs_lookup_xattr_common(amp, fileid, name, buf, bufsize, outlen,
+	    NULL, NULL);
+}
+
+// Minkar: as apfs_lookup_xattr, and a data-stream value gives *stream_oid != 0
+int
+apfs_lookup_xattr_stream(struct apfs_mount *amp, uint64_t fileid,
+    const char *name, void *buf, size_t bufsize, size_t *outlen,
+    uint64_t *stream_oid, uint64_t *stream_size)
+{
+	return apfs_lookup_xattr_common(amp, fileid, name, buf, bufsize, outlen,
+	    stream_oid, stream_size);
 }
 
 // Every xattr name of a file, NUL-terminated and back to back, the way listxattr(2) hands them out.
@@ -1666,6 +1706,23 @@ apfs_read_locked(struct apfs_node *apnode, uint64_t file_off, size_t n,
 		done += count;
 	}
 	return 0;
+}
+
+// Minkar: n bytes at off of a data stream (an xattr's), whose extents are keyed by its object id
+int
+apfs_read_stream(struct apfs_mount *amp, uint64_t oid, uint64_t off, size_t n,
+    uint8_t *dst)
+{
+	struct apfs_node tmp;
+	int error;
+
+	memset(&tmp, 0, sizeof(tmp));
+	tmp.amp = amp;
+	tmp.fileid = oid;
+	apfs_rw_lock(amp);
+	error = apfs_read_locked(&tmp, off, n, dst);
+	apfs_rw_unlock(amp);
+	return error;
 }
 
 int

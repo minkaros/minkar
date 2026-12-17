@@ -22,6 +22,7 @@
 #include <sys/xattr.h>
 #include <mach/mach_time.h>
 #include <string.h>
+#include <sys/decmpfs.h>
 
 // namei.h keeps it under BSD_KERNEL_PRIVATE
 #ifndef CN_FIRMLINK_NOFOLLOW
@@ -119,6 +120,15 @@ restart:
 	node->uid = info.uid;
 	node->gid = info.gid;
 	node->size = info.size;
+	// Minkar: a symlink's size is its target's length, as lstat(2) callers expect
+	if (node->type == VLNK) {
+		char target[PATH_MAX];
+		size_t tlen = 0;
+
+		if (apfs_lookup_xattr(amp, fileid, APFS_XATTR_SYMLINK_NAME,
+		    target, sizeof(target), &tlen) == 0 && tlen > 0)
+			node->size = target[tlen - 1] == '\0' ? tlen - 1 : tlen;
+	}
 	node->nlink = info.nlink;
 	node->parent_id = info.parent_id;
 	node->bsd_flags = info.bsd_flags;
@@ -147,6 +157,7 @@ restart:
 
 	node->vp = *vpp;
 	vnode_settag(*vpp, VT_OTHER);
+	apfs_decmpfs_node_init(node);	// Minkar
 
 	IOLockLock(hlock);
 	node->a_alloc_wip = 0;
@@ -369,8 +380,15 @@ apfs_vnop_lookup(struct vnop_lookup_args *ap)
 }
 
 static int
-apfs_vnop_open(__unused struct vnop_open_args *ap)
+apfs_vnop_open(struct vnop_open_args *ap)
 {
+	struct apfs_node *node = VTOAPFS(ap->a_vp);
+
+	// Minkar: as HFS, opening a compressed file for writing turns it into a plain one
+	if (node != NULL && (ap->a_mode & FWRITE) &&
+	    apfs_decmpfs_is_compressed(node) &&
+	    decmpfs_cnode_get_vnode_state(node->a_decmp) == FILE_IS_COMPRESSED)
+		return decmpfs_decompress_file(ap->a_vp, node->a_decmp, -1, 1, 0);
 	return 0;
 }
 
@@ -505,6 +523,15 @@ apfs_vnop_read(struct vnop_read_args *ap)
 		return ENOTSUP;
 	if (uio_offset(uio) < 0)
 		return EINVAL;
+	// Minkar: a compressed file's data comes from decmpfs
+	if (apfs_decmpfs_is_compressed(node)) {
+		int is_compressed = 1;	// as HFS: decmpfs may return before setting it
+		int error = decmpfs_read_compressed(ap, &is_compressed,
+		    node->a_decmp);
+
+		if (is_compressed)
+			return error;
+	}
 	if ((uint64_t)uio_offset(uio) >= node->size)
 		return 0;
 	return apfs_read_file(node, uio);
@@ -553,6 +580,15 @@ apfs_vnop_pagein(struct vnop_pagein_args *ap)
 
 	if (pl == NULL)
 		return EINVAL;
+	// Minkar: decmpfs commits or aborts the UPL itself
+	if (node != NULL && apfs_decmpfs_is_compressed(node)) {
+		int is_compressed = 1;	// as HFS: decmpfs may return before setting it
+
+		error = decmpfs_pagein_compressed(ap, &is_compressed,
+		    node->a_decmp);
+		if (is_compressed)
+			return error;
+	}
 	// Unless UPL_NOCOMMIT, every path must commit or abort the UPL:
 	// a leaked one leaves its pages busy and vm_object_paging_wait() never returns
 	if (node == NULL) {
@@ -751,6 +787,10 @@ apfs_vnop_write(struct vnop_write_args *ap)
 		return ENOTSUP;
 	if (apfs_wcheck(node->amp) != 0)
 		return apfs_wcheck(node->amp);
+	// Minkar: as HFS, a compressed file is written only by decmpfs while it converts it
+	if (apfs_decmpfs_is_compressed(node) &&
+	    decmpfs_cnode_get_vnode_state(node->a_decmp) != FILE_IS_CONVERTING)
+		return EACCES;
 	if (ap->a_ioflag & IO_APPEND)
 		uio_setoffset(uio, (off_t)node->size);
 	if (uio_offset(uio) < 0)
@@ -1438,6 +1478,7 @@ apfs_vnop_reclaim(struct vnop_reclaim_args *ap)
 			}
 			IOLockUnlock(hlock);
 		}
+		apfs_decmpfs_node_free(node);	// Minkar
 		_FREE(node, M_TEMP);
 	}
 	return 0;
@@ -1487,6 +1528,8 @@ static int
 apfs_vnop_getxattr(struct vnop_getxattr_args *ap)
 {
 	struct apfs_node *node = VTOAPFS(ap->a_vp);
+	struct uio *uio = ap->a_uio;
+	uint64_t soid = 0, ssize = 0;
 	char *buf;
 	size_t len = 0;
 	int error;
@@ -1495,18 +1538,59 @@ apfs_vnop_getxattr(struct vnop_getxattr_args *ap)
 		return EINVAL;
 	if (strcmp(ap->a_name, APFS_XATTR_SYMLINK_NAME) == 0)
 		return ENOATTR;
+	// Minkar: a compressed file's decmpfs xattrs are decmpfs's alone
+	if (apfs_decmpfs_hides(node, ap->a_context, ap->a_options, ap->a_name))
+		return ENOATTR;
 	buf = _MALLOC(APFS_XATTR_MAX_INLINE, M_TEMP, M_WAITOK);
 	if (buf == NULL)
 		return ENOMEM;
-	error = apfs_lookup_xattr(node->amp, node->fileid, ap->a_name, buf,
-	    APFS_XATTR_MAX_INLINE, &len);
-	if (error == 0) {
-		if (ap->a_uio == NULL)
+	error = apfs_lookup_xattr_stream(node->amp, node->fileid, ap->a_name,
+	    buf, APFS_XATTR_MAX_INLINE, &len, &soid, &ssize);
+	if (error == 0 && soid != 0) {
+		/*
+		 * Minkar: a data-stream xattr (the resource fork, large
+		 * values). The resource fork is read at the uio's offset, as
+		 * decmpfs's decompressors read it; the others whole.
+		 */
+		uint64_t off = 0;
+		int rsrc = strcmp(ap->a_name, XATTR_RESOURCEFORK_NAME) == 0;
+
+		if (uio == NULL) {
+			*ap->a_size = (size_t)ssize;
+		} else {
+			if (rsrc && uio_offset(uio) > 0)
+				off = (uint64_t)uio_offset(uio);
+			if (!rsrc && (uint64_t)uio_resid(uio) < ssize)
+				error = ERANGE;
+			user_ssize_t before = uio_resid(uio);
+
+			while (error == 0 && off < ssize && uio_resid(uio) > 0) {
+				size_t n = APFS_XATTR_MAX_INLINE;
+
+				if (ssize - off < n)
+					n = (size_t)(ssize - off);
+				if ((uint64_t)uio_resid(uio) < n)
+					n = (size_t)uio_resid(uio);
+				error = apfs_read_stream(node->amp, soid, off, n,
+				    (uint8_t *)buf);
+				if (error == 0)
+					error = uiomove(buf, (int)n, uio);
+				off += n;
+			}
+			// Minkar: vn_getxattr's callers (decmpfs) take the size read from here
+			if (error == 0 && ap->a_size != NULL)
+				*ap->a_size = (size_t)(before - uio_resid(uio));
+		}
+	} else if (error == 0) {
+		if (uio == NULL)
 			*ap->a_size = len;
-		else if ((size_t)uio_resid(ap->a_uio) < len)
+		else if ((size_t)uio_resid(uio) < len)
 			error = ERANGE;
-		else
-			error = uiomove(buf, (int)len, ap->a_uio);
+		else {
+			error = uiomove(buf, (int)len, uio);
+			if (error == 0 && ap->a_size != NULL)
+				*ap->a_size = len;
+		}
 	}
 	_FREE(buf, M_TEMP);
 	return error;
@@ -1527,6 +1611,22 @@ apfs_vnop_listxattr(struct vnop_listxattr_args *ap)
 		return ENOMEM;
 	error = apfs_list_xattrs(node->amp, node->fileid, buf,
 	    APFS_XATTR_MAX_INLINE, &len);
+	// Minkar: leave out the names decmpfs hides
+	if (error == 0 && node->a_decmp != NULL) {
+		size_t in = 0, out = 0;
+
+		while (in < len) {
+			size_t l = strnlen(buf + in, len - in) + 1;
+
+			if (!apfs_decmpfs_hides(node, ap->a_context,
+			    ap->a_options, buf + in)) {
+				memmove(buf + out, buf + in, l);
+				out += l;
+			}
+			in += l;
+		}
+		len = out;
+	}
 	if (error == 0) {
 		if (ap->a_uio == NULL)
 			*ap->a_size = len;
@@ -1602,6 +1702,9 @@ apfs_vnop_removexattr(struct vnop_removexattr_args *ap)
 		return apfs_wcheck(node->amp);
 	if (strcmp(ap->a_name, APFS_XATTR_SYMLINK_NAME) == 0)
 		return EPERM;
+	// Minkar: a compressed file's decmpfs xattrs are decmpfs's alone
+	if (apfs_decmpfs_hides(node, ap->a_context, ap->a_options, ap->a_name))
+		return ENOATTR;
 	// rootless-init strips its xattr from every file on the volume.
 	// Most have none, and that answer must not cost a path resolution
 	{

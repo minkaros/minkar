@@ -15,6 +15,19 @@
   and third_party/libzbitmap, MIT, whose own notes say LZBITMAP was
   reverse-engineered by black-box testing), its tools, tests and the CMake
   files. Checked: no GPL text in any file.
+  Minkar's changes, each marked "Minkar" in the code: the build files
+  (Makefile, our own); ApfsFileSystemDriver's bundle identifier
+  (org.minkar.driver, was com.ravynos.driver) and its com.apple.kpi.mach
+  dependency; apfs_decmpfs.c (ours, BSD-2-Clause) and its hooks in
+  apfs_vnops.c (compressed files read and paged in through the kernel's
+  decmpfs, decompressed when opened for writing, their decmpfs xattrs
+  hidden; data-stream xattrs read at an offset; the size a getxattr read
+  returned); apfs_vfsops.c and apfs_iokit.cpp (a volume mounted once,
+  EBUSY after; containers told apart by their IOKit container as well as
+  their uuid); a symlink's size is its target's length; libapfsrw's
+  apfsrw.c (a data-stream field added to an inode written without one;
+  data-stream xattrs removed with their extents and blocks; a file's
+  xattrs removed with its last link). ../BSD/sbin/mount_apfs is ours.
 
 * Imported from GitHub: apple-oss-distributions (each project's own
   repository, at the tag the distribution-macOS repository lists for

@@ -11,6 +11,7 @@ extern "C" {
     int apfs_volume_slot_for_dev(dev_t dev, uint32_t *slot);
     int apfs_bsd_name_for_dev(dev_t dev, char *buf, size_t len);
     uint16_t apfs_role_for_dev(dev_t dev);
+    uint64_t apfs_container_regid_for_dev(dev_t dev);
     int apfs_role_dev(dev_t dev, uint16_t role, dev_t *out, char *bsd, size_t len);
 }
 
@@ -155,6 +156,21 @@ apfs_role_for_dev(dev_t dev)
         svc->release();
     }
     return role;
+}
+
+// Minkar: the registry id of the AppleAPFSContainer under dev's volume, or 0. Two containers can
+// carry the same uuid (copies of one disk image); the mounts of one container share this id
+uint64_t
+apfs_container_regid_for_dev(dev_t dev)
+{
+    IOService *svc = apfs_copy_media_for_dev(dev);
+    IOService *cont = svc != NULL ? svc->getProvider() : NULL;
+    uint64_t id = 0;
+
+    if (svc != NULL && svc->metaCast("AppleAPFSVolume") != NULL && cont != NULL)
+        id = cont->getRegistryEntryID();
+    OSSafeReleaseNULL(svc);
+    return id;
 }
 
 // the volumes hang off the AppleAPFSContainer that is dev's provider

@@ -389,6 +389,7 @@ struct apfs_node;
 struct apfs_container {
 	LIST_ENTRY(apfs_container) c_link;
 	uint8_t c_uuid[16];
+	uint64_t c_regid;		// Minkar: apfs_container_regid_for_dev(), 0 if none
 	vnode_t c_devvp;
 	int c_refs;
 	// lck_rw_t*: reads shared. A write op runs shared and publishes exclusive; commits and
@@ -460,6 +461,7 @@ struct apfs_mount {
 	vnode_t root_vp;
 	dev_t dev;
 	int dev_opened;
+	int dev_claimed;		// Minkar: amp->dev is in the mounted-devices table
 	int dev_oflags;			// how devvp was opened, FREAD alone for a read-only mount
 	int rdonly;			// MNT_RDONLY or media that takes no writes: nothing is ever written
 	// devvp came from bdevvp: its FREAD open is ours to close at unmount
@@ -501,6 +503,8 @@ struct apfs_mount {
 #define APFS_NCACHE_ENTS	512
 #define APFS_OMAP_CACHE_ENTS	2048
 
+struct decmpfs_cnode;
+
 struct apfs_node {
 	LIST_ENTRY(apfs_node) a_hash;	// am_node_hash linkage
 	int a_alloc_wip;		// vnode_create() in progress
@@ -523,6 +527,8 @@ struct apfs_node {
 	// Last extent found for this file. Valid only while a_ext_gen matches amp->rgen, under am_cache_lock
 	uint64_t a_ext_logical, a_ext_len, a_ext_phys, a_ext_gen;
 	int a_ext_valid;
+	// Minkar: decmpfs state of a UF_COMPRESSED file (apfs_decmpfs.c), NULL otherwise
+	struct decmpfs_cnode *a_decmp;
 };
 
 #define VFSTOAPFS(mp) ((struct apfs_mount *)vfs_fsprivate(mp))
@@ -550,6 +556,19 @@ int apfs_iterate_dir(struct apfs_mount *amp, uint64_t dirid,
 int apfs_read_file(struct apfs_node *node, struct uio *uio);
 int apfs_lookup_xattr(struct apfs_mount *amp, uint64_t fileid, const char *name,
     void *buf, size_t bufsize, size_t *outlen);
+// Minkar: an xattr stored as a data stream (j_xattr_dstream_t): its object id and size
+int apfs_lookup_xattr_stream(struct apfs_mount *amp, uint64_t fileid,
+    const char *name, void *buf, size_t bufsize, size_t *outlen,
+    uint64_t *stream_oid, uint64_t *stream_size);
+int apfs_read_stream(struct apfs_mount *amp, uint64_t oid, uint64_t off,
+    size_t n, uint8_t *dst);
+// Minkar: apfs_decmpfs.c
+void apfs_decmpfs_node_init(struct apfs_node *node);
+void apfs_decmpfs_node_free(struct apfs_node *node);
+int apfs_decmpfs_is_compressed(struct apfs_node *node);
+int apfs_decmpfs_hides(struct apfs_node *node, vfs_context_t ctx,
+    int options, const char *name);
+
 int apfs_list_xattrs(struct apfs_mount *amp, uint64_t fileid, char *buf,
     size_t bufsize, size_t *outlen);
 // the container lock, shared: the view stays put for the hold. A pending reload or conflicting
@@ -576,6 +595,7 @@ int apfs_batch_owns(struct apfs_mount *amp, apfs_paddr_t paddr, uint64_t n);
 // or the registry has nothing to say)
 int apfs_volume_slot_for_dev(dev_t dev, uint32_t *slot);
 // registry RoleValue of the volume behind a device node, 0 when unknown
+uint64_t apfs_container_regid_for_dev(dev_t dev);	// Minkar
 uint16_t apfs_role_for_dev(dev_t dev);
 // the volume with this role in dev's container: its dev_t and BSD name (either may be NULL).
 // 0 when found

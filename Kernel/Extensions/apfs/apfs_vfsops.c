@@ -179,6 +179,8 @@ apfs_bdevvp(const char *path, dev_t dev, vnode_t *vpp, vfs_context_t ctx)
 }
 
 static int apfs_mount_dev_ref(struct mount *mp, vnode_t devvp, int own_devvp_ref, vfs_context_t ctx);
+static int apfs_dev_claim(struct apfs_mount *amp);	// Minkar
+static void apfs_dev_release(struct apfs_mount *amp);
 
 // own_devvp_ref: devvp came from bdevvp, so its iocount goes once the mount is done (held, it pinned /dev
 // and reboot's unmount waited forever), while its usecount and FREAD open stay with the mount
@@ -244,6 +246,11 @@ apfs_mount_dev_ref(struct mount *mp, vnode_t devvp, int own_devvp_ref,
 		    (VNOP_IOCTL(devvp, DKIOCISWRITABLE, (caddr_t)&writable, 0, ctx) == 0 && !writable);
 	}
 	amp->dev_oflags = amp->rdonly ? FREAD : FREAD | FWRITE;
+	error = apfs_dev_claim(amp);	// Minkar
+	if (error) {
+		APFSLOG("volume already mounted: %d", error);
+		goto fail;
+	}
 	error = VNOP_OPEN(devvp, amp->dev_oflags, ctx);
 	if (error) {
 		APFSLOG("device open failed: %d", error);
@@ -370,6 +377,7 @@ fail:
 		(void)VNOP_CLOSE(devvp, amp->dev_oflags, ctx);
 		amp->dev_opened = 0;
 	}
+	apfs_dev_release(amp);	// Minkar
 	IOLockFree(amp->am_hash_lock);
 	IOLockFree(amp->am_cache_lock);
 	apfs_caches_free(amp);
@@ -381,19 +389,71 @@ fail:
 	return error;
 }
 
+/*
+ * Minkar: the volumes' devices mounted now. The kext opens its device
+ * itself (mount by fspec), so xnu's SI_MOUNTEDON check never sees it: a
+ * second mount of the same volume, which would give it two views of one
+ * tree, is refused here with EBUSY, as other file systems do.
+ */
+#define APFS_MAX_MOUNTED_DEVS 64
+static dev_t apfs_mounted_devs[APFS_MAX_MOUNTED_DEVS];
+static int apfs_mounted_ndevs;
+static IOLock *apfs_containers_lock;
+
+static int
+apfs_dev_claim(struct apfs_mount *amp)
+{
+	int i, error = 0;
+
+	IOLockLock(apfs_containers_lock);
+	for (i = 0; i < apfs_mounted_ndevs; i++) {
+		if (apfs_mounted_devs[i] == amp->dev) {
+			error = EBUSY;
+			break;
+		}
+	}
+	if (error == 0 && apfs_mounted_ndevs == APFS_MAX_MOUNTED_DEVS)
+		error = ENOSPC;
+	if (error == 0) {
+		apfs_mounted_devs[apfs_mounted_ndevs++] = amp->dev;
+		amp->dev_claimed = 1;
+	}
+	IOLockUnlock(apfs_containers_lock);
+	return error;
+}
+
+static void
+apfs_dev_release(struct apfs_mount *amp)
+{
+	int i;
+
+	if (!amp->dev_claimed)
+		return;
+	IOLockLock(apfs_containers_lock);
+	for (i = 0; i < apfs_mounted_ndevs; i++) {
+		if (apfs_mounted_devs[i] == amp->dev) {
+			apfs_mounted_devs[i] = apfs_mounted_devs[--apfs_mounted_ndevs];
+			break;
+		}
+	}
+	IOLockUnlock(apfs_containers_lock);
+	amp->dev_claimed = 0;
+}
+
 // Containers are shared between the mounts of their volumes, keyed by the uuid in block zero
 static LIST_HEAD(, apfs_container) apfs_containers =
     LIST_HEAD_INITIALIZER(apfs_containers);
-static IOLock *apfs_containers_lock;
 
 static int
 apfs_container_attach(struct apfs_mount *amp)
 {
 	struct apfs_container *c;
+	uint64_t regid = apfs_container_regid_for_dev(amp->dev);	// Minkar
 
 	IOLockLock(apfs_containers_lock);
 	LIST_FOREACH(c, &apfs_containers, c_link) {
-		if (memcmp(c->c_uuid, amp->nx.nx_uuid, sizeof(c->c_uuid)) == 0)
+		if (memcmp(c->c_uuid, amp->nx.nx_uuid, sizeof(c->c_uuid)) == 0 &&
+		    c->c_regid == regid)
 			break;
 	}
 	if (c == NULL) {
@@ -419,6 +479,7 @@ apfs_container_attach(struct apfs_mount *amp)
 		}
 		c->c_st_attach_abs = mach_absolute_time();
 		memcpy(c->c_uuid, amp->nx.nx_uuid, sizeof(c->c_uuid));
+		c->c_regid = regid;
 		c->c_devvp = amp->devvp;
 		vnode_ref(c->c_devvp);
 		c->c_rw_dev.devvp = c->c_devvp;
@@ -1560,6 +1621,7 @@ apfs_unmount(struct mount *mp, int mntflags, vfs_context_t ctx)
 			amp->devvp = NULLVP;
 		}
 		vfs_setfsprivate(mp, NULL);
+		apfs_dev_release(amp);	// Minkar
 		IOLockFree(amp->am_hash_lock);
 		IOLockFree(amp->am_cache_lock);
 		apfs_caches_free(amp);
