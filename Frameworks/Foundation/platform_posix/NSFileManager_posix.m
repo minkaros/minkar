@@ -38,6 +38,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <math.h>
 #include <sys/attr.h>
 #include <sys/time.h>
+#include <copyfile.h>
 #include <dirent.h>
 #include <errno.h>
 
@@ -262,101 +263,42 @@ static NSError *fileError(int code, NSString *path, BOOL writing);
     return YES;
 }
 
+/*
+ * Minkar: the item as it is, through copyfile(3): a directory with all it
+ * holds, a symbolic link as a link, and each file's mode (its executable
+ * bits), times, flags and extended attributes; an existing destination is
+ * an error (NSFileWriteFileExistsError), as the reference documents.
+ */
 -(BOOL)copyItemAtPath:(NSString *)fromPath toPath:(NSString *)toPath error:(NSError **)error
 {
-    BOOL isDirectory;
-    
-    if(![self fileExistsAtPath:fromPath isDirectory:&isDirectory]) {
-        if (error != NULL) {
-            //TODO set error
-        }
+    struct stat st;
+    const char *from, *to;
+
+    if (fromPath == nil || toPath == nil || [fromPath length] == 0 || [toPath length] == 0) {
+        if (error != NULL)
+            *error = fileError(ENOENT, fromPath, NO);
         return NO;
-    }    
-    
-    if (!isDirectory){
-        int r, w;
-        char buf[4096];
-        size_t count;
-        
-        if ((w = open([toPath fileSystemRepresentation], O_WRONLY|O_CREAT, FOUNDATION_FILE_MODE)) == -1) {
-            if (error != NULL) {
-                //TODO set error
-            }
-            return NO;
-        }
-        if ((r = open([fromPath fileSystemRepresentation], O_RDONLY)) == -1) {
-            if (error != NULL) {
-                //TODO set error
-            }
-            close(w);
-            return NO;
-
-        }
-        
-        while ((count = read(r, &buf, sizeof(buf))) > 0) {
-            if (count == -1) 
-                break;
-            
-            if (write(w, &buf, count) != count) {
-                count = -1;
-                break;
-            }
-        }
-        
-        close(w);
-        close(r);
-        
-        if (count == -1) {
-            if (error != NULL) {
-                //TODO set error
-            }
-            return NO;
-        }
-        else
-            return YES;
     }
-    else {
-        NSArray *files;
-        NSInteger      i,count;
-        
-        if (mkdir([toPath fileSystemRepresentation], FOUNDATION_DIR_MODE) != 0) {
-            if (error != NULL) {
-                //TODO set error
-            }
-            return NO;
-        }
-        
-        //if (chdir([dest fileSystemRepresentation]) != 0)
-        //    return [self _errorHandler:handler src:src dest:dest operation:@"copyPath: chdir(subdir)"];
-        
-        files = [self directoryContentsAtPath:fromPath];
-        count = [files count];
-        
-        for(i=0;i<count;i++){
-            NSString *name=[files objectAtIndex:i];
-            NSString *subsrc, *subdst;
-            
-            if ([name isEqualToString:@"."] || [name isEqualToString:@".."])
-                continue;
-            
-            subsrc=[fromPath stringByAppendingPathComponent:name];
-            subdst=[toPath stringByAppendingPathComponent:name];
-            
-            if([self copyItemAtPath:subsrc toPath:subdst error:error] == NO) {
-                if (error != NULL) {
-                    //TODO set error
-                }
-                return NO;
-            }
-        }
-        
-        //if (chdir("..") != 0)
-        //    return [self _errorHandler:handler src:src dest:dest operation:@"copyPath: chdir(..)"];
+    from = [fromPath fileSystemRepresentation];
+    to = [toPath fileSystemRepresentation];
+    if (lstat(from, &st) != 0) {
+        if (error != NULL)
+            *error = fileError(errno, fromPath, NO);
+        return NO;
     }
-    
+    if (lstat(to, &st) == 0) {
+        if (error != NULL)
+            *error = fileError(EEXIST, toPath, YES);
+        return NO;
+    }
+    if (copyfile(from, to, NULL, COPYFILE_ALL | COPYFILE_RECURSIVE | COPYFILE_NOFOLLOW_SRC | COPYFILE_EXCL) != 0) {
+        if (error != NULL)
+            *error = fileError(errno, toPath, YES);
+        return NO;
+    }
     return YES;
-
 }
+
 -(NSString *)currentDirectoryPath {
     char  path[MAXPATHLEN+1];
 
