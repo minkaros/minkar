@@ -420,4 +420,98 @@ CF_ENUM(OSStatus)
     errSecCertificateValidityPeriodTooLong   = -67901,    /* The validity period in the certificate exceeds the maximum allowed. */
 };
 
+
+/* SecureTransport's, as base/SecBase.h has them. */
+CF_ENUM(OSStatus) {
+    errSSLProtocol                                  = -9800,    /* SSL protocol error */
+    errSSLNegotiation                               = -9801,    /* Cipher Suite negotiation failure */
+    errSSLFatalAlert                                = -9802,    /* Fatal alert */
+    errSSLWouldBlock                                = -9803,    /* I/O would block (not fatal) */
+    errSSLSessionNotFound                           = -9804,    /* attempt to restore an unknown session */
+    errSSLClosedGraceful                            = -9805,    /* connection closed gracefully */
+    errSSLClosedAbort                               = -9806,    /* connection closed via error */
+    errSSLXCertChainInvalid                         = -9807,    /* invalid certificate chain */
+    errSSLBadCert                                   = -9808,    /* bad certificate format */
+    errSSLCrypto                                    = -9809,    /* underlying cryptographic error */
+    errSSLInternal                                  = -9810,    /* Internal error */
+    errSSLModuleAttach                              = -9811,    /* module attach failure */
+    errSSLUnknownRootCert                           = -9812,    /* valid cert chain, untrusted root */
+    errSSLNoRootCert                                = -9813,    /* cert chain not verified by root */
+    errSSLCertExpired                               = -9814,    /* chain had an expired cert */
+    errSSLCertNotYetValid                           = -9815,    /* chain had a cert not yet valid */
+    errSSLClosedNoNotify                            = -9816,    /* server closed session with no notification */
+    errSSLBufferOverflow                            = -9817,    /* insufficient buffer provided */
+    errSSLBadCipherSuite                            = -9818,    /* bad SSLCipherSuite */
+
+    /* fatal errors detected by peer */
+    errSSLPeerUnexpectedMsg                         = -9819,    /* unexpected message received */
+    errSSLPeerBadRecordMac                          = -9820,    /* bad MAC */
+    errSSLPeerDecryptionFail                        = -9821,    /* decryption failed */
+    errSSLPeerRecordOverflow                        = -9822,    /* record overflow */
+    errSSLPeerDecompressFail                        = -9823,    /* decompression failure */
+    errSSLPeerHandshakeFail                         = -9824,    /* handshake failure */
+    errSSLPeerBadCert                               = -9825,    /* misc. bad certificate */
+    errSSLPeerUnsupportedCert                       = -9826,    /* bad unsupported cert format */
+    errSSLPeerCertRevoked                           = -9827,    /* certificate revoked */
+    errSSLPeerCertExpired                           = -9828,    /* certificate expired */
+    errSSLPeerCertUnknown                           = -9829,    /* unknown certificate */
+    errSSLIllegalParam                              = -9830,    /* illegal parameter */
+    errSSLPeerUnknownCA                             = -9831,    /* unknown Cert Authority */
+    errSSLPeerAccessDenied                          = -9832,    /* access denied */
+    errSSLPeerDecodeError                           = -9833,    /* decoding error */
+    errSSLPeerDecryptError                          = -9834,    /* decryption error */
+    errSSLPeerExportRestriction                     = -9835,    /* export restriction */
+    errSSLPeerProtocolVersion                       = -9836,    /* bad protocol version */
+    errSSLPeerInsufficientSecurity                  = -9837,    /* insufficient security */
+    errSSLPeerInternalError                         = -9838,    /* internal error */
+    errSSLPeerUserCancelled                         = -9839,    /* user canceled */
+    errSSLPeerNoRenegotiation                       = -9840,    /* no renegotiation allowed */
+
+    /* non-fatal result codes */
+    errSSLPeerAuthCompleted                         = -9841,    /* peer cert is valid, or was ignored if verification disabled */
+    errSSLClientCertRequested                       = -9842,    /* server has requested a client cert */
+
+    /* more errors detected by us */
+    errSSLHostNameMismatch                          = -9843,    /* peer host name mismatch */
+    errSSLConnectionRefused                         = -9844,    /* peer dropped connection before responding */
+    errSSLDecryptionFail                            = -9845,    /* decryption failure */
+    errSSLBadRecordMac                              = -9846,    /* bad MAC */
+    errSSLRecordOverflow                            = -9847,    /* record overflow */
+    errSSLBadConfiguration                          = -9848,    /* configuration error */
+    errSSLUnexpectedRecord                          = -9849,    /* unexpected (skipped) record in DTLS */
+    errSSLWeakPeerEphemeralDHKey                    = -9850,    /* weak ephemeral dh key  */
+
+    /* non-fatal result codes */
+    errSSLClientHelloReceived                       = -9851,    /* SNI */
+
+    /* fatal errors resulting from transport or networking errors */
+    errSSLTransportReset                            = -9852,    /* transport (socket) shutdown, e.g., TCP RST or FIN. */
+    errSSLNetworkTimeout                            = -9853,    /* network timeout triggered */
+
+    /* fatal errors resulting from software misconfiguration */
+    errSSLConfigurationFailed                       = -9854,    /* TLS configuration failed */
+
+    /* additional errors */
+    errSSLUnsupportedExtension                      = -9855,    /* unsupported TLS extension */
+    errSSLUnexpectedMessage                         = -9856,    /* peer rejected unexpected message */
+    errSSLDecompressFail                            = -9857,    /* decompression failed */
+    errSSLHandshakeFail                             = -9858,    /* handshake failed */
+    errSSLDecodeError                               = -9859,    /* decode failed */
+    errSSLInappropriateFallback                     = -9860,    /* inappropriate fallback */
+    errSSLMissingExtension                          = -9861,    /* missing extension */
+    errSSLBadCertificateStatusResponse              = -9862,    /* bad OCSP response */
+    errSSLCertificateRequired                       = -9863,    /* certificate required */
+    errSSLUnknownPSKIdentity                        = -9864,    /* unknown PSK identity */
+    errSSLUnrecognizedName                          = -9865,    /* unknown or unrecognized name */
+
+    /* ATS compliance violation errors */
+    errSSLATSViolation                              = -9880,    /* ATS violation */
+    errSSLATSMinimumVersionViolation                = -9881,    /* ATS violation: minimum protocol version is not ATS compliant */
+    errSSLATSCiphersuiteViolation                   = -9882,    /* ATS violation: selected ciphersuite is not ATS compliant */
+    errSSLATSMinimumKeySizeViolation                = -9883,    /* ATS violation: peer key size is not ATS compliant */
+    errSSLATSLeafCertificateHashAlgorithmViolation  = -9884,    /* ATS violation: peer leaf certificate hash algorithm is not ATS compliant */
+    errSSLATSCertificateHashAlgorithmViolation      = -9885,    /* ATS violation: peer certificate hash algorithm is not ATS compliant */
+    errSSLATSCertificateTrustViolation              = -9886,    /* ATS violation: peer certificate is not issued by trusted peer */
+};
+
 #endif /* _SECURITY_SECBASEERRORS_H_ */

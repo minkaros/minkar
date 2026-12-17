@@ -36,7 +36,9 @@ Apple open source (Darwin) - Apple Public Source License 2.0
 - CoreFoundation, CFNetwork, Security (Frameworks/Security/OSX,
   Frameworks/Security/securityd; code signing, built into
   Security.framework from libsecurity_codesigning, libsecurity_utilities
-  and libsecurity_cdsa_utilities), OpenDirectory, DirectoryService,
+  and libsecurity_cdsa_utilities; SecureTransport's public headers, from
+  OSX/libsecurity_ssl and Frameworks/Security/protocol, over Minkar's own
+  SecureTransport.c), OpenDirectory, DirectoryService,
   DiskArbitration (Frameworks/DiskArbitration/APPLE_LICENSE)
 - syslog, configd (BSD)
 

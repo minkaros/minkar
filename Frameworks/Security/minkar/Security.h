@@ -31,5 +31,6 @@
 #include "SecTrustSettings.h"
 #include "SecIdentity.h"
 #include "SecTask.h"
+#include <Security/SecureTransport.h>
 
 #endif

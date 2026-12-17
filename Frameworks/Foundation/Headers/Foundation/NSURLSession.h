@@ -146,6 +146,11 @@ typedef NS_ENUM(NSInteger, NSURLSessionMultipathServiceType) {
     NSURLSessionMultipathServiceTypeAggregate = 3
 };
 
+/* Security's (SecProtocolTypes.h, with SecureTransport); Foundation is
+ * built before Security installs its headers, and then has its own. */
+#if __has_include(<Security/SecProtocolTypes.h>)
+#include <Security/SecProtocolTypes.h>
+#else
 typedef NS_ENUM(uint16_t, tls_protocol_version_t) {
     tls_protocol_version_TLSv10 = 0x0301,
     tls_protocol_version_TLSv11 = 0x0302,
@@ -154,6 +159,7 @@ typedef NS_ENUM(uint16_t, tls_protocol_version_t) {
     tls_protocol_version_DTLSv10 = 0xfeff,
     tls_protocol_version_DTLSv12 = 0xfefd,
 };
+#endif
 
 @interface NSURLSessionConfiguration : NSObject <NSCopying>
 
@@ -272,6 +278,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 /* -- Metrics (API 19): what a task's transactions took. -- */
 
+#if !__has_include(<Security/SecProtocolTypes.h>)
 typedef NS_ENUM(uint16_t, tls_ciphersuite_t) {
     tls_ciphersuite_RSA_WITH_AES_128_GCM_SHA256 = 0x009C,
     tls_ciphersuite_RSA_WITH_AES_256_GCM_SHA384 = 0x009D,
@@ -285,6 +292,7 @@ typedef NS_ENUM(uint16_t, tls_ciphersuite_t) {
     tls_ciphersuite_AES_256_GCM_SHA384 = 0x1302,
     tls_ciphersuite_CHACHA20_POLY1305_SHA256 = 0x1303,
 };
+#endif
 
 typedef NS_ENUM(NSInteger, NSURLSessionTaskMetricsResourceFetchType) {
     NSURLSessionTaskMetricsResourceFetchTypeUnknown,
