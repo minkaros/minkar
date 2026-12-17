@@ -140,10 +140,66 @@ def best_rule(rules, exclusions, relpath):
     return best[1] if best else None
 
 
+CPU_TYPE_X86_64 = 0x01000007
+CS_HASHTYPE_DIGESTS = {1: hashlib.sha1, 2: hashlib.sha256, 3: hashlib.sha256, 4: hashlib.sha384}
+
+
+def macho_slices(data):
+    """[(cputype, bytes)] of a thin Mach-O or of each slice of a universal one."""
+    magic = struct.unpack_from('>I', data, 0)[0] if len(data) >= 8 else 0
+    if magic in (0xcafebabe, 0xcafebabf):
+        count = struct.unpack_from('>I', data, 4)[0]
+        slices = []
+        for i in range(count):
+            if magic == 0xcafebabe:
+                cputype, _, offset, size, _ = struct.unpack_from('>iiIII', data, 8 + 20 * i)
+            else:
+                cputype, _, offset, size, _, _ = struct.unpack_from('>iiQQII', data, 8 + 32 * i)
+            slices.append((cputype & 0xffffffff, data[offset:offset + size]))
+        return slices
+    if len(data) < 8:
+        raise SignError('not a Mach-O file')
+    return [(struct.unpack_from('<I', data, 4)[0], data)]
+
+
+def slice_cdhash(data):
+    """A thin Mach-O's cdhash: the hash of its strongest CodeDirectory (the
+    primary one or an alternate), by that CodeDirectory's own hash type,
+    truncated to 20 bytes."""
+    _, _, blobs = read_signature_data(data)
+    best = None
+    for slot in [CSSLOT_CODEDIRECTORY] + list(range(0x1000, 0x1005)):
+        cd = blobs.get(slot)
+        if cd is None or len(cd) < 38:
+            continue
+        hash_type = cd[37]
+        if hash_type in CS_HASHTYPE_DIGESTS and (best is None or hash_type > best[0]):
+            best = (hash_type, cd)
+    if best is None:
+        raise SignError('no CodeDirectory with a known hash type')
+    return CS_HASHTYPE_DIGESTS[best[0]](best[1]).digest()[:20]
+
+
 def code_signature_cdhash(path):
-    """The cdhash of signed code (its CodeDirectory's SHA-256, truncated)."""
-    _, _, blobs = read_signature(path)
-    return hashlib.sha256(blobs[CSSLOT_CODEDIRECTORY]).digest()[:20]
+    """The cdhash of signed code (of its x86_64 slice if it is universal)."""
+    return code_seal(path)['cdhash']
+
+
+def code_seal(path):
+    """How a bundle seals nested code (a file, or a bundle's executable):
+    the cdhash of its x86_64 slice (the first slice if there is none),
+    and a requirement any of its slices satisfies."""
+    with open(main_executable(path), 'rb') as f:
+        data = f.read()
+    hashes = []
+    for cputype, piece in macho_slices(data):
+        try:
+            hashes.append((cputype, slice_cdhash(piece)))
+        except SignError:
+            raise SignError('%s is not signed code' % path)
+    primary = next((h for c, h in hashes if c == CPU_TYPE_X86_64), hashes[0][1])
+    requirement = ' or '.join('cdhash H"%s"' % h.hex() for _, h in hashes)
+    return {'cdhash': primary, 'requirement': requirement}
 
 
 def resource_seal(contents, executable):
@@ -165,7 +221,13 @@ def resource_seal(contents, executable):
                 dirs.remove(d)
                 names.append(d)
             elif rule and rule.get('nested') and '.' in d:
-                raise SignError('%s: nested code (%s) is not sealed by this codesign' % (contents, rel_root + d))
+                # A nested bundle (a framework, plug-in, helper or XPC
+                # service), signed before this one: sealed as code.
+                dirs.remove(d)
+                seal = code_seal(full)
+                if rule.get('optional'):
+                    seal['optional'] = True
+                files2[rel_root + d] = seal
         for name in sorted(names):
             rel = rel_root + name
             full = os.path.join(root, name)
@@ -178,10 +240,9 @@ def resource_seal(contents, executable):
                 # Code beside the main executable: its cdhash and its
                 # (ad-hoc, implicit) designated requirement.
                 try:
-                    cdhash = code_signature_cdhash(full)
+                    seal = code_seal(full)
                 except SignError:
                     raise SignError('%s: %s is not signed code' % (contents, rel))
-                seal = {'cdhash': cdhash, 'requirement': 'cdhash H"%s"' % cdhash.hex()}
             else:
                 with open(full, 'rb') as f:
                     seal = {'hash2': hashlib.sha256(f.read()).digest()}
@@ -399,25 +460,33 @@ def write_keeping_identity(path, data):
 
 
 def read_signature(path):
-    """Return (data, blobs by slot, CodeDirectory fields) or raise SignError."""
+    """Return (data, signature offset, blobs by slot) or raise SignError."""
     with open(path, 'rb') as f:
         data = f.read()
+    try:
+        return read_signature_data(data)
+    except SignError as e:
+        raise SignError('%s: %s' % (path, e))
+
+
+def read_signature_data(data):
+    """read_signature of a thin Mach-O's bytes."""
     macho = MachO(data)
     sig = macho.signature_range()
     if sig is None:
-        raise SignError('%s: code object is not signed at all' % path)
+        raise SignError('code object is not signed at all')
     dataoff, datasize = sig
     sb = data[dataoff:dataoff + datasize]
     magic, length, count = struct.unpack_from('>III', sb, 0)
     if magic != CSMAGIC_EMBEDDED_SIGNATURE or length > len(sb):
-        raise SignError('%s: invalid signature SuperBlob' % path)
+        raise SignError('invalid signature SuperBlob')
     blobs = {}
     for i in range(count):
         slot, off = struct.unpack_from('>II', sb, 12 + 8 * i)
         blen = struct.unpack_from('>I', sb, off + 4)[0]
         blobs[slot] = sb[off:off + blen]
     if CSSLOT_CODEDIRECTORY not in blobs:
-        raise SignError('%s: no CodeDirectory' % path)
+        raise SignError('no CodeDirectory')
     return data, dataoff, blobs
 
 
