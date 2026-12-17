@@ -291,6 +291,7 @@ void O2ContextSetFontSize(O2ContextRef self, O2Float size);
 void O2ContextSelectFont(O2ContextRef self, const char *name, O2Float size, O2TextEncoding encoding);
 void O2ContextSetShouldSmoothFonts(O2ContextRef self, BOOL yesOrNo);
 void O2ContextSetAllowsFontSubpixelPositioning(O2ContextRef self, BOOL yesOrNo);
+void O2ContextSetAllowsFontSmoothing(O2ContextRef self, BOOL yesOrNo);
 void O2ContextSetShouldSubpixelPositionFonts(O2ContextRef self, BOOL yesOrNo);
 void O2ContextSetAllowsFontSubpixelQuantization(O2ContextRef self, BOOL yesOrNo);
 void O2ContextSetShouldSubpixelQuantizeFonts(O2ContextRef self, BOOL yesOrNo);

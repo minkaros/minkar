@@ -36,6 +36,18 @@ CGImageSourceRef CGImageSourceCreateWithData(CFDataRef data,CFDictionaryRef opti
    return (CGImageSourceRef)source;
 }
 
+/* The provider's bytes, read whole, as for data. */
+CGImageSourceRef CGImageSourceCreateWithDataProvider(CGDataProviderRef provider,CFDictionaryRef options) {
+   CFDataRef data=provider!=NULL ? CGDataProviderCopyData(provider) : NULL;
+   CGImageSourceRef source;
+
+   if(data==NULL)
+    return NULL;
+   source=CGImageSourceCreateWithData(data,options);
+   CFRelease(data);
+   return source;
+}
+
 CGImageSourceRef CGImageSourceCreateWithURL(CFURLRef url,CFDictionaryRef options) {
 	return (CGImageSourceRef)[O2ImageSource newImageSourceWithURL:(NSURL *)url options:options];
 }

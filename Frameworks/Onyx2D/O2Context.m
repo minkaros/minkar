@@ -999,6 +999,11 @@ void O2ContextSetAllowsFontSubpixelPositioning(O2ContextRef self,BOOL yesOrNo) {
     O2ContextCurrentGState(self)->_allowsFontSubpixelPositioning=yesOrNo;
 }
 
+void O2ContextSetAllowsFontSmoothing(O2ContextRef self,BOOL yesOrNo) {
+   if(self!=nil)
+    O2ContextCurrentGState(self)->_allowsFontSmoothing=yesOrNo;
+}
+
 void O2ContextSetShouldSubpixelPositionFonts(O2ContextRef self,BOOL yesOrNo) {
    if(self!=nil)
     O2ContextCurrentGState(self)->_shouldSubpixelPositionFonts=yesOrNo;

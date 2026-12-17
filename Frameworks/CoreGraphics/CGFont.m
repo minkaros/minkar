@@ -19,6 +19,14 @@ CGFontRef CGFontCreateWithFontName(CFStringRef name) {
    return O2FontCreateWithFontName((NSString *)name);
 }
 
+/* A font from a platform font reference (an ATSFontRef). Minkar has no
+   Apple Type Services fonts, so no reference can name one: NULL, as the
+   function gives for a reference it cannot use. */
+CGFontRef CGFontCreateWithPlatformFont(void *platformFontReference) {
+   (void)platformFontReference;
+   return NULL;
+}
+
 CGFontRef CGFontRetain(CGFontRef self) {
    return O2FontRetain(self);
 }

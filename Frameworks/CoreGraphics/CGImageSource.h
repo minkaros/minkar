@@ -18,6 +18,7 @@ typedef struct _O2ImageSource *CGImageSourceRef;
 CF_IMPLICIT_BRIDGING_ENABLED
 
 COREGRAPHICS_EXPORT CGImageSourceRef CGImageSourceCreateWithData(CFDataRef data, CFDictionaryRef options);
+COREGRAPHICS_EXPORT CGImageSourceRef CGImageSourceCreateWithDataProvider(CGDataProviderRef provider, CFDictionaryRef options);
 COREGRAPHICS_EXPORT CGImageSourceRef CGImageSourceCreateWithURL(CFURLRef url, CFDictionaryRef options);
 
 COREGRAPHICS_EXPORT CFStringRef CGImageSourceGetType(CGImageSourceRef self);
