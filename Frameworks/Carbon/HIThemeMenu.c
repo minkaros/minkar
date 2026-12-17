@@ -231,10 +231,27 @@ static CTFontRef copyTextFont(const HIThemeTextInfo *info) {
     CTFontUIFontType type = HIThemeGetUIFontType(info->fontID);
     if (type == kCTFontUIFontNone)
         type = kCTFontUIFontSystem;
+    /* CoreText finds fonts through AppKit (KTFont_FT.m, O2Font): without
+       AppKit, CTFontCreateUIFontForLanguage raises and CTFontCreateWithName
+       gives NULL. Then there is no font, and nothing is drawn. */
+    if (objc_lookUpClass("NSFont") == Nil)
+        return NULL;
     return CTFontCreateUIFontForLanguage(type, 0, NULL);
 }
 
+/* CoreText reads the attributed string as an NSAttributedString, and the
+   tree's CFAttributedString is not bridged to it (CFBridging.c bridges
+   strings, dictionaries and booleans, not attributed strings): it is
+   made as an NSAttributedString (Foundation is always loaded with
+   CoreText), and as a CFAttributedString only without Foundation. */
 static CFAttributedStringRef copyAttributed(CFStringRef string, CFDictionaryRef attributes) {
+    Class attributed = objc_lookUpClass("NSAttributedString");
+    if (attributed != Nil) {
+        id text = ((id (*)(id, SEL))objc_msgSend)((id)attributed, sel_registerName("alloc"));
+        text = ((id (*)(id, SEL, id, id))objc_msgSend)(text, sel_registerName("initWithString:attributes:"),
+                                                       (id)string, (id)attributes);
+        return (CFAttributedStringRef)text;
+    }
     return CFAttributedStringCreate(NULL, string, attributes);
 }
 
@@ -351,7 +368,7 @@ OSStatus HIThemeDrawTextBox(CFTypeRef inString, const HIRect *inBounds, HIThemeT
         CFStringRef text;
         if (last && truncate && start + count < length) {
             /* The rest, its line ends as spaces. */
-            CFMutableStringRef rest = CFStringCreateMutableCopy(NULL, 0, NULL);
+            CFMutableStringRef rest = CFStringCreateMutable(NULL, 0);
             CFStringRef tail = copyTrimmed(string, CFRangeMake(start, length - start));
             CFStringAppend(rest, tail);
             CFRelease(tail);
