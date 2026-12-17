@@ -1,0 +1,46 @@
+QuickLookThumbnailing.framework: Minkar's own code (SPDX:BSD-2-Clause). No
+third-party code is imported, so NOTICE does not list it.
+
+Written in a clean room on 16 Dec 2026 (group quicklookthumbnailing), from:
+
+- The public developer documentation of QuickLookThumbnailing
+  (developer.apple.com/documentation/quicklookthumbnailing), its
+  Objective-C pages: the classes QLThumbnailGenerator,
+  QLThumbnailGenerationRequest, QLThumbnailRepresentation,
+  QLThumbnailProvider and QLThumbnailReply and their availability; the
+  options QLThumbnailGenerationRequestRepresentationTypes (Icon 1 << 0,
+  LowQualityThumbnail 1 << 1, Thumbnail 1 << 2, All NSUIntegerMax); the
+  enumeration QLThumbnailRepresentationType (Icon 0, LowQualityThumbnail 1,
+  Thumbnail 2); the codes of QLThumbnailError (GenerationFailed 0 to
+  RequestCancelled 5); the request's initializer and properties
+  (minimumDimension, iconMode, contentType, size, scale,
+  representationTypes); the generator's sharedGenerator,
+  generateBestRepresentationForRequest:completionHandler: and
+  cancelRequest:; the representation's type, CGImage, NSImage and
+  contentRect; the provider's
+  provideThumbnailForFileRequest:completionHandler:; the reply's three
+  constructors and extensionBadge.
+  Names, signatures, types and those values only. The session wrote them
+  from its knowledge of those pages, without network access to fetch them;
+  each page is to be checked by the audit.
+- Which classes, the install name and the compatibility version (1.0.0):
+  the symbol inventory of the designated apps' binaries (16 Dec 2026):
+  IINA and VSCodium's Electron Framework import QLThumbnailGenerator and
+  QLThumbnailGenerationRequest; Skim's and LibreOffice's thumbnail
+  extensions import QLThumbnailProvider (and its metaclass) and
+  QLThumbnailReply. The current version, 1.0.0, has no source: it is
+  Minkar's own value.
+- Minkar's own code: QuickLook's QLThumbnailImageCreate and its thumbnail
+  option keys (Frameworks/QuickLook), NSWorkspace's iconForFile:, NSImage
+  and NSGraphicsContext (Frameworks/AppKit), Foundation's error codes
+  (FoundationErrors.h) and noisy stubs (NSRaise.h), and QuickLookUI as the
+  model of a framework with noisy stubs.
+
+QLThumbnailErrorDomain has no allowed input for its value (the
+documentation names the symbol only), so it is neither declared nor
+defined (QLThumbnailErrors.h carries the "waiting" mark); the
+generator's errors are in NSCocoaErrorDomain, as the maintainer decided on
+16 Dec 2026.
+
+Nothing was taken from the vendor's SDK, headers or binaries, nor from
+disassembly.
