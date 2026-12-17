@@ -91,6 +91,8 @@ SUBDIR += PDFKit
 # apps link it; Quartz re-exports it).
 SUBDIR += QuickLookUI
 SUBDIR += Quartz
+# Thumbnails of files (IINA links it to load; 16 Dec 2026).
+SUBDIR += QuickLookThumbnailing
 # Empty, so that LibreOffice's libclewlo loads (decided 16 Dec 2026).
 SUBDIR += OpenCL
 # Private, empty: LibreOffice's libvclplug_osxlo links it (16 Dec 2026).
@@ -181,6 +183,7 @@ Carbon: CoreServices ApplicationServices ../BSD/lib/libpixman
 PDFKit: AppKit CoreGraphics Onyx2D
 QuickLookUI: AppKit Foundation
 Quartz: QuickLook QuickLookUI PDFKit QuartzCore
+QuickLookThumbnailing: QuickLook AppKit CoreGraphics Foundation
 CoreAudio: CoreFoundation ../Kernel/IOKitUser
 AudioUnit: AudioToolbox
 CoreMedia: CoreFoundation CoreVideo CoreAudio AudioToolbox
