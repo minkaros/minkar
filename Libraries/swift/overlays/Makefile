@@ -11,6 +11,16 @@
 # in the compiler's resource directory, and a /usr/lib/swift dylib that
 # programs link through the module's link name. Built from
 # Frameworks/Makefile, after the frameworks whose modules they extend.
+#
+# The overlays Swift 5.4 does not have, which the designated apps' binaries
+# load (17 Dec 2026), are Minkar's own: those whose API the apps call
+# (OWN_OVERLAYS, the sources in a directory each, and MinkarStub.swift for
+# their noisy stubs), and those the apps load only by their force-load
+# symbol (FORCELOAD_OVERLAYS, built from ForceLoad.swift alone). Every
+# overlay is built with -autolink-force-load, which makes the compiler
+# emit __swift_FORCE_LOAD_$_swift<Name> (as Swift's own build does for
+# the overlays of an SDK, stdlib/cmake/modules/AddSwiftStdlib.cmake of
+# swift-6.4.2-RELEASE): the apps' binaries import it.
 # CoreGraphics's CGFloat and Foundation's NSValue come from gyb templates
 # (Swift's gyb, from the same release). Dispatch's and Foundation's
 # schedulers and publishers are Combine's (Frameworks/Combine).
@@ -32,7 +42,20 @@ OUT =		${.OBJDIR}/out
 SHIMS =		${.OBJDIR}/overlay-shims
 
 # In dependency order.
-OVERLAYS =	ObjectiveC Dispatch CoreFoundation CoreGraphics Foundation
+SWIFT54_OVERLAYS = ObjectiveC Dispatch CoreFoundation CoreGraphics Foundation
+# Minkar's own (after Foundation, which some of them import). WebKit and
+# Virtualization do not import their framework (WebKit is built after this
+# stage; there is no Virtualization), so no module of theirs is installed.
+OWN_OVERLAYS =	os UniformTypeIdentifiers AppKit CoreMedia AVFoundation WebKit Virtualization
+FORCELOAD_OVERLAYS = CoreAudio CoreImage CoreLocation CoreMIDI Compression IOKit \
+		Metal MetalKit ModelIO QuartzCore simd VideoToolbox XPC SafariServices \
+		QuickLookUI OSLog Spatial
+OVERLAYS =	${SWIFT54_OVERLAYS} ${OWN_OVERLAYS} ${FORCELOAD_OVERLAYS}
+# The overlays whose module (.swiftmodule, .swiftinterface) is installed
+# for the compiler: those built on their framework's own module. A
+# force-load overlay installs none: an empty Swift module would hide its
+# framework's.
+MODULES =	${SWIFT54_OVERLAYS} os UniformTypeIdentifiers AppKit CoreMedia AVFoundation
 SOURCES_ObjectiveC =	ObjectiveC.swift
 SOURCES_Dispatch =	Dispatch.swift Block.swift Data.swift IO.swift Private.swift \
 			Queue.swift Source.swift Time.swift Schedulers+DispatchQueue.swift
@@ -83,6 +106,34 @@ LIBS_CoreGraphics =	-framework CoreGraphics -framework CoreFoundation
 LIBS_Foundation =	-framework Foundation -framework CoreFoundation -framework Combine -lobjc \
 			-lswiftObjectiveC -lswiftDispatch -lswiftCoreFoundation \
 			-lswiftCoreGraphics
+
+# Minkar's own overlays: their sources (in ${.CURDIR}/<overlay>), and what
+# they link. _MinkarOverlaySupport and _MinkarUTTypeObjC (shims/) are
+# imported @_implementationOnly, for building them only.
+MINKAR_os =		os.swift
+MINKAR_UniformTypeIdentifiers = UTType.swift
+MINKAR_AppKit =		AppKit.swift
+MINKAR_CoreMedia =	CMTime.swift
+MINKAR_AVFoundation =	AVAsyncProperty.swift
+MINKAR_WebKit =		WebKit.swift
+MINKAR_Virtualization =	Virtualization.swift
+.for o in ${OWN_OVERLAYS}
+MINKAR_${o} +=	../MinkarStub.swift
+FLAGS_${o} +=	-I ${.CURDIR}/shims
+.endfor
+.for o in ${FORCELOAD_OVERLAYS}
+MINKAR_${o} =	../ForceLoad.swift
+.endfor
+LIBS_os =		-lobjc
+LIBS_UniformTypeIdentifiers = -framework UniformTypeIdentifiers -framework CoreServices \
+			-framework Foundation -framework CoreFoundation -lobjc -lswiftFoundation
+LIBS_AppKit =		-framework AppKit -framework Foundation -framework CoreGraphics -lobjc \
+			-lswiftFoundation -lswiftCoreGraphics
+LIBS_CoreMedia =	-framework CoreMedia
+LIBS_AVFoundation =	-framework AVFoundation -framework CoreMedia -framework Foundation -lobjc \
+			-lswiftFoundation -lswift_Concurrency
+LIBS_WebKit =		-framework Foundation -lobjc -lswiftFoundation -lswift_Concurrency
+LIBS_Virtualization =	-framework Foundation -lobjc -lswiftFoundation
 
 TOOLENV =	env -u MACOSX_DEPLOYMENT_TARGET
 
@@ -139,6 +190,17 @@ ${OUT}/NSValue.swift: ${SRC}/.minkar-patches
 	PYTHONPATH=${SRC}/utils python3 ${SRC}/utils/gyb.py -DCMAKE_SIZEOF_VOID_P=8 \
 	    --line-directive '' -o ${.TARGET} ${DARWIN}/Foundation/NSValue.swift.gyb
 
+# What each overlay's compile writes besides its object: its module, but
+# for the force-load overlays, whose empty module in ${OUT} (on the others'
+# search path) would hide its framework's module from them.
+.for o in ${OVERLAYS}
+.if empty(FORCELOAD_OVERLAYS:M${o})
+EMIT_${o} =	-emit-module-path ${OUT}/${o}.swiftmodule/${MODTRIPLE}.swiftmodule \
+		-emit-module-interface-path ${OUT}/${o}.swiftmodule/${MODTRIPLE}.swiftinterface \
+		-emit-module-doc-path ${OUT}/${o}.swiftmodule/${MODTRIPLE}.swiftdoc
+.endif
+.endfor
+
 # Each overlay's compatibility version is 1, as Swift's own build gives
 # every library of its standard library and overlays on Darwin
 # (stdlib/cmake/modules/AddSwiftStdlib.cmake of swift-6.4.2-RELEASE,
@@ -147,15 +209,12 @@ ${OUT}/NSValue.swift: ${SRC}/.minkar-patches
 .for o in ${OVERLAYS}
 ${OUT}/${o}.o: ${SHIMS}/module.modulemap ${SOURCES_${o}:S,^,${DARWIN}/${o}/,} ${GENERATED_${o}} ${.CURDIR}/Makefile \
 	    ${MINKAR_${o}:S,^,${.CURDIR}/${o}/,}
-	mkdir -p ${OUT}/${o}.swiftmodule
+	${EMIT_${o}:Dmkdir -p ${OUT}/${o}.swiftmodule}
 	${TOOLENV} ${TC}/swiftc -frontend -c -O -parse-as-library -enable-library-evolution -language-mode 5 \
-	    -module-name ${o} -module-link-name swift${o} -target ${TRIPLE} \
+	    -module-name ${o} -module-link-name swift${o} -autolink-force-load -target ${TRIPLE} \
 	    -sdk ${MINKAR_SDKROOT} -runtime-compatibility-version none \
 	    -I ${SHIMS} -I ${OUT} -module-cache-path ${.OBJDIR}/module-cache ${FLAGS_${o}} \
-	    -emit-module-path ${OUT}/${o}.swiftmodule/${MODTRIPLE}.swiftmodule \
-	    -emit-module-interface-path ${OUT}/${o}.swiftmodule/${MODTRIPLE}.swiftinterface \
-	    -emit-module-doc-path ${OUT}/${o}.swiftmodule/${MODTRIPLE}.swiftdoc \
-	    ${SOURCES_${o}:S,^,${DARWIN}/${o}/,} ${GENERATED_${o}} \
+	    ${EMIT_${o}} ${SOURCES_${o}:S,^,${DARWIN}/${o}/,} ${GENERATED_${o}} \
 	    ${MINKAR_${o}:S,^,${.CURDIR}/${o}/,} -o ${.TARGET}
 
 ${OUT}/libswift${o}.dylib: ${OUT}/${o}.o ${.CURDIR}/Makefile
@@ -178,6 +237,8 @@ install-overlays: .PHONY ${OVERLAYS:S,^,${OUT}/libswift,:S,$,.dylib,}
 	install -C -m 0755 ${OUT}/libswift${o}.dylib ${SYSROOT_DIR}/usr/lib/swift/
 	install -C -m 0755 ${OUT}/libswift${o}.dylib ${MINKAR_SDKROOT}/usr/lib/swift/
 	rm -rf ${RESOURCE}/${o}.swiftmodule
+.endfor
+.for o in ${MODULES}
 	rsync -rlc ${OUT}/${o}.swiftmodule ${RESOURCE}/
 .endfor
 
