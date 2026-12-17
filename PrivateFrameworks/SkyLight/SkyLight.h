@@ -48,7 +48,7 @@ extern "C" {
 #define kSLSServiceName		"org.minkar.WindowServer"
 
 /* The interface version both sides are built for. */
-#define kSLSInterfaceVersion	28
+#define kSLSInterfaceVersion	29
 
 typedef int32_t SLSConnectionID;
 
@@ -665,6 +665,11 @@ enum {
 	 * the operations (the source's mask; in a reply, the one chosen), x,
 	 * y the pointer (global), dx the other side's window. */
 	kSLSEventDrag			= 0x1006,
+	/* An application's own hotkey (SLSRegisterAppHotKey) for the
+	 * connection that registered it: buttonNumber is its identifier,
+	 * keyCode and flags the key and modifiers it was registered with,
+	 * clickCount 1 when the key went down and 0 when it went up. */
+	kSLSEventAppHotKey		= 0x1007,
 };
 
 /*
@@ -769,6 +774,33 @@ int SLSGetSymbolicHotKey(uint32_t hotKey, uint16_t *keyCode, uint32_t *modifiers
  * from its com.apple.symbolichotkeys domain); not the fixed ones. Hotkey 0
  * puts every hotkey back as the computer has it (a new session's user). */
 int SLSSetSymbolicHotKey(uint32_t hotKey, uint16_t keyCode, uint32_t modifiers, int enabled);
+
+/*
+ * An application's own hotkeys (interface version 29; Carbon's
+ * RegisterEventHotKey): a key code and modifier flags (NSEventModifierFlags:
+ * Shift, Control, Option and Command count, the others are ignored) the
+ * connection registers under an identifier of its own choosing. When the
+ * key goes down with exactly those modifiers the server sends the
+ * connection kSLSEventAppHotKey, and again when the key goes up, instead of
+ * delivering the key to the key window. The system's symbolic hotkeys come
+ * first: a key that is one of them, enabled, goes to its owner. Key
+ * repeats are not sent.
+ *
+ * Registering fails with kSLSErrorCannotComplete when another connection
+ * has the same key and modifiers, with kSLSErrorIllegalArgument when this
+ * connection already has the identifier or the key and modifiers, or the
+ * key code is out of range, and with kSLSErrorRangeCheck past
+ * kSLSMaxAppHotKeys. The server forgets a connection's hotkeys when it
+ * closes. Unregistering an identifier the connection does not have fails
+ * with kSLSErrorIllegalArgument.
+ *
+ * The names, the event type and the limit are Minkar's own: only the
+ * tree's Carbon and AppKit use them (SkyLight is a private framework).
+ */
+#define kSLSMaxAppHotKeys	256
+int SLSRegisterAppHotKey(uint16_t keyCode, uint32_t modifiers, uint32_t identifier);
+int SLSUnregisterAppHotKey(uint32_t identifier);
+
 int SLSWindowSetDragRegion(SLSWindowID window, const SLSIntRect *drag, uint32_t dragCount,
     const SLSIntRect *exclude, uint32_t excludeCount);
 

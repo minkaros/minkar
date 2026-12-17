@@ -764,3 +764,21 @@ routine window_get_title(
 	window			: uint32_t;
 	out result		: int32_t;
 	out title		: ws_window_title_t);
+
+/* ---- Applications' hotkeys (interface version 29) ---- */
+
+/* See SLSRegisterAppHotKey. */
+routine app_hotkey_register(
+	server			: mach_port_t;
+	ServerAuditToken token	: audit_token_t;
+	keycode			: uint32_t;
+	modifiers		: uint32_t;
+	identifier		: uint32_t;
+	out result		: int32_t);
+
+/* See SLSUnregisterAppHotKey. */
+routine app_hotkey_unregister(
+	server			: mach_port_t;
+	ServerAuditToken token	: audit_token_t;
+	identifier		: uint32_t;
+	out result		: int32_t);
