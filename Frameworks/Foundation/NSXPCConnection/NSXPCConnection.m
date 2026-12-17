@@ -1320,7 +1320,14 @@ static id NSXPCMakeReplyBlock(_NSXPCReplyContext *context) {
         replyBlock = [block copy];
     }
 
-    if (replyBlock == nil) {
+    if (replyBlock == nil && replyIndex != NSNotFound) {
+        // A method with a reply block, called with none: the other side
+        // still replies, so the reply is waited for and dropped (sent as a
+        // plain message, the reply would come back as a message of its own).
+        xpc_connection_send_message_with_reply(_xconnection, message, _queue, ^(xpc_object_t reply) {
+            (void)reply;
+        });
+    } else if (replyBlock == nil) {
         if (synchronous)
             NSLog(@"NSXPCConnection: %@ has no reply block; sent asynchronously", NSStringFromSelector(selector));
         xpc_connection_send_message(_xconnection, message);
@@ -1435,7 +1442,10 @@ static id NSXPCMakeReplyBlock(_NSXPCReplyContext *context) {
     void           *saved = NSXPCCurrentConnection;
 
     if (name == NULL) {
-        [self _refuseMessage:message reason:@"no selector"];
+        // Not a call (a reply that found no pending call, or a refusal):
+        // dropped without an answer, which the other side would refuse in
+        // turn.
+        NSLog(@"NSXPCConnection: dropped a message without a selector on %@", self);
         return;
     }
     @synchronized (self) {
@@ -1470,7 +1480,8 @@ static id NSXPCMakeReplyBlock(_NSXPCReplyContext *context) {
     [invocation setSelector:selector];
     [invocation setTarget:target];
     if (!NSXPCDecodeArguments(invocation, 2, method->_replyIndex, method, interface, NO, self, decoder, keep)) {
-        [self _refuseMessage:message reason:[NSString stringWithFormat:@"the arguments of %s are not valid", name]];
+        [self _refuseMessage:message reason:[NSString stringWithFormat:@"the arguments of %s are not valid (%@)", name,
+                                                                         [decoder error] ?: @"no decoding error"]];
         return;
     }
     if (method->_replyIndex != NSNotFound) {

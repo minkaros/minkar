@@ -629,14 +629,21 @@ static NSString *stringFromRepresentation(NSData *data) {
    return [self retain];
 }
 
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
 -initWithCoder:(NSCoder *)coder {
    if([coder allowsKeyedCoding]){
     NSKeyedUnarchiver *keyed=(NSKeyedUnarchiver *)coder;
-    NSString          *rel=[keyed decodeObjectForKey:@"NS.relative"];
+    // Minkar: of their classes, as a secure coder (NSXPCConnection's)
+    // allows only the URL's own otherwise.
+    NSString          *rel=[keyed decodeObjectOfClass:[NSString class] forKey:@"NS.relative"];
+    NSURL             *base=[keyed decodeObjectOfClass:[NSURL class] forKey:@"NS.base"];
     
     // Minkar: file URLs too ("file:///..."; older archives have
     // "file://localhost/...").
-    [self initWithString:rel relativeToURL:[keyed decodeObjectForKey:@"NS.base"]];
+    [self initWithString:rel relativeToURL:base];
     
     return self;
    }

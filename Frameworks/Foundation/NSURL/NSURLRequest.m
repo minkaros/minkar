@@ -185,7 +185,7 @@ extern void _NSURLRequestCopyProperties(NSURLRequest *from,NSURLRequest *to);
     [_method release];
     _method=[method copy];
    }
-   NSDictionary *headers=[coder decodeObjectOfClass:[NSDictionary class] forKey:@"NS.headers"];
+   NSDictionary *headers=[coder decodeObjectOfClasses:[NSSet setWithObjects:[NSDictionary class],[NSString class],nil] forKey:@"NS.headers"];
    if(headers!=nil)
     [_headerFields setDictionary:headers];
    _bodyDataOrStream=[[coder decodeObjectOfClass:[NSData class] forKey:@"NS.body"] copy];

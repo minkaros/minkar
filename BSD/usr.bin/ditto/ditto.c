@@ -390,12 +390,57 @@ archive_create(const char *src, const char *out, bool zip, int filter)
 	return (status);
 }
 
+/*
+ * Standard input that cannot seek (a pipe), copied to an unlinked
+ * temporary file: a zip archive read as a stream has neither the sizes
+ * its entries give after their data nor the file types (symbolic links)
+ * of its central directory. -1 when standard input can seek, or cannot be
+ * copied.
+ */
+static int
+spool_stdin(void)
+{
+	char path[PATH_MAX], buf[65536];
+	const char *tmp;
+	ssize_t n;
+	int fd;
+
+	if (lseek(STDIN_FILENO, 0, SEEK_CUR) != -1)
+		return (-1);
+	if ((tmp = getenv("TMPDIR")) == NULL || *tmp == '\0')
+		tmp = "/tmp";
+	snprintf(path, sizeof(path), "%s/ditto.XXXXXX", tmp);
+	if ((fd = mkstemp(path)) == -1)
+		err(1, "%s", path);
+	unlink(path);
+	while ((n = read(STDIN_FILENO, buf, sizeof(buf))) != 0) {
+		if (n == -1) {
+			if (errno == EINTR)
+				continue;
+			err(1, "standard input");
+		}
+		for (ssize_t off = 0; off < n; ) {
+			ssize_t w = write(fd, buf + off, (size_t)(n - off));
+
+			if (w == -1) {
+				if (errno == EINTR)
+					continue;
+				err(1, "%s", path);
+			}
+			off += w;
+		}
+	}
+	if (lseek(fd, 0, SEEK_SET) == -1)
+		err(1, "%s", path);
+	return (fd);
+}
+
 static void
 archive_extract(const char *in, const char *dst)
 {
 	struct archive *a, *ext;
 	struct archive_entry *e;
-	int cwd;
+	int cwd, spool = -1;
 	int flags = ARCHIVE_EXTRACT_TIME | ARCHIVE_EXTRACT_PERM |
 	    ARCHIVE_EXTRACT_FFLAGS | ARCHIVE_EXTRACT_SECURE_NODOTDOT |
 	    ARCHIVE_EXTRACT_SECURE_SYMLINKS;
@@ -420,7 +465,10 @@ archive_extract(const char *in, const char *dst)
 	a = archive_read_new();
 	archive_read_support_format_all(a);
 	archive_read_support_filter_all(a);
-	if (archive_read_open_filename(a, strcmp(in, "-") == 0 ? NULL : in,
+	if (strcmp(in, "-") == 0 && (spool = spool_stdin()) != -1) {
+		if (archive_read_open_fd(a, spool, 65536) != ARCHIVE_OK)
+			errx(1, "%s: %s", in, archive_error_string(a));
+	} else if (archive_read_open_filename(a, strcmp(in, "-") == 0 ? NULL : in,
 	    65536) != ARCHIVE_OK)
 		errx(1, "%s: %s", in, archive_error_string(a));
 	if (chdir(dst) == -1)
@@ -444,7 +492,12 @@ archive_extract(const char *in, const char *dst)
 			status = 1;
 			continue;
 		}
-		if (archive_entry_size(e) > 0) {
+		/*
+		 * Read from a pipe, a zip entry whose size follows its data (a
+		 * data descriptor) has no size yet: its data is read all the
+		 * same, or the file would be left empty.
+		 */
+		if (archive_entry_size(e) > 0 || !archive_entry_size_is_set(e)) {
 			const void *buf;
 			size_t size;
 			la_int64_t off;
@@ -470,6 +523,8 @@ archive_extract(const char *in, const char *dst)
 	}
 	archive_read_close(a);
 	archive_read_free(a);
+	if (spool != -1)
+		close(spool);
 	archive_write_close(ext);
 	archive_write_free(ext);
 	if (fchdir(cwd) == -1)
