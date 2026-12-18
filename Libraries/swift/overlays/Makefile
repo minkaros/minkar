@@ -47,7 +47,7 @@ SWIFT54_OVERLAYS = ObjectiveC Dispatch CoreFoundation CoreGraphics Foundation
 # Minkar's own (after Foundation, which some of them import). WebKit and
 # Virtualization do not import their framework (WebKit is built after this
 # stage; there is no Virtualization), so no module of theirs is installed.
-OWN_OVERLAYS =	os UniformTypeIdentifiers AppKit CoreMedia AVFoundation WebKit Virtualization
+OWN_OVERLAYS =	os UniformTypeIdentifiers AppKit CoreMedia AVFoundation Network WebKit Virtualization
 FORCELOAD_OVERLAYS = CoreAudio CoreImage CoreLocation CoreMIDI Compression IOKit \
 		Metal MetalKit ModelIO QuartzCore simd VideoToolbox XPC SafariServices \
 		QuickLookUI OSLog Spatial
@@ -56,7 +56,7 @@ OVERLAYS =	${SWIFT54_OVERLAYS} ${OWN_OVERLAYS} ${FORCELOAD_OVERLAYS}
 # for the compiler: those built on their framework's own module. A
 # force-load overlay installs none: an empty Swift module would hide its
 # framework's.
-MODULES =	${SWIFT54_OVERLAYS} os UniformTypeIdentifiers AppKit CoreMedia AVFoundation
+MODULES =	${SWIFT54_OVERLAYS} os UniformTypeIdentifiers AppKit CoreMedia AVFoundation Network
 SOURCES_ObjectiveC =	ObjectiveC.swift
 SOURCES_Dispatch =	Dispatch.swift Block.swift Data.swift IO.swift Private.swift \
 			Queue.swift Source.swift Time.swift Schedulers+DispatchQueue.swift
@@ -125,6 +125,8 @@ MINKAR_UniformTypeIdentifiers = UTType.swift
 MINKAR_AppKit =		AppKit.swift
 MINKAR_CoreMedia =	CMTime.swift
 MINKAR_AVFoundation =	AVAsyncProperty.swift
+MINKAR_Network =	Endpoint.swift Protocols.swift Connection.swift Listener.swift Browser.swift \
+			Framer.swift Proxy.swift
 MINKAR_WebKit =		WebKit.swift
 MINKAR_Virtualization =	Virtualization.swift
 .for o in ${OWN_OVERLAYS}
@@ -142,7 +144,10 @@ LIBS_AppKit =		-framework AppKit -framework Foundation -framework CoreGraphics -
 LIBS_CoreMedia =	-framework CoreMedia
 LIBS_AVFoundation =	-framework AVFoundation -framework CoreMedia -framework Foundation -lobjc \
 			-lswiftFoundation -lswift_Concurrency
-LIBS_WebKit =		-framework Foundation -lobjc -lswiftFoundation -lswift_Concurrency
+# Network: on Network.framework's private C API (shims/MinkarNetwork.h);
+# WebKit's proxy configurations are its ProxyConfiguration.
+LIBS_Network =		-framework Network -framework Foundation -lobjc -lswiftFoundation -lswiftDispatch
+LIBS_WebKit =		-framework Foundation -lobjc -lswiftFoundation -lswift_Concurrency -lswiftNetwork
 LIBS_Virtualization =	-framework Foundation -lobjc -lswiftFoundation
 
 TOOLENV =	env -u MACOSX_DEPLOYMENT_TARGET
@@ -260,7 +265,24 @@ install-overlays: .PHONY ${OVERLAYS:S,^,${OUT}/libswift,:S,$,.dylib,}
 	rsync -rlc ${OUT}/${o}.swiftmodule ${RESOURCE}/
 .endfor
 
+# network-test (Network/test/): the Network overlay as an app uses it,
+# installed in the image's /usr/local/bin.
+all: install-network-test
+${.OBJDIR}/network-test: ${.CURDIR}/Network/test/network-test.swift ${OUT}/libswiftNetwork.dylib
+	${TOOLENV} ${TC}/swiftc -frontend -c -O -runtime-compatibility-version none \
+	    -target ${TRIPLE} -sdk ${MINKAR_SDKROOT} -module-name main -I ${OUT} \
+	    -module-cache-path ${.OBJDIR}/module-cache \
+	    ${.CURDIR}/Network/test/network-test.swift -o ${.TARGET}.o
+	${TOOLENV} ${TC}/clang -target ${TRIPLE} -isysroot ${MINKAR_SDKROOT} \
+	    -fuse-ld=${TC}/ld64 -Wno-incompatible-sysroot \
+	    -L${OUT} -L${MINKAR_SDKROOT}/usr/lib/swift \
+	    ${.TARGET}.o -Wl,-rpath,/usr/lib/swift -o ${.TARGET}
+
+install-network-test: .PHONY ${.OBJDIR}/network-test
+	mkdir -p ${SYSROOT_DIR}/usr/local/bin
+	install -C -m 0755 ${.OBJDIR}/network-test ${SYSROOT_DIR}/usr/local/bin/network-test
+
 clean: .PHONY
-	rm -rf ${SRC} ${SHIMS} ${OUT} ${.OBJDIR}/module-cache
+	rm -rf ${SRC} ${SHIMS} ${OUT} ${.OBJDIR}/module-cache ${.OBJDIR}/network-test*
 
 .include <bsd.prog.mk>

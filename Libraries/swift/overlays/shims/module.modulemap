@@ -8,7 +8,8 @@
 // va_list entry point); _MinkarUTTypeObjC names the Objective-C UTType
 // class, which UniformTypeIdentifiers' own struct UTType hides;
 // _MinkarAppKit calls AppKit's NSApplicationMain, which the AppKit
-// overlay's own function of that name hides.
+// overlay's own function of that name hides; _MinkarNetwork is
+// Network.framework's private C API, which the Network overlay wraps.
 module _MinkarOverlaySupport [system] {
   header "MinkarOverlaySupport.h"
   export *
@@ -19,5 +20,9 @@ module _MinkarUTTypeObjC [system] {
 }
 module _MinkarAppKit [system] {
   header "MinkarAppKit.h"
+  export *
+}
+module _MinkarNetwork [system] {
+  header "MinkarNetwork.h"
   export *
 }
