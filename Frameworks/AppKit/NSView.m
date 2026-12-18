@@ -2705,7 +2705,10 @@ static NSGraphicsContext *graphicsContextForView(NSView *view){
     CGContextSaveGState(graphicsPort);
     CGContextResetClip(graphicsPort);
 
-    if(_layer!=nil)
+    /* Minkar: in the view's own bitmap only when it has one (see
+       graphicsContextForView); a layer tree the view hosts is drawn into
+       the window, where the view is (it was drawn at the window's corner). */
+    if(_layer!=nil && (NSViewLayersEnabled || isSurfaceLayer(_layer)))
      CGContextSetCTM(graphicsPort,[self transformToLayer]);
     else
      CGContextSetCTM(graphicsPort,[self transformToWindow]);
