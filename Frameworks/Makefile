@@ -43,6 +43,9 @@ SUBDIR += OpenDirectory
 # Security: Minkar's own subset for now (the APSL sources beside it are
 # to replace it). On CoreFoundation only; before CUPS, whose configure
 # links its checks with it.
+# Security's code signing and CoreData link libsqlite3 (BSD/lib, a stage
+# later): built here first.
+SUBDIR += ../BSD/lib/libsqlite3
 SUBDIR += Security/minkar
 # SystemConfiguration's privileged helper, for SCPreferences opened with an
 # authorization: it links Security, so after it.
@@ -56,8 +59,6 @@ SUBDIR += ApplicationServices/PrintCore
 # The umbrella of CoreGraphics and CoreText (AppKit's headers import it).
 SUBDIR += ApplicationServices
 SUBDIR += ImageIO
-# CoreData links libsqlite3 (BSD/lib, a stage later): built here first.
-SUBDIR += ../BSD/lib/libsqlite3
 SUBDIR += CoreData
 # CoreVideo (CVDisplayLink, CVTimeStamp): QuartzCore's headers import it.
 SUBDIR += CoreVideo
