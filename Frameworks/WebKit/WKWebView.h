@@ -60,6 +60,16 @@ typedef NS_ENUM(NSInteger, WKNavigationType) {
 @property BOOL tabFocusesLinks;
 @end
 
+/* Minkar: a namespace for scripts (API 20). The worlds are kept and
+   named; the methods that run scripts in a world other than the page's
+   are not there yet. */
+@interface WKContentWorld : NSObject
+@property (class, readonly) WKContentWorld *pageWorld;
+@property (class, readonly) WKContentWorld *defaultClientWorld;
++ (WKContentWorld *)worldWithName:(NSString *)name;
+@property (nullable, readonly, copy) NSString *name;
+@end
+
 @interface WKUserScript : NSObject <NSCopying>
 @property (readonly, copy) NSString *source;
 @property (readonly) WKUserScriptInjectionTime injectionTime;
