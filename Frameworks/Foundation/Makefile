@@ -119,6 +119,7 @@ SRCS = 	NSFormatter.m \
 	NSURL/NSURLComponents.m \
 	NSURL/NSURLRequest.m \
 	NSURL/NSURLSession.m \
+	NSExtensionMain.m \
 	NSXPCConnection/NSXPCConnection.m \
 	NSURL/NSURLHandle.m \
 	NSURL/NSURLProtectionSpace.m \

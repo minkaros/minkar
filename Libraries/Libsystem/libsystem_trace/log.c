@@ -374,6 +374,23 @@ void __os_log_fault_impl(void* dso,
     __os_log_impl(dso, log, OS_LOG_TYPE_FAULT, format, buffer, buffer_size);
 }
 
+/* Minkar: as binaries built for the reference platform call it, with the
+ * message's type before the format (it passes OS_LOG_TYPE_DEBUG);
+ * Transmission calls it. */
+void _os_log_debug_impl_minkar(void* dso, os_log_t log, os_log_type_t type,
+    const char* format, uint8_t* buffer, uint32_t buffer_size)
+    __asm("__os_log_debug_impl");
+void _os_log_debug_impl_minkar(void* dso,
+    os_log_t log,
+    os_log_type_t type,
+    const char* format,
+    uint8_t* buffer,
+    uint32_t buffer_size)
+{
+    (void)type;
+    __os_log_impl(dso, log, OS_LOG_TYPE_DEBUG, format, buffer, buffer_size);
+}
+
 /*
  * Minkar: until 2026-10-31 these two went out under one underscore too
  * many (not the names the reference system's binaries import); programs
