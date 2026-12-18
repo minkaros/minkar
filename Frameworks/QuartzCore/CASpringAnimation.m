@@ -10,6 +10,7 @@
  */
 
 #import <QuartzCore/CASpringAnimation.h>
+#import <Foundation/NSZone.h>
 #include <math.h>
 
 /* Settled: within this fraction of the distance, from then on. */

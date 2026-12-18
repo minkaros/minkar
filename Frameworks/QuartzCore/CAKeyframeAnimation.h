@@ -4,7 +4,7 @@
  * Part of Minkar.
  */
 
-#import <QuartzCore/CAPropertyAnimation.h>
+#import <QuartzCore/CAAnimation.h>
 #import <CoreGraphics/CGPath.h>
 
 CA_EXPORT NSString *const kCAAnimationLinear;

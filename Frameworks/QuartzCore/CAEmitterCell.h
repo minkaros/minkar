@@ -8,7 +8,9 @@
 #import <QuartzCore/CAMediaTiming.h>
 #import <CoreGraphics/CoreGraphics.h>
 
-@class NSArray, NSDictionary, NSMutableDictionary, NSString;
+#import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSString.h>
 
 /* What an emitter layer emits. Its properties are kept (and readable by
    key-value coding); Minkar does not draw particles yet (CAEmitterLayer). */

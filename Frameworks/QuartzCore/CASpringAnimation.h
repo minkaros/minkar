@@ -4,7 +4,8 @@
  * Part of Minkar.
  */
 
-#import <QuartzCore/CABasicAnimation.h>
+#import <QuartzCore/CAAnimation.h>
+#import <CoreGraphics/CGGeometry.h>
 
 /* A basic animation whose progress is that of a damped spring: a mass on
    a spring of the given stiffness, slowed by the damping, starting from
