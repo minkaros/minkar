@@ -10,7 +10,7 @@ MK_WERROR = no
 FRAMEWORK = VideoToolbox
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = VTSession.c VTDecoder.c
+SRCS = VTSession.c VTDecoder.c VTPixelTransfer.c
 HEADERS = VideoToolbox.h VTSession.h
 SUBDIR =
 

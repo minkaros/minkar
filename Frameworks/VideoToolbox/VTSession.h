@@ -70,6 +70,26 @@ CM_EXPORT const CFStringRef kVTVideoEncoderSpecification_EnableLowLatencyRateCon
 
 /* Session properties. */
 CM_EXPORT const CFStringRef kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder;
+/* How a decoder gives interlaced frames: with DeinterlaceFields, as
+ * progressive images. */
+CM_EXPORT const CFStringRef kVTDecompressionPropertyKey_FieldMode;
+CM_EXPORT const CFStringRef kVTDecompressionProperty_FieldMode_BothFields;
+CM_EXPORT const CFStringRef kVTDecompressionProperty_FieldMode_TopFieldOnly;
+CM_EXPORT const CFStringRef kVTDecompressionProperty_FieldMode_BottomFieldOnly;
+CM_EXPORT const CFStringRef kVTDecompressionProperty_FieldMode_SingleField;
+CM_EXPORT const CFStringRef kVTDecompressionProperty_FieldMode_DeinterlaceFields;
+CM_EXPORT const CFStringRef kVTDecompressionPropertyKey_DeinterlaceMode;
+CM_EXPORT const CFStringRef kVTDecompressionProperty_DeinterlaceMode_VerticalFilter;
+CM_EXPORT const CFStringRef kVTDecompressionProperty_DeinterlaceMode_Temporal;
+
+/* Copies an image into another pixel buffer: another pixel format, size
+ * or color range. */
+typedef struct OpaqueVTPixelTransferSession *VTPixelTransferSessionRef;
+CM_EXPORT CFTypeID VTPixelTransferSessionGetTypeID(void);
+CM_EXPORT OSStatus VTPixelTransferSessionCreate(CFAllocatorRef allocator, VTPixelTransferSessionRef *pixelTransferSessionOut);
+CM_EXPORT OSStatus VTPixelTransferSessionTransferImage(VTPixelTransferSessionRef session, CVPixelBufferRef sourceBuffer,
+                                                       CVPixelBufferRef destinationBuffer);
+CM_EXPORT void VTPixelTransferSessionInvalidate(VTPixelTransferSessionRef session);
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder;
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_AllowFrameReordering;
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_AverageBitRate;
