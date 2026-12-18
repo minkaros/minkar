@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+ SPDX-License-Identifier: BSD-2-Clause
+ Copyright (c) 2026 The Minkar contributors
+ Part of Minkar.
+
+ profilecheckd, the provisioning profile service
+ (Docs/ProvisioningProfiles.md): the kernel asks it whether a program's
+ provisioning profile allows the restricted entitlements it asks for.
+ Always running: while it is not, those launches are refused.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>org.minkar.profilecheckd</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/libexec/profilecheckd</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/var/log/profilecheckd.log</string>
+</dict>
+</plist>
