@@ -652,3 +652,143 @@ OSStatus SecItemImport(CFDataRef importedData, CFStringRef fileNameOrExtension, 
         CFRelease(items);
     return errSecSuccess;
 }
+
+/* A DER item as PEM: its label, base64 in lines of 64. */
+static void appendPEM(CFMutableDataRef out, const char *label, const unsigned char *der, size_t length) {
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    char line[80];
+    size_t used = 0;
+
+    CFDataAppendBytes(out, (const UInt8 *)"-----BEGIN ", 11);
+    CFDataAppendBytes(out, (const UInt8 *)label, (CFIndex)strlen(label));
+    CFDataAppendBytes(out, (const UInt8 *)"-----\n", 6);
+    for (size_t i = 0; i < length; i += 3) {
+        uint32_t v = (uint32_t)der[i] << 16;
+        if (i + 1 < length)
+            v |= (uint32_t)der[i + 1] << 8;
+        if (i + 2 < length)
+            v |= der[i + 2];
+        line[used++] = alphabet[(v >> 18) & 63];
+        line[used++] = alphabet[(v >> 12) & 63];
+        line[used++] = i + 1 < length ? alphabet[(v >> 6) & 63] : '=';
+        line[used++] = i + 2 < length ? alphabet[v & 63] : '=';
+        if (used == 64) {
+            line[used++] = '\n';
+            CFDataAppendBytes(out, (const UInt8 *)line, (CFIndex)used);
+            used = 0;
+        }
+    }
+    if (used > 0) {
+        line[used++] = '\n';
+        CFDataAppendBytes(out, (const UInt8 *)line, (CFIndex)used);
+    }
+    CFDataAppendBytes(out, (const UInt8 *)"-----END ", 9);
+    CFDataAppendBytes(out, (const UInt8 *)label, (CFIndex)strlen(label));
+    CFDataAppendBytes(out, (const UInt8 *)"-----\n", 6);
+}
+
+/* One item's DER and PEM label: a certificate as X.509; a public key as
+   its SubjectPublicKeyInfo, a private key in OpenSSL's traditional form
+   (PKCS #1 for RSA, SEC 1 for EC). */
+static OSStatus itemDER(CFTypeRef item, unsigned char **der, int *length, const char **label, Boolean *isCertificate) {
+    *der = NULL;
+    if (CFGetTypeID(item) == SecCertificateGetTypeID()) {
+        CFDataRef data = SecCertificateCopyData((SecCertificateRef)item);
+        if (data == NULL)
+            return errSecDecode;
+        *length = (int)CFDataGetLength(data);
+        *der = malloc((size_t)*length);
+        if (*der != NULL)
+            memcpy(*der, CFDataGetBytePtr(data), (size_t)*length);
+        CFRelease(data);
+        *label = "CERTIFICATE";
+        *isCertificate = true;
+        return *der != NULL ? errSecSuccess : errSecAllocate;
+    }
+    if (CFGetTypeID(item) == SecKeyGetTypeID()) {
+        struct __SecKey *k = (struct __SecKey *)item;
+        int id = C.EVP_PKEY_get_id(k->pkey);
+        *isCertificate = false;
+        if (!k->isPrivate) {
+            *length = C.i2d_PUBKEY(k->pkey, der);
+            *label = "PUBLIC KEY";
+        } else if (id == EVP_PKEY_RSA || id == EVP_PKEY_EC) {
+            *length = C.i2d_PrivateKey(k->pkey, der);
+            *label = id == EVP_PKEY_RSA ? "RSA PRIVATE KEY" : "EC PRIVATE KEY";
+        } else
+            return errSecUnsupportedFormat;
+        return *length > 0 ? errSecSuccess : errSecDecode;
+    }
+    return errSecUnsupportedFormat;
+}
+
+/*
+ * SecItemExport: certificates and keys, unwrapped. The format is
+ * X.509 (DER) for one certificate, OpenSSL for a key (a public key's
+ * SubjectPublicKeyInfo, a private key's traditional form), or a PEM
+ * sequence; kSecFormatUnknown takes the item's own one (a PEM sequence
+ * for an array of more than one). kSecItemPemArmour wraps the DER forms
+ * in PEM; a PEM sequence is always PEM. Wrapped keys, PKCS #7, PKCS #12,
+ * SSH and identities are not exported (errSecUnsupportedFormat).
+ */
+OSStatus SecItemExport(CFTypeRef secItemOrArray, SecExternalFormat outputFormat, SecItemImportExportFlags flags,
+                       const SecItemImportExportKeyParameters *keyParams, CFDataRef *exportedData) {
+    CFArrayRef items;
+    OSStatus status = errSecSuccess;
+
+    if (secItemOrArray == NULL || exportedData == NULL)
+        return errSecParam;
+    *exportedData = NULL;
+    if (!_SecCryptoAvailable())
+        return errSecUnimplemented;
+    if (CFGetTypeID(secItemOrArray) == CFArrayGetTypeID())
+        items = CFRetain(secItemOrArray);
+    else
+        items = CFArrayCreate(NULL, &secItemOrArray, 1, &kCFTypeArrayCallBacks);
+    CFIndex count = CFArrayGetCount(items);
+    if (count == 0) {
+        CFRelease(items);
+        return errSecParam;
+    }
+    if (outputFormat == kSecFormatUnknown) {
+        if (count > 1)
+            outputFormat = kSecFormatPEMSequence;
+        else
+            outputFormat = CFGetTypeID(CFArrayGetValueAtIndex(items, 0)) == SecCertificateGetTypeID() ? kSecFormatX509Cert
+                                                                                                    : kSecFormatOpenSSL;
+    }
+    if (outputFormat != kSecFormatX509Cert && outputFormat != kSecFormatOpenSSL && outputFormat != kSecFormatPEMSequence) {
+        CFRelease(items);
+        return errSecUnsupportedFormat;
+    }
+    if (count > 1 && outputFormat != kSecFormatPEMSequence) {
+        CFRelease(items);
+        return errSecParam;
+    }
+    Boolean pem = outputFormat == kSecFormatPEMSequence || (flags & kSecItemPemArmour) != 0;
+    CFMutableDataRef out = CFDataCreateMutable(NULL, 0);
+    for (CFIndex i = 0; i < count && status == errSecSuccess; i++) {
+        unsigned char *der = NULL;
+        int length = 0;
+        const char *label = NULL;
+        Boolean isCertificate = false;
+        status = itemDER(CFArrayGetValueAtIndex(items, i), &der, &length, &label, &isCertificate);
+        if (status == errSecSuccess && ((outputFormat == kSecFormatX509Cert && !isCertificate) ||
+                                        (outputFormat == kSecFormatOpenSSL && isCertificate)))
+            status = errSecParam;
+        if (status == errSecSuccess) {
+            if (pem)
+                appendPEM(out, label, der, (size_t)length);
+            else
+                CFDataAppendBytes(out, der, length);
+        }
+        free(der);
+    }
+    CFRelease(items);
+    if (status != errSecSuccess) {
+        CFRelease(out);
+        return status;
+    }
+    *exportedData = out;
+    return errSecSuccess;
+}

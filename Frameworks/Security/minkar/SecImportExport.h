@@ -63,6 +63,8 @@ typedef struct {
 OSStatus SecItemImport(CFDataRef importedData, CFStringRef fileNameOrExtension, SecExternalFormat *inputFormat,
                        SecExternalItemType *itemType, SecItemImportExportFlags flags,
                        const SecItemImportExportKeyParameters *keyParams, SecKeychainRef importKeychain, CFArrayRef *outItems);
+OSStatus SecItemExport(CFTypeRef secItemOrArray, SecExternalFormat outputFormat, SecItemImportExportFlags flags,
+                       const SecItemImportExportKeyParameters *keyParams, CFDataRef *exportedData);
 
 
 CF_IMPLICIT_BRIDGING_DISABLED
