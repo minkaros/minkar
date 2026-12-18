@@ -117,9 +117,15 @@ ${BUILD}/.minkar-setup: ${SRC}/.minkar-patches ${CROSS} ${.CURDIR}/Makefile
 	    > ${.OBJDIR}/stdlib-config.log 2>&1 || { tail -30 ${.OBJDIR}/stdlib-config.log; exit 1; }
 	touch ${.TARGET}
 
+# Darwin first: Synchronization imports it and references its force-load
+# symbol, but the runtime's CMake does not make its link wait for
+# libswiftDarwin; in a clean build the two raced and the link failed.
 build-swift-runtime: .PHONY ${BUILD}/.minkar-setup
+	${TOOLENV} ninja -j${JOBS:U10} ${NESTED_LOAD} -C ${BUILD} \
+	    swiftCore-macosx-x86_64 swiftDarwin-macosx-x86_64 \
+	    > ${.OBJDIR}/stdlib-build.log 2>&1 && \
 	${TOOLENV} ninja -j${JOBS:U10} ${NESTED_LOAD} -C ${BUILD} ${TARGETS} \
-	    > ${.OBJDIR}/stdlib-build.log 2>&1 || \
+	    >> ${.OBJDIR}/stdlib-build.log 2>&1 || \
 	    { grep -A8 FAILED ${.OBJDIR}/stdlib-build.log | head -40; exit 1; }
 
 install-swift-runtime: .PHONY build-swift-runtime
