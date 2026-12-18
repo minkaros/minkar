@@ -14,7 +14,7 @@ FOUNDATION_EXPORT NSString *const NSURLCredentialStorageChangedNotification;
 @interface NSURLCredentialStorage : NSObject {
 }
 
-+ (NSURLCredentialStorage *)sharedCredentialStorage;
+@property (class, readonly, strong) NSURLCredentialStorage *sharedCredentialStorage;
 
 - (NSDictionary *)allCredentials;
 - (NSDictionary *)credentialsForProtectionSpace:(NSURLProtectionSpace *)protectionSpace;
