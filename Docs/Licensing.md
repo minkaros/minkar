@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->97 marks in 52 files: 24 Minkar's own, 37 waiting and 36 open (31 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->98 marks in 53 files: 24 Minkar's own, 37 waiting and 37 open (32 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -314,6 +314,7 @@ it).
 
 | Where | What has no source | What Minkar does |
 |---|---|---|
+| `CoreServices/profilecheckd/check.c` | The exact subject of the certificate that signs provisioning profiles ("Mac OS X Provisioning Profile Signing", "Apple Inc.", "US", in that order): the vendor's published Security gives its extension, its issuer's marker and its key usage (`SecPolicyCreateOSXProvisioningProfileSigning`, cited there), not its name | Required as well, the maintainer's rule of 18 Dec 2026 (stricter than the vendor's policy): the name the published profiles' signer has (Docs/ProvisioningProfiles.md, R5) |
 | `ApplePS2Device.h` | `kSC_Pause`, the byte the Pause key sends in scan code set 1: Brouwer's "Keyboard scancodes" and FreeBSD give the sequence that key sends (its prefix `e1`, which no other key uses), but no source says which single byte the name stands for (group unsourced-5, below) | Not defined: nothing in the tree uses it |
 | `os.swift` (Swift's os overlay) | The layout of `OSAllocatedUnfairLock`: the designated apps import only its descriptor, so their own code may lay it out, and the documentation says only that the lock is allocated with its state | One reference to a buffer whose header is the state and whose element is the `os_unfair_lock` |
 | `err_iokit.sub` | A text for the USB codes 4, 5, 8, 9, 82–85 and 88–92 | None: `mach_error_string` gives "unknown error code", as the reference build does |
