@@ -26,6 +26,19 @@ enum {
     kResolveAliasTryFileIDFirst = 0x00000002
 };
 
+/* What FSCopyAliasInfo can tell besides names and the path; Minkar
+   tells none of it (*whichInfo is 0), so the structure is not given. */
+typedef UInt32 FSAliasInfoBitmap;
+typedef struct FSAliasInfo FSAliasInfo;
+
+/* A record for target, read back by FSResolveAlias and FSCopyAliasInfo
+   (the path on its volume and the volume's mount point). fromFile, for
+   a relative alias, is not used. */
+OSErr FSNewAlias(const FSRef *fromFile, const FSRef *target, AliasHandle *inAlias);
+/* What a record says without looking for its file: the target's and
+   its volume's names, and its path. */
+OSStatus FSCopyAliasInfo(AliasHandle inAlias, HFSUniStr255 *targetName, HFSUniStr255 *volumeName,
+                         CFStringRef *pathString, FSAliasInfoBitmap *whichInfo, FSAliasInfo *info);
 OSErr FSResolveAlias(const FSRef *fromFile, AliasHandle alias, FSRef *target, Boolean *wasChanged);
 OSErr FSResolveAliasWithMountFlags(const FSRef *fromFile, AliasHandle inAlias, FSRef *target, Boolean *wasChanged, unsigned long mountFlags);
 Size GetAliasSize(AliasHandle alias);

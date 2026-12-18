@@ -18,6 +18,13 @@
 extern "C" {
 #endif
 
+/* A file or volume name of up to 255 UTF-16 units. */
+struct HFSUniStr255 {
+    UInt16 length;
+    UniChar unicode[255];
+};
+typedef struct HFSUniStr255 HFSUniStr255;
+
 struct FSRef {
     UInt8 hidden[80];
 };
