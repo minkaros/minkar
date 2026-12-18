@@ -14,12 +14,14 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <dispatch/dispatch.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <spawn.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "../MacErrors.h"
 #include "LSInfo.h"
 #include "LSOpen.h"
 #include "LSSession.h"
@@ -182,6 +184,34 @@ LSCopyApplicationURLsForURL(CFURLRef inURL, LSRolesMask inRoleMask)
 	}
 	free(apps);
 	return list;
+}
+
+/* Whether the application at inTargetURL opens inItemURL in the role:
+ * whether it is among the applications that do. The flags (whether a
+ * login may be asked for) change nothing here. */
+OSStatus
+LSCanURLAcceptURL(CFURLRef inItemURL, CFURLRef inTargetURL, LSRolesMask inRoleMask,
+    LSAcceptanceFlags inFlags, Boolean *outAcceptsItem)
+{
+	char target[PATH_MAX], app[PATH_MAX];
+
+	(void)inFlags;
+	if (inItemURL == NULL || inTargetURL == NULL || outAcceptsItem == NULL)
+		return paramErr;
+	*outAcceptsItem = false;
+	if (!CFURLGetFileSystemRepresentation(inTargetURL, true, (UInt8 *)target, sizeof(target)) ||
+	    realpath(target, target) == NULL)
+		return noErr;
+	CFArrayRef apps = LSCopyApplicationURLsForURL(inItemURL, inRoleMask);
+	for (CFIndex i = 0; apps != NULL && i < CFArrayGetCount(apps) && !*outAcceptsItem; i++) {
+		CFURLRef url = CFArrayGetValueAtIndex(apps, i);
+		if (CFURLGetFileSystemRepresentation(url, true, (UInt8 *)app, sizeof(app)) &&
+		    realpath(app, app) != NULL && strcmp(app, target) == 0)
+			*outAcceptsItem = true;
+	}
+	if (apps != NULL)
+		CFRelease(apps);
+	return noErr;
 }
 
 CFArrayRef

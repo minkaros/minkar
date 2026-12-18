@@ -3,9 +3,9 @@ FRAMEWORK = CoreServices
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
 SRCS = CoreServices.c Debugging.c MacMemory.c Files.c fp.c Aliases.c Folders.c KeyTranslate.c Resources.c Gestalt.c IconsCore.c MDItem.c LSItemInfo.c \
-	UnicodeUtilities.c DateTimeUtils.c BackupCore.c
+	UnicodeUtilities.c DateTimeUtils.c BackupCore.c TextEncodingConverter.c
 HEADERS = CoreServices.h Debugging.h Metadata.h MacErrors.h MacMemory.h Files.h Aliases.h Folders.h Resources.h Gestalt.h IconsCore.h Finder.h LSItemInfo.h \
-	UnicodeUtilities.h DateTimeUtils.h BackupCore.h
+	UnicodeUtilities.h DateTimeUtils.h BackupCore.h TextEncodingConverter.h
 
 RESOURCES=Info.plist English.lproj
 
