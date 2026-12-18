@@ -41,10 +41,12 @@ KEY(kVTCompressionPropertyKey_TransferFunction, "TransferFunction");
 KEY(kVTCompressionPropertyKey_YCbCrMatrix, "YCbCrMatrix");
 KEY(kVTCompressionPropertyKey_BaseLayerFrameRateFraction, "BaseLayerFrameRateFraction");
 KEY(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, "PrioritizeEncodingSpeedOverQuality");
+KEY(kVTCompressionPropertyKey_DataRateLimits, "DataRateLimits");
 KEY(kVTEncodeFrameOptionKey_ForceKeyFrame, "ForceKeyFrame");
 KEY(kVTProfileLevel_H264_Baseline_AutoLevel, "H264_Baseline_AutoLevel");
 KEY(kVTProfileLevel_H264_Main_AutoLevel, "H264_Main_AutoLevel");
 KEY(kVTProfileLevel_H264_High_AutoLevel, "H264_High_AutoLevel");
+KEY(kVTProfileLevel_HEVC_Main_AutoLevel, "HEVC_Main_AutoLevel");
 
 Boolean VTIsHardwareDecodeSupported(CMVideoCodecType codecType) {
     return false;
@@ -66,6 +68,11 @@ OSStatus VTCompressionSessionCreate(CFAllocatorRef allocator, int32_t width, int
 
 OSStatus VTCompressionSessionEncodeFrame(VTCompressionSessionRef session, CVImageBufferRef imageBuffer,
     CMTime pts, CMTime duration, CFDictionaryRef frameProperties, void *refCon, VTEncodeInfoFlags *infoFlagsOut) {
+    return kVTInvalidSessionErr;
+}
+
+/* No session can be made, so none is given. */
+OSStatus VTCompressionSessionPrepareToEncodeFrames(VTCompressionSessionRef session) {
     return kVTInvalidSessionErr;
 }
 
