@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->98 marks in 53 files: 24 Minkar's own, 37 waiting and 37 open (32 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->100 marks in 55 files: 25 Minkar's own, 38 waiting and 37 open (32 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
