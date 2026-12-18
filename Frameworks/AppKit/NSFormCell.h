@@ -18,16 +18,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - initTextCell:(NSString *)value;
 
-- (BOOL)isOpaque;
-- (CGFloat)titleWidth;
+@property (readonly, getter=isOpaque) BOOL opaque;
+@property CGFloat titleWidth;
 - (CGFloat)titleWidth:(NSSize)size;
-- (NSString *)title;
-- (NSAttributedString *)attributedTitle;
-- (NSFont *)titleFont;
-- (NSTextAlignment)titleAlignment;
-- (NSWritingDirection)titleBaseWritingDirection;
-- (NSString *)placeholderString;
-- (NSAttributedString *)placeholderAttributedString;
+@property (copy) NSString *title;
+@property (strong) NSAttributedString *attributedTitle;
+@property (strong) NSFont *titleFont;
+@property NSTextAlignment titleAlignment;
+@property NSWritingDirection titleBaseWritingDirection;
+@property (copy) NSString *placeholderString;
+@property (strong) NSAttributedString *placeholderAttributedString;
 
 - (void)setTitleWidth:(CGFloat)value;
 - (void)setTitle:(NSString *)value;

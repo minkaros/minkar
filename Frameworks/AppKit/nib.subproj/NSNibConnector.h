@@ -14,9 +14,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSString *_label;
 }
 
-- source;
-- destination;
-- (NSString *)label;
+@property (strong) id source;
+@property (strong) id destination;
+@property (copy) NSString *label;
 
 - (void)setSource:source;
 - (void)setDestination:destination;

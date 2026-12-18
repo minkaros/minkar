@@ -469,19 +469,19 @@ typedef NS_ENUM(NSInteger, NSAccessibilityCustomRotorType) {
 /* The older API (before 10.10): attributes by name, mapped onto the
    properties above; parameterized attributes and actions have none. */
 @interface NSObject (NSAccessibility)
-- (NSArray *)accessibilityAttributeNames;
+@property (readonly, strong) NSArray *accessibilityAttributeNames;
 - accessibilityAttributeValue:(NSString *)attribute;
 - (BOOL)accessibilityIsAttributeSettable:(NSString *)attribute;
 - (void)accessibilitySetValue:(id)value forAttribute:(NSString *)attribute;
 - (BOOL)accessibilitySetOverrideValue:(id)value forAttribute:(NSString *)attribute;
-- (NSArray *)accessibilityParameterizedAttributeNames;
+@property (readonly, strong) NSArray *accessibilityParameterizedAttributeNames;
 - accessibilityAttributeValue:(NSString *)attribute forParameter:(id)parameter;
-- (NSArray *)accessibilityActionNames;
+@property (readonly, strong) NSArray *accessibilityActionNames;
 - (NSString *)accessibilityActionDescription:(NSString *)action;
 - (void)accessibilityPerformAction:(NSString *)action;
-- (BOOL)accessibilityIsIgnored;
+@property (readonly) BOOL accessibilityIsIgnored;
 - accessibilityHitTest:(NSPoint)point;
-- accessibilityFocusedUIElement;
+@property (readonly, strong) id accessibilityFocusedUIElement;
 - (NSUInteger)accessibilityIndexOfChild:(id)child;
 - (NSUInteger)accessibilityArrayAttributeCount:(NSString *)attribute;
 - (NSArray *)accessibilityArrayAttributeValues:(NSString *)attribute index:(NSUInteger)index maxCount:(NSUInteger)maxCount;

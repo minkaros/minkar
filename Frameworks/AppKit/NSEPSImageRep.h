@@ -17,9 +17,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - initWithData:(NSData *)data;
 
-- (NSData *)EPSRepresentation;
+@property (readonly, strong) NSData *EPSRepresentation;
 
-- (NSRect)boundingBox;
+@property (readonly) NSRect boundingBox;
 
 - (void)prepareGState;
 

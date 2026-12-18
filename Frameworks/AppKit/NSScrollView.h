@@ -54,38 +54,38 @@ typedef NS_ENUM(NSInteger, NSScrollViewFindBarPosition) {
 + (void)setRulerViewClass:(Class)aClass;
 + (Class)rulerViewClass;
 
-- (NSSize)contentSize;
+@property (readonly) NSSize contentSize;
 
-- documentView;
-- (NSClipView *)contentView;
-- (NSRect)documentVisibleRect;
+@property (strong) id documentView;
+@property (strong) NSClipView *contentView;
+@property (readonly) NSRect documentVisibleRect;
 
-- (BOOL)drawsBackground;
-- (NSColor *)backgroundColor;
-- (NSBorderType)borderType;
-- (NSScroller *)verticalScroller;
-- (NSScroller *)horizontalScroller;
+@property BOOL drawsBackground;
+@property (strong) NSColor *backgroundColor;
+@property NSBorderType borderType;
+@property (strong) NSScroller *verticalScroller;
+@property (strong) NSScroller *horizontalScroller;
 - (void)setVerticalRulerView:(NSRulerView *)ruler;
-- (NSRulerView *)verticalRulerView;
+@property (strong) NSRulerView *verticalRulerView;
 - (void)setHorizontalRulerView:(NSRulerView *)ruler;
-- (NSRulerView *)horizontalRulerView;
-- (BOOL)hasVerticalScroller;
-- (BOOL)hasHorizontalScroller;
-- (BOOL)hasVerticalRuler;
-- (BOOL)hasHorizontalRuler;
-- (BOOL)rulersVisible;
-- (CGFloat)verticalLineScroll;
-- (CGFloat)horizontalLineScroll;
-- (CGFloat)verticalPageScroll;
-- (CGFloat)horizontalPageScroll;
-- (CGFloat)lineScroll;
-- (CGFloat)pageScroll;
-- (BOOL)scrollsDynamically;
-- (BOOL)autohidesScrollers;
+@property (strong) NSRulerView *horizontalRulerView;
+@property BOOL hasVerticalScroller;
+@property BOOL hasHorizontalScroller;
+@property BOOL hasVerticalRuler;
+@property BOOL hasHorizontalRuler;
+@property BOOL rulersVisible;
+@property CGFloat verticalLineScroll;
+@property CGFloat horizontalLineScroll;
+@property CGFloat verticalPageScroll;
+@property CGFloat horizontalPageScroll;
+@property CGFloat lineScroll;
+@property CGFloat pageScroll;
+@property BOOL scrollsDynamically;
+@property BOOL autohidesScrollers;
 @property BOOL usesPredominantAxisScrolling;
 - (void)flashScrollers;
 
-- (NSCursor *)documentCursor;
+@property (strong) NSCursor *documentCursor;
 
 - (void)setDocumentView:(NSView *)view;
 - (void)setContentView:(NSClipView *)clipView;

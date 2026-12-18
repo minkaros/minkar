@@ -54,11 +54,11 @@ typedef NS_OPTIONS(NSUInteger, NSDragOperation) {
 - (void)draggingExited:(id<NSDraggingInfo>)sender;
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender;
 
-- (BOOL)wantsPeriodicDraggingUpdates;
+@property (readonly) BOOL wantsPeriodicDraggingUpdates;
 @end
 
 @interface NSObject (NSDragging_source)
-- (BOOL)ignoreModifierKeysWhileDragging;
+@property (readonly) BOOL ignoreModifierKeysWhileDragging;
 - (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)flag;
 - (void)draggedImage:(NSImage *)image beganAt:(NSPoint)point;
 - (void)draggedImage:(NSImage *)image movedTo:(NSPoint)point;

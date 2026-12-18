@@ -30,6 +30,6 @@ SOFTWARE. */
 - initWithMenu:(NSMenu *)menu;
 //- initWithMenu:(NSMenu *)menu overflowAtIndex:(unsigned)overflowIndex;
 
-- (NSMenuView *)menuView;
+@property (readonly, strong) NSMenuView *menuView;
 
 @end

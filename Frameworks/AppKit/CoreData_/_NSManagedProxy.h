@@ -40,15 +40,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (id)initWithCoder:(NSCoder *)coder;
 - (id)initWithParent:(_NSManagedProxy *)parent object:(NSManagedObject *)object;
-- (id)representedObject;
-- (NSString *)entityName;
-- (NSPredicate *)fetchPredicate;
-- (NSEntityDescription *)entity;
-- (NSManagedObjectContext *)managedObjectContext;
+@property (readonly, strong) id representedObject;
+@property (readonly, strong) NSString *entityName;
+@property (readonly, strong) NSPredicate *fetchPredicate;
+@property (readonly, strong) NSEntityDescription *entity;
+@property (strong) NSManagedObjectContext *managedObjectContext;
 - (void)setManagedObjectContext:(NSManagedObjectContext *)context;
 - (id)valueForKey:(NSString *)key;
 - (id)objectAtIndex:(NSUInteger)index;
-- (NSUInteger)count;
+@property (readonly) NSUInteger count;
 - (void)addObserver:(NSObject *)observer
     toObjectsAtIndexes:(NSIndexSet *)indexes
             forKeyPath:(NSString *)keyPath

@@ -18,16 +18,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSCountedSet *_observedKeys;
 }
 - (void)setContent:(id)content;
-- (id)content;
+@property (strong) id content;
 
-- (id)selection;
-- (NSArray *)selectedObjects;
+@property (readonly, strong) id selection;
+@property (readonly, strong) NSArray *selectedObjects;
 
 - initWithContent:(id)content;
 
-- (Class)objectClass;
+@property Class objectClass;
 - (BOOL)isEditable;
-- (BOOL)automaticallyPreparesContent;
+@property BOOL automaticallyPreparesContent;
 
 - (void)setObjectClass:(Class)objectClass;
 - (void)setEditable:(BOOL)flag;
@@ -37,8 +37,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - newObject;
 
-- (BOOL)canAdd;
-- (BOOL)canRemove;
+@property (readonly) BOOL canAdd;
+@property (readonly) BOOL canRemove;
 //-(void)add:sender;
 //-(void)remove:sender;
 //-(void)removeObject:object;
@@ -56,7 +56,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @property (copy) NSString *entityName;
 @property (strong) NSPredicate *fetchPredicate;
 @property BOOL usesLazyFetching;
-- (NSFetchRequest *)defaultFetchRequest;
+@property (readonly, strong) NSFetchRequest *defaultFetchRequest;
 - (void)fetch:(id)sender;
 - (BOOL)fetchWithRequest:(NSFetchRequest *)fetchRequest merge:(BOOL)merge error:(NSError **)error;
 @end

@@ -14,9 +14,9 @@
     NSWindow *_window;
 }
 
-+ (NSAboutPanel *)sharedAboutPanel;
+@property (class, readonly, strong) NSAboutPanel *sharedAboutPanel;
 /* "Version 1.2 (34)", localized; the build left out when it is the same. */
 + (NSString *)versionStringWithApplicationVersion:(NSString *)applicationVersion version:(NSString *)version;
 - (void)orderFrontWithOptions:(NSDictionary *)options;
-- (NSWindow *)window;
+@property (readonly, strong) NSWindow *window;
 @end

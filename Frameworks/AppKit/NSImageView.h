@@ -20,12 +20,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    the image. */
 + (instancetype)imageViewWithImage:(NSImage *)image;
 
-- (BOOL)allowsCutCopyPaste;
-- (BOOL)animates;
-- (NSImage *)image;
-- (NSImageAlignment)imageAlignment;
-- (NSImageFrameStyle)imageFrameStyle;
-- (NSImageScaling)imageScaling;
+@property BOOL allowsCutCopyPaste;
+@property BOOL animates;
+@property (strong) NSImage *image;
+@property NSImageAlignment imageAlignment;
+@property NSImageFrameStyle imageFrameStyle;
+@property NSImageScaling imageScaling;
 - (BOOL)isEditable;
 - (void)setAllowsCutCopyPaste:(BOOL)allow;
 - (void)setAnimates:(BOOL)flag;

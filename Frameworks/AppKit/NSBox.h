@@ -39,13 +39,13 @@ typedef enum {
     id _customData;
 }
 
-- (NSBoxType)boxType;
-- (NSBorderType)borderType;
-- (NSString *)title;
-- (NSFont *)titleFont;
-- (__kindof NSView *)contentView;
-- (NSSize)contentViewMargins;
-- (NSTitlePosition)titlePosition;
+@property NSBoxType boxType;
+@property NSBorderType borderType;
+@property (copy) NSString *title;
+@property (strong) NSFont *titleFont;
+@property (strong) __kindof NSView *contentView;
+@property NSSize contentViewMargins;
+@property NSTitlePosition titlePosition;
 - (BOOL)isTransparent;
 
 - (void)setBoxType:(NSBoxType)value;
@@ -58,17 +58,17 @@ typedef enum {
 - (void)setTransparent:(BOOL)value;
 - (void)setTitleWithMnemonic:(NSString *)value;
 
-- (NSRect)titleRect;
-- (NSRect)borderRect;
-- titleCell;
+@property (readonly) NSRect titleRect;
+@property (readonly) NSRect borderRect;
+@property (readonly, strong) id titleCell;
 
 - (void)setFrameFromContentFrame:(NSRect)content;
 - (void)sizeToFit;
 
-- (CGFloat)borderWidth;
-- (CGFloat)cornerRadius;
-- (NSColor *)borderColor;
-- (NSColor *)fillColor;
+@property CGFloat borderWidth;
+@property CGFloat cornerRadius;
+@property (strong) NSColor *borderColor;
+@property (strong) NSColor *fillColor;
 
 - (void)setBorderWidth:(CGFloat)value;
 - (void)setCornerRadius:(CGFloat)value;

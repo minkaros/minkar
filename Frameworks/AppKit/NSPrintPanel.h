@@ -28,7 +28,7 @@ typedef NSInteger NSPrintPanelOptions;
 + (NSPrintPanel *)printPanel;
 
 - (void)setOptions:(NSPrintPanelOptions)options;
-- (NSPrintPanelOptions)options;
+@property NSPrintPanelOptions options;
 
 - (NSInteger)runModal;
 - (NSInteger)runModalWithPrintInfo:(NSPrintInfo *)printInfo;

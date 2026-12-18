@@ -27,10 +27,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - initWithWindowNibName:(NSString *)nibName owner:owner;
 - initWithWindowNibPath:(NSString *)nibPath owner:owner;
 
-- (NSWindow *)window;
+@property (strong) NSWindow *window;
 - (void)setWindow:(NSWindow *)window;
 
-- (BOOL)isWindowLoaded;
+@property (readonly, getter=isWindowLoaded) BOOL windowLoaded;
 - (void)loadWindow;
 - (void)windowWillLoad;
 - (void)windowDidLoad;
@@ -38,22 +38,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)showWindow:sender;
 
 - (void)setDocument:(NSDocument *)document;
-- document;
+@property (strong) id document;
 - (void)setDocumentEdited:(BOOL)flag;
 
 - (void)close;
-- (BOOL)shouldCloseDocument;
+@property BOOL shouldCloseDocument;
 - (void)setShouldCloseDocument:(BOOL)flag;
 
-- owner;
-- (NSString *)windowNibName;
-- (NSString *)windowNibPath;
+@property (readonly, strong) id owner;
+@property (readonly, strong) NSString *windowNibName;
+@property (readonly, strong) NSString *windowNibPath;
 
 - (void)setShouldCascadeWindows:(BOOL)flag;
-- (BOOL)shouldCascadeWindows;
+@property BOOL shouldCascadeWindows;
 
 - (void)setWindowFrameAutosaveName:(NSString *)name;
-- (NSString *)windowFrameAutosaveName;
+@property (copy) NSString *windowFrameAutosaveName;
 
 - (void)synchronizeWindowTitleWithDocumentName;
 - (NSString *)windowTitleForDocumentDisplayName:(NSString *)displayName;

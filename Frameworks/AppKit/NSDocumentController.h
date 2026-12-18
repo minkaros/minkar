@@ -21,9 +21,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - init;
 
-- (NSString *)defaultType;
-- (NSArray *)documentClassNames;
-- (NSTimeInterval)autosavingDelay;
+@property (readonly, strong) NSString *defaultType;
+@property (readonly, strong) NSArray *documentClassNames;
+@property NSTimeInterval autosavingDelay;
 
 - (NSString *)displayNameForType:(NSString *)type;
 - (Class)documentClassForType:(NSString *)type;
@@ -32,14 +32,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (void)setAutosavingDelay:(NSTimeInterval)value;
 
-- (NSArray *)documents;
+@property (readonly, strong) NSArray *documents;
 - (void)addDocument:(NSDocument *)document;
 - (void)removeDocument:(NSDocument *)document;
 - documentForURL:(NSURL *)url;
 
-- currentDocument;
-- (NSString *)currentDirectory;
-- (BOOL)hasEditedDocuments;
+@property (readonly, strong) id currentDocument;
+@property (readonly, strong) NSString *currentDirectory;
+@property (readonly) BOOL hasEditedDocuments;
 - documentForWindow:(NSWindow *)window;
 
 - (NSString *)typeForContentsOfURL:(NSURL *)url error:(NSError **)error;
@@ -67,11 +67,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)presentError:(NSError *)error modalForWindow:(NSWindow *)window delegate:delegate didPresentSelector:(SEL)selector contextInfo:(void *)info;
 
 - (NSInteger)runModalOpenPanel:(NSOpenPanel *)openPanel forTypes:(NSArray *)extensions;
-- (NSArray *)fileNamesFromRunningOpenPanel;
+@property (readonly, strong) NSArray *fileNamesFromRunningOpenPanel;
 - (NSArray *)URLsFromRunningOpenPanel;
 
-- (NSArray *)recentDocumentURLs;
-- (NSUInteger)maximumRecentDocumentCount;
+@property (readonly, strong) NSArray *recentDocumentURLs;
+@property (readonly) NSUInteger maximumRecentDocumentCount;
 - (void)noteNewRecentDocumentURL:(NSURL *)url;
 - (void)noteNewRecentDocument:(NSDocument *)document;
 - (void)clearRecentDocuments:sender;

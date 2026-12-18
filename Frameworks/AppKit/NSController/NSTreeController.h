@@ -26,7 +26,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 /* The root of the arranged tree: no represented object, the content's
    objects as its children. */
-- (id)arrangedObjects;
+@property (readonly, strong) id arrangedObjects;
 - (void)rearrangeObjects;
 
 - (void)insertObject:(id)object atArrangedObjectIndexPath:(NSIndexPath *)indexPath;
@@ -36,18 +36,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)moveNode:(NSTreeNode *)node toIndexPath:(NSIndexPath *)indexPath;
 - (void)moveNodes:(NSArray *)nodes toIndexPath:(NSIndexPath *)startingIndexPath;
 
-- (NSArray *)selectedObjects;
+@property (readonly, strong) NSArray *selectedObjects;
 @property (readonly, copy) NSArray *selectedNodes;
-- (NSIndexPath *)selectionIndexPath;
-- (NSArray *)selectionIndexPaths;
+@property (readonly, strong) NSIndexPath *selectionIndexPath;
+@property (readonly, strong) NSArray *selectionIndexPaths;
 - (BOOL)setSelectionIndexPath:(NSIndexPath *)indexPath;
 - (BOOL)setSelectionIndexPaths:(NSArray *)indexPaths;
 - (BOOL)addSelectionIndexPaths:(NSArray *)indexPaths;
 - (BOOL)removeSelectionIndexPaths:(NSArray *)indexPaths;
 
-- (BOOL)canInsert;
-- (BOOL)canAddChild;
-- (BOOL)canInsertChild;
+@property (readonly) BOOL canInsert;
+@property (readonly) BOOL canAddChild;
+@property (readonly) BOOL canInsertChild;
 - (void)add:(id)sender;
 - (void)addChild:(id)sender;
 - (void)insert:(id)sender;

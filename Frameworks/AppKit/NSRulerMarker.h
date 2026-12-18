@@ -29,10 +29,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - initWithRulerView:(NSRulerView *)ruler markerLocation:(CGFloat)location image:(NSImage *)image imageOrigin:(NSPoint)point;
 
-- (NSRulerView *)ruler;
-- (CGFloat)markerLocation;
-- (NSImage *)image;
-- (NSPoint)imageOrigin;
+@property (readonly, strong) NSRulerView *ruler;
+@property CGFloat markerLocation;
+@property (strong) NSImage *image;
+@property NSPoint imageOrigin;
 
 - (id<NSCopying>)representedObject;
 - (BOOL)isRemovable;
@@ -46,10 +46,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)setRemovable:(BOOL)flag;
 - (void)setMovable:(BOOL)flag;
 
-- (CGFloat)thicknessRequiredInRuler;
-- (NSRect)imageRectInRuler;
+@property (readonly) CGFloat thicknessRequiredInRuler;
+@property (readonly) NSRect imageRectInRuler;
 - (void)drawRect:(NSRect)rect;
-- (BOOL)isDragging;
+@property (readonly, getter=isDragging) BOOL dragging;
 - (BOOL)trackMouse:(NSEvent *)event adding:(BOOL)adding;
 
 /* Minkar: as properties too, for dot syntax. */

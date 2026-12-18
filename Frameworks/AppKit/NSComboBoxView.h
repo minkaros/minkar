@@ -22,7 +22,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)setFont:(NSFont *)font;
 - (void)setSelectedIndex:(NSInteger)index;
 
-- (NSSize)sizeForContents;
+@property (readonly) NSSize sizeForContents;
 
 - (NSInteger)runTrackingWithEvent:(NSEvent *)event;
 

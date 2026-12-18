@@ -22,7 +22,7 @@ typedef NS_ENUM(NSInteger, NSCollectionViewItemHighlightState) {
     BOOL _isSelected;
 }
 
-- (NSCollectionView *)collectionView;
+@property (readonly, strong) NSCollectionView *collectionView;
 
 - (BOOL)isSelected;
 

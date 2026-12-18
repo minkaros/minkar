@@ -17,10 +17,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + sessionWithWindow:(NSWindow *)window;
 
 - (void)stopModalWithCode:(NSInteger)code;
-- (NSWindow *)modalWindow;
-- (NSInteger)stopCode;
+@property (readonly, strong) NSWindow *modalWindow;
+@property (readonly) NSInteger stopCode;
 
 - (void)addUnprocessedEvent:(NSEvent *)event;
-- (NSArray *)unprocessedEvents;
+@property (readonly, strong) NSArray *unprocessedEvents;
 
 @end

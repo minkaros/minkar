@@ -15,9 +15,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + (NSTimeInterval)defaultCompletionDelay;
 + (NSCharacterSet *)defaultTokenizingCharacterSet;
 
-- (NSTokenStyle)tokenStyle;
-- (NSCharacterSet *)tokenizingCharacterSet;
-- (NSTimeInterval)completionDelay;
+@property NSTokenStyle tokenStyle;
+@property (strong) NSCharacterSet *tokenizingCharacterSet;
+@property NSTimeInterval completionDelay;
 
 - (void)setTokenStyle:(NSTokenStyle)style;
 - (void)setTokenizingCharacterSet:(NSCharacterSet *)set;

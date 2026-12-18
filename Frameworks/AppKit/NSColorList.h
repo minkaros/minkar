@@ -27,10 +27,10 @@ APPKIT_EXPORT NSString *const NSColorListDidChangeNotification;
 
 + (NSColorList *)colorListNamed:(NSString *)name;
 
-- (BOOL)isEditable;
+@property (readonly, getter=isEditable) BOOL editable;
 - (BOOL)editable;
-- (NSString *)name;
-- (NSArray *)allKeys;
+@property (readonly, strong) NSString *name;
+@property (readonly, strong) NSArray *allKeys;
 - (NSColor *)colorWithKey:(NSString *)key;
 
 - (void)setColor:(NSColor *)color forKey:(NSString *)key;

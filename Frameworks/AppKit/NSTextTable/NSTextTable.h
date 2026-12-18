@@ -20,10 +20,10 @@ typedef enum {
     NSTextTableLayoutAlgorithm _layoutAlgorithm;
 }
 
-- (NSUInteger)numberOfColumns;
-- (BOOL)collapsesBorders;
-- (BOOL)hidesEmptyCells;
-- (NSTextTableLayoutAlgorithm)layoutAlgorithm;
+@property NSUInteger numberOfColumns;
+@property BOOL collapsesBorders;
+@property BOOL hidesEmptyCells;
+@property NSTextTableLayoutAlgorithm layoutAlgorithm;
 
 - (void)setNumberOfColumns:(NSUInteger)numberOfColumns;
 - (void)setCollapsesBorders:(BOOL)yorn;

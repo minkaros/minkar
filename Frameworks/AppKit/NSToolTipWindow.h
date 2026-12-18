@@ -23,9 +23,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _sizeAdjusted;
 }
 
-+ (NSToolTipWindow *)sharedToolTipWindow;
+@property (class, readonly, strong) NSToolTipWindow *sharedToolTipWindow;
 
-- (NSString *)toolTip;
+@property (copy) NSString *toolTip;
 - (void)setToolTip:(NSString *)toolTip;
 
 // Private

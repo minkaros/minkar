@@ -18,7 +18,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)applyToCell:(id)cell inRow:(NSInteger)row;
 - (void)applyFromCell:(id)cell inRow:(NSInteger)row;
 - (void)updateRowValues;
-- (NSArray *)rowValues;
+@property (readonly, strong) NSArray *rowValues;
 - (BOOL)allowsEditingForRow:(NSInteger)row;
 - (void)cacheArrayKeyPath;
 @end

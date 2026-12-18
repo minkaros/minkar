@@ -21,9 +21,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (id)initWithString:(NSString *)string modifierMask:(NSEventModifierFlags)mask selectorNames:(NSArray *)selNames;
 
-- (NSString *)string;
-- (NSEventModifierFlags)modifierMask;
+@property (readonly, strong) NSString *string;
+@property (readonly) NSEventModifierFlags modifierMask;
 
-- (NSArray *)selectorNames;
+@property (readonly, strong) NSArray *selectorNames;
 
 @end

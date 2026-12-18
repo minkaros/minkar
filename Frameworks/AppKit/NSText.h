@@ -64,8 +64,8 @@ APPKIT_EXPORT NSString *const NSTextDidChangeNotification;
 
 @interface NSText : NSView <NSChangeSpelling, NSIgnoreMisspelledWords>
 
-- delegate;
-- (NSString *)string;
+@property (assign) id delegate;
+@property (copy) NSString *string;
 - (NSData *)RTFFromRange:(NSRange)range;
 - (NSData *)RTFDFromRange:(NSRange)range;
 
@@ -73,23 +73,23 @@ APPKIT_EXPORT NSString *const NSTextDidChangeNotification;
 - (BOOL)isSelectable;
 - (BOOL)isRichText;
 - (BOOL)isFieldEditor;
-- (BOOL)usesFontPanel;
-- (BOOL)importsGraphics;
+@property BOOL usesFontPanel;
+@property BOOL importsGraphics;
 
-- (NSFont *)font;
-- (NSTextAlignment)alignment;
+@property (strong) NSFont *font;
+@property NSTextAlignment alignment;
 
-- (NSColor *)textColor;
+@property (strong) NSColor *textColor;
 
-- (BOOL)drawsBackground;
-- (NSColor *)backgroundColor;
+@property BOOL drawsBackground;
+@property (strong) NSColor *backgroundColor;
 
 - (BOOL)isHorizontallyResizable;
 - (BOOL)isVerticallyResizable;
-- (NSSize)maxSize;
-- (NSSize)minSize;
+@property NSSize maxSize;
+@property NSSize minSize;
 
-- (NSRange)selectedRange;
+@property NSRange selectedRange;
 
 - (void)setDelegate:delegate;
 - (void)setString:(NSString *)string;

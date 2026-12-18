@@ -30,11 +30,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (id)initWithName:(NSString *)name abbreviation:(NSString *)abbreviation pointsPerUnit:(CGFloat)points stepUpCycle:(NSArray *)upCycle stepDownCycle:(NSArray *)downCycle;
 
-- (NSString *)name;
-- (NSString *)abbreviation;
-- (CGFloat)pointsPerUnit;
-- (NSArray *)stepUpCycle;
-- (NSArray *)stepDownCycle;
+@property (readonly, strong) NSString *name;
+@property (readonly, strong) NSString *abbreviation;
+@property (readonly) CGFloat pointsPerUnit;
+@property (readonly, strong) NSArray *stepUpCycle;
+@property (readonly, strong) NSArray *stepDownCycle;
 
 // Measurement unit list used by NSRulerView
 + (NSArray *)allMeasurementUnits;

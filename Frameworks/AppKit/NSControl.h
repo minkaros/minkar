@@ -27,14 +27,14 @@ APPKIT_EXPORT NSString *const NSControlTextDidEndEditingNotification;
 + (Class)cellClass;
 + (void)setCellClass:(Class)aClass;
 
-- (__kindof NSCell *)cell;
+@property (strong) __kindof NSCell *cell;
 
-- target;
-- (SEL)action;
-- (NSInteger)tag;
-- (NSFont *)font;
-- (NSImage *)image;
-- (NSTextAlignment)alignment;
+@property (assign) id target;
+@property SEL action;
+@property NSInteger tag;
+@property (strong) NSFont *font;
+@property (strong) NSImage *image;
+@property NSTextAlignment alignment;
 - (BOOL)isEnabled;
 - (BOOL)isEditable;
 - (BOOL)isSelectable;
@@ -42,18 +42,18 @@ APPKIT_EXPORT NSString *const NSControlTextDidEndEditingNotification;
 - (BOOL)isBordered;
 - (BOOL)isBezeled;
 - (BOOL)isContinuous;
-- (BOOL)refusesFirstResponder;
-- (id)formatter;
+@property BOOL refusesFirstResponder;
+@property (strong) id formatter;
 
-- objectValue;
-- (NSString *)stringValue;
-- (NSAttributedString *)attributedStringValue;
-- (int)intValue;
-- (float)floatValue;
-- (double)doubleValue;
-- (NSInteger)integerValue;
+@property (strong) id objectValue;
+@property (copy) NSString *stringValue;
+@property (strong) NSAttributedString *attributedStringValue;
+@property int intValue;
+@property float floatValue;
+@property double doubleValue;
+@property NSInteger integerValue;
 
-- selectedCell;
+@property (readonly, strong) id selectedCell;
 - (NSInteger)selectedTag;
 
 - (void)setCell:(NSCell *)cell;

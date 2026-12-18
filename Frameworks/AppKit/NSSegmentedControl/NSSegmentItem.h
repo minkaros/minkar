@@ -24,15 +24,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSImageScaling _imageScaling;
 }
 
-- (NSInteger)tag;
-- (NSImage *)image;
+@property NSInteger tag;
+@property (strong) NSImage *image;
 - (BOOL)isEnabled;
 - (BOOL)isSelected;
-- (NSString *)label;
-- (NSMenu *)menu;
-- (NSString *)toolTip;
-- (CGFloat)width;
-- (NSImageScaling)imageScaling;
+@property (copy) NSString *label;
+@property (strong) NSMenu *menu;
+@property (copy) NSString *toolTip;
+@property CGFloat width;
+@property NSImageScaling imageScaling;
 
 - (void)setTag:(NSInteger)tag;
 - (void)setImage:(NSImage *)image;

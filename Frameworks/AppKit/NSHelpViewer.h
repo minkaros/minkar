@@ -11,10 +11,10 @@
 @class NSString, NSURL, NSWindow;
 
 @interface NSHelpViewer : NSObject
-+ (NSHelpViewer *)sharedViewer;
+@property (class, readonly, strong) NSHelpViewer *sharedViewer;
 - (void)showBookAtURL:(NSURL *)index title:(NSString *)title;
 /* A page of the book whose start page is home, at its anchor (or nil). */
 - (void)showPage:(NSURL *)page anchor:(NSString *)anchor home:(NSURL *)home title:(NSString *)title;
-- (NSWindow *)window;
-- (NSString *)pageText;
+@property (readonly, strong) NSWindow *window;
+@property (readonly, strong) NSString *pageText;
 @end

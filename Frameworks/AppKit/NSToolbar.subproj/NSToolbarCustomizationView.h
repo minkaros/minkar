@@ -18,13 +18,13 @@ APPKIT_EXPORT NSString *const NSToolbarItemIdentifierPboardType;
     BOOL _isDefaultSetView;
 }
 
-- (NSToolbar *)toolbar;
+@property (strong) NSToolbar *toolbar;
 - (void)setToolbar:(NSToolbar *)toolbar;
 
 - (void)setDefaultSetView:(BOOL)flag;
 - (BOOL)isDefaultSetView;
 
-- (NSSize)desiredSize;
+@property (readonly) NSSize desiredSize;
 
 /* Minkar: as properties too, for dot syntax. */
 @property (getter=isDefaultSetView) BOOL defaultSetView;

@@ -33,22 +33,22 @@ SOFTWARE. */
     NSPoint pointerPos;
 }
 
-+ (NSDisplay *)currentDisplay;
+@property (class, readonly, strong) NSDisplay *currentDisplay;
 
-- (NSArray *)screens;
+@property (readonly, strong) NSArray *screens;
 /* Again from the displays, after a display changed. */
 - (void)_reloadScreens;
-- (uint32_t)depth;
+@property (readonly) uint32_t depth;
 
 - (NSPasteboard *)pasteboardWithName:(NSString *)name;
 
-- (NSDraggingManager *)draggingManager;
+@property (readonly, strong) NSDraggingManager *draggingManager;
 
 - (NSColor *)colorWithName:(NSString *)colorName;
 - (void)_addSystemColor:(NSColor *)result forName:(NSString *)colorName;
 
-- (NSTimeInterval)textCaretBlinkInterval;
-- (CGFloat)doubleClickInterval;
+@property (readonly) NSTimeInterval textCaretBlinkInterval;
+@property (readonly) CGFloat doubleClickInterval;
 
 - (void)hideCursor;
 - (void)unhideCursor;
@@ -62,16 +62,16 @@ SOFTWARE. */
 
 - (void)postEvent:(NSEvent *)event atStart:(BOOL)atStart;
 
-- (BOOL)containsAndRemovePeriodicEvents;
+@property (readonly) BOOL containsAndRemovePeriodicEvents;
 
 - (NSEventModifierFlags)modifierForDefault:(NSString *)key:(NSUInteger)standard;
 
 - (void)beep;
 
-- (NSSet *)allFontFamilyNames;
+@property (readonly, strong) NSSet *allFontFamilyNames;
 - (NSArray *)fontTypefacesForFamilyName:(NSString *)name;
 
-- (CGFloat)scrollerWidth;
+@property (readonly) CGFloat scrollerWidth;
 
 - (NSInteger)runModalPageLayoutWithPrintInfo:(NSPrintInfo *)printInfo;
 - (NSInteger)runModalPrintPanelWithPrintInfoDictionary:(NSMutableDictionary *)attributes;
@@ -81,7 +81,7 @@ SOFTWARE. */
 - (NSInteger)savePanel:(NSSavePanel *)savePanel runModalForDirectory:(NSString *)directory file:(NSString *)file;
 - (NSInteger)openPanel:(NSOpenPanel *)openPanel runModalForDirectory:(NSString *)directory file:(NSString *)file types:(NSArray *)types;
 
-- (NSPoint)mouseLocation;
-- (NSUInteger)currentModifierFlags;
+@property (readonly) NSPoint mouseLocation;
+@property (readonly) NSUInteger currentModifierFlags;
 
 @end

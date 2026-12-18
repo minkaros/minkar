@@ -28,12 +28,12 @@ APPKIT_EXPORT NSString *NSTabColumnTerminatorsAttributeName;
 
 - initWithType:(NSTextTabType)type location:(CGFloat)location;
 
-- (NSTextAlignment)alignment;
+@property (readonly) NSTextAlignment alignment;
 
-- (NSDictionary *)options;
+@property (readonly, strong) NSDictionary *options;
 
-- (NSTextTabType)tabStopType;
+@property (readonly) NSTextTabType tabStopType;
 
-- (CGFloat)location;
+@property (readonly) CGFloat location;
 
 @end

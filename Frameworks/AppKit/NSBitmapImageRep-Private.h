@@ -9,6 +9,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSBitmapImageRep.h>
 
 @interface NSBitmapImageRep (private)
-- (CGColorSpaceRef)CGColorSpace;
-- (CGBitmapInfo)CGBitmapInfo;
+@property (readonly) CGColorSpaceRef CGColorSpace;
+@property (readonly) CGBitmapInfo CGBitmapInfo;
 @end

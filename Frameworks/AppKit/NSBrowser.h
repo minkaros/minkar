@@ -45,38 +45,38 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _sendsActionOnArrowKeys;
 }
 
-- delegate;
-- (NSColor *)backgroundColor;
-- (SEL)doubleAction;
-- (Class)matrixClass;
-- (NSInteger)maxVisibleColumns;
-- (BOOL)hasHorizontalScroller;
-- (BOOL)separatesColumns;
+@property (assign) id delegate;
+@property (strong) NSColor *backgroundColor;
+@property SEL doubleAction;
+@property Class matrixClass;
+@property NSInteger maxVisibleColumns;
+@property BOOL hasHorizontalScroller;
+@property BOOL separatesColumns;
 - (BOOL)isTitled;
-- (BOOL)takesTitleFromPreviousColumn;
-- (BOOL)allowsMultipleSelection;
-- (BOOL)allowsBranchSelection;
-- (BOOL)allowsEmptySelection;
-- (BOOL)acceptsArrowKeys;
-- (BOOL)sendsActionOnArrowKeys;
-- (BOOL)reusesColumns;
+@property BOOL takesTitleFromPreviousColumn;
+@property BOOL allowsMultipleSelection;
+@property BOOL allowsBranchSelection;
+@property BOOL allowsEmptySelection;
+@property BOOL acceptsArrowKeys;
+@property BOOL sendsActionOnArrowKeys;
+@property BOOL reusesColumns;
 
-- (NSInteger)lastColumn;
-- (NSInteger)lastVisibleColumn;
-- (NSInteger)firstVisibleColumn;
+@property NSInteger lastColumn;
+@property (readonly) NSInteger lastVisibleColumn;
+@property (readonly) NSInteger firstVisibleColumn;
 
 - (NSMatrix *)matrixInColumn:(NSInteger)column;
 - (NSInteger)columnOfMatrix:(NSMatrix *)matrix;
 - (NSString *)titleOfColumn:(NSInteger)column;
 
-- (NSArray *)selectedCells;
-- selectedCell;
+@property (readonly, strong) NSArray *selectedCells;
+@property (readonly, strong) id selectedCell;
 - selectedCellInColumn:(NSInteger)column;
-- (NSInteger)selectedColumn;
+@property (readonly) NSInteger selectedColumn;
 - (NSInteger)selectedRowInColumn:(NSInteger)column;
 - (id)loadedCellAtRow:(NSInteger)row column:(NSInteger)column;
 
-- (CGFloat)titleHeight;
+@property (readonly) CGFloat titleHeight;
 - (NSRect)titleFrameOfColumn:(NSInteger)column;
 - (NSRect)frameOfColumn:(NSInteger)column;
 - (NSRect)frameOfInsideOfColumn:(NSInteger)column;
@@ -86,7 +86,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)setDoubleAction:(SEL)action;
 - (void)setMatrixClass:(Class)aClass;
 - (void)setCellClass:(Class)aClass;
-- (id)cellPrototype;
+@property (strong) id cellPrototype;
 - (void)setCellPrototype:(NSCell *)cell;
 - (void)setMaxVisibleColumns:(NSInteger)count;
 - (void)setHasHorizontalScroller:(BOOL)flag;
@@ -104,7 +104,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (void)selectRow:(NSInteger)row inColumn:(NSInteger)column;
 - (BOOL)setPath:(NSString *)path;
-- (NSString *)path;
+@property (readonly, strong) NSString *path;
 - (NSString *)pathToColumn:(NSInteger)column;
 @property (copy) NSString *pathSeparator;
 

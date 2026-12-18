@@ -17,9 +17,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     CGFloat _blurRadius;
 }
 
-- (NSSize)shadowOffset;
-- (NSColor *)shadowColor;
-- (CGFloat)shadowBlurRadius;
+@property NSSize shadowOffset;
+@property (strong) NSColor *shadowColor;
+@property CGFloat shadowBlurRadius;
 
 - (void)setShadowOffset:(NSSize)offset;
 - (void)setShadowColor:(NSColor *)color;

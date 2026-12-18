@@ -41,30 +41,30 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - initWithTitle:(NSString *)title action:(SEL)action keyEquivalent:(NSString *)keyEquivalent;
 
-- (NSMenu *)menu;
-- (NSString *)title;
-- (NSAttributedString *)attributedTitle;
-- (NSString *)mnemonic;
-- (NSUInteger)mnemonicLocation;
-- target;
-- (SEL)action;
-- (NSInteger)indentationLevel;
-- (NSInteger)tag;
-- (NSControlStateValue)state;
-- (NSString *)keyEquivalent;
-- (NSEventModifierFlags)keyEquivalentModifierMask;
-- (NSImage *)image;
-- (NSImage *)onStateImage;
-- (NSImage *)offStateImage;
-- (NSImage *)mixedStateImage;
-- (int)DBusItemID;
+@property (readonly, strong) NSMenu *menu;
+@property (copy) NSString *title;
+@property (strong) NSAttributedString *attributedTitle;
+@property (readonly, strong) NSString *mnemonic;
+@property NSUInteger mnemonicLocation;
+@property (assign) id target;
+@property SEL action;
+@property NSInteger indentationLevel;
+@property NSInteger tag;
+@property NSControlStateValue state;
+@property (copy) NSString *keyEquivalent;
+@property NSEventModifierFlags keyEquivalentModifierMask;
+@property (strong) NSImage *image;
+@property (strong) NSImage *onStateImage;
+@property (strong) NSImage *offStateImage;
+@property (strong) NSImage *mixedStateImage;
+@property int DBusItemID;
 
 - representedObject;
 
-- (BOOL)hasSubmenu;
-- (NSMenu *)submenu;
+@property (readonly) BOOL hasSubmenu;
+@property (strong) NSMenu *submenu;
 
-- (BOOL)isSeparatorItem;
+@property (readonly, getter=isSeparatorItem) BOOL separatorItem;
 - (BOOL)isEnabled;
 - (BOOL)isHidden;
 

@@ -31,26 +31,26 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (id)initWithPath:(NSString *)path;
 // Designated initializer.
 
-- (NSDictionary *)fileWrappers;
+@property (readonly, strong) NSDictionary *fileWrappers;
 - (NSString *)addFileWrapper:(NSFileWrapper *)wrapper;
 
-- (NSString *)filename;
+@property (copy) NSString *filename;
 - (void)setFilename:(NSString *)filename;
 
-- (NSString *)preferredFilename;
+@property (copy) NSString *preferredFilename;
 - (void)setPreferredFilename:(NSString *)filename;
 
 - (void)setFileAttributes:(NSDictionary *)attributes;
-- (NSDictionary *)fileAttributes;
+@property (strong) NSDictionary *fileAttributes;
 
-- (BOOL)isRegularFile;
-- (BOOL)isDirectory;
-- (BOOL)isSymbolicLink;
+@property (readonly, getter=isRegularFile) BOOL regularFile;
+@property (readonly, getter=isDirectory) BOOL directory;
+@property (readonly, getter=isSymbolicLink) BOOL symbolicLink;
 
-- (NSData *)regularFileContents;
-- (NSString *)symbolicLinkDestination;
+@property (readonly, strong) NSData *regularFileContents;
+@property (readonly, strong) NSString *symbolicLinkDestination;
 
-- (NSImage *)icon;
+@property (strong) NSImage *icon;
 - (void)setIcon:(NSImage *)anImage;
 
 // Write instace to disk at path. if directory type, this method is recursive

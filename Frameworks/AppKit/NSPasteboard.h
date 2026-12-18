@@ -99,7 +99,7 @@ enum {
     NSMutableArray *_declaredTypes;  /* declared, maybe not written yet */
 }
 
-+ (NSPasteboard *)generalPasteboard;
+@property (class, readonly, strong) NSPasteboard *generalPasteboard;
 + (NSPasteboard *)pasteboardWithName:(NSPasteboardName)name;
 + (NSPasteboard *)pasteboardWithUniqueName;
 
@@ -120,7 +120,7 @@ APPKIT_EXPORT NSPasteboardReadingOptionKey const NSPasteboardURLReadingFileURLsO
 APPKIT_EXPORT NSPasteboardReadingOptionKey const NSPasteboardURLReadingContentsConformToTypesKey;
 - (BOOL)canReadObjectForClasses:(NSArray *)classArray options:(NSDictionary *)options;
 
-- (NSArray *)types;
+@property (readonly, strong) NSArray *types;
 - (NSPasteboardType)availableTypeFromArray:(NSArray *)types;
 - (NSData *)dataForType:(NSPasteboardType)type;
 - (NSString *)stringForType:(NSPasteboardType)type;

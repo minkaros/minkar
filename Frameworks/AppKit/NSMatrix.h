@@ -49,46 +49,46 @@ typedef enum {
 - initWithFrame:(NSRect)frame mode:(NSInteger)mode prototype:(NSCell *)prototype numberOfRows:(NSInteger)rows numberOfColumns:(NSInteger)columns;
 - initWithFrame:(NSRect)frame mode:(NSInteger)mode cellClass:(Class)cls numberOfRows:(NSInteger)rows numberOfColumns:(NSInteger)columns;
 
-- delegate;
-- (SEL)doubleAction;
+@property (assign) id delegate;
+@property SEL doubleAction;
 
-- (Class)cellClass;
-- prototype;
+@property Class cellClass;
+@property (strong) id prototype;
 
-- (NSArray *)cells;
+@property (readonly, strong) NSArray *cells;
 - cellWithTag:(NSInteger)tag;
 - cellAtRow:(NSInteger)row column:(NSInteger)column;
 - (NSRect)cellFrameAtRow:(NSInteger)row column:(NSInteger)column;
 - (BOOL)getRow:(NSInteger *)row column:(NSInteger *)column ofCell:(NSCell *)cell;
 - (BOOL)getRow:(NSInteger *)row column:(NSInteger *)column forPoint:(NSPoint)point;
 
-- (NSInteger)numberOfRows;
-- (NSInteger)numberOfColumns;
+@property (readonly) NSInteger numberOfRows;
+@property (readonly) NSInteger numberOfColumns;
 - (void)getNumberOfRows:(NSInteger *)rows columns:(NSInteger *)columns;
 
 - (NSString *)toolTipForCell:(NSCell *)cell;
 
-- keyCell;
+@property (strong) id keyCell;
 
-- (NSMatrixMode)mode;
-- (BOOL)allowsEmptySelection;
-- (BOOL)tabKeyTraversesCells;
+@property NSMatrixMode mode;
+@property BOOL allowsEmptySelection;
+@property BOOL tabKeyTraversesCells;
 
-- (BOOL)autosizesCells;
-- (NSSize)cellSize;
-- (NSSize)intercellSpacing;
+@property BOOL autosizesCells;
+@property NSSize cellSize;
+@property NSSize intercellSpacing;
 
-- (BOOL)drawsBackground;
-- (NSColor *)backgroundColor;
+@property BOOL drawsBackground;
+@property (strong) NSColor *backgroundColor;
 
-- (BOOL)drawsCellBackground;
-- (NSColor *)cellBackgroundColor;
+@property BOOL drawsCellBackground;
+@property (strong) NSColor *cellBackgroundColor;
 
 - (BOOL)isAutoscroll;
 
-- (NSInteger)selectedRow;
-- (NSInteger)selectedColumn;
-- (NSArray *)selectedCells;
+@property (readonly) NSInteger selectedRow;
+@property (readonly) NSInteger selectedColumn;
+@property (readonly, strong) NSArray *selectedCells;
 
 - (void)setDelegate:delegate;
 - (void)setDoubleAction:(SEL)action;

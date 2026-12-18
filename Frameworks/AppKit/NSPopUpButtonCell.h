@@ -29,18 +29,18 @@ typedef enum {
 
 - initTextCell:(NSString *)string pullsDown:(BOOL)pullDown;
 
-- (NSPopUpArrowPosition)arrowPosition;
-- (BOOL)pullsDown;
-- (NSMenu *)menu;
-- (BOOL)autoenablesItems;
-- (NSRectEdge)preferredEdge;
+@property NSPopUpArrowPosition arrowPosition;
+@property BOOL pullsDown;
+@property (strong) NSMenu *menu;
+@property BOOL autoenablesItems;
+@property NSRectEdge preferredEdge;
 
-- (NSArray *)itemArray;
-- (NSInteger)numberOfItems;
+@property (readonly, strong) NSArray *itemArray;
+@property (readonly) NSInteger numberOfItems;
 
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
 - (NSMenuItem *)itemWithTitle:(NSString *)title;
-- (NSMenuItem *)lastItem;
+@property (readonly, strong) NSMenuItem *lastItem;
 
 - (NSInteger)indexOfItem:(NSMenuItem *)item;
 - (NSInteger)indexOfItemWithTitle:(NSString *)title;
@@ -48,12 +48,12 @@ typedef enum {
 - (NSInteger)indexOfItemWithRepresentedObject:object;
 - (NSInteger)indexOfItemWithTarget:target andAction:(SEL)action;
 
-- (NSMenuItem *)selectedItem;
+@property (readonly, strong) NSMenuItem *selectedItem;
 /* Minkar: the item the cell shows (NSMenuItemCell's, API 10.0). */
-- (NSMenuItem *)menuItem;
+@property (strong) NSMenuItem *menuItem;
 - (void)setMenuItem:(NSMenuItem *)item;
-- (NSString *)titleOfSelectedItem;
-- (NSInteger)indexOfSelectedItem;
+@property (readonly, strong) NSString *titleOfSelectedItem;
+@property (readonly) NSInteger indexOfSelectedItem;
 
 - (void)setArrowPosition:(NSPopUpArrowPosition)position;
 - (void)setPullsDown:(BOOL)flag;
@@ -76,7 +76,7 @@ typedef enum {
 - (BOOL)selectItemWithTag:(NSInteger)tag;
 
 - (NSString *)itemTitleAtIndex:(NSInteger)index;
-- (NSArray *)itemTitles;
+@property (readonly, strong) NSArray *itemTitles;
 
 - (void)synchronizeTitleAndSelectedItem;
 

@@ -20,16 +20,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - initWithDefaults:(NSUserDefaults *)defaults initialValues:(NSDictionary *)values;
 
-- (NSUserDefaults *)defaults;
+@property (readonly, strong) NSUserDefaults *defaults;
 - (NSDictionary *)initialValues;
-- (BOOL)appliesImmediately;
+@property BOOL appliesImmediately;
 
 - (void)setInitialValues:(NSDictionary *)values;
 - (void)setAppliesImmediately:(BOOL)flag;
 
-- values;
+@property (readonly, strong) id values;
 
-- (BOOL)hasUnappliedChanges;
+@property (readonly) BOOL hasUnappliedChanges;
 
 - (void)save:sender;
 - (void)revert:sender;

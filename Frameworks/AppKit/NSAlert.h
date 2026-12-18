@@ -51,18 +51,18 @@ enum {
 + (NSAlert *)alertWithError:(NSError *)error;
 + (NSAlert *)alertWithMessageText:(NSString *)messageText defaultButton:(NSString *)defaultTitle alternateButton:(NSString *)alternateTitle otherButton:(NSString *)otherTitle informativeTextWithFormat:(NSString *)format, ...;
 
-- delegate;
-- (NSAlertStyle)alertStyle;
-- (NSImage *)icon;
-- (NSString *)messageText;
-- (NSString *)informativeText;
-- (NSView *)accessoryView;
-- (BOOL)showsHelp;
-- (BOOL)showsSuppressionButton;
-- (NSString *)helpAnchor;
-- (NSArray *)buttons;
-- (NSButton *)suppressionButton;
-- (NSWindow *)window;
+@property (assign) id delegate;
+@property NSAlertStyle alertStyle;
+@property (strong) NSImage *icon;
+@property (copy) NSString *messageText;
+@property (copy) NSString *informativeText;
+@property (strong) NSView *accessoryView;
+@property BOOL showsHelp;
+@property BOOL showsSuppressionButton;
+@property (copy) NSString *helpAnchor;
+@property (readonly, strong) NSArray *buttons;
+@property (readonly, strong) NSButton *suppressionButton;
+@property (readonly, strong) NSWindow *window;
 
 - (void)setDelegate:delegate;
 - (void)setAlertStyle:(NSAlertStyle)value;

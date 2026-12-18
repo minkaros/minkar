@@ -29,12 +29,12 @@ APPKIT_EXPORT NSString *const NSTextStorageDidProcessEditingNotification;
     int _beginEditing;
 }
 
-- delegate;
-- (NSArray *)layoutManagers;
+@property (assign) id delegate;
+@property (readonly, strong) NSArray *layoutManagers;
 
-- (NSInteger)changeInLength;
-- (NSTextStorageEditActions)editedMask;
-- (NSRange)editedRange;
+@property (readonly) NSInteger changeInLength;
+@property (readonly) NSTextStorageEditActions editedMask;
+@property (readonly) NSRange editedRange;
 
 - (void)setDelegate:delegate;
 - (void)addLayoutManager:(NSLayoutManager *)layoutManager;

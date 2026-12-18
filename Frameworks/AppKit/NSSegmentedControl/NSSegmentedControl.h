@@ -44,8 +44,8 @@ typedef NS_ENUM(NSUInteger, NSSegmentSwitchTracking) {
 
 @property NSSegmentSwitchTracking trackingMode;
 
-- (NSInteger)segmentCount;
-- (NSSegmentStyle)segmentStyle;
+@property NSInteger segmentCount;
+@property NSSegmentStyle segmentStyle;
 
 - (NSInteger)tagForSegment:(NSInteger)segment;
 - (NSImage *)imageForSegment:(NSInteger)segment;
@@ -56,7 +56,7 @@ typedef NS_ENUM(NSUInteger, NSSegmentSwitchTracking) {
 - (CGFloat)widthForSegment:(NSInteger)segment;
 - (NSImageScaling)imageScalingForSegment:(NSInteger)segment;
 
-- (NSInteger)selectedSegment;
+@property NSInteger selectedSegment;
 - (BOOL)isSelectedForSegment:(NSInteger)segment;
 
 - (void)setSegmentCount:(NSInteger)count;

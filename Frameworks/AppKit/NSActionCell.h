@@ -15,9 +15,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSInteger _tag;
 }
 
-- target;
-- (SEL)action;
-- (NSInteger)tag;
+@property (assign) id target;
+@property SEL action;
+@property NSInteger tag;
 
 - (void)setTarget:target;
 - (void)setAction:(SEL)action;

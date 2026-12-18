@@ -20,7 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (NSResponder *)nextResponder;
 
-- (NSMenu *)menu;
+@property (strong) NSMenu *menu;
 - (NSUndoManager *)undoManager;
 
 - (void)setNextResponder:(NSResponder *)responder;
@@ -33,7 +33,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (BOOL)tryToPerform:(SEL)action with:object;
 - (void)noResponderFor:(SEL)action;
 
-- (BOOL)acceptsFirstResponder;
+@property (readonly) BOOL acceptsFirstResponder;
 - (BOOL)becomeFirstResponder;
 - (BOOL)resignFirstResponder;
 

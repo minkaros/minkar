@@ -50,6 +50,6 @@ typedef NSInteger NSStringDrawingOptions;
 - (NSRect)boundingRectWithSize:(NSSize)size options:(NSStringDrawingOptions)options context:(NSStringDrawingContext *)context;
 - (void)drawWithRect:(NSRect)rect options:(NSStringDrawingOptions)options context:(NSStringDrawingContext *)context;
 
-- (NSSize)size;
+@property (readonly) NSSize size;
 
 @end

@@ -39,18 +39,18 @@ NSColor *_NSAppearanceThemeColor(NSString *key);
 APPKIT_EXPORT NSColor *_NSMenuBarTextColor(void);
 
 @interface NSGraphicsStyle (NSMenu)
-- (NSSize)menuItemSeparatorSize;
-- (NSSize)menuItemBranchArrowSize;
-- (NSSize)menuItemCheckMarkSize;
-- (NSSize)menuItemGutterSize;
+@property (readonly) NSSize menuItemSeparatorSize;
+@property (readonly) NSSize menuItemBranchArrowSize;
+@property (readonly) NSSize menuItemCheckMarkSize;
+@property (readonly) NSSize menuItemGutterSize;
 - (NSSize)menuItemTextSize:(NSString *)title;
 - (NSSize)menuItemAttributedTextSize:(NSAttributedString *)title;
-- (CGFloat)menuBarHeight;
-- (CGFloat)menuItemGutterGap;
+@property (readonly) CGFloat menuBarHeight;
+@property (readonly) CGFloat menuItemGutterGap;
 
-- (Margins)menuItemBranchArrowMargins;
-- (Margins)menuItemGutterMargins;
-- (Margins)menuItemTextMargins;
+@property (readonly) Margins menuItemBranchArrowMargins;
+@property (readonly) Margins menuItemGutterMargins;
+@property (readonly) Margins menuItemTextMargins;
 
 - (void)drawMenuSeparatorInRect:(NSRect)rect;
 - (void)drawMenuGutterInRect:(NSRect)rect;
@@ -151,5 +151,5 @@ APPKIT_EXPORT NSColor *_NSMenuBarTextColor(void);
 APPKIT_EXPORT NSGraphicsStyle *_NSGraphicsStyleForView(NSView *view);
 
 @interface NSView (NSGraphicsStyle)
-- (NSGraphicsStyle *)graphicsStyle;
+@property (readonly, strong) NSGraphicsStyle *graphicsStyle;
 @end

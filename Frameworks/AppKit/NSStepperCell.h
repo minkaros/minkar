@@ -19,12 +19,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _isDownHighlighted;
 }
 
-- (double)minValue;
-- (double)increment;
-- (double)maxValue;
+@property double minValue;
+@property double increment;
+@property double maxValue;
 
-- (BOOL)autorepeat;
-- (BOOL)valueWraps;
+@property BOOL autorepeat;
+@property BOOL valueWraps;
 
 - (void)setMinValue:(double)value;
 - (void)setMaxValue:(double)value;

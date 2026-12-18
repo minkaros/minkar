@@ -49,7 +49,7 @@ APPKIT_EXPORT NSString *const NSOutlineViewSelectionIsChangingNotification;
     CGFloat _editingCellPadding;
 }
 
-- (NSTableColumn *)outlineTableColumn;
+@property (strong) NSTableColumn *outlineTableColumn;
 
 - itemAtRow:(NSInteger)row;
 - (NSInteger)rowForItem:item;
@@ -59,11 +59,11 @@ APPKIT_EXPORT NSString *const NSOutlineViewSelectionIsChangingNotification;
 - (NSInteger)levelForItem:item;
 - (NSInteger)levelForRow:(NSInteger)row;
 - (BOOL)isItemExpanded:item;
-- (CGFloat)indentationPerLevel;
+@property CGFloat indentationPerLevel;
 
-- (BOOL)autoresizesOutlineColumn;
-- (BOOL)indentationMarkerFollowsCell;
-- (BOOL)autosaveExpandedItems;
+@property BOOL autoresizesOutlineColumn;
+@property BOOL indentationMarkerFollowsCell;
+@property BOOL autosaveExpandedItems;
 
 - (void)setOutlineTableColumn:(NSTableColumn *)tableColumn;
 

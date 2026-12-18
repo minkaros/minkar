@@ -35,14 +35,14 @@ APPKIT_EXPORT NSString *const NSComboBoxWillPopUpNotification;
 
 @interface NSComboBox : NSTextField
 
-- dataSource;
-- (BOOL)usesDataSource;
+@property (assign) id dataSource;
+@property BOOL usesDataSource;
 - (BOOL)isButtonBordered;
-- (CGFloat)itemHeight;
-- (BOOL)hasVerticalScroller;
-- (NSSize)intercellSpacing;
-- (BOOL)completes;
-- (NSInteger)numberOfVisibleItems;
+@property CGFloat itemHeight;
+@property BOOL hasVerticalScroller;
+@property NSSize intercellSpacing;
+@property BOOL completes;
+@property NSInteger numberOfVisibleItems;
 
 - (void)setDataSource:value;
 - (void)setUsesDataSource:(BOOL)value;
@@ -53,8 +53,8 @@ APPKIT_EXPORT NSString *const NSComboBoxWillPopUpNotification;
 - (void)setCompletes:(BOOL)completes;
 - (void)setNumberOfVisibleItems:(NSInteger)value;
 
-- (NSInteger)numberOfItems;
-- (NSArray *)objectValues;
+@property (readonly) NSInteger numberOfItems;
+@property (readonly, strong) NSArray *objectValues;
 - itemObjectValueAtIndex:(NSInteger)index;
 - (NSInteger)indexOfItemWithObjectValue:object;
 - (void)addItemWithObjectValue:object;
@@ -64,8 +64,8 @@ APPKIT_EXPORT NSString *const NSComboBoxWillPopUpNotification;
 - (void)removeItemWithObjectValue:value;
 - (void)insertItemWithObjectValue:value atIndex:(NSInteger)index;
 
-- (NSInteger)indexOfSelectedItem;
-- objectValueOfSelectedItem;
+@property (readonly) NSInteger indexOfSelectedItem;
+@property (readonly, strong) id objectValueOfSelectedItem;
 - (void)selectItemAtIndex:(NSInteger)index;
 - (void)selectItemWithObjectValue:value;
 - (void)deselectItemAtIndex:(NSInteger)index;

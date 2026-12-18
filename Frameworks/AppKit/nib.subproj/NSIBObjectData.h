@@ -32,9 +32,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (void)buildConnectionsWithNameTable:(NSDictionary *)nameTable;
 
-- (NSSet *)visibleWindows;
+@property (readonly, strong) NSSet *visibleWindows;
 
-- (NSMenu *)mainMenu;
-- (NSArray *)topLevelObjects;
+@property (readonly, strong) NSMenu *mainMenu;
+@property (readonly, strong) NSArray *topLevelObjects;
 
 @end

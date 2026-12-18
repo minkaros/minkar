@@ -16,17 +16,17 @@ APPKIT_EXPORT NSString *const NSPopUpButtonWillPopUpNotification;
 }
 - initWithFrame:(NSRect)frame pullsDown:(BOOL)pullsDown;
 
-- (BOOL)pullsDown;
-- (NSMenu *)menu;
-- (BOOL)autoenablesItems;
-- (NSRectEdge)preferredEdge;
+@property BOOL pullsDown;
+@property (strong) NSMenu *menu;
+@property BOOL autoenablesItems;
+@property NSRectEdge preferredEdge;
 
-- (NSArray *)itemArray;
-- (NSInteger)numberOfItems;
+@property (readonly, strong) NSArray *itemArray;
+@property (readonly) NSInteger numberOfItems;
 
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
 - (NSMenuItem *)itemWithTitle:(NSString *)title;
-- (NSMenuItem *)lastItem;
+@property (readonly, strong) NSMenuItem *lastItem;
 
 - (NSInteger)indexOfItem:(NSMenuItem *)item;
 - (NSInteger)indexOfItemWithTitle:(NSString *)title;
@@ -34,9 +34,9 @@ APPKIT_EXPORT NSString *const NSPopUpButtonWillPopUpNotification;
 - (NSInteger)indexOfItemWithRepresentedObject:object;
 - (NSInteger)indexOfItemWithTarget:target andAction:(SEL)action;
 
-- (NSMenuItem *)selectedItem;
-- (NSString *)titleOfSelectedItem;
-- (NSInteger)indexOfSelectedItem;
+@property (readonly, strong) NSMenuItem *selectedItem;
+@property (readonly, strong) NSString *titleOfSelectedItem;
+@property (readonly) NSInteger indexOfSelectedItem;
 
 - (void)setPullsDown:(BOOL)flag;
 - (void)setMenu:(NSMenu *)menu;
@@ -58,7 +58,7 @@ APPKIT_EXPORT NSString *const NSPopUpButtonWillPopUpNotification;
 - (BOOL)selectItemWithTag:(NSInteger)tag;
 
 - (NSString *)itemTitleAtIndex:(NSInteger)index;
-- (NSArray *)itemTitles;
+@property (readonly, strong) NSArray *itemTitles;
 
 - (void)synchronizeTitleAndSelectedItem;
 

@@ -118,24 +118,24 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 - initWithFrame:(NSRect)frame;
 
-- (NSTextContainer *)textContainer;
+@property (strong) NSTextContainer *textContainer;
 
-- (NSSize)textContainerInset;
-- (NSPoint)textContainerOrigin;
+@property NSSize textContainerInset;
+@property (readonly) NSPoint textContainerOrigin;
 
-- (NSLayoutManager *)layoutManager;
-- (NSTextStorage *)textStorage;
+@property (readonly, strong) NSLayoutManager *layoutManager;
+@property (readonly, strong) NSTextStorage *textStorage;
 
 - (void)insertText:(id)string;
 
-- (BOOL)usesRuler;
+@property BOOL usesRuler;
 - (BOOL)isRulerVisible;
-- (BOOL)allowsUndo;
-- (NSColor *)insertionPointColor;
-- (NSDictionary *)typingAttributes;
-- (NSDictionary *)selectedTextAttributes;
+@property BOOL allowsUndo;
+@property (strong) NSColor *insertionPointColor;
+@property (strong) NSDictionary *typingAttributes;
+@property (strong) NSDictionary *selectedTextAttributes;
 - (NSArray<NSValue *> *)selectedRanges;
-- (NSParagraphStyle *)defaultParagraphStyle;
+@property (strong) NSParagraphStyle *defaultParagraphStyle;
 
 - (void)setTextContainer:(NSTextContainer *)container;
 - (void)setTextContainerInset:(NSSize)size;
@@ -155,22 +155,22 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 - (void)setSelectedRanges:(NSArray *)value;
 
-- (NSRange)rangeForUserCompletion;
+@property (readonly) NSRange rangeForUserCompletion;
 - (NSArray *)completionsForPartialWordRange:(NSRange)range indexOfSelectedItem:(NSInteger *)index;
 - (void)insertCompletion:(NSString *)string forPartialWordRange:(NSRange)range movement:(NSInteger)movement isFinal:(BOOL)isFinal;
 
-- (NSArray *)writablePasteboardTypes;
+@property (readonly, strong) NSArray *writablePasteboardTypes;
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard type:(NSString *)type;
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard types:(NSArray *)types;
 
-- (NSRange)rangeForUserTextChange;
-- (NSRange)rangeForUserCharacterAttributeChange;
-- (NSRange)rangeForUserParagraphAttributeChange;
+@property (readonly) NSRange rangeForUserTextChange;
+@property (readonly) NSRange rangeForUserCharacterAttributeChange;
+@property (readonly) NSRange rangeForUserParagraphAttributeChange;
 
 - (BOOL)shouldChangeTextInRange:(NSRange)changeInRange replacementString:(NSString *)replacementString;
 - (void)didChangeText;
 
-- (BOOL)shouldDrawInsertionPoint;
+@property (readonly) BOOL shouldDrawInsertionPoint;
 - (void)drawInsertionPointInRect:(NSRect)rect color:(NSColor *)color turnedOn:(BOOL)turnedOn;
 - (void)updateInsertionPointStateAndRestartTimer:(BOOL)restart;
 
@@ -202,7 +202,7 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 - (void)_setFieldEditorUndoManager:(NSUndoManager *)undoManager;
 - (void)breakUndoCoalescing;
 
-- (NSInteger)spellCheckerDocumentTag;
+@property (readonly) NSInteger spellCheckerDocumentTag;
 
 - (BOOL)isContinuousSpellCheckingEnabled;
 - (void)setContinuousSpellCheckingEnabled:(BOOL)value;
@@ -212,7 +212,7 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 - (void)setAutomaticSpellingCorrectionEnabled:(BOOL)value;
 - (void)toggleAutomaticSpellingCorrection:sender;
 
-- (NSTextCheckingTypes)enabledTextCheckingTypes;
+@property NSTextCheckingTypes enabledTextCheckingTypes;
 - (void)setEnabledTextCheckingTypes:(NSTextCheckingTypes)checkingTypes;
 
 - (void)setSpellingState:(NSInteger)value range:(NSRange)characterRange;

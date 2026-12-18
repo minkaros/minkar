@@ -12,13 +12,13 @@
 }
 
 - (void)setHue:(CGFloat)hue; // 0-359
-- (CGFloat)hue;
+@property CGFloat hue;
 
 - (void)setSaturation:(CGFloat)saturation; // 0-99
-- (CGFloat)saturation;
+@property CGFloat saturation;
 
 - (void)setBrightness:(CGFloat)brightness; // 0-99
-- (CGFloat)brightness;
+@property CGFloat brightness;
 
 - (IBAction)brightnessChanged:(id)sender;
 

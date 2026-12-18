@@ -47,14 +47,14 @@ typedef enum {
 
 - init;
 
-- (NSTextStorage *)textStorage;
-- (NSGlyphGenerator *)glyphGenerator;
-- (NSTypesetter *)typesetter;
-- delegate;
-- (NSArray *)textContainers;
+@property (strong) NSTextStorage *textStorage;
+@property (strong) NSGlyphGenerator *glyphGenerator;
+@property (strong) NSTypesetter *typesetter;
+@property (assign) id delegate;
+@property (readonly, strong) NSArray *textContainers;
 
-- (NSTextView *)firstTextView;
-- (NSTextView *)textViewForBeginningOfSelection;
+@property (readonly, strong) NSTextView *firstTextView;
+@property (readonly, strong) NSTextView *textViewForBeginningOfSelection;
 - (BOOL)layoutManagerOwnsFirstResponderInWindow:(NSWindow *)window;
 
 - (void)setTextStorage:(NSTextStorage *)textStorage;
@@ -63,7 +63,7 @@ typedef enum {
 - (void)setTypesetter:(NSTypesetter *)typesetter;
 - (void)setDelegate:delegate;
 
-- (BOOL)usesScreenFonts;
+@property BOOL usesScreenFonts;
 - (void)setUsesScreenFonts:(BOOL)yorn;
 
 - (void)addTextContainer:(NSTextContainer *)container;
@@ -78,7 +78,7 @@ typedef enum {
 - (void)setAttachmentSize:(NSSize)size forGlyphRange:(NSRange)glyphRange;
 - (void)setDrawsOutsideLineFragment:(BOOL)drawsOutside forGlyphAtIndex:(NSUInteger)glyphIndex;
 
-- (NSUInteger)numberOfGlyphs;
+@property (readonly) NSUInteger numberOfGlyphs;
 - (NSUInteger)getGlyphs:(NSGlyph *)glyphs range:(NSRange)glyphRange;
 
 - (NSUInteger)getGlyphsInRange:(NSRange)range glyphs:(NSGlyph *)glyphs characterIndexes:(NSUInteger *)charIndexes glyphInscriptions:(NSGlyphInscription *)inscriptions elasticBits:(BOOL *)elasticBits;
@@ -89,9 +89,9 @@ typedef enum {
 - (NSPoint)locationForGlyphAtIndex:(NSUInteger)glyphIndex;
 - (NSRect)lineFragmentUsedRectForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(NSRangePointer)effectiveGlyphRange;
 - (NSRect)usedRectForTextContainer:(NSTextContainer *)container;
-- (NSRect)extraLineFragmentRect;
-- (NSRect)extraLineFragmentUsedRect;
-- (NSTextContainer *)extraLineFragmentTextContainer;
+@property (readonly) NSRect extraLineFragmentRect;
+@property (readonly) NSRect extraLineFragmentUsedRect;
+@property (readonly, strong) NSTextContainer *extraLineFragmentTextContainer;
 
 - (void)setTextContainer:(NSTextContainer *)container forGlyphRange:(NSRange)glyphRange;
 - (void)setLineFragmentRect:(NSRect)fragmentRect forGlyphRange:(NSRange)glyphRange usedRect:(NSRect)usedRect;
@@ -126,8 +126,8 @@ typedef enum {
 - (NSRange)characterRangeForGlyphRange:(NSRange)glyphRange actualGlyphRange:(NSRange *)actualGlyphRange;
 - (NSRect *)rectArrayForCharacterRange:(NSRange)characterRange withinSelectedCharacterRange:(NSRange)selectedCharRange inTextContainer:(NSTextContainer *)container rectCount:(NSUInteger *)rectCount;
 
-- (NSUInteger)firstUnlaidGlyphIndex;
-- (NSUInteger)firstUnlaidCharacterIndex;
+@property (readonly) NSUInteger firstUnlaidGlyphIndex;
+@property (readonly) NSUInteger firstUnlaidCharacterIndex;
 - (void)getFirstUnlaidCharacterIndex:(NSUInteger *)charIndex glyphIndex:(NSUInteger *)glyphIndex;
 
 - (void)showPackedGlyphs:(char *)glyphs length:(NSUInteger)length glyphRange:(NSRange)glyphRange atPoint:(NSPoint)point font:(NSFont *)font color:(NSColor *)color printingAdjustment:(NSSize)printingAdjustment;

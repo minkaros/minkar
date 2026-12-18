@@ -118,7 +118,7 @@ APPKIT_EXPORT NSString *const NSWorkspaceDesktopImageFillColorKey;    /* NSColor
 
 @property (class, readonly, strong) NSWorkspace *sharedWorkspace;
 
-- (NSNotificationCenter *)notificationCenter;
+@property (readonly, strong) NSNotificationCenter *notificationCenter;
 
 - (NSImage *)iconForFile:(NSString *)path;
 - (NSImage *)iconForFiles:(NSArray *)array;
@@ -157,9 +157,9 @@ APPKIT_EXPORT NSString *const NSWorkspaceDesktopImageFillColorKey;    /* NSColor
 - (BOOL)getInfoForFile:(NSString *)path application:(NSString **)application type:(NSString **)type;
 
 - (void)checkForRemovableMedia;
-- (NSArray *)mountNewRemovableMedia;
-- (NSArray *)mountedRemovableMedia;
-- (NSArray *)mountedLocalVolumePaths;
+@property (readonly, strong) NSArray *mountNewRemovableMedia;
+@property (readonly, strong) NSArray *mountedRemovableMedia;
+@property (readonly, strong) NSArray *mountedLocalVolumePaths;
 
 - (BOOL)unmountAndEjectDeviceAtPath:(NSString *)path;
 - (BOOL)unmountAndEjectDeviceAtURL:(NSURL *)url error:(NSError **)error;
@@ -175,14 +175,14 @@ APPKIT_EXPORT NSString *const NSWorkspaceDesktopImageFillColorKey;    /* NSColor
 - (NSString *)absolutePathForAppBundleWithIdentifier:(NSString *)identifier;
 - (NSString *)pathForApplication:(NSString *)application;
 - (NSString *)fullPathForApplication:(NSString *)application;
-- (NSArray *)launchedApplications;
-- (NSArray *)runningApplications;
+@property (readonly, strong) NSArray *launchedApplications;
+@property (readonly, strong) NSArray *runningApplications;
 
 /* The desktop picture of each screen (API 19). */
 -(BOOL)setDesktopImageURL:(NSURL *)url forScreen:(NSScreen *)screen options:(NSDictionary *)options error:(NSError **)error;
 -(NSURL *)desktopImageURLForScreen:(NSScreen *)screen;
 -(NSDictionary *)desktopImageOptionsForScreen:(NSScreen *)screen;
-- (NSRunningApplication *)frontmostApplication;
+@property (readonly, strong) NSRunningApplication *frontmostApplication;
 - (BOOL)launchApplication:(NSString *)application;
 - (BOOL)launchApplication:(NSString *)application showIcon:(BOOL)showIcon autolaunch:(BOOL)autolaunch;
 - (BOOL)launchAppWithBundleIdentifier:(NSString *)bundleIdentifier options:(NSWorkspaceLaunchOptions)options additionalEventParamDescriptor:(id)descriptor launchIdentifier:(NSNumber **)identifier;
@@ -199,7 +199,7 @@ APPKIT_EXPORT NSString *const NSWorkspaceDesktopImageFillColorKey;    /* NSColor
 - (void)openURLs:(NSArray<NSURL *> *)urls withApplicationAtURL:(NSURL *)applicationURL configuration:(NSWorkspaceOpenConfiguration *)configuration completionHandler:(void (^)(NSRunningApplication *app, NSError *error))completionHandler;
 
 - (void)findApplications;
-- (NSDictionary *)activeApplication;
+@property (readonly, strong) NSDictionary *activeApplication;
 - (void)hideOtherApplications;
 
 - (NSInteger)extendPowerOffBy:(NSInteger)milliseconds;

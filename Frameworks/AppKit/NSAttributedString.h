@@ -141,7 +141,7 @@ enum {
 #pragma mark -
 #pragma mark Retrieving Font Attribute Information
 
-- (BOOL)containsAttachments;
+@property (readonly) BOOL containsAttachments;
 - (NSDictionary *)fontAttributesInRange:(NSRange)range;
 - (NSDictionary *)rulerAttributesInRange:(NSRange)range;
 
@@ -177,7 +177,7 @@ enum {
 - (void)drawAtPoint:(NSPoint)point;
 - (void)drawInRect:(NSRect)rect;
 - (void)drawWithRect:(NSRect)rect options:(NSStringDrawingOptions)options;
-- (NSSize)size;
+@property (readonly) NSSize size;
 
 #pragma mark -
 #pragma mark Getting the Bounding Rectangle of Rendered Strings

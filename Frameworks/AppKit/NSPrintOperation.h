@@ -25,7 +25,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _showsPrintProgressPanel;
 }
 
-+ (NSPrintOperation *)currentOperation;
+@property (class, strong) NSPrintOperation *currentOperation;
 + (void)setCurrentOperation:(NSPrintOperation *)operation;
 
 + (NSPrintOperation *)printOperationWithView:(NSView *)view;
@@ -35,20 +35,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + (NSPrintOperation *)EPSOperationWithView:(NSView *)view insideRect:(NSRect)rect toData:(NSMutableData *)data;
 + (NSPrintOperation *)EPSOperationWithView:(NSView *)view insideRect:(NSRect)rect toData:(NSMutableData *)data printInfo:(NSPrintInfo *)printInfo;
 
-- (BOOL)isCopyingOperation;
+@property (readonly, getter=isCopyingOperation) BOOL copyingOperation;
 
 - (void)setAccessoryView:(NSView *)view;
 
-- (NSView *)view;
-- (NSPrintInfo *)printInfo;
-- (NSPrintPanel *)printPanel;
-- (BOOL)showsPrintPanel;
+@property (readonly, strong) NSView *view;
+@property (readonly, strong) NSPrintInfo *printInfo;
+@property (readonly, strong) NSPrintPanel *printPanel;
+@property BOOL showsPrintPanel;
 - (void)setShowsPrintPanel:(BOOL)flag;
 
-- (BOOL)showsProgressPanel;
+@property BOOL showsProgressPanel;
 - (void)setShowsProgressPanel:(BOOL)flag;
 
-- (NSInteger)currentPage;
+@property (readonly) NSInteger currentPage;
 
 - (NSGraphicsContext *)createContext;
 - (void)destroyContext;

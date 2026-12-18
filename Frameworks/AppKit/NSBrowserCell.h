@@ -20,7 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (BOOL)isLeaf;
 - (BOOL)isLoaded;
-- (NSImage *)alternateImage;
+@property (strong) NSImage *alternateImage;
 
 - (void)setLeaf:(BOOL)value;
 - (void)setLoaded:(BOOL)value;

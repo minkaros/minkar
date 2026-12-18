@@ -40,7 +40,7 @@ typedef enum {
     NSView *_titlebarOverlay; /* with a full-size content view */
 }
 
-- (NSWindowBorderType)windowBorderType;
+@property NSWindowBorderType windowBorderType;
 - (void)setWindowBorderType:(NSWindowBorderType)borderType;
 /* The close, minimize and zoom buttons together, in the frame view's
  * coordinates (empty until the frame is drawn). */

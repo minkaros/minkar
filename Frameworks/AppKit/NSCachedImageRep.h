@@ -18,8 +18,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - initWithWindow:(NSWindow *)window rect:(NSRect)rect;
 - initWithSize:(NSSize)size depth:(NSWindowDepth)windowDepth separate:(BOOL)separateWindow alpha:(BOOL)hasAlpha;
 
-- (NSWindow *)window;
-- (NSRect)rect;
+@property (readonly, strong) NSWindow *window;
+@property (readonly) NSRect rect;
 /* Private: the context it caches into (its window's, or its bitmap's). */
 - (CGContextRef)_graphicsPort;
 

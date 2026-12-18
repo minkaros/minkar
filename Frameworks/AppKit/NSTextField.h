@@ -35,12 +35,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @property BOOL allowsEditingTextAttributes;
 @property BOOL importsGraphics;
 
-- delegate;
+@property (assign) id delegate;
 - (void)setDelegate:delegate;
 
-- (NSColor *)backgroundColor;
-- (NSColor *)textColor;
-- (BOOL)drawsBackground;
+@property (strong) NSColor *backgroundColor;
+@property (strong) NSColor *textColor;
+@property BOOL drawsBackground;
 
 - (void)setBackgroundColor:(NSColor *)color;
 - (void)setTextColor:(NSColor *)color;
@@ -52,8 +52,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @property(copy) NSString *placeholderString;
 @property(copy) NSAttributedString *placeholderAttributedString;
 
-- previousText;
-- nextText;
+@property (strong) id previousText;
+@property (strong) id nextText;
 
 - (void)setPreviousText:text;
 - (void)setNextText:text;

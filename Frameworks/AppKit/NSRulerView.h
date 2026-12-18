@@ -35,18 +35,18 @@ typedef enum {
 
 - initWithScrollView:(NSScrollView *)scrollView orientation:(NSRulerOrientation)orientation;
 
-- (NSScrollView *)scrollView;
-- (NSView *)clientView;
-- (NSView *)accessoryView;
-- (NSArray *)markers;
-- (NSString *)measurementUnits;
-- (NSRulerOrientation)orientation;
-- (CGFloat)ruleThickness;
-- (CGFloat)reservedThicknessForMarkers;
-- (CGFloat)reservedThicknessForAccessoryView;
-- (CGFloat)originOffset;
-- (CGFloat)baselineLocation;
-- (CGFloat)requiredThickness;
+@property (strong) NSScrollView *scrollView;
+@property (strong) NSView *clientView;
+@property (strong) NSView *accessoryView;
+@property (strong) NSArray *markers;
+@property (copy) NSString *measurementUnits;
+@property NSRulerOrientation orientation;
+@property CGFloat ruleThickness;
+@property CGFloat reservedThicknessForMarkers;
+@property CGFloat reservedThicknessForAccessoryView;
+@property CGFloat originOffset;
+@property (readonly) CGFloat baselineLocation;
+@property (readonly) CGFloat requiredThickness;
 
 - (void)setScrollView:(NSScrollView *)scrollView;
 - (void)setClientView:(NSView *)view;

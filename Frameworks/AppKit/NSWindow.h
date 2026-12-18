@@ -333,13 +333,13 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)styleMask backing:(NSBackingStoreType)backing defer:(BOOL)defer screen:(NSScreen *)screen;
 - (NSWindow *)initWithWindowRef:(void *)carbonRef;
 
-- (NSGraphicsContext *)graphicsContext;
-- (NSDictionary *)deviceDescription;
-- (void *)windowRef;
-- (BOOL)allowsConcurrentViewDrawing;
+@property (readonly, strong) NSGraphicsContext *graphicsContext;
+@property (readonly, strong) NSDictionary *deviceDescription;
+@property (readonly) void *windowRef;
+@property BOOL allowsConcurrentViewDrawing;
 - (void)setAllowsConcurrentViewDrawing:(BOOL)allows;
 
-- (NSView *)contentView;
+@property (strong) NSView *contentView;
 
 /* A window showing a controller's view, titled with its title, sized to
    its preferred content size or its view. */
@@ -355,64 +355,64 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 @property (readonly, copy) NSArray<NSWindow *> *sheets;
 @property (readonly, assign) NSWindow *sheetParent;
 @property (readonly, getter=isSheet) BOOL sheet;
-- (id)delegate;
+@property (assign) id delegate;
 
-- (NSString *)title;
-- (NSString *)representedFilename;
-- (NSURL *)representedURL;
+@property (copy) NSString *title;
+@property (copy) NSString *representedFilename;
+@property (strong) NSURL *representedURL;
 
-- (NSInteger)level;
-- (NSRect)frame;
-- (NSWindowStyleMask)styleMask;
-- (NSBackingStoreType)backingType;
-- (NSWindowBackingLocation)preferredBackingLocation;
+@property NSInteger level;
+@property (readonly) NSRect frame;
+@property NSWindowStyleMask styleMask;
+@property NSBackingStoreType backingType;
+@property NSWindowBackingLocation preferredBackingLocation;
 - (void)setPreferredBackingLocation:(NSWindowBackingLocation)location;
-- (NSWindowBackingLocation)backingLocation;
+@property (readonly) NSWindowBackingLocation backingLocation;
 
-- (NSSize)minSize;
-- (NSSize)maxSize;
-- (NSSize)contentMinSize;
-- (NSSize)contentMaxSize;
+@property NSSize minSize;
+@property NSSize maxSize;
+@property NSSize contentMinSize;
+@property NSSize contentMaxSize;
 
 - (BOOL)isOneShot;
 - (BOOL)isOpaque;
-- (BOOL)hasDynamicDepthLimit;
+@property (readonly) BOOL hasDynamicDepthLimit;
 - (BOOL)isReleasedWhenClosed;
-- (BOOL)preventsApplicationTerminationWhenModal;
+@property BOOL preventsApplicationTerminationWhenModal;
 - (void)setPreventsApplicationTerminationWhenModal:(BOOL)prevents;
-- (BOOL)hidesOnDeactivate;
-- (BOOL)worksWhenModal;
-- (BOOL)acceptsMouseMovedEvents;
+@property BOOL hidesOnDeactivate;
+@property (readonly) BOOL worksWhenModal;
+@property BOOL acceptsMouseMovedEvents;
 - (BOOL)isExcludedFromWindowsMenu;
 - (BOOL)isAutodisplay;
-- (BOOL)isFlushWindowDisabled;
-- (NSString *)frameAutosaveName;
-- (BOOL)hasShadow;
-- (BOOL)ignoresMouseEvents;
-- (NSSize)aspectRatio;
-- (NSSize)contentAspectRatio;
-- (BOOL)autorecalculatesKeyViewLoop;
-- (BOOL)canHide;
-- (BOOL)canStoreColor;
-- (BOOL)showsResizeIndicator;
-- (BOOL)showsToolbarButton;
-- (BOOL)displaysWhenScreenProfileChanges;
+@property (readonly, getter=isFlushWindowDisabled) BOOL flushWindowDisabled;
+@property (readonly, strong) NSString *frameAutosaveName;
+@property BOOL hasShadow;
+@property BOOL ignoresMouseEvents;
+@property NSSize aspectRatio;
+@property NSSize contentAspectRatio;
+@property BOOL autorecalculatesKeyViewLoop;
+@property BOOL canHide;
+@property (readonly) BOOL canStoreColor;
+@property BOOL showsResizeIndicator;
+@property BOOL showsToolbarButton;
+@property BOOL displaysWhenScreenProfileChanges;
 - (BOOL)isMovableByWindowBackground;
-- (BOOL)allowsToolTipsWhenApplicationIsInactive;
+@property BOOL allowsToolTipsWhenApplicationIsInactive;
 
 - (BOOL)autorecalculatesContentBorderThicknessForEdge:(NSRectEdge)edge;
 - (CGFloat)contentBorderThicknessForEdge:(NSRectEdge)edge;
 
-- (NSImage *)miniwindowImage;
-- (NSString *)miniwindowTitle;
-- (NSDockTile *)dockTile;
-- (NSColor *)backgroundColor;
-- (CGFloat)alphaValue;
-- (NSWindowDepth)depthLimit;
-- (NSSize)resizeIncrements;
-- (NSSize)contentResizeIncrements;
-- (BOOL)preservesContentDuringLiveResize;
-- (NSToolbar *)toolbar;
+@property (strong) NSImage *miniwindowImage;
+@property (copy) NSString *miniwindowTitle;
+@property (readonly, strong) NSDockTile *dockTile;
+@property (strong) NSColor *backgroundColor;
+@property CGFloat alphaValue;
+@property NSWindowDepth depthLimit;
+@property NSSize resizeIncrements;
+@property NSSize contentResizeIncrements;
+@property BOOL preservesContentDuringLiveResize;
+@property (strong) NSToolbar *toolbar;
 - (NSView *)initialFirstResponder;
 
 - (void)setDelegate:delegate;
@@ -439,9 +439,9 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - (void)setAutodisplay:(BOOL)value;
 - (void)setAutorecalculatesContentBorderThickness:(BOOL)automatic forEdge:(NSRectEdge)edge;
 - (void)setTitle:(NSString *)title;
-- (NSWindowTitleVisibility)titleVisibility;
+@property NSWindowTitleVisibility titleVisibility;
 - (void)setTitleVisibility:(NSWindowTitleVisibility)visibility;
-- (BOOL)titlebarAppearsTransparent;
+@property BOOL titlebarAppearsTransparent;
 - (void)setTitlebarAppearsTransparent:(BOOL)transparent;
 - (void)setTitleWithRepresentedFilename:(NSString *)filename;
 - (void)setContentView:(NSView *)view;
@@ -483,44 +483,44 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - (BOOL)setFrameAutosaveName:(NSString *)name;
 - (void)saveFrameUsingName:(NSString *)name;
 - (void)setFrameFromString:(NSString *)value;
-- (NSString *)stringWithSavedFrame;
+@property (readonly, strong) NSString *stringWithSavedFrame;
 
-- (NSInteger)resizeFlags;
-- (CGFloat)userSpaceScaleFactor;
-- (NSResponder *)firstResponder;
+@property (readonly) NSInteger resizeFlags;
+@property (readonly) CGFloat userSpaceScaleFactor;
+@property (readonly, strong) NSResponder *firstResponder;
 
 - (NSButton *)standardWindowButton:(NSWindowButton)value;
-- (NSButtonCell *)defaultButtonCell;
-- (NSWindow *)attachedSheet;
+@property (strong) NSButtonCell *defaultButtonCell;
+@property (readonly, strong) NSWindow *attachedSheet;
 
 - (id)windowController;
-- (NSArray *)drawers;
+@property (readonly, strong) NSArray *drawers;
 
-- (NSInteger)windowNumber;
+@property (readonly) NSInteger windowNumber;
 - (NSInteger)gState;
-- (NSScreen *)screen;
-- (NSScreen *)deepestScreen;
-- (NSColorSpace *)colorSpace;
+@property (readonly, strong) NSScreen *screen;
+@property (readonly, strong) NSScreen *deepestScreen;
+@property (strong) NSColorSpace *colorSpace;
 - (void)setColorSpace:(NSColorSpace *)newColorSpace;
-- (BOOL)isOnActiveSpace;
-- (NSWindowSharingType)sharingType;
+@property (readonly, getter=isOnActiveSpace) BOOL onActiveSpace;
+@property NSWindowSharingType sharingType;
 - (void)setSharingType:(NSWindowSharingType)type;
 
 - (BOOL)isDocumentEdited;
-- (BOOL)isZoomed;
+@property (readonly, getter=isZoomed) BOOL zoomed;
 @property (readonly, getter=isResizable) BOOL resizable;
 @property (readonly, getter=isMiniaturizable) BOOL miniaturizable;
 @property (readonly, getter=isZoomable) BOOL zoomable;
-- (BOOL)isVisible;
-- (BOOL)isKeyWindow;
-- (BOOL)isMainWindow;
-- (BOOL)isMiniaturized;
+@property (readonly, getter=isVisible) BOOL visible;
+@property (readonly, getter=isKeyWindow) BOOL keyWindow;
+@property (readonly, getter=isMainWindow) BOOL mainWindow;
+@property (readonly, getter=isMiniaturized) BOOL miniaturized;
 - (BOOL)isMovable;
-- (BOOL)inLiveResize;
-- (BOOL)canBecomeKeyWindow;
-- (BOOL)canBecomeMainWindow;
-- (BOOL)canBecomeVisibleWithoutLogin;
-- (NSWindowCollectionBehavior)collectionBehavior;
+@property (readonly) BOOL inLiveResize;
+@property (readonly) BOOL canBecomeKeyWindow;
+@property (readonly) BOOL canBecomeMainWindow;
+@property BOOL canBecomeVisibleWithoutLogin;
+@property NSWindowCollectionBehavior collectionBehavior;
 
 - (NSPoint)convertBaseToScreen:(NSPoint)point;
 - (NSPoint)convertScreenToBase:(NSPoint)point;
@@ -539,8 +539,8 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 @property (copy) NSString *subtitle API_AVAILABLE(macos(11.0));
 - (NSRect)constrainFrameRect:(NSRect)rect toScreen:(NSScreen *)screen;
 
-- (NSWindow *)parentWindow;
-- (NSArray *)childWindows;
+@property (strong) NSWindow *parentWindow;
+@property (readonly, strong) NSArray *childWindows;
 - (void)addChildWindow:(NSWindow *)child ordered:(NSWindowOrderingMode)ordered;
 - (void)removeChildWindow:(NSWindow *)child;
 
@@ -561,7 +561,7 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - (void)selectKeyViewFollowingView:(NSView *)view;
 - (void)selectKeyViewPrecedingView:(NSView *)view;
 - (void)recalculateKeyViewLoop;
-- (NSSelectionDirection)keyViewSelectionDirection;
+@property (readonly) NSSelectionDirection keyViewSelectionDirection;
 
 - (void)disableKeyEquivalentForDefaultButtonCell;
 - (void)enableKeyEquivalentForDefaultButtonCell;
@@ -571,7 +571,7 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 
 - (void)disableScreenUpdatesUntilFlush;
 - (void)useOptimizedDrawing:(BOOL)flag;
-- (BOOL)viewsNeedDisplay;
+@property BOOL viewsNeedDisplay;
 - (void)setViewsNeedDisplay:(BOOL)flag;
 - (void)disableFlushWindow;
 - (void)enableFlushWindow;
@@ -586,7 +586,7 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - (void)restoreCachedImage;
 - (void)discardCachedImage;
 
-- (BOOL)areCursorRectsEnabled;
+@property (readonly) BOOL areCursorRectsEnabled;
 - (void)disableCursorRects;
 - (void)enableCursorRects;
 - (void)discardCursorRects;
@@ -599,9 +599,9 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - (void)orderWindow:(NSWindowOrderingMode)place relativeTo:(NSInteger)relativeTo;
 - (void)orderFrontRegardless;
 
-- (NSPoint)mouseLocationOutsideOfEventStream;
+@property (readonly) NSPoint mouseLocationOutsideOfEventStream;
 
-- (NSEvent *)currentEvent;
+@property (readonly, strong) NSEvent *currentEvent;
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask;
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)untilDate inMode:(NSString *)mode dequeue:(BOOL)dequeue;
 - (void)discardEventsMatchingMask:(NSEventMask)mask beforeEvent:(NSEvent *)event;

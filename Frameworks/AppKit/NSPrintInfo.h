@@ -87,32 +87,32 @@ APPKIT_EXPORT NSString *const NSPrintJobSavingFileNameExtensionHidden;
 + (void)setSharedPrintInfo:(NSPrintInfo *)printInfo;
 + (NSPrinter *)defaultPrinter;
 
-+ (NSPrintInfo *)sharedPrintInfo;
+@property (class, strong) NSPrintInfo *sharedPrintInfo;
 
 - initWithDictionary:(NSDictionary *)dictionary;
 
-- (NSMutableDictionary *)dictionary;
+@property (readonly, strong) NSMutableDictionary *dictionary;
 
-- (NSPrinter *)printer;
-- (NSString *)jobDisposition;
+@property (strong) NSPrinter *printer;
+@property (copy) NSString *jobDisposition;
 
-- (NSString *)paperName;
-- (NSSize)paperSize;
-- (NSPrintingOrientation)orientation;
+@property (copy) NSString *paperName;
+@property NSSize paperSize;
+@property NSPrintingOrientation orientation;
 
-- (NSPrintingPaginationMode)horizontalPagination;
-- (NSPrintingPaginationMode)verticalPagination;
+@property NSPrintingPaginationMode horizontalPagination;
+@property NSPrintingPaginationMode verticalPagination;
 
-- (CGFloat)topMargin;
-- (CGFloat)bottomMargin;
-- (CGFloat)leftMargin;
-- (CGFloat)rightMargin;
+@property CGFloat topMargin;
+@property CGFloat bottomMargin;
+@property CGFloat leftMargin;
+@property CGFloat rightMargin;
 
 - (BOOL)isHorizontallyCentered;
 - (BOOL)isVerticallyCentered;
 
-- (NSString *)localizedPaperName;
-- (NSRect)imageablePageBounds;
+@property (readonly, strong) NSString *localizedPaperName;
+@property (readonly) NSRect imageablePageBounds;
 
 - (void)setPrinter:(NSPrinter *)printer;
 - (void)setJobDisposition:(NSString *)value;
@@ -138,9 +138,9 @@ APPKIT_EXPORT NSString *const NSPrintJobSavingFileNameExtensionHidden;
 @property (getter=isSelectionOnly) BOOL selectionOnly;
 @property (readonly, strong) NSMutableDictionary *printSettings;
 
-- (void *)PMPrintSession;
-- (void *)PMPageFormat;
-- (void *)PMPrintSettings;
+@property (readonly) void *PMPrintSession;
+@property (readonly) void *PMPageFormat;
+@property (readonly) void *PMPrintSettings;
 - (void)updateFromPMPageFormat;
 - (void)updateFromPMPrintSettings;
 

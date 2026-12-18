@@ -54,13 +54,13 @@ typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
 
 - initWithTitle:(NSString *)title;
 
-- (NSMenu *)supermenu;
-- (NSString *)title;
+@property (strong) NSMenu *supermenu;
+@property (copy) NSString *title;
 /* The menu bar's height for the application's main menu, else 0. */
-- (CGFloat)menuBarHeight;
-- (NSInteger)numberOfItems;
+@property (readonly) CGFloat menuBarHeight;
+@property (readonly) NSInteger numberOfItems;
 - (NSArray<NSMenuItem *> *)itemArray;
-- (BOOL)autoenablesItems;
+@property BOOL autoenablesItems;
 
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
 - (NSMenuItem *)itemWithTag:(NSInteger)tag;

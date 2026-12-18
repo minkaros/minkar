@@ -98,41 +98,41 @@ APPKIT_EXPORT const NSFontWeight NSFontWeightBlack;
 + (NSArray *)preferredFontNames;
 + (void)setPreferredFontNames:(NSArray *)fontNames;
 
-- (CGFloat)pointSize;
-- (NSString *)fontName;
-- (const CGFloat *)matrix;
-- (NSAffineTransform *)textTransform;
-- (NSFontRenderingMode)renderingMode;
-- (NSCharacterSet *)coveredCharacterSet;
-- (NSStringEncoding)mostCompatibleStringEncoding;
-- (NSString *)familyName;
-- (NSString *)displayName;
-- (NSFontDescriptor *)fontDescriptor;
+@property (readonly) CGFloat pointSize;
+@property (readonly, strong) NSString *fontName;
+@property (readonly) const CGFloat *matrix;
+@property (readonly, strong) NSAffineTransform *textTransform;
+@property (readonly) NSFontRenderingMode renderingMode;
+@property (readonly, strong) NSCharacterSet *coveredCharacterSet;
+@property (readonly) NSStringEncoding mostCompatibleStringEncoding;
+@property (readonly, strong) NSString *familyName;
+@property (readonly, strong) NSString *displayName;
+@property (readonly, strong) NSFontDescriptor *fontDescriptor;
 
-- (NSFont *)printerFont;
-- (NSFont *)screenFont;
+@property (readonly, strong) NSFont *printerFont;
+@property (readonly, strong) NSFont *screenFont;
 - (NSFont *)screenFontWithRenderingMode:(NSFontRenderingMode)mode;
 
-- (NSRect)boundingRectForFont;
+@property (readonly) NSRect boundingRectForFont;
 - (NSRect)boundingRectForGlyph:(NSGlyph)glyph;
 
-- (NSMultibyteGlyphPacking)glyphPacking;
-- (NSUInteger)numberOfGlyphs;
+@property (readonly) NSMultibyteGlyphPacking glyphPacking;
+@property (readonly) NSUInteger numberOfGlyphs;
 - (NSGlyph)glyphWithName:(NSString *)name;
 - (BOOL)glyphIsEncoded:(NSGlyph)glyph;
 - (NSSize)advancementForGlyph:(NSGlyph)glyph;
 
-- (NSSize)maximumAdvancement;
-- (CGFloat)underlinePosition;
-- (CGFloat)underlineThickness;
-- (CGFloat)ascender;
-- (CGFloat)descender;
-- (CGFloat)leading;
-- (CGFloat)defaultLineHeightForFont;
-- (BOOL)isFixedPitch;
-- (CGFloat)italicAngle;
-- (CGFloat)xHeight;
-- (CGFloat)capHeight;
+@property (readonly) NSSize maximumAdvancement;
+@property (readonly) CGFloat underlinePosition;
+@property (readonly) CGFloat underlineThickness;
+@property (readonly) CGFloat ascender;
+@property (readonly) CGFloat descender;
+@property (readonly) CGFloat leading;
+@property (readonly) CGFloat defaultLineHeightForFont;
+@property (readonly, getter=isFixedPitch) BOOL fixedPitch;
+@property (readonly) CGFloat italicAngle;
+@property (readonly) CGFloat xHeight;
+@property (readonly) CGFloat capHeight;
 
 - (void)setInContext:(NSGraphicsContext *)context;
 - (void)set;

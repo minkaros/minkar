@@ -54,10 +54,10 @@ typedef NSUInteger NSTrackingAreaOptions;
 // Apple documented
 - (id)initWithRect:(NSRect)rect options:(NSTrackingAreaOptions)options owner:(id)owner userInfo:(NSDictionary *)userInfo;
 
-- (NSRect)rect;
-- (NSTrackingAreaOptions)options;
-- (id)owner;
-- (NSDictionary *)userInfo;
+@property (readonly) NSRect rect;
+@property (readonly) NSTrackingAreaOptions options;
+@property (readonly, strong) id owner;
+@property (readonly, strong) NSDictionary *userInfo;
 
 // undocumented
 - (id)_initWithRect:(NSRect)rect options:(NSTrackingAreaOptions)options owner:(id)owner userData:(void *)userData retainUserData:(BOOL)retainUserData isToolTip:(BOOL)isToolTip isLegacy:(BOOL)legacy;

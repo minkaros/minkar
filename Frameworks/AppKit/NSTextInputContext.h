@@ -35,7 +35,7 @@ APPKIT_EXPORT NSString *const NSTextInputContextKeyboardSelectionDidChangeNotifi
     NSArray *_allowedInputSourceLocales;
 }
 
-+ (NSTextInputContext *)currentInputContext;
+@property (class, readonly, strong) NSTextInputContext *currentInputContext;
 - (instancetype)initWithClient:(id<NSTextInputClient>)client;
 
 @property (readonly) id<NSTextInputClient> client;

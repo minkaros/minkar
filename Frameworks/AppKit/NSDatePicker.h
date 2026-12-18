@@ -17,24 +17,24 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (BOOL)isBezeled;
 - (BOOL)isBordered;
 
-- delegate;
+@property (assign) id delegate;
 
-- (NSDatePickerElementFlags)datePickerElements;
-- (NSDatePickerMode)datePickerMode;
-- (NSDatePickerStyle)datePickerStyle;
+@property NSDatePickerElementFlags datePickerElements;
+@property NSDatePickerMode datePickerMode;
+@property NSDatePickerStyle datePickerStyle;
 
-- (NSCalendar *)calendar;
-- (NSLocale *)locale;
-- (NSDate *)minDate;
-- (NSDate *)maxDate;
+@property (strong) NSCalendar *calendar;
+@property (strong) NSLocale *locale;
+@property (strong) NSDate *minDate;
+@property (strong) NSDate *maxDate;
 
-- (NSDate *)dateValue;
-- (NSTimeInterval)timeInterval;
-- (NSTimeZone *)timeZone;
+@property (strong) NSDate *dateValue;
+@property NSTimeInterval timeInterval;
+@property (strong) NSTimeZone *timeZone;
 
-- (BOOL)drawsBackground;
-- (NSColor *)backgroundColor;
-- (NSColor *)textColor;
+@property BOOL drawsBackground;
+@property (strong) NSColor *backgroundColor;
+@property (strong) NSColor *textColor;
 
 - (void)setBezeled:(BOOL)flag;
 - (void)setBordered:(BOOL)flag;

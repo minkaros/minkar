@@ -48,17 +48,17 @@ APPKIT_EXPORT NSString *const NSDrawerDidCloseNotification;
 
 - (id)initWithContentSize:(NSSize)contentSize preferredEdge:(NSRectEdge)edge;
 
-- (id)delegate;
-- (NSWindow *)parentWindow;
-- (NSView *)contentView;
-- (NSSize)contentSize;
-- (NSSize)minContentSize;
-- (NSSize)maxContentSize;
-- (CGFloat)leadingOffset;
-- (CGFloat)trailingOffset;
-- (NSRectEdge)preferredEdge;
-- (NSInteger)state;
-- (NSRectEdge)edge;
+@property (assign) id delegate;
+@property (strong) NSWindow *parentWindow;
+@property (strong) NSView *contentView;
+@property NSSize contentSize;
+@property NSSize minContentSize;
+@property NSSize maxContentSize;
+@property CGFloat leadingOffset;
+@property CGFloat trailingOffset;
+@property NSRectEdge preferredEdge;
+@property (readonly) NSInteger state;
+@property (readonly) NSRectEdge edge;
 
 - (void)setDelegate:delegate;
 - (void)setParentWindow:(NSWindow *)window;

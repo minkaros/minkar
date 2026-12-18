@@ -41,9 +41,9 @@
 
 + (NSStatusBar *)systemStatusBar;
 
-- (BOOL)isVertical;
+@property (readonly, getter=isVertical) BOOL vertical;
 - (NSStatusItem *)statusItemWithLength:(CGFloat)length;
 - (void)removeStatusItem:(NSStatusItem *)item;
-- (CGFloat)thickness;
+@property (readonly) CGFloat thickness;
 
 @end

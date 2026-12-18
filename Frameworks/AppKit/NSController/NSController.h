@@ -21,7 +21,7 @@ APPKIT_EXPORT BOOL NSIsControllerMarker(id object);
 
 - (BOOL)commitEditing;
 - (void)discardEditing;
-- (BOOL)isEditing;
+@property (readonly, getter=isEditing) BOOL editing;
 - (void)objectDidBeginEditing:editor;
 - (void)objectDidEndEditing:editor;
 

@@ -35,14 +35,14 @@ typedef NS_ENUM(NSUInteger, NSLevelIndicatorStyle) {
 
 - initWithLevelIndicatorStyle:(NSLevelIndicatorStyle)style;
 
-- (NSLevelIndicatorStyle)levelIndicatorStyle;
-- (double)minValue;
-- (double)maxValue;
-- (double)warningValue;
-- (double)criticalValue;
-- (NSInteger)numberOfTickMarks;
-- (NSInteger)numberOfMajorTickMarks;
-- (NSTickMarkPosition)tickMarkPosition;
+@property NSLevelIndicatorStyle levelIndicatorStyle;
+@property double minValue;
+@property double maxValue;
+@property double warningValue;
+@property double criticalValue;
+@property NSInteger numberOfTickMarks;
+@property NSInteger numberOfMajorTickMarks;
+@property NSTickMarkPosition tickMarkPosition;
 
 - (void)setLevelIndicatorStyle:(NSLevelIndicatorStyle)style;
 - (void)setMinValue:(double)value;

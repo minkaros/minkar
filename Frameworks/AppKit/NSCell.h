@@ -82,7 +82,7 @@ enum {
 };
 
 /* The names of API 19. */
-typedef NSInteger NSControlStateValue;
+typedef NSInteger NSControlStateValue NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSControl.StateValue);
 static const NSControlStateValue NSControlStateValueMixed = -1;
 static const NSControlStateValue NSControlStateValueOff = 0;
 static const NSControlStateValue NSControlStateValueOn = 1;
@@ -179,22 +179,22 @@ enum {
 - initTextCell:(NSString *)string;
 - initImageCell:(NSImage *)image;
 
-- (NSView *)controlView;
-- (NSCellType)type;
-- (NSControlStateValue)state;
+@property (strong) NSView *controlView;
+@property NSCellType type;
+@property NSControlStateValue state;
 
-- target;
-- (SEL)action;
-- (NSInteger)tag;
-- (NSInteger)entryType;
-- (id)formatter;
-- (NSFont *)font;
-- (NSImage *)image;
-- (NSTextAlignment)alignment;
-- (NSLineBreakMode)lineBreakMode;
-- (NSWritingDirection)baseWritingDirection;
-- (BOOL)wraps;
-- (NSString *)title;
+@property (assign) id target;
+@property SEL action;
+@property NSInteger tag;
+@property NSInteger entryType;
+@property (strong) id formatter;
+@property (strong) NSFont *font;
+@property (strong) NSImage *image;
+@property NSTextAlignment alignment;
+@property NSLineBreakMode lineBreakMode;
+@property NSWritingDirection baseWritingDirection;
+@property BOOL wraps;
+@property (copy) NSString *title;
 
 - (BOOL)isEnabled;
 - (BOOL)isEditable;
@@ -203,31 +203,31 @@ enum {
 - (BOOL)isBordered;
 - (BOOL)isBezeled;
 - (BOOL)isContinuous;
-- (BOOL)showsFirstResponder;
-- (BOOL)refusesFirstResponder;
+@property BOOL showsFirstResponder;
+@property BOOL refusesFirstResponder;
 - (NSColor *)highlightColorWithFrame:(NSRect)frame inView:(NSView *)view;
 - (BOOL)isHighlighted;
 
-- (BOOL)hasValidObjectValue;
-- objectValue;
-- (NSString *)stringValue;
-- (int)intValue;
-- (float)floatValue;
-- (double)doubleValue;
-- (NSInteger)integerValue;
-- (NSAttributedString *)attributedStringValue;
-- (id)representedObject;
-- (NSControlSize)controlSize;
-- (NSFocusRingType)focusRingType;
-- (NSBackgroundStyle)backgroundStyle;
+@property (readonly) BOOL hasValidObjectValue;
+@property (strong) id objectValue;
+@property (copy) NSString *stringValue;
+@property int intValue;
+@property float floatValue;
+@property double doubleValue;
+@property NSInteger integerValue;
+@property (strong) NSAttributedString *attributedStringValue;
+@property (strong) id representedObject;
+@property NSControlSize controlSize;
+@property NSFocusRingType focusRingType;
+@property NSBackgroundStyle backgroundStyle;
 
 - (void)setControlView:(NSView *)view;
 - (void)setType:(NSCellType)type;
 
 - (void)setState:(NSControlStateValue)value;
-- (NSInteger)nextState;
+@property (readonly) NSInteger nextState;
 - (void)setNextState;
-- (BOOL)allowsMixedState;
+@property BOOL allowsMixedState;
 - (void)setAllowsMixedState:(BOOL)allow;
 
 - (void)setTarget:target;
@@ -275,7 +275,7 @@ enum {
 - (void)takeDoubleValueFrom:(id)sender;
 - (void)takeIntegerValueFrom:(id)sender;
 
-- (NSSize)cellSize;
+@property (readonly) NSSize cellSize;
 - (NSSize)cellSizeForBounds:(NSRect)rect;
 
 @property BOOL usesSingleLineMode;
@@ -306,7 +306,7 @@ enum {
 - (void)resetCursorRect:(NSRect)rect inView:(NSView *)view;
 
 - (void)setSendsActionOnEndEditing:(BOOL)flag;
-- (BOOL)sendsActionOnEndEditing;
+@property BOOL sendsActionOnEndEditing;
 
 /* Minkar: as properties too, for dot syntax. */
 @property (getter=isBezeled) BOOL bezeled;

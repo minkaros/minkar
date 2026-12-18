@@ -41,7 +41,7 @@ typedef NS_ENUM(NSInteger, NSSplitViewDividerStyle) {
 - (void)setHoldingPriority:(float)priority forSubviewAtIndex:(NSInteger)subviewIndex;
 @property (copy) NSString *autosaveName;
 
-- (id)delegate;
+@property (assign) id delegate;
 - (BOOL)isVertical;
 
 - (void)setDelegate:(id)delegate;
@@ -49,13 +49,13 @@ typedef NS_ENUM(NSInteger, NSSplitViewDividerStyle) {
 
 - (void)adjustSubviews;
 
-- (CGFloat)dividerThickness;
+@property (readonly) CGFloat dividerThickness;
 - (void)drawDividerInRect:(NSRect)rect;
 
 - (BOOL)isSubviewCollapsed:(NSView *)subview;
 
 - (void)setDividerStyle:(NSSplitViewDividerStyle)style;
-- (NSSplitViewDividerStyle)dividerStyle;
+@property NSSplitViewDividerStyle dividerStyle;
 
 /* Get the minimum or maximum possible position of a divider */
 - (CGFloat)minPossiblePositionOfDividerAtIndex:(NSInteger)index;

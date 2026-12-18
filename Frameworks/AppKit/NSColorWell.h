@@ -22,9 +22,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _notifyingColorPanel;
 }
 
-- (NSColor *)color;
+@property (strong) NSColor *color;
 - (BOOL)isBordered;
-- (BOOL)isActive;
+@property (readonly, getter=isActive) BOOL active;
 
 - (void)setColor:(NSColor *)color;
 - (void)setBordered:(BOOL)flag;

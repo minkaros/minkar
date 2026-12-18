@@ -20,7 +20,7 @@
     BOOL _faceLockMade;
 }
 
-- (FT_Face)face;
+@property (readonly) FT_Face face;
 /* A FreeType face is not to be used by two threads at once (its glyph
  * slot, size and streams are shared): -face and what it gives are used
  * between these, which nest. */

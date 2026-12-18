@@ -55,18 +55,18 @@ APPKIT_EXPORT NSString *const NSToolbarDidRemoveItemNotification;
 
 - initWithIdentifier:(NSString *)identifier;
 
-- (NSString *)identifier;
-- delegate;
+@property (readonly, strong) NSString *identifier;
+@property (assign) id delegate;
 - (BOOL)isVisible;
-- (NSToolbarSizeMode)sizeMode;
-- (NSToolbarDisplayMode)displayMode;
-- (BOOL)showsBaselineSeparator;
-- (NSArray *)items;
-- (NSArray *)visibleItems;
-- (NSDictionary *)configurationDictionary;
-- (BOOL)autosavesConfiguration;
-- (BOOL)allowsUserCustomization;
-- (NSString *)selectedItemIdentifier;
+@property NSToolbarSizeMode sizeMode;
+@property NSToolbarDisplayMode displayMode;
+@property BOOL showsBaselineSeparator;
+@property (readonly, strong) NSArray *items;
+@property (readonly, strong) NSArray *visibleItems;
+@property (readonly, strong) NSDictionary *configurationDictionary;
+@property BOOL autosavesConfiguration;
+@property BOOL allowsUserCustomization;
+@property (copy) NSString *selectedItemIdentifier;
 
 - (void)setDelegate:delegate;
 - (void)setVisible:(BOOL)flag;
@@ -83,7 +83,7 @@ APPKIT_EXPORT NSString *const NSToolbarDidRemoveItemNotification;
 
 - (void)validateVisibleItems;
 
-- (BOOL)customizationPaletteIsRunning;
+@property (readonly) BOOL customizationPaletteIsRunning;
 - (void)runCustomizationPalette:sender;
 
 /* Minkar: as properties too, for dot syntax. */
@@ -92,7 +92,7 @@ APPKIT_EXPORT NSString *const NSToolbarDidRemoveItemNotification;
 
 @interface NSToolbar (NSToolbarCustomization)
 
-- (Class)toolbarItemClass;
+@property (readonly) Class toolbarItemClass;
 
 @end
 

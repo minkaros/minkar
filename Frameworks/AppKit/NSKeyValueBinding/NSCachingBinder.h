@@ -18,7 +18,7 @@
     BOOL _isObserving;
 }
 
-- (id)cachedValue;
+@property (strong) id cachedValue;
 - (void)setCachedValue:(id)value;
 
 // Set the source (view) object's value to newValue
@@ -28,7 +28,7 @@
 - (void)applyValue:(id)newValue;
 - (void)applyDisplayedValue;
 
-- (id)destinationValue;
+@property (readonly, strong) id destinationValue;
 
 - (void)syncUp;
 - (void)bind;

@@ -60,12 +60,12 @@ typedef enum {
 - initWithContentsOfURL:(NSURL *)url ofType:(NSString *)type error:(NSError **)error;
 - initForURL:(NSURL *)url withContentsOfURL:(NSURL *)contentsURL ofType:(NSString *)type error:(NSError **)error;
 
-- (NSURL *)autosavedContentsFileURL;
-- (NSDate *)fileModificationDate;
-- (NSURL *)fileURL;
-- (NSPrintInfo *)printInfo;
-- (NSString *)fileType;
-- (BOOL)hasUndoManager;
+@property (strong) NSURL *autosavedContentsFileURL;
+@property (strong) NSDate *fileModificationDate;
+@property (strong) NSURL *fileURL;
+@property (strong) NSPrintInfo *printInfo;
+@property (copy) NSString *fileType;
+@property BOOL hasUndoManager;
 - (NSUndoManager *)undoManager;
 
 - (void)setAutosavedContentsFileURL:(NSURL *)url;
@@ -76,26 +76,26 @@ typedef enum {
 - (void)setHasUndoManager:(BOOL)value;
 - (void)setUndoManager:(NSUndoManager *)value;
 
-- (BOOL)hasUnautosavedChanges;
-- (NSString *)autosavingFileType;
+@property (readonly) BOOL hasUnautosavedChanges;
+@property (readonly, strong) NSString *autosavingFileType;
 
 - (void)setLastComponentOfFileName:(NSString *)name;
 
-- (NSString *)windowNibName;
+@property (readonly, strong) NSString *windowNibName;
 - (void)setWindow:(NSWindow *)window;
 - (void)windowControllerDidLoadNib:(NSWindowController *)controller;
 - (void)windowControllerWillLoadNib:(NSWindowController *)controller;
 
 - (void)showWindows;
 - (void)makeWindowControllers;
-- (NSArray *)windowControllers;
+@property (readonly, strong) NSArray *windowControllers;
 - (void)addWindowController:(NSWindowController *)controller;
 - (void)removeWindowController:(NSWindowController *)controller;
 
-- (NSString *)displayName;
-- (NSWindow *)windowForSheet;
+@property (readonly, strong) NSString *displayName;
+@property (readonly, strong) NSWindow *windowForSheet;
 
-- (BOOL)isDocumentEdited;
+@property (readonly, getter=isDocumentEdited) BOOL documentEdited;
 - (void)updateChangeCount:(NSDocumentChangeType)changeType;
 
 - (BOOL)readFromData:(NSData *)data ofType:(NSString *)type error:(NSError **)error;
@@ -111,7 +111,7 @@ typedef enum {
 - (BOOL)writeSafelyToURL:(NSURL *)url ofType:(NSString *)type forSaveOperation:(NSSaveOperationType)operation error:(NSError **)error;
 - (NSDictionary *)fileAttributesToWriteToURL:(NSURL *)url ofType:(NSString *)type forSaveOperation:(NSSaveOperationType)operation originalContentsURL:(NSURL *)contentsURL error:(NSError **)error;
 
-- (BOOL)keepBackupFile;
+@property (readonly) BOOL keepBackupFile;
 
 - (void)autosaveDocumentWithDelegate:delegate didAutosaveSelector:(SEL)selector contextInfo:(void *)info;
 
@@ -120,10 +120,10 @@ typedef enum {
 - (void)presentError:(NSError *)error modalForWindow:(NSWindow *)window delegate:delegate didPresentSelector:(SEL)selector contextInfo:(void *)info;
 
 - (NSArray *)writableTypesForSaveOperation:(NSSaveOperationType)operation;
-- (BOOL)shouldRunSavePanelWithAccessoryView;
+@property (readonly) BOOL shouldRunSavePanelWithAccessoryView;
 - (BOOL)prepareSavePanel:(NSSavePanel *)panel;
-- (BOOL)fileNameExtensionWasHiddenInLastRunSavePanel;
-- (NSString *)fileTypeFromLastRunSavePanel;
+@property (readonly) BOOL fileNameExtensionWasHiddenInLastRunSavePanel;
+@property (readonly, strong) NSString *fileTypeFromLastRunSavePanel;
 - (void)runModalSavePanelForSaveOperation:(NSSaveOperationType)operation delegate:delegate didSaveSelector:(SEL)selector contextInfo:(void *)info;
 - (void)saveDocumentWithDelegate:delegate didSaveSelector:(SEL)selector contextInfo:(void *)info;
 - (BOOL)saveToURL:(NSURL *)url ofType:(NSString *)type forSaveOperation:(NSSaveOperationType)operation error:(NSError **)error;
@@ -164,10 +164,10 @@ typedef enum {
 // deprecated
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item;
-- (BOOL)canCloseDocument;
+@property (readonly) BOOL canCloseDocument;
 - (NSData *)dataRepresentationOfType:(NSString *)type;
 - (NSDictionary *)fileAttributesToWriteToFile:(NSString *)path ofType:(NSString *)type saveOperation:(NSSaveOperationType)operation;
-- (NSString *)fileName;
+@property (copy) NSString *fileName;
 - (NSString *)fileNameFromRunningSavePanelForSaveOperation:(NSSaveOperationType)operation;
 - (NSFileWrapper *)fileWrapperRepresentationOfType:(NSString *)type;
 - initWithContentsOfFile:(NSString *)path ofType:(NSString *)type;

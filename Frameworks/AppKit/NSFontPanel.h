@@ -71,15 +71,15 @@ enum {
 }
 
 + (BOOL)sharedFontPanelExists;
-+ (NSFontPanel *)sharedFontPanel;
+@property (class, readonly, strong) NSFontPanel *sharedFontPanel;
 
 - (BOOL)isEnabled;
-- (NSView *)accessoryView;
+@property (strong) NSView *accessoryView;
 
 - (void)setEnabled:(BOOL)value;
 - (void)setAccessoryView:(NSView *)view;
 
-- (BOOL)worksWhenModal;
+@property (readonly) BOOL worksWhenModal;
 - (void)reloadDefaultFontFamilies;
 
 - (void)setPanelFont:(NSFont *)font isMultiple:(BOOL)isMultiple;

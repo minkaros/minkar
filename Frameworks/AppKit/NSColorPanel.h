@@ -63,19 +63,19 @@ APPKIT_EXPORT NSString *const NSColorPanelColorDidChangeNotification;
 }
 
 + (BOOL)sharedColorPanelExists;
-+ (NSColorPanel *)sharedColorPanel;
+@property (class, readonly, strong) NSColorPanel *sharedColorPanel;
 
 + (void)setPickerMask:(NSUInteger)mask;
 + (void)setPickerMode:(NSColorPanelMode)mode;
 
 + (BOOL)dragColor:(NSColor *)color withEvent:(NSEvent *)event fromView:(NSView *)view;
 
-- (NSColor *)color;
-- (CGFloat)alpha;
-- (NSColorPanelMode)mode;
-- (BOOL)showsAlpha;
+@property (strong) NSColor *color;
+@property (readonly) CGFloat alpha;
+@property NSColorPanelMode mode;
+@property BOOL showsAlpha;
 - (BOOL)isContinuous;
-- (NSView *)accessoryView;
+@property (strong) NSView *accessoryView;
 
 - (void)setColor:(NSColor *)color;
 - (void)setMode:(NSColorPanelMode)mode;

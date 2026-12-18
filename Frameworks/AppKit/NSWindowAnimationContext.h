@@ -21,13 +21,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (id)initWithWindow:(id)window targetRect:(NSRect)targetRect stepRect:(NSRect)stepRect stepCount:(NSInteger)stepCount stepInterval:(NSTimeInterval)stepInterval display:(BOOL)display;
 
-- (id)window;
+@property (readonly, strong) id window;
 
-- (NSRect)targetRect;
-- (NSRect)stepRect;
+@property (readonly) NSRect targetRect;
+@property (readonly) NSRect stepRect;
 
-- (NSInteger)stepCount;
-- (NSTimeInterval)stepInterval;
+@property (readonly) NSInteger stepCount;
+@property (readonly) NSTimeInterval stepInterval;
 
 - (BOOL)display;
 
@@ -36,6 +36,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @end
 
 @interface NSObject (NSWindowAnimationContext)
-- (NSRect)frame;
+@property (readonly) NSRect frame;
 - (void)setFrame:(NSRect)frame display:(BOOL)display;
 @end

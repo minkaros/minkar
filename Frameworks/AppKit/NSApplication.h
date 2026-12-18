@@ -90,7 +90,7 @@ APPKIT_EXPORT __kindof NSApplication *NSApp;
 typedef id NSModalSession;
 
 /* What a modal session or a sheet ended with. */
-typedef NSInteger NSModalResponse;
+typedef NSInteger NSModalResponse NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSApplication.ModalResponse);
 static const NSModalResponse NSModalResponseStop = -1000;
 static const NSModalResponse NSModalResponseAbort = -1001;
 static const NSModalResponse NSModalResponseContinue = -1002;
@@ -188,36 +188,36 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 
 @property(strong) NSMenu *helpMenu;
 
-+ (NSApplication *)sharedApplication;
+@property (class, readonly, strong) NSApplication *sharedApplication;
 
 + (void)detachDrawingThread:(SEL)selector toTarget:target withObject:object;
 
 - init;
 
-- (NSGraphicsContext *)context;
+@property (readonly, strong) NSGraphicsContext *context;
 
-- delegate;
-- (NSArray *)windows;
+@property (assign) id delegate;
+@property (readonly, strong) NSArray *windows;
 - (NSWindow *)windowWithWindowNumber:(NSInteger)number;
 
-- (NSMenu *)mainMenu;
-- (NSMenu *)windowsMenu;
-- (NSWindow *)mainWindow;
-- (NSWindow *)keyWindow;
-- (NSImage *)applicationIconImage;
-- (BOOL)isActive;
-- (BOOL)isHidden;
-- (NSApplicationActivationPolicy)activationPolicy;
+@property (strong) NSMenu *mainMenu;
+@property (strong) NSMenu *windowsMenu;
+@property (readonly, strong) NSWindow *mainWindow;
+@property (readonly, strong) NSWindow *keyWindow;
+@property (strong) NSImage *applicationIconImage;
+@property (readonly, getter=isActive) BOOL active;
+@property (readonly, getter=isHidden) BOOL hidden;
+@property (readonly) NSApplicationActivationPolicy activationPolicy;
 @property NSApplicationPresentationOptions presentationOptions;
 @property (readonly) NSApplicationPresentationOptions currentSystemPresentationOptions;
 - (BOOL)setActivationPolicy:(NSApplicationActivationPolicy)policy;
-- (BOOL)isRunning;
+@property (readonly, getter=isRunning) BOOL running;
 
 - (NSWindow *)makeWindowsPerform:(SEL)selector inOrder:(BOOL)inOrder;
 - (void)miniaturizeAll:sender;
 
-- (NSArray *)orderedDocuments;
-- (NSArray *)orderedWindows;
+@property (readonly, strong) NSArray *orderedDocuments;
+@property (readonly, strong) NSArray *orderedWindows;
 - (void)preventWindowOrdering;
 
 - (void)setDelegate:delegate;
@@ -236,7 +236,7 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 - (void)sendEvent:(NSEvent *)event;
 
 - (NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)untilDate inMode:(NSString *)mode dequeue:(BOOL)dequeue;
-- (NSEvent *)currentEvent;
+@property (readonly, strong) NSEvent *currentEvent;
 - (void)discardEventsMatchingMask:(NSEventMask)mask beforeEvent:(NSEvent *)event;
 - (void)postEvent:(NSEvent *)event atStart:(BOOL)atStart;
 
@@ -253,7 +253,7 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 - (void)activate API_AVAILABLE(macos(14.0));
 - (void)deactivate;
 
-- (NSWindow *)modalWindow;
+@property (readonly, strong) NSWindow *modalWindow;
 - (NSModalSession)beginModalSessionForWindow:(NSWindow *)window;
 - (NSInteger)runModalSession:(NSModalSession)session;
 - (void)endModalSession:(NSModalSession)session;
@@ -289,9 +289,9 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 
 - (void)arrangeInFront:sender;
 
-- (NSMenu *)servicesMenu;
+@property (strong) NSMenu *servicesMenu;
 - (void)setServicesMenu:(NSMenu *)menu;
-- servicesProvider;
+@property (strong) id servicesProvider;
 - (void)setServicesProvider:provider;
 - (void)registerServicesMenuSendTypes:(NSArray *)sendTypes returnTypes:(NSArray *)returnTypes;
 - validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType;
@@ -301,7 +301,7 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 - (void)activateContextHelpMode:sender;
 - (void)showHelp:sender;
 
-- (NSDockTile *)dockTile;
+@property (readonly, strong) NSDockTile *dockTile;
 
 - (void)addRecentItem:(NSURL *)url;
 

@@ -24,10 +24,10 @@ typedef enum {
 + (NSTimeInterval)defaultCompletionDelay;
 + (NSCharacterSet *)defaultTokenizingCharacterSet;
 
-- (NSTokenStyle)tokenStyle;
-- (NSCharacterSet *)tokenizingCharacterSet;
-- (NSTimeInterval)completionDelay;
-- delegate;
+@property NSTokenStyle tokenStyle;
+@property (strong) NSCharacterSet *tokenizingCharacterSet;
+@property NSTimeInterval completionDelay;
+@property (assign) id delegate;
 
 - (void)setTokenStyle:(NSTokenStyle)style;
 - (void)setTokenizingCharacterSet:(NSCharacterSet *)set;

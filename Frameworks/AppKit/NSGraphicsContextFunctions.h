@@ -12,5 +12,5 @@ APPKIT_EXPORT CGContextRef NSCurrentGraphicsPort();
 APPKIT_EXPORT NSMutableArray *NSCurrentFocusStack();
 
 @interface NSGraphicsContext (private)
-- (NSDictionary *)deviceDescription;
+@property (readonly, strong) NSDictionary *deviceDescription;
 @end

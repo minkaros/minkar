@@ -39,18 +39,18 @@ typedef NS_OPTIONS(NSUInteger, NSTableColumnResizingOptions) {
 /* The header cell's string. */
 @property (copy) NSString *title;
 
-- identifier;
-- (NSTableView *)tableView;
-- (id)headerCell;
-- (id)dataCell;
-- (NSString *)headerToolTip;
+@property (strong) id identifier;
+@property (strong) NSTableView *tableView;
+@property (strong) id headerCell;
+@property (strong) id dataCell;
+@property (copy) NSString *headerToolTip;
 
-- (CGFloat)width;
-- (CGFloat)minWidth;
-- (CGFloat)maxWidth;
+@property CGFloat width;
+@property CGFloat minWidth;
+@property CGFloat maxWidth;
 - (BOOL)isResizable;
 - (BOOL)isEditable;
-- (NSTableColumnResizingOptions)resizingMask;
+@property NSTableColumnResizingOptions resizingMask;
 
 - (void)setIdentifier:identifier;
 - (void)setTableView:(NSTableView *)tableView;
@@ -67,7 +67,7 @@ typedef NS_OPTIONS(NSUInteger, NSTableColumnResizingOptions) {
 
 - (NSCell *)dataCellForRow:(NSInteger)row;
 
-- (NSSortDescriptor *)sortDescriptorPrototype;
+@property (strong) NSSortDescriptor *sortDescriptorPrototype;
 - (void)setSortDescriptorPrototype:(NSSortDescriptor *)value;
 
 // internal

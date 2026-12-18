@@ -109,25 +109,25 @@ typedef enum {
 }
 
 - (BOOL)isTransparent;
-- (NSString *)keyEquivalent;
-- (NSCellImagePosition)imagePosition;
-- (NSString *)title;
-- (NSString *)alternateTitle;
-- (NSImage *)alternateImage;
-- (NSAttributedString *)attributedTitle;
-- (NSAttributedString *)attributedAlternateTitle;
-- (NSInteger)highlightsBy;
-- (NSInteger)showsStateBy;
-- (BOOL)imageDimsWhenDisabled;
-- (NSEventModifierFlags)keyEquivalentModifierMask;
-- (NSBezelStyle)bezelStyle;
-- (BOOL)showsBorderOnlyWhileMouseInside;
-- (NSSound *)sound;
-- (NSGradientType)gradientType;
-- (NSImageScaling)imageScaling;
-- (BOOL)isOpaque;
-- (NSFont *)keyEquivalentFont;
-- (NSColor *)backgroundColor;
+@property (copy) NSString *keyEquivalent;
+@property NSCellImagePosition imagePosition;
+@property (copy) NSString *title;
+@property (copy) NSString *alternateTitle;
+@property (strong) NSImage *alternateImage;
+@property (strong) NSAttributedString *attributedTitle;
+@property (strong) NSAttributedString *attributedAlternateTitle;
+@property NSInteger highlightsBy;
+@property NSInteger showsStateBy;
+@property BOOL imageDimsWhenDisabled;
+@property NSEventModifierFlags keyEquivalentModifierMask;
+@property NSBezelStyle bezelStyle;
+@property BOOL showsBorderOnlyWhileMouseInside;
+@property (strong) NSSound *sound;
+@property NSGradientType gradientType;
+@property NSImageScaling imageScaling;
+@property (readonly, getter=isOpaque) BOOL opaque;
+@property (strong) NSFont *keyEquivalentFont;
+@property (strong) NSColor *backgroundColor;
 - (void)getPeriodicDelay:(float *)delay interval:(float *)interval;
 
 - (void)setTransparent:(BOOL)flag;

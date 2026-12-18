@@ -27,7 +27,7 @@
 - (void)dealloc;
 - (void)restoreAttributesOfTextStorage:(NSTextStorage *)textStorage;
 - (id)copyWithZone:(NSZone *)zone;
-- (NSRange)range;
+@property (readonly) NSRange range;
 
 @end
 
@@ -40,8 +40,8 @@
 - (id)initWithAffectedRange:(NSRange)affectedRange layoutManager:(NSLayoutManager *)layoutManager undoManager:(NSUndoManager *)undoManager;
 - (void)dealloc;
 - (NSTextView *)firstTextViewForTextStorage:(NSTextStorage *)textStorage;
-- (BOOL)isSupportingCoalescing;
-- (NSRange)affectedRange;
+@property (readonly, getter=isSupportingCoalescing) BOOL supportingCoalescing;
+@property NSRange affectedRange;
 - (void)setAffectedRange:(NSRange)range;
 - (NSUndoManager *)undoManager;
 - (void)setUndoManager:(NSUndoManager *)undoManager;

@@ -32,15 +32,15 @@ typedef enum {
     NSControlSize _controlSize;
 }
 
-- delegate;
+@property (assign) id delegate;
 
-- (NSSize)minimumSize;
-- (NSRect)contentRect;
+@property (readonly) NSSize minimumSize;
+@property (readonly) NSRect contentRect;
 
-- (NSFont *)font;
-- (NSTabViewType)tabViewType;
-- (BOOL)drawsBackground;
-- (BOOL)allowsTruncatedLabels;
+@property (strong) NSFont *font;
+@property NSTabViewType tabViewType;
+@property BOOL drawsBackground;
+@property BOOL allowsTruncatedLabels;
 
 - (void)setDelegate:delegate;
 - (void)setFont:(NSFont *)font;
@@ -48,8 +48,8 @@ typedef enum {
 - (void)setDrawsBackground:(BOOL)flag;
 - (void)setAllowsTruncatedLabels:(BOOL)flag;
 
-- (NSInteger)numberOfTabViewItems;
-- (NSArray *)tabViewItems;
+@property (readonly) NSInteger numberOfTabViewItems;
+@property (readonly, strong) NSArray *tabViewItems;
 - (NSTabViewItem *)tabViewItemAtIndex:(NSInteger)index;
 - (NSTabViewItem *)tabViewItemAtPoint:(NSPoint)point;
 - (NSInteger)indexOfTabViewItem:(NSTabViewItem *)item;
@@ -59,7 +59,7 @@ typedef enum {
 - (void)removeTabViewItem:(NSTabViewItem *)item;
 - (void)insertTabViewItem:(NSTabViewItem *)item atIndex:(NSInteger)index;
 
-- (NSTabViewItem *)selectedTabViewItem;
+@property (readonly, strong) NSTabViewItem *selectedTabViewItem;
 - (void)selectTabViewItem:(NSTabViewItem *)item;
 - (void)selectTabViewItemAtIndex:(NSInteger)index;
 - (void)selectTabViewItemWithIdentifier:identifier;

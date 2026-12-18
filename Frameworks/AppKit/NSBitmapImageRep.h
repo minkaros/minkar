@@ -93,15 +93,15 @@ APPKIT_EXPORT NSString *NSImageCompressionFactor;
 
 - (NSInteger)incrementalLoadFromData:(NSData *)data complete:(BOOL)complete;
 
-- (NSInteger)bitsPerPixel;
-- (NSInteger)samplesPerPixel;
-- (NSInteger)bytesPerRow;
-- (BOOL)isPlanar;
-- (NSInteger)numberOfPlanes;
-- (NSInteger)bytesPerPlane;
+@property (readonly) NSInteger bitsPerPixel;
+@property (readonly) NSInteger samplesPerPixel;
+@property (readonly) NSInteger bytesPerRow;
+@property (readonly, getter=isPlanar) BOOL planar;
+@property (readonly) NSInteger numberOfPlanes;
+@property (readonly) NSInteger bytesPerPlane;
 
-- (NSBitmapFormat)bitmapFormat;
-- (unsigned char *)bitmapData;
+@property (readonly) NSBitmapFormat bitmapFormat;
+@property (readonly) unsigned char *bitmapData;
 
 - (void)getBitmapDataPlanes:(unsigned char **)planes;
 
@@ -123,10 +123,10 @@ APPKIT_EXPORT NSString *NSImageCompressionFactor;
 
 - (NSData *)representationUsingType:(NSBitmapImageFileType)type properties:(NSDictionary *)properties;
 
-- (NSData *)TIFFRepresentation;
+@property (readonly, strong) NSData *TIFFRepresentation;
 - (NSData *)TIFFRepresentationUsingCompression:(NSTIFFCompression)compression factor:(CGFloat)factor;
 
-- (CGImageRef)CGImage;
+@property (readonly) CGImageRef CGImage;
 
 @property (readonly, strong) NSColorSpace *colorSpace;
 - (NSBitmapImageRep *)bitmapImageRepByRetaggingWithColorSpace:(NSColorSpace *)newSpace;

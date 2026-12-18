@@ -37,8 +37,8 @@ typedef NS_OPTIONS(NSUInteger, NSCursorFrameResizeDirections) {
     id _platformCursor;
 }
 
-+ (NSCursor *)currentCursor;
-+ (NSCursor *)currentSystemCursor;
+@property (class, readonly, strong) NSCursor *currentCursor;
+@property (class, readonly, strong) NSCursor *currentSystemCursor;
 
 + (NSCursor *)arrowCursor;
 + (NSCursor *)closedHandCursor;
@@ -73,11 +73,11 @@ typedef NS_OPTIONS(NSUInteger, NSCursorFrameResizeDirections) {
 - initWithImage:(NSImage *)image foregroundColorHint:(NSColor *)foregroundHint backgroundColorHint:(NSColor *)backgroundHint hotSpot:(NSPoint)hotSpot;
 - initWithImage:(NSImage *)image hotSpot:(NSPoint)hotSpot;
 
-- (NSImage *)image;
-- (NSPoint)hotSpot;
+@property (readonly, strong) NSImage *image;
+@property (readonly) NSPoint hotSpot;
 
-- (BOOL)isSetOnMouseEntered;
-- (BOOL)isSetOnMouseExited;
+@property (readonly, getter=isSetOnMouseEntered) BOOL setOnMouseEntered;
+@property (readonly, getter=isSetOnMouseExited) BOOL setOnMouseExited;
 
 - (void)setOnMouseEntered:(BOOL)value;
 - (void)setOnMouseExited:(BOOL)value;

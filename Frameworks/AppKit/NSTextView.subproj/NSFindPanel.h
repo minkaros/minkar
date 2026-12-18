@@ -9,7 +9,7 @@
 #import <AppKit/NSTextView.h>
 
 @interface NSFindPanel : NSObject
-+ (NSFindPanel *)sharedFindPanel;
+@property (class, readonly, strong) NSFindPanel *sharedFindPanel;
 - (void)perform:(NSFindPanelAction)action for:(NSTextView *)view;
 - (BOOL)validateAction:(NSFindPanelAction)action for:(NSTextView *)view;
 @end

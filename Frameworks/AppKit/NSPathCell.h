@@ -25,36 +25,36 @@ typedef NSInteger NSPathStyle;
 - (void)mouseEntered:(NSEvent *)event withFrame:(NSRect)frame inView:(NSView *)view;
 - (void)mouseExited:(NSEvent *)event withFrame:(NSRect)frame inView:(NSView *)view;
 
-- (NSArray *)allowedTypes;
+@property (strong) NSArray *allowedTypes;
 - (void)setAllowedTypes:(NSArray *)allowedTypes;
 
-- (NSPathStyle)pathStyle;
+@property NSPathStyle pathStyle;
 - (void)setPathStyle:(NSPathStyle)style;
 
-- (id)objectValue;
+@property (strong) id objectValue;
 - (void)setObjectValue:(id<NSCopying>)obj;
 
-- (NSAttributedString *)placeholderAttributedString;
+@property (strong) NSAttributedString *placeholderAttributedString;
 - (void)setPlaceholderAttributedString:(NSAttributedString *)string;
-- (NSString *)placeholderString;
+@property (copy) NSString *placeholderString;
 - (void)setPlaceholderString:(NSString *)string;
-- (NSColor *)backgroundColor;
+@property (strong) NSColor *backgroundColor;
 - (void)setBackgroundColor:(NSColor *)color;
 
 + (Class)pathComponentCellClass;
 - (NSRect)rectOfPathComponentCell:(NSPathComponentCell *)cell withFrame:(NSRect)frame inView:(NSView *)view;
 - (NSPathComponentCell *)pathComponentCellAtPoint:(NSPoint)point withFrame:(NSRect)frame inView:(NSView *)view;
-- (NSPathComponentCell *)clickedPathComponentCell;
-- (NSArray *)pathComponentCells;
+@property (readonly, strong) NSPathComponentCell *clickedPathComponentCell;
+@property (strong) NSArray *pathComponentCells;
 - (void)setPathComponentCells:(NSArray *)cells;
 
-- (SEL)doubleAction;
+@property SEL doubleAction;
 - (void)setDoubleAction:(SEL)action;
 
-- (NSURL *)URL;
+@property (strong) NSURL *URL;
 - (void)setURL:(NSURL *)url;
 
-- (id)delegate;
+@property (assign) id delegate;
 - (void)setDelegate:(id)delegate;
 
 @end

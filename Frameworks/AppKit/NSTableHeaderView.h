@@ -15,11 +15,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     int _resizedColumn;
 }
 
-- (NSTableView *)tableView;
+@property (strong) NSTableView *tableView;
 
-- (NSInteger)resizedColumn;
-- (NSInteger)draggedColumn;
-- (CGFloat)draggedDistance;
+@property (readonly) NSInteger resizedColumn;
+@property (readonly) NSInteger draggedColumn;
+@property (readonly) CGFloat draggedDistance;
 
 - (void)setTableView:(NSTableView *)tableView;
 

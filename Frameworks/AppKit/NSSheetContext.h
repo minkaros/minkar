@@ -20,14 +20,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 + (NSSheetContext *)sheetContextWithSheet:(NSWindow *)sheet modalDelegate:modalDelegate didEndSelector:(SEL)didEndSelector contextInfo:(void *)contextInfo frame:(NSRect)frame;
 
-- (NSWindow *)sheet;
-- modalDelegate;
-- (SEL)didEndSelector;
-- (void *)contextInfo;
+@property (readonly, strong) NSWindow *sheet;
+@property (readonly, strong) id modalDelegate;
+@property (readonly) SEL didEndSelector;
+@property (readonly) void *contextInfo;
 
-- (NSRect)frame;
+@property (readonly) NSRect frame;
 
 - (void)setModalSession:(NSModalSession)session;
-- (NSModalSession)modalSession;
+@property NSModalSession modalSession;
 
 @end

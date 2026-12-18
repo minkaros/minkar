@@ -142,36 +142,36 @@ typedef NS_ENUM(NSUInteger, NSTableViewColumnAutoresizingStyle) {
     NSInteger _rowSizeStyle;
 }
 
-- (SEL)doubleAction;
+@property SEL doubleAction;
 
-- (id)dataSource;
-- (id)delegate;
+@property (assign) id dataSource;
+@property (assign) id delegate;
 
-- (NSView *)headerView;
-- (NSView *)cornerView;
+@property (strong) NSView *headerView;
+@property (strong) NSView *cornerView;
 
-- (CGFloat)rowHeight;
-- (NSSize)intercellSpacing;
-- (NSColor *)backgroundColor;
-- (NSColor *)gridColor;
-- (NSString *)autosaveName;
+@property CGFloat rowHeight;
+@property NSSize intercellSpacing;
+@property (strong) NSColor *backgroundColor;
+@property (strong) NSColor *gridColor;
+@property (copy) NSString *autosaveName;
 
-- (BOOL)drawsGrid;
-- (BOOL)allowsColumnReordering;
-- (BOOL)allowsColumnResizing;
-- (BOOL)autoresizesAllColumnsToFit;
-- (BOOL)allowsMultipleSelection;
-- (BOOL)allowsEmptySelection;
-- (BOOL)allowsColumnSelection;
-- (BOOL)autosaveTableColumns;
+@property BOOL drawsGrid;
+@property BOOL allowsColumnReordering;
+@property BOOL allowsColumnResizing;
+@property BOOL autoresizesAllColumnsToFit;
+@property BOOL allowsMultipleSelection;
+@property BOOL allowsEmptySelection;
+@property BOOL allowsColumnSelection;
+@property BOOL autosaveTableColumns;
 
-- (BOOL)usesAlternatingRowBackgroundColors;
-- (NSTableViewGridLineStyle)gridStyleMask;
-- (NSTableViewSelectionHighlightStyle)selectionHighlightStyle;
+@property BOOL usesAlternatingRowBackgroundColors;
+@property NSTableViewGridLineStyle gridStyleMask;
+@property NSTableViewSelectionHighlightStyle selectionHighlightStyle;
 
-- (NSInteger)numberOfRows;
-- (NSUInteger)numberOfColumns;
-- (NSArray *)tableColumns;
+@property (readonly) NSInteger numberOfRows;
+@property (readonly) NSUInteger numberOfColumns;
+@property (readonly, strong) NSArray *tableColumns;
 - (NSInteger)columnWithIdentifier:(id)identifier;
 - (NSTableColumn *)tableColumnWithIdentifier:identifier;
 
@@ -214,21 +214,21 @@ typedef NS_ENUM(NSUInteger, NSTableViewColumnAutoresizingStyle) {
 - (void)removeTableColumn:(NSTableColumn *)column;
 - (void)moveColumn:(NSInteger)columnIndex toColumn:(NSInteger)newIndex;
 
-- (NSInteger)editedRow;
-- (NSInteger)editedColumn;
+@property (readonly) NSInteger editedRow;
+@property (readonly) NSInteger editedColumn;
 - (void)editColumn:(NSInteger)column row:(NSInteger)row withEvent:(NSEvent *)event select:(BOOL)select;
 
-- (NSInteger)clickedRow;
-- (NSInteger)clickedColumn;
-- (NSInteger)selectedRow;
-- (NSInteger)selectedColumn;
-- (NSInteger)numberOfSelectedRows;
-- (NSInteger)numberOfSelectedColumns;
+@property (readonly) NSInteger clickedRow;
+@property (readonly) NSInteger clickedColumn;
+@property (readonly) NSInteger selectedRow;
+@property (readonly) NSInteger selectedColumn;
+@property (readonly) NSInteger numberOfSelectedRows;
+@property (readonly) NSInteger numberOfSelectedColumns;
 - (BOOL)isColumnSelected:(NSInteger)row;
 - (BOOL)isRowSelected:(NSInteger)row;
-- (NSEnumerator *)selectedRowEnumerator;
-- (NSEnumerator *)selectedColumnEnumerator;
-- (NSIndexSet *)selectedColumnIndexes;
+@property (readonly, strong) NSEnumerator *selectedRowEnumerator;
+@property (readonly, strong) NSEnumerator *selectedColumnEnumerator;
+@property (readonly, strong) NSIndexSet *selectedColumnIndexes;
 
 - (void)selectRow:(NSInteger)row byExtendingSelection:(BOOL)extend;
 - (void)selectColumn:(NSInteger)column byExtendingSelection:(BOOL)extend;
@@ -255,7 +255,7 @@ typedef NS_ENUM(NSUInteger, NSTableViewColumnAutoresizingStyle) {
 - (void)drawGridInClipRect:(NSRect)rect;
 - (NSCell *)preparedCellAtColumn:(NSInteger)columnNumber row:(NSInteger)row;
 
-- (NSIndexSet *)selectedRowIndexes;
+@property (readonly, strong) NSIndexSet *selectedRowIndexes;
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend;
 
 - (NSArray<NSSortDescriptor *> *)sortDescriptors;

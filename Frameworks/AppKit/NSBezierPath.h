@@ -99,18 +99,18 @@ typedef NS_ENUM(NSUInteger, NSWindingRule) {
 + (void)drawPackedGlyphs:(const char *)packed atPoint:(NSPoint)point;
 + (void)clipRect:(NSRect)rect;
 
-- (CGFloat)lineWidth;
-- (CGFloat)miterLimit;
-- (CGFloat)flatness;
-- (NSWindingRule)windingRule;
-- (NSLineCapStyle)lineCapStyle;
-- (NSLineJoinStyle)lineJoinStyle;
+@property CGFloat lineWidth;
+@property CGFloat miterLimit;
+@property CGFloat flatness;
+@property NSWindingRule windingRule;
+@property NSLineCapStyle lineCapStyle;
+@property NSLineJoinStyle lineJoinStyle;
 
 - (void)getLineDash:(CGFloat *)dashes count:(NSInteger *)count phase:(CGFloat *)phase;
 
-- (BOOL)cachesBezierPath;
+@property BOOL cachesBezierPath;
 
-- (NSInteger)elementCount;
+@property (readonly) NSInteger elementCount;
 - (NSBezierPathElement)elementAtIndex:(NSInteger)index;
 - (NSBezierPathElement)elementAtIndex:(NSInteger)index associatedPoints:(NSPoint *)points;
 
@@ -123,11 +123,11 @@ typedef NS_ENUM(NSUInteger, NSWindingRule) {
 - (void)setLineDash:(const CGFloat *)dashes count:(NSInteger)count phase:(CGFloat)phase;
 - (void)setCachesBezierPath:(BOOL)flag;
 
-- (BOOL)isEmpty;
-- (NSRect)bounds;
-- (NSRect)controlPointBounds;
+@property (readonly, getter=isEmpty) BOOL empty;
+@property (readonly) NSRect bounds;
+@property (readonly) NSRect controlPointBounds;
 - (BOOL)containsPoint:(NSPoint)point;
-- (NSPoint)currentPoint;
+@property (readonly) NSPoint currentPoint;
 
 - (void)moveToPoint:(NSPoint)point;
 - (void)lineToPoint:(NSPoint)point;
@@ -153,8 +153,8 @@ typedef NS_ENUM(NSUInteger, NSWindingRule) {
 - (void)removeAllPoints;
 - (void)setAssociatedPoints:(NSPoint *)points atIndex:(NSInteger)index;
 
-- (NSBezierPath *)bezierPathByFlatteningPath;
-- (NSBezierPath *)bezierPathByReversingPath;
+@property (readonly, strong) NSBezierPath *bezierPathByFlatteningPath;
+@property (readonly, strong) NSBezierPath *bezierPathByReversingPath;
 
 - (void)stroke;
 - (void)fill;

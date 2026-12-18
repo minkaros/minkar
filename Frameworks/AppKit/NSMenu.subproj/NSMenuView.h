@@ -65,14 +65,14 @@
 -(void)_setCalloutTipX:(CGFloat)x;
 /* The callout's outline (its surface and arrow), in the view's coordinates. */
 -(NSBezierPath *)_calloutOutline;
--(NSArray *)itemArray;
--(NSArray *)visibleItemArray;
+@property (readonly, strong) NSArray *itemArray;
+@property (readonly, strong) NSArray *visibleItemArray;
 -(NSSize)sizeForMenuItemImage:(NSMenuItem *)item;
 -(NSSize)sizeForMenuItems:(NSArray *)items;
 -(void)positionBranchForSelectedItem:(NSWindow *)branch screen:(NSScreen *)screen;
 -(NSMenuView *)viewAtSelectedIndexPositionOnScreen:(NSScreen *)screen;
 -(NSUInteger)itemIndexAtPoint:(NSPoint)point;
--(NSUInteger)selectedItemIndex;
+@property NSUInteger selectedItemIndex;
 -(void)setSelectedItemIndex:(NSUInteger)itemIndex;
 -(void)mouseDown:(NSEvent *)event;
 -(NSMenuItem *)trackForEvent:(NSEvent *)event;
@@ -99,7 +99,7 @@
    when it scrolled. */
 -(BOOL)_scrollAtPoint:(NSPoint)point;
 -(void)_scrollByWheel:(CGFloat)deltaY;
--(NSMenuItem *)itemAtSelectedIndex;
+@property (readonly, strong) NSMenuItem *itemAtSelectedIndex;
 -(void)setWindow:(NSWindow *)window;
 
 @end

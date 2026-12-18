@@ -42,15 +42,15 @@ enum {
 
 + (NSSavePanel *)savePanel;
 
-- (NSURL *)URL;
-- (NSString *)filename;
+@property (readonly, strong) NSURL *URL;
+@property (readonly, strong) NSString *filename;
 
 - (NSInteger)runModalForDirectory:(NSString *)directory file:(NSString *)file;
 - (NSInteger)runModal;
 
-- (NSString *)directory;
-- (BOOL)treatsFilePackagesAsDirectories;
-- (NSView *)accessoryView;
+@property (copy) NSString *directory;
+@property BOOL treatsFilePackagesAsDirectories;
+@property (strong) NSView *accessoryView;
 @property (getter=isAccessoryViewDisclosed) BOOL accessoryViewDisclosed;
 
 - (void)setTitle:(NSString *)title;
@@ -65,25 +65,25 @@ enum {
 - (void)setAllowedFileTypes:(NSArray *)value;
 - (void)setAllowsOtherFileTypes:(BOOL)value;
 
-- (NSString *)nameFieldStringValue;
+@property (copy) NSString *nameFieldStringValue;
 - (void)setNameFieldStringValue:(NSString *)value;
-- (NSString *)nameFieldLabel;
+@property (copy) NSString *nameFieldLabel;
 - (void)setNameFieldLabel:(NSString *)value;
-- (NSURL *)directoryURL;
+@property (strong) NSURL *directoryURL;
 - (void)setDirectoryURL:(NSURL *)url;
-- (NSArray *)allowedFileTypes;
+@property (strong) NSArray *allowedFileTypes;
 @property (copy) NSArray<UTType *> *allowedContentTypes API_AVAILABLE(macos(11.0));
-- (BOOL)canCreateDirectories;
-- (BOOL)allowsOtherFileTypes;
+@property BOOL canCreateDirectories;
+@property BOOL allowsOtherFileTypes;
 
 - (void)beginSheetModalForWindow:(NSWindow *)window completionHandler:(void (^)(NSInteger result))handler;
 - (void)beginWithCompletionHandler:(void (^)(NSInteger result))handler;
 
 - (void)setMessage:(NSString *)message;
-- (NSString *)message;
+@property (copy) NSString *message;
 
 - (void)setPrompt:(NSString *)message;
-- (NSString *)prompt;
+@property (copy) NSString *prompt;
 
 - (void)beginSheetForDirectory:(NSString *)path
                           file:(NSString *)name

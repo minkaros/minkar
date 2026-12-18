@@ -56,29 +56,29 @@ typedef NSInteger NSCorrectionResponse;
 #pragma mark -
 #pragma mark Getting the Spell Checker
 
-+ (NSSpellChecker *)sharedSpellChecker;
+@property (class, readonly, strong) NSSpellChecker *sharedSpellChecker;
 + (BOOL)sharedSpellCheckerExists;
 
 #pragma mark -
 #pragma mark Configuring Spell Checkers Languages
 
-- (NSArray *)availableLanguages;
-- (NSArray *)userPreferredLanguages;
-- (BOOL)automaticallyIdentifiesLanguages;
+@property (readonly, strong) NSArray *availableLanguages;
+@property (readonly, strong) NSArray *userPreferredLanguages;
+@property BOOL automaticallyIdentifiesLanguages;
 - (void)setAutomaticallyIdentifiesLanguages:(BOOL)flag;
-- (NSString *)language;
+@property (readonly, strong) NSString *language;
 - (BOOL)setLanguage:(NSString *)language;
 
 #pragma mark -
 #pragma mark Managing Panels
 
-- (NSPanel *)spellingPanel;
-- (NSPanel *)substitutionsPanel;
+@property (readonly, strong) NSPanel *spellingPanel;
+@property (readonly, strong) NSPanel *substitutionsPanel;
 - (void)updateSpellingPanelWithGrammarString:(NSString *)problemString detail:(NSDictionary *)detail;
 - (void)updatePanels;
-- (NSView *)accessoryView;
+@property (strong) NSView *accessoryView;
 - (void)setAccessoryView:(NSView *)view;
-- (NSViewController *)substitutionsPanelAccessoryViewController;
+@property (strong) NSViewController *substitutionsPanelAccessoryViewController;
 - (void)setSubstitutionsPanelAccessoryViewController:(NSViewController *)viewController;
 
 #pragma mark -
@@ -111,7 +111,7 @@ typedef NSInteger NSCorrectionResponse;
 - (void)unlearnWord:(NSString *)word;
 - (void)learnWord:(NSString *)word;
 - (NSArray *)userQuotesArrayForLanguage:(NSString *)language;
-- (NSDictionary *)userReplacementsDictionary;
+@property (readonly, strong) NSDictionary *userReplacementsDictionary;
 
 #pragma mark -
 #pragma mark Data Detector Interaction

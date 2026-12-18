@@ -93,7 +93,7 @@ APPKIT_EXPORT void NSOpenGLGetVersion(GLint *major, GLint *minor);
 
 - (void)getValues:(GLint *)values forAttribute:(NSOpenGLPixelFormatAttribute)attribute forVirtualScreen:(GLint)screen;
 
-- (NSData *)attributes;
+@property (strong) NSData *attributes;
 - (void)setAttributes:(NSData *)attributes;
 
 @end

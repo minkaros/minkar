@@ -68,12 +68,12 @@ APPKIT_EXPORT NSString *NSAnimationTriggerOrderOut;
 
 - initWithDuration:(NSTimeInterval)duration animationCurve:(NSAnimationCurve)curve;
 
-- (NSTimeInterval)duration;
-- (NSAnimationCurve)animationCurve;
-- (float)frameRate;
-- (NSAnimationBlockingMode)animationBlockingMode;
-- delegate;
-- (NSArray *)progressMarks;
+@property NSTimeInterval duration;
+@property NSAnimationCurve animationCurve;
+@property float frameRate;
+@property NSAnimationBlockingMode animationBlockingMode;
+@property (assign) id delegate;
+@property (strong) NSArray *progressMarks;
 
 - (void)setDuration:(NSTimeInterval)interval;
 - (void)setAnimationCurve:(NSAnimationCurve)curve;
@@ -84,10 +84,10 @@ APPKIT_EXPORT NSString *NSAnimationTriggerOrderOut;
 - (void)addProgressMark:(NSAnimationProgress)mark;
 - (void)removeProgressMark:(NSAnimationProgress)mark;
 
-- (NSAnimationProgress)currentProgress;
-- (float)currentValue;
-- (BOOL)isAnimating;
-- (NSArray *)runLoopModesForAnimating;
+@property NSAnimationProgress currentProgress;
+@property (readonly) float currentValue;
+@property (readonly, getter=isAnimating) BOOL animating;
+@property (readonly, strong) NSArray *runLoopModesForAnimating;
 
 - (void)setCurrentProgress:(NSAnimationProgress)progress;
 

@@ -2,6 +2,6 @@
 
 @interface NSWindow (scripting)
 
-- (NSInteger)orderedIndex;
+@property (readonly) NSInteger orderedIndex;
 
 @end

@@ -15,7 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - init;
 
-- (NSUInteger)count;
+@property (readonly) NSUInteger count;
 - (NSRange)rangeAtIndex:(NSUInteger)index;
 - (void)removeRangeAtIndex:(NSUInteger)index;
 - (void)addRange:(NSRange)range;
