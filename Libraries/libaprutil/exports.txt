@@ -1,0 +1,4 @@
+_apr_base64_encode_len
+_apr_base64_encode_binary
+_apr_base64_decode_len
+_apr_base64_decode
