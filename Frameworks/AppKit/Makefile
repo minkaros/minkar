@@ -29,6 +29,12 @@ SRCS = \
     NSButton.m \
     NSButtonCell.m \
     NSCIImageRep.m \
+    NSCandidateListTouchBarItem.m \
+    NSFilePromiseReceiver.m \
+    NSFontCollection.m \
+    NSTextContentManager.m \
+    NSTextLayoutManager.m \
+    NSTouch.m \
     NSCachedImageRep.m \
     NSCell.m \
     NSCellUndoManager.m \
@@ -357,6 +363,12 @@ HEADERS = \
     NSButton.h \
     NSButtonCell.h \
     NSCIImageRep.h \
+    NSCandidateListTouchBarItem.h \
+    NSFilePromiseReceiver.h \
+    NSFontCollection.h \
+    NSTextContentManager.h \
+    NSTextLayoutManager.h \
+    NSTouch.h \
     NSCachedImageRep.h \
     NSCell.h \
     NSCellUndoManager.h \
