@@ -59,6 +59,10 @@ CFDataRef SecKeyCreateEncryptedData(SecKeyRef key, SecKeyAlgorithm algorithm, CF
 CFDataRef SecKeyCreateDecryptedData(SecKeyRef key, SecKeyAlgorithm algorithm, CFDataRef ciphertext, CFErrorRef *error);
 CFDataRef SecKeyCreateSignature(SecKeyRef key, SecKeyAlgorithm algorithm, CFDataRef dataToSign, CFErrorRef *error);
 CFDataRef SecKeyCopyExternalRepresentation(SecKeyRef key, CFErrorRef *error);
+/* The inverse of SecKeyCopyExternalRepresentation: kSecAttrKeyType and
+   kSecAttrKeyClass say what keyData is (RSA: PKCS #1, or a public key as
+   SubjectPublicKeyInfo; EC: ANSI X9.63, 04 || X || Y [|| K]). */
+SecKeyRef SecKeyCreateWithData(CFDataRef keyData, CFDictionaryRef attributes, CFErrorRef *error);
 Boolean SecKeyVerifySignature(SecKeyRef key, SecKeyAlgorithm algorithm, CFDataRef signedData, CFDataRef signature, CFErrorRef *error);
 Boolean SecKeyIsAlgorithmSupported(SecKeyRef key, int operation, SecKeyAlgorithm algorithm);
 

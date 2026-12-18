@@ -21,6 +21,19 @@ typedef struct evp_pkey_ctx_st EVP_PKEY_CTX;
 typedef struct evp_md_st EVP_MD;
 typedef struct evp_md_ctx_st EVP_MD_CTX;
 typedef struct bignum_st BIGNUM;
+/* OpenSSL 3's parameters (core.h), for EVP_PKEY_fromdata: the structure,
+   the types and the selections are those of the tree's OpenSSL headers
+   (BSD/usr.bin/openssl/dist/include/openssl/core.h, core_dispatch.h,
+   evp.h; Apache-2.0). */
+struct ossl_param_st {
+    const char *key;
+    unsigned int data_type;
+    void *data;
+    size_t data_size;
+    size_t return_size;
+};
+enum { OSSL_PARAM_UNSIGNED_INTEGER = 2, OSSL_PARAM_UTF8_STRING = 4, OSSL_PARAM_OCTET_STRING = 5 };
+enum { EVP_PKEY_PUBLIC_KEY = 0x86, EVP_PKEY_KEYPAIR = 0x87 };
 
 enum { EVP_PKEY_RSA = 6, EVP_PKEY_DSA = 116, EVP_PKEY_EC = 408 };
 enum { RSA_PKCS1_PADDING = 1, RSA_NO_PADDING = 3, RSA_PKCS1_OAEP_PADDING = 4, RSA_PKCS1_PSS_PADDING = 6 };
@@ -73,6 +86,11 @@ static struct {
     int (*EVP_PKEY_get_bn_param)(const EVP_PKEY *, const char *, BIGNUM **);
     int (*BN_bn2binpad)(const BIGNUM *, unsigned char *, int);
     void (*BN_clear_free)(BIGNUM *);
+    EVP_PKEY *(*d2i_PublicKey)(int, EVP_PKEY **, const unsigned char **, long);
+    EVP_PKEY *(*d2i_PrivateKey)(int, EVP_PKEY **, const unsigned char **, long);
+    EVP_PKEY_CTX *(*EVP_PKEY_CTX_new_from_name)(void *, const char *, const char *);
+    int (*EVP_PKEY_fromdata_init)(EVP_PKEY_CTX *);
+    int (*EVP_PKEY_fromdata)(EVP_PKEY_CTX *, EVP_PKEY **, int, struct ossl_param_st *);
 } C;
 
 static pthread_once_t sCryptoOnce = PTHREAD_ONCE_INIT;
@@ -94,6 +112,8 @@ static void loadCrypto(void) {
     LOAD(EVP_PKEY_sign_init); LOAD(EVP_PKEY_sign); LOAD(EVP_DigestSignInit); LOAD(EVP_DigestSign);
     LOAD(EVP_PKEY_CTX_set_rsa_pss_saltlen); LOAD(i2d_PublicKey); LOAD(i2d_PrivateKey); LOAD(EVP_PKEY_get_bn_param);
     LOAD(BN_bn2binpad); LOAD(BN_clear_free);
+    LOAD(d2i_PublicKey); LOAD(d2i_PrivateKey); LOAD(EVP_PKEY_CTX_new_from_name); LOAD(EVP_PKEY_fromdata_init);
+    LOAD(EVP_PKEY_fromdata);
     if (!ok) {
         dlclose(C.image);
         C.image = NULL;
@@ -410,6 +430,89 @@ CFDataRef SecKeyCopyExternalRepresentation(SecKeyRef key, CFErrorRef *error) {
         }
     }
     return out;
+}
+
+/* An EC key from ANSI X9.63 (04 || X || Y [|| K]), on the NIST curves
+   SecKeyCopyExternalRepresentation writes (P-256, P-384, P-521). */
+static EVP_PKEY *createECKey(const UInt8 *bytes, CFIndex length, Boolean isPrivate) {
+    static const struct { size_t size; const char *group; } curves[] = {
+        { 32, "prime256v1" }, { 48, "secp384r1" }, { 66, "secp521r1" },
+    };
+    const char *group = NULL;
+    size_t size = 0;
+    for (size_t i = 0; i < sizeof(curves) / sizeof(curves[0]); i++)
+        if ((size_t)length == (isPrivate ? 3 : 2) * curves[i].size + 1) {
+            group = curves[i].group;
+            size = curves[i].size;
+        }
+    if (group == NULL || bytes[0] != 0x04)
+        return NULL;
+    /* An unsigned integer parameter is in the machine's byte order. */
+    unsigned char scalar[66];
+    for (size_t i = 0; isPrivate && i < size; i++)
+        scalar[i] = bytes[1 + 2 * size + (size - 1 - i)];
+    struct ossl_param_st params[4] = {
+        { "group", OSSL_PARAM_UTF8_STRING, (void *)group, strlen(group), 0 },
+        { "pub", OSSL_PARAM_OCTET_STRING, (void *)bytes, 1 + 2 * size, 0 },
+        { NULL, 0, NULL, 0, 0 },
+        { NULL, 0, NULL, 0, 0 },
+    };
+    if (isPrivate)
+        params[2] = (struct ossl_param_st){ "priv", OSSL_PARAM_UNSIGNED_INTEGER, scalar, size, 0 };
+    EVP_PKEY_CTX *ctx = C.EVP_PKEY_CTX_new_from_name(NULL, "EC", NULL);
+    EVP_PKEY *pkey = NULL;
+    if (ctx != NULL && C.EVP_PKEY_fromdata_init(ctx) > 0)
+        C.EVP_PKEY_fromdata(ctx, &pkey, isPrivate ? EVP_PKEY_KEYPAIR : EVP_PKEY_PUBLIC_KEY, params);
+    if (ctx != NULL)
+        C.EVP_PKEY_CTX_free(ctx);
+    memset(scalar, 0, sizeof(scalar));
+    return pkey;
+}
+
+SecKeyRef SecKeyCreateWithData(CFDataRef keyData, CFDictionaryRef attributes, CFErrorRef *error) {
+    CFTypeRef type = attributes != NULL ? CFDictionaryGetValue(attributes, kSecAttrKeyType) : NULL;
+    CFTypeRef keyClass = attributes != NULL ? CFDictionaryGetValue(attributes, kSecAttrKeyClass) : NULL;
+    Boolean isPrivate;
+    EVP_PKEY *pkey = NULL;
+
+    if (keyData == NULL || type == NULL || keyClass == NULL ||
+        (!CFEqual(keyClass, kSecAttrKeyClassPublic) && !CFEqual(keyClass, kSecAttrKeyClassPrivate))) {
+        setError(error, errSecParam);
+        return NULL;
+    }
+    if (!_SecCryptoAvailable()) {
+        setError(error, errSecUnimplemented);
+        return NULL;
+    }
+    isPrivate = CFEqual(keyClass, kSecAttrKeyClassPrivate);
+    const UInt8 *bytes = CFDataGetBytePtr(keyData);
+    CFIndex length = CFDataGetLength(keyData);
+    if (length <= 0) {
+        setError(error, errSecParam);
+        return NULL;
+    }
+    if (CFEqual(type, kSecAttrKeyTypeRSA)) {
+        const unsigned char *p = bytes;
+        pkey = isPrivate ? C.d2i_PrivateKey(EVP_PKEY_RSA, NULL, &p, length) : C.d2i_PublicKey(EVP_PKEY_RSA, NULL, &p, length);
+        if (pkey == NULL && !isPrivate) {
+            p = bytes;
+            pkey = C.d2i_PUBKEY(NULL, &p, length);
+            if (pkey != NULL && C.EVP_PKEY_get_id(pkey) != EVP_PKEY_RSA) {
+                C.EVP_PKEY_free(pkey);
+                pkey = NULL;
+            }
+        }
+    } else if (CFEqual(type, kSecAttrKeyTypeECSECPrimeRandom)) {
+        pkey = createECKey(bytes, length, isPrivate);
+    } else {
+        setError(error, errSecUnsupportedKeyFormat);
+        return NULL;
+    }
+    if (pkey == NULL) {
+        setError(error, errSecDecode);
+        return NULL;
+    }
+    return _SecKeyCreateWithPKey(pkey, isPrivate);
 }
 
 Boolean SecKeyVerifySignature(SecKeyRef key, SecKeyAlgorithm algorithm, CFDataRef signedData, CFDataRef signature, CFErrorRef *error) {

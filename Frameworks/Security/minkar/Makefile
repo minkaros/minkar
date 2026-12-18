@@ -18,7 +18,7 @@ FMWK_COMPAT_VERSION = 1.0.0
 # which talks to authd (BSD/usr.sbin/authd), with its headers; only
 # AuthorizationExecuteWithPrivileges is ours (AuthorizationExecute.c).
 MINKAR_SRCS = SecBase.c AuthorizationExecute.c Keychain.c Crypto.c CertFields.c CMS.c Transform.c \
-	Policy.c Trust.c SecTask.c Identity.c SecureTransport.c SecRandom.c
+	Policy.c Trust.c SecTask.c Identity.c SecureTransport.c SecRandom.c CertValues.c
 SRCS = ${MINKAR_SRCS} Authorization.c authutilities.c
 HEADERS = Security.h SecBase.h SecBaseErrors.h include/Security/Authorization.h include/Security/AuthorizationTags.h \
 	include/Security/AuthorizationDB.h include/Security/AuthorizationPlugin.h SecItem.h SecKeychain.h SecCertificate.h SecKey.h SecImportExport.h SecTransform.h SecPolicy.h \
