@@ -18,7 +18,6 @@ SRCS= \
 	CALayer.m \
 	CAYUVImage.c \
 	CAShapeLayer.m \
-	CAGradientLayer.m \
 	CALayerContext.m \
 	CAMetalLayer.m \
 	CAOpenGLLayer.m \
@@ -46,7 +45,6 @@ HEADERS= \
 	CASpringAnimation.h \
 	CALayer.h \
 	CAShapeLayer.h \
-	CAGradientLayer.h \
 	CALayerContext.h \
 	CAMetalLayer.h \
 	CAOpenGLLayer.h \

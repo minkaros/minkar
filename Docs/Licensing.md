@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->124 marks in 78 files: 25 Minkar's own, 38 waiting and 61 open (56 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->125 marks in 79 files: 25 Minkar's own, 38 waiting and 62 open (57 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -343,7 +343,7 @@ it).
 | `NSWindow.m`, `NSScrollView.m`, `NSFont.m` (AppKit) | The strings of `NSWindowDidChangeScreenNotification`, `NSWindowDidChangeOcclusionStateNotification`, the three `NSScrollView*LiveScrollNotification`s and `NSFontSetChangedNotification`: the documentation gives the names, not the strings (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name (decided 16 Dec 2026): iTerm2 observes them by symbol |
 | `NSBitmapImageRep.m`, `NSImageRep.m`, `NSImageStandardImages.m`, `NSOutlineView.m`, `NSAttributedString.m` (AppKit) | The strings of `NSImageFrameCount`, `NSImageCurrentFrame`, `NSImageCurrentFrameDuration`, `NSImageHintInterpolation`, `NSImageNameTouchBarColorPickerFill`, `NSOutlineViewDisclosureButtonKey` and `NSWritingDirectionAttributeName` (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name (decided 16 Dec 2026): iTerm2 passes them back by symbol |
 | `NSAttributedString.m` (Foundation) | The string of `NSPresentationIntentAttributeName` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; the attribute is kept, not applied |
-| `CAKeyframeAnimation.m`, `CAGradientLayer.m`, `CAEmitterLayer.m` (QuartzCore) | The strings of `kCAAnimationLinear`, `kCAGradientLayerConic`, `kCAEmitterLayerPoint` and `kCAEmitterLayerAdditive`, and of the defaults they stand beside (the axial gradient, the unordered render mode) (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name; the axial type and the unordered mode are held as nil |
+| `CAKeyframeAnimation.m`, `CAEmitterLayer.m` (QuartzCore) | The strings of `kCAAnimationLinear`, `kCAEmitterLayerPoint` and `kCAEmitterLayerAdditive`, and of the default they stand beside (the unordered render mode) (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name; the unordered mode is held as nil |
 | `CTFontDescriptor.m` (CoreText) | The strings of `kCTFontFeatureTypeNameKey`, `kCTFontFeatureTypeSelectorsKey` and `kCTFontFeatureSelectorNameKey` (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name (decided 16 Dec 2026) |
 | `CGColorSpace.m`, `CGContext.m`, `CGWindowList.m` (CoreGraphics) | The string of `kCGColorSpaceExtendedDisplayP3`; the signatures of `CGContextSetFontSmoothingStyle`, `CGContextGetFontSmoothingStyle` and `CGSDefaultConnectionForThread` (only their names are known, from iTerm2's imports) (18 Dec 2026, group cr/iterm2-libs) | The color space holds its own name, as the other names there do, and is matched by Display P3's profile; the smoothing style is an `int` kept with the context and read back; the connection takes no argument and is the process's one |
 | `AXUIElement.c` (ApplicationServices) | The string of `kAXTrustedCheckOptionPrompt` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; no process is trusted, so asking is a noisy stub |
