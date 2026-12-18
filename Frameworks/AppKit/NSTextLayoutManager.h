@@ -14,7 +14,9 @@
 #import <Foundation/NSGeometry.h>
 #import <AppKit/AppKitExport.h>
 
-@class NSTextContainer, NSTextContentManager, NSArray;
+#import <Foundation/NSArray.h>
+
+@class NSTextContainer, NSTextContentManager;
 
 NS_ASSUME_NONNULL_BEGIN
 

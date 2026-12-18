@@ -11,7 +11,10 @@
 #import <AppKit/NSTouchBar.h>
 #import <Foundation/NSRange.h>
 
-@class NSAttributedString, NSArray, NSString, NSView, NSCandidateListTouchBarItem;
+#import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
+
+@class NSAttributedString, NSView, NSCandidateListTouchBarItem;
 @protocol NSTextInputClient;
 
 NS_ASSUME_NONNULL_BEGIN

@@ -11,7 +11,11 @@
 #import <Foundation/NSObject.h>
 #import <AppKit/NSPasteboard.h>
 
-@class NSArray, NSDictionary, NSError, NSOperationQueue, NSString, NSURL;
+#import <Foundation/NSArray.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSString.h>
+
+@class NSError, NSOperationQueue, NSURL;
 
 NS_ASSUME_NONNULL_BEGIN
 

@@ -9,6 +9,7 @@
  */
 
 #import <AppKit/NSTouch.h>
+#import <Foundation/NSZone.h>
 
 @implementation NSTouch
 

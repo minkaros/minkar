@@ -13,7 +13,10 @@
 #import <Foundation/NSObject.h>
 #import <AppKit/AppKitExport.h>
 
-@class NSArray, NSString, NSLocale, NSFontDescriptor;
+#import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
+
+@class NSLocale, NSFontDescriptor;
 
 NS_ASSUME_NONNULL_BEGIN
 

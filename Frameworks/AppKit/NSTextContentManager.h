@@ -13,7 +13,9 @@
 #import <Foundation/NSObject.h>
 #import <AppKit/AppKitExport.h>
 
-@class NSArray, NSAttributedString, NSTextStorage, NSTextLayoutManager;
+#import <Foundation/NSArray.h>
+
+@class NSAttributedString, NSTextStorage, NSTextLayoutManager;
 
 NS_ASSUME_NONNULL_BEGIN
 
