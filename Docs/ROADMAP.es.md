@@ -228,7 +228,7 @@ Detalle en [SwiftUI.md](SwiftUI.md).
 
 - [ ] SU0 — El inventario de símbolos informa de lo que importan de SwiftUI las apps designadas; en la CI.
 - [x] SU0b — La revisión de sala limpia y de licencias de SwiftCrossUI, aprobada el 21 nov 2026.
-- [ ] SU1 — El diseño, [SwiftUI.md](SwiftUI.md); propuesto.
+- [x] SU1 — El diseño, [SwiftUI.md](SwiftUI.md); aprobado el 18 dic 2026.
 - [ ] SU2 — SwiftCrossUI importado; las apps de prueba de SwiftUI de Minkar muestran sus ventanas. Después de 19.6.0.
 - [ ] SU3 — Cada símbolo de SwiftUI que importan los binarios designados existe con el mismo nombre y la misma disposición.
 - [ ] SU4 — Arranca un binario publicado que enlaza SwiftUI (candidata: iTerm2).
