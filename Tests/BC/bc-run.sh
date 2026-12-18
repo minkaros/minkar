@@ -381,6 +381,19 @@ action_VLC() {
 	echo "a sound file opened, its name on the window"
 }
 
+action_Transmission() {
+	# A torrent of one 15-byte file (bc-sample.txt, "minkar gate BC" and
+	# a newline; one piece, its SHA-1 written in), with no tracker, opened
+	# as from Files: Transmission shows it by its name.
+	printf 'd4:infod6:lengthi15e4:name13:bc-sample.txt12:piece lengthi16384e6:pieces20:\376U\254\241\347\251l\364,\004\035VR6\177\210\351$xBee' \
+	    > "$work/bc-sample.torrent"
+	[ -n "$user" ] && chown "$user" "$work/bc-sample.torrent"
+	chmod 644 "$work/bc-sample.torrent"
+	as_user "open -a '$app' '$work/bc-sample.torrent'" > /dev/null 2>&1
+	wait_for 15 titled bc-sample || { echo "the torrent is not shown (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	echo "a torrent opened, its name shown"
+}
+
 # A child that ended stays a zombie until waited for, and kill -0 still
 # finds it.
 alive() {
