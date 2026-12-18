@@ -1,0 +1,65 @@
+--- a/Sources/Crypto/KEM/MLKEM.swift
++++ b/Sources/Crypto/KEM/MLKEM.swift
+@@ -131,7 +131,8 @@
+             }
+             let seed = Data(integrityCheckedRepresentation).subdata(in: 0..<MLKEMPrivateKeyImpl<MLKEM768>.seedSize)
+             let publicKeyHashData = Data(integrityCheckedRepresentation).subdata(in: MLKEMPrivateKeyImpl<MLKEM768>.seedSize..<integrityCheckedRepresentation.count)
+-            let publicKeyHash = SHA3_256Digest(copying: publicKeyHashData.bytes)
++            // Minkar: its Foundation has no `Data.bytes`.
++            let publicKeyHash = publicKeyHashData.withBytes { SHA3_256Digest(copying: $0) }
+ 
+             self.impl = try MLKEMPrivateKeyImpl<MLKEM768>(seedRepresentation: seed, publicKeyHash: publicKeyHash)
+         }
+@@ -302,7 +303,8 @@
+             }
+             let seed = Data(integrityCheckedRepresentation).subdata(in: 0..<MLKEMPrivateKeyImpl<MLKEM1024>.seedSize)
+             let publicKeyHashData = Data(integrityCheckedRepresentation).subdata(in: MLKEMPrivateKeyImpl<MLKEM1024>.seedSize..<integrityCheckedRepresentation.count)
+-            let publicKeyHash = SHA3_256Digest(copying: publicKeyHashData.bytes)
++            // Minkar: its Foundation has no `Data.bytes`.
++            let publicKeyHash = publicKeyHashData.withBytes { SHA3_256Digest(copying: $0) }
+ 
+             self.impl = try MLKEMPrivateKeyImpl<MLKEM1024>(seedRepresentation: seed, publicKeyHash: publicKeyHash)
+         }
+--- a/Sources/Crypto/Signatures/MLDSA.swift
++++ b/Sources/Crypto/Signatures/MLDSA.swift
+@@ -163,7 +163,8 @@
+ 
+             let seed = Data(integrityCheckedRepresentation).subdata(in: 0..<seedSize)
+             let publicKeyHashData = Data(integrityCheckedRepresentation).subdata(in: seedSize..<integrityCheckedRepresentation.count)
+-            let publicKeyHash = SHA3_256Digest(copying: publicKeyHashData.bytes)
++            // Minkar: its Foundation has no `Data.bytes`.
++            let publicKeyHash = publicKeyHashData.withBytes { SHA3_256Digest(copying: $0) }
+ 
+             self.impl = try MLDSAPrivateKeyImpl<MLDSA65>(seedRepresentation: seed, publicKeyHash: publicKeyHash)
+         }
+@@ -318,7 +319,8 @@
+ 
+             let seed = Data(integrityCheckedRepresentation).subdata(in: 0..<seedSize)
+             let publicKeyHashData = Data(integrityCheckedRepresentation).subdata(in: seedSize..<integrityCheckedRepresentation.count)
+-            let publicKeyHash = SHA3_256Digest(copying: publicKeyHashData.bytes)
++            // Minkar: its Foundation has no `Data.bytes`.
++            let publicKeyHash = publicKeyHashData.withBytes { SHA3_256Digest(copying: $0) }
+ 
+             self.impl = try MLDSAPrivateKeyImpl<MLDSA87>(seedRepresentation: seed, publicKeyHash: publicKeyHash)
+         }
+--- a/Sources/Crypto/Util/Backports.swift
++++ b/Sources/Crypto/Util/Backports.swift
+@@ -18,7 +18,8 @@
+ import Foundation
+ #endif
+ 
+-#if compiler(<6.4)
++// Minkar: its Foundation has no `ContiguousBytes.withBytes`, whatever the
++// compiler.
+ @available(macOS 10.14.4, iOS 12.2, watchOS 5.2, tvOS 12.2, visionOS 1.0, *)
+ extension ContiguousBytes {
+     func withBytes<R>(_ body: (RawSpan) throws -> R) rethrows -> R {
+@@ -26,6 +27,8 @@
+     }
+ }
+ 
++#if compiler(<6.4)
++
+ @available(macOS 10.14.4, iOS 12.2, watchOS 5.2, tvOS 12.2, visionOS 1.0, *)
+ extension MutableRawSpan {
+     subscript(_ byteOffset: Int) -> UInt8 {

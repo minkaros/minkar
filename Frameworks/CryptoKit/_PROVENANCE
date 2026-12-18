@@ -29,9 +29,21 @@ swift-overlays group):
   copyright..."); config.h and KeccakP-1600-opt64-config.h carry no notice
   and take swift-crypto's Apache-2.0; shims: Apache-2.0 per header.
 
-Changes made when it is built (Makefile), no patches: canImport(CryptoKit)
-becomes false, Crypto.X becomes CryptoKit.X, and CryptoBoringWrapper is
-imported @_implementationOnly.
+Changes made when it is built (Makefile): canImport(CryptoKit) becomes
+false, Crypto.X becomes CryptoKit.X, and CryptoBoringWrapper's sources are
+built into the CryptoKit module (its import goes; its Data+Span.swift and
+RandomBytes.swift, which Crypto's Data+ArraySpan.swift and RNG_boring.swift
+repeat, are left out, and its CryptoKitErrors_boring.swift is renamed
+CryptoBoringWrapperErrors_boring.swift, as Crypto has a file of that name). Our patches
+(patches/, Apache-2.0 as the files they change), where Minkar's Foundation
+lacks the Span API swift-crypto 5.2.0 calls: 0001 opens an AEAD box
+through Data.withUnsafeMutableBytes, the path swift-crypto keeps for
+visionOS 1.0 (no Data.mutableBytes); 0002 keeps swift-crypto's own
+ContiguousBytes.withBytes, which it leaves to Foundation from Swift 6.4,
+and hashes ML-DSA's and ML-KEM's public key through it (no Data.bytes).
+0003 makes three initializers of internal key types @usableFromInline
+instead of @inlinable: with library evolution (SwiftPM builds swift-crypto
+without it), an inlinable initializer cannot set a stored property.
 
 The module is named CryptoKit so that the mangled names the designated
 apps import (~/importados-swift.tsv of the group) are its own; the install
