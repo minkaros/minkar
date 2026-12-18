@@ -654,6 +654,10 @@ Globals:
   Availability: nonswift
 - Name: CGRectZero
   Availability: nonswift
+- Name: CGRectNull
+  SwiftName: CGRect.null  # Minkar: as documented
+- Name: CGRectInfinite
+  SwiftName: CGRect.infinite  # Minkar: as documented
 - Name: CGAffineTransformIdentity
   Availability: nonswift
 # The below are not available in Swift

@@ -34,8 +34,7 @@ typedef uint32_t CGWindowID;
  */
 #define kCGNullWindowID ((CGWindowID)0)
 
-typedef uint32_t CGWindowListOption;
-enum {
+typedef CF_OPTIONS(uint32_t, CGWindowListOption) {
     kCGWindowListOptionAll                 = 0,
     kCGWindowListOptionOnScreenOnly        = (1 << 0),
     kCGWindowListOptionOnScreenAboveWindow = (1 << 1),
@@ -83,8 +82,7 @@ COREGRAPHICS_EXPORT CFArrayRef CGWindowListCopyWindowInfo(CGWindowListOption opt
 /* Descriptions for the windows in an array from CGWindowListCreate. */
 COREGRAPHICS_EXPORT CFArrayRef CGWindowListCreateDescriptionFromArray(CFArrayRef windowArray);
 
-typedef uint32_t CGWindowImageOption;
-enum {
+typedef CF_OPTIONS(uint32_t, CGWindowImageOption) {
     kCGWindowImageDefault             = 0,
     kCGWindowImageBoundsIgnoreFraming = (1 << 0),
     kCGWindowImageShouldBeOpaque      = (1 << 1),

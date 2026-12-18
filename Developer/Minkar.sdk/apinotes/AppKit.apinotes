@@ -584,6 +584,11 @@ Classes:
   - Selector: 'searchString:inUserInterfaceItemString:searchRange:foundRange:'
     SwiftName: searchString(_:inUserInterfaceItemString:range:found:)
     MethodKind: Instance
+  Properties:
+  - Name: sharedApplication
+    PropertyKind: Class
+    SwiftName: shared
+    Nullability: N  # Minkar: non-optional, as documented
 - Name: NSArrayController
   Methods:
   - Selector: 'addObjects:'
