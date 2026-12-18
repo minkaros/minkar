@@ -40,6 +40,9 @@ SUBDIR += CoreText
 # passwords through opendirectoryd, for loginwindow and the Users pane.
 SUBDIR += OpenDirectory/Core
 SUBDIR += OpenDirectory
+# libsqlite3 (BSD/lib, a stage later), built here first: Security's code
+# signing includes its header, and CoreData links it.
+SUBDIR += ../BSD/lib/libsqlite3
 # Security: Minkar's own subset for now (the APSL sources beside it are
 # to replace it). On CoreFoundation only; before CUPS, whose configure
 # links its checks with it.
