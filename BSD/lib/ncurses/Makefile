@@ -1,7 +1,7 @@
 # ncurses, from ravynOS.
 # Modifications Copyright (c) 2026 The Minkar contributors
 
-all: ${.OBJDIR}/.installed
+all: ${.OBJDIR}/.installed ${.OBJDIR}/.installed-5.4
 
 # gmake gets as many jobs as this make (MAKEFLAGS is cleared: bmake's
 # flags mean nothing to it).
@@ -59,4 +59,26 @@ ${.OBJDIR}/.installed: ${.OBJDIR}/lib/libncurses.6.dylib ${HOST_TIC}
 	rm -f ${SYSROOT_DIR}/usr/bin/${CpuArch}-apple-darwin19-* \
 	    ${SYSROOT_DIR}/usr/share/man/man1/${CpuArch}-apple-darwin19-*
 	MAKEFLAGS="" tic_path=${HOST_TIC} ${TOOLS}/gmake install DESTDIR=${SYSROOT_DIR}
+	touch ${.TARGET}
+
+# libncurses.5.4: for binaries linked against /usr/lib/libncurses.5.4.dylib.
+# It re-exports libncurses.6 and adds the terminfo variables (cur_term,
+# boolnames, numnames, strnames) that the reentrant build has only as
+# functions (minkar-compat/ncurses54.c).
+COMPAT54 = ${.OBJDIR}/minkar-compat/libncurses.5.4.dylib
+${COMPAT54}: ${.OBJDIR}/lib/libncurses.6.dylib ${.CURDIR}/minkar-compat/ncurses54.c
+	mkdir -p ${.OBJDIR}/minkar-compat
+	${CC} -O2 -dynamiclib --sysroot=${MINKAR_SDKROOT} \
+	    -mmacos-version-min=${MACOS_VERSION_MIN} -fuse-ld=${LD} \
+	    -I${.OBJDIR}/include -I${.CURDIR}/include \
+	    -install_name /usr/lib/libncurses.5.4.dylib \
+	    -compatibility_version 5.4.0 -current_version 5.4.0 \
+	    -Wl,-reexport_library,${.OBJDIR}/lib/libncurses.6.dylib \
+	    -o ${.TARGET} ${.CURDIR}/minkar-compat/ncurses54.c
+
+${.OBJDIR}/.installed-5.4: ${COMPAT54} ${.OBJDIR}/.installed
+.for d in ${MINKAR_SDKROOT} ${SYSROOT_DIR}
+	mkdir -p ${d}/usr/lib
+	rsync -cL ${COMPAT54} ${d}/usr/lib/libncurses.5.4.dylib
+.endfor
 	touch ${.TARGET}
