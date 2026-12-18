@@ -18,7 +18,7 @@ CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 # dyld does not compare compatibility versions.
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wl,-install_name,/usr/lib/libaprutil-1.0.dylib \
-	-Wl,-compatibility_version,1.0.0 -Wl,-current_version,1.0.0 \
+	-Wl,-compatibility_version,4.0.0 -Wl,-current_version,4.0.0 \
 	-Wl,-exported_symbols_list,${.CURDIR}/exports.txt
 
 MK_MANCOMPRESS = no
@@ -26,7 +26,7 @@ MAN =
 
 all: ${.OBJDIR}/libaprutil-1.0.dylib
 
-${.OBJDIR}/libaprutil-1.0.dylib: lib${LIB}.a ${.CURDIR}/exports.txt
+${.OBJDIR}/libaprutil-1.0.dylib: lib${LIB}.a ${.CURDIR}/exports.txt ${.CURDIR}/Makefile
 	${CC} -fuse-ld=${LD} -shared -dylib -o ${.TARGET} \
 		-Wl,-force_load,${.OBJDIR}/lib${LIB}.a ${LDFLAGS}
 .for d in ${MINKAR_SDKROOT} ${SYSROOT_DIR}

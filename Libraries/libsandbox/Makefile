@@ -28,7 +28,7 @@ MAN =
 
 all: ${.OBJDIR}/libsandbox.1.dylib
 
-${.OBJDIR}/libsandbox.1.dylib: lib${LIB}.a ${.CURDIR}/exports.txt
+${.OBJDIR}/libsandbox.1.dylib: lib${LIB}.a ${.CURDIR}/exports.txt ${.CURDIR}/Makefile
 	${CC} -fuse-ld=${LD} -shared -dylib -o ${.TARGET} \
 		-Wl,-force_load,${.OBJDIR}/lib${LIB}.a ${LDFLAGS}
 .for d in ${MINKAR_SDKROOT} ${SYSROOT_DIR}
