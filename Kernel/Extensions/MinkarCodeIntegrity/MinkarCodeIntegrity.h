@@ -60,7 +60,15 @@ OSObject *mci_entitlements_create(void);
 /* dyld's policy for a process (AMFIInterface.cpp). */
 uint64_t mci_dyld_policy(struct proc *p, uint64_t input);
 
-/* mpo_policy_syscall's calls (__mac_syscall("MinkarCodeIntegrity", ...)). */
+/* The provisioning profile service (ProfileService.cpp, ProfileService.h). */
+int mci_profile_init(void);
+int mci_profile_wait(struct proc *p, user_addr_t arg);
+int mci_profile_reply(struct proc *p, user_addr_t arg);
+/* 0 when profilecheckd allows p's launch; else EPERM and why, in reason. */
+int mci_profile_check(struct proc *p, struct cs_blob *blob, char *reason, size_t reasonlen);
+
+/* mpo_policy_syscall's calls (__mac_syscall("MinkarCodeIntegrity", ...));
+   2 and 3 are the profile service's (ProfileService.h). */
 #define MCI_SYSCALL_DYLD_POLICY	1
 struct mci_dyld_policy_args {
 	uint64_t input;		/* dyld's input flags */

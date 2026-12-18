@@ -38,12 +38,14 @@
  * apps, the identity and provisioning profile ones
  * (com.apple.application-identifier, com.apple.developer.*): those let a
  * validly signed app start but give it no privilege, as no Minkar service
- * grants access on them (their profile is not checked yet). A signature
- * outside the trust cache that carries a restricted one is refused, and
- * its exec fails.
+ * grants access on them. A program signed outside the trust cache whose
+ * signature carries a restricted one starts only if its provisioning
+ * profile allows it: profilecheckd decides, asked at every launch
+ * (check_launch, ProfileService.cpp), and with no answer the launch fails.
  */
 
 #include "MinkarCodeIntegrity.h"
+#include "ProfileService.h"
 
 #include <IOKit/IOLocks.h>
 #include <libkern/c++/OSDictionary.h>
@@ -64,6 +66,8 @@ extern "C" {
 #include <kern/cs_blobs.h>
 #include <kern/trustcache.h>
 #include <security/mac_policy.h>
+
+vnode_t proc_getexecutablevnode(proc_t p);
 }
 
 #define TRUST_CACHE_PATH	"/System/Library/Security/TrustCache"
@@ -251,21 +255,21 @@ check_signature(struct vnode *vp, struct label *label __unused,
 
 	platform = in_trust_cache(csblob_get_cdhash(blob), csblob_get_hashtype(blob));
 	if (!platform) {
+		/*
+		 * A restricted entitlement is judged at launch (check_launch),
+		 * against the program's provisioning profile; entitlements that
+		 * cannot be read are refused here.
+		 */
 		error = find_restricted_entitlement(blob, entitlement, sizeof(entitlement));
-		if (error || entitlement[0] != '\0') {
+		if (error) {
 			char path[MAXPATHLEN];
 			int pathlen = sizeof(path);
 			if (vn_getpath(vp, path, &pathlen) != 0) {
 				strlcpy(path, "(unknown path)", sizeof(path));
 			}
 			char reason[256];
-			if (error) {
-				snprintf(reason, sizeof(reason),
-				    "its entitlements cannot be read (error %d)", error);
-			} else {
-				snprintf(reason, sizeof(reason),
-				    "restricted entitlement %s outside the trust cache", entitlement);
-			}
+			snprintf(reason, sizeof(reason),
+			    "its entitlements cannot be read (error %d)", error);
 			LOG("refused %s: %s", path, reason);
 			/*
 			 * A fatal failure makes the exec fail (the image activator
@@ -315,6 +319,57 @@ check_signature(struct vnode *vp, struct label *label __unused,
 }
 
 /*
+ * Every launch (exec, posix_spawn), after the image is loaded: a program
+ * signed outside the trust cache whose signature asks for a restricted
+ * entitlement starts only if profilecheckd says that its provisioning
+ * profile allows it. Asked each time, as a profile is judged at the
+ * launch's date.
+ */
+static int
+check_launch(proc_t p, pid_t original_parent_id __unused, pid_t responsible_pid __unused,
+    void *macpolicyattr __unused, size_t macpolicyattrlen __unused,
+    launch_constraint_data_t lcd __unused, char **fatal_failure_desc, size_t *fatal_failure_desc_len)
+{
+	struct cs_blob *blob = csproc_get_blob(p);
+	char entitlement[128];
+	char reason[MCI_PROFILE_REASON_MAX + 160];
+	char why[MCI_PROFILE_REASON_MAX];
+
+	if (blob == NULL || csblob_get_platform_binary(blob)) {
+		return 0;
+	}
+	if (find_restricted_entitlement(blob, entitlement, sizeof(entitlement)) != 0) {
+		snprintf(reason, sizeof(reason), "its entitlements cannot be read");
+	} else if (entitlement[0] == '\0') {
+		return 0;
+	} else if (mci_profile_check(p, blob, why, sizeof(why)) == 0) {
+		return 0;
+	} else {
+		snprintf(reason, sizeof(reason),
+		    "restricted entitlement %s outside the trust cache: %s", entitlement, why);
+	}
+
+	char path[MAXPATHLEN];
+	int pathlen = sizeof(path);
+	vnode_t vp = proc_getexecutablevnode(p);
+	if (vp == NULLVP || vn_getpath(vp, path, &pathlen) != 0) {
+		strlcpy(path, "(unknown path)", sizeof(path));
+	}
+	if (vp != NULLVP) {
+		vnode_put(vp);
+	}
+	LOG("refused %s: %s", path, reason);
+	size_t len = strlen(reason) + 1;
+	char *desc = (char *)IOMallocData(len);
+	if (desc != NULL) {
+		memcpy(desc, reason, len);
+		*fatal_failure_desc = desc;
+		*fatal_failure_desc_len = len;
+	}
+	return EPERM;
+}
+
+/*
  * __mac_syscall("MinkarCodeIntegrity", call, arg): MCI_SYSCALL_DYLD_POLICY
  * answers dyld (Libraries/dyld/minkar/dyld_stubs.c) for the calling process.
  */
@@ -324,6 +379,12 @@ policy_syscall(struct proc *p, int call, user_addr_t arg)
 	struct mci_dyld_policy_args args;
 	int error;
 
+	if (call == MCI_SYSCALL_PROFILE_WAIT) {
+		return mci_profile_wait(p, arg);
+	}
+	if (call == MCI_SYSCALL_PROFILE_REPLY) {
+		return mci_profile_reply(p, arg);
+	}
 	if (call != MCI_SYSCALL_DYLD_POLICY) {
 		return ENOSYS;
 	}
@@ -363,8 +424,14 @@ MinkarCodeIntegrity_start(kmod_info_t *ki __unused, void *data __unused)
 	if (sLock == NULL) {
 		return KERN_FAILURE;
 	}
+	if (mci_profile_init() != 0) {
+		IOLockFree(sLock);
+		sLock = NULL;
+		return KERN_FAILURE;
+	}
 	mci_register_interfaces();
 	sOps.mpo_vnode_check_signature = check_signature;
+	sOps.mpo_proc_check_launch_constraints = check_launch;
 	sOps.mpo_policy_syscall = policy_syscall;
 	error = mac_policy_register(&sConf, &sHandle, data);
 	if (error) {
