@@ -79,7 +79,7 @@ real(const char *name)
 }
 
 #define REAL(type, name) \
-	static type real_##name; \
+	static __typeof__(type) real_##name; \
 	if (real_##name == NULL) \
 		real_##name = (type)real(#name)
 
