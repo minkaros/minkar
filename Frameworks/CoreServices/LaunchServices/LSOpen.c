@@ -193,20 +193,20 @@ OSStatus
 LSCanURLAcceptURL(CFURLRef inItemURL, CFURLRef inTargetURL, LSRolesMask inRoleMask,
     LSAcceptanceFlags inFlags, Boolean *outAcceptsItem)
 {
-	char target[PATH_MAX], app[PATH_MAX];
+	char path[PATH_MAX], target[PATH_MAX], app[PATH_MAX];
 
 	(void)inFlags;
 	if (inItemURL == NULL || inTargetURL == NULL || outAcceptsItem == NULL)
 		return paramErr;
 	*outAcceptsItem = false;
-	if (!CFURLGetFileSystemRepresentation(inTargetURL, true, (UInt8 *)target, sizeof(target)) ||
-	    realpath(target, target) == NULL)
+	if (!CFURLGetFileSystemRepresentation(inTargetURL, true, (UInt8 *)path, sizeof(path)) ||
+	    realpath(path, target) == NULL)
 		return noErr;
 	CFArrayRef apps = LSCopyApplicationURLsForURL(inItemURL, inRoleMask);
 	for (CFIndex i = 0; apps != NULL && i < CFArrayGetCount(apps) && !*outAcceptsItem; i++) {
 		CFURLRef url = CFArrayGetValueAtIndex(apps, i);
-		if (CFURLGetFileSystemRepresentation(url, true, (UInt8 *)app, sizeof(app)) &&
-		    realpath(app, app) != NULL && strcmp(app, target) == 0)
+		if (CFURLGetFileSystemRepresentation(url, true, (UInt8 *)path, sizeof(path)) &&
+		    realpath(path, app) != NULL && strcmp(app, target) == 0)
 			*outAcceptsItem = true;
 	}
 	if (apps != NULL)
