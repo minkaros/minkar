@@ -99,7 +99,11 @@ module Darwin [system] [extern_c] {
   module MacTypes { header "MacTypes.h" export * }
   module uuid { header "uuid/uuid.h" export * }
   module malloc { header "malloc/malloc.h" export * }
-  module os_lock { header "os/lock.h" export * }
+  // os.lock: the name Swift's own libraries import (Observation's Locking.swift).
+  module os {
+    module lock { header "os/lock.h" export * }
+    export *
+  }
   module libkern { header "libkern/OSAtomic.h" export * }
   module err { header "err.h" export * }
   module getopt { header "getopt.h" export * }
