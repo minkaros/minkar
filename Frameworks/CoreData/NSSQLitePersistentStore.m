@@ -601,6 +601,9 @@ static BOOL writeMetadata(sqlite3 *db, NSDictionary *metadata, NSString *uuid) {
    NSDictionary *pragmas=[[self options] objectForKey:NSSQLitePragmasOption];
    for(NSString *pragma in pragmas)
     execute(DB, [NSString stringWithFormat:@"PRAGMA %@=%@", pragma, [pragmas objectForKey:pragma]], NULL);
+   /* The file rebuilt as it is added, when asked. */
+   if(![self isReadOnly] && [[[self options] objectForKey:NSSQLiteManualVacuumOption] boolValue])
+    execute(DB, @"VACUUM", NULL);
 
    BOOL migrate=[[[self options] objectForKey:NSMigratePersistentStoresAutomaticallyOption] boolValue] &&
                 [[[self options] objectForKey:NSInferMappingModelAutomaticallyOption] boolValue];
