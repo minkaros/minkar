@@ -22,7 +22,7 @@ binarios designados solo los de iTerm2 y VSCodium usan chained fixups, y ninguno
 todavía a dyld: iTerm2 se detiene en su firma y VSCodium en su imagen de disco APFS.
 
 <!-- compat:matrix:begin -->
-_Comprobado: 2026-12-17 on cf7a74d4b7; ProductVersion 26.0; the gate took 11 minutes._
+_Comprobado: 2026-12-18 on b55d87075a; ProductVersion 26.0; the gate took 12 minutes._
 
 9 de 16 apps funcionan; 2 más muestran una ventana.
 
@@ -32,17 +32,17 @@ _Comprobado: 2026-12-17 on cf7a74d4b7; ProductVersion 26.0; the gate took 11 min
 | --- | --- | --- | --- | --- | --- | --- |
 | Firefox | 160.0 | 10.15 | arm64, x86_64 | `works` | sí | as minkar; a window at 0,22, 1280x708; menus, About, a local page loaded, its title shown, Quit and a second launch |
 | HexFiend | 2.18.1 | 10.14.6 | arm64, x86_64 | `works` | sí | as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch |
-| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1009,11; its menu, on and off (caffeinate running), Quit and a second launch |
+| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1014,11; its menu, on and off (caffeinate running), Quit and a second launch |
 | Platypus | 5.4.1 | 10.11 | arm64, x86_64 | `works` | sí | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
-| Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | sí | as minkar; a window at 322,97, 892x633; menus, About, its list of open files has rows (launchd (180)), Quit and a second launch |
+| Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | sí | as minkar; a window at 322,97, 892x633; menus, About, its list of open files has rows (launchd (150)), Quit and a second launch |
 | TextMate | 2.0.23 | 10.12 | arm64, x86_64 | `works` | sí | as minkar; a window at 426,164, 427x425; menus, About, a document typed into and saved, Quit and a second launch |
 
 ### Las apps designadas siguientes (BC5 en adelante)
 
 | App | Versión | Mínima | Arquitecturas | Resultado | Menús | Motivo |
 | --- | --- | --- | --- | --- | --- | --- |
-| Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | sí | as minkar; a window at 2,257, 621x529; works: no check of its own action yet |
-| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2392]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
+| Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | sí | as minkar; a window at 374,204, 532x392; works: no check of its own action yet |
+| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2349]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
 | iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/iTerm.app/Contents/MacOS/iTerm2: restricted entitlement keychain-access-groups outside the trust cache |
 | KeePassXC | 2.8.0 | 12.0 | x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/KeePassXC.app/Contents/MacOS/KeePassXC: restricted entitlement keychain-access-groups outside the trust cache |
 | LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `works` | sí | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
@@ -50,7 +50,7 @@ _Comprobado: 2026-12-17 on cf7a74d4b7; ProductVersion 26.0; the gate took 11 min
 | Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `window` | sí | as minkar; a window at 71,309, 480x309; works: no check of its own action yet |
 | UTM | 5.0.9 | 12.0 | arm64, x86_64 | `signature` | no | as minkar; MinkarCodeIntegrity: refused /Applications/UTM.app/Contents/MacOS/UTM: restricted entitlement com.apple.vm.device-access outside the trust cache |
 | VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `works` | sí | as minkar; a window at 418,22, 716x355; menus, About, a sound file opened, its name on the window, Quit and a second launch |
-| VSCodium | 1.143.17232 | 12.0 | x86_64 | `install` | no | hdiutil attach: hdiutil: attach failed - no mountable file systems |
+| VSCodium | 1.143.17232 | 12.0 | x86_64 | `no-load` | no | as minkar; dyld[3022]: Library not loaded: /System/Library/Frameworks/AVFAudio.framework/Versions/A/AVFAudio Referenced from: <4C4C44E5-5555-3144-A12E-92EF29D7B335> /Applications/VSCodium.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework Reason: tried: '/System/Libra |
 
 Resultados, del que menos llega al que más:
 
@@ -93,10 +93,10 @@ cambió.
 | Transmission | `window` | 0 | — |
 | Cyberduck | `window` | 1 | JavaRuntimeSupport |
 | KeePassXC | `signature` | 4 | ColorSync, libncurses.5.4.dylib, Network, PCSC |
-| IINA | `no-load` | 12 | ColorSync, CoreDisplay, CryptoKit, JavaScriptCore, libcharset.1.dylib, libswiftAppKit.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, PIP (private), SafariServices, SwiftUI |
-| UTM | `signature` | 14 | CryptoKit, Hypervisor, libarchive.2.dylib, libncurses.5.4.dylib, libsasl2.2.dylib, libswiftAppKit.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, libswiftVirtualization.dylib, MetalFX, ParavirtualizedGraphics, SwiftUI, vmnet |
-| iTerm2 | `signature` | 16 | Charts, Contacts, CryptoKit, DeviceCheck, JavaScriptCore, libaprutil-1.0.dylib, libncurses.5.4.dylib, libsandbox.1.dylib, libswiftAppKit.dylib, libswiftAVFoundation.dylib, libswiftCoreMedia.dylib, libswiftNetwork.dylib, libswiftos.dylib, libswiftUniformTypeIdentifiers.dylib, libswiftWebKit.dylib, SwiftUI |
-| VSCodium | `install` | 16 | AVFAudio, CoreBluetooth, CoreHaptics, CoreMediaIO, CoreML, CoreWLAN, CryptoTokenKit, ForceFeedback, GameController, GSS, libpmenergy.dylib, libpmsample.dylib, libsandbox.1.dylib, MediaAccessibility, Network, StoreKit |
+| IINA | `no-load` | 7 | ColorSync, CoreDisplay, libcharset.1.dylib, libswiftNetwork.dylib, PIP (private), SafariServices, SwiftUI |
+| iTerm2 | `signature` | 8 | Charts, Contacts, DeviceCheck, libaprutil-1.0.dylib, libncurses.5.4.dylib, libsandbox.1.dylib, libswiftNetwork.dylib, SwiftUI |
+| UTM | `signature` | 9 | Hypervisor, libarchive.2.dylib, libncurses.5.4.dylib, libsasl2.2.dylib, libswiftNetwork.dylib, MetalFX, ParavirtualizedGraphics, SwiftUI, vmnet |
+| VSCodium | `no-load` | 16 | AVFAudio, CoreBluetooth, CoreHaptics, CoreMediaIO, CoreML, CoreWLAN, CryptoTokenKit, ForceFeedback, GameController, GSS, libpmenergy.dylib, libpmsample.dylib, libsandbox.1.dylib, MediaAccessibility, Network, StoreKit |
 <!-- compat:libraries:end -->
 
 ## Frameworks que piden las apps designadas
