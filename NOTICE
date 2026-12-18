@@ -36,7 +36,9 @@ Apple open source (Darwin) - Apple Public Source License 2.0
 - CoreFoundation, CFNetwork, Security (Frameworks/Security/OSX,
   Frameworks/Security/securityd; code signing, built into
   Security.framework from libsecurity_codesigning, libsecurity_utilities
-  and libsecurity_cdsa_utilities), OpenDirectory, DirectoryService,
+  and libsecurity_cdsa_utilities; SecureTransport's public headers, from
+  OSX/libsecurity_ssl and Frameworks/Security/protocol, over Minkar's own
+  SecureTransport.c), OpenDirectory, DirectoryService,
   DiskArbitration (Frameworks/DiskArbitration/APPLE_LICENSE)
 - syslog, configd (BSD)
 
@@ -170,6 +172,17 @@ and .h are Minkar's own (BSD-2-Clause).
 PureDarwin - corecrypto (Kernel/Extensions/corecrypto, part): Apache
 License 2.0, as its repository's LICENSE.md states; see Kernel/_PROVENANCE
 
+PureDarwin - APFS (Kernel/Extensions/apfs, Kernel/Extensions/
+ApfsFileSystemDriver, BSD/sbin/apfs_util): the apfs kext and libapfsrw,
+MIT, Copyright (c) 2026 The PureDarwin Project, per their SPDX lines;
+apfs.util, MPL-2.0 OR BSD-2-Clause (used under BSD-2-Clause); the
+plists, BSD-2-Clause (PureDarwin's PUREDARWIN_LICENSE.txt). libapfsrw's
+third_party/utf8proc: MIT ("expat"), Copyright (c) 2014-2021 Steven G.
+Johnson, Jiahao Chen, Tony Kelman, Jonas Fonseca and other contributors,
+Copyright (c) 2009 Public Software Group e. V., with the Unicode data
+license for its tables (third_party/utf8proc/LICENSE.md). See
+Kernel/_PROVENANCE
+
 Intel - ACPICA (Kernel/Extensions/IOACPIFamily/acpica): Intel's ACPI
 license, BSD-3-Clause or GPL-2.0, at the user's choice, per its headers
 
@@ -262,6 +275,9 @@ Other components
 - XCTest, swift-corelibs-xctest 6.0 - Apache-2.0 with the Runtime Library
   Exception (Frameworks/XCTest/MANIFEST)
 - OpenCombine 0.14.0 - MIT (Frameworks/Combine/MANIFEST)
+- swift-crypto 5.2.0 (CryptoKit.framework) - Apache-2.0, with the BoringSSL
+  it vendors (commit 0226f30467f5) - Apache-2.0, and XKCP's Keccak code -
+  CC0-1.0 (Frameworks/CryptoKit/MANIFEST, Frameworks/CryptoKit/_PROVENANCE)
 - kiwi 1.4.8 (constraint solver) - BSD-3-Clause (Modified BSD)
   (Frameworks/AppKit/MANIFEST.kiwi)
 - ICU - Unicode License v3 (Libraries/ICU/LICENSE)
@@ -413,7 +429,9 @@ Minkar's own.
   WPE platform), from WebKit at its commit - LGPL-2.1-or-later and BSD-2-Clause, per
   file, a dynamic library (/usr/lib/webkit/libWPEWebKit-2.0.dylib)
   (BSD/lib/wpewebkit/MANIFEST; its LICENSE-LGPL-2.1 and LICENSE-APPLE,
-  installed in /usr/share/licenses/wpewebkit)
+  installed in /usr/share/licenses/wpewebkit); JavaScriptCore's public
+  headers, unmodified, in JavaScriptCore.framework - BSD-2-Clause
+  (Frameworks/JavaScriptCore/_PROVENANCE)
 - FFmpeg 9.0.2 (libavcodec, libavformat, libavutil, libswresample,
   libswscale) - LGPL-2.1-or-later,
   as built (no GPL or non-free parts), dynamic libraries in

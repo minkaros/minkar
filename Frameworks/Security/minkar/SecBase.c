@@ -44,14 +44,21 @@ CFStringRef SecCopyErrorMessageString(OSStatus status, void *reserved) {
 }
 
 /* One CF class per type; the instance's finalizer is its own. */
-CFTypeID _SecRegisterClass(CFTypeID *storage, const char *name, void (*finalize)(CFTypeRef)) {
+CFTypeID _SecRegisterClassWithEquality(CFTypeID *storage, const char *name, void (*finalize)(CFTypeRef),
+                                       Boolean (*equal)(CFTypeRef, CFTypeRef), CFHashCode (*hash)(CFTypeRef)) {
     if (*storage == 0) {
         CFRuntimeClass *cls = calloc(1, sizeof(CFRuntimeClass));
         cls->className = name;
         cls->finalize = finalize;
+        cls->equal = equal;
+        cls->hash = hash;
         *storage = _CFRuntimeRegisterClass(cls);
     }
     return *storage;
+}
+
+CFTypeID _SecRegisterClass(CFTypeID *storage, const char *name, void (*finalize)(CFTypeRef)) {
+    return _SecRegisterClassWithEquality(storage, name, finalize, NULL, NULL);
 }
 
 void *_SecCreateInstance(CFTypeID type, size_t size) {

@@ -237,6 +237,30 @@ SLSSetSymbolicHotKey(uint32_t hotKey, uint16_t keyCode, uint32_t modifiers, int 
 }
 
 int
+SLSRegisterAppHotKey(uint16_t keyCode, uint32_t modifiers, uint32_t identifier)
+{
+	int32_t result = kSLSErrorFailure;
+	mach_port_t server = SLSServerPort();
+
+	if (server == MACH_PORT_NULL ||
+	    ws_app_hotkey_register(server, keyCode, modifiers, identifier, &result) != KERN_SUCCESS)
+		return kSLSErrorFailure;
+	return result;
+}
+
+int
+SLSUnregisterAppHotKey(uint32_t identifier)
+{
+	int32_t result = kSLSErrorFailure;
+	mach_port_t server = SLSServerPort();
+
+	if (server == MACH_PORT_NULL ||
+	    ws_app_hotkey_unregister(server, identifier, &result) != KERN_SUCCESS)
+		return kSLSErrorFailure;
+	return result;
+}
+
+int
 SLSEventTapCreate(uint32_t location, uint32_t placement, uint32_t options, uint64_t mask,
     mach_port_t port, uint32_t *tap)
 {

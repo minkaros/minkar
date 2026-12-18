@@ -106,6 +106,8 @@ extern const CFStringRef kCVPixelBufferHeightKey;
 extern const CFStringRef kCVPixelBufferBytesPerRowAlignmentKey;
 extern const CFStringRef kCVPixelBufferIOSurfacePropertiesKey;
 extern const CFStringRef kCVPixelBufferOpenGLCompatibilityKey;
+/* Taken and without effect: the buffers are not OpenGL textures. */
+extern const CFStringRef kCVPixelBufferIOSurfaceOpenGLTextureCompatibilityKey;
 extern const CFStringRef kCVPixelBufferMetalCompatibilityKey;
 extern const CFStringRef kCVPixelBufferCGImageCompatibilityKey;
 extern const CFStringRef kCVPixelBufferCGBitmapContextCompatibilityKey;

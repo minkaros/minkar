@@ -88,6 +88,7 @@ static SLSConnectionID nextConnectionID = 1;
 	BOOL menuBar = WSEventsShowsMenuBar(dead);
 	unsigned windows = WSWindowsConnectionDied(dead);
 	WSTapsConnectionDied(dead);
+	WSHotKeysConnectionDied(dead);
 	WSEventsConnectionDied(dead, menuBar);
 	WSDisplayServicesConnectionDied(dead);
 	fprintf(stderr, "WindowServer: connection %d (pid %d) closed, %u window(s) released\n",

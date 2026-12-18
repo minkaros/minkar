@@ -20,6 +20,11 @@ extern "C" {
 
 typedef const struct __CTTypesetter *CTTypesetterRef;
 
+/* The embedding level of the whole text, a CFNumber: taken, without
+   effect yet (the typesetter lays text out left to right; there is no
+   bidirectional ordering). */
+CORETEXT_EXPORT const CFStringRef kCTTypesetterOptionForcedEmbeddingLevel;
+
 CORETEXT_EXPORT CFTypeID CTTypesetterGetTypeID(void);
 CORETEXT_EXPORT CTTypesetterRef CTTypesetterCreateWithAttributedString(CFAttributedStringRef string);
 CORETEXT_EXPORT CTTypesetterRef CTTypesetterCreateWithAttributedStringAndOptions(CFAttributedStringRef string,

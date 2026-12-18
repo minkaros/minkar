@@ -29,6 +29,8 @@
 /* Display fades, capture and the cursor over the window server's interface. */
 
 #include <math.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include "SkyLight.h"
 #include "WindowServer.h"	/* MIG user side */
@@ -242,6 +244,44 @@ SLSAssociateMouseAndCursorPosition(int connected)
 	if (server == MACH_PORT_NULL ||
 	    ws_cursor_associate(server, connected != 0, &result) != KERN_SUCCESS)
 		return kSLSErrorFailure;
+	return result;
+}
+
+int
+SLSCopyCursorImage(uint8_t **pixels, uint32_t *width, uint32_t *height, double *hotX,
+    double *hotY)
+{
+	int32_t result = kSLSErrorFailure;
+	mach_port_t server = SLSServerPort();
+	vm_offset_t data = 0;
+	mach_msg_type_number_t size = 0;
+	uint32_t w = 0, h = 0;
+	double hx = 0, hy = 0;
+
+	if (pixels == NULL || width == NULL || height == NULL || hotX == NULL || hotY == NULL)
+		return kSLSErrorIllegalArgument;
+	*pixels = NULL;
+	if (server == MACH_PORT_NULL ||
+	    ws_cursor_image(server, &result, &w, &h, &hx, &hy, (ws_pixels_t *)&data, &size) !=
+	    KERN_SUCCESS)
+		return kSLSErrorFailure;
+	if (result == kSLSErrorSuccess && size != (mach_msg_type_number_t)w * h * 4)
+		result = kSLSErrorFailure;
+	if (result == kSLSErrorSuccess) {
+		/* The caller frees it with free(), not vm_deallocate(). */
+		*pixels = malloc(size);
+		if (*pixels == NULL)
+			result = kSLSErrorFailure;
+		else {
+			memcpy(*pixels, (void *)data, size);
+			*width = w;
+			*height = h;
+			*hotX = hx;
+			*hotY = hy;
+		}
+	}
+	if (data != 0)
+		vm_deallocate(mach_task_self(), data, size);
 	return result;
 }
 

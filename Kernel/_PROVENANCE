@@ -1,6 +1,33 @@
 * Imported from GitHub: PureDarwin/PureDarwin.git
 - CMake build scripts
 - libkmod (SPDX:APSL-2.0)
+- Extensions/apfs, Extensions/ApfsFileSystemDriver and
+  ../BSD/sbin/apfs_util: PureDarwin's APFS (src/Kernel/Extensions/apfs,
+  src/Kernel/Extensions/ApfsFileSystemDriver, projects/libapfsrw's src/
+  apfsrw.c, apfsrw_kern.c, apfsrw_name.c, include/ and third_party/utf8proc,
+  src/Userspace/apfsutil's apfs.util.c and apfs.fs's Info.plist) at commit
+  2be95d0e314b83eced79e814d3359c0422aeae8a (2026-12-17; archive SHA-256
+  c53a105940d87c86be6349cbf6e7992b01f0d21387707524a5268032d1c4eaae),
+  imported unmodified on 2026-12-17 (SPDX:MIT; apfs.util MPL-2.0 OR
+  BSD-2-Clause; utf8proc MIT with the Unicode data license). Written, as
+  its README says, against the published APFS reference. Left out:
+  libapfsrw's userspace-only decoders (third_party/lzfse, BSD-3-Clause,
+  and third_party/libzbitmap, MIT, whose own notes say LZBITMAP was
+  reverse-engineered by black-box testing), its tools, tests and the CMake
+  files. Checked: no GPL text in any file.
+  Minkar's changes, each marked "Minkar" in the code: the build files
+  (Makefile, our own); ApfsFileSystemDriver's bundle identifier
+  (org.minkar.driver, was com.ravynos.driver) and its com.apple.kpi.mach
+  dependency; apfs_decmpfs.c (ours, BSD-2-Clause) and its hooks in
+  apfs_vnops.c (compressed files read and paged in through the kernel's
+  decmpfs, decompressed when opened for writing, their decmpfs xattrs
+  hidden; data-stream xattrs read at an offset; the size a getxattr read
+  returned); apfs_vfsops.c and apfs_iokit.cpp (a volume mounted once,
+  EBUSY after; containers told apart by their IOKit container as well as
+  their uuid); a symlink's size is its target's length; libapfsrw's
+  apfsrw.c (a data-stream field added to an inode written without one;
+  data-stream xattrs removed with their extents and blocks; a file's
+  xattrs removed with its last link). ../BSD/sbin/mount_apfs is ours.
 
 * Imported from GitHub: apple-oss-distributions (each project's own
   repository, at the tag the distribution-macOS repository lists for

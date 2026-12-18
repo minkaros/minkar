@@ -103,6 +103,11 @@ CORETEXT_EXPORT CFStringRef CTFontCopyFullName(CTFontRef self);
 CORETEXT_EXPORT CGFloat CTFontGetSize(CTFontRef self);
 CORETEXT_EXPORT size_t CTFontGetGlyphCount(CTFontRef self);
 CORETEXT_EXPORT bool CTFontGetGlyphsForCharacters(CTFontRef self, const UniChar *characters, CGGlyph *glyphs, size_t count);
+/* The glyph of a PostScript glyph name, or 0. */
+CORETEXT_EXPORT CGGlyph CTFontGetGlyphWithName(CTFontRef font, CFStringRef glyphName);
+/* For vertical text: from each glyph's horizontal origin to its vertical
+   origin, at the font's size. */
+CORETEXT_EXPORT void CTFontGetVerticalTranslationsForGlyphs(CTFontRef font, const CGGlyph glyphs[], CGSize translations[], CFIndex count);
 CORETEXT_EXPORT CGRect CTFontGetBoundingBox(CTFontRef self);
 /* The glyphs' advances (into advances, which may be NULL) and their sum. */
 CORETEXT_EXPORT double CTFontGetAdvancesForGlyphs(CTFontRef self, CTFontOrientation orientation, const CGGlyph *glyphs, CGSize *advances, size_t count);

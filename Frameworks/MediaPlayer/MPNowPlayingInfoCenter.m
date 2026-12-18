@@ -16,12 +16,14 @@ KEY(MPMediaItemPropertyComposer);
 KEY(MPMediaItemPropertyGenre);
 KEY(MPMediaItemPropertyPlaybackDuration);
 KEY(MPMediaItemPropertyArtwork);
+KEY(MPMediaItemPropertyAlbumTrackNumber);
 KEY(MPNowPlayingInfoPropertyElapsedPlaybackTime);
 KEY(MPNowPlayingInfoPropertyPlaybackRate);
 KEY(MPNowPlayingInfoPropertyDefaultPlaybackRate);
 KEY(MPNowPlayingInfoPropertyMediaType);
 KEY(MPNowPlayingInfoPropertyIsLiveStream);
 KEY(MPNowPlayingInfoPropertyAssetURL);
+KEY(MPNowPlayingInfoPropertyPlaybackProgress);
 NSString *const MPNowPlayingInfoCenterDidChangeSessionNotification = @"org.minkar.MediaPlayer.NowPlayingDidChange";
 
 @implementation MPMediaItemArtwork {
@@ -90,8 +92,9 @@ NSString *const MPNowPlayingInfoCenterDidChangeSessionNotification = @"org.minka
     summary[@"pid"] = @([[NSProcessInfo processInfo] processIdentifier]);
     summary[@"state"] = @(self.playbackState);
     for (NSString *key in @[ MPMediaItemPropertyTitle, MPMediaItemPropertyArtist, MPMediaItemPropertyAlbumTitle,
-                             MPMediaItemPropertyPlaybackDuration, MPNowPlayingInfoPropertyElapsedPlaybackTime,
-                             MPNowPlayingInfoPropertyPlaybackRate ]) {
+                             MPMediaItemPropertyAlbumTrackNumber, MPMediaItemPropertyPlaybackDuration,
+                             MPNowPlayingInfoPropertyElapsedPlaybackTime, MPNowPlayingInfoPropertyPlaybackRate,
+                             MPNowPlayingInfoPropertyPlaybackProgress ]) {
         id value = info[key];
         if ([value isKindOfClass:[NSString class]] || [value isKindOfClass:[NSNumber class]])
             summary[key] = value;

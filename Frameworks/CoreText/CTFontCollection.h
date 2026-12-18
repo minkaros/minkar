@@ -18,4 +18,6 @@ CORETEXT_EXPORT const CFStringRef kCTFontCollectionRemoveDuplicatesOption;
 
 CORETEXT_EXPORT CFTypeID CTFontCollectionGetTypeID(void);
 CORETEXT_EXPORT CTFontCollectionRef CTFontCollectionCreateFromAvailableFonts(CFDictionaryRef options);
+CORETEXT_EXPORT CTFontCollectionRef CTFontCollectionCreateWithFontDescriptors(CFArrayRef queryDescriptors,
+                                                                              CFDictionaryRef options);
 CORETEXT_EXPORT CFArrayRef CTFontCollectionCreateMatchingFontDescriptors(CTFontCollectionRef collection);

@@ -14,8 +14,8 @@ FMWK_INSTALL_DIR = /System/Library/Frameworks/CoreServices.framework/Versions/A/
 LDFLAGS += -Wl,-umbrella,CoreServices -Wl,-allowable_client,Foundation -framework CoreFoundation
 MK_WERROR = no
 
-SRCS = AEDataModel.c AppleEvents.c
-HEADERS = AE.h AEDataModel.h AppleEvents.h
+SRCS = AEDataModel.c AppleEvents.c AEStream.c
+HEADERS = AE.h AEDataModel.h AppleEvents.h AEStream.h
 MODULEMAP = AE.modulemap
 # Optimised: it was built without any -O.
 CFLAGS += -O2

@@ -33,6 +33,7 @@
 #include <IOSurface/IOSurfaceRef.h>
 #include <dispatch/dispatch.h>
 #include <pthread.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #import <CoreGraphics/CGBitmapContext.h>
@@ -909,6 +910,49 @@ CGError CGDisplayMoveCursorToPoint(CGDirectDisplayID display, CGPoint point) {
     if(SLSGetDisplayInfo(display, &info) != kSLSErrorSuccess)
         return kCGErrorIllegalArgument;
     return SLSWarpCursorPosition((SLSPoint){ info.x + point.x, info.y + point.y });
+}
+
+/*
+ * The window server connection and the cursor's image, private
+ * functions apps call by these signatures (VLC 3.0.24's screen capture,
+ * modules/access/screen/mac.c, declares them so). The registered cursor
+ * "com.apple.coregraphics.GlobalCurrent" is the cursor the screen shows;
+ * there are no other registered cursors, and another name gives NULL.
+ */
+int CGSMainConnectionID(void);
+CGImageRef CGSCreateRegisteredCursorImage(int connection, char *name, CGPoint *hotSpot);
+
+int CGSMainConnectionID(void) {
+    return SLSMainConnectionID();
+}
+
+static void releaseCursorPixels(void *info, const void *data, size_t size) {
+    free((void *)data);
+}
+
+CGImageRef CGSCreateRegisteredCursorImage(int connection, char *name, CGPoint *hotSpot) {
+    uint8_t *pixels = NULL;
+    uint32_t width = 0, height = 0;
+    double hotX = 0, hotY = 0;
+
+    if(name == NULL || strcmp(name, "com.apple.coregraphics.GlobalCurrent") != 0)
+        return NULL;
+    if(SLSCopyCursorImage(&pixels, &width, &height, &hotX, &hotY) != kSLSErrorSuccess)
+        return NULL;
+    CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, pixels, (size_t)width * height * 4, releaseCursorPixels);
+    if(provider == NULL) {
+        free(pixels);
+        return NULL;
+    }
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGImageRef image = CGImageCreate(width, height, 8, 32, (size_t)width * 4, space,
+                                     kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little, provider, NULL, false,
+                                     kCGRenderingIntentDefault);
+    CGColorSpaceRelease(space);
+    CGDataProviderRelease(provider);
+    if(image != NULL && hotSpot != NULL)
+        *hotSpot = CGPointMake(hotX, hotY);
+    return image;
 }
 
 CGError CGAssociateMouseAndMouseCursorPosition(boolean_t connected) {

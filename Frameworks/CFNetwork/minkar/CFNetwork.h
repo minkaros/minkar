@@ -12,5 +12,7 @@
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <CFNetwork/CFProxySupport.h>
+#include <CFNetwork/CFHost.h>
+#include <CFNetwork/CFSocketStream.h>
 
 #endif /* __CFNETWORK__ */

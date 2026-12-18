@@ -5,9 +5,9 @@
  *
  * The Event Manager's side for the system (private, not installed): how
  * a key that reaches the process is given to the hot keys registered in
- * it. The window server does not route an application's hot keys yet
- * (its symbolic hot keys are only the system's own); when it does, the
- * code that receives them in the process (AppKit) calls this.
+ * it. RegisterEventHotKey registers the key with the window server, which
+ * sends it to this process as kSLSEventAppHotKey; AppKit, which receives
+ * the process's events, looks this function up and calls it.
  */
 
 #ifndef __CARBONEVENTSPRIVATE__

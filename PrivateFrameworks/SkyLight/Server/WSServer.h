@@ -97,6 +97,8 @@ void WSCursorShapeChanged(void);
 void WSCursorBusyStart(void);
 /* The server's arrow: its size and hot spot (WSCompositor). */
 void WSCursorArrowMetrics(int *width, int *height, int *hotX, int *hotY);
+/* The server's arrow as a shape (WSCompositor). */
+WSCursorShape *WSCursorArrowShape(void);
 
 /* The on-screen windows back to front, for a frame (IPC queue). */
 NSArray<WSFrameItem *> *WSWindowSnapshot(void);
@@ -137,6 +139,8 @@ BOOL WSHotKeysHandle(const SLSEvent *event, WSConnection *keyOwner, SLSWindowID 
 /* A hotkey that no key makes (the keyboard's sound keys, WSInput.m): sent
  * to its owner with the modifiers held. */
 void WSHotKeysSystemKey(uint32_t hotkey, uint32_t flags);
+/* A connection's process exited: its application hotkeys go (IPC queue). */
+void WSHotKeysConnectionDied(WSConnection *connection);
 /* Tells the HID system where the displays are now (WSInput.m). */
 void WSInputDisplaysChanged(void);
 /* Tells the HID system where a warp put the cursor (WSInput.m). */

@@ -578,9 +578,18 @@ static const char *const kASCIINames[95] = {
    return tags;
 }
 
+/* A PostScript glyph name's glyph (the post table, or a CFF font's
+   charset), 0 when the face has no such name. */
 -(O2Glyph)glyphWithGlyphName:(NSString *)name {
-// FIXME: implement
-   return 0;
+   const char *cName=[name UTF8String];
+   O2Glyph     glyph=0;
+
+   if(_face==NULL || cName==NULL || !FT_HAS_GLYPH_NAMES(_face))
+    return 0;
+   [self lockFace];
+   glyph=(O2Glyph)FT_Get_Name_Index(_face,(FT_String *)cName);
+   [self unlockFace];
+   return glyph;
 }
 
 /* A character's glyph, the face locked. */

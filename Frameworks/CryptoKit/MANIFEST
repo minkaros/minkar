@@ -1,0 +1,10 @@
+# swift-crypto 5.2.0 (Apache-2.0; its BoringSSL Apache-2.0, its XKCP CC0-1.0),
+# CryptoKit's API in the open: its Crypto module (Sources/Crypto), built as
+# the CryptoKit module, on the BoringSSL (Sources/CCryptoBoringSSL, at
+# BoringSSL's commit 0226f30467f540a3f62ef48d453f93927da199b6), the Keccak
+# code (Sources/CXKCP, Sources/CXKCPShims) and the Swift wrapper
+# (Sources/CryptoBoringWrapper) it carries.
+url https://github.com/apple/swift-crypto/archive/refs/tags/5.2.0.tar.gz
+file swift-crypto-5.2.0.tar.gz
+sha256 35edc012830e567a2cf81af54e7a46dabb962ad0b224a62fe4d04f3c8d04afdc
+version 5.2.0

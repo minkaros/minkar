@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: BSD-2-Clause
+// Copyright (c) 2026 The Minkar contributors
+// Part of Minkar.
+//
+// What Minkar's own overlays need from C to be built, and nothing more:
+// imported @_implementationOnly, so that programs never see it (not
+// installed). _MinkarOverlaySupport is C (the stub log and os_log's
+// va_list entry point); _MinkarUTTypeObjC names the Objective-C UTType
+// class, which UniformTypeIdentifiers' own struct UTType hides;
+// _MinkarAppKit calls AppKit's NSApplicationMain, which the AppKit
+// overlay's own function of that name hides.
+module _MinkarOverlaySupport [system] {
+  header "MinkarOverlaySupport.h"
+  export *
+}
+module _MinkarUTTypeObjC [system] {
+  header "MinkarUTTypeObjC.h"
+  export *
+}
+module _MinkarAppKit [system] {
+  header "MinkarAppKit.h"
+  export *
+}

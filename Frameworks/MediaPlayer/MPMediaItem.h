@@ -20,6 +20,7 @@ FOUNDATION_EXPORT NSString *const MPMediaItemPropertyComposer;
 FOUNDATION_EXPORT NSString *const MPMediaItemPropertyGenre;
 FOUNDATION_EXPORT NSString *const MPMediaItemPropertyPlaybackDuration;
 FOUNDATION_EXPORT NSString *const MPMediaItemPropertyArtwork;
+FOUNDATION_EXPORT NSString *const MPMediaItemPropertyAlbumTrackNumber;
 
 @interface MPMediaItemArtwork : NSObject
 - (instancetype)initWithBoundsSize:(CGSize)boundsSize requestHandler:(NSImage * (^)(CGSize size))requestHandler;

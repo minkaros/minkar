@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #include <pthread.h>
 #import <CoreText/CTFont.h>
+#import <CoreText/CoreText.h>
 #import "KTFont.h"
 #include <objc/message.h>
 
@@ -732,4 +733,62 @@ CGRect CTFontGetBoundingRectsForGlyphs(CTFontRef font,CTFontOrientation orientat
    if(rects!=boundingRects && rects!=buffer)
     free(rects);
    return CGRectIsNull(all)?CGRectZero:all;
+}
+
+uint32_t CTGetCoreTextVersion(void) {
+   return kCTVersionNumber10_10;
+}
+
+CGGlyph CTFontGetGlyphWithName(CTFontRef font, CFStringRef glyphName) {
+   if(font==NULL || glyphName==NULL)
+    return 0;
+   return CGFontGetGlyphWithGlyphName([ktFontOf(font) _cgFont],glyphName);
+}
+
+static unsigned tableU16(CFDataRef table,CFIndex offset) {
+   const UInt8 *p=CFDataGetBytePtr(table);
+   return (offset+2<=CFDataGetLength(table))?(unsigned)(p[offset]<<8|p[offset+1]):0;
+}
+
+/*
+ * The vertical origin is half the horizontal advance across, and above
+ * the glyph's box by its top side bearing (the vhea and vmtx tables,
+ * OpenType), or at the ascent for a font without them; the translation
+ * goes from the horizontal origin to it, so it is that point negated.
+ */
+void CTFontGetVerticalTranslationsForGlyphs(CTFontRef font, const CGGlyph glyphs[], CGSize translations[], CFIndex count) {
+   if(font==NULL || glyphs==NULL || translations==NULL || count<=0)
+    return;
+   KTFont   *self=ktFontOf(font);
+   CGFontRef cg=[self _cgFont];
+   CGFloat   scale=[self pointSize]/CGFontGetUnitsPerEm(cg);
+   CFDataRef vhea=CGFontCopyTableForTag(cg,'vhea');
+   CFDataRef vmtx=CGFontCopyTableForTag(cg,'vmtx');
+   unsigned  longMetrics=(vhea!=NULL)?tableU16(vhea,34):0;
+   CGSize   *advances=malloc(count*sizeof(CGSize));
+   CGRect   *boxes=malloc(count*sizeof(CGRect));
+   BOOL      haveBoxes=(boxes!=NULL && CGFontGetGlyphBBoxes(cg,glyphs,count,boxes));
+
+   if(advances!=NULL)
+    CTFontGetAdvancesForGlyphs(font,kCTFontOrientationHorizontal,glyphs,advances,count);
+   for(CFIndex i=0;i<count;i++){
+    CGFloat x=(advances!=NULL)?advances[i].width/2:0;
+    CGFloat y=CTFontGetAscent(font);
+
+    if(vmtx!=NULL && longMetrics>0 && haveBoxes){
+     CGGlyph g=glyphs[i];
+     CFIndex offset=(g<longMetrics)?(CFIndex)g*4+2:(CFIndex)longMetrics*4+(CFIndex)(g-longMetrics)*2;
+     int     tsb=(int16_t)tableU16(vmtx,offset);
+     CGFloat top=boxes[i].origin.y+boxes[i].size.height;
+
+     y=(top+tsb)*scale;
+    }
+    translations[i]=CGSizeMake(-x,-y);
+   }
+   free(advances);
+   free(boxes);
+   if(vhea!=NULL)
+    CFRelease(vhea);
+   if(vmtx!=NULL)
+    CFRelease(vmtx);
 }

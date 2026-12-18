@@ -18,8 +18,10 @@ HEADERS = Carbon.h HIToolbox.h HIShape.h HITheme.h MacWindows.h Events.h TextInp
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
-CFLAGS += -I${.CURDIR:H} -F${FMWKS} -I${MINKAR_SDKROOT}/usr/include/pixman-1
-LDFLAGS += -F${FMWKS} -Wl,-reexport_framework,CoreServices -Wl,-reexport_framework,ApplicationServices -framework CoreFoundation -framework CoreGraphics -framework CoreText -lobjc -lpixman-1
+# SkyLight: the hot keys are registered with the window server.
+PFMWKS = ${MINKAR_SDKROOT}/System/Library/PrivateFrameworks
+CFLAGS += -I${.CURDIR:H} -F${FMWKS} -F${PFMWKS} -I${MINKAR_SDKROOT}/usr/include/pixman-1
+LDFLAGS += -F${FMWKS} -F${PFMWKS} -Wl,-reexport_framework,CoreServices -Wl,-reexport_framework,ApplicationServices -framework CoreFoundation -framework CoreGraphics -framework CoreText -framework SkyLight -lobjc -lpixman-1
 
 fmwk-install-hook:
 	mkdir -p ${MINKAR_SDKROOT}/System/Library/Frameworks \

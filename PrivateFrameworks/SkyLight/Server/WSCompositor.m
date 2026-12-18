@@ -32,6 +32,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #import "WSCompositor.h"
 #import "WSCompositorBackend.h"
 #import "WSDisplayStream.h"
@@ -115,6 +116,22 @@ WSCursorArrowMetrics(int *width, int *height, int *hotX, int *hotY)
 	*height = arrowHeight;
 	*hotX = arrowHotX;
 	*hotY = arrowHotY;
+}
+
+WSCursorShape *
+WSCursorArrowShape(void)
+{
+	pixman_image_t *image = cursorImage();
+	int w = pixman_image_get_width(image), h = pixman_image_get_height(image);
+	int stride = pixman_image_get_stride(image);
+	NSMutableData *pixels = [NSMutableData dataWithLength:(NSUInteger)w * h * 4];
+	const uint8_t *from = (const uint8_t *)pixman_image_get_data(image);
+
+	for (int y = 0; y < h; y++)
+		memcpy((uint8_t *)pixels.mutableBytes + (size_t)y * w * 4, from + (size_t)y * stride,
+		    (size_t)w * 4);
+	return [[WSCursorShape alloc] initWithPixels:pixels width:(uint32_t)w height:(uint32_t)h
+	    hotX:arrowHotX hotY:arrowHotY];
 }
 
 static pixman_image_t *

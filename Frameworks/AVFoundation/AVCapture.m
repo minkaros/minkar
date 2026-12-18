@@ -131,6 +131,34 @@ KEY(AVCaptureSessionPreset1280x720);
 
 @end
 
+/* Like the video output: no microphone is driven yet, so no buffer
+   reaches the delegate. */
+@implementation AVCaptureAudioDataOutput {
+    __weak id _delegate;
+    dispatch_queue_t _queue;
+}
+
+- (void)setSampleBufferDelegate:(id<AVCaptureAudioDataOutputSampleBufferDelegate>)delegate queue:(dispatch_queue_t)queue {
+    _delegate = delegate;
+    _queue = queue;
+}
+
+- (id<AVCaptureAudioDataOutputSampleBufferDelegate>)sampleBufferDelegate {
+    return _delegate;
+}
+
+- (dispatch_queue_t)sampleBufferCallbackQueue {
+    return _queue;
+}
+
+/* The settings the output gives: its own, or none until a device is
+   connected. */
+- (NSDictionary<NSString *, id> *)recommendedAudioSettingsForAssetWriterWithOutputFileType:(NSString *)outputFileType {
+    return self.audioSettings;
+}
+
+@end
+
 @implementation AVCaptureSession {
     NSMutableArray *_inputs;
     NSMutableArray *_outputs;

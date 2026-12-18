@@ -1,5 +1,5 @@
 SUBDIR = AppleAPIC IOACPIFamily IOPCIFamily IOStorageFamily \
-	 msdosfs exfat hfs AppleFileSystemDriver MinkarAHCIPort \
+	 msdosfs exfat apfs ApfsFileSystemDriver hfs AppleFileSystemDriver MinkarAHCIPort \
 	 IOGraphics corecrypto pthread IOHIDFamily ApplePS2Controller \
 	 AppleI386PCI IONetworkingFamily MinkarE1000 MinkarBGE MinkarVirtio MinkarNVMe \
 	 MinkarDRM IOUSBFamily MinkarXHCIPort MinkarUSB MinkarDiskImage MinkarFSCompression MinkarCodeIntegrity MinkarSandbox \
@@ -43,6 +43,8 @@ kernelcache: ${SUBDIR} ${XNU_OBJDIR}/sym/kernel
 	${EXTENSIONS}/hfs/hfs.kext \
 	${EXTENSIONS}/msdosfs/msdosfs.kext \
 	${EXTENSIONS}/exfat/exfat.kext \
+	${EXTENSIONS}/apfs/apfs.kext \
+	${EXTENSIONS}/ApfsFileSystemDriver/ApfsFileSystemDriver.kext \
 	${EXTENSIONS}/IOGraphics/IOGOPFramebuffer.kext \
 	${EXTENSIONS}/IOHIDFamily/IOHIDFamily.kext \
 	${EXTENSIONS}/IONetworkingFamily/IONetworkingFamily.kext \

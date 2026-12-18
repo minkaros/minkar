@@ -63,49 +63,62 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @end
 
-int NSRunAlertPanel(NSString *title, NSString *format, NSString *defaultButton, NSString *alternateButton, NSString *otherButton, ...) {
-   va_list          arguments;
-   NSString        *message;
-   NSPanel         *panel;
-   int              result;
+/* An alert panel made and not shown: run it modally, then release it
+   with NSReleaseAlertPanel. */
+static NSPanel *alertPanel(NSString *title, NSString *message, NSString *defaultButton, NSString *alternateButton,
+                           NSString *otherButton) {
+   return [[NSAlertPanel alloc] initWithTitle:title message:message defaultButton:defaultButton alternateButton:alternateButton otherButton:otherButton sheet:NO];
+}
 
-   va_start(arguments,otherButton);
-
-   message=[[[NSString alloc] initWithFormat:format arguments:arguments] autorelease];
-
-   panel=[[NSAlertPanel alloc] initWithTitle:title message:message defaultButton:defaultButton alternateButton:alternateButton otherButton:otherButton sheet:NO];
-
-   result=[NSApp runModalForWindow:panel];
+static int runAlertPanel(NSString *title, NSString *message, NSString *defaultButton, NSString *alternateButton,
+                         NSString *otherButton) {
+   NSPanel *panel=alertPanel(title,message,defaultButton,alternateButton,otherButton);
+   int      result=[NSApp runModalForWindow:panel];
 
    [panel release];
-
    return result;
 }
 
-int NSRunInformationalAlertPanel(NSString *title, NSString *msgFormat, NSString *defaultButton, NSString *alternateButton, NSString *otherButton, ...) {
+#define FORMATTED(format, last) \
+   va_list arguments; \
+   va_start(arguments,last); \
+   NSString *message=[[[NSString alloc] initWithFormat:format arguments:arguments] autorelease]; \
+   va_end(arguments)
 
-    // FIXME: should have a different icon
-	va_list          arguments;
-	NSString        *message;
-    
-	va_start(arguments,otherButton);
-	
-	message=[[[NSString alloc] initWithFormat:msgFormat arguments:arguments] autorelease];
-    
-    return NSRunAlertPanel(title, msgFormat, defaultButton, alternateButton, otherButton);
+// FIXME: the informational and critical panels should have their own icons.
+int NSRunAlertPanel(NSString *title, NSString *format, NSString *defaultButton, NSString *alternateButton, NSString *otherButton, ...) {
+   FORMATTED(format, otherButton);
+   return runAlertPanel(title,message,defaultButton,alternateButton,otherButton);
+}
+
+int NSRunInformationalAlertPanel(NSString *title, NSString *msgFormat, NSString *defaultButton, NSString *alternateButton, NSString *otherButton, ...) {
+   FORMATTED(msgFormat, otherButton);
+   return runAlertPanel(title,message,defaultButton,alternateButton,otherButton);
 }
 
 int NSRunCriticalAlertPanel(NSString *title, NSString *msgFormat, NSString *defaultButton, NSString *alternateButton, NSString *otherButton, ...) {
-    
-    // FIXME: should have a different icon
-    va_list          arguments;
-    NSString        *message;
+   FORMATTED(msgFormat, otherButton);
+   return runAlertPanel(title,message,defaultButton,alternateButton,otherButton);
+}
 
-    va_start(arguments,otherButton);
+id NSGetAlertPanel(NSString *title, NSString *msgFormat, NSString *defaultButton, NSString *alternateButton, NSString *otherButton, ...) {
+   FORMATTED(msgFormat, otherButton);
+   return alertPanel(title,message,defaultButton,alternateButton,otherButton);
+}
 
-    message=[[[NSString alloc] initWithFormat:msgFormat arguments:arguments] autorelease];
+id NSGetInformationalAlertPanel(NSString *title, NSString *msgFormat, NSString *defaultButton, NSString *alternateButton, NSString *otherButton, ...) {
+   FORMATTED(msgFormat, otherButton);
+   return alertPanel(title,message,defaultButton,alternateButton,otherButton);
+}
 
-    return NSRunAlertPanel(title, msgFormat, defaultButton, alternateButton, otherButton);
+id NSGetCriticalAlertPanel(NSString *title, NSString *msgFormat, NSString *defaultButton, NSString *alternateButton, NSString *otherButton, ...) {
+   FORMATTED(msgFormat, otherButton);
+   return alertPanel(title,message,defaultButton,alternateButton,otherButton);
+}
+
+void NSReleaseAlertPanel(id panel) {
+   [panel close];
+   [panel release];
 }
 
 void NSBeginAlertSheet(NSString *title,NSString *defaultButton,NSString *alternateButton,NSString *otherButton,NSWindow *window, id modalDelegate,SEL didEndSelector,SEL didDismissSelector,void *contextInfo,NSString *format,...) {

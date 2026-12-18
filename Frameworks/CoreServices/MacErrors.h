@@ -17,6 +17,9 @@ enum {
     memWZErr = -111,
     memLockedErr = -117,
     fnfErr = -43,
+    /* The value and meaning of the APSL MacOSErrorStrings.h
+       (libsecurity_keychain): a file with the same name exists. */
+    dupFNErr = -48,
     dirNFErr = -120,
     ioErr = -36,
     eofErr = -39,

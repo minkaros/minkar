@@ -11,17 +11,23 @@ MK_WERROR = no
 FRAMEWORK = Security
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
+# SecureTransport.c is Minkar's own, on libssl; its public headers are the
+# APSL ones of OSX/libsecurity_ssl and protocol (their engine needs coreTLS,
+# which is not in the tree).
 # Authorization is Apple's client (APSL, OSX/libsecurity_authorization),
 # which talks to authd (BSD/usr.sbin/authd), with its headers; only
 # AuthorizationExecuteWithPrivileges is ours (AuthorizationExecute.c).
 MINKAR_SRCS = SecBase.c AuthorizationExecute.c Keychain.c Crypto.c CertFields.c CMS.c Transform.c \
-	Policy.c Trust.c SecTask.c Identity.c
+	Policy.c Trust.c SecTask.c Identity.c SecureTransport.c SecRandom.c
 SRCS = ${MINKAR_SRCS} Authorization.c authutilities.c
 HEADERS = Security.h SecBase.h SecBaseErrors.h include/Security/Authorization.h include/Security/AuthorizationTags.h \
 	include/Security/AuthorizationDB.h include/Security/AuthorizationPlugin.h SecItem.h SecKeychain.h SecCertificate.h SecKey.h SecImportExport.h SecTransform.h SecPolicy.h \
 	include/Security/CSCommon.h include/Security/SecCode.h include/Security/SecStaticCode.h \
 	include/Security/SecRequirement.h \
-	SecTrust.h SecTask.h SecTrustSettings.h SecIdentity.h
+	SecTrust.h SecTask.h SecTrustSettings.h SecIdentity.h \
+	include/Security/SecureTransport.h include/Security/CipherSuite.h include/Security/SecProtocolTypes.h \
+	include/Security/SecProtocolObject.h include/Security/SecProtocolOptions.h include/Security/SecProtocolMetadata.h \
+	include/Security/SecRandom.h
 SUBDIR =
 
 APSL_AUTH = ${.CURDIR}/../OSX/libsecurity_authorization/lib

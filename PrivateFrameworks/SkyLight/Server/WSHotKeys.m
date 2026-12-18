@@ -37,6 +37,23 @@
  * defaults; changed by /Library/Preferences/com.apple.symbolichotkeys.plist
  * at start and by the session's user (SLSSetSymbolicHotKey). The app
  * switcher and Force Quit (1-3) are fixed, as there.
+ *
+ * Applications' own hotkeys (Carbon's RegisterEventHotKey, through
+ * SLSRegisterAppHotKey): a key and modifiers a connection registers under
+ * an identifier of its own. They are kept per connection, forgotten when
+ * it closes, and one key and modifiers belong to one connection at a time
+ * (another one's registration is refused). The symbolic hotkeys are
+ * looked at first: an enabled one with the same key and modifiers takes
+ * the key. Otherwise the registered one is sent to its connection as
+ * kSLSEventAppHotKey (clickCount 1) and, when the key goes up, again
+ * (clickCount 0); neither the key down, its repeats nor its up reach the
+ * key window. No event tap is involved: an application only hears its own
+ * keys. Why each choice: the Carbon Event Manager Reference says a hot key
+ * sends kEventHotKeyPressed when pressed and kEventHotKeyReleased when
+ * released to the target given; the rest (the error for a key another
+ * application has, the order after the symbolic hotkeys, no repeats) is
+ * the maintainer's decision of 17 Dec 2026 or Minkar's own (only the
+ * tree's Carbon and AppKit see this interface).
  */
 
 #import <CoreFoundation/CoreFoundation.h>
@@ -104,11 +121,34 @@ static pthread_mutex_t hotKeysLock = PTHREAD_MUTEX_INITIALIZER;
 /* The key of the last hotkey sent: its key up is not delivered either. */
 static int32_t swallowedKeyCode = -1;
 
+/* An application's hotkey. */
+@interface WSAppHotKey : NSObject {
+@public
+	__weak WSConnection *owner;
+	uint32_t identifier;
+	uint16_t keyCode;
+	uint32_t modifiers;
+}
+@end
+
+@implementation WSAppHotKey
+@end
+
+/* Every connection's, under hotKeysLock. */
+static NSMutableArray<WSAppHotKey *> *appHotKeys;
+/* The application hotkey whose key is down (input queue): its up goes to
+ * it too. */
+static WSAppHotKey *appHotKeyDown;
+
 static NSString *const kPreferencesPath = @"/Library/Preferences/com.apple.symbolichotkeys.plist";
 
 void
 WSHotKeysStart(void)
 {
+	pthread_mutex_lock(&hotKeysLock);
+	appHotKeys = [NSMutableArray array];
+	pthread_mutex_unlock(&hotKeysLock);
+
 	NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:kPreferencesPath];
 	NSDictionary *table = prefs[@"AppleSymbolicHotKeys"];
 	unsigned changed = 0;
@@ -135,6 +175,36 @@ WSHotKeysStart(void)
 	    kPreferencesPath.UTF8String);
 }
 
+/* An application hotkey's event for its connection (input queue). */
+static void
+sendAppHotKey(WSAppHotKey *k, const SLSEvent *e, BOOL down)
+{
+	WSConnection *owner = k->owner;
+
+	if (owner == nil)
+		return;
+	SLSEvent hot = *e;
+	hot.type = kSLSEventAppHotKey;
+	hot.window = 0;
+	hot.buttonNumber = k->identifier;
+	hot.keyCode = k->keyCode;
+	hot.flags = k->modifiers;
+	hot.clickCount = down ? 1 : 0;
+	hot.isRepeat = 0;
+	WSEventsEnqueue(owner, &hot);
+}
+
+/* The application hotkey with this key and modifiers, or nil (under
+ * hotKeysLock). */
+static WSAppHotKey *
+findAppHotKey(uint16_t keyCode, uint32_t modifiers)
+{
+	for (WSAppHotKey *k in appHotKeys)
+		if (k->keyCode == keyCode && k->modifiers == modifiers && k->owner != nil)
+			return k;
+	return nil;
+}
+
 /* Input queue. */
 BOOL
 WSHotKeysHandle(const SLSEvent *e, WSConnection *keyOwner, SLSWindowID keyWindow,
@@ -142,10 +212,18 @@ WSHotKeysHandle(const SLSEvent *e, WSConnection *keyOwner, SLSWindowID keyWindow
 {
 	if (e->type == kSLSEventKeyUp && e->keyCode == swallowedKeyCode) {
 		swallowedKeyCode = -1;
+		WSAppHotKey *down = appHotKeyDown;
+		appHotKeyDown = nil;
+		if (down != nil)
+			sendAppHotKey(down, e, NO);
 		return YES;
 	}
 	if (e->type != kSLSEventKeyDown)
 		return NO;
+	/* A repeat of an application hotkey's key (a posted one: the server
+	 * does not repeat a key it did not deliver) is not sent again. */
+	if (e->isRepeat && appHotKeyDown != nil && e->keyCode == swallowedKeyCode)
+		return YES;
 	pthread_mutex_lock(&hotKeysLock);
 	for (uint32_t n = 1; n <= kSLSMaxSymbolicHotKeys; n++) {
 		WSHotKey *h = &hotKeys[n];
@@ -166,8 +244,37 @@ WSHotKeysHandle(const SLSEvent *e, WSConnection *keyOwner, SLSWindowID keyWindow
 		}
 		return YES;
 	}
+	/* Then the applications' own. */
+	WSAppHotKey *k = findAppHotKey(e->keyCode, e->flags & kModifierMask);
 	pthread_mutex_unlock(&hotKeysLock);
-	return NO;
+	if (k == nil)
+		return NO;
+	swallowedKeyCode = e->keyCode;
+	appHotKeyDown = k;
+	sendAppHotKey(k, e, YES);
+	return YES;
+}
+
+/* IPC queue: a closed connection's hotkeys go, so another application may
+ * register their keys at once. */
+void
+WSHotKeysConnectionDied(WSConnection *c)
+{
+	unsigned n = 0;
+
+	pthread_mutex_lock(&hotKeysLock);
+	for (NSUInteger i = appHotKeys.count; i > 0; i--) {
+		WSAppHotKey *k = appHotKeys[i - 1];
+		WSConnection *owner = k->owner;
+		if (owner == c || owner == nil) {
+			[appHotKeys removeObjectAtIndex:i - 1];
+			n++;
+		}
+	}
+	pthread_mutex_unlock(&hotKeysLock);
+	if (n != 0)
+		fprintf(stderr, "WindowServer: connection %d: %u application hotkey(s) released\n",
+		    c.connectionID, n);
 }
 
 /* A key that is no key (the keyboard's sound keys): the hotkey sent to
@@ -266,5 +373,72 @@ wss_hotkey_set(mach_port_t server, audit_token_t token, uint32_t hotkey, uint32_
 		pthread_mutex_unlock(&hotKeysLock);
 		*result = kSLSErrorSuccess;
 	}
+	return KERN_SUCCESS;
+}
+
+kern_return_t
+wss_app_hotkey_register(mach_port_t server, audit_token_t token, uint32_t keycode,
+    uint32_t modifiers, uint32_t identifier, int32_t *result)
+{
+	WSConnection *c = [WSConnection connectionForToken:token];
+	uint32_t mods = modifiers & kModifierMask;
+	unsigned mine = 0;
+
+	if (c == nil) {
+		*result = kSLSErrorInvalidConnection;
+		return KERN_SUCCESS;
+	}
+	/* Key codes are a byte's (the keymap's, WSKeymap.h); 0xFFFF is the
+	 * symbolic hotkeys' "no key". */
+	if (keycode > 0xFF) {
+		*result = kSLSErrorIllegalArgument;
+		return KERN_SUCCESS;
+	}
+	pthread_mutex_lock(&hotKeysLock);
+	WSAppHotKey *taken = findAppHotKey((uint16_t)keycode, mods);
+	for (WSAppHotKey *k in appHotKeys)
+		if (k->owner == c) {
+			mine++;
+			if (k->identifier == identifier)
+				taken = k;
+		}
+	if (taken != nil)
+		*result = taken->owner == c ? kSLSErrorIllegalArgument : kSLSErrorCannotComplete;
+	else if (mine >= kSLSMaxAppHotKeys)
+		*result = kSLSErrorRangeCheck;
+	else {
+		WSAppHotKey *k = [[WSAppHotKey alloc] init];
+		k->owner = c;
+		k->identifier = identifier;
+		k->keyCode = (uint16_t)keycode;
+		k->modifiers = mods;
+		[appHotKeys addObject:k];
+		*result = kSLSErrorSuccess;
+	}
+	pthread_mutex_unlock(&hotKeysLock);
+	return KERN_SUCCESS;
+}
+
+kern_return_t
+wss_app_hotkey_unregister(mach_port_t server, audit_token_t token, uint32_t identifier,
+    int32_t *result)
+{
+	WSConnection *c = [WSConnection connectionForToken:token];
+
+	if (c == nil) {
+		*result = kSLSErrorInvalidConnection;
+		return KERN_SUCCESS;
+	}
+	*result = kSLSErrorIllegalArgument;
+	pthread_mutex_lock(&hotKeysLock);
+	for (NSUInteger i = 0; i < appHotKeys.count; i++) {
+		WSAppHotKey *k = appHotKeys[i];
+		if (k->owner == c && k->identifier == identifier) {
+			[appHotKeys removeObjectAtIndex:i];
+			*result = kSLSErrorSuccess;
+			break;
+		}
+	}
+	pthread_mutex_unlock(&hotKeysLock);
 	return KERN_SUCCESS;
 }

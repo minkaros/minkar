@@ -328,7 +328,13 @@ ${.OBJDIR}/libmach.a: ${MACH_DEFS} ${.OBJDIR}/xnu-external/architecture
 	for d in ${MACH_USER_DEFS:S|^|${XNU}/libsyscall/mach/|}; do \
 	    ${MIG} ${MIG_FLAGS} -server /dev/null $$d; \
 	done
-	set -e; for f in ${.OBJDIR}/obj64/*User.c; \
+	# exc_server too, as Libsyscall has it: libsyscall's exc.defs makes it
+	# call internal_catch_exception_raise and the like (exc_catcher*.c),
+	# which find the program's catch_exception_raise (Breakpad's).
+	set -e; cd ${.OBJDIR}/obj64; \
+	    ${MIG} ${MIG_FLAGS} -user /dev/null -header /dev/null -server excServer.c \
+	    ${XNU}/libsyscall/mach/exc.defs
+	set -e; for f in ${.OBJDIR}/obj64/*User.c ${.OBJDIR}/obj64/excServer.c; \
 	do \
 	    ${CC} -I${.OBJDIR}/obj64 ${CFLAGS} -o $$f.o -c $$f; \
 	done

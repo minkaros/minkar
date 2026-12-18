@@ -9,5 +9,6 @@
 
 #include "AEDataModel.h"
 #include "AppleEvents.h"
+#include "AEStream.h"
 
 #endif

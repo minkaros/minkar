@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->92 marks in 48 files: 24 Minkar's own, 37 waiting and 31 open (26 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->97 marks in 52 files: 24 Minkar's own, 37 waiting and 36 open (31 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -315,6 +315,7 @@ it).
 | Where | What has no source | What Minkar does |
 |---|---|---|
 | `ApplePS2Device.h` | `kSC_Pause`, the byte the Pause key sends in scan code set 1: Brouwer's "Keyboard scancodes" and FreeBSD give the sequence that key sends (its prefix `e1`, which no other key uses), but no source says which single byte the name stands for (group unsourced-5, below) | Not defined: nothing in the tree uses it |
+| `os.swift` (Swift's os overlay) | The layout of `OSAllocatedUnfairLock`: the designated apps import only its descriptor, so their own code may lay it out, and the documentation says only that the lock is allocated with its state | One reference to a buffer whose header is the state and whose element is the `os_unfair_lock` |
 | `err_iokit.sub` | A text for the USB codes 4, 5, 8, 9, 82–85 and 88–92 | None: `mach_error_string` gives "unknown error code", as the reference build does |
 | `err_libkern.sub` | A text for the kext-collection codes 0x1c–0x1f | None: "unknown error code" |
 | `architecture/byte_order.h` (xnu and the SDK) | The types of `NXSwappedFloat`, `NXSwappedDouble` and of the functions that use them; the argument and result type of the `NXSwap*Long*` functions | `unsigned long`; the little-endian Long conversions keep 4 bytes, from `<mach-o/fat.h>` (APSL 2.0; accepted as the source on 10 Dec 2026) |
@@ -329,6 +330,9 @@ it).
 | `ABCAPI.m` (AddressBook) | The strings of `kABPersonRecordType` and `kABTitleProperty`: the documentation gives the names, not the strings | Each holds its own name (decided 16 Dec 2026): LibreOffice gives them back to the address book's functions and never reads them |
 | `CTFontCollection.h`, `CTFontDescriptor.m` (CoreText) | The strings of `kCTFontCollectionRemoveDuplicatesOption` and `kCTFontEnabledAttribute` | Each holds its own name (decided 16 Dec 2026): LibreOffice gives them back to CoreText's functions and never reads them |
 | `NSAccessibility.m` (AppKit) | The string of `NSAccessibilityTabButtonSubrole`: the documentation gives the name, not the string | It holds its own name (decided 16 Dec 2026): LibreOffice hands it to the accessibility interface, which reads no subrole yet |
+| `NSSpeechSynthesizer.m` (AppKit) | The strings of `NSVoiceIdentifier`, `NSVoiceAge`, `NSVoiceGender`, `NSVoiceDemoText`, `NSVoiceLocaleIdentifier`, `NSVoiceSupportedCharacters`, `NSVoiceIndividuallySpokenCharacters` and of the `NSVoiceGender*` values: the documentation gives the names, not the strings (`NSVoiceName` and `NSVoiceLanguage` come from VLC's source, which reads them as strings) | Each holds its own name (decided 16 Dec 2026): VLC reads only the name and the language |
+| `CTFontDescriptor.m`, `CTTypesetter.m` (CoreText) | The strings of `kCTFontCascadeListAttribute` and `kCTTypesetterOptionForcedEmbeddingLevel`: the documentation gives the names, not the strings | Each holds its own name (decided 16 Dec 2026): HarfBuzz, in VLC's subtitle plugins, passes them by symbol |
+| `CoreText.h` (CoreText) | The values of the `kCTVersionNumber` constants after `kCTVersionNumber10_10` (HarfBuzz, MIT, gives that one: `0x00070000`) | Not defined; `CTGetCoreTextVersion` answers `kCTVersionNumber10_10`, which HarfBuzz compares against |
 | `HITheme.h` (Carbon) | Whether `HIThemeTextInfo` is packed: the HITheme Reference gives its members, their types and their order, not their alignment (17 Dec 2026, group carbon-events-abtypes) | Each member's natural alignment (two bytes of padding after `fontID`, `font` at offset 40). Since a packed structure would end before `truncationHappened` (version 0) or `font` (version 1) lie here, `HIThemeDrawTextBox` reads only `version`, `state`, `fontID` and the enumerations after them, never `font`, and does not write `truncationHappened`: it draws with the theme font. LibreOffice's `libvclplug_osxlo` uses the structure |
 
 **The PS/2 and interrupt controllers' hardware values (14 Dec 2026, group unsourced-1).** The

@@ -15,6 +15,16 @@
  * puts frames in presentation order itself. Each image is a CVPixelBuffer
  * from a pool, in the pixel format the app asked for (an IOSurface when
  * its attributes ask for one), converted by swscale.
+ *
+ * With kVTDecompressionProperty_FieldMode_DeinterlaceFields, an
+ * interlaced frame becomes a progressive image through a vertical filter
+ * (each line with half its own weight and a quarter of each neighbour's);
+ * FFmpeg's temporal deinterlacers are in libavfilter, which is not built,
+ * so kVTDecompressionProperty_DeinterlaceMode_Temporal is that filter too.
+ *
+ * _VTTransferImage, for VTPixelTransferSession, converts one pixel
+ * buffer into another with swscale: pixel format, size, color range and
+ * the source's YCbCr matrix.
  */
 
 #include "VTSession.h"
@@ -54,6 +64,8 @@ static struct {
                                                enum AVPixelFormat, int, SwsFilter *, SwsFilter *, const double *);
     int (*sws_scale)(struct SwsContext *, const uint8_t *const[], const int[], int, int, uint8_t *const[], const int[]);
     void (*sws_freeContext)(struct SwsContext *);
+    int (*sws_setColorspaceDetails)(struct SwsContext *, const int[4], int, const int[4], int, int, int, int);
+    const int *(*sws_getCoefficients)(int);
 } ff;
 static int ffLoaded;
 static pthread_once_t ffOnce = PTHREAD_ONCE_INIT;
@@ -87,6 +99,8 @@ static void loadFFmpeg(void) {
     FIND(sws, sws_getCachedContext, "sws_getCachedContext")
     FIND(sws, sws_scale, "sws_scale")
     FIND(sws, sws_freeContext, "sws_freeContext")
+    FIND(sws, sws_setColorspaceDetails, "sws_setColorspaceDetails")
+    FIND(sws, sws_getCoefficients, "sws_getCoefficients")
 #undef FIND
     ffLoaded = 1;
 }
@@ -171,7 +185,11 @@ struct OpaqueVTDecompressionSession {
     PendingFrame pending[kMaxPending];
     int64_t nextKey;
     Boolean invalid;
+    CFStringRef fieldMode, deinterlaceMode;   /* the app's, or NULL */
 };
+
+OSStatus _VTDecompressionSessionSetProperty(CFTypeRef session, CFStringRef key, CFTypeRef value);
+OSStatus _VTDecompressionSessionCopyProperty(CFTypeRef session, CFStringRef key, CFTypeRef *value);
 
 static void releaseDecoder(VTDecompressionSessionRef s) {
     if (s->ctx != NULL)
@@ -196,6 +214,10 @@ static void finalize(CFTypeRef cf) {
         CFRelease(s->format);
     if (s->attributes != NULL)
         CFRelease(s->attributes);
+    if (s->fieldMode != NULL)
+        CFRelease(s->fieldMode);
+    if (s->deinterlaceMode != NULL)
+        CFRelease(s->deinterlaceMode);
     pthread_mutex_destroy(&s->lock);
 }
 
@@ -285,6 +307,15 @@ OSStatus VTDecompressionSessionCreate(CFAllocatorRef allocator, CMVideoFormatDes
     s->callback = *outputCallback;
     s->attributes = imageBufferAttributes != NULL ? CFRetain(imageBufferAttributes) : NULL;
     s->pixelFormat = requestedPixelFormat(imageBufferAttributes);
+    /* The field mode may come with the decoder specification (VLC's) or
+       as a property. */
+    if (decoderSpecification != NULL && CFGetTypeID(decoderSpecification) == CFDictionaryGetTypeID()) {
+        CFTypeRef v;
+        if ((v = CFDictionaryGetValue(decoderSpecification, kVTDecompressionPropertyKey_FieldMode)) != NULL)
+            (void)_VTDecompressionSessionSetProperty(s, kVTDecompressionPropertyKey_FieldMode, v);
+        if ((v = CFDictionaryGetValue(decoderSpecification, kVTDecompressionPropertyKey_DeinterlaceMode)) != NULL)
+            (void)_VTDecompressionSessionSetProperty(s, kVTDecompressionPropertyKey_DeinterlaceMode, v);
+    }
     status = openDecoder(s);
     if (status != noErr) {
         CFRelease(s);
@@ -292,6 +323,175 @@ OSStatus VTDecompressionSessionCreate(CFAllocatorRef allocator, CMVideoFormatDes
     }
     *sessionOut = s;
     return noErr;
+}
+
+/* Samples of two bytes (P010's), or of one. */
+static Boolean wideSamples(OSType f) {
+    return f == kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange || f == kCVPixelFormatType_420YpCbCr10BiPlanarFullRange;
+}
+
+/* A vertical [1 2 1] / 4 filter over a plane's rows, in place. */
+static void filterRows(uint8_t *base, size_t bytesPerRow, size_t rows, Boolean wide) {
+    if (rows < 3)
+        return;
+    uint8_t *above = malloc(bytesPerRow), *here = malloc(bytesPerRow);
+    if (above == NULL || here == NULL) {
+        free(above);
+        free(here);
+        return;
+    }
+    memcpy(above, base, bytesPerRow);
+    for (size_t y = 1; y + 1 < rows; y++) {
+        uint8_t *row = base + y * bytesPerRow;
+        const uint8_t *below = row + bytesPerRow;
+        memcpy(here, row, bytesPerRow);
+        if (wide) {
+            const uint16_t *a = (const uint16_t *)above, *h = (const uint16_t *)here, *b = (const uint16_t *)below;
+            uint16_t *out = (uint16_t *)row;
+            for (size_t x = 0; x < bytesPerRow / 2; x++)
+                out[x] = (uint16_t)(((uint32_t)a[x] + 2u * h[x] + b[x] + 2u) >> 2);
+        } else {
+            for (size_t x = 0; x < bytesPerRow; x++)
+                row[x] = (uint8_t)((above[x] + 2u * here[x] + below[x] + 2u) >> 2);
+        }
+        memcpy(above, here, bytesPerRow);
+    }
+    free(above);
+    free(here);
+}
+
+static void deinterlace(CVPixelBufferRef image, OSType format) {
+    Boolean wide = wideSamples(format);
+    if (CVPixelBufferIsPlanar(image)) {
+        for (size_t p = 0; p < CVPixelBufferGetPlaneCount(image); p++)
+            filterRows(CVPixelBufferGetBaseAddressOfPlane(image, p), CVPixelBufferGetBytesPerRowOfPlane(image, p),
+                       CVPixelBufferGetHeightOfPlane(image, p), wide);
+    } else
+        filterRows(CVPixelBufferGetBaseAddress(image), CVPixelBufferGetBytesPerRow(image), CVPixelBufferGetHeight(image),
+                   wide);
+}
+
+static Boolean deinterlacing(VTDecompressionSessionRef s) {
+    return s->fieldMode != NULL && CFEqual(s->fieldMode, kVTDecompressionProperty_FieldMode_DeinterlaceFields);
+}
+
+OSStatus _VTDecompressionSessionSetProperty(CFTypeRef session, CFStringRef key, CFTypeRef value) {
+    VTDecompressionSessionRef s = (VTDecompressionSessionRef)session;
+    CFStringRef *slot;
+    if (CFEqual(key, kVTDecompressionPropertyKey_FieldMode))
+        slot = &s->fieldMode;
+    else if (CFEqual(key, kVTDecompressionPropertyKey_DeinterlaceMode))
+        slot = &s->deinterlaceMode;
+    else
+        return kVTPropertyNotSupportedErr;
+    if (value != NULL && CFGetTypeID(value) != CFStringGetTypeID())
+        return kVTParameterErr;
+    pthread_mutex_lock(&s->lock);
+    if (*slot != NULL)
+        CFRelease(*slot);
+    *slot = value != NULL ? CFRetain(value) : NULL;
+    pthread_mutex_unlock(&s->lock);
+    return noErr;
+}
+
+OSStatus _VTDecompressionSessionCopyProperty(CFTypeRef session, CFStringRef key, CFTypeRef *value) {
+    VTDecompressionSessionRef s = (VTDecompressionSessionRef)session;
+    CFStringRef v;
+    if (CFEqual(key, kVTDecompressionPropertyKey_FieldMode))
+        v = s->fieldMode != NULL ? s->fieldMode : kVTDecompressionProperty_FieldMode_BothFields;
+    else if (CFEqual(key, kVTDecompressionPropertyKey_DeinterlaceMode) && s->deinterlaceMode != NULL)
+        v = s->deinterlaceMode;
+    else
+        return kVTPropertyNotSupportedErr;
+    *value = CFRetain(v);
+    return noErr;
+}
+
+/* Full or video range, for swscale. */
+static int fullRange(OSType f) {
+    switch (f) {
+    case kCVPixelFormatType_420YpCbCr8PlanarFullRange:
+    case kCVPixelFormatType_420YpCbCr8BiPlanarFullRange:
+    case kCVPixelFormatType_420YpCbCr10BiPlanarFullRange:
+    case kCVPixelFormatType_32BGRA:
+    case kCVPixelFormatType_32ARGB:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/* swscale's coefficients for a buffer's YCbCr matrix (ITU-R 709 when it
+   has none and is HD, 601 otherwise). */
+static const int *coefficientsOf(CVPixelBufferRef buffer, CVPixelBufferRef other) {
+    CFTypeRef m = CVBufferGetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, NULL);
+    if (m == NULL && other != NULL)
+        m = CVBufferGetAttachment(other, kCVImageBufferYCbCrMatrixKey, NULL);
+    int cs;
+    if (m != NULL && CFEqual(m, kCVImageBufferYCbCrMatrix_ITU_R_709_2))
+        cs = SWS_CS_ITU709;
+    else if (m != NULL && CFEqual(m, kCVImageBufferYCbCrMatrix_ITU_R_2020))
+        cs = SWS_CS_BT2020;
+    else if (m != NULL && CFEqual(m, kCVImageBufferYCbCrMatrix_SMPTE_240M_1995))
+        cs = SWS_CS_SMPTE240M;
+    else if (m != NULL)
+        cs = SWS_CS_ITU601;
+    else
+        cs = CVPixelBufferGetHeight(buffer) >= 720 ? SWS_CS_ITU709 : SWS_CS_ITU601;
+    return ff.sws_getCoefficients(cs);
+}
+
+static void planesOf(CVPixelBufferRef b, uint8_t *planes[4], int strides[4]) {
+    if (CVPixelBufferIsPlanar(b)) {
+        for (size_t p = 0; p < CVPixelBufferGetPlaneCount(b) && p < 4; p++) {
+            planes[p] = CVPixelBufferGetBaseAddressOfPlane(b, p);
+            strides[p] = (int)CVPixelBufferGetBytesPerRowOfPlane(b, p);
+        }
+    } else {
+        planes[0] = CVPixelBufferGetBaseAddress(b);
+        strides[0] = (int)CVPixelBufferGetBytesPerRow(b);
+    }
+}
+
+OSStatus _VTTransferImage(struct SwsContext **cache, CVPixelBufferRef source, CVPixelBufferRef destination) {
+    if (!haveFFmpeg())
+        return kVTPixelTransferNotSupportedErr;
+    if (source == NULL || destination == NULL || CFGetTypeID(source) != CVPixelBufferGetTypeID() ||
+        CFGetTypeID(destination) != CVPixelBufferGetTypeID())
+        return kVTParameterErr;
+    OSType sf = CVPixelBufferGetPixelFormatType(source), df = CVPixelBufferGetPixelFormatType(destination);
+    enum AVPixelFormat from = pixelFormatFor(sf), to = pixelFormatFor(df);
+    int sw = (int)CVPixelBufferGetWidth(source), sh = (int)CVPixelBufferGetHeight(source);
+    int dw = (int)CVPixelBufferGetWidth(destination), dh = (int)CVPixelBufferGetHeight(destination);
+    if (from == AV_PIX_FMT_NONE || to == AV_PIX_FMT_NONE || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0)
+        return kVTPixelTransferNotSupportedErr;
+    *cache = ff.sws_getCachedContext(*cache, sw, sh, from, dw, dh, to, SWS_BILINEAR, NULL, NULL, NULL);
+    if (*cache == NULL)
+        return kVTPixelTransferNotSupportedErr;
+    ff.sws_setColorspaceDetails(*cache, coefficientsOf(source, NULL), fullRange(sf), coefficientsOf(destination, source),
+                                fullRange(df), 0, 1 << 16, 1 << 16);
+    if (CVPixelBufferLockBaseAddress(source, kCVPixelBufferLock_ReadOnly) != kCVReturnSuccess)
+        return kVTAllocationFailedErr;
+    if (CVPixelBufferLockBaseAddress(destination, 0) != kCVReturnSuccess) {
+        CVPixelBufferUnlockBaseAddress(source, kCVPixelBufferLock_ReadOnly);
+        return kVTAllocationFailedErr;
+    }
+    uint8_t *in[4] = { NULL }, *out[4] = { NULL };
+    int inStrides[4] = { 0 }, outStrides[4] = { 0 };
+    planesOf(source, in, inStrides);
+    planesOf(destination, out, outStrides);
+    int rows = ff.sws_scale(*cache, (const uint8_t *const *)in, inStrides, 0, sh, out, outStrides);
+    CVPixelBufferUnlockBaseAddress(destination, 0);
+    CVPixelBufferUnlockBaseAddress(source, kCVPixelBufferLock_ReadOnly);
+    if (rows <= 0)
+        return kVTPixelTransferNotSupportedErr;
+    CVBufferPropagateAttachments(source, destination);
+    return noErr;
+}
+
+void _VTFreeScaler(struct SwsContext *sws) {
+    if (sws != NULL && haveFFmpeg())
+        ff.sws_freeContext(sws);
 }
 
 /* A pool of the app's attributes at this size and pixel format. */
@@ -346,6 +546,8 @@ static CVPixelBufferRef imageOf(VTDecompressionSessionRef s, const AVFrame *f) {
         strides[0] = (int)CVPixelBufferGetBytesPerRow(image);
     }
     ff.sws_scale(s->sws, (const uint8_t *const *)f->data, f->linesize, 0, f->height, planes, strides);
+    if (deinterlacing(s) && (f->flags & AV_FRAME_FLAG_INTERLACED))
+        deinterlace(image, s->pixelFormat);
     CVPixelBufferUnlockBaseAddress(image, 0);
     return image;
 }

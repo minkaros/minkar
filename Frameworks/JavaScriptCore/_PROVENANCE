@@ -1,0 +1,19 @@
+JavaScriptCore.framework
+
+- Headers/: JavaScriptCore's public headers (JavaScriptCore.h, JavaScript.h,
+  JSBase.h, JSContextRef.h, JSStringRef.h, JSObjectRef.h, JSTypedArray.h,
+  JSValueRef.h, JSStringRefCF.h, WebKitAvailability.h, JSContext.h,
+  JSValue.h, JSManagedValue.h, JSVirtualMachine.h, JSExport.h), imported
+  unmodified on 17 Dec 2026 from WebKit's Source/JavaScriptCore/API at the
+  commit BSD/lib/wpewebkit builds (32717fabcb9dcad9aa00a54ef1f23e41ee64e849,
+  tag wpewebkit-2.54.2) (SPDX:BSD-2-Clause; copyright Apple Inc. and the
+  others their headers name). Checked: no LGPL text in them.
+- Everything else is Minkar's own code (SPDX:BSD-2-Clause), written on 17 Dec
+  2026 on JavaScriptCore's C API, which WPE WebKit's library exports and the
+  framework re-exports: JSStringRefCF.c (the two functions WPE does not
+  build), the Objective-C API (JSContext.m, JSValue.m, JSManagedValue.m,
+  JSVirtualMachine.m) and JSCWrapper.m (Objective-C objects, the JSExport
+  protocols and blocks in JavaScript, called through libffi). Their
+  behavior follows the public headers' documentation; WebKit's own
+  Objective-C sources (BSD-2-Clause) were read for it, and none of their
+  code is copied.

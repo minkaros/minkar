@@ -14,6 +14,7 @@
 #endif
 /* The classic managers still in use (CarbonCore). */
 #include <CoreServices/MacErrors.h>
+#include <CoreServices/Debugging.h>
 #include <CoreServices/MacMemory.h>
 #include <CoreServices/Files.h>
 #include <CoreServices/Aliases.h>

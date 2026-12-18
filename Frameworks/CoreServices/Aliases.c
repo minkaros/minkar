@@ -6,6 +6,10 @@
 #include <CoreServices/Aliases.h>
 #include <CoreServices/MacErrors.h>
 #include <limits.h>
+#include <string.h>
+#include <sys/attr.h>
+#include <sys/mount.h>
+#include <unistd.h>
 
 /* CoreFoundation's reader of alias records (private). */
 extern CFStringRef _CFURLCopyPathFromAliasRecord(CFAllocatorRef allocator, const UInt8 *bytes, CFIndex length);
@@ -66,4 +70,123 @@ OSErr FSResolveAliasWithMountFlags(const FSRef *fromFile, AliasHandle inAlias, F
 OSErr FSResolveAlias(const FSRef *fromFile, AliasHandle alias, FSRef *target, Boolean *wasChanged)
 {
     return FSResolveAliasWithMountFlags(fromFile, alias, target, wasChanged, 0);
+}
+
+/* A version 3 record, as _CFURLCopyPathFromAliasRecord reads them: the
+   fixed part (58 bytes; only its user type, size and version are set),
+   then the target's path on its volume (field 18), the volume's mount
+   point (field 19), and the end (-1). */
+static void appendField(UInt8 *record, Size *offset, int16_t tag, const char *data, size_t size)
+{
+    record[*offset] = (UInt8)((uint16_t)tag >> 8);
+    record[*offset + 1] = (UInt8)tag;
+    record[*offset + 2] = (UInt8)(size >> 8);
+    record[*offset + 3] = (UInt8)size;
+    if (size > 0)
+        memcpy(record + *offset + 4, data, size);
+    *offset += 4 + (Size)size + (Size)(size & 1);
+}
+
+OSErr FSNewAlias(const FSRef *fromFile, const FSRef *target, AliasHandle *inAlias)
+{
+    char path[PATH_MAX];
+    struct statfs fs;
+
+    (void)fromFile;
+    if (inAlias == NULL)
+        return paramErr;
+    *inAlias = NULL;
+    if (target == NULL)
+        return paramErr;
+    OSStatus status = FSRefMakePath(target, (UInt8 *)path, sizeof(path));
+    if (status != noErr)
+        return (OSErr)status;
+    if (statfs(path, &fs) != 0)
+        return fnfErr;
+    const char *mount = fs.f_mntonname;
+    size_t mountLength = strlen(mount);
+    const char *relative = path;
+    if (strcmp(mount, "/") == 0)
+        relative = path + 1;
+    else if (strncmp(path, mount, mountLength) == 0 && (path[mountLength] == '/' || path[mountLength] == '\0'))
+        relative = path + mountLength + (path[mountLength] == '/');
+    size_t relativeLength = strlen(relative);
+    if (relativeLength > 0xFFFF || mountLength > 0xFFFF)
+        return bdNamErr;
+
+    Size total = 58 + 4 + (Size)relativeLength + 1 + 4 + (Size)mountLength + 1 + 4;
+    if (total > 0xFFFF)
+        return bdNamErr;
+    Handle handle = NewHandleClear(total);
+    if (handle == NULL)
+        return memFullErr;
+    UInt8 *record = (UInt8 *)*handle;
+    Size offset = 58;
+    appendField(record, &offset, 18, relative, relativeLength);
+    appendField(record, &offset, 19, mount, mountLength);
+    appendField(record, &offset, -1, NULL, 0);
+    record[4] = (UInt8)(offset >> 8);
+    record[5] = (UInt8)offset;
+    record[7] = 3;
+    SetHandleSize(handle, offset);
+    *inAlias = (AliasHandle)handle;
+    return noErr;
+}
+
+/* A name as UTF-16, cut at 255 units. */
+static void setName(HFSUniStr255 *name, CFStringRef string)
+{
+    CFIndex length = (string != NULL) ? CFStringGetLength(string) : 0;
+    if (length > 255)
+        length = 255;
+    if (length > 0)
+        CFStringGetCharacters(string, CFRangeMake(0, length), name->unicode);
+    name->length = (UInt16)length;
+}
+
+OSStatus FSCopyAliasInfo(AliasHandle inAlias, HFSUniStr255 *targetName, HFSUniStr255 *volumeName,
+                         CFStringRef *pathString, FSAliasInfoBitmap *whichInfo, FSAliasInfo *info)
+{
+    (void)info;
+    if (pathString != NULL)
+        *pathString = NULL;
+    if (whichInfo != NULL)
+        *whichInfo = 0;
+    if (inAlias == NULL || *inAlias == NULL)
+        return paramErr;
+    CFStringRef path = _CFURLCopyPathFromAliasRecord(kCFAllocatorDefault, (const UInt8 *)*inAlias, GetAliasSize(inAlias));
+    if (path == NULL)
+        return paramErr;
+
+    if (targetName != NULL) {
+        CFURLRef url = CFURLCreateWithFileSystemPath(kCFAllocatorDefault, path, kCFURLPOSIXPathStyle, false);
+        CFStringRef last = (url != NULL) ? CFURLCopyLastPathComponent(url) : NULL;
+        setName(targetName, last);
+        if (last != NULL)
+            CFRelease(last);
+        if (url != NULL)
+            CFRelease(url);
+    }
+    if (volumeName != NULL) {
+        /* The volume's own name, when it is mounted. */
+        char buffer[PATH_MAX];
+        struct statfs fs;
+        CFStringRef name = NULL;
+        volumeName->length = 0;
+        if (CFStringGetFileSystemRepresentation(path, buffer, sizeof(buffer)) && statfs(buffer, &fs) == 0) {
+            struct attrlist request = { ATTR_BIT_MAP_COUNT, 0, 0, ATTR_VOL_INFO | ATTR_VOL_NAME, 0, 0, 0 };
+            struct { u_int32_t length; attrreference_t name; char text[NAME_MAX * 3 + 1]; } __attribute__((packed)) reply;
+            if (getattrlist(fs.f_mntonname, &request, &reply, sizeof(reply), 0) == 0)
+                name = CFStringCreateWithCString(kCFAllocatorDefault, (const char *)&reply.name + reply.name.attr_dataoffset,
+                                                 kCFStringEncodingUTF8);
+        }
+        setName(volumeName, name);
+        if (name != NULL)
+            CFRelease(name);
+    }
+    if (pathString != NULL)
+        *pathString = path;
+    else
+        CFRelease(path);
+    return noErr;
 }

@@ -109,6 +109,20 @@ int __isinf(double x) { return (__builtin_isinf(x)); }
 int __isinff(float x) { return (__builtin_isinf(x)); }
 int __isinfl(long double x) { return (__builtin_isinf(x)); }
 
+/* The double ones of the same classification functions, by the names
+   <math.h> uses in programs built elsewhere (x264 in VLC calls
+   __isfinited); msun has the others. */
+int	__isfinited(double x);
+int	__isinfd(double x);
+int	__isnand(double x);
+int	__isnormald(double x);
+int	__signbitd(double x);
+int __isfinited(double x) { return (__builtin_isfinite(x)); }
+int __isinfd(double x) { return (__builtin_isinf(x)); }
+int __isnand(double x) { return (__builtin_isnan(x)); }
+int __isnormald(double x) { return (__builtin_isnormal(x)); }
+int __signbitd(double x) { return (__builtin_signbit(x) != 0); }
+
 struct __double2 { double __sinval; double __cosval; };
 struct __float2 { float __sinval; float __cosval; };
 struct __double2 __sincos_stret(double x);

@@ -4,7 +4,8 @@
  * Part of Minkar.
  *
  * No decoder or encoder is registered yet, so no session can be made.
- * A key's value is its name after "Key_" or "Specification_".
+ * A key's value is its name after "Key_" or "Specification_", and a
+ * property value's its name after the property's ("FieldMode_").
  */
 
 #include "VTSession.h"
@@ -17,6 +18,15 @@ KEY(kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder, "EnableH
 KEY(kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder, "RequireHardwareAcceleratedVideoEncoder");
 KEY(kVTVideoEncoderSpecification_EnableLowLatencyRateControl, "EnableLowLatencyRateControl");
 KEY(kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder, "UsingHardwareAcceleratedVideoDecoder");
+KEY(kVTDecompressionPropertyKey_FieldMode, "FieldMode");
+KEY(kVTDecompressionProperty_FieldMode_BothFields, "BothFields");
+KEY(kVTDecompressionProperty_FieldMode_TopFieldOnly, "TopFieldOnly");
+KEY(kVTDecompressionProperty_FieldMode_BottomFieldOnly, "BottomFieldOnly");
+KEY(kVTDecompressionProperty_FieldMode_SingleField, "SingleField");
+KEY(kVTDecompressionProperty_FieldMode_DeinterlaceFields, "DeinterlaceFields");
+KEY(kVTDecompressionPropertyKey_DeinterlaceMode, "DeinterlaceMode");
+KEY(kVTDecompressionProperty_DeinterlaceMode_VerticalFilter, "VerticalFilter");
+KEY(kVTDecompressionProperty_DeinterlaceMode_Temporal, "Temporal");
 KEY(kVTCompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder, "UsingHardwareAcceleratedVideoEncoder");
 KEY(kVTCompressionPropertyKey_AllowFrameReordering, "AllowFrameReordering");
 KEY(kVTCompressionPropertyKey_AverageBitRate, "AverageBitRate");
@@ -67,9 +77,12 @@ void VTCompressionSessionInvalidate(VTCompressionSessionRef session) {
 }
 
 extern Boolean _VTIsDecompressionSession(CFTypeRef cf);
+extern OSStatus _VTDecompressionSessionSetProperty(CFTypeRef session, CFStringRef key, CFTypeRef value);
+extern OSStatus _VTDecompressionSessionCopyProperty(CFTypeRef session, CFStringRef key, CFTypeRef *value);
 
 /* A decompression session's properties: decoding is FFmpeg's, on the
-   processor; the rest are taken and have no effect. */
+   processor; the field mode and deinterlacing are the session's, the
+   rest are taken and have no effect. */
 OSStatus VTSessionSetProperty(VTSessionRef session, CFStringRef key, CFTypeRef value) {
     if (!_VTIsDecompressionSession(session))
         return kVTInvalidSessionErr;
@@ -77,7 +90,8 @@ OSStatus VTSessionSetProperty(VTSessionRef session, CFStringRef key, CFTypeRef v
         return kVTParameterErr;
     if (CFEqual(key, kVTDecompressionPropertyKey_UsingHardwareAcceleratedVideoDecoder))
         return kVTPropertyReadOnlyErr;
-    return noErr;
+    OSStatus status = _VTDecompressionSessionSetProperty(session, key, value);
+    return status == kVTPropertyNotSupportedErr ? noErr : status;
 }
 
 OSStatus VTSessionCopyProperty(VTSessionRef session, CFStringRef key, CFAllocatorRef allocator, void *valueOut) {
@@ -90,7 +104,7 @@ OSStatus VTSessionCopyProperty(VTSessionRef session, CFStringRef key, CFAllocato
         return noErr;
     }
     *(CFTypeRef *)valueOut = NULL;
-    return kVTPropertyNotSupportedErr;
+    return _VTDecompressionSessionCopyProperty(session, key, (CFTypeRef *)valueOut);
 }
 
 OSStatus VTSessionCopySupportedPropertyDictionary(VTSessionRef session, CFDictionaryRef *dictionaryOut) {

@@ -1,0 +1,39 @@
+--- a/Sources/Crypto/Keys/EC/BoringSSL/Ed25519_boring.swift
++++ b/Sources/Crypto/Keys/EC/BoringSSL/Ed25519_boring.swift
+@@ -106,7 +106,9 @@
+         @usableFromInline
+         var keyBytes: [UInt8]
+ 
+-        @inlinable
++        // Minkar: not inlinable, as CryptoKit is built with library evolution,
++        // where an inlinable initializer cannot set a stored property.
++        @usableFromInline
+         init<D: ContiguousBytes>(rawRepresentation: D) throws {
+             self.keyBytes = try rawRepresentation.withUnsafeBytes { keyBytesPtr in
+                 guard keyBytesPtr.count == 32 else {
+--- a/Sources/Crypto/Keys/EC/BoringSSL/NISTCurvesKeys_boring.swift
++++ b/Sources/Crypto/Keys/EC/BoringSSL/NISTCurvesKeys_boring.swift
+@@ -116,7 +116,9 @@
+         self.key = try BoringSSLECPublicKeyWrapper(compressedRepresentation: compressedRepresentation)
+     }
+ 
+-    @inlinable
++    // Minkar: not inlinable, as CryptoKit is built with library evolution,
++    // where an inlinable initializer cannot set a stored property.
++    @usableFromInline
+     init(wrapping key: BoringSSLECPublicKeyWrapper<Curve>) {
+         self.key = key
+     }
+--- a/Sources/Crypto/Keys/EC/BoringSSL/X25519Keys_boring.swift
++++ b/Sources/Crypto/Keys/EC/BoringSSL/X25519Keys_boring.swift
+@@ -36,7 +36,9 @@
+         @usableFromInline
+         var keyBytes: [UInt8]
+ 
+-        @inlinable
++        // Minkar: not inlinable, as CryptoKit is built with library evolution,
++        // where an inlinable initializer cannot set a stored property.
++        @usableFromInline
+         init<D: ContiguousBytes>(rawRepresentation: D) throws {
+             self.keyBytes = try rawRepresentation.withUnsafeBytes { dataPtr in
+                 guard dataPtr.count == Curve25519.KeyAgreement.keySizeBytes else {

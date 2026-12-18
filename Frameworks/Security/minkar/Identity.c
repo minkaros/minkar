@@ -61,6 +61,18 @@ OSStatus SecIdentityCopyPrivateKey(SecIdentityRef identityRef, SecKeyRef *privat
     return errSecSuccess;
 }
 
+/* An identity needs the certificate's private key from a keychain: the
+ * keychains keep passwords only, so none has it. */
+OSStatus SecIdentityCreateWithCertificate(CFTypeRef keychainOrArray, SecCertificateRef certificateRef,
+                                          SecIdentityRef *identityRef) {
+    (void)keychainOrArray;
+    if (identityRef != NULL)
+        *identityRef = NULL;
+    if (certificateRef == NULL || identityRef == NULL || CFGetTypeID(certificateRef) != SecCertificateGetTypeID())
+        return errSecParam;
+    return errSecItemNotFound;
+}
+
 /* No identity preferences are kept: none is preferred for any name. */
 SecIdentityRef SecIdentityCopyPreferred(CFStringRef name, CFArrayRef keyUsage, CFArrayRef validIssuers) {
     (void)name; (void)keyUsage; (void)validIssuers;
