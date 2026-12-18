@@ -10,6 +10,11 @@ SRCS= \
 	CABase.m \
 	CABasicAnimation.m \
 	CAConstraintLayoutManager.m \
+	CAEmitterCell.m \
+	CAEmitterLayer.m \
+	CAGradientLayer.m \
+	CAKeyframeAnimation.m \
+	CASpringAnimation.m \
 	CALayer.m \
 	CAYUVImage.c \
 	CAShapeLayer.m \
@@ -34,6 +39,11 @@ HEADERS= \
 	CABase.h \
 	CABasicAnimation.h \
 	CAConstraintLayoutManager.h \
+	CAEmitterCell.h \
+	CAEmitterLayer.h \
+	CAGradientLayer.h \
+	CAKeyframeAnimation.h \
+	CASpringAnimation.h \
 	CALayer.h \
 	CAShapeLayer.h \
 	CAGradientLayer.h \
