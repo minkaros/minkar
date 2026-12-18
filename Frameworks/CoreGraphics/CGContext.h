@@ -198,6 +198,9 @@ COREGRAPHICS_EXPORT void CGContextSetFontSize(CGContextRef context, CGFloat size
 COREGRAPHICS_EXPORT void CGContextSelectFont(CGContextRef context, const char *name, CGFloat size, CGTextEncoding encoding);
 COREGRAPHICS_EXPORT void CGContextSetShouldSmoothFonts(CGContextRef context, bool yesOrNo);
 COREGRAPHICS_EXPORT void CGContextSetAllowsFontSmoothing(CGContextRef context, bool allowsFontSmoothing);
+/* Minkar: a style kept with the context (see CGContext.m). */
+COREGRAPHICS_EXPORT void CGContextSetFontSmoothingStyle(CGContextRef context, int style);
+COREGRAPHICS_EXPORT int CGContextGetFontSmoothingStyle(CGContextRef context);
 COREGRAPHICS_EXPORT void CGContextSetAllowsFontSubpixelPositioning(CGContextRef context, bool allowsFontSubpixelPositioning);
 COREGRAPHICS_EXPORT void CGContextSetShouldSubpixelPositionFonts(CGContextRef context, bool shouldSubpixelPositionFonts);
 COREGRAPHICS_EXPORT void CGContextSetAllowsFontSubpixelQuantization(CGContextRef context, bool allowsFontSubpixelQuantization);

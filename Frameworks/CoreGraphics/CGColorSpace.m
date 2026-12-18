@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <string.h>
 #import <Onyx2D/O2ColorSpace.h>
 #import <Onyx2D/O2ColorMatching.h>
+#include <minkar/stub.h>
 
 CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef colorSpace) {
    return O2ColorSpaceRetain(colorSpace);
@@ -51,11 +52,49 @@ CGColorSpaceRef CGColorSpaceCreateICCBased(size_t nComponents, const CGFloat *ra
    return alternate!=NULL ? CGColorSpaceRetain(alternate) : NULL;
 }
 
+/* Minkar: a CIE L*a*b* space, with its white and black points (CIE XYZ)
+   and the range of a* and b*. Colors in it are not matched yet (Onyx2D
+   converts only gray, RGB and CMYK): it says so once in the log. */
+@interface CGLabColorSpace : O2ColorSpace {
+    CGFloat _whitePoint[3];
+    CGFloat _blackPoint[3];
+    CGFloat _range[4];
+}
+@end
+
+@implementation CGLabColorSpace
+-initWithWhitePoint:(const CGFloat *)whitePoint blackPoint:(const CGFloat *)blackPoint range:(const CGFloat *)range {
+   _type=kO2ColorSpaceModelLab;
+   _isPlatformRGB=NO;
+   for(int i=0;i<3;i++){
+    _whitePoint[i]=whitePoint[i];
+    _blackPoint[i]=blackPoint!=NULL?blackPoint[i]:0;
+   }
+   for(int i=0;i<4;i++)
+    _range[i]=range!=NULL?range[i]:(i%2==0?-100:100);
+   return self;
+}
+
+-copyWithZone:(NSZone *)zone {
+   return [self retain];
+}
+@end
+
+CGColorSpaceRef CGColorSpaceCreateLab(const CGFloat *whitePoint, const CGFloat *blackPoint, const CGFloat *range) {
+   /* The white point's Y is 1 and its X and Z positive (as PDF's Lab). */
+   if(whitePoint==NULL || whitePoint[0]<=0 || whitePoint[1]!=1 || whitePoint[2]<=0)
+    return NULL;
+   MINKAR_STUB();
+   return (CGColorSpaceRef)[[CGLabColorSpace alloc] initWithWhitePoint:whitePoint blackPoint:blackPoint range:range];
+}
+
 CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef self) {
    return O2ColorSpaceGetModel(self);
 }
 
 size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef self) {
+   if(self!=NULL && O2ColorSpaceGetModel(self)==kO2ColorSpaceModelLab)
+    return 3;
    return O2ColorSpaceGetNumberOfComponents(self);
 }
 
@@ -108,6 +147,11 @@ const CFStringRef kCGColorSpaceITUR_2020_PQ_EOTF=CFSTR("kCGColorSpaceITUR_2020_P
 const CFStringRef kCGColorSpaceITUR_2100_HLG=CFSTR("kCGColorSpaceITUR_2100_HLG");
 const CFStringRef kCGColorSpaceITUR_2100_PQ=CFSTR("kCGColorSpaceITUR_2100_PQ");
 const CFStringRef kCGColorSpaceExtendedLinearDisplayP3=CFSTR("kCGColorSpaceExtendedLinearDisplayP3");
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   MINKAR-INTERFACE-UNSOURCED: the string, which holds its own name as the
+   other names here do. Matched by Display P3's profile; values outside
+   0 to 1 are not kept apart. */
+const CFStringRef kCGColorSpaceExtendedDisplayP3=CFSTR("kCGColorSpaceExtendedDisplayP3");
 const CFStringRef kCGColorSpaceExtendedLinearITUR_2020=CFSTR("kCGColorSpaceExtendedLinearITUR_2020");
 const CFStringRef kCGColorSpaceGenericGray=CFSTR("kCGColorSpaceGenericGray");
 const CFStringRef kCGColorSpaceGenericGrayGamma2_2=CFSTR("kCGColorSpaceGenericGrayGamma2_2");
@@ -154,6 +198,7 @@ const CFStringRef kCGColorSpaceGenericCMYK=CFSTR("kCGColorSpaceGenericCMYK");
     { &kCGColorSpaceGenericRGB, &O2ColorProfileGenericRGB },
     { &kCGColorSpaceGenericRGBLinear, &O2ColorProfileGenericRGBLinear },
     { &kCGColorSpaceDisplayP3, &O2ColorProfileDisplayP3 },
+    { &kCGColorSpaceExtendedDisplayP3, &O2ColorProfileDisplayP3 },
     { &kCGColorSpaceAdobeRGB1998, &O2ColorProfileAdobeRGB1998 },
     { &kCGColorSpaceLinearSRGB, &O2ColorProfileLinearSRGB },
     { &kCGColorSpaceExtendedLinearSRGB, &O2ColorProfileLinearSRGB },
@@ -177,7 +222,7 @@ const CFStringRef kCGColorSpaceGenericCMYK=CFSTR("kCGColorSpaceGenericCMYK");
 
 static O2ColorSpaceModel modelOfName(CFStringRef name) {
    static const CFStringRef *gray[]={&kCGColorSpaceGenericGray,&kCGColorSpaceGenericGrayGamma2_2,&kCGColorSpaceExtendedGray,&kCGColorSpaceLinearGray,&kCGColorSpaceExtendedLinearGray};
-   static const CFStringRef *rgb[]={&kCGColorSpaceSRGB,&kCGColorSpaceGenericRGB,&kCGColorSpaceGenericRGBLinear,&kCGColorSpaceAdobeRGB1998,&kCGColorSpaceDisplayP3,&kCGColorSpaceExtendedSRGB,&kCGColorSpaceLinearSRGB,&kCGColorSpaceExtendedLinearSRGB,&kCGColorSpaceITUR_709,&kCGColorSpaceITUR_2020,&kCGColorSpaceROMMRGB,&kCGColorSpaceDCIP3,&kCGColorSpaceACESCGLinear,&kCGColorSpaceGenericXYZ,&kCGColorSpaceDisplayP3_HLG,&kCGColorSpaceDisplayP3_PQ_EOTF,&kCGColorSpaceITUR_2020_HLG,&kCGColorSpaceITUR_2020_PQ_EOTF,&kCGColorSpaceITUR_2100_HLG,&kCGColorSpaceITUR_2100_PQ,&kCGColorSpaceExtendedLinearDisplayP3,&kCGColorSpaceExtendedLinearITUR_2020};
+   static const CFStringRef *rgb[]={&kCGColorSpaceSRGB,&kCGColorSpaceGenericRGB,&kCGColorSpaceGenericRGBLinear,&kCGColorSpaceAdobeRGB1998,&kCGColorSpaceDisplayP3,&kCGColorSpaceExtendedSRGB,&kCGColorSpaceLinearSRGB,&kCGColorSpaceExtendedLinearSRGB,&kCGColorSpaceITUR_709,&kCGColorSpaceITUR_2020,&kCGColorSpaceROMMRGB,&kCGColorSpaceDCIP3,&kCGColorSpaceACESCGLinear,&kCGColorSpaceGenericXYZ,&kCGColorSpaceDisplayP3_HLG,&kCGColorSpaceDisplayP3_PQ_EOTF,&kCGColorSpaceITUR_2020_HLG,&kCGColorSpaceITUR_2020_PQ_EOTF,&kCGColorSpaceITUR_2100_HLG,&kCGColorSpaceITUR_2100_PQ,&kCGColorSpaceExtendedLinearDisplayP3,&kCGColorSpaceExtendedLinearITUR_2020,&kCGColorSpaceExtendedDisplayP3};
    size_t i;
 
    if(name==NULL)

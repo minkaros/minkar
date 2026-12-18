@@ -209,17 +209,15 @@ CGEventRef CGEventCreateKeyboardEvent(CGEventSourceRef source, CGKeyCode virtual
     return ev;
 }
 
-CGEventRef CGEventCreateScrollWheelEvent(CGEventSourceRef source, CGScrollEventUnit units, uint32_t wheelCount, int32_t wheel1, ...) {
+/* Minkar: the scroll event of both forms; a third wheel is not kept. */
+static CGEventRef createScrollWheelEvent(CGEventSourceRef source, CGScrollEventUnit units, uint32_t wheelCount,
+                                         int32_t wheel1, int32_t wheel2) {
     struct __CGEvent *ev = newEvent(source, kCGEventScrollWheel);
     if(ev == NULL)
         return NULL;
     ev->e.scrollY = wheel1;
-    if(wheelCount > 1) {
-        va_list ap;
-        va_start(ap, wheel1);
-        ev->e.scrollX = va_arg(ap, int32_t);
-        va_end(ap);
-    }
+    if(wheelCount > 1)
+        ev->e.scrollX = wheel2;
     if(units == kCGScrollEventUnitPixel) {
         /* SLSEvent counts lines. */
         double perLine = source ? source->pixelsPerLine : 10;
@@ -234,6 +232,29 @@ CGEventRef CGEventCreateScrollWheelEvent(CGEventSourceRef source, CGScrollEventU
         }
     }
     return ev;
+}
+
+CGEventRef CGEventCreateScrollWheelEvent(CGEventSourceRef source, CGScrollEventUnit units, uint32_t wheelCount, int32_t wheel1, ...) {
+    int32_t wheel2 = 0;
+    if(wheelCount > 1) {
+        va_list ap;
+        va_start(ap, wheel1);
+        wheel2 = va_arg(ap, int32_t);
+        va_end(ap);
+    }
+    return createScrollWheelEvent(source, units, wheelCount, wheel1, wheel2);
+}
+
+CGEventRef CGEventCreateScrollWheelEvent2(CGEventSourceRef source, CGScrollEventUnit units, uint32_t wheelCount,
+                                          int32_t wheel1, int32_t wheel2, int32_t wheel3) {
+    (void)wheel3;
+    return createScrollWheelEvent(source, units, wheelCount, wheel1, wheel2);
+}
+
+/* Minkar has no privacy permissions: a process may listen to events (an
+   event tap) whenever the window server answers. */
+bool CGPreflightListenEventAccess(void) {
+    return _CGUsesSkyLight() != 0;
 }
 
 CGEventRef CGEventCreateCopy(CGEventRef event) {

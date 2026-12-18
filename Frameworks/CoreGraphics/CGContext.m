@@ -11,6 +11,7 @@ THE SOFTWARE IS PROVIDED "AS IS",WITHOUT WARRANTY OF ANY KIND,EXPRESS OR IMPLIED
 #import <Onyx2D/O2Context.h>
 #import <Onyx2D/O2MutablePath.h>
 #import "CGConversions.h"
+#import <objc/runtime.h>
 
 CGContextRef CGContextRetain(CGContextRef context) {
   return O2ContextRetain(context);
@@ -318,6 +319,29 @@ void CGContextSetShouldSmoothFonts(CGContextRef context,bool yesOrNo) {
 
 void CGContextSetAllowsFontSmoothing(CGContextRef context,bool allowsFontSmoothing) {
    O2ContextSetAllowsFontSmoothing(context,allowsFontSmoothing);
+}
+
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   MINKAR-INTERFACE-UNSOURCED: the signatures of these two; only the names
+   are known (an app's imports). The style is kept with the context and
+   read back; text is drawn as without it. */
+static char kFontSmoothingStyleKey;
+
+void CGContextSetFontSmoothingStyle(CGContextRef context,int style) {
+   if(context!=NULL){
+    CFNumberRef number=CFNumberCreate(NULL,kCFNumberIntType,&style);
+    objc_setAssociatedObject((id)context,&kFontSmoothingStyleKey,(id)number,OBJC_ASSOCIATION_RETAIN);
+    CFRelease(number);
+   }
+}
+
+int CGContextGetFontSmoothingStyle(CGContextRef context) {
+   CFNumberRef number=context!=NULL?(CFNumberRef)objc_getAssociatedObject((id)context,&kFontSmoothingStyleKey):NULL;
+   int         style=0;
+
+   if(number!=NULL)
+    CFNumberGetValue(number,kCFNumberIntType,&style);
+   return style;
 }
 
 void CGContextSetAllowsFontSubpixelPositioning(CGContextRef context,bool allowsFontSubpixelPositioning) {
