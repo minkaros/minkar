@@ -45,7 +45,7 @@ extension URLSession {
         let box = Box()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { done in
-                let made: URLSessionDownloadTask? = self.downloadTask(with: URLRequest(url: url)) { location, response, error in
+                let made: URLSessionDownloadTask? = self.downloadTask(with: url) { location, response, error in
                     if let error = error {
                         done.resume(throwing: error)
                         return
