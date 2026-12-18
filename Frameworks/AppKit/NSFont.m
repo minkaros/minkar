@@ -26,6 +26,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 FOUNDATION_EXPORT char *NSUnicodeToSymbol(const unichar *characters,unsigned length,
   BOOL lossy,unsigned *resultLength,NSZone *zone);
 
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string. It holds its own name. See Docs/Licensing.md. */
+NSString *const NSFontSetChangedNotification=@"NSFontSetChangedNotification";
+
 @implementation NSNibFontNameTranslator
 // It seems the default mapping should really go to some platform specific place
 -(NSString *)translateToNibFontName:(NSString *)name {

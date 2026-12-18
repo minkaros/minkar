@@ -35,6 +35,7 @@ APPKIT_EXPORT NSAttributedStringKey const NSShadowAttributeName NS_SWIFT_NAME(sh
 APPKIT_EXPORT NSAttributedStringKey const NSExpansionAttributeName NS_SWIFT_NAME(expansion);
 APPKIT_EXPORT NSAttributedStringKey const NSCursorAttributeName NS_SWIFT_NAME(cursor);
 APPKIT_EXPORT NSAttributedStringKey const NSToolTipAttributeName NS_SWIFT_NAME(toolTip);
+APPKIT_EXPORT NSAttributedStringKey const NSWritingDirectionAttributeName NS_SWIFT_NAME(writingDirection);
 APPKIT_EXPORT NSString *const NSBackgroundColorDocumentAttribute;
 APPKIT_EXPORT NSString *const NSTitleDocumentAttribute;
 APPKIT_EXPORT NSString *const NSAuthorDocumentAttribute;

@@ -43,6 +43,10 @@ NSString * const NSShadowAttributeName=@"NSShadowAttributeName";
 NSString * const NSExpansionAttributeName=@"NSExpansionAttributeName";
 NSString * const NSCursorAttributeName=@"NSCursorAttributeName";
 NSString * const NSToolTipAttributeName=@"NSToolTipAttributeName";
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string. It holds its own name. See Docs/Licensing.md. */
+NSString * const NSWritingDirectionAttributeName=@"NSWritingDirectionAttributeName";
 NSString * const NSBackgroundColorDocumentAttribute=@"BackgroundColor";
 NSString * const NSTitleDocumentAttribute=@"NSTitleDocumentAttribute";
 NSString * const NSAuthorDocumentAttribute=@"NSAuthorDocumentAttribute";

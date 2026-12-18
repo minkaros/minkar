@@ -35,6 +35,10 @@ NSString * const NSOutlineViewColumnDidResizeNotification=@"NSOutlineViewColumnD
 
 NSString * const NSOutlineViewSelectionDidChangeNotification=@"NSOutlineViewSelectionDidChangeNotification";
 NSString * const NSOutlineViewSelectionIsChangingNotification=@"NSOutlineViewSelectionIsChangingNotification";
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string. It holds its own name. See Docs/Licensing.md. */
+NSString * const NSOutlineViewDisclosureButtonKey=@"NSOutlineViewDisclosureButtonKey";
 
 // We probably don't want this public, but NSOutlineView needs it, and it would prove invaluable to
 // other subclasses of NSTableView.

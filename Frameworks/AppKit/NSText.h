@@ -62,6 +62,8 @@ typedef enum {
 APPKIT_EXPORT NSNotificationName const NSTextDidBeginEditingNotification NS_SWIFT_NAME(NSText.didBeginEditingNotification);
 APPKIT_EXPORT NSNotificationName const NSTextDidEndEditingNotification NS_SWIFT_NAME(NSText.didEndEditingNotification);
 APPKIT_EXPORT NSNotificationName const NSTextDidChangeNotification NS_SWIFT_NAME(NSText.didChangeNotification);
+/* The key of the text movement in NSTextDidEndEditingNotification. */
+APPKIT_EXPORT NSString *const NSTextMovementUserInfoKey NS_SWIFT_NAME(NSText.movementUserInfoKey);
 
 @interface NSText : NSView <NSChangeSpelling, NSIgnoreMisspelledWords>
 

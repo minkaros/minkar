@@ -23,6 +23,8 @@ APPKIT_EXPORT NSNotificationName const NSOutlineViewItemWillCollapseNotification
 APPKIT_EXPORT NSNotificationName const NSOutlineViewItemDidCollapseNotification NS_SWIFT_NAME(NSOutlineView.itemDidCollapseNotification);
 
 APPKIT_EXPORT NSNotificationName const NSOutlineViewColumnDidMoveNotification NS_SWIFT_NAME(NSOutlineView.columnDidMoveNotification);
+/* The identifier of the disclosure button of an outline view's rows. */
+APPKIT_EXPORT NSUserInterfaceItemIdentifier const NSOutlineViewDisclosureButtonKey NS_SWIFT_NAME(NSOutlineView.disclosureButtonIdentifier);
 APPKIT_EXPORT NSNotificationName const NSOutlineViewColumnDidResizeNotification NS_SWIFT_NAME(NSOutlineView.columnDidResizeNotification);
 
 APPKIT_EXPORT NSNotificationName const NSOutlineViewSelectionDidChangeNotification NS_SWIFT_NAME(NSOutlineView.selectionDidChangeNotification);
