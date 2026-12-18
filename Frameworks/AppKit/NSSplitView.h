@@ -8,9 +8,10 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSView.h>
+#import <Foundation/NSNotification.h>
 
-APPKIT_EXPORT NSString *const NSSplitViewDidResizeSubviewsNotification;
-APPKIT_EXPORT NSString *const NSSplitViewWillResizeSubviewsNotification;
+APPKIT_EXPORT NSNotificationName const NSSplitViewDidResizeSubviewsNotification NS_SWIFT_NAME(NSSplitView.didResizeSubviewsNotification);
+APPKIT_EXPORT NSNotificationName const NSSplitViewWillResizeSubviewsNotification NS_SWIFT_NAME(NSSplitView.willResizeSubviewsNotification);
 
 typedef NS_ENUM(NSInteger, NSSplitViewDividerStyle) {
     NSSplitViewDividerStyleThick = 1,
@@ -81,10 +82,17 @@ typedef NS_ENUM(NSInteger, NSSplitViewDividerStyle) {
 - (BOOL)splitView:(NSSplitView *)splitView shouldHideDividerAtIndex:(NSInteger)dividerIndex;
 - (void)splitViewWillResizeSubviews:(NSNotification *)notification;
 - (void)splitViewDidResizeSubviews:(NSNotification *)notification;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (void)splitView:(NSSplitView *)splitView constrainMinCoordinate:(CGFloat *)min maxCoordinate:(CGFloat *)max ofSubviewAt:(NSInteger)index;
+- (NSRect)splitView:(NSSplitView *)splitView effectiveRect:(NSRect)proposedEffectiveRect forDrawnRect:(NSRect)drawnRect ofDividerAtIndex:(NSInteger)index;
+- (NSRect)splitView:(NSSplitView *)splitView additionalEffectiveRectOfDividerAtIndex:(NSInteger)index;
 @end
 
 // nb. it looks like the API for this is changed in MacOS X, replacing splitView:constrainMix:max:ofSubviewAt
 // with two individual methods for each.
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSSplitView_delegate)
 - (BOOL)splitView:(NSSplitView *)splitView canCollapseSubview:(NSView *)subview;
 - (BOOL)splitView:(NSSplitView *)splitView shouldCollapseSubview:(NSView *)subview forDoubleClickOnDividerAtIndex:(NSInteger)index;
@@ -104,3 +112,4 @@ typedef NS_ENUM(NSInteger, NSSplitViewDividerStyle) {
 - (void)splitViewDidResizeSubviews:(NSNotification *)note;
 - (void)splitViewWillResizeSubviews:(NSNotification *)note;
 @end
+#endif

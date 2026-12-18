@@ -9,7 +9,7 @@
 
 typedef NSString *NSTextInputSourceIdentifier;
 
-APPKIT_EXPORT NSString *const NSTextInputContextKeyboardSelectionDidChangeNotification;
+APPKIT_EXPORT NSNotificationName const NSTextInputContextKeyboardSelectionDidChangeNotification NS_SWIFT_NAME(NSTextInputContext.keyboardSelectionDidChangeNotification);
 
 @protocol NSTextInputClient
 - (void)insertText:(id)string replacementRange:(NSRange)replacementRange;

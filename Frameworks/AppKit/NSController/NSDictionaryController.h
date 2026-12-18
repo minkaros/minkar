@@ -18,8 +18,8 @@
     id _initialValue;
 }
 
-- (NSString *)initialKey;
-- (id)initialValue;
+@property (copy) NSString *initialKey;
+@property (strong) id initialValue;
 - (void)setInitialKey:(NSString *)key;
 - (void)setInitialValue:value;
 

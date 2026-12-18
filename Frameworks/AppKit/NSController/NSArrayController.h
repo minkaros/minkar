@@ -33,7 +33,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #pragma mark Managing Sort Descriptors
 
 - (void)setSortDescriptors:(NSArray *)descriptors;
-- (NSArray<NSSortDescriptor *> *)sortDescriptors;
+@property (copy) NSArray<NSSortDescriptor *> *sortDescriptors;
 
 #pragma mark -
 #pragma mark Arranging Objects

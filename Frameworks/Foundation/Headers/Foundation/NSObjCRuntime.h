@@ -83,6 +83,22 @@
 #ifndef NS_SWIFT_NOTHROW
 #define NS_SWIFT_NOTHROW __attribute__((swift_error(none)))
 #endif
+/* Swift concurrency: a class or protocol that runs on the main actor, a
+   member that does not, and a type that is Sendable. */
+#if defined(__has_attribute) && __has_attribute(swift_attr)
+#define _NS_SWIFT_ATTR(_a) __attribute__((swift_attr(_a)))
+#else
+#define _NS_SWIFT_ATTR(_a)
+#endif
+#ifndef NS_SWIFT_UI_ACTOR
+#define NS_SWIFT_UI_ACTOR _NS_SWIFT_ATTR("@UIActor")
+#endif
+#ifndef NS_SWIFT_NONISOLATED
+#define NS_SWIFT_NONISOLATED _NS_SWIFT_ATTR("nonisolated")
+#endif
+#ifndef NS_SWIFT_SENDABLE
+#define NS_SWIFT_SENDABLE _NS_SWIFT_ATTR("@Sendable")
+#endif
 #ifndef NS_TYPED_ENUM
 #define NS_TYPED_ENUM _CF_TYPED_ENUM
 #endif

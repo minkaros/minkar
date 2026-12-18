@@ -23,6 +23,7 @@
  */
 
 #import <AppKit/NSResponder.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSUserInterfaceLayout.h>
 #import <AppKit/NSAppearance.h>
 #import <AppKit/AppKitExport.h>
@@ -61,27 +62,27 @@ APPKIT_EXPORT NSAboutPanelOptionKey const NSAboutPanelOptionVersion;
 APPKIT_EXPORT NSAboutPanelOptionKey const NSAboutPanelOptionApplicationVersion;
 APPKIT_EXPORT NSString *const NSEventTrackingRunLoopMode;
 
-APPKIT_EXPORT NSString *const NSApplicationWillFinishLaunchingNotification;
-APPKIT_EXPORT NSString *const NSApplicationDidFinishLaunchingNotification;
+APPKIT_EXPORT NSNotificationName const NSApplicationWillFinishLaunchingNotification NS_SWIFT_NAME(NSApplication.willFinishLaunchingNotification);
+APPKIT_EXPORT NSNotificationName const NSApplicationDidFinishLaunchingNotification NS_SWIFT_NAME(NSApplication.didFinishLaunchingNotification);
 APPKIT_EXPORT NSString *const NSApplicationLaunchUserNotificationKey;
 APPKIT_EXPORT NSString *const NSApplicationLaunchIsDefaultLaunchKey;
 
-APPKIT_EXPORT NSString *const NSApplicationWillBecomeActiveNotification;
-APPKIT_EXPORT NSString *const NSApplicationDidBecomeActiveNotification;
-APPKIT_EXPORT NSString *const NSApplicationWillResignActiveNotification;
-APPKIT_EXPORT NSString *const NSApplicationDidResignActiveNotification;
+APPKIT_EXPORT NSNotificationName const NSApplicationWillBecomeActiveNotification NS_SWIFT_NAME(NSApplication.willBecomeActiveNotification);
+APPKIT_EXPORT NSNotificationName const NSApplicationDidBecomeActiveNotification NS_SWIFT_NAME(NSApplication.didBecomeActiveNotification);
+APPKIT_EXPORT NSNotificationName const NSApplicationWillResignActiveNotification NS_SWIFT_NAME(NSApplication.willResignActiveNotification);
+APPKIT_EXPORT NSNotificationName const NSApplicationDidResignActiveNotification NS_SWIFT_NAME(NSApplication.didResignActiveNotification);
 
-APPKIT_EXPORT NSString *const NSApplicationWillUpdateNotification;
-APPKIT_EXPORT NSString *const NSApplicationDidUpdateNotification;
+APPKIT_EXPORT NSNotificationName const NSApplicationWillUpdateNotification NS_SWIFT_NAME(NSApplication.willUpdateNotification);
+APPKIT_EXPORT NSNotificationName const NSApplicationDidUpdateNotification NS_SWIFT_NAME(NSApplication.didUpdateNotification);
 
-APPKIT_EXPORT NSString *const NSApplicationWillHideNotification;
-APPKIT_EXPORT NSString *const NSApplicationDidHideNotification;
-APPKIT_EXPORT NSString *const NSApplicationWillUnhideNotification;
-APPKIT_EXPORT NSString *const NSApplicationDidUnhideNotification;
+APPKIT_EXPORT NSNotificationName const NSApplicationWillHideNotification NS_SWIFT_NAME(NSApplication.willHideNotification);
+APPKIT_EXPORT NSNotificationName const NSApplicationDidHideNotification NS_SWIFT_NAME(NSApplication.didHideNotification);
+APPKIT_EXPORT NSNotificationName const NSApplicationWillUnhideNotification NS_SWIFT_NAME(NSApplication.willUnhideNotification);
+APPKIT_EXPORT NSNotificationName const NSApplicationDidUnhideNotification NS_SWIFT_NAME(NSApplication.didUnhideNotification);
 
-APPKIT_EXPORT NSString *const NSApplicationWillTerminateNotification;
+APPKIT_EXPORT NSNotificationName const NSApplicationWillTerminateNotification NS_SWIFT_NAME(NSApplication.willTerminateNotification);
 
-APPKIT_EXPORT NSString *const NSApplicationDidChangeScreenParametersNotification;
+APPKIT_EXPORT NSNotificationName const NSApplicationDidChangeScreenParametersNotification NS_SWIFT_NAME(NSApplication.didChangeScreenParametersNotification);
 
 /* Minkar: typed as the reference platform types it (it was id). */
 @class NSApplication;
@@ -326,10 +327,19 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 
 @end
 
-@interface NSObject (NSApplication_serviceRequest)
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSServicesMenuRequestor <NSObject>
+@optional
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard types:(NSArray *)types;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
+@interface NSObject (NSApplication_serviceRequest)
+- (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard types:(NSArray *)types;
+@end
+#endif
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSApplication_notifications)
 - (void)applicationWillFinishLaunching:(NSNotification *)note;
 - (void)applicationDidFinishLaunching:(NSNotification *)note;
@@ -351,7 +361,9 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 
 - (void)applicationDidChangeScreenParameters:(NSNotification *)note;
 @end
+#endif
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSApplication_delegate)
 - (BOOL)applicationShouldOpenUntitledFile:(NSApplication *)application;
 - (BOOL)applicationOpenUntitledFile:(NSApplication *)application;
@@ -373,6 +385,7 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)application;
 
 @end
+#endif
 
 @protocol NSApplicationDelegate <NSObject>
 
@@ -410,6 +423,10 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 - (void)applicationWillUnhide:(NSNotification *)aNotification;
 - (void)applicationWillUpdate:(NSNotification *)aNotification;
 
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (BOOL)application:(NSApplication *)application delegateHandlesKey:(NSString *)key;
 @end
 
 APPKIT_EXPORT int NSApplicationMain(int argc, const char *argv[]);

@@ -25,8 +25,7 @@ typedef enum {
     NSLandscapeOrientation,
 } NSPrintingOrientation;
 
-typedef NSInteger NSPaperOrientation;
-enum {
+typedef NS_ENUM(NSInteger, NSPaperOrientation) {
     NSPaperOrientationPortrait = 0,
     NSPaperOrientationLandscape = 1,
 };

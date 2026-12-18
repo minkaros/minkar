@@ -15,6 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  *****************************************************************************************/
 
 #import <AppKit/NSText.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSTextInput.h>
 #import <AppKit/NSTextInputContext.h>
 #import <AppKit/NSDragging.h>
@@ -48,7 +49,7 @@ typedef enum {
     NSFindPanelActionSelectAllInSelection
 } NSFindPanelAction;
 
-APPKIT_EXPORT NSString *const NSTextViewDidChangeSelectionNotification;
+APPKIT_EXPORT NSNotificationName const NSTextViewDidChangeSelectionNotification NS_SWIFT_NAME(NSTextView.didChangeSelectionNotification);
 APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 @class NSUndoTyping;
@@ -134,7 +135,7 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 @property (strong) NSColor *insertionPointColor;
 @property (strong) NSDictionary *typingAttributes;
 @property (strong) NSDictionary *selectedTextAttributes;
-- (NSArray<NSValue *> *)selectedRanges;
+@property (copy) NSArray<NSValue *> *selectedRanges;
 @property (strong) NSParagraphStyle *defaultParagraphStyle;
 
 - (void)setTextContainer:(NSTextContainer *)container;
@@ -242,12 +243,14 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 - (void)toggleGrammarChecking:(id)sender;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSTextView_undoManager)
 - (NSUndoManager *)undoManagerForTextView:(NSTextView *)textView;
 /* A click on a link: the delegate's, else NSWorkspace opens it. */
 - (void)clickedOnLink:(id)link atIndex:(NSUInteger)charIndex;
 
 @end
+#endif
 
 /* The delegate, as a protocol (API 19 declares it so). */
 @protocol NSTextViewDelegate <NSTextDelegate>
@@ -258,8 +261,20 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
     shouldChangeTextInRange:(NSRange)affectedCharRange
           replacementString:(NSString *)replacementString;
 - (BOOL)textView:(NSTextView *)textView clickedOnLink:(id)link atIndex:(NSUInteger)charIndex;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (NSUndoManager *)undoManagerForTextView:(NSTextView *)textView;
+- (void)clickedOnLink:(id)link atIndex:(NSUInteger)charIndex;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (NSArray *)textView:(NSTextView *)textView completions:(NSArray *)words forPartialWordRange:(NSRange)range indexOfSelectedItem:(NSInteger *)index;
+- (NSRange)textView:(NSTextView *)textView willChangeSelectionFromCharacterRange:(NSRange)oldSelectedCharRange toCharacterRange:(NSRange)newSelectedCharRange;
+- (NSArray *)textView:(NSTextView *)textView willChangeSelectionFromCharacterRanges:(NSArray *)oldSelectedCharRanges toCharacterRanges:(NSArray *)newSelectedCharRanges;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSTextView_delegate)
 
 - (BOOL)textView:(NSTextView *)textView doCommandBySelector:(SEL)selector;
@@ -275,3 +290,4 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
           replacementString:(NSString *)replacementString;
 
 @end
+#endif

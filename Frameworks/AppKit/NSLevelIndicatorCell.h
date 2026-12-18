@@ -15,10 +15,10 @@ typedef NS_ENUM(NSUInteger, NSLevelIndicatorStyle) {
     NSLevelIndicatorStyleDiscreteCapacity = 2,
     NSLevelIndicatorStyleRating = 3,
 
-    NSRelevancyLevelIndicatorStyle = NSLevelIndicatorStyleRelevancy,
-    NSContinuousCapacityLevelIndicatorStyle = NSLevelIndicatorStyleContinuousCapacity,
-    NSDiscreteCapacityLevelIndicatorStyle = NSLevelIndicatorStyleDiscreteCapacity,
-    NSRatingLevelIndicatorStyle = NSLevelIndicatorStyleRating,
+    NSRelevancyLevelIndicatorStyle NS_SWIFT_UNAVAILABLE("Use NSLevelIndicatorStyleRelevancy") = NSLevelIndicatorStyleRelevancy,
+    NSContinuousCapacityLevelIndicatorStyle NS_SWIFT_UNAVAILABLE("Use NSLevelIndicatorStyleContinuousCapacity") = NSLevelIndicatorStyleContinuousCapacity,
+    NSDiscreteCapacityLevelIndicatorStyle NS_SWIFT_UNAVAILABLE("Use NSLevelIndicatorStyleDiscreteCapacity") = NSLevelIndicatorStyleDiscreteCapacity,
+    NSRatingLevelIndicatorStyle NS_SWIFT_UNAVAILABLE("Use NSLevelIndicatorStyleRating") = NSLevelIndicatorStyleRating,
 };
 
 @interface NSLevelIndicatorCell : NSActionCell {

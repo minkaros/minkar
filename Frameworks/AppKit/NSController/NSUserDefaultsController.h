@@ -21,7 +21,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - initWithDefaults:(NSUserDefaults *)defaults initialValues:(NSDictionary *)values;
 
 @property (readonly, strong) NSUserDefaults *defaults;
-- (NSDictionary *)initialValues;
+@property (copy) NSDictionary *initialValues;
 @property BOOL appliesImmediately;
 
 - (void)setInitialValues:(NSDictionary *)values;

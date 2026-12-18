@@ -74,9 +74,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @property (getter=isButtonBordered) BOOL buttonBordered;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSComboBoxCell_dataSource)
 - (NSString *)comboBoxCell:(NSComboBoxCell *)cell completedString:(NSString *)string;
 @end
+#endif
 
 /* What gives a combo box cell its items when it uses a data source. */
 @protocol NSComboBoxCellDataSource <NSObject>

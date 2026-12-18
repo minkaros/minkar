@@ -10,7 +10,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSFont, NSFontDescriptor, NSFontPanel, NSMenu;
 
-typedef unsigned NSFontTraitMask;
 
 typedef enum {
     NSNoFontChangeAction = 0,
@@ -23,7 +22,7 @@ typedef enum {
     NSRemoveTraitFontAction = 7,
 } NSFontAction;
 
-enum {
+typedef NS_OPTIONS(NSUInteger, NSFontTraitMask) {
     NSItalicFontMask = 0x00000001,
     NSBoldFontMask = 0x00000002,
     NSUnboldFontMask = 0x00000004,
@@ -117,6 +116,14 @@ enum {
 
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSFontChanging <NSObject>
+@optional
+- (BOOL)fontManager:sender willIncludeFont:(NSString *)fontName;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSFontManager_delegate)
 - (BOOL)fontManager:sender willIncludeFont:(NSString *)fontName;
 @end
+#endif

@@ -23,9 +23,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + (NSOpenPanel *)openPanel;
 
 @property (readonly, strong) NSArray *filenames;
-- (NSArray<NSURL *> *)URLs;
+@property (readonly, strong) NSArray<NSURL *> *URLs;
 
-- (NSInteger)runModalForDirectory:(NSString *)directory file:(NSString *)file types:(NSArray *)types;
+- (NSModalResponse)runModalForDirectory:(NSString *)directory file:(NSString *)file types:(NSArray *)types;
 - (NSInteger)runModalForTypes:(NSArray *)types;
 
 @property BOOL allowsMultipleSelection;

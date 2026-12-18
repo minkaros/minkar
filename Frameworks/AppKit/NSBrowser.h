@@ -145,6 +145,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @property (copy) NSArray<NSIndexPath *> *selectionIndexPaths;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSBrowser_delegate)
 - (BOOL)browser:(NSBrowser *)browser isColumnValid:(NSInteger)column;
 
@@ -162,6 +163,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)browser:(NSBrowser *)browser willDisplayCell:cell atRow:(NSInteger)row column:(NSInteger)column;
 
 @end
+#endif
 
 /* Minkar: the formal delegate protocol (API 10.6). */
 @protocol NSBrowserDelegate <NSObject>
@@ -187,6 +189,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (NSViewController *)browser:(NSBrowser *)browser headerViewControllerForItem:(id)item;
 - (void)browser:(NSBrowser *)browser didChangeLastColumn:(NSInteger)oldLastColumn toColumn:(NSInteger)column;
 - (NSIndexSet *)browser:(NSBrowser *)browser selectionIndexesForProposedSelection:(NSIndexSet *)proposedSelectionIndexes inColumn:(NSInteger)column;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (BOOL)browser:(NSBrowser *)browser selectCellWithString:(NSString *)title inColumn:(NSInteger)column;
 @end
 
 /* Minkar: how the browser's columns resize, and whether its scroller

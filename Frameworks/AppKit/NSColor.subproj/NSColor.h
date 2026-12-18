@@ -22,7 +22,7 @@ typedef NS_ENUM(NSInteger, NSColorType) {
 
 /* Posted when the system's colors (the appearance's) or the control tint change. */
 APPKIT_EXPORT NSString *const NSSystemColorsDidChangeNotification;
-APPKIT_EXPORT NSString *const NSControlTintDidChangeNotification;
+APPKIT_EXPORT NSNotificationName const NSControlTintDidChangeNotification NS_SWIFT_NAME(NSControl.tintDidChangeNotification);
 
 @interface NSColor : NSObject <NSCopying, NSCoding>
 

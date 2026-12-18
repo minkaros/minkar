@@ -12,6 +12,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // Reviewed for API completeness against 10.6.
 
 #import <AppKit/NSResponder.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/AppKitExport.h>
 #import <AppKit/NSView.h>
@@ -78,18 +79,16 @@ typedef enum {
     NSWindowDocumentIconButton,
 } NSWindowButton;
 
-enum {
+typedef NS_OPTIONS(NSUInteger, NSWindowNumberListOptions) {
     NSWindowNumberListAllApplications = 0x01,
     NSWindowNumberListAllSpaces = 0x10
 };
-typedef NSUInteger NSWindowNumberListOptions;
 
-enum {
+typedef NS_ENUM(NSUInteger, NSWindowBackingLocation) {
     NSWindowBackingLocationDefault = 0x00,
     NSWindowBackingLocationVideoMemory = 0x01,
     NSWindowBackingLocationMainMemory = 0x02
 };
-typedef NSUInteger NSWindowBackingLocation;
 
 /* Window levels, the values CoreGraphics' levels have (kCGNormalWindowLevel
    and the rest): what -setLevel: takes and the window server orders by. */
@@ -107,7 +106,7 @@ enum {
     NSScreenSaverWindowLevel = 1000,
 };
 
-enum {
+typedef NS_OPTIONS(NSUInteger, NSWindowCollectionBehavior) {
     NSWindowCollectionBehaviorDefault = 0x00,
     NSWindowCollectionBehaviorCanJoinAllSpaces = 0x01,
     NSWindowCollectionBehaviorMoveToActiveSpace = 0x02,
@@ -122,41 +121,39 @@ enum {
     NSWindowCollectionBehaviorFullScreenAllowsTiling = 0x800,
     NSWindowCollectionBehaviorFullScreenDisallowsTiling = 0x1000
 };
-typedef NSUInteger NSWindowCollectionBehavior;
 
-enum {
+typedef NS_ENUM(NSUInteger, NSWindowSharingType) {
     NSWindowSharingNone = 0x00,
     NSWindowSharingReadOnly = 0x01,
     NSWindowSharingReadWrite = 0x02
 };
-typedef NSUInteger NSWindowSharingType;
 
 typedef int NSSelectionDirection;
 
-APPKIT_EXPORT NSString *const NSWindowDidBecomeKeyNotification;
-APPKIT_EXPORT NSString *const NSWindowDidExposeNotification;
-APPKIT_EXPORT NSString *const NSWindowDidResignKeyNotification;
-APPKIT_EXPORT NSString *const NSWindowDidBecomeMainNotification;
-APPKIT_EXPORT NSString *const NSWindowDidResignMainNotification;
-APPKIT_EXPORT NSString *const NSWindowWillMiniaturizeNotification;
-APPKIT_EXPORT NSString *const NSWindowDidMiniaturizeNotification;
-APPKIT_EXPORT NSString *const NSWindowDidDeminiaturizeNotification;
-APPKIT_EXPORT NSString *const NSWindowWillMoveNotification;
-APPKIT_EXPORT NSString *const NSWindowDidMoveNotification;
-APPKIT_EXPORT NSString *const NSWindowWillBeginSheetNotification;
-APPKIT_EXPORT NSString *const NSWindowDidEndSheetNotification;
-APPKIT_EXPORT NSString *const NSWindowDidChangeBackingPropertiesNotification;
+APPKIT_EXPORT NSNotificationName const NSWindowDidBecomeKeyNotification NS_SWIFT_NAME(NSWindow.didBecomeKeyNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidExposeNotification NS_SWIFT_NAME(NSWindow.didExposeNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidResignKeyNotification NS_SWIFT_NAME(NSWindow.didResignKeyNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidBecomeMainNotification NS_SWIFT_NAME(NSWindow.didBecomeMainNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidResignMainNotification NS_SWIFT_NAME(NSWindow.didResignMainNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowWillMiniaturizeNotification NS_SWIFT_NAME(NSWindow.willMiniaturizeNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidMiniaturizeNotification NS_SWIFT_NAME(NSWindow.didMiniaturizeNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidDeminiaturizeNotification NS_SWIFT_NAME(NSWindow.didDeminiaturizeNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowWillMoveNotification NS_SWIFT_NAME(NSWindow.willMoveNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidMoveNotification NS_SWIFT_NAME(NSWindow.didMoveNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowWillBeginSheetNotification NS_SWIFT_NAME(NSWindow.willBeginSheetNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidEndSheetNotification NS_SWIFT_NAME(NSWindow.didEndSheetNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidChangeBackingPropertiesNotification NS_SWIFT_NAME(NSWindow.didChangeBackingPropertiesNotification);
 APPKIT_EXPORT NSString *const NSBackingPropertyOldScaleFactorKey;
 APPKIT_EXPORT NSString *const NSBackingPropertyOldColorSpaceKey;
-APPKIT_EXPORT NSString *const NSWindowDidResizeNotification;
-APPKIT_EXPORT NSString *const NSWindowWillEnterFullScreenNotification;
-APPKIT_EXPORT NSString *const NSWindowDidEnterFullScreenNotification;
-APPKIT_EXPORT NSString *const NSWindowWillExitFullScreenNotification;
-APPKIT_EXPORT NSString *const NSWindowDidExitFullScreenNotification;
-APPKIT_EXPORT NSString *const NSWindowDidUpdateNotification;
-APPKIT_EXPORT NSString *const NSWindowWillCloseNotification;
-APPKIT_EXPORT NSString *const NSWindowWillStartLiveResizeNotification;
-APPKIT_EXPORT NSString *const NSWindowDidEndLiveResizeNotification;
+APPKIT_EXPORT NSNotificationName const NSWindowDidResizeNotification NS_SWIFT_NAME(NSWindow.didResizeNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowWillEnterFullScreenNotification NS_SWIFT_NAME(NSWindow.willEnterFullScreenNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidEnterFullScreenNotification NS_SWIFT_NAME(NSWindow.didEnterFullScreenNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowWillExitFullScreenNotification NS_SWIFT_NAME(NSWindow.willExitFullScreenNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidExitFullScreenNotification NS_SWIFT_NAME(NSWindow.didExitFullScreenNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidUpdateNotification NS_SWIFT_NAME(NSWindow.didUpdateNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowWillCloseNotification NS_SWIFT_NAME(NSWindow.willCloseNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowWillStartLiveResizeNotification NS_SWIFT_NAME(NSWindow.willStartLiveResizeNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidEndLiveResizeNotification NS_SWIFT_NAME(NSWindow.didEndLiveResizeNotification);
 
 typedef NS_ENUM(NSInteger, NSWindowAnimationBehavior) {
     NSWindowAnimationBehaviorDefault = 0,
@@ -413,7 +410,7 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 @property NSSize contentResizeIncrements;
 @property BOOL preservesContentDuringLiveResize;
 @property (strong) NSToolbar *toolbar;
-- (NSView *)initialFirstResponder;
+@property (strong) NSView *initialFirstResponder;
 
 - (void)setDelegate:delegate;
 - (void)setFrame:(NSRect)frame display:(BOOL)display;
@@ -493,7 +490,7 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 @property (strong) NSButtonCell *defaultButtonCell;
 @property (readonly, strong) NSWindow *attachedSheet;
 
-- (id)windowController;
+@property (strong) __kindof NSWindowController *windowController;
 @property (readonly, strong) NSArray *drawers;
 
 @property (readonly) NSInteger windowNumber;
@@ -732,6 +729,7 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSWindow_delegate)
 
 - (void)windowWillBeginSheet:(NSNotification *)note;
@@ -769,10 +767,11 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - (void)windowWillClose:(NSNotification *)note;
 
 @end
+#endif
 
 //private
-APPKIT_EXPORT NSString *const NSWindowWillAnimateNotification;
-APPKIT_EXPORT NSString *const NSWindowAnimatingNotification;
+APPKIT_EXPORT NSNotificationName const NSWindowWillAnimateNotification NS_SWIFT_NAME(NSWindow.willAnimateNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowAnimatingNotification NS_SWIFT_NAME(NSWindow.animatingNotification);
 /* Minkar: a window's animator (changes through it take effect at once,
    as views' do) and its backing scale (API 10.7). */
 @interface NSWindow (MinkarWindowExtras) <NSAnimatablePropertyContainer>
@@ -783,4 +782,4 @@ APPKIT_EXPORT NSString *const NSWindowAnimatingNotification;
 @property (readonly) CGFloat backingScaleFactor;
 @end
 
-APPKIT_EXPORT NSString *const NSWindowDidAnimateNotification;
+APPKIT_EXPORT NSNotificationName const NSWindowDidAnimateNotification NS_SWIFT_NAME(NSWindow.didAnimateNotification);

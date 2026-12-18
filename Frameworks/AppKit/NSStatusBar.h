@@ -39,7 +39,7 @@
     NSMutableArray *_statusItems;
 }
 
-+ (NSStatusBar *)systemStatusBar;
+@property (class, readonly, strong) NSStatusBar *systemStatusBar;
 
 @property (readonly, getter=isVertical) BOOL vertical;
 - (NSStatusItem *)statusItemWithLength:(CGFloat)length;

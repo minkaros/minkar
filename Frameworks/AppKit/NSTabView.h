@@ -80,6 +80,7 @@ typedef enum {
 - (void)tabViewDidChangeNumberOfTabViewItems:(NSTabView *)tabView;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSTabView_delegate)
 - (void)tabViewDidChangeNumberOfTabViewItems:(NSTabView *)tabView;
 
@@ -87,3 +88,4 @@ typedef enum {
 - (void)tabView:(NSTabView *)tabView willSelectTabViewItem:(NSTabViewItem *)item;
 - (void)tabView:(NSTabView *)tabView didSelectTabViewItem:(NSTabViewItem *)item;
 @end
+#endif

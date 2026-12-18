@@ -17,13 +17,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 /* Posted with the menu as the object; the add, remove and change ones
  * give the item's index under NSMenuItemIndex in the user info. */
-APPKIT_EXPORT NSString *const NSMenuWillSendActionNotification;
-APPKIT_EXPORT NSString *const NSMenuDidSendActionNotification;
-APPKIT_EXPORT NSString *const NSMenuDidAddItemNotification;
-APPKIT_EXPORT NSString *const NSMenuDidRemoveItemNotification;
-APPKIT_EXPORT NSString *const NSMenuDidChangeItemNotification;
-APPKIT_EXPORT NSString *const NSMenuDidBeginTrackingNotification;
-APPKIT_EXPORT NSString *const NSMenuDidEndTrackingNotification;
+APPKIT_EXPORT NSNotificationName const NSMenuWillSendActionNotification NS_SWIFT_NAME(NSMenu.willSendActionNotification);
+APPKIT_EXPORT NSNotificationName const NSMenuDidSendActionNotification NS_SWIFT_NAME(NSMenu.didSendActionNotification);
+APPKIT_EXPORT NSNotificationName const NSMenuDidAddItemNotification NS_SWIFT_NAME(NSMenu.didAddItemNotification);
+APPKIT_EXPORT NSNotificationName const NSMenuDidRemoveItemNotification NS_SWIFT_NAME(NSMenu.didRemoveItemNotification);
+APPKIT_EXPORT NSNotificationName const NSMenuDidChangeItemNotification NS_SWIFT_NAME(NSMenu.didChangeItemNotification);
+APPKIT_EXPORT NSNotificationName const NSMenuDidBeginTrackingNotification NS_SWIFT_NAME(NSMenu.didBeginTrackingNotification);
+APPKIT_EXPORT NSNotificationName const NSMenuDidEndTrackingNotification NS_SWIFT_NAME(NSMenu.didEndTrackingNotification);
 
 typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
     NSMenuPropertyItemTitle = 1 << 0,
@@ -36,6 +36,7 @@ typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
 
 @class NSAppearance;
 
+NS_SWIFT_UI_ACTOR
 @interface NSMenu : NSObject <NSCopying> {
     NSMenu *_supermenu;
     NSString *_title;
@@ -59,7 +60,7 @@ typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
 /* The menu bar's height for the application's main menu, else 0. */
 @property (readonly) CGFloat menuBarHeight;
 @property (readonly) NSInteger numberOfItems;
-- (NSArray<NSMenuItem *> *)itemArray;
+@property (copy) NSArray<NSMenuItem *> *itemArray;
 @property BOOL autoenablesItems;
 
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
@@ -96,7 +97,7 @@ typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
 - (BOOL)performKeyEquivalent:(NSEvent *)event;
 
 - (void)setDelegate:(id<NSMenuDelegate>)object;
-- (id<NSMenuDelegate>)delegate;
+@property (assign) id<NSMenuDelegate> delegate;
 
 
 - (void)cancelTracking;
@@ -124,9 +125,16 @@ typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
 
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSMenuItemValidation <NSObject>
+- (BOOL)validateMenuItem:(NSMenuItem *)item;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSMenu_validateItem)
 - (BOOL)validateMenuItem:(NSMenuItem *)item;
 @end
+#endif
 
 @protocol NSMenuDelegate <NSObject>
 

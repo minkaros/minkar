@@ -9,6 +9,7 @@
  */
 
 #import <AppKit/NSResponder.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSGeometry.h>
 
 @class NSViewController, NSView, NSWindow, NSNotification, NSString;
@@ -28,10 +29,10 @@ typedef NS_ENUM(NSInteger, NSPopoverBehavior) {
 APPKIT_EXPORT NSString *const NSPopoverCloseReasonKey;
 APPKIT_EXPORT NSString *const NSPopoverCloseReasonStandard;
 APPKIT_EXPORT NSString *const NSPopoverCloseReasonDetachToWindow;
-APPKIT_EXPORT NSString *const NSPopoverWillShowNotification;
-APPKIT_EXPORT NSString *const NSPopoverDidShowNotification;
-APPKIT_EXPORT NSString *const NSPopoverWillCloseNotification;
-APPKIT_EXPORT NSString *const NSPopoverDidCloseNotification;
+APPKIT_EXPORT NSNotificationName const NSPopoverWillShowNotification NS_SWIFT_NAME(NSPopover.willShowNotification);
+APPKIT_EXPORT NSNotificationName const NSPopoverDidShowNotification NS_SWIFT_NAME(NSPopover.didShowNotification);
+APPKIT_EXPORT NSNotificationName const NSPopoverWillCloseNotification NS_SWIFT_NAME(NSPopover.willCloseNotification);
+APPKIT_EXPORT NSNotificationName const NSPopoverDidCloseNotification NS_SWIFT_NAME(NSPopover.didCloseNotification);
 
 @interface NSPopover : NSResponder {
     NSViewController *_contentViewController;

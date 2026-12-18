@@ -61,7 +61,7 @@ APPKIT_EXPORT NSString *const NSSoundPboardType;
 - (BOOL)stop;
 @property (readonly, getter=isPlaying) BOOL playing;
 
-- (id<NSSoundDelegate>)delegate;
+@property (assign) id<NSSoundDelegate> delegate;
 - (void)setDelegate:(id<NSSoundDelegate>)delegate;
 @property (readonly) NSTimeInterval duration;
 @property float volume;

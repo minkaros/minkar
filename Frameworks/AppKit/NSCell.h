@@ -61,17 +61,17 @@ typedef enum {
     NSImageOverlaps = 6,
 } NSCellImagePosition;
 
-typedef enum {
+typedef NS_ENUM(NSUInteger, NSImageScaling) {
     NSImageScaleProportionallyDown = 0,
     NSImageScaleAxesIndependently = 1,
     NSImageScaleNone = 2,
     NSImageScaleProportionallyUpOrDown = 3,
 
     // deprecated
-    NSScaleProportionally = NSImageScaleProportionallyDown,
-    NSScaleToFit = NSImageScaleAxesIndependently,
-    NSScaleNone = NSImageScaleNone,
-} NSImageScaling;
+    NSScaleProportionally NS_SWIFT_UNAVAILABLE("Use NSImageScaleProportionallyDown") = NSImageScaleProportionallyDown,
+    NSScaleToFit NS_SWIFT_UNAVAILABLE("Use NSImageScaleAxesIndependently") = NSImageScaleAxesIndependently,
+    NSScaleNone NS_SWIFT_UNAVAILABLE("Use NSImageScaleNone") = NSImageScaleNone,
+};
 
 /* The state's older type (NSCellState is a cell attribute's name). */
 typedef NSInteger NSCellStateValue;
@@ -93,9 +93,9 @@ typedef NS_ENUM(NSUInteger, NSControlSize) {
     NSControlSizeSmall = 1,
     NSControlSizeMini = 2,
     NSControlSizeLarge = 3,
-    NSRegularControlSize = NSControlSizeRegular,
-    NSSmallControlSize = NSControlSizeSmall,
-    NSMiniControlSize = NSControlSizeMini,
+    NSRegularControlSize NS_SWIFT_UNAVAILABLE("Use NSControlSizeRegular") = NSControlSizeRegular,
+    NSSmallControlSize NS_SWIFT_UNAVAILABLE("Use NSControlSizeSmall") = NSControlSizeSmall,
+    NSMiniControlSize NS_SWIFT_UNAVAILABLE("Use NSControlSizeMini") = NSControlSizeMini,
 };
 
 typedef NSUInteger NSControlTint;
@@ -106,7 +106,7 @@ enum {
     NSClearControlTint = 7,
 };
 
-enum {
+typedef NS_ENUM(NSInteger, NSBackgroundStyle) {
     NSBackgroundStyleNormal = 0,
     NSBackgroundStyleEmphasized = 1,
     NSBackgroundStyleLight = 0,
@@ -114,7 +114,6 @@ enum {
     NSBackgroundStyleRaised = 2,
     NSBackgroundStyleLowered = 3,
 };
-typedef NSInteger NSBackgroundStyle;
 
 enum {
     NSCellHitNone = 0x00,
@@ -123,6 +122,7 @@ enum {
     NSCellHitTrackableArea = 0x04,
 };
 
+NS_SWIFT_UI_ACTOR
 @interface NSCell : NSObject <NSCopying, NSCoding>
 /* Minkar: its instance variables are AppKit's own, seen only as AppKit
    builds (_APPKIT_INTERNAL): an app's subclass may name its own as it

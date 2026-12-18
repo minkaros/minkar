@@ -30,18 +30,18 @@ typedef NS_ENUM(NSInteger, NSColorSpaceModel) {
     NSString *_localizedName;
 }
 
-+ (NSColorSpace *)sRGBColorSpace;
-+ (NSColorSpace *)extendedSRGBColorSpace;
-+ (NSColorSpace *)displayP3ColorSpace;
-+ (NSColorSpace *)adobeRGB1998ColorSpace;
-+ (NSColorSpace *)genericRGBColorSpace;
-+ (NSColorSpace *)deviceRGBColorSpace;
-+ (NSColorSpace *)genericGrayColorSpace;
-+ (NSColorSpace *)genericGamma22GrayColorSpace;
-+ (NSColorSpace *)extendedGenericGamma22GrayColorSpace;
-+ (NSColorSpace *)deviceGrayColorSpace;
-+ (NSColorSpace *)genericCMYKColorSpace;
-+ (NSColorSpace *)deviceCMYKColorSpace;
+@property (class, readonly, strong) NSColorSpace *sRGBColorSpace;
+@property (class, readonly, strong) NSColorSpace *extendedSRGBColorSpace;
+@property (class, readonly, strong) NSColorSpace *displayP3ColorSpace;
+@property (class, readonly, strong) NSColorSpace *adobeRGB1998ColorSpace;
+@property (class, readonly, strong) NSColorSpace *genericRGBColorSpace;
+@property (class, readonly, strong) NSColorSpace *deviceRGBColorSpace;
+@property (class, readonly, strong) NSColorSpace *genericGrayColorSpace;
+@property (class, readonly, strong) NSColorSpace *genericGamma22GrayColorSpace;
+@property (class, readonly, strong) NSColorSpace *extendedGenericGamma22GrayColorSpace;
+@property (class, readonly, strong) NSColorSpace *deviceGrayColorSpace;
+@property (class, readonly, strong) NSColorSpace *genericCMYKColorSpace;
+@property (class, readonly, strong) NSColorSpace *deviceCMYKColorSpace;
 
 + (NSArray<NSColorSpace *> *)availableColorSpacesWithModel:(NSColorSpaceModel)model;
 

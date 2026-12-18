@@ -505,6 +505,17 @@ extern CGFloat _NSMenuBarHeightForDisplay(CGDirectDisplayID display);
    return item;
 }
 
+/* The menu's items, replaced as a whole (API 10.14): each item that leaves
+   the menu and each that enters it is removed and added as by removeItem:
+   and addItem:, with their notifications. */
+-(void)setItemArray:(NSArray<NSMenuItem *> *)items {
+   NSArray *keep=[[items copy] autorelease];
+
+   [self removeAllItems];
+   for(NSMenuItem *item in keep)
+    [self addItem:item];
+}
+
 -(void)removeAllItems {
    while([_itemArray count]>0)
     [self removeItem:[_itemArray lastObject]];

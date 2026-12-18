@@ -17,35 +17,35 @@ typedef NS_ENUM(NSUInteger, NSBezierPathElement) {
     NSBezierPathElementLineTo,
     NSBezierPathElementCurveTo,
     NSBezierPathElementClosePath,
-    NSMoveToBezierPathElement = NSBezierPathElementMoveTo,
-    NSLineToBezierPathElement = NSBezierPathElementLineTo,
-    NSCurveToBezierPathElement = NSBezierPathElementCurveTo,
-    NSClosePathBezierPathElement = NSBezierPathElementClosePath,
+    NSMoveToBezierPathElement NS_SWIFT_UNAVAILABLE("Use NSBezierPathElementMoveTo") = NSBezierPathElementMoveTo,
+    NSLineToBezierPathElement NS_SWIFT_UNAVAILABLE("Use NSBezierPathElementLineTo") = NSBezierPathElementLineTo,
+    NSCurveToBezierPathElement NS_SWIFT_UNAVAILABLE("Use NSBezierPathElementCurveTo") = NSBezierPathElementCurveTo,
+    NSClosePathBezierPathElement NS_SWIFT_UNAVAILABLE("Use NSBezierPathElementClosePath") = NSBezierPathElementClosePath,
 };
 
 typedef NS_ENUM(NSUInteger, NSLineJoinStyle) {
     NSLineJoinStyleMiter,
     NSLineJoinStyleRound,
     NSLineJoinStyleBevel,
-    NSMiterLineJoinStyle = NSLineJoinStyleMiter,
-    NSRoundLineJoinStyle = NSLineJoinStyleRound,
-    NSBevelLineJoinStyle = NSLineJoinStyleBevel,
+    NSMiterLineJoinStyle NS_SWIFT_UNAVAILABLE("Use NSLineJoinStyleMiter") = NSLineJoinStyleMiter,
+    NSRoundLineJoinStyle NS_SWIFT_UNAVAILABLE("Use NSLineJoinStyleRound") = NSLineJoinStyleRound,
+    NSBevelLineJoinStyle NS_SWIFT_UNAVAILABLE("Use NSLineJoinStyleBevel") = NSLineJoinStyleBevel,
 };
 
 typedef NS_ENUM(NSUInteger, NSLineCapStyle) {
     NSLineCapStyleButt,
     NSLineCapStyleRound,
     NSLineCapStyleSquare,
-    NSButtLineCapStyle = NSLineCapStyleButt,
-    NSRoundLineCapStyle = NSLineCapStyleRound,
-    NSSquareLineCapStyle = NSLineCapStyleSquare,
+    NSButtLineCapStyle NS_SWIFT_UNAVAILABLE("Use NSLineCapStyleButt") = NSLineCapStyleButt,
+    NSRoundLineCapStyle NS_SWIFT_UNAVAILABLE("Use NSLineCapStyleRound") = NSLineCapStyleRound,
+    NSSquareLineCapStyle NS_SWIFT_UNAVAILABLE("Use NSLineCapStyleSquare") = NSLineCapStyleSquare,
 };
 
 typedef NS_ENUM(NSUInteger, NSWindingRule) {
     NSWindingRuleNonZero,
     NSWindingRuleEvenOdd,
-    NSNonZeroWindingRule = NSWindingRuleNonZero,
-    NSEvenOddWindingRule = NSWindingRuleEvenOdd,
+    NSNonZeroWindingRule NS_SWIFT_UNAVAILABLE("Use NSWindingRuleNonZero") = NSWindingRuleNonZero,
+    NSEvenOddWindingRule NS_SWIFT_UNAVAILABLE("Use NSWindingRuleEvenOdd") = NSWindingRuleEvenOdd,
 };
 
 @interface NSBezierPath : NSObject <NSCopying> {

@@ -8,15 +8,16 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSCell.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSText.h>
 #import <AppKit/NSCell.h>
 
 @class NSCell, NSFont, NSText, NSTextView;
 
-APPKIT_EXPORT NSString *const NSControlTextDidBeginEditingNotification;
-APPKIT_EXPORT NSString *const NSControlTextDidChangeNotification;
-APPKIT_EXPORT NSString *const NSControlTextDidEndEditingNotification;
+APPKIT_EXPORT NSNotificationName const NSControlTextDidBeginEditingNotification NS_SWIFT_NAME(NSControl.textDidBeginEditingNotification);
+APPKIT_EXPORT NSNotificationName const NSControlTextDidChangeNotification NS_SWIFT_NAME(NSControl.textDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSControlTextDidEndEditingNotification NS_SWIFT_NAME(NSControl.textDidEndEditingNotification);
 
 @interface NSControl : NSView {
     id _cell;
@@ -127,11 +128,13 @@ APPKIT_EXPORT NSString *const NSControlTextDidEndEditingNotification;
 @property (getter=isSelectable) BOOL selectable;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSControl_delegate)
 - (void)controlTextDidBeginEditing:(NSNotification *)note;
 - (void)controlTextDidChange:(NSNotification *)note;
 - (void)controlTextDidEndEditing:(NSNotification *)note;
 @end
+#endif
 
 @protocol NSControlTextEditingDelegate <NSObject>
 @optional
@@ -141,6 +144,12 @@ APPKIT_EXPORT NSString *const NSControlTextDidEndEditingNotification;
 - (BOOL)control:(NSControl *)control didFailToFormatString:(NSString *)string errorDescription:(NSString *)error;
 - (void)control:(NSControl *)control didFailToValidatePartialString:(NSString *)string errorDescription:(NSString *)error;
 - (BOOL)control:(NSControl *)control isValidObject:(id)obj;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (void)controlTextDidBeginEditing:(NSNotification *)note;
+- (void)controlTextDidChange:(NSNotification *)note;
+- (void)controlTextDidEndEditing:(NSNotification *)note;
 @end
 
 /* Minkar: the events the control's cell sends its action on. */

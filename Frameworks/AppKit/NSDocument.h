@@ -66,7 +66,7 @@ typedef enum {
 @property (strong) NSPrintInfo *printInfo;
 @property (copy) NSString *fileType;
 @property BOOL hasUndoManager;
-- (NSUndoManager *)undoManager;
+@property (strong) NSUndoManager *undoManager;
 
 - (void)setAutosavedContentsFileURL:(NSURL *)url;
 - (void)setFileModificationDate:(NSDate *)value;

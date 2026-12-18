@@ -13,34 +13,34 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (void)setParagraphStyle:(NSParagraphStyle *)other;
 
-- (void)setBaseWritingDirection:(NSWritingDirection)direction;
+@property NSWritingDirection baseWritingDirection;
 
-- (void)setParagraphSpacing:(CGFloat)spacing;
-- (void)setParagraphSpacingBefore:(CGFloat)spacing;
+@property CGFloat paragraphSpacing;
+@property CGFloat paragraphSpacingBefore;
 
-- (void)setTextBlocks:(NSArray *)blocks;
-- (void)setTextLists:(NSArray *)lists;
+@property (strong) NSArray *textBlocks;
+@property (strong) NSArray *textLists;
 
-- (void)setHeaderLevel:(NSInteger)level;
+@property NSInteger headerLevel;
 
-- (void)setFirstLineHeadIndent:(CGFloat)indent;
-- (void)setHeadIndent:(CGFloat)indent;
-- (void)setTailIndent:(CGFloat)indent;
+@property CGFloat firstLineHeadIndent;
+@property CGFloat headIndent;
+@property CGFloat tailIndent;
 
-- (void)setAlignment:(NSTextAlignment)alignment;
-- (void)setLineBreakMode:(NSLineBreakMode)mode;
+@property NSTextAlignment alignment;
+@property NSLineBreakMode lineBreakMode;
 - (void)setLineBreakStrategy:(NSLineBreakStrategy)strategy API_AVAILABLE(macos(11.0));
 
-- (void)setMinimumLineHeight:(CGFloat)height;
-- (void)setMaximumLineHeight:(CGFloat)height;
-- (void)setLineHeightMultiple:(CGFloat)multiple;
-- (void)setLineSpacing:(CGFloat)spacing;
+@property CGFloat minimumLineHeight;
+@property CGFloat maximumLineHeight;
+@property CGFloat lineHeightMultiple;
+@property CGFloat lineSpacing;
 
-- (void)setDefaultTabInterval:(CGFloat)interval;
-- (void)setTabStops:(NSArray *)tabStops;
+@property CGFloat defaultTabInterval;
+@property (strong) NSArray *tabStops;
 
-- (void)setHyphenationFactor:(float)factor;
-- (void)setTighteningFactorForTruncation:(float)factor;
+@property float hyphenationFactor;
+@property float tighteningFactorForTruncation;
 @end
 
 @interface NSMutableParagraphStyle (MinkarTightening)

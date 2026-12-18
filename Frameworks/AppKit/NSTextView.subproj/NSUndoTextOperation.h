@@ -43,7 +43,7 @@
 @property (readonly, getter=isSupportingCoalescing) BOOL supportingCoalescing;
 @property NSRange affectedRange;
 - (void)setAffectedRange:(NSRange)range;
-- (NSUndoManager *)undoManager;
+@property (strong) NSUndoManager *undoManager;
 - (void)setUndoManager:(NSUndoManager *)undoManager;
 - (void)undoRedo:(NSTextStorage *)textStorage;
 @end

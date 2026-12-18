@@ -34,7 +34,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @property (strong) NSImage *image;
 @property NSPoint imageOrigin;
 
-- (id<NSCopying>)representedObject;
+@property (strong) id<NSCopying> representedObject;
 - (BOOL)isRemovable;
 - (BOOL)isMovable;
 

@@ -45,7 +45,7 @@ typedef NS_ENUM(NSInteger, NSScrollerStyle) {
     NSScrollerStyleOverlay = 1
 };
 
-APPKIT_EXPORT NSString *const NSPreferredScrollerStyleDidChangeNotification;
+APPKIT_EXPORT NSNotificationName const NSPreferredScrollerStyleDidChangeNotification NS_SWIFT_NAME(NSScroller.preferredScrollerStyleDidChangeNotification);
 
 typedef NS_ENUM(NSInteger, NSScrollerKnobStyle) {
     NSScrollerKnobStyleDefault = 0,
@@ -71,7 +71,7 @@ typedef NS_ENUM(NSInteger, NSScrollerKnobStyle) {
     BOOL _isHighlighted;
 }
 
-+(NSScrollerStyle)preferredScrollerStyle;
+@property (class, readonly) NSScrollerStyle preferredScrollerStyle;
 +(BOOL)isCompatibleWithOverlayScrollers;
 +(CGFloat)scrollerWidthForControlSize:(NSControlSize)controlSize scrollerStyle:(NSScrollerStyle)scrollerStyle;
 @property NSScrollerStyle scrollerStyle;

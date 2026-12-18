@@ -14,19 +14,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (NSMutableString *)mutableString;
 
-- (void)addAttribute:(NSString *)name value:(id)value range:(NSRange)range;
-- (void)addAttributes:(NSDictionary *)attributes range:(NSRange)range;
+- (void)addAttribute:(NSAttributedStringKey)name value:(id)value range:(NSRange)range;
+- (void)addAttributes:(NSDictionary<NSAttributedStringKey, id> *)attributes range:(NSRange)range;
 - (void)appendAttributedString:(NSAttributedString *)attributedString;
 
 - (void)deleteCharactersInRange:(NSRange)range;
 
-- (void)removeAttribute:(NSString *)name range:(NSRange)range;
+- (void)removeAttribute:(NSAttributedStringKey)name range:(NSRange)range;
 
 - (void)insertAttributedString:(NSAttributedString *)attributedString atIndex:(NSUInteger)index;
 
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string;
 - (void)replaceCharactersInRange:(NSRange)range withAttributedString:(NSAttributedString *)attributedString;
-- (void)setAttributes:(NSDictionary *)attributes range:(NSRange)range;
+- (void)setAttributes:(NSDictionary<NSAttributedStringKey, id> *)attributes range:(NSRange)range;
 - (void)setAttributedString:(NSAttributedString *)attributedString;
 
 - (void)beginEditing;

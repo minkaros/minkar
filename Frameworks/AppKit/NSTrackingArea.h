@@ -13,7 +13,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSView;
 
-enum {
+typedef NS_OPTIONS(NSUInteger, NSTrackingAreaOptions) {
     NSTrackingMouseEnteredAndExited = (1 << 0),
     NSTrackingMouseMoved = (1 << 1),
     NSTrackingCursorUpdate = (1 << 2),
@@ -26,9 +26,8 @@ enum {
     NSTrackingAssumeInside = (1 << 8),
     NSTrackingInVisibleRect = (1 << 9),
     NSTrackingEnabledDuringMouseDrag = (1 << 10),
-};
+} NS_SWIFT_NAME(NSTrackingArea.Options);
 
-typedef NSUInteger NSTrackingAreaOptions;
 
 @interface NSTrackingArea : NSObject {
     NSRect _rect;

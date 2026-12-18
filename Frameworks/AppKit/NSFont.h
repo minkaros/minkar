@@ -40,7 +40,7 @@ typedef enum {
 } NSFontRenderingMode;
 
 /* A weight from -1 (lightest) to 1 (heaviest), 0 regular. */
-typedef CGFloat NSFontWeight;
+typedef CGFloat NSFontWeight NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSFont.Weight);
 APPKIT_EXPORT const NSFontWeight NSFontWeightUltraLight;
 APPKIT_EXPORT const NSFontWeight NSFontWeightThin;
 APPKIT_EXPORT const NSFontWeight NSFontWeightLight;

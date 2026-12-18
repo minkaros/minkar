@@ -8,6 +8,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSTableView.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSDragging.h>
 #import <AppKit/AppKitExport.h>
 
@@ -16,16 +17,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 /* The child index of a drop on an item itself. */
 enum { NSOutlineViewDropOnItemIndex = -1 };
 
-APPKIT_EXPORT NSString *const NSOutlineViewItemWillExpandNotification;
-APPKIT_EXPORT NSString *const NSOutlineViewItemDidExpandNotification;
-APPKIT_EXPORT NSString *const NSOutlineViewItemWillCollapseNotification;
-APPKIT_EXPORT NSString *const NSOutlineViewItemDidCollapseNotification;
+APPKIT_EXPORT NSNotificationName const NSOutlineViewItemWillExpandNotification NS_SWIFT_NAME(NSOutlineView.itemWillExpandNotification);
+APPKIT_EXPORT NSNotificationName const NSOutlineViewItemDidExpandNotification NS_SWIFT_NAME(NSOutlineView.itemDidExpandNotification);
+APPKIT_EXPORT NSNotificationName const NSOutlineViewItemWillCollapseNotification NS_SWIFT_NAME(NSOutlineView.itemWillCollapseNotification);
+APPKIT_EXPORT NSNotificationName const NSOutlineViewItemDidCollapseNotification NS_SWIFT_NAME(NSOutlineView.itemDidCollapseNotification);
 
-APPKIT_EXPORT NSString *const NSOutlineViewColumnDidMoveNotification;
-APPKIT_EXPORT NSString *const NSOutlineViewColumnDidResizeNotification;
+APPKIT_EXPORT NSNotificationName const NSOutlineViewColumnDidMoveNotification NS_SWIFT_NAME(NSOutlineView.columnDidMoveNotification);
+APPKIT_EXPORT NSNotificationName const NSOutlineViewColumnDidResizeNotification NS_SWIFT_NAME(NSOutlineView.columnDidResizeNotification);
 
-APPKIT_EXPORT NSString *const NSOutlineViewSelectionDidChangeNotification;
-APPKIT_EXPORT NSString *const NSOutlineViewSelectionIsChangingNotification;
+APPKIT_EXPORT NSNotificationName const NSOutlineViewSelectionDidChangeNotification NS_SWIFT_NAME(NSOutlineView.selectionDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSOutlineViewSelectionIsChangingNotification NS_SWIFT_NAME(NSOutlineView.selectionIsChangingNotification);
 
 @interface NSOutlineView : NSTableView {
     NSTableColumn *_outlineTableColumn;
@@ -92,6 +93,7 @@ APPKIT_EXPORT NSString *const NSOutlineViewSelectionIsChangingNotification;
 @property BOOL stronglyReferencesItems;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSOutlineView_dataSource)
 - (NSInteger)outlineView:(NSOutlineView *)outlineView numberOfChildrenOfItem:item;
 - (BOOL)outlineView:(NSOutlineView *)outlineView isItemExpandable:item;
@@ -99,7 +101,9 @@ APPKIT_EXPORT NSString *const NSOutlineViewSelectionIsChangingNotification;
 - outlineView:(NSOutlineView *)outlineView objectValueForTableColumn:(NSTableColumn *)tableColumn byItem:item;
 - (void)outlineView:(NSOutlineView *)outlineView setObjectValue:object forTableColumn:(NSTableColumn *)tableColumn byItem:item;
 @end
+#endif
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSOutlineView_delegate)
 - (BOOL)outlineView:(NSOutlineView *)outlineView shouldExpandItem:item;
 - (BOOL)outlineView:(NSOutlineView *)outlineView shouldCollapseItem:item;
@@ -110,7 +114,9 @@ APPKIT_EXPORT NSString *const NSOutlineViewSelectionIsChangingNotification;
 - (void)outlineView:(NSOutlineView *)outlineView willDisplayCell:cell forTableColumn:(NSTableColumn *)tableColumn item:item;
 - (void)outlineView:(NSOutlineView *)outlineView willDisplayOutlineCell:cell forTableColumn:(NSTableColumn *)tableColumn item:item;
 @end
+#endif
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSOutlineView_notifications)
 - (void)outlineViewItemWillExpand:(NSNotification *)note;
 - (void)outlineViewItemDidExpand:(NSNotification *)note;
@@ -121,10 +127,13 @@ APPKIT_EXPORT NSString *const NSOutlineViewSelectionIsChangingNotification;
 - (void)outlineViewSelectionIsChanging:(NSNotification *)note;
 - (void)outlineViewSelectionDidChange:(NSNotification *)note;
 @end
+#endif
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSOutlineView_cellSizing)
 - (CGFloat)outlineView:(NSOutlineView *)outlineView widthOfCell:cell forTableColumn:(NSTableColumn *)tableColumn byItem:item;
 @end
+#endif
 
 /* Minkar: the formal data source and delegate protocols (API 10.6), with
    the methods of the informal ones above and those of later APIs. */
@@ -178,4 +187,8 @@ APPKIT_EXPORT NSString *const NSOutlineViewSelectionIsChangingNotification;
 - (void)outlineViewItemDidExpand:(NSNotification *)notification;
 - (void)outlineViewItemWillCollapse:(NSNotification *)notification;
 - (void)outlineViewItemDidCollapse:(NSNotification *)notification;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (CGFloat)outlineView:(NSOutlineView *)outlineView widthOfCell:cell forTableColumn:(NSTableColumn *)tableColumn byItem:item;
 @end

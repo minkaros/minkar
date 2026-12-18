@@ -47,7 +47,7 @@ typedef enum {
 @property (strong) NSColor *color;
 @property (readonly, strong) NSTabView *tabView;
 @property (readonly) NSTabState tabState;
-- initialFirstResponder;
+@property (strong) id initialFirstResponder;
 
 - (void)setLabel:(NSString *)label;
 - (void)setView:(NSView *)view;

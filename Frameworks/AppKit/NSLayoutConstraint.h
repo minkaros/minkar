@@ -93,8 +93,8 @@ typedef NS_OPTIONS(NSUInteger, NSLayoutFormatOptions) {
 
 @property NSLayoutPriority priority;
 @property BOOL shouldBeArchived;
-@property (nullable, readonly, assign) id firstItem;
-@property (nullable, readonly, assign) id secondItem;
+@property (nullable, readonly, unsafe_unretained) id firstItem;
+@property (nullable, readonly, unsafe_unretained) id secondItem;
 @property (readonly) NSLayoutAttribute firstAttribute;
 @property (readonly) NSLayoutAttribute secondAttribute;
 @property (readonly, copy) NSLayoutAnchor *firstAnchor;

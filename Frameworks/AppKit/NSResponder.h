@@ -14,14 +14,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSUserActivity;
 
+NS_SWIFT_UI_ACTOR
 @interface NSResponder : NSObject <NSCoding> {
     id _nextResponder;
 }
 
-- (NSResponder *)nextResponder;
+@property (assign) NSResponder *nextResponder;
 
 @property (strong) NSMenu *menu;
-- (NSUndoManager *)undoManager;
+@property (readonly, strong) NSUndoManager *undoManager;
 
 - (void)setNextResponder:(NSResponder *)responder;
 - (void)setMenu:(NSMenu *)menu;

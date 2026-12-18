@@ -61,13 +61,11 @@ APPKIT_EXPORT NSString *const NSFontPboard;
 APPKIT_EXPORT NSString *const NSGeneralPboard;
 APPKIT_EXPORT NSString *const NSRulerPboard;
 
-typedef NSUInteger NSPasteboardWritingOptions;
-enum {
+typedef NS_OPTIONS(NSUInteger, NSPasteboardWritingOptions) {
     NSPasteboardWritingPromised = 1 << 9,
 };
 
-typedef NSUInteger NSPasteboardReadingOptions;
-enum {
+typedef NS_OPTIONS(NSUInteger, NSPasteboardReadingOptions) {
     NSPasteboardReadingAsData = 0,
     NSPasteboardReadingAsString = 1 << 0,
     NSPasteboardReadingAsPropertyList = 1 << 1,

@@ -38,7 +38,7 @@
 @property (strong) NSURL *URL;
 - (void)setURL:(NSURL *)url;
 
-- (id<NSPathControlDelegate>)delegate;
+@property (assign) id<NSPathControlDelegate> delegate;
 - (void)setDelegate:(id<NSPathControlDelegate>)delegate;
 
 - (void)setDraggingSourceOperationMask:(NSDragOperation)mask forLocal:(BOOL)isLocal;

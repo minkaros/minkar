@@ -9,6 +9,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSRange.h>
 
 @class NSDictionary<KeyType, ObjectType>;
+@class NSString, NSAttributedString;
+
+/* The name of a text attribute (Swift: NSAttributedString.Key). */
+typedef NSString *NSAttributedStringKey NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAttributedString.Key);
 
 typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
     NSAttributedStringEnumerationReverse = (1UL << 1),
@@ -18,7 +22,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @interface NSAttributedString : NSObject <NSCopying, NSCoding, NSMutableCopying>
 
 - (instancetype)initWithString:(NSString *)string;
-- (instancetype)initWithString:(NSString *)string attributes:(NSDictionary *)attributes;
+- (instancetype)initWithString:(NSString *)string attributes:(NSDictionary<NSAttributedStringKey, id> *)attributes;
 - (instancetype)initWithAttributedString:(NSAttributedString *)other;
 
 - (BOOL)isEqualToAttributedString:(NSAttributedString *)other;
@@ -26,14 +30,14 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (NSUInteger)length;
 - (NSString *)string;
 
-- (NSDictionary *)attributesAtIndex:(NSUInteger)location effectiveRange:(NSRange *)range;
-- (NSDictionary *)attributesAtIndex:(NSUInteger)location longestEffectiveRange:(NSRange *)range inRange:(NSRange)inRange;
+- (NSDictionary<NSAttributedStringKey, id> *)attributesAtIndex:(NSUInteger)location effectiveRange:(NSRange *)range;
+- (NSDictionary<NSAttributedStringKey, id> *)attributesAtIndex:(NSUInteger)location longestEffectiveRange:(NSRange *)range inRange:(NSRange)inRange;
 
-- attribute:(NSString *)name atIndex:(NSUInteger)location effectiveRange:(NSRange *)range;
-- attribute:(NSString *)name atIndex:(NSUInteger)location longestEffectiveRange:(NSRange *)range inRange:(NSRange)inRange;
+- attribute:(NSAttributedStringKey)name atIndex:(NSUInteger)location effectiveRange:(NSRange *)range;
+- attribute:(NSAttributedStringKey)name atIndex:(NSUInteger)location longestEffectiveRange:(NSRange *)range inRange:(NSRange)inRange;
 
 - (NSAttributedString *)attributedSubstringFromRange:(NSRange)range;
 
-- (void)enumerateAttributesInRange:(NSRange)enumerationRange options:(NSAttributedStringEnumerationOptions)opts usingBlock:(void (^)(NSDictionary<NSString *, id> *attrs, NSRange range, BOOL *stop))block;
-- (void)enumerateAttribute:(NSString *)attrName inRange:(NSRange)enumerationRange options:(NSAttributedStringEnumerationOptions)opts usingBlock:(void (^)(id value, NSRange range, BOOL *stop))block;
+- (void)enumerateAttributesInRange:(NSRange)enumerationRange options:(NSAttributedStringEnumerationOptions)opts usingBlock:(void (^)(NSDictionary<NSAttributedStringKey, id> *attrs, NSRange range, BOOL *stop))block;
+- (void)enumerateAttribute:(NSAttributedStringKey)attrName inRange:(NSRange)enumerationRange options:(NSAttributedStringEnumerationOptions)opts usingBlock:(void (^)(id value, NSRange range, BOOL *stop))block;
 @end

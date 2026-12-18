@@ -17,17 +17,16 @@ typedef NS_ENUM(NSUInteger, NSAlertStyle) {
     NSAlertStyleWarning = 0,
     NSAlertStyleInformational = 1,
     NSAlertStyleCritical = 2,
-    NSWarningAlertStyle = NSAlertStyleWarning,
-    NSInformationalAlertStyle = NSAlertStyleInformational,
-    NSCriticalAlertStyle = NSAlertStyleCritical,
+    NSWarningAlertStyle NS_SWIFT_UNAVAILABLE("Use NSAlertStyleWarning") = NSAlertStyleWarning,
+    NSInformationalAlertStyle NS_SWIFT_UNAVAILABLE("Use NSAlertStyleInformational") = NSAlertStyleInformational,
+    NSCriticalAlertStyle NS_SWIFT_UNAVAILABLE("Use NSAlertStyleCritical") = NSAlertStyleCritical,
 };
 
-enum {
-    NSAlertFirstButtonReturn = 1000,
-    NSAlertSecondButtonReturn = 1001,
-    NSAlertThirdButtonReturn = 1002,
-};
+static const NSModalResponse NSAlertFirstButtonReturn = 1000;
+static const NSModalResponse NSAlertSecondButtonReturn = 1001;
+static const NSModalResponse NSAlertThirdButtonReturn = 1002;
 
+NS_SWIFT_UI_ACTOR
 @interface NSAlert : NSObject {
     id _delegate;
     NSAlertStyle _style;
@@ -82,10 +81,18 @@ enum {
 /* The alert as a sheet of window; handler gets the button's response
    (API 10.9). */
 - (void)beginSheetModalForWindow:(NSWindow *)window completionHandler:(void (^)(NSModalResponse returnCode))handler;
-- (NSInteger)runModal;
+- (NSModalResponse)runModal;
 
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSAlertDelegate <NSObject>
+@optional
+- (BOOL)alertShowHelp:(NSAlert *)alert;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSAlertDelegate)
 - (BOOL)alertShowHelp:(NSAlert *)alert;
 @end
+#endif

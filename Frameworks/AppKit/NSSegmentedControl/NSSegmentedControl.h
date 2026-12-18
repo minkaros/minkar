@@ -10,7 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSControl.h>
 #import <AppKit/NSCell.h>
 
-enum {
+typedef NS_ENUM(NSInteger, NSSegmentStyle) {
     NSSegmentStyleAutomatic = 0,
     NSSegmentStyleRounded = 1,
     NSSegmentStyleTexturedRounded = 2,
@@ -20,7 +20,6 @@ enum {
     NSSegmentStyleSmallSquare = 6,
     NSSegmentStyleSeparated = 8,
 };
-typedef NSInteger NSSegmentStyle;
 
 typedef NS_ENUM(NSInteger, NSSegmentDistribution) {
     NSSegmentDistributionFit = 0,

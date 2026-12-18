@@ -17,8 +17,8 @@ typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) {
     NSTextStorageEditedCharacters = 0x02,
 };
 
-APPKIT_EXPORT NSString *const NSTextStorageWillProcessEditingNotification;
-APPKIT_EXPORT NSString *const NSTextStorageDidProcessEditingNotification;
+APPKIT_EXPORT NSNotificationName const NSTextStorageWillProcessEditingNotification NS_SWIFT_NAME(NSTextStorage.willProcessEditingNotification);
+APPKIT_EXPORT NSNotificationName const NSTextStorageDidProcessEditingNotification NS_SWIFT_NAME(NSTextStorage.didProcessEditingNotification);
 
 @interface NSTextStorage : NSMutableAttributedString <NSCoding> {
     id _delegate;
@@ -48,10 +48,12 @@ APPKIT_EXPORT NSString *const NSTextStorageDidProcessEditingNotification;
 
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSTextStorage_delegate)
 - (void)textStorageWillProcessEditing:(NSNotification *)note;
 - (void)textStorageDidProcessEditing:(NSNotification *)note;
 @end
+#endif
 
 /* Minkar: the formal delegate protocol (API 10.6). */
 @protocol NSTextStorageDelegate <NSObject>

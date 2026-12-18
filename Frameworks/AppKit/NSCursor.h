@@ -40,30 +40,30 @@ typedef NS_OPTIONS(NSUInteger, NSCursorFrameResizeDirections) {
 @property (class, readonly, strong) NSCursor *currentCursor;
 @property (class, readonly, strong) NSCursor *currentSystemCursor;
 
-+ (NSCursor *)arrowCursor;
-+ (NSCursor *)closedHandCursor;
-+ (NSCursor *)contextualMenuCursor;
-+ (NSCursor *)crosshairCursor;
-+ (NSCursor *)disappearingItemCursor;
-+ (NSCursor *)IBeamCursor;
-+ (NSCursor *)openHandCursor;
-+ (NSCursor *)pointingHandCursor;
-+ (NSCursor *)resizeDownCursor;
-+ (NSCursor *)resizeLeftCursor;
-+ (NSCursor *)resizeLeftRightCursor;
-+ (NSCursor *)resizeRightCursor;
-+ (NSCursor *)resizeUpCursor;
-+ (NSCursor *)resizeUpDownCursor;
-+ (NSCursor *)IBeamCursorForVerticalLayout;
-+ (NSCursor *)rowResizeCursor;
-+ (NSCursor *)columnResizeCursor;
-+ (NSCursor *)busyButClickableCursor;
+@property (class, readonly, strong) NSCursor *arrowCursor;
+@property (class, readonly, strong) NSCursor *closedHandCursor;
+@property (class, readonly, strong) NSCursor *contextualMenuCursor;
+@property (class, readonly, strong) NSCursor *crosshairCursor;
+@property (class, readonly, strong) NSCursor *disappearingItemCursor;
+@property (class, readonly, strong) NSCursor *IBeamCursor;
+@property (class, readonly, strong) NSCursor *openHandCursor;
+@property (class, readonly, strong) NSCursor *pointingHandCursor;
+@property (class, readonly, strong) NSCursor *resizeDownCursor;
+@property (class, readonly, strong) NSCursor *resizeLeftCursor;
+@property (class, readonly, strong) NSCursor *resizeLeftRightCursor;
+@property (class, readonly, strong) NSCursor *resizeRightCursor;
+@property (class, readonly, strong) NSCursor *resizeUpCursor;
+@property (class, readonly, strong) NSCursor *resizeUpDownCursor;
+@property (class, readonly, strong) NSCursor *IBeamCursorForVerticalLayout;
+@property (class, readonly, strong) NSCursor *rowResizeCursor;
+@property (class, readonly, strong) NSCursor *columnResizeCursor;
+@property (class, readonly, strong) NSCursor *busyButClickableCursor;
 
 + (NSCursor *)frameResizeCursorFromPosition:(NSCursorFrameResizePosition)position inDirections:(NSCursorFrameResizeDirections)directions;
 
-+ (NSCursor *)dragCopyCursor;
-+ (NSCursor *)dragLinkCursor;
-+ (NSCursor *)operationNotAllowedCursor;
+@property (class, readonly, strong) NSCursor *dragCopyCursor;
+@property (class, readonly, strong) NSCursor *dragLinkCursor;
+@property (class, readonly, strong) NSCursor *operationNotAllowedCursor;
 
 + (void)hide;
 + (void)unhide;

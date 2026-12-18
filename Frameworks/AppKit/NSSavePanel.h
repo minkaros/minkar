@@ -45,8 +45,8 @@ enum {
 @property (readonly, strong) NSURL *URL;
 @property (readonly, strong) NSString *filename;
 
-- (NSInteger)runModalForDirectory:(NSString *)directory file:(NSString *)file;
-- (NSInteger)runModal;
+- (NSModalResponse)runModalForDirectory:(NSString *)directory file:(NSString *)file;
+- (NSModalResponse)runModal;
 
 @property (copy) NSString *directory;
 @property BOOL treatsFilePackagesAsDirectories;
@@ -76,7 +76,7 @@ enum {
 @property BOOL canCreateDirectories;
 @property BOOL allowsOtherFileTypes;
 
-- (void)beginSheetModalForWindow:(NSWindow *)window completionHandler:(void (^)(NSInteger result))handler;
+- (void)beginSheetModalForWindow:(NSWindow *)window completionHandler:(void (^)(NSModalResponse result))handler;
 - (void)beginWithCompletionHandler:(void (^)(NSInteger result))handler;
 
 - (void)setMessage:(NSString *)message;

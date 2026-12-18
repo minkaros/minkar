@@ -93,8 +93,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSCollectionViewItem *)itemAtIndexPath:(NSIndexPath *)indexPath;
 - (nullable NSCollectionViewItem *)itemAtIndex:(NSUInteger)index;
 - (nullable NSIndexPath *)indexPathForItem:(NSCollectionViewItem *)item;
-- (NSArray<NSCollectionViewItem *> *)visibleItems;
-- (NSSet<NSIndexPath *> *)indexPathsForVisibleItems;
+@property (readonly, strong) NSArray<NSCollectionViewItem *> *visibleItems;
+@property (readonly, strong) NSSet<NSIndexPath *> *indexPathsForVisibleItems;
 - (nullable NSCollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)indexPath;
 - (NSRect)frameForItemAtIndex:(NSUInteger)index;
 @property (copy) NSSet<NSIndexPath *> *selectionIndexPaths;

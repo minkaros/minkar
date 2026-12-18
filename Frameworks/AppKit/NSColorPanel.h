@@ -8,6 +8,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSPanel.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSNibLoading.h>
 
 @class NSButton, NSColorWell, NSMatrix, NSView, NSColorList, NSSplitView, NSTextField, NSSlider;
@@ -24,7 +25,7 @@ enum {
     NSColorPanelAllModesMask = 0xFFFF,
 };
 
-enum {
+typedef NS_ENUM(NSInteger, NSColorPanelMode) {
     NSNoModeColorPanel = -1,
     NSGrayModeColorPanel = 0,
     NSRGBModeColorPanel = 1,
@@ -36,9 +37,8 @@ enum {
     NSCrayonModeColorPanel = 7,
 };
 
-typedef NSInteger NSColorPanelMode;
 
-APPKIT_EXPORT NSString *const NSColorPanelColorDidChangeNotification;
+APPKIT_EXPORT NSNotificationName const NSColorPanelColorDidChangeNotification NS_SWIFT_NAME(NSColorPanel.colorDidChangeNotification);
 
 @interface NSColorPanel : NSPanel {
     NSButton *setColorButton;
@@ -93,6 +93,13 @@ APPKIT_EXPORT NSString *const NSColorPanelColorDidChangeNotification;
 @property (getter=isContinuous) BOOL continuous;
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSColorChanging <NSObject>
+- (void)changeColor:sender;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSColorPanel_responder)
 - (void)changeColor:sender;
 @end
+#endif

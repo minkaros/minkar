@@ -3,6 +3,49 @@ Name: AppKit
 Classes:
 - Name: NSButton
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'buttonWithTitle:image:target:action:'
+    MethodKind: Class
+    ResultType: 'NSButton * _Nonnull'
+    Parameters:
+    - Position: 2
+      Nullability: O
+    - Position: 3
+      Nullability: O
+  - Selector: 'buttonWithTitle:target:action:'
+    MethodKind: Class
+    ResultType: 'NSButton * _Nonnull'
+    Parameters:
+    - Position: 1
+      Nullability: O
+    - Position: 2
+      Nullability: O
+  - Selector: 'buttonWithImage:target:action:'
+    MethodKind: Class
+    ResultType: 'NSButton * _Nonnull'
+    Parameters:
+    - Position: 1
+      Nullability: O
+    - Position: 2
+      Nullability: O
+  - Selector: 'checkboxWithTitle:target:action:'
+    MethodKind: Class
+    SwiftName: 'init(checkboxWithTitle:target:action:)'
+    ResultType: 'NSButton * _Nonnull'
+    Parameters:
+    - Position: 1
+      Nullability: O
+    - Position: 2
+      Nullability: O
+  - Selector: 'radioButtonWithTitle:target:action:'
+    MethodKind: Class
+    SwiftName: 'init(radioButtonWithTitle:target:action:)'
+    ResultType: 'NSButton * _Nonnull'
+    Parameters:
+    - Position: 1
+      Nullability: O
+    - Position: 2
+      Nullability: O
   - Selector: 'mouseEntered:'
     SwiftName: mouseEntered(with:)
     MethodKind: Instance
@@ -22,9 +65,11 @@ Classes:
   - Selector: 'initImageCell:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'initTextCell:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'continueTracking:at:inView:'
     SwiftName: continueTracking(last:current:in:)
     MethodKind: Instance
@@ -55,9 +100,14 @@ Classes:
     MethodKind: Instance
 - Name: NSCursor
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithImage:foregroundColorHint:backgroundColorHint:hotSpot:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'initWithImage:hotSpot:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'mouseEntered:'
     SwiftName: mouseEntered(with:)
     MethodKind: Instance
@@ -69,6 +119,7 @@ Classes:
   - Selector: init
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'revertDocumentToSaved:'
     SwiftName: revertToSaved(_:)
     MethodKind: Instance
@@ -92,14 +143,20 @@ Classes:
   - Selector: init
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'beginOpenPanel:forTypes:completionHandler:'
     SwiftName: beginOpenPanel(_:forTypes:completionHandler:)
     MethodKind: Instance
 - Name: NSDraggingImageComponent
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'draggingImageComponentWithKey:'
+    MethodKind: Class
+    NullabilityOfRet: N
   - Selector: 'initWithKey:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
 - Name: NSDraggingItem
   Methods:
   - Selector: 'initWithPasteboardWriter:'
@@ -110,6 +167,7 @@ Classes:
   - Selector: 'initTextCell:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
 - Name: NSGestureRecognizer
   Methods:
   - Selector: 'mouseDown:'
@@ -161,6 +219,7 @@ Classes:
   - Selector: init
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'getGlyphsInRange:glyphs:properties:characterIndexes:bidiLevels:'
     SwiftName: getGlyphs(in:glyphs:properties:characterIndexes:bidiLevels:)
     MethodKind: Instance
@@ -214,9 +273,11 @@ Classes:
   - Selector: 'initWithFrame:mode:cellClass:numberOfRows:numberOfColumns:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'initWithFrame:mode:prototype:numberOfRows:numberOfColumns:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'sortUsingFunction:context:'
     SwiftName: sort(using:context:)
     MethodKind: Instance
@@ -234,6 +295,7 @@ Classes:
   - Selector: 'initWithTitle:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'popUpMenuPositioningItem:atLocation:inView:'
     SwiftName: popUp(positioning:at:in:)
     MethodKind: Instance
@@ -255,8 +317,13 @@ Classes:
   Properties:
   - Name: itemArray
     SwiftName: items
+    Nullability: N  # Minkar: non-optional, as documented
 - Name: NSMenuView
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithMenu:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'initWithFrame:'
     MethodKind: Instance
     DesignatedInit: true
@@ -273,6 +340,7 @@ Classes:
   - Selector: 'initTextCell:pullsDown:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
 - Name: NSPrintInfo
   Methods:
   - Selector: 'initWithDictionary:'
@@ -286,6 +354,7 @@ Classes:
   - Selector: 'initWithRulerView:markerLocation:image:imageOrigin:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'trackMouse:adding:'
     SwiftName: trackMouse(with:adding:)
     MethodKind: Instance
@@ -294,16 +363,19 @@ Classes:
   - Selector: 'initWithScrollView:orientation:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
 - Name: NSTableColumn
   Methods:
   - Selector: 'initWithIdentifier:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
 - Name: NSTextBlock
   Methods:
   - Selector: init
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
 - Name: NSTextFinder
   Methods:
   - Selector: init
@@ -320,6 +392,7 @@ Classes:
   - Selector: 'initWithClient:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'handleEvent:'
     SwiftName: handleEvent(_:)
     MethodKind: Instance
@@ -328,14 +401,17 @@ Classes:
   - Selector: 'initWithTable:startingRow:rowSpan:startingColumn:columnSpan:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
 - Name: NSTextView
   Methods:
   - Selector: 'initWithFrame:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'initWithFrame:textContainer:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'setNeedsDisplayInRect:avoidAdditionalLayout:'
     SwiftName: setNeedsDisplay(_:avoidAdditionalLayout:)
     MethodKind: Instance
@@ -356,11 +432,20 @@ Classes:
   - Selector: 'initWithDefaults:initialValues:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
 - Name: NSWindow
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithContentRect:styleMask:backing:defer:screen:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'windowWithContentViewController:'
+    MethodKind: Class
+    NullabilityOfRet: N
   - Selector: 'initWithContentRect:styleMask:backing:defer:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: disableFlushWindow
     SwiftName: disableFlushing()
     MethodKind: Instance
@@ -439,6 +524,7 @@ Classes:
   - Selector: 'initWithWindow:'
     MethodKind: Instance
     DesignatedInit: true
+    NullabilityOfRet: N  # Minkar: non-optional, as documented
   - Selector: 'dismissController:'
     SwiftName: 'dismissController(_:)'
     MethodKind: Instance
@@ -459,6 +545,10 @@ Classes:
     MethodKind: Class
 - Name: NSApplication
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'init'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'activateIgnoringOtherApps:'
     SwiftName: activate(ignoringOtherApps:)
     MethodKind: Instance
@@ -507,6 +597,19 @@ Classes:
   - Name: bezierPathByReversingPath
     SwiftName: reversed
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'bezierPath'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'bezierPathWithOvalInRect:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'bezierPathWithRect:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'bezierPathWithRoundedRect:xRadius:yRadius:'
+    MethodKind: Class
+    NullabilityOfRet: N
   - Selector: 'clipRect:'
     SwiftName: clip(_:)
     MethodKind: Class
@@ -645,6 +748,55 @@ Classes:
   - Name: alternateSelectedControlTextColor
     SwiftName: alternateSelectedControlTextColor
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'colorWithDeviceWhite:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithDeviceRed:green:blue:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithDeviceHue:saturation:brightness:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithDeviceCyan:magenta:yellow:black:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithCalibratedWhite:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithCalibratedRed:green:blue:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithCalibratedHue:saturation:brightness:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithRed:green:blue:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithSRGBRed:green:blue:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithDisplayP3Red:green:blue:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithHue:saturation:brightness:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithColorSpace:hue:saturation:brightness:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithWhite:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithGenericGamma22White:alpha:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithColorSpace:components:count:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorWithPatternImage:'
+    MethodKind: Class
+    NullabilityOfRet: N
   - Selector: 'colorWithSRGBRed:green:blue:alpha:'
     SwiftName: init(sRGBRed:green:blue:alpha:)
     MethodKind: Instance
@@ -653,6 +805,10 @@ Classes:
     MethodKind: Instance
 - Name: NSColorList
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithName:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'insertColor:key:atIndex:'
     SwiftName: insertColor(_:key:at:)
     MethodKind: Instance
@@ -667,11 +823,33 @@ Classes:
   - Selector: 'detachColorList:'
     SwiftName: detachColorList(_:)
     MethodKind: Instance
+- Name: NSScrollView
+  # Minkar: non-optional, as documented.
+  Properties:
+  - Name: contentView
+    Nullability: N
+- Name: NSAnimationContext
+  # Minkar: the group's context is never nil, as documented.
+  Methods:
+  - Selector: 'runAnimationGroup:'
+    MethodKind: Class
+    Parameters:
+    - Position: 0
+      Type: 'void (^ _Nonnull)(NSAnimationContext * _Nonnull)'
+  - Selector: 'runAnimationGroup:completionHandler:'
+    MethodKind: Class
+    Parameters:
+    - Position: 0
+      Type: 'void (^ _Nonnull)(NSAnimationContext * _Nonnull)'
 - Name: NSColorWell
   Methods:
   - Selector: 'drawWellInside:'
     SwiftName: drawWell(inside:)
     MethodKind: Instance
+  # Minkar: non-optional, as documented.
+  Properties:
+  - Name: color
+    Nullability: N
 - Name: NSComboBox
   Methods:
   - Selector: 'scrollItemAtIndexToTop:'
@@ -787,11 +965,28 @@ Classes:
     MethodKind: Instance
 - Name: NSGraphicsContext
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'graphicsContextWithWindow:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'graphicsContextWithGraphicsPort:flipped:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'graphicsContextWithCGContext:flipped:'
+    MethodKind: Class
+    NullabilityOfRet: N
   - Selector: 'setCurrentContext:'
     SwiftName: setCurrent(_:)
     MethodKind: Class
 - Name: NSImage
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithSize:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithCGImage:size:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'initByReferencingURL:'
     SwiftName: init(byReferencing:)
     MethodKind: Instance
@@ -879,6 +1074,16 @@ Classes:
     SwiftName: constraint(lessThanOrEqualTo:multiplier:constant:)
     MethodKind: Instance
 - Name: NSMenuItem
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithTitle:action:keyEquivalent:'
+    MethodKind: Instance
+    # Minkar: ResultType, not NullabilityOfRet, which drops the
+    # parameters' nullability.
+    ResultType: 'id _Nonnull'
+    Parameters:
+    - Position: 1
+      Nullability: O
   Properties:
   - Name: isSeparatorItem
     SwiftName: isSeparator
@@ -889,6 +1094,10 @@ Classes:
     MethodKind: Instance
 - Name: NSObjectController
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithContent:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'validateUserInterfaceItem:'
     SwiftName: validateUserInterfaceItem(_:)
     MethodKind: Instance
@@ -900,11 +1109,22 @@ Classes:
     MethodKind: Instance
 - Name: NSOpenGLContext
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithCGLContextObj:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'initWithFormat:shareContext:'
     SwiftName: init?(format:shareWith:)
     MethodKind: Instance
 - Name: NSPasteboard
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'pasteboardWithName:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'pasteboardWithUniqueName'
+    MethodKind: Class
+    NullabilityOfRet: N
   - Selector: 'canReadItemWithDataConformingToTypes:'
     SwiftName: canReadItem(withDataConformingToTypes:)
     MethodKind: Instance
@@ -918,6 +1138,13 @@ Classes:
     MethodKind: Instance
 - Name: NSPrintOperation
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'printOperationWithView:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'printOperationWithView:printInfo:'
+    MethodKind: Class
+    NullabilityOfRet: N
   - Selector: 'setCurrentOperation:'
     SwiftName: setCurrent(_:)
     MethodKind: Class
@@ -1005,11 +1232,22 @@ Classes:
     MethodKind: Instance
 - Name: NSSharingServicePicker
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithItems:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'showRelativeToRect:ofView:preferredEdge:'
     SwiftName: show(relativeTo:of:preferredEdge:)
     MethodKind: Instance
 - Name: NSSlider
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'sliderWithTarget:action:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'sliderWithValue:minValue:maxValue:target:action:'
+    MethodKind: Class
+    NullabilityOfRet: N
   - Selector: 'acceptsFirstMouse:'
     SwiftName: acceptsFirstMouse(for:)
     MethodKind: Instance
@@ -1023,6 +1261,10 @@ Classes:
     MethodKind: Instance
 - Name: NSSpeechSynthesizer
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithVoice:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'phonemesFromText:'
     SwiftName: phonemes(from:)
     MethodKind: Instance
@@ -1057,11 +1299,26 @@ Classes:
     MethodKind: Instance
 - Name: NSTabViewItem
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithIdentifier:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'tabViewItemWithViewController:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'initialFirstResponder'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'sizeOfLabel:'
     SwiftName: sizeOfLabel(_:)
     MethodKind: Instance
 - Name: NSToolbar
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithIdentifier:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'setConfigurationFromDictionary:'
     SwiftName: setConfiguration(_:)
     MethodKind: Instance
@@ -1075,6 +1332,13 @@ Classes:
   - Name: mutableChildNodes
     SwiftName: mutableChildren
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'treeNodeWithRepresentedObject:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'initWithRepresentedObject:'
+    MethodKind: Instance
+    NullabilityOfRet: N
   - Selector: 'descendantNodeAtIndexPath:'
     SwiftName: descendant(at:)
     MethodKind: Instance
@@ -1112,6 +1376,14 @@ Classes:
     MethodKind: Instance
 - Name: NSView
   Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithFrame:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+    DesignatedInit: true  # Minkar: as documented
+  - Selector: 'initWithCoder:'
+    MethodKind: Instance
+    DesignatedInit: true  # Minkar: as documented
   - Selector: 'needsToDrawRect:'
     SwiftName: needsToDraw(_:)
     MethodKind: Instance
@@ -1239,6 +1511,536 @@ Classes:
   - Selector: 'launchAppWithBundleIdentifier:options:additionalEventParamDescriptor:launchIdentifier:'
     SwiftName: launchApplication(withBundleIdentifier:options:additionalEventParamDescriptor:launchIdentifier:)
     MethodKind: Instance
+- Name: NSAccessibilityCustomAction
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithName:target:selector:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSAccessibilityCustomRotor
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithLabel:itemSearchDelegate:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithRotorType:itemSearchDelegate:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSAccessibilityCustomRotorItemResult
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithTargetElement:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithItemLoadingToken:customLabel:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSAlert
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'alertWithError:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSAlertPanel
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithTitle:message:defaultButton:alternateButton:otherButton:sheet:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSAnimation
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithDuration:animationCurve:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSAttributedString
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'attributedStringWithAttachment:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSBitmapImageRep
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initForIncrementalLoad'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithCGImage:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSCachedImageRep
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithWindow:rect:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithSize:depth:separate:alpha:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSColor_CGColor
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithColorRef:spaceName:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSComboBoxView
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithFrame:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSComboBoxWindow
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithFrame:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSControllerSelectionProxy
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithController:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSCursorRect
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'cursorRectWithCursor:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'initWithCursor:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSDictionaryController
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initialValue'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSDraggingManager
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'draggingManager'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSDrawer
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithContentSize:preferredEdge:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSEvent
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithType:location:modifierFlags:window:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSEvent_CoreGraphics
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithCoreGraphicsEvent:window:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithDisplayEvent:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSEvent_keyboard
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithType:location:modifierFlags:window:characters:charactersIgnoringModifiers:isARepeat:keyCode:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSEvent_mouse
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithType:location:modifierFlags:window:clickCount:deltaX:deltaY:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithType:location:modifierFlags:window:deltaY:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSEvent_other
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSFilePromiseProvider
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'init'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSFileWrapper
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initSymbolicLinkWithDestination:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSFontFamily
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithName:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSFontTypeface
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithName:traitName:traits:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithName:displayName:traitName:traits:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSGridView
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'gridViewWithNumberOfColumns:rows:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'gridViewWithViews:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSImageView
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'imageViewWithImage:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSInterfacePartAttributedString
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithCharacter:fontName:pointSize:color:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithMarlettCharacter:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithFACharacter:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSKeyboardBinding
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithString:modifierMask:selectorNames:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSLevelIndicatorCell
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithLevelIndicatorStyle:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSMeasurementUnit
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithName:abbreviation:pointsPerUnit:stepUpCycle:stepDownCycle:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSMenuBarView
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithFrame:menu:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSMenuItemBadge
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithCount:type:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithCount:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithString:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSMenuWindow
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithMenu:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSOpenGLPixelBuffer
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithCGLPBufferObj:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSOpenGLPixelFormat
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithCGLPixelFormatObj:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSOpenGLView
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithFrame:pixelFormat:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSOpenPanel
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'openPanel'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSPageLayout
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'pageLayout'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSPopUpButton
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithFrame:pullsDown:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSPreviewRepresentingActivityItem
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithItem:title:image:icon:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSPrintPanel
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'printPanel'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSPrintProgressPanelController
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'printProgressPanelController'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSRangeArray
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'init'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSRichTextWriter
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithAttributedString:range:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSSavePanel
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'savePanel'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSScrubber
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithFrame:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSScrubberLayout
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'init'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSScrubberProportionalLayout
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithNumberOfVisibleItems:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSScrubberSelectionStyle
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'init'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSSegmentedControl
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'segmentedControlWithLabels:trackingMode:target:action:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'segmentedControlWithImages:trackingMode:target:action:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSSplitViewItem
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'splitViewItemWithViewController:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSStackView
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'stackViewWithViews:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSTextContainer
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithContainerSize:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSTextField
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'textFieldWithString:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'labelWithString:'
+    MethodKind: Class
+    SwiftName: 'init(labelWithString:)'
+    NullabilityOfRet: N
+  - Selector: 'wrappingLabelWithString:'
+    MethodKind: Class
+    SwiftName: 'init(wrappingLabelWithString:)'
+    NullabilityOfRet: N
+  - Selector: 'labelWithAttributedString:'
+    MethodKind: Class
+    SwiftName: 'init(labelWithAttributedString:)'
+    NullabilityOfRet: N
+- Name: NSTextList
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithMarkerFormat:options:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSTextTab
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithTextAlignment:location:options:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'initWithType:location:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSToolbarCustomizationPalette
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'toolbarCustomizationPalette'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSTrackingArea
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithRect:options:owner:userInfo:'
+    MethodKind: Instance
+    ResultType: 'id _Nonnull'
+    Parameters:
+    - Position: 2
+      Nullability: O
+    - Position: 3
+      Nullability: O
+- Name: NSUndoReplaceCharacters
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithAffectedRange:layoutManager:undoManager:replacementRange:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSUndoSetAttributes
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithAffectedRange:layoutManager:undoManager:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSUndoTextOperation
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithAffectedRange:layoutManager:undoManager:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSUndoTyping
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithAffectedRange:layoutManager:undoManager:replacementRange:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSUserDefaultsControllerProxy
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithController:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSViewAnimation
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithViewAnimations:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSWindowAnimationContext
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithWindow:targetRect:stepRect:stepCount:stepInterval:display:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: _NSAttributeRun
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithTextStorage:range:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: _NSControllerMarker
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithString:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: _NSManagedProxy
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithParent:object:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSColorPickerTouchBarItem
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'colorPickerWithIdentifier:'
+    MethodKind: Class
+    NullabilityOfRet: N
+  - Selector: 'colorPickerWithIdentifier:buttonImage:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSGroupTouchBarItem
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'groupItemWithIdentifier:items:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSRunningApplication
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'runningApplicationWithProcessIdentifier:'
+    MethodKind: Class
+    NullabilityOfRet: N
+- Name: NSToolbarItem
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithItemIdentifier:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSTouchBarItem
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithIdentifier:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSCustomImageRep
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'initWithDrawSelector:delegate:'
+    MethodKind: Instance
+    NullabilityOfRet: N
+- Name: NSSheetContext
+  Methods:
+  # Minkar: non-optional initializers and factories, as documented.
+  - Selector: 'sheetContextWithSheet:modalDelegate:didEndSelector:contextInfo:frame:'
+    MethodKind: Class
+    NullabilityOfRet: N
 Protocols:
 - Name: NSAccessibility
   Methods:

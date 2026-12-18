@@ -31,8 +31,8 @@ SKIP = {
     'cancelOperation', 'selectAll', 'deselectAll', 'reloadData', 'tile',
     'noteNumberOfRowsChanged', 'invalidate', 'flush', 'lockFocus', 'unlockFocus',
     'popUpContextMenu', 'allocWithZone', 'hash', 'description', 'debugDescription',
-    'classForCoder', 'awakeFromNib', 'windowController', 'nextResponder',
-    'undoManager', 'restoreGraphicsState', 'saveGraphicsState',
+    'classForCoder', 'awakeFromNib', 'windowController',
+    'restoreGraphicsState', 'saveGraphicsState',
     'enclosingMenuItem', 'sendAction', 'draw', 'hide', 'unhide', 'play', 'pause',
     'resume', 'forceTerminate', 'runOperation', 'closeAllDocuments',
     'setOnMouseEntered', 'setOnMouseExited', 'createCustomInstance',
@@ -65,7 +65,13 @@ def convert(text):
         if ci: cls = ci.group(1)
         # A class's shared instance (+sharedX, +defaultX, +currentX, ...): a
         # class property, as documented.
-        cm = re.match(r'^\+ ?\((\w+) ?\*\)\s*((?:shared|default|current|main|standard|general)\w*)\s*;(.*)$', l) if inside else None
+        # Any other class method with no arguments that returns the class
+        # (+genericRGBColorSpace, +arrowCursor) is one too.
+        cm = re.match(r'^\+ ?\((\w+) ?\*\)\s*(\w+)\s*;(.*)$', l) if inside else None
+        if cm and (cm.group(2) in SKIP or re.match(r'(alloc|new|copy|init)([A-Z]|$)', cm.group(2))): cm = None
+        # but not a constructor (+openPanel, +bezierPath: Swift's init()) nor a private one
+        if cm and (cm.group(2).startswith('_') or 'With' in cm.group(2)
+                   or cm.group(2).lower().startswith(re.sub(r'^NS', '', cm.group(1)).lower())): cm = None
         if cm and cm.group(1) == cls and cm.group(2) not in props:
             nm = cm.group(2); ro = '' if re.search(r'^\+ ?\(void\) ?set' + nm[0].upper() + nm[1:] + r':', text, re.M) else 'readonly, '
             out.append(f'@property (class, {ro}strong) {cm.group(1)} *{nm};{cm.group(3)}')
@@ -74,7 +80,7 @@ def convert(text):
         if re.match(r'^@interface\b', l): inside = True
         elif re.match(r'^@protocol\b', l) and not l.rstrip().endswith(';'): inside = False
         elif re.match(r'^@end\b', l): inside = False
-        m = re.match(r'^- ?\(([A-Za-z_][\w ]*?\s*\*?)\)\s*(\w+)\s*;(.*)$', l) if inside else None
+        m = re.match(r'^- ?\(([A-Za-z_][\w ]*?(?:<[^>]*>)?\s*\*?)\)\s*(\w+)\s*;(.*)$', l) if inside else None
         if inside and not m:
             # no return type: id
             m0 = re.match(r'^- ?(\w+)\s*;(.*)$', l)
@@ -88,7 +94,7 @@ def convert(text):
             t, name, rest = m.group(1).strip(), m.group(2), m.group(3)
             if t in ('void', 'id ') or t.startswith(('instancetype', 'oneway')):
                 m = None
-        if m and (name in SKIP or name.startswith('_') or name.startswith(('init', 'new', 'copy', 'make'))):
+        if m and (name in SKIP or name.startswith('_') or re.match(r'(init|new|copy|make)([A-Z]|$)', name)):
             m = None
         if m:
             if re.match(r'is[A-Z]', name):
@@ -102,12 +108,12 @@ def convert(text):
         attrs = [] if cap in setters else ['readonly']
         if re.match(r'nullable\s', t):
             t = t[len('nullable'):].strip(); attrs.append('nullable')
-        bare = re.sub(r'^__kindof\s+', '', t.rstrip('* ').strip())
+        bare = re.sub(r'<.*>', '', re.sub(r'^__kindof\s+', '', t.rstrip('* ').strip())).strip()
         # an object: id, or a pointer to a known Objective-C class
-        ptr = t == 'id' or (t.endswith('*') and t.count('*') == 1 and bare in CLASSES)
+        ptr = t == 'id' or re.match(r'id\s*<', t) is not None or (t.endswith('*') and re.sub(r'<.*>', '', t).count('*') == 1 and bare in CLASSES)
         if ptr:
             if base in REF: attrs.append('assign')
-            elif bare == 'NSString' and 'readonly' not in attrs: attrs.append('copy')
+            elif bare in ('NSString', 'NSArray', 'NSDictionary', 'NSSet') and 'readonly' not in attrs: attrs.append('copy')
             else: attrs.append('strong')
         attrs += getter
         decl = t if t.endswith('*') else t + ' '

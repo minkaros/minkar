@@ -11,6 +11,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // Reviewed for API completeness against 10.6.
 
 #import <AppKit/NSResponder.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSUserInterfaceLayout.h>
 #import <AppKit/NSAppearance.h>
 #import <AppKit/NSGraphics.h>
@@ -43,7 +44,7 @@ typedef enum {
     NSGrooveBorder
 } NSBorderType;
 
-enum {
+typedef NS_ENUM(NSInteger, NSViewLayerContentsPlacement) {
     NSViewLayerContentsPlacementScaleAxesIndependently = 0,
     NSViewLayerContentsPlacementScaleProportionallyToFit,
     NSViewLayerContentsPlacementScaleProportionallyToFill,
@@ -57,25 +58,23 @@ enum {
     NSViewLayerContentsPlacementLeft,
     NSViewLayerContentsPlacementTopLeft
 };
-typedef NSInteger NSViewLayerContentsPlacement;
 
-enum {
+typedef NS_ENUM(NSInteger, NSViewLayerContentsRedrawPolicy) {
     NSViewLayerContentsRedrawNever = 0,
     NSViewLayerContentsRedrawOnSetNeedsDisplay,
     NSViewLayerContentsRedrawDuringViewResize,
     NSViewLayerContentsRedrawBeforeViewResize
 };
-typedef NSInteger NSViewLayerContentsRedrawPolicy;
 
-APPKIT_EXPORT NSString *const NSViewFrameDidChangeNotification;
-APPKIT_EXPORT NSString *const NSViewDidUpdateTrackingAreasNotification;
-APPKIT_EXPORT NSString *const NSViewBoundsDidChangeNotification;
-APPKIT_EXPORT NSString *const NSViewGlobalFrameDidChangeNotification;
-APPKIT_EXPORT NSString *const NSViewFocusDidChangeNotification;
+APPKIT_EXPORT NSNotificationName const NSViewFrameDidChangeNotification NS_SWIFT_NAME(NSView.frameDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSViewDidUpdateTrackingAreasNotification NS_SWIFT_NAME(NSView.didUpdateTrackingAreasNotification);
+APPKIT_EXPORT NSNotificationName const NSViewBoundsDidChangeNotification NS_SWIFT_NAME(NSView.boundsDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSViewGlobalFrameDidChangeNotification NS_SWIFT_NAME(NSView.globalFrameDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSViewFocusDidChangeNotification NS_SWIFT_NAME(NSView.focusDidChangeNotification);
 
 /* A name for a view, menu item, window... that state restoration and
    table cell reuse find it by. */
-typedef NSString *NSUserInterfaceItemIdentifier;
+typedef NSString *NSUserInterfaceItemIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 
 @protocol NSUserInterfaceItemIdentification
 @property (copy) NSUserInterfaceItemIdentifier identifier;
@@ -131,7 +130,7 @@ typedef NSString *NSUserInterfaceItemIdentifier;
     id __remove;
 }
 
-+ (NSView *)focusView;
+@property (class, readonly, strong) NSView *focusView;
 + (NSMenu *)defaultMenu;
 @property (class, readonly) NSFocusRingType defaultFocusRingType;
 
@@ -158,7 +157,7 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 @property (readonly, strong) NSScrollView *enclosingScrollView;
 - (NSRect)adjustScroll:(NSRect)toRect;
 
-@property (strong) NSArray *subviews;
+@property (copy) NSArray<__kindof NSView *> *subviews;
 @property BOOL autoresizesSubviews;
 @property NSAutoresizingMaskOptions autoresizingMask;
 @property NSFocusRingType focusRingType;
@@ -449,6 +448,13 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 - (void)removeGestureRecognizer:(NSGestureRecognizer *)gestureRecognizer;
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSViewToolTipOwner <NSObject>
+- (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSView_toolTipOwner)
 - (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data;
 @end
+#endif

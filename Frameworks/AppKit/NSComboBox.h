@@ -8,11 +8,12 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSTextField.h>
+#import <Foundation/NSNotification.h>
 
-APPKIT_EXPORT NSString *const NSComboBoxSelectionDidChangeNotification;
-APPKIT_EXPORT NSString *const NSComboBoxSelectionIsChangingNotification;
-APPKIT_EXPORT NSString *const NSComboBoxWillDismissNotification;
-APPKIT_EXPORT NSString *const NSComboBoxWillPopUpNotification;
+APPKIT_EXPORT NSNotificationName const NSComboBoxSelectionDidChangeNotification NS_SWIFT_NAME(NSComboBox.selectionDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSComboBoxSelectionIsChangingNotification NS_SWIFT_NAME(NSComboBox.selectionIsChangingNotification);
+APPKIT_EXPORT NSNotificationName const NSComboBoxWillDismissNotification NS_SWIFT_NAME(NSComboBox.willDismissNotification);
+APPKIT_EXPORT NSNotificationName const NSComboBoxWillPopUpNotification NS_SWIFT_NAME(NSComboBox.willPopUpNotification);
 
 @class NSComboBox;
 
@@ -23,6 +24,13 @@ APPKIT_EXPORT NSString *const NSComboBoxWillPopUpNotification;
 - (id)comboBox:(NSComboBox *)comboBox objectValueForItemAtIndex:(NSInteger)index;
 - (NSUInteger)comboBox:(NSComboBox *)comboBox indexOfItemWithStringValue:(NSString *)string;
 - (NSString *)comboBox:(NSComboBox *)comboBox completedString:(NSString *)string;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (void)comboBoxWillPopUp:(NSNotification *)note;
+- (void)comboBoxWillDismiss:(NSNotification *)note;
+- (void)comboBoxSelectionDidChange:(NSNotification *)note;
+- (void)comboBoxSelectionIsChanging:(NSNotification *)note;
 @end
 
 @protocol NSComboBoxDelegate <NSTextFieldDelegate>
@@ -80,9 +88,11 @@ APPKIT_EXPORT NSString *const NSComboBoxWillPopUpNotification;
 @property (getter=isButtonBordered) BOOL buttonBordered;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSComboBox)
 - (void)comboBoxWillPopUp:(NSNotification *)note;
 - (void)comboBoxWillDismiss:(NSNotification *)note;
 - (void)comboBoxSelectionDidChange:(NSNotification *)note;
 - (void)comboBoxSelectionIsChanging:(NSNotification *)note;
 @end
+#endif

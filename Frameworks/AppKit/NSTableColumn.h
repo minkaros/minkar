@@ -8,8 +8,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <Foundation/Foundation.h>
+#import <AppKit/NSView.h>
 
-@class NSTableView, NSCell;
+@class NSTableView, NSCell, NSTableHeaderCell;
 
 typedef NS_OPTIONS(NSUInteger, NSTableColumnResizingOptions) {
     NSTableColumnNoResizing = 0x00,
@@ -33,15 +34,15 @@ typedef NS_OPTIONS(NSUInteger, NSTableColumnResizingOptions) {
     BOOL _hidden;
 }
 
-- initWithIdentifier:identifier;
+- initWithIdentifier:(NSUserInterfaceItemIdentifier)identifier;
 
 @property (getter=isHidden) BOOL hidden;
 /* The header cell's string. */
 @property (copy) NSString *title;
 
-@property (strong) id identifier;
+@property (copy) NSUserInterfaceItemIdentifier identifier;
 @property (strong) NSTableView *tableView;
-@property (strong) id headerCell;
+@property (strong) NSTableHeaderCell *headerCell;
 @property (strong) id dataCell;
 @property (copy) NSString *headerToolTip;
 
@@ -52,7 +53,7 @@ typedef NS_OPTIONS(NSUInteger, NSTableColumnResizingOptions) {
 - (BOOL)isEditable;
 @property NSTableColumnResizingOptions resizingMask;
 
-- (void)setIdentifier:identifier;
+- (void)setIdentifier:(NSUserInterfaceItemIdentifier)identifier;
 - (void)setTableView:(NSTableView *)tableView;
 - (void)setHeaderCell:(NSCell *)cell;
 - (void)setDataCell:(NSCell *)cell;

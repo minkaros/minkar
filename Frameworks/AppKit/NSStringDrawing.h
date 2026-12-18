@@ -8,7 +8,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Foundation/Foundation.h>
 
-enum {
+typedef NS_OPTIONS(NSInteger, NSStringDrawingOptions) {
     NSStringDrawingUsesLineFragmentOrigin = 0x01,
     NSStringDrawingUsesFontLeading = 0x02,
     NSStringDrawingDisableScreenFontSubstitution = 0x04,
@@ -17,7 +17,6 @@ enum {
     NSStringDrawingTruncatesLastVisibleLine = 0x20,
 };
 
-typedef NSInteger NSStringDrawingOptions;
 
 /* What drawing or measuring with a context did: the scale it used (1:
    none) and the bounds of what was drawn. */

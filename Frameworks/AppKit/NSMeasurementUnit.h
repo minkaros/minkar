@@ -21,10 +21,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSArray *_stepDownCycle;
 }
 
-+ (NSMeasurementUnit *)inchesMeasurementUnit;
-+ (NSMeasurementUnit *)centimetersMeasurementUnit;
-+ (NSMeasurementUnit *)pointsMeasurementUnit;
-+ (NSMeasurementUnit *)picasMeasurementUnit;
+@property (class, readonly, strong) NSMeasurementUnit *inchesMeasurementUnit;
+@property (class, readonly, strong) NSMeasurementUnit *centimetersMeasurementUnit;
+@property (class, readonly, strong) NSMeasurementUnit *pointsMeasurementUnit;
+@property (class, readonly, strong) NSMeasurementUnit *picasMeasurementUnit;
 
 + (NSMeasurementUnit *)measurementUnitWithName:(NSString *)name abbreviation:(NSString *)abbreviation pointsPerUnit:(CGFloat)points stepUpCycle:(NSArray *)upCycle stepDownCycle:(NSArray *)downCycle;
 
