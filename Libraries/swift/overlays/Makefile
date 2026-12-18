@@ -35,7 +35,8 @@ MODTRIPLE =	x86_64-apple-macos
 
 PATCHES =	0001-dispatch-without-runtime-headers.patch \
 		0002-foundation-without-security.patch \
-		0003-foundation-thunks-without-runtime-headers.patch
+		0003-foundation-thunks-without-runtime-headers.patch \
+		0004-dispatch-work-item-init-flags-block.patch
 SRC =		${.OBJDIR}/swift54
 DARWIN =	${SRC}/stdlib/public/Darwin
 OUT =		${.OBJDIR}/out
@@ -98,7 +99,6 @@ FLAGS_Foundation =	-I ${.CURDIR}/shims
 # What the apps' binaries import that Swift 5.4's overlays do not export
 # under that name (~/importados-swift.tsv, 17 Dec 2026).
 MINKAR_CoreGraphics =	CGAffineTransformABI.swift
-MINKAR_Dispatch =	DispatchWorkItem.swift
 OBJC_Foundation =	DataThunks.m
 # Dispatch.mm is written for ARC, DataThunks.m for manual retain and release.
 OBJCFLAGS_Dispatch =	-fobjc-arc

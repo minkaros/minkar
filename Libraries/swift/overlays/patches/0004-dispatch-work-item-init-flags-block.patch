@@ -1,0 +1,21 @@
+# DispatchWorkItem's init(flags:block:), which the designated apps' binaries
+# import (its allocating and initializing entry points, 17 Dec 2026): a
+# designated initializer at .unspecified, as init(qos:flags:block:) gives.
+--- a/stdlib/public/Darwin/Dispatch/Block.swift
++++ b/stdlib/public/Darwin/Dispatch/Block.swift
+@@ -49,6 +49,15 @@
+ 			qos.qosClass.rawValue, Int32(qos.relativePriority), block)
+ 	}
+ 
++	// The work item at .unspecified, as the designated apps' binaries
++	// create it (Minkar): a designated initializer, so that the library
++	// exports its initializing entry point too, which they import.
++	public init(flags: DispatchWorkItemFlags, block: @escaping @convention(block) () -> Void) {
++		_block =  _swift_dispatch_block_create_with_qos_class(
++			__dispatch_block_flags_t(rawValue: flags.rawValue),
++			DispatchQoS.unspecified.qosClass.rawValue, Int32(DispatchQoS.unspecified.relativePriority), block)
++	}
++
+ 	// Used by DispatchQueue.synchronously<T> to provide a path through
+ 	// dispatch_block_t, as we know the lifetime of the block in question.
+ 	internal init(flags: DispatchWorkItemFlags = [], noescapeBlock: () -> Void) {
