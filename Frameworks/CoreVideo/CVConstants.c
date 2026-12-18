@@ -51,6 +51,7 @@ KEY(kCVPixelBufferHeightKey, "CVPixelBufferHeight");
 KEY(kCVPixelBufferBytesPerRowAlignmentKey, "CVPixelBufferBytesPerRowAlignment");
 KEY(kCVPixelBufferIOSurfacePropertiesKey, "CVPixelBufferIOSurfaceProperties");
 KEY(kCVPixelBufferOpenGLCompatibilityKey, "CVPixelBufferOpenGLCompatibility");
+KEY(kCVPixelBufferIOSurfaceOpenGLTextureCompatibilityKey, "CVPixelBufferIOSurfaceOpenGLTextureCompatibility");
 KEY(kCVPixelBufferMetalCompatibilityKey, "CVPixelBufferMetalCompatibility");
 KEY(kCVPixelBufferCGImageCompatibilityKey, "CVPixelBufferCGImageCompatibility");
 KEY(kCVPixelBufferCGBitmapContextCompatibilityKey, "CVPixelBufferCGBitmapContextCompatibility");

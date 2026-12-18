@@ -16,3 +16,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <CoreText/CTTypesetter.h>
 #import <CoreText/CTFontCollection.h>
 #include <CoreText/SFNTLayoutTypes.h>
+
+/* CoreText's version. HarfBuzz (MIT, src/hb-coretext.cc) gives
+   kCTVersionNumber10_10's value; MINKAR-INTERFACE-UNSOURCED: the later
+   version numbers, so CTGetCoreTextVersion answers this one (see
+   Docs/Licensing.md). */
+#define kCTVersionNumber10_10 0x00070000
+CORETEXT_EXPORT uint32_t CTGetCoreTextVersion(void);

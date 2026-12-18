@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->93 marks in 49 files: 24 Minkar's own, 37 waiting and 32 open (27 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->96 marks in 51 files: 24 Minkar's own, 37 waiting and 35 open (30 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -330,6 +330,8 @@ it).
 | `CTFontCollection.h`, `CTFontDescriptor.m` (CoreText) | The strings of `kCTFontCollectionRemoveDuplicatesOption` and `kCTFontEnabledAttribute` | Each holds its own name (decided 16 Dec 2026): LibreOffice gives them back to CoreText's functions and never reads them |
 | `NSAccessibility.m` (AppKit) | The string of `NSAccessibilityTabButtonSubrole`: the documentation gives the name, not the string | It holds its own name (decided 16 Dec 2026): LibreOffice hands it to the accessibility interface, which reads no subrole yet |
 | `NSSpeechSynthesizer.m` (AppKit) | The strings of `NSVoiceIdentifier`, `NSVoiceAge`, `NSVoiceGender`, `NSVoiceDemoText`, `NSVoiceLocaleIdentifier`, `NSVoiceSupportedCharacters`, `NSVoiceIndividuallySpokenCharacters` and of the `NSVoiceGender*` values: the documentation gives the names, not the strings (`NSVoiceName` and `NSVoiceLanguage` come from VLC's source, which reads them as strings) | Each holds its own name (decided 16 Dec 2026): VLC reads only the name and the language |
+| `CTFontDescriptor.m`, `CTTypesetter.m` (CoreText) | The strings of `kCTFontCascadeListAttribute` and `kCTTypesetterOptionForcedEmbeddingLevel`: the documentation gives the names, not the strings | Each holds its own name (decided 16 Dec 2026): HarfBuzz, in VLC's subtitle plugins, passes them by symbol |
+| `CoreText.h` (CoreText) | The values of the `kCTVersionNumber` constants after `kCTVersionNumber10_10` (HarfBuzz, MIT, gives that one: `0x00070000`) | Not defined; `CTGetCoreTextVersion` answers `kCTVersionNumber10_10`, which HarfBuzz compares against |
 | `HITheme.h` (Carbon) | Whether `HIThemeTextInfo` is packed: the HITheme Reference gives its members, their types and their order, not their alignment (17 Dec 2026, group carbon-events-abtypes) | Each member's natural alignment (two bytes of padding after `fontID`, `font` at offset 40). Since a packed structure would end before `truncationHappened` (version 0) or `font` (version 1) lie here, `HIThemeDrawTextBox` reads only `version`, `state`, `fontID` and the enumerations after them, never `font`, and does not write `truncationHappened`: it draws with the theme font. LibreOffice's `libvclplug_osxlo` uses the structure |
 
 **The PS/2 and interrupt controllers' hardware values (14 Dec 2026, group unsourced-1).** The

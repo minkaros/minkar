@@ -29,6 +29,8 @@ FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyPlaybackRate;
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyDefaultPlaybackRate;
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyMediaType;
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyIsLiveStream;
+/* How far the item has played, 0 to 1. */
+FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyPlaybackProgress;
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyAssetURL;
 
 /* Posted in the session when an app's now-playing information changes;

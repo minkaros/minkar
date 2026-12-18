@@ -27,6 +27,11 @@
 
 CT_DEFINE_TYPE(CTTypesetter, "CTTypesetter")
 
+/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string. It holds its own name (decided 16 Dec 2026); see
+   Docs/Licensing.md. */
+const CFStringRef kCTTypesetterOptionForcedEmbeddingLevel = CFSTR("kCTTypesetterOptionForcedEmbeddingLevel");
+
 CTTypesetterRef CTTypesetterCreateWithAttributedString(CFAttributedStringRef string) {
    return CTTypesetterCreateWithAttributedStringAndOptions(string, NULL);
 }

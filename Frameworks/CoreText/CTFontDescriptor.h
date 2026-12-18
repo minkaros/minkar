@@ -32,6 +32,8 @@ CORETEXT_EXPORT const CFStringRef kCTFontMatrixAttribute;
 CORETEXT_EXPORT const CFStringRef kCTFontCharacterSetAttribute;
 CORETEXT_EXPORT const CFStringRef kCTFontLanguagesAttribute;
 CORETEXT_EXPORT const CFStringRef kCTFontEnabledAttribute;
+/* The descriptors to fall back on (kept; the fallback is fontconfig's). */
+CORETEXT_EXPORT const CFStringRef kCTFontCascadeListAttribute;
 CORETEXT_EXPORT const CFStringRef kCTFontFormatAttribute;
 CORETEXT_EXPORT const CFStringRef kCTFontFeaturesAttribute;
 CORETEXT_EXPORT const CFStringRef kCTFontFeatureSettingsAttribute;
