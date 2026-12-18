@@ -51,9 +51,21 @@ func pathMonitor() {
     monitor.start(queue: queue)
 }
 
+// Receives what came: a whole message, or (TCP, a stream) the bytes there are.
+func receive(_ connection: NWConnection, messages: Bool,
+             completion: @escaping (Data?, NWError?) -> Void) {
+    if messages {
+        connection.receiveMessage { data, _, _, error in completion(data, error) }
+    } else {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, _, error in
+            completion(data, error)
+        }
+    }
+}
+
 // A local listener echoes what it receives; a connection to it sends a
 // message and gets it back.
-func echo(name: String, parameters: @escaping () -> NWParameters, message: Data) {
+func echo(name: String, parameters: @escaping () -> NWParameters, messages: Bool, message: Data) {
     let listener: NWListener
     do {
         listener = try NWListener(using: parameters())
@@ -64,7 +76,7 @@ func echo(name: String, parameters: @escaping () -> NWParameters, message: Data)
     }
     listener.newConnectionHandler = { server in
         server.start(queue: queue)
-        server.receiveMessage { data, _, _, error in
+        receive(server, messages: messages) { data, error in
             if let data = data {
                 server.send(content: data, completion: .contentProcessed { _ in })
             } else {
@@ -89,7 +101,7 @@ func echo(name: String, parameters: @escaping () -> NWParameters, message: Data)
                     client.send(content: message, completion: .contentProcessed { error in
                         check(error == nil, "\(name): sent \(message.count) bytes")
                     })
-                    client.receiveMessage { data, _, _, error in
+                    receive(client, messages: messages) { data, error in
                         check(data == message, "\(name): received what was sent back")
                         client.cancel()
                         listener.cancel()
@@ -173,8 +185,8 @@ if args.count == 4 && args[1] == "tls", let port = UInt16(args[3]) {
 } else {
     steps = [
         pathMonitor,
-        { echo(name: "TCP", parameters: tcpParameters, message: Data("Minkar over TCP".utf8)) },
-        { echo(name: "WebSocket", parameters: webSocketParameters, message: Data("Minkar over WebSocket".utf8)) },
+        { echo(name: "TCP", parameters: tcpParameters, messages: false, message: Data("Minkar over TCP".utf8)) },
+        { echo(name: "WebSocket", parameters: webSocketParameters, messages: true, message: Data("Minkar over WebSocket".utf8)) },
     ]
 }
 queue.async { next() }
