@@ -201,6 +201,7 @@ SRCS = \
     NSSlider.m \
     NSSliderCell.m \
     NSSound.m \
+    NSSpeechSynthesizer.m \
     NSSpellChecker.m \
     NSSpellCheckerTagData.m \
     NSSpellingViewController.m \
@@ -515,6 +516,7 @@ HEADERS = \
     NSSlider.h \
     NSSliderCell.h \
     NSSound.h \
+    NSSpeechSynthesizer.h \
     NSSpellChecker.h \
     NSSpellCheckerTagData.h \
     NSSpellProtocol.h \
