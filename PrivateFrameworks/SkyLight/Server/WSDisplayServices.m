@@ -1045,6 +1045,50 @@ WSCursorSnapshot(SLSPoint *position, WSCursorShape **shape)
 }
 
 kern_return_t
+wss_cursor_image(mach_port_t server, audit_token_t token, int32_t *result, uint32_t *width,
+    uint32_t *height, double *hotX, double *hotY, ws_pixels_t *pixels, mach_msg_type_number_t *count)
+{
+	WSConnection *c = [WSConnection connectionForToken:token];
+	WSCursorShape *shape;
+
+	*width = *height = 0;
+	*hotX = *hotY = 0;
+	*pixels = NULL;
+	*count = 0;
+	if (c == nil) {
+		*result = kSLSErrorInvalidConnection;
+		return KERN_SUCCESS;
+	}
+	pthread_mutex_lock(&cursorLock);
+	shape = shownShapeValue;
+	pthread_mutex_unlock(&cursorLock);
+	/* Its own cursor, or the arrow, to any app; another app's (or the
+	   busy cursor over it) under the event taps' policy, as window
+	   images (SHORTCUT(M5)). */
+	if (shape != nil && shape != c.cursorShape && !WSMayControlInput(c)) {
+		*result = kSLSErrorCannotComplete;
+		return KERN_SUCCESS;
+	}
+	if (shape == nil)
+		shape = WSCursorArrowShape();
+	vm_address_t copy = 0;
+	vm_size_t size = shape.pixels.length;
+	if (size == 0 || vm_allocate(mach_task_self(), &copy, size, VM_FLAGS_ANYWHERE) != KERN_SUCCESS) {
+		*result = kSLSErrorFailure;
+		return KERN_SUCCESS;
+	}
+	memcpy((void *)copy, shape.pixels.bytes, size);
+	*width = shape.width;
+	*height = shape.height;
+	*hotX = shape.hotX;
+	*hotY = shape.hotY;
+	*pixels = (ws_pixels_t)copy;
+	*count = (mach_msg_type_number_t)size;
+	*result = kSLSErrorSuccess;
+	return KERN_SUCCESS;
+}
+
+kern_return_t
 wss_cursor_set_image(mach_port_t server, audit_token_t token, uint32_t width, uint32_t height,
     double hotX, double hotY, ws_pixels_t pixels, mach_msg_type_number_t count, int32_t *result)
 {

@@ -782,3 +782,16 @@ routine app_hotkey_unregister(
 	ServerAuditToken token	: audit_token_t;
 	identifier		: uint32_t;
 	out result		: int32_t);
+
+/* ---- The cursor's image as shown (interface version 30) ---- */
+
+/* See SLSCopyCursorImage. */
+routine cursor_image(
+	server			: mach_port_t;
+	ServerAuditToken token	: audit_token_t;
+	out result		: int32_t;
+	out width		: uint32_t;
+	out height		: uint32_t;
+	out hot_x		: double;
+	out hot_y		: double;
+	out pixels		: ws_pixels_t, dealloc);

@@ -97,6 +97,8 @@ void WSCursorShapeChanged(void);
 void WSCursorBusyStart(void);
 /* The server's arrow: its size and hot spot (WSCompositor). */
 void WSCursorArrowMetrics(int *width, int *height, int *hotX, int *hotY);
+/* The server's arrow as a shape (WSCompositor). */
+WSCursorShape *WSCursorArrowShape(void);
 
 /* The on-screen windows back to front, for a frame (IPC queue). */
 NSArray<WSFrameItem *> *WSWindowSnapshot(void);

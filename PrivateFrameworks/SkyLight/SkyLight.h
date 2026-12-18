@@ -48,7 +48,7 @@ extern "C" {
 #define kSLSServiceName		"org.minkar.WindowServer"
 
 /* The interface version both sides are built for. */
-#define kSLSInterfaceVersion	29
+#define kSLSInterfaceVersion	30
 
 typedef int32_t SLSConnectionID;
 
@@ -341,6 +341,16 @@ int SLSAssociateMouseAndCursorPosition(int connected);
 #define kSLSMaxCursorSize	256
 int SLSSetCursorImage(const uint8_t *pixels, uint32_t width, uint32_t height, double hotX,
     double hotY);
+/*
+ * The cursor's image as the screen shows it (interface version 30): the
+ * front app's, the busy cursor, or the server's arrow. Premultiplied
+ * BGRA, *width * 4 bytes a row; free(*pixels) when done. Another app's
+ * cursor only under the built-in policy of event taps, as window images
+ * (SHORTCUT(M5), until the privacy service's screen recording
+ * permission). CGSCreateRegisteredCursorImage's.
+ */
+int SLSCopyCursorImage(uint8_t **pixels, uint32_t *width, uint32_t *height, double *hotX,
+    double *hotY);
 /* The motion since the last mouse event (0 after a warp). */
 int SLSGetLastMouseDelta(int32_t *dx, int32_t *dy);
 
