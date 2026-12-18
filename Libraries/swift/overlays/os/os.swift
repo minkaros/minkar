@@ -12,75 +12,108 @@
 // tree's libsystem_trace offers; signposts are recorded nowhere there
 // (signpost.c), so these do nothing either.
 //
-// Two names do not come out of the tree's header as the apps' binaries
+// Some names do not come out of the tree's header as the apps' binaries
 // spell them: os_signpost_type_t is a plain uint8_t typedef in
-// libsystem_trace's signpost.h, and OSLog's init(subsystem:category:) is
-// a factory (os_log_create), which a Swift initializer of an imported
-// class cannot be. Those carry the apps' symbol names with @_silgen_name,
-// with the same calling convention (a byte; a static method gets its
-// metatype where the allocating initializer does, and both take their
-// arguments owned), behind the MinkarABI SPI.
+// libsystem_trace's signpost.h, the log is an Objective-C protocol
+// (OS_OBJECT_DECL) where the apps name a class, and OSLog's
+// init(subsystem:category:) is a factory (os_log_create), which a Swift
+// initializer cannot be. Those carry the apps' symbol names with
+// @_silgen_name, with the same calling convention (a byte; one object
+// pointer; a static method gets its metatype where the allocating
+// initializer does, and both take their arguments owned); those that are
+// not the API's own names are behind the MinkarABI SPI. Swift's API notes
+// for os (the compiler's resource directory) name the types OSLogType and
+// OSSignpostType, and leave os_log_create and the signpost functions to a
+// class OSLog that this header does not make: the overlay calls them
+// through _MinkarOverlaySupport.
 
 @_exported import os
 @_implementationOnly import _MinkarOverlaySupport
 
 // MARK: - OSLogType's levels
 
-extension os_log_type_t {
+extension OSLogType {
     /// The default level (OS_LOG_TYPE_DEFAULT).
-    public static var `default`: os_log_type_t { OS_LOG_TYPE_DEFAULT }
+    public static var `default`: OSLogType { OSLogType(rawValue: 0x00) }
     /// Information that may help troubleshoot (OS_LOG_TYPE_INFO).
-    public static var info: os_log_type_t { OS_LOG_TYPE_INFO }
+    public static var info: OSLogType { OSLogType(rawValue: 0x01) }
     /// Debugging information (OS_LOG_TYPE_DEBUG).
-    public static var debug: os_log_type_t { OS_LOG_TYPE_DEBUG }
+    public static var debug: OSLogType { OSLogType(rawValue: 0x02) }
     /// An error (OS_LOG_TYPE_ERROR).
-    public static var error: os_log_type_t { OS_LOG_TYPE_ERROR }
+    public static var error: OSLogType { OSLogType(rawValue: 0x10) }
     /// A fault (OS_LOG_TYPE_FAULT).
-    public static var fault: os_log_type_t { OS_LOG_TYPE_FAULT }
+    public static var fault: OSLogType { OSLogType(rawValue: 0x11) }
 }
 
 // MARK: - OSLog
 
-extension OS_os_log {
-    /// The default log (OS_LOG_DEFAULT).
-    public static var `default`: OS_os_log { _minkar_os_log_default() }
+// Minkar's os/log.h declares the log with OS_OBJECT_DECL, which Swift
+// imports as the Objective-C protocol OS_os_log; the apps' binaries spell
+// it as a class (So9OS_os_logC). Both are one object pointer, so the API
+// that names it carries the apps' symbol with @_silgen_name.
 
-    /// OSLog(subsystem:category:): a log object for a subsystem and a
-    /// category (os_log_create).
-    @_spi(MinkarABI)
-    @_silgen_name("$sSo9OS_os_logC0B0E9subsystem8categoryABSS_SStcfC")
-    public static func _minkarMake(subsystem: __owned String, category: __owned String) -> OS_os_log {
-        return os_log_create(subsystem, category)
-    }
+/// The log object at `pointer` (+1 if `retained`).
+private func _logObject(_ pointer: UnsafeMutableRawPointer, retained: Bool) -> OS_os_log {
+    let object = Unmanaged<AnyObject>.fromOpaque(pointer)
+    return unsafeBitCast(retained ? object.takeRetainedValue() : object.takeUnretainedValue(),
+                         to: OS_os_log.self)
+}
+
+/// `log`'s pointer, +0.
+private func _pointer(_ log: OS_os_log) -> UnsafeMutableRawPointer {
+    return Unmanaged.passUnretained(log as AnyObject).toOpaque()
+}
+
+/// OSLog.default: the default log (OS_LOG_DEFAULT). A static getter of the
+/// class gets its metatype, which it does not read.
+@usableFromInline
+@_silgen_name("$sSo9OS_os_logC0B0E7defaultABvgZ")
+internal func _minkarOSLogDefault() -> OS_os_log {
+    return _logObject(_minkar_os_log_default(), retained: false)
+}
+
+/// OSLog(subsystem:category:): a log object for a subsystem and a
+/// category (os_log_create). The allocating initializer gets its metatype,
+/// which it does not read, and its arguments owned.
+@_spi(MinkarABI)
+@_silgen_name("$sSo9OS_os_logC0B0E9subsystem8categoryABSS_SStcfC")
+public func _minkarOSLogMake(subsystem: __owned String, category: __owned String) -> OS_os_log {
+    return _logObject(_minkar_os_log_create(subsystem, category), retained: true)
 }
 
 // MARK: - os_log with a format and arguments
 
 /// Writes `message`, formatted with `args`, to `log` at `type`'s level.
-private func _log(_ message: StaticString, _ log: OS_os_log, _ type: os_log_type_t,
+private func _log(_ message: StaticString, _ log: OS_os_log, _ type: OSLogType,
                   _ args: [CVarArg]) {
-    guard os_log_type_enabled(log, type) else { return }
+    let pointer = _pointer(log)
+    guard _minkar_os_log_type_enabled(pointer, type.rawValue) else {
+        return
+    }
     withVaList(args) { va in
         if message.hasPointerRepresentation {
-            os_log_with_args(log, type,
+            os_log_with_args(pointer, type.rawValue,
                              UnsafeRawPointer(message.utf8Start).assumingMemoryBound(to: CChar.self),
                              va, nil)
         } else {
-            message.description.withCString { os_log_with_args(log, type, $0, va, nil) }
+            message.description.withCString { os_log_with_args(pointer, type.rawValue, $0, va, nil) }
         }
     }
+    withExtendedLifetime(log) {}
 }
 
 /// os_log(_:dso:log:type:_:) (API 19's form, macOS 10.12).
+@_silgen_name("$s2os0A4_log_3dso0B04type_ys12StaticStringV_SVSgSo03OS_a1_B0CSo0a1_b1_D2_tas7CVarArg_pdtF")
 public func os_log(_ message: StaticString, dso: UnsafeRawPointer? = #dsohandle,
-                   log: OS_os_log = .default, type: os_log_type_t = .default,
+                   log: OS_os_log = _minkarOSLogDefault(), type: OSLogType = .default,
                    _ args: CVarArg...) {
     _log(message, log, type, args)
 }
 
 /// os_log(_:dso:log:_:_:) (macOS 10.14): the level first.
-public func os_log(_ type: os_log_type_t, dso: UnsafeRawPointer = #dsohandle,
-                   log: OS_os_log = .default, _ message: StaticString,
+@_silgen_name("$s2os0A4_log_3dso0B0__ySo0a1_B7_type_ta_SVSo03OS_a1_B0Cs12StaticStringVs7CVarArg_pdtF")
+public func os_log(_ type: OSLogType, dso: UnsafeRawPointer = #dsohandle,
+                   log: OS_os_log = _minkarOSLogDefault(), _ message: StaticString,
                    _ args: CVarArg...) {
     _log(message, log, type, args)
 }
@@ -94,17 +127,24 @@ public struct Logger: @unchecked Sendable {
 
     /// A logger for a subsystem and a category (os_log_create).
     public init(subsystem: String, category: String) {
-        logObject = os_log_create(subsystem, category)
+        logObject = _logObject(_minkar_os_log_create(subsystem, category), retained: true)
     }
 
     /// A logger that writes to the default log.
     public init() {
-        logObject = .default
+        logObject = _minkarOSLogDefault()
     }
 
     /// A logger that writes to `logObj`.
     public init(_ logObj: OS_os_log) {
         logObject = logObj
+    }
+
+    /// logObject's getter, under the apps' name for it.
+    @_spi(MinkarABI)
+    @_silgen_name("$s2os6LoggerV9logObjectSo03OS_a1_C0Cvg")
+    public func _minkarLogObject() -> OS_os_log {
+        return logObject
     }
 }
 
@@ -122,13 +162,22 @@ public struct OSSignpostID: Sendable, Hashable, Comparable {
 
     /// A new identifier, unique within `log` (os_signpost_id_generate).
     public init(log: OS_os_log) {
-        rawValue = os_signpost_id_generate(log)
+        rawValue = _minkar_os_signpost_id_generate(_pointer(log))
+    }
+
+    /// init(log:), under the apps' name for it (the allocating initializer
+    /// of a struct: its arguments owned).
+    @_spi(MinkarABI)
+    @_silgen_name("$s2os12OSSignpostIDV3logACSo03OS_a1_D0C_tcfC")
+    public static func _minkarMake(log: __owned OS_os_log) -> OSSignpostID {
+        return OSSignpostID(log: log)
     }
 
     /// The identifier for `object` within `log`
     /// (os_signpost_id_make_with_pointer).
     public init(log: OS_os_log, object: AnyObject) {
-        rawValue = os_signpost_id_make_with_pointer(log, Unmanaged.passUnretained(object).toOpaque())
+        rawValue = _minkar_os_signpost_id_make_with_pointer(_pointer(log),
+                                                             Unmanaged.passUnretained(object).toOpaque())
     }
 
     /// The identifier that marks an invalid signpost
@@ -168,7 +217,7 @@ extension UInt8 {
 @_silgen_name("$s2os0A9_signpost_3dso3log4name0B2IDySo0a1_B7_type_ta_SVSo03OS_a1_D0Cs12StaticStringVAA010OSSignpostF0VtF")
 public func _minkarSignpost(_ type: UInt8, dso: UnsafeRawPointer, log: OS_os_log,
                             name: StaticString, signpostID: OSSignpostID) {
-    if os_signpost_enabled(log) {
+    if _minkar_os_signpost_enabled(_pointer(log)) {
         _minkarStub("os_signpost(_:dso:log:name:signpostID:)")
     }
 }
@@ -179,7 +228,7 @@ public func _minkarSignpost(_ type: UInt8, dso: UnsafeRawPointer, log: OS_os_log
 public func _minkarSignpost(_ type: UInt8, dso: UnsafeRawPointer, log: OS_os_log,
                             name: StaticString, signpostID: OSSignpostID,
                             _ format: StaticString, _ arguments: CVarArg...) {
-    if os_signpost_enabled(log) {
+    if _minkar_os_signpost_enabled(_pointer(log)) {
         _minkarStub("os_signpost(_:dso:log:name:signpostID:_:_:)")
     }
 }

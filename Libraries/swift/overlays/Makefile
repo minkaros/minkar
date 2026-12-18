@@ -92,7 +92,8 @@ GENERATED_Foundation =	${OUT}/NSValue.swift
 # header cannot name, and API 21's asynchronous API.
 MINKAR_Foundation =	FileHandle.swift AsyncBytes.swift URLSession+Async.swift \
 			CodableWithConfiguration.swift FormatStyle.swift SortComparator.swift \
-			AttributedString.swift LocalizationValue.swift ../MinkarStub.swift
+			AttributedString.swift LocalizationValue.swift
+EXTRA_Foundation =	${.CURDIR}/MinkarStub.swift
 FLAGS_Foundation =	-I ${.CURDIR}/shims
 # What the apps' binaries import that Swift 5.4's overlays do not export
 # under that name (~/importados-swift.tsv, 17 Dec 2026).
@@ -127,11 +128,11 @@ MINKAR_AVFoundation =	AVAsyncProperty.swift
 MINKAR_WebKit =		WebKit.swift
 MINKAR_Virtualization =	Virtualization.swift
 .for o in ${OWN_OVERLAYS}
-MINKAR_${o} +=	../MinkarStub.swift
+EXTRA_${o} =	${.CURDIR}/MinkarStub.swift
 FLAGS_${o} +=	-I ${.CURDIR}/shims
 .endfor
 .for o in ${FORCELOAD_OVERLAYS}
-MINKAR_${o} =	../ForceLoad.swift
+EXTRA_${o} =	${.CURDIR}/ForceLoad.swift
 .endfor
 LIBS_os =		-lobjc
 LIBS_UniformTypeIdentifiers = -framework UniformTypeIdentifiers -framework CoreServices \
@@ -173,6 +174,9 @@ _prev =
 .for o in ${OVERLAYS}
 .if !empty(_prev)
 ${OUT}/${o}.o: ${OUT}/${_prev}.o
+# And links against them: each references their force-load symbols, which
+# only the libraries in ${OUT} (searched first) are sure to have.
+${OUT}/libswift${o}.dylib: ${OUT}/libswift${_prev}.dylib
 .endif
 _prev := ${o}
 .endfor
@@ -217,14 +221,14 @@ EMIT_${o} =	-emit-module-path ${OUT}/${o}.swiftmodule/${MODTRIPLE}.swiftmodule \
 # (iTerm2, IINA). The current version stays unset: it has no source yet.
 .for o in ${OVERLAYS}
 ${OUT}/${o}.o: ${SHIMS}/module.modulemap ${SOURCES_${o}:S,^,${DARWIN}/${o}/,} ${GENERATED_${o}} ${.CURDIR}/Makefile \
-	    ${MINKAR_${o}:S,^,${.CURDIR}/${o}/,}
+	    ${MINKAR_${o}:S,^,${.CURDIR}/${o}/,} ${EXTRA_${o}}
 	${EMIT_${o}:Dmkdir -p ${OUT}/${o}.swiftmodule}
 	${TOOLENV} ${TC}/swiftc -frontend -c -O -parse-as-library -enable-library-evolution -language-mode 5 \
 	    -module-name ${o} -module-link-name swift${o} -autolink-force-load -target ${TRIPLE} \
 	    -sdk ${MINKAR_SDKROOT} -runtime-compatibility-version none \
 	    -I ${SHIMS} -I ${OUT} -module-cache-path ${.OBJDIR}/module-cache ${FLAGS_${o}} \
 	    ${EMIT_${o}} ${SOURCES_${o}:S,^,${DARWIN}/${o}/,} ${GENERATED_${o}} \
-	    ${MINKAR_${o}:S,^,${.CURDIR}/${o}/,} -o ${.TARGET}
+	    ${MINKAR_${o}:S,^,${.CURDIR}/${o}/,} ${EXTRA_${o}} -o ${.TARGET}
 
 ${OUT}/libswift${o}.dylib: ${OUT}/${o}.o ${.CURDIR}/Makefile
 	cd ${OUT} && for m in ${OBJC_${o}}; do \
@@ -236,7 +240,7 @@ ${OUT}/libswift${o}.dylib: ${OUT}/${o}.o ${.CURDIR}/Makefile
 	    -fuse-ld=${TC}/ld64 -Wno-incompatible-sysroot \
 	    -install_name /usr/lib/swift/libswift${o}.dylib -compatibility_version 1 \
 	    ${OUT}/${o}.o ${OBJC_${o}:R:S,^,${OUT}/${o}-,:S,$,.o,} \
-	    -L${MINKAR_SDKROOT}/usr/lib/swift -L${OUT} ${LIBS_${o}} -o ${.TARGET}
+	    -L${OUT} -L${MINKAR_SDKROOT}/usr/lib/swift ${LIBS_${o}} -o ${.TARGET}
 .endfor
 
 ${OUT}/libswiftCoreFoundation.dylib: ${.CURDIR}/CoreFoundation/libswiftCoreGraphics.tbd

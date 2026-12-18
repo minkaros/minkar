@@ -5,7 +5,8 @@
 // The UniformTypeIdentifiers overlay (libswiftUniformTypeIdentifiers):
 // Swift's UTType and UTTagClass structures (API 20), over the tree's
 // Objective-C UTType class (Frameworks/UniformTypeIdentifiers), to which
-// UTType bridges. Swift 5.4 does not have it; Minkar's own, written from
+// UTType converts (_bridgeToObjectiveC). Swift 5.4 does not have it;
+// Minkar's own, written from
 // the public documentation of UniformTypeIdentifiers' Swift API (UTType,
 // UTTagClass, URLResourceValues.contentType), for the symbols the
 // designated apps import (~/importados-swift.tsv, 17 Dec 2026). The
@@ -159,24 +160,17 @@ extension UTType {
 
 // MARK: - Bridging to the Objective-C class
 
-extension UTType: _ObjectiveCBridgeable {
-    public func _bridgeToObjectiveC() -> _MinkarObjCUTType {
+// The Objective-C class has UTType's name too, which this structure hides
+// from Swift; it is named here only through _MinkarUTTypeObjC, which the
+// module's interface cannot show. So the structure is not
+// _ObjectiveCBridgeable (the apps import no such conformance), and its
+// _bridgeToObjectiveC(), which the apps import, carries their symbol
+// (returning So6UTTypeC: one object pointer) behind the MinkarABI SPI.
+extension UTType {
+    @_spi(MinkarABI)
+    @_silgen_name("$s22UniformTypeIdentifiers6UTTypeV19_bridgeToObjectiveCSoABCyF")
+    public func _minkarBridgeToObjectiveC() -> AnyObject {
         return _type
-    }
-
-    public static func _forceBridgeFromObjectiveC(_ source: _MinkarObjCUTType,
-                                                  result: inout UTType?) {
-        result = UTType(source)
-    }
-
-    public static func _conditionallyBridgeFromObjectiveC(_ source: _MinkarObjCUTType,
-                                                          result: inout UTType?) -> Bool {
-        result = UTType(source)
-        return true
-    }
-
-    public static func _unconditionallyBridgeFromObjectiveC(_ source: _MinkarObjCUTType?) -> UTType {
-        return UTType(source!)
     }
 }
 

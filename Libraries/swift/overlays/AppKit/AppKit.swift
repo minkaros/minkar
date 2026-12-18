@@ -14,11 +14,12 @@
 //
 // NSAnimationEffect is an NSUInteger typedef in the tree's NSGraphics.h,
 // not an enumeration: its method carries the apps' symbol name with
-// @_silgen_name, on UInt, behind the MinkarABI SPI (a method of a
-// one-word struct, the same calling convention).
+// @_silgen_name, on Int (Swift's NSUInteger), behind the MinkarABI SPI
+// (a method of a one-word struct, the same calling convention).
 
 @_exported import AppKit
 @_exported import Foundation
+@_implementationOnly import _MinkarAppKit
 
 // MARK: - NSApplicationMain
 
@@ -26,8 +27,9 @@
 /// NSApplicationMain).
 public func NSApplicationMain(_ argc: Int32,
                               _ argv: UnsafeMutablePointer<UnsafeMutablePointer<Int8>?>) -> Int32 {
+    // The C function: in this module, NSApplicationMain names this one.
     return argv.withMemoryRebound(to: UnsafePointer<CChar>?.self, capacity: Int(argc) + 1) {
-        AppKit.NSApplicationMain(argc, $0)
+        _minkar_NSApplicationMain(argc, $0)
     }
 }
 
@@ -59,6 +61,16 @@ extension CGRect {
     /// `operation` (NSRectFillUsingOperation).
     public func fill(using operation: NSCompositingOperation = NSCompositeSourceOver) {
         NSRectFillUsingOperation(self, operation)
+    }
+
+    /// fill(using:) under the apps' name for it: the tree's NSGraphics.h
+    /// makes NSCompositingOperation a typedef of an untagged enumeration,
+    /// which Swift mangles So22NSCompositingOperationa where the apps spell
+    /// it ...V (the same word), behind the MinkarABI SPI.
+    @_spi(MinkarABI)
+    @_silgen_name("$sSo6CGRectV6AppKitE4fill5usingySo22NSCompositingOperationV_tF")
+    public func _minkarFill(using operation: NSCompositingOperation) {
+        fill(using: operation)
     }
 
     /// Intersects the current clipping path with the rectangle
@@ -139,8 +151,15 @@ extension NSEvent {
 extension NSImage {
     /// The image an image literal names (NSImage(named:)); the name must
     /// be an image's.
-    public convenience init(imageLiteralResourceName name: String) {
-        self.init(named: name)!
+    /// Minkar's NSImage.h declares +imageNamed: returning id, which Swift
+    /// imports as a class method, not an initializer: this carries the
+    /// initializer's symbol with @_silgen_name (an allocating initializer
+    /// gets its metatype as a static method does, its argument owned, and
+    /// returns its object +1), behind the MinkarABI SPI.
+    @_spi(MinkarABI)
+    @_silgen_name("$sSo7NSImageC6AppKitE24imageLiteralResourceNameABSS_tcfC")
+    public static func _minkarImageLiteral(imageLiteralResourceName name: __owned String) -> NSImage {
+        return NSImage.imageNamed(name) as! NSImage
     }
 }
 
@@ -170,7 +189,7 @@ private final class _AnimationEffectEnd: NSObject {
     }
 }
 
-extension UInt {
+extension Int {
     /// NSAnimationEffect.show(centeredAt:size:completionHandler:): shows
     /// the effect (NSShowAnimationEffect) and runs the handler when it ends.
     @_spi(MinkarABI)
