@@ -45,6 +45,11 @@ CORETEXT_EXPORT bool CTFontManagerUnregisterFontsForURL(CFURLRef fontURL, CTFont
 #ifdef __BLOCKS__
 CORETEXT_EXPORT void CTFontManagerRegisterFontURLs(CFArrayRef fontURLs, CTFontManagerScope scope, bool enabled,
     bool (^registrationHandler)(CFArrayRef errors, bool done));
+/* Registers the files of the descriptors (their kCTFontURLAttribute); a
+   descriptor without one gives a kCTFontManagerErrorInvalidFontData
+   error. */
+CORETEXT_EXPORT void CTFontManagerRegisterFontDescriptors(CFArrayRef fontDescriptors, CTFontManagerScope scope,
+    bool enabled, bool (^registrationHandler)(CFArrayRef errors, bool done));
 CORETEXT_EXPORT void CTFontManagerUnregisterFontURLs(CFArrayRef fontURLs, CTFontManagerScope scope,
     bool (^registrationHandler)(CFArrayRef errors, bool done));
 #endif
