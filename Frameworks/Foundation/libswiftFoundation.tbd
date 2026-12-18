@@ -1,0 +1,19 @@
+--- !tapi-tbd
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Minkar contributors
+# Part of Minkar.
+#
+# Foundation re-exports libswiftFoundation: binaries built against a later
+# SDK look up Foundation's Swift API (Data, URL, IndexSet, JSONEncoder...)
+# in Foundation.framework, older ones in libswiftFoundation (iTerm2 binds
+# 602 such symbols to Foundation; symbol inventory of 18 Dec 2026). The
+# Swift code stays in the overlay; this stub only names the library, for
+# linking Foundation before the overlay is built (the overlay links
+# against Foundation). Until the overlay is in the SDK, Foundation's
+# install puts this stub there, so that what links Foundation finds the
+# library it re-exports; the overlay's install removes it.
+tbd-version:     4
+targets:         [ x86_64-macos ]
+install-name:    '/usr/lib/swift/libswiftFoundation.dylib'
+compatibility-version: 1
+...

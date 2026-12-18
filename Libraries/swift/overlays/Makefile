@@ -253,6 +253,9 @@ install-overlays: .PHONY ${OVERLAYS:S,^,${OUT}/libswift,:S,$,.dylib,}
 	install -C -m 0755 ${OUT}/libswift${o}.dylib ${MINKAR_SDKROOT}/usr/lib/swift/
 	rm -rf ${RESOURCE}/${o}.swiftmodule
 .endfor
+# The stub Foundation's install leaves until this overlay is built
+# (Frameworks/Foundation/libswiftFoundation.tbd) would hide it.
+	rm -f ${MINKAR_SDKROOT}/usr/lib/swift/libswiftFoundation.tbd
 .for o in ${MODULES}
 	rsync -rlc ${OUT}/${o}.swiftmodule ${RESOURCE}/
 .endfor
