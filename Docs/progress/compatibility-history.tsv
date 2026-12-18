@@ -13,3 +13,6 @@ date	commit	product	works	window	changed
 2026-12-17	de3e671314	26.0	8	11	LibreOffice window -> works
 2026-12-17	da073b3eac	26.0	9	11	KeepingYouAwake window -> works
 2026-12-17	cf7a74d4b7	26.0	9	11	no change
+2026-12-18	b55d87075a	26.0	9	11	VSCodium install -> no-load
+2026-12-18	f1c0c00b44	26.0	10	11	Transmission window -> works
+2026-12-18	42fbf08e8d	26.0	10	11	iTerm2 signature -> no-load; KeePassXC signature -> no-load; UTM signature -> no-load

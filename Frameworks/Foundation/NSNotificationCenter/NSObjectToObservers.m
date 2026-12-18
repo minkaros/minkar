@@ -78,6 +78,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSMapRemove(_objectToObservers,removeKeys[removeCount]);
 }
 
+/* Whether OBSERVER is still registered for OBJECT. An object whose last
+   observer went has no list left in the table: a message to that nil list
+   answers 0, not NSNotFound, and the removed observer would still be sent
+   the note (a window controller freed by its window's windowWillClose:,
+   as Transmission's About window does, then sent its own). */
+static BOOL stillObserving(NSMapTable *table,id object,id observer) {
+   NSArray *observers=NSMapGet(table,object);
+
+   return observers!=nil && [observers indexOfObjectIdenticalTo:observer]!=NSNotFound;
+}
+
 -(void)postNotification:(NSNotification *)note {
 // FIXME: NSNotificationCenter sends notifications in the order they are added for observation regardless of
 // the object registered. This implementation stores objects for observation seperately so if you observe nil
@@ -96,7 +107,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     while(--count>=0){
      id observer=[observers objectAtIndex:count];
 
-     if([(NSArray *)NSMapGet(_objectToObservers,object) indexOfObjectIdenticalTo:observer]!=NSNotFound)
+     if(stillObserving(_objectToObservers,object,observer))
       [observer performSelector:_cmd withObject:note];
     }
    }
@@ -107,7 +118,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    while(--count>=0){
     id observer=[observers objectAtIndex:count];
 
-    if([(NSArray *)NSMapGet(_objectToObservers,[NSNull null]) indexOfObjectIdenticalTo:observer]!=NSNotFound)
+    if(stillObserving(_objectToObservers,[NSNull null],observer))
      [observer performSelector:_cmd withObject:note];
    }
 }

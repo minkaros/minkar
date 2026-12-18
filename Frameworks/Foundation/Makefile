@@ -404,6 +404,8 @@ ACFLAGS = -mmacos-version-min=${MACOS_VERSION_MIN}
 # Foundation re-exports libobjc and CoreFoundation, as the reference
 # system's does: a program linked with Foundation alone finds CF's
 # symbols (@"..." needs __CFConstantStringClassReference).
+# And libswiftFoundation (libswiftFoundation.tbd): binaries built against
+# a later SDK look up Foundation's Swift API in Foundation.
 # Cocotron's NSNumber and NSStream define CoreFoundation's constants for
 # themselves (NSNumber objects for kCFNumberNaN...). Foundation uses its
 # own inside, but must not export them: those names belong to
@@ -416,6 +418,7 @@ LDFLAGS = --sysroot=${MINKAR_SDKROOT} -Wl,-current_version,1677.104.0 \
 	-Wl,-compatibility_version,300.0.0 -Xlinker -reexport-lobjc \
 	-F${MINKAR_SDKROOT}/System/Library/Frameworks \
 	-Wl,-reexport_framework,CoreFoundation -framework CoreServices \
+	-Wl,-reexport_library,${.CURDIR}/libswiftFoundation.tbd \
 	-lSystem -licucore -lcompression \
 	${CF_CONSTANTS_KEPT_PRIVATE:S/^/-Wl,-unexported_symbol,/}
 
@@ -512,5 +515,9 @@ fmwk-install-hook:
 	mkdir -p ${dir}
 	rsync -rlc ${.OBJDIR}/${FRAMEWORK}.framework ${dir}
 .endfor
+	if [ ! -e ${MINKAR_SDKROOT}/usr/lib/swift/libswiftFoundation.dylib ]; then \
+		mkdir -p ${MINKAR_SDKROOT}/usr/lib/swift && \
+		install -C -m 0644 ${.CURDIR}/libswiftFoundation.tbd ${MINKAR_SDKROOT}/usr/lib/swift/; \
+	fi
 
 .include <minkar.framework.mk>

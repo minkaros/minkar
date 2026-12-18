@@ -132,7 +132,9 @@ the WindowServer job (WS4a) carries `com.apple.hid.system.server-access`.
 - Library validation, hardened runtime enforcement and the sandbox.
 - Protecting the trust cache file beyond root ownership (a sealed system
   volume is a later topic).
-- Certificate signatures and provisioning profiles (Phase 7).
+- Certificate signatures and provisioning profiles (Phase 7). Done on
+  18 Dec 2026 for third-party programs that ask for restricted
+  entitlements: Docs/ProvisioningProfiles.md.
 
 ## Implementation
 

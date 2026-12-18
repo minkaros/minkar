@@ -40,10 +40,20 @@ SUBDIR += CoreText
 # passwords through opendirectoryd, for loginwindow and the Users pane.
 SUBDIR += OpenDirectory/Core
 SUBDIR += OpenDirectory
+# libsqlite3 (BSD/lib, a stage later), built here first: Security's code
+# signing includes its header, and CoreData links it.
+SUBDIR += ../BSD/lib/libsqlite3
 # Security: Minkar's own subset for now (the APSL sources beside it are
 # to replace it). On CoreFoundation only; before CUPS, whose configure
 # links its checks with it.
+# Security's code signing and CoreData link libsqlite3 (BSD/lib, a stage
+# later): built here first.
+SUBDIR += ../BSD/lib/libsqlite3
 SUBDIR += Security/minkar
+# Network: connections, listeners and path monitoring, TLS on Security's
+# Secure Transport; before the Swift overlays, whose Network overlay is
+# built on it.
+SUBDIR += Network
 # SystemConfiguration's privileged helper, for SCPreferences opened with an
 # authorization: it links Security, so after it.
 SUBDIR += SystemConfiguration/SCHelper
@@ -56,8 +66,6 @@ SUBDIR += ApplicationServices/PrintCore
 # The umbrella of CoreGraphics and CoreText (AppKit's headers import it).
 SUBDIR += ApplicationServices
 SUBDIR += ImageIO
-# CoreData links libsqlite3 (BSD/lib, a stage later): built here first.
-SUBDIR += ../BSD/lib/libsqlite3
 SUBDIR += CoreData
 # CoreVideo (CVDisplayLink, CVTimeStamp): QuartzCore's headers import it.
 SUBDIR += CoreVideo
@@ -178,6 +186,7 @@ AppKit: CoreData QuartzCore ApplicationServices CoreServices AudioToolbox
 UserNotifications: Foundation
 ServiceManagement: CoreFoundation Security/minkar
 Security/minkar: CoreFoundation ../Kernel/IOKitUser ../BSD/lib/libsqlite3
+Network: CoreFoundation Security/minkar
 AddressBook: Foundation
 AudioToolbox: CoreFoundation CoreAudio ../BSD/lib/ffmpeg
 OSAKit: Foundation
@@ -221,7 +230,7 @@ QuickLook: CoreGraphics CoreFoundation
 ../Libraries/swift: CoreFoundation CoreGraphics Foundation
 ../Libraries/swift/tests: ../Libraries/swift
 Combine: ../Libraries/swift
-../Libraries/swift/overlays: ../Libraries/swift CoreFoundation CoreGraphics Foundation Combine
+../Libraries/swift/overlays: ../Libraries/swift CoreFoundation CoreGraphics Foundation Combine Network
 XCTest: ../Libraries/swift/overlays
 CryptoKit: ../Libraries/swift/overlays
 ../BSD/lib/ffmpeg: ../BSD/lib/dav1d

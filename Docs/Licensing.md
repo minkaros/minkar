@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->97 marks in 52 files: 24 Minkar's own, 37 waiting and 36 open (31 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->100 marks in 55 files: 25 Minkar's own, 38 waiting and 37 open (32 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -280,6 +280,7 @@ installed in several places counts once per copy, and once among the distinct va
 | `stackshot.c` | The flags of `kern.stackshot_single_thread` on a DEVELOPMENT or DEBUG kernel | Writeable there; the RELEASE flags are measured | Only a development or debug kernel Minkar builds for itself; the published kernel is RELEASE |
 | `sys_record_event.c` | The result for a type or subsystem out of range, a string that is too long, and one that cannot be read | `EINVAL`, or the error of reading the string; callers without the entitlement get `EPERM` first | Only a process with `com.apple.private.record_system_event`, a restricted entitlement only the trust cache's binaries get |
 | `SETUP/config/mkmakefile.c` | The contents of `CONFIG_DEFINES` (which options, their order and spelling) | What the tree's makefiles need (decided 10 Dec 2026) | The kernel's own build |
+| `NetworkPrivate.h` (Network) | The values of the enumerations of Network's C API besides the path monitor's (error domains, endpoint types, connection, listener and browser states, the WebSocket version, framer start results, browse result changes, path unsatisfied reasons) | Chosen for that file; the WebSocket opcodes are the wire's (RFC 6455, section 5.2). The header is installed as a private header only (18 Dec 2026, group cr/network) | Network.framework and libswiftNetwork only: no designated app calls these functions from C (`~/network-importados.tsv` names only the path monitor's) |
 
 ### Waiting
 
@@ -309,11 +310,13 @@ it).
 | `darwin.d` | `PR_IDLE`'s value and binding: illumos gives `0x00000400` and "1.4" (below) | `0x10000000` and "1.0", as written before; no translator sets it (decided 14 Dec 2026) |
 | `io.d` | What `dev_name`, `dev_statname`, `dev_pathname` and the `fileinfo_t` names give; the binding version of `DTYPE_*`, of `fds` and of the `O_*` flags other than `O_RDONLY` (`bufinfo_t`'s order is illumos's and `O_RDONLY`'s binding was measured, 14 Dec 2026, below) | The values written there, for the same reason |
 | `QLThumbnailErrors.h` | The string of `QLThumbnailErrorDomain` (the documentation gives the name and the `QLThumbnailError` codes, not the string) | Declared, not defined; the generator answers with `NSCocoaErrorDomain` errors (`NSFileReadNoSuchFileError`, `NSFileReadUnknownError`); no designated app imports the symbol |
+| `Browser.swift` (Swift's Network overlay) | The raw values of `NWBrowser.Result.Change.Flags` (`identical`, `interfaceAdded`, `interfaceRemoved`, `metadataChanged`): the documentation gives their names, not their bits | Bits 0 to 3 in that order (18 Dec 2026, group cr/network); no designated app imports the type |
 
 ### Open
 
 | Where | What has no source | What Minkar does |
 |---|---|---|
+| `CoreServices/profilecheckd/check.c` | The exact subject of the certificate that signs provisioning profiles ("Mac OS X Provisioning Profile Signing", "Apple Inc.", "US", in that order): the vendor's published Security gives its extension, its issuer's marker and its key usage (`SecPolicyCreateOSXProvisioningProfileSigning`, cited there), not its name | Required as well, the maintainer's rule of 18 Dec 2026 (stricter than the vendor's policy): the name the published profiles' signer has (Docs/ProvisioningProfiles.md, R5) |
 | `ApplePS2Device.h` | `kSC_Pause`, the byte the Pause key sends in scan code set 1: Brouwer's "Keyboard scancodes" and FreeBSD give the sequence that key sends (its prefix `e1`, which no other key uses), but no source says which single byte the name stands for (group unsourced-5, below) | Not defined: nothing in the tree uses it |
 | `os.swift` (Swift's os overlay) | The layout of `OSAllocatedUnfairLock`: the designated apps import only its descriptor, so their own code may lay it out, and the documentation says only that the lock is allocated with its state | One reference to a buffer whose header is the state and whose element is the `os_unfair_lock` |
 | `err_iokit.sub` | A text for the USB codes 4, 5, 8, 9, 82–85 and 88–92 | None: `mach_error_string` gives "unknown error code", as the reference build does |
@@ -566,3 +569,18 @@ groups, as its manual page in the tree documents. That a user's list of groups
 decision, so that every answer about membership comes from one list and they never disagree
 (libsystem_info's `file_module.c`). It had first been taken from a measurement on the vendor's
 system (6 Dec 2026), which the rule above no longer allows.
+
+**The path monitor's values (18 Dec 2026, group cr/network).** The values of `nw_path_status_t`
+and `nw_interface_type_t` in Network.framework's public header, which the designated apps that call
+the path monitor from C (KeePassXC, VSCodium) carry compiled, were taken from dotnet/macios at commit
+`ad895c1b1871edbed00ad97eb75f3036d1d3d9e4`, `src/Network/NWEnums.cs`
+(https://github.com/dotnet/macios/blob/ad895c1b1871edbed00ad97eb75f3036d1d3d9e4/src/Network/NWEnums.cs;
+SHA-256 `52a7c319ab4d12948ba554101a4c1585ba6d7c47918b88cda853486d3c936076`), the numbers and their
+meaning only (no code, comments or structures): `NWPathStatus` (line 251) invalid 0, satisfied 1,
+unsatisfied 2, satisfiable 3; `NWInterfaceType` (line 193) other 0, Wi-Fi 1, cellular 2, wired 3,
+loopback 4. The names of the types and of each case come from the public documentation of the
+Network framework. The file has a copyright line (2019 Microsoft) and no license declaration of
+its own, so it is under the MIT license the repository is published with (`LICENSE`, SHA-256
+`2ad5be3c5907b028a63e6ac9983dc88349c9a7dcabc6f531389a555b5c8628e6`), as NetBSD's files of group
+unsourced-5 are under NetBSD's (above); the maintainer decided to use it. `interface.h` and
+`path.h` cite it next to the values. No other value of Network's public header is interface.

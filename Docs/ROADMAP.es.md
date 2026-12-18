@@ -92,8 +92,8 @@ métodos de API 21 de `NSWorkspace`; `main` avanza cuando lo confirme el mantene
 Lo que quedó de estas fases:
 
 - Procesadores AMD, x2APIC, arrancar sin `pci_keep_console=1`; en el PC 1, DNS por IPv6, ACPI S3 y Wi-Fi. El reposo del sistema (ACPI S3) va en 25.x: en 19.6.0, Reposo apaga la pantalla y una tecla la enciende de nuevo.
-- Stubs ruidosos en todas partes, la caché compartida de dyld, libSystem optimizada; la prueba de velocidad de Rainbow en el gate M3.
-- Perfiles de aprovisionamiento comprobados; la fase 3 del sandbox (IOKit, mapeos, información de procesos, preferencias).
+- Stubs ruidosos en todas partes, la caché compartida de dyld (también el remedio de una regresión aceptada el 18 dic 2026: Foundation reexporta libswiftFoundation, así que todo proceso que usa Foundation carga el runtime de Swift; [Decisions.md](Decisions.md)), libSystem optimizada; la prueba de velocidad de Rainbow en el gate M3.
+- La fase 3 del sandbox (IOKit, mapeos, información de procesos, preferencias).
 - Lecturas NVMe a 1 MB/s en QEMU.
 
 ## Trabajo abierto
@@ -228,7 +228,7 @@ Detalle en [SwiftUI.md](SwiftUI.md).
 
 - [ ] SU0 — El inventario de símbolos informa de lo que importan de SwiftUI las apps designadas; en la CI.
 - [x] SU0b — La revisión de sala limpia y de licencias de SwiftCrossUI, aprobada el 21 nov 2026.
-- [ ] SU1 — El diseño, [SwiftUI.md](SwiftUI.md); propuesto.
+- [x] SU1 — El diseño, [SwiftUI.md](SwiftUI.md); aprobado el 18 dic 2026.
 - [ ] SU2 — SwiftCrossUI importado; las apps de prueba de SwiftUI de Minkar muestran sus ventanas. Después de 19.6.0.
 - [ ] SU3 — Cada símbolo de SwiftUI que importan los binarios designados existe con el mismo nombre y la misma disposición.
 - [ ] SU4 — Arranca un binario publicado que enlaza SwiftUI (candidata: iTerm2).
@@ -274,4 +274,4 @@ las pruebas en el PC 2. La GPU (R2b en el PC 1) en paralelo.
 | `ProductVersion` subida con la API incompleta | Stubs ruidosos; el gate BC antes de cada subida |
 | Apps designadas poco representativas | La lista se revisa en cada subida |
 | Piezas no publicadas del kernel nuevo | Listadas en el ADR 0003; un prototipo en una rama |
-| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan; las marcas, contadas por `tools/check/unsourced.py` (no a mano): <!-- unsourced:count:begin -->97 marcas en 52 ficheros: 24 propias de Minkar, 37 en espera y 36 abiertas (31 valores distintos)<!-- unsourced:count:end -->, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |
+| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan; las marcas, contadas por `tools/check/unsourced.py` (no a mano): <!-- unsourced:count:begin -->100 marcas en 55 ficheros: 25 propias de Minkar, 38 en espera y 37 abiertas (32 valores distintos)<!-- unsourced:count:end -->, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |

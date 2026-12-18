@@ -90,8 +90,8 @@ Cyberduck with a window, with Firefox and Cyberduck recovered through two API 21
 Left from these phases:
 
 - AMD processors, x2APIC, boot without `pci_keep_console=1`; on PC 1, IPv6 DNS, ACPI S3 and Wi-Fi. System sleep (ACPI S3) is in 25.x: in 19.6.0, Sleep turns the display off and a key turns it on again.
-- Noisy stubs everywhere, dyld's shared cache, an optimized libSystem; Rainbow's speed test in gate M3.
-- Provisioning profiles checked; the sandbox's phase 3 (IOKit, mappings, process information, preferences).
+- Noisy stubs everywhere, dyld's shared cache (also the remedy for a regression accepted on 2026-12-18: Foundation re-exports libswiftFoundation, so every process that uses Foundation loads the Swift runtime; [Decisions.md](Decisions.md)), an optimized libSystem; Rainbow's speed test in gate M3.
+- The sandbox's phase 3 (IOKit, mappings, process information, preferences).
 - NVMe reads at 1 MB/s in QEMU.
 
 ## Open work
@@ -222,7 +222,7 @@ Detail in [SwiftUI.md](SwiftUI.md).
 
 - [ ] SU0 — The symbol inventory reports what the designated apps import from SwiftUI; in the CI.
 - [x] SU0b — SwiftCrossUI's clean-room and license review, approved 2026-11-21.
-- [ ] SU1 — The design, [SwiftUI.md](SwiftUI.md); proposed.
+- [x] SU1 — The design, [SwiftUI.md](SwiftUI.md); approved 2026-12-18.
 - [ ] SU2 — SwiftCrossUI imported; Minkar's SwiftUI test apps show their windows. After 19.6.0.
 - [ ] SU3 — Every SwiftUI symbol the designated binaries import exists with the same name and layout.
 - [ ] SU4 — A published binary that links SwiftUI starts (candidate: iTerm2).
@@ -269,4 +269,4 @@ parallel.
 | `ProductVersion` raised with the API incomplete | Noisy stubs; gate BC before each rise |
 | Designated apps that are not representative | The list reviewed at each rise |
 | Unpublished pieces of the new kernel | Listed in ADR 0003; a prototype on a branch |
-| Licenses and clean room | A license review on every import; interface values without a source are never invented; the marks, counted by `tools/check/unsourced.py` (not by hand): <!-- unsourced:count:begin -->97 marks in 52 files: 24 Minkar's own, 37 waiting and 36 open (31 distinct values)<!-- unsourced:count:end -->, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |
+| Licenses and clean room | A license review on every import; interface values without a source are never invented; the marks, counted by `tools/check/unsourced.py` (not by hand): <!-- unsourced:count:begin -->100 marks in 55 files: 25 Minkar's own, 38 waiting and 37 open (32 distinct values)<!-- unsourced:count:end -->, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |

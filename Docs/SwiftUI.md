@@ -1,8 +1,9 @@
 # SwiftUI in Minkar
 
-Status: **proposed**, 2026-11-21. Milestone SU1 of lane SU in [ROADMAP.md](ROADMAP.md);
-the decision is D7 (2026-11-20). Nothing of it is built yet: SwiftCrossUI is imported,
-and SU2 starts, only after Minkar 19.6.0 ships.
+Status: **approved**, 2026-12-18 (proposed 2026-11-21). Milestone SU1 of lane SU in
+[ROADMAP.md](ROADMAP.md); the decision is D7 (2026-11-20). SU2 starts with an inventory of
+the SwiftUI symbols the designated apps import, from which its scope is approved; no code
+before that.
 
 ## 1. Two parts, and their boundary
 
@@ -112,16 +113,22 @@ Minkar exports with the same name and kind.
 - **SU4:** the app joins gate BC: its published binary reaches `window`. It needs the
   `ProductVersion` rise the app requires (iTerm2: 13.0).
 
-## 7. Open questions
+## 7. Decisions (2026-12-18)
 
-1. The engine module's name (`MinkarViewEngine` is a placeholder).
-2. Whether the SwiftUI test apps live in `Tests/` (like Gallery) or in `Developer/Templates`.
-3. Whether SU3's coverage counts a noisy stub as present (as the Cocoa coverage does),
-   or only a working implementation.
-4. iTerm2 also needs Charts (a strong link): whether Charts gets its own lane entry or
-   comes with SU4.
-5. Whether to ask SwiftCrossUI for a provenance statement anyway, for the record
-   (decision 11 found the review sufficient).
-6. Whether the layout of `@frozen` types can be learned from the designated apps'
-   binaries at all without reading vendor code inlined into them; if not, those types
-   follow the documentation and the failures SU4 shows.
+1. **The engine's module is `MinkarViewEngine`**: an internal component, named like the
+   `Minkar*` kexts; a generic name could collide with a module an app brings.
+2. **The SwiftUI test apps live in `Tests/`.** Each one checks something concrete and
+   runs with the base tests, its result in their log; they are not demonstrations.
+3. **SU3 publishes two figures, together, the working one first**: "N implemented, M as
+   stubs, of T". SU3 measures that the app loads, and no document calls SwiftUI
+   "covered" from it. What closes an app's work is SU4: its published binary starts and
+   passes its gate BC check. Every stub is noisy and stays listed with the app that asks
+   for it.
+4. **Charts comes with SU4 of iTerm2**: first noisy stubs of its 61 symbols, so the app
+   loads; then only what the screens of its gate BC check use is implemented.
+5. **The first SwiftUI app is not fixed in advance**: it is chosen from the inventory of
+   IINA's, UTM's and iTerm2's SwiftUI symbols, the one that asks for the least and has the
+   fewest obstacles outside SwiftUI.
+6. No provenance statement is asked of SwiftCrossUI (the review sufficed). The layout of
+   `@frozen` types follows the documentation and the failures SU4 shows; the binaries'
+   machine code is not read.

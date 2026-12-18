@@ -381,6 +381,18 @@ static Boolean isSigningMarker(X509_EXTENSION *extension) {
         (strncmp(oid, "1.2.840.113635.100.6.1.", 23) == 0 || strncmp(oid, "1.2.840.113635.100.6.2.", 23) == 0);
 }
 
+/* Whether x has the extension with this dotted OID, marked critical. */
+static Boolean extensionIsCritical(X509 *x, const char *dotted) {
+    for (int i = 0; i < T.X509_get_ext_count(x); i++) {
+        X509_EXTENSION *extension = T.X509_get_ext(x, i);
+        char oid[80];
+        int n = T.OBJ_obj2txt(oid, sizeof(oid), T.X509_EXTENSION_get_object(extension), 1);
+        if (n > 0 && n < (int)sizeof(oid) && strcmp(oid, dotted) == 0)
+            return T.X509_EXTENSION_get_critical(extension) != 0;
+    }
+    return false;
+}
+
 static int signingVerifyCallback(int ok, X509_STORE_CTX *ctx) {
     X509 *x;
     if (ok || T.X509_STORE_CTX_get_error(ctx) != X509_V_ERR_UNHANDLED_CRITICAL_EXTENSION)
@@ -475,6 +487,11 @@ static void evaluateLocked(struct __SecTrust *t) {
             uint32_t wanted = _SecPolicyHasOid(policy, kSecPolicyAppleCodeSigning) ? XKU_CODE_SIGN : XKU_TIMESTAMP;
             uint32_t usage = (T.X509_get_extension_flags(leaf) & EXFLAG_XKUSAGE) ? T.X509_get_extended_key_usage(leaf) : 0;
             if (!(usage & wanted))
+                addFailure(failures, errSecInvalidExtendedKeyUsage);
+            /* RFC 3161, 2.3: a time stamping authority's certificate has
+               the extended key usage id-kp-timeStamping, and "This
+               extension MUST be critical." */
+            if (wanted == XKU_TIMESTAMP && !extensionIsCritical(leaf, "2.5.29.37"))
                 addFailure(failures, errSecInvalidExtendedKeyUsage);
         }
         /* No software-signing certificate is trusted on Minkar. */

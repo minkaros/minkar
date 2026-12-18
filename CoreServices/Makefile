@@ -32,6 +32,9 @@ SUBDIR += loginwindow
 SUBDIR += loginwindow/LoginWindow
 # The IOSurface registry (roadmap step 4).
 SUBDIR += iosurfaced ../Frameworks/IOSurface/tests
+# The provisioning profile service MinkarCodeIntegrity asks
+# (Docs/ProvisioningProfiles.md).
+SUBDIR += profilecheckd
 # The pasteboard server (Phase 4).
 SUBDIR += pboard pboard/tests
 SUBDIR += audiod

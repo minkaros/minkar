@@ -26,6 +26,7 @@
 // installed: only the library, for the apps' binaries.
 
 @_exported import Foundation
+import Network
 
 private let evaluateSelector =
     Selector(("evaluateJavaScript:inFrame:inContentWorld:completionHandler:"))
@@ -113,13 +114,14 @@ extension NSObject {
         }
     }
 
-    /// WKWebsiteDataStore.proxyConfigurations's setter: the tree has no
-    /// Network framework, whose ProxyConfiguration the array holds, and its
-    /// WebKit no proxy settings. A noisy stub; the array is released (an
-    /// array is one reference whatever it holds; a setter takes it owned).
+    /// WKWebsiteDataStore.proxyConfigurations's setter: an array of the
+    /// Network overlay's ProxyConfiguration. Minkar's WebKit has no proxy
+    /// settings yet, so the configurations are not applied: a noisy stub.
     @_spi(MinkarABI)
     @_silgen_name("$sSo18WKWebsiteDataStoreC6WebKitE19proxyConfigurationsSay7Network18ProxyConfigurationVGvs")
-    public func _minkarSetProxyConfigurations(_ newValue: __owned [AnyObject]) {
-        _minkarStub("WKWebsiteDataStore.proxyConfigurations")
+    public func _minkarSetProxyConfigurations(_ newValue: __owned [ProxyConfiguration]) {
+        if !newValue.isEmpty {
+            _minkarStub("WKWebsiteDataStore.proxyConfigurations (WebKit has no proxy settings)")
+        }
     }
 }
