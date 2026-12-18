@@ -618,6 +618,28 @@ Classes:
     SwiftName: headerColor
   - Name: headerTextColor
     SwiftName: headerTextColor
+  # Minkar: colors newer than these notes keep "Color" in their Swift names,
+  # as the public documentation names them.
+  - Name: linkColor
+    SwiftName: linkColor
+  - Name: separatorColor
+    SwiftName: separatorColor
+  - Name: placeholderTextColor
+    SwiftName: placeholderTextColor
+  - Name: findHighlightColor
+    SwiftName: findHighlightColor
+  - Name: controlAccentColor
+    SwiftName: controlAccentColor
+  - Name: selectedContentBackgroundColor
+    SwiftName: selectedContentBackgroundColor
+  - Name: unemphasizedSelectedContentBackgroundColor
+    SwiftName: unemphasizedSelectedContentBackgroundColor
+  - Name: unemphasizedSelectedTextColor
+    SwiftName: unemphasizedSelectedTextColor
+  - Name: unemphasizedSelectedTextBackgroundColor
+    SwiftName: unemphasizedSelectedTextBackgroundColor
+  - Name: textInsertionPointColor
+    SwiftName: textInsertionPointColor
   - Name: alternateSelectedControlColor
     SwiftName: alternateSelectedControlColor
   - Name: alternateSelectedControlTextColor

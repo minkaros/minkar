@@ -26,99 +26,99 @@ APPKIT_EXPORT NSString *const NSControlTintDidChangeNotification;
 
 @interface NSColor : NSObject <NSCopying, NSCoding>
 
-+ (NSColor *)highlightColor;
-+ (NSColor *)shadowColor;
-+ (NSColor *)gridColor;
+@property (class, readonly, strong) NSColor *highlightColor;
+@property (class, readonly, strong) NSColor *shadowColor;
+@property (class, readonly, strong) NSColor *gridColor;
 
-+ (NSColor *)alternateSelectedControlColor;
-+ (NSColor *)alternateSelectedControlTextColor;
-+ (NSColor *)controlColor;
-+ (NSColor *)secondarySelectedControlColor;
-+ (NSColor *)selectedControlColor;
-+ (NSColor *)controlTextColor;
-+ (NSColor *)selectedControlTextColor;
-+ (NSColor *)disabledControlTextColor;
-+ (NSColor *)controlBackgroundColor;
-+ (NSColor *)controlDarkShadowColor;
-+ (NSColor *)controlHighlightColor;
-+ (NSColor *)controlLightHighlightColor;
-+ (NSColor *)controlShadowColor;
+@property (class, readonly, strong) NSColor *alternateSelectedControlColor;
+@property (class, readonly, strong) NSColor *alternateSelectedControlTextColor;
+@property (class, readonly, strong) NSColor *controlColor;
+@property (class, readonly, strong) NSColor *secondarySelectedControlColor;
+@property (class, readonly, strong) NSColor *selectedControlColor;
+@property (class, readonly, strong) NSColor *controlTextColor;
+@property (class, readonly, strong) NSColor *selectedControlTextColor;
+@property (class, readonly, strong) NSColor *disabledControlTextColor;
+@property (class, readonly, strong) NSColor *controlBackgroundColor;
+@property (class, readonly, strong) NSColor *controlDarkShadowColor;
+@property (class, readonly, strong) NSColor *controlHighlightColor;
+@property (class, readonly, strong) NSColor *controlLightHighlightColor;
+@property (class, readonly, strong) NSColor *controlShadowColor;
 + (NSArray *)controlAlternatingRowBackgroundColors;
 
-+ (NSColor *)keyboardFocusIndicatorColor;
-+ (NSColor *)controlAccentColor;
-+ (NSUInteger)currentControlTint; /* an NSControlTint (NSCell.h) */
+@property (class, readonly, strong) NSColor *keyboardFocusIndicatorColor;
+@property (class, readonly, strong) NSColor *controlAccentColor;
+@property (class, readonly) NSUInteger currentControlTint; /* an NSControlTint (NSCell.h) */
 
 /* Colors of the system palette (System.clr), API 19 and before. */
-+ (NSColor *)labelColor;
-+ (NSColor *)secondaryLabelColor;
-+ (NSColor *)tertiaryLabelColor;
-+ (NSColor *)quaternaryLabelColor;
-+ (NSColor *)placeholderTextColor;
-+ (NSColor *)linkColor;
-+ (NSColor *)findHighlightColor;
-+ (NSColor *)underPageBackgroundColor;
-+ (NSColor *)windowFrameTextColor;
-+ (NSColor *)separatorColor;
-+ (NSColor *)selectedContentBackgroundColor;
-+ (NSColor *)unemphasizedSelectedContentBackgroundColor;
-+ (NSColor *)unemphasizedSelectedTextColor;
-+ (NSColor *)unemphasizedSelectedTextBackgroundColor;
-+ (NSColor *)systemRedColor;
-+ (NSColor *)systemOrangeColor;
-+ (NSColor *)systemYellowColor;
-+ (NSColor *)systemGreenColor;
-+ (NSColor *)systemTealColor;
-+ (NSColor *)systemMintColor;
-+ (NSColor *)systemCyanColor;
-+ (NSColor *)textInsertionPointColor;
-+ (NSArray *)alternatingContentBackgroundColors;
-+ (NSColor *)systemBlueColor;
-+ (NSColor *)systemIndigoColor;
-+ (NSColor *)systemPurpleColor;
-+ (NSColor *)systemPinkColor;
-+ (NSColor *)systemBrownColor;
-+ (NSColor *)systemGrayColor;
+@property (class, readonly, strong) NSColor *labelColor;
+@property (class, readonly, strong) NSColor *secondaryLabelColor;
+@property (class, readonly, strong) NSColor *tertiaryLabelColor;
+@property (class, readonly, strong) NSColor *quaternaryLabelColor;
+@property (class, readonly, strong) NSColor *placeholderTextColor;
+@property (class, readonly, strong) NSColor *linkColor;
+@property (class, readonly, strong) NSColor *findHighlightColor;
+@property (class, readonly, strong) NSColor *underPageBackgroundColor;
+@property (class, readonly, strong) NSColor *windowFrameTextColor;
+@property (class, readonly, strong) NSColor *separatorColor;
+@property (class, readonly, strong) NSColor *selectedContentBackgroundColor;
+@property (class, readonly, strong) NSColor *unemphasizedSelectedContentBackgroundColor;
+@property (class, readonly, strong) NSColor *unemphasizedSelectedTextColor;
+@property (class, readonly, strong) NSColor *unemphasizedSelectedTextBackgroundColor;
+@property (class, readonly, strong) NSColor *systemRedColor;
+@property (class, readonly, strong) NSColor *systemOrangeColor;
+@property (class, readonly, strong) NSColor *systemYellowColor;
+@property (class, readonly, strong) NSColor *systemGreenColor;
+@property (class, readonly, strong) NSColor *systemTealColor;
+@property (class, readonly, strong) NSColor *systemMintColor;
+@property (class, readonly, strong) NSColor *systemCyanColor;
+@property (class, readonly, strong) NSColor *textInsertionPointColor;
+@property (class, readonly, copy) NSArray *alternatingContentBackgroundColors;
+@property (class, readonly, strong) NSColor *systemBlueColor;
+@property (class, readonly, strong) NSColor *systemIndigoColor;
+@property (class, readonly, strong) NSColor *systemPurpleColor;
+@property (class, readonly, strong) NSColor *systemPinkColor;
+@property (class, readonly, strong) NSColor *systemBrownColor;
+@property (class, readonly, strong) NSColor *systemGrayColor;
 
-+ (NSColor *)textColor;
-+ (NSColor *)textBackgroundColor;
-+ (NSColor *)selectedTextColor;
-+ (NSColor *)selectedTextBackgroundColor;
+@property (class, readonly, strong) NSColor *textColor;
+@property (class, readonly, strong) NSColor *textBackgroundColor;
+@property (class, readonly, strong) NSColor *selectedTextColor;
+@property (class, readonly, strong) NSColor *selectedTextBackgroundColor;
 
-+ (NSColor *)headerColor;
-+ (NSColor *)headerTextColor;
+@property (class, readonly, strong) NSColor *headerColor;
+@property (class, readonly, strong) NSColor *headerTextColor;
 
-+ (NSColor *)scrollBarColor;
-+ (NSColor *)knobColor;
-+ (NSColor *)selectedKnobColor;
+@property (class, readonly, strong) NSColor *scrollBarColor;
+@property (class, readonly, strong) NSColor *knobColor;
+@property (class, readonly, strong) NSColor *selectedKnobColor;
 
-+ (NSColor *)windowBackgroundColor;
-+ (NSColor *)windowFrameColor;
+@property (class, readonly, strong) NSColor *windowBackgroundColor;
+@property (class, readonly, strong) NSColor *windowFrameColor;
 
-+ (NSColor *)selectedMenuItemColor;
-+ (NSColor *)selectedMenuItemTextColor;
+@property (class, readonly, strong) NSColor *selectedMenuItemColor;
+@property (class, readonly, strong) NSColor *selectedMenuItemTextColor;
 
 // private
-+ (NSColor *)mainMenuBarColor;
-+ (NSColor *)menuBackgroundColor;
-+ (NSColor *)menuItemTextColor;
+@property (class, readonly, strong) NSColor *mainMenuBarColor;
+@property (class, readonly, strong) NSColor *menuBackgroundColor;
+@property (class, readonly, strong) NSColor *menuItemTextColor;
 
-+ (NSColor *)clearColor;
+@property (class, readonly, strong) NSColor *clearColor;
 
-+ (NSColor *)blackColor;
-+ (NSColor *)blueColor;
-+ (NSColor *)brownColor;
-+ (NSColor *)cyanColor;
-+ (NSColor *)darkGrayColor;
-+ (NSColor *)grayColor;
-+ (NSColor *)greenColor;
-+ (NSColor *)lightGrayColor;
-+ (NSColor *)magentaColor;
-+ (NSColor *)orangeColor;
-+ (NSColor *)purpleColor;
-+ (NSColor *)redColor;
-+ (NSColor *)whiteColor;
-+ (NSColor *)yellowColor;
+@property (class, readonly, strong) NSColor *blackColor;
+@property (class, readonly, strong) NSColor *blueColor;
+@property (class, readonly, strong) NSColor *brownColor;
+@property (class, readonly, strong) NSColor *cyanColor;
+@property (class, readonly, strong) NSColor *darkGrayColor;
+@property (class, readonly, strong) NSColor *grayColor;
+@property (class, readonly, strong) NSColor *greenColor;
+@property (class, readonly, strong) NSColor *lightGrayColor;
+@property (class, readonly, strong) NSColor *magentaColor;
+@property (class, readonly, strong) NSColor *orangeColor;
+@property (class, readonly, strong) NSColor *purpleColor;
+@property (class, readonly, strong) NSColor *redColor;
+@property (class, readonly, strong) NSColor *whiteColor;
+@property (class, readonly, strong) NSColor *yellowColor;
 
 + (NSColor *)colorWithDeviceWhite:(CGFloat)white alpha:(CGFloat)alpha;
 + (NSColor *)colorWithDeviceRed:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue alpha:(CGFloat)alpha;

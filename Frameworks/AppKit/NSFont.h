@@ -61,9 +61,9 @@ APPKIT_EXPORT const NSFontWeight NSFontWeightBlack;
     CTFontRef _ctFont;
 }
 
-+ (CGFloat)systemFontSize;
-+ (CGFloat)smallSystemFontSize;
-+ (CGFloat)labelFontSize;
+@property (class, readonly) CGFloat systemFontSize;
+@property (class, readonly) CGFloat smallSystemFontSize;
+@property (class, readonly) CGFloat labelFontSize;
 + (CGFloat)systemFontSizeForControlSize:(NSControlSize)size;
 
 + (NSFont *)boldSystemFontOfSize:(CGFloat)size;
