@@ -882,9 +882,20 @@ static char capInsetsKey,resizingModeKey;
 }
 
 /* Upright in a flipped context: flipped about the rect's middle, drawn,
-   and the transform put back. Hints are not used. */
+   and the transform put back. Of the hints, NSImageHintInterpolation is
+   used: the context's interpolation while the image is drawn. */
 -(void)drawInRect:(NSRect)rect fromRect:(NSRect)source operation:(NSCompositingOperation)operation fraction:(CGFloat)fraction respectFlipped:(BOOL)respectFlipped hints:(NSDictionary *)hints {
    NSGraphicsContext *graphics=[NSGraphicsContext currentContext];
+   NSNumber          *interpolation=[hints objectForKey:NSImageHintInterpolation];
+
+   if(interpolation!=nil && graphics!=nil){
+    NSImageInterpolation saved=[graphics imageInterpolation];
+
+    [graphics setImageInterpolation:[interpolation integerValue]];
+    [self drawInRect:rect fromRect:source operation:operation fraction:fraction respectFlipped:respectFlipped hints:nil];
+    [graphics setImageInterpolation:saved];
+    return;
+   }
 
    if(!respectFlipped || ![graphics isFlipped]) {
       [self drawInRect:rect fromRect:source operation:operation fraction:fraction];

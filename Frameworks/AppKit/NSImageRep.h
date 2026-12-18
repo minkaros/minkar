@@ -9,8 +9,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Foundation/NSObject.h>
 #import <Foundation/NSGeometry.h>
+#import <AppKit/AppKitExport.h>
 
 @class NSArray, NSData, NSPasteboard, NSURL;
+
+/* A drawing hint: the interpolation (an NSNumber of NSImageInterpolation). */
+APPKIT_EXPORT NSString *const NSImageHintInterpolation;
 
 @interface NSImageRep : NSObject <NSCopying> {
     NSSize _size;

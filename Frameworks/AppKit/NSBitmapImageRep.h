@@ -54,6 +54,11 @@ typedef enum {
 } NSBitmapFormat;
 
 APPKIT_EXPORT NSString *NSImageCompressionFactor;
+/* An animated image's frames (an NSNumber each): how many, which one the
+   rep holds (settable), and that frame's duration in seconds. */
+APPKIT_EXPORT NSString *const NSImageFrameCount;
+APPKIT_EXPORT NSString *const NSImageCurrentFrame;
+APPKIT_EXPORT NSString *const NSImageCurrentFrameDuration;
 
 @interface NSBitmapImageRep : NSImageRep {
     int _samplesPerPixel;
