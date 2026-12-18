@@ -50,6 +50,10 @@ SUBDIR += ../BSD/lib/libsqlite3
 # later): built here first.
 SUBDIR += ../BSD/lib/libsqlite3
 SUBDIR += Security/minkar
+# Network: connections, listeners and path monitoring, TLS on Security's
+# Secure Transport; before the Swift overlays, whose Network overlay is
+# built on it.
+SUBDIR += Network
 # SystemConfiguration's privileged helper, for SCPreferences opened with an
 # authorization: it links Security, so after it.
 SUBDIR += SystemConfiguration/SCHelper
@@ -182,6 +186,7 @@ AppKit: CoreData QuartzCore ApplicationServices CoreServices AudioToolbox
 UserNotifications: Foundation
 ServiceManagement: CoreFoundation Security/minkar
 Security/minkar: CoreFoundation ../Kernel/IOKitUser ../BSD/lib/libsqlite3
+Network: CoreFoundation Security/minkar
 AddressBook: Foundation
 AudioToolbox: CoreFoundation CoreAudio ../BSD/lib/ffmpeg
 OSAKit: Foundation
@@ -225,7 +230,7 @@ QuickLook: CoreGraphics CoreFoundation
 ../Libraries/swift: CoreFoundation CoreGraphics Foundation
 ../Libraries/swift/tests: ../Libraries/swift
 Combine: ../Libraries/swift
-../Libraries/swift/overlays: ../Libraries/swift CoreFoundation CoreGraphics Foundation Combine
+../Libraries/swift/overlays: ../Libraries/swift CoreFoundation CoreGraphics Foundation Combine Network
 XCTest: ../Libraries/swift/overlays
 CryptoKit: ../Libraries/swift/overlays
 ../BSD/lib/ffmpeg: ../BSD/lib/dav1d
