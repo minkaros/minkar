@@ -40,6 +40,7 @@ SRCS = \
     NSColor.subproj/NSColor.m \
     NSColor.subproj/NSColor_CGColor.m \
     NSColor.subproj/NSColor_catalog.m \
+    NSColor.subproj/NSColor_dynamic.m \
     NSColor.subproj/NSSystemAccent.m \
     NSColorList.m \
     NSColorPanel.m \
@@ -229,6 +230,7 @@ SRCS = \
     NSTextAttachment.m \
     NSTextAttachmentCell.m \
     NSTextField.m \
+    NSTextContent.m \
     NSTextFieldCell.m \
     NSTextList.m \
     NSTextTable/NSTextBlock.m \
@@ -543,6 +545,7 @@ HEADERS = \
     NSTextAttachment.h \
     NSTextAttachmentCell.h \
     NSTextField.h \
+    NSTextContent.h \
     NSTextFieldCell.h \
     NSTextList.h \
     NSTextTable/NSTextBlock.h \

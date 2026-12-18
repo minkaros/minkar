@@ -11,9 +11,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSControl.h>
 #import <AppKit/NSImageCell.h>
 
+@class NSColor;
+
 @interface NSImageView : NSControl {
     id _target;
     SEL _action;
+    NSColor *_contentTintColor;
 }
 
 /* An image view without a frame, scaled proportionally down, sized to
@@ -37,4 +40,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 /* Minkar: as properties too, for dot syntax. */
 @property (getter=isEditable) BOOL editable;
+
+/* The color a template image is drawn in (API 10.14); nil draws it as
+   it is. */
+@property (copy) NSColor *contentTintColor;
 @end

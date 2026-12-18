@@ -334,6 +334,12 @@ typedef NSString *NSUserInterfaceItemIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 - (void)setNeedsDisplay:(BOOL)flag;
 - (void)setNeedsDisplayInRect:(NSRect)rect;
 - (void)setKeyboardFocusRingNeedsDisplayInRect:(NSRect)rect;
+/* The focus ring drawn from a mask (API 10.7): while the view is the key
+   window's first responder and its focusRingType is not none, the fills
+   of drawFocusRingMask are drawn as the focus ring, inside
+   focusRingMaskBounds (empty: no ring, the default). */
+- (void)drawFocusRingMask;
+@property (readonly) NSRect focusRingMaskBounds;
 - (void)translateRectsNeedingDisplayInRect:(NSRect)rect by:(NSSize)delta;
 
 @property (readonly) BOOL canDraw;

@@ -177,6 +177,17 @@ NSString *_NSColorWellDidBecomeExclusiveNotification=@"_NSColorWellDidBecomeExcl
    _isBordered = flag;
 }
 
+-(BOOL)supportsAlpha {
+    return _supportsAlphaSet ? _supportsAlpha : [[NSColorPanel sharedColorPanel] showsAlpha];
+}
+
+-(void)setSupportsAlpha:(BOOL)flag {
+    _supportsAlpha = flag;
+    _supportsAlphaSet = YES;
+    if (_isActive)
+        [[NSColorPanel sharedColorPanel] setShowsAlpha:flag];
+}
+
 -(void)activate:(BOOL)exclusive {
 
     if (_isActive == YES) {
@@ -190,6 +201,8 @@ NSString *_NSColorWellDidBecomeExclusiveNotification=@"_NSColorWellDidBecomeExcl
                                                                                                  name:NSColorPanelColorDidChangeNotification
                                                                                            object:[NSColorPanel sharedColorPanel]];
 
+        if (_supportsAlphaSet)
+                [[NSColorPanel sharedColorPanel] setShowsAlpha:_supportsAlpha];
         // Update the color panel with our color
         [[NSColorPanel sharedColorPanel] setColor: [self color]];
 

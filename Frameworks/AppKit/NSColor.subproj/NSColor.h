@@ -11,8 +11,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/AppKitExport.h>
 #import <ApplicationServices/ApplicationServices.h>
 
-@class NSImage, NSColorSpace;
+@class NSImage, NSColorSpace, NSAppearance;
 @class NSPasteboard;
+
+typedef NSString *NSColorName NS_SWIFT_NAME(NSColor.Name);
 
 typedef NS_ENUM(NSInteger, NSColorType) {
     NSColorTypeComponentBased = 0,
@@ -142,6 +144,8 @@ APPKIT_EXPORT NSNotificationName const NSControlTintDidChangeNotification NS_SWI
 + (NSColor *)colorWithCGColor:(CGColorRef)cgColor;
 
 + (NSColor *)colorWithCatalogName:(NSString *)catalogName colorName:(NSString *)colorName;
+/* A color the block gives for each appearance (API 19); name may be nil. */
++ (NSColor *)colorWithName:(NSColorName)name dynamicProvider:(NSColor *(^)(NSAppearance *appearance))dynamicProvider;
 
 + (NSColor *)colorFromPasteboard:(NSPasteboard *)pasteboard;
 

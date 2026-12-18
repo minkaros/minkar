@@ -972,6 +972,26 @@ static inline void buildTransformsIfNeeded(NSView *self) {
    return _focusRingType;
 }
 
+-(void)drawFocusRingMask {
+}
+
+-(NSRect)focusRingMaskBounds {
+   return NSZeroRect;
+}
+
+/* The ring of a view that draws it from a mask, after the view's drawing. */
+static void drawFocusRingFromMask(NSView *view) {
+   NSWindow *window=[view window];
+   if([view focusRingType]==NSFocusRingTypeNone || ![window isKeyWindow] || [window firstResponder]!=view)
+      return;
+   if(NSIsEmptyRect([view focusRingMaskBounds]))
+      return;
+   [NSGraphicsContext saveGraphicsState];
+   NSSetFocusRingStyle(NSFocusRingOnly);
+   [view drawFocusRingMask];
+   [NSGraphicsContext restoreGraphicsState];
+}
+
 -(NSInteger)tag {
    return _tag;
 }
@@ -3018,6 +3038,7 @@ static NSGraphicsContext *graphicsContextForView(NSView *view){
            if(objc_getAssociatedObject(self,&clearsForSurfaceKey)!=nil)
             CGContextClearRect(graphicsPort,NSRectToCGRect(rect));
            [self drawRect:rect];
+           drawFocusRingFromMask(self);
       }
 
       [self unlockFocus];

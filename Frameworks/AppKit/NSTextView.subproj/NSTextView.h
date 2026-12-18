@@ -21,6 +21,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSDragging.h>
 #import <AppKit/NSParagraphStyle.h>
 #import <Foundation/NSTextCheckingResult.h>
+#import <AppKit/NSTextContent.h>
 
 @class NSTextStorage, NSLayoutManager, NSTextContainer, NSUndoManager;
 @class NSRulerView, NSRulerMarker;
@@ -291,3 +292,7 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 @end
 #endif
+
+/* The kind of text the view holds (API 20). */
+@interface NSTextView (NSTextContent) <NSTextContent>
+@end

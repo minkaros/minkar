@@ -435,6 +435,17 @@ Classes:
     NullabilityOfRet: N  # Minkar: non-optional, as documented
 - Name: NSWindow
   Methods:
+  # Minkar: the completion handler may be nil, as documented.
+  - Selector: 'beginSheet:completionHandler:'
+    MethodKind: Instance
+    Parameters:
+    - Position: 1
+      Nullability: O
+  - Selector: 'beginCriticalSheet:completionHandler:'
+    MethodKind: Instance
+    Parameters:
+    - Position: 1
+      Nullability: O
   # Minkar: non-optional initializers and factories, as documented.
   - Selector: 'initWithContentRect:styleMask:backing:defer:screen:'
     MethodKind: Instance

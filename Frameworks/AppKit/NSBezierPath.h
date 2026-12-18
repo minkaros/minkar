@@ -132,6 +132,8 @@ typedef NS_ENUM(NSUInteger, NSWindingRule) {
 - (void)moveToPoint:(NSPoint)point;
 - (void)lineToPoint:(NSPoint)point;
 - (void)curveToPoint:(NSPoint)point controlPoint1:(NSPoint)cp1 controlPoint2:(NSPoint)cp2;
+/* A quadratic curve (API 14), kept as the cubic curve it equals. */
+- (void)curveToPoint:(NSPoint)point controlPoint:(NSPoint)controlPoint;
 - (void)closePath;
 - (void)relativeMoveToPoint:(NSPoint)point;
 - (void)relativeLineToPoint:(NSPoint)point;

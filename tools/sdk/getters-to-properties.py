@@ -18,6 +18,10 @@
 # with -Wobjc-missing-property-synthesis).
 import re, sys
 
+# Headers whose accessors Swift imports as methods, as documented (the
+# NSAccessibility protocol: accessibilityLabel(), setAccessibilityLabel(_:)).
+SKIP_HEADERS = {'NSAccessibility.h', 'NSAccessibilityProtocols.h'}
+
 SKIP = {
     'init', 'copy', 'mutableCopy', 'retain', 'release', 'autorelease', 'dealloc',
     'becomeFirstResponder', 'resignFirstResponder', 'runModal', 'commitEditing',
@@ -124,6 +128,7 @@ def convert(text):
 load_classes(['/'.join(__file__.split('/')[:-3]) + '/Frameworks'])
 total = 0
 for p in sys.argv[1:]:
+    if p.split('/')[-1] in SKIP_HEADERS: continue
     s = open(p).read(); new, n = convert(s)
     if n: open(p, 'w').write(new); total += n
 print(f'getters-to-properties: {total} accessors in {len(sys.argv) - 1} headers')

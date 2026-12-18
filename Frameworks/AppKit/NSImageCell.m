@@ -8,6 +8,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <sys/param.h>
 #import <AppKit/NSImageCell.h>
+#import <AppKit/NSImageView.h>
+#import <AppKit/NSImageSymbolConfiguration.h>
 #import <AppKit/NSBezierPath.h>
 #import <AppKit/NSGraphicsStyle.h>
 #import <AppKit/NSImage.h>
@@ -182,7 +184,12 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize,NSSize frameSize,NSIma
             CGContextConcatCTM(ctx,flip);
         }
 
-        [[self _imageValue] drawInRect:drawInRect fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
+        NSImage *image=[self _imageValue];
+
+        /* An image view's tint colors a template image. */
+        if([control isKindOfClass:[NSImageView class]] && [image isTemplate] && [(NSImageView *)control contentTintColor]!=nil)
+            image=[image imageWithTintColor:[(NSImageView *)control contentTintColor]];
+        [image drawInRect:drawInRect fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
 
         CGContextRestoreGState(ctx);
     }

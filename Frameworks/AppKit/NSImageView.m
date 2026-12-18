@@ -15,6 +15,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @implementation NSImageView
 
+-(void)dealloc {
+   [_contentTintColor release];
+   [super dealloc];
+}
+
+-(NSColor *)contentTintColor {
+   return _contentTintColor;
+}
+
+-(void)setContentTintColor:(NSColor *)color {
+   color=[color copy];
+   [_contentTintColor release];
+   _contentTintColor=color;
+   [self setNeedsDisplay:YES];
+}
+
 +(Class)cellClass {
    return [NSImageCell class];
 }

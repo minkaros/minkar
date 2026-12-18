@@ -126,6 +126,11 @@ APPKIT_EXPORT NSNotificationName const NSControlTextDidEndEditingNotification NS
 @property (getter=isEnabled) BOOL enabled;
 @property (getter=isScrollable) BOOL scrollable;
 @property (getter=isSelectable) BOOL selectable;
+/* The field editor's notifications, which a control handles. */
+- (void)textDidBeginEditing:(NSNotification *)notification;
+- (void)textDidChange:(NSNotification *)notification;
+- (void)textDidEndEditing:(NSNotification *)notification;
+
 @end
 
 #if !defined(__swift__) /* Swift sees the formal protocol */
