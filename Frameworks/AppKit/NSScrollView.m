@@ -20,6 +20,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 NSString *const NSScrollViewWillStartLiveMagnifyNotification=@"NSScrollViewWillStartLiveMagnifyNotification";
 NSString *const NSScrollViewDidEndLiveMagnifyNotification=@"NSScrollViewDidEndLiveMagnifyNotification";
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   MINKAR-INTERFACE-UNSOURCED: the strings of the three live scroll
+   notifications; the documentation gives the names, not the strings. Each
+   holds its own name. See Docs/Licensing.md. */
+NSString *const NSScrollViewWillStartLiveScrollNotification=@"NSScrollViewWillStartLiveScrollNotification";
+NSString *const NSScrollViewDidLiveScrollNotification=@"NSScrollViewDidLiveScrollNotification";
+NSString *const NSScrollViewDidEndLiveScrollNotification=@"NSScrollViewDidEndLiveScrollNotification";
+
+static char liveScrollKey;
 
 @implementation NSScrollView
 
@@ -817,6 +826,37 @@ static char predominantAxisKey;
    [_clipView discardCursorRects];
    if(_documentCursor!=nil)
     [_clipView addCursorRect:[_clipView bounds] cursor:_documentCursor];
+}
+
+/* Live scrolling (AppKit's documentation of the three notifications): it
+   starts with a scroll the user makes, goes on with each change of the
+   content view's origin it causes, and ends when the gesture ends (its
+   momentum, if any, is not tracked). A mouse wheel, which gives no phases,
+   makes each step a live scroll of its own. */
+-(void)_liveScrollWillChange:(NSEvent *)event {
+   if(objc_getAssociatedObject(self,&liveScrollKey)!=nil)
+    return;
+   if([event phase]==NSEventPhaseNone && [event momentumPhase]!=NSEventPhaseNone)
+    return;
+   objc_setAssociatedObject(self,&liveScrollKey,[NSNumber numberWithBool:YES],OBJC_ASSOCIATION_RETAIN);
+   [[NSNotificationCenter defaultCenter] postNotificationName:NSScrollViewWillStartLiveScrollNotification object:self];
+}
+
+-(void)_liveScrollDidChange:(NSEvent *)event {
+   NSEventPhase phase=[event phase],momentum=[event momentumPhase];
+   BOOL         ended;
+
+   if(objc_getAssociatedObject(self,&liveScrollKey)==nil)
+    return;
+   [[NSNotificationCenter defaultCenter] postNotificationName:NSScrollViewDidLiveScrollNotification object:self];
+   if(phase==NSEventPhaseNone && momentum==NSEventPhaseNone)
+    ended=YES;
+   else
+    ended=(phase&(NSEventPhaseEnded|NSEventPhaseCancelled))!=0;
+   if(ended){
+    objc_setAssociatedObject(self,&liveScrollKey,nil,OBJC_ASSOCIATION_RETAIN);
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSScrollViewDidEndLiveScrollNotification object:self];
+   }
 }
 
 -(void)reflectScrolledClipView:(NSClipView *)clipView {

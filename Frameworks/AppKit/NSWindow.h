@@ -143,6 +143,8 @@ APPKIT_EXPORT NSNotificationName const NSWindowDidMoveNotification NS_SWIFT_NAME
 APPKIT_EXPORT NSNotificationName const NSWindowWillBeginSheetNotification NS_SWIFT_NAME(NSWindow.willBeginSheetNotification);
 APPKIT_EXPORT NSNotificationName const NSWindowDidEndSheetNotification NS_SWIFT_NAME(NSWindow.didEndSheetNotification);
 APPKIT_EXPORT NSNotificationName const NSWindowDidChangeBackingPropertiesNotification NS_SWIFT_NAME(NSWindow.didChangeBackingPropertiesNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidChangeScreenNotification NS_SWIFT_NAME(NSWindow.didChangeScreenNotification);
+APPKIT_EXPORT NSNotificationName const NSWindowDidChangeOcclusionStateNotification NS_SWIFT_NAME(NSWindow.didChangeOcclusionStateNotification);
 APPKIT_EXPORT NSString *const NSBackingPropertyOldScaleFactorKey;
 APPKIT_EXPORT NSString *const NSBackingPropertyOldColorSpaceKey;
 APPKIT_EXPORT NSNotificationName const NSWindowDidResizeNotification NS_SWIFT_NAME(NSWindow.didResizeNotification);
@@ -699,6 +701,7 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - (NSRect)window:(NSWindow *)window willPositionSheet:(NSWindow *)sheet usingRect:(NSRect)rect;
 
 - (void)windowDidChangeScreen:(NSNotification *)note;
+- (void)windowDidChangeOcclusionState:(NSNotification *)note;
 - (void)windowDidChangeScreenProfile:(NSNotification *)note;
 - (void)windowDidExpose:(NSNotification *)note;
 - (BOOL)windowShouldZoom:(NSWindow *)sender toFrame:(NSRect)frame;
@@ -738,6 +741,7 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - (NSRect)window:(NSWindow *)window willPositionSheet:(NSWindow *)sheet usingRect:(NSRect)rect;
 
 - (void)windowDidChangeScreen:(NSNotification *)note;
+- (void)windowDidChangeOcclusionState:(NSNotification *)note;
 - (void)windowDidChangeScreenProfile:(NSNotification *)note;
 - (void)windowDidExpose:(NSNotification *)note;
 - (BOOL)windowShouldZoom:(NSWindow *)sender toFrame:(NSRect)frame;

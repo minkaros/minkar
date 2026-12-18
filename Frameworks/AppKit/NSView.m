@@ -103,6 +103,11 @@ NSString * const NSViewFocusDidChangeNotification=@"NSViewFocusDidChangeNotifica
 }
 @end
 
+@interface NSScrollView(NSLiveScroll)
+-(void)_liveScrollWillChange:(NSEvent *)event;
+-(void)_liveScrollDidChange:(NSEvent *)event;
+@end
+
 @implementation NSView
 
 static char identifierKey;
@@ -3338,7 +3343,9 @@ drawn:
         if(NSMaxX(visible)>NSMaxX(bounds))
             visible.origin.x=NSMaxX(bounds)-visible.size.width;
 
+        [scrollView _liveScrollWillChange:event];
         [documentView scrollRectToVisible:visible];
+        [scrollView _liveScrollDidChange:event];
     }
 }
 

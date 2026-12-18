@@ -2279,6 +2279,7 @@ typedef void (*endfunction_t)(id, SEL, id, NSInteger, void *);
         [_windows makeObjectsPerformSelector:@selector(_forcedHideForDeactivation)];//do no use orderOut here ist causes the application to quit if no window is visible
         _isHidden=YES;
         LSSessionSetHidden(getpid(), 1);	/* NSRunningApplication's isHidden */
+        [_windows makeObjectsPerformSelector:@selector(_checkScreenAndOcclusion)];
         [[NSNotificationCenter defaultCenter]postNotificationName:NSApplicationDidHideNotification object:self];
     }
     _isHidden=YES;
@@ -2298,6 +2299,7 @@ typedef void (*endfunction_t)(id, SEL, id, NSInteger, void *);
         [_windows makeObjectsPerformSelector:@selector(_showAfterHide)];//only shows the windows Hide took off
         _isHidden=NO;
         LSSessionSetHidden(getpid(), 0);
+        [_windows makeObjectsPerformSelector:@selector(_checkScreenAndOcclusion)];
         [[NSNotificationCenter defaultCenter]postNotificationName:NSApplicationDidUnhideNotification object:self];
     }
     _isHidden=NO;
