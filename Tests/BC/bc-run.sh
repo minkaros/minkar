@@ -106,6 +106,13 @@ to_front() {
 # Its menus: the app menu, from the keyboard (Control-F2 to the menu bar,
 # Down opens the system menu, Right the app's), its first item (About)
 # shows a window, and Command-W closes it.
+open_about() {
+	"$keys" ctrl+f2; sleep 1
+	"$keys" down; sleep 1
+	"$keys" right; sleep 1
+	"$keys" return
+}
+
 check_menus() {
 	[ "$menus" = yes ] || short "menus: its menu bar is not shown"
 	to_front || short "menus: it does not come to the front"
@@ -113,11 +120,15 @@ check_menus() {
 	# answered no, as a user would, before the windows are counted.
 	"$keys" esc; sleep 2
 	n=$(visible)
-	"$keys" ctrl+f2; sleep 1
-	"$keys" down; sleep 1
-	"$keys" right; sleep 1
-	"$keys" return
-	wait_for 10 more_than "$n" || { "$keys" esc esc; short "menus: About (the app menu's first item) showed no window"; }
+	# The keys go once more if no window came: on a loaded machine a key
+	# can reach the menu bar before its menu is open (VLC, 18 Dec 2026,
+	# once in three full runs). The window must still come.
+	open_about
+	wait_for 10 more_than "$n" || {
+		"$keys" esc esc; sleep 2
+		open_about
+		wait_for 10 more_than "$n"
+	} || { "$keys" esc esc; short "menus: About (the app menu's first item) showed no window"; }
 	"$keys" cmd+w
 	wait_for 8 exactly "$n" || { "$keys" esc; wait_for 4 exactly "$n"; } ||
 	    short "menus: the About window did not close"
