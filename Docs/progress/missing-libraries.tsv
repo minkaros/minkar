@@ -1,10 +1,9 @@
 # The libraries each designated app requires (not only weakly) that the
 # tree lacks, read from the load commands of its binaries by
-# tools/compat/bc-gate.py --update on b55d87075a. Source of a section of
+# tools/compat/bc-gate.py --update on f1c0c00b44. Source of a section of
 # Docs/Compatibility.md ("bmake progress").
 app	result	missing	libraries
 iTerm2	signature	8	Charts, Contacts, DeviceCheck, libaprutil-1.0.dylib, libncurses.5.4.dylib, libsandbox.1.dylib, libswiftNetwork.dylib, SwiftUI
-Transmission	window	0	
 KeePassXC	signature	4	ColorSync, libncurses.5.4.dylib, Network, PCSC
 IINA	no-load	7	ColorSync, CoreDisplay, libcharset.1.dylib, libswiftNetwork.dylib, PIP (private), SafariServices, SwiftUI
 Cyberduck	window	1	JavaRuntimeSupport
