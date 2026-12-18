@@ -16,8 +16,8 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /* The values of the CNEntityType and CNAuthorizationStatus reference
-   documentation, written from the session's knowledge of that page, without network
-   access to fetch it; to be checked by the audit. */
+   documentation, written from the session's knowledge of that page,
+   without network access to fetch it; to be checked by the audit. */
 typedef NS_ENUM(NSInteger, CNEntityType) {
     CNEntityTypeContacts = 0,
 };

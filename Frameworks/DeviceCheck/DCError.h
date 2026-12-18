@@ -8,8 +8,9 @@
 
 extern __attribute__((visibility("default"))) NSErrorDomain const DCErrorDomain;
 
-/* The values of the DCError reference documentation, written from the session's knowledge of that page, without network
-   access to fetch it; to be checked by the audit. */
+/* The values of the DCError reference documentation, written from the
+   session's knowledge of that page, without network access to fetch it; to
+   be checked by the audit. */
 typedef NS_ERROR_ENUM(DCErrorDomain, DCError) {
     DCErrorUnknownSystemFailure = 0,
     DCErrorFeatureUnsupported = 1,

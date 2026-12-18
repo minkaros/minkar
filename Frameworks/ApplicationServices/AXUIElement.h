@@ -22,8 +22,9 @@ extern "C" {
 CF_IMPLICIT_BRIDGING_ENABLED
 
 typedef int32_t AXError;
-/* The values of the AXError reference documentation, written from the session's knowledge of that page, without network
-   access to fetch it; to be checked by the audit. */
+/* The values of the AXError reference documentation, written from the
+   session's knowledge of that page, without network access to fetch it; to
+   be checked by the audit. */
 enum {
     kAXErrorSuccess = 0,
     kAXErrorFailure = -25200,

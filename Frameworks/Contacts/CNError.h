@@ -8,8 +8,9 @@
 
 CONTACTS_EXTERN NSErrorDomain const CNErrorDomain;
 
-/* The value of the CNErrorCode reference documentation, written from the session's knowledge of that page, without network
-   access to fetch it; to be checked by the audit. */
+/* The value of the CNErrorCode reference documentation, written from the
+   session's knowledge of that page, without network access to fetch it; to
+   be checked by the audit. */
 typedef NS_ERROR_ENUM(CNErrorDomain, CNErrorCode) {
     CNErrorCodeAuthorizationDenied = 100,
 };

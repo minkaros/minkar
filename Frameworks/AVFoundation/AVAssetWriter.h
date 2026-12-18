@@ -16,8 +16,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/* The order of the AVAssetWriterStatus reference documentation, written from the session's knowledge of that page, without network
-   access to fetch it; to be checked by the audit. */
+/* The order of the AVAssetWriterStatus reference documentation, written
+   from the session's knowledge of that page, without network access to
+   fetch it; to be checked by the audit. */
 typedef NS_ENUM(NSInteger, AVAssetWriterStatus) {
     AVAssetWriterStatusUnknown = 0,
     AVAssetWriterStatusWriting,
