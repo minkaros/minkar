@@ -19,6 +19,10 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
     NSAttributedStringEnumerationLongestEffectiveRangeNotRequired = (1UL << 20)
 };
 
+/* Minkar: the attribute of a run's presentation intent (API 21); kept
+   and returned as given, not applied. */
+FOUNDATION_EXPORT NSString *const NSPresentationIntentAttributeName;
+
 @interface NSAttributedString : NSObject <NSCopying, NSCoding, NSMutableCopying>
 
 - (instancetype)initWithString:(NSString *)string;
