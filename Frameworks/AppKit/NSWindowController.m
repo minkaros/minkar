@@ -58,6 +58,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 -(void)dealloc {
    [[NSNotificationCenter defaultCenter] removeObserver:self];
+   /* A window's delegate is a weak reference on the reference platform:
+      a controller that goes while its window lives (Transmission lets its
+      About window's controller go in windowWillClose:) leaves no delegate
+      behind to be messaged. */
+   if([_window delegate]==(id)self)
+    [_window setDelegate:nil];
    [_window setWindowController:nil];
    [_window release];
    _window=nil;
