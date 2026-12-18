@@ -8,6 +8,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSView.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSSpellProtocol.h>
 
 @class NSColor, NSFont;
@@ -32,11 +33,11 @@ typedef NS_ENUM(NSInteger, NSTextAlignment) {
     NSTextAlignmentCenter = 2,
     NSTextAlignmentJustified = 3,
     NSTextAlignmentNatural = 4,
-    NSLeftTextAlignment = NSTextAlignmentLeft,
-    NSRightTextAlignment = NSTextAlignmentRight,
-    NSCenterTextAlignment = NSTextAlignmentCenter,
-    NSJustifiedTextAlignment = NSTextAlignmentJustified,
-    NSNaturalTextAlignment = NSTextAlignmentNatural
+    NSLeftTextAlignment NS_SWIFT_UNAVAILABLE("Use NSTextAlignmentLeft") = NSTextAlignmentLeft,
+    NSRightTextAlignment NS_SWIFT_UNAVAILABLE("Use NSTextAlignmentRight") = NSTextAlignmentRight,
+    NSCenterTextAlignment NS_SWIFT_UNAVAILABLE("Use NSTextAlignmentCenter") = NSTextAlignmentCenter,
+    NSJustifiedTextAlignment NS_SWIFT_UNAVAILABLE("Use NSTextAlignmentJustified") = NSTextAlignmentJustified,
+    NSNaturalTextAlignment NS_SWIFT_UNAVAILABLE("Use NSTextAlignmentNatural") = NSTextAlignmentNatural
 };
 
 enum {
@@ -58,14 +59,16 @@ typedef enum {
     NSWritingDirectionRightToLeft,
 } NSWritingDirection;
 
-APPKIT_EXPORT NSString *const NSTextDidBeginEditingNotification;
-APPKIT_EXPORT NSString *const NSTextDidEndEditingNotification;
-APPKIT_EXPORT NSString *const NSTextDidChangeNotification;
+APPKIT_EXPORT NSNotificationName const NSTextDidBeginEditingNotification NS_SWIFT_NAME(NSText.didBeginEditingNotification);
+APPKIT_EXPORT NSNotificationName const NSTextDidEndEditingNotification NS_SWIFT_NAME(NSText.didEndEditingNotification);
+APPKIT_EXPORT NSNotificationName const NSTextDidChangeNotification NS_SWIFT_NAME(NSText.didChangeNotification);
+/* The key of the text movement in NSTextDidEndEditingNotification. */
+APPKIT_EXPORT NSString *const NSTextMovementUserInfoKey NS_SWIFT_NAME(NSText.movementUserInfoKey);
 
 @interface NSText : NSView <NSChangeSpelling, NSIgnoreMisspelledWords>
 
-- delegate;
-- (NSString *)string;
+@property (assign) id delegate;
+@property (copy) NSString *string;
 - (NSData *)RTFFromRange:(NSRange)range;
 - (NSData *)RTFDFromRange:(NSRange)range;
 
@@ -73,23 +76,23 @@ APPKIT_EXPORT NSString *const NSTextDidChangeNotification;
 - (BOOL)isSelectable;
 - (BOOL)isRichText;
 - (BOOL)isFieldEditor;
-- (BOOL)usesFontPanel;
-- (BOOL)importsGraphics;
+@property BOOL usesFontPanel;
+@property BOOL importsGraphics;
 
-- (NSFont *)font;
-- (NSTextAlignment)alignment;
+@property (strong) NSFont *font;
+@property NSTextAlignment alignment;
 
-- (NSColor *)textColor;
+@property (strong) NSColor *textColor;
 
-- (BOOL)drawsBackground;
-- (NSColor *)backgroundColor;
+@property BOOL drawsBackground;
+@property (strong) NSColor *backgroundColor;
 
 - (BOOL)isHorizontallyResizable;
 - (BOOL)isVerticallyResizable;
-- (NSSize)maxSize;
-- (NSSize)minSize;
+@property NSSize maxSize;
+@property NSSize minSize;
 
-- (NSRange)selectedRange;
+@property NSRange selectedRange;
 
 - (void)setDelegate:delegate;
 - (void)setString:(NSString *)string;
@@ -133,6 +136,9 @@ APPKIT_EXPORT NSString *const NSTextDidChangeNotification;
 - (void)alignLeft:sender;
 - (void)alignRight:sender;
 - (void)underline:sender;
+- (void)cut:sender;
+- (void)copy:sender;
+- (void)paste:sender;
 - (void)selectAll:sender;
 - (void) delete:sender;
 - (void)toggleRuler:sender;
@@ -161,6 +167,7 @@ APPKIT_EXPORT NSString *const NSTextDidChangeNotification;
 - (void)textDidEndEditing:(NSNotification *)note;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSText_delegate)
 - (BOOL)textShouldBeginEditing:(NSText *)text;
 - (BOOL)textShouldEndEditing:(NSText *)text;
@@ -169,3 +176,4 @@ APPKIT_EXPORT NSString *const NSTextDidChangeNotification;
 - (void)textDidChange:(NSNotification *)note;
 - (void)textDidEndEditing:(NSNotification *)note;
 @end
+#endif

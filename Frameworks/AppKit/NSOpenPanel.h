@@ -22,16 +22,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 + (NSOpenPanel *)openPanel;
 
-- (NSArray *)filenames;
-- (NSArray<NSURL *> *)URLs;
+@property (readonly, strong) NSArray *filenames;
+@property (readonly, strong) NSArray<NSURL *> *URLs;
 
-- (NSInteger)runModalForDirectory:(NSString *)directory file:(NSString *)file types:(NSArray *)types;
+- (NSModalResponse)runModalForDirectory:(NSString *)directory file:(NSString *)file types:(NSArray *)types;
 - (NSInteger)runModalForTypes:(NSArray *)types;
 
-- (BOOL)allowsMultipleSelection;
-- (BOOL)canChooseDirectories;
-- (BOOL)canChooseFiles;
-- (BOOL)resolvesAliases;
+@property BOOL allowsMultipleSelection;
+@property BOOL canChooseDirectories;
+@property BOOL canChooseFiles;
+@property BOOL resolvesAliases;
 
 - (void)setAllowsMultipleSelection:(BOOL)flag;
 - (void)setCanChooseDirectories:(BOOL)flag;

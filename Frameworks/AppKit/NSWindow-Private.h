@@ -39,7 +39,7 @@ APPKIT_EXPORT NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allAp
 - (void)_addDamageRect:(NSRect)rect;
 /* Entries for the window's device description (an image cache's context). */
 - (void)addEntriesToDeviceDictionary:(NSDictionary *)entries;
-- (CGContextRef)cgContext;
+@property (readonly) CGContextRef cgContext;
 - (BOOL)_isActive;
 - (void)_setVisible:(BOOL)visible;
 - (NSArray *)_draggedTypes;

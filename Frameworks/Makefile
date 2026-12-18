@@ -115,6 +115,8 @@ SUBDIR += Accelerate
 SUBDIR += Metal
 SUBDIR += MetalKit
 SUBDIR += LocalAuthentication
+SUBDIR += Contacts
+SUBDIR += DeviceCheck
 SUBDIR += CoreLocation
 SUBDIR += Vision
 SUBDIR += IOBluetooth
@@ -153,6 +155,8 @@ SUBDIR += ../Libraries/swift/overlays
 SUBDIR += XCTest
 # CryptoKit, from swift-crypto (Swift; on the Foundation overlay).
 SUBDIR += CryptoKit
+# SwiftUI: Minkar's own public layer (Docs/SwiftUI.md; Swift, on AppKit's overlay).
+SUBDIR += SwiftUI
 
 all: ${SUBDIR}
 
@@ -233,6 +237,7 @@ Combine: ../Libraries/swift
 ../Libraries/swift/overlays: ../Libraries/swift CoreFoundation CoreGraphics Foundation Combine Network
 XCTest: ../Libraries/swift/overlays
 CryptoKit: ../Libraries/swift/overlays
+SwiftUI: ../Libraries/swift/overlays AppKit
 ../BSD/lib/ffmpeg: ../BSD/lib/dav1d
 
 .include <bsd.subdir.mk>

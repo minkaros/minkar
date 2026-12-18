@@ -6,6 +6,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <Foundation/NSObject.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSDate.h>
 #import <AppKit/AppKitExport.h>
 
@@ -26,7 +27,7 @@ typedef enum {
 
 typedef float NSAnimationProgress;
 
-APPKIT_EXPORT NSString *const NSAnimationProgressMarkNotification;
+APPKIT_EXPORT NSNotificationName const NSAnimationProgressMarkNotification NS_SWIFT_NAME(NSAnimation.progressMarkNotification);
 
 APPKIT_EXPORT NSString *NSAnimationTriggerOrderIn;
 APPKIT_EXPORT NSString *NSAnimationTriggerOrderOut;
@@ -68,12 +69,12 @@ APPKIT_EXPORT NSString *NSAnimationTriggerOrderOut;
 
 - initWithDuration:(NSTimeInterval)duration animationCurve:(NSAnimationCurve)curve;
 
-- (NSTimeInterval)duration;
-- (NSAnimationCurve)animationCurve;
-- (float)frameRate;
-- (NSAnimationBlockingMode)animationBlockingMode;
-- delegate;
-- (NSArray *)progressMarks;
+@property NSTimeInterval duration;
+@property NSAnimationCurve animationCurve;
+@property float frameRate;
+@property NSAnimationBlockingMode animationBlockingMode;
+@property (assign) id delegate;
+@property (strong) NSArray *progressMarks;
 
 - (void)setDuration:(NSTimeInterval)interval;
 - (void)setAnimationCurve:(NSAnimationCurve)curve;
@@ -84,10 +85,10 @@ APPKIT_EXPORT NSString *NSAnimationTriggerOrderOut;
 - (void)addProgressMark:(NSAnimationProgress)mark;
 - (void)removeProgressMark:(NSAnimationProgress)mark;
 
-- (NSAnimationProgress)currentProgress;
-- (float)currentValue;
-- (BOOL)isAnimating;
-- (NSArray *)runLoopModesForAnimating;
+@property NSAnimationProgress currentProgress;
+@property (readonly) float currentValue;
+@property (readonly, getter=isAnimating) BOOL animating;
+@property (readonly, strong) NSArray *runLoopModesForAnimating;
 
 - (void)setCurrentProgress:(NSAnimationProgress)progress;
 

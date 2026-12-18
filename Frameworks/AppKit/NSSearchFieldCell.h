@@ -28,14 +28,14 @@ enum {
     NSMenu *_searchMenuTemplate;
 }
 
-- (NSArray *)recentSearches;
-- (NSString *)recentsAutosaveName;
-- (NSInteger)maximumRecents;
-- (BOOL)sendsWholeSearchString;
-- (BOOL)sendsSearchStringImmediately;
-- (NSButtonCell *)searchButtonCell;
-- (NSButtonCell *)cancelButtonCell;
-- (NSMenu *)searchMenuTemplate;
+@property (strong) NSArray *recentSearches;
+@property (copy) NSString *recentsAutosaveName;
+@property NSInteger maximumRecents;
+@property BOOL sendsWholeSearchString;
+@property BOOL sendsSearchStringImmediately;
+@property (strong) NSButtonCell *searchButtonCell;
+@property (strong) NSButtonCell *cancelButtonCell;
+@property (strong) NSMenu *searchMenuTemplate;
 
 - (void)setRecentSearches:(NSArray *)searches;
 - (void)setRecentsAutosaveName:(NSString *)name;

@@ -11,10 +11,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSColor, NSMutableArray, NSArray, NSColorSpace, NSBezierPath;
 
-typedef enum {
+typedef NS_OPTIONS(NSUInteger, NSGradientDrawingOptions) {
     NSGradientDrawsBeforeStartingLocation = (1 << 0),
     NSGradientDrawsAfterEndingLocation = (1 << 1),
-} NSGradientDrawingOptions;
+};
 
 @interface NSGradient : NSObject {
     NSColorSpace *_colorSpace;
@@ -38,8 +38,8 @@ typedef enum {
 - (void)drawInRect:(NSRect)rect relativeCenterPosition:(NSPoint)center;
 - (void)drawInBezierPath:(NSBezierPath *)path relativeCenterPosition:(NSPoint)center;
 
-- (NSColorSpace *)colorSpace;
-- (NSInteger)numberOfColorStops;
+@property (readonly, strong) NSColorSpace *colorSpace;
+@property (readonly) NSInteger numberOfColorStops;
 - (void)getColor:(NSColor **)color location:(CGFloat *)location atIndex:(NSInteger)index;
 
 - (NSColor *)interpolatedColorAtLocation:(CGFloat)location;

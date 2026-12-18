@@ -11,13 +11,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSColor, NSCalendar, NSLocale, NSTimeZone;
 
-enum {
-    NSHourMinuteDatePickerElementFlag = 0x000c,
-    NSHourMinuteSecondDatePickerElementFlag = 0x000e,
-    NSTimeZoneDatePickerElementFlag = 0x0010,
-    NSYearMonthDatePickerElementFlag = 0x00c0,
-    NSYearMonthDayDatePickerElementFlag = 0x00e0,
-    NSEraDatePickerElementFlag = 0x0100,
+typedef NS_OPTIONS(NSUInteger, NSDatePickerElementFlags) {
+    NSHourMinuteDatePickerElementFlag NS_SWIFT_UNAVAILABLE("Use NSDatePickerElementFlagHourMinute") = 0x000c,
+    NSHourMinuteSecondDatePickerElementFlag NS_SWIFT_UNAVAILABLE("Use NSDatePickerElementFlagHourMinuteSecond") = 0x000e,
+    NSTimeZoneDatePickerElementFlag NS_SWIFT_UNAVAILABLE("Use NSDatePickerElementFlagTimeZone") = 0x0010,
+    NSYearMonthDatePickerElementFlag NS_SWIFT_UNAVAILABLE("Use NSDatePickerElementFlagYearMonth") = 0x00c0,
+    NSYearMonthDayDatePickerElementFlag NS_SWIFT_UNAVAILABLE("Use NSDatePickerElementFlagYearMonthDay") = 0x00e0,
+    NSEraDatePickerElementFlag NS_SWIFT_UNAVAILABLE("Use NSDatePickerElementFlagEra") = 0x0100,
     /* The names since API 12 (10.12). */
     NSDatePickerElementFlagHourMinute = NSHourMinuteDatePickerElementFlag,
     NSDatePickerElementFlagHourMinuteSecond = NSHourMinuteSecondDatePickerElementFlag,
@@ -25,26 +25,23 @@ enum {
     NSDatePickerElementFlagYearMonth = NSYearMonthDatePickerElementFlag,
     NSDatePickerElementFlagYearMonthDay = NSYearMonthDayDatePickerElementFlag,
     NSDatePickerElementFlagEra = NSEraDatePickerElementFlag,
-};
-typedef NSUInteger NSDatePickerElementFlags;
+} NS_SWIFT_NAME(NSDatePicker.ElementFlags);
 
-enum {
-    NSSingleDateMode = 0,
-    NSRangeDateMode = 1,
+typedef NS_ENUM(NSUInteger, NSDatePickerMode) {
+    NSSingleDateMode NS_SWIFT_UNAVAILABLE("Use NSDatePickerModeSingle") = 0,
+    NSRangeDateMode NS_SWIFT_UNAVAILABLE("Use NSDatePickerModeRange") = 1,
     NSDatePickerModeSingle = NSSingleDateMode,
     NSDatePickerModeRange = NSRangeDateMode,
-};
-typedef NSUInteger NSDatePickerMode;
+} NS_SWIFT_NAME(NSDatePicker.Mode);
 
-enum {
-    NSTextFieldAndStepperDatePickerStyle = 0,
-    NSClockAndCalendarDatePickerStyle = 1,
-    NSTextFieldDatePickerStyle = 2,
+typedef NS_ENUM(NSUInteger, NSDatePickerStyle) {
+    NSTextFieldAndStepperDatePickerStyle NS_SWIFT_UNAVAILABLE("Use NSDatePickerStyleTextFieldAndStepper") = 0,
+    NSClockAndCalendarDatePickerStyle NS_SWIFT_UNAVAILABLE("Use NSDatePickerStyleClockAndCalendar") = 1,
+    NSTextFieldDatePickerStyle NS_SWIFT_UNAVAILABLE("Use NSDatePickerStyleTextField") = 2,
     NSDatePickerStyleTextFieldAndStepper = NSTextFieldAndStepperDatePickerStyle,
     NSDatePickerStyleClockAndCalendar = NSClockAndCalendarDatePickerStyle,
     NSDatePickerStyleTextField = NSTextFieldDatePickerStyle,
-};
-typedef NSUInteger NSDatePickerStyle;
+} NS_SWIFT_NAME(NSDatePicker.Style);
 
 @interface NSDatePickerCell : NSActionCell {
     id _delegate;
@@ -65,24 +62,24 @@ typedef NSUInteger NSDatePickerStyle;
     BOOL _isDownHighlighted;
 }
 
-- delegate;
+@property (assign) id delegate;
 
-- (NSDatePickerElementFlags)datePickerElements;
-- (NSDatePickerMode)datePickerMode;
-- (NSDatePickerStyle)datePickerStyle;
+@property NSDatePickerElementFlags datePickerElements;
+@property NSDatePickerMode datePickerMode;
+@property NSDatePickerStyle datePickerStyle;
 
-- (NSCalendar *)calendar;
-- (NSLocale *)locale;
-- (NSDate *)minDate;
-- (NSDate *)maxDate;
+@property (strong) NSCalendar *calendar;
+@property (strong) NSLocale *locale;
+@property (strong) NSDate *minDate;
+@property (strong) NSDate *maxDate;
 
-- (NSDate *)dateValue;
-- (NSTimeInterval)timeInterval;
-- (NSTimeZone *)timeZone;
+@property (strong) NSDate *dateValue;
+@property NSTimeInterval timeInterval;
+@property (strong) NSTimeZone *timeZone;
 
-- (BOOL)drawsBackground;
-- (NSColor *)backgroundColor;
-- (NSColor *)textColor;
+@property BOOL drawsBackground;
+@property (strong) NSColor *backgroundColor;
+@property (strong) NSColor *textColor;
 
 - (void)setDelegate:delegate;
 
@@ -105,6 +102,14 @@ typedef NSUInteger NSDatePickerStyle;
 
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSDatePickerCellDelegate <NSObject>
+@optional
+- (void)datePickerCell:(NSDatePickerCell *)datePickerCell validateProposedDateValue:(NSDate **)dateValue timeInterval:(NSTimeInterval *)timeInterval;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSDatePickerCellDelegate)
 - (void)datePickerCell:(NSDatePickerCell *)datePickerCell validateProposedDateValue:(NSDate **)dateValue timeInterval:(NSTimeInterval *)timeInterval;
 @end
+#endif

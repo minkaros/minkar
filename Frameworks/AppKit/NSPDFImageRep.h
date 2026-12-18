@@ -20,10 +20,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + (NSArray *)imageRepsWithData:(NSData *)data;
 + imageRepWithData:(NSData *)data;
 
-- (NSData *)PDFRepresentation;
+@property (readonly, strong) NSData *PDFRepresentation;
 
-- (NSInteger)pageCount;
-- (NSInteger)currentPage;
+@property (readonly) NSInteger pageCount;
+@property NSInteger currentPage;
 
 - (void)setCurrentPage:(NSInteger)page;
 

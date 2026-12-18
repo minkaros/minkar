@@ -20,11 +20,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _isBordered;
     BOOL _isActive;
     BOOL _notifyingColorPanel;
+    BOOL _supportsAlpha;
+    BOOL _supportsAlphaSet;
 }
 
-- (NSColor *)color;
+@property (strong) NSColor *color;
 - (BOOL)isBordered;
-- (BOOL)isActive;
+@property (readonly, getter=isActive) BOOL active;
 
 - (void)setColor:(NSColor *)color;
 - (void)setBordered:(BOOL)flag;
@@ -38,4 +40,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 /* Minkar: as properties too, for dot syntax. */
 @property (getter=isBordered) BOOL bordered;
+
+/* Whether the color panel shows opacity while the well is active
+   (API 24). Until it is set, the well leaves the panel as it is and
+   reports the panel's setting. */
+@property BOOL supportsAlpha;
 @end

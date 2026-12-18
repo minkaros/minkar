@@ -23,28 +23,28 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // the default implementation gets its options from source.
 - (id)defaultBindingOptionsForBinding:(id)binding;
 
-- (id)options;
+@property (strong) id options;
 - (void)setOptions:(id)value;
 
-- (id)source;
+@property (strong) id source;
 - (void)setSource:(id)value;
 
-- (id)destination;
+@property (strong) id destination;
 - (void)setDestination:(id)value;
 
-- (NSString *)keyPath;
+@property (copy) NSString *keyPath;
 - (void)setKeyPath:(NSString *)value;
 
-- (NSString *)binding;
+@property (copy) NSString *binding;
 - (void)setBinding:(NSString *)value;
 
 - (void)bind;
 - (void)unbind;
 
 - (void)setBindingPath:(id)value;
-- (id)bindingPath;
+@property (strong) id bindingPath;
 
-- (NSArray *)peerBinders;
+@property (readonly, strong) NSArray *peerBinders;
 
 - (void)startObservingChanges;
 - (void)stopObservingChanges;
@@ -52,15 +52,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @end
 
 @interface _NSBinder (BindingOptions)
-- (BOOL)conditionallySetsEditable;
-- (BOOL)conditionallySetsEnabled;
-- (BOOL)allowsEditingMultipleValues;
-- (BOOL)createsSortDescriptor;
-- (BOOL)raisesForNotApplicableKeys;
-- (BOOL)continuouslyUpdatesValue;
-- (id)multipleValuesPlaceholder;
-- (id)noSelectionPlaceholder;
-- (id)nullPlaceholder;
+@property (readonly) BOOL conditionallySetsEditable;
+@property (readonly) BOOL conditionallySetsEnabled;
+@property (readonly) BOOL allowsEditingMultipleValues;
+@property (readonly) BOOL createsSortDescriptor;
+@property (readonly) BOOL raisesForNotApplicableKeys;
+@property (readonly) BOOL continuouslyUpdatesValue;
+@property (readonly, strong) id multipleValuesPlaceholder;
+@property (readonly, strong) id noSelectionPlaceholder;
+@property (readonly, strong) id nullPlaceholder;
 - (id)transformedObject:(id)object;
 - (id)reverseTransformedObject:(id)object;
 @end

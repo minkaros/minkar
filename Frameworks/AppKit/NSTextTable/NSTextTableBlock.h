@@ -20,12 +20,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - initWithTable:(NSTextTable *)table startingRow:(NSInteger)startingRow rowSpan:(NSInteger)rowSpan startingColumn:(NSInteger)startingColumn columnSpan:(NSInteger)columnSpan;
 
-- (NSTextTable *)table;
+@property (readonly, strong) NSTextTable *table;
 
-- (NSInteger)startingRow;
-- (NSInteger)rowSpan;
+@property (readonly) NSInteger startingRow;
+@property (readonly) NSInteger rowSpan;
 
-- (NSInteger)startingColumn;
-- (NSInteger)columnSpan;
+@property (readonly) NSInteger startingColumn;
+@property (readonly) NSInteger columnSpan;
 
 @end

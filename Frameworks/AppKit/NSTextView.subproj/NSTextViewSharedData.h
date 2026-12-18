@@ -20,15 +20,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSDictionary *_selectedAttributes;
 }
 
-- (NSColor *)backgroundColor;
-- (NSColor *)insertionColor;
+@property (readonly, strong) NSColor *backgroundColor;
+@property (readonly, strong) NSColor *insertionColor;
 
-- (NSParagraphStyle *)defaultParagraphStyle;
+@property (readonly, strong) NSParagraphStyle *defaultParagraphStyle;
 
-- (BOOL)drawsBackground;
-- (BOOL)isEditable;
-- (BOOL)isSelectable;
-- (BOOL)isRichText;
-- (BOOL)allowsUndo;
+@property (readonly) BOOL drawsBackground;
+@property (readonly, getter=isEditable) BOOL editable;
+@property (readonly, getter=isSelectable) BOOL selectable;
+@property (readonly, getter=isRichText) BOOL richText;
+@property (readonly) BOOL allowsUndo;
 
 @end

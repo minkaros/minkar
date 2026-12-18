@@ -6,3 +6,4 @@
 
 #import <MetalKit/MTKDefines.h>
 #import <MetalKit/MTKView.h>
+#import <MetalKit/MTKTextureLoader.h>

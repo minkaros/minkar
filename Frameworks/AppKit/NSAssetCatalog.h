@@ -24,7 +24,7 @@
 
 + (NSAssetCatalog *)catalogForBundle:(NSBundle *)bundle;
 - (instancetype)initWithContentsOfFile:(NSString *)path;
-- (NSArray *)namesOfImages;
+@property (readonly, strong) NSArray *namesOfImages;
 - (NSImage *)imageNamed:(NSString *)name;
 
 @end

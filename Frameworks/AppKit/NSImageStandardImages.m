@@ -32,6 +32,9 @@ NSImageName const NSImageNameTouchBarAudioOutputVolumeMediumTemplate=@"NSTouchBa
 NSImageName const NSImageNameTouchBarAudioOutputVolumeOffTemplate=@"NSTouchBarAudioOutputVolumeOffTemplate";
 NSImageName const NSImageNameTouchBarBookmarksTemplate=@"NSTouchBarBookmarksTemplate";
 NSImageName const NSImageNameTouchBarColorPickerTemplate=@"NSTouchBarColorPickerTemplate";
+/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string. It holds its own name. See Docs/Licensing.md. */
+NSImageName const NSImageNameTouchBarColorPickerFill=@"NSImageNameTouchBarColorPickerFill";
 NSImageName const NSImageNameTouchBarComposeTemplate=@"NSTouchBarComposeTemplate";
 NSImageName const NSImageNameTouchBarDeleteTemplate=@"NSTouchBarDeleteTemplate";
 NSImageName const NSImageNameTouchBarDownloadTemplate=@"NSTouchBarDownloadTemplate";

@@ -1,12 +1,13 @@
 #import <Foundation/NSObject.h>
 #import <AppKit/AppKitExport.h>
+#import <AppKit/NSApplication.h>
 
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSSet.h>
 @class NSMutableDictionary, NSViewController, NSPrintInfo, NSWindow;
 
-enum {
+typedef NS_OPTIONS(NSInteger, NSPrintPanelOptions) {
 
     NSPrintPanelShowsCopies = 1 << 0,
     NSPrintPanelShowsPageRange = 1 << 1,
@@ -18,7 +19,6 @@ enum {
     NSPrintPanelShowsPreview = 1 << 17
 };
 
-typedef NSInteger NSPrintPanelOptions;
 
 @interface NSPrintPanel : NSObject {
     NSMutableDictionary *_attributes;
@@ -28,10 +28,10 @@ typedef NSInteger NSPrintPanelOptions;
 + (NSPrintPanel *)printPanel;
 
 - (void)setOptions:(NSPrintPanelOptions)options;
-- (NSPrintPanelOptions)options;
+@property NSPrintPanelOptions options;
 
-- (NSInteger)runModal;
-- (NSInteger)runModalWithPrintInfo:(NSPrintInfo *)printInfo;
+- (NSModalResponse)runModal;
+- (NSModalResponse)runModalWithPrintInfo:(NSPrintInfo *)printInfo;
 - (void)beginSheetWithPrintInfo:(NSPrintInfo *)printInfo modalForWindow:(NSWindow *)window delegate:delegate
                 didEndSelector:(SEL)didEndSelector contextInfo:(void *)contextInfo;
 

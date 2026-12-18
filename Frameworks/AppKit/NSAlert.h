@@ -17,17 +17,16 @@ typedef NS_ENUM(NSUInteger, NSAlertStyle) {
     NSAlertStyleWarning = 0,
     NSAlertStyleInformational = 1,
     NSAlertStyleCritical = 2,
-    NSWarningAlertStyle = NSAlertStyleWarning,
-    NSInformationalAlertStyle = NSAlertStyleInformational,
-    NSCriticalAlertStyle = NSAlertStyleCritical,
+    NSWarningAlertStyle NS_SWIFT_UNAVAILABLE("Use NSAlertStyleWarning") = NSAlertStyleWarning,
+    NSInformationalAlertStyle NS_SWIFT_UNAVAILABLE("Use NSAlertStyleInformational") = NSAlertStyleInformational,
+    NSCriticalAlertStyle NS_SWIFT_UNAVAILABLE("Use NSAlertStyleCritical") = NSAlertStyleCritical,
 };
 
-enum {
-    NSAlertFirstButtonReturn = 1000,
-    NSAlertSecondButtonReturn = 1001,
-    NSAlertThirdButtonReturn = 1002,
-};
+static const NSModalResponse NSAlertFirstButtonReturn = 1000;
+static const NSModalResponse NSAlertSecondButtonReturn = 1001;
+static const NSModalResponse NSAlertThirdButtonReturn = 1002;
 
+NS_SWIFT_UI_ACTOR
 @interface NSAlert : NSObject {
     id _delegate;
     NSAlertStyle _style;
@@ -51,18 +50,18 @@ enum {
 + (NSAlert *)alertWithError:(NSError *)error;
 + (NSAlert *)alertWithMessageText:(NSString *)messageText defaultButton:(NSString *)defaultTitle alternateButton:(NSString *)alternateTitle otherButton:(NSString *)otherTitle informativeTextWithFormat:(NSString *)format, ...;
 
-- delegate;
-- (NSAlertStyle)alertStyle;
-- (NSImage *)icon;
-- (NSString *)messageText;
-- (NSString *)informativeText;
-- (NSView *)accessoryView;
-- (BOOL)showsHelp;
-- (BOOL)showsSuppressionButton;
-- (NSString *)helpAnchor;
-- (NSArray *)buttons;
-- (NSButton *)suppressionButton;
-- (NSWindow *)window;
+@property (assign) id delegate;
+@property NSAlertStyle alertStyle;
+@property (strong) NSImage *icon;
+@property (copy) NSString *messageText;
+@property (copy) NSString *informativeText;
+@property (strong) NSView *accessoryView;
+@property BOOL showsHelp;
+@property BOOL showsSuppressionButton;
+@property (copy) NSString *helpAnchor;
+@property (readonly, strong) NSArray *buttons;
+@property (readonly, strong) NSButton *suppressionButton;
+@property (readonly, strong) NSWindow *window;
 
 - (void)setDelegate:delegate;
 - (void)setAlertStyle:(NSAlertStyle)value;
@@ -82,10 +81,18 @@ enum {
 /* The alert as a sheet of window; handler gets the button's response
    (API 10.9). */
 - (void)beginSheetModalForWindow:(NSWindow *)window completionHandler:(void (^)(NSModalResponse returnCode))handler;
-- (NSInteger)runModal;
+- (NSModalResponse)runModal;
 
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSAlertDelegate <NSObject>
+@optional
+- (BOOL)alertShowHelp:(NSAlert *)alert;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSAlertDelegate)
 - (BOOL)alertShowHelp:(NSAlert *)alert;
 @end
+#endif

@@ -22,8 +22,8 @@ typedef int NSCharacterCollection;
 + (NSGlyphInfo *)glyphInfoWithGlyph:(NSGlyph)glyph forFont:(NSFont *)font baseString:(NSString *)baseString;
 + (NSGlyphInfo *)glyphInfoWithGlyphName:(NSString *)glyphName forFont:(NSFont *)font baseString:(NSString *)baseString;
 
-- (NSUInteger)characterIdentifier;
-- (NSCharacterCollection)characterCollection;
-- (NSString *)glyphName;
+@property (readonly) NSUInteger characterIdentifier;
+@property (readonly) NSCharacterCollection characterCollection;
+@property (readonly, strong) NSString *glyphName;
 
 @end

@@ -12,6 +12,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 NSString * const NSTextDidBeginEditingNotification=@"NSTextDidBeginEditingNotification";
 NSString * const NSTextDidEndEditingNotification=@"NSTextDidEndEditingNotification";
 NSString * const NSTextDidChangeNotification=@"NSTextDidChangeNotification";
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   The key NSTextView puts the movement under in
+   NSTextDidEndEditingNotification, and NSTextField, NSMatrix and
+   NSTableView read it under (NSTextView.subproj/NSTextView.m). */
+NSString * const NSTextMovementUserInfoKey=@"NSTextMovement";
 
 @implementation NSText
 

@@ -35,16 +35,16 @@ typedef enum {
     BOOL _allowsTickMarkValuesOnly;
 }
 
-- (NSSliderType)sliderType;
+@property NSSliderType sliderType;
 
-- (double)minValue;
-- (double)maxValue;
-- (double)altIncrementValue;
+@property double minValue;
+@property double maxValue;
+@property double altIncrementValue;
 
-- (NSInteger)numberOfTickMarks;
-- (NSTickMarkPosition)tickMarkPosition;
-- (BOOL)allowsTickMarkValuesOnly;
-- (CGFloat)knobThickness;
+@property NSInteger numberOfTickMarks;
+@property NSTickMarkPosition tickMarkPosition;
+@property BOOL allowsTickMarkValuesOnly;
+@property CGFloat knobThickness;
 
 - (void)setSliderType:(NSSliderType)value;
 
@@ -57,14 +57,14 @@ typedef enum {
 - (void)setAllowsTickMarkValuesOnly:(BOOL)valuesOnly;
 - (void)setKnobThickness:(CGFloat)thickness;
 
-- (NSInteger)isVertical;
+@property (readonly, getter=isVertical) NSInteger vertical;
 
 - (NSInteger)indexOfTickMarkAtPoint:(NSPoint)point;
 
 - (double)tickMarkValueAtIndex:(NSInteger)index;
 - (double)closestTickMarkValueToValue:(double)value;
 
-- (NSRect)trackRect;
+@property (readonly) NSRect trackRect;
 
 - (NSRect)rectOfTickMarkAtIndex:(NSInteger)index;
 

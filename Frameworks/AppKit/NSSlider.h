@@ -15,14 +15,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + (instancetype)sliderWithTarget:(id)target action:(SEL)action;
 + (instancetype)sliderWithValue:(double)value minValue:(double)minValue maxValue:(double)maxValue target:(id)target action:(SEL)action;
 
-- (double)minValue;
-- (double)maxValue;
-- (double)altIncrementValue;
+@property double minValue;
+@property double maxValue;
+@property double altIncrementValue;
 
-- (NSInteger)numberOfTickMarks;
-- (NSTickMarkPosition)tickMarkPosition;
-- (BOOL)allowsTickMarkValuesOnly;
-- (CGFloat)knobThickness;
+@property NSInteger numberOfTickMarks;
+@property NSTickMarkPosition tickMarkPosition;
+@property BOOL allowsTickMarkValuesOnly;
+@property CGFloat knobThickness;
 
 - (void)setMinValue:(double)value;
 - (void)setMaxValue:(double)value;
@@ -33,7 +33,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)setAllowsTickMarkValuesOnly:(BOOL)valuesOnly;
 - (void)setKnobThickness:(CGFloat)thickness;
 
-- (NSInteger)isVertical;
+@property (readonly, getter=isVertical) NSInteger vertical;
 
 - (NSInteger)indexOfTickMarkAtPoint:(NSPoint)point;
 

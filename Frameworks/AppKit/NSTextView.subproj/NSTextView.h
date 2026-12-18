@@ -15,11 +15,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  *****************************************************************************************/
 
 #import <AppKit/NSText.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSTextInput.h>
 #import <AppKit/NSTextInputContext.h>
 #import <AppKit/NSDragging.h>
 #import <AppKit/NSParagraphStyle.h>
 #import <Foundation/NSTextCheckingResult.h>
+#import <AppKit/NSTextContent.h>
 
 @class NSTextStorage, NSLayoutManager, NSTextContainer, NSUndoManager;
 @class NSRulerView, NSRulerMarker;
@@ -48,7 +50,7 @@ typedef enum {
     NSFindPanelActionSelectAllInSelection
 } NSFindPanelAction;
 
-APPKIT_EXPORT NSString *const NSTextViewDidChangeSelectionNotification;
+APPKIT_EXPORT NSNotificationName const NSTextViewDidChangeSelectionNotification NS_SWIFT_NAME(NSTextView.didChangeSelectionNotification);
 APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 @class NSUndoTyping;
@@ -118,24 +120,24 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 - initWithFrame:(NSRect)frame;
 
-- (NSTextContainer *)textContainer;
+@property (strong) NSTextContainer *textContainer;
 
-- (NSSize)textContainerInset;
-- (NSPoint)textContainerOrigin;
+@property NSSize textContainerInset;
+@property (readonly) NSPoint textContainerOrigin;
 
-- (NSLayoutManager *)layoutManager;
-- (NSTextStorage *)textStorage;
+@property (readonly, strong) NSLayoutManager *layoutManager;
+@property (readonly, strong) NSTextStorage *textStorage;
 
 - (void)insertText:(id)string;
 
-- (BOOL)usesRuler;
+@property BOOL usesRuler;
 - (BOOL)isRulerVisible;
-- (BOOL)allowsUndo;
-- (NSColor *)insertionPointColor;
-- (NSDictionary *)typingAttributes;
-- (NSDictionary *)selectedTextAttributes;
-- (NSArray<NSValue *> *)selectedRanges;
-- (NSParagraphStyle *)defaultParagraphStyle;
+@property BOOL allowsUndo;
+@property (strong) NSColor *insertionPointColor;
+@property (strong) NSDictionary *typingAttributes;
+@property (strong) NSDictionary *selectedTextAttributes;
+@property (copy) NSArray<NSValue *> *selectedRanges;
+@property (strong) NSParagraphStyle *defaultParagraphStyle;
 
 - (void)setTextContainer:(NSTextContainer *)container;
 - (void)setTextContainerInset:(NSSize)size;
@@ -155,22 +157,22 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 - (void)setSelectedRanges:(NSArray *)value;
 
-- (NSRange)rangeForUserCompletion;
+@property (readonly) NSRange rangeForUserCompletion;
 - (NSArray *)completionsForPartialWordRange:(NSRange)range indexOfSelectedItem:(NSInteger *)index;
 - (void)insertCompletion:(NSString *)string forPartialWordRange:(NSRange)range movement:(NSInteger)movement isFinal:(BOOL)isFinal;
 
-- (NSArray *)writablePasteboardTypes;
+@property (readonly, strong) NSArray *writablePasteboardTypes;
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard type:(NSString *)type;
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard types:(NSArray *)types;
 
-- (NSRange)rangeForUserTextChange;
-- (NSRange)rangeForUserCharacterAttributeChange;
-- (NSRange)rangeForUserParagraphAttributeChange;
+@property (readonly) NSRange rangeForUserTextChange;
+@property (readonly) NSRange rangeForUserCharacterAttributeChange;
+@property (readonly) NSRange rangeForUserParagraphAttributeChange;
 
 - (BOOL)shouldChangeTextInRange:(NSRange)changeInRange replacementString:(NSString *)replacementString;
 - (void)didChangeText;
 
-- (BOOL)shouldDrawInsertionPoint;
+@property (readonly) BOOL shouldDrawInsertionPoint;
 - (void)drawInsertionPointInRect:(NSRect)rect color:(NSColor *)color turnedOn:(BOOL)turnedOn;
 - (void)updateInsertionPointStateAndRestartTimer:(BOOL)restart;
 
@@ -202,7 +204,7 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 - (void)_setFieldEditorUndoManager:(NSUndoManager *)undoManager;
 - (void)breakUndoCoalescing;
 
-- (NSInteger)spellCheckerDocumentTag;
+@property (readonly) NSInteger spellCheckerDocumentTag;
 
 - (BOOL)isContinuousSpellCheckingEnabled;
 - (void)setContinuousSpellCheckingEnabled:(BOOL)value;
@@ -212,7 +214,7 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 - (void)setAutomaticSpellingCorrectionEnabled:(BOOL)value;
 - (void)toggleAutomaticSpellingCorrection:sender;
 
-- (NSTextCheckingTypes)enabledTextCheckingTypes;
+@property NSTextCheckingTypes enabledTextCheckingTypes;
 - (void)setEnabledTextCheckingTypes:(NSTextCheckingTypes)checkingTypes;
 
 - (void)setSpellingState:(NSInteger)value range:(NSRange)characterRange;
@@ -242,12 +244,14 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 - (void)toggleGrammarChecking:(id)sender;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSTextView_undoManager)
 - (NSUndoManager *)undoManagerForTextView:(NSTextView *)textView;
 /* A click on a link: the delegate's, else NSWorkspace opens it. */
 - (void)clickedOnLink:(id)link atIndex:(NSUInteger)charIndex;
 
 @end
+#endif
 
 /* The delegate, as a protocol (API 19 declares it so). */
 @protocol NSTextViewDelegate <NSTextDelegate>
@@ -258,8 +262,20 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
     shouldChangeTextInRange:(NSRange)affectedCharRange
           replacementString:(NSString *)replacementString;
 - (BOOL)textView:(NSTextView *)textView clickedOnLink:(id)link atIndex:(NSUInteger)charIndex;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (NSUndoManager *)undoManagerForTextView:(NSTextView *)textView;
+- (void)clickedOnLink:(id)link atIndex:(NSUInteger)charIndex;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (NSArray *)textView:(NSTextView *)textView completions:(NSArray *)words forPartialWordRange:(NSRange)range indexOfSelectedItem:(NSInteger *)index;
+- (NSRange)textView:(NSTextView *)textView willChangeSelectionFromCharacterRange:(NSRange)oldSelectedCharRange toCharacterRange:(NSRange)newSelectedCharRange;
+- (NSArray *)textView:(NSTextView *)textView willChangeSelectionFromCharacterRanges:(NSArray *)oldSelectedCharRanges toCharacterRanges:(NSArray *)newSelectedCharRanges;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSTextView_delegate)
 
 - (BOOL)textView:(NSTextView *)textView doCommandBySelector:(SEL)selector;
@@ -274,4 +290,9 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
     shouldChangeTextInRange:(NSRange)affectedCharRange
           replacementString:(NSString *)replacementString;
 
+@end
+#endif
+
+/* The kind of text the view holds (API 20). */
+@interface NSTextView (NSTextContent) <NSTextContent>
 @end

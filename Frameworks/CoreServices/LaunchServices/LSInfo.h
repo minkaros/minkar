@@ -45,6 +45,11 @@ CFURLRef _Nullable LSCopyDefaultApplicationURLForURL(CFURLRef inURL, LSRolesMask
     CFErrorRef _Nullable *_Nullable outError);
 /* All the applications that open an item, best first, or NULL. */
 CFArrayRef _Nullable LSCopyApplicationURLsForURL(CFURLRef inURL, LSRolesMask inRoleMask);
+/* Whether an application opens an item (LSCanURLAcceptURL). The flags
+ * are taken without effect; their values have no source. */
+typedef OptionBits LSAcceptanceFlags;
+OSStatus LSCanURLAcceptURL(CFURLRef inItemURL, CFURLRef inTargetURL, LSRolesMask inRoleMask,
+    LSAcceptanceFlags inFlags, Boolean *outAcceptsItem);
 /* The applications with a bundle identifier, or NULL. */
 CFArrayRef _Nullable LSCopyApplicationURLsForBundleIdentifier(CFStringRef inBundleIdentifier,
     CFErrorRef _Nullable *_Nullable outError);

@@ -14,7 +14,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - cellAtIndex:(NSInteger)index;
 - (NSInteger)indexOfCellWithTag:(NSInteger)tag;
-- (NSInteger)indexOfSelectedItem;
+@property (readonly) NSInteger indexOfSelectedItem;
 
 - (void)setBordered:(BOOL)value;
 - (void)setBezeled:(BOOL)value;

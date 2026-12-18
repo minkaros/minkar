@@ -20,10 +20,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _overflow;
 }
 
-- (NSToolbar *)toolbar;
+@property (strong) NSToolbar *toolbar;
 - (void)setToolbar:(NSToolbar *)toolbar;
 
-- (NSArray *)visibleItems;
+@property (readonly, strong) NSArray *visibleItems;
 
 - (void)_insertItem:(NSToolbarItem *)item atIndex:(NSInteger)index;
 - (void)_removeItemAtIndex:(NSInteger)index;

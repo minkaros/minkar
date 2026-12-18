@@ -20,8 +20,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)setLeadingItem:(NSMenuItem *)item;
 - (void)sizeToFit;
 - (NSUInteger)itemIndexAtPoint:(NSPoint)point;
-- (NSArray *)visibleItemArray;
-- (NSMenuItem *)itemAtSelectedIndex;
+@property (readonly, strong) NSArray *visibleItemArray;
+@property (readonly, strong) NSMenuItem *itemAtSelectedIndex;
 - (NSMenuView *)viewAtSelectedIndexPositionOnScreen:(NSScreen *)screen;
 
 

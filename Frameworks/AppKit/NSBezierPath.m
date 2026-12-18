@@ -617,6 +617,14 @@ static inline void expandPointCapacity(NSBezierPath *self,unsigned delta){
    _points[_numberOfPoints++]=point;
 }
 
+-(void)curveToPoint:(NSPoint)point controlPoint:(NSPoint)controlPoint {
+   NSPoint start=[self currentPoint];
+   NSPoint cp1=NSMakePoint(start.x+2.0/3.0*(controlPoint.x-start.x),start.y+2.0/3.0*(controlPoint.y-start.y));
+   NSPoint cp2=NSMakePoint(point.x+2.0/3.0*(controlPoint.x-point.x),point.y+2.0/3.0*(controlPoint.y-point.y));
+
+   [self curveToPoint:point controlPoint1:cp1 controlPoint2:cp2];
+}
+
 -(void)closePath {
    expandOperatorCapacity(self,1);
    _elements[_numberOfElements++]=NSClosePathBezierPathElement;

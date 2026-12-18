@@ -12,8 +12,8 @@ MK_WERROR = no
 FRAMEWORK = MetalKit
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = MTKView.m
-HEADERS = MetalKit.h MTKDefines.h MTKView.h
+SRCS = MTKView.m MTKTextureLoader.m
+HEADERS = MetalKit.h MTKDefines.h MTKView.h MTKTextureLoader.h
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
 CFLAGS += -I${.CURDIR:H} -F${FMWKS} -fobjc-arc

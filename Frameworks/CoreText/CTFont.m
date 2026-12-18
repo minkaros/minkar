@@ -73,6 +73,11 @@ CGFloat CTFontGetSize(CTFontRef font) {
    return [self pointSize];
 }
 
+CGAffineTransform CTFontGetMatrix(CTFontRef font) {
+   (void)font;
+   return CGAffineTransformIdentity;
+}
+
 size_t CTFontGetGlyphCount(CTFontRef font) {
    KTFont *self=ktFontOf(font);
    return [self numberOfGlyphs];

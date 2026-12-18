@@ -169,6 +169,50 @@ SECURE
 - (id)copyWithZone:(NSZone *)zone { return self; }
 @end
 
+@interface WKContentWorld ()
+- (instancetype)_initWithName:(nullable NSString *)name;
+@end
+
+/* The page's and the default client world are one each, without a name;
+   a named world is one per name. */
+@implementation WKContentWorld
+- (instancetype)_initWithName:(NSString *)name {
+    if ((self = [super init]))
+        _name = [name copy];
+    return self;
+}
+
++ (WKContentWorld *)pageWorld {
+    static WKContentWorld *world;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ world = [[WKContentWorld alloc] _initWithName:nil]; });
+    return world;
+}
+
++ (WKContentWorld *)defaultClientWorld {
+    static WKContentWorld *world;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ world = [[WKContentWorld alloc] _initWithName:nil]; });
+    return world;
+}
+
++ (WKContentWorld *)worldWithName:(NSString *)name {
+    static NSMutableDictionary<NSString *, WKContentWorld *> *worlds;
+    if (name == nil)
+        return [self defaultClientWorld];
+    @synchronized (self) {
+        if (worlds == nil)
+            worlds = [NSMutableDictionary dictionary];
+        WKContentWorld *world = worlds[name];
+        if (world == nil) {
+            world = [[WKContentWorld alloc] _initWithName:name];
+            worlds[name] = world;
+        }
+        return world;
+    }
+}
+@end
+
 @interface WKScriptMessage ()
 @property (readwrite, copy) id body;
 @property (readwrite, weak) WKWebView *webView;

@@ -7,6 +7,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <Foundation/NSGeometry.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSResponder.h>
 
 @class NSString, NSView, NSWindow;
@@ -19,10 +20,10 @@ typedef enum {
     NSDrawerClosingState
 } NSDrawerState;
 
-APPKIT_EXPORT NSString *const NSDrawerWillOpenNotification;
-APPKIT_EXPORT NSString *const NSDrawerDidOpenNotification;
-APPKIT_EXPORT NSString *const NSDrawerWillCloseNotification;
-APPKIT_EXPORT NSString *const NSDrawerDidCloseNotification;
+APPKIT_EXPORT NSNotificationName const NSDrawerWillOpenNotification NS_SWIFT_NAME(NSDrawer.willOpenNotification);
+APPKIT_EXPORT NSNotificationName const NSDrawerDidOpenNotification NS_SWIFT_NAME(NSDrawer.didOpenNotification);
+APPKIT_EXPORT NSNotificationName const NSDrawerWillCloseNotification NS_SWIFT_NAME(NSDrawer.willCloseNotification);
+APPKIT_EXPORT NSNotificationName const NSDrawerDidCloseNotification NS_SWIFT_NAME(NSDrawer.didCloseNotification);
 
 @interface NSDrawer : NSResponder {
     NSSize _contentSize;
@@ -48,17 +49,17 @@ APPKIT_EXPORT NSString *const NSDrawerDidCloseNotification;
 
 - (id)initWithContentSize:(NSSize)contentSize preferredEdge:(NSRectEdge)edge;
 
-- (id)delegate;
-- (NSWindow *)parentWindow;
-- (NSView *)contentView;
-- (NSSize)contentSize;
-- (NSSize)minContentSize;
-- (NSSize)maxContentSize;
-- (CGFloat)leadingOffset;
-- (CGFloat)trailingOffset;
-- (NSRectEdge)preferredEdge;
-- (NSInteger)state;
-- (NSRectEdge)edge;
+@property (assign) id delegate;
+@property (strong) NSWindow *parentWindow;
+@property (strong) NSView *contentView;
+@property NSSize contentSize;
+@property NSSize minContentSize;
+@property NSSize maxContentSize;
+@property CGFloat leadingOffset;
+@property CGFloat trailingOffset;
+@property NSRectEdge preferredEdge;
+@property (readonly) NSInteger state;
+@property (readonly) NSRectEdge edge;
 
 - (void)setDelegate:delegate;
 - (void)setParentWindow:(NSWindow *)window;
@@ -92,6 +93,19 @@ APPKIT_EXPORT NSString *const NSDrawerDidCloseNotification;
 
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSDrawerDelegate <NSObject>
+@optional
+- (NSSize)drawerWillResizeContents:(NSDrawer *)drawer toSize:(NSSize)contentSize;
+- (BOOL)drawerShouldOpen:(NSDrawer *)drawer;
+- (void)drawerWillOpen:(NSNotification *)note;
+- (void)drawerDidOpen:(NSNotification *)note;
+- (BOOL)drawerShouldClose:(NSDrawer *)drawer;
+- (void)drawerWillClose:(NSNotification *)note;
+- (void)drawerDidClose:(NSNotification *)note;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSDrawer_delegate)
 
 - (NSSize)drawerWillResizeContents:(NSDrawer *)drawer toSize:(NSSize)contentSize;
@@ -105,3 +119,4 @@ APPKIT_EXPORT NSString *const NSDrawerDidCloseNotification;
 - (void)drawerDidClose:(NSNotification *)note;
 
 @end
+#endif

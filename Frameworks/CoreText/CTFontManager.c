@@ -187,6 +187,34 @@ void CTFontManagerRegisterFontURLs(CFArrayRef fontURLs, CTFontManagerScope scope
     CFRelease(errors);
 }
 
+void CTFontManagerRegisterFontDescriptors(CFArrayRef fontDescriptors, CTFontManagerScope scope, bool enabled,
+                                          bool (^handler)(CFArrayRef errors, bool done)) {
+    CFMutableArrayRef urls = CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+    __block CFMutableArrayRef missing = CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+    for (CFIndex i = 0, n = fontDescriptors != NULL ? CFArrayGetCount(fontDescriptors) : 0; i < n; i++) {
+        CFTypeRef url = CTFontDescriptorCopyAttribute(CFArrayGetValueAtIndex(fontDescriptors, i), kCTFontURLAttribute);
+        if (url != NULL && CFGetTypeID(url) == CFURLGetTypeID()) {
+            if (!CFArrayContainsValue(urls, CFRangeMake(0, CFArrayGetCount(urls)), url))
+                CFArrayAppendValue(urls, url);
+        } else {
+            CFErrorRef e = CFErrorCreate(kCFAllocatorDefault, kCTFontManagerErrorDomain,
+                kCTFontManagerErrorInvalidFontData, NULL);
+            CFArrayAppendValue(missing, e);
+            CFRelease(e);
+        }
+        if (url != NULL)
+            CFRelease(url);
+    }
+    CTFontManagerRegisterFontURLs(urls, scope, enabled, ^bool(CFArrayRef errors, bool done) {
+        CFArrayAppendArray(missing, errors, CFRangeMake(0, CFArrayGetCount(errors)));
+        return true;
+    });
+    if (handler != NULL)
+        handler(missing, true);
+    CFRelease(missing);
+    CFRelease(urls);
+}
+
 void CTFontManagerUnregisterFontURLs(CFArrayRef fontURLs, CTFontManagerScope scope,
                                      bool (^handler)(CFArrayRef errors, bool done)) {
     CFMutableArrayRef errors = CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);

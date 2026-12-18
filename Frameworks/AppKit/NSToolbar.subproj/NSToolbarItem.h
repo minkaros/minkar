@@ -54,18 +54,18 @@ APPKIT_EXPORT NSString *const NSToolbarSpaceItemIdentifier;
 
 - initWithItemIdentifier:(NSString *)identifier;
 
-- (NSString *)itemIdentifier;
-- (NSToolbar *)toolbar;
+@property (readonly, strong) NSString *itemIdentifier;
+@property (readonly, strong) NSToolbar *toolbar;
 
-- (NSString *)label;
-- (NSString *)paletteLabel;
-- (NSMenuItem *)menuFormRepresentation;
-- (NSView *)view;
-- (NSSize)minSize;
-- (NSSize)maxSize;
-- (NSInteger)visibilityPriority;
-- (BOOL)autovalidates;
-- (BOOL)allowsDuplicatesInToolbar;
+@property (copy) NSString *label;
+@property (copy) NSString *paletteLabel;
+@property (strong) NSMenuItem *menuFormRepresentation;
+@property (strong) NSView *view;
+@property NSSize minSize;
+@property NSSize maxSize;
+@property NSInteger visibilityPriority;
+@property BOOL autovalidates;
+@property (readonly) BOOL allowsDuplicatesInToolbar;
 
 - (void)setLabel:(NSString *)label;
 - (void)setPaletteLabel:(NSString *)label;
@@ -76,12 +76,12 @@ APPKIT_EXPORT NSString *const NSToolbarSpaceItemIdentifier;
 - (void)setVisibilityPriority:(NSInteger)value;
 - (void)setAutovalidates:(BOOL)value;
 
-- (NSImage *)image;
-- target;
-- (SEL)action;
-- (NSInteger)tag;
+@property (strong) NSImage *image;
+@property (assign) id target;
+@property SEL action;
+@property NSInteger tag;
 - (BOOL)isEnabled;
-- (NSString *)toolTip;
+@property (copy) NSString *toolTip;
 
 - (void)setImage:(NSImage *)image;
 - (void)setTarget:target;

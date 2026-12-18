@@ -1,0 +1,14 @@
+---
+# Minkar's own notes for QuartzCore (none come from the Swift release the
+# others do; see README.md).
+Name: QuartzCore
+Classes:
+- Name: CALayer
+  Methods:
+  # Minkar: non-optional, as documented.
+  - Selector: 'init'
+    MethodKind: Instance
+    NullabilityOfRet: N
+  - Selector: 'layer'
+    MethodKind: Class
+    NullabilityOfRet: N

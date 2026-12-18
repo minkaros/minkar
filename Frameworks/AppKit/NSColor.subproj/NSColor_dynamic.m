@@ -1,0 +1,88 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
+ *
+ * A color made by a block for each appearance (API 19): every use asks the
+ * block for the color of the current appearance.
+ */
+
+#import <AppKit/NSColor.h>
+#import <AppKit/NSAppearance.h>
+
+@interface NSColor(NSAppKitPrivate)
+-(CGColorRef)CGColorRef;
+@end
+
+@interface NSColor_dynamic : NSColor {
+    NSColorName _name;
+    NSColor *(^_provider)(NSAppearance *);
+}
+@end
+
+@implementation NSColor_dynamic
+
+-initWithName:(NSColorName)name provider:(NSColor *(^)(NSAppearance *))provider {
+   _name=[name copy];
+   _provider=[provider copy];
+   return self;
+}
+
+-(void)dealloc {
+   [_name release];
+   [_provider release];
+   [super dealloc];
+}
+
+-copyWithZone:(NSZone *)zone {
+   return [self retain];
+}
+
+/* The color for the appearance drawing uses now. */
+-(NSColor *)_resolved {
+   NSColor *color=_provider([NSAppearance currentAppearance]);
+
+   return (color!=nil)?color:[NSColor clearColor];
+}
+
+-(NSString *)description {
+   return [NSString stringWithFormat:@"<%@ %@: %@>",[self class],_name,[self _resolved]];
+}
+
+-(BOOL)isEqual:other {
+   return other==self;
+}
+
+-(NSUInteger)hash {
+   return (NSUInteger)self;
+}
+
+-(NSString *)colorSpaceName { return [[self _resolved] colorSpaceName]; }
+-(NSColorSpace *)colorSpace { return [[self _resolved] colorSpace]; }
+-(NSColor *)colorUsingColorSpaceName:(NSString *)space device:(NSDictionary *)device { return [[self _resolved] colorUsingColorSpaceName:space device:device]; }
+-(NSColor *)colorUsingColorSpace:(NSColorSpace *)space { return [[self _resolved] colorUsingColorSpace:space]; }
+-(NSColor *)colorUsingType:(NSColorType)type { return [[self _resolved] colorUsingType:type]; }
+-(NSColorType)type { return [[self _resolved] type]; }
+-(CGColorRef)CGColorRef { return [[self _resolved] CGColorRef]; }
+-(CGColorRef)CGColor { return [[self _resolved] CGColor]; }
+-(void)set { [[self _resolved] set]; }
+-(void)setFill { [[self _resolved] setFill]; }
+-(void)setStroke { [[self _resolved] setStroke]; }
+-(NSInteger)numberOfComponents { return [[self _resolved] numberOfComponents]; }
+-(void)getComponents:(CGFloat *)components { [[self _resolved] getComponents:components]; }
+-(CGFloat)alphaComponent { return [[self _resolved] alphaComponent]; }
+-(NSColor *)colorWithAlphaComponent:(CGFloat)alpha { return [[self _resolved] colorWithAlphaComponent:alpha]; }
+-(void)getWhite:(CGFloat *)white alpha:(CGFloat *)alpha { [[self _resolved] getWhite:white alpha:alpha]; }
+-(void)getRed:(CGFloat *)red green:(CGFloat *)green blue:(CGFloat *)blue alpha:(CGFloat *)alpha { [[self _resolved] getRed:red green:green blue:blue alpha:alpha]; }
+-(void)getHue:(CGFloat *)hue saturation:(CGFloat *)saturation brightness:(CGFloat *)brightness alpha:(CGFloat *)alpha { [[self _resolved] getHue:hue saturation:saturation brightness:brightness alpha:alpha]; }
+-(void)getCyan:(CGFloat *)cyan magenta:(CGFloat *)magenta yellow:(CGFloat *)yellow black:(CGFloat *)black alpha:(CGFloat *)alpha { [[self _resolved] getCyan:cyan magenta:magenta yellow:yellow black:black alpha:alpha]; }
+
+@end
+
+@implementation NSColor(NSDynamicColor)
+
++(NSColor *)colorWithName:(NSColorName)name dynamicProvider:(NSColor *(^)(NSAppearance *appearance))provider {
+   return [[[NSColor_dynamic alloc] initWithName:name provider:provider] autorelease];
+}
+
+@end

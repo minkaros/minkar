@@ -18,8 +18,8 @@ enum {
 
 - initWithMarkerFormat:(NSString *)format options:(NSUInteger)options;
 
-- (NSString *)markerFormat;
-- (NSUInteger)listOptions;
+@property (readonly, strong) NSString *markerFormat;
+@property (readonly) NSUInteger listOptions;
 
 - (NSString *)markerForItemNumber:(NSInteger)index;
 

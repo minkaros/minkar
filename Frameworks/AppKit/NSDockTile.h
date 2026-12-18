@@ -11,12 +11,12 @@
     BOOL _showsApplicationBadge;
 }
 
-- (NSSize)size;
-- owner;
+@property (readonly) NSSize size;
+@property (readonly, strong) id owner;
 
-- (NSString *)badgeLabel;
-- (NSView *)contentView;
-- (BOOL)showsApplicationBadge;
+@property (copy) NSString *badgeLabel;
+@property (strong) NSView *contentView;
+@property BOOL showsApplicationBadge;
 
 - (void)setBadgeLabel:(NSString *)value;
 - (void)setContentView:(NSView *)view;

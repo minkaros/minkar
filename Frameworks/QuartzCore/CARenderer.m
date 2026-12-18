@@ -4,6 +4,8 @@
 #import <QuartzCore/CALayer.h>
 #import <QuartzCore/CAAnimation.h>
 #import <QuartzCore/CAMediaTimingFunction.h>
+#import <QuartzCore/CAKeyframeAnimation.h>
+#import <QuartzCore/CASpringAnimation.h>
 #import <CoreVideo/CoreVideo.h>
 #import <OpenGL/OpenGL.h>
 #import <Onyx2D/O2Surface.h>
@@ -88,6 +90,10 @@ static float mediaTimingScale(CAAnimation *animation,CFTimeInterval currentTime)
    CFTimeInterval delta=currentTime-begin;
    double         zeroToOne=delta/duration;
    CAMediaTimingFunction *function=[animation timingFunction];
+
+   /* Minkar: a spring's progress is its own, in seconds. */
+   if([animation isKindOfClass:[CASpringAnimation class]])
+    return [(CASpringAnimation *)animation _progressAtTime:delta];
    
    if(function==nil)
     function=[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionDefault];
@@ -95,11 +101,61 @@ static float mediaTimingScale(CAAnimation *animation,CFTimeInterval currentTime)
    return applyMediaTimingFunction(function,zeroToOne);
 }
 
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   Minkar: the two values of a keyframe animation to interpolate between at
+   a time, and how far between them (linear between key times, through the
+   segment's timing function when it has one). */
+static BOOL keyframeSegment(CAKeyframeAnimation *animation,CFTimeInterval currentTime,id *from,id *to,double *t){
+   NSArray   *values=[animation values];
+   NSArray   *keyTimes=[animation keyTimes];
+   NSArray   *functions=[animation timingFunctions];
+   NSUInteger count=[values count],i;
+   CFTimeInterval duration=[animation duration];
+   double     now;
+
+   if(count==0)
+    return NO;
+   now=duration>0?(currentTime-[animation beginTime])/duration:1;
+   if([animation timingFunction]!=nil)
+    now=applyMediaTimingFunction([animation timingFunction],now);
+   if(now<0) now=0;
+   if(now>1) now=1;
+   if(count==1){
+    *from=*to=[values objectAtIndex:0];
+    *t=0;
+    return YES;
+   }
+   for(i=0;i<count-1;i++){
+    double end=[keyTimes count]==count?[[keyTimes objectAtIndex:i+1] doubleValue]:(double)(i+1)/(count-1);
+    if(now<=end || i==count-2){
+     double start=[keyTimes count]==count?[[keyTimes objectAtIndex:i] doubleValue]:(double)i/(count-1);
+     double local=end>start?(now-start)/(end-start):1;
+     if(local<0) local=0;
+     if(local>1) local=1;
+     if(i<[functions count])
+      local=applyMediaTimingFunction([functions objectAtIndex:i],local);
+     *from=[values objectAtIndex:i];
+     *to=[values objectAtIndex:i+1];
+     *t=local;
+     return YES;
+    }
+   }
+   return NO;
+}
+
 static float interpolateFloatInLayerKey(CALayer *layer,NSString *key,CFTimeInterval currentTime){
    CAAnimation *animation=[layer animationForKey:key];
    
    if(animation==nil)
     return [[layer valueForKey:key] floatValue];
+
+   if([animation isKindOfClass:[CAKeyframeAnimation class]]){
+    id fromValue,toValue;
+    double t;
+    if(!keyframeSegment((CAKeyframeAnimation *)animation,currentTime,&fromValue,&toValue,&t))
+     return [[layer valueForKey:key] floatValue];
+    return [fromValue floatValue]+([toValue floatValue]-[fromValue floatValue])*t;
+   }
    
    if([animation isKindOfClass:[CABasicAnimation class]]){
     CABasicAnimation *basic=(CABasicAnimation *)animation;
@@ -129,6 +185,15 @@ static CGPoint interpolatePointInLayerKey(CALayer *layer,NSString *key,CFTimeInt
    
    if(animation==nil)
     return [[layer valueForKey:key] pointValue];
+
+   if([animation isKindOfClass:[CAKeyframeAnimation class]]){
+    id fromValue,toValue;
+    double t;
+    if(!keyframeSegment((CAKeyframeAnimation *)animation,currentTime,&fromValue,&toValue,&t))
+     return [[layer valueForKey:key] pointValue];
+    CGPoint a=[fromValue pointValue],b=[toValue pointValue];
+    return CGPointMake(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);
+   }
    
    if([animation isKindOfClass:[CABasicAnimation class]]){
     CABasicAnimation *basic=(CABasicAnimation *)animation;
@@ -159,6 +224,16 @@ static CGRect interpolateRectInLayerKey(CALayer *layer,NSString *key,CFTimeInter
 
    if(animation==nil){
     return [[layer valueForKey:key] rectValue];
+   }
+
+   if([animation isKindOfClass:[CAKeyframeAnimation class]]){
+    id fromValue,toValue;
+    double t;
+    if(!keyframeSegment((CAKeyframeAnimation *)animation,currentTime,&fromValue,&toValue,&t))
+     return [[layer valueForKey:key] rectValue];
+    CGRect a=[fromValue rectValue],b=[toValue rectValue];
+    return CGRectMake(a.origin.x+(b.origin.x-a.origin.x)*t,a.origin.y+(b.origin.y-a.origin.y)*t,
+                      a.size.width+(b.size.width-a.size.width)*t,a.size.height+(b.size.height-a.size.height)*t);
    }
    
    if([animation isKindOfClass:[CABasicAnimation class]]){

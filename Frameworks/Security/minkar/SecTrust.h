@@ -80,6 +80,11 @@ CF_EXPORT OSStatus SecTrustGetResult(SecTrustRef trust, SecTrustResultType *resu
 CF_EXPORT CFIndex SecTrustGetCertificateCount(SecTrustRef trust);
 CF_EXPORT SecCertificateRef _Nullable SecTrustGetCertificateAtIndex(SecTrustRef trust, CFIndex ix);
 CF_EXPORT SecKeyRef _Nullable SecTrustCopyPublicKey(SecTrustRef trust);
+/* The chain the evaluation built, the leaf first (it is evaluated if it
+   was not). */
+CF_EXPORT CFArrayRef _Nullable SecTrustCopyCertificateChain(SecTrustRef trust);
+/* The system's anchors (/etc/ssl/cert.pem). */
+CF_EXPORT OSStatus SecTrustCopyAnchorCertificates(CFArrayRef _Nullable * _Nonnull anchors);
 
 /* What failed, to be accepted the next time for this certificate (a
    user's "trust it anyway"); other failures still fail. */

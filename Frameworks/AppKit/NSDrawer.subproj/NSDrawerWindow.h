@@ -16,7 +16,7 @@ enum {
     NSDrawer *_drawer;
 }
 
-- (NSDrawer *)drawer;
+@property (strong) NSDrawer *drawer;
 - (void)setDrawer:(NSDrawer *)drawer;
 
 @end

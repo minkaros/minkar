@@ -27,4 +27,5 @@
 #include <CoreServices/UnicodeUtilities.h>
 #include <CoreServices/DateTimeUtils.h>
 #include <CoreServices/BackupCore.h>
+#include <CoreServices/TextEncodingConverter.h>
 #include <CoreServices/Metadata.h>

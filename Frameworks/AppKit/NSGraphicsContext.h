@@ -47,7 +47,7 @@ typedef enum {
 + (NSGraphicsContext *)graphicsContextWithCGContext:(CGContextRef)graphicsPort flipped:(BOOL)initialFlippedState;
 + (NSGraphicsContext *)graphicsContextWithBitmapImageRep:(NSBitmapImageRep *)imageRep;
 
-+ (NSGraphicsContext *)currentContext;
+@property (class, strong) NSGraphicsContext *currentContext;
 + (void)setCurrentContext:(NSGraphicsContext *)context;
 
 + (void)saveGraphicsState;
@@ -55,12 +55,12 @@ typedef enum {
 
 + (BOOL)currentContextDrawingToScreen;
 
-- (CGContextRef)graphicsPort;
+@property (readonly) CGContextRef graphicsPort;
 @property (readonly) CGContextRef CGContext;
-- (NSMutableArray *)focusStack;
+@property (readonly, strong) NSMutableArray *focusStack;
 
-- (BOOL)isDrawingToScreen;
-- (BOOL)isFlipped;
+@property (readonly, getter=isDrawingToScreen) BOOL drawingToScreen;
+@property (readonly, getter=isFlipped) BOOL flipped;
 
 - (void)setShouldAntialias:(BOOL)value;
 - (void)setImageInterpolation:(NSImageInterpolation)value;
@@ -68,13 +68,13 @@ typedef enum {
 - (void)setCompositingOperation:(NSCompositingOperation)value;
 - (void)setPatternPhase:(NSPoint)phase;
 
-- (BOOL)shouldAntialias;
-- (NSImageInterpolation)imageInterpolation;
-- (NSColorRenderingIntent)colorRenderingIntent;
-- (NSCompositingOperation)compositingOperation;
-- (NSPoint)patternPhase;
+@property BOOL shouldAntialias;
+@property NSImageInterpolation imageInterpolation;
+@property NSColorRenderingIntent colorRenderingIntent;
+@property NSCompositingOperation compositingOperation;
+@property NSPoint patternPhase;
 
-- (CIContext *)CIContext;
+@property (readonly, strong) CIContext *CIContext;
 
 - (void)saveGraphicsState;
 - (void)restoreGraphicsState;

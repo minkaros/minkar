@@ -68,6 +68,7 @@
 #import <AppKit/NSDocument.h>
 #include <SkyLight/SkyLight.h>
 #import "O2Context_builtin_FT.h"
+#import <objc/runtime.h>
 
 /* NSWindowTabGroup.m */
 BOOL _NSWindowTabWillOrderIn(NSWindow *window);
@@ -90,6 +91,12 @@ NSString * const NSWindowDidMoveNotification=@"NSWindowDidMoveNotification";
 NSString * const NSWindowWillBeginSheetNotification=@"NSWindowWillBeginSheetNotification";
 NSString * const NSWindowDidEndSheetNotification=@"NSWindowDidEndSheetNotification";
 NSString * const NSWindowDidChangeBackingPropertiesNotification=@"NSWindowDidChangeBackingPropertiesNotification";
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   MINKAR-INTERFACE-UNSOURCED: the strings of these two notifications; the
+   documentation gives the names, not the strings. Each holds its own name.
+   See Docs/Licensing.md. */
+NSString * const NSWindowDidChangeScreenNotification=@"NSWindowDidChangeScreenNotification";
+NSString * const NSWindowDidChangeOcclusionStateNotification=@"NSWindowDidChangeOcclusionStateNotification";
 NSString * const NSBackingPropertyOldScaleFactorKey=@"NSBackingPropertyOldScaleFactorKey";
 NSString * const NSBackingPropertyOldColorSpaceKey=@"NSBackingPropertyOldColorSpaceKey";
 NSString * const NSWindowDidResizeNotification=@"NSWindowDidResizeNotification";
@@ -666,6 +673,32 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
 -(void)postNotificationName:(NSString *)name {
    [[NSNotificationCenter defaultCenter] postNotificationName:name
      object:self];
+   if(name==NSWindowDidMoveNotification || name==NSWindowDidResizeNotification ||
+      name==NSWindowDidMiniaturizeNotification || name==NSWindowDidDeminiaturizeNotification)
+    [self _checkScreenAndOcclusion];
+}
+
+/* Posts NSWindowDidChangeScreenNotification when the screen the window is
+   mostly on changes (AppKit's documentation: a window's frame moving onto
+   or off a screen), and NSWindowDidChangeOcclusionStateNotification when
+   -occlusionState changes. Asked after the window moves, resizes, is
+   ordered in or out, miniaturized or brought back, and when its app hides
+   or comes back. */
+static char lastScreenKey,lastOcclusionKey;
+
+-(void)_checkScreenAndOcclusion {
+   NSNumber              *oldState=objc_getAssociatedObject(self,&lastOcclusionKey);
+   NSWindowOcclusionState state=[self occlusionState];
+   NSValue               *oldScreen=objc_getAssociatedObject(self,&lastScreenKey);
+   NSScreen              *screen=[self isVisible]?[self screen]:nil;
+   NSValue               *newScreen=(screen!=nil)?[NSValue valueWithRect:[screen frame]]:nil;
+
+   objc_setAssociatedObject(self,&lastOcclusionKey,[NSNumber numberWithUnsignedInteger:state],OBJC_ASSOCIATION_RETAIN);
+   objc_setAssociatedObject(self,&lastScreenKey,newScreen,OBJC_ASSOCIATION_RETAIN);
+   if(oldState!=nil && [oldState unsignedIntegerValue]!=state)
+    [self postNotificationName:NSWindowDidChangeOcclusionStateNotification];
+   if(newScreen!=nil && oldScreen!=nil && ![newScreen isEqual:oldScreen])
+    [self postNotificationName:NSWindowDidChangeScreenNotification];
 }
 
 /* FIXME: I have no idea why this is using a different store for the context
@@ -973,6 +1006,8 @@ static char representedURLKey;
     { NSWindowWillBeginSheetNotification,@selector(windowWillBeginSheet:) },
     { NSWindowDidEndSheetNotification,@selector(windowDidEndSheet:) },
     { NSWindowDidChangeBackingPropertiesNotification,@selector(windowDidChangeBackingProperties:) },
+    { NSWindowDidChangeScreenNotification,@selector(windowDidChangeScreen:) },
+    { NSWindowDidChangeOcclusionStateNotification,@selector(windowDidChangeOcclusionState:) },
     { nil, NULL }
    };
    int i;

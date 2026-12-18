@@ -76,6 +76,14 @@ typedef NS_ENUM(NSInteger, NSSpringLoadingHighlight) {
 - (void)draggingSession:(NSDraggingSession *)session movedToPoint:(NSPoint)screenPoint;
 - (void)draggingSession:(NSDraggingSession *)session endedAtPoint:(NSPoint)screenPoint operation:(NSDragOperation)operation;
 - (BOOL)ignoreModifierKeysForDraggingSession:(NSDraggingSession *)session;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)flag;
+- (void)draggedImage:(NSImage *)image beganAt:(NSPoint)point;
+- (void)draggedImage:(NSImage *)image movedTo:(NSPoint)point;
+- (void)draggedImage:(NSImage *)image endedAt:(NSPoint)point operation:(NSDragOperation)operation;
+- (NSArray *)namesOfPromisedFilesDroppedAtDestination:(NSURL *)destination;
 @end
 
 @interface NSDraggingSession : NSObject {

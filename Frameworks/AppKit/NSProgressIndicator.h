@@ -14,11 +14,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 /* Minkar: the names of API 10.14 beside the older ones. */
 typedef NS_ENUM(NSUInteger, NSProgressIndicatorStyle) {
-    NSProgressIndicatorStyleBar = 0,
-    NSProgressIndicatorStyleSpinning = 1,
-    NSProgressIndicatorBarStyle = NSProgressIndicatorStyleBar,
-    NSProgressIndicatorSpinningStyle = NSProgressIndicatorStyleSpinning,
-};
+    NSProgressIndicatorStyleBar NS_SWIFT_NAME(bar) = 0,
+    NSProgressIndicatorStyleSpinning NS_SWIFT_NAME(spinning) = 1,
+    NSProgressIndicatorBarStyle NS_SWIFT_NAME(barStyle) = NSProgressIndicatorStyleBar,
+    NSProgressIndicatorSpinningStyle NS_SWIFT_NAME(spinningStyle) = NSProgressIndicatorStyleSpinning,
+} NS_SWIFT_NAME(NSProgressIndicator.Style);
 
 @interface NSProgressIndicator : NSView {
     double _minValue;
@@ -37,17 +37,17 @@ typedef NS_ENUM(NSUInteger, NSProgressIndicatorStyle) {
     BOOL _endThreadedAnimation;
 }
 
-- (NSProgressIndicatorStyle)style;
-- (NSControlSize)controlSize;
-- (NSControlTint)controlTint;
+@property NSProgressIndicatorStyle style;
+@property NSControlSize controlSize;
+@property NSControlTint controlTint;
 - (BOOL)isDisplayedWhenStopped;
-- (BOOL)usesThreadedAnimation;
+@property BOOL usesThreadedAnimation;
 
-- (double)minValue;
-- (double)maxValue;
-- (double)doubleValue;
+@property double minValue;
+@property double maxValue;
+@property double doubleValue;
 
-- (NSTimeInterval)animationDelay;
+@property NSTimeInterval animationDelay;
 - (BOOL)isIndeterminate;
 - (BOOL)isBezeled;
 

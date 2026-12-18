@@ -56,6 +56,8 @@ CM_EXPORT CFPropertyListRef CMFormatDescriptionGetExtension(CMFormatDescriptionR
 CM_EXPORT const CFStringRef kCMFormatDescriptionExtension_OriginalCompressionSettings;
 CM_EXPORT const CFStringRef kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms;
 CM_EXPORT const CFStringRef kCMFormatDescriptionExtension_VerbatimSampleDescription;
+/* A metadata item's base data type: raw bytes. */
+CM_EXPORT const CFStringRef kCMMetadataBaseDataType_RawData;
 CM_EXPORT const CFStringRef kCMFormatDescriptionExtension_VerbatimISOSampleEntry;
 
 /* ---- Audio ---- */

@@ -48,37 +48,37 @@ typedef NS_OPTIONS(NSUInteger, NSLineBreakStrategy) {
     NSLineBreakStrategy _lineBreakStrategy;
 }
 
-+ (NSParagraphStyle *)defaultParagraphStyle;
+@property (class, readonly, strong) NSParagraphStyle *defaultParagraphStyle;
 
-- (NSWritingDirection)baseWritingDirection;
+@property (readonly) NSWritingDirection baseWritingDirection;
 
-- (CGFloat)paragraphSpacing;
-- (CGFloat)paragraphSpacingBefore;
+@property (readonly) CGFloat paragraphSpacing;
+@property (readonly) CGFloat paragraphSpacingBefore;
 
-- (NSArray *)textBlocks;
-- (NSArray *)textLists;
+@property (readonly, strong) NSArray *textBlocks;
+@property (readonly, strong) NSArray *textLists;
 
-- (NSInteger)headerLevel;
+@property (readonly) NSInteger headerLevel;
 
-- (CGFloat)firstLineHeadIndent;
-- (CGFloat)headIndent;
-- (CGFloat)tailIndent;
+@property (readonly) CGFloat firstLineHeadIndent;
+@property (readonly) CGFloat headIndent;
+@property (readonly) CGFloat tailIndent;
 
-- (NSTextAlignment)alignment;
-- (NSLineBreakMode)lineBreakMode;
+@property (readonly) NSTextAlignment alignment;
+@property (readonly) NSLineBreakMode lineBreakMode;
 /* Kept and copied; line breaking does not use it yet. */
 - (NSLineBreakStrategy)lineBreakStrategy API_AVAILABLE(macos(11.0));
 
-- (CGFloat)minimumLineHeight;
-- (CGFloat)maximumLineHeight;
-- (CGFloat)lineHeightMultiple;
-- (CGFloat)lineSpacing;
+@property (readonly) CGFloat minimumLineHeight;
+@property (readonly) CGFloat maximumLineHeight;
+@property (readonly) CGFloat lineHeightMultiple;
+@property (readonly) CGFloat lineSpacing;
 
-- (CGFloat)defaultTabInterval;
-- (NSArray *)tabStops;
+@property (readonly) CGFloat defaultTabInterval;
+@property (readonly, strong) NSArray *tabStops;
 
-- (float)hyphenationFactor;
-- (float)tighteningFactorForTruncation;
+@property (readonly) float hyphenationFactor;
+@property (readonly) float tighteningFactorForTruncation;
 
 @end
 

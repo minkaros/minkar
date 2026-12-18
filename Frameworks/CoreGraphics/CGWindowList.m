@@ -341,6 +341,16 @@ CGSConnectionID _CGSDefaultConnection(void)
     return SLSMainConnectionID();
 }
 
+/* MINKAR-INTERFACE-UNSOURCED: the signature; only the name is known (an
+   app's imports). The process has one connection, which every thread
+   shares. */
+extern CGSConnectionID CGSDefaultConnectionForThread(void);
+
+CGSConnectionID CGSDefaultConnectionForThread(void)
+{
+    return SLSMainConnectionID();
+}
+
 CGError CGSSetDenyWindowServerConnections(bool deny)
 {
     return SLSSetDenyWindowServerConnections(deny);

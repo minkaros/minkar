@@ -41,7 +41,7 @@ FOUNDATION_EXPORT NSString *const NSUserDefaultsDidChangeNotification;
    nil gives the standard search list. */
 - (nullable instancetype)initWithSuiteName:(nullable NSString *)suitename;
 
-+ (NSUserDefaults *)standardUserDefaults;
+@property (class, readonly, strong) NSUserDefaults *standardUserDefaults;
 + (void)resetStandardUserDefaults;
 
 /** returns YES if the standardUserDefaults */

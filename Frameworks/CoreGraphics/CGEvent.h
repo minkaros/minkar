@@ -250,6 +250,10 @@ COREGRAPHICS_EXPORT CGEventRef CGEventCreateFromData(CFAllocatorRef allocator, C
 COREGRAPHICS_EXPORT CGEventRef CGEventCreateMouseEvent(CGEventSourceRef source, CGEventType mouseType, CGPoint mouseCursorPosition, CGMouseButton mouseButton);
 COREGRAPHICS_EXPORT CGEventRef CGEventCreateKeyboardEvent(CGEventSourceRef source, CGKeyCode virtualKey, bool keyDown);
 COREGRAPHICS_EXPORT CGEventRef CGEventCreateScrollWheelEvent(CGEventSourceRef source, CGScrollEventUnit units, uint32_t wheelCount, int32_t wheel1, ...);
+COREGRAPHICS_EXPORT CGEventRef CGEventCreateScrollWheelEvent2(CGEventSourceRef source, CGScrollEventUnit units, uint32_t wheelCount, int32_t wheel1, int32_t wheel2, int32_t wheel3);
+/* Whether the process may listen to events (true: Minkar has no privacy
+   permissions, so whenever the window server answers). */
+COREGRAPHICS_EXPORT bool CGPreflightListenEventAccess(void);
 COREGRAPHICS_EXPORT CGEventRef CGEventCreateCopy(CGEventRef event);
 COREGRAPHICS_EXPORT CGEventSourceRef CGEventCreateSourceFromEvent(CGEventRef event);
 COREGRAPHICS_EXPORT void CGEventSetSource(CGEventRef event, CGEventSourceRef source);

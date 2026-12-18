@@ -35,9 +35,9 @@ typedef enum {
     NSImageFrameStyle _frameStyle;
 }
 
-- (NSImageAlignment)imageAlignment;
-- (NSImageFrameStyle)imageFrameStyle;
-- (NSImageScaling)imageScaling;
+@property NSImageAlignment imageAlignment;
+@property NSImageFrameStyle imageFrameStyle;
+@property NSImageScaling imageScaling;
 
 - (void)setImageAlignment:(NSImageAlignment)alignment;
 - (void)setImageFrameStyle:(NSImageFrameStyle)frameStyle;

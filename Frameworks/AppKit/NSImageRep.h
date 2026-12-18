@@ -9,8 +9,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Foundation/NSObject.h>
 #import <Foundation/NSGeometry.h>
+#import <AppKit/AppKitExport.h>
 
 @class NSArray, NSData, NSPasteboard, NSURL;
+
+/* A drawing hint: the interpolation (an NSNumber of NSImageInterpolation). */
+APPKIT_EXPORT NSString *const NSImageHintInterpolation;
 
 @interface NSImageRep : NSObject <NSCopying> {
     NSSize _size;
@@ -46,13 +50,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + imageRepWithContentsOfURL:(NSURL *)url;
 + imageRepWithPasteboard:(NSPasteboard *)pasteboard;
 
-- (NSSize)size;
-- (NSInteger)pixelsWide;
-- (NSInteger)pixelsHigh;
+@property NSSize size;
+@property NSInteger pixelsWide;
+@property NSInteger pixelsHigh;
 - (BOOL)isOpaque;
-- (BOOL)hasAlpha;
-- (NSString *)colorSpaceName;
-- (NSInteger)bitsPerSample;
+@property (readonly) BOOL hasAlpha;
+@property (copy) NSString *colorSpaceName;
+@property NSInteger bitsPerSample;
 
 - (void)setSize:(NSSize)value;
 - (void)setPixelsWide:(NSInteger)value;

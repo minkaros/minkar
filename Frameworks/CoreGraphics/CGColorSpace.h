@@ -42,6 +42,10 @@ COREGRAPHICS_EXPORT void CGColorSpaceRelease(CGColorSpaceRef _Nullable colorSpac
 COREGRAPHICS_EXPORT CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
 COREGRAPHICS_EXPORT CGColorSpaceRef CGColorSpaceCreateDeviceGray(void);
 COREGRAPHICS_EXPORT CGColorSpaceRef CGColorSpaceCreateDeviceCMYK(void);
+/* A CIE L*a*b* space (whitePoint and blackPoint in CIE XYZ, range the
+   minimum and maximum of a* and b*); its colors are not matched yet. */
+COREGRAPHICS_EXPORT CGColorSpaceRef _Nullable CGColorSpaceCreateLab(const CGFloat *whitePoint, const CGFloat *_Nullable blackPoint,
+    const CGFloat *_Nullable range);
 COREGRAPHICS_EXPORT CGColorSpaceRef _Nullable CGColorSpaceCreatePattern(CGColorSpaceRef _Nullable baseSpace);
 COREGRAPHICS_EXPORT CGColorSpaceRef _Nullable CGColorSpaceCreateICCBased(size_t nComponents, const CGFloat *_Nullable range,
                                                                 CGDataProviderRef _Nullable profile,
@@ -87,6 +91,7 @@ COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceITUR_2020_PQ_EOTF;
 COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceITUR_2100_HLG;
 COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceITUR_2100_PQ;
 COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceExtendedLinearDisplayP3;
+COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceExtendedDisplayP3;
 COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceExtendedLinearITUR_2020;
 COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceGenericGray;
 COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceGenericGrayGamma2_2;

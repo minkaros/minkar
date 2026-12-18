@@ -13,7 +13,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSView;
 
-enum {
+typedef NS_OPTIONS(NSUInteger, NSTrackingAreaOptions) {
     NSTrackingMouseEnteredAndExited = (1 << 0),
     NSTrackingMouseMoved = (1 << 1),
     NSTrackingCursorUpdate = (1 << 2),
@@ -26,9 +26,8 @@ enum {
     NSTrackingAssumeInside = (1 << 8),
     NSTrackingInVisibleRect = (1 << 9),
     NSTrackingEnabledDuringMouseDrag = (1 << 10),
-};
+} NS_SWIFT_NAME(NSTrackingArea.Options);
 
-typedef NSUInteger NSTrackingAreaOptions;
 
 @interface NSTrackingArea : NSObject {
     NSRect _rect;
@@ -54,10 +53,10 @@ typedef NSUInteger NSTrackingAreaOptions;
 // Apple documented
 - (id)initWithRect:(NSRect)rect options:(NSTrackingAreaOptions)options owner:(id)owner userInfo:(NSDictionary *)userInfo;
 
-- (NSRect)rect;
-- (NSTrackingAreaOptions)options;
-- (id)owner;
-- (NSDictionary *)userInfo;
+@property (readonly) NSRect rect;
+@property (readonly) NSTrackingAreaOptions options;
+@property (readonly, strong) id owner;
+@property (readonly, strong) NSDictionary *userInfo;
 
 // undocumented
 - (id)_initWithRect:(NSRect)rect options:(NSTrackingAreaOptions)options owner:(id)owner userData:(void *)userData retainUserData:(BOOL)retainUserData isToolTip:(BOOL)isToolTip isLegacy:(BOOL)legacy;

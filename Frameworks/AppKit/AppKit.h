@@ -28,6 +28,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSCachedImageRep.h>
 #import <AppKit/NSCell.h>
 #import <AppKit/NSCIImageRep.h>
+#import <AppKit/NSCandidateListTouchBarItem.h>
+#import <AppKit/NSFilePromiseReceiver.h>
+#import <AppKit/NSFontCollection.h>
+#import <AppKit/NSTextContentManager.h>
+#import <AppKit/NSTextLayoutManager.h>
+#import <AppKit/NSTouch.h>
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSCollectionView.h>
 #import <AppKit/NSColor.h>
@@ -148,6 +154,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSTextBlock.h>
 #import <AppKit/NSTextContainer.h>
 #import <AppKit/NSTextField.h>
+#import <AppKit/NSTextContent.h>
 #import <AppKit/NSTextFieldCell.h>
 #import <AppKit/NSTextList.h>
 #import <AppKit/NSTextStorage.h>

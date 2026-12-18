@@ -13,8 +13,42 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSColor.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSPasteboard.h>
+#import <objc/runtime.h>
 
 NSString* NSImageCompressionFactor = @"NSImageCompressionFactor";
+
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause):
+   the frames of animated images, after AppKit's documentation of
+   NSBitmapImageRep's properties: NSImageFrameCount, the number of frames
+   of an animated image; NSImageCurrentFrame, the frame the rep holds,
+   which setting changes; NSImageCurrentFrameDuration, the duration in
+   seconds of the current frame. The rep keeps the image source while it
+   has more than one frame. */
+/* MINKAR-INTERFACE-UNSOURCED: the strings of these three keys; the
+   documentation gives the names, not the strings. Each holds its own
+   name. See Docs/Licensing.md. */
+NSString *const NSImageFrameCount=@"NSImageFrameCount";
+NSString *const NSImageCurrentFrame=@"NSImageCurrentFrame";
+NSString *const NSImageCurrentFrameDuration=@"NSImageCurrentFrameDuration";
+
+static char frameSourceKey;
+
+/* The frame's delay as its image source gives it (GIF), or nil. */
+static NSNumber *frameDuration(CGImageSourceRef source,size_t index) {
+   CFDictionaryRef properties=CGImageSourceCopyPropertiesAtIndex(source,index,NULL);
+   NSNumber       *result=nil;
+
+   if(properties!=NULL){
+    NSDictionary *gif=[(NSDictionary *)properties objectForKey:(NSString *)kCGImagePropertyGIFDictionary];
+
+    result=[gif objectForKey:(NSString *)kCGImagePropertyGIFUnclampedDelayTime];
+    if(result==nil)
+     result=[gif objectForKey:(NSString *)kCGImagePropertyGIFDelayTime];
+    [[result retain] autorelease];
+    CFRelease(properties);
+   }
+   return result;
+}
 
 @implementation NSBitmapImageRep
 
@@ -250,17 +284,31 @@ NSString* NSImageCompressionFactor = @"NSImageCompressionFactor";
     yres=[[(id)CFDictionaryGetValue(properties,kCGImagePropertyDPIHeight) copy] autorelease];
     CFRelease(properties);
    }
-   CFRelease(imageSource);
-
    if(cgImage==nil){
+    CFRelease(imageSource);
     [self dealloc];
     return nil;
    }
 
-   if((self=[self initWithCGImage:cgImage])==nil)
+   if((self=[self initWithCGImage:cgImage])==nil){
+    CFRelease(imageSource);
     return nil;
+   }
 
    CGImageRelease(cgImage);
+
+   size_t frames=CGImageSourceGetCount(imageSource);
+
+   if(frames>1){
+    NSNumber *duration=frameDuration(imageSource,0);
+
+    objc_setAssociatedObject(self,&frameSourceKey,(id)imageSource,OBJC_ASSOCIATION_RETAIN);
+    [self setProperty:NSImageFrameCount withValue:[NSNumber numberWithUnsignedLong:frames]];
+    [self setProperty:NSImageCurrentFrame withValue:[NSNumber numberWithInt:0]];
+    if(duration!=nil)
+     [self setProperty:NSImageCurrentFrameDuration withValue:duration];
+   }
+   CFRelease(imageSource);
 
    if(xres!=nil && [xres doubleValue]>0)
     _size.width*=72.0/[xres doubleValue];
@@ -396,6 +444,7 @@ NSString* NSImageCompressionFactor = @"NSImageCompressionFactor";
     NSZoneFree(NULL,_bitmapPlanes);
     }
    CGImageRelease(_cgImage);
+   [_properties release];
    [super dealloc];
 }
 
@@ -590,8 +639,51 @@ NSString* NSImageCompressionFactor = @"NSImageCompressionFactor";
    return [_properties objectForKey:property];
 }
 
+/* Makes the rep hold frame index of its image source. */
+-(void)_selectFrame:(NSInteger)index {
+   CGImageSourceRef source=(CGImageSourceRef)objc_getAssociatedObject(self,&frameSourceKey);
+   CGImageRef       image;
+   NSSize           size=_size;
+
+   if(source==NULL || index<0 || (size_t)index>=CGImageSourceGetCount(source))
+    return;
+   if((image=CGImageSourceCreateImageAtIndex(source,index,NULL))==NULL)
+    return;
+   if(_freeWhenDone && _bitmapPlanes!=NULL){
+    int i,numberOfPlanes=[self numberOfPlanes];
+
+    for(i=0;i<numberOfPlanes;i++)
+     if(_bitmapPlanes[i]!=NULL)
+      NSZoneFree(NULL,_bitmapPlanes[i]);
+   }
+   if(_bitmapPlanes!=NULL)
+    NSZoneFree(NULL,_bitmapPlanes);
+   _bitmapPlanes=NULL;
+   CGImageRelease(_cgImage);
+   _cgImage=NULL;
+   [self initWithCGImage:image];
+   CGImageRelease(image);
+   /* The frames share the first one's size in points. */
+   _size=size;
+
+   NSNumber *duration=frameDuration(source,index);
+
+   if(duration!=nil)
+    [_properties setObject:duration forKey:NSImageCurrentFrameDuration];
+   else
+    [_properties removeObjectForKey:NSImageCurrentFrameDuration];
+}
+
 -(void)setProperty:(NSString *)property withValue:value {
+   if(_properties==nil)
+    _properties=[[NSMutableDictionary alloc] init];
+   if(value==nil){
+    [_properties removeObjectForKey:property];
+    return;
+   }
    [_properties setObject:value forKey:property];
+   if([property isEqualToString:NSImageCurrentFrame])
+    [self _selectFrame:[value integerValue]];
 }
 
 -(void)colorizeByMappingGray:(CGFloat)gray toColor:(NSColor *)color blackMapping:(NSColor *)blackMapping whiteMapping:(NSColor *)whiteMapping {

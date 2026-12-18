@@ -10,8 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSPanel.h>
 
 /* What the font panel shows (an object answering -validModesForFontPanel:). */
-typedef NSUInteger NSFontPanelModeMask;
-enum {
+typedef NS_OPTIONS(NSUInteger, NSFontPanelModeMask) {
     NSFontPanelModeMaskFace = 1 << 0,
     NSFontPanelModeMaskSize = 1 << 1,
     NSFontPanelModeMaskCollection = 1 << 2,
@@ -23,17 +22,17 @@ enum {
     NSFontPanelModeMaskAllEffects = 0xFFF00,
     NSFontPanelModesMaskStandardModes = 0xFFFF,
     NSFontPanelModesMaskAllModes = 0xFFFFFFFF,
-    NSFontPanelFaceModeMask = NSFontPanelModeMaskFace,
-    NSFontPanelSizeModeMask = NSFontPanelModeMaskSize,
-    NSFontPanelCollectionModeMask = NSFontPanelModeMaskCollection,
-    NSFontPanelUnderlineEffectModeMask = NSFontPanelModeMaskUnderlineEffect,
-    NSFontPanelStrikethroughEffectModeMask = NSFontPanelModeMaskStrikethroughEffect,
-    NSFontPanelTextColorEffectModeMask = NSFontPanelModeMaskTextColorEffect,
-    NSFontPanelDocumentColorEffectModeMask = NSFontPanelModeMaskDocumentColorEffect,
-    NSFontPanelShadowEffectModeMask = NSFontPanelModeMaskShadowEffect,
-    NSFontPanelAllEffectsModeMask = NSFontPanelModeMaskAllEffects,
-    NSFontPanelStandardModesMask = NSFontPanelModesMaskStandardModes,
-    NSFontPanelAllModesMask = NSFontPanelModesMaskAllModes
+    NSFontPanelFaceModeMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModeMaskFace") = NSFontPanelModeMaskFace,
+    NSFontPanelSizeModeMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModeMaskSize") = NSFontPanelModeMaskSize,
+    NSFontPanelCollectionModeMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModeMaskCollection") = NSFontPanelModeMaskCollection,
+    NSFontPanelUnderlineEffectModeMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModeMaskUnderlineEffect") = NSFontPanelModeMaskUnderlineEffect,
+    NSFontPanelStrikethroughEffectModeMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModeMaskStrikethroughEffect") = NSFontPanelModeMaskStrikethroughEffect,
+    NSFontPanelTextColorEffectModeMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModeMaskTextColorEffect") = NSFontPanelModeMaskTextColorEffect,
+    NSFontPanelDocumentColorEffectModeMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModeMaskDocumentColorEffect") = NSFontPanelModeMaskDocumentColorEffect,
+    NSFontPanelShadowEffectModeMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModeMaskShadowEffect") = NSFontPanelModeMaskShadowEffect,
+    NSFontPanelAllEffectsModeMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModeMaskAllEffects") = NSFontPanelModeMaskAllEffects,
+    NSFontPanelStandardModesMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModesMaskStandardModes") = NSFontPanelModesMaskStandardModes,
+    NSFontPanelAllModesMask NS_SWIFT_UNAVAILABLE("Use NSFontPanelModesMaskAllModes") = NSFontPanelModesMaskAllModes
 };
 
 @class NSTextField, NSTableView, NSButton, NSFont, NSPopUpButton, NSColorWell, NSSlider, NSMutableArray, NSArray, NSDictionary;
@@ -71,15 +70,15 @@ enum {
 }
 
 + (BOOL)sharedFontPanelExists;
-+ (NSFontPanel *)sharedFontPanel;
+@property (class, readonly, strong) NSFontPanel *sharedFontPanel;
 
 - (BOOL)isEnabled;
-- (NSView *)accessoryView;
+@property (strong) NSView *accessoryView;
 
 - (void)setEnabled:(BOOL)value;
 - (void)setAccessoryView:(NSView *)view;
 
-- (BOOL)worksWhenModal;
+@property (readonly) BOOL worksWhenModal;
 - (void)reloadDefaultFontFamilies;
 
 - (void)setPanelFont:(NSFont *)font isMultiple:(BOOL)isMultiple;

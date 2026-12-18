@@ -17,5 +17,5 @@
 - (void)save;
 - (void)revert;
 - (void)revertToInitialValues;
-- (BOOL)hasUnappliedChanges;
+@property (readonly) BOOL hasUnappliedChanges;
 @end

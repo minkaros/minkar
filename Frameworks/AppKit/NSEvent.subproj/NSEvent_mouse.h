@@ -28,8 +28,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - initWithType:(NSEventType)type location:(NSPoint)location modifierFlags:(NSEventModifierFlags)modifierFlags timestamp:(NSTimeInterval)timestamp windowNumber:(NSInteger)windowNumber context:(NSGraphicsContext *)context eventNumber:(NSInteger)eventNumber clickCount:(NSInteger)clickCount pressure:(float)pressure;
 
-- (NSTrackingArea *)trackingArea;
-- (NSInteger)trackingNumber;
-- (void *)userData;
+@property (readonly, strong) NSTrackingArea *trackingArea;
+@property (readonly) NSInteger trackingNumber;
+@property (readonly) void *userData;
 
 @end

@@ -42,13 +42,13 @@ APPKIT_EXPORT NSString *const NSFontSlantTrait;
 + fontDescriptorWithName:(NSString *)name matrix:(NSAffineTransform *)matrix;
 + fontDescriptorWithName:(NSString *)name size:(CGFloat)pointSize;
 
-- (NSDictionary *)fontAttributes;
+@property (readonly, strong) NSDictionary *fontAttributes;
 
 - objectForKey:(NSString *)attributeKey;
 
-- (CGFloat)pointSize;
-- (NSAffineTransform *)matrix;
-- (NSFontSymbolicTraits)symbolicTraits;
+@property (readonly) CGFloat pointSize;
+@property (readonly, strong) NSAffineTransform *matrix;
+@property (readonly) NSFontSymbolicTraits symbolicTraits;
 
 - (NSFontDescriptor *)fontDescriptorByAddingAttributes:(NSDictionary *)attributes;
 - (NSFontDescriptor *)fontDescriptorWithFace:(NSString *)face;

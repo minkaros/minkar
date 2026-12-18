@@ -10,6 +10,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <sys/param.h>
 #import <objc/runtime.h>
 #import <Foundation/NSAttributedString.h>
+
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string, and no source in the tree has it. It holds its
+   own name (decided 16 Dec 2026). */
+NSString *const NSPresentationIntentAttributeName=@"NSPresentationIntentAttributeName";
 #import <Foundation/NSMutableAttributedString.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSDictionary.h>

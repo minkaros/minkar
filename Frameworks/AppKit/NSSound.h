@@ -53,26 +53,26 @@ APPKIT_EXPORT NSString *const NSSoundPboardType;
 - (void)writeToPasteboard:(NSPasteboard *)pasteboard;
 
 - (BOOL)setName:(NSSoundName)name;
-- (NSSoundName)name;
+@property (readonly) NSSoundName name;
 
 - (BOOL)play;
 - (BOOL)pause;
 - (BOOL)resume;
 - (BOOL)stop;
-- (BOOL)isPlaying;
+@property (readonly, getter=isPlaying) BOOL playing;
 
-- (id<NSSoundDelegate>)delegate;
+@property (assign) id<NSSoundDelegate> delegate;
 - (void)setDelegate:(id<NSSoundDelegate>)delegate;
-- (NSTimeInterval)duration;
-- (float)volume;
+@property (readonly) NSTimeInterval duration;
+@property float volume;
 - (void)setVolume:(float)volume;
-- (NSTimeInterval)currentTime;
+@property NSTimeInterval currentTime;
 - (void)setCurrentTime:(NSTimeInterval)seconds;
-- (BOOL)loops;
+@property BOOL loops;
 - (void)setLoops:(BOOL)loops;
-- (NSSoundPlaybackDeviceIdentifier)playbackDeviceIdentifier;
+@property NSSoundPlaybackDeviceIdentifier playbackDeviceIdentifier;
 - (void)setPlaybackDeviceIdentifier:(NSSoundPlaybackDeviceIdentifier)identifier;
-- (NSArray *)channelMapping;
+@property (strong) NSArray *channelMapping;
 - (void)setChannelMapping:(NSArray *)mapping;
 
 @end

@@ -12,40 +12,40 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSImage, NSView, NSRunningApplication, NSScreen;
 
-APPKIT_EXPORT NSString *const NSWorkspaceWillPowerOffNotification;
+APPKIT_EXPORT NSNotificationName const NSWorkspaceWillPowerOffNotification NS_SWIFT_NAME(NSWorkspace.willPowerOffNotification);
 
 /* On the workspace's notification center; their NSWorkspaceApplicationKey
  * is the NSRunningApplication. */
-APPKIT_EXPORT NSString *const NSWorkspaceDidLaunchApplicationNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidTerminateApplicationNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidActivateApplicationNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidDeactivateApplicationNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidHideApplicationNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidUnhideApplicationNotification;
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidLaunchApplicationNotification NS_SWIFT_NAME(NSWorkspace.didLaunchApplicationNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidTerminateApplicationNotification NS_SWIFT_NAME(NSWorkspace.didTerminateApplicationNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification NS_SWIFT_NAME(NSWorkspace.accessibilityDisplayOptionsDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidActivateApplicationNotification NS_SWIFT_NAME(NSWorkspace.didActivateApplicationNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidDeactivateApplicationNotification NS_SWIFT_NAME(NSWorkspace.didDeactivateApplicationNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidHideApplicationNotification NS_SWIFT_NAME(NSWorkspace.didHideApplicationNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidUnhideApplicationNotification NS_SWIFT_NAME(NSWorkspace.didUnhideApplicationNotification);
 APPKIT_EXPORT NSString *const NSWorkspaceApplicationKey;
 
 APPKIT_EXPORT NSString *const NSWorkspaceRecycleOperation;
 
 /* Volumes mounted, unmounted and renamed, on the workspace's notification
    center: NSDevicePath and the keys below. */
-APPKIT_EXPORT NSString *const NSWorkspaceWillUnmountNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidMountNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidUnmountNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidRenameVolumeNotification;
+APPKIT_EXPORT NSNotificationName const NSWorkspaceWillUnmountNotification NS_SWIFT_NAME(NSWorkspace.willUnmountNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidMountNotification NS_SWIFT_NAME(NSWorkspace.didMountNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidUnmountNotification NS_SWIFT_NAME(NSWorkspace.didUnmountNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidRenameVolumeNotification NS_SWIFT_NAME(NSWorkspace.didRenameVolumeNotification);
 APPKIT_EXPORT NSString *const NSWorkspaceVolumeLocalizedNameKey;
 APPKIT_EXPORT NSString *const NSWorkspaceVolumeURLKey;
 APPKIT_EXPORT NSString *const NSWorkspaceVolumeOldLocalizedNameKey;
 APPKIT_EXPORT NSString *const NSWorkspaceVolumeOldURLKey;
-APPKIT_EXPORT NSString *const NSWorkspaceDidWakeNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceWillSleepNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceScreensDidSleepNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceScreensDidWakeNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceSessionDidBecomeActiveNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceSessionDidResignActiveNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidChangeFileLabelsNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceActiveSpaceDidChangeNotification;
-APPKIT_EXPORT NSString *const NSWorkspaceDidPerformFileOperationNotification;
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidWakeNotification NS_SWIFT_NAME(NSWorkspace.didWakeNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceWillSleepNotification NS_SWIFT_NAME(NSWorkspace.willSleepNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceScreensDidSleepNotification NS_SWIFT_NAME(NSWorkspace.screensDidSleepNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceScreensDidWakeNotification NS_SWIFT_NAME(NSWorkspace.screensDidWakeNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceSessionDidBecomeActiveNotification NS_SWIFT_NAME(NSWorkspace.sessionDidBecomeActiveNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceSessionDidResignActiveNotification NS_SWIFT_NAME(NSWorkspace.sessionDidResignActiveNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidChangeFileLabelsNotification NS_SWIFT_NAME(NSWorkspace.didChangeFileLabelsNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceActiveSpaceDidChangeNotification NS_SWIFT_NAME(NSWorkspace.activeSpaceDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSWorkspaceDidPerformFileOperationNotification NS_SWIFT_NAME(NSWorkspace.didPerformFileOperationNotification);
 
 typedef NS_OPTIONS(NSUInteger, NSWorkspaceLaunchOptions) {
     NSWorkspaceLaunchAndPrint = 0x00000002,
@@ -118,7 +118,7 @@ APPKIT_EXPORT NSString *const NSWorkspaceDesktopImageFillColorKey;    /* NSColor
 
 @property (class, readonly, strong) NSWorkspace *sharedWorkspace;
 
-- (NSNotificationCenter *)notificationCenter;
+@property (readonly, strong) NSNotificationCenter *notificationCenter;
 
 - (NSImage *)iconForFile:(NSString *)path;
 - (NSImage *)iconForFiles:(NSArray *)array;
@@ -157,9 +157,9 @@ APPKIT_EXPORT NSString *const NSWorkspaceDesktopImageFillColorKey;    /* NSColor
 - (BOOL)getInfoForFile:(NSString *)path application:(NSString **)application type:(NSString **)type;
 
 - (void)checkForRemovableMedia;
-- (NSArray *)mountNewRemovableMedia;
-- (NSArray *)mountedRemovableMedia;
-- (NSArray *)mountedLocalVolumePaths;
+@property (readonly, strong) NSArray *mountNewRemovableMedia;
+@property (readonly, strong) NSArray *mountedRemovableMedia;
+@property (readonly, strong) NSArray *mountedLocalVolumePaths;
 
 - (BOOL)unmountAndEjectDeviceAtPath:(NSString *)path;
 - (BOOL)unmountAndEjectDeviceAtURL:(NSURL *)url error:(NSError **)error;
@@ -175,14 +175,14 @@ APPKIT_EXPORT NSString *const NSWorkspaceDesktopImageFillColorKey;    /* NSColor
 - (NSString *)absolutePathForAppBundleWithIdentifier:(NSString *)identifier;
 - (NSString *)pathForApplication:(NSString *)application;
 - (NSString *)fullPathForApplication:(NSString *)application;
-- (NSArray *)launchedApplications;
-- (NSArray *)runningApplications;
+@property (readonly, strong) NSArray *launchedApplications;
+@property (readonly, strong) NSArray *runningApplications;
 
 /* The desktop picture of each screen (API 19). */
 -(BOOL)setDesktopImageURL:(NSURL *)url forScreen:(NSScreen *)screen options:(NSDictionary *)options error:(NSError **)error;
 -(NSURL *)desktopImageURLForScreen:(NSScreen *)screen;
 -(NSDictionary *)desktopImageOptionsForScreen:(NSScreen *)screen;
-- (NSRunningApplication *)frontmostApplication;
+@property (readonly, strong) NSRunningApplication *frontmostApplication;
 - (BOOL)launchApplication:(NSString *)application;
 - (BOOL)launchApplication:(NSString *)application showIcon:(BOOL)showIcon autolaunch:(BOOL)autolaunch;
 - (BOOL)launchAppWithBundleIdentifier:(NSString *)bundleIdentifier options:(NSWorkspaceLaunchOptions)options additionalEventParamDescriptor:(id)descriptor launchIdentifier:(NSNumber **)identifier;
@@ -199,7 +199,7 @@ APPKIT_EXPORT NSString *const NSWorkspaceDesktopImageFillColorKey;    /* NSColor
 - (void)openURLs:(NSArray<NSURL *> *)urls withApplicationAtURL:(NSURL *)applicationURL configuration:(NSWorkspaceOpenConfiguration *)configuration completionHandler:(void (^)(NSRunningApplication *app, NSError *error))completionHandler;
 
 - (void)findApplications;
-- (NSDictionary *)activeApplication;
+@property (readonly, strong) NSDictionary *activeApplication;
 - (void)hideOtherApplications;
 
 - (NSInteger)extendPowerOffBy:(NSInteger)milliseconds;

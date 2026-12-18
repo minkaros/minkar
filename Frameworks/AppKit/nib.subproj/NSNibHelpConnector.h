@@ -13,8 +13,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSString *_marker;
 }
 
-- file;
-- marker;
+@property (strong) id file;
+@property (strong) id marker;
 
 - (void)setFile:(NSString *)file;
 - (void)setMarker:(NSString *)marker;

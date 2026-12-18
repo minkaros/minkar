@@ -25,7 +25,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - initWithName:(NSString *)name;
 
-- (NSString *)name;
+@property (readonly, strong) NSString *name;
 
 - (NSFontTypeface *)typefaceWithName:(NSString *)name;
 - (NSFontTypeface *)typefaceWithTraits:(NSFontTraitMask)traits;
@@ -33,6 +33,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)addTypeface:(NSFontTypeface *)typeface;
 - (void)addTypefaces:(NSArray *)typefaces;
 
-- (NSArray *)typefaces;
+@property (readonly, strong) NSArray *typefaces;
 
 @end

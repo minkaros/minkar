@@ -2,6 +2,10 @@
 #import <QuartzCore/CALayer.h>
 #import <QuartzCore/CAConstraintLayoutManager.h>
 #import <QuartzCore/CAShapeLayer.h>
+#import <QuartzCore/CAGradientLayer.h>
+#import <QuartzCore/CAEmitterLayer.h>
+#import <QuartzCore/CAKeyframeAnimation.h>
+#import <QuartzCore/CASpringAnimation.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <QuartzCore/CAOpenGLLayer.h>
 #import <QuartzCore/CARenderer.h>

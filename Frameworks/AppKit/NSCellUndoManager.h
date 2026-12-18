@@ -15,10 +15,10 @@
     NSUndoManager *_nextUndoManager;
 }
 
-- (BOOL)canUndo;
+@property (readonly) BOOL canUndo;
 - (void)undo;
 
-- (BOOL)canRedo;
+@property (readonly) BOOL canRedo;
 - (void)redo;
 
 - (void)setNextUndoManager:(NSUndoManager *)manager;

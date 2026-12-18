@@ -1,0 +1,23 @@
+--- a/Sources/SwiftCrossUI/State/State.swift
++++ b/Sources/SwiftCrossUI/State/State.swift
+@@ -76,18 +76,8 @@
+         implementation = StateImpl(initialStorage: Storage(initialValue))
+     }
+ 
+-    #if canImport(Darwin)
+-        // NB: Needed to prevent deprecation warnings for `Observable` types, which
+-        // *are* supported
+-        // Causes a compilation error on Windows and Linux where
+-        // ObservationPolyfillCore.Observable just uses standard Observable
+-        // under the hood.
+-        public init(wrappedValue initialValue: Value)
+-            where Value: ObservationPolyfillCore.Observable & AnyObject
+-        {
+-            implementation = StateImpl(initialStorage: Storage(initialValue))
+-        }
+-    #endif
++    // Minkar: Observation is the runtime's own (no polyfill), so the
++    // polyfill's initializer would redeclare the one above.
+ }
+ 
+ extension State: SnapshottableProperty {

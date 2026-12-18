@@ -59,6 +59,11 @@ CORETEXT_EXPORT const CFStringRef kCTFontSlantTrait;
 /* A feature setting (kCTFontFeatureSettingsAttribute's entries). */
 CORETEXT_EXPORT const CFStringRef kCTFontFeatureTypeIdentifierKey;
 CORETEXT_EXPORT const CFStringRef kCTFontFeatureSelectorIdentifierKey;
+/* A feature's name and selectors, and a selector's name, as feature
+   dictionaries describe them. */
+CORETEXT_EXPORT const CFStringRef kCTFontFeatureTypeNameKey;
+CORETEXT_EXPORT const CFStringRef kCTFontFeatureTypeSelectorsKey;
+CORETEXT_EXPORT const CFStringRef kCTFontFeatureSelectorNameKey;
 CORETEXT_EXPORT const CFStringRef kCTFontOpenTypeFeatureTag;
 CORETEXT_EXPORT const CFStringRef kCTFontOpenTypeFeatureValue;
 

@@ -47,6 +47,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + (NSAttributedString *)attributedStringWithData:(NSData *)data;
 + (NSAttributedString *)attributedStringWithContentsOfFile:(NSString *)path;
 
-- (NSAttributedString *)parseAttributedString;
+@property (readonly, strong) NSAttributedString *parseAttributedString;
 
 @end

@@ -15,7 +15,7 @@
 }
 
 - (void)ignoreWord:(NSString *)word;
-- (NSArray *)ignoredWords;
+@property (strong) NSArray *ignoredWords;
 - (void)setIgnoredWords:(NSArray *)words;
 
 @end

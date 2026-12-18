@@ -15,11 +15,11 @@
     NSKeyValueObservingOptions _options;
 }
 - initWithKeyPath:(NSString *)keyPath observer:(id)observer object:(id)object;
-- (id)observer;
-- (id)keyPath;
+@property (readonly, strong) id observer;
+@property (readonly, strong) id keyPath;
 - (void)setNotifyObject:(BOOL)val;
-- (void *)context;
-- (NSKeyValueObservingOptions)options;
+@property (readonly) void *context;
+@property (readonly) NSKeyValueObservingOptions options;
 @end
 
 void NSStringKVCSplitOnDot(NSString *self, NSString **before, NSString **after);

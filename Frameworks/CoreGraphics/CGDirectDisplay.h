@@ -175,6 +175,11 @@ COREGRAPHICS_EXPORT CGContextRef CGDisplayGetDrawingContext(CGDirectDisplayID di
 // Creating images. These are deprecated in 14.4+ but not in 10.15!
 COREGRAPHICS_EXPORT CGImageRef CGDisplayCreateImage(CGDirectDisplayID displayID); 
 COREGRAPHICS_EXPORT CGImageRef CGDisplayCreateImageForRect(CGDirectDisplayID display, CGRect rect);
+/* Whether the process may capture the screen, and asking for it: true,
+   as Minkar has no privacy permissions, whenever the window server
+   answers. */
+COREGRAPHICS_EXPORT bool CGPreflightScreenCaptureAccess(void);
+COREGRAPHICS_EXPORT bool CGRequestScreenCaptureAccess(void);
 
 // Configuring displays
 COREGRAPHICS_EXPORT CGError CGBeginDisplayConfiguration(CGDisplayConfigRef *config);

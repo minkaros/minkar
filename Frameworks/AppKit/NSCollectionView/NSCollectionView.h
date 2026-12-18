@@ -40,20 +40,20 @@ typedef NS_OPTIONS(NSUInteger, NSCollectionViewScrollPosition) {
     NSIndexSet *_selectionIndexes;
 }
 
-- (NSArray *)content;
-- (NSCollectionViewItem *)itemPrototype;
+@property (strong) NSArray *content;
+@property (strong) NSCollectionViewItem *itemPrototype;
 
 - (BOOL)isSelectable;
 
-- (NSSize)minItemSize;
-- (NSSize)maxItemSize;
+@property NSSize minItemSize;
+@property NSSize maxItemSize;
 
-- (NSUInteger)maxNumberOfRows;
-- (NSUInteger)maxNumberOfColumns;
+@property NSUInteger maxNumberOfRows;
+@property NSUInteger maxNumberOfColumns;
 
-- (NSArray *)backgroundColors;
-- (BOOL)allowsMultipleSelection;
-- (NSIndexSet *)selectionIndexes;
+@property (strong) NSArray *backgroundColors;
+@property BOOL allowsMultipleSelection;
+@property (strong) NSIndexSet *selectionIndexes;
 
 - (void)setContent:(NSArray *)value;
 - (void)setItemPrototype:(NSCollectionViewItem *)value;
@@ -68,7 +68,7 @@ typedef NS_OPTIONS(NSUInteger, NSCollectionViewScrollPosition) {
 - (void)setAllowsMultipleSelection:(BOOL)value;
 - (void)setSelectionIndexes:(NSIndexSet *)value;
 
-- (BOOL)isFirstResponder;
+@property (readonly, getter=isFirstResponder) BOOL firstResponder;
 - (NSCollectionViewItem *)newItemForRepresentedObject:object;
 
 /* Minkar: as properties too, for dot syntax. */
@@ -93,8 +93,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSCollectionViewItem *)itemAtIndexPath:(NSIndexPath *)indexPath;
 - (nullable NSCollectionViewItem *)itemAtIndex:(NSUInteger)index;
 - (nullable NSIndexPath *)indexPathForItem:(NSCollectionViewItem *)item;
-- (NSArray<NSCollectionViewItem *> *)visibleItems;
-- (NSSet<NSIndexPath *> *)indexPathsForVisibleItems;
+@property (readonly, strong) NSArray<NSCollectionViewItem *> *visibleItems;
+@property (readonly, strong) NSSet<NSIndexPath *> *indexPathsForVisibleItems;
 - (nullable NSCollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)indexPath;
 - (NSRect)frameForItemAtIndex:(NSUInteger)index;
 @property (copy) NSSet<NSIndexPath *> *selectionIndexPaths;

@@ -48,6 +48,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSView *_subview;
 }
 
-- (NSColorPanel *)colorPanel;
+@property (readonly, strong) NSColorPanel *colorPanel;
 
 @end

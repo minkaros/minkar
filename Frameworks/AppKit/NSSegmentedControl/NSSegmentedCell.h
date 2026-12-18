@@ -22,9 +22,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _firstTrackingSegmentInitialState;
 }
 
-- (NSInteger)segmentCount;
-- (NSSegmentStyle)segmentStyle;
-- (NSSegmentSwitchTracking)trackingMode;
+@property NSInteger segmentCount;
+@property NSSegmentStyle segmentStyle;
+@property NSSegmentSwitchTracking trackingMode;
 
 - (NSInteger)tagForSegment:(NSInteger)segment;
 - (NSImage *)imageForSegment:(NSInteger)segment;
@@ -35,7 +35,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (CGFloat)widthForSegment:(NSInteger)segment;
 - (NSImageScaling)imageScalingForSegment:(NSInteger)segment;
 
-- (NSInteger)selectedSegment;
+@property NSInteger selectedSegment;
 - (BOOL)isSelectedForSegment:(NSInteger)segment;
 
 - (void)setSegmentCount:(NSInteger)count;

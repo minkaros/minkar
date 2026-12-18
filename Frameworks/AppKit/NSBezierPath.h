@@ -17,35 +17,35 @@ typedef NS_ENUM(NSUInteger, NSBezierPathElement) {
     NSBezierPathElementLineTo,
     NSBezierPathElementCurveTo,
     NSBezierPathElementClosePath,
-    NSMoveToBezierPathElement = NSBezierPathElementMoveTo,
-    NSLineToBezierPathElement = NSBezierPathElementLineTo,
-    NSCurveToBezierPathElement = NSBezierPathElementCurveTo,
-    NSClosePathBezierPathElement = NSBezierPathElementClosePath,
+    NSMoveToBezierPathElement NS_SWIFT_UNAVAILABLE("Use NSBezierPathElementMoveTo") = NSBezierPathElementMoveTo,
+    NSLineToBezierPathElement NS_SWIFT_UNAVAILABLE("Use NSBezierPathElementLineTo") = NSBezierPathElementLineTo,
+    NSCurveToBezierPathElement NS_SWIFT_UNAVAILABLE("Use NSBezierPathElementCurveTo") = NSBezierPathElementCurveTo,
+    NSClosePathBezierPathElement NS_SWIFT_UNAVAILABLE("Use NSBezierPathElementClosePath") = NSBezierPathElementClosePath,
 };
 
 typedef NS_ENUM(NSUInteger, NSLineJoinStyle) {
     NSLineJoinStyleMiter,
     NSLineJoinStyleRound,
     NSLineJoinStyleBevel,
-    NSMiterLineJoinStyle = NSLineJoinStyleMiter,
-    NSRoundLineJoinStyle = NSLineJoinStyleRound,
-    NSBevelLineJoinStyle = NSLineJoinStyleBevel,
+    NSMiterLineJoinStyle NS_SWIFT_UNAVAILABLE("Use NSLineJoinStyleMiter") = NSLineJoinStyleMiter,
+    NSRoundLineJoinStyle NS_SWIFT_UNAVAILABLE("Use NSLineJoinStyleRound") = NSLineJoinStyleRound,
+    NSBevelLineJoinStyle NS_SWIFT_UNAVAILABLE("Use NSLineJoinStyleBevel") = NSLineJoinStyleBevel,
 };
 
 typedef NS_ENUM(NSUInteger, NSLineCapStyle) {
     NSLineCapStyleButt,
     NSLineCapStyleRound,
     NSLineCapStyleSquare,
-    NSButtLineCapStyle = NSLineCapStyleButt,
-    NSRoundLineCapStyle = NSLineCapStyleRound,
-    NSSquareLineCapStyle = NSLineCapStyleSquare,
+    NSButtLineCapStyle NS_SWIFT_UNAVAILABLE("Use NSLineCapStyleButt") = NSLineCapStyleButt,
+    NSRoundLineCapStyle NS_SWIFT_UNAVAILABLE("Use NSLineCapStyleRound") = NSLineCapStyleRound,
+    NSSquareLineCapStyle NS_SWIFT_UNAVAILABLE("Use NSLineCapStyleSquare") = NSLineCapStyleSquare,
 };
 
 typedef NS_ENUM(NSUInteger, NSWindingRule) {
     NSWindingRuleNonZero,
     NSWindingRuleEvenOdd,
-    NSNonZeroWindingRule = NSWindingRuleNonZero,
-    NSEvenOddWindingRule = NSWindingRuleEvenOdd,
+    NSNonZeroWindingRule NS_SWIFT_UNAVAILABLE("Use NSWindingRuleNonZero") = NSWindingRuleNonZero,
+    NSEvenOddWindingRule NS_SWIFT_UNAVAILABLE("Use NSWindingRuleEvenOdd") = NSWindingRuleEvenOdd,
 };
 
 @interface NSBezierPath : NSObject <NSCopying> {
@@ -99,18 +99,18 @@ typedef NS_ENUM(NSUInteger, NSWindingRule) {
 + (void)drawPackedGlyphs:(const char *)packed atPoint:(NSPoint)point;
 + (void)clipRect:(NSRect)rect;
 
-- (CGFloat)lineWidth;
-- (CGFloat)miterLimit;
-- (CGFloat)flatness;
-- (NSWindingRule)windingRule;
-- (NSLineCapStyle)lineCapStyle;
-- (NSLineJoinStyle)lineJoinStyle;
+@property CGFloat lineWidth;
+@property CGFloat miterLimit;
+@property CGFloat flatness;
+@property NSWindingRule windingRule;
+@property NSLineCapStyle lineCapStyle;
+@property NSLineJoinStyle lineJoinStyle;
 
 - (void)getLineDash:(CGFloat *)dashes count:(NSInteger *)count phase:(CGFloat *)phase;
 
-- (BOOL)cachesBezierPath;
+@property BOOL cachesBezierPath;
 
-- (NSInteger)elementCount;
+@property (readonly) NSInteger elementCount;
 - (NSBezierPathElement)elementAtIndex:(NSInteger)index;
 - (NSBezierPathElement)elementAtIndex:(NSInteger)index associatedPoints:(NSPoint *)points;
 
@@ -123,15 +123,17 @@ typedef NS_ENUM(NSUInteger, NSWindingRule) {
 - (void)setLineDash:(const CGFloat *)dashes count:(NSInteger)count phase:(CGFloat)phase;
 - (void)setCachesBezierPath:(BOOL)flag;
 
-- (BOOL)isEmpty;
-- (NSRect)bounds;
-- (NSRect)controlPointBounds;
+@property (readonly, getter=isEmpty) BOOL empty;
+@property (readonly) NSRect bounds;
+@property (readonly) NSRect controlPointBounds;
 - (BOOL)containsPoint:(NSPoint)point;
-- (NSPoint)currentPoint;
+@property (readonly) NSPoint currentPoint;
 
 - (void)moveToPoint:(NSPoint)point;
 - (void)lineToPoint:(NSPoint)point;
 - (void)curveToPoint:(NSPoint)point controlPoint1:(NSPoint)cp1 controlPoint2:(NSPoint)cp2;
+/* A quadratic curve (API 14), kept as the cubic curve it equals. */
+- (void)curveToPoint:(NSPoint)point controlPoint:(NSPoint)controlPoint;
 - (void)closePath;
 - (void)relativeMoveToPoint:(NSPoint)point;
 - (void)relativeLineToPoint:(NSPoint)point;
@@ -153,8 +155,8 @@ typedef NS_ENUM(NSUInteger, NSWindingRule) {
 - (void)removeAllPoints;
 - (void)setAssociatedPoints:(NSPoint *)points atIndex:(NSInteger)index;
 
-- (NSBezierPath *)bezierPathByFlatteningPath;
-- (NSBezierPath *)bezierPathByReversingPath;
+@property (readonly, strong) NSBezierPath *bezierPathByFlatteningPath;
+@property (readonly, strong) NSBezierPath *bezierPathByReversingPath;
 
 - (void)stroke;
 - (void)fill;

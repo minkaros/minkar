@@ -101,6 +101,9 @@ CORETEXT_EXPORT CTFontRef CTFontCreateWithGraphicsFont(CGFontRef cgFont, CGFloat
 CORETEXT_EXPORT CTFontRef CTFontCreateUIFontForLanguage(CTFontUIFontType uiFontType, CGFloat size, CT_FONT_LANGUAGE language);
 CORETEXT_EXPORT CFStringRef CTFontCopyFullName(CTFontRef self);
 CORETEXT_EXPORT CGFloat CTFontGetSize(CTFontRef self);
+/* The font's transformation matrix: the identity, as Minkar's fonts are
+   not transformed (a matrix given when one is made is not applied). */
+CORETEXT_EXPORT CGAffineTransform CTFontGetMatrix(CTFontRef font);
 CORETEXT_EXPORT size_t CTFontGetGlyphCount(CTFontRef self);
 CORETEXT_EXPORT bool CTFontGetGlyphsForCharacters(CTFontRef self, const UniChar *characters, CGGlyph *glyphs, size_t count);
 /* The glyph of a PostScript glyph name, or 0. */

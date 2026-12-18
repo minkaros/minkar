@@ -45,6 +45,18 @@ typedef NS_OPTIONS(NSUInteger, NSDragOperation) {
 - (void)resetSpringLoading;
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSDraggingDestination <NSObject>
+@optional
+- (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender;
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender;
+- (void)concludeDragOperation:(id<NSDraggingInfo>)sender;
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender;
+- (void)draggingExited:(id<NSDraggingInfo>)sender;
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSDragging_destination)
 - (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender;
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)sender;
@@ -54,14 +66,17 @@ typedef NS_OPTIONS(NSUInteger, NSDragOperation) {
 - (void)draggingExited:(id<NSDraggingInfo>)sender;
 - (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender;
 
-- (BOOL)wantsPeriodicDraggingUpdates;
+@property (readonly) BOOL wantsPeriodicDraggingUpdates;
 @end
+#endif
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSDragging_source)
-- (BOOL)ignoreModifierKeysWhileDragging;
+@property (readonly) BOOL ignoreModifierKeysWhileDragging;
 - (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)flag;
 - (void)draggedImage:(NSImage *)image beganAt:(NSPoint)point;
 - (void)draggedImage:(NSImage *)image movedTo:(NSPoint)point;
 - (void)draggedImage:(NSImage *)image endedAt:(NSPoint)point operation:(NSDragOperation)operation;
 - (NSArray *)namesOfPromisedFilesDroppedAtDestination:(NSURL *)destination;
 @end
+#endif

@@ -34,6 +34,9 @@ NSString * const NSMigratePersistentStoresAutomaticallyOption=@"NSMigratePersist
 NSString * const NSInferMappingModelAutomaticallyOption=@"NSInferMappingModelAutomaticallyOption";
 NSString * const NSReadOnlyPersistentStoreOption=@"NSReadOnlyPersistentStoreOption";
 NSString * const NSSQLitePragmasOption=@"NSSQLitePragmasOption";
+/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string. It holds its own name (decided 16 Dec 2026). */
+NSString * const NSSQLiteManualVacuumOption=@"NSSQLiteManualVacuumOption";
 
 NSString * const NSPersistentStoreCoordinatorStoresDidChangeNotification=@"NSPersistentStoreCoordinatorStoresDidChangeNotification";
 NSString * const NSAddedPersistentStoresKey=@"NSAddedPersistentStoresKey";

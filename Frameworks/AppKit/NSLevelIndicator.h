@@ -12,16 +12,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @interface NSLevelIndicator : NSControl
 
-- (NSLevelIndicatorStyle)levelIndicatorStyle;
+@property NSLevelIndicatorStyle levelIndicatorStyle;
 - (void)setLevelIndicatorStyle:(NSLevelIndicatorStyle)style;
 
-- (double)minValue;
-- (double)maxValue;
-- (double)warningValue;
-- (double)criticalValue;
-- (NSInteger)numberOfTickMarks;
-- (NSInteger)numberOfMajorTickMarks;
-- (NSTickMarkPosition)tickMarkPosition;
+@property double minValue;
+@property double maxValue;
+@property double warningValue;
+@property double criticalValue;
+@property NSInteger numberOfTickMarks;
+@property NSInteger numberOfMajorTickMarks;
+@property NSTickMarkPosition tickMarkPosition;
 
 - (void)setMinValue:(double)value;
 - (void)setMaxValue:(double)value;

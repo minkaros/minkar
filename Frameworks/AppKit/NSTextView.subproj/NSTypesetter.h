@@ -42,11 +42,11 @@ typedef enum {
 
 + sharedSystemTypesetter;
 
-- (NSTypesetterBehavior)typesetterBehavior;
-- (float)hyphenationFactor;
-- (CGFloat)lineFragmentPadding;
-- (BOOL)usesFontLeading;
-- (BOOL)bidiProcessingEnabled;
+@property NSTypesetterBehavior typesetterBehavior;
+@property float hyphenationFactor;
+@property CGFloat lineFragmentPadding;
+@property BOOL usesFontLeading;
+@property BOOL bidiProcessingEnabled;
 
 - (void)setTypesetterBehavior:(NSTypesetterBehavior)behavior;
 - (void)setHyphenationFactor:(float)factor;
@@ -86,19 +86,19 @@ typedef enum {
 - (NSRect)boundingBoxForControlGlyphAtIndex:(NSUInteger)glyphIndex forTextContainer:(NSTextContainer *)textContainer proposedLineFragment:(NSRect)proposedRect glyphPosition:(NSPoint)glyphPosition characterIndex:(NSUInteger)characterIndex;
 //--
 
-- (NSAttributedString *)attributedString;
-- (NSDictionary *)attributesForExtraLineFragment;
+@property (strong) NSAttributedString *attributedString;
+@property (readonly, strong) NSDictionary *attributesForExtraLineFragment;
 
-- (NSLayoutManager *)layoutManager;
+@property (readonly, strong) NSLayoutManager *layoutManager;
 
-- (NSArray *)textContainers;
-- (NSTextContainer *)currentTextContainer;
+@property (readonly, strong) NSArray *textContainers;
+@property (readonly, strong) NSTextContainer *currentTextContainer;
 
-- (NSParagraphStyle *)currentParagraphStyle;
-- (NSRange)paragraphCharacterRange;
-- (NSRange)paragraphGlyphRange;
-- (NSRange)paragraphSeparatorCharacterRange;
-- (NSRange)paragraphSeparatorGlyphRange;
+@property (readonly, strong) NSParagraphStyle *currentParagraphStyle;
+@property (readonly) NSRange paragraphCharacterRange;
+@property (readonly) NSRange paragraphGlyphRange;
+@property (readonly) NSRange paragraphSeparatorCharacterRange;
+@property (readonly) NSRange paragraphSeparatorGlyphRange;
 - (NSTypesetterControlCharacterAction)actionForControlCharacterAtIndex:(NSUInteger)characterIndex;
 - (NSFont *)substituteFontForFont:(NSFont *)font;
 

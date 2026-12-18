@@ -19,7 +19,7 @@ extern const float NSStringDrawerLargeDimension;
     NSTextContainer *_textContainer;
 }
 
-+ (NSStringDrawer *)sharedStringDrawer;
+@property (class, readonly, strong) NSStringDrawer *sharedStringDrawer;
 
 // Use a size of NSZeroSize for unlimited dimensions.
 - (NSSize)sizeOfString:(NSString *)string withAttributes:(NSDictionary *)attributes inSize:(NSSize)maxSize;

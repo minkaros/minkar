@@ -27,14 +27,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSMutableArray *_objectValues;
 }
 
-- dataSource;
-- (BOOL)usesDataSource;
+@property (assign) id dataSource;
+@property BOOL usesDataSource;
 - (BOOL)isButtonBordered;
-- (CGFloat)itemHeight;
-- (BOOL)hasVerticalScroller;
-- (NSSize)intercellSpacing;
-- (BOOL)completes;
-- (NSInteger)numberOfVisibleItems;
+@property CGFloat itemHeight;
+@property BOOL hasVerticalScroller;
+@property NSSize intercellSpacing;
+@property BOOL completes;
+@property NSInteger numberOfVisibleItems;
 
 - (void)setDataSource:value;
 - (void)setUsesDataSource:(BOOL)value;
@@ -45,8 +45,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)setCompletes:(BOOL)completes;
 - (void)setNumberOfVisibleItems:(NSInteger)value;
 
-- (NSInteger)numberOfItems;
-- (NSArray *)objectValues;
+@property (readonly) NSInteger numberOfItems;
+@property (readonly, strong) NSArray *objectValues;
 - itemObjectValueAtIndex:(NSInteger)index;
 - (NSInteger)indexOfItemWithObjectValue:object;
 - (void)addItemWithObjectValue:object;
@@ -56,8 +56,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)removeItemWithObjectValue:value;
 - (void)insertItemWithObjectValue:value atIndex:(NSInteger)index;
 
-- (NSInteger)indexOfSelectedItem;
-- objectValueOfSelectedItem;
+@property (readonly) NSInteger indexOfSelectedItem;
+@property (readonly, strong) id objectValueOfSelectedItem;
 - (void)selectItemAtIndex:(NSInteger)index;
 - (void)selectItemWithObjectValue:value;
 - (void)deselectItemAtIndex:(NSInteger)index;
@@ -74,9 +74,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @property (getter=isButtonBordered) BOOL buttonBordered;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSComboBoxCell_dataSource)
 - (NSString *)comboBoxCell:(NSComboBoxCell *)cell completedString:(NSString *)string;
 @end
+#endif
 
 /* What gives a combo box cell its items when it uses a data source. */
 @protocol NSComboBoxCellDataSource <NSObject>

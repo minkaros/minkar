@@ -23,8 +23,8 @@ enum {
     BOOL _isFloatingPanel;
 }
 
-- (BOOL)worksWhenModal;
-- (BOOL)becomesKeyOnlyIfNeeded;
+@property BOOL worksWhenModal;
+@property BOOL becomesKeyOnlyIfNeeded;
 - (BOOL)isFloatingPanel;
 
 - (void)setWorksWhenModal:(BOOL)flag;

@@ -11,6 +11,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // Reviewed for API completeness against 10.6.
 
 #import <AppKit/NSResponder.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSUserInterfaceLayout.h>
 #import <AppKit/NSAppearance.h>
 #import <AppKit/NSGraphics.h>
@@ -43,7 +44,7 @@ typedef enum {
     NSGrooveBorder
 } NSBorderType;
 
-enum {
+typedef NS_ENUM(NSInteger, NSViewLayerContentsPlacement) {
     NSViewLayerContentsPlacementScaleAxesIndependently = 0,
     NSViewLayerContentsPlacementScaleProportionallyToFit,
     NSViewLayerContentsPlacementScaleProportionallyToFill,
@@ -57,25 +58,23 @@ enum {
     NSViewLayerContentsPlacementLeft,
     NSViewLayerContentsPlacementTopLeft
 };
-typedef NSInteger NSViewLayerContentsPlacement;
 
-enum {
+typedef NS_ENUM(NSInteger, NSViewLayerContentsRedrawPolicy) {
     NSViewLayerContentsRedrawNever = 0,
     NSViewLayerContentsRedrawOnSetNeedsDisplay,
     NSViewLayerContentsRedrawDuringViewResize,
     NSViewLayerContentsRedrawBeforeViewResize
 };
-typedef NSInteger NSViewLayerContentsRedrawPolicy;
 
-APPKIT_EXPORT NSString *const NSViewFrameDidChangeNotification;
-APPKIT_EXPORT NSString *const NSViewDidUpdateTrackingAreasNotification;
-APPKIT_EXPORT NSString *const NSViewBoundsDidChangeNotification;
-APPKIT_EXPORT NSString *const NSViewGlobalFrameDidChangeNotification;
-APPKIT_EXPORT NSString *const NSViewFocusDidChangeNotification;
+APPKIT_EXPORT NSNotificationName const NSViewFrameDidChangeNotification NS_SWIFT_NAME(NSView.frameDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSViewDidUpdateTrackingAreasNotification NS_SWIFT_NAME(NSView.didUpdateTrackingAreasNotification);
+APPKIT_EXPORT NSNotificationName const NSViewBoundsDidChangeNotification NS_SWIFT_NAME(NSView.boundsDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSViewGlobalFrameDidChangeNotification NS_SWIFT_NAME(NSView.globalFrameDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSViewFocusDidChangeNotification NS_SWIFT_NAME(NSView.focusDidChangeNotification);
 
 /* A name for a view, menu item, window... that state restoration and
    table cell reuse find it by. */
-typedef NSString *NSUserInterfaceItemIdentifier;
+typedef NSString *NSUserInterfaceItemIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 
 @protocol NSUserInterfaceItemIdentification
 @property (copy) NSUserInterfaceItemIdentifier identifier;
@@ -131,71 +130,70 @@ typedef NSString *NSUserInterfaceItemIdentifier;
     id __remove;
 }
 
-+ (NSView *)focusView;
+@property (class, readonly, strong) NSView *focusView;
 + (NSMenu *)defaultMenu;
-+ (NSFocusRingType)defaultFocusRingType;
+@property (class, readonly) NSFocusRingType defaultFocusRingType;
 
 - initWithFrame:(NSRect)frame;
 
-- (NSRect)frame;
-- (CGFloat)frameRotation;
-- (CGFloat)frameCenterRotation;
-- (NSRect)bounds;
-- (CGFloat)boundsRotation;
-- (BOOL)isRotatedFromBase;
-- (BOOL)isRotatedOrScaledFromBase;
+@property NSRect frame;
+@property CGFloat frameRotation;
+@property CGFloat frameCenterRotation;
+@property NSRect bounds;
+@property CGFloat boundsRotation;
+@property (readonly, getter=isRotatedFromBase) BOOL rotatedFromBase;
+@property (readonly, getter=isRotatedOrScaledFromBase) BOOL rotatedOrScaledFromBase;
 - (void)translateOriginToPoint:(NSPoint)point;
 - (void)rotateByAngle:(CGFloat)angle;
-- (BOOL)postsFrameChangedNotifications;
-- (BOOL)postsBoundsChangedNotifications;
+@property BOOL postsFrameChangedNotifications;
+@property BOOL postsBoundsChangedNotifications;
 
 - (void)scaleUnitSquareToSize:(NSSize)size;
 
-- (NSWindow *)window;
-- (NSView *)superview;
+@property (readonly, strong) NSWindow *window;
+@property (readonly, strong) NSView *superview;
 - (BOOL)isDescendantOf:(NSView *)other;
 - (NSView *)ancestorSharedWithView:(NSView *)view;
-- (NSScrollView *)enclosingScrollView;
+@property (readonly, strong) NSScrollView *enclosingScrollView;
 - (NSRect)adjustScroll:(NSRect)toRect;
 
-- (NSArray *)subviews;
-- (BOOL)autoresizesSubviews;
-- (NSAutoresizingMaskOptions)autoresizingMask;
-- (NSFocusRingType)focusRingType;
+@property (copy) NSArray<__kindof NSView *> *subviews;
+@property BOOL autoresizesSubviews;
+@property NSAutoresizingMaskOptions autoresizingMask;
+@property NSFocusRingType focusRingType;
 
-- (NSInteger)tag;
-- (BOOL)isFlipped;
-- (BOOL)isOpaque;
-- (CGFloat)alphaValue;
+@property (readonly) NSInteger tag;
+@property (readonly, getter=isFlipped) BOOL flipped;
+@property (readonly, getter=isOpaque) BOOL opaque;
+@property CGFloat alphaValue;
 - (void)setAlphaValue:(CGFloat)alpha;
 - (NSInteger)gState;
-- (NSRect)visibleRect;
-- (BOOL)wantsDefaultClipping;
+@property (readonly) NSRect visibleRect;
+@property (readonly) BOOL wantsDefaultClipping;
 
 - (NSBitmapImageRep *)bitmapImageRepForCachingDisplayInRect:(NSRect)rect;
 - (void)cacheDisplayInRect:(NSRect)rect toBitmapImageRep:(NSBitmapImageRep *)imageRep;
 
-- (BOOL)isHidden;
-- (BOOL)isHiddenOrHasHiddenAncestor;
+@property (readonly, getter=isHiddenOrHasHiddenAncestor) BOOL hiddenOrHasHiddenAncestor;
 - (void)setHidden:(BOOL)flag;
 - (void)viewDidHide;
 - (void)viewDidUnhide;
 
-- (BOOL)canBecomeKeyView;
-- (BOOL)needsPanelToBecomeKey;
+@property (readonly) BOOL canBecomeKeyView;
+@property (readonly) BOOL needsPanelToBecomeKey;
 
-- (NSView *)nextKeyView;
-- (NSView *)nextValidKeyView;
+@property (strong) NSView *nextKeyView;
+@property (readonly, strong) NSView *nextValidKeyView;
 
-- (NSView *)previousKeyView;
-- (NSView *)previousValidKeyView;
+@property (readonly, strong) NSView *previousKeyView;
+@property (readonly, strong) NSView *previousValidKeyView;
 
 - (NSMenu *)menuForEvent:(NSEvent *)event;
 /* A context menu of the view's, about to open and closed. */
 - (void)willOpenMenu:(NSMenu *)menu withEvent:(NSEvent *)event;
 - (void)didCloseMenu:(NSMenu *)menu withEvent:(NSEvent *)event;
-- (NSMenuItem *)enclosingMenuItem;
-- (NSString *)toolTip;
+@property (readonly, strong) NSMenuItem *enclosingMenuItem;
+@property (copy) NSString *toolTip;
 
 - viewWithTag:(NSInteger)tag;
 - (NSView *)hitTest:(NSPoint)point;
@@ -226,9 +224,6 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 - (void)setBoundsOrigin:(NSPoint)origin;
 - (void)setBoundsRotation:(CGFloat)angle;
 
-- (CGFloat)frameRotation;
-- (CGFloat)boundsRotation;
-
 - (void)setFrameRotation:(CGFloat)degrees;
 - (void)setBoundsRotation:(CGFloat)degrees;
 - (void)rotateByAngle:(CGFloat)degrees;
@@ -249,9 +244,9 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 
 - (void)setNextKeyView:(NSView *)next;
 - (BOOL)acceptsFirstMouse:(NSEvent *)event;
-- (BOOL)acceptsTouchEvents;
+@property BOOL acceptsTouchEvents;
 - (void)setAcceptsTouchEvents:(BOOL)accepts;
-- (BOOL)wantsRestingTouches;
+@property BOOL wantsRestingTouches;
 - (void)setWantsRestingTouches:(BOOL)wants;
 
 - (BOOL)performKeyEquivalent:(NSEvent *)event;
@@ -267,7 +262,7 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 - (void)discardCursorRects;
 - (void)resetCursorRects;
 
-- (NSArray *)trackingAreas;
+@property (readonly, strong) NSArray *trackingAreas;
 - (void)addTrackingArea:(NSTrackingArea *)trackingArea;
 - (void)removeTrackingArea:(NSTrackingArea *)trackingArea;
 - (void)updateTrackingAreas;
@@ -275,11 +270,11 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 - (NSTrackingRectTag)addTrackingRect:(NSRect)rect owner:object userData:(void *)userData assumeInside:(BOOL)assumeInside;
 - (void)removeTrackingRect:(NSTrackingRectTag)tag;
 
-- (NSTextInputContext *)inputContext;
+@property (readonly, strong) NSTextInputContext *inputContext;
 
 - (void)registerForDraggedTypes:(NSArray *)types;
 - (void)unregisterDraggedTypes;
-- (NSArray *)registeredDraggedTypes;
+@property (readonly, strong) NSArray *registeredDraggedTypes;
 
 - (void)removeFromSuperview;
 - (void)removeFromSuperviewWithoutNeedingDisplay;
@@ -295,14 +290,14 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 - (void)resizeSubviewsWithOldSize:(NSSize)oldSize;
 - (void)resizeWithOldSuperviewSize:(NSSize)oldSize;
 
-- (BOOL)inLiveResize;
-- (BOOL)preservesContentDuringLiveResize;
-- (NSRect)rectPreservedDuringLiveResize;
+@property (readonly) BOOL inLiveResize;
+@property (readonly) BOOL preservesContentDuringLiveResize;
+@property (readonly) NSRect rectPreservedDuringLiveResize;
 - (void)viewWillStartLiveResize;
 - (void)viewDidEndLiveResize;
 
 - (BOOL)enterFullScreenMode:(NSScreen *)screen withOptions:(NSDictionary *)options;
-- (BOOL)isInFullScreenMode;
+@property (readonly, getter=isInFullScreenMode) BOOL inFullScreenMode;
 - (void)exitFullScreenModeWithOptions:(NSDictionary *)options;
 
 - (void)scrollPoint:(NSPoint)point;
@@ -316,33 +311,39 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 - (void)setUpGState;
 - (void)renewGState;
 
-- (CALayer *)layer;
+@property (strong) CALayer *layer;
 - (void)setLayer:(CALayer *)newLayer;
-- (BOOL)wantsLayer;
+@property BOOL wantsLayer;
 - (void)setWantsLayer:(BOOL)wantsLayer;
-- (NSViewLayerContentsPlacement)layerContentsPlacement;
+@property NSViewLayerContentsPlacement layerContentsPlacement;
 - (void)setLayerContentsPlacement:(NSViewLayerContentsPlacement)newPlacement;
-- (NSViewLayerContentsRedrawPolicy)layerContentsRedrawPolicy;
+@property NSViewLayerContentsRedrawPolicy layerContentsRedrawPolicy;
 - (void)setLayerContentsRedrawPolicy:(NSViewLayerContentsRedrawPolicy)newPolicy;
 - (CALayer *)makeBackingLayer;
 
-- (NSArray *)backgroundFilters;
+@property (strong) NSArray *backgroundFilters;
 - (void)setBackgroundFilters:(NSArray *)filters;
-- (NSArray *)contentFilters;
+@property (strong) NSArray *contentFilters;
 - (void)setContentFilters:(NSArray *)filters;
-- (CIFilter *)compositingFilter;
+@property (strong) CIFilter *compositingFilter;
 - (void)setCompositingFilter:(CIFilter *)filter;
-- (NSShadow *)shadow;
+@property (strong) NSShadow *shadow;
 - (void)setShadow:(NSShadow *)shadow;
 
-- (BOOL)needsDisplay;
+@property BOOL needsDisplay;
 - (void)setNeedsDisplay:(BOOL)flag;
 - (void)setNeedsDisplayInRect:(NSRect)rect;
 - (void)setKeyboardFocusRingNeedsDisplayInRect:(NSRect)rect;
+/* The focus ring drawn from a mask (API 10.7): while the view is the key
+   window's first responder and its focusRingType is not none, the fills
+   of drawFocusRingMask are drawn as the focus ring, inside
+   focusRingMaskBounds (empty: no ring, the default). */
+- (void)drawFocusRingMask;
+@property (readonly) NSRect focusRingMaskBounds;
 - (void)translateRectsNeedingDisplayInRect:(NSRect)rect by:(NSSize)delta;
 
-- (BOOL)canDraw;
-- (BOOL)canDrawConcurrently;
+@property (readonly) BOOL canDraw;
+@property BOOL canDrawConcurrently;
 - (void)viewWillDraw;
 - (void)setCanDrawConcurrently:(BOOL)canDraw;
 - (void)lockFocus;
@@ -356,7 +357,7 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 
 - (BOOL)shouldDrawColor;
 
-- (NSView *)opaqueAncestor;
+@property (readonly, strong) NSView *opaqueAncestor;
 - (void)display;
 - (void)displayIfNeeded;
 - (void)displayIfNeededIgnoringOpacity;
@@ -369,7 +370,7 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 
 - (BOOL)autoscroll:(NSEvent *)event;
 - (void)scrollRect:(NSRect)rect by:(NSSize)delta;
-- (BOOL)mouseDownCanMoveWindow;
+@property (readonly) BOOL mouseDownCanMoveWindow;
 
 - (void)print:sender;
 
@@ -379,14 +380,14 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 - (void)beginPageInRect:(NSRect)rect atPlacement:(NSPoint)placement;
 - (void)endPage;
 
-- (NSAttributedString *)pageHeader;
-- (NSAttributedString *)pageFooter;
-- (NSString *)printJobTitle;
+@property (readonly, strong) NSAttributedString *pageHeader;
+@property (readonly, strong) NSAttributedString *pageFooter;
+@property (readonly, copy) NSString *printJobTitle;
 - (void)drawSheetBorderWithSize:(NSSize)size;
 - (void)drawPageBorderWithSize:(NSSize)size;
 
-- (CGFloat)widthAdjustLimit;
-- (CGFloat)heightAdjustLimit;
+@property (readonly) CGFloat widthAdjustLimit;
+@property (readonly) CGFloat heightAdjustLimit;
 - (void)adjustPageWidthNew:(CGFloat *)adjustedRight left:(CGFloat)left right:(CGFloat)right limit:(CGFloat)limit;
 - (void)adjustPageHeightNew:(CGFloat *)adjustedBottom top:(CGFloat)top bottom:(CGFloat)bottom limit:(CGFloat)limit;
 
@@ -453,6 +454,13 @@ typedef NSString *NSUserInterfaceItemIdentifier;
 - (void)removeGestureRecognizer:(NSGestureRecognizer *)gestureRecognizer;
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSViewToolTipOwner <NSObject>
+- (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSView_toolTipOwner)
 - (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data;
 @end
+#endif

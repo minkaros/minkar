@@ -1,0 +1,7 @@
+# SwiftCrossUI 0.11.0 (MIT, Copyright (c) 2022 stackotter), the engine of
+# SwiftUI.framework: Sources/SwiftCrossUI as MinkarViewEngine and
+# Sources/AppKitBackend as MinkarViewEngineAppKit (prepare.sh).
+url https://github.com/moreSwift/swift-cross-ui/archive/refs/tags/v0.11.0.tar.gz
+file swift-cross-ui-0.11.0.tar.gz
+sha256 5cc814d1d9967c598f4285a5a53393511a4208f66cb8d6e721d9c4e5f5abdcf8
+version 0.11.0

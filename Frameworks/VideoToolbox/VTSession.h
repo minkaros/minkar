@@ -104,12 +104,14 @@ CM_EXPORT const CFStringRef kVTCompressionPropertyKey_TransferFunction;
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_YCbCrMatrix;
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_BaseLayerFrameRateFraction;
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality;
+CM_EXPORT const CFStringRef kVTCompressionPropertyKey_DataRateLimits;
 CM_EXPORT const CFStringRef kVTEncodeFrameOptionKey_ForceKeyFrame;
 
 /* kVTCompressionPropertyKey_ProfileLevel's values. */
 CM_EXPORT const CFStringRef kVTProfileLevel_H264_Baseline_AutoLevel;
 CM_EXPORT const CFStringRef kVTProfileLevel_H264_Main_AutoLevel;
 CM_EXPORT const CFStringRef kVTProfileLevel_H264_High_AutoLevel;
+CM_EXPORT const CFStringRef kVTProfileLevel_HEVC_Main_AutoLevel;
 
 Boolean VTIsHardwareDecodeSupported(CMVideoCodecType codecType);
 void VTRegisterSupplementalVideoDecoderIfAvailable(CMVideoCodecType codecType);
@@ -133,6 +135,7 @@ OSStatus VTCompressionSessionCreate(CFAllocatorRef allocator, int32_t width, int
 OSStatus VTCompressionSessionEncodeFrame(VTCompressionSessionRef session, CVImageBufferRef imageBuffer,
     CMTime presentationTimeStamp, CMTime duration, CFDictionaryRef frameProperties, void *sourceFrameRefcon,
     VTEncodeInfoFlags *infoFlagsOut);
+OSStatus VTCompressionSessionPrepareToEncodeFrames(VTCompressionSessionRef session);
 OSStatus VTCompressionSessionCompleteFrames(VTCompressionSessionRef session, CMTime completeUntilPresentationTimeStamp);
 void VTCompressionSessionInvalidate(VTCompressionSessionRef session);
 

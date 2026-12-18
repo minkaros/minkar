@@ -34,15 +34,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
  */
 
 #import <AppKit/NSControl.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSDragging.h>
 #import <AppKit/NSDraggingItem.h>
 
 @class NSTableHeaderView, NSTableColumn, NSTableRowView, NSNib, NSImage, NSSortDescriptor;
 
-APPKIT_EXPORT NSString *const NSTableViewSelectionIsChangingNotification;
-APPKIT_EXPORT NSString *const NSTableViewSelectionDidChangeNotification;
-APPKIT_EXPORT NSString *const NSTableViewColumnDidMoveNotification;
-APPKIT_EXPORT NSString *const NSTableViewColumnDidResizeNotification;
+APPKIT_EXPORT NSNotificationName const NSTableViewSelectionIsChangingNotification NS_SWIFT_NAME(NSTableView.selectionIsChangingNotification);
+APPKIT_EXPORT NSNotificationName const NSTableViewSelectionDidChangeNotification NS_SWIFT_NAME(NSTableView.selectionDidChangeNotification);
+APPKIT_EXPORT NSNotificationName const NSTableViewColumnDidMoveNotification NS_SWIFT_NAME(NSTableView.columnDidMoveNotification);
+APPKIT_EXPORT NSNotificationName const NSTableViewColumnDidResizeNotification NS_SWIFT_NAME(NSTableView.columnDidResizeNotification);
 
 typedef NS_OPTIONS(NSUInteger, NSTableViewGridLineStyle) {
     NSTableViewGridNone = 0,
@@ -51,12 +52,11 @@ typedef NS_OPTIONS(NSUInteger, NSTableViewGridLineStyle) {
     NSTableViewDashedHorizontalGridLineMask = 1 << 3,
 };
 
-enum {
+typedef NS_ENUM(NSInteger, NSTableViewSelectionHighlightStyle) {
     NSTableViewSelectionHighlightStyleNone = -1,
     NSTableViewSelectionHighlightStyleRegular = 0,
     NSTableViewSelectionHighlightStyleSourceList = 1,
 };
-typedef NSInteger NSTableViewSelectionHighlightStyle;
 
 typedef NS_ENUM(NSInteger, NSTableViewDraggingDestinationFeedbackStyle) {
     NSTableViewDraggingDestinationFeedbackStyleNone = -1,
@@ -142,36 +142,36 @@ typedef NS_ENUM(NSUInteger, NSTableViewColumnAutoresizingStyle) {
     NSInteger _rowSizeStyle;
 }
 
-- (SEL)doubleAction;
+@property SEL doubleAction;
 
-- (id)dataSource;
-- (id)delegate;
+@property (assign) id dataSource;
+@property (assign) id delegate;
 
-- (NSView *)headerView;
-- (NSView *)cornerView;
+@property (strong) NSView *headerView;
+@property (strong) NSView *cornerView;
 
-- (CGFloat)rowHeight;
-- (NSSize)intercellSpacing;
-- (NSColor *)backgroundColor;
-- (NSColor *)gridColor;
-- (NSString *)autosaveName;
+@property CGFloat rowHeight;
+@property NSSize intercellSpacing;
+@property (strong) NSColor *backgroundColor;
+@property (strong) NSColor *gridColor;
+@property (copy) NSString *autosaveName;
 
-- (BOOL)drawsGrid;
-- (BOOL)allowsColumnReordering;
-- (BOOL)allowsColumnResizing;
-- (BOOL)autoresizesAllColumnsToFit;
-- (BOOL)allowsMultipleSelection;
-- (BOOL)allowsEmptySelection;
-- (BOOL)allowsColumnSelection;
-- (BOOL)autosaveTableColumns;
+@property BOOL drawsGrid;
+@property BOOL allowsColumnReordering;
+@property BOOL allowsColumnResizing;
+@property BOOL autoresizesAllColumnsToFit;
+@property BOOL allowsMultipleSelection;
+@property BOOL allowsEmptySelection;
+@property BOOL allowsColumnSelection;
+@property BOOL autosaveTableColumns;
 
-- (BOOL)usesAlternatingRowBackgroundColors;
-- (NSTableViewGridLineStyle)gridStyleMask;
-- (NSTableViewSelectionHighlightStyle)selectionHighlightStyle;
+@property BOOL usesAlternatingRowBackgroundColors;
+@property NSTableViewGridLineStyle gridStyleMask;
+@property NSTableViewSelectionHighlightStyle selectionHighlightStyle;
 
-- (NSInteger)numberOfRows;
-- (NSUInteger)numberOfColumns;
-- (NSArray *)tableColumns;
+@property (readonly) NSInteger numberOfRows;
+@property (readonly) NSUInteger numberOfColumns;
+@property (readonly, copy) NSArray<NSTableColumn *> *tableColumns;
 - (NSInteger)columnWithIdentifier:(id)identifier;
 - (NSTableColumn *)tableColumnWithIdentifier:identifier;
 
@@ -214,21 +214,21 @@ typedef NS_ENUM(NSUInteger, NSTableViewColumnAutoresizingStyle) {
 - (void)removeTableColumn:(NSTableColumn *)column;
 - (void)moveColumn:(NSInteger)columnIndex toColumn:(NSInteger)newIndex;
 
-- (NSInteger)editedRow;
-- (NSInteger)editedColumn;
+@property (readonly) NSInteger editedRow;
+@property (readonly) NSInteger editedColumn;
 - (void)editColumn:(NSInteger)column row:(NSInteger)row withEvent:(NSEvent *)event select:(BOOL)select;
 
-- (NSInteger)clickedRow;
-- (NSInteger)clickedColumn;
-- (NSInteger)selectedRow;
-- (NSInteger)selectedColumn;
-- (NSInteger)numberOfSelectedRows;
-- (NSInteger)numberOfSelectedColumns;
+@property (readonly) NSInteger clickedRow;
+@property (readonly) NSInteger clickedColumn;
+@property (readonly) NSInteger selectedRow;
+@property (readonly) NSInteger selectedColumn;
+@property (readonly) NSInteger numberOfSelectedRows;
+@property (readonly) NSInteger numberOfSelectedColumns;
 - (BOOL)isColumnSelected:(NSInteger)row;
 - (BOOL)isRowSelected:(NSInteger)row;
-- (NSEnumerator *)selectedRowEnumerator;
-- (NSEnumerator *)selectedColumnEnumerator;
-- (NSIndexSet *)selectedColumnIndexes;
+@property (readonly, strong) NSEnumerator *selectedRowEnumerator;
+@property (readonly, strong) NSEnumerator *selectedColumnEnumerator;
+@property (readonly, strong) NSIndexSet *selectedColumnIndexes;
 
 - (void)selectRow:(NSInteger)row byExtendingSelection:(BOOL)extend;
 - (void)selectColumn:(NSInteger)column byExtendingSelection:(BOOL)extend;
@@ -255,10 +255,10 @@ typedef NS_ENUM(NSUInteger, NSTableViewColumnAutoresizingStyle) {
 - (void)drawGridInClipRect:(NSRect)rect;
 - (NSCell *)preparedCellAtColumn:(NSInteger)columnNumber row:(NSInteger)row;
 
-- (NSIndexSet *)selectedRowIndexes;
+@property (readonly, strong) NSIndexSet *selectedRowIndexes;
 - (void)selectRowIndexes:(NSIndexSet *)indexes byExtendingSelection:(BOOL)extend;
 
-- (NSArray<NSSortDescriptor *> *)sortDescriptors;
+@property (copy) NSArray<NSSortDescriptor *> *sortDescriptors;
 - (void)setSortDescriptors:(NSArray *)value;
 
 /* View-based tables: the delegate gives a view for each cell
@@ -303,6 +303,12 @@ typedef NS_ENUM(NSUInteger, NSTableViewColumnAutoresizingStyle) {
 - (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
 - (void)tableView:(NSTableView *)tableView setObjectValue:(id)object forTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
 - (void)tableView:(NSTableView *)tableView sortDescriptorsDidChange:(NSArray *)oldDescriptors;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (BOOL)tableView:(NSTableView *)tableView writeRowsWithIndexes:(NSIndexSet *)indexes toPasteboard:(NSPasteboard *)pasteboard;
+- (NSDragOperation)tableView:(NSTableView *)tableView validateDrop:(id<NSDraggingInfo>)draggingInfo proposedRow:(NSInteger)proposedRow proposedDropOperation:(NSTableViewDropOperation)dropOperation;
+- (BOOL)tableView:(NSTableView *)tableView acceptDrop:(id<NSDraggingInfo>)draggingInfo row:(NSInteger)row dropOperation:(NSTableViewDropOperation)dropOperation;
 @end
 
 typedef NS_ENUM(NSInteger, NSTableViewRowActionEdge) {
@@ -327,8 +333,20 @@ typedef NS_ENUM(NSInteger, NSTableViewRowActionEdge) {
 - (CGFloat)tableView:(NSTableView *)tableView heightOfRow:(NSInteger)row;
 - (BOOL)tableView:(NSTableView *)tableView isGroupRow:(NSInteger)row;
 - (BOOL)selectionShouldChangeInTableView:(NSTableView *)tableView;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (BOOL)tableView:(NSTableView *)tableView shouldEditTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
+- (BOOL)tableView:(NSTableView *)tableView shouldSelectTableColumn:(NSTableColumn *)tableColumn;
+
+/* Minkar: also from the informal protocol. */
+@optional
+- (void)tableViewSelectionIsChanging:(NSNotification *)note;
+- (void)tableViewColumnDidMove:(NSNotification *)note;
+- (void)tableViewColumnDidResize:(NSNotification *)note;
 @end
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSTableView_dataSource)
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView;
 - (id)tableView:(NSTableView *)tableView objectValueForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
@@ -337,7 +355,9 @@ typedef NS_ENUM(NSInteger, NSTableViewRowActionEdge) {
 - (NSDragOperation)tableView:(NSTableView *)tableView validateDrop:(id<NSDraggingInfo>)draggingInfo proposedRow:(NSInteger)proposedRow proposedDropOperation:(NSTableViewDropOperation)dropOperation;
 - (BOOL)tableView:(NSTableView *)tableView acceptDrop:(id<NSDraggingInfo>)draggingInfo row:(NSInteger)row dropOperation:(NSTableViewDropOperation)dropOperation;
 @end
+#endif
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSTableView_delegate)
 - (BOOL)tableView:(NSTableView *)tableView shouldEditTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
 - (BOOL)selectionShouldChangeInTableView:(NSTableView *)tableView;
@@ -347,13 +367,16 @@ typedef NS_ENUM(NSInteger, NSTableViewRowActionEdge) {
 - (void)tableView:(NSTableView *)tableView mouseDownInHeaderOfTableColumn:(NSTableColumn *)tableColumn;
 - (void)tableView:(NSTableView *)tableView willDisplayCell:cell forTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
 @end
+#endif
 
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSTableView_notifications)
 - (void)tableViewSelectionIsChanging:(NSNotification *)note;
 - (void)tableViewSelectionDidChange:(NSNotification *)note;
 - (void)tableViewColumnDidMove:(NSNotification *)note;
 - (void)tableViewColumnDidResize:(NSNotification *)note;
 @end
+#endif
 
 /* Minkar: the table's style (API 11.0) and the dragging source's
    operations (API 10.4, 10.7). */

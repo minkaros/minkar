@@ -21,13 +21,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - initWithName:(NSString *)name traitName:(NSString *)traitName traits:(NSFontTraitMask)traits;
 - initWithName:(NSString *)name displayName:(NSString *)displayName traitName:(NSString *)traitName traits:(NSFontTraitMask)traits;
 
-- (NSString *)name;
-- (NSString *)displayName;
-- (NSString *)traitName;
-- (NSFontTraitMask)traits;
+@property (readonly, strong) NSString *name;
+@property (readonly, strong) NSString *displayName;
+@property (readonly, strong) NSString *traitName;
+@property (readonly) NSFontTraitMask traits;
 /* The weight on NSFontManager's scale (5 regular, 9 bold), from the
    typeface's name. */
-- (NSInteger)weight;
+@property (readonly) NSInteger weight;
 /* An order of the weights finer than NSFontManager's scale, where Light
    and ExtraLight differ, for stepping heavier or lighter. */
 - (NSInteger)_weightRank;

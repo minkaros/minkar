@@ -33,55 +33,55 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #pragma mark Managing Sort Descriptors
 
 - (void)setSortDescriptors:(NSArray *)descriptors;
-- (NSArray<NSSortDescriptor *> *)sortDescriptors;
+@property (copy) NSArray<NSSortDescriptor *> *sortDescriptors;
 
 #pragma mark -
 #pragma mark Arranging Objects
 
 - (NSArray *)arrangeObjects:(NSArray *)objects;
-- (id)arrangedObjects;
+@property (readonly, strong) id arrangedObjects;
 - (void)rearrangeObjects;
 
 #pragma mark -
 #pragma mark Managing Content
 
 - (void)setAutomaticallyPreparesContent:(BOOL)flag;
-- (BOOL)automaticallyPreparesContent;
+@property BOOL automaticallyPreparesContent;
 
 #pragma mark -
 #pragma mark Selection Attributes
 
 - (void)setAvoidsEmptySelection:(BOOL)flag;
-- (BOOL)avoidsEmptySelection;
+@property BOOL avoidsEmptySelection;
 - (void)setPreservesSelection:(BOOL)flag;
-- (BOOL)preservesSelection;
+@property BOOL preservesSelection;
 - (void)setAlwaysUsesMultipleValuesMarker:(BOOL)flag;
-- (BOOL)alwaysUsesMultipleValuesMarker;
+@property BOOL alwaysUsesMultipleValuesMarker;
 
 #pragma mark -
 #pragma mark Managing Selections
 
-- (NSUInteger)selectionIndex;
+@property (readonly) NSUInteger selectionIndex;
 - (BOOL)setSelectionIndex:(NSUInteger)index;
 - (void)setSelectsInsertedObjects:(BOOL)flag;
-- (BOOL)selectsInsertedObjects;
+@property BOOL selectsInsertedObjects;
 - (BOOL)setSelectionIndexes:(NSIndexSet *)indices;
-- (NSIndexSet *)selectionIndexes;
+@property (readonly, strong) NSIndexSet *selectionIndexes;
 - (BOOL)addSelectionIndexes:(NSIndexSet *)indices;
 - (BOOL)removeSelectionIndexes:(NSIndexSet *)indices;
 - (BOOL)setSelectedObjects:(NSArray *)objects;
-- (NSArray *)selectedObjects;
+@property (readonly, strong) NSArray *selectedObjects;
 - (BOOL)addSelectedObjects:(NSArray *)objects;
 - (BOOL)removeSelectedObjects:(NSArray *)objects;
 - (void)selectNext:sender;
-- (BOOL)canSelectNext;
+@property (readonly) BOOL canSelectNext;
 - (void)selectPrevious:sender;
-- (BOOL)canSelectPrevious;
+@property (readonly) BOOL canSelectPrevious;
 
 #pragma mark -
 #pragma mark Inserting
 
-- (BOOL)canInsert;
+@property (readonly) BOOL canInsert;
 - (void)insert:(id)sender;
 
 #pragma mark -
@@ -102,16 +102,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #pragma mark Filtering Content
 
 - (void)setClearsFilterPredicateOnInsertion:(BOOL)flag;
-- (BOOL)clearsFilterPredicateOnInsertion;
+@property BOOL clearsFilterPredicateOnInsertion;
 - (void)setFilterPredicate:(NSPredicate *)predicate;
-- (NSPredicate *)filterPredicate;
+@property (strong) NSPredicate *filterPredicate;
 
 #pragma mark -
 #pragma mark Automatic Content Rearranging
 
 - (void)setAutomaticallyRearrangesObjects:(BOOL)flag;
-- (BOOL)automaticallyRearrangesObjects;
-- (NSArray *)automaticRearrangementKeyPaths;
+@property BOOL automaticallyRearrangesObjects;
+@property (readonly, strong) NSArray *automaticRearrangementKeyPaths;
 - (void)didChangeArrangementCriteria;
 
 @end

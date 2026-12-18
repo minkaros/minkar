@@ -43,6 +43,9 @@ __attribute__((visibility("default"))) UTType *UTTypeImage;
 __attribute__((visibility("default"))) UTType *UTTypePNG;
 __attribute__((visibility("default"))) UTType *UTTypeJPEG;
 __attribute__((visibility("default"))) UTType *UTTypeGIF;
+__attribute__((visibility("default"))) UTType *UTTypeHEIC;
+__attribute__((visibility("default"))) UTType *UTTypeICO;
+__attribute__((visibility("default"))) UTType *UTTypeWebP;
 __attribute__((visibility("default"))) UTType *UTTypeTIFF;
 __attribute__((visibility("default"))) UTType *UTTypeBMP;
 __attribute__((visibility("default"))) UTType *UTTypeICNS;
@@ -96,6 +99,11 @@ __attribute__((constructor)) static void UTMakeCoreTypes(void) {
         UTTypePNG = [UTType typeWithIdentifier:@"public.png"];
         UTTypeJPEG = [UTType typeWithIdentifier:@"public.jpeg"];
         UTTypeGIF = [UTType typeWithIdentifier:@"com.compuserve.gif"];
+        /* The identifiers of the tree's AVFoundation (AVFileTypeHEIC),
+           LaunchServices (kUTTypeICO) and launchservicesd's database. */
+        UTTypeHEIC = [UTType typeWithIdentifier:@"public.heic"];
+        UTTypeICO = [UTType typeWithIdentifier:@"com.microsoft.ico"];
+        UTTypeWebP = [UTType typeWithIdentifier:@"org.webmproject.webp"];
         UTTypeTIFF = [UTType typeWithIdentifier:@"public.tiff"];
         UTTypeBMP = [UTType typeWithIdentifier:@"com.microsoft.bmp"];
         UTTypeICNS = [UTType typeWithIdentifier:@"com.apple.icns"];

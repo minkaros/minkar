@@ -10,7 +10,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSFont, NSFontDescriptor, NSFontPanel, NSMenu;
 
-typedef unsigned NSFontTraitMask;
 
 typedef enum {
     NSNoFontChangeAction = 0,
@@ -23,7 +22,7 @@ typedef enum {
     NSRemoveTraitFontAction = 7,
 } NSFontAction;
 
-enum {
+typedef NS_OPTIONS(NSUInteger, NSFontTraitMask) {
     NSItalicFontMask = 0x00000001,
     NSBoldFontMask = 0x00000002,
     NSUnboldFontMask = 0x00000004,
@@ -49,28 +48,28 @@ enum {
     int _currentTrait;
 }
 
-+ (NSFontManager *)sharedFontManager;
+@property (class, readonly, strong) NSFontManager *sharedFontManager;
 
 + (void)setFontManagerFactory:(Class)value;
 + (void)setFontPanelFactory:(Class)value;
 
-- delegate;
-- (SEL)action;
+@property (assign) id delegate;
+@property SEL action;
 
 - (void)setDelegate:delegate;
 - (void)setAction:(SEL)value;
 
-- (NSFontAction)currentFontAction;
+@property (readonly) NSFontAction currentFontAction;
 
-- (NSArray *)collectionNames;
+@property (readonly, strong) NSArray *collectionNames;
 - (BOOL)addCollection:(NSString *)name options:(NSInteger)options;
 - (void)addFontDescriptors:(NSArray *)descriptors toCollection:(NSString *)name;
 - (BOOL)removeCollection:(NSString *)name;
 
 - (NSArray *)fontDescriptorsInCollection:(NSString *)name;
 
-- (NSArray *)availableFonts;
-- (NSArray *)availableFontFamilies;
+@property (readonly, strong) NSArray *availableFonts;
+@property (readonly, strong) NSArray *availableFontFamilies;
 - (NSArray *)availableMembersOfFontFamily:(NSString *)name;
 - (NSArray *)availableFontNamesMatchingFontDescriptor:(NSFontDescriptor *)descriptor;
 - (NSArray *)availableFontNamesWithTraits:(NSFontTraitMask)traits;
@@ -86,9 +85,9 @@ enum {
 
 - (BOOL)sendAction;
 
-- (BOOL)isEnabled;
-- (BOOL)isMultiple;
-- (NSFont *)selectedFont;
+@property (readonly, getter=isEnabled) BOOL enabled;
+@property (readonly, getter=isMultiple) BOOL multiple;
+@property (readonly, strong) NSFont *selectedFont;
 
 - (void)setSelectedFont:(NSFont *)font isMultiple:(BOOL)isMultiple;
 
@@ -117,6 +116,14 @@ enum {
 
 @end
 
+/* Minkar: the formal protocol of the methods below, with its public name. */
+@protocol NSFontChanging <NSObject>
+@optional
+- (BOOL)fontManager:sender willIncludeFont:(NSString *)fontName;
+@end
+
+#if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSFontManager_delegate)
 - (BOOL)fontManager:sender willIncludeFont:(NSString *)fontName;
 @end
+#endif

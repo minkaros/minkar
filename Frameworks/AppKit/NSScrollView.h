@@ -7,6 +7,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSView.h>
+#import <Foundation/NSNotification.h>
 #import <AppKit/NSScroller.h>
 
 @class NSClipView, NSScroller, NSColor, NSRulerView;
@@ -54,38 +55,38 @@ typedef NS_ENUM(NSInteger, NSScrollViewFindBarPosition) {
 + (void)setRulerViewClass:(Class)aClass;
 + (Class)rulerViewClass;
 
-- (NSSize)contentSize;
+@property (readonly) NSSize contentSize;
 
-- documentView;
-- (NSClipView *)contentView;
-- (NSRect)documentVisibleRect;
+@property (strong) id documentView;
+@property (strong) NSClipView *contentView;
+@property (readonly) NSRect documentVisibleRect;
 
-- (BOOL)drawsBackground;
-- (NSColor *)backgroundColor;
-- (NSBorderType)borderType;
-- (NSScroller *)verticalScroller;
-- (NSScroller *)horizontalScroller;
+@property BOOL drawsBackground;
+@property (strong) NSColor *backgroundColor;
+@property NSBorderType borderType;
+@property (strong) NSScroller *verticalScroller;
+@property (strong) NSScroller *horizontalScroller;
 - (void)setVerticalRulerView:(NSRulerView *)ruler;
-- (NSRulerView *)verticalRulerView;
+@property (strong) NSRulerView *verticalRulerView;
 - (void)setHorizontalRulerView:(NSRulerView *)ruler;
-- (NSRulerView *)horizontalRulerView;
-- (BOOL)hasVerticalScroller;
-- (BOOL)hasHorizontalScroller;
-- (BOOL)hasVerticalRuler;
-- (BOOL)hasHorizontalRuler;
-- (BOOL)rulersVisible;
-- (CGFloat)verticalLineScroll;
-- (CGFloat)horizontalLineScroll;
-- (CGFloat)verticalPageScroll;
-- (CGFloat)horizontalPageScroll;
-- (CGFloat)lineScroll;
-- (CGFloat)pageScroll;
-- (BOOL)scrollsDynamically;
-- (BOOL)autohidesScrollers;
+@property (strong) NSRulerView *horizontalRulerView;
+@property BOOL hasVerticalScroller;
+@property BOOL hasHorizontalScroller;
+@property BOOL hasVerticalRuler;
+@property BOOL hasHorizontalRuler;
+@property BOOL rulersVisible;
+@property CGFloat verticalLineScroll;
+@property CGFloat horizontalLineScroll;
+@property CGFloat verticalPageScroll;
+@property CGFloat horizontalPageScroll;
+@property CGFloat lineScroll;
+@property CGFloat pageScroll;
+@property BOOL scrollsDynamically;
+@property BOOL autohidesScrollers;
 @property BOOL usesPredominantAxisScrolling;
 - (void)flashScrollers;
 
-- (NSCursor *)documentCursor;
+@property (strong) NSCursor *documentCursor;
 
 - (void)setDocumentView:(NSView *)view;
 - (void)setContentView:(NSClipView *)clipView;
@@ -134,5 +135,8 @@ typedef NS_ENUM(NSInteger, NSScrollViewFindBarPosition) {
 
 @end
 
-APPKIT_EXPORT NSString *const NSScrollViewWillStartLiveMagnifyNotification;
-APPKIT_EXPORT NSString *const NSScrollViewDidEndLiveMagnifyNotification;
+APPKIT_EXPORT NSNotificationName const NSScrollViewWillStartLiveMagnifyNotification NS_SWIFT_NAME(NSScrollView.willStartLiveMagnifyNotification);
+APPKIT_EXPORT NSNotificationName const NSScrollViewDidEndLiveMagnifyNotification NS_SWIFT_NAME(NSScrollView.didEndLiveMagnifyNotification);
+APPKIT_EXPORT NSNotificationName const NSScrollViewWillStartLiveScrollNotification NS_SWIFT_NAME(NSScrollView.willStartLiveScrollNotification);
+APPKIT_EXPORT NSNotificationName const NSScrollViewDidLiveScrollNotification NS_SWIFT_NAME(NSScrollView.didLiveScrollNotification);
+APPKIT_EXPORT NSNotificationName const NSScrollViewDidEndLiveScrollNotification NS_SWIFT_NAME(NSScrollView.didEndLiveScrollNotification);

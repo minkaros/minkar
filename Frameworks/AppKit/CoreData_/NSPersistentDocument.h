@@ -15,8 +15,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSManagedObjectContext *_context;
 }
 
-- (NSManagedObjectContext *)managedObjectContext;
-- (NSManagedObjectModel *)managedObjectModel;
+@property (strong) NSManagedObjectContext *managedObjectContext;
+@property (readonly, strong) NSManagedObjectModel *managedObjectModel;
 - (void)setManagedObjectContext:(NSManagedObjectContext *)managedObjectContext;
 - (BOOL)configurePersistentStoreCoordinatorForURL:(NSURL *)url
                                            ofType:(NSString *)fileType
@@ -25,10 +25,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
                                             error:(NSError **)error;
 - (NSString *)persistentStoreTypeForFileType:(NSString *)fileType;
 
-- (BOOL)hasUndoManager;
+@property BOOL hasUndoManager;
 - (void)setHasUndoManager:(BOOL)flag;
 - (void)setUndoManager:(NSUndoManager *)undoManager;
-- (BOOL)isDocumentEdited;
+@property (readonly, getter=isDocumentEdited) BOOL documentEdited;
 
 - (BOOL)readFromURL:(NSURL *)absoluteURL
              ofType:(NSString *)typeName

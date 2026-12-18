@@ -53,11 +53,11 @@ typedef enum {
 
 - init;
 
-- (NSColor *)backgroundColor;
+@property (strong) NSColor *backgroundColor;
 - (NSColor *)borderColorForEdge:(NSRectEdge)edge;
-- (NSTextBlockVerticalAlignment)verticalAlignment;
-- (CGFloat)contentWidth;
-- (NSTextBlockValueType)contentWidthValueType;
+@property NSTextBlockVerticalAlignment verticalAlignment;
+@property (readonly) CGFloat contentWidth;
+@property (readonly) NSTextBlockValueType contentWidthValueType;
 - (CGFloat)valueForDimension:(NSTextBlockDimension)dimension;
 - (NSTextBlockValueType)valueTypeForDimension:(NSTextBlockDimension)dimension;
 - (CGFloat)widthForLayer:(NSTextBlockLayer)layer edge:(NSRectEdge)edge;

@@ -90,6 +90,9 @@ CF_EXPORT const CFStringRef kSecAttrSynchronizable;
 CF_EXPORT const CFStringRef kSecAttrAccessible;
 CF_EXPORT const CFStringRef kSecAttrAccessibleWhenUnlocked;
 CF_EXPORT const CFStringRef kSecAttrAccessibleAfterFirstUnlock;
+CF_EXPORT const CFStringRef kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
+CF_EXPORT const CFStringRef kSecAttrSynchronizableAny;
+CF_EXPORT const CFStringRef kSecAttrSubject;
 CF_EXPORT const CFStringRef kSecAttrAccessGroup;
 
 CF_EXPORT const CFStringRef kSecMatchLimit;

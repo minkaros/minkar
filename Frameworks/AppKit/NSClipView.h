@@ -21,11 +21,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _copiesOnScroll;
 }
 
-- (BOOL)drawsBackground;
-- (BOOL)copiesOnScroll;
-- (NSColor *)backgroundColor;
-- (NSCursor *)documentCursor;
-- documentView;
+@property BOOL drawsBackground;
+@property BOOL copiesOnScroll;
+@property (strong) NSColor *backgroundColor;
+@property (strong) NSCursor *documentCursor;
+@property (strong) id documentView;
 
 - (void)setDrawsBackground:(BOOL)value;
 - (void)setCopiesOnScroll:(BOOL)value;
@@ -33,8 +33,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)setDocumentCursor:(NSCursor *)value;
 - (void)setDocumentView:(NSView *)view;
 
-- (NSRect)documentRect;
-- (NSRect)documentVisibleRect;
+@property (readonly) NSRect documentRect;
+@property (readonly) NSRect documentVisibleRect;
 
 - (NSPoint)constrainScrollPoint:(NSPoint)point;
 - (NSRect)constrainBoundsRect:(NSRect)proposedBounds;

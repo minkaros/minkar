@@ -26,6 +26,9 @@ COREDATA_EXPORT NSString *const NSMigratePersistentStoresAutomaticallyOption;
 COREDATA_EXPORT NSString *const NSInferMappingModelAutomaticallyOption;
 COREDATA_EXPORT NSString *const NSReadOnlyPersistentStoreOption;
 COREDATA_EXPORT NSString *const NSSQLitePragmasOption;
+/* An NSNumber: YES to rebuild (VACUUM) the SQLite file as the store is
+   added. */
+COREDATA_EXPORT NSString *const NSSQLiteManualVacuumOption;
 
 COREDATA_EXPORT NSString *const NSPersistentStoreCoordinatorStoresDidChangeNotification;
 COREDATA_EXPORT NSString *const NSAddedPersistentStoresKey;

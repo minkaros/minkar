@@ -10,7 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSControl.h>
 #import <AppKit/NSCell.h>
 
-enum {
+typedef NS_ENUM(NSInteger, NSSegmentStyle) {
     NSSegmentStyleAutomatic = 0,
     NSSegmentStyleRounded = 1,
     NSSegmentStyleTexturedRounded = 2,
@@ -20,7 +20,6 @@ enum {
     NSSegmentStyleSmallSquare = 6,
     NSSegmentStyleSeparated = 8,
 };
-typedef NSInteger NSSegmentStyle;
 
 typedef NS_ENUM(NSInteger, NSSegmentDistribution) {
     NSSegmentDistributionFit = 0,
@@ -44,8 +43,8 @@ typedef NS_ENUM(NSUInteger, NSSegmentSwitchTracking) {
 
 @property NSSegmentSwitchTracking trackingMode;
 
-- (NSInteger)segmentCount;
-- (NSSegmentStyle)segmentStyle;
+@property NSInteger segmentCount;
+@property NSSegmentStyle segmentStyle;
 
 - (NSInteger)tagForSegment:(NSInteger)segment;
 - (NSImage *)imageForSegment:(NSInteger)segment;
@@ -56,7 +55,7 @@ typedef NS_ENUM(NSUInteger, NSSegmentSwitchTracking) {
 - (CGFloat)widthForSegment:(NSInteger)segment;
 - (NSImageScaling)imageScalingForSegment:(NSInteger)segment;
 
-- (NSInteger)selectedSegment;
+@property NSInteger selectedSegment;
 - (BOOL)isSelectedForSegment:(NSInteger)segment;
 
 - (void)setSegmentCount:(NSInteger)count;

@@ -4,7 +4,7 @@
     NSURL *_URL;
 }
 
-- (NSURL *)URL;
+@property (strong) NSURL *URL;
 - (void)setURL:(NSURL *)value;
 
 @end

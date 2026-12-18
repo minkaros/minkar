@@ -14,8 +14,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSString *_className;
     NSString *_moduleName;
 }
--(NSString *)className;
--(NSString *)moduleName;
+@property (readonly, strong) NSString *className;
+@property (readonly, strong) NSString *moduleName;
 -(NSString *)_runtimeClassName;
 @end
 

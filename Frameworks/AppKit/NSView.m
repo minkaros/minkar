@@ -103,6 +103,11 @@ NSString * const NSViewFocusDidChangeNotification=@"NSViewFocusDidChangeNotifica
 }
 @end
 
+@interface NSScrollView(NSLiveScroll)
+-(void)_liveScrollWillChange:(NSEvent *)event;
+-(void)_liveScrollDidChange:(NSEvent *)event;
+@end
+
 @implementation NSView
 
 static char identifierKey;
@@ -970,6 +975,26 @@ static inline void buildTransformsIfNeeded(NSView *self) {
 
 -(NSFocusRingType)focusRingType {
    return _focusRingType;
+}
+
+-(void)drawFocusRingMask {
+}
+
+-(NSRect)focusRingMaskBounds {
+   return NSZeroRect;
+}
+
+/* The ring of a view that draws it from a mask, after the view's drawing. */
+static void drawFocusRingFromMask(NSView *view) {
+   NSWindow *window=[view window];
+   if([view focusRingType]==NSFocusRingTypeNone || ![window isKeyWindow] || [window firstResponder]!=view)
+      return;
+   if(NSIsEmptyRect([view focusRingMaskBounds]))
+      return;
+   [NSGraphicsContext saveGraphicsState];
+   NSSetFocusRingStyle(NSFocusRingOnly);
+   [view drawFocusRingMask];
+   [NSGraphicsContext restoreGraphicsState];
 }
 
 -(NSInteger)tag {
@@ -2685,7 +2710,10 @@ static NSGraphicsContext *graphicsContextForView(NSView *view){
     CGContextSaveGState(graphicsPort);
     CGContextResetClip(graphicsPort);
 
-    if(_layer!=nil)
+    /* Minkar: in the view's own bitmap only when it has one (see
+       graphicsContextForView); a layer tree the view hosts is drawn into
+       the window, where the view is (it was drawn at the window's corner). */
+    if(_layer!=nil && (NSViewLayersEnabled || isSurfaceLayer(_layer)))
      CGContextSetCTM(graphicsPort,[self transformToLayer]);
     else
      CGContextSetCTM(graphicsPort,[self transformToWindow]);
@@ -3018,6 +3046,7 @@ static NSGraphicsContext *graphicsContextForView(NSView *view){
            if(objc_getAssociatedObject(self,&clearsForSurfaceKey)!=nil)
             CGContextClearRect(graphicsPort,NSRectToCGRect(rect));
            [self drawRect:rect];
+           drawFocusRingFromMask(self);
       }
 
       [self unlockFocus];
@@ -3314,7 +3343,9 @@ drawn:
         if(NSMaxX(visible)>NSMaxX(bounds))
             visible.origin.x=NSMaxX(bounds)-visible.size.width;
 
+        [scrollView _liveScrollWillChange:event];
         [documentView scrollRectToVisible:visible];
+        [scrollView _liveScrollDidChange:event];
     }
 }
 

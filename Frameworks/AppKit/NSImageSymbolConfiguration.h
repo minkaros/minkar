@@ -17,9 +17,9 @@ typedef NS_ENUM(NSInteger, NSImageSymbolScale) {
     NSImageSymbolScaleSmall = 1,
     NSImageSymbolScaleMedium = 2,
     NSImageSymbolScaleLarge = 3
-};
+} NS_SWIFT_NAME(NSImage.SymbolScale);
 
-API_AVAILABLE(macos(11.0))
+API_AVAILABLE(macos(11.0)) NS_SWIFT_NAME(NSImage.SymbolConfiguration)
 @interface NSImageSymbolConfiguration : NSObject <NSCopying, NSSecureCoding> {
     CGFloat _pointSize;
     NSFontWeight _weight;

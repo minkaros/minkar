@@ -25,6 +25,13 @@ KEY(kCTFontWidthTrait, "NSFontWidthTrait");
 KEY(kCTFontSlantTrait, "NSFontSlantTrait");
 KEY(kCTFontFeatureTypeIdentifierKey, "CTFeatureTypeIdentifier");
 KEY(kCTFontFeatureSelectorIdentifierKey, "CTFeatureSelectorIdentifier");
+/* MINKAR-INTERFACE-UNSOURCED: the strings of these three; the
+   documentation gives the names, not the strings, and no source in the
+   tree has them. They hold their own names (decided 16 Dec 2026); see
+   Docs/Licensing.md. */
+KEY(kCTFontFeatureTypeNameKey, "kCTFontFeatureTypeNameKey");
+KEY(kCTFontFeatureTypeSelectorsKey, "kCTFontFeatureTypeSelectorsKey");
+KEY(kCTFontFeatureSelectorNameKey, "kCTFontFeatureSelectorNameKey");
 
 /* CoreText's own. */
 KEY(kCTFontURLAttribute, "NSCTFontURLAttribute");

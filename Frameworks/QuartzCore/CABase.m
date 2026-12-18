@@ -20,3 +20,9 @@ CFTimeInterval CACurrentMediaTime(void) {
    return ((double) value)*conversionFactor();
 }
 
+
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause). */
+CAFrameRateRange CAFrameRateRangeMake(float minimum, float maximum, float preferred) {
+   CAFrameRateRange range={ minimum, maximum, preferred };
+   return range;
+}

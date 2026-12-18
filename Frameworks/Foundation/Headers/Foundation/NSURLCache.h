@@ -28,7 +28,7 @@ typedef enum {
     NSMutableDictionary *_diskCache;
 }
 
-+ (NSURLCache *)sharedURLCache;
+@property (class, strong) NSURLCache *sharedURLCache;
 + (void)setSharedURLCache:(NSURLCache *)cache;
 
 - initWithMemoryCapacity:(NSUInteger)memoryCapacity diskCapacity:(NSUInteger)diskCapacity diskPath:(NSString *)diskPath;

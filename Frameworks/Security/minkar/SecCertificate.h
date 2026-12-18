@@ -22,6 +22,20 @@ CFDataRef SecCertificateCopyData(SecCertificateRef certificate);
 CFStringRef SecCertificateCopySubjectSummary(SecCertificateRef certificate);
 OSStatus SecCertificateCopyCommonName(SecCertificateRef certificate, CFStringRef *commonName);
 SecKeyRef SecCertificateCopyKey(SecCertificateRef certificate);
+CFDataRef SecCertificateCopySerialNumberData(SecCertificateRef certificate, CFErrorRef *error);
+CFDataRef SecCertificateCopyNormalizedIssuerSequence(SecCertificateRef certificate);
+CFDataRef SecCertificateCopyNormalizedSubjectSequence(SecCertificateRef certificate);
+CFStringRef SecCertificateCopyLongDescription(CFAllocatorRef alloc, SecCertificateRef certificate, CFErrorRef *error);
+/* SecCertificateCopyValues: for each OID asked (all when keys is NULL) of
+   those it gives (the validity dates), a dictionary of kSecPropertyKey*. */
+CFDictionaryRef SecCertificateCopyValues(SecCertificateRef certificate, CFArrayRef keys, CFErrorRef *error);
+CF_EXPORT const CFStringRef kSecPropertyKeyType;
+CF_EXPORT const CFStringRef kSecPropertyKeyLabel;
+CF_EXPORT const CFStringRef kSecPropertyKeyLocalizedLabel;
+CF_EXPORT const CFStringRef kSecPropertyKeyValue;
+CF_EXPORT const CFStringRef kSecPropertyTypeNumber;
+CF_EXPORT const CFStringRef kSecOIDX509V1ValidityNotBefore;
+CF_EXPORT const CFStringRef kSecOIDX509V1ValidityNotAfter;
 OSStatus SecCertificateCopyPublicKey(SecCertificateRef certificate, SecKeyRef *key);
 
 typedef uint32_t CSSM_CERT_TYPE, CSSM_CERT_ENCODING;

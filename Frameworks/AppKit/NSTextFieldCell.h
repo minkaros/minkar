@@ -21,13 +21,13 @@ typedef enum {
     id _placeholder;
 }
 
-- (NSColor *)backgroundColor;
-- (NSColor *)textColor;
-- (BOOL)drawsBackground;
-- (NSTextFieldBezelStyle)bezelStyle;
+@property (strong) NSColor *backgroundColor;
+@property (strong) NSColor *textColor;
+@property BOOL drawsBackground;
+@property NSTextFieldBezelStyle bezelStyle;
 
-- (NSString *)placeholderString;
-- (NSAttributedString *)placeholderAttributedString;
+@property (copy) NSString *placeholderString;
+@property (strong) NSAttributedString *placeholderAttributedString;
 
 - (void)setBackgroundColor:(NSColor *)color;
 - (void)setTextColor:(NSColor *)color;

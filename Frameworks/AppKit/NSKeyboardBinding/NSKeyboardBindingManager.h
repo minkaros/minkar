@@ -20,15 +20,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // creates a key binding manager chain in the following order:
 // +[NSBundle mainBundle] KeyBindings.keybindings
 // +[NSBundle bundleForClass:NSKeyboardBindingManager] StandardKeyBindings.keybindings
-+ (NSKeyboardBindingManager *)defaultKeyBindingManager;
+@property (class, readonly, strong) NSKeyboardBindingManager *defaultKeyBindingManager;
 
 // designated initializer; override for alternate dictionary formats
 - (id)initWithDictionary:(NSDictionary *)dictionary;
 
-- (NSArray *)keyBindings;
+@property (readonly, strong) NSArray *keyBindings;
 
 - (void)setNextKeyBindingManager:(NSKeyboardBindingManager *)manager;
-- (NSKeyboardBindingManager *)nextKeyBindingManager;
+@property (strong) NSKeyboardBindingManager *nextKeyBindingManager;
 
 - (NSKeyboardBinding *)keyBindingWithString:(NSString *)string modifierFlags:(NSEventModifierFlags)flags;
 

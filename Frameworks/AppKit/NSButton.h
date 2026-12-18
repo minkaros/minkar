@@ -21,21 +21,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + (instancetype)radioButtonWithTitle:(NSString *)title target:(id)target action:(SEL)action;
 
 - (BOOL)isTransparent;
-- (NSString *)keyEquivalent;
-- (NSUInteger)keyEquivalentModifierMask;
-- (NSImage *)image;
-- (NSCellImagePosition)imagePosition;
-- (NSString *)title;
-- (NSControlStateValue)state;
-- (BOOL)allowsMixedState;
-- (NSSound *)sound;
+@property (copy) NSString *keyEquivalent;
+@property NSUInteger keyEquivalentModifierMask;
+@property (strong) NSImage *image;
+@property NSCellImagePosition imagePosition;
+@property (copy) NSString *title;
+@property NSControlStateValue state;
+@property BOOL allowsMixedState;
+@property (strong) NSSound *sound;
 
-- (NSBezelStyle)bezelStyle;
-- (NSString *)alternateTitle;
-- (NSImage *)alternateImage;
-- (NSAttributedString *)attributedTitle;
-- (NSAttributedString *)attributedAlternateTitle;
-- (BOOL)showsBorderOnlyWhileMouseInside;
+@property NSBezelStyle bezelStyle;
+@property (copy) NSString *alternateTitle;
+@property (strong) NSImage *alternateImage;
+@property (strong) NSAttributedString *attributedTitle;
+@property (strong) NSAttributedString *attributedAlternateTitle;
+@property BOOL showsBorderOnlyWhileMouseInside;
 - (void)getPeriodicDelay:(float *)delay interval:(float *)interval;
 
 - (void)setTransparent:(BOOL)value;

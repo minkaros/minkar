@@ -1018,3 +1018,13 @@ static uint32_t CGDisplayStateFlags(CGDirectDisplayID display) {
         return 0;
     return info.flags;
 }
+
+/* Minkar has no privacy permissions: the screen can be captured whenever
+   the window server answers, and asking changes nothing. */
+bool CGPreflightScreenCaptureAccess(void) {
+    return _CGUsesSkyLight() != 0;
+}
+
+bool CGRequestScreenCaptureAccess(void) {
+    return _CGUsesSkyLight() != 0;
+}

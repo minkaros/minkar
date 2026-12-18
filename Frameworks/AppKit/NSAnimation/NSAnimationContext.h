@@ -23,7 +23,7 @@
 + (void)runAnimationGroup:(void (^)(NSAnimationContext *context))changes;
 + (void)beginGrouping;
 + (void)endGrouping;
-+ (NSAnimationContext *)currentContext;
+@property (class, readonly, strong) NSAnimationContext *currentContext;
 
 @property NSTimeInterval duration;
 @property (retain) CAMediaTimingFunction *timingFunction;

@@ -11,7 +11,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKitExport.h>
 
-typedef NSString *NSAppearanceName;
+typedef NSString *NSAppearanceName NS_TYPED_EXTENSIBLE_ENUM NS_SWIFT_NAME(NSAppearance.Name);
 
 APPKIT_EXPORT NSAppearanceName const NSAppearanceNameAqua;
 APPKIT_EXPORT NSAppearanceName const NSAppearanceNameDarkAqua;

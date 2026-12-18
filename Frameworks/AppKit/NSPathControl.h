@@ -22,28 +22,28 @@
 @interface NSPathControl : NSControl {
 }
 
-- (NSPathStyle)pathStyle;
+@property NSPathStyle pathStyle;
 - (void)setPathStyle:(NSPathStyle)style;
 
-- (NSColor *)backgroundColor;
+@property (strong) NSColor *backgroundColor;
 - (void)setBackgroundColor:(NSColor *)color;
 
-- (NSPathComponentCell *)clickedPathComponentCell;
-- (NSArray *)pathComponentCells;
+@property (readonly, strong) NSPathComponentCell *clickedPathComponentCell;
+@property (strong) NSArray *pathComponentCells;
 - (void)setPathComponentCells:(NSArray *)cells;
 
-- (SEL)doubleAction;
+@property SEL doubleAction;
 - (void)setDoubleAction:(SEL)action;
 
-- (NSURL *)URL;
+@property (strong) NSURL *URL;
 - (void)setURL:(NSURL *)url;
 
-- (id<NSPathControlDelegate>)delegate;
+@property (assign) id<NSPathControlDelegate> delegate;
 - (void)setDelegate:(id<NSPathControlDelegate>)delegate;
 
 - (void)setDraggingSourceOperationMask:(NSDragOperation)mask forLocal:(BOOL)isLocal;
 
-- (NSMenu *)menu;
+@property (strong) NSMenu *menu;
 - (void)setMenu:(NSMenu *)menu;
 
 @end

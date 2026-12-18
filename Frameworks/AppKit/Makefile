@@ -29,6 +29,12 @@ SRCS = \
     NSButton.m \
     NSButtonCell.m \
     NSCIImageRep.m \
+    NSCandidateListTouchBarItem.m \
+    NSFilePromiseReceiver.m \
+    NSFontCollection.m \
+    NSTextContentManager.m \
+    NSTextLayoutManager.m \
+    NSTouch.m \
     NSCachedImageRep.m \
     NSCell.m \
     NSCellUndoManager.m \
@@ -40,6 +46,7 @@ SRCS = \
     NSColor.subproj/NSColor.m \
     NSColor.subproj/NSColor_CGColor.m \
     NSColor.subproj/NSColor_catalog.m \
+    NSColor.subproj/NSColor_dynamic.m \
     NSColor.subproj/NSSystemAccent.m \
     NSColorList.m \
     NSColorPanel.m \
@@ -229,6 +236,7 @@ SRCS = \
     NSTextAttachment.m \
     NSTextAttachmentCell.m \
     NSTextField.m \
+    NSTextContent.m \
     NSTextFieldCell.m \
     NSTextList.m \
     NSTextTable/NSTextBlock.m \
@@ -355,6 +363,12 @@ HEADERS = \
     NSButton.h \
     NSButtonCell.h \
     NSCIImageRep.h \
+    NSCandidateListTouchBarItem.h \
+    NSFilePromiseReceiver.h \
+    NSFontCollection.h \
+    NSTextContentManager.h \
+    NSTextLayoutManager.h \
+    NSTouch.h \
     NSCachedImageRep.h \
     NSCell.h \
     NSCellUndoManager.h \
@@ -543,6 +557,7 @@ HEADERS = \
     NSTextAttachment.h \
     NSTextAttachmentCell.h \
     NSTextField.h \
+    NSTextContent.h \
     NSTextFieldCell.h \
     NSTextList.h \
     NSTextTable/NSTextBlock.h \

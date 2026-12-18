@@ -85,6 +85,13 @@ const CFStringRef kSecAttrSynchronizable = CFSTR("sync");
 const CFStringRef kSecAttrAccessible = CFSTR("pdmn");
 const CFStringRef kSecAttrAccessibleWhenUnlocked = CFSTR("ak");
 const CFStringRef kSecAttrAccessibleAfterFirstUnlock = CFSTR("ck");
+/* The strings of these three, from the tree's Security under the APSL 2.0
+   (OSX/sec/Security/SecItemConstants.c). A query whose
+   kSecAttrSynchronizable is kSecAttrSynchronizableAny matches items whether
+   they synchronize or not, as every query here does (isControlKey). */
+const CFStringRef kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly = CFSTR("cku");
+const CFStringRef kSecAttrSynchronizableAny = CFSTR("syna");
+const CFStringRef kSecAttrSubject = CFSTR("subj");
 const CFStringRef kSecAttrAccessGroup = CFSTR("agrp");
 const CFStringRef kSecMatchLimit = CFSTR("m_Limit");
 const CFStringRef kSecMatchLimitOne = CFSTR("m_LimitOne");

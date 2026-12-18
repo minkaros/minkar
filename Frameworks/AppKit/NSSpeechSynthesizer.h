@@ -47,7 +47,7 @@ typedef NS_ENUM(NSUInteger, NSSpeechBoundary) {
 
 @property (readonly, getter=isSpeaking) BOOL speaking;
 @property (assign) id<NSSpeechSynthesizerDelegate> delegate;
-- (NSSpeechSynthesizerVoiceName)voice;
+@property (readonly) NSSpeechSynthesizerVoiceName voice;
 - (BOOL)setVoice:(NSSpeechSynthesizerVoiceName)voice;
 @property float rate;
 @property float volume;

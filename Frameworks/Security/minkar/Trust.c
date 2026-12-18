@@ -691,6 +691,56 @@ CFArrayRef _SecTrustCopyFailures(SecTrustRef trust) {
     return failures;
 }
 
+/* The chain, leaf first: the one the evaluation built, or the certificates
+   given when it built none (as SecTrustGetResult gives it). */
+CFArrayRef SecTrustCopyCertificateChain(SecTrustRef trust) {
+    struct __SecTrust *t = (struct __SecTrust *)trust;
+    CFArrayRef chain;
+    if (t == NULL)
+        return NULL;
+    ensureEvaluated(t);
+    pthread_mutex_lock(&t->lock);
+    chain = CFArrayCreateCopy(NULL, certificatesOf(t));
+    pthread_mutex_unlock(&t->lock);
+    return chain;
+}
+
+/* The system's anchors: the certificates of kSystemAnchors, the store
+   every evaluation without anchors of its own trusts. */
+OSStatus SecTrustCopyAnchorCertificates(CFArrayRef *anchors) {
+    CFMutableArrayRef result;
+    CFArrayRef items = NULL;
+    CFDataRef data;
+    CFURLRef url;
+    SInt32 code = 0;
+
+    if (anchors == NULL)
+        return errSecParam;
+    *anchors = NULL;
+    url = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)kSystemAnchors, strlen(kSystemAnchors), false);
+    data = NULL;
+    if (url == NULL || !CFURLCreateDataAndPropertiesFromResource(NULL, url, &data, NULL, NULL, &code) || data == NULL) {
+        if (url != NULL)
+            CFRelease(url);
+        return errSecNotAvailable;
+    }
+    CFRelease(url);
+    OSStatus status = SecItemImport(data, NULL, NULL, NULL, 0, NULL, NULL, &items);
+    CFRelease(data);
+    if (status != errSecSuccess)
+        return status;
+    result = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    for (CFIndex i = 0; items != NULL && i < CFArrayGetCount(items); i++) {
+        CFTypeRef item = CFArrayGetValueAtIndex(items, i);
+        if (CFGetTypeID(item) == SecCertificateGetTypeID())
+            CFArrayAppendValue(result, item);
+    }
+    if (items != NULL)
+        CFRelease(items);
+    *anchors = result;
+    return errSecSuccess;
+}
+
 CFIndex SecTrustGetCertificateCount(SecTrustRef trust) {
     struct __SecTrust *t = (struct __SecTrust *)trust;
     return t != NULL ? CFArrayGetCount(certificatesOf(t)) : 0;

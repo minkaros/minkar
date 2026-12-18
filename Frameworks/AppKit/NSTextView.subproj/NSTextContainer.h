@@ -37,15 +37,15 @@ typedef enum {
 
 - initWithContainerSize:(NSSize)size;
 
-- (NSSize)containerSize;
+@property NSSize containerSize;
 
-- (NSTextView *)textView;
-- (BOOL)widthTracksTextView;
-- (BOOL)heightTracksTextView;
+@property (strong) NSTextView *textView;
+@property BOOL widthTracksTextView;
+@property BOOL heightTracksTextView;
 
-- (NSLayoutManager *)layoutManager;
+@property (strong) NSLayoutManager *layoutManager;
 
-- (CGFloat)lineFragmentPadding;
+@property CGFloat lineFragmentPadding;
 
 - (void)setContainerSize:(NSSize)size;
 /* The container's size by its newer name (containerSize). */
@@ -60,7 +60,7 @@ typedef enum {
 
 - (void)setLineFragmentPadding:(CGFloat)padding;
 
-- (BOOL)isSimpleRectangularTextContainer;
+@property (readonly, getter=isSimpleRectangularTextContainer) BOOL simpleRectangularTextContainer;
 
 - (BOOL)containsPoint:(NSPoint)point;
 

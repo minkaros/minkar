@@ -89,6 +89,7 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
     BOOL _masksToBounds;
     BOOL _hidden;
     BOOL _needsDisplayOnBoundsChange;
+    BOOL _drawsAsynchronously;
     BOOL _needsLayout;
     BOOL _doubleSided;
     BOOL _geometryFlipped;
@@ -142,6 +143,9 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 @property(copy) NSString *contentsGravity;
 @property CGRect contentsRect;
 @property BOOL needsDisplayOnBoundsChange;
+/* A hint that drawInContext: may run off the main thread (API 10.8);
+   Minkar draws synchronously, which the hint allows. */
+@property BOOL drawsAsynchronously;
 @property(retain) CALayer *mask;
 @property(copy) NSDictionary *actions;
 @property(copy) NSDictionary *style;
@@ -150,7 +154,7 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 @property CGSize shadowOffset;
 @property CGFloat shadowRadius;
 
-- init;
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
 
 - (void)addSublayer:(CALayer *)layer;
 - (void)insertSublayer:(CALayer *)layer atIndex:(unsigned)index;

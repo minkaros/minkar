@@ -41,13 +41,13 @@ typedef enum {
 @property (strong) NSImage *image;
 @property (copy) NSString *toolTip;
 
-- identifier;
-- (NSString *)label;
-- view;
-- (NSColor *)color;
-- (NSTabView *)tabView;
-- (NSTabState)tabState;
-- initialFirstResponder;
+@property (readonly, strong) id identifier;
+@property (copy) NSString *label;
+@property (strong) id view;
+@property (strong) NSColor *color;
+@property (readonly, strong) NSTabView *tabView;
+@property (readonly) NSTabState tabState;
+@property (strong) id initialFirstResponder;
 
 - (void)setLabel:(NSString *)label;
 - (void)setView:(NSView *)view;

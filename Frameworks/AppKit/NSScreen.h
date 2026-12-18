@@ -26,7 +26,7 @@
 #import <AppKit/NSColorSpace.h>
 #import <AppKit/NSGraphics.h>
 
-extern NSString * const NSScreenColorSpaceDidChangeNotification;
+extern NSNotificationName const NSScreenColorSpaceDidChangeNotification NS_SWIFT_NAME(NSScreen.colorSpaceDidChangeNotification);
 
 @interface NSScreen : NSObject
 

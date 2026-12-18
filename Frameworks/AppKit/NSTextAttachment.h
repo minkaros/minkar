@@ -22,8 +22,8 @@ enum {
 
 - initWithFileWrapper:(NSFileWrapper *)fileWrapper;
 
-- (NSFileWrapper *)fileWrapper;
-- (id<NSTextAttachmentCell>)attachmentCell;
+@property (strong) NSFileWrapper *fileWrapper;
+@property (strong) id<NSTextAttachmentCell> attachmentCell;
 
 - (void)setFileWrapper:(NSFileWrapper *)fileWrapper;
 - (void)setAttachmentCell:(id<NSTextAttachmentCell>)cell;

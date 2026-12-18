@@ -12,10 +12,10 @@ MK_WERROR = no
 FRAMEWORK = AVFoundation
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = AVCapture.m AVAsset.m AVAssetReader.m AVAssetImageGenerator.m AVMetadataItem.m AVError.m AVSettings.m AVTime.m AVPlaybackEngine.m AVPlayerItem.m AVPlayer.m \
+SRCS = AVCapture.m AVAsset.m AVAssetReader.m AVAssetWriter.m AVAssetImageGenerator.m AVMetadataItem.m AVError.m AVSettings.m AVTime.m AVPlaybackEngine.m AVPlayerItem.m AVPlayer.m \
 	AVPlayerLayer.m AVAudioPlayer.m AVMinkarPlayback.m AVSpeech.m \
 	AVSampleBufferDisplayLayer.m AVMediaFormat.m MDClient.c MediaDecoderUser.c
-HEADERS = AVFoundation.h AVMediaFormat.h AVCapture.h AVAsset.h AVAssetReader.h AVAssetImageGenerator.h AVAsynchronousKeyValueLoading.h \
+HEADERS = AVFoundation.h AVMediaFormat.h AVCapture.h AVAsset.h AVAssetReader.h AVAssetWriter.h AVAssetImageGenerator.h AVAsynchronousKeyValueLoading.h \
 	AVMetadataFormat.h AVMetadataItem.h AVError.h AVTime.h AVPlayer.h AVPlayerItem.h AVPlayerItemOutput.h AVPlayerLayer.h \
 	AVAudioPlayer.h AVAudioSettings.h AVVideoSettings.h AVSpeech.h \
 	AVSampleBufferDisplayLayer.h

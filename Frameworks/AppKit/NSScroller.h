@@ -45,7 +45,7 @@ typedef NS_ENUM(NSInteger, NSScrollerStyle) {
     NSScrollerStyleOverlay = 1
 };
 
-APPKIT_EXPORT NSString *const NSPreferredScrollerStyleDidChangeNotification;
+APPKIT_EXPORT NSNotificationName const NSPreferredScrollerStyleDidChangeNotification NS_SWIFT_NAME(NSScroller.preferredScrollerStyleDidChangeNotification);
 
 typedef NS_ENUM(NSInteger, NSScrollerKnobStyle) {
     NSScrollerKnobStyleDefault = 0,
@@ -71,18 +71,18 @@ typedef NS_ENUM(NSInteger, NSScrollerKnobStyle) {
     BOOL _isHighlighted;
 }
 
-+(NSScrollerStyle)preferredScrollerStyle;
+@property (class, readonly) NSScrollerStyle preferredScrollerStyle;
 +(BOOL)isCompatibleWithOverlayScrollers;
 +(CGFloat)scrollerWidthForControlSize:(NSControlSize)controlSize scrollerStyle:(NSScrollerStyle)scrollerStyle;
--(NSScrollerStyle)scrollerStyle;
+@property NSScrollerStyle scrollerStyle;
 -(void)setScrollerStyle:(NSScrollerStyle)scrollerStyle;
 
 + (CGFloat)scrollerWidth;
 
-- (CGFloat)knobProportion;
+@property CGFloat knobProportion;
 - (void)setKnobProportion:(CGFloat)proportion;
-- (NSScrollArrowPosition)arrowsPosition;
-- (NSControlSize)controlSize;
+@property NSScrollArrowPosition arrowsPosition;
+@property NSControlSize controlSize;
 
 - (void)setFloatValue:(float)zeroToOneValue knobProportion:(CGFloat)zeroToOneKnob;
 - (void)setArrowsPosition:(NSScrollArrowPosition)position;
@@ -90,7 +90,7 @@ typedef NS_ENUM(NSInteger, NSScrollerKnobStyle) {
 
 - (NSRect)rectForPart:(NSScrollerPart)part;
 - (void)checkSpaceForParts;
-- (NSUsableScrollerParts)usableParts;
+@property (readonly) NSUsableScrollerParts usableParts;
 
 - (void)highlight:(BOOL)flag;
 
@@ -99,7 +99,7 @@ typedef NS_ENUM(NSInteger, NSScrollerKnobStyle) {
 - (void)drawArrow:(NSScrollerArrow)arrow highlight:(BOOL)flag;
 - (void)drawKnob;
 
-- (NSScrollerPart)hitPart;
+@property (readonly) NSScrollerPart hitPart;
 - (NSScrollerPart)testPart:(NSPoint)point;
 - (void)trackKnob:(NSEvent *)event;
 - (void)trackScrollButtons:(NSEvent *)event;

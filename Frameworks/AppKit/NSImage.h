@@ -44,6 +44,7 @@ APPKIT_EXPORT NSImageName const NSImageNameTouchBarAudioOutputVolumeMediumTempla
 APPKIT_EXPORT NSImageName const NSImageNameTouchBarAudioOutputVolumeOffTemplate;
 APPKIT_EXPORT NSImageName const NSImageNameTouchBarBookmarksTemplate;
 APPKIT_EXPORT NSImageName const NSImageNameTouchBarColorPickerTemplate;
+APPKIT_EXPORT NSImageName const NSImageNameTouchBarColorPickerFill;
 APPKIT_EXPORT NSImageName const NSImageNameTouchBarComposeTemplate;
 APPKIT_EXPORT NSImageName const NSImageNameTouchBarDeleteTemplate;
 APPKIT_EXPORT NSImageName const NSImageNameTouchBarDownloadTemplate;
@@ -198,20 +199,20 @@ APPKIT_EXPORT NSImageName const NSImageNameStatusNone;
 - initByReferencingFile:(NSString *)path;
 - initByReferencingURL:(NSURL *)url;
 
-- (NSString *)name;
-- (NSSize)size;
-- (NSColor *)backgroundColor;
+@property (readonly, strong) NSString *name;
+@property NSSize size;
+@property (strong) NSColor *backgroundColor;
 - (BOOL)isFlipped;
 - (BOOL)isTemplate;
-- (BOOL)scalesWhenResized;
-- (BOOL)matchesOnMultipleResolution;
-- (BOOL)usesEPSOnResolutionMismatch;
-- (BOOL)prefersColorMatch;
-- (NSImageCacheMode)cacheMode;
+@property BOOL scalesWhenResized;
+@property BOOL matchesOnMultipleResolution;
+@property BOOL usesEPSOnResolutionMismatch;
+@property BOOL prefersColorMatch;
+@property NSImageCacheMode cacheMode;
 - (BOOL)isCachedSeparately;
-- (BOOL)cacheDepthMatchesImageDepth;
+@property BOOL cacheDepthMatchesImageDepth;
 - (BOOL)isDataRetained;
-- delegate;
+@property (assign) id delegate;
 
 - (BOOL)setName:(NSString *)value;
 - (void)setSize:(NSSize)value;
@@ -228,9 +229,9 @@ APPKIT_EXPORT NSImageName const NSImageNameStatusNone;
 - (void)setDataRetained:(BOOL)value;
 - (void)setDelegate:delegate;
 
-- (BOOL)isValid;
+@property (readonly, getter=isValid) BOOL valid;
 
-- (NSArray *)representations;
+@property (readonly, strong) NSArray *representations;
 - (void)addRepresentation:(NSImageRep *)representation;
 - (void)addRepresentations:(NSArray *)array;
 - (void)removeRepresentation:(NSImageRep *)representation;
@@ -244,7 +245,7 @@ APPKIT_EXPORT NSImageName const NSImageNameStatusNone;
 - (void)recache;
 - (void)cancelIncrementalLoad;
 
-- (NSData *)TIFFRepresentation;
+@property (readonly, strong) NSData *TIFFRepresentation;
 - (NSData *)TIFFRepresentationUsingCompression:(NSTIFFCompression)compression factor:(CGFloat)factor;
 
 - (void)lockFocus;

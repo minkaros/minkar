@@ -746,6 +746,13 @@ static NSDictionary *accessibilityOverrides(id object) {
 -(NSString *)accessibilityActionDescription:(NSString *)action { return nil; }
 -(void)accessibilityPerformAction:(NSString *)action { }
 -(BOOL)accessibilityIsIgnored { return NO; }
+
+-(BOOL)accessibilityPerformPress {
+   if(![[self accessibilityActionNames] containsObject:NSAccessibilityPressAction])
+      return NO;
+   [self accessibilityPerformAction:NSAccessibilityPressAction];
+   return YES;
+}
 -accessibilityHitTest:(NSPoint)point { return self; }
 -accessibilityFocusedUIElement { return self; }
 

@@ -19,7 +19,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)registerWindow:(NSWindow *)window dragTypes:(NSArray *)types;
 - (void)unregisterWindow:(NSWindow *)window;
 
-- (id)localDraggingSource;
+@property (readonly, strong) id localDraggingSource;
 
 - (void)dragImage:(NSImage *)image at:(NSPoint)location offset:(NSSize)offset event:(NSEvent *)event pasteboard:(NSPasteboard *)pasteboard source:(id)source slideBack:(BOOL)slideBack;
 

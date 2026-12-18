@@ -7,14 +7,15 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <Foundation/NSObject.h>
+#import <Foundation/NSNotification.h>
 #import <Foundation/NSTextCheckingResult.h>
 #import <Foundation/NSGeometry.h>
 #import <AppKit/AppKitExport.h>
 
 @class NSView, NSMenu, NSViewController, NSPanel, NSMutableDictionary, NSMutableSet;
 
-APPKIT_EXPORT NSString *const NSSpellCheckerDidChangeAutomaticTextReplacementNotification;
-APPKIT_EXPORT NSString *const NSSpellCheckerDidChangeAutomaticSpellingCorrectionNotification;
+APPKIT_EXPORT NSNotificationName const NSSpellCheckerDidChangeAutomaticTextReplacementNotification NS_SWIFT_NAME(NSSpellChecker.didChangeAutomaticTextReplacementNotification);
+APPKIT_EXPORT NSNotificationName const NSSpellCheckerDidChangeAutomaticSpellingCorrectionNotification NS_SWIFT_NAME(NSSpellChecker.didChangeAutomaticSpellingCorrectionNotification);
 
 APPKIT_EXPORT NSString *const NSTextCheckingOrthographyKey;
 APPKIT_EXPORT NSString *const NSTextCheckingQuotesKey;
@@ -25,14 +26,13 @@ APPKIT_EXPORT NSString *const NSTextCheckingDocumentURLKey;
 APPKIT_EXPORT NSString *const NSTextCheckingDocumentTitleKey;
 APPKIT_EXPORT NSString *const NSTextCheckingDocumentAuthorKey;
 
-enum {
+typedef NS_ENUM(NSInteger, NSCorrectionIndicatorType) {
     NSCorrectionIndicatorTypeDefault = 0,
     NSCorrectionIndicatorTypeReversion,
     NSCorrectionIndicatorTypeGuesses,
 };
-typedef NSInteger NSCorrectionIndicatorType;
 
-enum {
+typedef NS_ENUM(NSInteger, NSCorrectionResponse) {
     NSCorrectionResponseNone,
     NSCorrectionResponseAccepted,
     NSCorrectionResponseRejected,
@@ -40,7 +40,6 @@ enum {
     NSCorrectionResponseEdited,
     NSCorrectionResponseReverted,
 };
-typedef NSInteger NSCorrectionResponse;
 
 @interface NSSpellChecker : NSObject {
     NSPanel *_spellingPanel;
@@ -56,29 +55,29 @@ typedef NSInteger NSCorrectionResponse;
 #pragma mark -
 #pragma mark Getting the Spell Checker
 
-+ (NSSpellChecker *)sharedSpellChecker;
+@property (class, readonly, strong) NSSpellChecker *sharedSpellChecker;
 + (BOOL)sharedSpellCheckerExists;
 
 #pragma mark -
 #pragma mark Configuring Spell Checkers Languages
 
-- (NSArray *)availableLanguages;
-- (NSArray *)userPreferredLanguages;
-- (BOOL)automaticallyIdentifiesLanguages;
+@property (readonly, strong) NSArray *availableLanguages;
+@property (readonly, strong) NSArray *userPreferredLanguages;
+@property BOOL automaticallyIdentifiesLanguages;
 - (void)setAutomaticallyIdentifiesLanguages:(BOOL)flag;
-- (NSString *)language;
+@property (readonly, strong) NSString *language;
 - (BOOL)setLanguage:(NSString *)language;
 
 #pragma mark -
 #pragma mark Managing Panels
 
-- (NSPanel *)spellingPanel;
-- (NSPanel *)substitutionsPanel;
+@property (readonly, strong) NSPanel *spellingPanel;
+@property (readonly, strong) NSPanel *substitutionsPanel;
 - (void)updateSpellingPanelWithGrammarString:(NSString *)problemString detail:(NSDictionary *)detail;
 - (void)updatePanels;
-- (NSView *)accessoryView;
+@property (strong) NSView *accessoryView;
 - (void)setAccessoryView:(NSView *)view;
-- (NSViewController *)substitutionsPanelAccessoryViewController;
+@property (strong) NSViewController *substitutionsPanelAccessoryViewController;
 - (void)setSubstitutionsPanelAccessoryViewController:(NSViewController *)viewController;
 
 #pragma mark -
@@ -111,7 +110,7 @@ typedef NSInteger NSCorrectionResponse;
 - (void)unlearnWord:(NSString *)word;
 - (void)learnWord:(NSString *)word;
 - (NSArray *)userQuotesArrayForLanguage:(NSString *)language;
-- (NSDictionary *)userReplacementsDictionary;
+@property (readonly, strong) NSDictionary *userReplacementsDictionary;
 
 #pragma mark -
 #pragma mark Data Detector Interaction

@@ -13,28 +13,29 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSFont, NSColor, NSParagraphStyle, NSTextAttachment, NSFileWrapper, NSTextList, NSTextBlock, NSTextTable;
 
-APPKIT_EXPORT NSString *const NSFontAttributeName;
-APPKIT_EXPORT NSString *const NSParagraphStyleAttributeName;
-APPKIT_EXPORT NSString *const NSForegroundColorAttributeName;
-APPKIT_EXPORT NSString *const NSBackgroundColorAttributeName;
-APPKIT_EXPORT NSString *const NSUnderlineStyleAttributeName;
-APPKIT_EXPORT NSString *const NSUnderlineColorAttributeName;
-APPKIT_EXPORT NSString *const NSAttachmentAttributeName;
-APPKIT_EXPORT NSString *const NSGlyphInfoAttributeName;
-APPKIT_EXPORT NSString *const NSKernAttributeName;
-APPKIT_EXPORT NSString *const NSLigatureAttributeName;
-APPKIT_EXPORT NSString *const NSStrikethroughStyleAttributeName;
-APPKIT_EXPORT NSString *const NSStrikethroughColorAttributeName;
-APPKIT_EXPORT NSString *const NSObliquenessAttributeName;
-APPKIT_EXPORT NSString *const NSStrokeWidthAttributeName;
-APPKIT_EXPORT NSString *const NSStrokeColorAttributeName;
-APPKIT_EXPORT NSString *const NSBaselineOffsetAttributeName;
-APPKIT_EXPORT NSString *const NSSuperscriptAttributeName;
-APPKIT_EXPORT NSString *const NSLinkAttributeName;
-APPKIT_EXPORT NSString *const NSShadowAttributeName;
-APPKIT_EXPORT NSString *const NSExpansionAttributeName;
-APPKIT_EXPORT NSString *const NSCursorAttributeName;
-APPKIT_EXPORT NSString *const NSToolTipAttributeName;
+APPKIT_EXPORT NSAttributedStringKey const NSFontAttributeName NS_SWIFT_NAME(font);
+APPKIT_EXPORT NSAttributedStringKey const NSParagraphStyleAttributeName NS_SWIFT_NAME(paragraphStyle);
+APPKIT_EXPORT NSAttributedStringKey const NSForegroundColorAttributeName NS_SWIFT_NAME(foregroundColor);
+APPKIT_EXPORT NSAttributedStringKey const NSBackgroundColorAttributeName NS_SWIFT_NAME(backgroundColor);
+APPKIT_EXPORT NSAttributedStringKey const NSUnderlineStyleAttributeName NS_SWIFT_NAME(underlineStyle);
+APPKIT_EXPORT NSAttributedStringKey const NSUnderlineColorAttributeName NS_SWIFT_NAME(underlineColor);
+APPKIT_EXPORT NSAttributedStringKey const NSAttachmentAttributeName NS_SWIFT_NAME(attachment);
+APPKIT_EXPORT NSAttributedStringKey const NSGlyphInfoAttributeName NS_SWIFT_NAME(glyphInfo);
+APPKIT_EXPORT NSAttributedStringKey const NSKernAttributeName NS_SWIFT_NAME(kern);
+APPKIT_EXPORT NSAttributedStringKey const NSLigatureAttributeName NS_SWIFT_NAME(ligature);
+APPKIT_EXPORT NSAttributedStringKey const NSStrikethroughStyleAttributeName NS_SWIFT_NAME(strikethroughStyle);
+APPKIT_EXPORT NSAttributedStringKey const NSStrikethroughColorAttributeName NS_SWIFT_NAME(strikethroughColor);
+APPKIT_EXPORT NSAttributedStringKey const NSObliquenessAttributeName NS_SWIFT_NAME(obliqueness);
+APPKIT_EXPORT NSAttributedStringKey const NSStrokeWidthAttributeName NS_SWIFT_NAME(strokeWidth);
+APPKIT_EXPORT NSAttributedStringKey const NSStrokeColorAttributeName NS_SWIFT_NAME(strokeColor);
+APPKIT_EXPORT NSAttributedStringKey const NSBaselineOffsetAttributeName NS_SWIFT_NAME(baselineOffset);
+APPKIT_EXPORT NSAttributedStringKey const NSSuperscriptAttributeName NS_SWIFT_NAME(superscript);
+APPKIT_EXPORT NSAttributedStringKey const NSLinkAttributeName NS_SWIFT_NAME(link);
+APPKIT_EXPORT NSAttributedStringKey const NSShadowAttributeName NS_SWIFT_NAME(shadow);
+APPKIT_EXPORT NSAttributedStringKey const NSExpansionAttributeName NS_SWIFT_NAME(expansion);
+APPKIT_EXPORT NSAttributedStringKey const NSCursorAttributeName NS_SWIFT_NAME(cursor);
+APPKIT_EXPORT NSAttributedStringKey const NSToolTipAttributeName NS_SWIFT_NAME(toolTip);
+APPKIT_EXPORT NSAttributedStringKey const NSWritingDirectionAttributeName NS_SWIFT_NAME(writingDirection);
 APPKIT_EXPORT NSString *const NSBackgroundColorDocumentAttribute;
 APPKIT_EXPORT NSString *const NSTitleDocumentAttribute;
 APPKIT_EXPORT NSString *const NSAuthorDocumentAttribute;
@@ -84,10 +85,10 @@ APPKIT_EXPORT NSString *const NSTimeoutDocumentOption;
 APPKIT_EXPORT NSString *const NSFileTypeDocumentOption;
 APPKIT_EXPORT NSString *const NSFileTypeDocumentAttribute;
 
-APPKIT_EXPORT NSString *const NSSpellingStateAttributeName;
-APPKIT_EXPORT NSString *const NSMarkedClauseSegmentAttributeName;
-APPKIT_EXPORT NSString *const NSTextInputReplacementRangeAttributeName;
-APPKIT_EXPORT NSString *const NSVerticalGlyphFormAttributeName;
+APPKIT_EXPORT NSAttributedStringKey const NSSpellingStateAttributeName NS_SWIFT_NAME(spellingState);
+APPKIT_EXPORT NSAttributedStringKey const NSMarkedClauseSegmentAttributeName NS_SWIFT_NAME(markedClauseSegment);
+APPKIT_EXPORT NSAttributedStringKey const NSTextInputReplacementRangeAttributeName NS_SWIFT_NAME(textInputReplacementRange);
+APPKIT_EXPORT NSAttributedStringKey const NSVerticalGlyphFormAttributeName NS_SWIFT_NAME(verticalGlyphForm);
 
 enum {
     NSSpellingStateSpellingFlag = 0x01,
@@ -141,7 +142,7 @@ enum {
 #pragma mark -
 #pragma mark Retrieving Font Attribute Information
 
-- (BOOL)containsAttachments;
+@property (readonly) BOOL containsAttachments;
 - (NSDictionary *)fontAttributesInRange:(NSRange)range;
 - (NSDictionary *)rulerAttributesInRange:(NSRange)range;
 
@@ -177,7 +178,7 @@ enum {
 - (void)drawAtPoint:(NSPoint)point;
 - (void)drawInRect:(NSRect)rect;
 - (void)drawWithRect:(NSRect)rect options:(NSStringDrawingOptions)options;
-- (NSSize)size;
+@property (readonly) NSSize size;
 
 #pragma mark -
 #pragma mark Getting the Bounding Rectangle of Rendered Strings

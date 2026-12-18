@@ -31,35 +31,35 @@ typedef NS_ENUM(NSUInteger, NSButtonType) {
     NSButtonTypeMomentaryPushIn = 7,
     NSButtonTypeAccelerator = 8,
     NSButtonTypeMultiLevelAccelerator = 9,
-    NSMomentaryLightButton = 0,
-    NSPushOnPushOffButton = 1,
-    NSToggleButton = 2,
-    NSSwitchButton = 3,
-    NSRadioButton = 4,
-    NSMomentaryChangeButton = 5,
-    NSOnOffButton = 6,
-    NSMomentaryPushInButton = 7,
+    NSMomentaryLightButton NS_SWIFT_UNAVAILABLE("Use NSButtonTypeMomentaryLight") = 0,
+    NSPushOnPushOffButton NS_SWIFT_UNAVAILABLE("Use NSButtonTypePushOnPushOff") = 1,
+    NSToggleButton NS_SWIFT_UNAVAILABLE("Use NSButtonTypeToggle") = 2,
+    NSSwitchButton NS_SWIFT_UNAVAILABLE("Use NSButtonTypeSwitch") = 3,
+    NSRadioButton NS_SWIFT_UNAVAILABLE("Use NSButtonTypeRadio") = 4,
+    NSMomentaryChangeButton NS_SWIFT_UNAVAILABLE("Use NSButtonTypeMomentaryChange") = 5,
+    NSOnOffButton NS_SWIFT_UNAVAILABLE("Use NSButtonTypeOnOff") = 6,
+    NSMomentaryPushInButton NS_SWIFT_UNAVAILABLE("Use NSButtonTypeMomentaryPushIn") = 7,
     // deprecated values
-    NSMomentaryPushButton = 0,
-    NSMomentaryLight = 7
-};
+    NSMomentaryPushButton NS_SWIFT_UNAVAILABLE("Use NSButtonTypeMomentaryLight") = 0,
+    NSMomentaryLight NS_SWIFT_UNAVAILABLE("Use NSButtonTypeMomentaryPushIn") = 7
+} NS_SWIFT_NAME(NSButton.ButtonType);
 
-typedef enum {
-    NSRoundedBezelStyle = 1,
-    NSRegularSquareBezelStyle = 2,
-    NSThickSquareBezelStyle = 3,
-    NSThickerSquareBezelStyle = 4,
-    NSDisclosureBezelStyle = 5,
-    NSShadowlessSquareBezelStyle = 6,
-    NSCircularBezelStyle = 7,
-    NSTexturedSquareBezelStyle = 8,
-    NSHelpButtonBezelStyle = 9,
-    NSSmallSquareBezelStyle = 10,
-    NSTexturedRoundedBezelStyle = 11,
-    NSRoundRectBezelStyle = 12,
-    NSRecessedBezelStyle = 13,
-    NSRoundedDisclosureBezelStyle = 14,
-    NSInlineBezelStyle = 15,
+typedef NS_ENUM(NSUInteger, NSBezelStyle) {
+    NSRoundedBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleRounded") = 1,
+    NSRegularSquareBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleRegularSquare") = 2,
+    NSThickSquareBezelStyle NS_SWIFT_NAME(thickSquare) = 3,
+    NSThickerSquareBezelStyle NS_SWIFT_NAME(thickerSquare) = 4,
+    NSDisclosureBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleDisclosure") = 5,
+    NSShadowlessSquareBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleShadowlessSquare") = 6,
+    NSCircularBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleCircular") = 7,
+    NSTexturedSquareBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleTexturedSquare") = 8,
+    NSHelpButtonBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleHelpButton") = 9,
+    NSSmallSquareBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleSmallSquare") = 10,
+    NSTexturedRoundedBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleTexturedRounded") = 11,
+    NSRoundRectBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleRoundRect") = 12,
+    NSRecessedBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleRecessed") = 13,
+    NSRoundedDisclosureBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleRoundedDisclosure") = 14,
+    NSInlineBezelStyle NS_SWIFT_UNAVAILABLE("Use NSBezelStyleInline") = 15,
     /* The names of API 19. */
     NSBezelStyleRounded = 1,
     NSBezelStyleRegularSquare = 2,
@@ -77,7 +77,7 @@ typedef enum {
     /* API 23's names for two of them (the public documentation's renames). */
     NSBezelStylePush = NSBezelStyleRounded,
     NSBezelStyleFlexiblePush = NSBezelStyleRegularSquare,
-} NSBezelStyle;
+} NS_SWIFT_NAME(NSButton.BezelStyle);
 
 typedef enum {
     NSGradientNone = 0,
@@ -109,25 +109,25 @@ typedef enum {
 }
 
 - (BOOL)isTransparent;
-- (NSString *)keyEquivalent;
-- (NSCellImagePosition)imagePosition;
-- (NSString *)title;
-- (NSString *)alternateTitle;
-- (NSImage *)alternateImage;
-- (NSAttributedString *)attributedTitle;
-- (NSAttributedString *)attributedAlternateTitle;
-- (NSInteger)highlightsBy;
-- (NSInteger)showsStateBy;
-- (BOOL)imageDimsWhenDisabled;
-- (NSEventModifierFlags)keyEquivalentModifierMask;
-- (NSBezelStyle)bezelStyle;
-- (BOOL)showsBorderOnlyWhileMouseInside;
-- (NSSound *)sound;
-- (NSGradientType)gradientType;
-- (NSImageScaling)imageScaling;
-- (BOOL)isOpaque;
-- (NSFont *)keyEquivalentFont;
-- (NSColor *)backgroundColor;
+@property (copy) NSString *keyEquivalent;
+@property NSCellImagePosition imagePosition;
+@property (copy) NSString *title;
+@property (copy) NSString *alternateTitle;
+@property (strong) NSImage *alternateImage;
+@property (strong) NSAttributedString *attributedTitle;
+@property (strong) NSAttributedString *attributedAlternateTitle;
+@property NSInteger highlightsBy;
+@property NSInteger showsStateBy;
+@property BOOL imageDimsWhenDisabled;
+@property NSEventModifierFlags keyEquivalentModifierMask;
+@property NSBezelStyle bezelStyle;
+@property BOOL showsBorderOnlyWhileMouseInside;
+@property (strong) NSSound *sound;
+@property NSGradientType gradientType;
+@property NSImageScaling imageScaling;
+@property (readonly, getter=isOpaque) BOOL opaque;
+@property (strong) NSFont *keyEquivalentFont;
+@property (strong) NSColor *backgroundColor;
 - (void)getPeriodicDelay:(float *)delay interval:(float *)interval;
 
 - (void)setTransparent:(BOOL)flag;
