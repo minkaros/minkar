@@ -89,6 +89,18 @@ typedef NS_ENUM(NSInteger, AVCaptureDevicePosition) {
 @property (readonly) NSArray<NSNumber *> *availableVideoCVPixelFormatTypes;
 @end
 
+@protocol AVCaptureAudioDataOutputSampleBufferDelegate;
+
+/* Audio from a microphone input, as sample buffers to its delegate. */
+@interface AVCaptureAudioDataOutput : AVCaptureOutput
+@property (nullable, copy) NSDictionary<NSString *, id> *audioSettings;
+@property (nullable, readonly) id<AVCaptureAudioDataOutputSampleBufferDelegate> sampleBufferDelegate;
+@property (nullable, readonly) dispatch_queue_t sampleBufferCallbackQueue;
+- (void)setSampleBufferDelegate:(nullable id<AVCaptureAudioDataOutputSampleBufferDelegate>)delegate
+                          queue:(nullable dispatch_queue_t)queue;
+- (nullable NSDictionary<NSString *, id> *)recommendedAudioSettingsForAssetWriterWithOutputFileType:(NSString *)outputFileType;
+@end
+
 @interface AVCaptureSession : NSObject
 @property (copy) AVCaptureSessionPreset sessionPreset;
 @property (readonly) NSArray<AVCaptureInput *> *inputs;
@@ -108,6 +120,12 @@ typedef NS_ENUM(NSInteger, AVCaptureDevicePosition) {
 @end
 
 @protocol AVCaptureVideoDataOutputSampleBufferDelegate <NSObject>
+@optional
+- (void)captureOutput:(AVCaptureOutput *)output didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
+       fromConnection:(id)connection;
+@end
+
+@protocol AVCaptureAudioDataOutputSampleBufferDelegate <NSObject>
 @optional
 - (void)captureOutput:(AVCaptureOutput *)output didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
        fromConnection:(id)connection;

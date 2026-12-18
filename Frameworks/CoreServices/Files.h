@@ -44,6 +44,16 @@ enum {
 OSStatus FSPathMakeRef(const UInt8 *path, FSRef *ref, Boolean *isDirectory);
 OSStatus FSPathMakeRefWithOptions(const UInt8 *path, OptionBits options, FSRef *ref, Boolean *isDirectory);
 OSStatus FSRefMakePath(const FSRef *ref, UInt8 *path, UInt32 pathBufferSize);
+/* The options of FSCopyObjectSync: none. */
+enum {
+    kFSFileOperationDefaultOptions = 0
+};
+
+/* Copies a file or a folder (all it holds) into a folder, under its own
+   name or destName; never over an existing item (dupFNErr). *target, if
+   given, is the copy's reference. The options are taken and do not
+   change that. */
+OSStatus FSCopyObjectSync(const FSRef *source, const FSRef *destDir, CFStringRef destName, FSRef *target, OptionBits options);
 OSErr FSCompareFSRefs(const FSRef *ref1, const FSRef *ref2);
 Boolean FSIsFSRefValid(const FSRef *ref);
 

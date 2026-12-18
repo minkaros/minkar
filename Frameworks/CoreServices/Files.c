@@ -16,6 +16,8 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <copyfile.h>
+#include <removefile.h>
 #include <sys/fsgetpath.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
@@ -156,4 +158,42 @@ OSStatus FSGetVolumeParms(SInt16 volume, void *buffer, ByteCount bufferSize) {
 	(void)volume; (void)buffer; (void)bufferSize;
 	MINKAR_STUB();
 	return unimpErr;
+}
+
+/* With copyfile(3): data, metadata and extended attributes, folders
+   whole, links as links. A copy that fails is removed. */
+OSStatus FSCopyObjectSync(const FSRef *source, const FSRef *destDir, CFStringRef destName, FSRef *target, OptionBits options) {
+    char from[PATH_MAX], folder[PATH_MAX], name[NAME_MAX * 4 + 1], to[PATH_MAX];
+    struct stat st;
+    OSStatus status;
+
+    (void)options;
+    if (source == NULL || destDir == NULL)
+        return paramErr;
+    if ((status = FSRefMakePath(source, (UInt8 *)from, sizeof(from))) != noErr ||
+        (status = FSRefMakePath(destDir, (UInt8 *)folder, sizeof(folder))) != noErr)
+        return status;
+    if (stat(folder, &st) != 0)
+        return errnoStatus(errno);
+    if (!S_ISDIR(st.st_mode))
+        return dirNFErr;
+    if (destName != NULL) {
+        if (!CFStringGetFileSystemRepresentation(destName, name, sizeof(name)) || name[0] == '\0' || strchr(name, '/') != NULL)
+            return bdNamErr;
+    } else {
+        const char *slash = strrchr(from, '/');
+        strlcpy(name, slash != NULL && slash[1] != '\0' ? slash + 1 : from, sizeof(name));
+    }
+    if ((size_t)snprintf(to, sizeof(to), "%s/%s", strcmp(folder, "/") == 0 ? "" : folder, name) >= sizeof(to))
+        return bdNamErr;
+    if (lstat(to, &st) == 0)
+        return dupFNErr;
+    if (copyfile(from, to, NULL, COPYFILE_ALL | COPYFILE_RECURSIVE | COPYFILE_NOFOLLOW) != 0) {
+        int e = errno;
+        (void)removefile(to, NULL, REMOVEFILE_RECURSIVE);
+        return e == ENOSPC ? ioErr : errnoStatus(e);
+    }
+    if (target != NULL)
+        return FSPathMakeRefWithOptions((const UInt8 *)to, kFSPathMakeRefDoNotFollowLeafSymlink, target, NULL);
+    return noErr;
 }
