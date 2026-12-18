@@ -20,3 +20,7 @@ KEY(kCMSampleAttachmentKey_EarlierDisplayTimesAllowed, "EarlierDisplayTimesAllow
 KEY(kCMSampleAttachmentKey_DisplayImmediately, "DisplayImmediately");
 KEY(kCMSampleAttachmentKey_DoNotDisplay, "DoNotDisplay");
 
+
+/* The data type the tree's AVFoundation gives a metadata item of raw
+   bytes (AVMetadataItem.m, dataType). */
+KEY(kCMMetadataBaseDataType_RawData, "com.apple.metadata.datatype.raw-data");
