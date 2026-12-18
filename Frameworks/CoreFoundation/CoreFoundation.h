@@ -83,6 +83,7 @@
 #include <CoreFoundation/CFAttributedString.h>
 #include <CoreFoundation/CFFileDescriptor.h>
 #include <CoreFoundation/CFStringEncodingExt.h>
+#include <CoreFoundation/CFStringTokenizer.h>
 #include <CoreFoundation/CFTimeZone.h>
 #include <CoreFoundation/CFTree.h>
 #include <CoreFoundation/CFURL.h>

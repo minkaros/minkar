@@ -9,7 +9,7 @@ HEADERS = CFArray.h CFAttributedString.h CFBag.h CFFileDescriptor.h CFBase.h CFB
 	CFDateFormatter.h CFDictionary.h CFError.h CFLocale.h CFMessagePort.h \
 	CFMachPort.h CFNumber.h CFNumberFormatter.h CFPlugIn.h CFPlugInCOM.h \
 	CFPreferences.h CFPropertyList.h CFRunLoop.h CFSet.h CFSocket.h \
-	CFStream.h CFString.h CFStringEncodingExt.h CFTimeZone.h CFTree.h CFNotificationCenter.h \
+	CFStream.h CFString.h CFStringEncodingExt.h CFStringTokenizer.h CFTimeZone.h CFTree.h CFNotificationCenter.h \
 	CFURL.h CFURLAccess.h CFURLEnumerator.h CFUUID.h CFUserNotification.h \
 	CFXMLNode.h CFXMLParser.h CFXPCBridge.h CFAvailability.h CFUtilities.h \
 	CoreFoundation.h
@@ -94,6 +94,7 @@ SRCS = CFApplicationPreferences.c \
 	CFURLEnumerator.c \
 	CFURLResources.c \
 	CFStringTransform.c \
+	CFStringTokenizer.c \
 	CFAttributedString.c \
 	CFFileDescriptor.c \
 	CFUUID.c \
