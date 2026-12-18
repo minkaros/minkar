@@ -1,0 +1,30 @@
+--- a/Sources/AppKitBackend/AppKitBackend.swift
++++ b/Sources/AppKitBackend/AppKitBackend.swift
+@@ -1,13 +1,8 @@
+ import AppKit
+ @_spi(Backends) import SwiftCrossUI
+ 
+-extension App {
+-    public typealias Backend = AppKitBackend
+-
+-    public var backend: AppKitBackend {
+-        AppKitBackend()
+-    }
+-}
++// Minkar: the app entry point is SwiftUI.framework's App, not
++// SwiftCrossUI's (whose App.swift is not built).
+ 
+ @MainActor
+ public final class AppKitBackend {
+@@ -15,7 +10,8 @@
+     let focusManager = FocusStateManager()
+     var borderedButtonPadding: SIMD2<Int>?
+ 
+-    public init() {
+-        NSApplication.shared.delegate = appDelegate
+-    }
++    // Minkar: the backend draws views in windows that SwiftUI.framework's
++    // App, or the app hosting them, owns: the application's delegate stays
++    // theirs.
++    public init() {}
+ }

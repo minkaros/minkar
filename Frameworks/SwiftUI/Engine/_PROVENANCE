@@ -1,0 +1,30 @@
+SwiftUI.framework's engine: SwiftCrossUI 0.11.0
+(github.com/moreSwift/swift-cross-ui, tag v0.11.0, commit
+f673fcd5201ae8f94bd0a6bf8c3aaa6882084740; MANIFEST pins the release
+tarball by SHA-256
+5cc814d1d9967c598f4285a5a53393511a4208f66cb8d6e721d9c4e5f5abdcf8), fetched
+at build time and not copied into the tree. Here are only Minkar's files:
+prepare.sh, expand-macros.py, Minkar/*.swift and patches/ (SPDX:
+BSD-2-Clause; the patches change MIT files and are MIT like them).
+
+License: MIT, Copyright (c) 2022 stackotter (LICENSE of the release; it
+goes with the framework as Resources/LICENSE.SwiftCrossUI). Reviewed for
+license and origin in SU0b (Docs/SwiftUI.md), which the maintainer
+approved.
+
+What is built (prepare.sh):
+- Sources/SwiftCrossUI as the module MinkarViewEngine, less App.swift and
+  _App.swift (SwiftUI.framework's App is its own), Views/Image.swift (it
+  reads images through ImageFormats), State/Observation.swift (the
+  polyfill; the runtime's Observation is used) and the documentation.
+- Sources/AppKitBackend as MinkarViewEngineAppKit, less
+  NSViewRepresentable.swift and InspectionModifiers.swift (SU0b: public
+  API SwiftUI.framework has its own), and less Helpers/ObjectAssociation.swift
+  and Helpers/NSControl+ActionClosure.swift: their header gives a gist as
+  their source, and the gist states no license, so they are not imported
+  (found 18 Dec 2026, after SU0b). Minkar/ControlActions.swift, written for
+  Minkar, gives the backend the one thing it used from them (a control's
+  action as a closure, NSControl.onAction).
+- Not built: _SwiftCrossUIPortingKit (SU0b: generated from the vendor
+  SDK), the other backends, the macro plugin (expand-macros.py expands the
+  two macros in place), the examples and tests.
