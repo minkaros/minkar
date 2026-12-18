@@ -18,12 +18,17 @@
 extern "C" {
 #endif
 
-/* A file or volume name of up to 255 UTF-16 units. */
+/* A file or volume name of up to 255 UTF-16 units. The HFS headers
+   (hfs/hfs_unistr.h) define it too, under the same guard. */
+#ifndef _HFSUNISTR255_DEFINED_
+#define _HFSUNISTR255_DEFINED_
 struct HFSUniStr255 {
     UInt16 length;
     UniChar unicode[255];
 };
 typedef struct HFSUniStr255 HFSUniStr255;
+typedef const HFSUniStr255 *ConstHFSUniStr255Param;
+#endif
 
 struct FSRef {
     UInt8 hidden[80];
