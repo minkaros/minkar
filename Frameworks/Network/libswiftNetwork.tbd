@@ -1,0 +1,19 @@
+--- !tapi-tbd
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Minkar contributors
+# Part of Minkar.
+#
+# Network.framework re-exports libswiftNetwork: binaries built against a
+# later SDK look up ProxyConfiguration (its initializer, metadata accessor
+# and descriptor, as below) in the framework (~/network-importados.tsv,
+# 18 Dec 2026). The type is the overlay's; this stub only names the
+# library, for linking the framework before the overlay is built.
+tbd-version:     4
+targets:         [ x86_64-macos ]
+install-name:    '/usr/lib/swift/libswiftNetwork.dylib'
+compatibility-version: 1
+exports:
+  - targets:     [ x86_64-macos ]
+    symbols:     [ '_$s7Network18ProxyConfigurationV16httpCONNECTProxy10tlsOptionsAcA10NWEndpointO_AA13NWProtocolTLSC0G0CSgtcfC',
+                   '_$s7Network18ProxyConfigurationVMa', '_$s7Network18ProxyConfigurationVMn' ]
+...
