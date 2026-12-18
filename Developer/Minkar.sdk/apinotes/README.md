@@ -14,3 +14,11 @@ as such (what headers cannot say, such as a class imported as not generic);
 names they give to APIs Minkar does not have are ignored. Newer API (after
 that release) is annotated in the headers themselves (NS_SWIFT_NAME and the
 like).
+
+CoreGraphics.apinotes asks Swift to infer the members its hand-written
+entries do not name (`SwiftInferImportAsMember`), which Swift 6 no longer
+does. The names Swift 5.4 inferred from these headers (typeID, properties
+from Get/Set pairs, methods without other parameters) are written in a
+generated block, between markers, by `tools/sdk/cg-member-names.py SDK`;
+run it again after adding CoreGraphics functions. Initializers and methods
+with parameters are not inferred yet and keep their C names.
