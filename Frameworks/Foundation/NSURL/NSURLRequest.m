@@ -125,10 +125,24 @@ extern void _NSURLRequestCopyProperties(NSURLRequest *from,NSURLRequest *to);
    return _headerFields;
 }
 
+/* Minkar: HTTP header field names are case-insensitive, as documented: the
+   key under which fields holds field, in any case, or nil. (The lookup was of
+   the upper-case name, which a field set as, say, "X-Test" never matched.) */
+NSString *_NSURLRequestHeaderKey(NSDictionary *fields,NSString *field) {
+   if(field==nil)
+    return nil;
+   if([fields objectForKey:field]!=nil)
+    return field;
+   for(NSString *key in fields)
+    if([key caseInsensitiveCompare:field]==NSOrderedSame)
+     return key;
+   return nil;
+}
+
 -(NSString *)valueForHTTPHeaderField:(NSString *)field {
-   field=[field uppercaseString];
-   
-   return [_headerFields objectForKey:field];
+   NSString *key=_NSURLRequestHeaderKey(_headerFields,field);
+
+   return (key==nil)?nil:[_headerFields objectForKey:key];
 }
 
 -(NSURL *)mainDocumentURL {
