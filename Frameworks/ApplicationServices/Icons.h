@@ -16,9 +16,10 @@
 extern "C" {
 #endif
 
-#ifndef _MINKAR_RGBCOLOR_
-#define _MINKAR_RGBCOLOR_
-/* A colour of 16 bits per component (QuickDraw's). */
+#ifndef __MINKAR_RGBCOLOR__
+#define __MINKAR_RGBCOLOR__
+/* A colour of 16 bits per component (QuickDraw's); the same guard as
+   Carbon's HITheme.h, which defines it too. */
 typedef struct RGBColor {
     unsigned short red;
     unsigned short green;
