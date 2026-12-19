@@ -195,6 +195,12 @@ NSURLFileResourceType const NSURLFileResourceTypeSymbolicLink = @"NSURLFileResou
 NSURLFileResourceType const NSURLFileResourceTypeSocket = @"NSURLFileResourceTypeSocket";
 NSURLFileResourceType const NSURLFileResourceTypeUnknown = @"NSURLFileResourceTypeUnknown";
 
+/* NSFileSecurity's own methods (below). */
+@interface NSFileSecurity ()
+- (instancetype)_initWithStat:(const struct stat *)st;
+- (BOOL)_applyToPath:(const char *)fs;
+@end
+
 static NSString *const tagsAttribute = @"com.apple.metadata:_kMDItemUserTags";
 static NSString *const backupAttribute = @"com.apple.metadata:com_apple_backup_excludeItem";
 
@@ -505,6 +511,8 @@ static id resourceValue(NSURL *url __attribute__((unused)), NSString *path, cons
     if ([key isEqualToString:NSURLLabelNumberKey]) return @0;
     if ([key isEqualToString:NSURLParentDirectoryURLKey])
         return [path isEqualToString:@"/"] ? nil : [NSURL fileURLWithPath:[path stringByDeletingLastPathComponent] isDirectory:YES];
+    if ([key isEqualToString:NSURLFileSecurityKey])
+        return [[NSFileSecurity alloc] _initWithStat:st];
     if ([key isEqualToString:NSURLFileResourceIdentifierKey]) {
         uint64_t identity[2] = { (uint64_t)st->st_dev, (uint64_t)st->st_ino };
         return [NSData dataWithBytes:identity length:sizeof(identity)];
@@ -758,6 +766,12 @@ static BOOL setFlag(const char *fs, uint32_t flag, BOOL on) {
         }
     } else if ([key isEqualToString:NSURLQuarantinePropertiesKey]) {
         ok = setQuarantineProperties(fs, value);
+    } else if ([key isEqualToString:NSURLFileSecurityKey]) {
+        if (![value isKindOfClass:[NSFileSecurity class]]) {
+            errno = EINVAL;
+            ok = NO;
+        } else
+            ok = [(NSFileSecurity *)value _applyToPath:fs];
     } else if ([key isEqualToString:NSURLHasHiddenExtensionKey] || [key isEqualToString:NSURLLabelNumberKey]) {
         ok = YES;   // nothing keeps them
     } else {
@@ -1370,23 +1384,130 @@ static NSURL *resourceInDirectoryURL(NSString *path) {
 
 @end
 
-/* A file's security as a value: the owner, group and mode are read from
- * the file again when needed, so this keeps nothing of its own yet. */
-@implementation NSFileSecurity
+/* A file's security as a value: its owner, group and mode (permission
+ * bits), each kept only once it is known or set. NSURLFileSecurityKey
+ * gives one read from the file (lstat); setting it applies what it holds
+ * (lchown, lchmod). CoreFoundation's CFFileSecurity functions are these
+ * objects' accessors (CFFileSecurity.c, through the _cf methods below), as
+ * the two types are one on the reference platform. The access control
+ * list and the owner's and group's UUIDs are not kept. */
+enum { kHasOwner = 1, kHasGroup = 2, kHasMode = 4 };
+
+@implementation NSFileSecurity {
+    uid_t _owner;
+    gid_t _group;
+    mode_t _mode;
+    unsigned _has;
+}
 
 + (BOOL)supportsSecureCoding {
     return YES;
 }
 
-- (instancetype)initWithCoder:(NSCoder *)coder {
+- (instancetype)init {
     return [super init];
 }
 
+- (instancetype)_initWithStat:(const struct stat *)st {
+    if ((self = [super init]) != nil) {
+        _owner = st->st_uid;
+        _group = st->st_gid;
+        _mode = st->st_mode & 07777;
+        _has = kHasOwner | kHasGroup | kHasMode;
+    }
+    return self;
+}
+
+- (instancetype)initWithCoder:(NSCoder *)coder {
+    if ((self = [super init]) != nil) {
+        _has = (unsigned)[coder decodeIntForKey:@"has"] & (kHasOwner | kHasGroup | kHasMode);
+        _owner = (uid_t)[coder decodeInt64ForKey:@"owner"];
+        _group = (gid_t)[coder decodeInt64ForKey:@"group"];
+        _mode = (mode_t)([coder decodeIntForKey:@"mode"] & 07777);
+    }
+    return self;
+}
+
 - (void)encodeWithCoder:(NSCoder *)coder {
+    [coder encodeInt:(int)_has forKey:@"has"];
+    [coder encodeInt64:_owner forKey:@"owner"];
+    [coder encodeInt64:_group forKey:@"group"];
+    [coder encodeInt:_mode forKey:@"mode"];
 }
 
 - (id)copyWithZone:(NSZone *)zone {
-    return self;
+    NSFileSecurity *copy = [[NSFileSecurity allocWithZone:zone] init];
+    copy->_owner = _owner;
+    copy->_group = _group;
+    copy->_mode = _mode;
+    copy->_has = _has;
+    return copy;
+}
+
+- (BOOL)isEqual:(id)object {
+    if (![object isKindOfClass:[NSFileSecurity class]])
+        return NO;
+    NSFileSecurity *other = object;
+    return other->_has == _has && (!(_has & kHasOwner) || other->_owner == _owner) &&
+           (!(_has & kHasGroup) || other->_group == _group) && (!(_has & kHasMode) || other->_mode == _mode);
+}
+
+- (NSUInteger)hash {
+    return _has ^ (_owner << 3) ^ (_group << 13) ^ _mode;
+}
+
+- (BOOL)_cfGetOwner:(uid_t *)owner {
+    if (!(_has & kHasOwner))
+        return NO;
+    if (owner != NULL)
+        *owner = _owner;
+    return YES;
+}
+
+- (BOOL)_cfSetOwner:(uid_t)owner {
+    _owner = owner;
+    _has |= kHasOwner;
+    return YES;
+}
+
+- (BOOL)_cfGetGroup:(gid_t *)group {
+    if (!(_has & kHasGroup))
+        return NO;
+    if (group != NULL)
+        *group = _group;
+    return YES;
+}
+
+- (BOOL)_cfSetGroup:(gid_t)group {
+    _group = group;
+    _has |= kHasGroup;
+    return YES;
+}
+
+- (BOOL)_cfGetMode:(mode_t *)mode {
+    if (!(_has & kHasMode))
+        return NO;
+    if (mode != NULL)
+        *mode = _mode;
+    return YES;
+}
+
+/* Only the permission bits (and set-ID and sticky bits) are a mode here. */
+- (BOOL)_cfSetMode:(mode_t)mode {
+    _mode = mode & 07777;
+    _has |= kHasMode;
+    return YES;
+}
+
+/* Applies what is known to the file at fs: the owner and group together,
+   then the mode. */
+- (BOOL)_applyToPath:(const char *)fs {
+    if ((_has & (kHasOwner | kHasGroup)) &&
+        lchown(fs, (_has & kHasOwner) ? _owner : (uid_t)-1, (_has & kHasGroup) ? _group : (gid_t)-1) != 0)
+        return NO;
+    if ((_has & kHasMode) && lchmod(fs, _mode) != 0)
+        return NO;
+    return YES;
 }
 
 @end
