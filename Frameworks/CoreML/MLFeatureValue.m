@@ -229,7 +229,7 @@ static MLFeatureValue *featureValueOf(id value, NSError **error) {
 }
 
 - (NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)state
-                                  objects:(id __unsafe_unretained _Nullable[])buffer
+                                  objects:(id *)buffer
                                     count:(NSUInteger)len {
     return [_dictionary countByEnumeratingWithState:state objects:buffer count:len];
 }
