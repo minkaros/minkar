@@ -1,0 +1,7 @@
+_GSSCredentialCopyName
+_GSSCredentialGetLifetime
+_GSSNameCreateDisplayString
+___gss_krb5_mechanism_oid_desc
+_gss_iter_creds
+_gss_release_cred
+_gss_release_name
