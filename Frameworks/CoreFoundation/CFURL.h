@@ -921,7 +921,7 @@ const CFStringRef kCFURLVolumeAvailableCapacityKey CF_AVAILABLE(10_6, 4_0);
     /* Total free space in bytes (Read-only, value type CFNumber) */
 
 CF_EXPORT
-const CFStringRef kCFURLVolumeAvailableCapacityForImportantUsageKey CF_AVAILABLE(10_13, 11_0);
+const CFStringRef kCFURLVolumeAvailableCapacityForImportantUsageKey;
     /* Minkar: the space available for data the user asked for, in bytes; the same as kCFURLVolumeAvailableCapacityKey, as Minkar keeps no purgeable data. (Read-only, value type CFNumber) */
 
 CF_EXPORT
