@@ -449,6 +449,7 @@ struct tap {
     void *userInfo;
     mach_port_t port;
     bool enabled;
+    pid_t pid;          /* CGEventTapCreateForPid's process; 0 for all */
 };
 
 static pthread_mutex_t tapsLock = PTHREAD_MUTEX_INITIALIZER;
@@ -465,6 +466,18 @@ static struct tap *tapForPort(CFMachPortRef port) {
     return t;
 }
 
+/* Whether the event is for the tap: all are, but for a process's tap,
+   which gets those routed to a window of the process (and its own
+   notices, such as being disabled). */
+static bool eventIsForTap(struct tap *t, const SLSEvent *e) {
+    SLSWindowInfo info;
+
+    if(t->pid == 0 || e->type == kSLSEventTapDisabledByTimeout)
+        return true;
+    return e->window != 0 && SLSGetWindowInfo(e->window, &info) == kSLSErrorSuccess &&
+        info.ownerPID == t->pid;
+}
+
 /* An event from the server: given to the callback, and for a filtering
  * tap its answer sent back. */
 static void tapCallBack(CFMachPortRef port, void *msg, CFIndex size, void *info) {
@@ -477,8 +490,11 @@ static void tapCallBack(CFMachPortRef port, void *msg, CFIndex size, void *info)
     if(m->event.type == kSLSEventTapDisabledByTimeout)
         t->enabled = false;
     CGEventRef event = eventFromSLS(&m->event);
-    CGEventRef result = t->callback((CGEventTapProxy)t, (CGEventType)m->event.type, event,
-        t->userInfo);
+    /* A process's tap sees the events routed to its windows; the others
+       go on unchanged, without its callback. */
+    CGEventRef result = event;
+    if(eventIsForTap(t, &m->event))
+        result = t->callback((CGEventTapProxy)t, (CGEventType)m->event.type, event, t->userInfo);
     if(reply != MACH_PORT_NULL && MACH_MSGH_BITS_REMOTE(m->header.msgh_bits) ==
         MACH_MSG_TYPE_PORT_SEND_ONCE) {
         SLSTapReplyMessage r;
@@ -538,6 +554,23 @@ CFMachPortRef CGEventTapCreate(CGEventTapLocation location, CGEventTapPlacement 
     taps = t;
     pthread_mutex_unlock(&tapsLock);
     return machPort;
+}
+
+/*
+ * A tap of the events going to one process. It is a session tap that the
+ * server creates with the same rules as CGEventTapCreate's (who may tap
+ * the session is decided there, not here), whose callback is given only
+ * the events routed to a window of that process; the rest pass unchanged.
+ */
+CFMachPortRef CGEventTapCreateForPid(pid_t pid, CGEventTapPlacement place, CGEventTapOptions options, CGEventMask eventsOfInterest, CGEventTapCallBack callback, void *userInfo) {
+    if(pid <= 0)
+        return NULL;
+    CFMachPortRef port = CGEventTapCreate(kCGAnnotatedSessionEventTap, place, options, eventsOfInterest,
+        callback, userInfo);
+    struct tap *t = tapForPort(port);
+    if(t != NULL)
+        t->pid = pid;
+    return port;
 }
 
 CFMachPortRef CGEventTapCreateForPSN(void *processSerialNumber, CGEventTapPlacement place, CGEventTapOptions options, CGEventMask eventsOfInterest, CGEventTapCallBack callback, void *userInfo) {

@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <string.h>
 #import <Onyx2D/O2ColorSpace.h>
 #import <Onyx2D/O2ColorMatching.h>
+#import <CoreGraphics/CGDataProvider.h>
 #include <minkar/stub.h>
 
 CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef colorSpace) {
@@ -271,4 +272,112 @@ CFStringRef CGColorSpaceCopyName(CGColorSpaceRef space) {
    CFStringRef name=CGColorSpaceGetName(space);
 
    return (name!=NULL)?CFRetain(name):NULL;
+}
+
+/* ---- Spaces made from ICC profiles ---- */
+
+/*
+ * A space made from an ICC profile keeps the profile, which
+ * CGColorSpaceCopyICCData gives back. Its model is the profile's data
+ * colour space (the header's bytes 16 to 19, ICC.1 section 7.2.6); colors
+ * are matched as for the device space of that model, as for
+ * CGColorSpaceCreateICCBased.
+ */
+@interface CGICCColorSpace : O2ColorSpace {
+    CFDataRef _icc;
+}
+@end
+
+@implementation CGICCColorSpace
+
+-initWithModel:(O2ColorSpaceModel)model data:(CFDataRef)data {
+   _type=model;
+   _isPlatformRGB=NO;
+   _icc=CFDataCreateCopy(NULL,data);
+   return self;
+}
+
+-(void)dealloc {
+   CFRelease(_icc);
+   [super dealloc];
+}
+
+-(CFDataRef)_iccData {
+   return _icc;
+}
+
+-copyWithZone:(NSZone *)zone {
+   return [self retain];
+}
+
+@end
+
+static uint32_t bigEndian32(const UInt8 *p) {
+   return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];
+}
+
+/* The profile's model, from its header (ICC.1: the size at 0, the data
+   colour space at 16, the file signature 'acsp' at 36); -1 if it is not a
+   profile or of a model the spaces here cannot be. */
+static int modelOfProfile(CFDataRef data) {
+   CFIndex length=CFDataGetLength(data);
+   const UInt8 *bytes=CFDataGetBytePtr(data);
+
+   if(length<128 || bytes==NULL || bigEndian32(bytes+36)!='acsp' || bigEndian32(bytes)>(uint32_t)length)
+    return -1;
+   switch(bigEndian32(bytes+16)){
+    case 'RGB ': return kO2ColorSpaceModelRGB;
+    case 'GRAY': return kO2ColorSpaceModelMonochrome;
+    case 'CMYK': return kO2ColorSpaceModelCMYK;
+   }
+   MINKAR_STUB();   /* a profile of another colour space (Lab, XYZ, ...) */
+   return -1;
+}
+
+/* The documentation: the data is a CFData or a CGDataProvider. */
+CGColorSpaceRef CGColorSpaceCreateWithICCData(CFTypeRef data) {
+   CFDataRef bytes;
+   int model;
+
+   if(data==NULL)
+    return NULL;
+   if(CFGetTypeID(data)==CGDataProviderGetTypeID())
+    bytes=CGDataProviderCopyData((CGDataProviderRef)data);
+   else if(CFGetTypeID(data)==CFDataGetTypeID())
+    bytes=CFRetain(data);
+   else
+    return NULL;
+   if(bytes==NULL)
+    return NULL;
+   model=modelOfProfile(bytes);
+   CGColorSpaceRef space=model<0?NULL:(CGColorSpaceRef)[[CGICCColorSpace alloc] initWithModel:(O2ColorSpaceModel)model data:bytes];
+   CFRelease(bytes);
+   return space;
+}
+
+/* For CGColorSpaceCopyICCData: the profile a space was made from. */
+CFDataRef _CGColorSpaceCopyOwnICCData(CGColorSpaceRef space) {
+   if(space!=NULL && [(O2ColorSpace *)space isKindOfClass:[CGICCColorSpace class]])
+    return CFRetain([(CGICCColorSpace *)space _iccData]);
+   return NULL;
+}
+
+/* The documentation: a named space's name, or else its ICC profile;
+   CGColorSpaceCreateWithPropertyList makes the space again from either. */
+CFPropertyListRef CGColorSpaceCopyPropertyList(CGColorSpaceRef space) {
+   if(space==NULL)
+    return NULL;
+   if([(O2ColorSpace *)space isKindOfClass:[CGNamedColorSpace class]])
+    return CFRetain([(CGNamedColorSpace *)space _name]);
+   return CGColorSpaceCopyICCData(space);
+}
+
+CGColorSpaceRef CGColorSpaceCreateWithPropertyList(CFPropertyListRef plist) {
+   if(plist==NULL)
+    return NULL;
+   if(CFGetTypeID(plist)==CFStringGetTypeID())
+    return CGColorSpaceCreateWithName((CFStringRef)plist);
+   if(CFGetTypeID(plist)==CFDataGetTypeID())
+    return CGColorSpaceCreateWithICCData(plist);
+   return NULL;
 }

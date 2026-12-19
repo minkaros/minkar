@@ -12,6 +12,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <CoreFoundation/CFURL.h>
 
 /* CF's naming rules for what the functions return (Create, Copy). */
+#include <sys/types.h>
+
 CF_IMPLICIT_BRIDGING_ENABLED
 CF_ASSUME_NONNULL_BEGIN
 
@@ -19,7 +21,23 @@ typedef struct O2DataProvider *CGDataProviderRef;
 
 typedef void (*CGDataProviderReleaseDataCallback)(void * _Nullable info, const void *data, size_t size);
 
+/* A provider that reads its data in sequence through callbacks. */
+typedef size_t (*CGDataProviderGetBytesCallback)(void * _Nullable info, void *buffer, size_t count);
+typedef off_t (*CGDataProviderSkipForwardCallback)(void * _Nullable info, off_t count);
+typedef void (*CGDataProviderRewindCallback)(void * _Nullable info);
+typedef void (*CGDataProviderReleaseInfoCallback)(void * _Nullable info);
+
+typedef struct CGDataProviderSequentialCallbacks {
+    unsigned int version;
+    CGDataProviderGetBytesCallback _Nullable getBytes;
+    CGDataProviderSkipForwardCallback _Nullable skipForward;
+    CGDataProviderRewindCallback _Nullable rewind;
+    CGDataProviderReleaseInfoCallback _Nullable releaseInfo;
+} CGDataProviderSequentialCallbacks;
+
 COREGRAPHICS_EXPORT CFTypeID CGDataProviderGetTypeID(void);
+COREGRAPHICS_EXPORT CGDataProviderRef _Nullable CGDataProviderCreateSequential(void * _Nullable info,
+    const CGDataProviderSequentialCallbacks * _Nullable callbacks);
 COREGRAPHICS_EXPORT CGDataProviderRef _Nullable CGDataProviderRetain(CGDataProviderRef _Nullable provider);
 COREGRAPHICS_EXPORT void CGDataProviderRelease(CGDataProviderRef _Nullable provider);
 

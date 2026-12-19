@@ -65,6 +65,12 @@ COREGRAPHICS_EXPORT size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef sel
 /* The space's ICC profile: sRGB's for an RGB space, a gray one with
    sRGB's curve for a gray space (how Minkar draws them); NULL others. */
 COREGRAPHICS_EXPORT CFDataRef _Nullable CGColorSpaceCopyICCData(CGColorSpaceRef _Nullable space);
+/* A space from an ICC profile (a CFData or a CGDataProvider); NULL if it
+   is not one. Its ICC data is the profile. */
+COREGRAPHICS_EXPORT CGColorSpaceRef _Nullable CGColorSpaceCreateWithICCData(CFTypeRef _Nullable data);
+/* The space as a property list (its name, or its ICC profile), and back. */
+COREGRAPHICS_EXPORT CFPropertyListRef _Nullable CGColorSpaceCopyPropertyList(CGColorSpaceRef space);
+COREGRAPHICS_EXPORT CGColorSpaceRef _Nullable CGColorSpaceCreateWithPropertyList(CFPropertyListRef plist);
 
 
 
