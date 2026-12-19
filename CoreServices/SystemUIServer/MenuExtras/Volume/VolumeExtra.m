@@ -132,9 +132,8 @@ static NSImage *icon(NSString *name)
 {
     Float32 volume = [self volume];
     NSString *name = _device == kAudioObjectUnknown || [self muted] || volume <= 0.001 ? @"audio-volume-muted"
-                   : volume < 0.25 ? @"audio-volume-low"
-                   : volume < 0.5 ? @"audio-volume-medium"
-                   : volume < 0.75 ? @"audio-volume-mediumhigh" : @"audio-volume-high";
+                   : volume < 1.0 / 3 ? @"audio-volume-low"
+                   : volume < 2.0 / 3 ? @"audio-volume-medium" : @"audio-volume-high";
     NSImage *image = icon(name);
 
     [image setSize:NSMakeSize(18, 18)];

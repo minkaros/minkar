@@ -2,12 +2,12 @@
 # Copyright (c) 2026 The Minkar contributors
 #
 # The menu bar's icons: the name each is installed under, then the
-# Bootstrap Icons icon it comes from (16 px grid, outline style).
-audio-volume-high	volume-up
-audio-volume-medium	volume-down
-audio-volume-low	volume-off
-audio-volume-muted	volume-mute
+# Phosphor icon it comes from (256-unit grid, regular style).
+audio-volume-high	speaker-high
+audio-volume-medium	speaker-low
+audio-volume-low	speaker-none
+audio-volume-muted	speaker-x
 audio-headphones	headphones
-network-wired		diagram-3
+network-wired		tree-structure
 network-offline		plug
-video-display		display
+video-display		monitor
