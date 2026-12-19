@@ -11,10 +11,9 @@ public protocol _FormatSpecifiable: Equatable {
     var _specifier: String { get }
 }
 
-extension Int: _FormatSpecifiable {
-    public var _arg: Int { self }
-    public var _specifier: String { "%lld" }
-}
+// Foundation's _FormatSpecifiable already gives Int its _arg (Int64) and
+// _specifier ("%lld"): the same ones serve here, and Int._Arg is Int64 for both.
+extension Int: _FormatSpecifiable {}
 
 extension Double: _FormatSpecifiable {
     public var _arg: Double { self }

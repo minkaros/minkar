@@ -55,7 +55,12 @@ ${.OBJDIR}/MinkarViewEngineAppKit.o: ${.OBJDIR}/MinkarViewEngine.o
 	    $$(find ${ENGINE}/AppKit -name '*.swift' | sort) -o ${.TARGET}
 	touch ${.TARGET}
 
-${.OBJDIR}/SwiftUI.o: ${SOURCES} ${.CURDIR}/Makefile ${.OBJDIR}/MinkarViewEngineAppKit.o
+# The overlays it imports: a change to one (a protocol both declare, say)
+# must rebuild it.
+OVERLAYS =	${MINKAR_SDKROOT}/usr/lib/swift/libswiftFoundation.dylib \
+		${MINKAR_SDKROOT}/usr/lib/swift/libswiftAppKit.dylib
+
+${.OBJDIR}/SwiftUI.o: ${SOURCES} ${.CURDIR}/Makefile ${.OBJDIR}/MinkarViewEngineAppKit.o ${OVERLAYS}
 	rm -rf ${MODULE} && mkdir -p ${MODULE}
 	${TOOLENV} ${TC}/swiftc -frontend -c ${SWIFTFLAGS} -module-name SwiftUI \
 	    -emit-module-path ${MODULE}/${MODTRIPLE}.swiftmodule \
