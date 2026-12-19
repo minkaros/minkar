@@ -114,7 +114,7 @@ The build runs as root (the object directories and sysroot are root owned):
 
 One stage at a time, in this order: `Developer Kernel Libraries Frameworks
 Kernel/Extensions CoreServices BSD Frameworks/JavaScriptCore Frameworks/WebKit
-Frameworks/SwiftUI SystemLibrary`. Name the
+Frameworks/SwiftUI Frameworks/Charts SystemLibrary`. Name the
 stage both in `ONLY_STAGE` and as the target:
 
     sudo env ONLY_STAGE=Frameworks bmake -m /work/minkar/BSD/share/mk -j$(nproc) Frameworks

@@ -123,7 +123,7 @@ sysroot son de root):
 
 Una fase cada vez, en este orden: `Developer Kernel Libraries Frameworks
 Kernel/Extensions CoreServices BSD Frameworks/JavaScriptCore Frameworks/WebKit
-Frameworks/SwiftUI SystemLibrary`. Nombra
+Frameworks/SwiftUI Frameworks/Charts SystemLibrary`. Nombra
 la fase tanto en `ONLY_STAGE` como en el objetivo:
 
     sudo env ONLY_STAGE=Frameworks bmake -m /work/minkar/BSD/share/mk -j$(nproc) Frameworks
