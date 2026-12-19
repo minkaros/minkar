@@ -16,6 +16,12 @@ NS_ASSUME_NONNULL_BEGIN
  * (status Failed, AVErrorUnknown), as the documentation has a renderer
  * that cannot render do. Volume, mute and the output device are kept.
  */
+/* Posted when the output's configuration changes, and when the renderer
+   flushes by itself: Minkar's renderer does neither, so neither is posted
+   (group cr/iina-utm-libs, 19 Dec 2026; IINA observes them). */
+FOUNDATION_EXPORT NSNotificationName const AVSampleBufferAudioRendererOutputConfigurationDidChangeNotification;
+FOUNDATION_EXPORT NSNotificationName const AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification;
+
 @interface AVSampleBufferAudioRenderer : NSObject <AVQueuedSampleBufferRendering>
 @property (readonly) AVQueuedSampleBufferRenderingStatus status;
 @property (readonly, nullable) NSError *error;

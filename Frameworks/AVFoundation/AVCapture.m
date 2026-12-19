@@ -93,6 +93,31 @@ KEY(AVCaptureSessionPreset1280x720);
 @implementation AVCaptureInput
 @end
 
+@implementation AVCaptureScreenInput {
+    CGDirectDisplayID _displayID;
+}
+
+- (instancetype)initWithDisplayID:(CGDirectDisplayID)displayID {
+    CGDirectDisplayID displays[32];
+    uint32_t count = 0;
+    BOOL online = NO;
+    if (CGGetOnlineDisplayList(32, displays, &count) == kCGErrorSuccess)
+        for (uint32_t i = 0; i < count; i++)
+            if (displays[i] == displayID)
+                online = YES;
+    if (!online || (self = [super init]) == nil)
+        return nil;
+    _displayID = displayID;
+    _minFrameDuration = kCMTimeInvalid;
+    _cropRect = CGRectInfinite;
+    _scaleFactor = 1;
+    _capturesCursor = YES;
+    _removesDuplicateFrames = YES;
+    return self;
+}
+
+@end
+
 @implementation AVCaptureDeviceInput
 
 + (instancetype)deviceInputWithDevice:(AVCaptureDevice *)device error:(NSError **)outError {
