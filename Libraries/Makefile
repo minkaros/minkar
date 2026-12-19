@@ -261,9 +261,13 @@ CXXOBJ = ${.OBJDIR}/llvm_target/libcxx/lib/libc++.a
 # library's SOVERSION, which CMake writes as the compatibility version on
 # Darwin. Designated apps ask for 1.0.0 (iTerm2, VLC, KeepingYouAwake).
 LIBCXX_COMPAT_VERSION = 1.0.0
+# Minkar's own additions to libc++ (libcxx/): see each file.
 libcxx_dylib: libcxx
 	mkdir -p ${CXXLIB:H} ${CXXOBJ:H}
 	rm -f ${.OBJDIR}/libc++.1.dylib
+	${CXX} -c -O2 -std=c++20 -nostdinc++ -isystem ${MINKAR_SDKROOT}/usr/include/c++/v1 \
+	  ${LIBCXX_FLAGS} --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+	  ${.CURDIR}/libcxx/typed_new.cpp -o ${.OBJDIR}/typed_new.o
 	${CC} -o ${.OBJDIR}/libc++.1.dylib -dylib -shared \
 	  -mmacos-version-min=${MACOS_VERSION_MIN} \
 	  -fuse-ld=${LD} --sysroot=${MINKAR_SDKROOT} \
@@ -273,6 +277,7 @@ libcxx_dylib: libcxx
 	  -Wl,-force_load,${.OBJDIR}/llvm_target/libcxx/lib/libc++.a \
 	  -Wl,-force_load,${.OBJDIR}/llvm_target/libcxx/lib/libc++abi.a \
 	  -Wl,-force_load,${.OBJDIR}/llvm_target/libcxx/lib/libc++experimental.a \
+	  ${.OBJDIR}/typed_new.o \
 	  ${RTOBJ} -L${MINKAR_SDKROOT}/usr/lib -lSystem #2>&1 | grep -v "addend too large"
 	rsync -cL ${.OBJDIR}/libc++.1.dylib ${CXXLIB}
 	ln -sf libc++.1.dylib ${MINKAR_SDKROOT}/usr/lib/libc++.dylib
