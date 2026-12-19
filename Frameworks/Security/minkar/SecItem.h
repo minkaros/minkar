@@ -111,6 +111,26 @@ CF_EXPORT const CFStringRef kSecValuePersistentRef;
 CF_EXPORT const CFStringRef kSecUseKeychain;
 CF_EXPORT const CFStringRef kSecUseDataProtectionKeychain;
 
+/* An item's access control (a SecAccessControlRef), instead of
+   kSecAttrAccessible. */
+CF_EXPORT const CFStringRef kSecAttrAccessControl;
+CF_EXPORT const CFStringRef kSecAttrAccessibleWhenUnlockedThisDeviceOnly;
+/* A certificate's issuer and subject key identifier, a key's public key
+   hash. Only password items are kept, so no item has them yet. */
+CF_EXPORT const CFStringRef kSecAttrIssuer;
+CF_EXPORT const CFStringRef kSecAttrSubjectKeyID;
+CF_EXPORT const CFStringRef kSecAttrPublicKeyHash;
+/* For certificates and identities: the policy (a SecPolicyRef) they must
+   be valid for, and whether only trusted ones are found. */
+CF_EXPORT const CFStringRef kSecMatchPolicy;
+CF_EXPORT const CFStringRef kSecMatchTrustedOnly;
+/* What may be shown to authenticate the user for an item, and the text. */
+CF_EXPORT const CFStringRef kSecUseOperationPrompt;
+CF_EXPORT const CFStringRef kSecUseAuthenticationUI;
+CF_EXPORT const CFStringRef kSecUseAuthenticationUIAllow;
+CF_EXPORT const CFStringRef kSecUseAuthenticationUIFail;
+CF_EXPORT const CFStringRef kSecUseAuthenticationUISkip;
+
 OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result);
 OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef *result);
 OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate);

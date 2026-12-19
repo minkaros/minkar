@@ -17,6 +17,7 @@
 #include <Security/AuthorizationTags.h>
 #include <Security/AuthorizationDB.h>
 #include "SecItem.h"
+#include "SecAccessControl.h"
 #include "SecKeychain.h"
 #include "SecCertificate.h"
 #include "SecKey.h"

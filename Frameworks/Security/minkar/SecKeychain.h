@@ -47,6 +47,8 @@ CFTypeID SecKeychainItemGetTypeID(void);
 CFTypeID SecKeychainSearchGetTypeID(void);
 
 OSStatus SecKeychainCopyDefault(SecKeychainRef *keychain);
+/* A keychain by its path; whether it exists is found when it is used. */
+OSStatus SecKeychainOpen(const char *pathName, SecKeychainRef *keychain);
 OSStatus SecKeychainSearchCreateFromAttributes(CFTypeRef keychainOrArray, SecItemClass itemClass,
                                                const SecKeychainAttributeList *attrList, SecKeychainSearchRef *searchRef);
 OSStatus SecKeychainSearchCopyNext(SecKeychainSearchRef searchRef, SecKeychainItemRef *itemRef);
