@@ -558,6 +558,26 @@ static NSLayoutPriority defaultHugging(NSView *view,NSLayoutConstraintOrientatio
    return (state!=nil)?[[state->layoutGuides copy] autorelease]:[NSArray array];
 }
 
+/* API 20: the guide for the part of the view not covered by the window's
+   title bar and toolbar (its safeAreaInsets). The engine places it, in
+   every layout pass, at the view's bounds less those insets; one is made
+   the first time it is asked for, unless the view already has one (from
+   its archive). */
+-(NSLayoutGuide *)safeAreaLayoutGuide {
+   NSViewLayoutState *state=NSViewLayoutStateIfAny(self);
+   NSLayoutGuide     *guide;
+
+   if(state!=nil)
+    for(guide in state->layoutGuides)
+     if([[guide identifier] isEqualToString:NSLayoutSafeAreaGuideIdentifier])
+      return guide;
+   guide=[[NSLayoutGuide alloc] init];
+   [guide setIdentifier:NSLayoutSafeAreaGuideIdentifier];
+   [self addLayoutGuide:guide];
+   [guide release];
+   return guide;
+}
+
 @end
 
 @implementation NSView (NSViewLayoutAnchors)

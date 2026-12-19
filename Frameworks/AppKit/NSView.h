@@ -17,6 +17,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSAnimation.h>
 #import <AppKit/AppKitExport.h>
+#import <AppKit/NSTouch.h>
 #import <ApplicationServices/ApplicationServices.h>
 
 @class NSWindow, NSMenu, NSMenuItem, NSCursor, NSClipView, NSPasteboard, NSTextInputContext, NSImage, NSBitmapImageRep, NSScrollView, NSTrackingArea, NSShadow, NSScreen, CALayer, CIFilter, CALayerContext;
@@ -248,6 +249,12 @@ typedef NSString *NSUserInterfaceItemIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 - (void)setAcceptsTouchEvents:(BOOL)accepts;
 @property BOOL wantsRestingTouches;
 - (void)setWantsRestingTouches:(BOOL)wants;
+/* The kinds of touch the view takes (API 19, 10.12.2); indirect (a
+   trackpad's) by default. Minkar's events carry no touches. */
+@property NSTouchTypeMask allowedTouchTypes API_AVAILABLE(macos(10.12.2));
+/* API 25: whether the controls in the view and its subviews take the
+   compact sizes; NO by default. */
+@property BOOL prefersCompactControlSizeMetrics API_AVAILABLE(macos(26.0));
 
 - (BOOL)performKeyEquivalent:(NSEvent *)event;
 - (BOOL)performMnemonic:(NSString *)string;
