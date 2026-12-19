@@ -14,8 +14,10 @@ SUBDIR =
 MK_INSTALLLIB = no
 MK_WERROR = no
 
-SRCS =		CVDisplayLink.m CVConstants.c CVPixelBuffer.c CVPixelBufferPool.c CVPixelFormatDescription.c CVImageBuffer.c
-HEADERS =	CVBase.h CVDisplayLink.h CVPixelBuffer.h CVPixelBufferPool.h CVPixelFormatDescription.h CVReturn.h CoreVideo.h
+SRCS =		CVDisplayLink.m CVConstants.c CVPixelBuffer.c CVPixelBufferPool.c CVPixelFormatDescription.c CVImageBuffer.c \
+		CVCodePoints.c CVMetalTexture.c
+HEADERS =	CVBase.h CVDisplayLink.h CVPixelBuffer.h CVPixelBufferPool.h CVPixelFormatDescription.h CVReturn.h CoreVideo.h \
+		CVMetalTexture.h CVMetalTextureCache.h
 RESOURCES =	Info.plist
 
 # <CoreVideo/...> resolves to these sources.
