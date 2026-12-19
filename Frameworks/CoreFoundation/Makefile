@@ -12,6 +12,7 @@ HEADERS = CFArray.h CFAttributedString.h CFBag.h CFFileDescriptor.h CFBase.h CFB
 	CFStream.h CFString.h CFStringEncodingExt.h CFStringTokenizer.h CFTimeZone.h CFTree.h CFNotificationCenter.h \
 	CFURL.h CFURLAccess.h CFURLEnumerator.h CFUUID.h CFUserNotification.h \
 	CFXMLNode.h CFXMLParser.h CFXPCBridge.h CFAvailability.h CFUtilities.h \
+	CFFileSecurity.h \
 	CoreFoundation.h
 
 PRIVATE_HEADERS = CFBundlePriv.h CFCharacterSetPriv.h CFError_Private.h \
