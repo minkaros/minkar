@@ -307,6 +307,7 @@ SRCS = \
     NSPreviewRepresentingActivityItem.m \
     NSSplitViewController.m \
     NSTabViewController.m \
+    NSPageController.m \
     NSWindow-Drag.m \
     NSWindow.m \
     RTF.subproj/NSRichTextReader.m \
@@ -637,6 +638,7 @@ HEADERS = \
     NSPreviewRepresentingActivityItem.h \
     NSSplitViewController.h \
     NSTabViewController.h \
+    NSPageController.h \
     NSWindow-Drag.h \
     NSWindow-Private.h \
     NSWindow.h \

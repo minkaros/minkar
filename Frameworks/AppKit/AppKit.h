@@ -204,6 +204,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSKeyValueBinding.h>
 #import <AppKit/NSSplitViewController.h>
 #import <AppKit/NSTabViewController.h>
+#import <AppKit/NSPageController.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSWindowController.h>
 #import <AppKit/NSWindowTab.h>
