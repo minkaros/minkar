@@ -33,6 +33,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 /* NSGraphicsStyle.m: names the check box and radio button images it draws. */
 extern void _NSGraphicsStyleRegisterButtonImages(void);
 
+NSImage *_NSImageTintedTemplate(NSImage *image,NSColor *color);
+
 @implementation NSButtonCell
 
 // Margin between an image and the Button interior borders
@@ -888,6 +890,9 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
 
 -(void)drawImage:(NSImage *)image withFrame:(NSRect)rect inView:(NSView *)controlView {
    BOOL enabled=[self isEnabled]?YES:![self imageDimsWhenDisabled];
+   /* A template image in the button's content tint color, when it has one. */
+   if([controlView isKindOfClass:[NSButton class]] && [(NSButton *)controlView contentTintColor]!=nil)
+    image=_NSImageTintedTemplate(image,[(NSButton *)controlView contentTintColor]);
    BOOL mixed=([self state]==NSMixedState)?YES:NO;
 
    CGContextRef ctx=[[NSGraphicsContext currentContext] graphicsPort];

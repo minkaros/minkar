@@ -8,6 +8,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSButton.h>
+#import <objc/runtime.h>
 #import <AppKit/NSButtonCell.h>
 #import <AppKit/NSController.h>
 #import <AppKit/NSApplication.h>
@@ -317,4 +318,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @implementation NSButton (MinkarImageScaling)
 -(NSImageScaling)imageScaling { return [[self cell] imageScaling]; }
 -(void)setImageScaling:(NSImageScaling)scaling { [[self cell] setImageScaling:scaling]; [self setNeedsDisplay:YES]; }
+@end
+
+/* Kept beside the button, so that NSButton's instance variables (and its
+   subclasses' layout) do not change. */
+static char contentTintColorKey;
+
+@implementation NSButton (MinkarContentTint)
+-(NSColor *)contentTintColor {
+   return objc_getAssociatedObject(self,&contentTintColorKey);
+}
+
+-(void)setContentTintColor:(NSColor *)color {
+   objc_setAssociatedObject(self,&contentTintColorKey,color,OBJC_ASSOCIATION_COPY);
+   [self setNeedsDisplay:YES];
+}
 @end

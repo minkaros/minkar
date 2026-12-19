@@ -72,3 +72,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @interface NSButton (MinkarImageScaling)
 @property NSImageScaling imageScaling;
 @end
+
+/* API 10.14: the color the button's template image is drawn in; nil for
+   the default. */
+@interface NSButton (MinkarContentTint)
+@property (copy) NSColor *contentTintColor;
+@end
