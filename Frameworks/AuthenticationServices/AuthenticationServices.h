@@ -9,3 +9,4 @@
 #import <AuthenticationServices/ASAuthorizationPlatformPublicKeyCredential.h>
 #import <AuthenticationServices/ASAuthorizationSecurityKeyPublicKeyCredential.h>
 #import <AuthenticationServices/ASAuthorizationWebBrowserPublicKeyCredentialManager.h>
+#import <AuthenticationServices/ASWebAuthenticationSession.h>
