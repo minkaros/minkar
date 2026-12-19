@@ -18,6 +18,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSBezierPath.h>
 
 #import <AppKit/NSGraphics.h>
+#import <CoreImage/CIColor.h>
 #import <AppKit/NSGraphicsContext.h>
 
 #import <AppKit/NSPasteboard.h>
@@ -1164,6 +1165,28 @@ static void releasePatternInfo(void *info){
    NSData *data=[NSKeyedArchiver archivedDataWithRootObject:self];
 
    [pasteboard setData:data forType:NSColorPboardType];
+}
+
+@end
+
+@implementation NSColor (NSQuartzCoreAdditions)
+
++(NSColor *)colorWithCIColor:(CIColor *)color {
+   CGColorSpaceRef space;
+   CGColorRef      cgColor;
+   NSColor        *result;
+
+   if(color==nil)
+    return nil;
+   space=[color colorSpace];
+   if(space==NULL)
+    return [NSColor colorWithCalibratedRed:[color red] green:[color green] blue:[color blue] alpha:[color alpha]];
+   cgColor=CGColorCreate(space,[color components]);
+   if(cgColor==NULL)
+    return nil;
+   result=[self colorWithCGColor:cgColor];
+   CGColorRelease(cgColor);
+   return result;
 }
 
 @end
