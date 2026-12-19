@@ -39,3 +39,16 @@ const CFStringRef kMDItemExecutableArchitectures = CFSTR("kMDItemExecutableArchi
 const CFStringRef kMDItemCopyright = CFSTR("kMDItemCopyright");
 const CFStringRef kMDItemAlternateNames = CFSTR("kMDItemAlternateNames");
 const CFStringRef kMDItemDocumentIdentifier = CFSTR("kMDItemDocumentIdentifier");
+
+/*
+ * Not in the public interface; VSCodium calls it in its sandboxed helper
+ * processes (19 Dec 2026). What it turns off is not documented, and
+ * Minkar has nothing by that name to turn off: a noisy stub that does
+ * nothing.
+ */
+#include <minkar/stub.h>
+
+void _CSCheckFixDisable(void);
+void _CSCheckFixDisable(void) {
+    MINKAR_STUB();
+}
