@@ -1,3 +1,16 @@
 /* SFAuthorizationView */
 "Click the lock to make changes." = "Haz clic en el candado para realizar cambios.";
 "Click the lock to prevent further changes." = "Haz clic en el candado para impedir más cambios.";
+
+/* SFCertificatePanel, SFCertificateTrustPanel, SFChooseIdentityPanel */
+"OK" = "Aceptar";
+"Cancel" = "Cancelar";
+"Continue" = "Continuar";
+"Unnamed certificate" = "Certificado sin nombre";
+"No certificates." = "No hay certificados.";
+"Do you want to continue?" = "¿Quieres continuar?";
+"This certificate is trusted." = "Este certificado es de confianza.";
+"This certificate is not trusted: %@" = "Este certificado no es de confianza: %@";
+"it could not be evaluated." = "no se ha podido evaluar.";
+"Choose an identity." = "Elige una identidad.";
+"There are no identities to choose from." = "No hay identidades entre las que elegir.";

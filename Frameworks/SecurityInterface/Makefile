@@ -4,15 +4,18 @@
 #
 # SecurityInterface.framework: SFAuthorization and SFAuthorizationView, the
 # lock a window's settings sit behind (the maintainer's choice, 2026-11-23:
-# authorization in full, the panes' lock), over Security's Authorization.
+# authorization in full, the panes' lock), over Security's Authorization;
+# and the certificate, trust and identity panels VSCodium imports (19 Dec
+# 2026), as alerts.
 
 SUBDIR =
 MK_WERROR = no
 FRAMEWORK = SecurityInterface
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = SFAuthorizationView.m
-HEADERS = SecurityInterface.h SFAuthorization.h SFAuthorizationView.h
+SRCS = SFAuthorizationView.m SFPanels.m
+HEADERS = SecurityInterface.h SFAuthorization.h SFAuthorizationView.h \
+	SFCertificatePanel.h SFCertificateTrustPanel.h SFChooseIdentityPanel.h
 RESOURCES_DIRS = es.lproj
 RESOURCES_FILES = Info.plist
 
@@ -30,4 +33,4 @@ fmwk-install-hook:
 .include <minkar.framework.mk>
 # Its objects include the copies in the bundle: built after they are made
 # again (FMWK_HEADERS_STAMP is set by minkar.framework.mk).
-SFAuthorizationView.o: ${FMWK_HEADERS_STAMP}
+SFAuthorizationView.o SFPanels.o: ${FMWK_HEADERS_STAMP}
