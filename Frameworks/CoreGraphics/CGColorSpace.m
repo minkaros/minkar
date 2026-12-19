@@ -154,6 +154,15 @@ const CFStringRef kCGColorSpaceExtendedLinearDisplayP3=CFSTR("kCGColorSpaceExten
    0 to 1 are not kept apart. */
 const CFStringRef kCGColorSpaceExtendedDisplayP3=CFSTR("kCGColorSpaceExtendedDisplayP3");
 const CFStringRef kCGColorSpaceExtendedLinearITUR_2020=CFSTR("kCGColorSpaceExtendedLinearITUR_2020");
+/* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
+   MINKAR-INTERFACE-UNSOURCED: the strings of kCGColorSpaceDisplayP3_PQ
+   (Display P3's primaries with the PQ transfer) and
+   kCGColorSpaceITUR_2020_sRGBGamma (BT.2020's primaries with sRGB's
+   transfer), which hold their own names as the other names here do
+   (group cr/iina-utm-libs, 19 Dec 2026). Neither is matched by a profile:
+   like the other HDR names, they draw as the device's RGB. */
+const CFStringRef kCGColorSpaceDisplayP3_PQ=CFSTR("kCGColorSpaceDisplayP3_PQ");
+const CFStringRef kCGColorSpaceITUR_2020_sRGBGamma=CFSTR("kCGColorSpaceITUR_2020_sRGBGamma");
 const CFStringRef kCGColorSpaceGenericGray=CFSTR("kCGColorSpaceGenericGray");
 const CFStringRef kCGColorSpaceGenericGrayGamma2_2=CFSTR("kCGColorSpaceGenericGrayGamma2_2");
 const CFStringRef kCGColorSpaceExtendedGray=CFSTR("kCGColorSpaceExtendedGray");
@@ -223,7 +232,7 @@ const CFStringRef kCGColorSpaceGenericCMYK=CFSTR("kCGColorSpaceGenericCMYK");
 
 static O2ColorSpaceModel modelOfName(CFStringRef name) {
    static const CFStringRef *gray[]={&kCGColorSpaceGenericGray,&kCGColorSpaceGenericGrayGamma2_2,&kCGColorSpaceExtendedGray,&kCGColorSpaceLinearGray,&kCGColorSpaceExtendedLinearGray};
-   static const CFStringRef *rgb[]={&kCGColorSpaceSRGB,&kCGColorSpaceGenericRGB,&kCGColorSpaceGenericRGBLinear,&kCGColorSpaceAdobeRGB1998,&kCGColorSpaceDisplayP3,&kCGColorSpaceExtendedSRGB,&kCGColorSpaceLinearSRGB,&kCGColorSpaceExtendedLinearSRGB,&kCGColorSpaceITUR_709,&kCGColorSpaceITUR_2020,&kCGColorSpaceROMMRGB,&kCGColorSpaceDCIP3,&kCGColorSpaceACESCGLinear,&kCGColorSpaceGenericXYZ,&kCGColorSpaceDisplayP3_HLG,&kCGColorSpaceDisplayP3_PQ_EOTF,&kCGColorSpaceITUR_2020_HLG,&kCGColorSpaceITUR_2020_PQ_EOTF,&kCGColorSpaceITUR_2100_HLG,&kCGColorSpaceITUR_2100_PQ,&kCGColorSpaceExtendedLinearDisplayP3,&kCGColorSpaceExtendedLinearITUR_2020,&kCGColorSpaceExtendedDisplayP3};
+   static const CFStringRef *rgb[]={&kCGColorSpaceSRGB,&kCGColorSpaceGenericRGB,&kCGColorSpaceGenericRGBLinear,&kCGColorSpaceAdobeRGB1998,&kCGColorSpaceDisplayP3,&kCGColorSpaceExtendedSRGB,&kCGColorSpaceLinearSRGB,&kCGColorSpaceExtendedLinearSRGB,&kCGColorSpaceITUR_709,&kCGColorSpaceITUR_2020,&kCGColorSpaceROMMRGB,&kCGColorSpaceDCIP3,&kCGColorSpaceACESCGLinear,&kCGColorSpaceGenericXYZ,&kCGColorSpaceDisplayP3_HLG,&kCGColorSpaceDisplayP3_PQ_EOTF,&kCGColorSpaceITUR_2020_HLG,&kCGColorSpaceITUR_2020_PQ_EOTF,&kCGColorSpaceITUR_2100_HLG,&kCGColorSpaceITUR_2100_PQ,&kCGColorSpaceExtendedLinearDisplayP3,&kCGColorSpaceExtendedLinearITUR_2020,&kCGColorSpaceExtendedDisplayP3,&kCGColorSpaceDisplayP3_PQ,&kCGColorSpaceITUR_2020_sRGBGamma};
    size_t i;
 
    if(name==NULL)

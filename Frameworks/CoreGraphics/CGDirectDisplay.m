@@ -796,6 +796,20 @@ size_t CGDisplayModeGetHeight(CGDisplayModeRef mode) {
     return mode->height;
 }
 
+/* The mode's size in pixels, which a scaled (HiDPI) mode makes larger
+   than its size in points (group cr/iina-utm-libs, 19 Dec 2026). */
+size_t CGDisplayModeGetPixelWidth(CGDisplayModeRef mode) {
+    if(mode == NULL)
+        return 0;
+    return mode->pixelWidth;
+}
+
+size_t CGDisplayModeGetPixelHeight(CGDisplayModeRef mode) {
+    if(mode == NULL)
+        return 0;
+    return mode->pixelHeight;
+}
+
 double CGDisplayModeGetRefreshRate(CGDisplayModeRef mode) {
     if(mode == NULL)
         return 0;
