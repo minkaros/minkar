@@ -11,8 +11,8 @@ MK_WERROR = no
 FRAMEWORK = Metal
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = MTLDescriptors.m MTLStageInputOutputDescriptor.m
-HEADERS = Metal.h MTLPixelFormat.h MTLDrawable.h MTLDescriptors.h MTLStageInputOutputDescriptor.h
+SRCS = MTLDescriptors.m MTLStageInputOutputDescriptor.m MTLCommandDescriptors.m
+HEADERS = Metal.h MTLPixelFormat.h MTLDrawable.h MTLDescriptors.h MTLStageInputOutputDescriptor.h MTLCommandDescriptors.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
