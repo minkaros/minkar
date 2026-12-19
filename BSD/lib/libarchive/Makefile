@@ -6,6 +6,13 @@
 # config_minkar.h is FreeBSD's config adjusted for Darwin: no ACLs or
 # extended attributes, no OpenSSL, xar or zstd; zlib, bzip2 and xz; digests
 # from our libmd.
+#
+# Also a dynamic library, /usr/lib/libarchive.2.dylib (UTM links it; group
+# cr/iina-utm-libs, 19 Dec 2026), with the compatibility and current versions
+# UTM's load command records, 9.0.0 and 9.2.0. Only archive_* is exported:
+# libmd and libbsdcompat, linked in, stay inside. There is no
+# libarchive.dylib link, so -larchive (bsdtar, cpio, ditto) keeps finding the
+# static library.
 
 SUBDIR =
 MK_WERROR = no
@@ -53,6 +60,20 @@ CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-I${ROOT_SOURCE_DIR}/Frameworks/CoreText/xz/src/liblzma/api \
 	-I${ROOT_SOURCE_DIR}/BSD/lib/libbsdcompat/include -include bsdcompat.h
 
-all: lib${LIB}.a
+all: lib${LIB}.a lib${LIB}.2.dylib
+
+LA_DYLIB_LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} -fuse-ld=${LD}
+lib${LIB}.2.dylib: lib${LIB}.a
+	${CC} ${LA_DYLIB_LDFLAGS} -o ${.TARGET} -shared -Wl,-force_load,lib${LIB}.a \
+	    -Wl,-exported_symbol,_archive_* \
+	    -Wl,-compatibility_version,9.0.0 -Wl,-current_version,9.2.0 \
+	    -Wl,-install_name,/usr/lib/libarchive.2.dylib \
+	    -L${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/BSD/lib/libmd -lmd \
+	    -L${ROOT_BINARY_DIR}${ROOT_SOURCE_DIR}/BSD/lib/libbsdcompat -lbsdcompat \
+	    -lz -L${SYSROOT_DIR}/usr/lib -lbz2 -llzma
+.for dir in ${SYSROOT_DIR}/usr/lib ${MINKAR_SDKROOT}/usr/lib
+	mkdir -p ${dir}
+	rsync -cL ${.TARGET} ${dir}/libarchive.2.dylib
+.endfor
 
 .include <bsd.lib.mk>

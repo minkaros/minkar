@@ -23,6 +23,8 @@ SUBDIR_DEPEND_woff2 =	brotli
 SUBDIR_DEPEND_libgcrypt =	libgpg-error
 SUBDIR_DEPEND_libxslt =	libxml2
 SUBDIR_DEPEND_ffmpeg =	dav1d
+# libarchive's dylib links libbz2's dylib and the static libmd and libbsdcompat.
+SUBDIR_DEPEND_libarchive =	bzip2 libmd libbsdcompat
 # WPE WebKit is not here: it builds from ../Makefile (lib/wpewebkit) once
 # the whole of lib is done (the libraries it uses: glib, libsoup, harfbuzz,
 # fontconfig, FreeType, libepoxy, libgcrypt, libtasn1, the image
