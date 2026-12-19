@@ -170,6 +170,8 @@
 #import <Foundation/NSScriptCoercionHandler.h>
 #import <Foundation/NSScriptKeyValueCoding.h>
 #import <Foundation/NSScriptObjectSpecifiers.h>
+#import <Foundation/NSScriptStandardSuiteCommands.h>
+#import <Foundation/NSObjectScripting.h>
 #import <Foundation/NSPipe.h>
 #import <Foundation/NSPort.h>
 #import <Foundation/NSMachPort.h>

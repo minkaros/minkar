@@ -34,6 +34,10 @@ FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyIsLiveStream;
 /* How far the item has played, 0 to 1. */
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyPlaybackProgress;
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyAssetURL;
+FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyChapterCount;
+FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyChapterNumber;
+FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyPlaybackQueueCount;
+FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyPlaybackQueueIndex;
 
 /* Posted in the session when an app's now-playing information changes;
    the user info has its bundle identifier, title, artist and state. */

@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+#import <CoreGraphics/CGDirectDisplay.h>
 #import <AVFoundation/AVMediaFormat.h>
 #import <AVFoundation/AVVideoSettings.h>
 
@@ -75,6 +76,26 @@ typedef NS_ENUM(NSInteger, AVCaptureDevicePosition) {
 + (nullable instancetype)deviceInputWithDevice:(AVCaptureDevice *)device error:(NSError **)outError;
 - (nullable instancetype)initWithDevice:(AVCaptureDevice *)device error:(NSError **)outError;
 @property (readonly) AVCaptureDevice *device;
+@end
+
+/*
+ * A display as a capture input (group cr/iina-utm-libs, 19 Dec 2026, from
+ * the public documentation of AVCaptureScreenInput; IINA imports the
+ * class). The input is made for a display that is online, and keeps its
+ * settings; sessions do not capture yet, so it gives no frames. By
+ * Minkar's choice the crop rectangle starts as CGRectInfinite (the whole
+ * display), the scale factor as 1 and the minimum frame duration as
+ * kCMTimeInvalid (no limit); the cursor is captured, clicks are not, and
+ * duplicate frames are removed.
+ */
+@interface AVCaptureScreenInput : AVCaptureInput
+- (nullable instancetype)initWithDisplayID:(CGDirectDisplayID)displayID;
+@property CMTime minFrameDuration;
+@property CGRect cropRect;
+@property CGFloat scaleFactor;
+@property BOOL capturesMouseClicks;
+@property BOOL capturesCursor;
+@property BOOL removesDuplicateFrames;
 @end
 
 @interface AVCaptureOutput : NSObject

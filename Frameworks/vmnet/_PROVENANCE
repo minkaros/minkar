@@ -1,0 +1,29 @@
+vmnet.framework: Minkar's own code (SPDX:BSD-2-Clause). No third-party code
+is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 19 Dec 2026 (group cr/iina-utm-libs),
+  from the public developer documentation of vmnet, its C pages:
+  vmnet_start_interface, vmnet_stop_interface,
+  vmnet_interface_set_event_callback, vmnet_read, vmnet_write, vmpktdesc,
+  vmnet_copy_shared_interface_list, vmnet_network_configuration_create,
+  vmnet_network_configuration_set_ipv4_subnet, vmnet_network_create,
+  vmnet_return_t, operating_modes_t, interface_event_t, interface_ref and
+  the interface description and parameter keys (vmnet_mtu_key,
+  vmnet_max_packet_size_key, vmnet_operation_mode_key,
+  vmnet_shared_interface_name_key, vmnet_start_address_key,
+  vmnet_end_address_key, vmnet_subnet_mask_key, vmnet_nat66_prefix_key,
+  vmnet_allocate_mac_address_key, vmnet_enable_isolation_key,
+  vmnet_network_identifier_key). Names, signatures and types. The session
+  wrote them from its knowledge of those pages, without network access to
+  fetch them; each page is to be checked by the audit. Nothing was taken
+  from the vendor's SDK, headers or binaries, nor from disassembly.
+- Which functions and keys, and the install name: the symbol list of UTM
+  (~/iina-utm-libs-importados.tsv, 19 Dec 2026); the versions, 1.0.0 and
+  1.0.0, from its load command (~/iina-utm-libs-versiones.tsv).
+- The strings of the keys have no source: each holds its own name; the
+  values of vmnet_return_t, operating_modes_t and interface_event_t have
+  none either and are not defined: failures are Mach's KERN_NOT_SUPPORTED
+  (<mach/kern_return.h> in the tree). Both
+  marked MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md).
+- Minkar offers no virtual network interfaces: none is ever started, no
+  network is made and the list of shared host interfaces is empty.

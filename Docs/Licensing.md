@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->153 marks in 102 files: 25 Minkar's own, 39 waiting and 89 open (84 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->177 marks in 118 files: 25 Minkar's own, 39 waiting and 113 open (108 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -374,6 +374,24 @@ it).
 | `Vision.m` (Vision) | The strings of the 17 `VNBarcodeSymbology` values VSCodium imports (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name; no symbology is supported |
 | `AVCapture.m` (AVFoundation) | The strings of `AVCaptureDeviceTypeMicrophone` and `AVCaptureDeviceTypeContinuityCamera` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name; no device of either type exists |
 | `NSAccessibility.m`, `NSImageRep.m` (AppKit) | The strings of `NSAccessibilityRequiredAttribute` and `NSImageHintCTM` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name |
+| `MTLMoreDescriptors.m` (Metal) | The string of `MTLCommandBufferEncoderInfoErrorKey` (19 Dec 2026, group cr/iina-utm-libs) | It holds its own name (decided 16 Dec 2026) |
+| `MTKTextureLoader.m` (MetalKit) | The strings of `MTKTextureLoaderOptionSRGB`, `MTKTextureLoaderOptionOrigin` and `MTKTextureLoaderOriginBottomLeft` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name |
+| `hv_types.h` (Hypervisor) | The values of the `hv_return_t` constants, of the register names, of the VMX capability fields, of the memory flags and of the options (19 Dec 2026, group cr/iina-utm-libs) | None is defined: every function fails with Mach's `KERN_NOT_SUPPORTED`, never with success, and reads no such value |
+| `vmnet.h` (vmnet) | The values of the `vmnet_return_t` constants, of the operating modes and of the interface events (19 Dec 2026, group cr/iina-utm-libs) | None is defined: every call fails with `KERN_NOT_SUPPORTED`; `vmnet_start_interface` calls its handler with that failure and gives NULL |
+| `vmnet.c` (vmnet) | The strings of the eleven interface keys UTM imports (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name |
+| `VZConfiguration.h`, `VZConfiguration.m` (Virtualization) | The string of `VZErrorDomain` and the values of `VZErrorCode`; the values of `VZDiskImageCachingMode`, `VZDiskImageSynchronizationMode` and `VZEFIVariableStoreInitializationOptions`; the SPICE agent's port name (19 Dec 2026, group cr/iina-utm-libs) | The domain and the port name hold their own names; no code or case is defined: failures are `NSCocoaErrorDomain` errors (`NSFeatureUnsupportedError`), and the modes are kept as given |
+| `VZVirtualMachine.h` (Virtualization) | The values of `VZVirtualMachineState` (19 Dec 2026, group cr/iina-utm-libs) | None is defined: `isSupported` is NO, no machine starts, and its state reads 0, which is not claimed to be any case |
+| `NSPressureConfiguration.h` (AppKit) | The values of the `NSPressureBehavior` constants (19 Dec 2026, group cr/iina-utm-libs) | The type is declared and the constants are not; a configuration keeps the number it is made with, and `set` is a noisy stub |
+| `CGColorSpace.m` (CoreGraphics) | The strings of `kCGColorSpaceDisplayP3_PQ` and `kCGColorSpaceITUR_2020_sRGBGamma` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name; no profile matches them, and they draw as the device's RGB, as the other HDR names do |
+| `CALayer.m`, `CATransition.m` (QuartzCore) | The strings of `kCAContentsFormatRGBA8Uint`, `kCAContentsFormatRGBA16Float`, `kCATransition`, and of the transition types and subtypes, which were declared and defined nowhere before (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name; a layer's contents format starts as RGBA8Uint, a transition's type as fade |
+| `ColorSyncProfile.c` (ColorSync) | The strings of `kColorSyncGenericRGBProfile` and of the four tag constants (`kColorSyncSigRedColorantTag`, ...) (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name; `ColorSyncProfileCopyTag` and `ColorSyncProfileContainsTag` map them to ICC.1:2010's signatures (`rXYZ`, `gXYZ`, `bXYZ`, `wtpt`) and also take a tag's four characters |
+| `VTSession.c` (VideoToolbox) | The strings of five compression keys and of the twelve H.264 profile levels IINA imports (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name; no encoder reads them, since none is registered |
+| `VTPixelTransfer.c` (VideoToolbox) | The strings of the four pixel transfer keys and of `kVTScalingMode_CropSourceToCleanAperture` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name; the transfer converts into the destination's Y'CbCr matrix, and fails (`kVTPixelTransferNotSupportedErr`) where a conversion of primaries, transfer function or clean aperture would be needed |
+| `MPNowPlayingInfoCenter.m` (MediaPlayer) | The strings of `MPNowPlayingInfoPropertyChapterCount`, `...ChapterNumber`, `...PlaybackQueueCount` and `...PlaybackQueueIndex` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name, as the others' |
+| `AVSampleBufferAudioRenderer.m` (AVFoundation) | The strings of `AVSampleBufferAudioRendererOutputConfigurationDidChangeNotification` and `AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name; neither is posted, since the renderer neither changes its output nor flushes by itself |
+| `AccessoryAccess.h` (AccessoryAccess) | The methods of `AAUSBAccessory`, `AAUSBAccessoryManager` and `AAUSBAccessoryMatchingCriteria` (19 Dec 2026, group cr/iina-utm-libs) | The classes only; any message they do not implement is a noisy stub that answers nil |
+| `CoreDisplay.h` (CoreDisplay) | The signature and the dictionary of `CoreDisplay_DisplayCreateInfoDictionary` (19 Dec 2026, group cr/iina-utm-libs) | Minkar's own signature (a display ID in, a dictionary out); a noisy stub that gives an empty dictionary |
+| `PIP.h` (PIP, private) | The methods of `PIPViewController`, and its superclass (19 Dec 2026, group cr/iina-utm-libs) | A subclass of `NSViewController`, by its name; any message it does not implement is a noisy stub that answers nil |
 
 **The PS/2 and interrupt controllers' hardware values (14 Dec 2026, group unsourced-1).** The
 values of the 8042 controller, the PS/2 keyboard and mouse, the 8259 and the I/O APIC's version

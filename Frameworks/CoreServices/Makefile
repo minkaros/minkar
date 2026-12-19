@@ -1,3 +1,4 @@
+MK_OBJC_RUNTIME = no
 MK_WERROR = no
 FRAMEWORK = CoreServices
 FMWK_VERSION = A

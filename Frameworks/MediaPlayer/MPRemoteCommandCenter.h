@@ -31,6 +31,13 @@ typedef NS_ENUM(NSInteger, MPRemoteCommandHandlerStatus) {
 @property (readonly) NSTimeInterval interval;
 @end
 
+/* The rate a change of playback rate asks for (group cr/iina-utm-libs,
+   19 Dec 2026, from the public documentation of
+   MPChangePlaybackRateCommandEvent; IINA imports the class). */
+@interface MPChangePlaybackRateCommandEvent : MPRemoteCommandEvent
+@property (readonly) float playbackRate;
+@end
+
 @interface MPRemoteCommand : NSObject
 @property (getter=isEnabled) BOOL enabled;
 - (void)addTarget:(id)target action:(SEL)action;
@@ -107,6 +114,8 @@ typedef NS_ENUM(NSInteger, MPShuffleType) {
 /* Minkar: sends the command to its targets, as the media keys and the
    desktop's controls do. Returns the first status that is not success. */
 - (MPRemoteCommandHandlerStatus)_sendCommand:(MPRemoteCommand *)command positionTime:(NSTimeInterval)positionTime;
+/* Sends the change of playback rate command, asking for that rate. */
+- (MPRemoteCommandHandlerStatus)_sendPlaybackRate:(float)playbackRate;
 @end
 
 NS_ASSUME_NONNULL_END

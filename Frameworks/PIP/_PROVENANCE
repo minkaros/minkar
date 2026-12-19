@@ -1,0 +1,14 @@
+PIP.framework: Minkar's own code (SPDX:BSD-2-Clause). No third-party
+code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 19 Dec 2026 (group
+  cr/iina-utm-libs). Which symbols, and the install name: the symbol list
+  of IINA (~/iina-utm-libs-importados.tsv); the versions, 1.0.0 and 160.2.2,
+  from its load command (~/iina-utm-libs-versiones.tsv).
+- Only the class's name: the reference's private frameworks have no
+  public documentation, marked MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md).
+  Its superclass, NSViewController, is Minkar's choice from the name's
+  Cocoa convention, so that a subclass (IINA imports the metaclass) keeps
+  a view controller's behavior.
+- Nothing was taken from the vendor's SDK, headers or binaries, nor from
+  disassembly.

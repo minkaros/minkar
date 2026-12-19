@@ -50,6 +50,27 @@ KEY(kVTCompressionPropertyKey_EncoderID, "kVTCompressionPropertyKey_EncoderID");
 KEY(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, "kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration");
 KEY(kVTCompressionPropertyKey_ReferenceBufferCount, "kVTCompressionPropertyKey_ReferenceBufferCount");
 KEY(kVTEncodeFrameOptionKey_BaseFrameQP, "kVTEncodeFrameOptionKey_BaseFrameQP");
+/* MINKAR-INTERFACE-UNSOURCED: the strings of these keys and profile
+   levels (IINA imports them, 19 Dec 2026, group cr/iina-utm-libs); no
+   allowed input gives them, so each is its own name. No encoder reads
+   them yet. */
+KEY(kVTCompressionPropertyKey_MaxH264SliceBytes, "kVTCompressionPropertyKey_MaxH264SliceBytes");
+KEY(kVTCompressionPropertyKey_MoreFramesAfterEnd, "kVTCompressionPropertyKey_MoreFramesAfterEnd");
+KEY(kVTCompressionPropertyKey_MoreFramesBeforeStart, "kVTCompressionPropertyKey_MoreFramesBeforeStart");
+KEY(kVTCompressionPropertyKey_PixelAspectRatio, "kVTCompressionPropertyKey_PixelAspectRatio");
+KEY(kVTCompressionPropertyKey_Quality, "kVTCompressionPropertyKey_Quality");
+KEY(kVTProfileLevel_H264_Baseline_1_3, "kVTProfileLevel_H264_Baseline_1_3");
+KEY(kVTProfileLevel_H264_Baseline_3_0, "kVTProfileLevel_H264_Baseline_3_0");
+KEY(kVTProfileLevel_H264_Baseline_3_1, "kVTProfileLevel_H264_Baseline_3_1");
+KEY(kVTProfileLevel_H264_Baseline_3_2, "kVTProfileLevel_H264_Baseline_3_2");
+KEY(kVTProfileLevel_H264_Baseline_4_1, "kVTProfileLevel_H264_Baseline_4_1");
+KEY(kVTProfileLevel_H264_Main_3_0, "kVTProfileLevel_H264_Main_3_0");
+KEY(kVTProfileLevel_H264_Main_3_1, "kVTProfileLevel_H264_Main_3_1");
+KEY(kVTProfileLevel_H264_Main_3_2, "kVTProfileLevel_H264_Main_3_2");
+KEY(kVTProfileLevel_H264_Main_4_0, "kVTProfileLevel_H264_Main_4_0");
+KEY(kVTProfileLevel_H264_Main_4_1, "kVTProfileLevel_H264_Main_4_1");
+KEY(kVTProfileLevel_H264_Main_5_0, "kVTProfileLevel_H264_Main_5_0");
+KEY(kVTProfileLevel_H264_High_5_0, "kVTProfileLevel_H264_High_5_0");
 KEY(kVTProfileLevel_H264_Baseline_AutoLevel, "H264_Baseline_AutoLevel");
 KEY(kVTProfileLevel_H264_Main_AutoLevel, "H264_Main_AutoLevel");
 KEY(kVTProfileLevel_H264_High_AutoLevel, "H264_High_AutoLevel");
@@ -60,6 +81,29 @@ Boolean VTIsHardwareDecodeSupported(CMVideoCodecType codecType) {
 }
 
 void VTRegisterSupplementalVideoDecoderIfAvailable(CMVideoCodecType codecType) {
+}
+
+/* The professional video workflow's decoders and encoders: Minkar has
+   none to register, so nothing changes (group cr/iina-utm-libs). */
+void VTRegisterProfessionalVideoWorkflowVideoDecoders(void) {
+}
+
+void VTRegisterProfessionalVideoWorkflowVideoEncoders(void) {
+}
+
+/* No encoder is registered, so none supports any property. */
+OSStatus VTCopySupportedPropertyDictionaryForEncoder(int32_t width, int32_t height, CMVideoCodecType codecType,
+    CFDictionaryRef encoderSpecification, CFStringRef *encoderIDOut, CFDictionaryRef *supportedPropertiesOut) {
+    if (encoderIDOut != NULL)
+        *encoderIDOut = NULL;
+    if (supportedPropertiesOut != NULL)
+        *supportedPropertiesOut = NULL;
+    return kVTCouldNotFindVideoEncoderErr;
+}
+
+/* No compression session can be made, so there is no pool. */
+CVPixelBufferPoolRef VTCompressionSessionGetPixelBufferPool(VTCompressionSessionRef session) {
+    return NULL;
 }
 
 /* The decompression session is VTDecoder.c's. */
@@ -93,11 +137,16 @@ void VTCompressionSessionInvalidate(VTCompressionSessionRef session) {
 extern Boolean _VTIsDecompressionSession(CFTypeRef cf);
 extern OSStatus _VTDecompressionSessionSetProperty(CFTypeRef session, CFStringRef key, CFTypeRef value);
 extern OSStatus _VTDecompressionSessionCopyProperty(CFTypeRef session, CFStringRef key, CFTypeRef *value);
+extern Boolean _VTIsPixelTransferSession(CFTypeRef cf);
+extern OSStatus _VTPixelTransferSessionSetProperty(CFTypeRef session, CFStringRef key, CFTypeRef value);
+extern OSStatus _VTPixelTransferSessionCopyProperty(CFTypeRef session, CFStringRef key, CFTypeRef *value);
 
 /* A decompression session's properties: decoding is FFmpeg's, on the
    processor; the field mode and deinterlacing are the session's, the
    rest are taken and have no effect. */
 OSStatus VTSessionSetProperty(VTSessionRef session, CFStringRef key, CFTypeRef value) {
+    if (_VTIsPixelTransferSession(session))
+        return key == NULL ? kVTParameterErr : _VTPixelTransferSessionSetProperty(session, key, value);
     if (!_VTIsDecompressionSession(session))
         return kVTInvalidSessionErr;
     if (key == NULL)
@@ -109,6 +158,10 @@ OSStatus VTSessionSetProperty(VTSessionRef session, CFStringRef key, CFTypeRef v
 }
 
 OSStatus VTSessionCopyProperty(VTSessionRef session, CFStringRef key, CFAllocatorRef allocator, void *valueOut) {
+    if (_VTIsPixelTransferSession(session))
+        return key == NULL || valueOut == NULL
+                   ? kVTParameterErr
+                   : _VTPixelTransferSessionCopyProperty(session, key, (CFTypeRef *)valueOut);
     if (!_VTIsDecompressionSession(session))
         return kVTInvalidSessionErr;
     if (key == NULL || valueOut == NULL)

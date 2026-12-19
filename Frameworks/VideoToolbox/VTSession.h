@@ -108,11 +108,34 @@ CM_EXPORT const CFStringRef kVTCompressionPropertyKey_DataRateLimits;
 CM_EXPORT const CFStringRef kVTEncodeFrameOptionKey_ForceKeyFrame;
 /* MINKAR-INTERFACE-UNSOURCED: the strings of these four (VTSession.c). */
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_EncoderID;
+CM_EXPORT const CFStringRef kVTCompressionPropertyKey_MaxH264SliceBytes;
+CM_EXPORT const CFStringRef kVTCompressionPropertyKey_MoreFramesAfterEnd;
+CM_EXPORT const CFStringRef kVTCompressionPropertyKey_MoreFramesBeforeStart;
+CM_EXPORT const CFStringRef kVTCompressionPropertyKey_PixelAspectRatio;
+CM_EXPORT const CFStringRef kVTCompressionPropertyKey_Quality;
+/* A pixel transfer session's properties (VTPixelTransfer.c). */
+CM_EXPORT const CFStringRef kVTPixelTransferPropertyKey_ScalingMode;
+CM_EXPORT const CFStringRef kVTPixelTransferPropertyKey_DestinationColorPrimaries;
+CM_EXPORT const CFStringRef kVTPixelTransferPropertyKey_DestinationTransferFunction;
+CM_EXPORT const CFStringRef kVTPixelTransferPropertyKey_DestinationYCbCrMatrix;
+CM_EXPORT const CFStringRef kVTScalingMode_CropSourceToCleanAperture;
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration;
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_ReferenceBufferCount;
 CM_EXPORT const CFStringRef kVTEncodeFrameOptionKey_BaseFrameQP;
 
 /* kVTCompressionPropertyKey_ProfileLevel's values. */
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Baseline_1_3;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Baseline_3_0;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Baseline_3_1;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Baseline_3_2;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Baseline_4_1;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Main_3_0;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Main_3_1;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Main_3_2;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Main_4_0;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Main_4_1;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_Main_5_0;
+CM_EXPORT const CFStringRef kVTProfileLevel_H264_High_5_0;
 CM_EXPORT const CFStringRef kVTProfileLevel_H264_Baseline_AutoLevel;
 CM_EXPORT const CFStringRef kVTProfileLevel_H264_Main_AutoLevel;
 CM_EXPORT const CFStringRef kVTProfileLevel_H264_High_AutoLevel;
@@ -120,6 +143,11 @@ CM_EXPORT const CFStringRef kVTProfileLevel_HEVC_Main_AutoLevel;
 
 Boolean VTIsHardwareDecodeSupported(CMVideoCodecType codecType);
 void VTRegisterSupplementalVideoDecoderIfAvailable(CMVideoCodecType codecType);
+void VTRegisterProfessionalVideoWorkflowVideoDecoders(void);
+void VTRegisterProfessionalVideoWorkflowVideoEncoders(void);
+OSStatus VTCopySupportedPropertyDictionaryForEncoder(int32_t width, int32_t height, CMVideoCodecType codecType,
+    CFDictionaryRef encoderSpecification, CFStringRef *encoderIDOut, CFDictionaryRef *supportedPropertiesOut);
+CVPixelBufferPoolRef VTCompressionSessionGetPixelBufferPool(VTCompressionSessionRef session);
 
 OSStatus VTDecompressionSessionCreate(CFAllocatorRef allocator, CMVideoFormatDescriptionRef videoFormatDescription,
     CFDictionaryRef videoDecoderSpecification, CFDictionaryRef destinationImageBufferAttributes,

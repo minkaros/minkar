@@ -13,6 +13,13 @@
    name, not the string. It holds its own name (decided 16 Dec 2026). */
 MTKTextureLoaderOption const MTKTextureLoaderOptionTextureStorageMode = @"MTKTextureLoaderOptionTextureStorageMode";
 
+/* MINKAR-INTERFACE-UNSOURCED: the strings; the documentation gives the
+   names, not the strings. Each holds its own name (decided 16 Dec 2026;
+   19 Dec 2026, group cr/iina-utm-libs: UTM imports them). */
+MTKTextureLoaderOption const MTKTextureLoaderOptionSRGB = @"MTKTextureLoaderOptionSRGB";
+MTKTextureLoaderOption const MTKTextureLoaderOptionOrigin = @"MTKTextureLoaderOptionOrigin";
+MTKTextureLoaderOrigin const MTKTextureLoaderOriginBottomLeft = @"MTKTextureLoaderOriginBottomLeft";
+
 static NSError *unsupported(void) {
     return [NSError errorWithDomain:NSCocoaErrorDomain code:NSFeatureUnsupportedError userInfo:nil];
 }

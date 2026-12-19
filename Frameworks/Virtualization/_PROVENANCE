@@ -1,0 +1,83 @@
+Virtualization.framework: Minkar's own code (SPDX:BSD-2-Clause). No
+third-party code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 19 Dec 2026 (group cr/iina-utm-libs),
+  from the public developer documentation of Virtualization, its
+  Objective-C pages: VZVirtualMachine (isSupported, initWithConfiguration:,
+  initWithConfiguration:queue:, queue, state, delegate, canStart, canStop,
+  canPause, canResume, canRequestStop, the device lists,
+  startWithCompletionHandler:, stopWithCompletionHandler:,
+  pauseWithCompletionHandler:, resumeWithCompletionHandler:,
+  requestStopWithError:, saveMachineStateToURL:completionHandler:,
+  restoreMachineStateFromURL:completionHandler:), VZVirtualMachineDelegate,
+  VZVirtualMachineConfiguration (its properties, the allowed CPU counts and
+  memory sizes, validateWithError:, validateSaveRestoreSupportWithError:),
+  VZVirtualMachineView, VZBootLoader, VZEFIBootLoader, VZEFIVariableStore,
+  VZLinuxBootLoader, VZPlatformConfiguration, VZGenericPlatformConfiguration,
+  VZGenericMachineIdentifier, VZStorageDeviceAttachment,
+  VZDiskImageStorageDeviceAttachment, VZStorageDeviceConfiguration,
+  VZVirtioBlockDeviceConfiguration, VZNVMExpressControllerDeviceConfiguration,
+  VZUSBMassStorageDeviceConfiguration, VZUSBDeviceConfiguration, VZUSBDevice,
+  VZUSBMassStorageDevice, VZUSBPassthroughDevice,
+  VZUSBPassthroughDeviceConfiguration, VZUSBControllerConfiguration,
+  VZXHCIControllerConfiguration, VZUSBController, VZMACAddress,
+  VZNetworkDeviceAttachment, VZNATNetworkDeviceAttachment,
+  VZBridgedNetworkInterface, VZBridgedNetworkDeviceAttachment,
+  VZVmnetNetworkDeviceAttachment, VZNetworkDeviceConfiguration,
+  VZVirtioNetworkDeviceConfiguration, VZSerialPortAttachment,
+  VZFileHandleSerialPortAttachment, VZSpiceAgentPortAttachment,
+  VZSerialPortConfiguration, VZVirtioConsoleDeviceSerialPortConfiguration,
+  VZConsoleDeviceConfiguration, VZVirtioConsoleDeviceConfiguration,
+  VZConsolePortConfiguration, VZVirtioConsolePortConfiguration,
+  VZVirtioConsolePortConfigurationArray, VZEntropyDeviceConfiguration,
+  VZVirtioEntropyDeviceConfiguration, VZMemoryBalloonDeviceConfiguration,
+  VZVirtioTraditionalMemoryBalloonDeviceConfiguration,
+  VZAudioDeviceConfiguration, VZVirtioSoundDeviceConfiguration,
+  VZVirtioSoundDeviceStreamConfiguration and its input and output
+  subclasses, VZAudioInputStreamSource, VZHostAudioInputStreamSource,
+  VZAudioOutputStreamSink, VZHostAudioOutputStreamSink,
+  VZKeyboardConfiguration, VZUSBKeyboardConfiguration,
+  VZPointingDeviceConfiguration,
+  VZUSBScreenCoordinatePointingDeviceConfiguration,
+  VZGraphicsDeviceConfiguration, VZVirtioGraphicsDeviceConfiguration,
+  VZVirtioGraphicsScanoutConfiguration, VZGraphicsDevice, VZGraphicsDisplay,
+  VZDirectorySharingDeviceConfiguration,
+  VZVirtioFileSystemDeviceConfiguration, VZDirectoryShare,
+  VZMultipleDirectoryShare, VZSharedDirectory, VZDirectorySharingDevice,
+  VZVirtioFileSystemDevice, VZErrorDomain; and its Swift pages
+  VZEFIVariableStore.isSecureBootEnabled and
+  VZDiskImageStorageDeviceAttachment.init(diskImage:cachingMode:
+  synchronizationMode:). Names, signatures, types, superclasses and the
+  defaults the pages give (an empty Linux command line, a random locally
+  administered MAC address, a SPICE agent that shares the clipboard, the
+  generic platform). The session wrote them from its knowledge of those
+  pages, without network access to fetch them; each page is to be checked
+  by the audit. Nothing was taken from the vendor's SDK, headers or
+  binaries, nor from disassembly.
+- Which classes and symbols, and the install name: the symbol list of UTM
+  (~/iina-utm-libs-importados.tsv, 19 Dec 2026); the versions, 1.0.0 and
+  308.1.7, from its load command (~/iina-utm-libs-versiones.tsv). Classes
+  not on the list are only the superclasses and types the listed ones need.
+- The Swift members' symbol names are UTM's, demangled by hand; Swift's
+  calling convention is clang's swiftcall (the tree's toolchain).
+- Other sources: the Virtio specification 1.2 (OASIS), sections 5.2.6 (a
+  block device's 20-byte identifier) and 5.11.4 (a file system device's
+  36-byte tag); IEEE Std 802-2014, section 8.2 (the group and locally
+  administered bits of a MAC address).
+- Minkar's own choices, where the pages give no value: a new configuration
+  has one CPU and no memory; the allowed CPU counts are 1 to the host's
+  active processors and the memory sizes 0 to its physical memory; the
+  machine identifier's data representation is a UUID's 16 bytes; the rules
+  of a shared directory's name (VZConfiguration.m).
+- No value without a source is written: the string of VZErrorDomain and of
+  the SPICE agent's port name hold their own names, and the values of
+  VZErrorCode, VZVirtualMachineState, VZDiskImageCachingMode,
+  VZDiskImageSynchronizationMode and VZEFIVariableStoreInitializationOptions
+  are not defined, all marked MINKAR-INTERFACE-UNSOURCED
+  (Docs/Licensing.md). Failures are NSCocoaErrorDomain errors, as the
+  Virtualization Swift overlay's (Libraries/swift/overlays/Virtualization).
+- Noisy stubs (NSUnimplementedMethod, NSUnimplementedFunction): starting a
+  machine, a display's reconfiguration, attaching and detaching USB
+  devices, isSecureBootEnabled and the DiskImageKit initializer (DiskImageKit
+  is not in the tree). Minkar's kernel offers no virtualization to
+  processes: no machine ever runs.

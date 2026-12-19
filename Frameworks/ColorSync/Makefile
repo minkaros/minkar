@@ -10,8 +10,8 @@ FRAMEWORK = ColorSync
 FMWK_VERSION = A
 # KeePassXC 2.8.0 asks for 1.0.0 or later.
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = ColorSyncDevice.c
-HEADERS = ColorSync.h ColorSyncDevice.h
+SRCS = ColorSyncDevice.c ColorSyncProfile.c
+HEADERS = ColorSync.h ColorSyncDevice.h ColorSyncProfile.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks

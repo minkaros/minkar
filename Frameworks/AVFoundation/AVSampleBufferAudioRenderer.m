@@ -11,6 +11,14 @@
 #import <AVFoundation/AVError.h>
 #import <Foundation/NSRaise.h>
 
+/* MINKAR-INTERFACE-UNSOURCED: the strings of the two notifications: the
+   documentation gives the names, not the strings. Each holds its own name
+   (decided 16 Dec 2026). */
+NSNotificationName const AVSampleBufferAudioRendererOutputConfigurationDidChangeNotification =
+    @"AVSampleBufferAudioRendererOutputConfigurationDidChangeNotification";
+NSNotificationName const AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification =
+    @"AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification";
+
 @implementation AVSampleBufferAudioRenderer {
     CMTimebaseRef _timebase;    /* retained */
     AVQueuedSampleBufferRenderingStatus _status;

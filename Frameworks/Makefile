@@ -163,6 +163,11 @@ SUBDIR += ../Libraries/swift/overlays
 SUBDIR += XCTest
 # CryptoKit, from swift-crypto (Swift; on the Foundation overlay).
 SUBDIR += CryptoKit
+# What IINA and UTM import (group cr/iina-utm-libs, 19 Dec 2026): the
+# virtualization frameworks (no virtualization on Minkar: they say so as
+# documented), MetalFX, and the frameworks that are names and noisy stubs.
+SUBDIR += Hypervisor vmnet ParavirtualizedGraphics Virtualization MetalFX
+SUBDIR += SafariServices AccessoryAccess CoreDisplay PIP
 # SwiftUI.framework is a stage of its own, after WebKit (its engine's AppKit
 # backend draws web views with WKWebView): the top Makefile.
 
@@ -258,5 +263,12 @@ Combine: ../Libraries/swift
 XCTest: ../Libraries/swift/overlays
 CryptoKit: ../Libraries/swift/overlays
 ../BSD/lib/ffmpeg: ../BSD/lib/dav1d
+ParavirtualizedGraphics: Foundation
+Virtualization: AppKit Foundation vmnet
+MetalFX: Metal Foundation
+SafariServices: Foundation
+AccessoryAccess: Foundation
+CoreDisplay: CoreFoundation CoreGraphics
+PIP: AppKit Foundation
 
 .include <bsd.subdir.mk>

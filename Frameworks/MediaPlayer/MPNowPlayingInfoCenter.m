@@ -26,6 +26,12 @@ KEY(MPNowPlayingInfoPropertyMediaType);
 KEY(MPNowPlayingInfoPropertyIsLiveStream);
 KEY(MPNowPlayingInfoPropertyAssetURL);
 KEY(MPNowPlayingInfoPropertyPlaybackProgress);
+/* MINKAR-INTERFACE-UNSOURCED: the strings, their own names, as the others'
+   (IINA imports them; group cr/iina-utm-libs, 19 Dec 2026). */
+KEY(MPNowPlayingInfoPropertyChapterCount);
+KEY(MPNowPlayingInfoPropertyChapterNumber);
+KEY(MPNowPlayingInfoPropertyPlaybackQueueCount);
+KEY(MPNowPlayingInfoPropertyPlaybackQueueIndex);
 NSString *const MPNowPlayingInfoCenterDidChangeSessionNotification = @"org.minkar.MediaPlayer.NowPlayingDidChange";
 
 @implementation MPMediaItemArtwork {

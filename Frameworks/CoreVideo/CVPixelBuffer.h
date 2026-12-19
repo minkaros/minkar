@@ -229,6 +229,16 @@ Boolean CVImageBufferIsFlipped(CVImageBufferRef imageBuffer);
 CGColorSpaceRef CVImageBufferGetColorSpace(CVImageBufferRef imageBuffer);
 CGColorSpaceRef CVImageBufferCreateColorSpaceFromAttachments(CFDictionaryRef attachments);
 
+/* The attachments' primaries, transfer functions and matrices for the
+   code points of ISO/IEC 23091-2 (ITU-T H.273), and back: NULL for a code
+   point with none, 2 ("unspecified") for a string with none. */
+CFStringRef CVColorPrimariesGetStringForIntegerCodePoint(int colorPrimariesCodePoint);
+CFStringRef CVTransferFunctionGetStringForIntegerCodePoint(int transferFunctionCodePoint);
+CFStringRef CVYCbCrMatrixGetStringForIntegerCodePoint(int yCbCrMatrixCodePoint);
+int CVColorPrimariesGetIntegerCodePointForString(CFStringRef colorPrimariesString);
+int CVTransferFunctionGetIntegerCodePointForString(CFStringRef transferFunctionString);
+int CVYCbCrMatrixGetIntegerCodePointForString(CFStringRef yCbCrMatrixString);
+
 CVReturn CVPixelBufferCreateResolvedAttributesDictionary(CFAllocatorRef allocator, CFArrayRef attributes,
     CFDictionaryRef *resolvedDictionaryOut);
 CVPixelBufferRef CVPixelBufferRetain(CVPixelBufferRef pixelBuffer);

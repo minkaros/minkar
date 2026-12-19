@@ -15,6 +15,10 @@
 - (instancetype)_initWithCommand:(MPRemoteCommand *)command positionTime:(NSTimeInterval)positionTime;
 @end
 
+@interface MPChangePlaybackRateCommandEvent ()
+- (instancetype)_initWithCommand:(MPRemoteCommand *)command playbackRate:(float)playbackRate;
+@end
+
 @interface MPRemoteCommand ()
 - (MPRemoteCommandHandlerStatus)_send:(MPRemoteCommandEvent *)event;
 @end
@@ -42,6 +46,16 @@
 @end
 
 @implementation MPSkipIntervalCommandEvent
+@end
+
+@implementation MPChangePlaybackRateCommandEvent
+
+- (instancetype)_initWithCommand:(MPRemoteCommand *)command playbackRate:(float)playbackRate {
+    if ((self = [super _initWithCommand:command]) != nil)
+        _playbackRate = playbackRate;
+    return self;
+}
+
 @end
 
 /* A target: a handler, or an object and its action. */
@@ -183,6 +197,12 @@
     else
         event = [[MPRemoteCommandEvent alloc] _initWithCommand:command];
     return [command _send:event];
+}
+
+- (MPRemoteCommandHandlerStatus)_sendPlaybackRate:(float)playbackRate {
+    MPRemoteCommandEvent *event =
+        [[MPChangePlaybackRateCommandEvent alloc] _initWithCommand:_changePlaybackRateCommand playbackRate:playbackRate];
+    return [_changePlaybackRateCommand _send:event];
 }
 
 @end

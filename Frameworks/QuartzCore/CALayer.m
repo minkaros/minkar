@@ -345,6 +345,22 @@ static void layerChanged(CALayer *layer);
    layerChanged(self);
 }
 
+/* MINKAR-INTERFACE-UNSOURCED: the strings of kCAContentsFormatRGBA8Uint and
+   kCAContentsFormatRGBA16Float: the documentation gives the names, not the
+   strings. Each holds its own name (decided 16 Dec 2026). */
+CALayerContentsFormat const kCAContentsFormatRGBA8Uint=@"kCAContentsFormatRGBA8Uint";
+CALayerContentsFormat const kCAContentsFormatRGBA16Float=@"kCAContentsFormatRGBA16Float";
+
+static char contentsFormatKey;
+
+-(CALayerContentsFormat)contentsFormat {
+   return objc_getAssociatedObject(self,&contentsFormatKey) ?: kCAContentsFormatRGBA8Uint;
+}
+
+-(void)setContentsFormat:(CALayerContentsFormat)value {
+   objc_setAssociatedObject(self,&contentsFormatKey,value,OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
 static char wantsEDRKey;
 
 -(BOOL)wantsExtendedDynamicRangeContent {
