@@ -41,12 +41,48 @@ enum {
     noPasteboardPromiseKeeperErr = -25136
 };
 
+/* An item's identifier, chosen by the writer (any value but NULL). */
+typedef void *PasteboardItemID;
+
+typedef CF_OPTIONS(OptionBits, PasteboardFlavorFlags) {
+    kPasteboardFlavorNoFlags = 0,
+    kPasteboardFlavorSenderOnly = (1u << 0),
+    kPasteboardFlavorSenderTranslated = (1u << 1),
+    kPasteboardFlavorNotSaved = (1u << 2),
+    kPasteboardFlavorRequestOnly = (1u << 3),
+    kPasteboardFlavorSystemTranslated = (1u << 8),
+    kPasteboardFlavorPromised = (1u << 9)
+};
+
+/* A flavor whose data is given later, by the promise keeper. */
+#define kPasteboardPromisedData ((CFDataRef)NULL)
+/* PasteboardResolvePromises: every pasteboard of the process. */
+#define kPasteboardResolveAllPromises ((PasteboardRef)NULL)
+
+typedef OSStatus (*PasteboardPromiseKeeperProcPtr)(PasteboardRef pasteboard, PasteboardItemID item,
+                                                   CFStringRef flavorType, void *_Nullable context);
+
 CFTypeID PasteboardGetTypeID(void);
 OSStatus PasteboardCreate(CFStringRef _Nullable inName, PasteboardRef CF_RETURNS_RETAINED _Nullable *_Nonnull outPasteboard);
 PasteboardSyncFlags PasteboardSynchronize(PasteboardRef inPasteboard);
 OSStatus PasteboardCopyName(PasteboardRef inPasteboard, CFStringRef CF_RETURNS_RETAINED _Nullable *_Nonnull outName);
 OSStatus PasteboardSetPasteLocation(PasteboardRef inPasteboard, CFURLRef inPasteLocation);
 OSStatus PasteboardCopyPasteLocation(PasteboardRef inPasteboard, CFURLRef CF_RETURNS_RETAINED _Nullable *_Nonnull outPasteLocation);
+
+OSStatus PasteboardClear(PasteboardRef inPasteboard);
+OSStatus PasteboardGetItemCount(PasteboardRef inPasteboard, ItemCount *outItemCount);
+OSStatus PasteboardGetItemIdentifier(PasteboardRef inPasteboard, CFIndex inIndex, PasteboardItemID *outItem);
+OSStatus PasteboardCopyItemFlavors(PasteboardRef inPasteboard, PasteboardItemID inItem,
+                                   CFArrayRef CF_RETURNS_RETAINED _Nullable *_Nonnull outFlavorTypes);
+OSStatus PasteboardGetItemFlavorFlags(PasteboardRef inPasteboard, PasteboardItemID inItem, CFStringRef inFlavorType,
+                                      PasteboardFlavorFlags *outFlags);
+OSStatus PasteboardCopyItemFlavorData(PasteboardRef inPasteboard, PasteboardItemID inItem, CFStringRef inFlavorType,
+                                      CFDataRef CF_RETURNS_RETAINED _Nullable *_Nonnull outData);
+OSStatus PasteboardPutItemFlavor(PasteboardRef inPasteboard, PasteboardItemID inItem, CFStringRef inFlavorType,
+                                 CFDataRef _Nullable inData, PasteboardFlavorFlags inFlags);
+OSStatus PasteboardSetPromiseKeeper(PasteboardRef inPasteboard, PasteboardPromiseKeeperProcPtr _Nullable inPromiseKeeper,
+                                    void *_Nullable inContext);
+OSStatus PasteboardResolvePromises(PasteboardRef _Nullable inPasteboard);
 
 CF_IMPLICIT_BRIDGING_DISABLED
 

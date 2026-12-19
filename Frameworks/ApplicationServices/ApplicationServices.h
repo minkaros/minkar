@@ -12,6 +12,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <ApplicationServices/Processes.h>
 #import <ApplicationServices/UniversalAccess.h>
 #import <ApplicationServices/Pasteboard.h>
+#import <ApplicationServices/Icons.h>
 #import <ApplicationServices/AXTextMarker.h>
 #import <ApplicationServices/AXUIElement.h>
 /* PrintCore: from the SDK, or beside this header in the source tree. */
