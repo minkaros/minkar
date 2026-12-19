@@ -32,6 +32,7 @@ extern "C" {
 enum {
     eventParameterNotFoundErr = -9870,
     eventNotHandledErr = -9874,
+    eventLoopTimedOutErr = -9875,
     eventHotKeyExistsErr = -9878
 };
 
@@ -125,6 +126,18 @@ OSStatus InstallEventHandler(EventTargetRef inTarget, EventHandlerUPP inHandler,
 OSStatus RemoveEventHandler(EventHandlerRef inHandlerRef);
 OSStatus CallNextEventHandler(EventHandlerCallRef inCallRef, EventRef inEvent);
 OSStatus SendEventToEventTarget(EventRef inEvent, EventTargetRef inTarget);
+
+/* Event timeouts, in seconds (Carbon Event Manager Reference, "Event
+   Time Constants"). */
+#define kEventDurationForever	((EventTime)-1.0)
+#define kEventDurationNoWait	((EventTime)0.0)
+
+/* Minkar queues no Carbon events (AppKit delivers them): ReceiveNextEvent
+   runs the current run loop's sources until the timeout and then gives
+   eventLoopTimedOutErr. */
+OSStatus AEProcessEvent(EventRef inEvent);
+OSStatus ReceiveNextEvent(ItemCount inNumTypes, const EventTypeSpec *inList, EventTime inTimeout, Boolean inPullEvent,
+                          EventRef *outEvent);
 
 #define InstallApplicationEventHandler(handler, numTypes, list, userData, outHandlerRef) \
     InstallEventHandler(GetApplicationEventTarget(), (handler), (numTypes), (list), (userData), (outHandlerRef))

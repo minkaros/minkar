@@ -520,3 +520,41 @@ Boolean _CarbonHandleHotKey(UInt32 inKeyCode, UInt32 inModifiers, Boolean inPres
         sendHotKeyEvent(found[i].target, found[i].hotKeyID, inPressed);
     return taken;
 }
+
+/* -- Receiving events -- */
+
+OSStatus ReceiveNextEvent(ItemCount inNumTypes, const EventTypeSpec *inList, EventTime inTimeout, Boolean inPullEvent,
+                          EventRef *outEvent) {
+    (void)inNumTypes; (void)inList; (void)inPullEvent;
+    if (outEvent != NULL)
+        *outEvent = NULL;
+    if (inTimeout <= kEventDurationNoWait && inTimeout != kEventDurationForever) {
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0, true);
+        return eventLoopTimedOutErr;
+    }
+    CFAbsoluteTime deadline = CFAbsoluteTimeGetCurrent() + inTimeout;
+    for (;;) {
+        CFTimeInterval left = inTimeout == kEventDurationForever ? 1.0e10 : deadline - CFAbsoluteTimeGetCurrent();
+        if (left <= 0)
+            break;
+        if (CFRunLoopRunInMode(kCFRunLoopDefaultMode, left, true) == kCFRunLoopRunFinished)
+            break;
+    }
+    return eventLoopTimedOutErr;
+}
+
+/*
+ * An Apple event that came as a Carbon event. Minkar's Apple events come
+ * through AppKit and CoreServices' handlers, never in a Carbon event, so
+ * there is none to take out of one: a noisy stub, errAEEventNotHandled
+ * (AEDataModel.h).
+ */
+#include <minkar/stub.h>
+#include <CoreServices/CoreServices.h>
+
+OSStatus AEProcessEvent(EventRef inEvent) {
+    if (inEvent == NULL)
+        return paramErr;
+    MINKAR_STUB();
+    return errAEEventNotHandled;
+}

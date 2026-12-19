@@ -64,6 +64,9 @@ enum {
 };
 PhysicalKeyboardLayoutType KBGetLayoutType(SInt16 iKeyboardType);
 UInt8 LMGetKbdType(void);
+/* The address of the keyboard last used on the Apple Desktop Bus: Minkar
+   has no such bus, so 0. */
+UInt8 LMGetKbdLast(void);
 
 /* Text services documents: an application's text input context and its
    properties. */
