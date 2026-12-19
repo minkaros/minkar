@@ -168,6 +168,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSToolbar.h>
 #import <AppKit/NSToolbarItem.h>
 #import <AppKit/NSToolbarItemGroup.h>
+#import <AppKit/NSMenuToolbarItem.h>
 #import <AppKit/NSTrackingArea.h>
 #import <AppKit/NSTreeNode.h>
 #import <AppKit/NSTreeController.h>
@@ -178,6 +179,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSViewController.h>
 #import <AppKit/NSTouchBar.h>
 #import <AppKit/NSGestureRecognizer.h>
+#import <AppKit/NSPressureConfiguration.h>
 #import <AppKit/NSSharingService.h>
 #import <AppKit/NSHapticFeedback.h>
 #import <AppKit/NSAccessibilityCustomAction.h>

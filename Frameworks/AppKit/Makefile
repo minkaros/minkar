@@ -269,6 +269,7 @@ SRCS = \
     NSToolbar.subproj/NSToolbarCustomizationView.m \
     NSToolbar.subproj/NSToolbarItem.m \
     NSToolbar.subproj/NSToolbarItemGroup.m \
+    NSToolbar.subproj/NSMenuToolbarItem.m \
     NSToolbar.subproj/NSToolbarItemView.m \
     NSToolbar.subproj/NSToolbarView.m \
     NSTrackingArea.m \
@@ -278,6 +279,7 @@ SRCS = \
     NSViewController.m \
     NSTouchBar.m \
     NSGestureRecognizer.m \
+    NSPressureConfiguration.m \
     NSSharingService.m \
     NSHapticFeedback.m \
     NSAccessibilityCustomAction.m \
@@ -593,6 +595,7 @@ HEADERS = \
     NSToolbar.subproj/NSToolbarCustomizationView.h \
     NSToolbar.subproj/NSToolbarItem.h \
     NSToolbar.subproj/NSToolbarItemGroup.h \
+    NSToolbar.subproj/NSMenuToolbarItem.h \
     NSToolbar.subproj/NSToolbarItemView.h \
     NSToolbar.subproj/NSToolbarView.h \
     NSTrackingArea.h \
@@ -603,6 +606,7 @@ HEADERS = \
     NSViewController.h \
     NSTouchBar.h \
     NSGestureRecognizer.h \
+    NSPressureConfiguration.h \
     NSClickGestureRecognizer.h \
     NSPressGestureRecognizer.h \
     NSPanGestureRecognizer.h \
@@ -719,6 +723,7 @@ CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-I${KIWI_DIR}
 
 CFLAGS.NSGestureRecognizer.m = -fobjc-arc
+CFLAGS.NSPressureConfiguration.m = -fobjc-arc
 # ICU's line breaking, by its plain names as libicucore exports them.
 CFLAGS.NSTypesetter_concrete.m = -DU_DISABLE_RENAMING=1 \
 	-I${ROOT_SOURCE_DIR}/Libraries/ICU/source/common
