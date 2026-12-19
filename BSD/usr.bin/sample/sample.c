@@ -216,6 +216,10 @@ read_images(void)
 		aimages = nimages + all.infoArrayCount + 1;
 		images = xrealloc(images, aimages * sizeof(*images));
 		memset(&images[old], 0, (aimages - old) * sizeof(*images));
+		/* Each name points into its own path, which moved. */
+		for (size_t k = 0; k < nimages; k++)
+			images[k].name = strrchr(images[k].path, '/') ?
+			    strrchr(images[k].path, '/') + 1 : images[k].path;
 	}
 	for (i = 0; i < all.infoArrayCount; i++) {
 		mach_vm_address_t base = (mach_vm_address_t)(uintptr_t)
