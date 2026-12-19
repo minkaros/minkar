@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
+#import <os/availability.h>
 
 @class NSURLHandle, NSNumber, NSData, NSError;
 
@@ -300,6 +301,17 @@ typedef NSUInteger NSURLBookmarkFileCreationOptions;
 @property (nullable, readonly, copy) NSURL *URLByStandardizingPath;
 @property (nullable, readonly, copy) NSURL *URLByResolvingSymlinksInPath;
 
+@end
+
+/* URL strings with characters that are not valid in a URL (the
+ * documentation of +[NSURL URLWithString:encodingInvalidCharacters:] and
+ * -[NSURL initWithString:encodingInvalidCharacters:]). With YES, a string
+ * that is not a valid URL has those characters percent-encoded (a host
+ * that is not ASCII is IDNA-encoded) before it is parsed; with NO, the
+ * string is parsed as -initWithString: does, and an invalid one gives nil. */
+@interface NSURL (NSURLEncodingInvalidCharacters)
+- (nullable instancetype)initWithString:(NSString *)URLString encodingInvalidCharacters:(BOOL)encodingInvalidCharacters API_AVAILABLE(macos(14.0));
++ (nullable instancetype)URLWithString:(NSString *)URLString encodingInvalidCharacters:(BOOL)encodingInvalidCharacters API_AVAILABLE(macos(14.0));
 @end
 
 NS_ASSUME_NONNULL_END

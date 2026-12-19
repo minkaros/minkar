@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSRaise.h>
 #import <Foundation/NSInputStream_data.h>
 #import <Foundation/NSInputStream_file.h>
+#import <Foundation/NSURL.h>
 
 @class NSData;
 
@@ -23,6 +24,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 -initWithFileAtPath:(NSString *)path {
    [self dealloc];
    return [[NSInputStream_file alloc] initWithFileAtPath:path];
+}
+
+// Minkar: a file URL only, as CF's file streams take
+// (_CFStreamCreateWithFile in CFConcreteStreams.c); nil for any other.
+-initWithURL:(NSURL *)url {
+   [self dealloc];
+   if(url==nil || ![url isFileURL])
+    return nil;
+   return [[NSInputStream_file alloc] initWithFileAtPath:[url path]];
+}
+
++inputStreamWithURL:(NSURL *)url {
+   return [[[self alloc] initWithURL:url] autorelease];
 }
 
 +inputStreamWithData:(NSData *)data {
