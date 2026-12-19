@@ -211,6 +211,7 @@ COREGRAPHICS_EXPORT CGSize CGDisplayScreenSize(CGDirectDisplayID display);
 COREGRAPHICS_EXPORT uint32_t CGDisplaySerialNumber(CGDirectDisplayID display);
 COREGRAPHICS_EXPORT uint32_t CGDisplayUnitNumber(CGDirectDisplayID display);
 COREGRAPHICS_EXPORT boolean_t CGDisplayUsesOpenGLAcceleration(CGDirectDisplayID display);
+COREGRAPHICS_EXPORT boolean_t CGDisplayUsesForceToGray(void);
 COREGRAPHICS_EXPORT uint32_t CGDisplayVendorNumber(CGDirectDisplayID display);
 
 // Registering for config change notices
