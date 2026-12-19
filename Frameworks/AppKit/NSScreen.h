@@ -46,6 +46,12 @@ extern NSNotificationName const NSScreenColorSpaceDidChangeNotification NS_SWIFT
 @property(readonly) CGFloat maximumPotentialExtendedDynamicRangeColorComponentValue;
 @property(readonly) CGFloat maximumExtendedDynamicRangeColorComponentValue;
 @property(readonly) CGFloat maximumReferenceExtendedDynamicRangeColorComponentValue;
+/* Minkar (API 21): the parts of the screen that are not covered by its
+   hardware (a camera housing). Minkar's screens have none: zero insets and
+   empty auxiliary areas, as documented for such screens. */
+@property(readonly) NSEdgeInsets safeAreaInsets;
+@property(readonly) NSRect auxiliaryTopLeftArea;
+@property(readonly) NSRect auxiliaryTopRightArea;
 
 -(NSScreen *)initWithFrame:(NSRect)frame visibleFrame:(NSRect)visibleFrame;
 -(BOOL)canRepresentDisplayGamut:(NSDisplayGamut)displayGamut;

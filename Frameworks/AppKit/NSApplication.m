@@ -2336,6 +2336,8 @@ typedef void (*endfunction_t)(id, SEL, id, NSInteger, void *);
 /* The state kept as the app quits (NSWindowRestoration.m), taken before
    its documents close; nil: the windows close. */
 static NSData *quitState;
+/* What the quit under way chose for the windows: -1 before any quit. */
+static int quitKeepsWindows=-1;
 static BOOL quitFromSession, quitApproved;
 
 /* A quit the session asked for (Log Out, Restart, Shut Down) cancelled by
@@ -2350,6 +2352,14 @@ static void tellSessionQuitCancelled(void) {
   notify_set_state(token, (uint64_t)getpid());
   notify_post("org.minkar.session.quit-cancelled");
   notify_cancel(token);
+}
+
+/* Not documented by the reference; iTerm2 asks it to decide whether to
+   keep its own state. Minkar answers with its own rule: what the quit
+   under way chose (Quit, or Quit and Keep Windows), and otherwise what a
+   plain Quit would do, the General pane's choice. */
+-(BOOL)shouldRestoreStateOnNextLaunch {
+  return quitKeepsWindows>=0 ? quitKeepsWindows : _NSQuitKeepsWindows(NO);
 }
 
 /* Quit's alternate is named for what it does: the other choice than the
@@ -2367,7 +2377,8 @@ static void tellSessionQuitCancelled(void) {
    the user keeps them). */
 -(void)_terminateTogglingKeepWindows:sender {
   [quitState release];
-  quitState=[_NSEncodeRestorableState(_NSQuitKeepsWindows(YES)) retain];
+  quitKeepsWindows=_NSQuitKeepsWindows(YES);
+  quitState=[_NSEncodeRestorableState(quitKeepsWindows) retain];
   quitFromSession=NO;
   [self _terminateWithState];
 }
@@ -2380,7 +2391,8 @@ static void tellSessionQuitCancelled(void) {
    quitting in applicationShouldTerminate:. */
 -(void)_terminateFromSession {
   [quitState release];
-  quitState=[_NSEncodeRestorableState(_NSQuitKeepsWindows(NO)) retain];
+  quitKeepsWindows=_NSQuitKeepsWindows(NO);
+  quitState=[_NSEncodeRestorableState(quitKeepsWindows) retain];
   quitFromSession=YES;
   [self _terminateWithState];
 }
@@ -2393,7 +2405,8 @@ static void tellSessionQuitCancelled(void) {
       return;
     }
   [quitState release];
-  quitState=[_NSEncodeRestorableState(_NSQuitKeepsWindows(NO)) retain];
+  quitKeepsWindows=_NSQuitKeepsWindows(NO);
+  quitState=[_NSEncodeRestorableState(quitKeepsWindows) retain];
   quitFromSession=NO;
   [self _terminateWithState];
 }
@@ -2421,11 +2434,13 @@ static void tellSessionQuitCancelled(void) {
       else
         [self replyToApplicationShouldTerminate:YES];
     }
-  else if (quitFromSession)
+  else
     {
       /* A document the user kept open (Cancel in its Save sheet). */
+      quitKeepsWindows=-1;
+      if (quitFromSession)
+        tellSessionQuitCancelled();
       quitFromSession=NO;
-      tellSessionQuitCancelled();
     }
 }
 
@@ -2433,6 +2448,7 @@ static void tellSessionQuitCancelled(void) {
 {
   if (terminate != YES)
     {
+      quitKeepsWindows=-1;
       if (quitFromSession)
         tellSessionQuitCancelled();
       quitFromSession=NO;
