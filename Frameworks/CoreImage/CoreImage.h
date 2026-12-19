@@ -13,3 +13,4 @@
 #import <CoreImage/CIFilterConstructor.h>
 #import <CoreImage/CIPlugIn.h>
 #import <CoreImage/CIPlugInInterface.h>
+#import <CoreImage/CIDetector.h>
