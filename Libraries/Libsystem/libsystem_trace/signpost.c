@@ -53,6 +53,19 @@ void __os_signpost_emit_with_name_impl(os_log_t log,
 {
 }
 
+/*
+ * _os_signpost_emit_with_name_impl: the name newer programs bind, through
+ * the os_signpost macros (Electron's VSCodium imports it). Its arguments
+ * are those macros' encoding of the event, which nothing here reads:
+ * signposts are not recorded yet (os_signpost_enabled is false), so the
+ * event is dropped, as an unrecorded signpost is.
+ */
+void _os_signpost_emit_with_name_impl(void);
+
+void _os_signpost_emit_with_name_impl(void)
+{
+}
+
 void __os_signpost_emit_unreliably_impl(os_log_t log,
     os_signpost_type_t type,
     os_signpost_id_t spid,
