@@ -185,6 +185,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSTableViewRowAction.h>
 #import <AppKit/NSFilePromiseProvider.h>
 #import <AppKit/NSColorPickerTouchBarItem.h>
+#import <AppKit/NSSliderTouchBarItem.h>
 #import <AppKit/NSSearchToolbarItem.h>
 #import <AppKit/NSScrubber.h>
 #import <AppKit/NSTextInputContext.h>

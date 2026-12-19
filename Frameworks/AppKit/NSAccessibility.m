@@ -16,6 +16,9 @@ NSString * const NSAccessibilityMinValueAttribute=@"AXMinValue";
 NSString * const NSAccessibilityParentAttribute=@"AXParent";
 NSString * const NSAccessibilityPositionAttribute=@"AXPosition";
 NSString * const NSAccessibilityRoleAttribute=@"AXRole";
+/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string. It holds its own name. See Docs/Licensing.md. */
+NSString * const NSAccessibilityRequiredAttribute=@"NSAccessibilityRequiredAttribute";
 NSString * const NSAccessibilityRoleDescriptionAttribute=@"AXRoleDescription";
 NSString * const NSAccessibilitySelectedChildrenAttribute=@"AXSelectedChildren";
 NSString * const NSAccessibilityShownMenuAttribute=@"AXShownMenu";

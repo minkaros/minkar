@@ -288,6 +288,8 @@ SRCS = \
     NSAccessibilityElement.m \
     NSSearchToolbarItem.m \
     NSColorPickerTouchBarItem.m \
+    NSSliderTouchBarItem.m \
+    NSPrivateClasses.m \
     NSFilePromiseProvider.m \
     NSTableViewRowAction.m \
     NSTextInputContext.m \
@@ -615,6 +617,7 @@ HEADERS = \
     NSAccessibilityElement.h \
     NSSearchToolbarItem.h \
     NSColorPickerTouchBarItem.h \
+    NSSliderTouchBarItem.h \
     NSFilePromiseProvider.h \
     NSTableViewRowAction.h \
     NSTextInputContext.h \
