@@ -106,6 +106,11 @@ CM_EXPORT const CFStringRef kVTCompressionPropertyKey_BaseLayerFrameRateFraction
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality;
 CM_EXPORT const CFStringRef kVTCompressionPropertyKey_DataRateLimits;
 CM_EXPORT const CFStringRef kVTEncodeFrameOptionKey_ForceKeyFrame;
+/* MINKAR-INTERFACE-UNSOURCED: the strings of these four (VTSession.c). */
+CM_EXPORT const CFStringRef kVTCompressionPropertyKey_EncoderID;
+CM_EXPORT const CFStringRef kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration;
+CM_EXPORT const CFStringRef kVTCompressionPropertyKey_ReferenceBufferCount;
+CM_EXPORT const CFStringRef kVTEncodeFrameOptionKey_BaseFrameQP;
 
 /* kVTCompressionPropertyKey_ProfileLevel's values. */
 CM_EXPORT const CFStringRef kVTProfileLevel_H264_Baseline_AutoLevel;
