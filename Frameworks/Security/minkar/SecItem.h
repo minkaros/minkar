@@ -137,6 +137,20 @@ OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate
 OSStatus SecItemDelete(CFDictionaryRef query);
 
 
+
+/* The strings of these, from the tree's APSL Security
+   (OSX/sec/Security/SecItemConstants.c and
+   OSX/libsecurity_keychain/lib/SecItemConstants.c for kSecAttrAccess).
+   kSecMatchIssuers, kSecMatchSubjectContains and kSecMatchValidOnDate
+   select certificates and identities, which the keychain does not keep;
+   kSecUseAuthenticationContext is accepted and not used (Minkar
+   authenticates no user for an item, see Keychain.c). */
+CF_EXPORT const CFStringRef kSecAttrAccess;
+CF_EXPORT const CFStringRef kSecMatchIssuers;
+CF_EXPORT const CFStringRef kSecMatchSubjectContains;
+CF_EXPORT const CFStringRef kSecMatchValidOnDate;
+CF_EXPORT const CFStringRef kSecUseAuthenticationContext;
+
 CF_IMPLICIT_BRIDGING_DISABLED
 
 #ifdef __cplusplus

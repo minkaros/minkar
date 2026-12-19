@@ -67,6 +67,30 @@ Boolean SecKeyVerifySignature(SecKeyRef key, SecKeyAlgorithm algorithm, CFDataRe
 Boolean SecKeyIsAlgorithmSupported(SecKeyRef key, int operation, SecKeyAlgorithm algorithm);
 
 
+
+/* Key attributes and SecKeyCreateRandomKey (Crypto.c). The strings are
+   those of the tree's APSL Security (OSX/sec/Security/SecItemConstants.c). */
+CF_EXPORT const CFStringRef kSecAttrKeyClassSymmetric;
+CF_EXPORT const CFStringRef kSecAttrApplicationLabel;
+CF_EXPORT const CFStringRef kSecAttrApplicationTag;
+CF_EXPORT const CFStringRef kSecAttrEffectiveKeySize;
+CF_EXPORT const CFStringRef kSecAttrIsPermanent;
+CF_EXPORT const CFStringRef kSecAttrIsSensitive;
+CF_EXPORT const CFStringRef kSecAttrIsExtractable;
+CF_EXPORT const CFStringRef kSecAttrCanEncrypt;
+CF_EXPORT const CFStringRef kSecAttrCanDecrypt;
+CF_EXPORT const CFStringRef kSecAttrCanSign;
+CF_EXPORT const CFStringRef kSecAttrTokenID;
+CF_EXPORT const CFStringRef kSecAttrTokenIDSecureEnclave;
+CF_EXPORT const CFStringRef kSecPrivateKeyAttrs;
+CF_EXPORT const CFStringRef kSecPublicKeyAttrs;
+
+/* An RSA (1024 to 8192 bits, a multiple of 8) or EC key pair (P-256,
+   P-384, P-521); kept in the keychain when kSecAttrIsPermanent is true.
+   There is no Secure Enclave nor any other token: one asked for with
+   kSecAttrTokenID fails with errSecUnimplemented. */
+SecKeyRef SecKeyCreateRandomKey(CFDictionaryRef parameters, CFErrorRef *error);
+
 CF_IMPLICIT_BRIDGING_DISABLED
 
 #ifdef __cplusplus

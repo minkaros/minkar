@@ -15,6 +15,8 @@
 #define kLibCrypto "/usr/lib/libcrypto.3.dylib"
 
 typedef struct bio_st BIO;
+typedef struct PKCS12_st PKCS12;
+typedef struct stack_st OPENSSL_STACK;
 typedef struct x509_st X509;
 typedef struct X509_name_st X509_NAME;
 typedef struct evp_pkey_ctx_st EVP_PKEY_CTX;
@@ -91,6 +93,14 @@ static struct {
     EVP_PKEY_CTX *(*EVP_PKEY_CTX_new_from_name)(void *, const char *, const char *);
     int (*EVP_PKEY_fromdata_init)(EVP_PKEY_CTX *);
     int (*EVP_PKEY_fromdata)(EVP_PKEY_CTX *, EVP_PKEY **, int, struct ossl_param_st *);
+    EVP_PKEY *(*EVP_PKEY_Q_keygen)(void *, const char *, const char *, ...);
+    PKCS12 *(*d2i_PKCS12)(PKCS12 **, const unsigned char **, long);
+    void (*PKCS12_free)(PKCS12 *);
+    int (*PKCS12_verify_mac)(PKCS12 *, const char *, int);
+    int (*PKCS12_parse)(PKCS12 *, const char *, EVP_PKEY **, X509 **, OPENSSL_STACK **);
+    int (*OPENSSL_sk_num)(const OPENSSL_STACK *);
+    void *(*OPENSSL_sk_value)(const OPENSSL_STACK *, int);
+    void (*OPENSSL_sk_free)(OPENSSL_STACK *);
 } C;
 
 static pthread_once_t sCryptoOnce = PTHREAD_ONCE_INIT;
@@ -114,6 +124,8 @@ static void loadCrypto(void) {
     LOAD(BN_bn2binpad); LOAD(BN_clear_free);
     LOAD(d2i_PublicKey); LOAD(d2i_PrivateKey); LOAD(EVP_PKEY_CTX_new_from_name); LOAD(EVP_PKEY_fromdata_init);
     LOAD(EVP_PKEY_fromdata);
+    LOAD(EVP_PKEY_Q_keygen); LOAD(d2i_PKCS12); LOAD(PKCS12_free); LOAD(PKCS12_verify_mac); LOAD(PKCS12_parse);
+    LOAD(OPENSSL_sk_num); LOAD(OPENSSL_sk_value); LOAD(OPENSSL_sk_free);
     if (!ok) {
         dlclose(C.image);
         C.image = NULL;
@@ -156,6 +168,26 @@ const CFStringRef kSecAttrKeyClass = CFSTR("kcls");
 const CFStringRef kSecAttrKeyClassPublic = CFSTR("0");
 const CFStringRef kSecAttrKeyClassPrivate = CFSTR("1");
 const CFStringRef kSecAttrKeySizeInBits = CFSTR("bsiz");
+/* The strings of these, from the tree's APSL Security
+   (OSX/sec/Security/SecItemConstants.c and, for the PKCS #12 ones,
+   OSX/libsecurity_keychain/lib/SecImportExport.c). */
+const CFStringRef kSecAttrKeyClassSymmetric = CFSTR("2");
+const CFStringRef kSecAttrApplicationLabel = CFSTR("klbl");
+const CFStringRef kSecAttrApplicationTag = CFSTR("atag");
+const CFStringRef kSecAttrEffectiveKeySize = CFSTR("esiz");
+const CFStringRef kSecAttrIsPermanent = CFSTR("perm");
+const CFStringRef kSecAttrIsSensitive = CFSTR("sens");
+const CFStringRef kSecAttrIsExtractable = CFSTR("extr");
+const CFStringRef kSecAttrCanEncrypt = CFSTR("encr");
+const CFStringRef kSecAttrCanDecrypt = CFSTR("decr");
+const CFStringRef kSecAttrCanSign = CFSTR("sign");
+const CFStringRef kSecAttrTokenID = CFSTR("tkid");
+const CFStringRef kSecAttrTokenIDSecureEnclave = CFSTR("com.apple.setoken");
+const CFStringRef kSecPrivateKeyAttrs = CFSTR("private");
+const CFStringRef kSecPublicKeyAttrs = CFSTR("public");
+const CFStringRef kSecImportExportPassphrase = CFSTR("passphrase");
+const CFStringRef kSecImportItemIdentity = CFSTR("identity");
+const CFStringRef kSecImportItemCertChain = CFSTR("chain");
 
 struct __SecKey {
     CFRuntimeBase base;
@@ -893,5 +925,221 @@ OSStatus SecItemExport(CFTypeRef secItemOrArray, SecExternalFormat outputFormat,
         return status;
     }
     *exportedData = out;
+    return errSecSuccess;
+}
+
+/* ---- New keys ---- */
+
+static Boolean integerOf(CFTypeRef value, long *out) {
+    if (value == NULL)
+        return false;
+    if (CFGetTypeID(value) == CFNumberGetTypeID())
+        return CFNumberGetValue(value, kCFNumberLongType, out);
+    if (CFGetTypeID(value) == CFStringGetTypeID()) {
+        *out = (long)CFStringGetIntValue(value);
+        return *out > 0;
+    }
+    return false;
+}
+
+static Boolean isTrue(CFTypeRef value) {
+    return value != NULL && CFGetTypeID(value) == CFBooleanGetTypeID() && CFBooleanGetValue(value);
+}
+
+static CFDictionaryRef dictionaryIn(CFDictionaryRef parameters, CFStringRef key) {
+    CFTypeRef value = CFDictionaryGetValue(parameters, key);
+    return value != NULL && CFGetTypeID(value) == CFDictionaryGetTypeID() ? value : NULL;
+}
+
+/* The attributes a half of the pair is kept with: the parameters' own
+   (but what says how to make the key), then the half's dictionary's. */
+static void copyAttribute(const void *key, const void *value, void *context) {
+    if (CFEqual(key, kSecPrivateKeyAttrs) || CFEqual(key, kSecPublicKeyAttrs) || CFEqual(key, kSecAttrKeyType) ||
+        CFEqual(key, kSecAttrKeySizeInBits) || CFEqual(key, kSecAttrTokenID) || CFEqual(key, kSecAttrIsPermanent))
+        return;
+    CFDictionarySetValue(context, key, value);
+}
+
+static OSStatus keep(SecKeyRef key, CFDictionaryRef parameters, CFDictionaryRef own) {
+    CFMutableDictionaryRef attributes = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks,
+                                                                  &kCFTypeDictionaryValueCallBacks);
+    CFDictionaryApplyFunction(parameters, copyAttribute, attributes);
+    if (own != NULL)
+        CFDictionaryApplyFunction(own, copyAttribute, attributes);
+    CFDictionarySetValue(attributes, kSecClass, kSecClassKey);
+    CFDictionarySetValue(attributes, kSecValueRef, key);
+    OSStatus status = SecItemAdd(attributes, NULL);
+    CFRelease(attributes);
+    return status;
+}
+
+/*
+ * A new RSA or EC (P-256, P-384, P-521) key pair, made by libcrypto. It
+ * is kept in the keychain when kSecAttrIsPermanent is true, in the
+ * parameters or in kSecPrivateKeyAttrs (the private key) and
+ * kSecPublicKeyAttrs (the public key). There are no tokens: no Secure
+ * Enclave and no smart card, so a key asked of one is not made
+ * (errSecUnimplemented).
+ */
+SecKeyRef SecKeyCreateRandomKey(CFDictionaryRef parameters, CFErrorRef *error) {
+    CFTypeRef type;
+    long bits = 0;
+    EVP_PKEY *pkey = NULL;
+
+    if (error != NULL)
+        *error = NULL;
+    if (parameters == NULL || (type = CFDictionaryGetValue(parameters, kSecAttrKeyType)) == NULL ||
+        !integerOf(CFDictionaryGetValue(parameters, kSecAttrKeySizeInBits), &bits)) {
+        setError(error, errSecParam);
+        return NULL;
+    }
+    if (CFDictionaryGetValue(parameters, kSecAttrTokenID) != NULL) {
+        setError(error, errSecUnimplemented);
+        return NULL;
+    }
+    if (!_SecCryptoAvailable()) {
+        setError(error, errSecUnimplemented);
+        return NULL;
+    }
+    if (CFEqual(type, kSecAttrKeyTypeRSA)) {
+        if (bits < 1024 || bits > 8192 || bits % 8 != 0) {
+            setError(error, errSecParam);
+            return NULL;
+        }
+        pkey = C.EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t)bits);
+    } else if (CFEqual(type, kSecAttrKeyTypeECSECPrimeRandom)) {
+        const char *curve = bits == 256 ? "P-256" : bits == 384 ? "P-384" : bits == 521 ? "P-521" : NULL;
+        if (curve == NULL) {
+            setError(error, errSecParam);
+            return NULL;
+        }
+        pkey = C.EVP_PKEY_Q_keygen(NULL, NULL, "EC", curve);
+    } else {
+        setError(error, errSecParam);
+        return NULL;
+    }
+    if (pkey == NULL) {
+        setError(error, errSecInternalComponent);
+        return NULL;
+    }
+    SecKeyRef key = _SecKeyCreateWithPKey(pkey, true);
+    if (key == NULL) {
+        setError(error, errSecAllocate);
+        return NULL;
+    }
+    CFDictionaryRef privateAttrs = dictionaryIn(parameters, kSecPrivateKeyAttrs);
+    CFDictionaryRef publicAttrs = dictionaryIn(parameters, kSecPublicKeyAttrs);
+    Boolean permanent = isTrue(CFDictionaryGetValue(parameters, kSecAttrIsPermanent));
+    CFTypeRef value;
+    Boolean keepPrivate = permanent, keepPublic = permanent;
+    if (privateAttrs != NULL && (value = CFDictionaryGetValue(privateAttrs, kSecAttrIsPermanent)) != NULL)
+        keepPrivate = isTrue(value);
+    if (publicAttrs != NULL && (value = CFDictionaryGetValue(publicAttrs, kSecAttrIsPermanent)) != NULL)
+        keepPublic = isTrue(value);
+    OSStatus status = errSecSuccess;
+    if (keepPrivate)
+        status = keep(key, parameters, privateAttrs);
+    if (status == errSecSuccess && keepPublic) {
+        SecKeyRef publicKey = SecKeyCopyPublicKey(key);
+        status = publicKey != NULL ? keep(publicKey, parameters, publicAttrs) : errSecInternalComponent;
+        if (publicKey != NULL)
+            CFRelease(publicKey);
+    }
+    if (status != errSecSuccess) {
+        CFRelease(key);
+        setError(error, status);
+        return NULL;
+    }
+    return key;
+}
+
+/* ---- PKCS #12 ---- */
+
+/*
+ * The identity (the certificate with its private key) and the certificate
+ * chain in a PKCS #12 file, decrypted with kSecImportExportPassphrase. One
+ * dictionary with kSecImportItemIdentity and kSecImportItemCertChain (the
+ * identity's certificate first). The items are given back, not added to
+ * a keychain: the keychain keeps no certificates. A wrong passphrase is
+ * errSecAuthFailed, as documented; data that is not PKCS #12,
+ * errSecDecode.
+ */
+OSStatus SecPKCS12Import(CFDataRef pkcs12_data, CFDictionaryRef options, CFArrayRef *items) {
+    CFTypeRef passphrase = options != NULL ? CFDictionaryGetValue(options, kSecImportExportPassphrase) : NULL;
+    char *password = NULL;
+    PKCS12 *p12;
+    EVP_PKEY *pkey = NULL;
+    X509 *cert = NULL;
+    OPENSSL_STACK *ca = NULL;
+    OSStatus status = errSecSuccess;
+
+    if (items != NULL)
+        *items = NULL;
+    if (pkcs12_data == NULL || items == NULL || CFGetTypeID(pkcs12_data) != CFDataGetTypeID() ||
+        (passphrase != NULL && CFGetTypeID(passphrase) != CFStringGetTypeID()))
+        return errSecParam;
+    if (!_SecCryptoAvailable())
+        return errSecUnimplemented;
+    const unsigned char *p = CFDataGetBytePtr(pkcs12_data);
+    if ((p12 = C.d2i_PKCS12(NULL, &p, CFDataGetLength(pkcs12_data))) == NULL)
+        return errSecDecode;
+    if (passphrase != NULL) {
+        CFIndex size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(passphrase), kCFStringEncodingUTF8) + 1;
+        password = malloc((size_t)size);
+        if (password == NULL || !CFStringGetCString(passphrase, password, size, kCFStringEncodingUTF8)) {
+            free(password);
+            C.PKCS12_free(p12);
+            return errSecParam;
+        }
+    }
+    if (!C.PKCS12_verify_mac(p12, password, -1))
+        status = errSecAuthFailed;
+    else if (!C.PKCS12_parse(p12, password, &pkey, &cert, &ca))
+        status = errSecDecode;
+    if (password != NULL) {
+        memset(password, 0, strlen(password));
+        free(password);
+    }
+    C.PKCS12_free(p12);
+    if (status != errSecSuccess)
+        return status;
+
+    CFMutableArrayRef chain = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    CFMutableDictionaryRef item = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks,
+                                                            &kCFTypeDictionaryValueCallBacks);
+    SecCertificateRef leaf = cert != NULL ? createCertificate(cert) : NULL;
+    if (leaf != NULL) {
+        CFArrayAppendValue(chain, leaf);
+        if (pkey != NULL) {
+            SecKeyRef key = _SecKeyCreateWithPKey(pkey, true);
+            pkey = NULL;
+            if (key != NULL) {
+                SecIdentityRef identity = _SecIdentityCreate(leaf, key);
+                if (identity != NULL) {
+                    CFDictionarySetValue(item, kSecImportItemIdentity, identity);
+                    CFRelease(identity);
+                }
+                CFRelease(key);
+            }
+        }
+        CFRelease(leaf);
+    }
+    if (pkey != NULL)
+        C.EVP_PKEY_free(pkey);
+    if (ca != NULL) {
+        /* Each certificate is the new SecCertificate's own. */
+        for (int i = 0, n = C.OPENSSL_sk_num(ca); i < n; i++) {
+            SecCertificateRef other = createCertificate(C.OPENSSL_sk_value(ca, i));
+            if (other != NULL) {
+                CFArrayAppendValue(chain, other);
+                CFRelease(other);
+            }
+        }
+        C.OPENSSL_sk_free(ca);
+    }
+    CFDictionarySetValue(item, kSecImportItemCertChain, chain);
+    CFRelease(chain);
+    *items = CFArrayCreate(NULL, (const void **)&item, 1, &kCFTypeArrayCallBacks);
+    CFRelease(item);
     return errSecSuccess;
 }
