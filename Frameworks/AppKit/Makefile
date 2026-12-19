@@ -663,7 +663,7 @@ HEADERS = \
     O2Context_builtin_FT.h \
     O2Font_FT.h
 
-RESOURCES_DIRS = en.lproj de.lproj fr.lproj es.lproj
+RESOURCES_DIRS = en.lproj de.lproj fr.lproj es.lproj Symbols
 RESOURCES_FILES = Info.plist \
 	NSColor.subproj/AtlasAppearance.plist \
 	NSMenu.subproj/NSMenuArrow.tiff \
