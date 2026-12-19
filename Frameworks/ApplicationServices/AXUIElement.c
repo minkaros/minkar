@@ -12,6 +12,7 @@
 #include <CoreFoundation/CFRuntime.h>
 #include <dispatch/dispatch.h>
 #include <minkar/stub.h>
+#include <string.h>
 
 /* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
    name, not the string. It holds its own name (decided 16 Dec 2026). */
@@ -89,9 +90,179 @@ AXError AXUIElementPerformAction(AXUIElementRef element, CFStringRef action) {
     return untrusted(element, action);
 }
 
+AXError AXUIElementCopyAttributeNames(AXUIElementRef element, CFArrayRef *names) {
+    if (names != NULL)
+        *names = NULL;
+    return names == NULL ? kAXErrorIllegalArgument : untrusted(element, CFSTR(""));
+}
+
+AXError AXUIElementCopyParameterizedAttributeNames(AXUIElementRef element, CFArrayRef *names) {
+    if (names != NULL)
+        *names = NULL;
+    return names == NULL ? kAXErrorIllegalArgument : untrusted(element, CFSTR(""));
+}
+
+AXError AXUIElementCopyParameterizedAttributeValue(AXUIElementRef element, CFStringRef parameterizedAttribute,
+                                                   CFTypeRef parameter, CFTypeRef *result) {
+    if (result != NULL)
+        *result = NULL;
+    if (result == NULL || parameter == NULL)
+        return kAXErrorIllegalArgument;
+    return untrusted(element, parameterizedAttribute);
+}
+
+AXError AXUIElementCopyActionNames(AXUIElementRef element, CFArrayRef *names) {
+    if (names != NULL)
+        *names = NULL;
+    return names == NULL ? kAXErrorIllegalArgument : untrusted(element, CFSTR(""));
+}
+
+AXError AXUIElementSetAttributeValue(AXUIElementRef element, CFStringRef attribute, CFTypeRef value) {
+    if (value == NULL)
+        return kAXErrorIllegalArgument;
+    return untrusted(element, attribute);
+}
+
+/* ---- Observers ---- */
+
+struct __AXObserver {
+    CFRuntimeBase base;
+    pid_t pid;
+    AXObserverInfoCallback callback;
+    CFRunLoopSourceRef source;
+};
+
+static CFTypeID observerTypeID;
+
+static void observerFinalize(CFTypeRef cf) {
+    struct __AXObserver *o = (struct __AXObserver *)cf;
+    if (o->source != NULL) {
+        CFRunLoopSourceInvalidate(o->source);
+        CFRelease(o->source);
+    }
+}
+
+static const CFRuntimeClass observerClass = {
+    0, "AXObserver", NULL, NULL, observerFinalize, NULL, NULL, NULL, NULL,
+};
+
+CFTypeID AXObserverGetTypeID(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ observerTypeID = _CFRuntimeRegisterClass(&observerClass); });
+    return observerTypeID;
+}
+
+/* The source is never signalled: no notification reaches the observer. */
+static void observerPerform(void *info) {
+    (void)info;
+}
+
+AXError AXObserverCreateWithInfoCallback(pid_t application, AXObserverInfoCallback callback, AXObserverRef *outObserver) {
+    struct __AXObserver *o;
+    CFRunLoopSourceContext context = { 0 };
+
+    if (outObserver != NULL)
+        *outObserver = NULL;
+    if (outObserver == NULL || callback == NULL || application <= 0)
+        return kAXErrorIllegalArgument;
+    o = (struct __AXObserver *)_CFRuntimeCreateInstance(kCFAllocatorDefault, AXObserverGetTypeID(),
+        sizeof(struct __AXObserver) - sizeof(CFRuntimeBase), NULL);
+    if (o == NULL)
+        return kAXErrorFailure;
+    o->pid = application;
+    o->callback = callback;
+    context.info = o;
+    context.perform = observerPerform;
+    o->source = CFRunLoopSourceCreate(kCFAllocatorDefault, 0, &context);
+    *outObserver = o;
+    return kAXErrorSuccess;
+}
+
+AXError AXObserverAddNotification(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void *refcon) {
+    (void)refcon;
+    if (observer == NULL || CFGetTypeID(observer) != AXObserverGetTypeID())
+        return kAXErrorInvalidUIElementObserver;
+    return untrusted(element, notification);
+}
+
+CFRunLoopSourceRef AXObserverGetRunLoopSource(AXObserverRef observer) {
+    if (observer == NULL || CFGetTypeID(observer) != AXObserverGetTypeID())
+        return NULL;
+    return ((struct __AXObserver *)observer)->source;
+}
+
+/* ---- Values ---- */
+
+/* The sizes of the wrapped types, without CoreGraphics' headers: a CGPoint
+   and a CGSize are two CGFloats (double on 64 bits), a CGRect four. */
+static size_t valueSize(AXValueType type) {
+    switch (type) {
+    case kAXValueCGPointType: return 2 * sizeof(double);
+    case kAXValueCGSizeType: return 2 * sizeof(double);
+    case kAXValueCGRectType: return 4 * sizeof(double);
+    case kAXValueCFRangeType: return sizeof(CFRange);
+    case kAXValueAXErrorType: return sizeof(AXError);
+    default: return 0;
+    }
+}
+
+struct __AXValue {
+    CFRuntimeBase base;
+    AXValueType type;
+    unsigned char bytes[4 * sizeof(double)];
+};
+
+static CFTypeID valueTypeID;
+
+static Boolean valueEqual(CFTypeRef a, CFTypeRef b) {
+    const struct __AXValue *x = a, *y = b;
+    return x->type == y->type && memcmp(x->bytes, y->bytes, valueSize(x->type)) == 0;
+}
+
+static CFHashCode valueHash(CFTypeRef cf) {
+    const struct __AXValue *v = cf;
+    CFHashCode hash = v->type;
+    for (size_t i = 0; i < valueSize(v->type); i++)
+        hash = hash * 31 + v->bytes[i];
+    return hash;
+}
+
+static const CFRuntimeClass valueClass = {
+    0, "AXValue", NULL, NULL, NULL, valueEqual, valueHash, NULL, NULL,
+};
+
+CFTypeID AXValueGetTypeID(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ valueTypeID = _CFRuntimeRegisterClass(&valueClass); });
+    return valueTypeID;
+}
+
+AXValueRef AXValueCreate(AXValueType theType, const void *valuePtr) {
+    size_t size = valueSize(theType);
+    struct __AXValue *v;
+
+    if (size == 0 || valuePtr == NULL)
+        return NULL;
+    v = (struct __AXValue *)_CFRuntimeCreateInstance(kCFAllocatorDefault, AXValueGetTypeID(),
+        sizeof(struct __AXValue) - sizeof(CFRuntimeBase), NULL);
+    if (v != NULL) {
+        v->type = theType;
+        memcpy(v->bytes, valuePtr, size);
+    }
+    return v;
+}
+
+AXValueType AXValueGetType(AXValueRef value) {
+    if (value == NULL || CFGetTypeID(value) != AXValueGetTypeID())
+        return kAXValueIllegalType;
+    return ((const struct __AXValue *)value)->type;
+}
+
+/* false when the value is not of theType. */
 Boolean AXValueGetValue(AXValueRef value, AXValueType theType, void *valuePtr) {
-    (void)value;
-    (void)theType;
-    (void)valuePtr;
-    return false;
+    const struct __AXValue *v = (const struct __AXValue *)value;
+    if (v == NULL || valuePtr == NULL || CFGetTypeID(value) != AXValueGetTypeID() || v->type != theType)
+        return false;
+    memcpy(valuePtr, v->bytes, valueSize(theType));
+    return true;
 }

@@ -29,7 +29,20 @@ enum {
     kAXErrorSuccess = 0,
     kAXErrorFailure = -25200,
     kAXErrorIllegalArgument = -25201,
+    kAXErrorInvalidUIElementObserver = -25203,
+    kAXErrorCannotComplete = -25204,
     kAXErrorAPIDisabled = -25211
+};
+
+/* The kinds of AXValue, from the AXValueType reference documentation,
+   with the same caveat as the errors above. */
+enum {
+    kAXValueIllegalType = 0,
+    kAXValueCGPointType = 1,
+    kAXValueCGSizeType = 2,
+    kAXValueCGRectType = 3,
+    kAXValueCFRangeType = 4,
+    kAXValueAXErrorType = 5
 };
 
 typedef const struct CF_BRIDGED_TYPE(id) __AXUIElement *AXUIElementRef;
@@ -51,8 +64,30 @@ AXError AXUIElementCopyAttributeValues(AXUIElementRef element, CFStringRef attri
 AXError AXUIElementGetAttributeValueCount(AXUIElementRef element, CFStringRef attribute, CFIndex *count);
 AXError AXUIElementPerformAction(AXUIElementRef element, CFStringRef action);
 
-/* No AXValue is ever handed out (every call above fails), so there is
-   nothing to read: false. */
+AXError AXUIElementCopyAttributeNames(AXUIElementRef element, CFArrayRef _Nullable * _Nonnull names);
+AXError AXUIElementCopyParameterizedAttributeNames(AXUIElementRef element, CFArrayRef _Nullable * _Nonnull names);
+AXError AXUIElementCopyParameterizedAttributeValue(AXUIElementRef element, CFStringRef parameterizedAttribute,
+                                                   CFTypeRef parameter, CFTypeRef _Nullable * _Nonnull result);
+AXError AXUIElementCopyActionNames(AXUIElementRef element, CFArrayRef _Nullable * _Nonnull names);
+AXError AXUIElementSetAttributeValue(AXUIElementRef element, CFStringRef attribute, CFTypeRef value);
+
+/* Observers: one can be made and scheduled, but no notification can be
+   registered on another app's element without the server
+   (kAXErrorAPIDisabled), so its callback is never called. */
+typedef struct CF_BRIDGED_TYPE(id) __AXObserver *AXObserverRef;
+typedef void (*AXObserverInfoCallback)(AXObserverRef observer, AXUIElementRef element, CFStringRef notification,
+                                       CFDictionaryRef info, void * _Nullable refcon);
+CFTypeID AXObserverGetTypeID(void);
+AXError AXObserverCreateWithInfoCallback(pid_t application, AXObserverInfoCallback callback,
+                                         AXObserverRef _Nullable * _Nonnull outObserver);
+AXError AXObserverAddNotification(AXObserverRef observer, AXUIElementRef element, CFStringRef notification,
+                                  void * _Nullable refcon);
+CFRunLoopSourceRef AXObserverGetRunLoopSource(AXObserverRef observer);
+
+/* Values that wrap a CGPoint, CGSize, CGRect, CFRange or AXError. */
+CFTypeID AXValueGetTypeID(void);
+AXValueRef _Nullable AXValueCreate(AXValueType theType, const void *valuePtr);
+AXValueType AXValueGetType(AXValueRef value);
 Boolean AXValueGetValue(AXValueRef value, AXValueType theType, void *valuePtr);
 
 CF_IMPLICIT_BRIDGING_DISABLED

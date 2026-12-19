@@ -18,6 +18,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <objc/runtime.h>
+#include <minkar/stub.h>
 #include <objc/message.h>
 
 
@@ -219,6 +220,17 @@ OSStatus TransformProcessType(const ProcessSerialNumber *psn, ProcessApplication
     if (app == nil)
         return noErr;
     ((BOOL (*)(id, SEL, long))objc_msgSend)(app, sel_registerName("setActivationPolicy:"), policy);
+    return noErr;
+}
+
+/*
+ * Not in the public interface; VSCodium's helper processes call it
+ * (19 Dec 2026). What it changes is not documented: a noisy stub that
+ * changes nothing and gives noErr, so a helper goes on.
+ */
+OSStatus SetApplicationIsDaemon(Boolean isDaemon) {
+    (void)isDaemon;
+    MINKAR_STUB();
     return noErr;
 }
 

@@ -119,6 +119,7 @@ OSStatus PMPrinterCopyDeviceURI(PMPrinter printer, CFURLRef *deviceURI);
 CFStringRef PMPrinterCopyHostName(PMPrinter printer, CFStringRef *hostNameP);
 OSStatus PMPrinterGetPaperList(PMPrinter printer, CFArrayRef *paperList);
 OSStatus PMPrinterGetOutputResolution(PMPrinter printer, PMPrintSettings printSettings, PMResolution *resolutionP);
+OSStatus PMPrinterSetOutputResolution(PMPrinter printer, PMPrintSettings printSettings, const PMResolution *resolutionP);
 OSStatus PMPrinterGetPrinterResolutionCount(PMPrinter printer, UInt32 *countP);
 OSStatus PMPrinterGetIndexedPrinterResolution(PMPrinter printer, UInt32 index, PMResolution *resolutionP);
 OSStatus PMPrinterCopyPresets(PMPrinter printer, CFArrayRef *presetList);
