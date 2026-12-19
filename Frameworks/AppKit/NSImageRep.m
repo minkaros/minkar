@@ -17,6 +17,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
    name, not the string. It holds its own name. See Docs/Licensing.md. */
 NSString *const NSImageHintInterpolation=@"NSImageHintInterpolation";
+/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name, not the string. It holds its own name. See Docs/Licensing.md.
+   No image here is drawn flipped for a layout direction, so the hint is
+   taken and changes nothing. */
+NSString *const NSImageHintUserInterfaceLayoutDirection=@"NSImageHintUserInterfaceLayoutDirection";
 
 @implementation NSImageRep
 
