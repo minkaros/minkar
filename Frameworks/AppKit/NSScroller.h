@@ -81,6 +81,9 @@ typedef NS_ENUM(NSInteger, NSScrollerKnobStyle) {
 
 @property CGFloat knobProportion;
 - (void)setKnobProportion:(CGFloat)proportion;
+/* The knob's look (API 10.7): the default, dark or light, for content
+   that is light or dark behind it. */
+@property NSScrollerKnobStyle knobStyle;
 @property NSScrollArrowPosition arrowsPosition;
 @property NSControlSize controlSize;
 
