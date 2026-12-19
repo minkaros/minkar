@@ -19,6 +19,14 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NSString *MTKTextureLoaderOption NS_STRING_ENUM;
 /* An NSNumber of MTLStorageMode: where the texture's memory lives. */
 MTK_EXTERN MTKTextureLoaderOption const MTKTextureLoaderOptionTextureStorageMode;
+/* An NSNumber of a BOOL: whether the image's data is sRGB. */
+MTK_EXTERN MTKTextureLoaderOption const MTKTextureLoaderOptionSRGB;
+/* An MTKTextureLoaderOrigin: where the texture's first row comes from. */
+MTK_EXTERN MTKTextureLoaderOption const MTKTextureLoaderOptionOrigin;
+
+typedef NSString *MTKTextureLoaderOrigin NS_STRING_ENUM;
+/* The image's bottom row becomes the texture's first. */
+MTK_EXTERN MTKTextureLoaderOrigin const MTKTextureLoaderOriginBottomLeft;
 
 typedef void (^MTKTextureLoaderCallback)(id<MTLTexture> _Nullable texture, NSError * _Nullable error);
 
