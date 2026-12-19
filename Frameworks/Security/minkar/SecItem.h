@@ -149,6 +149,11 @@ CF_EXPORT const CFStringRef kSecAttrAccess;
 CF_EXPORT const CFStringRef kSecMatchIssuers;
 CF_EXPORT const CFStringRef kSecMatchSubjectContains;
 CF_EXPORT const CFStringRef kSecMatchValidOnDate;
+/* kSecMatchItemList restricts a search to the items of its list (keychain
+   items, keys or persistent references). kSecMatchSubjectStartsWith
+   selects certificates and identities, as kSecMatchSubjectContains. */
+CF_EXPORT const CFStringRef kSecMatchItemList;
+CF_EXPORT const CFStringRef kSecMatchSubjectStartsWith;
 CF_EXPORT const CFStringRef kSecUseAuthenticationContext;
 
 CF_IMPLICIT_BRIDGING_DISABLED

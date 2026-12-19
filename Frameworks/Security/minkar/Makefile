@@ -18,7 +18,8 @@ FMWK_COMPAT_VERSION = 1.0.0
 # which talks to authd (BSD/usr.sbin/authd), with its headers; only
 # AuthorizationExecuteWithPrivileges is ours (AuthorizationExecute.c).
 MINKAR_SRCS = SecBase.c AuthorizationExecute.c Keychain.c Access.c Crypto.c CertFields.c CMS.c Transform.c \
-	Policy.c Trust.c SecTask.c Identity.c SecureTransport.c SecRandom.c CertValues.c SecAccessControl.c
+	Policy.c Trust.c SecTask.c Identity.c SecureTransport.c SecRandom.c CertValues.c SecAccessControl.c \
+	SecProtocol.m
 SRCS = ${MINKAR_SRCS} Authorization.c authutilities.c
 HEADERS = Security.h SecBase.h SecBaseErrors.h include/Security/Authorization.h include/Security/AuthorizationTags.h \
 	include/Security/AuthorizationDB.h include/Security/AuthorizationPlugin.h SecItem.h SecKeychain.h SecCertificate.h SecKey.h SecImportExport.h SecTransform.h SecPolicy.h \
@@ -50,6 +51,11 @@ CFLAGS.${f} = ${MINKAR_INCS}
 .endfor
 CFLAGS += -F${FMWKS}
 LDFLAGS += -F${FMWKS} -framework CoreFoundation
+# SecProtocol.m's OS objects: libobjc only. Security is built before
+# Foundation, which bsd.sys.mk would link for an ObjC source.
+LDFLAGS += -lobjc
+MK_OBJC_RUNTIME = no
+CFLAGS.SecProtocol.m += -fno-objc-arc -fblocks
 
 fmwk-install-hook:
 	mkdir -p ${MINKAR_SDKROOT}/System/Library/Frameworks \

@@ -132,6 +132,12 @@ const CFStringRef kSecAttrAccess = CFSTR("acls");
 const CFStringRef kSecMatchIssuers = CFSTR("m_Issuers");
 const CFStringRef kSecMatchSubjectContains = CFSTR("m_SubjectContains");
 const CFStringRef kSecMatchValidOnDate = CFSTR("m_ValidOnDate");
+/* The same sources (group cr/iina-utm-libs, 19 Dec 2026; UTM imports
+   them): kSecMatchItemList from OSX/sec/Security/SecItemConstants.c,
+   kSecMatchSubjectStartsWith from
+   OSX/libsecurity_keychain/lib/SecItemConstants.c. */
+const CFStringRef kSecMatchItemList = CFSTR("m_ItemList");
+const CFStringRef kSecMatchSubjectStartsWith = CFSTR("m_SubjectStartsWith");
 const CFStringRef kSecUseAuthenticationContext = CFSTR("u_AuthCtx");
 
 #define kItemClassKey CFSTR("class")
@@ -373,7 +379,40 @@ static void matchAttribute(const void *key, const void *value, void *context) {
         m->matched = false;
 }
 
+static CFTypeRef copyRef(CFDictionaryRef item);
+
+/* kSecMatchItemList: the item must be one of the list's, given as a
+   keychain item, a key or a persistent reference. */
+static Boolean inItemList(CFDictionaryRef item, CFTypeRef list) {
+    if (CFGetTypeID(list) != CFArrayGetTypeID())
+        return false;
+    CFTypeRef identifier = CFDictionaryGetValue(item, kItemIDKey);
+    CFTypeRef ref = NULL;
+    Boolean found = false;
+    for (CFIndex i = 0, n = CFArrayGetCount(list); i < n && !found; i++) {
+        CFTypeRef e = CFArrayGetValueAtIndex(list, i);
+        if (CFGetTypeID(e) == SecKeychainItemGetTypeID())
+            found = CFEqual(CFDictionaryGetValue(((struct __SecKeychainItem *)e)->item, kItemIDKey), identifier);
+        else if (CFGetTypeID(e) == CFDataGetTypeID()) {
+            CFStringRef s = CFStringCreateFromExternalRepresentation(NULL, e, kCFStringEncodingUTF8);
+            found = s != NULL && CFEqual(s, identifier);
+            if (s != NULL)
+                CFRelease(s);
+        } else if (CFGetTypeID(e) == SecKeyGetTypeID()) {
+            if (ref == NULL)
+                ref = copyRef(item);
+            found = ref != NULL && CFEqual(ref, e);
+        }
+    }
+    if (ref != NULL)
+        CFRelease(ref);
+    return found;
+}
+
 static Boolean itemMatches(CFDictionaryRef item, CFDictionaryRef query) {
+    CFTypeRef list = CFDictionaryGetValue(query, kSecMatchItemList);
+    if (list != NULL && !inItemList(item, list))
+        return false;
     CFTypeRef cls = CFDictionaryGetValue(query, kSecClass);
     CFTypeRef ref = CFDictionaryGetValue(query, kSecValueRef);
     CFTypeRef caseInsensitive = CFDictionaryGetValue(query, kSecMatchCaseInsensitive);

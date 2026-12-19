@@ -39,6 +39,17 @@ SecIdentityRef _SecIdentityCreate(SecCertificateRef certificate, SecKeyRef priva
     return i;
 }
 
+/* An identity from a certificate and its private key (group
+   cr/iina-utm-libs, 19 Dec 2026; IINA imports it). Declared in the tree's
+   APSL Security (keychain/headers/SecIdentityPriv.h); NULL when either
+   is missing or not of its type. */
+SecIdentityRef SecIdentityCreate(CFAllocatorRef allocator, SecCertificateRef certificate, SecKeyRef privateKey) {
+    if (certificate == NULL || privateKey == NULL || CFGetTypeID(certificate) != SecCertificateGetTypeID() ||
+        CFGetTypeID(privateKey) != SecKeyGetTypeID())
+        return NULL;
+    return _SecIdentityCreate(certificate, privateKey);
+}
+
 static struct __SecIdentity *identityOf(SecIdentityRef identity) {
     if (identity == NULL || CFGetTypeID(identity) != SecIdentityGetTypeID())
         return NULL;
