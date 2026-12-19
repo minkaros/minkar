@@ -11,13 +11,9 @@
 OSStatus CMIOObjectGetPropertyData(CMIOObjectID objectID, const CMIOObjectPropertyAddress *address,
                                    UInt32 qualifierDataSize, const void *qualifierData, UInt32 dataSize,
                                    UInt32 *dataUsed, void *data) {
+    (void)objectID; (void)qualifierDataSize; (void)qualifierData; (void)dataSize; (void)data;
     if (address == NULL || dataUsed == NULL)
-        return kCMIOHardwareIllegalOperationError;
-    if (objectID != kCMIOObjectSystemObject)
-        return kCMIOHardwareBadObjectError;
-    if (address->mSelector != kCMIOHardwarePropertyDevices)
-        return kCMIOHardwareUnknownPropertyError;
-    /* No devices: an empty list of CMIOObjectIDs. */
+        return -50;     /* paramErr (MacErrors.h, in CoreServices) */
     *dataUsed = 0;
-    return kCMIOHardwareNoError;
+    return noErr;
 }

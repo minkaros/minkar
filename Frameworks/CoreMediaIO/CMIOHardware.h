@@ -27,17 +27,13 @@ typedef struct CMIOObjectPropertyAddress {
     CMIOObjectPropertyElement mElement;
 } CMIOObjectPropertyAddress;
 
-/* MINKAR-INTERFACE-UNSOURCED: these values have no source of
-   CoreMediaIO's own; they are those of the tree's same-named CoreAudio
-   values (AudioHardware.h). */
-enum {
-    kCMIOObjectSystemObject = 1,
-    kCMIOHardwarePropertyDevices = 'dev#',
-    kCMIOHardwareNoError = 0,
-    kCMIOHardwareUnknownPropertyError = 'who?',
-    kCMIOHardwareIllegalOperationError = 'nope',
-    kCMIOHardwareBadObjectError = '!obj',
-};
+/*
+ * MINKAR-INTERFACE-UNSOURCED: the values of the objects, the selectors and
+ * the result codes; no allowed input gives them, so none is defined.
+ * Minkar has no CoreMediaIO devices: every property of every object reads
+ * as empty (no bytes, no error), so the system object's device list is
+ * empty. A NULL address or dataUsed is paramErr.
+ */
 
 OSStatus CMIOObjectGetPropertyData(CMIOObjectID objectID, const CMIOObjectPropertyAddress *address,
                                    UInt32 qualifierDataSize, const void *qualifierData, UInt32 dataSize,

@@ -12,9 +12,11 @@ third-party code is imported, so NOTICE does not list it.
   (~/vscodium-libs-importados.tsv, 19 Dec 2026); the versions, 0.0.0 and
   0.0.0, from its load command (~/vscodium-libs-versiones.tsv).
 - The system object's ID, the devices property's selector and the error
-  codes have no source of CoreMediaIO's own: they are written as the
-  tree's CoreAudio has the same-named audio values
-  (Frameworks/CoreAudio/AudioHardware.h), and marked
-  MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md).
-- Behavior: there are no CoreMediaIO devices, so the system object's
-  device list is empty and every other object is unknown.
+  codes have no allowed source (19 Dec 2026: CoreAudio's same-named audio
+  values were first used by analogy, and removed as that is not a
+  source). None is defined, and CMIOHardware.h says so,
+  marked MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md). paramErr (-50)
+  and noErr (0) are the tree's (CoreServices' MacErrors.h, MacTypes.h).
+- Behavior: there are no CoreMediaIO devices; every property of every
+  object reads as empty (no bytes, noErr), so the system object's device
+  list is empty.
