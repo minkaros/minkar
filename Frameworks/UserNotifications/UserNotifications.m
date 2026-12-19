@@ -40,6 +40,9 @@ static BOOL appIsActive(void) {
 }
 
 NSString *const UNErrorDomain = @"UNErrorDomain";
+/* MINKAR-INTERFACE-UNSOURCED: the string, its own name (VSCodium imports
+   it, 19 Dec 2026). Notifications have no attachments yet. */
+NSString *const UNNotificationAttachmentOptionsTypeHintKey = @"UNNotificationAttachmentOptionsTypeHintKey";
 NSString *const UNNotificationDefaultActionIdentifier = @"com.apple.UNNotificationDefaultActionIdentifier";
 NSString *const UNNotificationDismissActionIdentifier = @"com.apple.UNNotificationDismissActionIdentifier";
 

@@ -60,6 +60,8 @@ typedef NS_OPTIONS(NSUInteger, UNNotificationCategoryOptions) {
 };
 
 FOUNDATION_EXPORT NSString *const UNErrorDomain;
+/* An attachment option: the type of the attachment's file. */
+FOUNDATION_EXPORT NSString *const UNNotificationAttachmentOptionsTypeHintKey;
 FOUNDATION_EXPORT NSString *const UNNotificationDefaultActionIdentifier;
 FOUNDATION_EXPORT NSString *const UNNotificationDismissActionIdentifier;
 
