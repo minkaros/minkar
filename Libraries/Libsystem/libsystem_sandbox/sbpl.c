@@ -497,6 +497,25 @@ static value *sf_begin(struct interp *in, value *args, struct env *env) {
 static value *sf_let(struct interp *in, value *args, struct env *env) {
 	struct env *frame = new_env(in, env);
 	value *b = arg(args, 0);
+	/* A named let, (let loop ((i 0)) ... (loop (+ i 1))): a function of
+	   the bindings' names, called with their values. */
+	if (b != NULL && b->type == V_SYM && args->cdr->type == V_PAIR) {
+		value *f = mk(in, V_CLOSURE), *head = &in->nil, **ptail = &head, *values = &in->nil, **vtail = &values;
+		for (value *c = args->cdr->car; c->type == V_PAIR; c = c->cdr) {
+			value *pair = c->car;
+			if (pair->type != V_PAIR || pair->car->type != V_SYM)
+				continue;
+			*ptail = cons(in, pair->car, &in->nil);
+			ptail = &(*ptail)->cdr;
+			*vtail = cons(in, arg(pair, 1) ? eval(in, arg(pair, 1), env) : &in->vfalse, &in->nil);
+			vtail = &(*vtail)->cdr;
+		}
+		f->params = head;
+		f->body = args->cdr->cdr;
+		f->env = frame;
+		bind(in, frame, b->s, f);
+		return apply(in, f, values, env);
+	}
 	for (; b != NULL && b->type == V_PAIR; b = b->cdr) {
 		value *pair = b->car;
 		if (pair->type == V_PAIR && pair->car->type == V_SYM)
@@ -633,6 +652,59 @@ static value *fn_number_to_string(struct interp *in, value *args, struct env *en
 	snprintf(tmp, sizeof(tmp), "%g", v != NULL && v->type == V_NUM ? v->num : 0.0);
 	return mkstr(in, V_STR, tmp, strlen(tmp));
 }
+
+static value *fn_string_length(struct interp *in, value *args, struct env *env) {
+	(void)env;
+	value *v = arg(args, 0);
+	if (v == NULL || v->type != V_STR) {
+		fail(in, "string-length: not a string");
+		return &in->nil;
+	}
+	value *n = mk(in, V_NUM);
+	n->num = (double)strlen(v->s);
+	return n;
+}
+
+/* (substring s start [end]), indexes in bytes. */
+static value *fn_substring(struct interp *in, value *args, struct env *env) {
+	(void)env;
+	value *v = arg(args, 0), *from = arg(args, 1), *to = arg(args, 2);
+	if (v == NULL || v->type != V_STR || from == NULL || from->type != V_NUM ||
+	    (to != NULL && to->type != V_NUM)) {
+		fail(in, "substring: bad arguments");
+		return &in->nil;
+	}
+	double length = (double)strlen(v->s), start = from->num, end = to != NULL ? to->num : length;
+	if (start < 0 || end < start || end > length) {
+		fail(in, "substring: out of range");
+		return &in->nil;
+	}
+	return mkstr(in, V_STR, v->s + (size_t)start, (size_t)end - (size_t)start);
+}
+
+/* (+ ...) and (- a ...), (- a) negates. */
+static value *arithmetic(struct interp *in, value *args, int subtract) {
+	double result = 0;
+	int count = 0;
+	for (value *a = args; a->type == V_PAIR; a = a->cdr, count++) {
+		if (a->car->type != V_NUM) {
+			fail(in, "%s: not a number", subtract ? "-" : "+");
+			return &in->nil;
+		}
+		if (subtract && count > 0)
+			result -= a->car->num;
+		else
+			result += a->car->num;
+	}
+	if (subtract && count == 1)
+		result = -result;
+	value *n = mk(in, V_NUM);
+	n->num = result;
+	return n;
+}
+
+static value *fn_add(struct interp *in, value *a, struct env *e) { (void)e; return arithmetic(in, a, 0); }
+static value *fn_sub(struct interp *in, value *a, struct env *e) { (void)e; return arithmetic(in, a, 1); }
 
 static value *compare(struct interp *in, value *args, int op) {
 	value *a = arg(args, 0), *b = arg(args, 1);
@@ -1075,12 +1147,14 @@ static const struct {
 	{ "version", fn_version, 0 }, { "param", fn_param, 0 }, { "string-append", fn_string_append, 0 },
 	{ "string=?", fn_string_eq, 0 }, { "string-prefix?", fn_string_prefix, 0 }, { "string?", fn_stringp, 0 },
 	{ "string->number", fn_string_to_number, 0 }, { "number->string", fn_number_to_string, 0 },
+	{ "string-length", fn_string_length, 0 }, { "substring", fn_substring, 0 },
+	{ "+", fn_add, 0 }, { "-", fn_sub, 0 },
 	{ "=", fn_num_eq, 0 }, { "<", fn_lt, 0 }, { ">", fn_gt, 0 }, { "<=", fn_le, 0 }, { ">=", fn_ge, 0 },
 	{ "equal?", fn_equal, 0 }, { "eq?", fn_equal, 0 }, { "eqv?", fn_equal, 0 }, { "not", fn_not, 0 },
 	{ "list", fn_list, 0 }, { "debug", fn_ignore, 0 }, { "trace", fn_ignore, 0 },
 	{ "import", fn_import, 0 }, { "regex-quote", fn_regex_quote, 0 },
 	{ "allow", fn_allow, 0 }, { "deny", fn_deny, 0 }, { "with", fn_with, 0 },
-	{ "literal", f_literal, 0 }, { "path-literal", f_literal, 0 }, { "subpath", f_subpath, 0 },
+	{ "literal", f_literal, 0 }, { "path-literal", f_literal, 0 }, { "path", f_literal, 0 }, { "subpath", f_subpath, 0 },
 	{ "prefix", f_prefix, 0 }, { "path-prefix", f_prefix, 0 }, { "regex", f_regex, 0 },
 	{ "path-regex", f_regex, 0 },
 	{ "vnode-type", f_vnode_type, 0 }, { "target", f_target, 0 }, { "socket-domain", f_socket_domain, 0 },
@@ -1095,6 +1169,7 @@ static const struct {
 	{ "notification-name", f_unknown, 0 }, { "kext-bundle-id", f_unknown, 0 },
 	{ "info-type", f_unknown, 0 }, { "device-conforms-to", f_unknown, 0 },
 	{ "mount-relative-path", f_unknown, 0 }, { "debug-mode", f_unknown, 0 },
+	{ "system-attribute", f_unknown, 0 },
 };
 
 static value *name_filter_fn(struct interp *in, value *args, struct env *env);
