@@ -28,6 +28,7 @@ __attribute__((visibility("default"))) UTType *UTTypeText;
 __attribute__((visibility("default"))) UTType *UTTypePlainText;
 __attribute__((visibility("default"))) UTType *UTTypeUTF8PlainText;
 __attribute__((visibility("default"))) UTType *UTTypeRTF;
+__attribute__((visibility("default"))) UTType *UTTypeVCard;
 __attribute__((visibility("default"))) UTType *UTTypeHTML;
 __attribute__((visibility("default"))) UTType *UTTypeXML;
 __attribute__((visibility("default"))) UTType *UTTypeJSON;
@@ -118,5 +119,8 @@ __attribute__((constructor)) static void UTMakeCoreTypes(void) {
         UTTypeDiskImage = [UTType typeWithIdentifier:@"public.disk-image"];
         UTTypeFont = [UTType typeWithIdentifier:@"public.font"];
         UTTypeLog = [UTType typeWithIdentifier:@"public.log"];
+        /* The identifier of launchservicesd's database and LaunchServices'
+           kUTTypeVCard (KeePassXC 2.8.0 imports it). */
+        UTTypeVCard = [UTType typeWithIdentifier:@"public.vcard"];
     }
 }
