@@ -114,6 +114,8 @@ SUBDIR += MetalKit
 SUBDIR += LocalAuthentication
 SUBDIR += Contacts
 SUBDIR += DeviceCheck
+# Smart card readers through PC/SC (KeePassXC links it; 18 Dec 2026).
+SUBDIR += PCSC
 SUBDIR += CoreLocation
 SUBDIR += Vision
 SUBDIR += IOBluetooth
