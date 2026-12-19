@@ -21,7 +21,7 @@ SUBDIR = CrashReporterClient .WAIT MiscLibs .WAIT objc4 .WAIT Libsystem .WAIT \
 	dyld libfirehose_kernel Libsystem/libresolv .WAIT \
 	openbsm/libbsm openbsm/libauditd \
 	openbsm/bin/auditd openbsm/bin/audit openbsm/bin/praudit openbsm/bin/auditreduce \
-	ICU zlib libffi libiconv OpenPAM OpenSSH mbedtls libaprutil libsandbox .WAIT bootstrap
+	ICU zlib libffi libiconv OpenPAM OpenSSH mbedtls libaprutil libsandbox libpm .WAIT bootstrap
 # Swift's runtime (swift, swift/tests) is built by Frameworks: its
 # Objective-C parts include Foundation's headers.
 SUBDIR_DEPEND_openbsm/libauditd =	openbsm/libbsm
@@ -30,7 +30,8 @@ SUBDIR_DEPEND_openbsm/bin/${p} =	openbsm/libbsm openbsm/libauditd
 .endfor
 SUBDIR_DEPEND_OpenSSH =	openbsm/libbsm OpenPAM
 # libaprutil-1.0 (APR-util's base64) and libsandbox.1 (on Minkar's own
-# sandbox): what the designated apps import of them.
+# sandbox): what the designated apps import of them. libpm: libpmenergy
+# and libpmsample, empty (VSCodium links them and uses nothing).
 
 # Don't try to link Foundation or System
 MK_OBJC_RUNTIME = no
