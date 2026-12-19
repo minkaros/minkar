@@ -1,0 +1,28 @@
+Hypervisor.framework: Minkar's own code (SPDX:BSD-2-Clause). No third-party
+code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 19 Dec 2026 (group cr/iina-utm-libs),
+  from the public developer documentation of Hypervisor, its C pages for
+  Intel-based Macs: hv_vm_create, hv_vm_map, hv_vm_unmap, hv_vm_protect,
+  hv_vcpu_create, hv_vcpu_destroy, hv_vcpu_read_register,
+  hv_vcpu_write_register, hv_vcpu_read_fpstate, hv_vcpu_write_fpstate,
+  hv_vcpu_enable_native_msr, hv_vcpu_read_msr, hv_vcpu_write_msr,
+  hv_vcpu_invalidate_tlb, hv_vcpu_interrupt, hv_vcpu_run_until,
+  hv_vmx_read_capability, hv_vmx_vcpu_read_vmcs, hv_vmx_vcpu_write_vmcs,
+  hv_return_t (a mach_error_t), hv_vcpuid_t, hv_vm_options_t,
+  hv_vcpu_options_t, hv_memory_flags_t, hv_uvaddr_t, hv_gpaddr_t,
+  hv_x86_reg_t, hv_vmx_capability_t. Names, signatures and types. The
+  session wrote them from its knowledge of those pages, without network
+  access to fetch them; each page is to be checked by the audit. Nothing
+  was taken from the vendor's SDK, headers or binaries, nor from
+  disassembly.
+- Which functions, and the install name: the symbol list of UTM
+  (~/iina-utm-libs-importados.tsv, 19 Dec 2026); the versions, 1.0.0 and
+  308.1.7, from its load command (~/iina-utm-libs-versiones.tsv).
+- The values of the hv_return_t constants, of the register names, the VMX
+  capability fields, the memory flags and the options have no source: none
+  is defined, marked MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md). Every
+  function returns Mach's KERN_NOT_SUPPORTED (<mach/kern_return.h> in the
+  tree), a failure with a sourced value, instead of HV_UNSUPPORTED.
+- Minkar's kernel offers no virtualization to processes: no virtual
+  machine, memory map or virtual CPU is ever made.
