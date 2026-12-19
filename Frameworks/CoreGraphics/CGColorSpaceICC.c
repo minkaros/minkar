@@ -207,9 +207,14 @@ static CFDataRef createProfile(bool rgb) {
     return data;
 }
 
+extern CFDataRef _CGColorSpaceCopyOwnICCData(CGColorSpaceRef space);
+
 CFDataRef CGColorSpaceCopyICCData(CGColorSpaceRef space) {
     if (space == NULL)
         return NULL;
+    CFDataRef own = _CGColorSpaceCopyOwnICCData(space);
+    if (own != NULL)
+        return own;
     switch (CGColorSpaceGetModel(space)) {
     case kCGColorSpaceModelRGB:
         return createProfile(true);

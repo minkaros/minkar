@@ -38,3 +38,27 @@ COREGRAPHICS_EXPORT CFDataRef CGDataProviderCopyData(CGDataProviderRef self) {
    return (CFDataRef)O2DataProviderCopyData(self);
 }
 
+
+/*
+ * A sequential provider: its data is read through the callbacks, from the
+ * start to the end (getBytes giving 0), when it is made, and kept; then
+ * the info is released. Onyx2D's providers hold their bytes, so the data
+ * is not read again as it is needed: a source with no end is not one
+ * this provider can take.
+ */
+CGDataProviderRef CGDataProviderCreateSequential(void *info,const CGDataProviderSequentialCallbacks *callbacks) {
+   if(callbacks==NULL || callbacks->version!=0 || callbacks->getBytes==NULL)
+    return NULL;
+   CFMutableDataRef data=CFDataCreateMutable(NULL,0);
+   UInt8 buffer[65536];
+   size_t got;
+   while(data!=NULL && (got=callbacks->getBytes(info,buffer,sizeof(buffer)))>0)
+    CFDataAppendBytes(data,buffer,(CFIndex)(got<sizeof(buffer)?got:sizeof(buffer)));
+   if(callbacks->releaseInfo!=NULL)
+    callbacks->releaseInfo(info);
+   if(data==NULL)
+    return NULL;
+   CGDataProviderRef provider=O2DataProviderCreateWithCFData(data);
+   CFRelease(data);
+   return provider;
+}

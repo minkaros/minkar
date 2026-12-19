@@ -42,6 +42,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSColorPicker.h>
 #import <AppKit/NSColorSpace.h>
 #import <AppKit/NSColorWell.h>
+#import <AppKit/NSColorSampler.h>
 #import <AppKit/NSComboBox.h>
 #import <AppKit/NSComboBoxCell.h>
 #import <AppKit/NSControl.h>

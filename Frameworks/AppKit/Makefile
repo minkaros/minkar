@@ -50,6 +50,7 @@ SRCS = \
     NSColor.subproj/NSSystemAccent.m \
     NSColorList.m \
     NSColorPanel.m \
+    NSColorSampler.m \
     NSColorPicker.subproj/NSBrowserCellColorList.m \
     NSColorPicker.subproj/NSColorPicker.m \
     NSColorPicker.subproj/NSColorPickerColorList.m \
@@ -382,6 +383,7 @@ HEADERS = \
     NSColor.subproj/conversions.h \
     NSColorList.h \
     NSColorPanel.h \
+    NSColorSampler.h \
     NSColorPicker.subproj/NSBrowserCellColorList.h \
     NSColorPicker.subproj/NSColorPicker.h \
     NSColorPicker.subproj/NSColorPickerColorList.h \

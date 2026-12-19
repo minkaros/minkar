@@ -790,3 +790,118 @@ CTFontDescriptorRef CTFontManagerCreateFontDescriptorFromData(CFDataRef data) {
     CFRelease(d);
     return result;
 }
+
+/*
+ * A collection's faces in memory: fontconfig reads them from a file only
+ * (FcFreeTypeQueryAll), and CGFont makes a font of the first face of the
+ * data, so the descriptors of data are of that face (a collection gives
+ * one).
+ */
+CFArrayRef CTFontManagerCreateFontDescriptorsFromData(CFDataRef data) {
+    CTFontDescriptorRef d = CTFontManagerCreateFontDescriptorFromData(data);
+    if (d == NULL)
+        return NULL;
+    CFArrayRef result = CFArrayCreate(NULL, (const void **)&d, 1, &kCFTypeArrayCallBacks);
+    CFRelease(d);
+    return result;
+}
+
+/* ---- Fonts' own properties ---- */
+
+CFDictionaryRef CTFontCopyTraits(CTFontRef font) {
+    if (font == NULL)
+        return NULL;
+    CFTypeRef traits = CTFontCopyAttribute(font, kCTFontTraitsAttribute);
+    if (traits != NULL && CFGetTypeID(traits) != CFDictionaryGetTypeID()) {
+        CFRelease(traits);
+        traits = NULL;
+    }
+    /* The documentation: an empty dictionary when the font has none. */
+    if (traits == NULL)
+        traits = CFDictionaryCreate(NULL, NULL, NULL, 0, &kCFTypeDictionaryKeyCallBacks,
+                                    &kCFTypeDictionaryValueCallBacks);
+    return traits;
+}
+
+/* The glyph's name in the font's 'post' or CFF table, or NULL. */
+CFStringRef CTFontCopyNameForGlyph(CTFontRef font, CGGlyph glyph) {
+    if (font == NULL)
+        return NULL;
+    CGFontRef cg = CTFontCopyGraphicsFont(font, NULL);
+    if (cg == NULL)
+        return NULL;
+    CFStringRef name = CGFontCopyGlyphNameForGlyph(cg, glyph);
+    CGFontRelease(cg);
+    return name;
+}
+
+/*
+ * The fonts that text in this font falls back on, for the languages in
+ * order of preference (BCP 47 tags, as fontconfig's FC_LANG takes them):
+ * for each language, the faces fontconfig sorts after this font's family
+ * for that language, trimmed to those that add characters; then, once,
+ * the order with no language. One descriptor per family, not this font's
+ * own, at the font's size.
+ */
+static void appendCascade(CFMutableArrayRef list, CFMutableSetRef seen, FcConfig *config, const char *family,
+                          const char *language, CFNumberRef size) {
+    FcPattern *p = FcPatternCreate();
+    FcResult r;
+    if (family != NULL)
+        FcPatternAddString(p, FC_FAMILY, (const FcChar8 *)family);
+    if (language != NULL)
+        FcPatternAddString(p, FC_LANG, (const FcChar8 *)language);
+    pthread_mutex_lock(&fcLock);
+    FcConfigSubstitute(config, p, FcMatchPattern);
+    FcDefaultSubstitute(p);
+    FcFontSet *set = FcFontSort(config, p, FcTrue, NULL, &r);
+    pthread_mutex_unlock(&fcLock);
+    for (int i = 0; set != NULL && i < set->nfont; i++) {
+        FcChar8 *faceFamily;
+        if (FcPatternGetString(set->fonts[i], FC_FAMILY, 0, &faceFamily) != FcResultMatch)
+            continue;
+        CFStringRef name = CFStringCreateWithCString(NULL, (const char *)faceFamily, kCFStringEncodingUTF8);
+        if (name == NULL)
+            continue;
+        if (!CFSetContainsValue(seen, name)) {
+            CFSetAddValue(seen, name);
+            CTFontDescriptorRef d = descriptorFromPattern(set->fonts[i], size);
+            CFArrayAppendValue(list, d);
+            CFRelease(d);
+        }
+        CFRelease(name);
+    }
+    if (set != NULL)
+        FcFontSetDestroy(set);
+    FcPatternDestroy(p);
+}
+
+CFArrayRef CTFontCopyDefaultCascadeListForLanguages(CTFontRef font, CFArrayRef languagePrefList) {
+    if (font == NULL)
+        return NULL;
+    FcConfig *config = _CTFontManagerSharedFontConfig();
+    CFMutableArrayRef list = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    CFMutableSetRef seen = CFSetCreateMutable(NULL, 0, &kCFTypeSetCallBacks);
+    char family[512];
+    const char *own = NULL;
+    CFStringRef familyName = CTFontCopyFamilyName(font);
+    if (familyName != NULL) {
+        if (CFStringGetCString(familyName, family, sizeof(family), kCFStringEncodingUTF8))
+            own = family;
+        CFSetAddValue(seen, familyName);    /* not the font's own family */
+        CFRelease(familyName);
+    }
+    double points = CTFontGetSize(font);
+    CFNumberRef size = CFNumberCreate(NULL, kCFNumberDoubleType, &points);
+    for (CFIndex i = 0, n = languagePrefList != NULL ? CFArrayGetCount(languagePrefList) : 0; i < n; i++) {
+        CFTypeRef language = CFArrayGetValueAtIndex(languagePrefList, i);
+        char tag[64];
+        if (language != NULL && CFGetTypeID(language) == CFStringGetTypeID() &&
+            CFStringGetCString(language, tag, sizeof(tag), kCFStringEncodingUTF8))
+            appendCascade(list, seen, config, own, tag, size);
+    }
+    appendCascade(list, seen, config, own, NULL, size);
+    CFRelease(size);
+    CFRelease(seen);
+    return list;
+}

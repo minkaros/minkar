@@ -13,14 +13,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSStream.h>
 #import <Foundation/NSURL.h>
 
+NSString *_NSURLRequestHeaderKey(NSDictionary *fields,NSString *field);
+
 @interface NSURLRequest(private)
 -initWithURLRequest:(NSURLRequest *)other;
 @end
 
 @implementation NSMutableURLRequest : NSURLRequest
 
+/* Minkar: a copy of a mutable request is mutable, of the receiver's class.
+   Swift's URLRequest keeps an NSMutableURLRequest and copies it with copy(),
+   casting the result to NSMutableURLRequest: an immutable copy trapped every
+   URLRequest passed between Swift and Objective-C. */
 -copyWithZone:(NSZone *)zone {
-   return [[NSURLRequest alloc] initWithURLRequest:self];
+   return [[[self class] allocWithZone:zone] initWithURLRequest:self];
 }
 
 -(void)setURL:(NSURL *)value {
@@ -68,18 +74,31 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    }
 }
 
+/* Minkar: a field is one whatever the case of its name; a nil value removes
+   it, as documented. */
 -(void)setValue:(NSString *)value forHTTPHeaderField:(NSString *)field {
-   [_headerFields setObject:value forKey:field];
+   NSString *key=_NSURLRequestHeaderKey(_headerFields,field);
+
+   if(key!=nil)
+    [_headerFields removeObjectForKey:key];
+   if(value!=nil && field!=nil)
+    [_headerFields setObject:value forKey:field];
 }
 
 -(void)addValue:(NSString *)value forHTTPHeaderField:(NSString *)field {
    NSString *existing;
    
-   existing=[_headerFields objectForKey:field];
-   if(existing!=nil)
-    value=[[existing stringByAppendingString:@","] stringByAppendingString:value];
+   NSString *key=_NSURLRequestHeaderKey(_headerFields,field);
 
-   [_headerFields setObject:value forKey:field];
+   if(value==nil || field==nil)
+    return;
+   existing=(key==nil)?nil:[_headerFields objectForKey:key];
+   if(existing!=nil){
+    value=[[existing stringByAppendingString:@","] stringByAppendingString:value];
+    [_headerFields setObject:value forKey:key];
+   }
+   else
+    [_headerFields setObject:value forKey:field];
 }
 
 -(void)setHTTPShouldHandleCookies:(BOOL)value {

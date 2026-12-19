@@ -85,6 +85,19 @@ KEY(kCFURLQuarantinePropertiesKey,		"NSURLQuarantinePropertiesKey");
 KEY(kCFURLHasHiddenExtensionKey,		"NSURLHasHiddenExtensionKey");
 KEY(kCFURLTypeIdentifierKey,		"NSURLTypeIdentifierKey");
 KEY(kCFURLLocalizedTypeDescriptionKey,	"NSURLLocalizedTypeDescriptionKey");
+KEY(kCFURLVolumeURLKey,				"NSURLVolumeURLKey");
+KEY(kCFURLVolumeTotalCapacityKey,		"NSURLVolumeTotalCapacityKey");
+KEY(kCFURLVolumeAvailableCapacityKey,		"NSURLVolumeAvailableCapacityKey");
+KEY(kCFURLVolumeSupportsCaseSensitiveNamesKey,	"NSURLVolumeSupportsCaseSensitiveNamesKey");
+/*
+ * NSURL's key for the resource's type as a UTType (API 21; iTerm2 reads
+ * it). Defined here, where the reference platform's NSURL keys live; not
+ * declared in a CF header, as it is an NSURL key. Its string is its own
+ * name, with no source: MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md).
+ * Foundation's NSURL does not know it yet; CFURLCopyResourcePropertyForKey
+ * answers it (copyContentType).
+ */
+KEY(NSURLContentTypeKey,			"NSURLContentTypeKey");
 
 KEY(kCFURLFileResourceTypeNamedPipe,		"NSFileTypeNamedPipe");
 KEY(kCFURLFileResourceTypeCharacterSpecial,	"NSFileTypeCharacterSpecial");
@@ -179,6 +192,22 @@ copyValue(CFURLRef url, const char *path, const struct stat *st, CFStringRef key
             return NULL;
         return CFRetain((fs.f_flags & MNT_LOCAL) ? kCFBooleanTrue : kCFBooleanFalse);
     }
+    /* The volume the file is on, from statfs and pathconf. */
+    if (CFEqual(key, kCFURLVolumeURLKey) || CFEqual(key, kCFURLVolumeTotalCapacityKey) ||
+        CFEqual(key, kCFURLVolumeAvailableCapacityKey) || CFEqual(key, kCFURLVolumeSupportsCaseSensitiveNamesKey)) {
+        struct statfs fs;
+
+        if (statfs(path, &fs) != 0)
+            return NULL;
+        if (CFEqual(key, kCFURLVolumeURLKey))
+            return CFURLCreateFromFileSystemRepresentation(kCFAllocatorDefault, (const UInt8 *)fs.f_mntonname,
+                (CFIndex)strlen(fs.f_mntonname), true);
+        if (CFEqual(key, kCFURLVolumeTotalCapacityKey))
+            return createNumber((long long)fs.f_blocks * (long long)fs.f_bsize);
+        if (CFEqual(key, kCFURLVolumeAvailableCapacityKey))
+            return createNumber((long long)fs.f_bavail * (long long)fs.f_bsize);
+        return CFRetain(pathconf(fs.f_mntonname, _PC_CASE_SENSITIVE) == 1 ? kCFBooleanTrue : kCFBooleanFalse);
+    }
     if (CFEqual(key, kCFURLPathKey))
         return CFStringCreateWithFileSystemRepresentation(kCFAllocatorDefault, path);
     if (CFEqual(key, kCFURLIsRegularFileKey))
@@ -257,6 +286,31 @@ copyFromFoundation(CFURLRef url, CFStringRef key)
         value == NULL)
         return NULL;
     return CFRetain((CFTypeRef)value);
+}
+
+/* NSURLContentTypeKey: the UTType of the resource's type identifier;
+   NULL when UniformTypeIdentifiers is not loaded or there is no type. */
+static CFTypeRef
+copyContentType(CFURLRef url)
+{
+    Class cls = (Class)objc_getClass("UTType");
+    CFTypeRef identifier;
+    id type;
+
+    if (cls == NULL || (identifier = copyFromFoundation(url, kCFURLTypeIdentifierKey)) == NULL)
+        return NULL;
+    type = ((id (*)(id, SEL, id))objc_msgSend)((id)cls, sel_registerName("typeWithIdentifier:"), (id)identifier);
+    CFRelease(identifier);
+    return type != NULL ? CFRetain((CFTypeRef)type) : NULL;
+}
+
+/* What copyValue does not answer. */
+static CFTypeRef
+copyOther(CFURLRef url, CFStringRef key)
+{
+    if (CFEqual(key, NSURLContentTypeKey))
+        return copyContentType(url);
+    return copyFromFoundation(url, key);
 }
 
 Boolean
@@ -386,7 +440,7 @@ CFURLCopyResourcePropertyForKey(CFURLRef url, CFStringRef key, void *propertyVal
         CFTypeRef value = copyValue(url, path, &st, key);
 
         if (value == NULL)
-            value = copyFromFoundation(url, key);
+            value = copyOther(url, key);
         *(CFTypeRef *)propertyValueTypeRefPtr = value;
     }
     return true;
@@ -414,7 +468,7 @@ CFURLCopyResourcePropertiesForKeys(CFURLRef url, CFArrayRef keys, CFErrorRef *er
         CFTypeRef value = copyValue(url, path, &st, key);
 
         if (value == NULL)
-            value = copyFromFoundation(url, key);
+            value = copyOther(url, key);
         if (value != NULL) {
             CFDictionarySetValue(dict, key, value);
             CFRelease(value);

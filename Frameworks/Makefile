@@ -35,6 +35,8 @@ SUBDIR += ../PrivateFrameworks/SkyLight
 SUBDIR += OpenGL
 SUBDIR += CoreGraphics
 SUBDIR += CoreText
+# A display's UUID, from CoreGraphics' display numbers (KeePassXC links it).
+SUBDIR += ColorSync
 # OpenDirectory (APSL) and its CFOpenDirectory inside it, after
 # CoreGraphics (Foundation's NSGeometry.h includes its headers): user records and
 # passwords through opendirectoryd, for loginwindow and the Users pane.
@@ -114,6 +116,8 @@ SUBDIR += MetalKit
 SUBDIR += LocalAuthentication
 SUBDIR += Contacts
 SUBDIR += DeviceCheck
+# Smart card readers through PC/SC (KeePassXC links it; 18 Dec 2026).
+SUBDIR += PCSC
 SUBDIR += CoreLocation
 SUBDIR += Vision
 SUBDIR += IOBluetooth
@@ -152,8 +156,8 @@ SUBDIR += ../Libraries/swift/overlays
 SUBDIR += XCTest
 # CryptoKit, from swift-crypto (Swift; on the Foundation overlay).
 SUBDIR += CryptoKit
-# SwiftUI: Minkar's own public layer (Docs/SwiftUI.md; Swift, on AppKit's overlay).
-SUBDIR += SwiftUI
+# SwiftUI.framework is a stage of its own, after WebKit (its engine's AppKit
+# backend draws web views with WKWebView): the top Makefile.
 
 all: ${SUBDIR}
 
@@ -222,6 +226,7 @@ UniformTypeIdentifiers: Foundation CoreServices
 ApplicationServices/PrintCore: CoreGraphics CoreServices ../BSD/usr.bin/cups
 ApplicationServices: CoreGraphics CoreText ApplicationServices/PrintCore
 ImageIO: CoreGraphics
+ColorSync: CoreGraphics CoreFoundation
 Cocoa: AppKit CoreData
 PreferencePanes: AppKit
 SecurityInterface: AppKit Security/minkar
@@ -234,7 +239,6 @@ Combine: ../Libraries/swift
 ../Libraries/swift/overlays: ../Libraries/swift CoreFoundation CoreGraphics Foundation Combine Network
 XCTest: ../Libraries/swift/overlays
 CryptoKit: ../Libraries/swift/overlays
-SwiftUI: ../Libraries/swift/overlays AppKit
 ../BSD/lib/ffmpeg: ../BSD/lib/dav1d
 
 .include <bsd.subdir.mk>

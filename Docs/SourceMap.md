@@ -5,7 +5,8 @@ Where things are in Minkar's tree, and in what order they are built. Last review
 ONLY_STAGE=<stage> <stage>` builds one alone):
 
 `BSD/hier`, `Developer`, `Kernel`, `Libraries`, `Frameworks`,
-`Kernel/Extensions`, `CoreServices`, `BSD`, `Frameworks/WebKit`,
+`Kernel/Extensions`, `CoreServices`, `BSD`, `Frameworks/JavaScriptCore`,
+`Frameworks/WebKit`, `Frameworks/SwiftUI`, `Frameworks/Charts`,
 `SystemLibrary`; then `bmake image` makes the disk image.
 
 [BUILDING.md](BUILDING.md) says how to build; [ROADMAP.md](ROADMAP.md) what

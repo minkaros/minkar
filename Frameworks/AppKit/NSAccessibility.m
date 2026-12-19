@@ -27,6 +27,9 @@ NSString * const NSAccessibilityIdentifierAttribute=@"AXIdentifier";
 NSString * const NSAccessibilityTopLevelUIElementAttribute=@"AXTopLevelUIElement";
 NSString * const NSAccessibilityValueAttribute=@"AXValue";
 NSString * const NSAccessibilityValueDescriptionAttribute=@"AXValueDescription";
+/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   name only. It holds its own name; see Docs/Licensing.md. */
+NSString * const NSAccessibilityLanguageAttribute=@"NSAccessibilityLanguageAttribute";
 NSString * const NSAccessibilityVisibleChildrenAttribute=@"AXVisibleChildren";
 NSString * const NSAccessibilityWindowAttribute=@"AXWindow";
 

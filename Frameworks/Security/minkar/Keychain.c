@@ -18,6 +18,7 @@
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <minkar/stub.h>
 
 const CFStringRef kSecClass = CFSTR("class");
 const CFStringRef kSecClassGenericPassword = CFSTR("genp");
@@ -107,10 +108,26 @@ const CFStringRef kSecValueRef = CFSTR("v_Ref");
 const CFStringRef kSecValuePersistentRef = CFSTR("v_PersistentRef");
 const CFStringRef kSecUseKeychain = CFSTR("u_Keychain");
 const CFStringRef kSecUseDataProtectionKeychain = CFSTR("nleg");
+/* The strings of these, from the tree's Security under the APSL 2.0
+   (OSX/sec/Security/SecItemConstants.c). */
+const CFStringRef kSecAttrAccessControl = CFSTR("accc");
+const CFStringRef kSecAttrAccessibleWhenUnlockedThisDeviceOnly = CFSTR("aku");
+const CFStringRef kSecAttrIssuer = CFSTR("issr");
+const CFStringRef kSecAttrSubjectKeyID = CFSTR("skid");
+const CFStringRef kSecAttrPublicKeyHash = CFSTR("pkhh");
+const CFStringRef kSecMatchPolicy = CFSTR("m_Policy");
+const CFStringRef kSecMatchTrustedOnly = CFSTR("m_TrustedOnly");
+const CFStringRef kSecUseOperationPrompt = CFSTR("u_OpPrompt");
+const CFStringRef kSecUseAuthenticationUI = CFSTR("u_AuthUI");
+const CFStringRef kSecUseAuthenticationUIAllow = CFSTR("u_AuthUIA");
+const CFStringRef kSecUseAuthenticationUIFail = CFSTR("u_AuthUIF");
+const CFStringRef kSecUseAuthenticationUISkip = CFSTR("u_AuthUIS");
 
 #define kItemClassKey CFSTR("class")
 #define kItemDataKey CFSTR("v_Data")
 #define kItemIDKey CFSTR("_id")
+/* An item's access control, as a property list (SecAccessControl.c). */
+#define kItemAccessKey CFSTR("_accc")
 
 /* ---- The store ---- */
 
@@ -208,17 +225,92 @@ static SecKeychainItemRef createItemRef(CFDictionaryRef item) {
     return ref;
 }
 
+/*
+ * A keychain: the user's store, or one SecKeychainOpen named elsewhere.
+ * There is one store; a keychain at another path is not one Minkar can
+ * read, so adding to it gives errSecNoSuchKeychain and searching it finds
+ * nothing. The store is the default keychain under the names it is
+ * opened by: ~/Library/Keychains/ and login.keychain, login.keychain-db
+ * or items.plist.
+ */
 struct __SecKeychain {
     CFRuntimeBase base;
+    Boolean isStore;
 };
 
 SEC_TYPE(SecKeychain, "SecKeychain", NULL)
 
+static SecKeychainRef createKeychain(Boolean isStore) {
+    struct __SecKeychain *k = _SecCreateInstance(SecKeychainGetTypeID(), sizeof(struct __SecKeychain));
+    if (k != NULL)
+        k->isStore = isStore;
+    return k;
+}
+
 OSStatus SecKeychainCopyDefault(SecKeychainRef *keychain) {
     if (keychain == NULL)
         return errSecParam;
-    *keychain = _SecCreateInstance(SecKeychainGetTypeID(), sizeof(struct __SecKeychain));
+    *keychain = createKeychain(true);
     return *keychain != NULL ? errSecSuccess : errSecAllocate;
+}
+
+/* Whether a path names the store: its directory is the keychains'
+   directory (a bare name is looked for there) and its name one of the
+   store's. */
+static Boolean pathIsStore(const char *pathName) {
+    static const char *const names[] = { "login.keychain", "login.keychain-db", "items.plist" };
+    char directory[PATH_MAX], given[PATH_MAX], a[PATH_MAX], b[PATH_MAX];
+    const char *slash = strrchr(pathName, '/');
+    const char *name = slash != NULL ? slash + 1 : pathName;
+    Boolean known = false;
+    for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++)
+        if (strcmp(name, names[i]) == 0)
+            known = true;
+    if (!known)
+        return false;
+    storePath(directory, false);
+    *strrchr(directory, '/') = 0;
+    if (slash == NULL)
+        return true;
+    if (slash == pathName)
+        strlcpy(given, "/", sizeof(given));
+    else
+        snprintf(given, sizeof(given), "%.*s", (int)(slash - pathName), pathName);
+    return realpath(given, a) != NULL && realpath(directory, b) != NULL && strcmp(a, b) == 0;
+}
+
+/* As documented, the keychain is not checked to exist here; using it does. */
+OSStatus SecKeychainOpen(const char *pathName, SecKeychainRef *keychain) {
+    if (keychain != NULL)
+        *keychain = NULL;
+    if (pathName == NULL || keychain == NULL)
+        return errSecParam;
+    *keychain = createKeychain(pathIsStore(pathName));
+    return *keychain != NULL ? errSecSuccess : errSecAllocate;
+}
+
+/* Whether a keychain, a list of them or NULL (the search list) includes
+   the store; badRef: something given that is not a keychain. */
+static Boolean includesStore(CFTypeRef keychainOrArray, Boolean *badRef) {
+    *badRef = false;
+    if (keychainOrArray == NULL)
+        return true;
+    if (CFGetTypeID(keychainOrArray) == SecKeychainGetTypeID())
+        return ((struct __SecKeychain *)keychainOrArray)->isStore;
+    if (CFGetTypeID(keychainOrArray) != CFArrayGetTypeID()) {
+        *badRef = true;
+        return false;
+    }
+    Boolean found = false;
+    for (CFIndex i = 0, n = CFArrayGetCount(keychainOrArray); i < n; i++) {
+        CFTypeRef k = CFArrayGetValueAtIndex(keychainOrArray, i);
+        if (k == NULL || CFGetTypeID(k) != SecKeychainGetTypeID()) {
+            *badRef = true;
+            return false;
+        }
+        found |= ((struct __SecKeychain *)k)->isStore;
+    }
+    return found;
 }
 
 /* ---- Matching ---- */
@@ -226,7 +318,8 @@ OSStatus SecKeychainCopyDefault(SecKeychainRef *keychain) {
 static Boolean isControlKey(CFStringRef key) {
     return CFStringHasPrefix(key, CFSTR("m_")) || CFStringHasPrefix(key, CFSTR("r_")) || CFStringHasPrefix(key, CFSTR("v_")) ||
            CFStringHasPrefix(key, CFSTR("u_")) || CFEqual(key, kSecClass) || CFEqual(key, kSecUseDataProtectionKeychain) ||
-           CFEqual(key, kSecAttrSynchronizable) || CFEqual(key, kSecAttrAccessible) || CFEqual(key, kItemIDKey);
+           CFEqual(key, kSecAttrSynchronizable) || CFEqual(key, kSecAttrAccessible) || CFEqual(key, kItemIDKey) ||
+           CFEqual(key, kSecAttrAccessControl) || CFEqual(key, kItemAccessKey);
 }
 
 static Boolean valuesMatch(CFTypeRef want, CFTypeRef have, Boolean caseInsensitive) {
@@ -286,8 +379,16 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
         const void *keys[n], *values[n];
         CFDictionaryGetKeysAndValues(item, keys, values);
         for (CFIndex i = 0; i < n; i++)
-            if (!CFEqual(keys[i], kItemDataKey) && !CFEqual(keys[i], kItemIDKey))
+            if (!CFEqual(keys[i], kItemDataKey) && !CFEqual(keys[i], kItemIDKey) && !CFEqual(keys[i], kItemAccessKey))
                 CFDictionarySetValue(result, keys[i], values[i]);
+        /* An item kept before the protection was stored has the default. */
+        if (!CFDictionaryContainsKey(result, kSecAttrAccessible))
+            CFDictionarySetValue(result, kSecAttrAccessible, kSecAttrAccessibleWhenUnlocked);
+        SecAccessControlRef access = _SecAccessControlCreateFromPropertyList(CFDictionaryGetValue(item, kItemAccessKey));
+        if (access != NULL) {
+            CFDictionarySetValue(result, kSecAttrAccessControl, access);
+            CFRelease(access);
+        }
     }
     if (data && CFDictionaryGetValue(item, kItemDataKey) != NULL)
         CFDictionarySetValue(result, kSecValueData, CFDictionaryGetValue(item, kItemDataKey));
@@ -297,6 +398,77 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
         CFRelease(r);
     }
     return result;
+}
+
+/* ---- Items that need the user ---- */
+
+/*
+ * An item added with an access control whose flags ask for the user
+ * (presence, biometry, the passcode, a companion device or an
+ * application password) has its secret read only after the user has been
+ * authenticated. Minkar has no way to authenticate the user for an item
+ * yet (no biometry, no authentication dialog), so such a secret is never
+ * given: with kSecUseAuthenticationUIFail the read fails with
+ * errSecInteractionNotAllowed, with kSecUseAuthenticationUISkip the item
+ * is passed over, and otherwise (kSecUseAuthenticationUIAllow, the
+ * default) the authentication cannot be done and the read fails with
+ * errSecAuthFailed, a noisy stub. The item's attributes, and deleting it,
+ * need no authentication.
+ */
+static Boolean needsUser(CFDictionaryRef item) {
+    return _SecAccessControlPropertyListNeedsUser(CFDictionaryGetValue(item, kItemAccessKey));
+}
+
+typedef enum { kUIAllow, kUIFail, kUISkip } AuthenticationUI;
+
+static AuthenticationUI authenticationUI(CFDictionaryRef query) {
+    CFTypeRef ui = CFDictionaryGetValue(query, kSecUseAuthenticationUI);
+    if (ui != NULL && CFEqual(ui, kSecUseAuthenticationUIFail))
+        return kUIFail;
+    if (ui != NULL && CFEqual(ui, kSecUseAuthenticationUISkip))
+        return kUISkip;
+    return kUIAllow;
+}
+
+static OSStatus cannotAuthenticate(AuthenticationUI ui) {
+    if (ui == kUIFail)
+        return errSecInteractionNotAllowed;
+    MINKAR_STUB();      /* authenticating the user for a keychain item */
+    return errSecAuthFailed;
+}
+
+/* The query's own values that have a type to check. */
+static OSStatus checkQuery(CFDictionaryRef query) {
+    CFTypeRef v;
+    if ((v = CFDictionaryGetValue(query, kSecUseAuthenticationUI)) != NULL &&
+        !CFEqual(v, kSecUseAuthenticationUIAllow) && !CFEqual(v, kSecUseAuthenticationUIFail) &&
+        !CFEqual(v, kSecUseAuthenticationUISkip))
+        return errSecParam;
+    if ((v = CFDictionaryGetValue(query, kSecUseOperationPrompt)) != NULL && CFGetTypeID(v) != CFStringGetTypeID())
+        return errSecParam;
+    if ((v = CFDictionaryGetValue(query, kSecMatchPolicy)) != NULL && CFGetTypeID(v) != SecPolicyGetTypeID())
+        return errSecParam;
+    if ((v = CFDictionaryGetValue(query, kSecMatchTrustedOnly)) != NULL && CFGetTypeID(v) != CFBooleanGetTypeID())
+        return errSecParam;
+    if ((v = CFDictionaryGetValue(query, kSecAttrAccessControl)) != NULL && CFGetTypeID(v) != SecAccessControlGetTypeID())
+        return errSecParam;
+    return errSecSuccess;
+}
+
+/* Whether the query's keychains (kSecUseKeychain, kSecMatchSearchList)
+   include the store; status: errSecParam for one that is not a keychain. */
+static Boolean queryIncludesStore(CFDictionaryRef query, OSStatus *status) {
+    Boolean bad = false, store = true;
+    CFTypeRef keychain = CFDictionaryGetValue(query, kSecUseKeychain);
+    CFTypeRef list = CFDictionaryGetValue(query, kSecMatchSearchList);
+    *status = errSecSuccess;
+    if (keychain != NULL)
+        store = includesStore(keychain, &bad);
+    if (!bad && store && list != NULL)
+        store = includesStore(list, &bad);
+    if (bad)
+        *status = errSecParam;
+    return store;
 }
 
 /* ---- SecItem ---- */
@@ -329,6 +501,21 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
         return errSecParam;
     if (!supportedClass(cls))
         return errSecUnimplemented;
+    OSStatus checked = checkQuery(attributes);
+    if (checked != errSecSuccess)
+        return checked;
+    CFTypeRef access = CFDictionaryGetValue(attributes, kSecAttrAccessControl);
+    /* The documentation: an item has an access control or a protection,
+       not both. */
+    CFTypeRef protection = CFDictionaryGetValue(attributes, kSecAttrAccessible);
+    if (access != NULL && protection != NULL)
+        return errSecParam;
+    if (protection != NULL && !_SecIsAccessibleValue(protection))
+        return errSecParam;
+    Boolean bad;
+    CFTypeRef keychain = CFDictionaryGetValue(attributes, kSecUseKeychain);
+    if (keychain != NULL && !includesStore(keychain, &bad))
+        return bad ? errSecParam : errSecNoSuchKeychain;
     CFMutableDictionaryRef item = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     CFIndex n = CFDictionaryGetCount(attributes);
     const void *keys[n], *values[n];
@@ -337,6 +524,24 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
         if (!isControlKey(keys[i]))
             CFDictionarySetValue(item, keys[i], values[i]);
     CFDictionarySetValue(item, kItemClassKey, cls);
+    /* The item's protection is one of its attributes (kSecAttrAccessible,
+       returned with kSecReturnAttributes): the one given, the access
+       control's, or kSecAttrAccessibleWhenUnlocked, the documented
+       default. */
+    if (access != NULL)
+        protection = _SecAccessControlGetProtection((SecAccessControlRef)access);
+    CFDictionarySetValue(item, kSecAttrAccessible, protection != NULL ? protection : kSecAttrAccessibleWhenUnlocked);
+    if (access != NULL) {
+        CFDictionaryRef plist = _SecAccessControlCopyPropertyList((SecAccessControlRef)access);
+        CFDictionarySetValue(item, kItemAccessKey, plist);
+        CFRelease(plist);
+        /* The secret is not handed back without the user: asking for it
+           fails before the item is added. */
+        if (result != NULL && wants(attributes, kSecReturnData) && needsUser(item)) {
+            CFRelease(item);
+            return cannotAuthenticate(authenticationUI(attributes));
+        }
+    }
     CFTypeRef data = CFDictionaryGetValue(attributes, kSecValueData);
     if (data != NULL && CFGetTypeID(data) == CFDataGetTypeID())
         CFDictionarySetValue(item, kItemDataKey, data);
@@ -378,8 +583,15 @@ OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef *result) {
         *result = NULL;
     if (query == NULL)
         return errSecParam;
+    OSStatus status = checkQuery(query);
+    if (status != errSecSuccess)
+        return status;
+    if (!queryIncludesStore(query, &status))
+        return status != errSecSuccess ? status : errSecItemNotFound;
     limit = CFDictionaryGetValue(query, kSecMatchLimit);
     all = limit != NULL && CFEqual(limit, kSecMatchLimitAll);
+    AuthenticationUI ui = authenticationUI(query);
+    Boolean data = wants(query, kSecReturnData);
     int lock = lockStore();
     CFMutableArrayRef items = readItems();
     unlockStore(lock);
@@ -388,6 +600,12 @@ OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef *result) {
         CFDictionaryRef item = CFArrayGetValueAtIndex(items, i);
         if (!itemMatches(item, query))
             continue;
+        if (data && needsUser(item)) {
+            if (ui == kUISkip)
+                continue;
+            status = cannotAuthenticate(ui);
+            break;
+        }
         CFTypeRef one = resultFor(item, query);
         CFArrayAppendValue(found, one);
         CFRelease(one);
@@ -395,7 +613,8 @@ OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef *result) {
             break;
     }
     CFRelease(items);
-    OSStatus status = CFArrayGetCount(found) > 0 ? errSecSuccess : errSecItemNotFound;
+    if (status == errSecSuccess)
+        status = CFArrayGetCount(found) > 0 ? errSecSuccess : errSecItemNotFound;
     if (status == errSecSuccess && result != NULL)
         *result = all ? CFRetain(found) : CFRetain(CFArrayGetValueAtIndex(found, 0));
     CFRelease(found);
@@ -415,13 +634,31 @@ static void applyUpdate(const void *key, const void *value, void *context) {
 OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate) {
     if (query == NULL || attributesToUpdate == NULL)
         return errSecParam;
+    OSStatus status = checkQuery(query);
+    if (status == errSecSuccess)
+        status = checkQuery(attributesToUpdate);
+    if (status != errSecSuccess)
+        return status;
+    if (!queryIncludesStore(query, &status))
+        return status != errSecSuccess ? status : errSecItemNotFound;
+    /* An access control is set when the item is added, not changed. */
+    if (CFDictionaryGetValue(attributesToUpdate, kSecAttrAccessControl) != NULL)
+        return errSecParam;
+    AuthenticationUI ui = authenticationUI(query);
     int lock = lockStore();
     CFMutableArrayRef items = readItems();
-    OSStatus status = errSecItemNotFound;
+    status = errSecItemNotFound;
     for (CFIndex i = 0, count = CFArrayGetCount(items); i < count; i++) {
         CFDictionaryRef item = CFArrayGetValueAtIndex(items, i);
         if (!itemMatches(item, query))
             continue;
+        /* Changing a protected item needs the user, as reading it does. */
+        if (needsUser(item)) {
+            if (ui == kUISkip)
+                continue;
+            status = cannotAuthenticate(ui);
+            break;
+        }
         CFMutableDictionaryRef changed = CFDictionaryCreateMutableCopy(NULL, 0, item);
         UpdateContext u = { changed };
         CFDictionaryApplyFunction(attributesToUpdate, applyUpdate, &u);
@@ -442,6 +679,11 @@ OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate
 OSStatus SecItemDelete(CFDictionaryRef query) {
     if (query == NULL)
         return errSecParam;
+    OSStatus checked = checkQuery(query);
+    if (checked != errSecSuccess)
+        return checked;
+    if (!queryIncludesStore(query, &checked))
+        return checked != errSecSuccess ? checked : errSecItemNotFound;
     int lock = lockStore();
     CFMutableArrayRef items = readItems();
     OSStatus status = errSecItemNotFound;
@@ -545,9 +787,13 @@ OSStatus SecKeychainSearchCreateFromAttributes(CFTypeRef keychainOrArray, SecIte
                                                const SecKeychainAttributeList *attrList, SecKeychainSearchRef *searchRef) {
     if (searchRef == NULL)
         return errSecParam;
+    Boolean bad;
+    Boolean store = includesStore(keychainOrArray, &bad);
+    if (bad)
+        return errSecParam;
     CFMutableDictionaryRef query = queryFromAttributes(itemClass, attrList);
     CFTypeRef results = NULL;
-    OSStatus status = SecItemCopyMatching(query, &results);
+    OSStatus status = store ? SecItemCopyMatching(query, &results) : errSecItemNotFound;
     CFRelease(query);
     if (status != errSecSuccess && status != errSecItemNotFound)
         return status;
@@ -573,6 +819,8 @@ OSStatus SecKeychainItemCopyContent(SecKeychainItemRef itemRef, SecItemClass *it
     struct __SecKeychainItem *i = (struct __SecKeychainItem *)itemRef;
     if (i == NULL)
         return errSecParam;
+    if (outData != NULL && needsUser(i->item))
+        return cannotAuthenticate(kUIAllow);
     if (itemClass != NULL)
         *itemClass = itemClassOf(i->item);
     for (UInt32 n = 0; attrList != NULL && n < attrList->count; n++) {
@@ -601,6 +849,8 @@ OSStatus SecKeychainItemCopyAttributesAndData(SecKeychainItemRef itemRef, SecKey
     struct __SecKeychainItem *i = (struct __SecKeychainItem *)itemRef;
     if (i == NULL)
         return errSecParam;
+    if (outData != NULL && needsUser(i->item))
+        return cannotAuthenticate(kUIAllow);
     if (itemClass != NULL)
         *itemClass = itemClassOf(i->item);
     if (attrList != NULL) {
@@ -677,6 +927,9 @@ static CFStringRef stringOf(const char *bytes, UInt32 length) {
 OSStatus SecKeychainAddGenericPassword(SecKeychainRef keychain, UInt32 serviceNameLength, const char *serviceName,
                                        UInt32 accountNameLength, const char *accountName, UInt32 passwordLength,
                                        const void *passwordData, SecKeychainItemRef *itemRef) {
+    Boolean bad;
+    if (keychain != NULL && !includesStore(keychain, &bad))
+        return bad ? errSecParam : errSecNoSuchKeychain;
     CFStringRef service = stringOf(serviceName, serviceNameLength), account = stringOf(accountName, accountNameLength);
     CFDataRef password = CFDataCreate(NULL, passwordData, passwordLength);
     const void *keys[] = { kSecClass, kSecAttrService, kSecAttrAccount, kSecValueData, kSecReturnRef };
@@ -693,6 +946,9 @@ OSStatus SecKeychainAddGenericPassword(SecKeychainRef keychain, UInt32 serviceNa
 OSStatus SecKeychainFindGenericPassword(CFTypeRef keychainOrArray, UInt32 serviceNameLength, const char *serviceName,
                                         UInt32 accountNameLength, const char *accountName, UInt32 *passwordLength,
                                         void **passwordData, SecKeychainItemRef *itemRef) {
+    Boolean bad;
+    if (!includesStore(keychainOrArray, &bad))
+        return bad ? errSecParam : errSecItemNotFound;
     CFMutableDictionaryRef query = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
     if (serviceName != NULL) {
@@ -711,8 +967,13 @@ OSStatus SecKeychainFindGenericPassword(CFTypeRef keychainOrArray, UInt32 servic
     CFRelease(query);
     if (status != errSecSuccess)
         return status;
-    if (passwordData != NULL || passwordLength != NULL)
-        SecKeychainItemCopyContent((SecKeychainItemRef)ref, NULL, NULL, passwordLength, passwordData);
+    if (passwordData != NULL || passwordLength != NULL) {
+        status = SecKeychainItemCopyContent((SecKeychainItemRef)ref, NULL, NULL, passwordLength, passwordData);
+        if (status != errSecSuccess) {
+            CFRelease(ref);
+            return status;
+        }
+    }
     if (itemRef != NULL)
         *itemRef = (SecKeychainItemRef)ref;
     else

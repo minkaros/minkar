@@ -60,6 +60,7 @@ CORETEXT_EXPORT CFArrayRef CTFontManagerCopyAvailablePostScriptNames(void);
 /* The faces of a font file, and a face in memory (a web font). */
 CORETEXT_EXPORT CFArrayRef CTFontManagerCreateFontDescriptorsFromURL(CFURLRef fileURL);
 CORETEXT_EXPORT CTFontDescriptorRef CTFontManagerCreateFontDescriptorFromData(CFDataRef data);
+CORETEXT_EXPORT CFArrayRef CTFontManagerCreateFontDescriptorsFromData(CFDataRef data);
 
 /* Minkar: the fontconfig configuration every font lookup uses (an
    FcConfig *), with the fonts registered for the process in it. */

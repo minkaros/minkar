@@ -32,6 +32,13 @@ void *_SecCreateInstance(CFTypeID type, size_t size);
     static void Name##Register(void) { _SecRegisterClassWithEquality(&Name##TypeID, label, finalizer, equal, hash); } \
     CFTypeID Name##GetTypeID(void) { pthread_once(&Name##Once, Name##Register); return Name##TypeID; }
 
+/* Access control objects, kept by the keychain (SecAccessControl.c). */
+Boolean _SecIsAccessibleValue(CFTypeRef value);
+CFDictionaryRef _SecAccessControlCopyPropertyList(struct __SecAccessControl *access);
+CFStringRef _SecAccessControlGetProtection(struct __SecAccessControl *access);
+struct __SecAccessControl *_SecAccessControlCreateFromPropertyList(CFTypeRef plist);
+Boolean _SecAccessControlPropertyListNeedsUser(CFTypeRef plist);
+
 /* libcrypto, loaded when first needed (it is built after the frameworks). */
 typedef struct evp_pkey_st EVP_PKEY;
 EVP_PKEY *_SecKeyGetPKey(SecKeyRef key);

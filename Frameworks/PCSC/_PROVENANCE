@@ -1,0 +1,50 @@
+PCSC.framework: Minkar's own code (SPDX:BSD-2-Clause). No third-party
+code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 18 Dec 2026 (group cr/keepassxc-libs).
+  Nothing was taken from the vendor's SDK, headers or binaries, nor from
+  disassembly, and no pcsc-lite code was read or copied (it is not in the
+  tree). The session wrote from its knowledge of the public pages below,
+  without network access to fetch them; each is to be checked by the audit.
+- Which functions and data, and the install name: the symbol list of
+  KeePassXC 2.8.0 (~/keepassxc-libs-importados.tsv, 18 Dec 2026): the eleven
+  functions and g_rgSCardT0Pci and g_rgSCardT1Pci. The rest of the PC/SC
+  interface (SCardListReaderGroups, SCardFreeMemory, SCardGetStatusChange,
+  SCardCancel, SCardControl, SCardGetAttrib, SCardSetAttrib,
+  g_rgSCardRawPci, pcsc_stringify_error) is the documented API the brief
+  asks for. The compatibility version: KeePassXC asks for 0.0.0 or later;
+  1.0.0, and the current version 1.0.0, are Minkar's own.
+- The types are 32 bits wide (DWORD uint32_t, LONG and the handles int32_t):
+  from the tree's callers, Security's OSX/libsecurity_utilities/lib/pcsc++.cpp
+  and pcsc++.h (APSL 2.0), which pass uint32_t for each DWORD argument and
+  int32_t for the result and the card handle, and use the header names
+  <PCSC/pcsclite.h> and <PCSC/wintypes.h>.
+- The result codes' numbers: the WinSCard documentation's "Smart Card
+  Return Values" page (learn.microsoft.com, Windows authentication return
+  values), which pcsc-lite's API documentation repeats.
+- The scopes, sharing modes, protocols (SCARD_PROTOCOL_RAW 4, as pcsc-lite
+  documents it), dispositions, card states (bits), reader states,
+  MAX_ATR_SIZE, SCARD_AUTOALLOCATE, INFINITE, the layout of
+  SCARD_IO_REQUEST and SCARD_READERSTATE, the PCI structures' values, the
+  functions' signatures and their documented results: pcsc-lite's API
+  documentation (pcsclite.h's and winscard.h's pages, each function's page).
+  The default reader group's name and the PnP notification pseudo-reader's
+  name: the same documentation (SCardListReaderGroups,
+  SCardGetStatusChange). What a reader name that is not known gives in
+  SCardGetStatusChange (SCARD_STATE_UNKNOWN with SCARD_STATE_CHANGED and
+  SCARD_STATE_IGNORE): Microsoft's SCardGetStatusChange and
+  SCARD_READERSTATE pages.
+- Whether SCARD_READERSTATE is packed has no source: pcsclite.h has it
+  marked MINKAR-INTERFACE-UNSOURCED-WAITING
+  (Docs/Licensing.md). No designated app calls SCardGetStatusChange.
+- SCardControl takes pcsc-lite's documented seven arguments; it reads only
+  the handle, so a caller of an older form with fewer arguments gets the
+  same answer.
+- The texts of pcsc_stringify_error are Minkar's own sentences, from the
+  meaning the documentation gives each code.
+- Behaviour: there is no reader driver in the tree, so the resource
+  manager, in the process, knows no reader. Contexts are real; listing
+  readers gives SCARD_E_NO_READERS_AVAILABLE, connecting gives
+  SCARD_E_UNKNOWN_READER, and every card handle is invalid
+  (SCARD_E_INVALID_HANDLE). Nothing reports a success that would need a
+  reader.

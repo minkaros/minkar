@@ -200,3 +200,11 @@ CGImageSourceStatus CGImageSourceGetStatus(CGImageSourceRef self) {
 CGImageSourceStatus CGImageSourceGetStatusAtIndex(CGImageSourceRef self, size_t index) {
    return (self!=NULL && index<CGImageSourceGetCount(self))?kCGImageStatusComplete:kCGImageStatusInvalidData;
 }
+
+/* The image shown by default: the first, for every format this source
+   reads (the documentation gives another only for HEIF, which it does
+   not read). */
+size_t CGImageSourceGetPrimaryImageIndex(CGImageSourceRef self) {
+   (void)self;
+   return 0;
+}
