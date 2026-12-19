@@ -30,7 +30,8 @@
  * stacks taken again and again for a while (each thread stopped, its
  * frame pointers followed), symbolized from the Mach-O symbol tables of
  * the images dyld loaded, and shown as a call tree per thread with how
- * often each frame was seen, then the frames most often at the top.
+ * often each frame was seen, then the frames most often at the top,
+ * and, when the process ended while sampled, each thread's last stack.
  */
 
 #include <sys/types.h>
@@ -80,6 +81,8 @@ struct thread_samples {
 	char			name[64];
 	struct node		root;
 	bool			seen;
+	mach_vm_address_t	last[MAX_FRAMES];	/* its last stack */
+	int			nlast;
 };
 
 static task_t target = MACH_PORT_NULL;
@@ -181,8 +184,12 @@ add_image(mach_vm_address_t base, mach_vm_address_t path)
 /*
  * The images dyld loaded, with where each one's __TEXT begins and ends,
  * and dyld itself, which is not in its own list (on Darwin 25 a
- * program's first frame, start, is in dyld).
+ * program's first frame, start, is in dyld). Read again whenever a
+ * sample has an address in none of them: a process sampled from its
+ * start loads most of its libraries after the first read.
  */
+static size_t aimages;
+
 static void
 read_images(void)
 {
@@ -203,11 +210,21 @@ read_images(void)
 		free(infos);
 		return;
 	}
-	images = xcalloc(all.infoArrayCount + 1, sizeof(*images));
-	for (i = 0; i < all.infoArrayCount; i++)
-		add_image((mach_vm_address_t)(uintptr_t)
-		    infos[i].imageLoadAddress, (mach_vm_address_t)(uintptr_t)
-		    infos[i].imageFilePath);
+	if (nimages + all.infoArrayCount + 1 > aimages) {
+		size_t old = aimages;
+
+		aimages = nimages + all.infoArrayCount + 1;
+		images = xrealloc(images, aimages * sizeof(*images));
+		memset(&images[old], 0, (aimages - old) * sizeof(*images));
+	}
+	for (i = 0; i < all.infoArrayCount; i++) {
+		mach_vm_address_t base = (mach_vm_address_t)(uintptr_t)
+		    infos[i].imageLoadAddress;
+
+		if (image_at(base) == NULL)
+			add_image(base, (mach_vm_address_t)(uintptr_t)
+			    infos[i].imageFilePath);
+	}
 	free(infos);
 	dyld = (mach_vm_address_t)(uintptr_t)all.dyldImageLoadAddress;
 	if (dyld != 0 && image_at(dyld) == NULL)
@@ -401,6 +418,29 @@ add_stack(struct thread_samples *t, mach_vm_address_t *pcs, int n)
 		note_top(pcs[0]);
 }
 
+/*
+ * The images of a stack and their symbols, read while the process is
+ * there to read them from: with -mayDie it may be gone by the report.
+ */
+static void
+symbolize_now(mach_vm_address_t *pcs, int n)
+{
+	bool reread = false;
+	int i;
+
+	for (i = 0; i < n; i++) {
+		struct image *im = image_at(pcs[i]);
+
+		if (im == NULL && !reread) {
+			read_images();
+			reread = true;
+			im = image_at(pcs[i]);
+		}
+		if (im != NULL && !im->loaded)
+			load_symbols(im);
+	}
+}
+
 static void
 sample_once(void)
 {
@@ -456,7 +496,10 @@ sample_once(void)
 				break;
 			fp = frame[0];
 		}
+		symbolize_now(pcs, n);
 		add_stack(t, pcs, n);
+		memcpy(t->last, pcs, n * sizeof(*pcs));
+		t->nlast = n;
 next:
 		mach_port_deallocate(mach_task_self(), list[i]);
 	}
@@ -550,6 +593,7 @@ main(int argc, char **argv)
 	int positional = 0, i;
 	unsigned samples = 0;
 	bool may_die = false;
+	bool died = false;
 	struct timeval start, now;
 	FILE *out = stdout;
 	pid_t pid;
@@ -604,6 +648,7 @@ main(int argc, char **argv)
 		    (now.tv_usec - start.tv_usec) / 1e6 >= duration)
 			break;
 		if (kill(pid, 0) != 0) {
+			died = true;
 			if (!may_die)
 				fprintf(stderr, "sample: process %d exited\n", pid);
 			break;
@@ -636,6 +681,24 @@ main(int argc, char **argv)
 
 		describe(tops[t].pc, buf, sizeof(buf));
 		fprintf(out, "        %-60s %u\n", buf, tops[t].count);
+	}
+	/* The process ended while sampled: where each thread was last. */
+	if (died) {
+		fprintf(out, "\nLast sample of each thread (the process "
+		    "exited):\n");
+		for (t = 0; t < nthreads; t++) {
+			int f;
+
+			fprintf(out, "    Thread_%llu%s%s\n",
+			    (unsigned long long)threads[t].id,
+			    threads[t].name[0] ? "   " : "", threads[t].name);
+			for (f = 0; f < threads[t].nlast; f++) {
+				char buf[1200];
+
+				describe(threads[t].last[f], buf, sizeof(buf));
+				fprintf(out, "      %2d %s\n", f, buf);
+			}
+		}
 	}
 	fprintf(out, "\nBinary Images:\n");
 	for (t = 0; t < nimages; t++)

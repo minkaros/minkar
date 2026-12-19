@@ -35,6 +35,10 @@ instead of the standard output.
 .It Fl mayDie
 Say nothing if the process exits before the sampling ends.
 .El
+.Pp
+When the process exits while it is sampled, the analysis ends with the
+last stack taken of each thread: for a process that crashed, where it was
+just before.
 .Sh SEE ALSO
 .Xr leaks 1 ,
 .Xr dtrace 1
