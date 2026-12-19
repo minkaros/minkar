@@ -35,6 +35,8 @@ SUBDIR += ../PrivateFrameworks/SkyLight
 SUBDIR += OpenGL
 SUBDIR += CoreGraphics
 SUBDIR += CoreText
+# A display's UUID, from CoreGraphics' display numbers (KeePassXC links it).
+SUBDIR += ColorSync
 # OpenDirectory (APSL) and its CFOpenDirectory inside it, after
 # CoreGraphics (Foundation's NSGeometry.h includes its headers): user records and
 # passwords through opendirectoryd, for loginwindow and the Users pane.
@@ -224,6 +226,7 @@ UniformTypeIdentifiers: Foundation CoreServices
 ApplicationServices/PrintCore: CoreGraphics CoreServices ../BSD/usr.bin/cups
 ApplicationServices: CoreGraphics CoreText ApplicationServices/PrintCore
 ImageIO: CoreGraphics
+ColorSync: CoreGraphics CoreFoundation
 Cocoa: AppKit CoreData
 PreferencePanes: AppKit
 SecurityInterface: AppKit Security/minkar

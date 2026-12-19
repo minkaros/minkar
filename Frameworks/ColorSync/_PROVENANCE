@@ -1,0 +1,21 @@
+ColorSync.framework: Minkar's own code (SPDX:BSD-2-Clause). No third-party
+code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 18 Dec 2026 (group cr/keepassxc-libs).
+  Nothing was taken from the vendor's SDK, headers or binaries, nor from
+  disassembly.
+- Which function and the install name: the symbol list of KeePassXC 2.8.0
+  (~/keepassxc-libs-importados.tsv, 18 Dec 2026): CGDisplayCreateUUIDFromDisplayID.
+  Its inverse, CGDisplayGetDisplayIDFromUUID, is the documented pair of it.
+  KeePassXC asks for compatibility version 1.0.0 or later; 1.0.0, and the
+  current version 1.0.0, are Minkar's own.
+- Signatures, the header's name (ColorSyncDevice.h) and behaviour: the
+  public developer documentation of ColorSync (CGDisplayCreateUUIDFromDisplayID:
+  a UUID for the display ID; CGDisplayGetDisplayIDFromUUID: the display ID
+  for it), written from the session's knowledge of those pages without
+  network access; to be checked by the audit.
+- Where the UUID comes from: the window server's persistent key of a
+  display (PrivateFrameworks/SkyLight/Server/WSDisplay.m, Minkar's own),
+  through CoreGraphics' public functions; RFC 4122, section 4.3 (name-based
+  UUIDs, version 5). The namespace UUID is Minkar's own (no binary compares
+  a display's UUID with a value of its own).
