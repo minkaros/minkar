@@ -2,3 +2,6 @@ _sandbox_create_params
 _sandbox_compile_string
 _sandbox_free_profile
 _sandbox_apply_container
+_sandbox_set_param
+_sandbox_free_params
+_sandbox_apply

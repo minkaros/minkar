@@ -21,6 +21,11 @@
  *   pass the address of a char * that starts NULL for the error.
  * - sandbox_free_profile(sandbox_profile_t) frees a profile.
  *
+ * - Chromium's sandbox/mac/seatbelt.cc (BSD-3-Clause, The Chromium Authors,
+ *   2016) declares the rest it calls, and how it reads their results:
+ *   int sandbox_set_param(params, const char *key, const char *value), 0
+ *   on success; int sandbox_apply(profile), 0 on success, else errno says
+ *   why; void sandbox_free_params(params).
  * sandbox_apply_container has no source in the tree: neither its
  * arguments nor its result. It is a noisy stub that reads no argument and
  * applies nothing; it fails (see below), so a caller that needs the
@@ -37,9 +42,9 @@ extern void _minkar_stub(const char *what, const void *caller);
 
 /* The handles' contents: this file's own. */
 struct minkar_sandbox_params {
-	/* key, value, ..., NULL, for sbpl_compile; nothing sets a
-	   parameter yet (no designated app imports a setter). */
+	/* key, value, ..., NULL, for sbpl_compile (sandbox_set_param). */
 	const char **list;
+	size_t count;		/* strings in list, the NULL not counted */
 };
 
 struct minkar_sandbox_profile {
@@ -53,7 +58,11 @@ typedef struct minkar_sandbox_profile *sandbox_profile_t;
 sandbox_params_t sandbox_create_params(void);
 sandbox_profile_t sandbox_compile_string(const char *profile_string, sandbox_params_t params, char **error);
 void sandbox_free_profile(sandbox_profile_t profile);
+int sandbox_set_param(sandbox_params_t params, const char *key, const char *value);
+void sandbox_free_params(sandbox_params_t params);
+int sandbox_apply(sandbox_profile_t profile);
 int sandbox_apply_container(void);
+extern int __mac_syscall(const char *policy, int call, void *arg);
 
 sandbox_params_t
 sandbox_create_params(void)
@@ -113,6 +122,68 @@ sandbox_free_profile(sandbox_profile_t profile)
 		return;
 	free(profile->blob);
 	free(profile);
+}
+
+/* A parameter the profile reads with (param "key"); copied. A key set
+   twice keeps its last value, which sbpl_compile finds first. */
+int
+sandbox_set_param(sandbox_params_t params, const char *key, const char *value)
+{
+	const char **list;
+	char *k, *v;
+
+	if (params == NULL || key == NULL || value == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	k = strdup(key);
+	v = strdup(value);
+	list = realloc(params->list, (params->count + 3) * sizeof(*list));
+	if (k == NULL || v == NULL || list == NULL) {
+		free(k);
+		free(v);
+		if (list != NULL)
+			params->list = list;
+		errno = ENOMEM;
+		return -1;
+	}
+	/* The newest first: a lookup that takes the first match sees it. */
+	memmove(list + 2, list, (params->count + 1) * sizeof(*list));
+	list[0] = k;
+	list[1] = v;
+	params->list = list;
+	params->count += 2;
+	return 0;
+}
+
+void
+sandbox_free_params(sandbox_params_t params)
+{
+	size_t i;
+
+	if (params == NULL)
+		return;
+	for (i = 0; i < params->count; i++)
+		free((void *)params->list[i]);
+	free(params->list);
+	free(params);
+}
+
+/* The compiled profile, applied to this process by the kernel's sandbox
+   policy, as sandbox_init does. It cannot be undone; a failure leaves the
+   process as it was and says why in errno. */
+int
+sandbox_apply(sandbox_profile_t profile)
+{
+	struct sb_set_profile_args args;
+
+	if (profile == NULL || profile->blob == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	args.blob = (uint64_t)(uintptr_t)profile->blob;
+	args.size = profile->size;
+	return __mac_syscall(SB_POLICY_NAME, SB_CALL_SET_PROFILE, &args) == 0 ? 0 : -1;
 }
 
 /*

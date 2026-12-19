@@ -19,7 +19,8 @@ LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wl,-install_name,/usr/lib/system/libsystem_sandbox.dylib \
 	-Wl,-current_version,1217.0.27 -Wl,-compatibility_version,1 \
 	-L${MINKAR_SDKROOT}/usr/lib/system -L${MINKAR_SDKROOT}/usr/lib \
-	-umbrella System -lsystem_c -lsystem_kernel -lsystem_platform -lsystem_malloc -ldyld
+	-umbrella System -lsystem_c -lsystem_kernel -lsystem_platform -lsystem_malloc -ldyld \
+	-lsystem_trace
 
 all: ${.OBJDIR}/lib${LIB}.dylib
 
