@@ -97,6 +97,7 @@ SRCS = CFApplicationPreferences.c \
 	CFStringTokenizer.c \
 	CFAttributedString.c \
 	CFFileDescriptor.c \
+	CFFileSecurity.c \
 	CFUUID.c \
 	CFUniChar.c \
 	CFUnicodeDecomposition.c \
