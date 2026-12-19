@@ -9,3 +9,5 @@
 #import <Metal/MTLDescriptors.h>
 #import <Metal/MTLStageInputOutputDescriptor.h>
 #import <Metal/MTLCommandDescriptors.h>
+#import <Metal/MTLMoreDescriptors.h>
+#import <Metal/MTL4Descriptors.h>
