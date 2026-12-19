@@ -19,3 +19,22 @@ code is imported, so NOTICE does not list it.
   through CoreGraphics' public functions; RFC 4122, section 4.3 (name-based
   UUIDs, version 5). The namespace UUID is Minkar's own (no binary compares
   a display's UUID with a value of its own).
+
+- ColorSyncProfile.h and ColorSyncProfile.c, and ColorSyncIterateDeviceProfiles
+  in ColorSyncDevice.h, written in a clean room on 19 Dec 2026 (group
+  cr/iina-utm-libs) from the public developer documentation of ColorSync
+  (ColorSyncProfileCreate, ColorSyncProfileCreateWithName,
+  ColorSyncProfileCreateWithDisplayID, ColorSyncProfileCopyData,
+  ColorSyncProfileContainsTag, ColorSyncProfileCopyTag,
+  ColorSyncIterateDeviceProfiles, kColorSyncGenericRGBProfile and the tag
+  signature constants), from the session's knowledge of those pages without
+  network access; to be checked by the audit. Which functions and
+  constants: the symbol lists of IINA and UTM (~/iina-utm-libs-importados.tsv).
+- The ICC profile's layout (the header's size and 'acsp' signature, the tag
+  table) and the tag signatures 'rXYZ', 'gXYZ', 'bXYZ' and 'wtpt': the
+  ICC's public specification, ICC.1:2010, sections 7.2, 7.3 and 9.2.
+- The strings of kColorSyncGenericRGBProfile and of the four tag constants
+  have no source: each holds its own name, marked MINKAR-INTERFACE-UNSOURCED
+  (Docs/Licensing.md). ColorSyncProfileCopyTag takes the constants and also
+  a tag's four characters.
+- The profiles themselves are Core Graphics' (CGColorSpaceCopyICCData).

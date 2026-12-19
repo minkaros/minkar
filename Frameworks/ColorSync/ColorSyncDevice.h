@@ -12,6 +12,7 @@
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CGDirectDisplay.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -23,6 +24,16 @@ CF_IMPLICIT_BRIDGING_ENABLED
 CFUUIDRef _Nullable CGDisplayCreateUUIDFromDisplayID(uint32_t displayID);
 /* The online display with that UUID, or kCGNullDirectDisplay. */
 CGDirectDisplayID CGDisplayGetDisplayIDFromUUID(CFUUIDRef _Nullable uuid);
+
+/* Goes through the profiles devices registered with ColorSync, until the
+   callback returns false (group cr/iina-utm-libs, 19 Dec 2026, from the
+   public documentation of ColorSyncIterateDeviceProfiles; IINA imports
+   it). No device registers one on Minkar: a noisy stub that never calls
+   the callback. */
+typedef bool (*ColorSyncDeviceProfileIterateCallback)(CFDictionaryRef _Nonnull colorSyncDeviceProfileInfo,
+                                                      void *_Nullable userInfo);
+void ColorSyncIterateDeviceProfiles(ColorSyncDeviceProfileIterateCallback _Nullable callBack,
+                                    void *_Nullable userInfo);
 
 CF_IMPLICIT_BRIDGING_DISABLED
 
