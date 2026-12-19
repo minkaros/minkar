@@ -33,6 +33,15 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
     kCALayerMaxXMaxYCorner = 1U << 3,
 };
 
+/* The formats a layer's contents may be kept in (contentsFormat). */
+typedef NSString *CALayerContentsFormat;
+CA_EXPORT CALayerContentsFormat const kCAContentsFormatRGBA8Uint;
+CA_EXPORT CALayerContentsFormat const kCAContentsFormatRGBA16Float;
+
+/* The action a layer looks up when its contents change as a whole
+   (actionForKey:). */
+CA_EXPORT NSString *const kCATransition;
+
 CA_EXPORT NSString *const kCAFilterLinear;
 CA_EXPORT NSString *const kCAFilterNearest;
 CA_EXPORT NSString *const kCAFilterTrilinear;
@@ -149,6 +158,10 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 /* A hint that drawInContext: may run off the main thread (API 10.8);
    Minkar draws synchronously, which the hint allows. */
 @property BOOL drawsAsynchronously;
+/* The format the contents are kept in: kCAContentsFormatRGBA8Uint by
+   default. Minkar keeps eight bits a channel whatever is asked; the
+   value is kept and read back. Kept outside the instance variables. */
+@property(copy) CALayerContentsFormat contentsFormat;
 @property(retain) CALayer *mask;
 @property(copy) NSDictionary *actions;
 @property(copy) NSDictionary *style;
