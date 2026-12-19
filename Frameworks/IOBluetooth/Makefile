@@ -9,8 +9,10 @@ MK_WERROR = no
 FRAMEWORK = IOBluetooth
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = IOBluetoothDevice.m
-HEADERS = IOBluetooth.h IOBluetoothDevice.h
+SRCS = IOBluetoothDevice.m IOBluetoothController.m IOBluetoothSDP.m
+HEADERS = IOBluetooth.h IOBluetoothDevice.h IOBluetoothUserLib.h IOBluetoothHostController.h \
+	IOBluetoothDeviceInquiry.h IOBluetoothL2CAPChannel.h IOBluetoothRFCOMMChannel.h IOBluetoothSDPUUID.h \
+	IOBluetoothSDPServiceRecord.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
