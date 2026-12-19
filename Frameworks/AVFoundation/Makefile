@@ -3,8 +3,10 @@
 # Part of Minkar.
 #
 # AVFoundation.framework (AU5): media capture, assets and their reading,
-# the sample buffer display layer, speech. Minkar drives no camera or
-# microphone yet (no capture devices) and has no synthesis voices.
+# the sample buffer display layer. Minkar drives no camera or microphone
+# yet (no capture devices). Speech synthesis is AVFAudio's, which it
+# re-exports, so that binaries that import it from AVFoundation (where
+# Minkar had it until 19 Dec 2026) still find it.
 # Files are demuxed and decoded by FFmpeg in a process of their own,
 # mediadecoder (MediaDecoder/MDClient.c).
 
@@ -13,7 +15,7 @@ FRAMEWORK = AVFoundation
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
 SRCS = AVCapture.m AVAsset.m AVAssetReader.m AVAssetWriter.m AVAssetImageGenerator.m AVMetadataItem.m AVError.m AVSettings.m AVTime.m AVPlaybackEngine.m AVPlayerItem.m AVPlayer.m \
-	AVPlayerLayer.m AVAudioPlayer.m AVMinkarPlayback.m AVSpeech.m \
+	AVPlayerLayer.m AVAudioPlayer.m AVMinkarPlayback.m \
 	AVSampleBufferDisplayLayer.m AVMediaFormat.m MDClient.c MediaDecoderUser.c
 HEADERS = AVFoundation.h AVMediaFormat.h AVCapture.h AVAsset.h AVAssetReader.h AVAssetWriter.h AVAssetImageGenerator.h AVAsynchronousKeyValueLoading.h \
 	AVMetadataFormat.h AVMetadataItem.h AVError.h AVTime.h AVPlayer.h AVPlayerItem.h AVPlayerItemOutput.h AVPlayerLayer.h \
@@ -25,7 +27,8 @@ SUBDIR =
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
 CFLAGS += -I${.CURDIR:H} -F${FMWKS} -fobjc-arc -I${.CURDIR}/MediaDecoder -I${.OBJDIR}
 LDFLAGS += -F${FMWKS} -framework Foundation -framework CoreMedia -framework CoreVideo -framework QuartzCore -framework VideoToolbox -framework IOKit \
-	-framework IOSurface -framework CoreServices -framework CoreGraphics -framework AudioToolbox -lobjc
+	-framework IOSurface -framework CoreServices -framework CoreGraphics -framework AudioToolbox -lobjc \
+	-Wl,-reexport_framework,AVFAudio
 .PATH: ${.CURDIR}/MediaDecoder
 
 # The client side of the media decoder's MIG interface (MDClient.c; the

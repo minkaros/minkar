@@ -1,0 +1,24 @@
+AVFAudio.framework: Minkar's own code (SPDX:BSD-2-Clause). No third-party
+code is imported, so NOTICE does not list it.
+
+- AVSpeechSynthesis.h was AVFoundation's AVSpeech.h (Minkar's own), moved
+  here on 19 Dec 2026 (group cr/vscodium-libs); AVSpeechSynthesis.m
+  replaces AVFoundation's AVSpeech.m, which spoke nothing. Both written in
+  a clean room from the public developer documentation of AVFAudio's
+  speech synthesis, its Objective-C pages: AVSpeechSynthesizer and
+  AVSpeechSynthesizerDelegate, AVSpeechUtterance, AVSpeechSynthesisVoice,
+  AVSpeechBoundary, and the speech rate constants. Names, signatures,
+  types and behavior. The session wrote them from its knowledge of those
+  pages, without network access to fetch them; each page is to be checked
+  by the audit. Nothing was taken from the vendor's SDK, headers or
+  binaries, nor from disassembly.
+- Which classes and constants, and the install name: the symbol list of
+  VSCodium (~/vscodium-libs-importados.tsv, 19 Dec 2026); the versions,
+  1.0.0 and 1.0.0, from its load command (~/vscodium-libs-versiones.tsv).
+- The rate constants' values (0, 0.5, 1) are the ones AVFoundation's
+  AVSpeech.m had; they did not change.
+- Behavior: the speaking is AppKit's NSSpeechSynthesizer (the tree's, on
+  eSpeak NG), loaded at run time; the voices are its voices. How a rate
+  becomes words per minute is Minkar's own (175, the synthesizer's
+  default, at the default rate, halved or doubled every 0.5): nothing
+  outside reads it. The pitch multiplier is kept and not applied.
