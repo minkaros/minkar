@@ -1,0 +1,22 @@
+CoreWLAN.framework: Minkar's own code (SPDX:BSD-2-Clause). No third-party
+code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 19 Dec 2026 (group cr/vscodium-libs),
+  from the public developer documentation of Core WLAN, its Objective-C
+  pages: CWWiFiClient (sharedWiFiClient, init, delegate, interface,
+  interfaceWithName:, interfaceNames, interfaces,
+  startMonitoringEventWithType:error:, stopMonitoringEventWithType:error:,
+  stopMonitoringAllEventsAndReturnError:) and CWEventDelegate. Names,
+  signatures and types. The session wrote them from its knowledge of those
+  pages, without network access to fetch them; each page is to be checked
+  by the audit. Nothing was taken from the vendor's SDK, headers or
+  binaries, nor from disassembly.
+- Which class, and the install name: the symbol list of VSCodium
+  (~/vscodium-libs-importados.tsv, 19 Dec 2026); the versions, 1.0.0 and
+  1.0.0, from its load command (~/vscodium-libs-versiones.tsv).
+- The values of CWEventType are not written: nothing here compares them
+  (the type is declared as NSInteger).
+- Behavior: Minkar has no Wi-Fi driver, so the client has no interface
+  (interface and interfaceWithName: are nil, the lists are empty). Event
+  monitoring is accepted and never reports an event, as there is no
+  interface to change.
