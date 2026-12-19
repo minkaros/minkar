@@ -7,3 +7,4 @@
 #import <Metal/MTLPixelFormat.h>
 #import <Metal/MTLDrawable.h>
 #import <Metal/MTLDescriptors.h>
+#import <Metal/MTLStageInputOutputDescriptor.h>
