@@ -19,6 +19,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSKeyedArchiver.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSObject+BindingSupport.h>
+#import <objc/runtime.h>
 
 NSString * const NSControlTextDidBeginEditingNotification=@"NSControlTextDidBeginEditingNotification";
 NSString * const NSControlTextDidChangeNotification=@"NSControlTextDidChangeNotification";
@@ -652,5 +653,22 @@ static NSMutableDictionary *cellClassDictionary = nil;
 @implementation NSControl (MinkarControlExtras)
 -(NSInteger)sendActionOn:(NSInteger)mask {
    return [[self cell] sendActionOn:mask];
+}
+@end
+
+/* Kept beside the control, so that NSControl's instance variables (and the
+   layout of every subclass, the apps' included) do not change. */
+static char borderShapeKey;
+
+@implementation NSControl (MinkarBorderShape)
+-(NSControlBorderShape)borderShape {
+   return [objc_getAssociatedObject(self,&borderShapeKey) integerValue];
+}
+
+-(void)setBorderShape:(NSControlBorderShape)shape {
+   if(shape<NSControlBorderShapeAutomatic || shape>NSControlBorderShapeCircle)
+    shape=NSControlBorderShapeAutomatic;
+   objc_setAssociatedObject(self,&borderShapeKey,shape==NSControlBorderShapeAutomatic?nil:[NSNumber numberWithInteger:shape],OBJC_ASSOCIATION_RETAIN);
+   [self setNeedsDisplay:YES];
 }
 @end

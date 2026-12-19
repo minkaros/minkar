@@ -15,6 +15,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSCell, NSFont, NSText, NSTextView;
 
+/* API 25: the shape of a control's border (NSControl, "borderShape"). The
+   public documentation names the cases in this order, not their values;
+   these are the order of that page, written from the session's knowledge of
+   it, without network access to fetch it; to be checked by the audit.
+   MINKAR-INTERFACE-UNSOURCED */
+typedef NS_ENUM(NSInteger, NSControlBorderShape) {
+    NSControlBorderShapeAutomatic = 0,
+    NSControlBorderShapeCapsule = 1,
+    NSControlBorderShapeRoundedRectangle = 2,
+    NSControlBorderShapeCircle = 3,
+} API_AVAILABLE(macos(26.0));
+
 APPKIT_EXPORT NSNotificationName const NSControlTextDidBeginEditingNotification NS_SWIFT_NAME(NSControl.textDidBeginEditingNotification);
 APPKIT_EXPORT NSNotificationName const NSControlTextDidChangeNotification NS_SWIFT_NAME(NSControl.textDidChangeNotification);
 APPKIT_EXPORT NSNotificationName const NSControlTextDidEndEditingNotification NS_SWIFT_NAME(NSControl.textDidEndEditingNotification);
@@ -160,4 +172,10 @@ APPKIT_EXPORT NSNotificationName const NSControlTextDidEndEditingNotification NS
 /* Minkar: the events the control's cell sends its action on. */
 @interface NSControl (MinkarControlExtras)
 - (NSInteger)sendActionOn:(NSInteger)mask;
+@end
+
+/* API 25: the shape of the control's border; automatic (the control's own
+   shape for its style) by default. */
+@interface NSControl (MinkarBorderShape)
+@property NSControlBorderShape borderShape API_AVAILABLE(macos(26.0));
 @end

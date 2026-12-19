@@ -8,6 +8,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <sys/param.h>
 #import <AppKit/NSButtonCell.h>
+#import <AppKit/NSButton.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSAttributedString.h>
@@ -754,6 +755,131 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
    CGContextFillPath(context);
 }
 
+/* The face a bordered style draws, and its corner radius, as the cases of
+   -drawBezelWithFrame:inView: below lay them out; NO for the styles with
+   no face of their own (disclosure, help). */
+static BOOL buttonFaceRect(NSButtonCell *cell,NSBezelStyle style,NSControlSize controlSize,NSRect original,NSView *controlView,NSRect *face,CGFloat *radius) {
+   CGFloat height;
+
+   switch(style){
+    case NSDisclosureBezelStyle:
+    case NSHelpButtonBezelStyle:
+     return NO;
+
+    case NSRegularSquareBezelStyle:
+    case NSShadowlessSquareBezelStyle:
+    case NSTexturedSquareBezelStyle:
+    case NSTexturedRoundedBezelStyle:
+     *face=NSInsetRect(original,1.5,1.5);
+     *radius=(style==NSShadowlessSquareBezelStyle)?0:(style==NSTexturedRoundedBezelStyle?5:4);
+     return YES;
+
+    case NSRecessedBezelStyle:
+     height=MIN(NSHeight(original),20-controlSize*3);
+     *face=NSMakeRect(NSMinX(original)+2,floor(NSMidY(original)-height/2),NSWidth(original)-4,height);
+     *radius=4;
+     return YES;
+
+    case NSInlineBezelStyle:
+     height=MIN(NSHeight(original),22-controlSize*3);
+     *face=NSMakeRect(NSMinX(original)+1,floor(NSMidY(original)-height/2),NSWidth(original)-2,height);
+     *radius=height/2;
+     return YES;
+
+    case NSRoundRectBezelStyle:{
+      CGFloat top;
+
+      height=18-controlSize*2;
+      top=floor((NSHeight(original)-height)/2);
+      *face=NSInsetRect(NSMakeRect(NSMinX(original)+1,[controlView isFlipped]?NSMinY(original)+top:NSMaxY(original)-top-height,NSWidth(original)-2,height),0.5,0.5);
+      *radius=4;
+     }
+     return YES;
+
+    default:
+     height=MIN(NSHeight(original),22-controlSize*3);
+     *face=NSInsetRect(original,2,0);
+     face->origin.y=floor(NSMidY(original)-height/2);
+     face->size.height=height;
+     *radius=5;
+     return YES;
+   }
+}
+
+/* A button with a border shape other than automatic (NSControl, API 25),
+   or with a bezel color (NSButton, API 19): its face is drawn here, in the
+   shape asked for and filled with the bezel color, darker while pressed or
+   on and faded while disabled; without a bezel color, in the style's own
+   greys, or the accent for the default button. Returns NO when the button
+   has neither, so that the style draws its own face. */
+static BOOL drawShapedButtonFace(NSButtonCell *cell,NSBezelStyle style,NSControlSize controlSize,NSRect original,NSView *controlView,BOOL defaulted) {
+   NSControlBorderShape shape=NSControlBorderShapeAutomatic;
+   NSColor *bezelColor=nil;
+   NSRect   face;
+   CGFloat  radius;
+   BOOL     pressed,on;
+   NSColor *fill,*stroke;
+   NSBezierPath *path;
+
+   if([controlView isKindOfClass:[NSControl class]] && [(NSControl *)controlView cell]==cell)
+    shape=[(NSControl *)controlView borderShape];
+   if([controlView isKindOfClass:[NSButton class]] && [(NSButton *)controlView cell]==cell)
+    bezelColor=[(NSButton *)controlView bezelColor];
+   if(shape==NSControlBorderShapeAutomatic && bezelColor==nil)
+    return NO;
+   if(![cell isBordered] || !buttonFaceRect(cell,style,controlSize,original,controlView,&face,&radius))
+    return NO;
+
+   switch(shape){
+    case NSControlBorderShapeCapsule:
+     radius=MIN(NSWidth(face),NSHeight(face))/2;
+     break;
+    case NSControlBorderShapeRoundedRectangle:
+     /* Atlas's push button corner, for a style whose own has none. */
+     if(radius<=0)
+      radius=5;
+     radius=MIN(radius,MIN(NSWidth(face),NSHeight(face))/2);
+     break;
+    case NSControlBorderShapeCircle:{
+      CGFloat side=MIN(NSWidth(face),NSHeight(face));
+
+      face=NSMakeRect(NSMidX(face)-side/2,NSMidY(face)-side/2,side,side);
+     }
+     break;
+    default:
+     break;
+   }
+   if(shape==NSControlBorderShapeCircle)
+    path=[NSBezierPath bezierPathWithOvalInRect:face];
+   else if(radius>0)
+    path=[NSBezierPath bezierPathWithRoundedRect:face xRadius:radius yRadius:radius];
+   else
+    path=[NSBezierPath bezierPathWithRect:face];
+
+   pressed=([cell highlightsBy]&(NSPushInCellMask|NSChangeGrayCellMask)) && [cell isHighlighted];
+   on=[cell state] && ([cell showsStateBy]&(NSChangeBackgroundCellMask|NSChangeGrayCellMask));
+   if(bezelColor!=nil)
+    fill=bezelColor;
+   else if(defaulted && [cell isEnabled])
+    fill=[NSColor controlAccentColor];
+   else
+    fill=_NSControlGray(1.0);
+   if(![cell isEnabled])
+    fill=[fill colorWithAlphaComponent:[fill alphaComponent]*0.5];
+   else if(pressed)
+    fill=[fill blendedColorWithFraction:0.20 ofColor:[NSColor blackColor]];
+   else if(on)
+    fill=[fill blendedColorWithFraction:0.15 ofColor:[NSColor blackColor]];
+   stroke=(bezelColor!=nil || defaulted)?[fill blendedColorWithFraction:0.25 ofColor:[NSColor blackColor]]:_NSControlGray([cell isEnabled]?0.70:0.82);
+
+   [fill setFill];
+   [path fill];
+   [stroke setStroke];
+   [path setLineWidth:1];
+   [path stroke];
+   return YES;
+}
+
 -(void)drawBezelWithFrame:(NSRect)frame inView:(NSView *)controlView {
    /* Return is the default button's key, whether or not the window was told. */
    BOOL defaulted=([[controlView window] defaultButtonCell] == self) || [_keyEquivalent isEqualToString:@"\r"];
@@ -764,6 +890,9 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
    frame.size.height -= adjustment.size.height;
    frame.origin.x += adjustment.origin.x;
    frame.origin.y += adjustment.origin.y;
+
+   if(drawShapedButtonFace(self,_bezelStyle,_controlSize,original,controlView,defaulted))
+    return;
 
    switch(_bezelStyle){
 

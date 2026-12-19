@@ -334,3 +334,27 @@ static char contentTintColorKey;
    [self setNeedsDisplay:YES];
 }
 @end
+
+static char bezelColorKey;
+static char hasDestructiveActionKey;
+
+@implementation NSButton (MinkarBezelColor)
+-(NSColor *)bezelColor {
+   return objc_getAssociatedObject(self,&bezelColorKey);
+}
+
+-(void)setBezelColor:(NSColor *)color {
+   objc_setAssociatedObject(self,&bezelColorKey,color,OBJC_ASSOCIATION_COPY);
+   [self setNeedsDisplay:YES];
+}
+@end
+
+@implementation NSButton (MinkarDestructiveAction)
+-(BOOL)hasDestructiveAction {
+   return [objc_getAssociatedObject(self,&hasDestructiveActionKey) boolValue];
+}
+
+-(void)setHasDestructiveAction:(BOOL)flag {
+   objc_setAssociatedObject(self,&hasDestructiveActionKey,flag?[NSNumber numberWithBool:YES]:nil,OBJC_ASSOCIATION_RETAIN);
+}
+@end

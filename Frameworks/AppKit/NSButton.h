@@ -78,3 +78,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @interface NSButton (MinkarContentTint)
 @property (copy) NSColor *contentTintColor;
 @end
+
+/* API 19 (10.12.2): the color of the button's bezel, for the bordered
+   styles that draw a face; nil for the style's own. */
+@interface NSButton (MinkarBezelColor)
+@property (copy) NSColor *bezelColor API_AVAILABLE(macos(10.12.2));
+@end
+
+/* API 19 (10.15): whether the button's action is destructive; NO by
+   default. */
+@interface NSButton (MinkarDestructiveAction)
+@property BOOL hasDestructiveAction API_AVAILABLE(macos(10.15));
+@end
