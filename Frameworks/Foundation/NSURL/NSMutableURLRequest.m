@@ -19,8 +19,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @implementation NSMutableURLRequest : NSURLRequest
 
+/* Minkar: a copy of a mutable request is mutable, of the receiver's class.
+   Swift's URLRequest keeps an NSMutableURLRequest and copies it with copy(),
+   casting the result to NSMutableURLRequest: an immutable copy trapped every
+   URLRequest passed between Swift and Objective-C. */
 -copyWithZone:(NSZone *)zone {
-   return [[NSURLRequest alloc] initWithURLRequest:self];
+   return [[[self class] allocWithZone:zone] initWithURLRequest:self];
 }
 
 -(void)setURL:(NSURL *)value {
