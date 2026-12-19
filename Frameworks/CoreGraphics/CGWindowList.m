@@ -38,6 +38,7 @@
 #include <CoreFoundation/CFNumber.h>
 #include <CoreFoundation/CFString.h>
 #include <mach/mach.h>
+#include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -361,11 +362,104 @@ void CGSShutdownServerConnections(void)
     SLSShutdownServerConnections();
 }
 
-CGError CGSSetWindowTransform(CGSConnectionID cid, CGWindowID wid, CGAffineTransform transform)
+/* The server's window for a window number. Apps pass NSWindow's
+   windowNumber, which in Minkar is AppKit's own number in the process, not
+   the server's: when AppKit is loaded and knows the number, its window is
+   used; otherwise the number is taken as the server's. 0: no such window. */
+static SLSWindowID cgsServerWindow(CGWindowID wid)
 {
+    static SLSWindowID (*appKitWindow)(NSInteger);
+    static int looked;
     SLSWindowInfo info;
 
-    if (SLSGetWindowInfo(wid, &info) != kSLSErrorSuccess)
+    if (!__atomic_load_n(&looked, __ATOMIC_ACQUIRE)) {
+        appKitWindow = (SLSWindowID (*)(NSInteger))dlsym(RTLD_DEFAULT, "_NSSLSWindowForWindowNumber");
+        __atomic_store_n(&looked, 1, __ATOMIC_RELEASE);
+    }
+    if (appKitWindow != NULL) {
+        SLSWindowID window = appKitWindow((NSInteger)wid);
+        if (window != 0)
+            return window;
+    }
+    return SLSGetWindowInfo(wid, &info) == kSLSErrorSuccess ? wid : 0;
+}
+
+CGError CGSSetWindowTransform(CGSConnectionID cid, CGWindowID wid, CGAffineTransform transform)
+{
+    if (cgsServerWindow(wid) == 0)
         return kCGErrorIllegalArgument;
     return CGAffineTransformIsIdentity(transform) ? kCGErrorSuccess : kCGErrorNotImplemented;
+}
+
+/*
+ * Three more of the window server's private calls, as Chromium declares
+ * them (BSD-3-Clause, The Chromium Authors: ui/base/cocoa/
+ * constrained_window/constrained_window_animation.mm, 2012, and
+ * components/remote_cocoa/app_shim/native_widget_ns_window_bridge.mm,
+ * 2014), which VSCodium's Electron imports.
+ */
+typedef struct {
+    float x;
+    float y;
+} CGSMeshPoint;
+
+typedef struct {
+    CGSMeshPoint local;
+    CGSMeshPoint global;
+} CGSPointWarp;
+
+extern void _minkar_stub(const char *what, const void *caller);
+extern CGError CGSSetWindowAlpha(CGSConnectionID cid, CGWindowID wid, float alpha);
+extern CGError CGSSetWindowWarp(CGSConnectionID cid, CGWindowID wid, int32_t w, int32_t h,
+    CGSPointWarp *mesh);
+extern CGError CGSSetWindowCaptureExcludeShape(CGSConnectionID cid, CGWindowID wid,
+    CFTypeRef region);
+
+/* The window's opacity, 0 to 1, as NSWindow's alphaValue sets it. */
+CGError CGSSetWindowAlpha(CGSConnectionID cid, CGWindowID wid, float alpha)
+{
+    SLSWindowID window = cgsServerWindow(wid);
+
+    (void)cid;
+    if (window == 0)
+        return kCGErrorIllegalArgument;
+    return SLSSetWindowAlpha(window, alpha) == kSLSErrorSuccess ? kCGErrorSuccess
+                                                                : kCGErrorIllegalArgument;
+}
+
+/* A mesh that warps the window's image. The compositor does not warp
+   windows yet: clearing a warp (no mesh, or an empty one) succeeds, a
+   mesh fails and the window is drawn as it is. */
+CGError CGSSetWindowWarp(CGSConnectionID cid, CGWindowID wid, int32_t w, int32_t h,
+    CGSPointWarp *mesh)
+{
+    static int said;
+
+    (void)cid;
+    if (cgsServerWindow(wid) == 0)
+        return kCGErrorIllegalArgument;
+    if (mesh == NULL || w <= 0 || h <= 0)
+        return kCGErrorSuccess;
+    if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
+        _minkar_stub(__func__, __builtin_return_address(0));
+    return kCGErrorNotImplemented;
+}
+
+/* A region of the window that screen captures must leave out. The window
+   server cannot leave a window out of a capture yet (NSWindow's
+   sharingType neither), so asking for it fails, said in the log: it never
+   claims a window is hidden from captures when it is not. Removing the
+   exclusion (no region) has nothing to undo. */
+CGError CGSSetWindowCaptureExcludeShape(CGSConnectionID cid, CGWindowID wid, CFTypeRef region)
+{
+    static int said;
+
+    (void)cid;
+    if (cgsServerWindow(wid) == 0)
+        return kCGErrorIllegalArgument;
+    if (region == NULL)
+        return kCGErrorSuccess;
+    if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
+        _minkar_stub(__func__, __builtin_return_address(0));
+    return kCGErrorNotImplemented;
 }
