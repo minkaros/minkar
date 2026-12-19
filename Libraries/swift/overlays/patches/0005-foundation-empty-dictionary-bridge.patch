@@ -1,0 +1,34 @@
+# Bridging an empty NSDictionary to a Swift dictionary whose keys and values
+# are not bridged verbatim (say [String: String]) unwrapped the nil base
+# address of zero-capacity buffers and trapped: an empty dictionary is made
+# directly.
+--- a/stdlib/public/Darwin/Foundation/NSDictionary.swift
++++ b/stdlib/public/Darwin/Foundation/NSDictionary.swift
+@@ -219,6 +219,13 @@
+       return
+     }
+ 
++    // Minkar: an empty dictionary has no buffers to fill (their base
++    // addresses below are nil, and were unwrapped).
++    if d.count == 0 {
++      result = [:]
++      return
++    }
++
+     let keyStride = MemoryLayout<Key>.stride
+     let valueStride = MemoryLayout<Value>.stride
+     let objectStride = MemoryLayout<AnyObject>.stride
+@@ -289,6 +296,13 @@
+       return result != nil
+     }
+ 
++    // Minkar: as in _forceBridgeFromObjectiveC, an empty dictionary has no
++    // buffers to fill.
++    if x.count == 0 {
++      result = [:]
++      return true
++    }
++
+     defer { _fixLifetime(x) }
+     
+     let numElems = x.count

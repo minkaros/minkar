@@ -36,7 +36,8 @@ MODTRIPLE =	x86_64-apple-macos
 PATCHES =	0001-dispatch-without-runtime-headers.patch \
 		0002-foundation-without-security.patch \
 		0003-foundation-thunks-without-runtime-headers.patch \
-		0004-dispatch-work-item-init-flags-block.patch
+		0004-dispatch-work-item-init-flags-block.patch \
+		0005-foundation-empty-dictionary-bridge.patch
 SRC =		${.OBJDIR}/swift54
 DARWIN =	${SRC}/stdlib/public/Darwin
 OUT =		${.OBJDIR}/out
