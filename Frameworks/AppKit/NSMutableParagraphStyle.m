@@ -26,6 +26,13 @@ void _NSParagraphStyleSetUsesDefaultHyphenation(NSParagraphStyle *style,BOOL fla
    return shared;
 }
 
+/* Minkar: NSParagraphStyle's -copy keeps the immutable style itself; a
+   mutable one must give an immutable copy for -copy as well, or a later
+   change shows in the "copy". */
+-copy {
+   return [self copyWithZone:NULL];
+}
+
 -copyWithZone:(NSZone *)zone {
    return [[NSParagraphStyle alloc] initWithParagraphStyle:self];
 }
