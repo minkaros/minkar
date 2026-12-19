@@ -40,4 +40,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSURL *)URLByAppendingPathExtensionForType:(UTType *)contentType;
 @end
 
+/* The tag classes, with the strings of CoreServices' kUTTagClass
+   constants (LaunchServices/UTCoreTypes.c), which name the same classes. */
+FOUNDATION_EXPORT NSString *const UTTagClassFilenameExtension;
+FOUNDATION_EXPORT NSString *const UTTagClassMIMEType;
+
 NS_ASSUME_NONNULL_END

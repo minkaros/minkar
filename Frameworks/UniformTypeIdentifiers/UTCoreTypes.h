@@ -22,6 +22,11 @@ FOUNDATION_EXPORT UTType *const UTTypeSymbolicLink;
 FOUNDATION_EXPORT UTType *const UTTypeAliasFile;
 FOUNDATION_EXPORT UTType *const UTTypeURL;
 FOUNDATION_EXPORT UTType *const UTTypeFileURL;
+/* MINKAR-INTERFACE-UNSOURCED: the identifiers of these two; no allowed
+   input gives them, so each is its own name (UTCoreTypes.m), a dynamic
+   type until one is declared. */
+FOUNDATION_EXPORT UTType *const UTTypeInternetLocation;
+FOUNDATION_EXPORT UTType *const UTTypeInternetShortcut;
 FOUNDATION_EXPORT UTType *const UTTypeText;
 FOUNDATION_EXPORT UTType *const UTTypePlainText;
 FOUNDATION_EXPORT UTType *const UTTypeUTF8PlainText;

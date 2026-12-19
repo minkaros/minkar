@@ -24,6 +24,8 @@ __attribute__((visibility("default"))) UTType *UTTypeSymbolicLink;
 __attribute__((visibility("default"))) UTType *UTTypeAliasFile;
 __attribute__((visibility("default"))) UTType *UTTypeURL;
 __attribute__((visibility("default"))) UTType *UTTypeFileURL;
+__attribute__((visibility("default"))) UTType *UTTypeInternetLocation;
+__attribute__((visibility("default"))) UTType *UTTypeInternetShortcut;
 __attribute__((visibility("default"))) UTType *UTTypeText;
 __attribute__((visibility("default"))) UTType *UTTypePlainText;
 __attribute__((visibility("default"))) UTType *UTTypeUTF8PlainText;
@@ -81,6 +83,9 @@ __attribute__((constructor)) static void UTMakeCoreTypes(void) {
         UTTypeAliasFile = [UTType typeWithIdentifier:@"com.apple.alias-file"];
         UTTypeURL = [UTType typeWithIdentifier:@"public.url"];
         UTTypeFileURL = [UTType typeWithIdentifier:@"public.file-url"];
+        /* MINKAR-INTERFACE-UNSOURCED: the identifiers (UTCoreTypes.h). */
+        UTTypeInternetLocation = [UTType typeWithIdentifier:@"UTTypeInternetLocation"];
+        UTTypeInternetShortcut = [UTType typeWithIdentifier:@"UTTypeInternetShortcut"];
         UTTypeText = [UTType typeWithIdentifier:@"public.text"];
         UTTypePlainText = [UTType typeWithIdentifier:@"public.plain-text"];
         UTTypeUTF8PlainText = [UTType typeWithIdentifier:@"public.utf8-plain-text"];
