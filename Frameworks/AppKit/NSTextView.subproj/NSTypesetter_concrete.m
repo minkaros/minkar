@@ -891,6 +891,12 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
         NSRange paragraphRange = [_string paragraphRangeForRange:NSMakeRange(characterIndex, 0)];
         _currentParagraphBidiLevel = _bidiLevels[paragraphRange.location];
     }
+    /* Minkar: a paragraph style's base writing direction sets the
+       paragraph's level; natural leaves the one its text gives. */
+    if ([_currentParagraphStyle baseWritingDirection] == NSWritingDirectionLeftToRight)
+        _currentParagraphBidiLevel = 0;
+    else if ([_currentParagraphStyle baseWritingDirection] == NSWritingDirectionRightToLeft)
+        _currentParagraphBidiLevel = 1;
     if (_alignment == NSNaturalTextAlignment) {
         _alignment = NSLeftTextAlignment;
         if (_currentParagraphBidiLevel & 1) {
@@ -1130,8 +1136,26 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
         unichar *buffer = malloc(range.length * sizeof(unichar));
         [string getCharacters:buffer range:range];
 
-        int level = -1;
-        NSBidiHelperParagraph(&level, buffer, bidiLevels, range.length);
+        /* Minkar: paragraph by paragraph, each from its style's base
+           writing direction (natural: the one its text gives). */
+        NSUInteger offset = 0;
+        while (offset < range.length) {
+            NSRange paragraph = [string paragraphRangeForRange:NSMakeRange(range.location + offset, 0)];
+            NSUInteger length = NSMaxRange(paragraph) - (range.location + offset);
+            NSParagraphStyle *style = [[self attributedString] attribute:NSParagraphStyleAttributeName atIndex:range.location + offset effectiveRange:NULL];
+            int level = -1;
+
+            if (length == 0)
+                length = range.length - offset;
+            if (length > range.length - offset)
+                length = range.length - offset;
+            if ([style baseWritingDirection] == NSWritingDirectionLeftToRight)
+                level = 0;
+            else if ([style baseWritingDirection] == NSWritingDirectionRightToLeft)
+                level = 1;
+            NSBidiHelperParagraph(&level, buffer + offset, bidiLevels + offset, length);
+            offset += length;
+        }
         free(buffer);
 
         [self setBidiLevels:bidiLevels forGlyphRange:range];

@@ -242,6 +242,16 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 @property BOOL allowsImageEditing;
 @property (getter=isGrammarCheckingEnabled) BOOL grammarCheckingEnabled;
 - (void)toggleGrammarChecking:(id)sender;
+
+/* Kept: no spaces are added or removed around pasted or deleted words yet. */
+@property BOOL smartInsertDeleteEnabled;
+/* Kept: the text's colors are drawn as they are. */
+@property BOOL usesAdaptiveColorMappingForDarkAppearance API_AVAILABLE(macos(10.14));
+/* What links are drawn with, over their own attributes. */
+@property (copy) NSDictionary *linkTextAttributes API_AVAILABLE(macos(10.3));
+- (void)setNeedsDisplayInRect:(NSRect)rect avoidAdditionalLayout:(BOOL)flag;
+- (NSUInteger)characterIndexForInsertionAtPoint:(NSPoint)point API_AVAILABLE(macos(10.5));
+- (void)pasteAsPlainText:(id)sender;
 @end
 
 #if !defined(__swift__) /* Swift sees the formal protocol */

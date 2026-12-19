@@ -111,6 +111,8 @@ APPKIT_EXPORT NSString *const NSFontSetChangedNotification;
 @property (readonly, strong) NSString *familyName;
 @property (readonly, strong) NSString *displayName;
 @property (readonly, strong) NSFontDescriptor *fontDescriptor;
+/* The same font at another size (API 23). */
+- (NSFont *)fontWithSize:(CGFloat)fontSize API_AVAILABLE(macos(14.0));
 
 @property (readonly, strong) NSFont *printerFont;
 @property (readonly, strong) NSFont *screenFont;

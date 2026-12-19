@@ -100,6 +100,9 @@ APPKIT_EXPORT NSString *const NSTextMovementUserInfoKey NS_SWIFT_NAME(NSText.mov
 - (void)replaceCharactersInRange:(NSRange)range withString:(NSString *)string;
 
 - (BOOL)readRTFDFromFile:(NSString *)path;
+/* An RTFD package: a directory holding the text as TXT.rtf. Attachments
+   are not written (the RTF writer does not write them yet). */
+- (BOOL)writeRTFDToFile:(NSString *)path atomically:(BOOL)flag;
 - (void)replaceCharactersInRange:(NSRange)range withRTF:(NSData *)rtf;
 - (void)replaceCharactersInRange:(NSRange)range withRTFD:(NSData *)rtfd;
 

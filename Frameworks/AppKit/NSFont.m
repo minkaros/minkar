@@ -558,6 +558,37 @@ static NSString *interFaceForWeight(NSFontWeight weight){
    return [self retain];
 }
 
+/* Minkar: the same face at another size (API 23; written from the session's
+   knowledge of the public page for NSFont fontWithSize:, without network
+   access to fetch it; to be checked by the audit). A size of 0 or less keeps
+   the receiver's, as fontWithDescriptor:size: keeps the descriptor's. A
+   font with digits of one width stays so; a font made from data (outside
+   the cache, which holds the installed fonts by name) keeps its own face,
+   not the installed font of its name. */
+-(NSFont *)fontWithSize:(CGFloat)fontSize {
+   BOOL          cached=NO;
+   unsigned long i;
+
+   if(fontSize<=0 || fontSize==_pointSize)
+    return [[self retain] autorelease];
+
+   if([self isKindOfClass:[NSFont_monospacedDigits class]])
+    return [NSFont_monospacedDigits fontWithFont:[NSFont fontWithName:_name size:fontSize]];
+
+   [_cacheLock lock];
+   for(i=0;i<_fontCacheSize;i++)
+    if(_fontCache[i]==self){
+     cached=YES;
+     break;
+    }
+   [_cacheLock unlock];
+
+   if(!cached && _cgFont!=NULL)
+    return [NSFont _fontWithGraphicsFont:_cgFont size:fontSize];
+
+   return [NSFont fontWithName:_name size:fontSize];
+}
+
 -(CGFloat)pointSize {
    return _pointSize;
 }
