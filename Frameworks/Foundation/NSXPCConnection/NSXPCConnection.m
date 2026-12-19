@@ -72,8 +72,11 @@
 #import <Foundation/NSValue.h>
 #import <Foundation/FoundationErrors.h>
 #import <objc/runtime.h>
+#import <CoreFoundation/CoreFoundation.h>
 #include <Block.h>
 #include <ctype.h>
+#include <dlfcn.h>
+#include <mach/message.h>
 #include <string.h>
 
 extern const char *_protocol_getMethodTypeEncoding(Protocol *proto, SEL sel,
@@ -632,9 +635,13 @@ static NSUInteger NSXPCInvocationIndex(NSUInteger arg, BOOL ofReply) {
 
 #pragma mark - Proxies
 
+@class _NSXPCCodeSigningRequirement;
+
 @interface NSXPCConnection ()
 - (instancetype)_initWithConnection:(xpc_connection_t)connection;
 - (xpc_connection_t)_connection;
+- (void)_setCodeSigningRequirement:(_NSXPCCodeSigningRequirement *)requirement;
+- (BOOL)_messageSatisfiesRequirement:(xpc_object_t)message;
 - (void)_sendInvocation:(NSInvocation *)invocation proxyID:(uint64_t)proxyID
               interface:(NSXPCInterface *)interface errorHandler:(void (^)(NSError *))errorHandler
             synchronous:(BOOL)synchronous;
@@ -1058,6 +1065,166 @@ static id NSXPCMakeReplyBlock(_NSXPCReplyContext *context) {
     return block;
 }
 
+#pragma mark - Code signing requirements
+
+/*
+ * -[NSXPCConnection setCodeSigningRequirement:] and
+ * -[NSXPCListener setConnectionCodeSigningRequirement:] (API 22), written
+ * from the session's knowledge of their public documentation pages
+ * (Foundation, NSXPCConnection and NSXPCListener), without network access
+ * to fetch them; to be checked by the audit. What the pages say: a
+ * requirement that is malformed raises an exception; when the other
+ * process does not satisfy it, or it cannot be verified, the connection
+ * is invalidated (for a listener, the incoming connection).
+ *
+ * The check is Security's: the requirement compiled with
+ * SecRequirementCreateWithString, the other process found by the audit
+ * token the kernel put in its message (SecCodeCopyGuestWithAttributes,
+ * kSecGuestAttributeAudit) and checked with SecCodeCheckValidity. Every
+ * message and every reply from the other process is checked before it is
+ * decoded, with that message's own token, so a process that took the pid
+ * of the one checked before is not taken for it. Nothing is ever taken
+ * without a successful check: when Security cannot be loaded, when a
+ * message has no token, or when any call fails, the message is dropped
+ * and the connection invalidated.
+ *
+ * Security.framework is built after Foundation, so it is loaded when a
+ * requirement is first set (dlopen), not linked. Its types and constants
+ * come from the tree's own Security headers (APSL 2.0,
+ * Frameworks/Security/OSX/libsecurity_codesigning/lib: CSCommon.h gives
+ * kSecCSDefaultFlags = 0; SecCode.h and SecRequirement.h the functions'
+ * prototypes; errSecSuccess is 0, Frameworks/Security/minkar/SecBaseErrors.h).
+ * The audit tokens come from libxpc (Libraries/Libsystem/libxpc:
+ * xpc_dictionary_get_audit_token, xpc_connection_get_audit_token), which
+ * takes them from the kernel's audit trailer of each message.
+ */
+
+extern void xpc_dictionary_get_audit_token(xpc_object_t message, audit_token_t *token);
+extern void xpc_connection_get_audit_token(xpc_connection_t connection, audit_token_t *token);
+
+#define NSXPCSecCSDefaultFlags 0u
+#define NSXPCErrSecSuccess     0
+
+static struct {
+    int32_t (*requirementCreateWithString)(CFStringRef text, uint32_t flags, CFTypeRef *requirement);
+    int32_t (*codeCopyGuestWithAttributes)(CFTypeRef host, CFDictionaryRef attributes, uint32_t flags,
+                                           CFTypeRef *guest);
+    int32_t (*codeCheckValidity)(CFTypeRef code, uint32_t flags, CFTypeRef requirement);
+    CFStringRef guestAttributeAudit;
+} NSXPCSecurity;
+
+static BOOL NSXPCLoadSecurity(void) {
+    static dispatch_once_t once;
+    static BOOL loaded;
+
+    dispatch_once(&once, ^{
+        void *handle = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_NOW | RTLD_LOCAL);
+        CFStringRef *audit;
+
+        if (handle == NULL) {
+            NSLog(@"NSXPCConnection: Security.framework cannot be loaded (%s); code signing requirements cannot be checked",
+                  dlerror() ?: "no error");
+            return;
+        }
+        *(void **)&NSXPCSecurity.requirementCreateWithString = dlsym(handle, "SecRequirementCreateWithString");
+        *(void **)&NSXPCSecurity.codeCopyGuestWithAttributes = dlsym(handle, "SecCodeCopyGuestWithAttributes");
+        *(void **)&NSXPCSecurity.codeCheckValidity = dlsym(handle, "SecCodeCheckValidity");
+        audit = (CFStringRef *)dlsym(handle, "kSecGuestAttributeAudit");
+        if (NSXPCSecurity.requirementCreateWithString == NULL || NSXPCSecurity.codeCopyGuestWithAttributes == NULL ||
+            NSXPCSecurity.codeCheckValidity == NULL || audit == NULL || *audit == NULL) {
+            NSLog(@"NSXPCConnection: Security.framework lacks the code signing functions; code signing requirements cannot be checked");
+            return;
+        }
+        NSXPCSecurity.guestAttributeAudit = *audit;
+        loaded = YES;
+    });
+    return loaded;
+}
+
+// A requirement as set: its text, and Security's compiled form (NULL when
+// Security could not be loaded, so that nothing satisfies it).
+@interface _NSXPCCodeSigningRequirement : NSObject {
+@public
+    NSString  *_text;
+    CFTypeRef  _requirement;
+}
+@end
+
+@implementation _NSXPCCodeSigningRequirement
+
+- (void)dealloc {
+    if (_requirement != NULL)
+        CFRelease(_requirement);
+}
+
+@end
+
+static char NSXPCRequirementKey;
+
+static _NSXPCCodeSigningRequirement *NSXPCMakeRequirement(NSString *text, SEL caller) {
+    _NSXPCCodeSigningRequirement *requirement;
+
+    if (![text isKindOfClass:[NSString class]])
+        [NSException raise:NSInvalidArgumentException format:@"%@: the requirement is not a string",
+            NSStringFromSelector(caller)];
+    requirement = [_NSXPCCodeSigningRequirement new];
+    requirement->_text = [text copy];
+    if (NSXPCLoadSecurity()) {
+        CFTypeRef compiled = NULL;
+        int32_t status = NSXPCSecurity.requirementCreateWithString((__bridge CFStringRef)text,
+                                                                    NSXPCSecCSDefaultFlags, &compiled);
+
+        if (status != NSXPCErrSecSuccess || compiled == NULL) {
+            if (compiled != NULL)
+                CFRelease(compiled);
+            [NSException raise:NSInvalidArgumentException
+                        format:@"%@: the code signing requirement \"%@\" is not valid (OSStatus %d)",
+                               NSStringFromSelector(caller), text, (int)status];
+        }
+        requirement->_requirement = compiled;
+    } else {
+        NSLog(@"NSXPCConnection: the code signing requirement \"%@\" cannot be compiled; "
+              @"no connection or message will satisfy it", text);
+    }
+    return requirement;
+}
+
+// Whether the process that sent the message whose audit token is token
+// satisfies requirement; *status says why not.
+static BOOL NSXPCTokenSatisfies(const audit_token_t *token, _NSXPCCodeSigningRequirement *requirement,
+                                int32_t *status) {
+    CFDataRef       data;
+    CFDictionaryRef attributes;
+    CFTypeRef       code = NULL;
+    const void     *key, *value;
+
+    *status = -1;
+    if (requirement == nil || requirement->_requirement == NULL || !NSXPCLoadSecurity())
+        return NO;
+    // No token (pid 0): nothing to check against.
+    if ((pid_t)token->val[5] <= 0)
+        return NO;
+    data = CFDataCreate(NULL, (const UInt8 *)token, sizeof(*token));
+    if (data == NULL)
+        return NO;
+    key = NSXPCSecurity.guestAttributeAudit;
+    value = data;
+    attributes = CFDictionaryCreate(NULL, &key, &value, 1, &kCFTypeDictionaryKeyCallBacks,
+                                    &kCFTypeDictionaryValueCallBacks);
+    CFRelease(data);
+    if (attributes == NULL)
+        return NO;
+    *status = NSXPCSecurity.codeCopyGuestWithAttributes(NULL, attributes, NSXPCSecCSDefaultFlags, &code);
+    CFRelease(attributes);
+    if (*status == NSXPCErrSecSuccess && code == NULL)
+        *status = -1;
+    if (*status == NSXPCErrSecSuccess)
+        *status = NSXPCSecurity.codeCheckValidity(code, NSXPCSecCSDefaultFlags, requirement->_requirement);
+    if (code != NULL)
+        CFRelease(code);
+    return *status == NSXPCErrSecSuccess;
+}
+
 #pragma mark - Connections
 
 @implementation NSXPCConnection {
@@ -1280,6 +1447,35 @@ static id NSXPCMakeReplyBlock(_NSXPCReplyContext *context) {
     xpc_connection_send_barrier(_xconnection, block);
 }
 
+- (void)setCodeSigningRequirement:(NSString *)requirement {
+    [self _setCodeSigningRequirement:NSXPCMakeRequirement(requirement, _cmd)];
+}
+
+// Kept beside the connection (an associated object): its instance
+// variables stay as they are.
+- (void)_setCodeSigningRequirement:(_NSXPCCodeSigningRequirement *)requirement {
+    objc_setAssociatedObject(self, &NSXPCRequirementKey, requirement, OBJC_ASSOCIATION_RETAIN);
+}
+
+// YES when no requirement is set, or the process that sent message
+// satisfies it. Otherwise the connection is invalidated.
+- (BOOL)_messageSatisfiesRequirement:(xpc_object_t)message {
+    _NSXPCCodeSigningRequirement *requirement = objc_getAssociatedObject(self, &NSXPCRequirementKey);
+    audit_token_t token;
+    int32_t status;
+
+    if (requirement == nil)
+        return YES;
+    memset(&token, 0, sizeof(token));
+    xpc_dictionary_get_audit_token(message, &token);
+    if (NSXPCTokenSatisfies(&token, requirement, &status))
+        return YES;
+    NSLog(@"NSXPCConnection: process %d does not satisfy the code signing requirement \"%@\" of %@ (OSStatus %d); "
+          @"the connection is invalidated", (int)(pid_t)token.val[5], requirement->_text, self, (int)status);
+    [self invalidate];
+    return NO;
+}
+
 - (NSString *)description {
     return [NSString stringWithFormat:@"<%s: %p%@%@ pid %d>", object_getClassName(self), self,
         _serviceName ? @" service " : @"", _serviceName ?: @"", [self processIdentifier]];
@@ -1356,6 +1552,8 @@ static id NSXPCMakeReplyBlock(_NSXPCReplyContext *context) {
 
     if (reply == NULL || reply == XPC_ERROR_CONNECTION_INVALID)
         errorCode = NSXPCConnectionInvalid;
+    else if (xpc_get_type(reply) == XPC_TYPE_DICTIONARY && ![self _messageSatisfiesRequirement:reply])
+        errorCode = NSXPCConnectionInvalid;
     else if (reply == XPC_ERROR_CONNECTION_INTERRUPTED)
         errorCode = NSXPCConnectionInterrupted;
     else if (xpc_get_type(reply) != XPC_TYPE_DICTIONARY || xpc_dictionary_get_uint64(reply, "e") != 0)
@@ -1389,7 +1587,8 @@ static id NSXPCMakeReplyBlock(_NSXPCReplyContext *context) {
     xpc_type_t type = xpc_get_type(event);
 
     if (type == XPC_TYPE_DICTIONARY) {
-        [self _handleMessage:event];
+        if ([self _messageSatisfiesRequirement:event])
+            [self _handleMessage:event];
     } else if (event == XPC_ERROR_CONNECTION_INTERRUPTED) {
         void (^handler)(void) = [self interruptionHandler];
 
@@ -1583,10 +1782,34 @@ static NSXPCListener *NSXPCServiceListener;
     _delegate = delegate;
 }
 
+- (void)setConnectionCodeSigningRequirement:(NSString *)requirement {
+    objc_setAssociatedObject(self, &NSXPCRequirementKey, NSXPCMakeRequirement(requirement, _cmd),
+                             OBJC_ASSOCIATION_RETAIN);
+}
+
 - (void)_acceptPeer:(xpc_connection_t)peer {
     NSXPCConnection *connection = [[NSXPCConnection alloc] _initWithConnection:peer];
     id <NSXPCListenerDelegate> delegate = _delegate;
     BOOL accepted = NO;
+    _NSXPCCodeSigningRequirement *requirement = objc_getAssociatedObject(self, &NSXPCRequirementKey);
+
+    if (requirement != nil) {
+        // The peer's token is that of its first message; the connection
+        // checks each message with its own (set first, so that nothing
+        // gets through before the connection is invalidated).
+        audit_token_t token;
+        int32_t status;
+
+        [connection _setCodeSigningRequirement:requirement];
+        memset(&token, 0, sizeof(token));
+        xpc_connection_get_audit_token(peer, &token);
+        if (!NSXPCTokenSatisfies(&token, requirement, &status)) {
+            NSLog(@"NSXPCListener: process %d does not satisfy the code signing requirement \"%@\" (OSStatus %d); "
+                  @"its connection is invalidated", (int)(pid_t)token.val[5], requirement->_text, (int)status);
+            [connection invalidate];
+            return;
+        }
+    }
 
     if ([delegate respondsToSelector:@selector(listener:shouldAcceptNewConnection:)])
         accepted = [delegate listener:self shouldAcceptNewConnection:connection];
