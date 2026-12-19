@@ -8,6 +8,7 @@
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
 #import <AVFoundation/AVMediaFormat.h>
+#import <AVFoundation/AVVideoSettings.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -18,6 +19,8 @@ FOUNDATION_EXPORT AVCaptureDeviceType const AVCaptureDeviceTypeBuiltInWideAngleC
 FOUNDATION_EXPORT AVCaptureDeviceType const AVCaptureDeviceTypeExternalUnknown;
 FOUNDATION_EXPORT AVCaptureDeviceType const AVCaptureDeviceTypeExternal;
 FOUNDATION_EXPORT AVCaptureDeviceType const AVCaptureDeviceTypeBuiltInMicrophone;
+FOUNDATION_EXPORT AVCaptureDeviceType const AVCaptureDeviceTypeMicrophone;
+FOUNDATION_EXPORT AVCaptureDeviceType const AVCaptureDeviceTypeContinuityCamera;
 
 FOUNDATION_EXPORT NSNotificationName const AVCaptureDeviceWasConnectedNotification;
 FOUNDATION_EXPORT NSNotificationName const AVCaptureDeviceWasDisconnectedNotification;
@@ -129,6 +132,36 @@ typedef NS_ENUM(NSInteger, AVCaptureDevicePosition) {
 @optional
 - (void)captureOutput:(AVCaptureOutput *)output didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer
        fromConnection:(id)connection;
+@end
+
+typedef NS_ENUM(NSInteger, AVCaptureFlashMode) {
+    AVCaptureFlashModeOff = 0,
+    AVCaptureFlashModeOn = 1,
+    AVCaptureFlashModeAuto = 2,
+};
+
+/* The settings of one photo: a new unique ID each, the format asked for
+   and the flash mode. */
+@interface AVCapturePhotoSettings : NSObject <NSCopying>
++ (instancetype)photoSettings;
++ (instancetype)photoSettingsWithFormat:(nullable NSDictionary<NSString *, id> *)format;
++ (instancetype)photoSettingsFromPhotoSettings:(AVCapturePhotoSettings *)photoSettings;
+@property (readonly) int64_t uniqueID;
+@property (nullable, readonly, copy) NSDictionary<NSString *, id> *format;
+@property AVCaptureFlashMode flashMode;
+@end
+
+@protocol AVCapturePhotoCaptureDelegate <NSObject>
+@end
+
+/* Still photos from a camera input. Minkar has no cameras, so an output
+   never has an active video connection: capturing raises
+   NSInvalidArgumentException, as documented for that case. */
+@interface AVCapturePhotoOutput : AVCaptureOutput
+@property (readonly) NSArray<NSNumber *> *availablePhotoPixelFormatTypes;
+@property (readonly) NSArray<AVVideoCodecType> *availablePhotoCodecTypes;
+@property (readonly) NSArray<NSNumber *> *supportedFlashModes;
+- (void)capturePhotoWithSettings:(AVCapturePhotoSettings *)settings delegate:(id<AVCapturePhotoCaptureDelegate>)delegate;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -23,3 +23,4 @@
 #import <AVFoundation/AVAudioPlayer.h>
 #import <AVFAudio/AVFAudio.h>
 #import <AVFoundation/AVSampleBufferDisplayLayer.h>
+#import <AVFoundation/AVSampleBufferAudioRenderer.h>
