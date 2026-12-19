@@ -388,6 +388,7 @@ LSSessionCopyTypesForTag(uint32_t tagClass, const char *tag, const char *conform
  */
 #include <minkar/stub.h>
 #include <stdint.h>
+#include <MacTypes.h>
 
 OSStatus _LSSetApplicationLaunchServicesServerConnectionStatus(uint64_t flags, void *connectionAllowed);
 OSStatus _LSSetApplicationLaunchServicesServerConnectionStatus(uint64_t flags, void *connectionAllowed) {
