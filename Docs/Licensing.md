@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->125 marks in 79 files: 25 Minkar's own, 38 waiting and 62 open (57 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->129 marks in 81 files: 25 Minkar's own, 39 waiting and 65 open (60 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -352,6 +352,9 @@ it).
 | `NSPersistentStoreCoordinator.m` (CoreData) | The string of `NSSQLiteManualVacuumOption` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name, as the store's other options there do |
 | `CNContactFetchRequest.m`, `CNContactStore.m` (Contacts) | The strings of the six contact keys (`CNContactGivenNameKey` …) and of `CNErrorDomain` (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name; the store has no contacts |
 | `DCAppAttestService.m` (DeviceCheck) | The string of `DCErrorDomain` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; the service is not supported |
+| `pcsclite.h` (PCSC) | Whether `SCARD_READERSTATE` is packed: the documentation gives its members, their types and their order, not their alignment (18 Dec 2026, group cr/keepassxc-libs). Waiting: no designated app calls `SCardGetStatusChange` | Each member's natural alignment. There is no reader, so only the PnP pseudo-reader and unknown names are answered |
+| `CFURLResources.c` (CoreFoundation) | The string of `NSURLContentTypeKey` (18 Dec 2026, group cr/keepassxc-libs) | It holds its own name (decided 16 Dec 2026): iTerm2 passes it back by symbol; `CFURLCopyResourcePropertyForKey` answers it, Foundation's `NSURL` does not yet |
+| `NSAccessibility.m`, `NSImageRep.m` (AppKit) | The strings of `NSAccessibilityLanguageAttribute` and `NSImageHintUserInterfaceLayoutDirection` (18 Dec 2026, group cr/keepassxc-libs) | Each holds its own name (decided 16 Dec 2026): KeePassXC passes them back by symbol; the hint changes nothing, as no image is drawn flipped |
 
 **The PS/2 and interrupt controllers' hardware values (14 Dec 2026, group unsourced-1).** The
 values of the 8042 controller, the PS/2 keyboard and mouse, the 8259 and the I/O APIC's version
