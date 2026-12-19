@@ -63,6 +63,7 @@ SRCS = 	NSFormatter.m \
 	NSScript/NSScriptCoercionHandler.m \
 	NSScript/NSScriptKeyValueCoding.m \
 	NSScript/NSScriptObjectSpecifiers.m \
+	NSScript/NSScriptStandardSuiteCommands.m \
 	NSEnumerator.m \
 	NSException/debugHelpers.m \
 	NSException/NSException.m \
@@ -439,6 +440,7 @@ CFLAGS.NSScriptSuiteRegistry.m = -fobjc-arc
 CFLAGS.NSScriptDefinitionReader.m = -fobjc-arc
 CFLAGS.NSScriptCoercionHandler.m = -fobjc-arc
 CFLAGS.NSScriptObjectSpecifiers.m = -fobjc-arc
+CFLAGS.NSScriptStandardSuiteCommands.m = -fobjc-arc
 CFLAGS.NSFileCoordinator.m = -fobjc-arc
 CFLAGS.NSUserActivity.m = -fobjc-arc
 CFLAGS.NSURLFileTypeMappings.m = -fobjc-arc
