@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->129 marks in 81 files: 25 Minkar's own, 39 waiting and 65 open (60 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->153 marks in 102 files: 25 Minkar's own, 39 waiting and 89 open (84 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -355,6 +355,25 @@ it).
 | `pcsclite.h` (PCSC) | Whether `SCARD_READERSTATE` is packed: the documentation gives its members, their types and their order, not their alignment (18 Dec 2026, group cr/keepassxc-libs). Waiting: no designated app calls `SCardGetStatusChange` | Each member's natural alignment. There is no reader, so only the PnP pseudo-reader and unknown names are answered |
 | `CFURLResources.c` (CoreFoundation) | The string of `NSURLContentTypeKey` (18 Dec 2026, group cr/keepassxc-libs) | It holds its own name (decided 16 Dec 2026): iTerm2 passes it back by symbol; `CFURLCopyResourcePropertyForKey` answers it, Foundation's `NSURL` does not yet |
 | `NSAccessibility.m`, `NSImageRep.m` (AppKit) | The strings of `NSAccessibilityLanguageAttribute` and `NSImageHintUserInterfaceLayoutDirection` (18 Dec 2026, group cr/keepassxc-libs) | Each holds its own name (decided 16 Dec 2026): KeePassXC passes them back by symbol; the hint changes nothing, as no image is drawn flipped |
+| `CMIOHardware.h` (CoreMediaIO) | The values of the system object, of the devices property's selector and of the result codes (19 Dec 2026, group cr/vscodium-libs; CoreAudio's same-named values were first used by analogy and removed) | Not defined: `CMIOObjectGetPropertyData` answers every property of every object as empty (no bytes, `noErr`), as there are no devices; a NULL address or `dataUsed` is `paramErr` |
+| `ForceFeedbackConstants.h` (ForceFeedback) | The values of `FF_OK` and the `FFERR_` codes (19 Dec 2026, group cr/vscodium-libs; COM's codes of the same meaning were first used and removed) | Not defined: the functions return COM's HRESULTs (`S_OK`, `E_INVALIDARG`, `E_NOINTERFACE`, from `CFPlugInCOM.h`) |
+| `GCController.m` (GameController) | The strings of `GCControllerDidConnectNotification`, `GCControllerDidDisconnectNotification` and the `GCHapticsLocality` values; the value of `GCHapticDurationInfinite` (19 Dec 2026, group cr/vscodium-libs) | Each string holds its own name (decided 16 Dec 2026); the duration is `INFINITY`, as the documentation describes it as infinite. No notification is ever posted |
+| `CHHapticPattern.m` (CoreHaptics) | The strings of the event types and parameter identifiers VSCodium imports (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name |
+| `CBManager.m` (CoreBluetooth) | The strings of the advertisement data keys and `CBCentralManagerScanOptionAllowDuplicatesKey` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name; no advertisement is ever reported |
+| `MLFeatureValue.m` (CoreML) | The string of `MLModelErrorDomain` (19 Dec 2026, group cr/vscodium-libs) | It holds its own name |
+| `StoreKit.m` (StoreKit) | The string of `SKErrorDomain` (19 Dec 2026, group cr/vscodium-libs) | It holds its own name |
+| `MediaAccessibility.c` (MediaAccessibility) | The string of `kMACaptionAppearanceSettingsChangedNotification` (19 Dec 2026, group cr/vscodium-libs) | It holds its own name; it is never posted |
+| `MPNowPlayingInfoCenter.m` (MediaPlayer) | The string of `MPNowPlayingInfoPropertyCurrentPlaybackDate` (19 Dec 2026, group cr/vscodium-libs) | It holds its own name, as the file's other keys |
+| `UserNotifications.m` (UserNotifications) | The string of `UNNotificationAttachmentOptionsTypeHintKey` (19 Dec 2026, group cr/vscodium-libs) | It holds its own name; notifications have no attachments yet |
+| `VTSession.c`, `VTSession.h` (VideoToolbox) | The strings of `kVTCompressionPropertyKey_EncoderID`, `_MaxKeyFrameIntervalDuration`, `_ReferenceBufferCount` and `kVTEncodeFrameOptionKey_BaseFrameQP` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name; no encoder is registered |
+| `CVConstants.c`, `CVPixelBuffer.h` (CoreVideo) | The string of `kCVImageBufferAmbientViewingEnvironmentKey` (19 Dec 2026, group cr/vscodium-libs) | It holds its own name |
+| `UTCoreTypes.h`, `UTCoreTypes.m` (UniformTypeIdentifiers) | The identifiers of `UTTypeInternetLocation` and `UTTypeInternetShortcut` (19 Dec 2026, group cr/vscodium-libs) | Each is its own name, a type nothing declares |
+| `ASWebAuthenticationSession.m` (AuthenticationServices) | The strings of `ASAuthorizationOperationLogin` and `ASAuthorizationOperationRefresh` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name |
+| `MTLCommandDescriptors.m` (Metal) | The strings of `MTLCommonCounterTimestamp`, `MTLCommonCounterSetTimestamp` and the three device notifications (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name; no device notification is ever posted |
+| `CIDetector.m` (CoreImage) | The strings of `CIDetectorTypeFace`, `CIDetectorTypeText`, `CIDetectorAccuracy`, `CIDetectorAccuracyLow` and `CIDetectorAccuracyHigh` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name |
+| `Vision.m` (Vision) | The strings of the 17 `VNBarcodeSymbology` values VSCodium imports (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name; no symbology is supported |
+| `AVCapture.m` (AVFoundation) | The strings of `AVCaptureDeviceTypeMicrophone` and `AVCaptureDeviceTypeContinuityCamera` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name; no device of either type exists |
+| `NSAccessibility.m`, `NSImageRep.m` (AppKit) | The strings of `NSAccessibilityRequiredAttribute` and `NSImageHintCTM` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name |
 
 **The PS/2 and interrupt controllers' hardware values (14 Dec 2026, group unsourced-1).** The
 values of the 8042 controller, the PS/2 keyboard and mouse, the 8259 and the I/O APIC's version
