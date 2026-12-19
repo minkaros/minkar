@@ -1,0 +1,24 @@
+CoreHaptics.framework: Minkar's own code (SPDX:BSD-2-Clause). No
+third-party code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 19 Dec 2026 (group cr/vscodium-libs),
+  from the public developer documentation of Core Haptics, its Objective-C
+  pages: CHHapticEvent, CHHapticEventParameter, CHHapticDynamicParameter,
+  CHHapticPattern (initWithEvents:parameters:error:, duration),
+  CHHapticEventType, CHHapticEventParameterID, CHHapticDynamicParameterID.
+  Names, signatures and types. The session wrote them from its knowledge
+  of those pages, without network access to fetch them; each page is to
+  be checked by the audit. Nothing was taken from the vendor's SDK,
+  headers or binaries, nor from disassembly.
+- Which classes and constants, and the install name: the symbol list of
+  VSCodium (~/vscodium-libs-importados.tsv, 19 Dec 2026); the versions,
+  1.0.0 and 1.0.0, from its load command (~/vscodium-libs-versiones.tsv).
+- The strings of the event type and of the parameter identifiers have no
+  source: each holds its own name, marked MINKAR-INTERFACE-UNSOURCED
+  (Docs/Licensing.md). The AHAP file format's documentation spells the
+  same things "HapticContinuous", "HapticIntensity", "HapticSharpness",
+  "HapticIntensityControl" and "HapticSharpnessControl" in its files; it
+  does not say those are the constants' strings, so it is not cited for
+  them.
+- Not provided: CHHapticEngine and the AHAP dictionary initializer, which
+  VSCodium does not import; Minkar has no haptic hardware.

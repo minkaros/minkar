@@ -67,6 +67,16 @@ OSStatus SecItemExport(CFTypeRef secItemOrArray, SecExternalFormat outputFormat,
                        const SecItemImportExportKeyParameters *keyParams, CFDataRef *exportedData);
 
 
+
+/* PKCS #12 (Crypto.c). The strings are those of the tree's APSL Security
+   (OSX/libsecurity_keychain/lib/SecImportExport.c). The items are given
+   back, not added to a keychain. */
+CF_EXPORT const CFStringRef kSecImportExportPassphrase;
+CF_EXPORT const CFStringRef kSecImportItemIdentity;
+CF_EXPORT const CFStringRef kSecImportItemCertChain;
+
+OSStatus SecPKCS12Import(CFDataRef pkcs12_data, CFDictionaryRef options, CFArrayRef *items);
+
 CF_IMPLICIT_BRIDGING_DISABLED
 
 #ifdef __cplusplus

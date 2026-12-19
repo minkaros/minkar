@@ -550,6 +550,45 @@ CFArrayRef CTFontCopyFeatures(CTFontRef font) {
 
 extern CFArrayRef _CGFontCopyVariationAxesWithTags(CGFontRef font,bool withTags);
 
+/*
+ * Not in the public interface; VSCodium imports it (19 Dec 2026). Its
+ * documented sibling's axes are given, after a noisy stub, since nothing
+ * says how the two differ.
+ */
+#include <minkar/stub.h>
+
+CFArrayRef CTFontCopyVariationAxesInternal(CTFontRef font);
+
+CFArrayRef CTFontCopyVariationAxesInternal(CTFontRef font) {
+   MINKAR_STUB();
+   return CTFontCopyVariationAxes(font);
+}
+
+/*
+ * Not in the public interface; VSCodium imports it (19 Dec 2026). Whether
+ * the descriptor names the system's user interface font (the font of
+ * kCTFontUIFontSystem), by its PostScript name.
+ */
+Boolean CTFontDescriptorIsSystemUIFont(CTFontDescriptorRef descriptor);
+
+Boolean CTFontDescriptorIsSystemUIFont(CTFontDescriptorRef descriptor) {
+   CFStringRef name, system;
+   CTFontRef font;
+   Boolean result = false;
+
+   if(descriptor==NULL || (name=CTFontDescriptorCopyAttribute(descriptor,kCTFontNameAttribute))==NULL)
+    return false;
+   if((font=CTFontCreateUIFontForLanguage(kCTFontUIFontSystem,0,NULL))!=NULL){
+    if((system=CTFontCopyPostScriptName(font))!=NULL){
+     result=CFEqual(name,system);
+     CFRelease(system);
+    }
+    CFRelease(font);
+   }
+   CFRelease(name);
+   return result;
+}
+
 /* The axes of a variable font, named by their tags as numbers. */
 CFArrayRef CTFontCopyVariationAxes(CTFontRef font) {
    CFArrayRef        axes;

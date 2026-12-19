@@ -114,9 +114,9 @@ static void setTemplateFromName(NSImage *image,NSString *name) {
     [image setTemplate:YES];
 }
 
-/* API 20: the system's symbols, Minkar's own art in AppKit's Symbols
-   folder (a PDF or PNG for each name), as template images. As on the
-   reference platform, a name the system does not have is nil. */
+/* API 20: the system's symbols, from AppKit's Symbols folder (a PDF for
+   each name, Phosphor's icons: symbols-fetch/README.md), as template images.
+   As on the reference platform, a name the system does not have is nil. */
 +(NSImage *)imageWithSystemSymbolName:(NSString *)symbolName accessibilityDescription:(NSString *)description {
    NSBundle *bundle=[NSBundle bundleForClass:[NSImage class]];
    NSString *path=nil;

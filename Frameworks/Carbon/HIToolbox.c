@@ -107,6 +107,10 @@ UInt8 LMGetKbdType(void) {
     return 40;
 }
 
+UInt8 LMGetKbdLast(void) {
+    return 0;
+}
+
 /* -- Text services documents -- */
 
 struct OpaqueTSMDocumentID {

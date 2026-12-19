@@ -30,8 +30,12 @@ const CFStringRef kSecInputIsAttributeName = CFSTR("InputIs");
 const CFStringRef kSecInputIsPlainText = CFSTR("PlainText");
 const CFStringRef kSecInputIsDigest = CFSTR("Digest");
 const CFStringRef kSecInputIsRaw = CFSTR("Raw");
+/* The strings of the tree's APSL Security
+   (OSX/libsecurity_transform/lib/SecEncryptTransform.cpp). */
+const CFStringRef kSecPaddingKey = CFSTR("SecPaddingKey");
+const CFStringRef kSecPaddingPKCS1Key = CFSTR("SecPaddingPKCS1Key");
 
-typedef enum { kindRead, kindDigest, kindVerify, kindGroup } Kind;
+typedef enum { kindRead, kindDigest, kindVerify, kindSign, kindGroup } Kind;
 
 struct __SecTransform {
     CFRuntimeBase base;
@@ -119,6 +123,18 @@ SecTransformRef SecVerifyTransformCreate(SecKeyRef key, CFDataRef signature, CFE
     t = create(kindVerify);
     CFDictionarySetValue(t->attributes, kSecKeyAttributeName, key);
     CFDictionarySetValue(t->attributes, kSecSignatureAttributeName, signature);
+    return t;
+}
+
+/* A signature with a private key (SecKeyCreateSignature). */
+SecTransformRef SecSignTransformCreate(SecKeyRef key, CFErrorRef *error) {
+    Transform *t;
+    if (key == NULL || CFGetTypeID(key) != SecKeyGetTypeID()) {
+        setError(error, kSecTransformErrorMissingParameter);
+        return NULL;
+    }
+    t = create(kindSign);
+    CFDictionarySetValue(t->attributes, kSecKeyAttributeName, key);
     return t;
 }
 
@@ -215,6 +231,33 @@ static const char *digestName(Transform *t) {
 
 static CFTypeRef execute(Transform *t, CFErrorRef *error);
 
+/* The SecKeyCreateSignature algorithm for the sign transform: PKCS #1
+   v1.5 for RSA (kSecPaddingKey, if set, must say so), X9.62 for ECDSA;
+   of a message, or of a digest (kSecInputIsDigest), with the transform's
+   digest; with kSecInputIsRaw, an RSA signature of the input as it is.
+   NULL when there is none (MD5, a raw EC signature, another padding). */
+static CFStringRef copySignAlgorithm(Transform *t) {
+    SecKeyRef key = (SecKeyRef)CFDictionaryGetValue(t->attributes, kSecKeyAttributeName);
+    CFTypeRef inputIs = CFDictionaryGetValue(t->attributes, kSecInputIsAttributeName);
+    CFTypeRef padding = CFDictionaryGetValue(t->attributes, kSecPaddingKey);
+    CFDictionaryRef attributes = SecKeyCopyAttributes(key);
+    Boolean rsa = attributes != NULL && CFEqual(CFDictionaryGetValue(attributes, kSecAttrKeyType), kSecAttrKeyTypeRSA);
+    Boolean ec = attributes != NULL && CFEqual(CFDictionaryGetValue(attributes, kSecAttrKeyType), kSecAttrKeyTypeECSECPrimeRandom);
+    const char *digest = digestName(t);
+
+    if (attributes != NULL)
+        CFRelease(attributes);
+    if ((!rsa && !ec) || (padding != NULL && (!rsa || !CFEqual(padding, kSecPaddingPKCS1Key))))
+        return NULL;
+    if (inputIs != NULL && CFEqual(inputIs, kSecInputIsRaw))
+        return rsa ? CFRetain(kSecKeyAlgorithmRSASignatureRaw) : NULL;
+    if (strcmp(digest, "MD5") == 0)
+        return NULL;
+    return CFStringCreateWithFormat(NULL, NULL, CFSTR("algid:sign:%s:%s-%s:%s"), rsa ? "RSA" : "ECDSA",
+                                    inputIs != NULL && CFEqual(inputIs, kSecInputIsDigest) ? "digest" : "message",
+                                    rsa ? "PKCS1v15" : "X962", digest);
+}
+
 static CFTypeRef inputOf(Transform *t, CFErrorRef *error) {
     if (t->source != NULL)
         return execute((Transform *)t->source, error);
@@ -266,6 +309,21 @@ static CFTypeRef execute(Transform *t, CFErrorRef *error) {
             setError(error, kSecTransformErrorInvalidAlgorithm);
         else
             output = CFRetain(ok ? kCFBooleanTrue : kCFBooleanFalse);
+    } else if (t->kind == kindSign) {
+        CFStringRef algorithm = copySignAlgorithm(t);
+        if (algorithm == NULL)
+            setError(error, kSecTransformErrorInvalidAlgorithm);
+        else {
+            CFErrorRef failure = NULL;
+            output = SecKeyCreateSignature((SecKeyRef)CFDictionaryGetValue(t->attributes, kSecKeyAttributeName),
+                                           algorithm, input, &failure);
+            CFRelease(algorithm);
+            if (output == NULL) {
+                if (failure != NULL)
+                    CFRelease(failure);
+                setError(error, kSecTransformErrorInvalidInput);
+            }
+        }
     }
     CFRelease(input);
     return output;

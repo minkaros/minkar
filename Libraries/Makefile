@@ -21,7 +21,7 @@ SUBDIR = CrashReporterClient .WAIT MiscLibs .WAIT objc4 .WAIT Libsystem .WAIT \
 	dyld libfirehose_kernel Libsystem/libresolv .WAIT \
 	openbsm/libbsm openbsm/libauditd \
 	openbsm/bin/auditd openbsm/bin/audit openbsm/bin/praudit openbsm/bin/auditreduce \
-	ICU zlib libffi libiconv OpenPAM OpenSSH mbedtls libaprutil libsandbox .WAIT bootstrap
+	ICU zlib libffi libiconv OpenPAM OpenSSH mbedtls libaprutil libsandbox libpm .WAIT bootstrap
 # Swift's runtime (swift, swift/tests) is built by Frameworks: its
 # Objective-C parts include Foundation's headers.
 SUBDIR_DEPEND_openbsm/libauditd =	openbsm/libbsm
@@ -30,7 +30,8 @@ SUBDIR_DEPEND_openbsm/bin/${p} =	openbsm/libbsm openbsm/libauditd
 .endfor
 SUBDIR_DEPEND_OpenSSH =	openbsm/libbsm OpenPAM
 # libaprutil-1.0 (APR-util's base64) and libsandbox.1 (on Minkar's own
-# sandbox): what the designated apps import of them.
+# sandbox): what the designated apps import of them. libpm: libpmenergy
+# and libpmsample, empty (VSCodium links them and uses nothing).
 
 # Don't try to link Foundation or System
 MK_OBJC_RUNTIME = no
@@ -261,9 +262,13 @@ CXXOBJ = ${.OBJDIR}/llvm_target/libcxx/lib/libc++.a
 # library's SOVERSION, which CMake writes as the compatibility version on
 # Darwin. Designated apps ask for 1.0.0 (iTerm2, VLC, KeepingYouAwake).
 LIBCXX_COMPAT_VERSION = 1.0.0
+# Minkar's own additions to libc++ (libcxx/): see each file.
 libcxx_dylib: libcxx
 	mkdir -p ${CXXLIB:H} ${CXXOBJ:H}
 	rm -f ${.OBJDIR}/libc++.1.dylib
+	${CXX} -c -O2 -std=c++20 -nostdinc++ -isystem ${MINKAR_SDKROOT}/usr/include/c++/v1 \
+	  ${LIBCXX_FLAGS} --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
+	  ${.CURDIR}/libcxx/typed_new.cpp -o ${.OBJDIR}/typed_new.o
 	${CC} -o ${.OBJDIR}/libc++.1.dylib -dylib -shared \
 	  -mmacos-version-min=${MACOS_VERSION_MIN} \
 	  -fuse-ld=${LD} --sysroot=${MINKAR_SDKROOT} \
@@ -273,6 +278,7 @@ libcxx_dylib: libcxx
 	  -Wl,-force_load,${.OBJDIR}/llvm_target/libcxx/lib/libc++.a \
 	  -Wl,-force_load,${.OBJDIR}/llvm_target/libcxx/lib/libc++abi.a \
 	  -Wl,-force_load,${.OBJDIR}/llvm_target/libcxx/lib/libc++experimental.a \
+	  ${.OBJDIR}/typed_new.o \
 	  ${RTOBJ} -L${MINKAR_SDKROOT}/usr/lib -lSystem #2>&1 | grep -v "addend too large"
 	rsync -cL ${.OBJDIR}/libc++.1.dylib ${CXXLIB}
 	ln -sf libc++.1.dylib ${MINKAR_SDKROOT}/usr/lib/libc++.dylib

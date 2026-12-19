@@ -491,6 +491,75 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
    [self selectTabViewItem:[_items lastObject]];
 }
 
+/* The next or previous item; nothing past either end. */
+-(void)selectNextTabViewItem:sender {
+   NSUInteger index=(_selectedItem==nil)?NSNotFound:[_items indexOfObjectIdenticalTo:_selectedItem];
+
+   if(index!=NSNotFound && index+1<[_items count])
+    [self selectTabViewItem:[_items objectAtIndex:index+1]];
+}
+
+-(void)selectPreviousTabViewItem:sender {
+   NSUInteger index=(_selectedItem==nil)?NSNotFound:[_items indexOfObjectIdenticalTo:_selectedItem];
+
+   if(index!=NSNotFound && index>0)
+    [self selectTabViewItem:[_items objectAtIndex:index-1]];
+}
+
+-(NSControlSize)controlSize {
+   return _controlSize;
+}
+
+/* The labels follow the size, as a tab view decoded from a nib does. */
+-(void)setControlSize:(NSControlSize)size {
+   _controlSize=size;
+   [_font release];
+   _font=[[NSFont systemFontOfSize:[NSFont systemFontSizeForControlSize:size]] retain];
+   [self setNeedsDisplay:YES];
+}
+
+/* The position and the border are the two halves of the tab view type. */
+-(NSTabPosition)tabPosition {
+   switch(_type){
+    case NSTopTabsBezelBorder: return NSTabPositionTop;
+    case NSLeftTabsBezelBorder: return NSTabPositionLeft;
+    case NSBottomTabsBezelBorder: return NSTabPositionBottom;
+    case NSRightTabsBezelBorder: return NSTabPositionRight;
+    default: return NSTabPositionNone;
+   }
+}
+
+-(NSTabViewBorderType)tabViewBorderType {
+   switch(_type){
+    case NSNoTabsLineBorder: return NSTabViewBorderTypeLine;
+    case NSNoTabsNoBorder: return NSTabViewBorderTypeNone;
+    default: return NSTabViewBorderTypeBezel;
+   }
+}
+
+-(void)setTabPosition:(NSTabPosition)position {
+   NSTabViewBorderType border=[self tabViewBorderType];
+
+   switch(position){
+    case NSTabPositionTop: [self setTabViewType:NSTopTabsBezelBorder]; break;
+    case NSTabPositionLeft: [self setTabViewType:NSLeftTabsBezelBorder]; break;
+    case NSTabPositionBottom: [self setTabViewType:NSBottomTabsBezelBorder]; break;
+    case NSTabPositionRight: [self setTabViewType:NSRightTabsBezelBorder]; break;
+    default:
+     [self setTabViewType:(border==NSTabViewBorderTypeLine)?NSNoTabsLineBorder:
+      (border==NSTabViewBorderTypeNone)?NSNoTabsNoBorder:NSNoTabsBezelBorder];
+     break;
+   }
+}
+
+/* Tabs are drawn with a bezel; without tabs the border is the one asked. */
+-(void)setTabViewBorderType:(NSTabViewBorderType)border {
+   if([self tabPosition]!=NSTabPositionNone)
+    return;
+   [self setTabViewType:(border==NSTabViewBorderTypeLine)?NSNoTabsLineBorder:
+    (border==NSTabViewBorderTypeNone)?NSNoTabsNoBorder:NSNoTabsBezelBorder];
+}
+
 -(void)takeSelectedTabViewItemFromSender:sender {
     if ([sender respondsToSelector:@selector(indexOfSelectedItem)])
         [self selectTabViewItemAtIndex:[sender indexOfSelectedItem]];

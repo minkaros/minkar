@@ -666,9 +666,11 @@ static void _NSMapCopyInRetain(NSMapTable *table,const void *object){
     NSMapRemove(self,key);
 }
 
+/* A nil key stores nothing and raises nothing: apps rely on it (iTerm2
+   indexes a window under an identifier it has not given it yet). */
 -(void)setObject:object forKey:key {
    if(key==nil)
-    [NSException raise:NSInvalidArgumentException format:@"-[NSMapTable setObject:forKey:]: nil key"];
+    return;
    if(object==nil){
     NSMapRemove(self,key);
     return;

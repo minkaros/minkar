@@ -1,0 +1,18 @@
+CryptoTokenKit.framework: Minkar's own code (SPDX:BSD-2-Clause). No
+third-party code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 19 Dec 2026 (group cr/vscodium-libs),
+  from the public developer documentation of CryptoTokenKit, its
+  Objective-C pages: TKTokenWatcher (init, initWithInsertionHandler:,
+  tokenIDs, setInsertionHandler:, addRemovalHandler:forTokenID:,
+  tokenInfoForTokenID:). Names, signatures and types. The session wrote
+  them from its knowledge of those pages, without network access to fetch
+  them; each page is to be checked by the audit. Nothing was taken from
+  the vendor's SDK, headers or binaries, nor from disassembly.
+- Which class, and the install name: the symbol list of VSCodium
+  (~/vscodium-libs-importados.tsv, 19 Dec 2026); the versions, 0.0.0 and
+  805.120.2, from its load command (~/vscodium-libs-versiones.tsv).
+- Behavior: Minkar has no token drivers (the tree's PC/SC sees no
+  reader), so the watcher lists no token and never calls its insertion
+  handler; a removal handler is called at once for a token that is not
+  present, as there is none.

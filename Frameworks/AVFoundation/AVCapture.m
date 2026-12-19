@@ -14,6 +14,10 @@ KEY(AVCaptureDeviceTypeBuiltInWideAngleCamera);
 KEY(AVCaptureDeviceTypeExternalUnknown);
 KEY(AVCaptureDeviceTypeExternal);
 KEY(AVCaptureDeviceTypeBuiltInMicrophone);
+/* MINKAR-INTERFACE-UNSOURCED: the strings of these two (VSCodium reads
+   them, 19 Dec 2026); each is its own name, as the keys above. */
+KEY(AVCaptureDeviceTypeMicrophone);
+KEY(AVCaptureDeviceTypeContinuityCamera);
 KEY(AVCaptureDeviceWasConnectedNotification);
 KEY(AVCaptureDeviceWasDisconnectedNotification);
 KEY(AVCaptureSessionDidStartRunningNotification);
@@ -234,6 +238,66 @@ KEY(AVCaptureSessionPreset1280x720);
         return;
     _running = NO;
     [[NSNotificationCenter defaultCenter] postNotificationName:AVCaptureSessionDidStopRunningNotification object:self];
+}
+
+@end
+
+@implementation AVCapturePhotoSettings
+
+static int64_t nextPhotoID(void) {
+    static int64_t last;
+    return __atomic_add_fetch(&last, 1, __ATOMIC_RELAXED);
+}
+
++ (instancetype)photoSettings {
+    return [self photoSettingsWithFormat:nil];
+}
+
++ (instancetype)photoSettingsWithFormat:(NSDictionary<NSString *, id> *)format {
+    AVCapturePhotoSettings *settings = [[self alloc] init];
+    settings->_format = [format copy];
+    return settings;
+}
+
++ (instancetype)photoSettingsFromPhotoSettings:(AVCapturePhotoSettings *)photoSettings {
+    AVCapturePhotoSettings *settings = [self photoSettingsWithFormat:photoSettings.format];
+    settings.flashMode = photoSettings.flashMode;
+    return settings;
+}
+
+- (instancetype)init {
+    if ((self = [super init]) != nil)
+        _uniqueID = nextPhotoID();
+    return self;
+}
+
+/* A copy keeps the unique ID: it is the same photo's settings. */
+- (id)copyWithZone:(NSZone *)zone {
+    AVCapturePhotoSettings *copy = [[[self class] allocWithZone:zone] init];
+    copy->_uniqueID = _uniqueID;
+    copy->_format = _format;
+    copy->_flashMode = _flashMode;
+    return copy;
+}
+
+@end
+
+@implementation AVCapturePhotoOutput
+
+- (NSArray<NSNumber *> *)availablePhotoPixelFormatTypes {
+    return @[];
+}
+
+- (NSArray<AVVideoCodecType> *)availablePhotoCodecTypes {
+    return @[];
+}
+
+- (NSArray<NSNumber *> *)supportedFlashModes {
+    return @[];
+}
+
+- (void)capturePhotoWithSettings:(AVCapturePhotoSettings *)settings delegate:(id<AVCapturePhotoCaptureDelegate>)delegate {
+    [NSException raise:NSInvalidArgumentException format:@"%@: no active and enabled video connection", self];
 }
 
 @end

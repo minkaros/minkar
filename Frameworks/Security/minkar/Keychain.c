@@ -3,7 +3,7 @@
  * Copyright (c) 2026 The Minkar contributors
  * Part of Minkar.
  *
- * The user's password items, in ~/Library/Keychains/items.plist: an array
+ * The user's password and key items, in ~/Library/Keychains/items.plist: an array
  * of dictionaries, each with its class, attributes (under the attribute
  * names, which are the four-character tags of the older API), its data
  * and an identifier. SHORTCUT(19.6.0): readable by the user only (mode
@@ -18,6 +18,8 @@
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <dispatch/dispatch.h>
+#include <CommonCrypto/CommonDigest.h>
 #include <minkar/stub.h>
 
 const CFStringRef kSecClass = CFSTR("class");
@@ -123,11 +125,22 @@ const CFStringRef kSecUseAuthenticationUIAllow = CFSTR("u_AuthUIA");
 const CFStringRef kSecUseAuthenticationUIFail = CFSTR("u_AuthUIF");
 const CFStringRef kSecUseAuthenticationUISkip = CFSTR("u_AuthUIS");
 
+/* The strings of these, from the tree's APSL Security
+   (OSX/sec/Security/SecItemConstants.c; kSecAttrAccess from
+   OSX/libsecurity_keychain/lib/SecItemConstants.c). */
+const CFStringRef kSecAttrAccess = CFSTR("acls");
+const CFStringRef kSecMatchIssuers = CFSTR("m_Issuers");
+const CFStringRef kSecMatchSubjectContains = CFSTR("m_SubjectContains");
+const CFStringRef kSecMatchValidOnDate = CFSTR("m_ValidOnDate");
+const CFStringRef kSecUseAuthenticationContext = CFSTR("u_AuthCtx");
+
 #define kItemClassKey CFSTR("class")
 #define kItemDataKey CFSTR("v_Data")
 #define kItemIDKey CFSTR("_id")
 /* An item's access control, as a property list (SecAccessControl.c). */
 #define kItemAccessKey CFSTR("_accc")
+/* An item's access (kSecAttrAccess), as a property list (Access.c). */
+#define kItemACLKey CFSTR("_acls")
 
 /* ---- The store ---- */
 
@@ -247,6 +260,24 @@ static SecKeychainRef createKeychain(Boolean isStore) {
     return k;
 }
 
+/* The user's domain has the store as its default; there is no system
+   keychain, and no removable one in the dynamic domain. */
+OSStatus SecKeychainCopyDomainDefault(SecPreferencesDomain domain, SecKeychainRef *keychain) {
+    if (keychain == NULL)
+        return errSecParam;
+    *keychain = NULL;
+    switch (domain) {
+    case kSecPreferencesDomainUser:
+        return SecKeychainCopyDefault(keychain);
+    case kSecPreferencesDomainSystem:
+    case kSecPreferencesDomainCommon:
+    case kSecPreferencesDomainDynamic:
+        return errSecNoDefaultKeychain;
+    default:
+        return errSecParam;
+    }
+}
+
 OSStatus SecKeychainCopyDefault(SecKeychainRef *keychain) {
     if (keychain == NULL)
         return errSecParam;
@@ -319,7 +350,8 @@ static Boolean isControlKey(CFStringRef key) {
     return CFStringHasPrefix(key, CFSTR("m_")) || CFStringHasPrefix(key, CFSTR("r_")) || CFStringHasPrefix(key, CFSTR("v_")) ||
            CFStringHasPrefix(key, CFSTR("u_")) || CFEqual(key, kSecClass) || CFEqual(key, kSecUseDataProtectionKeychain) ||
            CFEqual(key, kSecAttrSynchronizable) || CFEqual(key, kSecAttrAccessible) || CFEqual(key, kItemIDKey) ||
-           CFEqual(key, kSecAttrAccessControl) || CFEqual(key, kItemAccessKey);
+           CFEqual(key, kSecAttrAccessControl) || CFEqual(key, kItemAccessKey) ||
+           CFEqual(key, kSecAttrAccess) || CFEqual(key, kItemACLKey);
 }
 
 static Boolean valuesMatch(CFTypeRef want, CFTypeRef have, Boolean caseInsensitive) {
@@ -360,6 +392,24 @@ static Boolean wants(CFDictionaryRef query, CFStringRef key) {
     return value != NULL && CFEqual(value, kCFBooleanTrue);
 }
 
+/* A key item's reference is its key; any other's, a keychain item. */
+static CFTypeRef copyRef(CFDictionaryRef item) {
+    CFTypeRef data;
+    if (CFEqual(CFDictionaryGetValue(item, kItemClassKey), kSecClassKey) &&
+        (data = CFDictionaryGetValue(item, kItemDataKey)) != NULL) {
+        const void *keys[] = { kSecAttrKeyType, kSecAttrKeyClass };
+        const void *values[] = { CFDictionaryGetValue(item, kSecAttrKeyType), CFDictionaryGetValue(item, kSecAttrKeyClass) };
+        if (values[0] == NULL || values[1] == NULL)
+            return NULL;
+        CFDictionaryRef attributes = CFDictionaryCreate(NULL, keys, values, 2, &kCFTypeDictionaryKeyCallBacks,
+                                                        &kCFTypeDictionaryValueCallBacks);
+        SecKeyRef key = SecKeyCreateWithData(data, attributes, NULL);
+        CFRelease(attributes);
+        return key;
+    }
+    return createItemRef(item);
+}
+
 static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
     Boolean data = wants(query, kSecReturnData), attributes = wants(query, kSecReturnAttributes);
     Boolean ref = wants(query, kSecReturnRef), persistent = wants(query, kSecReturnPersistentRef);
@@ -370,7 +420,7 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
         return bytes != NULL ? CFRetain(bytes) : CFDataCreate(NULL, NULL, 0);
     }
     if (count == 1 && ref)
-        return createItemRef(item);
+        return copyRef(item);
     if (count == 1 && persistent)
         return CFStringCreateExternalRepresentation(NULL, CFDictionaryGetValue(item, kItemIDKey), kCFStringEncodingUTF8, 0);
     CFMutableDictionaryRef result = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
@@ -379,7 +429,8 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
         const void *keys[n], *values[n];
         CFDictionaryGetKeysAndValues(item, keys, values);
         for (CFIndex i = 0; i < n; i++)
-            if (!CFEqual(keys[i], kItemDataKey) && !CFEqual(keys[i], kItemIDKey) && !CFEqual(keys[i], kItemAccessKey))
+            if (!CFEqual(keys[i], kItemDataKey) && !CFEqual(keys[i], kItemIDKey) && !CFEqual(keys[i], kItemAccessKey) &&
+                !CFEqual(keys[i], kItemACLKey))
                 CFDictionarySetValue(result, keys[i], values[i]);
         /* An item kept before the protection was stored has the default. */
         if (!CFDictionaryContainsKey(result, kSecAttrAccessible))
@@ -393,9 +444,11 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
     if (data && CFDictionaryGetValue(item, kItemDataKey) != NULL)
         CFDictionarySetValue(result, kSecValueData, CFDictionaryGetValue(item, kItemDataKey));
     if (ref) {
-        SecKeychainItemRef r = createItemRef(item);
-        CFDictionarySetValue(result, kSecValueRef, r);
-        CFRelease(r);
+        CFTypeRef r = copyRef(item);
+        if (r != NULL) {
+            CFDictionarySetValue(result, kSecValueRef, r);
+            CFRelease(r);
+        }
     }
     return result;
 }
@@ -416,7 +469,8 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
  * need no authentication.
  */
 static Boolean needsUser(CFDictionaryRef item) {
-    return _SecAccessControlPropertyListNeedsUser(CFDictionaryGetValue(item, kItemAccessKey));
+    return _SecAccessControlPropertyListNeedsUser(CFDictionaryGetValue(item, kItemAccessKey)) ||
+           !_SecAccessPropertyListTrustsCaller(CFDictionaryGetValue(item, kItemACLKey));
 }
 
 typedef enum { kUIAllow, kUIFail, kUISkip } AuthenticationUI;
@@ -480,9 +534,10 @@ static Boolean sameIdentity(CFDictionaryRef a, CFDictionaryRef b) {
     CFTypeRef cls = CFDictionaryGetValue(a, kItemClassKey);
     if (!CFEqual(cls, CFDictionaryGetValue(b, kItemClassKey)))
         return false;
-    Boolean inet = CFEqual(cls, kSecClassInternetPassword);
-    const CFStringRef *keys = inet ? internet : generic;
-    size_t n = inet ? 7 : 2;
+    static const CFStringRef key[] = { CFSTR("klbl"), CFSTR("atag"), CFSTR("type"), CFSTR("kcls"), CFSTR("bsiz") };
+    Boolean inet = CFEqual(cls, kSecClassInternetPassword), isKey = CFEqual(cls, kSecClassKey);
+    const CFStringRef *keys = isKey ? key : inet ? internet : generic;
+    size_t n = isKey ? 5 : inet ? 7 : 2;
     for (size_t i = 0; i < n; i++)
         if (!valuesMatch(CFDictionaryGetValue(a, keys[i]), CFDictionaryGetValue(b, keys[i]), false))
             return false;
@@ -490,7 +545,132 @@ static Boolean sameIdentity(CFDictionaryRef a, CFDictionaryRef b) {
 }
 
 static Boolean supportedClass(CFTypeRef cls) {
-    return cls != NULL && (CFEqual(cls, kSecClassGenericPassword) || CFEqual(cls, kSecClassInternetPassword));
+    return cls != NULL && (CFEqual(cls, kSecClassGenericPassword) || CFEqual(cls, kSecClassInternetPassword) ||
+                           CFEqual(cls, kSecClassKey));
+}
+
+/* ---- Keys as items ---- */
+
+/*
+ * A key item keeps the key's external representation as its data, with
+ * its type, class and size; its application label is, as documented for
+ * asymmetric keys, the SHA-1 of its public key (the public key's external
+ * representation). From kSecValueRef (a SecKey) or kSecValueData with
+ * kSecAttrKeyType and kSecAttrKeyClass.
+ */
+static OSStatus addKeyAttributes(CFMutableDictionaryRef item, CFDictionaryRef attributes) {
+    CFTypeRef ref = CFDictionaryGetValue(attributes, kSecValueRef);
+    CFDataRef data = NULL;
+    SecKeyRef key = NULL;
+
+    if (ref != NULL) {
+        if (CFGetTypeID(ref) != SecKeyGetTypeID())
+            return errSecParam;
+        key = (SecKeyRef)CFRetain(ref);
+    } else if ((data = CFDictionaryGetValue(attributes, kSecValueData)) != NULL && CFGetTypeID(data) == CFDataGetTypeID())
+        key = SecKeyCreateWithData(data, attributes, NULL);
+    if (key == NULL)
+        return errSecParam;
+    CFDataRef external = SecKeyCopyExternalRepresentation(key, NULL);
+    CFDictionaryRef described = SecKeyCopyAttributes(key);
+    SecKeyRef publicKey = SecKeyCopyPublicKey(key);
+    CFDataRef publicData = publicKey != NULL ? SecKeyCopyExternalRepresentation(publicKey, NULL) : NULL;
+    OSStatus status = errSecParam;
+    if (external != NULL && described != NULL) {
+        CFDictionarySetValue(item, kItemDataKey, external);
+        CFDictionarySetValue(item, kSecAttrKeyType, CFDictionaryGetValue(described, kSecAttrKeyType));
+        CFDictionarySetValue(item, kSecAttrKeyClass, CFDictionaryGetValue(described, kSecAttrKeyClass));
+        CFDictionarySetValue(item, kSecAttrKeySizeInBits, CFDictionaryGetValue(described, kSecAttrKeySizeInBits));
+        if (!CFDictionaryContainsKey(item, kSecAttrApplicationLabel) && publicData != NULL) {
+            unsigned char hash[CC_SHA1_DIGEST_LENGTH];
+            CC_SHA1(CFDataGetBytePtr(publicData), (CC_LONG)CFDataGetLength(publicData), hash);
+            CFDataRef label = CFDataCreate(NULL, hash, sizeof(hash));
+            CFDictionarySetValue(item, kSecAttrApplicationLabel, label);
+            CFRelease(label);
+        }
+        status = errSecSuccess;
+    }
+    if (external != NULL) CFRelease(external);
+    if (described != NULL) CFRelease(described);
+    if (publicData != NULL) CFRelease(publicData);
+    if (publicKey != NULL) CFRelease(publicKey);
+    CFRelease(key);
+    return status;
+}
+
+/* ---- Keychain events ---- */
+
+/*
+ * The callbacks SecKeychainAddCallback registered hear of the items this
+ * process adds, updates and deletes, on the main queue, as events reach
+ * a client on the reference platform through its run loop. There is no
+ * keychain server, so other processes' changes are not heard of.
+ */
+typedef struct { SecKeychainCallback function; SecKeychainEventMask mask; void *context; } Callback;
+
+static pthread_mutex_t sCallbackLock = PTHREAD_MUTEX_INITIALIZER;
+static Callback *sCallbacks;
+static size_t sCallbackCount;
+
+OSStatus SecKeychainAddCallback(SecKeychainCallback callbackFunction, SecKeychainEventMask eventMask, void *userContext) {
+    OSStatus status = errSecSuccess;
+    if (callbackFunction == NULL)
+        return errSecParam;
+    pthread_mutex_lock(&sCallbackLock);
+    for (size_t i = 0; i < sCallbackCount; i++)
+        if (sCallbacks[i].function == callbackFunction)
+            status = errSecDuplicateCallback;
+    if (status == errSecSuccess) {
+        Callback *grown = realloc(sCallbacks, (sCallbackCount + 1) * sizeof(Callback));
+        if (grown == NULL)
+            status = errSecAllocate;
+        else {
+            sCallbacks = grown;
+            sCallbacks[sCallbackCount++] = (Callback){ callbackFunction, eventMask, userContext };
+        }
+    }
+    pthread_mutex_unlock(&sCallbackLock);
+    return status;
+}
+
+typedef struct { SecKeychainEvent event; CFDictionaryRef item; } Event;
+
+static void deliver(void *context) {
+    Event *e = context;
+    SecKeychainCallbackInfo info = { 0, NULL, NULL, getpid() };
+    size_t count;
+    Callback *copy;
+
+    pthread_mutex_lock(&sCallbackLock);
+    count = sCallbackCount;
+    copy = count > 0 ? malloc(count * sizeof(Callback)) : NULL;
+    if (copy != NULL)
+        memcpy(copy, sCallbacks, count * sizeof(Callback));
+    pthread_mutex_unlock(&sCallbackLock);
+    if (copy != NULL) {
+        info.item = createItemRef(e->item);
+        info.keychain = createKeychain(true);
+        for (size_t i = 0; i < count; i++)
+            if (copy[i].mask & (1u << e->event))
+                copy[i].function(e->event, &info, copy[i].context);
+        if (info.item != NULL) CFRelease(info.item);
+        if (info.keychain != NULL) CFRelease(info.keychain);
+        free(copy);
+    }
+    CFRelease(e->item);
+    free(e);
+}
+
+static void notify(SecKeychainEvent event, CFDictionaryRef item) {
+    Event *e;
+    pthread_mutex_lock(&sCallbackLock);
+    Boolean anyone = sCallbackCount > 0;
+    pthread_mutex_unlock(&sCallbackLock);
+    if (!anyone || (e = malloc(sizeof(Event))) == NULL)
+        return;
+    e->event = event;
+    e->item = CFDictionaryCreateCopy(NULL, item);
+    dispatch_async_f(dispatch_get_main_queue(), e, deliver);
 }
 
 OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
@@ -516,6 +696,9 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
     CFTypeRef keychain = CFDictionaryGetValue(attributes, kSecUseKeychain);
     if (keychain != NULL && !includesStore(keychain, &bad))
         return bad ? errSecParam : errSecNoSuchKeychain;
+    CFTypeRef acls = CFDictionaryGetValue(attributes, kSecAttrAccess);
+    if (acls != NULL && !_SecIsAccess(acls))
+        return errSecParam;
     CFMutableDictionaryRef item = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
     CFIndex n = CFDictionaryGetCount(attributes);
     const void *keys[n], *values[n];
@@ -524,6 +707,18 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
         if (!isControlKey(keys[i]))
             CFDictionarySetValue(item, keys[i], values[i]);
     CFDictionarySetValue(item, kItemClassKey, cls);
+    if (acls != NULL) {
+        CFArrayRef plist = _SecAccessCopyPropertyList((SecAccessRef)acls);
+        CFDictionarySetValue(item, kItemACLKey, plist);
+        CFRelease(plist);
+    }
+    if (CFEqual(cls, kSecClassKey)) {
+        OSStatus keyStatus = addKeyAttributes(item, attributes);
+        if (keyStatus != errSecSuccess) {
+            CFRelease(item);
+            return keyStatus;
+        }
+    }
     /* The item's protection is one of its attributes (kSecAttrAccessible,
        returned with kSecReturnAttributes): the one given, the access
        control's, or kSecAttrAccessibleWhenUnlocked, the documented
@@ -543,7 +738,7 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
         }
     }
     CFTypeRef data = CFDictionaryGetValue(attributes, kSecValueData);
-    if (data != NULL && CFGetTypeID(data) == CFDataGetTypeID())
+    if (data != NULL && CFGetTypeID(data) == CFDataGetTypeID() && !CFEqual(cls, kSecClassKey))
         CFDictionarySetValue(item, kItemDataKey, data);
     CFDateRef now = CFDateCreate(NULL, CFAbsoluteTimeGetCurrent());
     CFDictionarySetValue(item, kSecAttrCreationDate, now);
@@ -568,6 +763,8 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
         status = writeItems(items);
     }
     unlockStore(lock);
+    if (status == errSecSuccess)
+        notify(kSecAddEvent, item);
     if (status == errSecSuccess && result != NULL &&
         (wants(attributes, kSecReturnData) || wants(attributes, kSecReturnAttributes) || wants(attributes, kSecReturnRef)))
         *result = resultFor(item, attributes);
@@ -645,6 +842,7 @@ OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate
     if (CFDictionaryGetValue(attributesToUpdate, kSecAttrAccessControl) != NULL)
         return errSecParam;
     AuthenticationUI ui = authenticationUI(query);
+    CFMutableArrayRef updated = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
     int lock = lockStore();
     CFMutableArrayRef items = readItems();
     status = errSecItemNotFound;
@@ -666,12 +864,16 @@ OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate
         CFDictionarySetValue(changed, kSecAttrModificationDate, now);
         CFRelease(now);
         CFArraySetValueAtIndex(items, i, changed);
+        CFArrayAppendValue(updated, changed);
         CFRelease(changed);
         status = errSecSuccess;
     }
     if (status == errSecSuccess)
         status = writeItems(items);
     unlockStore(lock);
+    for (CFIndex i = 0, n = CFArrayGetCount(updated); status == errSecSuccess && i < n; i++)
+        notify(kSecUpdateEvent, CFArrayGetValueAtIndex(updated, i));
+    CFRelease(updated);
     CFRelease(items);
     return status;
 }
@@ -687,14 +889,19 @@ OSStatus SecItemDelete(CFDictionaryRef query) {
     int lock = lockStore();
     CFMutableArrayRef items = readItems();
     OSStatus status = errSecItemNotFound;
+    CFMutableArrayRef deleted = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
     for (CFIndex i = CFArrayGetCount(items) - 1; i >= 0; i--)
         if (itemMatches(CFArrayGetValueAtIndex(items, i), query)) {
+            CFArrayAppendValue(deleted, CFArrayGetValueAtIndex(items, i));
             CFArrayRemoveValueAtIndex(items, i);
             status = errSecSuccess;
         }
     if (status == errSecSuccess)
         status = writeItems(items);
     unlockStore(lock);
+    for (CFIndex i = 0, n = CFArrayGetCount(deleted); status == errSecSuccess && i < n; i++)
+        notify(kSecDeleteEvent, CFArrayGetValueAtIndex(deleted, i));
+    CFRelease(deleted);
     CFRelease(items);
     return status;
 }

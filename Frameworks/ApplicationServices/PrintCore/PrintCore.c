@@ -550,12 +550,38 @@ OSStatus PMPrinterGetPaperList(PMPrinter printer, CFArrayRef *paperList) {
     return kPMNoError;
 }
 
+/* The resolution a job asked for (PMPrinterSetOutputResolution), kept in
+   its print settings under a key of Minkar's own: the horizontal and
+   vertical resolutions, in dots per inch. */
+#define kOutputResolutionKey CFSTR("org.minkar.PrintCore.OutputResolution")
+
 OSStatus PMPrinterGetOutputResolution(PMPrinter printer, PMPrintSettings printSettings, PMResolution *res) {
-    (void)printSettings;
+    CFTypeRef kept = NULL;
     if (kindOf(printer) != kPrinter || res == NULL)
         return kPMInvalidParameter;
     *res = printer->resolution;
+    if (kindOf(printSettings) == kSettings && PMPrintSettingsGetValue(printSettings, kOutputResolutionKey, &kept) == kPMNoError &&
+        CFGetTypeID(kept) == CFArrayGetTypeID() && CFArrayGetCount(kept) == 2) {
+        CFNumberGetValue(CFArrayGetValueAtIndex(kept, 0), kCFNumberDoubleType, &res->hRes);
+        CFNumberGetValue(CFArrayGetValueAtIndex(kept, 1), kCFNumberDoubleType, &res->vRes);
+    }
     return kPMNoError;
+}
+
+/* The resolution to print the job at, in its print settings. */
+OSStatus PMPrinterSetOutputResolution(PMPrinter printer, PMPrintSettings printSettings, const PMResolution *res) {
+    if (kindOf(printer) != kPrinter || res == NULL || res->hRes <= 0 || res->vRes <= 0)
+        return kPMInvalidParameter;
+    if (kindOf(printSettings) != kSettings)
+        return kPMInvalidPrintSettings;
+    CFNumberRef numbers[2] = { CFNumberCreate(NULL, kCFNumberDoubleType, &res->hRes),
+                               CFNumberCreate(NULL, kCFNumberDoubleType, &res->vRes) };
+    CFArrayRef value = CFArrayCreate(NULL, (const void **)numbers, 2, &kCFTypeArrayCallBacks);
+    CFRelease(numbers[0]);
+    CFRelease(numbers[1]);
+    OSStatus status = PMPrintSettingsSetValue(printSettings, kOutputResolutionKey, value, false);
+    CFRelease(value);
+    return status;
 }
 
 OSStatus PMPrinterGetPrinterResolutionCount(PMPrinter printer, UInt32 *countP) {

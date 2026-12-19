@@ -1,0 +1,29 @@
+StoreKit.framework: Minkar's own code (SPDX:BSD-2-Clause). No third-party
+code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 19 Dec 2026 (group cr/vscodium-libs),
+  from the public developer documentation of StoreKit (the original API),
+  its Objective-C pages: SKRequest and SKRequestDelegate,
+  SKProductsRequest and SKProductsRequestDelegate, SKProductsResponse,
+  SKProduct, SKPayment, SKMutablePayment, SKPaymentTransaction and
+  SKPaymentTransactionState, SKPaymentQueue and
+  SKPaymentTransactionObserver, SKErrorDomain and SKErrorCode. Names,
+  signatures, types and the enumerations' values. The session wrote them
+  from its knowledge of those pages, without network access to fetch
+  them; each page is to be checked by the audit. Nothing was taken from
+  the vendor's SDK, headers or binaries, nor from disassembly.
+- Which classes, and the install name: the symbol list of VSCodium
+  (~/vscodium-libs-importados.tsv, 19 Dec 2026); the versions, 1.0.0 and
+  379.0.0, from its load command (~/vscodium-libs-versiones.tsv). The
+  other classes are the ones those need (their superclasses, the
+  response, the product, the transaction).
+- The string of SKErrorDomain has no source: it holds its own name,
+  marked MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md).
+- Behavior: Minkar has no app store. canMakePayments is NO. A product
+  request, a payment and restoring purchases are noisy stubs
+  (NSUnimplementedMethod) that fail as the documentation describes a
+  failure: the request's delegate gets request:didFailWithError:, a
+  payment becomes a failed transaction (SKErrorPaymentNotAllowed) that
+  the observers are told of, and restoring ends with
+  paymentQueue:restoreCompletedTransactionsFailedWithError:. Nothing is
+  ever bought or restored.

@@ -6,6 +6,9 @@
 #import <UniformTypeIdentifiers/UTType.h>
 #import <CoreServices/CoreServices.h>
 
+NSString *const UTTagClassFilenameExtension = @"public.filename-extension";
+NSString *const UTTagClassMIMEType = @"public.mime-type";
+
 @implementation UTType {
     NSString *_identifier;
 }

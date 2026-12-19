@@ -29,7 +29,10 @@ SRCS= \
 	CATransform3D.m \
 	CATransition.m \
 	CAValueFunction.m \
-	CAWindowOpenGLContext.m
+	CAWindowOpenGLContext.m \
+	CATransformLayer.m \
+	CAEDRMetadata.m \
+	CAMetalDisplayLink.m
 
 HEADERS= \
 	CAAction.h \
@@ -59,6 +62,9 @@ HEADERS= \
 	CATransition.h \
 	CAValueFunction.h \
 	CAWindowOpenGLContext.h \
+	CATransformLayer.h \
+	CAEDRMetadata.h \
+	CAMetalDisplayLink.h \
 	CoreAnimation.h \
 	CoreImage.h \
 	CoreVideo.h \

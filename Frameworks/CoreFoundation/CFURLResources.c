@@ -45,6 +45,7 @@
 #include <sys/param.h>
 #include <sys/stat.h>
 #include <sys/mount.h>
+#include <sys/attr.h>
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
@@ -89,6 +90,14 @@ KEY(kCFURLVolumeURLKey,				"NSURLVolumeURLKey");
 KEY(kCFURLVolumeTotalCapacityKey,		"NSURLVolumeTotalCapacityKey");
 KEY(kCFURLVolumeAvailableCapacityKey,		"NSURLVolumeAvailableCapacityKey");
 KEY(kCFURLVolumeSupportsCaseSensitiveNamesKey,	"NSURLVolumeSupportsCaseSensitiveNamesKey");
+/* The same strings as Foundation's NSURL keys (NSURLResources.m), as the
+   keys above (VSCodium imports these, 19 Dec 2026). */
+KEY(kCFURLVolumeNameKey,			"NSURLVolumeNameKey");
+KEY(kCFURLVolumeIsBrowsableKey,			"NSURLVolumeIsBrowsableKey");
+KEY(kCFURLVolumeIsEjectableKey,			"NSURLVolumeIsEjectableKey");
+KEY(kCFURLVolumeIsRemovableKey,			"NSURLVolumeIsRemovableKey");
+KEY(kCFURLVolumeIsInternalKey,			"NSURLVolumeIsInternalKey");
+KEY(kCFURLVolumeAvailableCapacityForImportantUsageKey, "NSURLVolumeAvailableCapacityForImportantUsageKey");
 /*
  * NSURL's key for the resource's type as a UTType (API 21; iTerm2 reads
  * it). Defined here, where the reference platform's NSURL keys live; not
@@ -161,6 +170,32 @@ resourceType(mode_t mode)
     }
 }
 
+/* The volume's name: the file system's own (getattrlist), else the last
+   component of its mount point; the root file system without a name is
+   "Minkar". As Foundation's NSURL answers it (NSURLResources.m). */
+static CFStringRef
+copyVolumeName(const char *mountPoint)
+{
+    struct attrlist list;
+    struct {
+        uint32_t length;
+        attrreference_t name;
+        char space[MAXPATHLEN + 1];
+    } __attribute__((aligned(4), packed)) buffer;
+    const char *slash;
+
+    memset(&list, 0, sizeof(list));
+    list.bitmapcount = ATTR_BIT_MAP_COUNT;
+    list.volattr = ATTR_VOL_INFO | ATTR_VOL_NAME;
+    if (getattrlist(mountPoint, &list, &buffer, sizeof(buffer), 0) == 0 && buffer.name.attr_length > 1)
+        return CFStringCreateWithCString(kCFAllocatorDefault,
+            (const char *)&buffer.name + buffer.name.attr_dataoffset, kCFStringEncodingUTF8);
+    if (strcmp(mountPoint, "/") == 0)
+        return CFStringCreateWithCString(kCFAllocatorDefault, "Minkar", kCFStringEncodingUTF8);
+    slash = strrchr(mountPoint, '/');
+    return CFStringCreateWithFileSystemRepresentation(kCFAllocatorDefault, slash != NULL ? slash + 1 : mountPoint);
+}
+
 /* The value of key for the file at path (lstat'ed as st), retained; NULL if none. */
 static CFTypeRef
 copyValue(CFURLRef url, const char *path, const struct stat *st, CFStringRef key)
@@ -194,7 +229,10 @@ copyValue(CFURLRef url, const char *path, const struct stat *st, CFStringRef key
     }
     /* The volume the file is on, from statfs and pathconf. */
     if (CFEqual(key, kCFURLVolumeURLKey) || CFEqual(key, kCFURLVolumeTotalCapacityKey) ||
-        CFEqual(key, kCFURLVolumeAvailableCapacityKey) || CFEqual(key, kCFURLVolumeSupportsCaseSensitiveNamesKey)) {
+        CFEqual(key, kCFURLVolumeAvailableCapacityKey) || CFEqual(key, kCFURLVolumeSupportsCaseSensitiveNamesKey) ||
+        CFEqual(key, kCFURLVolumeNameKey) || CFEqual(key, kCFURLVolumeIsBrowsableKey) ||
+        CFEqual(key, kCFURLVolumeIsEjectableKey) || CFEqual(key, kCFURLVolumeIsRemovableKey) ||
+        CFEqual(key, kCFURLVolumeIsInternalKey) || CFEqual(key, kCFURLVolumeAvailableCapacityForImportantUsageKey)) {
         struct statfs fs;
 
         if (statfs(path, &fs) != 0)
@@ -204,8 +242,18 @@ copyValue(CFURLRef url, const char *path, const struct stat *st, CFStringRef key
                 (CFIndex)strlen(fs.f_mntonname), true);
         if (CFEqual(key, kCFURLVolumeTotalCapacityKey))
             return createNumber((long long)fs.f_blocks * (long long)fs.f_bsize);
-        if (CFEqual(key, kCFURLVolumeAvailableCapacityKey))
+        if (CFEqual(key, kCFURLVolumeAvailableCapacityKey) ||
+            CFEqual(key, kCFURLVolumeAvailableCapacityForImportantUsageKey))
             return createNumber((long long)fs.f_bavail * (long long)fs.f_bsize);
+        if (CFEqual(key, kCFURLVolumeNameKey))
+            return copyVolumeName(fs.f_mntonname);
+        /* The mount's flags, as Foundation's NSURL reads them. */
+        if (CFEqual(key, kCFURLVolumeIsRemovableKey) || CFEqual(key, kCFURLVolumeIsEjectableKey))
+            return CFRetain((fs.f_flags & MNT_REMOVABLE) ? kCFBooleanTrue : kCFBooleanFalse);
+        if (CFEqual(key, kCFURLVolumeIsInternalKey))
+            return CFRetain((fs.f_flags & MNT_LOCAL) && !(fs.f_flags & MNT_REMOVABLE) ? kCFBooleanTrue : kCFBooleanFalse);
+        if (CFEqual(key, kCFURLVolumeIsBrowsableKey))
+            return CFRetain((fs.f_flags & MNT_DONTBROWSE) ? kCFBooleanFalse : kCFBooleanTrue);
         return CFRetain(pathconf(fs.f_mntonname, _PC_CASE_SENSITIVE) == 1 ? kCFBooleanTrue : kCFBooleanFalse);
     }
     if (CFEqual(key, kCFURLPathKey))

@@ -30,8 +30,15 @@
 # rest; it installs no headers, as nothing in the tree builds against it.
 # Kerberos_oids.c gives the two name-type variables RFC 2744 declares,
 # which Heimdal has only as macros.
+#
+# GSS.framework is made the same way, for VSCodium (19 Dec 2026): the 7
+# symbols it imports (GSS.exports), with its load command's install name
+# and versions (1.0.0 and 1.0.0). Four of them are Heimdal's; GSS.c adds
+# iterating over the credentials and three functions on credentials and
+# names, from the GSS framework's documentation. Like Kerberos.framework,
+# it installs no headers.
 
-all: ${.OBJDIR}/.installed ${.OBJDIR}/.kerberos-installed
+all: ${.OBJDIR}/.installed ${.OBJDIR}/.kerberos-installed ${.OBJDIR}/.gss-installed
 
 HFLAGS =	--sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN}
 H_OPTS =	--disable-shared --enable-static --without-openssl \
@@ -153,4 +160,55 @@ ${.OBJDIR}/.kerberos-installed: ${KRB_BIN}
 	    ln -sfn Versions/Current/Resources Resources
 	mkdir -p ${SYSROOT_DIR}/System/Library/Frameworks
 	rsync -rlc --delete ${KRB_FMWK} ${SYSROOT_DIR}/System/Library/Frameworks/
+	touch ${.TARGET}
+
+# GSS.framework, from the same libraries and GSS.c (blocks: gss_iter_creds
+# takes one).
+GSS_FMWK =	${.OBJDIR}/GSS.framework
+GSS_BIN =	${GSS_FMWK}/Versions/A/GSS
+
+${.OBJDIR}/GSS.o: ${.CURDIR}/GSS.c ${.OBJDIR}/cross/kuser/kinit
+	${CC} ${HFLAGS} -O2 -fblocks -Wno-nullability-completeness \
+	    -I${.OBJDIR}/cross/include -c ${.CURDIR}/GSS.c -o ${.TARGET}
+
+${GSS_BIN}: ${.OBJDIR}/GSS.o ${.CURDIR}/GSS.exports ${.CURDIR}/Makefile
+	mkdir -p ${.TARGET:H}
+	${CC} ${HFLAGS} -fuse-ld=${LD} -dynamiclib -o ${.TARGET} \
+	    -Wl,-install_name,/System/Library/Frameworks/GSS.framework/Versions/A/GSS \
+	    -Wl,-compatibility_version,1.0.0 -Wl,-current_version,1.0.0 \
+	    -Wl,-exported_symbols_list,${.CURDIR}/GSS.exports \
+	    $$(sed 's/^/-Wl,-u,/' ${.CURDIR}/GSS.exports) \
+	    -Wl,-dead_strip -Wl,-dead_strip_dylibs \
+	    ${.OBJDIR}/GSS.o ${KRB_LIBS:S|^|${.OBJDIR}/cross/lib/|} \
+	    -lresolv -framework CoreFoundation
+
+${.OBJDIR}/.gss-installed: ${GSS_BIN}
+	mkdir -p ${GSS_FMWK}/Versions/A/Resources
+	(echo '<?xml version="1.0" encoding="UTF-8"?>'; \
+	 echo '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'; \
+	 echo '<plist version="1.0">'; \
+	 echo '<dict>'; \
+	 echo '	<key>CFBundleDevelopmentRegion</key>'; \
+	 echo '	<string>English</string>'; \
+	 echo '	<key>CFBundleExecutable</key>'; \
+	 echo '	<string>GSS</string>'; \
+	 echo '	<key>CFBundleIdentifier</key>'; \
+	 echo '	<string>org.minkar.GSS</string>'; \
+	 echo '	<key>CFBundleInfoDictionaryVersion</key>'; \
+	 echo '	<string>6.0</string>'; \
+	 echo '	<key>CFBundleName</key>'; \
+	 echo '	<string>GSS</string>'; \
+	 echo '	<key>CFBundlePackageType</key>'; \
+	 echo '	<string>FMWK</string>'; \
+	 echo '	<key>CFBundleShortVersionString</key>'; \
+	 echo '	<string>${PROD_VERSION:U1}</string>'; \
+	 echo '	<key>CFBundleVersion</key>'; \
+	 echo '	<string>${PROD_VERSION:U1}</string>'; \
+	 echo '</dict>'; \
+	 echo '</plist>') > ${GSS_FMWK}/Versions/A/Resources/Info.plist
+	cd ${GSS_FMWK}/Versions && ln -sfn A Current
+	cd ${GSS_FMWK} && ln -sfn Versions/Current/GSS GSS && \
+	    ln -sfn Versions/Current/Resources Resources
+	mkdir -p ${SYSROOT_DIR}/System/Library/Frameworks
+	rsync -rlc --delete ${GSS_FMWK} ${SYSROOT_DIR}/System/Library/Frameworks/
 	touch ${.TARGET}

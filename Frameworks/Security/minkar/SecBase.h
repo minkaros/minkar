@@ -27,6 +27,8 @@ typedef struct CF_BRIDGED_TYPE(id) __SecCertificate *SecCertificateRef;
 typedef struct CF_BRIDGED_TYPE(id) __SecKey *SecKeyRef;
 typedef struct CF_BRIDGED_TYPE(id) __SecIdentity *SecIdentityRef;
 typedef struct CF_BRIDGED_TYPE(id) __SecAccess *SecAccessRef;
+typedef struct CF_BRIDGED_TYPE(id) __SecACL *SecACLRef;
+typedef struct CF_BRIDGED_TYPE(id) __SecTrustedApplication *SecTrustedApplicationRef;
 typedef struct CF_BRIDGED_TYPE(id) __SecPolicy *SecPolicyRef;
 typedef struct CF_BRIDGED_TYPE(id) __SecTrust *SecTrustRef;
 

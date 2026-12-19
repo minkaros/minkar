@@ -8,3 +8,4 @@
 #import <Metal/MTLDrawable.h>
 #import <Metal/MTLDescriptors.h>
 #import <Metal/MTLStageInputOutputDescriptor.h>
+#import <Metal/MTLCommandDescriptors.h>

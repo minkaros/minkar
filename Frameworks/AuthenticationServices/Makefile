@@ -18,12 +18,14 @@ SRCS = ASAuthorization.m \
 	ASAuthorizationPublicKeyCredential.m \
 	ASAuthorizationPlatformPublicKeyCredential.m \
 	ASAuthorizationSecurityKeyPublicKeyCredential.m \
-	ASAuthorizationWebBrowserPublicKeyCredentialManager.m
+	ASAuthorizationWebBrowserPublicKeyCredentialManager.m \
+	ASWebAuthenticationSession.m
 HEADERS = AuthenticationServices.h ASAuthorization.h \
 	ASAuthorizationPublicKeyCredential.h \
 	ASAuthorizationPlatformPublicKeyCredential.h \
 	ASAuthorizationSecurityKeyPublicKeyCredential.h \
-	ASAuthorizationWebBrowserPublicKeyCredentialManager.h
+	ASAuthorizationWebBrowserPublicKeyCredentialManager.h \
+	ASWebAuthenticationSession.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks

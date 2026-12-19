@@ -36,6 +36,22 @@ typedef const struct __CFFileSecurity* CFFileSecurityRef;
 extern CFTypeID
 CFFileSecurityGetTypeID();
 
+/*
+ * Minkar: a file security object is Foundation's NSFileSecurity (the two
+ * are one type): these functions read and set its owner, group and mode
+ * (CFFileSecurity.c). Without Foundation loaded none can be made.
+ */
+#include <sys/types.h>
+
+CF_EXPORT CFFileSecurityRef CFFileSecurityCreate(CFAllocatorRef allocator);
+CF_EXPORT CFFileSecurityRef CFFileSecurityCreateCopy(CFAllocatorRef allocator, CFFileSecurityRef fileSec);
+CF_EXPORT Boolean CFFileSecurityGetOwner(CFFileSecurityRef fileSec, uid_t *owner);
+CF_EXPORT Boolean CFFileSecuritySetOwner(CFFileSecurityRef fileSec, uid_t owner);
+CF_EXPORT Boolean CFFileSecurityGetGroup(CFFileSecurityRef fileSec, gid_t *group);
+CF_EXPORT Boolean CFFileSecuritySetGroup(CFFileSecurityRef fileSec, gid_t group);
+CF_EXPORT Boolean CFFileSecurityGetMode(CFFileSecurityRef fileSec, mode_t *mode);
+CF_EXPORT Boolean CFFileSecuritySetMode(CFFileSecurityRef fileSec, mode_t mode);
+
 CF_EXTERN_C_END
 
 #endif // __COREFOUNDATION_CFFILESECURITY__

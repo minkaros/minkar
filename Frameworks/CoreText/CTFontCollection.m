@@ -142,3 +142,31 @@ CFArrayRef CTFontCollectionCreateMatchingFontDescriptors(CTFontCollectionRef col
     }
     return result;
 }
+
+/* The collection's descriptors whose family is familyName; NULL when
+   there is none. options: as for the collection's own matching. */
+CFArrayRef CTFontCollectionCreateMatchingFontDescriptorsForFamily(CTFontCollectionRef collection, CFStringRef familyName,
+                                                                  CFDictionaryRef options) {
+    (void)options;
+    if (collection == NULL || familyName == NULL)
+        return NULL;
+    CFArrayRef all = CTFontCollectionCreateMatchingFontDescriptors(collection);
+    if (all == NULL)
+        return NULL;
+    CFMutableArrayRef found = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    for (CFIndex i = 0, n = CFArrayGetCount(all); i < n; i++) {
+        CTFontDescriptorRef descriptor = (CTFontDescriptorRef)CFArrayGetValueAtIndex(all, i);
+        CFStringRef family = CTFontDescriptorCopyAttribute(descriptor, kCTFontFamilyNameAttribute);
+        if (family != NULL) {
+            if (CFStringCompare(family, familyName, kCFCompareCaseInsensitive) == kCFCompareEqualTo)
+                CFArrayAppendValue(found, descriptor);
+            CFRelease(family);
+        }
+    }
+    CFRelease(all);
+    if (CFArrayGetCount(found) == 0) {
+        CFRelease(found);
+        return NULL;
+    }
+    return found;
+}

@@ -1,0 +1,31 @@
+ForceFeedback.framework: Minkar's own code (SPDX:BSD-2-Clause). No
+third-party code is imported, so NOTICE does not list it.
+
+- All files written in a clean room on 19 Dec 2026 (group cr/vscodium-libs),
+  from the public developer documentation of the Force Feedback framework
+  (ForceFeedback Reference): the functions FFIsForceFeedback,
+  FFCreateDevice, FFReleaseDevice, FFDeviceCreateEffect,
+  FFDeviceReleaseEffect, FFDeviceGetForceFeedbackCapabilities,
+  FFEffectSetParameters, FFEffectStart and FFEffectStop, their
+  parameters, the types FFDeviceObjectReference and
+  FFEffectObjectReference, and the result codes FF_OK,
+  FFERR_INVALIDPARAM and FFERR_NOINTERFACE with their meanings. The
+  session wrote them from its knowledge of that reference, without
+  network access to fetch it; each page is to be checked by the audit.
+  Nothing was taken from the vendor's SDK, headers or binaries, nor from
+  disassembly.
+- Which functions, and the install name: the symbol list of VSCodium
+  (~/vscodium-libs-importados.tsv, 19 Dec 2026); the versions, 1.0.0 and
+  1.0.2, from its load command (~/vscodium-libs-versiones.tsv).
+- The values of FF_OK and the FFERR_ codes have no allowed source: they
+  were first written as COM's S_OK, E_INVALIDARG and E_NOINTERFACE by
+  their meanings, and on 19 Dec 2026 removed, as that is not a source.
+  None is defined (marked MINKAR-INTERFACE-UNSOURCED, Docs/Licensing.md);
+  the functions return COM's HRESULTs, whose values the tree's
+  CoreFoundation gives (CFPlugInCOM.h, APSL 2.0).
+- FFEFFECT and FFCAPABILITIES are declared without their members: no
+  function here reads or writes one, as no device can be opened.
+- Behavior: Minkar has no force feedback plug-in, so FFIsForceFeedback
+  answers that a device does not support force feedback, FFCreateDevice
+  fails the same way, and the functions that take a device or an effect
+  reject any, as none can exist.

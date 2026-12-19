@@ -378,3 +378,21 @@ LSSessionCopyTypesForTag(uint32_t tagClass, const char *tag, const char *conform
 	return copyText(bytes, n, text);
 }
 
+
+/*
+ * Not in the public interface; VSCodium's sandboxed helper processes call
+ * it (19 Dec 2026) to tell LaunchServices whether they may connect to
+ * its server. Its arguments and results are not documented: a noisy stub
+ * that changes nothing and reports success (0), so a helper goes on;
+ * LaunchServices still connects to its session server when asked to.
+ */
+#include <minkar/stub.h>
+#include <stdint.h>
+#include <MacTypes.h>
+
+OSStatus _LSSetApplicationLaunchServicesServerConnectionStatus(uint64_t flags, void *connectionAllowed);
+OSStatus _LSSetApplicationLaunchServicesServerConnectionStatus(uint64_t flags, void *connectionAllowed) {
+    (void)flags; (void)connectionAllowed;
+    MINKAR_STUB();
+    return 0;
+}

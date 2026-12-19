@@ -69,6 +69,42 @@ typedef void (^VNRequestCompletionHandler)(VNRequest *request, NSError * _Nullab
 @property float minimumTextHeight;
 @end
 
+/* Barcode symbologies (VNDetectBarcodesRequest). */
+typedef NSString *VNBarcodeSymbology NS_STRING_ENUM;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyAztec;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyCode128;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyCode39;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyCode39Checksum;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyCode39FullASCII;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyCode39FullASCIIChecksum;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyCode93;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyCode93i;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyDataMatrix;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyEAN13;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyEAN8;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyI2of5;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyI2of5Checksum;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyITF14;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyPDF417;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyQR;
+FOUNDATION_EXPORT VNBarcodeSymbology const VNBarcodeSymbologyUPCE;
+
+/* Finding barcodes. Minkar has no barcode reader: no symbology is
+   supported, and performing the request reports VNErrorUnsupportedRequest
+   (VNImageRequestHandler). */
+@interface VNDetectBarcodesRequest : VNImageBasedRequest
++ (NSArray<VNBarcodeSymbology> *)supportedSymbologies;
+- (nullable NSArray<VNBarcodeSymbology> *)supportedSymbologiesAndReturnError:(NSError **)error;
+@property (copy) NSArray<VNBarcodeSymbology> *symbologies;
+@end
+
+/* Finding the landmarks of faces (eyes, nose, mouth...), in the faces
+   given or in those found first. Performing it reports
+   VNErrorUnsupportedRequest, as for every request. */
+@interface VNDetectFaceLandmarksRequest : VNImageBasedRequest
+@property (copy, nullable) NSArray *inputFaceObservations;
+@end
+
 @interface VNImageRequestHandler : NSObject
 - (instancetype)initWithCGImage:(CGImageRef)image options:(NSDictionary *)options;
 - (instancetype)initWithURL:(NSURL *)imageURL options:(NSDictionary *)options;

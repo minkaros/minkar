@@ -580,6 +580,56 @@ boolean_t CGDisplayUsesOpenGLAcceleration(CGDirectDisplayID display) {
     return FALSE; // FIXME: implement with Quartz Extreme
 }
 
+/* Minkar has no grayscale display mode. */
+boolean_t CGDisplayUsesForceToGray(void) {
+    return FALSE;
+}
+
+/*
+ * The Metal device that drives the display: Minkar has one, the system
+ * default (Metal's MTLCreateSystemDefaultDevice, looked up at run time as
+ * Metal is above CoreGraphics). NULL for a display that does not exist or
+ * when there is no device. Returned retained.
+ */
+#include <dlfcn.h>
+
+CFTypeRef CGDirectDisplayCopyCurrentMetalDevice(CGDirectDisplayID display);
+CFTypeRef CGDirectDisplayCopyCurrentMetalDevice(CGDirectDisplayID display) {
+    SLSDisplayInfo info;
+    CFTypeRef (*create)(void);
+
+    if(SLSGetDisplayInfo(display, &info) != kSLSErrorSuccess)
+        return NULL;
+    create = (CFTypeRef (*)(void))dlsym(RTLD_DEFAULT, "MTLCreateSystemDefaultDevice");
+    if(create == NULL) {
+        void *metal = dlopen("/System/Library/Frameworks/Metal.framework/Metal", RTLD_LAZY | RTLD_GLOBAL);
+        if(metal != NULL)
+            create = (CFTypeRef (*)(void))dlsym(metal, "MTLCreateSystemDefaultDevice");
+    }
+    return create != NULL ? create() : NULL;
+}
+
+/*
+ * Not in the public interface; VSCodium imports both (19 Dec 2026).
+ * Minkar never turns font smoothing off for the whole system (a context
+ * may, CGContextSetAllowsFontSmoothing), so it is not disabled. CG
+ * regions are the window server's and are not made here: a noisy stub.
+ */
+#include <minkar/stub.h>
+
+bool CGFontRenderingGetFontSmoothingDisabled(void);
+bool CGFontRenderingGetFontSmoothingDisabled(void) {
+    return false;
+}
+
+typedef const struct CGRegion *CGRegionRef;
+CGRegionRef CGRegionCreateWithRect(CGRect rect);
+CGRegionRef CGRegionCreateWithRect(CGRect rect) {
+    (void)rect;
+    MINKAR_STUB();
+    return NULL;
+}
+
 uint32_t CGDisplayVendorNumber(CGDirectDisplayID display) {
     SLSDisplayInfo info;
 

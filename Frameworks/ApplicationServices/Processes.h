@@ -87,6 +87,8 @@ OSErr SetFrontProcess(const ProcessSerialNumber *PSN);
 OSErr GetNextProcess(ProcessSerialNumber *PSN);
 OSErr KillProcess(const ProcessSerialNumber *inProcess);
 OSStatus TransformProcessType(const ProcessSerialNumber *psn, ProcessApplicationTransformState transformState);
+/* Not in the public interface (VSCodium's helpers call it): a noisy stub. */
+OSStatus SetApplicationIsDaemon(Boolean isDaemon);
 
 #ifdef __cplusplus
 }

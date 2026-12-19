@@ -161,6 +161,19 @@ extern NSRect NSMinkarAlignRectToPixels(NSRect rect,NSAlignmentOptions options);
     return rect; // FIXME
 }
 
+// Minkar's screens have no area covered by their hardware.
+-(NSEdgeInsets)safeAreaInsets {
+    return NSEdgeInsetsMake(0, 0, 0, 0);
+}
+
+-(NSRect)auxiliaryTopLeftArea {
+    return NSZeroRect;
+}
+
+-(NSRect)auxiliaryTopRightArea {
+    return NSZeroRect;
+}
+
 -(id)description {
    return [NSString stringWithFormat:@"< %@ - frame %@, visible %@>", [super description], NSStringFromRect(_frame), NSStringFromRect(_visibleFrame)];
 }

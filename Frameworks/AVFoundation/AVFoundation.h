@@ -21,5 +21,6 @@
 #import <AVFoundation/AVPlayer.h>
 #import <AVFoundation/AVPlayerLayer.h>
 #import <AVFoundation/AVAudioPlayer.h>
-#import <AVFoundation/AVSpeech.h>
+#import <AVFAudio/AVFAudio.h>
 #import <AVFoundation/AVSampleBufferDisplayLayer.h>
+#import <AVFoundation/AVSampleBufferAudioRenderer.h>

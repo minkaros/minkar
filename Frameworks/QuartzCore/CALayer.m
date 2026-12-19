@@ -345,6 +345,16 @@ static void layerChanged(CALayer *layer);
    layerChanged(self);
 }
 
+static char wantsEDRKey;
+
+-(BOOL)wantsExtendedDynamicRangeContent {
+   return [objc_getAssociatedObject(self,&wantsEDRKey) boolValue];
+}
+
+-(void)setWantsExtendedDynamicRangeContent:(BOOL)value {
+   objc_setAssociatedObject(self,&wantsEDRKey,value?@YES:nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 -(BOOL)opaque {
    return _opaque;
 }

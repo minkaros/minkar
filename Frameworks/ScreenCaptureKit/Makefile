@@ -12,8 +12,8 @@ MK_WERROR = no
 FRAMEWORK = ScreenCaptureKit
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = SCShareableContent.m SCContentFilter.m SCStream.m SCContentSharingPicker.m
-HEADERS = ScreenCaptureKit.h SCError.h SCShareableContent.h SCStream.h SCContentSharingPicker.h
+SRCS = SCShareableContent.m SCContentFilter.m SCStream.m SCContentSharingPicker.m SCScreenshotManager.m
+HEADERS = ScreenCaptureKit.h SCError.h SCShareableContent.h SCStream.h SCContentSharingPicker.h SCScreenshotManager.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks

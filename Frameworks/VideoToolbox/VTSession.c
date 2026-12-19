@@ -43,6 +43,13 @@ KEY(kVTCompressionPropertyKey_BaseLayerFrameRateFraction, "BaseLayerFrameRateFra
 KEY(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, "PrioritizeEncodingSpeedOverQuality");
 KEY(kVTCompressionPropertyKey_DataRateLimits, "DataRateLimits");
 KEY(kVTEncodeFrameOptionKey_ForceKeyFrame, "ForceKeyFrame");
+/* MINKAR-INTERFACE-UNSOURCED: the strings of these four (VSCodium's
+   encoder reads them, 19 Dec 2026); no allowed input gives them, so each
+   is its own name. */
+KEY(kVTCompressionPropertyKey_EncoderID, "kVTCompressionPropertyKey_EncoderID");
+KEY(kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, "kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration");
+KEY(kVTCompressionPropertyKey_ReferenceBufferCount, "kVTCompressionPropertyKey_ReferenceBufferCount");
+KEY(kVTEncodeFrameOptionKey_BaseFrameQP, "kVTEncodeFrameOptionKey_BaseFrameQP");
 KEY(kVTProfileLevel_H264_Baseline_AutoLevel, "H264_Baseline_AutoLevel");
 KEY(kVTProfileLevel_H264_Main_AutoLevel, "H264_Main_AutoLevel");
 KEY(kVTProfileLevel_H264_High_AutoLevel, "H264_High_AutoLevel");

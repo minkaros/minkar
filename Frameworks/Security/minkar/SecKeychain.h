@@ -10,6 +10,7 @@
 #define _SECURITY_SECKEYCHAIN_H_
 
 #include "SecBase.h"
+#include <sys/types.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -90,6 +91,58 @@ enum {
 };
 #endif
 
+
+
+/* Keychain events (Keychain.c), with the values of the tree's APSL
+   Security (OSX/libsecurity_keychain/lib/SecKeychain.h). A callback hears
+   of the items this process adds, updates and deletes; there is no server
+   to tell it of other processes' changes. */
+typedef CF_ENUM(UInt32, SecKeychainEvent) {
+    kSecLockEvent = 1,
+    kSecUnlockEvent = 2,
+    kSecAddEvent = 3,
+    kSecDeleteEvent = 4,
+    kSecUpdateEvent = 5,
+    kSecPasswordChangedEvent = 6,
+    kSecDefaultChangedEvent = 9,
+    kSecKeychainListChangedEvent = 11,
+    kSecTrustSettingsChangedEvent = 12
+};
+
+typedef CF_OPTIONS(UInt32, SecKeychainEventMask) {
+    kSecLockEventMask = 1 << kSecLockEvent,
+    kSecUnlockEventMask = 1 << kSecUnlockEvent,
+    kSecAddEventMask = 1 << kSecAddEvent,
+    kSecDeleteEventMask = 1 << kSecDeleteEvent,
+    kSecUpdateEventMask = 1 << kSecUpdateEvent,
+    kSecPasswordChangedEventMask = 1 << kSecPasswordChangedEvent,
+    kSecDefaultChangedEventMask = 1 << kSecDefaultChangedEvent,
+    kSecKeychainListChangedMask = 1 << kSecKeychainListChangedEvent,
+    kSecTrustSettingsChangedEventMask = 1 << kSecTrustSettingsChangedEvent,
+    kSecEveryEventMask = 0xffffffff
+};
+
+typedef struct SecKeychainCallbackInfo {
+    UInt32 version;
+    SecKeychainItemRef item;
+    SecKeychainRef keychain;
+    pid_t pid;
+} SecKeychainCallbackInfo;
+
+typedef OSStatus (*SecKeychainCallback)(SecKeychainEvent keychainEvent, SecKeychainCallbackInfo *info, void *context);
+
+OSStatus SecKeychainAddCallback(SecKeychainCallback callbackFunction, SecKeychainEventMask eventMask, void *userContext);
+
+typedef CF_ENUM(int, SecPreferencesDomain) {
+    kSecPreferencesDomainUser,
+    kSecPreferencesDomainSystem,
+    kSecPreferencesDomainCommon,
+    kSecPreferencesDomainDynamic
+};
+
+/* The user's domain has the store as its default; Minkar has no system
+   keychain, so the others have none. */
+OSStatus SecKeychainCopyDomainDefault(SecPreferencesDomain domain, SecKeychainRef *keychain);
 
 CF_IMPLICIT_BRIDGING_DISABLED
 

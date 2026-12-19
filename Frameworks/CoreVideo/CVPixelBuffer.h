@@ -68,6 +68,8 @@ extern const CFStringRef kCVImageBufferContentLightLevelInfoKey;
 extern const CFStringRef kCVImageBufferTransferFunction_SMPTE_ST_428_1;
 extern const CFStringRef kCVImageBufferChromaLocation_DV420;
 extern const CFStringRef kCVImageBufferCleanApertureKey;
+/* MINKAR-INTERFACE-UNSOURCED: the string (CVConstants.c). */
+extern const CFStringRef kCVImageBufferAmbientViewingEnvironmentKey;
 extern const CFStringRef kCVImageBufferCleanApertureWidthKey;
 extern const CFStringRef kCVImageBufferCleanApertureHeightKey;
 extern const CFStringRef kCVImageBufferCleanApertureHorizontalOffsetKey;
@@ -210,6 +212,8 @@ void CVBufferSetAttachment(CVBufferRef buffer, CFStringRef key, CFTypeRef value,
 CFTypeRef CVBufferGetAttachment(CVBufferRef buffer, CFStringRef key, CVAttachmentMode *attachmentMode);
 CFTypeRef CVBufferCopyAttachment(CVBufferRef buffer, CFStringRef key, CVAttachmentMode *attachmentMode);
 void CVBufferRemoveAttachment(CVBufferRef buffer, CFStringRef key);
+/* Whether the buffer has an attachment for key. */
+Boolean CVBufferHasAttachment(CVBufferRef buffer, CFStringRef key);
 void CVBufferRemoveAllAttachments(CVBufferRef buffer);
 CFDictionaryRef CVBufferGetAttachments(CVBufferRef buffer, CVAttachmentMode attachmentMode);
 CFDictionaryRef CVBufferCopyAttachments(CVBufferRef buffer, CVAttachmentMode attachmentMode);

@@ -27,6 +27,11 @@ OSStatus SecIdentityCreateWithCertificate(CFTypeRef keychainOrArray, SecCertific
 SecIdentityRef _Nullable SecIdentityCopyPreferred(CFStringRef name, CFArrayRef _Nullable keyUsage,
                                                   CFArrayRef _Nullable validIssuers);
 
+
+/* The identity preferred for a name (a host, an e-mail address), kept in
+   the user's preferences (Identity.c). */
+OSStatus SecIdentitySetPreferred(SecIdentityRef identity, CFStringRef name, CFArrayRef keyUsage);
+
 CF_IMPLICIT_BRIDGING_DISABLED
 
 #ifdef __cplusplus

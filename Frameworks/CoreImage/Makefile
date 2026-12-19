@@ -20,11 +20,11 @@ FMWK_COMPAT_VERSION = 1.0.1
 FMWK_CURRENT_VERSION = 1.0.0
 SRCS = CIConstants.m CIColor.m CIVector.m CIImage.m CIContext.m \
 	CIFilter.m CIFilterRegistry.m CIBoxBlur.m CILinearGradient.m \
-	CIBloom.m CIAffineTransform.m CIPlugIn.m
+	CIBloom.m CIAffineTransform.m CIPlugIn.m CIDetector.m
 HEADERS = CoreImage.h CoreImageDefines.h CIColor.h CIVector.h CIImage.h \
-	CIContext.h CIFilter.h CIFilterConstructor.h CIPlugIn.h CIPlugInInterface.h
+	CIContext.h CIFilter.h CIFilterConstructor.h CIPlugIn.h CIPlugInInterface.h CIDetector.h
 
-ARC_SRCS = CIFilter.m CIFilterRegistry.m CIBoxBlur.m CILinearGradient.m CIPlugIn.m
+ARC_SRCS = CIFilter.m CIFilterRegistry.m CIBoxBlur.m CILinearGradient.m CIPlugIn.m CIDetector.m
 .for s in ${ARC_SRCS}
 CFLAGS.${s} = -fobjc-arc
 .endfor

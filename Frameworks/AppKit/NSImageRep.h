@@ -15,6 +15,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 /* A drawing hint: the interpolation (an NSNumber of NSImageInterpolation). */
 APPKIT_EXPORT NSString *const NSImageHintInterpolation;
+/* A drawing hint: the transform to the device (an NSAffineTransform). */
+APPKIT_EXPORT NSString *const NSImageHintCTM;
 APPKIT_EXPORT NSString *const NSImageHintUserInterfaceLayoutDirection;
 
 @interface NSImageRep : NSObject <NSCopying> {

@@ -114,6 +114,9 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 @property CGRect frame;
 @property float opacity;
 @property(getter=isOpaque) BOOL opaque;
+/* API 23: whether the layer asks for content brighter than the screen's
+   white. Kept; Minkar's compositor draws standard range only. */
+@property BOOL wantsExtendedDynamicRangeContent;
 @property(retain) id contents;
 @property CATransform3D transform;
 @property CATransform3D sublayerTransform;
