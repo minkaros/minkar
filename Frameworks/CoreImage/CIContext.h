@@ -1,6 +1,8 @@
 #import <Foundation/NSObject.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreImage/CoreImageDefines.h>
+#import <CoreVideo/CVPixelBuffer.h>
+#include <os/availability.h>
 
 @class NSString;
 
@@ -39,5 +41,14 @@ CORE_IMAGE_EXPORT NSString *const kCIImageRepresentationSemanticSegmentationTeet
 - (void)drawImage:(CIImage *)image atPoint:(CGPoint)atPoint fromRect:(CGRect)fromRect;
 - (void)drawImage:(CIImage *)image inRect:(CGRect)inRect fromRect:(CGRect)fromRect;
 - (CGImageRef)createCGImage:(CIImage *)image fromRect:(CGRect)fromRect CF_RETURNS_RETAINED;
+
+/* Minkar: from the CIContext reference documentation, written from the
+   session's knowledge of that page, without network access to fetch it;
+   to be checked by the audit. Renders the image's rectangle from the
+   origin, the buffer's size, into the buffer (premultiplied, sRGB; clear
+   where the image has nothing). Minkar writes the 32-bit RGB formats
+   (32ARGB, 32BGRA, 32ABGR, 32RGBA); for any other it says so in the log
+   and leaves the buffer as it was. */
+- (void)render:(CIImage *)image toCVPixelBuffer:(CVPixelBufferRef)buffer API_AVAILABLE(macos(10.11));
 
 @end

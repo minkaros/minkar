@@ -31,8 +31,9 @@ CFLAGS.${s} = -fobjc-arc
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
 CFLAGS += -I${.CURDIR:H} -F${FMWKS} -fblocks
-LDFLAGS += -F${FMWKS} -framework CoreGraphics -framework Foundation \
-	-framework CoreFoundation -lobjc
+# CoreVideo: images read from and rendered into pixel buffers.
+LDFLAGS += -F${FMWKS} -framework CoreGraphics -framework CoreVideo \
+	-framework Foundation -framework CoreFoundation -lobjc
 
 fmwk-install-hook:
 	mkdir -p ${MINKAR_SDKROOT}/System/Library/Frameworks \

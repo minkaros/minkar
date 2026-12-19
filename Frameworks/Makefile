@@ -199,7 +199,7 @@ OpenDirectory: OpenDirectory/Core Foundation CoreGraphics
 SystemConfiguration: CoreFoundation ../Kernel/IOKitUser
 DiskArbitration: CoreFoundation ../Kernel/IOKitUser
 CoreData: Foundation ../BSD/lib/libsqlite3
-CoreImage: CoreGraphics
+CoreImage: CoreGraphics CoreVideo
 QuartzCore: OpenGL IOSurface ../PrivateFrameworks/SkyLight CoreVideo CoreGraphics Onyx2D CoreImage
 CoreVideo: OpenGL Foundation CoreGraphics IOSurface
 AppKit: CoreData QuartzCore ApplicationServices CoreServices AudioToolbox

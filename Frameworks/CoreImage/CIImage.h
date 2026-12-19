@@ -1,6 +1,8 @@
 #import <Foundation/NSObject.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreImage/CoreImageDefines.h>
+#import <CoreVideo/CVPixelBuffer.h>
+#include <os/availability.h>
 
 @class NSString;
 
@@ -75,5 +77,31 @@ CORE_IMAGE_EXPORT NSString *const kCIImageProviderUserInfo;
 - initWithCGImage:(CGImageRef)cgImage;
 - (CGRect)extent;
 - (CGImageRef)CGImage;
+
+/* Minkar: from the CIImage reference documentation (its pages for these
+   methods), written from the session's knowledge of those pages, without
+   network access to fetch them; to be checked by the audit. */
+
+/* The pixel buffer's pixels, read when the image is drawn; its extent is
+   the buffer's size at the origin. Minkar reads the 32-bit RGB formats
+   (32ARGB, 32BGRA, 32ABGR, 32RGBA), premultiplied, as sRGB; for any other
+   format it says so in the log and gives nil. */
+- (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)pixelBuffer API_AVAILABLE(macos(10.11));
+
+/* The image moved by the transform; its extent the transformed extent's
+   bounding box. Sampled linearly. */
+- (CIImage *)imageByApplyingTransform:(CGAffineTransform)matrix API_AVAILABLE(macos(10.4));
+
+/* The part of the image inside the rectangle (the intersection of the
+   two); clear outside. */
+- (CIImage *)imageByCroppingToRect:(CGRect)rect API_AVAILABLE(macos(10.10));
+
+/* The image with its edge pixels extended without end: its extent is
+   infinite. */
+- (CIImage *)imageByClampingToExtent API_AVAILABLE(macos(10.10));
+
+/* The image over the destination (source over, in linear light); the
+   extent is the union of the two. */
+- (CIImage *)imageByCompositingOverImage:(CIImage *)dest API_AVAILABLE(macos(10.10));
 
 @end
