@@ -25,6 +25,8 @@ typedef NS_ENUM(NSUInteger, MPNowPlayingInfoMediaType) {
 
 /* The keys of a now-playing dictionary that describe the playback. */
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyElapsedPlaybackTime;
+/* The date the playing content is at (NSDate). */
+FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyCurrentPlaybackDate;
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyPlaybackRate;
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyDefaultPlaybackRate;
 FOUNDATION_EXPORT NSString *const MPNowPlayingInfoPropertyMediaType;

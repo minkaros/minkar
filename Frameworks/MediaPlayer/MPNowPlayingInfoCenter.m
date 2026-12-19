@@ -18,6 +18,8 @@ KEY(MPMediaItemPropertyPlaybackDuration);
 KEY(MPMediaItemPropertyArtwork);
 KEY(MPMediaItemPropertyAlbumTrackNumber);
 KEY(MPNowPlayingInfoPropertyElapsedPlaybackTime);
+/* MINKAR-INTERFACE-UNSOURCED: the string, its own name, as the others'. */
+KEY(MPNowPlayingInfoPropertyCurrentPlaybackDate);
 KEY(MPNowPlayingInfoPropertyPlaybackRate);
 KEY(MPNowPlayingInfoPropertyDefaultPlaybackRate);
 KEY(MPNowPlayingInfoPropertyMediaType);
