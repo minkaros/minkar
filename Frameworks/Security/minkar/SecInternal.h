@@ -35,6 +35,7 @@ void *_SecCreateInstance(CFTypeID type, size_t size);
 /* Access control objects, kept by the keychain (SecAccessControl.c). */
 Boolean _SecIsAccessibleValue(CFTypeRef value);
 CFDictionaryRef _SecAccessControlCopyPropertyList(struct __SecAccessControl *access);
+CFStringRef _SecAccessControlGetProtection(struct __SecAccessControl *access);
 struct __SecAccessControl *_SecAccessControlCreateFromPropertyList(CFTypeRef plist);
 Boolean _SecAccessControlPropertyListNeedsUser(CFTypeRef plist);
 

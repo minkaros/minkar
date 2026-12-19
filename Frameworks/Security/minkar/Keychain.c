@@ -381,6 +381,9 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
         for (CFIndex i = 0; i < n; i++)
             if (!CFEqual(keys[i], kItemDataKey) && !CFEqual(keys[i], kItemIDKey) && !CFEqual(keys[i], kItemAccessKey))
                 CFDictionarySetValue(result, keys[i], values[i]);
+        /* An item kept before the protection was stored has the default. */
+        if (!CFDictionaryContainsKey(result, kSecAttrAccessible))
+            CFDictionarySetValue(result, kSecAttrAccessible, kSecAttrAccessibleWhenUnlocked);
         SecAccessControlRef access = _SecAccessControlCreateFromPropertyList(CFDictionaryGetValue(item, kItemAccessKey));
         if (access != NULL) {
             CFDictionarySetValue(result, kSecAttrAccessControl, access);
@@ -504,7 +507,10 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
     CFTypeRef access = CFDictionaryGetValue(attributes, kSecAttrAccessControl);
     /* The documentation: an item has an access control or a protection,
        not both. */
-    if (access != NULL && CFDictionaryGetValue(attributes, kSecAttrAccessible) != NULL)
+    CFTypeRef protection = CFDictionaryGetValue(attributes, kSecAttrAccessible);
+    if (access != NULL && protection != NULL)
+        return errSecParam;
+    if (protection != NULL && !_SecIsAccessibleValue(protection))
         return errSecParam;
     Boolean bad;
     CFTypeRef keychain = CFDictionaryGetValue(attributes, kSecUseKeychain);
@@ -518,6 +524,13 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
         if (!isControlKey(keys[i]))
             CFDictionarySetValue(item, keys[i], values[i]);
     CFDictionarySetValue(item, kItemClassKey, cls);
+    /* The item's protection is one of its attributes (kSecAttrAccessible,
+       returned with kSecReturnAttributes): the one given, the access
+       control's, or kSecAttrAccessibleWhenUnlocked, the documented
+       default. */
+    if (access != NULL)
+        protection = _SecAccessControlGetProtection((SecAccessControlRef)access);
+    CFDictionarySetValue(item, kSecAttrAccessible, protection != NULL ? protection : kSecAttrAccessibleWhenUnlocked);
     if (access != NULL) {
         CFDictionaryRef plist = _SecAccessControlCopyPropertyList((SecAccessControlRef)access);
         CFDictionarySetValue(item, kItemAccessKey, plist);

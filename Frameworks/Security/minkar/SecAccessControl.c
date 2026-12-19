@@ -112,6 +112,10 @@ static Boolean fromPropertyList(CFTypeRef plist, CFStringRef *protection, SecAcc
     return true;
 }
 
+CFStringRef _SecAccessControlGetProtection(SecAccessControlRef access) {
+    return ((struct __SecAccessControl *)access)->protection;
+}
+
 SecAccessControlRef _SecAccessControlCreateFromPropertyList(CFTypeRef plist) {
     CFStringRef protection;
     SecAccessControlCreateFlags flags;
