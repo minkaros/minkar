@@ -590,13 +590,19 @@ rc=$?
 dmesg > "$work/dmesg.after"
 # From the policy's own words on: a kernel line printed without a newline
 # before it (a TCP connection's summary) or a timestamp is not the reason.
-refused=$(diff "$work/dmesg.before" "$work/dmesg.after" | grep -o "MinkarCodeIntegrity: refused.*" | head -1)
+# Only a refusal of one of the app's own files: another program's (a
+# test's leftover) is not the app's.
+refused=$(diff "$work/dmesg.before" "$work/dmesg.after" | grep -o "MinkarCodeIntegrity: refused.*" | grep -F "$app/" | head -1)
 [ -n "$refused" ] && report 1 signature "$refused"
 dyld=$(grep -m 3 -E "Library not loaded|Symbol not found|Referenced from|Reason: " "$work/out.txt" | sed 's/^ *//' | tr '\n' ' ')
 [ -n "$dyld" ] && report 2 no-load "$dyld"
 # launchctl asuser says "Couldn't spawn command" whenever the command
 # ends with a status other than 0: the app's own last line says more.
 last=$(grep -v -e '^ *$' -e "^Couldn't spawn command" "$work/out.txt" | tail -1)
+# An uncaught exception says more than its stack's last frame.
+exception=$(grep -m 1 -o "Terminating app due to uncaught exception.*" "$work/out.txt" ||
+    grep -m 1 -o "NSApplication got exception: .*" "$work/out.txt")
+[ -n "$exception" ] && last="$exception"
 crashed "$work/dmesg.before" "$pid" && last="it crashed (the kernel kept its corpse); $last"
 sleep 0.5
 if ! grep -q '^init$' "$work/dyld.txt" 2>/dev/null; then
