@@ -10,3 +10,4 @@
 #import <ScreenCaptureKit/SCShareableContent.h>
 #import <ScreenCaptureKit/SCStream.h>
 #import <ScreenCaptureKit/SCContentSharingPicker.h>
+#import <ScreenCaptureKit/SCScreenshotManager.h>
