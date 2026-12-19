@@ -198,6 +198,35 @@ CFDictionaryRef SMJobCopyDictionary(CFStringRef domain, CFStringRef jobLabel) {
     return result;
 }
 
+/* Every job launchd has (GetJobs), each as SMJobCopyDictionary gives it;
+   the domain is the one launchd answers for, as there. */
+static void addJob(launch_data_t value, const char *key, void *context) {
+    CFTypeRef job;
+    (void)key;
+    if (launch_data_get_type(value) != LAUNCH_DATA_DICTIONARY || (job = valueOf(value)) == NULL)
+        return;
+    CFArrayAppendValue((CFMutableArrayRef)context, job);
+    CFRelease(job);
+}
+
+CFArrayRef SMCopyAllJobDictionaries(CFStringRef domain) {
+    launch_data_t request = launch_data_new_string(LAUNCH_KEY_GETJOBS), answer;
+    CFMutableArrayRef jobs = NULL;
+    (void)domain;
+    if (request == NULL)
+        return NULL;
+    answer = launch_msg(request);
+    launch_data_free(request);
+    if (answer == NULL)
+        return NULL;
+    if (launch_data_get_type(answer) == LAUNCH_DATA_DICTIONARY) {
+        jobs = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+        launch_data_dict_iterate(answer, addJob, jobs);
+    }
+    launch_data_free(answer);
+    return jobs;
+}
+
 /* The executable of the helper with this identifier in the main bundle's
    Contents/Library/LoginItems. */
 static CFStringRef copyHelperExecutable(CFStringRef identifier) {

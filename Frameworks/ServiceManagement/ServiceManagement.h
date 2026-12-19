@@ -44,6 +44,7 @@ enum {
 Boolean SMJobSubmit(CFStringRef domain, CFDictionaryRef job, AuthorizationRef auth, CFErrorRef *outError);
 Boolean SMJobRemove(CFStringRef domain, CFStringRef jobLabel, AuthorizationRef auth, Boolean wait, CFErrorRef *outError);
 CFDictionaryRef SMJobCopyDictionary(CFStringRef domain, CFStringRef jobLabel);
+CFArrayRef SMCopyAllJobDictionaries(CFStringRef domain);
 /* The rights an authorization asks for to install a privileged helper or
    change the system's jobs. */
 #define kSMRightBlessPrivilegedHelper "com.apple.ServiceManagement.blesshelper"
