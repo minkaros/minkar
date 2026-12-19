@@ -11,47 +11,47 @@
 
 HRESULT FFIsForceFeedback(io_service_t hidDevice) {
     if (hidDevice == IO_OBJECT_NULL)
-        return FFERR_INVALIDPARAM;
-    return FFERR_NOINTERFACE;
+        return E_INVALIDARG;
+    return E_NOINTERFACE;
 }
 
 HRESULT FFCreateDevice(io_service_t hidDevice, FFDeviceObjectReference *pDeviceReference) {
     if (pDeviceReference == NULL)
-        return FFERR_INVALIDPARAM;
+        return E_INVALIDARG;
     *pDeviceReference = NULL;
     if (hidDevice == IO_OBJECT_NULL)
-        return FFERR_INVALIDPARAM;
-    return FFERR_NOINTERFACE;
+        return E_INVALIDARG;
+    return E_NOINTERFACE;
 }
 
 HRESULT FFReleaseDevice(FFDeviceObjectReference deviceReference) {
-    return FFERR_INVALIDPARAM;
+    return E_INVALIDARG;
 }
 
 HRESULT FFDeviceCreateEffect(FFDeviceObjectReference deviceReference, CFUUIDRef uuidRef, FFEFFECT *pEffectDefinition,
                              FFEffectObjectReference *pEffectReference) {
     if (pEffectReference != NULL)
         *pEffectReference = NULL;
-    return FFERR_INVALIDPARAM;
+    return E_INVALIDARG;
 }
 
 HRESULT FFDeviceReleaseEffect(FFDeviceObjectReference deviceReference, FFEffectObjectReference effectReference) {
-    return FFERR_INVALIDPARAM;
+    return E_INVALIDARG;
 }
 
 HRESULT FFDeviceGetForceFeedbackCapabilities(FFDeviceObjectReference deviceReference, FFCAPABILITIES *pFFCapabilities) {
-    return FFERR_INVALIDPARAM;
+    return E_INVALIDARG;
 }
 
 HRESULT FFEffectSetParameters(FFEffectObjectReference effectReference, FFEFFECT *pEffectDefinition,
                               FFEffectParameterFlag flags) {
-    return FFERR_INVALIDPARAM;
+    return E_INVALIDARG;
 }
 
 HRESULT FFEffectStart(FFEffectObjectReference effectReference, UInt32 iterations, FFEffectStartFlag flags) {
-    return FFERR_INVALIDPARAM;
+    return E_INVALIDARG;
 }
 
 HRESULT FFEffectStop(FFEffectObjectReference effectReference) {
-    return FFERR_INVALIDPARAM;
+    return E_INVALIDARG;
 }

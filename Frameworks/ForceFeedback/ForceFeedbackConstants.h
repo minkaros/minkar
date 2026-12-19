@@ -11,10 +11,9 @@
 
 #include <CoreFoundation/CFPlugInCOM.h>
 
-#define FF_OK S_OK
-/* MINKAR-INTERFACE-UNSOURCED: which HRESULT each of these is; they are
-   COM's codes with the same meaning. */
-#define FFERR_INVALIDPARAM E_INVALIDARG
-#define FFERR_NOINTERFACE E_NOINTERFACE
+/* MINKAR-INTERFACE-UNSOURCED: the values of FF_OK and the FFERR_ codes;
+   no allowed input gives them, so none is defined. The functions return
+   COM's HRESULTs (S_OK, E_INVALIDARG, E_NOINTERFACE), which they are
+   documented to return. */
 
 #endif
