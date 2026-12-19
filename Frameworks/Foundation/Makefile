@@ -414,11 +414,15 @@ CF_CONSTANTS_KEPT_PRIVATE = _kCFNumberNaN \
 	_kCFNumberPositiveInfinity _kCFNumberNegativeInfinity \
 	_kCFStreamPropertySSLSettings
 
+# Classes that moved down to CoreServices (reexported-symbols.txt): a
+# binary built against a later SDK binds NSUserActivity to CoreServices,
+# an earlier one (Firefox) to Foundation, so Foundation re-exports it.
 LDFLAGS = --sysroot=${MINKAR_SDKROOT} -Wl,-current_version,1677.104.0 \
 	-Wl,-compatibility_version,300.0.0 -Xlinker -reexport-lobjc \
 	-F${MINKAR_SDKROOT}/System/Library/Frameworks \
 	-Wl,-reexport_framework,CoreFoundation -framework CoreServices \
 	-Wl,-reexport_library,${.CURDIR}/libswiftFoundation.tbd \
+	-Wl,-reexported_symbols_list,${.CURDIR}/reexported-symbols.txt \
 	-lSystem -licucore -lcompression \
 	${CF_CONSTANTS_KEPT_PRIVATE:S/^/-Wl,-unexported_symbol,/}
 
