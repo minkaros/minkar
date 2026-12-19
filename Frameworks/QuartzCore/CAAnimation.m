@@ -1,6 +1,8 @@
 #import <QuartzCore/CAAnimation.h>
 #import <QuartzCore/CATransaction.h>
 #import <Foundation/NSRaise.h>
+#import <Foundation/NSValue.h>
+#import <objc/runtime.h>
 
 NSString *const kCAFillModeForwards=@"forwards";
 NSString *const kCAFillModeBackwards=@"backwards";
@@ -51,7 +53,29 @@ NSString *const kCAFillModeRemoved=@"removed";
    copy->_repeatDuration=_repeatDuration;
    copy->_speed=_speed;
    copy->_timeOffset=_timeOffset;
+   [copy setPreferredFrameRateRange:[self preferredFrameRateRange]];
    return copy;
+}
+
+/* Minkar: kept outside the instance variables (their layout stays as it
+   is); a range nobody set is CAFrameRateRangeDefault. */
+static char preferredFrameRateRangeKey;
+
+-(CAFrameRateRange)preferredFrameRateRange {
+   NSValue        *value=objc_getAssociatedObject(self,&preferredFrameRateRangeKey);
+   CAFrameRateRange range=CAFrameRateRangeDefault;
+
+   if(value!=nil)
+    [value getValue:&range];
+   return range;
+}
+
+-(void)setPreferredFrameRateRange:(CAFrameRateRange)range {
+   NSValue *value=nil;
+
+   if(!CAFrameRateRangeIsEqualToRange(range,CAFrameRateRangeDefault))
+    value=[NSValue valueWithBytes:&range objCType:@encode(CAFrameRateRange)];
+   objc_setAssociatedObject(self,&preferredFrameRateRangeKey,value,OBJC_ASSOCIATION_RETAIN);
 }
 
 -delegate {

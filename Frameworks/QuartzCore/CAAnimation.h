@@ -2,6 +2,7 @@
 #import <QuartzCore/CABase.h>
 #import <QuartzCore/CAMediaTiming.h>
 #import <QuartzCore/CAAction.h>
+#include <os/availability.h>
 
 @class CAMediaTimingFunction, CAAnimation;
 
@@ -43,6 +44,15 @@ CA_EXPORT NSString *const kCATransitionFromBottom;
 @property(getter=isRemovedOnCompletion) BOOL removedOnCompletion;
 
 @property(retain) CAMediaTimingFunction *timingFunction;
+
+/* The frame rates the animation would rather be shown at (CAAnimation
+   reference documentation, its preferredFrameRateRange page, written from
+   the session's knowledge of that page, without network access to fetch
+   it; to be checked by the audit). CAFrameRateRangeDefault by default;
+   copies keep it. Kept outside the instance variables. Minkar's
+   compositor shows every frame at the display's rate, which the range
+   allows as a hint. */
+@property CAFrameRateRange preferredFrameRateRange API_AVAILABLE(macos(12.0));
 
 @end
 

@@ -18,3 +18,18 @@ CA_EXPORT CATransform3D CATransform3DMakeScale(CGFloat sx, CGFloat sy, CGFloat s
 CA_EXPORT CATransform3D CATransform3DMakeRotation(CGFloat angle, CGFloat x, CGFloat y, CGFloat z);
 /* a, then b (a * b, row vectors). */
 CA_EXPORT CATransform3D CATransform3DConcat(CATransform3D a, CATransform3D b);
+
+#ifdef __OBJC__
+#import <Foundation/NSValue.h>
+#include <os/availability.h>
+
+/* Minkar: a transform in a value object and back (CATransform3D
+   reference documentation, NSValue's valueWithCATransform3D: and
+   CATransform3DValue, written from the session's knowledge of those
+   pages, without network access to fetch them; to be checked by the
+   audit). */
+@interface NSValue (CATransform3DAdditions)
++ (NSValue *)valueWithCATransform3D:(CATransform3D)t API_AVAILABLE(macos(10.5));
+@property(readonly) CATransform3D CATransform3DValue API_AVAILABLE(macos(10.5));
+@end
+#endif

@@ -1,5 +1,8 @@
 #import <QuartzCore/CATransform3D.h>
+#import <Foundation/NSValue.h>
+#import <Foundation/NSString.h>
 #include <math.h>
+#include <string.h>
 
 const CATransform3D CATransform3DIdentity = {1, 0, 0, 0,  0, 1, 0, 0,  0, 0, 1, 0,  0, 0, 0, 1};
 
@@ -51,3 +54,25 @@ CATransform3D CATransform3DConcat(CATransform3D a, CATransform3D b) {
      o[i*4+j]=m[i*4+0]*n[0*4+j]+m[i*4+1]*n[1*4+j]+m[i*4+2]*n[2*4+j]+m[i*4+3]*n[3*4+j];
    return r;
 }
+
+/* Minkar: the transform's sixteen numbers, typed as a CATransform3D. A
+   value holding anything else of another size gives a transform of
+   zeros. */
+@implementation NSValue (CATransform3DAdditions)
+
++(NSValue *)valueWithCATransform3D:(CATransform3D)t {
+   return [NSValue valueWithBytes:&t objCType:@encode(CATransform3D)];
+}
+
+-(CATransform3D)CATransform3DValue {
+   CATransform3D result;
+   NSUInteger    size=0;
+
+   memset(&result,0,sizeof(result));
+   NSGetSizeAndAlignment([self objCType],&size,NULL);
+   if(size==sizeof(CATransform3D))
+    [self getValue:&result];
+   return result;
+}
+
+@end
