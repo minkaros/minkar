@@ -85,6 +85,18 @@ CF_EXPORT const CFStringRef kSecInputIsRaw;
 SecTransformRef SecVerifyTransformCreate(SecKeyRef key, CFDataRef signature, CFErrorRef *error);
 
 
+
+/* A signature as SecKeyCreateSignature makes it, with the digest of
+   kSecDigestTypeAttribute and kSecDigestLengthAttribute (SHA-1 by
+   default), of the input as a message or, with kSecInputIsDigest, as its
+   digest (Transform.c). The padding is PKCS #1 v1.5 for RSA; the strings
+   of kSecPaddingKey and kSecPaddingPKCS1Key are those of the tree's APSL
+   Security (OSX/libsecurity_transform/lib/SecEncryptTransform.cpp). */
+CF_EXPORT const CFStringRef kSecPaddingKey;
+CF_EXPORT const CFStringRef kSecPaddingPKCS1Key;
+
+SecTransformRef SecSignTransformCreate(SecKeyRef key, CFErrorRef *error);
+
 CF_IMPLICIT_BRIDGING_DISABLED
 
 #ifdef __cplusplus
