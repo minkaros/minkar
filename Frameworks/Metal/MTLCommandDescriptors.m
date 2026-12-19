@@ -151,6 +151,9 @@ ATTACHMENT(MTLComputePassSampleBufferAttachmentDescriptor)
    documentation of newCommandQueue). */
 - (instancetype)init {
     if ((self = [super init]) != nil)
+        /* The documentation of newCommandQueue: up to 64 command buffers
+           (from the session's knowledge of that page; the audit is to
+           check it). */
         _maxCommandBufferCount = 64;
     return self;
 }
