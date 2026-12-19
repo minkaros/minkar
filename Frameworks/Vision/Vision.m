@@ -75,6 +75,48 @@ NSString *const VNErrorDomain = @"com.apple.Vision";
 
 @end
 
+/* MINKAR-INTERFACE-UNSOURCED: the strings of the barcode symbologies; no
+   allowed input gives them, so each is its own name. */
+VNBarcodeSymbology const VNBarcodeSymbologyAztec = @"VNBarcodeSymbologyAztec";
+VNBarcodeSymbology const VNBarcodeSymbologyCode128 = @"VNBarcodeSymbologyCode128";
+VNBarcodeSymbology const VNBarcodeSymbologyCode39 = @"VNBarcodeSymbologyCode39";
+VNBarcodeSymbology const VNBarcodeSymbologyCode39Checksum = @"VNBarcodeSymbologyCode39Checksum";
+VNBarcodeSymbology const VNBarcodeSymbologyCode39FullASCII = @"VNBarcodeSymbologyCode39FullASCII";
+VNBarcodeSymbology const VNBarcodeSymbologyCode39FullASCIIChecksum = @"VNBarcodeSymbologyCode39FullASCIIChecksum";
+VNBarcodeSymbology const VNBarcodeSymbologyCode93 = @"VNBarcodeSymbologyCode93";
+VNBarcodeSymbology const VNBarcodeSymbologyCode93i = @"VNBarcodeSymbologyCode93i";
+VNBarcodeSymbology const VNBarcodeSymbologyDataMatrix = @"VNBarcodeSymbologyDataMatrix";
+VNBarcodeSymbology const VNBarcodeSymbologyEAN13 = @"VNBarcodeSymbologyEAN13";
+VNBarcodeSymbology const VNBarcodeSymbologyEAN8 = @"VNBarcodeSymbologyEAN8";
+VNBarcodeSymbology const VNBarcodeSymbologyI2of5 = @"VNBarcodeSymbologyI2of5";
+VNBarcodeSymbology const VNBarcodeSymbologyI2of5Checksum = @"VNBarcodeSymbologyI2of5Checksum";
+VNBarcodeSymbology const VNBarcodeSymbologyITF14 = @"VNBarcodeSymbologyITF14";
+VNBarcodeSymbology const VNBarcodeSymbologyPDF417 = @"VNBarcodeSymbologyPDF417";
+VNBarcodeSymbology const VNBarcodeSymbologyQR = @"VNBarcodeSymbologyQR";
+VNBarcodeSymbology const VNBarcodeSymbologyUPCE = @"VNBarcodeSymbologyUPCE";
+
+@implementation VNDetectBarcodesRequest
+
++ (NSArray<VNBarcodeSymbology> *)supportedSymbologies {
+    return @[];
+}
+
+- (NSArray<VNBarcodeSymbology> *)supportedSymbologiesAndReturnError:(NSError **)error {
+    return @[];
+}
+
+/* All the supported symbologies, as documented: none. */
+- (instancetype)initWithCompletionHandler:(VNRequestCompletionHandler)completionHandler {
+    if ((self = [super initWithCompletionHandler:completionHandler]) != nil)
+        _symbologies = @[];
+    return self;
+}
+
+@end
+
+@implementation VNDetectFaceLandmarksRequest
+@end
+
 @implementation VNImageRequestHandler
 
 - (instancetype)initWithCGImage:(CGImageRef)image options:(NSDictionary *)options {
