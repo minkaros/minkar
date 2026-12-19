@@ -124,10 +124,17 @@ SUBDIR += IOBluetooth
 SUBDIR += MediaPlayer
 SUBDIR += AuthenticationServices
 SUBDIR += Accessibility
+# Speech synthesis (AVFoundation re-exports it; 19 Dec 2026).
+SUBDIR += AVFAudio
 SUBDIR += AVFoundation
 SUBDIR += AVKit
 # Screen and window capture (Firefox's screen sharing, 27 Nov 2026).
 SUBDIR += ScreenCaptureKit
+# Frameworks VSCodium links (19 Dec 2026), each with what Minkar can do
+# today (see each Makefile): no Bluetooth, haptics, game controllers,
+# force feedback, Wi-Fi, tokens or store; Core ML without its runtime.
+SUBDIR += CoreBluetooth CoreHaptics CoreML CoreMediaIO CoreWLAN CryptoTokenKit
+SUBDIR += ForceFeedback GameController MediaAccessibility StoreKit
 # VLC's and UTM's interfaces link it (21 Nov 2026).
 SUBDIR += ScriptingBridge
 # WebKit.framework is a stage of its own, after BSD (WPE WebKit): the
@@ -216,9 +223,20 @@ MediaPlayer: Foundation CoreGraphics
 ScriptingBridge: Foundation
 AuthenticationServices: Foundation
 Accessibility: Foundation
-AVFoundation: CoreMedia CoreVideo QuartzCore IOSurface CoreServices CoreGraphics AudioToolbox VideoToolbox
+AVFAudio: Foundation
+AVFoundation: CoreMedia CoreVideo QuartzCore IOSurface CoreServices CoreGraphics AudioToolbox VideoToolbox AVFAudio
 AVKit: AppKit AVFoundation
 ScreenCaptureKit: AppKit CoreGraphics CoreMedia CoreVideo IOSurface
+CoreBluetooth: Foundation
+CoreHaptics: Foundation
+CoreML: Foundation CoreVideo
+CoreMediaIO: CoreFoundation
+CoreWLAN: Foundation
+CryptoTokenKit: Foundation
+ForceFeedback: CoreFoundation ../Kernel/IOKitUser
+GameController: Foundation
+MediaAccessibility: CoreFoundation
+StoreKit: Foundation
 UniformTypeIdentifiers: Foundation CoreServices
 # CUPS's configure links its checks with Security, SystemConfiguration,
 # CoreFoundation, libiconv and libz; without one, the pthread check fails.
