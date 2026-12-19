@@ -14,5 +14,6 @@
 #include <CFNetwork/CFProxySupport.h>
 #include <CFNetwork/CFHost.h>
 #include <CFNetwork/CFSocketStream.h>
+#include <CFNetwork/CFNetworkErrors.h>
 
 #endif /* __CFNETWORK__ */

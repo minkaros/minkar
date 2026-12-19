@@ -10,8 +10,8 @@ MK_WERROR = no
 FRAMEWORK = CFNetwork
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
-SRCS = CFProxySupport.c CFHost.c CFSocketStream.c
-HEADERS = CFNetwork.h CFProxySupport.h CFHost.h CFSocketStream.h
+SRCS = CFProxySupport.c CFHost.c CFSocketStream.c CFNetworkErrors.c
+HEADERS = CFNetwork.h CFProxySupport.h CFHost.h CFSocketStream.h CFNetworkErrors.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
