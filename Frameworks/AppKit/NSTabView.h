@@ -21,6 +21,21 @@ typedef enum {
     NSNoTabsNoBorder
 } NSTabViewType;
 
+/* API 20 (10.12 in the public documentation): the tab type split in two. */
+typedef NS_ENUM(NSUInteger, NSTabPosition) {
+    NSTabPositionNone = 0,
+    NSTabPositionTop = 1,
+    NSTabPositionLeft = 2,
+    NSTabPositionBottom = 3,
+    NSTabPositionRight = 4,
+};
+
+typedef NS_ENUM(NSUInteger, NSTabViewBorderType) {
+    NSTabViewBorderTypeNone = 0,
+    NSTabViewBorderTypeLine = 1,
+    NSTabViewBorderTypeBezel = 2,
+};
+
 @interface NSTabView : NSView {
     NSMutableArray *_items;
     NSTabViewItem *_selectedItem;
@@ -41,6 +56,9 @@ typedef enum {
 @property NSTabViewType tabViewType;
 @property BOOL drawsBackground;
 @property BOOL allowsTruncatedLabels;
+@property NSControlSize controlSize;
+@property NSTabPosition tabPosition;
+@property NSTabViewBorderType tabViewBorderType;
 
 - (void)setDelegate:delegate;
 - (void)setFont:(NSFont *)font;
@@ -65,6 +83,8 @@ typedef enum {
 - (void)selectTabViewItemWithIdentifier:identifier;
 - (void)selectFirstTabViewItem:sender;
 - (void)selectLastTabViewItem:sender;
+- (void)selectNextTabViewItem:sender;
+- (void)selectPreviousTabViewItem:sender;
 - (void)takeSelectedTabViewItemFromSender:sender;
 
 - (void)_itemViewDidChange:(NSTabViewItem *)item;
