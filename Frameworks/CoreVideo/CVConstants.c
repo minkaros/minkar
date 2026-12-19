@@ -79,6 +79,9 @@ KEY(kCVImageBufferDisplayHeightKey, "Height");
 KEY(kCVImageBufferGammaLevelKey, "CVImageBufferGammaLevel");
 KEY(kCVImageBufferICCProfileKey, "CVImageBufferICCProfile");
 KEY(kCVImageBufferChromaSubsamplingKey, "CVImageBufferChromaSubsampling");
+/* MINKAR-INTERFACE-UNSOURCED: the string; no allowed input gives it, so
+   it is its own name. */
+KEY(kCVImageBufferAmbientViewingEnvironmentKey, "kCVImageBufferAmbientViewingEnvironmentKey");
 KEY(kCVImageBufferChromaSubsampling_420, "4:2:0");
 KEY(kCVImageBufferChromaSubsampling_422, "4:2:2");
 KEY(kCVImageBufferChromaSubsampling_411, "4:1:1");

@@ -396,6 +396,18 @@ void CVBufferRemoveAttachment(CVBufferRef buffer, CFStringRef key) {
     pthread_mutex_unlock(&b->lock);
 }
 
+Boolean CVBufferHasAttachment(CVBufferRef buffer, CFStringRef key) {
+    struct __CVBuffer *b = (struct __CVBuffer *)buffer;
+    Boolean has;
+    if (b == NULL || key == NULL)
+        return false;
+    pthread_mutex_lock(&b->lock);
+    has = (b->propagated != NULL && CFDictionaryContainsKey(b->propagated, key)) ||
+          (b->unpropagated != NULL && CFDictionaryContainsKey(b->unpropagated, key));
+    pthread_mutex_unlock(&b->lock);
+    return has;
+}
+
 void CVBufferRemoveAllAttachments(CVBufferRef buffer) {
     struct __CVBuffer *b = (struct __CVBuffer *)buffer;
     if (b == NULL)
