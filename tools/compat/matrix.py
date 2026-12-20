@@ -85,13 +85,12 @@ TEXT = {
                                'and it did not show a window (the reason says how far it got)'),
                'not-run': 'the gate did not reach it'},
         yes='yes', no='no',
-        fw_head='| Framework | Apps | Symbols | Implemented | Noisy stubs | Status |',
-        fw_total=('Of the %d symbols the designated apps import from the system, Minkar '
-                  'implements %d and has %d more as noisy stubs; %d are missing. Of the '
-                  'implemented ones, %d are functions whose code only returns (nothing, '
-                  'zero, a constant or their argument): many are genuine (constants, '
-                  'empty destructors), the rest are silent stubs to review '
-                  '(`tools/symbols/trivial-functions.py`).'),
+        fw_head='| Framework | Apps | Symbols | Implemented | Noisy stubs | Only return | Missing | Status |',
+        fw_total=('Of the %d symbols the designated apps import from the system, %d are '
+                  'implemented, %d are noisy stubs, %d are functions whose code only '
+                  'returns (nothing, zero, a constant or their argument) and %d are missing. '
+                  'The functions that only return are under review: each is justified in '
+                  'one line, or becomes a noisy stub (`tools/symbols/trivial-functions.py`).'),
         lib_head='| App | Result | Missing | Libraries it requires that Minkar lacks |',
         lib_none='every app that does not work yet has all the libraries it requires'),
     'es': dict(
@@ -115,13 +114,12 @@ TEXT = {
                                'mostró ventana (el motivo dice hasta dónde llegó)'),
                'not-run': 'el gate no llegó a ella'},
         yes='sí', no='no',
-        fw_head='| Framework | Apps | Símbolos | Implementados | Stubs ruidosos | Estado |',
-        fw_total=('De los %d símbolos que las apps designadas importan del sistema, Minkar '
-                  'implementa %d y tiene %d más como stubs ruidosos; faltan %d. De los '
-                  'implementados, %d son funciones cuyo código solo retorna (nada, cero, '
-                  'una constante o su argumento): muchas son legítimas (constantes, '
-                  'destructores vacíos) y el resto son stubs silenciosos por revisar '
-                  '(`tools/symbols/trivial-functions.py`).'),
+        fw_head='| Framework | Apps | Símbolos | Implementados | Stubs ruidosos | Solo retornan | Faltan | Estado |',
+        fw_total=('De los %d símbolos que las apps designadas importan del sistema, %d están '
+                  'implementados, %d son stubs ruidosos, %d son funciones cuyo código solo '
+                  'retorna (nada, cero, una constante o su argumento) y faltan %d. Las '
+                  'funciones que solo retornan están en revisión: cada una se justifica en '
+                  'una línea o pasa a stub ruidoso (`tools/symbols/trivial-functions.py`).'),
         lib_head='| App | Resultado | Faltan | Bibliotecas que requiere y Minkar no tiene |',
         lib_none='a cada app que aún no funciona no le falta ninguna biblioteca obligatoria'),
 }
@@ -192,19 +190,20 @@ def frameworks(table, text, lang):
     for f in table:
         if f['framework'] == ALL:
             total, have, stubs = int(f['symbols']), int(f['exported']), int(f.get('stubs') or 0)
-            out += [t['fw_total'] % (total, have - stubs, stubs, total - have,
-                                     int(f.get('trivial') or 0)), '']
-    out += [t['fw_head'], '| --- | ---: | ---: | ---: | ---: | --- |']
+            only = int(f.get('trivial') or 0)
+            out += [t['fw_total'] % (total, have - stubs - only, stubs, only, total - have), '']
+    out += [t['fw_head'], '| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |']
     for f in sorted(table, key=lambda f: (-int(f['apps']), f['framework'].lower())):
         if f['framework'] == ALL:
             continue
         apps, total, have = int(f['apps']), int(f['symbols']), int(f['exported'])
-        stubs = int(f.get('stubs') or 0)
+        stubs, only = int(f.get('stubs') or 0), int(f.get('trivial') or 0)
         name = f['framework']
-        if have and not stubs and name not in given:
+        if have == total and not stubs and not only and name not in given:
             continue
         status = given.get(name, 'Partial' if have else 'Decide')
-        out.append('| %s | %d | %d | %d | %d | %s |' % (name, apps, total, have - stubs, stubs, status))
+        out.append('| %s | %d | %d | %d | %d | %d | %d | %s |' % (
+            name, apps, total, have - stubs - only, stubs, only, total - have, status))
     return out
 
 
