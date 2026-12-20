@@ -5,13 +5,19 @@
  *
  * The values a JRSUI control is set to. The framework has no public
  * documentation of them; its one known client, OpenJDK's Aqua look and
- * feel (src/java.desktop/macosx: apple/laf/JRSUIConstants.java and
- * libosxui's JRSUIController.m), passes the numbers of its Java constants
- * straight to the setters below, so those numbers are the interface.
- * They are recalled from that code (GPL; cited for the fact of each value,
- * nothing copied), not checked against a copy of it, which the clean room
- * does not have: every value here carries the open mark of a value
- * without a source, below (Docs/Licensing.md). The constants' names are
+ * feel, gives them: apple/laf/JRSUIConstants.java holds its Java
+ * constants, and libosxui's JRSUIConstantSync.m refuses to start unless
+ * they equal the framework's own (its CONSISTENCY_CHECKs of the widgets,
+ * states, sizes, directions, orientations, alignments, segment positions,
+ * variants, window types, scroll bar parts and five keys), so those
+ * numbers are the interface. Checked on 20 Dec 2026 against OpenJDK tag
+ * jdk-25+36: src/java.desktop/macosx/classes/apple/laf/JRSUIConstants.java
+ * (SHA-256 3c9bf3e9a1dfbb878cd6d96503a3c5c9b63f683d43bb0c90d7864fc4bc6be961)
+ * and src/java.desktop/macosx/native/libosxui/JRSUIConstantSync.m (SHA-256
+ * 043ca1632314aa8d3257e460175f8106c2a7bf1bc418f554619fad3874a9422c), both
+ * GPL-2.0 with the Classpath exception, cited for the fact of each value,
+ * nothing copied. The hit codes are that file's Hit and ScrollBarHit,
+ * which it does not check against the framework. The constants' names are
  * Minkar's own. Group cr/cyberduck-skim-swift, 19 Dec 2026.
  */
 
@@ -21,8 +27,6 @@
 #include <CoreFoundation/CoreFoundation.h>
 
 CF_EXTERN_C_BEGIN
-
-/* MINKAR-INTERFACE-UNSOURCED: every value of this file (see above). */
 
 typedef int32_t JRSUIWidget;
 enum {
@@ -146,9 +150,9 @@ enum { kJRSUIWindowDocument = 1, kJRSUIWindowUtility = 2, kJRSUIWindowTitlelessU
    JRSUIControlGetScrollBarPartBounds). */
 typedef int32_t JRSUIScrollBarPart;
 enum {
-    kJRSUIScrollBarPartNone = 0, kJRSUIScrollBarPartThumb = 1, kJRSUIScrollBarPartArrowMin = 2,
-    kJRSUIScrollBarPartArrowMax = 3, kJRSUIScrollBarPartArrowMaxInside = 4,
-    kJRSUIScrollBarPartArrowMinInside = 5, kJRSUIScrollBarPartTrackMin = 6, kJRSUIScrollBarPartTrackMax = 7
+    kJRSUIScrollBarPartNone = 1, kJRSUIScrollBarPartThumb = 2, kJRSUIScrollBarPartArrowMin = 3,
+    kJRSUIScrollBarPartArrowMax = 4, kJRSUIScrollBarPartArrowMaxInside = 5,
+    kJRSUIScrollBarPartArrowMinInside = 6, kJRSUIScrollBarPartTrackMin = 7, kJRSUIScrollBarPartTrackMax = 8
 };
 
 /* What JRSUIControlGetHitPart returns. */
