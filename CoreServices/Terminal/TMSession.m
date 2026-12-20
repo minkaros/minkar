@@ -456,6 +456,14 @@ static void appendCells(NSMutableString *text, VTermScreenCell *cells, int count
     vterm_screen_flush_damage(_screen);
 }
 
+- (void)showBanner:(NSString *)text
+{
+    NSData *data = [text dataUsingEncoding:NSUTF8StringEncoding];
+
+    vterm_input_write(_vt, [data bytes], [data length]);
+    vterm_screen_flush_damage(_screen);
+}
+
 - (void)terminate
 {
     if (!_exited && _pid > 0)

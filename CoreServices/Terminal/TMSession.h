@@ -74,5 +74,8 @@
 - (NSString *)screenText;
 /* A line of text on the screen, as if the program had written it. */
 - (void)showMessage:(NSString *)message;
+/* Text written on the screen as if the program had, before it writes;
+ * lines end in "\r\n". */
+- (void)showBanner:(NSString *)text;
 - (void)terminate;
 @end

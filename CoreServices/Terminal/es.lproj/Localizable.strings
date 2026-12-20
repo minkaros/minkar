@@ -70,3 +70,5 @@
 "Restore Defaults" = "Restaurar valores predeterminados";
 "[Process completed]" = "[Proceso terminado]";
 "[Process exited with status %d]" = "[El proceso terminó con el estado %d]";
+" (kernel %s %s)" = " (núcleo %s %s)";
+"(c) 2026 The Minkar contributors. Free and open-source software." = "(c) 2026 The Minkar contributors. Software libre y de código abierto.";
