@@ -12,8 +12,7 @@
  * named_forks.c, statfs_ext.c), which use these functions through
  * <sandbox/libsandbox.h>:
  * - sandbox_params_t and sandbox_profile_t are handles a caller keeps and
- *   compares with NULL; nothing there reads inside them, so what they
- *   point to is this file's own (not interface).
+ *   compares with NULL; nothing there reads inside them.
  * - sandbox_create_params(void) gives a params handle, or NULL with errno
  *   set (the tests check it with T_ASSERT_POSIX_NOTNULL).
  * - sandbox_compile_string(const char *profile, sandbox_params_t params,
@@ -25,7 +24,13 @@
  *   2016) declares the rest it calls, and how it reads their results:
  *   int sandbox_set_param(params, const char *key, const char *value), 0
  *   on success; int sandbox_apply(profile), 0 on success, else errno says
- *   why; void sandbox_free_params(params).
+ *   why; void sandbox_free_params(params). It also declares what the two
+ *   handles hold, and reads it: a profile is { char *builtin; const
+ *   uint8_t *data; size_t size; }, whose data and size it copies after
+ *   sandbox_compile_string; it applies a compiled profile by filling one
+ *   of its own (builtin NULL) for sandbox_apply. Params are { const char
+ *   **params; size_t size; size_t available; }, which it does not read;
+ *   kept in that layout all the same.
  * sandbox_apply_container has no source in the tree: neither its
  * arguments nor its result. It is a noisy stub that reads no argument and
  * applies nothing; it fails (see below), so a caller that needs the
@@ -43,12 +48,14 @@ extern void _minkar_stub(const char *what, const void *caller);
 /* The handles' contents: this file's own. */
 struct minkar_sandbox_params {
 	/* key, value, ..., NULL, for sbpl_compile (sandbox_set_param). */
-	const char **list;
-	size_t count;		/* strings in list, the NULL not counted */
+	const char **params;
+	size_t size;		/* strings in params, the NULL not counted */
+	size_t available;	/* entries params has room for */
 };
 
 struct minkar_sandbox_profile {
-	uint8_t *blob;	/* the compiled profile (sbblob.h) */
+	char *builtin;		/* a built-in profile's name; Minkar has none */
+	const uint8_t *data;	/* the compiled profile (sbblob.h) */
 	size_t size;
 };
 
@@ -71,8 +78,9 @@ sandbox_create_params(void)
 
 	if (params == NULL)
 		return NULL;
-	params->list = calloc(1, sizeof(*params->list));
-	if (params->list == NULL) {
+	params->params = calloc(1, sizeof(*params->params));
+	params->available = 1;
+	if (params->params == NULL) {
 		free(params);
 		errno = ENOMEM;
 		return NULL;
@@ -96,7 +104,7 @@ sandbox_compile_string(const char *profile_string, sandbox_params_t params, char
 		errno = EINVAL;
 		return NULL;
 	}
-	blob = sbpl_compile(profile_string, params != NULL ? params->list : NULL,
+	blob = sbpl_compile(profile_string, params != NULL ? params->params : NULL,
 	    &size, message, sizeof(message));
 	if (blob == NULL) {
 		if (error != NULL)
@@ -104,13 +112,13 @@ sandbox_compile_string(const char *profile_string, sandbox_params_t params, char
 		errno = EINVAL;
 		return NULL;
 	}
-	profile = malloc(sizeof(*profile));
+	profile = calloc(1, sizeof(*profile));
 	if (profile == NULL) {
 		free(blob);
 		errno = ENOMEM;
 		return NULL;
 	}
-	profile->blob = blob;
+	profile->data = blob;
 	profile->size = size;
 	return profile;
 }
@@ -120,7 +128,8 @@ sandbox_free_profile(sandbox_profile_t profile)
 {
 	if (profile == NULL)
 		return;
-	free(profile->blob);
+	free(profile->builtin);
+	free((void *)profile->data);
 	free(profile);
 }
 
@@ -138,21 +147,25 @@ sandbox_set_param(sandbox_params_t params, const char *key, const char *value)
 	}
 	k = strdup(key);
 	v = strdup(value);
-	list = realloc(params->list, (params->count + 3) * sizeof(*list));
+	list = params->params;
+	if (k != NULL && v != NULL && params->size + 3 > params->available) {
+		list = realloc(params->params, (params->size + 3) * sizeof(*list));
+		if (list != NULL) {
+			params->params = list;
+			params->available = params->size + 3;
+		}
+	}
 	if (k == NULL || v == NULL || list == NULL) {
 		free(k);
 		free(v);
-		if (list != NULL)
-			params->list = list;
 		errno = ENOMEM;
 		return -1;
 	}
 	/* The newest first: a lookup that takes the first match sees it. */
-	memmove(list + 2, list, (params->count + 1) * sizeof(*list));
+	memmove(list + 2, list, (params->size + 1) * sizeof(*list));
 	list[0] = k;
 	list[1] = v;
-	params->list = list;
-	params->count += 2;
+	params->size += 2;
 	return 0;
 }
 
@@ -163,9 +176,9 @@ sandbox_free_params(sandbox_params_t params)
 
 	if (params == NULL)
 		return;
-	for (i = 0; i < params->count; i++)
-		free((void *)params->list[i]);
-	free(params->list);
+	for (i = 0; i < params->size; i++)
+		free((void *)params->params[i]);
+	free(params->params);
 	free(params);
 }
 
@@ -177,11 +190,16 @@ sandbox_apply(sandbox_profile_t profile)
 {
 	struct sb_set_profile_args args;
 
-	if (profile == NULL || profile->blob == NULL) {
+	/* A built-in profile by name: Minkar has none to apply. */
+	if (profile != NULL && profile->builtin != NULL) {
+		errno = ENOENT;
+		return -1;
+	}
+	if (profile == NULL || profile->data == NULL) {
 		errno = EINVAL;
 		return -1;
 	}
-	args.blob = (uint64_t)(uintptr_t)profile->blob;
+	args.blob = (uint64_t)(uintptr_t)profile->data;
 	args.size = profile->size;
 	return __mac_syscall(SB_POLICY_NAME, SB_CALL_SET_PROFILE, &args) == 0 ? 0 : -1;
 }
