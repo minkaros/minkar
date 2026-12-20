@@ -101,76 +101,63 @@ cambió.
 ## Frameworks que piden las apps designadas
 
 Cada framework que importa una app designada y que Minkar no tiene, y los que tiene solo
-en parte, desde [progress/frameworks.tsv](progress/frameworks.tsv): cuántas de las 17 apps lo
-importan y cuántos de los símbolos distintos que importan exporta Minkar (un stub ruidoso
-cuenta como exportado). Para refrescar los datos, se pasa
-`tools/symbols/symbol-inventory.py` por las apps y después
-`tools/compat/matrix.py --frameworks <su informe> Docs/progress/frameworks.tsv`.
+en parte, desde [progress/frameworks.tsv](progress/frameworks.tsv): cuántas de las apps
+designadas lo importan, cuántos símbolos distintos importan de él y, de esos, cuántos
+implementa Minkar y cuántos tiene solo como stubs ruidosos (funciones cuyo código llama a
+`_minkar_stub`, `<minkar/stub.h>`). Las dos cifras van juntas: un stub ruidoso está
+exportado, así que la app enlaza, pero no hace el trabajo. Una clase de Objective-C cuenta
+como implementada; sus métodos stub los cuenta el inventario de selectores. Para refrescar
+los datos, se pasa `tools/symbols/symbol-inventory.py` por las apps (escribe `stubs.tsv`) y
+`tools/symbols/trivial-functions.py` al mismo informe, y después
+`tools/compat/matrix.py --frameworks <el informe> Docs/progress/frameworks.tsv`.
 
 Estado: **Plan**, en el roadmap; **Partial**, el framework existe con parte de su API;
 **Decide**, sin plan todavía; **Out**, fuera del alcance decidido (los servicios en la
 nube del fabricante) u obsoleto.
 
 <!-- compat:frameworks:begin -->
-| Framework | Apps | Símbolos en Minkar | Estado |
-| --- | ---: | ---: | --- |
-| Metal | 9 | 17 de 60 | Plan (pista GPU) |
-| VideoToolbox | 6 | 38 de 78 | Partial |
-| CoreImage | 5 | 41 de 49 | Partial |
-| LocalAuthentication | 5 | 1 de 1 | Partial |
-| MediaPlayer | 5 | 17 de 25 | Partial |
-| Accelerate | 4 | 47 de 47 | Partial |
-| CoreLocation | 4 | 7 de 7 | Partial |
-| CoreMIDI | 4 | 25 de 25 | Partial |
-| QuickLookThumbnailing | 4 | 0 de 5 | Decide |
-| QuickLookUI | 4 | 0 de 5 | Decide |
-| ScreenCaptureKit | 4 | 13 de 14 | Partial |
-| Accessibility | 3 | 3 de 3 | Partial |
-| AuthenticationServices | 3 | 35 de 38 | Partial |
-| ColorSync | 3 | 0 de 10 | Plan |
-| CryptoKit | 3 | 0 de 45 | Decide |
-| IOBluetooth | 3 | 1 de 8 | Partial |
-| MetalKit | 3 | 2 de 7 | Plan (pista GPU) |
-| Network | 3 | 0 de 14 | Decide |
-| SwiftUI | 3 | 0 de 1022 | Plan (carril SU) |
-| Vision | 3 | 2 de 21 | Partial |
-| AudioUnit | 2 | 15 de 15 | Plan (AU9) |
-| Kerberos | 2 | 0 de 27 | Decide |
-| OpenDirectory | 2 | 8 de 8 | Partial |
-| ScriptingBridge | 2 | 2 de 2 | Partial |
-| AccessoryAccess | 1 | 0 de 3 | Decide |
-| AppIntents | 1 | 0 de 216 | Decide |
-| AVFAudio | 1 | 0 de 5 | Decide |
-| Charts | 1 | 0 de 61 | Decide |
-| Contacts | 1 | 0 de 10 | Decide |
-| CoreBluetooth | 1 | 0 de 10 | Decide |
-| CoreDisplay | 1 | 0 de 1 | Decide |
-| CoreHaptics | 1 | 0 de 9 | Decide |
-| CoreMediaIO | 1 | 0 de 1 | Decide |
-| CoreML | 1 | 0 de 9 | Decide |
-| CoreWLAN | 1 | 0 de 1 | Decide |
-| CryptoTokenKit | 1 | 0 de 1 | Decide |
-| DeviceCheck | 1 | 0 de 1 | Out |
-| DiskImageKit | 1 | 0 de 33 | Decide |
-| ForceFeedback | 1 | 0 de 9 | Decide |
-| FoundationModels | 1 | 0 de 70 | Decide |
-| GameController | 1 | 0 de 12 | Decide |
-| GSS | 1 | 0 de 7 | Decide |
-| Hypervisor | 1 | 0 de 19 | Decide |
-| JavaRuntimeSupport | 1 | 0 de 23 | Decide |
-| MediaAccessibility | 1 | 0 de 1 | Decide |
-| MetalFX | 1 | 0 de 4 | Decide |
-| ParavirtualizedGraphics | 1 | 0 de 5 | Decide |
-| PCSC | 1 | 0 de 13 | Decide |
-| PIP (private) | 1 | 0 de 2 | Decide |
-| SafariServices | 1 | 0 de 3 | Decide |
-| SecurityInterface | 1 | 0 de 3 | Decide |
-| StoreKit | 1 | 0 de 3 | Out |
-| Symbols | 1 | 0 de 6 | Decide |
-| TipKit | 1 | 0 de 28 | Decide |
-| Virtualization | 1 | 0 de 63 | Decide |
-| VisionKit | 1 | 0 de 40 | Decide |
-| vmnet | 1 | 0 de 20 | Decide |
+De los 12619 símbolos que las apps designadas importan del sistema, Minkar implementa 11241 y tiene 34 más como stubs ruidosos; faltan 1344. De los implementados, 132 son funciones cuyo código solo retorna (nada, cero, una constante o su argumento): muchas son legítimas (constantes, destructores vacíos) y el resto son stubs silenciosos por revisar (`tools/symbols/trivial-functions.py`).
+
+| Framework | Apps | Símbolos | Implementados | Stubs ruidosos | Estado |
+| --- | ---: | ---: | ---: | ---: | --- |
+| CoreServices | 16 | 182 | 167 | 4 | Partial |
+| Foundation | 16 | 936 | 892 | 1 | Partial |
+| Security | 16 | 292 | 269 | 14 | Partial |
+| ApplicationServices | 14 | 210 | 206 | 4 | Partial |
+| CoreGraphics | 14 | 423 | 420 | 2 | Partial |
+| Carbon | 10 | 55 | 52 | 1 | Partial |
+| CoreText | 9 | 148 | 147 | 1 | Partial |
+| Metal | 8 | 60 | 60 | 0 | Plan (pista GPU) |
+| CoreImage | 5 | 49 | 47 | 0 | Partial |
+| VideoToolbox | 5 | 78 | 78 | 0 | Partial |
+| Accelerate | 4 | 47 | 47 | 0 | Partial |
+| LocalAuthentication | 4 | 1 | 1 | 0 | Partial |
+| MediaPlayer | 4 | 25 | 25 | 0 | Partial |
+| ColorSync | 3 | 10 | 9 | 1 | Plan |
+| CoreLocation | 3 | 7 | 7 | 0 | Partial |
+| CoreMIDI | 3 | 25 | 25 | 0 | Partial |
+| MetalKit | 3 | 7 | 7 | 0 | Plan (pista GPU) |
+| ScreenCaptureKit | 3 | 14 | 14 | 0 | Partial |
+| SwiftUI | 3 | 1022 | 194 | 0 | Plan (carril SU) |
+| Accessibility | 2 | 3 | 3 | 0 | Partial |
+| AudioUnit | 2 | 15 | 15 | 0 | Plan (AU9) |
+| AuthenticationServices | 2 | 38 | 38 | 0 | Partial |
+| IOBluetooth | 2 | 8 | 7 | 1 | Partial |
+| OpenDirectory | 2 | 8 | 8 | 0 | Partial |
+| ScriptingBridge | 2 | 2 | 2 | 0 | Partial |
+| Vision | 2 | 21 | 21 | 0 | Partial |
+| AppIntents | 1 | 216 | 0 | 0 | Decide |
+| CoreDisplay | 1 | 1 | 0 | 1 | Partial |
+| DeviceCheck | 1 | 1 | 1 | 0 | Out |
+| DiskImageKit | 1 | 33 | 0 | 0 | Decide |
+| FoundationModels | 1 | 70 | 0 | 0 | Decide |
+| Hypervisor | 1 | 19 | 18 | 1 | Partial |
+| JavaRuntimeSupport | 1 | 23 | 0 | 0 | Decide |
+| StoreKit | 1 | 3 | 3 | 0 | Out |
+| Symbols | 1 | 6 | 0 | 0 | Decide |
+| TipKit | 1 | 28 | 0 | 0 | Decide |
+| VisionKit | 1 | 40 | 0 | 0 | Decide |
+| vmnet | 1 | 20 | 17 | 3 | Partial |
 <!-- compat:frameworks:end -->
 
 Estado y notas, escritos a mano: la tabla toma el estado de aquí, y solo lista un

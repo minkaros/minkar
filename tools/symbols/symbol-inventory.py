@@ -43,6 +43,11 @@ Output, in --out:
   exports.tsv    library install name, symbol (Minkar's inventory)
   imports.tsv    app, binary, library, symbol, weak
   missing.tsv    library, symbol, apps that import it
+  stubs.tsv      library, symbol: the exported functions of the libraries
+                 the apps import from that are noisy stubs (their code
+                 calls _minkar_stub, <minkar/stub.h>): exported, but not
+                 implemented. Objective-C classes count as implemented;
+                 their stubbed methods are the selector inventory's.
   coverage.json  the numbers below, for scripts
   coverage.md    per library: imported symbols, how many Minkar exports,
                  the missing ones most used first
@@ -65,6 +70,7 @@ import argparse
 import collections
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -108,10 +114,15 @@ def walk_machos(root):
                 yield p
 
 
+# "0000000000000a50 <_vmnet_start_interface>:", a function's first line.
+FUNCTION = re.compile(r'^[0-9a-f]+ <([^>+]+)>:$')
+
+
 class Tools:
     def __init__(self, bindir):
         self.nm = os.path.join(bindir, 'llvm-nm')
         self.otool = os.path.join(bindir, 'llvm-otool')
+        self.objdump = os.path.join(bindir, 'llvm-objdump')
         for t in (self.nm, self.otool):
             if not os.access(t, os.X_OK):
                 sys.exit('symbol-inventory: %s not found (use --tools)' % t)
@@ -120,6 +131,21 @@ class Tools:
         r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                            universal_newlines=True, errors='replace')
         return r.stdout if r.returncode == 0 else ''
+
+    def stubs(self, path):
+        """The functions of a Mach-O file whose code mentions _minkar_stub:
+        a call to it, or MINKAR_STUB()'s once-only flag."""
+        cmd = [self.objdump, '-d', '--no-show-raw-insn'] + self.arch_args(path) + [path]
+        found, name = set(), None
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              universal_newlines=True, errors='replace') as p:
+            for line in p.stdout:
+                m = FUNCTION.match(line)
+                if m:
+                    name = m.group(1)
+                elif name and 'minkar_stub' in line:
+                    found.add(name)
+        return found
 
     def arch_args(self, path):
         return ['--arch=' + ARCH] if macho_kind(path) == 'fat' else []
@@ -572,6 +598,32 @@ def main(argv=None):
     write_tsv(os.path.join(args.out, 'imports.tsv'),
               ('app', 'binary', 'library', 'symbol', 'weak'),
               ((a, b, l, s, 'weak' if w else '') for a, b, l, s, w in imports))
+
+    # The noisy stubs among the exports of the libraries the apps import from.
+    if imports and os.access(tools.objdump, os.X_OK):
+        match = Matcher(args.sysroot, libs)
+        wanted, todo = set(), {match(l)[0] for _, _, l, _, _ in imports} - {None}
+        while todo:
+            name = todo.pop()
+            if name in wanted or name not in libs:
+                continue
+            wanted.add(name)
+            todo |= set(libs[name]['reexports'])
+        own = {n: tools.stubs(os.path.join(args.sysroot, libs[n]['file'])) & set(libs[n]['exports'])
+               for n in sorted(wanted)}
+        rows = set()
+        for n in wanted:
+            stack, seen = [n], set()
+            while stack:
+                m = stack.pop()
+                if m in seen or m not in own:
+                    continue
+                seen.add(m)
+                rows |= {(n, sym) for sym in own[m]}
+                stack.extend(libs[m]['reexports'])
+        write_tsv(os.path.join(args.out, 'stubs.tsv'), ('library', 'symbol'), sorted(rows))
+        print('symbol-inventory: %d noisy stubs among the exports of %d libraries'
+              % (len({r[1] for r in rows}), len(wanted)))
 
     demangler = args.demangler or next(
         (d for d in (os.path.join(args.tools, 'swift-demangle'), os.environ.get('SWIFT_DEMANGLE'))
