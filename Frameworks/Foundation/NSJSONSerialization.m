@@ -594,7 +594,12 @@ readArray(JSONReader *r)
         r->p++;
         if (!skipSpace(r))
             return nil;
-        if (r->json5 && r->p < r->end && *r->p == ']') {
+        /* A trailing comma closes the array, JSON5 or not: Foundation's
+           parser takes it (swift-foundation's JSONScanner, Apache-2.0:
+           "the foundation json implementation does support trailing
+           commas"), and apps ship resources that have one (iTerm2's
+           graphic_icons.json). */
+        if (r->p < r->end && *r->p == ']') {
             r->p++;
             return finishContainer(r, array);
         }
@@ -649,7 +654,9 @@ readMembers(JSONReader *r, NSMutableDictionary *dict, int close)
         r->p++;
         if (!skipSpace(r))
             return NO;
-        if (r->json5 && (close == '}' ? (r->p < r->end && *r->p == '}') : r->p >= r->end))
+        /* A trailing comma before '}', JSON5 or not, as for arrays; at
+           the end of a top-level dictionary without braces only in JSON5. */
+        if (close == '}' ? (r->p < r->end && *r->p == '}') : (r->json5 && r->p >= r->end))
             return YES;
     }
 }
