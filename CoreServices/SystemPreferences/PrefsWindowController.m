@@ -421,6 +421,53 @@ static NSArray<NSArray<PrefsPaneInfo *> *> *bySection(NSArray<PrefsPaneInfo *> *
     return _window;
 }
 
+/* A pane's controls 23 points high, as the bar's (decided 20 Dec 2026): its
+   bordered buttons and pop-up buttons, and its text fields that are boxes
+   (editable or bezeled: search fields, secure fields and combo boxes too),
+   each kept centred where the pane put it. Check boxes, radio buttons,
+   labels, the round help and disclosure buttons, and what lists and tables
+   hold keep their own size. */
+static BOOL fitsControlHeight(NSView *v)
+{
+    if ([v isKindOfClass:[NSButton class]]) {
+        NSButton *b = (NSButton *)v;
+        if (![b isBordered])
+            return NO;
+        switch ([b bezelStyle]) {
+        case NSBezelStyleHelpButton:
+        case NSBezelStyleDisclosure:
+        case NSBezelStyleRoundedDisclosure:
+        case NSBezelStyleCircular:
+            return NO;
+        default:
+            return YES;
+        }
+    }
+    if ([v isKindOfClass:[NSTextField class]]) {
+        NSTextField *t = (NSTextField *)v;
+        return [t isEditable] || [t isBezeled];
+    }
+    return NO;
+}
+
+static void fitControls(NSView *view)
+{
+    for (NSView *v in [view subviews]) {
+        if ([v isKindOfClass:[NSTableView class]] || [v isKindOfClass:[NSScrollView class]])
+            continue;
+        if (fitsControlHeight(v)) {
+            NSRect f = [v frame];
+            if (NSHeight(f) != kControlHeight) {
+                f.origin.y = round(NSMidY(f) - kControlHeight / 2);
+                f.size.height = kControlHeight;
+                [v setFrame:f];
+            }
+            continue;
+        }
+        fitControls(v);
+    }
+}
+
 /* The window resized to the view (its top left kept), the bar above it. */
 - (void)showView:(NSView *)view title:(NSString *)title size:(NSSize)size
 {
@@ -547,6 +594,7 @@ static NSArray<NSArray<PrefsPaneInfo *> *> *bySection(NSArray<PrefsPaneInfo *> *
         [self showView:view title:info.label size:[view frame].size];
         _current = pane;
         [pane didSelect];
+        fitControls(view);
         os_log_info(OS_LOG_DEFAULT, "pane %{public}s", [identifier UTF8String]);
     }
     if (remember) {
