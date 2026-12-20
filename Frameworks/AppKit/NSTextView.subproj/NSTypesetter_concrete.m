@@ -1163,4 +1163,30 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
         free(bidiLevels);
     }
 }
+/* MINKAR-INTERFACE-UNSOURCED: what the distance is measured from. Neither
+   the public documentation (not readable without a browser) nor open
+   source at hand says it; taken here as the distance from the bottom of
+   the glyph's line fragment up to its baseline (the line's descent), which
+   is what iTerm2 reads it as (half of it, negated, is its underline
+   offset). See Docs/Licensing.md. Without a laid-out fragment, the font's
+   descent. */
+-(CGFloat)baselineOffsetInLayoutManager:(NSLayoutManager *)layoutManager glyphIndex:(NSUInteger)glyphIndex {
+   NSRect  fragment=[layoutManager lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:NULL];
+   NSPoint location=[layoutManager locationForGlyphAtIndex:glyphIndex];
+
+   if(!NSIsEmptyRect(fragment) && location.y>0 && location.y<=NSHeight(fragment))
+    return NSHeight(fragment)-location.y;
+   else {
+    NSTextStorage *storage=[layoutManager textStorage];
+    NSUInteger     character=[layoutManager characterIndexForGlyphAtIndex:glyphIndex];
+    NSFont        *font=nil;
+
+    if(character<[storage length])
+     font=[storage attribute:NSFontAttributeName atIndex:character effectiveRange:NULL];
+    if(font==nil)
+     font=NSFontAttributeInDictionary(nil);
+    return -[font descender];
+   }
+}
+
 @end
