@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->188 marks in 127 files: 25 Minkar's own, 39 waiting and 124 open (119 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->185 marks in 126 files: 25 Minkar's own, 39 waiting and 121 open (116 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -332,7 +332,6 @@ it).
 | `si_compare.c` (libsystem_info) | Whether `si_destination_compare` with statistics orders by two different round trip times, by Wi-Fi or cellular interfaces, or by netsrc's AWDL and temporary-address flags: the test VM records only the minimum round trip time and has only Ethernet, loopback and tunnel interfaces. Whether the connection history goes by the successes or by the round trip time (a route with successes always has one). Whether rule 7 goes by the source's address or by its label in the kernel's policy table (the same with the default table). How rule 7 treats an IPv4-compatible source (`::/96`, which RFC 6724's policy table lists): the kernel refuses to assign one (`in6.c`, `SIOCAIFADDR_IN6` gives `EINVAL`), so it is never a source and could not be measured. Which rule puts a destination with a `sa_len` of 0 or 1 before a well-formed one that netsrc gives no source: rule 8 (its scope is 0) and an earlier rule give the same order in every case measured | None of the first ones is used; a known round trip time against an unknown one measured to make no difference. The history goes by the successes, rule 7 by the address (6to4's `2002::/16` and Teredo's `2001::/32` only; an IPv4-compatible source is not a transition one). A `sa_len` of 0 or 1 is decided by rule 5, as `sa_len` 2 to 4 measured to be decided before rule 8. Measured and matched (13 Dec 2026): rule 7 (a 6to4 or Teredo source goes after a native one, whatever the interface) and the connection history (more than 10 attempts and no success go after a destination with successes, before rule 1 and the routeable check: measured 13 Dec 2026 with a destination that has successes but no source), and the loopback rule, skipped like the directly-attached one between two destinations without a usable route (measured 13 Dec 2026 with lo0 without addresses: one IPv4 destination through lo0 against three without a usable route, with statistics true and false; IPv6 through lo0 not measured) |
 | `ABCAPI.m` (AddressBook) | The strings of `kABPersonRecordType` and `kABTitleProperty`: the documentation gives the names, not the strings | Each holds its own name (decided 16 Dec 2026): LibreOffice gives them back to the address book's functions and never reads them |
 | `CTFontCollection.h`, `CTFontDescriptor.m` (CoreText) | The strings of `kCTFontCollectionRemoveDuplicatesOption` and `kCTFontEnabledAttribute` | Each holds its own name (decided 16 Dec 2026): LibreOffice gives them back to CoreText's functions and never reads them |
-| `NSAccessibility.m` (AppKit) | The string of `NSAccessibilityTabButtonSubrole`: the documentation gives the name, not the string | It holds its own name (decided 16 Dec 2026): LibreOffice hands it to the accessibility interface, which reads no subrole yet |
 | `NSTextContent.m` (AppKit) | The strings of `NSTextContentTypeUsername`, `NSTextContentTypePassword`, `NSTextContentTypeOneTimeCode`, `NSTextContentTypeName`, `NSTextContentTypeTelephoneNumber`, `NSTextContentTypeEmailAddress` and `NSTextContentTypeURL`: the documentation gives the names, not the strings | Each holds its own name (decided 16 Dec 2026): SwiftUI's AppKit engine sets them on text fields, and nothing reads them back |
 | `CAGradientLayer.m` (QuartzCore) | The strings of `kCAGradientLayerAxial`, `kCAGradientLayerRadial` and `kCAGradientLayerConic`: the documentation gives the names, not the strings | Each holds its own name (decided 16 Dec 2026): SwiftUI's AppKit engine sets them by symbol |
 | `NSSpeechSynthesizer.m` (AppKit) | The strings of `NSVoiceIdentifier`, `NSVoiceAge`, `NSVoiceGender`, `NSVoiceDemoText`, `NSVoiceLocaleIdentifier`, `NSVoiceSupportedCharacters`, `NSVoiceIndividuallySpokenCharacters` and of the `NSVoiceGender*` values: the documentation gives the names, not the strings (`NSVoiceName` and `NSVoiceLanguage` come from VLC's source, which reads them as strings) | Each holds its own name (decided 16 Dec 2026): VLC reads only the name and the language |
@@ -356,7 +355,7 @@ it).
 | `DCAppAttestService.m` (DeviceCheck) | The string of `DCErrorDomain` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; the service is not supported |
 | `pcsclite.h` (PCSC) | Whether `SCARD_READERSTATE` is packed: the documentation gives its members, their types and their order, not their alignment (18 Dec 2026, group cr/keepassxc-libs). Waiting: no designated app calls `SCardGetStatusChange` | Each member's natural alignment. There is no reader, so only the PnP pseudo-reader and unknown names are answered |
 | `CFURLResources.c` (CoreFoundation) | The string of `NSURLContentTypeKey` (18 Dec 2026, group cr/keepassxc-libs) | It holds its own name (decided 16 Dec 2026): iTerm2 passes it back by symbol; `CFURLCopyResourcePropertyForKey` answers it, Foundation's `NSURL` does not yet |
-| `NSAccessibility.m`, `NSImageRep.m` (AppKit) | The strings of `NSAccessibilityLanguageAttribute` and `NSImageHintUserInterfaceLayoutDirection` (18 Dec 2026, group cr/keepassxc-libs) | Each holds its own name (decided 16 Dec 2026): KeePassXC passes them back by symbol; the hint changes nothing, as no image is drawn flipped |
+| `NSImageRep.m` (AppKit) | The string of `NSImageHintUserInterfaceLayoutDirection` (18 Dec 2026, group cr/keepassxc-libs) | It holds its own name (decided 16 Dec 2026): KeePassXC passes it back by symbol; the hint changes nothing, as no image is drawn flipped |
 | `CMIOHardware.h` (CoreMediaIO) | The values of the system object, of the devices property's selector and of the result codes (19 Dec 2026, group cr/vscodium-libs; CoreAudio's same-named values were first used by analogy and removed) | Not defined: `CMIOObjectGetPropertyData` answers every property of every object as empty (no bytes, `noErr`), as there are no devices; a NULL address or `dataUsed` is `paramErr` |
 | `ForceFeedbackConstants.h` (ForceFeedback) | The values of `FF_OK` and the `FFERR_` codes (19 Dec 2026, group cr/vscodium-libs; COM's codes of the same meaning were first used and removed) | Not defined: the functions return COM's HRESULTs (`S_OK`, `E_INVALIDARG`, `E_NOINTERFACE`, from `CFPlugInCOM.h`) |
 | `GCController.m` (GameController) | The strings of `GCControllerDidConnectNotification`, `GCControllerDidDisconnectNotification` and the `GCHapticsLocality` values; the value of `GCHapticDurationInfinite` (19 Dec 2026, group cr/vscodium-libs) | Each string holds its own name (decided 16 Dec 2026); the duration is `INFINITY`, as the documentation describes it as infinite. No notification is ever posted |
@@ -375,7 +374,7 @@ it).
 | `CIDetector.m` (CoreImage) | The strings of `CIDetectorTypeFace`, `CIDetectorTypeText`, `CIDetectorAccuracy`, `CIDetectorAccuracyLow` and `CIDetectorAccuracyHigh` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name |
 | `Vision.m` (Vision) | The strings of the 17 `VNBarcodeSymbology` values VSCodium imports (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name; no symbology is supported |
 | `AVCapture.m` (AVFoundation) | The strings of `AVCaptureDeviceTypeMicrophone` and `AVCaptureDeviceTypeContinuityCamera` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name; no device of either type exists |
-| `NSAccessibility.m`, `NSImageRep.m` (AppKit) | The strings of `NSAccessibilityRequiredAttribute` and `NSImageHintCTM` (19 Dec 2026, group cr/vscodium-libs) | Each holds its own name |
+| `NSImageRep.m` (AppKit) | The string of `NSImageHintCTM` (19 Dec 2026, group cr/vscodium-libs) | It holds its own name |
 | `MTLMoreDescriptors.m` (Metal) | The string of `MTLCommandBufferEncoderInfoErrorKey` (19 Dec 2026, group cr/iina-utm-libs) | It holds its own name (decided 16 Dec 2026) |
 | `MTKTextureLoader.m` (MetalKit) | The strings of `MTKTextureLoaderOptionSRGB`, `MTKTextureLoaderOptionOrigin` and `MTKTextureLoaderOriginBottomLeft` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name |
 | `hv_types.h` (Hypervisor) | The values of the `hv_return_t` constants, of the register names, of the VMX capability fields, of the memory flags and of the options (19 Dec 2026, group cr/iina-utm-libs) | None is defined: every function fails with Mach's `KERN_NOT_SUPPORTED`, never with success, and reads no such value |
@@ -650,3 +649,25 @@ its own, so it is under the MIT license the repository is published with (`LICEN
 `2ad5be3c5907b028a63e6ac9983dc88349c9a7dcabc6f531389a555b5c8628e6`), as NetBSD's files of group
 unsourced-5 are under NetBSD's (above); the maintainer decided to use it. `interface.h` and
 `path.h` cite it next to the values. No other value of Network's public header is interface.
+
+**Three accessibility strings (20 Dec 2026, group cr/unsourced-8).** Three of AppKit's strings
+that held their own names were taken from third-party open source that uses them (the inputs'
+files, each under its own license header): `NSAccessibilityLanguageAttribute` is `AXLanguage`,
+which Chromium at commit `cddef8e1d35970e6cbbd6576575d44a892cf8c81`,
+`ui/accessibility/platform/ax_private_attributes_mac.h` (BSD-3-Clause), line 31, defines as that
+constant, in its words to override the SDK's definition; `NSAccessibilityTabButtonSubrole` is
+`AXTabButton`, which Firefox 160.0, `accessible/base/RoleMap.inc` (MPL-2.0), line 363, gives a page
+tab as its subrole and says "can be upgraded to NSAccessibilityTabButtonSubrole" (Chromium's
+`ax_platform_node_cocoa.mm`, line 147, and LibreOffice 26.8.3's `vcl/osx/a11yrolehelper.mm`,
+line 225, give that constant to the same role); `NSAccessibilityRequiredAttribute` is
+`AXRequired`: Chromium's `ax_platform_node_cocoa.mm` lists the constant among a node's attributes
+(line 1829), answers an attribute with the method its string names (`NSSelectorFromString`,
+line 1993) and answers "required" with `-AXRequired` (line 2364); Firefox's
+`accessible/mac/MOXAccessibleProtocol.h`, which names each getter's attribute by its string, gives
+`AXRequired` (line 149) and `AXLanguage` (line 363). The other 17 AppKit marks and the 19 of
+libSystem (`err_iokit.sub`, `err_libkern.sub`, `sys/acl.h`, `si_compare.c`, membership,
+`ntsid.h`, `sandbox.c`) stay open: the same inputs (Firefox 160.0's `widget/cocoa`,
+`accessible/mac` and `accessible/base`; Chromium's `ui/base/cocoa`, `ui/accessibility/platform`,
+`base/mac`, `components/remote_cocoa`, `content/app_shim_remote_cocoa` and `ui/gfx/mac`;
+LibreOffice 26.8.3's `vcl/osx`; wxWidgets 3.2.8's `src/osx` and `include/wx/osx`) and the tree
+were searched for each name and for its string, and none gives a value, an order or a text.
