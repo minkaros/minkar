@@ -97,6 +97,7 @@ APPKIT_EXPORT NSString *const NSFontSetChangedNotification;
 + (NSFont *)fontWithName:(NSString *)name matrix:(const CGFloat *)matrix;
 + (NSFont *)fontWithDescriptor:(NSFontDescriptor *)descriptor size:(CGFloat)size;
 + (NSFont *)fontWithDescriptor:(NSFontDescriptor *)descriptor size:(CGFloat)size textTransform:(NSAffineTransform *)transform;
++ (NSFont *)fontWithDescriptor:(NSFontDescriptor *)descriptor textTransform:(NSAffineTransform *)transform;
 
 + (NSArray *)preferredFontNames;
 + (void)setPreferredFontNames:(NSArray *)fontNames;
