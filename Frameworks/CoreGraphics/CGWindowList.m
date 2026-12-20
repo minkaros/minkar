@@ -42,6 +42,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <minkar/stub.h>
 
 #include <CoreGraphics/CGBitmapContext.h>
 #include <CoreGraphics/CGColorSpace.h>
@@ -350,6 +351,21 @@ extern CGSConnectionID CGSDefaultConnectionForThread(void);
 CGSConnectionID CGSDefaultConnectionForThread(void)
 {
     return SLSMainConnectionID();
+}
+
+/* MINKAR-INTERFACE-UNSOURCED: the signature and the modes; only the name
+   is known (UTM's imports; group cr/cyberduck-skim-swift, 19 Dec 2026).
+   Minkar's own: the connection and the mode as an int. Turning the
+   system's global hot keys off while an app holds the keyboard needs the
+   window server, which has no such mode yet: a noisy stub that changes
+   nothing and says so (kCGErrorNotImplemented), never a success. */
+extern CGError CGSSetGlobalHotKeyOperatingMode(CGSConnectionID cid, int mode);
+
+CGError CGSSetGlobalHotKeyOperatingMode(CGSConnectionID cid, int mode)
+{
+    (void)cid; (void)mode;
+    MINKAR_STUB();
+    return kCGErrorNotImplemented;
 }
 
 CGError CGSSetDenyWindowServerConnections(bool deny)
