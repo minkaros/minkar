@@ -91,12 +91,36 @@ static NSMutableDictionary *cellClassDictionary = nil;
    return _cell;
 }
 
+/* The target and action live in the cell when it holds them (an
+   NSActionCell, or a cell class that does). A control without a cell, or
+   whose cell is a plain NSCell (NSCell has no target or action: its
+   setters raise), keeps them itself, as AppKit's controls without cells
+   do: iTerm2's tab bar, an NSControl subclass, sets its target at init.
+   Kept beside the control, not in a new instance variable: apps subclass
+   NSControl. The target is not retained, as a cell's is not. */
+static char controlTargetKey,controlActionKey;
+
+static BOOL cellHoldsTargetAndAction(id cell){
+   static IMP plainSetTarget;
+
+   if(cell==nil)
+    return NO;
+   if(plainSetTarget==NULL)
+    plainSetTarget=class_getMethodImplementation([NSCell class],@selector(setTarget:));
+   return class_getMethodImplementation(object_getClass(cell),@selector(setTarget:))!=plainSetTarget;
+}
+
 -target {
-   return [_cell target];
+   if(cellHoldsTargetAndAction(_cell))
+    return [_cell target];
+   return objc_getAssociatedObject(self,&controlTargetKey);
 }
 
 -(SEL)action {
-   return [_cell action];
+   if(cellHoldsTargetAndAction(_cell))
+    return [_cell action];
+   NSString *name=objc_getAssociatedObject(self,&controlActionKey);
+   return name==nil ? NULL : NSSelectorFromString(name);
 }
 
 -(NSInteger)tag {
@@ -202,11 +226,17 @@ static NSMutableDictionary *cellClassDictionary = nil;
 }
 
 -(void)setTarget:target {
-   [_cell setTarget:target];
+   if(cellHoldsTargetAndAction(_cell))
+    [_cell setTarget:target];
+   else
+    objc_setAssociatedObject(self,&controlTargetKey,target,OBJC_ASSOCIATION_ASSIGN);
 }
 
 -(void)setAction:(SEL)action {
-   [_cell setAction:action];
+   if(cellHoldsTargetAndAction(_cell))
+    [_cell setAction:action];
+   else
+    objc_setAssociatedObject(self,&controlActionKey,action==NULL ? nil : NSStringFromSelector(action),OBJC_ASSOCIATION_RETAIN);
 }
 
 -(void)setTag:(NSInteger)tag {
