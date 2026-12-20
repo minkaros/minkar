@@ -153,6 +153,21 @@ static inline BOOL isCFString(id self)
     CFRelease((CFTypeRef)self);
 }
 
+/* Weak references follow CF's count (see __NSCFType). */
+-(BOOL)allowsWeakReference {
+    extern Boolean _CFIsDeallocating(CFTypeRef);
+    if (!isCFString(self))
+        return [super allowsWeakReference];
+    return !_CFIsDeallocating((CFTypeRef)self);
+}
+
+-(BOOL)retainWeakReference {
+    extern CFTypeRef _CFTryRetain(CFTypeRef);
+    if (!isCFString(self))
+        return [super retainWeakReference];
+    return _CFTryRetain((CFTypeRef)self) != NULL;
+}
+
 -(NSUInteger)retainCount {
     if (!isCFString(self))
         return [super retainCount];

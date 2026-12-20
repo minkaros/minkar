@@ -37,6 +37,18 @@
     CFRelease((CFTypeRef)self);
 }
 
+/* Weak references follow CF's count: the runtime's own count of the
+   object is never used, and CF clears them when it frees the object. */
+- (BOOL)allowsWeakReference {
+    extern Boolean _CFIsDeallocating(CFTypeRef);
+    return !_CFIsDeallocating((CFTypeRef)self);
+}
+
+- (BOOL)retainWeakReference {
+    extern CFTypeRef _CFTryRetain(CFTypeRef);
+    return _CFTryRetain((CFTypeRef)self) != NULL;
+}
+
 - (NSUInteger)retainCount {
     return (NSUInteger)CFGetRetainCount((CFTypeRef)self);
 }
