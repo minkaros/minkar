@@ -54,9 +54,10 @@ CGColorSpaceRef CGColorSpaceCreateICCBased(size_t nComponents, const CGFloat *ra
 }
 
 /* Minkar: a CIE L*a*b* space, with its white and black points (CIE XYZ)
-   and the range of a* and b*. Colors in it are not matched yet (Onyx2D
-   converts only gray, RGB and CMYK): it says so once in the log. */
+   and the range of a* and b*. Colors are matched to and from it by
+   CGColorCreateCopyByMatchingToColorSpace (CIE formulas, through sRGB). */
 @interface CGLabColorSpace : O2ColorSpace {
+@public
     CGFloat _whitePoint[3];
     CGFloat _blackPoint[3];
     CGFloat _range[4];
@@ -85,8 +86,17 @@ CGColorSpaceRef CGColorSpaceCreateLab(const CGFloat *whitePoint, const CGFloat *
    /* The white point's Y is 1 and its X and Z positive (as PDF's Lab). */
    if(whitePoint==NULL || whitePoint[0]<=0 || whitePoint[1]!=1 || whitePoint[2]<=0)
     return NULL;
-   MINKAR_STUB();
    return (CGColorSpaceRef)[[CGLabColorSpace alloc] initWithWhitePoint:whitePoint blackPoint:blackPoint range:range];
+}
+
+/* The white point of a Lab space, for matching (CGColor.m); NO for any
+   other space. */
+BOOL _CGColorSpaceGetLabWhitePoint(CGColorSpaceRef space,CGFloat *whitePoint) {
+   if(space==NULL || ![(id)space isKindOfClass:[CGLabColorSpace class]])
+    return NO;
+   for(int i=0;i<3;i++)
+    whitePoint[i]=((CGLabColorSpace *)space)->_whitePoint[i];
+   return YES;
 }
 
 CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef self) {
