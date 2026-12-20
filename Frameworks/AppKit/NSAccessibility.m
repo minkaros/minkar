@@ -17,9 +17,14 @@ NSString * const NSAccessibilityMinValueAttribute=@"AXMinValue";
 NSString * const NSAccessibilityParentAttribute=@"AXParent";
 NSString * const NSAccessibilityPositionAttribute=@"AXPosition";
 NSString * const NSAccessibilityRoleAttribute=@"AXRole";
-/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
-   name, not the string. It holds its own name. See Docs/Licensing.md. */
-NSString * const NSAccessibilityRequiredAttribute=@"NSAccessibilityRequiredAttribute";
+/* Chromium (cddef8e1d359, BSD-3-Clause), ui/accessibility/platform/
+   ax_platform_node_cocoa.mm: lists NSAccessibilityRequiredAttribute among a
+   node's attributes (line 1829), answers an attribute with the method named
+   by its string (NSSelectorFromString, line 1993) and answers "required"
+   with -AXRequired (line 2364). Firefox 160.0 (MPL-2.0),
+   accessible/mac/MOXAccessibleProtocol.h, line 149, names the same getter's
+   attribute AXRequired. */
+NSString * const NSAccessibilityRequiredAttribute=@"AXRequired";
 NSString * const NSAccessibilityRoleDescriptionAttribute=@"AXRoleDescription";
 NSString * const NSAccessibilitySelectedChildrenAttribute=@"AXSelectedChildren";
 NSString * const NSAccessibilityShownMenuAttribute=@"AXShownMenu";
@@ -31,9 +36,11 @@ NSString * const NSAccessibilityIdentifierAttribute=@"AXIdentifier";
 NSString * const NSAccessibilityTopLevelUIElementAttribute=@"AXTopLevelUIElement";
 NSString * const NSAccessibilityValueAttribute=@"AXValue";
 NSString * const NSAccessibilityValueDescriptionAttribute=@"AXValueDescription";
-/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
-   name only. It holds its own name; see Docs/Licensing.md. */
-NSString * const NSAccessibilityLanguageAttribute=@"NSAccessibilityLanguageAttribute";
+/* Chromium (cddef8e1d359, BSD-3-Clause), ui/accessibility/platform/
+   ax_private_attributes_mac.h, line 31, defines the constant as this string,
+   in its words to override the SDK's definition; Firefox 160.0 (MPL-2.0),
+   accessible/mac/MOXAccessibleProtocol.h, line 363, names it too. */
+NSString * const NSAccessibilityLanguageAttribute=@"AXLanguage";
 NSString * const NSAccessibilityVisibleChildrenAttribute=@"AXVisibleChildren";
 NSString * const NSAccessibilityWindowAttribute=@"AXWindow";
 
@@ -259,10 +266,12 @@ NSString * const NSAccessibilityValueIndicatorRole=@"AXValueIndicator";
 NSString * const NSAccessibilityWindowRole=@"AXWindow";
 
 NSString * const NSAccessibilityCloseButtonSubrole=@"AXCloseButton";
-/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
-   name only. It holds its own name (decided 16 Dec 2026); see
-   Docs/Licensing.md. */
-NSString * const NSAccessibilityTabButtonSubrole=@"NSAccessibilityTabButtonSubrole";
+/* Firefox 160.0 (MPL-2.0), accessible/base/RoleMap.inc, line 363: a page
+   tab's subrole is @"AXTabButton", which, in its words, "can be upgraded to
+   NSAccessibilityTabButtonSubrole"; Chromium (ax_platform_node_cocoa.mm,
+   line 147) and LibreOffice 26.8.3 (vcl/osx/a11yrolehelper.mm, line 225)
+   give that constant to the same role. */
+NSString * const NSAccessibilityTabButtonSubrole=@"AXTabButton";
 NSString * const NSAccessibilityDecrementArrowSubrole=@"AXDecrementArrow";
 NSString * const NSAccessibilityDecrementPageSubrole=@"AXDecrementPage";
 NSString * const NSAccessibilityDialogSubrole=@"AXDialog";
