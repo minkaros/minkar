@@ -8,6 +8,7 @@
 #import "CLDisplayView.h"
 #import "CLKey.h"
 #import "CLTapeController.h"
+#import "CLPalette.h"
 
 static NSString *const CLModeKey = @"ViewMode";
 static NSString *const CLBaseKey = @"ProgrammerBase";
@@ -153,13 +154,13 @@ static const CGFloat kBinaryHeight = 62;
 /* The case of the app's icon: a light warm grey. */
 static NSColor *topColor(void)
 {
-    return [NSColor colorWithCalibratedRed:0xe2 / 255.0 green:0xdf / 255.0 blue:0xda / 255.0 alpha:1];
+    return CLRGB(CLCurrentPalette()->caseColor);
 }
 
 /* The history's side: the case a step darker, a line at its right. */
 static NSColor *historyColor(void)
 {
-    return [NSColor colorWithCalibratedRed:0xd3 / 255.0 green:0xcf / 255.0 blue:0xc9 / 255.0 alpha:1];
+    return CLRGB(CLCurrentPalette()->side);
 }
 
 /* The bar's two symbols, as template images: the history (a panel with
@@ -207,13 +208,13 @@ static NSImage *barSymbol(BOOL history)
     [historyColor() setFill];
     NSRectFill(dirty);
     /* Opaque lines: drawn again for each part redrawn, they stay alike. */
-    [[historyColor() blendedColorWithFraction:0.18 ofColor:[NSColor blackColor]] setFill];
+    [[historyColor() blendedColorWithFraction:0.18 ofColor:CLCurrentPalette()->dark ? [NSColor whiteColor] : [NSColor blackColor]] setFill];
     NSRectFill(NSMakeRect(NSMaxX([self bounds]) - 1, 0, 1, NSHeight([self bounds])));
-    NSColor *grey = [NSColor colorWithCalibratedWhite:0.38 alpha:1];
+    NSColor *grey = CLRGB(CLCurrentPalette()->sideText);
     NSDictionary *heading = @{ NSFontAttributeName: [NSFont boldSystemFontOfSize:11], NSForegroundColorAttributeName: grey };
     NSDictionary *expression = @{ NSFontAttributeName: [NSFont systemFontOfSize:11], NSForegroundColorAttributeName: grey };
     NSDictionary *result = @{ NSFontAttributeName: [NSFont systemFontOfSize:15 weight:NSFontWeightMedium],
-        NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:0.13 alpha:1] };
+        NSForegroundColorAttributeName: CLRGB(CLCurrentPalette()->sideTitle) };
     CGFloat y = 8, width = NSWidth([self bounds]);
     [NSLocalizedString(@"History", nil) drawAtPoint:NSMakePoint(14, y) withAttributes:heading];
     y += 22;
@@ -224,7 +225,7 @@ static NSImage *barSymbol(BOOL history)
     for (NSDictionary *entry in _entries) {
         if (y > NSMaxY(dirty))
             break;
-        [[historyColor() blendedColorWithFraction:0.12 ofColor:[NSColor blackColor]] setFill];
+        [[historyColor() blendedColorWithFraction:0.12 ofColor:CLCurrentPalette()->dark ? [NSColor whiteColor] : [NSColor blackColor]] setFill];
         NSRectFill(NSMakeRect(14, y, width - 28, 1));
         NSRect line = NSMakeRect(14, y + 6, width - 28, 15);
         [entry[@"expression"] drawWithRect:line options:NSStringDrawingTruncatesLastVisibleLine | NSStringDrawingUsesLineFragmentOrigin
@@ -326,7 +327,7 @@ static NSImage *barSymbol(BOOL history)
         if ([window respondsToSelector:@selector(_setTitlebarHeight:)])
             [window _setTitlebarHeight:kTitleBar];
         /* The icon's light case in either appearance. */
-        [window setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameAqua]];
+        [window setAppearance:[NSAppearance appearanceNamed:CLCurrentPalette()->dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]];
         [window setReleasedWhenClosed:NO];
         _engine = [CLEngine new];
         [_engine setDelegate:self];
@@ -544,7 +545,10 @@ static NSImage *barSymbol(BOOL history)
                                              action:@selector(toggleThousandsSeparators:) keyEquivalent:@""];
     [separators setTarget:self];
     [separators setState:[_engine thousandsSeparators] ? NSOnState : NSOffState];
-    [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, NSHeight([sender bounds]) + 2) inView:sender];
+    /* Under the button, its right edge the button's. */
+    NSRect b = [sender bounds];
+    NSPoint at = NSMakePoint(NSWidth(b) - [menu size].width, [sender isFlipped] ? NSHeight(b) + 4 : -4);
+    [menu popUpMenuPositioningItem:nil atLocation:at inView:sender];
     [[self window] makeFirstResponder:_content];
 }
 

@@ -5,6 +5,7 @@
  */
 
 #import "CLKey.h"
+#import "CLPalette.h"
 
 static NSColor *rgb(unsigned hex)
 {
@@ -23,7 +24,7 @@ static NSColor *fillFor(CLKeyKind kind, NSString *keyName)
         return rgb(0xa83a32);
     switch (kind) {
     case CLKeyDigit:
-        return rgb(0x3a3a3a);
+        return rgb(CLCurrentPalette()->digit);
     case CLKeyFunction:
         return rgb(0x8c8079);
     case CLKeyOperator:

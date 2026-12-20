@@ -5,6 +5,7 @@
  */
 
 #import "CLDisplayView.h"
+#import "CLPalette.h"
 
 @implementation CLDisplayView
 
@@ -42,13 +43,13 @@
      * figures dark. */
     NSRect panel = NSInsetRect([self bounds], 10, 4);
     NSBezierPath *shape = [NSBezierPath bezierPathWithRoundedRect:panel xRadius:6 yRadius:6];
-    [[NSColor colorWithCalibratedRed:0xc9 / 255.0 green:0xd3 / 255.0 blue:0xab / 255.0 alpha:1] setFill];
+    [CLRGB(CLCurrentPalette()->lcd) setFill];
     [shape fill];
-    [[NSColor colorWithCalibratedRed:0x6d / 255.0 green:0x73 / 255.0 blue:0x63 / 255.0 alpha:1] setStroke];
+    [CLRGB(CLCurrentPalette()->lcdEdge) setStroke];
     [shape setLineWidth:1.5];
     [shape stroke];
     NSRect bounds = NSInsetRect(panel, 2, 0);
-    NSColor *text = [NSColor colorWithCalibratedRed:0x24 / 255.0 green:0x29 / 255.0 blue:0x1f / 255.0 alpha:1];
+    NSColor *text = CLRGB(CLCurrentPalette()->lcdText);
     CGFloat margin = 10, size = _largestFontSize;
     NSDictionary *attrs;
     NSSize extent;
@@ -114,8 +115,8 @@ static const CGFloat kLine = 28;
 - (void)drawRect:(NSRect)dirty
 {
     /* On the icon's light case: set bits dark, clear ones grey. */
-    NSColor *on = [NSColor colorWithCalibratedWhite:0.13 alpha:1];
-    NSColor *off = [NSColor colorWithCalibratedWhite:0.52 alpha:1];
+    NSColor *on = CLRGB(CLCurrentPalette()->bitOn);
+    NSColor *off = CLRGB(CLCurrentPalette()->bitOff);
     NSFont *font = [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightRegular];
     NSFont *small = [NSFont systemFontOfSize:9];
 
