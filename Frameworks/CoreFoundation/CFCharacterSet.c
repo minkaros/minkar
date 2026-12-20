@@ -26,6 +26,7 @@
 	Responsibility: Aki Inoue
 */
 
+#define CF_OBJC_DISPATCH 1	/* Minkar: toll-free bridging (CFInternal.h) */
 #include <CoreFoundation/CFCharacterSet.h>
 #include <CoreFoundation/CFByteOrder.h>
 #include "CFCharacterSetPriv.h"
