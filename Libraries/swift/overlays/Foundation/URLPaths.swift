@@ -40,9 +40,10 @@ extension URL {
     /// percent-encoded), with a trailing slash when it names a directory.
     public mutating func append<S: StringProtocol>(component: S, directoryHint: DirectoryHint = .inferFromPath) {
         let name = String(component)
-        var allowed = CharacterSet.urlPathAllowed
-        allowed.remove("/")
-        let encoded = name.addingPercentEncoding(withAllowedCharacters: allowed) ?? name
+        // The path's characters, and a slash encoded too (the set is not
+        // mutated: CharacterSet.remove does not work on Minkar yet).
+        let encoded = (name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? name)
+            .replacingOccurrences(of: "/", with: "%2F")
         guard var components = URLComponents(url: self, resolvingAgainstBaseURL: true) else {
             return
         }
