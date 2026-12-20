@@ -38,9 +38,18 @@
 
 - (void)drawRect:(NSRect)dirty
 {
-    NSRect bounds = [self bounds];
-    NSColor *text = [NSColor colorWithCalibratedWhite:0.95 alpha:1];
-    CGFloat margin = 12, size = _largestFontSize;
+    /* The icon's display: a pale green panel sunk in the case, its
+     * figures dark. */
+    NSRect panel = NSInsetRect([self bounds], 10, 4);
+    NSBezierPath *shape = [NSBezierPath bezierPathWithRoundedRect:panel xRadius:6 yRadius:6];
+    [[NSColor colorWithCalibratedRed:0xc9 / 255.0 green:0xd3 / 255.0 blue:0xab / 255.0 alpha:1] setFill];
+    [shape fill];
+    [[NSColor colorWithCalibratedRed:0x6d / 255.0 green:0x73 / 255.0 blue:0x63 / 255.0 alpha:1] setStroke];
+    [shape setLineWidth:1.5];
+    [shape stroke];
+    NSRect bounds = NSInsetRect(panel, 2, 0);
+    NSColor *text = [NSColor colorWithCalibratedRed:0x24 / 255.0 green:0x29 / 255.0 blue:0x1f / 255.0 alpha:1];
+    CGFloat margin = 10, size = _largestFontSize;
     NSDictionary *attrs;
     NSSize extent;
 
@@ -53,13 +62,13 @@
             break;
         size -= 1;
     } while (size > _largestFontSize / 3);
-    [_value drawAtPoint:NSMakePoint(NSMaxX(bounds) - margin - extent.width, NSMaxY(bounds) - extent.height - 2)
+    [_value drawAtPoint:NSMakePoint(NSMaxX(bounds) - margin - extent.width, NSMidY(bounds) - extent.height / 2)
         withAttributes:attrs];
     if ([_note length]) {
         NSDictionary *small = @{ NSFontAttributeName: [NSFont systemFontOfSize:12],
             NSForegroundColorAttributeName: [text colorWithAlphaComponent:0.8] };
         NSSize n = [_note sizeWithAttributes:small];
-        [_note drawAtPoint:NSMakePoint(margin, NSMaxY(bounds) - n.height - 8) withAttributes:small];
+        [_note drawAtPoint:NSMakePoint(NSMinX(bounds) + margin, NSMaxY(bounds) - n.height - 6) withAttributes:small];
     }
 }
 
@@ -104,8 +113,9 @@ static const CGFloat kLine = 28;
 
 - (void)drawRect:(NSRect)dirty
 {
-    NSColor *on = [NSColor colorWithCalibratedWhite:0.95 alpha:1];
-    NSColor *off = [NSColor colorWithCalibratedWhite:0.62 alpha:1];
+    /* On the icon's light case: set bits dark, clear ones grey. */
+    NSColor *on = [NSColor colorWithCalibratedWhite:0.13 alpha:1];
+    NSColor *off = [NSColor colorWithCalibratedWhite:0.52 alpha:1];
     NSFont *font = [NSFont monospacedDigitSystemFontOfSize:11 weight:NSFontWeightRegular];
     NSFont *small = [NSFont systemFontOfSize:9];
 
