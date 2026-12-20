@@ -224,17 +224,19 @@ FOUNDATION_EXPORT BOOL _NSDecimalFromString(NSDecimal *d, NSString *string, NSSt
     char    p[len + 1], *q;
     
     NSInteger i = 0;
-    // First skip anything from the skip set and space
+    // First skip what the skip set holds: only that (a scanner whose
+    // set is nil skips nothing, a space included).
     for (i = 0; i < len; i++) {
         unichar c  = [_string characterAtIndex:i + _location];
-        if (iswspace(c)) {
-            continue;
-        }
         if ([_skipSet characterIsMember:c] == NO) {
             // We've reached something useful
             break;
         }
     }
+    // strtod skips white space of its own: what is left must start the
+    // number.
+    if (i < len && iswspace([_string characterAtIndex:i + _location]))
+        return NO;
     // Copy potentially useful chars, replacing NSScanner decimal separator with a "."
     NSInteger firstUsedIndex = i;
     for (; i < len; i++) {
@@ -252,10 +254,14 @@ FOUNDATION_EXPORT BOOL _NSDecimalFromString(NSDecimal *d, NSString *string, NSSt
     }
     p[i] = '\0';
 	value = strtod(p+firstUsedIndex, &q);
+    // Success only when strtod read a number: skipped characters alone
+    // are not one, and the location stays where it was.
+    if (q == p+firstUsedIndex)
+        return NO;
 	if (NULL != valuep)
 		*valuep = value;
     _location += (q - p);
-    return (q > p);
+    return YES;
 /*
     enum {
         STATE_SPACE,

@@ -315,10 +315,15 @@ static char shadowPathKey;
    
    if(_needsDisplayOnBoundsChange && !CGSizeEqualToSize(_bounds.size,value.size))
     _needsDisplay=YES;
-   if(!CGSizeEqualToSize(_bounds.size,value.size))
+   CGSize oldSize=_bounds.size;
+   BOOL resized=!CGSizeEqualToSize(_bounds.size,value.size);
+
+   if(resized)
     _needsLayout=YES;
    _bounds=value;
    layerChanged(self);
+   if(resized)
+    [self resizeSublayersWithOldSize:oldSize];
 }
 
 -(CGRect)frame {
@@ -750,6 +755,65 @@ static char layoutManagerKey;
 -(void)setLayoutManager:(id)manager {
    objc_setAssociatedObject(self,&layoutManagerKey,manager,OBJC_ASSOCIATION_RETAIN);
    [self setNeedsLayout];
+}
+
+static char autoresizingMaskKey;
+
+-(unsigned int)autoresizingMask {
+   return [objc_getAssociatedObject(self,&autoresizingMaskKey) unsignedIntValue];
+}
+
+-(void)setAutoresizingMask:(unsigned int)mask {
+   objc_setAssociatedObject(self,&autoresizingMaskKey,mask==0 ? nil : [NSNumber numberWithUnsignedInt:mask],OBJC_ASSOCIATION_RETAIN);
+}
+
+-(void)resizeSublayersWithOldSize:(CGSize)size {
+   for(CALayer *child in [[_sublayers copy] autorelease])
+    [child resizeWithOldSuperlayerSize:size];
+}
+
+/* One axis: the change in the superlayer's size shared out among the
+   flexible parts (the margin before, the size, the margin after) in
+   proportion to what each was. */
+static void autoresizeAxis(CGFloat *origin,CGFloat *length,CGFloat oldSuper,CGFloat newSuper,BOOL minFlex,BOOL sizeFlex,BOOL maxFlex){
+   CGFloat delta=newSuper-oldSuper;
+   CGFloat before=*origin,after=oldSuper-(*origin+*length);
+   CGFloat total=(minFlex ? before : 0)+(sizeFlex ? *length : 0)+(maxFlex ? after : 0);
+   int parts=(minFlex ? 1 : 0)+(sizeFlex ? 1 : 0)+(maxFlex ? 1 : 0);
+
+   if(delta==0 || parts==0)
+    return;
+   if(total>0){
+    if(minFlex)
+     *origin+=delta*before/total;
+    if(sizeFlex)
+     *length+=delta*(*length)/total;
+   }
+   else {
+    if(minFlex)
+     *origin+=delta/parts;
+    if(sizeFlex)
+     *length+=delta/parts;
+   }
+   if(*length<0)
+    *length=0;
+}
+
+-(void)resizeWithOldSuperlayerSize:(CGSize)size {
+   unsigned int mask=[self autoresizingMask];
+   CGSize superSize;
+   CGRect frame;
+
+   if(mask==kCALayerNotSizable || _superlayer==nil)
+    return;
+   superSize=[_superlayer bounds].size;
+   frame=[self frame];
+   autoresizeAxis(&frame.origin.x,&frame.size.width,size.width,superSize.width,
+     (mask&kCALayerMinXMargin)!=0,(mask&kCALayerWidthSizable)!=0,(mask&kCALayerMaxXMargin)!=0);
+   autoresizeAxis(&frame.origin.y,&frame.size.height,size.height,superSize.height,
+     (mask&kCALayerMinYMargin)!=0,(mask&kCALayerHeightSizable)!=0,(mask&kCALayerMaxYMargin)!=0);
+   if(!CGRectEqualToRect(frame,[self frame]))
+    [self setFrame:frame];
 }
 
 -(void)layoutSublayers {

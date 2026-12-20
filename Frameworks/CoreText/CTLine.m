@@ -17,6 +17,7 @@
 #import "KTFont.h"
 #import "CTTypes.h"
 #import <Foundation/Foundation.h>
+#include <minkar/stub.h>
 
 @interface CTRun : NSObject {
 @public
@@ -413,7 +414,8 @@ CTLineRef CTLineCreateTruncatedLine(CTLineRef self, double width, CTLineTruncati
 
 CFIndex CTRunGetGlyphCount(CTRunRef self) { return ((CTRun *)self)->_count; }
 CFDictionaryRef CTRunGetAttributes(CTRunRef self) { return (CFDictionaryRef)((CTRun *)self)->_attributes; }
-CTRunStatus CTRunGetStatus(CTRunRef self) { return kCTRunStatusNoStatus; }
+/* Not kept yet (right-to-left, non-monotonic and transformed runs). */
+CTRunStatus CTRunGetStatus(CTRunRef self) { MINKAR_STUB(); return kCTRunStatusNoStatus; }
 const CGGlyph *CTRunGetGlyphsPtr(CTRunRef self) { return ((CTRun *)self)->_glyphs; }
 const CGPoint *CTRunGetPositionsPtr(CTRunRef self) { return ((CTRun *)self)->_positions; }
 const CGSize *CTRunGetAdvancesPtr(CTRunRef self) { return ((CTRun *)self)->_advances; }

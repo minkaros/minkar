@@ -100,76 +100,68 @@ what changed.
 ## Frameworks the designated apps ask for
 
 Every framework a designated app imports that Minkar does not have, and the ones it has
-only in part, from
-[progress/frameworks.tsv](progress/frameworks.tsv): how many of the 17 apps import it, and
-how many of the distinct symbols they import Minkar exports (a noisy stub counts as
-exported). To refresh the data, run `tools/symbols/symbol-inventory.py` over the apps and
-then `tools/compat/matrix.py --frameworks <its report> Docs/progress/frameworks.tsv`.
+only in part, from [progress/frameworks.tsv](progress/frameworks.tsv): how many of the
+designated apps import it, how many distinct symbols they import from it, and, of those,
+how many Minkar implements, how many are noisy stubs (functions whose code calls
+`_minkar_stub`, `<minkar/stub.h>`), how many are functions whose code only returns, and
+how many are missing. The classes go together: a noisy stub, or a function that only
+returns, is exported, so an app links, but it does not do the work. An Objective-C class counts as
+implemented; its stubbed methods are counted by the selector inventory. To refresh the
+data, run `tools/symbols/symbol-inventory.py` over the apps (it writes `stubs.tsv`) and
+`tools/symbols/trivial-functions.py` into the same report, then
+`tools/compat/matrix.py --frameworks <the report> Docs/progress/frameworks.tsv`.
 
 Status: **Plan** — in the roadmap; **Partial** — the framework exists with part of its
 API; **Decide** — no plan yet; **Out** — outside the decided scope (the vendor's cloud
 services) or deprecated.
 
 <!-- compat:frameworks:begin -->
-| Framework | Apps | Symbols in Minkar | Status |
-| --- | ---: | ---: | --- |
-| Metal | 9 | 17 of 60 | Plan (GPU track) |
-| VideoToolbox | 6 | 38 of 78 | Partial |
-| CoreImage | 5 | 41 of 49 | Partial |
-| LocalAuthentication | 5 | 1 of 1 | Partial |
-| MediaPlayer | 5 | 17 of 25 | Partial |
-| Accelerate | 4 | 47 of 47 | Partial |
-| CoreLocation | 4 | 7 of 7 | Partial |
-| CoreMIDI | 4 | 25 of 25 | Partial |
-| QuickLookThumbnailing | 4 | 0 of 5 | Decide |
-| QuickLookUI | 4 | 0 of 5 | Decide |
-| ScreenCaptureKit | 4 | 13 of 14 | Partial |
-| Accessibility | 3 | 3 of 3 | Partial |
-| AuthenticationServices | 3 | 35 of 38 | Partial |
-| ColorSync | 3 | 0 of 10 | Plan |
-| CryptoKit | 3 | 0 of 45 | Decide |
-| IOBluetooth | 3 | 1 of 8 | Partial |
-| MetalKit | 3 | 2 of 7 | Plan (GPU track) |
-| Network | 3 | 0 of 14 | Decide |
-| SwiftUI | 3 | 0 of 1022 | Plan (lane SU) |
-| Vision | 3 | 2 of 21 | Partial |
-| AudioUnit | 2 | 15 of 15 | Plan (AU9) |
-| Kerberos | 2 | 0 of 27 | Decide |
-| OpenDirectory | 2 | 8 of 8 | Partial |
-| ScriptingBridge | 2 | 2 of 2 | Partial |
-| AccessoryAccess | 1 | 0 of 3 | Decide |
-| AppIntents | 1 | 0 of 216 | Decide |
-| AVFAudio | 1 | 0 of 5 | Decide |
-| Charts | 1 | 0 of 61 | Decide |
-| Contacts | 1 | 0 of 10 | Decide |
-| CoreBluetooth | 1 | 0 of 10 | Decide |
-| CoreDisplay | 1 | 0 of 1 | Decide |
-| CoreHaptics | 1 | 0 of 9 | Decide |
-| CoreMediaIO | 1 | 0 of 1 | Decide |
-| CoreML | 1 | 0 of 9 | Decide |
-| CoreWLAN | 1 | 0 of 1 | Decide |
-| CryptoTokenKit | 1 | 0 of 1 | Decide |
-| DeviceCheck | 1 | 0 of 1 | Out |
-| DiskImageKit | 1 | 0 of 33 | Decide |
-| ForceFeedback | 1 | 0 of 9 | Decide |
-| FoundationModels | 1 | 0 of 70 | Decide |
-| GameController | 1 | 0 of 12 | Decide |
-| GSS | 1 | 0 of 7 | Decide |
-| Hypervisor | 1 | 0 of 19 | Decide |
-| JavaRuntimeSupport | 1 | 0 of 23 | Decide |
-| MediaAccessibility | 1 | 0 of 1 | Decide |
-| MetalFX | 1 | 0 of 4 | Decide |
-| ParavirtualizedGraphics | 1 | 0 of 5 | Decide |
-| PCSC | 1 | 0 of 13 | Decide |
-| PIP (private) | 1 | 0 of 2 | Decide |
-| SafariServices | 1 | 0 of 3 | Decide |
-| SecurityInterface | 1 | 0 of 3 | Decide |
-| StoreKit | 1 | 0 of 3 | Out |
-| Symbols | 1 | 0 of 6 | Decide |
-| TipKit | 1 | 0 of 28 | Decide |
-| Virtualization | 1 | 0 of 63 | Decide |
-| VisionKit | 1 | 0 of 40 | Decide |
-| vmnet | 1 | 0 of 20 | Decide |
+Of the 12619 symbols the designated apps import from the system, 11164 are implemented, 34 are noisy stubs, 77 are functions whose code only returns (nothing, zero, a constant or their argument) and 1344 are missing. The functions that only return are under review: each is justified in one line (`tools/symbols/trivial-reviewed.tsv`, counted as implemented), or becomes a noisy stub.
+
+| Framework | Apps | Symbols | Implemented | Noisy stubs | Only return | Missing | Status |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| AppKit | 16 | 847 | 834 | 0 | 4 | 9 | Partial |
+| CoreFoundation | 16 | 542 | 540 | 0 | 2 | 0 | Partial |
+| CoreServices | 16 | 182 | 167 | 4 | 0 | 11 | Partial |
+| Foundation | 16 | 936 | 890 | 1 | 2 | 43 | Partial |
+| Security | 16 | 292 | 268 | 14 | 1 | 9 | Partial |
+| ApplicationServices | 14 | 210 | 205 | 4 | 1 | 0 | Partial |
+| CoreGraphics | 14 | 423 | 416 | 2 | 4 | 1 | Partial |
+| Carbon | 10 | 55 | 51 | 1 | 1 | 2 | Partial |
+| ImageIO | 10 | 32 | 31 | 0 | 1 | 0 | Partial |
+| CoreText | 9 | 148 | 146 | 1 | 1 | 0 | Partial |
+| Metal | 8 | 60 | 59 | 0 | 1 | 0 | Plan (GPU track) |
+| CoreImage | 5 | 49 | 47 | 0 | 0 | 2 | Partial |
+| VideoToolbox | 5 | 78 | 73 | 0 | 5 | 0 | Partial |
+| Accelerate | 4 | 47 | 47 | 0 | 0 | 0 | Partial |
+| CFNetwork | 4 | 46 | 44 | 0 | 0 | 2 | Partial |
+| LocalAuthentication | 4 | 1 | 1 | 0 | 0 | 0 | Partial |
+| MediaPlayer | 4 | 25 | 25 | 0 | 0 | 0 | Partial |
+| ColorSync | 3 | 10 | 9 | 1 | 0 | 0 | Plan |
+| CoreLocation | 3 | 7 | 7 | 0 | 0 | 0 | Partial |
+| CoreMIDI | 3 | 25 | 24 | 0 | 1 | 0 | Partial |
+| MetalKit | 3 | 7 | 7 | 0 | 0 | 0 | Plan (GPU track) |
+| ScreenCaptureKit | 3 | 14 | 14 | 0 | 0 | 0 | Partial |
+| SwiftUI | 3 | 1022 | 182 | 0 | 12 | 828 | Plan (lane SU) |
+| Accessibility | 2 | 3 | 3 | 0 | 0 | 0 | Partial |
+| AudioUnit | 2 | 15 | 15 | 0 | 0 | 0 | Plan (AU9) |
+| AuthenticationServices | 2 | 38 | 38 | 0 | 0 | 0 | Partial |
+| IOBluetooth | 2 | 8 | 7 | 1 | 0 | 0 | Partial |
+| OpenDirectory | 2 | 8 | 8 | 0 | 0 | 0 | Partial |
+| ScriptingBridge | 2 | 2 | 2 | 0 | 0 | 0 | Partial |
+| Vision | 2 | 21 | 21 | 0 | 0 | 0 | Partial |
+| AppIntents | 1 | 216 | 0 | 0 | 0 | 216 | Decide |
+| CoreDisplay | 1 | 1 | 0 | 1 | 0 | 0 | Partial |
+| DeviceCheck | 1 | 1 | 1 | 0 | 0 | 0 | Out |
+| DiskImageKit | 1 | 33 | 0 | 0 | 0 | 33 | Decide |
+| FoundationModels | 1 | 70 | 0 | 0 | 0 | 70 | Decide |
+| Hypervisor | 1 | 19 | 18 | 1 | 0 | 0 | Partial |
+| JavaRuntimeSupport | 1 | 23 | 0 | 0 | 0 | 23 | Decide |
+| StoreKit | 1 | 3 | 3 | 0 | 0 | 0 | Out |
+| Symbols | 1 | 6 | 0 | 0 | 0 | 6 | Decide |
+| TipKit | 1 | 28 | 0 | 0 | 0 | 28 | Decide |
+| VisionKit | 1 | 40 | 0 | 0 | 0 | 40 | Decide |
+| vmnet | 1 | 20 | 17 | 3 | 0 | 0 | Partial |
 <!-- compat:frameworks:end -->
 
 Status and notes, written by hand: the table takes the status from here, and lists a

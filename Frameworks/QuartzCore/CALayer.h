@@ -192,6 +192,11 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
    layoutSublayersOfLayer:, a CAConstraintLayoutManager say). Kept outside
    the instance variables, whose layout stays as it is. */
 @property(retain) id layoutManager;
+/* How the layer follows its superlayer's size (kCALayer*Margin and
+   *Sizable); kept outside the instance variables. */
+@property unsigned int autoresizingMask;
+- (void)resizeSublayersWithOldSize:(CGSize)size;
+- (void)resizeWithOldSuperlayerSize:(CGSize)size;
 - (CGPoint)convertPoint:(CGPoint)point fromLayer:(CALayer *)layer;
 - (CGPoint)convertPoint:(CGPoint)point toLayer:(CALayer *)layer;
 - (CGRect)convertRect:(CGRect)rect fromLayer:(CALayer *)layer;

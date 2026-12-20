@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->184 marks in 125 files: 25 Minkar's own, 39 waiting and 120 open (115 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->185 marks in 126 files: 25 Minkar's own, 39 waiting and 121 open (116 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -343,6 +343,7 @@ it).
 | `sandbox.c` (libsystem_sandbox) | The text of `APP_SANDBOX_READ` and `APP_SANDBOX_READ_WRITE`: Chromium's `sandbox/mac/seatbelt_extension.cc` declares them, without their value (19 Dec 2026, VSCodium) | Minkar's own names (`org.minkar.sandbox-extension.read`, `.read-write`); callers only pass them back to `sandbox_extension_issue_file`, which issues nothing yet |
 | `NSWindow.m`, `NSScrollView.m`, `NSFont.m` (AppKit) | The strings of `NSWindowDidChangeScreenNotification`, `NSWindowDidChangeOcclusionStateNotification`, the three `NSScrollView*LiveScrollNotification`s and `NSFontSetChangedNotification`: the documentation gives the names, not the strings (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name (decided 16 Dec 2026): iTerm2 observes them by symbol |
 | `NSBitmapImageRep.m`, `NSImageRep.m`, `NSImageStandardImages.m`, `NSOutlineView.m`, `NSAttributedString.m` (AppKit) | The strings of `NSImageFrameCount`, `NSImageCurrentFrame`, `NSImageCurrentFrameDuration`, `NSImageHintInterpolation`, `NSImageNameTouchBarColorPickerFill`, `NSOutlineViewDisclosureButtonKey` and `NSWritingDirectionAttributeName` (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name (decided 16 Dec 2026): iTerm2 passes them back by symbol |
+| `NSTypesetter_concrete.m` (AppKit) | What `baselineOffsetInLayoutManager:glyphIndex:` measures from (20 Dec 2026): the documentation page cannot be read without a browser, and no open source at hand implements it | The distance from the bottom of the glyph's line fragment up to its baseline (the line's descent), as iTerm2 reads it (half of it, negated, is its underline offset); the font's descent when the glyph is not laid out |
 | `NSAttributedString.m` (Foundation) | The string of `NSPresentationIntentAttributeName` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; the attribute is kept, not applied |
 | `CAKeyframeAnimation.m`, `CAEmitterLayer.m` (QuartzCore) | The strings of `kCAAnimationLinear`, `kCAEmitterLayerPoint` and `kCAEmitterLayerAdditive`, and of the default they stand beside (the unordered render mode) (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name; the unordered mode is held as nil |
 | `CTFontDescriptor.m` (CoreText) | The strings of `kCTFontFeatureTypeNameKey`, `kCTFontFeatureTypeSelectorsKey` and `kCTFontFeatureSelectorNameKey` (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name (decided 16 Dec 2026) |

@@ -33,6 +33,7 @@
 
 #import "NSPoofAnimation.h"
 #import "NSFocusRingStyle.h"
+#include <minkar/stub.h>
 
 const float NSBlack=0;
 const float NSDarkGray=0.333;
@@ -582,10 +583,13 @@ void NSBeep() {
    [[NSDisplay currentDisplay] beep];
 }
 
+/* The window server has no freeze of every window's updates yet. */
 void NSEnableScreenUpdates(void) {
+    MINKAR_STUB();
 }
 
 void NSDisableScreenUpdates(void) {
+    MINKAR_STUB();
 }
 
 void NSShowAnimationEffect(NSAnimationEffect effect,NSPoint center,NSSize size,id delegate,SEL didEndSelector,void *context) {

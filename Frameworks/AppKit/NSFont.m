@@ -20,6 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <ApplicationServices/ApplicationServices.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <AppKit/NSRaise.h>
+#import <Foundation/NSAffineTransform.h>
 
 #import <Onyx2D/O2Font.h>
 
@@ -549,9 +550,22 @@ static NSString *interFaceForWeight(NSFontWeight weight){
         return nil;
 }
 
+/* A font from a descriptor and a text transform (iTerm2 makes its
+   terminal font with a nil transform). A nil transform is the descriptor's
+   size, unscaled; otherwise the size is the transform's scale, as
+   fontWithName:matrix: takes it from the matrix (fonts here are drawn
+   unskewed and unrotated). */
 +(NSFont *)fontWithDescriptor:(NSFontDescriptor *)descriptor size:(CGFloat)size textTransform:(NSAffineTransform *)transform {
-   NSUnimplementedMethod();
-   return 0;
+   if(transform!=nil && size<=0){
+    NSAffineTransformStruct fields=[transform transformStruct];
+
+    size=fields.m11;
+   }
+   return [self fontWithDescriptor:descriptor size:size];
+}
+
++(NSFont *)fontWithDescriptor:(NSFontDescriptor *)descriptor textTransform:(NSAffineTransform *)transform {
+   return [self fontWithDescriptor:descriptor size:0 textTransform:transform];
 }
 
 -copyWithZone:(NSZone *)zone {

@@ -66,6 +66,7 @@ CF_PRIVATE void __CFOAInitializeNSObject(void);  // from NSObject.m
 typedef char * SEL;
 #endif
 extern id objc_msgSend(id, SEL, ...);
+extern void *objc_destructInstance(id);
 
 #define CFTYPE_IS_OBJC(obj) ((void)(obj), 0)	/* as CF_IS_OBJC */
 /* Minkar: the bridged classes (NSCFString, __NSCFBoolean) have CF's
@@ -1344,6 +1345,15 @@ static void _CFRelease(CFTypeRef cf) {
     if (!didAuto && __builtin_expect(__CFOASafe, 0)) {
 	// do not use CFGetRetainCount() because cf has been freed if it was an allocator
 	__CFRecordAllocationEvent(__kCFReleaseEvent, (void *)cf, 0, 0, NULL);
+    }
+    /* Minkar: an object with an Objective-C class may have weak references
+     * and associated objects; they are cleared before its memory is freed,
+     * as the runtime does for its own objects. A weak reference left behind
+     * loaded the freed object (iTerm2's session map has weak string keys). */
+    {
+        uintptr_t isa = __CFObjectClassBits(cf);
+        if (isa != 0 && isa != (uintptr_t)_CFRuntimeGetClassWithTypeID(typeID))
+            objc_destructInstance((id)cf);
     }
     // cannot zombify allocators, which get deallocated by __CFAllocatorDeallocate (finalize)
     if (isAllocator) {

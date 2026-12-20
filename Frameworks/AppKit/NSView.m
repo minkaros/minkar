@@ -2817,7 +2817,24 @@ static NSGraphicsContext *graphicsContextForView(NSView *view){
     return needsToDrawRect;
 }
 
+/* The view whose drawRect: runs, and the rect it was given: the rects
+   being drawn lie within it, and there is at least that one while it
+   draws (iTerm2 builds its rows from these rects and has nothing to draw
+   with none). */
+static NSView *drawingView;
+static NSRect  drawingRect;
+
+static void clipRectsBeingDrawn(NSView *self,const NSRect **rects,NSInteger *count);
+
 -(void)getRectsBeingDrawn:(const NSRect **)rects count:(NSInteger *)count {
+    [self _getRectsBeingDrawn:rects count:count];
+    if (self == drawingView)
+        clipRectsBeingDrawn(self, rects, count);
+}
+
+-(void)_getRectsBeingDrawn:(const NSRect **)rects count:(NSInteger *)count {
+    *rects = NULL;
+    *count = 0;
     // This method returns all the rects being drawn concerning the view
     // That's all of the dirty rects from the view, but also all the ones
     // from the superview that might have caused the redraw.
@@ -2885,6 +2902,28 @@ static NSGraphicsContext *graphicsContextForView(NSView *view){
             *count = _invalidRectCount;
         }
     }
+}
+
+static void clipRectsBeingDrawn(NSView *self,const NSRect **rects,NSInteger *count){
+    NSInteger i,kept=0,n=(*rects!=NULL)?*count:0;
+    NSRect   *clipped;
+
+    if(NSIsEmptyRect(drawingRect))
+        return;
+    clipped=NSZoneCalloc(NULL,n>0?n:1,sizeof(NSRect));
+    for(i=0;i<n;i++){
+        NSRect r=NSIntersectionRect((*rects)[i],drawingRect);
+
+        if(!NSIsEmptyRect(r))
+            clipped[kept++]=r;
+    }
+    if(kept==0)
+        clipped[kept++]=drawingRect;
+    clearRectsBeingRedrawn(self);
+    self->_rectsBeingRedrawn=clipped;
+    self->_rectsBeingRedrawnCount=kept;
+    *rects=clipped;
+    *count=kept;
 }
 
 -(void)getRectsExposedDuringLiveResize:(NSRect)rects count:(NSInteger *)count {
@@ -3077,7 +3116,16 @@ static NSGraphicsContext *graphicsContextForView(NSView *view){
            /* An OpenGL surface shows here from under the window. */
            if(objc_getAssociatedObject(self,&clearsForSurfaceKey)!=nil)
             CGContextClearRect(graphicsPort,NSRectToCGRect(rect));
-           [self drawRect:rect];
+           {
+            NSView *outerView=drawingView;
+            NSRect  outerRect=drawingRect;
+
+            drawingView=self;
+            drawingRect=NSIntersectionRect(rect,visibleRect);
+            [self drawRect:rect];
+            drawingView=outerView;
+            drawingRect=outerRect;
+           }
            drawFocusRingFromMask(self);
       }
 

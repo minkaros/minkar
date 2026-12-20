@@ -85,7 +85,12 @@ TEXT = {
                                'and it did not show a window (the reason says how far it got)'),
                'not-run': 'the gate did not reach it'},
         yes='yes', no='no',
-        fw_head='| Framework | Apps | Symbols in Minkar | Status |',
+        fw_head='| Framework | Apps | Symbols | Implemented | Noisy stubs | Only return | Missing | Status |',
+        fw_total=('Of the %d symbols the designated apps import from the system, %d are '
+                  'implemented, %d are noisy stubs, %d are functions whose code only '
+                  'returns (nothing, zero, a constant or their argument) and %d are missing. '
+                  'The functions that only return are under review: each is justified in '
+                  'one line (`tools/symbols/trivial-reviewed.tsv`, counted as implemented), or becomes a noisy stub.'),
         lib_head='| App | Result | Missing | Libraries it requires that Minkar lacks |',
         lib_none='every app that does not work yet has all the libraries it requires'),
     'es': dict(
@@ -109,7 +114,12 @@ TEXT = {
                                'mostró ventana (el motivo dice hasta dónde llegó)'),
                'not-run': 'el gate no llegó a ella'},
         yes='sí', no='no',
-        fw_head='| Framework | Apps | Símbolos en Minkar | Estado |',
+        fw_head='| Framework | Apps | Símbolos | Implementados | Stubs ruidosos | Solo retornan | Faltan | Estado |',
+        fw_total=('De los %d símbolos que las apps designadas importan del sistema, %d están '
+                  'implementados, %d son stubs ruidosos, %d son funciones cuyo código solo '
+                  'retorna (nada, cero, una constante o su argumento) y faltan %d. Las '
+                  'funciones que solo retornan están en revisión: cada una se justifica en '
+                  'una línea (`tools/symbols/trivial-reviewed.tsv`, cuentan como implementadas) o pasa a stub ruidoso.'),
         lib_head='| App | Resultado | Faltan | Bibliotecas que requiere y Minkar no tiene |',
         lib_none='a cada app que aún no funciona no le falta ninguna biblioteca obligatoria'),
 }
@@ -176,16 +186,24 @@ def frameworks(table, text, lang):
     the page gives a status: most apps first."""
     t = TEXT[lang]
     given = statuses(text)
-    out = [t['fw_head'], '| --- | ---: | ---: | --- |']
+    out = []
+    for f in table:
+        if f['framework'] == ALL:
+            total, have, stubs = int(f['symbols']), int(f['exported']), int(f.get('stubs') or 0)
+            only = int(f.get('trivial') or 0)
+            out += [t['fw_total'] % (total, have - stubs - only, stubs, only, total - have), '']
+    out += [t['fw_head'], '| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |']
     for f in sorted(table, key=lambda f: (-int(f['apps']), f['framework'].lower())):
-        apps, total, have = int(f['apps']), int(f['symbols']), int(f['exported'])
-        name = f['framework']
-        if have and name not in given:
+        if f['framework'] == ALL:
             continue
-        status = given.get(name, 'Decide')
-        out.append('| %s | %d | %d of %d | %s |' % (name, apps, have, total, status)
-                   if lang == 'en' else
-                   '| %s | %d | %d de %d | %s |' % (name, apps, have, total, status))
+        apps, total, have = int(f['apps']), int(f['symbols']), int(f['exported'])
+        stubs, only = int(f.get('stubs') or 0), int(f.get('trivial') or 0)
+        name = f['framework']
+        if have == total and not stubs and not only and name not in given:
+            continue
+        status = given.get(name, 'Partial' if have else 'Decide')
+        out.append('| %s | %d | %d | %d | %d | %d | %d | %s |' % (
+            name, apps, total, have - stubs - only, stubs, only, total - have, status))
     return out
 
 
@@ -217,8 +235,14 @@ def read_frameworks(path):
                                           delimiter='\t')]
 
 
+# The row of frameworks.tsv that sums every system library the apps import from.
+ALL = '*'
+
+
 def write_frameworks(symbols, path):
-    """FRAMEWORKS.tsv from a symbol-inventory report."""
+    """FRAMEWORKS.tsv from a symbol-inventory report: per framework, the
+    symbols the apps import, how many Minkar exports and how many of those
+    are noisy stubs (stubs.tsv); the row '*' sums every system library."""
     def framework(library):
         m = re.match(r'/System/Library/(Private)?Frameworks/([^/]+)\.framework/', library)
         return m and m.group(2) + (' (private)' if m.group(1) else '')
@@ -229,17 +253,49 @@ def write_frameworks(symbols, path):
             if name:
                 apps[name].add(r['app'])
                 imported[name].add(r['symbol'])
+    every, every_missing, every_stub = set(), set(), set()
+    with open('%s/imports.tsv' % symbols, encoding='utf-8') as f:
+        for r in csv.DictReader(f, delimiter='\t'):
+            if r['library'].startswith(('/System/Library/', '/usr/lib/')):
+                every.add((r['library'], r['symbol']))
     with open('%s/missing.tsv' % symbols, encoding='utf-8') as f:
         for r in csv.DictReader(f, delimiter='\t'):
+            every_missing.add((r['library'], r['symbol']))
             name = framework(r['library'])
             if name:
                 missing[name].add(r['symbol'])
+    trivial = set()
+    trivial_path = '%s/trivial.tsv' % symbols
+    if os.path.exists(trivial_path):
+        with open(trivial_path, encoding='utf-8') as f:
+            trivial = {r['symbol'] for r in csv.DictReader(f, delimiter='\t')}
+    # Reviewed and justified in one line each: counted as implemented.
+    reviewed = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'symbols', 'trivial-reviewed.tsv')
+    if os.path.exists(reviewed):
+        with open(reviewed, encoding='utf-8') as f:
+            trivial -= {r['symbol'] for r in csv.DictReader((l for l in f if not l.startswith('#')), delimiter='\t')}
+    stubs = collections.defaultdict(set)
+    stub_path = '%s/stubs.tsv' % symbols
+    if os.path.exists(stub_path):
+        with open(stub_path, encoding='utf-8') as f:
+            for r in csv.DictReader(f, delimiter='\t'):
+                every_stub.add((r['library'], r['symbol']))
+                name = framework(r['library'])
+                if name:
+                    stubs[name].add(r['symbol'])
     lines = ['# Written by tools/compat/matrix.py --frameworks from a symbol-inventory',
              '# report over the designated apps (tools/symbols/reference-apps.tsv).',
-             'framework\tapps\tsymbols\texported']
+             'framework\tapps\tsymbols\texported\tstubs\ttrivial']
+    present = every - every_missing
+    implemented = present - every_stub
+    lines.append('%s\t%d\t%d\t%d\t%d\t%d' % (
+        ALL, len({a for s in apps.values() for a in s}), len(every), len(present),
+        len(present & every_stub), sum(1 for _, sym in implemented if sym in trivial)))
     for name in sorted(apps, key=str.lower):
-        lines.append('%s\t%d\t%d\t%d' % (name, len(apps[name]), len(imported[name]),
-                                          len(imported[name]) - len(missing[name])))
+        have = imported[name] - missing[name]
+        lines.append('%s\t%d\t%d\t%d\t%d\t%d' % (
+            name, len(apps[name]), len(imported[name]), len(have), len(have & stubs[name]),
+            len((have - stubs[name]) & trivial)))
     with open(path, 'w', encoding='utf-8') as f:
         f.write('\n'.join(lines) + '\n')
 

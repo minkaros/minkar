@@ -9,6 +9,7 @@
  */
 
 #include "VTSession.h"
+#include <minkar/stub.h>
 
 #define KEY(name, value) const CFStringRef name = CFSTR(value)
 
@@ -112,6 +113,8 @@ OSStatus VTCompressionSessionCreate(CFAllocatorRef allocator, int32_t width, int
     CFDictionaryRef encoderSpecification, CFDictionaryRef sourceImageBufferAttributes,
     CFAllocatorRef compressedDataAllocator, VTCompressionOutputCallback outputCallback, void *refCon,
     VTCompressionSessionRef *sessionOut) {
+    /* No encoder yet: the stub log says so. */
+    MINKAR_STUB();
     if (sessionOut != NULL)
         *sessionOut = NULL;
     return kVTCouldNotFindVideoEncoderErr;
@@ -174,6 +177,8 @@ OSStatus VTSessionCopyProperty(VTSessionRef session, CFStringRef key, CFAllocato
     return _VTDecompressionSessionCopyProperty(session, key, (CFTypeRef *)valueOut);
 }
 
+/* Not written yet for a decompression or pixel transfer session. */
 OSStatus VTSessionCopySupportedPropertyDictionary(VTSessionRef session, CFDictionaryRef *dictionaryOut) {
+    MINKAR_STUB();
     return kVTInvalidSessionErr;
 }

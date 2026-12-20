@@ -11,6 +11,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSKeyValueCoding.h>
 #import <Foundation/NSCoder.h> 
 #import <Foundation/NSKeyedUnarchiver.h> 
+#import <Foundation/NSException.h>
 #import <Foundation/NSNumber.h>
 
 @implementation NSIndexSet
@@ -311,6 +312,29 @@ static NSUInteger positionOfRangeLessThanOrEqualToLocation(NSRange *ranges,NSUIn
 			_ranges[i] = ranges[i];		
 	}
 	return self;
+}
+
+/* The ranges one by one, as Swift's Foundation overlay reads an
+   IndexSet's (its NSIndexSetShims.h, Apache-2.0, declares these three in
+   NSIndexSet (NSRanges) and calls them for rangeView and the ranges of a
+   set). */
+-(NSUInteger)rangeCount {
+   return _length;
+}
+
+-(NSRange)rangeAtIndex:(NSUInteger)rangeIndex {
+   if(rangeIndex>=_length)
+    [NSException raise:NSRangeException format:@"-[%@ rangeAtIndex:]: range %lu beyond count %lu",[self class],(unsigned long)rangeIndex,(unsigned long)_length];
+   return _ranges[rangeIndex];
+}
+
+/* The position of the range holding value, or NSNotFound. */
+-(NSUInteger)_indexOfRangeContainingIndex:(NSUInteger)value {
+   NSUInteger position=positionOfRangeGreaterThanOrEqualToLocation(_ranges,_length,value);
+
+   if(position==NSNotFound || !NSLocationInRange(value,_ranges[position]))
+    return NSNotFound;
+   return position;
 }
 
 @end

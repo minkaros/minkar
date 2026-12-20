@@ -174,7 +174,11 @@ License 2.0, as its repository's LICENSE.md states; see Kernel/_PROVENANCE
 
 PureDarwin - APFS (Kernel/Extensions/apfs, Kernel/Extensions/
 ApfsFileSystemDriver, BSD/sbin/apfs_util): the apfs kext and libapfsrw,
-MIT, Copyright (c) 2026 The PureDarwin Project, per their SPDX lines;
+written by GitHub user Vali0004 (the sole author in PureDarwin's history),
+MIT, Copyright (c) 2026 The PureDarwin Project, per their SPDX lines. Its
+sources are those the author declares, not checked independently: the
+vendor's public APFS reference, with the vendor's fsck_apfs used as a
+black box to validate it (libapfsrw's README). Used read-only in Minkar;
 apfs.util, MPL-2.0 OR BSD-2-Clause (used under BSD-2-Clause); the
 plists, BSD-2-Clause (PureDarwin's PUREDARWIN_LICENSE.txt). libapfsrw's
 third_party/utf8proc: MIT ("expat"), Copyright (c) 2014-2021 Steven G.
