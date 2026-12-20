@@ -241,13 +241,40 @@ static NSColor *LGSidebarColor(void)
 - (void)highlightSelectionInClipRect:(NSRect)clip
 {
     BOOL emphasized = [[self window] isKeyWindow] && [[self window] firstResponder] == self;
-    [(emphasized ? [NSColor alternateSelectedControlColor] : [NSColor unemphasizedSelectedContentBackgroundColor]) setFill];
+    /* Without the keyboard: a grey that stands out from the sidebar's
+       (darker in the light appearance; asked for on 20 Dec 2026). */
+    [(emphasized ? [NSColor alternateSelectedControlColor]
+                 : FilesDark() ? [NSColor unemphasizedSelectedContentBackgroundColor]
+                               : [NSColor colorWithGenericGamma22White:0.76 alpha:1]) setFill];
     NSIndexSet *rows = [self selectedRowIndexes];
     for (NSUInteger row = [rows firstIndex]; row != NSNotFound; row = [rows indexGreaterThanIndex:row]) {
         NSRect r = NSInsetRect([self rectOfRow:(NSInteger)row], 8, 1);
         if (NSIntersectsRect(r, clip))
             [[NSBezierPath bezierPathWithRoundedRect:r xRadius:5 yRadius:5] fill];
     }
+}
+@end
+
+/* The sidebar's text in the middle of its row (and so of the chosen
+   row's shape), not at its top. */
+@interface LGSidebarCell : NSTextFieldCell
+@end
+
+@implementation LGSidebarCell
+- (NSRect)titleRectForBounds:(NSRect)bounds
+{
+    NSRect r = [super titleRectForBounds:bounds];
+    CGFloat h = ceil([[self attributedStringValue] size].height);
+    if (h > 0 && h < NSHeight(r)) {
+        r.origin.y += floor((NSHeight(r) - h) / 2);
+        r.size.height = h;
+    }
+    return r;
+}
+
+- (void)drawInteriorWithFrame:(NSRect)frame inView:(NSView *)view
+{
+    [super drawInteriorWithFrame:[self titleRectForBounds:frame] inView:view];
 }
 @end
 
@@ -381,7 +408,9 @@ static NSColor *LGSidebarColor(void)
     [[_sidebar enclosingScrollView] setDrawsBackground:NO];
     [[[_sidebar enclosingScrollView] contentView] setDrawsBackground:NO];
     [[_sidebar enclosingScrollView] setHasVerticalScroller:NO];
-    [_sidebar addTableColumn:[self column:@"source" title:@"" width:SIDEBAR - 6]];
+    NSTableColumn *source = [self column:@"source" title:@"" width:SIDEBAR - 6];
+    [source setDataCell:[LGSidebarCell new]];
+    [_sidebar addTableColumn:source];
     [_sidebar setHeaderView:nil];
     [_sidebar setRowHeight:24];
     [_sidebar setBackgroundColor:LGSidebarColor()];
