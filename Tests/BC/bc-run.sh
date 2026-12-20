@@ -603,6 +603,9 @@ last=$(grep -v -e '^ *$' -e "^Couldn't spawn command" "$work/out.txt" | tail -1)
 exception=$(grep -m 1 -o "Terminating app due to uncaught exception.*" "$work/out.txt" ||
     grep -m 1 -o "NSApplication got exception: .*" "$work/out.txt")
 [ -n "$exception" ] && last="$exception"
+# Its stack, as Foundation prints it, into the gate's log (not the
+# report): where the app was when it stopped.
+[ -n "$exception" ] && sed -n '/^\*\*\* First throw call stack:/,+20p' "$work/out.txt" | sed 's/^/bc: stack /'
 crashed "$work/dmesg.before" "$pid" && last="it crashed (the kernel kept its corpse); $last"
 sleep 0.5
 if ! grep -q '^init$' "$work/dyld.txt" 2>/dev/null; then
