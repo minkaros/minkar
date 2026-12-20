@@ -602,8 +602,13 @@ static char predominantAxisKey;
    [self tile];
 }
 
+/* The scroll view's background is its clip view's: drawsBackground
+   answers from it, and setting it sets the clip view's. Without this the
+   clip view went on filling its background over what lies under the
+   scroll view (iTerm2 draws its terminal in a view under it). */
 -(void)setDrawsBackground:(BOOL)value {
    _drawsBackground=value;
+   [_clipView setDrawsBackground:value];
    if(!_drawsBackground)
     [_clipView setCopiesOnScroll:NO];
 }
