@@ -29,15 +29,24 @@
 /*
  * login: log into the system.
  *
- *	login [-fp] [-h hostname] [user]
+ *	login [-fpq] [-h hostname] [user]
+ *	login [-pq] [-h hostname] [-l] -f user [prog [args...]]
  *
  * As on macOS, authentication and accounts are PAM's (the "login" service,
  * /etc/pam.d/login). login stays in the parent while the shell runs, to
  * close the PAM session and the utmpx record when the shell exits.
  *
- *	-f	the user is already authenticated (only when root runs login)
+ *	-f	the user is already authenticated: only when root runs login,
+ *		or when a user logs in as themselves (login(1))
  *	-h	the remote host the user comes from (for sshd, telnetd)
+ *	-l	not a login session: no '-' in the program's argv[0] and no
+ *		change to the home directory
  *	-p	keep the environment
+ *	-q	quiet: no message of the day
+ *
+ * With -f, a program and its arguments after the user run in place of the
+ * user's shell (terminal emulators such as iTerm2 start their sessions with
+ * "login -fpl user prog args").
  */
 
 #include <sys/param.h>
@@ -81,7 +90,8 @@ static const struct pam_conv conv = { openpam_ttyconv, NULL };
 static void __dead2
 usage(void)
 {
-	fprintf(stderr, "usage: login [-fp] [-h hostname] [user]\n");
+	fprintf(stderr, "usage: login [-fpq] [-h hostname] [user]\n"
+	    "       login [-pq] [-h hostname] [-l] -f user [prog [args...]]\n");
 	exit(EX_USAGE);
 }
 
@@ -183,9 +193,13 @@ setup_environment(const struct passwd *pw, const char *shell, bool preserve)
 	}
 }
 
-/* Become the user and run the login shell; does not return. */
+/*
+ * Become the user and run the login shell, or prog with its arguments;
+ * does not return. A login session changes to the home directory and puts
+ * a '-' before the program's name in argv[0].
+ */
 static void __dead2
-run_shell(const struct passwd *pw, const char *shell)
+run_shell(const struct passwd *pw, const char *shell, char **prog, bool session)
 {
 	char argv0[MAXPATHLEN];
 	char *base;
@@ -197,7 +211,7 @@ run_shell(const struct passwd *pw, const char *shell)
 		syslog(LOG_ERR, "could not become %s: %m", pw->pw_name);
 		err(EX_NOPERM, "could not become %s", pw->pw_name);
 	}
-	if (chdir(pw->pw_dir) != 0) {
+	if (session && chdir(pw->pw_dir) != 0) {
 		printf("No home directory %s!\n", pw->pw_dir);
 		if (chdir("/") != 0)
 			err(EX_OSERR, "/");
@@ -205,7 +219,26 @@ run_shell(const struct passwd *pw, const char *shell)
 		setenv("HOME", "/", 1);
 	}
 
+	if (prog != NULL && prog[0] != NULL) {
+		char *path = prog[0];
+
+		if (session) {
+			if ((base = strrchr(path, '/')) != NULL)
+				base++;
+			else
+				base = path;
+			snprintf(argv0, sizeof(argv0), "-%s", base);
+			prog[0] = argv0;
+		}
+		execvp(path, prog);
+		err(EX_OSFILE, "%s", path);
+	}
+
 	/* A leading '-' in argv[0] makes it a login shell. */
+	if (!session) {
+		execl(shell, shell, (char *)NULL);
+		err(EX_OSFILE, "%s", shell);
+	}
 	if ((base = strrchr(shell, '/')) != NULL)
 		base++;
 	else
@@ -218,16 +251,16 @@ run_shell(const struct passwd *pw, const char *shell)
 int
 main(int argc, char *argv[])
 {
-	bool preauth = false, preserve = false;
+	bool preauth = false, preserve = false, quiet = false, session = true;
 	const char *host = NULL, *tty, *shell;
 	const void *item;
-	char *user;
+	char *user, **prog = NULL;
 	struct passwd *pw;
 	int ch, rc, status, tries;
 	pid_t pid;
 
 	openlog("login", LOG_ODELAY, LOG_AUTH);
-	while ((ch = getopt(argc, argv, "fh:p")) != -1) {
+	while ((ch = getopt(argc, argv, "fh:lpq")) != -1) {
 		switch (ch) {
 		case 'f':
 			preauth = true;
@@ -237,8 +270,14 @@ main(int argc, char *argv[])
 				errx(EX_NOPERM, "-h is for the superuser");
 			host = optarg;
 			break;
+		case 'l':
+			session = false;
+			break;
 		case 'p':
 			preserve = true;
+			break;
+		case 'q':
+			quiet = true;
 			break;
 		default:
 			usage();
@@ -246,13 +285,23 @@ main(int argc, char *argv[])
 	}
 	argc -= optind;
 	argv += optind;
-	if (argc > 1)
+	/* A program after the user only with -f. */
+	if (argc > 1 && !preauth)
 		usage();
-	user = argc == 1 ? argv[0] : NULL;
+	user = argc >= 1 ? argv[0] : NULL;
+	if (argc > 1)
+		prog = argv + 1;
 
-	/* Only root may vouch for a user it did not authenticate here. */
-	if (preauth && getuid() != 0)
-		errx(EX_NOPERM, "-f is for the superuser");
+	/*
+	 * Only root may vouch for a user it did not authenticate here; any
+	 * other user only for themselves (login(1)).
+	 */
+	if (preauth && getuid() != 0) {
+		struct passwd *self = user != NULL ? getpwnam(user) : NULL;
+
+		if (self == NULL || self->pw_uid != getuid())
+			errx(EX_NOPERM, "-f is for the superuser or the user themselves");
+	}
 
 	(void)signal(SIGALRM, timed_out);
 	(void)signal(SIGQUIT, SIG_IGN);
@@ -343,8 +392,9 @@ main(int argc, char *argv[])
 	case 0:
 		(void)signal(SIGQUIT, SIG_DFL);
 		(void)signal(SIGINT, SIG_DFL);
-		show_motd(pw);
-		run_shell(pw, shell);
+		if (!quiet)
+			show_motd(pw);
+		run_shell(pw, shell, prog, session);
 	}
 
 	record(USER_PROCESS, pw->pw_name, tty, host, pid);
