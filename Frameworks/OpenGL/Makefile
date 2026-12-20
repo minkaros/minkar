@@ -63,7 +63,18 @@ LDFLAGS = -framework IOSurface -framework CoreFoundation
 regen-dispatch:
 	python3 -B ${.CURDIR}/tools/gen_gl_dispatch.py ${.CURDIR}/include ${.CURDIR}
 
+# Libraries/libGL.dylib: the GL entry points by the path of the library,
+# for programs that dlopen it (see libGL.c). Built after the framework.
+_GL_LIBDIR =	${.OBJDIR}/${FRAMEWORK}.framework/Versions/A/Libraries
+_GL_LIB =	${_GL_LIBDIR}/libGL.dylib
+
 fmwk-install-hook:
+	mkdir -p ${_GL_LIBDIR}
+	${CC} ${CFLAGS} -shared -dylib -o ${_GL_LIB} ${.CURDIR}/libGL.c \
+	  -install_name /System/Library/Frameworks/OpenGL.framework/Versions/A/Libraries/libGL.dylib \
+	  -compatibility_version 1.0.0 -current_version 1.0.0 \
+	  -F${.OBJDIR} -Wl,-reexport_framework,${FRAMEWORK}
+	ln -sfn Versions/A/Libraries ${.OBJDIR}/${FRAMEWORK}.framework/Libraries
 .for dir in ${MINKAR_SDKROOT}/System/Library/Frameworks/ ${SYSROOT_DIR}/System/Library/Frameworks/
 	mkdir -p ${dir}
 	rsync -rlc ${.OBJDIR}/${FRAMEWORK}.framework ${dir}
