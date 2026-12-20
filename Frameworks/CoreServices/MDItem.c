@@ -16,6 +16,8 @@
 #include <string.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <dlfcn.h>
+#include <pthread.h>
 
 struct __MDItem {
     CFRuntimeBase base;
@@ -175,6 +177,104 @@ static CFTypeRef bundleValue(CFStringRef path, CFStringRef key) {
     return value;
 }
 
+/*
+ * A PDF document's attributes (group cr/cyberduck-skim-swift, 19 Dec
+ * 2026; Skim imports these six keys): its number of pages, its first
+ * page's media box in points, the Creator and Producer of its document
+ * information dictionary (kMDItemCreator, and kMDItemEncodingApplications
+ * as an array, as the attribute reference describes them: the application
+ * that made the content, and those that converted it), and, for an
+ * encrypted document, kMDItemSecurityMethod "Password Encrypted", the
+ * example the attribute reference gives. Read with CoreGraphics' PDF
+ * parser, which is built after this framework, so looked up when first
+ * needed.
+ */
+typedef struct { double x, y, width, height; } PDFRect;
+static struct {
+    void *(*createWithURL)(CFURLRef);
+    void (*release)(void *);
+    size_t (*numberOfPages)(void *);
+    void *(*getPage)(void *, size_t);
+    PDFRect (*boxRect)(void *, int);
+    void *(*getInfo)(void *);
+    bool (*isEncrypted)(void *);
+    bool (*getString)(void *, const char *, void **);
+    CFStringRef (*copyText)(void *);
+} sPDF;
+static pthread_once_t sPDFOnce = PTHREAD_ONCE_INIT;
+
+static void loadPDF(void) {
+    void *cg = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY | RTLD_LOCAL);
+    if (cg == NULL)
+        return;
+    sPDF.createWithURL = dlsym(cg, "CGPDFDocumentCreateWithURL");
+    sPDF.release = dlsym(cg, "CGPDFDocumentRelease");
+    sPDF.numberOfPages = dlsym(cg, "CGPDFDocumentGetNumberOfPages");
+    sPDF.getPage = dlsym(cg, "CGPDFDocumentGetPage");
+    sPDF.boxRect = dlsym(cg, "CGPDFPageGetBoxRect");
+    sPDF.getInfo = dlsym(cg, "CGPDFDocumentGetInfo");
+    sPDF.isEncrypted = dlsym(cg, "CGPDFDocumentIsEncrypted");
+    sPDF.getString = dlsym(cg, "CGPDFDictionaryGetString");
+    sPDF.copyText = dlsym(cg, "CGPDFStringCopyTextString");
+}
+
+static Boolean isPDFAttribute(CFStringRef name) {
+    return CFEqual(name, kMDItemNumberOfPages) || CFEqual(name, kMDItemPageWidth) || CFEqual(name, kMDItemPageHeight) ||
+           CFEqual(name, kMDItemCreator) || CFEqual(name, kMDItemEncodingApplications) ||
+           CFEqual(name, kMDItemSecurityMethod);
+}
+
+static CFStringRef copyInfoString(void *info, const char *key) {
+    void *string = NULL;
+    if (info == NULL || !sPDF.getString(info, key, &string) || string == NULL)
+        return NULL;
+    return sPDF.copyText(string);
+}
+
+static CFTypeRef copyPDFAttribute(CFStringRef path, CFStringRef name) {
+    CFStringRef type = contentTypeOf(path, false);
+    Boolean pdf = type != NULL && UTTypeConformsTo(type, CFSTR("com.adobe.pdf"));
+    if (type != NULL)
+        CFRelease(type);
+    if (!pdf)
+        return NULL;
+    pthread_once(&sPDFOnce, loadPDF);
+    if (sPDF.createWithURL == NULL || sPDF.release == NULL || sPDF.numberOfPages == NULL || sPDF.getPage == NULL ||
+        sPDF.boxRect == NULL || sPDF.getInfo == NULL || sPDF.isEncrypted == NULL || sPDF.getString == NULL ||
+        sPDF.copyText == NULL)
+        return NULL;
+    CFURLRef url = CFURLCreateWithFileSystemPath(NULL, path, kCFURLPOSIXPathStyle, false);
+    void *document = url != NULL ? sPDF.createWithURL(url) : NULL;
+    CFTypeRef value = NULL;
+    if (url != NULL)
+        CFRelease(url);
+    if (document == NULL)
+        return NULL;
+    if (CFEqual(name, kMDItemNumberOfPages))
+        value = numberOf((long long)sPDF.numberOfPages(document));
+    else if (CFEqual(name, kMDItemPageWidth) || CFEqual(name, kMDItemPageHeight)) {
+        void *page = sPDF.numberOfPages(document) > 0 ? sPDF.getPage(document, 1) : NULL;
+        if (page != NULL) {
+            PDFRect box = sPDF.boxRect(page, 0 /* kCGPDFMediaBox */);
+            double points = CFEqual(name, kMDItemPageWidth) ? box.width : box.height;
+            value = CFNumberCreate(NULL, kCFNumberDoubleType, &points);
+        }
+    } else if (CFEqual(name, kMDItemSecurityMethod)) {
+        if (sPDF.isEncrypted(document))
+            value = CFRetain(CFSTR("Password Encrypted"));
+    } else if (CFEqual(name, kMDItemCreator))
+        value = copyInfoString(sPDF.getInfo(document), "Creator");
+    else if (CFEqual(name, kMDItemEncodingApplications)) {
+        CFStringRef producer = copyInfoString(sPDF.getInfo(document), "Producer");
+        if (producer != NULL) {
+            value = CFArrayCreate(NULL, (const void **)&producer, 1, &kCFTypeArrayCallBacks);
+            CFRelease(producer);
+        }
+    }
+    sPDF.release(document);
+    return value;
+}
+
 CFTypeRef MDItemCopyAttribute(MDItemRef item, CFStringRef name) {
     char buffer[PATH_MAX];
     struct stat st;
@@ -302,6 +402,8 @@ CFTypeRef MDItemCopyAttribute(MDItemRef item, CFStringRef name) {
         }
         return result;
     }
+    if (!directory && isPDFAttribute(name))
+        return copyPDFAttribute(item->path, name);
     if (directory && CFEqual(name, kMDItemCFBundleIdentifier))
         return bundleValue(item->path, kCFBundleIdentifierKey);
     if (directory && CFEqual(name, kMDItemVersion))
@@ -334,7 +436,9 @@ CFArrayRef MDItemCopyAttributeNames(MDItemRef item) {
                             kMDItemLogicalSize, kMDItemPhysicalSize, kMDItemDateAdded, kMDItemFSNodeCount,
                             kMDItemFSLabel, kMDItemFSFinderFlags, kMDItemFSCreatorCode, kMDItemFSTypeCode,
                             kMDItemDocumentIdentifier, kMDItemCFBundleIdentifier, kMDItemVersion, kMDItemCopyright,
-                            kMDItemExecutableArchitectures, kMDItemAlternateNames };
+                            kMDItemExecutableArchitectures, kMDItemAlternateNames, kMDItemNumberOfPages,
+                            kMDItemPageWidth, kMDItemPageHeight, kMDItemCreator, kMDItemEncodingApplications,
+                            kMDItemSecurityMethod };
     if (item == NULL)
         return NULL;
     /* Those the item has. */

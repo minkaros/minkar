@@ -41,6 +41,15 @@ OSStatus FSCopyAliasInfo(AliasHandle inAlias, HFSUniStr255 *targetName, HFSUniSt
                          CFStringRef *pathString, FSAliasInfoBitmap *whichInfo, FSAliasInfo *info);
 OSErr FSResolveAlias(const FSRef *fromFile, AliasHandle alias, FSRef *target, Boolean *wasChanged);
 OSErr FSResolveAliasWithMountFlags(const FSRef *fromFile, AliasHandle inAlias, FSRef *target, Boolean *wasChanged, unsigned long mountFlags);
+/* An alias file: Minkar's are symbolic links (CoreFoundation's
+   kCFURLIsAliasFileKey). When theRef is one it is replaced by its target,
+   the end of the chain when resolveAliasChains is true, the next link
+   otherwise; wasAliased says whether it was one, targetIsFolder whether
+   what theRef names now is a folder. A target that is not there is
+   fnfErr. mountFlags is not used: no volume is mounted to find a target.
+   (Group cr/cyberduck-skim-swift, 19 Dec 2026.) */
+OSErr FSResolveAliasFileWithMountFlags(FSRef *theRef, Boolean resolveAliasChains, Boolean *targetIsFolder,
+                                       Boolean *wasAliased, unsigned long mountFlags);
 Size GetAliasSize(AliasHandle alias);
 OSType GetAliasUserType(AliasHandle alias);
 

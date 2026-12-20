@@ -13,6 +13,7 @@
 #include "UTType.h"
 #include "UTCoreTypes.h"
 #include "../Files.h"	/* FSRef: CoreServices, above this framework */
+#include <minkar/stub.h>
 
 /* The application for a MIME type, by its type identifier. */
 OSStatus LSCopyApplicationForMIMEType(CFStringRef inMIMEType, LSRolesMask inRoleMask, CFURLRef *outAppURL) {
@@ -103,6 +104,89 @@ OSStatus LSCopyItemAttribute(const struct FSRef *inItem, LSRolesMask inRoles, CF
 	}
 	CFRelease(url);
 	return *outValue != NULL ? noErr : kLSDataUnavailableErr;
+}
+
+/* Group cr/cyberduck-skim-swift, 19 Dec 2026: what Cyberduck imports. */
+
+OSStatus LSCopyDisplayNameForRef(const struct FSRef *inRef, CFStringRef *outDisplayName) {
+	CFTypeRef name = NULL;
+	if (outDisplayName == NULL)
+		return -50;	/* paramErr */
+	*outDisplayName = NULL;
+	OSStatus status = LSCopyItemAttribute(inRef, kLSRolesAll, kLSItemDisplayName, &name);
+	if (status == noErr && (name == NULL || CFGetTypeID(name) != CFStringGetTypeID())) {
+		if (name != NULL)
+			CFRelease(name);
+		return kLSDataUnavailableErr;
+	}
+	*outDisplayName = name;
+	return status;
+}
+
+/* The kind is the description of the type the extension names, else the
+   type code's (as a type identifier's OSType tag); "Document" for a type
+   the database has no description of. A creator alone names no type:
+   paramErr, as with nothing given. */
+OSStatus LSCopyKindStringForTypeInfo(OSType inType, OSType inCreator, CFStringRef inExtension, CFStringRef *outKindString) {
+	CFStringRef type = NULL;
+	(void)inCreator;
+	if (outKindString == NULL)
+		return -50;	/* paramErr */
+	*outKindString = NULL;
+	if (inExtension != NULL && CFStringGetLength(inExtension) > 0) {
+		CFStringRef extension = inExtension;
+		/* ".pdf" and "pdf" alike. */
+		if (CFStringHasPrefix(extension, CFSTR(".")))
+			extension = CFStringCreateWithSubstring(NULL, inExtension,
+			    CFRangeMake(1, CFStringGetLength(inExtension) - 1));
+		else
+			CFRetain(extension);
+		type = UTTypeCreatePreferredIdentifierForTag(kUTTagClassFilenameExtension, extension, kUTTypeData);
+		CFRelease(extension);
+	} else if (inType != kLSUnknownType) {
+		CFStringRef code = UTCreateStringForOSType(inType);
+		if (code != NULL) {
+			type = UTTypeCreatePreferredIdentifierForTag(kUTTagClassOSType, code, kUTTypeData);
+			CFRelease(code);
+		}
+	} else
+		return -50;	/* paramErr: nothing names a type */
+	if (type == NULL)
+		return kLSDataUnavailableErr;
+	CFStringRef description = UTTypeCopyDescription(type);
+	CFRelease(type);
+	*outKindString = description != NULL ? description : CFStringCreateCopy(NULL, CFSTR("Document"));
+	return noErr;
+}
+
+OSStatus LSSetItemAttribute(const struct FSRef *inItem, LSRolesMask inRoles, CFStringRef inAttributeName, CFTypeRef inValue) {
+	(void)inRoles;
+	if (inItem == NULL || inAttributeName == NULL)
+		return -50;	/* paramErr */
+	Boolean quarantine = CFEqual(inAttributeName, kLSItemQuarantineProperties);
+	Boolean extension = CFEqual(inAttributeName, kLSItemExtensionIsHidden);
+	if (!quarantine && !extension)
+		return kLSCannotSetInfoErr;
+	if (quarantine && inValue != NULL && CFGetTypeID(inValue) != CFDictionaryGetTypeID())
+		return -50;
+	if (extension && (inValue == NULL || CFGetTypeID(inValue) != CFBooleanGetTypeID()))
+		return -50;
+	CFURLRef url = CFURLCreateFromFSRef(NULL, inItem);
+	if (url == NULL)
+		return -43;	/* fnfErr */
+	OSStatus status = noErr;
+	if (extension) {
+		/* No file keeps a hidden extension here (kCFURLHasHiddenExtensionKey
+		   is always false): showing it is what every file does already;
+		   hiding it cannot be kept. */
+		if (CFBooleanGetValue(inValue)) {
+			MINKAR_STUB();	/* keeping a file's extension hidden */
+			status = kLSCannotSetInfoErr;
+		}
+	} else if (!CFURLSetResourcePropertyForKey(url, kCFURLQuarantinePropertiesKey, inValue, NULL))
+		status = kLSCannotSetInfoErr;
+	CFRelease(url);
+	return status;
 }
 
 /* Opening by FSRefs: the same as by URLs. */

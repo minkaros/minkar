@@ -84,6 +84,25 @@ OSStatus LSGetApplicationForInfo(OSType inType, OSType inCreator, CFStringRef _N
 OSStatus LSCopyItemAttribute(const struct FSRef *inItem, LSRolesMask inRoles, CFStringRef inAttributeName,
     CFTypeRef _Nullable *_Nonnull outValue);
 
+/* Group cr/cyberduck-skim-swift, 19 Dec 2026 (Cyberduck imports them). An
+   item's name as shown (kLSItemDisplayName's). */
+OSStatus LSCopyDisplayNameForRef(const struct FSRef *inRef, CFStringRef _Nullable *_Nonnull outDisplayName);
+/* The kind shown for items of a type code, a creator and an extension
+   (kLSUnknownType, kLSUnknownCreator and NULL leave each out): the
+   description of the type they name. */
+OSStatus LSCopyKindStringForTypeInfo(OSType inType, OSType inCreator, CFStringRef _Nullable inExtension,
+    CFStringRef _Nullable *_Nonnull outKindString);
+/* Sets an item's attribute: kLSItemQuarantineProperties (a dictionary, or
+   NULL to take the quarantine off) and kLSItemExtensionIsHidden; any
+   other is kLSCannotSetInfoErr. */
+OSStatus LSSetItemAttribute(const struct FSRef *inItem, LSRolesMask inRoles, CFStringRef inAttributeName,
+    CFTypeRef _Nullable inValue);
+
+enum {
+	kLSUnknownType		= 0,
+	kLSUnknownCreator	= 0,
+};
+
 /* LSCopyItemAttribute's attributes. */
 CF_EXPORT const CFStringRef kLSItemContentType;
 CF_EXPORT const CFStringRef kLSItemFileType;
