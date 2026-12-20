@@ -219,3 +219,10 @@ APPKIT_EXPORT NSNotificationName const NSControlTintDidChangeNotification NS_SWI
 @interface NSColor (NSQuartzCoreAdditions)
 + (NSColor *)colorWithCIColor:(CIColor *)color;
 @end
+
+/* A Core Image color with the NSColor's color space and components (a
+   color of a named catalog, or a pattern, by its RGB). */
+#import <CoreImage/CIColor.h>
+@interface CIColor (NSAppKitAdditions)
+- (instancetype)initWithColor:(NSColor *)color;
+@end

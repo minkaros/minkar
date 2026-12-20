@@ -1190,3 +1190,27 @@ static void releasePatternInfo(void *info){
 }
 
 @end
+
+@implementation CIColor (NSAppKitAdditions)
+
+-(instancetype)initWithColor:(NSColor *)color {
+   CGColorRef cgColor=[color CGColor];
+   CGFloat    r,g,b,a;
+
+   if(cgColor==NULL){
+    NSColor *rgb=[color colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+
+    if(rgb==nil){
+     [self release];
+     return nil;
+    }
+    [rgb getRed:&r green:&g blue:&b alpha:&a];
+    cgColor=CGColorCreateGenericRGB(r,g,b,a);
+    self=[self initWithCGColor:cgColor];
+    CGColorRelease(cgColor);
+    return self;
+   }
+   return [self initWithCGColor:cgColor];
+}
+
+@end
