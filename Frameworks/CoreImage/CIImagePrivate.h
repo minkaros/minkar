@@ -58,7 +58,7 @@ CIImage *CIImageWithKernel(id kernel, NSArray *arguments, CGRect extent, id roiC
 - (_CIImageRecipe *)_recipe;
 @end
 
-@class CIContext;
+#import <CoreImage/CIContext.h>
 
 @interface CIContext (CIContextPixels)
 /* The image's pixels over the rectangle, in a bitmap of its own (RGBA,

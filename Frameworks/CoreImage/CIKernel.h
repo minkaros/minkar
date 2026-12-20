@@ -12,14 +12,15 @@
  * the reason in the log), never drawn wrongly.
  */
 
-#import <Foundation/NSObject.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSString.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreImage/CoreImageDefines.h>
 #include <os/availability.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
-@class CIImage, NSArray, NSString;
+@class CIImage;
 
 /* The rectangle of input image index that the destination rectangle
    needs. */
