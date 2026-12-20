@@ -11,6 +11,9 @@
 #include <Carbon/HITheme.h>
 #include <CoreServices/CoreServices.h>
 #include <math.h>
+#include <pthread.h>
+#include <stdlib.h>
+#include <minkar/stub.h>
 
 /* ---- Colours ---- */
 
@@ -619,5 +622,83 @@ OSStatus HIThemeApplyBackground(const HIRect *inBounds, const HIThemeBackgroundD
     case kThemeBackgroundPlacard: setFill(inContext, kFace); break;
     default: setFill(inContext, kWindow); break;
     }
+    return noErr;
+}
+
+/* ---- Focus rings ---- */
+
+/*
+ * HIThemeBeginFocus opens a transparency layer whose composite casts the
+ * focus ring: a halo of the focus colour (kThemeBrushFocusHighlight's, at
+ * the opacity and width AppKit's focus rings have) around what is drawn in
+ * it; HIThemeEndFocus composites it. The halo is drawn beneath the
+ * shape, as kHIThemeFocusRingBelow asks; above it the shape's own pixels
+ * cover the ring's inner edge alike. kHIThemeFocusRingOnly asks for the
+ * ring without the shape, which a layer's composite cannot leave out: the
+ * shape is drawn too, a noisy stub. The open focus rings are kept per
+ * thread, the last opened first, so that HIThemeEndFocus closes only one
+ * HIThemeBeginFocus opened on its context.
+ */
+typedef struct { CGContextRef *contexts; size_t count, capacity; } FocusStack;
+
+static pthread_key_t sFocusKey;
+static pthread_once_t sFocusOnce = PTHREAD_ONCE_INIT;
+
+static void freeFocusStack(void *p) {
+    FocusStack *stack = p;
+    free(stack->contexts);
+    free(stack);
+}
+
+static void makeFocusKey(void) {
+    pthread_key_create(&sFocusKey, freeFocusStack);
+}
+
+static FocusStack *focusStack(void) {
+    pthread_once(&sFocusOnce, makeFocusKey);
+    FocusStack *stack = pthread_getspecific(sFocusKey);
+    if (stack == NULL && (stack = calloc(1, sizeof(FocusStack))) != NULL)
+        pthread_setspecific(sFocusKey, stack);
+    return stack;
+}
+
+OSStatus HIThemeBeginFocus(CGContextRef inContext, HIThemeFocusRing inRing, void *inReserved) {
+    (void)inReserved;
+    if (inContext == NULL || inRing > kHIThemeFocusRingBelow)
+        return paramErr;
+    FocusStack *stack = focusStack();
+    if (stack == NULL)
+        return memFullErr;
+    if (stack->count == stack->capacity) {
+        size_t capacity = stack->capacity ? 2 * stack->capacity : 4;
+        CGContextRef *grown = realloc(stack->contexts, capacity * sizeof(CGContextRef));
+        if (grown == NULL)
+            return memFullErr;
+        stack->contexts = grown;
+        stack->capacity = capacity;
+    }
+    if (inRing == kHIThemeFocusRingOnly)
+        MINKAR_STUB();  /* a focus ring without the shape it is drawn from */
+    CGColorRef colour = NULL;
+    if (HIThemeBrushCreateCGColor(kThemeBrushFocusHighlight, &colour) != noErr || colour == NULL)
+        return paramErr;
+    CGColorRef ring = CGColorCreateCopyWithAlpha(colour, 0.6);
+    CGColorRelease(colour);
+    CGContextSaveGState(inContext);
+    CGContextSetShadowWithColor(inContext, CGSizeZero, 4.0, ring);
+    CGColorRelease(ring);
+    CGContextBeginTransparencyLayer(inContext, NULL);
+    stack->contexts[stack->count++] = CGContextRetain(inContext);
+    return noErr;
+}
+
+OSStatus HIThemeEndFocus(CGContextRef inContext) {
+    FocusStack *stack = focusStack();
+    if (inContext == NULL || stack == NULL || stack->count == 0 || stack->contexts[stack->count - 1] != inContext)
+        return paramErr;
+    stack->count--;
+    CGContextEndTransparencyLayer(inContext);
+    CGContextRestoreGState(inContext);
+    CGContextRelease(inContext);
     return noErr;
 }
