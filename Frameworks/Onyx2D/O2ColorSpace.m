@@ -108,7 +108,10 @@ size_t O2ColorSpaceGetNumberOfComponents(O2ColorSpaceRef self) {
      
     case kO2ColorSpaceModelDeviceN:
      return ((O2ColorSpace_DeviceN *)self)->_numberOfComponents;
-     
+
+    case kO2ColorSpaceModelLab:
+     return 3;  /* L*, a*, b* */
+
     default:
      return 0;
    }
