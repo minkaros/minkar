@@ -127,3 +127,98 @@ Boolean _SecPolicyIsServer(SecPolicyRef policy) {
 CFStringRef _SecPolicyGetHostname(SecPolicyRef policy) {
     return policy != NULL ? ((struct __SecPolicy *)policy)->hostname : NULL;
 }
+
+/* ---- Policy searches (SecPolicySearch.h) ---- */
+
+/*
+ * Group cr/cyberduck-skim-swift, 19 Dec 2026 (Cyberduck imports
+ * SecPolicySearchCreate and SecPolicySearchCopyNext). The functions and
+ * their documented behaviour are those of the tree's APSL 2.0 Security
+ * (OSX/libsecurity_keychain/lib/SecPolicySearch.h): the policy named by an
+ * object identifier, given as its DER contents, then errSecPolicyNotFound.
+ * A search finds the policies SecPolicyCreateWithProperties makes (the
+ * identifiers above), for X.509 version 3 certificates only.
+ */
+struct __SecPolicySearch {
+    CFRuntimeBase base;
+    SecPolicyRef policy;    /* NULL once given, or when none matched */
+};
+
+static void policySearchFinalize(CFTypeRef cf) {
+    struct __SecPolicySearch *s = (struct __SecPolicySearch *)cf;
+    if (s->policy != NULL)
+        CFRelease(s->policy);
+}
+
+SEC_TYPE(SecPolicySearch, "SecPolicySearch", policySearchFinalize)
+
+/* An object identifier's DER contents (X.690, section 8.19) in dotted
+   form; NULL when they are not well formed. */
+static CFStringRef copyDottedOID(const uint8_t *bytes, size_t length) {
+    CFMutableStringRef dotted;
+    uint64_t arc = 0;
+    Boolean first = true;
+    if (bytes == NULL || length == 0 || (bytes[length - 1] & 0x80) != 0)
+        return NULL;
+    dotted = CFStringCreateMutable(NULL, 0);
+    for (size_t i = 0; i < length; i++) {
+        if (arc == 0 && bytes[i] == 0x80) {     /* a leading 0x80 pads the arc */
+            CFRelease(dotted);
+            return NULL;
+        }
+        if (arc > (UINT64_MAX >> 7)) {
+            CFRelease(dotted);
+            return NULL;
+        }
+        arc = (arc << 7) | (bytes[i] & 0x7f);
+        if (bytes[i] & 0x80)
+            continue;
+        if (first) {
+            /* The first two arcs share a subidentifier: 40 * X + Y. */
+            uint64_t x = arc < 40 ? 0 : arc < 80 ? 1 : 2;
+            CFStringAppendFormat(dotted, NULL, CFSTR("%llu.%llu"), (unsigned long long)x,
+                                 (unsigned long long)(arc - 40 * x));
+            first = false;
+        } else
+            CFStringAppendFormat(dotted, NULL, CFSTR(".%llu"), (unsigned long long)arc);
+        arc = 0;
+    }
+    return dotted;
+}
+
+OSStatus SecPolicySearchCreate(CSSM_CERT_TYPE certType, const CSSM_OID *policyOID, const CSSM_DATA *value,
+                               SecPolicySearchRef *searchRef) {
+    (void)value;
+    if (searchRef == NULL)
+        return errSecParam;
+    *searchRef = NULL;
+    if (policyOID == NULL)
+        return errSecParam;
+    CFStringRef oid = copyDottedOID(policyOID->Data, policyOID->Length);
+    if (oid == NULL)
+        return errSecParam;
+    struct __SecPolicySearch *s = _SecCreateInstance(SecPolicySearchGetTypeID(), sizeof(struct __SecPolicySearch));
+    if (s == NULL) {
+        CFRelease(oid);
+        return errSecAllocate;
+    }
+    s->policy = certType == CSSM_CERT_X_509v3 ? SecPolicyCreateWithProperties(oid, NULL) : NULL;
+    CFRelease(oid);
+    *searchRef = s;
+    return errSecSuccess;
+}
+
+OSStatus SecPolicySearchCopyNext(SecPolicySearchRef searchRef, SecPolicyRef *policyRef) {
+    struct __SecPolicySearch *s = (struct __SecPolicySearch *)searchRef;
+    if (policyRef != NULL)
+        *policyRef = NULL;
+    if (s == NULL || policyRef == NULL)
+        return errSecParam;
+    if (CFGetTypeID(searchRef) != SecPolicySearchGetTypeID())
+        return errSecInvalidSearchRef;
+    if (s->policy == NULL)
+        return errSecPolicyNotFound;
+    *policyRef = s->policy;     /* the search's reference is handed over */
+    s->policy = NULL;
+    return errSecSuccess;
+}

@@ -421,6 +421,26 @@ static Boolean itemMatches(CFDictionaryRef item, CFDictionaryRef query) {
     if (ref != NULL && CFGetTypeID(ref) == SecKeychainItemGetTypeID() &&
         !CFEqual(CFDictionaryGetValue(((struct __SecKeychainItem *)ref)->item, kItemIDKey), CFDictionaryGetValue(item, kItemIDKey)))
         return false;
+    /* A certificate or a key given as kSecValueRef matches only its own
+       item (the same DER, the same key). */
+    if (ref != NULL && CFGetTypeID(ref) == SecCertificateGetTypeID()) {
+        CFDataRef der = SecCertificateCopyData((SecCertificateRef)ref);
+        Boolean same = der != NULL && CFEqual(CFDictionaryGetValue(item, kItemClassKey), kSecClassCertificate) &&
+                       valuesMatch(der, CFDictionaryGetValue(item, kItemDataKey), false);
+        if (der != NULL)
+            CFRelease(der);
+        if (!same)
+            return false;
+    }
+    if (ref != NULL && CFGetTypeID(ref) == SecKeyGetTypeID()) {
+        CFDataRef external = SecKeyCopyExternalRepresentation((SecKeyRef)ref, NULL);
+        Boolean same = external != NULL && CFEqual(CFDictionaryGetValue(item, kItemClassKey), kSecClassKey) &&
+                       valuesMatch(external, CFDictionaryGetValue(item, kItemDataKey), false);
+        if (external != NULL)
+            CFRelease(external);
+        if (!same)
+            return false;
+    }
     MatchContext m = { item, caseInsensitive != NULL && CFEqual(caseInsensitive, kCFBooleanTrue), true };
     CFDictionaryApplyFunction(query, matchAttribute, &m);
     return m.matched;
@@ -431,9 +451,13 @@ static Boolean wants(CFDictionaryRef query, CFStringRef key) {
     return value != NULL && CFEqual(value, kCFBooleanTrue);
 }
 
-/* A key item's reference is its key; any other's, a keychain item. */
+/* A key item's reference is its key, a certificate item's its
+   certificate; any other's, a keychain item. */
 static CFTypeRef copyRef(CFDictionaryRef item) {
     CFTypeRef data;
+    if (CFEqual(CFDictionaryGetValue(item, kItemClassKey), kSecClassCertificate) &&
+        (data = CFDictionaryGetValue(item, kItemDataKey)) != NULL)
+        return SecCertificateCreateWithData(NULL, data);
     if (CFEqual(CFDictionaryGetValue(item, kItemClassKey), kSecClassKey) &&
         (data = CFDictionaryGetValue(item, kItemDataKey)) != NULL) {
         const void *keys[] = { kSecAttrKeyType, kSecAttrKeyClass };
@@ -574,6 +598,8 @@ static Boolean sameIdentity(CFDictionaryRef a, CFDictionaryRef b) {
     if (!CFEqual(cls, CFDictionaryGetValue(b, kItemClassKey)))
         return false;
     static const CFStringRef key[] = { CFSTR("klbl"), CFSTR("atag"), CFSTR("type"), CFSTR("kcls"), CFSTR("bsiz") };
+    if (CFEqual(cls, kSecClassCertificate))
+        return valuesMatch(CFDictionaryGetValue(a, kItemDataKey), CFDictionaryGetValue(b, kItemDataKey), false);
     Boolean inet = CFEqual(cls, kSecClassInternetPassword), isKey = CFEqual(cls, kSecClassKey);
     const CFStringRef *keys = isKey ? key : inet ? internet : generic;
     size_t n = isKey ? 5 : inet ? 7 : 2;
@@ -585,7 +611,64 @@ static Boolean sameIdentity(CFDictionaryRef a, CFDictionaryRef b) {
 
 static Boolean supportedClass(CFTypeRef cls) {
     return cls != NULL && (CFEqual(cls, kSecClassGenericPassword) || CFEqual(cls, kSecClassInternetPassword) ||
-                           CFEqual(cls, kSecClassKey));
+                           CFEqual(cls, kSecClassKey) || CFEqual(cls, kSecClassCertificate));
+}
+
+/* ---- Certificates as items ---- */
+
+/*
+ * A certificate item keeps the certificate's DER as its data, with its
+ * subject and issuer (their normalized sequences), and as its public key
+ * hash (kSecAttrPublicKeyHash) the SHA-1 of its public key, the
+ * application label its private key is kept with (a key item's, above),
+ * so that the two make an identity (SecIdentitySearch, Identity.c). Its
+ * label is the subject's summary unless one is given. From kSecValueRef (a
+ * SecCertificate) or kSecValueData (DER). Two certificate items are the
+ * same item when their DER is the same. (Group cr/cyberduck-skim-swift,
+ * 19 Dec 2026: SecKeychainItemImport and SecIdentitySearch keep and find
+ * certificates in the keychain.)
+ */
+static OSStatus addCertificateAttributes(CFMutableDictionaryRef item, CFDictionaryRef attributes) {
+    CFTypeRef ref = CFDictionaryGetValue(attributes, kSecValueRef);
+    CFTypeRef data = CFDictionaryGetValue(attributes, kSecValueData);
+    SecCertificateRef certificate = NULL;
+
+    if (ref != NULL) {
+        if (CFGetTypeID(ref) != SecCertificateGetTypeID())
+            return errSecParam;
+        certificate = (SecCertificateRef)CFRetain(ref);
+    } else if (data != NULL && CFGetTypeID(data) == CFDataGetTypeID())
+        certificate = SecCertificateCreateWithData(NULL, data);
+    if (certificate == NULL)
+        return errSecParam;
+    CFDataRef der = SecCertificateCopyData(certificate);
+    CFDataRef hash = _SecCertificateCopyPublicKeyHash(certificate);
+    CFDataRef subject = SecCertificateCopyNormalizedSubjectSequence(certificate);
+    CFDataRef issuer = SecCertificateCopyNormalizedIssuerSequence(certificate);
+    OSStatus status = errSecDecode;
+    if (der != NULL) {
+        CFDictionarySetValue(item, kItemDataKey, der);
+        if (hash != NULL)
+            CFDictionarySetValue(item, kSecAttrPublicKeyHash, hash);
+        if (subject != NULL)
+            CFDictionarySetValue(item, kSecAttrSubject, subject);
+        if (issuer != NULL)
+            CFDictionarySetValue(item, kSecAttrIssuer, issuer);
+        if (!CFDictionaryContainsKey(item, kSecAttrLabel)) {
+            CFStringRef summary = SecCertificateCopySubjectSummary(certificate);
+            if (summary != NULL) {
+                CFDictionarySetValue(item, kSecAttrLabel, summary);
+                CFRelease(summary);
+            }
+        }
+        status = errSecSuccess;
+    }
+    if (der != NULL) CFRelease(der);
+    if (hash != NULL) CFRelease(hash);
+    if (subject != NULL) CFRelease(subject);
+    if (issuer != NULL) CFRelease(issuer);
+    CFRelease(certificate);
+    return status;
 }
 
 /* ---- Keys as items ---- */
@@ -751,6 +834,13 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
         CFDictionarySetValue(item, kItemACLKey, plist);
         CFRelease(plist);
     }
+    if (CFEqual(cls, kSecClassCertificate)) {
+        OSStatus certificateStatus = addCertificateAttributes(item, attributes);
+        if (certificateStatus != errSecSuccess) {
+            CFRelease(item);
+            return certificateStatus;
+        }
+    }
     if (CFEqual(cls, kSecClassKey)) {
         OSStatus keyStatus = addKeyAttributes(item, attributes);
         if (keyStatus != errSecSuccess) {
@@ -777,7 +867,8 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
         }
     }
     CFTypeRef data = CFDictionaryGetValue(attributes, kSecValueData);
-    if (data != NULL && CFGetTypeID(data) == CFDataGetTypeID() && !CFEqual(cls, kSecClassKey))
+    if (data != NULL && CFGetTypeID(data) == CFDataGetTypeID() && !CFEqual(cls, kSecClassKey) &&
+        !CFEqual(cls, kSecClassCertificate))
         CFDictionarySetValue(item, kItemDataKey, data);
     CFDateRef now = CFDateCreate(NULL, CFAbsoluteTimeGetCurrent());
     CFDictionarySetValue(item, kSecAttrCreationDate, now);
@@ -955,11 +1046,14 @@ static CFStringRef keyForTag(SecKeychainAttrType tag) {
 static CFStringRef classForItemClass(SecItemClass itemClass) {
     if (itemClass == kSecGenericPasswordItemClass) return kSecClassGenericPassword;
     if (itemClass == kSecInternetPasswordItemClass) return kSecClassInternetPassword;
+    if (itemClass == kSecCertificateItemClass) return kSecClassCertificate;
     return NULL;
 }
 
 static SecItemClass itemClassOf(CFDictionaryRef item) {
     CFTypeRef cls = CFDictionaryGetValue(item, kItemClassKey);
+    if (cls != NULL && CFEqual(cls, kSecClassCertificate))
+        return kSecCertificateItemClass;
     return (cls != NULL && CFEqual(cls, kSecClassInternetPassword)) ? kSecInternetPasswordItemClass : kSecGenericPasswordItemClass;
 }
 
@@ -988,6 +1082,15 @@ static void *bytesOf(CFTypeRef value, UInt32 *length) {
         return n;
     }
     return NULL;
+}
+
+/* An item reference of the older calls, or NULL when it is not one of
+   this store's password items (a certificate or a key, which the searches
+   also give, is not read or changed through them). */
+static struct __SecKeychainItem *passwordItemOf(SecKeychainItemRef itemRef) {
+    if (itemRef == NULL || CFGetTypeID(itemRef) != SecKeychainItemGetTypeID())
+        return NULL;
+    return (struct __SecKeychainItem *)itemRef;
 }
 
 struct __SecKeychainSearch {
@@ -1062,9 +1165,11 @@ OSStatus SecKeychainSearchCopyNext(SecKeychainSearchRef searchRef, SecKeychainIt
 /* Fills the tags the caller asked for, and the data. */
 OSStatus SecKeychainItemCopyContent(SecKeychainItemRef itemRef, SecItemClass *itemClass, SecKeychainAttributeList *attrList,
                                     UInt32 *length, void **outData) {
-    struct __SecKeychainItem *i = (struct __SecKeychainItem *)itemRef;
-    if (i == NULL)
+    struct __SecKeychainItem *i = passwordItemOf(itemRef);
+    if (itemRef == NULL)
         return errSecParam;
+    if (i == NULL)
+        return errSecInvalidItemRef;
     if (outData != NULL && needsUser(i->item))
         return cannotAuthenticate(kUIAllow);
     if (itemClass != NULL)
@@ -1092,9 +1197,11 @@ OSStatus SecKeychainItemFreeContent(SecKeychainAttributeList *attrList, void *da
 
 OSStatus SecKeychainItemCopyAttributesAndData(SecKeychainItemRef itemRef, SecKeychainAttributeInfo *info, SecItemClass *itemClass,
                                               SecKeychainAttributeList **attrList, UInt32 *length, void **outData) {
-    struct __SecKeychainItem *i = (struct __SecKeychainItem *)itemRef;
-    if (i == NULL)
+    struct __SecKeychainItem *i = passwordItemOf(itemRef);
+    if (itemRef == NULL)
         return errSecParam;
+    if (i == NULL)
+        return errSecInvalidItemRef;
     if (outData != NULL && needsUser(i->item))
         return cannotAuthenticate(kUIAllow);
     if (itemClass != NULL)
@@ -1138,9 +1245,11 @@ static CFDictionaryRef identityQuery(CFDictionaryRef item) {
 
 OSStatus SecKeychainItemModifyAttributesAndData(SecKeychainItemRef itemRef, const SecKeychainAttributeList *attrList,
                                                 UInt32 length, const void *data) {
-    struct __SecKeychainItem *i = (struct __SecKeychainItem *)itemRef;
-    if (i == NULL)
+    struct __SecKeychainItem *i = passwordItemOf(itemRef);
+    if (itemRef == NULL)
         return errSecParam;
+    if (i == NULL)
+        return errSecInvalidItemRef;
     CFMutableDictionaryRef update = queryFromAttributes(0, attrList);
     CFDictionaryRemoveValue(update, kSecMatchLimit);
     CFDictionaryRemoveValue(update, kSecReturnRef);
@@ -1157,13 +1266,194 @@ OSStatus SecKeychainItemModifyAttributesAndData(SecKeychainItemRef itemRef, cons
 }
 
 OSStatus SecKeychainItemDelete(SecKeychainItemRef itemRef) {
-    struct __SecKeychainItem *i = (struct __SecKeychainItem *)itemRef;
-    if (i == NULL)
+    struct __SecKeychainItem *i = passwordItemOf(itemRef);
+    if (itemRef == NULL)
         return errSecParam;
+    /* A certificate or a key: its own item (by kSecValueRef). */
+    if (i == NULL && (CFGetTypeID(itemRef) == SecCertificateGetTypeID() || CFGetTypeID(itemRef) == SecKeyGetTypeID())) {
+        const void *keys[] = { kSecClass, kSecValueRef };
+        const void *values[] = { CFGetTypeID(itemRef) == SecKeyGetTypeID() ? kSecClassKey : kSecClassCertificate, itemRef };
+        CFDictionaryRef query = CFDictionaryCreate(NULL, keys, values, 2, &kCFTypeDictionaryKeyCallBacks,
+                                                   &kCFTypeDictionaryValueCallBacks);
+        OSStatus status = SecItemDelete(query);
+        CFRelease(query);
+        return status;
+    }
+    if (i == NULL)
+        return errSecInvalidItemRef;
     CFDictionaryRef query = identityQuery(i->item);
     OSStatus status = SecItemDelete(query);
     CFRelease(query);
     return status;
+}
+
+/* SecKeychainItemModifyContent (group cr/cyberduck-skim-swift, 19 Dec
+   2026; Cyberduck imports it): as documented in the tree's APSL 2.0
+   Security (OSX/libsecurity_keychain/lib/SecKeychainItem.h), the item's
+   attributes in attrList and its data (when data is not NULL) are
+   changed, as SecKeychainItemModifyAttributesAndData does. */
+OSStatus SecKeychainItemModifyContent(SecKeychainItemRef itemRef, const SecKeychainAttributeList *attrList, UInt32 length,
+                                      const void *data) {
+    return SecKeychainItemModifyAttributesAndData(itemRef, attrList, length, data);
+}
+
+/* ---- Importing into and exporting from a keychain ---- */
+
+/*
+ * SecKeychainItemImport and SecKeychainItemExport (group
+ * cr/cyberduck-skim-swift, 19 Dec 2026; Cyberduck imports them), as the
+ * tree's APSL 2.0 Security documents them
+ * (keychain/headers/SecImportExport.h), on SecItemImport, SecPKCS12Import
+ * and SecItemExport (Crypto.c): the items are given back (certificates,
+ * keys, and from PKCS #12 identities), and when importKeychain is given
+ * each is kept there (an identity as its certificate and its private
+ * key). kSecKeyImportOnlyOne refuses more than one private key with
+ * errSecMultiplePrivKeys; a key to be kept (CSSM_KEYATTR_PERMANENT)
+ * without a keychain is errSecInvalidKeychain. An item already in the
+ * keychain is errSecDuplicateItem, and nothing after it is kept. The
+ * import is not undone on a failure: the items kept before it stay.
+ */
+static Boolean isPKCS12(SecExternalFormat *inputFormat, CFStringRef fileNameOrExtension) {
+    if (inputFormat != NULL && *inputFormat == kSecFormatPKCS12)
+        return true;
+    if (fileNameOrExtension == NULL || (inputFormat != NULL && *inputFormat != kSecFormatUnknown))
+        return false;
+    return CFStringHasSuffix(fileNameOrExtension, CFSTR("p12")) || CFStringHasSuffix(fileNameOrExtension, CFSTR("pfx")) ||
+           CFStringHasSuffix(fileNameOrExtension, CFSTR("P12")) || CFStringHasSuffix(fileNameOrExtension, CFSTR("PFX"));
+}
+
+static OSStatus keepItem(CFTypeRef value, CFTypeRef keychain) {
+    CFMutableDictionaryRef attributes = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks,
+                                                                  &kCFTypeDictionaryValueCallBacks);
+    OSStatus status;
+    if (CFGetTypeID(value) == SecIdentityGetTypeID()) {
+        SecCertificateRef certificate = NULL;
+        SecKeyRef key = NULL;
+        status = SecIdentityCopyCertificate((SecIdentityRef)value, &certificate);
+        if (status == errSecSuccess)
+            status = SecIdentityCopyPrivateKey((SecIdentityRef)value, &key);
+        if (status == errSecSuccess)
+            status = keepItem(certificate, keychain);
+        if (status == errSecSuccess)
+            status = keepItem(key, keychain);
+        if (certificate != NULL) CFRelease(certificate);
+        if (key != NULL) CFRelease(key);
+        CFRelease(attributes);
+        return status;
+    }
+    if (CFGetTypeID(value) == SecCertificateGetTypeID())
+        CFDictionarySetValue(attributes, kSecClass, kSecClassCertificate);
+    else if (CFGetTypeID(value) == SecKeyGetTypeID())
+        CFDictionarySetValue(attributes, kSecClass, kSecClassKey);
+    else {
+        CFRelease(attributes);
+        return errSecUnsupportedFormat;
+    }
+    CFDictionarySetValue(attributes, kSecValueRef, value);
+    CFDictionarySetValue(attributes, kSecUseKeychain, keychain);
+    status = SecItemAdd(attributes, NULL);
+    CFRelease(attributes);
+    return status;
+}
+
+static Boolean isPrivateKey(CFTypeRef value) {
+    if (CFGetTypeID(value) == SecIdentityGetTypeID())
+        return true;
+    if (CFGetTypeID(value) != SecKeyGetTypeID())
+        return false;
+    CFDictionaryRef attributes = SecKeyCopyAttributes((SecKeyRef)value);
+    Boolean isPrivate = attributes != NULL &&
+                        CFEqual(CFDictionaryGetValue(attributes, kSecAttrKeyClass), kSecAttrKeyClassPrivate);
+    if (attributes != NULL)
+        CFRelease(attributes);
+    return isPrivate;
+}
+
+OSStatus SecKeychainItemImport(CFDataRef importedData, CFStringRef fileNameOrExtension, SecExternalFormat *inputFormat,
+                               SecExternalItemType *itemType, SecItemImportExportFlags flags,
+                               const SecKeyImportExportParameters *keyParams, SecKeychainRef importKeychain,
+                               CFArrayRef *outItems) {
+    CFArrayRef items = NULL;
+    OSStatus status;
+    (void)flags;        /* PEM is found by looking at the data, as documented */
+
+    if (outItems != NULL)
+        *outItems = NULL;
+    if (importedData == NULL || CFGetTypeID(importedData) != CFDataGetTypeID())
+        return errSecParam;
+    if (importKeychain != NULL && CFGetTypeID(importKeychain) != SecKeychainGetTypeID())
+        return errSecParam;
+    if (isPKCS12(inputFormat, fileNameOrExtension)) {
+        CFTypeRef passphrase = keyParams != NULL ? keyParams->passphrase : NULL;
+        if (passphrase == NULL)
+            /* Asking the user for it (kSecKeySecurePassphrase) needs a
+               secure passphrase panel, which Minkar does not have. */
+            return errSecPassphraseRequired;
+        const void *keys[] = { kSecImportExportPassphrase };
+        CFDictionaryRef options = CFDictionaryCreate(NULL, keys, &passphrase, 1, &kCFTypeDictionaryKeyCallBacks,
+                                                     &kCFTypeDictionaryValueCallBacks);
+        CFArrayRef found = NULL;
+        status = SecPKCS12Import(importedData, options, &found);
+        CFRelease(options);
+        if (status != errSecSuccess)
+            return status;
+        /* One identity per entry, and the certificates of its chain that
+           are not its own. */
+        CFMutableArrayRef all = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+        for (CFIndex i = 0, n = CFArrayGetCount(found); i < n; i++) {
+            CFDictionaryRef entry = CFArrayGetValueAtIndex(found, i);
+            CFTypeRef identity = CFDictionaryGetValue(entry, kSecImportItemIdentity);
+            CFTypeRef chain = CFDictionaryGetValue(entry, kSecImportItemCertChain);
+            SecCertificateRef own = NULL;
+            if (identity != NULL) {
+                CFArrayAppendValue(all, identity);
+                SecIdentityCopyCertificate((SecIdentityRef)identity, &own);
+            }
+            for (CFIndex c = 0, m = chain != NULL ? CFArrayGetCount(chain) : 0; c < m; c++) {
+                CFTypeRef certificate = CFArrayGetValueAtIndex(chain, c);
+                if (own == NULL || !CFEqual(own, certificate))
+                    CFArrayAppendValue(all, certificate);
+            }
+            if (own != NULL)
+                CFRelease(own);
+        }
+        CFRelease(found);
+        items = all;
+        if (inputFormat != NULL)
+            *inputFormat = kSecFormatPKCS12;
+        if (itemType != NULL)
+            *itemType = CFArrayGetCount(items) > 1 ? kSecItemTypeAggregate : kSecItemTypeCertificate;
+    } else {
+        status = SecItemImport(importedData, fileNameOrExtension, inputFormat, itemType, 0, NULL, NULL, &items);
+        if (status != errSecSuccess)
+            return status;
+    }
+
+    CFIndex privateKeys = 0;
+    for (CFIndex i = 0, n = CFArrayGetCount(items); i < n; i++)
+        if (isPrivateKey(CFArrayGetValueAtIndex(items, i)))
+            privateKeys++;
+    status = errSecSuccess;
+    if (importKeychain != NULL && keyParams != NULL && (keyParams->flags & kSecKeyImportOnlyOne) && privateKeys > 1)
+        status = errSecMultiplePrivKeys;
+    else if (importKeychain == NULL && keyParams != NULL && (keyParams->keyAttributes & CSSM_KEYATTR_PERMANENT) &&
+             privateKeys > 0)
+        status = errSecInvalidKeychain;
+    for (CFIndex i = 0, n = CFArrayGetCount(items); status == errSecSuccess && importKeychain != NULL && i < n; i++)
+        status = keepItem(CFArrayGetValueAtIndex(items, i), importKeychain);
+    if (status == errSecSuccess && outItems != NULL)
+        *outItems = CFRetain(items);
+    CFRelease(items);
+    return status;
+}
+
+/* The items are certificates and keys (identities and password items are
+   not exported: errSecUnsupportedFormat, as SecItemExport gives), in the
+   formats SecItemExport writes. */
+OSStatus SecKeychainItemExport(CFTypeRef keychainItemOrArray, SecExternalFormat outputFormat, SecItemImportExportFlags flags,
+                               const SecKeyImportExportParameters *keyParams, CFDataRef *exportedData) {
+    (void)keyParams;    /* the formats written are not wrapped: no passphrase */
+    return SecItemExport(keychainItemOrArray, outputFormat, flags, NULL, exportedData);
 }
 
 static CFStringRef stringOf(const char *bytes, UInt32 length) {

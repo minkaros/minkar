@@ -10,6 +10,7 @@
 #define _SECURITY_SECIMPORTEXPORT_H_
 
 #include "SecBase.h"
+#include <AvailabilityMacros.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -76,6 +77,37 @@ CF_EXPORT const CFStringRef kSecImportItemIdentity;
 CF_EXPORT const CFStringRef kSecImportItemCertChain;
 
 OSStatus SecPKCS12Import(CFDataRef pkcs12_data, CFDictionaryRef options, CFArrayRef *items);
+
+/* The older import and export, into and from a keychain (Keychain.c;
+   group cr/cyberduck-skim-swift, 19 Dec 2026). The names and values follow
+   the tree's APSL 2.0 Security (keychain/headers/SecImportExport.h). */
+typedef CF_OPTIONS(uint32_t, SecKeyImportExportFlags) {
+    kSecKeyImportOnlyOne = 0x00000001,
+    kSecKeySecurePassphrase = 0x00000002,
+    kSecKeyNoAccessControl = 0x00000004
+};
+
+#define SEC_KEY_IMPORT_EXPORT_PARAMS_VERSION 0
+
+typedef struct {
+    uint32_t version;                   /* SEC_KEY_IMPORT_EXPORT_PARAMS_VERSION */
+    SecKeyImportExportFlags flags;
+    CFTypeRef passphrase;               /* a CFString or CFData (PKCS #12) */
+    CFStringRef alertTitle;
+    CFStringRef alertPrompt;
+    SecAccessRef accessRef;             /* import only */
+    CSSM_KEYUSE keyUsage;               /* import only */
+    CSSM_KEYATTR_FLAGS keyAttributes;   /* import only */
+} SecKeyImportExportParameters;
+
+OSStatus SecKeychainItemImport(CFDataRef importedData, CFStringRef fileNameOrExtension, SecExternalFormat *inputFormat,
+                               SecExternalItemType *itemType, SecItemImportExportFlags flags,
+                               const SecKeyImportExportParameters *keyParams, SecKeychainRef importKeychain,
+                               CFArrayRef CF_RETURNS_RETAINED *outItems)
+    DEPRECATED_IN_MAC_OS_X_VERSION_10_7_AND_LATER;
+OSStatus SecKeychainItemExport(CFTypeRef keychainItemOrArray, SecExternalFormat outputFormat, SecItemImportExportFlags flags,
+                               const SecKeyImportExportParameters *keyParams, CFDataRef CF_RETURNS_RETAINED *exportedData)
+    DEPRECATED_IN_MAC_OS_X_VERSION_10_7_AND_LATER;
 
 CF_IMPLICIT_BRIDGING_DISABLED
 
