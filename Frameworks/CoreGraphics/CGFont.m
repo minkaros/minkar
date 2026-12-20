@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <CoreGraphics/CGFont.h>
 #import <Onyx2D/O2Font.h>
+#include <minkar/stub.h>
 
 const CFStringRef kCGFontVariationAxisName=CFSTR("kCGFontVariationAxisName");
 const CFStringRef kCGFontVariationAxisMinValue=CFSTR("kCGFontVariationAxisMinValue");
@@ -22,8 +23,10 @@ CGFontRef CGFontCreateWithFontName(CFStringRef name) {
 /* A font from a platform font reference (an ATSFontRef). Minkar has no
    Apple Type Services fonts, so no reference can name one: NULL, as the
    function gives for a reference it cannot use. */
+/* Minkar has no platform font references (ATS) to make a font from. */
 CGFontRef CGFontCreateWithPlatformFont(void *platformFontReference) {
    (void)platformFontReference;
+   MINKAR_STUB();
    return NULL;
 }
 

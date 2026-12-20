@@ -5,6 +5,7 @@
  */
 #import <Metal/Metal.h>
 #include <float.h>
+#include <minkar/stub.h>
 
 @implementation MTLTextureDescriptor
 
@@ -541,7 +542,10 @@ DESCRIPTOR_ARRAY(MTLRenderPassColorAttachmentDescriptorArray, MTLRenderPassColor
 
 @end
 
+/* No Metal device yet (darwin-metal and Indium come with the GPU track):
+   nil, as on a system without one, and the stub log says so. */
 id<MTLDevice> MTLCreateSystemDefaultDevice(void) {
+    MINKAR_STUB();
     return nil;
 }
 

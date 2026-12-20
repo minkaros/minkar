@@ -1,0 +1,60 @@
+# Functions whose code only returns (tools/symbols/trivial-functions.py),
+# imported by the designated apps, reviewed one by one: each is justified
+# here in one line, or it is made a noisy stub (MINKAR_STUB) and leaves
+# this class. tools/compat/matrix.py counts the ones listed here as
+# implemented. Started 2026-12-20 with the ten apps that work.
+symbol	library	why
+_CGDisplayUsesOpenGLAcceleration	ApplicationServices	True answer: the compositor does not composite with OpenGL
+_CTGetCoreTextVersion	ApplicationServices	A version constant (kCTVersionNumber10_10; the later values have no source, CoreText.h)
+_KBGetLayoutType	Carbon	Minkar reports one keyboard type, ANSI, for every keyboard
+_LMGetKbdType	Carbon	Same: the ANSI keyboard's type number
+_TISCopyInputMethodKeyboardLayoutOverride	Carbon	True answer: Minkar has no input methods, so none sets an override (NULL is documented for none)
+_VTCompressionSessionCompleteFrames	VideoToolbox	No compression session can be made (VTCompressionSessionCreate, a noisy stub, makes none), so any session given is invalid
+_VTCompressionSessionEncodeFrame	VideoToolbox	Same: no compression session can exist, so kVTInvalidSessionErr is the answer
+_VTCompressionSessionInvalidate	VideoToolbox	Same: there is no compression session to invalidate
+_VTIsHardwareDecodeSupported	VideoToolbox	True answer: decoding is FFmpeg's on the processor (VTDecoder.c); no hardware decoder is used
+_VTRegisterSupplementalVideoDecoderIfAvailable	VideoToolbox	VP9 and AV1, the supplemental decoders, are always there (VTDecoder.c, FFmpeg): nothing to register
+___math_errhandling	libSystem.B.dylib	A constant by definition (the math library's error handling mode)
+_mig_put_reply_port	libSystem.B.dylib	Does nothing by design in Libsystem's MIG support
+__ZNKSt3__114__codecvt_utf8IwE11do_encodingEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is 0 or false
+__ZNKSt3__114__codecvt_utf8IwE16do_always_noconvEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is 0 or false
+__ZNKSt3__119__shared_weak_count13__get_deleterERKSt9type_info	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is 0 or false
+__ZNKSt3__120__codecvt_utf8_utf16IDsE11do_encodingEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is 0 or false
+__ZNKSt3__120__codecvt_utf8_utf16IDsE16do_always_noconvEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is 0 or false
+__ZNKSt3__17codecvtIcc11__mbstate_tE11do_encodingEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is a constant
+__ZNKSt3__17codecvtIcc11__mbstate_tE13do_max_lengthEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is a constant
+__ZNKSt3__17codecvtIcc11__mbstate_tE16do_always_noconvEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is a constant
+__ZNSt13bad_exceptionD1Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt20bad_array_new_lengthD1Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__113basic_istreamIcNS_11char_traitsIcEEED2Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__113basic_istreamIwNS_11char_traitsIwEEED2Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__113basic_ostreamIcNS_11char_traitsIcEEED2Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__113basic_ostreamIwNS_11char_traitsIwEEED2Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__113random_deviceC1ERKNS_12basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEEE	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__113random_deviceD1Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__114__shared_countD2Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__114basic_iostreamIcNS_11char_traitsIcEEED2Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__115basic_streambufIcNS_11char_traitsIcEEE4syncEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is 0 or false
+__ZNSt3__115basic_streambufIcNS_11char_traitsIcEEE5imbueERKNS_6localeE	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__115basic_streambufIcNS_11char_traitsIcEEE6setbufEPcl	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default returns its argument
+__ZNSt3__115basic_streambufIcNS_11char_traitsIcEEE8overflowEi	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is a constant
+__ZNSt3__115basic_streambufIcNS_11char_traitsIcEEE9pbackfailEi	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is a constant
+__ZNSt3__115basic_streambufIcNS_11char_traitsIcEEE9showmanycEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is 0 or false
+__ZNSt3__115basic_streambufIcNS_11char_traitsIcEEE9underflowEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is a constant
+__ZNSt3__115basic_streambufIwNS_11char_traitsIwEEE4syncEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is 0 or false
+__ZNSt3__115basic_streambufIwNS_11char_traitsIwEEE5imbueERKNS_6localeE	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt3__115basic_streambufIwNS_11char_traitsIwEEE6setbufEPwl	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default returns its argument
+__ZNSt3__115basic_streambufIwNS_11char_traitsIwEEE9showmanycEv	libc++.1.dylib	LLVM libc++'s own code, unmodified: a virtual hook whose default is 0 or false
+__ZNSt3__119__shared_weak_countD2Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt9bad_allocD1Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt9bad_allocD2Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt9exceptionD1Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+__ZNSt9exceptionD2Ev	libc++.1.dylib	LLVM libc++'s own code, unmodified: an empty body (a destructor or a hook that does nothing by default)
+_rl_bind_key_in_map	libedit.3.dylib	libedit's own code, unmodified (BSD)
+_rl_cleanup_after_signal	libedit.3.dylib	libedit's own code, unmodified (BSD)
+_rl_free_line_state	libedit.3.dylib	libedit's own code, unmodified (BSD)
+_sqlite3_libversion_number	libsqlite3.dylib	SQLite's own code: a version constant
+_sqlite3_threadsafe	libsqlite3.dylib	SQLite's own code: a build constant
+_xsltSecurityAllow	libxslt.1.dylib	libxslt's own code, unmodified: a policy callback that allows
+_xsltSecurityForbid	libxslt.1.dylib	libxslt's own code, unmodified: a policy callback that forbids
+_$s6Darwin10TIOCGWINSZSuvg	libswiftDarwin.dylib	A Swift getter of a constant (the ioctl number)

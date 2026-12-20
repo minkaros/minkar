@@ -90,7 +90,7 @@ TEXT = {
                   'implemented, %d are noisy stubs, %d are functions whose code only '
                   'returns (nothing, zero, a constant or their argument) and %d are missing. '
                   'The functions that only return are under review: each is justified in '
-                  'one line, or becomes a noisy stub (`tools/symbols/trivial-functions.py`).'),
+                  'one line (`tools/symbols/trivial-reviewed.tsv`, counted as implemented), or becomes a noisy stub.'),
         lib_head='| App | Result | Missing | Libraries it requires that Minkar lacks |',
         lib_none='every app that does not work yet has all the libraries it requires'),
     'es': dict(
@@ -119,7 +119,7 @@ TEXT = {
                   'implementados, %d son stubs ruidosos, %d son funciones cuyo código solo '
                   'retorna (nada, cero, una constante o su argumento) y faltan %d. Las '
                   'funciones que solo retornan están en revisión: cada una se justifica en '
-                  'una línea o pasa a stub ruidoso (`tools/symbols/trivial-functions.py`).'),
+                  'una línea (`tools/symbols/trivial-reviewed.tsv`, cuentan como implementadas) o pasa a stub ruidoso.'),
         lib_head='| App | Resultado | Faltan | Bibliotecas que requiere y Minkar no tiene |',
         lib_none='a cada app que aún no funciona no le falta ninguna biblioteca obligatoria'),
 }
@@ -269,6 +269,11 @@ def write_frameworks(symbols, path):
     if os.path.exists(trivial_path):
         with open(trivial_path, encoding='utf-8') as f:
             trivial = {r['symbol'] for r in csv.DictReader(f, delimiter='\t')}
+    # Reviewed and justified in one line each: counted as implemented.
+    reviewed = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'symbols', 'trivial-reviewed.tsv')
+    if os.path.exists(reviewed):
+        with open(reviewed, encoding='utf-8') as f:
+            trivial -= {r['symbol'] for r in csv.DictReader((l for l in f if not l.startswith('#')), delimiter='\t')}
     stubs = collections.defaultdict(set)
     stub_path = '%s/stubs.tsv' % symbols
     if os.path.exists(stub_path):

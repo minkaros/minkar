@@ -116,7 +116,7 @@ API; **Decide** — no plan yet; **Out** — outside the decided scope (the vend
 services) or deprecated.
 
 <!-- compat:frameworks:begin -->
-Of the 12619 symbols the designated apps import from the system, 11109 are implemented, 34 are noisy stubs, 132 are functions whose code only returns (nothing, zero, a constant or their argument) and 1344 are missing. The functions that only return are under review: each is justified in one line, or becomes a noisy stub (`tools/symbols/trivial-functions.py`).
+Of the 12619 symbols the designated apps import from the system, 11164 are implemented, 34 are noisy stubs, 77 are functions whose code only returns (nothing, zero, a constant or their argument) and 1344 are missing. The functions that only return are under review: each is justified in one line (`tools/symbols/trivial-reviewed.tsv`, counted as implemented), or becomes a noisy stub.
 
 | Framework | Apps | Symbols | Implemented | Noisy stubs | Only return | Missing | Status |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -125,14 +125,14 @@ Of the 12619 symbols the designated apps import from the system, 11109 are imple
 | CoreServices | 16 | 182 | 167 | 4 | 0 | 11 | Partial |
 | Foundation | 16 | 936 | 890 | 1 | 2 | 43 | Partial |
 | Security | 16 | 292 | 268 | 14 | 1 | 9 | Partial |
-| ApplicationServices | 14 | 210 | 203 | 4 | 3 | 0 | Partial |
+| ApplicationServices | 14 | 210 | 205 | 4 | 1 | 0 | Partial |
 | CoreGraphics | 14 | 423 | 416 | 2 | 4 | 1 | Partial |
-| Carbon | 10 | 55 | 48 | 1 | 4 | 2 | Partial |
+| Carbon | 10 | 55 | 51 | 1 | 1 | 2 | Partial |
 | ImageIO | 10 | 32 | 31 | 0 | 1 | 0 | Partial |
-| CoreText | 9 | 148 | 145 | 1 | 2 | 0 | Partial |
+| CoreText | 9 | 148 | 146 | 1 | 1 | 0 | Partial |
 | Metal | 8 | 60 | 59 | 0 | 1 | 0 | Plan (GPU track) |
 | CoreImage | 5 | 49 | 47 | 0 | 0 | 2 | Partial |
-| VideoToolbox | 5 | 78 | 68 | 0 | 10 | 0 | Partial |
+| VideoToolbox | 5 | 78 | 73 | 0 | 5 | 0 | Partial |
 | Accelerate | 4 | 47 | 47 | 0 | 0 | 0 | Partial |
 | CFNetwork | 4 | 46 | 44 | 0 | 0 | 2 | Partial |
 | LocalAuthentication | 4 | 1 | 1 | 0 | 0 | 0 | Partial |

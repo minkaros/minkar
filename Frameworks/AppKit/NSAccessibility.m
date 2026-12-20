@@ -4,6 +4,7 @@
 #import <AppKit/NSCell.h>
 #import <AppKit/NSWindow.h>
 #import <objc/runtime.h>
+#include <minkar/stub.h>
 
 NSString * const NSAccessibilityChildrenAttribute=@"AXChildren";
 NSString * const NSAccessibilityContentsAttribute=@"AXContents";
@@ -347,10 +348,13 @@ NSString * const NSAccessibilityUIElementsKey=@"AXUIElementsKey";
 NSString * const NSAccessibilityLayoutChangedNotification=@"AXLayoutChanged";
 
 /* No assistive application listens yet. */
+/* No accessibility server yet: nothing is told. */
 void NSAccessibilityPostNotification(id element,NSString *notification) {
+    MINKAR_STUB();
 }
 
 void NSAccessibilityPostNotificationWithUserInfo(id element,NSString *notification,NSDictionary *userInfo) {
+    MINKAR_STUB();
 }
 
 /* What a role is called: its name without the AX prefix, in words

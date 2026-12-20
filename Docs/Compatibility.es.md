@@ -117,7 +117,7 @@ Estado: **Plan**, en el roadmap; **Partial**, el framework existe con parte de s
 nube del fabricante) u obsoleto.
 
 <!-- compat:frameworks:begin -->
-De los 12619 símbolos que las apps designadas importan del sistema, 11109 están implementados, 34 son stubs ruidosos, 132 son funciones cuyo código solo retorna (nada, cero, una constante o su argumento) y faltan 1344. Las funciones que solo retornan están en revisión: cada una se justifica en una línea o pasa a stub ruidoso (`tools/symbols/trivial-functions.py`).
+De los 12619 símbolos que las apps designadas importan del sistema, 11164 están implementados, 34 son stubs ruidosos, 77 son funciones cuyo código solo retorna (nada, cero, una constante o su argumento) y faltan 1344. Las funciones que solo retornan están en revisión: cada una se justifica en una línea (`tools/symbols/trivial-reviewed.tsv`, cuentan como implementadas) o pasa a stub ruidoso.
 
 | Framework | Apps | Símbolos | Implementados | Stubs ruidosos | Solo retornan | Faltan | Estado |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
@@ -126,14 +126,14 @@ De los 12619 símbolos que las apps designadas importan del sistema, 11109 está
 | CoreServices | 16 | 182 | 167 | 4 | 0 | 11 | Partial |
 | Foundation | 16 | 936 | 890 | 1 | 2 | 43 | Partial |
 | Security | 16 | 292 | 268 | 14 | 1 | 9 | Partial |
-| ApplicationServices | 14 | 210 | 203 | 4 | 3 | 0 | Partial |
+| ApplicationServices | 14 | 210 | 205 | 4 | 1 | 0 | Partial |
 | CoreGraphics | 14 | 423 | 416 | 2 | 4 | 1 | Partial |
-| Carbon | 10 | 55 | 48 | 1 | 4 | 2 | Partial |
+| Carbon | 10 | 55 | 51 | 1 | 1 | 2 | Partial |
 | ImageIO | 10 | 32 | 31 | 0 | 1 | 0 | Partial |
-| CoreText | 9 | 148 | 145 | 1 | 2 | 0 | Partial |
+| CoreText | 9 | 148 | 146 | 1 | 1 | 0 | Partial |
 | Metal | 8 | 60 | 59 | 0 | 1 | 0 | Plan (pista GPU) |
 | CoreImage | 5 | 49 | 47 | 0 | 0 | 2 | Partial |
-| VideoToolbox | 5 | 78 | 68 | 0 | 10 | 0 | Partial |
+| VideoToolbox | 5 | 78 | 73 | 0 | 5 | 0 | Partial |
 | Accelerate | 4 | 47 | 47 | 0 | 0 | 0 | Partial |
 | CFNetwork | 4 | 46 | 44 | 0 | 0 | 2 | Partial |
 | LocalAuthentication | 4 | 1 | 1 | 0 | 0 | 0 | Partial |
