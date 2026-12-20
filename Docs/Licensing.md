@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->185 marks in 126 files: 25 Minkar's own, 39 waiting and 121 open (116 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->189 marks in 128 files: 25 Minkar's own, 39 waiting and 125 open (120 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -379,6 +379,10 @@ it).
 | `MTLMoreDescriptors.m` (Metal) | The string of `MTLCommandBufferEncoderInfoErrorKey` (19 Dec 2026, group cr/iina-utm-libs) | It holds its own name (decided 16 Dec 2026) |
 | `MTKTextureLoader.m` (MetalKit) | The strings of `MTKTextureLoaderOptionSRGB`, `MTKTextureLoaderOptionOrigin` and `MTKTextureLoaderOriginBottomLeft` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name |
 | `hv_types.h` (Hypervisor) | The values of the `hv_return_t` constants, of the register names, of the VMX capability fields, of the memory flags and of the options (19 Dec 2026, group cr/iina-utm-libs) | None is defined: every function fails with Mach's `KERN_NOT_SUPPORTED`, never with success, and reads no such value |
+| `JRSUIConstants.h` (JavaRuntimeSupport) | The values of the widgets, states, sizes, directions, orientations, alignments, segment positions, variants, window types, scroll bar parts, hit parts and key numbers of JRSUI (19 Dec 2026, group cr/cyberduck-skim-swift) | The numbers of the Java constants of OpenJDK's Aqua look and feel (`apple/laf/JRSUIConstants.java`, GPL-2.0 with the Classpath exception), which its `libosxui` passes straight to the setters: cited for the fact of each value, recalled from that code and not checked against a copy (the clean room has none); nothing copied. The constants' names are Minkar's own |
+| `HITheme.h` (Carbon) | The values of `kHIThemeFocusRingOnly`, `kHIThemeFocusRingAbove` and `kHIThemeFocusRingBelow` (19 Dec 2026, group cr/cyberduck-skim-swift) | 0 to 2, in the order the HITheme Reference names them |
+| `CGWindowList.m` (CoreGraphics) | The signature of `CGSSetGlobalHotKeyOperatingMode` and its modes (19 Dec 2026, group cr/cyberduck-skim-swift; only the name is known, from UTM's imports) | The connection and an `int`; a noisy stub that changes nothing and returns `kCGErrorNotImplemented` |
+| `CISampler.m` (CoreImage) | The strings of the eight `kCISampler...` options (19 Dec 2026, group cr/cyberduck-skim-swift) | Each holds its own name |
 | `vmnet.h` (vmnet) | The values of the `vmnet_return_t` constants, of the operating modes and of the interface events (19 Dec 2026, group cr/iina-utm-libs) | None is defined: every call fails with `KERN_NOT_SUPPORTED`; `vmnet_start_interface` calls its handler with that failure and gives NULL |
 | `vmnet.c` (vmnet) | The strings of the eleven interface keys UTM imports (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name |
 | `VZConfiguration.h`, `VZConfiguration.m` (Virtualization) | The string of `VZErrorDomain` and the values of `VZErrorCode`; the values of `VZDiskImageCachingMode`, `VZDiskImageSynchronizationMode` and `VZEFIVariableStoreInitializationOptions`; the SPICE agent's port name (19 Dec 2026, group cr/iina-utm-libs) | The domain and the port name hold their own names; no code or case is defined: failures are `NSCocoaErrorDomain` errors (`NSFeatureUnsupportedError`), and the modes are kept as given |
