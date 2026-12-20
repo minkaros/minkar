@@ -28,10 +28,10 @@
 
 /*
  * mount_apfs: mount an APFS volume with the apfs kext (PureDarwin's,
- * Kernel/Extensions/apfs), read-write unless -o rdonly. The special file is
- * a volume's media as ApfsFileSystemDriver publishes it (diskNsM), or a
- * container's. The kext writes containers of 4096-byte blocks, unencrypted,
- * with one volume; it refuses the others.
+ * Kernel/Extensions/apfs), always read-only: writing is disabled in this
+ * build (Docs/Decisions.md, "APFS: read-only"), so -o rw is refused and the
+ * kext refuses any read-write mount. The special file is a volume's media as
+ * ApfsFileSystemDriver publishes it (diskNsM), or a container's.
  */
 
 #include <sys/types.h>
@@ -76,9 +76,19 @@ main(int argc, char *argv[])
 	memset(&args, 0, sizeof(args));
 	while ((ch = getopt(argc, argv, "o:")) != -1) {
 		switch (ch) {
-		case 'o':
+		case 'o': {
+			char *opts = strdup(optarg), *o, *p;
+
+			if (opts == NULL)
+				err(1, NULL);
+			for (p = opts; (o = strsep(&p, ",")) != NULL;)
+				if (strcmp(o, "rw") == 0 || strcmp(o, "nordonly") == 0)
+					errx(1, "-o %s: APFS mounts read-only; writing "
+					    "is disabled in this build", o);
+			free(opts);
 			getmntopts(optarg, mopts, &mntflags, &altflags);
 			break;
+		}
 		default:
 			usage();
 		}
@@ -88,6 +98,7 @@ main(int argc, char *argv[])
 	if (argc != 2)
 		usage();
 
+	mntflags |= MNT_RDONLY;
 	args.fspec = argv[0];
 	if (realpath(argv[1], node) == NULL)
 		err(1, "%s", argv[1]);
@@ -99,6 +110,9 @@ main(int argc, char *argv[])
 			errx(1, "%s on %s: not an APFS volume, or one the apfs "
 			    "kext does not support (encrypted, or of blocks "
 			    "other than 4096 bytes)", args.fspec, node);
+		if (errno == EROFS)
+			errx(1, "%s on %s: APFS mounts read-only in this build",
+			    args.fspec, node);
 		err(1, "%s on %s", args.fspec, node);
 	}
 	return (0);

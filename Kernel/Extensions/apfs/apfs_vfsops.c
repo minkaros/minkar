@@ -138,12 +138,29 @@ apfs_upgrade(struct mount *mp, vfs_context_t ctx)
 	return 0;
 }
 
+/*
+ * Minkar: APFS mounts read-only. Writing is disabled when the kext is
+ * built: a read-write mount, or an update that would make one writable,
+ * fails with EROFS. The scope decided by the maintainer on 20 Dec 2026 is
+ * disk images, read (Docs/Decisions.md, "APFS: read-only"); turning writing
+ * back on is a separate decision, then built with -DAPFS_WRITE_MOUNTS=1.
+ */
+#ifndef APFS_WRITE_MOUNTS
+#define APFS_WRITE_MOUNTS 0
+#endif
+
 static int
 apfs_mount(struct mount *mp, vnode_t devvp, user_addr_t data,
     vfs_context_t ctx)
 {
 	int error;
 
+#if !APFS_WRITE_MOUNTS
+	if (vfs_isupdate(mp) ? vfs_iswriteupgrade(mp) : !vfs_isrdonly(mp)) {
+		APFSLOG("read-write mount refused: this build mounts APFS read-only");
+		return EROFS;
+	}
+#endif
 	if (vfs_isupdate(mp))
 		return vfs_iswriteupgrade(mp) ? apfs_upgrade(mp, ctx) : 0;
 	if (devvp != NULLVP)
@@ -242,7 +259,8 @@ apfs_mount_dev_ref(struct mount *mp, vnode_t devvp, int own_devvp_ref,
 	{
 		uint32_t writable = 1;
 
-		amp->rdonly = (vfs_isrdonly(mp) && !(vfs_flags(mp) & MNT_ROOTFS)) ||
+		amp->rdonly = !APFS_WRITE_MOUNTS ||
+		    (vfs_isrdonly(mp) && !(vfs_flags(mp) & MNT_ROOTFS)) ||
 		    (VNOP_IOCTL(devvp, DKIOCISWRITABLE, (caddr_t)&writable, 0, ctx) == 0 && !writable);
 	}
 	amp->dev_oflags = amp->rdonly ? FREAD : FREAD | FWRITE;

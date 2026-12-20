@@ -21,6 +21,10 @@ HexFiend	2.18.1	10.14.6	https://github.com/HexFiend/HexFiend/releases/download/v
 # Added 2026-11-20: the next designated apps (lane BC, BC5 on), each at its
 # current release from the project's official download; VSCodium is the
 # VSCodium project's own build.
+# The same version is published as a .zip (VSCodium-darwin-x64-1.143.17232.zip,
+# SHA-256 6f11e188a16decf417623a94593370ee87fc40445d09c0ff49e30af57a5087f5),
+# the alternative to the DMG (Docs/Decisions.md, 2026-12-20); the gate keeps
+# the DMG while APFS read works.
 iTerm2	3.7.8	13.0	https://iterm2.com/downloads/stable/iTerm2-3_7_8.zip	c2cc95e9d072d8faec3527d06e4a8999d5f9800a505ccf2f02ec05a446d4a850
 Skim	1.7.19	10.13	https://sourceforge.net/projects/skim-app/files/Skim/Skim-1.7.19/Skim-1.7.19.dmg/download	559aadf86a60661517ed523289f0f81cb4e859ccdbb54191cc64d4be3d7781dc
 Transmission	4.1.4	12.0	https://github.com/transmission/transmission/releases/download/4.1.4/Transmission-4.1.4.dmg	495c5d21d515c8deb859b0db6692fd5606644a1613c2cac87c1d3e7672755a59
