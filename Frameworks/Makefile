@@ -94,6 +94,8 @@ SUBDIR += OSAKit
 # (CoreServices stage, after this one).
 SUBDIR += ../BSD/lib/libpixman
 SUBDIR += Carbon
+# JRSUI, the native controls of a Java runtime (Cyberduck's; 19 Dec 2026).
+SUBDIR += JavaRuntimeSupport
 # PDF documents (Quartz re-exports it).
 SUBDIR += PDFKit
 # Quick Look's preview panel and preview extensions' classes (designated
@@ -161,6 +163,9 @@ SUBDIR += Combine
 # Foundation (in Libraries/swift: built here, after the frameworks they
 # extend).
 SUBDIR += ../Libraries/swift/overlays
+# Symbols.framework re-exports the Symbols Swift module's library, built
+# with the overlays (IINA; 19 Dec 2026).
+SUBDIR += Symbols
 # XCTest, for test programs (Swift; on the Foundation overlay).
 SUBDIR += XCTest
 # CryptoKit, from swift-crypto (Swift; on the Foundation overlay).
@@ -211,6 +216,7 @@ AddressBook: Foundation
 AudioToolbox: CoreFoundation CoreAudio ../BSD/lib/ffmpeg
 OSAKit: Foundation
 Carbon: CoreServices ApplicationServices ../BSD/lib/libpixman
+JavaRuntimeSupport: AppKit
 PDFKit: AppKit CoreGraphics Onyx2D
 QuickLookUI: AppKit Foundation
 Quartz: QuickLook QuickLookUI PDFKit QuartzCore
@@ -264,6 +270,7 @@ QuickLook: CoreGraphics CoreFoundation
 Combine: ../Libraries/swift
 ../Libraries/swift/overlays: ../Libraries/swift CoreFoundation CoreGraphics Foundation Combine Network
 XCTest: ../Libraries/swift/overlays
+Symbols: ../Libraries/swift/overlays
 CryptoKit: ../Libraries/swift/overlays
 ../BSD/lib/ffmpeg: ../BSD/lib/dav1d
 ParavirtualizedGraphics: Foundation

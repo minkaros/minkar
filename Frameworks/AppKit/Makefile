@@ -736,7 +736,8 @@ LDFLAGS = -lc++ -pthread -lcups -framework ApplicationServices -framework Founda
     -framework QuartzCore -framework OpenGL -framework Onyx2D \
 	-F${MINKAR_SDKROOT}/System/Library/PrivateFrameworks -framework SkyLight \
 	-framework CoreServices -framework DiskArbitration -framework IOSurface -framework AudioToolbox \
-	-lobjc -lSystem -lcompression -lz -licucore
+	-lobjc -lSystem -lcompression -lz -licucore \
+	-Wl,-reexport_library,${.CURDIR}/libswiftAppKit.tbd
 
 DIRS = \
 	NSLayout \
@@ -821,6 +822,10 @@ fmwk-install-hook:
 	mkdir -p ${dir}
 	rsync -rlc ${.OBJDIR}/${FRAMEWORK}.framework ${dir}
 .endfor
+	if [ ! -e ${MINKAR_SDKROOT}/usr/lib/swift/libswiftAppKit.dylib ]; then \
+		mkdir -p ${MINKAR_SDKROOT}/usr/lib/swift && \
+		install -C -m 0644 ${.CURDIR}/libswiftAppKit.tbd ${MINKAR_SDKROOT}/usr/lib/swift/; \
+	fi
 
 .include <minkar.framework.mk>
 

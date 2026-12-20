@@ -1,0 +1,19 @@
+--- !tapi-tbd
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 The Minkar contributors
+# Part of Minkar.
+#
+# AppKit re-exports libswiftAppKit: binaries built against a later SDK
+# look up AppKit's Swift API in AppKit.framework, older ones in
+# libswiftAppKit (IINA and iTerm2 bind NSItemBadge, NSMenuItem's
+# sectionHeader(title:) and NSCursor's frameResize(position:directions:)
+# to AppKit; group cr/cyberduck-skim-swift, 19 Dec 2026). As
+# libswiftFoundation.tbd for Foundation: the Swift code stays in the
+# overlay; this stub only names the library, for linking AppKit before the
+# overlay is built. Until the overlay is in the SDK, AppKit's install puts
+# this stub there; the overlay's install removes it.
+tbd-version:     4
+targets:         [ x86_64-macos ]
+install-name:    '/usr/lib/swift/libswiftAppKit.dylib'
+compatibility-version: 1
+...
