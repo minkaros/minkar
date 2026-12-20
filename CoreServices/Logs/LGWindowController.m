@@ -232,6 +232,25 @@ static NSColor *LGSidebarColor(void)
     return [[NSColor windowBackgroundColor] blendedColorWithFraction:0.04 ofColor:[NSColor blackColor]];
 }
 
+/* The sidebar's list: the chosen row a rounded shape inside the row, as
+   Files' sidebar (asked for on 20 Dec 2026). */
+@interface LGSidebarTable : NSTableView
+@end
+
+@implementation LGSidebarTable
+- (void)highlightSelectionInClipRect:(NSRect)clip
+{
+    BOOL emphasized = [[self window] isKeyWindow] && [[self window] firstResponder] == self;
+    [(emphasized ? [NSColor alternateSelectedControlColor] : [NSColor unemphasizedSelectedContentBackgroundColor]) setFill];
+    NSIndexSet *rows = [self selectedRowIndexes];
+    for (NSUInteger row = [rows firstIndex]; row != NSNotFound; row = [rows indexGreaterThanIndex:row]) {
+        NSRect r = NSInsetRect([self rectOfRow:(NSInteger)row], 8, 1);
+        if (NSIntersectsRect(r, clip))
+            [[NSBezierPath bezierPathWithRoundedRect:r xRadius:5 yRadius:5] fill];
+    }
+}
+@end
+
 @interface LGSidebarBackground : NSView
 @end
 
@@ -307,8 +326,13 @@ static NSColor *LGSidebarColor(void)
 
 - (NSTableView *)tableIn:(NSView *)parent frame:(NSRect)frame autoresizing:(NSUInteger)mask
 {
+    return [self tableIn:parent frame:frame autoresizing:mask class:[NSTableView class]];
+}
+
+- (NSTableView *)tableIn:(NSView *)parent frame:(NSRect)frame autoresizing:(NSUInteger)mask class:(Class)tableClass
+{
     NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:frame];
-    NSTableView *table = [[NSTableView alloc] initWithFrame:[[scroll contentView] bounds]];
+    NSTableView *table = [[tableClass alloc] initWithFrame:[[scroll contentView] bounds]];
 
     [table setDataSource:self];
     [table setDelegate:self];
@@ -352,7 +376,8 @@ static NSColor *LGSidebarColor(void)
     LGSidebarBackground *side = [[LGSidebarBackground alloc] initWithFrame:NSMakeRect(0, 0, SIDEBAR, h - BAR)];
     [side setAutoresizingMask:NSViewHeightSizable];
     [content addSubview:side];
-    _sidebar = [self tableIn:side frame:NSMakeRect(0, 0, SIDEBAR - 1, h - BAR - 8) autoresizing:NSViewHeightSizable];
+    _sidebar = [self tableIn:side frame:NSMakeRect(0, 0, SIDEBAR - 1, h - BAR - 8) autoresizing:NSViewHeightSizable
+                       class:[LGSidebarTable class]];
     [[_sidebar enclosingScrollView] setDrawsBackground:NO];
     [[[_sidebar enclosingScrollView] contentView] setDrawsBackground:NO];
     [[_sidebar enclosingScrollView] setHasVerticalScroller:NO];
