@@ -2,12 +2,95 @@
 #import <CoreImage/CIFilter.h>
 #import "CIImagePrivate.h"
 #import <Foundation/NSRaise.h>
+#import <Foundation/NSString.h>
+#import <objc/runtime.h>
+#include <math.h>
 
 CIImage *CIImageWithFilter(CIFilter *filter) {
    CIImage *image=[[[CIImage alloc] initWithCGImage:NULL] autorelease];
 
    [image setFilter:filter];
    return image;
+}
+
+/* Minkar: the images CIImage's own operations make, and those read from a
+   pixel buffer (see CIImagePrivate.h). */
+@implementation _CIImageRecipe
+
+-(void)dealloc {
+   [_input release];
+   [_background release];
+   if(_pixelBuffer!=NULL)
+    CVPixelBufferRelease(_pixelBuffer);
+   [super dealloc];
+}
+
+@end
+
+static char recipeKey;
+
+static CIImage *imageWithRecipe(_CIImageRecipe *recipe) {
+   CIImage *image=[[[CIImage alloc] initWithCGImage:NULL] autorelease];
+
+   objc_setAssociatedObject(image,&recipeKey,recipe,OBJC_ASSOCIATION_RETAIN);
+   return image;
+}
+
+static _CIImageRecipe *newRecipe(CIImageRecipeKind kind,CIImage *input) {
+   _CIImageRecipe *recipe=[[_CIImageRecipe alloc] init];
+
+   recipe->_kind=kind;
+   recipe->_input=[input retain];
+   recipe->_transform=CGAffineTransformIdentity;
+   recipe->_rect=CGRectNull;
+   return recipe;
+}
+
+/* An image with nothing in it has an empty extent, as emptyImage's. */
+static CGRect recipeExtent(_CIImageRecipe *recipe) {
+   switch(recipe->_kind){
+
+    case CIImageRecipeTransform:{
+      CGRect input=[recipe->_input extent];
+
+      if(CGRectIsInfinite(input))
+       return CGRectInfinite;
+      if(CGRectIsEmpty(input))
+       return CGRectZero;
+      return CGRectApplyAffineTransform(input,recipe->_transform);
+     }
+
+    case CIImageRecipeCrop:{
+      CGRect input=[recipe->_input extent],rect=CGRectStandardize(recipe->_rect),result;
+
+      if(CGRectIsInfinite(input))
+       result=rect;
+      else if(CGRectIsInfinite(recipe->_rect))
+       result=input;
+      else
+       result=CGRectIntersection(input,rect);
+      return (CGRectIsNull(result) || CGRectIsEmpty(result))?CGRectZero:result;
+     }
+
+    case CIImageRecipeClamp:
+     return CGRectIsEmpty([recipe->_input extent])?CGRectZero:CGRectInfinite;
+
+    case CIImageRecipeSourceOver:{
+      CGRect over=[recipe->_input extent],under=[recipe->_background extent];
+
+      if(CGRectIsInfinite(over) || CGRectIsInfinite(under))
+       return CGRectInfinite;
+      if(CGRectIsEmpty(over))
+       return CGRectIsEmpty(under)?CGRectZero:under;
+      if(CGRectIsEmpty(under))
+       return over;
+      return CGRectUnion(over,under);
+     }
+
+    case CIImageRecipePixelBuffer:
+     return CGRectMake(0,0,CVPixelBufferGetWidth(recipe->_pixelBuffer),CVPixelBufferGetHeight(recipe->_pixelBuffer));
+   }
+   return CGRectZero;
 }
 
 @implementation CIImage
@@ -35,8 +118,11 @@ CIImage *CIImageWithFilter(CIFilter *filter) {
 /* Minkar: a filter's output covers what it draws: a gradient the whole
    plane, a blur its input and as far again as its radius. */
 -(CGRect)extent {
-   CGRect result;
+   CGRect          result;
+   _CIImageRecipe *recipe=[self _recipe];
 
+   if(recipe!=nil)
+    return recipeExtent(recipe);
    if(_filter!=nil){
     NSString *name=[_filter name];
 
@@ -72,6 +158,66 @@ CIImage *CIImageWithFilter(CIFilter *filter) {
    filter=[filter retain];
    [_filter release];
    _filter=filter;
+}
+
+-(_CIImageRecipe *)_recipe {
+   return objc_getAssociatedObject(self,&recipeKey);
+}
+
+/* Minkar: the buffer is kept, and read when the image is drawn. */
+-initWithCVPixelBuffer:(CVPixelBufferRef)pixelBuffer {
+   int             offsets[4];
+   _CIImageRecipe *recipe;
+
+   if(pixelBuffer==NULL){
+    [self release];
+    return nil;
+   }
+   if(CVPixelBufferIsPlanar(pixelBuffer) || !CIPixelBufferChannelOffsets(CVPixelBufferGetPixelFormatType(pixelBuffer),offsets)){
+    OSType format=CVPixelBufferGetPixelFormatType(pixelBuffer);
+
+    NSLog(@"-[CIImage initWithCVPixelBuffer:]: pixel format 0x%08x is not read by Minkar yet (only 32ARGB, 32BGRA, 32ABGR and 32RGBA)",(unsigned)format);
+    [self release];
+    return nil;
+   }
+   if((self=[self initWithCGImage:NULL])==nil)
+    return nil;
+   recipe=newRecipe(CIImageRecipePixelBuffer,nil);
+   recipe->_pixelBuffer=CVPixelBufferRetain(pixelBuffer);
+   objc_setAssociatedObject(self,&recipeKey,recipe,OBJC_ASSOCIATION_RETAIN);
+   [recipe release];
+   return self;
+}
+
+-(CIImage *)imageByApplyingTransform:(CGAffineTransform)matrix {
+   _CIImageRecipe *recipe;
+
+   if(CGAffineTransformIsIdentity(matrix))
+    return self;
+   recipe=newRecipe(CIImageRecipeTransform,self);
+   recipe->_transform=matrix;
+   return imageWithRecipe([recipe autorelease]);
+}
+
+-(CIImage *)imageByCroppingToRect:(CGRect)rect {
+   _CIImageRecipe *recipe=newRecipe(CIImageRecipeCrop,self);
+
+   recipe->_rect=rect;
+   return imageWithRecipe([recipe autorelease]);
+}
+
+-(CIImage *)imageByClampingToExtent {
+   return imageWithRecipe([newRecipe(CIImageRecipeClamp,self) autorelease]);
+}
+
+-(CIImage *)imageByCompositingOverImage:(CIImage *)dest {
+   _CIImageRecipe *recipe;
+
+   if(dest==nil)
+    return self;
+   recipe=newRecipe(CIImageRecipeSourceOver,self);
+   recipe->_background=[dest retain];
+   return imageWithRecipe([recipe autorelease]);
 }
 
 @end

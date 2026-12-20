@@ -588,6 +588,8 @@ static NSString *stringFromRepresentation(NSData *data) {
    initScanner(scanner,string);
 
    if(!scanURL(scanner,self)){
+    // Minkar: the scanner's buffers were left behind.
+    deallocScanner(scanner);
     [self dealloc];
     return nil;
    }

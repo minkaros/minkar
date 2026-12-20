@@ -12,6 +12,7 @@
 #import <Contacts/CNContact.h>
 #import <Contacts/CNError.h>
 #import <Contacts/CNContactFetchRequest.h>
+#include <os/availability.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -40,6 +41,15 @@ typedef NS_ENUM(NSInteger, CNAuthorizationStatus) {
                                     error:(NSError **)error
                                usingBlock:(void (^)(id contact, BOOL *stop))block;
 - (nullable NSString *)defaultContainerIdentifier;
+/* The user's own card, unified (CNContactStore reference documentation,
+   its unifiedMeContactWithKeysToFetch:error: page, desktop systems only, written
+   from the session's knowledge of that page, without network access to
+   fetch it; to be checked by the audit). The contact class is not there
+   yet, so the result is typed id. Access is never authorized, so, as the
+   other fetches, it says so in the system log and gives nil with
+   CNErrorCodeAuthorizationDenied. */
+- (nullable id)unifiedMeContactWithKeysToFetch:(NSArray<id<CNKeyDescriptor>> *)keys
+                                         error:(NSError **)error API_AVAILABLE(macos(10.11));
 @end
 
 NS_ASSUME_NONNULL_END

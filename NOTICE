@@ -443,15 +443,12 @@ Minkar's own.
 - Faience and Faenza icon themes (Matthieu James) - GPL-3.0, Atlas's
   icons: separate data files that keep their license; no code links with
   them (SystemLibrary/Icons/COPYING, AUTHORS, README.md)
-- Bootstrap Icons (The Bootstrap Authors), from twbs/icons at tag v1.13.2
-  (commit afbfcbcb9bea79ea9923fa9ef82ea03d7ee6c01f) - MIT, the menu bar's
-  icons: unmodified SVGs and PNGs rendered from them, separate data files
-  that keep their license (SystemLibrary/MenuBarIcons/LICENSE, README.md)
 - Phosphor Icons (Phosphor Icons), from phosphor-icons/core at tag v2.0.8
   (commit d42782b2abe747d904b971ccab48b182a1455f86) - MIT, the system
-  symbols: unmodified SVGs and PDFs rendered from them, separate data
-  files that keep their license (Frameworks/AppKit/Symbols/LICENSE,
-  README.md)
+  symbols and the menu bar's icons: unmodified SVGs and the PDFs and PNGs
+  rendered from them, separate data files that keep their license
+  (Frameworks/AppKit/Symbols/LICENSE, README.md;
+  SystemLibrary/MenuBarIcons/LICENSE, README.md)
 
 =======================================================================
 2. Test tools (installed only in test setups, not in the system image)

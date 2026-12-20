@@ -2038,6 +2038,20 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
 
                         NSDictionary *attributes = [_textStorage attributesAtIndex: characterRange.location effectiveRange: NULL];
 
+                        /* Minkar: a link is drawn with its text view's link
+                           text attributes over its own. */
+                        if ([attributes objectForKey: NSLinkAttributeName] != nil) {
+                                NSTextView   *linkView = [container textView];
+                                NSDictionary *linkAttributes = [linkView respondsToSelector: @selector(linkTextAttributes)] ? [linkView linkTextAttributes] : nil;
+
+                                if ([linkAttributes count] > 0) {
+                                        NSMutableDictionary *merged = [[attributes mutableCopy] autorelease];
+
+                                        [merged addEntriesFromDictionary: linkAttributes];
+                                        attributes = merged;
+                                }
+                        }
+
 #if DEBUG_LM_DRAWGLYPHSFORGLYPHRANGE
             NSLog(@"    characterRange: %@", NSStringFromRange(characterRange));
             NSLog(@"    attributes: %@", attributes);
@@ -2180,6 +2194,104 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
 
 -(CGFloat)defaultLineHeightForFont:(NSFont *)font {
    return [font defaultLineHeightForFont];
+}
+
+/* Minkar: the methods below are written from the session's knowledge of the
+   public NSLayoutManager pages, without network access to fetch them; to be
+   checked by the audit. Their numbers are those of the methods beside them. */
+
+/* The distance from the top of a line fragment to the baseline the
+   typesetter gives a line in this font: the font's ascender, rounded up,
+   as NSTypesetter_concrete places glyphs. */
+-(CGFloat)defaultBaselineOffsetForFont:(NSFont *)font {
+   if(font==nil)
+    font=NSFontAttributeInDictionary(nil);
+   return ceil([font ascender]);
+}
+
+/* The first glyph of the character: glyphs are one per character here
+   (glyphRangeForCharacterRange:). Past the end, the number of glyphs plus
+   how far past the end it is. */
+-(NSUInteger)glyphIndexForCharacterAtIndex:(NSUInteger)charIndex {
+   NSUInteger length=[_textStorage length];
+
+   if(charIndex>=length)
+    return [self numberOfGlyphs]+(charIndex-length);
+
+   return [self glyphRangeForCharacterRange:NSMakeRange(charIndex,1) actualCharacterRange:NULL].location;
+}
+
+/* The character under the point, and how far the point is between the
+   insertion points on either side of it: the glyph hit test's. */
+-(NSUInteger)characterIndexForPoint:(NSPoint)point inTextContainer:(NSTextContainer *)container fractionOfDistanceBetweenInsertionPoints:(CGFloat *)partialFraction {
+   CGFloat    fraction=0;
+   NSUInteger glyphIndex=[self glyphIndexForPoint:point inTextContainer:container fractionOfDistanceThroughGlyph:&fraction];
+   NSUInteger length=[_textStorage length];
+   NSUInteger result;
+
+   if(glyphIndex>=[self numberOfGlyphs]){
+    result=length;
+    fraction=0;
+   }
+   else
+    result=[self characterIndexForGlyphAtIndex:glyphIndex];
+
+   if(result>length)
+    result=length;
+   if(partialFraction!=NULL)
+    *partialFraction=fraction;
+   return result;
+}
+
+/* Hard invalidation. Layout here is redone for the whole text, so the
+   range whose layout is invalid is all of it. */
+-(void)invalidateLayoutForCharacterRange:(NSRange)charRange actualCharacterRange:(NSRangePointer)actualCharRange {
+   [self invalidateLayoutForCharacterRange:charRange isSoft:NO actualCharacterRange:NULL];
+   if(actualCharRange!=NULL)
+    *actualCharRange=NSMakeRange(0,[_textStorage length]);
+}
+
+/* The used rect of the glyph's line fragment, its range the whole line
+   fragment's (lineFragmentRectForGlyphAtIndex:effectiveRange:). Without
+   additional layout, text not laid out has none: a zero rect. */
+-(NSRect)lineFragmentUsedRectForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(NSRangePointer)effectiveGlyphRange withoutAdditionalLayout:(BOOL)flag {
+   NSGlyphFragment *fragment;
+
+   if(!(flag && _layoutInvalid))
+    [self validateGlyphsAndLayoutForGlyphRange:NSMakeRange(glyphIndex,1)];
+
+   fragment=_layoutInvalid?NULL:fragmentAtGlyphIndex(self,glyphIndex,NULL);
+   if(fragment==NULL){
+    if(effectiveGlyphRange!=NULL)
+     *effectiveGlyphRange=NSMakeRange(glyphIndex,0);
+    return NSZeroRect;
+   }
+   if(effectiveGlyphRange!=NULL)
+    [self lineFragmentRectForGlyphAtIndex:glyphIndex effectiveRange:effectiveGlyphRange];
+   return fragment->usedRect;
+}
+
+/* The rects rectArrayForGlyphRange:... gives, laid out first, one by one.
+   They are copied: the block may ask the layout manager for more. */
+-(void)enumerateEnclosingRectsForGlyphRange:(NSRange)glyphRange withinSelectedGlyphRange:(NSRange)selectedRange inTextContainer:(NSTextContainer *)textContainer usingBlock:(void (NS_NOESCAPE ^)(NSRect rect, BOOL *stop))block {
+   NSUInteger i,count=0;
+   NSRect    *rects;
+   NSRect    *copy;
+   BOOL       stop=NO;
+
+   if(block==NULL)
+    return;
+
+   [self validateGlyphsAndLayoutForGlyphRange:glyphRange];
+   rects=[self rectArrayForGlyphRange:glyphRange withinSelectedGlyphRange:selectedRange inTextContainer:textContainer rectCount:&count];
+   if(count==0)
+    return;
+
+   copy=NSZoneMalloc(NULL,sizeof(NSRect)*count);
+   memcpy(copy,rects,sizeof(NSRect)*count);
+   for(i=0;i<count && !stop;i++)
+    block(copy[i],&stop);
+   NSZoneFree(NULL,copy);
 }
 
 - (NSDictionary *)temporaryAttributesAtCharacterIndex:(NSUInteger)charIndex effectiveRange:(NSRangePointer)effectiveCharRange

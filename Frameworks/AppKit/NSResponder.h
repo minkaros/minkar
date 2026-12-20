@@ -50,6 +50,22 @@ NS_SWIFT_UI_ACTOR
 - (void)cursorUpdate:(NSEvent *)event;
 - (void)scrollWheel:(NSEvent *)event;
 
+/* Gestures, touches, pressure and Quick Look (API 19): passed to the next
+   responder, as the other events are. */
+- (void)magnifyWithEvent:(NSEvent *)event;
+- (void)rotateWithEvent:(NSEvent *)event;
+- (void)swipeWithEvent:(NSEvent *)event;
+- (void)smartMagnifyWithEvent:(NSEvent *)event;
+- (void)beginGestureWithEvent:(NSEvent *)event;
+- (void)endGestureWithEvent:(NSEvent *)event;
+- (void)pressureChangeWithEvent:(NSEvent *)event;
+- (void)touchesBeganWithEvent:(NSEvent *)event;
+- (void)touchesMovedWithEvent:(NSEvent *)event;
+- (void)touchesEndedWithEvent:(NSEvent *)event;
+- (void)touchesCancelledWithEvent:(NSEvent *)event;
+- (void)quickLookWithEvent:(NSEvent *)event;
+- (void)changeModeWithEvent:(NSEvent *)event;
+
 - (void)mouseUp:(NSEvent *)event;
 - (void)mouseDown:(NSEvent *)event;
 - (void)mouseMoved:(NSEvent *)event;

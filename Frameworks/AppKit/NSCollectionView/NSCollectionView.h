@@ -102,6 +102,15 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)selectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths scrollPosition:(NSCollectionViewScrollPosition)scrollPosition;
 - (void)deselectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths;
 - (void)scrollToItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths scrollPosition:(NSCollectionViewScrollPosition)scrollPosition;
+/* Updates (API 19, 10.11): deletions, reloads and the sources of moves by
+   the index paths before the batch, insertions and the destinations of
+   moves by those after it; the data source's counts are asked again when
+   the batch (or the one call) ends. */
+- (void)insertItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths API_AVAILABLE(macos(10.11));
+- (void)deleteItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths API_AVAILABLE(macos(10.11));
+- (void)reloadItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths API_AVAILABLE(macos(10.11));
+- (void)moveItemAtIndexPath:(NSIndexPath *)indexPath toIndexPath:(NSIndexPath *)newIndexPath API_AVAILABLE(macos(10.11));
+- (void)performBatchUpdates:(void (NS_NOESCAPE ^ _Nullable)(void))updates completionHandler:(void (^ _Nullable)(BOOL finished))completionHandler API_AVAILABLE(macos(10.11));
 @end
 
 @protocol NSCollectionViewDataSource <NSObject>

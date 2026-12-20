@@ -559,6 +559,36 @@ static NSTimer *_periodicTimer=nil;
 }
 
 
+-(NSSet *)touchesMatchingPhase:(NSTouchPhase)phase inView:(NSView *)view {
+   return [NSSet set];
+}
+
+-(void)trackEventsMatchingMask:(NSEventMask)mask timeout:(NSTimeInterval)timeout mode:(NSRunLoopMode)mode handler:(void (^)(NSEvent *event, BOOL *stop))trackingHandler {
+   /* A timeout too long for a date (NSEventDurationForever among them)
+      waits for ever. */
+   NSDate *limit=(timeout>=[[NSDate distantFuture] timeIntervalSinceNow])?[NSDate distantFuture]:
+      [NSDate dateWithTimeIntervalSinceNow:(timeout>0)?timeout:0];
+   BOOL    stop=NO;
+
+   if(trackingHandler==nil)
+    return;
+   if(mode==nil)
+    mode=NSEventTrackingRunLoopMode;
+   while(!stop){
+    NSAutoreleasePool *pool=[NSAutoreleasePool new];
+    NSEvent *event=[NSApp nextEventMatchingMask:mask untilDate:limit inMode:mode dequeue:YES];
+
+    if(event==nil){
+     stop=YES;
+     trackingHandler(nil,&stop);
+     [pool release];
+     break;
+    }
+    trackingHandler(event,&stop);
+    [pool release];
+   }
+}
+
 /* Minkar: a tablet proximity event's direction; there are no tablet
    events yet, so no event is one entering. */
 -(BOOL)isEnteringProximity {

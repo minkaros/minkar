@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSOutputStream_data.h>
 #import <Foundation/NSOutputStream_file.h>
 #import <Foundation/NSRaise.h>
+#import <Foundation/NSURL.h>
 
 @implementation NSOutputStream
 
@@ -26,6 +27,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 -initToMemory {
    [self dealloc];
    return [[NSOutputStream_data alloc] initToMemory];
+}
+
+// Minkar: a file URL only, as CF's file streams take
+// (_CFStreamCreateWithFile in CFConcreteStreams.c); nil for any other.
+-initWithURL:(NSURL *)url append:(BOOL)shouldAppend {
+   [self dealloc];
+   if(url==nil || ![url isFileURL])
+    return nil;
+   return [[NSOutputStream_file alloc] initToFileAtPath:[url path] append:shouldAppend];
+}
+
++outputStreamWithURL:(NSURL *)url append:(BOOL)shouldAppend {
+   return [[[self alloc] initWithURL:url append:shouldAppend] autorelease];
 }
 
 +outputStreamToBuffer:(uint8_t *)buffer capacity:(NSUInteger)capacity {

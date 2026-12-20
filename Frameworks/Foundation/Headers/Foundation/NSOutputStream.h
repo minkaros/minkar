@@ -7,6 +7,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <Foundation/NSStream.h>
+#import <os/availability.h>
+
+@class NSURL;
 
 @interface NSOutputStream : NSStream
 
@@ -17,6 +20,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + outputStreamToBuffer:(uint8_t *)buffer capacity:(NSUInteger)capacity;
 + outputStreamToFileAtPath:(NSString *)path append:(BOOL)append;
 + outputStreamToMemory;
+
+// A stream that writes the file at a file URL (appending to it, or
+// emptying it first); nil for any other URL.
+- (instancetype)initWithURL:(NSURL *)url append:(BOOL)shouldAppend API_AVAILABLE(macos(10.6));
++ (instancetype)outputStreamWithURL:(NSURL *)url append:(BOOL)shouldAppend API_AVAILABLE(macos(10.6));
 
 - (BOOL)hasSpaceAvailable;
 - (NSInteger)write:(const uint8_t *)buffer maxLength:(NSUInteger)length;

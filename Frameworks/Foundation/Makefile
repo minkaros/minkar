@@ -116,6 +116,7 @@ SRCS = 	NSFormatter.m \
 	NSURL/NSURLDownload.m \
 	NSURL/NSURLError.m \
 	NSURL/NSURL.m \
+	NSURL/NSURLEncodingInvalidCharacters.m \
 	NSURL/NSURLResources.m \
 	NSURL/NSURLComponents.m \
 	NSURL/NSURLRequest.m \
@@ -460,6 +461,11 @@ CFLAGS.NSDataBase64.m = -fobjc-arc
 CFLAGS.NSFileHandleErrors.m = -fobjc-arc
 CFLAGS.NSURLResources.m = -fobjc-arc
 CFLAGS.NSURLComponents.m = -fobjc-arc
+# ICU's IDNA conversion (uidna_nameToASCII), by its plain name as
+# libicucore exports it.
+CFLAGS.NSURLEncodingInvalidCharacters.m = -DU_DISABLE_RENAMING=1 \
+	-I${ROOT_SOURCE_DIR}/Libraries/ICU/source/common \
+	-I${ROOT_SOURCE_DIR}/Libraries/ICU/source/i18n
 CFLAGS.NSDateInterval.m = -fobjc-arc
 CFLAGS.NSOrderedSet.m = -fobjc-arc
 CFLAGS.NSOrderedCollectionDifference.m = -fobjc-arc

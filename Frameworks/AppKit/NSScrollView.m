@@ -41,64 +41,61 @@ static Class _rulerViewClass = nil;
     }
 }
 
-+(NSSize)frameSizeForContentSize:(NSSize)contentSize hasHorizontalScroller:(BOOL)hasHorizontalScroller hasVerticalScroller:(BOOL)hasVerticalScroller borderType:(NSBorderType)borderType {
-
-   if(hasHorizontalScroller)
-    contentSize.height+=[NSScroller scrollerWidth];
-   if(hasVerticalScroller)
-    contentSize.width+=[NSScroller scrollerWidth];
-
+/* The room a border takes on each side: what -insetBounds takes off the
+   scroll view's bounds. */
+static CGFloat borderInset(NSBorderType borderType) {
    switch(borderType){
-    case NSNoBorder:
-     break;
-
     case NSLineBorder:
-     contentSize.height+=1;
-     contentSize.width+=1;
-     break;
-
     case NSBezelBorder:
-     contentSize.height+=2;
-     contentSize.width+=2;
-     break;
-
+     return 1;
     case NSGrooveBorder:
-     contentSize.height+=2;
-     contentSize.width+=2;
-     break;
+     return 2;
+    case NSNoBorder:
+    default:
+     return 0;
    }
+}
 
+/* The room a scroller of that class takes beside the content: its width
+   for the control size and style, as the class gives it; none without a
+   class. Minkar's scroll views always lay their scrollers out beside the
+   content (legacy), so an overlay style takes the same room. */
+static CGFloat scrollerRoom(Class scrollerClass,NSControlSize controlSize,NSScrollerStyle scrollerStyle) {
+   if(scrollerClass==Nil)
+    return 0;
+   return [scrollerClass scrollerWidthForControlSize:controlSize scrollerStyle:NSScrollerStyleLegacy];
+}
+
+/* API 19 (10.7): the size of a scroll view whose content view (clip view)
+   is contentSize, with these scrollers and border, laid out as
+   -clipViewFrame does; and the other way round. */
++(NSSize)frameSizeForContentSize:(NSSize)contentSize horizontalScrollerClass:(Class)horizontalScrollerClass verticalScrollerClass:(Class)verticalScrollerClass borderType:(NSBorderType)borderType controlSize:(NSControlSize)controlSize scrollerStyle:(NSScrollerStyle)scrollerStyle {
+   CGFloat border=borderInset(borderType)*2;
+
+   contentSize.width+=scrollerRoom(verticalScrollerClass,controlSize,scrollerStyle)+border;
+   contentSize.height+=scrollerRoom(horizontalScrollerClass,controlSize,scrollerStyle)+border;
    return contentSize;
 }
 
-+(NSSize)contentSizeForFrameSize:(NSSize)frameSize hasHorizontalScroller:(BOOL)hasHorizontalScroller hasVerticalScroller:(BOOL)hasVerticalScroller borderType:(NSBorderType)borderType {
++(NSSize)contentSizeForFrameSize:(NSSize)frameSize horizontalScrollerClass:(Class)horizontalScrollerClass verticalScrollerClass:(Class)verticalScrollerClass borderType:(NSBorderType)borderType controlSize:(NSControlSize)controlSize scrollerStyle:(NSScrollerStyle)scrollerStyle {
+   CGFloat border=borderInset(borderType)*2;
 
-   if(hasHorizontalScroller)
-    frameSize.height-=[NSScroller scrollerWidth];
-   if(hasVerticalScroller)
-    frameSize.width-=[NSScroller scrollerWidth];
-
-   switch(borderType){
-    case NSNoBorder:
-     break;
-
-    case NSLineBorder:
-     frameSize.height-=1;
-     frameSize.width-=1;
-     break;
-
-    case NSBezelBorder:
-     frameSize.height-=2;
-     frameSize.width-=2;
-     break;
-
-    case NSGrooveBorder:
-     frameSize.height-=2;
-     frameSize.width-=2;
-     break;
-   }
-
+   frameSize.width-=scrollerRoom(verticalScrollerClass,controlSize,scrollerStyle)+border;
+   frameSize.height-=scrollerRoom(horizontalScrollerClass,controlSize,scrollerStyle)+border;
    return frameSize;
+}
+
+/* The older forms: NSScroller's scrollers, regular size. Until 19 Dec
+   2026 they took 1 point for a line border and 2 for a groove, while the
+   scroll view's layout takes 2 and 4. */
++(NSSize)frameSizeForContentSize:(NSSize)contentSize hasHorizontalScroller:(BOOL)hasHorizontalScroller hasVerticalScroller:(BOOL)hasVerticalScroller borderType:(NSBorderType)borderType {
+   return [self frameSizeForContentSize:contentSize horizontalScrollerClass:hasHorizontalScroller?[NSScroller class]:Nil
+      verticalScrollerClass:hasVerticalScroller?[NSScroller class]:Nil borderType:borderType controlSize:NSRegularControlSize scrollerStyle:NSScrollerStyleLegacy];
+}
+
++(NSSize)contentSizeForFrameSize:(NSSize)frameSize hasHorizontalScroller:(BOOL)hasHorizontalScroller hasVerticalScroller:(BOOL)hasVerticalScroller borderType:(NSBorderType)borderType {
+   return [self contentSizeForFrameSize:frameSize horizontalScrollerClass:hasHorizontalScroller?[NSScroller class]:Nil
+      verticalScrollerClass:hasVerticalScroller?[NSScroller class]:Nil borderType:borderType controlSize:NSRegularControlSize scrollerStyle:NSScrollerStyleLegacy];
 }
 
 +(void)setRulerViewClass:(Class)class
@@ -174,26 +171,9 @@ static Class _rulerViewClass = nil;
 }
 
 -(NSRect)insetBounds {
-   NSRect bounds=[self bounds];
+   CGFloat inset=borderInset(_borderType);
 
-   switch(_borderType){
-    case NSNoBorder:
-     break;
-
-    case NSLineBorder:
-     bounds=NSInsetRect(bounds,1,1);
-     break;
-
-    case NSBezelBorder:
-     bounds=NSInsetRect(bounds,1,1);
-     break;
-
-    case NSGrooveBorder:
-     bounds=NSInsetRect(bounds,2,2);
-     break;
-   }
-
-   return bounds;
+   return NSInsetRect([self bounds],inset,inset);
 }
 
 -(NSView *)_headerView {

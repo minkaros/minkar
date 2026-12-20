@@ -41,6 +41,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)addLayoutGuide:(NSLayoutGuide *)guide;
 - (void)removeLayoutGuide:(NSLayoutGuide *)guide;
 @property (readonly, copy) NSArray<NSLayoutGuide *> *layoutGuides;
+/* The view's bounds less its safeAreaInsets, for constraints. */
+@property (readonly, strong) NSLayoutGuide *safeAreaLayoutGuide API_AVAILABLE(macos(11.0));
 @end
 
 @interface NSView (NSViewLayoutAnchors)

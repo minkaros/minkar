@@ -10,6 +10,7 @@
 #import <WebKit/WKWebView.h>
 #import "WKWebViewInternal.h"
 #import <objc/message.h>
+#import <objc/runtime.h>
 #import <Security/Security.h>
 
 #include <wpe/webkit.h>
@@ -157,6 +158,14 @@ SECURE
 }
 @end
 
+@interface WKUserScript ()
+- (WKContentWorld *)_contentWorld;
+@end
+
+/* A script's content world, kept beside it (WKUserScript's instance
+   variables stay as they are): none is the page world. */
+static char kWKUserScriptWorldKey;
+
 @implementation WKUserScript
 - (instancetype)initWithSource:(NSString *)source injectionTime:(WKUserScriptInjectionTime)injectionTime forMainFrameOnly:(BOOL)forMainFrameOnly {
     if ((self = [super init])) {
@@ -166,12 +175,37 @@ SECURE
     }
     return self;
 }
+- (instancetype)initWithSource:(NSString *)source injectionTime:(WKUserScriptInjectionTime)injectionTime
+              forMainFrameOnly:(BOOL)forMainFrameOnly inContentWorld:(WKContentWorld *)contentWorld {
+    if ((self = [self initWithSource:source injectionTime:injectionTime forMainFrameOnly:forMainFrameOnly])) {
+        if (contentWorld != nil && contentWorld != WKContentWorld.pageWorld)
+            objc_setAssociatedObject(self, &kWKUserScriptWorldKey, contentWorld, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return self;
+}
+- (WKContentWorld *)_contentWorld {
+    return objc_getAssociatedObject(self, &kWKUserScriptWorldKey) ?: WKContentWorld.pageWorld;
+}
 - (id)copyWithZone:(NSZone *)zone { return self; }
 @end
 
 @interface WKContentWorld ()
 - (instancetype)_initWithName:(nullable NSString *)name;
 @end
+
+/* WPE WebKit's name for a content world's script world: none for the page
+   world (WPE's default world, the page's own); the default client world
+   and each named world a name of their own, apart from WebKit.framework's
+   internal world (kWKInternalWorld). Pages and apps never see these
+   names: they are Minkar's own, between this file and WPE. */
+static NSString *wpeWorldName(WKContentWorld *world)
+{
+    if (world == nil || world == WKContentWorld.pageWorld)
+        return nil;
+    if (world == WKContentWorld.defaultClientWorld)
+        return @"org.minkar.WebKit.defaultClientWorld";
+    return [@"org.minkar.WebKit.world." stringByAppendingString:world.name ?: @""];
+}
 
 /* The page's and the default client world are one each, without a name;
    a named world is one per name. */
@@ -217,8 +251,28 @@ SECURE
 @property (readwrite, copy) id body;
 @property (readwrite, weak) WKWebView *webView;
 @property (readwrite, copy) NSString *name;
+- (void)_setWorld:(WKContentWorld *)world;
 @end
+
+/* The message's world, kept beside it (the class's instance variables
+   stay as they are). */
+static char kWKScriptMessageWorldKey;
+
 @implementation WKScriptMessage
+- (WKContentWorld *)world {
+    return objc_getAssociatedObject(self, &kWKScriptMessageWorldKey) ?: WKContentWorld.pageWorld;
+}
+- (void)_setWorld:(WKContentWorld *)world {
+    objc_setAssociatedObject(self, &kWKScriptMessageWorldKey, world, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+@end
+
+/* A script message handler and the content world it is for. */
+@interface _WKScriptMessageHandlerEntry : NSObject
+@property (strong) id<WKScriptMessageHandler> handler;
+@property (strong) WKContentWorld *world;
+@end
+@implementation _WKScriptMessageHandlerEntry
 @end
 
 
@@ -248,7 +302,13 @@ static const char *const kWKFileInputScript =
    content manager, made with the controller. */
 @implementation WKUserContentController {
     NSMutableArray<WKUserScript *> *_scripts;
-    NSMutableDictionary<NSString *, id<WKScriptMessageHandler>> *_handlers;
+    /* The handlers by name: one a content world, in the order they were
+       added. WPE WebKit's script-message-received does not say which
+       world posted, so one world a name is registered with WPE at a time,
+       the first added, and the message is that world's; the others wait
+       until it is removed (see _registerHandlerNamed:). A message is never
+       given to another world's handler. */
+    NSMutableDictionary<NSString *, NSMutableArray<_WKScriptMessageHandlerEntry *> *> *_handlers;
     WebKitUserContentManager *_manager;
     NSHashTable<WKWebView *> *_webViews;
     BOOL _fileInputTakesDirectories;     /* the last file input clicked */
@@ -297,12 +357,18 @@ static void fileInputClicked(WebKitUserContentManager *manager, JSCValue *value,
     webkit_user_content_manager_add_script(_manager, script);
     webkit_user_script_unref(script);
 }
+/* In the script's content world: WPE's default world for the page's,
+   a script world of WPE's by name for the others. */
 - (void)_addToManager:(WKUserScript *)script {
-    WebKitUserScript *userScript = webkit_user_script_new(script.source.UTF8String,
-        script.forMainFrameOnly ? WEBKIT_USER_CONTENT_INJECT_TOP_FRAME : WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES,
-        script.injectionTime == WKUserScriptInjectionTimeAtDocumentStart ?
-            WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START : WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_END,
-        NULL, NULL);
+    NSString *world = wpeWorldName(script._contentWorld);
+    WebKitUserContentInjectedFrames frames =
+        script.forMainFrameOnly ? WEBKIT_USER_CONTENT_INJECT_TOP_FRAME : WEBKIT_USER_CONTENT_INJECT_ALL_FRAMES;
+    WebKitUserScriptInjectionTime time = script.injectionTime == WKUserScriptInjectionTimeAtDocumentStart ?
+        WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_START : WEBKIT_USER_SCRIPT_INJECT_AT_DOCUMENT_END;
+    const char *source = script.source.UTF8String ?: "";
+    WebKitUserScript *userScript = world != nil ?
+        webkit_user_script_new_for_world(source, frames, time, world.UTF8String, NULL, NULL) :
+        webkit_user_script_new(source, frames, time, NULL, NULL);
     webkit_user_content_manager_add_script(_manager, userScript);
     webkit_user_script_unref(userScript);
 }
@@ -314,10 +380,20 @@ static void scriptMessageReceived(WebKitUserContentManager *manager, JSCValue *v
     [controller _received:value];
 }
 
+/* The first handler of the name, in its world's script world; the signal
+   that brings its messages is connected once a name. */
 - (void)_registerHandlerNamed:(NSString *)name {
-    webkit_user_content_manager_register_script_message_handler(_manager, name.UTF8String, NULL);
-    NSString *signal = [@"script-message-received::" stringByAppendingString:name];
-    g_signal_connect(_manager, signal.UTF8String, G_CALLBACK(scriptMessageReceived), (__bridge void *)self);
+    _WKScriptMessageHandlerEntry *entry = _handlers[name].firstObject;
+    if (entry == nil)
+        return;
+    webkit_user_content_manager_register_script_message_handler(_manager, name.UTF8String, wpeWorldName(entry.world).UTF8String);
+    guint signalID = g_signal_lookup("script-message-received", WEBKIT_TYPE_USER_CONTENT_MANAGER);
+    GQuark detail = g_quark_from_string(name.UTF8String);
+    if (g_signal_handler_find(_manager, G_SIGNAL_MATCH_ID | G_SIGNAL_MATCH_DETAIL | G_SIGNAL_MATCH_FUNC | G_SIGNAL_MATCH_DATA,
+                              signalID, detail, NULL, (gpointer)G_CALLBACK(scriptMessageReceived), (__bridge void *)self) == 0) {
+        NSString *signal = [@"script-message-received::" stringByAppendingString:name];
+        g_signal_connect(_manager, signal.UTF8String, G_CALLBACK(scriptMessageReceived), (__bridge void *)self);
+    }
 }
 
 /* A page posted a message: its handler (by the detail of the signal that
@@ -327,8 +403,8 @@ static void scriptMessageReceived(WebKitUserContentManager *manager, JSCValue *v
        own connection, and the one that runs is the current emission's. */
     GSignalInvocationHint *hint = g_signal_get_invocation_hint(_manager);
     NSString *name = hint ? stringOrNil(g_quark_to_string(hint->detail)) : nil;
-    id<WKScriptMessageHandler> handler = name ? _handlers[name] : nil;
-    if (handler == nil)
+    _WKScriptMessageHandlerEntry *entry = name ? _handlers[name].firstObject : nil;
+    if (entry == nil)
         return;
     id body = nil;
     if (!foundationValue(value, &body))
@@ -337,7 +413,8 @@ static void scriptMessageReceived(WebKitUserContentManager *manager, JSCValue *v
     message.body = body;
     message.name = name;
     message.webView = _webViews.anyObject;
-    [handler userContentController:self didReceiveScriptMessage:message];
+    [message _setWorld:entry.world];
+    [entry.handler userContentController:self didReceiveScriptMessage:message];
 }
 
 - (NSArray *)userScripts { return [_scripts copy]; }
@@ -353,10 +430,33 @@ static void scriptMessageReceived(WebKitUserContentManager *manager, JSCValue *v
         [self _addInternalScripts];      /* the app's go, not WebKit.framework's */
     }
 }
+/* In the page world. */
 - (void)addScriptMessageHandler:(id<WKScriptMessageHandler>)handler name:(NSString *)name {
-    if (_handlers[name] != nil)
-        [NSException raise:NSInvalidArgumentException format:@"a script message handler named %@ already exists", name];
-    _handlers[name] = handler;
+    [self addScriptMessageHandler:handler contentWorld:WKContentWorld.pageWorld name:name];
+}
+
+/* The controller keeps the handler (strongly). A name once in each
+   world: a second time in the same world raises, as the name once did. */
+- (void)addScriptMessageHandler:(id<WKScriptMessageHandler>)handler contentWorld:(WKContentWorld *)world name:(NSString *)name {
+    if (handler == nil || world == nil || name == nil)
+        [NSException raise:NSInvalidArgumentException format:@"a script message handler needs a handler, a content world and a name"];
+    NSMutableArray<_WKScriptMessageHandlerEntry *> *entries = _handlers[name];
+    for (_WKScriptMessageHandlerEntry *entry in entries)
+        if (entry.world == world)
+            [NSException raise:NSInvalidArgumentException format:@"a script message handler named %@ already exists in this content world", name];
+    _WKScriptMessageHandlerEntry *entry = [_WKScriptMessageHandlerEntry new];
+    entry.handler = handler;
+    entry.world = world;
+    if (entries == nil) {
+        entries = [NSMutableArray array];
+        _handlers[name] = entries;
+    }
+    [entries addObject:entry];
+    if (entries.count > 1) {
+        NSLog(@"WebKit: the script message handler '%@' is already served in another content world; this world's waits "
+              @"until that one is removed (WPE WebKit does not tell which world a message comes from)", name);
+        return;
+    }
     if (_manager)
         [self _registerHandlerNamed:name];
 }
@@ -374,12 +474,28 @@ static void scriptMessageReceived(WebKitUserContentManager *manager, JSCValue *v
     webkit_user_content_manager_remove_all_filters([self _manager]);
 }
 
+/* In the page world. */
 - (void)removeScriptMessageHandlerForName:(NSString *)name {
-    if (_handlers[name] == nil)
+    [self removeScriptMessageHandlerForName:name contentWorld:WKContentWorld.pageWorld];
+}
+
+/* Nothing for a name the world has no handler for. When the handler
+   removed was the one registered with WPE, the next world waiting for the
+   name takes its place. */
+- (void)removeScriptMessageHandlerForName:(NSString *)name contentWorld:(WKContentWorld *)world {
+    NSMutableArray<_WKScriptMessageHandlerEntry *> *entries = name ? _handlers[name] : nil;
+    NSUInteger index = [entries indexOfObjectPassingTest:^BOOL(_WKScriptMessageHandlerEntry *entry, NSUInteger i, BOOL *stop) {
+        (void)i; (void)stop;
+        return entry.world == world;
+    }];
+    if (entries == nil || index == NSNotFound)
         return;
-    [_handlers removeObjectForKey:name];
-    if (_manager) {
-        webkit_user_content_manager_unregister_script_message_handler(_manager, name.UTF8String, NULL);
+    [entries removeObjectAtIndex:index];
+    if (entries.count == 0)
+        [_handlers removeObjectForKey:name];
+    if (index == 0 && _manager) {
+        webkit_user_content_manager_unregister_script_message_handler(_manager, name.UTF8String, wpeWorldName(world).UTF8String);
+        [self _registerHandlerNamed:name];
     }
 }
 @end
@@ -718,6 +834,33 @@ SECURE
     return store;
 }
 + (WKWebsiteDataStore *)nonPersistentDataStore { return [self new]; }
+
+/* A store's identifier (dataStoreForIdentifier:), kept beside it (the
+   class's instance variables stay as they are): none for the default
+   store. */
+static char kWKDataStoreIdentifierKey;
+
+/* One store an identifier in the process, persistent, its data and cache
+   in a directory of its own under the default store's, named by the
+   identifier. */
++ (WKWebsiteDataStore *)dataStoreForIdentifier:(NSUUID *)identifier {
+    static NSMutableDictionary<NSUUID *, WKWebsiteDataStore *> *stores;
+    if (identifier == nil)
+        [NSException raise:NSInvalidArgumentException format:@"a website data store needs an identifier"];
+    @synchronized (self) {
+        if (stores == nil)
+            stores = [NSMutableDictionary dictionary];
+        WKWebsiteDataStore *store = stores[identifier];
+        if (store == nil) {
+            store = [WKWebsiteDataStore new];
+            store->_persistent = YES;
+            objc_setAssociatedObject(store, &kWKDataStoreIdentifierKey, [identifier copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            stores[identifier] = store;
+        }
+        return store;
+    }
+}
+
 - (BOOL)isPersistent { return _persistent; }
 - (WebKitNetworkSession *)_session {
     if (_session == NULL) {
@@ -728,6 +871,16 @@ SECURE
             NSString *data = [[library stringByAppendingPathComponent:@"WebKit"] stringByAppendingPathComponent:identifier];
             NSString *cache = [[[library stringByAppendingPathComponent:@"Caches"]
                 stringByAppendingPathComponent:identifier] stringByAppendingPathComponent:@"WebKit"];
+            NSUUID *storeIdentifier = objc_getAssociatedObject(self, &kWKDataStoreIdentifierKey);
+            if (storeIdentifier != nil) {
+                /* MINKAR-INTERFACE-UNSOURCED: the directory of the stores
+                   with an identifier ("WebsiteDataStore", the class's
+                   subject), and each one's name, the identifier's
+                   UUIDString. */
+                NSString *store = [@"WebsiteDataStore" stringByAppendingPathComponent:storeIdentifier.UUIDString];
+                data = [data stringByAppendingPathComponent:store];
+                cache = [cache stringByAppendingPathComponent:store];
+            }
             _session = webkit_network_session_new(data.fileSystemRepresentation, cache.fileSystemRepresentation);
         } else {
             _session = webkit_network_session_new_ephemeral();
@@ -1334,6 +1487,43 @@ static NSArray *itemsFrom(GList *list)
 /* The user agent sites see, in the reference's form (sites tell engines
    and systems by it): the system's version as the Cocoa API's, WebKit's
    frozen version, then the app's name for it. */
+/* What printOperationWithPrintInfo: prints: the page as the web view
+   showed it when the operation was made (its last frame), at the view's
+   size in points. WPE WebKit has no print operation of its own (its
+   printing is the GTK port's), and lays out and paints only the part of
+   the page in the view: what is scrolled out of it is not printed. */
+@interface _WKPrintView : NSView
+- (instancetype)initWithFrame:(NSRect)frame image:(CGImageRef)image;
+@end
+
+@implementation _WKPrintView {
+    CGImageRef _image;
+}
+- (instancetype)initWithFrame:(NSRect)frame image:(CGImageRef)image {
+    if ((self = [super initWithFrame:frame]))
+        _image = image ? CGImageRetain(image) : NULL;
+    return self;
+}
+- (void)dealloc {
+    if (_image)
+        CGImageRelease(_image);
+}
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect:(NSRect)dirtyRect {
+    (void)dirtyRect;
+    if (_image == NULL)
+        return;
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    NSRect bounds = self.bounds;
+    CGContextSaveGState(context);
+    /* The view is flipped: the image is drawn upright, the view's size. */
+    CGContextTranslateCTM(context, 0, NSHeight(bounds));
+    CGContextScaleCTM(context, 1, -1);
+    CGContextDrawImage(context, CGRectMake(0, 0, NSWidth(bounds), NSHeight(bounds)), _image);
+    CGContextRestoreGState(context);
+}
+@end
+
 static NSString *standardUserAgent(WKWebViewConfiguration *configuration)
 {
     NSOperatingSystemVersion v = [[NSProcessInfo processInfo] operatingSystemVersion];
@@ -2366,6 +2556,68 @@ static void pagePainted(GObject *object, GAsyncResult *result, gpointer data)
 - (IBAction)goForward:(id)sender { [self goForward]; }
 - (IBAction)reload:(id)sender { [self reload]; }
 - (IBAction)stopLoading:(id)sender { [self stopLoading]; }
+
+#pragma mark Interaction state and printing
+
+/* WPE WebKit's session state, serialized: the back-forward list (each
+   item's page state, its scroll position included) and its current item.
+   An object that is not such data, or data WPE does not take, changes
+   nothing. */
+- (id)interactionState {
+    WebKitWebViewSessionState *state = webkit_web_view_get_session_state(_webView);
+    if (state == NULL)
+        return nil;
+    GBytes *bytes = webkit_web_view_session_state_serialize(state);
+    webkit_web_view_session_state_unref(state);
+    if (bytes == NULL)
+        return nil;
+    gsize size = 0;
+    gconstpointer data = g_bytes_get_data(bytes, &size);
+    NSData *result = [NSData dataWithBytes:data length:size];
+    g_bytes_unref(bytes);
+    return result;
+}
+
+/* The history comes back and its current item is loaded, as a
+   back-forward navigation. */
+- (void)setInteractionState:(id)interactionState {
+    if (interactionState == nil)
+        return;
+    if (![interactionState isKindOfClass:[NSData class]]) {
+        NSLog(@"WebKit: -[WKWebView setInteractionState:] was given %@, not an object from interactionState", [interactionState class]);
+        return;
+    }
+    NSData *data = interactionState;
+    GBytes *bytes = g_bytes_new(data.bytes, data.length);
+    WebKitWebViewSessionState *state = webkit_web_view_session_state_new(bytes);
+    g_bytes_unref(bytes);
+    if (state == NULL) {
+        NSLog(@"WebKit: -[WKWebView setInteractionState:] was given data that is not a web view's state");
+        return;
+    }
+    webkit_web_view_restore_session_state(_webView, state);
+    webkit_web_view_session_state_unref(state);
+    [self _refreshKey:@"canGoForward"];
+    [self _refreshKey:@"canGoBack"];
+    WebKitBackForwardListItem *item = webkit_back_forward_list_get_current_item(webkit_web_view_get_back_forward_list(_webView));
+    if (item != NULL) {
+        [self _start];
+        webkit_web_view_go_to_back_forward_list_item(_webView, item);
+    }
+}
+
+/* An operation that prints the page as the view shows it (_WKPrintView):
+   the view's size, one page or as many as the print info's paper takes
+   for it. */
+- (NSPrintOperation *)printOperationWithPrintInfo:(NSPrintInfo *)printInfo {
+    NSRect bounds = self.bounds;
+    _WKPrintView *view = [[_WKPrintView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(bounds), NSHeight(bounds)) image:_frame];
+    NSPrintOperation *operation = [NSPrintOperation printOperationWithView:view printInfo:printInfo ?: NSPrintInfo.sharedPrintInfo];
+    NSString *title = self.title;
+    if (title.length)
+        operation.jobTitle = title;
+    return operation;
+}
 
 #pragma mark Delegates
 

@@ -211,3 +211,11 @@ APPKIT_EXPORT NSNotificationName const NSControlTintDidChangeNotification NS_SWI
 #import <AppKit/NSPasteboard.h>
 @interface NSColor (NSPasteboardSupport) <NSPasteboardWriting, NSPasteboardReading>
 @end
+
+@class CIColor;
+
+/* Core Image's colors (API 19, 10.4): the color with the CIColor's color
+   space and components. */
+@interface NSColor (NSQuartzCoreAdditions)
++ (NSColor *)colorWithCIColor:(CIColor *)color;
+@end

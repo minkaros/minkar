@@ -44,7 +44,7 @@ MK_MANCOMPRESS = no
 MAN =
 MAN3 = iconv.3 iconv_canonicalize.3 iconvctl.3 iconvlist.3 __iconv_get_list.3
 
-all: ${.OBJDIR}/libiconv.2.dylib i18n
+all: ${.OBJDIR}/libiconv.2.dylib ${.OBJDIR}/libcharset.1.dylib i18n
 
 # The conversion tables (FreeBSD's share/i18n), built on the host by
 # tools/build-i18n.sh into /usr/share/i18n of the sysroot.
@@ -70,6 +70,22 @@ ${.OBJDIR}/libiconv.2.dylib: lib${LIB}.a ${.CURDIR}/libiconv.exports
 .endfor
 	ln -f ${d}/usr/share/man/man3/__iconv_get_list.3 \
 	    ${d}/usr/share/man/man3/__iconv_free_list.3
+.endfor
+
+# libcharset: GNU libiconv's companion library, which programs built with
+# GNU's tools link next to libiconv (libcharset.c).
+${.OBJDIR}/libcharset.1.dylib: ${.CURDIR}/libcharset.c ${.CURDIR}/libcharset.exports
+	${CC} -fuse-ld=${LD} -shared -dylib -o ${.TARGET} ${CFLAGS:N-include:Nminkar_iconv.h} \
+		${.CURDIR}/libcharset.c --sysroot=${MINKAR_SDKROOT} \
+		-mmacos-version-min=${MACOS_VERSION_MIN} \
+		-Wl,-install_name,/usr/lib/libcharset.1.dylib \
+		-Wl,-compatibility_version,1.0.0 -Wl,-current_version,1.0.0 \
+		-Wl,-exported_symbols_list,${.CURDIR}/libcharset.exports
+.for d in ${MINKAR_SDKROOT} ${SYSROOT_DIR}
+	mkdir -p ${d}/usr/lib ${d}/usr/include
+	rsync -cL ${.TARGET} ${d}/usr/lib/
+	ln -sf libcharset.1.dylib ${d}/usr/lib/libcharset.dylib
+	rsync -cL ${.CURDIR}/include/libcharset.h ${d}/usr/include/
 .endfor
 
 .include <bsd.lib.mk>

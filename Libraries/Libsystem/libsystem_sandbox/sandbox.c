@@ -289,3 +289,64 @@ static int check_named(pid_t pid, const char *operation, enum sandbox_filter_typ
 		return -1;
 	return denied ? 1 : 0;
 }
+
+/*
+ * Sandbox extensions: a token one process issues so that a sandboxed
+ * process may reach a path its profile denies. Interface from Chromium's
+ * sandbox/mac/seatbelt_extension.cc (BSD-3-Clause, The Chromium Authors,
+ * 2017): char *sandbox_extension_issue_file(const char *type, const char
+ * *path, uint32_t flags), NULL on failure; int64_t
+ * sandbox_extension_consume(const char *token), a handle > 0 on success;
+ * int sandbox_extension_release(int64_t handle), 0 on success; the types
+ * APP_SANDBOX_READ and APP_SANDBOX_READ_WRITE (const char *).
+ *
+ * The kernel's sandbox policy has no extensions yet, so none is issued or
+ * consumed: each call fails, said once in the log (a noisy stub, the first
+ * step). A sandboxed process keeps exactly what its profile allows.
+ *
+ * MINKAR-INTERFACE-UNSOURCED: the text of the two types. Their own names
+ * here; no caller reads them, only passes them back.
+ */
+extern void _minkar_stub(const char *what, const void *caller);
+
+const char *APP_SANDBOX_READ = "org.minkar.sandbox-extension.read";
+const char *APP_SANDBOX_READ_WRITE = "org.minkar.sandbox-extension.read-write";
+
+char *sandbox_extension_issue_file(const char *type, const char *path, uint32_t flags);
+int64_t sandbox_extension_consume(const char *token);
+int sandbox_extension_release(int64_t handle);
+
+char *
+sandbox_extension_issue_file(const char *type, const char *path, uint32_t flags)
+{
+	static int said;
+
+	(void)type;
+	(void)path;
+	(void)flags;
+	if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
+		_minkar_stub(__func__, __builtin_return_address(0));
+	errno = ENOTSUP;
+	return NULL;
+}
+
+int64_t
+sandbox_extension_consume(const char *token)
+{
+	static int said;
+
+	(void)token;
+	if (!__atomic_exchange_n(&said, 1, __ATOMIC_RELAXED))
+		_minkar_stub(__func__, __builtin_return_address(0));
+	errno = ENOTSUP;
+	return -1;
+}
+
+int
+sandbox_extension_release(int64_t handle)
+{
+	(void)handle;
+	/* Nothing was ever consumed, so no handle is valid. */
+	errno = EINVAL;
+	return -1;
+}

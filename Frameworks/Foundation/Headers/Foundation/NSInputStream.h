@@ -7,8 +7,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <Foundation/NSStream.h>
+#import <os/availability.h>
 
-@class NSData;
+@class NSData, NSURL;
 
 @interface NSInputStream : NSStream
 
@@ -17,6 +18,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 + inputStreamWithData:(NSData *)data;
 + inputStreamWithFileAtPath:(NSString *)path;
+
+// A stream that reads the file at a file URL; nil for any other URL.
+- (instancetype)initWithURL:(NSURL *)url API_AVAILABLE(macos(10.6));
++ (instancetype)inputStreamWithURL:(NSURL *)url API_AVAILABLE(macos(10.6));
 
 - (BOOL)getBuffer:(uint8_t **)buffer length:(NSUInteger *)length;
 - (BOOL)hasBytesAvailable;

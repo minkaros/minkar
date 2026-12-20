@@ -1817,6 +1817,38 @@ static char explicitNextKeyViewKey;
    NSUnimplementedMethod();
 }
 
+/* Kept beside the view, so that NSView's instance variables (and the
+   layout of every subclass, the apps' included) do not change. */
+static char allowedTouchTypesKey;
+static char prefersCompactControlSizeMetricsKey;
+
+-(NSTouchTypeMask)allowedTouchTypes {
+   NSNumber *mask=objc_getAssociatedObject(self,&allowedTouchTypesKey);
+
+   return (mask!=nil)?[mask unsignedIntegerValue]:NSTouchTypeMaskIndirect;
+}
+
+/* Kept and given back; Minkar's events carry no touches of either kind,
+   so it changes no event the view gets. */
+-(void)setAllowedTouchTypes:(NSTouchTypeMask)mask {
+   objc_setAssociatedObject(self,&allowedTouchTypesKey,[NSNumber numberWithUnsignedInteger:mask],OBJC_ASSOCIATION_RETAIN);
+}
+
+/* Set on the view, or else its superview's: the documentation applies it to
+   the view's subviews too. Atlas's controls keep one set of sizes, the
+   compact ones the property asks for, so nothing is laid out again. */
+-(BOOL)prefersCompactControlSizeMetrics {
+   NSNumber *prefers=objc_getAssociatedObject(self,&prefersCompactControlSizeMetricsKey);
+
+   if(prefers!=nil)
+    return [prefers boolValue];
+   return [[self superview] prefersCompactControlSizeMetrics];
+}
+
+-(void)setPrefersCompactControlSizeMetrics:(BOOL)flag {
+   objc_setAssociatedObject(self,&prefersCompactControlSizeMetricsKey,[NSNumber numberWithBool:flag],OBJC_ASSOCIATION_RETAIN);
+}
+
 -(void)setToolTip:(NSString *)string {
    [self removeAllToolTips];
    if(string!=nil && ![string isEqualToString:@""])

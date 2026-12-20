@@ -3715,4 +3715,289 @@ static char allowsImageEditingKey, grammarCheckingKey;
    [self setGrammarCheckingEnabled:![self isGrammarCheckingEnabled]];
 }
 
+/* Minkar: the methods below are written from the session's knowledge of the
+   public NSTextView and NSResponder (NSStandardKeyBindingResponding) pages,
+   without network access to fetch them; to be checked by the audit. Their
+   state is kept beside the instance variables: apps subclass the class. */
+
+static char smartInsertDeleteKey;
+/* Kept: there is no smart insertion or deletion of spaces yet. On unless
+   set. */
+-(BOOL)smartInsertDeleteEnabled {
+   id value=objc_getAssociatedObject(self,&smartInsertDeleteKey);
+   return (value!=nil)?[value boolValue]:YES;
+}
+
+-(void)setSmartInsertDeleteEnabled:(BOOL)flag {
+   objc_setAssociatedObject(self,&smartInsertDeleteKey,[NSNumber numberWithBool:flag],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static char adaptiveColorMappingKey;
+/* Kept: the text's colors are drawn as they are (API 18). Off unless set. */
+-(BOOL)usesAdaptiveColorMappingForDarkAppearance {
+   return [objc_getAssociatedObject(self,&adaptiveColorMappingKey) boolValue];
+}
+
+-(void)setUsesAdaptiveColorMappingForDarkAppearance:(BOOL)flag {
+   objc_setAssociatedObject(self,&adaptiveColorMappingKey,[NSNumber numberWithBool:flag],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+/* The attributes links are drawn with, over their own (NSLayoutManager's
+   drawGlyphsForGlyphRange:atPoint:). Unset: blue, a single underline and
+   the pointing hand; set to nil, none. */
+static char linkTextAttributesKey;
+-(NSDictionary *)linkTextAttributes {
+   id value=objc_getAssociatedObject(self,&linkTextAttributesKey);
+
+   if(value==nil)
+    return [NSDictionary dictionaryWithObjectsAndKeys:
+     [NSColor blueColor],NSForegroundColorAttributeName,
+     [NSNumber numberWithInteger:NSUnderlineStyleSingle],NSUnderlineStyleAttributeName,
+     [NSCursor pointingHandCursor],NSCursorAttributeName,
+     nil];
+   if(value==[NSNull null])
+    return nil;
+   return value;
+}
+
+-(void)setLinkTextAttributes:(NSDictionary *)attributes {
+   id value=(attributes!=nil)?(id)[[attributes copy] autorelease]:(id)[NSNull null];
+
+   objc_setAssociatedObject(self,&linkTextAttributesKey,value,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+   [self setNeedsDisplay:YES];
+}
+
+/* Nothing here lays out when display is asked for (drawRect: lays out what
+   it draws), so the flag changes nothing. */
+-(void)setNeedsDisplayInRect:(NSRect)rect avoidAdditionalLayout:(BOOL)flag {
+   [self setNeedsDisplayInRect:rect];
+}
+
+/* Where an insertion point goes for a point in the view: before the
+   character under it, or after it past its middle (as mouseDown: places
+   it). */
+-(NSUInteger)characterIndexForInsertionAtPoint:(NSPoint)point {
+   NSLayoutManager *layoutManager=[self layoutManager];
+   NSUInteger       length=[_textStorage length];
+   CGFloat          fraction=0;
+   NSUInteger       glyph=[self glyphIndexForPoint:point fractionOfDistanceThroughGlyph:&fraction];
+   NSUInteger       result;
+
+   if(glyph==NSNotFound || glyph>=[layoutManager numberOfGlyphs])
+    return length;
+   result=[layoutManager characterIndexForGlyphAtIndex:glyph];
+   if(fraction>=0.5 && result<length)
+    result++;
+   return MIN(result,length);
+}
+
+/* The pasteboard's text without its attributes, in the typing
+   attributes. */
+-(void)pasteAsPlainText:(id)sender {
+   NSPasteboard *pboard=[NSPasteboard generalPasteboard];
+   NSString     *string=[pboard stringForType:NSStringPboardType];
+   NSRange       range=[self rangeForUserTextChange];
+
+   if(string==nil){
+    NSData *data=[pboard dataForType:NSRTFPboardType];
+
+    if([data length]>0)
+     string=[[[[NSAttributedString alloc] initWithRTF:data documentAttributes:nil] autorelease] string];
+   }
+   if([string length]==0 || range.location==NSNotFound)
+    return;
+   if(![self shouldChangeTextInRange:range replacementString:string])
+    return;
+   [self _replaceCharactersInRange:range withString:string useTypingAttributes:YES];
+   [self didChangeText];
+   [self scrollRangeToVisible:[self selectedRange]];
+}
+
+/* The selection's letters in the next case of the cycle lowercase,
+   capitalized, uppercase (other mixes become lowercase); with no
+   selection, the word at the insertion point. The changed text stays
+   selected. */
+-(void)changeCaseOfLetter:(id)sender {
+   NSRange   range=[self rangeForUserTextChange];
+   NSString *text=[_textStorage string];
+   NSString *original,*changed;
+   NSMutableAttributedString *replacement;
+
+   if(range.location==NSNotFound || [text length]==0)
+    return;
+   if(range.length==0)
+    range=[_textStorage doubleClickAtIndex:(range.location<[text length])?range.location:range.location-1];
+   if(range.length==0 || NSMaxRange(range)>[text length])
+    return;
+
+   original=[text substringWithRange:range];
+   if([original isEqualToString:[original uppercaseString]])
+    changed=[original lowercaseString];
+   else if([original isEqualToString:[original lowercaseString]])
+    changed=[original capitalizedString];
+   else if([original isEqualToString:[original capitalizedString]])
+    changed=[original uppercaseString];
+   else
+    changed=[original lowercaseString];
+   if([changed isEqualToString:original])
+    return;
+
+   if(![self shouldChangeTextInRange:range replacementString:changed])
+    return;
+   replacement=[[[_textStorage attributedSubstringFromRange:range] mutableCopy] autorelease];
+   [replacement replaceCharactersInRange:NSMakeRange(0,[replacement length]) withString:changed];
+   [self _replaceCharactersInRange:range withString:replacement useTypingAttributes:NO];
+   [self didChangeText];
+   [self setSelectedRange:NSMakeRange(range.location,[changed length])];
+}
+
+/* The mark: the selection (or insertion point) setMark: saw. */
+static char markKey;
+
+-(void)setMark:(id)sender {
+   objc_setAssociatedObject(self,&markKey,[NSValue valueWithRange:[self selectedRange]],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+/* The selection, if there is one, else the text from the insertion point
+   to the mark, deleted into the kill buffer (yank: puts it back). The
+   mark is then where the text was. */
+-(void)deleteToMark:(id)sender {
+   NSRange  range=[self rangeForUserTextChange];
+   NSValue *mark=objc_getAssociatedObject(self,&markKey);
+   NSUInteger length=[_textStorage length];
+
+   if(range.location==NSNotFound)
+    return;
+   if(range.length==0){
+    NSRange marked;
+
+    if(mark==nil)
+     return;
+    marked=[mark rangeValue];
+    if(marked.location>length)
+     marked=NSMakeRange(length,0);
+    if(NSMaxRange(marked)>length)
+     marked.length=length-marked.location;
+    range=NSUnionRange(range,marked);
+   }
+   if(range.length==0)
+    return;
+   if(![self shouldChangeTextInRange:range replacementString:@""])
+    return;
+
+   [self _appendStringToKillBuffer:[[_textStorage string] substringWithRange:range]];
+   [self _replaceCharactersInRange:range withString:@""];
+   [self didChangeText];
+   objc_setAssociatedObject(self,&markKey,[NSValue valueWithRange:NSMakeRange(range.location,0)],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+/* The paragraph style of the text, else the view's default. */
+-(NSParagraphStyle *)_paragraphStyleOrDefault:(NSParagraphStyle *)style {
+   if(style==nil)
+    style=[self defaultParagraphStyle];
+   if(style==nil)
+    style=[NSParagraphStyle defaultParagraphStyle];
+   return style;
+}
+
+/* The base writing direction of the paragraphs the selection touches, in
+   their paragraph styles (the typesetter lays them out from it), and in
+   the typing attributes. */
+-(void)_makeBaseWritingDirection:(NSWritingDirection)direction {
+   NSRange selection=[self selectedRange];
+   NSRange range=[self rangeForUserParagraphAttributeChange];
+   NSMutableDictionary     *typing;
+   NSMutableParagraphStyle *typingStyle;
+
+   if(range.location==NSNotFound)
+    return;
+   if(![self shouldChangeTextInRange:range replacementString:nil])
+    return;
+
+   if(range.length>0){
+    NSUInteger location=range.location,limit=NSMaxRange(range);
+
+    [_textStorage beginEditing];
+    while(location<limit){
+     NSRange                  effective;
+     NSParagraphStyle        *style=[_textStorage attribute:NSParagraphStyleAttributeName atIndex:location longestEffectiveRange:&effective inRange:NSMakeRange(location,limit-location)];
+     NSMutableParagraphStyle *changed=[[[self _paragraphStyleOrDefault:style] mutableCopy] autorelease];
+
+     [changed setBaseWritingDirection:direction];
+     [self _addAttribute:NSParagraphStyleAttributeName value:changed range:effective];
+     location=NSMaxRange(effective);
+    }
+    [_textStorage endEditing];
+   }
+
+   typing=[[[self typingAttributes] mutableCopy] autorelease];
+   typingStyle=[[[self _paragraphStyleOrDefault:[typing objectForKey:NSParagraphStyleAttributeName]] mutableCopy] autorelease];
+   [typingStyle setBaseWritingDirection:direction];
+   [typing setObject:typingStyle forKey:NSParagraphStyleAttributeName];
+
+   [self didChangeText];
+   [self setSelectedRange:selection];
+   [self setTypingAttributes:typing];
+}
+
+-(void)makeBaseWritingDirectionNatural:(id)sender {
+   [self _makeBaseWritingDirection:NSWritingDirectionNatural];
+}
+
+-(void)makeBaseWritingDirectionLeftToRight:(id)sender {
+   [self _makeBaseWritingDirection:NSWritingDirectionLeftToRight];
+}
+
+-(void)makeBaseWritingDirectionRightToLeft:(id)sender {
+   [self _makeBaseWritingDirection:NSWritingDirectionRightToLeft];
+}
+
+/* The writing direction of the selected text: NSWritingDirectionAttributeName
+   with one embedding of the direction (the direction's number: an embedding
+   adds 0 to it, as the public page for NSWritingDirectionFormatType gives),
+   or none for natural; the typing attributes too. */
+-(void)_makeTextWritingDirection:(NSWritingDirection)direction {
+   NSRange selection=[self selectedRange];
+   NSRange range=[self rangeForUserCharacterAttributeChange];
+   NSArray *value=nil;
+   NSMutableDictionary *typing;
+
+   if(range.location==NSNotFound)
+    return;
+   if(![self shouldChangeTextInRange:range replacementString:nil])
+    return;
+
+   if(direction!=NSWritingDirectionNatural)
+    value=[NSArray arrayWithObject:[NSNumber numberWithInteger:direction]];
+
+   if(range.length>0){
+    if(value!=nil)
+     [self _addAttribute:NSWritingDirectionAttributeName value:value range:range];
+    else
+     [self _removeAttribute:NSWritingDirectionAttributeName range:range];
+   }
+
+   typing=[[[self typingAttributes] mutableCopy] autorelease];
+   if(value!=nil)
+    [typing setObject:value forKey:NSWritingDirectionAttributeName];
+   else
+    [typing removeObjectForKey:NSWritingDirectionAttributeName];
+
+   [self didChangeText];
+   [self setSelectedRange:selection];
+   [self setTypingAttributes:typing];
+}
+
+-(void)makeTextWritingDirectionNatural:(id)sender {
+   [self _makeTextWritingDirection:NSWritingDirectionNatural];
+}
+
+-(void)makeTextWritingDirectionLeftToRight:(id)sender {
+   [self _makeTextWritingDirection:NSWritingDirectionLeftToRight];
+}
+
+-(void)makeTextWritingDirectionRightToLeft:(id)sender {
+   [self _makeTextWritingDirection:NSWritingDirectionRightToLeft];
+}
+
 @end

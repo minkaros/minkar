@@ -26,3 +26,13 @@ CAFrameRateRange CAFrameRateRangeMake(float minimum, float maximum, float prefer
    CAFrameRateRange range={ minimum, maximum, preferred };
    return range;
 }
+
+/* MINKAR-INTERFACE-UNSOURCED: the members of CAFrameRateRangeDefault: the
+   documentation gives the name, not the numbers. All three are 0, the
+   value a range nobody set has (CAMetalDisplayLink's starts so); Minkar
+   reads it as "the display's own rate". */
+const CAFrameRateRange CAFrameRateRangeDefault={ 0, 0, 0 };
+
+bool CAFrameRateRangeIsEqualToRange(CAFrameRateRange range, CAFrameRateRange other) {
+   return range.minimum==other.minimum && range.maximum==other.maximum && range.preferred==other.preferred;
+}

@@ -148,6 +148,26 @@ static char hostViewKey;
 
 static void layerChanged(CALayer *layer);
 
+/* Minkar: the shadow's shape, kept outside the instance variables (their
+   layout stays as it is). */
+@interface _CALayerShadowPath : NSObject {
+@public
+   CGPathRef _path;
+}
+@end
+
+@implementation _CALayerShadowPath
+
+-(void)dealloc {
+   if(_path!=NULL)
+    CGPathRelease(_path);
+   [super dealloc];
+}
+
+@end
+
+static char shadowPathKey;
+
 @implementation CALayer
 
 +layer {
@@ -612,6 +632,24 @@ static void scheduleDisplay(CALayer *layer);
 COLOR_PROPERTY(backgroundColor,setBackgroundColor,_backgroundColor)
 COLOR_PROPERTY(borderColor,setBorderColor,_borderColor)
 COLOR_PROPERTY(shadowColor,setShadowColor,_shadowColor)
+
+/* Minkar: the shadow's shape (see -setShadowPath:). */
+-(CGPathRef)shadowPath {
+   _CALayerShadowPath *box=objc_getAssociatedObject(self,&shadowPathKey);
+
+   return (box!=nil)?box->_path:NULL;
+}
+
+-(void)setShadowPath:(CGPathRef)value {
+   _CALayerShadowPath *box=nil;
+
+   if(value!=NULL){
+    box=[[[_CALayerShadowPath alloc] init] autorelease];
+    box->_path=CGPathRetain(value);
+   }
+   objc_setAssociatedObject(self,&shadowPathKey,box,OBJC_ASSOCIATION_RETAIN);
+   layerChanged(self);
+}
 
 #define VALUE_PROPERTY(type,getter,setter,ivar) \
    -(type)getter { return ivar; } \

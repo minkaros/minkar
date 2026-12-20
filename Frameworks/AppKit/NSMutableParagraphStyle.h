@@ -41,6 +41,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @property float hyphenationFactor;
 @property float tighteningFactorForTruncation;
+@property BOOL usesDefaultHyphenation API_AVAILABLE(macos(14.0));
 @end
 
 @interface NSMutableParagraphStyle (MinkarTightening)

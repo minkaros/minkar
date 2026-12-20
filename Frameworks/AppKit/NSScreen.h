@@ -52,6 +52,14 @@ extern NSNotificationName const NSScreenColorSpaceDidChangeNotification NS_SWIFT
 @property(readonly) NSEdgeInsets safeAreaInsets;
 @property(readonly) NSRect auxiliaryTopLeftArea;
 @property(readonly) NSRect auxiliaryTopRightArea;
+/* Minkar (API 21): the display's refresh. Minkar's displays refresh at a
+   fixed rate (the current mode's, 60 Hz when the mode does not say), so
+   the minimum and maximum intervals and the granularity are one frame. */
+@property(readonly) NSInteger maximumFramesPerSecond;
+@property(readonly) NSTimeInterval minimumRefreshInterval;
+@property(readonly) NSTimeInterval maximumRefreshInterval;
+@property(readonly) NSTimeInterval displayUpdateGranularity;
+@property(readonly) NSTimeInterval lastDisplayUpdateTimestamp;
 
 -(NSScreen *)initWithFrame:(NSRect)frame visibleFrame:(NSRect)visibleFrame;
 -(BOOL)canRepresentDisplayGamut:(NSDisplayGamut)displayGamut;

@@ -10,8 +10,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKitExport.h>
 #import <CoreGraphics/CGEvent.h>
+#import <AppKit/NSTouch.h>
 
-@class NSWindow, NSGraphicsContext, NSTrackingArea;
+@class NSWindow, NSGraphicsContext, NSTrackingArea, NSView;
 
 /* The event types, numbered as the API has them. */
 typedef NS_ENUM(NSUInteger, NSEventType) {
@@ -397,6 +398,15 @@ typedef NS_ENUM(short, NSEventSubtype) {
 
 - (void)trackSwipeEventWithOptions:(NSEventSwipeTrackingOptions)options dampenAmountThresholdMin:(CGFloat)minDampenThreshold max:(CGFloat)maxDampenThreshold usingHandler:(void (^)(CGFloat gestureAmount, NSEventPhase phase, BOOL isComplete, BOOL *stop))trackingHandler;
 + (BOOL)isSwipeTrackingFromScrollEventsEnabled;
+
+/* API 19 (10.6): the event's touches in the phases given, located in the
+   view; Minkar's events carry no touches, so none. */
+- (NSSet<NSTouch *> *)touchesMatchingPhase:(NSTouchPhase)phase inView:(NSView *)view;
+/* API 19 (10.10.3): a tracking loop from this event: the handler gets each
+   event of the mask, taken off the queue in the run loop mode, until it
+   sets stop; when the timeout passes first, it gets nil and the loop
+   ends. */
+- (void)trackEventsMatchingMask:(NSEventMask)mask timeout:(NSTimeInterval)timeout mode:(NSRunLoopMode)mode handler:(void (^)(NSEvent *event, BOOL *stop))trackingHandler;
 
 @property (readonly, getter=isEnteringProximity) BOOL enteringProximity;
 @end

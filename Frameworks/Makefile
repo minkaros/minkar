@@ -22,6 +22,8 @@ SUBDIR += CoreServices/LaunchServices
 SUBDIR += CoreServices/FSEvents
 SUBDIR += CoreServices
 SUBDIR += Foundation
+# CFNetwork again, now re-exporting Foundation's URL loading classes.
+SUBDIR += CFNetwork/reexport
 # IOSurface (roadmap step 4): pixel buffers shared across processes.
 SUBDIR += IOSurface
 SUBDIR += Onyx2D
@@ -184,6 +186,7 @@ CoreText: CoreText/xz CoreGraphics Foundation Onyx2D
 IOSurface: CoreFoundation ../Kernel/IOKitUser
 ../Kernel/IOKitUser: CoreFoundation
 CFNetwork/minkar: CoreFoundation
+CFNetwork/reexport: CFNetwork/minkar Foundation
 CoreServices/LaunchServices: CoreFoundation
 Onyx2D: CoreFoundation Foundation
 CoreGraphics: CoreFoundation IOSurface Onyx2D OpenGL ../PrivateFrameworks/SkyLight
@@ -196,7 +199,7 @@ OpenDirectory: OpenDirectory/Core Foundation CoreGraphics
 SystemConfiguration: CoreFoundation ../Kernel/IOKitUser
 DiskArbitration: CoreFoundation ../Kernel/IOKitUser
 CoreData: Foundation ../BSD/lib/libsqlite3
-CoreImage: CoreGraphics
+CoreImage: CoreGraphics CoreVideo
 QuartzCore: OpenGL IOSurface ../PrivateFrameworks/SkyLight CoreVideo CoreGraphics Onyx2D CoreImage
 CoreVideo: OpenGL Foundation CoreGraphics IOSurface
 AppKit: CoreData QuartzCore ApplicationServices CoreServices AudioToolbox

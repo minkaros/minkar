@@ -5,6 +5,7 @@
  */
 
 #import <CoreImage/CIImage.h>
+#import <CoreVideo/CVPixelBuffer.h>
 
 @class CIFilter;
 
@@ -22,3 +23,52 @@ static inline int CIBoxBlurHalfWidth(double radius) {
 - (CIFilter *)filter;
 - (void)setFilter:(CIFilter *)filter;
 @end
+
+/* Minkar: an image made by one of CIImage's own operations from other
+   images, or read from a pixel buffer. It is kept with the image outside
+   its instance variables (whose layout stays as it is); the context draws
+   it from its inputs when asked for pixels. */
+typedef enum {
+    CIImageRecipeTransform = 1,
+    CIImageRecipeCrop,
+    CIImageRecipeClamp,
+    CIImageRecipeSourceOver,
+    CIImageRecipePixelBuffer,
+} CIImageRecipeKind;
+
+@interface _CIImageRecipe : NSObject {
+@public
+    CIImageRecipeKind _kind;
+    CIImage *_input;            /* transform, crop, clamp; the foreground of source over */
+    CIImage *_background;       /* source over */
+    CGAffineTransform _transform;
+    CGRect _rect;               /* crop */
+    CVPixelBufferRef _pixelBuffer;
+}
+@end
+
+@interface CIImage (CIImageRecipe)
+- (_CIImageRecipe *)_recipe;
+@end
+
+/* Where red, green, blue and alpha are in a pixel of the 32-bit formats
+   Minkar reads and writes; NO for any other format. The pixels are taken
+   as premultiplied by their alpha. */
+static inline BOOL CIPixelBufferChannelOffsets(OSType format, int offsets[4]) {
+    switch (format) {
+    case kCVPixelFormatType_32ARGB:
+        offsets[0] = 1; offsets[1] = 2; offsets[2] = 3; offsets[3] = 0;
+        return YES;
+    case kCVPixelFormatType_32BGRA:
+        offsets[0] = 2; offsets[1] = 1; offsets[2] = 0; offsets[3] = 3;
+        return YES;
+    case kCVPixelFormatType_32ABGR:
+        offsets[0] = 3; offsets[1] = 2; offsets[2] = 1; offsets[3] = 0;
+        return YES;
+    case kCVPixelFormatType_32RGBA:
+        offsets[0] = 0; offsets[1] = 1; offsets[2] = 2; offsets[3] = 3;
+        return YES;
+    default:
+        return NO;
+    }
+}

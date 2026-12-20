@@ -18,6 +18,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSKeyedArchiver.h>
 #import <Foundation/NSUserDefaults.h>
 #import <AppKit/NSRaise.h>
+#import <AppKit/NSBezierPath.h>
+#import <objc/runtime.h>
 
 NSString * const NSPreferredScrollerStyleDidChangeNotification=@"NSPreferredScrollerStyleDidChangeNotification";
 
@@ -392,11 +394,42 @@ static inline float roundFloat(float value){
    // do nothing
 }
 
+/* The knob's style is kept beside the scroller, so that NSScroller's
+   instance variables (and its subclasses' layout) do not change. */
+static char knobStyleKey;
+
+-(NSScrollerKnobStyle)knobStyle {
+   return [objc_getAssociatedObject(self,&knobStyleKey) integerValue];
+}
+
+-(void)setKnobStyle:(NSScrollerKnobStyle)style {
+   if(style!=NSScrollerKnobStyleDark && style!=NSScrollerKnobStyleLight)
+    style=NSScrollerKnobStyleDefault;
+   objc_setAssociatedObject(self,&knobStyleKey,style==NSScrollerKnobStyleDefault?nil:[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
+   [self setNeedsDisplay:YES];
+}
+
 -(void)drawKnob {
    NSRect knob=[self rectForPart:NSScrollerKnob];
+   NSScrollerKnobStyle style=[self knobStyle];
 
-   if(!NSIsEmptyRect(knob)) 
+   if(NSIsEmptyRect(knob))
+    return;
+   if(style==NSScrollerKnobStyleDefault)
     [[self graphicsStyle] drawScrollerKnobInRect:knob vertical:[self isVertical] highlight:_isHighlighted];
+   else {
+    /* The default knob's shape (the graphics style's insets and round
+       ends), in a dark knob for light content or a light one for dark
+       content; stronger while the knob is held. */
+    NSRect   face=[self isVertical]?NSInsetRect(knob,3,2):NSInsetRect(knob,2,3);
+    CGFloat  radius=MIN(NSWidth(face),NSHeight(face))/2;
+    NSColor *color=(style==NSScrollerKnobStyleDark)?
+       [NSColor colorWithCalibratedWhite:0 alpha:_isHighlighted?0.70:0.50]:
+       [NSColor colorWithCalibratedWhite:1 alpha:_isHighlighted?0.90:0.70];
+
+    [color setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:face xRadius:radius yRadius:radius] fill];
+   }
 }
 
 -(void)drawArrow:(NSScrollerArrow)arrow highlight:(BOOL)highlight {

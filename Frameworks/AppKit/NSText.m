@@ -8,6 +8,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <AppKit/NSText.h>
 #import <AppKit/NSRaise.h>
+#import <Foundation/NSFileManager.h>
+#import <Foundation/NSProcessInfo.h>
 
 NSString * const NSTextDidBeginEditingNotification=@"NSTextDidBeginEditingNotification";
 NSString * const NSTextDidEndEditingNotification=@"NSTextDidEndEditingNotification";
@@ -146,6 +148,54 @@ NSString * const NSTextMovementUserInfoKey=@"NSTextMovement";
 -(BOOL)readRTFDFromFile:(NSString *)path {
    NSInvalidAbstractInvocation();
    return NO;
+}
+
+/* Minkar: written from the session's knowledge of the public pages for NSText
+   writeRTFDToFile:atomically: and for the RTFD format (a directory whose
+   text is TXT.rtf, as NSRichTextReader reads it), without network access to
+   fetch them; to be checked by the audit. The text is the subclass's
+   RTFDFromRange:, which writes RTF without attachments. Atomically, the
+   package is written beside the path and then put in its place. */
+-(BOOL)writeRTFDToFile:(NSString *)path atomically:(BOOL)flag {
+   NSFileManager *manager=[NSFileManager defaultManager];
+   NSData        *rtf;
+   NSString      *target;
+   BOOL           isDirectory=NO;
+
+   if([path length]==0)
+    return NO;
+   rtf=[self RTFDFromRange:NSMakeRange(0,[[self string] length])];
+   if(rtf==nil)
+    return NO;
+
+   target=path;
+   if(flag)
+    target=[[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:
+     [NSString stringWithFormat:@".%@.%@",[path lastPathComponent],[[NSProcessInfo processInfo] globallyUniqueString]]];
+   else if([manager fileExistsAtPath:path isDirectory:&isDirectory] && !isDirectory){
+    if(![manager removeItemAtPath:path error:NULL])
+     return NO;
+   }
+
+   if(![manager createDirectoryAtPath:target withIntermediateDirectories:YES attributes:nil error:NULL])
+    return NO;
+   if(![rtf writeToFile:[target stringByAppendingPathComponent:@"TXT.rtf"] atomically:flag]){
+    if(flag)
+     [manager removeItemAtPath:target error:NULL];
+    return NO;
+   }
+
+   if(flag){
+    if([manager fileExistsAtPath:path] && ![manager removeItemAtPath:path error:NULL]){
+     [manager removeItemAtPath:target error:NULL];
+     return NO;
+    }
+    if(![manager moveItemAtPath:target toPath:path error:NULL]){
+     [manager removeItemAtPath:target error:NULL];
+     return NO;
+    }
+   }
+   return YES;
 }
 
 -(void)replaceCharactersInRange:(NSRange)range withRTF:(NSData *)rtf {

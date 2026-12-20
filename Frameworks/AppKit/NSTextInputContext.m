@@ -142,4 +142,18 @@ static NSTextInputContext *sActive;
 -(void)invalidateCharacterCoordinates {
 }
 
+/* API 23 (written from the session's knowledge of the public pages for
+   these NSTextInputContext methods, without network access to fetch them;
+   to be checked by the audit): the input method's windows (candidates,
+   marked text) are hidden while the client scrolls or zooms and put back
+   at the text's new place after. There are no input methods yet, so
+   nothing is shown to hide; at the end the character coordinates are
+   invalid, as the client's text moved. */
+-(void)textInputClientWillStartScrollingOrZooming {
+}
+
+-(void)textInputClientDidEndScrollingOrZooming {
+   [self invalidateCharacterCoordinates];
+}
+
 @end

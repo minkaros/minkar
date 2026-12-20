@@ -11,6 +11,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 -initWithParagraphStyle:(NSParagraphStyle *)other;
 @end
 
+/* NSParagraphStyle.m: the state kept beside the instance variables. */
+void _NSParagraphStyleCopyAssociatedState(NSParagraphStyle *style,NSParagraphStyle *other);
+void _NSParagraphStyleSetUsesDefaultHyphenation(NSParagraphStyle *style,BOOL flag);
+
 @implementation NSMutableParagraphStyle
 
 +(NSParagraphStyle *)defaultParagraphStyle {
@@ -20,6 +24,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     shared=[self new];
 
    return shared;
+}
+
+/* Minkar: NSParagraphStyle's -copy keeps the immutable style itself; a
+   mutable one must give an immutable copy for -copy as well, or a later
+   change shows in the "copy". */
+-copy {
+   return [self copyWithZone:NULL];
 }
 
 -copyWithZone:(NSZone *)zone {
@@ -47,6 +58,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    [self setTabStops:[other tabStops]];
    _hyphenationFactor=other->_hyphenationFactor;
    _tighteningFactorForTruncation=other->_tighteningFactorForTruncation;
+   _NSParagraphStyleCopyAssociatedState(self,other);
 }
 
 -(void)setBaseWritingDirection:(NSWritingDirection)direction {
@@ -133,6 +145,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 -(void)setTighteningFactorForTruncation:(float)factor {
    _tighteningFactorForTruncation=factor;
+}
+
+/* API 23: kept beside the instance variables, with the key
+   NSParagraphStyle.m reads. */
+-(void)setUsesDefaultHyphenation:(BOOL)flag {
+   _NSParagraphStyleSetUsesDefaultHyphenation(self,flag);
 }
 
 @end

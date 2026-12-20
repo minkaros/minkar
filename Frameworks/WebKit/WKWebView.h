@@ -60,9 +60,12 @@ typedef NS_ENUM(NSInteger, WKNavigationType) {
 @property BOOL tabFocusesLinks;
 @end
 
-/* Minkar: a namespace for scripts (API 20). The worlds are kept and
-   named; the methods that run scripts in a world other than the page's
-   are not there yet. */
+/* A namespace for scripts (API 20): user scripts and script message
+   handlers belong to one, and a page's own scripts run in the page world.
+   Each world is a WPE WebKit script world of its own (the page's is WPE's
+   default). evaluateJavaScript: in a world other than the page's is not
+   there yet. */
+API_AVAILABLE(macos(11.0))
 @interface WKContentWorld : NSObject
 @property (class, readonly) WKContentWorld *pageWorld;
 @property (class, readonly) WKContentWorld *defaultClientWorld;
@@ -74,13 +77,19 @@ typedef NS_ENUM(NSInteger, WKNavigationType) {
 @property (readonly, copy) NSString *source;
 @property (readonly) WKUserScriptInjectionTime injectionTime;
 @property (readonly, getter=isForMainFrameOnly) BOOL forMainFrameOnly;
+/* In the page world. */
 - (instancetype)initWithSource:(NSString *)source injectionTime:(WKUserScriptInjectionTime)injectionTime forMainFrameOnly:(BOOL)forMainFrameOnly;
+/* In the content world given. */
+- (instancetype)initWithSource:(NSString *)source injectionTime:(WKUserScriptInjectionTime)injectionTime
+              forMainFrameOnly:(BOOL)forMainFrameOnly inContentWorld:(WKContentWorld *)contentWorld API_AVAILABLE(macos(11.0));
 @end
 
 @interface WKScriptMessage : NSObject
 @property (readonly, copy) id body;
 @property (nullable, readonly, weak) WKWebView *webView;
 @property (readonly, copy) NSString *name;
+/* The content world of the script that posted the message. */
+@property (readonly) WKContentWorld *world API_AVAILABLE(macos(11.0));
 @end
 
 /* Content rules (WebKit's content blocker format, JSON), compiled. */
@@ -111,6 +120,11 @@ typedef NS_ENUM(NSInteger, WKNavigationType) {
 - (void)removeAllUserScripts;
 - (void)addScriptMessageHandler:(id<WKScriptMessageHandler>)scriptMessageHandler name:(NSString *)name;
 - (void)removeScriptMessageHandlerForName:(NSString *)name;
+/* window.webkit.messageHandlers.<name>.postMessage() for the scripts of
+   one content world; one handler a name in each world. */
+- (void)addScriptMessageHandler:(id<WKScriptMessageHandler>)scriptMessageHandler contentWorld:(WKContentWorld *)world
+                           name:(NSString *)name API_AVAILABLE(macos(11.0));
+- (void)removeScriptMessageHandlerForName:(NSString *)name contentWorld:(WKContentWorld *)contentWorld API_AVAILABLE(macos(11.0));
 - (void)addContentRuleList:(WKContentRuleList *)contentRuleList;
 - (void)removeContentRuleList:(WKContentRuleList *)contentRuleList;
 - (void)removeAllContentRuleLists;
@@ -158,6 +172,9 @@ API_AVAILABLE(macos(10.13))
 @interface WKWebsiteDataStore : NSObject <NSSecureCoding>
 + (WKWebsiteDataStore *)defaultDataStore;
 + (WKWebsiteDataStore *)nonPersistentDataStore;
+/* A persistent store of its own for the identifier, made the first time
+   it is asked for. */
++ (WKWebsiteDataStore *)dataStoreForIdentifier:(NSUUID *)identifier API_AVAILABLE(macos(14.0));
 @property (readonly, getter=isPersistent) BOOL persistent;
 @property (readonly) WKHTTPCookieStore *httpCookieStore API_AVAILABLE(macos(10.13));
 + (NSSet<NSString *> *)allWebsiteDataTypes;
@@ -329,6 +346,9 @@ typedef NS_OPTIONS(NSUInteger, WKAudiovisualMediaTypes) {
 @property BOOL allowsBackForwardNavigationGestures;
 @property BOOL allowsMagnification;
 @property CGFloat magnification;
+/* An opaque object (data) that brings a web view back to this one's
+   history and current page; nil-safe. */
+@property (nullable, copy) id interactionState API_AVAILABLE(macos(12.0));
 
 - (instancetype)initWithFrame:(NSRect)frame configuration:(WKWebViewConfiguration *)configuration NS_DESIGNATED_INITIALIZER;
 /* The schemes WebKit loads itself (no handler may be set for them). */
@@ -347,6 +367,8 @@ typedef NS_OPTIONS(NSUInteger, WKAudiovisualMediaTypes) {
                     completionHandler:(void (^)(NSImage *_Nullable snapshotImage, NSError *_Nullable error))completionHandler
     API_AVAILABLE(macos(10.13));
 - (void)stopLoading;
+/* Prints the page as the view shows it. */
+- (NSPrintOperation *)printOperationWithPrintInfo:(NSPrintInfo *)printInfo API_AVAILABLE(macos(11.0));
 - (void)evaluateJavaScript:(NSString *)javaScriptString completionHandler:(void (^_Nullable)(_Nullable id, NSError *_Nullable error))completionHandler;
 - (IBAction)goBack:(nullable id)sender;
 - (IBAction)goForward:(nullable id)sender;

@@ -80,6 +80,10 @@ typedef NS_OPTIONS(NSUInteger, NSLineBreakStrategy) {
 @property (readonly) float hyphenationFactor;
 @property (readonly) float tighteningFactorForTruncation;
 
+/* Whether the paragraph takes the system's hyphenation settings (API 23).
+   Kept, copied and compared; the typesetter does not hyphenate yet. */
+@property (readonly) BOOL usesDefaultHyphenation API_AVAILABLE(macos(14.0));
+
 @end
 
 #import <AppKit/NSMutableParagraphStyle.h>

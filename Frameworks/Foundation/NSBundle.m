@@ -876,13 +876,13 @@ static NSString *baseLanguage(NSString *name) {
 -(NSURL *)URLForResource:(NSString *)name withExtension:(NSString *)ext subdirectory:(NSString *)subpath
 {
     NSString *path = [self pathForResource: name ofType: ext inDirectory: subpath];
-    return [NSURL fileURLWithPath: path];
+    return path ? [NSURL fileURLWithPath:path] : nil;
 }
 
 -(NSURL *)URLForResource:(NSString *)name withExtension:(NSString *)ext subdirectory:(NSString *)subpath localization:(NSString *)localizationName
 {
     NSString *path = [self pathForResource: name ofType: ext inDirectory: subpath forLocalization: localizationName];
-    return [NSURL fileURLWithPath: path];
+    return path ? [NSURL fileURLWithPath:path] : nil;
 }
 
 -(NSString *)pathForResourceFile:(NSString *)file inDirectory:(NSString *)directory {
@@ -941,9 +941,30 @@ static NSString *baseLanguage(NSString *name) {
    return path;
 }
 
+/* The resource in one localization: its .lproj directory (in the
+   subdirectory, when one is given), then the resources that are not
+   localized. No localization is the same as the method without one. */
 -(NSString *)pathForResource:(NSString *)name ofType:(NSString *)type inDirectory:(NSString *)path forLocalization:(NSString *)localization {
-   NSUnimplementedMethod();
-   return 0;
+   if([localization length]==0)
+    return [self pathForResource:name ofType:type inDirectory:path];
+
+   if([type length] && [[name pathExtension] isEqualToString:type])
+    name=[name stringByDeletingPathExtension];
+   if([name length]==0)
+    return [[self pathsForResourcesOfType:type inDirectory:path forLocalization:localization] firstObject];
+
+   NSString *file=[type length] ? [name stringByAppendingPathExtension:type] : name;
+   NSString *directory=[self resourcePath];
+
+   if([path length])
+    directory=[directory stringByAppendingPathComponent:path];
+   NSString *candidate=[[directory stringByAppendingPathComponent:[localization stringByAppendingPathExtension:@"lproj"]] stringByAppendingPathComponent:file];
+   if([[NSFileManager defaultManager] fileExistsAtPath:candidate])
+    return candidate;
+   candidate=[directory stringByAppendingPathComponent:file];
+   if([[NSFileManager defaultManager] fileExistsAtPath:candidate])
+    return candidate;
+   return nil;
 }
 
 -(NSString *)pathForResource:(NSString *)name ofType:(NSString *)type {
@@ -972,9 +993,14 @@ static NSString *baseLanguage(NSString *name) {
    return result;
 }
 
+/* The resources of the type in one localization's .lproj directory. */
 -(NSArray *)pathsForResourcesOfType:(NSString *)type inDirectory:(NSString *)path forLocalization:(NSString *)localization {
-   NSUnimplementedMethod();
-   return 0;
+   if([localization length]==0)
+    return [self pathsForResourcesOfType:type inDirectory:path];
+
+   NSString *lproj=[localization stringByAppendingPathExtension:@"lproj"];
+
+   return [self pathsForResourcesOfType:type inDirectory:[path length] ? [path stringByAppendingPathComponent:lproj] : lproj];
 }
 
 -(NSString *)localizedStringForKey:(NSString *)key value:(NSString *)value table:(NSString *)table {

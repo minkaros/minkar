@@ -142,6 +142,15 @@ typedef enum {
 - (void)strikethroughGlyphRange:(NSRange)glyphRange strikethroughType:(NSInteger)strikethroughVal lineFragmentRect:(NSRect)lineRect lineFragmentGlyphRange:(NSRange)lineGlyphRange containerOrigin:(NSPoint)containerOrigin;
 
 - (CGFloat)defaultLineHeightForFont:(NSFont *)font;
+/* Where the typesetter puts the baseline below the top of a line in the font. */
+- (CGFloat)defaultBaselineOffsetForFont:(NSFont *)font API_AVAILABLE(macos(10.4));
+
+/* Minkar: one glyph per character, as the glyph generator makes them. */
+- (NSUInteger)glyphIndexForCharacterAtIndex:(NSUInteger)charIndex API_AVAILABLE(macos(10.5));
+- (NSUInteger)characterIndexForPoint:(NSPoint)point inTextContainer:(NSTextContainer *)container fractionOfDistanceBetweenInsertionPoints:(CGFloat *)partialFraction API_AVAILABLE(macos(10.5));
+- (void)invalidateLayoutForCharacterRange:(NSRange)charRange actualCharacterRange:(NSRangePointer)actualCharRange API_AVAILABLE(macos(10.5));
+- (NSRect)lineFragmentUsedRectForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(NSRangePointer)effectiveGlyphRange withoutAdditionalLayout:(BOOL)flag API_AVAILABLE(macos(10.5));
+- (void)enumerateEnclosingRectsForGlyphRange:(NSRange)glyphRange withinSelectedGlyphRange:(NSRange)selectedRange inTextContainer:(NSTextContainer *)textContainer usingBlock:(void (NS_NOESCAPE ^)(NSRect rect, BOOL *stop))block API_AVAILABLE(macos(10.11));
 
 - (NSDictionary *)temporaryAttributesAtCharacterIndex:(NSUInteger)charIndex effectiveRange:(NSRangePointer)effectiveCharRange;
 - (void)setTemporaryAttributes:(NSDictionary *)attrs forCharacterRange:(NSRange)charRange;

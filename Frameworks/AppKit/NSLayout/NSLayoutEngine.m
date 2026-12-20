@@ -302,7 +302,7 @@ static BOOL findNeeded(NSView *view,NSHashTable *needed,NSHashTable *named) {
    identifier, among the view's layout guides) is its bounds less its
    safeAreaInsets, required. The view's variables are its alignment
    rectangle: its bounds are that rectangle out by alignmentRectInsets. */
-static NSString * const NSLayoutSafeAreaGuideIdentifier=@"NSViewSafeAreaLayoutGuide";
+NSString * const NSLayoutSafeAreaGuideIdentifier=@"NSViewSafeAreaLayoutGuide";
 
 static void placeSafeAreaGuide(NSLayoutPass *pass,NSView *view,NSLayoutGuide *guide) {
    int          v=firstVariable(pass,view),g=firstVariable(pass,guide);

@@ -26,3 +26,27 @@ responsibility_spawnattrs_setdisclaim(void **attrs, bool disclaim)
 		return EINVAL;
 	return 0;
 }
+
+/*
+ * The process responsible for pid (the one whose privacy permissions and
+ * attribution it uses). Minkar does not delegate responsibility between
+ * processes yet: each one is responsible for itself, also when it was
+ * spawned with responsibility_spawnattrs_setdisclaim. A pid that names no
+ * process fails with -1 and ESRCH.
+ */
+#include <signal.h>
+#include <sys/types.h>
+
+pid_t responsibility_get_pid_responsible_for_pid(pid_t pid);
+
+pid_t
+responsibility_get_pid_responsible_for_pid(pid_t pid)
+{
+	if (pid <= 0) {
+		errno = ESRCH;
+		return -1;
+	}
+	if (kill(pid, 0) != 0 && errno != EPERM)
+		return -1;
+	return pid;
+}

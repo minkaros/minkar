@@ -3,6 +3,7 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/CATransform3D.h>
 #import <QuartzCore/CAAction.h>
+#include <os/availability.h>
 #import <OpenGL/OpenGL.h>
 
 @class CAAnimation, CALayerContext;
@@ -169,6 +170,13 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 @property float shadowOpacity;
 @property CGSize shadowOffset;
 @property CGFloat shadowRadius;
+/* The shadow's shape (CALayer reference documentation, its shadowPath
+   page, written from the session's knowledge of that page, without
+   network access to fetch it; to be checked by the audit). NULL by
+   default; the layer keeps (retains) the path it is given. Kept outside
+   the instance variables. Minkar's renderers draw no shadow yet, so it is
+   kept and given back only. */
+@property CGPathRef shadowPath API_AVAILABLE(macos(10.7));
 
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
 

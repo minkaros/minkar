@@ -28,6 +28,8 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <Onyx2D/O2ColorSpace.h>
+#import <QuartzCore/CABase.h>
+#include <math.h>
 
 NSString * const NSScreenColorSpaceDidChangeNotification = @"NSScreenColorSpaceDidChangeNotification";
 
@@ -176,6 +178,39 @@ extern NSRect NSMinkarAlignRectToPixels(NSRect rect,NSAlignmentOptions options);
 
 -(id)description {
    return [NSString stringWithFormat:@"< %@ - frame %@, visible %@>", [super description], NSStringFromRect(_frame), NSStringFromRect(_visibleFrame)];
+}
+
+/* The current mode's refresh rate, 60 Hz when it does not say (a
+   virtual display). */
+-(double)_minkarRefreshRate {
+    CGDirectDisplayID display = [[_deviceDescription objectForKey:@"NSScreenNumber"] unsignedIntValue];
+    CGDisplayModeRef  mode = CGDisplayCopyDisplayMode(display);
+    double            rate = mode != NULL ? CGDisplayModeGetRefreshRate(mode) : 0;
+
+    CGDisplayModeRelease(mode);
+    return rate >= 1 ? rate : 60;
+}
+
+-(NSInteger)maximumFramesPerSecond {
+    return (NSInteger)lround([self _minkarRefreshRate]);
+}
+
+-(NSTimeInterval)minimumRefreshInterval {
+    return 1.0 / [self _minkarRefreshRate];
+}
+
+-(NSTimeInterval)maximumRefreshInterval {
+    return [self minimumRefreshInterval];
+}
+
+-(NSTimeInterval)displayUpdateGranularity {
+    return [self minimumRefreshInterval];
+}
+
+/* The start of the current frame, on the CACurrentMediaTime clock. */
+-(NSTimeInterval)lastDisplayUpdateTimestamp {
+    NSTimeInterval interval = [self minimumRefreshInterval];
+    return floor(CACurrentMediaTime() / interval) * interval;
 }
 
 @end

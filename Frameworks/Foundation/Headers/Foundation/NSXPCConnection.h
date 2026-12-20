@@ -105,6 +105,12 @@ typedef NS_OPTIONS(NSUInteger, NSXPCConnectionOptions) {
 // block runs once every message sent before it has been sent.
 - (void)scheduleSendBarrierBlock:(void (^)(void))block;
 
+// Messages (and replies) from the other process are taken only while its
+// code satisfies requirement (a code signing requirement, in the
+// requirement language); when it does not, or it cannot be checked, the
+// connection is invalidated. A requirement that does not compile raises.
+- (void)setCodeSigningRequirement:(NSString *)requirement API_AVAILABLE(macos(13.0));
+
 @end
 
 // Listens for new connections: to a service of the app's bundle, to a
@@ -126,6 +132,12 @@ typedef NS_OPTIONS(NSUInteger, NSXPCConnectionOptions) {
 - (void)resume;
 - (void)suspend;
 - (void)invalidate;
+
+// New connections whose process does not satisfy requirement (or cannot be
+// checked) are invalidated before the delegate sees them, and the
+// connections accepted keep the requirement for their messages. A
+// requirement that does not compile raises.
+- (void)setConnectionCodeSigningRequirement:(NSString *)requirement API_AVAILABLE(macos(13.0));
 
 @end
 

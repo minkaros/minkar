@@ -32,7 +32,8 @@ SRCS= \
 	CAWindowOpenGLContext.m \
 	CATransformLayer.m \
 	CAEDRMetadata.m \
-	CAMetalDisplayLink.m
+	CAMetalDisplayLink.m \
+	CAContext.m
 
 HEADERS= \
 	CAAction.h \

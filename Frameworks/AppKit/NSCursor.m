@@ -312,6 +312,26 @@ void _NSForgetCursorImages(void) {
    return shared;
 }
 
++(NSCursor *)zoomInCursor {
+   static NSCursor *shared=nil;
+
+   @synchronized(self){
+    if(shared==nil)
+     shared=[[self alloc] initWithName:NSStringFromSelector(_cmd)];
+   }
+   return shared;
+}
+
++(NSCursor *)zoomOutCursor {
+   static NSCursor *shared=nil;
+
+   @synchronized(self){
+    if(shared==nil)
+     shared=[[self alloc] initWithName:NSStringFromSelector(_cmd)];
+   }
+   return shared;
+}
+
 +(void)hide {
    [[NSDisplay currentDisplay] hideCursor];
 }

@@ -50,5 +50,8 @@ APPKIT_EXPORT NSNotificationName const NSTextInputContextKeyboardSelectionDidCha
 - (BOOL)handleEvent:(NSEvent *)event;
 - (void)discardMarkedText;
 - (void)invalidateCharacterCoordinates;
+/* The client tells the context around a scroll or a zoom (API 23). */
+- (void)textInputClientWillStartScrollingOrZooming API_AVAILABLE(macos(14.0));
+- (void)textInputClientDidEndScrollingOrZooming API_AVAILABLE(macos(14.0));
 
 @end

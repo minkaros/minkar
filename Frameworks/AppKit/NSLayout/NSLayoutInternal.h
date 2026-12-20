@@ -69,3 +69,7 @@ NSSize NSLayoutEngineFittingSize(NSView *view);
 // to the superview's edge.
 #define NSLayoutStandardSpacing 8.0
 #define NSLayoutStandardSuperviewSpacing 20.0
+
+/* The identifier of a view's safe area guide among its layout guides
+   (NSLayoutEngine.m places it; -safeAreaLayoutGuide makes it). */
+extern NSString * const NSLayoutSafeAreaGuideIdentifier;

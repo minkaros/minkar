@@ -252,6 +252,58 @@ static NSUInteger optionIndexForResponse(NSModalResponse response) {
    [_nextResponder performSelector:_cmd withObject:event];
 }
 
+-(void)magnifyWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)rotateWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)swipeWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)smartMagnifyWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)beginGestureWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)endGestureWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)pressureChangeWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)touchesBeganWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)touchesMovedWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)touchesEndedWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)touchesCancelledWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)quickLookWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
+-(void)changeModeWithEvent:(NSEvent *)event {
+   [_nextResponder performSelector:_cmd withObject:event];
+}
+
 -(void)mouseUp:(NSEvent *)event {
    [_nextResponder performSelector:_cmd withObject:event];
 }

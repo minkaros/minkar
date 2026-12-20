@@ -24,3 +24,13 @@ code is imported, so NOTICE does not list it.
   the fetches are noisy stubs (NSUnimplementedMethod, <Foundation/NSRaise.h>)
   that fail with CNErrorCodeAuthorizationDenied. CNLabeledValue is not
   archived: its archive keys have no source.
+- Added in a clean room on 19 Dec 2026 (group cr/iterm2-selectors), from
+  the same documentation, its pages for
+  -[CNContactStore unifiedMeContactWithKeysToFetch:error:] and
+  +[CNContactFormatter descriptorForRequiredKeysForStyle:] (written from
+  the session's knowledge of them, without network access; to be checked
+  by the audit). Which methods: the selector list of iTerm2
+  (~/iterm2-selectores.txt). The me card is refused as the other fetches
+  are (CNErrorCodeAuthorizationDenied). The strings of the three phonetic
+  name keys the formatter's descriptor holds have no source: each holds
+  its own name, marked MINKAR-INTERFACE-UNSOURCED.

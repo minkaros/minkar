@@ -49,4 +49,13 @@ static NSError *denied(void) {
     return nil;
 }
 
+/* There is no contacts database, so no card is the user's; access is
+   refused first, as for every fetch. */
+- (id)unifiedMeContactWithKeysToFetch:(NSArray *)keys error:(NSError **)error {
+    NSUnimplementedMethod();
+    if (error != NULL)
+        *error = denied();
+    return nil;
+}
+
 @end

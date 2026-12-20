@@ -12,6 +12,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSParagraphStyle.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSTextTab.h>
+#import <objc/runtime.h>
+
+/* Minkar: state kept beside the instance variables (apps subclass the
+   class, so its layout does not change), copied with the style. */
+static char tighteningKey;
+static char usesDefaultHyphenationKey;
+
+void _NSParagraphStyleCopyAssociatedState(NSParagraphStyle *style,NSParagraphStyle *other) {
+   objc_setAssociatedObject(style,&tighteningKey,objc_getAssociatedObject(other,&tighteningKey),OBJC_ASSOCIATION_RETAIN);
+   objc_setAssociatedObject(style,&usesDefaultHyphenationKey,objc_getAssociatedObject(other,&usesDefaultHyphenationKey),OBJC_ASSOCIATION_RETAIN);
+}
+
+void _NSParagraphStyleSetUsesDefaultHyphenation(NSParagraphStyle *style,BOOL flag) {
+   objc_setAssociatedObject(style,&usesDefaultHyphenationKey,[NSNumber numberWithBool:flag],OBJC_ASSOCIATION_RETAIN);
+}
 
 @implementation NSParagraphStyle
 
@@ -41,7 +56,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 -(void)_initWithDefaults {
-   _writingDirection=NSWritingDirectionLeftToRight;
+   /* Minkar: natural, as the public page for defaultParagraphStyle gives
+      it (written from the session's knowledge of that page, without network
+      access to fetch it; to be checked by the audit). The typesetter takes
+      natural as the direction the paragraph's text gives, what it did for
+      every paragraph before; left to right and right to left now set it. */
+   _writingDirection=NSWritingDirectionNatural;
    _paragraphSpacing=0;
    _paragraphSpacingBefore=0;
    _textBlocks=nil;
@@ -64,7 +84,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 -initWithCoder:(NSCoder *)coder {
    if([coder allowsKeyedCoding]){
-           _writingDirection = [coder decodeIntForKey: @"BaseWritingDirection"];
+           /* Minkar: an archive without the key is natural, the default. */
+           _writingDirection = [coder containsValueForKey: @"BaseWritingDirection"]?[coder decodeIntForKey: @"BaseWritingDirection"]:NSWritingDirectionNatural;
            _paragraphSpacing = [coder decodeFloatForKey: @"ParagraphSpacing"];
            _paragraphSpacingBefore = [coder decodeFloatForKey: @"ParagraphSpacingBefore"];
            _textBlocks = [[coder decodeObjectForKey: @"Blocks"] retain];
@@ -117,6 +138,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    _tabStops=[other->_tabStops copy];
    _hyphenationFactor=other->_hyphenationFactor;
    _tighteningFactorForTruncation=other->_tighteningFactorForTruncation;
+   _NSParagraphStyleCopyAssociatedState(self,other);
    return self;
 }
 
@@ -254,6 +276,13 @@ static inline id mutableCopyWithZone(NSParagraphStyle *self,NSZone *zone){
    return _tighteningFactorForTruncation;
 }
 
+/* API 23 (written from the session's knowledge of the public page for
+   NSParagraphStyle usesDefaultHyphenation, without network access to fetch
+   it; to be checked by the audit): NO unless set. */
+-(BOOL)usesDefaultHyphenation {
+   return [objc_getAssociatedObject(self,&usesDefaultHyphenationKey) boolValue];
+}
+
 - (BOOL)isEqual:(id)object
 {
     if (self == object)  {
@@ -279,6 +308,8 @@ static inline id mutableCopyWithZone(NSParagraphStyle *self,NSZone *zone){
             _defaultTabInterval == other->_defaultTabInterval &&
             _hyphenationFactor == other->_hyphenationFactor &&
             _tighteningFactorForTruncation == other->_tighteningFactorForTruncation &&
+            [self usesDefaultHyphenation] == [other usesDefaultHyphenation] &&
+            [self allowsDefaultTighteningForTruncation] == [other allowsDefaultTighteningForTruncation] &&
             (_tabStops == other->_tabStops || [_tabStops isEqual:other->_tabStops]) &&
             (_textBlocks == other->_textBlocks || [_textBlocks isEqual:other->_textBlocks]) &&
             (_textLists == other->_textLists || [_textLists isEqual:other->_textLists]));
@@ -319,9 +350,6 @@ static inline id mutableCopyWithZone(NSParagraphStyle *self,NSZone *zone){
 }
 
 @end
-
-#import <objc/runtime.h>
-static char tighteningKey;
 
 @implementation NSParagraphStyle (MinkarTightening)
 -(BOOL)allowsDefaultTighteningForTruncation { return [objc_getAssociatedObject(self,&tighteningKey) boolValue]; }

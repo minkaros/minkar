@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Foundation/NSObject.h>
 #import <Foundation/NSGeometry.h>
+#include <os/availability.h>
 
 @class NSImage, NSColor, NSEvent;
 
@@ -64,6 +65,9 @@ typedef NS_OPTIONS(NSUInteger, NSCursorFrameResizeDirections) {
 @property (class, readonly, strong) NSCursor *dragCopyCursor;
 @property (class, readonly, strong) NSCursor *dragLinkCursor;
 @property (class, readonly, strong) NSCursor *operationNotAllowedCursor;
+/* API 24: a magnifying glass with a plus, and with a minus. */
+@property (class, readonly, strong) NSCursor *zoomInCursor API_AVAILABLE(macos(15.0));
+@property (class, readonly, strong) NSCursor *zoomOutCursor API_AVAILABLE(macos(15.0));
 
 + (void)hide;
 + (void)unhide;

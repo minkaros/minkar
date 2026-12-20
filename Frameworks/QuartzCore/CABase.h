@@ -15,3 +15,12 @@ typedef struct CAFrameRateRange {
 } CAFrameRateRange;
 
 CA_EXPORT CAFrameRateRange CAFrameRateRangeMake(float minimum, float maximum, float preferred);
+
+/* Minkar: the default range (its name from the CAFrameRateRange reference
+   documentation; see the definition for its value), and whether two
+   ranges are the same (their three members equal), from the
+   CAFrameRateRangeIsEqualToRange page; both API 21, written from the
+   session's knowledge of those pages, without network access to fetch
+   them; to be checked by the audit. */
+CA_EXPORT const CAFrameRateRange CAFrameRateRangeDefault;
+CA_EXPORT bool CAFrameRateRangeIsEqualToRange(CAFrameRateRange range, CAFrameRateRange other);

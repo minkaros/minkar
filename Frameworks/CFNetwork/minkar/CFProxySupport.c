@@ -9,6 +9,7 @@
  */
 
 #include "CFProxySupport.h"
+#include "CFNetworkErrors.h"
 #include <dlfcn.h>
 #include <stdlib.h>
 
@@ -185,7 +186,7 @@ static CFErrorRef unsupportedScript(void) {
     const void *k = kCFErrorDescriptionKey, *v = CFSTR("Proxy auto-configuration scripts are not supported");
     CFDictionaryRef info = CFDictionaryCreate(kCFAllocatorDefault, &k, &v, 1, &kCFTypeDictionaryKeyCallBacks,
                                               &kCFTypeDictionaryValueCallBacks);
-    CFErrorRef error = CFErrorCreate(kCFAllocatorDefault, CFSTR("kCFErrorDomainCFNetwork"), 1, info);
+    CFErrorRef error = CFErrorCreate(kCFAllocatorDefault, kCFErrorDomainCFNetwork, 1, info);
     CFRelease(info);
     return error;
 }

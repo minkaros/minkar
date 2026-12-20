@@ -14,7 +14,8 @@
 # Combine.X, and @inlinable goes (OpenCombine is not written for library
 # evolution, which does not let an inlinable initializer set a resilient
 # type's stored properties); its GENERATED-*.swift files stand in for
-# the gyb templates.
+# the gyb templates. Sources/ holds Minkar's own additions (BSD-2-Clause)
+# for what OpenCombine does not have (Publishers.MergeMany).
 
 SUBDIR =
 FETCH =		sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh
@@ -58,7 +59,10 @@ ${HELPERS}/module.modulemap: ${SRC}/.minkar-patches
 	rsync -cL ${SRC}/Sources/COpenCombineHelpers/include/COpenCombineHelpers.h ${HELPERS}/
 	printf 'module COpenCombineHelpers [system] {\n  header "COpenCombineHelpers.h"\n  export *\n}\n' > ${.TARGET}
 
-${.OBJDIR}/Combine.o: ${HELPERS}/module.modulemap
+# Minkar's own sources (BSD-2-Clause), for what OpenCombine lacks.
+MINKAR_SOURCES = Publishers.MergeMany.swift
+
+${.OBJDIR}/Combine.o: ${HELPERS}/module.modulemap ${MINKAR_SOURCES:S,^,${.CURDIR}/Sources/,}
 	rm -rf ${MODULE} && mkdir -p ${MODULE}
 	${TOOLENV} ${TC}/swiftc -frontend -c -O -parse-as-library -enable-library-evolution -language-mode 5 \
 	    -module-name Combine -target ${TRIPLE} \
@@ -67,7 +71,8 @@ ${.OBJDIR}/Combine.o: ${HELPERS}/module.modulemap
 	    -emit-module-path ${MODULE}/${MODTRIPLE}.swiftmodule \
 	    -emit-module-interface-path ${MODULE}/${MODTRIPLE}.swiftinterface \
 	    -emit-module-doc-path ${MODULE}/${MODTRIPLE}.swiftdoc \
-	    $$(find ${SRC}/Sources/OpenCombine -name '*.swift' | sort) -o ${.TARGET}
+	    $$(find ${SRC}/Sources/OpenCombine -name '*.swift' | sort) \
+	    ${MINKAR_SOURCES:S,^,${.CURDIR}/Sources/,} -o ${.TARGET}
 	# swiftc leaves an unchanged object as it was, with its old date: it
 	# would be out of date (and compiled again) in every build.
 	touch ${.TARGET}
