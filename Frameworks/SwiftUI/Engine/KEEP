@@ -1,0 +1,114 @@
+# What of SwiftCrossUI v0.11.0's Sources is built (prepare.sh), and nothing
+# else: the engine, and of the views and modifiers only those iTerm2's
+# imports ask for (SU2 step 2, decided 21 Dec 2026). What IINA or UTM ask
+# for comes in at its app's turn, with its test. A path ending in / is a
+# whole directory. What is left out, and why, is in _PROVENANCE.
+
+# The engine: layout, the view graph, the internal state, the environment.
+SwiftCrossUI/Layout/
+SwiftCrossUI/ViewGraph/
+SwiftCrossUI/Extensions/
+SwiftCrossUI/Logging.swift
+SwiftCrossUI/_RemoveGlobalActorIsolation.swift
+SwiftCrossUI/Environment/Environment.swift
+SwiftCrossUI/Environment/EnvironmentValues.swift
+SwiftCrossUI/State/Binding.swift
+SwiftCrossUI/State/Box.swift
+SwiftCrossUI/State/Cancellable.swift
+SwiftCrossUI/State/DynamicKeyPath.swift
+SwiftCrossUI/State/DynamicProperty.swift
+SwiftCrossUI/State/DynamicPropertyUpdater.swift
+SwiftCrossUI/State/ForEachField.swift
+SwiftCrossUI/State/ModelObserver.swift
+SwiftCrossUI/State/State.swift
+SwiftCrossUI/State/StateImpl.swift
+SwiftCrossUI/Values/Alignment.swift
+SwiftCrossUI/Values/Angle.swift
+SwiftCrossUI/Values/Axis.swift
+SwiftCrossUI/Values/Color/
+SwiftCrossUI/Values/ColorScheme.swift
+SwiftCrossUI/Values/DeviceClass.swift
+SwiftCrossUI/Values/Edge.swift
+SwiftCrossUI/Values/Font.swift
+SwiftCrossUI/Values/GeometryProxy.swift
+SwiftCrossUI/Values/HorizontalAlignment.swift
+SwiftCrossUI/Values/LineLimit.swift
+SwiftCrossUI/Values/MainActorBox.swift
+SwiftCrossUI/Values/Orientation.swift
+SwiftCrossUI/Values/Meta.swift
+SwiftCrossUI/Values/Path.swift
+SwiftCrossUI/Values/StackAlignment.swift
+SwiftCrossUI/Values/TextStyle.swift
+SwiftCrossUI/Values/UncheckedSendable.swift
+SwiftCrossUI/Values/UnitPoint.swift
+SwiftCrossUI/Values/VerticalAlignment.swift
+
+# The backend's protocols, for what is built.
+SwiftCrossUI/Backend/AnyWidget.swift
+SwiftCrossUI/Backend/BackendFeatures.swift
+SwiftCrossUI/Backend/BackendFeatures/Core/
+SwiftCrossUI/Backend/BackendFeatures/Colors.swift
+SwiftCrossUI/Backend/BackendFeatures/Paths.swift
+SwiftCrossUI/Backend/BackendFeatures/PassiveViews/TextViews.swift
+SwiftCrossUI/Backend/BackendFeatures/ViewOpacity.swift
+SwiftCrossUI/Backend/BaseAppBackend.swift
+SwiftCrossUI/Backend/CastBackendMacro.swift
+
+# The views: the graph's base, and what iTerm2 asks for.
+SwiftCrossUI/Views/View.swift
+SwiftCrossUI/Views/TypeSafeView.swift
+SwiftCrossUI/Views/ElementaryView.swift
+SwiftCrossUI/Views/AnyView.swift
+SwiftCrossUI/Views/EmptyView.swift
+SwiftCrossUI/Views/Group.swift
+SwiftCrossUI/Views/OptionalView.swift
+SwiftCrossUI/Views/EitherView.swift
+SwiftCrossUI/Views/ForEach.swift
+SwiftCrossUI/Views/ViewContent.swift
+SwiftCrossUI/Views/HStack.swift
+SwiftCrossUI/Views/VStack.swift
+SwiftCrossUI/Views/ZStack.swift
+SwiftCrossUI/Views/Spacer.swift
+SwiftCrossUI/Views/GeometryReader.swift
+SwiftCrossUI/Views/Text.swift
+SwiftCrossUI/Views/Shapes/Shape.swift
+SwiftCrossUI/Views/Shapes/StyledShape.swift
+SwiftCrossUI/Views/Shapes/InsettableShape.swift
+SwiftCrossUI/Views/Shapes/RoundedRectangle.swift
+SwiftCrossUI/Views/Shapes/Rectangle.swift
+SwiftCrossUI/Views/Shapes/Circle.swift
+SwiftCrossUI/Views/Modifiers/Layout/FrameModifier.swift
+SwiftCrossUI/Views/Modifiers/Layout/PaddingModifier.swift
+SwiftCrossUI/Views/Modifiers/Layout/OverlayModifier.swift
+SwiftCrossUI/Views/Modifiers/Layout/BackgroundModifier.swift
+SwiftCrossUI/Views/Modifiers/EnvironmentModifier.swift
+SwiftCrossUI/Views/Modifiers/Style/FontModifier.swift
+SwiftCrossUI/Views/Modifiers/Style/ForegroundColorModifier.swift
+
+# The AppKit backend, for what is built.
+AppKitBackend/AppKitBackend.swift
+AppKitBackend/Features/Core.swift
+AppKitBackend/Features/CoreWindowing.swift
+AppKitBackend/Features/Colors.swift
+AppKitBackend/Features/GenericContainers.swift
+AppKitBackend/Features/Paths.swift
+AppKitBackend/Features/TextViews.swift
+AppKitBackend/Features/ViewOpacity.swift
+AppKitBackend/Features/Widgets.swift
+AppKitBackend/Helpers/Conversions.swift
+AppKitBackend/Helpers/NSCustomWindow.swift
+
+# DummyBackend, for the engine's tests.
+DummyBackend/DummyBackend.swift
+DummyBackend/BreadthFirstWidgetIterator.swift
+DummyBackend/Features/Core.swift
+DummyBackend/Features/CoreWindowing.swift
+DummyBackend/Features/Colors.swift
+DummyBackend/Features/GenericContainers.swift
+DummyBackend/Features/TextViews.swift
+DummyBackend/Features/Widgets.swift
+DummyBackend/Widgets/Widget.swift
+DummyBackend/Widgets/Container.swift
+DummyBackend/Widgets/TextView.swift
+DummyBackend/Widgets/Window.swift
+DummyBackend/Widgets/Rectangle.swift

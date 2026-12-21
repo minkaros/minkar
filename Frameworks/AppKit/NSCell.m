@@ -1088,7 +1088,19 @@ void NSDrawThreePartImage(NSRect frame,NSImage *startCap,NSImage *centerFill,NSI
 }
 
 #import <objc/runtime.h>
-static char sendMaskKey, menuKey, expansionKey;
+static char sendMaskKey, menuKey, expansionKey, accentKey;
+
+/* Minkar: a disabled cell that keeps the accent where an enabled one has it
+   (the arrows' end of a pop-up, a chosen segment), dimmed. Text Editor sets
+   it on its formatting controls, disabled for plain text. */
+@implementation NSCell (MinkarAccentWhenDisabled)
+-(BOOL)_keepsAccentWhenDisabled {
+   return [objc_getAssociatedObject(self,&accentKey) boolValue];
+}
+-(void)_setKeepsAccentWhenDisabled:(BOOL)flag {
+   objc_setAssociatedObject(self,&accentKey,flag?[NSNumber numberWithBool:YES]:nil,OBJC_ASSOCIATION_RETAIN);
+}
+@end
 
 @implementation NSCell (MinkarCellExtras)
 -(NSInteger)sendActionOn:(NSInteger)mask {
