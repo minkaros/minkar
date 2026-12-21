@@ -735,3 +735,20 @@ line 340; `kVTCompressionPropertyKey_EncoderID`, `_MaxKeyFrameIntervalDuration`,
 `media/gpu/mac/vt_video_encode_accelerator_mac.mm`, lines 437 to 2044). Firefox's and
 LibreOffice's HITheme code uses neither `HIThemeTextInfo` nor the focus rings. The other two
 feature keys were not taken by analogy with the three Firefox reads.
+
+**Fourteen frameworks and libraries (21 Dec 2026, group cr/unsourced-11).** None of the group's 17
+marks found a source, and all stay open: `libsandbox.c` (`sandbox_apply_container`),
+`CNContactFetchRequest.m`, `CNContactFormatter.m` and `CNContactStore.m` (Contacts),
+`GCController.m` (two: the strings, and `GCHapticDurationInfinite`), `ColorSyncProfile.c`,
+`CBManager.m`, `NSPersistentStoreCoordinator.m` (CoreData), `CHHapticPattern.m`, `MLFeatureValue.m`,
+`CMIOHardware.h`, `DCAppAttestService.m`, `ForceFeedbackConstants.h`, `MediaAccessibility.c`,
+`StoreKit.m` and `os.swift` (`OSAllocatedUnfairLock`). The same inputs as group cr/unsourced-9
+(above) and the tree were searched for each name, for each framework's name and for string
+literals with each framework's prefix, and none gives a value, a signature, a layout or a text.
+Chromium's `sandbox/mac/seatbelt.cc` (lines 59 and 199) declares and calls `sandbox_apply`, not
+`sandbox_apply_container`. The tree's mDNSResponder (`mDNSMacOSX/coreBLE.m`, lines 277, 284 and
+365) uses `CBCentralManagerScanOptionAllowDuplicatesKey` and
+`CBAdvertisementDataManufacturerDataKey` by symbol only; its literal `kCBAdvOptionUseFGInterval`
+(line 221) is another key and was not taken by analogy. libplatform's `os/lock.h` (Apache-2.0,
+line 82) says only that an `OSAllocatedUnfairLock` wraps the lock's memory at a stable address,
+which the tree's layout already does, not how the structure holds it.

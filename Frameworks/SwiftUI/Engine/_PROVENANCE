@@ -91,7 +91,19 @@ not built; by reason:
   Helpers/NSControl+ActionClosure.swift (their header gives a gist as
   their source, and the gist states no license; found 18 Dec 2026, after
   SU0b). Values measured on the reference platform
-  (Helpers/CustomColorWell.swift, the buttons' "tertiary" colour), the
-  DatePicker values and the window naming based on third-party research
-  are removed in SU2 step 3 from what is built; the controls that carry
-  them are not built now.
+  (Helpers/CustomColorWell.swift, the buttons' "tertiary" colour) and the
+  DatePicker values: the files that carry them are not built (SU2 step 3
+  checked the kept files: none of them is left there). When a control
+  that carries one comes in, it takes Atlas's value, or a value from a
+  cited public source or marked as unsourced. Window naming:
+  patches/0004 names the window with the engine's own prefix and lets
+  AppKit restore its frame; the reading of the saved frame's format from
+  the user defaults is removed, and WindowGroup's naming (Scenes/) is not
+  built.
+
+Values that stay, with the source their files cite: the named colours
+(Values/Color/Color+Representation.swift) and the text styles' sizes
+(Values/TextStyle.swift) cite the public human interface guidelines'
+colour and typography pages. The stacks' default spacing (10), Spacer's
+ideal length (8) and Circle's ideal diameter (10) come from SwiftCrossUI
+with no source cited in its files.
