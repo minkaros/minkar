@@ -15,7 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     BOOL _canChooseDirectories;
     BOOL _canChooseFiles;
     BOOL _resolvesAliases;
-    /* Minkar's panel: the folder's list, the types asked for. */
+    /* Minkar's panel: its browser (NSOpenPanelBrowser), the types asked for. */
     id _fileList;
     NSArray *_types;
 }
