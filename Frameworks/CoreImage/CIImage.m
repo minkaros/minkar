@@ -20,6 +20,9 @@ CIImage *CIImageWithFilter(CIFilter *filter) {
 -(void)dealloc {
    [_input release];
    [_background release];
+   [_kernel release];
+   [_arguments release];
+   [_roiCallback release];
    if(_pixelBuffer!=NULL)
     CVPixelBufferRelease(_pixelBuffer);
    [super dealloc];
@@ -44,6 +47,19 @@ static _CIImageRecipe *newRecipe(CIImageRecipeKind kind,CIImage *input) {
    recipe->_transform=CGAffineTransformIdentity;
    recipe->_rect=CGRectNull;
    return recipe;
+}
+
+CIImage *CIImageWithKernel(id kernel,NSArray *arguments,CGRect extent,id roiCallback) {
+   _CIImageRecipe *recipe=newRecipe(CIImageRecipeKernel,nil);
+   CIImage        *image;
+
+   recipe->_kernel=[kernel retain];
+   recipe->_arguments=[arguments copy];
+   recipe->_roiCallback=[roiCallback copy];
+   recipe->_rect=extent;
+   image=imageWithRecipe(recipe);
+   [recipe release];
+   return image;
 }
 
 /* An image with nothing in it has an empty extent, as emptyImage's. */
@@ -89,6 +105,10 @@ static CGRect recipeExtent(_CIImageRecipe *recipe) {
 
     case CIImageRecipePixelBuffer:
      return CGRectMake(0,0,CVPixelBufferGetWidth(recipe->_pixelBuffer),CVPixelBufferGetHeight(recipe->_pixelBuffer));
+
+    case CIImageRecipeKernel:
+     return CGRectIsInfinite(recipe->_rect)?CGRectInfinite:
+      ((CGRectIsNull(recipe->_rect) || CGRectIsEmpty(recipe->_rect))?CGRectZero:CGRectStandardize(recipe->_rect));
    }
    return CGRectZero;
 }

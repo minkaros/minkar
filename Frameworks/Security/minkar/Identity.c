@@ -72,16 +72,20 @@ OSStatus SecIdentityCopyPrivateKey(SecIdentityRef identityRef, SecKeyRef *privat
     return errSecSuccess;
 }
 
+static OSStatus copyIdentityFor(CFTypeRef keychainOrArray, SecCertificateRef certificate, uint32_t keyUsage,
+                                SecIdentityRef *identity);
+
 /* An identity needs the certificate's private key from a keychain: the
- * keychains keep passwords only, so none has it. */
+ * key item whose application label is the certificate's public key hash
+ * (group cr/cyberduck-skim-swift, 19 Dec 2026; until then the keychain
+ * kept no keys and this found none). */
 OSStatus SecIdentityCreateWithCertificate(CFTypeRef keychainOrArray, SecCertificateRef certificateRef,
                                           SecIdentityRef *identityRef) {
-    (void)keychainOrArray;
     if (identityRef != NULL)
         *identityRef = NULL;
     if (certificateRef == NULL || identityRef == NULL || CFGetTypeID(certificateRef) != SecCertificateGetTypeID())
         return errSecParam;
-    return errSecItemNotFound;
+    return copyIdentityFor(keychainOrArray, certificateRef, 0, identityRef);
 }
 
 /*
@@ -204,6 +208,172 @@ SecIdentityRef SecIdentityCopyPreferred(CFStringRef name, CFArrayRef keyUsage, C
     }
     CFRelease(certificate);
     return identity;
+}
+
+/* The public key hash of a certificate (kSecAttrPublicKeyHash of its
+   keychain item, Keychain.c): the label its private key is kept with. */
+CFDataRef _SecCertificateCopyPublicKeyHash(SecCertificateRef certificate) {
+    return certificate != NULL ? copyKeyLabel(certificate) : NULL;
+}
+
+/* ---- Identity searches (SecIdentitySearch.h) ---- */
+
+/*
+ * Group cr/cyberduck-skim-swift, 19 Dec 2026 (Cyberduck imports
+ * SecIdentitySearchCreate and SecIdentitySearchCopyNext). The functions and
+ * their documented behaviour are those of the tree's APSL 2.0 Security
+ * (OSX/libsecurity_keychain/lib/SecIdentitySearch.h): the identities of the
+ * keychains given (or of the search list, NULL), narrowed to those whose
+ * key allows every use in keyUsage (0: every identity; CSSM_KEYUSE_ANY:
+ * only those usable for every operation), one by one, then
+ * errSecItemNotFound.
+ *
+ * An identity is a certificate item of the keychain and the private key
+ * item labelled with its public key hash (Keychain.c). What a key allows
+ * is Minkar's own reading of the CSSM_KEYUSE bits (cssmtype.h, APSL 2.0):
+ * what its algorithm can do with the pair (RSA: encrypting, decrypting,
+ * signing, verifying, with recovery, wrapping and unwrapping; EC: signing,
+ * verifying and deriving), less what the key item says it may not
+ * (kSecAttrCanEncrypt, kSecAttrCanDecrypt or kSecAttrCanSign false).
+ */
+enum {
+    kUseEncrypt = 0x00000001, kUseDecrypt = 0x00000002, kUseSign = 0x00000004, kUseVerify = 0x00000008,
+    kUseSignRecover = 0x00000010, kUseVerifyRecover = 0x00000020, kUseWrap = 0x00000040,
+    kUseUnwrap = 0x00000080, kUseDerive = 0x00000100, kUseAny = 0x80000000,
+    kUseAll = 0x000001ff
+};
+
+static Boolean isFalse(CFDictionaryRef attributes, CFStringRef key) {
+    CFTypeRef v = CFDictionaryGetValue(attributes, key);
+    return v != NULL && CFGetTypeID(v) == CFBooleanGetTypeID() && !CFBooleanGetValue(v);
+}
+
+static Boolean keyAllows(CFDictionaryRef attributes, uint32_t keyUsage) {
+    uint32_t wanted = (keyUsage & kUseAny) ? kUseAll : keyUsage, allowed;
+    CFTypeRef type = CFDictionaryGetValue(attributes, kSecAttrKeyType);
+    if (wanted == 0)
+        return true;
+    if (type != NULL && CFEqual(type, kSecAttrKeyTypeRSA))
+        allowed = kUseEncrypt | kUseDecrypt | kUseSign | kUseVerify | kUseSignRecover | kUseVerifyRecover |
+                  kUseWrap | kUseUnwrap;
+    else
+        allowed = kUseSign | kUseVerify | kUseDerive;
+    if (isFalse(attributes, kSecAttrCanEncrypt))
+        allowed &= ~(uint32_t)(kUseEncrypt | kUseWrap);
+    if (isFalse(attributes, kSecAttrCanDecrypt))
+        allowed &= ~(uint32_t)(kUseDecrypt | kUseUnwrap);
+    if (isFalse(attributes, kSecAttrCanSign))
+        allowed &= ~(uint32_t)(kUseSign | kUseSignRecover);
+    return (wanted & ~allowed) == 0;
+}
+
+/* The query's keychains: kSecMatchSearchList, unless the search list. */
+static void setKeychains(CFMutableDictionaryRef query, CFTypeRef keychainOrArray) {
+    if (keychainOrArray != NULL)
+        CFDictionarySetValue(query, kSecMatchSearchList, keychainOrArray);
+}
+
+static OSStatus copyIdentityFor(CFTypeRef keychainOrArray, SecCertificateRef certificate, uint32_t keyUsage,
+                                SecIdentityRef *identity) {
+    *identity = NULL;
+    CFDataRef label = copyKeyLabel(certificate);
+    if (label == NULL)
+        return errSecItemNotFound;
+    CFMutableDictionaryRef query = keyQuery(label);
+    CFRelease(label);
+    setKeychains(query, keychainOrArray);
+    CFDictionarySetValue(query, kSecReturnRef, kCFBooleanTrue);
+    CFDictionarySetValue(query, kSecReturnAttributes, kCFBooleanTrue);
+    CFTypeRef found = NULL;
+    OSStatus status = SecItemCopyMatching(query, &found);
+    CFRelease(query);
+    if (status != errSecSuccess)
+        return status;
+    CFTypeRef key = CFDictionaryGetValue(found, kSecValueRef);
+    if (key == NULL || CFGetTypeID(key) != SecKeyGetTypeID())
+        status = errSecItemNotFound;
+    else if (!keyAllows(found, keyUsage))
+        status = errSecItemNotFound;
+    else {
+        *identity = _SecIdentityCreate(certificate, (SecKeyRef)key);
+        status = *identity != NULL ? errSecSuccess : errSecAllocate;
+    }
+    CFRelease(found);
+    return status;
+}
+
+struct __SecIdentitySearch {
+    CFRuntimeBase base;
+    CFArrayRef identities;
+    CFIndex next;
+};
+
+static void identitySearchFinalize(CFTypeRef cf) {
+    struct __SecIdentitySearch *s = (struct __SecIdentitySearch *)cf;
+    if (s->identities != NULL)
+        CFRelease(s->identities);
+}
+
+SEC_TYPE(SecIdentitySearch, "SecIdentitySearch", identitySearchFinalize)
+
+OSStatus SecIdentitySearchCreate(CFTypeRef keychainOrArray, CSSM_KEYUSE keyUsage, SecIdentitySearchRef *searchRef) {
+    if (searchRef == NULL)
+        return errSecParam;
+    *searchRef = NULL;
+    CFMutableDictionaryRef query = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks,
+                                                             &kCFTypeDictionaryValueCallBacks);
+    CFDictionarySetValue(query, kSecClass, kSecClassCertificate);
+    CFDictionarySetValue(query, kSecMatchLimit, kSecMatchLimitAll);
+    CFDictionarySetValue(query, kSecReturnRef, kCFBooleanTrue);
+    setKeychains(query, keychainOrArray);
+    CFTypeRef certificates = NULL;
+    OSStatus status = SecItemCopyMatching(query, &certificates);
+    CFRelease(query);
+    if (status != errSecSuccess && status != errSecItemNotFound)
+        return status;
+    CFMutableArrayRef identities = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    for (CFIndex i = 0, n = certificates != NULL ? CFArrayGetCount(certificates) : 0; i < n; i++) {
+        CFTypeRef certificate = CFArrayGetValueAtIndex(certificates, i);
+        SecIdentityRef identity = NULL;
+        if (CFGetTypeID(certificate) != SecCertificateGetTypeID())
+            continue;
+        status = copyIdentityFor(keychainOrArray, (SecCertificateRef)certificate, keyUsage, &identity);
+        if (status != errSecSuccess && status != errSecItemNotFound)
+            break;
+        status = errSecSuccess;
+        if (identity != NULL) {
+            CFArrayAppendValue(identities, identity);
+            CFRelease(identity);
+        }
+    }
+    if (certificates != NULL)
+        CFRelease(certificates);
+    if (status != errSecSuccess && status != errSecItemNotFound) {
+        CFRelease(identities);
+        return status;
+    }
+    struct __SecIdentitySearch *s = _SecCreateInstance(SecIdentitySearchGetTypeID(), sizeof(struct __SecIdentitySearch));
+    if (s == NULL) {
+        CFRelease(identities);
+        return errSecAllocate;
+    }
+    s->identities = identities;
+    *searchRef = s;
+    return errSecSuccess;
+}
+
+OSStatus SecIdentitySearchCopyNext(SecIdentitySearchRef searchRef, SecIdentityRef *identity) {
+    struct __SecIdentitySearch *s = (struct __SecIdentitySearch *)searchRef;
+    if (identity != NULL)
+        *identity = NULL;
+    if (s == NULL || identity == NULL)
+        return errSecParam;
+    if (CFGetTypeID(searchRef) != SecIdentitySearchGetTypeID())
+        return errSecInvalidSearchRef;
+    if (s->next >= CFArrayGetCount(s->identities))
+        return errSecItemNotFound;
+    *identity = (SecIdentityRef)CFRetain(CFArrayGetValueAtIndex(s->identities, s->next++));
+    return errSecSuccess;
 }
 
 /* ---- Trust settings ---- */

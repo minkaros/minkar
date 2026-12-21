@@ -368,6 +368,10 @@ static CGImageRef createImageOfPixelBuffer(CVPixelBufferRef buffer) {
      [self _drawSourceOver:recipe bitmap:bitmap rect:rect];
      break;
 
+    case CIImageRecipeKernel:
+     CIKernelDrawRecipe(self,recipe,bitmap,rect);
+     break;
+
     case CIImageRecipePixelBuffer:{
       CGImageRef pixels=createImageOfPixelBuffer(recipe->_pixelBuffer);
 

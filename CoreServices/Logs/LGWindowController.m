@@ -5,10 +5,20 @@
  */
 
 #import "LGWindowController.h"
+#import "FilesColors.h"
+
+@interface NSWindow (MinkarTitlebar)
+- (void)_setTitlebarHeight:(CGFloat)height;
+@end
 
 #define MAX_MESSAGES 50000
 #define SIDEBAR 200
-#define BAR 56          /* the bar at the top: name, count, buttons, search */
+/* The bar at the top (the title bar, with the window's buttons, the
+   source's name and count, the buttons and the search in it): 39 points
+   high, its buttons 18 and its search field 23, as decided on 20 Dec 2026. */
+#define BAR 39
+#define BAR_BUTTON 18
+#define BAR_FIELD 23
 #define TABS 30         /* the messages' tabs under it */
 #define DETAIL 150      /* the selected message in full, with Info */
 
@@ -186,6 +196,24 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
     return text;
 }
 
+/* The bar: Files' grey, and a line under it. */
+@interface LGBarView : NSView
+@end
+
+@implementation LGBarView
+- (void)drawRect:(NSRect)dirty
+{
+    /* With an appearance theme, the theme's title bar and lines. */
+    BOOL theme = _NSAppearanceThemeActive();
+    [(theme ? [NSColor windowFrameColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.17 alpha:1]
+                                                        : FilesGray(0.82, 1)) set];
+    NSRectFill(dirty);
+    [(theme ? [NSColor separatorColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.09 alpha:1]
+                                                      : FilesGray(0.74, 1)) set];
+    NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
+}
+@end
+
 /* A thin line across (between the bar, the tabs and the list). */
 @interface LGRule : NSView
 @end
@@ -203,6 +231,52 @@ static NSColor *LGSidebarColor(void)
 {
     return [[NSColor windowBackgroundColor] blendedColorWithFraction:0.04 ofColor:[NSColor blackColor]];
 }
+
+/* The sidebar's list: the chosen row a rounded shape inside the row, as
+   Files' sidebar (asked for on 20 Dec 2026). */
+@interface LGSidebarTable : NSTableView
+@end
+
+@implementation LGSidebarTable
+- (void)highlightSelectionInClipRect:(NSRect)clip
+{
+    BOOL emphasized = [[self window] isKeyWindow] && [[self window] firstResponder] == self;
+    /* Without the keyboard: a grey that stands out from the sidebar's
+       (darker in the light appearance; asked for on 20 Dec 2026). */
+    [(emphasized ? [NSColor alternateSelectedControlColor]
+                 : FilesDark() ? [NSColor unemphasizedSelectedContentBackgroundColor]
+                               : [NSColor colorWithGenericGamma22White:0.76 alpha:1]) setFill];
+    NSIndexSet *rows = [self selectedRowIndexes];
+    for (NSUInteger row = [rows firstIndex]; row != NSNotFound; row = [rows indexGreaterThanIndex:row]) {
+        NSRect r = NSInsetRect([self rectOfRow:(NSInteger)row], 8, 1);
+        if (NSIntersectsRect(r, clip))
+            [[NSBezierPath bezierPathWithRoundedRect:r xRadius:5 yRadius:5] fill];
+    }
+}
+@end
+
+/* The sidebar's text in the middle of its row (and so of the chosen
+   row's shape), not at its top. */
+@interface LGSidebarCell : NSTextFieldCell
+@end
+
+@implementation LGSidebarCell
+- (NSRect)titleRectForBounds:(NSRect)bounds
+{
+    NSRect r = [super titleRectForBounds:bounds];
+    CGFloat h = ceil([[self attributedStringValue] size].height);
+    if (h > 0 && h < NSHeight(r)) {
+        r.origin.y += floor((NSHeight(r) - h) / 2);
+        r.size.height = h;
+    }
+    return r;
+}
+
+- (void)drawInteriorWithFrame:(NSRect)frame inView:(NSView *)view
+{
+    [super drawInteriorWithFrame:[self titleRectForBounds:frame] inView:view];
+}
+@end
 
 @interface LGSidebarBackground : NSView
 @end
@@ -235,9 +309,16 @@ static NSColor *LGSidebarColor(void)
 
 - (instancetype)init
 {
-    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 620)
-        styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 640)
+        styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask |
+                  NSWindowStyleMaskFullSizeContentView
         backing:NSBackingStoreBuffered defer:NO];
+    /* As Files and System Preferences: one bar, the window's buttons and
+       the app's controls in it; the source's name says where one is. */
+    [window setTitleVisibility:NSWindowTitleHidden];
+    [window setTitlebarAppearsTransparent:YES];
+    if ([window respondsToSelector:@selector(_setTitlebarHeight:)])
+        [window _setTitlebarHeight:BAR];
 
     /* Kept when closed: the Dock's icon shows it again. */
     [window setReleasedWhenClosed:NO];
@@ -272,8 +353,13 @@ static NSColor *LGSidebarColor(void)
 
 - (NSTableView *)tableIn:(NSView *)parent frame:(NSRect)frame autoresizing:(NSUInteger)mask
 {
+    return [self tableIn:parent frame:frame autoresizing:mask class:[NSTableView class]];
+}
+
+- (NSTableView *)tableIn:(NSView *)parent frame:(NSRect)frame autoresizing:(NSUInteger)mask class:(Class)tableClass
+{
     NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:frame];
-    NSTableView *table = [[NSTableView alloc] initWithFrame:[[scroll contentView] bounds]];
+    NSTableView *table = [[tableClass alloc] initWithFrame:[[scroll contentView] bounds]];
 
     [table setDataSource:self];
     [table setDelegate:self];
@@ -285,14 +371,15 @@ static NSColor *LGSidebarColor(void)
     return table;
 }
 
-/* A bar button: its symbol over its name, no border. */
+/* A bar button: its symbol, no border, its name as its tip. */
 - (NSButton *)barButton:(LGSymbol)which title:(NSString *)title action:(SEL)action x:(CGFloat)x top:(CGFloat)top
 {
-    NSButton *b = [[NSButton alloc] initWithFrame:NSMakeRect(x, top, 52, 40)];
+    NSButton *b = [[NSButton alloc] initWithFrame:NSMakeRect(x, top, 28, BAR_BUTTON)];
 
     [b setImage:symbol(which)];
-    [b setTitle:title];
-    [b setImagePosition:NSImageAbove];
+    [b setTitle:@""];
+    [b setToolTip:title];
+    [b setImagePosition:NSImageOnly];
     [b setBordered:NO];
     [b setFont:[NSFont systemFontOfSize:10]];
     [b setTarget:self];
@@ -310,52 +397,54 @@ static NSColor *LGSidebarColor(void)
     NSScrollView *scroll;
 
     [window setTitle:NSLocalizedString(@"Logs", nil)];
-    [window setMinSize:NSMakeSize(760, 420)];
+    [window setMinSize:NSMakeSize(880, 440)];
 
     /* The sidebar. */
-    LGSidebarBackground *side = [[LGSidebarBackground alloc] initWithFrame:NSMakeRect(0, 0, SIDEBAR, h)];
+    LGSidebarBackground *side = [[LGSidebarBackground alloc] initWithFrame:NSMakeRect(0, 0, SIDEBAR, h - BAR)];
     [side setAutoresizingMask:NSViewHeightSizable];
     [content addSubview:side];
-    _sidebar = [self tableIn:side frame:NSMakeRect(0, 0, SIDEBAR - 1, h - 8) autoresizing:NSViewHeightSizable];
+    _sidebar = [self tableIn:side frame:NSMakeRect(0, 0, SIDEBAR - 1, h - BAR - 8) autoresizing:NSViewHeightSizable
+                       class:[LGSidebarTable class]];
     [[_sidebar enclosingScrollView] setDrawsBackground:NO];
     [[[_sidebar enclosingScrollView] contentView] setDrawsBackground:NO];
     [[_sidebar enclosingScrollView] setHasVerticalScroller:NO];
-    [_sidebar addTableColumn:[self column:@"source" title:@"" width:SIDEBAR - 6]];
+    NSTableColumn *source = [self column:@"source" title:@"" width:SIDEBAR - 6];
+    [source setDataCell:[LGSidebarCell new]];
+    [_sidebar addTableColumn:source];
     [_sidebar setHeaderView:nil];
     [_sidebar setRowHeight:24];
     [_sidebar setBackgroundColor:LGSidebarColor()];
     [_sidebar setIntercellSpacing:NSMakeSize(0, 0)];
 
-    /* The bar: the source's name and count; the buttons; the search. */
-    NSView *bar = [[NSView alloc] initWithFrame:NSMakeRect(SIDEBAR, h - BAR, w, BAR)];
+    /* The bar, across the window: the window's buttons over the sidebar;
+       the source's name and count over the list; the buttons; the search. */
+    CGFloat W = NSWidth(bounds);
+    LGBarView *bar = [[LGBarView alloc] initWithFrame:NSMakeRect(0, h - BAR, W, BAR)];
     [bar setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
     [content addSubview:bar];
-    _title = label(@"", NSMakeRect(14, 26, 260, 20), [NSFont boldSystemFontOfSize:13], [NSColor labelColor]);
-    _countLabel = label(@"", NSMakeRect(14, 9, 260, 16), [NSFont systemFontOfSize:11], [NSColor secondaryLabelColor]);
+    _title = label(@"", NSMakeRect(SIDEBAR + 14, floor(BAR / 2) - 9, 200, 18), [NSFont boldSystemFontOfSize:13], [NSColor labelColor]);
+    _countLabel = label(@"", NSMakeRect(SIDEBAR + 120, floor(BAR / 2) - 9, 200, 16), [NSFont systemFontOfSize:11], [NSColor secondaryLabelColor]);
     [bar addSubview:_title];
     [bar addSubview:_countLabel];
-    CGFloat x = w - 236 - 5 * 54;
+    CGFloat x = W - 12 - 210 - 12 - 5 * 30, by = floor((BAR - BAR_BUTTON) / 2);
     _startButton = [self barButton:LGSymbolStart title:NSLocalizedString(@"Start", nil)
-                            action:@selector(startStreaming:) x:x top:8];
+                            action:@selector(startStreaming:) x:x top:by];
     _nowButton = [self barButton:LGSymbolNow title:NSLocalizedString(@"Now", nil)
-                          action:@selector(showNow:) x:x + 54 top:8];
+                          action:@selector(showNow:) x:x + 30 top:by];
     _clearButton = [self barButton:LGSymbolClear title:NSLocalizedString(@"Clear", nil)
-                            action:@selector(clear:) x:x + 108 top:8];
+                            action:@selector(clear:) x:x + 60 top:by];
     _reloadButton = [self barButton:LGSymbolReload title:NSLocalizedString(@"Reload", nil)
-                             action:@selector(reload:) x:x + 162 top:8];
+                             action:@selector(reload:) x:x + 90 top:by];
     _infoButton = [self barButton:LGSymbolInfo title:NSLocalizedString(@"Info", nil)
-                           action:@selector(toggleInfo:) x:x + 216 top:8];
+                           action:@selector(toggleInfo:) x:x + 120 top:by];
     for (NSButton *b in @[ _startButton, _nowButton, _clearButton, _reloadButton, _infoButton ])
         [bar addSubview:b];
-    _searchField = [[NSSearchField alloc] initWithFrame:NSMakeRect(w - 224, 18, 210, 22)];
+    _searchField = [[NSSearchField alloc] initWithFrame:NSMakeRect(W - 222, floor((BAR - BAR_FIELD) / 2), 210, BAR_FIELD)];
     [[_searchField cell] setPlaceholderString:NSLocalizedString(@"Search", nil)];
     [_searchField setTarget:self];
     [_searchField setAction:@selector(searchChanged:)];
     [_searchField setAutoresizingMask:NSViewMinXMargin | NSViewMinYMargin];
     [bar addSubview:_searchField];
-    LGRule *rule = [[LGRule alloc] initWithFrame:NSMakeRect(0, 0, w, 1)];
-    [rule setAutoresizingMask:NSViewWidthSizable];
-    [bar addSubview:rule];
 
     /* The messages: the tabs, the list (or, empty, how to start), the
        selected one in full. */
@@ -377,7 +466,7 @@ static NSColor *LGSidebarColor(void)
     [_tabControl setAction:@selector(tabChanged:)];
     [_tabControl setAutoresizingMask:NSViewMinYMargin];
     [_tabs addSubview:_tabControl];
-    rule = [[LGRule alloc] initWithFrame:NSMakeRect(0, 0, w, 1)];
+    LGRule *rule = [[LGRule alloc] initWithFrame:NSMakeRect(0, 0, w, 1)];
     [rule setAutoresizingMask:NSViewWidthSizable];
     [_tabs addSubview:rule];
 
@@ -465,6 +554,13 @@ static NSColor *LGSidebarColor(void)
     NSInteger row = [self rowForSource:_source];
 
     [_title setStringValue:row >= 0 ? _rows[row][0] : @""];
+    /* The count after the name, on its line. */
+    NSRect t = [_title frame];
+    t.size.width = MIN(ceil([[_title cell] cellSize].width), 220);
+    [_title setFrame:t];
+    NSRect c = [_countLabel frame];
+    c.origin.x = NSMaxX(t) + 8;
+    [_countLabel setFrame:c];
     if (messages) {
         NSString *count = [_visible count] == 1 ? NSLocalizedString(@"1 message", nil)
             : [NSString stringWithFormat:NSLocalizedString(@"%lu messages", nil), (unsigned long)[_visible count]];
@@ -475,7 +571,7 @@ static NSColor *LGSidebarColor(void)
         [_countLabel setStringValue:[_files count] == 1 ? NSLocalizedString(@"1 report", nil)
             : [NSString stringWithFormat:NSLocalizedString(@"%lu reports", nil), (unsigned long)[_files count]]];
     [_startButton setImage:symbol(self.streaming ? LGSymbolPause : LGSymbolStart)];
-    [_startButton setTitle:self.streaming ? NSLocalizedString(@"Pause", nil) : NSLocalizedString(@"Start", nil)];
+    [_startButton setToolTip:self.streaming ? NSLocalizedString(@"Pause", nil) : NSLocalizedString(@"Start", nil)];
     [_startButton setEnabled:messages];
     [_nowButton setEnabled:messages && _started];
     [_clearButton setEnabled:messages && [_all count] > 0];

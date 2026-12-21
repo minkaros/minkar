@@ -6,6 +6,7 @@
 
 #import <Foundation/Foundation.h>
 #import <CoreImage/CoreImageDefines.h>
+#include <os/availability.h>
 
 @class CIImage;
 @protocol CIFilterConstructor;
@@ -149,6 +150,20 @@ CORE_IMAGE_CLASS_EXPORT
 + (nullable NSString *)localizedDescriptionForFilterName:(NSString *)filterName;
 + (nullable NSURL *)localizedReferenceDocumentationForFilterName:(NSString *)filterName;
 
+@end
+
+@class CIKernel;
+
+/* A kernel applied by a filter (CIKernel.m); group cr/cyberduck-skim-swift,
+   19 Dec 2026. The options are the kCIApplyOption... above; the kernel's
+   ROI selector is sent to the filter. The variadic form takes the
+   arguments up to nil, or up to the first option's name, after which come
+   options and values up to nil. */
+@interface CIFilter (CIKernelApply)
+- (nullable CIImage *)apply:(CIKernel *)k arguments:(nullable NSArray *)args options:(nullable NSDictionary<NSString *, id> *)dict
+    API_DEPRECATED("Core Image Kernel Language API deprecated", macos(10.4, 10.14));
+- (nullable CIImage *)apply:(CIKernel *)k, ... NS_REQUIRES_NIL_TERMINATION
+    API_DEPRECATED("Core Image Kernel Language API deprecated", macos(10.4, 10.14));
 @end
 
 /* A subclass's attributes of its own, merged into -attributes. */

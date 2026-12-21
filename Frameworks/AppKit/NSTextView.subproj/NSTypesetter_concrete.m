@@ -907,6 +907,12 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
         }
     }
    _lineBreakMode=[_currentParagraphStyle lineBreakMode];
+    /* Minkar: the paragraph's line height multiple makes its lines that
+       many times the font's height (the room added under the text). */
+    if (_font != nil) {
+        CGFloat multiple = [_currentParagraphStyle lineHeightMultiple];
+        _fontDefaultLineHeight = ceil([_font defaultLineHeightForFont] * (multiple > 0 ? multiple : 1));
+    }
 }
 
 -(void)layoutGlyphsInLayoutManager:(NSLayoutManager *)layoutManager

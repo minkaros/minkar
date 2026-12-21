@@ -50,6 +50,9 @@ int _SecCryptoVerify(EVP_PKEY *pkey, const char *digestName, const uint8_t *data
                      const uint8_t *signature, size_t signatureLength);
 Boolean _SecCryptoAvailable(void);
 SecIdentityRef _SecIdentityCreate(SecCertificateRef certificate, SecKeyRef privateKey);
+/* The SHA-1 of a certificate's public key: its keychain item's public key
+   hash and its private key's application label (Identity.c). */
+CFDataRef _SecCertificateCopyPublicKeyHash(SecCertificateRef certificate);
 /* A certificate's libcrypto X509 (owned by the certificate). */
 void *_SecCertificateGetX509(SecCertificateRef certificate);
 /* A policy's parts, for trust evaluation. */

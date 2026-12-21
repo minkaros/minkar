@@ -50,6 +50,15 @@ CF_EXPORT const CFStringRef kMDItemAuthors;
 CF_EXPORT const CFStringRef kMDItemDescription;
 CF_EXPORT const CFStringRef kMDItemKeywords;
 CF_EXPORT const CFStringRef kMDItemTextContent;
+/* A document's number of pages, its first page's size in points, the
+   application that made its content and those that converted it, and how
+   it is protected (a PDF's, MDItem.c). */
+CF_EXPORT const CFStringRef kMDItemNumberOfPages;
+CF_EXPORT const CFStringRef kMDItemPageWidth;
+CF_EXPORT const CFStringRef kMDItemPageHeight;
+CF_EXPORT const CFStringRef kMDItemCreator;
+CF_EXPORT const CFStringRef kMDItemEncodingApplications;
+CF_EXPORT const CFStringRef kMDItemSecurityMethod;
 
 /* A file's metadata, read from the file system and its type when asked
    (there is no index: mdfind searches the disk). */

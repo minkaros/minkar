@@ -22,6 +22,7 @@
  * (a window's background, a text view's) are given the new ones.
  */
 
+#import <AppKit/NSTextView.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSColorList.h>
 #import <AppKit/NSApplication.h>
@@ -442,6 +443,10 @@ static void swapColors(id object, NSDictionary *before, NSDictionary *after) {
 
     for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
         SEL get = sel_registerName(pairs[i][0]), set = sel_registerName(pairs[i][1]);
+        /* A rich text view's text colour is its whole text's: set, it
+           would colour every run of the document alike. */
+        if (i == 1 && [object isKindOfClass:[NSTextView class]] && [(NSTextView *)object isRichText])
+            continue;
         if ([object respondsToSelector:get] && [object respondsToSelector:set]) {
             id value = [object performSelector:get];
             if (value == nil || [givenColors containsObject:value])

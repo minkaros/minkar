@@ -5,6 +5,7 @@
  */
 
 #import "CLKey.h"
+#import "CLPalette.h"
 
 static NSColor *rgb(unsigned hex)
 {
@@ -12,19 +13,24 @@ static NSColor *rgb(unsigned hex)
         blue:(hex & 0xff) / 255.0 alpha:1];
 }
 
-/* Atlas's dark palette: function keys the window's #555555, digits a step
- * lighter, operators the level's orange; the lines between keys #3d3d3d. */
-static NSColor *fillFor(CLKeyKind kind)
+/* The colours of the app's icon (asked for on 20 Dec 2026): the digits
+ * its near-black keys, the operators and functions its taupe ones, the
+ * clear key its red CE and = its orange. */
+static NSColor *fillFor(CLKeyKind kind, NSString *keyName)
 {
+    if ([keyName isEqualToString:@"="])
+        return rgb(0xe8792e);
+    if ([keyName isEqualToString:@"clear"] || [keyName isEqualToString:@"clearall"])
+        return rgb(0xa83a32);
     switch (kind) {
     case CLKeyDigit:
-        return rgb(0x707070);
+        return rgb(CLCurrentPalette()->digit);
     case CLKeyFunction:
-        return rgb(0x555555);
+        return rgb(0x8c8079);
     case CLKeyOperator:
-        return rgb(0xdd9b45);
+        return rgb(0x7a6d64);
     }
-    return rgb(0x555555);
+    return rgb(0x8c8079);
 }
 
 static BOOL runCharacter(unichar c)
@@ -114,28 +120,28 @@ static BOOL runCharacter(unichar c)
     NSRect bounds = [self bounds];
     BOOL pressed = [[self cell] isHighlighted];
     BOOL enabled = [self isEnabled];
-    NSColor *fill = fillFor(_kind);
-    NSColor *text = [NSColor colorWithCalibratedWhite:0.92 alpha:1];
+    NSColor *fill = fillFor(_kind, _keyName);
+    NSColor *text = [NSColor colorWithCalibratedWhite:0.97 alpha:1];
 
     if (_selected) {
-        /* As the reference's waiting operator: the colours swapped. */
+        /* A waiting operator (or 2nd on): the colours swapped. */
         text = fill;
-        fill = [NSColor colorWithCalibratedWhite:0.95 alpha:1];
+        fill = rgb(0xf4f2ee);
     }
     if (pressed)
-        fill = _kind == CLKeyOperator && !_selected ? [fill blendedColorWithFraction:0.25 ofColor:[NSColor blackColor]]
-                                                    : [fill blendedColorWithFraction:0.3 ofColor:[NSColor whiteColor]];
-    if (_kind == CLKeyOperator && !_selected)
-        text = [NSColor whiteColor];
+        fill = [fill blendedColorWithFraction:0.25 ofColor:[NSColor blackColor]];
     if (!enabled)
         text = [text colorWithAlphaComponent:0.35];
 
+    /* A rounded key on the case, as the icon's: a shadow under it, then
+     * its face. */
+    NSRect face = NSInsetRect(bounds, 3, 3);
+    face.size.height -= 1;
+    [[NSColor colorWithCalibratedWhite:0 alpha:0.28] setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:NSOffsetRect(face, 0, 1.5) xRadius:5 yRadius:5] fill];
     [fill setFill];
-    NSRectFill(bounds);
-    /* The lines between keys: the right and bottom edges. */
-    [rgb(0x3d3d3d) setFill];
-    NSRectFill(NSMakeRect(NSMaxX(bounds) - 1, 0, 1, NSHeight(bounds)));
-    NSRectFill(NSMakeRect(0, NSMaxY(bounds) - 1, NSWidth(bounds), 1));
+    [[NSBezierPath bezierPathWithRoundedRect:face xRadius:5 yRadius:5] fill];
+    bounds = NSMakeRect(NSMinX(face), NSMinY(face), NSWidth(face) + 1, NSHeight(face) + 1);
 
     NSFont *font = [NSFont systemFontOfSize:_fontSize];
     NSFont *small = [NSFont systemFontOfSize:round(_fontSize * 0.62)];
@@ -147,8 +153,8 @@ static BOOL runCharacter(unichar c)
     for (NSArray *run in runs)
         width += [run[0] sizeWithAttributes:[run[1] intValue] ? little : big].width;
     CGFloat lineHeight = [@"0" sizeWithAttributes:big].height;
-    CGFloat x = round((NSWidth(bounds) - 1 - width) / 2);
-    CGFloat y = round((NSHeight(bounds) - 1 - lineHeight) / 2);
+    CGFloat x = NSMinX(bounds) + round((NSWidth(bounds) - 1 - width) / 2);
+    CGFloat y = NSMinY(bounds) + round((NSHeight(bounds) - 1 - lineHeight) / 2);
     for (NSArray *run in runs) {
         int shift = [run[1] intValue];
         NSDictionary *attrs = shift ? little : big;

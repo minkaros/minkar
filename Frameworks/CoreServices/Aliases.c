@@ -10,6 +10,8 @@
 #include <sys/attr.h>
 #include <sys/mount.h>
 #include <unistd.h>
+#include <sys/param.h>
+#include <sys/stat.h>
 
 /* CoreFoundation's reader of alias records (private). */
 extern CFStringRef _CFURLCopyPathFromAliasRecord(CFAllocatorRef allocator, const UInt8 *bytes, CFIndex length);
@@ -188,5 +190,58 @@ OSStatus FSCopyAliasInfo(AliasHandle inAlias, HFSUniStr255 *targetName, HFSUniSt
         *pathString = path;
     else
         CFRelease(path);
+    return noErr;
+}
+
+/* An alias file (Aliases.h): a symbolic link, followed one link at a time
+   (resolveAliasChains: until what it names is not one, at most MAXSYMLINKS
+   links, as the kernel follows). */
+OSErr FSResolveAliasFileWithMountFlags(FSRef *theRef, Boolean resolveAliasChains, Boolean *targetIsFolder,
+                                       Boolean *wasAliased, unsigned long mountFlags)
+{
+    char path[PATH_MAX];
+    struct stat st;
+    Boolean aliased = false;
+
+    (void)mountFlags;
+    if (theRef == NULL || targetIsFolder == NULL || wasAliased == NULL)
+        return paramErr;
+    *targetIsFolder = false;
+    *wasAliased = false;
+    if (FSRefMakePath(theRef, (UInt8 *)path, sizeof(path)) != noErr || lstat(path, &st) != 0)
+        return fnfErr;
+    for (int links = 0; S_ISLNK(st.st_mode); links++) {
+        char target[PATH_MAX], next[PATH_MAX];
+        ssize_t length;
+
+        if (links >= MAXSYMLINKS || (!resolveAliasChains && aliased))
+            break;
+        length = readlink(path, target, sizeof(target) - 1);
+        if (length < 0)
+            return fnfErr;
+        target[length] = '\0';
+        if (target[0] == '/')
+            strlcpy(next, target, sizeof(next));
+        else {
+            char *slash = strrchr(path, '/');
+            if (snprintf(next, sizeof(next), "%.*s/%s", slash != NULL ? (int)(slash - path) : 1,
+                         slash != NULL ? path : ".", target) >= (int)sizeof(next))
+                return fnfErr;
+        }
+        if (lstat(next, &st) != 0)
+            return fnfErr;      /* the alias's target is not there */
+        strlcpy(path, next, sizeof(path));
+        aliased = true;
+    }
+    if (aliased) {
+        FSRef target;
+        Boolean isDirectory = false;
+        if (FSPathMakeRefWithOptions((const UInt8 *)path, kFSPathMakeRefDoNotFollowLeafSymlink, &target,
+                                     &isDirectory) != noErr)
+            return fnfErr;
+        *theRef = target;
+    }
+    *wasAliased = aliased;
+    *targetIsFolder = S_ISDIR(st.st_mode);
     return noErr;
 }

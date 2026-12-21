@@ -514,6 +514,21 @@ typedef struct HIThemeTextInfo {
 OSStatus HIThemeDrawTextBox(CFTypeRef inString, const HIRect *inBounds, HIThemeTextInfo *inTextInfo,
     CGContextRef inContext, HIThemeOrientation inOrientation);
 
+/* Focus rings (group cr/cyberduck-skim-swift, 19 Dec 2026; Cyberduck
+   imports HIThemeBeginFocus and HIThemeEndFocus). What is drawn in the
+   context between the two gets the theme's focus ring around its shape.
+   MINKAR-INTERFACE-UNSOURCED: the HITheme Reference gives the names of
+   the ring's placements in this order, not their values: 0 to 2 in that
+   order (Docs/Licensing.md). */
+typedef UInt32 HIThemeFocusRing;
+enum {
+    kHIThemeFocusRingOnly = 0,
+    kHIThemeFocusRingAbove = 1,
+    kHIThemeFocusRingBelow = 2
+};
+OSStatus HIThemeBeginFocus(CGContextRef inContext, HIThemeFocusRing inRing, void *inReserved);
+OSStatus HIThemeEndFocus(CGContextRef inContext);
+
 #ifdef __cplusplus
 }
 #endif

@@ -12,6 +12,7 @@
 #import <AppKit/NSFont.h>
 #import <AppKit/NSFontManager.h>
 #import <AppKit/NSAttributedString.h>
+#import <AppKit/NSParagraphStyle.h>
 
 @implementation NSRichTextWriter
 
@@ -159,6 +160,8 @@
     NSUInteger currentBackgroundColorIdx = NSNotFound;
     NSUInteger currentUnderlineColorIdx = NSNotFound;
     NSInteger currentUnderlineStyle = NSUnderlineStyleNone;
+    BOOL isStruck = NO;
+    NSParagraphStyle *currentParagraph = nil;
     
     // Pass 2 : output the text & attributes
     location=_range.location;
@@ -181,6 +184,34 @@
         if(NSMaxRange(effectiveRange)>limit)
             effectiveRange.length=limit-effectiveRange.location;
         
+        /* Minkar: the paragraph's alignment, line height multiple and
+           indents (\pard resets them), where a paragraph's style changes. */
+        NSParagraphStyle *paragraph = [attributes objectForKey:NSParagraphStyleAttributeName];
+        if (paragraph != currentParagraph && ![paragraph isEqual:currentParagraph]) {
+            NSParagraphStyle *p = paragraph ?: [NSParagraphStyle defaultParagraphStyle];
+            const char *align = "\\ql";
+            switch ([p alignment]) {
+                case NSCenterTextAlignment: align = "\\qc"; break;
+                case NSRightTextAlignment: align = "\\qr"; break;
+                case NSJustifiedTextAlignment: align = "\\qj"; break;
+                default: break;
+            }
+            NSMutableString *pard = [NSMutableString stringWithFormat:@"\\pard%s", align];
+            if ([p lineHeightMultiple] > 0 && [p lineHeightMultiple] != 1)
+                [pard appendFormat:@"\\sl%ld\\slmult1", lround([p lineHeightMultiple] * 240)];
+            if ([p headIndent] != 0 || [p firstLineHeadIndent] != 0)
+                [pard appendFormat:@"\\li%ld\\fi%ld", lround([p headIndent] * 20),
+                    lround(([p firstLineHeadIndent] - [p headIndent]) * 20)];
+            [pard appendString:@" "];
+            [self appendCString:[pard UTF8String]];
+            currentParagraph = paragraph;
+        }
+
+        BOOL struck = [[attributes objectForKey:NSStrikethroughStyleAttributeName] integerValue] != 0;
+        if (struck != isStruck)
+            [self appendCString:struck ? "\\strike " : "\\strike0 "];
+        isStruck = struck;
+
         if((traits&NSBoldFontMask) && (isBold == NO))
             [self appendCString:"\\b "];
         

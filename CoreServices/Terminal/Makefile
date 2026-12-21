@@ -23,7 +23,7 @@ SRCS =		main.m TMAppDelegate.m TMWindowController.m TMTerminalView.m TMSession.m
 FRAMEWORKS =	Cocoa CoreText CoreGraphics
 MK_WERROR =	no
 CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness \
-		-I${VTERM}/include -I${VTERM}/src
+		-I${VTERM}/include -I${VTERM}/src -I${.CURDIR}/../Files
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/TerminalHelp.help ${VTERM_LICENSES} \
 		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/Terminal.png

@@ -61,6 +61,10 @@ OSStatus SecKeychainItemCopyAttributesAndData(SecKeychainItemRef itemRef, SecKey
 OSStatus SecKeychainItemFreeAttributesAndData(SecKeychainAttributeList *attrList, void *data);
 OSStatus SecKeychainItemModifyAttributesAndData(SecKeychainItemRef itemRef, const SecKeychainAttributeList *attrList,
                                                 UInt32 length, const void *data);
+/* The same as SecKeychainItemModifyAttributesAndData (group
+   cr/cyberduck-skim-swift, 19 Dec 2026). */
+OSStatus SecKeychainItemModifyContent(SecKeychainItemRef itemRef, const SecKeychainAttributeList *attrList, UInt32 length,
+                                      const void *data);
 OSStatus SecKeychainItemDelete(SecKeychainItemRef itemRef);
 OSStatus SecKeychainAddGenericPassword(SecKeychainRef keychain, UInt32 serviceNameLength, const char *serviceName,
                                        UInt32 accountNameLength, const char *accountName, UInt32 passwordLength,

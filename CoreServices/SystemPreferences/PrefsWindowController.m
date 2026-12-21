@@ -29,7 +29,9 @@
 - (void)_setTitlebarHeight:(CGFloat)height;
 @end
 
-static const CGFloat kBarHeight = 52, kCellHeight = 52, kIcon = 32;
+/* The bar (the title bar, with the controls in it) 39 points high; its
+   controls 23 (decided 20 Dec 2026). */
+static const CGFloat kBarHeight = 39, kControlHeight = 23, kCellHeight = 52, kIcon = 32;
 static const CGFloat kGridWidth = 668;
 
 /* ---- Panes on disk ---- */
@@ -419,6 +421,53 @@ static NSArray<NSArray<PrefsPaneInfo *> *> *bySection(NSArray<PrefsPaneInfo *> *
     return _window;
 }
 
+/* A pane's controls 23 points high, as the bar's (decided 20 Dec 2026): its
+   bordered buttons and pop-up buttons, and its text fields that are boxes
+   (editable or bezeled: search fields, secure fields and combo boxes too),
+   each kept centred where the pane put it. Check boxes, radio buttons,
+   labels, the round help and disclosure buttons, and what lists and tables
+   hold keep their own size. */
+static BOOL fitsControlHeight(NSView *v)
+{
+    if ([v isKindOfClass:[NSButton class]]) {
+        NSButton *b = (NSButton *)v;
+        if (![b isBordered])
+            return NO;
+        switch ([b bezelStyle]) {
+        case NSBezelStyleHelpButton:
+        case NSBezelStyleDisclosure:
+        case NSBezelStyleRoundedDisclosure:
+        case NSBezelStyleCircular:
+            return NO;
+        default:
+            return YES;
+        }
+    }
+    if ([v isKindOfClass:[NSTextField class]]) {
+        NSTextField *t = (NSTextField *)v;
+        return [t isEditable] || [t isBezeled];
+    }
+    return NO;
+}
+
+static void fitControls(NSView *view)
+{
+    for (NSView *v in [view subviews]) {
+        if ([v isKindOfClass:[NSTableView class]] || [v isKindOfClass:[NSScrollView class]])
+            continue;
+        if (fitsControlHeight(v)) {
+            NSRect f = [v frame];
+            if (NSHeight(f) != kControlHeight) {
+                f.origin.y = round(NSMidY(f) - kControlHeight / 2);
+                f.size.height = kControlHeight;
+                [v setFrame:f];
+            }
+            continue;
+        }
+        fitControls(v);
+    }
+}
+
 /* The window resized to the view (its top left kept), the bar above it. */
 - (void)showView:(NSView *)view title:(NSString *)title size:(NSSize)size
 {
@@ -446,14 +495,14 @@ static NSArray<NSArray<PrefsPaneInfo *> *> *bySection(NSArray<PrefsPaneInfo *> *
     [_bar setFrame:NSMakeRect(0, size.height, size.width, kBarHeight)];
     NSSize nav = [_navigation naturalSize], all = [_all naturalSize];
     CGFloat mid = floor(kBarHeight / 2);
-    [_navigation setFrame:NSMakeRect(92, mid - nav.height / 2, nav.width, nav.height)];
-    [_all setFrame:NSMakeRect(92 + nav.width + 10, mid - all.height / 2, all.width, all.height)];
+    [_navigation setFrame:NSMakeRect(92, floor((kBarHeight - kControlHeight) / 2), nav.width, kControlHeight)];
+    [_all setFrame:NSMakeRect(92 + nav.width + 10, floor((kBarHeight - kControlHeight) / 2), all.width, kControlHeight)];
     /* The title in the middle of the window, clear of the controls on
        either side (as Files'). */
     CGFloat side = MAX(NSMaxX([_all frame]) + 14, 200);
     [_title setFrame:NSMakeRect(side, mid - 10, MAX(size.width - 2 * side, 0), 20)];
     [_title setAlignment:NSCenterTextAlignment];
-    [_search setFrame:NSMakeRect(size.width - 190, mid - 12, 178, 24)];
+    [_search setFrame:NSMakeRect(size.width - 190, floor((kBarHeight - kControlHeight) / 2), 178, kControlHeight)];
     [_title setStringValue:title];
     [view setFrame:NSMakeRect(0, 0, size.width, size.height)];
     [root addSubview:view];
@@ -545,6 +594,7 @@ static NSArray<NSArray<PrefsPaneInfo *> *> *bySection(NSArray<PrefsPaneInfo *> *
         [self showView:view title:info.label size:[view frame].size];
         _current = pane;
         [pane didSelect];
+        fitControls(view);
         os_log_info(OS_LOG_DEFAULT, "pane %{public}s", [identifier UTF8String]);
     }
     if (remember) {

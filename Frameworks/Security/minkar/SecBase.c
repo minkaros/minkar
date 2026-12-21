@@ -6,6 +6,7 @@
 
 #include "Security.h"
 #include "SecInternal.h"
+#include <stdio.h>
 
 static const struct { OSStatus status; const char *message; } kMessages[] = {
     { errSecSuccess, "No error." },
@@ -41,6 +42,23 @@ CFStringRef SecCopyErrorMessageString(OSStatus status, void *reserved) {
         if (kMessages[i].status == status)
             return CFStringCreateWithCString(NULL, kMessages[i].message, kCFStringEncodingUTF8);
     return CFStringCreateWithFormat(NULL, NULL, CFSTR("OSStatus %d"), (int)status);
+}
+
+/* cssmPerror (SecBase.h; group cr/cyberduck-skim-swift, 19 Dec 2026):
+   as perror(3), "how: message" (or the message alone) and a newline on
+   the standard error, the message SecCopyErrorMessageString's for the
+   code (a code it has no sentence for is given by its number). */
+void cssmPerror(const char *how, CSSM_RETURN error) {
+    CFStringRef message = SecCopyErrorMessageString((OSStatus)error, NULL);
+    char text[512] = "";
+    if (message != NULL) {
+        CFStringGetCString(message, text, sizeof(text), kCFStringEncodingUTF8);
+        CFRelease(message);
+    }
+    if (how != NULL && how[0] != '\0')
+        fprintf(stderr, "%s: %s\n", how, text);
+    else
+        fprintf(stderr, "%s\n", text);
 }
 
 /* One CF class per type; the instance's finalizer is its own. */

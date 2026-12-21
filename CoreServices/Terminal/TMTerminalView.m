@@ -5,6 +5,7 @@
  */
 
 #import "TMTerminalView.h"
+#include <sys/utsname.h>
 #import "TMPreferences.h"
 #import <CoreText/CoreText.h>
 
@@ -35,6 +36,25 @@ static BOOL before(TMPoint a, TMPoint b)
     BOOL _flashing;
 }
 
+/* What a new shell's window says first: the system and its kernel, and
+ * whose it is. "ShowStartupMessage" NO in the defaults leaves it out. */
+static NSString *TMStartupMessage(void)
+{
+    NSDictionary *v = [NSDictionary dictionaryWithContentsOfFile:@"/System/Library/CoreServices/SystemVersion.plist"];
+    NSString *name = v[@"ProductName"] ?: @"Minkar";
+    NSString *version = v[@"ProductUserVisibleVersion"] ?: v[@"ProductVersion"] ?: @"";
+    NSString *family = v[@"ProductFamily"];
+    struct utsname u;
+    NSMutableString *first = [NSMutableString stringWithFormat:@"%@ %@", name, version];
+
+    if ([family length])
+        [first appendFormat:@" %@", family];
+    if (uname(&u) == 0)
+        [first appendFormat:NSLocalizedString(@" (kernel %s %s)", nil), u.sysname, u.release];
+    return [NSString stringWithFormat:@"%@\r\n%@\r\n\r\n", first,
+        NSLocalizedString(@"(c) 2026 The Minkar contributors. Free and open-source software.", nil)];
+}
+
 - (instancetype)initWithFrame:(NSRect)frame arguments:(NSArray<NSString *> *)arguments
 {
     if ((self = [super initWithFrame:frame]) == nil)
@@ -45,6 +65,10 @@ static BOOL before(TMPoint a, TMPoint b)
     [TMSession setDefaultShell:prefs.shell];
     _session = [[TMSession alloc] initWithRows:prefs.rows columns:prefs.columns arguments:arguments directory:nil];
     _session.delegate = self;
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    if (arguments == nil && ([defaults objectForKey:@"ShowStartupMessage"] == nil
+                             || [defaults boolForKey:@"ShowStartupMessage"]))
+        [_session showBanner:TMStartupMessage()];
     [self applyPreferences];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(preferencesDidChange:)
         name:TMPreferencesDidChangeNotification object:nil];

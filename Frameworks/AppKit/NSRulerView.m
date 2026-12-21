@@ -22,6 +22,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSAttributedString.h>
 #import <AppKit/NSImage.h>
 
+BOOL _NSSystemAppearanceIsDark(void);
+
+/* Minkar: the hash marks and the labels in the appearance's colours:
+   light on a dark ruler. */
+static NSColor *rulerMarkColor(void) {
+    return _NSSystemAppearanceIsDark() ? [NSColor secondaryLabelColor] : [NSColor controlShadowColor];
+}
+
 #define DEFAULT_RULE_THICKNESS      16.0
 #define DEFAULT_MARKER_THICKNESS    15.0
 
@@ -330,6 +338,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     return [NSDictionary dictionaryWithObjectsAndKeys:
         [NSFont systemFontOfSize:10.0], NSFontAttributeName,
         style, NSParagraphStyleAttributeName,
+        [NSColor labelColor], NSForegroundColorAttributeName,
         nil];
 }
 
@@ -389,7 +398,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     
     // Draw major hash marks with labels.
     frame = originalFrame;
-    [[NSColor controlShadowColor] setStroke];
+    [rulerMarkColor() setStroke];
     for (i = 0; i < count; ++i) {
         if (_orientation == NSHorizontalRuler) {
             if (frame.origin.x > NSMaxX(dirtyRect)) {
@@ -500,7 +509,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     else
         rect.size.height = 1;
     
-    [[NSColor controlShadowColor] setStroke];
+    [rulerMarkColor() setStroke];
     for (i = 0; i < count; ++i) {
         if (_orientation == NSHorizontalRuler) {
             rect.origin.x = [[_rulerlineLocations objectAtIndex:i] floatValue] + 0.5;
@@ -523,7 +532,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     [[NSColor windowBackgroundColor] setFill];
     NSRectFill(dirtyRect);
 
-    [[NSColor controlShadowColor] setStroke];
+    [rulerMarkColor() setStroke];
     if (_orientation == NSHorizontalRuler) {
         rect.origin.y += rect.size.height - 1;
         rect.size.height = 1;

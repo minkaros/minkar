@@ -14,3 +14,5 @@
 #import <CoreImage/CIPlugIn.h>
 #import <CoreImage/CIPlugInInterface.h>
 #import <CoreImage/CIDetector.h>
+#import <CoreImage/CIKernel.h>
+#import <CoreImage/CISampler.h>

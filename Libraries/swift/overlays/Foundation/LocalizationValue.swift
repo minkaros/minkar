@@ -66,6 +66,22 @@ extension String {
                 key += specifier
                 arguments.append(_LocalizationArgument(value._arg))
             }
+
+            /// A place for a value given later, written with `specifier`
+            /// (group cr/cyberduck-skim-swift, 19 Dec 2026): the key
+            /// keeps the specifier, and the string made from it is the
+            /// localized format, its values still to be given.
+            @available(macOS 13.0, *)
+            public mutating func appendInterpolation(placeholder: Placeholder, specifier: String) {
+                key += specifier
+                arguments.append(.placeholder)
+            }
+        }
+
+        /// The kind of value a placeholder stands for.
+        @available(macOS 13.0, *)
+        public enum Placeholder: Hashable, Sendable {
+            case int, uint, float, double, object
         }
     }
 
@@ -77,12 +93,17 @@ extension String {
                 comment: StaticString? = nil) {
         let key = keyAndValue.description
         let format = (bundle ?? Bundle.main).localizedString(forKey: key, value: defaultValue.key, table: table)
-        if defaultValue.arguments.isEmpty {
-            self = format
-        } else {
-            self = String(format: format, locale: locale, arguments: defaultValue.arguments.map { $0.cVarArg })
-        }
+        self = _localizedFormat(format, defaultValue.arguments, locale)
     }
+}
+
+/// A localized format with its interpolated values written in; as it is
+/// when it has none, or a placeholder (its values are given later).
+internal func _localizedFormat(_ format: String, _ arguments: [_LocalizationArgument], _ locale: Locale) -> String {
+    if arguments.isEmpty || arguments.contains(.placeholder) {
+        return format
+    }
+    return String(format: format, locale: locale, arguments: arguments.map { $0.cVarArg })
 }
 
 /// A value a format specifier can write (Int, Int32).
@@ -108,6 +129,7 @@ internal enum _LocalizationArgument: Hashable {
     case signed(Int64)
     case unsigned(UInt64)
     case double(Double)
+    case placeholder
 
     init(_ value: CVarArg) {
         switch value {
@@ -129,6 +151,7 @@ internal enum _LocalizationArgument: Hashable {
         case .signed(let v): return v
         case .unsigned(let v): return v
         case .double(let v): return v
+        case .placeholder: return "" as NSString
         }
     }
 }

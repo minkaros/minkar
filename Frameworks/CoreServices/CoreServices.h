@@ -29,3 +29,8 @@
 #include <CoreServices/BackupCore.h>
 #include <CoreServices/TextEncodingConverter.h>
 #include <CoreServices/Metadata.h>
+
+CF_EXTERN_C_BEGIN
+/* The computer's name, as the user sees it (CoreServices.c). */
+CFStringRef CSCopyMachineName(void) CF_RETURNS_RETAINED;
+CF_EXTERN_C_END

@@ -8,6 +8,7 @@
 #import "CLDisplayView.h"
 #import "CLKey.h"
 #import "CLTapeController.h"
+#import "CLPalette.h"
 
 static NSString *const CLModeKey = @"ViewMode";
 static NSString *const CLBaseKey = @"ProgrammerBase";
@@ -130,20 +131,112 @@ static const CLKeySpec programmerKeys[] = {
 #undef D
 #undef O
 
-/* The window's sizes, as the reference's: the display, then rows of keys.
- * The content goes under the title bar (its buttons drawn over the
- * display's dark top), so the display has the title bar's 22 points too. */
-static const CGFloat kTitleBar = 22;
-static const CGFloat kDisplayHeight = 60 + kTitleBar;
+/* The window's sizes: the bar (the title bar, the window's buttons and
+ * the mode and history buttons in it: 36 points high, its buttons 20, as
+ * asked for on 20 Dec 2026), the display, then rows of keys; with the
+ * history, its list at the left. */
+static const CGFloat kTitleBar = 36;
+static const CGFloat kBarButton = 20;
+static const CGFloat kDisplayHeight = 72 + kTitleBar;
+static const CGFloat kHistoryWidth = 200;
+static const NSUInteger kHistoryLimit = 100;
+static NSString *const CLHistoryKey = @"History";
+static NSString *const CLShowHistoryKey = @"ShowHistory";
 static const CGFloat kRowHeight = 48;
 static const CGFloat kProgrammerRowHeight = 47;
 static const CGFloat kProgrammerBar = 30;
 static const CGFloat kBinaryHeight = 62;
 
+@interface NSWindow (MinkarTitlebar)
+- (void)_setTitlebarHeight:(CGFloat)height;
+@end
+
+/* The case of the app's icon: a light warm grey. */
 static NSColor *topColor(void)
 {
-    return [NSColor colorWithCalibratedRed:0x44 / 255.0 green:0x44 / 255.0 blue:0x44 / 255.0 alpha:1];
+    return CLRGB(CLCurrentPalette()->caseColor);
 }
+
+/* The history's side: the case a step darker, a line at its right. */
+static NSColor *historyColor(void)
+{
+    return CLRGB(CLCurrentPalette()->side);
+}
+
+/* The bar's two symbols, as template images: the history (a panel with
+ * its side), and the calculator (for its modes). */
+static NSImage *barSymbol(BOOL history)
+{
+    NSImage *image = [NSImage imageWithSize:NSMakeSize(14, 14) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+        [[NSColor blackColor] set];
+        if (history) {
+            NSBezierPath *frame = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(1.5, 2.5, 11, 9) xRadius:2 yRadius:2];
+            [frame setLineWidth:1.2];
+            [frame stroke];
+            NSRectFill(NSMakeRect(5, 3, 1.2, 8));
+            NSRectFill(NSMakeRect(2.6, 8.4, 1.6, 1));
+            NSRectFill(NSMakeRect(2.6, 6.4, 1.6, 1));
+        } else {
+            NSBezierPath *body = [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(2.5, 1.5, 9, 11) xRadius:1.5 yRadius:1.5];
+            [body setLineWidth:1.2];
+            [body stroke];
+            NSRectFill(NSMakeRect(4.3, 8.6, 5.4, 2));
+            for (int r = 0; r < 2; r++)
+                for (int c = 0; c < 3; c++)
+                    NSRectFill(NSMakeRect(4.3 + c * 2.2, 3.4 + r * 2.4, 1.2, 1.2));
+        }
+        return YES;
+    }];
+    [image setTemplate:YES];
+    return image;
+}
+
+/* The history's list: each calculation, newest first, its expression
+ * small and grey over its result. */
+@interface CLHistoryView : NSView
+@property (nonatomic, copy) NSArray<NSDictionary *> *entries;
+@end
+
+@implementation CLHistoryView
+- (BOOL)isFlipped
+{
+    return YES;
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+    [historyColor() setFill];
+    NSRectFill(dirty);
+    /* Opaque lines: drawn again for each part redrawn, they stay alike. */
+    [[historyColor() blendedColorWithFraction:0.18 ofColor:CLCurrentPalette()->dark ? [NSColor whiteColor] : [NSColor blackColor]] setFill];
+    NSRectFill(NSMakeRect(NSMaxX([self bounds]) - 1, 0, 1, NSHeight([self bounds])));
+    NSColor *grey = CLRGB(CLCurrentPalette()->sideText);
+    NSDictionary *heading = @{ NSFontAttributeName: [NSFont boldSystemFontOfSize:11], NSForegroundColorAttributeName: grey };
+    NSDictionary *expression = @{ NSFontAttributeName: [NSFont systemFontOfSize:11], NSForegroundColorAttributeName: grey };
+    NSDictionary *result = @{ NSFontAttributeName: [NSFont systemFontOfSize:15 weight:NSFontWeightMedium],
+        NSForegroundColorAttributeName: CLRGB(CLCurrentPalette()->sideTitle) };
+    CGFloat y = 8, width = NSWidth([self bounds]);
+    [NSLocalizedString(@"History", nil) drawAtPoint:NSMakePoint(14, y) withAttributes:heading];
+    y += 22;
+    if ([_entries count] == 0) {
+        [NSLocalizedString(@"No calculations yet", nil) drawAtPoint:NSMakePoint(14, y + 4) withAttributes:expression];
+        return;
+    }
+    for (NSDictionary *entry in _entries) {
+        if (y > NSMaxY(dirty))
+            break;
+        [[historyColor() blendedColorWithFraction:0.12 ofColor:CLCurrentPalette()->dark ? [NSColor whiteColor] : [NSColor blackColor]] setFill];
+        NSRectFill(NSMakeRect(14, y, width - 28, 1));
+        NSRect line = NSMakeRect(14, y + 6, width - 28, 15);
+        [entry[@"expression"] drawWithRect:line options:NSStringDrawingTruncatesLastVisibleLine | NSStringDrawingUsesLineFragmentOrigin
+                             attributes:expression];
+        line = NSMakeRect(14, y + 21, width - 28, 20);
+        [entry[@"result"] drawWithRect:line options:NSStringDrawingTruncatesLastVisibleLine | NSStringDrawingUsesLineFragmentOrigin
+                         attributes:result];
+        y += 48;
+    }
+}
+@end
 
 /* The keypad's holder: rows from the top. */
 @interface CLFlippedView : NSView
@@ -208,6 +301,10 @@ static NSColor *topColor(void)
     NSSegmentedControl *_bases;
     NSButton *_binaryButton;
     NSView *_keypad;
+    NSButton *_historyButton, *_modeButton;
+    CLHistoryView *_history;
+    NSMutableArray<NSDictionary *> *_entries;
+    BOOL _showHistory;
     NSMutableDictionary *_keysByName;
     NSMutableArray *_keys;
     BOOL _second;
@@ -227,7 +324,10 @@ static NSColor *topColor(void)
         [window setTitle:NSLocalizedString(@"Calculator", nil)];
         [window setTitleVisibility:NSWindowTitleHidden];
         [window setTitlebarAppearsTransparent:YES];
-        [window setAppearance:[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]];
+        if ([window respondsToSelector:@selector(_setTitlebarHeight:)])
+            [window _setTitlebarHeight:kTitleBar];
+        /* The icon's light case in either appearance. */
+        [window setAppearance:[NSAppearance appearanceNamed:CLCurrentPalette()->dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]];
         [window setReleasedWhenClosed:NO];
         _engine = [CLEngine new];
         [_engine setDelegate:self];
@@ -262,6 +362,26 @@ static NSColor *topColor(void)
         _binary = [[CLBinaryView alloc] initWithFrame:NSMakeRect(0, 0, 398, kBinaryHeight)];
         [_binary setDelegate:self];
 
+        /* The bar: the history after the window's buttons, the modes at
+         * the right. */
+        _historyButton = [self barButton:barSymbol(YES) action:@selector(toggleHistory:)
+                                     tip:NSLocalizedString(@"Show or hide the history", nil)];
+        _modeButton = [self barButton:barSymbol(NO) action:@selector(showModes:)
+                                  tip:NSLocalizedString(@"Basic, Scientific or Programmer", nil)];
+        /* The modes open as a pull-down's: on the press, the choice on
+           the release. */
+        [_modeButton sendActionOn:NSEventMaskLeftMouseDown];
+        [_content addSubview:_historyButton];
+        [_content addSubview:_modeButton];
+        _entries = [NSMutableArray new];
+        for (id entry in [defaults arrayForKey:CLHistoryKey])
+            if ([entry isKindOfClass:[NSDictionary class]] && [entry[@"expression"] isKindOfClass:[NSString class]]
+                && [entry[@"result"] isKindOfClass:[NSString class]])
+                [_entries addObject:entry];
+        _showHistory = [defaults boolForKey:CLShowHistoryKey];
+        _history = [[CLHistoryView alloc] initWithFrame:NSMakeRect(0, kTitleBar, kHistoryWidth, 100)];
+        [_history setEntries:_entries];
+
         [self setMode:(CLMode)[defaults integerForKey:CLModeKey] initially:YES];
         /* Centered the first time, then where it was left (Minkar's apps). */
         [window center];
@@ -272,6 +392,19 @@ static NSColor *topColor(void)
 }
 
 #pragma mark Layout
+
+- (NSButton *)barButton:(NSImage *)image action:(SEL)action tip:(NSString *)tip
+{
+    NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 30, kBarButton)];
+
+    [button setBezelStyle:NSRoundedBezelStyle];
+    [button setImage:image];
+    [button setImagePosition:NSImageOnly];
+    [button setToolTip:tip];
+    [button setTarget:self];
+    [button setAction:action];
+    return button;
+}
 
 - (const CLKeySpec *)specs:(CLMode)mode count:(size_t *)count
 {
@@ -316,18 +449,19 @@ static NSColor *topColor(void)
     CGFloat width = mode == CLModeBasic ? 232 : mode == CLModeScientific ? 574 : 398;
     CGFloat rowHeight = programmer ? kProgrammerRowHeight : kRowHeight;
     CGFloat top = kDisplayHeight + (programmer ? kProgrammerBar + (_showBinary ? kBinaryHeight : 0) : 0);
-    NSSize size = NSMakeSize(width, top + rows * rowHeight);
+    CGFloat side = _showHistory ? kHistoryWidth : 0;
+    NSSize size = NSMakeSize(side + width, top + rows * rowHeight + 4);
 
     [_engine setMode:mode];
     _second = NO;
     [_keypad removeFromSuperview];
-    _keypad = [[CLFlippedView alloc] initWithFrame:NSMakeRect(0, top, width, rows * rowHeight)];
+    _keypad = [[CLFlippedView alloc] initWithFrame:NSMakeRect(side + 4, top, width - 8, rows * rowHeight)];
     _keysByName = [NSMutableDictionary new];
     _keys = [NSMutableArray new];
     if (mode == CLModeScientific) {
         size_t n = sizeof scientificKeys / sizeof scientificKeys[0];
         for (size_t i = 0; i < n; i++)
-            [self addKey:&scientificKeys[i] columnOffset:0 columns:columns width:width rowHeight:rowHeight fontSize:15];
+            [self addKey:&scientificKeys[i] columnOffset:0 columns:columns width:width - 8 rowHeight:rowHeight fontSize:15];
     }
     size_t count;
     const CLKeySpec *specs = [self specs:mode count:&count];
@@ -335,17 +469,29 @@ static NSColor *topColor(void)
         const CLKeySpec *s = &specs[i];
         BOOL wide = strlen(s->markup) > 3 && s->kind == CLKeyFunction;
         CGFloat font = programmer ? (s->kind == CLKeyFunction ? (wide ? 15 : 16) : 20) : 20;
-        [self addKey:s columnOffset:mode == CLModeScientific ? 6 : 0 columns:columns width:width
+        [self addKey:s columnOffset:mode == CLModeScientific ? 6 : 0 columns:columns width:width - 8
             rowHeight:rowHeight fontSize:mode == CLModeScientific && s->kind == CLKeyFunction ? 17 : font];
     }
     [_content addSubview:_keypad];
 
-    [_display setFrame:NSMakeRect(0, 0, width, kDisplayHeight)];
+    [_display setFrame:NSMakeRect(side, kTitleBar, width, kDisplayHeight - kTitleBar)];
+    /* The bar's buttons, in its middle: the history after the window's
+       buttons (over the history's side when it shows), the modes at the
+       right. */
+    CGFloat by = floor((kTitleBar - kBarButton) / 2);
+    [_historyButton setFrameOrigin:NSMakePoint(80, by)];
+    [_modeButton setFrameOrigin:NSMakePoint(side + width - 10 - NSWidth([_modeButton frame]), by)];
+    [_historyButton setState:_showHistory ? NSOnState : NSOffState];
+    if (_showHistory) {
+        [_history setFrame:NSMakeRect(0, kTitleBar, kHistoryWidth, size.height - kTitleBar)];
+        [_content addSubview:_history];
+    } else
+        [_history removeFromSuperview];
     [_display setLargestFontSize:mode == CLModeBasic ? 46 : 48];
     if (programmer) {
-        [_bases setFrameOrigin:NSMakePoint(width - 12 - NSWidth([_bases frame]), kDisplayHeight + 5)];
-        [_binaryButton setFrameOrigin:NSMakePoint(round((width - NSWidth([_binaryButton frame])) / 2), kDisplayHeight + 5)];
-        [_binary setFrame:NSMakeRect(0, kDisplayHeight + kProgrammerBar, width, kBinaryHeight)];
+        [_bases setFrameOrigin:NSMakePoint(side + width - 12 - NSWidth([_bases frame]), kDisplayHeight + 5)];
+        [_binaryButton setFrameOrigin:NSMakePoint(side + round((width - NSWidth([_binaryButton frame])) / 2), kDisplayHeight + 5)];
+        [_binary setFrame:NSMakeRect(side, kDisplayHeight + kProgrammerBar, width, kBinaryHeight)];
         [_content addSubview:_bases];
         [_content addSubview:_binaryButton];
         if (_showBinary)
@@ -379,6 +525,45 @@ static NSColor *topColor(void)
         return;
     [[NSUserDefaults standardUserDefaults] setInteger:mode forKey:CLModeKey];
     [self setMode:mode initially:NO];
+}
+
+/* The bar's modes button: the modes, the one in use checked, as the
+   View menu's. */
+- (void)showModes:(id)sender
+{
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+    NSArray *modes = @[ NSLocalizedString(@"Basic", nil), NSLocalizedString(@"Scientific", nil),
+        NSLocalizedString(@"Programmer", nil) ];
+    for (NSInteger i = 0; i < 3; i++) {
+        NSMenuItem *item = [menu addItemWithTitle:modes[i] action:@selector(chooseMode:) keyEquivalent:@""];
+        [item setTag:i];
+        [item setTarget:self];
+        [item setState:i == [_engine mode] ? NSOnState : NSOffState];
+    }
+    [menu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *separators = [menu addItemWithTitle:NSLocalizedString(@"Show Thousands Separators", nil)
+                                             action:@selector(toggleThousandsSeparators:) keyEquivalent:@""];
+    [separators setTarget:self];
+    [separators setState:[_engine thousandsSeparators] ? NSOnState : NSOffState];
+    /* Under the button, its right edge the button's. */
+    NSRect b = [sender bounds];
+    NSPoint at = NSMakePoint(NSWidth(b) - [menu size].width, [sender isFlipped] ? NSHeight(b) + 4 : -4);
+    [menu popUpMenuPositioningItem:nil atLocation:at inView:sender];
+    [[self window] makeFirstResponder:_content];
+}
+
+/* The bar's history button: the list of calculations at the left, the
+   window wider by it (its right edge kept). */
+- (void)toggleHistory:(id)sender
+{
+    _showHistory = !_showHistory;
+    [[NSUserDefaults standardUserDefaults] setBool:_showHistory forKey:CLShowHistoryKey];
+    NSRect frame = [[self window] frame];
+    [self setMode:[_engine mode] initially:NO];
+    NSRect now = [[self window] frame];
+    now.origin.x = NSMaxX(frame) - NSWidth(now);
+    [[self window] setFrame:now display:YES];
+    [[self window] makeFirstResponder:_content];
 }
 
 - (void)toggleBinary:(id)sender
@@ -611,6 +796,13 @@ static NSColor *topColor(void)
 - (void)engine:(CLEngine *)engine finishedExpression:(NSString *)expression result:(NSString *)result
 {
     [_tape appendExpression:expression result:result];
+    /* The history: newest first, the last hundred, kept between launches. */
+    [_entries insertObject:@{ @"expression": expression, @"result": result } atIndex:0];
+    while ([_entries count] > kHistoryLimit)
+        [_entries removeLastObject];
+    [[NSUserDefaults standardUserDefaults] setObject:_entries forKey:CLHistoryKey];
+    [_history setEntries:_entries];
+    [_history setNeedsDisplay:YES];
 }
 
 - (void)binaryView:(CLBinaryView *)view flippedBit:(int)bit

@@ -6,7 +6,16 @@
 
 #import "SMWindowController.h"
 #import "SMGraphView.h"
+#import "FilesColors.h"
 #include <signal.h>
+
+@interface NSWindow (MinkarTitlebar)
+- (void)_setTitlebarHeight:(CGFloat)height;
+@end
+
+/* The bar (the title bar, with the controls in it) 39 points high, its
+   controls 23, as Files' and System Preferences' (decided 20 Dec 2026). */
+static const CGFloat kBarHeight = 39, kControlHeight = 23;
 
 static NSString *const SMUpdateIntervalKey = @"UpdateInterval";
 static NSString *const SMProcessFilterKey = @"ProcessFilter";
@@ -58,6 +67,26 @@ static NSArray *columnsForTab(SMTab tab)
     return @[];
 }
 
+/* The bar: Files' grey, and a line under it. */
+@interface SMBarView : NSView
+@end
+
+@implementation SMBarView
+
+- (void)drawRect:(NSRect)dirty
+{
+    /* With an appearance theme, the theme's title bar and lines. */
+    BOOL theme = _NSAppearanceThemeActive();
+    [(theme ? [NSColor windowFrameColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.17 alpha:1]
+                                                        : FilesGray(0.82, 1)) set];
+    NSRectFill(dirty);
+    [(theme ? [NSColor separatorColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.09 alpha:1]
+                                                      : FilesGray(0.74, 1)) set];
+    NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
+}
+
+@end
+
 @implementation SMWindowController {
     NSSegmentedControl *_tabs;
     NSSearchField *_search;
@@ -73,9 +102,16 @@ static NSArray *columnsForTab(SMTab tab)
 
 - (instancetype)init
 {
-    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 780, 560)
-        styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 780, 580)
+        styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask |
+                  NSWindowStyleMaskFullSizeContentView
         backing:NSBackingStoreBuffered defer:NO];
+    /* As Files and System Preferences: one bar, the window's buttons and
+       the app's controls in it; the tabs say where one is, so no title. */
+    [window setTitleVisibility:NSWindowTitleHidden];
+    [window setTitlebarAppearsTransparent:YES];
+    if ([window respondsToSelector:@selector(_setTitlebarHeight:)])
+        [window _setTitlebarHeight:kBarHeight];
 
     /* Kept when closed: the Dock's icon shows it again. */
     [window setReleasedWhenClosed:NO];
@@ -239,42 +275,48 @@ static NSImage *SMSymbol(BOOL stop)
     NSWindow *window = [self window];
     NSView *content = [window contentView];
     NSRect bounds = [content bounds];
-    CGFloat top = NSHeight(bounds) - 40;
+    /* The bar's controls, 23 points high, in the middle of it. */
+    CGFloat bar = NSHeight(bounds) - kBarHeight, top = bar + floor((kBarHeight - kControlHeight) / 2);
 
     [window setTitle:NSLocalizedString(@"System Monitor", nil)];
     [window setDelegate:self];
-    [window setMinSize:NSMakeSize(600, 420)];
+    [window setMinSize:NSMakeSize(680, 440)];
     /* Centered the first time; then where it was left (the frame saved as
        it moves and resizes), as on the reference. */
     [window center];
     [window setFrameAutosaveName:@"SystemMonitor"];
 
-    [content addSubview:[self toolButton:SMSymbol(YES) action:@selector(stopSelectedProcess:)
-        tip:NSLocalizedString(@"Quit the selected process", nil) frame:NSMakeRect(12, top, 36, 26)]];
-    [content addSubview:[self toolButton:SMSymbol(NO) action:@selector(showProcessInfo:)
-        tip:NSLocalizedString(@"Show information about the selected process", nil) frame:NSMakeRect(52, top, 36, 26)]];
+    SMBarView *barView = [[SMBarView alloc] initWithFrame:NSMakeRect(0, bar, NSWidth(bounds), kBarHeight)];
+    [barView setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
+    [content addSubview:barView];
 
-    _tabs = [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(NSMidX(bounds) - 180, top, 360, 26)];
+    /* After the window's buttons, as Files' back and forward. */
+    [content addSubview:[self toolButton:SMSymbol(YES) action:@selector(stopSelectedProcess:)
+        tip:NSLocalizedString(@"Quit the selected process", nil) frame:NSMakeRect(92, top, 36, kControlHeight)]];
+    [content addSubview:[self toolButton:SMSymbol(NO) action:@selector(showProcessInfo:)
+        tip:NSLocalizedString(@"Show information about the selected process", nil) frame:NSMakeRect(132, top, 36, kControlHeight)]];
+
+    _tabs = [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(NSMidX(bounds) - 152, top, 304, kControlHeight)];
     [_tabs setSegmentCount:4];
     NSArray *labels = @[ NSLocalizedString(@"CPU", nil), NSLocalizedString(@"Memory", nil),
         NSLocalizedString(@"Disk", nil), NSLocalizedString(@"Network", nil) ];
     for (NSInteger i = 0; i < 4; i++) {
         [_tabs setLabel:labels[i] forSegment:i];
-        [_tabs setWidth:88 forSegment:i];
+        [_tabs setWidth:76 forSegment:i];
     }
     [_tabs setTarget:self];
     [_tabs setAction:@selector(chooseTab:)];
     [_tabs setAutoresizingMask:NSViewMinXMargin | NSViewMaxXMargin | NSViewMinYMargin];
     [content addSubview:_tabs];
 
-    _search = [[NSSearchField alloc] initWithFrame:NSMakeRect(NSMaxX(bounds) - 192, top + 2, 180, 22)];
+    _search = [[NSSearchField alloc] initWithFrame:NSMakeRect(NSMaxX(bounds) - 172, top, 160, kControlHeight)];
     [[_search cell] setPlaceholderString:NSLocalizedString(@"Search", nil)];
     [_search setTarget:self];
     [_search setAction:@selector(searchChanged:)];
     [_search setAutoresizingMask:NSViewMinXMargin | NSViewMinYMargin];
     [content addSubview:_search];
 
-    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 150, NSWidth(bounds), top - 158)];
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 150, NSWidth(bounds), bar - 150)];
     [scroll setHasVerticalScroller:YES];
     [scroll setBorderType:NSNoBorder];
     [scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];

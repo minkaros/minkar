@@ -34,6 +34,7 @@ typedef enum {
     CIImageRecipeClamp,
     CIImageRecipeSourceOver,
     CIImageRecipePixelBuffer,
+    CIImageRecipeKernel,        /* a CIKernel applied to its arguments (CIKernel.m) */
 } CIImageRecipeKind;
 
 @interface _CIImageRecipe : NSObject {
@@ -42,14 +43,32 @@ typedef enum {
     CIImage *_input;            /* transform, crop, clamp; the foreground of source over */
     CIImage *_background;       /* source over */
     CGAffineTransform _transform;
-    CGRect _rect;               /* crop */
+    CGRect _rect;               /* crop; a kernel's extent */
     CVPixelBufferRef _pixelBuffer;
+    id _kernel;                 /* kernel: the CIKernel, */
+    NSArray *_arguments;        /* its arguments (CISampler for the images), */
+    id _roiCallback;            /* and a CIKernelROICallback, or nil */
 }
 @end
+
+/* The image a kernel makes of its arguments over the extent. */
+CIImage *CIImageWithKernel(id kernel, NSArray *arguments, CGRect extent, id roiCallback);
 
 @interface CIImage (CIImageRecipe)
 - (_CIImageRecipe *)_recipe;
 @end
+
+#import <CoreImage/CIContext.h>
+
+@interface CIContext (CIContextPixels)
+/* The image's pixels over the rectangle, in a bitmap of its own (RGBA,
+   premultiplied, eight bits a channel, the top row first); NULL when
+   the rectangle is empty. */
+- (CGContextRef)_createBitmap:(CIImage *)image rect:(CGRect)rect;
+@end
+
+/* Draws a kernel recipe's pixels over rect into the bitmap (CIKernel.m). */
+void CIKernelDrawRecipe(CIContext *context, _CIImageRecipe *recipe, CGContextRef bitmap, CGRect rect);
 
 /* Where red, green, blue and alpha are in a pixel of the 32-bit formats
    Minkar reads and writes; NO for any other format. The pixels are taken

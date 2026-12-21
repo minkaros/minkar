@@ -48,7 +48,7 @@ SWIFT54_OVERLAYS = ObjectiveC Dispatch CoreFoundation CoreGraphics Foundation
 # Minkar's own (after Foundation, which some of them import). WebKit and
 # Virtualization do not import their framework (WebKit is built after this
 # stage; there is no Virtualization), so no module of theirs is installed.
-OWN_OVERLAYS =	os UniformTypeIdentifiers AppKit CoreMedia AVFoundation Network WebKit Virtualization
+OWN_OVERLAYS =	os UniformTypeIdentifiers Symbols AppKit CoreMedia AVFoundation Network WebKit Virtualization
 FORCELOAD_OVERLAYS = CoreAudio CoreImage CoreLocation CoreMIDI Compression IOKit \
 		Metal MetalKit ModelIO QuartzCore simd VideoToolbox XPC SafariServices \
 		QuickLookUI OSLog Spatial
@@ -57,7 +57,7 @@ OVERLAYS =	${SWIFT54_OVERLAYS} ${OWN_OVERLAYS} ${FORCELOAD_OVERLAYS}
 # for the compiler: those built on their framework's own module. A
 # force-load overlay installs none: an empty Swift module would hide its
 # framework's.
-MODULES =	${SWIFT54_OVERLAYS} os UniformTypeIdentifiers AppKit CoreMedia AVFoundation Network
+MODULES =	${SWIFT54_OVERLAYS} os UniformTypeIdentifiers Symbols AppKit CoreMedia AVFoundation Network
 SOURCES_ObjectiveC =	ObjectiveC.swift
 SOURCES_Dispatch =	Dispatch.swift Block.swift Data.swift IO.swift Private.swift \
 			Queue.swift Source.swift Time.swift Schedulers+DispatchQueue.swift
@@ -94,7 +94,8 @@ GENERATED_Foundation =	${OUT}/NSValue.swift
 # header cannot name, and API 21's asynchronous API.
 MINKAR_Foundation =	FileHandle.swift AsyncBytes.swift URLSession+Async.swift \
 			CodableWithConfiguration.swift FormatStyle.swift SortComparator.swift \
-			AttributedString.swift LocalizationValue.swift
+			AttributedString.swift LocalizationValue.swift \
+			Predicate.swift LocalizedStringResource.swift URLPaths.swift
 EXTRA_Foundation =	${.CURDIR}/MinkarStub.swift
 FLAGS_Foundation =	-I ${.CURDIR}/shims
 # What the apps' binaries import that Swift 5.4's overlays do not export
@@ -123,7 +124,10 @@ LIBS_Foundation =	-framework Foundation -framework CoreFoundation -framework Com
 # imported @_implementationOnly, for building them only.
 MINKAR_os =		os.swift
 MINKAR_UniformTypeIdentifiers = UTType.swift
-MINKAR_AppKit =		AppKit.swift
+# Symbols (group cr/cyberduck-skim-swift, 19 Dec 2026): a module of its
+# own, which Symbols.framework re-exports (Frameworks/Symbols).
+MINKAR_Symbols =	Symbols.swift
+MINKAR_AppKit =		AppKit.swift AppKitBadges.swift
 MINKAR_CoreMedia =	CMTime.swift
 MINKAR_AVFoundation =	AVAsyncProperty.swift
 MINKAR_Network =	Endpoint.swift Protocols.swift Connection.swift Listener.swift Browser.swift \
@@ -141,7 +145,7 @@ LIBS_os =		-lobjc
 LIBS_UniformTypeIdentifiers = -framework UniformTypeIdentifiers -framework CoreServices \
 			-framework Foundation -framework CoreFoundation -lobjc -lswiftFoundation
 LIBS_AppKit =		-framework AppKit -framework Foundation -framework CoreGraphics -lobjc \
-			-lswiftFoundation -lswiftCoreGraphics
+			-lswiftFoundation -lswiftCoreGraphics -lswiftSymbols
 LIBS_CoreMedia =	-framework CoreMedia
 LIBS_AVFoundation =	-framework AVFoundation -framework CoreMedia -framework Foundation -lobjc \
 			-lswiftFoundation -lswift_Concurrency
@@ -262,6 +266,8 @@ install-overlays: .PHONY ${OVERLAYS:S,^,${OUT}/libswift,:S,$,.dylib,}
 # The stub Foundation's install leaves until this overlay is built
 # (Frameworks/Foundation/libswiftFoundation.tbd) would hide it.
 	rm -f ${MINKAR_SDKROOT}/usr/lib/swift/libswiftFoundation.tbd
+# And AppKit's (Frameworks/AppKit/libswiftAppKit.tbd).
+	rm -f ${MINKAR_SDKROOT}/usr/lib/swift/libswiftAppKit.tbd
 .for o in ${MODULES}
 	rsync -rlc ${OUT}/${o}.swiftmodule ${RESOURCE}/
 .endfor

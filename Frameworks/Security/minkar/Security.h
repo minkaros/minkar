@@ -32,6 +32,9 @@
 #include "SecTrust.h"
 #include "SecTrustSettings.h"
 #include "SecIdentity.h"
+#include "SecIdentitySearch.h"
+#include "SecPolicySearch.h"
+#include "AuthSession.h"
 #include "SecTask.h"
 #include <Security/SecureTransport.h>
 #include <Security/SecRandom.h>
