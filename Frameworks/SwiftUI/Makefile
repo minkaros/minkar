@@ -25,8 +25,8 @@ SOURCES !=	ls ${.CURDIR}/Sources/SwiftUI/*.swift
 ENGINE =	${.OBJDIR}/engine
 ENGINE_MODS =	${.OBJDIR}/engine-modules
 ENGINE_INPUTS !=	ls ${.CURDIR}/Engine/MANIFEST ${.CURDIR}/Engine/prepare.sh \
-		    ${.CURDIR}/Engine/expand-macros.py ${.CURDIR}/Engine/patches/*.patch \
-		    ${.CURDIR}/Engine/Minkar/*.swift
+		    ${.CURDIR}/Engine/expand-macros.py ${.CURDIR}/Engine/KEEP \
+		    ${.CURDIR}/Engine/patches/*.patch ${.CURDIR}/Engine/Minkar/*/*.swift
 BASEFLAGS =	-O -parse-as-library -language-mode 5 -target ${TRIPLE} \
 		-sdk ${MINKAR_SDKROOT} -runtime-compatibility-version none \
 		-module-cache-path ${.OBJDIR}/module-cache

@@ -15,7 +15,7 @@
 # Steps: patches/ are applied in order, the files SwiftUI.framework does
 # not use are left out, the packages SwiftCrossUI imports are replaced by
 # the runtime's own (Synchronization for swift-mutex, Observation for its
-# polyfill) and by Minkar/MinkarLogger.swift (swift-log), the module is
+# polyfill) and by Minkar/Core/MinkarLogger.swift (swift-log), the module is
 # renamed, and the macros are expanded (expand-macros.py; Minkar builds no
 # macro plugins).
 set -eu
@@ -33,33 +33,30 @@ for p in "$HERE"/patches/*.patch; do
 done
 cp "$PRISTINE/LICENSE" "$OUT/LICENSE"
 
-# The engine: everything but the app entry point (SwiftUI.framework's App
-# is its own), images in formats read through ImageFormats (NSImage reads
-# them), the polyfill's observation (the runtime's Observation) and the
-# documentation.
-cp -R "$src/Sources/SwiftCrossUI" "$OUT/Core"
-rm -rf "$OUT/Core/SwiftCrossUI.docc"
-rm -f "$OUT/Core/App.swift" "$OUT/Core/_App.swift" \
-	"$OUT/Core/Views/Image.swift" "$OUT/Core/State/Observation.swift"
-mkdir -p "$OUT/Core/Minkar"
-cp "$HERE/Minkar/MinkarLogger.swift" "$OUT/Core/Minkar/"
-
-# The backend: everything but NSViewRepresentable (SwiftUI.framework has
-# its own), the view inspection modifiers (they need the app entry), and
-# the two helpers taken from a gist that states no license (Minkar's
-# Minkar/ControlActions.swift stands in for them).
-cp -R "$src/Sources/AppKitBackend" "$OUT/AppKit"
-rm -f "$OUT/AppKit/NSViewRepresentable.swift" \
-	"$OUT/AppKit/InspectionModifiers.swift" \
-	"$OUT/AppKit/Helpers/ObjectAssociation.swift" \
-	"$OUT/AppKit/Helpers/NSControl+ActionClosure.swift"
-mkdir -p "$OUT/AppKit/Minkar"
-cp "$HERE/Minkar/ControlActions.swift" "$OUT/AppKit/Minkar/"
-
-# DummyBackend (SU0b, decided 21 Dec 2026): a backend with no screen, for
-# the engine's own tests (Tests/SwiftUI/Engine); never linked into the
-# framework.
-cp -R "$src/Sources/DummyBackend" "$OUT/Dummy"
+# Only what KEEP lists is built (the engine, and the views and modifiers
+# iTerm2's imports ask for; _PROVENANCE says what is left out and why):
+# Sources/SwiftCrossUI to Core, Sources/AppKitBackend to AppKit and
+# Sources/DummyBackend to Dummy.
+grep -v '^#' "$HERE/KEEP" | grep . | while read -r path; do
+	case $path in
+	SwiftCrossUI/*) to=Core/${path#SwiftCrossUI/} ;;
+	AppKitBackend/*) to=AppKit/${path#AppKitBackend/} ;;
+	DummyBackend/*) to=Dummy/${path#DummyBackend/} ;;
+	*) echo "prepare.sh: $path: not a module of the engine" >&2; exit 1 ;;
+	esac
+	[ -e "$src/Sources/$path" ] || { echo "prepare.sh: $path: not in the release" >&2; exit 1; }
+	mkdir -p "$(dirname "$OUT/$to")"
+	cp -R "$src/Sources/$path" "$OUT/${to%/}"
+done
+# Minkar's own files: Minkar/Core goes into the engine, Minkar/AppKit (when
+# there is one) into its AppKit backend.
+for mod in Core AppKit; do
+	for f in "$HERE"/Minkar/$mod/*.swift; do
+		[ -e "$f" ] || continue
+		mkdir -p "$OUT/$mod/Minkar"
+		cp "$f" "$OUT/$mod/Minkar/"
+	done
+done
 
 find "$OUT/Core" "$OUT/AppKit" "$OUT/Dummy" -name '*.swift' | while read -r f; do
 	sed -i \

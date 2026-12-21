@@ -286,7 +286,10 @@ Other components
 - OpenCombine 0.14.0 - MIT (Frameworks/Combine/MANIFEST)
 - SwiftCrossUI 0.11.0 (SwiftUI.framework's engine) - MIT, Copyright (c)
   2022 stackotter (Frameworks/SwiftUI/Engine/MANIFEST,
-  Frameworks/SwiftUI/Engine/_PROVENANCE)
+  Frameworks/SwiftUI/Engine/_PROVENANCE); its State/ForEachField.swift
+  says in its header it is adapted from the Swift project's
+  ReflectionMirror.swift (swift-6.2.3-RELEASE) - Apache-2.0 with the
+  Runtime Library Exception
 - swift-crypto 5.2.0 (CryptoKit.framework) - Apache-2.0, with the BoringSSL
   it vendors (commit 0226f30467f5) - Apache-2.0, and XKCP's Keccak code -
   CC0-1.0 (Frameworks/CryptoKit/MANIFEST, Frameworks/CryptoKit/_PROVENANCE)

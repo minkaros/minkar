@@ -23,6 +23,26 @@ import MinkarViewEngineDummy
     }
 }
 
+/// A stack's children as a list: the engine has no result builders (SU2
+/// step 2); the public layer hands its children over the same way.
+@MainActor func list(_ views: [AnyView]) -> some View {
+    ForEach(Array(views.indices), id: \.self) { views[$0] }
+}
+
+/// The first container, breadth first, holding `count` widgets: the list of
+/// a stack's children sits in its own container inside the stack's.
+@MainActor func container(withChildren count: Int, in root: DummyBackend.Widget) -> DummyBackend.Container? {
+    var queue = [root]
+    while !queue.isEmpty {
+        let widget = queue.removeFirst()
+        if let found = widget as? DummyBackend.Container, found.children.count == count {
+            return found
+        }
+        queue.append(contentsOf: widget.getChildren())
+    }
+    return nil
+}
+
 @main
 struct EngineTests {
     @MainActor static let backend = DummyBackend()
@@ -54,8 +74,7 @@ struct EngineTests {
 
         // A vertical stack: the widest child, the heights and the spacing.
         let (stack, _) = layout(VStack(spacing: 8) {
-            Text("One")
-            Text("Three")
+            list([AnyView(Text("One")), AnyView(Text("Three"))])
         })
         check("a vertical stack is as wide as its widest child",
               stack.size.width == charWidth * 5, "\(stack.size)")
@@ -73,14 +92,12 @@ struct EngineTests {
 
         // A spacer between two texts takes what is left of the proposal.
         let (spread, spreadNode) = layout(HStack(spacing: 0) {
-            Text("AA")
-            Spacer(minLength: 0)
-            Text("BB")
+            list([AnyView(Text("AA")), AnyView(Spacer(minLength: 0)), AnyView(Text("BB"))])
         }, ProposedViewSize(200, 100))
         check("a horizontal stack with a spacer takes the proposed width",
               spread.size.width == 200 && spread.size.height == line, "\(spread.size)")
         let root: DummyBackend.Widget = spreadNode.widget
-        let container = root.firstWidget(ofType: DummyBackend.Container.self)
+        let container = container(withChildren: 3, in: root)
         let xs = container?.children.map { $0.position.x } ?? []
         check("the spacer pushes the second text to the trailing edge",
               xs.count == 3 && Double(xs[2]) == 200 - charWidth * 2, "\(xs)")

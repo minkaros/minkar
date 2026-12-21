@@ -117,7 +117,7 @@ private struct EngineView: MinkarViewEngine.View {
     let environment: EnvironmentValues
 
     var body: some MinkarViewEngine.View {
-        Self.translate(node, environment)
+        MinkarViewEngine.Group { Self.translate(node, environment) }
     }
 
     static func translate(_ node: ViewNode, _ environment: EnvironmentValues) -> MinkarViewEngine.AnyView {
