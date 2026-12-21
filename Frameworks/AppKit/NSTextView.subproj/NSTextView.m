@@ -2367,6 +2367,37 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
     _textAlignment=alignment;
 }
 
+// The paragraphs that hold the characters of range take the alignment;
+// each keeps the rest of its own paragraph style.
+-(void)setAlignment:(NSTextAlignment)alignment range:(NSRange)range {
+    NSTextStorage *storage=[self textStorage];
+    NSUInteger length=[storage length];
+
+    if(range.location>length)
+        return;
+    if(NSMaxRange(range)>length)
+        range.length=length-range.location;
+    if(length==0)
+        return;
+
+    NSRange paragraphs=[[storage string] paragraphRangeForRange:range];
+    NSUInteger at=paragraphs.location;
+
+    [storage beginEditing];
+    while(at<NSMaxRange(paragraphs)){
+        NSRange run;
+        NSParagraphStyle *old=[storage attribute:NSParagraphStyleAttributeName atIndex:at
+                           longestEffectiveRange:&run inRange:paragraphs];
+        NSMutableParagraphStyle *style=[[[self _paragraphStyleOrDefault:old] mutableCopy] autorelease];
+
+        [style setAlignment:alignment];
+        [self _addAttribute:NSParagraphStyleAttributeName value:style range:run];
+        at=NSMaxRange(run);
+    }
+    [storage endEditing];
+    [self _updateTypingAttributes];
+}
+
 -(void)setTextColor:(NSColor *)color {
     color=[color copy];
     [_textColor release];

@@ -242,6 +242,10 @@ NSString * const NSTextMovementUserInfoKey=@"NSTextMovement";
    NSInvalidAbstractInvocation();
 }
 
+-(void)setAlignment:(NSTextAlignment)alignment range:(NSRange)range {
+   NSInvalidAbstractInvocation();
+}
+
 -(void)setTextColor:(NSColor *)color {
    NSInvalidAbstractInvocation();
 }
