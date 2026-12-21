@@ -25,12 +25,19 @@ KEY(kCTFontWidthTrait, "NSFontWidthTrait");
 KEY(kCTFontSlantTrait, "NSFontSlantTrait");
 KEY(kCTFontFeatureTypeIdentifierKey, "CTFeatureTypeIdentifier");
 KEY(kCTFontFeatureSelectorIdentifierKey, "CTFeatureSelectorIdentifier");
-/* MINKAR-INTERFACE-UNSOURCED: the strings of these three; the
-   documentation gives the names, not the strings, and no source in the
-   tree has them. They hold their own names (decided 16 Dec 2026); see
+/* kCTFontFeatureTypeSelectorsKey (21 Dec 2026, group cr/unsourced-10):
+   Firefox 160.0, gfx/thebes/CoreTextFontList.cpp (MPL-2.0), line 701,
+   reads the array of selectors of each feature dictionary that
+   CTFontCopyFeatures gives with the key "CTFeatureTypeSelectors" (next
+   to "CTFeatureTypeIdentifier", line 686, and
+   "CTFeatureSelectorIdentifier", line 713, the values above); the
+   documentation names that key kCTFontFeatureTypeSelectorsKey. */
+KEY(kCTFontFeatureTypeSelectorsKey, "CTFeatureTypeSelectors");
+/* MINKAR-INTERFACE-UNSOURCED: the strings of these two; the
+   documentation gives the names, not the strings, and no allowed input
+   has them. They hold their own names (decided 16 Dec 2026); see
    Docs/Licensing.md. */
 KEY(kCTFontFeatureTypeNameKey, "kCTFontFeatureTypeNameKey");
-KEY(kCTFontFeatureTypeSelectorsKey, "kCTFontFeatureTypeSelectorsKey");
 KEY(kCTFontFeatureSelectorNameKey, "kCTFontFeatureSelectorNameKey");
 
 /* CoreText's own. */
