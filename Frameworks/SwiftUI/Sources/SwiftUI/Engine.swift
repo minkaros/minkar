@@ -8,7 +8,7 @@ import AppKit
 
 /// Where MinkarViewEngine lays out and draws a node tree in a host view.
 ///
-/// A host's node tree becomes the engine's views (EngineView), which a
+/// A host's node tree becomes the engine's nodes (MinkarViewEngine.Node), which a
 /// view graph of the engine keeps for the host: on each render the graph
 /// compares the new views with the last ones, lays them out in the host's
 /// size and updates the AppKit views under the host. The public layer
@@ -22,11 +22,11 @@ internal enum Engine {
         if let existing = renderers[ObjectIdentifier(host)], existing.host === host {
             renderer = existing
         } else {
-            renderer = Renderer(host: host, root: EngineView(node: node, environment: EnvironmentValues()))
+            renderer = Renderer(host: host, root: Translate.root(node, EnvironmentValues()))
             renderers[ObjectIdentifier(host)] = renderer
             pruneRenderers()
         }
-        renderer.update(EngineView(node: node, environment: EnvironmentValues()))
+        renderer.update(Translate.root(node, EnvironmentValues()))
     }
 
     /// The size the tree takes when offered proposed (nil: its ideal size).
@@ -35,7 +35,7 @@ internal enum Engine {
         var environment = MinkarViewEngine.EnvironmentValues(backend: backend)
         environment.window = measuringWindow
         let graph = ViewGraph(
-            for: EngineView(node: node, environment: EnvironmentValues()),
+            for: Translate.root(node, EnvironmentValues()),
             backend: backend,
             environment: environment)
         let proposal = proposed.map { ProposedViewSize(Double($0.width), Double($0.height)) }
@@ -69,11 +69,11 @@ internal enum Engine {
 @MainActor private final class Renderer {
     weak var host: NSView?
     let backend = AppKitBackend()
-    let graph: ViewGraph<EngineView>
+    let graph: ViewGraph<MinkarViewEngine.Node>
     let environment: MinkarViewEngine.EnvironmentValues
     let rootWidget: NSView
 
-    init(host: NSView, root: EngineView) {
+    init(host: NSView, root: MinkarViewEngine.Node) {
         self.host = host
         environment = MinkarViewEngine.EnvironmentValues(backend: backend)
         graph = ViewGraph(for: root, backend: backend, environment: environment)
@@ -90,7 +90,7 @@ internal enum Engine {
     /// The backend's window actions (alerts, sheets, dismissing) cast it to
     /// its own NSCustomWindow: before the public layer routes them, the
     /// backend takes any NSWindow.
-    func update(_ root: EngineView) {
+    func update(_ root: MinkarViewEngine.Node) {
         guard let host, let window = host.window else { return }
         var environment = self.environment
         environment.window = window
@@ -108,82 +108,61 @@ internal enum Engine {
     }
 }
 
-/// A node tree as the engine's views. The public environment (font,
+/// A node tree as the engine's nodes. The public environment (font,
 /// foreground color) is applied while the tree is translated, so that the
 /// shapes' colors and the texts' fonts are resolved as the public layer
 /// defines them.
-private struct EngineView: MinkarViewEngine.View {
-    let node: ViewNode
-    let environment: EnvironmentValues
-
-    var body: some MinkarViewEngine.View {
-        MinkarViewEngine.Group { Self.translate(node, environment) }
+@MainActor private enum Translate {
+    static func root(_ node: ViewNode, _ environment: EnvironmentValues) -> MinkarViewEngine.Node {
+        MinkarViewEngine.Node(.group, children: [translate(node, environment)])
     }
 
-    static func translate(_ node: ViewNode, _ environment: EnvironmentValues) -> MinkarViewEngine.AnyView {
+    static func translate(_ node: ViewNode, _ environment: EnvironmentValues) -> MinkarViewEngine.Node {
         let children = node.children
         switch node.kind {
         case .empty:
-            return MinkarViewEngine.AnyView(MinkarViewEngine.EmptyView())
+            return MinkarViewEngine.Node(.empty)
         case .group:
-            return MinkarViewEngine.AnyView(MinkarViewEngine.Group {
-                list(children, environment)
-            })
+            return MinkarViewEngine.Node(.group, children: list(children, environment))
         case .text(let string):
-            var text = MinkarViewEngine.AnyView(MinkarViewEngine.Text(string))
-            if let font = environment.font {
-                text = MinkarViewEngine.AnyView(text.font(engineFont(font.nsFont)))
-            }
-            if let color = environment.foregroundColor {
-                text = MinkarViewEngine.AnyView(text.foregroundColor(engineColor(color.nsColor)))
-            }
-            return text
+            return MinkarViewEngine.Node(.text(
+                string,
+                font: environment.font.map { engineFont($0.nsFont) },
+                color: environment.foregroundColor.map { engineColor($0.nsColor) }))
         case .fill(let color):
-            return MinkarViewEngine.AnyView(engineColor(color))
+            return MinkarViewEngine.Node(.fill(engineColor(color)))
         case .spacer(let minLength):
-            return MinkarViewEngine.AnyView(MinkarViewEngine.Spacer(minLength: minLength.map { Int($0.rounded()) }))
+            return MinkarViewEngine.Node(.spacer(minLength: minLength.map(Double.init)))
         case .vstack(let alignment, let spacing):
-            return MinkarViewEngine.AnyView(MinkarViewEngine.VStack(
-                alignment: horizontal(alignment), spacing: spacing.map { Int($0.rounded()) }
-            ) {
-                list(children, environment)
-            })
+            return MinkarViewEngine.Node(
+                .stack(.vertical, alignment: stackAlignment(alignment), spacing: spacing.map { Int($0.rounded()) }),
+                children: list(children, environment))
         case .hstack(let alignment, let spacing):
-            return MinkarViewEngine.AnyView(MinkarViewEngine.HStack(
-                alignment: vertical(alignment), spacing: spacing.map { Int($0.rounded()) }
-            ) {
-                list(children, environment)
-            })
+            return MinkarViewEngine.Node(
+                .stack(.horizontal, alignment: stackAlignment(alignment), spacing: spacing.map { Int($0.rounded()) }),
+                children: list(children, environment))
         case .padding(let insets):
-            return MinkarViewEngine.AnyView(single(children, environment).padding(MinkarViewEngine.EdgeInsets(
-                top: Int(insets.top.rounded()), bottom: Int(insets.bottom.rounded()),
-                leading: Int(insets.leading.rounded()), trailing: Int(insets.trailing.rounded()))))
+            return MinkarViewEngine.Node(
+                .padding(
+                    top: Int(insets.top.rounded()), bottom: Int(insets.bottom.rounded()),
+                    leading: Int(insets.leading.rounded()), trailing: Int(insets.trailing.rounded())),
+                children: [single(children, environment)])
         case .frame(let width, let height, let alignment):
-            return MinkarViewEngine.AnyView(single(children, environment).frame(
-                width: width.map(Double.init), height: height.map(Double.init),
-                alignment: engineAlignment(alignment)))
+            return MinkarViewEngine.Node(
+                .frame(width: width.map(Double.init), height: height.map(Double.init),
+                       alignment: engineAlignment(alignment)),
+                children: [single(children, environment)])
         case .layered(let alignment, let mainIndex):
             // The main child sizes the stack; the ones before it are drawn
             // behind it, the ones after it in front.
             guard children.indices.contains(mainIndex) else {
-                return MinkarViewEngine.AnyView(MinkarViewEngine.ZStack(alignment: engineAlignment(alignment)) {
-                    list(children, environment)
-                })
+                return MinkarViewEngine.Node(
+                    .layered(alignment: engineAlignment(alignment), main: 0),
+                    children: children.isEmpty ? [] : [single(children, environment)])
             }
-            let behind = Array(children[..<mainIndex])
-            let front = Array(children[(mainIndex + 1)...])
-            var view = translate(children[mainIndex], environment)
-            if !behind.isEmpty {
-                view = MinkarViewEngine.AnyView(view.background(alignment: engineAlignment(alignment)) {
-                    list(behind, environment)
-                })
-            }
-            if !front.isEmpty {
-                view = MinkarViewEngine.AnyView(view.overlay(alignment: engineAlignment(alignment)) {
-                    list(front, environment)
-                })
-            }
-            return view
+            return MinkarViewEngine.Node(
+                .layered(alignment: engineAlignment(alignment), main: mainIndex),
+                children: children.map { translate($0, environment) })
         case .environment(let change):
             var inner = environment
             change(&inner)
@@ -194,42 +173,34 @@ private struct EngineView: MinkarViewEngine.View {
             Engine.warnOnce("clipShape and clipped draw without their path's outline")
             return single(children, environment)
         case .shape(let path, let fill, let stroke):
-            let shape = PathShape(make: path)
+            let make: @MainActor (MinkarViewEngine.Path.Rect) -> MinkarViewEngine.Path = { bounds in
+                let rect = CGRect(x: bounds.origin.x, y: bounds.origin.y, width: bounds.size.x, height: bounds.size.y)
+                return enginePath(path(rect).cgPath)
+            }
             if let stroke {
-                return MinkarViewEngine.AnyView(shape.stroke(
-                    engineColor(stroke.0(environment)), style: engineStroke(stroke.1)))
+                return MinkarViewEngine.Node(.shape(
+                    path: make, fill: nil, stroke: engineColor(stroke.0(environment)),
+                    style: engineStroke(stroke.1)))
             }
             let text: NSColor = .textColor
             let color = fill?(environment) ?? environment.foregroundColor?.nsColor ?? text
-            return MinkarViewEngine.AnyView(shape.fill(engineColor(color)))
+            return MinkarViewEngine.Node(.shape(path: make, fill: engineColor(color), stroke: nil, style: nil))
         case .geometry(let content):
-            return MinkarViewEngine.AnyView(MinkarViewEngine.GeometryReader { proxy in
-                translate(content(CGSize(width: proxy.size.width, height: proxy.size.height)), environment)
-            })
+            return MinkarViewEngine.Node(.geometry({ size in
+                translate(content(CGSize(width: size.width, height: size.height)), environment)
+            }))
         }
     }
 
     /// Children in a stack: each translated, in order.
-    static func list(_ children: [ViewNode], _ environment: EnvironmentValues) -> some MinkarViewEngine.View {
-        MinkarViewEngine.ForEach(Array(children.indices), id: \.self) { index in
-            translate(children[index], environment)
-        }
+    static func list(_ children: [ViewNode], _ environment: EnvironmentValues) -> [MinkarViewEngine.Node] {
+        children.map { translate($0, environment) }
     }
 
     /// A modifier's content: its one child, or its children in a group.
-    static func single(_ children: [ViewNode], _ environment: EnvironmentValues) -> MinkarViewEngine.AnyView {
+    static func single(_ children: [ViewNode], _ environment: EnvironmentValues) -> MinkarViewEngine.Node {
         if children.count == 1 { return translate(children[0], environment) }
-        return MinkarViewEngine.AnyView(MinkarViewEngine.Group { list(children, environment) })
-    }
-}
-
-/// A public layer's shape (a path made for a rectangle) as the engine's.
-private struct PathShape: MinkarViewEngine.Shape, @unchecked Sendable {
-    let make: (CGRect) -> Path
-
-    func path(in bounds: MinkarViewEngine.Path.Rect) -> MinkarViewEngine.Path {
-        let rect = CGRect(x: bounds.origin.x, y: bounds.origin.y, width: bounds.size.x, height: bounds.size.y)
-        return enginePath(make(rect).cgPath)
+        return MinkarViewEngine.Node(.group, children: list(children, environment))
     }
 }
 
@@ -309,6 +280,22 @@ private func vertical(_ alignment: VerticalAlignment) -> MinkarViewEngine.Vertic
     switch alignment {
     case .top: return .top
     case .bottom: return .bottom
+    default: return .center
+    }
+}
+
+private func stackAlignment(_ alignment: HorizontalAlignment) -> MinkarViewEngine.StackAlignment {
+    switch alignment {
+    case .leading: return .leading
+    case .trailing: return .trailing
+    default: return .center
+    }
+}
+
+private func stackAlignment(_ alignment: VerticalAlignment) -> MinkarViewEngine.StackAlignment {
+    switch alignment {
+    case .top: return .leading
+    case .bottom: return .trailing
     default: return .center
     }
 }

@@ -1,7 +1,7 @@
 # What of SwiftCrossUI v0.11.0's Sources is built (prepare.sh), and nothing
-# else: the engine, and of the views and modifiers only those iTerm2's
-# imports ask for (SU2 step 2, decided 21 Dec 2026). What IINA or UTM ask
-# for comes in at its app's turn, with its test. A path ending in / is a
+# else: the engine and the base of its views (SU2 steps 2 and 4, decided
+# 21 Dec 2026); the views are Minkar's nodes. What IINA or UTM ask for comes
+# in at its app's turn, with its test. A path ending in / is a
 # whole directory. What is left out, and why, is in _PROVENANCE.
 
 # The engine: layout, the view graph, the internal state, the environment.
@@ -54,36 +54,11 @@ SwiftCrossUI/Backend/BackendFeatures/ViewOpacity.swift
 SwiftCrossUI/Backend/BaseAppBackend.swift
 SwiftCrossUI/Backend/CastBackendMacro.swift
 
-# The views: the graph's base, and what iTerm2 asks for.
+# The base of the views; the views themselves are Minkar's nodes (Minkar/Core/Node.swift).
 SwiftCrossUI/Views/View.swift
 SwiftCrossUI/Views/TypeSafeView.swift
 SwiftCrossUI/Views/ElementaryView.swift
-SwiftCrossUI/Views/AnyView.swift
-SwiftCrossUI/Views/EmptyView.swift
-SwiftCrossUI/Views/Group.swift
-SwiftCrossUI/Views/OptionalView.swift
-SwiftCrossUI/Views/EitherView.swift
-SwiftCrossUI/Views/ForEach.swift
 SwiftCrossUI/Views/ViewContent.swift
-SwiftCrossUI/Views/HStack.swift
-SwiftCrossUI/Views/VStack.swift
-SwiftCrossUI/Views/ZStack.swift
-SwiftCrossUI/Views/Spacer.swift
-SwiftCrossUI/Views/GeometryReader.swift
-SwiftCrossUI/Views/Text.swift
-SwiftCrossUI/Views/Shapes/Shape.swift
-SwiftCrossUI/Views/Shapes/StyledShape.swift
-SwiftCrossUI/Views/Shapes/InsettableShape.swift
-SwiftCrossUI/Views/Shapes/RoundedRectangle.swift
-SwiftCrossUI/Views/Shapes/Rectangle.swift
-SwiftCrossUI/Views/Shapes/Circle.swift
-SwiftCrossUI/Views/Modifiers/Layout/FrameModifier.swift
-SwiftCrossUI/Views/Modifiers/Layout/PaddingModifier.swift
-SwiftCrossUI/Views/Modifiers/Layout/OverlayModifier.swift
-SwiftCrossUI/Views/Modifiers/Layout/BackgroundModifier.swift
-SwiftCrossUI/Views/Modifiers/EnvironmentModifier.swift
-SwiftCrossUI/Views/Modifiers/Style/FontModifier.swift
-SwiftCrossUI/Views/Modifiers/Style/ForegroundColorModifier.swift
 
 # The AppKit backend, for what is built.
 AppKitBackend/AppKitBackend.swift
