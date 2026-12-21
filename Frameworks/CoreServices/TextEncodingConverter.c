@@ -3,10 +3,12 @@
  * Copyright (c) 2026 The Minkar contributors
  * Part of Minkar.
  *
- * See TextEncodingConverter.h for the sources of the layout.
- * MINKAR-INTERFACE-UNSOURCED: the converter's own status codes (no
- * conversion path, malformed input, a full output); no source in the tree
- * gives them, so its failures are paramErr.
+ * See TextEncodingConverter.h for the sources of the layout, and
+ * MacErrors.h for those of the converter's status codes (group
+ * cr/unsourced-9, 20 Dec 2026): no conversion path, malformed input, an
+ * output too small for the first element, an output that is full. A
+ * character with no form in the output has no code with a stated meaning
+ * there, so it stays paramErr.
  */
 
 #include "TextEncodingConverter.h"
@@ -58,7 +60,7 @@ OSStatus TECCreateConverter(TECObjectRef *newEncodingConverter, TextEncoding inp
     *newEncodingConverter = NULL;
     CFStringEncoding input = cfEncodingOf(inputEncoding), output = cfEncodingOf(outputEncoding);
     if (!CFStringIsEncodingAvailable(input) || !CFStringIsEncodingAvailable(output))
-        return paramErr;
+        return kTECNoConversionPathErr;
     if ((converter = malloc(sizeof(*converter))) == NULL)
         return memFullErr;
     converter->input = input;
@@ -96,20 +98,30 @@ OSStatus TECConvertText(TECObjectRef encodingConverter, ConstTextPtr inputBuffer
         return noErr;
     CFStringRef string = copyReadable(encodingConverter->input, inputBuffer, inputBufferLength, &used);
     if (string == NULL)
-        return paramErr;
+        return kTextMalformedInputErr;
     CFIndex length = CFStringGetLength(string);
     CFIndex converted = CFStringGetBytes(string, CFRangeMake(0, length), encodingConverter->output, 0, false,
                                          outputBuffer, (CFIndex)outputBufferLength, &written);
+    OSStatus status = noErr;
     if (converted < length) {
         /* Not all of it fits (or a character has no form in the output):
            the input of what was converted, measured in its encoding. Never
            half of a surrogate pair. */
         if (converted > 0 && CFStringIsSurrogateHighCharacter(CFStringGetCharacterAtIndex(string, converted - 1)))
             converted--;
+        /* The output is full when the next character has a form in it. */
+        CFIndex next = converted + 1 < length &&
+                               CFStringIsSurrogateHighCharacter(CFStringGetCharacterAtIndex(string, converted))
+                           ? 2
+                           : 1;
+        Boolean full = CFStringGetBytes(string, CFRangeMake(converted, next), encodingConverter->output, 0, false,
+                                        NULL, 0, NULL) == next;
         if (converted == 0) {
             CFRelease(string);
-            return paramErr;
+            return full ? kTECBufferBelowMinimumSizeErr : paramErr;
         }
+        if (full)
+            status = kTECOutputBufferFullStatus;
         CFStringGetBytes(string, CFRangeMake(0, converted), encodingConverter->output, 0, false,
                          outputBuffer, (CFIndex)outputBufferLength, &written);
         CFIndex inputBytes = 0;
@@ -121,5 +133,5 @@ OSStatus TECConvertText(TECObjectRef encodingConverter, ConstTextPtr inputBuffer
         *actualInputLength = used;
     if (actualOutputLength != NULL)
         *actualOutputLength = (ByteCount)written;
-    return noErr;
+    return status;
 }
