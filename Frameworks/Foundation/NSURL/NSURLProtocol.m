@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSRaise.h>
 #import <Foundation/NSArray.h>
 #import "NSURLProtocol_http.h"
+#import "NSURLProtocol_session.h"
 #import <Foundation/NSMutableDictionary.h>
 #import <Foundation/NSURLRequest.h>
 #import <objc/runtime.h>
@@ -24,6 +25,9 @@ static NSMutableArray *_registeredClasses=nil;
    if(self==[NSURLProtocol class]){
     _registeredClasses=[NSMutableArray new];
     [_registeredClasses addObject:[NSURLProtocol_http class]];
+    // Minkar: https goes through NSURLSession, which speaks TLS (checked
+    // before http, the later a class the earlier it is asked).
+    [_registeredClasses addObject:[NSURLProtocol_session class]];
    }
 }
 
