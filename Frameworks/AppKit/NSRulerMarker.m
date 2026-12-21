@@ -12,6 +12,24 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSImage.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSScrollView.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSGraphics.h>
+
+BOOL _NSSystemAppearanceIsDark(void);
+
+/* Minkar: a marker's image in the appearance's ink, light on a dark ruler
+   (the image's own shape, filled with the label colour). */
+static NSImage *inkedImage(NSImage *image) {
+    NSImage *inked = [[[NSImage alloc] initWithSize:[image size]] autorelease];
+    NSRect r = NSMakeRect(0, 0, [image size].width, [image size].height);
+
+    [inked lockFocus];
+    [image drawInRect:r fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1];
+    [[NSColor labelColor] set];
+    NSRectFillUsingOperation(r, NSCompositeSourceAtop);
+    [inked unlockFocus];
+    return inked;
+}
 
 @implementation NSRulerMarker
 
@@ -171,7 +189,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     if ([_ruler isFlipped]) {
         location.y += [_image size].height;
     }
-    [[self image] compositeToPoint:location operation:NSCompositeSourceOver];
+    NSImage *image = [self image];
+    if (_NSSystemAppearanceIsDark() && image != nil)
+        image = inkedImage(image);
+    [image compositeToPoint:location operation:NSCompositeSourceOver];
 }
 
 - (BOOL)isDragging

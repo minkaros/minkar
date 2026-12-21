@@ -18,20 +18,35 @@ enum { ListNone, ListBullet, ListDash, ListNumbered };
 
 /* -- The controls' small pictures, drawn (template images) -- */
 
+/* The pictures' ink: white in the dark appearance (made again when it
+ * changes); black in the light one, as template images the buttons tint
+ * (white on a chosen segment). */
+static BOOL inkDimmed;   /* plain text: the controls dimmed, their pictures too */
+static NSColor *drawingInk;  /* the picture being drawn's, as it was made */
+
+static NSColor *ink(void)
+{
+    NSColor *c = FilesDark() ? [NSColor colorWithGenericGamma22White:0.93 alpha:1] : [NSColor blackColor];
+    return inkDimmed ? [c colorWithAlphaComponent:0.35] : c;
+}
+
 static NSImage *picture(NSSize size, void (^draw)(NSRect))
 {
+    NSColor *color = ink();
     NSImage *image = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect rect) {
-        [[NSColor blackColor] set];
+        drawingInk = color;
+        [color set];
         draw(rect);
+        drawingInk = nil;
         return YES;
     }];
-    [image setTemplate:YES];
+    [image setTemplate:!FilesDark()];
     return image;
 }
 
 static void drawLetter(NSString *letter, NSFont *font, NSRect r, NSDictionary *extra)
 {
-    NSMutableDictionary *attrs = [@{ NSFontAttributeName: font, NSForegroundColorAttributeName: [NSColor blackColor] } mutableCopy];
+    NSMutableDictionary *attrs = [@{ NSFontAttributeName: font, NSForegroundColorAttributeName: drawingInk ?: ink() } mutableCopy];
     [attrs addEntriesFromDictionary:extra ?: @{}];
     NSSize s = [letter sizeWithAttributes:attrs];
     [letter drawAtPoint:NSMakePoint(floor(NSMidX(r) - s.width / 2), floor(NSMidY(r) - s.height / 2)) withAttributes:attrs];
@@ -228,7 +243,7 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
         return nil;
     [self setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
 
-    _style = [self menuButton:paragraphPicture() width:40 tip:NSLocalizedString(@"Paragraph styles", nil) action:@selector(showStyles:)];
+    _style = [self menuButton:nil width:40 tip:NSLocalizedString(@"Paragraph styles", nil) action:@selector(showStyles:)];
 
     _traits = [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(0, 0, 100, kControlHeight)];
     [_traits setSegmentCount:4];
@@ -236,7 +251,6 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
     NSArray *traitTips = @[ NSLocalizedString(@"Bold", nil), NSLocalizedString(@"Italic", nil),
                             NSLocalizedString(@"Underline", nil), NSLocalizedString(@"Strikethrough", nil) ];
     for (NSInteger i = 0; i < 4; i++) {
-        [_traits setImage:traitPicture(i) forSegment:i];
         [_traits setWidth:24 forSegment:i];
         [[_traits cell] setToolTip:traitTips[i] forSegment:i];
     }
@@ -269,18 +283,16 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
     _align = [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(0, 0, 100, kControlHeight)];
     [_align setSegmentCount:4];
     [[_align cell] setTrackingMode:NSSegmentSwitchTrackingSelectOne];
-    NSTextAlignment alignments[4] = { NSLeftTextAlignment, NSCenterTextAlignment, NSRightTextAlignment, NSJustifiedTextAlignment };
     NSArray *alignTips = @[ NSLocalizedString(@"Align Left", nil), NSLocalizedString(@"Center", nil),
                             NSLocalizedString(@"Align Right", nil), NSLocalizedString(@"Justify", nil) ];
     for (NSInteger i = 0; i < 4; i++) {
-        [_align setImage:alignPicture(alignments[i]) forSegment:i];
         [_align setWidth:24 forSegment:i];
         [[_align cell] setToolTip:alignTips[i] forSegment:i];
     }
     [_align setTarget:self];
     [_align setAction:@selector(changeAlignment:)];
 
-    _list = [self menuButton:listPicture() width:40 tip:NSLocalizedString(@"Lists", nil) action:@selector(showLists:)];
+    _list = [self menuButton:nil width:40 tip:NSLocalizedString(@"Lists", nil) action:@selector(showLists:)];
 
     _spacing = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 70, kControlHeight) pullsDown:NO];
     for (size_t i = 0; i < sizeof(spacings) / sizeof(spacings[0]); i++)
@@ -295,8 +307,36 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
     for (NSView *v in _controls)
         [self addSubview:v];
     _formattingEnabled = YES;
+    [self applyPictures];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(systemColorsChanged:)
+        name:NSSystemColorsDidChangeNotification object:nil];
     [self layoutControls];
     return self;
+}
+
+- (void)dealloc
+{
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+/* The pictures, in the appearance's ink. */
+- (void)applyPictures
+{
+    inkDimmed = !_formattingEnabled;
+    NSTextAlignment alignments[4] = { NSLeftTextAlignment, NSCenterTextAlignment, NSRightTextAlignment, NSJustifiedTextAlignment };
+    [_style setImage:paragraphPicture()];
+    [_list setImage:listPicture()];
+    for (NSInteger i = 0; i < 4; i++) {
+        [_traits setImage:traitPicture(i) forSegment:i];
+        [_align setImage:alignPicture(alignments[i]) forSegment:i];
+    }
+}
+
+- (void)systemColorsChanged:(NSNotification *)note
+{
+    [self applyPictures];
+    [self updateFromSelection];
+    [self setNeedsDisplay:YES];
 }
 
 - (void)layoutControls
@@ -344,6 +384,7 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
     _formattingEnabled = enabled;
     for (NSControl *c in _controls)
         [c setEnabled:enabled];
+    [self applyPictures];
     [self updateFromSelection];
 }
 
