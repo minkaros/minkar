@@ -170,6 +170,7 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 @property (readonly) NSRange rangeForUserParagraphAttributeChange;
 
 - (BOOL)shouldChangeTextInRange:(NSRange)changeInRange replacementString:(NSString *)replacementString;
+- (BOOL)shouldChangeTextInRanges:(NSArray<NSValue *> *)affectedRanges replacementStrings:(NSArray<NSString *> *)replacementStrings;
 - (void)didChangeText;
 
 @property (readonly) BOOL shouldDrawInsertionPoint;

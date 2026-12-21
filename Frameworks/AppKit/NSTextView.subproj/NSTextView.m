@@ -621,6 +621,34 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
                           replacementString: replacementString];
 }
 
+/* Minkar: several ranges at once, each asked of the delegate. With no
+   replacement strings the change is to the ranges' attributes: their
+   present ones are kept for undo, as the reference does for an
+   attribute change made through this method. */
+-(BOOL)shouldChangeTextInRanges:(NSArray *)affectedRanges replacementStrings:(NSArray *)replacementStrings {
+    NSUInteger i, count = [affectedRanges count];
+
+    if(![self isEditable])
+        return NO;
+    if (replacementStrings != nil && [replacementStrings count] != count)
+        return NO;
+    for (i = 0; i < count; i++) {
+        NSRange range = [[affectedRanges objectAtIndex:i] rangeValue];
+        if (![self _delegateChangeTextInRange:range
+                            replacementString:replacementStrings ? [replacementStrings objectAtIndex:i] : nil])
+            return NO;
+    }
+    if (replacementStrings == nil && _allowsUndo && self.undoManager) {
+        [self breakUndoCoalescing];
+        for (i = 0; i < count; i++) {
+            NSUndoSetAttributes *undo = [[[NSUndoSetAttributes alloc] initWithAffectedRange:[[affectedRanges objectAtIndex:i] rangeValue]
+                layoutManager:self.layoutManager undoManager:self.undoManager] autorelease];
+            [[self.undoManager prepareWithInvocationTarget:undo] undoRedo:self.textStorage];
+        }
+    }
+    return YES;
+}
+
 -(void)didChangeText {
     [[NSNotificationCenter defaultCenter] postNotificationName:NSTextDidChangeNotification object:self];
 }

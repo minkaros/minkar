@@ -65,3 +65,40 @@
 
 /* File > Print */
 "Print…" = "Imprimir…";
+
+/* The formatting bar */
+"Paragraph styles" = "Estilos de párrafo";
+"Strikethrough" = "Tachado";
+"Text color" = "Color del texto";
+"Highlight color" = "Color de resaltado";
+"Typeface" = "Estilo de letra";
+"Size" = "Tamaño";
+"Align Left" = "Alinear a la izquierda";
+"Center" = "Centrar";
+"Align Right" = "Alinear a la derecha";
+"Justify" = "Justificar";
+"Lists" = "Listas";
+"Line spacing" = "Interlineado";
+"Title" = "Título";
+"Heading" = "Encabezado";
+"Subheading" = "Subencabezado";
+"Body" = "Cuerpo";
+"None" = "Ninguno";
+"Show Colors" = "Mostrar colores";
+"Black" = "Negro";
+"Gray" = "Gris";
+"Red" = "Rojo";
+"Orange" = "Naranja";
+"Yellow" = "Amarillo";
+"Green" = "Verde";
+"Blue" = "Azul";
+"Purple" = "Morado";
+"White" = "Blanco";
+"Pink" = "Rosa";
+"• Bullets" = "• Viñetas";
+"– Dashes" = "– Guiones";
+"1. Numbers" = "1. Números";
+"Regular" = "Normal";
+"Bold Italic" = "Negrita cursiva";
+"Oblique" = "Oblicua";
+"Bold Oblique" = "Negrita oblicua";

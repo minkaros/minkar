@@ -9,10 +9,11 @@
 SUBDIR =
 APP =		TextEditor
 APP_INSTALL_DIR = /System/Applications
-SRCS =		main.m EditorDocumentWindow.m
+SRCS =		main.m EditorDocumentWindow.m EditorFormatBar.m
 FRAMEWORKS =	Cocoa
 MK_WERROR =	no
-CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
+CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness \
+		-I${.CURDIR}/../Files
 LDFLAGS +=	-lobjc
 # The Spanish texts (the English ones are the keys).
 # The icon (CFBundleIconFile), from the Faience icon theme (GPL-3;

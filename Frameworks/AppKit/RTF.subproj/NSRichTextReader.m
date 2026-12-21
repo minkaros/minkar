@@ -10,6 +10,7 @@
 #import <AppKit/NSFont.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSFontManager.h>
+#import <AppKit/NSParagraphStyle.h>
 #import <AppKit/NSAttributedString.h>
 #import <AppKit/NSTextAttachment.h>
 
@@ -361,6 +362,42 @@ static inline void flushPreviousString(NSRichTextReader *self) {
         [_currentAttributes setObject:[NSNumber numberWithInteger:NSUnderlineStyleDouble] forKey:NSUnderlineStyleAttributeName];
     } else if([self isEqualToString:@"ulth"]){
         [_currentAttributes setObject:[NSNumber numberWithInteger:NSUnderlineStyleThick] forKey:NSUnderlineStyleAttributeName];
+    } else if([self isEqualToString:@"strike"]){
+        /* Minkar: struck through text, and the paragraph's alignment,
+           line spacing and indents. */
+        if (argument)
+            [_currentAttributes setObject:[NSNumber numberWithInteger:NSUnderlineStyleSingle] forKey:NSStrikethroughStyleAttributeName];
+        else
+            [_currentAttributes removeObjectForKey:NSStrikethroughStyleAttributeName];
+    } else if([self isEqualToString:@"pard"]){
+        [_currentAttributes removeObjectForKey:NSParagraphStyleAttributeName];
+    } else if([self isEqualToString:@"ql"] || [self isEqualToString:@"qc"] || [self isEqualToString:@"qr"] ||
+              [self isEqualToString:@"qj"] || [self isEqualToString:@"sl"] || [self isEqualToString:@"slmult"] ||
+              [self isEqualToString:@"li"] || [self isEqualToString:@"fi"]){
+        NSMutableParagraphStyle *p = [[[_currentAttributes objectForKey:NSParagraphStyleAttributeName] ?: [NSParagraphStyle defaultParagraphStyle] mutableCopy] autorelease];
+        if ([self isEqualToString:@"ql"])
+            [p setAlignment:NSLeftTextAlignment];
+        else if ([self isEqualToString:@"qc"])
+            [p setAlignment:NSCenterTextAlignment];
+        else if ([self isEqualToString:@"qr"])
+            [p setAlignment:NSRightTextAlignment];
+        else if ([self isEqualToString:@"qj"])
+            [p setAlignment:NSJustifiedTextAlignment];
+        else if ([self isEqualToString:@"sl"])
+            /* A multiple of single spacing (240), as \slmult1 says;
+               \slmult0 turns it into a height in twips. */
+            [p setLineHeightMultiple:argument > 0 ? argument / 240.0 : 0];
+        else if ([self isEqualToString:@"slmult"]) {
+            if (argument == 0 && [p lineHeightMultiple] > 0) {
+                [p setMinimumLineHeight:[p lineHeightMultiple] * 240 / 20];
+                [p setLineHeightMultiple:0];
+            }
+        } else if ([self isEqualToString:@"li"]) {
+            [p setHeadIndent:argument / 20.0];
+            [p setFirstLineHeadIndent:argument / 20.0];
+        } else
+            [p setFirstLineHeadIndent:[p headIndent] + argument / 20.0];
+        [_currentAttributes setObject:p forKey:NSParagraphStyleAttributeName];
     } else if([self isEqualToString:@"uc"]){
         [self setCurrentUnicodeCharacterBytesCount:argument];
     } else if([self isEqualToString:@"u"]){
