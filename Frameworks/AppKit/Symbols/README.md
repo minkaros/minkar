@@ -3,8 +3,8 @@
 The images `+[NSImage imageWithSystemSymbolName:accessibilityDescription:]`
 returns. They are Phosphor icons (256-unit grid; regular style, and fill
 style for the names that end in `.fill`), from the phosphor-icons/core
-repository at tag v2.0.8, commit
-`d42782b2abe747d904b971ccab48b182a1455f86`, under the MIT License
+repository at version 2.1.1, commit
+`fe23e2534cdb7bec24bd8e6bd99b3676bcf0d54f`, under the MIT License
 (`LICENSE`, Phosphor Icons). Chosen by the maintainer on 19 Dec 2026,
 compared with Lucide and Bootstrap Icons. They are an exception to the
 rule of no third-party artwork, as the menu bar's icons
