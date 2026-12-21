@@ -1,0 +1,58 @@
+--- a/Sources/AppKitBackend/Features/CoreWindowing.swift
++++ b/Sources/AppKitBackend/Features/CoreWindowing.swift
+@@ -33,50 +33,11 @@
+         // why.
+         window.isReleasedWhenClosed = false
+ 
+-        // For some strange reason, AppKit is refusing to restore the window's
+-        // persisted size, so for now we just fetch the persisted state ourselves
+-        // to parse out the window size and manually apply it to the restored window.
+-        let savedSize: SIMD2<Int>?
+-        if let state = UserDefaults.standard.string(forKey: "NSWindow Frame \(id)") {
+-            // Format: window.x window.y window.w window.h screen.x screen.y screen.w screen.h
+-            //   E.g. "10 25 100 100 0 0 3440 1440"
+-            let parts = state.split(separator: " ")
+-            if parts.count == 8 {
+-                let widthString = parts[2]
+-                let heightString = parts[3]
+-                if let width = Int(widthString), let height = Int(heightString) {
+-                    savedSize = SIMD2(width, height)
+-                } else {
+-                    savedSize = nil
+-                }
+-            } else {
+-                savedSize = nil
+-            }
+-        } else {
+-            savedSize = nil
+-
+-            // Note that window.center doesn't actually center the window. It centers
+-            // it horizontally, but its vertical location is chosen by AppKit to be
+-            // "pleasing" (based off the golden ratio apparently?)
+-            window.center()
+-        }
+-
+-        _ = window.setFrameAutosaveName(id)
+-
+-        if let savedSize {
+-            var frame = window.frame
+-            frame.origin.y -= CGFloat(savedSize.y) - frame.size.height
+-            frame.size = CGSize(width: savedSize.x, height: savedSize.y)
+-
+-            // If we set the window bigger than its target screen, then AppKit crashes,
+-            // so we limit the restored window size to the size of the target screen.
+-            if let screenFrame = window.screen?.visibleFrame {
+-                frame.size.width = min(frame.size.width, screenFrame.size.width)
+-                frame.size.height = min(frame.size.height, screenFrame.size.height)
+-            }
+-
+-            window.setFrame(frame, display: true, animate: false)
+-        }
++        // Minkar: the window is named with the engine's own prefix and AppKit
++        // restores and saves its frame under that name. The engine does not
++        // read the saved frame's format from the user defaults.
++        window.center()
++        _ = window.setFrameAutosaveName("MinkarViewEngine \(id)")
+ 
+         return window
+     }
