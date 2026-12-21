@@ -49,13 +49,19 @@ enum {
 
 TextEncoding CreateTextEncoding(TextEncodingBase encodingBase, TextEncodingVariant encodingVariant,
                                 TextEncodingFormat encodingFormat);
-/* noErr, or paramErr when either encoding has no converter. */
+/* noErr; paramErr without a place for the converter, kTECNoConversionPathErr
+   when either encoding has no converter. */
 OSStatus TECCreateConverter(TECObjectRef *newEncodingConverter, TextEncoding inputEncoding,
                             TextEncoding outputEncoding);
 /* Converts what fits in the output from the input's start; an incomplete
-   character at the input's end is left for the next call. noErr, or
-   paramErr when the input cannot be read in its encoding or the output
-   cannot hold a character of it. */
+   character at the input's end is left for the next call. noErr;
+   kTECOutputBufferFullStatus when the output has no room for the next
+   character (what was converted is given); kTECBufferBelowMinimumSizeErr
+   when it has none for the first; kTextMalformedInputErr when the input
+   cannot be read in its encoding; paramErr for a bad argument, and when
+   the first character has no form in the output (one that is not first
+   ends the conversion there with noErr). See MacErrors.h for the codes'
+   source. */
 OSStatus TECConvertText(TECObjectRef encodingConverter, ConstTextPtr inputBuffer, ByteCount inputBufferLength,
                         ByteCount *actualInputLength, TextPtr outputBuffer, ByteCount outputBufferLength,
                         ByteCount *actualOutputLength);

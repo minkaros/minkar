@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->185 marks in 126 files: 25 Minkar's own, 39 waiting and 121 open (116 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->184 marks in 125 files: 25 Minkar's own, 39 waiting and 120 open (115 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -348,7 +348,6 @@ it).
 | `CTFontDescriptor.m` (CoreText) | The strings of `kCTFontFeatureTypeNameKey`, `kCTFontFeatureTypeSelectorsKey` and `kCTFontFeatureSelectorNameKey` (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name (decided 16 Dec 2026) |
 | `CGColorSpace.m`, `CGContext.m`, `CGWindowList.m` (CoreGraphics) | The string of `kCGColorSpaceExtendedDisplayP3`; the signatures of `CGContextSetFontSmoothingStyle`, `CGContextGetFontSmoothingStyle` and `CGSDefaultConnectionForThread` (only their names are known, from iTerm2's imports) (18 Dec 2026, group cr/iterm2-libs) | The color space holds its own name, as the other names there do, and is matched by Display P3's profile; the smoothing style is an `int` kept with the context and read back; the connection takes no argument and is the process's one |
 | `AXUIElement.c` (ApplicationServices) | The string of `kAXTrustedCheckOptionPrompt` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; no process is trusted, so asking is a noisy stub |
-| `TextEncodingConverter.c` (CoreServices) | The Text Encoding Converter's own status codes (no conversion path, malformed input, a full output) (18 Dec 2026, group cr/iterm2-libs) | Its failures are `paramErr` |
 | `MTKTextureLoader.m` (MetalKit) | The string of `MTKTextureLoaderOptionTextureStorageMode` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; there is no Metal device, so no texture is made |
 | `NSPersistentStoreCoordinator.m` (CoreData) | The string of `NSSQLiteManualVacuumOption` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name, as the store's other options there do |
 | `CNContactFetchRequest.m`, `CNContactStore.m` (Contacts) | The strings of the six contact keys (`CNContactGivenNameKey` …) and of `CNErrorDomain` (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name; the store has no contacts |
@@ -671,3 +670,37 @@ libSystem (`err_iokit.sub`, `err_libkern.sub`, `sys/acl.h`, `si_compare.c`, memb
 `base/mac`, `components/remote_cocoa`, `content/app_shim_remote_cocoa` and `ui/gfx/mac`;
 LibreOffice 26.8.3's `vcl/osx`; wxWidgets 3.2.8's `src/osx` and `include/wx/osx`) and the tree
 were searched for each name and for its string, and none gives a value, an order or a text.
+
+**The Text Encoding Converter's codes (20 Dec 2026, group cr/unsourced-9).** CoreServices'
+converter answered every failure with `paramErr`, as its own status codes had no source. A file
+of the tree under a free license by its own header gives them: CarbonHeaders' published
+`MacErrors.h` (APSL 2.0; "Version: CarbonCore-769~1"; `Developer/Minkar.sdk/_PROVENANCE`),
+`Developer/Minkar.sdk/usr/include/MacErrors.h` (SHA-256
+`43a31868f8b86a3b1167e406bfcd787a4c10acb8c32bdf8c5890d6f7c91c4f4a`), lines 2061, 2067, 2068 and
+2080, the numbers and their meaning by the comments there: `kTextMalformedInputErr` (-8739),
+`kTECNoConversionPathErr` (-8749, by its name; it has no comment), `kTECBufferBelowMinimumSizeErr`
+(-8750, an output too small for the first input element) and `kTECOutputBufferFullStatus`
+(-8785, no room for the next element, a partial conversion). CoreServices' own `MacErrors.h` now
+defines them, citing that file, and `TECCreateConverter` and `TECConvertText` return them where
+they returned `paramErr`, or `noErr` for a partial conversion. A character with no form in the
+output has no code with a stated meaning there (`kTECUnmappableElementErr` has no comment), so it
+stays as it was: `paramErr` when it is the first, and otherwise the conversion ends before it
+with `noErr`.
+
+The group's other 18 marks stay open: `CFURLResources.c`, `NSAttributedString.m` (Foundation),
+`checkpw.h`, `AXUIElement.c`, `CGColorSpace.m` (two), `CGContext.m`, `CGWindowList.m` (two),
+`WKWebView.m`, `CABase.m`, `CAEmitterLayer.m`, `CAGradientLayer.m`, `CAKeyframeAnimation.m`,
+`CALayer.m`, `CATransition.m` and `UTCoreTypes.h` and `.m`. The same inputs (Firefox 160.0's
+`widget/cocoa`, `netwerk/system/mac`, `uriloader/exthandler/mac`, `dom/media/platforms/apple` and
+the Mac files of `gfx/2d`, `gfx/thebes`, `gfx/layers`, `xpcom/base`, `toolkit/xre` and
+`security/manager/ssl`; Chromium's `base/mac`, `base/apple`, `ui/gfx/mac`,
+`ui/accelerated_widget_mac`, `ui/display/mac`, `media/base/mac`, `media/gpu/mac`, `sandbox/mac`,
+`ui/base/cocoa`, `components/remote_cocoa` and the Mac files of `skia/ext`, `net/cert` and
+`crypto`; LibreOffice 26.8.3's `vcl/osx`, `vcl/quartz`, `vcl/inc/osx` and `vcl/inc/quartz`) and
+the tree were searched for each name and for its string, and none gives a value, a signature or a
+text. The nearest are other names: Firefox's and Chromium's `_CGSDefaultConnection(void)`
+(`widget/cocoa/nsCocoaWindow.mm`, line 139;
+`ui/base/cocoa/constrained_window/constrained_window_animation.mm`, line 58), not
+`CGSDefaultConnectionForThread`; Security's authd and securityd (APSL 2.0) compare with
+`CHECKPW_SUCCESS` by its name only; the tree's `Finder.h` gives the Finder's file types of
+Internet locations, not their uniform type identifiers.

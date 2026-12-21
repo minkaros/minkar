@@ -18,16 +18,109 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSAlert.h>
 #import <AppKit/NSFont.h>
 #import <AppKit/NSWorkspace.h>
+#import <AppKit/NSColor.h>
+#import <AppKit/NSImage.h>
+#import <AppKit/NSBezierPath.h>
+#import <AppKit/NSGraphics.h>
+#import <AppKit/NSScreen.h>
+#import <AppKit/NSText.h>
+#import "NSOpenPanelBrowser.h"
+#include <sys/stat.h>
+#include <sys/xattr.h>
+#include <dispatch/dispatch.h>
+
+@interface NSWindow (NSSavePanelTitlebar)
+-(void)_setTitlebarHeight:(CGFloat)height;
+@end
 
 /*
- * Minkar's save panel (the platform's NSDisplay had none): the file's
- * name, where it goes (the folder given, the usual ones and the
- * computer), Cancel and Save. Return saves, Escape cancels; a file that
- * exists is replaced only when the user says so. Atlas's provisional
- * look; folders are browsed as in the file manager later.
+ * Minkar's save panel (the platform's NSDisplay had none), with Atlas's
+ * look: no close, minimize or zoom button (Escape cancels), its first row
+ * in the 39-point bar, controls 23 points high. Compact: the file's name,
+ * its tags, where it goes (the folder given, the usual ones), Cancel and
+ * Save. Expanded (the button beside the folder): the open panel's browser
+ * (NSOpenPanelBrowser.m) to choose the folder, and New Folder. The choice
+ * is kept in the app's defaults. Return saves; a file that exists is
+ * replaced only when the user says so; the tags are set on the file once
+ * the app has written it.
  */
 static NSString *panelText(NSString *english) {
    return NSLocalizedStringFromTableInBundle(english, nil, [NSBundle bundleForClass:[NSSavePanel class]], nil);
+}
+
+static NSString * const kExpandedKey=@"NSSavePanelMinkarExpanded";
+static char browserKey, tagsFieldKey;
+static const CGFloat kSaveBar=39, kSaveControl=23;
+
+/* The button beside the folder: a chevron down (to expand) or up. */
+static NSImage *chevronPicture(BOOL up) {
+   NSImage *image=[[[NSImage alloc] initWithSize:NSMakeSize(12,12)] autorelease];
+   NSBezierPath *p=[NSBezierPath bezierPath];
+
+   [image lockFocus];
+   [p moveToPoint:NSMakePoint(2.5,up ? 4 : 8)];
+   [p lineToPoint:NSMakePoint(6,up ? 7.5 : 4.5)];
+   [p lineToPoint:NSMakePoint(9.5,up ? 4 : 8)];
+   [p setLineWidth:1.5];
+   [p setLineCapStyle:NSRoundLineCapStyle];
+   [p setLineJoinStyle:NSRoundLineJoinStyle];
+   [[NSColor controlTextColor] set];
+   [p stroke];
+   [image unlockFocus];
+   return image;
+}
+
+/* The compact panel's surface. */
+@interface NSSavePanelSurface : NSView
+@end
+
+@implementation NSSavePanelSurface
+-(BOOL)mouseDownCanMoveWindow { return YES; }
+-(void)drawRect:(NSRect)dirty {
+   [_NSOpenPanelBarColor() set];
+   NSRectFill(dirty);
+}
+@end
+
+/* The tags typed (separated by commas), set on the file once it has been
+   written (it may not exist yet when the panel ends; an app that saves
+   by renaming a new file over it replaces it): when its modification
+   time is after the panel's end and has not changed for half a second;
+   given up after a minute. */
+static void tagWhenWritten(NSString *path, NSArray *tags) {
+   NSData *data=[NSPropertyListSerialization dataWithPropertyList:tags format:NSPropertyListBinaryFormat_v1_0 options:0 error:NULL];
+   struct timespec now;
+   char *file=strdup([path fileSystemRepresentation]);
+
+   if(data==nil || file==NULL) {
+      free(file);
+      return;
+   }
+   clock_gettime(CLOCK_REALTIME,&now);
+   [data retain];
+   dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND,0),^{
+      struct timespec last={0,0};
+      int stable=0;
+      for(int i=0;i<240;i++) {
+         struct stat st;
+         usleep(250000);
+         if(stat(file,&st)!=0 || st.st_mtimespec.tv_sec<now.tv_sec) {
+            stable=0;
+            continue;
+         }
+         if(st.st_mtimespec.tv_sec==last.tv_sec && st.st_mtimespec.tv_nsec==last.tv_nsec) {
+            if(++stable>=2) {
+               setxattr(file,"com.apple.metadata:_kMDItemUserTags",[data bytes],[data length],0,0);
+               break;
+            }
+         } else {
+            last=st.st_mtimespec;
+            stable=0;
+         }
+      }
+      free(file);
+      [data release];
+   });
 }
 
 @implementation NSSavePanel
@@ -45,6 +138,7 @@ static NSString *panelText(NSString *english) {
    _requiredFileType=@"";
    _treatsFilePackagesAsDirectories=NO;
    _accessoryView=nil;
+   _canCreateDirectories=YES;
    return self;
 }
 
@@ -120,7 +214,9 @@ static NSString *panelText(NSString *english) {
 -(void)_save:(id)sender {
    NSString *name=[self _chosenName];
    NSInteger where=[_wherePopUp indexOfSelectedItem];
-   NSString *folder=(where>=0 && (NSUInteger)where<[_whereFolders count]) ? [_whereFolders objectAtIndex:where] : _directory;
+   NSOpenPanelBrowser *browser=[self _isExpanded] ? objc_getAssociatedObject(self,&browserKey) : nil;
+   NSString *folder=browser!=nil ? [browser folder] :
+      (where>=0 && (NSUInteger)where<[_whereFolders count]) ? [_whereFolders objectAtIndex:where] : _directory;
    BOOL isDir=NO;
 
    if(name==nil || [name rangeOfString:@"/"].location!=NSNotFound ||
@@ -140,7 +236,114 @@ static NSString *panelText(NSString *english) {
    }
    [self setDirectory:folder];
    [self _setFilename:path];
+   NSMutableArray *tags=[NSMutableArray array];
+   for(NSString *tag in [[objc_getAssociatedObject(self,&tagsFieldKey) stringValue] componentsSeparatedByString:@","]) {
+      tag=[tag stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+      if([tag length] && ![tags containsObject:tag])
+         [tags addObject:tag];
+   }
+   if([tags count])
+      tagWhenWritten(path,tags);
    [self _finishPanelWithCode:NSFileHandlingPanelOKButton];
+}
+
+/* -- What the browser asks of the panel (NSOpenPanel answers its own). -- */
+
+-(BOOL)_isFolderToBrowse:(NSString *)path {
+   BOOL isDir=NO;
+
+   if(![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDir] || !isDir)
+      return NO;
+   if(_treatsFilePackagesAsDirectories)
+      return YES;
+   NSString *ext=[[path pathExtension] lowercaseString];
+   return !([ext isEqualToString:@"app"] || [ext isEqualToString:@"bundle"] || [ext isEqualToString:@"framework"] ||
+      [ext isEqualToString:@"prefpane"] || [ext isEqualToString:@"plugin"]);
+}
+
+/* Files are shown (dimmed), not chosen: only the folder is. */
+-(BOOL)_canChoosePath:(NSString *)path folder:(BOOL)folder {
+   return folder;
+}
+
+-(void)_selectionChanged {
+}
+
+-(void)_activateEntry:(NSDictionary *)entry {
+}
+
+-(void)_open:(id)sender {
+   [self _save:sender];
+}
+
+-(void)_cancelOpen:(id)sender {
+   [self _cancel:sender];
+}
+
+-(BOOL)_isExpanded {
+   return [[NSUserDefaults standardUserDefaults] boolForKey:kExpandedKey];
+}
+
+-(void)_toggleExpanded:(id)sender {
+   NSString *name=[_nameField stringValue];
+   NSString *tags=[objc_getAssociatedObject(self,&tagsFieldKey) stringValue];
+   NSRect was=[self frame];
+   NSOpenPanelBrowser *browser=objc_getAssociatedObject(self,&browserKey);
+   NSString *folder=nil;
+
+   /* The folder chosen goes with it: the browser's to the compact
+      panel's list, and back. */
+   if([self _isExpanded])
+      folder=[browser folder];
+   else {
+      NSInteger where=[_wherePopUp indexOfSelectedItem];
+      if(where>=0 && (NSUInteger)where<[_whereFolders count])
+         folder=[_whereFolders objectAtIndex:where];
+   }
+   if(folder!=nil)
+      [self setDirectory:folder];
+   [[NSUserDefaults standardUserDefaults] setBool:![self _isExpanded] forKey:kExpandedKey];
+   [self _buildPanelWithName:name tags:tags];
+   NSRect frame=[self frame], visible=[[self screen] ?: [NSScreen mainScreen] visibleFrame];
+   frame.origin=NSMakePoint(NSMinX(was)+floor((NSWidth(was)-NSWidth(frame))/2),NSMaxY(was)-NSHeight(frame));
+   /* Inside the screen. */
+   if(NSWidth(visible)>0) {
+      frame.origin.y=MAX(frame.origin.y,NSMinY(visible));
+      frame.origin.y=MIN(frame.origin.y,NSMaxY(visible)-NSHeight(frame));
+      frame.origin.x=MAX(NSMinX(visible),MIN(frame.origin.x,NSMaxX(visible)-NSWidth(frame)));
+   }
+   [self setFrame:frame display:YES];
+   [self makeFirstResponder:_nameField];
+   [self _selectName];
+}
+
+/* A folder in the folder shown, gone into. */
+-(void)_newFolder:(id)sender {
+   NSOpenPanelBrowser *browser=objc_getAssociatedObject(self,&browserKey);
+   NSAlert *alert=[[[NSAlert alloc] init] autorelease];
+   NSTextField *field=[[[NSTextField alloc] initWithFrame:NSMakeRect(0,0,240,22)] autorelease];
+
+   [field setStringValue:panelText(@"untitled folder")];
+   [alert setMessageText:panelText(@"Name of new folder:")];
+   [alert setAccessoryView:field];
+   [alert addButtonWithTitle:panelText(@"Create")];
+   [alert addButtonWithTitle:panelText(@"Cancel")];
+   [[alert window] setInitialFirstResponder:field];
+   if([alert runModal]!=NSAlertFirstButtonReturn)
+      return;
+   NSString *name=[[field stringValue] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+   NSString *path=[[browser folder] stringByAppendingPathComponent:name];
+   NSError *error=nil;
+   if([name length]==0 || [name rangeOfString:@"/"].location!=NSNotFound ||
+      ![[NSFileManager defaultManager] createDirectoryAtPath:path withIntermediateDirectories:NO attributes:nil error:&error]) {
+      if(error!=nil)
+         [[NSAlert alertWithError:error] runModal];
+      else
+         NSBeep();
+      return;
+   }
+   [browser goToFolder:path];
+   [self makeFirstResponder:_nameField];
 }
 
 -(void)_cancel:(id)sender {
@@ -164,85 +367,162 @@ static NSString *panelText(NSString *english) {
    [_wherePopUp addItemWithTitle:title];
 }
 
-/* The panel's content, for this run. */
--(void)_buildSavePanel {
+-(NSTextField *)_label:(NSString *)title frame:(NSRect)frame {
+   NSTextField *label=[[[NSTextField alloc] initWithFrame:frame] autorelease];
+   [label setStringValue:title];
+   [label setEditable:NO];
+   [label setSelectable:NO];
+   [label setBordered:NO];
+   [label setDrawsBackground:NO];
+   [label setAlignment:NSRightTextAlignment];
+   return label;
+}
+
+-(NSButton *)_disclosureButton:(BOOL)up {
+   NSButton *button=[[[NSButton alloc] initWithFrame:NSMakeRect(0,0,kSaveControl,kSaveControl)] autorelease];
+   [button setBezelStyle:NSRoundedBezelStyle];
+   [button setTitle:@""];
+   [button setImage:chevronPicture(up)];
+   [button setImagePosition:NSImageOnly];
+   [button setToolTip:panelText(up ? @"Show fewer options" : @"Show more options")];
+   [button setTarget:self];
+   [button setAction:@selector(_toggleExpanded:)];
+   return button;
+}
+
+/* The name's and the tags' rows (the name's in the 39-point bar), in a
+   view of the width given, the fields centred in it. */
+-(NSView *)_fieldsOfWidth:(CGFloat)width name:(NSString *)name tags:(NSString *)tags labels:(CGFloat)labelWidth field:(CGFloat)fieldWidth {
+   CGFloat height=kSaveBar+32, x=floor((width-labelWidth-8-fieldWidth)/2);
+   NSView *view=[[[NSView alloc] initWithFrame:NSMakeRect(0,0,width,height)] autorelease];
+   NSTextField *tagsField;
+
+   [view addSubview:[self _label:[_nameFieldLabel length] ? _nameFieldLabel : panelText(@"Save As:")
+      frame:NSMakeRect(x,height-31+3,labelWidth,17)]];
+   _nameField=[[[NSTextField alloc] initWithFrame:NSMakeRect(x+labelWidth+8,height-31,fieldWidth,kSaveControl)] autorelease];
+   [_nameField setStringValue:name ?: @""];
+   [view addSubview:_nameField];
+   [view addSubview:[self _label:panelText(@"Tags:") frame:NSMakeRect(x,height-31-32+3,labelWidth,17)]];
+   tagsField=[[[NSTextField alloc] initWithFrame:NSMakeRect(x+labelWidth+8,height-31-32,fieldWidth,kSaveControl)] autorelease];
+   [tagsField setStringValue:tags ?: @""];
+   [view addSubview:tagsField];
+   objc_setAssociatedObject(self,&tagsFieldKey,tagsField,OBJC_ASSOCIATION_RETAIN);
+   [_nameField setNextKeyView:tagsField];
+   [tagsField setNextKeyView:_nameField];
+   return view;
+}
+
+-(NSButton *)_button:(NSString *)title frame:(NSRect)frame action:(SEL)action key:(NSString *)key {
+   NSButton *button=[[[NSButton alloc] initWithFrame:frame] autorelease];
+   [button setTitle:title];
+   [button setBezelStyle:NSRoundedBezelStyle];
+   [button setKeyEquivalent:key];
+   [button setTarget:self];
+   [button setAction:action];
+   return button;
+}
+
+/* Compact: the name, the tags, where (and the button that expands),
+   the app's accessory view, Cancel and Save. */
+-(NSView *)_compactViewWithName:(NSString *)name tags:(NSString *)tags {
    NSString *home=NSHomeDirectory();
    NSMutableArray *folders=[NSMutableArray array];
-   CGFloat width=480, height=[_message length] ? 168 : 140;
-   /* The app's accessory view (its options: an encoding, a format) goes
-      between the fields and the buttons, the panel grown to hold it. */
    NSSize accessory=_accessoryView ? [_accessoryView frame].size : NSZeroSize;
-   if(_accessoryView){
-      height+=accessory.height+12;
-      width=MAX(width,accessory.width+40);
-   }
-   NSView *content=[[[NSView alloc] initWithFrame:NSMakeRect(0,0,width,height)] autorelease];
-   CGFloat top=height-20;
+   CGFloat width=MAX(420,accessory.width+40);
+   CGFloat height=kSaveBar+32+([_message length] ? 28 : 0)+36+(_accessoryView ? accessory.height+12 : 0)+56;
+   NSSavePanelSurface *content=[[[NSSavePanelSurface alloc] initWithFrame:NSMakeRect(0,0,width,height)] autorelease];
+   NSView *fields=[self _fieldsOfWidth:width name:name tags:tags labels:80 field:250];
+   CGFloat top=height-NSHeight([fields frame]);
 
-   [self _setPanelTitle:[_dialogTitle length] ? _dialogTitle : panelText(@"Save")];
+   [fields setFrameOrigin:NSMakePoint(0,top)];
+   [content addSubview:fields];
    if([_message length]) {
-      NSTextField *message=[[[NSTextField alloc] initWithFrame:NSMakeRect(20,top-18,width-40,18)] autorelease];
-      [message setStringValue:_message];
-      [message setEditable:NO];
-      [message setBordered:NO];
-      [message setDrawsBackground:NO];
+      NSTextField *message=[self _label:_message frame:NSMakeRect(20,top-24,width-40,18)];
+      [message setAlignment:NSCenterTextAlignment];
       [content addSubview:message];
       top-=28;
    }
-   NSTextField *nameLabel=[[[NSTextField alloc] initWithFrame:NSMakeRect(20,top-22,110,20)] autorelease];
-   [nameLabel setStringValue:[_nameFieldLabel length] ? _nameFieldLabel : panelText(@"Save As:")];
-   [nameLabel setEditable:NO];
-   [nameLabel setBordered:NO];
-   [nameLabel setDrawsBackground:NO];
-   [nameLabel setAlignment:NSRightTextAlignment];
-   [content addSubview:nameLabel];
-   _nameField=[[[NSTextField alloc] initWithFrame:NSMakeRect(140,top-24,width-160,24)] autorelease];
-   [_nameField setStringValue:[_filename lastPathComponent] ?: @""];
-   [content addSubview:_nameField];
-
-   NSTextField *whereLabel=[[[NSTextField alloc] initWithFrame:NSMakeRect(20,top-58,110,20)] autorelease];
-   [whereLabel setStringValue:panelText(@"Where:")];
-   [whereLabel setEditable:NO];
-   [whereLabel setBordered:NO];
-   [whereLabel setDrawsBackground:NO];
-   [whereLabel setAlignment:NSRightTextAlignment];
-   [content addSubview:whereLabel];
-   _wherePopUp=[[[NSPopUpButton alloc] initWithFrame:NSMakeRect(140,top-62,width-160,26) pullsDown:NO] autorelease];
+   CGFloat x=floor((width-80-8-250)/2);
+   [content addSubview:[self _label:panelText(@"Where:") frame:NSMakeRect(x,top-31+3,80,17)]];
+   _wherePopUp=[[[NSPopUpButton alloc] initWithFrame:NSMakeRect(x+88,top-31,250-kSaveControl-6,kSaveControl) pullsDown:NO] autorelease];
    if([_directory length])
       [self _addFolder:_directory title:[[_directory stringByStandardizingPath] isEqualToString:@"/"] ?
-         panelText(@"Computer") : [_directory lastPathComponent] to:folders];
+         @"Minkar" : [_directory lastPathComponent] to:folders];
    [self _addFolder:[home stringByAppendingPathComponent:@"Documents"] title:panelText(@"Documents") to:folders];
    [self _addFolder:[home stringByAppendingPathComponent:@"Desktop"] title:panelText(@"Desktop") to:folders];
    [self _addFolder:[home stringByAppendingPathComponent:@"Downloads"] title:panelText(@"Downloads") to:folders];
    [self _addFolder:home title:[home lastPathComponent] to:folders];
+   for(NSInteger i=0;i<[_wherePopUp numberOfItems];i++) {
+      NSImage *icon=[[[[NSWorkspace sharedWorkspace] iconForFile:[folders objectAtIndex:(NSUInteger)i]] copy] autorelease];
+      [icon setSize:NSMakeSize(16,16)];
+      [[_wherePopUp itemAtIndex:i] setImage:icon];
+   }
    [_wherePopUp selectItemAtIndex:0];
    [content addSubview:_wherePopUp];
    [_whereFolders release];
    _whereFolders=[folders copy];
+   NSButton *more=[self _disclosureButton:NO];
+   [more setFrameOrigin:NSMakePoint(x+88+250-kSaveControl,top-31)];
+   [content addSubview:more];
 
-   NSButton *save=[[[NSButton alloc] initWithFrame:NSMakeRect(width-110,14,90,26)] autorelease];
-   [save setTitle:[_prompt length] ? _prompt : panelText(@"Save")];
-   [save setBezelStyle:NSRoundedBezelStyle];
-   [save setKeyEquivalent:@"\r"];
-   [save setTarget:self];
-   [save setAction:@selector(_save:)];
-   [content addSubview:save];
-   NSButton *cancel=[[[NSButton alloc] initWithFrame:NSMakeRect(width-210,14,90,26)] autorelease];
-   [cancel setTitle:panelText(@"Cancel")];
-   [cancel setBezelStyle:NSRoundedBezelStyle];
-   [cancel setKeyEquivalent:@"\033"];
-   [cancel setTarget:self];
-   [cancel setAction:@selector(_cancel:)];
-   [content addSubview:cancel];
-
-   if(_accessoryView){
+   if(_accessoryView) {
       [_accessoryView removeFromSuperview];
-      [_accessoryView setFrameOrigin:NSMakePoint(floor((width-accessory.width)/2),50)];
+      [_accessoryView setFrameOrigin:NSMakePoint(floor((width-accessory.width)/2),56)];
       [content addSubview:_accessoryView];
    }
+   [content addSubview:[self _button:[_prompt length] ? _prompt : panelText(@"Save") frame:NSMakeRect(width-104,16,86,26)
+      action:@selector(_save:) key:@"\r"]];
+   [content addSubview:[self _button:panelText(@"Cancel") frame:NSMakeRect(width-200,16,86,26)
+      action:@selector(_cancel:) key:@"\033"]];
+   return content;
+}
 
+/* Expanded: the open panel's browser under the name and the tags, the
+   folder chosen in it; New Folder at the bottom's left. */
+-(NSView *)_expandedViewWithName:(NSString *)name tags:(NSString *)tags {
+   NSOpenPanelBrowser *browser=[[[NSOpenPanelBrowser alloc] initWithPanel:self] autorelease];
+   NSView *fields=[self _fieldsOfWidth:720-160 name:name tags:tags labels:80 field:230];
+   NSButton *newFolder=nil;
+   NSView *content;
+
+   objc_setAssociatedObject(self,&browserKey,browser,OBJC_ASSOCIATION_RETAIN);
+   _wherePopUp=nil;
+   if(_canCreateDirectories) {
+      newFolder=[self _button:panelText(@"New Folder") frame:NSMakeRect(0,0,100,26) action:@selector(_newFolder:) key:@""];
+      [newFolder sizeToFit];
+      [newFolder setFrameSize:NSMakeSize(MAX(100,NSWidth([newFolder frame])+12),26)];
+   }
+   content=[browser contentViewWithHeader:fields barButton:[self _disclosureButton:YES] leftButton:newFolder
+      accessory:_accessoryView message:_message prompt:[_prompt length] ? _prompt : panelText(@"Save") multiple:NO];
+   [browser goToFolder:[_directory length] ? _directory : NSHomeDirectory()];
+   return content;
+}
+
+-(void)_buildPanelWithName:(NSString *)name tags:(NSString *)tags {
+   BOOL expanded=[self _isExpanded];
+   NSView *content;
+
+   [self _setPanelTitle:[_dialogTitle length] ? _dialogTitle : panelText(@"Save")];
+   objc_setAssociatedObject(self,&browserKey,nil,OBJC_ASSOCIATION_RETAIN);
+   if(![self isSheet]) {
+      [self setStyleMask:NSTitledWindowMask|(expanded ? NSResizableWindowMask : 0)|NSWindowStyleMaskFullSizeContentView];
+      [self setTitleVisibility:NSWindowTitleHidden];
+      [self setTitlebarAppearsTransparent:YES];
+      if([self respondsToSelector:@selector(_setTitlebarHeight:)])
+         [self _setTitlebarHeight:kSaveBar];
+      for(NSWindowButton b=NSWindowCloseButton;b<=NSWindowZoomButton;b++)
+         [[self standardWindowButton:b] setHidden:YES];
+   }
+   content=expanded ? [self _expandedViewWithName:name tags:tags] : [self _compactViewWithName:name tags:tags];
+   NSSize size=[content frame].size;
    [self setContentView:content];
-   [self setContentSize:NSMakeSize(width,height)];
+   [self setContentSize:size];
+   [self setMinSize:expanded ? NSMakeSize(560,360) : [self frame].size];
+}
+
+/* The panel's content, for this run. */
+-(void)_buildSavePanel {
+   [self _buildPanelWithName:[_filename lastPathComponent] tags:nil];
    [self center];
 }
 
@@ -251,11 +531,26 @@ static NSString *panelText(NSString *english) {
    [super setTitle:title];
 }
 
+/* The name chosen, without its extension (as the reference's). */
+-(void)_selectBaseName {
+   NSString *name=[_nameField stringValue];
+   NSText *editor=[_nameField currentEditor];
+   if(editor!=nil)
+      [editor setSelectedRange:NSMakeRange(0,[[name stringByDeletingPathExtension] length])];
+}
+
+-(void)_selectName {
+   [_nameField selectText:nil];
+   [self _selectBaseName];
+   /* Again once the panel is key (selecting all as it becomes so). */
+   [self performSelector:@selector(_selectBaseName) withObject:nil afterDelay:0];
+}
+
 -(NSInteger)_runSavePanel {
    [self _buildSavePanel];
    [self makeKeyAndOrderFront:nil];
    [self makeFirstResponder:_nameField];
-   [_nameField selectText:nil];
+   [self _selectName];
    int result=[NSApp runModalForWindow:self];
    [self orderOut:nil];
    return result;
@@ -363,7 +658,9 @@ static char sheetHandlerKey, sheetStyleKey;
    [NSApp beginSheet:self modalForWindow:window modalDelegate:self didEndSelector:@selector(_panelSheetDidEnd:returnCode:contextInfo:) contextInfo:NULL];
    responder=[self _panelFirstResponder];
    [self makeFirstResponder:responder];
-   if([responder respondsToSelector:@selector(selectText:)])
+   if(responder==_nameField)
+      [self _selectName];
+   else if([responder respondsToSelector:@selector(selectText:)])
       [(NSTextField *)responder selectText:nil];
 }
 

@@ -16,6 +16,7 @@
 
 #import "EditorDocumentWindow.h"
 #import "EditorFormatBar.h"
+#import "EditorTabBar.h"
 #import "FilesColors.h"
 #include <os/log.h>
 #include <string.h>
@@ -24,8 +25,9 @@
 - (void)_setTitlebarHeight:(CGFloat)height;
 @end
 
-/* The window's bar: 39 points, its formatting controls in it. */
-static const CGFloat kBarHeight = 39;
+/* The title bar: 39 points, the documents' tabs in it; under it, the
+   formatting bar. */
+static const CGFloat kBarHeight = EditorTabBarHeight, kBarsHeight = EditorTabBarHeight + EditorFormatBarHeight;
 
 @interface EditorDocumentWindow () <NSTextViewDelegate, NSWindowDelegate>
 @end
@@ -34,6 +36,7 @@ static const CGFloat kBarHeight = 39;
     NSWindow *_window;
     NSTextView *_text;
     EditorFormatBar *_bar;
+    EditorTabBar *_tabs;
     NSURL *_fileURL;
     NSString *_untitledName;
     NSStringEncoding _encoding;
@@ -114,14 +117,14 @@ static NSString *withLF(NSString *text)
     if (NSIsEmptyRect(visible))
         visible = NSMakeRect(0, 0, 1024, 768);
     /* Wide enough for every formatting control in the bar. */
-    NSRect frame = NSMakeRect(0, 0, MIN(860, NSWidth(visible) - 80), MIN(480 + kBarHeight, NSHeight(visible) - 80));
+    NSRect frame = NSMakeRect(0, 0, MIN(780, NSWidth(visible) - 80), MIN(480 + kBarsHeight, NSHeight(visible) - 80));
 
     _window = [[NSWindow alloc] initWithContentRect:frame
         styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask
                   | NSWindowStyleMaskFullSizeContentView
           backing:NSBackingStoreBuffered defer:NO];
     [_window setReleasedWhenClosed:NO];
-    [_window setMinSize:NSMakeSize(320, 160 + kBarHeight)];
+    [_window setMinSize:NSMakeSize(320, 160 + kBarsHeight)];
     [_window setTitleVisibility:NSWindowTitleHidden];
     [_window setTitlebarAppearsTransparent:YES];
     if ([_window respondsToSelector:@selector(_setTitlebarHeight:)])
@@ -144,7 +147,7 @@ static NSString *withLF(NSString *text)
 
     NSView *content = [[NSView alloc] initWithFrame:[[_window contentView] bounds]];
     NSRect bounds = [content bounds];
-    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(bounds), NSHeight(bounds) - kBarHeight)];
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(bounds), NSHeight(bounds) - kBarsHeight)];
     [scroll setHasVerticalScroller:YES];
     [scroll setBorderType:NSNoBorder];
     [scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
@@ -186,9 +189,11 @@ static NSString *withLF(NSString *text)
         name:NSSystemColorsDidChangeNotification object:nil];
     [scroll setDocumentView:_text];
     [content addSubview:scroll];
-    _bar = [[EditorFormatBar alloc] initWithFrame:NSMakeRect(0, NSHeight(bounds) - kBarHeight, NSWidth(bounds), kBarHeight)];
+    _bar = [[EditorFormatBar alloc] initWithFrame:NSMakeRect(0, NSHeight(bounds) - kBarsHeight, NSWidth(bounds), EditorFormatBarHeight)];
     [content addSubview:_bar];
     [_window setContentView:content];
+    _tabs = [[EditorTabBar alloc] initWithWindow:_window];
+    [content addSubview:_tabs];
     _bar.textView = _text;
     _bar.formattingEnabled = _rich;
     if (!_rich)

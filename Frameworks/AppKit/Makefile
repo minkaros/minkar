@@ -153,6 +153,7 @@ SRCS = \
     NSOpenGL/NSOpenGLPixelFormat.m \
     NSOpenGL/NSOpenGLView.m \
     NSOpenPanel.m \
+    NSOpenPanelBrowser.m \
     NSOutlineView.m \
     NSPDFImageRep.m \
     NSLayout/NSLayoutAnchor.m \

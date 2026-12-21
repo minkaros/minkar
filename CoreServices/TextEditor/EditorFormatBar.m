@@ -7,10 +7,10 @@
 #import "EditorFormatBar.h"
 #import "FilesColors.h"
 
-static const CGFloat kBarHeight = 39, kControlHeight = 23;
-/* The first control 10 points after the zoom button, whose circle ends
- * at 77. */
-static const CGFloat kFirstControl = 77 + 10;
+static const CGFloat kBarHeight = EditorFormatBarHeight, kControlHeight = 23;
+/* A bar of its own, under the title bar's tabs: the controls from its
+ * left edge. */
+static const CGFloat kFirstControl = 10;
 static const CGFloat kListIndent = 22;
 
 enum { TraitBold, TraitItalic, TraitUnderline, TraitStrike };
@@ -208,14 +208,84 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
     }
 }
 
-@interface EditorFormatBar () <NSComboBoxDelegate>
+/* The bar's colour, which the tab shown in the title bar has too (it
+ * opens on the bar), and its line. */
+NSColor *EditorFormatBarColor(void)
+{
+    /* Dark: lighter than the title bar (a theme's frame colour, toward
+       its text), so that the tab shown stands out from the bar. */
+    if (_NSAppearanceThemeActive())
+        return FilesDark() ? [[NSColor windowFrameColor] blendedColorWithFraction:0.12 ofColor:[NSColor labelColor]]
+                           : [NSColor windowBackgroundColor];
+    return FilesDark() ? [NSColor colorWithGenericGamma22White:0.33 alpha:1] : FilesGray(0.95, 1);
+}
+
+static NSColor *barLineColor(void)
+{
+    if (_NSAppearanceThemeActive())
+        return [NSColor separatorColor];
+    return FilesDark() ? [NSColor colorWithGenericGamma22White:0.12 alpha:1] : FilesGray(0.80, 1);
+}
+
+/* The size: a field to type it in, on a pull-down of the usual sizes, so
+ * that it has the shape of the other pop-ups; its arrows open the list. */
+@interface EditorSizeField : NSView
+@property (nonatomic, readonly) NSTextField *field;
+@property (nonatomic, readonly) NSPopUpButton *sizes;
+- (void)setEnabled:(BOOL)enabled;
+@end
+
+@implementation EditorSizeField
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+    if ((self = [super initWithFrame:frame]) == nil)
+        return nil;
+    _sizes = [[NSPopUpButton alloc] initWithFrame:[self bounds] pullsDown:YES];
+    [_sizes setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+    [_sizes addItemWithTitle:@""];
+    for (NSString *size in @[ @"9", @"10", @"11", @"12", @"13", @"14", @"18", @"24", @"36", @"48", @"64", @"72" ])
+        [_sizes addItemWithTitle:size];
+    [self addSubview:_sizes];
+    /* Over the pull-down's title, clear of its arrows. */
+    /* Centred in the room left of the arrows, its text on the other
+       pop-ups' line (a field draws its text from its top). */
+    _field = [[NSTextField alloc] initWithFrame:NSMakeRect(4, floor((NSHeight(frame) - 17) / 2) - 2, NSWidth(frame) - 4 - 20, 17)];
+    [_field setBezeled:NO];
+    [_field setBordered:NO];
+    [_field setDrawsBackground:NO];
+    [_field setFont:[NSFont systemFontOfSize:12]];
+    [_field setAlignment:NSCenterTextAlignment];
+    [self addSubview:_field];
+    return self;
+}
+
+- (BOOL)mouseDownCanMoveWindow { return NO; }
+
+- (void)setEnabled:(BOOL)enabled
+{
+    [_sizes setEnabled:enabled];
+    [_field setEnabled:enabled];
+    [_field setTextColor:enabled ? [NSColor controlTextColor] : [NSColor disabledControlTextColor]];
+}
+
+- (void)setToolTip:(NSString *)tip
+{
+    [_sizes setToolTip:tip];
+    [_field setToolTip:tip];
+}
+
+@end
+
+@interface EditorFormatBar ()
 @end
 
 @implementation EditorFormatBar {
     NSButton *_style, *_color, *_highlight, *_list;
     NSSegmentedControl *_traits, *_align;
     NSPopUpButton *_family, *_face, *_spacing;
-    NSComboBox *_size;
+    EditorSizeField *_sizeControl;
+    NSTextField *_size;
     NSArray<NSView *> *_controls;
     NSArray<NSNumber *> *_gaps;
 }
@@ -273,12 +343,13 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
     [_face setAction:@selector(changeFace:)];
     [_face setToolTip:NSLocalizedString(@"Typeface", nil)];
 
-    _size = [[NSComboBox alloc] initWithFrame:NSMakeRect(0, 0, 56, kControlHeight)];
-    [_size addItemsWithObjectValues:@[ @"9", @"10", @"11", @"12", @"13", @"14", @"18", @"24", @"36", @"48", @"64", @"72" ]];
+    _sizeControl = [[EditorSizeField alloc] initWithFrame:NSMakeRect(0, 0, 56, kControlHeight)];
+    _size = _sizeControl.field;
     [_size setTarget:self];
     [_size setAction:@selector(changeSize:)];
-    [_size setDelegate:self];
-    [_size setToolTip:NSLocalizedString(@"Size", nil)];
+    [_sizeControl.sizes setTarget:self];
+    [_sizeControl.sizes setAction:@selector(chooseSize:)];
+    [_sizeControl setToolTip:NSLocalizedString(@"Size", nil)];
 
     _align = [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(0, 0, 100, kControlHeight)];
     [_align setSegmentCount:4];
@@ -301,7 +372,7 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
     [_spacing setAction:@selector(changeSpacing:)];
     [_spacing setToolTip:NSLocalizedString(@"Line spacing", nil)];
 
-    _controls = @[ _style, _traits, _color, _highlight, _family, _face, _size, _align, _list, _spacing ];
+    _controls = @[ _style, _traits, _color, _highlight, _family, _face, _sizeControl, _align, _list, _spacing ];
     /* The room before each: groups 8 apart, the two colours 4. */
     _gaps = @[ @0, @8, @8, @4, @8, @6, @6, @8, @8, @6 ];
     for (NSView *v in _controls)
@@ -370,19 +441,16 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
 
 - (void)drawRect:(NSRect)dirty
 {
-    BOOL theme = _NSAppearanceThemeActive();
-    [(theme ? [NSColor windowFrameColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.17 alpha:1]
-                                                        : FilesGray(0.82, 1)) set];
+    [EditorFormatBarColor() set];
     NSRectFill(dirty);
-    [(theme ? [NSColor separatorColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.09 alpha:1]
-                                                      : FilesGray(0.74, 1)) set];
+    [barLineColor() set];
     NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
 }
 
 - (void)setFormattingEnabled:(BOOL)enabled
 {
     _formattingEnabled = enabled;
-    for (NSControl *c in _controls)
+    for (id c in _controls)
         [c setEnabled:enabled];
     [self applyPictures];
     [self updateFromSelection];
@@ -576,11 +644,11 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
     [self changeFonts:^NSFont *(NSFont *font) { return [fm convertFont:font toSize:size]; }];
 }
 
-- (void)comboBoxSelectionDidChange:(NSNotification *)note
+- (void)chooseSize:(id)sender
 {
-    NSInteger i = [_size indexOfSelectedItem];
-    if (i >= 0) {
-        [_size setStringValue:[_size itemObjectValueAtIndex:i]];
+    NSString *size = [[_sizeControl.sizes selectedItem] title];
+    if ([size length] > 0) {
+        [_size setStringValue:size];
         [self changeSize:_size];
     }
 }

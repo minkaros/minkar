@@ -4052,6 +4052,14 @@ void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *
             [(NSMenuItem *)item setHidden:cannot];
         if (cannot)
             return NO;
+        /* A window that shows its tabs in its own title bar always shows
+           them: no Show or Hide Tab Bar. */
+        if (action == @selector(toggleTabBar:) && [self respondsToSelector:@selector(_drawsOwnTabs)] &&
+            [(id)self _drawsOwnTabs]) {
+            if ([item isKindOfClass:[NSMenuItem class]])
+                [(NSMenuItem *)item setHidden:YES];
+            return NO;
+        }
         if (action == @selector(toggleTabBar:)) {
             NSString *key = [[self tabGroup] isTabBarVisible] ? @"Hide Tab Bar" : @"Show Tab Bar";
             [item setTitle:[[NSBundle bundleForClass:[NSWindow class]] localizedStringForKey:key value:key table:nil]];

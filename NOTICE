@@ -41,6 +41,11 @@ Apple open source (Darwin) - Apple Public Source License 2.0
   SecureTransport.c), OpenDirectory, DirectoryService,
   DiskArbitration (Frameworks/DiskArbitration/APPLE_LICENSE)
 - syslog, configd (BSD)
+- CarbonHeaders' Endian.h, MacErrors.h, MacTypes.h, ConditionalMacros.h,
+  AssertMacros.h and TargetConditionals.h (Developer/Minkar.sdk/usr/include;
+  see Developer/Minkar.sdk/_PROVENANCE). CoreServices' own MacErrors.h
+  (BSD-2-Clause) cites the Text Encoding Converter's status codes from
+  its MacErrors.h; no code of it is used.
 
 ANTLR 2 - public domain, credit asked
 (Frameworks/Security/OSX/libsecurity_codesigning/antlr2/LICENSE.txt)
