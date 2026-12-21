@@ -17,7 +17,9 @@
 
 /* The window's bar holds its tabs: 36 points, the window's buttons on its
  * left, then the tabs, then a pair of buttons (a new tab, and a menu). */
-static const CGFloat kBarHeight = 36, kTabHeight = 28, kTabsLeft = 80, kTabMin = 72, kTabMax = 220,
+/* The first tab 10 points after the zoom button, whose circle ends at 77
+ * (11 from the edge, three of 18 with 6 between). */
+static const CGFloat kBarHeight = 36, kTabHeight = 28, kTabsLeft = 77 + 10, kTabMin = 72, kTabMax = 220,
     kPillWidth = 52, kPillHeight = 24;
 
 @interface TMWindowController (TMTabBar)
@@ -90,7 +92,7 @@ static void drawCross(NSRect r, NSColor *color)
 @interface TMTabView : NSView
 @property (nonatomic, weak) TMWindowController *controller;
 @property (nonatomic, weak) NSTabViewItem *item;
-@property (nonatomic) BOOL selected, last;
+@property (nonatomic) BOOL selected;
 @end
 
 @implementation TMTabView {
@@ -171,15 +173,14 @@ static void drawCross(NSRect r, NSColor *color)
         [[NSBezierPath bezierPathWithRoundedRect:r xRadius:7 yRadius:7] fill];
         text = terminalText();
     } else {
-        if (_hover) {
-            NSRect r = NSInsetRect(NSMakeRect(0, NSHeight(b) - kTabHeight, NSWidth(b), kTabHeight - 4), 2, 0);
-            [[NSColor colorWithGenericGamma22White:dark ? 1 : 0 alpha:dark ? 0.08 : 0.07] set];
-            [[NSBezierPath bezierPathWithRoundedRect:r xRadius:6 yRadius:6] fill];
-        } else if (!_last) {
-            [[NSColor colorWithGenericGamma22White:dark ? 1 : 0 alpha:0.18] set];
-            NSRectFill(NSMakeRect(NSWidth(b) - 1, NSHeight(b) - kTabHeight + 7, 1, kTabHeight - 16));
-        }
-        text = dark ? [NSColor colorWithGenericGamma22White:0.78 alpha:1] : [NSColor colorWithGenericGamma22White:0.28 alpha:1];
+        /* A tab of its own, set off from the bar: darker on the light
+           bar, lighter on the dark one, more so under the pointer; a
+           gap of 2 points between tabs. */
+        NSRect r = NSMakeRect(1, NSHeight(b) - kTabHeight + 2, NSWidth(b) - 2, kTabHeight - 4);
+        CGFloat white = dark ? (_hover ? 0.31 : 0.25) : (_hover ? 0.69 : 0.74);
+        [[NSColor colorWithGenericGamma22White:white alpha:1] set];
+        [[NSBezierPath bezierPathWithRoundedRect:r xRadius:6 yRadius:6] fill];
+        text = dark ? [NSColor colorWithGenericGamma22White:0.86 alpha:1] : [NSColor colorWithGenericGamma22White:0.18 alpha:1];
     }
     CGFloat mid = NSHeight(b) - kTabHeight / 2 - (_selected ? 0 : 2);
     drawPrompt(NSMakeRect(11, floor(mid - 6), 13, 12), text);
@@ -334,8 +335,6 @@ static void drawCross(NSRect r, NSColor *color)
         NSTabViewItem *item = items[i];
         view.item = item;
         view.selected = item == selected;
-        /* No line before the tab shown, nor after the last. */
-        view.last = i + 1 == n || items[i + 1] == selected;
         [view setFrame:NSMakeRect(kTabsLeft + i * width, 0, width, kBarHeight)];
         [view setToolTip:[item label]];
         [view setNeedsDisplay:YES];
