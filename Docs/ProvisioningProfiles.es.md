@@ -100,8 +100,10 @@ la fecha actual), y cabe dentro de ella.
   `SecPolicyCreateOSXProvisioningProfileSigning`: "Require provisioning
   profile leaf marker OID (1.2.840.113635.100.4.11)", "Require intermediate
   marker OID (1.2.840.113635.100.6.2.1)", "Require key usage that allows
-  signing". El sujeto exacto no tiene fuente: regla del mantenedor (18 dic
-  2026), con la marca `MINKAR-INTERFACE-UNSOURCED` (Licensing.md).
+  signing". Exigir el sujeto exacto es regla del mantenedor (18 dic 2026);
+  el nombre es el que el mismo Security da a su firmante de perfiles,
+  `OSX/libsecurity_keychain/regressions/si-20-sectrust-provisioning.c`,
+  línea 37 (grupo cr/unsourced-12, Licensing.md).
 
 ## Límites conocidos
 

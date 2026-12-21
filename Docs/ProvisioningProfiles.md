@@ -100,8 +100,10 @@ decided (which falls back to now), and still within it.
   `SecPolicyCreateOSXProvisioningProfileSigning`: "Require provisioning
   profile leaf marker OID (1.2.840.113635.100.4.11)", "Require intermediate
   marker OID (1.2.840.113635.100.6.2.1)", "Require key usage that allows
-  signing". The exact subject has no source: the maintainer's rule
-  (18 Dec 2026), marked `MINKAR-INTERFACE-UNSOURCED` (Licensing.md).
+  signing". Requiring the exact subject is the maintainer's rule
+  (18 Dec 2026); the name is the one the same Security gives its profile
+  signer, `OSX/libsecurity_keychain/regressions/si-20-sectrust-provisioning.c`,
+  line 37 (group cr/unsourced-12, Licensing.md).
 
 ## Known limits
 

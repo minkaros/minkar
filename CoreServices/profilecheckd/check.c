@@ -409,10 +409,15 @@ static const uint8_t kOIDCountry[] = { 0x55, 0x04, 0x06 };
 static const uint8_t kOIDOrganization[] = { 0x55, 0x04, 0x0a };
 static const uint8_t kOIDCommonName[] = { 0x55, 0x04, 0x03 };
 /*
- * MINKAR-INTERFACE-UNSOURCED: the signer's exact subject. The maintainer's
- * rule (18 Dec 2026), stricter than the vendor's policy above: the name of
- * the certificate that signs the published profiles (iTerm2, KeePassXC,
- * UTM); no public source states it.
+ * The signer's exact subject, required as well: the maintainer's rule
+ * (18 Dec 2026), stricter than the vendor's policy above. The name is the
+ * one the vendor's published Security gives its profile signer,
+ * OSX/libsecurity_keychain/regressions/si-20-sectrust-provisioning.c
+ * (APSL 2.0), line 37: "subject:/CN=Mac OS X Provisioning Profile
+ * Signing/O=Apple Inc./C=US", the certificate c0 (line 40) that, under
+ * SecPolicyCreateOSXProvisioningProfileSigning, signs the test's
+ * provisioning profile (lines 373 to 401). Its DER has the three
+ * attributes in that order.
  */
 static const struct attribute kSignerSubject[] = {
 	{ kOIDCommonName, sizeof(kOIDCommonName), "Mac OS X Provisioning Profile Signing" },
