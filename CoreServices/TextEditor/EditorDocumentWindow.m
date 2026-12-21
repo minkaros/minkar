@@ -16,6 +16,7 @@
 
 #import "EditorDocumentWindow.h"
 #import "EditorFormatBar.h"
+#import "FilesColors.h"
 #include <os/log.h>
 #include <string.h>
 
@@ -160,6 +161,12 @@ static NSString *withLF(NSString *text)
     [_text setUsesFontPanel:_rich];
     [_text setUsesRuler:_rich];
     [_text setAllowsUndo:YES];
+    /* The appearance's page and ink: dark in the dark appearance (the
+       System colours, which change with it). */
+    [_text setBackgroundColor:[NSColor textBackgroundColor]];
+    [_text setInsertionPointColor:[NSColor textColor]];
+    if (!_rich)
+        [_text setTextColor:[NSColor textColor]];
     if (_rich && [text isKindOfClass:[NSAttributedString class]]) {
         [[_text textStorage] setAttributedString:(NSAttributedString *)text];
         /* Typing at the start takes the text's formatting there. */
@@ -175,6 +182,8 @@ static NSString *withLF(NSString *text)
     [_text setSelectedRange:NSMakeRange(0, 0)];
     [_text scrollRangeToVisible:NSMakeRange(0, 0)];
     [_text setDelegate:self];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(systemColorsChanged:)
+        name:NSSystemColorsDidChangeNotification object:nil];
     [scroll setDocumentView:_text];
     [content addSubview:scroll];
     _bar = [[EditorFormatBar alloc] initWithFrame:NSMakeRect(0, NSHeight(bounds) - kBarHeight, NSWidth(bounds), kBarHeight)];
@@ -182,11 +191,47 @@ static NSString *withLF(NSString *text)
     [_window setContentView:content];
     _bar.textView = _text;
     _bar.formattingEnabled = _rich;
+    if (!_rich)
+        [_text setTextColor:[NSColor textColor]];
+    else
+        [[_text layoutManager] removeTemporaryAttribute:NSForegroundColorAttributeName
+                                     forCharacterRange:NSMakeRange(0, [[_text textStorage] length])];
+    [self adaptInk];
     /* Rich text shows its ruler: its tab stops and indents. */
     if (_rich)
         [_text setRulerVisible:YES];
     [_window makeFirstResponder:_text];
+    [self adaptInk];
     [self updateTitle];
+}
+
+/* Rich text's ink in the dark appearance: text of no colour, or black,
+   is shown in the appearance's text colour (on screen only: the document
+   keeps its colours); other colours are shown as they are. */
+- (void)adaptInk
+{
+    NSLayoutManager *layout = [_text layoutManager];
+    NSTextStorage *storage = [_text textStorage];
+    NSRange all = NSMakeRange(0, [storage length]);
+
+    if (!_rich || layout == nil)
+        return;
+    [layout removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:all];
+    if (!FilesDark() || all.length == 0)
+        return;
+    NSColor *ink = [NSColor textColor];
+    [storage enumerateAttribute:NSForegroundColorAttributeName inRange:all options:0
+                     usingBlock:^(id value, NSRange range, BOOL *stop) {
+        NSColor *c = [value colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+        if (c == nil || ([c redComponent] < 0.01 && [c greenComponent] < 0.01 && [c blueComponent] < 0.01))
+            [layout addTemporaryAttribute:NSForegroundColorAttributeName value:ink forCharacterRange:range];
+    }];
+}
+
+- (void)systemColorsChanged:(NSNotification *)note
+{
+    [self adaptInk];
+    [_text setNeedsDisplay:YES];
 }
 
 /* A diff or a patch (opendiff's): added lines green, removed ones red,
@@ -309,6 +354,7 @@ static NSString *withLF(NSString *text)
 {
     [self setEdited:YES];
     [self highlightDiff];
+    [self adaptInk];
 }
 
 - (void)textViewDidChangeSelection:(NSNotification *)note
@@ -538,6 +584,7 @@ static NSString *withLF(NSString *text)
 
 - (void)windowWillClose:(NSNotification *)note
 {
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:NSSystemColorsDidChangeNotification object:nil];
     [_window saveFrameUsingName:@"Text Editor Window"];
     [self.delegate documentWindowDidClose:self];
 }
