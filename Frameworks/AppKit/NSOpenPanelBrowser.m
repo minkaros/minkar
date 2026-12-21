@@ -53,7 +53,7 @@ static NSString * const kViewKey=@"NSOpenPanelMinkarViewMode";
 static NSString * const kGroupKey=@"NSOpenPanelMinkarGroupBy";
 static NSString * const kSidebarKey=@"NSOpenPanelMinkarHidesSidebar";
 
-static const CGFloat kBar=39, kControl=23, kSidebarWidth=180, kBottom=52;
+static const CGFloat kBar=39, kControl=23, kSidebarWidth=160, kBottom=52;
 static const CGFloat kIconCellWidth=112, kIconCellHeight=112, kIconSize=64;
 static const CGFloat kRow=20, kSectionHeader=26, kListHeader=22, kColumnWidth=210;
 
@@ -89,6 +89,10 @@ static NSColor *barColor(void) {
    if(_NSAppearanceThemeActive())
       return [NSColor windowFrameColor];
    return grey(dark() ? 0.176 : 0.8);
+}
+
+NSColor *_NSOpenPanelBarColor(void) {
+   return barColor();
 }
 
 static NSColor *sidebarColor(void) {
@@ -411,6 +415,18 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
 }
 @end
 
+/* The save panel's fields above the bar: the bar's grey, no line. */
+@interface NSOpenPanelHeaderView : NSView
+@end
+
+@implementation NSOpenPanelHeaderView
+-(BOOL)mouseDownCanMoveWindow { return YES; }
+-(void)drawRect:(NSRect)dirty {
+   [barColor() set];
+   NSRectFill(dirty);
+}
+@end
+
 /* The bottom: the content's colour, a line above it. */
 @interface NSOpenPanelBottomView : NSView
 @end
@@ -481,7 +497,8 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
 }
 
 -(NSRect)rectOfRow:(NSUInteger)i {
-   CGFloat y=kBar+4;
+   /* From the top (the window has no buttons there). */
+   CGFloat y=10;
    for(NSUInteger k=0;k<i;k++)
       y+=[[_rows objectAtIndex:k] objectForKey:@"title"] ? (k ? 30 : 22) : 24;
    BOOL header=[[_rows objectAtIndex:i] objectForKey:@"title"]!=nil;
@@ -761,10 +778,18 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
    return -1;
 }
 
+/* The first entry that can be chosen from i on, in the step's direction. */
+-(NSInteger)enabledFrom:(NSInteger)i step:(NSInteger)step {
+   NSInteger n=(NSInteger)[_flat count];
+   while(i>=0 && i<n && ![[[_flat objectAtIndex:(NSUInteger)i] objectForKey:@"enabled"] boolValue])
+      i+=step>0 ? 1 : -1;
+   return (i>=0 && i<n) ? i : -1;
+}
+
 -(void)select:(NSInteger)i extend:(BOOL)extend {
    if(!extend || !_multiple)
       [_selected removeAllIndexes];
-   if(i>=0 && (NSUInteger)i<[_flat count]) {
+   if(i>=0 && (NSUInteger)i<[_flat count] && [[[_flat objectAtIndex:(NSUInteger)i] objectForKey:@"enabled"] boolValue]) {
       [_selected addIndex:(NSUInteger)i];
       [self scrollRectToVisible:NSInsetRect([self frameOf:(NSUInteger)i],0,-6)];
    }
@@ -809,16 +834,25 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
       [super keyDown:event];
       return;
    }
+   NSInteger to=-2, dir=1;
    if(c==NSDownArrowFunctionKey)
-      [self select:current<0 ? 0 : MIN(current+step,count-1) extend:NO];
-   else if(c==NSUpArrowFunctionKey)
-      [self select:current<0 ? 0 : MAX(current-step,0) extend:NO];
-   else if(c==NSRightArrowFunctionKey && _mode==ViewIcons)
-      [self select:current<0 ? 0 : MIN(current+1,count-1) extend:NO];
-   else if(c==NSLeftArrowFunctionKey && _mode==ViewIcons)
-      [self select:current<0 ? 0 : MAX(current-1,0) extend:NO];
-   else
+      to=current<0 ? 0 : MIN(current+step,count-1);
+   else if(c==NSUpArrowFunctionKey) {
+      to=current<0 ? 0 : MAX(current-step,0);
+      dir=-1;
+   } else if(c==NSRightArrowFunctionKey && _mode==ViewIcons)
+      to=current<0 ? 0 : MIN(current+1,count-1);
+   else if(c==NSLeftArrowFunctionKey && _mode==ViewIcons) {
+      to=current<0 ? 0 : MAX(current-1,0);
+      dir=-1;
+   }
+   if(to==-2) {
       [super keyDown:event];
+      return;
+   }
+   to=[self enabledFrom:to step:dir];
+   if(to>=0)
+      [self select:to extend:NO];
 }
 
 @end
@@ -899,7 +933,7 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
 -(void)select:(NSInteger)i extend:(BOOL)extend {
    if(!extend || !_multiple)
       [_selected removeAllIndexes];
-   if(i>=0 && (NSUInteger)i<[_entries count]) {
+   if(i>=0 && (NSUInteger)i<[_entries count] && [[[_entries objectAtIndex:(NSUInteger)i] objectForKey:@"enabled"] boolValue]) {
       [_selected addIndex:(NSUInteger)i];
       [self scrollRectToVisible:NSMakeRect(0,4+i*kRow,1,kRow)];
    }
@@ -925,10 +959,13 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
    unichar c=[chars length] ? [chars characterAtIndex:0] : 0;
    NSInteger count=(NSInteger)[_entries count], current=[_selected count] ? (NSInteger)[_selected lastIndex] : -1;
 
-   if(c==NSDownArrowFunctionKey && count)
-      [self select:current<0 ? 0 : MIN(current+1,count-1) extend:NO];
-   else if(c==NSUpArrowFunctionKey && count)
-      [self select:current<0 ? 0 : MAX(current-1,0) extend:NO];
+   if((c==NSDownArrowFunctionKey || c==NSUpArrowFunctionKey) && count) {
+      NSInteger dir=c==NSDownArrowFunctionKey ? 1 : -1, to=current<0 ? 0 : current+dir;
+      while(to>=0 && to<count && ![[[_entries objectAtIndex:(NSUInteger)to] objectForKey:@"enabled"] boolValue])
+         to+=dir;
+      if(to>=0 && to<count)
+         [self select:to extend:NO];
+   }
    else if(c==NSRightArrowFunctionKey)
       [_owner moveFrom:self by:1];
    else if(c==NSLeftArrowFunctionKey)
@@ -1076,8 +1113,9 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
    return list;
 }
 
+/* The folder shown last (the one a folder chosen opens). */
 -(NSString *)folder {
-   return [self activeColumn]->_folder;
+   return ((NSOpenPanelColumn *)[_columns lastObject])->_folder;
 }
 
 @end
@@ -1085,7 +1123,9 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
 /* -- The browser itself. -- */
 
 @implementation NSOpenPanelBrowser {
-   NSOpenPanel *_panel;          /* not retained: the panel keeps the browser */
+   NSSavePanel *_panel;          /* not retained: the panel keeps the browser */
+   NSView *_header, *_accessory;
+   NSButton *_barButton, *_leftButton;
    NSString *_folder;
    NSMutableArray *_back, *_forward;
    NSArray *_entries;            /* the folder's, before the search */
@@ -1106,7 +1146,7 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
    NSMutableDictionary *_icons, *_subtitles;
 }
 
--(instancetype)initWithPanel:(NSOpenPanel *)panel {
+-(instancetype)initWithPanel:(NSSavePanel *)panel {
    self=[super init];
    NSUserDefaults *defaults=[NSUserDefaults standardUserDefaults];
    _panel=panel;
@@ -1147,9 +1187,16 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
 }
 
 -(NSView *)contentViewWithMessage:(NSString *)message prompt:(NSString *)prompt multiple:(BOOL)multiple {
-   CGFloat width=800, height=470;
+   return [self contentViewWithHeader:nil barButton:nil leftButton:nil accessory:nil message:message prompt:prompt multiple:multiple];
+}
+
+-(NSView *)contentViewWithHeader:(NSView *)header barButton:(NSButton *)barButton leftButton:(NSButton *)leftButton
+   accessory:(NSView *)accessory message:(NSString *)message prompt:(NSString *)prompt multiple:(BOOL)multiple {
+   CGFloat width=720, height=(header ? 250+NSHeight([header frame]) : 420)+(accessory ? NSHeight([accessory frame])+12 : 0);
    _multiple=multiple;
    _content=[[NSView alloc] initWithFrame:NSMakeRect(0,0,width,height)];
+   width=MAX(width,accessory ? NSWidth([accessory frame])+kSidebarWidth+40 : 0);
+   [_content setFrameSize:NSMakeSize(width,height)];
 
    _sidebar=[[[NSOpenPanelSidebar alloc] initWithFrame:NSMakeRect(0,0,kSidebarWidth,height)] autorelease];
    _sidebar->_browser=self;
@@ -1190,6 +1237,23 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
    [_search setTarget:self];
    [_search setAction:@selector(search:)];
    [_bar addSubview:_search];
+   if(barButton!=nil) {
+      _barButton=barButton;
+      [_bar addSubview:barButton];
+   }
+   if(header!=nil) {
+      NSOpenPanelHeaderView *band=[[[NSOpenPanelHeaderView alloc] initWithFrame:[header frame]] autorelease];
+      [header setFrameOrigin:NSZeroPoint];
+      [header setAutoresizingMask:NSViewWidthSizable];
+      [band addSubview:header];
+      [_content addSubview:band];
+      _header=band;
+   }
+   if(accessory!=nil) {
+      [accessory removeFromSuperview];
+      [_content addSubview:accessory];
+      _accessory=accessory;
+   }
 
    CGFloat top=height-kBar;
    if([message length]) {
@@ -1245,6 +1309,11 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
    [cancel setAction:@selector(_cancelOpen:)];
    [cancel setAutoresizingMask:NSViewMinXMargin];
    [bottom addSubview:cancel];
+   if(leftButton!=nil) {
+      [leftButton setFrameOrigin:NSMakePoint(18,13)];
+      [bottom addSubview:leftButton];
+      _leftButton=leftButton;
+   }
 
    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(contentResized:)
       name:NSViewFrameDidChangeNotification object:_content];
@@ -1261,8 +1330,10 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
    CGFloat y=floor((kBar-kControl)/2), x;
 
    [_sidebar setHidden:_hidesSidebar];
+   CGFloat headerHeight=_header ? NSHeight([_header frame]) : 0;
    [_sidebar setFrame:NSMakeRect(0,0,kSidebarWidth,NSHeight(b))];
-   [_bar setFrame:NSMakeRect(left,NSHeight(b)-kBar,NSWidth(b)-left,kBar)];
+   [_header setFrame:NSMakeRect(left,NSHeight(b)-headerHeight,NSWidth(b)-left,headerHeight)];
+   [_bar setFrame:NSMakeRect(left,NSHeight(b)-headerHeight-kBar,NSWidth(b)-left,kBar)];
    /* Without the sidebar, the bar starts at the window's edge. */
    x=12;
    [_history setFrame:NSMakeRect(x,y,52,kControl)];
@@ -1271,15 +1342,21 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
    x+=52+6;
    [_groupButton setFrame:NSMakeRect(x,y,52,kControl)];
    x+=52+8;
-   CGFloat room=NSWidth([_bar frame])-x-12;
+   CGFloat room=NSWidth([_bar frame])-x-12-(_barButton ? kControl+6 : 0);
    CGFloat whereWidth=MIN(230,MAX(120,room-8-150));
    [_where setFrame:NSMakeRect(x,y,whereWidth,kControl)];
    x+=whereWidth+8;
+   if(_barButton!=nil) {
+      [_barButton setFrame:NSMakeRect(x-2,y,kControl,kControl)];
+      x+=kControl+6;
+   }
    [_search setFrame:NSMakeRect(x,y,MAX(60,NSWidth([_bar frame])-x-12),kControl)];
 
-   CGFloat top=NSHeight(b)-kBar-(_message ? 28 : 0);
-   NSRect area=NSMakeRect(left,kBottom,NSWidth(b)-left,top-kBottom);
-   [_message setFrame:NSMakeRect(left+16,NSHeight(b)-kBar-24,NSWidth(b)-left-32,18)];
+   CGFloat top=NSHeight(b)-headerHeight-kBar-(_message ? 28 : 0);
+   CGFloat bottom=kBottom+(_accessory ? NSHeight([_accessory frame])+12 : 0);
+   NSRect area=NSMakeRect(left,bottom,NSWidth(b)-left,top-bottom);
+   [_message setFrame:NSMakeRect(left+16,NSHeight(b)-headerHeight-kBar-24,NSWidth(b)-left-32,18)];
+   [_accessory setFrameOrigin:NSMakePoint(left+floor((NSWidth(b)-left-NSWidth([_accessory frame]))/2),kBottom+6)];
    [_itemsScroll setFrame:area];
    [_columnsScroll setFrame:area];
    for(NSView *v in [_content subviews])

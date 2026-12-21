@@ -230,3 +230,12 @@
 "%lu items" = "%lu ítems";
 "%llu bytes" = "%llu bytes";
 "1 byte" = "1 byte";
+
+/* The save panel. */
+"Tags:" = "Etiquetas:";
+"New Folder" = "Nueva carpeta";
+"Name of new folder:" = "Nombre de la nueva carpeta:";
+"untitled folder" = "carpeta sin título";
+"Create" = "Crear";
+"Show more options" = "Mostrar más opciones";
+"Show fewer options" = "Mostrar menos opciones";

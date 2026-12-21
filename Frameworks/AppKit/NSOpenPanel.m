@@ -67,6 +67,7 @@ static NSString *openPanelText(NSString *english) {
    _allowsMultipleSelection=NO;
    _canChooseDirectories=NO;
    _canChooseFiles=YES;
+   _canCreateDirectories=NO;
    _resolvesAliases=YES;
    return self;
 }
@@ -128,18 +129,6 @@ static NSString *openPanelText(NSString *english) {
       if([[path pathExtension] caseInsensitiveCompare:type]==NSOrderedSame)
          return YES;
    return NO;
-}
-
--(BOOL)_isFolderToBrowse:(NSString *)path {
-   BOOL isDir=NO;
-
-   if(![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDir] || !isDir)
-      return NO;
-   if(_treatsFilePackagesAsDirectories)
-      return YES;
-   NSString *ext=[[path pathExtension] lowercaseString];
-   return !([ext isEqualToString:@"app"] || [ext isEqualToString:@"bundle"] || [ext isEqualToString:@"framework"] ||
-      [ext isEqualToString:@"prefpane"] || [ext isEqualToString:@"plugin"]);
 }
 
 -(NSOpenPanelBrowser *)_browser {
@@ -248,7 +237,7 @@ static NSString *openPanelText(NSString *english) {
    NSSize size=[content frame].size;
    [self setContentView:content];
    [self setContentSize:size];
-   [self setMinSize:NSMakeSize(560,340)];
+   [self setMinSize:NSMakeSize(520,320)];
    [self center];
    [browser goToFolder:[self directory]];
 }
