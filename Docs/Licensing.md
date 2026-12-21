@@ -686,3 +686,21 @@ they returned `paramErr`, or `noErr` for a partial conversion. A character with 
 output has no code with a stated meaning there (`kTECUnmappableElementErr` has no comment), so it
 stays as it was: `paramErr` when it is the first, and otherwise the conversion ends before it
 with `noErr`.
+
+The group's other 18 marks stay open: `CFURLResources.c`, `NSAttributedString.m` (Foundation),
+`checkpw.h`, `AXUIElement.c`, `CGColorSpace.m` (two), `CGContext.m`, `CGWindowList.m` (two),
+`WKWebView.m`, `CABase.m`, `CAEmitterLayer.m`, `CAGradientLayer.m`, `CAKeyframeAnimation.m`,
+`CALayer.m`, `CATransition.m` and `UTCoreTypes.h` and `.m`. The same inputs (Firefox 160.0's
+`widget/cocoa`, `netwerk/system/mac`, `uriloader/exthandler/mac`, `dom/media/platforms/apple` and
+the Mac files of `gfx/2d`, `gfx/thebes`, `gfx/layers`, `xpcom/base`, `toolkit/xre` and
+`security/manager/ssl`; Chromium's `base/mac`, `base/apple`, `ui/gfx/mac`,
+`ui/accelerated_widget_mac`, `ui/display/mac`, `media/base/mac`, `media/gpu/mac`, `sandbox/mac`,
+`ui/base/cocoa`, `components/remote_cocoa` and the Mac files of `skia/ext`, `net/cert` and
+`crypto`; LibreOffice 26.8.3's `vcl/osx`, `vcl/quartz`, `vcl/inc/osx` and `vcl/inc/quartz`) and
+the tree were searched for each name and for its string, and none gives a value, a signature or a
+text. The nearest are other names: Firefox's and Chromium's `_CGSDefaultConnection(void)`
+(`widget/cocoa/nsCocoaWindow.mm`, line 139;
+`ui/base/cocoa/constrained_window/constrained_window_animation.mm`, line 58), not
+`CGSDefaultConnectionForThread`; Security's authd and securityd (APSL 2.0) compare with
+`CHECKPW_SUCCESS` by its name only; the tree's `Finder.h` gives the Finder's file types of
+Internet locations, not their uniform type identifiers.
