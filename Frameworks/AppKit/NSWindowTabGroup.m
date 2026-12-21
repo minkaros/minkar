@@ -32,7 +32,11 @@
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 
-static char kTabGroupKey, kTabKey, kTabbingModeKey, kTabbingIdentifierKey, kTabBarKey;
+static char kTabGroupKey, kTabKey, kTabbingModeKey, kTabbingIdentifierKey, kTabBarKey, kOwnTabsKey;
+
+/* Posted to a window that draws its tabs itself (-_setDrawsOwnTabs:) when
+   its group, or a tab's title, changes. */
+NSString * const _NSWindowTabsDidChangeNotification=@"_NSWindowTabsDidChangeNotification";
 
 BOOL _NSSystemAppearanceIsDark(void);
 static BOOL canBeTab(NSWindow *window);
@@ -50,6 +54,7 @@ static NSWindow *newTabParent;
 @interface NSWindow (NSWindowTabbingPrivate)
 -(void)_tabGroupDidChange;
 -(NSWindowTabGroup *)_existingTabGroup;
+-(BOOL)_drawsOwnTabs;
 @end
 
 @interface NSWindowTab ()
@@ -541,7 +546,7 @@ static void fillGray(CGFloat gray,NSRect rect) {
 -(void)_tabGroupDidChange {
    NSWindowTabGroup  *group=[self _existingTabGroup];
    NSWindowTabBarView *bar=objc_getAssociatedObject(self,&kTabBarKey);
-   BOOL show=([self styleMask]&NSWindowStyleMaskTitled) && ![self isSheet] && [group isTabBarVisible];
+   BOOL show=([self styleMask]&NSWindowStyleMaskTitled) && ![self isSheet] && [group isTabBarVisible] && ![self _drawsOwnTabs];
    NSView *frameView=[[self contentView] superview];
 
    if(show && bar==nil){
@@ -566,6 +571,28 @@ static void fillGray(CGFloat gray,NSRect rect) {
    }
    [frameView resizeSubviewsWithOldSize:[frameView frame].size];
    [bar setNeedsDisplay:YES];
+   if([self _drawsOwnTabs])
+    [[NSNotificationCenter defaultCenter] postNotificationName:_NSWindowTabsDidChangeNotification object:self];
+}
+
+/* A window that shows its group's tabs in its own title bar (Atlas's
+   Text Editor): AppKit's tab bar is not added to it, and it is told when
+   its tabs change. */
+-(BOOL)_drawsOwnTabs {
+   return [objc_getAssociatedObject(self,&kOwnTabsKey) boolValue];
+}
+
+-(void)_setDrawsOwnTabs:(BOOL)flag {
+   objc_setAssociatedObject(self,&kOwnTabsKey,flag ? @YES : nil,OBJC_ASSOCIATION_RETAIN);
+   [self _tabGroupDidChange];
+}
+
+/* What the tab bar's + does, for a window's own bar: a new window from the
+   responder chain (newWindowForTab:), as this window's new tab. */
+-(void)_newTabFromBar {
+   newTabParent=self;
+   [NSApp sendAction:@selector(newWindowForTab:) to:nil from:self];
+   newTabParent=nil;
 }
 
 @end
@@ -715,8 +742,11 @@ void _NSWindowTabTitleDidChange(NSWindow *window);
 /* From -[NSWindow setTitle:]: its tab's title, in every tab bar of its
    group. */
 void _NSWindowTabTitleDidChange(NSWindow *window) {
-   for(NSWindow *tabbed in [window tabbedWindows])
+   for(NSWindow *tabbed in [window tabbedWindows] ?: @[ window ]){
     [objc_getAssociatedObject(tabbed,&kTabBarKey) setNeedsDisplay:YES];
+    if([tabbed _drawsOwnTabs])
+     [[NSNotificationCenter defaultCenter] postNotificationName:_NSWindowTabsDidChangeNotification object:tabbed];
+   }
 }
 
 /* A window that becomes a tab by itself as it appears: a document window

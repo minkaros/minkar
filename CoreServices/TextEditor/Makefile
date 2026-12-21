@@ -9,7 +9,7 @@
 SUBDIR =
 APP =		TextEditor
 APP_INSTALL_DIR = /System/Applications
-SRCS =		main.m EditorDocumentWindow.m EditorFormatBar.m
+SRCS =		main.m EditorDocumentWindow.m EditorFormatBar.m EditorTabBar.m
 FRAMEWORKS =	Cocoa
 MK_WERROR =	no
 CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness \

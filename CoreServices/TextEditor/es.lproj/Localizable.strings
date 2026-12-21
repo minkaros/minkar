@@ -102,3 +102,7 @@
 "Bold Italic" = "Negrita cursiva";
 "Oblique" = "Oblicua";
 "Bold Oblique" = "Negrita oblicua";
+"New Tab" = "Nueva pestaña";
+"New Window" = "Ventana nueva";
+"Move Tab to New Window" = "Mover pestaña a una ventana nueva";
+"Merge All Windows" = "Combinar todas las ventanas";
