@@ -116,6 +116,9 @@ not built; by reason:
   engine computes them, instead of the layout constraints SwiftCrossUI
   adds (the engine already computes every frame). Written by Minkar; it
   keeps SwiftCrossUI's license as part of the patched files.
+  patches/0007 keeps the sizes texts measured, keyed by what they depend
+  on (the text, the proposed size, the resolved font, the alignment), as
+  layouts ask the same sizes again and again.
 
 Values that stay, with the source their files cite: the named colours
 (Values/Color/Color+Representation.swift) and the text styles' sizes
