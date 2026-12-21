@@ -326,7 +326,7 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
 -(void)drawSegment:(NSInteger)idx inFrame:(NSRect)frame withView:(NSView *)view {
    NSSegmentItem *segment=[_segments objectAtIndex:idx];
    BOOL           enabled=[self isEnabled] && [segment isEnabled];
-   NSColor       *color=!enabled ? [NSColor disabledControlTextColor] :
+   NSColor       *color=!enabled ? (([segment isSelected] && [self _keepsAccentWhenDisabled]) ? [NSColor colorWithCalibratedWhite:1 alpha:0.7] : [NSColor disabledControlTextColor]) :
       ([segment isSelected] ? [NSColor whiteColor] : [NSColor controlTextColor]);
    NSDictionary  *attributes;
    NSString      *label=[segment label];
@@ -382,7 +382,7 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
    for(i=0;i<count;i++){
     segmentFrame.size.width=[[_segmentComputedWidths objectAtIndex:i] doubleValue];
     if([[_segments objectAtIndex:i] isSelected]){
-     [([self isEnabled] ? [NSColor controlAccentColor] : _NSControlGray(0.78)) setFill];
+     [([self isEnabled] ? [NSColor controlAccentColor] : [self _keepsAccentWhenDisabled] ? [[NSColor controlAccentColor] colorWithAlphaComponent:0.55] : _NSControlGray(0.78)) setFill];
      [_NSSegmentPath(NSInsetRect(segmentFrame,0,0.5),4.5,i==0,i==count-1) fill];
     }
     else if(i>0 && ![[_segments objectAtIndex:i-1] isSelected]){

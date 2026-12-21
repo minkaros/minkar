@@ -1052,10 +1052,15 @@ NSArray *_NSGraphicsStyleAccentChanged(void) {
    dark appearance the blue accent goes from #1a62e6 at the top to #1758ce
    at the bottom. */
 -(void)drawPopUpButtonArrowInFace:(NSRect)face pullsDown:(BOOL)pullsDown enabled:(BOOL)enabled {
+   [self drawPopUpButtonArrowInFace:face pullsDown:pullsDown enabled:enabled accent:enabled];
+}
+
+/* withAccent on a disabled pop-up: its end in the accent, dimmed. */
+-(void)drawPopUpButtonArrowInFace:(NSRect)face pullsDown:(BOOL)pullsDown enabled:(BOOL)enabled accent:(BOOL)withAccent {
    NSRect       inner=NSInsetRect(face,0.5,0.5);
    CGFloat      radius=MIN(5,MIN(NSWidth(inner),NSHeight(inner))/2);
    NSRect       cap=NSMakeRect(NSMaxX(face)-17,NSMinY(face),17,NSHeight(face));
-   NSColor     *accent=enabled?atlasAccent():atlasGray(0.78);
+   NSColor     *accent=enabled?atlasAccent():withAccent?[atlasAccent() colorWithAlphaComponent:0.55]:atlasGray(0.78);
    NSGradient  *gradient=[[NSGradient alloc] initWithStartingColor:atlasDarker(accent,0.11) endingColor:accent];
 
    if(NSWidth(inner)<=24 || NSHeight(inner)<=0){

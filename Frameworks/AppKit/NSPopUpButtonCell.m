@@ -538,7 +538,7 @@ static char menuItemKey;
 			face.origin.x += adjustment.origin.x;
 			face.origin.y += adjustment.origin.y;
 		}
-		[_NSGraphicsStyleForView(controlView) drawPopUpButtonArrowInFace:face pullsDown:_pullsDown enabled:[self isEnabled]];
+		[_NSGraphicsStyleForView(controlView) drawPopUpButtonArrowInFace:face pullsDown:_pullsDown enabled:[self isEnabled] accent:[self isEnabled] || [self _keepsAccentWhenDisabled]];
 		return;
 	}
 

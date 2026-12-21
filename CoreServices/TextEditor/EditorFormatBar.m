@@ -7,6 +7,18 @@
 #import "EditorFormatBar.h"
 #import "FilesColors.h"
 
+/* AppKit's (Minkar): a disabled control that keeps its accent, dimmed. */
+@interface NSCell (MinkarAccentWhenDisabled)
+- (void)_setKeepsAccentWhenDisabled:(BOOL)flag;
+@end
+
+/* Plain text disables the controls; they keep the accent all the same. */
+static void keepAccent(NSControl *control)
+{
+    if ([[control cell] respondsToSelector:@selector(_setKeepsAccentWhenDisabled:)])
+        [[control cell] _setKeepsAccentWhenDisabled:YES];
+}
+
 static const CGFloat kBarHeight = EditorFormatBarHeight, kControlHeight = 23;
 /* A bar of its own, under the title bar's tabs: the controls from its
  * left edge. */
@@ -244,6 +256,7 @@ static NSColor *barLineColor(void)
     _sizes = [[NSPopUpButton alloc] initWithFrame:[self bounds] pullsDown:YES];
     [_sizes setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [_sizes addItemWithTitle:@""];
+    keepAccent(_sizes);
     for (NSString *size in @[ @"9", @"10", @"11", @"12", @"13", @"14", @"18", @"24", @"36", @"48", @"64", @"72" ])
         [_sizes addItemWithTitle:size];
     [self addSubview:_sizes];
@@ -450,8 +463,11 @@ static NSColor *barLineColor(void)
 - (void)setFormattingEnabled:(BOOL)enabled
 {
     _formattingEnabled = enabled;
-    for (id c in _controls)
+    for (id c in _controls) {
+        if ([c isKindOfClass:[NSControl class]])
+            keepAccent(c);
         [c setEnabled:enabled];
+    }
     [self applyPictures];
     [self updateFromSelection];
 }
