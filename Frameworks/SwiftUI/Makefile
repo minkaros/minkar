@@ -55,6 +55,28 @@ ${.OBJDIR}/MinkarViewEngineAppKit.o: ${.OBJDIR}/MinkarViewEngine.o
 	    $$(find ${ENGINE}/AppKit -name '*.swift' | sort) -o ${.TARGET}
 	touch ${.TARGET}
 
+# DummyBackend, for the engine's tests only (never linked into the framework).
+${.OBJDIR}/MinkarViewEngineDummy.o: ${.OBJDIR}/MinkarViewEngine.o
+	${TOOLENV} ${TC}/swiftc -frontend -c ${ENGINEFLAGS} -module-name MinkarViewEngineDummy \
+	    -emit-module-path ${ENGINE_MODS}/MinkarViewEngineDummy.swiftmodule \
+	    $$(find ${ENGINE}/Dummy -name '*.swift' | sort) -o ${.TARGET}
+	touch ${.TARGET}
+
+# The engine's tests without a screen (Tests/SwiftUI/Engine): a program in
+# /usr/local/tests, run by minkar-tests' image/swiftui-engine.sh.
+ENGINE_TESTS_SRC !=	ls ${.CURDIR}/../../Tests/SwiftUI/Engine/*.swift
+${.OBJDIR}/swiftui-engine-tests.o: ${ENGINE_TESTS_SRC} ${.OBJDIR}/MinkarViewEngineDummy.o
+	${TOOLENV} ${TC}/swiftc -frontend -c ${ENGINEFLAGS} -module-name EngineTests \
+	    ${ENGINE_TESTS_SRC} -o ${.TARGET}
+	touch ${.TARGET}
+
+${.OBJDIR}/swiftui-engine-tests: ${.OBJDIR}/swiftui-engine-tests.o ${.OBJDIR}/MinkarViewEngine.o \
+	    ${.OBJDIR}/MinkarViewEngineDummy.o
+	${TOOLENV} ${TC}/clang -target ${TRIPLE} -isysroot ${MINKAR_SDKROOT} \
+	    -fuse-ld=${TC}/ld64 -Wno-incompatible-sysroot ${.ALLSRC} \
+	    -L${MINKAR_SDKROOT}/usr/lib/swift -framework Foundation -lobjc \
+	    -Wl,-rpath,/usr/lib/swift -o ${.TARGET}
+
 # The overlays it imports: a change to one (a protocol both declare, say)
 # must rebuild it.
 OVERLAYS =	${MINKAR_SDKROOT}/usr/lib/swift/libswiftFoundation.dylib \
@@ -87,13 +109,15 @@ ${VERS}/SwiftUI: ${.OBJDIR}/SwiftUI.o ${.OBJDIR}/MinkarViewEngine.o \
 	ln -sfn Versions/Current/Modules ${FMWK}/Modules
 	ln -sfn Versions/Current/Resources ${FMWK}/Resources
 
-install-swiftui: .PHONY ${VERS}/SwiftUI
+install-swiftui: .PHONY ${VERS}/SwiftUI ${.OBJDIR}/swiftui-engine-tests
 .for d in ${MINKAR_SDKROOT} ${SYSROOT_DIR}
 	mkdir -p ${d}/System/Library/Frameworks
 	rsync -rlc --delete ${FMWK} ${d}/System/Library/Frameworks/
 .endfor
+	mkdir -p ${SYSROOT_DIR}/usr/local/tests
+	rsync -c ${.OBJDIR}/swiftui-engine-tests ${SYSROOT_DIR}/usr/local/tests/
 
 clean: .PHONY
-	rm -rf ${FMWK} ${.OBJDIR}/*.o ${.OBJDIR}/module-cache ${ENGINE} ${ENGINE_MODS}
+	rm -rf ${FMWK} ${.OBJDIR}/*.o ${.OBJDIR}/swiftui-engine-tests ${.OBJDIR}/module-cache ${ENGINE} ${ENGINE_MODS}
 
 .include <bsd.prog.mk>

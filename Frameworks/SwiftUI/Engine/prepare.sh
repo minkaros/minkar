@@ -9,6 +9,8 @@
 #   OUT/Core    Sources/SwiftCrossUI: the engine (module MinkarViewEngine);
 #   OUT/AppKit  Sources/AppKitBackend: its AppKit backend
 #               (module MinkarViewEngineAppKit);
+#   OUT/Dummy   Sources/DummyBackend: a backend without a screen, for the
+#               engine's tests (module MinkarViewEngineDummy);
 #   OUT/LICENSE SwiftCrossUI's license.
 # Steps: patches/ are applied in order, the files SwiftUI.framework does
 # not use are left out, the packages SwiftCrossUI imports are replaced by
@@ -54,7 +56,12 @@ rm -f "$OUT/AppKit/NSViewRepresentable.swift" \
 mkdir -p "$OUT/AppKit/Minkar"
 cp "$HERE/Minkar/ControlActions.swift" "$OUT/AppKit/Minkar/"
 
-find "$OUT/Core" "$OUT/AppKit" -name '*.swift' | while read -r f; do
+# DummyBackend (SU0b, decided 21 Dec 2026): a backend with no screen, for
+# the engine's own tests (Tests/SwiftUI/Engine); never linked into the
+# framework.
+cp -R "$src/Sources/DummyBackend" "$OUT/Dummy"
+
+find "$OUT/Core" "$OUT/AppKit" "$OUT/Dummy" -name '*.swift' | while read -r f; do
 	sed -i \
 	    -e '/^import Logging$/d' \
 	    -e 's/^import Mutex$/import Synchronization/' \
@@ -64,6 +71,6 @@ find "$OUT/Core" "$OUT/AppKit" -name '*.swift' | while read -r f; do
 	    -e 's/\bObservationPolyfillCore\./Observation./g' \
 	    "$f"
 done
-find "$OUT/Core" "$OUT/AppKit" -name '*.swift' -print0 | \
+find "$OUT/Core" "$OUT/AppKit" "$OUT/Dummy" -name '*.swift' -print0 | \
 	xargs -0 python3 -I "$HERE/expand-macros.py"
 rm -rf "${OUT:?}/unpacked"
