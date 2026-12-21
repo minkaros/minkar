@@ -345,7 +345,7 @@ it).
 | `NSTypesetter_concrete.m` (AppKit) | What `baselineOffsetInLayoutManager:glyphIndex:` measures from (20 Dec 2026): the documentation page cannot be read without a browser, and no open source at hand implements it | The distance from the bottom of the glyph's line fragment up to its baseline (the line's descent), as iTerm2 reads it (half of it, negated, is its underline offset); the font's descent when the glyph is not laid out |
 | `NSAttributedString.m` (Foundation) | The string of `NSPresentationIntentAttributeName` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; the attribute is kept, not applied |
 | `CAKeyframeAnimation.m`, `CAEmitterLayer.m` (QuartzCore) | The strings of `kCAAnimationLinear`, `kCAEmitterLayerPoint` and `kCAEmitterLayerAdditive`, and of the default they stand beside (the unordered render mode) (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name; the unordered mode is held as nil |
-| `CTFontDescriptor.m` (CoreText) | The strings of `kCTFontFeatureTypeNameKey`, `kCTFontFeatureTypeSelectorsKey` and `kCTFontFeatureSelectorNameKey` (18 Dec 2026, group cr/iterm2-libs) | Each holds its own name (decided 16 Dec 2026) |
+| `CTFontDescriptor.m` (CoreText) | The strings of `kCTFontFeatureTypeNameKey` and `kCTFontFeatureSelectorNameKey` (18 Dec 2026, group cr/iterm2-libs; `kCTFontFeatureTypeSelectorsKey` has a source since 21 Dec 2026, below) | Each holds its own name (decided 16 Dec 2026) |
 | `CGColorSpace.m`, `CGContext.m`, `CGWindowList.m` (CoreGraphics) | The string of `kCGColorSpaceExtendedDisplayP3`; the signatures of `CGContextSetFontSmoothingStyle`, `CGContextGetFontSmoothingStyle` and `CGSDefaultConnectionForThread` (only their names are known, from iTerm2's imports) (18 Dec 2026, group cr/iterm2-libs) | The color space holds its own name, as the other names there do, and is matched by Display P3's profile; the smoothing style is an `int` kept with the context and read back; the connection takes no argument and is the process's one |
 | `AXUIElement.c` (ApplicationServices) | The string of `kAXTrustedCheckOptionPrompt` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; no process is trusted, so asking is a noisy stub |
 | `MTKTextureLoader.m` (MetalKit) | The string of `MTKTextureLoaderOptionTextureStorageMode` (18 Dec 2026, group cr/iterm2-libs) | It holds its own name; there is no Metal device, so no texture is made |
@@ -704,3 +704,34 @@ text. The nearest are other names: Firefox's and Chromium's `_CGSDefaultConnecti
 `CGSDefaultConnectionForThread`; Security's authd and securityd (APSL 2.0) compare with
 `CHECKPW_SUCCESS` by its name only; the tree's `Finder.h` gives the Finder's file types of
 Internet locations, not their uniform type identifiers.
+
+**A feature dictionary's key (21 Dec 2026, group cr/unsourced-10).** CoreText's
+`kCTFontFeatureTypeSelectorsKey` held its own name. Firefox 160.0, `gfx/thebes/CoreTextFontList.cpp`
+(MPL-2.0), walks the array `CTFontCopyFeatures` gives and reads each feature dictionary with three
+literal keys: `CTFeatureTypeIdentifier` (line 686), `CTFeatureTypeSelectors` (line 701), the
+array of the feature's selectors, and, in each selector's dictionary, `CTFeatureSelectorIdentifier`
+(line 713). The first and the last are the values the tree already had for
+`kCTFontFeatureTypeIdentifierKey` and `kCTFontFeatureSelectorIdentifierKey` (Cocotron's
+`NSFontDescriptor.m`, MIT, lines 28 and 29); the documentation names the key of a feature
+dictionary's array of selectors `kCTFontFeatureTypeSelectorsKey`. It is now
+`CTFeatureTypeSelectors`, citing that file. Nothing in the tree builds a dictionary with it
+(`CTFontCopyFeatures` gives only each feature's OpenType tag), so no behaviour of the tree changes.
+
+The group's other 26 marks stay open: `HITheme.h` (two), `CTFontCollection.h`,
+`CTFontDescriptor.m` (`kCTFontFeatureTypeNameKey` and `kCTFontFeatureSelectorNameKey`,
+`kCTFontEnabledAttribute`, `kCTFontCascadeListAttribute`), `CTTypesetter.m`, `CoreText.h`,
+`MTLCommandDescriptors.m`, `MTLMoreDescriptors.m`, `AVCapture.m`, `AVSampleBufferAudioRenderer.m`,
+`UserNotifications.m`, `CVConstants.c` and `CVPixelBuffer.h`, `VTPixelTransfer.c`, `VTSession.c`
+(two) and `VTSession.h`, `MPNowPlayingInfoCenter.m` (two), `ABCAPI.m`, `CIDetector.m`,
+`MTKTextureLoader.m` (two), `ASWebAuthenticationSession.m` and `Vision.m`. The same inputs as
+group cr/unsourced-9 (above) and the tree were searched for each name, for the parts of its
+string, and for every literal key of these frameworks, and none gives a value, an alignment or a
+text. Chromium uses eight of the names by symbol only (`AVCaptureDeviceTypeContinuityCamera` in
+`media/base/mac/video_capture_device_avfoundation_helpers.mm`, line 27;
+`kCVImageBufferAmbientViewingEnvironmentKey` in `ui/accelerated_widget_mac/ca_renderer_layer_tree.mm`,
+line 340; `kVTCompressionPropertyKey_EncoderID`, `_MaxKeyFrameIntervalDuration`,
+`_ReferenceBufferCount`, `kVTEncodeFrameOptionKey_BaseFrameQP`,
+`kVTPixelTransferPropertyKey_ScalingMode` and `kVTScalingMode_CropSourceToCleanAperture` in
+`media/gpu/mac/vt_video_encode_accelerator_mac.mm`, lines 437 to 2044). Firefox's and
+LibreOffice's HITheme code uses neither `HIThemeTextInfo` nor the focus rings. The other two
+feature keys were not taken by analogy with the three Firefox reads.
