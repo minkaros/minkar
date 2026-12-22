@@ -23,6 +23,10 @@ followed by a number
 .Pq Pa swapfile0 , Pa swapfile1 , No ...
 \&.
 It creates the directory if it does not exist, sets the prefix and exits.
+.Xr launchd 8
+runs it once at boot
+.Pq Pa org.minkar.dynamic_pager.plist ,
+so the swap files go to the default prefix.
 .Bl -tag -width indent
 .It Fl F Ar filename
 The prefix of the swap files' paths; by default
