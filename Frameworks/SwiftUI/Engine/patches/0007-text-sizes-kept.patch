@@ -1,0 +1,61 @@
+--- a/Sources/AppKitBackend/Features/TextViews.swift
++++ b/Sources/AppKitBackend/Features/TextViews.swift
+@@ -1,6 +1,17 @@
+ import AppKit
+ @_spi(Backends) import SwiftCrossUI
+ 
++// Minkar: the sizes texts measured, kept for the layouts that ask again.
++private struct TextSizeKey: Hashable {
++    var text: String
++    var width: Int?
++    var height: Int?
++    var font: Font.Resolved
++    var alignment: Int
++}
++
++@MainActor private var textSizes: [TextSizeKey: NSSize] = [:]
++
+ extension AppKitBackend: BackendFeatures.TextViews {
+     public func size(
+         of text: String,
+@@ -13,11 +24,36 @@
+             width: proposedWidth.map(Double.init) ?? .greatestFiniteMagnitude,
+             height: proposedHeight.map(Double.init) ?? .greatestFiniteMagnitude
+         )
+-        let rect = NSString(string: text).boundingRect(
+-            with: proposedSize,
+-            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+-            attributes: Self.attributes(forTextIn: environment)
++        // Minkar: a text's size depends on the text, the size proposed,
++        // the font and the alignment, not on its colour; a layout asks the
++        // same again and again, so the answers are kept (SU2 step 6).
++        let alignment: Int =
++            switch environment.multilineTextAlignment {
++                case .leading: 0
++                case .center: 1
++                case .trailing: 2
++            }
++        let key = TextSizeKey(
++            text: text,
++            width: proposedWidth,
++            height: proposedHeight,
++            font: environment.resolvedFont,
++            alignment: alignment
+         )
++        let rect: NSRect
++        if let kept = textSizes[key] {
++            rect = NSRect(origin: .zero, size: kept)
++        } else {
++            rect = NSString(string: text).boundingRect(
++                with: proposedSize,
++                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
++                attributes: Self.attributes(forTextIn: environment)
++            )
++            if textSizes.count >= 1024 {
++                textSizes.removeAll(keepingCapacity: true)
++            }
++            textSizes[key] = rect.size
++        }
+ 
+         var height = rect.size.height
+ 

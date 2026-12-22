@@ -3,14 +3,14 @@
 # Copyright (c) 2026 The Minkar contributors
 #
 # Downloads the icons pack.txt lists from Phosphor (phosphor-icons/core)
-# at the commit below (tag v2.0.8, as the system symbols in
+# at the commit below (version 2.1.1, as the system symbols in
 # Frameworks/AppKit/symbols-fetch), regular style, checks them against
 # SHA256SUMS and renders the PNGs
 # (36 px: 18 points at 2x; their fill, currentColor, comes out black). Run
 # by hand when pack.txt changes; the build only installs svg/ and png/.
 # Needs curl and rsvg-convert.
 set -e
-commit=d42782b2abe747d904b971ccab48b182a1455f86
+commit=fe23e2534cdb7bec24bd8e6bd99b3676bcf0d54f
 here=$(cd "$(dirname "$0")" && pwd)
 base=https://raw.githubusercontent.com/phosphor-icons/core/$commit/assets/regular
 size=36

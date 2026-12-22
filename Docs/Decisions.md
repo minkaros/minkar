@@ -2,13 +2,14 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-20.
+wants to know why something is the way it is. Last reviewed: 2026-12-21.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-21 | The system symbols and the menu bar's icons move to Phosphor 2.1.1 (commit `fe23e2534c`; the repository has no tag for it), together, so that they stay one set and version; the wired network's menu bar icon is Phosphor's `network`, which 2.0.8 does not have (its `tree-structure` lay on its side). Replaces the version of the two 2026-12-19 lines below | `SystemLibrary/MenuBarIcons/README.md` |
 | 2026-12-20 | APFS is read-only: writing is disabled when the apfs kext is built (a read-write mount, or an update to read-write, fails with EROFS; `mount_apfs` mounts read-only and refuses `-o rw`). Scope: disk images, read (VSCodium's DMG in gate BC). Turning writing back on is a separate decision of the maintainer, and writing never goes to a physical disk without one. Replaces the read-and-write scope of 2026-12-17 | `Kernel/Extensions/apfs/apfs_vfsops.c`, `BSD/sbin/mount_apfs`, test `kexts-apfs` |
 | 2026-12-20 | The APFS code imported from PureDarwin stays (option (a) of the review the maintainer asked for), with its provenance written as it is: author GitHub user Vali0004 (the sole author in PureDarwin's history), MIT; its sources are those the author declares, not checked independently: the vendor's public APFS reference, with the vendor's `fsck_apfs` used as a black box to validate it. A public question to the author asks whether the vendor's code or binaries were consulted beyond that validation; the maintainer sends it, and if the answer contradicts the declaration, the code is removed | [Kernel/_PROVENANCE](../Kernel/_PROVENANCE), [NOTICE](../NOTICE) |
 | 2026-12-20 | What a project says about its own origin is reported as that project's declaration, quoted, never as a checked fact: in questions to the maintainer, reports, `_PROVENANCE`, `NOTICE` and this page. The question of 2026-12-17 below said PureDarwin's APFS was "written from the public specification"; that was the project's own README | — |

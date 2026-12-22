@@ -1,0 +1,143 @@
+--- a/Sources/AppKitBackend/Features/GenericContainers.swift
++++ b/Sources/AppKitBackend/Features/GenericContainers.swift
+@@ -1,11 +1,16 @@
+ import AppKit
+ @_spi(Backends) import SwiftCrossUI
+ 
++// Minkar: the engine computes every frame itself, so a container places its
++// children with frames, its origin at the top left as the engine's, and
++// no layout constraints (SU2 step 6: an update solved hundreds of them).
++final class MinkarFrameContainer: NSView {
++    override var isFlipped: Bool { true }
++}
++
+ extension AppKitBackend: BackendFeatures.GenericContainers {
+     public func createContainer() -> Widget {
+-        let container = NSView()
+-        container.translatesAutoresizingMaskIntoConstraints = false
+-        return container
++        MinkarFrameContainer()
+     }
+ 
+     public func removeAllChildren(of container: Widget) {
+@@ -14,7 +19,7 @@
+ 
+     public func insert(_ child: Widget, into container: Widget, at index: Int) {
+         container.subviews.insert(child, at: index)
+-        child.translatesAutoresizingMaskIntoConstraints = false
++        child.autoresizingMask = []
+     }
+ 
+     public func swap(childAt firstIndex: Int, withChildAt secondIndex: Int, in container: NSView) {
+@@ -41,43 +46,14 @@
+             """
+         )
+ 
++        // The engine places a view's alignment rectangle, as the constraints
++        // did (a label's text, not its frame's edge, is where it is put).
+         let child = container.subviews[index]
+-
+-        var foundConstraint = false
+-        for constraint in container.constraints {
+-            if constraint.firstAnchor === child.leftAnchor
+-                && constraint.secondAnchor === container.leftAnchor
+-            {
+-                constraint.constant = CGFloat(position.x)
+-                foundConstraint = true
+-                break
+-            }
+-        }
+-
+-        if !foundConstraint {
+-            let constraint = child.leftAnchor.constraint(
+-                equalTo: container.leftAnchor,
+-                constant: CGFloat(position.x)
+-            )
+-            constraint.isActive = true
+-        }
+-
+-        foundConstraint = false
+-        for constraint in container.constraints {
+-            if constraint.firstAnchor === child.topAnchor
+-                && constraint.secondAnchor === container.topAnchor
+-            {
+-                constraint.constant = CGFloat(position.y)
+-                foundConstraint = true
+-                break
+-            }
+-        }
+-
+-        if !foundConstraint {
+-            child.topAnchor.constraint(
+-                equalTo: container.topAnchor,
+-                constant: CGFloat(position.y)
+-            ).isActive = true
++        var rect = child.alignmentRect(forFrame: child.frame)
++        rect.origin = NSPoint(x: CGFloat(position.x), y: CGFloat(position.y))
++        let frame = child.frame(forAlignmentRect: rect)
++        if child.frame != frame {
++            child.frame = frame
+         }
+     }
+ 
+--- a/Sources/AppKitBackend/Features/Widgets.swift
++++ b/Sources/AppKitBackend/Features/Widgets.swift
+@@ -29,41 +29,25 @@
+         setSize(of: widget, to: ProposedViewSize(ViewSize(Double(size.x), Double(size.y))))
+     }
+ 
++    // Minkar: the size is the view's alignment rectangle's, as the layout
++    // constraints gave it, set on its frame (no constraints); a dimension
++    // left unproposed is the view's own.
+     func setSize(of widget: Widget, to proposedSize: ProposedViewSize) {
+-        var foundConstraint = false
+-        for constraint in widget.constraints {
+-            if constraint.firstAnchor === widget.widthAnchor {
+-                if let proposedWidth = proposedSize.width {
+-                    constraint.constant = CGFloat(proposedWidth)
+-                    constraint.isActive = true
+-                } else {
+-                    constraint.isActive = false
+-                }
+-                foundConstraint = true
+-                break
+-            }
++        // The view's own size is measured only when a dimension needs it
++        // (a label measures its text to answer).
++        var rect = widget.alignmentRect(forFrame: widget.frame)
++        if let width = proposedSize.width, let height = proposedSize.height {
++            rect.size = NSSize(width: CGFloat(width), height: CGFloat(height))
++        } else {
++            let natural = widget.intrinsicContentSize
++            rect.size = NSSize(
++                width: proposedSize.width.map { CGFloat($0) } ?? max(natural.width, 0),
++                height: proposedSize.height.map { CGFloat($0) } ?? max(natural.height, 0)
++            )
+         }
+-
+-        if !foundConstraint, let proposedWidth = proposedSize.width {
+-            widget.widthAnchor.constraint(equalToConstant: proposedWidth).isActive = true
+-        }
+-
+-        foundConstraint = false
+-        for constraint in widget.constraints {
+-            if constraint.firstAnchor === widget.heightAnchor {
+-                if let proposedHeight = proposedSize.height {
+-                    constraint.constant = CGFloat(proposedHeight)
+-                    constraint.isActive = true
+-                } else {
+-                    constraint.isActive = false
+-                }
+-                foundConstraint = true
+-                break
+-            }
+-        }
+-
+-        if !foundConstraint, let proposedHeight = proposedSize.height {
+-            widget.heightAnchor.constraint(equalToConstant: proposedHeight).isActive = true
++        let frame = widget.frame(forAlignmentRect: rect)
++        if widget.frame != frame {
++            widget.frame = frame
+         }
+     }
+ }

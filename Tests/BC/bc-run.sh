@@ -354,6 +354,21 @@ action_Sloth() {
 	echo "its list of open files has rows ($got)"
 }
 
+action_iTerm2() {
+	# Its terminal runs the user's shell: a command typed into it makes a
+	# file, in a directory the user may write to.
+	mkdir -p "$work/typed"
+	[ -n "$user" ] && chown "$user" "$work/typed"
+	chmod 755 "$work/typed"
+	# The Escape sent before its menus went to the shell, which joins it to
+	# the next key (Escape-t): Control-C first gives a clean line.
+	"$keys" ctrl+c; sleep 1
+	"$keys" text:"touch $work/typed/bc" return
+	wait_for 15 test -e "$work/typed/bc" ||
+	    { echo "a command typed into its terminal made no file (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	echo "a command typed into its terminal ran"
+}
+
 action_Skim() {
 	cp /usr/local/tests/bc/bc.pdf "$work/bc.pdf" 2>/dev/null || { echo "no test PDF"; return 1; }
 	chmod 644 "$work/bc.pdf"

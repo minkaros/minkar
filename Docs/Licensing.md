@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->184 marks in 125 files: 25 Minkar's own, 39 waiting and 120 open (115 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->183 marks in 124 files: 25 Minkar's own, 39 waiting and 119 open (114 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -316,7 +316,6 @@ it).
 
 | Where | What has no source | What Minkar does |
 |---|---|---|
-| `CoreServices/profilecheckd/check.c` | The exact subject of the certificate that signs provisioning profiles ("Mac OS X Provisioning Profile Signing", "Apple Inc.", "US", in that order): the vendor's published Security gives its extension, its issuer's marker and its key usage (`SecPolicyCreateOSXProvisioningProfileSigning`, cited there), not its name | Required as well, the maintainer's rule of 18 Dec 2026 (stricter than the vendor's policy): the name the published profiles' signer has (Docs/ProvisioningProfiles.md, R5) |
 | `ApplePS2Device.h` | `kSC_Pause`, the byte the Pause key sends in scan code set 1: Brouwer's "Keyboard scancodes" and FreeBSD give the sequence that key sends (its prefix `e1`, which no other key uses), but no source says which single byte the name stands for (group unsourced-5, below) | Not defined: nothing in the tree uses it |
 | `os.swift` (Swift's os overlay) | The layout of `OSAllocatedUnfairLock`: the designated apps import only its descriptor, so their own code may lay it out, and the documentation says only that the lock is allocated with its state | One reference to a buffer whose header is the state and whose element is the `os_unfair_lock` |
 | `err_iokit.sub` | A text for the USB codes 4, 5, 8, 9, 82–85 and 88–92 | None: `mach_error_string` gives "unknown error code", as the reference build does |
@@ -752,3 +751,31 @@ Chromium's `sandbox/mac/seatbelt.cc` (lines 59 and 199) declares and calls `sand
 (line 221) is another key and was not taken by analogy. libplatform's `os/lock.h` (Apache-2.0,
 line 82) says only that an `OSAllocatedUnfairLock` wraps the lock's memory at a stable address,
 which the tree's layout already does, not how the structure holds it.
+
+**A profile signer's name (21 Dec 2026, group cr/unsourced-12).** profilecheckd requires the
+certificate that signs a provisioning profile to have exactly the subject CN "Mac OS X Provisioning
+Profile Signing", O "Apple Inc.", C "US", in that order, the maintainer's rule of 18 Dec 2026, stricter
+than the vendor's policy. The vendor's published Security in the tree gives that name to its profile
+signer: `Frameworks/Security/OSX/libsecurity_keychain/regressions/si-20-sectrust-provisioning.c`
+(APSL 2.0 by its own header; SHA-256
+`9fb942068417e2f3af27af7694e17bd4e16b3cd21eccf1c1791a92b13be90fe4`), line 37,
+"subject:/CN=Mac OS X Provisioning Profile Signing/O=Apple Inc./C=US", of the certificate `c0`
+(line 40), which the test evaluates under `SecPolicyCreateOSXProvisioningProfileSigning` and with
+which it verifies its provisioning profile (lines 373 to 401; the profile is in
+`si-20-sectrust-provisioning.h`, APSL 2.0). The certificate's own bytes there have the three
+attributes in that order, and the profile's signer is that certificate (its issuer and serial
+number). It is the value the tree had; `check.c` and `ProvisioningProfiles.md` cite it, its mark is
+removed, and no check changed: nothing more is accepted than before.
+
+The group's other 20 marks (17 distinct values) found no source and stay open: `VZConfiguration.h`
+(three) and `.m` (two) and `VZVirtualMachine.h` (Virtualization), `sys/acl.h` (two, in each of the
+SDK's two copies), `architecture/byte_order.h` (xnu's and the SDK's), `hv_types.h` (two;
+Hypervisor), `vmnet.h` and `vmnet.c`, `AccessoryAccess.h`, `CoreDisplay.h`, `PIP.h` and
+`ApplePS2Device.h` (`kSC_Pause`). The same inputs as group cr/unsourced-9 (above) and the tree were
+searched for each name and for its string, and none gives a value, a type, a signature or a method.
+xnu's unit tests (`tests/unit/hypervisor`, APSL 2.0) use `HV_SUCCESS`, `HV_ERROR`, `HV_DENIED`,
+`HV_NO_RESOURCES` and the `HV_MEMORY_*` flags by name only, from kernel headers that are not
+published; rsync's `RACL_UNDEFINED_ID` (`BSD/usr.bin/rsync/dist/lib/acl.h`, line 45) is rsync's own
+constant for its own format; Firefox's `kVK_PC_Pause` (`widget/cocoa/TextInputHandler.mm`, line 1525)
+is a virtual key code, not a byte of scan code set 1; and the permset mask calls' manual page in the
+tree has a date (`.Dd August 24, 2010`) and no HISTORY, which is not an availability annotation.

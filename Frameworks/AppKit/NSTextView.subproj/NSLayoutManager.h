@@ -66,6 +66,8 @@ typedef enum {
 @property BOOL usesScreenFonts;
 - (void)setUsesScreenFonts:(BOOL)yorn;
 
+@property BOOL usesDefaultHyphenation API_AVAILABLE(macos(14.0));
+
 - (void)addTextContainer:(NSTextContainer *)container;
 - (void)removeTextContainerAtIndex:(NSUInteger)index;
 - (void)insertTextContainer:(NSTextContainer *)container atIndex:(NSUInteger)index;

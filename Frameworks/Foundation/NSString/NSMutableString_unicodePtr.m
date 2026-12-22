@@ -323,6 +323,10 @@ NSString *NSMutableString_unicodePtrNewWithCapacity(NSZone *zone,
     NSUInteger resultLength;
     unichar *characters;
 
+    // Every encoding fits in 32 bits; one kept in an int is sign-extended
+    // on its way here (iTerm2's CharArrayToString) and names the same one.
+    encoding=(uint32_t)encoding;
+
     characters = NSString_anyCStringToUnicode(encoding, bytes, length, &resultLength, NSZoneFromPointer(self));
 
     return NSMutableString_unicodePtrInitNoCopy(self, characters, resultLength, NSZoneFromPointer(self));

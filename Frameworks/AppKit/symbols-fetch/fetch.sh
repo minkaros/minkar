@@ -3,13 +3,13 @@
 # Copyright (c) 2026 The Minkar contributors
 #
 # Downloads the icons pack.txt names from Phosphor (phosphor-icons/core) at
-# the commit below (tag v2.0.8), checks them against SHA256SUMS and renders
+# the commit below (version 2.1.1; the repository has no tag for it), checks them against SHA256SUMS and renders
 # ../Symbols/<name>.pdf for each system symbol name (16 points square;
 # their fill, currentColor, comes out black, for template images). Run by
 # hand when pack.txt changes; the build only installs ../Symbols. Needs
 # curl and rsvg-convert.
 set -e
-commit=d42782b2abe747d904b971ccab48b182a1455f86
+commit=fe23e2534cdb7bec24bd8e6bd99b3676bcf0d54f
 here=$(cd "$(dirname "$0")" && pwd)
 out=$here/../Symbols
 base=https://raw.githubusercontent.com/phosphor-icons/core/$commit

@@ -2,8 +2,8 @@
 
 The icons of the menu bar's status items (the volume, network and
 displays extras). They are Phosphor icons (256-unit grid, regular style),
-from the phosphor-icons/core repository at tag v2.0.8, commit
-`d42782b2abe747d904b971ccab48b182a1455f86`, under the MIT License
+from the phosphor-icons/core repository at version 2.1.1, commit
+`fe23e2534cdb7bec24bd8e6bd99b3676bcf0d54f`, under the MIT License
 (`LICENSE`, Phosphor Icons): the same set and version as the system
 symbols (`Frameworks/AppKit/Symbols`). Chosen by the maintainer on
 19 Dec 2026, in place of Bootstrap Icons (28 Nov 2026), so that Atlas's

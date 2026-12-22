@@ -1,0 +1,40 @@
+--- a/Sources/SwiftCrossUI/Views/View.swift
++++ b/Sources/SwiftCrossUI/Views/View.swift
+@@ -165,8 +165,13 @@
+         _ children: any ViewGraphNodeChildren,
+         backend: Backend
+     ) -> Backend.Widget {
+-        let vStack = VStack(content: body)
+-        return vStack.asWidget(children, backend: backend)
++        // Minkar: a container with the children's widgets in order, as the
++        // vertical stack this used made it.
++        let container = backend.createContainer()
++        for (index, child) in children.widgets(for: backend).enumerated() {
++            backend.insert(child, into: container, at: index)
++        }
++        return container
+     }
+ 
+     public func computeLayout<Backend: BaseAppBackend>(
+--- a/Sources/SwiftCrossUI/Views/ElementaryView.swift
++++ b/Sources/SwiftCrossUI/Views/ElementaryView.swift
+@@ -3,7 +3,7 @@
+ ///
+ /// Think of elementary views as the leaves at the end of the view tree.
+ @MainActor
+-protocol ElementaryView: View where Content == EmptyView {
++protocol ElementaryView: View where Content == NoContent {
+     func asWidget<Backend: BaseAppBackend>(
+         backend: Backend
+     ) -> Backend.Widget
+@@ -24,8 +24,8 @@
+ }
+ 
+ extension ElementaryView {
+-    public var body: EmptyView {
+-        return EmptyView()
++    public var body: NoContent {
++        return NoContent()
+     }
+ 
+     /// Do not implement yourself, implement ``ElementaryView/asWidget(backend:)`` instead.

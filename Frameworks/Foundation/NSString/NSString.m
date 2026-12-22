@@ -225,6 +225,10 @@ extern unichar *NSBytesToUnicode(const char *, NSUInteger, NSStringEncoding,
 -initWithBytes:(const void *)bytes length:(NSUInteger)length encoding:(NSStringEncoding)encoding {
     NSDeallocateObject(self);
 
+    // Every encoding fits in 32 bits; one kept in an int is sign-extended
+    // on its way here (iTerm2's CharArrayToString) and names the same one.
+    encoding=(uint32_t)encoding;
+
     // UTF-16 and UTF-32 in a stated byte order (NSStringUnicodeEncodings).
     if (NSStringIsUTF16Or32(encoding)) {
         NSUInteger decodedLength;

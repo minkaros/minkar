@@ -2639,6 +2639,16 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
 // - the number or TrackingAreas has changed
 // - a property of one of the TrackingAreas has changed
 // - a frame of this window or one the relevant views has changed.
+/* The windows with a reset of their tracking areas scheduled (not
+   retained: the scheduled perform keeps each alive until it runs). */
+static NSHashTable *_NSWindowsResettingTrackingAreas(void) {
+   static NSHashTable *windows=nil;
+
+   if(windows==nil)
+    windows=[[NSHashTable alloc] initWithOptions:NSPointerFunctionsOpaqueMemory|NSPointerFunctionsOpaquePersonality capacity:8];
+   return windows;
+}
+
 -(void)_invalidateTrackingAreas {
    // Rebuild it on demand.
    [_trackingAreas release];
@@ -2647,16 +2657,21 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
       are asked to update their areas when their geometry changes (and
       tell NSViewDidUpdateTrackingAreasNotification), as on the reference,
       not only when the pointer next moves. */
-   if([self isVisible]){
+   /* One reset is enough however many views changed before it runs: a
+      frame change invalidates every view of the subtree, and cancelling
+      and scheduling a timer for each made a 200-view update spend most
+      of its time arming timers. */
+   if([self isVisible] && ![_NSWindowsResettingTrackingAreas() containsObject:self]){
     NSArray *modes=[NSArray arrayWithObjects:NSDefaultRunLoopMode,NSModalPanelRunLoopMode,NSEventTrackingRunLoopMode,nil];
 
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_resetTrackingAreas) object:nil];
+    [_NSWindowsResettingTrackingAreas() addObject:self];
     [self performSelector:@selector(_resetTrackingAreas) withObject:nil afterDelay:0 inModes:modes];
    }
 }
 
 // Never send this directly, except you actually need _trackingAreas.
 -(void)_resetTrackingAreas {
+   [_NSWindowsResettingTrackingAreas() removeObject:self];
    if(_trackingAreas==nil){
     NSInteger count;
     BOOL toolTipsAllowed=[[NSApplication sharedApplication] isActive] ||

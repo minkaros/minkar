@@ -112,6 +112,19 @@ Minkar exports with the same name and kind.
   for the app is SU3's criterion.
 - **SU4:** the app joins gate BC: its published binary reaches `window`. It needs the
   `ProductVersion` rise the app requires (iTerm2: 13.0).
+- **Update cost** (SU2 step 6): `Tests/SwiftUI/UpdateCost` replaces a 50-row view
+  (203 AppKit views) 200 times and times one update: the engine's layout, its commit to
+  the views and the window's drawing. Measured in the test VM on 21 Dec 2026:
+
+  | Tree | Constraints | Every text changes (median / p95) | Texts kept (median / p95) |
+  |------|-------------|-----------------------------------|---------------------------|
+  | `e00e3892ff` (constraints) | 810 | 691 / 892 ms | not measured |
+  | frames, one tracking-area reset | 0 | 301 / 395 ms | 231 / 346 ms |
+  | and the texts' sizes kept (patch 0007) | 0 | 292 / 378 ms | 212 / 354 ms |
+
+  What is left: AppKit's text system measuring each new text (about a third), drawing
+  the whole window with its title bar (about a quarter), and setting every label's text
+  again on each update.
 
 ## 7. Decisions (2026-12-18)
 

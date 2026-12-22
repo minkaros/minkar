@@ -21,16 +21,22 @@ were reviewed in SU0b (Docs/SwiftUI.md). The maintainer approved that
 review on 21 Dec 2026 with conditions (what is left out below). From
 18 Dec to 21 Dec this file said the review was approved; it was not yet.
 
-What is built: only what KEEP lists (SU2 step 2, 21 Dec 2026): the engine
-(layout, the view graph, the internal state, the environment, the
-backend's core), and of the views and modifiers only those whose symbols
-iTerm2 imports, plus ZStack, on which background(alignment:content:) is
-built. patches/0003 cuts from the kept files what refers to the parts
-left out. Minkar/Core (BSD-2-Clause, written for Minkar) holds what
-replaces them: StackChildren.swift (a stack's children with their layout
-cache), ChildViews.swift (one or two child nodes, for the modifiers),
-StateSignal.swift (the change signal @State needs) and MinkarLogger.swift
-(swift-log).
+What is built: only what KEEP lists (SU2 steps 2 and 4, 21 Dec 2026):
+the engine (layout, the view graph, the internal state, the environment,
+the backend's core) and the base of its views (View, TypeSafeView,
+ElementaryView). None of SwiftCrossUI's own views is built: the public
+layer hands the engine a tree of Minkar's nodes (Minkar/Core/Node.swift),
+which the engine's LayoutSystem lays out. patches/0003 cuts from the kept
+files what refers to the parts left out; patches/0005 gives the base of
+the views a body type and a default widget of its own, in place of
+EmptyView and VStack. Minkar/Core (BSD-2-Clause, written for Minkar)
+holds Node.swift (the nodes, their children kept from one update to the
+next, and NoContent, the body of a view that has none), StateSignal.swift
+(the change signal @State needs) and MinkarLogger.swift (swift-log).
+Node.swift was written with SwiftCrossUI's views read for how they call
+LayoutSystem and the backend; its stacks' default spacing (10), its
+spacer's ideal length (8) and the ideal size of a geometry reader or a
+shape (10) are SwiftCrossUI's values, with no source cited in its files.
 
 What is left out of v0.11.0, and why. Everything that is not in KEEP is
 not built; by reason:
@@ -53,7 +59,13 @@ not built; by reason:
   (AppMetadata, AppPhase, ScenePhase, SceneLaunchBehavior,
   WindowResizability, WindowInteractionBehavior); AppKitBackend's
   NSViewRepresentable.swift and InspectionModifiers.swift (public API
-  SwiftUI.framework has its own).
+  SwiftUI.framework has its own). Since SU2 step 4, also the views the
+  public layer used to be translated into: Text, VStack, HStack, ZStack,
+  Group, Spacer, GeometryReader, AnyView, ForEach, EmptyView,
+  OptionalView, EitherView, the shapes (Shape, StyledShape,
+  InsettableShape, Rectangle, Circle, RoundedRectangle) and the modifiers
+  frame, padding, overlay, background, environment, font and
+  foregroundColor; Minkar's nodes take their place.
 
 - Not asked for yet (no symbol of iTerm2 needs it). What IINA or UTM
   import comes in at its app's turn, with its test; what none of the
@@ -65,8 +77,7 @@ not built; by reason:
   NavigationPath, NavigationSplitView, ContentUnavailableView, Divider,
   WebView), Views/Image.swift and Icon+View.swift (Image is rewritten on
   NSImage when IINA comes in), gradients, Capsule and Ellipse; the
-  modifiers other than frame, padding, overlay, background, environment,
-  font and foregroundColor (alerts, sheets, menus, focus, presentation,
+  other modifiers (alerts, sheets, menus, focus, presentation,
   gestures, hover, task, opacity, corner radius, aspect ratio, fixed size,
   layout priority, line limit, text case and the rest); focus
   (State/FocusState.swift, Values/Focus*.swift, Backend/FocusChainManager);
@@ -100,10 +111,17 @@ not built; by reason:
   AppKit restore its frame; the reading of the saved frame's format from
   the user defaults is removed, and WindowGroup's naming (Scenes/) is not
   built.
+  Placement (SU2 step 6): patches/0006 makes the backend's containers
+  place and size their children with frames, in flipped coordinates as the
+  engine computes them, instead of the layout constraints SwiftCrossUI
+  adds (the engine already computes every frame). Written by Minkar; it
+  keeps SwiftCrossUI's license as part of the patched files.
+  patches/0007 keeps the sizes texts measured, keyed by what they depend
+  on (the text, the proposed size, the resolved font, the alignment), as
+  layouts ask the same sizes again and again.
 
 Values that stay, with the source their files cite: the named colours
 (Values/Color/Color+Representation.swift) and the text styles' sizes
 (Values/TextStyle.swift) cite the public human interface guidelines'
-colour and typography pages. The stacks' default spacing (10), Spacer's
-ideal length (8) and Circle's ideal diameter (10) come from SwiftCrossUI
-with no source cited in its files.
+colour and typography pages. The defaults Node.swift takes from SwiftCrossUI
+are listed under "What is built".

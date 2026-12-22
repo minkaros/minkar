@@ -116,6 +116,7 @@ APPKIT_EXPORT NSString *const NSTextMovementUserInfoKey NS_SWIFT_NAME(NSText.mov
 - (void)setFont:(NSFont *)font;
 - (void)setFont:(NSFont *)font range:(NSRange)range;
 - (void)setAlignment:(NSTextAlignment)alignment;
+- (void)setAlignment:(NSTextAlignment)alignment range:(NSRange)range;
 
 - (void)setTextColor:(NSColor *)color;
 - (void)setTextColor:(NSColor *)color range:(NSRange)range;

@@ -130,6 +130,7 @@ SRCS = 	NSFormatter.m \
 	NSURL/NSURLResponse.m \
 	NSURL/NSURLCache.m \
 	NSURL/NSURLProtocol_http.m \
+	NSURL/NSURLProtocol_session.m \
 	NSURL/NSCachedURLResponse.m \
 	NSURL/NSURLProtocol.m \
 	xml/NSXMLDocument.m \
