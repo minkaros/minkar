@@ -9,6 +9,7 @@
 
 #import <AppKit/NSColor.h>
 #import <AppKit/NSAppearance.h>
+#import "../NSAssetCatalog.h"
 
 @interface NSColor(NSAppKitPrivate)
 -(CGColorRef)CGColorRef;
@@ -83,6 +84,24 @@
 
 +(NSColor *)colorWithName:(NSColorName)name dynamicProvider:(NSColor *(^)(NSAppearance *appearance))provider {
    return [[[NSColor_dynamic alloc] initWithName:name provider:provider] autorelease];
+}
+
++(NSColor *)colorNamed:(NSColorName)name bundle:(NSBundle *)bundle {
+   NSColor *light,*dark=nil;
+
+   if(name==nil)
+    return nil;
+   light=[[NSAssetCatalog catalogForBundle:bundle?bundle:[NSBundle mainBundle]] colorNamed:name dark:&dark];
+   if(light==nil || dark==nil)
+    return light;
+   return [self colorWithName:name dynamicProvider:^NSColor *(NSAppearance *appearance){
+      NSAppearanceName match=[appearance bestMatchFromAppearancesWithNames:[NSArray arrayWithObjects:NSAppearanceNameAqua,NSAppearanceNameDarkAqua,nil]];
+      return [match isEqualToString:NSAppearanceNameDarkAqua]?dark:light;
+   }];
+}
+
++(NSColor *)colorNamed:(NSColorName)name {
+   return [self colorNamed:name bundle:nil];
 }
 
 @end

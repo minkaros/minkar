@@ -144,6 +144,10 @@ APPKIT_EXPORT NSNotificationName const NSControlTintDidChangeNotification NS_SWI
 + (NSColor *)colorWithCGColor:(CGColorRef)cgColor;
 
 + (NSColor *)colorWithCatalogName:(NSString *)catalogName colorName:(NSString *)colorName;
+/* A color set of the bundle's asset catalog (the main bundle's when nil),
+   with its dark appearance's color when it has one; nil when it has none. */
++ (NSColor *)colorNamed:(NSColorName)name bundle:(NSBundle *)bundle API_AVAILABLE(macos(10.13));
++ (NSColor *)colorNamed:(NSColorName)name API_AVAILABLE(macos(10.13));
 /* A color the block gives for each appearance (API 19); name may be nil. */
 + (NSColor *)colorWithName:(NSColorName)name dynamicProvider:(NSColor *(^)(NSAppearance *appearance))dynamicProvider;
 

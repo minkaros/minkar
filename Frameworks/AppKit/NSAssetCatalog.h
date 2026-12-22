@@ -9,7 +9,7 @@
 
 #import <Foundation/Foundation.h>
 
-@class NSImage;
+@class NSImage, NSColor;
 
 @interface NSAssetCatalog : NSObject {
     NSData *_data;
@@ -26,5 +26,8 @@
 - (instancetype)initWithContentsOfFile:(NSString *)path;
 @property (readonly, strong) NSArray *namesOfImages;
 - (NSImage *)imageNamed:(NSString *)name;
+/* The named color (a color set): nil when the catalog has none. The light
+   appearance's color, and the dark one's (nil when it has none). */
+- (NSColor *)colorNamed:(NSString *)name dark:(NSColor **)dark;
 
 @end

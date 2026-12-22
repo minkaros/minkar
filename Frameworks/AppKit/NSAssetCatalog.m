@@ -13,14 +13,24 @@
  * reference to a region of a packed atlas. The layout follows xcbuild's
  * libcar (BSD), which documents the format.
  *
+ * Named colors (layout 1009) are not in libcar; their layout was read from
+ * the designated apps' own catalogs against the color sets they were
+ * compiled from (IINA 1.5.1's Assets.xcassets): after the CSI header, the
+ * magic 'COLR', a version (1), a color space (1 for the sets that say
+ * "srgb"; others seen only for colors made from interface files), the
+ * component count, then the components as little-endian doubles (red,
+ * green, blue and alpha; two for gray and alpha). The dark appearance's
+ * rendition has the appearance attribute 1.
+ *
  * Not read yet: compression 11 (Xcode's newer packed format) and palette
- * images; SVG renditions; named colors.
+ * images; SVG renditions.
  */
 
 #import "NSAssetCatalog.h"
 #import <AppKit/NSImage.h>
 #import <AppKit/NSBitmapImageRep.h>
 #import <AppKit/NSPDFImageRep.h>
+#import <AppKit/NSColor.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include <compression.h>
 #include <string.h>
@@ -34,7 +44,7 @@ enum {
     AttributeScale = 12, AttributeIdiom = 15, AttributeIdentifier = 17, AttributeDisplayGamut = 24,
 };
 
-enum { LayoutPDF = 9, LayoutInternalReference = 1003, LayoutPackedImage = 1004 };
+enum { LayoutPDF = 9, LayoutInternalReference = 1003, LayoutPackedImage = 1004, LayoutColor = 1009 };
 enum { InfoBytesPerRow = 1007, InfoReference = 1010 };
 enum { CompressionNone = 0, CompressionZlib = 2, CompressionLZVN = 3, CompressionLZFSE = 4 };
 
@@ -456,6 +466,67 @@ static CGImageRef createImage(NSData *pixels, uint32_t format, uint32_t width, u
 }
 
 #pragma mark - Images by name
+
+/* A color rendition's color. */
+static NSColor *colorOf(NSData *rendition) {
+    const uint8_t *p = [rendition bytes];
+    NSUInteger length = [rendition length];
+    uint32_t infoLength, space, count;
+    double components[4];
+
+    if (length < CSI_HEADER_SIZE || le16(p + 36) != LayoutColor)
+        return nil;
+    infoLength = le32(p + 168);
+    if ((NSUInteger)CSI_HEADER_SIZE + infoLength + 16 > length)
+        return nil;
+    p += CSI_HEADER_SIZE + infoLength;
+    length -= CSI_HEADER_SIZE + infoLength;
+    if (memcmp(p, "RLOC", 4) != 0 || le32(p + 4) != 1)
+        return nil;
+    space = le32(p + 8);
+    count = le32(p + 12);
+    if ((count != 2 && count != 4) || 16 + 8 * (NSUInteger)count > length)
+        return nil;
+    for (uint32_t i = 0; i < count; i++) {
+        uint64_t bits = (uint64_t)le32(p + 20 + 8 * i) << 32 | le32(p + 16 + 8 * i);
+        memcpy(&components[i], &bits, sizeof(double));
+    }
+    if (count == 2)
+        return [NSColor colorWithGenericGamma22White:components[0] alpha:components[1]];
+    if (space != 1) {
+        static BOOL warned;
+        if (!warned) {
+            warned = YES;
+            NSLog(@"NSAssetCatalog: color space %u of a named color drawn as sRGB", space);
+        }
+    }
+    return [NSColor colorWithSRGBRed:components[0] green:components[1] blue:components[2] alpha:components[3]];
+}
+
+- (NSColor *)colorNamed:(NSString *)name dark:(NSColor **)dark {
+    NSNumber *identifier = [_facets objectForKey:name];
+    NSColor *light = nil;
+
+    if (dark != NULL)
+        *dark = nil;
+    if (identifier == nil)
+        return nil;
+    for (NSData *key in _renditions) {
+        NSColor *color;
+        uint16_t appearance;
+
+        if ([self _attribute:AttributeIdentifier ofKey:key] != [identifier unsignedShortValue])
+            continue;
+        appearance = [self _attribute:AttributeAppearance ofKey:key];
+        if (appearance > 1 || (color = colorOf([_renditions objectForKey:key])) == nil)
+            continue;
+        if (appearance == 0 && light == nil)
+            light = color;
+        else if (appearance == 1 && dark != NULL && *dark == nil)
+            *dark = color;
+    }
+    return light;
+}
 
 - (NSArray *)namesOfImages {
     return [_facets allKeys];
