@@ -349,6 +349,8 @@ typedef NS_OPTIONS(NSUInteger, WKAudiovisualMediaTypes) {
 /* An opaque object (data) that brings a web view back to this one's
    history and current page; nil-safe. */
 @property (nullable, copy) id interactionState API_AVAILABLE(macos(12.0));
+/* Whether the page may be inspected (WebKit's developer extras). */
+@property (getter=isInspectable) BOOL inspectable API_AVAILABLE(macos(13.3));
 
 - (instancetype)initWithFrame:(NSRect)frame configuration:(WKWebViewConfiguration *)configuration NS_DESIGNATED_INITIALIZER;
 /* The schemes WebKit loads itself (no handler may be set for them). */

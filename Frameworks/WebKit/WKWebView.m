@@ -2317,6 +2317,14 @@ static void pagePainted(GObject *object, GAsyncResult *result, gpointer data)
     webkit_settings_set_user_agent(settings, (agent.length ? agent : standardUserAgent(_configuration)).UTF8String);
 }
 
+- (BOOL)isInspectable {
+    return webkit_settings_get_enable_developer_extras(webkit_web_view_get_settings(_webView));
+}
+
+- (void)setInspectable:(BOOL)inspectable {
+    webkit_settings_set_enable_developer_extras(webkit_web_view_get_settings(_webView), inspectable);
+}
+
 - (CGFloat)magnification { return _magnification; }
 
 - (void)setMagnification:(CGFloat)magnification {
