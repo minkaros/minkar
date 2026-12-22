@@ -18,10 +18,15 @@ NS_ASSUME_NONNULL_BEGIN
 #define VZ_EXPORT FOUNDATION_EXPORT
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the string of VZErrorDomain (the
- * documentation gives the name, not the string): it holds its own name
- * (decided 16 Dec 2026). The values of VZErrorCode have no source either
- * and are not defined: Virtualization's failures are Foundation's
+ * VZErrorDomain's string is its own name, as UTM 5.0.9 writes it
+ * (VZConfiguration.m).
+ *
+ * MINKAR-INTERFACE-UNSOURCED: the values of VZErrorCode; they are not
+ * defined. One has a source: UTM 5.0.9,
+ * Services/UTMAppleVirtualMachine.swift (Apache-2.0 by its own header),
+ * lines 866 to 869, takes code 10007 of VZErrorDomain as
+ * VZErrorInstallationFailed; it is not defined either, as nothing here
+ * installs a guest. Virtualization's failures are Foundation's
  * NSCocoaErrorDomain errors (NSFeatureUnsupportedError,
  * NSFileReadNoSuchFileError, NSKeyValueValidationError), as the
  * Virtualization Swift overlay's already are.

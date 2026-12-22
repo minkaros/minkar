@@ -10,8 +10,10 @@
 #import <objc/runtime.h>
 #include <string.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
-   name, not the string. It holds its own name (decided 16 Dec 2026). */
+/* The string is UTM's: UTM 5.0.9, Services/UTMAppleVirtualMachine.swift
+   (Apache-2.0 by its own header), compares Virtualization's errors' domain
+   with the literal "VZErrorDomain" (lines 834, 838, 869 and 1375). It is
+   the domain's own name. */
 NSErrorDomain const VZErrorDomain = @"VZErrorDomain";
 
 __attribute__((visibility("hidden"))) NSError *_VZUnsupportedError(NSString *what) {
@@ -470,10 +472,21 @@ VZ_COPYABLE
     return self;
 }
 
-/* MINKAR-INTERFACE-UNSOURCED: the port name, a string of the SPICE agent's
-   protocol that no allowed input gives here. It holds its own name. */
+/* The port name is the SPICE protocol's, not the vendor's: the name of the
+   virtio-serial port the guest's SPICE agent (spice-vdagent) opens. The
+   SPICE project's public documentation, the Spice User Manual
+   (https://www.spice-space.org/spice-user-manual.html, the agent's
+   section), gives it in QEMU's options for the agent:
+   "-device virtserialport,chardev=spicechannel0,name=com.redhat.spice.0".
+   UTM 5.0.9 gives QEMU's agent port the same name:
+   Configuration/UTMQemuConfiguration+Arguments.swift (Apache-2.0 by its own
+   header; SHA-256
+   f3b7c907ace284ce72d947f50014f5d2a725a5ff202136b76bceadad773bc801), line
+   1338, "virtserialport,chardev=vdagent,name=com.redhat.spice.0". (Group
+   cr/unsourced-13, 21 Dec 2026; the manual was cited without network in
+   the clean room.) */
 + (NSString *)spiceAgentPortName {
-    return @"spiceAgentPortName";
+    return @"com.redhat.spice.0";
 }
 
 @end
