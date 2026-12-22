@@ -51,6 +51,7 @@ static NSArray *stringListFromBytes(const unichar unicode[],NSInteger length){
     STATE_COMMENT_SLASH,
     STATE_COMMENT,
     STATE_COMMENT_STAR,
+    STATE_LINE_COMMENT,
     STATE_STRING,
     STATE_STRING_KEY,
     STATE_STRING_SLASH,
@@ -144,6 +145,9 @@ static NSArray *stringListFromBytes(const unichar unicode[],NSInteger length){
       if(code=='*')
 		  // Looks like we've found a comment
        state=STATE_COMMENT;
+      else if(code=='/')
+       // Minkar: a comment to the end of the line, as strings files have
+       state=STATE_LINE_COMMENT;
       else
        return error(array,buffer,@"unexpected character %02X '%C',after /",code,code);
       break;
@@ -152,6 +156,11 @@ static NSArray *stringListFromBytes(const unichar unicode[],NSInteger length){
       if(code=='*')
 		  // Perhaps we're hitting the end of the comment?
        state=STATE_COMMENT_STAR;
+      break;
+
+     case STATE_LINE_COMMENT:
+      if(code=='\n' || code=='\r')
+       state=STATE_WHITESPACE;
       break;
 
      case STATE_COMMENT_STAR:
@@ -258,7 +267,7 @@ static NSArray *stringListFromBytes(const unichar unicode[],NSInteger length){
    NSZoneFree(NSZoneFromPointer(buffer),buffer);
 
 	// We better not be in the middle of parsing something important when we ran out of chars!
-   if(state!=STATE_WHITESPACE)
+   if(state!=STATE_WHITESPACE && state!=STATE_LINE_COMMENT)
     return error(array,NULL,@"unexpected EOF\n");
 
 	// or expecting something important either
