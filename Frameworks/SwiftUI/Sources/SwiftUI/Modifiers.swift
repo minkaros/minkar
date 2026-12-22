@@ -43,10 +43,17 @@ extension ModifiedContent: View where Content: View, Modifier: ViewModifier {
 
 extension ModifiedContent: PrimitiveView where Content: View, Modifier: ViewModifier {
     func makeNode() -> ViewNode {
+        if let writer = modifier as? EnvironmentModifier {
+            let inner = MakeContext.current.map { $0.with(writer.change) { ViewNode.make(content) } }
+                ?? ViewNode.make(content)
+            return ViewNode(kind: .environment(writer.change), children: [inner])
+        }
         let inner = ViewNode.make(content)
         if let primitive = modifier as? PrimitiveModifier {
             return primitive.apply(to: inner)
         }
+        var modifier = self.modifier
+        MakeContext.current?.link(&modifier)
         return ViewNode.make(modifier.body(content: _ViewModifier_Content(node: inner)))
     }
 }
@@ -183,11 +190,17 @@ extension _BackgroundStyleModifier: PrimitiveModifier {
     public typealias Body = Never
 }
 
-extension _EnvironmentKeyWritingModifier: PrimitiveModifier {
-    func apply(to node: ViewNode) -> ViewNode {
+extension _EnvironmentKeyWritingModifier: EnvironmentModifier {
+    var change: (inout EnvironmentValues) -> Void {
         let keyPath = self.keyPath, value = self.value
-        return ViewNode(kind: .environment({ $0[keyPath: keyPath] = value }), children: [node])
+        return { $0[keyPath: keyPath] = value }
     }
+}
+
+/// A modifier that changes its content's environment: applied while the
+/// content is made (the views read it then) and when it is drawn.
+internal protocol EnvironmentModifier {
+    var change: (inout EnvironmentValues) -> Void { get }
 }
 
 extension View {

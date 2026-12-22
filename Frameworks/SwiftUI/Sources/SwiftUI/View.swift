@@ -98,11 +98,11 @@ extension TupleView: PrimitiveView {
         case falseContent(FalseContent)
     }
     public let storage: Storage
-    @usableFromInline internal init(storage: Storage) { self.storage = storage }
 }
 
 extension _ConditionalContent: View where TrueContent: View, FalseContent: View {
     public typealias Body = Never
+    public init(storage: Storage) { self.storage = storage }
 }
 
 extension _ConditionalContent: PrimitiveView where TrueContent: View, FalseContent: View {

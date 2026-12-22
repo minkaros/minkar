@@ -201,7 +201,12 @@ public struct GeometryProxy {
 extension GeometryReader: PrimitiveView {
     func makeNode() -> ViewNode {
         let content = self.content
-        return ViewNode(kind: .geometry({ ViewNode.make(content(GeometryProxy(_size: $0))) }))
+        let context = MakeContext.current, place = context?.resume()
+        return ViewNode(kind: .geometry({ size in
+            let make = { ViewNode.make(content(GeometryProxy(_size: size))) }
+            guard let context, let place else { return make() }
+            return context.make(at: place, make)
+        }))
     }
 }
 

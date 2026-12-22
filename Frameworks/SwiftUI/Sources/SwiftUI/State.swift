@@ -4,30 +4,13 @@
 
 import Foundation
 
-/// Values a view reads from its context.
-public struct EnvironmentValues {
-    internal var values: [ObjectIdentifier: Any] = [:]
-    public init() {}
-    public var font: Font? {
-        get { values[ObjectIdentifier(FontKey.self)] as? Font }
-        set { values[ObjectIdentifier(FontKey.self)] = newValue }
-    }
-    public var foregroundColor: Color? {
-        get { values[ObjectIdentifier(ForegroundColorKey.self)] as? Color }
-        set { values[ObjectIdentifier(ForegroundColorKey.self)] = newValue }
-    }
-}
-
-private enum FontKey {}
-private enum ForegroundColorKey {}
-
 /// Storage a view owns; a change redraws the views that read it.
 @frozen @propertyWrapper public struct State<Value>: DynamicProperty {
     @usableFromInline internal var _value: Value
-    @usableFromInline internal var _location: StateBox<Value>?
+    @usableFromInline internal var _location: AnyLocation<Value>?
     public init(wrappedValue value: Value) {
         _value = value
-        _location = StateBox(value)
+        _location = AnyLocation(value)
     }
     public init(initialValue value: Value) { self.init(wrappedValue: value) }
     public var wrappedValue: Value {
@@ -48,9 +31,24 @@ extension State where Value: ExpressibleByNilLiteral {
 /// A property a view's owner updates before drawing it.
 public protocol DynamicProperty {}
 
-@usableFromInline internal final class StateBox<Value> {
+/// Where a state's value is kept: its view's host keeps it from one render
+/// to the next while the view stays in its place (MakeContext).
+@usableFromInline internal final class AnyLocation<Value> {
     var value: Value { didSet { ViewNode.invalidate() } }
     init(_ value: Value) { self.value = value }
+}
+
+extension State: ViewField {
+    static func _link(_ pointer: UnsafeMutableRawPointer, slot: Int, in context: MakeContext) {
+        let state = pointer.assumingMemoryBound(to: State<Value>.self)
+        if let kept = context.object(at: slot) as? AnyLocation<Value> {
+            state.pointee._location = kept
+        } else {
+            let location = state.pointee._location ?? AnyLocation(state.pointee._value)
+            state.pointee._location = location
+            context.setObject(location, at: slot)
+        }
+    }
 }
 
 /// A two-way connection to a value stored elsewhere.
