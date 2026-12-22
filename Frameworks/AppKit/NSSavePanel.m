@@ -8,6 +8,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <objc/runtime.h>
 #import <AppKit/NSSavePanel.h>
+#import <AppKit/NSLayoutConstraint.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSDisplay.h>
@@ -427,6 +428,13 @@ static void tagWhenWritten(NSString *path, NSArray *tags) {
 -(NSView *)_compactViewWithName:(NSString *)name tags:(NSString *)tags {
    NSString *home=NSHomeDirectory();
    NSMutableArray *folders=[NSMutableArray array];
+   /* An accessory view laid out by constraints gets its fitting size
+      first, as in the expanded panel. */
+   if(_accessoryView!=nil && [[_accessoryView constraints] count]>0) {
+      NSSize fit=[_accessoryView fittingSize];
+      if(fit.width>0 && fit.height>0)
+         [_accessoryView setFrameSize:fit];
+   }
    NSSize accessory=_accessoryView ? [_accessoryView frame].size : NSZeroSize;
    CGFloat width=MAX(420,accessory.width+40);
    CGFloat height=kSaveBar+32+([_message length] ? 28 : 0)+36+(_accessoryView ? accessory.height+12 : 0)+56;

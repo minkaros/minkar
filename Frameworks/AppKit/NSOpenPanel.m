@@ -8,6 +8,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSGraphicsStyle.h>
 #import <AppKit/NSOpenPanel.h>
+#import <AppKit/NSScreen.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSDisplay.h>
 #import <Foundation/NSURL.h>
@@ -238,10 +239,23 @@ static NSString *openPanelText(NSString *english) {
    content=[browser contentViewWithHeader:nil barButton:nil leftButton:nil accessory:[self accessoryView]
       message:_message prompt:_prompt multiple:_allowsMultipleSelection];
    NSSize size=[content frame].size;
+   /* A wide accessory view widens the panel, never past the screen: the
+      browser and the bar give up the width. */
+   NSScreen *screen=[NSScreen mainScreen];
+   if(screen!=nil && size.width>NSWidth([screen visibleFrame])-40)
+      size.width=MAX(520,NSWidth([screen visibleFrame])-40);
    [self setContentView:content];
-   [self setContentSize:size];
    [self setMinSize:NSMakeSize(520,320)];
-   [self center];
+   /* Its frame from the size it now has, centred on the screen as
+      -center centres: the window's own frame may still be the one it had
+      before this content. */
+   NSRect frame=[self frameRectForContentRect:NSMakeRect(0,0,size.width,size.height)];
+   if(screen!=nil) {
+      NSRect whole=[screen frame];
+      frame.origin.x=floor(NSMinX(whole)+NSWidth(whole)/2-NSWidth(frame)/2);
+      frame.origin.y=floor(NSMinY(whole)+NSHeight(whole)/2-NSHeight(frame)/2);
+   }
+   [self setFrame:frame display:NO];
    [browser goToFolder:[self directory]];
 }
 

@@ -13,6 +13,7 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSLayoutConstraint.h>
 #import <AppKit/NSScrollView.h>
 #import <AppKit/NSClipView.h>
 #import <AppKit/NSButton.h>
@@ -1188,6 +1189,14 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
 
 -(NSView *)contentViewWithHeader:(NSView *)header barButton:(NSButton *)barButton leftButton:(NSButton *)leftButton
    accessory:(NSView *)accessory message:(NSString *)message prompt:(NSString *)prompt multiple:(BOOL)multiple {
+   /* An accessory view laid out by constraints (TextMate's starts with no
+      size) gets its fitting size first, so the panel is sized and placed
+      for it. */
+   if(accessory!=nil && [[accessory constraints] count]>0) {
+      NSSize fit=[accessory fittingSize];
+      if(fit.width>0 && fit.height>0)
+         [accessory setFrameSize:fit];
+   }
    CGFloat width=720, height=(header ? 250+NSHeight([header frame]) : 420)+(accessory ? NSHeight([accessory frame])+12 : 0);
    _multiple=multiple;
    _content=[[NSView alloc] initWithFrame:NSMakeRect(0,0,width,height)];
