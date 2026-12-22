@@ -887,4 +887,18 @@ static char canSelectHiddenExtensionKey, extensionHiddenKey;
    objc_setAssociatedObject(self,&extensionHiddenKey,[NSNumber numberWithBool:value],OBJC_ASSOCIATION_RETAIN);
 }
 
+static char showsTagFieldKey, tagNamesKey;
+-(BOOL)showsTagField {
+   return [objc_getAssociatedObject(self,&showsTagFieldKey) boolValue];
+}
+-(void)setShowsTagField:(BOOL)value {
+   objc_setAssociatedObject(self,&showsTagFieldKey,[NSNumber numberWithBool:value],OBJC_ASSOCIATION_RETAIN);
+}
+-(NSArray *)tagNames {
+   return objc_getAssociatedObject(self,&tagNamesKey);
+}
+-(void)setTagNames:(NSArray *)value {
+   objc_setAssociatedObject(self,&tagNamesKey,value,OBJC_ASSOCIATION_COPY);
+}
+
 @end
