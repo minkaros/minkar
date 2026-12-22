@@ -48,12 +48,17 @@ typedef struct {
     Boolean         allocate;           /* ShouldAllocateBuffer */
     OSStatus        lastRenderError;
     AudioDeviceIOProcID procID;
+    /* ChannelMap: for each device channel the client channel it plays,
+       or -1 for silence. */
+    SInt32          channelMap[kOutChannels];
+    Boolean         hasChannelMap;
 
     /* Built by initialize. */
     SpeexResamplerState *resampler;
     AudioBufferList *buffers;           /* the client's, maxFrames long */
     void           *bufferMemory;
     float          *scratch;            /* client frames as stereo float */
+    float          *unmapped;           /* client frames in its channels, for ChannelMap */
     float          *fifo;               /* device-rate stereo float */
     UInt32          fifoCount, fifoCapacity;
     Float64         clientSampleTime;
@@ -150,6 +155,8 @@ static void freeBuffers(OutputState *s) {
     free(s->buffers);
     free(s->bufferMemory);
     free(s->scratch);
+    free(s->unmapped);
+    s->unmapped = NULL;
     free(s->fifo);
     free(s->recorded);
     free(s->mapped);
@@ -197,11 +204,12 @@ static OSStatus outputInitialize(AudioUnit unit) {
     s->buffers = calloc(1, offsetof(AudioBufferList, mBuffers) + planes * sizeof(AudioBuffer));
     s->bufferMemory = calloc(planes, planeBytes);
     s->scratch = calloc(s->maxFrames, sizeof(float) * kOutChannels);
+    s->unmapped = calloc(s->maxFrames, sizeof(float) * (s->client.mChannelsPerFrame ? s->client.mChannelsPerFrame : 1));
     s->fifoCapacity = (UInt32)ceil(s->maxFrames * s->deviceRate / s->client.mSampleRate) + kMaxDeviceFrames + 64;
     s->fifo = calloc(s->fifoCapacity, sizeof(float) * kOutChannels);
     s->recorded = calloc(kMaxDeviceFrames, sizeof(float) * kOutChannels);
     s->mapped = s->inputEnabled ? calloc(kMaxDeviceFrames, sizeof(float) * 8) : NULL;
-    if (s->buffers == NULL || s->bufferMemory == NULL || s->scratch == NULL || s->fifo == NULL ||
+    if (s->buffers == NULL || s->bufferMemory == NULL || s->scratch == NULL || s->unmapped == NULL || s->fifo == NULL ||
         s->recorded == NULL || (s->inputEnabled && s->mapped == NULL)) {
         freeBuffers(s);
         status = kAudio_MemFullError;
@@ -342,6 +350,9 @@ static void pull(AudioUnit unit, OutputState *s, AURenderCallbackStruct cb, UInt
         memset(s->scratch, 0, frames * sizeof(float) * kOutChannels);
     } else if (cb.inputProc == NULL || (flags & kAudioUnitRenderAction_OutputIsSilence)) {
         memset(s->scratch, 0, frames * sizeof(float) * kOutChannels);
+    } else if (s->hasChannelMap) {
+        _AUToFloat(&s->client, s->buffers, frames, s->unmapped, s->client.mChannelsPerFrame);
+        _AUMapChannels(s->unmapped, s->client.mChannelsPerFrame, s->scratch, kOutChannels, frames, s->channelMap);
     } else {
         _AUToFloat(&s->client, s->buffers, frames, s->scratch, kOutChannels);
     }
@@ -502,6 +513,10 @@ static OSStatus outputGetPropertyInfo(AudioUnit unit, AudioUnitPropertyID id, Au
         *size = sizeof(Float64);
         *writable = true;
         return noErr;
+    case kAudioOutputUnitProperty_ChannelMap:
+        *size = kOutChannels * sizeof(SInt32);
+        *writable = true;
+        return noErr;
     case kAudioUnitProperty_MaximumFramesPerSlice:
     case kAudioUnitProperty_ShouldAllocateBuffer:
     case kAudioOutputUnitProperty_EnableIO:
@@ -581,6 +596,15 @@ static OSStatus outputGetProperty(AudioUnit unit, AudioUnitPropertyID id, AudioU
         PUT(UInt32, scope == kAudioUnitScope_Global ? 1 : (isHAL(unit) ? 2 : 1));
     case kAudioOutputUnitProperty_IsRunning:
         PUT(UInt32, s->running);
+    case kAudioOutputUnitProperty_ChannelMap: {
+        SInt32 *map = data;
+        if (*ioSize < kOutChannels * sizeof(SInt32))
+            return kAudioUnitErr_InvalidPropertyValue;
+        for (UInt32 c = 0; c < kOutChannels; c++)
+            map[c] = s->hasChannelMap ? s->channelMap[c] : (SInt32)c;
+        *ioSize = kOutChannels * sizeof(SInt32);
+        return noErr;
+    }
     case kAudioOutputUnitProperty_EnableIO:
         PUT(UInt32, element == 0 ? s->outputEnabled : s->inputEnabled);
     case kAudioOutputUnitProperty_HasIO:
@@ -622,6 +646,7 @@ static OSStatus outputSetProperty(AudioUnit unit, AudioUnitPropertyID id, AudioU
                                   AudioUnitElement element, const void *data, UInt32 size) {
     OutputState *s = S(unit);
     OSStatus status = noErr;
+    bool reinitialize = false;
 
     if (data == NULL)
         return kAudio_ParamError;
@@ -634,10 +659,15 @@ static OSStatus outputSetProperty(AudioUnit unit, AudioUnitPropertyID id, AudioU
         } else if (!_AUFormatIsSupported(f)) {
             status = kAudioUnitErr_FormatNotSupported;
         } else if (scope == kAudioUnitScope_Input && element == 0) {
-            if (s->initialized)
+            /* An initialized unit takes the new format while it is not
+               running: it is initialized again for it (mpv sets the
+               format after initializing). */
+            if (s->initialized && s->running)
                 status = kAudioUnitErr_Initialized;
-            else
+            else {
+                reinitialize = s->initialized && memcmp(&s->client, f, sizeof(*f)) != 0;
                 s->client = *f;
+            }
         } else if (scope == kAudioUnitScope_Output && element == 0) {
             /* The device side: its rate is the device's. */
             if (fabs(f->mSampleRate - s->deviceRate) > 0.5)
@@ -663,10 +693,12 @@ static OSStatus outputSetProperty(AudioUnit unit, AudioUnitPropertyID id, AudioU
             status = kAudioUnitErr_InvalidPropertyValue;
         else if (scope != kAudioUnitScope_Input)
             status = fabs(*(const Float64 *)data - s->deviceRate) > 0.5 ? kAudioUnitErr_FormatNotSupported : noErr;
-        else if (s->initialized)
+        else if (s->initialized && s->running)
             status = kAudioUnitErr_Initialized;
-        else
+        else {
+            reinitialize = s->initialized && s->client.mSampleRate != *(const Float64 *)data;
             s->client.mSampleRate = *(const Float64 *)data;
+        }
         break;
     case kAudioUnitProperty_MaximumFramesPerSlice:
         if (size < sizeof(UInt32) || *(const UInt32 *)data == 0 || *(const UInt32 *)data > 65536)
@@ -688,6 +720,20 @@ static OSStatus outputSetProperty(AudioUnit unit, AudioUnitPropertyID id, AudioU
         else
             s->callback = *(const AURenderCallbackStruct *)data;
         break;
+    case kAudioOutputUnitProperty_ChannelMap: {
+        /* One entry per device channel (the unit plays stereo: the first
+           two count; missing ones are silent). */
+        const SInt32 *map = data;
+        UInt32 n = size / sizeof(SInt32);
+        if (element != 0 || n == 0) {
+            status = element != 0 ? kAudioUnitErr_InvalidElement : kAudioUnitErr_InvalidPropertyValue;
+            break;
+        }
+        for (UInt32 c = 0; c < kOutChannels; c++)
+            s->channelMap[c] = c < n ? map[c] : -1;
+        s->hasChannelMap = true;
+        break;
+    }
     case kAudioOutputUnitProperty_EnableIO:
         if (size < sizeof(UInt32))
             status = kAudioUnitErr_InvalidPropertyValue;
@@ -760,6 +806,13 @@ static OSStatus outputSetProperty(AudioUnit unit, AudioUnitPropertyID id, AudioU
         break;
     }
     pthread_mutex_unlock(&unit->lock);
+    if (status == noErr && reinitialize) {
+        AudioStreamBasicDescription client = s->client;
+
+        outputUninitialize(unit);
+        s->client = client;
+        status = outputInitialize(unit);
+    }
     return status;
 }
 
