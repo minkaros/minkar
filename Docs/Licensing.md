@@ -256,7 +256,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->183 marks in 124 files: 25 Minkar's own, 39 waiting and 119 open (114 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->180 marks in 123 files: 25 Minkar's own, 39 waiting and 116 open (111 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -377,11 +377,10 @@ it).
 | `MTKTextureLoader.m` (MetalKit) | The strings of `MTKTextureLoaderOptionSRGB`, `MTKTextureLoaderOptionOrigin` and `MTKTextureLoaderOriginBottomLeft` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name |
 | `hv_types.h` (Hypervisor) | The values of the `hv_return_t` constants, of the register names, of the VMX capability fields, of the memory flags and of the options (19 Dec 2026, group cr/iina-utm-libs) | None is defined: every function fails with Mach's `KERN_NOT_SUPPORTED`, never with success, and reads no such value |
 | `HITheme.h` (Carbon) | The values of `kHIThemeFocusRingOnly`, `kHIThemeFocusRingAbove` and `kHIThemeFocusRingBelow` (19 Dec 2026, group cr/cyberduck-skim-swift) | 0 to 2, in the order the HITheme Reference names them |
-| `CGWindowList.m` (CoreGraphics) | The signature of `CGSSetGlobalHotKeyOperatingMode` and its modes (19 Dec 2026, group cr/cyberduck-skim-swift; only the name is known, from UTM's imports) | The connection and an `int`; a noisy stub that changes nothing and returns `kCGErrorNotImplemented` |
 | `CISampler.m` (CoreImage) | The strings of the eight `kCISampler...` options (19 Dec 2026, group cr/cyberduck-skim-swift) | Each holds its own name |
 | `vmnet.h` (vmnet) | The values of the `vmnet_return_t` constants, of the operating modes and of the interface events (19 Dec 2026, group cr/iina-utm-libs) | None is defined: every call fails with `KERN_NOT_SUPPORTED`; `vmnet_start_interface` calls its handler with that failure and gives NULL |
 | `vmnet.c` (vmnet) | The strings of the eleven interface keys UTM imports (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name |
-| `VZConfiguration.h`, `VZConfiguration.m` (Virtualization) | The string of `VZErrorDomain` and the values of `VZErrorCode`; the values of `VZDiskImageCachingMode`, `VZDiskImageSynchronizationMode` and `VZEFIVariableStoreInitializationOptions`; the SPICE agent's port name (19 Dec 2026, group cr/iina-utm-libs) | The domain and the port name hold their own names; no code or case is defined: failures are `NSCocoaErrorDomain` errors (`NSFeatureUnsupportedError`), and the modes are kept as given |
+| `VZConfiguration.h`, `VZConfiguration.m` (Virtualization) | The values of `VZErrorCode` (but for `VZErrorInstallationFailed`, 10007, which UTM gives; group cr/unsourced-13, below); the values of `VZDiskImageCachingMode`, `VZDiskImageSynchronizationMode` and `VZEFIVariableStoreInitializationOptions` (19 Dec 2026, group cr/iina-utm-libs) | No code or case is defined: failures are `NSCocoaErrorDomain` errors (`NSFeatureUnsupportedError`), and the modes are kept as given |
 | `VZVirtualMachine.h` (Virtualization) | The values of `VZVirtualMachineState` (19 Dec 2026, group cr/iina-utm-libs) | None is defined: `isSupported` is NO, no machine starts, and its state reads 0, which is not claimed to be any case |
 | `NSPressureConfiguration.h` (AppKit) | The values of the `NSPressureBehavior` constants (19 Dec 2026, group cr/iina-utm-libs) | The type is declared and the constants are not; a configuration keeps the number it is made with, and `set` is a noisy stub |
 | `CGColorSpace.m` (CoreGraphics) | The strings of `kCGColorSpaceDisplayP3_PQ` and `kCGColorSpaceITUR_2020_sRGBGamma` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name; no profile matches them, and they draw as the device's RGB, as the other HDR names do |
@@ -779,3 +778,68 @@ published; rsync's `RACL_UNDEFINED_ID` (`BSD/usr.bin/rsync/dist/lib/acl.h`, line
 constant for its own format; Firefox's `kVK_PC_Pause` (`widget/cocoa/TextInputHandler.mm`, line 1525)
 is a virtual key code, not a byte of scan code set 1; and the permset mask calls' manual page in the
 tree has a date (`.Dd August 24, 2010`) and no HISTORY, which is not an availability annotation.
+
+**Three values from UTM and SPICE (21 Dec 2026, group cr/unsourced-13).** A second pass over the 119 open
+marks, with new inputs, each file under its own permissive license header: UTM 5.0.9 (Apache-2.0),
+Skim 1.7.19, Sloth 3.4 and Platypus 5.4.1 (BSD-3-Clause), swift-corelibs-foundation at
+`swift-6.4.2-RELEASE` (`Sources/CoreFoundation` and `Sources/Foundation`; Apache-2.0) and WebKit at
+commit `32717fabcb9dcad9aa00a54ef1f23e41ee64e849` (BSD; WebCore's `platform/mac`, `platform/cocoa`,
+`platform/graphics/cocoa` and `platform/graphics/mac`, WebKit's `UIProcess/mac`, `UIProcess/Cocoa`,
+`Shared/mac` and `Shared/Cocoa`, WTF's `wtf/cocoa`, `wtf/mac` and `wtf/darwin`; not PAL's or WTF's
+`spi`, which copy the vendor's private declarations). Three marks found a source:
+- `CGSSetGlobalHotKeyOperatingMode` (`CGWindowList.m`): UTM's `Services/Swift-Bridging-Header.h`
+  (SHA-256 `ac5fe5902bdbc8cfc28391d377c78650d8bf33c7292fcfc8c30e69b4c82c5b3d`), lines 55 to 60,
+  declares it by hand as taking a connection and a `CGSGlobalHotKeyOperatingMode` and returning a
+  `CGError`, the mode a `uint32_t` enumeration with `kCGSGlobalHotKeyOperatingModeEnable` 0 and
+  `kCGSGlobalHotKeyOperatingModeDisable` 1; `Platform/macOS/Display/VMMetalView.swift` (lines 392
+  and 405) disables the hot keys when it captures the mouse. The mode was an `int`; it is now that
+  type, of the same size and passing. UTM types `CGSConnectionID` as `uint32_t`; the file's
+  `int32_t`, which its other CGS functions share and which no mark covers, is kept and the difference
+  reported to the maintainer. The function is still a noisy stub.
+- `VZErrorDomain` (`VZConfiguration.m`, and the string's part of `VZConfiguration.h`'s mark): UTM's
+  `Services/UTMAppleVirtualMachine.swift` (SHA-256
+  `21daa8671155b73e32642809989ea266b9abac1859e6086db10681f066b0f33a`) compares an error's domain
+  with the literal `"VZErrorDomain"` (lines 834, 838, 869 and 1375), the value the tree had. The
+  same file takes code 10007 as `VZErrorInstallationFailed` (lines 866 to 869); it is cited, not
+  defined, as nothing in the tree installs a guest, and `VZErrorCode`'s other values stay marked.
+- The SPICE agent's port name (`VZConfiguration.m`, `spiceAgentPortName`): the value is the SPICE
+  protocol's, not the vendor's or UTM's (the maintainer, 21 Dec 2026): the name of the virtio-serial
+  port the guest's agent opens. The SPICE project's public documentation, the Spice User Manual
+  (https://www.spice-space.org/spice-user-manual.html, the agent's section), gives it in QEMU's
+  options for the agent, `-device virtserialport,chardev=spicechannel0,name=com.redhat.spice.0`
+  (cited without network in the clean room), and UTM's
+  `Configuration/UTMQemuConfiguration+Arguments.swift` (SHA-256
+  `f3b7c907ace284ce72d947f50014f5d2a725a5ff202136b76bceadad773bc801`), line 1338, names QEMU's
+  agent port the same. It held its own name and is now `com.redhat.spice.0`.
+
+`CGSConnectionID` stays `int32_t` (decided by the maintainer on 21 Dec 2026): UTM declares it
+`uint32_t`, which is the same at the binary level; `CGWindowList.m` says so, with no mark.
+
+The other 116 marks stay open. Each name, its string and literals with each framework's prefix were
+searched in the inputs and the tree. What the inputs have is short of a value:
+- Uses by symbol only: WebKit's `NSWindowDidChangeScreenNotification` and
+  `NSWindowDidChangeOcclusionStateNotification` (`WebKit/UIProcess/mac/WebViewImpl.mm`, lines 398
+  and 399), `NSWritingDirectionAttributeName` (`WebPopupMenuProxyMac.mm`, line 90), `NSImageHintCTM`
+  (`WebCore/platform/graphics/mac/WebKitNSImageExtras.mm`, line 44), `kCTFontEnabledAttribute`
+  (`FontCacheCoreText.cpp`, line 663), `kCTFontCascadeListAttribute`
+  (`SystemFontDatabaseCoreText.cpp`, line 162), `kCGColorSpaceDisplayP3_PQ`
+  (`ShareableGainMap.cpp`, line 104), the four pixel transfer keys and
+  `kVTScalingMode_CropSourceToCleanAperture` (`WebCore/platform/cocoa/VideoToolboxSoftLink.cpp`,
+  lines 71 to 81) and `APP_SANDBOX_READ` and `APP_SANDBOX_READ_WRITE`
+  (`WebKit/Shared/Cocoa/SandboxExtensionCocoa.mm`, lines 95 and 97); Skim's `NSURLContentTypeKey`
+  (`SkimQuickLookPreview/SKPreviewProvider.m`, line 71), which swift-corelibs-foundation's
+  `CFURL.h` (line 780) names only in a deprecation message; UTM's `VMNET_SUCCESS`,
+  `VMNET_SHARED_MODE` and `VMNET_HOST_MODE` (`Services/UTMAppleVmnetNetworkManager.swift`, lines 60
+  to 89) and `VZDiskImageCachingMode` and `VZDiskImageSynchronizationMode`
+  (`Services/UTMAppleDiskImage.swift`, line 251).
+- `PIPViewController` (`PIP.h`): WebKit's `WebCore/platform/mac/VideoPresentationInterfaceMac.mm`
+  sends it `setDelegate:`, `setUserCanResize:`, `setPlaying:`, `setAspectRatio:`,
+  `updatePlaybackStateUsingBlock:`, `presentViewControllerAsPictureInPicture:`,
+  `dismissViewController:`, `setReplacementRect:`, `setReplacementWindow:` and `view` (lines 158 to
+  430), but declares none: the declarations are in PAL's `spi`, which is not an input. The list of
+  methods and their types stay open.
+- AccessoryAccess (`AccessoryAccess.h`): UTM's `Services/UTMAppleUSBDevice.swift` and
+  `UTMAppleUSBManager.swift` use `registryID`, `deviceDescriptorData`, the manager's `shared`,
+  `registerListener(_:matchingCriteria:)` and the listener's `usbAccessoryDidConnect` and
+  `usbAccessoryDidDisconnect` by their Swift names, which do not give the Objective-C selectors.
+- `WKWebView.m`'s store directory: WebKit's `UIProcess/WebsiteData/Cocoa` is not among the inputs.
