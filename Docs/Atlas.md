@@ -38,6 +38,23 @@ code marks it `// SHORTCUT(<milestone>):`.
   60 × 23, the view modes 90 × 23) with 8 points above and below. Apps measure the
   standard buttons' frames (Firefox lays out its tab strip with them): no measure apps
   read changes unless the maintainer asks for it (test `appkit-window-button-frames`).
+- **Bars and controls** (the maintainer's design, applied on 20 Dec 2026; Atlas's own, not
+  taken from the reference platform). An app's window bar is its title bar, with the
+  window's buttons and the app's controls in it, and no title where the controls say where
+  one is. Two heights: **39 points** for a bar of controls, **36 points** for a bar of tabs
+  or modes; controls are **23 points** high, and a row of small symbol buttons **18**.
+  - 39-point bar, 23-point controls: Files; System Preferences (back and forward, Show
+    All, search; when a pane shows, its bordered buttons, pop-ups and boxed text fields
+    become 23 points high too); System Monitor (quit, inspect, tabs, search); Text Editor
+    (its tabs in the title bar); AppKit's open and save panels, in every app that shows
+    them (back and forward, view and grouping menus, the folder, search; the save
+    panel's name field).
+  - 39-point bar with 18-point buttons and a 23-point search field: Logs.
+  - 36-point bar: Terminal (its tabs); Calculator (history and modes, two 20-point
+    buttons); Text Editor's formatting bar under its title bar, 23-point controls.
+  Commits `5df27e98a3`, `ee0df3805c`, `1330f47c00`, `365e1c640a`, `20a1f83269`,
+  `491aecf428`, `be6dbb8e77`, `45eab0fd8c`, `9f1ad5f1ab`, `a7f19282f6`. The panels' bar
+  leaves an app's accessory view as the app made it (test `appkit-panel-accessory`).
 - **Cursors.** Atlas's own (`SystemLibrary/Cursors/gen-cursors.py`, drawn from their
   geometry when the system is built): black glyphs outlined in white with a soft shadow,
   the hands white outlined in black, colored badges for copy, link, help and not allowed,
