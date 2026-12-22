@@ -396,6 +396,22 @@ action_VLC() {
 	echo "a sound file opened, its name on the window"
 }
 
+action_IINA() {
+	# The silent WAV of VLC's check, opened as from Files: IINA's player
+	# window takes the file's name while it plays.
+	{
+		printf 'RIFF\244\070\001\000WAVEfmt '
+		printf '\020\000\000\000\001\000\001\000\100\037\000\000\100\037\000\000\001\000\010\000'
+		printf 'data\200\070\001\000'
+		head -c 80000 /dev/zero | tr '\000' '\200'
+	} > "$work/tone.wav"
+	[ -n "$user" ] && chown "$user" "$work/tone.wav"
+	chmod 644 "$work/tone.wav"
+	as_user "open -a '$app' '$work/tone.wav'" > /dev/null 2>&1
+	wait_for 20 titled tone.wav || { echo "the sound file's name is not on its window (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	echo "a sound file opened, its name on the window"
+}
+
 action_Transmission() {
 	# A torrent of one 15-byte file (bc-sample.txt, "minkar gate BC" and
 	# a newline; one piece, its SHA-1 written in), with no tracker, opened
