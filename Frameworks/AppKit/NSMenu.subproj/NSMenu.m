@@ -790,6 +790,24 @@ extern NSInteger _NSMenuTrackingDepth;
 
 static char appearanceKey;
 
+@implementation NSMenu (MinkarSelectedItems)
+
+-(NSArray *)selectedItems {
+   NSMutableArray *result=[NSMutableArray array];
+
+   for(NSMenuItem *item in [self itemArray])
+    if([item state]==NSControlStateValueOn)
+     [result addObject:item];
+   return result;
+}
+
+-(void)setSelectedItems:(NSArray *)items {
+   for(NSMenuItem *item in [self itemArray])
+    [item setState:[items containsObject:item]?NSControlStateValueOn:NSControlStateValueOff];
+}
+
+@end
+
 @implementation NSMenu (NSMenuAppearance)
 
 -(NSAppearance *)appearance {

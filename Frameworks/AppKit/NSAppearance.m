@@ -66,6 +66,10 @@ static NSArray *knownNames(void) {
    [super dealloc];
 }
 
++(NSAppearance *)currentDrawingAppearance {
+   return [self currentAppearance];
+}
+
 +(NSAppearance *)currentAppearance {
    return (currentAppearance!=nil)?currentAppearance:[self appearanceNamed:NSAppearanceNameAqua];
 }

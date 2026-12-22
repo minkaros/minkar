@@ -4572,6 +4572,32 @@ void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *
    return scale>0?scale:1;
 }
 
+NSRect NSMinkarAlignRectToPixels(NSRect rect,NSAlignmentOptions options);
+
+-(NSPoint)convertPointToBacking:(NSPoint)point {
+   CGFloat scale=[self backingScaleFactor];
+   return NSMakePoint(point.x*scale,point.y*scale);
+}
+
+-(NSPoint)convertPointFromBacking:(NSPoint)point {
+   CGFloat scale=[self backingScaleFactor];
+   return NSMakePoint(point.x/scale,point.y/scale);
+}
+
+-(NSRect)convertRectToBacking:(NSRect)rect {
+   CGFloat scale=[self backingScaleFactor];
+   return NSMakeRect(NSMinX(rect)*scale,NSMinY(rect)*scale,NSWidth(rect)*scale,NSHeight(rect)*scale);
+}
+
+-(NSRect)convertRectFromBacking:(NSRect)rect {
+   CGFloat scale=[self backingScaleFactor];
+   return NSMakeRect(NSMinX(rect)/scale,NSMinY(rect)/scale,NSWidth(rect)/scale,NSHeight(rect)/scale);
+}
+
+-(NSRect)backingAlignedRect:(NSRect)rect options:(NSAlignmentOptions)options {
+   return [self convertRectFromBacking:NSMinkarAlignRectToPixels([self convertRectToBacking:rect],options)];
+}
+
 /* Minkar: the window's scale, as last seen; a new one is told
    (NSWindowDidChangeBackingPropertiesNotification with the old scale,
    and each view's viewDidChangeBackingProperties), as on the reference

@@ -6,6 +6,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSSliderCell.h>
+#import <objc/runtime.h>
 #import <AppKit/NSBezierPath.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGradient.h>
@@ -151,8 +152,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // deprecated, do nothing
 }
 
+static char verticalKey;
+
+/* Kept beside the cell (its instance variables stay as they are). */
+-(void)setVertical:(BOOL)vertical {
+   objc_setAssociatedObject(self,&verticalKey,[NSNumber numberWithBool:vertical],OBJC_ASSOCIATION_RETAIN);
+   _isVertical=vertical?1:0;
+   [(NSControl *)[self controlView] setNeedsDisplay:YES];
+}
+
 -(NSInteger)isVertical {
-   return _isVertical;
+   NSNumber *set=objc_getAssociatedObject(self,&verticalKey);
+
+   return set!=nil?(NSInteger)[set boolValue]:_isVertical;
 }
 
 -(NSInteger)indexOfTickMarkAtPoint:(NSPoint)point {
@@ -248,6 +260,25 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return result;
 }
 
+BOOL _NSSystemAppearanceIsDark(void);
+
+/* The bar (the groove the style draws), centered across the slider: the
+   rectangle drawBarInside:flipped: is given. */
+-(NSRect)barRectFlipped:(BOOL)flipped {
+   NSRect result=[self _sliderRect];
+   CGFloat width=_NSSystemAppearanceIsDark()?6:4;
+
+   if([self isVertical]){
+    result.origin.x=floor(NSMidX(result)-width/2);
+    result.size.width=width;
+   }
+   else {
+    result.origin.y=floor(NSMidY(result)-width/2);
+    result.size.height=width;
+   }
+   return result;
+}
+
 -(NSRect)knobRectFlipped:(BOOL)flipped {
    double value=[self doubleValue];
    double percent=(_maxValue>_minValue)?(value-_minValue)/(_maxValue-_minValue):0;
@@ -272,8 +303,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
    return knobRect;
 }
-
-BOOL _NSSystemAppearanceIsDark(void);
 
 /* Without tick marks, the groove from its start to the knob is filled
    with the accent color, as the reference platform shows it. */
@@ -323,9 +352,11 @@ BOOL _NSSystemAppearanceIsDark(void);
 
 - (void)drawLinearSliderWithFrame:(NSRect)frame inView:(NSView*)controlView
 {
-    _isVertical = (frame.size.height>frame.size.width)?1:0;
+    NSNumber *set=objc_getAssociatedObject(self,&verticalKey);
 
-    [self drawBarInside:[self _sliderRect] flipped:[controlView isFlipped]];
+    _isVertical = set!=nil?[set boolValue]:(frame.size.height>frame.size.width)?1:0;
+
+    [self drawBarInside:[self barRectFlipped:[controlView isFlipped]] flipped:[controlView isFlipped]];
     [self _drawFilledPartFlipped:[controlView isFlipped]];
     [self drawTickMarks];
     [self drawKnob];

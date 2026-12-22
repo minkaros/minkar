@@ -185,6 +185,10 @@ APPKIT_EXPORT NSNotificationName const NSControlTintDidChangeNotification NS_SWI
 - (NSColor *)colorWithAlphaComponent:(CGFloat)alpha;
 
 @property (readonly) NSColorType type;
+/* API 19: the color with a system effect (pressed, disabled...) applied.
+   The effects' values have no public source yet (UNSOURCED): the color
+   comes back unchanged, and the first call says so. */
+- (NSColor *)colorWithSystemEffect:(NSInteger)systemEffect API_AVAILABLE(macos(10.14));
 - (NSColor *)colorUsingType:(NSColorType)type;
 /* Nil for colors that have no components (patterns, catalog colors whose
    color has none). */

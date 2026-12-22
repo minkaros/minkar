@@ -58,6 +58,9 @@ typedef enum {
 - (void)setKnobThickness:(CGFloat)thickness;
 
 @property (readonly, getter=isVertical) NSInteger vertical;
+/* API 10.12: set, the slider is vertical (or not) whatever its frame;
+   until then its frame's longer side says. */
+- (void)setVertical:(BOOL)vertical;
 
 - (NSInteger)indexOfTickMarkAtPoint:(NSPoint)point;
 
@@ -70,6 +73,7 @@ typedef enum {
 
 - (void)drawBarInside:(NSRect)frame flipped:(BOOL)isFlipped;
 - (NSRect)knobRectFlipped:(BOOL)flipped;
+- (NSRect)barRectFlipped:(BOOL)flipped API_AVAILABLE(macos(10.9));
 - (void)drawKnob;
 - (void)drawKnob:(NSRect)rect;
 

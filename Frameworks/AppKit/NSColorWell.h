@@ -11,6 +11,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSColor;
 
+/* API 22: the color well's look. Its constants' values have no public
+   source yet (UNSOURCED): the value an app sets is kept, and the well is
+   drawn as before. */
+typedef NSInteger NSColorWellStyle API_AVAILABLE(macos(13.0));
+
 @interface NSColorWell : NSControl {
     NSColor *_color;
     id _target;
@@ -45,4 +50,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    (API 24). Until it is set, the well leaves the panel as it is and
    reports the panel's setting. */
 @property BOOL supportsAlpha;
+@end
+
+@interface NSColorWell (MinkarColorWellStyle)
+@property NSColorWellStyle colorWellStyle API_AVAILABLE(macos(13.0));
 @end

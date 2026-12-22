@@ -292,6 +292,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @end
 
+static char maxAcceleratorLevelKey;
+
+@implementation NSButton (MinkarAcceleratorLevel)
+-(NSInteger)maxAcceleratorLevel {
+   NSNumber *level=objc_getAssociatedObject(self,&maxAcceleratorLevelKey);
+   return level!=nil?[level integerValue]:2;
+}
+
+-(void)setMaxAcceleratorLevel:(NSInteger)level {
+   objc_setAssociatedObject(self,&maxAcceleratorLevelKey,[NSNumber numberWithInteger:MAX(1,MIN(5,level))],OBJC_ASSOCIATION_RETAIN);
+}
+@end
+
 @implementation NSButton (BindingSupport)
 
 - (void)_setFontFamilyName:(NSString*)familyName

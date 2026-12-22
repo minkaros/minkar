@@ -104,4 +104,14 @@
    return [self colorNamed:name bundle:nil];
 }
 
+-(NSColor *)colorWithSystemEffect:(NSInteger)systemEffect {
+   static BOOL warned;
+
+   if(systemEffect!=0 && !warned){
+    warned=YES;
+    NSLog(@"-[NSColor colorWithSystemEffect:] effect %ld not applied (its values are not known yet)",(long)systemEffect);
+   }
+   return self;
+}
+
 @end

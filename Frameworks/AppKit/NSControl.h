@@ -179,3 +179,12 @@ APPKIT_EXPORT NSNotificationName const NSControlTextDidEndEditingNotification NS
 @interface NSControl (MinkarBorderShape)
 @property NSControlBorderShape borderShape API_AVAILABLE(macos(26.0));
 @end
+
+/* API 25: how much of the tint a control shows. Its constants' values have
+   no public source yet (UNSOURCED): the value an app sets is kept, and the
+   control draws as with the automatic prominence. */
+typedef NSInteger NSTintProminence API_AVAILABLE(macos(26.0));
+
+@interface NSControl (MinkarTintProminence)
+@property NSTintProminence tintProminence API_AVAILABLE(macos(26.0));
+@end

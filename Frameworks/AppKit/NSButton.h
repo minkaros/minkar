@@ -69,6 +69,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @end
 
 /* Minkar: the image's scaling, the cell's (API 10.5). */
+/* API 19: the levels a multi-level accelerator button has (2 to 5). Without
+   a pressure-sensitive trackpad a click is level 1; the value is kept. */
+@interface NSButton (MinkarAcceleratorLevel)
+@property NSInteger maxAcceleratorLevel API_AVAILABLE(macos(10.10.3));
+@end
+
 @interface NSButton (MinkarImageScaling)
 @property NSImageScaling imageScaling;
 @end

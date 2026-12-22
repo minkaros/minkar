@@ -155,12 +155,16 @@ extern NSRect NSMinkarAlignRectToPixels(NSRect rect,NSAlignmentOptions options);
     return NSMakeRect(NSMinX(backing)/scale,NSMinY(backing)/scale,NSWidth(backing)/scale,NSHeight(backing)/scale);
 }
 
+/* Screen points to the screen's pixels and back: a pixel is 1/scale
+   points. */
 -(NSRect)convertRectFromBacking:(NSRect)rect {
-    return rect; // FIXME
+    CGFloat scale=[self backingScaleFactor]>0?[self backingScaleFactor]:1;
+    return NSMakeRect(NSMinX(rect)/scale,NSMinY(rect)/scale,NSWidth(rect)/scale,NSHeight(rect)/scale);
 }
 
 -(NSRect)convertRectToBacking:(NSRect)rect {
-    return rect; // FIXME
+    CGFloat scale=[self backingScaleFactor]>0?[self backingScaleFactor]:1;
+    return NSMakeRect(NSMinX(rect)*scale,NSMinY(rect)*scale,NSWidth(rect)*scale,NSHeight(rect)*scale);
 }
 
 // Minkar's screens have no area covered by their hardware.
