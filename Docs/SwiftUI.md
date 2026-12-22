@@ -126,6 +126,17 @@ Minkar exports with the same name and kind.
   the whole window with its title bar (about a quarter), and setting every label's text
   again on each update.
 
+- **IINA** (SU2 step 7a, 22 Dec 2026): its published binary passes its gate BC check
+  (`works`: menus, About, a sound file opened and its name on the player window).
+  Figures: 282 implemented, 1 noisy stub, 27 only return, 0 missing, of 310 (iTerm2:
+  93, 0, 5, 0 of 98). A view's state is kept by its place in the tree (its parent's
+  identity and its position), as the public documentation describes structural
+  identity. The `@frozen` layouts the binary depends on were set from the
+  documentation and from the failures observed while it ran, never from a vendor
+  interface. What IINA asked for outside
+  SwiftUI (AppKit, Foundation, AudioToolbox, OpenGL) went in with it; its private
+  framework (PIP) stays a noisy forwarder, as no allowed source describes it.
+
 ## 7. Decisions (2026-12-18)
 
 1. **The engine's module is `MinkarViewEngine`**: an internal component, named like the
