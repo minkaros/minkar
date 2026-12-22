@@ -16,3 +16,69 @@ date	commit	product	works	window	changed
 2026-12-18	b55d87075a	26.0	9	11	VSCodium install -> no-load
 2026-12-18	f1c0c00b44	26.0	10	11	Transmission window -> works
 2026-12-18	42fbf08e8d	26.0	10	11	iTerm2 signature -> no-load; KeePassXC signature -> no-load; UTM signature -> no-load
+2026-12-18	ce2ebec279	26.0	10	11	no change
+2026-12-18	accdf5b184	26.0	10	11	no change
+2026-12-18	b9d2ec316b	26.0	10	11	no change
+2026-12-18	a34b1b38e5	26.0	10	11	no change
+2026-12-19	4054922f91	26.0	10	11	KeePassXC no-load -> at-start
+2026-12-19	d4054696d6	26.0	10	11	iTerm2 no-load -> at-start
+2026-12-19	5c6f3ced2e	26.0	10	12	KeePassXC at-start -> window
+2026-12-19	4180452901	26.0	10	11	KeePassXC window -> at-start
+2026-12-19	10c4cfbb0f	26.0	10	12	KeePassXC at-start -> window
+2026-12-19	df4a0b52db	26.0	10	12	no change
+2026-12-19	a0a75310d1	26.0	9	11	Firefox works -> no-load
+2026-12-19	3ad7254729	26.0	10	12	Firefox no-load -> works
+2026-12-19	00802141a7	26.0	10	12	no change
+2026-12-19	8c80f7ea74	26.0	10	12	no change
+2026-12-19	d8b1318efb	26.0	10	12	no change
+2026-12-19	ffe4c0a94d	26.0	10	12	no change
+2026-12-19	898057797a	26.0	10	12	no change
+2026-12-19	10fb0b2e97	26.0	10	12	no change
+2026-12-19	5fd00df86b	26.0	10	12	VSCodium no-load -> at-start
+2026-12-19	ae2ee8d2d5	26.0	10	12	no change
+2026-12-19	5b421082a8	26.0	10	12	no change
+2026-12-19	a3cd432b80	26.0	10	12	no change
+2026-12-19	e1c527d45c	26.0	10	12	no change
+2026-12-19	200ae20d1c	26.0	10	12	no change
+2026-12-19	52050843ed	26.0	10	12	no change
+2026-12-19	47f066104b	26.0	10	12	iTerm2 at-start -> no-window
+2026-12-19	75970118b0	26.0	10	12	no change
+2026-12-19	9459b738ff	26.0	10	12	no change
+2026-12-20	4c9baa0ddd	26.0	10	13	VSCodium at-start -> window
+2026-12-20	9ac45eaaaf	26.0	10	13	iTerm2 no-window -> at-start
+2026-12-20	2257c7f2de	26.0	10	13	no change
+2026-12-20	8bd5c9d261	26.0	10	13	no change
+2026-12-20	68cd4baf69	26.0	10	13	no change
+2026-12-20	f6deb94330	26.0	10	13	no change
+2026-12-20	80910f7633	26.0	10	13	no change
+2026-12-20	d1f45ccaf2	26.0	10	13	no change
+2026-12-20	886677edfe	26.0	10	13	no change
+2026-12-20	e03f6b8202	26.0	10	14	iTerm2 at-start -> window
+2026-12-20	1a5fca3e3b	26.0	10	14	no change
+2026-12-20	3a7912dce0	26.0	10	14	no change
+2026-12-20	0a0e35d36e	26.0	10	14	no change
+2026-12-20	f3a2505c1e	26.0	10	14	no change
+2026-12-20	c5f9e8265b	26.0	10	14	no change
+2026-12-20	9f717047c1	26.0	10	14	no change
+2026-12-20	ee0df3805c	26.0	9	13	Firefox works -> window; Cyberduck window -> no-window
+2026-12-20	e8b7c5d8fa	26.0	10	14	Firefox window -> works; Cyberduck no-window -> window
+2026-12-20	8abf01a6ba	26.0	10	14	no change
+2026-12-20	fb3709620a	26.0	10	14	no change
+2026-12-20	3451ff3ca7	26.0	10	14	no change
+2026-12-20	45eab0fd8c	26.0	10	14	no change
+2026-12-20	9f1ad5f1ab	26.0	10	14	no change
+2026-12-21	a7f19282f6	26.0	10	14	no change
+2026-12-21	1b13c450ab	26.0	10	14	no change
+2026-12-21	c8bb715bd3	26.0	10	14	no change
+2026-12-21	d90cd47e23	26.0	10	14	no change
+2026-12-21	8bbad48b48	26.0	10	14	no change
+2026-12-21	527a03d3c1	26.0	10	14	no change
+2026-12-21	dd6b21264b	26.0	10	14	no change
+2026-12-21	d7a3c8407b	26.0	10	14	no change
+2026-12-21	4a4c0efdbe	26.0	10	14	no change
+2026-12-21	968a16d6c8	26.0	10	14	no change
+2026-12-21	e00e3892ff	26.0	11	14	iTerm2 window -> works
+2026-12-21	c6bab85c32	26.0	11	14	no change
+2026-12-21	bb4f545c24	26.0	11	14	no change
+2026-12-22	41b3148e98	26.0	11	15	IINA no-load -> window
+2026-12-22	1b65f78ea5	26.0	12	15	IINA window -> works
