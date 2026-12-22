@@ -53,6 +53,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (BOOL)writeToFile:(NSString *)path atomically:(BOOL)atomically;
 - (BOOL)writeToURL:(NSURL *)url atomically:(BOOL)atomically;
+/* API 10.13: written atomically, an error when it cannot be. */
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
 
 - (NSString *)description;
 - (NSString *)descriptionInStringsFileFormat;
