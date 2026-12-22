@@ -216,6 +216,10 @@ their day).
 - [x] KX3 — `devel` moves to Darwin 25. Done for the branch on 12 Dec 2026: `darwin25` was
   renamed `devel`, and the old `devel` `darwin19`, frozen and not maintained; the tag
   `v19.6.0` stays as the reference. KX2 closed on 14 Dec 2026.
+- [ ] The NFS client, which Darwin 25's kernel no longer carries: xnu-12377.121.6 has
+  the server only, so `mount_nfs` fails with ENODEV (since the move to Darwin 25; a known
+  issue of 25.5.0). Planned for 25.5.x, after checking whether the client is published as a
+  project of its own and under which license.
 
 ### Lane SU — SwiftUI
 

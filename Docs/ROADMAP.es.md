@@ -222,6 +222,10 @@ abajo usan los nombres de su día).
 - [x] KX3 — `devel` pasa a Darwin 25. Hecho en cuanto a la rama el 12 dic 2026: `darwin25`
   se renombró `devel`, y la `devel` anterior `darwin19`, congelada y sin mantenimiento; la
   etiqueta `v19.6.0` queda como referencia. KX2 se cerró el 14 dic 2026.
+- [ ] El cliente NFS, que el núcleo de Darwin 25 ya no trae: xnu-12377.121.6 solo tiene el
+  servidor, así que `mount_nfs` falla con ENODEV (desde el paso a Darwin 25; problema conocido
+  de 25.5.0). Previsto para 25.5.x, tras comprobar si el cliente se publica como proyecto
+  aparte y con qué licencia.
 
 ### Carril SU — SwiftUI
 
