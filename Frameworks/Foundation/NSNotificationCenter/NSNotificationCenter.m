@@ -195,16 +195,40 @@ static NSNotificationCenter *defaultCenter = nil;
 	}
 }
 
+/* The observers are gathered under the center's lock and told without it:
+   an observer may post, add or remove observers, or wait for another
+   thread that does (a block observer on another queue waits for its block
+   to run there). One removed before its turn is not told. */
 static inline void postNotification(NSNotificationCenter *self,NSNotification *note){
-   NSAutoreleasePool       *pool=[NSAutoreleasePool new];
+   NSAutoreleasePool *pool=[NSAutoreleasePool new];
+   NSMutableArray    *deliveries=[NSMutableArray array];
+   NSMutableArray    *registries=[NSMutableArray array];
 
    @synchronized(self) {
-   	NSObjectToObservers *registry=self->_noNameRegistry;
+    NSObjectToObservers *named=[self->_nameToRegistry objectForKey:[note name]];
+    NSArray             *some;
 
-   	[registry postNotification:note];
-   	registry=[self->_nameToRegistry objectForKey:[note name]];
-   	[[registry retain] postNotification:note];
-   	[registry release];
+    some=[self->_noNameRegistry deliveriesForNotification:note];
+    [deliveries addObjectsFromArray:some];
+    while([registries count]<[deliveries count])
+     [registries addObject:self->_noNameRegistry];
+    if(named!=nil){
+     some=[named deliveriesForNotification:note];
+     [deliveries addObjectsFromArray:some];
+     while([registries count]<[deliveries count])
+      [registries addObject:named];
+    }
+   }
+
+   for(NSUInteger i=0;i<[deliveries count];i++){
+    NSArray *delivery=[deliveries objectAtIndex:i];
+    BOOL     still;
+
+    @synchronized(self) {
+     still=[[registries objectAtIndex:i] stillObserves:delivery];
+    }
+    if(still)
+     [[delivery objectAtIndex:0] postNotification:note];
    }
 
    [pool release];

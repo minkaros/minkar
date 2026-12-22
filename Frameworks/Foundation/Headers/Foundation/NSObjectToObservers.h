@@ -21,6 +21,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (void)postNotification:(NSNotification *)note;
 
+/* Minkar: the observers a notification goes to, in the order they are
+   told (each an array: the observer, then the object it observes or
+   NSNull), and whether one still observes that object. The center gathers
+   them under its lock and tells them without it. */
+- (NSArray *)deliveriesForNotification:(NSNotification *)note;
+- (BOOL)stillObserves:(NSArray *)delivery;
+
 - (NSUInteger)count;
 
 @end
