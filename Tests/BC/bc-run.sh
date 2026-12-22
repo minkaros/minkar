@@ -423,7 +423,12 @@ action_IINA() {
 	[ -n "$user" ] && chown "$user" "$work/tone.wav"
 	chmod 644 "$work/tone.wav"
 	as_user "open -a '$app' '$work/tone.wav'" > /dev/null 2>&1
-	wait_for 20 titled tone.wav || { echo "the sound file's name is not on its window (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	wait_for 20 titled tone.wav || {
+		# What IINA said last (its log, when it keeps one) and whether it runs.
+		_log=$(ls -t /Users/${user:-root}/Library/Logs/com.colliderli.iina/*/iina.log 2>/dev/null | head -1)
+		echo "the sound file's name is not on its window (its windows: $("$keys" titles "$pid" | tr '\n' '|'); $(kill -0 "$pid" 2>/dev/null && echo running || echo gone)${_log:+; last: $(grep -v '\]\[[dv]\]' "$_log" | tail -1 | cut -c1-200)})"
+		return 1
+	}
 	echo "a sound file opened, its name on the window"
 }
 
