@@ -28,15 +28,14 @@
 #
 # Generate the OpenGL entry points exported by OpenGL.framework.
 #
-# Every GL function of OpenGL 1.0 through 4.1 (the highest version macOS
-# offers) becomes an exported symbol that forwards the call to the
+# Every GL function of OpenGL 1.0 through 4.6 becomes an exported symbol that forwards the call to the
 # renderer driver of the calling thread's current CGL context. Without a
 # context, or when the driver lacks the function, the call does nothing
 # and returns 0/NULL.
 #
 # Prototypes are read from the vendored headers (both MIT licensed):
 #   glmesa.h  Mesa's GL/gl.h, for OpenGL 1.0 - 1.3
-#   glext.h   Khronos, for OpenGL 1.4 - 4.1
+#   glext.h   Khronos, for OpenGL 1.4 - 4.6
 #
 # Usage: gen_gl_dispatch.py <include dir> <output dir>
 
@@ -50,7 +49,11 @@ VERSION_BLOCK = re.compile(r'^#ifndef\s+(GL_VERSION_(\d)_(\d))\b')
 FIRST_EXTENSION = '#ifndef GL_ARB_multitexture'
 PARAM_NAME = re.compile(r'(\w+)\s*(\[[^\]]*\])?\s*$')
 
-MAX_VERSION = (4, 1)
+# The reference platform offers up to 4.1; Mesa's contexts say 4.5, and a
+# program that asks the version (mpv, in IINA) looks the newer functions up
+# by name (CFBundleGetFunctionPointerForName) and stops when one is not
+# there.
+MAX_VERSION = (4, 6)
 
 
 COMMENT = re.compile(r'/\*.*?\*/')

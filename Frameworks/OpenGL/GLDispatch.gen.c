@@ -896,6 +896,196 @@ const char *const cgl_gl_names[CGL_GL_COUNT] = {
     "glDepthRangeIndexed",
     "glGetFloati_v",
     "glGetDoublei_v",
+    "glDrawArraysInstancedBaseInstance",
+    "glDrawElementsInstancedBaseInstance",
+    "glDrawElementsInstancedBaseVertexBaseInstance",
+    "glGetInternalformativ",
+    "glGetActiveAtomicCounterBufferiv",
+    "glBindImageTexture",
+    "glMemoryBarrier",
+    "glTexStorage1D",
+    "glTexStorage2D",
+    "glTexStorage3D",
+    "glDrawTransformFeedbackInstanced",
+    "glDrawTransformFeedbackStreamInstanced",
+    "glClearBufferData",
+    "glClearBufferSubData",
+    "glDispatchCompute",
+    "glDispatchComputeIndirect",
+    "glCopyImageSubData",
+    "glFramebufferParameteri",
+    "glGetFramebufferParameteriv",
+    "glGetInternalformati64v",
+    "glInvalidateTexSubImage",
+    "glInvalidateTexImage",
+    "glInvalidateBufferSubData",
+    "glInvalidateBufferData",
+    "glInvalidateFramebuffer",
+    "glInvalidateSubFramebuffer",
+    "glMultiDrawArraysIndirect",
+    "glMultiDrawElementsIndirect",
+    "glGetProgramInterfaceiv",
+    "glGetProgramResourceIndex",
+    "glGetProgramResourceName",
+    "glGetProgramResourceiv",
+    "glGetProgramResourceLocation",
+    "glGetProgramResourceLocationIndex",
+    "glShaderStorageBlockBinding",
+    "glTexBufferRange",
+    "glTexStorage2DMultisample",
+    "glTexStorage3DMultisample",
+    "glTextureView",
+    "glBindVertexBuffer",
+    "glVertexAttribFormat",
+    "glVertexAttribIFormat",
+    "glVertexAttribLFormat",
+    "glVertexAttribBinding",
+    "glVertexBindingDivisor",
+    "glDebugMessageControl",
+    "glDebugMessageInsert",
+    "glDebugMessageCallback",
+    "glGetDebugMessageLog",
+    "glPushDebugGroup",
+    "glPopDebugGroup",
+    "glObjectLabel",
+    "glGetObjectLabel",
+    "glObjectPtrLabel",
+    "glGetObjectPtrLabel",
+    "glBufferStorage",
+    "glClearTexImage",
+    "glClearTexSubImage",
+    "glBindBuffersBase",
+    "glBindBuffersRange",
+    "glBindTextures",
+    "glBindSamplers",
+    "glBindImageTextures",
+    "glBindVertexBuffers",
+    "glClipControl",
+    "glCreateTransformFeedbacks",
+    "glTransformFeedbackBufferBase",
+    "glTransformFeedbackBufferRange",
+    "glGetTransformFeedbackiv",
+    "glGetTransformFeedbacki_v",
+    "glGetTransformFeedbacki64_v",
+    "glCreateBuffers",
+    "glNamedBufferStorage",
+    "glNamedBufferData",
+    "glNamedBufferSubData",
+    "glCopyNamedBufferSubData",
+    "glClearNamedBufferData",
+    "glClearNamedBufferSubData",
+    "glMapNamedBuffer",
+    "glMapNamedBufferRange",
+    "glUnmapNamedBuffer",
+    "glFlushMappedNamedBufferRange",
+    "glGetNamedBufferParameteriv",
+    "glGetNamedBufferParameteri64v",
+    "glGetNamedBufferPointerv",
+    "glGetNamedBufferSubData",
+    "glCreateFramebuffers",
+    "glNamedFramebufferRenderbuffer",
+    "glNamedFramebufferParameteri",
+    "glNamedFramebufferTexture",
+    "glNamedFramebufferTextureLayer",
+    "glNamedFramebufferDrawBuffer",
+    "glNamedFramebufferDrawBuffers",
+    "glNamedFramebufferReadBuffer",
+    "glInvalidateNamedFramebufferData",
+    "glInvalidateNamedFramebufferSubData",
+    "glClearNamedFramebufferiv",
+    "glClearNamedFramebufferuiv",
+    "glClearNamedFramebufferfv",
+    "glClearNamedFramebufferfi",
+    "glBlitNamedFramebuffer",
+    "glCheckNamedFramebufferStatus",
+    "glGetNamedFramebufferParameteriv",
+    "glGetNamedFramebufferAttachmentParameteriv",
+    "glCreateRenderbuffers",
+    "glNamedRenderbufferStorage",
+    "glNamedRenderbufferStorageMultisample",
+    "glGetNamedRenderbufferParameteriv",
+    "glCreateTextures",
+    "glTextureBuffer",
+    "glTextureBufferRange",
+    "glTextureStorage1D",
+    "glTextureStorage2D",
+    "glTextureStorage3D",
+    "glTextureStorage2DMultisample",
+    "glTextureStorage3DMultisample",
+    "glTextureSubImage1D",
+    "glTextureSubImage2D",
+    "glTextureSubImage3D",
+    "glCompressedTextureSubImage1D",
+    "glCompressedTextureSubImage2D",
+    "glCompressedTextureSubImage3D",
+    "glCopyTextureSubImage1D",
+    "glCopyTextureSubImage2D",
+    "glCopyTextureSubImage3D",
+    "glTextureParameterf",
+    "glTextureParameterfv",
+    "glTextureParameteri",
+    "glTextureParameterIiv",
+    "glTextureParameterIuiv",
+    "glTextureParameteriv",
+    "glGenerateTextureMipmap",
+    "glBindTextureUnit",
+    "glGetTextureImage",
+    "glGetCompressedTextureImage",
+    "glGetTextureLevelParameterfv",
+    "glGetTextureLevelParameteriv",
+    "glGetTextureParameterfv",
+    "glGetTextureParameterIiv",
+    "glGetTextureParameterIuiv",
+    "glGetTextureParameteriv",
+    "glCreateVertexArrays",
+    "glDisableVertexArrayAttrib",
+    "glEnableVertexArrayAttrib",
+    "glVertexArrayElementBuffer",
+    "glVertexArrayVertexBuffer",
+    "glVertexArrayVertexBuffers",
+    "glVertexArrayAttribBinding",
+    "glVertexArrayAttribFormat",
+    "glVertexArrayAttribIFormat",
+    "glVertexArrayAttribLFormat",
+    "glVertexArrayBindingDivisor",
+    "glGetVertexArrayiv",
+    "glGetVertexArrayIndexediv",
+    "glGetVertexArrayIndexed64iv",
+    "glCreateSamplers",
+    "glCreateProgramPipelines",
+    "glCreateQueries",
+    "glGetQueryBufferObjecti64v",
+    "glGetQueryBufferObjectiv",
+    "glGetQueryBufferObjectui64v",
+    "glGetQueryBufferObjectuiv",
+    "glMemoryBarrierByRegion",
+    "glGetTextureSubImage",
+    "glGetCompressedTextureSubImage",
+    "glGetGraphicsResetStatus",
+    "glGetnCompressedTexImage",
+    "glGetnTexImage",
+    "glGetnUniformdv",
+    "glGetnUniformfv",
+    "glGetnUniformiv",
+    "glGetnUniformuiv",
+    "glReadnPixels",
+    "glGetnMapdv",
+    "glGetnMapfv",
+    "glGetnMapiv",
+    "glGetnPixelMapfv",
+    "glGetnPixelMapuiv",
+    "glGetnPixelMapusv",
+    "glGetnPolygonStipple",
+    "glGetnColorTable",
+    "glGetnConvolutionFilter",
+    "glGetnSeparableFilter",
+    "glGetnHistogram",
+    "glGetnMinmax",
+    "glTextureBarrier",
+    "glSpecializeShader",
+    "glMultiDrawArraysIndirectCount",
+    "glMultiDrawElementsIndirectCount",
+    "glPolygonOffsetClamp",
 };
 
 GLAPI void GLAPIENTRY glClearIndex(GLfloat c)
@@ -8053,4 +8243,1533 @@ GLAPI void GLAPIENTRY glGetDoublei_v(GLenum target, GLuint index, GLdouble *data
 
     if (cgl_fn_ != NULL)
         ((void (GLAPIENTRY *)(GLenum, GLuint, GLdouble *))cgl_fn_)(target, index, data);
+}
+
+GLAPI void GLAPIENTRY glDrawArraysInstancedBaseInstance(GLenum mode, GLint first, GLsizei count, GLsizei instancecount, GLuint baseinstance)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDrawArraysInstancedBaseInstance);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLint, GLsizei, GLsizei, GLuint))cgl_fn_)(mode, first, count, instancecount, baseinstance);
+}
+
+GLAPI void GLAPIENTRY glDrawElementsInstancedBaseInstance(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount, GLuint baseinstance)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDrawElementsInstancedBaseInstance);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLenum, const void *, GLsizei, GLuint))cgl_fn_)(mode, count, type, indices, instancecount, baseinstance);
+}
+
+GLAPI void GLAPIENTRY glDrawElementsInstancedBaseVertexBaseInstance(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei instancecount, GLint basevertex, GLuint baseinstance)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDrawElementsInstancedBaseVertexBaseInstance);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLenum, const void *, GLsizei, GLint, GLuint))cgl_fn_)(mode, count, type, indices, instancecount, basevertex, baseinstance);
+}
+
+GLAPI void GLAPIENTRY glGetInternalformativ(GLenum target, GLenum internalformat, GLenum pname, GLsizei count, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetInternalformativ);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLenum, GLsizei, GLint *))cgl_fn_)(target, internalformat, pname, count, params);
+}
+
+GLAPI void GLAPIENTRY glGetActiveAtomicCounterBufferiv(GLuint program, GLuint bufferIndex, GLenum pname, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetActiveAtomicCounterBufferiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLenum, GLint *))cgl_fn_)(program, bufferIndex, pname, params);
+}
+
+GLAPI void GLAPIENTRY glBindImageTexture(GLuint unit, GLuint texture, GLint level, GLboolean layered, GLint layer, GLenum access, GLenum format)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBindImageTexture);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLint, GLboolean, GLint, GLenum, GLenum))cgl_fn_)(unit, texture, level, layered, layer, access, format);
+}
+
+GLAPI void GLAPIENTRY glMemoryBarrier(GLbitfield barriers)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glMemoryBarrier);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLbitfield))cgl_fn_)(barriers);
+}
+
+GLAPI void GLAPIENTRY glTexStorage1D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTexStorage1D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLenum, GLsizei))cgl_fn_)(target, levels, internalformat, width);
+}
+
+GLAPI void GLAPIENTRY glTexStorage2D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTexStorage2D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLenum, GLsizei, GLsizei))cgl_fn_)(target, levels, internalformat, width, height);
+}
+
+GLAPI void GLAPIENTRY glTexStorage3D(GLenum target, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTexStorage3D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLenum, GLsizei, GLsizei, GLsizei))cgl_fn_)(target, levels, internalformat, width, height, depth);
+}
+
+GLAPI void GLAPIENTRY glDrawTransformFeedbackInstanced(GLenum mode, GLuint id, GLsizei instancecount)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDrawTransformFeedbackInstanced);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLuint, GLsizei))cgl_fn_)(mode, id, instancecount);
+}
+
+GLAPI void GLAPIENTRY glDrawTransformFeedbackStreamInstanced(GLenum mode, GLuint id, GLuint stream, GLsizei instancecount)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDrawTransformFeedbackStreamInstanced);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLuint, GLuint, GLsizei))cgl_fn_)(mode, id, stream, instancecount);
+}
+
+GLAPI void GLAPIENTRY glClearBufferData(GLenum target, GLenum internalformat, GLenum format, GLenum type, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearBufferData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLenum, GLenum, const void *))cgl_fn_)(target, internalformat, format, type, data);
+}
+
+GLAPI void GLAPIENTRY glClearBufferSubData(GLenum target, GLenum internalformat, GLintptr offset, GLsizeiptr size, GLenum format, GLenum type, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearBufferSubData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLintptr, GLsizeiptr, GLenum, GLenum, const void *))cgl_fn_)(target, internalformat, offset, size, format, type, data);
+}
+
+GLAPI void GLAPIENTRY glDispatchCompute(GLuint num_groups_x, GLuint num_groups_y, GLuint num_groups_z)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDispatchCompute);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLuint))cgl_fn_)(num_groups_x, num_groups_y, num_groups_z);
+}
+
+GLAPI void GLAPIENTRY glDispatchComputeIndirect(GLintptr indirect)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDispatchComputeIndirect);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLintptr))cgl_fn_)(indirect);
+}
+
+GLAPI void GLAPIENTRY glCopyImageSubData(GLuint srcName, GLenum srcTarget, GLint srcLevel, GLint srcX, GLint srcY, GLint srcZ, GLuint dstName, GLenum dstTarget, GLint dstLevel, GLint dstX, GLint dstY, GLint dstZ, GLsizei srcWidth, GLsizei srcHeight, GLsizei srcDepth)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCopyImageSubData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint, GLint, GLint, GLint, GLuint, GLenum, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei))cgl_fn_)(srcName, srcTarget, srcLevel, srcX, srcY, srcZ, dstName, dstTarget, dstLevel, dstX, dstY, dstZ, srcWidth, srcHeight, srcDepth);
+}
+
+GLAPI void GLAPIENTRY glFramebufferParameteri(GLenum target, GLenum pname, GLint param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glFramebufferParameteri);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLint))cgl_fn_)(target, pname, param);
+}
+
+GLAPI void GLAPIENTRY glGetFramebufferParameteriv(GLenum target, GLenum pname, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetFramebufferParameteriv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLint *))cgl_fn_)(target, pname, params);
+}
+
+GLAPI void GLAPIENTRY glGetInternalformati64v(GLenum target, GLenum internalformat, GLenum pname, GLsizei count, GLint64 *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetInternalformati64v);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLenum, GLsizei, GLint64 *))cgl_fn_)(target, internalformat, pname, count, params);
+}
+
+GLAPI void GLAPIENTRY glInvalidateTexSubImage(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glInvalidateTexSubImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei))cgl_fn_)(texture, level, xoffset, yoffset, zoffset, width, height, depth);
+}
+
+GLAPI void GLAPIENTRY glInvalidateTexImage(GLuint texture, GLint level)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glInvalidateTexImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint))cgl_fn_)(texture, level);
+}
+
+GLAPI void GLAPIENTRY glInvalidateBufferSubData(GLuint buffer, GLintptr offset, GLsizeiptr length)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glInvalidateBufferSubData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLintptr, GLsizeiptr))cgl_fn_)(buffer, offset, length);
+}
+
+GLAPI void GLAPIENTRY glInvalidateBufferData(GLuint buffer)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glInvalidateBufferData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint))cgl_fn_)(buffer);
+}
+
+GLAPI void GLAPIENTRY glInvalidateFramebuffer(GLenum target, GLsizei numAttachments, const GLenum *attachments)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glInvalidateFramebuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, const GLenum *))cgl_fn_)(target, numAttachments, attachments);
+}
+
+GLAPI void GLAPIENTRY glInvalidateSubFramebuffer(GLenum target, GLsizei numAttachments, const GLenum *attachments, GLint x, GLint y, GLsizei width, GLsizei height)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glInvalidateSubFramebuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, const GLenum *, GLint, GLint, GLsizei, GLsizei))cgl_fn_)(target, numAttachments, attachments, x, y, width, height);
+}
+
+GLAPI void GLAPIENTRY glMultiDrawArraysIndirect(GLenum mode, const void *indirect, GLsizei drawcount, GLsizei stride)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glMultiDrawArraysIndirect);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, const void *, GLsizei, GLsizei))cgl_fn_)(mode, indirect, drawcount, stride);
+}
+
+GLAPI void GLAPIENTRY glMultiDrawElementsIndirect(GLenum mode, GLenum type, const void *indirect, GLsizei drawcount, GLsizei stride)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glMultiDrawElementsIndirect);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, const void *, GLsizei, GLsizei))cgl_fn_)(mode, type, indirect, drawcount, stride);
+}
+
+GLAPI void GLAPIENTRY glGetProgramInterfaceiv(GLuint program, GLenum programInterface, GLenum pname, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetProgramInterfaceiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLenum, GLint *))cgl_fn_)(program, programInterface, pname, params);
+}
+
+GLAPI GLuint GLAPIENTRY glGetProgramResourceIndex(GLuint program, GLenum programInterface, const GLchar *name)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetProgramResourceIndex);
+
+    if (cgl_fn_ == NULL)
+        return 0;
+    return ((GLuint (GLAPIENTRY *)(GLuint, GLenum, const GLchar *))cgl_fn_)(program, programInterface, name);
+}
+
+GLAPI void GLAPIENTRY glGetProgramResourceName(GLuint program, GLenum programInterface, GLuint index, GLsizei bufSize, GLsizei *length, GLchar *name)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetProgramResourceName);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint, GLsizei, GLsizei *, GLchar *))cgl_fn_)(program, programInterface, index, bufSize, length, name);
+}
+
+GLAPI void GLAPIENTRY glGetProgramResourceiv(GLuint program, GLenum programInterface, GLuint index, GLsizei propCount, const GLenum *props, GLsizei count, GLsizei *length, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetProgramResourceiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint, GLsizei, const GLenum *, GLsizei, GLsizei *, GLint *))cgl_fn_)(program, programInterface, index, propCount, props, count, length, params);
+}
+
+GLAPI GLint GLAPIENTRY glGetProgramResourceLocation(GLuint program, GLenum programInterface, const GLchar *name)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetProgramResourceLocation);
+
+    if (cgl_fn_ == NULL)
+        return 0;
+    return ((GLint (GLAPIENTRY *)(GLuint, GLenum, const GLchar *))cgl_fn_)(program, programInterface, name);
+}
+
+GLAPI GLint GLAPIENTRY glGetProgramResourceLocationIndex(GLuint program, GLenum programInterface, const GLchar *name)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetProgramResourceLocationIndex);
+
+    if (cgl_fn_ == NULL)
+        return 0;
+    return ((GLint (GLAPIENTRY *)(GLuint, GLenum, const GLchar *))cgl_fn_)(program, programInterface, name);
+}
+
+GLAPI void GLAPIENTRY glShaderStorageBlockBinding(GLuint program, GLuint storageBlockIndex, GLuint storageBlockBinding)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glShaderStorageBlockBinding);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLuint))cgl_fn_)(program, storageBlockIndex, storageBlockBinding);
+}
+
+GLAPI void GLAPIENTRY glTexBufferRange(GLenum target, GLenum internalformat, GLuint buffer, GLintptr offset, GLsizeiptr size)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTexBufferRange);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLuint, GLintptr, GLsizeiptr))cgl_fn_)(target, internalformat, buffer, offset, size);
+}
+
+GLAPI void GLAPIENTRY glTexStorage2DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTexStorage2DMultisample);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLenum, GLsizei, GLsizei, GLboolean))cgl_fn_)(target, samples, internalformat, width, height, fixedsamplelocations);
+}
+
+GLAPI void GLAPIENTRY glTexStorage3DMultisample(GLenum target, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth, GLboolean fixedsamplelocations)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTexStorage3DMultisample);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLenum, GLsizei, GLsizei, GLsizei, GLboolean))cgl_fn_)(target, samples, internalformat, width, height, depth, fixedsamplelocations);
+}
+
+GLAPI void GLAPIENTRY glTextureView(GLuint texture, GLenum target, GLuint origtexture, GLenum internalformat, GLuint minlevel, GLuint numlevels, GLuint minlayer, GLuint numlayers)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureView);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint, GLenum, GLuint, GLuint, GLuint, GLuint))cgl_fn_)(texture, target, origtexture, internalformat, minlevel, numlevels, minlayer, numlayers);
+}
+
+GLAPI void GLAPIENTRY glBindVertexBuffer(GLuint bindingindex, GLuint buffer, GLintptr offset, GLsizei stride)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBindVertexBuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLintptr, GLsizei))cgl_fn_)(bindingindex, buffer, offset, stride);
+}
+
+GLAPI void GLAPIENTRY glVertexAttribFormat(GLuint attribindex, GLint size, GLenum type, GLboolean normalized, GLuint relativeoffset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexAttribFormat);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLenum, GLboolean, GLuint))cgl_fn_)(attribindex, size, type, normalized, relativeoffset);
+}
+
+GLAPI void GLAPIENTRY glVertexAttribIFormat(GLuint attribindex, GLint size, GLenum type, GLuint relativeoffset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexAttribIFormat);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLenum, GLuint))cgl_fn_)(attribindex, size, type, relativeoffset);
+}
+
+GLAPI void GLAPIENTRY glVertexAttribLFormat(GLuint attribindex, GLint size, GLenum type, GLuint relativeoffset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexAttribLFormat);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLenum, GLuint))cgl_fn_)(attribindex, size, type, relativeoffset);
+}
+
+GLAPI void GLAPIENTRY glVertexAttribBinding(GLuint attribindex, GLuint bindingindex)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexAttribBinding);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint))cgl_fn_)(attribindex, bindingindex);
+}
+
+GLAPI void GLAPIENTRY glVertexBindingDivisor(GLuint bindingindex, GLuint divisor)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexBindingDivisor);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint))cgl_fn_)(bindingindex, divisor);
+}
+
+GLAPI void GLAPIENTRY glDebugMessageControl(GLenum source, GLenum type, GLenum severity, GLsizei count, const GLuint *ids, GLboolean enabled)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDebugMessageControl);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLenum, GLsizei, const GLuint *, GLboolean))cgl_fn_)(source, type, severity, count, ids, enabled);
+}
+
+GLAPI void GLAPIENTRY glDebugMessageInsert(GLenum source, GLenum type, GLuint id, GLenum severity, GLsizei length, const GLchar *buf)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDebugMessageInsert);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLuint, GLenum, GLsizei, const GLchar *))cgl_fn_)(source, type, id, severity, length, buf);
+}
+
+GLAPI void GLAPIENTRY glDebugMessageCallback(GLDEBUGPROC callback, const void *userParam)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDebugMessageCallback);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLDEBUGPROC, const void *))cgl_fn_)(callback, userParam);
+}
+
+GLAPI GLuint GLAPIENTRY glGetDebugMessageLog(GLuint count, GLsizei bufSize, GLenum *sources, GLenum *types, GLuint *ids, GLenum *severities, GLsizei *lengths, GLchar *messageLog)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetDebugMessageLog);
+
+    if (cgl_fn_ == NULL)
+        return 0;
+    return ((GLuint (GLAPIENTRY *)(GLuint, GLsizei, GLenum *, GLenum *, GLuint *, GLenum *, GLsizei *, GLchar *))cgl_fn_)(count, bufSize, sources, types, ids, severities, lengths, messageLog);
+}
+
+GLAPI void GLAPIENTRY glPushDebugGroup(GLenum source, GLuint id, GLsizei length, const GLchar *message)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glPushDebugGroup);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLuint, GLsizei, const GLchar *))cgl_fn_)(source, id, length, message);
+}
+
+GLAPI void GLAPIENTRY glPopDebugGroup(void)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glPopDebugGroup);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(void))cgl_fn_)();
+}
+
+GLAPI void GLAPIENTRY glObjectLabel(GLenum identifier, GLuint name, GLsizei length, const GLchar *label)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glObjectLabel);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLuint, GLsizei, const GLchar *))cgl_fn_)(identifier, name, length, label);
+}
+
+GLAPI void GLAPIENTRY glGetObjectLabel(GLenum identifier, GLuint name, GLsizei bufSize, GLsizei *length, GLchar *label)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetObjectLabel);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLuint, GLsizei, GLsizei *, GLchar *))cgl_fn_)(identifier, name, bufSize, length, label);
+}
+
+GLAPI void GLAPIENTRY glObjectPtrLabel(const void *ptr, GLsizei length, const GLchar *label)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glObjectPtrLabel);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(const void *, GLsizei, const GLchar *))cgl_fn_)(ptr, length, label);
+}
+
+GLAPI void GLAPIENTRY glGetObjectPtrLabel(const void *ptr, GLsizei bufSize, GLsizei *length, GLchar *label)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetObjectPtrLabel);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(const void *, GLsizei, GLsizei *, GLchar *))cgl_fn_)(ptr, bufSize, length, label);
+}
+
+GLAPI void GLAPIENTRY glBufferStorage(GLenum target, GLsizeiptr size, const void *data, GLbitfield flags)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBufferStorage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizeiptr, const void *, GLbitfield))cgl_fn_)(target, size, data, flags);
+}
+
+GLAPI void GLAPIENTRY glClearTexImage(GLuint texture, GLint level, GLenum format, GLenum type, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearTexImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLenum, GLenum, const void *))cgl_fn_)(texture, level, format, type, data);
+}
+
+GLAPI void GLAPIENTRY glClearTexSubImage(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearTexSubImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLenum, const void *))cgl_fn_)(texture, level, xoffset, yoffset, zoffset, width, height, depth, format, type, data);
+}
+
+GLAPI void GLAPIENTRY glBindBuffersBase(GLenum target, GLuint first, GLsizei count, const GLuint *buffers)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBindBuffersBase);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLuint, GLsizei, const GLuint *))cgl_fn_)(target, first, count, buffers);
+}
+
+GLAPI void GLAPIENTRY glBindBuffersRange(GLenum target, GLuint first, GLsizei count, const GLuint *buffers, const GLintptr *offsets, const GLsizeiptr *sizes)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBindBuffersRange);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLuint, GLsizei, const GLuint *, const GLintptr *, const GLsizeiptr *))cgl_fn_)(target, first, count, buffers, offsets, sizes);
+}
+
+GLAPI void GLAPIENTRY glBindTextures(GLuint first, GLsizei count, const GLuint *textures)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBindTextures);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, const GLuint *))cgl_fn_)(first, count, textures);
+}
+
+GLAPI void GLAPIENTRY glBindSamplers(GLuint first, GLsizei count, const GLuint *samplers)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBindSamplers);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, const GLuint *))cgl_fn_)(first, count, samplers);
+}
+
+GLAPI void GLAPIENTRY glBindImageTextures(GLuint first, GLsizei count, const GLuint *textures)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBindImageTextures);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, const GLuint *))cgl_fn_)(first, count, textures);
+}
+
+GLAPI void GLAPIENTRY glBindVertexBuffers(GLuint first, GLsizei count, const GLuint *buffers, const GLintptr *offsets, const GLsizei *strides)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBindVertexBuffers);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, const GLuint *, const GLintptr *, const GLsizei *))cgl_fn_)(first, count, buffers, offsets, strides);
+}
+
+GLAPI void GLAPIENTRY glClipControl(GLenum origin, GLenum depth)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClipControl);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum))cgl_fn_)(origin, depth);
+}
+
+GLAPI void GLAPIENTRY glCreateTransformFeedbacks(GLsizei n, GLuint *ids)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCreateTransformFeedbacks);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLsizei, GLuint *))cgl_fn_)(n, ids);
+}
+
+GLAPI void GLAPIENTRY glTransformFeedbackBufferBase(GLuint xfb, GLuint index, GLuint buffer)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTransformFeedbackBufferBase);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLuint))cgl_fn_)(xfb, index, buffer);
+}
+
+GLAPI void GLAPIENTRY glTransformFeedbackBufferRange(GLuint xfb, GLuint index, GLuint buffer, GLintptr offset, GLsizeiptr size)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTransformFeedbackBufferRange);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLuint, GLintptr, GLsizeiptr))cgl_fn_)(xfb, index, buffer, offset, size);
+}
+
+GLAPI void GLAPIENTRY glGetTransformFeedbackiv(GLuint xfb, GLenum pname, GLint *param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTransformFeedbackiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint *))cgl_fn_)(xfb, pname, param);
+}
+
+GLAPI void GLAPIENTRY glGetTransformFeedbacki_v(GLuint xfb, GLenum pname, GLuint index, GLint *param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTransformFeedbacki_v);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint, GLint *))cgl_fn_)(xfb, pname, index, param);
+}
+
+GLAPI void GLAPIENTRY glGetTransformFeedbacki64_v(GLuint xfb, GLenum pname, GLuint index, GLint64 *param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTransformFeedbacki64_v);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint, GLint64 *))cgl_fn_)(xfb, pname, index, param);
+}
+
+GLAPI void GLAPIENTRY glCreateBuffers(GLsizei n, GLuint *buffers)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCreateBuffers);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLsizei, GLuint *))cgl_fn_)(n, buffers);
+}
+
+GLAPI void GLAPIENTRY glNamedBufferStorage(GLuint buffer, GLsizeiptr size, const void *data, GLbitfield flags)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedBufferStorage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizeiptr, const void *, GLbitfield))cgl_fn_)(buffer, size, data, flags);
+}
+
+GLAPI void GLAPIENTRY glNamedBufferData(GLuint buffer, GLsizeiptr size, const void *data, GLenum usage)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedBufferData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizeiptr, const void *, GLenum))cgl_fn_)(buffer, size, data, usage);
+}
+
+GLAPI void GLAPIENTRY glNamedBufferSubData(GLuint buffer, GLintptr offset, GLsizeiptr size, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedBufferSubData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLintptr, GLsizeiptr, const void *))cgl_fn_)(buffer, offset, size, data);
+}
+
+GLAPI void GLAPIENTRY glCopyNamedBufferSubData(GLuint readBuffer, GLuint writeBuffer, GLintptr readOffset, GLintptr writeOffset, GLsizeiptr size)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCopyNamedBufferSubData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLintptr, GLintptr, GLsizeiptr))cgl_fn_)(readBuffer, writeBuffer, readOffset, writeOffset, size);
+}
+
+GLAPI void GLAPIENTRY glClearNamedBufferData(GLuint buffer, GLenum internalformat, GLenum format, GLenum type, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearNamedBufferData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLenum, GLenum, const void *))cgl_fn_)(buffer, internalformat, format, type, data);
+}
+
+GLAPI void GLAPIENTRY glClearNamedBufferSubData(GLuint buffer, GLenum internalformat, GLintptr offset, GLsizeiptr size, GLenum format, GLenum type, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearNamedBufferSubData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLintptr, GLsizeiptr, GLenum, GLenum, const void *))cgl_fn_)(buffer, internalformat, offset, size, format, type, data);
+}
+
+GLAPI void * GLAPIENTRY glMapNamedBuffer(GLuint buffer, GLenum access)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glMapNamedBuffer);
+
+    if (cgl_fn_ == NULL)
+        return 0;
+    return ((void * (GLAPIENTRY *)(GLuint, GLenum))cgl_fn_)(buffer, access);
+}
+
+GLAPI void * GLAPIENTRY glMapNamedBufferRange(GLuint buffer, GLintptr offset, GLsizeiptr length, GLbitfield access)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glMapNamedBufferRange);
+
+    if (cgl_fn_ == NULL)
+        return 0;
+    return ((void * (GLAPIENTRY *)(GLuint, GLintptr, GLsizeiptr, GLbitfield))cgl_fn_)(buffer, offset, length, access);
+}
+
+GLAPI GLboolean GLAPIENTRY glUnmapNamedBuffer(GLuint buffer)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glUnmapNamedBuffer);
+
+    if (cgl_fn_ == NULL)
+        return 0;
+    return ((GLboolean (GLAPIENTRY *)(GLuint))cgl_fn_)(buffer);
+}
+
+GLAPI void GLAPIENTRY glFlushMappedNamedBufferRange(GLuint buffer, GLintptr offset, GLsizeiptr length)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glFlushMappedNamedBufferRange);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLintptr, GLsizeiptr))cgl_fn_)(buffer, offset, length);
+}
+
+GLAPI void GLAPIENTRY glGetNamedBufferParameteriv(GLuint buffer, GLenum pname, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetNamedBufferParameteriv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint *))cgl_fn_)(buffer, pname, params);
+}
+
+GLAPI void GLAPIENTRY glGetNamedBufferParameteri64v(GLuint buffer, GLenum pname, GLint64 *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetNamedBufferParameteri64v);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint64 *))cgl_fn_)(buffer, pname, params);
+}
+
+GLAPI void GLAPIENTRY glGetNamedBufferPointerv(GLuint buffer, GLenum pname, void **params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetNamedBufferPointerv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, void **))cgl_fn_)(buffer, pname, params);
+}
+
+GLAPI void GLAPIENTRY glGetNamedBufferSubData(GLuint buffer, GLintptr offset, GLsizeiptr size, void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetNamedBufferSubData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLintptr, GLsizeiptr, void *))cgl_fn_)(buffer, offset, size, data);
+}
+
+GLAPI void GLAPIENTRY glCreateFramebuffers(GLsizei n, GLuint *framebuffers)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCreateFramebuffers);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLsizei, GLuint *))cgl_fn_)(n, framebuffers);
+}
+
+GLAPI void GLAPIENTRY glNamedFramebufferRenderbuffer(GLuint framebuffer, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedFramebufferRenderbuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLenum, GLuint))cgl_fn_)(framebuffer, attachment, renderbuffertarget, renderbuffer);
+}
+
+GLAPI void GLAPIENTRY glNamedFramebufferParameteri(GLuint framebuffer, GLenum pname, GLint param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedFramebufferParameteri);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint))cgl_fn_)(framebuffer, pname, param);
+}
+
+GLAPI void GLAPIENTRY glNamedFramebufferTexture(GLuint framebuffer, GLenum attachment, GLuint texture, GLint level)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedFramebufferTexture);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint, GLint))cgl_fn_)(framebuffer, attachment, texture, level);
+}
+
+GLAPI void GLAPIENTRY glNamedFramebufferTextureLayer(GLuint framebuffer, GLenum attachment, GLuint texture, GLint level, GLint layer)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedFramebufferTextureLayer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint, GLint, GLint))cgl_fn_)(framebuffer, attachment, texture, level, layer);
+}
+
+GLAPI void GLAPIENTRY glNamedFramebufferDrawBuffer(GLuint framebuffer, GLenum buf)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedFramebufferDrawBuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum))cgl_fn_)(framebuffer, buf);
+}
+
+GLAPI void GLAPIENTRY glNamedFramebufferDrawBuffers(GLuint framebuffer, GLsizei n, const GLenum *bufs)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedFramebufferDrawBuffers);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, const GLenum *))cgl_fn_)(framebuffer, n, bufs);
+}
+
+GLAPI void GLAPIENTRY glNamedFramebufferReadBuffer(GLuint framebuffer, GLenum src)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedFramebufferReadBuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum))cgl_fn_)(framebuffer, src);
+}
+
+GLAPI void GLAPIENTRY glInvalidateNamedFramebufferData(GLuint framebuffer, GLsizei numAttachments, const GLenum *attachments)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glInvalidateNamedFramebufferData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, const GLenum *))cgl_fn_)(framebuffer, numAttachments, attachments);
+}
+
+GLAPI void GLAPIENTRY glInvalidateNamedFramebufferSubData(GLuint framebuffer, GLsizei numAttachments, const GLenum *attachments, GLint x, GLint y, GLsizei width, GLsizei height)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glInvalidateNamedFramebufferSubData);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, const GLenum *, GLint, GLint, GLsizei, GLsizei))cgl_fn_)(framebuffer, numAttachments, attachments, x, y, width, height);
+}
+
+GLAPI void GLAPIENTRY glClearNamedFramebufferiv(GLuint framebuffer, GLenum buffer, GLint drawbuffer, const GLint *value)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearNamedFramebufferiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint, const GLint *))cgl_fn_)(framebuffer, buffer, drawbuffer, value);
+}
+
+GLAPI void GLAPIENTRY glClearNamedFramebufferuiv(GLuint framebuffer, GLenum buffer, GLint drawbuffer, const GLuint *value)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearNamedFramebufferuiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint, const GLuint *))cgl_fn_)(framebuffer, buffer, drawbuffer, value);
+}
+
+GLAPI void GLAPIENTRY glClearNamedFramebufferfv(GLuint framebuffer, GLenum buffer, GLint drawbuffer, const GLfloat *value)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearNamedFramebufferfv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint, const GLfloat *))cgl_fn_)(framebuffer, buffer, drawbuffer, value);
+}
+
+GLAPI void GLAPIENTRY glClearNamedFramebufferfi(GLuint framebuffer, GLenum buffer, GLint drawbuffer, GLfloat depth, GLint stencil)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glClearNamedFramebufferfi);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint, GLfloat, GLint))cgl_fn_)(framebuffer, buffer, drawbuffer, depth, stencil);
+}
+
+GLAPI void GLAPIENTRY glBlitNamedFramebuffer(GLuint readFramebuffer, GLuint drawFramebuffer, GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1, GLint dstX0, GLint dstY0, GLint dstX1, GLint dstY1, GLbitfield mask, GLenum filter)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBlitNamedFramebuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum))cgl_fn_)(readFramebuffer, drawFramebuffer, srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1, dstY1, mask, filter);
+}
+
+GLAPI GLenum GLAPIENTRY glCheckNamedFramebufferStatus(GLuint framebuffer, GLenum target)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCheckNamedFramebufferStatus);
+
+    if (cgl_fn_ == NULL)
+        return 0;
+    return ((GLenum (GLAPIENTRY *)(GLuint, GLenum))cgl_fn_)(framebuffer, target);
+}
+
+GLAPI void GLAPIENTRY glGetNamedFramebufferParameteriv(GLuint framebuffer, GLenum pname, GLint *param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetNamedFramebufferParameteriv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint *))cgl_fn_)(framebuffer, pname, param);
+}
+
+GLAPI void GLAPIENTRY glGetNamedFramebufferAttachmentParameteriv(GLuint framebuffer, GLenum attachment, GLenum pname, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetNamedFramebufferAttachmentParameteriv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLenum, GLint *))cgl_fn_)(framebuffer, attachment, pname, params);
+}
+
+GLAPI void GLAPIENTRY glCreateRenderbuffers(GLsizei n, GLuint *renderbuffers)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCreateRenderbuffers);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLsizei, GLuint *))cgl_fn_)(n, renderbuffers);
+}
+
+GLAPI void GLAPIENTRY glNamedRenderbufferStorage(GLuint renderbuffer, GLenum internalformat, GLsizei width, GLsizei height)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedRenderbufferStorage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLsizei, GLsizei))cgl_fn_)(renderbuffer, internalformat, width, height);
+}
+
+GLAPI void GLAPIENTRY glNamedRenderbufferStorageMultisample(GLuint renderbuffer, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glNamedRenderbufferStorageMultisample);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, GLenum, GLsizei, GLsizei))cgl_fn_)(renderbuffer, samples, internalformat, width, height);
+}
+
+GLAPI void GLAPIENTRY glGetNamedRenderbufferParameteriv(GLuint renderbuffer, GLenum pname, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetNamedRenderbufferParameteriv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint *))cgl_fn_)(renderbuffer, pname, params);
+}
+
+GLAPI void GLAPIENTRY glCreateTextures(GLenum target, GLsizei n, GLuint *textures)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCreateTextures);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLuint *))cgl_fn_)(target, n, textures);
+}
+
+GLAPI void GLAPIENTRY glTextureBuffer(GLuint texture, GLenum internalformat, GLuint buffer)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureBuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint))cgl_fn_)(texture, internalformat, buffer);
+}
+
+GLAPI void GLAPIENTRY glTextureBufferRange(GLuint texture, GLenum internalformat, GLuint buffer, GLintptr offset, GLsizeiptr size)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureBufferRange);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint, GLintptr, GLsizeiptr))cgl_fn_)(texture, internalformat, buffer, offset, size);
+}
+
+GLAPI void GLAPIENTRY glTextureStorage1D(GLuint texture, GLsizei levels, GLenum internalformat, GLsizei width)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureStorage1D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, GLenum, GLsizei))cgl_fn_)(texture, levels, internalformat, width);
+}
+
+GLAPI void GLAPIENTRY glTextureStorage2D(GLuint texture, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureStorage2D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, GLenum, GLsizei, GLsizei))cgl_fn_)(texture, levels, internalformat, width, height);
+}
+
+GLAPI void GLAPIENTRY glTextureStorage3D(GLuint texture, GLsizei levels, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureStorage3D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, GLenum, GLsizei, GLsizei, GLsizei))cgl_fn_)(texture, levels, internalformat, width, height, depth);
+}
+
+GLAPI void GLAPIENTRY glTextureStorage2DMultisample(GLuint texture, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLboolean fixedsamplelocations)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureStorage2DMultisample);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, GLenum, GLsizei, GLsizei, GLboolean))cgl_fn_)(texture, samples, internalformat, width, height, fixedsamplelocations);
+}
+
+GLAPI void GLAPIENTRY glTextureStorage3DMultisample(GLuint texture, GLsizei samples, GLenum internalformat, GLsizei width, GLsizei height, GLsizei depth, GLboolean fixedsamplelocations)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureStorage3DMultisample);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLsizei, GLenum, GLsizei, GLsizei, GLsizei, GLboolean))cgl_fn_)(texture, samples, internalformat, width, height, depth, fixedsamplelocations);
+}
+
+GLAPI void GLAPIENTRY glTextureSubImage1D(GLuint texture, GLint level, GLint xoffset, GLsizei width, GLenum format, GLenum type, const void *pixels)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureSubImage1D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLsizei, GLenum, GLenum, const void *))cgl_fn_)(texture, level, xoffset, width, format, type, pixels);
+}
+
+GLAPI void GLAPIENTRY glTextureSubImage2D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLenum type, const void *pixels)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureSubImage2D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *))cgl_fn_)(texture, level, xoffset, yoffset, width, height, format, type, pixels);
+}
+
+GLAPI void GLAPIENTRY glTextureSubImage3D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, const void *pixels)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureSubImage3D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLenum, const void *))cgl_fn_)(texture, level, xoffset, yoffset, zoffset, width, height, depth, format, type, pixels);
+}
+
+GLAPI void GLAPIENTRY glCompressedTextureSubImage1D(GLuint texture, GLint level, GLint xoffset, GLsizei width, GLenum format, GLsizei imageSize, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCompressedTextureSubImage1D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLsizei, GLenum, GLsizei, const void *))cgl_fn_)(texture, level, xoffset, width, format, imageSize, data);
+}
+
+GLAPI void GLAPIENTRY glCompressedTextureSubImage2D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLsizei width, GLsizei height, GLenum format, GLsizei imageSize, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCompressedTextureSubImage2D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLsizei, const void *))cgl_fn_)(texture, level, xoffset, yoffset, width, height, format, imageSize, data);
+}
+
+GLAPI void GLAPIENTRY glCompressedTextureSubImage3D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLsizei imageSize, const void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCompressedTextureSubImage3D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLsizei, const void *))cgl_fn_)(texture, level, xoffset, yoffset, zoffset, width, height, depth, format, imageSize, data);
+}
+
+GLAPI void GLAPIENTRY glCopyTextureSubImage1D(GLuint texture, GLint level, GLint xoffset, GLint x, GLint y, GLsizei width)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCopyTextureSubImage1D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLint, GLsizei))cgl_fn_)(texture, level, xoffset, x, y, width);
+}
+
+GLAPI void GLAPIENTRY glCopyTextureSubImage2D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint x, GLint y, GLsizei width, GLsizei height)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCopyTextureSubImage2D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei))cgl_fn_)(texture, level, xoffset, yoffset, x, y, width, height);
+}
+
+GLAPI void GLAPIENTRY glCopyTextureSubImage3D(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLint x, GLint y, GLsizei width, GLsizei height)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCopyTextureSubImage3D);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei))cgl_fn_)(texture, level, xoffset, yoffset, zoffset, x, y, width, height);
+}
+
+GLAPI void GLAPIENTRY glTextureParameterf(GLuint texture, GLenum pname, GLfloat param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureParameterf);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLfloat))cgl_fn_)(texture, pname, param);
+}
+
+GLAPI void GLAPIENTRY glTextureParameterfv(GLuint texture, GLenum pname, const GLfloat *param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureParameterfv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, const GLfloat *))cgl_fn_)(texture, pname, param);
+}
+
+GLAPI void GLAPIENTRY glTextureParameteri(GLuint texture, GLenum pname, GLint param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureParameteri);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint))cgl_fn_)(texture, pname, param);
+}
+
+GLAPI void GLAPIENTRY glTextureParameterIiv(GLuint texture, GLenum pname, const GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureParameterIiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, const GLint *))cgl_fn_)(texture, pname, params);
+}
+
+GLAPI void GLAPIENTRY glTextureParameterIuiv(GLuint texture, GLenum pname, const GLuint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureParameterIuiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, const GLuint *))cgl_fn_)(texture, pname, params);
+}
+
+GLAPI void GLAPIENTRY glTextureParameteriv(GLuint texture, GLenum pname, const GLint *param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureParameteriv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, const GLint *))cgl_fn_)(texture, pname, param);
+}
+
+GLAPI void GLAPIENTRY glGenerateTextureMipmap(GLuint texture)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGenerateTextureMipmap);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint))cgl_fn_)(texture);
+}
+
+GLAPI void GLAPIENTRY glBindTextureUnit(GLuint unit, GLuint texture)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glBindTextureUnit);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint))cgl_fn_)(unit, texture);
+}
+
+GLAPI void GLAPIENTRY glGetTextureImage(GLuint texture, GLint level, GLenum format, GLenum type, GLsizei bufSize, void *pixels)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTextureImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLenum, GLenum, GLsizei, void *))cgl_fn_)(texture, level, format, type, bufSize, pixels);
+}
+
+GLAPI void GLAPIENTRY glGetCompressedTextureImage(GLuint texture, GLint level, GLsizei bufSize, void *pixels)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetCompressedTextureImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLsizei, void *))cgl_fn_)(texture, level, bufSize, pixels);
+}
+
+GLAPI void GLAPIENTRY glGetTextureLevelParameterfv(GLuint texture, GLint level, GLenum pname, GLfloat *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTextureLevelParameterfv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLenum, GLfloat *))cgl_fn_)(texture, level, pname, params);
+}
+
+GLAPI void GLAPIENTRY glGetTextureLevelParameteriv(GLuint texture, GLint level, GLenum pname, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTextureLevelParameteriv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLenum, GLint *))cgl_fn_)(texture, level, pname, params);
+}
+
+GLAPI void GLAPIENTRY glGetTextureParameterfv(GLuint texture, GLenum pname, GLfloat *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTextureParameterfv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLfloat *))cgl_fn_)(texture, pname, params);
+}
+
+GLAPI void GLAPIENTRY glGetTextureParameterIiv(GLuint texture, GLenum pname, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTextureParameterIiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint *))cgl_fn_)(texture, pname, params);
+}
+
+GLAPI void GLAPIENTRY glGetTextureParameterIuiv(GLuint texture, GLenum pname, GLuint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTextureParameterIuiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLuint *))cgl_fn_)(texture, pname, params);
+}
+
+GLAPI void GLAPIENTRY glGetTextureParameteriv(GLuint texture, GLenum pname, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTextureParameteriv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint *))cgl_fn_)(texture, pname, params);
+}
+
+GLAPI void GLAPIENTRY glCreateVertexArrays(GLsizei n, GLuint *arrays)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCreateVertexArrays);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLsizei, GLuint *))cgl_fn_)(n, arrays);
+}
+
+GLAPI void GLAPIENTRY glDisableVertexArrayAttrib(GLuint vaobj, GLuint index)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glDisableVertexArrayAttrib);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint))cgl_fn_)(vaobj, index);
+}
+
+GLAPI void GLAPIENTRY glEnableVertexArrayAttrib(GLuint vaobj, GLuint index)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glEnableVertexArrayAttrib);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint))cgl_fn_)(vaobj, index);
+}
+
+GLAPI void GLAPIENTRY glVertexArrayElementBuffer(GLuint vaobj, GLuint buffer)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexArrayElementBuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint))cgl_fn_)(vaobj, buffer);
+}
+
+GLAPI void GLAPIENTRY glVertexArrayVertexBuffer(GLuint vaobj, GLuint bindingindex, GLuint buffer, GLintptr offset, GLsizei stride)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexArrayVertexBuffer);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLuint, GLintptr, GLsizei))cgl_fn_)(vaobj, bindingindex, buffer, offset, stride);
+}
+
+GLAPI void GLAPIENTRY glVertexArrayVertexBuffers(GLuint vaobj, GLuint first, GLsizei count, const GLuint *buffers, const GLintptr *offsets, const GLsizei *strides)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexArrayVertexBuffers);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLsizei, const GLuint *, const GLintptr *, const GLsizei *))cgl_fn_)(vaobj, first, count, buffers, offsets, strides);
+}
+
+GLAPI void GLAPIENTRY glVertexArrayAttribBinding(GLuint vaobj, GLuint attribindex, GLuint bindingindex)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexArrayAttribBinding);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLuint))cgl_fn_)(vaobj, attribindex, bindingindex);
+}
+
+GLAPI void GLAPIENTRY glVertexArrayAttribFormat(GLuint vaobj, GLuint attribindex, GLint size, GLenum type, GLboolean normalized, GLuint relativeoffset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexArrayAttribFormat);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLint, GLenum, GLboolean, GLuint))cgl_fn_)(vaobj, attribindex, size, type, normalized, relativeoffset);
+}
+
+GLAPI void GLAPIENTRY glVertexArrayAttribIFormat(GLuint vaobj, GLuint attribindex, GLint size, GLenum type, GLuint relativeoffset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexArrayAttribIFormat);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLint, GLenum, GLuint))cgl_fn_)(vaobj, attribindex, size, type, relativeoffset);
+}
+
+GLAPI void GLAPIENTRY glVertexArrayAttribLFormat(GLuint vaobj, GLuint attribindex, GLint size, GLenum type, GLuint relativeoffset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexArrayAttribLFormat);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLint, GLenum, GLuint))cgl_fn_)(vaobj, attribindex, size, type, relativeoffset);
+}
+
+GLAPI void GLAPIENTRY glVertexArrayBindingDivisor(GLuint vaobj, GLuint bindingindex, GLuint divisor)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glVertexArrayBindingDivisor);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLuint))cgl_fn_)(vaobj, bindingindex, divisor);
+}
+
+GLAPI void GLAPIENTRY glGetVertexArrayiv(GLuint vaobj, GLenum pname, GLint *param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetVertexArrayiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLenum, GLint *))cgl_fn_)(vaobj, pname, param);
+}
+
+GLAPI void GLAPIENTRY glGetVertexArrayIndexediv(GLuint vaobj, GLuint index, GLenum pname, GLint *param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetVertexArrayIndexediv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLenum, GLint *))cgl_fn_)(vaobj, index, pname, param);
+}
+
+GLAPI void GLAPIENTRY glGetVertexArrayIndexed64iv(GLuint vaobj, GLuint index, GLenum pname, GLint64 *param)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetVertexArrayIndexed64iv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLenum, GLint64 *))cgl_fn_)(vaobj, index, pname, param);
+}
+
+GLAPI void GLAPIENTRY glCreateSamplers(GLsizei n, GLuint *samplers)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCreateSamplers);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLsizei, GLuint *))cgl_fn_)(n, samplers);
+}
+
+GLAPI void GLAPIENTRY glCreateProgramPipelines(GLsizei n, GLuint *pipelines)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCreateProgramPipelines);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLsizei, GLuint *))cgl_fn_)(n, pipelines);
+}
+
+GLAPI void GLAPIENTRY glCreateQueries(GLenum target, GLsizei n, GLuint *ids)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glCreateQueries);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLuint *))cgl_fn_)(target, n, ids);
+}
+
+GLAPI void GLAPIENTRY glGetQueryBufferObjecti64v(GLuint id, GLuint buffer, GLenum pname, GLintptr offset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetQueryBufferObjecti64v);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLenum, GLintptr))cgl_fn_)(id, buffer, pname, offset);
+}
+
+GLAPI void GLAPIENTRY glGetQueryBufferObjectiv(GLuint id, GLuint buffer, GLenum pname, GLintptr offset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetQueryBufferObjectiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLenum, GLintptr))cgl_fn_)(id, buffer, pname, offset);
+}
+
+GLAPI void GLAPIENTRY glGetQueryBufferObjectui64v(GLuint id, GLuint buffer, GLenum pname, GLintptr offset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetQueryBufferObjectui64v);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLenum, GLintptr))cgl_fn_)(id, buffer, pname, offset);
+}
+
+GLAPI void GLAPIENTRY glGetQueryBufferObjectuiv(GLuint id, GLuint buffer, GLenum pname, GLintptr offset)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetQueryBufferObjectuiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLuint, GLenum, GLintptr))cgl_fn_)(id, buffer, pname, offset);
+}
+
+GLAPI void GLAPIENTRY glMemoryBarrierByRegion(GLbitfield barriers)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glMemoryBarrierByRegion);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLbitfield))cgl_fn_)(barriers);
+}
+
+GLAPI void GLAPIENTRY glGetTextureSubImage(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLenum format, GLenum type, GLsizei bufSize, void *pixels)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetTextureSubImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLenum, GLenum, GLsizei, void *))cgl_fn_)(texture, level, xoffset, yoffset, zoffset, width, height, depth, format, type, bufSize, pixels);
+}
+
+GLAPI void GLAPIENTRY glGetCompressedTextureSubImage(GLuint texture, GLint level, GLint xoffset, GLint yoffset, GLint zoffset, GLsizei width, GLsizei height, GLsizei depth, GLsizei bufSize, void *pixels)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetCompressedTextureSubImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLint, GLint, GLint, GLsizei, GLsizei, GLsizei, GLsizei, void *))cgl_fn_)(texture, level, xoffset, yoffset, zoffset, width, height, depth, bufSize, pixels);
+}
+
+GLAPI GLenum GLAPIENTRY glGetGraphicsResetStatus(void)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetGraphicsResetStatus);
+
+    if (cgl_fn_ == NULL)
+        return 0;
+    return ((GLenum (GLAPIENTRY *)(void))cgl_fn_)();
+}
+
+GLAPI void GLAPIENTRY glGetnCompressedTexImage(GLenum target, GLint lod, GLsizei bufSize, void *pixels)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnCompressedTexImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLint, GLsizei, void *))cgl_fn_)(target, lod, bufSize, pixels);
+}
+
+GLAPI void GLAPIENTRY glGetnTexImage(GLenum target, GLint level, GLenum format, GLenum type, GLsizei bufSize, void *pixels)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnTexImage);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLint, GLenum, GLenum, GLsizei, void *))cgl_fn_)(target, level, format, type, bufSize, pixels);
+}
+
+GLAPI void GLAPIENTRY glGetnUniformdv(GLuint program, GLint location, GLsizei bufSize, GLdouble *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnUniformdv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLsizei, GLdouble *))cgl_fn_)(program, location, bufSize, params);
+}
+
+GLAPI void GLAPIENTRY glGetnUniformfv(GLuint program, GLint location, GLsizei bufSize, GLfloat *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnUniformfv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLsizei, GLfloat *))cgl_fn_)(program, location, bufSize, params);
+}
+
+GLAPI void GLAPIENTRY glGetnUniformiv(GLuint program, GLint location, GLsizei bufSize, GLint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnUniformiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLsizei, GLint *))cgl_fn_)(program, location, bufSize, params);
+}
+
+GLAPI void GLAPIENTRY glGetnUniformuiv(GLuint program, GLint location, GLsizei bufSize, GLuint *params)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnUniformuiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, GLint, GLsizei, GLuint *))cgl_fn_)(program, location, bufSize, params);
+}
+
+GLAPI void GLAPIENTRY glReadnPixels(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, GLsizei bufSize, void *data)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glReadnPixels);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, GLsizei, void *))cgl_fn_)(x, y, width, height, format, type, bufSize, data);
+}
+
+GLAPI void GLAPIENTRY glGetnMapdv(GLenum target, GLenum query, GLsizei bufSize, GLdouble *v)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnMapdv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLsizei, GLdouble *))cgl_fn_)(target, query, bufSize, v);
+}
+
+GLAPI void GLAPIENTRY glGetnMapfv(GLenum target, GLenum query, GLsizei bufSize, GLfloat *v)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnMapfv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLsizei, GLfloat *))cgl_fn_)(target, query, bufSize, v);
+}
+
+GLAPI void GLAPIENTRY glGetnMapiv(GLenum target, GLenum query, GLsizei bufSize, GLint *v)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnMapiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLsizei, GLint *))cgl_fn_)(target, query, bufSize, v);
+}
+
+GLAPI void GLAPIENTRY glGetnPixelMapfv(GLenum map, GLsizei bufSize, GLfloat *values)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnPixelMapfv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLfloat *))cgl_fn_)(map, bufSize, values);
+}
+
+GLAPI void GLAPIENTRY glGetnPixelMapuiv(GLenum map, GLsizei bufSize, GLuint *values)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnPixelMapuiv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLuint *))cgl_fn_)(map, bufSize, values);
+}
+
+GLAPI void GLAPIENTRY glGetnPixelMapusv(GLenum map, GLsizei bufSize, GLushort *values)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnPixelMapusv);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLsizei, GLushort *))cgl_fn_)(map, bufSize, values);
+}
+
+GLAPI void GLAPIENTRY glGetnPolygonStipple(GLsizei bufSize, GLubyte *pattern)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnPolygonStipple);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLsizei, GLubyte *))cgl_fn_)(bufSize, pattern);
+}
+
+GLAPI void GLAPIENTRY glGetnColorTable(GLenum target, GLenum format, GLenum type, GLsizei bufSize, void *table)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnColorTable);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLenum, GLsizei, void *))cgl_fn_)(target, format, type, bufSize, table);
+}
+
+GLAPI void GLAPIENTRY glGetnConvolutionFilter(GLenum target, GLenum format, GLenum type, GLsizei bufSize, void *image)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnConvolutionFilter);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLenum, GLsizei, void *))cgl_fn_)(target, format, type, bufSize, image);
+}
+
+GLAPI void GLAPIENTRY glGetnSeparableFilter(GLenum target, GLenum format, GLenum type, GLsizei rowBufSize, void *row, GLsizei columnBufSize, void *column, void *span)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnSeparableFilter);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, GLenum, GLsizei, void *, GLsizei, void *, void *))cgl_fn_)(target, format, type, rowBufSize, row, columnBufSize, column, span);
+}
+
+GLAPI void GLAPIENTRY glGetnHistogram(GLenum target, GLboolean reset, GLenum format, GLenum type, GLsizei bufSize, void *values)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnHistogram);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLboolean, GLenum, GLenum, GLsizei, void *))cgl_fn_)(target, reset, format, type, bufSize, values);
+}
+
+GLAPI void GLAPIENTRY glGetnMinmax(GLenum target, GLboolean reset, GLenum format, GLenum type, GLsizei bufSize, void *values)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glGetnMinmax);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLboolean, GLenum, GLenum, GLsizei, void *))cgl_fn_)(target, reset, format, type, bufSize, values);
+}
+
+GLAPI void GLAPIENTRY glTextureBarrier(void)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glTextureBarrier);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(void))cgl_fn_)();
+}
+
+GLAPI void GLAPIENTRY glSpecializeShader(GLuint shader, const GLchar *pEntryPoint, GLuint numSpecializationConstants, const GLuint *pConstantIndex, const GLuint *pConstantValue)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glSpecializeShader);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLuint, const GLchar *, GLuint, const GLuint *, const GLuint *))cgl_fn_)(shader, pEntryPoint, numSpecializationConstants, pConstantIndex, pConstantValue);
+}
+
+GLAPI void GLAPIENTRY glMultiDrawArraysIndirectCount(GLenum mode, const void *indirect, GLintptr drawcount, GLsizei maxdrawcount, GLsizei stride)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glMultiDrawArraysIndirectCount);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, const void *, GLintptr, GLsizei, GLsizei))cgl_fn_)(mode, indirect, drawcount, maxdrawcount, stride);
+}
+
+GLAPI void GLAPIENTRY glMultiDrawElementsIndirectCount(GLenum mode, GLenum type, const void *indirect, GLintptr drawcount, GLsizei maxdrawcount, GLsizei stride)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glMultiDrawElementsIndirectCount);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLenum, GLenum, const void *, GLintptr, GLsizei, GLsizei))cgl_fn_)(mode, type, indirect, drawcount, maxdrawcount, stride);
+}
+
+GLAPI void GLAPIENTRY glPolygonOffsetClamp(GLfloat factor, GLfloat units, GLfloat clamp)
+{
+    CGLGLProc cgl_fn_ = cgl_gl_proc(CGL_GL_glPolygonOffsetClamp);
+
+    if (cgl_fn_ != NULL)
+        ((void (GLAPIENTRY *)(GLfloat, GLfloat, GLfloat))cgl_fn_)(factor, units, clamp);
 }
