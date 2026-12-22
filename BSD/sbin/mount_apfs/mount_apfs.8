@@ -1,0 +1,47 @@
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\" Copyright (c) 2026 The Minkar contributors
+.\" Part of Minkar.
+.Dd December 22, 2026
+.Dt MOUNT_APFS 8
+.Os Minkar
+.Sh NAME
+.Nm mount_apfs
+.Nd mount an APFS volume, read-only
+.Sh SYNOPSIS
+.Nm
+.Op Fl o Ar options
+.Ar special
+.Ar node
+.Sh DESCRIPTION
+.Nm
+mounts the APFS volume
+.Ar special
+on the directory
+.Ar node
+with the apfs kernel extension.
+.Ar special
+is a volume's device as the APFS driver publishes it
+.Pq Pa /dev/disk Ns Ar N Ns Li s Ns Ar M ,
+or a container's.
+.Pp
+Volumes are always mounted read-only: writing is disabled in this release.
+.Bl -tag -width indent
+.It Fl o Ar options
+Mount options, separated by commas, as
+.Xr mount 8
+takes them.
+.Cm rw
+and
+.Cm nordonly
+are refused.
+.El
+.Sh DIAGNOSTICS
+.Nm
+exits 0 when the volume is mounted, and 1 otherwise, saying whether the
+apfs kernel extension is not loaded, the device does not hold an APFS volume
+it supports (an encrypted one, or one whose blocks are not 4096 bytes), or a
+read-write mount was asked for.
+.Sh SEE ALSO
+.Xr mount 8 ,
+.Xr umount 8 ,
+.Xr diskutil 8
