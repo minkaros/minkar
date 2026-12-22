@@ -805,9 +805,10 @@ commit `32717fabcb9dcad9aa00a54ef1f23e41ee64e849` (BSD; WebCore's `platform/mac`
 - The SPICE agent's port name (`VZConfiguration.m`, `spiceAgentPortName`): the value is the SPICE
   protocol's, not the vendor's or UTM's (the maintainer, 21 Dec 2026): the name of the virtio-serial
   port the guest's agent opens. The SPICE project's public documentation, the Spice User Manual
-  (https://www.spice-space.org/spice-user-manual.html, the agent's section), gives it in QEMU's
-  options for the agent, `-device virtserialport,chardev=spicechannel0,name=com.redhat.spice.0`
-  (cited without network in the clean room), and UTM's
+  (https://www.spice-space.org/spice-user-manual.html, section Agent, Configuration, Using QEMU),
+  gives it in QEMU's options for the agent, `-device virtserialport,chardev=vdagent,name=com.redhat.spice.0`
+  (checked against the page on 22 Dec 2026; the clean room had quoted it without network, with
+  `chardev=spicechannel0`), and UTM's
   `Configuration/UTMQemuConfiguration+Arguments.swift` (SHA-256
   `f3b7c907ace284ce72d947f50014f5d2a725a5ff202136b76bceadad773bc801`), line 1338, names QEMU's
   agent port the same. It held its own name and is now `com.redhat.spice.0`.

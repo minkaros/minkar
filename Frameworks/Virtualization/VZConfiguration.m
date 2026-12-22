@@ -475,16 +475,16 @@ VZ_COPYABLE
 /* The port name is the SPICE protocol's, not the vendor's: the name of the
    virtio-serial port the guest's SPICE agent (spice-vdagent) opens. The
    SPICE project's public documentation, the Spice User Manual
-   (https://www.spice-space.org/spice-user-manual.html, the agent's
-   section), gives it in QEMU's options for the agent:
-   "-device virtserialport,chardev=spicechannel0,name=com.redhat.spice.0".
+   (https://www.spice-space.org/spice-user-manual.html, section Agent,
+   Configuration, Using QEMU), gives it in QEMU's options for the agent:
+   "-device virtserialport,chardev=vdagent,name=com.redhat.spice.0".
    UTM 5.0.9 gives QEMU's agent port the same name:
    Configuration/UTMQemuConfiguration+Arguments.swift (Apache-2.0 by its own
    header; SHA-256
    f3b7c907ace284ce72d947f50014f5d2a725a5ff202136b76bceadad773bc801), line
    1338, "virtserialport,chardev=vdagent,name=com.redhat.spice.0". (Group
-   cr/unsourced-13, 21 Dec 2026; the manual was cited without network in
-   the clean room.) */
+   cr/unsourced-13, 21 Dec 2026; the manual's text checked against the
+   page on 22 Dec 2026.) */
 + (NSString *)spiceAgentPortName {
     return @"com.redhat.spice.0";
 }
