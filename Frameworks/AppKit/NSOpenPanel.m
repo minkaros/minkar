@@ -233,7 +233,10 @@ static NSString *openPanelText(NSString *english) {
       [self _setTitlebarHeight:39];
    for(NSWindowButton b=NSWindowCloseButton;b<=NSWindowZoomButton;b++)
       [[self standardWindowButton:b] setHidden:YES];
-   content=[browser contentViewWithMessage:_message prompt:_prompt multiple:_allowsMultipleSelection];
+   /* The app's accessory view goes above the buttons, as in the save
+      panel. */
+   content=[browser contentViewWithHeader:nil barButton:nil leftButton:nil accessory:[self accessoryView]
+      message:_message prompt:_prompt multiple:_allowsMultipleSelection];
    NSSize size=[content frame].size;
    [self setContentView:content];
    [self setContentSize:size];

@@ -28,10 +28,10 @@
  * enabled (one that can be chosen, or gone into). */
 @interface NSOpenPanelBrowser : NSObject
 -(instancetype)initWithPanel:(NSSavePanel *)panel;
--(NSView *)contentViewWithMessage:(NSString *)message prompt:(NSString *)prompt multiple:(BOOL)multiple;
-/* The same, for the save panel: its fields (header) above the bar, a
-   button at the bar's end (barButton), one at the bottom's left
-   (leftButton) and the app's accessory view above the bottom. */
+/* The panel's content: for the save panel, its fields (header) above the
+   bar, a button at the bar's end (barButton) and one at the bottom's left
+   (leftButton); for both panels, the app's accessory view above the
+   bottom. */
 -(NSView *)contentViewWithHeader:(NSView *)header barButton:(NSButton *)barButton leftButton:(NSButton *)leftButton
    accessory:(NSView *)accessory message:(NSString *)message prompt:(NSString *)prompt multiple:(BOOL)multiple;
 /* Shows a folder (added to the history unless it is the one shown). */

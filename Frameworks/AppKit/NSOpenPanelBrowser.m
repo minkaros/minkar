@@ -1186,10 +1186,6 @@ static NSArray *grouped(NSArray *entries, NSInteger group) {
    return b;
 }
 
--(NSView *)contentViewWithMessage:(NSString *)message prompt:(NSString *)prompt multiple:(BOOL)multiple {
-   return [self contentViewWithHeader:nil barButton:nil leftButton:nil accessory:nil message:message prompt:prompt multiple:multiple];
-}
-
 -(NSView *)contentViewWithHeader:(NSView *)header barButton:(NSButton *)barButton leftButton:(NSButton *)leftButton
    accessory:(NSView *)accessory message:(NSString *)message prompt:(NSString *)prompt multiple:(BOOL)multiple {
    CGFloat width=720, height=(header ? 250+NSHeight([header frame]) : 420)+(accessory ? NSHeight([accessory frame])+12 : 0);
