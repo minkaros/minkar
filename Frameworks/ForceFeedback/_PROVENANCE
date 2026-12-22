@@ -20,7 +20,7 @@ third-party code is imported, so NOTICE does not list it.
 - The values of FF_OK and the FFERR_ codes have no allowed source: they
   were first written as COM's S_OK, E_INVALIDARG and E_NOINTERFACE by
   their meanings, and on 19 Dec 2026 removed, as that is not a source.
-  None is defined (marked MINKAR-INTERFACE-UNSOURCED, Docs/Licensing.md);
+  None is defined (marked MINKAR-INTERFACE-UNSOURCED-WAITING, Docs/Licensing.md);
   the functions return COM's HRESULTs, whose values the tree's
   CoreFoundation gives (CFPlugInCOM.h, APSL 2.0).
 - FFEFFECT and FFCAPABILITIES are declared without their members: no

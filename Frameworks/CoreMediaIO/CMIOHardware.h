@@ -28,11 +28,13 @@ typedef struct CMIOObjectPropertyAddress {
 } CMIOObjectPropertyAddress;
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the values of the objects, the selectors and
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: the values of the objects, the selectors and
  * the result codes; no allowed input gives them, so none is defined.
  * Minkar has no CoreMediaIO devices: every property of every object reads
  * as empty (no bytes, no error), so the system object's device list is
  * empty. A NULL address or dataUsed is paramErr.
+ * Searched for in group cr/unsourced-11 (21 Dec 2026) without a source; not
+ * searched again (Docs/Licensing.md).
  */
 
 OSStatus CMIOObjectGetPropertyData(CMIOObjectID objectID, const CMIOObjectPropertyAddress *address,

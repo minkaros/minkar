@@ -205,12 +205,14 @@ sandbox_apply(sandbox_profile_t profile)
 }
 
 /*
- * MINKAR-INTERFACE-UNSOURCED: the arguments and the result of
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: the arguments and the result of
  * sandbox_apply_container. No source gives them (the tree's xnu tests use
  * sandbox_apply, not this). It reads no argument, applies nothing and
  * returns -1 with errno ENOTSUP, the failure convention of sandbox_apply in
  * those tests (T_ASSERT_POSIX_SUCCESS): a profile that cannot be applied
  * fails, it is never ignored. See Docs/Licensing.md.
+ * Searched for in group cr/unsourced-11 (21 Dec 2026) without a source; not
+ * searched again (Docs/Licensing.md).
  */
 int
 sandbox_apply_container(void)

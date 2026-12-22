@@ -16,10 +16,12 @@
 #include <minkar/stub.h>
 #include <string.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings of kColorSyncGenericRGBProfile
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings of kColorSyncGenericRGBProfile
    and of the four tag signatures: the documentation gives the names, not
    the strings. Each holds its own name (decided 16 Dec 2026); the tags'
-   ICC signatures, which ColorSyncProfileCopyTag looks for, are ICC.1's. */
+   ICC signatures, which ColorSyncProfileCopyTag looks for, are ICC.1's.
+   Searched for in group cr/unsourced-11 (21 Dec 2026) without a source; not
+   searched again (Docs/Licensing.md). */
 const CFStringRef kColorSyncGenericRGBProfile = CFSTR("kColorSyncGenericRGBProfile");
 const CFStringRef kColorSyncSigRedColorantTag = CFSTR("kColorSyncSigRedColorantTag");
 const CFStringRef kColorSyncSigGreenColorantTag = CFSTR("kColorSyncSigGreenColorantTag");

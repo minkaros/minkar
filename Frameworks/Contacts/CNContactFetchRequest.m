@@ -6,9 +6,10 @@
 
 #import <Contacts/CNContactFetchRequest.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings of the six keys; the
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings of the six keys; the
    documentation gives the names, not the strings. They hold their own
-   names (decided 16 Dec 2026). */
+   names (decided 16 Dec 2026). Searched for in group cr/unsourced-11 (21
+   Dec 2026) without a source; not searched again (Docs/Licensing.md). */
 NSString * const CNContactGivenNameKey = @"CNContactGivenNameKey";
 NSString * const CNContactFamilyNameKey = @"CNContactFamilyNameKey";
 NSString * const CNContactOrganizationNameKey = @"CNContactOrganizationNameKey";

@@ -19,7 +19,7 @@ code is imported, so NOTICE does not list it.
   iTerm2 3.7.8 (~/iterm2-libs-importados.tsv, 18 Dec 2026). The
   compatibility and current versions (1.0.0) have no source: Minkar's own.
 - The strings of the six keys and of CNErrorDomain have no source: each
-  holds its own name, marked MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md).
+  holds its own name, marked MINKAR-INTERFACE-UNSOURCED-WAITING (Docs/Licensing.md).
 - Behavior: Minkar has no contacts database, so access is restricted and
   the fetches are noisy stubs (NSUnimplementedMethod, <Foundation/NSRaise.h>)
   that fail with CNErrorCodeAuthorizationDenied. CNLabeledValue is not
@@ -33,4 +33,4 @@ code is imported, so NOTICE does not list it.
   (~/iterm2-selectores.txt). The me card is refused as the other fetches
   are (CNErrorCodeAuthorizationDenied). The strings of the three phonetic
   name keys the formatter's descriptor holds have no source: each holds
-  its own name, marked MINKAR-INTERFACE-UNSOURCED.
+  its own name, marked MINKAR-INTERFACE-UNSOURCED-WAITING.

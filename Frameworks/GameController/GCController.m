@@ -10,8 +10,10 @@
 #import <GameController/GameController.h>
 #include <math.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings; the documentation gives the
-   names, not the strings. Each holds its own name (decided 16 Dec 2026). */
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings; the documentation gives the
+   names, not the strings. Each holds its own name (decided 16 Dec 2026).
+   Searched for in group cr/unsourced-11 (21 Dec 2026) without a source; not
+   searched again (Docs/Licensing.md). */
 NSString *const GCControllerDidConnectNotification = @"GCControllerDidConnectNotification";
 NSString *const GCControllerDidDisconnectNotification = @"GCControllerDidDisconnectNotification";
 GCHapticsLocality const GCHapticsLocalityDefault = @"GCHapticsLocalityDefault";
@@ -19,8 +21,9 @@ GCHapticsLocality const GCHapticsLocalityLeftHandle = @"GCHapticsLocalityLeftHan
 GCHapticsLocality const GCHapticsLocalityRightHandle = @"GCHapticsLocalityRightHandle";
 GCHapticsLocality const GCHapticsLocalityLeftTrigger = @"GCHapticsLocalityLeftTrigger";
 GCHapticsLocality const GCHapticsLocalityRightTrigger = @"GCHapticsLocalityRightTrigger";
-/* MINKAR-INTERFACE-UNSOURCED: the value; the documentation describes an
-   infinite duration. */
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the value; the documentation describes an
+   infinite duration. Searched for in group cr/unsourced-11 (21 Dec 2026)
+   without a source; not searched again (Docs/Licensing.md). */
 const float GCHapticDurationInfinite = INFINITY;
 
 @implementation GCPhysicalInputProfile

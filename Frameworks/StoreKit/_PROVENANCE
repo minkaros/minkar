@@ -18,7 +18,7 @@ code is imported, so NOTICE does not list it.
   other classes are the ones those need (their superclasses, the
   response, the product, the transaction).
 - The string of SKErrorDomain has no source: it holds its own name,
-  marked MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md).
+  marked MINKAR-INTERFACE-UNSOURCED-WAITING (Docs/Licensing.md).
 - Behavior: Minkar has no app store. canMakePayments is NO. A product
   request, a payment and restoring purchases are noisy stubs
   (NSUnimplementedMethod) that fail as the documentation describes a

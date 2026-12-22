@@ -322,9 +322,11 @@ void CGContextSetAllowsFontSmoothing(CGContextRef context,bool allowsFontSmoothi
 }
 
 /* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
-   MINKAR-INTERFACE-UNSOURCED: the signatures of these two; only the names
+   MINKAR-INTERFACE-UNSOURCED-WAITING: the signatures of these two; only the names
    are known (an app's imports). The style is kept with the context and
-   read back; text is drawn as without it. */
+   read back; text is drawn as without it. Searched for in group
+   cr/unsourced-9 (20 Dec 2026) without a source; not searched again
+   (Docs/Licensing.md). */
 static char kFontSmoothingStyleKey;
 
 void CGContextSetFontSmoothingStyle(CGContextRef context,int style) {

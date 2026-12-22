@@ -11,11 +11,13 @@
 #import <Contacts/CNContactFetchRequest.h>
 #import <Foundation/NSRaise.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings of the phonetic name keys (the
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings of the phonetic name keys (the
    documented CNContactPhoneticGivenNameKey, CNContactPhoneticFamilyNameKey
    and CNContactPhoneticOrganizationNameKey): the documentation gives the
    names, not the strings. They hold their own names, as the other keys
-   (decided 16 Dec 2026); not exported yet. */
+   (decided 16 Dec 2026); not exported yet. Searched for in group
+   cr/unsourced-11 (21 Dec 2026) without a source; not searched again
+   (Docs/Licensing.md). */
 static NSString * const phoneticGivenNameKey = @"CNContactPhoneticGivenNameKey";
 static NSString * const phoneticFamilyNameKey = @"CNContactPhoneticFamilyNameKey";
 static NSString * const phoneticOrganizationNameKey = @"CNContactPhoneticOrganizationNameKey";

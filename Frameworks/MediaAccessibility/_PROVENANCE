@@ -13,6 +13,6 @@ third-party code is imported, so NOTICE does not list it.
   (~/vscodium-libs-importados.tsv, 19 Dec 2026); the versions, 1.0.0 and
   62.0.0, from its load command (~/vscodium-libs-versiones.tsv).
 - The notification's string has no source: it holds its own name,
-  marked MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md).
+  marked MINKAR-INTERFACE-UNSOURCED-WAITING (Docs/Licensing.md).
 - Behavior: Minkar has no caption appearance settings, so the
   notification is never posted.

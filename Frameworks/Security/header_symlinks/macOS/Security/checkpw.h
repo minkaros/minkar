@@ -8,12 +8,14 @@
  * goes on only on CHECKPW_SUCCESS, and Minkar's checkpw_internal
  * (minkar/authd/checkpw.c).
  *
- * MINKAR-INTERFACE-UNSOURCED: the four values. No allowed input gives
+ * MINKAR-INTERFACE-UNSOURCED-WAITING: the four values. No allowed input gives
  * them, and they cannot be measured: the clean-room reference build
  * exports no checkpw() (clean-room group libsystem_info, 11 Dec 2026).
  * The values written there (0, -1, -2, -3) are kept because apps use this
  * interface; their only recorded origin is the incident of 1 Dec 2026,
  * and they have no allowed source.
+ * Searched for in group cr/unsourced-9 (20 Dec 2026) without a source; not
+ * searched again (Docs/Licensing.md).
  */
 
 #ifndef _SECURITY_CHECKPW_H_

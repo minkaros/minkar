@@ -347,9 +347,10 @@ CGSConnectionID _CGSDefaultConnection(void)
     return SLSMainConnectionID();
 }
 
-/* MINKAR-INTERFACE-UNSOURCED: the signature; only the name is known (an
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the signature; only the name is known (an
    app's imports). The process has one connection, which every thread
-   shares. */
+   shares. Searched for in group cr/unsourced-9 (20 Dec 2026) without a
+   source; not searched again (Docs/Licensing.md). */
 extern CGSConnectionID CGSDefaultConnectionForThread(void);
 
 CGSConnectionID CGSDefaultConnectionForThread(void)

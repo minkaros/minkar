@@ -12,9 +12,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSAttributedString.h>
 
 /* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
-   MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
+   MINKAR-INTERFACE-UNSOURCED-WAITING: the string; the documentation gives the
    name, not the string, and no source in the tree has it. It holds its
-   own name (decided 16 Dec 2026). */
+   own name (decided 16 Dec 2026). Searched for in group cr/unsourced-9 (20
+   Dec 2026) without a source; not searched again (Docs/Licensing.md). */
 NSString *const NSPresentationIntentAttributeName=@"NSPresentationIntentAttributeName";
 #import <Foundation/NSMutableAttributedString.h>
 #import <Foundation/NSString.h>

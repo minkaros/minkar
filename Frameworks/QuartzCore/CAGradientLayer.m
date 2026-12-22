@@ -7,9 +7,10 @@
 #import <QuartzCore/CAGradientLayer.h>
 #import <math.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings; the documentation gives the
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings; the documentation gives the
    names only. Each holds its own name (decided 16 Dec 2026); see
-   Docs/Licensing.md. */
+   Docs/Licensing.md. Searched for in group cr/unsourced-9 (20 Dec 2026)
+   without a source; not searched again (Docs/Licensing.md). */
 NSString *const kCAGradientLayerAxial=@"kCAGradientLayerAxial";
 NSString *const kCAGradientLayerRadial=@"kCAGradientLayerRadial";
 NSString *const kCAGradientLayerConic=@"kCAGradientLayerConic";

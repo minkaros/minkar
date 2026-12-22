@@ -873,10 +873,12 @@ static char kWKDataStoreIdentifierKey;
                 stringByAppendingPathComponent:identifier] stringByAppendingPathComponent:@"WebKit"];
             NSUUID *storeIdentifier = objc_getAssociatedObject(self, &kWKDataStoreIdentifierKey);
             if (storeIdentifier != nil) {
-                /* MINKAR-INTERFACE-UNSOURCED: the directory of the stores
+                /* MINKAR-INTERFACE-UNSOURCED-WAITING: the directory of the stores
                    with an identifier ("WebsiteDataStore", the class's
                    subject), and each one's name, the identifier's
-                   UUIDString. */
+                   UUIDString. Searched for in group cr/unsourced-9 (20 Dec
+                   2026) without a source; not searched again
+                   (Docs/Licensing.md). */
                 NSString *store = [@"WebsiteDataStore" stringByAppendingPathComponent:storeIdentifier.UUIDString];
                 data = [data stringByAppendingPathComponent:store];
                 cache = [cache stringByAppendingPathComponent:store];
