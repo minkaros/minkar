@@ -8,6 +8,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <sys/param.h>
 #import <AppKit/NSToolbarItem.h>
+#import <AppKit/NSLayoutConstraint.h>
+#import <AppKit/NSRaise.h>
 #import <AppKit/NSToolbar.h>
 #import <AppKit/NSToolbarItemView.h>
 #import <AppKit/NSMenuItem.h>
@@ -40,6 +42,10 @@ extern NSSize _NSToolbarIconSizeSmall;
 -(void)itemSizeDidChange;
 -(NSDictionary *)_labelAttributes;
 -(NSDictionary *)_labelAttributesForSizeMode:(NSToolbarSizeMode)sizeMode;
+@end
+
+@interface NSToolbar (NSToolbarItemSize)
+-(void)itemSizeDidChange;
 @end
 
 @implementation NSToolbarItem
@@ -156,6 +162,8 @@ extern NSSize _NSToolbarIconSizeSmall;
    [_paletteLabel release];
    [_menuFormRepresentation release];
    [_view release];
+   [_title release];
+   [_toolTip release];
    [super dealloc];
 }
 
@@ -170,6 +178,8 @@ extern NSSize _NSToolbarIconSizeSmall;
    copy->_paletteLabel=[_paletteLabel copy];
    copy->_menuFormRepresentation=[_menuFormRepresentation copy];
    copy->_view=[_view copy];
+   copy->_title=[_title copy];
+   copy->_toolTip=[_toolTip copy];
 
    return copy;
 }
@@ -216,11 +226,27 @@ extern NSSize _NSToolbarIconSizeSmall;
    return _view;
 }
 
+/* A view given without a size: what it measures now (its image or title
+   may have been set since), its frame made that size. */
+-(NSSize)_measuredViewSize {
+   NSSize size=[_view fittingSize];
+
+   if((size.width<=0 || size.height<=0) && [_view respondsToSelector:@selector(sizeToFit)]){
+    [(id)_view sizeToFit];
+    size=[_view frame].size;
+   }
+   return size;
+}
+
 -(NSSize)minSize {
+   if(_measuresView && _view!=nil)
+    return [self _measuredViewSize];
    return _minSize;
 }
 
 -(NSSize)maxSize {
+   if(_measuresView && _view!=nil)
+    return [self _measuredViewSize];
    return _maxSize;
 }
 
@@ -240,6 +266,9 @@ extern NSSize _NSToolbarIconSizeSmall;
     // Changing a toolbar item doesn't change the height of the toolbar - so this call is not helping
     // [_toolbar itemSizeDidChange];
 
+   /* A measured view's size follows its image and title: laid out again. */
+   if(_measuresView && _view!=nil)
+    [_toolbar itemSizeDidChange];
    [_enclosingView setNeedsDisplay:YES];
 }
 
@@ -269,20 +298,31 @@ extern NSSize _NSToolbarIconSizeSmall;
    view=[view retain];
    [_view release];
    _view=view;
+   /* A view given with a size sets the item's; one given without (an
+      NSButton made with -init) is measured, as the documentation says of
+      the deprecated minSize/maxSize: "let the system automatically
+      measure the size of the view". */
+   _measuresView=NO;
    if(view!=nil){
-    _minSize=[_view frame].size;
-    _maxSize=[_view frame].size;
+    NSSize size=[_view frame].size;
+
+    /* -[NSView init] makes a 1-point square here: no size either. */
+    _measuresView=(size.width<=1 && size.height<=1);
+    _minSize=size;
+    _maxSize=size;
    }
    [_enclosingView setSubview:_view];
    [self _didChange];
 }
 
 -(void)setMinSize:(NSSize)size {
+   _measuresView = NO;
    _minSize = size;
    [self _didChange];
 }
 
 -(void)setMaxSize:(NSSize)size {
+   _measuresView = NO;
    _maxSize = size;
    [self _didChange];
 }
@@ -337,6 +377,38 @@ extern NSSize _NSToolbarIconSizeSmall;
 
 -(NSString *)toolTip  {
    return _toolTip;
+}
+
+-(NSString *)title {
+   if([_view respondsToSelector:@selector(title)])
+    return [(id)_view title];
+   return _title;
+}
+
+-(void)setTitle:(NSString *)title {
+   title=[title copy];
+   [_title release];
+   _title=title;
+   if([_view respondsToSelector:@selector(setTitle:)])
+    [(id)_view setTitle:title];
+   else if(_view==nil)
+    NSUnimplementedMethod();	/* an item without a view does not show it yet */
+   [self _didChange];
+}
+
+-(BOOL)isBordered {
+   if([_view respondsToSelector:@selector(isBordered)])
+    return [(id)_view isBordered];
+   return _bordered;
+}
+
+-(void)setBordered:(BOOL)bordered {
+   _bordered=bordered;
+   if([_view respondsToSelector:@selector(setBordered:)])
+    [(id)_view setBordered:bordered];
+   else if(_view==nil)
+    NSUnimplementedMethod();	/* an item without a view draws no border yet */
+   [self _didChange];
 }
 
 -(void)setImage:(NSImage *)image {
@@ -479,11 +551,11 @@ extern NSSize _NSToolbarIconSizeSmall;
 }
 
 -(NSSize)sizeForSizeMode:(NSToolbarSizeMode)sizeMode displayMode:(NSToolbarDisplayMode)displayMode  {
-   return [self sizeForSizeMode:sizeMode displayMode:displayMode minSize:_minSize maxSize:_maxSize];
+   return [self sizeForSizeMode:sizeMode displayMode:displayMode minSize:[self minSize] maxSize:[self maxSize]];
 }
 
 -(NSSize)constrainedSize {
-   return [self sizeForSizeMode:[_toolbar sizeMode] displayMode:[_toolbar displayMode] minSize:_minSize maxSize:_maxSize];
+   return [self sizeForSizeMode:[_toolbar sizeMode] displayMode:[_toolbar displayMode] minSize:[self minSize] maxSize:[self maxSize]];
 }
 
 -(void)_setItemViewFrame:(NSRect)rect {
@@ -492,7 +564,7 @@ extern NSSize _NSToolbarIconSizeSmall;
 
 -(CGFloat)_expandWidth:(CGFloat)width {
    if([self view]!=nil){
-    return MIN(width,_maxSize.width);
+    return MIN(width,[self maxSize].width);
    }
 
    if([_itemIdentifier isEqualToString:NSToolbarFlexibleSpaceItemIdentifier])

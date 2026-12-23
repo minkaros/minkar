@@ -50,6 +50,9 @@ APPKIT_EXPORT NSString *const NSToolbarSpaceItemIdentifier;
     NSInteger _visibilityPriority;
     BOOL _autovalidates;
     BOOL _isEnabled;
+    NSString *_title;
+    BOOL _bordered;
+    BOOL _measuresView;
 }
 
 - initWithItemIdentifier:(NSString *)identifier;
@@ -82,6 +85,10 @@ APPKIT_EXPORT NSString *const NSToolbarSpaceItemIdentifier;
 @property NSInteger tag;
 - (BOOL)isEnabled;
 @property (copy) NSString *toolTip;
+/* API 19 (10.15): set on an item with a view of its own, they update the
+   view's property of the same name, if it has one. */
+@property (copy) NSString *title;
+@property (getter=isBordered) BOOL bordered;
 
 - (void)setImage:(NSImage *)image;
 - (void)setTarget:target;
