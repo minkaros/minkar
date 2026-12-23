@@ -31,6 +31,9 @@ SOFTWARE. */
 #import <fontconfig.h>
 
 #include <SkyLight/SkyLight.h>
+#import <CoreGraphics/CGDirectDisplay.h>
+
+void NSCursorMouseDidMove(void);
 
 extern int _CGUsesSkyLight(void);
 
@@ -209,12 +212,16 @@ static NSRect screenFrame(CGDirectDisplayID display, CGFloat mainHeight, NSRect 
    return 0.5;
 }
 
+/* The cursor through Core Graphics, whose hide count each call raises and
+   lowers (CGDisplayHideCursor and CGDisplayShowCursor): it shows again
+   when every hide has had its show, and a show without a hide is not kept
+   for later. */
 -(void)hideCursor {
-   NSUnimplementedMethod();
+   CGDisplayHideCursor(CGMainDisplayID());
 }
 
 -(void)unhideCursor {
-   NSUnimplementedMethod();
+   CGDisplayShowCursor(CGMainDisplayID());
 }
 
 // Arrow, IBeam, HorizontalResize, VerticalResize
@@ -280,6 +287,11 @@ static NSRect screenFrame(CGDirectDisplayID display, CGFloat mainHeight, NSRect 
              }
              pointerPos = p;
          }
+
+         /* A cursor hidden until the mouse moves shows again. */
+         if(dequeue && (NSEventMaskFromType([result type]) & (NSMouseMovedMask | NSLeftMouseDraggedMask |
+            NSRightMouseDraggedMask | NSOtherMouseDraggedMask)))
+             NSCursorMouseDidMove();
 
         if(dequeue)
             [_eventQueue removeObjectAtIndex:0];
