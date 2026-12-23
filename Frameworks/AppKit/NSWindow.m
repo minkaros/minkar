@@ -1889,13 +1889,24 @@ static char standardButtonsKey;
    return YES;
 }
 
+/* The documentation: whether other processes may read (capture) the
+   window's contents; NSWindowSharingReadOnly unless set. The type is kept
+   and read back. The window server cannot leave a window out of captures
+   yet (it reports every window as read-only, and has no operation to
+   change that), so NSWindowSharingNone is a noisy stub for that part:
+   other processes' captures still show the window. */
+static char sharingTypeKey;
+
 -(NSWindowSharingType)sharingType {
-   NSUnimplementedMethod();
-   return 0;
+   NSNumber *value=objc_getAssociatedObject(self,&sharingTypeKey);
+
+   return (value!=nil)?(NSWindowSharingType)[value unsignedIntegerValue]:NSWindowSharingReadOnly;
 }
 
 -(void)setSharingType:(NSWindowSharingType)type {
-   NSUnimplementedMethod();
+   objc_setAssociatedObject(self,&sharingTypeKey,[NSNumber numberWithUnsignedInteger:type],OBJC_ASSOCIATION_RETAIN);
+   if(type==NSWindowSharingNone)
+    _minkar_stub("-[NSWindow setSharingType:] NSWindowSharingNone (not left out of captures)",__builtin_return_address(0));
 }
 
 -(BOOL)isDocumentEdited {
