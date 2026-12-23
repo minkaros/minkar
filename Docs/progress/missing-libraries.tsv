@@ -4,7 +4,6 @@
 # Docs/Compatibility.md ("bmake progress").
 app	result	missing	libraries
 KeePassXC	window	0	
-IINA	window	0	
 Cyberduck	window	0	
 UTM	no-load	1	libsasl2.2.dylib
 VSCodium	window	0	
