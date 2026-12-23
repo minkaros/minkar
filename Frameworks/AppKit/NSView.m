@@ -962,8 +962,15 @@ static inline void buildTransformsIfNeeded(NSView *self) {
    return NO;
 }
 
+/* The documentation: the closest view both are in (either of the two, if
+   one is inside the other); nil when they have none, as views of two
+   windows do. */
 -(NSView *)ancestorSharedWithView:(NSView *)view {
-   NSUnimplementedMethod();
+   NSView *check;
+
+   for(check=self;check!=nil;check=[check superview])
+    if(view!=nil && [view isDescendantOf:check])
+     return check;
    return nil;
 }
 
