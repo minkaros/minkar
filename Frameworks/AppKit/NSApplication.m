@@ -59,6 +59,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <objc/message.h>
 #import <pthread.h>
 #include <dlfcn.h>
+#import <AppKit/NSLayoutProfile.h>
 
 /* NSWindowRestoration.m */
 BOOL _NSQuitKeepsWindows(BOOL other);
@@ -451,6 +452,8 @@ extern void _CGDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSum
     if(NSApp)
         NSAssert(!NSApp, @"NSApplication is a singleton");
     NSApp=[self retain];
+    /* The layout profile is chosen once, before the first window. */
+    (void)_NSLayoutProfileCurrent();
 
     if(pipe(_machEventPipe) != 0) {
         NSLog(@"pipe: %s", strerror(errno));
