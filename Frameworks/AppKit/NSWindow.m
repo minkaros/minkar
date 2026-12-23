@@ -32,6 +32,7 @@
 
 #import <CoreGraphics/CGDirectDisplay.h>
 #import <objc/runtime.h>
+#import "NSAnimation/NSAnimator.h"
 #import <CoreGraphics/CGWindow.h>
 #import <QuartzCore/CAMetalLayerPrivate.h>
 #import <Onyx2D/O2Surface.h>
@@ -4561,11 +4562,21 @@ void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *
     return NSWindowUserTabbingPreferenceManual;
    return NSWindowUserTabbingPreferenceInFullScreen;
 }
--(instancetype)animator { return self; }
--(NSDictionary *)animations { return [NSDictionary dictionary]; }
--(void)setAnimations:(NSDictionary *)animations { }
--animationForKey:(NSString *)key { return nil; }
-+defaultAnimationForKey:(NSString *)key { return nil; }
+/* A window's animator moves its opacity (NSAnimator.m); a frame given
+   through it (-setFrame:display:) is set at once. */
+-(instancetype)animator { return NSAnimatorProxyForObject(self); }
+-(NSDictionary *)animations { return NSAnimatorAnimationsOfObject(self); }
+-(void)setAnimations:(NSDictionary *)animations { NSAnimatorSetAnimationsOfObject(self,animations); }
+-animationForKey:(NSString *)key {
+   id animation=[[self animations] objectForKey:key];
+
+   return (animation!=nil)?animation:[[self class] defaultAnimationForKey:key];
+}
++defaultAnimationForKey:(NSString *)key {
+   if([key isEqualToString:@"alphaValue"])
+    return NSAnimatorDefaultAnimationForKey(key);
+   return nil;
+}
 -(CGFloat)backingScaleFactor {
    NSScreen *screen=[self screen]?[self screen]:[NSScreen mainScreen];
    CGFloat scale=[screen backingScaleFactor];

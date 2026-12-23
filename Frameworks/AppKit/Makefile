@@ -17,6 +17,7 @@ SRCS = \
     NSAlertPanel.m \
     NSAnimation/NSAnimation.m \
     NSAnimation/NSAnimationContext.m \
+    NSAnimation/NSAnimator.m \
     NSAnimation/NSViewAnimation.m \
     NSApplication.m \
     NSApplicationScripting.m \

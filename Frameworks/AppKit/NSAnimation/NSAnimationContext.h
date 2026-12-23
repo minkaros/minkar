@@ -10,8 +10,9 @@
 
 /* Groups of animated changes: a stack of contexts per thread, each with
    its duration, timing function and completion handler. Changes made
-   through animator proxies take effect at once; the completion runs on
-   the main queue once the group's duration has passed. */
+   through animator proxies move over the group's duration (at once when
+   it is 0); the completion runs on the main queue, once, after the
+   group's animations have ended. */
 @interface NSAnimationContext : NSObject {
     NSTimeInterval _duration;
     CAMediaTimingFunction *_timingFunction;

@@ -28,6 +28,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <SkyLight/SkyLight.h>
 #include <math.h>
 #import "NSLayout/NSLayoutInternal.h"
+#import "NSAnimation/NSAnimator.h"
+#import <Foundation/NSSet.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSWindow-Private.h>
@@ -3530,23 +3532,34 @@ drawn:
    NSUnimplementedMethod();
 }
 
+/* The keys a view animates through its animator: those the documentation
+   of NSView and NSAnimatablePropertyContainer names for a view, whose
+   values are numbers or geometry. A subclass adds its own by overriding
+   this. */
 +defaultAnimationForKey:(NSString *)key {
-   NSUnimplementedMethod();
+   static NSSet *keys=nil;
+
+   if(keys==nil)
+    keys=[[NSSet alloc] initWithObjects:@"alphaValue",@"frame",@"frameOrigin",@"frameSize",@"bounds",nil];
+   if(key!=nil && [keys containsObject:key])
+    return NSAnimatorDefaultAnimationForKey(key);
    return nil;
 }
 
+/* Changes through the proxy are animated (NSAnimator.m). */
 -animator {
-   NSUnimplementedMethod();
-    // should return animating proxy. returning self does not animate.
-   return self;
+   return NSAnimatorProxyForObject(self);
 }
 
 -(NSDictionary *)animations {
    return _animations;
 }
 
+/* The view's own animation for the key, else its class's default. */
 -animationForKey:(NSString *)key {
-   return [_animations objectForKey:key];
+   id animation=[_animations objectForKey:key];
+
+   return (animation!=nil)?animation:[[self class] defaultAnimationForKey:key];
 }
 
 -(void)setAnimations:(NSDictionary *)dictionary {

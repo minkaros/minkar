@@ -3,6 +3,7 @@
  * Part of Minkar.
  */
 #import "NSLayoutInternal.h"
+#import "NSAnimation/NSAnimator.h"
 
 @implementation NSLayoutConstraint
 
@@ -293,10 +294,19 @@ NSDictionary *_NSDictionaryOfVariableBindings(NSString *keys,id firstValue,...) 
    return result;
 }
 
+/* A constraint's animator moves its constant (NSAnimator.m). */
 @implementation NSLayoutConstraint (MinkarAnimator)
--(instancetype)animator { return self; }
--(NSDictionary *)animations { return [NSDictionary dictionary]; }
--(void)setAnimations:(NSDictionary *)animations { }
--animationForKey:(NSString *)key { return nil; }
-+defaultAnimationForKey:(NSString *)key { return nil; }
+-(instancetype)animator { return NSAnimatorProxyForObject(self); }
+-(NSDictionary *)animations { return NSAnimatorAnimationsOfObject(self); }
+-(void)setAnimations:(NSDictionary *)animations { NSAnimatorSetAnimationsOfObject(self,animations); }
+-animationForKey:(NSString *)key {
+   id animation=[[self animations] objectForKey:key];
+
+   return (animation!=nil)?animation:[[self class] defaultAnimationForKey:key];
+}
++defaultAnimationForKey:(NSString *)key {
+   if([key isEqualToString:@"constant"])
+    return NSAnimatorDefaultAnimationForKey(key);
+   return nil;
+}
 @end

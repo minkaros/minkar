@@ -776,8 +776,8 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 //private
 APPKIT_EXPORT NSNotificationName const NSWindowWillAnimateNotification NS_SWIFT_NAME(NSWindow.willAnimateNotification);
 APPKIT_EXPORT NSNotificationName const NSWindowAnimatingNotification NS_SWIFT_NAME(NSWindow.animatingNotification);
-/* Minkar: a window's animator (changes through it take effect at once,
-   as views' do) and its backing scale (API 10.7). */
+/* Minkar: a window's animator (its opacity moves through it, as a
+   view's properties do) and its backing scale (API 10.7). */
 @interface NSWindow (MinkarWindowExtras) <NSAnimatablePropertyContainer>
 /* AppleWindowTabbingMode (always, fullscreen, the default, or manual),
    which the Dock pane sets. */

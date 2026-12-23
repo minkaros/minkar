@@ -165,7 +165,7 @@ APPKIT_EXPORT const CGFloat NSViewNoIntrinsicMetric;
 - (void)layoutIfNeeded;
 @end
 
-/* Minkar: a constraint's animator; its constant changes at once. */
+/* Minkar: a constraint's animator; its constant moves through it. */
 @interface NSLayoutConstraint (MinkarAnimator) <NSAnimatablePropertyContainer>
 - (instancetype)animator;
 @end
