@@ -340,11 +340,31 @@ void _NSForgetCursorImages(void) {
    [[NSDisplay currentDisplay] unhideCursor];
 }
 
+/* Hidden until the mouse moves, or until this is called with NO: one hide
+   of the cursor's count, however many times it is asked for, so that the
+   count stays balanced (it was a hide for YES and a show for NO, and
+   nothing showed the cursor when the mouse moved). */
+static BOOL hiddenUntilMouseMoves=NO;
+
 +(void)setHiddenUntilMouseMoves:(BOOL)flag {
+   BOOL change;
+
+   @synchronized(self){
+    change=(flag!=hiddenUntilMouseMoves);
+    hiddenUntilMouseMoves=flag;
+   }
+   if(!change)
+    return;
    if(flag)
     [self hide];
    else
     [self unhide];
+}
+
+/* Called as a mouse movement is taken from the event queue (NSDisplay.m). */
+void NSCursorMouseDidMove(void) {
+   if(hiddenUntilMouseMoves)
+    [NSCursor setHiddenUntilMouseMoves:NO];
 }
 
 -initWithImage:(NSImage *)image foregroundColorHint:(NSColor *)foregroundHint backgroundColorHint:(NSColor *)backgroundHint hotSpot:(NSPoint)hotSpot {
