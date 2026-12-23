@@ -819,7 +819,10 @@ static NSString * const NSAutomaticApplicationMenu = @"NSAutomaticApplicationMen
     if([first representedObject] != NSAutomaticApplicationMenu)
      [first setTitle:applicationMenuTitle()];
    }
-   else if([first hasSubmenu] && [[first submenu] _name] == nil) {
+   /* A compiled nib names its app menu _NSAppleMenu; an app that sets
+      the nib's menu itself (its NSApplication's menu outlet: Cyberduck)
+      gives it with that name. */
+   else if([first hasSubmenu] && ([[first submenu] _name] == nil || [[[first submenu] _name] isEqualToString:@"_NSAppleMenu"])) {
     [[first submenu] setValue:@"NSAppleMenu" forKey:@"name"];
     [first setTitle:applicationMenuTitle()];
    }
