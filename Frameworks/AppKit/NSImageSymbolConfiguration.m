@@ -7,6 +7,9 @@
  * are drawings without weights, so a configuration sizes the image (its
  * point size, its scale) and colors a template one with its hierarchical
  * color or the first of its palette; the weight is kept and reported.
+ * They are drawn in one color already: preferring monochrome or
+ * multicolor is kept and reported, the later one of the two winning when
+ * configurations are combined.
  */
 
 #import <AppKit/NSImageSymbolConfiguration.h>
@@ -67,6 +70,12 @@
     return c;
 }
 
++ (instancetype)configurationPreferringMonochrome {
+    NSImageSymbolConfiguration *c = [[[self alloc] init] autorelease];
+    c->_prefersMonochrome = YES;
+    return c;
+}
+
 - (void)dealloc {
     [_textStyle release];
     [_hierarchicalColor release];
@@ -100,8 +109,10 @@
         [c->_paletteColors release];
         c->_paletteColors = [other->_paletteColors copy];
     }
-    if (other->_prefersMulticolor)
-        c->_prefersMulticolor = YES;
+    if (other->_prefersMulticolor || other->_prefersMonochrome) {
+        c->_prefersMulticolor = other->_prefersMulticolor;
+        c->_prefersMonochrome = other->_prefersMonochrome;
+    }
     return c;
 }
 
@@ -114,6 +125,7 @@
     c->_hierarchicalColor = [_hierarchicalColor retain];
     c->_paletteColors = [_paletteColors copy];
     c->_prefersMulticolor = _prefersMulticolor;
+    c->_prefersMonochrome = _prefersMonochrome;
     return c;
 }
 
@@ -125,7 +137,7 @@
            (o->_textStyle == _textStyle || [o->_textStyle isEqual:_textStyle]) &&
            (o->_hierarchicalColor == _hierarchicalColor || [o->_hierarchicalColor isEqual:_hierarchicalColor]) &&
            (o->_paletteColors == _paletteColors || [o->_paletteColors isEqual:_paletteColors]) &&
-           o->_prefersMulticolor == _prefersMulticolor;
+           o->_prefersMulticolor == _prefersMulticolor && o->_prefersMonochrome == _prefersMonochrome;
 }
 
 - (NSUInteger)hash {
@@ -140,6 +152,7 @@
     [coder encodeObject:_hierarchicalColor forKey:@"NSHierarchicalColor"];
     [coder encodeObject:_paletteColors forKey:@"NSPaletteColors"];
     [coder encodeBool:_prefersMulticolor forKey:@"NSPrefersMulticolor"];
+    [coder encodeBool:_prefersMonochrome forKey:@"NSPrefersMonochrome"];
 }
 
 - (instancetype)initWithCoder:(NSCoder *)coder {
@@ -151,6 +164,7 @@
         _hierarchicalColor = [[coder decodeObjectForKey:@"NSHierarchicalColor"] retain];
         _paletteColors = [[coder decodeObjectForKey:@"NSPaletteColors"] copy];
         _prefersMulticolor = [coder decodeBoolForKey:@"NSPrefersMulticolor"];
+        _prefersMonochrome = [coder decodeBoolForKey:@"NSPrefersMonochrome"];
     }
     return self;
 }
