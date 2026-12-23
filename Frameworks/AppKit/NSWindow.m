@@ -213,6 +213,13 @@ const float WSWindowEdgePad = 2;
  */
 extern int _CGUsesSkyLight(void);
 
+/* NSApplication.m: preventWindowOrdering for the latest mouse-down. */
+extern void _NSApplicationAllowWindowOrdering(void);
+extern BOOL _NSApplicationWindowOrderingPrevented(void);
+/* The window whose click ordering waits for the mouse to go up (not
+   retained: it is cleared before the window could go). */
+static NSWindow *_NSWindowOrderingDelayedFor;
+
 static NSMutableDictionary *slsWindows;	/* window number -> SLSWindowID */
 static NSMutableSet *slsShown;		/* window numbers ordered in */
 static NSMutableDictionary *slsDragRegions;	/* window number -> last region sent */
@@ -579,6 +586,8 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
 }
 
 -(void)dealloc {
+   if(_NSWindowOrderingDelayedFor==self)
+    _NSWindowOrderingDelayedFor=nil;
     if(_NSMouseMovedWindow==self)
      _NSMouseMovedWindow=nil;
     if(_NSCursorAreaWindow==self)
@@ -2931,6 +2940,21 @@ static void sendAppearance(NSView *view,SEL selector) {
    NSUnimplementedMethod();
 }
 
+/* A click's ordering: key and in front (see sendEvent:). */
+-(void)_orderForClick {
+   if(![self isKeyWindow] && [self canBecomeKeyWindow])
+    [self makeKeyAndOrderFront:self];
+   else if([self isVisible])
+    [self orderFront:self];
+}
+
+/* A delayed click's ordering, once the mouse is up, unless prevented. */
+-(void)_orderForDelayedClick {
+   _NSWindowOrderingDelayedFor=nil;
+   if(!_NSApplicationWindowOrderingPrevented())
+    [self _orderForClick];
+}
+
 -(void)sendEvent:(NSEvent *)event {
 
     // Some events can cause our window to be destroyed
@@ -3003,11 +3027,16 @@ static void sendAppearance(NSView *view,SEL selector) {
         /* A click in a window that is not key makes it key and brings it
          * to the front (the window server does not reorder windows). A
          * key window comes to the front too: it may be behind another
-         * app's windows, each app keeping its own key window. */
-        if(![self isKeyWindow] && [self canBecomeKeyWindow])
-            [self makeKeyAndOrderFront:self];
-        else if([self isVisible])
-            [self orderFront:self];
+         * app's windows, each app keeping its own key window. A view
+         * that delays this (shouldDelayWindowOrderingForEvent:) has it
+         * done when the mouse goes up, unless its mouseDown: prevents it
+         * (NSApplication's preventWindowOrdering). */
+        BOOL delayOrdering=(view!=nil && [view shouldDelayWindowOrderingForEvent:event]);
+
+        _NSApplicationAllowWindowOrdering();
+        _NSWindowOrderingDelayedFor=nil;
+        if(!delayOrdering)
+            [self _orderForClick];
 
         if([view acceptsFirstResponder]){
             if([view needsPanelToBecomeKey]) {
@@ -3016,12 +3045,19 @@ static void sendAppearance(NSView *view,SEL selector) {
         }
 
         // Event goes to view, not first responder
+        if(delayOrdering)
+            _NSWindowOrderingDelayedFor=self;
         [view mouseDown:event];
         _mouseDownLocationInWindow=[event locationInWindow];
+        /* The view may have followed the mouse until it went up. */
+        if(_NSWindowOrderingDelayedFor==self && [[NSApp currentEvent] type]==NSLeftMouseUp)
+            [self _orderForDelayedClick];
      }
      break;
 
     case NSLeftMouseUp:
+     if(_NSWindowOrderingDelayedFor==self)
+      [self _orderForDelayedClick];
      [[_backgroundView hitTest:_mouseDownLocationInWindow] mouseUp:event];
      _mouseDownLocationInWindow=NSMakePoint(NAN,NAN);
      break;

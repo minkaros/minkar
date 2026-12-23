@@ -720,8 +720,23 @@ extern void _CGDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSum
   return result;
 }
 
+/* The documentation: the window of the latest mouse-down is not brought
+   to the front for it. NSWindow delays that ordering until the mouse goes
+   up when the view clicked asks it to (shouldDelayWindowOrderingForEvent:),
+   and this is how a view's mouseDown: then cancels it; a click whose
+   ordering was not delayed has ordered its window already. */
+static BOOL windowOrderingPrevented;
+
+void _NSApplicationAllowWindowOrdering(void) {
+   windowOrderingPrevented=NO;
+}
+
+BOOL _NSApplicationWindowOrderingPrevented(void) {
+   return windowOrderingPrevented;
+}
+
 -(void)preventWindowOrdering {
-   NSUnimplementedMethod();
+   windowOrderingPrevented=YES;
 }
 
 -(void)unregisterDelegate {
