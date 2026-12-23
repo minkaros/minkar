@@ -56,6 +56,13 @@ far it got when it stops at window.
 and min-version when its minimum is above the ProductVersion Minkar
 reports and it did not show a window (the reason says how far it got).
 
+Each app runs in --passes whole passes of the gate (3 by default, or
+$BC_PASSES), each its own boot of the image, on the same commit: an app is
+works only when it works in all of them; one that works in some is window,
+its reason "unstable: n of N" (decided 22 Dec 2026). Otherwise it gets the
+lowest result of its passes, its reason naming the others when they differ.
+--update keeps every pass's result in compatibility-passes.tsv.
+
 The results are compared with the last ones (--results, by default
 Docs/progress/compatibility.tsv, the source of Docs/Compatibility.md): an
 app that does not start yet does not fail the gate, but one that got
@@ -89,6 +96,7 @@ RESULTS = os.path.join(TOP, 'Docs', 'progress', 'compatibility.tsv')
 # Next to the results, written with --update: one line per pass, only ever
 # added to; and the libraries each app requires that the tree lacks.
 HISTORY = 'compatibility-history.tsv'
+PASSES = 'compatibility-passes.tsv'
 LIBRARIES = 'missing-libraries.tsv'
 REMOTE = '/private/tmp/bc'
 RUNNER = '/usr/local/tests/bc/bc-run.sh'
@@ -323,6 +331,44 @@ def judge(app, got, product):
                 reason=reason)
 
 
+def combine(rows):
+    """One app's result from its passes' (judge's rows, in order): works
+    only when every pass worked."""
+    n = len(rows)
+    worked = [r for r in rows if r['result'] == 'works']
+    if len(worked) == n:
+        return dict(worked[-1])
+    if worked:
+        r = dict(worked[-1])
+        r['result'], r['stage'] = 'window', str(STAGES.index('window'))
+        r['reason'] = 'unstable: %d of %d; %s' % (len(worked), n, '; '.join(
+            'pass %d %s: %s' % (i + 1, x['result'], x['reason'])
+            for i, x in enumerate(rows) if x['result'] != 'works'))
+        return r
+    low = min(rows, key=lambda x: int(x['stage']))
+    r = dict(low)
+    if len({x['result'] for x in rows}) > 1:
+        r['reason'] = 'passes: %s; %s' % (
+            ', '.join(x['result'] for x in rows), low['reason'])
+    return r
+
+
+def write_passes(path, all_rows, product, commit):
+    """Every pass's result, one line per app and pass, only ever added."""
+    new = not os.path.exists(path)
+    today = datetime.date.today().isoformat()
+    with open(path, 'a') as f:
+        if new:
+            f.write('# Gate BC, every pass of every app (tools/compat/bc-gate.py --update);\n'
+                    '# lines are only ever added. works needs all the passes of a run.\n'
+                    'date\tcommit\tproduct\tpass\tapp\tresult\tstage\treason\n')
+        for i, rows in enumerate(all_rows):
+            for r in rows:
+                f.write('\t'.join([today, commit, product or '?', '%d/%d' % (i + 1, len(all_rows)),
+                                   r['app'], r['result'], r['stage'],
+                                   r['reason'].replace('\t', ' ')[:300]]) + '\n')
+
+
 def read_results(path):
     rows = {}
     if os.path.exists(path):
@@ -419,6 +465,8 @@ def main(argv=None):
     p.add_argument('--wait', type=int, default=int(os.environ.get('BC_WAIT', 40)),
                    help='seconds each app gets to show a window (default: $BC_WAIT or 40)')
     p.add_argument('--timeout', type=int, default=int(os.environ.get('BC_TIMEOUT', 7200)))
+    p.add_argument('--passes', type=int, default=int(os.environ.get('BC_PASSES', 3)),
+                   help='whole passes on the same image; works needs all (default: $BC_PASSES or 3)')
     p.add_argument('--only', action='append', help='only this app (repeatable; for development)')
     p.add_argument('--sysroot', help='the image\'s system, whose libraries\' compatibility versions '
                    'are compared with what the apps ask for (default: sysroot next to --image)')
@@ -469,21 +517,31 @@ def main(argv=None):
     plan_path = os.path.join(args.apps, 'bc-plan.json')
     with open(plan_path, 'w') as f:
         json.dump(plan(runnable, args.wait, disk is not None), f, indent=1)
-    # This run's log only: a boottest that stops before booting (a missing
-    # option) must not leave an earlier run's results to be read.
-    if os.path.exists(args.log):
-        os.remove(args.log)
-    boot = subprocess.run([sys.executable, '-B', BOOTTEST, '--image', args.image, '--gate', 'BC',
-                           '--bc-plan', plan_path, '--log', args.log,
-                           '--timeout', str(args.timeout)] +
-                          (['--data-disk', disk] if disk else []) + boottest_args)
+    # Each pass boots the image again: the first pass's log is --log, the
+    # others --log with .2, .3 ... A pass's log is its own: a boottest that
+    # stops before booting must not leave an earlier run's results to read.
+    passes = max(1, args.passes)
+    all_rows, product, boot_failed = [], None, False
+    for i in range(passes):
+        log = args.log if i == 0 else '%s.%d' % (args.log, i + 1)
+        if os.path.exists(log):
+            os.remove(log)
+        print('bc-gate: pass %d of %d' % (i + 1, passes), file=sys.stderr)
+        boot = subprocess.run([sys.executable, '-B', BOOTTEST, '--image', args.image,
+                               '--gate', 'BC', '--bc-plan', plan_path, '--log', log,
+                               '--timeout', str(args.timeout)] +
+                              (['--data-disk', disk] if disk else []) + boottest_args)
+        boot_failed = boot_failed or boot.returncode != 0
+        p_product, found = parse_log(log) if os.path.exists(log) else (None, {})
+        product = product or p_product
+        all_rows.append([judge(app, found.get(app['name']), p_product or product)
+                         for app in apps])
     seconds = time.monotonic() - started
-    product, found = parse_log(args.log) if os.path.exists(args.log) else (None, {})
 
     last = read_results(args.results)
     rows, regressions = [], []
-    for app in apps:
-        r = judge(app, found.get(app['name']), product)
+    for k, app in enumerate(apps):
+        r = combine([pass_rows[k] for pass_rows in all_rows])
         rows.append(r)
         before = last.get(app['name'])
         # Not run because its download failed (the network's doing, not
@@ -504,11 +562,13 @@ def main(argv=None):
     if args.update:
         here = os.path.dirname(os.path.abspath(args.results))
         write_history(os.path.join(here, HISTORY), rows, last, product, commit)
+        write_passes(os.path.join(here, PASSES), all_rows, product, commit)
         if lacking:
             write_libraries(os.path.join(here, LIBRARIES), rows, lacking, commit)
-    print('bc-gate: %d apps, %d with a window, %d working, in %d minutes; results in %s' % (
-        len(rows), sum(r['result'] in ('window', 'works') for r in rows),
-        sum(r['result'] == 'works' for r in rows), round(seconds / 60), out))
+    print('bc-gate: %d apps, %d with a window, %d working (in all %d passes), in %d minutes; '
+          'results in %s' % (
+              len(rows), sum(r['result'] in ('window', 'works') for r in rows),
+              sum(r['result'] == 'works' for r in rows), passes, round(seconds / 60), out))
     for line in regressions:
         print('bc-gate: REGRESSION %s' % line, file=sys.stderr)
     if versions:
@@ -516,9 +576,9 @@ def main(argv=None):
               'lines above)' % len(versions), file=sys.stderr)
     if fetch.returncode != 0:
         print('bc-gate: some downloads failed (above)', file=sys.stderr)
-    if boot.returncode != 0:
-        print('bc-gate: the boot did not reach the end of the gate', file=sys.stderr)
-    return 1 if regressions or boot.returncode != 0 else 0
+    if boot_failed:
+        print('bc-gate: a boot did not reach the end of the gate', file=sys.stderr)
+    return 1 if regressions or boot_failed else 0
 
 
 if __name__ == '__main__':

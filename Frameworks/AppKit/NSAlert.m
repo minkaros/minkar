@@ -347,15 +347,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    // Size the texts.
    textSize=NSMakeSize(mainSize.width-TEXTFIELD_MARGIN*2,NSStringDrawerLargeDimension);
 
+   /* Each field as wide as the width its text was measured in: a field
+      only as wide as the longest measured line wraps a little narrower,
+      and the text took a line more than its height (Minkar, 22 Dec 2026:
+      the Installer's confirmation lost its last line). */
    if(_messageText!=nil){
     messageSize=[drawer sizeOfString:_messageText withAttributes:messageAttributes inSize:textSize];
-    messageSize.width+=TEXTFIELD_MARGIN*2;
+    messageSize.width=mainSize.width;
     messageSize.height+=TEXTFIELD_MARGIN*2;
    }
 
    if(_informativeText!=nil){
     informativeSize=[drawer sizeOfString:_informativeText withAttributes:informativeAttributes inSize:textSize];
-    informativeSize.width+=TEXTFIELD_MARGIN*2;
+    informativeSize.width=mainSize.width;
     informativeSize.height+=TEXTFIELD_MARGIN*2;
    }
 

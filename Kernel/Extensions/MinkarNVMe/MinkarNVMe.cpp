@@ -308,7 +308,7 @@ MinkarNVMe::identify()
 	copyString(fSerial, sizeof(fSerial), id + NVME_IDC_SN, 20);
 	copyString(fFirmware, sizeof(fFirmware), id + NVME_IDC_FR, 8);
 	MinkarSetStorageCharacteristics(this, getVendorString(), fModel, fFirmware,
-	    kIOPropertyMediumTypeSolidStateKey,
+	    fSerial, kIOPropertyMediumTypeSolidStateKey,
 	    kIOPropertyPhysicalInterconnectTypePCIExpress, true);
 	uint8_t mdts = id[NVME_IDC_MDTS];
 	uint32_t nn = OSReadLittleInt32(id, NVME_IDC_NN);

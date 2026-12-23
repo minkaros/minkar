@@ -48,7 +48,7 @@ MinkarAHCIDisk::initWithPort(MinkarAHCIPort *parent, UInt32 portIndex)
     strlcpy(fRevisionStr, firmware ? firmware : "0000",    sizeof(fRevisionStr));
     setProperty(kIOBlockStorageDeviceTypeKey, kIOBlockStorageDeviceTypeGeneric);
     MinkarSetStorageCharacteristics(this, fVendorStr, fProductStr, fRevisionStr,
-        parent->mediumType(portIndex), kIOPropertyPhysicalInterconnectTypeSerialATA,
+        parent->serialString(portIndex), parent->mediumType(portIndex), kIOPropertyPhysicalInterconnectTypeSerialATA,
         true);
     char loc[8];
     snprintf(loc, sizeof(loc), "%u", portIndex);

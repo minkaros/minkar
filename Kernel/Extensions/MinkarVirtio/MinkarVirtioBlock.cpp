@@ -149,7 +149,7 @@ MinkarVirtioBlock::setupDevice()
 		id->release();
 	}
 	MinkarSetStorageCharacteristics(this, getVendorString(), fProduct,
-	    getRevisionString(), NULL, kIOPropertyPhysicalInterconnectTypeVirtual,
+	    getRevisionString(), NULL, NULL, kIOPropertyPhysicalInterconnectTypeVirtual,
 	    true);
 
 	LOG("%llu sectors of 512 bytes, block size %u%s%s, queue of %u", fCapacity,
