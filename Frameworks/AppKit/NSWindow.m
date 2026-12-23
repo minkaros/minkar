@@ -3133,45 +3133,38 @@ static void sendAppearance(NSView *view,SEL selector) {
    return NO;
 }
 
+/* The window's top left goes to the point given; with the zero point
+   the window stays where it is. Either way it is kept on its screen's
+   visible area, below the menu bar. The result is shifted from the
+   window's top left, 18 points right and a title bar's height down, so a
+   window placed there leaves this one's title bar fully visible. */
 -(NSPoint)cascadeTopLeftFromPoint:(NSPoint)topLeftPoint {
-   BOOL    reposition = NO;
-   NSSize  screenSize = [[self screen] frame].size;
-   NSRect  frame = [self frame];
+   NSScreen *screen = [self screen] ? [self screen] : [NSScreen mainScreen];
+   NSRect    visible = [screen visibleFrame];
+   NSRect    frame = [self frame];
+   NSRect    original = frame;
+   CGFloat   titleHeight = NSMaxY(frame) - NSMaxY([self contentRectForFrameRect:frame]);
 
-   if (frame.origin.x < 0.0 || screenSize.width  <= frame.origin.x + frame.size.width)
-   {
-      frame.origin.x = 2.0;
-      reposition = YES;
+   if (!NSEqualPoints(topLeftPoint, NSZeroPoint))
+      frame.origin = NSMakePoint(topLeftPoint.x, topLeftPoint.y - frame.size.height);
+
+   if (!NSIsEmptyRect(visible)) {
+      if (NSMaxX(frame) > NSMaxX(visible))
+         frame.origin.x = NSMaxX(visible) - frame.size.width;
+      if (frame.origin.x < NSMinX(visible))
+         frame.origin.x = NSMinX(visible);
+      if (NSMaxY(frame) > NSMaxY(visible))
+         frame.origin.y = NSMaxY(visible) - frame.size.height;
+      if (frame.origin.y < NSMinY(visible) && NSMaxY(frame) < NSMaxY(visible))
+         frame.origin.y = MIN(NSMinY(visible), NSMaxY(visible) - frame.size.height);
    }
 
-   if (frame.origin.y < 0.0 || screenSize.height <= frame.origin.y + frame.size.height)
-   {
-      frame.origin.y = 2.0;
-      reposition = YES;
-   }
-
-   if (topLeftPoint.x != 0.0 && topLeftPoint.x + frame.size.width + 20.0 < screenSize.width)
-   {
-      topLeftPoint.x += 18.0;
-      frame.origin.x = topLeftPoint.x;
-      reposition = YES;
-   }
-   else
-      topLeftPoint.x = frame.origin.x;
-
-   if (topLeftPoint.y != 0.0 && topLeftPoint.y - frame.size.height - 23.0 >= 0.0)
-   {
-      topLeftPoint.y -= 21.0;
-      frame.origin.y = topLeftPoint.y - frame.size.height;
-      reposition = YES;
-   }
-   else
-      topLeftPoint.y = frame.origin.y + frame.size.height;
-
-   if (reposition)
+   if (!NSEqualRects(frame, original))
       [self setFrame:frame display:YES];
 
-   return topLeftPoint;
+   if (titleHeight <= 0)
+      titleHeight = 22.0;
+   return NSMakePoint(NSMinX(frame) + 18.0, NSMaxY(frame) - titleHeight);
 }
 
 -(NSData *)dataWithEPSInsideRect:(NSRect)rect {
