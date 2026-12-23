@@ -427,6 +427,13 @@ action_IINA() {
 		# What IINA said last (its log, when it keeps one) and whether it runs.
 		_log=$(ls -t /Users/${user:-root}/Library/Logs/com.colliderli.iina/*/iina.log 2>/dev/null | head -1)
 		echo "the sound file's name is not on its window (its windows: $("$keys" titles "$pid" | tr '\n' '|'); $(kill -0 "$pid" 2>/dev/null && echo running || echo gone)${_log:+; last: $(grep -v '\]\[[dv]\]' "$_log" | tail -1 | cut -c1-200)})"
+		# Where its main thread is, and what it logged, for the cause
+		# (22 Dec 2026): on the console, not in the reason.
+		if kill -0 "$pid" 2>/dev/null && command -v sample > /dev/null; then
+			sample "$pid" 2 -file "$work/iina-sample.txt" > /dev/null 2>&1
+			sed -n '1,120p' "$work/iina-sample.txt" 2>/dev/null | sed 's/^/bc-diag: IINA sample: /' >&2
+		fi
+		log show --last 2m --style compact --predicate 'process == "IINA"' 2>/dev/null | tail -40 | sed 's/^/bc-diag: IINA log: /' >&2
 		return 1
 	}
 	echo "a sound file opened, its name on the window"

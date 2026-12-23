@@ -77,10 +77,12 @@ TEXT = {
                'before-main': "it ended before its libraries' initializers had run",
                'at-start': 'it ended after them, before showing a window',
                'no-window': 'it runs, but showed no window',
-               'window': 'it shows a window (the reason says how far the works checks got)',
+               'window': ('it shows a window (the reason says how far the works checks got, '
+                          'or "unstable: n of 3" when it worked in only some passes)'),
                'works': ('past its window, its menus work (its About opens and closes), '
                          'an action of its own does what it should, checked by its effect, '
-                         'it quits cleanly and starts again'),
+                         'it quits cleanly and starts again, in each of three whole passes '
+                         'of the gate on the same commit'),
                'min-version': ('its minimum version is above the one Minkar reports, '
                                'and it did not show a window (the reason says how far it got)'),
                'not-run': 'the gate did not reach it'},
@@ -106,10 +108,12 @@ TEXT = {
                'before-main': 'terminó antes de que corrieran los inicializadores de sus bibliotecas',
                'at-start': 'terminó después, antes de mostrar una ventana',
                'no-window': 'corre, pero no mostró ninguna ventana',
-               'window': 'muestra una ventana (el motivo dice hasta dónde llegaron las comprobaciones de works)',
+               'window': ('muestra una ventana (el motivo dice hasta dónde llegaron las comprobaciones '
+                          'de works, o "unstable: n of 3" si funcionó solo en algunas pasadas)'),
                'works': ('además de la ventana, sus menús funcionan (su About se abre y se cierra), '
                          'una acción propia hace lo que debe, comprobado por su efecto, '
-                         'sale limpia y vuelve a arrancar'),
+                         'sale limpia y vuelve a arrancar, en cada una de tres pasadas completas '
+                         'del gate sobre el mismo commit'),
                'min-version': ('su versión mínima es mayor que la que reporta Minkar y no '
                                'mostró ventana (el motivo dice hasta dónde llegó)'),
                'not-run': 'el gate no llegó a ella'},
