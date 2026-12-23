@@ -10,6 +10,7 @@ archivebox	archive
 arrow.2.squarepath	arrows-clockwise
 arrow.clockwise	arrow-clockwise
 arrow.clockwise.circle	arrow-clockwise
+arrow.clockwise.circle.fill	arrow-clockwise:fill
 arrow.counterclockwise	arrow-counter-clockwise
 arrow.counterclockwise.circle.fill	arrow-counter-clockwise
 arrow.down.forward.and.arrow.up.backward.rectangle	arrows-in
@@ -84,6 +85,7 @@ desktopcomputer.trianglebadge.exclamationmark	desktop
 doc	file
 doc.badge.clock	clock-countdown
 doc.badge.gearshape	file-text
+doc.badge.plus	file-plus
 dock.arrow.down.rectangle	app-window
 doc.on.doc	copy
 doc.on.doc.fill	copy:fill
@@ -158,11 +160,13 @@ music.mic	microphone
 music.microphone	microphone
 music.note.list	playlist
 network	network
+nosign	prohibit
 paintbrush.fill	paint-brush:fill
 paintpalette	palette
 paintpalette.fill	palette:fill
 paperplane	paper-plane-tilt
 paperplane.fill	paper-plane-tilt:fill
+pause.circle.fill	pause-circle:fill
 pause.fill	pause:fill
 pencil	pencil-simple
 pencil.slash	pencil-slash
