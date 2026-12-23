@@ -924,9 +924,85 @@ static NSMutableString *AssembleResourceSpecifier( NSMutableString *result, NSSt
    return [[self scheme] isEqualToString:NSURLFileScheme];
 }
 
--(NSURL *)standardizedURL {
-   NSUnimplementedMethod();
+/* Minkar: the path without its "." and ".." segments, as the
+   documentation of standardizedURL describes it, by the removal of dot
+   segments of RFC 3986, section 5.2.4: a "." segment goes, and a ".."
+   segment goes with the segment before it; a path that ended in one of
+   them keeps its last "/". The path is taken as written (percent escapes
+   are left alone, so "%2E" is not a dot). A path that does not start with
+   "/" is relative to another URL: the ".." segments it starts with are
+   kept, as they name a directory above the one it is relative to. */
+static NSString *pathWithoutDotSegments(NSString *path) {
+   BOOL            absolute=[path hasPrefix:@"/"];
+   NSArray        *segments=[(absolute?[path substringFromIndex:1]:path) componentsSeparatedByString:@"/"];
+   NSMutableArray *output=[NSMutableArray arrayWithCapacity:[segments count]];
+   NSUInteger      i,count=[segments count];
+
+   for(i=0;i<count;i++){
+    NSString *segment=[segments objectAtIndex:i];
+    BOOL      last=(i+1==count);
+
+    if([segment isEqualToString:@"."]){
+     if(last)
+      [output addObject:@""];
+     continue;
+    }
+    if([segment isEqualToString:@".."]){
+     if([output count]>0 && (absolute || ![[output lastObject] isEqualToString:@".."]))
+      [output removeLastObject];
+     else if(!absolute)
+      [output addObject:segment];
+     if(last)
+      [output addObject:@""];
+     continue;
+    }
+    [output addObject:segment];
+   }
+   NSString *joined=[output componentsJoinedByString:@"/"];
+
+   return absolute?[@"/" stringByAppendingString:joined]:joined;
+}
+
+/* The URL's own parts written out again with another path, or nil when
+   its parts do not give back its string (then nothing is changed). */
+static NSString *stringOfURLWithPath(NSString *original,NSString *scheme,NSString *host,NSNumber *port,
+   NSString *user,NSString *password,NSString *oldPath,NSString *newPath,NSString *parameter,NSString *query,NSString *fragment) {
+   NSString *hosts[2]={host,(host==nil)?@"":nil};
+   int       i;
+
+   for(i=0;i<2;i++){
+    if(i==1 && hosts[1]==nil)
+     break;
+
+    NSMutableString *check=[NSMutableString string];
+    if(scheme!=nil)
+     [check appendFormat:@"%@:",scheme];
+    AssembleResourceSpecifier(check,hosts[i],port,user,password,oldPath,parameter,query,fragment);
+    if(original==nil || [check isEqualToString:original]){
+     NSMutableString *result=[NSMutableString string];
+
+     if(scheme!=nil)
+      [result appendFormat:@"%@:",scheme];
+     AssembleResourceSpecifier(result,hosts[i],port,user,password,newPath,parameter,query,fragment);
+     return result;
+    }
+   }
    return nil;
+}
+
+-(NSURL *)standardizedURL {
+   if([_path length]==0)
+    return self;
+
+   NSString *path=pathWithoutDotSegments(_path);
+
+   if([path isEqualToString:_path])
+    return self;
+
+   NSString *string=stringOfURLWithPath(_string,_scheme,_host,_port,_user,_password,_path,path,_parameter,_query,_fragment);
+   NSURL    *result=(string!=nil)?[NSURL URLWithString:string relativeToURL:_baseURL]:nil;
+
+   return (result!=nil)?result:self;
 }
 
 /* As the reference writes it: the string, and for a URL relative to
