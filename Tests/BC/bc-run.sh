@@ -66,6 +66,20 @@ visible() {
 	    awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { n++ } END { print n + 0 }'
 }
 
+# settle: until the app's window count has stayed the same for three
+# seconds, at most twenty: a first launch may open a window late (IINA's
+# welcome window comes a few seconds after its Highlights), and the
+# windows are counted after it.
+settle() {
+	_last=$(visible); _same=0; _i=0
+	while [ $_i -lt 20 ] && [ $_same -lt 3 ]; do
+		sleep 1
+		_now=$(visible)
+		if [ "$_now" = "$_last" ]; then _same=$((_same + 1)); else _same=0; _last=$_now; fi
+		_i=$((_i + 1))
+	done
+}
+
 # wait_for SECONDS TEST...: until TEST holds, at most SECONDS.
 wait_for() {
 	s=$1
@@ -119,6 +133,7 @@ check_menus() {
 	# A first launch's question (an updater's: check automatically?)
 	# answered no, as a user would, before the windows are counted.
 	"$keys" esc; sleep 2
+	settle
 	n=$(visible)
 	# The keys go once more if no window came: on a loaded machine a key
 	# can reach the menu bar before its menu is open (VLC, 18 Dec 2026,
@@ -393,6 +408,27 @@ action_VLC() {
 	chmod 644 "$work/tone.wav"
 	as_user "open -a '$app' '$work/tone.wav'" > /dev/null 2>&1
 	wait_for 15 titled tone.wav || { echo "the sound file's name is not on its window (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	echo "a sound file opened, its name on the window"
+}
+
+action_IINA() {
+	# The silent WAV of VLC's check, opened as from Files: IINA's player
+	# window takes the file's name while it plays.
+	{
+		printf 'RIFF\244\070\001\000WAVEfmt '
+		printf '\020\000\000\000\001\000\001\000\100\037\000\000\100\037\000\000\001\000\010\000'
+		printf 'data\200\070\001\000'
+		head -c 80000 /dev/zero | tr '\000' '\200'
+	} > "$work/tone.wav"
+	[ -n "$user" ] && chown "$user" "$work/tone.wav"
+	chmod 644 "$work/tone.wav"
+	as_user "open -a '$app' '$work/tone.wav'" > /dev/null 2>&1
+	wait_for 20 titled tone.wav || {
+		# What IINA said last (its log, when it keeps one) and whether it runs.
+		_log=$(ls -t /Users/${user:-root}/Library/Logs/com.colliderli.iina/*/iina.log 2>/dev/null | head -1)
+		echo "the sound file's name is not on its window (its windows: $("$keys" titles "$pid" | tr '\n' '|'); $(kill -0 "$pid" 2>/dev/null && echo running || echo gone)${_log:+; last: $(grep -v '\]\[[dv]\]' "$_log" | tail -1 | cut -c1-200)})"
+		return 1
+	}
 	echo "a sound file opened, its name on the window"
 }
 

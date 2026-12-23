@@ -13,6 +13,12 @@
  is up, as hfs.kext's does. The KPI versions are those the reference
  system's kernel, built from the same xnu, reports for its KPIs
  (kextstat).
+
+ The copyright line is that of the vendor's sources this kext is built
+ from (years from their headers), in the form IOKit requires of a
+ com.apple kext that links com.apple.kpi.private; CFBundleGetInfoString
+ says it is a modified version, as the APSL asks (Docs/Decisions.md,
+ 22 Dec 2026).
 -->
 <plist version="1.0">
 <dict>
@@ -20,6 +26,8 @@
 	<string>en</string>
 	<key>CFBundleExecutable</key>
 	<string>hfs_encodings</string>
+	<key>CFBundleGetInfoString</key>
+	<string>Modified for Minkar by The Minkar contributors from the vendor's published HFS sources (APSL 2.0); the changes are in Minkar's history.</string>
 	<key>CFBundleIdentifier</key>
 	<string>@BUNDLE_IDENTIFIER@</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -48,6 +56,8 @@
 			<string>IOBSD</string>
 		</dict>
 	</dict>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2000-2015 Apple Inc. All rights reserved.</string>
 	<key>OSBundleCompatibleVersion</key>
 	<string>1</string>
 	<key>OSBundleLibraries</key>

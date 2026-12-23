@@ -8,8 +8,10 @@
 
 #import <CoreHaptics/CoreHaptics.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings; the documentation gives the
-   names, not the strings. Each holds its own name (decided 16 Dec 2026). */
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings; the documentation gives the
+   names, not the strings. Each holds its own name (decided 16 Dec 2026).
+   Searched for in group cr/unsourced-11 (21 Dec 2026) without a source; not
+   searched again (Docs/Licensing.md). */
 CHHapticEventType const CHHapticEventTypeHapticContinuous = @"CHHapticEventTypeHapticContinuous";
 CHHapticEventParameterID const CHHapticEventParameterIDHapticIntensity = @"CHHapticEventParameterIDHapticIntensity";
 CHHapticEventParameterID const CHHapticEventParameterIDHapticSharpness = @"CHHapticEventParameterIDHapticSharpness";

@@ -58,6 +58,10 @@ extension Float: _FormatSpecifiable {
             key += value._specifier
             arguments.append(CVarArgBox(value._arg))
         }
+        public mutating func appendInterpolation<Subject: NSObject>(_ subject: Subject, formatter: Formatter? = nil) {
+            key += "%@"
+            arguments.append(CVarArgBox((formatter?.string(for: subject) ?? subject.description) as NSString))
+        }
         public mutating func appendInterpolation<T: _FormatSpecifiable>(_ value: T, specifier: String) {
             key += specifier
             arguments.append(CVarArgBox(value._arg))
@@ -88,5 +92,9 @@ extension Float: _FormatSpecifiable {
 }
 
 extension Text: PrimitiveView {
-    func makeNode() -> ViewNode { ViewNode(kind: .text(string)) }
+    func makeNode() -> ViewNode {
+        let (string, style) = TextStyleSet.split(self.string)
+        guard style != TextStyleSet() else { return ViewNode(kind: .text(string)) }
+        return ViewNode(kind: .environment({ style.apply(to: &$0) }), children: [ViewNode(kind: .text(string))])
+    }
 }

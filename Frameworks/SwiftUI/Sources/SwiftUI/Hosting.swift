@@ -36,8 +36,11 @@ open class NSHostingView<Content: View>: NSView {
         update()
     }
 
+    private let context = MakeContext()
+
     internal func update() {
-        Engine.render(ViewNode.make(rootView), in: self)
+        let root = rootView
+        Engine.render(context.make { ViewNode.make(root) }, in: self)
     }
 }
 

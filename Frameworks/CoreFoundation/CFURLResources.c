@@ -102,9 +102,11 @@ KEY(kCFURLVolumeAvailableCapacityForImportantUsageKey, "NSURLVolumeAvailableCapa
  * NSURL's key for the resource's type as a UTType (API 21; iTerm2 reads
  * it). Defined here, where the reference platform's NSURL keys live; not
  * declared in a CF header, as it is an NSURL key. Its string is its own
- * name, with no source: MINKAR-INTERFACE-UNSOURCED (Docs/Licensing.md).
+ * name, with no source: MINKAR-INTERFACE-UNSOURCED-WAITING (Docs/Licensing.md).
  * Foundation's NSURL does not know it yet; CFURLCopyResourcePropertyForKey
  * answers it (copyContentType).
+ * Searched for in group cr/unsourced-9 (20 Dec 2026) without a source; not
+ * searched again (Docs/Licensing.md).
  */
 KEY(NSURLContentTypeKey,			"NSURLContentTypeKey");
 

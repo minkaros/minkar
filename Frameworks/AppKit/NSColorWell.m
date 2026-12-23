@@ -7,6 +7,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSColorWell.h>
+#import <objc/runtime.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSColorPanel.h>
 #import <AppKit/NSApplication.h>
@@ -365,4 +366,16 @@ NSString *_NSColorWellDidBecomeExclusiveNotification=@"_NSColorWellDidBecomeExcl
 }
 
 
+@end
+
+static char colorWellStyleKey;
+
+@implementation NSColorWell (MinkarColorWellStyle)
+-(NSColorWellStyle)colorWellStyle {
+   return [objc_getAssociatedObject(self,&colorWellStyleKey) integerValue];
+}
+
+-(void)setColorWellStyle:(NSColorWellStyle)style {
+   objc_setAssociatedObject(self,&colorWellStyleKey,style==0?nil:[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
+}
 @end

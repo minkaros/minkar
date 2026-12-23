@@ -8,8 +8,10 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSRaise.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the string of kCAAnimationLinear; no source
-   in the tree gives it, so it holds its own name. */
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the string of kCAAnimationLinear; no source
+   in the tree gives it, so it holds its own name. Searched for in group
+   cr/unsourced-9 (20 Dec 2026) without a source; not searched again
+   (Docs/Licensing.md). */
 NSString *const kCAAnimationLinear=@"kCAAnimationLinear";
 
 @implementation CAKeyframeAnimation

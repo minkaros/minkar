@@ -123,6 +123,29 @@ static BOOL stillObserving(NSMapTable *table,id object,id observer) {
    }
 }
 
+-(NSArray *)deliveriesForNotification:(NSNotification *)note {
+   NSMutableArray *result=[NSMutableArray array];
+   id              object=[note object];
+   NSArray        *observers;
+   NSInteger       count;
+
+   if(object!=nil){
+    observers=NSMapGet(_objectToObservers,object);
+    count=[observers count];
+    while(--count>=0)
+     [result addObject:[NSArray arrayWithObjects:[observers objectAtIndex:count],object,nil]];
+   }
+   observers=NSMapGet(_objectToObservers,[NSNull null]);
+   count=[observers count];
+   while(--count>=0)
+    [result addObject:[NSArray arrayWithObjects:[observers objectAtIndex:count],[NSNull null],nil]];
+   return result;
+}
+
+-(BOOL)stillObserves:(NSArray *)delivery {
+   return stillObserving(_objectToObservers,[delivery objectAtIndex:1],[delivery objectAtIndex:0]);
+}
+
 -(NSUInteger)count {
    return NSCountMapTable(_objectToObservers);
 }

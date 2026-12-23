@@ -1,11 +1,10 @@
 # The libraries each designated app requires (not only weakly) that the
 # tree lacks, read from the load commands of its binaries by
-# tools/compat/bc-gate.py --update on 42fbf08e8d. Source of a section of
+# tools/compat/bc-gate.py --update on ?. Source of a section of
 # Docs/Compatibility.md ("bmake progress").
 app	result	missing	libraries
-iTerm2	no-load	8	Charts, Contacts, DeviceCheck, libaprutil-1.0.dylib, libncurses.5.4.dylib, libsandbox.1.dylib, libswiftNetwork.dylib, SwiftUI
-KeePassXC	no-load	4	ColorSync, libncurses.5.4.dylib, Network, PCSC
-IINA	no-load	7	ColorSync, CoreDisplay, libcharset.1.dylib, libswiftNetwork.dylib, PIP (private), SafariServices, SwiftUI
-Cyberduck	window	1	JavaRuntimeSupport
-UTM	no-load	9	Hypervisor, libarchive.2.dylib, libncurses.5.4.dylib, libsasl2.2.dylib, libswiftNetwork.dylib, MetalFX, ParavirtualizedGraphics, SwiftUI, vmnet
-VSCodium	no-load	16	AVFAudio, CoreBluetooth, CoreHaptics, CoreMediaIO, CoreML, CoreWLAN, CryptoTokenKit, ForceFeedback, GameController, GSS, libpmenergy.dylib, libpmsample.dylib, libsandbox.1.dylib, MediaAccessibility, Network, StoreKit
+KeePassXC	window	0	
+IINA	window	0	
+Cyberduck	window	0	
+UTM	no-load	1	libsasl2.2.dylib
+VSCodium	window	0	

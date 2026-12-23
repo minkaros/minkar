@@ -8,10 +8,12 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSRaise.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings of kCAEmitterLayerPoint and
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings of kCAEmitterLayerPoint and
    kCAEmitterLayerAdditive; no source in the tree gives them, so they hold
    their own names. The point shape is the default; the render mode's
-   default (unordered) is held as nil, as its string has no source. */
+   default (unordered) is held as nil, as its string has no source. Searched
+   for in group cr/unsourced-9 (20 Dec 2026) without a source; not searched
+   again (Docs/Licensing.md). */
 NSString *const kCAEmitterLayerPoint=@"kCAEmitterLayerPoint";
 NSString *const kCAEmitterLayerAdditive=@"kCAEmitterLayerAdditive";
 

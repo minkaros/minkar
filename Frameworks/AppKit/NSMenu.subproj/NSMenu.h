@@ -115,6 +115,9 @@ NS_SWIFT_UI_ACTOR
 @property CGFloat minimumWidth;
 @property BOOL showsStateColumn;
 @property BOOL allowsContextMenuPlugIns;
+/* API 23: the items that are on (their state), in the menu's order; set,
+   the items given are turned on and the others off. */
+@property (copy) NSArray<NSMenuItem *> *selectedItems API_AVAILABLE(macos(14.0));
 @property NSUserInterfaceLayoutDirection userInterfaceLayoutDirection;
 
 /* Its own appearance (NSAppearanceCustomization, API 10.14): nil, its

@@ -33,6 +33,8 @@ APPKIT_EXPORT NSAppearanceName const NSAppearanceNameAccessibilityHighContrastVi
 
 /* The appearance drawing uses now (the application's, or the one set). */
 @property (class, strong) NSAppearance *currentAppearance;
+/* The appearance drawing uses now (API 20): the current one. */
+@property (class, readonly, strong) NSAppearance *currentDrawingAppearance API_AVAILABLE(macos(11.0));
 /* Runs block with the receiver as the current appearance, then puts the
    previous one back. */
 - (void)performAsCurrentDrawingAppearance:(void (^)(void))block API_AVAILABLE(macos(11.0));

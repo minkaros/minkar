@@ -34,6 +34,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)setKnobThickness:(CGFloat)thickness;
 
 @property (readonly, getter=isVertical) NSInteger vertical;
+- (void)setVertical:(BOOL)vertical API_AVAILABLE(macos(10.12));
 
 - (NSInteger)indexOfTickMarkAtPoint:(NSPoint)point;
 
@@ -44,4 +45,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (BOOL)acceptsFirstMouse:(NSEvent *)event;
 
+@end
+
+/* The value the slider's fill starts from (API 23); the minimum by default.
+   Kept: the fill is drawn from the minimum. */
+@interface NSSlider (MinkarNeutralValue)
+@property double neutralValue API_AVAILABLE(macos(14.0));
 @end

@@ -216,6 +216,13 @@ their day).
 - [x] KX3 — `devel` moves to Darwin 25. Done for the branch on 12 Dec 2026: `darwin25` was
   renamed `devel`, and the old `devel` `darwin19`, frozen and not maintained; the tag
   `v19.6.0` stays as the reference. KX2 closed on 14 Dec 2026.
+- [ ] The NFS client, which Darwin 25's kernel no longer carries: xnu-12377.121.6 has
+  the server only, so `mount_nfs` fails with ENODEV (since the move to Darwin 25; a known
+  issue of 25.5.0). Planned for 25.5.x, after checking whether the client is published as a
+  project of its own and under which license.
+- [ ] The Installer shows each disk's serial number, in its list and in its confirmation,
+  so two disks of the same model and size are told apart (two on PC 1); the SATA driver
+  publishes the serial number first. Planned for 25.5.x (a known issue of 25.5.0).
 
 ### Lane SU — SwiftUI
 
@@ -270,4 +277,4 @@ parallel.
 | `ProductVersion` raised with the API incomplete | Noisy stubs; gate BC before each rise |
 | Designated apps that are not representative | The list reviewed at each rise |
 | Unpublished pieces of the new kernel | Listed in ADR 0003; a prototype on a branch |
-| Licenses and clean room | A license review on every import; interface values without a source are never invented; the marks, counted by `tools/check/unsourced.py` (not by hand): <!-- unsourced:count:begin -->183 marks in 124 files: 25 Minkar's own, 39 waiting and 119 open (114 distinct values)<!-- unsourced:count:end -->, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |
+| Licenses and clean room | A license review on every import; interface values without a source are never invented; the marks, counted by `tools/check/unsourced.py` (not by hand): <!-- unsourced:count:begin -->180 marks in 123 files: 25 Minkar's own, 73 waiting and 82 open (77 distinct values)<!-- unsourced:count:end -->, listed in [Licensing.md](Licensing.md#interface-values-without-a-source) |

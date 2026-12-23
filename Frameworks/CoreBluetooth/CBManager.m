@@ -11,9 +11,10 @@
 
 #import <CoreBluetooth/CoreBluetooth.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings of these keys; the
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings of these keys; the
    documentation gives the names, not the strings. Each holds its own
-   name (decided 16 Dec 2026). */
+   name (decided 16 Dec 2026). Searched for in group cr/unsourced-11 (21 Dec
+   2026) without a source; not searched again (Docs/Licensing.md). */
 NSString *const CBAdvertisementDataLocalNameKey = @"CBAdvertisementDataLocalNameKey";
 NSString *const CBAdvertisementDataTxPowerLevelKey = @"CBAdvertisementDataTxPowerLevelKey";
 NSString *const CBAdvertisementDataServiceUUIDsKey = @"CBAdvertisementDataServiceUUIDsKey";

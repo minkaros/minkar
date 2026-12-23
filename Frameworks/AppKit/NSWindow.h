@@ -784,6 +784,13 @@ APPKIT_EXPORT NSNotificationName const NSWindowAnimatingNotification NS_SWIFT_NA
 @property (class, readonly) NSWindowUserTabbingPreference userTabbingPreference;
 - (instancetype)animator;
 @property (readonly) CGFloat backingScaleFactor;
+/* Window coordinates to the backing store's pixels and back (API 10.7):
+   both start at the window's bottom left; a pixel is 1/scale points. */
+- (NSPoint)convertPointToBacking:(NSPoint)point;
+- (NSPoint)convertPointFromBacking:(NSPoint)point;
+- (NSRect)convertRectToBacking:(NSRect)rect;
+- (NSRect)convertRectFromBacking:(NSRect)rect;
+- (NSRect)backingAlignedRect:(NSRect)rect options:(NSAlignmentOptions)options;
 @end
 
 APPKIT_EXPORT NSNotificationName const NSWindowDidAnimateNotification NS_SWIFT_NAME(NSWindow.didAnimateNotification);

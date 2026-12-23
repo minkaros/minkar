@@ -238,11 +238,13 @@ public func _minkarSignpost(_ type: UInt8, dso: UnsafeRawPointer, log: OS_os_log
 /// OSAllocatedUnfairLock (macOS 13): an unfair lock, allocated on the
 /// heap with the state it protects.
 ///
-/// MINKAR-INTERFACE-UNSOURCED: the layout. The apps import only this
+/// MINKAR-INTERFACE-UNSOURCED-WAITING: the layout. The apps import only this
 /// type's descriptor, so their own code may lay it out; the public
 /// documentation says the lock is allocated (with its state) but not how
 /// the structure holds it. Here: one reference to a ManagedBuffer whose
 /// header is the state and whose one element is the os_unfair_lock.
+/// Searched for in group cr/unsourced-11 (21 Dec 2026) without a source;
+/// not searched again (Docs/Licensing.md).
 @available(macOS 13.0, *)
 public struct OSAllocatedUnfairLock<State>: @unchecked Sendable {
     internal let _buffer: ManagedBuffer<State, os_unfair_lock>

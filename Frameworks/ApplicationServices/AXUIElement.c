@@ -14,8 +14,10 @@
 #include <minkar/stub.h>
 #include <string.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the string; the documentation gives the
-   name, not the string. It holds its own name (decided 16 Dec 2026). */
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the string; the documentation gives the
+   name, not the string. It holds its own name (decided 16 Dec 2026).
+   Searched for in group cr/unsourced-9 (20 Dec 2026) without a source; not
+   searched again (Docs/Licensing.md). */
 const CFStringRef kAXTrustedCheckOptionPrompt = CFSTR("kAXTrustedCheckOptionPrompt");
 
 /* Not trusted; asking the user is not possible yet (it says so once). */

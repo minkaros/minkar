@@ -83,7 +83,9 @@ __attribute__((constructor)) static void UTMakeCoreTypes(void) {
         UTTypeAliasFile = [UTType typeWithIdentifier:@"com.apple.alias-file"];
         UTTypeURL = [UTType typeWithIdentifier:@"public.url"];
         UTTypeFileURL = [UTType typeWithIdentifier:@"public.file-url"];
-        /* MINKAR-INTERFACE-UNSOURCED: the identifiers (UTCoreTypes.h). */
+        /* MINKAR-INTERFACE-UNSOURCED-WAITING: the identifiers (UTCoreTypes.h).
+           Searched for in group cr/unsourced-9 (20 Dec 2026) without a
+           source; not searched again (Docs/Licensing.md). */
         UTTypeInternetLocation = [UTType typeWithIdentifier:@"UTTypeInternetLocation"];
         UTTypeInternetShortcut = [UTType typeWithIdentifier:@"UTTypeInternetShortcut"];
         UTTypeText = [UTType typeWithIdentifier:@"public.text"];

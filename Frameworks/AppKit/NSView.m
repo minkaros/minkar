@@ -3659,3 +3659,30 @@ static char layoutDirectionKey;
 }
 
 @end
+
+static char wantsBestResolutionKey;
+
+static char wantsExtendedDynamicRangeKey;
+
+@implementation NSView (MinkarBestResolutionOpenGLSurface)
+-(BOOL)wantsExtendedDynamicRangeOpenGLSurface {
+   return [objc_getAssociatedObject(self,&wantsExtendedDynamicRangeKey) boolValue];
+}
+
+-(void)setWantsExtendedDynamicRangeOpenGLSurface:(BOOL)value {
+   objc_setAssociatedObject(self,&wantsExtendedDynamicRangeKey,value?[NSNumber numberWithBool:YES]:nil,OBJC_ASSOCIATION_RETAIN);
+}
+
+-(BOOL)wantsBestResolutionOpenGLSurface {
+   return [objc_getAssociatedObject(self,&wantsBestResolutionKey) boolValue];
+}
+
+-(void)setWantsBestResolutionOpenGLSurface:(BOOL)value {
+   objc_setAssociatedObject(self,&wantsBestResolutionKey,value?[NSNumber numberWithBool:YES]:nil,OBJC_ASSOCIATION_RETAIN);
+}
+@end
+
+@implementation NSView (MinkarReuse)
+-(void)prepareForReuse {
+}
+@end

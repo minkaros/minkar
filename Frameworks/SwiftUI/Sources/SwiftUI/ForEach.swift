@@ -41,7 +41,10 @@ extension ForEach where Data == Range<Int>, ID == Int, Content: View {
 
 extension ForEach: PrimitiveView where Content: View {
     func makeNode() -> ViewNode {
-        ViewNode(kind: .group, children: data.map { ViewNode.make(content($0)) })
+        ViewNode(kind: .group, children: data.map { element in
+            let id = element[keyPath: self.id]
+            return ViewNode(kind: .identified(AnyHashable(id)), children: [ViewNode.make(content(element), id: AnyHashable(id))])
+        })
     }
 }
 

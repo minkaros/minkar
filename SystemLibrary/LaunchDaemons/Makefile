@@ -3,13 +3,16 @@
 # org.minkar.WindowServer.plist (the window server) and
 # org.minkar.loginwindow.plist (the session) start at boot and take the
 # screen from the text console; the -textconsole boot argument keeps it.
+# org.minkar.dynamic_pager.plist sets the swap files' prefix once at boot:
+# Darwin 25's kernel defaults to /System/Volumes/VM, which Minkar's single
+# volume does not have, so the compressor could not swap.
 
 SUBDIR =
 
 SYSDAEMONS =	com.apple.configd.plist com.apple.mDNSResponder.plist com.apple.notifyd.plist \
 		com.apple.syslogd.plist com.apple.aslmanager.plist com.apple.auditd.plist \
 		com.openssh.sshd.plist \
-		org.minkar.dhcpclient.plist org.minkar.kextstart.plist \
+		org.minkar.dhcpclient.plist org.minkar.kextstart.plist org.minkar.dynamic_pager.plist \
 		org.minkar.getty.console.plist com.vix.cron.plist org.minkar.atrun.plist \
 		org.minkar.newsyslog.plist org.minkar.ntalkd.plist \
 		org.minkar.coreservices.launchservicesd.plist \

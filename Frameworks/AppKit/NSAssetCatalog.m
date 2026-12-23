@@ -13,16 +13,36 @@
  * reference to a region of a packed atlas. The layout follows xcbuild's
  * libcar (BSD), which documents the format.
  *
+ * Named colors (layout 1009) are not in libcar; their layout was read from
+ * the designated apps' own catalogs against the color sets they were
+ * compiled from (IINA 1.5.1's Assets.xcassets): after the CSI header, the
+ * magic 'COLR', a version (1), a color space (1 for the sets that say
+ * "srgb"; others seen only for colors made from interface files), the
+ * component count, then the components as little-endian doubles (red,
+ * green, blue and alpha; two for gray and alpha). The dark appearance's
+ * rendition has the appearance attribute 1.
+ *
+ * An app's own symbols (layout 1017, format 'SVG ') are an SVG document
+ * each, raw data like a PDF's: a view box, groups with matrix transforms
+ * and paths, whose layers (the classes "monochrome-N") are filled. One
+ * rendition for each weight (attribute 26: 1, 4 or 9, as the symbol's
+ * Ultralight, Regular and Black templates) and size (attribute 27: 1 to
+ * 3, small to large); the regular medium one is drawn. The same symbols'
+ * bitmaps in the packed atlases use compression 11, not read: an image
+ * in it keeps its size and is left transparent.
+ *
  * Not read yet: compression 11 (Xcode's newer packed format) and palette
- * images; SVG renditions; named colors.
+ * images.
  */
 
 #import "NSAssetCatalog.h"
 #import <AppKit/NSImage.h>
 #import <AppKit/NSBitmapImageRep.h>
 #import <AppKit/NSPDFImageRep.h>
+#import <AppKit/NSColor.h>
 #import <CoreGraphics/CoreGraphics.h>
 #include <compression.h>
+#include <stdlib.h>
 #include <string.h>
 #include <zlib.h>
 
@@ -32,11 +52,12 @@ enum {
     AttributeElement = 1, AttributePart = 2, AttributeSize = 3, AttributeDirection = 4,
     AttributeAppearance = 7, AttributeDimension1 = 8, AttributeDimension2 = 9, AttributeState = 10,
     AttributeScale = 12, AttributeIdiom = 15, AttributeIdentifier = 17, AttributeDisplayGamut = 24,
+    AttributeGlyphWeight = 26, AttributeGlyphSize = 27,
 };
 
-enum { LayoutPDF = 9, LayoutInternalReference = 1003, LayoutPackedImage = 1004 };
+enum { LayoutPDF = 9, LayoutInternalReference = 1003, LayoutPackedImage = 1004, LayoutColor = 1009, LayoutSymbol = 1017 };
 enum { InfoBytesPerRow = 1007, InfoReference = 1010 };
-enum { CompressionNone = 0, CompressionZlib = 2, CompressionLZVN = 3, CompressionLZFSE = 4 };
+enum { CompressionNone = 0, CompressionZlib = 2, CompressionLZVN = 3, CompressionLZFSE = 4, CompressionDeepmap2 = 11 };
 
 #define CSI_HEADER_SIZE 184
 
@@ -44,6 +65,293 @@ static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t
 static uint16_t be16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
 static uint32_t le32(const uint8_t *p) { return (uint32_t)p[3] << 24 | (uint32_t)p[2] << 16 | (uint32_t)p[1] << 8 | p[0]; }
 static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[1] << 8 | p[0]); }
+
+/* A symbol: its outlines, filled black (a template), in its view box. */
+@interface NSAssetCatalogSymbolRep : NSImageRep {
+    CGPathRef _path;
+    NSRect _viewBox;
+}
+- (instancetype)initWithPath:(CGPathRef)path viewBox:(NSRect)viewBox;
+@end
+
+@implementation NSAssetCatalogSymbolRep
+
+- (instancetype)initWithPath:(CGPathRef)path viewBox:(NSRect)viewBox {
+    if ((self = [super init]) == nil)
+        return nil;
+    _path = CGPathRetain(path);
+    _viewBox = viewBox;
+    [self setSize:viewBox.size];
+    [self setAlpha:YES];
+    return self;
+}
+
+- (void)dealloc {
+    CGPathRelease(_path);
+    [super dealloc];
+}
+
+- (id)copyWithZone:(NSZone *)zone {
+    return [[[self class] allocWithZone:zone] initWithPath:_path viewBox:_viewBox];
+}
+
+- (BOOL)draw {
+    NSSize size = [self size];
+    return [self drawInRect:NSMakeRect(0, 0, size.width, size.height)];
+}
+
+- (BOOL)drawInRect:(NSRect)rect {
+    CGContextRef context = [[NSGraphicsContext currentContext] graphicsPort];
+
+    if (context == NULL || NSWidth(_viewBox) <= 0 || NSHeight(_viewBox) <= 0)
+        return NO;
+    CGContextSaveGState(context);
+    // The document's y runs down.
+    CGContextTranslateCTM(context, NSMinX(rect), NSMaxY(rect));
+    CGContextScaleCTM(context, NSWidth(rect) / NSWidth(_viewBox), -NSHeight(rect) / NSHeight(_viewBox));
+    CGContextTranslateCTM(context, -NSMinX(_viewBox), -NSMinY(_viewBox));
+    CGContextAddPath(context, _path);
+    CGContextSetRGBFillColor(context, 0, 0, 0, 1);
+    CGContextFillPath(context);
+    CGContextRestoreGState(context);
+    return YES;
+}
+
+@end
+
+/* An attribute's value in an XML tag's text, or nil. */
+static NSString *svgAttribute(NSString *tag, NSString *name) {
+    NSRange at = [tag rangeOfString:[NSString stringWithFormat:@" %@=\"", name]];
+    NSRange end;
+
+    if (at.location == NSNotFound)
+        return nil;
+    at.location += at.length;
+    end = [tag rangeOfString:@"\"" options:0 range:NSMakeRange(at.location, [tag length] - at.location)];
+    if (end.location == NSNotFound)
+        return nil;
+    return [tag substringWithRange:NSMakeRange(at.location, end.location - at.location)];
+}
+
+/* The numbers of a list (separated by spaces, commas or signs). */
+static NSUInteger svgNumbers(const char **cursor, double *numbers, NSUInteger count) {
+    NSUInteger n = 0;
+    const char *p = *cursor;
+
+    while (n < count) {
+        char *end;
+
+        while (*p == ' ' || *p == ',' || *p == '\n' || *p == '\t' || *p == '\r')
+            p++;
+        if (!(*p == '-' || *p == '+' || *p == '.' || (*p >= '0' && *p <= '9')))
+            break;
+        numbers[n] = strtod(p, &end);
+        if (end == p)
+            break;
+        p = end;
+        n++;
+    }
+    *cursor = p;
+    return n;
+}
+
+/* A transform attribute: matrix(), translate() and scale() lists. */
+static CGAffineTransform svgTransform(NSString *text) {
+    CGAffineTransform result = CGAffineTransformIdentity;
+    const char *p = [text UTF8String];
+
+    while (p != NULL && *p) {
+        double v[6] = {0, 0, 0, 0, 0, 0};
+        CGAffineTransform t;
+        const char *open = strchr(p, '(');
+        NSUInteger n;
+
+        if (open == NULL)
+            break;
+        p = open + 1;
+        n = svgNumbers(&p, v, 6);
+        if (strncmp(open - 6, "matrix", 6) == 0 && n == 6)
+            t = CGAffineTransformMake(v[0], v[1], v[2], v[3], v[4], v[5]);
+        else if (strncmp(open - 9, "translate", 9) == 0 && n >= 1)
+            t = CGAffineTransformMakeTranslation(v[0], n > 1 ? v[1] : 0);
+        else if (strncmp(open - 5, "scale", 5) == 0 && n >= 1)
+            t = CGAffineTransformMakeScale(v[0], n > 1 ? v[1] : v[0]);
+        else
+            t = CGAffineTransformIdentity;
+        result = CGAffineTransformConcat(t, result);
+        p = strchr(p, ')');
+        if (p != NULL)
+            p++;
+    }
+    return result;
+}
+
+/* A path's data (M, L, H, V, C, S, Q, T and Z, absolute or relative)
+   added to path through transform. */
+static void svgAddPath(CGMutablePathRef path, const CGAffineTransform *transform, NSString *data) {
+    const char *p = [data UTF8String];
+    char command = 0;
+    double x = 0, y = 0, startX = 0, startY = 0, controlX = 0, controlY = 0;
+
+    while (p != NULL && *p) {
+        double v[6];
+        BOOL relative;
+
+        while (*p == ' ' || *p == ',' || *p == '\n' || *p == '\t' || *p == '\r')
+            p++;
+        if (*p == 0)
+            break;
+        if ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z'))
+            command = *p++;
+        relative = command >= 'a';
+        switch (command | 0x20) {
+        case 'z':
+            CGPathCloseSubpath(path);
+            x = startX, y = startY;
+            controlX = x, controlY = y;
+            command = 0;
+            continue;
+        case 'm':
+        case 'l':
+        case 't':
+            if (svgNumbers(&p, v, 2) != 2)
+                return;
+            if (relative)
+                v[0] += x, v[1] += y;
+            if ((command | 0x20) == 'm') {
+                CGPathMoveToPoint(path, transform, v[0], v[1]);
+                startX = v[0], startY = v[1];
+                command = relative ? 'l' : 'L';
+            }
+            else if ((command | 0x20) == 't') {
+                double cx = 2 * x - controlX, cy = 2 * y - controlY;
+                CGPathAddQuadCurveToPoint(path, transform, cx, cy, v[0], v[1]);
+                x = v[0], y = v[1];
+                controlX = cx, controlY = cy;
+                continue;
+            }
+            else
+                CGPathAddLineToPoint(path, transform, v[0], v[1]);
+            x = v[0], y = v[1];
+            controlX = x, controlY = y;
+            break;
+        case 'h':
+        case 'v':
+            if (svgNumbers(&p, v, 1) != 1)
+                return;
+            if ((command | 0x20) == 'h')
+                x = relative ? x + v[0] : v[0];
+            else
+                y = relative ? y + v[0] : v[0];
+            CGPathAddLineToPoint(path, transform, x, y);
+            controlX = x, controlY = y;
+            break;
+        case 'c':
+            if (svgNumbers(&p, v, 6) != 6)
+                return;
+            if (relative)
+                v[0] += x, v[1] += y, v[2] += x, v[3] += y, v[4] += x, v[5] += y;
+            CGPathAddCurveToPoint(path, transform, v[0], v[1], v[2], v[3], v[4], v[5]);
+            controlX = v[2], controlY = v[3];
+            x = v[4], y = v[5];
+            break;
+        case 's':
+            if (svgNumbers(&p, v, 4) != 4)
+                return;
+            if (relative)
+                v[0] += x, v[1] += y, v[2] += x, v[3] += y;
+            CGPathAddCurveToPoint(path, transform, 2 * x - controlX, 2 * y - controlY, v[0], v[1], v[2], v[3]);
+            controlX = v[0], controlY = v[1];
+            x = v[2], y = v[3];
+            break;
+        case 'q':
+            if (svgNumbers(&p, v, 4) != 4)
+                return;
+            if (relative)
+                v[0] += x, v[1] += y, v[2] += x, v[3] += y;
+            CGPathAddQuadCurveToPoint(path, transform, v[0], v[1], v[2], v[3]);
+            controlX = v[0], controlY = v[1];
+            x = v[2], y = v[3];
+            break;
+        default: {
+            // Arcs and anything else: not in the symbols seen; stop there.
+            static BOOL warned;
+            if (!warned) {
+                warned = YES;
+                NSLog(@"NSAssetCatalog: symbol path command '%c' not drawn", command);
+            }
+            return;
+        }
+        }
+    }
+}
+
+/* A symbol's SVG document as an image representation, or nil. */
+static NSImageRep *symbolRep(NSData *document) {
+    NSString *text = [[[NSString alloc] initWithData:document encoding:NSUTF8StringEncoding] autorelease];
+    NSMutableArray *transforms = [NSMutableArray array];
+    CGAffineTransform current = CGAffineTransformIdentity;
+    CGMutablePathRef path;
+    NSRect viewBox = NSZeroRect;
+    NSUInteger at = 0, length = [text length];
+    NSImageRep *rep;
+
+    if (text == nil)
+        return nil;
+    path = CGPathCreateMutable();
+    while (at < length) {
+        NSRange open = [text rangeOfString:@"<" options:0 range:NSMakeRange(at, length - at)];
+        NSRange close;
+        NSString *tag;
+
+        if (open.location == NSNotFound)
+            break;
+        close = [text rangeOfString:@">" options:0 range:NSMakeRange(open.location, length - open.location)];
+        if (close.location == NSNotFound)
+            break;
+        tag = [text substringWithRange:NSMakeRange(open.location, close.location - open.location + 1)];
+        at = close.location + 1;
+        if ([tag hasPrefix:@"<svg"]) {
+            NSString *box = svgAttribute(tag, @"viewBox");
+            const char *p = [box UTF8String];
+            double v[4];
+
+            if (p != NULL && svgNumbers(&p, v, 4) == 4)
+                viewBox = NSMakeRect(v[0], v[1], v[2], v[3]);
+        }
+        else if ([tag hasPrefix:@"<g"]) {
+            if ([tag hasSuffix:@"/>"])
+                continue;
+            [transforms addObject:[NSValue valueWithBytes:&current objCType:@encode(CGAffineTransform)]];
+            NSString *transform = svgAttribute(tag, @"transform");
+            if (transform != nil)
+                current = CGAffineTransformConcat(svgTransform(transform), current);
+        }
+        else if ([tag hasPrefix:@"</g"]) {
+            if ([transforms count] > 0) {
+                [[transforms lastObject] getValue:&current];
+                [transforms removeLastObject];
+            }
+        }
+        else if ([tag hasPrefix:@"<path"]) {
+            NSString *classes = svgAttribute(tag, @"class");
+            NSString *data = svgAttribute(tag, @"d");
+
+            // The symbol's layers; a path in none of them is not drawn.
+            if (data == nil || (classes != nil && [classes rangeOfString:@"monochrome-"].location == NSNotFound))
+                continue;
+            CGAffineTransform t = current;
+            NSString *own = svgAttribute(tag, @"transform");
+            if (own != nil)
+                t = CGAffineTransformConcat(svgTransform(own), current);
+            svgAddPath(path, &t, data);
+        }
+    }
+    rep = (NSIsEmptyRect(viewBox) || CGPathIsEmpty(path)) ? nil
+        : [[[NSAssetCatalogSymbolRep alloc] initWithPath:path viewBox:viewBox] autorelease];
+    CGPathRelease(path);
+    return rep;
+}
 
 @implementation NSAssetCatalog
 
@@ -231,6 +539,17 @@ static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[1] << 8 | p[0]); }
     if (at + 16 + (NSUInteger)length > [rendition length])
         return nil;
     pixels = [NSMutableData dataWithLength:expected];
+    /* Compression 11 ('dmp2': LZFSE streams of predicted pixels) is not
+       read yet: the image keeps its size and is left transparent, so an
+       app that needs it gets one (said once). */
+    if (compression == CompressionDeepmap2) {
+        static BOOL said;
+        if (!said) {
+            said = YES;
+            NSLog(@"NSAssetCatalog: compression 11 (dmp2) not read yet; such images are left transparent");
+        }
+        return pixels;
+    }
 
     // The data may come in chunks, each with a KCBC header.
     const uint8_t *end = compressed + length;
@@ -457,6 +776,112 @@ static CGImageRef createImage(NSData *pixels, uint32_t format, uint32_t width, u
 
 #pragma mark - Images by name
 
+/* A color rendition's color. */
+static NSColor *colorOf(NSData *rendition) {
+    const uint8_t *p = [rendition bytes];
+    NSUInteger length = [rendition length];
+    uint32_t infoLength, space, count;
+    double components[4];
+
+    if (length < CSI_HEADER_SIZE || le16(p + 36) != LayoutColor)
+        return nil;
+    infoLength = le32(p + 168);
+    if ((NSUInteger)CSI_HEADER_SIZE + infoLength + 16 > length)
+        return nil;
+    p += CSI_HEADER_SIZE + infoLength;
+    length -= CSI_HEADER_SIZE + infoLength;
+    if (memcmp(p, "RLOC", 4) != 0 || le32(p + 4) != 1)
+        return nil;
+    space = le32(p + 8);
+    count = le32(p + 12);
+    if ((count != 2 && count != 4) || 16 + 8 * (NSUInteger)count > length)
+        return nil;
+    for (uint32_t i = 0; i < count; i++) {
+        uint64_t bits = (uint64_t)le32(p + 20 + 8 * i) << 32 | le32(p + 16 + 8 * i);
+        memcpy(&components[i], &bits, sizeof(double));
+    }
+    if (count == 2)
+        return [NSColor colorWithGenericGamma22White:components[0] alpha:components[1]];
+    if (space != 1) {
+        static BOOL warned;
+        if (!warned) {
+            warned = YES;
+            NSLog(@"NSAssetCatalog: color space %u of a named color drawn as sRGB", space);
+        }
+    }
+    return [NSColor colorWithSRGBRed:components[0] green:components[1] blue:components[2] alpha:components[3]];
+}
+
+- (NSColor *)colorNamed:(NSString *)name dark:(NSColor **)dark {
+    NSNumber *identifier = [_facets objectForKey:name];
+    NSColor *light = nil;
+
+    if (dark != NULL)
+        *dark = nil;
+    if (identifier == nil)
+        return nil;
+    for (NSData *key in _renditions) {
+        NSColor *color;
+        uint16_t appearance;
+
+        if ([self _attribute:AttributeIdentifier ofKey:key] != [identifier unsignedShortValue])
+            continue;
+        appearance = [self _attribute:AttributeAppearance ofKey:key];
+        if (appearance > 1 || (color = colorOf([_renditions objectForKey:key])) == nil)
+            continue;
+        if (appearance == 0 && light == nil)
+            light = color;
+        else if (appearance == 1 && dark != NULL && *dark == nil)
+            *dark = color;
+    }
+    return light;
+}
+
+/* A symbol of the app's own (its SVG renditions), as a template image; nil
+   when the name is not a symbol. */
+- (NSImage *)_symbolNamed:(NSNumber *)identifier {
+    NSData *best = nil;
+    int bestRank = INT_MAX;
+
+    for (NSData *key in _renditions) {
+        NSData *rendition;
+        int rank;
+
+        if ([self _attribute:AttributeIdentifier ofKey:key] != [identifier unsignedShortValue] ||
+            [self _attribute:AttributeAppearance ofKey:key] != 0)
+            continue;
+        rendition = [_renditions objectForKey:key];
+        if ([rendition length] < CSI_HEADER_SIZE || le16((const uint8_t *)[rendition bytes] + 36) != LayoutSymbol)
+            continue;
+        // Regular (4) before the others, then medium (2), small, large.
+        rank = abs((int)[self _attribute:AttributeGlyphWeight ofKey:key] - 4) * 10 +
+               abs((int)[self _attribute:AttributeGlyphSize ofKey:key] - 2) * 2 +
+               ([self _attribute:AttributeGlyphSize ofKey:key] > 2);
+        if (rank < bestRank) {
+            bestRank = rank;
+            best = rendition;
+        }
+    }
+    if (best == nil)
+        return nil;
+
+    const uint8_t *p = [best bytes];
+    NSUInteger at = CSI_HEADER_SIZE + le32(p + 168);
+    NSData *document;
+    NSImageRep *rep;
+    NSImage *image;
+
+    if ([best length] < at + 12 || memcmp(p + at, "DWAR", 4) != 0)
+        return nil;
+    document = rawData([best subdataWithRange:NSMakeRange(at + 12, MIN((NSUInteger)le32(p + at + 8), [best length] - at - 12))]);
+    if ((rep = symbolRep(document)) == nil)
+        return nil;
+    image = [[[NSImage alloc] initWithSize:[rep size]] autorelease];
+    [image addRepresentation:rep];
+    [image setTemplate:YES];
+    return image;
+}
+
 - (NSArray *)namesOfImages {
     return [_facets allKeys];
 }
@@ -470,6 +895,8 @@ static CGImageRef createImage(NSData *pixels, uint32_t format, uint32_t width, u
 
     if (identifier == nil)
         return nil;
+    if ((image = [self _symbolNamed:identifier]) != nil)
+        return image;
     for (NSData *key in _renditions) {
         uint16_t scale;
 

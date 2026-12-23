@@ -159,18 +159,21 @@ const CFStringRef kCGColorSpaceITUR_2100_HLG=CFSTR("kCGColorSpaceITUR_2100_HLG")
 const CFStringRef kCGColorSpaceITUR_2100_PQ=CFSTR("kCGColorSpaceITUR_2100_PQ");
 const CFStringRef kCGColorSpaceExtendedLinearDisplayP3=CFSTR("kCGColorSpaceExtendedLinearDisplayP3");
 /* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
-   MINKAR-INTERFACE-UNSOURCED: the string, which holds its own name as the
+   MINKAR-INTERFACE-UNSOURCED-WAITING: the string, which holds its own name as the
    other names here do. Matched by Display P3's profile; values outside
-   0 to 1 are not kept apart. */
+   0 to 1 are not kept apart. Searched for in group cr/unsourced-9 (20 Dec
+   2026) without a source; not searched again (Docs/Licensing.md). */
 const CFStringRef kCGColorSpaceExtendedDisplayP3=CFSTR("kCGColorSpaceExtendedDisplayP3");
 const CFStringRef kCGColorSpaceExtendedLinearITUR_2020=CFSTR("kCGColorSpaceExtendedLinearITUR_2020");
 /* Modifications Copyright (c) 2026 The Minkar contributors (BSD-2-Clause).
-   MINKAR-INTERFACE-UNSOURCED: the strings of kCGColorSpaceDisplayP3_PQ
+   MINKAR-INTERFACE-UNSOURCED-WAITING: the strings of kCGColorSpaceDisplayP3_PQ
    (Display P3's primaries with the PQ transfer) and
    kCGColorSpaceITUR_2020_sRGBGamma (BT.2020's primaries with sRGB's
    transfer), which hold their own names as the other names here do
    (group cr/iina-utm-libs, 19 Dec 2026). Neither is matched by a profile:
-   like the other HDR names, they draw as the device's RGB. */
+   like the other HDR names, they draw as the device's RGB. Searched for in
+   group cr/unsourced-9 (20 Dec 2026) without a source; not searched again
+   (Docs/Licensing.md). */
 const CFStringRef kCGColorSpaceDisplayP3_PQ=CFSTR("kCGColorSpaceDisplayP3_PQ");
 const CFStringRef kCGColorSpaceITUR_2020_sRGBGamma=CFSTR("kCGColorSpaceITUR_2020_sRGBGamma");
 const CFStringRef kCGColorSpaceGenericGray=CFSTR("kCGColorSpaceGenericGray");

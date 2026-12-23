@@ -38,8 +38,8 @@ internal enum Engine {
             for: Translate.root(node, EnvironmentValues()),
             backend: backend,
             environment: environment)
-        let proposal = proposed.map { ProposedViewSize(Double($0.width), Double($0.height)) }
-            ?? ProposedViewSize.unspecified
+        let proposal = proposed.map { MinkarViewEngine.ProposedViewSize(Double($0.width), Double($0.height)) }
+            ?? MinkarViewEngine.ProposedViewSize.unspecified
         let result = graph.computeLayout(proposedSize: proposal, environment: environment)
         return CGSize(width: result.size.width, height: result.size.height)
     }
@@ -94,7 +94,7 @@ internal enum Engine {
         guard let host, let window = host.window else { return }
         var environment = self.environment
         environment.window = window
-        let proposal = ProposedViewSize(Double(host.bounds.width), Double(host.bounds.height))
+        let proposal = MinkarViewEngine.ProposedViewSize(Double(host.bounds.width), Double(host.bounds.height))
         let result = graph.computeLayout(with: root, proposedSize: proposal, environment: environment)
         graph.commit()
         // A tree smaller than its host is centered in it, as documented for
@@ -189,6 +189,21 @@ internal enum Engine {
             return MinkarViewEngine.Node(.geometry({ size in
                 translate(content(CGSize(width: size.width, height: size.height)), environment)
             }))
+        case .identified:
+            return single(children, environment)
+        case .platform(let view):
+            return MinkarViewEngine.Node(.platform(PlatformBridge(view: view, environment: environment)))
+        case .zstack(let alignment):
+            return MinkarViewEngine.Node(
+                .zstack(alignment: engineAlignment(alignment)), children: list(children, environment))
+        case .flexFrame(let minWidth, let idealWidth, let maxWidth, let minHeight, let idealHeight, let maxHeight, let alignment):
+            func d(_ value: CGFloat?) -> Double? { value.map(Double.init) }
+            return MinkarViewEngine.Node(
+                .flexFrame(FlexFrame(
+                    minWidth: d(minWidth), idealWidth: d(idealWidth), maxWidth: d(maxWidth),
+                    minHeight: d(minHeight), idealHeight: d(idealHeight), maxHeight: d(maxHeight),
+                    alignment: engineAlignment(alignment))),
+                children: [single(children, environment)])
         }
     }
 
@@ -201,6 +216,36 @@ internal enum Engine {
     static func single(_ children: [ViewNode], _ environment: EnvironmentValues) -> MinkarViewEngine.Node {
         if children.count == 1 { return translate(children[0], environment) }
         return MinkarViewEngine.Node(.group, children: list(children, environment))
+    }
+}
+
+/// A platform view as the engine's platform content, with the environment
+/// it is drawn in.
+@MainActor private struct PlatformBridge: PlatformContent {
+    let view: any PlatformView
+    let environment: EnvironmentValues
+
+    nonisolated var typeTag: Int { ObjectIdentifier(type(of: view)).hashValue }
+
+    func makeWidget() -> AnyObject { view.makeView(environment) }
+
+    func update(_ widget: AnyObject) {
+        guard let widget = widget as? NSView else { return }
+        view.updateView(widget, environment)
+    }
+
+    func size(of widget: AnyObject, proposal: MinkarViewEngine.ProposedViewSize, horizontal: Bool) -> ViewSize {
+        guard let widget = widget as? NSView else { return .zero }
+        func dimension(_ value: Double?) -> CGFloat? { value.map { CGFloat($0) } }
+        let size = view.sizeThatFits(
+            SwiftUI.ProposedViewSize(width: dimension(proposal.width), height: dimension(proposal.height)),
+            view: widget, horizontal: horizontal)
+        return ViewSize(Double(size.width), Double(size.height))
+    }
+
+    func dismantle(_ widget: AnyObject) {
+        guard let widget = widget as? NSView else { return }
+        view.dismantleView(widget)
     }
 }
 

@@ -4,13 +4,15 @@
 #import <Foundation/NSArray.h>
 #import <QuartzCore/CALayer.h>
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings of the transition types and
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings of the transition types and
    subtypes (kCATransitionFade ... kCATransitionFromBottom) and of the
    kCATransition action key: the documentation gives the names, not the
    strings. Each holds its own name (decided 16 Dec 2026; group
    cr/iina-utm-libs, 19 Dec 2026, as IINA imports kCATransition,
    kCATransitionPush, kCATransitionFromLeft and kCATransitionFromRight,
-   which CAAnimation.h declared and nothing defined). */
+   which CAAnimation.h declared and nothing defined). Searched for in group
+   cr/unsourced-9 (20 Dec 2026) without a source; not searched again
+   (Docs/Licensing.md). */
 NSString *const kCATransitionFade=@"kCATransitionFade";
 NSString *const kCATransitionMoveIn=@"kCATransitionMoveIn";
 NSString *const kCATransitionPush=@"kCATransitionPush";

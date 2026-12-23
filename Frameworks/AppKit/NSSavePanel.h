@@ -95,6 +95,10 @@ enum {
 /* Minkar shows every file's extension: these are kept, and change nothing. */
 @property BOOL canSelectHiddenExtension;
 @property (getter=isExtensionHidden) BOOL extensionHidden;
+/* Minkar has no file tags: the tag field is never shown, and these are
+   kept and change nothing (API 10.12). */
+@property BOOL showsTagField;
+@property (copy) NSArray<NSString *> *tagNames;
 
 - (void)ok:(id)sender;
 - (void)cancel:(id)sender;

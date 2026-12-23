@@ -69,8 +69,16 @@ third-party code is imported, so NOTICE does not list it.
   active processors and the memory sizes 0 to its physical memory; the
   machine identifier's data representation is a UUID's 16 bytes; the rules
   of a shared directory's name (VZConfiguration.m).
-- No value without a source is written: the string of VZErrorDomain and of
-  the SPICE agent's port name hold their own names, and the values of
+- VZErrorDomain's string, its own name, is UTM 5.0.9's
+  (Services/UTMAppleVirtualMachine.swift, Apache-2.0, lines 834 to 1375;
+  group cr/unsourced-13, 21 Dec 2026). The same file takes code 10007 as
+  VZErrorInstallationFailed (lines 866 to 869); it is cited in
+  VZConfiguration.h, not defined.
+- The SPICE agent's port name, com.redhat.spice.0, is the SPICE protocol's:
+  the Spice User Manual (spice-space.org, the agent's section) and UTM
+  5.0.9's QEMU options (Configuration/UTMQemuConfiguration+Arguments.swift,
+  line 1338) give it (group cr/unsourced-13, 21 Dec 2026).
+- No value without a source is written: the values of
   VZErrorCode, VZVirtualMachineState, VZDiskImageCachingMode,
   VZDiskImageSynchronizationMode and VZEFIVariableStoreInitializationOptions
   are not defined, all marked MINKAR-INTERFACE-UNSOURCED

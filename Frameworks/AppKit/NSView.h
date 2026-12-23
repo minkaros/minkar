@@ -321,6 +321,15 @@ typedef NSString *NSUserInterfaceItemIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 @property (strong) CALayer *layer;
 - (void)setLayer:(CALayer *)newLayer;
 @property BOOL wantsLayer;
+/* API 10.7: whether an OpenGL surface in the view is made at the screen's
+   full resolution; kept (Minkar's surfaces are at the backing scale). */
+@property BOOL wantsBestResolutionOpenGLSurface;
+/* API 10.7: called before a view a table view keeps is used again; the
+   view's own state is a subclass's to reset (this does nothing). */
+- (void)prepareForReuse;
+/* API 10.11: whether its OpenGL surface may hold extended dynamic range
+   values; kept (Minkar's surfaces are standard range). */
+@property BOOL wantsExtendedDynamicRangeOpenGLSurface;
 - (void)setWantsLayer:(BOOL)wantsLayer;
 @property NSViewLayerContentsPlacement layerContentsPlacement;
 - (void)setLayerContentsPlacement:(NSViewLayerContentsPlacement)newPlacement;

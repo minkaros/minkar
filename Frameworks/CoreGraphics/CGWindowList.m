@@ -330,6 +330,10 @@ CFArrayRef CGWindowListCreateDescriptionFromArray(CFArrayRef windowArray)
  * call them (a browser's content processes refuse the connection and
  * close it). A window transform needs the compositor to scale or move a
  * window's image, which it does not do yet: only the identity is taken.
+ *
+ * CGSConnectionID: UTM 5.0.9 declares it as uint32_t
+ * (Services/Swift-Bridging-Header.h, line 54); this int32_t is the same at
+ * the binary level (four bytes, passed and returned the same way).
  */
 typedef int32_t CGSConnectionID;
 
@@ -343,9 +347,10 @@ CGSConnectionID _CGSDefaultConnection(void)
     return SLSMainConnectionID();
 }
 
-/* MINKAR-INTERFACE-UNSOURCED: the signature; only the name is known (an
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the signature; only the name is known (an
    app's imports). The process has one connection, which every thread
-   shares. */
+   shares. Searched for in group cr/unsourced-9 (20 Dec 2026) without a
+   source; not searched again (Docs/Licensing.md). */
 extern CGSConnectionID CGSDefaultConnectionForThread(void);
 
 CGSConnectionID CGSDefaultConnectionForThread(void)
@@ -353,15 +358,28 @@ CGSConnectionID CGSDefaultConnectionForThread(void)
     return SLSMainConnectionID();
 }
 
-/* MINKAR-INTERFACE-UNSOURCED: the signature and the modes; only the name
-   is known (UTM's imports; group cr/cyberduck-skim-swift, 19 Dec 2026).
-   Minkar's own: the connection and the mode as an int. Turning the
-   system's global hot keys off while an app holds the keyboard needs the
-   window server, which has no such mode yet: a noisy stub that changes
-   nothing and says so (kCGErrorNotImplemented), never a success. */
-extern CGError CGSSetGlobalHotKeyOperatingMode(CGSConnectionID cid, int mode);
+/* The signature and the modes are UTM's: UTM 5.0.9,
+   Services/Swift-Bridging-Header.h (Apache-2.0 by its own header; SHA-256
+   ac5fe5902bdbc8cfc28391d377c78650d8bf33c7292fcfc8c30e69b4c82c5b3d),
+   lines 55 to 60, declares the function as taking a connection and a
+   CGSGlobalHotKeyOperatingMode and returning a CGError, the mode a
+   uint32_t enumeration with Enable 0 and Disable 1; its
+   Platform/macOS/Display/VMMetalView.swift (lines 392 and 405) disables
+   the hot keys when it captures the mouse and enables them when it
+   releases it. UTM types the connection as uint32_t; CGSConnectionID
+   here stays the int32_t the other CGS functions of this file share (the
+   same size and passing). Turning the system's global hot keys off needs the window
+   server, which has no such mode yet: a noisy stub that changes nothing
+   and says so (kCGErrorNotImplemented), never a success. */
+typedef uint32_t CGSGlobalHotKeyOperatingMode;
+enum {
+    kCGSGlobalHotKeyOperatingModeEnable = 0,
+    kCGSGlobalHotKeyOperatingModeDisable = 1,
+};
 
-CGError CGSSetGlobalHotKeyOperatingMode(CGSConnectionID cid, int mode)
+extern CGError CGSSetGlobalHotKeyOperatingMode(CGSConnectionID cid, CGSGlobalHotKeyOperatingMode mode);
+
+CGError CGSSetGlobalHotKeyOperatingMode(CGSConnectionID cid, CGSGlobalHotKeyOperatingMode mode)
 {
     (void)cid; (void)mode;
     MINKAR_STUB();

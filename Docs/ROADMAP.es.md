@@ -222,6 +222,14 @@ abajo usan los nombres de su día).
 - [x] KX3 — `devel` pasa a Darwin 25. Hecho en cuanto a la rama el 12 dic 2026: `darwin25`
   se renombró `devel`, y la `devel` anterior `darwin19`, congelada y sin mantenimiento; la
   etiqueta `v19.6.0` queda como referencia. KX2 se cerró el 14 dic 2026.
+- [ ] El cliente NFS, que el núcleo de Darwin 25 ya no trae: xnu-12377.121.6 solo tiene el
+  servidor, así que `mount_nfs` falla con ENODEV (desde el paso a Darwin 25; problema conocido
+  de 25.5.0). Previsto para 25.5.x, tras comprobar si el cliente se publica como proyecto
+  aparte y con qué licencia.
+- [ ] El Instalador muestra el número de serie de cada disco, en su lista y en su
+  confirmación, para distinguir dos discos del mismo modelo y tamaño (dos en el PC 1); antes,
+  el driver SATA publica el número de serie. Previsto para 25.5.x (problema conocido de
+  25.5.0).
 
 ### Carril SU — SwiftUI
 
@@ -275,4 +283,4 @@ las pruebas en el PC 2. La GPU (R2b en el PC 1) en paralelo.
 | `ProductVersion` subida con la API incompleta | Stubs ruidosos; el gate BC antes de cada subida |
 | Apps designadas poco representativas | La lista se revisa en cada subida |
 | Piezas no publicadas del kernel nuevo | Listadas en el ADR 0003; un prototipo en una rama |
-| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan; las marcas, contadas por `tools/check/unsourced.py` (no a mano): <!-- unsourced:count:begin -->183 marcas en 124 ficheros: 25 propias de Minkar, 39 en espera y 119 abiertas (114 valores distintos)<!-- unsourced:count:end -->, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |
+| Licencias y sala limpia | Una revisión de licencia en cada importación; los valores de interfaz sin fuente nunca se inventan; las marcas, contadas por `tools/check/unsourced.py` (no a mano): <!-- unsourced:count:begin -->180 marcas en 123 ficheros: 25 propias de Minkar, 73 en espera y 82 abiertas (77 valores distintos)<!-- unsourced:count:end -->, listadas en [Licensing.md](Licensing.md#interface-values-without-a-source) (en inglés) |

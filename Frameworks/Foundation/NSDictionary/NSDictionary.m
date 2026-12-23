@@ -449,6 +449,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return NO;
 }
 
+// The same XML property list, written atomically; the error says why not.
+-(BOOL)writeToURL:(NSURL *)url error:(NSError **)error {
+   NSData *data = [NSPropertyListSerialization dataWithPropertyList:self
+       format:NSPropertyListXMLFormat_v1_0 options:0 error:error];
+
+   return data != nil && [data writeToURL:url options:NSDataWritingAtomic error:error];
+}
+
 -(NSString *)description {
    return [NSPropertyListWriter_vintage stringWithPropertyList:self];
 }

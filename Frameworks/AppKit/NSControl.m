@@ -690,6 +690,18 @@ static BOOL cellHoldsTargetAndAction(id cell){
    layout of every subclass, the apps' included) do not change. */
 static char borderShapeKey;
 
+static char tintProminenceKey;
+
+@implementation NSControl (MinkarTintProminence)
+-(NSTintProminence)tintProminence {
+   return [objc_getAssociatedObject(self,&tintProminenceKey) integerValue];
+}
+
+-(void)setTintProminence:(NSTintProminence)prominence {
+   objc_setAssociatedObject(self,&tintProminenceKey,prominence==0?nil:[NSNumber numberWithInteger:prominence],OBJC_ASSOCIATION_RETAIN);
+}
+@end
+
 @implementation NSControl (MinkarBorderShape)
 -(NSControlBorderShape)borderShape {
    return [objc_getAssociatedObject(self,&borderShapeKey) integerValue];

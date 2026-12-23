@@ -370,9 +370,11 @@ static char shadowPathKey;
    layerChanged(self);
 }
 
-/* MINKAR-INTERFACE-UNSOURCED: the strings of kCAContentsFormatRGBA8Uint and
+/* MINKAR-INTERFACE-UNSOURCED-WAITING: the strings of kCAContentsFormatRGBA8Uint and
    kCAContentsFormatRGBA16Float: the documentation gives the names, not the
-   strings. Each holds its own name (decided 16 Dec 2026). */
+   strings. Each holds its own name (decided 16 Dec 2026). Searched for in
+   group cr/unsourced-9 (20 Dec 2026) without a source; not searched again
+   (Docs/Licensing.md). */
 CALayerContentsFormat const kCAContentsFormatRGBA8Uint=@"kCAContentsFormatRGBA8Uint";
 CALayerContentsFormat const kCAContentsFormatRGBA16Float=@"kCAContentsFormatRGBA16Float";
 

@@ -2,7 +2,7 @@
 
 How far each designated app's published binary gets on Minkar, and which frameworks those
 apps ask for that Minkar does not provide yet. For anyone choosing what to work on next.
-Last reviewed: 2026-12-14. Spanish copy: [Compatibility.es.md](Compatibility.es.md).
+Last reviewed: 2026-12-22. Spanish copy: [Compatibility.es.md](Compatibility.es.md).
 
 Framework work is ordered by this page and the noisy-stub log, whatever API level a symbol
 belongs to. The generated parts (between the `compat:` markers) come from `bmake progress`;
@@ -15,15 +15,14 @@ app's published binary in the image as a user would, starts it as the session's 
 records how far it got in [progress/compatibility.tsv](progress/compatibility.tsv)
 (`BC_UPDATE=yes` writes it).
 
-The matrix below is Darwin 25's (`devel`, System Integrity Protection at `0x3FB`). Every app
-gets as far as on 19.6.0 (`v19.6.0`, Darwin 19), stage for stage. Of the designated
-binaries only iTerm2's and VSCodium's use chained fixups, and neither reaches dyld yet:
-iTerm2 stops at its signature, VSCodium at its APFS disk image.
+The matrix below is Darwin 25's (`devel`, System Integrity Protection at `0x3FB`),
+from the last whole pass of gate BC; every pass updates it and its history (decided
+22 Dec 2026).
 
 <!-- compat:matrix:begin -->
-_Checked: 2026-12-18 on 42fbf08e8d; ProductVersion 26.0; the gate took 12 minutes._
+_Checked: 2026-12-22 on 179a276f72 (PC 1); ProductVersion 26.0; the gate took 10 minutes._
 
-10 of 16 apps work; 1 more show a window.
+11 of 16 apps work; 4 more show a window.
 
 ### The API 19 set (BC4)
 
@@ -31,9 +30,9 @@ _Checked: 2026-12-18 on 42fbf08e8d; ProductVersion 26.0; the gate took 12 minute
 | --- | --- | --- | --- | --- | --- | --- |
 | Firefox | 160.0 | 10.15 | arm64, x86_64 | `works` | yes | as minkar; a window at 0,22, 1280x708; menus, About, a local page loaded, its title shown, Quit and a second launch |
 | HexFiend | 2.18.1 | 10.14.6 | arm64, x86_64 | `works` | yes | as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch |
-| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1020,11; its menu, on and off (caffeinate running), Quit and a second launch |
+| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1005,11; its menu, on and off (caffeinate running), Quit and a second launch |
 | Platypus | 5.4.1 | 10.11 | arm64, x86_64 | `works` | yes | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
-| Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 322,97, 892x633; menus, About, its list of open files has rows (launchd (151)), Quit and a second launch |
+| Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 396,200, 437x176; menus, About, its list of open files has rows (launchd (151)), Quit and a second launch |
 | TextMate | 2.0.23 | 10.12 | arm64, x86_64 | `works` | yes | as minkar; a window at 426,164, 427x425; menus, About, a document typed into and saved, Quit and a second launch |
 
 ### The next designated apps (BC5 on)
@@ -41,15 +40,15 @@ _Checked: 2026-12-18 on 42fbf08e8d; ProductVersion 26.0; the gate took 12 minute
 | App | Version | Minimum | Architectures | Result | Menus | Reason |
 | --- | --- | --- | --- | --- | --- | --- |
 | Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | yes | as minkar; a window at 374,204, 532x392; works: no check of its own action yet |
-| IINA | 1.5.1 | 11 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2414]: Library not loaded: /System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP Referenced from: <6C3E684E-70D8-35EE-AB4A-DEF847BECBE9> /Applications/IINA.app/Contents/MacOS/IINA Reason: tried: '/System/Library/PrivateFrameworks/PIP.framework/Versions/A/PIP' (no such file,  |
-| iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[1604]: Library not loaded: /usr/lib/libaprutil-1.0.dylib Referenced from: <4832CBF2-1972-3106-9D71-45BD06069A51> /Applications/iTerm.app/Contents/MacOS/iTerm2 Reason: tried: '/usr/lib/libaprutil-1.0.dylib' (no such file, no dyld cache)  |
-| KeePassXC | 2.8.0 | 12.0 | x86_64 | `no-load` | no | as minkar; dyld[2277]: Library not loaded: /System/Library/Frameworks/PCSC.framework/Versions/A/PCSC Referenced from: <C2516E20-6F4A-3B35-AB8B-2893E1CA7165> /Applications/KeePassXC.app/Contents/MacOS/KeePassXC Reason: tried: '/System/Library/Frameworks/PCSC.framework/Versions/A/PCSC' (no such file,  |
+| IINA | 1.5.1 | 11 | arm64, x86_64 | `window` | yes | as minkar; a window at 0,290, 560x440; works: action: the sound file's name is not on its window (its windows: Highlights\|; running) |
+| iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `works` | yes | as minkar; a window at 350,203, 585x377; menus, About, a command typed into its terminal ran, Quit and a second launch |
+| KeePassXC | 2.8.0 | 12.0 | x86_64 | `window` | yes | as minkar; a window at 240,54, 800x622; works: no check of its own action yet |
 | LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `works` | yes | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
 | Skim | 1.7.19 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
 | Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `works` | yes | as minkar; a window at 71,309, 480x309; menus, About, a torrent opened, its name shown, Quit and a second launch |
-| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2728]: Library not loaded: /System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM Reason: tried: '/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI' (no such file,  |
+| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2876]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
 | VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `works` | yes | as minkar; a window at 418,22, 716x355; menus, About, a sound file opened, its name on the window, Quit and a second launch |
-| VSCodium | 1.143.17232 | 12.0 | x86_64 | `no-load` | no | as minkar; dyld[3114]: Library not loaded: /System/Library/Frameworks/AVFAudio.framework/Versions/A/AVFAudio Referenced from: <4C4C44E5-5555-3144-A12E-92EF29D7B335> /Applications/VSCodium.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework Reason: tried: '/System/Libra |
+| VSCodium | 1.143.17232 | 12.0 | x86_64 | `window` | yes | as minkar; a window at 40,22, 1200x708; works: no check of its own action yet |
 
 Results, from the least far to the furthest:
 
@@ -84,17 +83,18 @@ first. Gate BC reads them from the load commands of the app's own binaries and w
 updates the matrix. Each pass also adds a line to
 [progress/compatibility-history.tsv](progress/compatibility-history.tsv), which only
 grows: the date, the commit, ProductVersion, how many apps work and show a window, and
-what changed.
+what changed. The lines of the passes of 18 to 22 Dec 2026 that did not update the matrix
+were added on 22 Dec from their logs in the batches' evidence (PC 1's, or the host's
+where PC 1 ran none).
 
 <!-- compat:libraries:begin -->
 | App | Result | Missing | Libraries it requires that Minkar lacks |
 | --- | --- | ---: | --- |
-| Cyberduck | `window` | 1 | JavaRuntimeSupport |
-| KeePassXC | `no-load` | 4 | ColorSync, libncurses.5.4.dylib, Network, PCSC |
-| IINA | `no-load` | 7 | ColorSync, CoreDisplay, libcharset.1.dylib, libswiftNetwork.dylib, PIP (private), SafariServices, SwiftUI |
-| iTerm2 | `no-load` | 8 | Charts, Contacts, DeviceCheck, libaprutil-1.0.dylib, libncurses.5.4.dylib, libsandbox.1.dylib, libswiftNetwork.dylib, SwiftUI |
-| UTM | `no-load` | 9 | Hypervisor, libarchive.2.dylib, libncurses.5.4.dylib, libsasl2.2.dylib, libswiftNetwork.dylib, MetalFX, ParavirtualizedGraphics, SwiftUI, vmnet |
-| VSCodium | `no-load` | 16 | AVFAudio, CoreBluetooth, CoreHaptics, CoreMediaIO, CoreML, CoreWLAN, CryptoTokenKit, ForceFeedback, GameController, GSS, libpmenergy.dylib, libpmsample.dylib, libsandbox.1.dylib, MediaAccessibility, Network, StoreKit |
+| Cyberduck | `window` | 0 | — |
+| IINA | `window` | 0 | — |
+| KeePassXC | `window` | 0 | — |
+| VSCodium | `window` | 0 | — |
+| UTM | `no-load` | 1 | libsasl2.2.dylib |
 <!-- compat:libraries:end -->
 
 ## Frameworks the designated apps ask for

@@ -873,10 +873,12 @@ static char kWKDataStoreIdentifierKey;
                 stringByAppendingPathComponent:identifier] stringByAppendingPathComponent:@"WebKit"];
             NSUUID *storeIdentifier = objc_getAssociatedObject(self, &kWKDataStoreIdentifierKey);
             if (storeIdentifier != nil) {
-                /* MINKAR-INTERFACE-UNSOURCED: the directory of the stores
+                /* MINKAR-INTERFACE-UNSOURCED-WAITING: the directory of the stores
                    with an identifier ("WebsiteDataStore", the class's
                    subject), and each one's name, the identifier's
-                   UUIDString. */
+                   UUIDString. Searched for in group cr/unsourced-9 (20 Dec
+                   2026) without a source; not searched again
+                   (Docs/Licensing.md). */
                 NSString *store = [@"WebsiteDataStore" stringByAppendingPathComponent:storeIdentifier.UUIDString];
                 data = [data stringByAppendingPathComponent:store];
                 cache = [cache stringByAppendingPathComponent:store];
@@ -2315,6 +2317,14 @@ static void pagePainted(GObject *object, GAsyncResult *result, gpointer data)
     _customUserAgent = [agent copy];
     WebKitSettings *settings = webkit_web_view_get_settings(_webView);
     webkit_settings_set_user_agent(settings, (agent.length ? agent : standardUserAgent(_configuration)).UTF8String);
+}
+
+- (BOOL)isInspectable {
+    return webkit_settings_get_enable_developer_extras(webkit_web_view_get_settings(_webView));
+}
+
+- (void)setInspectable:(BOOL)inspectable {
+    webkit_settings_set_enable_developer_extras(webkit_web_view_get_settings(_webView), inspectable);
 }
 
 - (CGFloat)magnification { return _magnification; }
