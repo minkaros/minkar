@@ -20,7 +20,7 @@ from the last whole pass of gate BC; every pass updates it and its history (deci
 22 Dec 2026).
 
 <!-- compat:matrix:begin -->
-_Checked: 2026-12-22 on 14b35ba2a7 (PC 1); ProductVersion 26.0; the gate took 9 minutes._
+_Checked: 2026-12-22 on 179a276f72 (PC 1); ProductVersion 26.0; the gate took 10 minutes._
 
 11 of 16 apps work; 4 more show a window.
 
@@ -32,7 +32,7 @@ _Checked: 2026-12-22 on 14b35ba2a7 (PC 1); ProductVersion 26.0; the gate took 9 
 | HexFiend | 2.18.1 | 10.14.6 | arm64, x86_64 | `works` | yes | as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch |
 | KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1005,11; its menu, on and off (caffeinate running), Quit and a second launch |
 | Platypus | 5.4.1 | 10.11 | arm64, x86_64 | `works` | yes | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
-| Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 396,200, 437x176; menus, About, its list of open files has rows (launchd (152)), Quit and a second launch |
+| Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 396,200, 437x176; menus, About, its list of open files has rows (launchd (151)), Quit and a second launch |
 | TextMate | 2.0.23 | 10.12 | arm64, x86_64 | `works` | yes | as minkar; a window at 426,164, 427x425; menus, About, a document typed into and saved, Quit and a second launch |
 
 ### The next designated apps (BC5 on)
@@ -46,7 +46,7 @@ _Checked: 2026-12-22 on 14b35ba2a7 (PC 1); ProductVersion 26.0; the gate took 9 
 | LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `works` | yes | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
 | Skim | 1.7.19 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
 | Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `works` | yes | as minkar; a window at 71,309, 480x309; menus, About, a torrent opened, its name shown, Quit and a second launch |
-| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2877]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
+| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[2876]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
 | VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `works` | yes | as minkar; a window at 418,22, 716x355; menus, About, a sound file opened, its name on the window, Quit and a second launch |
 | VSCodium | 1.143.17232 | 12.0 | x86_64 | `window` | yes | as minkar; a window at 40,22, 1200x708; works: no check of its own action yet |
 

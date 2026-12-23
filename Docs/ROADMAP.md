@@ -220,6 +220,9 @@ their day).
   the server only, so `mount_nfs` fails with ENODEV (since the move to Darwin 25; a known
   issue of 25.5.0). Planned for 25.5.x, after checking whether the client is published as a
   project of its own and under which license.
+- [ ] The Installer shows each disk's serial number, in its list and in its confirmation,
+  so two disks of the same model and size are told apart (two on PC 1); the SATA driver
+  publishes the serial number first. Planned for 25.5.x (a known issue of 25.5.0).
 
 ### Lane SU — SwiftUI
 

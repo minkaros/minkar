@@ -226,6 +226,10 @@ abajo usan los nombres de su día).
   servidor, así que `mount_nfs` falla con ENODEV (desde el paso a Darwin 25; problema conocido
   de 25.5.0). Previsto para 25.5.x, tras comprobar si el cliente se publica como proyecto
   aparte y con qué licencia.
+- [ ] El Instalador muestra el número de serie de cada disco, en su lista y en su
+  confirmación, para distinguir dos discos del mismo modelo y tamaño (dos en el PC 1); antes,
+  el driver SATA publica el número de serie. Previsto para 25.5.x (problema conocido de
+  25.5.0).
 
 ### Carril SU — SwiftUI
 
