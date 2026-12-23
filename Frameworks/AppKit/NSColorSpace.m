@@ -7,6 +7,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSColorSpace.h>
+#import <objc/runtime.h>
 #import <AppKit/NSGraphics.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSData.h>
@@ -103,6 +104,8 @@ static NSColorSpace *deviceSpace(NSColorSpace **cache,CGColorSpaceRef (*create)(
    return self;
 }
 
+static char iccProfileKey;
+
 /* Without color management a profile's model is all that can be kept;
    nil for data that is not an ICC profile. */
 -initWithICCProfileData:(NSData *)iccData {
@@ -121,6 +124,9 @@ static NSColorSpace *deviceSpace(NSColorSpace **cache,CGColorSpaceRef (*create)(
     cg=CGColorSpaceCreateWithName(kCGColorSpaceGenericCMYK);
    self=[self initWithCGColorSpace:cg];
    CGColorSpaceRelease(cg);
+   /* The profile itself is kept, and given back as ICCProfileData. */
+   if(self!=nil)
+    objc_setAssociatedObject(self,&iccProfileKey,[[iccData copy] autorelease],OBJC_ASSOCIATION_RETAIN);
    return self;
 }
 
@@ -171,8 +177,18 @@ static NSColorSpace *deviceSpace(NSColorSpace **cache,CGColorSpaceRef (*create)(
    return name;
 }
 
+/* The documentation: the space's ICC profile. One made from a profile
+   gives that one back; any other gives Core Graphics' profile of its
+   space (CGColorSpaceCopyICCData: sRGB's for an RGB space, as Minkar
+   draws them all in sRGB). */
 -(NSData *)ICCProfileData {
-   return nil;
+   NSData   *own=objc_getAssociatedObject(self,&iccProfileKey);
+   CFDataRef data;
+
+   if(own!=nil)
+    return own;
+   data=CGColorSpaceCopyICCData(_cgColorSpace);
+   return [(NSData *)data autorelease];
 }
 
 /* The named color space of the space's colors, as the reference has them:
