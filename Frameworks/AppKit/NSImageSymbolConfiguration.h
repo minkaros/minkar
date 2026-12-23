@@ -28,6 +28,7 @@ API_AVAILABLE(macos(11.0)) NS_SWIFT_NAME(NSImage.SymbolConfiguration)
     NSColor *_hierarchicalColor;
     NSArray *_paletteColors;
     BOOL _prefersMulticolor;
+    BOOL _prefersMonochrome;
 }
 
 + (instancetype)configurationWithPointSize:(CGFloat)pointSize weight:(NSFontWeight)weight scale:(NSImageSymbolScale)scale;
@@ -38,6 +39,7 @@ API_AVAILABLE(macos(11.0)) NS_SWIFT_NAME(NSImage.SymbolConfiguration)
 + (instancetype)configurationWithHierarchicalColor:(NSColor *)hierarchicalColor;
 + (instancetype)configurationWithPaletteColors:(NSArray<NSColor *> *)paletteColors;
 + (instancetype)configurationPreferringMulticolor;
++ (instancetype)configurationPreferringMonochrome API_AVAILABLE(macos(13.0));
 - (instancetype)configurationByApplyingConfiguration:(NSImageSymbolConfiguration *)configuration;
 @end
 
