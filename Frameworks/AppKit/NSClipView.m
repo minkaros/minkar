@@ -138,9 +138,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    }
 }
 
+/* The documentation: the document view's frame, in the clip view's
+   coordinates (its document view is its subview), made as large as the
+   clip view where the document is smaller. */
 -(NSRect)documentRect {
-   NSUnimplementedMethod();
-   return NSMakeRect(0,0,0,0);
+   NSRect result=(_docView!=nil)?[_docView frame]:NSZeroRect;
+   NSSize size=[self bounds].size;
+
+   if(result.size.width<size.width)
+    result.size.width=size.width;
+   if(result.size.height<size.height)
+    result.size.height=size.height;
+   return result;
 }
 
 -(NSRect)documentVisibleRect {
