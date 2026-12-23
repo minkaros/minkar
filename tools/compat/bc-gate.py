@@ -528,7 +528,7 @@ def main(argv=None):
             os.remove(log)
         print('bc-gate: pass %d of %d' % (i + 1, passes), file=sys.stderr)
         boot = subprocess.run([sys.executable, '-B', BOOTTEST, '--image', args.image,
-                               '--gate', 'BC', '--bc-plan', plan_path, '--log', log,
+                               '--gate', 'BC', '--audio', '--bc-plan', plan_path, '--log', log,
                                '--timeout', str(args.timeout)] +
                               (['--data-disk', disk] if disk else []) + boottest_args)
         boot_failed = boot_failed or boot.returncode != 0

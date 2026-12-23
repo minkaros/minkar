@@ -433,10 +433,58 @@ action_IINA() {
 			sample "$pid" 2 -file "$work/iina-sample.txt" > /dev/null 2>&1
 			sed -n '1,120p' "$work/iina-sample.txt" 2>/dev/null | sed 's/^/bc-diag: IINA sample: /' >&2
 		fi
-		log show --last 2m --style compact --predicate 'process == "IINA"' 2>/dev/null | tail -40 | sed 's/^/bc-diag: IINA log: /' >&2
+		/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" '$2 == p' | sed 's/^/bc-diag: IINA window: /' >&2
+		log show --last 2m --style compact --predicate 'process == "IINA"' 2>/dev/null | grep -v 'convertFont\|unable to match any font' | tail -60 | sed 's/^/bc-diag: IINA log: /' >&2
 		return 1
 	}
 	echo "a sound file opened, its name on the window"
+}
+
+action_KeePassXC() {
+	# A new database (Shift-Command-N: its wizard, name, encryption, then
+	# a password strong enough that it asks nothing more, twice), saved
+	# as bc.kdbx in the user's folder (its save panel opens there), an
+	# entry added (Command-N, its title) and saved (Command-S), closed
+	# (Command-W) and opened again with its password; the file then lists
+	# the entry (the app's own command line tool, from its bundle).
+	password=Minkar-gate-BC-7zVx2Lp-94kTz
+	db=$(eval echo "~${user:-root}")/bc.kdbx
+	rm -f "$db"
+	"$keys" shift+cmd+n; sleep 3
+	"$keys" text:bc; sleep 0.5
+	"$keys" return; sleep 2		# the name: Continue
+	"$keys" return; sleep 2		# its encryption: Continue
+	"$keys" text:$password tab text:$password; sleep 0.5
+	"$keys" return			# the password: Done
+	# Its save panel comes once the key is derived (a second or more),
+	# with the name's base selected: the name typed replaces it, the
+	# extension stays.
+	wait_for 20 "$keys" panel "$pid" > /dev/null || {
+		alive || { echo "the app quit making a database: $(grep -v -e '^ *$' "$work/out.txt" | tail -2 | tr '\n' ' ')"; return 1; }
+		echo "no save panel for the new database (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1
+	}
+	sleep 1
+	"$keys" text:bc; sleep 0.5
+	"$keys" return
+	wait_for 20 test -s "$db" || { echo "the new database was not saved (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	sleep 2
+	"$keys" cmd+n; sleep 3
+	"$keys" text:bc-entry; sleep 0.5
+	"$keys" return; sleep 2
+	"$keys" cmd+s; sleep 3
+	"$keys" cmd+w; sleep 2
+	as_user "open -a '$app' '$db'" > /dev/null 2>&1
+	wait_for 15 titled Locked || { echo "the database was not asked for its password again (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	"$keys" text:$password return
+	wait_for 20 titled "bc - KeePassXC" || { echo "the database did not open again (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	listed=$(printf '%s\n' "$password" | "$app/Contents/MacOS/keepassxc-cli" ls -q "$db" 2>&1)
+	case $listed in
+	*bc-entry*) ;;
+	*) echo "the saved database does not list its entry: $(echo "$listed" | head -2 | tr '\n' ' ')"; return 1 ;;
+	esac
+	"$keys" cmd+w
+	rm -f "$db"
+	echo "a database made, an entry added, saved and opened again"
 }
 
 action_Transmission() {
@@ -631,6 +679,10 @@ for i in $(seq "$wait"); do
 	fi
 done
 
+# How long its window took, the processor time it used meanwhile and the
+# machine's load (on the console, not in the reason): a slow start that
+# works (load) tells itself from one that waits on something (a block).
+echo "bc-diag: $name window=$window after ${i}s; cpu $(ps -o time= -p "$pid" 2>/dev/null | tr -d ' '); load $(sysctl -n vm.loadavg 2>/dev/null)" >&2
 if alive; then
 	if [ $window = yes ] && [ $inbar = yes ]; then
 		works_item "its item in the menu bar at $ix,$iy"
