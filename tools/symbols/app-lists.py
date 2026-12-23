@@ -13,7 +13,11 @@ run) and classified:
 
 - noisy stub: its code calls _minkar_stub (<minkar/stub.h>: MINKAR_STUB(),
   NSUnimplementedMethod(), NSUnimplementedFunction()), found through the
-  __stubs entry of that symbol, or uses MINKAR_STUB()'s once-only flag;
+  __stubs entry of that symbol, or uses MINKAR_STUB()'s once-only flag, and
+  it is small (at most STUB_SIZE instructions): a larger function that does
+  so does its work and has a noisy stub in one branch (an inlined helper:
+  the keychain's user authentication, an algorithm compression lacks), and
+  is listed as stub-branch, outside the three lists;
 - only returns: its code, without the frame set-up, is only a return (of
   nothing, zero, a constant or the first argument), as trivial-functions.py
   decides.
@@ -26,7 +30,8 @@ method anywhere counts as implemented, so a message that reaches a stub in
 the class the app actually uses is not caught here (the stub log is).
 
 Output, in --out (default: --report):
-  app-lists.tsv   app, list (missing, noisy-stub, only-returns), kind
+  app-lists.tsv   app, list (missing, noisy-stub, only-returns, and
+                  stub-branch outside the three), kind
                   (symbol, selector), name, library or methods
   app-lists.md    per app, the size of each list
 """
@@ -45,6 +50,7 @@ _spec = importlib.util.spec_from_file_location('trivial', os.path.join(HERE, 'tr
 trivial = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(trivial)
 
+STUB_SIZE = 80
 LABEL = re.compile(r'^<(.+)>:$')
 CALL = re.compile(r'^(callq?|jmpq?)\s+0x([0-9a-f]+)\b')
 
@@ -79,7 +85,7 @@ def classify_library(objdump, path):
         if name is None:
             return
         if noisy:
-            out[name] = 'noisy'
+            out[name] = 'noisy' if len(body) <= STUB_SIZE else 'stub-branch'
         else:
             kind = trivial.classify(body)
             if kind:
@@ -137,7 +143,8 @@ def main():
     for app, _binary, lib, sym, _weak in read_tsv(os.path.join(a.report, 'imports.tsv')):
         f = functions.get(sym)
         if f:
-            rows.add((app, 'noisy-stub' if f[0] == 'noisy' else 'only-returns', 'symbol', sym, lib))
+            kind = {'noisy': 'noisy-stub', 'stub-branch': 'stub-branch'}.get(f[0], 'only-returns')
+            rows.add((app, kind, 'symbol', sym, lib))
     for lib, sym, apps, _weak in read_tsv(os.path.join(a.report, 'missing.tsv')):
         for app in apps.split(','):
             rows.add((app, 'missing', 'symbol', sym, lib))
@@ -153,7 +160,7 @@ def main():
             continue
         ms = impl.get(sel, [])
         kinds = [methods.get(m) for m in ms]
-        if not ms or any(k is None for k in kinds):
+        if not ms or any(k is None or k == 'stub-branch' for k in kinds):
             continue
         listed = ' '.join(ms[:4]) + (' ...' if len(ms) > 4 else '')
         if all(k == 'noisy' for k in kinds):
