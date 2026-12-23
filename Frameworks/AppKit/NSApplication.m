@@ -2427,6 +2427,20 @@ static void tellSessionQuitCancelled(void) {
   [self _terminateWithState];
 }
 
+/* Whether a window run modally (runModalForWindow:, an alert's runModal)
+   keeps the app from quitting (NSWindow's
+   preventsApplicationTerminationWhenModal). */
+-(BOOL)_modalWindowPreventsTermination {
+  for (NSModalSessionX *session in _modalStack)
+    {
+      NSWindow *window=[session modalWindow];
+
+      if (window!=nil && [window preventsApplicationTerminationWhenModal])
+        return YES;
+    }
+  return NO;
+}
+
 -(void)terminate:sender
 {
   if (quitApproved)
@@ -2434,6 +2448,10 @@ static void tellSessionQuitCancelled(void) {
       [self _terminateNow];
       return;
     }
+  /* The documentation: a modal window that prevents termination keeps
+     Quit from doing anything, without asking the delegate. */
+  if ([self _modalWindowPreventsTermination])
+    return;
   [quitState release];
   quitKeepsWindows=_NSQuitKeepsWindows(NO);
   quitState=[_NSEncodeRestorableState(quitKeepsWindows) retain];
