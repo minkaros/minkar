@@ -1238,8 +1238,31 @@ static void cacheDisplayOfView(NSView *view,NSRect windowRect,CGAffineTransform 
    return result;
 }
 
+/* The menu item whose view a view is (NSMenuItem's setView: says so, and
+   takes it back when the item lets the view go or goes away). The item
+   keeps its view; the view does not keep its item. */
+static char enclosingMenuItemKey;
+
+void _NSViewSetEnclosingMenuItem(NSView *view,NSMenuItem *item) {
+   if(view!=nil)
+    objc_setAssociatedObject(view,&enclosingMenuItemKey,item,OBJC_ASSOCIATION_ASSIGN);
+}
+
+NSMenuItem *_NSViewOwnMenuItem(NSView *view) {
+   return (view!=nil)?objc_getAssociatedObject(view,&enclosingMenuItemKey):nil;
+}
+
+/* The documentation: the menu item that holds this view or one of its
+   superviews; nil for a view outside a menu item. */
 -(NSMenuItem *)enclosingMenuItem {
-   NSUnimplementedMethod();
+   NSView *view;
+
+   for(view=self;view!=nil;view=[view superview]){
+    NSMenuItem *item=_NSViewOwnMenuItem(view);
+
+    if(item!=nil && [item view]==view)
+     return item;
+   }
    return nil;
 }
 
