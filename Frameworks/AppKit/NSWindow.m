@@ -2005,6 +2005,8 @@ static char subtitleKey;
 }
 
 -(void)setTitlebarSeparatorStyle:(NSTitlebarSeparatorStyle)style {
+   /* Kept, not drawn: it only stores the value, so it says so once. */
+   NSUnimplementedMethod();
    objc_setAssociatedObject(self,&titlebarSeparatorKey,[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
 }
 
@@ -2013,6 +2015,9 @@ static char subtitleKey;
 }
 
 -(void)setToolbarStyle:(NSWindowToolbarStyle)style {
+   /* Kept, not laid out (every style is the expanded one): it only stores
+      the value, so it says so once. */
+   NSUnimplementedMethod();
    objc_setAssociatedObject(self,&toolbarStyleKey,[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
 }
 
