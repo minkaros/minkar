@@ -171,6 +171,40 @@ static id outlineSource(NSOutlineView *self) {
 -(id)_replacementKeyPathForBinding:(id)binding;
 @end
 
+/* An outline view's drop target, kept beside the view (see
+   setDropItem:dropChildIndex:). */
+@interface _NSOutlineDropTarget : NSObject {
+@public
+    id _proposedItem, _item;
+    NSInteger _proposedIndex, _index;
+    BOOL _shown;
+}
+@end
+
+@implementation _NSOutlineDropTarget
+
+-(void)dealloc {
+    [_proposedItem release];
+    [_item release];
+    [super dealloc];
+}
+
+-(void)setProposedItem:(id)item index:(NSInteger)index {
+    [item retain];
+    [_proposedItem release];
+    _proposedItem=item;
+    _proposedIndex=index;
+}
+
+-(void)setItem:(id)item index:(NSInteger)index {
+    [item retain];
+    [_item release];
+    _item=item;
+    _index=index;
+}
+
+@end
+
 @implementation NSOutlineView
 
 /* Bound to a tree controller (through a column), an outline binds its
@@ -619,8 +653,227 @@ static inline id childOfItemAtIndex(NSOutlineView *self,id item,int index){
     [self reloadItem:item reloadChildren:NO];
 }
 
+/* Minkar: a drop on an outline view goes by item and child index
+   (outlineView:validateDrop:proposedItem:proposedChildIndex: and
+   outlineView:acceptDrop:item:childIndex:). While the data source
+   validates a drop it may change the target (setDropItem:dropChildIndex:),
+   and the target it leaves is the one shown and the one accepted. The
+   state is kept beside the view, which has no room of its own for it. */
+
+static char dropTargetKey;
+
+static _NSOutlineDropTarget *dropTarget(NSOutlineView *self,BOOL create) {
+    _NSOutlineDropTarget *target=objc_getAssociatedObject(self,&dropTargetKey);
+
+    if(target==nil && create){
+        target=[[[_NSOutlineDropTarget alloc] init] autorelease];
+        objc_setAssociatedObject(self,&dropTargetKey,target,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return target;
+}
+
+/* The row an item is on, or -1 if it is not on one (not loaded, or
+   inside a collapsed item). */
+static NSInteger visibleRowOfItem(NSOutlineView *self,id item) {
+    NSInteger row;
+
+    if(item==nil)
+        return -1;
+    row=[self rowForItem:item];
+    return ([self itemAtRow:row]==item)?row:-1;
+}
+
+static NSInteger childCountOfItem(NSOutlineView *self,id item) {
+    return [outlineSource(self) outlineView:self numberOfChildrenOfItem:item];
+}
+
+static NSInteger indexOfChild(NSOutlineView *self,id parent,id child) {
+    NSInteger i,count=childCountOfItem(self,parent);
+
+    for(i=0;i<count;i++)
+        if(childOfItemAtIndex(self,parent,(int)i)==child)
+            return i;
+    return count;
+}
+
 -(void)setDropItem:(id)item dropChildIndex:(NSInteger)index {
-    NSUnimplementedMethod();
+    [dropTarget(self,YES) setItem:item index:index];
+    [self setNeedsDisplay:YES];
+}
+
+-(BOOL)_validatesOutlineDrops {
+    return [[self dataSource] respondsToSelector:@selector(outlineView:validateDrop:proposedItem:proposedChildIndex:)];
+}
+
+-(BOOL)_draggingHasRegisteredType:(id <NSDraggingInfo>)info {
+    NSArray *types=[[info draggingPasteboard] types];
+
+    for(NSString *type in [self _draggedTypes])
+        if([types containsObject:type])
+            return YES;
+    return NO;
+}
+
+/* The drop the pointer proposes: on a row's middle half, on its item;
+   on its upper or lower quarter, between it and the row before or after,
+   among its parent's children; below the last row, after the top level's
+   last item. */
+-(void)_proposeOutlineDrop:(id <NSDraggingInfo>)info target:(_NSOutlineDropTarget *)target {
+    NSPoint point=[self convertPoint:[info draggingLocation] fromView:nil];
+    NSInteger row=[self rowAtPoint:point];
+
+    if(row<0 || row>=[self numberOfRows]){
+        [target setProposedItem:nil index:childCountOfItem(self,nil)];
+        return;
+    }
+
+    NSRect rect=[self rectOfRow:row];
+    CGFloat fraction=(NSHeight(rect)>0)?(point.y-NSMinY(rect))/NSHeight(rect):0.5;
+    id item=[self itemAtRow:row];
+
+    if(fraction>=0.25 && fraction<=0.75){
+        [target setProposedItem:item index:NSOutlineViewDropOnItemIndex];
+        return;
+    }
+
+    id parent=[self parentForItem:item];
+    NSInteger index=indexOfChild(self,parent,item);
+
+    [target setProposedItem:parent index:(fraction<0.25)?index:index+1];
+}
+
+-(NSDragOperation)_validateOutlineDrop:(id <NSDraggingInfo>)info {
+    _NSOutlineDropTarget *target=dropTarget(self,YES);
+    NSDragOperation operation;
+
+    [self _proposeOutlineDrop:info target:target];
+    [target setItem:target->_proposedItem index:target->_proposedIndex];
+    operation=[[self dataSource] outlineView:self validateDrop:info
+        proposedItem:target->_proposedItem proposedChildIndex:target->_proposedIndex];
+    target->_shown=(operation!=NSDragOperationNone);
+    [self setNeedsDisplay:YES];
+    return operation;
+}
+
+-(NSDragOperation)draggingEntered:(id <NSDraggingInfo>)info {
+    if(![self _validatesOutlineDrops])
+        return [super draggingEntered:info];
+    if(![self _draggingHasRegisteredType:info])
+        return NSDragOperationNone;
+    return [self _validateOutlineDrop:info];
+}
+
+-(NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)info {
+    if(![self _validatesOutlineDrops])
+        return [super draggingUpdated:info];
+    if(![self _draggingHasRegisteredType:info])
+        return NSDragOperationNone;
+    return [self _validateOutlineDrop:info];
+}
+
+-(void)draggingExited:(id <NSDraggingInfo>)info {
+    if(![self _validatesOutlineDrops]){
+        [super draggingExited:info];
+        return;
+    }
+    dropTarget(self,YES)->_shown=NO;
+    [self setNeedsDisplay:YES];
+}
+
+-(BOOL)prepareForDragOperation:(id <NSDraggingInfo>)info {
+    if(![self _validatesOutlineDrops])
+        return [super prepareForDragOperation:info];
+    return dropTarget(self,YES)->_shown;
+}
+
+/* The target the data source left when it validated the drop. */
+-(BOOL)performDragOperation:(id <NSDraggingInfo>)info {
+    _NSOutlineDropTarget *target;
+    BOOL accepted=NO;
+
+    if(![self _validatesOutlineDrops])
+        return [super performDragOperation:info];
+    target=dropTarget(self,YES);
+    if(target->_shown && [[self dataSource] respondsToSelector:@selector(outlineView:acceptDrop:item:childIndex:)])
+        accepted=[[self dataSource] outlineView:self acceptDrop:info item:target->_item childIndex:target->_index];
+    target->_shown=NO;
+    [target setItem:nil index:0];
+    [target setProposedItem:nil index:0];
+    [self setNeedsDisplay:YES];
+    return accepted;
+}
+
+-(void)concludeDragOperation:(id <NSDraggingInfo>)info {
+    _NSOutlineDropTarget *target=dropTarget(self,NO);
+
+    if(target!=nil && target->_shown){
+        target->_shown=NO;
+        [self setNeedsDisplay:YES];
+    }
+    [super concludeDragOperation:info];
+}
+
+/* The drop's target as the reference shows it: a frame around the item's
+   row (or around the whole view for a drop on it), or a line between
+   rows, indented to the level the item would go to. */
+-(void)_drawOutlineDropTarget {
+    _NSOutlineDropTarget *target=dropTarget(self,NO);
+    NSColor *color=[NSColor alternateSelectedControlColor];
+
+    if(target==nil || !target->_shown)
+        return;
+    [color set];
+    if(target->_index==NSOutlineViewDropOnItemIndex){
+        NSInteger row=visibleRowOfItem(self,target->_item);
+        NSRect frame=(target->_item==nil)?[self visibleRect]:(row>=0?[self rectOfRow:row]:NSZeroRect);
+
+        if(!NSIsEmptyRect(frame))
+            NSFrameRectWithWidth(NSInsetRect(frame,1,1),2);
+        return;
+    }
+
+    id parent=target->_item;
+    NSInteger parentRow=visibleRowOfItem(self,parent);
+    NSInteger count=childCountOfItem(self,parent),index=target->_index;
+    NSInteger level=(parent==nil)?0:[self levelForItem:parent]+1;
+    CGFloat y;
+
+    if(parent!=nil && (parentRow<0 || ![self isItemExpanded:parent])){
+        if(parentRow<0)
+            return;
+        y=NSMaxY([self rectOfRow:parentRow]);
+    }
+    else if(index<count){
+        NSInteger row=visibleRowOfItem(self,childOfItemAtIndex(self,parent,(int)index));
+
+        if(row<0)
+            return;
+        y=NSMinY([self rectOfRow:row]);
+    }
+    else {
+        /* After the last child and everything shown below it. */
+        NSInteger row=(count>0)?visibleRowOfItem(self,childOfItemAtIndex(self,parent,(int)(count-1))):parentRow;
+        NSInteger rows=[self numberOfRows];
+
+        if(row<0)
+            y=(rows>0)?NSMaxY([self rectOfRow:rows-1]):0;
+        else {
+            NSInteger childLevel=[self levelForRow:row];
+
+            while(row+1<rows && [self levelForRow:row+1]>childLevel)
+                row++;
+            y=NSMaxY([self rectOfRow:row]);
+        }
+    }
+
+    CGFloat x=NSMinX([self bounds])+level*[self indentationPerLevel];
+
+    NSRectFill(NSMakeRect(x,y-1,NSMaxX([self bounds])-x,2));
+}
+
+-(void)drawRect:(NSRect)clipRect {
+    [super drawRect:clipRect];
+    [self _drawOutlineDropTarget];
 }
 
 -(BOOL)shouldCollapseAutoExpandedItemsForDeposited:(BOOL)collapse {
