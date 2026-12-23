@@ -273,7 +273,27 @@ def apps_disk(apps_dir, apps):
     return disk
 
 
-def plan(apps, wait, disk=False):
+# One app's whole check (Tests/BC/bc-run.sh) may take at most this long: an
+# app that hangs, or a dialog nobody answers (Firefox's crash reporter after
+# a crash), stops it there, the app's processes are ended, the result says
+# so, and the gate goes on with the next app instead of waiting for the
+# boot's own limit.
+APP_TIMEOUT = int(os.environ.get('BC_APP_TIMEOUT', 300))
+
+
+def run_step(app, remote, d, wait, limit):
+    first = d['bundle'][0]
+    pattern = '/Applications/[%s]%s/' % (first, d['bundle'][1:])
+    return ("timeout -k 10 %d sh %s '%s' '%s' '%s' '%s' %d; rc=$?; "
+            "if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then "
+            "pkill -9 -f '%s'; "
+            "echo 'bc: %s stage=4 result=at-start menus=no reason=the check did not end in %d s "
+            "(the app hung or left a window waiting)'; echo 'bc: %s end'; fi") % (
+               limit, RUNNER, app['name'], remote, d['bundle'], d['exe'], wait,
+               pattern, app['name'], limit, app['name'])
+
+
+def plan(apps, wait, disk=False, limit=APP_TIMEOUT):
     steps = [{'ssh': 'mkdir -p %s' % REMOTE}]
     if disk:
         steps.append({'ssh': 'for i in $(seq 60); do [ -d %s ] && break; sleep 1; done; '
@@ -285,8 +305,7 @@ def plan(apps, wait, disk=False):
             steps.append({'ssh': "cp '%s/%s' '%s'" % (DISK_MOUNT, disk_name(app), remote)})
         else:
             steps.append({'put': [app['archive'], remote]})
-        steps += [{'ssh': "sh %s '%s' '%s' '%s' '%s' %d" % (
-                      RUNNER, app['name'], remote, d['bundle'], d['exe'], wait)},
+        steps += [{'ssh': run_step(app, remote, d, wait, limit)},
                   {'expect': 'bc: %s end' % app['name']}]
     return steps
 
@@ -465,6 +484,8 @@ def main(argv=None):
     p.add_argument('--wait', type=int, default=int(os.environ.get('BC_WAIT', 40)),
                    help='seconds each app gets to show a window (default: $BC_WAIT or 40)')
     p.add_argument('--timeout', type=int, default=int(os.environ.get('BC_TIMEOUT', 7200)))
+    p.add_argument('--app-timeout', type=int, default=APP_TIMEOUT,
+                   help='seconds one app\'s check may take (default %(default)s; $BC_APP_TIMEOUT)')
     p.add_argument('--passes', type=int, default=int(os.environ.get('BC_PASSES', 3)),
                    help='whole passes on the same image; works needs all (default: $BC_PASSES or 3)')
     p.add_argument('--only', action='append', help='only this app (repeatable; for development)')
@@ -516,7 +537,7 @@ def main(argv=None):
     disk = None if args.no_apps_disk or not runnable else apps_disk(args.apps, runnable)
     plan_path = os.path.join(args.apps, 'bc-plan.json')
     with open(plan_path, 'w') as f:
-        json.dump(plan(runnable, args.wait, disk is not None), f, indent=1)
+        json.dump(plan(runnable, args.wait, disk is not None, args.app_timeout), f, indent=1)
     # Each pass boots the image again: the first pass's log is --log, the
     # others --log with .2, .3 ... A pass's log is its own: a boottest that
     # stops before booting must not leave an earlier run's results to read.
