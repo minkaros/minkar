@@ -15,6 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSFont.h>
+#import <AppKit/NSLayoutConstraint.h>
 #import <AppKit/NSFontManager.h>
 
 @implementation NSButton
@@ -337,6 +338,11 @@ static char maxAcceleratorLevelKey;
    subclasses' layout) do not change. */
 static char contentTintColorKey;
 
+@interface NSButtonCell (MinkarSymbolConfiguration)
+-(NSImageSymbolConfiguration *)_symbolConfiguration;
+-(void)_setSymbolConfiguration:(NSImageSymbolConfiguration *)configuration;
+@end
+
 @implementation NSButton (MinkarContentTint)
 -(NSColor *)contentTintColor {
    return objc_getAssociatedObject(self,&contentTintColorKey);
@@ -344,6 +350,16 @@ static char contentTintColorKey;
 
 -(void)setContentTintColor:(NSColor *)color {
    objc_setAssociatedObject(self,&contentTintColorKey,color,OBJC_ASSOCIATION_COPY);
+   [self setNeedsDisplay:YES];
+}
+
+-(NSImageSymbolConfiguration *)symbolConfiguration {
+   return [(NSButtonCell *)[self cell] _symbolConfiguration];
+}
+
+-(void)setSymbolConfiguration:(NSImageSymbolConfiguration *)configuration {
+   [(NSButtonCell *)[self cell] _setSymbolConfiguration:configuration];
+   [self invalidateIntrinsicContentSize];
    [self setNeedsDisplay:YES];
 }
 @end

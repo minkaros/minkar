@@ -30,6 +30,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSPopUpButtonCell.h>
 #import <AppKit/NSSound.h>
 #import <AppKit/NSRaise.h>
+#import <AppKit/NSImageSymbolConfiguration.h>
+#import <objc/runtime.h>
 
 /* NSGraphicsStyle.m: names the check box and radio button images it draws. */
 extern void _NSGraphicsStyleRegisterButtonImages(void);
@@ -587,6 +589,41 @@ static const float kImageMargin = 2.;
    return [self attributedTitle];
 }
 
+/* The button's symbol configuration (NSButton.symbolConfiguration), kept
+   beside the cell so its instance variables do not change. */
+static char symbolConfigurationKey, sizedSourceKey, sizedImageKey, sizedHeightKey;
+
+extern NSImage *_NSImageSymbolSizedForControl(NSImage *image, NSImageSymbolConfiguration *configuration, NSFont *font);
+
+-(NSImageSymbolConfiguration *)_symbolConfiguration {
+   return objc_getAssociatedObject(self,&symbolConfigurationKey);
+}
+
+-(void)_setSymbolConfiguration:(NSImageSymbolConfiguration *)configuration {
+   objc_setAssociatedObject(self,&symbolConfigurationKey,configuration,OBJC_ASSOCIATION_COPY);
+   objc_setAssociatedObject(self,&sizedSourceKey,nil,OBJC_ASSOCIATION_RETAIN);
+}
+
+/* The image as laid out and drawn: a system symbol sized by the symbol
+   configuration or the font, once for each image and size. */
+-(NSImage *)_sizedImage:(NSImage *)image {
+   NSImageSymbolConfiguration *configuration=[self _symbolConfiguration];
+   NSNumber *height=[NSNumber numberWithDouble:configuration!=nil ? -1 : [[self font] pointSize]];
+
+   if(image==nil)
+    return nil;
+   if(objc_getAssociatedObject(self,&sizedSourceKey)==image &&
+      [objc_getAssociatedObject(self,&sizedHeightKey) isEqual:height])
+    return objc_getAssociatedObject(self,&sizedImageKey);
+
+   NSImage *sized=_NSImageSymbolSizedForControl(image,configuration,[self font]);
+
+   objc_setAssociatedObject(self,&sizedSourceKey,image,OBJC_ASSOCIATION_RETAIN);
+   objc_setAssociatedObject(self,&sizedHeightKey,height,OBJC_ASSOCIATION_RETAIN);
+   objc_setAssociatedObject(self,&sizedImageKey,sized,OBJC_ASSOCIATION_RETAIN);
+   return sized;
+}
+
 -(NSImage *)imageForHighlight {
    if(_bezelStyle==NSDisclosureBezelStyle){
 
@@ -602,9 +639,9 @@ static const float kImageMargin = 2.;
    else {
     if((([self highlightsBy]&NSContentsCellMask) && [self isHighlighted]) ||
        (([self showsStateBy]&NSContentsCellMask) && [self state]))
-     return [self alternateImage];
+     return [self _sizedImage:[self alternateImage]];
 
-    return [self image];
+    return [self _sizedImage:[self image]];
    }
 }
 
@@ -1253,7 +1290,7 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize,NSSize frameSize,NSIma
 -(NSSize)cellSize  {
    NSSize              result=NSMakeSize(0,0);
    NSAttributedString *title=[self attributedTitle];
-    NSImage            *image=[self image];
+    NSImage            *image=[self _sizedImage:[self image]];
     BOOL                enabled=[self isEnabled]?YES:![self imageDimsWhenDisabled];
     BOOL                mixed=([self state]==NSMixedState)?YES:NO;
    NSSize              imageSize,titleSize;

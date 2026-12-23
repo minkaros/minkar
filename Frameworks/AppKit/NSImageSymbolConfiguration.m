@@ -15,6 +15,7 @@
 #import <AppKit/NSImageSymbolConfiguration.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSFont.h>
 #import <objc/runtime.h>
 
 @implementation NSImageSymbolConfiguration
@@ -248,3 +249,31 @@ static char symbolConfigurationKey;
 }
 
 @end
+
+/* A system symbol (imageWithSystemSymbolName:accessibilityDescription:)
+   carries a configuration from the start, so a control can tell it. */
+void _NSImageMarkSystemSymbol(NSImage *image) {
+    if (image != nil && objc_getAssociatedObject(image, &symbolConfigurationKey) == nil)
+        objc_setAssociatedObject(image, &symbolConfigurationKey,
+            [[[NSImageSymbolConfiguration alloc] init] autorelease], OBJC_ASSOCIATION_RETAIN);
+}
+
+/* A symbol in a button: "If you don't provide a symbol configuration, the
+   button uses its font property to size and display the symbol image"
+   (NSButton.symbolConfiguration). A symbol the app already sized (its own
+   point size or text style) is kept; anything else is not a symbol. */
+NSImage *_NSImageSymbolSizedForControl(NSImage *image, NSImageSymbolConfiguration *configuration, NSFont *font) {
+    NSImageSymbolConfiguration *own = image != nil ? objc_getAssociatedObject(image, &symbolConfigurationKey) : nil;
+
+    if (own == nil || [own _symbolHeight] > 0)
+        return image;
+    if (configuration == nil) {
+        if (font == nil)
+            return image;
+        configuration = [NSImageSymbolConfiguration configurationWithPointSize:[font pointSize]
+                                                                        weight:NSFontWeightRegular];
+    }
+    if ([configuration _symbolHeight] <= 0)
+        return image;
+    return [image imageWithSymbolConfiguration:configuration];
+}
