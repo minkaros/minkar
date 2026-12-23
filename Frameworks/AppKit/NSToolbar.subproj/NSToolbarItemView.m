@@ -55,8 +55,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 {
     NSRect rect=[self bounds];
     CGFloat labelHeight=[_toolbarItem _labelSize].height;
-    rect.size.height -= labelHeight;
-    rect.origin.y += labelHeight + 4; // 4 is Cocotron magic padding (see NSToolbarItem drawInRect:
+    CGFloat padding=(labelHeight>0)?4:0; // as between an item's image and its label (NSToolbarItem drawInRect:)
+
+    /* The room above the label and its padding; the item's height
+       counts both (NSToolbarItem sizeForSizeMode:...). */
+    rect.size.height -= labelHeight + padding;
+    rect.origin.y += labelHeight + padding;
     return rect;
 }
 
@@ -90,8 +94,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
         
         // Center the subview within the available bounds
         viewRect.origin.x=NSMinX(availableRect) + (NSWidth(availableRect) - NSWidth(viewRect)) / 2.f;
-        // Align top
-        viewRect.origin.y=NSMinY(availableRect);
+        // Centered in the room above the label, so all of it shows.
+        viewRect.origin.y=NSMinY(availableRect) + floor((NSHeight(availableRect) - NSHeight(viewRect)) / 2.f);
         [view setFrame: viewRect];
     }
 }

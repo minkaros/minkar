@@ -465,6 +465,11 @@ extern NSSize _NSToolbarIconSizeSmall;
     case NSToolbarDisplayModeDefault:
     default:
      result.height+=labelSize.height;
+     /* An item with a view of its own: the view, the 4 points between
+        it and its label, then the label, so the whole view fits in its
+        item (NSToolbarItemView). */
+     if([self view]!=nil)
+      result.height+=4;
      if(result.width<labelSize.width)
       result.width=labelSize.width;
      break;
