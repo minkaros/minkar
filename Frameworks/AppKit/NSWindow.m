@@ -846,13 +846,19 @@ static char representedURLKey;
    return _releaseWhenClosed;
 }
 
+/* The documentation: whether the app may not quit while this window is
+   modal (NSApplication's terminate: does nothing then); YES unless set.
+   Kept beside the window, which has no room of its own for it. */
+static char preventsTerminationKey;
+
 -(BOOL)preventsApplicationTerminationWhenModal {
-   NSUnimplementedMethod();
-   return NO;
+   NSNumber *value=objc_getAssociatedObject(self,&preventsTerminationKey);
+
+   return (value!=nil)?[value boolValue]:YES;
 }
 
 -(void)setPreventsApplicationTerminationWhenModal:(BOOL)prevents {
-   NSUnimplementedMethod();
+   objc_setAssociatedObject(self,&preventsTerminationKey,[NSNumber numberWithBool:prevents],OBJC_ASSOCIATION_RETAIN);
 }
 
 -(BOOL)hidesOnDeactivate {
