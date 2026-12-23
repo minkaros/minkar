@@ -231,9 +231,9 @@ Detail in [SwiftUI.md](SwiftUI.md).
 - [ ] SU0 — The symbol inventory reports what the designated apps import from SwiftUI; in the CI.
 - [x] SU0b — SwiftCrossUI's clean-room and license review, approved 2026-11-21.
 - [x] SU1 — The design, [SwiftUI.md](SwiftUI.md); approved 2026-12-18.
-- [ ] SU2 — SwiftCrossUI imported; Minkar's SwiftUI test apps show their windows. After 19.6.0.
+- [x] SU2 — SwiftCrossUI imported; Minkar's SwiftUI test apps show their windows. Imported in `23bb300b26` (18 Dec 2026, SwiftCrossUI v0.11.0); the test apps' image tests (`swiftui-stacks`, `swiftui-controls`, `swiftui-charts`, `swiftui-engine`, `swiftui-update-cost`) pass on `179a276f72`, in the full image tests on PC 1.
 - [ ] SU3 — Every SwiftUI symbol the designated binaries import exists with the same name and layout.
-- [ ] SU4 — A published binary that links SwiftUI starts (candidate: iTerm2).
+- [x] SU4 — A published binary that links SwiftUI starts (candidate: iTerm2). iTerm2 3.7.8 is `works` in gate BC since `e00e3892ff` (21 Dec 2026) and on `179a276f72` ([Compatibility.md](Compatibility.md)). SU3 is not done: UTM still needs SwiftUI symbols Minkar does not provide.
 
 ### Lane R — Structure
 
