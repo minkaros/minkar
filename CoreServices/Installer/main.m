@@ -100,6 +100,34 @@ static NSString *mediumDisk(void)
     return slice.location == NSNotFound ? bsd : [bsd substringToIndex:slice.location];
 }
 
+/* The disk's serial number, from its driver's "Device Characteristics" or,
+   for a USB disk, its device's "USB Serial Number"; "" when none says it. */
+static NSString *diskSerial(io_service_t media)
+{
+    NSString *serial = nil;
+    CFTypeRef dc = IORegistryEntrySearchCFProperty(media, kIOServicePlane, CFSTR("Device Characteristics"),
+                                                   kCFAllocatorDefault,
+                                                   kIORegistryIterateRecursively | kIORegistryIterateParents);
+    if (dc != NULL && CFGetTypeID(dc) == CFDictionaryGetTypeID()) {
+        id value = ((__bridge NSDictionary *)dc)[@"Serial Number"];
+        if ([value isKindOfClass:[NSString class]])
+            serial = value;
+    }
+    if ([serial length] == 0) {
+        CFTypeRef usb = IORegistryEntrySearchCFProperty(media, kIOServicePlane, CFSTR("USB Serial Number"),
+                                                        kCFAllocatorDefault,
+                                                        kIORegistryIterateRecursively | kIORegistryIterateParents);
+        if (usb != NULL && CFGetTypeID(usb) == CFStringGetTypeID())
+            serial = [(__bridge NSString *)usb copy];
+        if (usb != NULL)
+            CFRelease(usb);
+    }
+    serial = [serial stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (dc != NULL)
+        CFRelease(dc);
+    return serial ?: @"";
+}
+
 /* The disks Minkar may be installed on: whole, writable, not the medium's,
    not a disk image, big enough. */
 static NSArray<NSDictionary *> *installableDisks(void)
@@ -116,6 +144,7 @@ static NSArray<NSDictionary *> *installableDisks(void)
     io_service_t media;
     while ((media = IOIteratorNext(it)) != IO_OBJECT_NULL) {
         CFTypeRef bsd = IORegistryEntryCreateCFProperty(media, CFSTR("BSD Name"), NULL, 0);
+        NSString *serial = diskSerial(media);
         IOObjectRelease(media);
         if (bsd == NULL)
             continue;
@@ -134,7 +163,7 @@ static NSArray<NSDictionary *> *installableDisks(void)
         NSString *model = d[(__bridge NSString *)kDADiskDescriptionDeviceModelKey] ?: @"";
         model = [model stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
         [disks addObject:@{ @"bsd": name, @"size": @(size), @"model": [model length] ? model : name,
-                            @"protocol": protocol ?: @"" }];
+                            @"serial": serial, @"protocol": protocol ?: @"" }];
     }
     IOObjectRelease(it);
     CFRelease(session);
@@ -310,7 +339,8 @@ static NSArray<NSDictionary *> *installableDisks(void)
     [scroll setBorderType:NSBezelBorder];
     [scroll setHasVerticalScroller:YES];
     _table = [[NSTableView alloc] initWithFrame:[[scroll contentView] bounds]];
-    for (NSArray *c in @[ @[ @"model", text(@"Disk"), @300 ], @[ @"size", text(@"Size"), @110 ], @[ @"bsd", text(@"Device"), @130 ] ]) {
+    for (NSArray *c in @[ @[ @"model", text(@"Disk"), @200 ], @[ @"serial", text(@"Serial Number"), @180 ],
+                          @[ @"size", text(@"Size"), @80 ], @[ @"bsd", text(@"Device"), @80 ] ]) {
         NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:c[0]];
         [[column headerCell] setStringValue:c[1]];
         [column setWidth:[c[2] doubleValue]];
@@ -326,7 +356,8 @@ static NSArray<NSDictionary *> *installableDisks(void)
     [_continue setTitle:text(@"Install")];
     [_continue setEnabled:NO];
     for (NSDictionary *d in _disks)
-        [self logLine:[NSString stringWithFormat:@"disk %@: %@, %@", d[@"bsd"], d[@"model"], bytesString([d[@"size"] unsignedLongLongValue])]];
+        [self logLine:[NSString stringWithFormat:@"disk %@: %@, serial %@, %@", d[@"bsd"], d[@"model"],
+                       [d[@"serial"] length] ? d[@"serial"] : @"-", bytesString([d[@"size"] unsignedLongLongValue])]];
 }
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)table
@@ -339,6 +370,8 @@ static NSArray<NSDictionary *> *installableDisks(void)
     NSDictionary *d = _disks[(NSUInteger)row];
     if ([[column identifier] isEqual:@"size"])
         return bytesString([d[@"size"] unsignedLongLongValue]);
+    if ([[column identifier] isEqual:@"serial"] && [d[@"serial"] length] == 0)
+        return @"\u2014";
     return d[[column identifier]];
 }
 
@@ -422,7 +455,9 @@ static NSArray<NSDictionary *> *installableDisks(void)
     [alert setAlertStyle:NSCriticalAlertStyle];
     [alert setMessageText:[NSString stringWithFormat:text(@"Erase “%@” (%@) and install Minkar on it?"), disk[@"model"],
                                                      bytesString([disk[@"size"] unsignedLongLongValue])]];
-    [alert setInformativeText:text(@"Everything on the disk is lost. This cannot be undone.")];
+    NSString *serial = [disk[@"serial"] length] ? disk[@"serial"] : text(@"none given");
+    [alert setInformativeText:[NSString stringWithFormat:text(@"Device %@, serial number %@. Everything on the disk is lost. This cannot be undone."),
+                                                         disk[@"bsd"], serial]];
     [alert addButtonWithTitle:text(@"Erase and Install")];
     [alert addButtonWithTitle:text(@"Cancel")];
     if ([alert runModal] != NSAlertFirstButtonReturn)

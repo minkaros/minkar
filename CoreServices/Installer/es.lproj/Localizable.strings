@@ -20,6 +20,7 @@
 "The disk is erased: everything on it is lost." = "El disco se borra: se pierde todo lo que contiene.";
 "Disk" = "Disco";
 "Size" = "Tamaño";
+"Serial Number" = "Número de serie";
 "Device" = "Dispositivo";
 "Install" = "Instalar";
 "Installing Minkar" = "Instalando Minkar";
@@ -29,7 +30,8 @@
 "%@\n\nThe disk may be left unusable. The log is in /var/log/install.log on the installation medium." = "%@\n\nEl disco puede haber quedado inservible. El registro está en /var/log/install.log del medio de instalación.";
 "Restart" = "Reiniciar";
 "Erase “%@” (%@) and install Minkar on it?" = "¿Borrar «%@» (%@) e instalar Minkar en él?";
-"Everything on the disk is lost. This cannot be undone." = "Se pierde todo lo que contiene el disco. No se puede deshacer.";
+"Device %@, serial number %@. Everything on the disk is lost. This cannot be undone." = "Dispositivo %@, número de serie %@. Se pierde todo lo que contiene el disco. No se puede deshacer.";
+"none given" = "sin indicar";
 "Erase and Install" = "Borrar e instalar";
 "Cancel" = "Cancelar";
 "Erasing the disk…" = "Borrando el disco…";

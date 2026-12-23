@@ -4,7 +4,8 @@
  * Part of Minkar.
  *
  * The two property dictionaries a block storage device publishes on macOS,
- * "Device Characteristics" (vendor, product, revision, medium) and
+ * "Device Characteristics" (vendor, product, revision, serial number,
+ * medium) and
  * "Protocol Characteristics" (interconnect and where it is), for Minkar's
  * storage drivers. Not installed: a helper for the drivers only.
  */
@@ -38,13 +39,13 @@ MinkarSetStringIfAny(OSDictionary *d, const char *key, const char *value)
 	}
 }
 
-/* medium may be NULL when the device does not say. */
+/* serial and medium may be NULL when the device does not say. */
 static inline void
 MinkarSetStorageCharacteristics(IOService *device, const char *vendor,
-    const char *product, const char *revision, const char *medium,
-    const char *interconnect, bool internal)
+    const char *product, const char *revision, const char *serial,
+    const char *medium, const char *interconnect, bool internal)
 {
-	OSDictionary *dc = OSDictionary::withCapacity(4);
+	OSDictionary *dc = OSDictionary::withCapacity(5);
 	OSDictionary *pc = OSDictionary::withCapacity(2);
 
 	if (dc != NULL) {
@@ -52,6 +53,7 @@ MinkarSetStorageCharacteristics(IOService *device, const char *vendor,
 		MinkarSetStringIfAny(dc, kIOPropertyProductNameKey, product);
 		MinkarSetStringIfAny(dc, kIOPropertyProductRevisionLevelKey,
 		    revision);
+		MinkarSetStringIfAny(dc, kIOPropertyProductSerialNumberKey, serial);
 		MinkarSetStringIfAny(dc, kIOPropertyMediumTypeKey, medium);
 		device->setProperty(kIOPropertyDeviceCharacteristicsKey, dc);
 		dc->release();
