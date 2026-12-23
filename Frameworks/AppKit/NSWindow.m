@@ -1337,9 +1337,29 @@ static NSWindow *deferWSFrameOf;
    _contentMaxSize=value;
 }
 
+/* The content border: a band along the content's top or bottom edge,
+   drawn as the window's frame (NSThemeFrame), that a title bar and a
+   toolbar or a status bar look like one with. Its thickness and whether
+   it is recalculated are kept per edge beside the window. Minkar does not
+   recalculate it: a thickness set stays the one read back and drawn. */
+static char contentBorderThicknessKey, contentBorderAutomaticKey;
+
+static NSMutableDictionary *contentBorderValues(NSWindow *self,const void *key) {
+   NSMutableDictionary *values=objc_getAssociatedObject(self,key);
+
+   if(values==nil){
+    values=[NSMutableDictionary dictionary];
+    objc_setAssociatedObject(self,key,values,OBJC_ASSOCIATION_RETAIN);
+   }
+   return values;
+}
+
 -(void)setContentBorderThickness:(CGFloat)thickness forEdge:(NSRectEdge)edge {
-// FIXME: should warn, but low priority cosmetic, so we dont, still needs to be implemented
-//   NSUnimplementedMethod();
+   if(thickness<0)
+    thickness=0;
+   [contentBorderValues(self,&contentBorderThicknessKey) setObject:[NSNumber numberWithDouble:thickness]
+      forKey:[NSNumber numberWithInteger:edge]];
+   [_backgroundView setNeedsDisplay:YES];
 }
 
 -(void)setMovable:(BOOL)movable {
@@ -1380,8 +1400,8 @@ static NSWindow *deferWSFrameOf;
 }
 
 -(void)setAutorecalculatesContentBorderThickness:(BOOL)automatic forEdge:(NSRectEdge)edge {
-// FIXME: should warn, but low priority cosmetic, so we dont, still needs to be implemented
-//   NSUnimplementedMethod();
+   [contentBorderValues(self,&contentBorderAutomaticKey) setObject:[NSNumber numberWithBool:automatic]
+      forKey:[NSNumber numberWithInteger:edge]];
 }
 
 -(BOOL)_isApplicationWindow {
@@ -1698,13 +1718,13 @@ static char collectionBehaviorKey;
 }
 
 -(BOOL)autorecalculatesContentBorderThicknessForEdge:(NSRectEdge)edge {
-   NSUnimplementedMethod();
-   return NO;
+   NSNumber *value=[objc_getAssociatedObject(self,&contentBorderAutomaticKey) objectForKey:[NSNumber numberWithInteger:edge]];
+
+   return (value!=nil)?[value boolValue]:YES;
 }
 
 -(CGFloat)contentBorderThicknessForEdge:(NSRectEdge)edge {
-   NSUnimplementedMethod();
-   return 0.;
+   return [[objc_getAssociatedObject(self,&contentBorderThicknessKey) objectForKey:[NSNumber numberWithInteger:edge]] doubleValue];
 }
 
 -(NSString *)_autosaveFrameKeyWithName:(NSString *)name {

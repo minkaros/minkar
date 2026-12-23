@@ -165,6 +165,23 @@ static void setTitlebarFill(O2ContextRef context, CGFloat gray) {
     O2ContextSetGrayFillColor(context, gray, 1);
 }
 
+/* The window's content border (setContentBorderThickness:forEdge:): bands
+   along the content's top and bottom edges, filled as the title bar is,
+   so that a toolbar or a status bar under them looks one with the frame. */
+static void fillContentBorders(O2ContextRef context, NSWindow *window, NSRect frameBounds, CGFloat gray) {
+    NSRect content = [NSWindow contentRectForFrameRect:frameBounds styleMask:[window styleMask]];
+    CGFloat top = MIN([window contentBorderThicknessForEdge:NSMaxYEdge], NSHeight(content));
+    CGFloat bottom = MIN([window contentBorderThicknessForEdge:NSMinYEdge], NSHeight(content) - top);
+
+    if(top <= 0 && bottom <= 0)
+        return;
+    setTitlebarFill(context, gray);
+    if(top > 0)
+        O2ContextFillRect(context, NSMakeRect(NSMinX(content), NSMaxY(content) - top, NSWidth(content), top));
+    if(bottom > 0)
+        O2ContextFillRect(context, NSMakeRect(NSMinX(content), NSMinY(content), NSWidth(content), bottom));
+}
+
 @implementation NSThemeFrame
 
 
@@ -474,6 +491,10 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
         O2ContextFillRect(_context, rect);
         setTitlebarFill(_context, frameGray);
         O2ContextFillRect(_context, NSIntersectionRect(rect, titlebar));
+        O2ContextSaveGState(_context);
+        O2ContextClipToRect(_context, rect);
+        fillContentBorders(_context, window, [self bounds], frameGray);
+        O2ContextRestoreGState(_context);
         if(!NSIntersectsRect(rect, titlebar))
             return;
         if(!([window styleMask] & NSWindowStyleMaskFullSizeContentView))
@@ -508,6 +529,7 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
     O2ContextFillRect(_context, [self bounds]);
     setTitlebarFill(_context, frameGray);
     O2ContextFillRect(_context, titlebar);
+    fillContentBorders(_context, window, [self bounds], frameGray);
     O2ContextRestoreGState(_context);
 
     // the window's buttons and title, unless drawn above the content
