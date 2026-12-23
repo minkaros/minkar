@@ -48,6 +48,7 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSEvent_CoreGraphics.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSColorSpace.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSMenu.h>
@@ -1875,13 +1876,22 @@ static char standardButtonsKey;
    return 0;
 }
 
+/* The documentation: the window's color space, its screen's unless one
+   was set (nil sets it back to the screen's). Minkar draws every window in
+   sRGB, so a space set changes what is read back, not the pixels. */
+static char windowColorSpaceKey;
+
 -(NSColorSpace *)colorSpace {
-   NSUnimplementedMethod();
-   return nil;
+   NSColorSpace *space=objc_getAssociatedObject(self,&windowColorSpaceKey);
+   NSScreen     *screen=[self screen]!=nil?[self screen]:[NSScreen mainScreen];
+
+   if(space==nil)
+    space=[screen colorSpace];
+   return (space!=nil)?space:[NSColorSpace sRGBColorSpace];
 }
 
 -(void)setColorSpace:(NSColorSpace *)newColorSpace {
-   NSUnimplementedMethod();
+   objc_setAssociatedObject(self,&windowColorSpaceKey,newColorSpace,OBJC_ASSOCIATION_RETAIN);
 }
 
 /* Minkar's desktop has one space, the active one: every window is on it. */
