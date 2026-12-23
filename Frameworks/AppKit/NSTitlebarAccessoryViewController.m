@@ -33,6 +33,7 @@
 }
 
 static char containerKey;
+static char ownHeightKey;
 
 /* What the window's frame places: the controller's view inside it, held
  * to its edges by constraints when the view uses them, by its autoresizing
@@ -57,6 +58,7 @@ static char containerKey;
     return;
    if(size.height<=0)
     size=[view fittingSize];
+   objc_setAssociatedObject(self,&ownHeightKey,[NSNumber numberWithDouble:size.height],OBJC_ASSOCIATION_RETAIN);
    [container setFrameSize:size];
    [container addSubview:view];
    if([view translatesAutoresizingMaskIntoConstraints]){
@@ -70,6 +72,24 @@ static char containerKey;
       [[view topAnchor] constraintEqualToAnchor:[container topAnchor]],
       [[view bottomAnchor] constraintEqualToAnchor:[container bottomAnchor]],nil]];
    }
+}
+
+/* A left or right accessory's view in its place in the title bar (the
+ * container, as high as the bar). The app sets its width; adjusting its
+ * size automatically gives it the bar's height, the rest of the size the
+ * window needs. A view taller than the bar keeps its height, centered in
+ * the bar, as does any view that is not adjusted automatically. */
+-(void)_layoutViewInTitlebar {
+   NSView *view=[self view];
+   NSView *container=[self _titlebarContainerView];
+   NSRect  bounds=[container bounds];
+   CGFloat height=[objc_getAssociatedObject(self,&ownHeightKey) doubleValue];
+
+   if(view==nil || [view superview]!=container || ![view translatesAutoresizingMaskIntoConstraints])
+    return;
+   if(height<=0 || (_automaticallyAdjustsSize && height<=NSHeight(bounds)))
+    height=NSHeight(bounds);
+   [view setFrame:NSMakeRect(0,floor((NSHeight(bounds)-height)/2),NSWidth(bounds),height)];
 }
 
 -(void)_retileWindow {
