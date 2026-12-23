@@ -464,7 +464,8 @@ static char wantsEDRKey;
    _position=CGPointZero;
    _bounds=CGRectZero;
    _opacity=1.0;
-   _opaque=YES;
+   /* Not opaque unless told so (as documented): a surface's alpha counts. */
+   _opaque=NO;
    _contents=nil;
    _transform=CATransform3DIdentity;
    _sublayerTransform=CATransform3DIdentity;
