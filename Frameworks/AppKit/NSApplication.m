@@ -2286,8 +2286,16 @@ typedef void (*endfunction_t)(id, SEL, id, NSInteger, void *);
 
 }
 
+/* Hide Others: every other app with a user interface is asked to hide,
+   as its own Hide item does (its windows go off screen, it keeps
+   running); apps without one (accessory and background apps, the menu
+   bar's) are left as they are. */
 -(void)hideOtherApplications:sender {
-   NSUnimplementedMethod();
+   pid_t own=getpid();
+
+   for(NSRunningApplication *app in [[NSWorkspace sharedWorkspace] runningApplications])
+    if([app processIdentifier]!=own && [app activationPolicy]==NSApplicationActivationPolicyRegular)
+     [app hide];
 }
 
 -(void)unhide:sender
@@ -2307,8 +2315,15 @@ typedef void (*endfunction_t)(id, SEL, id, NSInteger, void *);
 
 }
 
+/* Show All: the apps hidden are asked to show their windows again, this
+   one included; which app is active does not change. */
 -(void)unhideAllApplications:sender {
-   NSUnimplementedMethod();
+   pid_t own=getpid();
+
+   for(NSRunningApplication *app in [[NSWorkspace sharedWorkspace] runningApplications])
+    if([app processIdentifier]!=own && [app activationPolicy]==NSApplicationActivationPolicyRegular)
+     [app unhide];
+   [self unhideWithoutActivation];
 }
 
 -(void)unhideWithoutActivation {
