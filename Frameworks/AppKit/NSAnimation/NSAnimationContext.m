@@ -3,6 +3,7 @@
  * Part of Minkar.
  */
 #import "NSAnimationContext.h"
+#import "NSAnimator.h"
 #import <Foundation/NSThread.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
@@ -22,6 +23,14 @@ static NSMutableArray *contextStack(void) {
     [thread setObject:stack forKey:kContextStackKey];
    }
    return stack;
+}
+
+/* The groups open on this thread, outermost first: those an animation
+   started now belongs to (NSAnimator.m). */
+NSArray *NSAnimationContextOpenGroups(void) {
+   NSMutableArray *stack=contextStack();
+
+   return [stack subarrayWithRange:NSMakeRange(1,[stack count]-1)];
 }
 
 -init {
@@ -66,13 +75,10 @@ static NSMutableArray *contextStack(void) {
     return;
    group=[[stack lastObject] retain];
    [stack removeLastObject];
-   completion=[group->_completionHandler copy];
-   if(completion!=nil){
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(MAX(group->_duration,0)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-       completion();
-       [completion release];
-    });
-   }
+   completion=group->_completionHandler;
+   /* The completion handler runs on the main queue once the group's
+      animations have ended (NSAnimator.m). */
+   NSAnimatorGroupDidEnd(group,completion);
    [group release];
 }
 

@@ -259,7 +259,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->180 marks in 123 files: 25 Minkar's own, 73 waiting and 82 open (77 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->181 marks in 124 files: 25 Minkar's own, 73 waiting and 83 open (78 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -402,6 +402,7 @@ it).
 | `NSControl.h` (AppKit) | The values of `NSControlBorderShape` (`Automatic`, `Capsule`, `RoundedRectangle`, `Circle`): the documentation gives the names, in that order, not their numbers (19 Dec 2026, group cr/iterm2-selectors) | 0 to 3 in that order; iTerm2 sets a button's border shape by them |
 | `NSTouch.h` (AppKit) | The values of `NSTouchTypeDirect` and `NSTouchTypeIndirect`, and of their masks: the documentation gives the names, in that order, and each mask as its type's (`NSTouchTypeMaskFromType`), not their numbers (19 Dec 2026, group cr/iterm2-selectors) | 0 and 1, and one bit for each type; `NSView.allowedTouchTypes` is indirect by default. Minkar's events carry no touches |
 | `NSPageController.h` (AppKit) | The values of `NSPageControllerTransitionStyle` (`StackHistory`, `StackBook`, `HorizontalStrip`): the documentation gives the names, in that order, not their numbers (19 Dec 2026, group cr/iterm2-selectors) | 0 to 2 in that order; kept, the pages change at once in every style |
+| `NSAnimator.m` (AppKit) | The pacing of a change made through an animator when neither the animation nor `NSAnimationContext` gives a timing function: the documentation read for this does not say which it is (22 Dec 2026, group cr/iina-launch-stubs) | The default timing function of the tree's Core Animation (`kCAMediaTimingFunctionDefault`), as its renderer paces an animation without one; the value reaches its end at the group's duration whatever the pacing |
 
 **The PS/2 and interrupt controllers' hardware values (14 Dec 2026, group unsourced-1).** The
 values of the 8042 controller, the PS/2 keyboard and mouse, the 8259 and the I/O APIC's version
