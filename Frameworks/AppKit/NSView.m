@@ -2165,8 +2165,10 @@ static char inputContextKey;
     [subview _viewDidChangeBackingPropertiesTree];
 }
 
+/* The documentation: NO, a click brings the window forward at once; a
+   view that can be dragged from without that returns YES (and may then
+   call NSApplication's preventWindowOrdering in its mouseDown:). */
 -(BOOL)shouldDelayWindowOrderingForEvent:(NSEvent *)event {
-   NSUnimplementedMethod();
    return NO;
 }
 
