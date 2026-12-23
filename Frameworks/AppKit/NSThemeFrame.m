@@ -50,6 +50,7 @@ extern const CGFloat NSWindowTabBarHeight;
 /* The view the frame places for an accessory (NSTitlebarAccessoryViewController.m). */
 @interface NSTitlebarAccessoryViewController (NSThemeFrame)
 -(NSView *)_titlebarContainerView;
+-(void)_layoutViewInTitlebar;
 @end
 #import <AppKit/NSAttributedString.h>
 #import <AppKit/NSApplication.h>
@@ -649,7 +650,7 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
    /* Title bar accessories: bottom ones in a band under the toolbar (the
       content below them), left and right ones in the title bar. */
    CGFloat top=NSMaxY(contentFrame),titleTop=NSMaxY([self bounds]),left=NSMinX([self bounds])+8;
-   CGFloat right=NSMaxX([self bounds])-80;
+   CGFloat right=NSMaxX([self bounds])-8;	/* as far from the right edge as the left ones from the left */
 
    for(NSTitlebarAccessoryViewController *accessory in accessories){
     NSView *view=[accessory _titlebarContainerView];
@@ -678,6 +679,8 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
       break;
     }
     [view setFrame:frame];
+    if([accessory layoutAttribute]!=NSLayoutAttributeBottom && [accessory layoutAttribute]!=NSLayoutAttributeTop)
+     [accessory _layoutViewInTitlebar];
    }
    [contentView setFrame:contentFrame];
 }

@@ -1516,3 +1516,104 @@ OSStatus SecKeychainFindGenericPassword(CFTypeRef keychainOrArray, UInt32 servic
         CFRelease(ref);
     return errSecSuccess;
 }
+
+/* An Internet password's identifying attributes as a query or an item: the
+   strings given, the port when not 0, the protocol and the authentication
+   type (four-character codes) when not 0, which the older calls use for
+   "any". */
+static CFMutableDictionaryRef internetAttributes(UInt32 serverNameLength, const char *serverName,
+                                                 UInt32 securityDomainLength, const char *securityDomain,
+                                                 UInt32 accountNameLength, const char *accountName,
+                                                 UInt32 pathLength, const char *path, UInt16 port,
+                                                 SecProtocolType protocol, SecAuthenticationType authenticationType) {
+    CFMutableDictionaryRef d = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFDictionarySetValue(d, kSecClass, kSecClassInternetPassword);
+    struct { CFStringRef key; const char *bytes; UInt32 length; } strings[] = {
+        { kSecAttrServer, serverName, serverNameLength },
+        { kSecAttrSecurityDomain, securityDomain, securityDomainLength },
+        { kSecAttrAccount, accountName, accountNameLength },
+        { kSecAttrPath, path, pathLength },
+    };
+    for (size_t i = 0; i < sizeof strings / sizeof strings[0]; i++) {
+        if (strings[i].bytes == NULL)
+            continue;
+        CFStringRef s = stringOf(strings[i].bytes, strings[i].length);
+        if (s != NULL) {
+            CFDictionarySetValue(d, strings[i].key, s);
+            CFRelease(s);
+        }
+    }
+    if (port != 0) {
+        SInt32 p = port;
+        CFNumberRef n = CFNumberCreate(NULL, kCFNumberSInt32Type, &p);
+        CFDictionarySetValue(d, kSecAttrPort, n);
+        CFRelease(n);
+    }
+    if (protocol != 0) {
+        CFStringRef s = keyForTag((SecKeychainAttrType)protocol);
+        CFDictionarySetValue(d, kSecAttrProtocol, s);
+        CFRelease(s);
+    }
+    if (authenticationType != 0) {
+        /* Its characters are in memory order (see SecKeychain.h). */
+        CFStringRef s = keyForTag((SecKeychainAttrType)SEC_AUTH_TYPE_(authenticationType));
+        CFDictionarySetValue(d, kSecAttrAuthenticationType, s);
+        CFRelease(s);
+    }
+    return d;
+}
+
+OSStatus SecKeychainAddInternetPassword(SecKeychainRef keychain, UInt32 serverNameLength, const char *serverName,
+                                        UInt32 securityDomainLength, const char *securityDomain,
+                                        UInt32 accountNameLength, const char *accountName, UInt32 pathLength,
+                                        const char *path, UInt16 port, SecProtocolType protocol,
+                                        SecAuthenticationType authenticationType, UInt32 passwordLength,
+                                        const void *passwordData, SecKeychainItemRef *itemRef) {
+    Boolean bad;
+    if (keychain != NULL && !includesStore(keychain, &bad))
+        return bad ? errSecParam : errSecNoSuchKeychain;
+    if (serverName == NULL && accountName == NULL)
+        return errSecParam;
+    CFMutableDictionaryRef attributes = internetAttributes(serverNameLength, serverName, securityDomainLength,
+        securityDomain, accountNameLength, accountName, pathLength, path, port, protocol, authenticationType);
+    CFDataRef password = CFDataCreate(NULL, passwordData, passwordLength);
+    CFDictionarySetValue(attributes, kSecValueData, password);
+    CFDictionarySetValue(attributes, kSecReturnRef, itemRef != NULL ? kCFBooleanTrue : kCFBooleanFalse);
+    CFTypeRef result = NULL;
+    OSStatus status = SecItemAdd(attributes, itemRef != NULL ? &result : NULL);
+    if (itemRef != NULL)
+        *itemRef = (SecKeychainItemRef)result;
+    CFRelease(password); CFRelease(attributes);
+    return status;
+}
+
+OSStatus SecKeychainFindInternetPassword(CFTypeRef keychainOrArray, UInt32 serverNameLength, const char *serverName,
+                                         UInt32 securityDomainLength, const char *securityDomain,
+                                         UInt32 accountNameLength, const char *accountName, UInt32 pathLength,
+                                         const char *path, UInt16 port, SecProtocolType protocol,
+                                         SecAuthenticationType authenticationType, UInt32 *passwordLength,
+                                         void **passwordData, SecKeychainItemRef *itemRef) {
+    Boolean bad;
+    if (!includesStore(keychainOrArray, &bad))
+        return bad ? errSecParam : errSecItemNotFound;
+    CFMutableDictionaryRef query = internetAttributes(serverNameLength, serverName, securityDomainLength,
+        securityDomain, accountNameLength, accountName, pathLength, path, port, protocol, authenticationType);
+    CFDictionarySetValue(query, kSecReturnRef, kCFBooleanTrue);
+    CFTypeRef ref = NULL;
+    OSStatus status = SecItemCopyMatching(query, &ref);
+    CFRelease(query);
+    if (status != errSecSuccess)
+        return status;
+    if (passwordData != NULL || passwordLength != NULL) {
+        status = SecKeychainItemCopyContent((SecKeychainItemRef)ref, NULL, NULL, passwordLength, passwordData);
+        if (status != errSecSuccess) {
+            CFRelease(ref);
+            return status;
+        }
+    }
+    if (itemRef != NULL)
+        *itemRef = (SecKeychainItemRef)ref;
+    else
+        CFRelease(ref);
+    return errSecSuccess;
+}

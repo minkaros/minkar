@@ -689,6 +689,13 @@ static NSLayoutPriority defaultHugging(NSView *view,NSLayoutConstraintOrientatio
        width=imageWidth+m->pad[size];
       else if(position==NSImageLeft || position==NSImageRight)
        width+=imageWidth+4;
+      /* The image over the title, or above or below it: as wide as the
+         wider of the two; above or below, as high as both. */
+      else if(position==NSImageOverlaps || position==NSImageAbove || position==NSImageBelow){
+       width=MAX(width,imageWidth+m->pad[size]);
+       if(position!=NSImageOverlaps)
+        height=MAX(height,[[button cell] cellSize].height);
+      }
      }
      return NSMakeSize(width,height);
     }

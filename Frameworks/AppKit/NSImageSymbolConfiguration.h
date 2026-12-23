@@ -44,7 +44,7 @@ API_AVAILABLE(macos(11.0)) NS_SWIFT_NAME(NSImage.SymbolConfiguration)
 @end
 
 @interface NSImage (SymbolConfiguration)
-- (NSImage *)imageWithSymbolConfiguration:(NSImageSymbolConfiguration *)configuration API_AVAILABLE(macos(12.0));
+- (NSImage *)imageWithSymbolConfiguration:(NSImageSymbolConfiguration *)configuration API_AVAILABLE(macos(11.0));
 @property(readonly, copy) NSImageSymbolConfiguration *symbolConfiguration API_AVAILABLE(macos(12.0));
 - (NSImage *)imageWithTintColor:(NSColor *)color API_AVAILABLE(macos(12.0));
 @end

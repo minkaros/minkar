@@ -20,6 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     
     _className=[[keyed decodeObjectForKey:@"NSClassName"] retain];
     _resourceName=[[keyed decodeObjectForKey:@"NSResourceName"] retain];
+    _catalogName=[[keyed decodeObjectForKey:@"NSCatalogName"] retain];
    }
    else
     [NSException raise:NSInvalidArgumentException format:@"-[%@ %s] can not decode from a %@",[self class],sel_getName(_cmd),[coder class]];
@@ -30,12 +31,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 -(void)dealloc {
    [_className release];
    [_resourceName release];
+   [_catalogName release];
    [super dealloc];
 }
 
 -awakeAfterUsingCoder:(NSCoder *)coder {
    if([_className isEqualToString:@"NSImage"]){
-    NSImage *image=[NSImage imageNamed:_resourceName];
+    /* An image from the "system" catalog is a system symbol, not an
+       image of the app's own of the same name (what Cyberduck's nibs
+       expect: image="pencil" catalog="system", while the app has its own
+       pencil.tiff). */
+    NSImage *image=[_catalogName isEqualToString:@"system"]
+        ? [NSImage imageWithSystemSymbolName:_resourceName accessibilityDescription:nil] : nil;
+
+    if(image==nil)
+     image=[NSImage imageNamed:_resourceName];
     
     if([_resourceName hasSuffix:@"Template"])
      [image setTemplate:YES];

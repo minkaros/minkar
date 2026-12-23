@@ -487,6 +487,92 @@ action_KeePassXC() {
 	echo "a database made, an entry added, saved and opened again"
 }
 
+# A sheet of the app's on screen: a window at the normal level narrower
+# than its browser (an alert or a sheet of the browser's).
+sheet_up() {
+	/usr/local/bin/wsctl windows 2>/dev/null |
+	    awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { split($6, s, "x"); if (s[1] + 0 < 500) f = 1 } END { exit !f }'
+}
+
+action_Cyberduck() {
+	# An SFTP bookmark (a .duck file, opened as from Files) to this
+	# machine's own server, the session's user signing in with a key made
+	# for it, in a folder of two files. The server's fingerprint is
+	# allowed (Return, its default button) each time it is asked; then a
+	# folder made from the browser (Shift-Command-N, its name, Return) is
+	# on disk: the connection listed the folder and changed it.
+	[ -n "$user" ] || { echo "no session user to sign in as"; return 1; }
+	home=$(eval echo "~$user")
+	dir=$home/bc-dir key=$home/.ssh/bc-gate-key
+	rm -rf "$dir"
+	mkdir -p "$dir" "$home/.ssh"
+	touch "$dir/bc-listed-one.txt" "$dir/bc-listed-two.txt"
+	rm -f "$key" "$key.pub"
+	ssh-keygen -q -t ed25519 -N '' -C bc-gate -f "$key" || { echo "no key made for the login"; return 1; }
+	authorized=$home/.ssh/authorized_keys
+	if [ -f "$authorized" ]; then cp -p "$authorized" "$work/authorized_keys.before"; else : > "$work/authorized_keys.none"; fi
+	cat "$key.pub" >> "$authorized"
+	chown -R "$user" "$dir" "$home/.ssh"
+	chmod 700 "$home/.ssh"
+	chmod 600 "$authorized" "$key"
+	cat > "$work/bc.duck" <<-EOF
+	<?xml version="1.0" encoding="UTF-8"?>
+	<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+	<plist version="1.0"><dict>
+	<key>Protocol</key><string>sftp</string>
+	<key>Nickname</key><string>bc-gate</string>
+	<key>Hostname</key><string>127.0.0.1</string>
+	<key>Port</key><string>22</string>
+	<key>Username</key><string>$user</string>
+	<key>Path</key><string>$dir</string>
+	<key>Private Key File</key><string>$key</string>
+	</dict></plist>
+	EOF
+	chown "$user" "$work/bc.duck"
+	chmod 644 "$work/bc.duck"
+	as_user "open -a '$app' '$work/bc.duck'" > /dev/null 2>&1
+	# Its fingerprint question (once per connection it opens) before the
+	# browser has its title (the bookmark's name, once connected); then,
+	# three seconds with the title and no question, the new folder is
+	# asked for, and asked again while it is not there.
+	quiet=0 asked=0 seen=no
+	for i in $(seq 60); do
+		[ -d "$dir/bc-made" ] && break
+		if sheet_up; then
+			seen=yes
+			if [ $asked -eq 0 ]; then "$keys" return; quiet=0; fi
+			sleep 1
+			continue
+		fi
+		[ $asked -gt 0 ] && asked=$((asked - 1))
+		titled bc-gate && { seen=yes; quiet=$((quiet + 1)); }
+		if [ $quiet -ge 3 ] && [ $asked -eq 0 ]; then
+			"$keys" shift+cmd+n
+			wait_for 5 sheet_up && {
+				sleep 0.5
+				"$keys" text:bc-made; sleep 0.5
+				"$keys" return
+			}
+			asked=5
+		fi
+		sleep 1
+	done
+	made=no
+	[ -d "$dir/bc-made" ] && made=yes
+	"$keys" cmd+w; sleep 2
+	cyberduck_restore
+	[ $seen = yes ] || { echo "the bookmark opened no browser (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	[ $made = yes ] || { echo "no folder made over SFTP (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	echo "an SFTP bookmark opened, its folder listed and a folder made in it"
+}
+
+# The user's own login keys and folder as they were.
+cyberduck_restore() {
+	if [ -f "$work/authorized_keys.before" ]; then cp -p "$work/authorized_keys.before" "$authorized"; else rm -f "$authorized"; fi
+	rm -f "$key" "$key.pub"
+	rm -rf "$dir"
+}
+
 action_Transmission() {
 	# A torrent of one 15-byte file (bc-sample.txt, "minkar gate BC" and
 	# a newline; one piece, its SHA-1 written in), with no tracker, opened
@@ -624,6 +710,20 @@ esac
 
 library=$(eval echo "~${user:-root}")/Library
 find "$library" -mindepth 1 -maxdepth 2 2>/dev/null | sort > "$work/library.before"
+# Cyberduck looks for its updates over the VM's network, and its update
+# window then comes in front of what the gate checks; on its first Quit it
+# asks for a donation, and its default button opens the project's web page
+# in a browser. Its own preferences, as the user sets them (Preferences'
+# "Automatically check for updates" off; the question's "Don't show again
+# for this version"), written as the user's before it starts, for a gate
+# that gives the same results each time; the file is new, so the cleanup
+# removes it.
+case "$bundle" in
+Cyberduck.app)
+	version=$(defaults read "$app/Contents/Info" CFBundleShortVersionString 2>/dev/null)
+	as_user "defaults write ch.sudo.cyberduck update.check -string false; defaults write ch.sudo.cyberduck donate.reminder -string '$version'"
+	;;
+esac
 launch "$work/out.txt"
 
 # A first-run question some apps ask before their window, answered once

@@ -21,6 +21,7 @@ SRCS = \
     NSAnimation/NSViewAnimation.m \
     NSApplication.m \
     NSApplicationScripting.m \
+    NSLayoutProfile.m \
     NSAttributedString.m \
     NSBezierPath.m \
     NSBitmapImageRep.m \
@@ -642,6 +643,7 @@ HEADERS = \
     NSTabViewController.h \
     NSPageController.h \
     NSWindow-Drag.h \
+    NSLayoutProfile.h \
     NSWindow-Private.h \
     NSWindow.h \
     NSWindowAnimationContext.h \

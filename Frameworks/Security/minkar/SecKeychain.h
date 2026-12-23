@@ -40,7 +40,43 @@ enum {
     kSecServerItemAttr = 'srvr',
     kSecPathItemAttr = 'path',
     kSecPortItemAttr = 'port',
-    kSecProtocolItemAttr = 'ptcl'
+    kSecProtocolItemAttr = 'ptcl',
+    kSecAuthenticationTypeItemAttr = 'atyp'
+};
+
+/* An Internet password's protocol, as a four-character code (the APSL
+   SecKeychain.h's values); 0 is any. */
+typedef FourCharCode SecProtocolType;
+enum {
+    kSecProtocolTypeFTP = 'ftp ', kSecProtocolTypeFTPAccount = 'ftpa', kSecProtocolTypeHTTP = 'http',
+    kSecProtocolTypeIRC = 'irc ', kSecProtocolTypeNNTP = 'nntp', kSecProtocolTypePOP3 = 'pop3',
+    kSecProtocolTypeSMTP = 'smtp', kSecProtocolTypeSOCKS = 'sox ', kSecProtocolTypeIMAP = 'imap',
+    kSecProtocolTypeLDAP = 'ldap', kSecProtocolTypeAppleTalk = 'atlk', kSecProtocolTypeAFP = 'afp ',
+    kSecProtocolTypeTelnet = 'teln', kSecProtocolTypeSSH = 'ssh ', kSecProtocolTypeFTPS = 'ftps',
+    kSecProtocolTypeHTTPS = 'htps', kSecProtocolTypeHTTPProxy = 'htpx', kSecProtocolTypeHTTPSProxy = 'htsx',
+    kSecProtocolTypeFTPProxy = 'ftpx', kSecProtocolTypeCIFS = 'cifs', kSecProtocolTypeSMB = 'smb ',
+    kSecProtocolTypeRTSP = 'rtsp', kSecProtocolTypeRTSPProxy = 'rtsx', kSecProtocolTypeDAAP = 'daap',
+    kSecProtocolTypeEPPC = 'eppc', kSecProtocolTypeIPP = 'ipp ', kSecProtocolTypeNNTPS = 'ntps',
+    kSecProtocolTypeLDAPS = 'ldps', kSecProtocolTypeTelnetS = 'tels', kSecProtocolTypeIMAPS = 'imps',
+    kSecProtocolTypeIRCS = 'ircs', kSecProtocolTypePOP3S = 'pops', kSecProtocolTypeCVSpserver = 'cvsp',
+    kSecProtocolTypeSVN = 'svn ', kSecProtocolTypeAny = 0
+};
+
+/* An Internet password's authentication type. Its four characters are kept
+   in memory order, so on a little-endian machine the value is the code with
+   its bytes swapped (as in the APSL SecKeychain.h); 0 is any. */
+typedef FourCharCode SecAuthenticationType;
+#if defined(__LITTLE_ENDIAN__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
+#define SEC_AUTH_TYPE_(x) __builtin_bswap32(x)
+#else
+#define SEC_AUTH_TYPE_(x) (x)
+#endif
+enum {
+    kSecAuthenticationTypeNTLM = SEC_AUTH_TYPE_('ntlm'), kSecAuthenticationTypeMSN = SEC_AUTH_TYPE_('msna'),
+    kSecAuthenticationTypeDPA = SEC_AUTH_TYPE_('dpaa'), kSecAuthenticationTypeRPA = SEC_AUTH_TYPE_('rpaa'),
+    kSecAuthenticationTypeHTTPBasic = SEC_AUTH_TYPE_('http'), kSecAuthenticationTypeHTTPDigest = SEC_AUTH_TYPE_('httd'),
+    kSecAuthenticationTypeHTMLForm = SEC_AUTH_TYPE_('form'), kSecAuthenticationTypeDefault = SEC_AUTH_TYPE_('dflt'),
+    kSecAuthenticationTypeAny = 0
 };
 
 CFTypeID SecKeychainGetTypeID(void);
@@ -72,6 +108,19 @@ OSStatus SecKeychainAddGenericPassword(SecKeychainRef keychain, UInt32 serviceNa
 OSStatus SecKeychainFindGenericPassword(CFTypeRef keychainOrArray, UInt32 serviceNameLength, const char *serviceName,
                                         UInt32 accountNameLength, const char *accountName, UInt32 *passwordLength,
                                         void **passwordData, SecKeychainItemRef *itemRef);
+
+OSStatus SecKeychainAddInternetPassword(SecKeychainRef keychain, UInt32 serverNameLength, const char *serverName,
+                                        UInt32 securityDomainLength, const char *securityDomain,
+                                        UInt32 accountNameLength, const char *accountName, UInt32 pathLength,
+                                        const char *path, UInt16 port, SecProtocolType protocol,
+                                        SecAuthenticationType authenticationType, UInt32 passwordLength,
+                                        const void *passwordData, SecKeychainItemRef *itemRef);
+OSStatus SecKeychainFindInternetPassword(CFTypeRef keychainOrArray, UInt32 serverNameLength, const char *serverName,
+                                         UInt32 securityDomainLength, const char *securityDomain,
+                                         UInt32 accountNameLength, const char *accountName, UInt32 pathLength,
+                                         const char *path, UInt16 port, SecProtocolType protocol,
+                                         SecAuthenticationType authenticationType, UInt32 *passwordLength,
+                                         void **passwordData, SecKeychainItemRef *itemRef);
 
 /* The Keychain Manager's older names of the errors (the same values). */
 enum {

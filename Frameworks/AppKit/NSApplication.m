@@ -59,6 +59,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <objc/message.h>
 #import <pthread.h>
 #include <dlfcn.h>
+#import <AppKit/NSLayoutProfile.h>
 
 /* NSWindowRestoration.m */
 BOOL _NSQuitKeepsWindows(BOOL other);
@@ -451,6 +452,8 @@ extern void _CGDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSum
     if(NSApp)
         NSAssert(!NSApp, @"NSApplication is a singleton");
     NSApp=[self retain];
+    /* The layout profile is chosen once, before the first window. */
+    (void)_NSLayoutProfileCurrent();
 
     if(pipe(_machEventPipe) != 0) {
         NSLog(@"pipe: %s", strerror(errno));
@@ -834,7 +837,10 @@ static NSString * const NSAutomaticApplicationMenu = @"NSAutomaticApplicationMen
     if([first representedObject] != NSAutomaticApplicationMenu)
      [first setTitle:applicationMenuTitle()];
    }
-   else if([first hasSubmenu] && [[first submenu] _name] == nil) {
+   /* A compiled nib names its app menu _NSAppleMenu; an app that sets
+      the nib's menu itself (its NSApplication's menu outlet: Cyberduck)
+      gives it with that name. */
+   else if([first hasSubmenu] && ([[first submenu] _name] == nil || [[[first submenu] _name] isEqualToString:@"_NSAppleMenu"])) {
     [[first submenu] setValue:@"NSAppleMenu" forKey:@"name"];
     [first setTitle:applicationMenuTitle()];
    }

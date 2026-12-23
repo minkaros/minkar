@@ -10,6 +10,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSControl.h>
 #import <AppKit/NSButtonCell.h>
 
+@class NSImageSymbolConfiguration;
+
 @interface NSButton : NSControl
 
 /* A push button (rounded bezel), with a title, an image, or both; a
@@ -89,6 +91,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    styles that draw a face; nil for the style's own. */
 @interface NSButton (MinkarBezelColor)
 @property (copy) NSColor *bezelColor API_AVAILABLE(macos(10.12.2));
+/* API 20: the point size, weight and scale a system symbol is sized and
+   drawn with; nil, the button's font sizes it. */
+@property (copy) NSImageSymbolConfiguration *symbolConfiguration API_AVAILABLE(macos(11.0));
 @end
 
 /* API 19 (10.15): whether the button's action is destructive; NO by

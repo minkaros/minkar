@@ -52,6 +52,8 @@ NSImage *_NSStandardImageNamed(NSString *name);
 }
 @end
 
+extern void _NSImageMarkSystemSymbol(NSImage *image);
+
 @implementation NSImage
 
 +(NSArray *)imageFileTypes {
@@ -133,6 +135,7 @@ static void setTemplateFromName(NSImage *image,NSString *name) {
 
    [image setTemplate:YES];
    [image setAccessibilityDescription:description];
+   _NSImageMarkSystemSymbol(image);
    return image;
 }
 
