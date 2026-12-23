@@ -483,7 +483,13 @@ def qemu_command(args, vars_copy):
         # port is forwarded to the host's --ssh-port.
         '-netdev', 'user,id=net0,hostfwd=tcp:127.0.0.1:%d-:22' % args.ssh_port,
         '-device', '%s,netdev=net0' % args.nic,
-    ] + ([] if args.vga == 'std' else [
+    ] + ([] if not args.audio else [
+        # A sound card, as every PC has: with none an app that plays
+        # sound finds no output device (IINA ended an audio file at once).
+        # The "none" backend keeps the card's timing and discards its output.
+        '-audiodev', 'none,id=snd0',
+        '-device', 'ich9-intel-hda,id=hda', '-device', 'hda-duplex,bus=hda.0,audiodev=snd0',
+    ]) + ([] if args.vga == 'std' else [
         # virtio-vga: the firmware keeps a framebuffer for the boot console
         # and MinkarVirtioGPU takes over the device, in its preferred size
         # (1024x768, the size gate M4's positions are given in).
@@ -902,6 +908,10 @@ def main(argv=None):
                    default=os.environ.get('BOOTTEST_DISK', 'ahci'),
                    help='how the image is attached: a SATA disk on AHCI, or an '
                         'NVMe SSD (default: $BOOTTEST_DISK or ahci)')
+    p.add_argument('--audio', action='store_true',
+                   default=os.environ.get('BOOTTEST_AUDIO') == 'yes',
+                   help='a sound card (Intel HDA, its output discarded), as a PC has; '
+                        'gate BC boots with one (default: $BOOTTEST_AUDIO = yes)')
     p.add_argument('--no-rng', action='store_true',
                    help='no virtio-rng: firmware without EFI_RNG_PROTOCOL')
     # A count, or a QEMU topology (e.g. 24,sockets=1,cores=12,threads=2).

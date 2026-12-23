@@ -433,7 +433,8 @@ action_IINA() {
 			sample "$pid" 2 -file "$work/iina-sample.txt" > /dev/null 2>&1
 			sed -n '1,120p' "$work/iina-sample.txt" 2>/dev/null | sed 's/^/bc-diag: IINA sample: /' >&2
 		fi
-		log show --last 2m --style compact --predicate 'process == "IINA"' 2>/dev/null | tail -40 | sed 's/^/bc-diag: IINA log: /' >&2
+		/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" '$2 == p' | sed 's/^/bc-diag: IINA window: /' >&2
+		log show --last 2m --style compact --predicate 'process == "IINA"' 2>/dev/null | grep -v 'convertFont\|unable to match any font' | tail -60 | sed 's/^/bc-diag: IINA log: /' >&2
 		return 1
 	}
 	echo "a sound file opened, its name on the window"
