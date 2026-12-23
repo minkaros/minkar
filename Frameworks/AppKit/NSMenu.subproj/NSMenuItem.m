@@ -16,6 +16,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSEvent.h>
 #import <Foundation/NSKeyedArchiver.h>
 
+/* NSView.m: which item a view is the view of (enclosingMenuItem). */
+extern void _NSViewSetEnclosingMenuItem(NSView *view,NSMenuItem *item);
+extern NSMenuItem *_NSViewOwnMenuItem(NSView *view);
+
 @implementation NSMenuItem
 
 /* Whether the user's own key equivalents (set in the Keyboard pane)
@@ -107,6 +111,9 @@ static BOOL usesUserKeyEquivalents=YES;
    [_mixedStateImage release];
    [_offStateImage release];
    [_representedObject release];
+   /* Its view, which may outlive it, is in no item any more. */
+   if(_NSViewOwnMenuItem([self view])==self)
+    _NSViewSetEnclosingMenuItem([self view],nil);
    [super dealloc];
 }
 
@@ -467,7 +474,14 @@ static char toolTipKey, viewKey;
 }
 
 -(void)setView:(NSView *)view {
+   NSView *old=objc_getAssociatedObject(self,&viewKey);
+
+   if(old==view)
+    return;
+   if(_NSViewOwnMenuItem(old)==self)
+    _NSViewSetEnclosingMenuItem(old,nil);
    objc_setAssociatedObject(self,&viewKey,view,OBJC_ASSOCIATION_RETAIN);
+   _NSViewSetEnclosingMenuItem(view,self);
 }
 
 -(NSMenuItem *)parentItem {
