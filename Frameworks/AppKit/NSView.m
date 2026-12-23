@@ -456,6 +456,27 @@ static BOOL isSurfaceLayer(CALayer *layer) {
    return [layer isKindOfClass:[CAMetalLayer class]];
 }
 
+/* Minkar: the layer setWantsLayer: made for the view (a layer-backed
+   view's, not one the app hosts with setLayer: alone). */
+static char backingLayerKey;
+
+/* Set while the view redraws because its tree changed (new contents):
+   the layer is not marked again, or it would display forever. */
+static BOOL treeDidChange;
+
+/* A layer-backed view marked for display marks its layer, as AppKit does,
+   when the layer's delegate fills it itself (displayLayer:, Qt's view):
+   the layer is displayed before the view draws the tree it hosts. */
+static void markBackingLayer(NSView *self) {
+   CALayer *layer=self->_layer;
+
+   if(treeDidChange || layer==nil || isSurfaceLayer(layer) ||
+      objc_getAssociatedObject(self,&backingLayerKey)!=layer)
+    return;
+   if([layer delegate]==(id)self && [self respondsToSelector:@selector(displayLayer:)])
+    [layer setNeedsDisplay];
+}
+
 static void updateSurfaceLayer(NSView *self) {
    CALayer *layer=self->_layer;
 
@@ -2420,6 +2441,8 @@ static char inputContextKey;
       [layer setGeometryFlipped:[self isFlipped]];
       [layer setBounds:NSRectToCGRect(_bounds)];
       [self setLayer:layer];
+      /* What setLayer: kept (an app may wrap the layer). */
+      objc_setAssociatedObject(self,&backingLayerKey,_layer,OBJC_ASSOCIATION_ASSIGN);
      }
     }
     _wantsLayer=value;
@@ -2650,8 +2673,10 @@ static void clearNeedsDisplay(NSView *self){
 // We removed them for YES to indicate entire view, and NO for obvious reasons
    clearInvalidRects(self);
 
-   if(_needsDisplay)
+   if(_needsDisplay){
+    markBackingLayer(self);
     [[self window] setViewsNeedDisplay:YES];
+   }
 }
 
 -(void)setNeedsDisplayInRect:(NSRect)rect {
@@ -2683,6 +2708,7 @@ static void clearNeedsDisplay(NSView *self){
    }
 
    _needsDisplay=YES;
+   markBackingLayer(self);
    [[self window] setViewsNeedDisplay:YES];
 }
 
@@ -3655,7 +3681,9 @@ static char layoutDirectionKey;
      return;
     }
    }
+   treeDidChange=YES;
    [self setNeedsDisplay:YES];
+   treeDidChange=NO;
 }
 
 @end
