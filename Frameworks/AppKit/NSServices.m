@@ -778,9 +778,21 @@ static mach_port_t providerPort(NSDictionary *entry, NSString **error) {
         return port;
     NSString *path = [entry objectForKey:@"NSBundlePath"];
     NSString *bundleID = [entry objectForKey:@"NSBundleIdentifier"];
+    /* Asked of launchservicesd itself: this process's NSRunningApplication
+       hears of a terminated app only on its main run loop, which is waiting
+       here. */
     BOOL running = NO;
-    if ([bundleID isKindOfClass:[NSString class]])
-        running = [[NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID] count] > 0;
+    LSSessionApp *apps = NULL;
+    uint32_t count = 0;
+    if (LSSessionCopyApps(&apps, &count) == kLSSessionSuccess) {
+        for (uint32_t i = 0; i < count && !running; i++) {
+            NSString *appID = [NSString stringWithUTF8String:apps[i].bundleIdentifier];
+            NSString *appPath = [NSString stringWithUTF8String:apps[i].path];
+            running = ([bundleID isKindOfClass:[NSString class]] && [appID isEqualToString:bundleID]) ||
+                ([path isKindOfClass:[NSString class]] && [appPath isEqualToString:path]);
+        }
+        free(apps);
+    }
     if (!running && [path isKindOfClass:[NSString class]]) {
         NSError *launchError = nil;
         if ([[NSWorkspace sharedWorkspace] launchApplicationAtURL:[NSURL fileURLWithPath:path]
