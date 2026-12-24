@@ -21,6 +21,8 @@ SUBDIR += .WAIT ../PrivateFrameworks/SkyLight/Server \
 # LaunchServices' session daemon (LaunchServices.framework is built in the
 # Frameworks stage).
 SUBDIR += launchservicesd launchservicesd/tests
+# Services' tests (AppKit and launchservicesd).
+SUBDIR += ../Frameworks/AppKit/tests/services
 # IOUSBLib, the USB plug-in apps load (IOUSBFamily's kext names it; CoreFoundation
 # and IOKit.framework are built by then).
 SUBDIR += ../Kernel/Extensions/IOUSBFamily/IOUSBLib
