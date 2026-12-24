@@ -7,6 +7,7 @@
  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+#import <AppKit/NSFontFamily.h>
 #import "O2Font_FT.h"
 #import <Onyx2D/O2Encoding.h>
 #import <Onyx2D/O2Context.h>
@@ -758,6 +759,31 @@ static O2Glyph glyphOf(O2Font_FT *self,FT_ULong character){
     [names setObject:result forKey:name];
    }
    return result;
+}
+
+/* The installed family whose faces stand in for a family the system lacks
+   (substituteFamilies: Times is Liberation Serif's), or nil: for one that
+   is installed, or that is not known. Chromium asks for a family's members,
+   not for a font by name, and ends when even Times has none. */
++(NSString *)familyStandingInForFamily:(NSString *)name {
+   NSString *lower=[[name lowercaseString] stringByReplacingOccurrencesOfString:@" " withString:@""];
+   size_t    i;
+
+   if([lower length]==0 || [NSFontFamily fontFamilyWithName:name]!=nil)
+    return nil;
+   for(i=0;i<sizeof(substituteFamilies)/sizeof(substituteFamilies[0]);i++)
+    if([lower isEqualToString:[NSString stringWithUTF8String:substituteFamilies[i].family]]){
+     /* The face's PostScript name before its style: the family's, without
+        its spaces. */
+     NSString *face=[[[[NSString stringWithUTF8String:substituteFamilies[i].faces->regular] componentsSeparatedByString:@"-"]
+        objectAtIndex:0] lowercaseString];
+
+     for(NSFontFamily *check in [NSFontFamily fontFamilies])
+      if([[[[check name] lowercaseString] stringByReplacingOccurrencesOfString:@" " withString:@""] isEqualToString:face])
+       return [check name];
+     return nil;
+    }
+   return nil;
 }
 
 @end
