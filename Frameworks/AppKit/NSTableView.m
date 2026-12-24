@@ -34,6 +34,7 @@ const float NSTableViewDefaultRowHeight=16.0f;
 -(void)noteSelectionIsChanging;
 -(void)noteSelectionDidChange;
 -(void)noteColumnDidResizeWithOldWidth:(CGFloat)oldWidth;
+-(void)_noteColumnDidMoveFrom:(NSInteger)oldIndex to:(NSInteger)newIndex;
 -(BOOL)dataSourceCanSetObjectValue;
 -(void)dataSourceSetObjectValue:object forTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
 -(CGFloat)_displayWidthOfColumns;
@@ -734,8 +735,99 @@ static float rowHeightAtIndex(NSTableView *self,int index){
     [_headerView setNeedsDisplay:YES];
 }
 
+/* The column takes its new place in tableColumns, so it is drawn there
+   with its data (columns are laid out in that order), and the
+   documentation's NSTableViewColumnDidMoveNotification is posted (with the
+   old and new indexes, under the keys the documentation gives). The
+   clicked and edited column indexes follow their columns. An index out of
+   range raises, as NSMutableArray does. */
+static NSInteger movedColumnIndex(NSInteger index,NSInteger from,NSInteger to) {
+    if(index<0)
+        return index;
+    if(index==from)
+        return to;
+    if(from<to && index>from && index<=to)
+        return index-1;
+    if(to<from && index>=to && index<from)
+        return index+1;
+    return index;
+}
+
+/* A shown column's place among the shown columns. */
+-(NSInteger)_shownIndexOfColumn:(NSInteger)column {
+    NSInteger i,index=0;
+
+    for(i=0;i<column;i++)
+        if(![[_tableColumns objectAtIndex:i] isHidden])
+            index++;
+    return index;
+}
+
+/* A view-based table's row views hold one cell view per shown column, in
+   the columns' order: the moved column's cell views move with it. */
+-(void)_moveCellViewsOfColumn:(NSInteger)columnIndex toColumn:(NSInteger)newIndex {
+    NSInteger shown=0,from,to,i,count=[_tableColumns count];
+
+    if(![self _isViewBased])
+        return;
+    for(i=0;i<count;i++)
+        if(![[_tableColumns objectAtIndex:i] isHidden])
+            shown++;
+    from=[self _shownIndexOfColumn:columnIndex];
+    /* Its place once the others close up: the shown columns before
+       newIndex among them. */
+    to=0;
+    for(i=0;i<count;i++){
+        if(i==columnIndex || [[_tableColumns objectAtIndex:i] isHidden])
+            continue;
+        if((columnIndex<newIndex)?(i<=newIndex):(i<newIndex))
+            to++;
+    }
+    for(NSTableRowView *rowView in [_rowViews allValues]){
+        NSMutableArray *others;
+        NSView         *cell;
+
+        if([rowView isGroupRowStyle] || (NSInteger)[[rowView subviews] count]!=shown)
+            continue;
+        others=[NSMutableArray arrayWithArray:[rowView subviews]];
+        cell=[others objectAtIndex:from];
+        [others removeObjectAtIndex:from];
+        if(to<(NSInteger)[others count])
+            [rowView addSubview:cell positioned:NSWindowBelow relativeTo:[others objectAtIndex:to]];
+        else
+            [rowView addSubview:cell positioned:NSWindowAbove relativeTo:[others lastObject]];
+    }
+}
+
 -(void)moveColumn:(NSInteger)columnIndex toColumn:(NSInteger)newIndex {
-    NSUnimplementedMethod();
+    NSInteger count=[_tableColumns count];
+    NSTableColumn *column;
+
+    if(columnIndex<0 || columnIndex>=count || newIndex<0 || newIndex>=count)
+        [NSException raise:NSRangeException format:@"-[%@ %@]: column index %ld or %ld beyond %ld columns",
+            [self class],NSStringFromSelector(_cmd),(long)columnIndex,(long)newIndex,(long)count];
+    if(columnIndex==newIndex)
+        return;
+    column=[[_tableColumns objectAtIndex:columnIndex] retain];
+    if(![column isHidden])
+        [self _moveCellViewsOfColumn:columnIndex toColumn:newIndex];
+    [_tableColumns removeObjectAtIndex:columnIndex];
+    [_tableColumns insertObject:column atIndex:newIndex];
+    [column release];
+    [self _updateRowViews];
+    _clickedColumn=(int)movedColumnIndex(_clickedColumn,columnIndex,newIndex);
+    _editedColumn=(int)movedColumnIndex(_editedColumn,columnIndex,newIndex);
+    [self setNeedsDisplay:YES];
+    [_headerView setNeedsDisplay:YES];
+    [self _noteColumnDidMoveFrom:columnIndex to:newIndex];
+}
+
+-(void)_noteColumnDidMoveFrom:(NSInteger)oldIndex to:(NSInteger)newIndex {
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSTableViewColumnDidMoveNotification
+            object:self
+            userInfo:[NSDictionary dictionaryWithObjectsAndKeys:
+                [NSNumber numberWithInteger:oldIndex], @"NSOldColumn",
+                [NSNumber numberWithInteger:newIndex], @"NSNewColumn", nil]];
 }
 
 -(NSInteger)editedRow {
