@@ -10,7 +10,12 @@ RESOURCES = Info.plist
 LDFLAGS = -framework Onyx2D -framework CoreGraphics -framework Foundation \
 	-framework CoreFoundation -L${.OBJDIR}/libxml2 -lxml2 -lintl -lobjc \
 	-liconv -llzma -lz \
-	-Wl,-force_load,${.OBJDIR}/fontconfig/src/.libs/libfontconfig.a
+	-Wl,-force_load,${.OBJDIR}/fontconfig/src/.libs/libfontconfig.a \
+	-licucore
+# The Unicode Bidirectional Algorithm (CTLine.m) on ICU's ubidi, by its
+# plain names as libicucore exports them.
+CFLAGS.CTLine.m = -DU_DISABLE_RENAMING=1 \
+	-I${ROOT_SOURCE_DIR}/Libraries/ICU/source/common
 
 SUBDIR = xz libxml2 fontconfig
 
