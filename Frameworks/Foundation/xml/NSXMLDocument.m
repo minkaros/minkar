@@ -26,9 +26,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     return self;
 }
 
+/* A document whose only child, its root, is element (none for nil), as
+   the documentation describes. */
 -initWithRootElement:(NSXMLElement *)element {
-   NSUnimplementedMethod();
-   return nil;
+   [self init];
+   if(element!=nil)
+    [self setRootElement:element];
+   return self;
 }
 
 /* The string's characters as UTF-8 (a declaration naming another encoding
@@ -134,8 +138,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return _isStandalone;
 }
 
+/* The element child (a comment or processing instruction may come first). */
 -(NSXMLElement *)rootElement {
-   return [_children count]?[_children objectAtIndex:0]:nil;
+   for(NSXMLNode *child in _children)
+    if([child kind]==NSXMLElementKind)
+     return (NSXMLElement *)child;
+   return nil;
 }
 
 -(NSXMLDTD *)DTD {
@@ -172,10 +180,23 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    _isStandalone=flag;
 }
 
+/* The root is the document's element child: setting it puts element in
+   the place of the one there (comments and processing instructions
+   around it stay), or adds it. It was kept apart, so -rootElement and
+   -XMLData, which read the children, never had it. */
 -(void)setRootElement:(NSXMLNode *)element {
-   element=[element retain];
-   [_rootElement release];
-   _rootElement=(NSXMLElement *)element;
+   NSUInteger i,count=[_children count];
+
+   for(i=0;i<count;i++)
+    if([[_children objectAtIndex:i] kind]==NSXMLElementKind){
+     if(element!=nil)
+      [self replaceChildAtIndex:i withNode:element];
+     else
+      [self removeChildAtIndex:i];
+     return;
+    }
+   if(element!=nil)
+    [self addChild:element];
 }
 
 -(void)setDTD:(NSXMLDTD *)dtd {
