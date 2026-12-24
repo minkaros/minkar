@@ -10,15 +10,19 @@
  * implements writeSelectionToPasteboard:types: and
  * readSelectionFromPasteboard:.
  *
- *   ServicesTestRequestor -mode text|fileurl
+ *   ServicesTestRequestor -mode text|fileurl|textview|textview-readonly
  *
  * text: it sends and takes back NSPasteboardTypeString, and is a
  * requestor only with a selection; fileurl: it sends public.file-url
- * (one file), takes nothing back. It reads commands, one per write, from
+ * (one file with declareTypes:owner:, or several with writeObjects:, one
+ * item each), takes nothing back; textview and textview-readonly: its
+ * window holds an NSTextView (editable or not), which is the requestor
+ * by itself (NSTextView's own validRequestorForSendType:returnType:), and
+ * the app registers no types of its own. It reads commands, one per write, from
  * /tmp/services-test/requestor.cmd (written whole, then renamed; it
  * removes the file when done) and prints what it does:
  *
- *   select TEXT | deselect | file PATH
+ *   select TEXT | deselect | file PATH | files PATH...
  *   menu                 the Services menu, updated as it opens
  *   perform PATH         chooses a Services menu item ("A/B")
  *   nsperform NAME|TEXT  NSPerformService on a pasteboard with TEXT
@@ -46,6 +50,7 @@ static NSString *mode = @"text";
 @interface RequestorView : NSView <NSServicesMenuRequestor>
 @property (copy) NSString *selection;
 @property (copy) NSString *file;
+@property (copy) NSArray *files;
 @end
 
 @implementation RequestorView
@@ -64,7 +69,7 @@ static NSString *mode = @"text";
         if (sendOK && returnOK && (sendType != nil || returnType != nil))
             return self;
     } else if ([sendType isEqualToString:NSPasteboardTypeFileURL] && returnType == nil &&
-               self.file != nil)
+               (self.file != nil || [self.files count] > 0))
         return self;
     return [super validRequestorForSendType:sendType returnType:returnType];
 }
@@ -77,6 +82,14 @@ static NSString *mode = @"text";
             return NO;
         [pboard declareTypes:[NSArray arrayWithObject:NSPasteboardTypeString] owner:nil];
         return [pboard setString:self.selection forType:NSPasteboardTypeString];
+    }
+    if ([types containsObject:NSPasteboardTypeFileURL] && [self.files count] > 0) {
+        /* Several files: one item each (as Skim and TextMate write them). */
+        NSMutableArray *urls = [NSMutableArray array];
+        for (NSString *path in self.files)
+            [urls addObject:[NSURL fileURLWithPath:path]];
+        [pboard clearContents];
+        return [pboard writeObjects:urls];
     }
     if (![types containsObject:NSPasteboardTypeFileURL] || self.file == nil)
         return NO;
@@ -100,7 +113,13 @@ static NSString *mode = @"text";
 @interface Requestor : NSObject <NSApplicationDelegate>
 @property (strong) NSWindow *window;
 @property (strong) RequestorView *view;
+@property (strong) NSTextView *textView;
 @end
+
+static BOOL textViewMode(void)
+{
+    return [mode hasPrefix:@"textview"];
+}
 
 static NSMenu *submenu(NSMenu *parent, NSString *title)
 {
@@ -153,6 +172,8 @@ static NSMenuItem *findItem(NSMenu *menu, NSString *path)
     if ([mode isEqualToString:@"text"])
         [NSApp registerServicesMenuSendTypes:[NSArray arrayWithObject:NSPasteboardTypeString]
                                  returnTypes:[NSArray arrayWithObject:NSPasteboardTypeString]];
+    else if (textViewMode())
+        ;   /* the text view registers its own */
     else
         [NSApp registerServicesMenuSendTypes:[NSArray arrayWithObject:NSPasteboardTypeFileURL]
                                  returnTypes:[NSArray array]];
@@ -161,9 +182,16 @@ static NSMenuItem *findItem(NSMenu *menu, NSString *path)
         styleMask:NSTitledWindowMask backing:NSBackingStoreBuffered defer:NO];
     [self.window setTitle:@"Services Test"];
     self.view = [[RequestorView alloc] initWithFrame:NSMakeRect(0, 0, 400, 200)];
-    [self.window setContentView:self.view];
+    if (textViewMode()) {
+        self.textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 400, 200)];
+        [self.textView setRichText:NO];
+        [self.textView setEditable:![mode isEqualToString:@"textview-readonly"]];
+        [self.textView setSelectable:YES];
+        [self.window setContentView:self.textView];
+    } else
+        [self.window setContentView:self.view];
     [self.window makeKeyAndOrderFront:nil];
-    [self.window makeFirstResponder:self.view];
+    [self.window makeFirstResponder:[self.window contentView]];
     [NSApp activateIgnoringOtherApps:YES];
     [NSTimer scheduledTimerWithTimeInterval:0.2 target:self selector:@selector(poll:)
         userInfo:nil repeats:YES];
@@ -178,14 +206,21 @@ static NSMenuItem *findItem(NSMenu *menu, NSString *path)
 
     if (![self.window isKeyWindow]) {
         [self.window makeKeyAndOrderFront:nil];
-        [self.window makeFirstResponder:self.view];
+        [self.window makeFirstResponder:[self.window contentView]];
     }
-    if ([cmd isEqualToString:@"select"])
+    if ([cmd isEqualToString:@"select"] && textViewMode()) {
+        [self.textView setString:arg];
+        [self.textView setSelectedRange:NSMakeRange(0, [arg length])];
+    } else if ([cmd isEqualToString:@"deselect"] && textViewMode())
+        [self.textView setSelectedRange:NSMakeRange(0, 0)];
+    else if ([cmd isEqualToString:@"select"])
         self.view.selection = arg;
     else if ([cmd isEqualToString:@"deselect"])
         self.view.selection = nil;
     else if ([cmd isEqualToString:@"file"])
         self.view.file = arg;
+    else if ([cmd isEqualToString:@"files"])
+        self.view.files = [arg componentsSeparatedByString:@" "];
     else if ([cmd isEqualToString:@"menu"])
         dumpMenu([NSApp servicesMenu], @"");
     else if ([cmd isEqualToString:@"perform"]) {
@@ -194,7 +229,7 @@ static NSMenuItem *findItem(NSMenu *menu, NSString *path)
             say(@"perform %@: %@", arg, item == nil ? @"no such item" : @"disabled");
         else
             [NSApp sendAction:[item action] to:[item target] from:item];
-        say(@"selection %@", self.view.selection);
+        say(@"selection %@", textViewMode() ? [self.textView string] : self.view.selection);
     } else if ([cmd isEqualToString:@"nsperform"]) {
         NSArray *parts = [arg componentsSeparatedByString:@"|"];
         NSPasteboard *pb = [NSPasteboard pasteboardWithUniqueName];
