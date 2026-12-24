@@ -68,7 +68,7 @@ TEXT = {
     'en': dict(
         checked='Checked: %s',
         sets=('The API 19 set (BC4)', 'The next designated apps (BC5 on)'),
-        head='| App | Version | Minimum | Architectures | Result | Menus | Reason |',
+        head='| App | Version | Minimum | SDK | Architectures | Result | Menus | Reason |',
         summary='%d of %d apps work; %d more show a window.',
         legend='Results, from the least far to the furthest:',
         words={'install': 'the archive could not be installed',
@@ -99,7 +99,7 @@ TEXT = {
         checked='Comprobado: %s',
         sets=('El conjunto 19 (BC4)',
               'Las apps designadas siguientes (BC5 en adelante)'),
-        head='| App | Versión | Mínima | Arquitecturas | Resultado | Menús | Motivo |',
+        head='| App | Versión | Mínima | SDK | Arquitecturas | Resultado | Menús | Motivo |',
         summary='%d de %d apps funcionan; %d más muestran una ventana.',
         legend='Resultados, del que menos llega al que más:',
         words={'install': 'no se pudo instalar el archivo descargado',
@@ -159,11 +159,11 @@ def matrix(notes, rows, lang):
                             sum(r['result'] == 'window' for r in rows)), '']
     groups = ([r for r in rows if r['app'] in SET_19], [r for r in rows if r['app'] not in SET_19])
     for title, group in zip(t['sets'], groups):
-        out += ['### ' + title, '', t['head'], '| --- | --- | --- | --- | --- | --- | --- |']
+        out += ['### ' + title, '', t['head'], '| --- | --- | --- | --- | --- | --- | --- | --- |']
         for r in sorted(group, key=lambda r: r['app'].lower()):
             reason = r['reason'].replace('|', '\\|') or '—'
-            out.append('| %s | %s | %s | %s | `%s` | %s | %s |' % (
-                r['app'], r['version'], r['minimum'], r['arch'].replace('+', ', '),
+            out.append('| %s | %s | %s | %s | %s | `%s` | %s | %s |' % (
+                r['app'], r['version'], r['minimum'], r.get('sdk', '?'), r['arch'].replace('+', ', '),
                 r['result'], t['yes'] if r['menus'] == 'yes' else t['no'], reason))
         out.append('')
     out += [t['legend'], '']
