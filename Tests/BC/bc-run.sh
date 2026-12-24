@@ -384,7 +384,13 @@ action_iTerm2() {
 	# And its output is seen: ten lines of text, on one background (it drew
 	# them all at the top of a see-through window, and the command ran all
 	# the same: 24 Dec 2026).
-	"$keys" text:"clear; for i in 0 1 2 3 4 5 6 7 8 9; do echo HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH\$i; done" return
+	# A script of its own: bckeys does not type every character.
+	{
+		echo clear
+		for i in 0 1 2 3 4 5 6 7 8 9; do echo "echo HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH$i"; done
+	} > "$work/typed/ten"
+	chmod 644 "$work/typed/ten"
+	"$keys" text:"sh $work/typed/ten" return
 	wait_for 10 ten_lines || { echo "its terminal does not show ten lines of text ($(lines_seen))"; return 1; }
 	echo "a command typed into its terminal ran, its ten lines of text seen"
 }
