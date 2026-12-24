@@ -22,6 +22,8 @@
  * IN THE SOFTWARE.
  */
 
+#import <Onyx2D/O2Context.h>
+#import <Onyx2D/O2Color.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsContextFunctions.h>
 #import <AppKit/NSColor.h>
@@ -171,8 +173,22 @@ void NSRectFillListWithGrays(const NSRect *rects,const float *grays,int count) {
    CGContextRestoreGState(context);
 }
 
+/* Whether filling with this operation erases: with a clear colour, copied,
+   or clearing whatever the colour. In a view that others are behind it is
+   not done, and the view gets its own layer to clear (NSView.m). */
+extern BOOL _NSViewKeepsWhatIsBehind(CGContextRef context);
+
+static BOOL erasesOnlyTheView(CGContextRef context,NSCompositingOperation operation) {
+   if(operation!=NSCompositingOperationClear &&
+      !(operation==NSCompositingOperationCopy && O2ColorGetAlpha(O2ContextFillColor(context))==0))
+    return NO;
+   return _NSViewKeepsWhatIsBehind(context);
+}
+
 void NSRectFillList(const NSRect *rects, int count) {
    CGContextRef context=NSCurrentGraphicsPort();
+   if(erasesOnlyTheView(context,NSCompositingOperationCopy))
+    return;
    CGContextSaveGState(context);
    CGContextSetBlendMode(context,kCGBlendModeCopy);
    CGContextFillRects(NSCurrentGraphicsPort(),rects,count);
@@ -181,6 +197,8 @@ void NSRectFillList(const NSRect *rects, int count) {
 
 void NSRectFill(NSRect rect) {
    CGContextRef context=NSCurrentGraphicsPort();
+   if(erasesOnlyTheView(context,NSCompositingOperationCopy))
+    return;
    CGPathRef path=CGPathCreateWithRect(rect,NULL);
    void (^fill)(void)=^{
       CGContextSaveGState(context);
@@ -204,6 +222,8 @@ void NSEraseRect(NSRect rect) {
 
 void NSRectFillListUsingOperation(const NSRect *rects,int count,NSCompositingOperation operation) {
    CGContextRef context=NSCurrentGraphicsPort();
+   if(erasesOnlyTheView(context,operation))
+    return;
    CGContextSaveGState(context);
    CGContextSetBlendMode(context,blendModeForCompositeOp(operation));
    CGContextFillRects(NSCurrentGraphicsPort(),rects,count);

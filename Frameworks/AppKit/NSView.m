@@ -28,6 +28,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <SkyLight/SkyLight.h>
 #include <math.h>
 #import "NSLayout/NSLayoutInternal.h"
+#import "NSLayoutProfile.h"
 #import "NSAnimation/NSAnimator.h"
 #import <Foundation/NSSet.h>
 #import <AppKit/NSApplication.h>
@@ -2910,6 +2911,41 @@ static NSGraphicsContext *graphicsContextForView(NSView *view){
 static NSView *drawingView;
 static NSRect  drawingRect;
 
+/* On the reference every view of an app built with the 10.14 SDK or later
+   is layer-backed: what a view draws is its own layer's, so clearing a
+   rect clears that view's drawing and nothing of the views behind it.
+   Here the views of a window draw into one surface, and clearing it would
+   cut a hole through them all (iTerm2's text view clears itself over the
+   views with the terminal's background and text). A view that clears is
+   drawn in a transparency layer of its own from then on: only the views
+   that clear pay for one. The window's content view has nothing behind it
+   but the window's background, and keeps clearing the window. */
+static char clearsOwnDrawingKey;
+
+static BOOL drawsInOwnLayer(NSView *view) {
+   return objc_getAssociatedObject(view,&clearsOwnDrawingKey)!=nil;
+}
+
+BOOL _NSViewKeepsWhatIsBehind(CGContextRef context) {
+   NSView *view=drawingView;
+
+   if(view==nil || drawsInOwnLayer(view) || _NSLayoutProfileCurrent()<NSLayoutProfile20)
+    return NO;
+   if([view superview]==nil || view==[[view window] contentView])
+    return NO;
+   if(context!=[graphicsContextForView(view) graphicsPort])
+    return NO;
+   objc_setAssociatedObject(view,&clearsOwnDrawingKey,@YES,OBJC_ASSOCIATION_RETAIN);
+   /* This time it has not cleared: again, in its layer, if it had drawn
+      something before. */
+   [view performSelector:@selector(_minkarRedraw) withObject:nil afterDelay:0];
+   return YES;
+}
+
+-(void)_minkarRedraw {
+   [self setNeedsDisplay:YES];
+}
+
 static void clipRectsBeingDrawn(NSView *self,const NSRect **rects,NSInteger *count);
 
 -(void)getRectsBeingDrawn:(const NSRect **)rects count:(NSInteger *)count {
@@ -3205,10 +3241,15 @@ static void clipRectsBeingDrawn(NSView *self,const NSRect **rects,NSInteger *cou
            {
             NSView *outerView=drawingView;
             NSRect  outerRect=drawingRect;
+            BOOL    ownLayer=drawsInOwnLayer(self);
 
             drawingView=self;
             drawingRect=NSIntersectionRect(rect,visibleRect);
+            if(ownLayer)
+             CGContextBeginTransparencyLayer(graphicsPort,NULL);
             [self drawRect:rect];
+            if(ownLayer)
+             CGContextEndTransparencyLayer(graphicsPort);
             drawingView=outerView;
             drawingRect=outerRect;
            }
