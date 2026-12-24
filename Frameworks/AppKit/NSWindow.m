@@ -32,6 +32,9 @@
 
 #import <CoreGraphics/CGDirectDisplay.h>
 #import <objc/runtime.h>
+#import <Foundation/NSProcessInfo.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSUserDefaults.h>
 #import "NSAnimation/NSAnimator.h"
 #import <CoreGraphics/CGWindow.h>
 #import <QuartzCore/CAMetalLayerPrivate.h>
@@ -307,9 +310,120 @@ static BOOL hasKeyViewLoop(NSView *view);
 static NSWindow *_NSCursorAreaWindow=nil;
 static NSWindow *_NSMouseMovedWindow=nil;
 
+/* NSDisableScreenUpdates and NSEnableScreenUpdates (NSGraphics.m), and
+   -disableScreenUpdatesUntilFlush. While the count is above 0 a window
+   keeps for later what it would send the window server (its pixels, its
+   frame and level, its ordering in and out), so nothing in between
+   reaches the screen; when the count goes back to 0 every window sends
+   its last state at once. The window server has no freeze of its own, so
+   this covers this application's windows, not other applications'. The
+   state lives here, beside the windows, not in their instance variables. */
+@interface NSWindowScreenUpdatesPending : NSObject {
+@public
+   BOOL                 state;	/* frame, level, ordering out */
+   BOOL                 flush;	/* pixels */
+   BOOL                 order;	/* ordering in, where */
+   NSWindowOrderingMode place;
+   NSInteger            relativeTo;
+}
+@end
+
+@implementation NSWindowScreenUpdatesPending
+@end
+
+static NSInteger       screenUpdatesDisabled=0;
+static NSMutableArray *screenUpdatesWindows=nil;	/* retained until sent */
+static char            screenUpdatesPendingKey;
+static char            screenUpdatesUntilFlushKey;
+
+@interface NSWindow(ScreenUpdates)
+-(void)_sendHeldScreenUpdates:(NSWindowScreenUpdatesPending *)pending;
+-(void)_sendOrder:(NSWindowOrderingMode)place relativeTo:(NSInteger)relativeTo;
+-(BOOL)_endScreenUpdatesUntilFlush;
+-(BOOL)_updateWSState;
+@end
+
 @implementation NSWindow
 
 static char hidesWindowControlsKey;
+
++(BOOL)_screenUpdatesDisabled {
+   return screenUpdatesDisabled>0;
+}
+
++(void)_disableScreenUpdates {
+   @synchronized([NSWindow class]){
+    screenUpdatesDisabled++;
+   }
+}
+
+/* Every window's held state, in the order the windows were held. */
++(void)_sendHeldScreenUpdates {
+   NSArray *windows;
+
+   if(![NSThread isMainThread]){
+    [self performSelectorOnMainThread:@selector(_sendHeldScreenUpdates) withObject:nil waitUntilDone:NO];
+    return;
+   }
+   if(screenUpdatesDisabled>0)
+    return;
+   windows=screenUpdatesWindows;
+   screenUpdatesWindows=nil;
+   for(NSWindow *window in windows){
+    NSWindowScreenUpdatesPending *pending=[objc_getAssociatedObject(window,&screenUpdatesPendingKey) retain];
+
+    objc_setAssociatedObject(window,&screenUpdatesPendingKey,nil,OBJC_ASSOCIATION_RETAIN);
+    if(pending!=nil)
+     [window _sendHeldScreenUpdates:pending];
+    [pending release];
+   }
+   [windows release];
+}
+
+/* Unpaired calls (more enables than disables) are ignored. */
++(void)_enableScreenUpdates {
+   BOOL send=NO;
+
+   @synchronized([NSWindow class]){
+    if(screenUpdatesDisabled>0){
+     screenUpdatesDisabled--;
+     send=(screenUpdatesDisabled==0);
+    }
+   }
+   if(send)
+    [self _sendHeldScreenUpdates];
+}
+
+-(NSWindowScreenUpdatesPending *)_screenUpdatesPending {
+   NSWindowScreenUpdatesPending *pending=objc_getAssociatedObject(self,&screenUpdatesPendingKey);
+
+   if(pending==nil){
+    pending=[[NSWindowScreenUpdatesPending alloc] init];
+    objc_setAssociatedObject(self,&screenUpdatesPendingKey,pending,OBJC_ASSOCIATION_RETAIN);
+    [pending release];
+    if(screenUpdatesWindows==nil)
+     screenUpdatesWindows=[[NSMutableArray alloc] init];
+    [screenUpdatesWindows addObject:self];
+   }
+   return pending;
+}
+
+/* Held while screen updates are disabled (on the main thread, where
+   windows are drawn and ordered). */
+-(BOOL)_holdsScreenUpdates {
+   return screenUpdatesDisabled>0 && [NSThread isMainThread];
+}
+
+-(void)_sendHeldScreenUpdates:(NSWindowScreenUpdatesPending *)pending {
+   if(pending->state)
+    [self _updateWSState];
+   if(pending->flush){
+    _damageAll=YES;
+    [self flushWindow];
+   }
+   if(pending->order && _isVisible)
+    [self _sendOrder:pending->place relativeTo:pending->relativeTo];
+}
 
 -(void)_setHidesWindowControls:(BOOL)hides {
    objc_setAssociatedObject(self,&hidesWindowControlsKey,hides?(id)kCFBooleanTrue:nil,OBJC_ASSOCIATION_RETAIN);
@@ -332,9 +446,10 @@ static char hidesWindowControlsKey;
    return CGInsetRectForNativeWindowBorder(frameRect,styleMask);
 }
 
+/* What the frame needs for the title bar's buttons and the title (the
+   frame view's measures, NSThemeFrame.m). */
 +(CGFloat)minFrameWidthWithTitle:(NSString *)title styleMask:(NSWindowStyleMask)styleMask {
-   NSUnimplementedMethod();
-   return 0;
+   return [NSThemeFrame _minFrameWidthWithTitle:title styleMask:styleMask];
 }
 
 /* The frontmost window on screen under the point (screen coordinates,
@@ -413,8 +528,26 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
    return result;
 }
 
+/* Every frame saved under that name (saveFrameUsingName: keys it by the
+   name and the screen's frame, so there is one for each screen it was
+   saved on) leaves the application's defaults, so setFrameUsingName:
+   finds none. */
 +(void)removeFrameUsingName:(NSString *)name {
-   NSUnimplementedMethod();
+   NSUserDefaults *defaults=[NSUserDefaults standardUserDefaults];
+   NSString       *prefix;
+   NSString       *domain=[[NSBundle mainBundle] bundleIdentifier];
+   NSMutableSet   *keys=[NSMutableSet set];
+
+   if([name length]==0)
+    return;
+   prefix=[NSString stringWithFormat:@"NSWindow frame %@ ",name];
+   if(domain==nil)
+    domain=[[NSProcessInfo processInfo] processName];
+   [keys addObjectsFromArray:[[defaults persistentDomainForName:domain] allKeys]];
+   [keys addObjectsFromArray:[[defaults dictionaryRepresentation] allKeys]];
+   for(NSString *key in keys)
+    if([key hasPrefix:prefix])
+     [defaults removeObjectForKey:key];
 }
 
 /* The title bar's buttons are 14 x 16 points, the geometry apps lay out
@@ -960,8 +1093,13 @@ static char preventsTerminationKey;
    return _alphaValue;
 }
 
+static char depthLimitKey;
+
+/* What setDepthLimit: kept, else 0 (the default, +defaultDepthLimit). */
 -(NSWindowDepth)depthLimit {
-   return 0;
+   NSNumber *value=objc_getAssociatedObject(self,&depthLimitKey);
+
+   return (value!=nil)?(NSWindowDepth)[value intValue]:[[self class] defaultDepthLimit];
 }
 
 -(NSSize)resizeIncrements {
@@ -1708,7 +1846,11 @@ static char collectionBehaviorKey;
    _contentResizeIncrements=value;
 }
 
+/* Kept and given back by -depthLimit. The window server composites
+   every window's 32-bit pixels and has no depth of its own per window, so
+   the limit changes nothing on screen: like a stub, it says so once. */
 -(void)setDepthLimit:(NSWindowDepth)value {
+   objc_setAssociatedObject(self,&depthLimitKey,(value!=0)?[NSNumber numberWithInt:(int)value]:nil,OBJC_ASSOCIATION_RETAIN);
    NSUnimplementedMethod();
 }
 
@@ -2359,7 +2501,7 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
    NSView *next=[view nextValidKeyView];
 
    if(next!=nil)
-    [self makeFirstResponder:next];
+    [self _makeFirstResponder:next inKeyViewDirection:NSSelectingNext];
 }
 
 -(void)selectKeyViewPrecedingView:(NSView *)view {
@@ -2367,7 +2509,7 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
    NSView *next=[view previousValidKeyView];
 
    if(next!=nil)
-    [self makeFirstResponder:next];
+    [self _makeFirstResponder:next inKeyViewDirection:NSSelectingPrevious];
 }
 
 -(void)recalculateKeyViewLoopIfNeeded {
@@ -2400,9 +2542,30 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
     [self recalculateKeyViewLoopIfNeeded];
 }
 
+static char keyViewSelectionDirectionKey;
+
+/* The direction the window is moving the key view in, while it does
+   (selectKeyViewFollowingView: and selectKeyViewPrecedingView:, and the
+   Tab and Shift-Tab actions that call them): the view that becomes first
+   responder can ask. Otherwise a direct selection, as the documentation
+   says. */
 -(NSSelectionDirection)keyViewSelectionDirection {
-   NSUnimplementedMethod();
-   return 0;
+   NSNumber *direction=objc_getAssociatedObject(self,&keyViewSelectionDirectionKey);
+
+   return (direction!=nil)?(NSSelectionDirection)[direction intValue]:NSDirectSelection;
+}
+
+-(void)_makeFirstResponder:(NSView *)view inKeyViewDirection:(NSSelectionDirection)direction {
+   NSNumber *saved=[objc_getAssociatedObject(self,&keyViewSelectionDirectionKey) retain];
+
+   objc_setAssociatedObject(self,&keyViewSelectionDirectionKey,[NSNumber numberWithInt:direction],OBJC_ASSOCIATION_RETAIN);
+   @try {
+    [self makeFirstResponder:view];
+   }
+   @finally {
+    objc_setAssociatedObject(self,&keyViewSelectionDirectionKey,saved,OBJC_ASSOCIATION_RETAIN);
+    [saved release];
+   }
 }
 
 - (void)disableKeyEquivalentForDefaultButtonCell {
@@ -2449,8 +2612,33 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
    }
 }
 
+/* Screen updates are disabled until this window is next flushed, as the
+   documentation says: what the window draws meanwhile appears with that
+   flush. A window that does not flush before the run loop's next pass
+   enables them again then, so the screen never stays frozen. Called again
+   before the flush, it changes nothing. */
 -(void)disableScreenUpdatesUntilFlush {
-   NSUnimplementedMethod();
+   if(![NSThread isMainThread] || objc_getAssociatedObject(self,&screenUpdatesUntilFlushKey)!=nil)
+    return;
+   objc_setAssociatedObject(self,&screenUpdatesUntilFlushKey,(id)kCFBooleanTrue,OBJC_ASSOCIATION_RETAIN);
+   [NSWindow _disableScreenUpdates];
+   [self performSelector:@selector(_endScreenUpdatesUntilFlush) withObject:nil afterDelay:0
+      inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
+}
+
+/* YES when ending it sent this window's held pixels already. */
+-(BOOL)_endScreenUpdatesUntilFlush {
+   NSWindowScreenUpdatesPending *pending;
+   BOOL                          sent;
+
+   if(objc_getAssociatedObject(self,&screenUpdatesUntilFlushKey)==nil)
+    return NO;
+   objc_setAssociatedObject(self,&screenUpdatesUntilFlushKey,nil,OBJC_ASSOCIATION_RETAIN);
+   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_endScreenUpdatesUntilFlush) object:nil];
+   pending=objc_getAssociatedObject(self,&screenUpdatesPendingKey);
+   sent=(pending!=nil && pending->flush && screenUpdatesDisabled==1);
+   [NSWindow _enableScreenUpdates];
+   return sent;
 }
 
 -(void)useOptimizedDrawing:(BOOL)flag {
@@ -2505,6 +2693,12 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
 -(void)flushWindow {
     if(_flushDisabled > 0)
         _flushNeeded=YES;
+    else if([self _endScreenUpdatesUntilFlush])
+        return;
+    else if([self _holdsScreenUpdates]) {
+        _flushNeeded=YES;
+        [self _screenUpdatesPending]->flush=YES;
+    }
     else {
         _flushNeeded=NO;
         /* The frame the server waits for, with the picture drawn for it. */
@@ -2925,10 +3119,15 @@ static void sendAppearance(NSView *view,SEL selector) {
    }
 
    if(place != NSWindowOut) {
-       NSNumber *key = [NSNumber numberWithInt:_number];
-       SLSOrderWindow(slsWindowFor(_number), place == NSWindowAbove ? kSLSOrderAbove : kSLSOrderBelow,
-           relativeTo ? slsWindowFor(relativeTo) : 0);
-       [slsShown addObject:key];
+       if([self _holdsScreenUpdates]) {
+           NSWindowScreenUpdatesPending *pending = [self _screenUpdatesPending];
+
+           pending->order = YES;
+           pending->place = place;
+           pending->relativeTo = relativeTo;
+       }
+       else
+           [self _sendOrder:place relativeTo:relativeTo];
        /* Shown: its views' tracking areas are updated next. */
        [self _invalidateTrackingAreas];
        [self _checkBackingProperties];
@@ -4330,9 +4529,26 @@ static void slsCollectExcluded(NSView *view, NSSize size, SLSIntRect *rects, uin
     return slsWindowFor(_number);
 }
 
+-(void)_sendOrder:(NSWindowOrderingMode)place relativeTo:(NSInteger)relativeTo {
+    SLSOrderWindow(slsWindowFor(_number), place == NSWindowAbove ? kSLSOrderAbove : kSLSOrderBelow,
+        relativeTo ? slsWindowFor(relativeTo) : 0);
+    [slsShown addObject:[NSNumber numberWithInt:_number]];
+}
+
 -(BOOL)_updateWSState {
     SLSWindowID window = slsWindowFor(_number);
     NSNumber *key = [NSNumber numberWithInt:_number];
+
+    /* Screen updates disabled: sent when they are enabled again. Ordered
+       out meanwhile, an ordering in held before is dropped. */
+    if([self _holdsScreenUpdates]) {
+        NSWindowScreenUpdatesPending *pending = [self _screenUpdatesPending];
+
+        pending->state = YES;
+        if(_isVisible == NO || _isMiniaturized == YES)
+            pending->order = NO;
+        return YES;
+    }
 
     /* Only a frame the server does not have: a window the server moved
        while its app was busy keeps its new place, even if events

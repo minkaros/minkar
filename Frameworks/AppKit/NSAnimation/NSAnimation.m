@@ -17,6 +17,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSThread.h>
 #import <Foundation/NSAutoreleasePool.h>
+#import <objc/runtime.h>
 
 NSString * const NSAnimationProgressMarkNotification=@"NSAnimationProgressMarkNotification";
 
@@ -24,6 +25,26 @@ NSString *NSAnimationTriggerOrderIn=@"NSAnimationTriggerOrderIn";
 NSString *NSAnimationTriggerOrderOut=@"NSAnimationTriggerOrderOut";
 
 NSString *NSAnimationRunLoopMode=@"NSAnimationRunLoopMode";
+
+/* An animation linked to start when another reaches a progress
+   (-startWhenAnimation:reachesProgress:). The links are kept beside the
+   animation that is watched, so that NSAnimation's instance variables do
+   not change; the one linked is retained until it is started. */
+@interface NSAnimationProgressLink : NSObject {
+@public
+   NSAnimation        *animation;
+   NSAnimationProgress progress;
+}
+@end
+
+@implementation NSAnimationProgressLink
+-(void)dealloc {
+   [animation release];
+   [super dealloc];
+}
+@end
+
+static char startLinksKey;
 
 @implementation NSAnimation
 
@@ -173,8 +194,29 @@ NSString *NSAnimationRunLoopMode=@"NSAnimationRunLoopMode";
    view animation moves its views there), the end told on this thread, as
    on the reference. */
 -(void)_setProgressOnMainThread:(NSNumber *)progress {
-   if(_isAnimating)
+   if(_isAnimating){
     [self setCurrentProgress:[progress floatValue]];
+    [self _startLinkedAnimations];
+   }
+}
+
+/* The animations linked to this one's progress start when it reaches
+   theirs, each once, in the order they were linked. */
+-(void)_startLinkedAnimations {
+   NSMutableArray *links=objc_getAssociatedObject(self,&startLinksKey);
+   NSMutableArray *reached=nil;
+
+   for(NSAnimationProgressLink *link in links)
+    if(_currentProgress>=link->progress){
+     if(reached==nil)
+      reached=[NSMutableArray array];
+     [reached addObject:link];
+    }
+   if(reached==nil)
+    return;
+   [links removeObjectsInArray:reached];
+   for(NSAnimationProgressLink *link in reached)
+    [link->animation startAnimation];
 }
 
 -(void)_runThreaded:(id)unused {
@@ -208,6 +250,7 @@ NSString *NSAnimationRunLoopMode=@"NSAnimationRunLoopMode";
    if(_isAnimating){
       progress=MAX(0.0,MIN(1.0,progress));
       [self setCurrentProgress:progress];
+      [self _startLinkedAnimations];
 
       if(progress>=1.0){
          if([_delegate respondsToSelector:@selector(animationDidEnd:)])
@@ -272,8 +315,28 @@ NSString *NSAnimationRunLoopMode=@"NSAnimationRunLoopMode";
    }
 }
 
+/* As the documentation says: this animation starts when animation reaches
+   progress (as it runs, on the thread it reports its progress on). Linked
+   again, the new progress replaces the old. */
 -(void)startWhenAnimation:(NSAnimation *)animation reachesProgress:(NSAnimationProgress)progress {
-   NSUnimplementedMethod();
+   NSMutableArray          *links;
+   NSAnimationProgressLink *link;
+
+   if(animation==nil || animation==self)
+    return;
+   links=objc_getAssociatedObject(animation,&startLinksKey);
+   if(links==nil){
+    links=[NSMutableArray array];
+    objc_setAssociatedObject(animation,&startLinksKey,links,OBJC_ASSOCIATION_RETAIN);
+   }
+   for(NSAnimationProgressLink *old in [[links copy] autorelease])
+    if(old->animation==self)
+     [links removeObject:old];
+   link=[[NSAnimationProgressLink alloc] init];
+   link->animation=[self retain];
+   link->progress=MAX(0.0,MIN(1.0,progress));
+   [links addObject:link];
+   [link release];
 }
 
 -(void)stopWhenAnimation:(NSAnimation *)animation reachesProgress:(NSAnimationProgress)progress {

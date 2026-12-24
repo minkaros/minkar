@@ -129,6 +129,16 @@ typedef NS_ENUM(NSUInteger, NSWindowSharingType) {
 };
 
 typedef int NSSelectionDirection;
+/* The public documentation names the directions in this order, not their
+   values: 0 to 2 in that order, written from the session's knowledge of
+   the page, without network access to fetch it; to be checked by the
+   audit (keyViewSelectionDirection).
+   MINKAR-INTERFACE-UNSOURCED */
+enum {
+    NSDirectSelection = 0,
+    NSSelectingNext = 1,
+    NSSelectingPrevious = 2
+};
 
 APPKIT_EXPORT NSNotificationName const NSWindowDidBecomeKeyNotification NS_SWIFT_NAME(NSWindow.didBecomeKeyNotification);
 APPKIT_EXPORT NSNotificationName const NSWindowDidExposeNotification NS_SWIFT_NAME(NSWindow.didExposeNotification);

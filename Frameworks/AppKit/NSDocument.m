@@ -344,6 +344,17 @@ static int untitled_document_number = 0;
       selector:@selector(_autosaveTimerFired:) userInfo:nil repeats:NO] retain];
 }
 
+/* The controller's autosaving delay changed: a pending autosave waits
+   the new one. */
+-(void)_rescheduleAutosaving {
+   if(_autosaveTimer==nil)
+    return;
+   [_autosaveTimer invalidate];
+   [_autosaveTimer release];
+   _autosaveTimer=nil;
+   [self scheduleAutosaving];
+}
+
 /* ~/Library/Autosave Information/<name> (n).<extension>, made once. */
 -(NSURL *)_newAutosavedContentsFileURL {
    NSString *folder=[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Autosave Information"];

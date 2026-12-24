@@ -23,6 +23,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <notify.h>
 #include <dispatch/dispatch.h>
 #import <Foundation/NSNotificationCenter.h>
+#import <Foundation/NSLocale.h>
+#import <Foundation/NSDate.h>
+#import <CoreFoundation/CFLocale.h>
+#include <stdlib.h>
 
 NSString * const NSSystemTimeZoneDidChangeNotification=@"NSSystemTimeZoneDidChangeNotification";
 
@@ -256,19 +260,122 @@ static NSDictionary *_abbreviationDictionary = nil;
     return NO;
 }
 
+/* Minkar: the three below are CoreFoundation's (CFTimeZone.c, the same
+   object as NSTimeZone on the reference platform): this zone as a
+   CFTimeZone, from its name and its time zone data (TZif) when it has
+   them, by name otherwise, or a fixed offset from GMT for a zone with
+   neither (timeZoneForSecondsFromGMT:). CFTimeZoneCreate keeps zones by
+   name, so this is cheap after the first time. */
+static CFStringRef copyCFString(NSString *string) {
+   if(string==nil)
+    return NULL;
+   return CFStringCreateWithCString(NULL,[string UTF8String],kCFStringEncodingUTF8);
+}
+
+static NSString *stringFromCFString(CFStringRef string) {
+   CFIndex  length;
+   UniChar *buffer;
+   NSString *result;
+
+   if(string==NULL)
+    return nil;
+   length=CFStringGetLength(string);
+   buffer=malloc(sizeof(UniChar)*(length+1));
+   CFStringGetCharacters(string,CFRangeMake(0,length),buffer);
+   result=[NSString stringWithCharacters:buffer length:(NSUInteger)length];
+   free(buffer);
+   return result;
+}
+
+-(CFTimeZoneRef)_copyCFTimeZone {
+   CFStringRef   name=copyCFString([self name]);
+   NSData       *data=[self data];
+   CFTimeZoneRef result=NULL;
+
+   if(name!=NULL && CFStringGetLength(name)>0){
+    if([data length]>0){
+     CFDataRef cfData=CFDataCreate(NULL,[data bytes],[data length]);
+
+     result=CFTimeZoneCreate(NULL,name,cfData);
+     CFRelease(cfData);
+    }
+    if(result==NULL)
+     result=CFTimeZoneCreateWithName(NULL,name,true);
+   }
+   if(name!=NULL)
+    CFRelease(name);
+   if(result==NULL)
+    result=CFTimeZoneCreateWithTimeIntervalFromGMT(NULL,[self secondsFromGMTForDate:[NSDate date]]);
+   return result;
+}
+
+/* How far daylight saving time moves the clock at date: 0 outside it. */
 -(NSTimeInterval)daylightSavingTimeOffsetForDate:(NSDate *)date {
-   NSUnimplementedMethod();
-   return 0;
+   CFTimeZoneRef  zone;
+   NSTimeInterval result;
+
+   if(date==nil || ![self isDaylightSavingTimeForDate:date])
+    return 0;
+   zone=[self _copyCFTimeZone];
+   if(zone==NULL)
+    return 0;
+   result=CFTimeZoneGetDaylightSavingTimeOffset(zone,[date timeIntervalSinceReferenceDate]);
+   CFRelease(zone);
+   return result;
 }
 
+/* The zone's next change after date (its data's next period), or nil when
+   it has none (a zone of a fixed offset, or past its data's end). */
 -(NSDate *)nextDaylightSavingTimeTransitionAfterDate:(NSDate *)date {
-   NSUnimplementedMethod();
-   return 0;
+   CFTimeZoneRef  zone;
+   CFAbsoluteTime next;
+
+   if(date==nil)
+    return nil;
+   zone=[self _copyCFTimeZone];
+   if(zone==NULL)
+    return nil;
+   next=CFTimeZoneGetNextDaylightSavingTimeTransition(zone,[date timeIntervalSinceReferenceDate]);
+   CFRelease(zone);
+   if(next==0.0 || !(next>[date timeIntervalSinceReferenceDate]))
+    return nil;
+   return [NSDate dateWithTimeIntervalSinceReferenceDate:next];
 }
 
+/* The zone's name in that style, in the locale's language (ICU's names,
+   through CoreFoundation); the current locale for nil. */
 -(NSString *)localizedName:(NSTimeZoneNameStyle)style locale:(NSLocale *)locale {
-   NSUnimplementedMethod();
-   return 0;
+   CFTimeZoneNameStyle cfStyle;
+   CFTimeZoneRef       zone;
+   CFLocaleRef         cfLocale;
+   CFStringRef         identifier,name;
+   NSString           *result;
+
+   switch(style){
+    case NSTimeZoneNameStyleStandard:            cfStyle=kCFTimeZoneNameStyleStandard; break;
+    case NSTimeZoneNameStyleShortStandard:       cfStyle=kCFTimeZoneNameStyleShortStandard; break;
+    case NSTimeZoneNameStyleDaylightSaving:      cfStyle=kCFTimeZoneNameStyleDaylightSaving; break;
+    case NSTimeZoneNameStyleShortDaylightSaving: cfStyle=kCFTimeZoneNameStyleShortDaylightSaving; break;
+    case NSTimeZoneNameStyleGeneric:             cfStyle=kCFTimeZoneNameStyleGeneric; break;
+    case NSTimeZoneNameStyleShortGeneric:        cfStyle=kCFTimeZoneNameStyleShortGeneric; break;
+    default: return nil;
+   }
+   if(locale==nil)
+    locale=[NSLocale currentLocale];
+   identifier=copyCFString([locale localeIdentifier]);
+   cfLocale=CFLocaleCreate(NULL,(identifier!=NULL)?identifier:CFSTR(""));
+   if(identifier!=NULL)
+    CFRelease(identifier);
+   zone=[self _copyCFTimeZone];
+   name=(zone!=NULL && cfLocale!=NULL)?CFTimeZoneCopyLocalizedName(zone,cfStyle,cfLocale):NULL;
+   result=stringFromCFString(name);
+   if(name!=NULL)
+    CFRelease(name);
+   if(zone!=NULL)
+    CFRelease(zone);
+   if(cfLocale!=NULL)
+    CFRelease(cfLocale);
+   return result;
 }
 
 -(NSString *)description {

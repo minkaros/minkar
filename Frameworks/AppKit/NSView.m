@@ -1794,8 +1794,26 @@ static NSView *framingView;
 }
 }
 
+/* The subviews in the order compareFunction gives (back to front), as the
+   documentation describes; a layer-backed view's sublayers follow them.
+   The view is drawn again. */
 -(void)sortSubviewsUsingFunction:(NSComparisonResult (*)(id, id, void *))compareFunction context:(void *)context {
-   NSUnimplementedMethod();
+   if(compareFunction==NULL || [_subviews count]<2)
+    return;
+   [_subviews sortUsingFunction:compareFunction context:context];
+   if(_layer!=nil){
+    for(NSView *view in _subviews){
+     CALayer *layer=[view layer];
+
+     if(layer!=nil && [layer superlayer]==_layer){
+      [layer retain];
+      [layer removeFromSuperlayer];
+      [_layer addSublayer:layer];
+      [layer release];
+     }
+    }
+   }
+   [self setNeedsDisplay:YES];
 }
 
 /* Hooks for subclasses: a subview was added, or is about to go. */
@@ -1852,21 +1870,29 @@ static char explicitNextKeyViewKey;
    return NO;
 }
 
+/* Kept beside the view and given back (NO until set). Minkar's events
+   carry no touches (NSTouch.h): the view keeps getting its mouse and
+   trackpad events as before, and no touch, resting or not, is delivered;
+   so the setters, which store without their effect, say so once, as a
+   stub does. */
+static char acceptsTouchEventsKey;
+static char wantsRestingTouchesKey;
+
 -(BOOL)acceptsTouchEvents {
-   NSUnimplementedMethod();
-   return NO;
+   return objc_getAssociatedObject(self,&acceptsTouchEventsKey)!=nil;
 }
 
 -(void)setAcceptsTouchEvents:(BOOL)accepts {
+   objc_setAssociatedObject(self,&acceptsTouchEventsKey,accepts?(id)kCFBooleanTrue:nil,OBJC_ASSOCIATION_RETAIN);
    NSUnimplementedMethod();
 }
 
 -(BOOL)wantsRestingTouches {
-   NSUnimplementedMethod();
-   return NO;
+   return objc_getAssociatedObject(self,&wantsRestingTouchesKey)!=nil;
 }
 
 -(void)setWantsRestingTouches:(BOOL)wants {
+   objc_setAssociatedObject(self,&wantsRestingTouchesKey,wants?(id)kCFBooleanTrue:nil,OBJC_ASSOCIATION_RETAIN);
    NSUnimplementedMethod();
 }
 

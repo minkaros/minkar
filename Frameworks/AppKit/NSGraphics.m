@@ -26,6 +26,7 @@
 #import <AppKit/NSGraphicsContextFunctions.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSView.h>
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSRaise.h>
 
 #import <AppKit/NSDisplay.h>
@@ -583,13 +584,20 @@ void NSBeep() {
    [[NSDisplay currentDisplay] beep];
 }
 
-/* The window server has no freeze of every window's updates yet. */
+/* A count, as the documentation describes: calls nest, and what the
+   windows send the window server in between appears at once when the
+   count is back to 0 (NSWindow.m holds it). */
+@interface NSWindow(ScreenUpdatesCount)
++(void)_disableScreenUpdates;
++(void)_enableScreenUpdates;
+@end
+
 void NSEnableScreenUpdates(void) {
-    MINKAR_STUB();
+    [NSWindow _enableScreenUpdates];
 }
 
 void NSDisableScreenUpdates(void) {
-    MINKAR_STUB();
+    [NSWindow _disableScreenUpdates];
 }
 
 void NSShowAnimationEffect(NSAnimationEffect effect,NSPoint center,NSSize size,id delegate,SEL didEndSelector,void *context) {
