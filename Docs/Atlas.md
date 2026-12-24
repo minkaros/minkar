@@ -188,8 +188,9 @@ and Force Quit stays available.
   `/System/Library/CoreServices/Menu Extras`, listed in its `menuExtras` defaults, and the
   keyboard's sound keys (`VolumeKeys`: sixteen steps, quarter steps with Shift-Option,
   mute, the level shown over every window).
-- **Services daemon:** builds the services list from `NSServices` and runs a service through
-  the pasteboard (`NSPerformService`, `NSUpdateDynamicServices`).
+- **Services:** launchservicesd keeps the services list (`NSServices` of every application
+  it reads) and the providers' ports; AppKit builds the Services menu and runs a service
+  through a pasteboard (`NSPerformService`, `NSUpdateDynamicServices`). See 3.7.
 
 ### 3.4 Milestones
 
@@ -210,7 +211,7 @@ menu title to the menu on screen.
 | System menu | Minkar logo, the reference platform's items, actions through loginwindow, Lock Screen | — | MB3, done |
 | Confirming Restart, Shut Down and Log Out | loginwindow's panel, with its countdown | The app that asks shows an alert; Option skips it (`NSMenuBarWindow.m`) | Phase 5 (LoginWindow) |
 | About This Computer | Atlas's own window | A plain alert with the system's name, version, kernel, processor, memory and display (`NSMenuBarWindow.m`) | Phase 5 |
-| Services menu | Services daemon and pasteboard | An empty Services menu | MB4 |
+| Services menu | launchservicesd's index, the provider's port and a pasteboard (3.7) | — | MB4 (services part, group cr/services) |
 | System status cluster | API 19: Menu Extras in SystemUIServer; API 20: a separate control-center app | None | The app set that raises `ProductVersion` to 11.0 |
 | Look | Atlas visual language | 22-point items, the system font and colors (`NSMenuView.h`) | Phase 5, item 7 |
 
@@ -221,6 +222,60 @@ Public descriptions of observed behavior only; no vendor code, headers or binari
 - "Who owns the menu bar", pkgdemon: <https://pkgdemon.github.io/apple-menu-ownership.html>
 - The public AppKit documentation for `NSMenu`, `NSMenuItem`, `NSMenuDelegate`,
   `NSStatusBar`, `NSStatusItem`, `NSMenuItemValidation` and `NSServices`.
+
+### 3.7 Services
+
+From the public documentation (the Services Implementation Guide, the `NSServices` keys of
+the Information Property List Key Reference, `NSApplication`, `NSResponder`,
+`NSServicesMenuRequestor`, `NSPasteboard`, `NSPerformService`, `NSUpdateDynamicServices`).
+
+- **The index.** launchservicesd reads `NSServices` from each application's `Info.plist` as
+  it reads the rest (`LSDatabase.c`). An entry needs `NSMessage` and `NSMenuItem`'s
+  `default`; it is kept as written, with `NSPortName` filled in when left out (the
+  application's name) and the bundle's path and identifier. AppKit asks for it with
+  LaunchServices' interface version 6 (`LSSessionCopyServices`), at most every two seconds;
+  `NSUpdateDynamicServices` registers the bundles in `~/Library/Services` and
+  `~/Applications` and has every application read again.
+- **Types.** The older names are the types `NSPasteboard` documents for them
+  (`NSStringPboardType` is `public.utf8-plain-text`, `NSFilenamesPboardType` is taken as
+  `public.file-url`, ...). An application's send type meets a service's when it is that type
+  or conforms to it; a service's return type meets an application's the other way round.
+  `NSSendFileTypes` makes a service take files. When one side has `NSFilenamesPboardType` and
+  the other `public.file-url`, the pasteboard gets the one it lacks before it is read.
+- **The provider.** `setServicesProvider:` keeps the provider (an associated object: no
+  instance variable changes) and registers one receive port with launchservicesd under each
+  `NSPortName` of the application's own `NSServices` and its name. A thread receives the
+  requests; the provider's `<NSMessage>:userData:error:` runs on the main thread (common
+  modes, the modal and tracking modes too) with the request's pasteboard, and the error it
+  sets goes back in the reply.
+- **The requestor.** `registerServicesMenuSendTypes:returnTypes:` adds up the application's
+  types. The Services menu (`servicesMenu`) is filled as it opens or as its key equivalents
+  are looked at: the services whose send types meet the application's (or, for a service
+  that takes nothing, whose return types do), grouped by the `/` of their `NSMenuItem`
+  paths, with `NSKeyEquivalent`'s `default` as a Command key equivalent; "No Services Apply"
+  when there are none. An item is enabled when the responder chain (key window's first
+  responder, its window and the window's delegate, the main window's, then `NSApp` and its
+  delegate) gives a requestor for a pair of types. Choosing it: the requestor's
+  `writeSelectionToPasteboard:types:` on a unique pasteboard, the provider's port (the
+  application launched without activation when it does not run, and asked for up to 20
+  seconds while it registers), the request, then `readSelectionFromPasteboard:` when the pair
+  had a return type. A requestor that only sends may use a service that also returns; what
+  comes back is then not read.
+- **`NSPerformService(name, pboard)`:** the same on the caller's pasteboard, by the item's
+  path (or its last part); YES when the provider ran without an error.
+- **The wait.** The requestor waits at most `NSTimeout` (30 seconds without it); on the main
+  thread its run loop runs a mode of its own where only the reply and its pasteboard
+  promises are served, so a provider can read promised data and no event is handled.
+- **Security.** launchservicesd gives a provider's port only to a process of the user that
+  registered it, and the provider answers only requests whose sender (the message's audit
+  trailer) is its own user. A sandboxed provider is not refused yet: no documented permission
+  for providing services was at hand to check for, so none is checked; no existing check is
+  relaxed.
+- **Not done:** the Services preferences (which services show, their shortcuts), localized
+  item names (`ServicesMenu.strings`), and `NSRequiredContext` beyond
+  `NSApplicationIdentifier` (the other conditions are not checked: the service shows).
+- **Tests:** `/usr/local/tests/services/services-test.sh` with its own provider and
+  requestor apps (`Frameworks/AppKit/tests/services`), run in the desktop session.
 
 ## 4. Dock and Files
 
