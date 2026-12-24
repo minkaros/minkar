@@ -616,6 +616,11 @@ alive() {
 }
 
 cleanup() {
+	# Where a process faulted, if one did (bccatch), into the gate's log.
+	if [ -n "${catcher:-}" ]; then
+		kill -INT "$catcher" 2>/dev/null; wait "$catcher" 2>/dev/null; catcher=
+		sed -n '/^fault: /,$p' "$work/faults.txt" 2>/dev/null | head -90 | cut -c1-200 | sed "s/^/bc-diag: $name /" >&2
+	fi
 	[ -n "${policy:-}" ] && rm -f "$policy"
 	[ -n "$pid" ] && kill "$pid" 2>/dev/null
 	[ -n "$pid" ] && sleep 2 && kill -9 "$pid" 2>/dev/null
@@ -679,6 +684,8 @@ rm -f "$archive"
 # login environment (su -l: its HOME, where apps keep their profiles); as
 # root when root owns it.
 dmesg > "$work/dmesg.before"
+/usr/local/tests/bc/bccatch > "$work/faults.txt" 2>&1 < /dev/null &
+catcher=$!
 cd /
 keys=/usr/local/tests/bc/bckeys
 # The session's owner is the Dock's.
