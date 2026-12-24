@@ -22,6 +22,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSRaise.h>
 #import <CoreFoundation/CFFileDescriptor.h>
+#import <Foundation/NSArray.h>
+#import <Foundation/NSPort.h>
+#import <objc/runtime.h>
 
 /* Minkar: NSRunLoop is built on CFRunLoop, as on the reference platform.
    Each NSRunLoop is its thread's CFRunLoop: running it runs CF's (so CF's
@@ -388,12 +391,60 @@ static void beforeWaiting(CFRunLoopObserverRef observer,CFRunLoopActivity activi
    [pool release];
 }
 
+/* Minkar: the ports added to a run loop, by mode, in an associated object
+   (NSRunLoop's instance variables do not change). The run loop holds each
+   one while it is added, so a port made only to be added (a new
+   NSMachPort nothing else keeps) stays scheduled: as the documentation of
+   addPort:forMode: has it, the port is then a source the run loop waits
+   on, so run and runMode:beforeDate: wait for it (and for the timers and
+   other sources of the mode) instead of returning at once. */
+static char portsByModeKey;
+
+-(NSMutableArray *)_portsForMode:(NSString *)mode create:(BOOL)create {
+   NSMutableDictionary *byMode=objc_getAssociatedObject(self,&portsByModeKey);
+   NSMutableArray      *ports;
+
+   if(byMode==nil){
+    if(!create)
+     return nil;
+    byMode=[NSMutableDictionary dictionary];
+    objc_setAssociatedObject(self,&portsByModeKey,byMode,OBJC_ASSOCIATION_RETAIN);
+   }
+   ports=[byMode objectForKey:mode];
+   if(ports==nil && create){
+    ports=[NSMutableArray array];
+    [byMode setObject:ports forKey:mode];
+   }
+   return ports;
+}
+
+/* The port schedules itself (scheduleInRunLoop:forMode:), once per mode. */
 -(void)addPort:(NSPort *)port forMode:(NSString *)mode {
-   NSUnimplementedMethod();
+   if(port==nil || mode==nil)
+    return;
+   @synchronized(self){
+    NSMutableArray *ports=[self _portsForMode:mode create:YES];
+
+    if([ports indexOfObjectIdenticalTo:port]!=NSNotFound)
+     return;
+    [ports addObject:port];
+   }
+   [port scheduleInRunLoop:self forMode:mode];
 }
 
 -(void)removePort:(NSPort *)port forMode:(NSString *)mode {
-   NSUnimplementedMethod();
+   if(port==nil || mode==nil)
+    return;
+   [[port retain] autorelease];
+   @synchronized(self){
+    NSMutableArray *ports=[self _portsForMode:mode create:NO];
+    NSUInteger      index=[ports indexOfObjectIdenticalTo:port];
+
+    if(index==NSNotFound)
+     return;
+    [ports removeObjectAtIndex:index];
+   }
+   [port removeFromRunLoop:self forMode:mode];
 }
 
 -(void)addInputSource:(NSInputSource *)source forMode:(NSString *)mode {
