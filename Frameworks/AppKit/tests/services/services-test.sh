@@ -204,6 +204,40 @@ if absent update-dynamic $t/update-before.out 'item=Services Test Extra'; then
 	expect update-dynamic $t/update-after.out '^index port=ServicesTestExtra item=Services Test Extra message=extra$'
 fi
 
+# 10. Two files (writeObjects:, one public.file-url item each): the file
+#     service (NSFilenamesPboardType) gets both paths, in order.
+echo data > $t/b.txt; chown "$user" $t/b.txt
+: > $t/provider.log
+cmd "files $t/a.txt $t/b.txt" "perform Count Services Test Files"
+cp $t/last $t/files-two.out
+expect files-two $t/provider.log "^provider countFiles userData=files count=2 $t/a.txt $t/b.txt\$"
+
+# 11. An editable NSTextView is the requestor by itself: the text services
+#     are enabled with a selection and not without one, and what comes
+#     back replaces the selection.
+kill_apps ServicesTestRequestor
+start_requestor textview
+cmd deselect menu
+cp $t/last $t/textview-none.out
+cmd 'select hello text view' menu
+cp $t/last $t/textview-sel.out
+expect textview-requestor $t/textview-none.out '^menu-item Services Test/Make Upper Case enabled=no' &&
+expect textview-requestor-selection $t/textview-sel.out '^menu-item Services Test/Make Upper Case enabled=yes'
+: > $t/provider.log
+cmd 'select hello text view' 'perform Services Test/Make Upper Case'
+expect textview-perform $t/provider.log '^provider makeUpperCase userData=upper text=hello text view' &&
+expect textview-perform-return $t/last '^selection HELLO TEXT VIEW$'
+
+# 12. A text view that is not editable sends its selection and takes
+#     nothing back.
+kill_apps ServicesTestRequestor
+start_requestor textview-readonly
+: > $t/provider.log
+cmd 'select read only' menu 'perform Services Test/Make Upper Case'
+expect textview-readonly $t/last '^menu-item Services Test/Make Upper Case enabled=yes' \
+    '^selection read only$' &&
+expect textview-readonly-provider $t/provider.log '^provider makeUpperCase userData=upper text=read only'
+
 cleanup
 if [ $failed -eq 0 ]; then
 	echo "services: every case passed"

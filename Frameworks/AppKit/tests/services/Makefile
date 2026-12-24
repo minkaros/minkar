@@ -6,6 +6,6 @@
 # /usr/local/tests/services. Built in the CoreServices stage, after AppKit
 # and launchservicesd; requestor/ installs the script.
 
-SUBDIR = provider extra requestor
+SUBDIR = provider extra requestor ../pasteboard-items
 
 .include <bsd.subdir.mk>
