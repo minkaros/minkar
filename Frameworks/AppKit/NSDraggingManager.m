@@ -27,6 +27,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 extern SLSWindowID _NSSLSWindowForWindowNumber(NSInteger number);
 extern NSWindow *_NSWindowForSLSWindow(SLSWindowID window);
 
+/* NSPasteboard.m: the items' types, and an item read as one of some classes. */
+@interface NSPasteboard (NSDraggingItems)
+-(NSArray *)_itemTypes;
+-(id)_readItem:(NSInteger)item types:(NSArray *)have classes:(NSArray *)classArray
+   options:(NSDictionary *)options changeCount:(NSInteger)changeCount;
+@end
+
+/* NSView.m: a session's source, for the items' image once it was told the
+   drag began. */
+@interface NSObject (NSDraggingSessionImage)
+-(NSImage *)_draggingImageAfterBegin;
+@end
+
 /* What a destination is told about the drag in progress. */
 @interface NSDraggingInfoImpl : NSObject <NSDraggingInfo> {
 @public
@@ -83,23 +96,33 @@ extern NSWindow *_NSWindowForSLSWindow(SLSWindowID window);
 -(NSInteger)springLoadingHighlight { return 0; }
 -(void)resetSpringLoading { }
 
+/* One dragging item per pasteboard item that reads as one of the classes
+   (with the search options), its index the item's own; items that do not
+   are skipped. Each frame is the dragged image's, in the view's
+   coordinates (or the window's without a view). */
 -(void)enumerateDraggingItemsWithOptions:(NSUInteger)enumOpts forView:(NSView *)view classes:(NSArray *)classArray searchOptions:(NSDictionary *)searchOptions usingBlock:(void (^)(id draggingItem, NSInteger idx, BOOL *stop))block {
-   NSArray  *items=_items;
+   NSArray  *items=[_pasteboard _itemTypes];
+   NSInteger changeCount=[_pasteboard changeCount];
    BOOL      stop=NO;
-   NSInteger index=0;
+   NSSize    size=(_image!=nil)?[_image size]:NSZeroSize;
+   NSRect    frame=NSMakeRect([self draggedImageLocation].x,[self draggedImageLocation].y,size.width,size.height);
 
-   /* Without session items, one per object the pasteboard reads. */
-   if(items==nil){
-    NSMutableArray *made=[NSMutableArray array];
-
-    for(id object in [_pasteboard readObjectsForClasses:classArray options:searchOptions])
-     [made addObject:[[[NSDraggingItem alloc] initWithPasteboardWriter:object] autorelease]];
-    items=made;
+   if(view!=nil){
+    frame=[view convertRect:frame fromView:nil];
+    if([view isFlipped])
+     frame.origin.y-=frame.size.height;
    }
-   for(NSDraggingItem *item in items){
-    block(item,index++,&stop);
-    if(stop)
-     break;
+   for(NSUInteger index=0;index<[items count] && !stop;index++){
+    id object=[_pasteboard _readItem:(NSInteger)index types:[items objectAtIndex:index] classes:classArray
+       options:searchOptions changeCount:changeCount];
+
+    if(object==nil)
+     continue;
+
+    NSDraggingItem *item=[[[NSDraggingItem alloc] initWithPasteboardWriter:object] autorelease];
+
+    [item setDraggingFrame:frame];
+    block(item,(NSInteger)index,&stop);
    }
 }
 
@@ -286,6 +309,20 @@ extern CFAbsoluteTime _NSPasteboardLastProvidedTime(void);
    [dragWindow orderFront:nil];
    if([source respondsToSelector:@selector(draggedImage:beganAt:)])
     [source draggedImage:image beganAt:start];
+   /* A session's items may have new images now (Skim and Firefox set them
+      in draggingSession:willBeginAtPoint:). */
+   if([source respondsToSelector:@selector(_draggingImageAfterBegin)]){
+    NSImage *again=[source _draggingImageAfterBegin];
+
+    if(again!=nil){
+     [imageView setImage:again];
+     [dragWindow setContentSize:[again size]];
+     [imageView setFrame:NSMakeRect(0,0,[again size].width,[again size].height)];
+     [info->_image release];
+     info->_image=[again retain];
+     image=again;
+    }
+   }
 
    SLSWindowID remote=0, dragServerWindow=_NSSLSWindowForWindowNumber([dragWindow windowNumber]);
 

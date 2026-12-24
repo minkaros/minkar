@@ -74,11 +74,24 @@ NSString * const NSViewFocusDidChangeNotification=@"NSViewFocusDidChangeNotifica
 -(void)_trackingAreasChanged;
 @end
 
+/* NSPasteboard.m and NSDraggingItem.m: the drag's writers, one item each,
+   and the image of all of a session's items. */
+@interface NSPasteboard (NSDraggingWriters)
+-(NSArray *)_writeObjectsGivingIndexes:(NSArray *)objects;
+@end
+
+@interface NSDraggingSession (NSDraggingSessionImage)
+-(NSImage *)_compositeImageWithFrame:(NSRect *)frame flipped:(BOOL)flipped;
+@end
+
+void _NSDraggingItemSetPasteboardIndex(NSDraggingItem *item, NSInteger index);
+
 /* The session's source gets the old source callbacks as session ones. */
 @interface NSDraggingSessionSource : NSObject {
 @public
    id                 _source;
    NSDraggingSession *_session;
+   BOOL               _flipped;   /* the source view's */
 }
 @end
 
@@ -95,6 +108,11 @@ NSString * const NSViewFocusDidChangeNotification=@"NSViewFocusDidChangeNotifica
 -(void)draggedImage:(NSImage *)image beganAt:(NSPoint)point {
    if([_source respondsToSelector:@selector(draggingSession:willBeginAtPoint:)])
     [_source draggingSession:_session willBeginAtPoint:point];
+}
+/* The items' image again, for the dragging manager after the source was
+   told the drag began (it may have set the items' images then). */
+-(NSImage *)_draggingImageAfterBegin {
+   return [_session _compositeImageWithFrame:NULL flipped:_flipped];
 }
 -(void)draggedImage:(NSImage *)image movedTo:(NSPoint)point {
    if([_source respondsToSelector:@selector(draggingSession:movedToPoint:)])
@@ -3488,25 +3506,35 @@ drawn:
 }
 
 
+/* Each item's writer an item of the drag pasteboard, in order; the image
+   is every item's, where their frames are. */
 -(NSDraggingSession *)beginDraggingSessionWithItems:(NSArray *)items event:(NSEvent *)event source:(id)source {
    NSPasteboard           *pasteboard=[NSPasteboard pasteboardWithName:NSPasteboardNameDrag];
    NSDraggingSession      *session=[[[NSDraggingSession alloc] init] autorelease];
    NSDraggingSessionSource *adapter=[[[NSDraggingSessionSource alloc] init] autorelease];
    NSMutableArray         *writers=[NSMutableArray array];
-   NSDraggingItem         *leader=[items firstObject];
-   NSRect                  frame=(leader!=nil)?[leader draggingFrame]:NSZeroRect;
-   NSImage                *image=[leader respondsToSelector:@selector(_draggingImage)]?[leader performSelector:@selector(_draggingImage)]:nil;
+   NSMutableArray         *written=[NSMutableArray array];
+   NSRect                  frame=NSZeroRect;
+   NSImage                *image;
 
    [pasteboard clearContents];
    for(NSDraggingItem *item in items)
-    if([item item]!=nil)
+    if([item item]!=nil){
      [writers addObject:[item item]];
-   [pasteboard writeObjects:writers];
+     [written addObject:item];
+    }
+   NSArray *indexes=[pasteboard _writeObjectsGivingIndexes:writers];
+   for(NSUInteger i=0;i<[written count] && i<[indexes count];i++)
+    _NSDraggingItemSetPasteboardIndex([written objectAtIndex:i],[[indexes objectAtIndex:i] integerValue]);
    [session _setPasteboard:pasteboard items:items];
    adapter->_source=source;
    adapter->_session=[session retain];
-   if(image==nil)
+   adapter->_flipped=[self isFlipped];
+   image=[session _compositeImageWithFrame:&frame flipped:[self isFlipped]];
+   if(image==nil){
+    frame=([items count]>0)?[(NSDraggingItem *)[items objectAtIndex:0] draggingFrame]:NSZeroRect;
     image=[[[NSImage alloc] initWithSize:NSMakeSize(MAX(NSWidth(frame),1),MAX(NSHeight(frame),1))] autorelease];
+   }
    [self dragImage:image at:[self isFlipped]?NSMakePoint(NSMinX(frame),NSMaxY(frame)):frame.origin offset:NSZeroSize event:event
       pasteboard:pasteboard source:adapter slideBack:YES];
    return session;
