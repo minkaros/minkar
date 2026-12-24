@@ -1739,6 +1739,7 @@ static char toolbarRoomKey;
     oldHeight=[applied doubleValue];
    objc_setAssociatedObject(self,&toolbarRoomKey,[NSNumber numberWithDouble:newHeight],OBJC_ASSOCIATION_RETAIN);
    contentHeightDelta=newHeight-oldHeight;
+   [self willChangeValueForKey:@"contentLayoutRect"];
 
    frame.size.height+=contentHeightDelta;
    frame.origin.y-=contentHeightDelta;
@@ -1758,6 +1759,7 @@ static char toolbarRoomKey;
    if([_backgroundView isKindOfClass:[NSThemeFrame class]])
     [(NSThemeFrame *)_backgroundView _layoutControls];
    [self _syncSkyLightDragRegion];
+   [self didChangeValueForKey:@"contentLayoutRect"];
 }
 
 -(void)setToolbar:(NSToolbar *)toolbar {
@@ -2227,15 +2229,27 @@ static char sharingTypeKey;
    return result;
 }
 
-/* Minkar: the part of the window, in its own coordinates, where content
-   is laid out: below the title bar and the toolbar (API 10.10). */
+/* The part of the window, in its own coordinates, where content is laid
+   out (API 10.10): below the title bar and the toolbar, or the unified
+   row, also when a full-size content view reaches under them (Skim sizes
+   its panes' top inset by the frame's height less this one's). */
 -(NSRect)contentLayoutRect {
    NSRect frame=[self frame];
-   NSRect content=[self contentRectForFrameRect:frame];
+   NSRect content=CGInsetRectForNativeWindowBorder(frame,_styleMask&~NSWindowStyleMaskFullSizeContentView);
 
+   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden])
+    content.size.height-=[self _toolbarRoomForHeight:[[_toolbar _view] frame].size.height];
    content.origin.x-=frame.origin.x;
    content.origin.y-=frame.origin.y;
+   if(content.size.height<0)
+    content.size.height=0;
    return content;
+}
+
+/* Observers of contentLayoutRect hear of the changes of the style mask
+   here, and of the toolbar's in _toolbarSizeDidChangeFromOldHeight:. */
++(NSSet *)keyPathsForValuesAffectingContentLayoutRect {
+   return [NSSet setWithObjects:@"styleMask",nil];
 }
 
 -(NSWindowOcclusionState)occlusionState {
