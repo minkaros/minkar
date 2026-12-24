@@ -2529,8 +2529,14 @@ static void tellSessionQuitCancelled(void) {
   exit(0);
 }
 
+/* Minkar: the delegate's answer to a request to open or print files,
+   given at the end of application:openFiles: or later, after it returned
+   NSPrintingReplyLater. The answer goes to whoever made the request. In
+   Minkar no one waits for it: LaunchServices hands the documents over and
+   returns (LSOpen.c), and printing from the app is the app's own. So the
+   answer is taken, whichever it is, and nothing more is owed. */
 -(void)replyToOpenOrPrint:(NSApplicationDelegateReply)reply {
-   NSUnimplementedMethod();
+   (void)reply;
 }
 
 /* The app's windows in the Window menu, in its order. */
