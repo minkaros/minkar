@@ -48,6 +48,9 @@
 #import <AppKit/NSControl.h>
 
 #import "NSUndoTextOperation.h"
+
+/* NSServices.m: the types the Services menu offers (registerServicesMenuSendTypes:returnTypes:). */
+void _NSServicesRegisterTypes(NSArray *sendTypes, NSArray *returnTypes);
 #import "NSRulerMarker+NSTextExtensions.h"
 
 NSString * const NSTextViewDidChangeSelectionNotification=@"NSTextViewDidChangeSelectionNotification";
@@ -588,11 +591,19 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
     return [NSArray arrayWithObjects:NSRTFPboardType,NSStringPboardType,nil];
 }
 
+static BOOL isStringType(NSString *type) {
+    return [type isEqualToString:NSStringPboardType] || [type isEqualToString:NSPasteboardTypeString];
+}
+
+static BOOL isRTFType(NSString *type) {
+    return [type isEqualToString:NSRTFPboardType] || [type isEqualToString:NSPasteboardTypeRTF];
+}
+
 -(BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard type:(NSString *)type {
-    if([type isEqualToString:NSStringPboardType]) {
+    if(isStringType(type)) {
         [pasteboard setString:[[self string] substringWithRange:[self selectedRange]] forType:type];
         return YES;
-    } else if ([type isEqualToString:NSRTFPboardType]) {
+    } else if (isRTFType(type)) {
         NSData *rtfdata = [[self textStorage] RTFFromRange:[self selectedRange] documentAttributes:nil];
         [pasteboard setData:rtfdata forType:type];
         return YES;
@@ -609,6 +620,80 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
             return NO;
 
     return YES;
+}
+
+/*
+ * Services (the NSServicesMenuRequestor protocol, from the documentation
+ * of NSTextView, NSResponder's validRequestorForSendType:returnType: and
+ * the Services Implementation Guide): a text view is the requestor for a
+ * send type it can write when it has a selection, and for a return type
+ * it can read when it is editable; for both, when both hold. What comes
+ * back replaces the selection.
+ */
+
+/* The types it reads: rich text and plain text, or plain text only. */
+-(NSArray *)readablePasteboardTypes {
+    if(_isRichText)
+        return [NSArray arrayWithObjects:NSRTFPboardType,NSStringPboardType,nil];
+    return [NSArray arrayWithObject:NSStringPboardType];
+}
+
+static BOOL listHasType(NSArray *list, NSString *type) {
+    for(NSString *t in list)
+        if([t isEqualToString:type] || (isStringType(t) && isStringType(type)) || (isRTFType(t) && isRTFType(type)))
+            return YES;
+    return NO;
+}
+
+/* The first of its readable types among those available (and allowed). */
+-(NSString *)preferredPasteboardTypeFromArray:(NSArray *)availableTypes restrictedToTypesFromArray:(NSArray *)allowedTypes {
+    for(NSString *type in [self readablePasteboardTypes]) {
+        if(allowedTypes!=nil && !listHasType(allowedTypes,type))
+            continue;
+        for(NSString *available in availableTypes)
+            if(listHasType([NSArray arrayWithObject:type],available))
+                return available;
+    }
+    return nil;
+}
+
+-(BOOL)readSelectionFromPasteboard:(NSPasteboard *)pasteboard type:(NSString *)type {
+    id text=nil;
+
+    if(!_isEditable)
+        return NO;
+    if(isRTFType(type) && _isRichText) {
+        NSData *data=[pasteboard dataForType:type];
+
+        if(data!=nil)
+            text=[[[NSAttributedString alloc] initWithRTF:data documentAttributes:NULL] autorelease];
+    }
+    else if(isStringType(type))
+        text=[pasteboard stringForType:type];
+    if(text==nil)
+        return NO;
+    if(![self _delegateChangeTextInRange:[self selectedRange]
+                       replacementString:[text isKindOfClass:[NSAttributedString class]]?[text string]:text])
+        return NO;
+    [self _replaceCharactersInRange:[self selectedRange] withString:text useTypingAttributes:NO];
+    [self didChangeText];
+    return YES;
+}
+
+-(BOOL)readSelectionFromPasteboard:(NSPasteboard *)pasteboard {
+    NSString *type=[self preferredPasteboardTypeFromArray:[pasteboard types] restrictedToTypesFromArray:nil];
+
+    return (type!=nil)?[self readSelectionFromPasteboard:pasteboard type:type]:NO;
+}
+
+-validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType {
+    BOOL sends=(sendType!=nil), returns=(returnType!=nil);
+
+    if((sends || returns) &&
+       (!sends || (listHasType([self writablePasteboardTypes],sendType) && [self selectedRange].length>0)) &&
+       (!returns || (listHasType([self readablePasteboardTypes],returnType) && _isEditable)))
+        return self;
+    return [super validRequestorForSendType:sendType returnType:returnType];
 }
 
 -(NSRange)rangeForUserTextChange {
@@ -2705,6 +2790,16 @@ static char importsGraphicsKey;
 
 
 -(BOOL)becomeFirstResponder {
+    /* The types it can send and take back, registered for the Services
+       menu (NSApplication's registerServicesMenuSendTypes:returnTypes:,
+       which may be called any time before the menu is needed) the first
+       time a text view takes the focus. */
+    static BOOL registered;
+    if(!registered) {
+        registered=YES;
+        _NSServicesRegisterTypes([NSArray arrayWithObjects:NSRTFPboardType,NSStringPboardType,nil],
+                                 [NSArray arrayWithObjects:NSRTFPboardType,NSStringPboardType,nil]);
+    }
     [self updateInsertionPointStateAndRestartTimer:YES];
     if(![self needsDisplay] && [self shouldDrawInsertionPoint])
         [self _displayInsertionPointWithState:YES];

@@ -4,17 +4,26 @@
  * Part of Minkar.
  *
  * The pasteboard server (pboard): named pasteboards (general, find, font,
- * ruler, drag, or any other name), each a change count and data by type.
- * A user's pasteboards are the user's own: the server keeps them by the
- * caller's user ID (the message's audit token), so no user reads another's.
- * Types are named as AppKit stores them (uniform type identifiers; AppKit
- * maps the older NS*PboardType names to them).
+ * ruler, drag, or any other name), each a change count and an ordered list
+ * of items, each item its types and their data. A user's pasteboards are
+ * the user's own: the server keeps them by the caller's user ID (the
+ * message's audit token), so no user reads another's. Types are named as
+ * AppKit stores them (uniform type identifiers; AppKit maps the older
+ * NS*PboardType names to them).
+ *
+ * Items are numbered from 0 in the order they were added. A writer adds
+ * them (add_item) for the change count of its clear; set_data and promise
+ * on item 0 of a pasteboard without items add it, for the writers that
+ * write types without items (declareTypes:owner: and setData:forType:).
  *
  * A type can be promised instead of written: the process that promises it
- * gives the server a port of its own (PasteboardProvider.defs), types
- * lists the type, get_data answers that it is promised (result 1), and the
- * reader asks that process for the data through the port provider gives.
- * The server never waits on a provider.
+ * gives the server a port of its own (PasteboardProvider.defs) for that
+ * item, types lists the type, get_data answers that it is promised (result
+ * 1), and the reader asks that process for the item's data through the
+ * port provider gives. The server never waits on a provider.
+ *
+ * The interface is Minkar's own: only AppKit (NSPasteboard.m) and the
+ * server speak it, and both are built from this file.
  */
 
 subsystem Pasteboard 29300;
@@ -44,18 +53,33 @@ routine clear(
 	name			: pb_name_t;
 	out count		: int32_t);
 
-/* Data of a type, if the pasteboard still has change count count (a writer
- * after another's clear loses: result -1). */
+/* A new item, empty, after the others, if the pasteboard still has change
+ * count count: its index, result 0; result -1 when the pasteboard changed
+ * meanwhile or holds as many items as it may. */
+routine add_item(
+	server			: mach_port_t;
+	ServerAuditToken token	: audit_token_t;
+	name			: pb_name_t;
+	count			: int32_t;
+	out item		: int32_t;
+	out result		: int32_t);
+
+/* Data of a type for an item, if the pasteboard still has change count
+ * count (a writer after another's clear loses: result -1) and has that
+ * item (or it is item 0 of a pasteboard without items, which adds it). */
 routine set_data(
 	server			: mach_port_t;
 	ServerAuditToken token	: audit_token_t;
 	name			: pb_name_t;
 	count			: int32_t;
+	item			: int32_t;
 	kind			: pb_name_t;
 	data			: pb_bytes_t;
 	out result		: int32_t);
 
-/* Its types, in the order they were written, each ended by a NUL. */
+/* Every item's types, item after item: an item's types in the order they
+ * were written, then those promised and not written yet, each ended by a
+ * NUL, and the item ended by one more NUL (an empty name). */
 routine types(
 	server			: mach_port_t;
 	ServerAuditToken token	: audit_token_t;
@@ -63,14 +87,19 @@ routine types(
 	out types		: pb_bytes_t, dealloc;
 	out count		: int32_t);
 
-/* A type's data: result 0, or -1 when the pasteboard has no such type. */
+/* A type's data in an item, or, for item -1, in the first item that has
+ * the type (written or promised): result 0 with the data, 1 when it is
+ * promised and not written yet, -1 when no such item has it; found is the
+ * item's index (-1 when none). */
 routine get_data(
 	server			: mach_port_t;
 	ServerAuditToken token	: audit_token_t;
 	name			: pb_name_t;
+	item			: int32_t;
 	kind			: pb_name_t;
 	out data		: pb_bytes_t, dealloc;
-	out result		: int32_t);
+	out result		: int32_t;
+	out found		: int32_t);
 
 /* The pasteboard gone (NSPasteboard releaseGlobally). */
 routine release(
@@ -78,24 +107,26 @@ routine release(
 	ServerAuditToken token	: audit_token_t;
 	name			: pb_name_t);
 
-/* Types promised for the pasteboard's change count (count): their names,
-   each ending in a NUL, and the promising process's port (a send right,
-   kept until the pasteboard is cleared). result: 0, or -1 when the
-   pasteboard changed meanwhile. */
+/* Types promised for an item, for the pasteboard's change count (count):
+   their names, each ending in a NUL, and the promising process's port (a
+   send right, kept with the item until the pasteboard is cleared). result:
+   0, or -1 when the pasteboard changed meanwhile or has no such item. */
 routine promise(
 	server			: mach_port_t;
 	ServerAuditToken token	: audit_token_t;
 	name			: pb_name_t;
 	count			: int32_t;
+	item			: int32_t;
 	kinds			: pb_bytes_t;
 	port			: mach_port_move_send_t;
 	out result		: int32_t);
 
-/* The port of the process that promised the pasteboard's types (null
-   when none did), and the change count it promised them for. */
+/* The port of the process that promised the item's types (null when none
+   did), and the change count it promised them for. */
 routine provider(
 	server			: mach_port_t;
 	ServerAuditToken token	: audit_token_t;
 	name			: pb_name_t;
+	item			: int32_t;
 	out port		: mach_port_copy_send_t;
 	out count		: int32_t);

@@ -168,6 +168,11 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 @property (readonly, strong) NSArray *writablePasteboardTypes;
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard type:(NSString *)type;
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard types:(NSArray *)types;
+@property (readonly, strong) NSArray *readablePasteboardTypes;
+- (NSString *)preferredPasteboardTypeFromArray:(NSArray *)availableTypes restrictedToTypesFromArray:(NSArray *)allowedTypes;
+- (BOOL)readSelectionFromPasteboard:(NSPasteboard *)pasteboard;
+- (BOOL)readSelectionFromPasteboard:(NSPasteboard *)pasteboard type:(NSString *)type;
+- validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType;
 
 @property (readonly) NSRange rangeForUserTextChange;
 @property (readonly) NSRange rangeForUserCharacterAttributeChange;

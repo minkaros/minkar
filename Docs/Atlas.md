@@ -240,8 +240,9 @@ the Information Property List Key Reference, `NSApplication`, `NSResponder`,
   (`NSStringPboardType` is `public.utf8-plain-text`, `NSFilenamesPboardType` is taken as
   `public.file-url`, ...). An application's send type meets a service's when it is that type
   or conforms to it; a service's return type meets an application's the other way round.
-  `NSSendFileTypes` makes a service take files. When one side has `NSFilenamesPboardType` and
-  the other `public.file-url`, the pasteboard gets the one it lacks before it is read.
+  `NSSendFileTypes` makes a service take files. `NSFilenamesPboardType` and `public.file-url`
+  are each read from the other by the pasteboard, with every file: a list of paths is also
+  one `public.file-url` item per file, and the file URL items are the list of paths.
 - **The provider.** `setServicesProvider:` keeps the provider (an associated object: no
   instance variable changes) and registers one receive port with launchservicesd under each
   `NSPortName` of the application's own `NSServices` and its name. A thread receives the
@@ -260,7 +261,10 @@ the Information Property List Key Reference, `NSApplication`, `NSResponder`,
   application launched without activation when it does not run, and asked for up to 20
   seconds while it registers), the request, then `readSelectionFromPasteboard:` when the pair
   had a return type. A requestor that only sends may use a service that also returns; what
-  comes back is then not read.
+  comes back is then not read. An `NSTextView` is a requestor by itself (it registers its
+  plain and rich text types the first time one takes the focus): for a type it writes when
+  it has a selection, for a type it reads when it is editable, and what comes back replaces
+  the selection; a secure text view sends nothing.
 - **`NSPerformService(name, pboard)`:** the same on the caller's pasteboard, by the item's
   path (or its last part); YES when the provider ran without an error.
 - **The wait.** The requestor waits at most `NSTimeout` (30 seconds without it); on the main

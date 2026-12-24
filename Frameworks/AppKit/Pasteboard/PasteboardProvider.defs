@@ -5,9 +5,10 @@
  *
  * A process's pasteboard provider: the port a process gives the
  * pasteboard server with the types it promised (Pasteboard.defs, promise).
- * A reader of one of those types sends provide to it; the process writes
- * the type's data to the server (set_data), from its main run loop, and
- * answers. The reader waits at most ten seconds.
+ * A reader of one of those types sends provide to it, with the item that
+ * promised it; the process writes the item's data to the server
+ * (set_data), from its main run loop, and answers. The reader waits at
+ * most ten seconds.
  */
 
 subsystem PasteboardProvider 29400;
@@ -27,11 +28,12 @@ WaitTime 10000;
    its rights with it. */
 ConsumeOnSendError Timeout;
 
-/* The data of type kind on pasteboard name, as promised for change count
-   count. result: 0 when it was written, -1 otherwise. */
+/* The data of type kind for item item of pasteboard name, as promised for
+   change count count. result: 0 when it was written, -1 otherwise. */
 routine provide(
 	provider		: mach_port_t;
 	name			: pb_name_t;
+	item			: int32_t;
 	kind			: pb_name_t;
 	count			: int32_t;
 	out result		: int32_t);
