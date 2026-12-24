@@ -58,7 +58,7 @@ extern "C" {
 #endif
 
 #define kLSSessionServiceName		"org.minkar.coreservices.launchservicesd"
-#define kLSSessionInterfaceVersion	5
+#define kLSSessionInterfaceVersion	6
 
 /* An application, as the daemon keeps it. */
 typedef struct LSSessionApp {
@@ -209,6 +209,18 @@ int LSSessionConformsTo(const char *uti, const char *other);
 int LSSessionCopyDeclaration(const char *uti, char **text);
 int LSSessionCopyTypesForTag(uint32_t tagClass, const char *tag, const char *conforming,
     char **text);
+
+/* Interface version 6: services (AppKit's Services menu). The services
+ * the installed applications offer, as a binary property list (an array
+ * of their NSServices entries, each with its NSPortName, NSBundlePath and
+ * NSBundleIdentifier); every application read again first when rescan is
+ * set; free(*bytes) when done. A provider's receive right, registered
+ * under a port name for the caller's user; and the send right registered
+ * under a name by a running process of the caller's user
+ * (kLSSessionNoSuchApp when none is). */
+int LSSessionCopyServices(int rescan, void **bytes, uint32_t *length);
+int LSSessionRegisterServicePort(const char *name, mach_port_t port);
+int LSSessionCopyServicePort(const char *name, mach_port_t *port);
 
 #ifdef __cplusplus
 }

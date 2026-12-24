@@ -10,6 +10,7 @@
 #ifndef LSDATABASE_H
 #define LSDATABASE_H
 
+#include <CoreFoundation/CoreFoundation.h>
 #include <stddef.h>
 #include "LSSession.h"
 
@@ -40,5 +41,12 @@ int LSDBCopyTypesForTag(unsigned tagClass, const char *tag, const char *conformi
 int LSDBAppForBundleIdentifier(const char *bundleIdentifier, char path[1024]);
 /* Reads an application again, or adds it; 0 when it is one. */
 int LSDBRegister(const char *path);
+/* Reads every application again (interface version 6). */
+void LSDBRescan(void);
+/* The services the applications offer: a binary property list, an array
+ * of their NSServices entries, each with its NSPortName (the
+ * application's name when left out), NSBundlePath and NSBundleIdentifier
+ * (interface version 6). */
+CFDataRef LSDBCopyServices(void);
 
 #endif
