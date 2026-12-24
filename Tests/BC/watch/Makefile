@@ -19,6 +19,7 @@ install-bc: .PHONY bcwatch
 	rm -f ${DEST}/bcprobe.dylib
 	install -C -m 0755 bcwatch ${DEST}/bcwatch
 	install -C -m 0755 ${.CURDIR}/../bc-run.sh ${DEST}/bc-run.sh
+	install -C -m 0644 ${.CURDIR}/../bc-lines.py ${DEST}/bc-lines.py
 	install -C -m 0644 ${.CURDIR}/../bc.pdf ${DEST}/bc.pdf
 
 CLEANFILES += bcwatch
