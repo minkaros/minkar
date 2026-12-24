@@ -1689,9 +1689,9 @@ static NSMutableDictionary *contentBorderValues(NSWindow *self,const void *key) 
    [[self _backgroundView] setNeedsDisplay:YES];
 }
 
-/* The unified row (setToolbarStyle: NSWindowToolbarStyleUnified or
-   NSWindowToolbarStyleUnifiedCompact, in layout profiles 20 and 25; the
-   maintainer, 23 Dec 2026): the toolbar takes the title bar's row, with
+/* The unified row (setToolbarStyle: NSWindowToolbarStyleUnified,
+   NSWindowToolbarStyleUnifiedCompact or the automatic style, in layout
+   profiles 20 and 25; the maintainer, 23 and 24 Dec 2026): the toolbar takes the title bar's row, with
    the window's buttons at its left and the title hidden, and the window is
    as tall as its content and that row. Profile 19, the other styles and a
    hidden toolbar keep the title bar above the toolbar. */
@@ -1702,7 +1702,10 @@ static NSMutableDictionary *contentBorderValues(NSWindow *self,const void *key) 
     return NO;
    if(!(_styleMask&NSWindowStyleMaskTitled) || (_styleMask&NSWindowStyleMaskFullScreen))
     return NO;
-   if(style!=NSWindowToolbarStyleUnified && style!=NSWindowToolbarStyleUnifiedCompact)
+   /* Automatic is the unified row too, in profiles 20 and 25 (the
+      maintainer, 24 Dec 2026): the documentation leaves it to the system. */
+   if(style!=NSWindowToolbarStyleUnified && style!=NSWindowToolbarStyleUnifiedCompact &&
+      style!=NSWindowToolbarStyleAutomatic)
     return NO;
    return _NSLayoutProfileCurrent()>=NSLayoutProfile20;
 }
@@ -2276,8 +2279,8 @@ static char subtitleKey;
    return [objc_getAssociatedObject(self,&toolbarStyleKey) integerValue];
 }
 
-/* Unified and unified compact: the unified row (_usesUnifiedToolbarRow).
-   Automatic and expanded: the title bar above the toolbar. Preference is
+/* Unified, unified compact and automatic: the unified row
+   (_usesUnifiedToolbarRow). Expanded: the title bar above the toolbar. Preference is
    kept and laid out as expanded, so that one says so once. */
 -(void)setToolbarStyle:(NSWindowToolbarStyle)style {
    if(style==NSWindowToolbarStylePreference)
