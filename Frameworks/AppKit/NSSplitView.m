@@ -395,16 +395,46 @@ static float constrainTo(float value,float min,float max){
    }
 }
 
+/* A pane's length along the split, nothing for a collapsed one. */
+-(CGFloat)_lengthOfPane:(NSView *)pane {
+    if([self isSubviewCollapsed:pane])
+        return 0;
+    return [self isVertical]?NSWidth([pane frame]):NSHeight([pane frame]);
+}
+
+/* The "possible" positions, as the documentation calls them: what the
+   split view's bounds and the other dividers where they are leave to this
+   divider, before the delegate constrains them (those are "allowable").
+   The least puts the pane before the divider at no length, after the
+   divider before it; the greatest puts the pane after it at no length,
+   up to the next divider (or the end), the value setPosition:ofDividerAtIndex:
+   takes. Both in the split view's coordinates. */
 - (CGFloat)minPossiblePositionOfDividerAtIndex:(NSInteger)index
 {
-    NSUnimplementedMethod();
-    return 0;
+    NSArray *panes=[self arrangedSubviews];
+    NSRect   bounds=[self bounds];
+    CGFloat  position=[self isVertical]?NSMinX(bounds):NSMinY(bounds);
+    NSInteger i;
+
+    if(index<0 || index+1>=(NSInteger)[panes count])
+        return position;
+    for(i=0;i<index;i++)
+        position+=[self _lengthOfPane:[panes objectAtIndex:i]]+[self dividerThickness];
+    return position;
 }
 
 - (CGFloat)maxPossiblePositionOfDividerAtIndex:(NSInteger)index
 {
-    NSUnimplementedMethod();
-    return 0;
+    NSArray *panes=[self arrangedSubviews];
+    NSRect   bounds=[self bounds];
+    NSInteger count=[panes count],i;
+    CGFloat  position=[self isVertical]?NSMaxX(bounds):NSMaxY(bounds);
+
+    if(index<0 || index+1>=count)
+        return position;
+    for(i=count-1;i>index+1;i--)
+        position-=[self _lengthOfPane:[panes objectAtIndex:i]]+[self dividerThickness];
+    return position;
 }
 
 /** adjusts the subviews on either side of the divider while
