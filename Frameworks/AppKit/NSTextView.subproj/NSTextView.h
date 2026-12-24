@@ -120,6 +120,10 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 - initWithFrame:(NSRect)frame;
 
+/* A scroll view with a text view set up in it as its document: the text
+   follows the scroll view's width and grows downwards. */
++ (NSScrollView *)scrollableTextView API_AVAILABLE(macos(10.14));
+
 @property (strong) NSTextContainer *textContainer;
 
 @property NSSize textContainerInset;

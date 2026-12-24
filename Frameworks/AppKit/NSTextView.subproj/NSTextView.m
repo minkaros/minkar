@@ -252,6 +252,31 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
     return self;
 }
 
+/* API 10.14. IINA's About window builds its text tabs with it: it takes the
+   documentView as an NSTextView and lays the scroll view out itself. The
+   size is only what the first layout starts from. */
++(NSScrollView *)scrollableTextView {
+    NSScrollView *scroll=[[[NSScrollView alloc] initWithFrame:NSMakeRect(0,0,200,100)] autorelease];
+
+    [scroll setHasVerticalScroller:YES];
+    [scroll setHasHorizontalScroller:NO];
+
+    NSSize      size=[scroll contentSize];
+    NSTextView *text=[[[self alloc] initWithFrame:NSMakeRect(0,0,size.width,size.height)] autorelease];
+
+    [text setMinSize:NSMakeSize(0,0)];
+    [text setMaxSize:NSMakeSize(FLT_MAX,FLT_MAX)];
+    [text setVerticallyResizable:YES];
+    [text setHorizontallyResizable:NO];
+    [text setAutoresizingMask:NSViewWidthSizable];
+    [[text textContainer] setContainerSize:NSMakeSize(size.width,FLT_MAX)];
+    [[text textContainer] setWidthTracksTextView:YES];
+    [[text textContainer] setHeightTracksTextView:NO];
+    [scroll setDocumentView:text];
+
+    return scroll;
+}
+
 -(void)awakeFromNib {
     [self configureMenu];
 }
@@ -2302,6 +2327,23 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
 
 -(void)setSelectable:(BOOL)flag {
     _isSelectable=flag;
+}
+
+/* Whether files can be dragged into the text: not by default. Setting it
+   makes the text rich too, as the documentation says; the text view does
+   not take a dropped file yet, so asking for it is a noisy stub. */
+static char importsGraphicsKey;
+
+-(BOOL)importsGraphics {
+    return [objc_getAssociatedObject(self,&importsGraphicsKey) boolValue];
+}
+
+-(void)setImportsGraphics:(BOOL)flag {
+    objc_setAssociatedObject(self,&importsGraphicsKey,[NSNumber numberWithBool:flag],OBJC_ASSOCIATION_RETAIN);
+    if(flag){
+        NSUnimplementedMethod();
+        [self setRichText:YES];
+    }
 }
 
 -(void)setRichText:(BOOL)flag {
