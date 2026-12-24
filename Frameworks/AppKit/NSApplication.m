@@ -1768,6 +1768,21 @@ extern NSEvent *NSEventRunLocalMonitors(NSEvent *event);
    [self activateIgnoringOtherApps:YES];
 }
 
+/* API 23 (Sparkle, in Cyberduck, IINA, KeepingYouAwake, Platypus, Skim
+   and Sloth, yields to its own progress app, already running, before it
+   installs; VSCodium yields by bundle identifier). The documentation: the
+   yield lets the other app activate itself when it next asks, and does
+   not deactivate this one. Minkar never declines a request to come to the
+   front (activate above), so the other app may already do so: the app
+   stays active, as the caller expects, until the other one asks. */
+-(void)yieldActivationToApplication:(NSRunningApplication *)application {
+   (void)application;
+}
+
+-(void)yieldActivationToApplicationWithBundleIdentifier:(NSString *)bundleIdentifier {
+   (void)bundleIdentifier;
+}
+
 -(void)activateIgnoringOtherApps:(BOOL)flag {
    NSWindow *window=_keyWindow ? _keyWindow : _mainWindow;
 
