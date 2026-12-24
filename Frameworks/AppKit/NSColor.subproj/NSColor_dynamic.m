@@ -104,6 +104,57 @@
    return [self colorNamed:name bundle:nil];
 }
 
+/* The system fill colors (API 23; KeePassXC asks for them through Qt).
+   Atlas's own, derived from its label color (AtlasAppearance.plist, light
+   and dark): the label's grey of the appearance shown, more transparent
+   at each level. Each use reads the label color again, so a fill follows
+   the appearance as the label does. */
+static NSColor *systemFill(NSColorName name,CGFloat alpha) {
+   return [NSColor colorWithName:name dynamicProvider:^NSColor *(NSAppearance *appearance){
+      return [[NSColor labelColor] colorWithAlphaComponent:alpha];
+   }];
+}
+
++(NSColor *)systemFillColor {
+   static NSColor *color;
+
+   if(color==nil)
+    color=[systemFill(@"systemFillColor",0.20) retain];
+   return color;
+}
+
++(NSColor *)secondarySystemFillColor {
+   static NSColor *color;
+
+   if(color==nil)
+    color=[systemFill(@"secondarySystemFillColor",0.16) retain];
+   return color;
+}
+
++(NSColor *)tertiarySystemFillColor {
+   static NSColor *color;
+
+   if(color==nil)
+    color=[systemFill(@"tertiarySystemFillColor",0.12) retain];
+   return color;
+}
+
++(NSColor *)quaternarySystemFillColor {
+   static NSColor *color;
+
+   if(color==nil)
+    color=[systemFill(@"quaternarySystemFillColor",0.08) retain];
+   return color;
+}
+
++(NSColor *)quinarySystemFillColor {
+   static NSColor *color;
+
+   if(color==nil)
+    color=[systemFill(@"quinarySystemFillColor",0.05) retain];
+   return color;
+}
+
 -(NSColor *)colorWithSystemEffect:(NSInteger)systemEffect {
    static BOOL warned;
 
