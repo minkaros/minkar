@@ -192,6 +192,7 @@ static BOOL nameFits(NSString *name, char *out) {
 /* ---- This process's provider port ---- */
 
 static mach_port_t sProviderPort = MACH_PORT_NULL;
+static CFRunLoopSourceRef sProviderSource;
 static CFAbsoluteTime sLastProvided;
 
 /* When this process last gave promised data (a drag's source waits for
@@ -228,10 +229,21 @@ static mach_port_t providerPort(void) {
          for (NSString *mode in [NSArray arrayWithObjects:NSDefaultRunLoopMode,
                 NSEventTrackingRunLoopMode, NSModalPanelRunLoopMode, nil])
             CFRunLoopAddSource(main, source, (CFStringRef)mode);
-         CFRelease(source);
+         sProviderSource = source;
          sProviderPort = CFMachPortGetPort(port);
       }
       return sProviderPort;
+   }
+}
+
+/* The provider port served in one more mode of the main run loop: the
+   one a Services request waits for its reply in (NSServices.m), so a
+   provider can read what this process promised. */
+void _NSPasteboardServeInRunLoopMode(CFStringRef mode);
+void _NSPasteboardServeInRunLoopMode(CFStringRef mode) {
+   @synchronized([NSPasteboard class]) {
+      if (sProviderSource != NULL)
+         CFRunLoopAddSource(CFRunLoopGetMain(), sProviderSource, mode);
    }
 }
 

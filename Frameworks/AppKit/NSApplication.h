@@ -331,11 +331,13 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 @protocol NSServicesMenuRequestor <NSObject>
 @optional
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard types:(NSArray *)types;
+- (BOOL)readSelectionFromPasteboard:(NSPasteboard *)pasteboard;
 @end
 
 #if !defined(__swift__) /* Swift sees the formal protocol */
 @interface NSObject (NSApplication_serviceRequest)
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard types:(NSArray *)types;
+- (BOOL)readSelectionFromPasteboard:(NSPasteboard *)pasteboard;
 @end
 #endif
 

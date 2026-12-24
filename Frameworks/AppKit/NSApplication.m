@@ -47,6 +47,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSRunningApplication.h>
 #import "NSRunningApplication_private.h"
 #import "NSMenu.subproj/NSMenuBarWindow.h"
+#import "NSServices_private.h"
 
 /* NSWindow's: sends the server what it does not have of the window. */
 @interface NSWindow (SkyLightState)
@@ -2634,19 +2635,34 @@ static char appleMenuKey;
    objc_setAssociatedObject(self,&appleMenuKey,menu,OBJC_ASSOCIATION_RETAIN);
 }
 
+/* Services (NSServices.m): the provider is kept with the app (an
+   associated object: the instance variables stay as they are), and its
+   port registered under the app's NSPortName names. */
+static char servicesProviderKey;
+
 -servicesProvider {
-   return nil;
+   return objc_getAssociatedObject(self,&servicesProviderKey);
 }
 
 -(void)setServicesProvider:provider {
+   objc_setAssociatedObject(self,&servicesProviderKey,provider,OBJC_ASSOCIATION_RETAIN);
+   _NSServicesSetProvider(provider);
 }
 
+/* The types the app's requestors send and take back: the Services menu
+   lists the services they reach (types add up over calls). */
 -(void)registerServicesMenuSendTypes:(NSArray *)sendTypes returnTypes:(NSArray *)returnTypes {
-   //tiredofthesewarnings NSUnsupportedMethod();
+   _NSServicesRegisterTypes(sendTypes,returnTypes);
 }
 
+/* The end of the responder chain: the delegate's answer when it has one
+   (and is not a responder already asked), else none. */
 -validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType {
-   NSUnimplementedMethod();
+   id delegate=[self delegate];
+
+   if(delegate!=nil && delegate!=self && ![delegate isKindOfClass:[NSResponder class]] &&
+      [delegate respondsToSelector:@selector(validRequestorForSendType:returnType:)])
+    return [delegate validRequestorForSendType:sendType returnType:returnType];
    return nil;
 }
 
@@ -2855,15 +2871,14 @@ int NSApplicationMain(int argc, const char *argv[]) {
     return 0;
 }
 
+/* The services read again (NSServices.m). */
 void NSUpdateDynamicServices(void) {
-    NSUnimplementedFunction();
+    _NSServicesUpdateDynamic();
 }
 
-/* Minkar has no Services yet (no provider is registered or listed: no
-   NSServices lookup, no messaging to a provider), so no service can be
-   performed: NO, which the documentation gives when the service is not
-   performed, and a noisy stub until there are services. */
+/* The service named by its Services menu item, on a pasteboard the caller
+   filled: YES when it was performed; what it returns is on the
+   pasteboard (NSServices.m). */
 BOOL NSPerformService(NSString *itemName, NSPasteboard *pasteboard) {
-    NSUnimplementedFunction();
-    return NO;
+    return _NSServicesPerform(itemName, pasteboard);
 }
