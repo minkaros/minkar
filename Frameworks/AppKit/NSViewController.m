@@ -131,7 +131,12 @@ NSViewController *_NSViewControllerForView(NSView *view) {
    }
 }
 
-/* The nib named nibName, or the class's name when it is nil. */
+static BOOL hasNib(NSBundle *bundle,NSString *name) {
+   return [bundle pathForResource:name ofType:@"nib"]!=nil || [[NSBundle mainBundle] pathForResource:name ofType:@"nib"]!=nil;
+}
+
+/* The nib named nibName, or the class's name when it is nil: a Swift
+   class's without its module (IINA's items in its About window). */
 -(void)loadView {
    NSString *name=[self nibName];
    NSBundle *bundle=[self nibBundle];
@@ -140,7 +145,9 @@ NSViewController *_NSViewControllerForView(NSView *view) {
     bundle=[NSBundle bundleForClass:[self class]];
    if(name==nil){
     name=NSStringFromClass([self class]);
-    if([bundle pathForResource:name ofType:@"nib"]==nil && [[NSBundle mainBundle] pathForResource:name ofType:@"nib"]==nil){
+    if(!hasNib(bundle,name) && [name rangeOfString:@"."].location!=NSNotFound)
+     name=[[name componentsSeparatedByString:@"."] lastObject];
+    if(!hasNib(bundle,name)){
      [NSException raise:NSInternalInconsistencyException format:@"-[%@ %s] could not load the nib: it has no nibName and no nib of its class's name",[self class],sel_getName(_cmd)];
      return;
     }
