@@ -30,11 +30,13 @@ code marks it `// SHORTCUT(<milestone>):`.
   appearance (General in System Preferences): light (pale, dark text) or dark
   (charcoal, light text); its template icons are drawn in its text color. The interface font is Inter and the fixed-pitch font Agave
   (both SIL OFL 1.1).
-- **Window measures** (the maintainer's design of 15 Dec 2026, Atlas's own, not taken
-  from the reference platform). Every window's close, minimize and zoom buttons are
-  18-point discs in 18 × 18 frames, 24 points from one to the next (6 between discs),
-  11 points from the window's left, centered in the title bar; they replace the earlier
-  14 × 16 frames. Files' bar is 39 points high, its 23-point controls (back and forward
+- **Window measures** (the maintainer's design of 15 Dec 2026, revised on 23 Dec 2026).
+  Every window's close, minimize and zoom buttons are 14 × 16 frames, 20 points from
+  one to the next: the geometry apps lay their title bars out around, cited from open
+  source (Firefox's `nsCocoaWindow.mm` and `nsNativeThemeCocoa.mm`, the JetBrains
+  Runtime's `AWTWindow.m`), so the three fit the 70 points an app such as VSCodium
+  reserves for them; 16 high in every layout profile (the maintainer, 23 Dec 2026). Atlas's own: 14-point discs in the middle of the frames (6 between
+  discs), 11 points from the window's left, centered in the title bar. Files' bar is 39 points high, its 23-point controls (back and forward
   60 × 23, the view modes 90 × 23) with 8 points above and below. Apps measure the
   standard buttons' frames (Firefox lays out its tab strip with them): no measure apps
   read changes unless the maintainer asks for it (test `appkit-window-button-frames`).
