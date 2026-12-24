@@ -29,6 +29,8 @@
 /* Sets the face's size, only when it changes: FreeType runs the font's
  * hinting program again on every change, the same size or not. */
 - (void)setPixelSize:(CGFloat)size;
+/* The installed family drawn in place of one the system lacks, or nil. */
++ (NSString *)familyStandingInForFamily:(NSString *)name;
 
 @end
 

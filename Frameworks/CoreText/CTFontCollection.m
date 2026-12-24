@@ -166,6 +166,13 @@ CFArrayRef CTFontCollectionCreateMatchingFontDescriptorsForFamily(CTFontCollecti
     CFRelease(all);
     if (CFArrayGetCount(found) == 0) {
         CFRelease(found);
+        /* A family the system lacks has the faces drawn in its place, as
+           NSFontManager gives them (the table is AppKit's, with the fonts). */
+        Class fonts = NSClassFromString(@"O2Font_FT");
+        NSString *other = [fonts respondsToSelector:@selector(familyStandingInForFamily:)] ?
+            [fonts performSelector:@selector(familyStandingInForFamily:) withObject:(id)familyName] : nil;
+        if (other != nil && [other caseInsensitiveCompare:(NSString *)familyName] != NSOrderedSame)
+            return CTFontCollectionCreateMatchingFontDescriptorsForFamily(collection, (CFStringRef)other, options);
         return NULL;
     }
     return found;

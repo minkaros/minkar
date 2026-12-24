@@ -20,6 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSFont.h>
 #import <AppKit/NSFontFamily.h>
 #import <AppKit/NSFontTypeface.h>
+#import "O2Font_FT.h"
 #import <AppKit/NSNibLoading.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSMenuItem.h>
@@ -158,6 +159,9 @@ static NSFontTraitMask typefaceTraits(NSFontTypeface *typeface);
 -(NSArray *)availableMembersOfFontFamily:(NSString *)familyName {
    NSMutableArray *result=[NSMutableArray array];
    NSFontFamily   *family=[NSFontFamily fontFamilyWithName:familyName];
+   /* A family the system lacks has the faces drawn in its place. */
+   if(family==nil)
+    family=[NSFontFamily fontFamilyWithName:[O2Font_FT familyStandingInForFamily:familyName]];
    NSArray        *typefaces=[family typefaces];
    int             i,count=[typefaces count];
 
