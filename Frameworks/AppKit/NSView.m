@@ -1852,21 +1852,29 @@ static char explicitNextKeyViewKey;
    return NO;
 }
 
+/* Kept beside the view and given back (NO until set). Minkar's events
+   carry no touches (NSTouch.h): the view keeps getting its mouse and
+   trackpad events as before, and no touch, resting or not, is delivered;
+   so the setters, which store without their effect, say so once, as a
+   stub does. */
+static char acceptsTouchEventsKey;
+static char wantsRestingTouchesKey;
+
 -(BOOL)acceptsTouchEvents {
-   NSUnimplementedMethod();
-   return NO;
+   return objc_getAssociatedObject(self,&acceptsTouchEventsKey)!=nil;
 }
 
 -(void)setAcceptsTouchEvents:(BOOL)accepts {
+   objc_setAssociatedObject(self,&acceptsTouchEventsKey,accepts?(id)kCFBooleanTrue:nil,OBJC_ASSOCIATION_RETAIN);
    NSUnimplementedMethod();
 }
 
 -(BOOL)wantsRestingTouches {
-   NSUnimplementedMethod();
-   return NO;
+   return objc_getAssociatedObject(self,&wantsRestingTouchesKey)!=nil;
 }
 
 -(void)setWantsRestingTouches:(BOOL)wants {
+   objc_setAssociatedObject(self,&wantsRestingTouchesKey,wants?(id)kCFBooleanTrue:nil,OBJC_ASSOCIATION_RETAIN);
    NSUnimplementedMethod();
 }
 
