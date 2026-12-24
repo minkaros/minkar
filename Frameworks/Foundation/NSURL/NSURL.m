@@ -376,8 +376,10 @@ static void scan_net_loc(urlScanner *scanner,NSURL *url){
     [string release];
    }
    
-   if(hostEnd-host>0)
-    url->_host=[[NSString alloc] initWithCharacters:scanner->part+host length:hostEnd-host];
+   /* An empty authority ("file:///a") is still an authority (RFC 3986
+      section 3.2): an empty host, which -host gives as nil, so that a URL
+      resolved against this one keeps its "//" (section 5.3). */
+   url->_host=[[NSString alloc] initWithCharacters:scanner->part+host length:(hostEnd>host)?hostEnd-host:0];
 }
 
 static BOOL scan_scheme(urlScanner *scanner,NSURL *url){
