@@ -8,6 +8,7 @@
 #import <QuartzCore/CASpringAnimation.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <QuartzCore/CAMetalDisplayLink.h>
+#import <QuartzCore/CADisplayLink.h>
 #import <QuartzCore/CAEDRMetadata.h>
 #import <QuartzCore/CATransformLayer.h>
 #import <QuartzCore/CAOpenGLLayer.h>

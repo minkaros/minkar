@@ -33,6 +33,7 @@ SRCS= \
 	CATransformLayer.m \
 	CAEDRMetadata.m \
 	CAMetalDisplayLink.m \
+	CADisplayLink.m \
 	CAContext.m
 
 HEADERS= \
@@ -66,6 +67,8 @@ HEADERS= \
 	CATransformLayer.h \
 	CAEDRMetadata.h \
 	CAMetalDisplayLink.h \
+	CADisplayLink.h \
+	CADisplayLinkPrivate.h \
 	CoreAnimation.h \
 	CoreImage.h \
 	CoreVideo.h \
