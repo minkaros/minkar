@@ -33,6 +33,10 @@ NSString * const NSTextCheckingDocumentAuthorKey=@"NSTextCheckingDocumentAuthorK
 
 #define SPELLCHECK_DEBUG 0
 
+@interface NSSpellChecker (MinkarAcceptedWords)
+-(NSArray *)_resultsWithoutAcceptedWords:(NSArray *)results inString:(NSString *)string tag:(NSInteger)tag;
+@end
+
 @implementation NSSpellChecker
 
 -init
@@ -53,8 +57,12 @@ NSString * const NSTextCheckingDocumentAuthorKey=@"NSTextCheckingDocumentAuthorK
 #pragma mark -
 #pragma mark Getting the Spell Checker
 
+/* Minkar: nil when no spell engine is installed (none is yet): then no
+   word is reported as misspelled, where indexing the empty list raised. */
 +(NSSpellEngine *)_currentSpellEngine {
-	return [[NSSpellEngine allSpellEngines] objectAtIndex:0];
+	NSArray *engines=[NSSpellEngine allSpellEngines];
+
+	return ([engines count]>0)?[engines objectAtIndex:0]:nil;
 }
 
 static NSSpellChecker *shared=nil;
@@ -260,6 +268,10 @@ static NSSpellChecker *shared=nil;
 
 	NSArray *results = [spellEngine checkString:substring offset:range.location types:types options:options orthography:[options objectForKey:NSTextCheckingOrthographyKey] wordCount:wordCount];
 
+	/* Minkar: a word the user learned (learnWord:), or ignored in this
+	   document (ignoreWord:inSpellDocumentWithTag:), is not misspelled. */
+	results = [self _resultsWithoutAcceptedWords:results inString:substring tag:tag];
+
 #if DEBUG_CHECKSTRING
     NSLog(@"    substring: %@", substring);
     NSLog(@"    results: %@", results);
@@ -308,8 +320,34 @@ static NSSpellChecker *shared=nil;
 	return result;
 }
 
--(void)closeSpellDocumentWithTag:(NSInteger)tag { 
-	NSUnimplementedMethod();
+/* Minkar: the document's data goes (the words ignored in it): a word
+   ignored only there is checked again, under any tag. */
+-(void)closeSpellDocumentWithTag:(NSInteger)tag {
+	[_tagToData removeObjectForKey:[NSNumber numberWithInteger:tag]];
+}
+
+/* The results that are not a spelling result for a word accepted here. */
+-(NSArray *)_resultsWithoutAcceptedWords:(NSArray *)results inString:(NSString *)string tag:(NSInteger)tag {
+	NSSpellCheckerTagData *data=[_tagToData objectForKey:[NSNumber numberWithInteger:tag]];
+	NSArray               *ignored=[data ignoredWords];
+	NSMutableArray        *kept=nil;
+	NSUInteger             i,count=[results count];
+
+	if(count==0 || ([_learnedWords count]==0 && [ignored count]==0))
+		return results;
+	kept=[NSMutableArray arrayWithCapacity:count];
+	for(i=0;i<count;i++){
+		NSTextCheckingResult *result=[results objectAtIndex:i];
+		NSRange               range=[result range];
+		NSString             *word=nil;
+
+		if([result resultType]==NSTextCheckingTypeSpelling && NSMaxRange(range)<=[string length])
+			word=[string substringWithRange:range];
+		if(word!=nil && ([_learnedWords containsObject:word] || [ignored containsObject:word]))
+			continue;
+		[kept addObject:result];
+	}
+	return kept;
 }
 
 -(void)ignoreWord:(NSString *)word inSpellDocumentWithTag:(NSInteger)tag {
@@ -353,8 +391,11 @@ static NSSpellChecker *shared=nil;
 	return [_learnedWords containsObject:word];
 }
 
+/* Minkar: the word is no longer learned, so it is reported as misspelled
+   again when the engine finds it so. */
 -(void)unlearnWord:(NSString *)word {
-	NSUnimplementedMethod();
+	if(word!=nil)
+		[_learnedWords removeObject:word];
 }
 
 -(void)learnWord:(NSString *)word {
@@ -401,9 +442,10 @@ static NSSpellChecker *shared=nil;
 #pragma mark -
 #pragma mark Automatic Spelling Correction
 
+/* Minkar: the user's setting for automatic correction is off, as Minkar
+   corrects nothing automatically (no correction is offered, below). */
 +(BOOL)isAutomaticSpellingCorrectionEnabled {
-	NSUnimplementedMethod();
-	return 0;
+	return NO;
 }
 
 /* Automatic correction is off in Minkar (no corrections are offered),
