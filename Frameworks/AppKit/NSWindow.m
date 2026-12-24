@@ -3275,6 +3275,13 @@ static void sendAppearance(NSView *view,SEL selector) {
     [self _orderForClick];
 }
 
+/* What an event is sent to lives until it has handled it: handling it may
+   close its window and free it (Qt frees a dialog and its view in the
+   Return key's keyDown:, and KeePassXC ended there). */
+static id receiver(id object) {
+   return [[object retain] autorelease];
+}
+
 -(void)sendEvent:(NSEvent *)event {
 
     // Some events can cause our window to be destroyed
@@ -3331,7 +3338,7 @@ static void sendAppearance(NSView *view,SEL selector) {
    switch([event type]){
 
     case NSLeftMouseDown:{
-        NSView *view=[_backgroundView hitTest:[event locationInWindow]];
+        NSView *view=receiver([_backgroundView hitTest:[event locationInWindow]]);
 
         /* Control-click is a context menu click, as on the reference
            platform, where the view has a menu. */
@@ -3378,22 +3385,22 @@ static void sendAppearance(NSView *view,SEL selector) {
     case NSLeftMouseUp:
      if(_NSWindowOrderingDelayedFor==self)
       [self _orderForDelayedClick];
-     [[_backgroundView hitTest:_mouseDownLocationInWindow] mouseUp:event];
+     [receiver([_backgroundView hitTest:_mouseDownLocationInWindow]) mouseUp:event];
      _mouseDownLocationInWindow=NSMakePoint(NAN,NAN);
      break;
 
     case NSRightMouseDown:
       _mouseDownLocationInWindow=[event locationInWindow];
-     [[_backgroundView hitTest:[event locationInWindow]] rightMouseDown:event];
+     [receiver([_backgroundView hitTest:[event locationInWindow]]) rightMouseDown:event];
      break;
 
     case NSRightMouseUp:
-     [[_backgroundView hitTest:_mouseDownLocationInWindow] rightMouseUp:event];
+     [receiver([_backgroundView hitTest:_mouseDownLocationInWindow]) rightMouseUp:event];
      _mouseDownLocationInWindow=NSMakePoint(NAN,NAN);
      break;
 
     case NSMouseMoved:{
-      NSView *hit=[_backgroundView hitTest:[event locationInWindow]];
+      NSView *hit=receiver([_backgroundView hitTest:[event locationInWindow]]);
 
       /* The pointer came from another window of the app: that one ends
          its tracking areas first (its cursor rects back to the arrow,
@@ -3413,19 +3420,19 @@ static void sendAppearance(NSView *view,SEL selector) {
      break;
 
     case NSLeftMouseDragged:
-     [[_backgroundView hitTest:_mouseDownLocationInWindow] mouseDragged:event];
+     [receiver([_backgroundView hitTest:_mouseDownLocationInWindow]) mouseDragged:event];
      break;
 
     case NSRightMouseDragged:
-     [[_backgroundView hitTest:_mouseDownLocationInWindow] rightMouseDragged:event];
+     [receiver([_backgroundView hitTest:_mouseDownLocationInWindow]) rightMouseDragged:event];
      break;
 
     case NSMouseEntered:
-     [[_backgroundView hitTest:[event locationInWindow]] mouseEntered:event];
+     [receiver([_backgroundView hitTest:[event locationInWindow]]) mouseEntered:event];
      break;
 
     case NSMouseExited:
-     [[_backgroundView hitTest:[event locationInWindow]] mouseExited:event];
+     [receiver([_backgroundView hitTest:[event locationInWindow]]) mouseExited:event];
      break;
 
     case NSKeyDown:
@@ -3438,22 +3445,22 @@ static void sendAppearance(NSView *view,SEL selector) {
       if((key=='\r' || key==3 || key==27) && [self performKeyEquivalent:event])
        break;
      }
-     [_firstResponder keyDown:event];
+     [receiver(_firstResponder) keyDown:event];
      break;
 
     case NSKeyUp:
-     [_firstResponder keyUp:event];
+     [receiver(_firstResponder) keyUp:event];
      break;
 
     case NSFlagsChanged:
-     [_firstResponder flagsChanged:event];
+     [receiver(_firstResponder) flagsChanged:event];
      break;
 
     case NSPlatformSpecific:
      break;
 
     case NSScrollWheel:
-     [[_backgroundView hitTest:[event locationInWindow]] scrollWheel:event];
+     [receiver([_backgroundView hitTest:[event locationInWindow]]) scrollWheel:event];
      break;
 
     case NSAppKitDefined:

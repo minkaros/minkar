@@ -451,7 +451,10 @@ static void drawRun(CTRun *run, CGContextRef context, CFRange range, CGPoint ori
    positions=malloc(sizeof(CGPoint)*count);
    for(CFIndex i=0;i<count;i++)
     positions[i]=CGPointMake(origin.x+run->_positions[start+i].x,origin.y+run->_positions[start+i].y);
-   CGContextShowGlyphsAtPositions(context,run->_glyphs+start,positions,count);
+   /* From the run's origin, in text space; positions, in user space, are
+      the underline's. */
+   CGContextSetTextPosition(context,origin.x,origin.y);
+   CGContextShowGlyphsAtPositions(context,run->_glyphs+start,run->_positions+start,count);
    if((underline&0xff)!=kCTUnderlineStyleNone){
     CGFloat thickness=[run->_font underlineThickness],y=origin.y+[run->_font underlinePosition];
     CGFloat from=positions[0].x,to=positions[count-1].x+run->_advances[start+count-1].width;
