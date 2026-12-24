@@ -169,6 +169,11 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard type:(NSString *)type;
 - (BOOL)writeSelectionToPasteboard:(NSPasteboard *)pasteboard types:(NSArray *)types;
 @property (readonly, strong) NSArray *readablePasteboardTypes;
+/* The types a drag may bring: the readable ones, and files when the view
+   imports graphics; the view registers for them (and refuses any drop
+   while it is not editable). */
+@property (readonly, copy) NSArray *acceptableDragTypes;
+- (void)updateDragTypeRegistration;
 - (NSString *)preferredPasteboardTypeFromArray:(NSArray *)availableTypes restrictedToTypesFromArray:(NSArray *)allowedTypes;
 - (BOOL)readSelectionFromPasteboard:(NSPasteboard *)pasteboard;
 - (BOOL)readSelectionFromPasteboard:(NSPasteboard *)pasteboard type:(NSString *)type;
