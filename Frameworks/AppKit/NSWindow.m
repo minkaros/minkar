@@ -2217,7 +2217,8 @@ static char sharingTypeKey;
 -(NSRect)frameRectForContentRect:(NSRect)contentRect {
    NSRect result=CGOutsetRectForNativeWindowBorder(contentRect,[self styleMask]);
 
-   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden])
+   /* A full-size content view reaches under the toolbar too. */
+   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden] && !(_styleMask&NSWindowStyleMaskFullSizeContentView))
     result.size.height+=[self _toolbarRoomForHeight:[[_toolbar _view] frame].size.height];
 
     return result;
@@ -2226,7 +2227,8 @@ static char sharingTypeKey;
 -(NSRect)contentRectForFrameRect:(NSRect)frameRect {
    NSRect result=CGInsetRectForNativeWindowBorder(frameRect,[self styleMask]);
 
-   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden])
+   /* A full-size content view reaches under the toolbar too. */
+   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden] && !(_styleMask&NSWindowStyleMaskFullSizeContentView))
     result.size.height-=[self _toolbarRoomForHeight:[[_toolbar _view] frame].size.height];
 
    return result;
