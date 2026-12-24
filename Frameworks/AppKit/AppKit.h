@@ -114,6 +114,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSPrintOperation.h>
 #import <AppKit/NSPrintPanel.h>
 #import <AppKit/NSPrintInfo.h>
+#import <AppKit/NSRuleEditor.h>
+#import <AppKit/NSPredicateEditor.h>
+#import <AppKit/NSPredicateEditorRowTemplate.h>
 #import <AppKit/NSProgressIndicator.h>
 #import <AppKit/NSResponder.h>
 #import <AppKit/NSRulerMarker.h>
