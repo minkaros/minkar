@@ -691,7 +691,18 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
     toolbarFrame.size.width=MAX(0,NSWidth(contentFrame)-leading-trailing);
     toolbarFrame.origin.y=NSMaxY([self bounds])-rowHeight;
     toolbarFrame.size.height=rowHeight;
-    contentFrame.size.height=NSMinY(toolbarFrame)-NSMinY(contentFrame);
+    if(!([[self window] styleMask]&NSWindowStyleMaskFullSizeContentView))
+     contentFrame.size.height=NSMinY(toolbarFrame)-NSMinY(contentFrame);
+    [toolbarView setFrame:toolbarFrame];
+    [toolbarView layoutViews];
+   }
+   else if([[self window] styleMask]&NSWindowStyleMaskFullSizeContentView){
+    /* A full-size content view reaches under the title bar and the
+       toolbar: the toolbar lies over it, under the title bar (the app
+       lays its content out by contentLayoutRect). */
+    toolbarFrame.origin.y=NSMaxY([self bounds])-NSWindowTitleHeight-toolbarFrame.size.height;
+    toolbarFrame.origin.x=contentFrame.origin.x;
+    toolbarFrame.size.width=contentFrame.size.width;
     [toolbarView setFrame:toolbarFrame];
     [toolbarView layoutViews];
    }

@@ -1689,9 +1689,9 @@ static NSMutableDictionary *contentBorderValues(NSWindow *self,const void *key) 
    [[self _backgroundView] setNeedsDisplay:YES];
 }
 
-/* The unified row (setToolbarStyle: NSWindowToolbarStyleUnified or
-   NSWindowToolbarStyleUnifiedCompact, in layout profiles 20 and 25; the
-   maintainer, 23 Dec 2026): the toolbar takes the title bar's row, with
+/* The unified row (setToolbarStyle: NSWindowToolbarStyleUnified,
+   NSWindowToolbarStyleUnifiedCompact or the automatic style, in layout
+   profiles 20 and 25; the maintainer, 23 and 24 Dec 2026): the toolbar takes the title bar's row, with
    the window's buttons at its left and the title hidden, and the window is
    as tall as its content and that row. Profile 19, the other styles and a
    hidden toolbar keep the title bar above the toolbar. */
@@ -1702,7 +1702,10 @@ static NSMutableDictionary *contentBorderValues(NSWindow *self,const void *key) 
     return NO;
    if(!(_styleMask&NSWindowStyleMaskTitled) || (_styleMask&NSWindowStyleMaskFullScreen))
     return NO;
-   if(style!=NSWindowToolbarStyleUnified && style!=NSWindowToolbarStyleUnifiedCompact)
+   /* Automatic is the unified row too, in profiles 20 and 25 (the
+      maintainer, 24 Dec 2026): the documentation leaves it to the system. */
+   if(style!=NSWindowToolbarStyleUnified && style!=NSWindowToolbarStyleUnifiedCompact &&
+      style!=NSWindowToolbarStyleAutomatic)
     return NO;
    return _NSLayoutProfileCurrent()>=NSLayoutProfile20;
 }
@@ -1739,6 +1742,7 @@ static char toolbarRoomKey;
     oldHeight=[applied doubleValue];
    objc_setAssociatedObject(self,&toolbarRoomKey,[NSNumber numberWithDouble:newHeight],OBJC_ASSOCIATION_RETAIN);
    contentHeightDelta=newHeight-oldHeight;
+   [self willChangeValueForKey:@"contentLayoutRect"];
 
    frame.size.height+=contentHeightDelta;
    frame.origin.y-=contentHeightDelta;
@@ -1758,6 +1762,7 @@ static char toolbarRoomKey;
    if([_backgroundView isKindOfClass:[NSThemeFrame class]])
     [(NSThemeFrame *)_backgroundView _layoutControls];
    [self _syncSkyLightDragRegion];
+   [self didChangeValueForKey:@"contentLayoutRect"];
 }
 
 -(void)setToolbar:(NSToolbar *)toolbar {
@@ -2212,7 +2217,8 @@ static char sharingTypeKey;
 -(NSRect)frameRectForContentRect:(NSRect)contentRect {
    NSRect result=CGOutsetRectForNativeWindowBorder(contentRect,[self styleMask]);
 
-   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden])
+   /* A full-size content view reaches under the toolbar too. */
+   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden] && !(_styleMask&NSWindowStyleMaskFullSizeContentView))
     result.size.height+=[self _toolbarRoomForHeight:[[_toolbar _view] frame].size.height];
 
     return result;
@@ -2221,21 +2227,34 @@ static char sharingTypeKey;
 -(NSRect)contentRectForFrameRect:(NSRect)frameRect {
    NSRect result=CGInsetRectForNativeWindowBorder(frameRect,[self styleMask]);
 
-   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden])
+   /* A full-size content view reaches under the toolbar too. */
+   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden] && !(_styleMask&NSWindowStyleMaskFullSizeContentView))
     result.size.height-=[self _toolbarRoomForHeight:[[_toolbar _view] frame].size.height];
 
    return result;
 }
 
-/* Minkar: the part of the window, in its own coordinates, where content
-   is laid out: below the title bar and the toolbar (API 10.10). */
+/* The part of the window, in its own coordinates, where content is laid
+   out (API 10.10): below the title bar and the toolbar, or the unified
+   row, also when a full-size content view reaches under them (Skim sizes
+   its panes' top inset by the frame's height less this one's). */
 -(NSRect)contentLayoutRect {
    NSRect frame=[self frame];
-   NSRect content=[self contentRectForFrameRect:frame];
+   NSRect content=CGInsetRectForNativeWindowBorder(frame,_styleMask&~NSWindowStyleMaskFullSizeContentView);
 
+   if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden])
+    content.size.height-=[self _toolbarRoomForHeight:[[_toolbar _view] frame].size.height];
    content.origin.x-=frame.origin.x;
    content.origin.y-=frame.origin.y;
+   if(content.size.height<0)
+    content.size.height=0;
    return content;
+}
+
+/* Observers of contentLayoutRect hear of the changes of the style mask
+   here, and of the toolbar's in _toolbarSizeDidChangeFromOldHeight:. */
++(NSSet *)keyPathsForValuesAffectingContentLayoutRect {
+   return [NSSet setWithObjects:@"styleMask",nil];
 }
 
 -(NSWindowOcclusionState)occlusionState {
@@ -2262,8 +2281,8 @@ static char subtitleKey;
    return [objc_getAssociatedObject(self,&toolbarStyleKey) integerValue];
 }
 
-/* Unified and unified compact: the unified row (_usesUnifiedToolbarRow).
-   Automatic and expanded: the title bar above the toolbar. Preference is
+/* Unified, unified compact and automatic: the unified row
+   (_usesUnifiedToolbarRow). Expanded: the title bar above the toolbar. Preference is
    kept and laid out as expanded, so that one says so once. */
 -(void)setToolbarStyle:(NSWindowToolbarStyle)style {
    if(style==NSWindowToolbarStylePreference)

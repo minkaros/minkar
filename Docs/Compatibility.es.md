@@ -21,9 +21,9 @@ de la última pasada completa del gate BC; cada pasada la actualiza, y también 
 (decidido el 22 dic 2026).
 
 <!-- compat:matrix:begin -->
-_Comprobado: 2026-12-24 on 21e22eced3; ProductVersion 26.0; the gate took 48 minutes._
+_Comprobado: 2026-12-24 on 928327bba9; ProductVersion 26.0; the gate took 48 minutes._
 
-11 de 16 apps funcionan; 3 más muestran una ventana.
+13 de 16 apps funcionan; 2 más muestran una ventana.
 
 ### El conjunto 19 (BC4)
 
@@ -41,13 +41,13 @@ _Comprobado: 2026-12-24 on 21e22eced3; ProductVersion 26.0; the gate took 48 min
 | App | Versión | Mínima | SDK | Arquitecturas | Resultado | Menús | Motivo |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Cyberduck | 9.7.0 | 11.0 | 26.2 | arm64, x86_64 | `works` | sí | as minkar; a window at 659,223, 621x507; menus, About, an SFTP bookmark opened, its folder listed and a folder made in it, Quit and a second launch |
-| IINA | 1.5.2 | 12 | 27.2 | arm64, x86_64 | `window` | sí | as minkar; a window at 270,89, 740x610; works: menus: About (the app menu's first item) showed no window |
-| iTerm2 | 3.7.10 | 13.0 | 27.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[1731]: Symbol not found: _CGColorSpaceCreateExtended Referenced from: <AE395485-0E28-38EB-BC15-40A8E6780512> /Applications/iTerm.app/Contents/MacOS/iTerm2  |
-| KeePassXC | 2.8.0 | 12.0 | 26.5 | x86_64 | `window` | sí | unstable: 2 of 3; pass 3 window: as minkar; a window at 420,259, 420x177; works: action: the app quit making a database: qt.qpa.fonts: Populating font family aliases took 0 ms. Replace uses of missing font family "Monospace" with one that exists to avoid this cost.   |
+| IINA | 1.5.2 | 12 | 27.2 | arm64, x86_64 | `works` | sí | as minkar; a window at 270,89, 740x610; menus, About, a sound file opened, its name on the window, Quit and a second launch |
+| iTerm2 | 3.7.10 | 13.0 | 27.0 | arm64, x86_64 | `works` | sí | as minkar; a window at 350,203, 585x377; menus, About, a command typed into its terminal ran, Quit and a second launch |
+| KeePassXC | 2.8.0 | 12.0 | 26.5 | x86_64 | `window` | sí | unstable: 1 of 3; pass 1 window: as minkar; a window at 420,259, 420x177; works: action: the app quit making a database: qt.qpa.fonts: Populating font family aliases took 0 ms. Replace uses of missing font family "Monospace" with one that exists to avoid this cost.  ; pass 3 window: as minkar; a window at 420,259, 420x177; works: action: the app quit making a database: qt.qpa.fonts: Populating font family aliases took 0 ms. Replace uses of missing font family "Monospace" with one that exists to avoid this cost.   |
 | LibreOffice | 26.8.4 | 11.0.0 | 27.2 | x86_64 | `works` | sí | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
 | Skim | 1.7.20 | 10.13 | 12.1 | arm64, x86_64 | `works` | sí | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
 | Transmission | 4.1.5 | 12.0 | 27.2 | arm64, x86_64 | `works` | sí | as minkar; a window at 71,309, 480x287; menus, About, a torrent opened, its name shown, Quit and a second launch |
-| UTM | 5.0.9 | 12.0 | 27.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[3648]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
+| UTM | 5.0.9 | 12.0 | 27.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[3791]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
 | VLC | 3.0.24 | 10.7.5 | 11.1 | arm64, x86_64 | `works` | sí | as minkar; a window at 418,375, 716x355; menus, About, a sound file opened, its name on the window, Quit and a second launch |
 | VSCodium | 1.143.17232 | 12.0 | 26.5 | x86_64 | `window` | sí | as minkar; a window at 40,22, 1200x708; works: no check of its own action yet |
 
@@ -91,8 +91,6 @@ PC 1, o los del host donde PC 1 no corrió ninguna).
 <!-- compat:libraries:begin -->
 | App | Resultado | Faltan | Bibliotecas que requiere y Minkar no tiene |
 | --- | --- | ---: | --- |
-| IINA | `window` | 0 | — |
-| iTerm2 | `no-load` | 0 | — |
 | KeePassXC | `window` | 0 | — |
 | VSCodium | `window` | 0 | — |
 | UTM | `no-load` | 1 | libsasl2.2.dylib |
