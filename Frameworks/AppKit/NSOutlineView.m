@@ -1308,6 +1308,15 @@ static void loadItemIntoMapTables(NSOutlineView *self,id item,unsigned *rowCount
                                                         object:self];
 }
 
+/* An outline view's columns move with its own notification. */
+-(void)_noteColumnDidMoveFrom:(NSInteger)oldIndex to:(NSInteger)newIndex {
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSOutlineViewColumnDidMoveNotification
+            object:self
+            userInfo:[NSDictionary dictionaryWithObjectsAndKeys:
+                [NSNumber numberWithInteger:oldIndex], @"NSOldColumn",
+                [NSNumber numberWithInteger:newIndex], @"NSNewColumn", nil]];
+}
+
 -(void)noteColumnDidResizeWithOldWidth:(CGFloat)oldWidth
 {
     [[NSNotificationCenter defaultCenter] postNotificationName:NSOutlineViewColumnDidResizeNotification
