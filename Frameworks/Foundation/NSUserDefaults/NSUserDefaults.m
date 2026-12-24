@@ -396,12 +396,41 @@ static BOOL creatingStandardDefaults;
    return nil;
 }
 
+/* Minkar: the persistent domain a name stands for, as an object of the
+   platform's domain class: the one these defaults already hold for it
+   (the application's own, a suite), else one read from its file now.
+   NSGlobalDomain is the user's global preferences (.GlobalPreferences,
+   as _reloadGlobalDomain reads them). */
+-(id)_persistentDomainObjectForName:(NSString *)name {
+   id domain=nil;
+
+   if([name isEqualToString:NSGlobalDomain])
+    return [[[NSPlatform currentPlatform] persistantDomainClass] persistantDomainWithName:@".GlobalPreferences"];
+   @synchronized(self){
+    domain=[_domains objectForKey:name];
+    if(domain==nil && ([name isEqualToString:[[NSBundle mainBundle] bundleIdentifier]] ||
+                       [name isEqualToString:_persistentName]))
+     domain=[self persistantDomain];
+    if(![domain isKindOfClass:[NSPersistantDomain class]])
+     domain=nil;
+    [[domain retain] autorelease];
+   }
+   if(domain==nil)
+    domain=[[[NSPlatform currentPlatform] persistantDomainClass] persistantDomainWithName:name];
+   return domain;
+}
+
 -(NSDictionary *)persistentDomainForName:(NSString *)name {
    NSMutableDictionary   *result=[NSMutableDictionary dictionary];
-   NSPersistantDomain    *domain=[[[NSPlatform currentPlatform] persistantDomainClass] persistantDomainWithName:name];
-   NSArray               *allKeys=[domain allKeys];
-   NSInteger                    i,count=[allKeys count];
+   NSPersistantDomain    *domain;
+   NSArray               *allKeys;
+   NSInteger                    i,count;
 
+   if(name==nil)
+    return nil;
+   domain=[self _persistentDomainObjectForName:name];
+   allKeys=[domain allKeys];
+   count=[allKeys count];
    for(i=0;i<count;i++){
     NSString *key=[allKeys objectAtIndex:i];
        id value = [domain objectForKey: key];
@@ -418,9 +447,37 @@ static BOOL creatingStandardDefaults;
    NSUnimplementedMethod();
 }
 
+/* Minkar: the domain becomes the dictionary given, as the documentation
+   says ("sets the dictionary for the specified persistent domain"): its
+   keys take the dictionary's values and the keys it does not have go.
+   It is written to the domain's file before this returns, so that
+   persistentDomainForName: gives it back, in this process, in another one
+   (after it synchronizes) and at the next launch. */
 -(void)setPersistentDomain:(NSDictionary *)domain
    forName:(NSString *)name {
-   NSUnimplementedMethod();
+   id target;
+
+   if(name==nil)
+    return;
+   target=[self _persistentDomainObjectForName:name];
+   @synchronized(self){
+    /* What the file holds now (another process may have written keys this
+       one has not read): those go too when the dictionary lacks them. */
+    if([target respondsToSelector:@selector(synchronize)])
+     [target synchronize];
+    for(NSString *key in [[[target allKeys] copy] autorelease])
+     if([domain objectForKey:key]==nil)
+      [target removeObjectForKey:key];
+    for(NSString *key in domain)
+     [target setObject:[domain objectForKey:key] forKey:key];
+    if([target respondsToSelector:@selector(synchronize)])
+     [target synchronize];
+    [_dictionaryRep autorelease];
+    _dictionaryRep=nil;
+   }
+   if([name isEqualToString:NSGlobalDomain])
+    [self _reloadGlobalDomain];
+   [[NSNotificationCenter defaultCenter] postNotificationName:NSUserDefaultsDidChangeNotification object:self];
 }
 
 
