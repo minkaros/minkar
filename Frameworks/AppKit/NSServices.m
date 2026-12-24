@@ -58,8 +58,10 @@
  * NSFilenamesPboardType, ...) are taken as the uniform type identifiers
  * NSPasteboard documents for them, and an application's type matches a
  * service's when it is that type or conforms to it. NSFilenamesPboardType
- * and public.file-url are the same type here; the pasteboard gets the one
- * a side lacks before the other reads it.
+ * and public.file-url are the same type here: the pasteboard gives a list
+ * of paths as one public.file-url item per file, and every file URL item
+ * as the list (NSPasteboard.m), so a provider and a requestor read all the
+ * files whichever of the two the other wrote.
  *
  * Not done (noisy where called): the Services preferences (which services
  * show, their shortcuts), localized menu item names (ServicesMenu.strings)
@@ -200,32 +202,6 @@ static NSArray *typesMatching(NSArray *list, NSArray *wanted) {
 
 static NSArray *returnTypesMatching(NSArray *list, NSArray *wanted) {
     return typesMatchingDirection(list, wanted, NO);
-}
-
-/* The file types: NSFilenamesPboardType (a list of paths) and
-   public.file-url (one URL) both on the pasteboard when either is. */
-static void addEquivalentFileTypes(NSPasteboard *pboard) {
-    NSArray *types = [pboard types];
-    BOOL hasNames = [types containsObject:NSFilenamesPboardType];
-    BOOL hasURL = [types containsObject:NSPasteboardTypeFileURL];
-
-    if (hasNames && !hasURL) {
-        id names = [pboard propertyListForType:NSFilenamesPboardType];
-        if ([names isKindOfClass:[NSArray class]] && [names count] > 0 &&
-            [[names objectAtIndex:0] isKindOfClass:[NSString class]]) {
-            NSURL *url = [NSURL fileURLWithPath:[names objectAtIndex:0]];
-            [pboard addTypes:[NSArray arrayWithObject:NSPasteboardTypeFileURL] owner:nil];
-            [pboard setString:[url absoluteString] forType:NSPasteboardTypeFileURL];
-        }
-    } else if (hasURL && !hasNames) {
-        NSString *string = [pboard stringForType:NSPasteboardTypeFileURL];
-        NSURL *url = string != nil ? [NSURL URLWithString:string] : nil;
-        if ([url isFileURL] && [url path] != nil) {
-            [pboard addTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil];
-            [pboard setPropertyList:[NSArray arrayWithObject:[url path]]
-                            forType:NSFilenamesPboardType];
-        }
-    }
 }
 
 /* ---- The index ---- */
@@ -833,10 +809,6 @@ static BOOL performEntry(NSDictionary *entry, NSPasteboard *pboard, NSString **e
     if (([t isKindOfClass:[NSString class]] || [t isKindOfClass:[NSNumber class]]) && [t doubleValue] > 0)
         timeout = [t doubleValue] / 1000.0;
 
-    /* The provider reads the files as it names them. */
-    if ([entrySendTypes(entry) count] > 0)
-        addEquivalentFileTypes(pboard);
-
     if (ownsPortName(portName)) {
         BOOL found = NO;
         error = callProvider(portName, message, userData, [pboard name], &found);
@@ -854,8 +826,6 @@ static BOOL performEntry(NSDictionary *entry, NSPasteboard *pboard, NSString **e
         *errorOut = error != nil ? error : @"The service failed";
         return NO;
     }
-    if ([entryReturnTypes(entry) count] > 0)
-        addEquivalentFileTypes(pboard);
     return YES;
 }
 
