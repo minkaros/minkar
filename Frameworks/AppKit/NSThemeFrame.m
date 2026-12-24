@@ -73,9 +73,13 @@ extern void CGNativeBorderFrameWidthsForStyle(unsigned styleMask, CGFloat *top,
 const float NSWindowTitleHeight = 22;
 const float NSWindowEdgePad = 2;
 const float NSWindowCornerRadius = 8;
-/* The window's buttons: 18-point discs, 6 points apart, 11 points from the
-   window's left (Atlas's design, 15 Dec 2026). */
-const float NSWindowControlDiameter = 18;
+/* The window's buttons: 14-point discs, 6 points apart (20 from one to the
+   next), 11 points from the window's left. The 20-point step and the 14 x 16
+   frames are the geometry apps lay their title bars out around, as cited in
+   open source (Firefox's nsCocoaWindow.mm and nsNativeThemeCocoa.mm, the
+   JetBrains Runtime's AWTWindow.m); the disc, its gap and the offset from
+   the left are Atlas's own (15 and 23 Dec 2026). */
+const float NSWindowControlDiameter = 14;
 const float NSWindowControlSpacing = 6;
 static const CGFloat NSWindowControlLeft = 11;
 
@@ -224,9 +228,9 @@ static void drawControl(O2Context *context, NSRect rect, int kind, BOOL enabled,
     O2ContextSetLineWidth(context, 1);
     O2ContextStrokeEllipseInRect(context, NSInsetRect(rect, 0.5, 0.5));
     if(enabled) {
-        /* The marks: a cross 6.75 points wide, a dash of 8, a plus of 9
-           (Atlas's design, on an 18-point disc). */
-        CGFloat inset = kind == kControlClose ? 5.625 : kind == kControlMini ? 5 : 4.5;
+        /* The marks: Atlas's cross, dash and plus of 15 Dec 2026, scaled
+           to the 14-point disc (5.25, 6.2 and 7 points). */
+        CGFloat inset = kind == kControlClose ? 4.375 : kind == kControlMini ? 3.9 : 3.5;
         CGFloat midX = NSMidX(rect), midY = NSMidY(rect);
         CGFloat lo = NSMinX(rect) + inset, hi = NSMaxX(rect) - inset;
         CGFloat bottom = NSMinY(rect) + inset, top = NSMaxY(rect) - inset;
@@ -698,7 +702,7 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
 
 /* Where the close button's frame starts (its bottom left, in this view),
    centered in the title bar, 11 points from the left in a plain title bar
-   and in a taller one. The others follow 24 points apart. Apps that draw into the
+   and in a taller one. The others follow 20 points apart. Apps that draw into the
    title bar move the three by giving their own (Firefox centers them in
    its tab strip). */
 -(NSPoint)_closeButtonOrigin {
@@ -712,7 +716,7 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
 /* At the left of the title bar: close, minimize, zoom, in the reference
    platform's order, sizes and spacing, which apps lay out their title bar
    contents around (their look and sizes are Atlas's own). Each button's
-   frame is the 18-point control's square. */
+   frame is 14 x 16 with the 14-point control in its middle. */
 -(void)_layoutControls {
     NSWindow *window = [self window];
     NSSize size = [NSWindow _standardWindowButtonSize];
