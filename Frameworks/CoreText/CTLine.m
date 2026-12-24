@@ -3,9 +3,18 @@
  * Copyright (c) 2026 The Minkar contributors
  * Part of Minkar.
  *
- * Lines laid out one glyph per UTF-16 unit, left to right, in runs of
- * equal attributes. The font is the run's kCTFontAttributeName (a CTFont,
- * or an AppKit font, which stands for one), else Helvetica 12.
+ * Lines laid out one glyph per UTF-16 unit, in runs of equal attributes
+ * and equal direction. The font is the run's kCTFontAttributeName (a
+ * CTFont, or an AppKit font, which stands for one), else Helvetica 12.
+ *
+ * Direction: the Unicode Bidirectional Algorithm (UAX #9, through ICU's
+ * ubidi) gives each character its embedding level, from the paragraph's
+ * base writing direction (natural: its first strong character). A run
+ * keeps one level; an odd one is right to left (kCTRunStatusRightToLeft).
+ * When a line has right-to-left text its runs are put in visual order
+ * (rule L2) and a right-to-left run's glyphs from right to left, so the
+ * glyphs of every run go left to right on the line and a right-to-left
+ * run's string indices go down.
  */
 
 #import <CoreText/CTLine.h>
@@ -18,6 +27,7 @@
 #import "CTTypes.h"
 #import <Foundation/Foundation.h>
 #include <minkar/stub.h>
+#include <unicode/ubidi.h>
 
 @interface CTRun : NSObject {
 @public
@@ -30,6 +40,7 @@
    CGSize       *_advances;
    CFIndex      *_indices;
    CGFloat       _width;
+   CTRunStatus   _status;
 }
 @end
 
@@ -160,6 +171,89 @@ static CTRun *makeRun(NSString *string, NSRange range, NSDictionary *attributes,
    return [run autorelease];
 }
 
+/* The paragraph's base level for ubidi: from the base writing direction
+ * of the paragraph style at the line's start (a CTParagraphStyle, or an
+ * AppKit paragraph style, whose numbers are the same), natural when it
+ * has none. */
+static UBiDiLevel baseLevelOf(NSAttributedString *text) {
+   id      style=([text length]>0)?[text attribute:(NSString *)kCTParagraphStyleAttributeName atIndex:0 effectiveRange:NULL]:nil;
+   int8_t  direction=kCTWritingDirectionNatural;
+
+   if(style!=nil && [style isKindOfClass:objc_lookUpClass("CTParagraphStyle")]){
+    CTWritingDirection value=kCTWritingDirectionNatural;
+
+    if(CTParagraphStyleGetValueForSpecifier((CTParagraphStyleRef)style,kCTParagraphStyleSpecifierBaseWritingDirection,sizeof(value),&value))
+     direction=value;
+   }
+   else if(style!=nil && [style respondsToSelector:@selector(baseWritingDirection)])
+    direction=(int8_t)[[style valueForKey:@"baseWritingDirection"] integerValue];
+   if(direction==kCTWritingDirectionLeftToRight)
+    return 0;
+   if(direction==kCTWritingDirectionRightToLeft)
+    return 1;
+   return UBIDI_DEFAULT_LTR;
+}
+
+/* Each UTF-16 unit's embedding level, or NULL when the line is left to
+ * right throughout (every level 0), as most are. */
+static UBiDiLevel *copyLevels(NSString *string, NSAttributedString *text) {
+   NSUInteger  length=[string length];
+   UChar      *units;
+   UBiDi      *bidi;
+   UErrorCode  status=U_ZERO_ERROR;
+   UBiDiLevel *levels=NULL;
+
+   if(length==0 || length>INT32_MAX)
+    return NULL;
+   units=malloc(sizeof(UChar)*length);
+   [string getCharacters:(unichar *)units range:NSMakeRange(0,length)];
+   bidi=ubidi_openSized((int32_t)length,0,&status);
+   if(U_SUCCESS(status))
+    ubidi_setPara(bidi,units,(int32_t)length,baseLevelOf(text),NULL,&status);
+   if(U_SUCCESS(status) && !(ubidi_getDirection(bidi)==UBIDI_LTR && ubidi_getParaLevel(bidi)==0)){
+    const UBiDiLevel *all=ubidi_getLevels(bidi,&status);
+
+    if(U_SUCCESS(status) && all!=NULL){
+     levels=malloc(sizeof(UBiDiLevel)*length);
+     memcpy(levels,all,sizeof(UBiDiLevel)*length);
+    }
+   }
+   if(bidi!=NULL)
+    ubidi_close(bidi);
+   free(units);
+   return levels;
+}
+
+/* The runs in visual order (UAX #9, rule L2, by their levels), each
+ * right-to-left run's glyphs reversed, and every glyph placed again from
+ * x = 0 left to right. */
+static NSArray *visualRuns(NSArray *runs, const UBiDiLevel *runLevels) {
+   NSUInteger      count=[runs count],i;
+   int32_t        *order=malloc(sizeof(int32_t)*MAX(count,1));
+   NSMutableArray *visual=[NSMutableArray arrayWithCapacity:count];
+   CGFloat         x=0;
+
+   ubidi_reorderVisual(runLevels,(int32_t)count,order);
+   for(i=0;i<count;i++){
+    CTRun *run=[runs objectAtIndex:order[i]];
+
+    if(run->_status&kCTRunStatusRightToLeft){
+     for(CFIndex a=0,b=run->_count-1;a<b;a++,b--){
+      CGGlyph glyph=run->_glyphs[a]; run->_glyphs[a]=run->_glyphs[b]; run->_glyphs[b]=glyph;
+      CGSize  advance=run->_advances[a]; run->_advances[a]=run->_advances[b]; run->_advances[b]=advance;
+      CFIndex index=run->_indices[a]; run->_indices[a]=run->_indices[b]; run->_indices[b]=index;
+     }
+    }
+    for(CFIndex g=0;g<run->_count;g++){
+     run->_positions[g]=CGPointMake(x,0);
+     x+=run->_advances[g].width;
+    }
+    [visual addObject:run];
+   }
+   free(order);
+   return visual;
+}
+
 CTLineRef CTLineCreateWithAttributedString(CFAttributedStringRef attrString) {
    NSAttributedString *text=(NSAttributedString *)attrString;
    NSString           *string=[text string];
@@ -167,12 +261,28 @@ CTLineRef CTLineCreateWithAttributedString(CFAttributedStringRef attrString) {
    NSMutableArray     *runs=[NSMutableArray array];
    CTLine             *line=[[CTLine alloc] init];
    CGFloat             x=0;
+   UBiDiLevel         *levels=copyLevels(string,text);
+   NSMutableData      *runLevels=[NSMutableData data];
 
    while(location<length){
     NSRange       range;
     NSDictionary *attributes=[text attributesAtIndex:location effectiveRange:&range];
     range=NSIntersectionRange(range,NSMakeRange(location,length-location));
+    // A run keeps one level: it ends where the level changes.
+    if(levels!=NULL)
+     for(NSUInteger i=range.location+1;i<NSMaxRange(range);i++)
+      if(levels[i]!=levels[range.location]){
+       range.length=i-range.location;
+       break;
+      }
     CTRun        *run=makeRun(string,range,attributes,x);
+    if(levels!=NULL){
+     UBiDiLevel level=levels[range.location];
+
+     if(level&1)
+      run->_status|=kCTRunStatusRightToLeft;
+     [runLevels appendBytes:&level length:sizeof(level)];
+    }
     [runs addObject:run];
     x+=run->_width;
     line->_ascent=MAX(line->_ascent,[run->_font ascender]);
@@ -200,7 +310,11 @@ CTLineRef CTLineCreateWithAttributedString(CFAttributedStringRef attrString) {
       break;
     }
    }
-   line->_runs=[runs copy];
+   if(levels!=NULL && [runs count]>0)
+    line->_runs=[visualRuns(runs,(const UBiDiLevel *)[runLevels bytes]) copy];
+   else
+    line->_runs=[runs copy];
+   free(levels);
    line->_range=CFRangeMake(0,length);
    line->_width=x;
    return (CTLineRef)line;
@@ -262,7 +376,15 @@ CGFloat CTLineGetOffsetForStringIndex(CTLineRef self, CFIndex charIndex, CGFloat
 
    for(CTRun *run in line->_runs){
     if(charIndex<run->_range.location+run->_range.length && charIndex>=run->_range.location){
-     offset=run->_positions[charIndex-run->_range.location].x;
+     // The caret before the character: its glyph's left edge, or its
+     // right edge in a right-to-left run.
+     for(CFIndex i=0;i<run->_count;i++)
+      if(run->_indices[i]==charIndex){
+       offset=run->_positions[i].x;
+       if(run->_status&kCTRunStatusRightToLeft)
+        offset+=run->_advances[i].width;
+       break;
+      }
      break;
     }
    }
@@ -273,8 +395,9 @@ CGFloat CTLineGetOffsetForStringIndex(CTLineRef self, CFIndex charIndex, CGFloat
    return offset;
 }
 
-/* The caret index nearest the point: before a glyph when the point is in
-   its first half, after it otherwise. */
+/* The caret index nearest the point: before a glyph's character when the
+   point is in the glyph's leading half (its left half, or its right half
+   in a right-to-left run), after it otherwise. */
 CFIndex CTLineGetStringIndexForPosition(CTLineRef self, CGPoint position) {
    CTLine *line=(CTLine *)self;
 
@@ -283,8 +406,12 @@ CFIndex CTLineGetStringIndexForPosition(CTLineRef self, CGPoint position) {
    for(CTRun *run in line->_runs)
     for(CFIndex i=0;i<run->_count;i++){
      CGFloat start=run->_positions[i].x,advance=run->_advances[i].width;
-     if(position.x<start+advance)
-      return run->_indices[i]+((position.x<start+advance/2)?0:1);
+     if(position.x<start+advance){
+      BOOL leftHalf=(position.x<start+advance/2);
+      BOOL before=(run->_status&kCTRunStatusRightToLeft)?!leftHalf:leftHalf;
+
+      return run->_indices[i]+(before?0:1);
+     }
     }
    return line->_range.location+line->_range.length;
 }
@@ -368,14 +495,20 @@ CTLineRef CTLineCreateTruncatedLine(CTLineRef self, double width, CTLineTruncati
     CTRun *part=[[[CTRun alloc] init] autorelease];
     part->_attributes=[run->_attributes retain];
     part->_font=[run->_font retain];
-    part->_range=CFRangeMake(run->_range.location,n);
     part->_count=n;
+    part->_status=run->_status;
     part->_glyphs=malloc(sizeof(CGGlyph)*n); memcpy(part->_glyphs,run->_glyphs,sizeof(CGGlyph)*n);
     part->_positions=malloc(sizeof(CGPoint)*n); memcpy(part->_positions,run->_positions,sizeof(CGPoint)*n);
     part->_advances=malloc(sizeof(CGSize)*n); memcpy(part->_advances,run->_advances,sizeof(CGSize)*n);
     part->_indices=malloc(sizeof(CFIndex)*n); memcpy(part->_indices,run->_indices,sizeof(CFIndex)*n);
-    for(CFIndex i=0;i<n;i++)
+    // The characters kept: the lowest index kept on (a right-to-left
+    // run's glyphs on the left are its last characters).
+    CFIndex first=part->_indices[0];
+    for(CFIndex i=0;i<n;i++){
      part->_width+=part->_advances[i].width;
+     first=MIN(first,part->_indices[i]);
+    }
+    part->_range=CFRangeMake(first,n);
     x=part->_positions[n-1].x+part->_advances[n-1].width;
     [runs addObject:part];
     if(n<run->_count)
@@ -414,8 +547,12 @@ CTLineRef CTLineCreateTruncatedLine(CTLineRef self, double width, CTLineTruncati
 
 CFIndex CTRunGetGlyphCount(CTRunRef self) { return ((CTRun *)self)->_count; }
 CFDictionaryRef CTRunGetAttributes(CTRunRef self) { return (CFDictionaryRef)((CTRun *)self)->_attributes; }
-/* Not kept yet (right-to-left, non-monotonic and transformed runs). */
-CTRunStatus CTRunGetStatus(CTRunRef self) { MINKAR_STUB(); return kCTRunStatusNoStatus; }
+/* Right to left for a run of an odd embedding level (above). A run's
+   string indices always go one way (one glyph per UTF-16 unit, no
+   reordering within it), so it is never non-monotonic; fonts here are
+   drawn without a matrix of their own (CTFontGetMatrix), so no run has a
+   non-identity one. */
+CTRunStatus CTRunGetStatus(CTRunRef self) { return ((CTRun *)self)->_status; }
 const CGGlyph *CTRunGetGlyphsPtr(CTRunRef self) { return ((CTRun *)self)->_glyphs; }
 const CGPoint *CTRunGetPositionsPtr(CTRunRef self) { return ((CTRun *)self)->_positions; }
 const CGSize *CTRunGetAdvancesPtr(CTRunRef self) { return ((CTRun *)self)->_advances; }
