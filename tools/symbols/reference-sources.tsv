@@ -18,19 +18,19 @@
 #   which prints it; a later fetch that differs fails.
 # - license: the SPDX identifier of the license file the tree carries.
 TextMate	2.0.23	github	textmate/textmate	v2.0.23	1e85a16eff2478fcae96ccd91137af6c19819752	9e74f99b94600cec79ef09ffe453d517147cf8b399ee9e428ec511e361a3cbba	GPL-3.0-or-later
-Platypus	5.4.1	github	sveinbjornt/Platypus	v5.4.1	893473ea9474df907909807419ab931e1b643e3d	fbf49f60f686a4e65e6ea9da41fb3c22d26feffb8bc9fdd51e6b5b5c3e6b393f	BSD-3-Clause
+Platypus	5.5.0	github	sveinbjornt/Platypus	v5.5.0	e52bcc4d6376446944d1da8f58f689b49e862b4f	3064ebf362e27f0084b3e2056833c5e51a4dd2e0efdb103e1640fef1e40da6fd	BSD-3-Clause
 KeepingYouAwake	1.6.8	github	newmarcel/KeepingYouAwake	1.6.8	cca86d604835ad4fda1acab4b4807d4c7a1db856	9630c2a0d635bf8f633f094031143c8368c692836a37d2b21d821dd08ab18bc8	MIT
-Sloth	3.4	github	sveinbjornt/Sloth	3.4	961ac98589adeb0641e777499b7f5f27417db8f8	14e5d4e5b2f36a94cc3cdf1790beee2d76b47e7b2a444a4eb175fce1b440ed46	BSD-3-Clause
+Sloth	3.6	github	sveinbjornt/Sloth	3.6	bf18c22fd995c2dfd29ed6242f4e84f29d5148f2	59ef77657b343e4ec4a1ca984bf0bf3a675175691754e8ea648c1c6a673aff36	BSD-3-Clause
 HexFiend	2.18.1	github	HexFiend/HexFiend	v2.18.1	e2f91f1b7aff9a473c3b5aaf7c2e0cf3cb9e027e	c95659896a55e739798193d68f6134648e8761bb3a72b650035c47937463a265	BSD-2-Clause
-iTerm2	3.7.8	github	gnachman/iTerm2	v3.7.8	330a76f51c4959e7b2a7067cb489ef337e726746	5d0e498369590b76eb805e86ba972374a3ea3e46d70cfdddefc002641eb62d10	GPL-2.0-or-later
-Transmission	4.1.4	github	transmission/transmission	4.1.4	a6d907d9ea2313143af714d7830feb6c1b60b84c	3cf8f893f0019f785b99ba45cfd650e4d28a0c5b400ccddc15993a3759a31ef5	GPL-2.0-only OR GPL-3.0-only
+iTerm2	3.7.10	github	gnachman/iTerm2	v3.7.10	cd0e2058186d69b6610a6d1ff12df170f5c90bd0	873dda36436a217e011c2b48842c3dafb699efb180c445c17431224b49dc0092	GPL-2.0-or-later
+Transmission	4.1.5	github	transmission/transmission	4.1.5	004527f8d1e96dd853a041fa56a88f699201ed79	55d3336fb1405ad3a0bdd69879ad88d8ea9918da927c736d40ed8b4e5b9151c3	GPL-2.0-only OR GPL-3.0-only
 VLC	3.0.24	github	videolan/vlc	3.0.24	6de05adcbaf2e8b85fe86aad4169393098628119	af53a3dcf44411c56ef3149ed4ec2c1677b76cdece2280f6173fc03dd3977330	GPL-2.0-or-later
 KeePassXC	2.8.0	github	keepassxreboot/keepassxc	2.8.0	1c2f23ef5914c0f442a00533def1689857afb5a7	bf41850313ba46887819e9b7a91f1d0db9edf02d3f9f835b527ed342bb88fba9	GPL-2.0-only OR GPL-3.0-only
-IINA	1.5.1	github	iina/iina	v1.5.1	1bd72e660c1870b717a15f29386704e5cfa6d56a	46aacf61a1c71c961a90ae4efb47f6bf83dcb9fcd33582607e40ac6f2dd1b9a8	GPL-3.0-only
-Cyberduck	9.6.0	github	iterate-ch/cyberduck	release-9-6-0	7ca434ece1b7502faec04c9f9c1b2bebbf4e5d35	f12d29ee42ed29c3f62df3c2476a33011b31be0bab6fda248f59ae3b7a497a6e	GPL-3.0-only
+IINA	1.5.2	github	iina/iina	v1.5.2	ac79c17c27c090f1347f913ce14733e290bbc258	bd99c088a390b8cb781a2d41ac1984ce85e8e3fb3aa4582383732cd53313bad9	GPL-3.0-only
+Cyberduck	9.7.0	github	iterate-ch/cyberduck	release-9-7-0	dc03891393eb93e56bb63743beb3d53f24a9d6b8	a1cdb537b70a8c3cbd97e355f11da03197af3c463f13c174cfc634074c373af6	GPL-3.0-only
 UTM	5.0.9	github	utmapp/UTM	v5.0.9	305fd07781231754c32eac367fa83ea759ce374a	230792ea4309171f6b4f2626836d97792423f472c3cf013a1c213955cdad8fc6	Apache-2.0
-LibreOffice	26.8.3	github	LibreOffice/core	libreoffice-26.8.3.1	861effc5289d539f15c4c18d1ba8579ffd78728b	d7184bed3201e8896e3b23cdb4a58d8194d0b3380e7e9ff6b30dfe6ec19c3905	MPL-2.0 (parts LGPL-3.0-or-later, GPL-3.0-or-later)
+LibreOffice	26.8.4	github	LibreOffice/core	libreoffice-26.8.4.1	5c56e20be6e87f32decd2f2b2a1193561a2fb49b	5db923e29ffebb34b25a845aee11c581b24950e42219d0f3edfcb2eca1c70063	MPL-2.0 (parts LGPL-3.0-or-later, GPL-3.0-or-later)
 VSCodium	1.143.17232	github	VSCodium/vscodium	1.143.17232	ca7f7b44b5e5c3faa663f6cdc043998f71936653	f26618a26ae5616ba40505677fc90fd85c8ef5746428330a8f121f0f5dfc5aed	MIT
 VSCodium:vscode	1.143.17232	github	microsoft/vscode	1.143.1	e646868227c3e3a9e3f24277c8c7220be42c0be7	a8297ac0bbf41a4f0b6ac734f78a88ac8c2d4eb8c921b5cb9b03a0bcac478467	MIT
-Skim	1.7.19	svn	https://svn.code.sf.net/p/skim-app/code/tags/REL_1_7_19/	REL_1_7_19	tags/REL_1_7_19	a6259ff3697d9b2a862a394749d8e89138a10f96992c94852b3145f3323a7601	BSD-3-Clause
-Firefox	160.0	local	/work/build/firefox-src/ff	FIREFOX_160_0_RELEASE	d84e7a6936554efe26097d9d9b24a0e11330e630	-	MPL-2.0
+Skim	1.7.20	svn	https://svn.code.sf.net/p/skim-app/code/tags/REL_1_7_20/	REL_1_7_20	tags/REL_1_7_20	11d668dab7fa16cfd652c77eeaf2e268209103c2cabdd4de210e4a3034e4891a	BSD-3-Clause
+Firefox	162.0.2	local	/work/build/firefox-src/ff	FIREFOX_162_0_2_RELEASE	240969af5975604545e2a230c17bcb3868808f45	-	MPL-2.0

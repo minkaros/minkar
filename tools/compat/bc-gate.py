@@ -103,7 +103,7 @@ RUNNER = '/usr/local/tests/bc/bc-run.sh'
 
 STAGES = ['install', 'signature', 'no-load', 'before-main', 'at-start', 'no-window', 'window',
           'works']
-COLUMNS = ['app', 'version', 'minimum', 'arch', 'result', 'stage', 'menus', 'reason']
+COLUMNS = ['app', 'version', 'minimum', 'arch', 'sdk', 'result', 'stage', 'menus', 'reason']
 
 CPU = {0x01000007: 'x86_64', 0x0100000c: 'arm64', 7: 'i386'}
 
@@ -161,6 +161,40 @@ def architectures(path):
     return '+'.join(sorted(CPU.get(c, hex(c)) for c in cpus))
 
 
+def x86_64_sdk(path):
+    """The SDK the x86-64 half was built with (LC_BUILD_VERSION, or
+    LC_VERSION_MIN_MACOSX in older binaries), from its load commands."""
+    def ver(v):
+        return '%d.%d' % (v >> 16, (v >> 8) & 0xff) + ('.%d' % (v & 0xff) if v & 0xff else '')
+    with open(path, 'rb') as f:
+        data = f.read()
+    magic = struct.unpack('>I', data[:4])[0]
+    offset = None
+    if magic in (0xcafebabe, 0xcafebabf):
+        n = struct.unpack('>I', data[4:8])[0]
+        for i in range(n):
+            if magic == 0xcafebabe:
+                cpu, _, off = struct.unpack('>III', data[8 + i * 20:20 + i * 20])
+            else:
+                cpu, _, off = struct.unpack('>IIQ', data[8 + i * 32:24 + i * 32])
+            if cpu == 0x01000007:
+                offset = off
+    elif magic == 0xcffaedfe and struct.unpack('<I', data[4:8])[0] == 0x01000007:
+        offset = 0
+    if offset is None:
+        return '?'
+    ncmds = struct.unpack('<I', data[offset + 16:offset + 20])[0]
+    p = offset + 32
+    for _ in range(ncmds):
+        cmd, size = struct.unpack('<II', data[p:p + 8])
+        if cmd == 0x32:                     # LC_BUILD_VERSION: platform, minos, sdk
+            return ver(struct.unpack('<I', data[p + 16:p + 20])[0])
+        if cmd == 0x24:                     # LC_VERSION_MIN_MACOSX: version, sdk
+            return ver(struct.unpack('<I', data[p + 12:p + 16])[0])
+        p += size
+    return '?'
+
+
 def describe(apps_dir, app):
     bundle = find_bundle(os.path.join(apps_dir, 'apps', app['name']))
     if bundle is None:
@@ -168,8 +202,9 @@ def describe(apps_dir, app):
     with open(os.path.join(bundle, 'Contents', 'Info.plist'), 'rb') as f:
         info = plistlib.load(f)
     exe = info.get('CFBundleExecutable') or os.path.splitext(os.path.basename(bundle))[0]
-    return dict(bundle=os.path.basename(bundle), exe=exe,
-                arch=architectures(os.path.join(bundle, 'Contents', 'MacOS', exe)))
+    path = os.path.join(bundle, 'Contents', 'MacOS', exe)
+    return dict(bundle=os.path.basename(bundle), exe=exe, arch=architectures(path),
+                sdk=x86_64_sdk(path))
 
 
 def version_key(v):
@@ -346,6 +381,7 @@ def judge(app, got, product):
         reason = 'requires %s, Minkar reports %s; %s' % (app['minimum'], product, reason)
     return dict(app=app['name'], version=app['version'], minimum=app['minimum'],
                 arch=app['described']['arch'] if app['described'] else '?',
+                sdk=app['described']['sdk'] if app['described'] else '?',
                 result=word, stage=str(stage), menus=(got or {}).get('menus', 'no'),
                 reason=reason)
 
@@ -390,6 +426,7 @@ def write_passes(path, all_rows, product, commit):
 
 def read_results(path):
     rows = {}
+    header = None
     if os.path.exists(path):
         with open(path) as f:
             for line in f:
@@ -397,8 +434,11 @@ def read_results(path):
                     continue
                 fields = line.rstrip('\n').split('\t')
                 if fields[0] == 'app':
+                    header = fields         # older results have no sdk column
                     continue
-                rows[fields[0]] = dict(zip(COLUMNS, fields))
+                row = dict(zip(header or COLUMNS, fields))
+                row.setdefault('sdk', '?')
+                rows[fields[0]] = row
     return rows
 
 
@@ -437,12 +477,11 @@ def write_history(path, rows, last, product, commit):
         before = last.get(r['app'])
         if before is None:
             changed.append('%s new: %s' % (r['app'], r['result']))
-        elif before['result'] != r['result'] or before['version'] != r['version']:
-            changed.append('%s %s%s -> %s%s' % (
-                r['app'], before['result'],
-                '' if before['version'] == r['version'] else ' (%s)' % before['version'],
-                r['result'],
-                '' if before['version'] == r['version'] else ' (%s)' % r['version']))
+        elif before['version'] != r['version']:
+            changed.append('%s version changed: from %s to %s, %s -> %s' % (
+                r['app'], before['version'], r['version'], before['result'], r['result']))
+        elif before['result'] != r['result']:
+            changed.append('%s %s -> %s' % (r['app'], before['result'], r['result']))
     new = not os.path.exists(path)
     with open(path, 'a') as f:
         if new:

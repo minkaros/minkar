@@ -36,7 +36,7 @@ code marks it `// SHORTCUT(<milestone>):`.
   source (Firefox's `nsCocoaWindow.mm` and `nsNativeThemeCocoa.mm`, the JetBrains
   Runtime's `AWTWindow.m`), so the three fit the 70 points an app such as VSCodium
   reserves for them; 16 high in every layout profile (the maintainer, 23 Dec 2026). Atlas's own: 14-point discs in the middle of the frames (6 between
-  discs), 11 points from the window's left, centered in the title bar. Files' bar is 39 points high, its 23-point controls (back and forward
+  discs), 11 points from the window's left, centered in the title bar. A unified row (an app's `NSWindowToolbarStyleUnified`, layout profiles 20 and 25) is the toolbar's height, its items after the buttons, the buttons centered in it, the title hidden (23 Dec 2026). Files' bar is 39 points high, its 23-point controls (back and forward
   60 × 23, the view modes 90 × 23) with 8 points above and below. Apps measure the
   standard buttons' frames (Firefox lays out its tab strip with them): no measure apps
   read changes unless the maintainer asks for it (test `appkit-window-button-frames`).

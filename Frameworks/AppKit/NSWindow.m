@@ -52,6 +52,9 @@
 #import <AppKit/NSEvent_CoreGraphics.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSColorSpace.h>
+#import <AppKit/NSLayoutProfile.h>
+
+extern const float NSWindowTitleHeight;	/* NSThemeFrame.m */
 #import <ApplicationServices/ApplicationServices.h>
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSMenu.h>
@@ -1686,14 +1689,55 @@ static NSMutableDictionary *contentBorderValues(NSWindow *self,const void *key) 
    [[self _backgroundView] setNeedsDisplay:YES];
 }
 
+/* The unified row (setToolbarStyle: NSWindowToolbarStyleUnified or
+   NSWindowToolbarStyleUnifiedCompact, in layout profiles 20 and 25; the
+   maintainer, 23 Dec 2026): the toolbar takes the title bar's row, with
+   the window's buttons at its left and the title hidden, and the window is
+   as tall as its content and that row. Profile 19, the other styles and a
+   hidden toolbar keep the title bar above the toolbar. */
+-(BOOL)_usesUnifiedToolbarRow {
+   NSWindowToolbarStyle style=[self toolbarStyle];
+
+   if(_toolbar==nil || ![_toolbar isVisible] || [_toolbar _view]==nil || [[_toolbar _view] isHidden])
+    return NO;
+   if(!(_styleMask&NSWindowStyleMaskTitled) || (_styleMask&NSWindowStyleMaskFullScreen))
+    return NO;
+   if(style!=NSWindowToolbarStyleUnified && style!=NSWindowToolbarStyleUnifiedCompact)
+    return NO;
+   return _NSLayoutProfileCurrent()>=NSLayoutProfile20;
+}
+
+/* The unified row's height: the toolbar's, never less than a title bar. */
+-(CGFloat)_unifiedRowHeight {
+   return MAX(NSHeight([[_toolbar _view] frame]),NSWindowTitleHeight);
+}
+
+/* What a toolbar this tall adds to a titled window's frame: all of it,
+   or in the unified row what it adds to the title bar's. */
+-(CGFloat)_toolbarRoomForHeight:(CGFloat)height {
+   if(height>0 && [self _usesUnifiedToolbarRow])
+    return MAX(height,NSWindowTitleHeight)-NSWindowTitleHeight;
+   return height;
+}
+
+static char toolbarRoomKey;
+
 -(void)_toolbarSizeDidChangeFromOldHeight:(CGFloat)oldHeight {
    CGFloat    newHeight,contentHeightDelta;
    NSView    *toolbarView=[_toolbar _view];
    NSUInteger mask=[[self contentView] autoresizingMask];
    NSRect     frame=[self frame];
+   NSNumber  *applied=objc_getAssociatedObject(self,&toolbarRoomKey);
 
    [_toolbar layoutFrameSizeWithWidth:NSWidth([[self _backgroundView] bounds])];
-   newHeight=(_toolbar==nil)?0:[_toolbar visibleHeight];
+   /* A toolbar that is not shown takes no room and is not drawn. */
+   [toolbarView setHidden:![_toolbar isVisible]];
+   newHeight=(_toolbar==nil)?0:[self _toolbarRoomForHeight:[_toolbar visibleHeight]];
+   /* The room the frame was last given (the unified row gives less than
+      the toolbar's height); before any, the old toolbar's height. */
+   if(applied!=nil)
+    oldHeight=[applied doubleValue];
+   objc_setAssociatedObject(self,&toolbarRoomKey,[NSNumber numberWithDouble:newHeight],OBJC_ASSOCIATION_RETAIN);
    contentHeightDelta=newHeight-oldHeight;
 
    frame.size.height+=contentHeightDelta;
@@ -1709,6 +1753,11 @@ static NSMutableDictionary *contentBorderValues(NSWindow *self,const void *key) 
    [self setFrame:frame display:NO animate:NO];
 
    [[self contentView] setAutoresizingMask:mask];
+   [[self _backgroundView] resizeSubviewsWithOldSize:[[self _backgroundView] bounds].size];
+   /* The buttons follow the row they are centered in. */
+   if([_backgroundView isKindOfClass:[NSThemeFrame class]])
+    [(NSThemeFrame *)_backgroundView _layoutControls];
+   [self _syncSkyLightDragRegion];
 }
 
 -(void)setToolbar:(NSToolbar *)toolbar {
@@ -2164,7 +2213,7 @@ static char sharingTypeKey;
    NSRect result=CGOutsetRectForNativeWindowBorder(contentRect,[self styleMask]);
 
    if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden])
-    result.size.height+=[[_toolbar _view] frame].size.height;
+    result.size.height+=[self _toolbarRoomForHeight:[[_toolbar _view] frame].size.height];
 
     return result;
 }
@@ -2173,7 +2222,7 @@ static char sharingTypeKey;
    NSRect result=CGInsetRectForNativeWindowBorder(frameRect,[self styleMask]);
 
    if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden])
-    result.size.height-=[[_toolbar _view] frame].size.height;
+    result.size.height-=[self _toolbarRoomForHeight:[[_toolbar _view] frame].size.height];
 
    return result;
 }
@@ -2213,11 +2262,16 @@ static char subtitleKey;
    return [objc_getAssociatedObject(self,&toolbarStyleKey) integerValue];
 }
 
+/* Unified and unified compact: the unified row (_usesUnifiedToolbarRow).
+   Automatic and expanded: the title bar above the toolbar. Preference is
+   kept and laid out as expanded, so that one says so once. */
 -(void)setToolbarStyle:(NSWindowToolbarStyle)style {
-   /* Kept, not laid out (every style is the expanded one): it only stores
-      the value, so it says so once. */
-   NSUnimplementedMethod();
+   if(style==NSWindowToolbarStylePreference)
+    _minkar_stub("-[NSWindow setToolbarStyle:] NSWindowToolbarStylePreference (laid out as expanded)",__builtin_return_address(0));
    objc_setAssociatedObject(self,&toolbarStyleKey,[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
+   if(_toolbar!=nil)
+    [self _toolbarSizeDidChangeFromOldHeight:[_toolbar visibleHeight]];
+   [[self _backgroundView] setNeedsDisplay:YES];
 }
 
 -(NSString *)subtitle {
@@ -4445,8 +4499,12 @@ static void slsCollectExcluded(NSView *view, NSSize size, SLSIntRect *rects, uin
     /* A full-size content view's own bar may be taller than the title
        bar (_setTitlebarHeight:): the window moves by all of it. */
     CGFloat bar = top;
+    BOOL unified = (top > 0 && [self _usesUnifiedToolbarRow]);
     if((_styleMask & NSWindowStyleMaskFullSizeContentView) && _titlebarHeight > bar)
         bar = _titlebarHeight;
+    /* The unified row moves the window too, but for its items. */
+    if(unified)
+        bar = MAX(bar, top - NSWindowTitleHeight + [self _unifiedRowHeight]);
     if([self isMovable]) {
         if([self isMovableByWindowBackground]) {
             if(slsWindowRect(NSMakeRect(0, 0, size.width, size.height), size, &drag[dragCount]))
@@ -4459,6 +4517,8 @@ static void slsCollectExcluded(NSView *view, NSSize size, SLSIntRect *rects, uin
                their own clicks; the rest of the bar moves the window. */
             if(_styleMask & NSWindowStyleMaskFullSizeContentView)
                 slsCollectExcluded(_contentView, size, exclude, &excludeCount);
+            if(unified)
+                slsCollectExcluded([_toolbar _view], size, exclude, &excludeCount);
         }
         if(dragCount > 0 && [_backgroundView isKindOfClass:[NSThemeFrame class]] &&
            excludeCount < kSLSMaxRegionRects &&

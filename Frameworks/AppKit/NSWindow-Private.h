@@ -74,5 +74,7 @@ APPKIT_EXPORT NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allAp
    are centered; 0 is the standard title bar's. Until unified toolbars and
    titlebar accessories exist. */
 -(CGFloat)_titlebarHeight;
+-(BOOL)_usesUnifiedToolbarRow;
+-(CGFloat)_unifiedRowHeight;
 -(void)_setTitlebarHeight:(CGFloat)height;
 @end
