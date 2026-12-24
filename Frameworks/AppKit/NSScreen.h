@@ -68,3 +68,10 @@ extern NSNotificationName const NSScreenColorSpaceDidChangeNotification NS_SWIFT
 -(NSRect)convertRectToBacking:(NSRect)rect;
 
 @end
+
+/* Minkar (API 23): a display link at the screen's refresh rate. Add it
+   to a run loop to start it. */
+@class CADisplayLink;
+@interface NSScreen (NSDisplayLink)
+- (CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)selector API_AVAILABLE(macos(14.0));
+@end

@@ -199,6 +199,7 @@ SRCS = \
     NSRulerView.m \
     NSSavePanel.m \
     NSScreen.m \
+    NSDisplayLink.m \
     NSScrollView.m \
     NSScroller.m \
     NSSearchField.m \

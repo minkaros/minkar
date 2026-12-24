@@ -804,3 +804,11 @@ APPKIT_EXPORT NSNotificationName const NSWindowAnimatingNotification NS_SWIFT_NA
 @end
 
 APPKIT_EXPORT NSNotificationName const NSWindowDidAnimateNotification NS_SWIFT_NAME(NSWindow.didAnimateNotification);
+
+/* Minkar (API 23): a display link at the refresh rate of the display the
+   window is on. It does not call its target while the window is not
+   visible or is miniaturized. Add it to a run loop to start it. */
+@class CADisplayLink;
+@interface NSWindow (NSDisplayLink)
+- (CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)selector API_AVAILABLE(macos(14.0));
+@end

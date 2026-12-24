@@ -480,3 +480,11 @@ typedef NSString *NSUserInterfaceItemIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 - (NSString *)view:(NSView *)view stringForToolTip:(NSToolTipTag)tag point:(NSPoint)point userData:(void *)data;
 @end
 #endif
+
+/* Minkar (API 23): a display link at the refresh rate of the display the
+   view is on. It does not call its target while the view is hidden or
+   not in a visible window. Add it to a run loop to start it. */
+@class CADisplayLink;
+@interface NSView (NSDisplayLink)
+- (CADisplayLink *)displayLinkWithTarget:(id)target selector:(SEL)selector API_AVAILABLE(macos(14.0));
+@end
