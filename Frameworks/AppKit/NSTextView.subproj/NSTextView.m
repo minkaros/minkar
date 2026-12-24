@@ -3427,9 +3427,15 @@ static char markedRangeKey;
     return _isAutomaticSpellingCorrectionEnabled;
 }
 
+/* Minkar: kept, and read back by isAutomaticSpellingCorrectionEnabled.
+   Minkar's text views never correct what is typed (no correction is
+   offered: NSSpellChecker), so turning it off has its whole effect, the
+   text stays as typed. Turning it on is a noisy stub: there is nothing
+   to turn on yet. */
 -(void)setAutomaticSpellingCorrectionEnabled:(BOOL)value {
     _isAutomaticSpellingCorrectionEnabled=value;
-    NSUnimplementedMethod();
+    if(value)
+     NSUnimplementedMethod();
 }
 
 -(void)toggleAutomaticSpellingCorrection:sender {

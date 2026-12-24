@@ -29,8 +29,10 @@
    return [_ignoredWords allObjects];
 }
 
+// Minkar: the list becomes the words given (the new set was dropped).
 -(void)setIgnoredWords:(NSArray *)words {
-   [_ignoredWords setByAddingObjectsFromArray:words];
+   [_ignoredWords removeAllObjects];
+   [_ignoredWords addObjectsFromArray:words];
 }
 
 @end
