@@ -506,6 +506,15 @@ static CFURLRef copyCFURL(NSURL *url) {
    return CFURLCreateFromFileSystemRepresentation(NULL,(const UInt8 *)path,strlen(path),url.hasDirectoryPath);
 }
 
+/* Any URL, for LaunchServices' questions about who opens it: a file URL as
+   copyCFURL makes it, any other from its absolute string. */
+static CFURLRef copyCFURLAnyScheme(NSURL *url) {
+   if([url isFileURL])
+      return copyCFURL(url);
+   NSString *string=[url absoluteString];
+   return string ? CFURLCreateWithString(NULL,(CFStringRef)string,NULL) : NULL;
+}
+
 static CFArrayRef copyCFURLs(NSArray *urls) {
    CFMutableArrayRef list=CFArrayCreateMutable(NULL,[urls count],&kCFTypeArrayCallBacks);
 
@@ -595,7 +604,7 @@ static NSURL *applicationURLFromCF(CFURLRef app) {
 -(NSURL *)URLForApplicationToOpenURL:(NSURL *)url {
    if(url==nil)
       return nil;
-   CFURLRef cf=copyCFURL(url);
+   CFURLRef cf=copyCFURLAnyScheme(url);
    CFURLRef app=cf ? LSCopyDefaultApplicationURLForURL(cf, kLSRolesAll, NULL) : NULL;
    if(cf!=NULL)
       CFRelease(cf);
@@ -615,9 +624,27 @@ static NSURL *applicationURLFromCF(CFURLRef app) {
    return applicationURLFromCF(app);
 }
 
+/* Minkar: every application that opens the URL, best first, as
+   LaunchServices finds them (a file by its kind, any other URL by its
+   scheme), the user's own choice and so the default one
+   (URLForApplicationToOpenURL:) first; empty when none does. */
 -(NSArray *)URLsForApplicationsToOpenURL:(NSURL *)url {
-   NSUnimplementedMethod();
-   return [NSArray array];
+   NSMutableArray *result=[NSMutableArray array];
+
+   if(url==nil)
+      return result;
+   CFURLRef cf=copyCFURLAnyScheme(url);
+   CFArrayRef apps=cf ? LSCopyApplicationURLsForURL(cf, kLSRolesAll) : NULL;
+   if(cf!=NULL)
+      CFRelease(cf);
+   for(CFIndex i=0; apps!=NULL && i<CFArrayGetCount(apps); i++){
+      NSURL *app=applicationURLFromCF((CFURLRef)CFRetain(CFArrayGetValueAtIndex(apps,i)));
+      if(app!=nil && ![result containsObject:app])
+         [result addObject:app];
+   }
+   if(apps!=NULL)
+      CFRelease(apps);
+   return result;
 }
 
 -(NSArray *)URLsForApplicationsToOpenContentType:(UTType *)contentType {
