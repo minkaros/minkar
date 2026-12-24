@@ -1158,6 +1158,15 @@ static char accessibilityDescriptionKey;
 }
 
 
+/* Minkar (API 10.6): Skim asks for an image of its bundle by a name
+   without its extension, and expects its URL or nil. The documentation
+   says it finds the resource as pathForImageResource: does. */
+-(NSURL *)URLForImageResource:(NSString *)name {
+   NSString *path=([name length]>0)?[self pathForImageResource:name]:nil;
+
+   return (path!=nil)?[NSURL fileURLWithPath:path]:nil;
+}
+
 /* The named image resource of this bundle (any image type). */
 -(NSImage *)imageForResource:(NSString *)name {
    NSImage *cataloged=[[NSAssetCatalog catalogForBundle:self] imageNamed:name];

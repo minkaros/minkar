@@ -294,6 +294,9 @@ APPKIT_EXPORT NSImageName const NSImageNameStatusNone;
 @interface NSBundle (NSImage)
 - (NSString *)pathForImageResource:(NSString *)name;
 - (NSImage *)imageForResource:(NSString *)name;
+/* Minkar: the URL of the image resource pathForImageResource: finds (a
+   name with or without its extension), nil when there is none. */
+- (NSURL *)URLForImageResource:(NSString *)name;
 
 @end
 
