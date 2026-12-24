@@ -307,9 +307,120 @@ static BOOL hasKeyViewLoop(NSView *view);
 static NSWindow *_NSCursorAreaWindow=nil;
 static NSWindow *_NSMouseMovedWindow=nil;
 
+/* NSDisableScreenUpdates and NSEnableScreenUpdates (NSGraphics.m), and
+   -disableScreenUpdatesUntilFlush. While the count is above 0 a window
+   keeps for later what it would send the window server (its pixels, its
+   frame and level, its ordering in and out), so nothing in between
+   reaches the screen; when the count goes back to 0 every window sends
+   its last state at once. The window server has no freeze of its own, so
+   this covers this application's windows, not other applications'. The
+   state lives here, beside the windows, not in their instance variables. */
+@interface NSWindowScreenUpdatesPending : NSObject {
+@public
+   BOOL                 state;	/* frame, level, ordering out */
+   BOOL                 flush;	/* pixels */
+   BOOL                 order;	/* ordering in, where */
+   NSWindowOrderingMode place;
+   NSInteger            relativeTo;
+}
+@end
+
+@implementation NSWindowScreenUpdatesPending
+@end
+
+static NSInteger       screenUpdatesDisabled=0;
+static NSMutableArray *screenUpdatesWindows=nil;	/* retained until sent */
+static char            screenUpdatesPendingKey;
+static char            screenUpdatesUntilFlushKey;
+
+@interface NSWindow(ScreenUpdates)
+-(void)_sendHeldScreenUpdates:(NSWindowScreenUpdatesPending *)pending;
+-(void)_sendOrder:(NSWindowOrderingMode)place relativeTo:(NSInteger)relativeTo;
+-(BOOL)_endScreenUpdatesUntilFlush;
+-(BOOL)_updateWSState;
+@end
+
 @implementation NSWindow
 
 static char hidesWindowControlsKey;
+
++(BOOL)_screenUpdatesDisabled {
+   return screenUpdatesDisabled>0;
+}
+
++(void)_disableScreenUpdates {
+   @synchronized([NSWindow class]){
+    screenUpdatesDisabled++;
+   }
+}
+
+/* Every window's held state, in the order the windows were held. */
++(void)_sendHeldScreenUpdates {
+   NSArray *windows;
+
+   if(![NSThread isMainThread]){
+    [self performSelectorOnMainThread:@selector(_sendHeldScreenUpdates) withObject:nil waitUntilDone:NO];
+    return;
+   }
+   if(screenUpdatesDisabled>0)
+    return;
+   windows=screenUpdatesWindows;
+   screenUpdatesWindows=nil;
+   for(NSWindow *window in windows){
+    NSWindowScreenUpdatesPending *pending=[objc_getAssociatedObject(window,&screenUpdatesPendingKey) retain];
+
+    objc_setAssociatedObject(window,&screenUpdatesPendingKey,nil,OBJC_ASSOCIATION_RETAIN);
+    if(pending!=nil)
+     [window _sendHeldScreenUpdates:pending];
+    [pending release];
+   }
+   [windows release];
+}
+
+/* Unpaired calls (more enables than disables) are ignored. */
++(void)_enableScreenUpdates {
+   BOOL send=NO;
+
+   @synchronized([NSWindow class]){
+    if(screenUpdatesDisabled>0){
+     screenUpdatesDisabled--;
+     send=(screenUpdatesDisabled==0);
+    }
+   }
+   if(send)
+    [self _sendHeldScreenUpdates];
+}
+
+-(NSWindowScreenUpdatesPending *)_screenUpdatesPending {
+   NSWindowScreenUpdatesPending *pending=objc_getAssociatedObject(self,&screenUpdatesPendingKey);
+
+   if(pending==nil){
+    pending=[[NSWindowScreenUpdatesPending alloc] init];
+    objc_setAssociatedObject(self,&screenUpdatesPendingKey,pending,OBJC_ASSOCIATION_RETAIN);
+    [pending release];
+    if(screenUpdatesWindows==nil)
+     screenUpdatesWindows=[[NSMutableArray alloc] init];
+    [screenUpdatesWindows addObject:self];
+   }
+   return pending;
+}
+
+/* Held while screen updates are disabled (on the main thread, where
+   windows are drawn and ordered). */
+-(BOOL)_holdsScreenUpdates {
+   return screenUpdatesDisabled>0 && [NSThread isMainThread];
+}
+
+-(void)_sendHeldScreenUpdates:(NSWindowScreenUpdatesPending *)pending {
+   if(pending->state)
+    [self _updateWSState];
+   if(pending->flush){
+    _damageAll=YES;
+    [self flushWindow];
+   }
+   if(pending->order && _isVisible)
+    [self _sendOrder:pending->place relativeTo:pending->relativeTo];
+}
 
 -(void)_setHidesWindowControls:(BOOL)hides {
    objc_setAssociatedObject(self,&hidesWindowControlsKey,hides?(id)kCFBooleanTrue:nil,OBJC_ASSOCIATION_RETAIN);
@@ -2449,8 +2560,33 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
    }
 }
 
+/* Screen updates are disabled until this window is next flushed, as the
+   documentation says: what the window draws meanwhile appears with that
+   flush. A window that does not flush before the run loop's next pass
+   enables them again then, so the screen never stays frozen. Called again
+   before the flush, it changes nothing. */
 -(void)disableScreenUpdatesUntilFlush {
-   NSUnimplementedMethod();
+   if(![NSThread isMainThread] || objc_getAssociatedObject(self,&screenUpdatesUntilFlushKey)!=nil)
+    return;
+   objc_setAssociatedObject(self,&screenUpdatesUntilFlushKey,(id)kCFBooleanTrue,OBJC_ASSOCIATION_RETAIN);
+   [NSWindow _disableScreenUpdates];
+   [self performSelector:@selector(_endScreenUpdatesUntilFlush) withObject:nil afterDelay:0
+      inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
+}
+
+/* YES when ending it sent this window's held pixels already. */
+-(BOOL)_endScreenUpdatesUntilFlush {
+   NSWindowScreenUpdatesPending *pending;
+   BOOL                          sent;
+
+   if(objc_getAssociatedObject(self,&screenUpdatesUntilFlushKey)==nil)
+    return NO;
+   objc_setAssociatedObject(self,&screenUpdatesUntilFlushKey,nil,OBJC_ASSOCIATION_RETAIN);
+   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(_endScreenUpdatesUntilFlush) object:nil];
+   pending=objc_getAssociatedObject(self,&screenUpdatesPendingKey);
+   sent=(pending!=nil && pending->flush && screenUpdatesDisabled==1);
+   [NSWindow _enableScreenUpdates];
+   return sent;
 }
 
 -(void)useOptimizedDrawing:(BOOL)flag {
@@ -2505,6 +2641,12 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
 -(void)flushWindow {
     if(_flushDisabled > 0)
         _flushNeeded=YES;
+    else if([self _endScreenUpdatesUntilFlush])
+        return;
+    else if([self _holdsScreenUpdates]) {
+        _flushNeeded=YES;
+        [self _screenUpdatesPending]->flush=YES;
+    }
     else {
         _flushNeeded=NO;
         /* The frame the server waits for, with the picture drawn for it. */
@@ -2925,10 +3067,15 @@ static void sendAppearance(NSView *view,SEL selector) {
    }
 
    if(place != NSWindowOut) {
-       NSNumber *key = [NSNumber numberWithInt:_number];
-       SLSOrderWindow(slsWindowFor(_number), place == NSWindowAbove ? kSLSOrderAbove : kSLSOrderBelow,
-           relativeTo ? slsWindowFor(relativeTo) : 0);
-       [slsShown addObject:key];
+       if([self _holdsScreenUpdates]) {
+           NSWindowScreenUpdatesPending *pending = [self _screenUpdatesPending];
+
+           pending->order = YES;
+           pending->place = place;
+           pending->relativeTo = relativeTo;
+       }
+       else
+           [self _sendOrder:place relativeTo:relativeTo];
        /* Shown: its views' tracking areas are updated next. */
        [self _invalidateTrackingAreas];
        [self _checkBackingProperties];
@@ -4330,9 +4477,26 @@ static void slsCollectExcluded(NSView *view, NSSize size, SLSIntRect *rects, uin
     return slsWindowFor(_number);
 }
 
+-(void)_sendOrder:(NSWindowOrderingMode)place relativeTo:(NSInteger)relativeTo {
+    SLSOrderWindow(slsWindowFor(_number), place == NSWindowAbove ? kSLSOrderAbove : kSLSOrderBelow,
+        relativeTo ? slsWindowFor(relativeTo) : 0);
+    [slsShown addObject:[NSNumber numberWithInt:_number]];
+}
+
 -(BOOL)_updateWSState {
     SLSWindowID window = slsWindowFor(_number);
     NSNumber *key = [NSNumber numberWithInt:_number];
+
+    /* Screen updates disabled: sent when they are enabled again. Ordered
+       out meanwhile, an ordering in held before is dropped. */
+    if([self _holdsScreenUpdates]) {
+        NSWindowScreenUpdatesPending *pending = [self _screenUpdatesPending];
+
+        pending->state = YES;
+        if(_isVisible == NO || _isMiniaturized == YES)
+            pending->order = NO;
+        return YES;
+    }
 
     /* Only a frame the server does not have: a window the server moved
        while its app was busy keeps its new place, even if events
