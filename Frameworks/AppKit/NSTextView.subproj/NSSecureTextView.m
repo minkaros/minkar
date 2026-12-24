@@ -40,6 +40,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return NO;
 }
 
+/* Minkar: what it cannot write is not offered to Services; the rest of
+   the chain may be the requestor. */
+-validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType {
+   if(sendType!=nil)
+    return [[self nextResponder] validRequestorForSendType:sendType returnType:returnType];
+   return [super validRequestorForSendType:sendType returnType:returnType];
+}
+
 -(void)cut:sender {
 }
 
