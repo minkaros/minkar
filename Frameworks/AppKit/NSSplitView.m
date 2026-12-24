@@ -497,6 +497,10 @@ static float constrainTo(float value,float min,float max){
         }
     }
 
+    // The panes' outer edges, before the delegate's limits
+    CGFloat  lowEdge = minPosition;
+    CGFloat  highEdge = maxPosition;
+
     // Check in with the delegate and see if it wants to tweak the min and max
     
     if ([_delegate respondsToSelector: @selector(splitView:constrainMinCoordinate:ofSubviewAt:)] ||
@@ -515,6 +519,13 @@ static float constrainTo(float value,float min,float max){
         [_delegate splitView:self constrainMinCoordinate:&minPosition maxCoordinate:&maxPosition ofSubviewAt: index];
     }
     
+    /* A pane that can collapse does when the divider passes the halfway mark
+       between its minimum size and its edge, and comes back past it
+       (splitView:canCollapseSubview:'s documentation); at the edge itself it
+       has no size left, so it collapses there without a minimum too. */
+    CGFloat  lowHalf = (lowEdge + minPosition) / 2;
+    CGFloat  highHalf = (highEdge + maxPosition) / 2;
+
     // And if it wants to constrain the divider position
     BOOL delegateWantsTrackConstraining = [_delegate respondsToSelector:@selector(splitView:constrainSplitPosition:ofSubviewAt:)];
 
@@ -540,12 +551,12 @@ static float constrainTo(float value,float min,float max){
         resize1.size.width -= delta;
         
         if (checkWithDelegateAboutCollapsingViews) {
-            if (position < minPosition) {
+            if (position < lowHalf || position <= lowEdge) {
                 if ([_delegate splitView: self canCollapseSubview: subview0]) {
                     [subview0 setHidden: YES];
                     subviewsWereCollapsedOrExpanded = YES;
                 }
-            } else if (position > maxPosition) {
+            } else if (position > highHalf || position >= highEdge) {
                 if ([_delegate splitView: self canCollapseSubview: subview1]) {
                     [subview1 setHidden: YES];
                     subviewsWereCollapsedOrExpanded = YES;
@@ -554,10 +565,10 @@ static float constrainTo(float value,float min,float max){
         }
         
         // But make sure collapsed views can reappear
-        if (position > minPosition && [subview0 isHidden]) {
+        if (position > lowHalf && position > lowEdge && [subview0 isHidden]) {
             [subview0 setHidden: NO];
             subviewsWereCollapsedOrExpanded = YES;
-        } else if (position < maxPosition && [subview1 isHidden]) {
+        } else if (position < highHalf && position < highEdge && [subview1 isHidden]) {
             [subview1 setHidden: NO];
             subviewsWereCollapsedOrExpanded = YES;
         }
@@ -582,12 +593,12 @@ static float constrainTo(float value,float min,float max){
         resize1.size.height -= delta;
         
         if (checkWithDelegateAboutCollapsingViews) {
-            if (position < minPosition) {
+            if (position < lowHalf || position <= lowEdge) {
                 if ([_delegate splitView: self canCollapseSubview: subview0]) {
                     [subview0 setHidden: YES];
                     subviewsWereCollapsedOrExpanded = YES;
                 }
-            } else if (position > maxPosition) {
+            } else if (position > highHalf || position >= highEdge) {
                 if ([_delegate splitView: self canCollapseSubview: subview1]) {
                     [subview1 setHidden: YES];
                     subviewsWereCollapsedOrExpanded = YES;
@@ -596,10 +607,10 @@ static float constrainTo(float value,float min,float max){
         }
         
         // But make sure collapsed views can reappear
-        if (position > minPosition && [subview0 isHidden]) {
+        if (position > lowHalf && position > lowEdge && [subview0 isHidden]) {
             [subview0 setHidden: NO];
             subviewsWereCollapsedOrExpanded = YES;
-        } else if (position < maxPosition && [subview1 isHidden]) {
+        } else if (position < highHalf && position < highEdge && [subview1 isHidden]) {
             [subview1 setHidden: NO];
             subviewsWereCollapsedOrExpanded = YES;
         }
