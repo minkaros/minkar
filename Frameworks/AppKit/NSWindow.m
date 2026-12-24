@@ -1093,8 +1093,13 @@ static char preventsTerminationKey;
    return _alphaValue;
 }
 
+static char depthLimitKey;
+
+/* What setDepthLimit: kept, else 0 (the default, +defaultDepthLimit). */
 -(NSWindowDepth)depthLimit {
-   return 0;
+   NSNumber *value=objc_getAssociatedObject(self,&depthLimitKey);
+
+   return (value!=nil)?(NSWindowDepth)[value intValue]:[[self class] defaultDepthLimit];
 }
 
 -(NSSize)resizeIncrements {
@@ -1841,7 +1846,11 @@ static char collectionBehaviorKey;
    _contentResizeIncrements=value;
 }
 
+/* Kept and given back by -depthLimit. The window server composites
+   every window's 32-bit pixels and has no depth of its own per window, so
+   the limit changes nothing on screen: like a stub, it says so once. */
 -(void)setDepthLimit:(NSWindowDepth)value {
+   objc_setAssociatedObject(self,&depthLimitKey,(value!=0)?[NSNumber numberWithInt:(int)value]:nil,OBJC_ASSOCIATION_RETAIN);
    NSUnimplementedMethod();
 }
 
