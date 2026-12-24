@@ -21,6 +21,7 @@ SRCS = \
     NSAnimation/NSViewAnimation.m \
     NSApplication.m \
     NSApplicationScripting.m \
+    NSServices.m \
     NSLayoutProfile.m \
     NSAttributedString.m \
     NSBezierPath.m \
