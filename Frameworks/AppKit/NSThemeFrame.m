@@ -483,7 +483,9 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
 
     // let's round these corners
     float radius = NSWindowCornerRadius;
-    NSRect titlebar = NSMakeRect(0, NSMaxY([self bounds]) - NSWindowTitleHeight, NSWidth([self bounds]), NSWindowTitleHeight);
+    /* The title bar, or the unified row with the toolbar in it. */
+    CGFloat titlebarHeight = [window _usesUnifiedToolbarRow] ? [window _unifiedRowHeight] : NSWindowTitleHeight;
+    NSRect titlebar = NSMakeRect(0, NSMaxY([self bounds]) - titlebarHeight, NSWidth([self bounds]), titlebarHeight);
 
     /* A rect inside the frame, away from its corners, is filled plainly and
        has no title bar to draw: a small redraw in the content need not fill
@@ -564,7 +566,8 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
     }
 
     NSString *t = [window title];
-    if(t && [window titleVisibility] == NSWindowTitleVisible) {
+    /* The unified row hides the title (the maintainer, 23 Dec 2026). */
+    if(t && [window titleVisibility] == NSWindowTitleVisible && ![window _usesUnifiedToolbarRow]) {
         NSDictionary *attrs = @{
             NSFontAttributeName : [NSFont systemFontOfSize:13.0],
             NSForegroundColorAttributeName : _NSSystemAppearanceIsDark() || _NSAppearanceThemeActive()
@@ -636,8 +639,40 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
      contentView=view;
    }
 
+   /* A toolbar that is not shown takes no room. */
+   if([toolbarView isHidden])
+    toolbarView=nil;
    NSRect toolbarFrame=(toolbarView!=nil)?[toolbarView frame]:NSZeroRect;
    NSRect contentFrame=[[[self window] class] contentRectForFrameRect:[self bounds] styleMask:[[self window] styleMask]];
+   BOOL   unified=(toolbarView!=nil && [[self window] _usesUnifiedToolbarRow]);
+   CGFloat rowHeight=unified?[[self window] _unifiedRowHeight]:NSWindowTitleHeight;
+
+   if(unified){
+    /* The unified row: the toolbar in the title bar's row, after the
+       window's buttons and before the right accessories, the content
+       right under it. */
+    CGFloat leading=NSWindowControlLeft+3*NSWindowControlDiameter+2*NSWindowControlSpacing+5;
+    CGFloat trailing=0;
+
+    for(NSTitlebarAccessoryViewController *accessory in accessories){
+     if(![accessory isHidden] && ([accessory layoutAttribute]==NSLayoutAttributeRight ||
+        [accessory layoutAttribute]==NSLayoutAttributeTrailing))
+      trailing+=NSWidth([[accessory _titlebarContainerView] frame]);
+     else if(![accessory isHidden] && ([accessory layoutAttribute]==NSLayoutAttributeLeft ||
+        [accessory layoutAttribute]==NSLayoutAttributeLeading))
+      leading+=NSWidth([[accessory _titlebarContainerView] frame]);
+    }
+    if(trailing>0)
+     trailing+=8;
+    toolbarFrame.origin.x=NSMinX(contentFrame)+leading;
+    toolbarFrame.size.width=MAX(0,NSWidth(contentFrame)-leading-trailing);
+    toolbarFrame.origin.y=NSMaxY([self bounds])-rowHeight;
+    toolbarFrame.size.height=rowHeight;
+    contentFrame.size.height=NSMinY(toolbarFrame)-NSMinY(contentFrame);
+    [toolbarView setFrame:toolbarFrame];
+    [toolbarView layoutViews];
+   }
+   else {
    toolbarFrame.origin.y=NSMaxY(contentFrame)-toolbarFrame.size.height;
    toolbarFrame.origin.x=contentFrame.origin.x;
    toolbarFrame.size.width=contentFrame.size.width;
@@ -646,6 +681,7 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
    [toolbarView layoutViews];
 
    contentFrame.size.height-=toolbarFrame.size.height;
+   }
    if(tabBar!=nil){
     contentFrame.size.height-=NSWindowTabBarHeight;
     [tabBar setFrame:NSMakeRect(contentFrame.origin.x,NSMaxY(contentFrame),contentFrame.size.width,NSWindowTabBarHeight)];
@@ -666,15 +702,19 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
     }
     [view setHidden:NO];
     switch([accessory layoutAttribute]){
+     /* In the title bar, or centered in the unified row: left ones after
+        the window's buttons there. */
      case NSLayoutAttributeLeft:
      case NSLayoutAttributeLeading:
-      frame=NSMakeRect(left,titleTop-NSWindowTitleHeight,NSWidth(frame),NSWindowTitleHeight);
+      if(unified && left<NSWindowControlLeft+3*NSWindowControlDiameter+2*NSWindowControlSpacing+5)
+       left=NSWindowControlLeft+3*NSWindowControlDiameter+2*NSWindowControlSpacing+5;
+      frame=NSMakeRect(left,titleTop-(rowHeight+NSWindowTitleHeight)/2,NSWidth(frame),NSWindowTitleHeight);
       left+=NSWidth(frame);
       break;
      case NSLayoutAttributeRight:
      case NSLayoutAttributeTrailing:
       right-=NSWidth(frame);
-      frame=NSMakeRect(right,titleTop-NSWindowTitleHeight,NSWidth(frame),NSWindowTitleHeight);
+      frame=NSMakeRect(right,titleTop-(rowHeight+NSWindowTitleHeight)/2,NSWidth(frame),NSWindowTitleHeight);
       break;
      default:
       frame=NSMakeRect(contentFrame.origin.x,top-NSHeight(frame),contentFrame.size.width,NSHeight(frame));
@@ -697,6 +737,9 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
 
     if(([window styleMask] & NSWindowStyleMaskFullSizeContentView) && [window _titlebarHeight] > 0)
         return [window _titlebarHeight];
+    /* The unified row: the buttons centered in it. */
+    if([window _usesUnifiedToolbarRow])
+        return [window _unifiedRowHeight];
     return NSWindowTitleHeight;
 }
 
