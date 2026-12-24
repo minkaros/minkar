@@ -147,12 +147,15 @@ setError(CFErrorRef *outError, OSStatus status)
 
 /* -- LSInfo.h -- */
 
+static LSSessionPath *copyURLHandlers(CFURLRef url, LSRolesMask roles, uint32_t *count,
+    OSStatus *status);
+
 CFURLRef
 LSCopyDefaultApplicationURLForURL(CFURLRef inURL, LSRolesMask inRoleMask, CFErrorRef *outError)
 {
 	uint32_t count;
 	OSStatus status;
-	LSSessionPath *apps = copyHandlers(inURL, inRoleMask, &count, &status);
+	LSSessionPath *apps = copyURLHandlers(inURL, inRoleMask, &count, &status);
 	CFURLRef app = NULL;
 
 	if (apps != NULL && count > 0)
@@ -168,7 +171,7 @@ LSCopyApplicationURLsForURL(CFURLRef inURL, LSRolesMask inRoleMask)
 {
 	uint32_t count;
 	OSStatus status;
-	LSSessionPath *apps = copyHandlers(inURL, inRoleMask, &count, &status);
+	LSSessionPath *apps = copyURLHandlers(inURL, inRoleMask, &count, &status);
 
 	if (apps == NULL || count == 0) {
 		free(apps);
@@ -415,6 +418,69 @@ copySchemeHandlers(CFStringRef scheme, uint32_t *count, OSStatus *status)
 		return NULL;
 	}
 	return apps;
+}
+
+/* The applications for a URL, best first, as opening it chooses them
+ * (openFromSpec): for a file, the user's application for its content type
+ * and then those for its kind; for any other URL, the user's application
+ * for its scheme and then those that declare the scheme. Each once. */
+static LSSessionPath *
+copyURLHandlers(CFURLRef url, LSRolesMask roles, uint32_t *count, OSStatus *status)
+{
+	char path[1024], chosen[1024];
+	LSSessionPath *found, *all;
+	uint32_t n = 0;
+	Boolean haveChoice = false;
+
+	*count = 0;
+	if (url == NULL) {
+		*status = kLSDataErr;
+		return NULL;
+	}
+	/* By the scheme, as openFromSpec does: a file system representation
+	 * comes out of any URL. */
+	CFStringRef scheme = CFURLCopyScheme(url);
+	Boolean isFile = scheme == NULL ||
+	    CFStringCompare(scheme, CFSTR("file"), kCFCompareCaseInsensitive) == kCFCompareEqualTo;
+	if (isFile) {
+		if (scheme != NULL)
+			CFRelease(scheme);
+		if (!copyPath(url, path)) {
+			*status = kLSDataErr;
+			return NULL;
+		}
+		CFStringRef extension = CFURLCopyPathExtension(url);
+		CFStringRef type = extension != NULL ? UTTypeCreatePreferredIdentifierForTag(
+		    kUTTagClassFilenameExtension, extension, NULL) : NULL;
+		haveChoice = type != NULL && userHandlerPath(kHandlerTypeKey, type, chosen);
+		if (type != NULL)
+			CFRelease(type);
+		if (extension != NULL)
+			CFRelease(extension);
+		found = copyHandlers(url, roles, &n, status);
+	} else {
+		haveChoice = userHandlerPath(kHandlerSchemeKey, scheme, chosen);
+		found = copySchemeHandlers(scheme, &n, status);
+		CFRelease(scheme);
+	}
+	if (!haveChoice) {
+		*count = n;
+		return found;
+	}
+	all = calloc((size_t)n + 1, sizeof(LSSessionPath));
+	if (all == NULL) {
+		free(found);
+		*status = memFullErr;
+		return NULL;
+	}
+	strlcpy(all[0].path, chosen, sizeof(all[0].path));
+	*count = 1;
+	for (uint32_t i = 0; found != NULL && i < n; i++)
+		if (strcmp(found[i].path, chosen) != 0)
+			all[(*count)++] = found[i];
+	free(found);
+	*status = noErr;
+	return all;
 }
 
 CFArrayRef
