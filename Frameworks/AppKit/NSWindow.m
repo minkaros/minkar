@@ -3530,9 +3530,18 @@ static void sendAppearance(NSView *view,SEL selector) {
    [[NSDraggingManager draggingManager] dragImage:image at:location offset:offset event:event pasteboard:pasteboard source:source slideBack:slideBack];
 }
 
+/* The window's delegate when it answers (and is not a responder of the
+   chain already), then the rest of the chain. */
 -validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType {
-   NSUnimplementedMethod();
-   return nil;
+   id delegate=[self delegate];
+
+   if(delegate!=nil && ![delegate isKindOfClass:[NSResponder class]] &&
+      [delegate respondsToSelector:@selector(validRequestorForSendType:returnType:)]){
+    id requestor=[delegate validRequestorForSendType:sendType returnType:returnType];
+    if(requestor!=nil)
+     return requestor;
+   }
+   return [super validRequestorForSendType:sendType returnType:returnType];
 }
 
 -(void)update {

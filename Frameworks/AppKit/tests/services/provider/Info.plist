@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>ServicesTestProvider</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.minkar.tests.ServicesTestProvider</string>
+	<key>CFBundleName</key>
+	<string>ServicesTestProvider</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSServices</key>
+	<array>
+		<!-- Text, with a return type and a menu path with "/". -->
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Services Test/Make Upper Case</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>makeUpperCase</string>
+			<key>NSPortName</key>
+			<string>ServicesTestProvider</string>
+			<key>NSSendTypes</key>
+			<array>
+				<string>NSStringPboardType</string>
+			</array>
+			<key>NSReturnTypes</key>
+			<array>
+				<string>NSStringPboardType</string>
+			</array>
+			<key>NSUserData</key>
+			<string>upper</string>
+		</dict>
+		<!-- Files, without a return type; the port name left out. -->
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Count Services Test Files</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>countFiles</string>
+			<key>NSSendTypes</key>
+			<array>
+				<string>NSFilenamesPboardType</string>
+			</array>
+			<key>NSUserData</key>
+			<string>files</string>
+		</dict>
+		<!-- Text, whose provider always gives an error. -->
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>Services Test/Fail Always</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>failAlways</string>
+			<key>NSSendTypes</key>
+			<array>
+				<string>NSStringPboardType</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

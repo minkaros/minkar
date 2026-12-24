@@ -11,6 +11,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSMenu.h>
 #import <AppKit/NSMenuItem.h>
 #import <AppKit/NSApplication.h>
+#import "NSServices_private.h"
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSRaise.h>
@@ -107,10 +108,13 @@ static const CGFloat kCalloutShadowMargin = 12;
    minimumWidth wide. Then tracks it and, with perform, sends the chosen
    item's action; the item chosen, or nil. */
 -(BOOL)_hasItemsToShow {
-   return [_itemArray count]>0 || [_delegate respondsToSelector:@selector(menuNeedsUpdate:)];
+   return [_itemArray count]>0 || [_delegate respondsToSelector:@selector(menuNeedsUpdate:)] ||
+      _NSServicesMenuIsServicesMenu(self);
 }
 
 -(BOOL)_fillToOpen {
+   /* The Services menu fills itself (NSServices.m). */
+   _NSServicesMenuUpdate(self);
    if([_itemArray count]==0 && [_delegate respondsToSelector:@selector(menuNeedsUpdate:)])
     [_delegate menuNeedsUpdate:self];
    return [_itemArray count]>0;
@@ -578,6 +582,7 @@ BOOL itemIsEnabled(NSMenuItem *item) {
 }
 
 -(void)update {
+    _NSServicesMenuUpdate(self);
     if ([_delegate respondsToSelector:@selector(menuNeedsUpdate:)]) {
         [_delegate menuNeedsUpdate:self];
     }

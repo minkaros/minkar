@@ -17,6 +17,10 @@
  * whose document types name that type or one it conforms to (the closer
  * the better), then by rank, then the system's own before the others,
  * then by folder.
+ *
+ * Since interface version 6 it also keeps the services each application
+ * offers (NSServices in its Info.plist; LSDBCopyServices), for AppKit's
+ * Services menu and NSPerformService.
  */
 
 #include <CoreFoundation/CoreFoundation.h>
@@ -59,6 +63,7 @@ typedef struct {
 	Type	*declared;	/* exported, then imported */
 	unsigned declaredCount;
 	char	*schemes[MAX_LIST];	/* CFBundleURLTypes' schemes, lower case */
+	CFArrayRef services;	/* NSServices' entries, completed (readServices) */
 } App;
 
 /* The folders, in the order their applications are preferred. */
@@ -413,6 +418,83 @@ readDeclarations(App *app, CFTypeRef list)
 	}
 }
 
+/* -- Services -- */
+
+/* The name an application's services are asked for by when an entry
+ * gives no NSPortName: the application's name (the Information Property
+ * List Key Reference: NSPortName is usually the application's name), as
+ * its bundle names it, else its folder's name without ".app". */
+static CFStringRef
+copyAppName(CFDictionaryRef info, const char *path)
+{
+	CFTypeRef name = CFDictionaryGetValue(info, CFSTR("CFBundleName"));
+	if (name == NULL || CFGetTypeID(name) != CFStringGetTypeID() || CFStringGetLength(name) == 0)
+		name = CFDictionaryGetValue(info, CFSTR("CFBundleExecutable"));
+	if (name != NULL && CFGetTypeID(name) == CFStringGetTypeID() && CFStringGetLength(name) > 0)
+		return CFRetain(name);
+	const char *base = strrchr(path, '/');
+	base = base != NULL ? base + 1 : path;
+	size_t n = strlen(base);
+	if (n > 4 && strcasecmp(base + n - 4, ".app") == 0)
+		n -= 4;
+	return CFStringCreateWithBytes(NULL, (const UInt8 *)base, (CFIndex)n,
+	    kCFStringEncodingUTF8, false);
+}
+
+static int
+isString(CFTypeRef v)
+{
+	return v != NULL && CFGetTypeID(v) == CFStringGetTypeID() && CFStringGetLength(v) > 0;
+}
+
+/* NSServices: each entry that names a message (NSMessage) and a menu item
+ * (NSMenuItem's "default") is kept as written, with what the reader needs
+ * added: NSPortName when it is left out, and the application's path and
+ * identifier (NSBundlePath, NSBundleIdentifier, keys of this daemon's own
+ * that no Info.plist uses). Types, user data, timeouts, key equivalents
+ * and contexts are read by AppKit. */
+static CFArrayRef
+readServices(CFDictionaryRef info, const char *path)
+{
+	CFArrayRef list = CFDictionaryGetValue(info, CFSTR("NSServices"));
+
+	if (list == NULL || CFGetTypeID(list) != CFArrayGetTypeID() || CFArrayGetCount(list) == 0)
+		return NULL;
+	CFMutableArrayRef services = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+	CFStringRef appName = copyAppName(info, path);
+	CFStringRef bundlePath = CFStringCreateWithCString(NULL, path, kCFStringEncodingUTF8);
+	CFTypeRef bundleID = CFDictionaryGetValue(info, CFSTR("CFBundleIdentifier"));
+
+	for (CFIndex i = 0; i < CFArrayGetCount(list); i++) {
+		CFDictionaryRef d = CFArrayGetValueAtIndex(list, i);
+		if (CFGetTypeID(d) != CFDictionaryGetTypeID() ||
+		    !isString(CFDictionaryGetValue(d, CFSTR("NSMessage"))))
+			continue;
+		CFDictionaryRef item = CFDictionaryGetValue(d, CFSTR("NSMenuItem"));
+		if (item == NULL || CFGetTypeID(item) != CFDictionaryGetTypeID() ||
+		    !isString(CFDictionaryGetValue(item, CFSTR("default"))))
+			continue;
+		CFMutableDictionaryRef s = CFDictionaryCreateMutableCopy(NULL, 0, d);
+		if (!isString(CFDictionaryGetValue(s, CFSTR("NSPortName"))) && appName != NULL)
+			CFDictionarySetValue(s, CFSTR("NSPortName"), appName);
+		if (bundlePath != NULL)
+			CFDictionarySetValue(s, CFSTR("NSBundlePath"), bundlePath);
+		if (isString(bundleID))
+			CFDictionarySetValue(s, CFSTR("NSBundleIdentifier"), bundleID);
+		CFArrayAppendValue(services, s);
+		CFRelease(s);
+	}
+	if (appName != NULL)
+		CFRelease(appName);
+	if (bundlePath != NULL)
+		CFRelease(bundlePath);
+	if (CFArrayGetCount(services) == 0) {
+		CFRelease(services);
+		return NULL;
+	}
+	return services;
+}
+
 /* An application bundle into a record; 0 when it is one. */
 static int
 readApp(App *app, const char *path, int folder)
@@ -458,6 +540,7 @@ readApp(App *app, const char *path, int folder)
 	app->schemes[schemes] = NULL;
 	readDeclarations(app, CFDictionaryGetValue(info, CFSTR("UTExportedTypeDeclarations")));
 	readDeclarations(app, CFDictionaryGetValue(info, CFSTR("UTImportedTypeDeclarations")));
+	app->services = readServices(info, path);
 	CFRelease(info);
 	return 0;
 }
@@ -480,6 +563,8 @@ freeApp(App *app)
 		free(app->declared[i].description);
 	}
 	free(app->declared);
+	if (app->services != NULL)
+		CFRelease(app->services);
 }
 
 static int
@@ -897,4 +982,29 @@ LSDBRegister(const char *path)
 	}
 	scan();
 	return 0;
+}
+
+/* Reads every application again (NSUpdateDynamicServices). */
+void
+LSDBRescan(void)
+{
+	LSDBRefresh();
+	scan();
+}
+
+/* The services of every application, as a binary property list: an array
+ * of NSServices entries (readServices), in the applications' order. */
+CFDataRef
+LSDBCopyServices(void)
+{
+	CFMutableArrayRef all = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+
+	for (unsigned a = 0; a < appCount; a++)
+		if (apps[a].services != NULL)
+			CFArrayAppendArray(all, apps[a].services,
+			    CFRangeMake(0, CFArrayGetCount(apps[a].services)));
+	CFDataRef data = CFPropertyListCreateData(NULL, all, kCFPropertyListBinaryFormat_v1_0, 0,
+	    NULL);
+	CFRelease(all);
+	return data;
 }
