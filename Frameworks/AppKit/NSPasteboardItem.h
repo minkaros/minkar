@@ -4,7 +4,8 @@
  * Part of Minkar.
  *
  * NSPasteboardItem (API 19): one item's data in several types, written
- * with writeObjects: and read back from pasteboardItems.
+ * with writeObjects: (one item per object) and read back from
+ * pasteboardItems, item by item.
  */
 
 #import <Foundation/Foundation.h>
@@ -39,6 +40,11 @@
 @end
 
 @interface NSPasteboard (NSPasteboardItems)
-/* The pasteboard's content as one item with all its types. */
+/* The pasteboard's items, in the order they were written, each with its
+   own types and data. */
 @property (readonly, copy) NSArray<NSPasteboardItem *> *pasteboardItems;
+/* An item's index among them (an item from pasteboardItems, or one this
+   process wrote with writeObjects:), NSNotFound when it is not one of
+   them now. */
+- (NSUInteger)indexOfPasteboardItem:(NSPasteboardItem *)pasteboardItem;
 @end

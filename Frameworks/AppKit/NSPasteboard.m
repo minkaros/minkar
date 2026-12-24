@@ -177,17 +177,30 @@ static BOOL nameFits(NSString *name, char *out) {
 }
 
 @interface NSPasteboard () {
-   NSMutableDictionary *_promised;   /* type -> the writer that gives it */
+   NSMutableDictionary *_promised;   /* item (NSNumber) -> type -> the writer that gives it */
 }
--(BOOL)_provideLocally:(NSString *)type;
+-(BOOL)_provideLocally:(NSString *)type item:(NSInteger)item;
 -(NSInteger)_ownChangeCount;
--(NSData *)_serverDataForType:(NSString *)type result:(int32_t *)result;
+-(NSData *)_serverDataForType:(NSString *)type item:(NSInteger)item result:(int32_t *)result
+   found:(NSInteger *)found;
+-(NSData *)_dataForType:(NSString *)type item:(NSInteger)item;
+-(NSArray *)_itemTypes;
+-(BOOL)_declaredStillCurrent;
 @end
 
 @interface NSPasteboardItem (NSPasteboardPromises)
 -(id)_dataProviderForType:(NSPasteboardType)type;
 -(id)_storedValueForType:(NSPasteboardType)type;
 @end
+
+/* NSPasteboardItem.m: where an item is on a pasteboard (its index, for
+   the change count it was written or read at), and the items a
+   pasteboard's server items are read as. */
+void _NSPasteboardItemSetPlace(NSPasteboardItem *item, NSPasteboard *pasteboard, NSInteger index,
+   NSInteger changeCount);
+NSInteger _NSPasteboardItemIndexOn(NSPasteboardItem *item, NSPasteboard *pasteboard);
+NSPasteboardItem *_NSPasteboardItemReadFrom(NSPasteboard *pasteboard, NSInteger index,
+   NSArray *types, NSInteger changeCount);
 
 /* ---- This process's provider port ---- */
 
@@ -251,6 +264,12 @@ void _NSPasteboardServeInRunLoopMode(CFStringRef mode) {
 
 static NSMutableDictionary *sPasteboards;
 
+/* The item a data provider of this process is giving data for: the
+   pasteboard's setData:forType: and the like write to it, rather than
+   to the first item, while the provider runs. */
+static NSPasteboard *sProvidingPasteboard;
+static NSInteger sProvidingItem;
+
 +(NSPasteboard *)generalPasteboard {
    return [self pasteboardWithName:NSPasteboardNameGeneral];
 }
@@ -312,9 +331,34 @@ static NSMutableDictionary *sPasteboards;
    return _changeCount;
 }
 
+/* Whether what this process wrote last is still the pasteboard's. */
+-(BOOL)_ownsCurrent {
+   return _changeCount != 0 && [self changeCount] == _changeCount;
+}
+
 /* Whether this process still owns what it declared last. */
 -(BOOL)_declaredStillCurrent {
-   return [_declaredTypes count] > 0 && [self changeCount] == _changeCount;
+   return [_declaredTypes count] > 0 && [self _ownsCurrent];
+}
+
+/* The data providers of the items this process wrote, told that the
+   pasteboard no longer needs them (once each). */
+-(void)_finishProviders {
+   NSMutableArray *told = [NSMutableArray array];
+   for (NSDictionary *byType in [_promised allValues])
+      for (id writer in [byType allValues]) {
+         if (![writer isKindOfClass:[NSPasteboardItem class]])
+            continue;
+         for (NSString *t in [writer types]) {
+            id provider = [writer _dataProviderForType:t];
+            if (provider == nil || [told indexOfObjectIdenticalTo:provider] != NSNotFound)
+               continue;
+            [told addObject:provider];
+         }
+      }
+   for (id provider in told)
+      if ([provider respondsToSelector:@selector(pasteboardFinishedWithDataProvider:)])
+         [provider pasteboardFinishedWithDataProvider:self];
 }
 
 -(NSInteger)clearContents {
@@ -326,15 +370,18 @@ static NSMutableDictionary *sPasteboards;
    _owner = nil;
    _changeCount = count;
    [_declaredTypes removeAllObjects];
-   [_promised removeAllObjects];
+   [self _finishProviders];
+   [_promised release];
+   _promised = nil;
    if (previous != nil && [previous respondsToSelector:@selector(pasteboardChangedOwner:)])
       [previous pasteboardChangedOwner:self];
    [previous release];
    return count;
 }
 
-/* Types given later, promised to the server with this process's port. */
--(void)_promiseTypes:(NSArray *)types {
+/* Types an item gives later, promised to the server with this process's
+   port. */
+-(void)_promiseTypes:(NSArray *)types item:(NSInteger)item {
    NSMutableData *kinds = [NSMutableData data];
    pb_name_t n;
    int32_t result = -1;
@@ -349,15 +396,15 @@ static NSMutableDictionary *sPasteboards;
        mach_port_insert_right(mach_task_self(), port, port, MACH_MSG_TYPE_MAKE_SEND) != KERN_SUCCESS)
       return;
    /* The send right goes with the message; not sent, it is still ours. */
-   if (PB_CALL(pb_promise(server, n, (int32_t)_changeCount, (uint8_t *)[kinds bytes],
+   if (PB_CALL(pb_promise(server, n, (int32_t)_changeCount, (int32_t)item, (uint8_t *)[kinds bytes],
        (mach_msg_type_number_t)[kinds length], port, &result)) == MACH_SEND_INVALID_DEST)
       mach_port_deallocate(mach_task_self(), port);
 }
 
-/* The types of an owner that gives data later. */
+/* The types of an owner that gives data later: the first item's. */
 -(void)_promiseOwnerTypes:(NSArray *)types {
    if ([_owner respondsToSelector:@selector(pasteboard:provideDataForType:)])
-      [self _promiseTypes:types];
+      [self _promiseTypes:types item:0];
 }
 
 -(NSInteger)declareTypes:(NSArray *)types owner:(id)owner {
@@ -368,6 +415,12 @@ static NSMutableDictionary *sPasteboards;
          [_declaredTypes addObject:canonicalType(t)];
    [self _promiseOwnerTypes:types];
    return count;
+}
+
+/* Writing without a clear of this process's own: onto what is there. */
+-(void)_adoptChangeCount {
+   if (![self _ownsCurrent])
+      _changeCount = [self changeCount];
 }
 
 -(NSInteger)addTypes:(NSArray *)types owner:(id)owner {
@@ -385,37 +438,77 @@ static NSMutableDictionary *sPasteboards;
    return _changeCount;
 }
 
--(NSArray *)_serverTypes {
+/* Each item's types as the server holds them (identifiers), item by item. */
+-(NSArray *)_serverItems {
    pb_name_t n;
    uint8_t *list = NULL;
    mach_msg_type_number_t len = 0;
    int32_t count = 0;
-   NSMutableArray *types = [NSMutableArray array];
+   NSMutableArray *items = [NSMutableArray array];
 
    if (!nameFits(_name, n) ||
        PB_CALL(pb_types(server, n, &list, &len, &count)) != KERN_SUCCESS)
-      return types;
+      return items;
+   NSMutableArray *types = [NSMutableArray array];
    for (size_t at = 0; at < len; ) {
       size_t l = strnlen((const char *)list + at, len - at);
-      NSString *t = [[NSString alloc] initWithBytes:list + at length:l
-                                           encoding:NSUTF8StringEncoding];
-      if (t != nil)
-         [types addObject:t];
-      [t release];
+      if (l == 0) {
+         /* An item's end. */
+         [items addObject:types];
+         types = [NSMutableArray array];
+      } else {
+         NSString *t = [[NSString alloc] initWithBytes:list + at length:l
+                                              encoding:NSUTF8StringEncoding];
+         if (t != nil)
+            [types addObject:t];
+         [t release];
+      }
       at += l + 1;
    }
    if (list != NULL)
       vm_deallocate(mach_task_self(), (vm_address_t)list, len);
-   return types;
+   return items;
 }
 
-/* The types as identifiers: written ones, and declared ones still ours. */
+static BOOL anyItemHas(NSArray *items, NSString *type) {
+   for (NSArray *types in items)
+      if ([types containsObject:type])
+         return YES;
+   return NO;
+}
+
+/* The items' types, with the files of a list of paths (NSFilenamesPboardType,
+   maybe promised) as items of their own first: a writer of such a list
+   adds one public.file-url item per file (setData:forType:), so it is
+   read once if no item has one yet. */
+-(NSArray *)_itemTypes {
+   NSArray *items = [self _serverItems];
+   if ([items count] > 0 && [[items objectAtIndex:0] containsObject:NSFilenamesPboardType] &&
+       !anyItemHas(items, NSPasteboardTypeFileURL)) {
+      [self dataForType:NSFilenamesPboardType];
+      items = [self _serverItems];
+   }
+   return items;
+}
+
+/* The types as identifiers: every item's, in the order they first appear,
+   declared ones still ours, and the two names of files (a list of paths,
+   file URLs) for each other. */
 -(NSArray *)_canonicalTypes {
-   NSMutableArray *types = [NSMutableArray arrayWithArray:[self _serverTypes]];
+   NSArray *items = [self _serverItems];
+   NSMutableArray *types = [NSMutableArray array];
+   for (NSArray *itemTypes in items)
+      for (NSString *t in itemTypes)
+         if (![types containsObject:t])
+            [types addObject:t];
    if ([self _declaredStillCurrent])
       for (NSString *t in _declaredTypes)
          if (![types containsObject:t])
             [types addObject:t];
+   if ([types containsObject:NSPasteboardTypeFileURL] && ![types containsObject:NSFilenamesPboardType])
+      [types addObject:NSFilenamesPboardType];
+   if ([types containsObject:NSFilenamesPboardType] && ![types containsObject:NSPasteboardTypeFileURL])
+      [types addObject:NSPasteboardTypeFileURL];
    return types;
 }
 
@@ -438,86 +531,180 @@ static NSMutableDictionary *sPasteboards;
    return nil;
 }
 
-/* The type's data in the server; result: 0 there, 1 promised, -1 neither. */
--(NSData *)_serverDataForType:(NSString *)type result:(int32_t *)out {
+/* The type's data in the server, in an item or (item -1) in the first
+   that has it; result: 0 there, 1 promised, -1 neither; found: the item. */
+-(NSData *)_serverDataForType:(NSString *)type item:(NSInteger)item result:(int32_t *)out
+   found:(NSInteger *)foundOut {
    pb_name_t n, k;
    uint8_t *bytes = NULL;
    mach_msg_type_number_t len = 0;
-   int32_t result = -1;
+   int32_t result = -1, found = -1;
 
    if (out != NULL)
       *out = -1;
+   if (foundOut != NULL)
+      *foundOut = -1;
    if (!nameFits(_name, n) || !nameFits(canonicalType(type), k) ||
-       PB_CALL(pb_get_data(server, n, k, &bytes, &len, &result)) != KERN_SUCCESS)
+       PB_CALL(pb_get_data(server, n, (int32_t)item, k, &bytes, &len, &result, &found)) != KERN_SUCCESS)
       return nil;
    if (out != NULL)
       *out = result;
-   if (result != 0)
+   if (foundOut != NULL)
+      *foundOut = found;
+   if (result != 0) {
+      if (bytes != NULL)
+         vm_deallocate(mach_task_self(), (vm_address_t)bytes, len);
       return nil;
+   }
    NSData *data = [NSData dataWithBytes:bytes length:len];
    if (bytes != NULL)
       vm_deallocate(mach_task_self(), (vm_address_t)bytes, len);
    return data;
 }
 
--(void)_writeValue:(id)value forType:(NSString *)type {
-   if ([value isKindOfClass:[NSData class]])
-      [self setData:value forType:type];
-   else if ([value isKindOfClass:[NSString class]])
-      [self setString:value forType:type];
-   else if (value != nil)
-      [self setPropertyList:value forType:type];
+/* A type's data in an item, its provider asked if it is promised (in this
+   process, or in the one that promised it). */
+-(NSData *)_dataForType:(NSString *)type item:(NSInteger)item {
+   int32_t result;
+   NSInteger found;
+   NSData *data = [self _serverDataForType:type item:item result:&result found:&found];
+
+   if (data == nil && result == 1 && found >= 0 &&
+       ([self _provideLocally:type item:found] || [self _askProviderForType:type item:found]))
+      data = [self _serverDataForType:type item:found result:NULL found:NULL];
+   return data;
 }
 
-/* A type this process promised or declared and has not written: its
-   writer, item's data provider or owner gives it now. */
--(BOOL)_provideLocally:(NSString *)type {
-   NSString *t = canonicalType(type);
-   if (![self _declaredStillCurrent])
+/* Data for one item, if the pasteboard is still this process's. */
+-(BOOL)_setData:(NSData *)data forType:(NSString *)type item:(NSInteger)item {
+   pb_name_t n, k;
+   int32_t result = -1;
+
+   if (data == nil || !nameFits(_name, n) || !nameFits(canonicalType(type), k))
       return NO;
-   id writer = [[[_promised objectForKey:t] retain] autorelease];
+   if (PB_CALL(pb_set_data(server, n, (int32_t)_changeCount, (int32_t)item, k,
+       (uint8_t *)(uintptr_t)[data bytes], (mach_msg_type_number_t)[data length], &result)) != KERN_SUCCESS)
+      return NO;
+   return result == 0;
+}
+
+/* A new item after the others: its index, or -1. */
+-(NSInteger)_addItem {
+   pb_name_t n;
+   int32_t item = -1, result = -1;
+
+   if (!nameFits(_name, n) ||
+       PB_CALL(pb_add_item(server, n, (int32_t)_changeCount, &item, &result)) != KERN_SUCCESS ||
+       result != 0)
+      return -1;
+   return item;
+}
+
+static NSData *dataOfValue(id value) {
+   if ([value isKindOfClass:[NSData class]])
+      return value;
+   if ([value isKindOfClass:[NSString class]])
+      return [value dataUsingEncoding:NSUTF8StringEncoding];
+   if (value == nil)
+      return nil;
+   return [NSPropertyListSerialization dataWithPropertyList:value
+      format:NSPropertyListXMLFormat_v1_0 options:0 error:NULL];
+}
+
+-(BOOL)_writeValue:(id)value forType:(NSString *)type item:(NSInteger)item {
+   return [self _setData:dataOfValue(value) forType:type item:item];
+}
+
+/* A type this process promised or declared for an item and has not
+   written: its writer, item's data provider or owner gives it now. */
+-(BOOL)_provideLocally:(NSString *)type item:(NSInteger)item {
+   NSString *t = canonicalType(type);
+   if (![self _ownsCurrent])
+      return NO;
+   id writer = [[[[_promised objectForKey:[NSNumber numberWithInteger:item]] objectForKey:t]
+      retain] autorelease];
+   NSPasteboard *previous = sProvidingPasteboard;
+   NSInteger previousItem = sProvidingItem;
+   BOOL given = NO;
+
+   sProvidingPasteboard = self;
+   sProvidingItem = item;
    if (writer != nil) {
       if ([writer isKindOfClass:[NSPasteboardItem class]]) {
          id provider = [writer _dataProviderForType:t];
          [provider pasteboard:self item:writer provideDataForType:t];
          /* Given to the item rather than to the pasteboard. */
-         if ([self _serverDataForType:t result:NULL] == nil)
-            [self _writeValue:[writer _storedValueForType:t] forType:t];
+         if ([self _serverDataForType:t item:item result:NULL found:NULL] == nil)
+            [self _writeValue:[writer _storedValueForType:t] forType:t item:item];
       } else
-         [self _writeValue:[writer pasteboardPropertyListForType:t] forType:t];
-      return YES;
-   }
-   if (_owner != nil && [_declaredTypes containsObject:t] &&
+         [self _writeValue:[writer pasteboardPropertyListForType:t] forType:t item:item];
+      given = YES;
+   } else if (item == 0 && _owner != nil && [_declaredTypes containsObject:t] &&
        [_owner respondsToSelector:@selector(pasteboard:provideDataForType:)]) {
       [_owner pasteboard:self provideDataForType:type];
-      return YES;
+      given = YES;
    }
-   return NO;
+   sProvidingPasteboard = previous;
+   sProvidingItem = previousItem;
+   return given;
 }
 
-/* A type another process promised: asked of it, through its port. */
--(BOOL)_askProviderForType:(NSString *)type {
+/* A type another process promised for an item: asked of it, through its port. */
+-(BOOL)_askProviderForType:(NSString *)type item:(NSInteger)item {
    pb_name_t n, k;
    mach_port_t port = MACH_PORT_NULL;
    int32_t count = 0, result = -1;
 
    if (!nameFits(_name, n) || !nameFits(canonicalType(type), k) ||
-       PB_CALL(pb_provider(server, n, &port, &count)) != KERN_SUCCESS || port == MACH_PORT_NULL)
+       PB_CALL(pb_provider(server, n, (int32_t)item, &port, &count)) != KERN_SUCCESS ||
+       port == MACH_PORT_NULL)
       return NO;
    /* This process's own port: what it promised is no longer current. */
    if (port != sProviderPort &&
-       pbp_provide(port, n, k, count, &result) != KERN_SUCCESS)
+       pbp_provide(port, n, (int32_t)item, k, count, &result) != KERN_SUCCESS)
       result = -1;
    mach_port_deallocate(mach_task_self(), port);
    return result == 0;
 }
 
--(NSData *)dataForType:(NSString *)type {
-   int32_t result;
-   NSData *data = [self _serverDataForType:type result:&result];
+/* Every item's file URL, as paths: the list NSFilenamesPboardType gives
+   when no writer wrote one. */
+-(NSArray *)_pathsOfFileURLItems {
+   NSMutableArray *paths = [NSMutableArray array];
+   NSArray *items = [self _serverItems];
+   for (NSUInteger i = 0; i < [items count]; i++) {
+      if (![[items objectAtIndex:i] containsObject:NSPasteboardTypeFileURL])
+         continue;
+      NSData *data = [self _dataForType:NSPasteboardTypeFileURL item:(NSInteger)i];
+      NSString *s = data != nil ? [[[NSString alloc] initWithData:data
+         encoding:NSUTF8StringEncoding] autorelease] : nil;
+      NSURL *url = s != nil ? [NSURL URLWithString:s] : nil;
+      if ([url isFileURL] && [url path] != nil)
+         [paths addObject:[url path]];
+   }
+   return paths;
+}
 
-   if (data == nil && ([self _provideLocally:type] || (result == 1 && [self _askProviderForType:type])))
-      data = [self _serverDataForType:type result:NULL];
+-(NSData *)dataForType:(NSString *)type {
+   NSString *t = canonicalType(type);
+   NSData *data = [self _dataForType:type item:-1];
+
+   if (data != nil)
+      return data;
+   /* The two names of files, each from the other. */
+   if ([t isEqualToString:NSFilenamesPboardType]) {
+      NSArray *paths = [self _pathsOfFileURLItems];
+      if ([paths count] > 0)
+         data = dataOfValue(paths);
+   } else if ([t isEqualToString:NSPasteboardTypeFileURL] &&
+              [[self _serverItems] count] > 0 &&
+              [[[self _serverItems] objectAtIndex:0] containsObject:NSFilenamesPboardType]) {
+      id paths = [self propertyListForType:NSFilenamesPboardType];
+      data = [self _dataForType:type item:-1];
+      if (data == nil && [paths isKindOfClass:[NSArray class]] && [paths count] > 0 &&
+          [[paths objectAtIndex:0] isKindOfClass:[NSString class]])
+         data = dataOfValue([[NSURL fileURLWithPath:[paths objectAtIndex:0]] absoluteString]);
+   }
    return data;
 }
 
@@ -536,16 +723,36 @@ static NSMutableDictionary *sPasteboards;
       options:NSPropertyListImmutable format:NULL error:NULL];
 }
 
--(BOOL)setData:(NSData *)data forType:(NSString *)type {
-   pb_name_t n, k;
-   int32_t result = -1;
+/* A list of paths written as NSFilenamesPboardType: each file also a
+   public.file-url item, the first in the item the list is in, the others
+   in items after the last one. */
+-(void)_addFileURLItemsForPaths:(NSData *)data item:(NSInteger)item {
+   id paths = [NSPropertyListSerialization propertyListWithData:data
+      options:NSPropertyListImmutable format:NULL error:NULL];
+   if (![paths isKindOfClass:[NSArray class]])
+      return;
+   BOOL first = YES;
+   for (id path in paths) {
+      if (![path isKindOfClass:[NSString class]] || [path length] == 0)
+         continue;
+      NSString *url = [[NSURL fileURLWithPath:path] absoluteString];
+      NSInteger at = first ? item : [self _addItem];
+      if (at < 0)
+         break;
+      [self _writeValue:url forType:NSPasteboardTypeFileURL item:at];
+      first = NO;
+   }
+}
 
-   if (data == nil || !nameFits(_name, n) || !nameFits(canonicalType(type), k))
+/* The first item, or the one a data provider of this process is giving
+   data for. */
+-(BOOL)setData:(NSData *)data forType:(NSString *)type {
+   NSInteger item = (sProvidingPasteboard == self) ? sProvidingItem : 0;
+   if (![self _setData:data forType:type item:item])
       return NO;
-   if (PB_CALL(pb_set_data(server, n, (int32_t)_changeCount, k, (uint8_t *)(uintptr_t)[data bytes],
-       (mach_msg_type_number_t)[data length], &result)) != KERN_SUCCESS)
-      return NO;
-   return result == 0;
+   if ([canonicalType(type) isEqualToString:NSFilenamesPboardType])
+      [self _addFileURLItemsForPaths:data item:item];
+   return YES;
 }
 
 -(BOOL)setString:(NSString *)string forType:(NSString *)type {
@@ -558,7 +765,7 @@ static NSMutableDictionary *sPasteboards;
    return [self setData:data forType:type];
 }
 
-/* ---- Objects (10.6 and later) ---- */
+/* ---- Objects (10.6 and later): one item each ---- */
 
 /* Whether a writer gives this type only when it is read: an item's type
    with a data provider, or one the writer marks promised. */
@@ -569,40 +776,89 @@ static BOOL givenLater(id object, NSString *type, NSPasteboard *pasteboard) {
       ([object writingOptionsForType:type pasteboard:pasteboard] & NSPasteboardWritingPromised);
 }
 
+/* An object as an item of its own, after those already there: its index,
+   -1 when it gives no type or the item could not be added; *wrote says
+   whether anything was written or promised. */
+-(NSInteger)_writeObject:(id)object wrote:(BOOL *)wrote {
+   if (![object respondsToSelector:@selector(writableTypesForPasteboard:)])
+      return -1;
+   NSArray *types = [object writableTypesForPasteboard:self];
+   if ([types count] == 0)
+      return -1;
+   NSInteger item = [self _addItem];
+   if (item < 0)
+      return -1;
+   if ([object isKindOfClass:[NSPasteboardItem class]])
+      _NSPasteboardItemSetPlace(object, self, item, _changeCount);
+   NSMutableArray *later = [NSMutableArray array];
+   for (NSString *type in types) {
+      if (givenLater(object, type, self)) {
+         if (_promised == nil)
+            _promised = [[NSMutableDictionary alloc] init];
+         NSNumber *key = [NSNumber numberWithInteger:item];
+         NSMutableDictionary *byType = [_promised objectForKey:key];
+         if (byType == nil) {
+            byType = [NSMutableDictionary dictionary];
+            [_promised setObject:byType forKey:key];
+         }
+         [byType setObject:object forKey:canonicalType(type)];
+         [later addObject:type];
+         *wrote = YES;
+         continue;
+      }
+      *wrote |= [self _writeValue:[object pasteboardPropertyListForType:type] forType:type item:item];
+   }
+   [self _promiseTypes:later item:item];
+   return item;
+}
+
+/* For a drag's items: each writer's item, in order (-1 for one that gave
+   nothing). */
+-(NSArray *)_writeObjectsGivingIndexes:(NSArray *)objects {
+   NSMutableArray *indexes = [NSMutableArray array];
+   BOOL wrote = NO;
+
+   [self _adoptChangeCount];
+   for (id object in objects)
+      [indexes addObject:[NSNumber numberWithInteger:[self _writeObject:object wrote:&wrote]]];
+   return indexes;
+}
+
+/* Each object an item of its own, after those already there, in order. */
 -(BOOL)writeObjects:(NSArray *)objects {
    BOOL wrote = NO;
-   NSMutableArray *later = [NSMutableArray array];
-   for (id object in objects) {
-      if (![object respondsToSelector:@selector(writableTypesForPasteboard:)])
-         continue;
-      NSArray *types = [object writableTypesForPasteboard:self];
-      [self addTypes:types owner:nil];
-      for (NSString *type in types) {
-         if (givenLater(object, type, self)) {
-            if (_promised == nil)
-               _promised = [[NSMutableDictionary alloc] init];
-            [_promised setObject:object forKey:canonicalType(type)];
-            [later addObject:type];
-            wrote = YES;
-            continue;
-         }
-         id plist = [object pasteboardPropertyListForType:type];
-         if ([plist isKindOfClass:[NSData class]])
-            wrote |= [self setData:plist forType:type];
-         else if ([plist isKindOfClass:[NSString class]])
-            wrote |= [self setString:plist forType:type];
-         else if (plist != nil)
-            wrote |= [self setPropertyList:plist forType:type];
-      }
-   }
-   [self _promiseTypes:later];
+
+   [self _adoptChangeCount];
+   for (id object in objects)
+      [self _writeObject:object wrote:&wrote];
    return wrote;
 }
 
--(NSArray *)readObjectsForClasses:(NSArray *)classArray options:(NSDictionary *)options {
-   NSMutableArray *objects = [NSMutableArray array];
-   NSArray *have = [self _canonicalTypes];
+/* An item's value of a type, as a reading class wants it. */
+-(id)_valueForType:(NSString *)type item:(NSInteger)item as:(NSPasteboardReadingOptions)how {
+   NSData *data = [self _dataForType:type item:item];
+   if (data == nil)
+      return nil;
+   if (how & NSPasteboardReadingAsString)
+      return [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
+   if (how & NSPasteboardReadingAsPropertyList)
+      return [NSPropertyListSerialization propertyListWithData:data
+         options:NSPropertyListImmutable format:NULL error:NULL];
+   return data;
+}
+
+static BOOL readsItems(Class c) {
+   return c == [NSPasteboardItem class] || [c isSubclassOfClass:[NSPasteboardItem class]];
+}
+
+/* An item read as one of the classes, the first that can (in the array's
+   order, each by its readable types in its order), or nil. The URL
+   options keep or drop what NSURL reads. */
+-(id)_readItem:(NSInteger)item types:(NSArray *)have classes:(NSArray *)classArray
+   options:(NSDictionary *)options changeCount:(NSInteger)changeCount {
    for (Class c in classArray) {
+      if (readsItems(c))
+         return _NSPasteboardItemReadFrom(self, item, have, changeCount);
       if (![c respondsToSelector:@selector(readableTypesForPasteboard:)])
          continue;
       for (NSString *type in [c readableTypesForPasteboard:self]) {
@@ -611,36 +867,118 @@ static BOOL givenLater(id object, NSString *type, NSPasteboard *pasteboard) {
          NSPasteboardReadingOptions how = NSPasteboardReadingAsData;
          if ([c respondsToSelector:@selector(readingOptionsForType:pasteboard:)])
             how = [c readingOptionsForType:type pasteboard:self];
-         id plist = (how & NSPasteboardReadingAsString) ? (id)[self stringForType:type] :
-            (how & NSPasteboardReadingAsPropertyList) ? [self propertyListForType:type] :
-            (id)[self dataForType:type];
-         id object = plist != nil ? [[[c alloc] initWithPasteboardPropertyList:plist
-                                                                      ofType:type] autorelease] : nil;
-         if (object != nil && !passesURLOptions(object, options))
-            object = nil;
-         if (object != nil) {
-            [objects addObject:object];
-            break;
-         }
+         id value = [self _valueForType:type item:item as:how];
+         id object = nil;
+         if (value == nil)
+            continue;
+         if (how & NSPasteboardReadingAsKeyedArchive) {
+            /* Unarchived, not made by the class. */
+            id archived = [value isKindOfClass:[NSData class]] ?
+               [NSKeyedUnarchiver unarchiveObjectWithData:value] : nil;
+            object = [archived isKindOfClass:c] ? archived : nil;
+         } else if ([c instancesRespondToSelector:@selector(initWithPasteboardPropertyList:ofType:)])
+            object = [[[c alloc] initWithPasteboardPropertyList:value ofType:type] autorelease];
+         if (object == nil)
+            continue;
+         if (!passesURLOptions(object, options))
+            break;   /* not this class: the next one may read the item */
+         return object;
       }
-      if ([objects count] > 0)
-         break;
+   }
+   return nil;
+}
+
+-(NSArray *)readObjectsForClasses:(NSArray *)classArray options:(NSDictionary *)options {
+   NSMutableArray *objects = [NSMutableArray array];
+   NSInteger changeCount = [self changeCount];
+   NSArray *items = [self _itemTypes];
+
+   for (NSUInteger i = 0; i < [items count]; i++) {
+      id object = [self _readItem:(NSInteger)i types:[items objectAtIndex:i] classes:classArray
+         options:options changeCount:changeCount];
+      if (object != nil)
+         [objects addObject:object];
    }
    return [objects count] > 0 ? objects : nil;
 }
 
--(BOOL)canReadObjectForClasses:(NSArray *)classArray options:(NSDictionary *)options {
-   return [self readObjectsForClasses:classArray options:options] != nil;
+/* An item's types, a list of paths taken as file URLs too: what can be
+   read from it without asking a provider for the list. */
+static NSArray *readableItemTypes(NSArray *types) {
+   if ([types containsObject:NSFilenamesPboardType] && ![types containsObject:NSPasteboardTypeFileURL])
+      return [types arrayByAddingObject:NSPasteboardTypeFileURL];
+   return types;
 }
 
-/* Minkar: whether one of its types is one of these, or conforms to one
+/* Without reading, but for the URL options, which need the URL. */
+-(BOOL)canReadObjectForClasses:(NSArray *)classArray options:(NSDictionary *)options {
+   NSArray *items = [self _serverItems];
+   for (NSUInteger i = 0; i < [items count]; i++) {
+      NSArray *have = readableItemTypes([items objectAtIndex:i]);
+      for (Class c in classArray) {
+         if (readsItems(c))
+            return YES;
+         if (![c respondsToSelector:@selector(readableTypesForPasteboard:)])
+            continue;
+         for (NSString *type in [c readableTypesForPasteboard:self]) {
+            if (![have containsObject:canonicalType(type)])
+               continue;
+            if ([options count] > 0 && [c isSubclassOfClass:[NSURL class]]) {
+               NSArray *read = [self _itemTypes];
+               if (i < [read count] && [self _readItem:(NSInteger)i types:[read objectAtIndex:i]
+                     classes:[NSArray arrayWithObject:c] options:options changeCount:0] != nil)
+                  return YES;
+               break;
+            }
+            return YES;
+         }
+      }
+   }
+   return NO;
+}
+
+/* Whether an item has one of these types, or one that conforms to one
    (by the type identifiers' conformance). */
 -(BOOL)canReadItemWithDataConformingToTypes:(NSArray *)types {
-   for(NSString *have in [self types])
-    for(NSString *want in types)
-     if([have isEqualToString:want] || UTTypeConformsTo((CFStringRef)have,(CFStringRef)want))
-      return YES;
+   for (NSArray *itemTypes in [self _serverItems])
+      for (NSString *have in readableItemTypes(itemTypes))
+         for (NSString *want in types) {
+            NSString *w = canonicalType(want);
+            if ([have isEqualToString:w] || UTTypeConformsTo((CFStringRef)have, (CFStringRef)w))
+               return YES;
+         }
+   /* A list of paths the declared types promise, or the like. */
+   for (NSString *have in [self types])
+      for (NSString *want in types)
+         if ([have isEqualToString:want])
+            return YES;
    return NO;
+}
+
+@end
+
+@implementation NSPasteboard (NSPasteboardItems)
+
+/* One item per server item, with its types as written (the older aliases
+   that -types adds are not an item's); each reads its data when asked. */
+-(NSArray *)pasteboardItems {
+   NSMutableArray *result = [NSMutableArray array];
+   NSInteger changeCount = [self changeCount];
+   NSArray *items = [self _itemTypes];
+
+   for (NSUInteger i = 0; i < [items count]; i++)
+      [result addObject:_NSPasteboardItemReadFrom(self, (NSInteger)i, [items objectAtIndex:i],
+         changeCount)];
+   /* Types declared and not written yet: the first item's. */
+   if ([result count] == 0 && [self _declaredStillCurrent])
+      [result addObject:_NSPasteboardItemReadFrom(self, 0, [[_declaredTypes copy] autorelease],
+         changeCount)];
+   return result;
+}
+
+-(NSUInteger)indexOfPasteboardItem:(NSPasteboardItem *)pasteboardItem {
+   NSInteger index = _NSPasteboardItemIndexOn(pasteboardItem, self);
+   return index >= 0 ? (NSUInteger)index : NSNotFound;
 }
 
 @end
@@ -724,8 +1062,8 @@ static BOOL givenLater(id object, NSString *type, NSPasteboard *pasteboard) {
 
 /* ---- What another process asks of this one ---- */
 
-kern_return_t pbps_provide(mach_port_t provider, pb_name_t name, pb_name_t kind, int32_t count,
-    int32_t *result) {
+kern_return_t pbps_provide(mach_port_t provider, pb_name_t name, int32_t item, pb_name_t kind,
+    int32_t count, int32_t *result) {
    NSString *pasteboardName = [NSString stringWithUTF8String:name];
    NSString *type = [NSString stringWithUTF8String:kind];
    NSPasteboard *pasteboard = nil;
@@ -736,8 +1074,9 @@ kern_return_t pbps_provide(mach_port_t provider, pb_name_t name, pb_name_t kind,
       @synchronized([NSPasteboard class]) {
          pasteboard = [[[sPasteboards objectForKey:pasteboardName] retain] autorelease];
       }
-   if (pasteboard != nil && type != nil && [pasteboard _ownChangeCount] == count &&
-       [pasteboard _provideLocally:type] && [pasteboard _serverDataForType:type result:NULL] != nil)
+   if (pasteboard != nil && type != nil && item >= 0 && [pasteboard _ownChangeCount] == count &&
+       [pasteboard _provideLocally:type item:item] &&
+       [pasteboard _serverDataForType:type item:item result:NULL found:NULL] != nil)
       *result = 0;
    sLastProvided = CFAbsoluteTimeGetCurrent();
    return KERN_SUCCESS;

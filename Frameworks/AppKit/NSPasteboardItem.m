@@ -5,6 +5,7 @@
  */
 
 #import <AppKit/NSPasteboardItem.h>
+#include <objc/runtime.h>
 
 @implementation NSPasteboardItem
 
@@ -135,21 +136,68 @@
 @end
 
 @interface NSPasteboard (NSPasteboardItemsPrivate)
--(NSArray *)_canonicalTypes;
+-(NSData *)_dataForType:(NSString *)type item:(NSInteger)item;
 @end
 
-/* The data of a pasteboard's item, read from the pasteboard when the
-   item is asked for it: reading an item does not make every other
-   application give what it promised. */
+/* Where an item is on a pasteboard: its index there, for the change count
+   it was written or read at. Kept beside the item (an associated object),
+   as NSPasteboardItem's instance variables stay as they are. */
+@interface NSPasteboardItemPlace : NSObject {
+@public
+   NSPasteboard *_pasteboard;
+   NSInteger     _index;
+   NSInteger     _changeCount;
+}
+@end
+
+@implementation NSPasteboardItemPlace
+
+-(void)dealloc {
+   [_pasteboard release];
+   [super dealloc];
+}
+
+@end
+
+static char placeKey;
+
+void _NSPasteboardItemSetPlace(NSPasteboardItem *item, NSPasteboard *pasteboard, NSInteger index,
+   NSInteger changeCount);
+void _NSPasteboardItemSetPlace(NSPasteboardItem *item, NSPasteboard *pasteboard, NSInteger index,
+   NSInteger changeCount) {
+   NSPasteboardItemPlace *place=[[[NSPasteboardItemPlace alloc] init] autorelease];
+
+   place->_pasteboard=[pasteboard retain];
+   place->_index=index;
+   place->_changeCount=changeCount;
+   objc_setAssociatedObject(item,&placeKey,place,OBJC_ASSOCIATION_RETAIN);
+}
+
+/* The item's index on the pasteboard, -1 when it is not one of the
+   pasteboard's items now (another pasteboard's, or written over since). */
+NSInteger _NSPasteboardItemIndexOn(NSPasteboardItem *item, NSPasteboard *pasteboard);
+NSInteger _NSPasteboardItemIndexOn(NSPasteboardItem *item, NSPasteboard *pasteboard) {
+   NSPasteboardItemPlace *place=(item!=nil)?objc_getAssociatedObject(item,&placeKey):nil;
+
+   if(place==nil || place->_pasteboard!=pasteboard || place->_changeCount!=[pasteboard changeCount])
+    return -1;
+   return place->_index;
+}
+
+/* The data of a pasteboard's item, read from that item when the item is
+   asked for it: reading an item does not make every other application
+   give what it promised. */
 @interface NSPasteboardItemReader : NSObject <NSPasteboardItemDataProvider> {
    NSPasteboard *_pasteboard;
+   NSInteger     _index;
 }
 @end
 
 @implementation NSPasteboardItemReader
 
--initWithPasteboard:(NSPasteboard *)pasteboard {
+-initWithPasteboard:(NSPasteboard *)pasteboard index:(NSInteger)index {
    _pasteboard=[pasteboard retain];
+   _index=index;
    return self;
 }
 
@@ -159,7 +207,7 @@
 }
 
 -(void)pasteboard:(NSPasteboard *)pasteboard item:(NSPasteboardItem *)item provideDataForType:(NSPasteboardType)type {
-   NSData *data=[_pasteboard dataForType:type];
+   NSData *data=[_pasteboard _dataForType:type item:_index];
 
    if(data!=nil)
     [item setData:data forType:type];
@@ -167,20 +215,17 @@
 
 @end
 
-@implementation NSPasteboard (NSPasteboardItems)
+/* The pasteboard's item index, with these types (as written), its data
+   read when asked. */
+NSPasteboardItem *_NSPasteboardItemReadFrom(NSPasteboard *pasteboard, NSInteger index, NSArray *types,
+   NSInteger changeCount);
+NSPasteboardItem *_NSPasteboardItemReadFrom(NSPasteboard *pasteboard, NSInteger index, NSArray *types,
+   NSInteger changeCount) {
+   NSPasteboardItem       *item=[[[NSPasteboardItem alloc] init] autorelease];
+   NSPasteboardItemReader *reader=[[[NSPasteboardItemReader alloc] initWithPasteboard:pasteboard index:index] autorelease];
 
-/* One item with the types as written (the older aliases that -types adds
-   are not the item's). */
--(NSArray *)pasteboardItems {
-   NSPasteboardItem *item=[[[NSPasteboardItem alloc] init] autorelease];
-   NSArray          *types=[self _canonicalTypes];
-
-   if([types count]==0)
-    return [NSArray array];
-   NSPasteboardItemReader *reader=[[[NSPasteboardItemReader alloc] initWithPasteboard:self] autorelease];
-
-   [item setDataProvider:reader forTypes:types];
-   return [NSArray arrayWithObject:item];
+   if([types count]>0)
+    [item setDataProvider:reader forTypes:types];
+   _NSPasteboardItemSetPlace(item,pasteboard,index,changeCount);
+   return item;
 }
-
-@end
