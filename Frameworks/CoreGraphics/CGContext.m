@@ -532,11 +532,22 @@ CFDataRef CGContextCaptureBitmap(CGContextRef context,CGRect rect) {
    return (CFDataRef)O2ContextCaptureBitmap(context,rect);
 }
 
+/* The positions are in text space (as documented): the text matrix, with its
+   translation, takes them to user space (iTerm2 puts each row's height
+   there). The matrix is left as it was. */
 void CGContextShowGlyphsAtPositions(CGContextRef context, const CGGlyph *glyphs, const CGPoint *positions, size_t count) {
+    CGAffineTransform matrix = CGContextGetTextMatrix(context);
+
     for (size_t i = 0; i < count; i++) {
-        CGContextSetTextPosition(context, positions[i].x, positions[i].y);
+        CGAffineTransform at = matrix;
+        CGPoint           p = CGPointApplyAffineTransform(positions[i], matrix);
+
+        at.tx = p.x;
+        at.ty = p.y;
+        CGContextSetTextMatrix(context, at);
         CGContextShowGlyphs(context, &glyphs[i], 1);
     }
+    CGContextSetTextMatrix(context, matrix);
 }
 
 void CGContextDrawTiledImage(CGContextRef context, CGRect rect, CGImageRef image) {
