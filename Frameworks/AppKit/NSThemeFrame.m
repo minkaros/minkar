@@ -189,6 +189,29 @@ static void fillContentBorders(O2ContextRef context, NSWindow *window, NSRect fr
 
 @implementation NSThemeFrame
 
+/* The least frame width that shows a titled window's buttons and its
+   title (+[NSWindow minFrameWidthWithTitle:styleMask:]), from the measures
+   the frame draws with: the three buttons from the left edge, and the
+   title, centered on the window, clear of them by one button spacing on
+   each side (it is centered, so the right side is kept as wide). With no
+   title, the buttons and the same margin after them. Other windows have no
+   title bar: 0. */
++(CGFloat)_minFrameWidthWithTitle:(NSString *)title styleMask:(NSUInteger)styleMask {
+    CGFloat buttons = NSWindowControlLeft + 3 * NSWindowControlDiameter + 2 * NSWindowControlSpacing;
+    CGFloat titleWidth = 0;
+
+    if(!(styleMask & NSWindowStyleMaskTitled))
+        return 0;
+    if([title length] > 0) {
+        NSDictionary *attributes = [NSDictionary dictionaryWithObject:[NSFont systemFontOfSize:13.0]
+                                                                forKey:NSFontAttributeName];
+        titleWidth = [[[[NSAttributedString alloc] initWithString:title attributes:attributes] autorelease] size].width;
+    }
+    if(titleWidth > 0)
+        return ceil(2 * (buttons + NSWindowControlSpacing) + titleWidth);
+    return ceil(buttons + NSWindowControlLeft);
+}
+
 
 enum { kControlClose, kControlMini, kControlZoom };
 

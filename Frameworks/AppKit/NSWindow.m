@@ -32,6 +32,9 @@
 
 #import <CoreGraphics/CGDirectDisplay.h>
 #import <objc/runtime.h>
+#import <Foundation/NSProcessInfo.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSUserDefaults.h>
 #import "NSAnimation/NSAnimator.h"
 #import <CoreGraphics/CGWindow.h>
 #import <QuartzCore/CAMetalLayerPrivate.h>
@@ -443,9 +446,10 @@ static char hidesWindowControlsKey;
    return CGInsetRectForNativeWindowBorder(frameRect,styleMask);
 }
 
+/* What the frame needs for the title bar's buttons and the title (the
+   frame view's measures, NSThemeFrame.m). */
 +(CGFloat)minFrameWidthWithTitle:(NSString *)title styleMask:(NSWindowStyleMask)styleMask {
-   NSUnimplementedMethod();
-   return 0;
+   return [NSThemeFrame _minFrameWidthWithTitle:title styleMask:styleMask];
 }
 
 /* The frontmost window on screen under the point (screen coordinates,
@@ -524,8 +528,26 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
    return result;
 }
 
+/* Every frame saved under that name (saveFrameUsingName: keys it by the
+   name and the screen's frame, so there is one for each screen it was
+   saved on) leaves the application's defaults, so setFrameUsingName:
+   finds none. */
 +(void)removeFrameUsingName:(NSString *)name {
-   NSUnimplementedMethod();
+   NSUserDefaults *defaults=[NSUserDefaults standardUserDefaults];
+   NSString       *prefix;
+   NSString       *domain=[[NSBundle mainBundle] bundleIdentifier];
+   NSMutableSet   *keys=[NSMutableSet set];
+
+   if([name length]==0)
+    return;
+   prefix=[NSString stringWithFormat:@"NSWindow frame %@ ",name];
+   if(domain==nil)
+    domain=[[NSProcessInfo processInfo] processName];
+   [keys addObjectsFromArray:[[defaults persistentDomainForName:domain] allKeys]];
+   [keys addObjectsFromArray:[[defaults dictionaryRepresentation] allKeys]];
+   for(NSString *key in keys)
+    if([key hasPrefix:prefix])
+     [defaults removeObjectForKey:key];
 }
 
 /* The title bar's buttons are 14 x 16 points, the geometry apps lay out
