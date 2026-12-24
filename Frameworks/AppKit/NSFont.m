@@ -773,9 +773,17 @@ arrayWithArray:[_name componentsSeparatedByString:blank]];
    return CTFontGetBoundingBox(_ctFont);
 }
 
+/* The glyph's ink, in points, in the font's space (from its baseline and
+   origin, y up), as the documentation describes; a glyph the font does
+   not have, or one with no outline (a space), has an empty rect. */
 -(NSRect)boundingRectForGlyph:(NSGlyph)glyph {
-   NSUnimplementedMethod();
-   return NSMakeRect(0,0,0,0);
+   CGGlyph cgGlyph=(CGGlyph)glyph;
+   CGRect  rect=CGRectZero;
+
+   if(glyph>=(NSGlyph)CTFontGetGlyphCount(_ctFont))
+    return NSZeroRect;
+   CTFontGetBoundingRectsForGlyphs(_ctFont,kCTFontOrientationHorizontal,&cgGlyph,&rect,1);
+   return NSMakeRect(rect.origin.x,rect.origin.y,rect.size.width,rect.size.height);
 }
 
 -(NSMultibyteGlyphPacking)glyphPacking {
