@@ -143,17 +143,130 @@ OSErr FSCompareFSRefs(const FSRef *ref1, const FSRef *ref2) {
 }
 
 /*
- * Minkar: the catalog and volume parameter calls are noisy stubs for now
- * (VLC's interface links them, to look at optical discs). They fail as a
- * call the system does not implement does.
+ * Volume reference numbers: Minkar's own. A caller only passes one back
+ * (to FSGetVolumeParms), so it is a number of this process's for each
+ * volume (device) it has named, negative as volume reference numbers are:
+ * the first volume named is -100, the next -101, and so on.
  */
-OSErr FSGetCatalogInfo(const FSRef *ref, UInt32 whichInfo, void *catalogInfo, void *outName,
-    void *fsSpec, FSRef *parentRef) {
-	(void)ref; (void)whichInfo; (void)catalogInfo; (void)outName; (void)fsSpec; (void)parentRef;
-	MINKAR_STUB();
-	return unimpErr;
+static UInt64 *sVolumeDevices;
+static UInt32 sVolumeCount;
+
+static FSVolumeRefNum volumeRefNumFor(UInt64 device) {
+    for (UInt32 i = 0; i < sVolumeCount; i++)
+        if (sVolumeDevices[i] == device)
+            return (FSVolumeRefNum)(-100 - (SInt32)i);
+    if (sVolumeCount >= 0x7f00)
+        return 0;
+    UInt64 *grown = realloc(sVolumeDevices, (sVolumeCount + 1) * sizeof(UInt64));
+    if (grown == NULL)
+        return 0;
+    sVolumeDevices = grown;
+    sVolumeDevices[sVolumeCount] = device;
+    return (FSVolumeRefNum)(-100 - (SInt32)sVolumeCount++);
 }
 
+/*
+ * What FSGetCatalogInfo gives: the volume (kFSCatInfoVolume), the item's
+ * name and its parent's reference. Its other information (dates, sizes,
+ * permissions, Finder information) and an FSSpec are not given yet: a
+ * call that asks for them is a noisy stub and fails as before.
+ *
+ * MINKAR-INTERFACE-UNSOURCED: the value of kFSCatInfoVolume. The File
+ * Manager's documentation lists the catalog information bits (text
+ * encoding, node flags, volume, parent directory ID, node ID, ...), one
+ * bit each, in that order, so the volume's is the third; that order was
+ * not checked against the page in the clean room (no network), and no
+ * file of the tree gives the number.
+ */
+enum { kMinkarFSCatInfoVolume = 0x00000004 };
+
+/*
+ * MINKAR-INTERFACE-UNSOURCED: where FSCatalogInfo keeps the volume. Its
+ * documentation gives its first members, in order, as nodeFlags (UInt16)
+ * and volume (FSVolumeRefNum, SInt16), so the volume is 2 bytes in
+ * whether the structure is packed or not; only that member is written.
+ */
+typedef struct MinkarFSCatalogInfoHead {
+    UInt16 nodeFlags;
+    FSVolumeRefNum volume;
+} MinkarFSCatalogInfoHead;
+
+/* The item's name as HFSUniStr255 holds it: the last part of its path,
+ * or the volume's name for a volume's root. */
+static Boolean nameOf(const char *path, HFSUniStr255 *out) {
+    const char *slash = strrchr(path, '/');
+    const char *name = (slash != NULL) ? slash + 1 : path;
+    struct statfs fs;
+    CFStringRef string;
+
+    if (*name == '\0' && statfs(path, &fs) == 0) {
+        const char *mount = strrchr(fs.f_mntonname, '/');
+        name = (mount != NULL && mount[1] != '\0') ? mount + 1 : "/";
+    }
+    string = CFStringCreateWithFileSystemRepresentation(NULL, name);
+    if (string == NULL)
+        return false;
+    CFIndex length = CFStringGetLength(string);
+    if (length > 255)
+        length = 255;
+    CFStringGetCharacters(string, CFRangeMake(0, length), out->unicode);
+    out->length = (UInt16)length;
+    CFRelease(string);
+    return true;
+}
+
+OSErr FSGetCatalogInfo(const FSRef *ref, UInt32 whichInfo, void *catalogInfo, void *outName,
+    void *fsSpec, FSRef *parentRef) {
+    RefData data;
+    char path[PATH_MAX];
+    OSStatus status;
+
+    if ((whichInfo & ~(UInt32)kMinkarFSCatInfoVolume) != 0 || fsSpec != NULL) {
+        MINKAR_STUB();
+        return unimpErr;
+    }
+    if (!readRef(ref, &data))
+        return paramErr;
+    if ((status = FSRefMakePath(ref, (UInt8 *)path, sizeof(path))) != noErr)
+        return (OSErr)status;
+    if ((whichInfo & kMinkarFSCatInfoVolume) && catalogInfo != NULL) {
+        FSVolumeRefNum volume = volumeRefNumFor(data.device);
+        if (volume == 0)
+            return memFullErr;
+        ((MinkarFSCatalogInfoHead *)catalogInfo)->volume = volume;
+    }
+    if (outName != NULL && !nameOf(path, (HFSUniStr255 *)outName))
+        return bdNamErr;
+    if (parentRef != NULL) {
+        char parent[PATH_MAX];
+        char *slash;
+
+        strlcpy(parent, path, sizeof(parent));
+        slash = strrchr(parent, '/');
+        if (slash == NULL || strcmp(path, "/") == 0) {
+            /* The root has no parent: a reference that names nothing
+               (FSIsFSRefValid says no), and the rest is still given. */
+            memset(parentRef, 0, sizeof(*parentRef));
+            return noErr;
+        }
+        if (slash == parent)
+            slash[1] = '\0';
+        else
+            *slash = '\0';
+        if ((status = FSPathMakeRef((const UInt8 *)parent, parentRef, NULL)) != noErr)
+            return (OSErr)status;
+    }
+    return noErr;
+}
+
+/*
+ * Minkar: still a noisy stub. What it fills, GetVolParmsInfoBuffer, has
+ * no source for its layout here: its documentation gives its members and
+ * their order, not their alignment, and the device's name (vMDeviceID),
+ * which callers read, lies at another offset in a packed structure. It
+ * fails as a call the system does not implement does; callers go on
+ * without the volume's parameters.
+ */
 OSStatus FSGetVolumeParms(SInt16 volume, void *buffer, ByteCount bufferSize) {
 	(void)volume; (void)buffer; (void)bufferSize;
 	MINKAR_STUB();
