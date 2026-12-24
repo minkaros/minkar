@@ -2859,6 +2859,10 @@ void NSUpdateDynamicServices(void) {
     NSUnimplementedFunction();
 }
 
+/* Minkar has no Services yet (no provider is registered or listed: no
+   NSServices lookup, no messaging to a provider), so no service can be
+   performed: NO, which the documentation gives when the service is not
+   performed, and a noisy stub until there are services. */
 BOOL NSPerformService(NSString *itemName, NSPasteboard *pasteboard) {
     NSUnimplementedFunction();
     return NO;
