@@ -8,7 +8,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Foundation/Foundation.h>
 
-@class NSImage;
+@class NSImage, NSURL, NSError;
+
+/* Minkar: how a wrapper reads and writes its file (API 10.6). One bit
+   each, in the order the documentation lists them.
+   MINKAR-INTERFACE-UNSOURCED: the documentation read for this (from memory,
+   the clean room has no network) gives the names, not checked against
+   their numbers. */
+typedef NS_OPTIONS(NSUInteger, NSFileWrapperReadingOptions) {
+    NSFileWrapperReadingImmediate = 1 << 0,
+    NSFileWrapperReadingWithoutMapping = 1 << 1,
+};
+
+typedef NS_OPTIONS(NSUInteger, NSFileWrapperWritingOptions) {
+    NSFileWrapperWritingAtomic = 1 << 0,
+    NSFileWrapperWritingWithNameUpdating = 1 << 1,
+};
 
 @interface NSFileWrapper : NSObject {
   @protected
@@ -30,6 +45,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (id)initWithPath:(NSString *)path;
 // Designated initializer.
+
+/* Minkar: the file, directory or symbolic link at a file URL; nil, and
+   an error, when there is nothing there to read or url is nil. */
+- (instancetype)initWithURL:(NSURL *)url options:(NSFileWrapperReadingOptions)options error:(NSError **)outError;
 
 @property (readonly, strong) NSDictionary *fileWrappers;
 - (NSString *)addFileWrapper:(NSFileWrapper *)wrapper;
@@ -58,6 +77,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (BOOL)writeToFile:(NSString *)path
          atomically:(BOOL)atomicFlag
     updateFilenames:(BOOL)updateFilenamesFlag;
+
+/* Minkar: writes the wrapper, and a directory's wrappers inside it, at a
+   file URL; NO and an error when it cannot. Whatever was at url is
+   replaced only once the new contents are written. */
+- (BOOL)writeToURL:(NSURL *)url options:(NSFileWrapperWritingOptions)options originalContentsURL:(NSURL *)originalContentsURL error:(NSError **)outError;
 
 - (BOOL)needsToBeUpdatedFromPath:(NSString *)path;
 - (BOOL)updateFromPath:(NSString *)path;

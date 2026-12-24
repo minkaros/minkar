@@ -14,13 +14,18 @@ all: install-bc
 bcwatch: ${.CURDIR}/bcwatch.c
 	${CC} ${WATCH_FLAGS} -O2 -Wall -fuse-ld=${LD} -o ${.TARGET} ${.ALLSRC}
 
-install-bc: .PHONY bcwatch
+bccatch: ${.CURDIR}/bccatch.c
+	${CC} ${WATCH_FLAGS} -O2 -Wall -fuse-ld=${LD} -o ${.TARGET} ${.ALLSRC}
+
+install-bc: .PHONY bcwatch bccatch
 	mkdir -p ${DEST}
 	rm -f ${DEST}/bcprobe.dylib
 	install -C -m 0755 bcwatch ${DEST}/bcwatch
+	install -C -m 0755 bccatch ${DEST}/bccatch
 	install -C -m 0755 ${.CURDIR}/../bc-run.sh ${DEST}/bc-run.sh
+	install -C -m 0644 ${.CURDIR}/../bc-lines.py ${DEST}/bc-lines.py
 	install -C -m 0644 ${.CURDIR}/../bc.pdf ${DEST}/bc.pdf
 
-CLEANFILES += bcwatch
+CLEANFILES += bcwatch bccatch
 
 .include <bsd.prog.mk>

@@ -2414,9 +2414,11 @@ static BOOL listHasType(NSArray *list, NSString *type) {
     _isSelectable=flag;
 }
 
-/* Whether files can be dragged into the text: not by default. Setting it
-   makes the text rich too, as the documentation says; the text view does
-   not take a dropped file yet, so asking for it is a noisy stub. */
+/* Whether files can be dragged into the text: not by default (the
+   documentation). Setting it makes the text rich too, as the
+   documentation says, and the view takes dropped files as attachments.
+   iTerm2, IINA and Skim turn it off explicitly and expect a dropped file
+   to insert nothing then. */
 static char importsGraphicsKey;
 
 -(BOOL)importsGraphics {
@@ -2425,10 +2427,25 @@ static char importsGraphicsKey;
 
 -(void)setImportsGraphics:(BOOL)flag {
     objc_setAssociatedObject(self,&importsGraphicsKey,[NSNumber numberWithBool:flag],OBJC_ASSOCIATION_RETAIN);
-    if(flag){
-        NSUnimplementedMethod();
+    if(flag)
         [self setRichText:YES];
+    [self updateDragTypeRegistration];
+}
+
+/* What a drag may bring: what it reads, and files when it imports them. */
+-(NSArray *)acceptableDragTypes {
+    NSMutableArray *types=[NSMutableArray arrayWithArray:[self readablePasteboardTypes]];
+
+    if([self importsGraphics]){
+        [types addObject:NSFilenamesPboardType];
+        [types addObject:NSPasteboardTypeFileURL];
     }
+    return types;
+}
+
+-(void)updateDragTypeRegistration {
+    [self unregisterDraggedTypes];
+    [self registerForDraggedTypes:[self acceptableDragTypes]];
 }
 
 -(void)setRichText:(BOOL)flag {
@@ -3172,16 +3189,56 @@ static BOOL textSetting(NSString *key) {
     return YES;
 }
 
--(NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender {
+/* The files a drag carries, as file URLs: none when it carries none. */
+static NSArray *draggedFileURLs(NSPasteboard *pasteboard) {
+    NSMutableArray *urls=[NSMutableArray array];
+    id paths=[pasteboard propertyListForType:NSFilenamesPboardType];
+
+    if([paths isKindOfClass:[NSArray class]])
+        for(id path in paths)
+            if([path isKindOfClass:[NSString class]])
+                [urls addObject:[NSURL fileURLWithPath:path]];
+    if([urls count]==0 && [[pasteboard types] containsObject:NSPasteboardTypeFileURL])
+        for(NSURL *url in [pasteboard readObjectsForClasses:[NSArray arrayWithObject:[NSURL class]] options:nil])
+            if([url isFileURL])
+                [urls addObject:url];
+    return urls;
+}
+
+/* The character a drag is over, NSNotFound when none. */
+-(NSUInteger)_dropLocationForDraggingInfo:(id <NSDraggingInfo>)sender {
     NSPoint   point=[self convertPoint:[sender draggingLocation] fromView:nil];
-    CGFloat     fraction=0;
-    unsigned  location=[self glyphIndexForPoint:point fractionOfDistanceThroughGlyph:&fraction];
+    CGFloat   fraction=0;
+    NSUInteger location=[self glyphIndexForPoint:point fractionOfDistanceThroughGlyph:&fraction];
 
     if(location==NSNotFound)
-        return NO;
-
+        return NSNotFound;
     if(fraction>=0.5)
         location++;
+    return location;
+}
+
+/* Whether the view takes what the drag carries: nothing while it is not
+   editable, and no files while it does not import them, even when the
+   drag also carries their names as text. */
+-(BOOL)_acceptsDraggingInfo:(id <NSDraggingInfo>)sender {
+    NSPasteboard *pasteboard=[sender draggingPasteboard];
+
+    if(!_isEditable)
+        return NO;
+    if([draggedFileURLs(pasteboard) count]>0)
+        return [self importsGraphics];
+    return [self preferredPasteboardTypeFromArray:[pasteboard types] restrictedToTypesFromArray:nil]!=nil;
+}
+
+-(NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender {
+    NSUInteger location;
+
+    if(![self _acceptsDraggingInfo:sender])
+        return NSDragOperationNone;
+    location=[self _dropLocationForDraggingInfo:sender];
+    if(location==NSNotFound)
+        return NSDragOperationNone;
 
     [_selectedRanges removeAllObjects];
     [_selectedRanges addObject:[NSValue valueWithRange:NSMakeRange(location,0)]];
@@ -3201,22 +3258,59 @@ static BOOL textSetting(NSString *key) {
 }
 
 -(BOOL)prepareForDragOperation:(id <NSDraggingInfo>)sender {
-    return YES;
+    return [self _acceptsDraggingInfo:sender];
 }
 
+/* Dropped files go in as attachments, one for each file, their wrappers
+   read from the files (the documentation of importsGraphics); dropped
+   text as before. */
 -(BOOL)performDragOperation:(id <NSDraggingInfo>)sender {
-    NSPoint   point=[self convertPoint:[sender draggingLocation] fromView:nil];
-    NSString *string=[[sender draggingPasteboard] stringForType:NSStringPboardType];
-    CGFloat     fraction=0;
-    unsigned  location=[self glyphIndexForPoint:point fractionOfDistanceThroughGlyph:&fraction];
+    NSPasteboard *pasteboard=[sender draggingPasteboard];
+    NSArray   *files=draggedFileURLs(pasteboard);
+    NSUInteger location;
+    id         inserted=nil;
 
+    if(![self _acceptsDraggingInfo:sender])
+        return NO;
+    location=[self _dropLocationForDraggingInfo:sender];
     if(location==NSNotFound)
         return NO;
 
-    if(fraction>=0.5)
-        location++;
+    if([files count]>0){
+        NSMutableAttributedString *attachments=[[[NSMutableAttributedString alloc] init] autorelease];
 
-    [self _replaceCharactersInRange:NSMakeRange(location,0) withString:string];
+        for(NSURL *url in files){
+            NSFileWrapper *wrapper=[[[NSFileWrapper alloc] initWithURL:url options:0 error:NULL] autorelease];
+            NSTextAttachment *attachment;
+
+            if(wrapper==nil)
+                continue;
+            attachment=[[[NSTextAttachment alloc] initWithFileWrapper:wrapper] autorelease];
+            [attachments appendAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
+        }
+        if([attachments length]==0)
+            return NO;
+        inserted=attachments;
+    }
+    else {
+        NSString *type=[self preferredPasteboardTypeFromArray:[pasteboard types] restrictedToTypesFromArray:nil];
+
+        if(isRTFType(type) && _isRichText){
+            NSData *data=[pasteboard dataForType:type];
+
+            if(data!=nil)
+                inserted=[[[NSAttributedString alloc] initWithRTF:data documentAttributes:NULL] autorelease];
+        }
+        if(inserted==nil)
+            inserted=[pasteboard stringForType:NSStringPboardType];
+    }
+    if(inserted==nil)
+        return NO;
+    if(![self _delegateChangeTextInRange:NSMakeRange(location,0)
+                       replacementString:[inserted isKindOfClass:[NSAttributedString class]]?[inserted string]:inserted])
+        return NO;
+
+    [self _replaceCharactersInRange:NSMakeRange(location,0) withString:inserted useTypingAttributes:![inserted isKindOfClass:[NSAttributedString class]]];
     [self didChangeText];
 
     return YES;

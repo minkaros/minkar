@@ -78,6 +78,14 @@ APPKIT_EXPORT NSNotificationName const NSControlTintDidChangeNotification NS_SWI
 @property (class, readonly, strong) NSColor *systemBlueColor;
 @property (class, readonly, strong) NSColor *systemIndigoColor;
 @property (class, readonly, strong) NSColor *systemPurpleColor;
+/* Minkar (API 23): fills for shapes and controls over the content, from
+   the most to the least visible. Atlas's own values: its label color, in
+   light and in dark, with an alpha of 0.20, 0.16, 0.12, 0.08 and 0.05. */
+@property (class, readonly, strong) NSColor *systemFillColor API_AVAILABLE(macos(14.0));
+@property (class, readonly, strong) NSColor *secondarySystemFillColor API_AVAILABLE(macos(14.0));
+@property (class, readonly, strong) NSColor *tertiarySystemFillColor API_AVAILABLE(macos(14.0));
+@property (class, readonly, strong) NSColor *quaternarySystemFillColor API_AVAILABLE(macos(14.0));
+@property (class, readonly, strong) NSColor *quinarySystemFillColor API_AVAILABLE(macos(14.0));
 @property (class, readonly, strong) NSColor *systemPinkColor;
 @property (class, readonly, strong) NSColor *systemBrownColor;
 @property (class, readonly, strong) NSColor *systemGrayColor;

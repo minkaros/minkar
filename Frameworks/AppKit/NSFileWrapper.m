@@ -11,6 +11,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import "NSFileWrapper.h"
 #import <Foundation/NSDebug.h>
+#import <Foundation/Foundation.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <unistd.h>
 
 
 @interface NSFileWrapperFile : NSFileWrapper {
@@ -231,6 +239,308 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 
+/*
+ * Minkar: reading and writing by URL (API 10.6), written from the class's
+ * documentation and the use Skim makes of them (the card of group
+ * cr/appkit-selectors-4): a package, notes as RTFD and text templates
+ * written with options 0 and no original contents, a lone RTFD file with
+ * NSFileWrapperWritingAtomic, the BOOL and the NSError checked; a wrapper
+ * made from an image's URL in its package; nil, not an exception, for a
+ * nil URL.
+ */
+
+/* A Cocoa error for errno err about path (writing or reading). */
+static NSError *fileError(int err, NSString *path, NSURL *url, BOOL writing) {
+    NSInteger code;
+
+    switch (err) {
+    case EACCES:
+    case EPERM:
+        code = writing ? NSFileWriteNoPermissionError : NSFileReadNoPermissionError;
+        break;
+    case ENOENT:
+    case ENOTDIR:
+        code = writing ? NSFileNoSuchFileError : NSFileReadNoSuchFileError;
+        break;
+    case EROFS:
+        code = writing ? NSFileWriteVolumeReadOnlyError : NSFileReadUnknownError;
+        break;
+    case ENOSPC:
+    case EDQUOT:
+        code = writing ? NSFileWriteOutOfSpaceError : NSFileReadUnknownError;
+        break;
+    case EEXIST:
+        code = writing ? NSFileWriteFileExistsError : NSFileReadUnknownError;
+        break;
+    case ENAMETOOLONG:
+    case EINVAL:
+        code = writing ? NSFileWriteInvalidFileNameError : NSFileReadInvalidFileNameError;
+        break;
+    default:
+        code = writing ? NSFileWriteUnknownError : NSFileReadUnknownError;
+        break;
+    }
+
+    NSMutableDictionary *info = [NSMutableDictionary dictionary];
+    if (path != nil)
+        [info setObject:path forKey:NSFilePathErrorKey];
+    if (url != nil)
+        [info setObject:url forKey:NSURLErrorKey];
+    if (err != 0)
+        [info setObject:[NSError errorWithDomain:NSPOSIXErrorDomain code:err userInfo:nil] forKey:NSUnderlyingErrorKey];
+    return [NSError errorWithDomain:NSCocoaErrorDomain code:code userInfo:info];
+}
+
+/* Reads every regular file's contents now (NSFileWrapperReadingImmediate):
+   NO, with errno set, when one cannot be read. */
+static BOOL readAllContents(NSFileWrapper *wrapper) {
+    if ([wrapper isRegularFile]) {
+        errno = 0;
+        if ([wrapper regularFileContents] == nil) {
+            if (errno == 0)
+                errno = EIO;
+            return NO;
+        }
+        return YES;
+    }
+    if ([wrapper isDirectory]) {
+        for (NSFileWrapper *child in [[wrapper fileWrappers] allValues])
+            if (!readAllContents(child))
+                return NO;
+    }
+    return YES;
+}
+
+/* The attributes a written item keeps: its permissions and its
+   modification date. */
+static void applyAttributes(NSFileWrapper *wrapper, const char *path) {
+    NSDictionary *attributes = [wrapper fileAttributes];
+    NSNumber *permissions = [attributes objectForKey:NSFilePosixPermissions];
+    NSDate *modified = [attributes objectForKey:NSFileModificationDate];
+
+    if ([wrapper isSymbolicLink])
+        return;
+    if (permissions != nil)
+        chmod(path, (mode_t)([permissions unsignedIntValue] & 07777));
+    if (modified != nil) {
+        NSTimeInterval seconds = [modified timeIntervalSince1970];
+        struct timeval times[2];
+
+        times[0].tv_sec = times[1].tv_sec = (time_t)seconds;
+        times[0].tv_usec = times[1].tv_usec = (suseconds_t)((seconds - (double)(time_t)seconds) * 1e6);
+        utimes(path, times);
+    }
+}
+
+/* Writes wrapper at path (which must not exist yet), a directory's
+   wrappers inside it, each under its key. NO, with errno set and *failed
+   the path that failed, when something cannot be written. */
+static BOOL writeWrapper(NSFileWrapper *wrapper, NSString *path, NSString **failed) {
+    const char *cpath = [path fileSystemRepresentation];
+
+    if ([wrapper isDirectory]) {
+        NSDictionary *children = [wrapper fileWrappers];
+
+        if (mkdir(cpath, 0777) != 0) {
+            *failed = path;
+            return NO;
+        }
+        for (NSString *key in children)
+            if (!writeWrapper([children objectForKey:key], [path stringByAppendingPathComponent:key], failed))
+                return NO;
+    } else if ([wrapper isSymbolicLink]) {
+        NSString *destination = [wrapper symbolicLinkDestination];
+
+        if (destination == nil || symlink([destination fileSystemRepresentation], cpath) != 0) {
+            if (destination == nil)
+                errno = EINVAL;
+            *failed = path;
+            return NO;
+        }
+    } else if ([wrapper isRegularFile]) {
+        NSData *contents = [wrapper regularFileContents];
+        const char *bytes = [contents bytes];
+        size_t left = [contents length];
+        int fd = open(cpath, O_WRONLY | O_CREAT | O_EXCL, 0666);
+
+        if (fd < 0) {
+            *failed = path;
+            return NO;
+        }
+        while (left > 0) {
+            ssize_t done = write(fd, bytes, left);
+
+            if (done < 0) {
+                int saved = errno;
+
+                if (saved == EINTR)
+                    continue;
+                close(fd);
+                errno = saved;
+                *failed = path;
+                return NO;
+            }
+            bytes += done;
+            left -= (size_t)done;
+        }
+        if (close(fd) != 0) {
+            *failed = path;
+            return NO;
+        }
+    } else {
+        errno = EINVAL;
+        *failed = path;
+        return NO;
+    }
+    applyAttributes(wrapper, cpath);
+    return YES;
+}
+
+/* The filenames of a wrapper written as name, and of its wrappers, set to
+   the names they were written with (NSFileWrapperWritingWithNameUpdating). */
+static void updateNames(NSFileWrapper *wrapper, NSString *name) {
+    [wrapper setFilename:name];
+    if ([wrapper isDirectory]) {
+        NSDictionary *children = [wrapper fileWrappers];
+
+        for (NSString *key in children)
+            updateNames([children objectForKey:key], key);
+    }
+}
+
+/* A name next to path that nothing uses, for writing before the swap. */
+static NSString *siblingPath(NSString *path, NSString *purpose) {
+    NSString *parent = [path stringByDeletingLastPathComponent];
+    NSString *name = [path lastPathComponent];
+    struct stat st;
+    int tries;
+
+    for (tries = 0; tries < 100; tries++) {
+        NSString *candidate = [parent stringByAppendingPathComponent:
+            [NSString stringWithFormat:@".%@.%@-%08x", name, purpose, arc4random()]];
+
+        if (lstat([candidate fileSystemRepresentation], &st) != 0 && errno == ENOENT)
+            return candidate;
+    }
+    return nil;
+}
+
+- (instancetype)initWithURL:(NSURL *)url options:(NSFileWrapperReadingOptions)options error:(NSError **)outError
+{
+    NSString *path = [url isFileURL] ? [url path] : nil;
+    struct stat st;
+    NSFileWrapper *result;
+
+    /* No file URL: nil and an error, not an exception (the wrapper this
+       was sent to is the shared placeholder +alloc gives, not freed). */
+    if (path == nil || [path length] == 0) {
+        if (outError != NULL)
+            *outError = [NSError errorWithDomain:NSCocoaErrorDomain
+                code:(url != nil && ![url isFileURL]) ? NSFileReadUnsupportedSchemeError : NSFileReadInvalidFileNameError
+                userInfo:url != nil ? [NSDictionary dictionaryWithObject:url forKey:NSURLErrorKey] : nil];
+        return nil;
+    }
+    if (lstat([path fileSystemRepresentation], &st) != 0) {
+        if (outError != NULL)
+            *outError = fileError(errno, path, url, NO);
+        return nil;
+    }
+    if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode) && !S_ISLNK(st.st_mode)) {
+        if (outError != NULL)
+            *outError = fileError(EINVAL, path, url, NO);
+        return nil;
+    }
+    if (access([path fileSystemRepresentation], R_OK) != 0 && !S_ISLNK(st.st_mode)) {
+        if (outError != NULL)
+            *outError = fileError(errno, path, url, NO);
+        return nil;
+    }
+    result = [self initWithPath:path];
+    if (result == nil) {
+        if (outError != NULL)
+            *outError = fileError(EIO, path, url, NO);
+        return nil;
+    }
+    /* Read now, not when first asked for: a file that cannot be read is
+       an error here. Without the option a file's contents are read when
+       first asked for, as before. */
+    if ((options & NSFileWrapperReadingImmediate) && !readAllContents(result)) {
+        int err = errno;
+
+        [result release];
+        if (outError != NULL)
+            *outError = fileError(err, path, url, NO);
+        return nil;
+    }
+    return result;
+}
+
+- (BOOL)writeToURL:(NSURL *)url options:(NSFileWrapperWritingOptions)options originalContentsURL:(NSURL *)originalContentsURL error:(NSError **)outError
+{
+    NSString *path = [url isFileURL] ? [[url path] stringByStandardizingPath] : nil;
+    NSString *temporary, *backup = nil, *failed = nil;
+    NSFileManager *manager = [NSFileManager defaultManager];
+    struct stat st;
+    int err;
+
+    /* originalContentsURL only lets the reference avoid copying what did
+       not change; every wrapper here is written out in full. */
+    (void)originalContentsURL;
+    if (path == nil || [path length] == 0 || [[path lastPathComponent] isEqualToString:@"/"]) {
+        if (outError != NULL)
+            *outError = [NSError errorWithDomain:NSCocoaErrorDomain
+                code:(url != nil && ![url isFileURL]) ? NSFileWriteUnsupportedSchemeError : NSFileWriteInvalidFileNameError
+                userInfo:url != nil ? [NSDictionary dictionaryWithObject:url forKey:NSURLErrorKey] : nil];
+        return NO;
+    }
+
+    /* Written next to its place first, then put in place: what was at
+       url is replaced only by a complete copy, with or without
+       NSFileWrapperWritingAtomic (stricter than asked, never less safe). */
+    temporary = siblingPath(path, @"write");
+    if (temporary == nil) {
+        if (outError != NULL)
+            *outError = fileError(errno, path, url, YES);
+        return NO;
+    }
+    if (!writeWrapper(self, temporary, &failed)) {
+        err = errno;
+        [manager removeItemAtPath:temporary error:NULL];
+        if (outError != NULL)
+            *outError = fileError(err, [failed isEqualToString:temporary] ? path : failed, url, YES);
+        return NO;
+    }
+
+    if (lstat([path fileSystemRepresentation], &st) == 0 &&
+        (S_ISDIR(st.st_mode) || [self isDirectory])) {
+        /* rename() replaces a file, not a directory: the old one is moved
+           aside, and put back if the new one cannot take its place. */
+        backup = siblingPath(path, @"old");
+        if (backup == nil || rename([path fileSystemRepresentation], [backup fileSystemRepresentation]) != 0) {
+            err = (backup == nil) ? EEXIST : errno;
+            [manager removeItemAtPath:temporary error:NULL];
+            if (outError != NULL)
+                *outError = fileError(err, path, url, YES);
+            return NO;
+        }
+    }
+    if (rename([temporary fileSystemRepresentation], [path fileSystemRepresentation]) != 0) {
+        err = errno;
+        if (backup != nil)
+            rename([backup fileSystemRepresentation], [path fileSystemRepresentation]);
+        [manager removeItemAtPath:temporary error:NULL];
+        if (outError != NULL)
+            *outError = fileError(err, path, url, YES);
+        return NO;
+    }
+    if (backup != nil)
+        [manager removeItemAtPath:backup error:NULL];
+
+    if (options & NSFileWrapperWritingWithNameUpdating)
+        updateNames(self, [path lastPathComponent]);
+    return YES;
+}
+
 - (void) dealloc
 {
     [_path release];
@@ -406,7 +716,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 			// Try to recycle an old wrapper (and data!)
 			NSFileWrapper* wrapper = [contentDictionary objectForKey: filename];
 			if (wrapper) {
-				// Update recycled wrapper:
+				// Update recycled wrapper (Minkar: retained, as a new one
+				// is, for the release below):
+				[wrapper retain];
 				[wrapper updateFromPath: absolutePath];
 			} else {
 				// Create new one:

@@ -381,8 +381,30 @@ action_iTerm2() {
 	"$keys" text:"touch $work/typed/bc" return
 	wait_for 15 test -e "$work/typed/bc" ||
 	    { echo "a command typed into its terminal made no file (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
-	echo "a command typed into its terminal ran"
+	# And its output is seen: ten lines of text, on one background (it drew
+	# them all at the top of a see-through window, and the command ran all
+	# the same: 24 Dec 2026).
+	# A script of its own: bckeys does not type every character.
+	{
+		echo clear
+		for i in 0 1 2 3 4 5 6 7 8 9; do echo "echo HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH$i"; done
+	} > "$work/typed/ten"
+	chmod 644 "$work/typed/ten"
+	"$keys" text:"sh $work/typed/ten" return
+	wait_for 10 ten_lines || { echo "its terminal does not show ten lines of text ($(lines_seen))"; return 1; }
+	echo "a command typed into its terminal ran, its ten lines of text seen"
 }
+
+# What is seen inside the app's largest window, under its title bar.
+lines_seen() {
+	r=$(/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 {
+	    split($5, o, ","); split($6, s, "x"); if (s[1] * s[2] > a) { a = s[1] * s[2]; r = o[1] " " o[2] " " s[1] " " s[2] } } END { print r }')
+	[ -n "$r" ] || { echo "no window"; return; }
+	rm -f "$work/screen.png"
+	/usr/sbin/screencapture -x "$work/screen.png" > /dev/null 2>&1
+	/usr/bin/python3 -I /usr/local/tests/bc/bc-lines.py "$work/screen.png" $r 2>&1 | tail -1
+}
+ten_lines() { lines_seen | grep -q "^lines=1[0-2] background=[6-9][0-9]%"; }
 
 action_Skim() {
 	cp /usr/local/tests/bc/bc.pdf "$work/bc.pdf" 2>/dev/null || { echo "no test PDF"; return 1; }
@@ -594,6 +616,11 @@ alive() {
 }
 
 cleanup() {
+	# Where a process faulted, if one did (bccatch), into the gate's log.
+	if [ -n "${catcher:-}" ]; then
+		kill -INT "$catcher" 2>/dev/null; wait "$catcher" 2>/dev/null; catcher=
+		sed -n '/^fault: /,$p' "$work/faults.txt" 2>/dev/null | head -90 | cut -c1-200 | sed "s/^/bc-diag: $name /" >&2
+	fi
 	[ -n "${policy:-}" ] && rm -f "$policy"
 	[ -n "$pid" ] && kill "$pid" 2>/dev/null
 	[ -n "$pid" ] && sleep 2 && kill -9 "$pid" 2>/dev/null
@@ -657,6 +684,8 @@ rm -f "$archive"
 # login environment (su -l: its HOME, where apps keep their profiles); as
 # root when root owns it.
 dmesg > "$work/dmesg.before"
+/usr/local/tests/bc/bccatch > "$work/faults.txt" 2>&1 < /dev/null &
+catcher=$!
 cd /
 keys=/usr/local/tests/bc/bckeys
 # The session's owner is the Dock's.
