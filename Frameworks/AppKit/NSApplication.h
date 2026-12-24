@@ -29,7 +29,7 @@
 #import <AppKit/AppKitExport.h>
 #import <AppKit/NSGraphics.h>
 
-@class NSWindow, NSImage, NSMenu, NSPasteboard, NSDisplay, NSDockTile, DKConnection, DKMenu;
+@class NSRunningApplication, NSWindow, NSImage, NSMenu, NSPasteboard, NSDisplay, NSDockTile, DKConnection, DKMenu;
 
 /* The AppKit release, to compare with the constants below. */
 typedef double NSAppKitVersion;
@@ -252,6 +252,11 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 - (void)activateIgnoringOtherApps:(BOOL)flag;
 /* API 23: the app comes to the front. */
 - (void)activate API_AVAILABLE(macos(14.0));
+/* API 23: lets another app make itself active when it next asks. The
+   app stays active until then. On Minkar an app is never refused when it
+   asks to come to the front, so a yield changes nothing more. */
+- (void)yieldActivationToApplication:(NSRunningApplication *)application API_AVAILABLE(macos(14.0));
+- (void)yieldActivationToApplicationWithBundleIdentifier:(NSString *)bundleIdentifier API_AVAILABLE(macos(14.0));
 - (void)deactivate;
 
 @property (readonly, strong) NSWindow *modalWindow;
