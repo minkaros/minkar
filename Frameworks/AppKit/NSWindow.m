@@ -2555,7 +2555,7 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
    NSView *next=[view nextValidKeyView];
 
    if(next!=nil)
-    [self makeFirstResponder:next];
+    [self _makeFirstResponder:next inKeyViewDirection:NSSelectingNext];
 }
 
 -(void)selectKeyViewPrecedingView:(NSView *)view {
@@ -2563,7 +2563,7 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
    NSView *next=[view previousValidKeyView];
 
    if(next!=nil)
-    [self makeFirstResponder:next];
+    [self _makeFirstResponder:next inKeyViewDirection:NSSelectingPrevious];
 }
 
 -(void)recalculateKeyViewLoopIfNeeded {
@@ -2596,9 +2596,30 @@ static BOOL hasExplicitKeyViewLoop(NSView *view) {
     [self recalculateKeyViewLoopIfNeeded];
 }
 
+static char keyViewSelectionDirectionKey;
+
+/* The direction the window is moving the key view in, while it does
+   (selectKeyViewFollowingView: and selectKeyViewPrecedingView:, and the
+   Tab and Shift-Tab actions that call them): the view that becomes first
+   responder can ask. Otherwise a direct selection, as the documentation
+   says. */
 -(NSSelectionDirection)keyViewSelectionDirection {
-   NSUnimplementedMethod();
-   return 0;
+   NSNumber *direction=objc_getAssociatedObject(self,&keyViewSelectionDirectionKey);
+
+   return (direction!=nil)?(NSSelectionDirection)[direction intValue]:NSDirectSelection;
+}
+
+-(void)_makeFirstResponder:(NSView *)view inKeyViewDirection:(NSSelectionDirection)direction {
+   NSNumber *saved=[objc_getAssociatedObject(self,&keyViewSelectionDirectionKey) retain];
+
+   objc_setAssociatedObject(self,&keyViewSelectionDirectionKey,[NSNumber numberWithInt:direction],OBJC_ASSOCIATION_RETAIN);
+   @try {
+    [self makeFirstResponder:view];
+   }
+   @finally {
+    objc_setAssociatedObject(self,&keyViewSelectionDirectionKey,saved,OBJC_ASSOCIATION_RETAIN);
+    [saved release];
+   }
 }
 
 - (void)disableKeyEquivalentForDefaultButtonCell {

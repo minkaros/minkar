@@ -6,6 +6,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+#include <limits.h>
 #import <CoreServices/CoreServices.h>
 #import <AppKit/NSWorkspace.h>
 #import <AppKit/NSRaise.h>
@@ -652,9 +653,32 @@ static NSURL *applicationURLFromCF(CFURLRef app) {
    return [NSArray array];
 }
 
+/* Every application LaunchServices knows with that bundle identifier, the
+   one URLForApplicationWithBundleIdentifier: gives first; empty for none. */
 -(NSArray *)URLsForApplicationsWithBundleIdentifier:(NSString *)bundleIdentifier {
-   NSUnimplementedMethod();
-   return [NSArray array];
+   NSMutableArray *result=[NSMutableArray array];
+   CFStringRef     identifier;
+   CFArrayRef      apps;
+
+   if(bundleIdentifier==nil)
+      return result;
+   identifier=CFStringCreateWithCString(NULL,[bundleIdentifier UTF8String],kCFStringEncodingUTF8);
+   apps=identifier ? LSCopyApplicationURLsForBundleIdentifier(identifier, NULL) : NULL;
+   for(CFIndex i=0; apps!=NULL && i<CFArrayGetCount(apps); i++){
+      char path[PATH_MAX];
+
+      if(CFURLGetFileSystemRepresentation(CFArrayGetValueAtIndex(apps,i),true,(UInt8 *)path,sizeof(path))){
+         NSURL *app=[NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+
+         if(![result containsObject:app])
+            [result addObject:app];
+      }
+   }
+   if(apps!=NULL)
+      CFRelease(apps);
+   if(identifier!=NULL)
+      CFRelease(identifier);
+   return result;
 }
 
 /* A completion handler called on a global queue, as the documentation

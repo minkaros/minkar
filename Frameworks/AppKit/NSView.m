@@ -1794,8 +1794,26 @@ static NSView *framingView;
 }
 }
 
+/* The subviews in the order compareFunction gives (back to front), as the
+   documentation describes; a layer-backed view's sublayers follow them.
+   The view is drawn again. */
 -(void)sortSubviewsUsingFunction:(NSComparisonResult (*)(id, id, void *))compareFunction context:(void *)context {
-   NSUnimplementedMethod();
+   if(compareFunction==NULL || [_subviews count]<2)
+    return;
+   [_subviews sortUsingFunction:compareFunction context:context];
+   if(_layer!=nil){
+    for(NSView *view in _subviews){
+     CALayer *layer=[view layer];
+
+     if(layer!=nil && [layer superlayer]==_layer){
+      [layer retain];
+      [layer removeFromSuperlayer];
+      [_layer addSublayer:layer];
+      [layer release];
+     }
+    }
+   }
+   [self setNeedsDisplay:YES];
 }
 
 /* Hooks for subclasses: a subview was added, or is about to go. */
