@@ -39,11 +39,20 @@
  * application: at once if it runs, else when it checks in after its
  * launch (the caller launches it; the request waits a minute).
  *
+ * Since interface version 6 it keeps the services the applications offer
+ * (NSServices, LSDatabase.c) and, by port name, the ports of the
+ * providers running (setServicesProvider:): a provider's port is given
+ * only to a process of the user that registered it, so a service is
+ * asked for only from its provider's own user's session.
+ *
  * One session, the console's: the daemon runs as root. Sessions per user
  * come with the login window (Phase 5).
  */
 
 #include <bsm/libbsm.h>
+#include <CoreFoundation/CoreFoundation.h>
+#include <errno.h>
+#include <signal.h>
 #include <dispatch/dispatch.h>
 #include <mach/mach.h>
 #include <mach/notify.h>
@@ -85,6 +94,18 @@ typedef struct {
 } Pending;
 
 static Pending *pending[MAX_PENDING];
+
+/* The providers' ports (interface version 6), by port name and user. */
+#define MAX_SERVICE_PORTS	128
+typedef struct {
+	char		name[256];
+	uid_t		uid;
+	pid_t		pid;
+	mach_port_t	port;		/* send right */
+} ServicePort;
+
+static ServicePort servicePorts[MAX_SERVICE_PORTS];
+static unsigned servicePortCount;
 
 static Client *
 clientForPID(pid_t pid)
@@ -541,6 +562,126 @@ lsd_open_urls(mach_port_t server, audit_token_t token, LSSessionPath app, ls_byt
 	pending[slot]->when = time(NULL);
 	memcpy(pending[slot]->urls, urls, length);
 	*result = kLSSessionSuccess;
+	return KERN_SUCCESS;
+}
+
+/* -- Interface version 6: services -- */
+
+kern_return_t
+lsd_copy_services(mach_port_t server, uint32_t rescan, int32_t *result, ls_data_t *services,
+    mach_msg_type_number_t *count)
+{
+	(void)server;
+	*services = NULL;
+	*count = 0;
+	if (rescan)
+		LSDBRescan();
+	else
+		LSDBRefresh();
+	CFDataRef data = LSDBCopyServices();
+	if (data == NULL) {
+		*result = kLSSessionNoService;
+		return KERN_SUCCESS;
+	}
+	CFIndex n = CFDataGetLength(data);
+	vm_address_t out = 0;
+	if (n > 0 && vm_allocate(mach_task_self(), &out, (vm_size_t)n, VM_FLAGS_ANYWHERE) ==
+	    KERN_SUCCESS) {
+		memcpy((void *)out, CFDataGetBytePtr(data), (size_t)n);
+		*services = (ls_data_t)out;
+		*count = (mach_msg_type_number_t)n;
+		*result = kLSSessionSuccess;
+	} else
+		*result = kLSSessionNoService;
+	CFRelease(data);
+	return KERN_SUCCESS;
+}
+
+static void
+removeServicePort(unsigned i)
+{
+	mach_port_deallocate(mach_task_self(), servicePorts[i].port);
+	servicePorts[i] = servicePorts[--servicePortCount];
+}
+
+/* Whether a registered provider still runs: its process, and its port. */
+static int
+servicePortAlive(const ServicePort *p)
+{
+	mach_port_type_t type = 0;
+
+	if (kill(p->pid, 0) != 0 && errno == ESRCH)
+		return 0;
+	if (mach_port_type(mach_task_self(), p->port, &type) != KERN_SUCCESS ||
+	    (type & MACH_PORT_TYPE_DEAD_NAME) != 0)
+		return 0;
+	return 1;
+}
+
+static void
+pruneServicePorts(void)
+{
+	for (unsigned i = 0; i < servicePortCount; )
+		if (!servicePortAlive(&servicePorts[i]))
+			removeServicePort(i);
+		else
+			i++;
+}
+
+kern_return_t
+lsd_register_service_port(mach_port_t server, audit_token_t token, LSSessionPath name,
+    mach_port_t port, int32_t *result)
+{
+	uid_t uid = audit_token_to_euid(token);
+	pid_t pid = audit_token_to_pid(token);
+
+	(void)server;
+	name.path[sizeof(name.path) - 1] = '\0';
+	if (name.path[0] == '\0' || strlen(name.path) >= sizeof(servicePorts[0].name)) {
+		mach_port_deallocate(mach_task_self(), port);
+		*result = kLSSessionIllegalArgument;
+		return KERN_SUCCESS;
+	}
+	pruneServicePorts();
+	for (unsigned i = 0; i < servicePortCount; i++)
+		if (servicePorts[i].uid == uid && strcmp(servicePorts[i].name, name.path) == 0) {
+			removeServicePort(i);
+			break;
+		}
+	if (servicePortCount == MAX_SERVICE_PORTS) {
+		mach_port_deallocate(mach_task_self(), port);
+		*result = kLSSessionNotAllowed;
+		return KERN_SUCCESS;
+	}
+	ServicePort *p = &servicePorts[servicePortCount++];
+	strlcpy(p->name, name.path, sizeof(p->name));
+	p->uid = uid;
+	p->pid = pid;
+	p->port = port;
+	fprintf(stderr, "launchservicesd: pid %d provides services as \"%s\"\n", pid, p->name);
+	*result = kLSSessionSuccess;
+	return KERN_SUCCESS;
+}
+
+kern_return_t
+lsd_copy_service_port(mach_port_t server, audit_token_t token, LSSessionPath name,
+    int32_t *result, mach_port_t *port)
+{
+	uid_t uid = audit_token_to_euid(token);
+
+	(void)server;
+	name.path[sizeof(name.path) - 1] = '\0';
+	*port = MACH_PORT_NULL;
+	*result = kLSSessionNoSuchApp;
+	pruneServicePorts();
+	/* Only the provider's own user: not even root asks another user's
+	 * provider (Services run in one user's session). */
+	for (unsigned i = 0; i < servicePortCount; i++)
+		if (servicePorts[i].uid == uid && strcmp(servicePorts[i].name, name.path) == 0) {
+			*port = servicePorts[i].port;
+			*result = kLSSessionSuccess;
+			break;
+		}
 	return KERN_SUCCESS;
 }
 

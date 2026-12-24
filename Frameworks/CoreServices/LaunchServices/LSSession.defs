@@ -28,6 +28,7 @@ type ls_path_list_t = array[*:16] of ls_path_t;
 type ls_uti_t = struct[32] of uint32_t
 	ctype: ls_uti_t;
 type ls_bytes_t = array[*:16384] of char;
+type ls_data_t = array[] of uint8_t;
 
 routine check_in(
 	server			: mach_port_t;
@@ -129,3 +130,30 @@ routine copy_types_for_tag(
 	conforming		: ls_path_t;
 	out result		: int32_t;
 	out types		: ls_bytes_t);
+
+/* Interface version 6: services (the Services menu). The services the
+ * applications offer, as a binary property list; every application read
+ * again first when rescan is set (NSUpdateDynamicServices). */
+routine copy_services(
+	server			: mach_port_t;
+	rescan			: uint32_t;
+	out result		: int32_t;
+	out services		: ls_data_t, dealloc);
+
+/* A provider's port, under the port name its services give (NSPortName),
+ * for the caller's user; a port given again replaces it. */
+routine register_service_port(
+	server			: mach_port_t;
+	ServerAuditToken token	: audit_token_t;
+	name			: ls_path_t;
+	port			: mach_port_make_send_t;
+	out result		: int32_t);
+
+/* The port registered under a name by a process of the caller's user
+ * that still runs (kLSSessionNoSuchApp when there is none). */
+routine copy_service_port(
+	server			: mach_port_t;
+	ServerAuditToken token	: audit_token_t;
+	name			: ls_path_t;
+	out result		: int32_t;
+	out port		: mach_port_copy_send_t);

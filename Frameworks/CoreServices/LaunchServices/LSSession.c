@@ -390,6 +390,61 @@ LSSessionCopyTypesForTag(uint32_t tagClass, const char *tag, const char *conform
 #include <stdint.h>
 #include <MacTypes.h>
 
+int
+LSSessionCopyServices(int rescan, void **bytes, uint32_t *length)
+{
+	int32_t result = kLSSessionSuccess;
+	ls_data_t data = NULL;
+	mach_msg_type_number_t n = 0;
+
+	if (bytes == NULL || length == NULL)
+		return kLSSessionIllegalArgument;
+	*bytes = NULL;
+	*length = 0;
+	LSS_CALL(lss_copy_services(s, rescan != 0, &result, &data, &n));
+	if (result == kLSSessionSuccess && n > 0) {
+		*bytes = malloc(n);
+		if (*bytes != NULL) {
+			memcpy(*bytes, data, n);
+			*length = n;
+		} else
+			result = kLSSessionNoService;
+	}
+	if (data != NULL)
+		vm_deallocate(mach_task_self(), (vm_address_t)data, n);
+	return result;
+}
+
+int
+LSSessionRegisterServicePort(const char *name, mach_port_t port)
+{
+	LSSessionPath p;
+	int32_t result = kLSSessionSuccess;
+
+	if (name == NULL || *name == 0 || port == MACH_PORT_NULL || toPath(name, &p) != 0)
+		return kLSSessionIllegalArgument;
+	LSS_CALL(lss_register_service_port(s, p, port, &result));
+	return result;
+}
+
+int
+LSSessionCopyServicePort(const char *name, mach_port_t *port)
+{
+	LSSessionPath p;
+	int32_t result = kLSSessionSuccess;
+	mach_port_t given = MACH_PORT_NULL;
+
+	if (name == NULL || *name == 0 || port == NULL || toPath(name, &p) != 0)
+		return kLSSessionIllegalArgument;
+	*port = MACH_PORT_NULL;
+	LSS_CALL(lss_copy_service_port(s, p, &result, &given));
+	if (result == kLSSessionSuccess)
+		*port = given;
+	else if (given != MACH_PORT_NULL)
+		mach_port_deallocate(mach_task_self(), given);
+	return result;
+}
+
 OSStatus _LSSetApplicationLaunchServicesServerConnectionStatus(uint64_t flags, void *connectionAllowed);
 OSStatus _LSSetApplicationLaunchServicesServerConnectionStatus(uint64_t flags, void *connectionAllowed) {
     (void)flags; (void)connectionAllowed;
