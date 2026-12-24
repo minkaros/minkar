@@ -35,7 +35,10 @@ as_user() {
 }
 
 pass() { echo "services: $1 passed"; }
-fail() { echo "services: $1 FAILED ($2)"; failed=$((failed + 1)); }
+fail() {
+	echo "services: $1 FAILED ($2)"; failed=$((failed + 1))
+	sed 's/^/services-detail: /' $t/last $t/provider.log 2>/dev/null | tail -30
+}
 
 # expect CASE FILE PATTERN...: each pattern (grep -E) in FILE.
 expect() {
@@ -78,9 +81,21 @@ start_requestor() {
 	sleep 1
 }
 
-stop_apps() {
-	pkill -x ServicesTestRequestor; pkill -x ServicesTestProvider; pkill -x ServicesTestExtra
+# kill NAME...: each app's process gone, found by its executable's path
+# (a process's name is cut to 16 characters, too short for these).
+kill_apps() {
+	for n in "$@"; do pkill -9 -f "/$n.(app|service)/Contents/MacOS/$n"; done
+	for i in $(seq 50); do
+		alive=0
+		for n in "$@"; do pgrep -f "/$n.(app|service)/Contents/MacOS/$n" > /dev/null && alive=1; done
+		[ $alive -eq 0 ] && break
+		sleep 0.2
+	done
 	sleep 1
+}
+
+stop_apps() {
+	kill_apps ServicesTestRequestor ServicesTestProvider ServicesTestExtra
 }
 
 cleanup() {
@@ -139,7 +154,7 @@ expect perform-running $t/last '^requestor read SECOND$'
 
 # 5. A provider that registers two seconds after launching (as iTerm2 does
 #    on its main queue): the request waits for it and arrives.
-pkill -x ServicesTestProvider; sleep 1
+kill_apps ServicesTestProvider
 touch $t/late; chown "$user" $t/late
 : > $t/provider.log
 cmd 'select late' 'perform Services Test/Make Upper Case'
@@ -164,7 +179,7 @@ expect provider-error $t/last 'Services: Services Test/Fail Always: services-tes
 # 8. Older types and UTIs: the file service (NSFilenamesPboardType) serves
 #    a requestor that sends public.file-url, and reads the path; the text
 #    services are not in its menu.
-pkill -x ServicesTestRequestor; sleep 1
+kill_apps ServicesTestRequestor
 start_requestor fileurl
 echo data > $t/a.txt; chown "$user" $t/a.txt
 : > $t/provider.log
