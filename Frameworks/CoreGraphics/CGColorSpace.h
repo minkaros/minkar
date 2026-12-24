@@ -109,6 +109,9 @@ COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceExtendedLinearGray;
 COREGRAPHICS_EXPORT const CFStringRef kCGColorSpaceGenericCMYK;
 
 COREGRAPHICS_EXPORT CGColorSpaceRef _Nullable CGColorSpaceCreateWithName(CFStringRef name);
+/* The extended range space of a named one (sRGB's is extended sRGB), itself
+   if it is one already; NULL for a space that has none (API 11.0). */
+COREGRAPHICS_EXPORT CGColorSpaceRef _Nullable CGColorSpaceCreateExtended(CGColorSpaceRef space);
 COREGRAPHICS_EXPORT CFStringRef _Nullable CGColorSpaceCopyName(CGColorSpaceRef space);
 COREGRAPHICS_EXPORT CFStringRef _Nullable CGColorSpaceGetName(CGColorSpaceRef space) CF_RETURNS_NOT_RETAINED;
 

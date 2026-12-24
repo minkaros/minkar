@@ -269,6 +269,32 @@ CGColorSpaceRef CGColorSpaceCreateWithName(CFStringRef name) {
    return (CGColorSpaceRef)[[CGNamedColorSpace alloc] initWithModel:model name:name];
 }
 
+/* API 11.0. The spaces that have an extended range one by name; device
+   spaces and those made from a profile have none here: NULL, which iTerm2
+   (it brightens text with it on a screen with headroom) takes as no boost. */
+CGColorSpaceRef CGColorSpaceCreateExtended(CGColorSpaceRef space) {
+   static const struct { const CFStringRef *base; const CFStringRef *extended; } pairs[]={
+    { &kCGColorSpaceSRGB, &kCGColorSpaceExtendedSRGB },
+    { &kCGColorSpaceLinearSRGB, &kCGColorSpaceExtendedLinearSRGB },
+    { &kCGColorSpaceDisplayP3, &kCGColorSpaceExtendedDisplayP3 },
+    { &kCGColorSpaceGenericGrayGamma2_2, &kCGColorSpaceExtendedGray },
+    { &kCGColorSpaceLinearGray, &kCGColorSpaceExtendedLinearGray },
+    { &kCGColorSpaceExtendedLinearDisplayP3, &kCGColorSpaceExtendedLinearDisplayP3 },
+    { &kCGColorSpaceExtendedLinearITUR_2020, &kCGColorSpaceExtendedLinearITUR_2020 },
+   };
+   size_t i;
+
+   if(space==NULL || ![(O2ColorSpace *)space isKindOfClass:[CGNamedColorSpace class]])
+    return NULL;
+
+   CFStringRef name=[(CGNamedColorSpace *)space _name];
+
+   for(i=0;i<sizeof(pairs)/sizeof(pairs[0]);i++)
+    if(CFEqual(name,*pairs[i].base) || CFEqual(name,*pairs[i].extended))
+     return CGColorSpaceCreateWithName(*pairs[i].extended);
+   return NULL;
+}
+
 /* The color matching profile of a space (O2ColorSpace's _matchingProfile:
    sRGB's for the device spaces, as the reference matches them). */
 NSString *_CGColorSpaceGetMatchingProfile(CGColorSpaceRef space) {
