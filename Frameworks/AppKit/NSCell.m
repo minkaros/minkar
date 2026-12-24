@@ -16,6 +16,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSParagraphStyle.h>
 #import <AppKit/NSAttributedString.h>
 #import <AppKit/NSColor.h>
+#import <AppKit/NSGraphicsContext.h>
 #import <AppKit/NSCursor.h>
 #import <AppKit/NSControl.h>
 #import <AppKit/NSClipView.h>
@@ -1083,8 +1084,105 @@ static char cellIdentifierKey;
 
 @end
 
+/* One part, upright: in a flipped context (flipped says so) the image is
+   flipped about the rect's middle, as -drawInRect:...respectFlipped:YES
+   does for a flipped focus. */
+static void drawPart(NSImage *image,NSRect rect,NSCompositingOperation operation,CGFloat alpha,BOOL flipped) {
+   CGContextRef context;
+
+   if(image==nil || NSIsEmptyRect(rect))
+    return;
+   if(!flipped){
+    [image drawInRect:rect fromRect:NSZeroRect operation:operation fraction:alpha];
+    return;
+   }
+   context=[[NSGraphicsContext currentContext] graphicsPort];
+   CGContextSaveGState(context);
+   CGContextTranslateCTM(context,0,NSMaxY(rect)+NSMinY(rect));
+   CGContextScaleCTM(context,1,-1);
+   [image drawInRect:rect fromRect:NSZeroRect operation:operation fraction:alpha];
+   CGContextRestoreGState(context);
+}
+
+/* As the documentation describes: the start cap at the left (or the top),
+   the end cap at the right (or the bottom), each at its own length along
+   the frame and across the whole frame, and the center image tiled in the
+   space between them, everything inside frame. The top is the frame's
+   least y when flipped, its greatest otherwise. Caps longer than the frame
+   share it in proportion to their lengths. */
 void NSDrawThreePartImage(NSRect frame,NSImage *startCap,NSImage *centerFill,NSImage *endCap,BOOL vertical,NSCompositingOperation operation,CGFloat alpha,BOOL flipped) {
-   NSUnimplementedFunction();
+   CGContextRef context=[[NSGraphicsContext currentContext] graphicsPort];
+   CGFloat      length=vertical?NSHeight(frame):NSWidth(frame);
+   CGFloat      startLength=(startCap==nil)?0:(vertical?[startCap size].height:[startCap size].width);
+   CGFloat      endLength=(endCap==nil)?0:(vertical?[endCap size].height:[endCap size].width);
+   CGFloat      tile=(centerFill==nil)?0:(vertical?[centerFill size].height:[centerFill size].width);
+   NSRect       startRect,endRect,centerRect;
+
+   if(context==NULL || NSIsEmptyRect(frame))
+    return;
+   if(startLength<0) startLength=0;
+   if(endLength<0) endLength=0;
+   if(startLength+endLength>length && startLength+endLength>0){
+    CGFloat scale=length/(startLength+endLength);
+
+    startLength=floor(startLength*scale);
+    endLength=length-startLength;
+   }
+
+   startRect=endRect=centerRect=frame;
+   if(!vertical){
+    startRect.size.width=startLength;
+    endRect.origin.x=NSMaxX(frame)-endLength;
+    endRect.size.width=endLength;
+    centerRect.origin.x=NSMinX(frame)+startLength;
+    centerRect.size.width=length-startLength-endLength;
+   }
+   else {
+    BOOL topIsMinY=flipped;
+
+    startRect.size.height=startLength;
+    endRect.size.height=endLength;
+    if(topIsMinY)
+     endRect.origin.y=NSMaxY(frame)-endLength;
+    else
+     startRect.origin.y=NSMaxY(frame)-startLength;
+    centerRect.origin.y=topIsMinY?NSMinY(frame)+startLength:NSMinY(frame)+endLength;
+    centerRect.size.height=length-startLength-endLength;
+   }
+
+   CGContextSaveGState(context);
+   CGContextClipToRect(context,frame);
+   if(centerFill!=nil && !NSIsEmptyRect(centerRect)){
+    CGContextSaveGState(context);
+    CGContextClipToRect(context,centerRect);
+    if(tile<=0)
+     drawPart(centerFill,centerRect,operation,alpha,flipped);
+    else {
+     CGFloat position;
+
+     for(position=0;position<(vertical?NSHeight(centerRect):NSWidth(centerRect));position+=tile){
+      NSRect part=centerRect;
+
+      if(!vertical){
+       part.origin.x=NSMinX(centerRect)+position;
+       part.size.width=tile;
+      }
+      else if(flipped){
+       part.origin.y=NSMinY(centerRect)+position;
+       part.size.height=tile;
+      }
+      else {
+       part.origin.y=NSMaxY(centerRect)-position-tile;
+       part.size.height=tile;
+      }
+      drawPart(centerFill,part,operation,alpha,flipped);
+     }
+    }
+    CGContextRestoreGState(context);
+   }
+   drawPart(startCap,startRect,operation,alpha,flipped);
+   drawPart(endCap,endRect,operation,alpha,flipped);
+   CGContextRestoreGState(context);
 }
 
 #import <objc/runtime.h>
