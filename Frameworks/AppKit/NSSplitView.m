@@ -96,12 +96,8 @@ NSString * const NSSplitViewWillResizeSubviewsNotification = @"NSSplitViewWillRe
 }
 
 -(BOOL)isSubviewCollapsed:(NSView *)subview {
-    
-    /* From Apple's header comments:
-     * Collapsed subviews are hidden but retained by the split view.
-     * Collapsing of a subview will not change its bounds, but may set its frame
-     * to zero pixels high (in horizontal split views) or zero pixels wide (vertical).
-     */
+    /* A collapsed pane is not visible, and the split view keeps it with its
+       size from before (splitView:canCollapseSubview:'s documentation). */
     return [subview isHidden];
 }
 
