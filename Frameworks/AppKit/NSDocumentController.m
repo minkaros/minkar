@@ -20,6 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @interface NSDocument(private)
 -(void)_setUntitledNumber:(NSInteger)number;
+-(void)_rescheduleAutosaving;
 @end
 
 @interface NSDocumentController(forward)
@@ -155,10 +156,17 @@ static NSDocumentController *shared=nil;
    return nil;
 }
 
+/* The documents' autosaving interval, in seconds; 0 turns autosaving off
+   (documents that autosave in place keep their own short delay), as the
+   documentation says. Documents waiting to autosave wait the new interval
+   from now (none with 0). */
 -(void)setAutosavingDelay:(NSTimeInterval)value {
+   if(!(value>0))
+    value=0;
+   if(value==_autosavingDelay)
+    return;
    _autosavingDelay=value;
-   
-   NSUnimplementedMethod();
+   [_documents makeObjectsPerformSelector:@selector(_rescheduleAutosaving)];
 }
 
 -(NSArray *)documents {
