@@ -156,8 +156,23 @@ static void evaluate(void *info,CGFloat const *input,CGFloat *output) {
    CGShadingRelease(shading);
 }
 
+/* Minkar: a radial shading from the start circle to the end circle, in
+   the current context, extended before the start and past the end as the
+   options ask. */
 - (void)drawFromCenter:(NSPoint)startCenter radius:(CGFloat)startRadius toCenter:(NSPoint)endCenter radius:(CGFloat)endRadius options:(NSGradientDrawingOptions)options {
-	NSUnimplementedMethod();
+   CGContextRef context=[[NSGraphicsContext currentContext] graphicsPort];
+   CGFunctionCallbacks callbacks = { 0, evaluate, NULL };
+   CGFunctionRef function;
+   CGShadingRef shading;
+
+   if(context==NULL || _numberOfColors<1)
+    return;
+   function=CGFunctionCreate(self, 1, NULL, _numberOfComponents, NULL, &callbacks);
+   shading=CGShadingCreateRadial([_colorSpace CGColorSpace], startCenter, startRadius, endCenter, endRadius, function,
+      (options&NSGradientDrawsBeforeStartingLocation)?YES:NO, (options&NSGradientDrawsAfterEndingLocation)?YES:NO);
+   CGContextDrawShading(context,shading);
+   CGFunctionRelease(function);
+   CGShadingRelease(shading);
 }
 
 - (void)drawInRect:(NSRect)rect angle:(CGFloat)angle
@@ -218,12 +233,39 @@ static void evaluate(void *info,CGFloat const *input,CGFloat *output) {
    [NSGraphicsContext restoreGraphicsState];
 }
 
+/* Minkar: a radial gradient that fills the rectangle, clipped to it. The
+   starting color is at the relative center position, a point given from
+   -1 to 1 on each axis, 0 being the middle of the rectangle (its edges at
+   -1 and 1); the gradient spreads from there to the ending color on a
+   circle around the rectangle's middle that holds its four corners. */
 -(void)drawInRect:(NSRect)rect relativeCenterPosition:(NSPoint)center {
-	NSUnimplementedMethod();
+   NSPoint middle=NSMakePoint(NSMidX(rect),NSMidY(rect));
+   NSPoint start;
+   CGFloat radius=sqrt(rect.size.width*rect.size.width+rect.size.height*rect.size.height)/2;
+   CGContextRef context=[[NSGraphicsContext currentContext] graphicsPort];
+
+   if(_numberOfColors<1 || context==NULL || rect.size.width<=0 || rect.size.height<=0)
+    return;
+   center.x=MIN(MAX(center.x,-1),1);
+   center.y=MIN(MAX(center.y,-1),1);
+   start=NSMakePoint(middle.x+center.x*rect.size.width/2,middle.y+center.y*rect.size.height/2);
+   CGContextSaveGState(context);
+   CGContextClipToRect(context,rect);
+   [self drawFromCenter:start radius:0 toCenter:middle radius:radius
+                options:NSGradientDrawsBeforeStartingLocation|NSGradientDrawsAfterEndingLocation];
+   CGContextRestoreGState(context);
 }
 
+/* Minkar: the same gradient in the path's bounds, clipped to the path. */
 -(void)drawInBezierPath:(NSBezierPath *)path relativeCenterPosition:(NSPoint)center {
-	NSUnimplementedMethod();
+   NSRect rect=[path bounds];
+
+   if([path isEmpty])
+    return;
+   [NSGraphicsContext saveGraphicsState];
+   [path addClip];
+   [self drawInRect:rect relativeCenterPosition:center];
+   [NSGraphicsContext restoreGraphicsState];
 }
 
 - (NSColorSpace *)colorSpace {
