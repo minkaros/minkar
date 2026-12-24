@@ -2927,8 +2927,13 @@ static BOOL drawsInOwnLayer(NSView *view) {
 }
 
 BOOL _NSViewKeepsWhatIsBehind(CGContextRef context) {
-   NSView *view=drawingView;
+   NSView *view;
 
+   /* Views draw in the main thread; what another thread fills is an image
+      of its own. */
+   if(![NSThread isMainThread])
+    return NO;
+   view=drawingView;
    if(view==nil || drawsInOwnLayer(view) || _NSLayoutProfileCurrent()<NSLayoutProfile20)
     return NO;
    if([view superview]==nil || view==[[view window] contentView])
