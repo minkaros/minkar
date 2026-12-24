@@ -562,10 +562,15 @@ static float constrainTo(float value,float min,float max){
             subviewsWereCollapsedOrExpanded = YES;
         }
 
-        // Figure out the adjusted widths
-        resize0.size.width = constrainTo(NSWidth(resize0), minPosition, maxPosition);
-        resize1.size.width = constrainTo(NSWidth(resize1), minPosition, maxPosition);
-        resize1.origin.x = (NSMinX(frame1) + NSWidth(frame1)) - NSWidth(resize1);
+        // The divider goes no further than the limits (the panes keep
+        // their outer edges): the widths follow from where it stops.
+        {
+            float stop = floor(constrainTo(position, minPosition, maxPosition) - lastPosition);
+
+            resize0.size.width = NSWidth(frame0) + stop;
+            resize1.size.width = NSWidth(frame1) - stop;
+            resize1.origin.x = NSMaxX(frame1) - NSWidth(resize1);
+        }
     }
     else {
         
@@ -599,10 +604,15 @@ static float constrainTo(float value,float min,float max){
             subviewsWereCollapsedOrExpanded = YES;
         }
 
-        // Figure out the adjusted heights
-        resize0.size.height = constrainTo(NSHeight(resize0), minPosition, maxPosition);
-        resize1.size.height = constrainTo(NSHeight(resize1), minPosition, maxPosition);
-        resize1.origin.y = (NSMinY(frame1) + NSHeight(frame1)) - NSHeight(resize1);
+        // The divider goes no further than the limits (the panes keep
+        // their outer edges): the heights follow from where it stops.
+        {
+            float stop = floor(constrainTo(position, minPosition, maxPosition) - lastPosition);
+
+            resize0.size.height = NSHeight(frame0) + stop;
+            resize1.size.height = NSHeight(frame1) - stop;
+            resize1.origin.y = NSMaxY(frame1) - NSHeight(resize1);
+        }
     }
 
     if (subviewsWereCollapsedOrExpanded) {
