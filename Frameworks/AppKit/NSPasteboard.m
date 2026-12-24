@@ -667,15 +667,24 @@ static NSData *dataOfValue(id value) {
    return result == 0;
 }
 
+/* A file the item's writer promises (kPasteboardTypeFileURLPromise). */
+static NSString *const kPromisedFileURL = @"com.apple.pasteboard.promised-file-url";
+
 /* Every item's file URL, as paths: the list NSFilenamesPboardType gives
    when no writer wrote one. */
 -(NSArray *)_pathsOfFileURLItems {
    NSMutableArray *paths = [NSMutableArray array];
    NSArray *items = [self _serverItems];
    for (NSUInteger i = 0; i < [items count]; i++) {
-      if (![[items objectAtIndex:i] containsObject:NSPasteboardTypeFileURL])
+      NSArray *types = [items objectAtIndex:i];
+      if (![types containsObject:NSPasteboardTypeFileURL])
          continue;
-      NSData *data = [self _dataForType:NSPasteboardTypeFileURL item:(NSInteger)i];
+      /* A promised file is written when its URL is asked for, where the
+         drop says: asking for the list (Files does while the pointer
+         moves) must not make the source write it. */
+      NSData *data = [types containsObject:kPromisedFileURL]
+         ? [self _serverDataForType:NSPasteboardTypeFileURL item:(NSInteger)i result:NULL found:NULL]
+         : [self _dataForType:NSPasteboardTypeFileURL item:(NSInteger)i];
       NSString *s = data != nil ? [[[NSString alloc] initWithData:data
          encoding:NSUTF8StringEncoding] autorelease] : nil;
       NSURL *url = s != nil ? [NSURL URLWithString:s] : nil;
