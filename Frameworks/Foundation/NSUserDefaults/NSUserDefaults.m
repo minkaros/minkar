@@ -721,6 +721,8 @@ static BOOL creatingStandardDefaults;
 -(void)removeObjectForKey:(NSString *)key {
 	@synchronized(self) {
 	   [[self persistantDomain] removeObjectForKey:key];
+	   [_dictionaryRep autorelease];
+	   _dictionaryRep=nil;
 	   
 	   [[NSNotificationCenter defaultCenter] postNotificationName:NSUserDefaultsDidChangeNotification object:self];
 	}
