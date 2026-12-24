@@ -9,6 +9,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSGlyphInfo.h>
 #import <AppKit/NSRaise.h>
 
+#import <Foundation/NSValue.h>
+#import <objc/runtime.h>
+
+static char glyphKey,fontKey,baseStringKey;
+
 @implementation NSGlyphInfo
 
 -initWithCharacterIdentifier:(NSUInteger)identifier collection:(NSCharacterCollection)collection glyphName:(NSString *)glyphName {
@@ -33,9 +38,44 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return nil;
 }
 
+/* The font's glyph of that name, standing for baseString (the characters
+   it replaces, as NSGlyphInfoAttributeName's range): nil when the font has
+   no glyph of that name, as the documentation allows. The glyph, the font
+   and the string are kept beside the object (NSGlyphInfo's instance
+   variables do not change). */
 +(NSGlyphInfo *)glyphInfoWithGlyphName:(NSString *)glyphName forFont:(NSFont *)font baseString:(NSString *)baseString {
-   NSUnimplementedMethod();
-   return nil;
+   NSGlyph      glyph;
+   NSGlyphInfo *result;
+
+   if(glyphName==nil || font==nil || baseString==nil)
+    return nil;
+   glyph=[font glyphWithName:glyphName];
+   if(glyph==0 || glyph>=[font numberOfGlyphs])
+    return nil;
+   result=[[[self alloc] initWithCharacterIdentifier:0 collection:0 glyphName:glyphName] autorelease];
+   objc_setAssociatedObject(result,&glyphKey,[NSNumber numberWithUnsignedInt:glyph],OBJC_ASSOCIATION_RETAIN);
+   objc_setAssociatedObject(result,&fontKey,font,OBJC_ASSOCIATION_RETAIN);
+   objc_setAssociatedObject(result,&baseStringKey,baseString,OBJC_ASSOCIATION_COPY);
+   return result;
+}
+
+/* Minkar: the glyph and the font it was made for, for the text system. */
+-(NSGlyph)_glyph {
+   return [objc_getAssociatedObject(self,&glyphKey) unsignedIntValue];
+}
+
+-(NSFont *)_font {
+   return objc_getAssociatedObject(self,&fontKey);
+}
+
+-(NSString *)_baseString {
+   return objc_getAssociatedObject(self,&baseStringKey);
+}
+
+/* Immutable: a copy is the object itself (an attribute's value may be
+   copied with its string). */
+-copyWithZone:(NSZone *)zone {
+   return [self retain];
 }
 
 -(NSUInteger)characterIdentifier {
