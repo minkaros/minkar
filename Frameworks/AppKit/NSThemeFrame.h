@@ -51,5 +51,7 @@ typedef enum {
 /* The window's buttons and title, in the frame view's coordinates: drawn
  * by the frame, or above a full-size content view. */
 - (void)_drawTitlebarControls;
+/* The least frame width for a title bar's buttons and title. */
++ (CGFloat)_minFrameWidthWithTitle:(NSString *)title styleMask:(NSUInteger)styleMask;
 
 @end
