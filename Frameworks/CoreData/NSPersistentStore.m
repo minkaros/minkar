@@ -78,8 +78,10 @@
    _url=value;
 }
 
+/* Minkar: the documented readOnly property's setter; every SQLite store
+   sets it from NSReadOnlyPersistentStoreOption when it opens. */
 -(void)setReadOnly:(BOOL)value {
-   NSUnimplementedMethod();
+   _isReadOnly=value;
 }
 
 -(void)setIdentifier:(NSString *)value {
