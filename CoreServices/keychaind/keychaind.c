@@ -57,6 +57,7 @@ typedef struct keychain {
     CFMutableArrayRef items;    /* while unlocked */
     unsigned wrong;             /* wrong passwords in a row */
     time_t retry;               /* and when the next one is looked at */
+    char *login;                /* a login password that did not open it */
 } keychain_t;
 
 static keychain_t *gKeychains;
@@ -75,7 +76,18 @@ static keychain_t *keychainFor(uid_t uid) {
     return k;
 }
 
+static void forgetLogin(keychain_t *k) {
+    if (k->login != NULL) {
+        size_t n = strlen(k->login);
+        kc_clear(k->login, n);
+        munlock(k->login, n + 1);
+        free(k->login);
+        k->login = NULL;
+    }
+}
+
 static void lockKeychain(keychain_t *k) {
+    forgetLogin(k);
     if (k->kc != NULL) {
         kc_forget(k->kc);
         munlock(k->kc, sizeof(*k->kc));
@@ -414,7 +426,7 @@ static OSStatus unlockKeychain(keychain_t *k, const char *password, size_t lengt
     if (status == errSecSuccess) {
         k->wrong = 0;
         os_log(OS_LOG_DEFAULT, "keychaind: user %d's keychain unlocked", k->uid);
-    } else if (status == errSecAuthFailed) {
+    } else if (status == errSecAuthFailed && !checked) {
         unsigned n = ++k->wrong > 5 ? k->wrong - 5 : 0;
         k->retry = now + (n > 6 ? 60 : (time_t)1 << n);
     }
@@ -453,6 +465,32 @@ static OSStatus changePassword(keychain_t *k, const char *old, size_t oldLength,
     free(file);
     if (kc != NULL)
         freeOpen(kc);
+    return status;
+}
+
+/* The login's password, changed where the old one was not known (by an
+   administrator, or passwd(1)), does not open the keychain: it is kept
+   until the end of the session, and once the user gives the old one the
+   keychain follows it. */
+static OSStatus loginPassword(keychain_t *k, const char *password, size_t length) {
+    OSStatus status = unlockKeychain(k, password, length, true);
+
+    if (status == errSecAuthFailed) {
+        forgetLogin(k);
+        if ((k->login = strdup(password)) != NULL)
+            mlock(k->login, length + 1);
+    }
+    return status;
+}
+
+static OSStatus userPassword(keychain_t *k, const char *password, size_t length) {
+    OSStatus status = unlockKeychain(k, password, length, false);
+
+    if (status == errSecSuccess && k->login != NULL) {
+        if (changePassword(k, password, length, k->login, strlen(k->login)) == errSecSuccess)
+            os_log(OS_LOG_DEFAULT, "keychaind: user %d's keychain follows the login password again", k->uid);
+        forgetLogin(k);
+    }
     return status;
 }
 
@@ -789,7 +827,7 @@ static OSStatus answer(xpc_object_t request, xpc_object_t reply) {
         if ((password = passwordOf(request, op[0] == 'l' ? "password" : "new", &length)) == NULL)
             return errSecParam;
         if (strcmp(op, "login") == 0)
-            status = unlockKeychain(k, password, length, true);
+            status = loginPassword(k, password, length);
         else {
             old = passwordOf(request, "old", &oldLength);
             status = changePassword(k, old, oldLength, password, length);
@@ -819,7 +857,7 @@ static OSStatus answer(xpc_object_t request, xpc_object_t reply) {
     if (strcmp(op, "unlock") == 0) {
         if ((password = passwordOf(request, "password", &length)) == NULL)
             return errSecParam;
-        status = unlockKeychain(k, password, length, false);
+        status = userPassword(k, password, length);
         kc_clear((void *)password, length);
         return status;
     }
