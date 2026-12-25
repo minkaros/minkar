@@ -37,6 +37,9 @@ SUBDIR += iosurfaced ../Frameworks/IOSurface/tests
 # The provisioning profile service MinkarCodeIntegrity asks
 # (Docs/ProvisioningProfiles.md).
 SUBDIR += profilecheckd
+# The broker of accessibility between processes, its tool and its tests
+# (Docs/Atlas.md, "Accessibility between processes").
+SUBDIR += accessibilityd
 # The pasteboard server (Phase 4).
 SUBDIR += pboard pboard/tests
 SUBDIR += audiod
