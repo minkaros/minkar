@@ -226,7 +226,7 @@ AuthenticationServices, IOBluetooth.
 | Wi-Fi y Bluetooth | Decide | Todavía sin drivers |
 | Cámara y captura de vídeo | Decide | |
 | Autorización (authd, derechos, contraseña de administrador) | Hecho | authd y cliente APSL, el Agente de autorización de Atlas, `AuthorizationExecuteWithPrivileges`, el candado de los paneles (SecurityInterface) |
-| Llavero con cifrado | Plan | El subconjunto actual de Security se sustituye por las fuentes APSL de Security |
+| Llavero con cifrado | En curso | Un servicio propio (`keychaind`, ADR 0009, 25-12-2026) |
 | Copias de seguridad (`tmutil`) | Plan (25.x) | Se mueve con las copias de seguridad (decidido el 23 nov 2026) |
 | Accesibilidad (lector de pantalla, servidor de accesibilidad) | Decide | Existen los ajustes y el contenido propio del framework Accessibility |
 | Asistente de voz, dictado, almacenamiento en la nube, tienda de apps, continuidad entre dispositivos | Out | Servicios del fabricante |

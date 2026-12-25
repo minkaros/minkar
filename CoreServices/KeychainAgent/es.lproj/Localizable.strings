@@ -1,0 +1,10 @@
+/* Keychain Agent */
+"%@ wants to use your keychain." = "%@ quiere usar tu llavero.";
+"Your keychain is locked. Enter your login password to unlock it." = "Tu llavero está bloqueado. Escribe tu contraseña de inicio de sesión para desbloquearlo.";
+"The password is incorrect." = "La contraseña no es correcta.";
+"If an administrator changed your password, enter the one before." = "Si un administrador cambió tu contraseña, escribe la anterior.";
+"Your keychain could not be opened." = "No se pudo abrir tu llavero.";
+"Password:" = "Contraseña:";
+"Cancel" = "Cancelar";
+"Unlock" = "Desbloquear";
+"An application" = "Una aplicación";

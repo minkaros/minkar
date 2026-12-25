@@ -70,6 +70,7 @@
 #include "pw_compat.h"
 
 #include "odapi.h"
+#include "KeychainTell.h"
 
 #include <fcntl.h>
 #include <spawn.h>
@@ -921,6 +922,12 @@ handle(xpc_connection_t peer, xpc_object_t msg)
 		else {
 			error = account_update(user, ^(struct passwd *pw) { pw->pw_passwd = hash; });
 			free(hash);
+			/* The user's keychain follows the password (ADR 0009). Not
+			   waited for: keychaind may be asking this service. Without
+			   the old one, or with a wrong one, it keeps the old. */
+			struct passwd *owner = error == 0 ? getpwnam(user) : NULL;
+			if (owner != NULL)
+				KeychainTell("password", owner->pw_uid, NULL, old, new, 0);
 		}
 		free(user);
 		free(old);

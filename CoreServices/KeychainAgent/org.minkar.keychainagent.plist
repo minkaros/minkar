@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: BSD-2-Clause
+     Copyright (c) 2026 The Minkar contributors
+     Part of Minkar. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>org.minkar.keychainagent</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/System/Library/CoreServices/KeychainAgent.app/Contents/MacOS/KeychainAgent</string>
+	</array>
+	<!-- Asks for the login password when an application needs the keychain
+	     and it is locked (main.m, ADR 0009): in the user's session,
+	     started by the first that asks. -->
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>MachServices</key>
+	<dict>
+		<key>org.minkar.keychainagent</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

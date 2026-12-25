@@ -91,6 +91,7 @@ import datetime
 import json
 import os
 import plistlib
+import shlex
 import shutil
 import struct
 import subprocess
@@ -341,8 +342,13 @@ def run_step(app, remote, d, wait, limit):
                pattern, app['name'], limit, app['name'])
 
 
-def plan(apps, wait, disk=False, limit=APP_TIMEOUT):
+def plan(apps, wait, disk=False, limit=APP_TIMEOUT, password=None):
     steps = [{'ssh': 'mkdir -p %s' % REMOTE}]
+    # The first user's keychain, open as after a login with its password:
+    # the session's is automatic, and nobody is there to be asked.
+    if password:
+        steps.append({'ssh': "printf '%%s\\n' %s | su -l \"$(id -nu 501)\" -c /usr/local/tests/bc/bcunlock; true"
+                      % shlex.quote(password)})
     if disk:
         steps.append({'ssh': 'for i in $(seq 60); do [ -d %s ] && break; sleep 1; done; '
                              'ls %s >/dev/null' % (DISK_MOUNT, DISK_MOUNT)})
@@ -678,6 +684,9 @@ def main(argv=None):
     p.add_argument('--only', action='append', help='only this app (repeatable; for development)')
     p.add_argument('--sysroot', help='the image\'s system, whose libraries\' compatibility versions '
                    'are compared with what the apps ask for (default: sysroot next to --image)')
+    p.add_argument('--user-password', default=os.environ.get('BC_USER_PASSWORD'),
+                   help='the login password of the image\'s first user, which opens its keychain '
+                   '(default: $BC_USER_PASSWORD; without one it stays locked)')
     p.add_argument('--no-apps-disk', action='store_true',
                    help='copy each archive over ssh, without the apps disk')
     n = p.add_argument_group('on a real machine')
@@ -743,7 +752,7 @@ def main(argv=None):
         boottest_args += ['--accel', 'kvm']
     disk = (None if args.native or args.no_apps_disk or not runnable
             else apps_disk(args.apps, runnable))
-    steps = plan(runnable, args.wait, disk is not None, args.app_timeout)
+    steps = plan(runnable, args.wait, disk is not None, args.app_timeout, args.user_password)
     native = Native(args, args.native_commit or whole_commit()) if args.native else None
     plan_path = os.path.join(args.apps, 'bc-plan.json')
     if not native:

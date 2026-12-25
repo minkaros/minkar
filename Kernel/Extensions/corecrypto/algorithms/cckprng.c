@@ -5,12 +5,15 @@
 #include "kprng.h"
 #include <corecrypto/ccrng.h>
 #include "yarrow/yarrow.h"
+#include <stdbool.h>
 #if !KERNEL
 #include <stdint.h>
+#include <sys/time.h>
 #endif
 #if KERNEL
 #include <kern/locks.h>
 #include <kern/debug.h>
+#include <sys/time.h>
 
 /*
  * Minkar: Yarrow keeps one state and is not safe from several threads,
@@ -23,6 +26,9 @@
  */
 static lck_grp_t *cc_prng_lock_group;
 static lck_spin_t *cc_prng_lock;
+
+/* The generator the kernel was given, for ccrng(). */
+static struct cckprng_ctx *cc_shared_kprng;
 
 void cckprng_lock_init(void);
 void cckprng_lock_init(void) {
@@ -52,6 +58,19 @@ void cckprng_init(struct cckprng_ctx *ctx, unsigned max_ngens, size_t entropybuf
 	cckprng_reseed(ctx, entropybuf_nbytes, entropybuf);
 }
 
+/* One draw of the kernel's entropy, mixed in if it has gathered enough. */
+static void cckprng_draw(struct cckprng_ctx *ctx) {
+	uint8_t entropy[64];
+	size_t entropy_nbytes = sizeof(entropy);
+	cckprng_getentropy getentropy = MCC_KPRNG(ctx)->getentropy;
+
+	if (getentropy != NULL && getentropy(&entropy_nbytes, entropy, MCC_KPRNG(ctx)->getentropy_arg) >= 0 &&
+	    entropy_nbytes > 0 && entropy_nbytes <= sizeof(entropy)) {
+		cckprng_reseed(ctx, entropy_nbytes, entropy);
+	}
+	cc_clear(sizeof(entropy), entropy);
+}
+
 /*
  * Minkar (Darwin 25): the kernel seeds the PRNG with a seed and a nonce and
  * gives it a function to draw entropy from; the generator is seeded with
@@ -59,19 +78,20 @@ void cckprng_init(struct cckprng_ctx *ctx, unsigned max_ngens, size_t entropybuf
  */
 static void cckprng_seed(struct cckprng_ctx *ctx, size_t seed_nbytes, const void *seed,
 				  size_t nonce_nbytes, const void *nonce, cckprng_getentropy getentropy, void *arg) {
-	uint8_t entropy[64];
-	size_t entropy_nbytes = sizeof(entropy);
-
 	prngInitialize(&MCC_KPRNG(ctx)->prng);
 	MCC_KPRNG(ctx)->bytes_generated = MCC_KPRNG(ctx)->bytes_since_entropy = 0;
 
+	MCC_KPRNG(ctx)->getentropy = getentropy;
+	MCC_KPRNG(ctx)->getentropy_arg = arg;
+	MCC_KPRNG(ctx)->last_refresh = 0;
+	MCC_KPRNG(ctx)->seeded = 0;
+
 	cckprng_reseed(ctx, seed_nbytes, seed);
 	cckprng_reseed(ctx, nonce_nbytes, nonce);
-	if (getentropy != NULL && getentropy(&entropy_nbytes, entropy, arg) >= 0 &&
-	    entropy_nbytes > 0 && entropy_nbytes <= sizeof(entropy)) {
-		cckprng_reseed(ctx, entropy_nbytes, entropy);
-	}
-	cc_clear(sizeof(entropy), entropy);
+	cckprng_draw(ctx);
+#if KERNEL
+	cc_shared_kprng = ctx;
+#endif
 }
 
 void cckprng_init_v2(struct cckprng_ctx *ctx, size_t seed_nbytes, const void *seed,
@@ -95,20 +115,50 @@ void cckprng_reseed(struct cckprng_ctx *ctx, size_t nbytes, const void *seed) {
 		return;
 	}
 
+	/*
+	 * Minkar: at once, whatever Yarrow's own count of the entropy says.
+	 * That count is not kept in the kernel's build, so prngAllowReseed
+	 * always refused, unchecked, and the output was the same in every
+	 * start of every machine. The old state is mixed in too: a seed that
+	 * somebody knows (a write to /dev/random) takes nothing away.
+	 */
 	PRNG_LOCK();
-	prngInput(MCC_KPRNG(ctx)->prng, (BYTE *)seed, (UINT)nbytes, 0, 0);
-	prngAllowReseed(MCC_KPRNG(ctx)->prng, 5000);
+	PRNG_CHECK(prngInput(MCC_KPRNG(ctx)->prng, (BYTE *)seed, (UINT)nbytes, 0, 0));
+	PRNG_CHECK(prngForceReseed(MCC_KPRNG(ctx)->prng, 0));
 	MCC_KPRNG(ctx)->bytes_since_entropy = 0;
+	if (nbytes >= 32) {
+		MCC_KPRNG(ctx)->seeded = 1;
+	}
 	PRNG_UNLOCK();
 }
 
+/*
+ * Minkar: called by the kernel before each output; once a second at most, the
+ * entropy that its interrupts have gathered since goes into the state.
+ */
 void cckprng_refresh(struct cckprng_ctx *ctx) {
-	// Nothing is needed here, either.
+	struct timeval now;
+	bool due;
+
+#if KERNEL
+	microuptime(&now);
+#else
+	gettimeofday(&now, NULL);
+#endif
+	PRNG_LOCK();
+	due = now.tv_sec != MCC_KPRNG(ctx)->last_refresh;
+	MCC_KPRNG(ctx)->last_refresh = now.tv_sec;
+	PRNG_UNLOCK();
+	if (due) {
+		cckprng_draw(ctx);
+	}
 }
 
 void cckprng_generate(struct cckprng_ctx *ctx, unsigned gen_idx, size_t nbytes, void *out) {
 	BYTE *buffer = (BYTE *)out;
 	PRNG_LOCK();
+	/* Never a byte from a state without a seed. */
+	PRNG_CHECK(MCC_KPRNG(ctx)->seeded ? PRNG_SUCCESS : PRNG_ERR_NOT_READY);
 	while (nbytes > UINT32_MAX) {
 		PRNG_CHECK(prngOutput(MCC_KPRNG(ctx)->prng, buffer, UINT32_MAX));
 		MCC_KPRNG(ctx)->bytes_generated += UINT32_MAX;
@@ -129,27 +179,27 @@ void cckprng_generate(struct cckprng_ctx *ctx, unsigned gen_idx, size_t nbytes, 
 
 // MARK: -
 
-struct ccrng_impl {
-	CCRNG_STATE_COMMON;
-	PrngRef prng;
-};
-
+/*
+ * Minkar: the kernel's generator, seeded. It had a state of its own that
+ * nobody seeded.
+ */
+#if KERNEL
 static int ccrng_generate_impl(struct ccrng_state *rng, size_t outlen, void *out) {
-	struct ccrng_impl *impl = (struct ccrng_impl *)rng;
-	PRNG_LOCK();
-	PRNG_CHECK(prngOutput(impl->prng, out, (UINT)outlen));
-	PRNG_UNLOCK();
+	(void)rng;
+	if (cc_shared_kprng == NULL) {
+		panic("corecrypto: random numbers asked for before the PRNG has a seed");
+	}
+	cckprng_refresh(cc_shared_kprng);
+	cckprng_generate(cc_shared_kprng, 0, outlen, out);
 	return 0;
 }
 
 struct ccrng_state *ccrng(int *error) {
-	static struct ccrng_impl ccrng_impl = { ccrng_generate_impl, NULL };
-	static bool initialized = false;
+	static struct ccrng_state state = { ccrng_generate_impl };
 
-	if (!initialized) {
-		prngInitialize(&ccrng_impl.prng);
-		initialized = true;
+	if (error != NULL) {
+		*error = 0;
 	}
-
-	return (struct ccrng_state *)&ccrng_impl;
+	return &state;
 }
+#endif

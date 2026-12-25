@@ -95,6 +95,7 @@
 #include <LaunchServices/LSSession.h>
 #include <SkyLight/SkyLight.h>
 #include "LoginWindowRequest.h"
+#include "KeychainTell.h"
 
 /* liblaunch: the per-user launchd as the bootstrap (vproc_priv.h). */
 void *_vprocmgr_move_subset_to_user(uid_t target_user, const char *session_type, uint64_t flags);
@@ -1059,6 +1060,8 @@ endSession(void)
 {
 	userAgents("unload");
 	aquaEnd();
+	/* Nobody's keychain stays open without its user (ADR 0009). */
+	KeychainTell("logout", sessionUser.uid, NULL, NULL, NULL, 5);
 	if (chown("/dev/console", 0, 0) != 0)
 		fprintf(stderr, "loginwindow: console: %s\n", strerror(errno));
 }

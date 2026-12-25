@@ -40,7 +40,6 @@ struct __SecAccessControl *_SecAccessControlCreateFromPropertyList(CFTypeRef pli
 Boolean _SecAccessControlPropertyListNeedsUser(CFTypeRef plist);
 Boolean _SecIsAccess(CFTypeRef value);
 CFArrayRef _SecAccessCopyPropertyList(SecAccessRef access);
-Boolean _SecAccessPropertyListTrustsCaller(CFTypeRef plist);
 
 /* libcrypto, loaded when first needed (it is built after the frameworks). */
 typedef struct evp_pkey_st EVP_PKEY;
