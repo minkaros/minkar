@@ -43,6 +43,10 @@ struct PRNG;
 
 struct mcc_kprng {
 	struct PRNG *prng;
+	cckprng_getentropy getentropy;	/* the kernel's entropy, for refresh */
+	void *getentropy_arg;
+	int64_t last_refresh;		/* seconds since the start */
+	uint32_t seeded;		/* a seed has been mixed into the state */
 	uint64_t bytes_since_entropy;
 	uint64_t bytes_generated;
 };
