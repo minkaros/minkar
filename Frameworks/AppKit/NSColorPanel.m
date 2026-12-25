@@ -193,6 +193,14 @@ static NSUInteger    _pickerMask=0;
     [cell setAction:@selector(swapInNewView:)];
    }
 
+   /* Minkar: the box the pickers go in kept its default title, drawn
+      over the top of the picker shown (the color lists' pop-up). */
+   for (NSView *box = colorPickerView; box != nil && box != [self contentView]; box = [box superview])
+      if ([box isKindOfClass:[NSBox class]]) {
+         [(NSBox *)box setTitlePosition:NSNoTitle];
+         break;
+      }
+
    [colorPickersMatrix selectCellAtRow:0 column:0];
    [self swapInNewView:colorPickersMatrix];
 
