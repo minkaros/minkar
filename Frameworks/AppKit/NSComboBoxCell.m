@@ -7,11 +7,20 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSComboBoxCell.h>
+#import <AppKit/NSComboBox.h>
 #import <AppKit/NSButtonCell.h>
 #import <AppKit/NSComboBoxWindow.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <AppKit/NSGraphicsStyle.h>
 #import <AppKit/NSRaise.h>
+
+/* The data sources' item methods, as their documentation names them. */
+@interface NSObject (MinkarComboBoxDataSourceItems)
+-(id)comboBoxCell:(NSComboBoxCell *)comboBoxCell objectValueForItemAtIndex:(NSInteger)index;
+-(id)comboBox:(NSComboBox *)comboBox objectValueForItemAtIndex:(NSInteger)index;
+-(NSInteger)numberOfItemsInComboBoxCell:(NSComboBoxCell *)comboBoxCell;
+-(NSInteger)numberOfItemsInComboBox:(NSComboBox *)comboBox;
+@end
 
 @implementation NSComboBoxCell
 
@@ -226,12 +235,53 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    NSUnimplementedMethod();
 }
 
+/* Minkar: with a data source, the items are the data source's: the cell's
+   (NSComboBoxCellDataSource) or, in a combo box, the combo box's
+   (NSComboBoxDataSource), read again here, as the documentation of
+   reloadData and noteNumberOfItemsChanged says, and before the list is
+   shown. Without one there is nothing to read. */
+static NSInteger dataSourceCount(NSComboBoxCell *self,id dataSource) {
+   NSView *control=[self controlView];
+
+   if([dataSource respondsToSelector:@selector(numberOfItemsInComboBoxCell:)])
+    return [dataSource numberOfItemsInComboBoxCell:self];
+   if([control isKindOfClass:[NSComboBox class]] && [dataSource respondsToSelector:@selector(numberOfItemsInComboBox:)])
+    return [dataSource numberOfItemsInComboBox:(NSComboBox *)control];
+   return 0;
+}
+
+static id dataSourceItem(NSComboBoxCell *self,id dataSource,NSInteger index) {
+   NSView *control=[self controlView];
+
+   if([dataSource respondsToSelector:@selector(comboBoxCell:objectValueForItemAtIndex:)])
+    return [dataSource comboBoxCell:self objectValueForItemAtIndex:index];
+   if([control isKindOfClass:[NSComboBox class]] && [dataSource respondsToSelector:@selector(comboBox:objectValueForItemAtIndex:)])
+    return [dataSource comboBox:(NSComboBox *)control objectValueForItemAtIndex:index];
+   return nil;
+}
+
+-(void)_loadFromDataSource {
+   NSInteger i,count;
+
+   if(!_usesDataSource)
+    return;
+   count=dataSourceCount(self,_dataSource);
+   [_objectValues removeAllObjects];
+   for(i=0;i<count;i++){
+    id item=dataSourceItem(self,_dataSource,i);
+
+    [_objectValues addObject:(item!=nil)?item:@""];
+   }
+   _buttonEnabled=(count>0)?YES:NO;
+   [[self controlView] setNeedsDisplay:YES];
+}
+
 -(void)noteNumberOfItemsChanged {
-   NSUnimplementedMethod();
+   [self _loadFromDataSource];
 }
 
 -(void)reloadData {
-   NSUnimplementedMethod();
+   [self _loadFromDataSource];
 }
 
 - (NSString *)completedString:(NSString *)string {
@@ -295,8 +345,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    NSPoint           origin=[controlView bounds].origin;
    NSSize            size=[self cellSize];
    NSPoint           check=[controlView convertPoint:[event locationInWindow] fromView:nil];
-   unsigned          selectedIndex = [_objectValues indexOfObject:[self objectValue]];
+   unsigned          selectedIndex;
 
+   [self _loadFromDataSource];
+   selectedIndex = [_objectValues indexOfObject:[self objectValue]];
    if([_objectValues count]==0)
     return NO;
 
