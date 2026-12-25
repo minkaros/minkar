@@ -15,6 +15,8 @@ reviewed: 2026-11-21.
 - [Progress.md](Progress.md) — the state at a glance, generated from `progress/status.toml`.
 - [Compatibility.md](Compatibility.md) — how far each designated app gets, and the frameworks they ask for.
 - [Releases/19.6.0.md](Releases/19.6.0.md) — the notes of Minkar 19.6.0: what it is, where it was tested, its images.
+- [Releases/25.5.1.md](Releases/25.5.1.md) — the notes of Minkar 25.5.1, a security release: what was wrong, what to do.
+- [Releases/Publishing.md](Releases/Publishing.md) — the steps to publish a release, and its gates.
 
 ## Design and reference
 

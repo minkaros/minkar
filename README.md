@@ -59,10 +59,10 @@ Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how fa
 
 ## Try it
 
-Minkar 19.6.0, a Pre Alpha for trying the system and contributing to it, has a
-downloadable image: [the 19.6.0 release](https://github.com/minkaros/minkar/releases/tag/v19.6.0). Write it to a USB stick and start a PC
+Minkar 25.5.1, a Pre Alpha for trying the system and contributing to it, has a
+downloadable image: [the 25.5.1 release](https://github.com/minkaros/minkar/releases/tag/v25.5.1). Write it to a USB stick and start a PC
 from it; its Installer **uses the whole disk you choose and erases it**
-([the release notes](Docs/Releases/19.6.0.md#installing)). To build one and boot it in
+([the release notes](Docs/Releases/25.5.1.md#installing)). To build one and boot it in
 QEMU instead, see the [quick start](Docs/BUILDING.md#quick-start).
 
 ## Where to start
@@ -70,6 +70,8 @@ QEMU instead, see the [quick start](Docs/BUILDING.md#quick-start).
 - [Docs/README.md](Docs/README.md): the documentation, by reader.
 - [Docs/CONTRIBUTING.md](Docs/CONTRIBUTING.md): how to contribute, and the first tasks.
 - [Docs/Compatibility.md](Docs/Compatibility.md): which apps run and what they need.
+- [Docs/Releases/25.5.1.md](Docs/Releases/25.5.1.md): the notes of Minkar 25.5.1, a security
+  release. Older ones, 19.6.0 included, are not safe to use.
 - [Docs/Releases/19.6.0.md](Docs/Releases/19.6.0.md): the notes of Minkar 19.6.0, the first release.
 
 ## Credits

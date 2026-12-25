@@ -91,3 +91,6 @@ date	commit	product	works	window	changed
 2026-12-24	928327bba9	26.0	13	15	iTerm2 no-load -> works; IINA window -> works
 2026-12-24	836fe5a66b	26.0	14	15	KeePassXC window -> works
 2026-12-24	300bd1955f	26.0	14	15	iTerm2 works -> window; VSCodium window -> works
+2026-12-25	1c14d45320	26.0	12	15	IINA window -> works
+2026-12-25	1c14d45320	26.0	11	15	IINA works -> window
+2026-12-25	1c14d45320	26.0	12	15	IINA window -> works

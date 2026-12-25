@@ -2,13 +2,16 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-23.
+wants to know why something is the way it is. Last reviewed: 2026-12-25.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-25 | The release's checker (`Image/check-release.sh`) is a mandatory gate of every closing: no file is uploaded unless it passes, on the very file that is uploaded, and its output goes into the notes. Only `bmake release-image`'s files are published. 25.5.0's images were the tests' own, published without that check, and were withdrawn the same day | [Releases/Publishing.md](Releases/Publishing.md) |
+| 2026-12-25 | Versions. A correction (x.y.Z) holds only fixes, changes nothing that apps see, comes from a maintenance branch, and the matrix does not go down in any app. A minor release (x.Y.0) may bring new functions and changes in what apps see, with the whole of gate BC. In any release, an exported symbol is never removed or renamed and a library's compatibility version never goes down | [Releases/25.5.1.md](Releases/25.5.1.md) |
+| 2026-12-25 | Minkar does not start without a source of random numbers: with neither the firmware's nor the processor's (`RDRAND`), the loader stops and says why. It is not relaxed for the processors that lack it (Intel Sandy Bridge; AMD Bulldozer, Piledriver, Steamroller and Jaguar) | [Releases/25.5.1.md](Releases/25.5.1.md#known-issues) |
 | 2026-12-25 | Keychain passwords are encrypted by a service of Minkar's own (`keychaind`), before and instead of waiting for the APSL Security sources: the key comes from the login password, and an app reads only the secrets it added, by its signature. After an automatic login the password is asked for the first time an app needs the keychain. | [ADR 0009](ADR/0009-Security-Framework.md) |
 | 2026-12-23 | Sheets are drawn as a whole card (four corners with Atlas's radius, a thin border, a shadow on all four sides), centered over the parent window: horizontally always, vertically over the content area unless the sheet is taller, then just under the toolbar. The whole parent window, toolbar included, is dimmed while it has a sheet (a compositor layer, the dim values in `AtlasAppearance.plist` for light and dark). Opening and closing are animated by the compositor on the sheet's drawn surface (fade and a slight scale, about 180 ms in and 120 ms out, values in `AtlasAppearance.plist`), without delaying the app: the modal session and the return code keep today's order. The sheet's size, its content's layout and the sheet API's behavior do not change. | [Atlas.md](Atlas.md) |
 | 2026-12-23 | A table without a header and a window title left empty while an app connects are that app's own design (Cyberduck's bookmark list and browser): they are not changed in Minkar. | [Compatibility.md](Compatibility.md) |
