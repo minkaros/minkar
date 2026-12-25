@@ -11,6 +11,7 @@ SRCS = \
     CoreData_/NSPersistentDocument.m \
     CoreData_/_NSManagedProxy.m \
     NSAccessibility.m \
+    NSAccessibilityServer.m \
     NSActionCell.m \
     NSAffineTransform.m \
     NSAlert.m \
@@ -730,6 +731,8 @@ CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 	-F${MINKAR_SDKROOT}/System/Library/Frameworks/CoreServices.framework/Frameworks \
 	-I${KIWI_DIR}
 
+# The accessibility server speaks ApplicationServices' private messages (AXWire.h).
+CFLAGS.NSAccessibilityServer.m = -I${ROOT_SOURCE_DIR}/Frameworks/ApplicationServices
 CFLAGS.NSGestureRecognizer.m = -fobjc-arc
 CFLAGS.NSPressureConfiguration.m = -fobjc-arc
 # ICU's line breaking, by its plain names as libicucore exports them.

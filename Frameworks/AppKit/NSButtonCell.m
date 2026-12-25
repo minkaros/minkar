@@ -1,4 +1,5 @@
 /* Copyright (c) 2006-2007 Christopher J. W. Lloyd
+   Modifications Copyright (c) 2026 The Minkar contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -32,6 +33,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSImageSymbolConfiguration.h>
 #import <objc/runtime.h>
+#import "NSAccessibilityServer.h"
 
 /* NSGraphicsStyle.m: names the check box and radio button images it draws. */
 extern void _NSGraphicsStyleRegisterButtonImages(void);
@@ -462,6 +464,8 @@ static const float kImageMargin = 2.;
 
    if( [ [self controlView] respondsToSelector:@selector(updateCell:)] )
     [(NSControl *)[self controlView] updateCell:self];
+   if(NSAccessibilityServerListening())
+    NSAccessibilityServerCellValueChanged(self);
 }
 
 -(void)setBezelStyle:(NSBezelStyle)bezelStyle {

@@ -27,6 +27,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSNumberFormatter.h>
 #import "NSCellUndoManager.h"
 #import <AppKit/NSTextView.h>
+#import "NSAccessibilityServer.h"
 
 /* Minkar: a cell tells its control view it changed. A view that is not a
    control (a table's header view, for its columns' header cells) has no
@@ -679,6 +680,8 @@ static void cellChanged(NSCell *cell){
     [[self controlView] didChangeValueForKey:@"objectValue"];
 
     cellChanged(self);
+    if(NSAccessibilityServerListening())
+     NSAccessibilityServerCellValueChanged(self);
 }
 
 -(void)setStringValue:(NSString *)value {
@@ -723,6 +726,8 @@ static void cellChanged(NSCell *cell){
    value=[value copy];
    [_objectValue release];
    _objectValue=value;
+   if(NSAccessibilityServerListening())
+    NSAccessibilityServerCellValueChanged(self);
 }
 
 -(void)setRepresentedObject:(id)object {
