@@ -13,10 +13,34 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @implementation NSTextAttachment
 
+/* Minkar: the image a file shows in text: its contents when they are an
+   image, else its icon (none when it has no icon). */
+static NSImage *imageOfFileWrapper(NSFileWrapper *fileWrapper) {
+   NSImage *image=nil;
+
+   if([fileWrapper isRegularFile]){
+    NSData *contents=[fileWrapper regularFileContents];
+
+    if([contents length]>0)
+     image=[[[NSImage alloc] initWithData:contents] autorelease];
+   }
+   return (image!=nil)?image:[fileWrapper icon];
+}
+
+/* As the documentation says, the attachment's cell is an
+   NSTextAttachmentCell showing the file's image. */
 -initWithFileWrapper:(NSFileWrapper *)fileWrapper {
+   NSTextAttachmentCell *cell;
+
    _fileWrapper=[fileWrapper retain];
-   _cell=[[NSTextAttachmentCell alloc] init];
+   cell=[[NSTextAttachmentCell alloc] initImageCell:imageOfFileWrapper(fileWrapper)];
+   [cell setAttachment:self];
+   _cell=cell;
    return self;
+}
+
+-init {
+   return [self initWithFileWrapper:nil];
 }
 
 -(void)dealloc {
@@ -43,6 +67,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    cell=[cell retain];
    [_cell release];
    _cell=cell;
+   [cell setAttachment:self];
 }
 
 @end
