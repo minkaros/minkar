@@ -293,6 +293,9 @@ LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 
 # Headers first: the sources include them from the SDK, also with -j.
 all: copy_headers .WAIT libkxld.a ${FRAMEWORK} to-sysroot
+# The bundle is copied with its module map in it: a parallel build from
+# nothing copied it before, and the SDK lacked the map until a second build.
+.ORDER: create_modulemap to-sysroot
 
 to-sysroot: ${FRAMEWORK}
 	cp -Rf --preserve=timestamps ${.OBJDIR}/IOKit.framework ${MINKAR_SDKROOT}/System/Library/Frameworks/
