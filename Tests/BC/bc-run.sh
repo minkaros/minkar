@@ -305,6 +305,23 @@ action_LibreOffice() {
 	echo "a text document typed into and saved"
 }
 
+action_VSCodium() {
+	# Opened as from Files: its window takes the file's name before the
+	# editor is there (it crashed as it came, 24 Dec 2026), so what is
+	# typed must reach the file.
+	user_file note.txt "hello
+"
+	as_user "open -a '$app' '$work/note.txt'" > /dev/null 2>&1
+	wait_for 30 titled note.txt || { echo "the file's window did not open (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	sleep 12
+	"$keys" text:minkar; sleep 1
+	"$keys" cmd+s
+	wait_for 10 grep -q '^minkarhello$' "$work/note.txt" ||
+	    { echo "typed and saved: the file has '$(head -c 40 "$work/note.txt")'"; return 1; }
+	"$keys" cmd+w
+	echo "a text file typed into and saved"
+}
+
 action_HexFiend() {
 	user_file data.bin AAAAAAAAAAAAAAAA
 	printf 'BAAAAAAAAAAAAAAAA' > "$work/expected.bin"
