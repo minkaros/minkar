@@ -643,7 +643,7 @@ cleanup() {
 	# Where a process faulted, if one did (bccatch), into the gate's log.
 	if [ -n "${catcher:-}" ]; then
 		kill -INT "$catcher" 2>/dev/null; wait "$catcher" 2>/dev/null; catcher=
-		sed -n '/^fault: /,$p' "$work/faults.txt" 2>/dev/null | head -90 | cut -c1-200 | sed "s/^/bc-diag: $name /" >&2
+		sed -n '/^fault: /,$p' "$work/faults.txt" 2>/dev/null | head -500 | cut -c1-200 | sed "s/^/bc-diag: $name /" >&2
 	fi
 	[ -n "${policy:-}" ] && rm -f "$policy"
 	[ -n "$pid" ] && kill "$pid" 2>/dev/null
