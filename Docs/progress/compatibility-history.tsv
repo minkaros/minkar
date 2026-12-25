@@ -94,3 +94,4 @@ date	commit	product	works	window	changed
 2026-12-25	1c14d45320	26.0	12	15	IINA window -> works
 2026-12-25	1c14d45320	26.0	11	15	IINA works -> window
 2026-12-25	1c14d45320	26.0	12	15	IINA window -> works
+2026-12-25	1c14d45320	26.0	11	15	correction: IINA works -> window (unstable: 2 of 3; published as works)
