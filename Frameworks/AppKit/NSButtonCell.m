@@ -218,6 +218,11 @@ static const float kImageMargin = 2.;
    [super dealloc];
 }
 
+/* Minkar: an alternate title set with its attributes, kept by an associated
+   object (the cell's instance variables stay as they are); a plain one set
+   later replaces it. */
+static char attributedAlternateTitleKey;
+
 -copyWithZone:(NSZone *)zone {
    NSButtonCell *result=[super copyWithZone:zone];
 
@@ -228,6 +233,7 @@ static const float kImageMargin = 2.;
    result->_sound=[_sound retain];
    result->_keyEquivalentFont=[_keyEquivalentFont retain];
    result->_backgroundColor=[_backgroundColor retain];
+   objc_setAssociatedObject(result,&attributedAlternateTitleKey,objc_getAssociatedObject(self,&attributedAlternateTitleKey),OBJC_ASSOCIATION_COPY);
 
    return result;
 }
@@ -286,6 +292,10 @@ static const float kImageMargin = 2.;
 }
 
 -(NSAttributedString *)attributedAlternateTitle {
+   NSAttributedString *given=objc_getAssociatedObject(self,&attributedAlternateTitleKey);
+
+   if(given!=nil)
+    return given;
    NSMutableDictionary *attributes=[NSMutableDictionary dictionary];
    NSMutableParagraphStyle *paraStyle=[[[NSParagraphStyle defaultParagraphStyle] mutableCopy] autorelease];
    NSFont              *font=[self font];
@@ -401,6 +411,7 @@ static const float kImageMargin = 2.;
    title=[title copy];
    [_alternateTitle release];
    _alternateTitle=title;
+   objc_setAssociatedObject(self,&attributedAlternateTitleKey,nil,OBJC_ASSOCIATION_COPY);
 }
 
 /* Minkar: an image given to a cell that shows none shows it alone, the
@@ -423,8 +434,16 @@ static const float kImageMargin = 2.;
    _titleOrAttributedTitle=title;
 }
 
+/* As the documentation says: the alternate title with its own attributes,
+   shown in the alternate state; alternateTitle gives its string. */
 -(void)setAttributedAlternateTitle:(NSAttributedString *)title {
-   NSUnimplementedMethod();
+   NSString *string=[[title string] copy];
+
+   [_alternateTitle release];
+   _alternateTitle=(string!=nil)?string:[@"" copy];
+   objc_setAssociatedObject(self,&attributedAlternateTitleKey,title,OBJC_ASSOCIATION_COPY);
+   if([[self controlView] respondsToSelector:@selector(updateCellInside:)])
+    [(NSControl *)[self controlView] updateCellInside:self];
 }
 
 -(void)setHighlightsBy:(NSInteger)type {
