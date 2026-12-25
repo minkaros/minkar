@@ -50,8 +50,8 @@ Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y has
   Preferencias del sistema y apps de uso diario, sobre las API Cocoa que esperan las apps.
 - **La organización de la plataforma de referencia:** `/Library`, `/System`, `/Users`,
   `/Volumes`, apps en paquetes, instaladas desde imágenes de disco.
-- **Sistemas de archivos:** HFS+ (la raíz), FAT y exFAT (lectura y escritura), NFS; APFS
-  llega después de Minkar 19.6.0.
+- **Sistemas de archivos:** HFS+ (la raíz), FAT y exFAT (lectura y escritura), NFS; APFS en
+  solo lectura.
 - **Aceleración por GPU:** un compositor pensado para la GPU, drivers de AMD y el Vulkan de
   Mesa, con un rendimiento igual o mejor que el del sistema de referencia en la misma
   máquina como gate de una versión.
@@ -74,8 +74,9 @@ arrancarla en QEMU, mira el [inicio rápido](Docs/BUILDING.es.md#inicio-rápido)
 - [Docs/CONTRIBUTING.es.md](Docs/CONTRIBUTING.es.md): cómo contribuir, y las primeras tareas.
 - [Docs/Compatibility.es.md](Docs/Compatibility.es.md): qué apps funcionan y qué necesitan.
 - [Docs/Releases/25.5.1.md](Docs/Releases/25.5.1.md): las notas de Minkar 25.5.1, una versión de
-  seguridad (en inglés). Las anteriores, 19.6.0 incluida, no son seguras.
-- [Docs/Releases/19.6.0.md](Docs/Releases/19.6.0.md): las notas de Minkar 19.6.0, la primera versión (en inglés).
+  seguridad (en inglés). Las anteriores no son seguras.
+- [SECURITY.md](SECURITY.md): qué versiones reciben correcciones y cómo avisar de un fallo de
+  seguridad (en inglés).
 
 ## Créditos
 

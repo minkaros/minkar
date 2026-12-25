@@ -48,8 +48,7 @@ Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how fa
   Preferences and everyday apps, built on the Cocoa APIs apps expect.
 - **The reference platform's layout:** `/Library`, `/System`, `/Users`, `/Volumes`, apps
   in bundles, installed from disk images.
-- **File systems:** HFS+ (the root), FAT and exFAT (read and write), NFS; APFS comes after
-  Minkar 19.6.0.
+- **File systems:** HFS+ (the root), FAT and exFAT (read and write), NFS; APFS read-only.
 - **GPU acceleration:** a compositor designed for the GPU, AMD drivers and Mesa's Vulkan,
   with performance equal to or better than the reference system on the same machine as a
   release gate.
@@ -71,8 +70,8 @@ QEMU instead, see the [quick start](Docs/BUILDING.md#quick-start).
 - [Docs/CONTRIBUTING.md](Docs/CONTRIBUTING.md): how to contribute, and the first tasks.
 - [Docs/Compatibility.md](Docs/Compatibility.md): which apps run and what they need.
 - [Docs/Releases/25.5.1.md](Docs/Releases/25.5.1.md): the notes of Minkar 25.5.1, a security
-  release. Older ones, 19.6.0 included, are not safe to use.
-- [Docs/Releases/19.6.0.md](Docs/Releases/19.6.0.md): the notes of Minkar 19.6.0, the first release.
+  release. Older ones are not safe to use.
+- [SECURITY.md](SECURITY.md): which versions get fixes, and how to report a security problem.
 
 ## Credits
 
