@@ -136,9 +136,19 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     return field;
 }
 
-- (void)keep:(id)sender { [NSApp stopModalWithCode:NSModalResponseCancel]; }
-- (void)use:(id)sender { [NSApp stopModalWithCode:NSModalResponseOK]; }
-- (void)timedOut:(NSTimer *)timer { [NSApp stopModalWithCode:NSModalResponseCancel]; }
+/* The modal loop waits for an event: one is posted after stopping it, or
+   the timer's stop would only take effect at the next click or key. */
+static void stopModal(NSModalResponse response)
+{
+    [NSApp stopModalWithCode:response];
+    [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0
+                                       timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0]
+             atStart:NO];
+}
+
+- (void)keep:(id)sender { stopModal(NSModalResponseCancel); }
+- (void)use:(id)sender { stopModal(NSModalResponseOK); }
+- (void)timedOut:(NSTimer *)timer { stopModal(NSModalResponseCancel); }
 
 /* The window: what changes, who asked; Keep is the default (Return),
    Use must be clicked. */
