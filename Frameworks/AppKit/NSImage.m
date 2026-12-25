@@ -478,9 +478,12 @@ static void setTemplateFromName(NSImage *image,NSString *name) {
    _delegate=delegate;
 }
 
+/* Minkar: whether the image can be drawn, as the documentation of isValid
+   says: it has a representation (one read from its file or data, added, or
+   cached by drawing into it). An image made with only a size, before anything
+   is drawn into it, is not. */
 -(BOOL)isValid {
-   NSUnimplementedMethod();
-   return 0;
+   return [[self representations] count]>0;
 }
 
 -(NSArray *)representations {
