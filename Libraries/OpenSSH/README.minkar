@@ -35,7 +35,9 @@ Our files:
   what the SDK lacks (sys/tree.h, sys/queue.h, glob.h, endian.h, netgroup.h).
 * sshd_config, pam.d/sshd - the server configuration and its PAM policy.
 * sshd-keygen-wrapper - creates missing host keys, then runs sshd; launchd
-  starts it (SystemLibrary/LaunchDaemons/com.openssh.sshd.plist).
+  starts it (SystemLibrary/LaunchDaemons/com.openssh.sshd.plist). Host keys
+  from before Minkar 25.5.1, whose random numbers had no seed, are made
+  again once (/etc/ssh/ssh_host_keys.seeded says that it is done).
 
 Installed: ssh, scp, sftp, ssh-keygen, ssh-add, ssh-agent and ssh-keyscan
 in /usr/bin; sshd in /usr/sbin; sshd-session, sshd-auth and sftp-server in
