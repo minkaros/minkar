@@ -26,11 +26,34 @@
  * SUCH DAMAGE.
  */
 
-#import <ScriptingBridge/SBElementArray.h>
-#import <Foundation/NSRaise.h>
+/* Minkar: an element array made with init is an ordinary mutable array.
+ * One an object made (elementArrayWithCode:) refers to the application's
+ * elements of a class: objectWithName:, objectWithID: and
+ * objectAtLocation: give references to one of them, sending nothing, and
+ * its count, its elements and get would be asked for with Apple events,
+ * which are not sent (SBObject.m): noisy stubs, an empty array. */
 
-/* Minkar: an element array of another application, always empty until
- * there is an Open Scripting Architecture to ask. */
+#import <ScriptingBridge/SBElementArray.h>
+#import <ScriptingBridge/SBObject.h>
+#import "SBPrivate.h"
+#import <Foundation/NSRaise.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
+
+@interface SBElementArrayState : NSObject
+@property (nonatomic, strong) SBApplication *application;
+@property (nonatomic, strong) SBReference *reference;
+@end
+
+@implementation SBElementArrayState
+@end
+
+static char arrayStateKey;
+
+static SBElementArrayState *stateOf(SBElementArray *array) {
+    return objc_getAssociatedObject(array, &arrayStateKey);
+}
+
 @implementation SBElementArray {
     NSMutableArray *_objects;
 }
@@ -45,59 +68,138 @@
     return self;
 }
 
+- (instancetype)initWithScriptingBridgeApplication:(SBApplication *)application reference:(SBReference *)reference {
+    if ((self = [self initWithCapacity:0]) != nil) {
+        SBElementArrayState *state = [[SBElementArrayState alloc] init];
+
+        state.application = application;
+        state.reference = reference;
+        objc_setAssociatedObject(self, &arrayStateKey, state, OBJC_ASSOCIATION_RETAIN);
+    }
+    return self;
+}
+
+/* Whether the receiver refers to an application's elements. */
+- (BOOL)sb_refers {
+    return stateOf(self) != nil;
+}
+
 - (NSUInteger)count {
+    if ([self sb_refers]) {
+        NSUnimplementedMethod();
+        return 0;
+    }
     return [_objects count];
 }
 
 - (id)objectAtIndex:(NSUInteger)index {
+    if ([self sb_refers])
+        NSUnimplementedMethod();
     return [_objects objectAtIndex:index];
 }
 
+/* Adding an object made here to an application's elements makes it there:
+ * an event (not sent). */
 - (void)insertObject:(id)object atIndex:(NSUInteger)index {
+    if ([self sb_refers]) {
+        NSUnimplementedMethod();
+        return;
+    }
     [_objects insertObject:object atIndex:index];
 }
 
 - (void)removeObjectAtIndex:(NSUInteger)index {
+    if ([self sb_refers]) {
+        NSUnimplementedMethod();
+        return;
+    }
     [_objects removeObjectAtIndex:index];
 }
 
 - (void)addObject:(id)object {
+    if ([self sb_refers]) {
+        NSUnimplementedMethod();
+        return;
+    }
     [_objects addObject:object];
 }
 
 - (void)removeLastObject {
+    if ([self sb_refers]) {
+        NSUnimplementedMethod();
+        return;
+    }
     [_objects removeLastObject];
 }
 
 - (void)replaceObjectAtIndex:(NSUInteger)index withObject:(id)object {
+    if ([self sb_refers]) {
+        NSUnimplementedMethod();
+        return;
+    }
     [_objects replaceObjectAtIndex:index withObject:object];
 }
 
+/* A reference to one element, in the application, by the form; nil for an
+ * ordinary array, which no application's elements stand behind. */
+- (id)sb_elementWithForm:(SBReferenceForm)form key:(id)key {
+    SBElementArrayState *state = stateOf(self);
+    SBReference *reference;
+    SBObject *element;
+
+    if (state == nil || key == nil)
+        return nil;
+    reference = [[SBReference alloc] init];
+    reference.form = form;
+    reference.code = state.reference.code;
+    reference.key = [key copy];
+    reference.container = state.reference.container;
+    element = [[SBObject alloc] initWithProperties:@{}];
+    [element sb_setApplication:state.application reference:reference];
+    return element;
+}
+
 - (id)objectWithName:(NSString *)name {
-    NSUnimplementedMethod();
-    return nil;
+    return [self sb_elementWithForm:SBReferenceName key:name];
 }
 
 - (id)objectWithID:(id)identifier {
-    NSUnimplementedMethod();
-    return nil;
+    return [self sb_elementWithForm:SBReferenceID key:identifier];
 }
 
 - (id)objectAtLocation:(id)location {
-    NSUnimplementedMethod();
-    return nil;
+    return [self sb_elementWithForm:SBReferenceLocation key:location];
 }
 
 - (NSArray *)arrayByApplyingSelector:(SEL)selector {
+    if ([self sb_refers]) {
+        NSUnimplementedMethod();
+        return @[];
+    }
     return [_objects valueForKey:NSStringFromSelector(selector)];
 }
 
+/* Each element's answer to the message with the argument, as the
+ * documentation says; NSNull for nil, as the one without an argument
+ * gives it (valueForKey:). */
 - (NSArray *)arrayByApplyingSelector:(SEL)aSelector withObject:(id)argument {
-    NSUnimplementedMethod();
-    return @[];
+    if ([self sb_refers]) {
+        NSUnimplementedMethod();
+        return @[];
+    }
+    NSMutableArray *results = [NSMutableArray arrayWithCapacity:[_objects count]];
+    for (id object in _objects) {
+        id result = ((id (*)(id, SEL, id))objc_msgSend)(object, aSelector, argument);
+        [results addObject:result ?: [NSNull null]];
+    }
+    return results;
 }
 
 - (NSArray *)get {
+    if ([self sb_refers]) {
+        NSUnimplementedMethod();
+        return nil;
+    }
     return [_objects copy];
 }
 

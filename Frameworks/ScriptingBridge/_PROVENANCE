@@ -1,0 +1,25 @@
+ScriptingBridge.framework: Minkar's own code (SPDX:BSD-2-Clause). No
+third-party code is imported, so NOTICE does not list it.
+
+- SBApplication, SBObject, SBElementArray: the classes and their methods
+  from the public developer documentation of ScriptingBridge
+  (developer.apple.com/documentation/scriptingbridge), its Objective-C
+  pages. On 25 Dec 2026 (group panels-documents-1) added from the same
+  pages: SBObject's initWithElementCode:properties:data:,
+  propertyWithCode:, propertyWithClass:code:, elementArrayWithCode:,
+  sendEvent:id:parameters: and setTo:.
+- How an application is found, whether it runs and how it is activated:
+  LaunchServices' session (Frameworks/CoreServices/LaunchServices,
+  LSSession.h), as AppKit's NSRunningApplication does.
+- The Apple event codes 'core'/'getd' and 'core'/'setd': Foundation's own
+  NSScript/Suites/NSCoreSuite.plist. errAEEventNotPermitted:
+  Frameworks/CoreServices/AE/AEDataModel.h.
+- SBPrivate.h (SBReference and its forms) is Minkar's own: no Apple event
+  carries those values, because none is sent. Minkar has no permission for
+  one process to send Apple events to another
+  (AEDeterminePermissionToAutomateTarget keeps no consent, AESendMessage
+  delivers only to the process itself), so getting, setting and sending
+  are noisy stubs with errAEEventNotPermitted as the object's lastError.
+
+Nothing was taken from the vendor's SDK, headers or binaries, nor from
+disassembly.

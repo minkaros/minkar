@@ -27,18 +27,28 @@
  */
 
 /* An object of another application, reached through its scripting
- * dictionary. */
+ * dictionary: a reference to it (its container and how it is found
+ * there), or one made here with its properties, not yet in an
+ * application. */
 
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
+@class SBElementArray;
+
 @interface SBObject : NSObject <NSCoding>
 - (instancetype)init;
 - (instancetype)initWithProperties:(NSDictionary *)properties;
 - (instancetype)initWithData:(id)data;
+- (instancetype)initWithElementCode:(DescType)code properties:(nullable NSDictionary *)properties data:(nullable id)data;
 - (nullable id)get;
 - (nullable NSError *)lastError;
+- (SBObject *)propertyWithCode:(AEKeyword)code;
+- (SBObject *)propertyWithClass:(Class)cls code:(AEKeyword)code;
+- (SBElementArray *)elementArrayWithCode:(DescType)code;
+- (nullable id)sendEvent:(AEEventClass)eventClass id:(AEEventID)eventID parameters:(DescType)firstParamCode, ...;
+- (void)setTo:(nullable id)value;
 @end
 
 NS_ASSUME_NONNULL_END
