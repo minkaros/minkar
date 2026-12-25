@@ -145,6 +145,7 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
 
    int        i;
    FT_Error   ftError;
+   O2Surface *surface=O2ContextBuiltinTargetSurface(self);
    
    if(face==NULL){
     NSLog(@"face is NULL");
@@ -213,7 +214,7 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
     if(ftError)
      continue;
       
-    drawFreeTypeBitmap(self,_surface,&slot->bitmap,x+slot->bitmap_left,point.y-slot->bitmap_top,paint);
+    drawFreeTypeBitmap(self,surface,&slot->bitmap,x+slot->bitmap_left,point.y-slot->bitmap_top,paint);
 
     if(advances!=NULL){
      point.x += m.a*advances[i].width+m.c*advances[i].height;

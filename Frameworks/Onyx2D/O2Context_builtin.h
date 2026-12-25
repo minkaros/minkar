@@ -122,6 +122,9 @@ void O2argb8u_sover_by_coverage(O2argb8u *src, O2argb8u *dst, unsigned coverage,
 
 @end
 
+/* The innermost open transparency layer's surface, or the context's own. */
+O2Surface *O2ContextBuiltinTargetSurface(O2Context_builtin *self);
+
 #ifdef __cplusplus
 }
 #endif

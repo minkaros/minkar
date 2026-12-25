@@ -316,8 +316,10 @@ NSEvent *NSEventRunLocalMonitors(NSEvent *event) {
    return 0;
 }
 
+/* 0 for an event that is not the mouse's, as documented. Chromium asks it
+   of any event when a menu item is chosen: from the keyboard the exception
+   raised here ended the item's action. */
 -(NSInteger)buttonNumber {
-   [NSException raise:NSInternalInconsistencyException format:@"-[%@ %s] not valid for type %lu",[self class],sel_getName(_cmd),(unsigned long)_type];
    return 0;
 }
 

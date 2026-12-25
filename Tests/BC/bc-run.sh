@@ -134,6 +134,9 @@ check_menus() {
 	# answered no, as a user would, before the windows are counted.
 	"$keys" esc; sleep 2
 	settle
+	# Until the app has its own menus: VSCodium starts with an app menu
+	# whose one item is Quit, and it was chosen here.
+	type "ready_$name" > /dev/null 2>&1 && "ready_$name"
 	n=$(visible)
 	# The keys go once more if no window came: on a loaded machine a key
 	# can reach the menu bar before its menu is open (VLC, 18 Dec 2026,
@@ -303,6 +306,27 @@ action_LibreOffice() {
 	    { echo "typed and saved: the file has '$(head -c 40 "$work/note.txt")'"; return 1; }
 	"$keys" cmd+w
 	echo "a text document typed into and saved"
+}
+
+ready_VSCodium() { wait_for 30 titled Welcome; sleep 6; }
+action_VSCodium() {
+	# Opened as from Files: its window takes the file's name before the
+	# editor is there (it crashed as it came, 24 Dec 2026), so what is
+	# typed must reach the file.
+	user_file note.txt "hello
+"
+	as_user "open -a '$app' '$work/note.txt'" > /dev/null 2>&1
+	# In a window with no folder it asks whether to open a file it was not
+	# told to trust: Open, its default button, as a user would.
+	wait_for 10 titled note.txt || "$keys" return
+	wait_for 20 titled note.txt || { echo "the file's window did not open (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	sleep 8
+	"$keys" text:minkar; sleep 1
+	"$keys" cmd+s
+	wait_for 10 grep -q '^minkarhello$' "$work/note.txt" ||
+	    { echo "typed and saved: the file has '$(head -c 40 "$work/note.txt")'"; return 1; }
+	"$keys" cmd+w
+	echo "a text file typed into and saved"
 }
 
 action_HexFiend() {
@@ -619,7 +643,7 @@ cleanup() {
 	# Where a process faulted, if one did (bccatch), into the gate's log.
 	if [ -n "${catcher:-}" ]; then
 		kill -INT "$catcher" 2>/dev/null; wait "$catcher" 2>/dev/null; catcher=
-		sed -n '/^fault: /,$p' "$work/faults.txt" 2>/dev/null | head -90 | cut -c1-200 | sed "s/^/bc-diag: $name /" >&2
+		sed -n '/^fault: /,$p' "$work/faults.txt" 2>/dev/null | head -500 | cut -c1-200 | sed "s/^/bc-diag: $name /" >&2
 	fi
 	[ -n "${policy:-}" ] && rm -f "$policy"
 	[ -n "$pid" ] && kill "$pid" 2>/dev/null

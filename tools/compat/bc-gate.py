@@ -70,6 +70,19 @@ less far than before with the same version does (a regression), as does a
 boot that does not reach the end. --update writes the new results there;
 otherwise they go to --out.
 
+On a real machine instead of a VM (--native HOST, its root reached over
+ssh with --native-key): the image is already on its disk and running. Each
+pass first runs --before-pass, if given (a command here: writing the image
+again, restarting the machine), waits for ssh, and then checks, before
+anything is changed there, that the machine
+  - runs from the disk with the serial number --native-disk,
+  - has the image of this tree's commit (or --native-commit), without
+    changes (/System/Library/CoreServices/MinkarCommit),
+  - allows no more than 0x3FB in System Integrity Protection.
+Then --native-user's session starts with an empty home
+(Tests/BC/bc-session.sh) and the apps run as in the VM. Its results are not
+the VM's (another GPU, screen, sound and network): --update refuses them.
+
 Exit status: 0 with no regression, 1 otherwise.
 """
 
@@ -345,6 +358,135 @@ def plan(apps, wait, disk=False, limit=APP_TIMEOUT):
     return steps
 
 
+# What System Integrity Protection may allow on a machine that runs the
+# gate (Docs/BootArgs.md): the images' own value, or less.
+CSR_ALLOWED = 0x3FB
+SESSION = '/usr/local/tests/bc/bc-session.sh'
+MACHINE = ("cat /System/Library/CoreServices/MinkarCommit; "
+           "python3 -c 'import ctypes; v = ctypes.c_uint32(); "
+           "ctypes.CDLL(None).csr_get_active_config(ctypes.byref(v)); print(\"csr 0x%x\" % v.value)'; "
+           "echo root $(df / | tail -1 | sed 's, .*,,'); "
+           "ioreg -r -c IOBlockStorageDevice -l -w0 | grep -E '\"(Serial Number|BSD Name)\"'")
+
+
+def machine_facts(text):
+    """MACHINE's output: commit, changes, csr and the serial number of the
+    disk / is on ('' when none is said)."""
+    facts = {'commit': '', 'changes': '', 'csr': '', 'root': '', 'serial': ''}
+    disks, serial = {}, ''
+    for line in text.splitlines():
+        word, _, rest = line.strip().partition(' ')
+        if word in ('commit', 'changes', 'csr', 'root'):
+            facts[word] = rest.strip()
+        elif '"Serial Number"="' in line:
+            serial = line.split('"Serial Number"="', 1)[1].split('"', 1)[0].strip()
+        elif '"BSD Name" = "' in line:
+            disks.setdefault(line.split('"BSD Name" = "', 1)[1].split('"', 1)[0], serial)
+    facts['serial'] = disks.get(facts['root'].replace('/dev/', ''), '')
+    return facts
+
+
+def machine_refused(facts, disk, commit):
+    """Why the gate must not run on the machine, or None."""
+    if not disk or facts['serial'] != disk:
+        return "it runs from disk '%s', not '%s'" % (facts['serial'], disk)
+    if not commit or facts['commit'] != commit:
+        return "its image is of commit '%s', not '%s'" % (facts['commit'], commit)
+    if facts['changes'] != 'no':
+        return 'its image was made from a tree with changes not committed'
+    try:
+        csr = int(facts['csr'], 16)
+    except ValueError:
+        return 'its System Integrity Protection could not be read'
+    if csr & ~CSR_ALLOWED:
+        return 'its System Integrity Protection allows 0x%x, more than 0x%x' % (csr, CSR_ALLOWED)
+    return None
+
+
+class Native:
+    """A pass of the gate on a real machine, logged as boottest logs the VM's."""
+
+    def __init__(self, args, commit):
+        self.args, self.commit = args, commit
+        self.options = ['-i', args.native_key, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes',
+                        '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null',
+                        '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15',
+                        '-o', 'ServerAliveCountMax=4', '-o', 'LogLevel=ERROR']
+
+    def ssh(self, command, timeout):
+        """(exit status, output); None as the status when it took too long."""
+        try:
+            r = subprocess.run(['ssh', '-p', str(self.args.native_port)] + self.options +
+                               ['root@' + self.args.native, command], timeout=timeout,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT)
+            return r.returncode, r.stdout
+        except subprocess.TimeoutExpired as e:
+            return None, e.stdout or b''
+
+    def put(self, local, remote):
+        return subprocess.run(['scp', '-q', '-P', str(self.args.native_port)] + self.options +
+                              [local, 'root@%s:%s' % (self.args.native, remote)],
+                              stdin=subprocess.DEVNULL).returncode == 0
+
+    def up(self):
+        end = time.monotonic() + self.args.native_wait
+        while time.monotonic() < end:
+            if self.ssh('true', 30)[0] == 0:
+                return True
+            time.sleep(5)
+        return False
+
+    def run(self, steps, log_path):
+        """True when the pass got to its end."""
+        with open(log_path, 'wb') as log:
+            def say(text):
+                print('bc-gate: %s: %s' % (self.args.native, text), file=sys.stderr)
+                log.write(('native: %s\n' % text).encode())
+                log.flush()
+
+            def remote(command, timeout):
+                rc, out = self.ssh(command, timeout)
+                log.write(b''.join(b'ssh| ' + l + b'\n' for l in out.splitlines()))
+                log.flush()
+                return rc, out.decode('utf-8', 'replace')
+
+            if self.args.before_pass and subprocess.run(self.args.before_pass, shell=True).returncode:
+                say('--before-pass failed')
+                return False
+            if not self.up():
+                say('no ssh in %d s' % self.args.native_wait)
+                return False
+            rc, out = remote(MACHINE, 60)
+            facts = machine_facts(out)
+            refused = machine_refused(facts, self.args.native_disk, self.commit)
+            if refused:
+                say('refused, nothing changed there: ' + refused)
+                return False
+            say('commit %(commit)s, csr %(csr)s, disk %(serial)s' % facts)
+            rc, out = remote("%s --disk '%s' '%s'" % (
+                SESSION, self.args.native_disk, self.args.native_user), 180)
+            if rc != 0:
+                say('the session of %s did not start: %s' % (self.args.native_user, out.strip()[-200:]))
+                return False
+            remote('sw_vers -productVersion | sed "s/^/bc: product-version /"', 60)
+            for step in steps:
+                if 'put' in step:
+                    if not self.put(*step['put']):
+                        say('could not copy ' + os.path.basename(step['put'][0]))
+                        return False
+                elif 'ssh' in step:
+                    rc, out = remote(step['ssh'], self.args.app_timeout + 60)
+                    # ssh's own failure: the machine went away (a panic, a hang).
+                    if rc is None or rc == 255:
+                        say('it stopped answering')
+                        return False
+                elif step['expect'] not in out:
+                    say('not seen: ' + step['expect'])
+                    return False
+            return True
+
+
 def parse_log(path):
     product, found = None, {}
     with open(path, 'rb') as f:
@@ -455,6 +597,12 @@ def tree_commit():
         return '?'
 
 
+def whole_commit():
+    """The tree's commit, whole; '' when git does not say."""
+    r = subprocess.run(['git', '-C', TOP, 'rev-parse', 'HEAD'], capture_output=True, text=True)
+    return r.stdout.strip()
+
+
 def write_results(path, rows, product, seconds, commit):
     with open(path, 'w') as f:
         f.write('# Gate BC\'s results (tools/compat/bc-gate.py --update), the source of\n'
@@ -513,7 +661,7 @@ def write_libraries(path, rows, lacking, commit):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument('--image', required=True)
+    p.add_argument('--image', help='the image to boot (not with --native)')
     p.add_argument('--apps', required=True, help='download and unpack the apps here')
     p.add_argument('--manifest', default=MANIFEST)
     p.add_argument('--results', default=RESULTS, help='the last results, compared against')
@@ -532,7 +680,27 @@ def main(argv=None):
                    'are compared with what the apps ask for (default: sysroot next to --image)')
     p.add_argument('--no-apps-disk', action='store_true',
                    help='copy each archive over ssh, without the apps disk')
+    n = p.add_argument_group('on a real machine')
+    n.add_argument('--native', metavar='HOST', help='run there, over ssh, not in a VM')
+    n.add_argument('--native-key', help='the ssh key of its root')
+    n.add_argument('--native-port', type=int, default=22)
+    n.add_argument('--native-disk', metavar='SERIAL', help='the disk it must run from')
+    n.add_argument('--native-commit', metavar='HASH', help='the commit its image must be of, '
+                   'whole (default: this tree\'s)')
+    n.add_argument('--native-user', default='minkar',
+                   help='whose session runs the apps; its home is emptied (default: %(default)s)')
+    n.add_argument('--native-wait', type=int, default=360,
+                   help='seconds to wait for its ssh at each pass (default: %(default)s)')
+    n.add_argument('--before-pass', metavar='COMMAND', help='run here before each pass')
     args, boottest_args = p.parse_known_args(argv)
+    if args.native:
+        if not args.native_key or not args.native_disk or not args.sysroot:
+            p.error('--native needs --native-key, --native-disk and --sysroot')
+        if args.image or args.update or boottest_args:
+            p.error('not with --native: %s' % (
+                '--image' if args.image else '--update' if args.update else ' '.join(boottest_args)))
+    elif not args.image:
+        p.error('--image or --native is needed')
 
     # The tree as the gate starts, before the results are written into it
     # (--update), which would mark it as changed.
@@ -555,7 +723,7 @@ def main(argv=None):
     # version an app asks for above the tree's is said before the boot
     # (16 Dec 2026: ten libraries were below it unnoticed). Not a failure:
     # dyld may still load them, and the app's result says how far it got.
-    sysroot = args.sysroot or os.path.join(os.path.dirname(os.path.abspath(args.image)), 'sysroot')
+    sysroot = args.sysroot or os.path.join(os.path.dirname(os.path.abspath(args.image or '')), 'sysroot')
     versions, lacking = [], {}
     if os.path.isdir(sysroot):
         for app in runnable:
@@ -573,10 +741,14 @@ def main(argv=None):
             not os.environ.get('CI') and not os.environ.get('GITHUB_ACTIONS') and
             os.access('/dev/kvm', os.R_OK | os.W_OK)):
         boottest_args += ['--accel', 'kvm']
-    disk = None if args.no_apps_disk or not runnable else apps_disk(args.apps, runnable)
+    disk = (None if args.native or args.no_apps_disk or not runnable
+            else apps_disk(args.apps, runnable))
+    steps = plan(runnable, args.wait, disk is not None, args.app_timeout)
+    native = Native(args, args.native_commit or whole_commit()) if args.native else None
     plan_path = os.path.join(args.apps, 'bc-plan.json')
-    with open(plan_path, 'w') as f:
-        json.dump(plan(runnable, args.wait, disk is not None, args.app_timeout), f, indent=1)
+    if not native:
+        with open(plan_path, 'w') as f:
+            json.dump(steps, f, indent=1)
     # Each pass boots the image again: the first pass's log is --log, the
     # others --log with .2, .3 ... A pass's log is its own: a boottest that
     # stops before booting must not leave an earlier run's results to read.
@@ -587,11 +759,14 @@ def main(argv=None):
         if os.path.exists(log):
             os.remove(log)
         print('bc-gate: pass %d of %d' % (i + 1, passes), file=sys.stderr)
-        boot = subprocess.run([sys.executable, '-B', BOOTTEST, '--image', args.image,
-                               '--gate', 'BC', '--audio', '--bc-plan', plan_path, '--log', log,
-                               '--timeout', str(args.timeout)] +
-                              (['--data-disk', disk] if disk else []) + boottest_args)
-        boot_failed = boot_failed or boot.returncode != 0
+        if native:
+            boot_failed = not native.run(steps, log) or boot_failed
+        else:
+            boot = subprocess.run([sys.executable, '-B', BOOTTEST, '--image', args.image,
+                                   '--gate', 'BC', '--audio', '--bc-plan', plan_path, '--log', log,
+                                   '--timeout', str(args.timeout)] +
+                                  (['--data-disk', disk] if disk else []) + boottest_args)
+            boot_failed = boot_failed or boot.returncode != 0
         p_product, found = parse_log(log) if os.path.exists(log) else (None, {})
         product = product or p_product
         all_rows.append([judge(app, found.get(app['name']), p_product or product)

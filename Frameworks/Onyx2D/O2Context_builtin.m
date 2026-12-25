@@ -164,6 +164,14 @@ void O2DContextClipAndFillEdges(O2Context_builtin *self,int fillRuleMask);
    return O2SizeMake(O2ImageGetWidth(_surface),O2ImageGetHeight(_surface));
 }
 
+/* Where drawing goes: the innermost open transparency layer, or the
+   context's own surface. Fills went there, but text and images copied
+   whole did not: they were under what the layer then drew (a menu's items
+   lost their text when drawn again). */
+O2Surface *O2ContextBuiltinTargetSurface(O2Context_builtin *self) {
+   return [self->_layerStack count]>0?O2LayerGetSurface([self->_layerStack lastObject]):self->_surface;
+}
+
 -(void)beginTransparencyLayerWithInfo:(NSDictionary *)unused {
    O2LayerRef layer=O2LayerCreateWithContext(self,[self size],unused);
    
@@ -661,7 +669,7 @@ static inline O2AffineTransform createImageToSurfaceTransform(O2ImageRef image,O
    when it drew. */
 static BOOL drawImageRowsFast(O2Context_builtin *self,O2Image *image,O2AffineTransform imageToSurface) {
    O2GState     *gState=O2ContextCurrentGState(self);
-   O2Surface    *surface=self->_surface;
+   O2Surface    *surface=O2ContextBuiltinTargetSurface(self);
    O2BitmapInfo  info=O2ImageGetBitmapInfo(image);
    O2BitmapInfo  surfaceInfo=O2ImageGetBitmapInfo(surface);
    unsigned      alpha=info&kO2BitmapAlphaInfoMask;
@@ -1550,12 +1558,7 @@ void O2DContextFillEdgesOnSurface(O2Context_builtin *self,O2Surface *surface,O2I
 
 void O2DContextClipAndFillEdges(O2Context_builtin *self,int fillRuleMask){
    O2Image *mask=(self->_clipContext!=nil)?self->_clipContext->_surface:nil;
-   O2Surface *surface;
-   
-   if([self->_layerStack count]>0)
-    surface=O2LayerGetSurface([self->_layerStack lastObject]);
-   else
-    surface=self->_surface;
+   O2Surface *surface=O2ContextBuiltinTargetSurface(self);
     
    O2DContextFillEdgesOnSurface(self,surface,mask,self->_paint,fillRuleMask);
 }

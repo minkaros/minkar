@@ -9,8 +9,9 @@
  * writes no crash reports, and some apps refuse debuggers and core dumps.
  * As root it takes the host's port for crashes (EXC_CRASH, sent when a
  * signal a fault raised is ending the process), prints the thread's
- * registers and its stack, as offsets in the images they are in, and lets
- * the process end. SIGINT or SIGTERM give the port back. In the test image only.
+ * registers and its stack, as offsets in the images they are in, what they
+ * point to and where the other threads were, and lets the process end.
+ * SIGINT or SIGTERM give the port back. In the test image only.
  */
 
 #include <mach/mach.h>
@@ -50,6 +51,30 @@ static void where(uint64_t pc) {
     int best = -1; for (unsigned i = 0; i < nimg; i++) if (img[i].base <= pc && (best < 0 || img[i].base > img[best].base)) best = i;
     if (best < 0) printf("  0x%llx ?\n", pc); else printf("  0x%llx %s\n", pc - img[best].base, img[best].path);
 }
+static void frames(task_t t, uint64_t bp, int n) {
+    uint64_t f[2]; for (int i = 0; i < n && bp && rd(t, bp, f, 16); i++) { where(f[1]); if (f[0] <= bp) break; bp = f[0]; }
+}
+/* An address outside the stack that can be read: its first four words, as
+   offsets where they are in an image (an object's class is the first). */
+static void pointee(task_t t, uint64_t a, uint64_t sp) {
+    static uint64_t seen[64]; static unsigned n; uint64_t w[4];
+    if (a < 0x1000 || (a & 7) || (a > sp - 0x100000 && a < sp + 0x800000)) return;
+    for (unsigned i = 0; i < 64; i++) if (seen[i] == a) return;
+    if (!rd(t, a, w, sizeof w)) return;
+    seen[n++ % 64] = a; printf(" *%llx: %llx %llx %llx %llx\n", a, w[0], w[1], w[2], w[3]);
+    if (w[0] & 0x7ffffffffff8) where(w[0] & 0x7ffffffffff8);
+}
+static void threads(task_t t, thread_t faulted) {
+    thread_act_array_t l; mach_msg_type_number_t n = 0; if (task_threads(t, &l, &n)) return;
+    for (unsigned i = 0; i < n; i++) {
+        x86_thread_state64_t s; mach_msg_type_number_t c = x86_THREAD_STATE64_COUNT;
+        if (l[i] != faulted && thread_get_state(l[i], x86_THREAD_STATE64, (thread_state_t)&s, &c) == 0) {
+            printf(" thread %u:\n", i); where(s.__rip); frames(t, s.__rbp, 14);
+        }
+        mach_port_deallocate(mach_task_self(), l[i]);
+    }
+    mach_vm_deallocate(mach_task_self(), (mach_vm_address_t)l, n * sizeof *l);
+}
 int main(void) {
     mach_port_t p; setvbuf(stdout, 0, _IOLBF, 0);
     if (host_get_host_priv_port(mach_host_self(), &host)) { puts("not root"); return 1; }
@@ -70,10 +95,18 @@ int main(void) {
         if (!known) { seen[nseen++ % 64] = pid; printf("fault: pid %d %s type %d code 0x%llx 0x%llx\n", pid, name, r.exc, r.code[0], r.code[1]); images(r.task.name); }
         x86_thread_state64_t s; mach_msg_type_number_t c = x86_THREAD_STATE64_COUNT;
         if (!known && thread_get_state(r.thread.name, x86_THREAD_STATE64, (thread_state_t)&s, &c) == 0) {
-            printf(" rip %llx rdi %llx rsi %llx rax %llx rdx %llx rbx %llx rsp %llx\n", s.__rip, s.__rdi, s.__rsi, s.__rax, s.__rdx, s.__rbx, s.__rsp);
+            printf(" rip %llx rsp %llx rbp %llx\n rax %llx rbx %llx rcx %llx rdx %llx rdi %llx rsi %llx\n"
+                   " r8 %llx r9 %llx r10 %llx r11 %llx r12 %llx r13 %llx r14 %llx r15 %llx\n",
+                   s.__rip, s.__rsp, s.__rbp, s.__rax, s.__rbx, s.__rcx, s.__rdx, s.__rdi, s.__rsi,
+                   s.__r8, s.__r9, s.__r10, s.__r11, s.__r12, s.__r13, s.__r14, s.__r15);
             char sel[80] = ""; if (rd(r.task.name, s.__rsi, sel, 60)) printf(" rsi as text: %.60s\n", sel);
             where(s.__rip); uint64_t top; if (rd(r.task.name, s.__rsp, &top, 8)) { printf(" top of stack:\n"); where(top); }
-            uint64_t bp = s.__rbp, f[2]; for (int i = 0; i < 60 && bp && rd(r.task.name, bp, f, 16); i++) { where(f[1]); if (f[0] <= bp) break; bp = f[0]; }
+            frames(r.task.name, s.__rbp, 60);
+            printf(" what its registers and the stack's first words point to:\n");
+            uint64_t v[] = { s.__rax, s.__rbx, s.__rcx, s.__rdx, s.__rdi, s.__rsi, s.__r8, s.__r9, s.__r10, s.__r11, s.__r12, s.__r13, s.__r14, s.__r15 };
+            for (unsigned i = 0; i < sizeof v / sizeof *v; i++) pointee(r.task.name, v[i], s.__rsp);
+            for (unsigned i = 0; i < 160; i++) if (rd(r.task.name, s.__rsp + i * 8, &top, 8)) pointee(r.task.name, top, s.__rsp);
+            threads(r.task.name, r.thread.name);
         }
         Rep q; memset(&q, 0, sizeof q); q.h.msgh_bits = MACH_MSGH_BITS(MACH_MSGH_BITS_REMOTE(r.h.msgh_bits), 0); q.h.msgh_remote_port = r.h.msgh_remote_port;
         q.h.msgh_size = sizeof q; q.h.msgh_id = r.h.msgh_id + 100; q.ndr = NDR_record; q.ret = KERN_FAILURE;
