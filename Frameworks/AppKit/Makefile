@@ -219,6 +219,7 @@ SRCS = \
     NSSpellChecker.m \
     NSSpellCheckerTagData.m \
     NSSpellingViewController.m \
+    NSSubstitutionsPanelController.m \
     NSSplitView.m \
     NSStatusBar.m \
     NSStatusItem.m \

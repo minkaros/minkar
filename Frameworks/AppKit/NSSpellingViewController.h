@@ -34,4 +34,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)learn:sender;
 - (void)guess:sender;
 
+/* Minkar: the word field's text, and the controls enabled for what can be
+   done now (NSSpellChecker's setWordFieldStringValue: and updatePanels). */
+- (void)setWordFieldStringValue:(NSString *)string;
+- (void)_updateControls;
+
 @end

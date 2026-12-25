@@ -38,6 +38,7 @@ NSString * const NSTextCheckingDocumentAuthorKey=@"NSTextCheckingDocumentAuthorK
 @end
 
 extern void _NSPanelSetAccessoryView(NSWindow *panel,NSView *view);
+#import "NSSubstitutionsPanelController.h"
 
 @implementation NSSpellChecker
 
@@ -155,7 +156,12 @@ static NSSpellChecker *shared=nil;
 -(NSSpellingViewController *)_spellingViewController
 {
 	if(_spellingViewController==nil) {
-		_spellingViewController=[[NSSpellingViewController alloc] initWithNibName:@"NSSpellingViewController" bundle:[NSBundle bundleForClass:[NSSpellingViewController class]]];
+		/* Minkar: with no compiled nib the controller makes its controls
+		   in code (NSSpellingViewController's loadView). */
+		NSBundle *bundle=[NSBundle bundleForClass:[NSSpellingViewController class]];
+		NSString *nib=([bundle pathForResource:@"NSSpellingViewController" ofType:@"nib"]!=nil)?@"NSSpellingViewController":nil;
+
+		_spellingViewController=[[NSSpellingViewController alloc] initWithNibName:nib bundle:bundle];
 	}
 	return (NSSpellingViewController *)_spellingViewController;
 }
@@ -164,20 +170,11 @@ static NSSpellChecker *shared=nil;
 {
     if(_spellingPanel==nil){
         
-        /* Minkar: the panel's controls come from NSSpellingViewController's
-           nib, which the tree has only as a .xib that nothing compiles; then
-           the panel is made empty (it still shows the accessory view), as a
-           noisy stub, instead of raising. */
-        NSBundle *bundle=[NSBundle bundleForClass:[NSSpellingViewController class]];
-        NSView *view;
+        NSView *view=[[self _spellingViewController] view];
 
-        if([bundle pathForResource:@"NSSpellingViewController" ofType:@"nib"]!=nil)
-            view=[[self _spellingViewController] view];
-        else {
-            NSUnimplementedMethod();
-            view=[[[NSView alloc] initWithFrame:NSMakeRect(0,0,320,40)] autorelease];
-        }
 		NSRect frame = [view frame];
+
+		frame.size.height+=10; /* the view sits 10 points up, below */
         _spellingPanel=[[NSPanel alloc] initWithContentRect: frame styleMask:NSUtilityWindowMask | NSResizableWindowMask | NSClosableWindowMask backing:NSBackingStoreBuffered defer:YES];
 		
 		[_spellingPanel setTitle: NSLocalizedStringFromTableInBundle(@"Spelling", nil, [NSBundle bundleForClass: [NSSpellChecker class]], @"The title of the spelling dialog")];
@@ -192,7 +189,12 @@ static NSSpellChecker *shared=nil;
     return _spellingPanel;
 }
 
+/* Minkar: the substitutions panel, made in code
+   (NSSubstitutionsPanelController.m): what the text view in front
+   substitutes as one types, and the accessory view controller's view. */
 -(NSPanel *)substitutionsPanel {
+	if(_substitutionsPanel==nil)
+		_substitutionsPanel=[[_NSSubstitutionsPanelController sharedController] panel];
 	return _substitutionsPanel;
 }
 
@@ -200,8 +202,13 @@ static NSSpellChecker *shared=nil;
 	NSUnimplementedMethod();
 }
 
+/* The panels again from the text view in front and the engine: what can
+   be done now. */
 -(void)updatePanels {
-	NSUnimplementedMethod();
+	if(_spellingViewController!=nil)
+		[[self _spellingViewController] _updateControls];
+	if(_substitutionsPanel!=nil)
+		[[_NSSubstitutionsPanelController sharedController] update];
 }
 
 -(NSView *)accessoryView {
@@ -220,12 +227,11 @@ static NSSpellChecker *shared=nil;
 }
 
 -(NSViewController *)substitutionsPanelAccessoryViewController {
-	NSUnimplementedMethod();
-	return 0;
+	return [[_NSSubstitutionsPanelController sharedController] accessoryViewController];
 }
 
 -(void)setSubstitutionsPanelAccessoryViewController:(NSViewController *)viewController {
-	NSUnimplementedMethod();
+	[[_NSSubstitutionsPanelController sharedController] setAccessoryViewController:viewController];
 }
 
 #pragma mark -
@@ -428,7 +434,7 @@ static NSInteger countWords(NSString *string,NSRange range) {
 }
 
 -(void)setWordFieldStringValue:(NSString *)string {
-	NSUnimplementedMethod();
+	[[self _spellingViewController] setWordFieldStringValue:string];
 }
 
 -(void)updateSpellingPanelWithMisspelledWord:(NSString *)word
