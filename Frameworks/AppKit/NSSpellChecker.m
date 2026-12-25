@@ -164,9 +164,19 @@ static NSSpellChecker *shared=nil;
 {
     if(_spellingPanel==nil){
         
-        NSSpellingViewController *vc=[self _spellingViewController];
-		
-        NSView *view=[vc view];
+        /* Minkar: the panel's controls come from NSSpellingViewController's
+           nib, which the tree has only as a .xib that nothing compiles; then
+           the panel is made empty (it still shows the accessory view), as a
+           noisy stub, instead of raising. */
+        NSBundle *bundle=[NSBundle bundleForClass:[NSSpellingViewController class]];
+        NSView *view;
+
+        if([bundle pathForResource:@"NSSpellingViewController" ofType:@"nib"]!=nil)
+            view=[[self _spellingViewController] view];
+        else {
+            NSUnimplementedMethod();
+            view=[[[NSView alloc] initWithFrame:NSMakeRect(0,0,320,40)] autorelease];
+        }
 		NSRect frame = [view frame];
         _spellingPanel=[[NSPanel alloc] initWithContentRect: frame styleMask:NSUtilityWindowMask | NSResizableWindowMask | NSClosableWindowMask backing:NSBackingStoreBuffered defer:YES];
 		
