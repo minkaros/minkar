@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <sys/param.h>
 
 #import <Foundation/NSThread.h>
+#include <math.h>
 #import <Foundation/NSDate.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
@@ -160,11 +161,27 @@ static void *nsThreadStartThread(void* t)
     return ret;
 }
 
+/* Minkar: as the documentation says, the current thread's priority from
+   0.0 (lowest) to 1.0 (highest): its scheduling priority within the range
+   of its policy. A policy with one priority only (max equal to min) has no
+   range to read; then the value last set on the thread is given. */
 +(double)threadPriority {
-   NSUnimplementedMethod();
-   return 0;
+   struct sched_param scheduling;
+   int policy;
+
+   if(pthread_getschedparam(pthread_self(),&policy,&scheduling)==0){
+    int min=sched_get_priority_min(policy);
+    int max=sched_get_priority_max(policy);
+
+    if(min>=0 && max>min)
+     return MAX(0,MIN(1.0,(double)(scheduling.sched_priority-min)/(max-min)));
+   }
+   return [[NSThread currentThread] threadPriority];
 }
 
+/* Minkar: the priority within the policy's range, from min to max (max was
+   read as the minimum, so every value gave the lowest priority); YES when
+   the scheduler took it. The thread keeps the value (threadPriority). */
 +(BOOL)setThreadPriority:(double)value {
    struct sched_param scheduling;
 
@@ -172,14 +189,18 @@ static void *nsThreadStartThread(void* t)
 
    int policy;
 
-   pthread_getschedparam(pthread_self(),&policy,&scheduling);
+   if(pthread_getschedparam(pthread_self(),&policy,&scheduling)!=0)
+    return NO;
    int min=sched_get_priority_min(policy);
-   int max=sched_get_priority_min(policy);
+   int max=sched_get_priority_max(policy);
 
-   scheduling.sched_priority=min+(max-min)*value;
+   if(min<0 || max<min)
+    return NO;
+   scheduling.sched_priority=min+(int)lround((max-min)*value);
 
-   pthread_setschedparam(pthread_self(),policy,&scheduling);
-
+   if(pthread_setschedparam(pthread_self(),policy,&scheduling)!=0)
+    return NO;
+   [NSThread currentThread]->_priority=value;
    return YES;
 }
 
