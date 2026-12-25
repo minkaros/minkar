@@ -165,8 +165,33 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return _name;
 }
 
+/* Minkar: the next node in document order, as the documentation of
+   nextNode says: its first child, else its next sibling, else the next
+   sibling of the nearest ancestor that has one. Attributes and namespaces
+   are not children (NSXMLElement keeps them apart), so they are never
+   reached; from one, the walk goes on from its element's first child. */
+static BOOL isAttributeOrNamespace(NSXMLNode *node) {
+   return node->_kind==NSXMLAttributeKind || node->_kind==NSXMLNamespaceKind;
+}
+
 -(NSXMLNode *)nextNode {
-   NSUnimplementedMethod();
+   NSXMLNode *node=self;
+
+   if(isAttributeOrNamespace(self)){
+    if(_parent==nil)
+     return nil;
+    if([_parent->_children count]>0)
+     return [_parent->_children objectAtIndex:0];
+    node=_parent;
+   }
+   else if([_children count]>0)
+    return [_children objectAtIndex:0];
+   for(;node!=nil;node=node->_parent){
+    NSXMLNode *sibling=[node nextSibling];
+
+    if(sibling!=nil)
+     return sibling;
+   }
    return nil;
 }
 
@@ -216,9 +241,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return colon.location==NSNotFound?@"":[_name substringToIndex:colon.location];
 }
 
+/* Its reverse: the previous sibling's last descendant, else the parent. */
 -(NSXMLNode *)previousNode {
-   NSUnimplementedMethod();
-   return nil;
+   NSXMLNode *node;
+
+   if(isAttributeOrNamespace(self))
+    return _parent;
+   node=[self previousSibling];
+   if(node==nil)
+    return _parent;
+   while([node->_children count]>0)
+    node=[node->_children lastObject];
+   return node;
 }
 
 -(NSXMLNode *)previousSibling {
