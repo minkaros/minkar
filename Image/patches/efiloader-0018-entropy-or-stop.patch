@@ -1,0 +1,87 @@
+Minkar: no start without random numbers for the kernel's seed
+
+SPDX-License-Identifier: BSD-2-Clause
+Copyright (c) 2026 The Minkar contributors
+Part of Minkar.
+
+When neither the firmware (EFI_RNG_PROTOCOL) nor the processor (RDRAND)
+gave random numbers, the loader said so and handed the kernel the buffer
+as it was: whatever the memory held. The kernel only refuses a seed that
+is all zeros. The loader now stops, with the reason on the screen for 15
+seconds. RDRAND's answers are looked at too: zero, all ones or the same
+value twice are not taken. The log says where the seed came from in every
+start.
+
+diff -ru a/MdeModulePkg/Application/Loader/loader.c b/MdeModulePkg/Application/Loader/loader.c
+--- a/MdeModulePkg/Application/Loader/loader.c	2026-12-25 07:14:03.485976846 -0500
++++ b/MdeModulePkg/Application/Loader/loader.c	2026-12-25 07:14:22.255046639 -0500
+@@ -634,12 +634,13 @@
+ 
+ /*
+  * Minkar: entropy from the CPU's RDRAND instruction, for firmware without
+- * EFI_RNG_PROTOCOL. FALSE when the CPU has no RDRAND or it keeps failing.
++ * EFI_RNG_PROTOCOL. FALSE when the CPU has no RDRAND, it keeps failing or
++ * it repeats itself (some CPUs answer all ones and say it went well).
+  */
+ static BOOLEAN CpuEntropy(UINT8 *buf, UINTN len)
+ {
+     UINT32 eax, ebx, ecx, edx;
+-    UINT64 v;
++    UINT64 v, last = 0;
+     UINTN i, n;
+     UINT8 ok;
+     int tries;
+@@ -651,8 +652,9 @@
+         ok = 0;
+         for(tries = 0; tries < 10 && !ok; ++tries)
+             __asm__ volatile("rdrand %0; setc %1" : "=r"(v), "=qm"(ok));
+-        if(!ok)
++        if(!ok || v == 0 || v == ~0ULL || v == last)
+             return FALSE;
++        last = v;
+         n = len - i < sizeof(v) ? len - i : sizeof(v);
+         CopyMem(buf + i, &v, n);
+     }
+@@ -730,12 +732,24 @@
+     Status = gBS->LocateProtocol(&gEfiRngProtocolGuid, NULL, (VOID**)&RNG);
+     if(!EFI_ERROR(Status))
+         Status = RNG->GetRNG(RNG, NULL, ENTROPY_SIZE, entropy);
+-    if(EFI_ERROR(Status)) {
++    if(!EFI_ERROR(Status))
++        Print(UEFI_STR("[] Entropy from the firmware\n"));
++    else if(CpuEntropy(entropy, ENTROPY_SIZE)) {
+         /* Minkar: many PC firmwares have no RNG protocol; the CPU may. */
+-        if(CpuEntropy(entropy, ENTROPY_SIZE))
+-            Print(UEFI_STR("[] Entropy from RDRAND\n"));
+-        else
+-            Print(UEFI_STR("!! Failed to find entropy source: %r\n"), Status); // kernel will panic
++        Print(UEFI_STR("[] Entropy from RDRAND\n"));
++    } else {
++        /*
++         * Minkar: stop here. What the buffer holds is whatever was in
++         * memory: the kernel only refuses a seed that is all zeros, and
++         * would make its keys from this one.
++         */
++        if (gQuiet) {
++            gQuiet = FALSE;
++            gST->ConOut->ClearScreen(gST->ConOut);
++        }
++        Print(UEFI_STR("!! Error: neither the firmware (%r) nor the processor gives random numbers.\n"), Status);
++        Print(UEFI_STR("   Minkar does not start without them.\n"));
++        return NULL;
+     }
+ 
+     FdtSetStringProperty(DTB, "/", "compatible", "ACPI");
+@@ -1220,6 +1234,12 @@
+     }
+     
+     DTB = InitDTB(SystemTable, (UINTN)KernelBuffer + KernelSize, ACPI);
++    if (DTB == NULL) {
++        /* Leave the reason on the screen before the firmware takes over. */
++        SaveLog();
++        gBS->Stall(15 * 1000 * 1000);
++        return EFI_DEVICE_ERROR;
++    }
+ 
+     for(int i = 0; i < SystemTable->NumberOfTableEntries; ++i) {
+         EFI_GUID guid = table[i].VendorGuid;
