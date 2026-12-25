@@ -12,10 +12,47 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSImage.h>
 #import <AppKit/NSLayoutConstraint.h>
 #import <AppKit/NSRaise.h>
+#import <AppKit/NSBitmapImageRep.h>
+#import <AppKit/NSWindow.h>
+#import <Foundation/NSTimer.h>
+#import <Foundation/NSRunLoop.h>
+#import <objc/runtime.h>
+
+@interface NSImageCell (MinkarAnimates)
+-(BOOL)_animates;
+-(void)_setAnimates:(BOOL)flag;
+@end
+
+@interface NSImageView (MinkarAnimation)
+-(void)_startAnimatingIfNeeded;
+-(void)_stopAnimating;
+-(void)_showNextFrame;
+@end
+
+/* The animation's timer holds this, not the view, so that the view is not
+   kept alive by its own timer. */
+@interface NSImageViewFrameTimerTarget : NSObject {
+@public
+   NSImageView *_view;
+}
+@end
+
+@implementation NSImageViewFrameTimerTarget
+-(void)fire:(NSTimer *)timer {
+   [_view _showNextFrame];
+}
+@end
+
+/* The time a frame shows when its image gives none or 0, as GIF players
+   commonly do (a tenth of a second). */
+static const NSTimeInterval kDefaultFrameDuration=0.1;
+
+static char frameTimerKey;
 
 @implementation NSImageView
 
 -(void)dealloc {
+   [self _stopAnimating];
    [_contentTintColor release];
    [super dealloc];
 }
@@ -57,8 +94,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 -(BOOL)animates {
-   // Because animation isn't implemented yet ...
-   return NO;
+   return [_cell _animates];
 }
 
 -(NSImage *)image {
@@ -91,9 +127,68 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     NSUnimplementedMethod();
 }
 
+/* Minkar: as the documentation of animates says, an animated image (a
+   bitmap with more than one frame, NSImageFrameCount) plays while the view
+   is in a window: each frame for its own duration (NSImageCurrentFrameDuration),
+   around again after the last. Off, the image stays at the frame it shows. */
 -(void)setAnimates:(BOOL)flag {
-   if(flag!=NO)
-    ;// NSUnimplementedMethod(); ignore until implemented
+   [_cell _setAnimates:flag];
+   if(flag)
+    [self _startAnimatingIfNeeded];
+   else
+    [self _stopAnimating];
+}
+
+static NSBitmapImageRep *animatedRep(NSImage *image) {
+   for(NSImageRep *rep in [image representations])
+    if([rep isKindOfClass:[NSBitmapImageRep class]] &&
+       [[(NSBitmapImageRep *)rep valueForProperty:NSImageFrameCount] integerValue]>1)
+     return (NSBitmapImageRep *)rep;
+   return nil;
+}
+
+-(void)_stopAnimating {
+   NSTimer *timer=objc_getAssociatedObject(self,&frameTimerKey);
+
+   [timer invalidate];
+   objc_setAssociatedObject(self,&frameTimerKey,nil,OBJC_ASSOCIATION_RETAIN);
+}
+
+-(void)_startAnimatingIfNeeded {
+   NSBitmapImageRep *rep;
+   NSTimeInterval    duration;
+   NSImageViewFrameTimerTarget *target;
+   NSTimer          *timer;
+
+   [self _stopAnimating];
+   if(![self animates] || [self window]==nil || (rep=animatedRep([self image]))==nil)
+    return;
+   duration=[[rep valueForProperty:NSImageCurrentFrameDuration] doubleValue];
+   if(duration<=0)
+    duration=kDefaultFrameDuration;
+   target=[[[NSImageViewFrameTimerTarget alloc] init] autorelease];
+   target->_view=self;
+   timer=[NSTimer timerWithTimeInterval:duration target:target selector:@selector(fire:) userInfo:nil repeats:NO];
+   [[NSRunLoop currentRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+   objc_setAssociatedObject(self,&frameTimerKey,timer,OBJC_ASSOCIATION_RETAIN);
+}
+
+-(void)_showNextFrame {
+   NSBitmapImageRep *rep=animatedRep([self image]);
+
+   if(rep!=nil){
+    NSInteger count=[[rep valueForProperty:NSImageFrameCount] integerValue];
+    NSInteger frame=[[rep valueForProperty:NSImageCurrentFrame] integerValue];
+
+    [rep setProperty:NSImageCurrentFrame withValue:[NSNumber numberWithInteger:(frame+1)%count]];
+    [self setNeedsDisplay:YES];
+   }
+   [self _startAnimatingIfNeeded];
+}
+
+-(void)viewDidMoveToWindow {
+   [super viewDidMoveToWindow];
+   [self _startAnimatingIfNeeded];
 }
 
 -(void)setEditable:(BOOL)flag {
@@ -104,6 +199,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 	[_cell setImage:image];
 	[self invalidateIntrinsicContentSize];
 	[self setNeedsDisplay:YES];
+	[self _startAnimatingIfNeeded];
 }
 
 /* The image and its frame; with no image, no size of its own. */
