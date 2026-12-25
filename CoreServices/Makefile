@@ -39,7 +39,7 @@ SUBDIR += iosurfaced ../Frameworks/IOSurface/tests
 SUBDIR += profilecheckd
 # The broker of accessibility between processes, its tool and its tests
 # (Docs/Atlas.md, "Accessibility between processes").
-SUBDIR += accessibilityd
+SUBDIR += accessibilityd keychaind
 # The pasteboard server (Phase 4).
 SUBDIR += pboard pboard/tests
 SUBDIR += audiod
