@@ -330,6 +330,8 @@ static BOOL badgeAllowed(NSRunningApplication *app)
 
 - (NSString *)badgeForTile:(DockTile *)tile
 {
+    if (tile.kind == DockTileKindMinimizedWindow)
+        return tile.windowBadge.length > 0 ? tile.windowBadge : nil;
     if (tile.application == nil || !badgeAllowed(tile.application))
         return nil;
     NSString *label = _badges[[NSString stringWithFormat:@"%d", tile.application.processIdentifier]];

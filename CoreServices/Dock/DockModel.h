@@ -41,6 +41,8 @@ typedef NS_ENUM(NSInteger, DockTileKind) {
 @property (nonatomic) CFAbsoluteTime bounceUntil;
 /* A minimized window's tile: the server's window, its owner's pid. */
 @property (nonatomic, readonly) uint32_t windowID;
+/* A minimized window's badge, from its app (-[NSWindow dockTile]). */
+@property (nonatomic, nullable, copy) NSString *windowBadge;
 @property (nonatomic, readonly) pid_t ownerPID;
 @end
 
