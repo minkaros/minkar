@@ -53,6 +53,9 @@ sources may still replace it later, as the apps only see the public interface.
 - **Changing the password** wraps the key again. When the old one is not known (an
   administrator sets another), the keychain keeps the old password and asks for it.
 - **The old file:** its items are taken in when the keychain is made, read back from the
-  new file and compared; only then is it removed.
-- **Not covered:** root while the user is logged in, and a program that shows a window of its own
-  asking for the password.
+  new file and compared; only then is it removed. It said nothing of whose each item was:
+  the first app that asks for one's secret becomes its owner.
+- **Not covered:** root while the user is logged in; a program that shows a window of its own
+  asking for the password; one that starts an app without the hardened runtime with a library
+  of its own inside (`DYLD_INSERT_LIBRARIES`), and so asks as that app; and an older copy of
+  the file put back in its place.
