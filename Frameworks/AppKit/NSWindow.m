@@ -32,6 +32,7 @@
 
 #import <CoreGraphics/CGDirectDisplay.h>
 #import <objc/runtime.h>
+#import <AppKit/NSDockTile.h>
 #import <Foundation/NSProcessInfo.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSUserDefaults.h>
@@ -1084,9 +1085,20 @@ static char preventsTerminationKey;
    return _miniwindowTitle;
 }
 
+/* Minkar: the window's own Dock tile, the one it shows while minimized
+   (the documentation of NSWindow's dockTile), made when first asked for
+   and kept by an associated object. What the Dock does with it is
+   NSDockTile's: the Dock shows no window's badge or drawn tile yet. */
+static char dockTileKey;
+
 -(NSDockTile *)dockTile {
-   NSUnimplementedMethod();
-   return nil;
+   NSDockTile *tile=objc_getAssociatedObject(self,&dockTileKey);
+
+   if(tile==nil){
+    tile=[[[NSDockTile alloc] initWithOwner:self] autorelease];
+    objc_setAssociatedObject(self,&dockTileKey,tile,OBJC_ASSOCIATION_RETAIN);
+   }
+   return tile;
 }
 
 -(NSColor *)backgroundColor {
@@ -1904,9 +1916,18 @@ static char collectionBehaviorKey;
 /* Kept and given back by -depthLimit. The window server composites
    every window's 32-bit pixels and has no depth of its own per window, so
    the limit changes nothing on screen: like a stub, it says so once. */
+/* Minkar: every window's backing store is 8 bits per sample RGB with
+   alpha, so a limit of that or more is met as it is; only one below it (fewer
+   bits or components) would need a backing store Minkar does not make, and
+   is a noisy stub. */
 -(void)setDepthLimit:(NSWindowDepth)value {
    objc_setAssociatedObject(self,&depthLimitKey,(value!=0)?[NSNumber numberWithInt:(int)value]:nil,OBJC_ASSOCIATION_RETAIN);
-   NSUnimplementedMethod();
+   if(value!=0){
+    NSColorSpaceName space=NSColorSpaceFromDepth(value);
+
+    if(NSBitsPerSampleFromDepth(value)<8 || space==nil || NSNumberOfColorComponents(space)<3)
+     NSUnimplementedMethod();
+   }
 }
 
 -(void)setDisplaysWhenScreenProfileChanges:(BOOL)value {
@@ -2095,9 +2116,23 @@ static char standardButtonsKey;
    return mostScreen;
 }
 
+/* Minkar: of the screens the window's frame is on, the one with the most
+   bits per pixel (the first in +[NSScreen screens] on a tie); nil when it is
+   on none. */
 -(NSScreen *)deepestScreen {
-   NSUnimplementedMethod();
-   return 0;
+   NSScreen *deepest=nil;
+   NSInteger bits=-1;
+
+   for(NSScreen *screen in [NSScreen screens])
+    if(NSIntersectsRect([screen frame],_frame)){
+     NSInteger check=NSBitsPerPixelFromDepth([screen depth]);
+
+     if(check>bits){
+      bits=check;
+      deepest=screen;
+     }
+    }
+   return deepest;
 }
 
 /* The documentation: the window's color space, its screen's unless one
