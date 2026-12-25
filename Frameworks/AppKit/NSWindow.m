@@ -1087,8 +1087,9 @@ static char preventsTerminationKey;
 
 /* Minkar: the window's own Dock tile, the one it shows while minimized
    (the documentation of NSWindow's dockTile), made when first asked for
-   and kept by an associated object. What the Dock does with it is
-   NSDockTile's: the Dock shows no window's badge or drawn tile yet. */
+   and kept by an associated object. NSDockTile sends its badge and
+   picture to the Dock, which shows them on the window's tile while it is
+   minimized; it is sent again as the window is minimized. */
 static char dockTileKey;
 
 -(NSDockTile *)dockTile {
@@ -3752,6 +3753,12 @@ static id receiver(id object) {
     [self postNotificationName:NSWindowWillMiniaturizeNotification];
     _isMiniaturized = YES;
     _isZoomed = NO;
+    {
+        NSDockTile *tile=objc_getAssociatedObject(self,&dockTileKey);
+
+        if(tile!=nil && ([tile contentView]!=nil || [[tile badgeLabel] length]>0))
+            [tile display];
+    }
     SLSSetWindowMinimized(slsWindowFor(_number), 1);
     [slsShown removeObject:[NSNumber numberWithInt:_number]];
     if([self isKeyWindow])
