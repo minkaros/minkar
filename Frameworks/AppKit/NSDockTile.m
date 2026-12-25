@@ -5,6 +5,7 @@
 #import <AppKit/NSDockTile.h>
 #import <AppKit/NSApplication.h>
 #import <Foundation/NSUserNotification.h>
+#import <Foundation/NSRaise.h>
 
 /* Foundation's: the app's badge, through the notification center to the
    Dock (Atlas.md, 5.6, N2). */
@@ -46,8 +47,20 @@
    return _showsApplicationBadge;
 }
 
+/* Minkar: a window's tile (-[NSWindow dockTile]) keeps its badge and
+   content view, and the Dock does not show them yet (it draws a minimized
+   window from the window itself): setting one, or displaying it, is a noisy
+   stub. */
+static void windowTileNotShown(NSDockTile *tile,SEL _cmd) {
+   if(![[tile owner] isKindOfClass:[NSApplication class]])
+    _NSUnimplementedMethod(_cmd,tile,__FILE__,__LINE__);
+}
+
 -(void)setBadgeLabel:(NSString *)value {
    BOOL changed=!(value==_badgeLabel || [value isEqualToString:_badgeLabel]);
+
+   if([value length]>0)
+    windowTileNotShown(self,_cmd);
 
    value=[value copy];
    [_badgeLabel release];
@@ -58,6 +71,8 @@
 }
 
 -(void)setContentView:(NSView *)view {
+   if(view!=nil)
+    windowTileNotShown(self,_cmd);
    view=[view retain];
    [_contentView release];
    _contentView=view;
@@ -73,8 +88,11 @@
    into an image at its size, sent to the Dock, which shows it in place of
    the app's icon; with no content view the icon is back. */
 -(void)display {
-   if(![_owner isKindOfClass:[NSApplication class]])
+   if(![_owner isKindOfClass:[NSApplication class]]){
+    if(_contentView!=nil || [_badgeLabel length]>0)
+     windowTileNotShown(self,_cmd);
     return;
+   }
    NSMutableDictionary *info=[NSMutableDictionary dictionaryWithObject:[NSNumber numberWithInt:getpid()] forKey:@"pid"];
 
    if(_contentView!=nil){
