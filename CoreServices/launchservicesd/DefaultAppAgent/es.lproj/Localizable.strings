@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 The Minkar contributors
+   The Default Application Agent in Spanish. The keys are the English texts. */
+
+"An application" = "Una aplicación";
+"no application" = "ninguna aplicación";
+"“%@” wants to change your web browser." = "«%@» quiere cambiar tu navegador web.";
+"“%@” wants to change the application that opens web pages." = "«%@» quiere cambiar la aplicación que abre las páginas web.";
+"Links (%@) will open in “%@” instead of “%@”." = "Los enlaces (%@) se abrirán en «%@» en lugar de en «%@».";
+"Web pages (HTML files) will open in “%@” instead of “%@”." = "Las páginas web (archivos HTML) se abrirán en «%@» en lugar de en «%@».";
+"Nothing changes unless you choose it here. The request came from “%@”." = "No cambia nada si no lo eliges aquí. Lo ha pedido «%@».";
+"Use “%@”" = "Usar «%@»";
+"Keep “%@”" = "Mantener «%@»";
+"Default Application" = "Aplicación predeterminada";

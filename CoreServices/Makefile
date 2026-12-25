@@ -58,6 +58,9 @@ SUBDIR += directoryd
 SUBDIR += dirhelper
 # The system's font cache, written at boot for sandboxed processes.
 SUBDIR += fontcache
+# The window that asks before an application becomes the default for web
+# links or web pages (launchservicesd/DefaultAppRequest.h).
+SUBDIR += launchservicesd/DefaultAppAgent
 # The desktop session apps loginwindow starts (Phase 5): the Dock and
 # the desktop (Atlas.md, D1), Files, the file manager (K1), and the Menu Extras
 # (Atlas.md, MB1).
