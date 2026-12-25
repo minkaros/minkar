@@ -277,8 +277,45 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    [self setFrame:content];
 }
 
+/* Minkar: as the documentation of sizeToFit says, the content view is moved
+   and resized to just enclose its subviews, and the box then resized to fit
+   the content view, its margins, border and title. The subviews keep their
+   place in the window: the box moves by what the content view loses on its
+   left and bottom. With no subviews the content view is empty. */
 -(void)sizeToFit {
-   NSUnimplementedMethod();
+   NSView *content=[self contentView];
+   NSRect  inner,enclosing=NSZeroRect,frame;
+   NSSize  chrome;
+   BOOL    autoresizes;
+
+   if(content==nil)
+    return;
+   for(NSView *view in [content subviews])
+    enclosing=NSIsEmptyRect(enclosing)?[view frame]:NSUnionRect(enclosing,[view frame]);
+
+   /* What the box adds around its content view does not depend on its size. */
+   inner=NSInsetRect([self _grooveRect],_contentViewMargins.width,_contentViewMargins.height);
+   if(_boxType==NSBoxCustom)
+    inner=NSInsetRect(inner,[self borderWidth],[self borderWidth]);
+   chrome=NSMakeSize(NSWidth(_bounds)-NSWidth(inner),NSHeight(_bounds)-NSHeight(inner));
+
+   autoresizes=[content autoresizesSubviews];
+   [content setAutoresizesSubviews:NO];
+   for(NSView *view in [content subviews]){
+    NSPoint origin=[view frame].origin;
+
+    [view setFrameOrigin:NSMakePoint(origin.x-NSMinX(enclosing),origin.y-NSMinY(enclosing))];
+   }
+
+   frame=[self frame];
+   frame.origin.x+=NSMinX(enclosing);
+   frame.origin.y+=NSMinY(enclosing);
+   frame.size=NSMakeSize(NSWidth(enclosing)+chrome.width,NSHeight(enclosing)+chrome.height);
+   [self setFrame:frame];
+   [content setFrame:NSMakeRect(NSMinX(inner),NSMinY(inner),NSWidth(enclosing),NSHeight(enclosing))];
+   [self _tileContentView];
+   [content setAutoresizesSubviews:autoresizes];
+   [self setNeedsDisplay:YES];
 }
 
 /* The border's rectangle: the bounds less the title's room. A title at
