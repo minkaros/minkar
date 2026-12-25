@@ -269,3 +269,17 @@ static CGFloat frameInset(NSImageFrameStyle style) {
 }
 
 @end
+
+/* Minkar: whether an image view animates is kept in its cell, as a nib
+   keeps it (NSAnimates); NSImageView reads and sets it here. */
+@implementation NSImageCell (MinkarAnimates)
+
+-(BOOL)_animates {
+   return _animates;
+}
+
+-(void)_setAnimates:(BOOL)flag {
+   _animates=flag;
+}
+
+@end
