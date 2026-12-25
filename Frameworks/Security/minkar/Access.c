@@ -308,35 +308,3 @@ CFArrayRef _SecAccessCopyPropertyList(SecAccessRef accessRef) {
     }
     return plist;
 }
-
-/* Whether an item's access (as kept) lets the caller have its secret:
-   an ACL that grants decrypting trusts any application or the caller.
-   No access kept: the item has no ACLs to keep anyone out. */
-Boolean _SecAccessPropertyListTrustsCaller(CFTypeRef plist) {
-    CFStringRef caller;
-    Boolean trusted = false;
-
-    if (plist == NULL)
-        return true;
-    if (CFGetTypeID(plist) != CFArrayGetTypeID())
-        return false;
-    caller = copyCallerPath();
-    for (CFIndex i = 0, n = CFArrayGetCount(plist); i < n && !trusted; i++) {
-        CFDictionaryRef entry = CFArrayGetValueAtIndex(plist, i);
-        CFArrayRef authorizations, paths;
-
-        if (CFGetTypeID(entry) != CFDictionaryGetTypeID() ||
-            (authorizations = CFDictionaryGetValue(entry, kPlistAuthorizations)) == NULL ||
-            CFGetTypeID(authorizations) != CFArrayGetTypeID() ||
-            !grants(authorizations, kSecACLAuthorizationDecrypt))
-            continue;
-        paths = CFDictionaryGetValue(entry, kPlistApplications);
-        if (paths == NULL)
-            trusted = true;
-        else if (caller != NULL && CFGetTypeID(paths) == CFArrayGetTypeID())
-            trusted = CFArrayContainsValue(paths, CFRangeMake(0, CFArrayGetCount(paths)), caller);
-    }
-    if (caller != NULL)
-        CFRelease(caller);
-    return trusted;
-}

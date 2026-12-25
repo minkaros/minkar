@@ -3,22 +3,22 @@
  * Copyright (c) 2026 The Minkar contributors
  * Part of Minkar.
  *
- * The user's password and key items, in ~/Library/Keychains/items.plist: an array
- * of dictionaries, each with its class, attributes (under the attribute
- * names, which are the four-character tags of the older API), its data
- * and an identifier. SHORTCUT(19.6.0): readable by the user only (mode
- * 0600), not encrypted.
+ * The user's password and key items. They are kept, encrypted, by
+ * keychaind (ADR 0009, KeychainItem.h), which gives an item's secret only
+ * to the applications that may have it; here is the public interface over
+ * it: what an item is, and which of them a query means.
  */
 
 #include "Security.h"
 #include "SecInternal.h"
-#include <fcntl.h>
+#include "KeychainItem.h"
 #include <limits.h>
+#include <pthread.h>
 #include <pwd.h>
-#include <sys/file.h>
-#include <sys/stat.h>
 #include <unistd.h>
 #include <dispatch/dispatch.h>
+#include <xpc/xpc.h>
+#include <xpc/launchd.h>
 #include <CommonCrypto/CommonDigest.h>
 #include <minkar/stub.h>
 
@@ -140,87 +140,104 @@ const CFStringRef kSecMatchItemList = CFSTR("m_ItemList");
 const CFStringRef kSecMatchSubjectStartsWith = CFSTR("m_SubjectStartsWith");
 const CFStringRef kSecUseAuthenticationContext = CFSTR("u_AuthCtx");
 
-#define kItemClassKey CFSTR("class")
-#define kItemDataKey CFSTR("v_Data")
-#define kItemIDKey CFSTR("_id")
-/* An item's access control, as a property list (SecAccessControl.c). */
-#define kItemAccessKey CFSTR("_accc")
-/* An item's access (kSecAttrAccess), as a property list (Access.c). */
-#define kItemACLKey CFSTR("_acls")
+/* ---- The store: keychaind ---- */
 
-/* ---- The store ---- */
-
-static void storePath(char path[PATH_MAX], Boolean makeDirectory) {
-    const char *home = getenv("HOME");
-    struct passwd *pw;
-    if (home == NULL || home[0] == '\0') {
-        pw = getpwuid(getuid());
-        home = pw != NULL ? pw->pw_dir : "/tmp";
-    }
-    snprintf(path, PATH_MAX, "%s/Library/Keychains", home);
-    if (makeDirectory) {
-        char library[PATH_MAX];
-        snprintf(library, sizeof(library), "%s/Library", home);
-        mkdir(library, 0755);
-        mkdir(path, 0700);
-    }
-    strlcat(path, "/items.plist", PATH_MAX);
+/* The system's service, never one of the same name in the user's own
+   session: any program could have put that one there. */
+static xpc_pipe_t servicePipe(void) {
+    static xpc_pipe_t pipe;
+    static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&lock);
+    if (pipe == NULL)
+        pipe = xpc_pipe_create(KEYCHAIND_SERVICE, XPC_PIPE_PRIVILEGED);
+    pthread_mutex_unlock(&lock);
+    return pipe;
 }
 
-/* Locked while it is read and written back. */
-static int lockStore(void) {
-    char path[PATH_MAX];
-    storePath(path, true);
-    strlcat(path, ".lock", sizeof(path));
-    int fd = open(path, O_RDWR | O_CREAT, 0600);
-    if (fd >= 0)
-        flock(fd, LOCK_EX);
-    return fd;
+static OSStatus sendOnce(xpc_object_t request, xpc_object_t *reply) {
+    xpc_pipe_t pipe = servicePipe();
+    *reply = NULL;
+    if (pipe == NULL || xpc_pipe_routine(pipe, request, reply) != 0 || *reply == NULL)
+        return errSecNotAvailable;
+    if (xpc_dictionary_get_value(*reply, "status") == NULL)
+        return errSecInternalComponent;
+    return (OSStatus)xpc_dictionary_get_int64(*reply, "status");
 }
 
-static void unlockStore(int fd) {
-    if (fd >= 0) {
-        flock(fd, LOCK_UN);
-        close(fd);
+/* The keychain is locked: the session's agent asks the user for the login
+   password and unlocks it. Its answer is not taken as proof: the request
+   is sent again. A process without a session has nobody to ask. */
+static Boolean askUserToUnlock(void) {
+    xpc_pipe_t agent = xpc_pipe_create(KEYCHAIN_AGENT_SERVICE, 0);
+    xpc_object_t request, reply = NULL;
+    Boolean unlocked = false;
+    if (agent == NULL)
+        return false;
+    request = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_string(request, "op", "unlock");
+    if (xpc_pipe_routine(agent, request, &reply) == 0 && reply != NULL) {
+        unlocked = xpc_dictionary_get_bool(reply, "unlocked");
+        xpc_release(reply);
     }
+    xpc_release(request);
+    xpc_release(agent);
+    return unlocked;
 }
 
-static CFMutableArrayRef readItems(void) {
-    char path[PATH_MAX];
-    CFMutableArrayRef items = NULL;
-    storePath(path, false);
-    CFURLRef url = CFURLCreateFromFileSystemRepresentation(NULL, (const UInt8 *)path, (CFIndex)strlen(path), false);
-    CFReadStreamRef stream = CFReadStreamCreateWithFile(NULL, url);
-    if (stream != NULL && CFReadStreamOpen(stream)) {
-        CFPropertyListRef plist = CFPropertyListCreateWithStream(NULL, stream, 0, kCFPropertyListMutableContainers, NULL, NULL);
-        if (plist != NULL && CFGetTypeID(plist) == CFArrayGetTypeID())
-            items = (CFMutableArrayRef)plist;
-        else if (plist != NULL)
-            CFRelease(plist);
-        CFReadStreamClose(stream);
+/* Sends "op" about the item with this identifier and with these contents
+   (either may be NULL); *answer gets the plist under answerKey. */
+static OSStatus ask(const char *op, CFStringRef identifier, CFDictionaryRef item, Boolean mayAsk, const char *answerKey,
+                    CFPropertyListRef *answer) {
+    xpc_object_t request = xpc_dictionary_create(NULL, NULL, 0), reply = NULL;
+    OSStatus status = errSecSuccess;
+    if (answer != NULL)
+        *answer = NULL;
+    xpc_dictionary_set_string(request, "op", op);
+    if (identifier != NULL) {
+        char text[128];
+        if (CFStringGetCString(identifier, text, sizeof(text), kCFStringEncodingUTF8))
+            xpc_dictionary_set_string(request, "id", text);
     }
-    if (stream != NULL) CFRelease(stream);
-    CFRelease(url);
-    return items != NULL ? items : CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
-}
-
-static OSStatus writeItems(CFArrayRef items) {
-    char path[PATH_MAX], temp[PATH_MAX];
-    CFDataRef data = CFPropertyListCreateData(NULL, items, kCFPropertyListBinaryFormat_v1_0, 0, NULL);
-    OSStatus status = errSecIO;
-    storePath(path, true);
-    snprintf(temp, sizeof(temp), "%s.new", path);
-    int fd = open(temp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    if (fd >= 0 && data != NULL) {
-        if (write(fd, CFDataGetBytePtr(data), (size_t)CFDataGetLength(data)) == CFDataGetLength(data) && fsync(fd) == 0)
-            status = errSecSuccess;
-        close(fd);
-        if (status == errSecSuccess && rename(temp, path) != 0)
-            status = errSecIO;
-    } else if (fd >= 0)
-        close(fd);
-    if (data != NULL) CFRelease(data);
+    if (item != NULL) {
+        CFDataRef data = CFPropertyListCreateData(NULL, item, kCFPropertyListBinaryFormat_v1_0, 0, NULL);
+        if (data == NULL)
+            status = errSecParam;   /* a value that no property list holds */
+        else {
+            xpc_dictionary_set_data(request, "item", CFDataGetBytePtr(data), (size_t)CFDataGetLength(data));
+            CFRelease(data);
+        }
+    }
+    if (status == errSecSuccess) {
+        status = sendOnce(request, &reply);
+        if (status == errSecInteractionNotAllowed && mayAsk && askUserToUnlock()) {
+            xpc_release(reply);
+            status = sendOnce(request, &reply);
+        }
+    }
+    if (status == errSecSuccess && answerKey != NULL) {
+        size_t size = 0;
+        const void *bytes = xpc_dictionary_get_data(reply, answerKey, &size);
+        CFDataRef data = bytes != NULL ? CFDataCreateWithBytesNoCopy(NULL, bytes, (CFIndex)size, kCFAllocatorNull) : NULL;
+        *answer = data != NULL ? CFPropertyListCreateWithData(NULL, data, kCFPropertyListMutableContainers, NULL, NULL) : NULL;
+        if (data != NULL)
+            CFRelease(data);
+        if (*answer == NULL)
+            status = errSecDecode;
+    }
+    if (reply != NULL)
+        xpc_release(reply);
+    xpc_release(request);
     return status;
+}
+
+/* The user's items, without their secrets. */
+static OSStatus copyItems(Boolean mayAsk, CFMutableArrayRef *items) {
+    return ask("list", NULL, NULL, mayAsk, "items", (CFPropertyListRef *)items);
+}
+
+/* The item whole, with its secret, when this application may have it. */
+static OSStatus copyWhole(CFDictionaryRef item, CFDictionaryRef *whole) {
+    return ask("item", CFDictionaryGetValue(item, kItemIDKey), NULL, false, "item", (CFPropertyListRef *)whole);
 }
 
 /* ---- Items as CF objects (SecKeychainItemRef) ---- */
@@ -294,6 +311,17 @@ OSStatus SecKeychainCopyDefault(SecKeychainRef *keychain) {
 /* Whether a path names the store: its directory is the keychains'
    directory (a bare name is looked for there) and its name one of the
    store's. */
+/* Where the user's keychains are: ~/Library/Keychains/items.plist, the name
+   the store had before keychaind, still one of those it is opened by. */
+static void storePath(char path[PATH_MAX]) {
+    const char *home = getenv("HOME");
+    if (home == NULL || home[0] == '\0') {
+        struct passwd *pw = getpwuid(getuid());
+        home = pw != NULL ? pw->pw_dir : "/tmp";
+    }
+    snprintf(path, PATH_MAX, "%s/Library/Keychains/items.plist", home);
+}
+
 static Boolean pathIsStore(const char *pathName) {
     static const char *const names[] = { "login.keychain", "login.keychain-db", "items.plist" };
     char directory[PATH_MAX], given[PATH_MAX], a[PATH_MAX], b[PATH_MAX];
@@ -305,7 +333,7 @@ static Boolean pathIsStore(const char *pathName) {
             known = true;
     if (!known)
         return false;
-    storePath(directory, false);
+    storePath(directory);
     *strrchr(directory, '/') = 0;
     if (slash == NULL)
         return true;
@@ -357,7 +385,7 @@ static Boolean isControlKey(CFStringRef key) {
            CFStringHasPrefix(key, CFSTR("u_")) || CFEqual(key, kSecClass) || CFEqual(key, kSecUseDataProtectionKeychain) ||
            CFEqual(key, kSecAttrSynchronizable) || CFEqual(key, kSecAttrAccessible) || CFEqual(key, kItemIDKey) ||
            CFEqual(key, kSecAttrAccessControl) || CFEqual(key, kItemAccessKey) ||
-           CFEqual(key, kSecAttrAccess) || CFEqual(key, kItemACLKey);
+           CFEqual(key, kSecAttrAccess) || CFEqual(key, kItemACLKey) || CFEqual(key, kItemAllowedKey);
 }
 
 static Boolean valuesMatch(CFTypeRef want, CFTypeRef have, Boolean caseInsensitive) {
@@ -493,7 +521,7 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
         CFDictionaryGetKeysAndValues(item, keys, values);
         for (CFIndex i = 0; i < n; i++)
             if (!CFEqual(keys[i], kItemDataKey) && !CFEqual(keys[i], kItemIDKey) && !CFEqual(keys[i], kItemAccessKey) &&
-                !CFEqual(keys[i], kItemACLKey))
+                !CFEqual(keys[i], kItemACLKey) && !CFEqual(keys[i], kItemAllowedKey))
                 CFDictionarySetValue(result, keys[i], values[i]);
         /* An item kept before the protection was stored has the default. */
         if (!CFDictionaryContainsKey(result, kSecAttrAccessible))
@@ -528,12 +556,14 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
  * errSecInteractionNotAllowed, with kSecUseAuthenticationUISkip the item
  * is passed over, and otherwise (kSecUseAuthenticationUIAllow, the
  * default) the authentication cannot be done and the read fails with
- * errSecAuthFailed, a noisy stub. The item's attributes, and deleting it,
- * need no authentication.
+ * errSecAuthFailed, a noisy stub. The item's attributes need no
+ * authentication. An item of another application's is the same: keychaind
+ * does not give its secret, and nobody can be asked to allow it yet.
  */
 static Boolean needsUser(CFDictionaryRef item) {
+    CFTypeRef allowed = CFDictionaryGetValue(item, kItemAllowedKey);
     return _SecAccessControlPropertyListNeedsUser(CFDictionaryGetValue(item, kItemAccessKey)) ||
-           !_SecAccessPropertyListTrustsCaller(CFDictionaryGetValue(item, kItemACLKey));
+           (allowed != NULL && !CFEqual(allowed, kCFBooleanTrue));
 }
 
 typedef enum { kUIAllow, kUIFail, kUISkip } AuthenticationUI;
@@ -589,25 +619,6 @@ static Boolean queryIncludesStore(CFDictionaryRef query, OSStatus *status) {
 }
 
 /* ---- SecItem ---- */
-
-static Boolean sameIdentity(CFDictionaryRef a, CFDictionaryRef b) {
-    static const CFStringRef generic[] = { CFSTR("acct"), CFSTR("svce") };
-    static const CFStringRef internet[] = { CFSTR("acct"), CFSTR("srvr"), CFSTR("ptcl"), CFSTR("port"), CFSTR("path"), CFSTR("sdmn"),
-                                            CFSTR("atyp") };
-    CFTypeRef cls = CFDictionaryGetValue(a, kItemClassKey);
-    if (!CFEqual(cls, CFDictionaryGetValue(b, kItemClassKey)))
-        return false;
-    static const CFStringRef key[] = { CFSTR("klbl"), CFSTR("atag"), CFSTR("type"), CFSTR("kcls"), CFSTR("bsiz") };
-    if (CFEqual(cls, kSecClassCertificate))
-        return valuesMatch(CFDictionaryGetValue(a, kItemDataKey), CFDictionaryGetValue(b, kItemDataKey), false);
-    Boolean inet = CFEqual(cls, kSecClassInternetPassword), isKey = CFEqual(cls, kSecClassKey);
-    const CFStringRef *keys = isKey ? key : inet ? internet : generic;
-    size_t n = isKey ? 5 : inet ? 7 : 2;
-    for (size_t i = 0; i < n; i++)
-        if (!valuesMatch(CFDictionaryGetValue(a, keys[i]), CFDictionaryGetValue(b, keys[i]), false))
-            return false;
-    return true;
-}
 
 static Boolean supportedClass(CFTypeRef cls) {
     return cls != NULL && (CFEqual(cls, kSecClassGenericPassword) || CFEqual(cls, kSecClassInternetPassword) ||
@@ -880,27 +891,37 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
     CFRelease(identifier);
     CFRelease(uuid);
 
-    int lock = lockStore();
-    CFMutableArrayRef items = readItems();
-    OSStatus status = errSecSuccess;
-    for (CFIndex i = 0, count = CFArrayGetCount(items); i < count; i++)
-        if (sameIdentity(CFArrayGetValueAtIndex(items, i), item)) {
-            status = errSecDuplicateItem;
-            break;
-        }
-    if (status == errSecSuccess) {
-        CFArrayAppendValue(items, item);
-        status = writeItems(items);
-    }
-    unlockStore(lock);
+    OSStatus status = ask("add", NULL, item, authenticationUI(attributes) == kUIAllow, NULL, NULL);
     if (status == errSecSuccess)
         notify(kSecAddEvent, item);
     if (status == errSecSuccess && result != NULL &&
         (wants(attributes, kSecReturnData) || wants(attributes, kSecReturnAttributes) || wants(attributes, kSecReturnRef)))
         *result = resultFor(item, attributes);
-    CFRelease(items);
     CFRelease(item);
     return status;
+}
+
+/* A query that names a private key by its contents: they are compared here,
+   so the keys this application may have are fetched whole first. */
+static Boolean matchesByKey(CFDictionaryRef query) {
+    CFTypeRef ref = CFDictionaryGetValue(query, kSecValueRef), list = CFDictionaryGetValue(query, kSecMatchItemList);
+    if (ref != NULL && CFGetTypeID(ref) == SecKeyGetTypeID())
+        return true;
+    for (CFIndex i = 0; list != NULL && CFGetTypeID(list) == CFArrayGetTypeID() && i < CFArrayGetCount(list); i++)
+        if (CFGetTypeID(CFArrayGetValueAtIndex(list, i)) == SecKeyGetTypeID())
+            return true;
+    return false;
+}
+
+static void fetchKeys(CFMutableArrayRef items) {
+    for (CFIndex i = 0; i < CFArrayGetCount(items); i++) {
+        CFDictionaryRef item = CFArrayGetValueAtIndex(items, i), whole = NULL;
+        if (CFEqual(CFDictionaryGetValue(item, kItemClassKey), kSecClassKey) && CFDictionaryGetValue(item, kItemDataKey) == NULL &&
+            !needsUser(item) && copyWhole(item, &whole) == errSecSuccess) {
+            CFArraySetValueAtIndex(items, i, whole);
+            CFRelease(whole);
+        }
+    }
 }
 
 OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef *result) {
@@ -918,22 +939,41 @@ OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef *result) {
     limit = CFDictionaryGetValue(query, kSecMatchLimit);
     all = limit != NULL && CFEqual(limit, kSecMatchLimitAll);
     AuthenticationUI ui = authenticationUI(query);
-    Boolean data = wants(query, kSecReturnData);
-    int lock = lockStore();
-    CFMutableArrayRef items = readItems();
-    unlockStore(lock);
+    Boolean data = wants(query, kSecReturnData), ref = wants(query, kSecReturnRef);
+    CFMutableArrayRef items = NULL;
+    if ((status = copyItems(ui == kUIAllow, &items)) != errSecSuccess)
+        return ui == kUISkip && status == errSecInteractionNotAllowed ? errSecItemNotFound : status;
+    if (matchesByKey(query))
+        fetchKeys(items);
     CFMutableArrayRef found = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
     for (CFIndex i = 0, count = CFArrayGetCount(items); i < count; i++) {
-        CFDictionaryRef item = CFArrayGetValueAtIndex(items, i);
+        CFDictionaryRef item = CFArrayGetValueAtIndex(items, i), whole = NULL;
         if (!itemMatches(item, query))
             continue;
-        if (data && needsUser(item)) {
-            if (ui == kUISkip)
+        /* A key's reference holds the key: a secret too. */
+        Boolean key = ref && CFEqual(CFDictionaryGetValue(item, kItemClassKey), kSecClassKey) &&
+                      CFDictionaryGetValue(item, kItemDataKey) == NULL;
+        if (data || key) {
+            status = needsUser(item) ? errSecAuthFailed : copyWhole(item, &whole);
+            if (status == errSecItemNotFound) {     /* deleted meanwhile */
+                status = errSecSuccess;
                 continue;
-            status = cannotAuthenticate(ui);
-            break;
+            }
+            if (status == errSecAuthFailed || status == errSecInteractionRequired) {
+                if (ui == kUISkip) {
+                    status = errSecSuccess;
+                    continue;
+                }
+                status = cannotAuthenticate(ui);
+            }
+            if (status != errSecSuccess)
+                break;
         }
-        CFTypeRef one = resultFor(item, query);
+        CFTypeRef one = resultFor(whole != NULL ? whole : item, query);
+        if (whole != NULL)
+            CFRelease(whole);
+        if (one == NULL)
+            continue;
         CFArrayAppendValue(found, one);
         CFRelease(one);
         if (!all)
@@ -973,8 +1013,13 @@ OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate
         return errSecParam;
     AuthenticationUI ui = authenticationUI(query);
     CFMutableArrayRef updated = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
-    int lock = lockStore();
-    CFMutableArrayRef items = readItems();
+    CFMutableArrayRef items = NULL;
+    if ((status = copyItems(ui == kUIAllow, &items)) != errSecSuccess) {
+        CFRelease(updated);
+        return status;
+    }
+    if (matchesByKey(query))
+        fetchKeys(items);
     status = errSecItemNotFound;
     for (CFIndex i = 0, count = CFArrayGetCount(items); i < count; i++) {
         CFDictionaryRef item = CFArrayGetValueAtIndex(items, i);
@@ -993,14 +1038,20 @@ OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate
         CFDateRef now = CFDateCreate(NULL, CFAbsoluteTimeGetCurrent());
         CFDictionarySetValue(changed, kSecAttrModificationDate, now);
         CFRelease(now);
-        CFArraySetValueAtIndex(items, i, changed);
+        /* Its secret goes only when it changes: the kept one stays. */
+        if (CFDictionaryGetValue(attributesToUpdate, kSecValueData) == NULL)
+            CFDictionaryRemoveValue(changed, kItemDataKey);
+        status = ask("update", CFDictionaryGetValue(item, kItemIDKey), changed, false, NULL, NULL);
+        if (status == errSecAuthFailed && ui == kUISkip) {      /* readable, not this application's */
+            CFRelease(changed);
+            status = errSecItemNotFound;
+            continue;
+        }
         CFArrayAppendValue(updated, changed);
         CFRelease(changed);
-        status = errSecSuccess;
+        if (status != errSecSuccess)
+            break;
     }
-    if (status == errSecSuccess)
-        status = writeItems(items);
-    unlockStore(lock);
     for (CFIndex i = 0, n = CFArrayGetCount(updated); status == errSecSuccess && i < n; i++)
         notify(kSecUpdateEvent, CFArrayGetValueAtIndex(updated, i));
     CFRelease(updated);
@@ -1016,19 +1067,27 @@ OSStatus SecItemDelete(CFDictionaryRef query) {
         return checked;
     if (!queryIncludesStore(query, &checked))
         return checked != errSecSuccess ? checked : errSecItemNotFound;
-    int lock = lockStore();
-    CFMutableArrayRef items = readItems();
-    OSStatus status = errSecItemNotFound;
+    AuthenticationUI ui = authenticationUI(query);
+    CFMutableArrayRef items = NULL;
+    OSStatus status = copyItems(ui == kUIAllow, &items);
+    if (status != errSecSuccess)
+        return status;
+    if (matchesByKey(query))
+        fetchKeys(items);
+    status = errSecItemNotFound;
     CFMutableArrayRef deleted = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
-    for (CFIndex i = CFArrayGetCount(items) - 1; i >= 0; i--)
-        if (itemMatches(CFArrayGetValueAtIndex(items, i), query)) {
-            CFArrayAppendValue(deleted, CFArrayGetValueAtIndex(items, i));
-            CFArrayRemoveValueAtIndex(items, i);
-            status = errSecSuccess;
-        }
-    if (status == errSecSuccess)
-        status = writeItems(items);
-    unlockStore(lock);
+    /* This application's: another's stay, and are the answer only when
+       there was nothing else to delete. */
+    for (CFIndex i = CFArrayGetCount(items) - 1; i >= 0; i--) {
+        CFDictionaryRef item = CFArrayGetValueAtIndex(items, i);
+        if (!itemMatches(item, query))
+            continue;
+        OSStatus one = ask("delete", CFDictionaryGetValue(item, kItemIDKey), NULL, false, NULL, NULL);
+        if (one == errSecSuccess)
+            CFArrayAppendValue(deleted, item);
+        if (one == errSecSuccess || status != errSecSuccess)
+            status = one;
+    }
     for (CFIndex i = 0, n = CFArrayGetCount(deleted); status == errSecSuccess && i < n; i++)
         notify(kSecDeleteEvent, CFArrayGetValueAtIndex(deleted, i));
     CFRelease(deleted);
@@ -1162,6 +1221,23 @@ OSStatus SecKeychainSearchCopyNext(SecKeychainSearchRef searchRef, SecKeychainIt
     return errSecSuccess;
 }
 
+/* An item's secret as it is now, or only its length. */
+static OSStatus copySecret(CFDictionaryRef item, UInt32 *length, void **outData) {
+    CFDictionaryRef whole = NULL;
+    OSStatus status = copyWhole(item, &whole);
+    if (status == errSecAuthFailed || status == errSecInteractionRequired)
+        return cannotAuthenticate(kUIAllow);
+    if (status != errSecSuccess)
+        return status;
+    CFTypeRef data = CFDictionaryGetValue(whole, kItemDataKey);
+    if (outData != NULL)
+        *outData = bytesOf(data, length);
+    else
+        *length = data != NULL ? (UInt32)CFDataGetLength(data) : 0;
+    CFRelease(whole);
+    return errSecSuccess;
+}
+
 /* Fills the tags the caller asked for, and the data. */
 OSStatus SecKeychainItemCopyContent(SecKeychainItemRef itemRef, SecItemClass *itemClass, SecKeychainAttributeList *attrList,
                                     UInt32 *length, void **outData) {
@@ -1179,10 +1255,8 @@ OSStatus SecKeychainItemCopyContent(SecKeychainItemRef itemRef, SecItemClass *it
         attrList->attr[n].data = bytesOf(CFDictionaryGetValue(i->item, key), &attrList->attr[n].length);
         CFRelease(key);
     }
-    if (outData != NULL)
-        *outData = bytesOf(CFDictionaryGetValue(i->item, kItemDataKey), length);
-    else if (length != NULL)
-        *length = (UInt32)(CFDictionaryGetValue(i->item, kItemDataKey) ? CFDataGetLength(CFDictionaryGetValue(i->item, kItemDataKey)) : 0);
+    if (outData != NULL || length != NULL)
+        return copySecret(i->item, length, outData);
     return errSecSuccess;
 }
 
@@ -1220,7 +1294,7 @@ OSStatus SecKeychainItemCopyAttributesAndData(SecKeychainItemRef itemRef, SecKey
         *attrList = list;
     }
     if (outData != NULL)
-        *outData = bytesOf(CFDictionaryGetValue(i->item, kItemDataKey), length);
+        return copySecret(i->item, length, outData);
     return errSecSuccess;
 }
 
