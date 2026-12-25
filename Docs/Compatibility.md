@@ -223,7 +223,7 @@ CoreLocation, LocalAuthentication, AuthenticationServices, IOBluetooth.
 | Wi-Fi and Bluetooth | Decide | No drivers yet |
 | Camera and video capture | Decide | |
 | Authorization (authd, rights, administrator's password) | Done | APSL authd and client, Atlas's Authorization Agent, `AuthorizationExecuteWithPrivileges`, the panes' lock (SecurityInterface) |
-| Keychain with encryption | Plan | The current Security subset is replaced by the APSL Security sources |
+| Keychain with encryption | In progress | A service of its own (`keychaind`, ADR 0009, 2026-12-25) |
 | Backups (`tmutil`) | Plan (25.x) | Moved with backups (decided 2026-11-23) |
 | Accessibility (screen reader, accessibility server) | Decide | The Accessibility framework's settings and custom content exist |
 | Voice assistant, dictation, cloud storage, app store, device handoff | Out | The vendor's services |
