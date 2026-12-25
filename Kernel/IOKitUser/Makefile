@@ -292,12 +292,12 @@ LDFLAGS = --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
         -framework CoreFoundation -lobjc -lc++ -lz -lSystem
 
 # Headers first: the sources include them from the SDK, also with -j.
-all: copy_headers .WAIT libkxld.a ${FRAMEWORK} to-sysroot
-# The bundle is copied with its module map in it: a parallel build from
-# nothing copied it before, and the SDK lacked the map until a second build.
-.ORDER: create_modulemap to-sysroot
+all: copy_headers .WAIT libkxld.a ${FRAMEWORK}
 
-to-sysroot: ${FRAMEWORK}
+# The framework's install hook, which minkar.framework.mk runs once the
+# bundle has its module map: copied by a rule of its own, a parallel build
+# from nothing left the map out of the SDK until a second build.
+fmwk-install-hook: .PHONY ${FRAMEWORK}
 	cp -Rf --preserve=timestamps ${.OBJDIR}/IOKit.framework ${MINKAR_SDKROOT}/System/Library/Frameworks/
 	cp -Rf --preserve=timestamps ${.OBJDIR}/IOKit.framework ${SYSROOT_DIR}/System/Library/Frameworks/
 
