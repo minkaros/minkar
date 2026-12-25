@@ -2417,8 +2417,11 @@ static char inputContextKey;
    return NSMouseInRect(point, rect, [self isFlipped]);
 }
 
+/* Minkar: NSView does nothing here, as the documentation of
+   reflectScrolledClipView: says: a clip view tells its superview that it
+   scrolled, and only a view that shows the position (NSScrollView, which
+   updates its scrollers) has anything to do. */
 -(void)reflectScrolledClipView:(NSClipView *)view {
-   NSUnimplementedMethod();
 }
 
 -(void)allocateGState {
@@ -3686,6 +3689,9 @@ drawn:
    return aRect;
 }
 
+/* Minkar: a noisy stub. The documentation has the view show a window with
+   the string's definition from the system's dictionaries, and Minkar has no
+   dictionary to look it up in. */
 -(void)showDefinitionForAttributedString:(NSAttributedString *)string atPoint:(NSPoint)origin {
    NSUnimplementedMethod();
 }
