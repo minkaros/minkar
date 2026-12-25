@@ -565,47 +565,89 @@ static NSString *cssColor(NSColor *color) {
    return [NSString stringWithFormat:@"#%02x%02x%02x",(int)lround([color redComponent]*255),(int)lround([color greenComponent]*255),(int)lround([color blueComponent]*255)];
 }
 
-/* HTML: one paragraph element per paragraph, each run in a span whose style
-   gives its font (family, size, bold and italic), its colors and its
-   underline and strike-through, which is what NSHTMLReader reads back. */
-static NSData *HTMLData(NSAttributedString *self,NSRange range) {
-   NSMutableString *html=[NSMutableString stringWithString:@"<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n</head>\n<body>\n<p>"];
-   NSString        *string=[self string];
-   NSUInteger       location=range.location;
-
-   while(location<NSMaxRange(range)){
-    NSRange          run;
-    NSDictionary    *attributes=[self attributesAtIndex:location longestEffectiveRange:&run inRange:range];
-    NSFont          *font=[attributes objectForKey:NSFontAttributeName];
-    NSMutableString *style=[NSMutableString string];
-    NSString        *color=cssColor([attributes objectForKey:NSForegroundColorAttributeName]);
-    NSString        *background=cssColor([attributes objectForKey:NSBackgroundColorAttributeName]);
-
-    if(font!=nil){
-     NSFontTraitMask traits=[[NSFontManager sharedFontManager] traitsOfFont:font];
-
-     [style appendFormat:@"font-family:'%@';font-size:%gpt;",[font familyName],(double)[font pointSize]];
-     if(traits&NSBoldFontMask)
-      [style appendString:@"font-weight:bold;"];
-     if(traits&NSItalicFontMask)
-      [style appendString:@"font-style:italic;"];
-    }
-    if(color!=nil)
-     [style appendFormat:@"color:%@;",color];
-    if(background!=nil)
-     [style appendFormat:@"background-color:%@;",background];
-    if([[attributes objectForKey:NSUnderlineStyleAttributeName] integerValue]!=0)
-     [style appendString:@"text-decoration:underline;"];
-    else if([[attributes objectForKey:NSStrikethroughStyleAttributeName] integerValue]!=0)
-     [style appendString:@"text-decoration:line-through;"];
-    if([style length]>0)
-     [html appendFormat:@"<span style=\"%@\">",style];
-    appendEscapedHTML(html,[string substringWithRange:run]);
-    if([style length]>0)
-     [html appendString:@"</span>"];
-    location=NSMaxRange(run);
+/* HTML: one paragraph element per paragraph, its alignment in its style
+   when it is not the natural one; each run in a span whose style gives its
+   font (family, size, bold and italic), its colors and its underline and
+   strike-through, inside a link element when it is a link. That is what
+   NSHTMLReader reads back. */
+static NSString *cssAlignment(NSParagraphStyle *style) {
+   switch([style alignment]){
+    case NSTextAlignmentLeft: return @"left";
+    case NSTextAlignmentRight: return @"right";
+    case NSTextAlignmentCenter: return @"center";
+    case NSTextAlignmentJustified: return @"justify";
+    default: return nil;
    }
-   [html appendString:@"</p>\n</body>\n</html>\n"];
+}
+
+static NSData *HTMLData(NSAttributedString *self,NSRange range) {
+   NSMutableString *html=[NSMutableString stringWithString:@"<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n</head>\n<body>\n"];
+   NSString        *string=[self string];
+   NSUInteger       paragraphStart=range.location;
+
+   while(paragraphStart<NSMaxRange(range) || paragraphStart==range.location){
+    NSUInteger end,contentsEnd;
+    NSString  *align=nil;
+
+    [string getParagraphStart:NULL end:&end contentsEnd:&contentsEnd forRange:NSMakeRange(paragraphStart,0)];
+    end=MIN(end,NSMaxRange(range));
+    contentsEnd=MIN(contentsEnd,end);
+    if(paragraphStart<[self length])
+     align=cssAlignment([self attribute:NSParagraphStyleAttributeName atIndex:paragraphStart effectiveRange:NULL]);
+    if(align!=nil)
+     [html appendFormat:@"<p style=\"text-align:%@\">",align];
+    else
+     [html appendString:@"<p>"];
+
+    NSUInteger location=paragraphStart;
+
+    while(location<contentsEnd){
+     NSRange          run;
+     NSDictionary    *attributes=[self attributesAtIndex:location longestEffectiveRange:&run inRange:NSMakeRange(location,contentsEnd-location)];
+     NSFont          *font=[attributes objectForKey:NSFontAttributeName];
+     NSMutableString *style=[NSMutableString string];
+     NSString        *color=cssColor([attributes objectForKey:NSForegroundColorAttributeName]);
+     NSString        *background=cssColor([attributes objectForKey:NSBackgroundColorAttributeName]);
+     id               link=[attributes objectForKey:NSLinkAttributeName];
+     NSString        *href=[link isKindOfClass:[NSURL class]]?[link absoluteString]:([link isKindOfClass:[NSString class]]?link:nil);
+
+     if(font!=nil){
+      NSFontTraitMask traits=[[NSFontManager sharedFontManager] traitsOfFont:font];
+
+      [style appendFormat:@"font-family:'%@';font-size:%gpt;",[font familyName],(double)[font pointSize]];
+      if(traits&NSBoldFontMask)
+       [style appendString:@"font-weight:bold;"];
+      if(traits&NSItalicFontMask)
+       [style appendString:@"font-style:italic;"];
+     }
+     if(color!=nil)
+      [style appendFormat:@"color:%@;",color];
+     if(background!=nil)
+      [style appendFormat:@"background-color:%@;",background];
+     if([[attributes objectForKey:NSUnderlineStyleAttributeName] integerValue]!=0)
+      [style appendString:@"text-decoration:underline;"];
+     else if([[attributes objectForKey:NSStrikethroughStyleAttributeName] integerValue]!=0)
+      [style appendString:@"text-decoration:line-through;"];
+     if(href!=nil){
+      [html appendString:@"<a href=\""];
+      appendEscapedHTML(html,href);
+      [html appendString:@"\">"];
+     }
+     if([style length]>0)
+      [html appendFormat:@"<span style=\"%@\">",style];
+     appendEscapedHTML(html,[string substringWithRange:run]);
+     if([style length]>0)
+      [html appendString:@"</span>"];
+     if(href!=nil)
+      [html appendString:@"</a>"];
+     location=NSMaxRange(run);
+    }
+    [html appendString:@"</p>\n"];
+    if(end<=paragraphStart)
+     break;
+    paragraphStart=end;
+   }
+   [html appendString:@"</body>\n</html>\n"];
    return [html dataUsingEncoding:NSUTF8StringEncoding];
 }
 
