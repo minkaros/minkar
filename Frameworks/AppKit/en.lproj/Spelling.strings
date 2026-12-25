@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: BSD-2-Clause
+   Copyright (c) 2026 The Minkar contributors
+   The spelling and substitutions panels (NSSpellingViewController.m,
+   NSSubstitutionsPanelController.m). The keys are the English texts. */
+
+/* The spelling panel */
+"Change" = "Change";
+"Find Next" = "Find Next";
+"Ignore" = "Ignore";
+"Learn" = "Learn";
+"Guess" = "Guess";
+"Language:" = "Language:";
+"No Languages" = "No Languages";
+"Select a guess, or type the correction." = "Select a guess, or type the correction.";
+"No spelling dictionary is installed." = "No spelling dictionary is installed.";
+
+/* The substitutions panel */
+"Substitutions" = "Substitutions";
+"Copy/Paste" = "Smart Copy/Paste";
+"Smart Quotes" = "Smart Quotes";
+"Smart Dashes" = "Smart Dashes";
+"Smart Links" = "Smart Links";
+"Data Detectors" = "Data Detectors";
+"Text Replacement" = "Text Replacement";
+"Correct Spelling Automatically" = "Correct Spelling Automatically";
+"No text is selected." = "No text is selected.";
