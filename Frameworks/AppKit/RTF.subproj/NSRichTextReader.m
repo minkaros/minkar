@@ -652,8 +652,13 @@ static inline void flushPreviousString(NSRichTextReader *self) {
                     break;
                 }
                 else if(code=='\\'){
+                    /* Minkar: the control symbols \\, \{ and \} are the
+                       characters themselves (RTF specification, "Control
+                       symbols"). */
                     flushPreviousString(self);
                     _state=STATE_SKIPLAST;
+                    if ([self currentDestination] == DESTINATION_STRING)
+                        [self appendStringWithCurrentAttributes:@"\\"];
                     break;
                 }
                 else if(code=='_'){
@@ -664,6 +669,8 @@ static inline void flushPreviousString(NSRichTextReader *self) {
                 else if(code=='{'){
                     flushPreviousString(self);
                     _state=STATE_SKIPLAST;
+                    if ([self currentDestination] == DESTINATION_STRING)
+                        [self appendStringWithCurrentAttributes:@"{"];
                     break;
                 }
                 else if(code=='|'){
@@ -674,6 +681,8 @@ static inline void flushPreviousString(NSRichTextReader *self) {
                 else if(code=='}'){
                     flushPreviousString(self);
                     _state=STATE_SKIPLAST;
+                    if ([self currentDestination] == DESTINATION_STRING)
+                        [self appendStringWithCurrentAttributes:@"}"];
                     break;
                 }
                 else if(code=='~'){
