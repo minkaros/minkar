@@ -13,6 +13,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSData_concrete.h"
 #import "NSMutableData_concrete.h"
 
+/* The bytes allocated after the capacity. An application that writes just
+   past the length writes here and not on the heap's next block, as with a
+   CFData, whose capacity is rounded up (CFData.c). iTerm2 3.7.10 marks the
+   end of a terminal line two bytes past the data it asked for
+   (-[VT100Grid clearLineDataBytes:count:]), which zeroed the class of
+   whatever object came next. */
+#define SPARE 16
+
 @implementation NSMutableData_concrete
 
 -(const void *)bytes {
@@ -31,7 +39,7 @@ static inline void setLength(NSMutableData_concrete *self,NSUInteger length){
    if(length>self->_length){
     if(length>self->_capacity){
      self->_capacity=length*2;
-     self->_bytes=NSZoneRealloc(NSZoneFromPointer(self->_bytes),self->_bytes,self->_capacity);
+     self->_bytes=NSZoneRealloc(NSZoneFromPointer(self->_bytes),self->_bytes,self->_capacity+SPARE);
     }
 
     NSByteZeroRange(self->_bytes,NSMakeRange(self->_length,length-self->_length));
@@ -64,7 +72,7 @@ static inline void replaceBytesInRange(NSMutableData_concrete *self,NSRange rang
 -initWithCapacity:(NSUInteger)capacity {
    _length=0;
    _capacity=(capacity<4)?4:capacity;
-   _bytes=NSZoneMalloc(NSZoneFromPointer(self),_capacity);
+   _bytes=NSZoneMalloc(NSZoneFromPointer(self),_capacity+SPARE);
    return self;
 }
 
