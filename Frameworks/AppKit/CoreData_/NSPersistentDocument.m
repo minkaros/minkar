@@ -11,6 +11,7 @@
 #import "NSPersistentDocument.h"
 #import <CoreData/NSManagedObjectContext.h>
 #import <CoreData/NSPersistentStoreCoordinator.h>
+#import <CoreData/NSPersistentStore.h>
 
 @implementation NSPersistentDocument
 
@@ -81,9 +82,10 @@
 }
 
 
+/* Minkar: as the documentation says, the document is edited while its
+   managed object context has changes not saved. */
 - (BOOL)isDocumentEdited {
-    NSUnimplementedMethod();
-    return NO;
+    return [_context hasChanges];
 }
 
 
@@ -96,12 +98,20 @@
 }
 
 
+/* Minkar: as the documentation says, a revert first clears the managed
+   object context (reset, its changes dropped) and takes the coordinator's
+   stores away, and then reads the document again as NSDocument does
+   (readFromURL:ofType:error:, which configures a new store). */
 - (BOOL) revertToContentsOfURL: (NSURL *) inAbsoluteURL
                         ofType: (NSString *) inTypeName
                          error: (NSError **) outError
 {
-    NSUnimplementedMethod();
-    return NO;
+    NSPersistentStoreCoordinator *coordinator = [_context persistentStoreCoordinator];
+
+    [_context reset];
+    for (NSPersistentStore *store in [[[coordinator persistentStores] copy] autorelease])
+        [coordinator removePersistentStore: store error: NULL];
+    return [super revertToContentsOfURL: inAbsoluteURL ofType: inTypeName error: outError];
 }
 
 
