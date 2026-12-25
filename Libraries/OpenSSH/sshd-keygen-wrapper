@@ -6,6 +6,42 @@
 #
 # Started by launchd (com.openssh.sshd): creates the host keys sshd lacks,
 # then runs sshd with the arguments given.
+#
+# Until Minkar 25.5.1 the kernel's random numbers were the same in every
+# start, and so anyone could work out the host keys made then. Keys without
+# the mark below are from that time: they are made again, once, and the old
+# ones put aside in replaced-keys (for who had brought their own from another
+# system). The mark is written only when the kernel says that it draws its
+# interrupts' entropy, which it never did before: a system whose kernel was
+# not updated with the rest makes its keys again when it is.
 
+dir=/private/etc/ssh
+mark=$dir/ssh_host_keys.seeded
+old=$dir/replaced-keys
+
+seeded() {
+	# Reading makes the kernel draw what it has gathered, once a second.
+	tries=0
+	while [ $tries -lt 30 ]; do
+		/bin/dd if=/dev/random of=/dev/null bs=16 count=1 2>/dev/null
+		[ "$(/usr/sbin/sysctl -n kern.entropy.health.startup_done 2>/dev/null)" = 1 ] && return 0
+		tries=$((tries + 1))
+		/bin/sleep 1
+	done
+	return 1
+}
+
+if [ ! -f $mark ]; then
+	if seeded; then
+		for key in $dir/ssh_host_*_key $dir/ssh_host_*_key.pub $dir/ssh_host_*_key-cert.pub; do
+			[ -e "$key" ] || continue
+			/bin/mkdir -p -m 700 $old && /bin/mv -f "$key" $old/ || exit 1
+			echo "sshd-keygen-wrapper: $key was made without a seed: replaced" >&2
+		done
+		/usr/bin/ssh-keygen -A && : > $mark
+	else
+		echo "sshd-keygen-wrapper: the kernel draws no entropy: the host keys will be made again" >&2
+	fi
+fi
 /usr/bin/ssh-keygen -A
 exec /usr/sbin/sshd "$@"

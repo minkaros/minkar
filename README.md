@@ -48,8 +48,7 @@ Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how fa
   Preferences and everyday apps, built on the Cocoa APIs apps expect.
 - **The reference platform's layout:** `/Library`, `/System`, `/Users`, `/Volumes`, apps
   in bundles, installed from disk images.
-- **File systems:** HFS+ (the root), FAT and exFAT (read and write), NFS; APFS comes after
-  Minkar 19.6.0.
+- **File systems:** HFS+ (the root), FAT and exFAT (read and write), NFS; APFS read-only.
 - **GPU acceleration:** a compositor designed for the GPU, AMD drivers and Mesa's Vulkan,
   with performance equal to or better than the reference system on the same machine as a
   release gate.
@@ -59,10 +58,10 @@ Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how fa
 
 ## Try it
 
-Minkar 19.6.0, a Pre Alpha for trying the system and contributing to it, has a
-downloadable image: [the 19.6.0 release](https://github.com/minkaros/minkar/releases/tag/v19.6.0). Write it to a USB stick and start a PC
+Minkar 25.5.1, a Pre Alpha for trying the system and contributing to it, has a
+downloadable image: [the 25.5.1 release](https://github.com/minkaros/minkar/releases/tag/v25.5.1). Write it to a USB stick and start a PC
 from it; its Installer **uses the whole disk you choose and erases it**
-([the release notes](Docs/Releases/19.6.0.md#installing)). To build one and boot it in
+([the release notes](Docs/Releases/25.5.1.md#installing)). To build one and boot it in
 QEMU instead, see the [quick start](Docs/BUILDING.md#quick-start).
 
 ## Where to start
@@ -70,7 +69,9 @@ QEMU instead, see the [quick start](Docs/BUILDING.md#quick-start).
 - [Docs/README.md](Docs/README.md): the documentation, by reader.
 - [Docs/CONTRIBUTING.md](Docs/CONTRIBUTING.md): how to contribute, and the first tasks.
 - [Docs/Compatibility.md](Docs/Compatibility.md): which apps run and what they need.
-- [Docs/Releases/19.6.0.md](Docs/Releases/19.6.0.md): the notes of Minkar 19.6.0, the first release.
+- [Docs/Releases/25.5.1.md](Docs/Releases/25.5.1.md): the notes of Minkar 25.5.1, a security
+  release. Older ones are not safe to use.
+- [SECURITY.md](SECURITY.md): which versions get fixes, and how to report a security problem.
 
 ## Credits
 

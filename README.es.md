@@ -50,8 +50,8 @@ Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y has
   Preferencias del sistema y apps de uso diario, sobre las API Cocoa que esperan las apps.
 - **La organización de la plataforma de referencia:** `/Library`, `/System`, `/Users`,
   `/Volumes`, apps en paquetes, instaladas desde imágenes de disco.
-- **Sistemas de archivos:** HFS+ (la raíz), FAT y exFAT (lectura y escritura), NFS; APFS
-  llega después de Minkar 19.6.0.
+- **Sistemas de archivos:** HFS+ (la raíz), FAT y exFAT (lectura y escritura), NFS; APFS en
+  solo lectura.
 - **Aceleración por GPU:** un compositor pensado para la GPU, drivers de AMD y el Vulkan de
   Mesa, con un rendimiento igual o mejor que el del sistema de referencia en la misma
   máquina como gate de una versión.
@@ -62,10 +62,10 @@ Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y has
 
 ## Probarlo
 
-Minkar 19.6.0, una Pre Alpha para probar el sistema y contribuir a él, tiene una imagen
-para descargar: [la versión 19.6.0](https://github.com/minkaros/minkar/releases/tag/v19.6.0). Grábala en un USB y arranca un PC desde él; su
+Minkar 25.5.1, una Pre Alpha para probar el sistema y contribuir a él, tiene una imagen
+para descargar: [la versión 25.5.1](https://github.com/minkaros/minkar/releases/tag/v25.5.1). Grábala en un USB y arranca un PC desde él; su
 Instalador **usa el disco entero que elijas y lo borra**
-([las notas de la versión](Docs/Releases/19.6.0.md#installing)). Para compilar una y
+([las notas de la versión](Docs/Releases/25.5.1.md#installing)). Para compilar una y
 arrancarla en QEMU, mira el [inicio rápido](Docs/BUILDING.es.md#inicio-rápido).
 
 ## Por dónde empezar
@@ -73,7 +73,10 @@ arrancarla en QEMU, mira el [inicio rápido](Docs/BUILDING.es.md#inicio-rápido)
 - [Docs/README.md](Docs/README.md): la documentación, por lector.
 - [Docs/CONTRIBUTING.es.md](Docs/CONTRIBUTING.es.md): cómo contribuir, y las primeras tareas.
 - [Docs/Compatibility.es.md](Docs/Compatibility.es.md): qué apps funcionan y qué necesitan.
-- [Docs/Releases/19.6.0.md](Docs/Releases/19.6.0.md): las notas de Minkar 19.6.0, la primera versión (en inglés).
+- [Docs/Releases/25.5.1.md](Docs/Releases/25.5.1.md): las notas de Minkar 25.5.1, una versión de
+  seguridad (en inglés). Las anteriores no son seguras.
+- [SECURITY.md](SECURITY.md): qué versiones reciben correcciones y cómo avisar de un fallo de
+  seguridad (en inglés).
 
 ## Créditos
 
