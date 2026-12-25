@@ -186,21 +186,22 @@ jobs:
         # URL and SHA-256 (the symbol report's downloads, reused) and run in
         # the image; an app that does not start yet is recorded, one that
         # gets less far than in Docs/progress/compatibility.tsv fails the
-        # run. Under TCG each app gets 120 s to show a window.
+        # run. Under TCG each app gets 120 s to show a window. Its files go to
+        # logs/, the runner's: the build root is root's and this is not run by it.
         run: |
           command -v 7z > /dev/null || sudo apt-get install -y 7zip
           start=$(date +%s)
           BC_WAIT=120 python3 -B tools/compat/bc-gate.py --image "$BUILD_DIR/Minkar.img" \
-            --apps "$RUNNER_TEMP/reference-apps" --log "$BUILD_DIR/boottest-BC.log" \
-            --out "$BUILD_DIR/bc-results.tsv" --timeout 14400 \
+            --apps "$RUNNER_TEMP/reference-apps" --log "$BUILD_DIR/logs/boottest-BC.log" \
+            --out "$BUILD_DIR/logs/bc-results.tsv" --timeout 14400 \
             --password "$BOOTTEST_PASSWORD" --ssh-key "$RUNNER_TEMP/id_ed25519"
           echo "Gate BC took $(( ($(date +%s) - start) / 60 )) minutes" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Gate BC's results
         if: always()
         run: |
-          if [ -f "$BUILD_DIR/bc-results.tsv" ]; then
-            { echo "## Gate BC"; echo; echo '```'; cat "$BUILD_DIR/bc-results.tsv"; echo '```'; } \
+          if [ -f "$BUILD_DIR/logs/bc-results.tsv" ]; then
+            { echo "## Gate BC"; echo; echo '```'; cat "$BUILD_DIR/logs/bc-results.tsv"; echo '```'; } \
               >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -212,6 +213,4 @@ jobs:
           path: |
             ${{ env.BUILD_DIR }}/logs
             ${{ env.BUILD_DIR }}/boottest-M2.log
-            ${{ env.BUILD_DIR }}/boottest-BC.log
-            ${{ env.BUILD_DIR }}/bc-results.tsv
           if-no-files-found: ignore
