@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSRaise.h>
+#import <Foundation/NSObjCRuntime.h>
 
 NSString * const NSClassDescriptionNeededForClassNotification=@"NSClassDescriptionNeededForClassNotification";
 
@@ -30,6 +31,15 @@ NSClassDescriptionNeededForClassNotification object: class];
                }
                result = [classDescriptionCache objectForKey:
 NSStringFromClass(class)];
+       }
+       /* Minkar: Cocoa scripting's descriptions (NSScriptClassDescription,
+          from the application's suites) describe the scriptable classes
+          no one registered a description for. */
+       if (result == nil && self == [NSClassDescription class]) {
+               Class scripting = NSClassFromString(@"NSScriptClassDescription");
+
+               if (scripting != Nil)
+                       result = [scripting classDescriptionForClass: class];
        }
        return result;
 }
@@ -54,23 +64,23 @@ NSStringFromClass(class)];
        }
 }
 
+/* Minkar: NSClassDescription is abstract, as its documentation says: a
+   subclass (Core Data's, Cocoa scripting's NSScriptClassDescription)
+   overrides these to describe its class. A plain description describes no
+   property and no relationship: nil, as when a class has no description. */
 -(NSArray *)attributeKeys {
-   NSUnimplementedMethod();
    return nil;
 }
 
 -(NSString *)inverseForRelationshipKey:(NSString *)key {
-   NSUnimplementedMethod();
    return nil;
 }
 
 -(NSArray *)toManyRelationshipKeys {
-   NSUnimplementedMethod();
    return nil;
 }
 
 -(NSArray *)toOneRelationshipKeys {
-   NSUnimplementedMethod();
    return nil;
 }
 
