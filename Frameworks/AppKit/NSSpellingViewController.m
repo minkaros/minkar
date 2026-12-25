@@ -130,6 +130,9 @@ static NSTextField *panelLabel(NSRect frame, CGFloat size) {
     [view addSubview:_languagesPopUp];
 
     [self setView:view];
+    /* A word given before the view was made shows now. */
+    if (_misspelledWord != nil)
+        [_currentWord setStringValue:_misspelledWord];
     [self _reloadLanguages];
     [self _updateControls];
     if ([NSSpellChecker _currentSpellEngine] != nil)

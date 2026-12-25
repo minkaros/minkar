@@ -175,7 +175,8 @@ static NSSpellChecker *shared=nil;
 		NSRect frame = [view frame];
 
 		frame.size.height+=10; /* the view sits 10 points up, below */
-        _spellingPanel=[[NSPanel alloc] initWithContentRect: frame styleMask:NSUtilityWindowMask | NSResizableWindowMask | NSClosableWindowMask backing:NSBackingStoreBuffered defer:YES];
+		/* Minkar: titled, as a panel the user moves and closes. */
+        _spellingPanel=[[NSPanel alloc] initWithContentRect: frame styleMask:NSUtilityWindowMask | NSTitledWindowMask | NSResizableWindowMask | NSClosableWindowMask backing:NSBackingStoreBuffered defer:YES];
 		
 		[_spellingPanel setTitle: NSLocalizedStringFromTableInBundle(@"Spelling", nil, [NSBundle bundleForClass: [NSSpellChecker class]], @"The title of the spelling dialog")];
 		[view setFrameOrigin: NSMakePoint(0, 10)];
