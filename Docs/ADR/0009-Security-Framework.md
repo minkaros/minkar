@@ -46,6 +46,8 @@ sources may still replace it later, as the apps only see the public interface.
   deleting an item needs the same. An item's attributes (its service, its account) are not
   secret, as the public documentation says: the user's other apps can see them.
   Entitlements do not give access.
+  Code without a valid signature has no identity: it can neither keep an item nor read one
+  (an ad hoc signature is enough; every designated app is signed).
 - **Locked and unlocked:** the login window gives the password just checked to the service,
   which unlocks the user's keychain; ending the session locks it. After an automatic login
   it is locked, and the first app that needs it makes Minkar ask for the password (a caller

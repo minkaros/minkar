@@ -731,8 +731,12 @@ static OSStatus answerItems(keychain_t *k, caller_t *c, const char *op, xpc_obje
             if (_KeychainSameIdentity(CFArrayGetValueAtIndex(items, i), item) ||
                 CFEqual(CFDictionaryGetValue(CFArrayGetValueAtIndex(items, i), kItemIDKey), CFDictionaryGetValue(item, kItemIDKey)))
                 status = errSecDuplicateItem;
-        if (status == errSecSuccess && !setOwners(c, item))
+        if (status == errSecSuccess && !setOwners(c, item)) {
+            /* Without a signature nobody could tell it from another. */
+            os_log_error(OS_LOG_DEFAULT, "keychaind: process %d has no valid signature: it cannot keep an item",
+                         audit_token_to_pid(c->token));
             status = errSecAuthFailed;
+        }
         if (status == errSecSuccess) {
             CFArrayAppendValue(items, item);
             status = commit(k, items);
