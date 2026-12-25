@@ -57,6 +57,22 @@ MinkarDiskImageController::start(IOService *provider)
 
 /* ---- A disk image ------------------------------------------------------- */
 
+/* The file is kept open (its use count) but its I/O count is only held
+ * around each use: vnode_open returns with one, and a vnode whose I/O count
+ * is never given back stops the unmount of its volume for ever, forced or
+ * not (a restart with an image attached waited at "/"). */
+static void
+closeImageFile(vnode_t vp, int mode)
+{
+	if (vnode_getwithref(vp) == 0) {
+		vfs_context_t ctx = vfs_context_create(NULL);
+
+		vnode_close(vp, mode, ctx);	/* and its I/O count */
+		vfs_context_rele(ctx);
+	} else
+		vnode_rele(vp);		/* its volume went, and closed it */
+}
+
 #undef super
 #define super IOBlockStorageDevice
 OSDefineMetaClassAndStructors(MinkarDiskImageDevice, IOBlockStorageDevice);
@@ -140,10 +156,7 @@ MinkarDiskImageDevice::stop(IOService *provider)
 		fThread = NULL;
 	}
 	if (fVnode != NULL) {
-		vfs_context_t ctx = vfs_context_create(NULL);
-
-		vnode_close(fVnode, fOpenMode, ctx);
-		vfs_context_rele(ctx);
+		closeImageFile(fVnode, fOpenMode);
 		fVnode = NULL;
 	}
 	super::stop(provider);
@@ -153,10 +166,7 @@ void
 MinkarDiskImageDevice::free()
 {
 	if (fVnode != NULL) {		/* never started */
-		vfs_context_t ctx = vfs_context_create(NULL);
-
-		vnode_close(fVnode, fOpenMode, ctx);
-		vfs_context_rele(ctx);
+		closeImageFile(fVnode, fOpenMode);
 		fVnode = NULL;
 	}
 	if (fLock != NULL)
@@ -766,17 +776,15 @@ MinkarDiskImageUserClient::attachImage(const char *path, UInt64 offset,
 		return kIOReturnBadArgument;
 	}
 	vfs_context_rele(ctx);
+	vnode_put(vp);		/* open still; closeImageFile closes it */
 
 	dev = OSTypeAlloc(MinkarDiskImageDevice);
 	if (dev == NULL || !dev->initWithVnode(vp, mode, offset, length,
 	    readOnly, path)) {
 		if (dev != NULL)
 			dev->release();		/* closes the file */
-		else {
-			ctx = vfs_context_create(NULL);
-			vnode_close(vp, mode, ctx);
-			vfs_context_rele(ctx);
-		}
+		else
+			closeImageFile(vp, mode);
 		return kIOReturnNoMemory;
 	}
 	/* A compressed image: the device keeps a copy of its chunks. */
