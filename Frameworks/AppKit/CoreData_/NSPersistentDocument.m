@@ -21,23 +21,14 @@
 
 @implementation NSPersistentDocument
 
+/* Minkar: the context is made when it is first asked for, on
+   [self managedObjectModel], so a subclass that overrides that method
+   (as its documentation says it may) gets its own model; the default is
+   the main bundle's models merged, an empty one when the app has none.
+   init asked NSManagedObjectModel for an initWithName: it does not have,
+   and later made the merged model whatever the subclass said. */
 - (id) init {
-    self = [super init];
-    if(self) {
-        /* Minkar: the model is the main bundle's models merged, as the
-           documentation of managedObjectModel says (an empty one when the
-           app has none); it asked NSManagedObjectModel for an initWithName:
-           it does not have, so every new document raised. */
-        _context = [[NSManagedObjectContext alloc] init];
-        NSManagedObjectModel *model = [NSManagedObjectModel mergedModelFromBundles: nil];
-        if (model == nil)
-            model = [[[NSManagedObjectModel alloc] init] autorelease];
-        NSPersistentStoreCoordinator *coordinator
-	    = [[NSPersistentStoreCoordinator alloc] initWithManagedObjectModel: model];
-        [_context setPersistentStoreCoordinator: coordinator];
-        [coordinator release];
-    }
-    return self;
+    return [super init];
 }
 
 
@@ -45,9 +36,10 @@
    save writes them to its file (writeToURL:...). */
 - (id) initWithType: (NSString *) typeName error: (NSError **) outError {
     self = [super initWithType: typeName error: outError];
-    if (self != nil && [[[_context persistentStoreCoordinator] persistentStores] count] == 0)
-        [[_context persistentStoreCoordinator] addPersistentStoreWithType: NSInMemoryStoreType configuration: nil
-                                                                      URL: nil options: nil error: NULL];
+    NSPersistentStoreCoordinator *coordinator = [[self managedObjectContext] persistentStoreCoordinator];
+    if (self != nil && [[coordinator persistentStores] count] == 0)
+        [coordinator addPersistentStoreWithType: NSInMemoryStoreType configuration: nil
+                                            URL: nil options: nil error: NULL];
     return self;
 }
 
@@ -59,12 +51,23 @@
 
 
 - (NSManagedObjectContext *) managedObjectContext {
+    if (_context == nil) {
+        NSManagedObjectModel *model = [self managedObjectModel];
+        NSPersistentStoreCoordinator *coordinator
+            = [[NSPersistentStoreCoordinator alloc] initWithManagedObjectModel: model];
+        _context = [[NSManagedObjectContext alloc] init];
+        [_context setPersistentStoreCoordinator: coordinator];
+        [coordinator release];
+    }
     return _context;
 }
 
 
 - (NSManagedObjectModel *) managedObjectModel {
-    return [[_context persistentStoreCoordinator] managedObjectModel];
+    if (_context != nil)
+        return [[_context persistentStoreCoordinator] managedObjectModel];
+    NSManagedObjectModel *model = [NSManagedObjectModel mergedModelFromBundles: nil];
+    return model != nil ? model : [[[NSManagedObjectModel alloc] init] autorelease];
 }
 
 
@@ -82,7 +85,7 @@
                                       storeOptions: (NSDictionary *) storeOptions
                                              error: (NSError **) error
 {
-    NSPersistentStoreCoordinator *coordinator = [_context persistentStoreCoordinator];
+    NSPersistentStoreCoordinator *coordinator = [[self managedObjectContext] persistentStoreCoordinator];
     NSString *storeType = [self persistentStoreTypeForFileType: fileType];
 
     return [coordinator addPersistentStoreWithType: storeType configuration: configuration
@@ -137,7 +140,7 @@
 /* Minkar: as the documentation says, the document is edited while its
    managed object context has changes not saved. */
 - (BOOL)isDocumentEdited {
-    return [_context hasChanges];
+    return [[self managedObjectContext] hasChanges];
 }
 
 
@@ -148,7 +151,7 @@
               ofType: (NSString *) typeName
                error: (NSError **) outError
 {
-    NSPersistentStoreCoordinator *coordinator = [_context persistentStoreCoordinator];
+    NSPersistentStoreCoordinator *coordinator = [[self managedObjectContext] persistentStoreCoordinator];
 
     for (NSPersistentStore *store in [[[coordinator persistentStores] copy] autorelease])
         [coordinator removePersistentStore: store error: NULL];
@@ -165,9 +168,9 @@
                         ofType: (NSString *) inTypeName
                          error: (NSError **) outError
 {
-    NSPersistentStoreCoordinator *coordinator = [_context persistentStoreCoordinator];
+    NSPersistentStoreCoordinator *coordinator = [[self managedObjectContext] persistentStoreCoordinator];
 
-    [_context reset];
+    [[self managedObjectContext] reset];
     for (NSPersistentStore *store in [[[coordinator persistentStores] copy] autorelease])
         [coordinator removePersistentStore: store error: NULL];
     return [super revertToContentsOfURL: inAbsoluteURL ofType: inTypeName error: outError];
@@ -273,7 +276,7 @@ static BOOL copyDocumentObjects(NSManagedObjectContext *context, NSURL *url, NSS
 originalContentsURL: (NSURL *) absoluteOriginalContentsURL
               error: (NSError **) error
 {
-    NSPersistentStoreCoordinator *coordinator = [_context persistentStoreCoordinator];
+    NSPersistentStoreCoordinator *coordinator = [[self managedObjectContext] persistentStoreCoordinator];
     NSPersistentStore *store = [[coordinator persistentStores] lastObject];
     NSString *storeType = [self persistentStoreTypeForFileType: typeName];
     NSURL *storeURL = [store URL];
@@ -286,13 +289,13 @@ originalContentsURL: (NSURL *) absoluteOriginalContentsURL
     if (store != nil && storeURL != nil && [storeURL isFileURL] &&
         [[[storeURL URLByStandardizingPath] path] isEqualToString: [[absoluteURL URLByStandardizingPath] path]] &&
         [[store type] isEqualToString: storeType])
-        return [_context save: error];
+        return [[self managedObjectContext] save: error];
 
-    if (!copyDocumentObjects(_context, absoluteURL, storeType, nil, error))
+    if (!copyDocumentObjects([self managedObjectContext], absoluteURL, storeType, nil, error))
         return NO;
     if (saveOperation == NSSaveToOperation || saveOperation == NSAutosaveElsewhereOperation)
         return YES;
-    [_context reset];
+    [[self managedObjectContext] reset];
     for (NSPersistentStore *old in [[[coordinator persistentStores] copy] autorelease])
         [coordinator removePersistentStore: old error: NULL];
     return [self configurePersistentStoreCoordinatorForURL: absoluteURL ofType: typeName
