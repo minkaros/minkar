@@ -1,10 +1,9 @@
 # The libraries each designated app requires (not only weakly) that the
 # tree lacks, read from the load commands of its binaries by
-# tools/compat/bc-gate.py --update on ?. Source of a section of
+# tools/compat/bc-gate.py --update on 1c14d45320. Source of a section of
 # Docs/Compatibility.md ("bmake progress").
 app	result	missing	libraries
 KeePassXC	window	0	
-IINA	window	0	
 Cyberduck	window	0	
 UTM	no-load	1	libsasl2.2.dylib
 VSCodium	window	0	
