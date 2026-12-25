@@ -732,14 +732,53 @@ static NSError *unsupportedError(void) {
    completeLater(completionHandler,status==noErr ? nil : [NSError errorWithDomain:NSOSStatusErrorDomain code:status userInfo:nil]);
 }
 
--(void)setDefaultApplicationAtURL:(NSURL *)applicationURL toOpenContentType:(UTType *)contentType completionHandler:(void (^)(NSError *error))completionHandler {
-   NSUnimplementedMethod();
-   completeLater(completionHandler,unsupportedError());
+/* API 21. The user's own choice for a type, kept by LaunchServices as for a
+   scheme (above), for the user who asks. Not every type may be changed:
+   executables and applications open as themselves, so the change is refused;
+   and HTML, the web browser's own type, is left as the web schemes are,
+   refused as if the user declined, until Minkar can ask the user. */
+static void setDefaultApplicationForType(NSURL *applicationURL,NSString *type,void (^completionHandler)(NSError *error)) {
+   NSString *identifier=applicationURL ? [[NSBundle bundleWithURL:applicationURL] bundleIdentifier] : nil;
+   OSStatus status;
+
+   if(identifier==nil || [type length]==0)
+    status=kLSApplicationNotFoundErr;
+   else if(UTTypeConformsTo((CFStringRef)type,kUTTypeExecutable) || UTTypeConformsTo((CFStringRef)type,kUTTypeApplication)) {
+    completeLater(completionHandler,unsupportedError());
+    return;
+   }
+   else if(UTTypeConformsTo((CFStringRef)type,kUTTypeHTML)) {
+    NSLog(@"NSWorkspace: %@ not made the handler of %@: the user is not asked yet",identifier,type);
+    completeLater(completionHandler,[NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
+    return;
+   }
+   else {
+    CFStringRef cfType=CFStringCreateWithCString(NULL,[type UTF8String],kCFStringEncodingUTF8);
+    CFStringRef cfIdentifier=CFStringCreateWithCString(NULL,[identifier UTF8String],kCFStringEncodingUTF8);
+
+    status=(cfType && cfIdentifier) ? LSSetDefaultRoleHandlerForContentType(cfType,kLSRolesAll,cfIdentifier) : kLSApplicationNotFoundErr;
+    if(cfType!=NULL)
+     CFRelease(cfType);
+    if(cfIdentifier!=NULL)
+     CFRelease(cfIdentifier);
+   }
+   completeLater(completionHandler,status==noErr ? nil : [NSError errorWithDomain:NSOSStatusErrorDomain code:status userInfo:nil]);
 }
 
+-(void)setDefaultApplicationAtURL:(NSURL *)applicationURL toOpenContentType:(UTType *)contentType completionHandler:(void (^)(NSError *error))completionHandler {
+   setDefaultApplicationForType(applicationURL,[(id)contentType identifier],completionHandler);
+}
+
+/* The type of the file, as typeOfFile:error: tells it. */
 -(void)setDefaultApplicationAtURL:(NSURL *)applicationURL toOpenContentTypeOfFileAtURL:(NSURL *)url completionHandler:(void (^)(NSError *error))completionHandler {
-   NSUnimplementedMethod();
-   completeLater(completionHandler,unsupportedError());
+   NSError  *error=nil;
+   NSString *type=[url isFileURL]?[self typeOfFile:[url path] error:&error]:nil;
+
+   if(type==nil){
+    completeLater(completionHandler,(error!=nil)?error:[NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadNoSuchFileError userInfo:nil]);
+    return;
+   }
+   setDefaultApplicationForType(applicationURL,type,completionHandler);
 }
 
 -(void)setDefaultApplicationAtURL:(NSURL *)applicationURL toOpenFileAtURL:(NSURL *)url completionHandler:(void (^)(NSError *error))completionHandler {
