@@ -281,6 +281,64 @@ the Information Property List Key Reference, `NSApplication`, `NSResponder`,
 - **Tests:** `/usr/local/tests/services/services-test.sh` with its own provider and
   requestor apps (`Frameworks/AppKit/tests/services`), run in the desktop session.
 
+### 3.8 Accessibility between processes
+
+From the public documentation (`AXUIElement`, `AXObserver`, `AXIsProcessTrustedWithOptions`,
+the NSAccessibility protocols and constants, `NSAccessibilityPostNotification`) and the uses
+of the designated apps (group cr/accessibility).
+
+- **Transport.** accessibilityd (`CoreServices/accessibilityd`, a root launchd daemon,
+  service `org.minkar.accessibility`) is the only process with a send right to the port each
+  AppKit app answers on: `-[NSApplication finishLaunching]` creates it and registers it
+  (`Frameworks/AppKit/NSAccessibilityServer.m`). A client's `AXUIElement` call goes to
+  accessibilityd with a reply right of the client's; when the client may make it, the
+  request is forwarded to the app with that reply right, and the app answers the client
+  directly, on its main thread (common, tracking and modal modes). Every send to an app is
+  made without waiting; the client waits at most its messaging timeout (6 seconds unless set,
+  `AXUIElementSetMessagingTimeout`), so an app that does not answer never holds the client or
+  the daemon (`kAXErrorCannotComplete`). A request a process makes about itself on its main
+  thread is answered in place. The messages are `Frameworks/ApplicationServices/AXWire.h`.
+- **Elements.** An element is the app's pid and a number the app gives the object the first
+  time it names it; the application is 0. AppKit gives the standard classes their roles,
+  values, children, parents, frames, actions (`AXPress`, `AXRaise`, increment and decrement)
+  and settable attributes; ignored elements are skipped in children and parents as
+  `NSAccessibilityUnignoredChildren` does; positions are in the top-left space of the main
+  screen. The system-wide element answers its focused application and focused element, and
+  the element at a point (the front window there, by the window list, then its app).
+- **Observers.** `AXObserverAddNotification` gives the app a send right to the observer's
+  port; the app keeps the registration (by element, or on the application for every element)
+  and sends each notification, with or without its user info, straight to the observers
+  registered for it, without waiting. With none registered, posting returns at once and sends
+  no message. AppKit posts by itself: window created (first shown), moved, resized, main, key,
+  miniaturized and back; focused element; application activated, deactivated, hidden, shown;
+  menu opened and closed (`kAXMenuOpenedNotification`, `kAXMenuClosedNotification`); element
+  destroyed (when the object is freed, or the window closes); the value of cells and text
+  views; the selected text. Announcements (`AXAnnouncementRequested`) reach observers like any
+  other notification; there is no screen reader.
+- **Permission.** Without the user's permission every request about another process is
+  refused with `kAXErrorAPIDisabled`, and `AXIsProcessTrusted` says NO; a process may always
+  ask about its own elements. The permission is a list of designated code signing requirements
+  in `/private/var/db/accessibility/Trusted.plist` (root's, 0600, in a 0700 directory of
+  root's); a file of anyone else's, or that others may write, trusts nobody. accessibilityd
+  checks each client by the audit token of its message (`SecCodeCopyGuestWithAttributes`,
+  `SecCodeCheckValidity`): its signature as the kernel holds it, not its path or name, so a
+  copy with another signature is not trusted, and unsigned code never is. The app must also
+  run as the same user, in the same audit session. When the list changes, the clients that
+  lost the permission lose their registrations. No setting, variable or entitlement changes
+  any of this. A password field (`NSSecureTextField`, or the `AXSecureTextField` subrole) gives
+  no text: its value, selected text, character count and ranges answer `kAXErrorNoValue`, and
+  its notifications carry no user info.
+- **Asking the user.** `AXIsProcessTrustedWithOptions` with `kAXTrustedCheckOptionPrompt`
+  answers as without it, and records the request (`accessibilityctl requests`); the window
+  that asks the user belongs to the system settings and is not written yet (a noisy stub).
+- **Administration.** `/usr/sbin/accessibilityctl` (root only): `grant PATH`,
+  `revoke PATH|IDENTIFIER`, `reset`, `list`, `requests`. It writes the file atomically and
+  tells accessibilityd.
+- **Not done:** the settings pane that grants the permission, a screen reader, event taps,
+  text markers, apps of Minkar's that do not use AppKit.
+- **Tests:** `/usr/local/tests/accessibility/ax-test.sh` with its own app and client
+  (`CoreServices/accessibilityd/tests`), run as root in the desktop session.
+
 ## 4. Dock and Files
 
 Files is Minkar's own file manager; the Dock has its own core, with the reference
