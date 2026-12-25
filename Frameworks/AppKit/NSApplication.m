@@ -740,27 +740,24 @@ BOOL _NSApplicationWindowOrderingPrevented(void) {
    windowOrderingPrevented=YES;
 }
 
+/* The delegate is not kept (its property is weak), so it may be freed
+   before setDelegate: lets it go (Electron frees its own first, at the end
+   of the app). It is taken off the notifications by its address, without
+   being sent anything. */
+static id registeredDelegate;
+static BOOL delegateIsWeak;
+extern id objc_storeWeak(id *location,id object);
+
 -(void)unregisterDelegate {
-    if([_delegate respondsToSelector:@selector(applicationWillFinishLaunching:)]){
-        [[NSNotificationCenter defaultCenter] removeObserver:_delegate
-                                                     name:NSApplicationWillFinishLaunchingNotification object:self];
-    }
-    if([_delegate respondsToSelector:@selector(applicationDidFinishLaunching:)]){
-        [[NSNotificationCenter defaultCenter] removeObserver:_delegate
-                                                     name:NSApplicationDidFinishLaunchingNotification object:self];
-    }
-    if([_delegate respondsToSelector:@selector(applicationDidBecomeActive:)]){
-        [[NSNotificationCenter defaultCenter] removeObserver:_delegate
-                                                     name: NSApplicationDidBecomeActiveNotification object:self];
-    }
-    if([_delegate respondsToSelector:@selector(applicationWillTerminate:)]){
-        [[NSNotificationCenter defaultCenter] removeObserver:_delegate
-                                                     name: NSApplicationWillTerminateNotification object:self];
-    }
-    if([_delegate respondsToSelector:@selector(applicationDidChangeScreenParameters:)]){
-        [[NSNotificationCenter defaultCenter] removeObserver:_delegate
-            name:NSApplicationDidChangeScreenParametersNotification object:self];
-    }
+    NSNotificationCenter *center=[NSNotificationCenter defaultCenter];
+    NSString *names[]={ NSApplicationWillFinishLaunchingNotification, NSApplicationDidFinishLaunchingNotification,
+        NSApplicationDidBecomeActiveNotification, NSApplicationWillTerminateNotification,
+        NSApplicationDidChangeScreenParametersNotification };
+
+    if(registeredDelegate!=nil)
+        for(size_t i=0;i<sizeof(names)/sizeof(names[0]);i++)
+            [center removeObserver:registeredDelegate name:names[i] object:self];
+    registeredDelegate=nil;
 }
 
 -(void)registerDelegate {
@@ -793,9 +790,18 @@ BOOL _NSApplicationWindowOrderingPrevented(void) {
 }
 
 -(void)setDelegate:delegate {
-    if (delegate != _delegate) {
+    if (delegate != _delegate || (delegate == nil && registeredDelegate != nil)) {
         [self unregisterDelegate];
-        _delegate=delegate;
+        /* _delegate reads nil once the delegate is freed. */
+        if(delegateIsWeak)
+            objc_storeWeak(&_delegate,nil);
+        SEL ask=sel_registerName("allowsWeakReference");
+        delegateIsWeak=[delegate respondsToSelector:ask] && ((BOOL (*)(id,SEL))objc_msgSend)(delegate,ask);
+        if(delegateIsWeak)
+            objc_storeWeak(&_delegate,delegate);
+        else
+            _delegate=delegate;
+        registeredDelegate=delegate;
         [self registerDelegate];
     }
 }
