@@ -235,26 +235,29 @@ device_disk(io_service_t dev, char *name, size_t len, int tries)
 	return (false);
 }
 
-/* The image device whose disk is diskN. */
+/* The image device under diskN, whose own disk's name replaces it: a volume
+ * of an APFS container is on a disk of its own (disk6s1), made from a
+ * partition of the image's (disk5s1). */
 static io_service_t
-find_device(const char *disk)
+find_device(char *disk, size_t len)
 {
-	io_iterator_t it;
-	io_service_t dev, found = MACH_PORT_NULL;
-	char name[64];
+	io_registry_entry_t e = IOServiceGetMatchingService(
+	    kIOMasterPortDefault, IOBSDNameMatching(kIOMasterPortDefault, 0,
+	    disk)), up;
 
-	if (IOServiceGetMatchingServices(kIOMasterPortDefault,
-	    IOServiceMatching("MinkarDiskImageDevice"), &it) != KERN_SUCCESS)
-		return (MACH_PORT_NULL);
-	while (found == MACH_PORT_NULL && (dev = IOIteratorNext(it)) != 0) {
-		if (device_disk(dev, name, sizeof(name), 1) &&
-		    strcmp(name, disk) == 0)
-			found = dev;
-		else
-			IOObjectRelease(dev);
+	while (e != MACH_PORT_NULL &&
+	    !IOObjectConformsTo(e, "MinkarDiskImageDevice")) {
+		if (IORegistryEntryGetParentEntry(e, kIOServicePlane, &up) !=
+		    KERN_SUCCESS)
+			up = MACH_PORT_NULL;
+		IOObjectRelease(e);
+		e = up;
 	}
-	IOObjectRelease(it);
-	return (found);
+	if (e != MACH_PORT_NULL && !device_disk(e, disk, len, 1)) {
+		IOObjectRelease(e);
+		e = MACH_PORT_NULL;
+	}
+	return (e);
 }
 
 static bool
@@ -953,7 +956,7 @@ detach(const char *arg, bool force)
 	int n, i;
 
 	if (!whole_disk(arg, disk, sizeof(disk)) ||
-	    (svc = find_device(disk)) == MACH_PORT_NULL) {
+	    (svc = find_device(disk, sizeof(disk))) == MACH_PORT_NULL) {
 		fprintf(stderr, "hdiutil: detach failed - No such file or "
 		    "directory\n");
 		return (1);
