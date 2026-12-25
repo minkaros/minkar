@@ -17,6 +17,7 @@ SRCS =	directoryd.c odapi.c schema.c
 MAN =
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-incompatible-sysroot -Wno-nullability-completeness -fblocks \
+	-I${ROOT_SOURCE_DIR}/Frameworks/Security/minkar \
 	-I${ROOT_SOURCE_DIR}/Frameworks/OpenDirectory/Core \
 	-F${MINKAR_SDKROOT}/System/Library/Frameworks/OpenDirectory.framework/Frameworks \
 	-I${ROOT_SOURCE_DIR}/BSD/lib/libpw -include pw_compat.h \

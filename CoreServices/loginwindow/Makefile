@@ -22,6 +22,7 @@ MAN =
 LS_FRAMEWORKS = ${MINKAR_SDKROOT}/System/Library/Frameworks/CoreServices.framework/Frameworks
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -Wno-incompatible-sysroot -F${LS_FRAMEWORKS} \
+	-I${ROOT_SOURCE_DIR}/Frameworks/Security/minkar \
 	-F${MINKAR_SDKROOT}/System/Library/PrivateFrameworks
 LDFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-fuse-ld=${LD} -F${MINKAR_SDKROOT}/System/Library/PrivateFrameworks

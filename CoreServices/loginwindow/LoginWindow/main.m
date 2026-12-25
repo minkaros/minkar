@@ -27,6 +27,7 @@
 
 #import <AppKit/AppKit.h>
 #import <OpenDirectory/OpenDirectory.h>
+#include "KeychainTell.h"
 #include <IOKit/pwr_mgt/IOPMLib.h>
 #include <os/log.h>
 #include <pwd.h>
@@ -851,6 +852,11 @@ typedef enum { PowerSleep, PowerRestart, PowerShutDown } PowerKind;
 
     if (record != nil && [record verifyPassword:password error:&error]) {
         os_log_info(OS_LOG_DEFAULT, "login window: verified %{public}s", [[record recordName] UTF8String]);
+        /* The user's keychain opens with it (ADR 0009); no longer waited for
+           than this if it does not. */
+        struct passwd *account = getpwnam([[record recordName] UTF8String]);
+        if (account != NULL)
+            KeychainTell("login", account->pw_uid, [password UTF8String], NULL, NULL, 5);
         if (_lockUser != nil)
             printf("unlock\n");
         else

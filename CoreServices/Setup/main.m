@@ -19,6 +19,7 @@
  */
 
 #import <AppKit/AppKit.h>
+#include "KeychainTell.h"
 #import <Carbon/Carbon.h>
 #import <SystemConfiguration/SystemConfiguration.h>
 #include <errno.h>
@@ -490,6 +491,11 @@ static NSString *networkState(void)
     /* Set up: not again; the administrator logs in. */
     [[NSData data] writeToFile:SETUP_DONE atomically:YES];
     os_log(OS_LOG_DEFAULT, "setup: done, %{public}s logs in", [name UTF8String]);
+    /* The new account's keychain, made with its password (ADR 0009): this
+       login does not ask for it again. */
+    struct passwd *account = getpwnam([name UTF8String]);
+    if (account != NULL)
+        KeychainTell("login", account->pw_uid, [[_password stringValue] UTF8String], NULL, NULL, 5);
     printf("user %s\n", [name UTF8String]);
     fflush(stdout);
     exit(0);
