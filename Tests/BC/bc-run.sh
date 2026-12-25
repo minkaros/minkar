@@ -134,6 +134,9 @@ check_menus() {
 	# answered no, as a user would, before the windows are counted.
 	"$keys" esc; sleep 2
 	settle
+	# Until the app has its own menus: VSCodium starts with an app menu
+	# whose one item is Quit, and it was chosen here.
+	type "ready_$name" > /dev/null 2>&1 && "ready_$name"
 	n=$(visible)
 	# The keys go once more if no window came: on a loaded machine a key
 	# can reach the menu bar before its menu is open (VLC, 18 Dec 2026,
@@ -305,6 +308,7 @@ action_LibreOffice() {
 	echo "a text document typed into and saved"
 }
 
+ready_VSCodium() { wait_for 30 titled Welcome; sleep 6; }
 action_VSCodium() {
 	# Opened as from Files: its window takes the file's name before the
 	# editor is there (it crashed as it came, 24 Dec 2026), so what is
@@ -312,8 +316,11 @@ action_VSCodium() {
 	user_file note.txt "hello
 "
 	as_user "open -a '$app' '$work/note.txt'" > /dev/null 2>&1
-	wait_for 30 titled note.txt || { echo "the file's window did not open (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
-	sleep 12
+	# In a window with no folder it asks whether to open a file it was not
+	# told to trust: Open, its default button, as a user would.
+	wait_for 10 titled note.txt || "$keys" return
+	wait_for 20 titled note.txt || { echo "the file's window did not open (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	sleep 8
 	"$keys" text:minkar; sleep 1
 	"$keys" cmd+s
 	wait_for 10 grep -q '^minkarhello$' "$work/note.txt" ||
