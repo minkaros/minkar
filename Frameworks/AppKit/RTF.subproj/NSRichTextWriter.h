@@ -19,6 +19,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - initWithAttributedString:(NSAttributedString *)attributedString range:(NSRange)range;
 
 + (NSData *)dataWithAttributedString:(NSAttributedString *)attributedString range:(NSRange)range;
+/* Minkar: RTFD's text; the attachments' files are added to wrappers by name. */
++ (NSData *)RTFDTextWithAttributedString:(NSAttributedString *)attributedString range:(NSRange)range fileWrappers:(NSMutableDictionary *)wrappers;
 
 @property (readonly, strong) NSData *generateData;
 

@@ -13,6 +13,9 @@
 #import <AppKit/NSFontManager.h>
 #import <AppKit/NSAttributedString.h>
 #import <AppKit/NSParagraphStyle.h>
+#import <AppKit/NSTextAttachment.h>
+#import <AppKit/NSFileWrapper.h>
+#import <objc/runtime.h>
 
 @implementation NSRichTextWriter
 
@@ -51,7 +54,7 @@
     
     [_string getCharacters:buffer range:range];
     for(i=0;i<range.length;i++){
-        if(buffer[i]=='\n' || buffer[i]=='\\')
+        if(buffer[i]=='\n' || buffer[i]=='\\' || buffer[i]=='{' || buffer[i]=='}')
             ansiLength+=2;
         else if(buffer[i]>127)
             ansiLength+=9; // unicode is encoded as '\uXXXXXX?'
@@ -66,9 +69,11 @@
             ansi[ansiLength++]='\\';
             ansi[ansiLength++]='\n';
         }
-        else if(code=='\\'){
+        else if(code=='\\' || code=='{' || code=='}'){
+            /* Minkar: braces are escaped too, as RTF requires, so that text
+               with them is read back as it was. */
             ansi[ansiLength++]='\\';
-            ansi[ansiLength++]='\\';
+            ansi[ansiLength++]=code;
         }
         else if(code>127){
             // "= \u<code>?" where "?" is a substitution char for readers not supporting
@@ -82,6 +87,54 @@
     }
     
     [_data appendBytes:ansi length:ansiLength];
+}
+
+/* Minkar: RTFD's text (RTFDFileWrapperFromRange:documentAttributes:): each
+   attachment character whose attachment has a file is written as a
+   NeXTGraphic group naming the file, which goes beside the text in the
+   package under that name; NSRichTextReader reads such a group back as the
+   attachment (the name up to the next control word). The size is the cell's,
+   in twips. Other characters of the range are written as text. */
+static char fileWrappersKey;
+
+-(void)appendAttachment:(NSTextAttachment *)attachment range:(NSRange)range fileWrappers:(NSMutableDictionary *)wrappers {
+    NSFileWrapper *wrapper=[attachment fileWrapper];
+    NSUInteger     i;
+
+    for(i=range.location;i<NSMaxRange(range);i++){
+        if([_string characterAtIndex:i]!=NSAttachmentCharacter || wrapper==nil){
+            [self appendStringFromRange:NSMakeRange(i,1)];
+            continue;
+        }
+        NSString *name=[wrapper preferredFilename];
+        NSString *base,*extension;
+        NSUInteger counter=1;
+        NSSize    size=[[attachment attachmentCell] cellSize];
+
+        if([name length]==0)
+            name=[wrapper filename];
+        if([name length]==0 || [name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"\\{}/"]].location!=NSNotFound)
+            name=@"Attachment";
+        base=[name stringByDeletingPathExtension];
+        extension=[name pathExtension];
+        while([wrappers objectForKey:name]!=nil && [wrappers objectForKey:name]!=wrapper)
+            name=[NSString stringWithFormat:@"%@ %lu%@%@",base,(unsigned long)counter++,[extension length]?@".":@"",extension];
+        [wrappers setObject:wrapper forKey:name];
+        [self appendCString:"{{\\NeXTGraphic "];
+        [self appendCString:[name UTF8String]];
+        [self appendCString:[[NSString stringWithFormat:@" \\width%ld \\height%ld}}",(long)(size.width*20),(long)(size.height*20)] UTF8String]];
+    }
+}
+
++(NSData *)RTFDTextWithAttributedString:(NSAttributedString *)attributedString range:(NSRange)range fileWrappers:(NSMutableDictionary *)wrappers {
+    NSRichTextWriter *writer=[[self alloc] initWithAttributedString:attributedString range:range];
+    NSData           *result;
+
+    objc_setAssociatedObject(writer,&fileWrappersKey,wrappers,OBJC_ASSOCIATION_RETAIN);
+    result=[[[writer generateData] retain] autorelease];
+    objc_setAssociatedObject(writer,&fileWrappersKey,nil,OBJC_ASSOCIATION_RETAIN);
+    [writer release];
+    return result;
 }
 
 -(void)writeRichText {
@@ -288,7 +341,13 @@
             [self appendCString:[fontSize UTF8String]];
         }
         
-        [self appendStringFromRange:effectiveRange];
+        NSTextAttachment *attachment=[attributes objectForKey:NSAttachmentAttributeName];
+        NSMutableDictionary *wrappers=objc_getAssociatedObject(self,&fileWrappersKey);
+
+        if(attachment!=nil && wrappers!=nil)
+            [self appendAttachment:attachment range:effectiveRange fileWrappers:wrappers];
+        else
+            [self appendStringFromRange:effectiveRange];
         
         location=NSMaxRange(effectiveRange);
     }
