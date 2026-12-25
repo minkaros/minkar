@@ -23,6 +23,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSAttributedString.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSGraphicsContext.h>
+#import <AppKit/NSGraphicsStyle.h>
 
 NSString * const NSToolbarCustomizeToolbarItemIdentifier=@"NSToolbarCustomizeToolbarItem";
 NSString * const NSToolbarFlexibleSpaceItemIdentifier=@"NSToolbarFlexibleSpaceItem";
@@ -31,6 +32,9 @@ NSString * const NSToolbarSeparatorItemIdentifier=@"NSToolbarSeparatorItem";
 NSString * const NSToolbarShowColorsItemIdentifier=@"NSToolbarShowColorsItem";
 NSString * const NSToolbarShowFontsItemIdentifier=@"NSToolbarShowFontsItem";
 NSString * const NSToolbarSpaceItemIdentifier=@"NSToolbarSpaceItem";
+
+/* The room left and right of a title shown in an item's place. */
+static const CGFloat kTitleInset=8;
 
 extern NSSize _NSToolbarSizeRegular;
 extern NSSize _NSToolbarSizeSmall;
@@ -391,8 +395,6 @@ extern NSSize _NSToolbarIconSizeSmall;
    _title=title;
    if([_view respondsToSelector:@selector(setTitle:)])
     [(id)_view setTitle:title];
-   else if(_view==nil)
-    NSUnimplementedMethod();	/* an item without a view does not show it yet */
    [self _didChange];
 }
 
@@ -406,8 +408,6 @@ extern NSSize _NSToolbarIconSizeSmall;
    _bordered=bordered;
    if([_view respondsToSelector:@selector(setBordered:)])
     [(id)_view setBordered:bordered];
-   else if(_view==nil)
-    NSUnimplementedMethod();	/* an item without a view draws no border yet */
    [self _didChange];
 }
 
@@ -523,6 +523,15 @@ extern NSSize _NSToolbarIconSizeSmall;
    NSSize labelSize=[_label sizeWithAttributes:[_toolbar _labelAttributesForSizeMode:sizeMode]];
    labelSize.width+=8; // label margins
 
+   /* Minkar: an item without a view or an image shows its title in its
+      place (drawInRect:highlighted:), as wide as the title needs. */
+   if([self view]==nil && [self image]==nil && [_title length]>0){
+    CGFloat titleWidth=[_title sizeWithAttributes:[_toolbar _labelAttributesForSizeMode:sizeMode]].width+2*kTitleInset;
+
+    if(result.width<titleWidth)
+     result.width=titleWidth;
+   }
+
    switch (displayMode) {
     case NSToolbarDisplayModeIconOnly:
      break;
@@ -626,6 +635,28 @@ extern NSSize _NSToolbarIconSizeSmall;
 
         imageRect.origin.y=bounds.origin.y+labelHeight;
         imageRect.origin.x=bounds.origin.x+floor((bounds.size.width-imageRect.size.width)/2);
+        /* Minkar: a bordered item without a view of its own is drawn as a
+           button behind its image, and one without an image shows its title
+           there (the documentation of NSToolbarItem's bordered and title). */
+        if(_bordered){
+         NSRect bezel=NSMakeRect(bounds.origin.x+1,imageRect.origin.y,MAX(0,bounds.size.width-2),imageRect.size.height);
+
+         if(highlighted)
+          [[_enclosingView graphicsStyle] drawPushButtonPressedInRect:bezel];
+         else
+          [[_enclosingView graphicsStyle] drawPushButtonNormalInRect:bezel defaulted:NO];
+        }
+        if(image==nil && [_title length]>0){
+         NSMutableDictionary *titleAttributes=[NSMutableDictionary dictionaryWithDictionary:[_toolbar _labelAttributes]];
+         NSRect               titleRect;
+
+         [titleAttributes setObject:[self isEnabled]?[NSColor controlTextColor]:[NSColor disabledControlTextColor] forKey:NSForegroundColorAttributeName];
+         titleRect.size=[_title sizeWithAttributes:titleAttributes];
+         titleRect.size.width=MIN(titleRect.size.width,MAX(0,bounds.size.width-2*kTitleInset));
+         titleRect.origin.x=bounds.origin.x+floor((bounds.size.width-titleRect.size.width)/2);
+         titleRect.origin.y=imageRect.origin.y+floor((imageRect.size.height-titleRect.size.height)/2);
+         [_title _clipAndDrawInRect:titleRect withAttributes:titleAttributes];
+        }
         /* Disabled: the icon dimmed, in a layer of its own so the dimming
            falls only on it; the clip ends with it. */
         if ([self isEnabled] == NO) {
