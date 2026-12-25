@@ -21,6 +21,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     [super initWithPickerMask:mask colorPanel:colorPanel];
     [colorBrowser setCellClass:[NSBrowserCellColorList class]];
 
+    /* Minkar: the nib's box kept its default title, drawn over the
+       pop-up of lists. */
+    for (NSView *view = [colorListPopUp superview]; view != nil; view = [view superview])
+        if ([view isKindOfClass:[NSBox class]]) {
+            [(NSBox *)view setTitlePosition:NSNoTitle];
+            break;
+        }
+
     [colorListPopUp removeAllItems];
     while ((colorList = [colorListsEnumerator nextObject])!=nil)
         [self attachColorList:colorList];
@@ -106,11 +114,11 @@ static NSMutableArray *attachedLists(NSColorPickerColorList *picker) {
 {
 }
 
-- (void)setMode:(NSInteger)mode
+- (void)setMode:(NSColorPanelMode)mode
 {
 }
 
-- (BOOL)supportsMode:(NSInteger)mode
+- (BOOL)supportsMode:(NSColorPanelMode)mode
 {
     return mode == NSColorListModeColorPanel;
 }
