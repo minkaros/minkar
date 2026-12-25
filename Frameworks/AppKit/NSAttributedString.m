@@ -115,13 +115,29 @@ NSString * const NSSpellingStateAttributeName=@"NSSpellingStateAttributeName"; /
    return [[[self alloc] initWithString:string attributes:attributes] autorelease];
 }
 
-/* A document's text in one of the types read here: RTF, HTML or plain
-   text, as the options name it or as its data starts. RTFD and the
-   office formats are not read yet. */
+/* The office documents and web archives (NSAttributedStringDocuments.m). */
+extern NSAttributedString *_NSAttributedStringFromOpenDocument(NSData *data,NSError **error);
+extern NSAttributedString *_NSAttributedStringFromOfficeOpenXML(NSData *data,NSError **error);
+extern NSData *_NSOpenDocumentFromAttributedString(NSAttributedString *string,NSRange range);
+extern NSData *_NSOfficeOpenXMLFromAttributedString(NSAttributedString *string,NSRange range);
+extern BOOL _NSDataIsWebArchive(NSData *data);
+extern NSData *_NSWebArchiveMainResource(NSData *data,BOOL *isPlainText,NSError **error);
+extern NSData *_NSWebArchiveFromHTML(NSData *html);
+extern NSString *_NSOfficeTypeOfZip(NSData *data,NSString *openDocument,NSString *officeOpenXML);
+
+/* A document's text in one of the types read here: RTF, HTML, plain
+   text, OpenDocument text, Office Open XML and web archives, as the
+   options name it or as its data starts. RTFD and the binary Word format
+   are not read yet. */
 static NSString *documentTypeOfData(NSData *data) {
    const char *bytes=[data bytes];
    NSUInteger  length=[data length],i=0;
+   NSString   *office=_NSOfficeTypeOfZip(data,NSOpenDocumentTextDocumentType,NSOfficeOpenXMLTextDocumentType);
 
+   if(office!=nil)
+    return office;
+   if(_NSDataIsWebArchive(data))
+    return NSWebArchiveTextDocumentType;
    if(length>=5 && memcmp(bytes,"{\\rtf",5)==0)
     return NSRTFTextDocumentType;
    while(i<length && (bytes[i]==' ' || bytes[i]=='\t' || bytes[i]=='\n' || bytes[i]=='\r'))
@@ -149,7 +165,31 @@ static NSError *readError(NSInteger code) {
    if(type==nil)
     type=documentTypeOfData(data);
 
-   if([type isEqualToString:NSRTFTextDocumentType])
+   if([type isEqualToString:NSWebArchiveTextDocumentType]){
+    BOOL    plain=NO;
+    NSData *main=_NSWebArchiveMainResource(data,&plain,error);
+
+    if(main==nil){
+     [self release];
+     return nil;
+    }
+    string=plain?[[[NSAttributedString alloc] initWithString:[[[NSString alloc] initWithData:main encoding:NSUTF8StringEncoding] autorelease]
+                     attributes:[options objectForKey:NSDefaultAttributesDocumentOption]] autorelease]
+                :[NSHTMLReader attributedStringWithHTML:main baseURL:[options objectForKey:NSBaseURLDocumentOption] documentAttributes:NULL];
+   }
+   else if([type isEqualToString:NSOpenDocumentTextDocumentType] || [type isEqualToString:NSOfficeOpenXMLTextDocumentType]){
+    NSError *failure=nil;
+
+    string=[type isEqualToString:NSOpenDocumentTextDocumentType]?_NSAttributedStringFromOpenDocument(data,&failure)
+                                                                 :_NSAttributedStringFromOfficeOpenXML(data,&failure);
+    if(string==nil){
+     if(error!=NULL)
+      *error=failure;
+     [self release];
+     return nil;
+    }
+   }
+   else if([type isEqualToString:NSRTFTextDocumentType])
     string=[NSRichTextReader attributedStringWithData:data];
    else if([type isEqualToString:NSHTMLTextDocumentType])
     string=[NSHTMLReader attributedStringWithHTML:data baseURL:[options objectForKey:NSBaseURLDocumentOption] documentAttributes:NULL];
@@ -269,6 +309,12 @@ static NSError *readError(NSInteger code) {
      type=NSHTMLTextDocumentType;
     else if([extension isEqualToString:@"txt"] || [extension isEqualToString:@"text"])
      type=NSPlainTextDocumentType;
+    else if([extension isEqualToString:@"odt"])
+     type=NSOpenDocumentTextDocumentType;
+    else if([extension isEqualToString:@"docx"])
+     type=NSOfficeOpenXMLTextDocumentType;
+    else if([extension isEqualToString:@"webarchive"])
+     type=NSWebArchiveTextDocumentType;
     if(type!=nil){
      NSMutableDictionary *withType=[NSMutableDictionary dictionaryWithDictionary:options];
 
@@ -568,8 +614,10 @@ static NSData *HTMLData(NSAttributedString *self,NSRange range) {
    NSDocumentTypeDocumentAttribute: plain text (in the attributes' character
    encoding, UTF-8 when they give none), RTF, RTFD (as RTFDFromRange:
    gives it, the text without its attachments' files: a whole package is
-   RTFDFileWrapperFromRange:'s) and HTML. The other types are not written
-   yet: a noisy stub, and nil with an error. */
+   RTFDFileWrapperFromRange:'s), HTML, web archives (the HTML as the main
+   resource), OpenDocument text and Office Open XML. The other types (the
+   binary Word format, WordML, SimpleText) are not written yet: a noisy
+   stub, and nil with an error. */
 -(NSData *)dataFromRange:(NSRange)range documentAttributes:(NSDictionary *)attributes error:(NSError **)error {
    NSString *type=[attributes objectForKey:NSDocumentTypeDocumentAttribute];
    NSData   *result=nil;
@@ -591,6 +639,12 @@ static NSData *HTMLData(NSAttributedString *self,NSRange range) {
     result=[self RTFDFromRange:range documentAttributes:attributes];
    else if([type isEqualToString:NSHTMLTextDocumentType])
     result=HTMLData(self,range);
+   else if([type isEqualToString:NSWebArchiveTextDocumentType])
+    result=_NSWebArchiveFromHTML(HTMLData(self,range));
+   else if([type isEqualToString:NSOpenDocumentTextDocumentType])
+    result=_NSOpenDocumentFromAttributedString(self,range);
+   else if([type isEqualToString:NSOfficeOpenXMLTextDocumentType])
+    result=_NSOfficeOpenXMLFromAttributedString(self,range);
    else if(type!=nil)
     NSUnimplementedMethod();
 

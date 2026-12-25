@@ -25,6 +25,7 @@ SRCS = \
     NSServices.m \
     NSLayoutProfile.m \
     NSAttributedString.m \
+    NSAttributedStringDocuments.m \
     NSBezierPath.m \
     NSBitmapImageRep.m \
     NSBox.m \
