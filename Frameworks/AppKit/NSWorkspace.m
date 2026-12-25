@@ -741,6 +741,10 @@ static void askUserForDefault(const char *kind,NSString *value,NSURL *applicatio
       NSError *error=nil;
       switch(status){
        case kDefaultAppChanged:
+        /* The agent wrote LaunchServices' preferences (LSOpen.c's
+           org.minkar.LaunchServices); this process reads them again, so
+           LSCopyDefaultHandlerForURLScheme answers the new choice here too. */
+        CFPreferencesAppSynchronize(CFSTR("org.minkar.LaunchServices"));
         break;
        case kDefaultAppInvalid:
         error=[NSError errorWithDomain:NSOSStatusErrorDomain code:kLSApplicationNotFoundErr userInfo:nil];
