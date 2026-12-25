@@ -14,6 +14,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSAttributedString.h>
 #import <AppKit/NSStringDrawer.h>
 #import <AppKit/NSRaise.h>
+#import <AppKit/NSControl.h>
 
 @implementation NSBrowserCell
 
@@ -44,12 +45,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return _isLoaded;
 }
 
-/*
+/* Minkar: the cell's image, shown left of its title (NSCell keeps it). */
 -(NSImage *)image {
-   NSUnimplementedMethod();
-   return nil;
+   return _image;
 }
-*/
 
 -(NSImage *)alternateImage {
    return _alternateImage;
@@ -63,8 +62,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    _isLoaded=value;
 }
 
+/* Minkar: as the documentation of NSBrowserCell's image says, the image is
+   drawn left of the title: the cell stays a text cell (NSCell's setImage:
+   would make it an image cell, which shows no title). */
 -(void)setImage:(NSImage *)value {
-   NSUnimplementedMethod();
+   value=[value retain];
+   [_image release];
+   _image=value;
+   if([[self controlView] respondsToSelector:@selector(updateCellInside:)])
+    [(NSControl *)[self controlView] updateCellInside:self];
 }
 
 -(void)setAlternateImage:(NSImage *)value {
@@ -122,7 +128,9 @@ static BOOL emphasized(NSView *view){
    NSImage            *branchImage=[self branchImage];
    NSSize              branchImageSize=(branchImage==nil)?NSMakeSize(0,0):[branchImage size];
    NSPoint             branchImageOrigin=frame.origin;
-   NSImage            *image=[self image];
+   /* Highlighted, the alternate image when there is one (the documentation
+      of alternateImage). */
+   NSImage            *image=(([self isHighlighted] || [self state]) && [self alternateImage]!=nil)?[self alternateImage]:[self image];
    NSSize              imageSize=(image==nil)?NSMakeSize(0,0):[image size];
    NSPoint             imageOrigin=frame.origin;
    NSSize              titleSize=[title size];

@@ -65,6 +65,7 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
 @end
 
 @interface NSTextView()
+-(void)_correctWordBeforeIndex:(NSUInteger)index;
 -(void)_updateTypingAttributes;
 -(void)_replaceCharactersInRange:(NSRange)range
                       withString:(id)string
@@ -2940,6 +2941,14 @@ static char importsGraphicsKey;
     }
     [self _replaceCharactersInRange:range withString: object allowsTypingCoalescing:YES];
     [self didChangeText];
+    /* A word finished by what was typed: corrected if correction is on. */
+    if(_isAutomaticSpellingCorrectionEnabled && _processingKeyEvent && [replacementString length]>0){
+        unichar typed=[replacementString characterAtIndex:0];
+
+        if([[NSCharacterSet whitespaceAndNewlineCharacterSet] characterIsMember:typed] ||
+           [[NSCharacterSet punctuationCharacterSet] characterIsMember:typed])
+            [self _correctWordBeforeIndex:range.location];
+    }
     [self scrollRangeToVisible:[self selectedRange]];
 }
 
@@ -3658,20 +3667,46 @@ static char markedRangeKey;
     return _isAutomaticSpellingCorrectionEnabled;
 }
 
-/* Minkar: kept, and read back by isAutomaticSpellingCorrectionEnabled.
-   Minkar's text views never correct what is typed (no correction is
-   offered: NSSpellChecker), so turning it off has its whole effect, the
-   text stays as typed. Turning it on is a noisy stub: there is nothing
-   to turn on yet. */
+/* Minkar: as the documentation says, while it is on a word the user
+   finishes typing (with a space or a punctuation mark) is replaced by the
+   spell checker's correction for it (NSSpellChecker's
+   correctionForWordRange:..., _correctWordBeforeIndex: below). Minkar has
+   no spell engine installed yet, so the checker finds nothing to correct
+   and the text stays as typed. */
 -(void)setAutomaticSpellingCorrectionEnabled:(BOOL)value {
     _isAutomaticSpellingCorrectionEnabled=value;
-    if(value)
-     NSUnimplementedMethod();
 }
 
 -(void)toggleAutomaticSpellingCorrection:sender {
-    _isAutomaticSpellingCorrectionEnabled=!_isAutomaticSpellingCorrectionEnabled;
-    NSUnimplementedMethod();
+    [self setAutomaticSpellingCorrectionEnabled:!_isAutomaticSpellingCorrectionEnabled];
+}
+
+/* The word that ends just before index, corrected as the spell checker
+   proposes; nothing when it proposes nothing. */
+-(void)_correctWordBeforeIndex:(NSUInteger)index {
+    NSString  *text=[[self textStorage] string];
+    NSCharacterSet *letters=[NSCharacterSet letterCharacterSet];
+    NSUInteger start=index;
+    NSRange    word;
+    NSString  *correction;
+
+    while(start>0 && [letters characterIsMember:[text characterAtIndex:start-1]])
+     start--;
+    if(start==index)
+     return;
+    word=NSMakeRange(start,index-start);
+    correction=[[NSSpellChecker sharedSpellChecker] correctionForWordRange:word inString:text language:nil inSpellDocumentWithTag:[self spellCheckerDocumentTag]];
+    if([correction length]==0 || [correction isEqualToString:[text substringWithRange:word]])
+     return;
+    if([self shouldChangeTextInRange:word replacementString:correction]){
+     NSRange selection=[self selectedRange];
+
+     [self _replaceCharactersInRange:word withString:correction allowsTypingCoalescing:YES];
+     if(selection.location>=NSMaxRange(word))
+      selection.location+=[correction length]-word.length;
+     [self setSelectedRange:selection];
+     [self didChangeText];
+    }
 }
 
 -(NSTextCheckingTypes)enabledTextCheckingTypes {

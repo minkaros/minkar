@@ -12,6 +12,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSColorPickerSliders.h>
 #import <AppKit/NSColorPickerWheel.h>
 #import <AppKit/NSRaise.h>
+#import <objc/runtime.h>
 
 NSString * const NSColorPanelColorDidChangeNotification=@"NSColorPanelColorDidChangeNotification";
 
@@ -20,6 +21,65 @@ NSString * const NSColorPanelColorDidChangeNotification=@"NSColorPanelColorDidCh
 - (void)setColor:(NSColor*)color;
 
 @end
+
+/* Minkar: a panel's accessory view, below what the panel shows, as the
+   documentation of NSColorPanel's and NSSpellChecker's accessoryView says:
+   the panel grows by the view's height (and, if the view is wider, to its
+   width) and what it showed moves up; taking the view away undoes it. The
+   view is kept by an associated object, so no class changes its instance
+   variables. Shared with NSSpellChecker.m. */
+static char accessoryViewKey;
+
+NSView *_NSPanelAccessoryView(NSWindow *panel) {
+   return objc_getAssociatedObject(panel,&accessoryViewKey);
+}
+
+static void shiftSubviews(NSView *contentView,NSView *except,CGFloat dy) {
+   for(NSView *view in [contentView subviews])
+    if(view!=except){
+     NSPoint origin=[view frame].origin;
+
+     [view setFrameOrigin:NSMakePoint(origin.x,origin.y+dy)];
+    }
+}
+
+void _NSPanelSetAccessoryView(NSWindow *panel,NSView *view) {
+   NSView *old=_NSPanelAccessoryView(panel);
+   NSView *contentView=[panel contentView];
+   BOOL    autoresizes=[contentView autoresizesSubviews];
+   NSSize  size=[contentView frame].size,minSize=[panel contentMinSize];
+
+   if(old==view)
+    return;
+   [[old retain] autorelease];
+   [contentView setAutoresizesSubviews:NO];
+   if(old!=nil){
+    CGFloat height=NSHeight([old frame]);
+
+    [old removeFromSuperview];
+    shiftSubviews(contentView,nil,-height);
+    size.height-=height;
+    minSize.height=MAX(0,minSize.height-height);
+   }
+   objc_setAssociatedObject(panel,&accessoryViewKey,view,OBJC_ASSOCIATION_RETAIN);
+   if(view!=nil){
+    NSRect  frame=[view frame];
+
+    shiftSubviews(contentView,nil,NSHeight(frame));
+    size.height+=NSHeight(frame);
+    minSize.height+=NSHeight(frame);
+    if(NSWidth(frame)>size.width)
+     size.width=NSWidth(frame);
+    frame.origin=NSMakePoint(floor((size.width-NSWidth(frame))/2),0);
+    [view setFrame:frame];
+    [view setAutoresizingMask:NSViewMinXMargin|NSViewMaxXMargin|NSViewMaxYMargin];
+    [contentView addSubview:view];
+   }
+   [panel setContentSize:size];
+   [panel setContentMinSize:minSize];
+   [contentView setAutoresizesSubviews:autoresizes];
+   [contentView setNeedsDisplay:YES];
+}
 
 @implementation NSColorPanel
 
@@ -167,8 +227,7 @@ static NSUInteger    _pickerMask=0;
 }
 
 -(NSView *)accessoryView {
-   NSUnimplementedMethod();
-   return nil;
+   return _NSPanelAccessoryView(self);
 }
 
 -(void)setColorButtonClicked:sender {
@@ -222,7 +281,7 @@ static NSUInteger    _pickerMask=0;
 }
 
 -(void)setAccessoryView:(NSView *)view {
-   NSUnimplementedMethod();
+   _NSPanelSetAccessoryView(self,view);
 }
 
 -(void)setAction:(SEL)action {
@@ -233,12 +292,26 @@ static NSUInteger    _pickerMask=0;
    _target=target;
 }
 
+/* Minkar: as the documentation says, the list goes to (or leaves) every
+   color picker of the panel that shows color lists. The panel leaves its
+   color list picker out for now (awakeFromNib), so with none the call is
+   a noisy stub. */
 -(void)attachColorList:(NSColorList *)colorList {
-   NSUnimplementedMethod();
+   BOOL shown=NO;
+
+   for(NSColorPicker *picker in _colorPickers)
+    if([picker isKindOfClass:[NSColorPickerColorList class]]){
+     [picker attachColorList:colorList];
+     shown=YES;
+    }
+   if(!shown)
+    NSUnimplementedMethod();
 }
 
 -(void)detachColorList:(NSColorList *)colorList {
-   NSUnimplementedMethod();
+   for(NSColorPicker *picker in _colorPickers)
+    if([picker isKindOfClass:[NSColorPickerColorList class]])
+     [picker detachColorList:colorList];
 }
 
 -(void)_alphaChanged:sender {

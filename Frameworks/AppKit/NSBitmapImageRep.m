@@ -6,6 +6,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#include <string.h>
 #import <sys/param.h>
 #import <AppKit/NSBitmapImageRep-Private.h>
 #import <AppKit/NSGraphicsContextFunctions.h>
@@ -507,19 +508,52 @@ static NSNumber *frameDuration(CGImageSourceRef source,size_t index) {
    NSAssert(y>=0 && y<[self pixelsHigh],@"y out of bounds");
 
    [self createBitmapIfNeeded];
-   if(_isPlanar){
-    for(NSInteger i=0;i<_samplesPerPixel;i++)
-     pixel[i]=(_bitsPerSample==8)?_bitmapPlanes[i][_bytesPerRow*y+x]:0;
-    return;
-   }
-   if(_bitsPerSample!=8){
+   /* Minkar: samples of any integer size (the documentation of getPixel:
+      gives each sample as an integer of the rep's bits per sample): those
+      under 8 bits packed from each byte's high bit down, as TIFF and the
+      bitmap formats store them; 16 and 32 bits in the machine's byte order,
+      as a program that fills the planes with such integers writes them. In
+      planar data each plane holds one sample; the others are interleaved
+      after one another. Floating-point samples are no integers to give and
+      stay a noisy stub. */
+   if(_bitmapFormat&NSFloatingPointSamplesBitmapFormat){
     NSUnimplementedMethod();
     return;
    }
-   unsigned char *bits=_bitmapPlanes[0]+_bytesPerRow*y+(x*_bitsPerPixel)/8;
+   for(NSInteger i=0;i<_samplesPerPixel;i++){
+    unsigned char *row=_bitmapPlanes[_isPlanar?i:0]+_bytesPerRow*y;
+    NSUInteger     bit=_isPlanar?(NSUInteger)x*_bitsPerSample:(NSUInteger)x*_bitsPerPixel+(NSUInteger)i*_bitsPerSample;
+    unsigned char *at=row+bit/8;
 
-   for(NSInteger i=0;i<_samplesPerPixel;i++)
-    pixel[i]=bits[i];
+    switch(_bitsPerSample){
+     case 8:
+      pixel[i]=*at;
+      break;
+     case 16: {
+      uint16_t value;
+
+      memcpy(&value,at,sizeof(value));
+      pixel[i]=value;
+      break;
+     }
+     case 32: {
+      uint32_t value;
+
+      memcpy(&value,at,sizeof(value));
+      pixel[i]=value;
+      break;
+     }
+     case 1:
+     case 2:
+     case 4:
+      pixel[i]=(*at>>(8-_bitsPerSample-(bit%8)))&((1<<_bitsPerSample)-1);
+      break;
+     default:
+      NSUnimplementedMethod();
+      pixel[i]=0;
+      break;
+    }
+   }
 }
 
 -(void)setPixel:(NSUInteger[])pixel atX:(NSInteger)x y:(NSInteger)y

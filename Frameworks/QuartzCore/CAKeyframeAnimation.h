@@ -8,12 +8,22 @@
 #import <CoreGraphics/CGPath.h>
 
 CA_EXPORT NSString *const kCAAnimationLinear;
+CA_EXPORT NSString *const kCAAnimationDiscrete;
+CA_EXPORT NSString *const kCAAnimationPaced;
+CA_EXPORT NSString *const kCAAnimationCubic;
+CA_EXPORT NSString *const kCAAnimationCubicPaced;
+CA_EXPORT NSString *const kCAAnimationRotateAuto;
+CA_EXPORT NSString *const kCAAnimationRotateAutoReverse;
 
 /* An animation through a list of values. The renderer interpolates the
    values linearly between key times (spread evenly when keyTimes is nil),
-   each segment through its timing function when there are some. Other
-   calculation modes are interpolated linearly too; a path is kept but not
-   followed. */
+   each segment through its timing function when there are some; other
+   calculation modes are interpolated linearly too. A path, for a point
+   property, is followed instead of the values: its points are the key
+   frames, the time spread over them by the calculation mode (discrete
+   jumps from one to the next, paced and cubic paced keep one speed along
+   the whole path, linear and cubic follow the key times), and with a
+   rotation mode the layer turns to the path's direction. */
 @interface CAKeyframeAnimation : CAPropertyAnimation {
     NSArray *_values;
     CGPathRef _path;

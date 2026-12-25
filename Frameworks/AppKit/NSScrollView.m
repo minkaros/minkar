@@ -748,12 +748,11 @@ static char predominantAxisKey;
     _scrollsDynamically = flag;
 }
 
+/* The clip view's document cursor (NSClipView keeps its rectangle). */
 -(void)setDocumentCursor:(NSCursor *)cursor {
-   [_clipView discardCursorRects];
    [_documentCursor release];
    _documentCursor=[cursor retain];
-   if(_documentCursor!=nil)
-    [_clipView addCursorRect:[_clipView bounds] cursor:_documentCursor];
+   [_clipView setDocumentCursor:cursor];
 }
 
 -(void)setAutohidesScrollers:(BOOL)value {
@@ -808,9 +807,9 @@ static char predominantAxisKey;
    [_clipView setBoundsOrigin:frame.origin];
 
    [self reflectScrolledClipView:_clipView];
-   [_clipView discardCursorRects];
-   if(_documentCursor!=nil)
-    [_clipView addCursorRect:[_clipView bounds] cursor:_documentCursor];
+   /* The clip view's cursor rectangle follows its new visible part. */
+   if([_clipView documentCursor]!=nil)
+    [[self window] invalidateCursorRectsForView:_clipView];
 }
 
 /* Live scrolling (AppKit's documentation of the three notifications): it

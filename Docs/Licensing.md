@@ -259,7 +259,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->191 marks in 133 files: 25 Minkar's own, 73 waiting and 93 open (88 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->192 marks in 133 files: 25 Minkar's own, 73 waiting and 94 open (89 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -410,6 +410,7 @@ it).
 | `AXUIElement.h` (ApplicationServices) | The values of `kAXErrorInvalidUIElement`, `kAXErrorAttributeUnsupported`, `kAXErrorActionUnsupported`, `kAXErrorNotificationUnsupported`, `kAXErrorNotImplemented`, `kAXErrorNotificationAlreadyRegistered`, `kAXErrorNotificationNotRegistered`, `kAXErrorNoValue`, `kAXErrorParameterizedAttributeUnsupported` and `kAXErrorNotEnoughPrecision`: the AXError reference gives each name with its number; the clean room, which has no network, wrote them from memory of that page, in its order, and did not check them (24 Dec 2026, group cr/accessibility) | -25202 and -25205 to -25214, between the errors the tree already had; ApplicationServices and AppKit's accessibility server answer with them |
 | `AXNotificationConstants.h` (ApplicationServices) | The strings of `kAXMenuOpenedNotification` and `kAXMenuClosedNotification`: the documentation gives their names and meaning, not their strings (24 Dec 2026, group cr/accessibility) | Each holds its own name; AppKit posts them when a menu begins and ends tracking |
 | `NSAttributedString.h` (Foundation) | The values of `NSInlinePresentationIntent`, `NSAttributedStringMarkdownParsingFailurePolicy`, `NSAttributedStringMarkdownInterpretedSyntax`, `NSPresentationIntentKind` and `NSPresentationIntentTableColumnAlignment`, and the strings of `NSInlinePresentationIntentAttributeName`, `NSAlternateDescriptionAttributeName`, `NSImageURLAttributeName`, `NSLanguageIdentifierAttributeName` and `NSMarkdownSourcePositionAttributeName`: the documentation, read from memory in the clean room (no network), gives the names in their order, not their values (24 Dec 2026, group cr/appkit-selectors-4) | Each enumeration counts from 0 in that order, the inline intents one bit each in that order; each name holds its own name (decided 16 Dec 2026). Sparkle (Cyberduck, IINA) reads release notes through them |
+| `CAKeyframeAnimation.m` (QuartzCore) | The strings of `kCAAnimationDiscrete`, `kCAAnimationPaced`, `kCAAnimationCubic`, `kCAAnimationCubicPaced`, `kCAAnimationRotateAuto` and `kCAAnimationRotateAutoReverse`: the documentation gives the names and what each mode does, not their strings (25 Dec 2026, group cr/appkit-unimplemented-1) | Each holds its own name, as `kCAAnimationLinear` does; the renderer follows a keyframe animation's path by them (calculation and rotation modes) |
 
 **The PS/2 and interrupt controllers' hardware values (14 Dec 2026, group unsourced-1).** The
 values of the 8042 controller, the PS/2 keyboard and mouse, the 8259 and the I/O APIC's version

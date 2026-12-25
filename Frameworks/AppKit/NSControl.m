@@ -412,9 +412,28 @@ static BOOL cellHoldsTargetAndAction(id cell){
         [self setNeedsDisplay:YES];
 }
 
-// Hmm, shouldn't this just noop?
+/* Minkar: a click as the documentation of performClick: describes it: the
+   cell highlighted, its state moved on, the action sent and the cell back
+   to normal; nothing when the control is disabled. An action that cannot
+   be sent raises, as documented. Done here rather than through the cell's
+   performClick:, which in NSButtonCell asks the control again. */
 -(void)performClick:sender {
-//   NSUnimplementedMethod();
+   NSCell *cell=[self selectedCell];
+   SEL     action=[self action];
+   BOOL    sent;
+
+   if(cell==nil)
+    cell=[self cell];
+   if(cell==nil || ![self isEnabled])
+    return;
+   [cell setHighlighted:YES];
+   [self setNeedsDisplay:YES];
+   [cell setState:[cell nextState]];
+   sent=(action==NULL)?YES:[self sendAction:action to:[self target]];
+   [cell setHighlighted:NO];
+   [self setNeedsDisplay:YES];
+   if(!sent)
+    [NSException raise:NSInternalInconsistencyException format:@"-[%@ performClick:]: the action %s could not be sent",[self class],sel_getName(action)];
 }
 
 -(BOOL)sendAction:(SEL)action to:target {

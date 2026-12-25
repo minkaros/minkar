@@ -100,11 +100,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    _backgroundColor=color;
 }
 
+/* Minkar: as the documentation of documentCursor says, the cursor shown
+   while the pointer is over the document view: a cursor rectangle over the
+   clip view's visible part, made again whenever the window resets its cursor
+   rectangles. */
 -(void)setDocumentCursor:(NSCursor *)value {
    value=[value retain];
    [_documentCursor release];
    _documentCursor=value;
-   NSUnimplementedMethod();
+   [[self window] invalidateCursorRectsForView:self];
+}
+
+-(void)resetCursorRects {
+   [super resetCursorRects];
+   if(_documentCursor!=nil)
+    [self addCursorRect:[self visibleRect] cursor:_documentCursor];
 }
 
 -(void)setDocumentView:(NSView *)view {

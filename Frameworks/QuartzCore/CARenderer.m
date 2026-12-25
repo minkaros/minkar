@@ -5,6 +5,12 @@
 #import <QuartzCore/CAAnimation.h>
 #import <QuartzCore/CAMediaTimingFunction.h>
 #import <QuartzCore/CAKeyframeAnimation.h>
+#include <math.h>
+
+@interface CAKeyframeAnimation (MinkarPath)
+-(BOOL)_pathPoint:(CGPoint *)point angle:(CGFloat *)angle atProgress:(double)progress;
+@end
+
 #import <QuartzCore/CASpringAnimation.h>
 #import <CoreVideo/CoreVideo.h>
 #import <OpenGL/OpenGL.h>
@@ -180,11 +186,37 @@ static float interpolateFloatInLayerKey(CALayer *layer,NSString *key,CFTimeInter
    return 0;
 }
 
+/* Minkar: a keyframe animation's progress at a time, through its timing
+   function, from 0 to 1. */
+static double keyframeProgress(CAKeyframeAnimation *animation,CFTimeInterval currentTime){
+   CFTimeInterval duration=[animation duration];
+   double         now=duration>0?(currentTime-[animation beginTime])/duration:1;
+
+   if([animation timingFunction]!=nil)
+    now=applyMediaTimingFunction([animation timingFunction],now);
+   return MIN(1,MAX(0,now));
+}
+
+/* Minkar: where a keyframe animation's path puts the layer, and, with a
+   rotation mode, the angle it turns to; NO when the key's animation has no
+   path. */
+static BOOL pathPointInLayerKey(CALayer *layer,NSString *key,CFTimeInterval currentTime,CGPoint *point,CGFloat *angle){
+   CAAnimation *animation=[layer animationForKey:key];
+
+   if(![animation isKindOfClass:[CAKeyframeAnimation class]] || [(CAKeyframeAnimation *)animation path]==NULL)
+    return NO;
+   return [(CAKeyframeAnimation *)animation _pathPoint:point angle:angle atProgress:keyframeProgress((CAKeyframeAnimation *)animation,currentTime)];
+}
+
 static CGPoint interpolatePointInLayerKey(CALayer *layer,NSString *key,CFTimeInterval currentTime){
    CAAnimation *animation=[layer animationForKey:key];
+   CGPoint      onPath;
    
    if(animation==nil)
     return [[layer valueForKey:key] pointValue];
+
+   if(pathPointInLayerKey(layer,key,currentTime,&onPath,NULL))
+    return onPath;
 
    if([animation isKindOfClass:[CAKeyframeAnimation class]]){
     id fromValue,toValue;
@@ -402,7 +434,22 @@ void CATexImage2DCGImage(CGImageRef image){
    glVertexPointer(3, GL_FLOAT, 0, vertices);
    
    
-   glTranslatef(position.x-(bounds.size.width*anchorPoint.x),position.y-(bounds.size.height*anchorPoint.y),0);
+   /* Minkar: a layer moving along a path with a rotation mode turns to the
+      path's direction, around its anchor point. */
+   CGPoint onPath;
+   CGFloat heading=0;
+
+   CAAnimation *positionAnimation=[layer animationForKey:@"position"];
+
+   if([positionAnimation isKindOfClass:[CAKeyframeAnimation class]] &&
+      [[(CAKeyframeAnimation *)positionAnimation rotationMode] length]>0 &&
+      pathPointInLayerKey(layer,@"position",currentTime,&onPath,&heading)){
+    glTranslatef(position.x,position.y,0);
+    glRotatef(heading*180/M_PI,0,0,1);
+    glTranslatef(-(bounds.size.width*anchorPoint.x),-(bounds.size.height*anchorPoint.y),0);
+   }
+   else
+    glTranslatef(position.x-(bounds.size.width*anchorPoint.x),position.y-(bounds.size.height*anchorPoint.y),0);
   // glTranslatef(position.x,position.y,0);
   // glScalef(bounds.size.width,bounds.size.height,1);
    

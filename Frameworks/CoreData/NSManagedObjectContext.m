@@ -262,18 +262,50 @@ NSString * const NSInvalidatedAllObjectsKey=@"invalidatedAll";
    return [_lock tryLock];
 }
 
+/* Minkar: as their documentation says, undo and redo are sent to the
+   context's undo manager (none set: nothing happens). */
 -(void)undo {
-    NSUnimplementedMethod();
+    [_undoManager undo];
 }
 
 
 -(void)redo {
-    NSUnimplementedMethod();
+    [_undoManager redo];
 }
 
 
+/* Minkar: the context back to its base state, as the documentation of reset
+   says: every object it registered is forgotten (no longer observed or
+   found by its ID), the changes not saved are dropped, its undo manager's
+   actions are removed, and the change notification lists them all as
+   invalidated. The objects held elsewhere are not valid
+   any more. The persistent store coordinator and its stores stay. */
 -(void)reset {
-    NSUnimplementedMethod();
+    NSArray *forgotten=[_registeredObjects allObjects];
+
+    [_undoManager removeAllActions];
+    for(NSManagedObject *object in forgotten)
+        for(NSString *key in [[[object entity] propertiesByName] allKeys])
+            [object removeObserver:self forKeyPath:key];
+    [_insertedObjects removeAllObjects];
+    [_updatedObjects removeAllObjects];
+    [_deletedObjects removeAllObjects];
+    [_pendingInserted release];
+    _pendingInserted=nil;
+    [_pendingUpdated release];
+    _pendingUpdated=nil;
+    [_pendingDeleted release];
+    _pendingDeleted=nil;
+    _requestedProcessPendingChanges=NO;
+    _hasChanges=NO;
+    if(_objectIdToObject!=NULL)
+        NSResetMapTable(_objectIdToObject);
+    [[forgotten retain] autorelease];
+    [_registeredObjects removeAllObjects];
+    /* Observers hear that every object was invalidated
+       (NSInvalidatedAllObjectsKey). */
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSManagedObjectContextObjectsDidChangeNotification object:self
+        userInfo:[NSDictionary dictionaryWithObject:forgotten forKey:NSInvalidatedAllObjectsKey]];
 }
 
 

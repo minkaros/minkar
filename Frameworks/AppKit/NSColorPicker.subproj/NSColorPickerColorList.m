@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/AppKit.h>
 #import <AppKit/NSColorPickerColorList.h>
 #import <AppKit/NSBrowserCellColorList.h>
+#import <objc/runtime.h>
 
 @implementation NSColorPickerColorList
 
@@ -29,17 +30,63 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     return self;
 }
 
+/* Minkar: the lists attached, in the pop-up's order, so that one an app
+   attaches without saving it (NSColorPanel's attachColorList:) is found by
+   its name; kept by an associated object. */
+static char attachedListsKey;
+
+static NSMutableArray *attachedLists(NSColorPickerColorList *picker) {
+    NSMutableArray *lists=objc_getAssociatedObject(picker,&attachedListsKey);
+
+    if(lists==nil){
+        lists=[NSMutableArray array];
+        objc_setAssociatedObject(picker,&attachedListsKey,lists,OBJC_ASSOCIATION_RETAIN);
+    }
+    return lists;
+}
+
 - (void)attachColorList:(NSColorList *)colorList
 {
+    if(colorList==nil || [attachedLists(self) indexOfObjectIdenticalTo:colorList]!=NSNotFound)
+        return;
+    [attachedLists(self) addObject:colorList];
     [colorListPopUp addItemWithTitle:[colorList name]];
+}
+
+- (void)detachColorList:(NSColorList *)colorList
+{
+    NSMutableArray *lists=attachedLists(self);
+    NSUInteger      index=[lists indexOfObjectIdenticalTo:colorList];
+
+    if(index==NSNotFound)
+        return;
+    [lists removeObjectAtIndex:index];
+    if(index<(NSUInteger)[colorListPopUp numberOfItems])
+        [colorListPopUp removeItemAtIndex:index];
+    if(_pickedColorList==colorList)
+        [self colorListPopUpClicked:colorListPopUp];
 }
 
 - (void)colorListPopUpClicked:(id)sender
 {
+    NSInteger   selected=[sender indexOfSelectedItem];
+    NSArray    *lists=attachedLists(self);
+    NSColorList *list=nil;
+
+    if(selected>=0 && selected<(NSInteger)[lists count])
+        list=[lists objectAtIndex:selected];
+    else if(selected>=0)
+        list=[NSColorList colorListNamed:[[sender itemAtIndex:selected] title]];
     [_pickedColorList release];
-    _pickedColorList = [[NSColorList colorListNamed:[[sender itemAtIndex:[sender indexOfSelectedItem]] title]] retain];
+    _pickedColorList = [list retain];
 
     [colorBrowser reloadColumn:0];
+}
+
+/* The list the browser shows (the panel's tests read it). */
+- (NSColorList *)_pickedColorList
+{
+    return _pickedColorList;
 }
 
 - (void)colorListBrowserClicked:(id)sender

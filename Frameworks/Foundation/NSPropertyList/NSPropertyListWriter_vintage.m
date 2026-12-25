@@ -13,6 +13,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSDictionary.h>
 
 #import "NSPropertyListWriter_vintage.h"
+#import <objc/runtime.h>
 
 @implementation NSPropertyListWriter_vintage
 
@@ -165,15 +166,38 @@ static NSInteger keySort(id key1, id key2, void *context)
    [_data appendBytes:"}" length:1];
 }
 
+/* Minkar: the locale descriptionWithLocale: gives (NSArray's), by an
+   associated object; nil for a plain description. */
+static char localeKey;
+
 -(void)encodePropertyList:plist escape:(BOOL)escape indent:(NSInteger)indent {
+   id locale=objc_getAssociatedObject(self,&localeKey);
+
    if([plist isKindOfClass:objc_lookUpClass("NSString")])
     [self encodeString:plist escape:escape];
    else if([plist isKindOfClass:objc_lookUpClass("NSArray")])
     [self encodeArray:plist indent:indent];
    else if([plist isKindOfClass:objc_lookUpClass("NSDictionary")])
     [self encodeDictionary:plist indent:indent];
+   else if(locale!=nil && [plist respondsToSelector:@selector(descriptionWithLocale:)])
+    [self encodeString:[plist descriptionWithLocale:locale] escape:escape];
    else
     [self encodeString:[plist description] escape:escape];
+}
+
+/* An array's description at an indent, its elements described with the
+   locale (descriptionWithLocale: when they have it); the same text as
+   stringWithPropertyList: at indent 0 without a locale. */
++(NSString *)stringWithPropertyList:plist locale:locale indent:(NSUInteger)indent {
+   NSPropertyListWriter_vintage *writer=[[self alloc] init];
+   NSString *result;
+
+   objc_setAssociatedObject(writer,&localeKey,locale,OBJC_ASSOCIATION_RETAIN);
+   [writer encodePropertyList:plist escape:YES indent:indent];
+   result=[[[NSString allocWithZone:NULL] initWithData:writer->_data encoding:NSASCIIStringEncoding] autorelease];
+   objc_setAssociatedObject(writer,&localeKey,nil,OBJC_ASSOCIATION_RETAIN);
+   [writer release];
+   return result;
 }
 
 -(void)encodePropertyList:plist indent:(NSInteger)indent {

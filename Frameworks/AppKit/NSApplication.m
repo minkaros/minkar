@@ -2032,8 +2032,24 @@ static BOOL presentationOptionsValid(NSApplicationPresentationOptions o) {
    _NSRunningApplicationSessionMessage(msg);
 }
 
+/* Minkar: as the documentation of deactivate says, the application stops
+   being active: it resigns as at any deactivation (the will and did resign
+   notifications, its menu bar going), and the regular application that
+   came before it, if any, is brought to the front, as when the user
+   switches to it. Nothing when it is not active. */
 -(void)deactivate {
-   NSUnimplementedMethod();
+   pid_t own=getpid();
+
+   if(!_isActive)
+    return;
+   if(_activationPolicy==NSApplicationActivationPolicyRegular)
+    [NSMenuBarWindow _hideMenuBars];
+   [self _setActiveFromLaunchServices:NO];
+   for(NSRunningApplication *app in [[NSWorkspace sharedWorkspace] runningApplications])
+    if([app processIdentifier]!=own && [app activationPolicy]==NSApplicationActivationPolicyRegular && ![app isHidden]){
+     [app activateWithOptions:0];
+     break;
+    }
 }
 
 /* Visible while the app is not hidden and a window of it is on screen. */
