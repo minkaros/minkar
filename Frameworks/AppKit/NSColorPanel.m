@@ -168,10 +168,10 @@ static NSUInteger    _pickerMask=0;
     NSArray *colorPickersClassArray=[NSArray arrayWithObjects:
                                     [NSColorPickerWheel class],
                                     [NSColorPickerSliders class],
-#if 0
-                                     // Disabled to see if it fixes a nib instantiation issue
-                                     [NSColorPickerColorList class],
-#endif
+                                    /* Minkar: the color lists
+                                       (NSColorList's availableColorLists,
+                                       and what attachColorList: adds). */
+                                    [NSColorPickerColorList class],
                                     nil];
     unsigned i,count=[colorPickersClassArray count];
 

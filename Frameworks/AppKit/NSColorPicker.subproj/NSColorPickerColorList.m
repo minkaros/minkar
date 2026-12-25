@@ -99,6 +99,26 @@ static NSMutableArray *attachedLists(NSColorPickerColorList *picker) {
     return [[_pickedColorList allKeys] count];
 }
 
+/* Minkar: the panel's color changed elsewhere; a list shows its own
+   colors whatever the panel's is, so nothing changes here (the picker's
+   abstract setColor:, setMode: and viewSizeChanged: raised). */
+- (void)setColor:(NSColor *)color
+{
+}
+
+- (void)setMode:(NSInteger)mode
+{
+}
+
+- (BOOL)supportsMode:(NSInteger)mode
+{
+    return mode == NSColorListModeColorPanel;
+}
+
+- (void)viewSizeChanged:(id)sender
+{
+}
+
 - (NSImage *)provideNewButtonImage
 {
     return [NSImage imageNamed:@"NSColorPickerListIcon"];
