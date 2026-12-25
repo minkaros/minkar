@@ -202,7 +202,19 @@ ${PICKER_ICONS}/.done: ${.CURDIR:H}/tools/boot/picker-icons.py ${.CURDIR:H}/tool
 	${PYTHON} ${.CURDIR:H}/tools/boot/picker-icons.py ${PICKER_ICONS}
 	touch ${.TARGET}
 
-image: ${LOADER} ${PICKER_ICONS}/.done
+# Which commit an image is of, in it: the whole hash, whether the tree had
+# changes not committed, and when the image was made. ProductBuildVersion
+# only has seven digits. Written with every image, as the tree is then.
+COMMIT_FILE =		${SYSROOT_DIR}/System/Library/CoreServices/MinkarCommit
+build-commit: .PHONY
+	cd ${.CURDIR:H} && { \
+	    echo "commit $$(git rev-parse HEAD)" && \
+	    echo "changes $$(test -z "$$(git --no-optional-locks status --porcelain --untracked-files=no)" && echo no || echo yes)" && \
+	    echo "image $$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } > ${COMMIT_FILE}.new
+	mv ${COMMIT_FILE}.new ${COMMIT_FILE}
+	chmod 644 ${COMMIT_FILE}
+
+image: ${LOADER} ${PICKER_ICONS}/.done build-commit
 	${PYTHON} ${.CURDIR:H}/tools/mktrustcache.py \
 	    ${TRUST_CACHE_EXCLUDE:S/^/--exclude /} ${SYSROOT_DIR}
 	${PYTHON} ${.CURDIR}/mkdiskimage.py --sysroot ${SYSROOT_DIR} \
@@ -239,7 +251,7 @@ INSTALLER_ARGS +=	--init ${INIT}
 # installs).
 INSTALLER_EXCLUDE ?=
 
-installer-image: ${LOADER} ${PICKER_ICONS}/.done
+installer-image: ${LOADER} ${PICKER_ICONS}/.done build-commit
 	${PYTHON} ${.CURDIR:H}/tools/mktrustcache.py \
 	    ${TRUST_CACHE_EXCLUDE:S/^/--exclude /} ${SYSROOT_DIR}
 	env -u ROOT_PASSWORD -u ROOT_AUTHORIZED_KEYS -u TEST_USER -u TEST_USER_PASSWORD \
