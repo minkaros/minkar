@@ -11,7 +11,7 @@ FRAMEWORK = ApplicationServices
 FMWK_VERSION = A
 FMWK_COMPAT_VERSION = 1.0.0
 SRCS = ApplicationServices.c Processes.c Pasteboard.c AXTextMarker.c AXUIElement.c Icons.c
-HEADERS = ApplicationServices.h Processes.h UniversalAccess.h Pasteboard.h AXTextMarker.h AXUIElement.h Icons.h
+HEADERS = ApplicationServices.h Processes.h UniversalAccess.h Pasteboard.h AXTextMarker.h AXUIElement.h AXActionConstants.h AXAttributeConstants.h AXNotificationConstants.h AXRoleConstants.h Icons.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
