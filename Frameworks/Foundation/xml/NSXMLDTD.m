@@ -64,26 +64,32 @@ static NSUInteger declarationEnd(NSString *text,NSUInteger index) {
    return NSNotFound;
 }
 
+/* Whether text has prefix at index. */
+static BOOL startsAt(NSString *text,NSUInteger index,NSString *prefix) {
+   NSUInteger length=[prefix length];
+
+   return index+length<=[text length] && [text rangeOfString:prefix options:NSAnchoredSearch|NSLiteralSearch range:NSMakeRange(index,length)].location==index;
+}
+
 -(BOOL)_readDeclarations:(NSString *)text {
    NSUInteger      length=[text length],index=0;
    NSCharacterSet *space=[NSCharacterSet whitespaceAndNewlineCharacterSet];
 
    while(index<length){
-    NSRange rest,end;
+    NSRange end;
 
     if([space characterIsMember:[text characterAtIndex:index]]){
      index++;
      continue;
     }
-    rest=NSMakeRange(index,length-index);
-    if([text compare:@"<!--" options:NSAnchoredSearch range:rest]==NSOrderedSame){
+    if(startsAt(text,index,@"<!--")){
      end=[text rangeOfString:@"-->" options:0 range:NSMakeRange(index+4,length-index-4)];
      if(end.location==NSNotFound)
       return NO;
      [self addChild:[NSXMLNode commentWithStringValue:[text substringWithRange:NSMakeRange(index+4,end.location-index-4)]]];
      index=NSMaxRange(end);
     }
-    else if([text compare:@"<?" options:NSAnchoredSearch range:rest]==NSOrderedSame){
+    else if(startsAt(text,index,@"<?")){
      NSString  *content;
      NSRange    nameEnd;
      NSString  *name,*value;
@@ -99,7 +105,7 @@ static NSUInteger declarationEnd(NSString *text,NSUInteger index) {
       [self addChild:[NSXMLNode processingInstructionWithName:name stringValue:value]];
      index=NSMaxRange(end);
     }
-    else if([text compare:@"<!" options:NSAnchoredSearch range:rest]==NSOrderedSame){
+    else if(startsAt(text,index,@"<!")){
      NSUInteger close=declarationEnd(text,index+2);
      NSString  *declaration;
 
