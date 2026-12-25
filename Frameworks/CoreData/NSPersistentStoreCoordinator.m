@@ -19,6 +19,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSInMemoryPersistentStore.h"
 #import "NSManagedObjectID-Private.h"
 #import <Foundation/NSRaise.h>
+#import <CoreData/NSManagedObjectContext.h>
+#import <CoreData/NSFetchRequest.h>
+#import <CoreData/NSRelationshipDescription.h>
+#import "NSEntityDescription-Private.h"
+#include <unistd.h>
 
 // Minkar: the reference's values (a store's metadata is read by them).
 NSString * const NSStoreTypeKey=@"NSStoreType";
@@ -138,9 +143,166 @@ static NSMutableDictionary *_storeTypes=nil;
    return YES;
 }
 
+/* Minkar: migration, as the documentation of
+   migratePersistentStore:toURL:options:withType:error: says: a new store of
+   the type at the URL gets a copy of every object of the store (its
+   attributes and its relationships among them), the store is taken away
+   from the coordinator and the new one is returned in its place. The store
+   given is only read: when anything fails, it stays in the coordinator as
+   it was, its file untouched, nothing is left at the URL (a file that was
+   there is put back) and nil is returned with the error. */
+static NSError *migrationError(NSInteger code,NSString *reason,NSError *underlying) {
+   NSMutableDictionary *userInfo=[NSMutableDictionary dictionary];
+
+   if(reason!=nil)
+    [userInfo setObject:reason forKey:NSLocalizedDescriptionKey];
+   if(underlying!=nil)
+    [userInfo setObject:underlying forKey:NSUnderlyingErrorKey];
+   return [NSError errorWithDomain:NSCocoaErrorDomain code:code userInfo:userInfo];
+}
+
+/* The files a store of the type keeps at the URL: SQLite's journal too. */
+static NSArray *storeFilePaths(NSURL *URL) {
+   NSString *path=[URL path];
+
+   return [NSArray arrayWithObjects:path,[path stringByAppendingString:@"-wal"],[path stringByAppendingString:@"-shm"],nil];
+}
+
+/* Every object of the store copied into the other, in a context of its own;
+   NO with the error when the copy is not saved. */
+-(BOOL)_copyObjectsOfStore:(NSPersistentStore *)store intoStore:(NSPersistentStore *)added error:(NSError **)error {
+   NSManagedObjectContext *context=[[[NSManagedObjectContext alloc] init] autorelease];
+   NSFetchRequest         *request=[[[NSFetchRequest alloc] init] autorelease];
+   NSMutableDictionary    *copies=[NSMutableDictionary dictionary];
+   NSMutableArray         *originals=[NSMutableArray array];
+   BOOL                    saved=NO;
+
+   [context setPersistentStoreCoordinator:self];
+   @try {
+    [request setAffectedStores:[NSArray arrayWithObject:store]];
+    [request setIncludesSubentities:YES];
+    for(NSEntityDescription *entity in [_model entities]){
+     NSArray *objects;
+
+     if([entity superentity]!=nil)
+      continue;
+     [request setEntity:entity];
+     objects=[context executeFetchRequest:request error:error];
+     if(objects==nil)
+      return NO;
+     for(NSManagedObject *object in objects){
+      NSManagedObject *copy;
+
+      if([copies objectForKey:[object objectID]]!=nil)
+       continue;
+      copy=[[[[[object entity] _managedObjectClass] alloc] initWithEntity:[object entity] insertIntoManagedObjectContext:context] autorelease];
+      [context assignObject:copy toPersistentStore:added];
+      for(NSString *key in [[object entity] attributesByName])
+       [copy setValue:[object valueForKey:key] forKey:key];
+      [copies setObject:copy forKey:[object objectID]];
+      [originals addObject:object];
+     }
+    }
+    /* The relationships, once every object has its copy. */
+    for(NSManagedObject *object in originals){
+     NSManagedObject *copy=[copies objectForKey:[object objectID]];
+     NSDictionary    *relationships=[[object entity] relationshipsByName];
+
+     for(NSString *key in relationships){
+      NSRelationshipDescription *relationship=[relationships objectForKey:key];
+      id                         value=[object valueForKey:key];
+
+      if([relationship isToMany]){
+       NSMutableSet *mapped=[NSMutableSet set];
+
+       for(NSManagedObject *member in value){
+        NSManagedObject *target=[copies objectForKey:[member objectID]];
+
+        if(target!=nil)
+         [mapped addObject:target];
+       }
+       [copy setValue:mapped forKey:key];
+      }
+      else if(value!=nil)
+       [copy setValue:[copies objectForKey:[value objectID]] forKey:key];
+     }
+    }
+    saved=[context save:error];
+   }
+   @catch(NSException *exception){
+    if(error!=NULL)
+     *error=migrationError(NSMigrationError,[exception reason],nil);
+    saved=NO;
+   }
+   [context reset];
+   return saved;
+}
+
 -(NSPersistentStore *)migratePersistentStore:(NSPersistentStore *)store toURL:(NSURL *)URL options:(NSDictionary *)options withType:(NSString *)storeType error:(NSError **)error {
-    NSUnimplementedMethod();
+   NSFileManager       *manager=[NSFileManager defaultManager];
+   NSMutableDictionary *aside=[NSMutableDictionary dictionary];
+   NSPersistentStore   *added=nil;
+   NSError             *failure=nil;
+   BOOL                 isFile=(URL!=nil && [URL isFileURL]);
+   BOOL                 copied=NO;
+
+   if(store==nil || [_stores indexOfObjectIdenticalTo:store]==NSNotFound){
+    if(error!=NULL)
+     *error=migrationError(NSMigrationManagerSourceStoreError,@"The store is not one of the coordinator's",nil);
     return nil;
+   }
+   if(storeType==nil)
+    storeType=[store type];
+   if([[[self class] registeredStoreTypes] objectForKey:storeType]==Nil){
+    if(error!=NULL)
+     *error=migrationError(NSPersistentStoreInvalidTypeError,[NSString stringWithFormat:@"Unsupported store type %@",storeType],nil);
+    return nil;
+   }
+   if(isFile && [store URL]!=nil && [[[[store URL] URLByStandardizingPath] path] isEqualToString:[[URL URLByStandardizingPath] path]]){
+    if(error!=NULL)
+     *error=migrationError(NSMigrationManagerDestinationStoreError,@"The new store's URL is the store's own",nil);
+    return nil;
+   }
+
+   /* A file already at the URL is set aside, and put back if the copy fails. */
+   if(isFile){
+    for(NSString *path in storeFilePaths(URL)){
+     NSString *saved=[path stringByAppendingFormat:@".migrating-%d",getpid()];
+
+     if(![manager fileExistsAtPath:path])
+      continue;
+     [manager removeItemAtPath:saved error:NULL];
+     if(![manager moveItemAtPath:path toPath:saved error:&failure])
+      break;
+     [aside setObject:saved forKey:path];
+    }
+   }
+
+   if(failure==nil){
+    added=[self addPersistentStoreWithType:storeType configuration:[store configurationName] URL:URL options:options error:&failure];
+    if(added!=nil)
+     copied=[self _copyObjectsOfStore:store intoStore:added error:&failure];
+   }
+
+   if(copied){
+    [[added retain] autorelease];
+    [self removePersistentStore:store error:NULL];
+    for(NSString *saved in [aside allValues])
+     [manager removeItemAtPath:saved error:NULL];
+    return added;
+   }
+
+   if(added!=nil){
+    [self removePersistentStore:added error:NULL];
+    if(isFile)
+     for(NSString *path in storeFilePaths(URL))
+      [manager removeItemAtPath:path error:NULL];
+   }
+   for(NSString *path in aside)
+    [manager moveItemAtPath:[aside objectForKey:path] toPath:path error:NULL];
+   if(error!=NULL)
+    *error=migrationError(NSMigrationError,@"The store could not be migrated",failure);
+   return nil;
 }
 
 -(NSArray *)persistentStores {
