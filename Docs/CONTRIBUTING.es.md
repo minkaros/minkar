@@ -97,8 +97,8 @@ userland pase a Darwin 25 (etapa 3, bloque 5).
 ### La línea de Darwin 19: `darwin19`
 
 Hay una sola rama de trabajo, `devel`, sobre Darwin 25. La línea de Darwin 19 es la rama
-`darwin19`: está congelada, no recibe más cambios y no se mantiene; la etiqueta `v19.6.0`
-es su versión publicada. Hasta el 12 dic 2026 `devel` era la línea de Darwin 19 y Darwin 25
+`darwin19`: está congelada y nadie trabaja en ella; su versión, la etiqueta `v19.6.0`, está
+en fin de vida y no recibe correcciones ([SECURITY.md](../SECURITY.md), en inglés). Hasta el 12 dic 2026 `devel` era la línea de Darwin 19 y Darwin 25
 se levantaba en una rama llamada `darwin25`; los textos escritos antes de esa fecha usan
 esos nombres ([Decisions.md](Decisions.md), en inglés).
 

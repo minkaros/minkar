@@ -89,8 +89,8 @@ userland has moved to Darwin 25 (stage 3, block 5).
 ### Darwin 19's line: `darwin19`
 
 There is one working branch, `devel`, on Darwin 25. Darwin 19's line is the branch
-`darwin19`: it is frozen, takes no more changes and is not maintained; the tag
-`v19.6.0` is its published release. Until 12 Dec 2026 `devel` was Darwin 19's line and
+`darwin19`: it is frozen and nobody works on it; its release, the tag `v19.6.0`, is at
+its end of life and gets no fixes ([SECURITY.md](../SECURITY.md)). Until 12 Dec 2026 `devel` was Darwin 19's line and
 Darwin 25 was brought up on a branch named `darwin25`; texts written before that date
 use those names ([Decisions.md](Decisions.md)).
 
