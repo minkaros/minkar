@@ -25,6 +25,7 @@
 
 #import "DockView.h"
 #import "DockSwitcher.h"
+#import "DockTileServer.h"
 #include <SkyLight/SkyLight.h>
 #include <os/log.h>
 #include <LaunchServices/LaunchServices.h>
@@ -359,6 +360,8 @@ static NSUInteger separatorCount(DockModel *model)
 @interface DockWindow ()
 - (void)pointerInside:(BOOL)inside;
 - (void)restoreMinimizedTile:(DockTile *)tile;
+- (void)tileMessageFrom:(pid_t)pid window:(uint32_t)window badge:(nullable NSString *)badge png:(nullable NSData *)png;
+- (void)applyWindowTile:(DockTile *)tile;
 - (DockLabelWindow *)label;
 - (void)fitLength;
 @end
@@ -1928,6 +1931,8 @@ static NSImage *ThumbnailFor(NSImage *window, NSImage *_Nullable appIcon)
     NSTimer *_bounceTimer;    /* while a tile bounces for attention */
     DockBounceWindow *_bounceWindow;  /* where it bounces, beyond the bar */
     DockSwitcher *_switcher;  /* Command-Tab */
+    NSMutableDictionary<NSNumber *, NSDictionary *> *_windowTiles;  /* by server window: badge, image */
+    NSMutableArray<NSNumber *> *_windowTileOrder;  /* oldest first */
 }
 
 - (instancetype)initWithModel:(DockModel *)model
@@ -1977,8 +1982,12 @@ static NSImage *ThumbnailFor(NSImage *window, NSImage *_Nullable appIcon)
      suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
     [center addObserver:self selector:@selector(attentionCancelled:) name:@"org.minkar.dock.attention.cancel" object:nil
      suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
-    [center addObserver:self selector:@selector(tileDrawn:) name:@"org.minkar.dock.tile" object:nil
-     suspensionBehavior:NSNotificationSuspensionBehaviorDeliverImmediately];
+    /* Tiles drawn by their apps, and minimized windows' badges and
+       pictures (NSDockTile), on the Dock's own service. */
+    __weak DockWindow *weakSelf = self;
+    DockTileServerStart(^(pid_t pid, uint32_t window, NSString *badge, NSData *png) {
+        [weakSelf tileMessageFrom:pid window:window badge:badge png:png];
+    });
     /* Files' Add to Dock: the application, its path the object, kept after
        the kept ones (where it is when it is kept already). */
     [center addObserver:self selector:@selector(keepRequested:) name:@"org.minkar.dock.keep" object:nil
@@ -2132,16 +2141,74 @@ static NSImage *ThumbnailFor(NSImage *window, NSImage *_Nullable appIcon)
     [[_bounceWindow contentView] setNeedsDisplay:YES];
 }
 
-/* An app's tile drawn by itself (NSDockTile's content view), or its icon
-   back. */
-- (void)tileDrawn:(NSNotification *)note
+/* What an app says of its tiles (DockTileServer.m): its own tile's
+   picture, or its icon back (window 0); a window's badge and picture,
+   kept for while it is minimized. A window is taken only from the
+   process the server says owns it; the picture only as a PNG within the
+   limits (DockTileMessage.h). */
+- (void)tileMessageFrom:(pid_t)pid window:(uint32_t)window badge:(NSString *)badge png:(NSData *)png
 {
-    DockTile *tile = [self tileForPID:[note.userInfo[@"pid"] intValue]];
-    NSData *png = note.userInfo[@"png"];
-    if (tile == nil)
+    NSImage *image = png != nil ? DockTileImageFromPNG(png) : nil;
+
+    if (png != nil && image == nil)
+        os_log_info(OS_LOG_DEFAULT, "tile picture from %d refused (not a PNG within the limits)", pid);
+    if (window == 0) {
+        DockTile *tile = [self tileForPID:pid];
+        if (tile == nil)
+            return;
+        tile.contentImage = image;
+        os_log_info(OS_LOG_DEFAULT, "tile %{public}s %{public}s", [tile.label UTF8String], image != nil ? "drawn by the app" : "back to its icon");
+        [_view setNeedsDisplay:YES];
         return;
-    tile.contentImage = png != nil ? [[NSImage alloc] initWithData:png] : nil;
-    os_log_info(OS_LOG_DEFAULT, "tile %{public}s %{public}s", [tile.label UTF8String], png != nil ? "drawn by the app" : "back to its icon");
+    }
+
+    SLSWindowInfo info;
+    if (SLSGetWindowInfo(window, &info) != kSLSErrorSuccess || info.ownerPID != pid) {
+        os_log_info(OS_LOG_DEFAULT, "window tile for %u from %d refused (not its window)", window, pid);
+        return;
+    }
+    NSNumber *key = @(window);
+    NSMutableDictionary *record = [NSMutableDictionary dictionary];
+    if (DockTileCleanBadge(badge) != nil)
+        record[@"badge"] = DockTileCleanBadge(badge);
+    if (image != nil)
+        record[@"image"] = image;
+    if (_windowTiles == nil) {
+        _windowTiles = [NSMutableDictionary dictionary];
+        _windowTileOrder = [NSMutableArray array];
+    }
+    [_windowTileOrder removeObject:key];
+    if (record.count > 0) {
+        _windowTiles[key] = record;
+        [_windowTileOrder addObject:key];
+    } else
+        [_windowTiles removeObjectForKey:key];
+    /* Kept for windows that are still there, the latest 256 at most. */
+    while (_windowTileOrder.count > 256) {
+        NSNumber *oldest = _windowTileOrder.firstObject;
+        [_windowTileOrder removeObjectAtIndex:0];
+        [_windowTiles removeObjectForKey:oldest];
+    }
+    DockTile *tile = [_model tileForMinimizedWindow:window];
+    if (tile != nil)
+        [self applyWindowTile:tile];
+}
+
+/* A minimized window's tile as its app drew it, or its own picture. */
+- (void)applyWindowTile:(DockTile *)tile
+{
+    NSDictionary *record = _windowTiles[@(tile.windowID)];
+    NSImage *drawn = record[@"image"];
+    NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:tile.ownerPID];
+
+    tile.windowBadge = record[@"badge"];
+    if (drawn != nil)
+        tile.contentImage = ThumbnailFor(drawn, [app icon]);
+    else {
+        NSImage *image = ImageOfServerWindow(tile.windowID);
+        if (image != nil)
+            tile.contentImage = ThumbnailFor(image, [app icon]);
+    }
     [_view setNeedsDisplay:YES];
 }
 
@@ -2173,14 +2240,20 @@ static NSRect ScreenFrameOfServerWindow(const SLSWindowInfo *info)
        tile's picture, slower to make, follows. */
     NSUInteger index = [_model addMinimizedWindow:windowID owner:info.ownerPID image:nil];
     [self layout];
-    if (image == nil)
+    if (image == nil) {
+        DockTile *tile = [_model tileForMinimizedWindow:windowID];
+        if (tile != nil && _windowTiles[@(windowID)] != nil)
+            [self applyWindowTile:tile];
         return;
+    }
     [DockEffectWindow animateImage:image window:ScreenFrameOfServerWindow(&info)
                               tile:[self screenRectOfTileAtIndex:index] minimizing:YES
                             effect:_model.minimizeEffect orientation:_model.orientation then:nil];
     DockTile *tile = [_model tileForMinimizedWindow:windowID];
     if (tile != nil) {
         tile.contentImage = ThumbnailFor(image, [app icon]);
+        if (_windowTiles[@(windowID)] != nil)
+            [self applyWindowTile:tile];
         [_view setNeedsDisplay:YES];
     }
 }
