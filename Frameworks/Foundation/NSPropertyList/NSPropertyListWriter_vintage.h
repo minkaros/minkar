@@ -24,6 +24,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 + (NSData *)nullTerminatedASCIIDataWithPropertyList:plist;
 + (NSData *)dataWithPropertyList:plist;
 + (NSString *)stringWithPropertyList:plist;
++ (NSString *)stringWithPropertyList:plist locale:locale indent:(NSUInteger)indent;
 
 + (BOOL)writePropertyList:object toFile:(NSString *)path atomically:(BOOL)atomically;
 

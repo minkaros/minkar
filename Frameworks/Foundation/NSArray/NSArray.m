@@ -485,14 +485,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return [NSPropertyListWriter_vintage stringWithPropertyList:self];
 }
 
--(NSString *)descriptionWithLocale:(NSDictionary *)locale {
-   //NSUnimplementedMethod();
-   return nil;
+/* Minkar: as the documentation says, the array as a property list, like
+   description, each element that has descriptionWithLocale: described with
+   the locale (an NSLocale or a dictionary of its settings); at an indent,
+   each level deeper by the description's own step. */
+-(NSString *)descriptionWithLocale:(id)locale {
+   return [self descriptionWithLocale:locale indent:0];
 }
 
--(NSString *)descriptionWithLocale:(NSDictionary *)locale indent:(NSUInteger)indent {
-   //NSUnimplementedMethod();
-   return nil;
+-(NSString *)descriptionWithLocale:(id)locale indent:(NSUInteger)indent {
+   return [NSPropertyListWriter_vintage stringWithPropertyList:self locale:locale indent:indent];
 }
 
 -(NSArray *)filteredArrayUsingPredicate:(NSPredicate *)predicate {
