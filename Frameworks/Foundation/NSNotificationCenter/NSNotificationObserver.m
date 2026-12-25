@@ -8,17 +8,40 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 // Original - Christopher Lloyd <cjwl@objc.net>
 #import <Foundation/NSNotificationObserver.h>
+#import <objc/runtime.h>
+#import <objc/message.h>
+
+extern id objc_storeWeakOrNil(id *location,id object);
+extern id objc_loadWeakRetained(id *location);
+extern void objc_destroyWeak(id *location);
+
+/* Whether the runtime may refer to it weakly (a class may refuse; the
+   header does not let it be called). */
+static BOOL allowsWeak(id object) {
+   SEL ask=sel_registerName("allowsWeakReference");
+
+   return [object respondsToSelector:ask] && ((BOOL (*)(id,SEL))objc_msgSend)(object,ask);
+}
 
 @implementation NSNotificationObserver
 
 -initWithObserver:object selector:(SEL)selector {
+   /* The observer's address, to find it by when it is removed (from its
+      own dealloc too, when a weak reference already reads nil), and a weak
+      reference to send to: one that is freed without being removed gets no
+      more notifications (documented since 10.11). */
    _observer=object;
+   _dangling=!allowsWeak(object);
+   if(!_dangling)
+    objc_storeWeakOrNil(&_weakObserver,object);
    _selector=selector;
    return self;
 }
 
 -(void)dealloc {
    _observer=nil;
+   if(!_dangling)
+    objc_destroyWeak(&_weakObserver);
    _selector=NULL;
    [super dealloc];
 }
@@ -26,7 +49,24 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 -observer { return _observer; }
 
 -(void)postNotification:(NSNotification *)note {
-   [_observer performSelector:_selector withObject:note];
+   if(_dangling){
+    [_observer performSelector:_selector withObject:note];
+    return;
+   }
+   /* Alive while it handles it. */
+   id observer=objc_loadWeakRetained(&_weakObserver);
+
+   [observer performSelector:_selector withObject:note];
+   [observer release];
+}
+
+-(BOOL)isDead {
+   if(_dangling)
+    return NO;
+   id observer=objc_loadWeakRetained(&_weakObserver);
+
+   [observer release];
+   return observer==nil;
 }
 
 @end

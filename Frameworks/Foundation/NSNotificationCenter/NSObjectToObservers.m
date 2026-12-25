@@ -126,19 +126,26 @@ static BOOL stillObserving(NSMapTable *table,id object,id observer) {
 -(NSArray *)deliveriesForNotification:(NSNotification *)note {
    NSMutableArray *result=[NSMutableArray array];
    id              object=[note object];
-   NSArray        *observers;
+   NSMutableArray *observers;
    NSInteger       count;
 
    if(object!=nil){
     observers=NSMapGet(_objectToObservers,object);
+    /* The ones freed without being removed are cleaned up here. */
     count=[observers count];
     while(--count>=0)
-     [result addObject:[NSArray arrayWithObjects:[observers objectAtIndex:count],object,nil]];
+     if([[observers objectAtIndex:count] isDead])
+      [observers removeObjectAtIndex:count];
+     else
+      [result addObject:[NSArray arrayWithObjects:[observers objectAtIndex:count],object,nil]];
    }
    observers=NSMapGet(_objectToObservers,[NSNull null]);
    count=[observers count];
    while(--count>=0)
-    [result addObject:[NSArray arrayWithObjects:[observers objectAtIndex:count],[NSNull null],nil]];
+    if([[observers objectAtIndex:count] isDead])
+     [observers removeObjectAtIndex:count];
+    else
+     [result addObject:[NSArray arrayWithObjects:[observers objectAtIndex:count],[NSNull null],nil]];
    return result;
 }
 

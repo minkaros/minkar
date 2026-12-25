@@ -12,12 +12,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @interface NSNotificationObserver : NSObject {
     id _observer;
+    id _weakObserver;
+    BOOL _dangling;
     SEL _selector;
 }
 
 - initWithObserver:object selector:(SEL)selector;
 
 - observer;
+/* Freed without being removed: it gets nothing more. */
+- (BOOL)isDead;
 
 - (void)postNotification:(NSNotification *)note;
 
