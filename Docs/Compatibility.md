@@ -22,7 +22,7 @@ from the last whole pass of gate BC; every pass updates it and its history (deci
 <!-- compat:matrix:begin -->
 _Checked: 2026-12-25 on 1c14d45320; ProductVersion 26.0; the gate took 15 minutes._
 
-12 of 16 apps work; 3 more show a window.
+11 of 16 apps work; 4 more show a window.
 
 ### The API 19 set (BC4)
 
@@ -40,7 +40,7 @@ _Checked: 2026-12-25 on 1c14d45320; ProductVersion 26.0; the gate took 15 minute
 | App | Version | Minimum | Architectures | Result | Menus | Reason |
 | --- | --- | --- | --- | --- | --- | --- |
 | Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | yes | as minkar; a window at 374,204, 532x392; works: no check of its own action yet |
-| IINA | 1.5.1 | 11 | arm64, x86_64 | `works` | yes | as minkar; a window at 2,168, 740x610; menus, About, a sound file opened, its name on the window, Quit and a second launch |
+| IINA | 1.5.1 | 11 | arm64, x86_64 | `window` | yes | unstable: 2 of 3; pass 2 window: as minkar; a window at 2,168, 740x610; works: action: the sound file's name is not on its window (its windows: Highlights\|; running) |
 | iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `works` | yes | as minkar; a window at 350,203, 585x377; menus, About, a command typed into its terminal ran, Quit and a second launch |
 | KeePassXC | 2.8.0 | 12.0 | x86_64 | `window` | yes | as minkar; a window at 240,54, 800x622; works: no check of its own action yet |
 | LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `works` | yes | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
@@ -63,6 +63,11 @@ Results, from the least far to the furthest:
 - `window`: it shows a window (the reason says how far the works checks got)
 - `works`: past its window, its menus work (its About opens and closes), an action of its own does what it should, checked by its effect, it quits cleanly and starts again
 <!-- compat:matrix:end -->
+
+**Erratum (25 Dec 2026).** IINA was published as `works`; corrected to `window` on 25 Dec 2026:
+it passed 2 of 3 passes, and `works` takes three passes in a row (decided 22 Dec 2026).
+The total of this release went from 12 to 11 apps that work. The tag `v25.5.1` keeps the page as it
+was published.
 
 An app that lives in the menu bar (`LSUIElement` in its Info.plist, such as KeepingYouAwake)
 has no window to show (decided 2026-12-16): for it, `window` means its item shows in the
@@ -91,6 +96,7 @@ where PC 1 ran none).
 | App | Result | Missing | Libraries it requires that Minkar lacks |
 | --- | --- | ---: | --- |
 | Cyberduck | `window` | 0 | — |
+| IINA | `window` | 0 | — |
 | KeePassXC | `window` | 0 | — |
 | VSCodium | `window` | 0 | — |
 | UTM | `no-load` | 1 | libsasl2.2.dylib |

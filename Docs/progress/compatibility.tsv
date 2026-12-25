@@ -13,7 +13,7 @@ Skim	1.7.19	10.13	arm64+x86_64	works	7	yes	as minkar; a window at 334,104, 480x3
 Transmission	4.1.4	12.0	arm64+x86_64	works	7	yes	as minkar; a window at 71,309, 480x309; menus, About, a torrent opened, its name shown, Quit and a second launch
 VLC	3.0.24	10.7.5	arm64+x86_64	works	7	yes	as minkar; a window at 418,22, 716x355; menus, About, a sound file opened, its name on the window, Quit and a second launch
 KeePassXC	2.8.0	12.0	x86_64	window	6	yes	as minkar; a window at 240,54, 800x622; works: no check of its own action yet
-IINA	1.5.1	11	arm64+x86_64	works	7	yes	as minkar; a window at 2,168, 740x610; menus, About, a sound file opened, its name on the window, Quit and a second launch
+IINA	1.5.1	11	arm64+x86_64	window	6	yes	unstable: 2 of 3; pass 2 window: as minkar; a window at 2,168, 740x610; works: action: the sound file's name is not on its window (its windows: Highlights|; running)
 Cyberduck	9.6.0	10.13	arm64+x86_64	window	6	yes	as minkar; a window at 374,204, 532x392; works: no check of its own action yet
 UTM	5.0.9	12.0	arm64+x86_64	no-load	2	no	as minkar; dyld[3169]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM 
 LibreOffice	26.8.3	11.0.0	x86_64	works	7	yes	as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch

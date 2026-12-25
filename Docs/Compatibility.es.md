@@ -23,7 +23,7 @@ de la última pasada completa del gate BC; cada pasada la actualiza, y también 
 <!-- compat:matrix:begin -->
 _Comprobado: 2026-12-25 on 1c14d45320; ProductVersion 26.0; the gate took 15 minutes._
 
-12 de 16 apps funcionan; 3 más muestran una ventana.
+11 de 16 apps funcionan; 4 más muestran una ventana.
 
 ### El conjunto 19 (BC4)
 
@@ -41,7 +41,7 @@ _Comprobado: 2026-12-25 on 1c14d45320; ProductVersion 26.0; the gate took 15 min
 | App | Versión | Mínima | Arquitecturas | Resultado | Menús | Motivo |
 | --- | --- | --- | --- | --- | --- | --- |
 | Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | sí | as minkar; a window at 374,204, 532x392; works: no check of its own action yet |
-| IINA | 1.5.1 | 11 | arm64, x86_64 | `works` | sí | as minkar; a window at 2,168, 740x610; menus, About, a sound file opened, its name on the window, Quit and a second launch |
+| IINA | 1.5.1 | 11 | arm64, x86_64 | `window` | sí | unstable: 2 of 3; pass 2 window: as minkar; a window at 2,168, 740x610; works: action: the sound file's name is not on its window (its windows: Highlights\|; running) |
 | iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `works` | sí | as minkar; a window at 350,203, 585x377; menus, About, a command typed into its terminal ran, Quit and a second launch |
 | KeePassXC | 2.8.0 | 12.0 | x86_64 | `window` | sí | as minkar; a window at 240,54, 800x622; works: no check of its own action yet |
 | LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `works` | sí | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
@@ -64,6 +64,11 @@ Resultados, del que menos llega al que más:
 - `window`: muestra una ventana (el motivo dice hasta dónde llegaron las comprobaciones de works)
 - `works`: además de la ventana, sus menús funcionan (su About se abre y se cierra), una acción propia hace lo que debe, comprobado por su efecto, sale limpia y vuelve a arrancar
 <!-- compat:matrix:end -->
+
+**Fe de erratas (25 dic 2026).** IINA se publicó como `works`; corregido a `window` el 25 dic
+2026: pasó 2 de 3 pasadas, y `works` pide tres pasadas seguidas (decidido el 22 dic 2026).
+El total de esta versión pasó de 12 a 11 apps que funcionan. La etiqueta `v25.5.1` conserva la
+página tal como se publicó.
 
 Una app que vive en la barra de menús (`LSUIElement` en su Info.plist, como KeepingYouAwake)
 no tiene ventana que mostrar (decidido el 2026-12-16): para ella, `window` es que su icono
@@ -92,6 +97,7 @@ PC 1, o los del host donde PC 1 no corrió ninguna).
 | App | Resultado | Faltan | Bibliotecas que requiere y Minkar no tiene |
 | --- | --- | ---: | --- |
 | Cyberduck | `window` | 0 | — |
+| IINA | `window` | 0 | — |
 | KeePassXC | `window` | 0 | — |
 | VSCodium | `window` | 0 | — |
 | UTM | `no-load` | 1 | libsasl2.2.dylib |
