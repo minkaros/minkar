@@ -17,6 +17,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSRichTextReader.h>
 #import <AppKit/NSRichTextWriter.h>
 #import <AppKit/NSRaise.h>
+#import <AppKit/NSFontManager.h>
+#import <AppKit/NSFileWrapper.h>
+#include <math.h>
+#import <CoreFoundation/CFString.h>
 
 NSString * const NSFontAttributeName=@"NSFontAttributeName"; 
 NSString * const NSMarkedClauseSegmentAttributeName=@"NSMarkedClauseSegmentAttributeName";
@@ -446,9 +450,34 @@ static NSError *readError(NSInteger code) {
 #pragma mark -
 #pragma mark Generating Data
 
+/* Minkar: an RTFD package, as NSText's writeRTFDToFile:atomically: writes
+   one and NSRichTextReader reads it: a directory with the text as TXT.rtf
+   and, beside it, the file of each attachment that has one, under the name
+   the text gives it (NSRichTextWriter). */
 -(NSFileWrapper *)RTFDFileWrapperFromRange:(NSRange)range documentAttributes:(NSDictionary *)attributes {
-   NSUnimplementedMethod();
-   return nil;
+   NSMutableDictionary *wrappers=[NSMutableDictionary dictionary];
+   NSData              *text;
+   NSFileWrapper       *result;
+
+   if(NSMaxRange(range)>[self length])
+    return nil;
+   text=[NSRichTextWriter RTFDTextWithAttributedString:self range:range fileWrappers:wrappers];
+   if(text==nil)
+    return nil;
+   result=[[[NSFileWrapper alloc] initDirectoryWithFileWrappers:[NSDictionary dictionary]] autorelease];
+   for(NSString *name in wrappers){
+    NSFileWrapper *wrapper=[wrappers objectForKey:name];
+
+    if([wrapper isRegularFile])
+     wrapper=[[[NSFileWrapper alloc] initRegularFileWithContents:[wrapper regularFileContents]] autorelease];
+    [wrapper setPreferredFilename:name];
+    [result addFileWrapper:wrapper];
+   }
+   NSFileWrapper *rtf=[[[NSFileWrapper alloc] initRegularFileWithContents:text] autorelease];
+
+   [rtf setPreferredFilename:@"TXT.rtf"];
+   [result addFileWrapper:rtf];
+   return result;
 }
 
 -(NSData *)RTFDFromRange:(NSRange)range documentAttributes:(NSDictionary *)attributes {
@@ -460,9 +489,114 @@ static NSError *readError(NSInteger code) {
 }
 
 
+static NSError *writeError(NSInteger code) {
+   return [NSError errorWithDomain:NSCocoaErrorDomain code:code userInfo:nil];
+}
+
+static void appendEscapedHTML(NSMutableString *html,NSString *text) {
+   NSUInteger i,length=[text length];
+
+   for(i=0;i<length;i++){
+    unichar c=[text characterAtIndex:i];
+
+    switch(c){
+     case '&': [html appendString:@"&amp;"]; break;
+     case '<': [html appendString:@"&lt;"]; break;
+     case '>': [html appendString:@"&gt;"]; break;
+     case '"': [html appendString:@"&quot;"]; break;
+     case '\n': case 0x2029: [html appendString:@"</p>\n<p>"]; break;
+     case 0x2028: [html appendString:@"<br>"]; break;
+     case NSAttachmentCharacter: break;
+     default: CFStringAppendCharacters((CFMutableStringRef)html,&c,1); break;
+    }
+   }
+}
+
+static NSString *cssColor(NSColor *color) {
+   color=[color colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+   if(color==nil)
+    return nil;
+   return [NSString stringWithFormat:@"#%02x%02x%02x",(int)lround([color redComponent]*255),(int)lround([color greenComponent]*255),(int)lround([color blueComponent]*255)];
+}
+
+/* HTML: one paragraph element per paragraph, each run in a span whose style
+   gives its font (family, size, bold and italic), its colors and its
+   underline and strike-through, which is what NSHTMLReader reads back. */
+static NSData *HTMLData(NSAttributedString *self,NSRange range) {
+   NSMutableString *html=[NSMutableString stringWithString:@"<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n</head>\n<body>\n<p>"];
+   NSString        *string=[self string];
+   NSUInteger       location=range.location;
+
+   while(location<NSMaxRange(range)){
+    NSRange          run;
+    NSDictionary    *attributes=[self attributesAtIndex:location longestEffectiveRange:&run inRange:range];
+    NSFont          *font=[attributes objectForKey:NSFontAttributeName];
+    NSMutableString *style=[NSMutableString string];
+    NSString        *color=cssColor([attributes objectForKey:NSForegroundColorAttributeName]);
+    NSString        *background=cssColor([attributes objectForKey:NSBackgroundColorAttributeName]);
+
+    if(font!=nil){
+     NSFontTraitMask traits=[[NSFontManager sharedFontManager] traitsOfFont:font];
+
+     [style appendFormat:@"font-family:'%@';font-size:%gpt;",[font familyName],(double)[font pointSize]];
+     if(traits&NSBoldFontMask)
+      [style appendString:@"font-weight:bold;"];
+     if(traits&NSItalicFontMask)
+      [style appendString:@"font-style:italic;"];
+    }
+    if(color!=nil)
+     [style appendFormat:@"color:%@;",color];
+    if(background!=nil)
+     [style appendFormat:@"background-color:%@;",background];
+    if([[attributes objectForKey:NSUnderlineStyleAttributeName] integerValue]!=0)
+     [style appendString:@"text-decoration:underline;"];
+    else if([[attributes objectForKey:NSStrikethroughStyleAttributeName] integerValue]!=0)
+     [style appendString:@"text-decoration:line-through;"];
+    if([style length]>0)
+     [html appendFormat:@"<span style=\"%@\">",style];
+    appendEscapedHTML(html,[string substringWithRange:run]);
+    if([style length]>0)
+     [html appendString:@"</span>"];
+    location=NSMaxRange(run);
+   }
+   [html appendString:@"</p>\n</body>\n</html>\n"];
+   return [html dataUsingEncoding:NSUTF8StringEncoding];
+}
+
+/* Minkar: the document types written here, as the documentation of
+   dataFromRange:documentAttributes:error: asks for them by the attributes'
+   NSDocumentTypeDocumentAttribute: plain text (in the attributes' character
+   encoding, UTF-8 when they give none), RTF, RTFD (as RTFDFromRange:
+   gives it, the text without its attachments' files: a whole package is
+   RTFDFileWrapperFromRange:'s) and HTML. The other types are not written
+   yet: a noisy stub, and nil with an error. */
 -(NSData *)dataFromRange:(NSRange)range documentAttributes:(NSDictionary *)attributes error:(NSError **)error {
-   NSUnimplementedMethod();
-   return 0;
+   NSString *type=[attributes objectForKey:NSDocumentTypeDocumentAttribute];
+   NSData   *result=nil;
+   NSInteger code=NSFileWriteUnknownError;
+
+   if(NSMaxRange(range)>[self length])
+    [NSException raise:NSRangeException format:@"-[%@ %s]: range %@ beyond the length %lu",[self class],sel_getName(_cmd),NSStringFromRange(range),(unsigned long)[self length]];
+   if([type isEqualToString:NSPlainTextDocumentType]){
+    NSNumber        *given=[attributes objectForKey:NSCharacterEncodingDocumentAttribute];
+    NSStringEncoding encoding=(given!=nil)?[given unsignedIntegerValue]:NSUTF8StringEncoding;
+
+    result=[[[self string] substringWithRange:range] dataUsingEncoding:encoding allowLossyConversion:NO];
+    if(result==nil)
+     code=NSFileWriteInapplicableStringEncodingError;
+   }
+   else if([type isEqualToString:NSRTFTextDocumentType])
+    result=[self RTFFromRange:range documentAttributes:attributes];
+   else if([type isEqualToString:NSRTFDTextDocumentType])
+    result=[self RTFDFromRange:range documentAttributes:attributes];
+   else if([type isEqualToString:NSHTMLTextDocumentType])
+    result=HTMLData(self,range);
+   else if(type!=nil)
+    NSUnimplementedMethod();
+
+   if(result==nil && error!=NULL)
+    *error=writeError(code);
+   return result;
 }
 
 -(NSData *)docFormatFromRange:(NSRange)range documentAttributes:(NSDictionary *)attributes {
@@ -470,9 +604,20 @@ static NSError *readError(NSInteger code) {
    return 0;
 }
 
+/* Minkar: RTFD as a package; every other type as one file of
+   dataFromRange:documentAttributes:error:'s data. */
 -(NSFileWrapper *)fileWrapperFromRange:(NSRange)range documentAttributes:(NSDictionary *)attributes error:(NSError **)error {
-   NSUnimplementedMethod();
-   return nil;
+   NSData *data;
+
+   if([[attributes objectForKey:NSDocumentTypeDocumentAttribute] isEqualToString:NSRTFDTextDocumentType]){
+    NSFileWrapper *result=[self RTFDFileWrapperFromRange:range documentAttributes:attributes];
+
+    if(result==nil && error!=NULL)
+     *error=writeError(NSFileWriteUnknownError);
+    return result;
+   }
+   data=[self dataFromRange:range documentAttributes:attributes error:error];
+   return (data!=nil)?[[[NSFileWrapper alloc] initRegularFileWithContents:data] autorelease]:nil;
 }
 
 #pragma mark -
