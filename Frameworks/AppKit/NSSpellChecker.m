@@ -37,6 +37,8 @@ NSString * const NSTextCheckingDocumentAuthorKey=@"NSTextCheckingDocumentAuthorK
 -(NSArray *)_resultsWithoutAcceptedWords:(NSArray *)results inString:(NSString *)string tag:(NSInteger)tag;
 @end
 
+extern void _NSPanelSetAccessoryView(NSWindow *panel,NSView *view);
+
 @implementation NSSpellChecker
 
 -init
@@ -173,6 +175,8 @@ static NSSpellChecker *shared=nil;
         [[_spellingPanel contentView] addSubview: view];
 		[_spellingPanel setMinSize: frame.size];
         [_spellingPanel center];
+        if(_accessoryView!=nil)
+            _NSPanelSetAccessoryView(_spellingPanel,_accessoryView);
     }
 	
     return _spellingPanel;
@@ -194,11 +198,15 @@ static NSSpellChecker *shared=nil;
 	return _accessoryView;
 }
 
+/* Minkar: the spelling panel's accessory view, below its controls
+   (NSColorPanel.m's _NSPanelSetAccessoryView); a panel made later gets it
+   when it is made. */
 -(void)setAccessoryView:(NSView *)view {
 	view=[view retain];
 	[_accessoryView release];
 	_accessoryView=view;
-	NSUnimplementedMethod();
+	if(_spellingPanel!=nil)
+		_NSPanelSetAccessoryView(_spellingPanel,view);
 }
 
 -(NSViewController *)substitutionsPanelAccessoryViewController {
@@ -284,9 +292,58 @@ static NSSpellChecker *shared=nil;
 }
 
 #ifdef NS_BLOCKS
+/* Minkar: as the documentation says, the check is made apart from the
+   caller (on a global queue) and its handler called there, on an arbitrary
+   thread, with the request's sequence number, the results checkString:...
+   gives (none without a spell engine, as when nothing is found), the
+   orthography used (the options', else one for the current language) and
+   the words counted in the range. The number is returned at once, one more
+   than the last. */
+static NSInteger countWords(NSString *string,NSRange range) {
+	__block NSInteger count=0;
+
+	[string enumerateSubstringsInRange:range options:NSStringEnumerationByWords|NSStringEnumerationSubstringNotRequired usingBlock:^(NSString *word,NSRange wordRange,NSRange enclosing,BOOL *stop){
+		count++;
+	}];
+	return count;
+}
+
 -(NSInteger)requestCheckingOfString:(NSString *)stringToCheck range:(NSRange)range types:(NSTextCheckingTypes)checkingTypes options:(NSDictionary *)options inSpellDocumentWithTag:(NSInteger)tag completionHandler:(void (^)(NSInteger sequenceNumber, NSArray *results, NSOrthography *orthography, NSInteger wordCount))completionHandler {
-	NSUnimplementedMethod();
-	return 0;
+	static NSInteger lastSequenceNumber=0;
+	NSInteger        sequenceNumber=__sync_add_and_fetch(&lastSequenceNumber,1);
+	NSString        *string=[[stringToCheck copy] autorelease];
+	NSDictionary    *given=[[options copy] autorelease];
+	NSOrthography   *orthography=[given objectForKey:NSTextCheckingOrthographyKey];
+	void (^handler)(NSInteger,NSArray *,NSOrthography *,NSInteger)=[[completionHandler copy] autorelease];
+
+	if(NSMaxRange(range)>[string length])
+		[NSException raise:NSRangeException format:@"-[%@ %s]: range %@ beyond the length %lu",[self class],sel_getName(_cmd),NSStringFromRange(range),(unsigned long)[string length]];
+	if(orthography==nil){
+		NSString *language=[self language];
+
+		if(language==nil)
+			language=[self currentLanguage];
+		if(language!=nil)
+			orthography=[NSOrthography orthographyWithDominantScript:@"Latn" languageMap:[NSDictionary dictionaryWithObject:[NSArray arrayWithObject:language] forKey:@"Latn"]];
+	}
+	if(handler==nil)
+		return sequenceNumber;
+	[string retain];
+	[given retain];
+	[orthography retain];
+	[handler retain];
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
+		NSAutoreleasePool *pool=[NSAutoreleasePool new];
+		NSArray           *results=[self checkString:string range:range types:checkingTypes options:given inSpellDocumentWithTag:tag orthography:NULL wordCount:NULL];
+
+		handler(sequenceNumber,(results!=nil)?results:[NSArray array],orthography,countWords(string,range));
+		[string release];
+		[given release];
+		[orthography release];
+		[handler release];
+		[pool release];
+	});
+	return sequenceNumber;
 }
 #endif
 
@@ -458,9 +515,22 @@ static NSSpellChecker *shared=nil;
 	}
 }
 
+/* Minkar: the one correction the documentation describes, for a word that
+   is misspelled: the spell engine's first guess for it; nil for a word
+   spelled right, one the user learned or ignored, or with no engine (none
+   is installed yet). */
 -(NSString *)correctionForWordRange:(NSRange)range inString:(NSString *)string language:(NSString *)language inSpellDocumentWithTag:(NSInteger)tag {
-	NSUnimplementedMethod();
-	return 0;
+	NSSpellEngine *engine=[[self class] _currentSpellEngine];
+	NSString      *word;
+	NSArray       *guesses;
+
+	if(engine==nil || range.length==0 || NSMaxRange(range)>[string length])
+		return nil;
+	word=[string substringWithRange:range];
+	if([[self checkString:word range:NSMakeRange(0,[word length]) types:NSTextCheckingTypeSpelling options:nil inSpellDocumentWithTag:tag orthography:NULL wordCount:NULL] count]==0)
+		return nil;
+	guesses=[engine suggestGuessesForWord:word inLanguage:(language!=nil)?language:[self currentLanguage]];
+	return ([guesses count]>0)?[guesses objectAtIndex:0]:nil;
 }
 
 -(void)recordResponse:(NSCorrectionResponse)response toCorrection:(NSString *)correction forWord:(NSString *)word language :(NSString *)language inSpellDocumentWithTag :(NSInteger)tag {
@@ -474,9 +544,11 @@ static NSSpellChecker *shared=nil;
 #pragma mark -
 #pragma mark Automatic Text Replacement
 
+/* Minkar: the user's setting for text replacement is off: Minkar keeps no
+   replacements of the user's to make (userReplacementsDictionary) and its
+   Keyboard pane offers none to turn on. */
 +(BOOL)isAutomaticTextReplacementEnabled {
-   NSUnimplementedMethod();
-   return 0;
+   return NO;
 }
 
 @end
