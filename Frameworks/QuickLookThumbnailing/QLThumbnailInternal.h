@@ -33,6 +33,7 @@
 
 #import <QuickLookThumbnailing/QLThumbnailGenerationRequest.h>
 #import <QuickLookThumbnailing/QLThumbnailRepresentation.h>
+#import <QuickLookThumbnailing/QLThumbnailReply.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -46,6 +47,14 @@ NS_ASSUME_NONNULL_BEGIN
    scale. */
 - (instancetype)initWithMinkarType:(QLThumbnailRepresentationType)type image:(CGImageRef)image
                               scale:(CGFloat)scale contentRect:(CGRect)contentRect;
+@end
+
+
+@interface QLThumbnailReply (MinkarInternal)
+@property (nonatomic, readonly) CGSize minkar_contextSize;
+@property (nonatomic, readonly, nullable) NSURL *minkar_imageFileURL;
+/* The thumbnail the reply describes, a new image (release it), or NULL. */
+- (nullable CGImageRef)minkar_newImageWithScale:(CGFloat)scale CF_RETURNS_RETAINED;
 @end
 
 NS_ASSUME_NONNULL_END
