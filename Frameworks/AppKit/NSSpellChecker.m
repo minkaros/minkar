@@ -291,7 +291,6 @@ static NSSpellChecker *shared=nil;
     return results;
 }
 
-#ifdef NS_BLOCKS
 /* Minkar: as the documentation says, the check is made apart from the
    caller (on a global queue) and its handler called there, on an arbitrary
    thread, with the request's sequence number, the results checkString:...
@@ -345,7 +344,6 @@ static NSInteger countWords(NSString *string,NSRange range) {
 	});
 	return sequenceNumber;
 }
-#endif
 
 -(NSArray *)guessesForWordRange:(NSRange)range inString:(NSString *)string language:(NSString *)language inSpellDocumentWithTag:(NSInteger)tag {
     NSSpellEngine *spellEngine=[[self class] _currentSpellEngine];
