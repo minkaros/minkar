@@ -44,3 +44,11 @@ generator's errors are in NSCocoaErrorDomain, as the maintainer decided on
 
 Nothing was taken from the vendor's SDK, headers or binaries, nor from
 disassembly.
+- QLThumbnailReply.m, 25 Dec 2026 (group panels-documents-1): the reply
+  became an object that keeps its context size and drawing block (a
+  CGContext's or the current NSGraphicsContext's) or its image file URL,
+  and its extensionBadge, from the class's public documentation page and
+  its three constructors' pages. The internal minkar_newImageWithScale:
+  (QLThumbnailInternal.h) draws it as a host would. No extension is
+  started yet (Foundation's NSExtensionMain). The largest bitmap made,
+  16384 pixels a side, is Minkar's own limit.

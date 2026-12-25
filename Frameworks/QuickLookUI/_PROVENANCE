@@ -31,3 +31,11 @@ code is imported, so NOTICE does not list it.
   classes are noisy stubs (NSUnimplementedMethod,
   <Foundation/NSRaise.h>): Minkar does not run .appex extensions, and no
   behavior is made up.
+- QLPreviewReply.m, 25 Dec 2026 (group panels-documents-1): the replies and
+  QLPreviewReplyAttachment became objects that keep what they are made
+  with (the same documentation pages: each initializer's parameters,
+  attachments as data and a content type, the string encoding and title).
+  The methods that make their content (minkar_ prefix) are Minkar's own.
+  No extension is started yet (Foundation's NSExtensionMain), so only a
+  host in the process asks a reply for its content. The default encoding
+  (UTF-8) and title ("") are Minkar's choice.
