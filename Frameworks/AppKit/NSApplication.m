@@ -76,6 +76,7 @@ void _NSOrderFrontCharacterPalette(void);
 #include <stddef.h>
 #include <stdlib.h>
 #include <unistd.h>
+#import "NSAccessibilityServer.h"
 
 
 /* Minkar: API 19's release, as the reference's last one reports it. */
@@ -1096,6 +1097,8 @@ static NSArray *urlsFromOpenMessage(const LSSessionOpenMessage *msg, NSUInteger 
    BOOL               needsUntitled=YES;
 
    [self _checkInWithLaunchServices];
+   /* Answers accessibility clients from now on (NSAccessibilityServer.m). */
+   NSAccessibilityServerStart();
 
    NS_DURING
     [[NSNotificationCenter defaultCenter] postNotificationName: NSApplicationWillFinishLaunchingNotification object:self];

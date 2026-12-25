@@ -77,6 +77,7 @@ extern const float NSWindowTitleHeight;	/* NSThemeFrame.m */
 #include <SkyLight/SkyLight.h>
 #import "O2Context_builtin_FT.h"
 #import <objc/runtime.h>
+#import "NSAccessibilityServer.h"
 
 /* NSWindowTabGroup.m */
 BOOL _NSWindowTabWillOrderIn(NSWindow *window);
@@ -2416,8 +2417,11 @@ static char subtitleKey;
 
    _firstResponder=responder;
 
-   if([_firstResponder becomeFirstResponder])
+   if([_firstResponder becomeFirstResponder]){
+    if(NSAccessibilityServerListening())
+     NSAccessibilityServerFocusChanged(self);
     return YES;
+   }
 
    _firstResponder=self;
 
