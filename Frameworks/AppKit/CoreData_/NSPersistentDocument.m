@@ -12,18 +12,25 @@
 #import <CoreData/NSManagedObjectContext.h>
 #import <CoreData/NSPersistentStoreCoordinator.h>
 #import <CoreData/NSPersistentStore.h>
+#import <CoreData/NSManagedObjectModel.h>
 
 @implementation NSPersistentDocument
 
 - (id) init {
     self = [super init];
     if(self) {
+        /* Minkar: the model is the main bundle's models merged, as the
+           documentation of managedObjectModel says (an empty one when the
+           app has none); it asked NSManagedObjectModel for an initWithName:
+           it does not have, so every new document raised. */
         _context = [[NSManagedObjectContext alloc] init];
-        NSManagedObjectModel *model = [[NSManagedObjectModel alloc]
-                                       initWithName: [self className]];
+        NSManagedObjectModel *model = [NSManagedObjectModel mergedModelFromBundles: nil];
+        if (model == nil)
+            model = [[[NSManagedObjectModel alloc] init] autorelease];
         NSPersistentStoreCoordinator *coordinator
 	    = [[NSPersistentStoreCoordinator alloc] initWithManagedObjectModel: model];
         [_context setPersistentStoreCoordinator: coordinator];
+        [coordinator release];
     }
     return self;
 }
