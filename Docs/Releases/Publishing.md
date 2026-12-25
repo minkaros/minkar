@@ -19,7 +19,9 @@ host; nothing is tagged, pushed to `main` or uploaded before.
    the gates, the checker's output, the sizes and the SHA-256. Its message carries
    `git diff --stat C D`.
 6. **The maintainer sees** the diff, the notes, any notice, the hashes, the matrix and the
-   checker's output, and confirms.
+   checker's output, and confirms. The summary they are shown compares the release with the
+   rules in [Decisions.md](../Decisions.md) and says, before anything is published, each one
+   it does not meet (25 Dec 2026).
 7. `main`, then the annotated tag on D, then the release page with the files and
    `SHA256SUMS`.
 8. **What was uploaded is downloaded again**, compared with `SHA256SUMS`, and the checker
