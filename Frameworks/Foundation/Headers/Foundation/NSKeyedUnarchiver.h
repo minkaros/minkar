@@ -78,4 +78,6 @@ FOUNDATION_EXPORT NSString *NSInvalidUnarchiveOperationException;
 - unarchiver:(NSKeyedUnarchiver *)unarchiver didDecodeObject:object;
 - (void)unarchiver:(NSKeyedUnarchiver *)unarchiver willReplaceObject:object withObject:replacement;
 - (Class)unarchiver:(NSKeyedUnarchiver *)unarchiver cannotDecodeObjectOfClassName:(NSString *)className originalClasses:(NSArray *)classHierarchy;
+- (void)unarchiverWillFinish:(NSKeyedUnarchiver *)unarchiver;
+- (void)unarchiverDidFinish:(NSKeyedUnarchiver *)unarchiver;
 @end

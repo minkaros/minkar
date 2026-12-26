@@ -69,7 +69,11 @@ CFURLRef _Nullable LSCopyDefaultApplicationURLForContentType(CFStringRef inConte
 CFArrayRef _Nullable LSCopyAllHandlersForURLScheme(CFStringRef inURLScheme) CF_RETURNS_RETAINED;
 CFStringRef _Nullable LSCopyDefaultHandlerForURLScheme(CFStringRef inURLScheme) CF_RETURNS_RETAINED;
 /* The user's default application for a URL scheme or a content type (by
-   bundle identifier), kept in the user's preferences. */
+   bundle identifier), kept in the user's preferences. For the web
+   browser's (http, https, HTML) the system asks the user first, and the
+   call waits for the answer: userCanceledErr (-128) when the user keeps
+   the current one, kLSApplicationNotFoundErr when the application is not
+   installed or does not open it. */
 OSStatus LSSetDefaultHandlerForURLScheme(CFStringRef inURLScheme, CFStringRef inHandlerBundleID);
 OSStatus LSSetDefaultRoleHandlerForContentType(CFStringRef inContentType, LSRolesMask inRole,
     CFStringRef inHandlerBundleID);

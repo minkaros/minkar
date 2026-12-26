@@ -16,16 +16,22 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <spawn.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <xpc/xpc.h>
+#include <xpc/launchd.h>
 #include "../MacErrors.h"
 #include "LSInfo.h"
 #include "LSOpen.h"
 #include "LSSession.h"
 #include "UTType.h"
+#include "UTCoreTypes.h"
+#include "LSHandlerStore.h"
+#include "../../../CoreServices/launchservicesd/DefaultAppRequest.h"
 
 extern char **environ;
 
@@ -242,74 +248,18 @@ LSCopyApplicationURLsForBundleIdentifier(CFStringRef inBundleIdentifier, CFError
 /* -- The user's choices -- */
 
 /* Default handlers the user chose, by URL scheme and by content type, in
-   the user's preferences: an array of dictionaries with the scheme or
-   type and the application's bundle identifier. They come before what
+   the user's preferences (LSHandlerStore.h). They come before what
    launchservicesd finds while the application is installed. */
-#define kHandlersDomain CFSTR("org.minkar.LaunchServices")
-#define kHandlersKey CFSTR("LSHandlers")
-#define kHandlerSchemeKey CFSTR("LSHandlerURLScheme")
-#define kHandlerTypeKey CFSTR("LSHandlerContentType")
-#define kHandlerRoleAllKey CFSTR("LSHandlerRoleAll")
-
-static Boolean
-handlerMatches(CFDictionaryRef handler, CFStringRef kindKey, CFStringRef value)
-{
-	CFStringRef have = CFDictionaryGetValue(handler, kindKey);
-
-	return have != NULL && CFGetTypeID(have) == CFStringGetTypeID() &&
-	    CFStringCompare(have, value, kCFCompareCaseInsensitive) == kCFCompareEqualTo;
-}
-
-static CFStringRef
-copyUserHandler(CFStringRef kindKey, CFStringRef value)
-{
-	CFPropertyListRef handlers = CFPreferencesCopyAppValue(kHandlersKey, kHandlersDomain);
-	CFStringRef found = NULL;
-
-	if (value != NULL && handlers != NULL && CFGetTypeID(handlers) == CFArrayGetTypeID()) {
-		for (CFIndex i = 0, n = CFArrayGetCount(handlers); i < n && found == NULL; i++) {
-			CFDictionaryRef handler = CFArrayGetValueAtIndex(handlers, i);
-			CFStringRef id;
-			if (CFGetTypeID(handler) != CFDictionaryGetTypeID() || !handlerMatches(handler, kindKey, value))
-				continue;
-			id = CFDictionaryGetValue(handler, kHandlerRoleAllKey);
-			if (id != NULL && CFGetTypeID(id) == CFStringGetTypeID())
-				found = CFRetain(id);
-		}
-	}
-	if (handlers != NULL)
-		CFRelease(handlers);
-	return found;
-}
+#define kHandlerSchemeKey kLSHandlerStoreSchemeKey
+#define kHandlerTypeKey kLSHandlerStoreTypeKey
+#define copyUserHandler LSHandlerStoreCopy
 
 static OSStatus
 setUserHandler(CFStringRef kindKey, CFStringRef value, CFStringRef bundleID)
 {
-	CFPropertyListRef old;
-	CFMutableArrayRef handlers;
-
 	if (value == NULL || bundleID == NULL)
 		return kLSDataErr;
-	old = CFPreferencesCopyAppValue(kHandlersKey, kHandlersDomain);
-	handlers = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
-	if (old != NULL && CFGetTypeID(old) == CFArrayGetTypeID())
-		for (CFIndex i = 0, n = CFArrayGetCount(old); i < n; i++) {
-			CFDictionaryRef handler = CFArrayGetValueAtIndex(old, i);
-			if (CFGetTypeID(handler) == CFDictionaryGetTypeID() && handlerMatches(handler, kindKey, value))
-				continue;
-			CFArrayAppendValue(handlers, handler);
-		}
-	if (old != NULL)
-		CFRelease(old);
-	const void *keys[] = { kindKey, kHandlerRoleAllKey };
-	const void *values[] = { value, bundleID };
-	CFDictionaryRef handler = CFDictionaryCreate(NULL, keys, values, 2, &kCFTypeDictionaryKeyCallBacks,
-	    &kCFTypeDictionaryValueCallBacks);
-	CFArrayAppendValue(handlers, handler);
-	CFRelease(handler);
-	CFPreferencesSetAppValue(kHandlersKey, handlers, kHandlersDomain);
-	CFRelease(handlers);
-	return CFPreferencesAppSynchronize(kHandlersDomain) ? noErr : kLSDataErr;
+	return LSHandlerStoreSet(kindKey, value, bundleID) == 0 ? noErr : kLSDataErr;
 }
 
 /* The path of the user's application for a scheme or type, if installed. */
@@ -331,16 +281,98 @@ userHandlerPath(CFStringRef kindKey, CFStringRef value, char path[1024])
 	return found;
 }
 
+/* -- The web browser: asked of the user -- */
+
+/* What the system asks the user about before it changes, as NSWorkspace
+   does (its setDefaultApplicationAtURL: methods): the web schemes and web
+   pages. */
+static Boolean
+isWebChoice(Boolean scheme, CFStringRef value)
+{
+	if (value == NULL || CFGetTypeID(value) != CFStringGetTypeID())
+		return false;
+	if (scheme)
+		return CFStringCompare(value, CFSTR("http"), kCFCompareCaseInsensitive) == kCFCompareEqualTo ||
+		    CFStringCompare(value, CFSTR("https"), kCFCompareCaseInsensitive) == kCFCompareEqualTo;
+	return UTTypeConformsTo(value, kUTTypeHTML);
+}
+
+/* userCanceledErr, "the operation was canceled by the user"
+   (Security's MacOSErrorStrings.h, APSL 2.0). */
+#define kUserCanceled	(-128)
+
+static Boolean cString(CFStringRef string, char buffer[1024]);
+
+/* The request goes to the Default Application Agent
+   (CoreServices/launchservicesd/DefaultAppRequest.h), in the user's
+   session, which asks the user and makes the change itself; this call
+   waits for the answer. Without the agent (no session: a daemon, a remote
+   shell) nothing changes. */
+static OSStatus
+askAgent(Boolean scheme, CFStringRef value, CFStringRef bundleID)
+{
+	static Boolean said;	/* said once; a race only says it twice */
+	char cid[1024], cvalue[1024];
+	LSSessionPath app;
+	OSStatus status;
+
+	if (value == NULL || bundleID == NULL || !cString(value, cvalue) ||
+	    !CFStringGetCString(bundleID, cid, sizeof(cid), kCFStringEncodingUTF8))
+		return kLSDataErr;
+	if ((status = statusFor(LSSessionCopyAppForBundleIdentifier(cid, &app))) != noErr)
+		return status;
+
+	xpc_pipe_t pipe = xpc_pipe_create(kDefaultAppAgentService, 0);
+	if (pipe == NULL) {
+		if (!said) {
+			said = true;
+			fprintf(stderr, "LaunchServices: the default application for %s is not changed: "
+			    "there is no agent to ask the user\n", cvalue);
+		}
+		return kLSServerCommunicationErr;
+	}
+	xpc_object_t request = xpc_dictionary_create(NULL, NULL, 0), reply = NULL;
+	int64_t answer = -1;
+	xpc_dictionary_set_string(request, "kind", scheme ? "scheme" : "type");
+	xpc_dictionary_set_string(request, "value", cvalue);
+	xpc_dictionary_set_string(request, "app", app.path);
+	if (xpc_pipe_routine(pipe, request, &reply) == 0 && reply != NULL) {
+		answer = xpc_dictionary_get_int64(reply, "status");
+		xpc_release(reply);
+	}
+	xpc_release(request);
+	xpc_release(pipe);
+	switch (answer) {
+	case kDefaultAppChanged:
+		/* The agent wrote the preferences: read again here. */
+		CFPreferencesAppSynchronize(kLSHandlerStoreDomain);
+		return noErr;
+	case kDefaultAppDeclined:
+		return kUserCanceled;
+	case kDefaultAppInvalid:
+		return kLSApplicationNotFoundErr;
+	case kDefaultAppFailed:
+		return kLSDataErr;
+	default:
+		return kLSServerCommunicationErr;
+	}
+}
+
 OSStatus
 LSSetDefaultHandlerForURLScheme(CFStringRef inURLScheme, CFStringRef inHandlerBundleID)
 {
+	if (isWebChoice(true, inURLScheme))
+		return askAgent(true, inURLScheme, inHandlerBundleID);
 	return setUserHandler(kHandlerSchemeKey, inURLScheme, inHandlerBundleID);
 }
 
+/* One handler for every role (LSHandlerRoleAll), whichever is asked. */
 OSStatus
 LSSetDefaultRoleHandlerForContentType(CFStringRef inContentType, LSRolesMask inRole, CFStringRef inHandlerBundleID)
 {
 	(void)inRole;
+	if (isWebChoice(false, inContentType))
+		return askAgent(false, inContentType, inHandlerBundleID);
 	return setUserHandler(kHandlerTypeKey, inContentType, inHandlerBundleID);
 }
 

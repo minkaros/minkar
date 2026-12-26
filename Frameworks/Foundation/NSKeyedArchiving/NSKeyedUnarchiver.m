@@ -19,6 +19,7 @@ float powf(float, float);
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSException.h>
+#import <objc/runtime.h>
 #import <Foundation/CFUID.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/FoundationErrors.h>
@@ -340,20 +341,34 @@ static inline int integerFromCFUID(id object){
    return [self unarchiveObjectWithData:data];
 }
 
+/* Whether finishDecoding was called (kept beside the unarchiver, so its
+   instance variables do not change). */
+static char finishedKey;
+
+/* The values of the object being decoded; none once decoding finished,
+   as the documentation of finishDecoding says that no further values can
+   be decoded then. */
+static inline NSDictionary *currentValues(NSKeyedUnarchiver *self) {
+   if(objc_getAssociatedObject(self,&finishedKey)!=nil)
+    return nil;
+   return [self->_plistStack lastObject];
+}
+
 -(BOOL)containsValueForKey:(NSString *)key {
-   return ([[_plistStack lastObject] objectForKey:key]!=nil)?YES:NO;
+   return ([currentValues(self) objectForKey:key]!=nil)?YES:NO;
 }
 
 -(const uint8_t *)decodeBytesForKey:(NSString *)key returnedLength:(NSUInteger *)lengthp {
-   NSData *data=[[_plistStack lastObject] objectForKey:key];
+   NSData *data=[currentValues(self) objectForKey:key];
 
-   *lengthp=[data length];
+   if(lengthp!=NULL)
+    *lengthp=[data length];
 
    return [data bytes];
 }
 
 static inline NSNumber *_numberForKey(NSKeyedUnarchiver *self,NSString *key){
-   NSNumber *result=[[self->_plistStack lastObject] objectForKey:key];
+   NSNumber *result=[currentValues(self) objectForKey:key];
 
    if(result==nil)
     return result;
@@ -747,7 +762,7 @@ static inline NSNumber *_numberForKey(NSKeyedUnarchiver *self,NSString *key){
 -decodeObjectForKey:(NSString *)key {
    id result;
 
-   id plist=[[_plistStack lastObject] objectForKey:key];
+   id plist=[currentValues(self) objectForKey:key];
 
    if(plist==nil)
     result=nil;
@@ -777,7 +792,18 @@ static inline NSNumber *_numberForKey(NSKeyedUnarchiver *self,NSString *key){
 }
 
 
+/* The documentation: the delegate is told that decoding is about to
+   finish and that it finished (unarchiverWillFinish:, unarchiverDidFinish:),
+   and no further values can be decoded: every key is absent after it.
+   A second call does nothing. */
 -(void)finishDecoding {
+   if(objc_getAssociatedObject(self,&finishedKey)!=nil)
+    return;
+   if([_delegate respondsToSelector:@selector(unarchiverWillFinish:)])
+    [_delegate unarchiverWillFinish:self];
+   objc_setAssociatedObject(self,&finishedKey,[NSNumber numberWithBool:YES],OBJC_ASSOCIATION_RETAIN);
+   if([_delegate respondsToSelector:@selector(unarchiverDidFinish:)])
+    [_delegate unarchiverDidFinish:self];
 }
 
 -delegate {

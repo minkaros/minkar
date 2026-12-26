@@ -5,8 +5,9 @@
  *
  * The texture loader: textures made from images. Minkar has no Metal
  * device yet (MTLCreateSystemDefaultDevice returns nil), so no texture
- * can be made: each method says so once in the system log and gives nil
- * with an NSFeatureUnsupportedError.
+ * can be made: newTextureWithCGImage: gives nil with the loader's error
+ * (MTKTextureLoaderErrorDomain); the other methods say so once in the
+ * system log and give nil with an NSFeatureUnsupportedError.
  */
 
 #import <Foundation/Foundation.h>
@@ -27,6 +28,12 @@ MTK_EXTERN MTKTextureLoaderOption const MTKTextureLoaderOptionOrigin;
 typedef NSString *MTKTextureLoaderOrigin NS_STRING_ENUM;
 /* The image's bottom row becomes the texture's first. */
 MTK_EXTERN MTKTextureLoaderOrigin const MTKTextureLoaderOriginBottomLeft;
+
+typedef NSString *MTKTextureLoaderError NS_STRING_ENUM;
+/* The domain of the texture loader's errors. */
+MTK_EXTERN MTKTextureLoaderError const MTKTextureLoaderErrorDomain;
+/* In an error's user info: an NSString that describes the error. */
+MTK_EXTERN MTKTextureLoaderError const MTKTextureLoaderErrorKey;
 
 typedef void (^MTKTextureLoaderCallback)(id<MTLTexture> _Nullable texture, NSError * _Nullable error);
 

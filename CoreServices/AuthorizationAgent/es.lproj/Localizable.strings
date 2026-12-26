@@ -1,5 +1,6 @@
 /* Authorization Agent */
 "%@ wants to make changes." = "%@ quiere hacer cambios.";
+"Message from the application: “%@”" = "Mensaje de la aplicación: «%@»";
 "Enter an administrator’s name and password to allow this." = "Escribe el nombre y la contraseña de un administrador para permitirlo.";
 "Enter your password to allow this." = "Escribe tu contraseña para permitirlo.";
 "The name or password is incorrect." = "El nombre o la contraseña no son correctos.";

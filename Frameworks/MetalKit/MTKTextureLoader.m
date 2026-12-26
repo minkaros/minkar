@@ -20,8 +20,23 @@ MTKTextureLoaderOption const MTKTextureLoaderOptionSRGB = @"MTKTextureLoaderOpti
 MTKTextureLoaderOption const MTKTextureLoaderOptionOrigin = @"MTKTextureLoaderOptionOrigin";
 MTKTextureLoaderOrigin const MTKTextureLoaderOriginBottomLeft = @"MTKTextureLoaderOriginBottomLeft";
 
+/* MINKAR-INTERFACE-UNSOURCED: the strings; the documentation gives the
+   names (the texture loader's error domain, and the key of the error's
+   description in its user info), not the strings. Each holds its own
+   name. */
+MTKTextureLoaderError const MTKTextureLoaderErrorDomain = @"MTKTextureLoaderErrorDomain";
+MTKTextureLoaderError const MTKTextureLoaderErrorKey = @"MTKTextureLoaderErrorKey";
+
 static NSError *unsupported(void) {
     return [NSError errorWithDomain:NSCocoaErrorDomain code:NSFeatureUnsupportedError userInfo:nil];
+}
+
+/* The texture loader's own error, as the documentation describes its
+   errors: the domain, and the description under MTKTextureLoaderErrorKey.
+   The documentation gives no codes; the code is 0 (Minkar's own). */
+static NSError *loaderError(NSString *description) {
+    return [NSError errorWithDomain:MTKTextureLoaderErrorDomain code:0
+                           userInfo:@{ MTKTextureLoaderErrorKey: description, NSLocalizedDescriptionKey: description }];
 }
 
 @implementation MTKTextureLoader {
@@ -52,10 +67,24 @@ static NSError *unsupported(void) {
     return nil;
 }
 
+/* Without a Metal device (Minkar has none: MTLCreateSystemDefaultDevice
+   gives nil, and says so) or without an image there is nothing to make the
+   texture with: nil and the loader's error, as a failed load gives, and
+   nothing more to report. With a device, making textures is still to come:
+   a noisy stub. */
 - (id<MTLTexture>)newTextureWithCGImage:(CGImageRef)cgImage options:(NSDictionary *)options error:(NSError **)error {
-    NSUnimplementedMethod();
+    NSError *failure;
+
+    if (_device == nil)
+        failure = loaderError(@"There is no Metal device to make the texture on.");
+    else if (cgImage == NULL)
+        failure = loaderError(@"There is no image to make the texture from.");
+    else {
+        NSUnimplementedMethod();
+        failure = unsupported();
+    }
     if (error != NULL)
-        *error = unsupported();
+        *error = failure;
     return nil;
 }
 
