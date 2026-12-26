@@ -239,3 +239,6 @@
 "Create" = "Crear";
 "Show more options" = "Mostrar más opciones";
 "Show fewer options" = "Mostrar menos opciones";
+
+/* Look Up, without dictionaries (NSView.m) */
+"No definition found." = "No se ha encontrado ninguna definición.";

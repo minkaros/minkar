@@ -56,6 +56,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <CoreGraphics/CGWindow.h>
 #import <QuartzCore/CALayerContext.h>
 #import <QuartzCore/CATransaction.h>
+#import <AppKit/NSPanel.h>
+#import <AppKit/NSTextField.h>
+#import <AppKit/NSScreen.h>
+#import <AppKit/NSFont.h>
 #import <QuartzCore/CAMetalLayerPrivate.h>
 
 NSString * const NSViewFrameDidChangeNotification=@"NSViewFrameDidChangeNotification";
@@ -128,6 +132,124 @@ void _NSDraggingItemSetPasteboardIndex(NSDraggingItem *item, NSInteger index);
 -(void)_liveScrollWillChange:(NSEvent *)event;
 -(void)_liveScrollDidChange:(NSEvent *)event;
 @end
+
+/* Minkar: the Look Up window of showDefinitionForAttributedString:atPoint:
+   (the documentation: the view shows a window with the definition of the
+   string from the system's dictionaries, at the string's place). Minkar
+   has no dictionaries, so the window shows the term and says that no
+   definition was found; it never makes one up. One window for the whole
+   application: a new request replaces the one shown. It goes away with
+   Escape, a click elsewhere, or when the application is no longer active. */
+@interface _NSMinkarLookUpPanel : NSPanel
+@end
+
+@implementation _NSMinkarLookUpPanel
+
+-(BOOL)canBecomeKeyWindow {
+   return YES;
+}
+
+-(void)cancelOperation:sender {
+   [self orderOut:nil];
+}
+
+-(void)resignKeyWindow {
+   [super resignKeyWindow];
+   [self orderOut:nil];
+}
+
+@end
+
+/* Minkar's own measures for the window. */
+#define LOOKUP_WIDTH	280.0
+#define LOOKUP_MARGIN	12.0
+#define LOOKUP_TERM_MAX	60
+
+/* The term as one short line: line breaks and controls become spaces. */
+static NSString *lookUpTerm(NSAttributedString *string) {
+   NSString        *text=[string isKindOfClass:[NSAttributedString class]]?[string string]:nil;
+   NSMutableString *term=[NSMutableString string];
+   NSCharacterSet  *breaks=[NSCharacterSet whitespaceAndNewlineCharacterSet];
+   NSCharacterSet  *controls=[NSCharacterSet controlCharacterSet];
+   NSUInteger       i,length=MIN([text length],(NSUInteger)1024),count=0;
+   BOOL             space=NO;
+
+   for(i=0;i<length;){
+    NSRange  r=[text rangeOfComposedCharacterSequenceAtIndex:i];
+    unichar  c=[text characterAtIndex:i];
+
+    if(r.length==0)
+     r.length=1;
+    i=NSMaxRange(r);
+    if([breaks characterIsMember:c] || [controls characterIsMember:c]){
+     space=([term length]>0);
+     continue;
+    }
+    if(count==LOOKUP_TERM_MAX){
+     [term appendString:@"…"];
+     break;
+    }
+    if(space)
+     [term appendString:@" "];
+    space=NO;
+    [term appendString:[text substringWithRange:NSMakeRange(r.location,MIN(r.length,length-r.location))]];
+    count++;
+   }
+   return term;
+}
+
+static NSTextField *lookUpLabel(NSString *text,NSFont *font,NSColor *color) {
+   NSTextField *field=[[[NSTextField alloc] initWithFrame:NSMakeRect(LOOKUP_MARGIN,0,LOOKUP_WIDTH-2*LOOKUP_MARGIN,20)] autorelease];
+
+   [field setStringValue:text];
+   [field setEditable:NO];
+   [field setSelectable:NO];
+   [field setBordered:NO];
+   [field setDrawsBackground:NO];
+   [field setFont:font];
+   [field setTextColor:color];
+   [[field cell] setWraps:YES];
+   [field setFrameSize:NSMakeSize(LOOKUP_WIDTH-2*LOOKUP_MARGIN,ceil([[field cell] cellSizeForBounds:NSMakeRect(0,0,LOOKUP_WIDTH-2*LOOKUP_MARGIN,100000)].height))];
+   return field;
+}
+
+static _NSMinkarLookUpPanel *lookUpPanel=nil;
+
+/* The window for the term, its top left just under the point (in the
+   screen's coordinates), kept on that screen. */
+static void showLookUp(NSString *term,NSPoint point,NSScreen *screen) {
+   NSBundle    *bundle=[NSBundle bundleForClass:[NSView class]];
+   NSTextField *title=lookUpLabel(term,[NSFont boldSystemFontOfSize:13],[NSColor labelColor]);
+   NSTextField *note=lookUpLabel(NSLocalizedStringFromTableInBundle(@"No definition found.",nil,bundle,@"Look Up, without dictionaries"),
+      [NSFont systemFontOfSize:11],[NSColor secondaryLabelColor]);
+   CGFloat      height=LOOKUP_MARGIN+NSHeight([note frame])+6+NSHeight([title frame])+LOOKUP_MARGIN;
+   NSRect       visible=[(screen?screen:[NSScreen mainScreen]) visibleFrame];
+   NSRect       frame=NSMakeRect(point.x,point.y-4-height,LOOKUP_WIDTH,height);
+
+   if(lookUpPanel==nil){
+    lookUpPanel=[[_NSMinkarLookUpPanel alloc] initWithContentRect:frame styleMask:NSWindowStyleMaskBorderless
+       backing:NSBackingStoreBuffered defer:NO];
+    [lookUpPanel setReleasedWhenClosed:NO];
+    [lookUpPanel setHidesOnDeactivate:YES];
+    [lookUpPanel setHasShadow:YES];
+    [lookUpPanel setLevel:NSFloatingWindowLevel];
+    [lookUpPanel setBackgroundColor:[NSColor windowBackgroundColor]];
+   }
+   [lookUpPanel orderOut:nil];
+   if(!NSIsEmptyRect(visible)){
+    frame.origin.x=MAX(NSMinX(visible),MIN(NSMinX(frame),NSMaxX(visible)-NSWidth(frame)));
+    frame.origin.y=MAX(NSMinY(visible),MIN(NSMinY(frame),NSMaxY(visible)-NSHeight(frame)));
+   }
+   [lookUpPanel setFrame:frame display:NO];
+   NSView *content=[lookUpPanel contentView];
+   while([[content subviews] count]>0)
+    [[[content subviews] lastObject] removeFromSuperview];
+   [note setFrameOrigin:NSMakePoint(LOOKUP_MARGIN,LOOKUP_MARGIN)];
+   [title setFrameOrigin:NSMakePoint(LOOKUP_MARGIN,LOOKUP_MARGIN+NSHeight([note frame])+6)];
+   [content addSubview:title];
+   [content addSubview:note];
+   [lookUpPanel makeKeyAndOrderFront:nil];
+}
 
 @implementation NSView
 
@@ -3689,11 +3811,26 @@ drawn:
    return aRect;
 }
 
-/* Minkar: a noisy stub. The documentation has the view show a window with
-   the string's definition from the system's dictionaries, and Minkar has no
-   dictionary to look it up in. */
+/* The documentation: the view shows a window with the string's definition
+   from the system's dictionaries, at origin, the baseline origin of the
+   string's first glyph in the view's coordinates. Minkar has no
+   dictionaries: the window shows the term and that no definition was found
+   (_NSMinkarLookUpPanel, above). The missing dictionaries are reported once
+   for the whole application, as a noisy stub; a string with nothing to
+   look up, or a view outside a window, shows nothing. */
 -(void)showDefinitionForAttributedString:(NSAttributedString *)string atPoint:(NSPoint)origin {
-   NSUnimplementedMethod();
+   static BOOL said=NO;
+   NSString   *term=lookUpTerm(string);
+   NSWindow   *window=[self window];
+
+   if(!said){
+    said=YES;
+    _minkar_stub("-[NSView showDefinitionForAttributedString:atPoint:] (no dictionaries)",__builtin_return_address(0));
+   }
+   if([term length]==0 || window==nil)
+    return;
+   NSPoint inWindow=[self convertPoint:origin toView:nil];
+   showLookUp(term,[window convertBaseToScreen:inWindow],[window screen]);
 }
 
 /* The keys a view animates through its animator: those the documentation
