@@ -548,6 +548,60 @@ static NSInteger countWords(NSString *string,NSRange range) {
 	return ([guesses count]>0)?[guesses objectAtIndex:0]:nil;
 }
 
+/* Minkar: the word is the selection, or, with none, the letters and
+   digits that end where the insertion point is. A misspelled word's
+   candidates are its corrections, the spell engine's guesses for it
+   (as correctionForWordRange: takes them), when types asks for
+   corrections or spelling; there are no others, and none without an
+   engine (none is installed yet). */
+-(NSInteger)requestCandidatesForSelectedRange:(NSRange)selectedRange inString:(NSString *)stringToCheck types:(NSTextCheckingTypes)checkingTypes options:(NSDictionary *)options inSpellDocumentWithTag:(NSInteger)tag completionHandler:(void (^)(NSInteger sequenceNumber, NSArray<NSTextCheckingResult *> *candidates))completionHandler {
+	static NSInteger lastCandidatesNumber=0;
+	NSInteger        sequenceNumber=__sync_add_and_fetch(&lastCandidatesNumber,1);
+	NSString        *string=[[stringToCheck copy] autorelease];
+	NSRange          word=selectedRange;
+	void (^handler)(NSInteger,NSArray *)=[[completionHandler copy] autorelease];
+
+	if(selectedRange.location>[string length] || selectedRange.length>[string length]-selectedRange.location)
+		[NSException raise:NSRangeException format:@"-[%@ %s]: range %@ beyond the length %lu",[self class],sel_getName(_cmd),NSStringFromRange(selectedRange),(unsigned long)[string length]];
+	if(word.length==0){
+		NSCharacterSet *letters=[NSCharacterSet alphanumericCharacterSet];
+
+		while(word.location>0 && [letters characterIsMember:[string characterAtIndex:word.location-1]]){
+			word.location--;
+			word.length++;
+		}
+	}
+	if(handler==nil)
+		return sequenceNumber;
+	[string retain];
+	[handler retain];
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
+		NSAutoreleasePool *pool=[NSAutoreleasePool new];
+		NSMutableArray    *candidates=[NSMutableArray array];
+		NSSpellEngine     *engine=[[self class] _currentSpellEngine];
+
+		if((checkingTypes&(NSTextCheckingTypeCorrection|NSTextCheckingTypeSpelling)) && engine!=nil && word.length>0){
+			NSString *text=[string substringWithRange:word];
+
+			if([[self checkString:text range:NSMakeRange(0,[text length]) types:NSTextCheckingTypeSpelling options:nil inSpellDocumentWithTag:tag orthography:NULL wordCount:NULL] count]>0)
+				for(NSString *guess in [engine suggestGuessesForWord:text inLanguage:[self currentLanguage]])
+					[candidates addObject:[NSTextCheckingResult correctionCheckingResultWithRange:word replacementString:guess]];
+		}
+		handler(sequenceNumber,candidates);
+		[string release];
+		[handler release];
+		[pool release];
+	});
+	return sequenceNumber;
+}
+
+/* Minkar corrects nothing automatically (isAutomaticSpellingCorrection-
+   Enabled), so nothing typed ever leads to a correction: every string
+   prevents one. */
+-(BOOL)preventsAutocorrectionBeforeString:(NSString *)string language:(NSString *)language {
+	return YES;
+}
+
 -(void)recordResponse:(NSCorrectionResponse)response toCorrection:(NSString *)correction forWord:(NSString *)word language :(NSString *)language inSpellDocumentWithTag :(NSInteger)tag {
 	NSUnimplementedMethod();
 }

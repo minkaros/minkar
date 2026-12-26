@@ -119,6 +119,14 @@ typedef NS_ENUM(NSInteger, NSCorrectionResponse) {
 #pragma mark Automatic Spelling Correction
 
 - (NSString *)correctionForWordRange:(NSRange)range inString:(NSString *)string language:(NSString *)language inSpellDocumentWithTag:(NSInteger)tag;
+/* API 10.12.2: the candidates for the word the selection is in or ends
+   (corrections, when types asks for them, of a misspelled word), given
+   to completionHandler on another queue with the request's number,
+   which this returns. */
+- (NSInteger)requestCandidatesForSelectedRange:(NSRange)selectedRange inString:(NSString *)stringToCheck types:(NSTextCheckingTypes)checkingTypes options:(NSDictionary *)options inSpellDocumentWithTag:(NSInteger)tag completionHandler:(void (^)(NSInteger sequenceNumber, NSArray<NSTextCheckingResult *> *candidates))completionHandler API_AVAILABLE(macos(10.12.2));
+/* API 10.12.2: whether typing string (in language) after a word should
+   keep that word from being corrected automatically. */
+- (BOOL)preventsAutocorrectionBeforeString:(NSString *)string language:(NSString *)language API_AVAILABLE(macos(10.12.2));
 + (BOOL)isAutomaticSpellingCorrectionEnabled;
 
 - (void)showCorrectionIndicatorOfType:(NSCorrectionIndicatorType)type primaryString:(NSString *)primaryString alternativeStrings:(NSArray *)alternativeStrings forStringInRect:(NSRect)rect view:(NSView *)view completionHandler:(void (^)(NSString *acceptedString))completionBlock;

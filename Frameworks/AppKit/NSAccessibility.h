@@ -488,6 +488,16 @@ typedef NS_ENUM(NSInteger, NSAccessibilityCustomRotorType) {
 - (void)setAccessibilityEnabled:(BOOL)accessibilityEnabled;
 - (BOOL)isAccessibilityFocused;
 - (void)setAccessibilityFocused:(BOOL)accessibilityFocused;
+/* The application's element with the focus: its own when set, else the
+   key window's first responder's element (nil for anything else that
+   has none set). */
+- (id)accessibilityApplicationFocusedUIElement;
+- (void)setAccessibilityApplicationFocusedUIElement:(id)accessibilityApplicationFocusedUIElement;
+/* Whether an element's alternate UI (shown on hover, say) is showing; NO
+   until set. Minkar keeps it for the app; it does not reach assistive
+   apps yet. */
+- (BOOL)isAccessibilityAlternateUIVisible;
+- (void)setAccessibilityAlternateUIVisible:(BOOL)accessibilityAlternateUIVisible;
 /* Performs the press action (NSAccessibilityPressAction) if the element
    has it; NO if not. */
 - (BOOL)accessibilityPerformPress;
