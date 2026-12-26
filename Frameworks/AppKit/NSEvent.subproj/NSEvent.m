@@ -392,6 +392,24 @@ NSEvent *NSEventRunLocalMonitors(NSEvent *event) {
    return NSPointingDeviceTypeUnknown;
 }
 
+/* The device of a tablet's events, matched with its proximity events: a
+   mouse's have none. Qt asks for it at every mouse event. */
+-(NSUInteger)deviceID {
+   return 0;
+}
+
+-(NSInteger)absoluteZ {
+   return 0;
+}
+
+-(NSUInteger)capabilityMask {
+   return 0;
+}
+
+-(NSUInteger)vendorPointingDeviceType {
+   return 0;
+}
+
 -(BOOL)isARepeat {
    [NSException raise:NSInternalInconsistencyException format:@"-[%@ %s] not valid for type %lu",[self class],sel_getName(_cmd),(unsigned long)_type];
    return NO;

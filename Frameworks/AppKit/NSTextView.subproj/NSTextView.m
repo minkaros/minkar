@@ -3350,7 +3350,21 @@ static NSArray *draggedFileURLs(NSPasteboard *pasteboard) {
 
 /* The text input client: marked text (text being composed) is a range of
    the text, replaced while it is composed and kept when unmarked. */
-static char markedRangeKey;
+static char markedRangeKey, markedAttributesKey;
+
+-(NSDictionary *)markedTextAttributes {
+    NSDictionary *attributes=objc_getAssociatedObject(self,&markedAttributesKey);
+
+    if(attributes!=nil)
+     return attributes;
+    return [NSDictionary dictionaryWithObject:[NSNumber numberWithInteger:NSUnderlineStyleSingle]
+                                       forKey:NSUnderlineStyleAttributeName];
+}
+
+-(void)setMarkedTextAttributes:(NSDictionary *)attributes {
+    objc_setAssociatedObject(self,&markedAttributesKey,attributes,OBJC_ASSOCIATION_COPY);
+}
+
 
 -(NSRange)markedRange {
     NSValue *value=objc_getAssociatedObject(self,&markedRangeKey);

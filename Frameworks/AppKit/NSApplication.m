@@ -698,6 +698,34 @@ extern void _CGDisplayReconfigured(CGDirectDisplayID display, CGDisplayChangeSum
    [front orderWindow:NSWindowBelow relativeTo:[[windows lastObject] windowNumber]];
 }
 
+-(void)enumerateWindowsWithOptions:(NSWindowListOptions)options usingBlock:(void (^)(NSWindow *window, BOOL *stop))block {
+  NSMutableArray *windows=[NSMutableArray array];
+  CFArrayRef info=NULL;
+  BOOL stop=NO;
+
+  if(options&NSWindowListOrderedFrontToBack)
+   info=CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly,kCGNullWindowID);
+  if(info!=NULL){
+   for(NSNumber *number in _NSWindowNumbersFromWindowInfo(info,NO)){
+    NSWindow *window=[self windowWithWindowNumber:[number integerValue]];
+
+    if(window!=nil)
+     [windows addObject:window];
+   }
+   CFRelease(info);
+  }
+  else
+   [windows addObjectsFromArray:[self windows]];
+
+  for(NSWindow *window in windows){
+   if([window _isInternalWindow])
+    continue;
+   block(window,&stop);
+   if(stop)
+    break;
+  }
+}
+
 -(NSArray *)orderedWindows {
   NSMutableArray *result=[NSMutableArray array];
   // Front-to-back order from WindowServer, including off-screen windows.

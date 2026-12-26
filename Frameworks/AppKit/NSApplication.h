@@ -127,6 +127,10 @@ typedef NS_ENUM(NSInteger, NSApplicationActivationPolicy) {
 
 /* What the system shows while the app is in front (API 10.6); the
    reference's values. */
+typedef NS_OPTIONS(NSInteger, NSWindowListOptions) {
+    NSWindowListOrderedFrontToBack = (1 << 0),
+};
+
 typedef NS_OPTIONS(NSUInteger, NSApplicationPresentationOptions) {
     NSApplicationPresentationDefault = 0,
     NSApplicationPresentationAutoHideDock = 1 << 0,
@@ -219,6 +223,9 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
 
 @property (readonly, strong) NSArray *orderedDocuments;
 @property (readonly, strong) NSArray *orderedWindows;
+/* API 19 (10.12): each window of the app, panels too; front to back, those
+   on screen only, with NSWindowListOrderedFrontToBack. */
+- (void)enumerateWindowsWithOptions:(NSWindowListOptions)options usingBlock:(void (^)(NSWindow *window, BOOL *stop))block;
 - (void)preventWindowOrdering;
 
 - (void)setDelegate:delegate;
