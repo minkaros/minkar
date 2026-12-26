@@ -85,6 +85,7 @@ static const double kClickSlop = 4;
 @property (strong) WSConnection *owner;
 @property (copy) NSData *dragRects;
 @property (copy) NSData *dragExcludes;
+@property BOOL userInputOnly;
 @end
 
 static BOOL
@@ -148,6 +149,7 @@ inputWindow(WSWindow *w)
 	i.owner = w.owner;
 	i.dragRects = w.dragRects;
 	i.dragExcludes = w.dragExcludes;
+	i.userInputOnly = w.userInputOnly;
 	return i;
 }
 
@@ -453,11 +455,21 @@ windowAtPoint(WSInputModel *m, double x, double y)
 	return nil;
 }
 
+/* Whether the event being routed was posted, or changed by a filtering tap,
+ * by a process other than root's; the same of the key that repeats. */
+static BOOL notTheUsers, repeatNotTheUsers;
+
 static void
 send(WSInputWindow *w, SLSEvent *e)
 {
 	if (w == nil || w.owner == nil)
 		return;
+	/* A system question is the user's to answer, not an application's. */
+	if (notTheUsers && w.userInputOnly && !isMove(e->type)) {
+		fprintf(stderr, "WindowServer: window %u takes the user's input only: posted event %u dropped\n",
+		    w.windowID, e->type);
+		return;
+	}
 	e->window = w.windowID;
 	WSEventsEnqueue(w.owner, e);
 }
@@ -543,6 +555,7 @@ startRepeat(const SLSEvent *e)
 	stopRepeat();
 	repeatEvent = *e;
 	repeatEvent.isRepeat = 1;
+	repeatNotTheUsers = notTheUsers;
 	repeatTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, WSInputQueue);
 	dispatch_source_set_timer(repeatTimer, dispatch_time(DISPATCH_TIME_NOW, kRepeatDelay),
 	    kRepeatInterval, kRepeatInterval / 10);
@@ -553,7 +566,9 @@ startRepeat(const SLSEvent *e)
 			return;
 		}
 		repeatEvent.timestamp = WSNanoseconds();
+		notTheUsers = repeatNotTheUsers;
 		send(target, &repeatEvent);
+		notTheUsers = NO;
 	});
 	dispatch_resume(repeatTimer);
 }
@@ -678,6 +693,7 @@ routeMouse(WSInputModel *m, SLSEvent *e)
 		/* A left click in a drag region moves the window from now on,
 		 * whether or not its app answers (it still gets this click). */
 		if (target != nil && e->type == kSLSEventLeftMouseDown && buttonsDown == 1u &&
+		    !(notTheUsers && target.userInputOnly) &&
 		    [target dragRegionContainsX:e->x - target.frame.x y:e->y - target.frame.y]) {
 			moveID = target.windowID;
 			moveFrame = target.frame;
@@ -778,9 +794,8 @@ WSRouteEvent(SLSEvent *e)
 	WSRouteEventAt(e, 0);
 }
 
-/* From the devices, or posted at a tap location (input queue). */
-void
-WSRouteEventAt(SLSEvent *e, uint32_t location)
+static void
+routeEventAt(SLSEvent *e, uint32_t location)
 {
 	pthread_mutex_lock(&hidLock);
 	noteState(&hidStates[kSLSHIDStateCombined], e);
@@ -793,6 +808,27 @@ WSRouteEventAt(SLSEvent *e, uint32_t location)
 		routeKey(m, e);
 	else
 		routeMouse(m, e);
+}
+
+/* From the devices, or posted at a tap location (input queue). */
+void
+WSRouteEventAt(SLSEvent *e, uint32_t location)
+{
+	routeEventAt(e, location);
+	notTheUsers = NO;	/* the next one is, unless told */
+}
+
+void
+WSRoutePostedEventAt(SLSEvent *e, uint32_t location)
+{
+	notTheUsers = YES;
+	WSRouteEventAt(e, location);
+}
+
+void
+WSEventIsNotTheUsers(void)
+{
+	notTheUsers = YES;
 }
 
 /* How long the connection has left its events unread, in seconds (0 when
@@ -918,6 +954,27 @@ wss_window_set_drag_region(mach_port_t server, audit_token_t token, uint32_t win
 			fprintf(stderr, " (first %d,%d %dx%d)", drag[0].x, drag[0].y, drag[0].width,
 			    drag[0].height);
 		fprintf(stderr, "\n");
+		WSInputModelChanged();
+		*result = kSLSErrorSuccess;
+	}
+	return KERN_SUCCESS;
+}
+
+kern_return_t
+wss_window_set_user_input_only(mach_port_t server, audit_token_t token, uint32_t window,
+    int32_t *result)
+{
+	WSConnection *c = [WSConnection connectionForToken:token];
+	WSWindow *w = WSWindowWithID(window);
+
+	if (c == nil)
+		*result = kSLSErrorInvalidConnection;
+	else if (w == nil)
+		*result = kSLSErrorIllegalArgument;
+	else if (w.owner != c)
+		*result = kSLSErrorCannotComplete;
+	else {
+		w.userInputOnly = YES;
 		WSInputModelChanged();
 		*result = kSLSErrorSuccess;
 	}

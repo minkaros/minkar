@@ -345,6 +345,79 @@ testSourceState(void)
 	CFRelease(up);
 }
 
+/* A key and a click posted at the test's window. */
+static void
+postKeyAndClick(void)
+{
+	CGPoint p = CGPointMake(750, 550);
+	CGEventRef down = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseDown, p, kCGMouseButtonLeft);
+	CGEventRef up = CGEventCreateMouseEvent(NULL, kCGEventLeftMouseUp, p, kCGMouseButtonLeft);
+
+	post(0);
+	CGEventPost(kCGSessionEventTap, down);
+	CGEventPost(kCGSessionEventTap, up);
+	CFRelease(down);
+	CFRelease(up);
+}
+
+/* The keys and the clicks (downs and ups) that reached the window. */
+static void
+printReceived(const char *what, int ms)
+{
+	SLSEvent events[kSLSMaxEvents];
+	int keys = 0, clicks = 0;
+
+	for (int t = 0; t < ms; t += 50) {
+		uint32_t count = 0;
+		SLSReceiveEvents(events, kSLSMaxEvents, &count, 0);
+		for (uint32_t i = 0; i < count; i++) {
+			if (events[i].window != window)
+				continue;
+			keys += events[i].type == kSLSEventKeyDown || events[i].type == kSLSEventKeyUp;
+			clicks += events[i].type == kSLSEventLeftMouseDown ||
+			    events[i].type == kSLSEventLeftMouseUp;
+		}
+		usleep(50000);
+	}
+	printf("%s: keys %d clicks %d\n", what, keys, clicks);
+}
+
+/* Turns every key into 'c': no longer what the user typed. */
+static CGEventRef
+changeCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *info)
+{
+	CGEventSetIntegerValueField(event, kCGKeyboardEventKeycode, 8);
+	return event;
+}
+
+/* A window that takes the user's own input only (SLSWindowSetUserInputOnly):
+ * what this process posts, before and after; then, for the keyboard and the
+ * mouse of whoever runs this, 6 s as they come and 6 s with a tap that
+ * changes the keys. */
+static int
+userOnlyMain(void)
+{
+	makeKeyWindow();
+	usleep(300000);
+	postKeyAndClick();
+	printReceived("posted, any window", 1000);
+	if (SLSWindowSetUserInputOnly(window) != kSLSErrorSuccess)
+		return 1;
+	postKeyAndClick();
+	printReceived("posted, user's input only", 1000);
+	printf("ready for the user\n");
+	printReceived("from the devices", 6000);
+	CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap,
+	    kCGEventTapOptionDefault, CGEventMaskBit(kCGEventKeyDown) | CGEventMaskBit(kCGEventKeyUp),
+	    changeCallback, NULL);
+	if (tap == NULL)
+		return 1;
+	addTap(tap);
+	printf("ready with a tap\n");
+	printReceived("changed by a tap", 6000);
+	return 0;
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -357,6 +430,8 @@ main(int argc, char *argv[])
 		for (;;)
 			pause();
 	}
+	if (argc > 1 && strcmp(argv[1], "useronly") == 0)
+		return userOnlyMain();
 	testEvents();
 	testPostAndTaps();
 	testSourceState();

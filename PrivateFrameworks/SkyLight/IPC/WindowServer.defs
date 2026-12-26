@@ -795,3 +795,12 @@ routine cursor_image(
 	out hot_x		: double;
 	out hot_y		: double;
 	out pixels		: ws_pixels_t, dealloc);
+
+/* ---- The user's own input only (interface version 31) ---- */
+
+/* See SLSWindowSetUserInputOnly. */
+routine window_set_user_input_only(
+	server			: mach_port_t;
+	ServerAuditToken token	: audit_token_t;
+	window			: uint32_t;
+	out result		: int32_t);

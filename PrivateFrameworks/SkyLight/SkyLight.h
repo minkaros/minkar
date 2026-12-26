@@ -48,7 +48,7 @@ extern "C" {
 #define kSLSServiceName		"org.minkar.WindowServer"
 
 /* The interface version both sides are built for. */
-#define kSLSInterfaceVersion	30
+#define kSLSInterfaceVersion	31
 
 typedef int32_t SLSConnectionID;
 
@@ -881,6 +881,15 @@ int SLSGetEventTapList(uint32_t max, SLSEventTapInfo *taps, uint32_t *count);
  * the console's user only, as filtering taps, until the privacy service
  * decides; taken in WS3. */
 int SLSPostEvent(uint32_t location, const SLSEvent *event);
+
+/*
+ * The user's own input only (interface version 31), for a window that asks
+ * the user to allow something: the server gives it no click, scroll or key
+ * that a process other than root's posted (SLSPostEvent) or that such a
+ * process's filtering tap changed; moves still reach it. For this
+ * connection's own windows; it cannot be undone.
+ */
+int SLSWindowSetUserInputOnly(SLSWindowID window);
 
 /*
  * The input state (interface version 14), for CGEventSource's state

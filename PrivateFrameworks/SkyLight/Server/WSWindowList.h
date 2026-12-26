@@ -62,6 +62,8 @@
 /* Its title, as its owner set it (the window list's kCGWindowName). */
 @property (copy) NSString *title;
 @property (copy) NSData *dragExcludes;
+/* Takes no posted input (SLSWindowSetUserInputOnly). */
+@property BOOL userInputOnly;
 
 /* Whether (x, y), in the window's coordinates, starts a server-side move. */
 - (BOOL)dragRegionContainsX:(double)x y:(double)y;

@@ -48,6 +48,12 @@ void WSEventsSetClickInterval(uint64_t intervalNanos);
 void WSRouteEvent(SLSEvent *event);
 /* The same for an event entering at a tap location (posted). */
 void WSRouteEventAt(SLSEvent *event, uint32_t location);
+/* The same for a posted event, which does not reach the windows that take
+ * the user's own input only. */
+void WSRoutePostedEventAt(SLSEvent *event, uint32_t location);
+/* The event being routed is no longer the user's: a filtering tap changed
+ * it (WSInputQueue). */
+void WSEventIsNotTheUsers(void);
 
 /* Event taps (WSTaps.m): NO when a filtering tap dropped the event; it
  * may have changed it. */

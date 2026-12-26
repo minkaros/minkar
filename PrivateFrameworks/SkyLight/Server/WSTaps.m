@@ -50,6 +50,7 @@ static const mach_msg_timeout_t kTapTimeout = 1000;	/* ms */
 @property uint32_t tapID;
 @property (weak) WSConnection *owner;
 @property pid_t ownerPID;
+@property BOOL ownerIsRoot;
 @property uint32_t location, options;
 @property uint64_t mask;
 @property mach_port_t port;		/* send right */
@@ -175,9 +176,11 @@ ask(WSTap *tap, SLSEvent *e)
 	if (msg.reply.drop)
 		return NO;
 	/* A changed event keeps its place in the stream. */
-	uint64_t timestamp = e->timestamp;
+	SLSEvent before = *e;
 	*e = msg.reply.event;
-	e->timestamp = timestamp;
+	e->timestamp = before.timestamp;
+	if (!tap.ownerIsRoot && memcmp(&before, e, sizeof(before)) != 0)
+		WSEventIsNotTheUsers();
 	return YES;
 }
 
@@ -229,6 +232,7 @@ wss_tap_create(mach_port_t server, audit_token_t token, uint32_t location, uint3
 	tap.tapID = nextTapID++;
 	tap.owner = c;
 	tap.ownerPID = c.pid;
+	tap.ownerIsRoot = c.uid == 0;
 	tap.location = location;
 	tap.options = options;
 	tap.mask = mask;
@@ -329,6 +333,7 @@ wss_post_event(mach_port_t server, audit_token_t token, uint32_t location, SLSEv
 	else {
 		event.window = 0;
 		event.timestamp = WSNanoseconds();
+		BOOL root = c.uid == 0;
 		/* Routed as input, on its queue, after what came before it there
 		 * (the keymap is input's too). */
 		dispatch_async(WSInputQueue, ^{
@@ -341,7 +346,10 @@ wss_post_event(mach_port_t server, audit_token_t token, uint32_t location, SLSEv
 			}
 			BOOL mouse = e.type != kSLSEventKeyDown && e.type != kSLSEventKeyUp &&
 			    e.type != kSLSEventFlagsChanged;
-			WSRouteEventAt(&e, location);
+			if (root)
+				WSRouteEventAt(&e, location);
+			else
+				WSRoutePostedEventAt(&e, location);
 			/* The HID system's cursor follows a posted mouse event. */
 			if (mouse) {
 				SLSPoint p = WSCursorPosition();

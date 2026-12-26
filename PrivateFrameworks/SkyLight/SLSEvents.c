@@ -322,6 +322,18 @@ SLSGetEventTapList(uint32_t max, SLSEventTapInfo *taps, uint32_t *count)
 }
 
 int
+SLSWindowSetUserInputOnly(SLSWindowID window)
+{
+	int32_t result = kSLSErrorFailure;
+	mach_port_t server = SLSServerPort();
+
+	if (server == MACH_PORT_NULL ||
+	    ws_window_set_user_input_only(server, window, &result) != KERN_SUCCESS)
+		return kSLSErrorFailure;
+	return result;
+}
+
+int
 SLSPostEvent(uint32_t location, const SLSEvent *event)
 {
 	int32_t result = kSLSErrorFailure;
