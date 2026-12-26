@@ -23,6 +23,11 @@
  *
  * Any other mechanism (another plugin's, which Minkar does not have) allows
  * without doing anything, so a rule that lists one still works.
+ *
+ * One window at a time: a request that comes while a window is open, from
+ * the same client or another, waits its turn, and the open window keeps
+ * its text and its answer. The client's name and the prompt it passes are
+ * shown as clean, short text (../launchservicesd/SystemPromptText.h).
  */
 
 #import <AppKit/AppKit.h>
@@ -32,6 +37,7 @@
 #include <pwd.h>
 #include <xpc/xpc.h>
 #include <os/log.h>
+#include "../launchservicesd/SystemPromptText.h"
 
 /* The protocol's keys and values (authd_private.h, authitems.h,
    AuthorizationPlugin.h). */
@@ -70,6 +76,9 @@ static os_log_t agentLog;
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic) BOOL privileged;
 @property (nonatomic, strong) NSPanel *panel;
+@property (nonatomic) NSUInteger invocations;  /* asked to authenticate, so far */
+@property (nonatomic) NSUInteger interruptedAt; /* the invocations authd interrupted */
+@property (nonatomic, copy) NSString *lastUser; /* the name typed, for a retry */
 @end
 @implementation AgentMechanism
 @end
@@ -201,8 +210,14 @@ static BOOL verify(NSString *name, NSString *password, NSString *group, uid_t *u
 
 @implementation AgentPrompt
 
-- (void)ok:(id)sender { [NSApp stopModalWithCode:NSModalResponseOK]; }
-- (void)cancel:(id)sender { [NSApp stopModalWithCode:NSModalResponseCancel]; }
+/* Only this window's own session is stopped. */
+- (void)stop:(NSModalResponse)response
+{
+    if ([NSApp modalWindow] == _panel)
+        [NSApp stopModalWithCode:response];
+}
+- (void)ok:(id)sender { [self stop:NSModalResponseOK]; }
+- (void)cancel:(id)sender { [self stop:NSModalResponseCancel]; }
 
 static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
 {
@@ -238,8 +253,10 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     [lock setImageScaling:NSImageScaleProportionallyUpOrDown];
     [content addSubview:lock];
 
-    NSString *title = [NSString stringWithFormat:text(@"%@ wants to make changes."), client];
-    [content addSubview:label(title, NSMakeRect(92, 170, 330, 20), [NSFont boldSystemFontOfSize:13])];
+    NSString *title = [NSString stringWithFormat:text(@"%@ wants to make changes."),
+                       SPTFitWidth(client, [NSFont boldSystemFontOfSize:13], 200)];
+    NSTextField *titleLabel = label(title, NSMakeRect(92, 170, 330, 20), [NSFont boldSystemFontOfSize:13]);
+    [content addSubview:titleLabel];
     NSString *detail = [prompt length] ? prompt :
         admin ? text(@"Enter an administrator’s name and password to allow this.")
               : text(@"Enter your password to allow this.");
@@ -273,7 +290,8 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     [_nameField setNextKeyView:_passwordField];
     [_passwordField setNextKeyView:_nameField];
     [_panel setInitialFirstResponder:[user length] ? _passwordField : _nameField];
-    [_panel center];
+    /* However long the prompt, it does not reach the fields. */
+    SPTGrowLabels(_panel, @[ _message, titleLabel ]);
     return self;
 }
 
@@ -289,24 +307,37 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
 
 @end
 
-/* The client's name as the user knows it: its app's, else its file's. */
+/* The client's name as the user knows it: its app's, else its file's
+   (authd gives the path, from the client's audit token); clean. */
 static NSString *clientName(NSDictionary *hints)
 {
-    NSString *path = itemString(hints, "client-path");
-    if ([path length] == 0)
-        return text(@"An application");
-    NSString *bundlePath = path;
-    while ([bundlePath length] > 1 && ![[bundlePath pathExtension] isEqualToString:@"app"])
-        bundlePath = [bundlePath stringByDeletingLastPathComponent];
-    if ([[bundlePath pathExtension] isEqualToString:@"app"]) {
-        NSBundle *bundle = [NSBundle bundleWithPath:bundlePath];
-        NSString *name = [bundle objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?:
-            [bundle objectForInfoDictionaryKey:@"CFBundleName"];
-        if ([name length])
-            return name;
-        return [[bundlePath lastPathComponent] stringByDeletingPathExtension];
-    }
-    return [path lastPathComponent];
+    return SPTNameForPath(itemString(hints, "client-path"), NULL) ?: text(@"An application");
+}
+
+/* The windows, one after another, on the main thread. A window's modal
+   loop runs the main queue, so a request that comes meanwhile is only put
+   in the queue; it is shown when the open one has its answer. */
+static NSMutableArray *waiting;
+static BOOL showing;
+
+static void showNext(void)
+{
+    if (showing || [waiting count] == 0)
+        return;
+    void (^ask)(void) = waiting[0];
+    [waiting removeObjectAtIndex:0];
+    showing = YES;
+    ask();
+    showing = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ showNext(); });
+}
+
+static void enqueue(void (^ask)(void))
+{
+    if (waiting == nil)
+        waiting = [NSMutableArray array];
+    [waiting addObject:[ask copy]];
+    showNext();
 }
 
 /* builtin:authenticate: the window, on the main thread; the name and
@@ -324,33 +355,43 @@ static void authenticate(xpc_connection_t peer, xpc_object_t request, NSDictiona
         user = itemString(hints, "suggested-user");
     NSString *group = itemString(hints, "require-user-in-group");
     BOOL retry = itemUInt(hints, "reason") != 0;
-    NSString *prompt = itemString(hints, "prompt");
-    /* Asked again: the name the user typed stays. */
-    static NSString *lastUser;
-    if (retry && [lastUser length])
-        user = lastUser;
+    /* The client's own text, as clean as its name. */
+    NSString *prompt = SPTCleanText(itemString(hints, "prompt"), SPT_MAX_PROMPT);
+    /* Asked again: the name the user typed in this client's window stays. */
+    if (retry && [mechanism.lastUser length])
+        user = mechanism.lastUser;
+    NSString *client = clientName(hints);
 
     /* The request is answered later, from the main thread: kept till then. */
     xpc_retain(peer);
     xpc_retain(request);
     dispatch_async(dispatch_get_main_queue(), ^{
-        AgentPrompt *window = [[AgentPrompt alloc] initWithClient:clientName(hints) prompt:prompt user:user
-                                                  admin:[group isEqualToString:@"admin"] retry:retry];
-        mechanism.panel = window.panel;
-        NSModalResponse response = [window run];
-        mechanism.panel = nil;
-        if (response != NSModalResponseOK) {
+      NSUInteger invocation = ++mechanism.invocations;
+      enqueue(^{
+        NSModalResponse response = NSModalResponseCancel;
+        AgentPrompt *window = nil;
+        BOOL interrupted = mechanism.interruptedAt >= invocation;
+        if (!interrupted) {
+            window = [[AgentPrompt alloc] initWithClient:client prompt:prompt user:user
+                                                   admin:[group isEqualToString:@"admin"] retry:retry];
+            mechanism.panel = window.panel;
+            response = [window run];
+            mechanism.panel = nil;
+            interrupted = mechanism.interruptedAt >= invocation;
+        }
+        if (response != NSModalResponseOK || interrupted) {
             os_log_info(agentLog, "authentication cancelled");
             reply(peer, request, kResultUserCanceled, NULL);
         } else {
             xpc_object_t context = xpc_array_create(NULL, 0);
-            lastUser = [window.nameField stringValue];
+            mechanism.lastUser = [window.nameField stringValue];
             xpc_array_append_value(context, stringItem("username", [window.nameField stringValue]));
             xpc_array_append_value(context, stringItem("password", [window.passwordField stringValue]));
             reply(peer, request, kResultAllow, context);
         }
         xpc_release(request);
         xpc_release(peer);
+      });
     });
 }
 
@@ -421,9 +462,12 @@ static void handle(xpc_connection_t peer, xpc_object_t event, AgentMechanism *me
             xpc_connection_send_message(peer, answer);
         }
     } else if (strcmp(method, kRequestInterrupt) == 0 || strcmp(method, kRequestDestroy) == 0) {
-        /* The evaluation goes no further: a window still open is closed. */
+        /* The evaluation goes no further: this mechanism's window is
+           closed if it is open, or not shown if it waits; another
+           client's window is left as it is. */
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (mechanism.panel != nil)
+            mechanism.interruptedAt = mechanism.invocations;
+            if (mechanism.panel != nil && [NSApp modalWindow] == mechanism.panel)
                 [NSApp stopModalWithCode:NSModalResponseCancel];
         });
         xpc_object_t answer = xpc_dictionary_create_reply(event);
