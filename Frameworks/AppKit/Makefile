@@ -25,6 +25,7 @@ SRCS = \
     NSServices.m \
     NSLayoutProfile.m \
     NSAttributedString.m \
+    NSAttributedStringDocuments.m \
     NSBezierPath.m \
     NSBitmapImageRep.m \
     NSBox.m \
@@ -219,6 +220,7 @@ SRCS = \
     NSSpellChecker.m \
     NSSpellCheckerTagData.m \
     NSSpellingViewController.m \
+    NSSubstitutionsPanelController.m \
     NSSplitView.m \
     NSStatusBar.m \
     NSStatusItem.m \

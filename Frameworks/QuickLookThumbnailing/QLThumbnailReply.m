@@ -28,34 +28,98 @@
 // Built with ARC.
 
 #import <QuickLookThumbnailing/QLThumbnailReply.h>
-#import <Foundation/NSRaise.h>
+#import "QLThumbnailInternal.h"
+#import <AppKit/AppKit.h>
 
-/* Minkar does not run .appex extensions: each method says so once in the
-   system log; the constructors give nil and the badge is not kept. */
-@implementation QLThumbnailReply
+/* A thumbnail extension's answer, as the documentation of QLThumbnailReply
+   describes it: a drawing in a context of the size given (by a block that
+   draws in a CGContext, or in the current NSGraphicsContext), or an image
+   file. The reply keeps what it is made with and its badge;
+   minkar_newImageWithScale: makes the thumbnail from it, as the host that
+   asked for it does. Minkar starts no thumbnail extension yet
+   (NSExtensionMain), so only a host in the process asks. */
+@implementation QLThumbnailReply {
+    CGSize _contextSize;
+    BOOL (^_drawingBlock)(CGContextRef);
+    BOOL (^_currentContextDrawingBlock)(void);
+    NSURL *_imageFileURL;
+    NSString *_extensionBadge;
+}
 
 + (instancetype)replyWithContextSize:(CGSize)contextSize drawingBlock:(BOOL (^)(CGContextRef))drawingBlock {
-    NSUnimplementedMethod();
-    return nil;
+    QLThumbnailReply *reply = [[self alloc] initForMinkarReply];
+    reply->_contextSize = contextSize;
+    reply->_drawingBlock = [drawingBlock copy];
+    return reply;
 }
 
 + (instancetype)replyWithContextSize:(CGSize)contextSize currentContextDrawingBlock:(BOOL (^)(void))drawingBlock {
-    NSUnimplementedMethod();
-    return nil;
+    QLThumbnailReply *reply = [[self alloc] initForMinkarReply];
+    reply->_contextSize = contextSize;
+    reply->_currentContextDrawingBlock = [drawingBlock copy];
+    return reply;
 }
 
 + (instancetype)replyWithImageFileURL:(NSURL *)fileURL {
-    NSUnimplementedMethod();
-    return nil;
+    QLThumbnailReply *reply = [[self alloc] initForMinkarReply];
+    reply->_imageFileURL = [fileURL copy];
+    return reply;
+}
+
+- (instancetype)initForMinkarReply {
+    return [super init];
 }
 
 - (NSString *)extensionBadge {
-    NSUnimplementedMethod();
-    return nil;
+    return _extensionBadge;
 }
 
 - (void)setExtensionBadge:(NSString *)extensionBadge {
-    NSUnimplementedMethod();
+    _extensionBadge = [extensionBadge copy];
+}
+
+- (CGSize)minkar_contextSize {
+    return _contextSize;
+}
+
+- (NSURL *)minkar_imageFileURL {
+    return _imageFileURL;
+}
+
+/* The thumbnail: the image file's first image, or the block's drawing in a
+   bitmap of the context size times the scale (the scale already set on the
+   context, as a point is scale pixels); NULL when the block says it did not
+   draw, when the size is empty or unreasonably large, or when the file is no
+   image. */
+- (CGImageRef)minkar_newImageWithScale:(CGFloat)scale {
+    if (_imageFileURL != nil) {
+        NSImage *image = [[NSImage alloc] initWithContentsOfURL:_imageFileURL];
+        CGImageRef cg = [image CGImageForProposedRect:NULL context:nil hints:nil];
+        return cg != NULL ? CGImageRetain(cg) : NULL;
+    }
+    if (scale <= 0)
+        scale = 1;
+    size_t width = (size_t)ceil(_contextSize.width * scale), height = (size_t)ceil(_contextSize.height * scale);
+    if (width == 0 || height == 0 || width > 16384 || height > 16384 || (_drawingBlock == nil && _currentContextDrawingBlock == nil))
+        return NULL;
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, space, kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(space);
+    if (context == NULL)
+        return NULL;
+    CGContextScaleCTM(context, scale, scale);
+    BOOL drawn;
+    if (_drawingBlock != nil)
+        drawn = _drawingBlock(context);
+    else {
+        [NSGraphicsContext saveGraphicsState];
+        [NSGraphicsContext setCurrentContext:[NSGraphicsContext graphicsContextWithCGContext:context flipped:NO]];
+        drawn = _currentContextDrawingBlock();
+        [NSGraphicsContext restoreGraphicsState];
+    }
+    CGImageRef image = drawn ? CGBitmapContextCreateImage(context) : NULL;
+    CGContextRelease(context);
+    return image;
 }
 
 @end

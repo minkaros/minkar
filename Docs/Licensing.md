@@ -341,6 +341,7 @@ it).
 | `CABase.m` (QuartzCore) | The members of `CAFrameRateRangeDefault` (19 Dec 2026, group cr/iterm2-selectors) (searched for in group cr/unsourced-9, 20 Dec 2026, without a source; not searched again) | `{0, 0, 0}`, read as the display's own rate; `CAAnimation.preferredFrameRateRange` starts there |
 | `CNContactFormatter.m` (Contacts) | The strings of `CNContactPhoneticGivenNameKey`, `CNContactPhoneticFamilyNameKey` and `CNContactPhoneticOrganizationNameKey` (19 Dec 2026, group cr/iterm2-selectors) (searched for in group cr/unsourced-11, 21 Dec 2026, without a source; not searched again) | Each holds its own name (decided 16 Dec 2026); used inside the formatter's key descriptor, not exported |
 | `WKWebView.m` (WebKit) | The directory of the stores `WKWebsiteDataStore.dataStoreForIdentifier:` makes, and each store's name in it (19 Dec 2026, group cr/iterm2-selectors) (searched for in group cr/unsourced-9, 20 Dec 2026, without a source; not searched again) | `~/Library/WebKit/<bundle identifier>/WebsiteDataStore/<UUID>`, its cache under `~/Library/Caches`; no designated app reads the path |
+| `NSAttributedStringDocuments.m` (AppKit) | The keys of a web archive's resource besides `WebMainResource` (`WebResourceData`, `WebResourceMIMEType`, `WebResourceTextEncodingName`, `WebResourceURL`, `WebResourceFrameName`) (25 Dec 2026, group cr/panels-documents-1) | Named after WebKit's documented `WebResource` properties; only the writer uses them, the reader takes the main resource's one data value and a character set name from its strings |
 
 ### Open
 

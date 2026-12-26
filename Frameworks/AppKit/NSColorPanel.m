@@ -168,10 +168,10 @@ static NSUInteger    _pickerMask=0;
     NSArray *colorPickersClassArray=[NSArray arrayWithObjects:
                                     [NSColorPickerWheel class],
                                     [NSColorPickerSliders class],
-#if 0
-                                     // Disabled to see if it fixes a nib instantiation issue
-                                     [NSColorPickerColorList class],
-#endif
+                                    /* Minkar: the color lists
+                                       (NSColorList's availableColorLists,
+                                       and what attachColorList: adds). */
+                                    [NSColorPickerColorList class],
                                     nil];
     unsigned i,count=[colorPickersClassArray count];
 
@@ -192,6 +192,14 @@ static NSUInteger    _pickerMask=0;
     [cell setTarget:self];
     [cell setAction:@selector(swapInNewView:)];
    }
+
+   /* Minkar: the box the pickers go in kept its default title, drawn
+      over the top of the picker shown (the color lists' pop-up). */
+   for (NSView *box = colorPickerView; box != nil && box != [self contentView]; box = [box superview])
+      if ([box isKindOfClass:[NSBox class]]) {
+         [(NSBox *)box setTitlePosition:NSNoTitle];
+         break;
+      }
 
    [colorPickersMatrix selectCellAtRow:0 column:0];
    [self swapInNewView:colorPickersMatrix];

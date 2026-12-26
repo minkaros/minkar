@@ -9,7 +9,10 @@
  * line breaks, rules, links (made absolute against the page) and the
  * common entities; the page's title as a document attribute. Scripts,
  * styles and the head are left out. It is no browser: tables are rows of
- * text, and CSS is ignored.
+ * text, and of CSS only an element's own style attribute is read, and of it
+ * only font-family, font-size (pt or px), font-weight, font-style, color
+ * (#rgb, #rrggbb, rgb()) and text-align: what -[NSAttributedString
+ * dataFromRange:...] writes for HTML and web archives.
  */
 
 #import <AppKit/NSAttributedString.h>
@@ -36,6 +39,7 @@
     int          _skip;               /* inside head, script or style */
     NSMutableString *_titleText;
     NSString    *_pendingAnchor;      /* an id or <a name> the next text starts */
+    NSMutableArray *_styles;          /* per open element with a style: its name, then its properties */
 }
 
 NSString *const NSHTMLAnchorAttributeName=@"_NSHTMLAnchor";
@@ -86,6 +90,7 @@ static NSString *decodeEntity(NSString *name)
         _baseURL = [baseURL retain];
         _listCounters = [[NSMutableArray alloc] init];
         _titleText = [[NSMutableString alloc] init];
+        _styles = [[NSMutableArray alloc] init];
         _atLineStart = YES;
     }
     return self;
@@ -97,9 +102,75 @@ static NSString *decodeEntity(NSString *name)
     [_baseURL release];
     [_listCounters release];
     [_titleText release];
+    [_styles release];
     [_link release];
     [_pendingAnchor release];
     [super dealloc];
+}
+
+/* The innermost open element's value of a style property. */
+- (NSString *)styleValue:(NSString *)property
+{
+    NSEnumerator *frames = [_styles reverseObjectEnumerator];
+    NSArray *frame;
+
+    while ((frame = [frames nextObject]) != nil) {
+        NSString *value = [[frame objectAtIndex:1] objectForKey:property];
+        if (value != nil)
+            return value;
+    }
+    return nil;
+}
+
+/* "font-size:12pt;color:#ff0000" to its properties, names lowercased. At
+   most 32 of them, each value at most 256 characters. */
+static NSDictionary *parseStyle(NSString *style)
+{
+    NSMutableDictionary *properties = [NSMutableDictionary dictionary];
+    NSCharacterSet *trim = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+
+    for (NSString *declaration in [style componentsSeparatedByString:@";"]) {
+        NSRange colon = [declaration rangeOfString:@":"];
+
+        if (colon.location == NSNotFound || [properties count] >= 32)
+            continue;
+        NSString *name = [[[declaration substringToIndex:colon.location] stringByTrimmingCharactersInSet:trim] lowercaseString];
+        NSString *value = [[declaration substringFromIndex:NSMaxRange(colon)] stringByTrimmingCharactersInSet:trim];
+        if ([name length] && [value length] && [value length] <= 256)
+            [properties setObject:value forKey:name];
+    }
+    return properties;
+}
+
+static NSColor *parseColor(NSString *value)
+{
+    unsigned r = 0, g = 0, b = 0;
+
+    value = [value lowercaseString];
+    if ([value hasPrefix:@"#"]) {
+        unsigned rgb = 0;
+        NSString *hex = [value substringFromIndex:1];
+        NSScanner *scanner = [NSScanner scannerWithString:hex];
+
+        if (([hex length] != 3 && [hex length] != 6) || ![scanner scanHexInt:&rgb] || ![scanner isAtEnd])
+            return nil;
+        if ([hex length] == 3) {
+            r = ((rgb >> 8) & 0xf) * 17; g = ((rgb >> 4) & 0xf) * 17; b = (rgb & 0xf) * 17;
+        } else {
+            r = (rgb >> 16) & 0xff; g = (rgb >> 8) & 0xff; b = rgb & 0xff;
+        }
+    } else if ([value hasPrefix:@"rgb(" ] || [value hasPrefix:@"rgba("]) {
+        NSRange open = [value rangeOfString:@"("];
+        NSArray *parts = [[value substringFromIndex:NSMaxRange(open)] componentsSeparatedByString:@","];
+
+        if ([parts count] < 3)
+            return nil;
+        r = MIN(255, MAX(0, [[parts objectAtIndex:0] intValue]));
+        g = MIN(255, MAX(0, [[parts objectAtIndex:1] intValue]));
+        b = MIN(255, MAX(0, [[parts objectAtIndex:2] intValue]));
+    } else
+        return nil;
+    return [NSColor colorWithCalibratedRed:r / 255.0 green:g / 255.0 blue:b / 255.0 alpha:1];
 }
 
 - (NSFont *)font
@@ -113,7 +184,25 @@ static NSString *decodeEntity(NSString *name)
     case 3: size = 14; break;
     case 4: case 5: case 6: size = 13; break;
     }
+    NSString *sizeValue = [self styleValue:@"font-size"], *family = [self styleValue:@"font-family"];
+    NSString *weight = [self styleValue:@"font-weight"], *slant = [self styleValue:@"font-style"];
+    double given = [sizeValue doubleValue];
+
+    if (given > 0 && given <= 1000)
+        size = [sizeValue hasSuffix:@"px"] ? given * 0.75 : given;
     font = (_code || _pre) ? [NSFont userFixedPitchFontOfSize:size - 1] : [NSFont systemFontOfSize:size];
+    if (family != nil) {
+        NSString *first = [[[family componentsSeparatedByString:@","] objectAtIndex:0]
+            stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@" '\""]];
+        NSFont *named = [first length] ? [[NSFontManager sharedFontManager] fontWithFamily:first traits:0 weight:5 size:size] : nil;
+
+        if (named != nil)
+            font = named;
+    }
+    if ([weight isEqualToString:@"bold"] || [weight isEqualToString:@"bolder"] || [weight intValue] >= 600)
+        font = [[NSFontManager sharedFontManager] convertFont:font toHaveTrait:NSBoldFontMask];
+    if ([slant isEqualToString:@"italic"] || [slant isEqualToString:@"oblique"])
+        font = [[NSFontManager sharedFontManager] convertFont:font toHaveTrait:NSItalicFontMask];
     if (_bold || _heading)
         font = [[NSFontManager sharedFontManager] convertFont:font toHaveTrait:NSBoldFontMask];
     if (_italic)
@@ -132,10 +221,23 @@ static NSString *decodeEntity(NSString *name)
     [style setParagraphSpacing:_heading ? 6 : 8];
     [style setHeadIndent:indent];
     [style setFirstLineHeadIndent:indent > 0 ? indent - 12 : 0];
+    NSString *align = [self styleValue:@"text-align"];
+    if ([align isEqualToString:@"left"])
+        [style setAlignment:NSTextAlignmentLeft];
+    else if ([align isEqualToString:@"right"])
+        [style setAlignment:NSTextAlignmentRight];
+    else if ([align isEqualToString:@"center"])
+        [style setAlignment:NSTextAlignmentCenter];
+    else if ([align isEqualToString:@"justify"])
+        [style setAlignment:NSTextAlignmentJustified];
     [attributes setObject:style forKey:NSParagraphStyleAttributeName];
+    NSColor *color = parseColor([self styleValue:@"color"]);
+    if (color != nil)
+        [attributes setObject:color forKey:NSForegroundColorAttributeName];
     if (_link != nil) {
         [attributes setObject:_link forKey:NSLinkAttributeName];
-        [attributes setObject:[NSColor linkColor] forKey:NSForegroundColorAttributeName];
+        if (color == nil)
+            [attributes setObject:[NSColor linkColor] forKey:NSForegroundColorAttributeName];
         [attributes setObject:[NSNumber numberWithInt:NSUnderlineStyleSingle] forKey:NSUnderlineStyleAttributeName];
     }
     return attributes;
@@ -226,8 +328,9 @@ static NSString *decodeEntity(NSString *name)
             } else
                 [scanner scanUpToCharactersFromSet:space intoString:&value];
         }
+        /* An attribute's value has its entities decoded, as text has. */
         if ([key caseInsensitiveCompare:name] == NSOrderedSame)
-            return value ?: @"";
+            return value ? [self decode:value] : @"";
     }
     return nil;
 }
@@ -245,6 +348,14 @@ static NSString *decodeEntity(NSString *name)
     }
     if (_skip > 0)
         return;
+
+    /* An element's own style, until it closes (not for elements that
+       never do); at most 256 open. */
+    NSString *inline_ = [self attribute:@"style" inTag:rest];
+    if ([inline_ length] && [_styles count] < 256 && ![name isEqualToString:@"br"] && ![name isEqualToString:@"hr"] &&
+            ![name isEqualToString:@"img"] && ![name isEqualToString:@"meta"] && ![name isEqualToString:@"link"] &&
+            ![name isEqualToString:@"input"])
+        [_styles addObject:[NSArray arrayWithObjects:name, parseStyle(inline_), nil]];
 
     /* Where an anchor is: the next character. */
     NSString *anchor = [self attribute:@"id" inTag:rest];
@@ -353,6 +464,12 @@ static NSString *decodeEntity(NSString *name)
         [_link release];
         _link = nil;
     }
+    NSUInteger i = [_styles count];
+    while (i-- > 0)
+        if ([[[_styles objectAtIndex:i] objectAtIndex:0] isEqualToString:name]) {
+            [_styles removeObjectAtIndex:i];
+            break;
+        }
 }
 
 /* Text with its entities decoded. */

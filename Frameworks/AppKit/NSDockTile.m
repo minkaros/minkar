@@ -1,11 +1,16 @@
 #include <unistd.h>
-#import <Foundation/NSDistributedNotificationCenter.h>
 #import <AppKit/NSBitmapImageRep.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSDockTile.h>
 #import <AppKit/NSApplication.h>
 #import <Foundation/NSUserNotification.h>
 #import <Foundation/NSRaise.h>
+#import <AppKit/NSWindow.h>
+#include <servers/bootstrap.h>
+#include <SkyLight/SkyLight.h>
+#include "../../CoreServices/Dock/DockTileMessage.h"
+
+SLSWindowID _NSSLSWindowForWindowNumber(NSInteger number);
 
 /* Foundation's: the app's badge, through the notification center to the
    Dock (Atlas.md, 5.6, N2). */
@@ -47,32 +52,91 @@
    return _showsApplicationBadge;
 }
 
-/* Minkar: a window's tile (-[NSWindow dockTile]) keeps its badge and
-   content view, and the Dock does not show them yet (it draws a minimized
-   window from the window itself): setting one, or displaying it, is a noisy
-   stub. */
-static void windowTileNotShown(NSDockTile *tile,SEL _cmd) {
-   if(![[tile owner] isKindOfClass:[NSApplication class]])
-    _NSUnimplementedMethod(_cmd,tile,__FILE__,__LINE__);
+/* Minkar: a tile's badge and picture go to the Dock as a message to its
+   service (CoreServices/Dock/DockTileMessage.h), without waiting: a
+   window's tile (-[NSWindow dockTile]) is shown while the window is
+   minimized; the app's tile shows its picture in place of the app's icon
+   (its badge goes through the notification center). What is over the
+   Dock's limits is not sent: a picture too large stays the window's own,
+   a badge too long is cut. */
+static void sendTile(uint32_t window,NSString *badge,NSData *png) {
+   mach_port_t      service=MACH_PORT_NULL;
+   DockTileMessage  msg;
+
+   if(bootstrap_look_up(bootstrap_port,kDockTileServiceName,&service)!=KERN_SUCCESS)
+    return;
+   memset(&msg,0,sizeof(msg));
+   msg.header.msgh_bits=MACH_MSGH_BITS(MACH_MSG_TYPE_COPY_SEND,0)|MACH_MSGH_BITS_COMPLEX;
+   msg.header.msgh_size=sizeof(msg);
+   msg.header.msgh_remote_port=service;
+   msg.header.msgh_id=kDockTileMessageID;
+   msg.body.msgh_descriptor_count=1;
+   msg.image.type=MACH_MSG_OOL_DESCRIPTOR;
+   msg.image.copy=MACH_MSG_VIRTUAL_COPY;
+   msg.image.deallocate=FALSE;
+   if([png length]>0 && [png length]<=kDockTileMaxImageBytes){
+    msg.image.address=(void *)[png bytes];
+    msg.image.size=(mach_msg_size_t)[png length];
+    msg.flags|=kDockTileHasImage;
+   }
+   msg.window=window;
+   if(window!=0){
+    msg.flags|=kDockTileHasBadge;
+    if(badge!=nil && ![badge getCString:msg.badge maxLength:sizeof(msg.badge) encoding:NSUTF8StringEncoding]){
+     /* Too long: as many whole characters as fit. */
+     NSUInteger length=[badge length];
+
+     msg.badge[0]=0;
+     while(length>0){
+      length=[badge rangeOfComposedCharacterSequenceAtIndex:length-1].location;
+      if([[badge substringToIndex:length] getCString:msg.badge maxLength:sizeof(msg.badge) encoding:NSUTF8StringEncoding])
+       break;
+     }
+    }
+   }
+   mach_msg(&msg.header,MACH_SEND_MSG|MACH_SEND_TIMEOUT,sizeof(msg),0,MACH_PORT_NULL,1000,MACH_PORT_NULL);
+   mach_port_deallocate(mach_task_self(),service);
+}
+
+/* The content view drawn into a PNG at its size; nil without one. */
+static NSData *contentPNG(NSView *view) {
+   if(view==nil)
+    return nil;
+   NSRect            bounds=[view bounds];
+   NSBitmapImageRep *rep=[view bitmapImageRepForCachingDisplayInRect:bounds];
+
+   if(rep==nil)
+    return nil;
+   [view cacheDisplayInRect:bounds toBitmapImageRep:rep];
+   return [rep representationUsingType:NSPNGFileType properties:[NSDictionary dictionary]];
+}
+
+/* A window's tile: to the Dock when the window has a server window. */
+-(void)_sendWindowTile {
+   SLSWindowID window=_NSSLSWindowForWindowNumber([(NSWindow *)_owner windowNumber]);
+
+   if(window!=0)
+    sendTile(window,_badgeLabel,contentPNG(_contentView));
 }
 
 -(void)setBadgeLabel:(NSString *)value {
    BOOL changed=!(value==_badgeLabel || [value isEqualToString:_badgeLabel]);
 
-   if([value length]>0)
-    windowTileNotShown(self,_cmd);
-
    value=[value copy];
    [_badgeLabel release];
    _badgeLabel=value;
+   if(!changed)
+    return;
    /* The application's tile is the Dock's: its badge shows there. */
-   if(changed && [_owner isKindOfClass:[NSApplication class]])
+   if([_owner isKindOfClass:[NSApplication class]])
     [[NSUserNotificationCenter defaultUserNotificationCenter] _setBadgeLabel:value];
+   else if([_owner isKindOfClass:[NSWindow class]])
+    [self _sendWindowTile];
 }
 
+/* Shown when the tile is displayed (as the documentation says); with no
+   content view the tile is drawn as before, at once. */
 -(void)setContentView:(NSView *)view {
-   if(view!=nil)
-    windowTileNotShown(self,_cmd);
    view=[view retain];
    [_contentView release];
    _contentView=view;
@@ -84,30 +148,18 @@ static void windowTileNotShown(NSDockTile *tile,SEL _cmd) {
    _showsApplicationBadge=value;
 }
 
-/* The application's tile drawn by its content view (D3): the view drawn
-   into an image at its size, sent to the Dock, which shows it in place of
-   the app's icon; with no content view the icon is back. */
+/* The tile drawn by its content view (D3): the view drawn into an image
+   at its size, sent to the Dock, which shows it in place of the app's
+   icon, or of the minimized window's picture; with no content view the
+   icon, or the window's picture, is back. */
 -(void)display {
-   if(![_owner isKindOfClass:[NSApplication class]]){
-    if(_contentView!=nil || [_badgeLabel length]>0)
-     windowTileNotShown(self,_cmd);
+   if([_owner isKindOfClass:[NSWindow class]]){
+    [self _sendWindowTile];
     return;
    }
-   NSMutableDictionary *info=[NSMutableDictionary dictionaryWithObject:[NSNumber numberWithInt:getpid()] forKey:@"pid"];
-
-   if(_contentView!=nil){
-    NSRect bounds=[_contentView bounds];
-    NSBitmapImageRep *rep=[_contentView bitmapImageRepForCachingDisplayInRect:bounds];
-
-    if(rep!=nil){
-     [_contentView cacheDisplayInRect:bounds toBitmapImageRep:rep];
-     NSData *png=[rep representationUsingType:NSPNGFileType properties:[NSDictionary dictionary]];
-     if(png!=nil)
-      [info setObject:png forKey:@"png"];
-    }
-   }
-   [[NSDistributedNotificationCenter defaultCenter] postNotificationName:@"org.minkar.dock.tile"
-      object:[[NSBundle mainBundle] bundleIdentifier] userInfo:info deliverImmediately:YES];
+   if(![_owner isKindOfClass:[NSApplication class]])
+    return;
+   sendTile(0,nil,contentPNG(_contentView));
 }
 
 @end

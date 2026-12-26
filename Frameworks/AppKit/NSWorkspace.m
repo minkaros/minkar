@@ -24,6 +24,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <LaunchServices/LaunchServices.h>
 #include <DiskArbitration/DiskArbitration.h>
 #include <sys/mount.h>
+#include <xpc/xpc.h>
+#include <xpc/launchd.h>
+#include "../../CoreServices/launchservicesd/DefaultAppRequest.h"
 #include <dispatch/dispatch.h>
 
 NSString * const NSWorkspaceWillPowerOffNotification=@"NSWorkspaceWillPowerOffNotification";
@@ -703,10 +706,67 @@ static NSError *unsupportedError(void) {
    return [NSError errorWithDomain:NSCocoaErrorDomain code:NSFeatureUnsupportedError userInfo:nil];
 }
 
+/* The web schemes and web pages: the system asks the user first, in the
+   Default Application Agent's window, not the app's
+   (CoreServices/launchservicesd/DefaultAppRequest.h); the agent makes the
+   change when the user agrees. The app learns only the outcome: declined
+   or unanswered is NSUserCancelledError, as is no agent to ask. */
+static void askUserForDefault(const char *kind,NSString *value,NSURL *applicationURL,void (^completionHandler)(NSError *error)) {
+   NSString *path=[[applicationURL URLByStandardizingPath] path];
+   void (^handler)(NSError *)=[completionHandler copy];
+   NSString *valueCopy=[value copy];
+
+   dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
+      NSAutoreleasePool *pool=[NSAutoreleasePool new];
+      xpc_pipe_t pipe=xpc_pipe_create(kDefaultAppAgentService,0);
+      int64_t status=kDefaultAppDeclined;
+
+      if(pipe!=NULL && path!=nil){
+       xpc_object_t request=xpc_dictionary_create(NULL,NULL,0),reply=NULL;
+
+       xpc_dictionary_set_string(request,"kind",kind);
+       xpc_dictionary_set_string(request,"value",[valueCopy UTF8String]);
+       xpc_dictionary_set_string(request,"app",[path fileSystemRepresentation]);
+       if(xpc_pipe_routine(pipe,request,&reply)==0 && reply!=NULL){
+        status=xpc_dictionary_get_int64(reply,"status");
+        xpc_release(reply);
+       }
+       xpc_release(request);
+      }
+      if(pipe!=NULL)
+       xpc_release(pipe);
+      else
+       NSLog(@"NSWorkspace: the default application for %@ is not changed: there is no agent to ask the user",valueCopy);
+
+      NSError *error=nil;
+      switch(status){
+       case kDefaultAppChanged:
+        /* The agent wrote LaunchServices' preferences (LSOpen.c's
+           org.minkar.LaunchServices); this process reads them again, so
+           LSCopyDefaultHandlerForURLScheme answers the new choice here too. */
+        CFPreferencesAppSynchronize(CFSTR("org.minkar.LaunchServices"));
+        break;
+       case kDefaultAppInvalid:
+        error=[NSError errorWithDomain:NSOSStatusErrorDomain code:kLSApplicationNotFoundErr userInfo:nil];
+        break;
+       case kDefaultAppFailed:
+        error=[NSError errorWithDomain:NSCocoaErrorDomain code:NSFileWriteUnknownError userInfo:nil];
+        break;
+       default:
+        error=[NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil];
+        break;
+      }
+      if(handler!=nil)
+       handler(error);
+      [handler release];
+      [valueCopy release];
+      [pool release];
+   });
+}
+
 /* API 21. LaunchServices keeps the user's choice by bundle identifier.
-   The web schemes are left as they are: the reference system asks the
-   user before another application becomes the web browser, and Minkar
-   has no such question yet, so the change is refused as if declined. */
+   For the web schemes the user is asked first (askUserForDefault, above),
+   as the documentation says the system does. */
 -(void)setDefaultApplicationAtURL:(NSURL *)applicationURL toOpenURLsWithScheme:(NSString *)urlScheme completionHandler:(void (^)(NSError *error))completionHandler {
    NSString *identifier=applicationURL ? [[NSBundle bundleWithURL:applicationURL] bundleIdentifier] : nil;
    NSString *scheme=[urlScheme lowercaseString];
@@ -715,8 +775,7 @@ static NSError *unsupportedError(void) {
    if(identifier==nil || [scheme length]==0)
     status=kLSApplicationNotFoundErr;
    else if([scheme isEqualToString:@"http"] || [scheme isEqualToString:@"https"]) {
-    NSLog(@"NSWorkspace: %@ not made the handler of %@: the user is not asked yet",identifier,scheme);
-    completeLater(completionHandler,[NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
+    askUserForDefault("scheme",scheme,applicationURL,completionHandler);
     return;
    }
    else {
@@ -735,8 +794,8 @@ static NSError *unsupportedError(void) {
 /* API 21. The user's own choice for a type, kept by LaunchServices as for a
    scheme (above), for the user who asks. Not every type may be changed:
    executables and applications open as themselves, so the change is refused;
-   and HTML, the web browser's own type, is left as the web schemes are,
-   refused as if the user declined, until Minkar can ask the user. */
+   and for HTML, the web browser's own type, the user is asked first, as
+   for the web schemes. */
 static void setDefaultApplicationForType(NSURL *applicationURL,NSString *type,void (^completionHandler)(NSError *error)) {
    NSString *identifier=applicationURL ? [[NSBundle bundleWithURL:applicationURL] bundleIdentifier] : nil;
    OSStatus status;
@@ -748,8 +807,7 @@ static void setDefaultApplicationForType(NSURL *applicationURL,NSString *type,vo
     return;
    }
    else if(UTTypeConformsTo((CFStringRef)type,kUTTypeHTML)) {
-    NSLog(@"NSWorkspace: %@ not made the handler of %@: the user is not asked yet",identifier,type);
-    completeLater(completionHandler,[NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil]);
+    askUserForDefault("type",type,applicationURL,completionHandler);
     return;
    }
    else {

@@ -1918,6 +1918,9 @@ static void webProcessTerminated(WebKitWebView *webView, WebKitWebProcessTermina
         _WebWPEViewSetFrameFunction(_wpeView, NULL, NULL);
     if (_webView) {
         g_signal_handlers_disconnect_by_data(_webView, (__bridge void *)self);
+        /* The list tells its changes by itself, and WebKit may keep it, and
+           the view, past this one. */
+        g_signal_handlers_disconnect_by_data(webkit_web_view_get_back_forward_list(_webView), (__bridge void *)self);
         g_object_unref(_webView);
     }
     if (_frame)

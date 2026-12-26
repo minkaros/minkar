@@ -115,13 +115,29 @@ NSString * const NSSpellingStateAttributeName=@"NSSpellingStateAttributeName"; /
    return [[[self alloc] initWithString:string attributes:attributes] autorelease];
 }
 
-/* A document's text in one of the types read here: RTF, HTML or plain
-   text, as the options name it or as its data starts. RTFD and the
-   office formats are not read yet. */
+/* The office documents and web archives (NSAttributedStringDocuments.m). */
+extern NSAttributedString *_NSAttributedStringFromOpenDocument(NSData *data,NSError **error);
+extern NSAttributedString *_NSAttributedStringFromOfficeOpenXML(NSData *data,NSError **error);
+extern NSData *_NSOpenDocumentFromAttributedString(NSAttributedString *string,NSRange range);
+extern NSData *_NSOfficeOpenXMLFromAttributedString(NSAttributedString *string,NSRange range);
+extern BOOL _NSDataIsWebArchive(NSData *data);
+extern NSData *_NSWebArchiveMainResource(NSData *data,BOOL *isPlainText,NSError **error);
+extern NSData *_NSWebArchiveFromHTML(NSData *html);
+extern NSString *_NSOfficeTypeOfZip(NSData *data,NSString *openDocument,NSString *officeOpenXML);
+
+/* A document's text in one of the types read here: RTF, HTML, plain
+   text, OpenDocument text, Office Open XML and web archives, as the
+   options name it or as its data starts. RTFD and the binary Word format
+   are not read yet. */
 static NSString *documentTypeOfData(NSData *data) {
    const char *bytes=[data bytes];
    NSUInteger  length=[data length],i=0;
+   NSString   *office=_NSOfficeTypeOfZip(data,NSOpenDocumentTextDocumentType,NSOfficeOpenXMLTextDocumentType);
 
+   if(office!=nil)
+    return office;
+   if(_NSDataIsWebArchive(data))
+    return NSWebArchiveTextDocumentType;
    if(length>=5 && memcmp(bytes,"{\\rtf",5)==0)
     return NSRTFTextDocumentType;
    while(i<length && (bytes[i]==' ' || bytes[i]=='\t' || bytes[i]=='\n' || bytes[i]=='\r'))
@@ -149,7 +165,31 @@ static NSError *readError(NSInteger code) {
    if(type==nil)
     type=documentTypeOfData(data);
 
-   if([type isEqualToString:NSRTFTextDocumentType])
+   if([type isEqualToString:NSWebArchiveTextDocumentType]){
+    BOOL    plain=NO;
+    NSData *main=_NSWebArchiveMainResource(data,&plain,error);
+
+    if(main==nil){
+     [self release];
+     return nil;
+    }
+    string=plain?[[[NSAttributedString alloc] initWithString:[[[NSString alloc] initWithData:main encoding:NSUTF8StringEncoding] autorelease]
+                     attributes:[options objectForKey:NSDefaultAttributesDocumentOption]] autorelease]
+                :[NSHTMLReader attributedStringWithHTML:main baseURL:[options objectForKey:NSBaseURLDocumentOption] documentAttributes:NULL];
+   }
+   else if([type isEqualToString:NSOpenDocumentTextDocumentType] || [type isEqualToString:NSOfficeOpenXMLTextDocumentType]){
+    NSError *failure=nil;
+
+    string=[type isEqualToString:NSOpenDocumentTextDocumentType]?_NSAttributedStringFromOpenDocument(data,&failure)
+                                                                 :_NSAttributedStringFromOfficeOpenXML(data,&failure);
+    if(string==nil){
+     if(error!=NULL)
+      *error=failure;
+     [self release];
+     return nil;
+    }
+   }
+   else if([type isEqualToString:NSRTFTextDocumentType])
     string=[NSRichTextReader attributedStringWithData:data];
    else if([type isEqualToString:NSHTMLTextDocumentType])
     string=[NSHTMLReader attributedStringWithHTML:data baseURL:[options objectForKey:NSBaseURLDocumentOption] documentAttributes:NULL];
@@ -269,6 +309,12 @@ static NSError *readError(NSInteger code) {
      type=NSHTMLTextDocumentType;
     else if([extension isEqualToString:@"txt"] || [extension isEqualToString:@"text"])
      type=NSPlainTextDocumentType;
+    else if([extension isEqualToString:@"odt"])
+     type=NSOpenDocumentTextDocumentType;
+    else if([extension isEqualToString:@"docx"])
+     type=NSOfficeOpenXMLTextDocumentType;
+    else if([extension isEqualToString:@"webarchive"])
+     type=NSWebArchiveTextDocumentType;
     if(type!=nil){
      NSMutableDictionary *withType=[NSMutableDictionary dictionaryWithDictionary:options];
 
@@ -519,47 +565,89 @@ static NSString *cssColor(NSColor *color) {
    return [NSString stringWithFormat:@"#%02x%02x%02x",(int)lround([color redComponent]*255),(int)lround([color greenComponent]*255),(int)lround([color blueComponent]*255)];
 }
 
-/* HTML: one paragraph element per paragraph, each run in a span whose style
-   gives its font (family, size, bold and italic), its colors and its
-   underline and strike-through, which is what NSHTMLReader reads back. */
-static NSData *HTMLData(NSAttributedString *self,NSRange range) {
-   NSMutableString *html=[NSMutableString stringWithString:@"<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n</head>\n<body>\n<p>"];
-   NSString        *string=[self string];
-   NSUInteger       location=range.location;
-
-   while(location<NSMaxRange(range)){
-    NSRange          run;
-    NSDictionary    *attributes=[self attributesAtIndex:location longestEffectiveRange:&run inRange:range];
-    NSFont          *font=[attributes objectForKey:NSFontAttributeName];
-    NSMutableString *style=[NSMutableString string];
-    NSString        *color=cssColor([attributes objectForKey:NSForegroundColorAttributeName]);
-    NSString        *background=cssColor([attributes objectForKey:NSBackgroundColorAttributeName]);
-
-    if(font!=nil){
-     NSFontTraitMask traits=[[NSFontManager sharedFontManager] traitsOfFont:font];
-
-     [style appendFormat:@"font-family:'%@';font-size:%gpt;",[font familyName],(double)[font pointSize]];
-     if(traits&NSBoldFontMask)
-      [style appendString:@"font-weight:bold;"];
-     if(traits&NSItalicFontMask)
-      [style appendString:@"font-style:italic;"];
-    }
-    if(color!=nil)
-     [style appendFormat:@"color:%@;",color];
-    if(background!=nil)
-     [style appendFormat:@"background-color:%@;",background];
-    if([[attributes objectForKey:NSUnderlineStyleAttributeName] integerValue]!=0)
-     [style appendString:@"text-decoration:underline;"];
-    else if([[attributes objectForKey:NSStrikethroughStyleAttributeName] integerValue]!=0)
-     [style appendString:@"text-decoration:line-through;"];
-    if([style length]>0)
-     [html appendFormat:@"<span style=\"%@\">",style];
-    appendEscapedHTML(html,[string substringWithRange:run]);
-    if([style length]>0)
-     [html appendString:@"</span>"];
-    location=NSMaxRange(run);
+/* HTML: one paragraph element per paragraph, its alignment in its style
+   when it is not the natural one; each run in a span whose style gives its
+   font (family, size, bold and italic), its colors and its underline and
+   strike-through, inside a link element when it is a link. That is what
+   NSHTMLReader reads back. */
+static NSString *cssAlignment(NSParagraphStyle *style) {
+   switch([style alignment]){
+    case NSTextAlignmentLeft: return @"left";
+    case NSTextAlignmentRight: return @"right";
+    case NSTextAlignmentCenter: return @"center";
+    case NSTextAlignmentJustified: return @"justify";
+    default: return nil;
    }
-   [html appendString:@"</p>\n</body>\n</html>\n"];
+}
+
+static NSData *HTMLData(NSAttributedString *self,NSRange range) {
+   NSMutableString *html=[NSMutableString stringWithString:@"<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n</head>\n<body>\n"];
+   NSString        *string=[self string];
+   NSUInteger       paragraphStart=range.location;
+
+   while(paragraphStart<NSMaxRange(range) || paragraphStart==range.location){
+    NSUInteger end,contentsEnd;
+    NSString  *align=nil;
+
+    [string getParagraphStart:NULL end:&end contentsEnd:&contentsEnd forRange:NSMakeRange(paragraphStart,0)];
+    end=MIN(end,NSMaxRange(range));
+    contentsEnd=MIN(contentsEnd,end);
+    if(paragraphStart<[self length])
+     align=cssAlignment([self attribute:NSParagraphStyleAttributeName atIndex:paragraphStart effectiveRange:NULL]);
+    if(align!=nil)
+     [html appendFormat:@"<p style=\"text-align:%@\">",align];
+    else
+     [html appendString:@"<p>"];
+
+    NSUInteger location=paragraphStart;
+
+    while(location<contentsEnd){
+     NSRange          run;
+     NSDictionary    *attributes=[self attributesAtIndex:location longestEffectiveRange:&run inRange:NSMakeRange(location,contentsEnd-location)];
+     NSFont          *font=[attributes objectForKey:NSFontAttributeName];
+     NSMutableString *style=[NSMutableString string];
+     NSString        *color=cssColor([attributes objectForKey:NSForegroundColorAttributeName]);
+     NSString        *background=cssColor([attributes objectForKey:NSBackgroundColorAttributeName]);
+     id               link=[attributes objectForKey:NSLinkAttributeName];
+     NSString        *href=[link isKindOfClass:[NSURL class]]?[link absoluteString]:([link isKindOfClass:[NSString class]]?link:nil);
+
+     if(font!=nil){
+      NSFontTraitMask traits=[[NSFontManager sharedFontManager] traitsOfFont:font];
+
+      [style appendFormat:@"font-family:'%@';font-size:%gpt;",[font familyName],(double)[font pointSize]];
+      if(traits&NSBoldFontMask)
+       [style appendString:@"font-weight:bold;"];
+      if(traits&NSItalicFontMask)
+       [style appendString:@"font-style:italic;"];
+     }
+     if(color!=nil)
+      [style appendFormat:@"color:%@;",color];
+     if(background!=nil)
+      [style appendFormat:@"background-color:%@;",background];
+     if([[attributes objectForKey:NSUnderlineStyleAttributeName] integerValue]!=0)
+      [style appendString:@"text-decoration:underline;"];
+     else if([[attributes objectForKey:NSStrikethroughStyleAttributeName] integerValue]!=0)
+      [style appendString:@"text-decoration:line-through;"];
+     if(href!=nil){
+      [html appendString:@"<a href=\""];
+      appendEscapedHTML(html,href);
+      [html appendString:@"\">"];
+     }
+     if([style length]>0)
+      [html appendFormat:@"<span style=\"%@\">",style];
+     appendEscapedHTML(html,[string substringWithRange:run]);
+     if([style length]>0)
+      [html appendString:@"</span>"];
+     if(href!=nil)
+      [html appendString:@"</a>"];
+     location=NSMaxRange(run);
+    }
+    [html appendString:@"</p>\n"];
+    if(end<=paragraphStart)
+     break;
+    paragraphStart=end;
+   }
+   [html appendString:@"</body>\n</html>\n"];
    return [html dataUsingEncoding:NSUTF8StringEncoding];
 }
 
@@ -568,8 +656,10 @@ static NSData *HTMLData(NSAttributedString *self,NSRange range) {
    NSDocumentTypeDocumentAttribute: plain text (in the attributes' character
    encoding, UTF-8 when they give none), RTF, RTFD (as RTFDFromRange:
    gives it, the text without its attachments' files: a whole package is
-   RTFDFileWrapperFromRange:'s) and HTML. The other types are not written
-   yet: a noisy stub, and nil with an error. */
+   RTFDFileWrapperFromRange:'s), HTML, web archives (the HTML as the main
+   resource), OpenDocument text and Office Open XML. The other types (the
+   binary Word format, WordML, SimpleText) are not written yet: a noisy
+   stub, and nil with an error. */
 -(NSData *)dataFromRange:(NSRange)range documentAttributes:(NSDictionary *)attributes error:(NSError **)error {
    NSString *type=[attributes objectForKey:NSDocumentTypeDocumentAttribute];
    NSData   *result=nil;
@@ -591,6 +681,12 @@ static NSData *HTMLData(NSAttributedString *self,NSRange range) {
     result=[self RTFDFromRange:range documentAttributes:attributes];
    else if([type isEqualToString:NSHTMLTextDocumentType])
     result=HTMLData(self,range);
+   else if([type isEqualToString:NSWebArchiveTextDocumentType])
+    result=_NSWebArchiveFromHTML(HTMLData(self,range));
+   else if([type isEqualToString:NSOpenDocumentTextDocumentType])
+    result=_NSOpenDocumentFromAttributedString(self,range);
+   else if([type isEqualToString:NSOfficeOpenXMLTextDocumentType])
+    result=_NSOfficeOpenXMLFromAttributedString(self,range);
    else if(type!=nil)
     NSUnimplementedMethod();
 
