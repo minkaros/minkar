@@ -180,20 +180,31 @@ jobs:
         if: failure() && env.BOOTS == 'true'
         run: tools/ci/host-setup.sh annotate-log "$BUILD_DIR/boottest-M2.log" "$BUILD_DIR/logs/image.log"
 
+      - name: QEMU for gate BC
+        if: env.RUNS_BC == 'true'
+        # Newer than the distribution's, whose emulation breaks a Java app
+        # (tools/ci/qemu.sh). A few minutes.
+        run: |
+          sudo apt-get install -y ninja-build python3-venv flex bison \
+            libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev
+          echo "BC_QEMU=$(tools/ci/qemu.sh "$RUNNER_TEMP/qemu")" >> "$GITHUB_ENV"
+
       - name: Gate BC (every designated app)
         if: env.RUNS_BC == 'true'
         # Every app of tools/symbols/reference-apps.tsv, downloaded by its
         # URL and SHA-256 (the symbol report's downloads, reused) and run in
         # the image; an app that does not start yet is recorded, one that
         # gets less far than in Docs/progress/compatibility.tsv fails the
-        # run. Under TCG each app gets 120 s to show a window. Its files go to
+        # run. Under TCG each app gets 120 s to show a window, and one pass
+        # is what a job's six hours allow (the three are the local gate's). Its files go to
         # logs/, the runner's: the build root is root's and this is not run by it.
         run: |
           command -v 7z > /dev/null || sudo apt-get install -y 7zip
           start=$(date +%s)
           BC_WAIT=120 python3 -B tools/compat/bc-gate.py --image "$BUILD_DIR/Minkar.img" \
             --apps "$RUNNER_TEMP/reference-apps" --log "$BUILD_DIR/logs/boottest-BC.log" \
-            --out "$BUILD_DIR/logs/bc-results.tsv" --timeout 14400 \
+            --out "$BUILD_DIR/logs/bc-results.tsv" --timeout 14400 --passes 1 \
+            --qemu "$BC_QEMU" --user-password "$BOOTTEST_PASSWORD" \
             --password "$BOOTTEST_PASSWORD" --ssh-key "$RUNNER_TEMP/id_ed25519"
           echo "Gate BC took $(( ($(date +%s) - start) / 60 )) minutes" >> "$GITHUB_STEP_SUMMARY"
 
