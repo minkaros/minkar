@@ -402,15 +402,17 @@ static bool isAgent(audit_token_t token) {
 /* An administrator's name and password, asked for in the Authorization
    Agent's window. The right has its own rule in authd's database: the
    password is asked for each time, not taken from another request. */
-static bool authorized(void) {
+static bool authorized(const char *prompt) {
     AuthorizationRef authorization = NULL;
     AuthorizationItem item = { AXW_GRANT_RIGHT, 0, NULL, 0 };
     AuthorizationRights rights = { 1, &item };
+    AuthorizationItem words = { kAuthorizationEnvironmentPrompt, strlen(prompt), (void *)(uintptr_t)prompt, 0 };
+    AuthorizationEnvironment environment = { 1, &words };
     OSStatus status = AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment, kAuthorizationFlagDefaults,
                                           &authorization);
 
     if (status == errAuthorizationSuccess) {
-        status = AuthorizationCopyRights(authorization, &rights, kAuthorizationEmptyEnvironment,
+        status = AuthorizationCopyRights(authorization, &rights, &environment,
                                          kAuthorizationFlagInteractionAllowed | kAuthorizationFlagExtendRights, NULL);
         AuthorizationFree(authorization, kAuthorizationFlagDestroyRights);
     }
@@ -510,6 +512,7 @@ static bool grantProcess(const audit_token_t *token) {
    one at a time, while the requests go on. */
 typedef struct {
     audit_token_t app;
+    char prompt[512];
     mach_port_t replyPort;
     mach_msg_type_name_t replyType;
 } grant_t;
@@ -520,7 +523,7 @@ static void reply(mach_port_t port, mach_msg_type_name_t type, int32_t status);
 
 static void *grantThread(void *argument) {
     grant_t *g = argument;
-    bool granted = authorized() && grantProcess(&g->app);
+    bool granted = authorized(g->prompt) && grantProcess(&g->app);
 
     if (granted) {
         /* The list is read again on the main thread, by its own request. */
@@ -553,8 +556,10 @@ static bool startGrant(const audit_token_t *sender, const axw_msg_t *m, mach_por
     if (m->data.size != sizeof(request) || m->data.address == NULL || atomic_exchange(&gGranting, true))
         return false;
     memcpy(&request, m->data.address, sizeof(request));
+    request.prompt[sizeof(request.prompt) - 1] = '\0';
     if ((g = malloc(sizeof(*g))) != NULL) {
         g->app = request.app;
+        strlcpy(g->prompt, request.prompt, sizeof(g->prompt));
         g->replyPort = replyPort;
         g->replyType = replyType;
         if (pthread_create(&thread, NULL, grantThread, g) == 0) {

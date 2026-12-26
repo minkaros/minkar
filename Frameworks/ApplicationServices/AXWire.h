@@ -83,6 +83,7 @@ enum {
 #define AXW_GRANT_RIGHT "org.minkar.accessibility.grant"
 typedef struct {
     audit_token_t app;
+    char prompt[512];   /* what the password is for, in the user's language */
 } axw_grant_t;
 
 /* The element of the application itself, in every app. */

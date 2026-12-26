@@ -180,6 +180,8 @@ static void handle(audit_token_t token)
     });
     /* What is authorized is this process: its token names no other. */
     axw_grant_t grant = { .app = token };
+    strlcpy(grant.prompt, [[NSString stringWithFormat:text(@"Allow '%@' to control this computer."), name] UTF8String],
+            sizeof(grant.prompt));
     BOOL granted = allowed && daemonGrants(&grant);
     if (!granted)
         declined[path] = @(time(NULL));

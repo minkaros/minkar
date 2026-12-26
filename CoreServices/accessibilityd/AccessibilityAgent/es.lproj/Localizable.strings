@@ -7,4 +7,5 @@
 "“%@” wants to control this computer." = "«%@» quiere controlar este ordenador.";
 "It could read what other applications show, and click and type in them for you. Allow it only if you trust it; an administrator's password is needed." = "Podría leer lo que muestran las demás aplicaciones, y hacer clic y escribir en ellas por ti. Permítelo solo si confías en ella; hace falta la contraseña de un administrador.";
 "Allow…" = "Permitir…";
+"Allow '%@' to control this computer." = "Permitir que '%@' controle este ordenador.";
 "Don't Allow" = "No permitir";
