@@ -215,6 +215,11 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
         BOOL     wrapsAfterThisGlyph=NO;
         NSRect   fragmentRect = NSZeroRect;
         BOOL     isNominal = YES, advanceScanRect=NO, endOfString=NO, endOfLine=NO;
+        /* Minkar: a line that does not fit in its fragment goes on in the
+           container's remaining rect on the same line (beside a shape in
+           the middle), when there is one, before it moves down. */
+        BOOL     continuesInRemaining=NO;
+        NSRect   remaining=(remainingRect!=NULL)?*remainingRect:NSZeroRect;
 
     // 2. So we have our rect - now find out how many glyphs can fit - use the fragmentRange and fragmentWidth to keep track
 
@@ -400,6 +405,8 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
                                                         fragmentWidth=wordWrapWidth;
                                                         _previousGlyph=wordWrapPreviousGlyph;
                                                         wordWrapWidth = _wordWrapWidth = 0;
+                                                        if(remainingRect!=NULL && !NSIsEmptyRect(remaining) && NSMinX(remaining)>=NSMaxX(_scanRect))
+                                                                continuesInRemaining=YES;
                                                 } else {
                                                         if ([_glyphRangesInLine count] != 0) {
                                                                 // We need to rollback all of the previous fragments until one ending with a white space
@@ -440,7 +447,7 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
                                                         }
                                                 }
                                                 fragmentExit=YES;
-                                                advanceScanRect=YES;
+                                                advanceScanRect=!continuesInRemaining;
                                         }
                                 }
                                 break;
@@ -645,6 +652,11 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
                                 NSRect  usedRect=[_layoutManager lineFragmentUsedRectForGlyphAtIndex:range.location effectiveRange:NULL];
                                 totalUsedWidth=NSMaxX(usedRect);
                         }
+                        /* Minkar: a line that went on in a remaining rect
+                           (past a shape) is not moved: its fragments stay
+                           where the container's free stretches are. */
+                        if(totalUsedWidth>totalWidth+0.5)
+                                totalUsedWidth=totalWidth;
 
                         // Calc the delta to apply to the origins so the alignment is respected
                         switch(_alignment){
@@ -788,6 +800,10 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
 #if DEBUG_GETLINEFRAGMENTRECT
         NSLog(@"advanced to next line, set _scanRect to: %@", NSStringFromRect(_scanRect));
 #endif
+        } else if(continuesInRemaining && !endOfString){
+                /* The same line, in the remaining rect. */
+                _scanRect.origin.x=NSMinX(remaining);
+                _scanRect.size.width=NSWidth(remaining);
         } else {
                 _scanRect.origin.x+=fragmentWidth;
                 _scanRect.size.width=NSMaxX(_fullLineRect)-_scanRect.origin.x;
