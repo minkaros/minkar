@@ -25,6 +25,7 @@
 #include "NotificationCenterTypes.h"
 #define PERMISSIONS_NO_CLIENT
 #include "Permissions.h"
+#include "../../../launchservicesd/SystemPromptText.h"
 
 /* PanePermissions.c. */
 extern CFDictionaryRef _PPCopyPermissions(void);
@@ -279,11 +280,14 @@ static NSTextField *note(NSString *text, NSRect frame)
     return app;
 }
 
+/* The name the app gave with its notifications: its own text, so on one
+   line and never like the pane's own sentences (SystemPromptText.h), as in
+   the Applications pane. */
 - (NSString *)nameOf:(NSString *)key
 {
-    NSString *name = [self app:key][@kNCAppName];
+    NSString *name = SPTCleanText([self app:key][@kNCAppName], SPT_MAX_CHARACTERS);
 
-    return name.length > 0 ? name : [key substringFromIndex:strlen(kNCSettingAppPrefix)];
+    return name.length > 0 ? name : SPTCleanText([key substringFromIndex:strlen(kNCSettingAppPrefix)], SPT_MAX_CHARACTERS) ?: @"?";
 }
 
 - (NSString *)chosenKey
