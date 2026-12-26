@@ -1,6 +1,6 @@
 # The libraries each designated app requires (not only weakly) that the
 # tree lacks, read from the load commands of its binaries by
-# tools/compat/bc-gate.py --update on f3227bb7d1. Source of a section of
+# tools/compat/bc-gate.py --update on baf83246ee. Source of a section of
 # Docs/Compatibility.md ("bmake progress").
 app	result	missing	libraries
 UTM	no-load	1	libsasl2.2.dylib

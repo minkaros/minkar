@@ -21,7 +21,7 @@ de la última pasada completa del gate BC; cada pasada la actualiza, y también 
 (decidido el 22 dic 2026).
 
 <!-- compat:matrix:begin -->
-_Comprobado: 2026-12-25 on f3227bb7d1; ProductVersion 26.0; the gate took 53 minutes._
+_Comprobado: 2026-12-25 on baf83246ee; ProductVersion 26.0; the gate took 53 minutes._
 
 15 de 16 apps funcionan; 0 más muestran una ventana.
 
@@ -31,9 +31,9 @@ _Comprobado: 2026-12-25 on f3227bb7d1; ProductVersion 26.0; the gate took 53 min
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Firefox | 162.0.2 | 10.15 | 27.2 | arm64, x86_64 | `works` | sí | as minkar; a window at 0,22, 1280x708; menus, About, a local page loaded, its title shown, Quit and a second launch |
 | HexFiend | 2.18.1 | 10.14.6 | 15.0 | arm64, x86_64 | `works` | sí | as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch |
-| KeepingYouAwake | 1.6.8 | 10.13 | 26.0 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1012,11; its menu, on and off (caffeinate running), Quit and a second launch |
+| KeepingYouAwake | 1.6.8 | 10.13 | 26.0 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1005,11; its menu, on and off (caffeinate running), Quit and a second launch |
 | Platypus | 5.5.0 | 11.5 | 26.1 | arm64, x86_64 | `works` | sí | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
-| Sloth | 3.6 | 11.5 | 26.4 | arm64, x86_64 | `works` | sí | as minkar; a window at 302,97, 892x633; menus, About, its list of open files has rows (launchd (116)), Quit and a second launch |
+| Sloth | 3.6 | 11.5 | 26.4 | arm64, x86_64 | `works` | sí | as minkar; a window at 302,97, 892x633; menus, About, its list of open files has rows (launchd (112)), Quit and a second launch |
 | TextMate | 2.0.23 | 10.12 | 11.1 | arm64, x86_64 | `works` | sí | as minkar; a window at 426,164, 427x425; menus, About, a document typed into and saved, Quit and a second launch |
 
 ### Las apps designadas siguientes (BC5 en adelante)
@@ -47,7 +47,7 @@ _Comprobado: 2026-12-25 on f3227bb7d1; ProductVersion 26.0; the gate took 53 min
 | LibreOffice | 26.8.4 | 11.0.0 | 27.2 | x86_64 | `works` | sí | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
 | Skim | 1.7.20 | 10.13 | 12.1 | arm64, x86_64 | `works` | sí | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
 | Transmission | 4.1.5 | 12.0 | 27.2 | arm64, x86_64 | `works` | sí | as minkar; a window at 71,309, 480x287; menus, About, a torrent opened, its name shown, Quit and a second launch |
-| UTM | 5.0.9 | 12.0 | 27.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[3868]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
+| UTM | 5.0.9 | 12.0 | 27.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[3882]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
 | VLC | 3.0.24 | 10.7.5 | 11.1 | arm64, x86_64 | `works` | sí | as minkar; a window at 418,375, 716x355; menus, About, a sound file opened, its name on the window, Quit and a second launch |
 | VSCodium | 1.143.17232 | 12.0 | 26.5 | x86_64 | `works` | sí | as minkar; a window at 40,22, 1200x708; menus, About, a text file typed into and saved, Quit and a second launch |
 
