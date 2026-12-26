@@ -373,6 +373,24 @@ postKeyInKernel(void)
 	kern_return_t kr = IOServiceOpen(service, mach_task_self(), kIOHIDParamConnectType, &connect);
 	NXEventData data;
 
+	/* The kernel takes them from the console's users only, whom nobody
+	 * names yet on Minkar: root names itself. */
+	if (geteuid() == 0) {
+		const int uid = 0;
+		const void *keys[] = { CFSTR("kCGSSessionUserIDKey"), CFSTR("kCGSSessionOnConsoleKey") };
+		const void *values[] = { CFNumberCreate(NULL, kCFNumberIntType, &uid), kCFBooleanTrue };
+		CFDictionaryRef user = CFDictionaryCreate(NULL, keys, values, 2,
+		    &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+		CFArrayRef users = CFArrayCreate(NULL, (const void **)&user, 1, &kCFTypeArrayCallBacks);
+		io_registry_entry_t root = IORegistryGetRootEntry(kIOMainPortDefault);
+		kern_return_t set = IORegistryEntrySetCFProperty(root, CFSTR("IOConsoleUsers"), users);
+		if (set != KERN_SUCCESS)
+			printf("the console's user not set: %#x\n", set);
+		IOObjectRelease(root);
+		CFRelease(users);
+		CFRelease(user);
+		CFRelease(values[0]);
+	}
 	for (int i = 0; i < 2 && kr == KERN_SUCCESS; i++) {
 		memset(&data, 0, sizeof(data));
 		data.key.keyCode = 0;
