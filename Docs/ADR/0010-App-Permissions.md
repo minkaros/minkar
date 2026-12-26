@@ -38,14 +38,19 @@ code signature checks. The accessibility permission (accessibilityd) and the key
   without a designated requirement) has no requirement to keep: what the user chose for it
   holds while that process lives (its pid and pid version), and is forgotten when it ends.
 - **Who checks is the service that does the work**, each time, by the token of the
-  process it works for: notificationd before it shows a notification, sets a badge or
+  process it works for: notificationd before it shows a notification or
   keeps a scheduled one (and, for a scheduled one shown after the app quit, by the
   requirement kept with it); audiod for every session, when it starts and again whenever
   a decision changes. An app that talks to notificationd or audiod directly, without the
   frameworks, meets the same checks. Only root may ask permissionsd about another
   process's token.
 - **What denied means:** notificationd does not hand the notification to the presenter,
-  so it is not shown, heard or kept in the center's list, and the badge is not set.
+  so it is not shown, heard or kept in the center's list; UserNotifications does not
+  deliver it, so its badge is not set either. A badge an app sets on its own Dock tile
+  (NSDockTile) is not a notification and needs no permission, as the public
+  documentation of NSDockTile describes it. An allowed app gets only the options it was
+  granted: no sound without the sound option, no badge without the badge option, and no
+  banner without the alert option (then the presenter plays no sound either).
   audiod writes silence where the session's input would be: the app's IO goes on, with
   zeros, never with what the microphone recorded. Not asked is the same as denied.
 - **Minkar's own apps** (platform binaries of the static trust cache) are not asked about
