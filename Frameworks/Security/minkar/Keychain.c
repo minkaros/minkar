@@ -293,10 +293,13 @@ static Boolean askUserAbout(uint64_t ticket) {
  * kSecUseOperationPrompt, shown as its own text.
  */
 /* Whether this process's audit session is one the user sees (the desktop's):
-   one from ssh or a daemon's has no one to ask. */
+   one from ssh has no one to ask. As authd does (OSX/authd/session.c), the
+   initial session, where Atlas's desktop runs until loginwindow makes the
+   user's own, counts as the console's, with graphic access. */
 static Boolean hasGraphicSession(void) {
     SessionAttributeBits bits = 0;
-    return SessionGetInfo(callerSecuritySession, NULL, &bits) == errSessionSuccess && (bits & sessionHasGraphicAccess) != 0;
+    return SessionGetInfo(callerSecuritySession, NULL, &bits) == errSessionSuccess &&
+           (bits & (sessionHasGraphicAccess | sessionIsRoot)) != 0;
 }
 
 static OSStatus withUser(const char *op, CFStringRef identifier, CFDictionaryRef item, AuthenticationUI ui,
