@@ -488,28 +488,14 @@ static int stateOf(const audit_token_t *token, int service, CFStringRef *require
         return PERMISSION_NOT_ASKED;
     if (p->generation == gGeneration)
         return p->state[service];
-    /* By each kept requirement the code satisfies (another version of the
-       same app satisfies the same one); the first wins. */
-    for (int s = 0; s < SERVICE_COUNT; s++) {
-        CFArrayRef entries = entriesOf(u, s);
-        int state = PERMISSION_NOT_ASKED;
+    /* By its own designated requirement, the same text as the one kept:
+       another version signed by the same has the same. Not by whatever kept
+       requirement it satisfies: an app chooses its own, and one that any
+       code satisfies would have its answer be everyone's. */
+    for (int k = 0; k < SERVICE_COUNT; k++) {
+        CFArrayRef entries = entriesOf(u, k);
         CFIndex at = findRequirement(entries, p->requirement);
-        if (at >= 0)
-            state = entryState(CFArrayGetValueAtIndex(entries, at));
-        for (CFIndex i = 0; at < 0 && i < CFArrayGetCount(entries); i++) {
-            CFDictionaryRef e = CFArrayGetValueAtIndex(entries, i);
-            SecRequirementRef requirement = NULL;
-            if (SecRequirementCreateWithString(CFDictionaryGetValue(e, CFSTR(PERMISSION_KEY_REQUIREMENT)),
-                                               kSecCSDefaultFlags, &requirement) == errSecSuccess &&
-                requirement != NULL &&
-                SecCodeCheckValidity(p->code, kSecCSDefaultFlags, requirement) == errSecSuccess) {
-                state = entryState(e);
-                at = i;
-            }
-            if (requirement != NULL)
-                CFRelease(requirement);
-        }
-        p->state[s] = state;
+        p->state[k] = at >= 0 ? entryState(CFArrayGetValueAtIndex(entries, at)) : PERMISSION_NOT_ASKED;
     }
     p->generation = gGeneration;
     return p->state[service];
@@ -747,8 +733,7 @@ static int64_t optionsOf(const audit_token_t *token, int service, int state) {
                                              CFSTR(PERMISSION_KEY_OPTIONS));
         if (n != NULL && CFGetTypeID(n) == CFNumberGetTypeID())
             CFNumberGetValue(n, kCFNumberSInt64Type, &options);
-    } else
-        options = all;      /* allowed by another requirement it satisfies: as it was kept, unknown */
+    }
     return options & all;
 }
 

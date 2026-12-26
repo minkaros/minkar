@@ -34,6 +34,9 @@ code signature checks. The accessibility permission (accessibilityd) and the key
 - **What a decision is about:** the app's code, by its designated requirement, checked
   against the audit token the kernel gives with each message, as accessibilityd and
   keychaind do; never its path, name or bundle identifier, which are kept only to show.
+  An answer is that requirement's, compared as text, and not that of any code that
+  satisfies it: an app writes its own designated requirement, and one that every program
+  satisfies would otherwise carry its answer to all of them.
   The states are *not asked*, *allowed* and *denied*. Code without a valid signature (or
   without a designated requirement) has no requirement to keep: what the user chose for it
   holds while that process lives (its pid and pid version), and is forgotten when it ends.
