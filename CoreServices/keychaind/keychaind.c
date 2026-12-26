@@ -10,8 +10,18 @@
  * Who asks is the message's audit token, given by the kernel, never what
  * the message says. A secret goes only to code that satisfies one of the
  * item's requirements: the designated one of the application that added
- * it, or those of the applications its access names. No entitlement,
- * setting or environment variable changes that.
+ * it, those of the applications its access names, or those the user let
+ * read it for good; or to a process the user let have it once. No
+ * entitlement, setting or environment variable changes that.
+ *
+ * When the user's say is needed (another application's item, or an access
+ * control that asks for the user), keychaind decides and keeps the answer:
+ * the application is given a ticket, the Keychain Agent asks the user about
+ * it and tells keychaind the answer, and the application asks again with
+ * the ticket. The agent never has the secret; it is known by the kernel's
+ * record of its code signature, not by anything a message says; a ticket
+ * is good only for the process it was given to, and only for the item as
+ * it was when the user was asked.
  *
  * One request at a time, on one thread: the user's files are opened with
  * the user's identity (a home may hold links the user made), which is the
@@ -45,7 +55,16 @@ extern int xpc_pipe_receive_request(mach_port_t, xpc_object_t *, mach_port_t *, 
 extern int xpc_pipe_send_reply(xpc_object_t, mach_port_t, uint64_t);
 extern void xpc_dictionary_get_audit_token(xpc_object_t, audit_token_t *);
 /* Security's (SecAccessControl.c): an access control that asks for the user. */
-extern Boolean _SecAccessControlPropertyListNeedsUser(CFTypeRef plist);
+extern int _SecAccessControlPropertyListUserNeed(CFTypeRef plist);
+extern int csops_audittoken(pid_t pid, unsigned int ops, void *useraddr, size_t usersize, audit_token_t *token);
+
+/* The kernel's code signing operations and flags (the tree's
+   bsd/sys/codesign.h and osfmk/kern/cs_blobs.h). */
+#define CS_OPS_STATUS		0
+#define CS_OPS_IDENTITY		11
+#define CS_VALID		0x00000001
+#define CS_PLATFORM_BINARY	0x04000000
+#define CS_DEBUGGED		0x10000000
 
 #define MAX_ITEM (16u * 1024 * 1024)
 #define OLD_FILE "items.plist"
@@ -86,7 +105,10 @@ static void forgetLogin(keychain_t *k) {
     }
 }
 
+static void dropTicketsOf(uid_t uid);
+
 static void lockKeychain(keychain_t *k) {
+    dropTicketsOf(k->uid);
     forgetLogin(k);
     if (k->kc != NULL) {
         kc_forget(k->kc);
@@ -277,6 +299,7 @@ static CFMutableArrayRef copyOldItems(int dir, uid_t uid, bool *there) {
     for (CFIndex i = 0; items != NULL && i < CFArrayGetCount(items); i++) {
         CFMutableDictionaryRef item = (CFMutableDictionaryRef)CFArrayGetValueAtIndex(items, i);
         CFDictionaryRemoveValue(item, kItemOwnersKey);
+        CFDictionaryRemoveValue(item, kItemReadersKey);
         CFDictionaryRemoveValue(item, kItemAnyoneKey);
         CFDictionaryRemoveValue(item, kItemAllowedKey);
         CFDictionarySetValue(item, kItemUnclaimedKey, kCFBooleanTrue);
@@ -570,8 +593,17 @@ static bool owns(caller_t *c, CFDictionaryRef item) {
     return false;
 }
 
+/* Or one the user let read it for good. */
 static bool mayRead(caller_t *c, CFDictionaryRef item) {
-    return owns(c, item) || (c->code != NULL && isTrue(item, kItemAnyoneKey));
+    CFTypeRef readers = CFDictionaryGetValue(item, kItemReadersKey);
+
+    if (owns(c, item) || (c->code != NULL && isTrue(item, kItemAnyoneKey)))
+        return true;
+    if (c->code != NULL && readers != NULL && CFGetTypeID(readers) == CFArrayGetTypeID())
+        for (CFIndex i = 0; i < CFArrayGetCount(readers); i++)
+            if (satisfies(c, CFArrayGetValueAtIndex(readers, i)))
+                return true;
+    return false;
 }
 
 /* The caller, and the applications the item's access names, as it is now
@@ -583,6 +615,7 @@ static bool setOwners(caller_t *c, CFMutableDictionaryRef item) {
 
     CFDictionaryRemoveValue(item, kItemAnyoneKey);
     CFDictionaryRemoveValue(item, kItemUnclaimedKey);
+    CFDictionaryRemoveValue(item, kItemReadersKey);
     if (text == NULL)
         return false;
     owners = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
@@ -628,6 +661,333 @@ static bool setOwners(caller_t *c, CFMutableDictionaryRef item) {
     return true;
 }
 
+/* ---- Asking the user (KeychainItem.h) -------------------------------------- */
+
+/* Minkar's own limits: a user's questions waiting at once, how long one
+   lives (the agent waits a minute for the user), and the wrong passwords
+   one question takes. */
+#define MAX_TICKETS 16
+#define TICKET_LIFE 150
+#define MAX_TRIES 3
+
+typedef enum { ASKING, DENIED, ALLOWED } ticket_state_t;
+
+typedef struct ticket {
+    struct ticket *next;
+    uint64_t number;
+    uid_t uid;
+    audit_token_t token;        /* the application's, as the kernel gave it */
+    char op[8];                 /* "item" or "update" */
+    CFStringRef item;           /* the item's identifier */
+    CFDictionaryRef seen;       /* the item when asked, but for its readers */
+    CFStringRef requirement;    /* the application's designated one; NULL: no valid signature */
+    CFStringRef prompt;         /* the application's own text, or NULL */
+    bool other, password;       /* another application's item; the password is needed */
+    unsigned tries;
+    ticket_state_t state;
+    time_t made;
+} ticket_t;
+
+static ticket_t *gTickets;
+
+static void freeTicket(ticket_t *t) {
+    CFRelease(t->item);
+    CFRelease(t->seen);
+    if (t->requirement != NULL)
+        CFRelease(t->requirement);
+    if (t->prompt != NULL)
+        CFRelease(t->prompt);
+    free(t);
+}
+
+static void dropTickets(bool (*which)(const ticket_t *, uid_t), uid_t uid) {
+    for (ticket_t **at = &gTickets; *at != NULL;) {
+        ticket_t *t = *at;
+        if (which(t, uid)) {
+            *at = t->next;
+            freeTicket(t);
+        } else
+            at = &t->next;
+    }
+}
+
+static bool ofUser(const ticket_t *t, uid_t uid) { return t->uid == uid; }
+static bool expired(const ticket_t *t, uid_t uid) { (void)uid; return time(NULL) - t->made > TICKET_LIFE || time(NULL) < t->made; }
+
+static void dropTicketsOf(uid_t uid) { dropTickets(ofUser, uid); }
+
+static ticket_t *findTicket(uint64_t number, uid_t uid) {
+    for (ticket_t *t = gTickets; t != NULL; t = t->next)
+        if (t->number == number && t->uid == uid)
+            return t;
+    return NULL;
+}
+
+static void dropTicket(ticket_t *gone) {
+    for (ticket_t **at = &gTickets; *at != NULL; at = &(*at)->next)
+        if (*at == gone) {
+            *at = gone->next;
+            freeTicket(gone);
+            return;
+        }
+}
+
+/* The item as the user is asked about it: its readers may change (the
+   user's own answer adds one), nothing else. */
+static CFDictionaryRef copySeen(CFDictionaryRef item) {
+    CFMutableDictionaryRef seen = CFDictionaryCreateMutableCopy(NULL, 0, item);
+    CFDictionaryRemoveValue(seen, kItemReadersKey);
+    return seen;
+}
+
+static bool stillSeen(const ticket_t *t, CFDictionaryRef item) {
+    CFDictionaryRef now = copySeen(item);
+    bool same = CFEqual(now, t->seen);
+    CFRelease(now);
+    return same;
+}
+
+static bool sameToken(const audit_token_t *a, const audit_token_t *b) {
+    return memcmp(a, b, sizeof(*a)) == 0;
+}
+
+/* The process the token names still runs: the kernel checks the pid and
+   its version, so a process that took a pid that was freed is not it. */
+static bool alive(const audit_token_t *token) {
+    audit_token_t copy = *token;
+    uint32_t flags = 0;
+    pid_t pid = audit_token_to_pid(copy);
+
+    return pid > 0 && csops_audittoken(pid, CS_OPS_STATUS, &flags, sizeof(flags), &copy) == 0;
+}
+
+/* Whether the sender is the Keychain Agent of this user, by the kernel's
+   record of its code signature (a valid platform binary of the static trust
+   cache, never debugged, with the agent's signing identifier), as the
+   Default Application Agent knows System Preferences: a name, a path or a
+   message proves nothing. */
+static bool isAgent(const audit_token_t *token, uid_t uid) {
+    audit_token_t copy = *token;
+    pid_t pid = audit_token_to_pid(copy);
+    uint32_t flags = 0;
+    struct { uint8_t header[8]; char identity[256]; } blob;
+
+    if (pid <= 0 || audit_token_to_euid(copy) != uid ||
+        csops_audittoken(pid, CS_OPS_STATUS, &flags, sizeof(flags), &copy) != 0)
+        return false;
+    if ((flags & (CS_VALID | CS_PLATFORM_BINARY)) != (CS_VALID | CS_PLATFORM_BINARY) || (flags & CS_DEBUGGED))
+        return false;
+    memset(&blob, 0, sizeof(blob));
+    if (csops_audittoken(pid, CS_OPS_IDENTITY, &blob, sizeof(blob), &copy) != 0)
+        return false;
+    blob.identity[sizeof(blob.identity) - 1] = '\0';
+    return strcmp(blob.identity, KEYCHAIN_AGENT_ID) == 0;
+}
+
+static CFStringRef copyStringOf(xpc_object_t request, const char *key, CFIndex max) {
+    const char *text = xpc_dictionary_get_string(request, key);
+    CFStringRef string = text != NULL ? CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8) : NULL;
+
+    if (string != NULL && CFStringGetLength(string) > max) {
+        CFStringRef cut = CFStringCreateWithSubstring(NULL, string, CFRangeMake(0, max));
+        CFRelease(string);
+        string = cut;
+    }
+    return string;
+}
+
+/* A question for the user about this item: errSecInteractionRequired and
+   its ticket, or why there is none. */
+static OSStatus newTicket(keychain_t *k, caller_t *c, const char *op, CFDictionaryRef kept, bool other, bool password,
+                          xpc_object_t request, xpc_object_t reply) {
+    unsigned count = 0;
+    ticket_t *t;
+
+    for (t = gTickets; t != NULL; t = t->next)
+        if (t->uid == k->uid)
+            count++;
+    if (count >= MAX_TICKETS) {
+        os_log_error(OS_LOG_DEFAULT, "keychaind: user %d has %u questions waiting: process %d is not asked about",
+                     k->uid, count, audit_token_to_pid(c->token));
+        return errSecUserCanceled;
+    }
+    if ((t = calloc(1, sizeof(*t))) == NULL)
+        return errSecAllocate;
+    do
+        arc4random_buf(&t->number, sizeof(t->number));
+    while (t->number == 0 || findTicket(t->number, k->uid) != NULL);
+    t->uid = k->uid;
+    t->token = c->token;
+    strlcpy(t->op, op, sizeof(t->op));
+    t->item = CFRetain(CFDictionaryGetValue(kept, kItemIDKey));
+    t->seen = copySeen(kept);
+    t->requirement = other ? copyRequirement((SecStaticCodeRef)c->code) : NULL;
+    t->prompt = copyStringOf(request, "prompt", 1024);
+    t->other = other;
+    t->password = password;
+    t->state = ASKING;
+    t->made = time(NULL);
+    t->next = gTickets;
+    gTickets = t;
+    xpc_dictionary_set_uint64(reply, "ticket", t->number);
+    return errSecInteractionRequired;
+}
+
+/* Before an item's secret is given, or a protected item changed: whether the
+   user must say so, and with a ticket, whether the user did. errSecSuccess:
+   go on. */
+static OSStatus userSays(keychain_t *k, caller_t *c, const char *op, CFDictionaryRef kept, bool other,
+                         xpc_object_t request, xpc_object_t reply) {
+    int need = _SecAccessControlPropertyListUserNeed(CFDictionaryGetValue(kept, kItemAccessKey));
+    uint64_t number = xpc_dictionary_get_uint64(request, "ticket");
+    ticket_t *t;
+
+    if (!other && need == kSecUserNeedNothing)
+        return errSecSuccess;
+    if (need == kSecUserNeedImpossible)
+        return errSecAuthFailed;
+    if (number != 0) {
+        bool allowed;
+
+        t = findTicket(number, k->uid);
+        if (t == NULL || !sameToken(&t->token, &c->token) || strcmp(t->op, op) != 0 ||
+            !CFEqual(t->item, CFDictionaryGetValue(kept, kItemIDKey)))
+            return errSecUserCanceled;
+        /* Good once, and only for the item the user was asked about. */
+        allowed = t->state == ALLOWED && stillSeen(t, kept);
+        dropTicket(t);
+        return allowed ? errSecSuccess : errSecUserCanceled;
+    }
+    if (xpc_dictionary_get_bool(request, "noask"))
+        return errSecInteractionRequired;
+    return newTicket(k, c, op, kept, other, need == kSecUserNeedPassword, request, reply);
+}
+
+static void setText(xpc_object_t reply, const char *key, CFTypeRef value) {
+    char text[1024];
+
+    if (value != NULL && CFGetTypeID(value) == CFStringGetTypeID() &&
+        CFStringGetCString(value, text, sizeof(text), kCFStringEncodingUTF8))
+        xpc_dictionary_set_string(reply, key, text);
+}
+
+/* The agent's ticket, still about a process that runs and an item as it
+   was; or NULL, and the ticket is denied. */
+static ticket_t *agentTicket(keychain_t *k, caller_t *c, xpc_object_t request, CFIndex *at, OSStatus *status) {
+    size_t size = 0;
+    const void *bytes = xpc_dictionary_get_data(request, "for", &size);
+    ticket_t *t = findTicket(xpc_dictionary_get_uint64(request, "ticket"), k->uid);
+    CFIndex i;
+
+    *at = -1;
+    *status = errSecUserCanceled;
+    if (!isAgent(&c->token, k->uid)) {
+        os_log_error(OS_LOG_DEFAULT, "keychaind: process %d is not the keychain agent", audit_token_to_pid(c->token));
+        *status = errSecAuthFailed;
+        return NULL;
+    }
+    if (t == NULL || t->state != ASKING)
+        return NULL;
+    if (bytes == NULL || size != sizeof(audit_token_t) || !sameToken(&t->token, bytes) || !alive(&t->token)) {
+        t->state = DENIED;
+        return NULL;
+    }
+    for (i = 0; i < CFArrayGetCount(k->items); i++)
+        if (CFEqual(CFDictionaryGetValue(CFArrayGetValueAtIndex(k->items, i), kItemIDKey), t->item))
+            break;
+    if (i == CFArrayGetCount(k->items) || !stillSeen(t, CFArrayGetValueAtIndex(k->items, i))) {
+        t->state = DENIED;
+        *status = errSecItemNotFound;
+        return NULL;
+    }
+    *at = i;
+    *status = errSecSuccess;
+    return t;
+}
+
+static OSStatus question(keychain_t *k, caller_t *c, xpc_object_t request, xpc_object_t reply) {
+    CFIndex at;
+    OSStatus status;
+    ticket_t *t = agentTicket(k, c, request, &at, &status);
+    CFDictionaryRef item;
+
+    if (t == NULL)
+        return status;
+    item = CFArrayGetValueAtIndex(k->items, at);
+    setText(reply, "label", CFDictionaryGetValue(item, CFSTR("labl")));
+    setText(reply, "service", CFDictionaryGetValue(item, CFSTR("svce")));
+    setText(reply, "server", CFDictionaryGetValue(item, CFSTR("srvr")));
+    setText(reply, "account", CFDictionaryGetValue(item, CFSTR("acct")));
+    setText(reply, "prompt", t->prompt);
+    xpc_dictionary_set_bool(reply, "password", t->password);
+    xpc_dictionary_set_bool(reply, "other", t->other);
+    xpc_dictionary_set_bool(reply, "always", t->other && t->requirement != NULL);
+    return errSecSuccess;
+}
+
+static OSStatus commit(keychain_t *k, CFMutableArrayRef items);
+static const char *passwordOf(xpc_object_t request, const char *key, size_t *length);
+
+static OSStatus answerTicket(keychain_t *k, caller_t *c, xpc_object_t request) {
+    CFIndex at;
+    OSStatus status;
+    ticket_t *t = agentTicket(k, c, request, &at, &status);
+    int64_t choice = xpc_dictionary_get_int64(request, "choice");
+
+    if (t == NULL)
+        return status;
+    if (choice != KEYCHAIN_ALLOW && choice != KEYCHAIN_ALWAYS) {
+        t->state = DENIED;
+        return errSecSuccess;
+    }
+    if (t->password) {
+        size_t length = 0;
+        const char *password = passwordOf(request, "password", &length);
+        time_t now = time(NULL);
+        bool ok = false;
+
+        if (password != NULL && length > 0 && !(k->wrong >= 5 && now < k->retry))
+            ok = isLoginPassword(k->uid, password);
+        if (password != NULL)
+            kc_clear((void *)password, length);
+        if (!ok) {
+            unsigned n = ++k->wrong > 5 ? k->wrong - 5 : 0;
+            k->retry = now + (n > 6 ? 60 : (time_t)1 << n);
+            if (++t->tries >= MAX_TRIES) {
+                t->state = DENIED;
+                return errSecUserCanceled;
+            }
+            return errSecAuthFailed;
+        }
+        k->wrong = 0;
+    }
+    /* For good: by the application's designated requirement, never its
+       path or name; only for another application's item, and only one with
+       a valid signature has one. */
+    if (choice == KEYCHAIN_ALWAYS && t->other && t->requirement != NULL) {
+        CFMutableArrayRef items = CFArrayCreateMutableCopy(NULL, 0, k->items);
+        CFMutableDictionaryRef item = CFDictionaryCreateMutableCopy(NULL, 0, CFArrayGetValueAtIndex(items, at));
+        CFTypeRef old = CFDictionaryGetValue(item, kItemReadersKey);
+        CFMutableArrayRef readers = old != NULL && CFGetTypeID(old) == CFArrayGetTypeID() ?
+            CFArrayCreateMutableCopy(NULL, 0, old) : CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+
+        if (!CFArrayContainsValue(readers, CFRangeMake(0, CFArrayGetCount(readers)), t->requirement))
+            CFArrayAppendValue(readers, t->requirement);
+        CFDictionarySetValue(item, kItemReadersKey, readers);
+        CFArraySetValueAtIndex(items, at, item);
+        status = commit(k, items);
+        CFRelease(readers);
+        CFRelease(item);
+        CFRelease(items);
+        if (status != errSecSuccess) {
+            t->state = DENIED;
+            return status;
+        }
+    }
+    t->state = ALLOWED;
+    return errSecSuccess;
+}
+
 /* ---- The requests ----------------------------------------------------------- */
 
 static CFIndex indexOf(CFArrayRef items, xpc_object_t request) {
@@ -662,6 +1022,7 @@ static CFMutableDictionaryRef copyRequestItem(xpc_object_t request) {
     if (plist != NULL) {
         CFMutableDictionaryRef item = (CFMutableDictionaryRef)plist;
         CFDictionaryRemoveValue(item, kItemOwnersKey);
+        CFDictionaryRemoveValue(item, kItemReadersKey);
         CFDictionaryRemoveValue(item, kItemAnyoneKey);
         CFDictionaryRemoveValue(item, kItemUnclaimedKey);
         CFDictionaryRemoveValue(item, kItemAllowedKey);
@@ -689,6 +1050,7 @@ static CFMutableDictionaryRef copyForCaller(caller_t *c, CFDictionaryRef item, b
     if (!secret && !open)
         CFDictionaryRemoveValue(copy, kItemDataKey);
     CFDictionaryRemoveValue(copy, kItemOwnersKey);
+    CFDictionaryRemoveValue(copy, kItemReadersKey);
     CFDictionaryRemoveValue(copy, kItemAnyoneKey);
     CFDictionaryRemoveValue(copy, kItemUnclaimedKey);
     CFDictionarySetValue(copy, kItemAllowedKey, mayRead(c, item) ? kCFBooleanTrue : kCFBooleanFalse);
@@ -711,6 +1073,10 @@ static OSStatus answerItems(keychain_t *k, caller_t *c, const char *op, xpc_obje
     OSStatus status = errSecSuccess;
     CFIndex at;
 
+    if (strcmp(op, "question") == 0)
+        return question(k, c, request, reply);
+    if (strcmp(op, "answer") == 0)
+        return answerTicket(k, c, request);
     if (strcmp(op, "list") == 0) {
         items = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
         for (CFIndex i = 0; i < CFArrayGetCount(k->items); i++) {
@@ -743,11 +1109,12 @@ static OSStatus answerItems(keychain_t *k, caller_t *c, const char *op, xpc_obje
         }
     } else if ((at = indexOf(items, request)) < 0)
         status = errSecItemNotFound;
-    else if (kept = CFArrayGetValueAtIndex(items, at), !(strcmp(op, "item") == 0 ? mayRead(c, kept) : owns(c, kept)))
+    else if (kept = CFArrayGetValueAtIndex(items, at), strcmp(op, "item") != 0 && !owns(c, kept))
         status = errSecAuthFailed;
     else if (strcmp(op, "item") == 0) {
-        if (_SecAccessControlPropertyListNeedsUser(CFDictionaryGetValue(kept, kItemAccessKey)))
-            status = errSecInteractionRequired;
+        /* Another application's: the user may let this one read it. */
+        if ((status = userSays(k, c, op, kept, !mayRead(c, kept), request, reply)) != errSecSuccess)
+            ;
         else if (isTrue(kept, kItemUnclaimedKey)) {
             /* From before the service: it is this application's now. */
             CFMutableDictionaryRef claimed = CFDictionaryCreateMutableCopy(NULL, 0, kept);
@@ -765,12 +1132,13 @@ static OSStatus answerItems(keychain_t *k, caller_t *c, const char *op, xpc_obje
             CFRelease(copy);
         }
     } else if (strcmp(op, "update") == 0) {
-        const CFStringRef fixed[] = { kItemIDKey, kItemClassKey, kItemAccessKey, kItemACLKey, kItemOwnersKey, kItemAnyoneKey };
+        const CFStringRef fixed[] = { kItemIDKey, kItemClassKey, kItemAccessKey, kItemACLKey, kItemOwnersKey, kItemAnyoneKey,
+                                      kItemReadersKey };
 
         if ((item = copyRequestItem(request)) == NULL)
             status = errSecParam;
-        else if (_SecAccessControlPropertyListNeedsUser(CFDictionaryGetValue(kept, kItemAccessKey)))
-            status = errSecInteractionRequired;
+        else if ((status = userSays(k, c, op, kept, false, request, reply)) != errSecSuccess)
+            ;
         else {
             for (size_t i = 0; i < sizeof(fixed) / sizeof(*fixed); i++)
                 if (CFDictionaryGetValue(kept, fixed[i]) != NULL)
@@ -815,6 +1183,7 @@ static OSStatus answer(xpc_object_t request, xpc_object_t reply) {
     memset(&c, 0, sizeof(c));
     memset(&c.token, 0xff, sizeof(c.token));
     xpc_dictionary_get_audit_token(request, &c.token);
+    dropTickets(expired, 0);
     uid = audit_token_to_euid(c.token);
     if (op == NULL || uid == (uid_t)-1)
         return errSecParam;
