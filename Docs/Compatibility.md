@@ -20,7 +20,7 @@ from the last whole pass of gate BC; every pass updates it and its history (deci
 22 Dec 2026).
 
 <!-- compat:matrix:begin -->
-_Checked: 2026-12-26 on cc3e44d48d; ProductVersion 26.0; the gate took 53 minutes._
+_Checked: 2026-12-26 on ff71248100; ProductVersion 26.0; the gate took 53 minutes._
 
 15 of 16 apps work; 0 more show a window.
 
@@ -30,7 +30,7 @@ _Checked: 2026-12-26 on cc3e44d48d; ProductVersion 26.0; the gate took 53 minute
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Firefox | 162.0.2 | 10.15 | 27.2 | arm64, x86_64 | `works` | yes | as minkar; a window at 0,22, 1280x708; menus, About, a local page loaded, its title shown, Quit and a second launch |
 | HexFiend | 2.18.1 | 10.14.6 | 15.0 | arm64, x86_64 | `works` | yes | as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch |
-| KeepingYouAwake | 1.6.8 | 10.13 | 26.0 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1005,11; its menu, on and off (caffeinate running), Quit and a second launch |
+| KeepingYouAwake | 1.6.8 | 10.13 | 26.0 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1011,11; its menu, on and off (caffeinate running), Quit and a second launch |
 | Platypus | 5.5.0 | 11.5 | 26.1 | arm64, x86_64 | `works` | yes | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
 | Sloth | 3.6 | 11.5 | 26.4 | arm64, x86_64 | `works` | yes | as minkar; a window at 302,97, 892x633; menus, About, its list of open files has rows (launchd (112)), Quit and a second launch |
 | TextMate | 2.0.23 | 10.12 | 11.1 | arm64, x86_64 | `works` | yes | as minkar; a window at 426,164, 427x425; menus, About, a document typed into and saved, Quit and a second launch |
