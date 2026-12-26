@@ -12,7 +12,10 @@
  *   - Open at Login: the session's login items (LSSharedFileList, which
  *     the Dock's Open at Login also writes and loginwindow opens), with
  *     Add, Remove and Hide.
- *   - Permissions: what each app may reach, once the system keeps those.
+ *   - Permissions: what each app may reach: control of the computer
+ *     (accessibility, accessibilityd's), notifications and the microphone
+ *     (permissionsd's, ADR 0010). Each app asks when it needs it; here the
+ *     user allows, denies or forgets (the app asks again) what was asked.
  */
 
 #import <Cocoa/Cocoa.h>
@@ -21,6 +24,12 @@
 #include <servers/bootstrap.h>
 #include "../../../launchservicesd/SystemPromptText.h"
 #include "../../../../Frameworks/ApplicationServices/AXWire.h"
+#define PERMISSIONS_NO_CLIENT
+#include "../../../permissionsd/Permissions.h"
+
+/* PanePermissions.c. */
+extern CFDictionaryRef _PPCopyPermissions(void);
+extern int _PPSetPermission(const char *service, CFStringRef requirement, int64_t pid, int64_t pidversion, int state);
 
 static const CGFloat kWidth = 668, kHeight = 470;
 
@@ -89,8 +98,11 @@ static NSString *appName(NSURL *url)
     NSArray *_loginItems;          /* LSSharedFileListItemRef */
     NSButton *_remove;
     NSTableView *_accessTable;
-    NSArray<NSDictionary *> *_accessEntries;   /* accessibilityd's, as it keeps them */
+    NSArray<NSDictionary *> *_accessEntries;   /* accessibilityd's or permissionsd's, as they keep them */
     NSButton *_revoke;
+    NSPopUpButton *_service;                   /* which permission is shown */
+    NSTextField *_heading, *_hint;
+    NSTableColumn *_allowedColumn;
 }
 
 - (NSString *)text:(NSString *)key
@@ -320,7 +332,14 @@ static NSString *appName(NSURL *url)
 - (void)tableView:(NSTableView *)table setObjectValue:(id)value forTableColumn:(NSTableColumn *)column
               row:(NSInteger)row
 {
-    if (table == _accessTable || ![[column identifier] isEqual:@"hide"])
+    if (table == _accessTable) {
+        if ([[column identifier] isEqual:@"allowed"] && row >= 0 && row < (NSInteger)[_accessEntries count]) {
+            [self setEntry:_accessEntries[(NSUInteger)row] state:[value boolValue] ? PERMISSION_ALLOWED : PERMISSION_DENIED];
+            [self reloadAccess];
+        }
+        return;
+    }
+    if (![[column identifier] isEqual:@"hide"])
         return;
     LSSharedFileListItemRef item = (__bridge LSSharedFileListItemRef)_loginItems[(NSUInteger)row];
     CFURLRef url = LSSharedFileListItemCopyResolvedURL(item, 0, NULL);
@@ -415,24 +434,53 @@ static NSData *askAccessibility(uint32_t op, NSData *payload)
     return answer;
 }
 
-/* Who may control the others through accessibility, to take it away. An
-   app gets it by asking, in the Accessibility Agent's window, not here. */
+/* The service shown: 0 accessibility, else permissionsd's. */
+- (const char *)shownService
+{
+    switch ([_service indexOfSelectedItem]) {
+    case 1:
+        return PERMISSION_NOTIFICATIONS;
+    case 2:
+        return PERMISSION_MICROPHONE;
+    default:
+        return NULL;
+    }
+}
+
+/* Who may control the others through accessibility, send notifications or
+   use the microphone. An app gets each by asking, in its agent's window,
+   not here; here it is taken away, given or forgotten. */
 - (NSView *)permissionsView:(NSSize)size
 {
     NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
 
-    [view addSubview:label([self text:@"These apps may control this computer (accessibility):"],
-                           NSMakeRect(20, size.height - 34, size.width - 40, 20), NSLeftTextAlignment)];
-    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 72, size.width - 40, size.height - 116)];
+    _service = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(20, size.height - 38, 220, 26) pullsDown:NO];
+    [_service addItemWithTitle:[self text:@"Accessibility"]];
+    [_service addItemWithTitle:[self text:@"Notifications"]];
+    [_service addItemWithTitle:[self text:@"Microphone"]];
+    [_service setTarget:self];
+    [_service setAction:@selector(chooseService:)];
+    [view addSubview:_service];
+    _heading = label(@"", NSMakeRect(20, size.height - 64, size.width - 40, 20), NSLeftTextAlignment);
+    [view addSubview:_heading];
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 72, size.width - 40, size.height - 144)];
     _accessTable = [[NSTableView alloc] initWithFrame:[[scroll contentView] bounds]];
+    _allowedColumn = [[NSTableColumn alloc] initWithIdentifier:@"allowed"];
+    [[_allowedColumn headerCell] setStringValue:[self text:@"Allowed"]];
+    [_allowedColumn setWidth:70];
+    NSButtonCell *check = [[NSButtonCell alloc] init];
+    [check setButtonType:NSSwitchButton];
+    [check setTitle:@""];
+    [_allowedColumn setDataCell:check];
     NSTableColumn *name = [[NSTableColumn alloc] initWithIdentifier:@"name"];
     [[name headerCell] setStringValue:[self text:@"App"]];
     [name setWidth:150];
     [name setEditable:NO];
     NSTableColumn *path = [[NSTableColumn alloc] initWithIdentifier:@"path"];
     [[path headerCell] setStringValue:[self text:@"Where it was"]];
-    [path setWidth:size.width - 210];
+    [path setWidth:size.width - 290];
     [path setEditable:NO];
+    [_accessTable addTableColumn:_allowedColumn];
     [_accessTable addTableColumn:name];
     [_accessTable addTableColumn:path];
     [_accessTable setAllowsColumnSelection:NO];
@@ -449,9 +497,10 @@ static NSData *askAccessibility(uint32_t op, NSData *payload)
     [_revoke setTarget:self];
     [_revoke setAction:@selector(revokeAccess:)];
     [view addSubview:_revoke];
-    [view addSubview:label([self text:@"An app that needs it asks you when you use it."],
-                           NSMakeRect(62, 44, size.width - 82, 18), NSLeftTextAlignment)];
-    NSTextField *note = label([self text:@"What else each app may reach (your folders, devices, notifications…) will be chosen here."],
+    _hint = label(@"", NSMakeRect(62, 36, size.width - 82, 34), NSLeftTextAlignment);
+    [[_hint cell] setWraps:YES];
+    [view addSubview:_hint];
+    NSTextField *note = label([self text:@"Removing an app from the list forgets your answer: it asks again next time."],
                               NSMakeRect(20, 6, size.width - 40, 28), NSLeftTextAlignment);
     [[note cell] setWraps:YES];
     [note setTextColor:[NSColor secondaryLabelColor]];
@@ -460,20 +509,59 @@ static NSData *askAccessibility(uint32_t op, NSData *payload)
     return view;
 }
 
+- (void)chooseService:(id)sender
+{
+    [_accessTable deselectAll:nil];
+    [self reloadAccess];
+}
+
 - (void)reloadAccess
 {
-    NSData *data = askAccessibility(AXW_OP_LIST, nil);
-    NSDictionary *list = [data length] > 0 ? [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL
-                                                                                         error:NULL] : nil;
+    const char *service = [self shownService];
     NSMutableArray *entries = [NSMutableArray array];
 
-    if ([list isKindOfClass:[NSDictionary class]] && [list[@"Applications"] isKindOfClass:[NSArray class]])
-        for (NSDictionary *one in list[@"Applications"])
-            if ([one isKindOfClass:[NSDictionary class]] && [one[@"Requirement"] isKindOfClass:[NSString class]])
-                [entries addObject:one];
+    if (service == NULL) {
+        NSData *data = askAccessibility(AXW_OP_LIST, nil);
+        NSDictionary *list = [data length] > 0 ? [NSPropertyListSerialization propertyListWithData:data options:0
+                                                                                            format:NULL error:NULL] : nil;
+        if ([list isKindOfClass:[NSDictionary class]] && [list[@"Applications"] isKindOfClass:[NSArray class]])
+            for (NSDictionary *one in list[@"Applications"])
+                if ([one isKindOfClass:[NSDictionary class]] && [one[@"Requirement"] isKindOfClass:[NSString class]])
+                    [entries addObject:one];
+        [_heading setStringValue:[self text:@"These apps may control this computer (accessibility):"]];
+        [_hint setStringValue:[self text:@"An app that needs it asks you when you use it."]];
+    } else {
+        NSDictionary *list = CFBridgingRelease(_PPCopyPermissions());
+        NSArray *some = [list isKindOfClass:[NSDictionary class]] ? list[@(service)] : nil;
+        if ([some isKindOfClass:[NSArray class]])
+            for (NSDictionary *one in some)
+                if ([one isKindOfClass:[NSDictionary class]] && [one[@PERMISSION_KEY_STATE] isKindOfClass:[NSNumber class]] &&
+                    ([one[@PERMISSION_KEY_REQUIREMENT] isKindOfClass:[NSString class]] ||
+                     [one[@PERMISSION_KEY_PID] isKindOfClass:[NSNumber class]]))
+                    [entries addObject:one];
+        BOOL microphone = strcmp(service, PERMISSION_MICROPHONE) == 0;
+        [_heading setStringValue:list == nil ? [self text:@"The permissions cannot be read now."] :
+                                 microphone ? [self text:@"These apps asked to use the microphone:"]
+                                            : [self text:@"These apps asked to send you notifications:"]];
+        [_hint setStringValue:microphone ? [self text:@"A change takes effect at once, also while an app is recording."]
+                                         : [self text:@"An app asks you the first time it wants to notify you."]];
+    }
+    [_allowedColumn setHidden:service == NULL];
     _accessEntries = entries;
     [_accessTable reloadData];
     [_revoke setEnabled:[_accessTable selectedRow] >= 0];
+}
+
+/* Sets an entry of permissionsd's; a beep when it refused. */
+- (void)setEntry:(NSDictionary *)entry state:(int)state
+{
+    const char *service = [self shownService];
+    NSString *requirement = [entry[@PERMISSION_KEY_REQUIREMENT] isKindOfClass:[NSString class]] ?
+                            entry[@PERMISSION_KEY_REQUIREMENT] : nil;
+    int64_t pid = [entry[@PERMISSION_KEY_PID] longLongValue], version = [entry[@PERMISSION_KEY_PIDVERSION] longLongValue];
+
+    if (service == NULL || _PPSetPermission(service, (__bridge CFStringRef)requirement, pid, version, state) != 0)
+        NSBeep();
 }
 
 - (void)revokeAccess:(id)sender
@@ -481,16 +569,22 @@ static NSData *askAccessibility(uint32_t op, NSData *payload)
     NSInteger row = [_accessTable selectedRow];
     if (row < 0 || row >= (NSInteger)[_accessEntries count])
         return;
-    if (askAccessibility(AXW_OP_REVOKE, [_accessEntries[(NSUInteger)row][@"Requirement"] dataUsingEncoding:NSUTF8StringEncoding]) == nil)
+    NSDictionary *entry = _accessEntries[(NSUInteger)row];
+    if ([self shownService] != NULL)
+        [self setEntry:entry state:PERMISSION_NOT_ASKED];
+    else if (askAccessibility(AXW_OP_REVOKE, [entry[@"Requirement"] dataUsingEncoding:NSUTF8StringEncoding]) == nil)
         NSBeep();
     [_accessTable deselectAll:nil];
     [self reloadAccess];
 }
 
-/* The app's name as its bundle says it now, else its signing identifier. */
-- (NSString *)accessValue:(NSString *)column row:(NSInteger)row
+/* The allowed checkbox, the path, or the app's name as its bundle says it now,
+   else its signing identifier. */
+- (id)accessValue:(NSString *)column row:(NSInteger)row
 {
     NSDictionary *entry = _accessEntries[(NSUInteger)row];
+    if ([column isEqual:@"allowed"])
+        return @([entry[@PERMISSION_KEY_STATE] intValue] == PERMISSION_ALLOWED);
     NSString *path = [entry[@"Path"] isKindOfClass:[NSString class]] ? entry[@"Path"] : @"", *bundle = nil;
     NSString *name = [[NSFileManager defaultManager] fileExistsAtPath:path] ? SPTNameForPath(path, &bundle) : nil;
 
