@@ -8,6 +8,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSColor.h>
+#import <AppKit/NSCell.h>
 #import <AppKit/NSColor_catalog.h>
 #import <AppKit/NSColor_CGColor.h>
 #import <AppKit/NSColorSpace.h>
@@ -513,10 +514,11 @@ NSString *const NSControlTintDidChangeNotification = @"NSControlTintDidChangeNot
     return [NSColor colorWithCatalogName:@"System" colorName:@"systemGrayColor"];
 }
 
-/* Minkar: the tint of the controls; Atlas has one accent, so it is always
-   NSBlueControlTint (1), the default of the reference platform. */
+/* The tint the controls are drawn with: Atlas has one accent, the blue of
+   controlAccentColor, so it is always NSBlueControlTint (NSCell.h), and
+   NSControlTintDidChangeNotification is never posted. */
 +(NSUInteger)currentControlTint {
-    return 1;
+    return NSBlueControlTint;
 }
 
 +(NSColor *)controlAccentColor {
