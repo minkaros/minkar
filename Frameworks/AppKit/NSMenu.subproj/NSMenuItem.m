@@ -20,11 +20,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 extern void _NSViewSetEnclosingMenuItem(NSView *view,NSMenuItem *item);
 extern NSMenuItem *_NSViewOwnMenuItem(NSView *view);
 
+@interface NSObject (MinkarBindingSupport)
+-(id)_replacementKeyPathForBinding:(id)binding;
+-(id)_binderForBinding:(id)binding create:(BOOL)create;
+@end
+
 @implementation NSMenuItem
 
 /* Whether the user's own key equivalents (set in the Keyboard pane)
    replace an app's: Minkar keeps the app's; the setting is kept. */
 static BOOL usesUserKeyEquivalents=YES;
+
 
 +(BOOL)usesUserKeyEquivalents {
    return usesUserKeyEquivalents;
@@ -560,4 +566,35 @@ static char toolTipKey, viewKey;
    return YES;
 }
 
+@end
+
+/* The "value" binding (the Cocoa Bindings Reference): a Boolean that is the
+   item's state, and that choosing the item turns over. Bound under a name of
+   its own, so that only the user's choice is written back, not a state the
+   app sets. */
+@implementation NSMenuItem (MinkarValueBinding)
+-(id)_replacementKeyPathForBinding:(id)binding {
+   if([binding isEqual:@"value"])
+    return @"minkarBoundValue";
+   return [super _replacementKeyPathForBinding:binding];
+}
+
+-(id)minkarBoundValue {
+   return [NSNumber numberWithBool:[self state]!=NSControlStateValueOff];
+}
+
+-(void)setMinkarBoundValue:(id)value {
+   BOOL on=[value respondsToSelector:@selector(boolValue)] && [value boolValue];
+
+   [self setState:on?NSControlStateValueOn:NSControlStateValueOff];
+}
+
+-(BOOL)_hasBoundValue {
+   return [self _binderForBinding:@"value" create:NO]!=nil;
+}
+
+-(void)_turnOverBoundValue {
+   if([self _hasBoundValue])
+    [self setMinkarBoundValue:[NSNumber numberWithBool:[self state]!=NSControlStateValueOn]];
+}
 @end

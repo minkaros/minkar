@@ -99,6 +99,11 @@ static const CGFloat kCalloutShadowMargin = 12;
 -(void)_menuBarVisibilityChanged;
 @end
 
+@interface NSMenuItem (MinkarValueBinding)
+-(BOOL)_hasBoundValue;
+-(void)_turnOverBoundValue;
+@end
+
 @implementation NSMenu
 
 /* Opens the menu with its top left (or the given item's) at a point on
@@ -560,7 +565,9 @@ extern CGFloat _NSMenuBarHeightForDisplay(CGDirectDisplayID display);
 }
 
 BOOL itemIsEnabled(NSMenuItem *item) {
-    BOOL enabled=NO;
+    /* An item bound to a value is chosen to turn it over: it needs no
+       action. */
+    BOOL enabled=[item action]==NULL && [item _hasBoundValue];
     
     if([item action]!=NULL){
         id target=[item target];
@@ -691,6 +698,16 @@ static BOOL itemMatchesKeyEvent(NSMenuItem *item, NSString *characters, NSString
     return NO;
 }
 
+/* What choosing an item does: its bound value turned over, its action. */
+-(BOOL)_performItem:(NSMenuItem *)item {
+    BOOL bound=[item _hasBoundValue];
+
+    [item _turnOverBoundValue];
+    if([item action]==NULL)
+        return bound;
+    return [NSApp sendAction:[item action] to:[item target] from:item] || bound;
+}
+
 /* An item's action, between NSMenuWillSendActionNotification and
    NSMenuDidSendActionNotification (MenuItem in their user info). */
 -(BOOL)_sendActionOfItem:(NSMenuItem *)item {
@@ -699,7 +716,7 @@ static BOOL itemMatchesKeyEvent(NSMenuItem *item, NSString *characters, NSString
     BOOL                  result;
 
     [center postNotificationName:NSMenuWillSendActionNotification object:self userInfo:info];
-    result=[NSApp sendAction:[item action] to:[item target] from:item];
+    result=[self _performItem:item];
     [center postNotificationName:NSMenuDidSendActionNotification object:self userInfo:info];
     return result;
 }
@@ -709,7 +726,7 @@ static BOOL itemMatchesKeyEvent(NSMenuItem *item, NSString *characters, NSString
         [self update];
 
     if(itemIsEnabled(item))
-        return [NSApp sendAction:[item action] to:[item target] from:item];
+        return [self _performItem:item];
 
     return NO;
 }
@@ -783,8 +800,8 @@ extern NSInteger _NSMenuTrackingDepth;
 -(void)performActionForItemAtIndex:(NSInteger)index {
    NSMenuItem *item=[self itemAtIndex:index];
 
-   if(item!=nil && [item isEnabled] && [item action]!=NULL)
-    [NSApp sendAction:[item action] to:[item target] from:item];
+   if(item!=nil && [item isEnabled])
+    [self _performItem:item];
 }
 
 /* The action of items with a submenu: opening it is the menu's. */
