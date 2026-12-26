@@ -83,6 +83,9 @@ settle() {
 	done
 }
 
+# pause SECONDS (times $slow): what a user would wait before the next key.
+pause() { sleep "$(echo "$1 $slow" | awk '{ print $1 * $2 }')"; }
+
 # wait_for SECONDS TEST...: until TEST holds, at most SECONDS (times $slow).
 wait_for() {
 	s=$(($1 * slow))
@@ -124,9 +127,9 @@ to_front() {
 # Down opens the system menu, Right the app's), its first item (About)
 # shows a window, and Command-W closes it.
 open_about() {
-	"$keys" ctrl+f2; sleep 1
-	"$keys" down; sleep 1
-	"$keys" right; sleep 1
+	"$keys" ctrl+f2; pause 1
+	"$keys" down; pause 1
+	"$keys" right; pause 1
 	"$keys" return
 }
 
@@ -135,7 +138,7 @@ check_menus() {
 	to_front || short "menus: it does not come to the front"
 	# A first launch's question (an updater's: check automatically?)
 	# answered no, as a user would, before the windows are counted.
-	"$keys" esc; sleep 2
+	"$keys" esc; pause 2
 	settle
 	# Until the app has its own menus: VSCodium starts with an app menu
 	# whose one item is Quit, and it was chosen here.
@@ -146,7 +149,7 @@ check_menus() {
 	# once in three full runs). The window must still come.
 	open_about
 	wait_for 10 more_than "$n" || {
-		"$keys" esc esc; sleep 2
+		"$keys" esc esc; pause 2
 		open_about
 		wait_for 10 more_than "$n"
 	} || { "$keys" esc esc; short "menus: About (the app menu's first item) showed no window"; }
@@ -229,7 +232,7 @@ works_item() {
 	type "on_$name" > /dev/null 2>&1 || short "no check of its own action yet"
 	eval effect=\$effect_$name
 	# Settled: what it shows by itself at start comes first.
-	sleep 5
+	pause 5
 	item || short_item "its item in the menu bar is gone"
 	n=$(shown_all)
 	"$keys" click "$ix" "$iy" right
@@ -240,13 +243,13 @@ works_item() {
 	"$keys" click "$ix" "$iy"
 	wait_for 5 "on_$name" || short_item "a click on its item did not turn it on ($effect)"
 	"$keys" click "$ix" "$iy"
-	wait_for 5 "on_$name" && sleep 1
+	wait_for 5 "on_$name" && pause 1
 	"on_$name" && short_item "a second click did not turn it off ($effect)"
 	# Quit, the last item of its menu (Up from the open menu chooses the
 	# last item).
 	before=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
 	dmesg > "$work/dmesg.quit"
-	"$keys" click "$ix" "$iy" right; sleep 1
+	"$keys" click "$ix" "$iy" right; pause 1
 	"$keys" up return
 	wait_for 30 gone || short_item "quit: still running 30 s after Quit from its menu"
 	wait "$launcher" 2>/dev/null
@@ -292,18 +295,18 @@ action_LibreOffice() {
 	wait_for 40 titled note.txt || { echo "its document window did not open (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
 	# Its title comes before the document has loaded and its first
 	# launch's welcome dialog shows.
-	sleep 10
+	pause 10
 	# That dialog, closed as a user would.
-	"$keys" esc; sleep 2
+	"$keys" esc; pause 2
 	"$keys" text:minkar cmd+s
 	# Its question: keep the plain text format? Its buttons are reached
 	# with Tab, then Left (Use ODF Format) and Right (Use Text Format).
 	# (The dialog opens with no control focused yet, so Return alone does
 	# nothing: to be looked at in VCL's focus on Minkar.)
-	sleep 4
-	"$keys" tab; sleep 1
-	"$keys" left; sleep 1
-	"$keys" right; sleep 1
+	pause 4
+	"$keys" tab; pause 1
+	"$keys" left; pause 1
+	"$keys" right; pause 1
 	"$keys" return
 	wait_for 10 grep -q '^minkarhello' "$work/note.txt" ||
 	    { echo "typed and saved: the file has '$(head -c 40 "$work/note.txt")'"; return 1; }
@@ -311,7 +314,7 @@ action_LibreOffice() {
 	echo "a text document typed into and saved"
 }
 
-ready_VSCodium() { wait_for 30 titled Welcome; sleep 6; }
+ready_VSCodium() { wait_for 30 titled Welcome; pause 6; }
 action_VSCodium() {
 	# Opened as from Files: its window takes the file's name before the
 	# editor is there (it crashed as it came, 24 Dec 2026), so what is
@@ -323,8 +326,8 @@ action_VSCodium() {
 	# told to trust: Open, its default button, as a user would.
 	wait_for 10 titled note.txt || "$keys" return
 	wait_for 20 titled note.txt || { echo "the file's window did not open (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
-	sleep 8
-	"$keys" text:minkar; sleep 1
+	pause 8
+	"$keys" text:minkar; pause 1
 	"$keys" cmd+s
 	wait_for 10 grep -q '^minkarhello$' "$work/note.txt" ||
 	    { echo "typed and saved: the file has '$(head -c 40 "$work/note.txt")'"; return 1; }
@@ -338,9 +341,9 @@ action_HexFiend() {
 	as_user "open -a '$app' '$work/data.bin'" > /dev/null 2>&1
 	wait_for 10 titled data.bin || { echo "the file's window did not open"; return 1; }
 	# Typed in the hex column: the byte 0x42 at the start (inserted).
-	"$keys" text:42; sleep 1
-	"$keys" shift+cmd+s; sleep 2
-	"$keys" cmd+a text:copy.bin; sleep 0.5
+	"$keys" text:42; pause 1
+	"$keys" shift+cmd+s; pause 2
+	"$keys" cmd+a text:copy.bin; pause 0.5
 	"$keys" return
 	wait_for 10 test -f "$work/copy.bin" || { echo "Save As wrote no copy"; return 1; }
 	cmp -s "$work/copy.bin" "$work/expected.bin" ||
@@ -358,8 +361,8 @@ echo platypus-ok > '$work/ran.txt'
 	rm -rf "$home/Hello.app"
 	# Opened in it, a script is the new app's script (named after it).
 	as_user "open -a '$app' '$work/hello.sh'" > /dev/null 2>&1
-	sleep 3
-	"$keys" return; sleep 3	# Create App, the default button
+	pause 3
+	"$keys" return; pause 3	# Create App, the default button
 	"$keys" return		# its save panel: the home folder
 	wait_for 30 test -x "$home/Hello.app/Contents/MacOS/Hello" || { echo "no app made from the script"; return 1; }
 	as_user "open '$home/Hello.app'" > /dev/null 2>&1
@@ -380,14 +383,14 @@ action_Firefox() {
 
 action_Sloth() {
 	# Its list: a row selected and copied gives an open file's path.
-	"$keys" esc; sleep 1	# the updater's first question, if it asks
+	"$keys" esc; pause 1	# the updater's first question, if it asks
 	# Along the window's key views (Tab) to the list, its first row chosen
 	# (Down) and copied; Escape closes a pop-up Down may have opened.
 	got=
 	for n in $(seq 20); do
 		printf '' | as_user pbcopy > /dev/null 2>&1
-		"$keys" tab down; sleep 0.3
-		"$keys" cmd+c; sleep 0.5
+		"$keys" tab down; pause 0.3
+		"$keys" cmd+c; pause 0.5
 		got=$(as_user pbpaste 2>/dev/null | head -1)
 		[ -n "$got" ] && break
 		"$keys" esc
@@ -404,7 +407,7 @@ action_iTerm2() {
 	chmod 755 "$work/typed"
 	# The Escape sent before its menus went to the shell, which joins it to
 	# the next key (Escape-t): Control-C first gives a clean line.
-	"$keys" ctrl+c; sleep 1
+	"$keys" ctrl+c; pause 1
 	"$keys" text:"touch $work/typed/bc" return
 	wait_for 15 test -e "$work/typed/bc" ||
 	    { echo "a command typed into its terminal made no file (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
@@ -499,11 +502,11 @@ action_KeePassXC() {
 	password=Minkar-gate-BC-7zVx2Lp-94kTz
 	db=$(eval echo "~${user:-root}")/bc.kdbx
 	rm -f "$db"
-	"$keys" shift+cmd+n; sleep 3
-	"$keys" text:bc; sleep 0.5
-	"$keys" return; sleep 2		# the name: Continue
-	"$keys" return; sleep 2		# its encryption: Continue
-	"$keys" text:$password tab text:$password; sleep 0.5
+	"$keys" shift+cmd+n; pause 3
+	"$keys" text:bc; pause 0.5
+	"$keys" return; pause 2		# the name: Continue
+	"$keys" return; pause 2		# its encryption: Continue
+	"$keys" text:$password tab text:$password; pause 0.5
 	"$keys" return			# the password: Done
 	# Its save panel comes once the key is derived (a second or more),
 	# with the name's base selected: the name typed replaces it, the
@@ -512,16 +515,16 @@ action_KeePassXC() {
 		alive || { echo "the app quit making a database: $(grep -v -e '^ *$' "$work/out.txt" | tail -2 | tr '\n' ' ')"; return 1; }
 		echo "no save panel for the new database (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1
 	}
-	sleep 1
-	"$keys" text:bc; sleep 0.5
+	pause 1
+	"$keys" text:bc; pause 0.5
 	"$keys" return
 	wait_for 20 test -s "$db" || { echo "the new database was not saved (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
-	sleep 2
-	"$keys" cmd+n; sleep 3
-	"$keys" text:bc-entry; sleep 0.5
-	"$keys" return; sleep 2
-	"$keys" cmd+s; sleep 3
-	"$keys" cmd+w; sleep 2
+	pause 2
+	"$keys" cmd+n; pause 3
+	"$keys" text:bc-entry; pause 0.5
+	"$keys" return; pause 2
+	"$keys" cmd+s; pause 3
+	"$keys" cmd+w; pause 2
 	as_user "open -a '$app' '$db'" > /dev/null 2>&1
 	wait_for 15 titled Locked || { echo "the database was not asked for its password again (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
 	"$keys" text:$password return
@@ -590,7 +593,7 @@ action_Cyberduck() {
 		if sheet_up; then
 			seen=yes
 			if [ $asked -eq 0 ]; then "$keys" return; quiet=0; fi
-			sleep 1
+			pause 1
 			continue
 		fi
 		[ $asked -gt 0 ] && asked=$((asked - 1))
@@ -598,17 +601,17 @@ action_Cyberduck() {
 		if [ $quiet -ge 3 ] && [ $asked -eq 0 ]; then
 			"$keys" shift+cmd+n
 			wait_for 5 sheet_up && {
-				sleep 0.5
-				"$keys" text:bc-made; sleep 0.5
+				pause 0.5
+				"$keys" text:bc-made; pause 0.5
 				"$keys" return
 			}
 			asked=5
 		fi
-		sleep 1
+		pause 1
 	done
 	made=no
 	[ -d "$dir/bc-made" ] && made=yes
-	"$keys" cmd+w; sleep 2
+	"$keys" cmd+w; pause 2
 	cyberduck_restore
 	[ $seen = yes ] || { echo "the bookmark opened no browser (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
 	[ $made = yes ] || { echo "no folder made over SFTP (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
