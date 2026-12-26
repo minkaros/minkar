@@ -403,7 +403,12 @@ WSInputLoadMouse(void)
 	if (e.type != kSLSEventKeyDown && e.type != kSLSEventKeyUp &&
 	    e.type != kSLSEventFlagsChanged)
 		e.flags = _keymap ? WSKeymapModifierFlags(_keymap) : 0;
-	WSRouteEvent(&e);
+	/* A process posted it in the kernel (IOHIDPostEvent), whoever it was:
+	 * not a device. */
+	if (nx->ext_pid != 0)
+		WSRoutePostedEventAt(&e, 0);
+	else
+		WSRouteEvent(&e);
 }
 
 - (BOOL)translateKey:(uint16_t)keyCode down:(BOOL)down into:(SLSEvent *)e

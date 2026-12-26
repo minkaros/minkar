@@ -35,6 +35,9 @@
  * sees until it is killed, for the local input test.
  */
 
+#include <IOKit/IOKitLib.h>
+#include <IOKit/hidsystem/IOHIDLib.h>
+#include <IOKit/hidsystem/IOHIDShared.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
 #include <CoreGraphics/CGEvent.h>
@@ -360,6 +363,29 @@ postKeyAndClick(void)
 	CFRelease(up);
 }
 
+/* A key posted in the kernel, past the window server (IOHIDPostEvent). */
+static void
+postKeyInKernel(void)
+{
+	io_service_t service = IOServiceGetMatchingService(kIOMainPortDefault,
+	    IOServiceMatching(kIOHIDSystemClass));
+	io_connect_t connect = IO_OBJECT_NULL;
+	kern_return_t kr = IOServiceOpen(service, mach_task_self(), kIOHIDParamConnectType, &connect);
+	NXEventData data;
+
+	for (int i = 0; i < 2 && kr == KERN_SUCCESS; i++) {
+		memset(&data, 0, sizeof(data));
+		data.key.keyCode = 0;
+		kr = IOHIDPostEvent(connect, i == 0 ? NX_KEYDOWN : NX_KEYUP, (IOGPoint){ 750, 550 },
+		    &data, kNXEventDataVersion, 0, 0);
+		usleep(50000);
+	}
+	printf("IOHIDPostEvent %#x\n", kr);
+	if (connect != IO_OBJECT_NULL)
+		IOServiceClose(connect);
+	IOObjectRelease(service);
+}
+
 /* The keys and the clicks (downs and ups) that reached the window. */
 static void
 printReceived(const char *what, int ms)
@@ -401,10 +427,14 @@ userOnlyMain(void)
 	usleep(300000);
 	postKeyAndClick();
 	printReceived("posted, any window", 1000);
+	postKeyInKernel();
+	printReceived("posted in the kernel, any window", 1000);
 	if (SLSWindowSetUserInputOnly(window) != kSLSErrorSuccess)
 		return 1;
 	postKeyAndClick();
 	printReceived("posted, user's input only", 1000);
+	postKeyInKernel();
+	printReceived("posted in the kernel, user's input only", 1000);
 	printf("ready for the user\n");
 	printReceived("from the devices", 6000);
 	CFMachPortRef tap = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap,
