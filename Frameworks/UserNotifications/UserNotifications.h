@@ -3,9 +3,9 @@
 // Part of Minkar.
 //
 // The app's user notifications: requests with content and a trigger,
-// delivered through NSUserNotificationCenter (no banner is shown yet: see
-// NSUserNotification.m), authorization (always granted), the delivered
-// and pending lists, and the delegate.
+// delivered through NSUserNotificationCenter (see NSUserNotification.m),
+// authorization (the user's, asked once: ADR 0010), the delivered and
+// pending lists, and the delegate.
 
 #import <Foundation/Foundation.h>
 

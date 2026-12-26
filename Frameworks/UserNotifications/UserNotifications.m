@@ -8,10 +8,21 @@
 // show it (Atlas.md, 5.6, N0). An app in front is asked how to present
 // it (the delegate's willPresent; without one, it is not shown); a click
 // on its banner comes back as the delegate's response.
+//
+// Only an app the user allowed gets its notifications delivered (ADR
+// 0010): it asks with requestAuthorizationWithOptions:, which asks the user
+// once (permissionsd keeps the answer, by the app's code signature) and
+// afterwards answers what the user chose. The settings are that answer,
+// the options granted and the user's choices in the Notifications pane.
 
 #import <UserNotifications/UserNotifications.h>
+#include <CoreFoundation/CoreFoundation.h>
 #include <dlfcn.h>
 #include <objc/message.h>
+#include <objc/runtime.h>
+#include "NotificationCenterTypes.h"   /* Foundation/NSUserNotification */
+#define PERMISSIONS_NO_CLIENT
+#include "Permissions.h"                /* CoreServices/permissionsd */
 
 /* Foundation's hook for the notifications delivered through it. */
 @interface NSUserNotificationCenter (UserNotificationsSPI)
@@ -21,6 +32,8 @@
 - (BOOL)_scheduleWithCenter:(NSUserNotification *)notification identifier:(NSString *)identifier
                       dates:(NSArray<NSDate *> *)dates;
 - (void)_unscheduleWithCenter:(NSString *)identifier;
+- (NSInteger)_authorizationStatusWithOptions:(NSInteger *)options;
+- (NSInteger)_requestAuthorizationWithOptions:(NSInteger)options;
 @end
 
 /* And its alert's actions (N2): a category's, as the notification center
@@ -474,19 +487,84 @@ SECURE_CODING
 @property (readwrite) UNAuthorizationStatus authorizationStatus;
 @end
 
+/* The settings besides the status, kept with the object (associated, so
+   the class's instance variables stay as they were): each a number under
+   its property's name. */
+static const void *const kSettingsKey = &kSettingsKey;
+static NSString *const kSettingNames[] = { @"soundSetting", @"badgeSetting", @"alertSetting",
+                                           @"notificationCenterSetting", @"lockScreenSetting", @"alertStyle" };
+
 @implementation UNNotificationSettings
 SECURE_CODING
-- (UNNotificationSetting)soundSetting { return self.authorizationStatus == UNAuthorizationStatusAuthorized ? UNNotificationSettingEnabled : UNNotificationSettingDisabled; }
-- (UNNotificationSetting)badgeSetting { return self.soundSetting; }
-- (UNNotificationSetting)alertSetting { return self.soundSetting; }
-- (UNNotificationSetting)notificationCenterSetting { return self.soundSetting; }
-- (UNNotificationSetting)lockScreenSetting { return UNNotificationSettingNotSupported; }
-- (UNAlertStyle)alertStyle { return self.authorizationStatus == UNAuthorizationStatusAuthorized ? UNAlertStyleBanner : UNAlertStyleNone; }
-- (void)encodeWithCoder:(NSCoder *)coder { [coder encodeInteger:self.authorizationStatus forKey:@"status"]; }
+- (NSInteger)_value:(NSString *)name {
+    NSNumber *n = [objc_getAssociatedObject(self, kSettingsKey) objectForKey:name];
+    return [n isKindOfClass:[NSNumber class]] ? n.integerValue : 0;
+}
+- (void)_setValues:(NSDictionary *)values {
+    objc_setAssociatedObject(self, kSettingsKey, [values copy], OBJC_ASSOCIATION_RETAIN);
+}
+/* Without a value: disabled (UNNotificationSettingDisabled, UNAlertStyleNone). */
+- (UNNotificationSetting)soundSetting { return [self _value:@"soundSetting"] ?: UNNotificationSettingDisabled; }
+- (UNNotificationSetting)badgeSetting { return [self _value:@"badgeSetting"] ?: UNNotificationSettingDisabled; }
+- (UNNotificationSetting)alertSetting { return [self _value:@"alertSetting"] ?: UNNotificationSettingDisabled; }
+- (UNNotificationSetting)notificationCenterSetting { return [self _value:@"notificationCenterSetting"] ?: UNNotificationSettingDisabled; }
+- (UNNotificationSetting)lockScreenSetting { return [self _value:@"lockScreenSetting"] ?: UNNotificationSettingDisabled; }
+- (UNAlertStyle)alertStyle { return [self _value:@"alertStyle"]; }
+- (void)encodeWithCoder:(NSCoder *)coder {
+    [coder encodeInteger:self.authorizationStatus forKey:@"status"];
+    for (NSUInteger i = 0; i < sizeof(kSettingNames) / sizeof(kSettingNames[0]); i++)
+        [coder encodeInteger:[self _value:kSettingNames[i]] forKey:kSettingNames[i]];
+}
 - (instancetype)initWithCoder:(NSCoder *)coder {
-    if ((self = [super init]))
+    if ((self = [super init])) {
+        NSMutableDictionary *values = [NSMutableDictionary dictionary];
         _authorizationStatus = [coder decodeIntegerForKey:@"status"];
+        for (NSUInteger i = 0; i < sizeof(kSettingNames) / sizeof(kSettingNames[0]); i++)
+            values[kSettingNames[i]] = @([coder decodeIntegerForKey:kSettingNames[i]]);
+        [self _setValues:values];
+    }
     return self;
+}
+
+/* What is true for this app now: the user's answer (permissionsd's), the
+   options it was granted, and what the user chose for it in the
+   Notifications pane (the notification center's domain, under the app's
+   bundle identifier, else its name, as the presenter keeps it). */
++ (instancetype)_current {
+    UNNotificationSettings *settings = [self new];
+    NSInteger granted = 0;
+    NSInteger state = [[NSUserNotificationCenter defaultUserNotificationCenter] _authorizationStatusWithOptions:&granted];
+    NSMutableDictionary *values = [NSMutableDictionary dictionary];
+
+    settings.authorizationStatus = state == PERMISSION_ALLOWED ? UNAuthorizationStatusAuthorized :
+                                   state == PERMISSION_DENIED ? UNAuthorizationStatusDenied :
+                                   UNAuthorizationStatusNotDetermined;
+    if (state == PERMISSION_ALLOWED) {
+        NSBundle *bundle = [NSBundle mainBundle];
+        NSString *name = bundle.bundleIdentifier ?: [bundle objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?:
+                         [bundle objectForInfoDictionaryKey:@"CFBundleName"] ?: [[NSProcessInfo processInfo] processName];
+        NSString *key = [@kNCSettingAppPrefix stringByAppendingString:name ?: @""];
+        NSDictionary *app = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, CFSTR(kNCSettingsDomain)));
+        if (![app isKindOfClass:[NSDictionary class]])
+            app = @{};
+        BOOL (^on)(NSString *) = ^BOOL(NSString *k) {
+            id v = app[k];
+            return ![v respondsToSelector:@selector(boolValue)] || [v boolValue];
+        };
+        NSString *style = [app[@kNCAppStyle] isKindOfClass:[NSString class]] ? app[@kNCAppStyle] : @"banner";
+        BOOL alert = (granted & PERMISSION_OPTION_ALERT) && ![style isEqualToString:@"none"];
+#define SETTING(b) @((b) ? UNNotificationSettingEnabled : UNNotificationSettingDisabled)
+        values[@"alertSetting"] = SETTING(alert);
+        values[@"soundSetting"] = SETTING((granted & PERMISSION_OPTION_SOUND) && on(@kNCAppSound));
+        values[@"badgeSetting"] = SETTING((granted & PERMISSION_OPTION_BADGE) && on(@kNCAppBadge));
+        values[@"notificationCenterSetting"] = SETTING(on(@kNCAppShowInList));
+        values[@"lockScreenSetting"] = SETTING(on(@kNCAppLockScreen));
+#undef SETTING
+        values[@"alertStyle"] = @(!alert ? UNAlertStyleNone :
+                                  [style isEqualToString:@"alert"] ? UNAlertStyleAlert : UNAlertStyleBanner);
+    }
+    [settings _setValues:values];
+    return settings;
 }
 @end
 
@@ -494,7 +572,7 @@ SECURE_CODING
     NSMutableDictionary<NSString *, UNNotificationRequest *> *_pending;
     NSMutableArray<UNNotification *> *_delivered;
     NSSet *_categories;
-    BOOL _authorized;
+    BOOL _authorized;       /* unused: the answer is permissionsd's; kept so the layout does not change */
     NSUInteger _generation;
 }
 
@@ -545,18 +623,28 @@ SECURE_CODING
 
 - (BOOL)supportsContentExtensions { return NO; }
 
-/* There is no prompt: what an app asks for is granted. */
+/* The user is asked the first time (by the Permission Agent, in the user's
+   session; without one nobody is asked, and nothing is granted); afterwards
+   the answer is what the user chose. One question at a time; the handler
+   runs on a queue of its own. Provisional authorization is asked like the
+   rest (Minkar's choice, ADR 0010). */
 - (void)requestAuthorizationWithOptions:(UNAuthorizationOptions)options completionHandler:(void (^)(BOOL, NSError *))completionHandler {
-    @synchronized (self) { _authorized = YES; }
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{ completionHandler(YES, nil); });
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    NSInteger wanted = (NSInteger)(options & (UNAuthorizationOptionBadge | UNAuthorizationOptionSound | UNAuthorizationOptionAlert));
+
+    dispatch_once(&once, ^{
+        queue = dispatch_queue_create("org.minkar.UserNotifications.authorization", DISPATCH_QUEUE_SERIAL);
+    });
+    dispatch_async(queue, ^{
+        NSInteger state = [[NSUserNotificationCenter defaultUserNotificationCenter] _requestAuthorizationWithOptions:wanted];
+        if (completionHandler)
+            completionHandler(state == PERMISSION_ALLOWED, nil);
+    });
 }
 
 - (void)getNotificationSettingsWithCompletionHandler:(void (^)(UNNotificationSettings *))completionHandler {
-    UNNotificationSettings *settings = [UNNotificationSettings new];
-    @synchronized (self) {
-        settings.authorizationStatus = _authorized ? UNAuthorizationStatusAuthorized : UNAuthorizationStatusNotDetermined;
-    }
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{ completionHandler(settings); });
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{ completionHandler([UNNotificationSettings _current]); });
 }
 
 - (void)setNotificationCategories:(NSSet *)categories {
@@ -570,6 +658,16 @@ SECURE_CODING
 }
 
 - (void)_deliver:(UNNotificationRequest *)request {
+    /* Not allowed: not delivered, so not shown, heard, badged or listed.
+       Allowed: only what the user granted (a sound, a badge, an alert). */
+    NSInteger granted = 0;
+    if ([[NSUserNotificationCenter defaultUserNotificationCenter] _authorizationStatusWithOptions:&granted] != PERMISSION_ALLOWED) {
+        static BOOL said;
+        if (!said)
+            NSLog(@"UNUserNotificationCenter: this app may not show notifications: %@ not delivered", request.identifier);
+        said = YES;
+        return;
+    }
     UNNotification *notification = [UNNotification new];
     notification.date = [NSDate date];
     notification.request = request;
@@ -580,13 +678,21 @@ SECURE_CODING
         [_delivered addObject:notification];
     }
     NSUserNotification *legacy = [self _legacyFor:request];
+    if (!(granted & PERMISSION_OPTION_SOUND))
+        legacy.soundName = nil;
     /* The content's badge on the app's Dock tile (N2): 0 takes it away. */
-    if (request.content.badge != nil) {
+    if (request.content.badge != nil && (granted & PERMISSION_OPTION_BADGE)) {
         NSInteger badge = request.content.badge.integerValue;
         [[NSUserNotificationCenter defaultUserNotificationCenter] _setBadgeLabel:badge > 0 ? [NSString stringWithFormat:@"%ld", (long)badge] : nil];
     }
     NSUserNotificationCenter *center = [NSUserNotificationCenter defaultUserNotificationCenter];
     id<UNUserNotificationCenterDelegate> delegate = self.delegate;
+    if (!(granted & PERMISSION_OPTION_ALERT)) {
+        /* Not shown (the presenter plays a sound only with a banner or an
+           alert): in the delivered list, and badged when granted. */
+        [center _deliverNotification:legacy present:0];
+        return;
+    }
     if (!appIsActive()) {
         [center _deliverNotification:legacy present:1];
         return;

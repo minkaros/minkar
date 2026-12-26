@@ -13,8 +13,9 @@ HEADERS = UserNotifications.h
 SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
-CFLAGS += -I${.CURDIR:H} -F${FMWKS} -fobjc-arc
-LDFLAGS += -F${FMWKS} -framework Foundation -lobjc
+CFLAGS += -I${.CURDIR:H} -F${FMWKS} -fobjc-arc \
+	-I${.CURDIR:H}/Foundation/NSUserNotification -I${ROOT_SOURCE_DIR}/CoreServices/permissionsd
+LDFLAGS += -F${FMWKS} -framework Foundation -framework CoreFoundation -lobjc
 
 fmwk-install-hook:
 	mkdir -p ${MINKAR_SDKROOT}/System/Library/Frameworks \
