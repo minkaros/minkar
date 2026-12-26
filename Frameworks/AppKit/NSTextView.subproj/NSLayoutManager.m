@@ -407,10 +407,15 @@ static char usesDefaultHyphenationKey;
         NSRange run;
         NSDictionary *attributes=[_textStorage attributesAtIndex:index effectiveRange:&run];
         NSFont *font=NSFontAttributeInDictionary(attributes);
-        NSUInteger end=MIN(NSMaxRange(run),NSMaxRange(glyphRange));
+        /* A piece at a time: a run may be the whole text, too long for the
+           stack. A surrogate pair is not parted. */
+        enum { kPiece=512 };
+        NSUInteger end=MIN(MIN(NSMaxRange(run),NSMaxRange(glyphRange)),index+kPiece);
+        if(end-index==kPiece && CFStringIsSurrogateHighCharacter([string characterAtIndex:end-1]))
+            end--;
         NSUInteger length=end-index,j;
-        unichar characters[length];
-        NSGlyph glyphs[length];
+        unichar characters[kPiece];
+        NSGlyph glyphs[kPiece];
 
         [string getCharacters:characters range:NSMakeRange(index,length)];
         [font getGlyphs:glyphs forCharacters:characters length:length];
