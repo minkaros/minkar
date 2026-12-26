@@ -1598,9 +1598,14 @@ static CGImageRef createImageFromSurface(IOSurfaceRef surface,BOOL opaque) {
     return;
    if(!animationIsOver(self,run->_animation)){
     end=endOfAnimation(self,run->_animation);
-    if(!isinf(end) && end-CACurrentMediaTime()>0.001)
+    if(isinf(end))
+     return;
+    if(end-CACurrentMediaTime()>0.001){
      scheduleRun(run);
-    return;
+     return;
+    }
+    /* A timer that fired a moment early, or a layer whose own active time
+       is over too: the end is here, and nothing else would tell it. */
    }
    [[run retain] autorelease];
    [runs removeObjectForKey:run->_key];

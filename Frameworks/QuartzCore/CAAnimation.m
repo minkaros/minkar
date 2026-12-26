@@ -36,8 +36,6 @@ NSString *const kCAFillModeRemoved=@"removed";
    [super dealloc];
 }
 
-/* A layer keeps a copy of what it is given: its delegate, timing and
- * fill go with it. */
 /* CAAction: an animation run for a layer's change is added to the layer
    for that key (CAAnimation's page). */
 -(void)runActionForKey:(NSString *)event object:(id)anObject arguments:(NSDictionary *)dict {
@@ -45,6 +43,8 @@ NSString *const kCAFillModeRemoved=@"removed";
     [(CALayer *)anObject addAnimation:self forKey:event];
 }
 
+/* A layer keeps a copy of what it is given: its delegate, timing and
+ * fill go with it. */
 -copyWithZone:(NSZone *)zone {
    CAAnimation *copy=[[[self class] allocWithZone:zone] init];
 

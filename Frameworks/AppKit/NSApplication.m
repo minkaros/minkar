@@ -2467,8 +2467,6 @@ static void tellSessionQuitCancelled(void) {
   return quitKeepsWindows>=0 ? quitKeepsWindows : _NSQuitKeepsWindows(NO);
 }
 
-/* Quit's alternate is named for what it does: the other choice than the
-   user's (the General pane's Close windows when quitting an app). */
 /* NSUserInterfaceValidations: a menu item is validated as validateMenuItem:
    does; any other item (a toolbar item) is enabled. */
 -(BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item {
@@ -2477,6 +2475,8 @@ static void tellSessionQuitCancelled(void) {
   return YES;
 }
 
+/* Quit's alternate is named for what it does: the other choice than the
+   user's (the General pane's Close windows when quitting an app). */
 -(BOOL)validateMenuItem:(NSMenuItem *)item {
   if([item action]==@selector(_terminateTogglingKeepWindows:)){
     NSString *title=_NSQuitKeepsWindows(YES) ? @"Quit and Keep Windows" : @"Quit and Close All Windows";
