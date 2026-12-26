@@ -8,6 +8,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Onyx2D/O2PDFObject_Real.h>
 #import <Onyx2D/O2PDFContext.h>
+#import <Onyx2D/O2PDFRaw.h>
 #import <Foundation/NSString.h>
 
 @implementation O2PDFObject_Real
@@ -38,7 +39,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 -(void)encodeWithPDFContext:(O2PDFContext *)encoder {
-   [encoder appendFormat:@"%f ",_value];
+   [encoder appendFormat:@"%@ ",O2PDFNumberString(_value)];
 }
 
 @end

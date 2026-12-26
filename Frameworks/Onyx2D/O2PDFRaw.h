@@ -13,6 +13,9 @@
 
 @class O2PDFDocument, O2PDFDictionary;
 
+/* A number as PDF text: decimals, never an exponent, which PDF has none of
+   (ISO 32000-1, 7.3.3), and 0 for what is not a number. */
+NSString *O2PDFNumberString(double value);
 /* The object as PDF text, a reference written as one ("n g R"). */
 void O2PDFAppendRawObject(NSMutableData *data, O2PDFObject *object);
 /* A dictionary's entries as PDF text, but those keys. */

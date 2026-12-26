@@ -5,6 +5,7 @@
  */
 
 #import <Onyx2D/O2PDFRaw.h>
+#include <math.h>
 #import <Onyx2D/O2PDFDocument.h>
 #import <Onyx2D/O2PDFDictionary.h>
 #import <Onyx2D/O2PDFArray.h>
@@ -38,6 +39,22 @@
 - (O2PDFObject *)_rawObjectForKey:(const char *)key { return NSMapGet(_table, key); }
 - (NSMapTable *)_table { return _table; }
 @end
+
+NSString *O2PDFNumberString(double value) {
+    char buffer[400];
+    char *end;
+
+    if (!isfinite(value))
+        return @"0";
+    snprintf(buffer, sizeof(buffer), "%.10f", value);
+    /* Without the zeros that say nothing. */
+    for (end = buffer + strlen(buffer); end[-1] == '0'; end--)
+        ;
+    if (end[-1] == '.')
+        end--;
+    *end = '\0';
+    return strcmp(buffer, "-0") == 0 ? @"0" : [NSString stringWithUTF8String:buffer];
+}
 
 static void appendCString(NSMutableData *data, const char *s) {
     [data appendBytes:s length:strlen(s)];
@@ -83,8 +100,7 @@ void O2PDFAppendRawObject(NSMutableData *data, O2PDFObject *object) {
     case kO2PDFObjectTypeReal: {
         O2PDFReal value;
         [object checkForType:kO2PDFObjectTypeReal value:&value];
-        snprintf(buffer, sizeof(buffer), "%.6g", (double)value);
-        appendCString(data, buffer);
+        appendCString(data, [O2PDFNumberString(value) UTF8String]);
         return;
     }
     case kO2PDFObjectTypeName:
