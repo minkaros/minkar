@@ -143,6 +143,9 @@ enum {
 #pragma mark Retrieving Font Attribute Information
 
 @property (readonly) BOOL containsAttachments;
+/* API 10.11: whether a character in range has an attachment
+   (NSAttachmentAttributeName). */
+- (BOOL)containsAttachmentsInRange:(NSRange)range API_AVAILABLE(macos(10.11));
 - (NSDictionary *)fontAttributesInRange:(NSRange)range;
 - (NSDictionary *)rulerAttributesInRange:(NSRange)range;
 

@@ -60,6 +60,11 @@ typedef enum {
 
 - (void)setLineFragmentPadding:(CGFloat)padding;
 
+/* API 10.11: the regions, in the container's coordinates, where no text
+   is laid out; the lines go round them. Empty until set. A container
+   with any is not a simple rectangular one. */
+@property (copy) NSArray *exclusionPaths API_AVAILABLE(macos(10.11));
+
 @property (readonly, getter=isSimpleRectangularTextContainer) BOOL simpleRectangularTextContainer;
 
 - (BOOL)containsPoint:(NSPoint)point;

@@ -13,6 +13,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSTextStorage.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <AppKit/NSRaise.h>
+#import <AppKit/NSBezierPath.h>
+#import <objc/runtime.h>
 
 @implementation NSTextContainer
 
@@ -190,12 +192,182 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    _lineFragmentPadding=padding;
 }
 
+/* ---- exclusion paths ----
+   Kept beside the container (its instance variables stay as they are):
+   the paths as set, and each path's subpaths flattened to polygons
+   (NSData of NSPoint), which is what laying out a line reads. */
+static char exclusionPathsKey;
+static char exclusionPolygonsKey;
+
+-(NSArray *)exclusionPaths {
+   NSArray *paths=objc_getAssociatedObject(self,&exclusionPathsKey);
+
+   return (paths!=nil)?paths:[NSArray array];
+}
+
+-(void)setExclusionPaths:(NSArray *)paths {
+   NSMutableArray *polygons=[NSMutableArray array];
+
+   paths=[[paths copy] autorelease];
+   for(NSBezierPath *path in paths){
+    NSBezierPath *flat=[path bezierPathByFlatteningPath];
+    NSInteger     i,count=[flat elementCount];
+    NSMutableData *polygon=nil;
+
+    for(i=0;i<count;i++){
+     NSPoint point;
+     NSBezierPathElement element=[flat elementAtIndex:i associatedPoints:&point];
+
+     if(element==NSMoveToBezierPathElement || polygon==nil){
+      if([polygon length]>0)
+       [polygons addObject:polygon];
+      polygon=[NSMutableData data];
+     }
+     if(element!=NSClosePathBezierPathElement)
+      [polygon appendBytes:&point length:sizeof(point)];
+    }
+    if([polygon length]>0)
+     [polygons addObject:polygon];
+   }
+   objc_setAssociatedObject(self,&exclusionPathsKey,([paths count]>0)?paths:nil,OBJC_ASSOCIATION_RETAIN);
+   objc_setAssociatedObject(self,&exclusionPolygonsKey,([polygons count]>0)?polygons:nil,OBJC_ASSOCIATION_RETAIN);
+   [_layoutManager textContainerChangedGeometry:self];
+   [_textView setNeedsDisplay:YES];
+}
+
+/* The part of a polygon (closed) within the band from top to bottom: from
+   the least to the greatest x of its edges clipped to the band. NO when
+   it does not reach into the band. */
+static BOOL polygonSpanInBand(NSData *polygon,CGFloat top,CGFloat bottom,CGFloat *left,CGFloat *right){
+   const NSPoint *points=[polygon bytes];
+   NSUInteger     i,count=[polygon length]/sizeof(NSPoint);
+   BOOL           found=NO;
+
+   for(i=0;i<count;i++){
+    NSPoint p=points[i],q=points[(i+1)%count];
+    CGFloat xs[2];
+    int     n=0,k;
+
+    if((p.y<top && q.y<top) || (p.y>bottom && q.y>bottom))
+     continue;
+    if(p.y==q.y){
+     xs[n++]=p.x;
+     xs[n++]=q.x;
+    }
+    else {
+     CGFloat t0=(top-p.y)/(q.y-p.y),t1=(bottom-p.y)/(q.y-p.y),t;
+
+     if(t0>t1){ t=t0; t0=t1; t1=t; }
+     t0=MAX(0,t0);
+     t1=MIN(1,t1);
+     xs[n++]=p.x+(q.x-p.x)*t0;
+     xs[n++]=p.x+(q.x-p.x)*t1;
+    }
+    for(k=0;k<n;k++){
+     if(!found){ *left=*right=xs[k]; found=YES; }
+     else { *left=MIN(*left,xs[k]); *right=MAX(*right,xs[k]); }
+    }
+   }
+   return found;
+}
+
+/* The free stretches of the band between minX and maxX, left to right,
+   as (x, width) pairs; returns how many (at most max). */
+static NSUInteger freeStretches(NSArray *polygons,CGFloat top,CGFloat bottom,CGFloat minX,CGFloat maxX,NSRect *out,NSUInteger max){
+   NSUInteger count=[polygons count],i,j,n=0,used=0;
+   CGFloat    spans[2*count+2];
+   CGFloat    x=minX;
+
+   for(i=0;i<count;i++){
+    CGFloat left,right;
+
+    if(polygonSpanInBand([polygons objectAtIndex:i],top,bottom,&left,&right)){
+     spans[2*n]=left;
+     spans[2*n+1]=right;
+     n++;
+    }
+   }
+   /* The spans in order of their left ends. */
+   for(i=1;i<n;i++)
+    for(j=i;j>0 && spans[2*j]<spans[2*(j-1)];j--){
+     CGFloat l=spans[2*j],r=spans[2*j+1];
+
+     spans[2*j]=spans[2*(j-1)]; spans[2*j+1]=spans[2*(j-1)+1];
+     spans[2*(j-1)]=l; spans[2*(j-1)+1]=r;
+    }
+   for(i=0;i<=n && used<max;i++){
+    CGFloat end=(i<n)?MIN(spans[2*i],maxX):maxX;
+
+    if(end>x)
+     out[used++]=NSMakeRect(x,top,end-x,bottom-top);
+    if(i<n)
+     x=MAX(x,spans[2*i+1]);
+    if(x>=maxX)
+     break;
+   }
+   return used;
+}
+
+/* The proposed rect less the exclusion paths: on a new line (proposed at
+   the container's left) the widest free stretch, after the start of a
+   line the stretch it continues in; the band moves down, a point at a
+   time, while no stretch has room (the narrowest is Minkar's own choice:
+   both paddings and 8 points, about one glyph) and the band is still
+   beside a path. The next stretch to the right is the remaining rect. */
+-(NSRect)_rectExcludingPaths:(NSRect)rect proposedX:(CGFloat)proposedX remainingRect:(NSRectPointer)remaining {
+   NSArray *polygons=objc_getAssociatedObject(self,&exclusionPolygonsKey);
+   CGFloat  narrowest=2*_lineFragmentPadding+8,lowest=0;
+   BOOL     newLine=(proposedX<=_lineFragmentPadding);
+
+   if(polygons==nil || NSIsEmptyRect(rect))
+    return rect;
+   for(NSData *polygon in polygons){
+    const NSPoint *points=[polygon bytes];
+    NSUInteger     i,count=[polygon length]/sizeof(NSPoint);
+
+    for(i=0;i<count;i++)
+     lowest=MAX(lowest,points[i].y);
+   }
+   narrowest=MIN(narrowest,NSWidth(rect));
+   while(YES){
+    NSRect     stretches[64];
+
+    /* Below every path: the line as proposed. */
+    if(NSMinY(rect)>lowest)
+     return rect;
+    NSUInteger count=freeStretches(polygons,NSMinY(rect),NSMaxY(rect),NSMinX(rect),NSMaxX(rect),stretches,64),i,best=NSNotFound;
+
+    for(i=0;i<count;i++){
+     if(stretches[i].size.width<narrowest)
+      continue;
+     if(!newLine){
+      if(NSMaxX(stretches[i])>proposedX){ best=i; break; }
+     }
+     else if(best==NSNotFound || stretches[i].size.width>stretches[best].size.width)
+      best=i;
+    }
+    if(best!=NSNotFound){
+     if(remaining!=NULL)
+      *remaining=(best+1<count)?stretches[best+1]:NSZeroRect;
+     return stretches[best];
+    }
+    if(!newLine || NSMaxY(rect)+1>_size.height)
+     return NSZeroRect;
+    rect.origin.y+=1;
+   }
+}
+
 -(BOOL)isSimpleRectangularTextContainer {
-   return YES;
+   return objc_getAssociatedObject(self,&exclusionPathsKey)==nil;
 }
 
 -(BOOL)containsPoint:(NSPoint)point {
-   return NSPointInRect(point,NSMakeRect(0,0,_size.width,_size.height));
+   if(!NSPointInRect(point,NSMakeRect(0,0,_size.width,_size.height)))
+    return NO;
+   for(NSBezierPath *path in objc_getAssociatedObject(self,&exclusionPathsKey))
+    if([path containsPoint:point])
+     return NO;
+   return YES;
 }
 
 -(NSRect)lineFragmentRectForProposedRect:(NSRect)proposed sweepDirection:(NSLineSweepDirection)sweep movementDirection:(NSLineMovementDirection)movement remainingRect:(NSRectPointer)remaining {
@@ -223,6 +395,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
         result=NSZeroRect;
 
     *remaining=NSZeroRect;
+
+   if(!NSEqualRects(result,NSZeroRect))
+    result=[self _rectExcludingPaths:result proposedX:proposed.origin.x remainingRect:remaining];
 
    return result;
 }

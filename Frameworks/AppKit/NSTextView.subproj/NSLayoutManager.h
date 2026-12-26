@@ -21,6 +21,21 @@ typedef enum {
     NSGlyphInscribeOverBelow,
 } NSGlyphInscription;
 
+/* What a glyph is for layout and display (API 10.11): a null glyph,
+   laid out and drawn as nothing; a control character's; an elastic one
+   (white space a justified line stretches); one of a non-base
+   character (a combining mark).
+   MINKAR-INTERFACE-UNSOURCED: the documentation names the four in this
+   order, not their numbers; one bit each, in that order, written from
+   the session's knowledge of the page, without network access to fetch
+   it; to be checked by the audit. */
+typedef NS_OPTIONS(NSInteger, NSGlyphProperty) {
+    NSGlyphPropertyNull = (1 << 0),
+    NSGlyphPropertyControlCharacter = (1 << 1),
+    NSGlyphPropertyElastic = (1 << 2),
+    NSGlyphPropertyNonBaseCharacter = (1 << 3)
+} API_AVAILABLE(macos(10.11));
+
 @interface NSLayoutManager : NSObject {
     NSTextStorage *_textStorage;
     NSGlyphGenerator *_glyphGenerator;
@@ -85,6 +100,11 @@ typedef enum {
 
 - (NSUInteger)getGlyphsInRange:(NSRange)range glyphs:(NSGlyph *)glyphs characterIndexes:(NSUInteger *)charIndexes glyphInscriptions:(NSGlyphInscription *)inscriptions elasticBits:(BOOL *)elasticBits;
 - (NSUInteger)getGlyphsInRange:(NSRange)range glyphs:(NSGlyph *)glyphs characterIndexes:(NSUInteger *)charIndexes glyphInscriptions:(NSGlyphInscription *)inscriptions elasticBits:(BOOL *)elasticBits bidiLevels:(unsigned char *)bidiLevels;
+/* API 10.11: the glyphs of glyphRange (clipped to the glyphs there are)
+   with, in each buffer given (any may be NULL), each glyph's font glyph,
+   its properties, the index of its character and its bidirectional
+   level; returns how many glyphs it gave. */
+- (NSUInteger)getGlyphsInRange:(NSRange)glyphRange glyphs:(CGGlyph *)glyphBuffer properties:(NSGlyphProperty *)props characterIndexes:(NSUInteger *)charIndexBuffer bidiLevels:(unsigned char *)bidiLevelBuffer API_AVAILABLE(macos(10.11));
 
 - (NSTextContainer *)textContainerForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(NSRangePointer)effectiveGlyphRange;
 - (NSRect)lineFragmentRectForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(NSRangePointer)effectiveGlyphRange;
