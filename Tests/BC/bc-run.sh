@@ -521,6 +521,13 @@ action_KeePassXC() {
 	"$keys" text:bc; pause 0.5
 	"$keys" return; pause 2		# the name: Continue
 	"$keys" return; pause 2		# its encryption: Continue
+	# Into the password's field with the mouse, as a user would (the
+	# wizard is the app's front window; Qt asks a mouse event more than a
+	# key's).
+	at=$(/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" \
+	    '$2 == p && $4 == "yes" && $3 == 0 { split($5, o, ","); print o[1] + 468, o[2] + 147; exit }')
+	"$keys" click $at; pause 1
+	alive || { echo "the app quit at a click: $(grep -v -e '^ *$' "$work/out.txt" | tail -2 | tr '\n' ' ')"; return 1; }
 	"$keys" text:$password tab text:$password; pause 0.5
 	"$keys" return			# the password: Done
 	# Its save panel comes once the key is derived (a second or more),
