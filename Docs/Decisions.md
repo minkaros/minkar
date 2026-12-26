@@ -2,13 +2,14 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-25.
+wants to know why something is the way it is. Last reviewed: 2026-12-26.
 
-A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0009); the others are
+A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0010); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-26 | An app is asked for before it shows notifications or records from the microphone: one service of Minkar's own (`permissionsd`) keeps each user's decisions by the app's code signature, the Permission Agent asks the user, and the services that do the work (notificationd, audiod) check each time by the kernel's audit token; denied is no notification and silence. System Preferences' Permissions changes them, at once | [ADR 0010](ADR/0010-App-Permissions.md) |
 | 2026-12-25 | Minkar 19.6.0 is at its end of life: no maintenance and no fixes of any kind; only the latest 25.x gets them. Nothing is deleted: its page, notes, history, the tag `v19.6.0` and the branch `darwin19` stay, the last two untouched, and nobody works on `darwin19`. A fault that also affects it gets one line in the notice and nothing else. It is no longer offered in the README or the starting documents; its image is not published, and a private copy is kept for the pending performance measure | [SECURITY.md](../SECURITY.md) |
 | 2026-12-25 | The release's checker (`Image/check-release.sh`) is a mandatory gate of every closing: no file is uploaded unless it passes, on the very file that is uploaded, and its output goes into the notes. Only `bmake release-image`'s files are published. 25.5.0's images were the tests' own, published without that check, and were withdrawn the same day | [Releases/Publishing.md](Releases/Publishing.md) |
 | 2026-12-25 | Versions. A correction (x.y.Z) holds only fixes, changes nothing that apps see, comes from a maintenance branch, and the matrix does not go down in any app. A minor release (x.Y.0) may bring new functions and changes in what apps see, with the whole of gate BC. In any release, an exported symbol is never removed or renamed and a library's compatibility version never goes down | [Releases/25.5.1.md](Releases/25.5.1.md) |
