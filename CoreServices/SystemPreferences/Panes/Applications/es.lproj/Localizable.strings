@@ -24,4 +24,13 @@
 "App" = "App";
 "Where it was" = "Dónde estaba";
 "An app that needs it asks you when you use it." = "Si una app lo necesita, te lo pide al usarla.";
-"What else each app may reach (your folders, devices, notifications…) will be chosen here." = "Aquí se elegirá a qué más puede acceder cada app (tus carpetas, los dispositivos, las notificaciones…).";
+"Accessibility" = "Accesibilidad";
+"Notifications" = "Notificaciones";
+"Microphone" = "Micrófono";
+"Allowed" = "Permitida";
+"These apps asked to send you notifications:" = "Estas apps pidieron enviarte notificaciones:";
+"These apps asked to use the microphone:" = "Estas apps pidieron usar el micrófono:";
+"The permissions cannot be read now." = "Ahora no se pueden leer los permisos.";
+"An app asks you the first time it wants to notify you." = "Una app te lo pide la primera vez que quiere avisarte.";
+"A change takes effect at once, also while an app is recording." = "Los cambios se aplican al momento, también si una app está grabando.";
+"Removing an app from the list forgets your answer: it asks again next time." = "Quitar una app de la lista olvida tu respuesta: la próxima vez te lo volverá a pedir.";

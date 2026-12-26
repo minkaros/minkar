@@ -11,6 +11,11 @@
  * notification center's domain (NotificationCenterTypes.h); SystemUIServer
  * and the Dock read it again when kNCSettingsChanged is posted (notify(3)).
  * The view is made in code.
+ *
+ * Whether an app may notify at all is not this domain's (an app can write
+ * it): it is permissionsd's (ADR 0010), by the app's code signature, and
+ * the Allow switch reads and changes that. The switch can change only what
+ * the app asked; the system's own apps may always notify.
  */
 
 #import <Cocoa/Cocoa.h>
@@ -18,6 +23,13 @@
 #include <notify.h>
 #include <os/log.h>
 #include "NotificationCenterTypes.h"
+#define PERMISSIONS_NO_CLIENT
+#include "Permissions.h"
+#include "../../../launchservicesd/SystemPromptText.h"
+
+/* PanePermissions.c. */
+extern CFDictionaryRef _PPCopyPermissions(void);
+extern int _PPSetPermission(const char *service, CFStringRef requirement, int64_t pid, int64_t pidversion, int state);
 
 @interface NotificationsPane : NSPreferencePane <NSTableViewDataSource, NSTableViewDelegate>
 @end
@@ -95,7 +107,9 @@ static NSTextField *note(NSString *text, NSRect frame)
     NSButton *_quiet;
     NSPopUpButton *_previewWhen, *_sortOrder;
     NSArray<NSString *> *_keys;    /* the apps' keys, in the list's order (row 0 is Do Not Disturb) */
-    int _token;
+    int _token, _permissionsToken;
+    NSArray<NSDictionary *> *_permissions;   /* permissionsd's entries for notifications; nil when unreadable */
+    NSTextField *_allowedNote;
 }
 
 - (NSString *)text:(NSString *)english
@@ -151,6 +165,8 @@ static NSTextField *note(NSString *text, NSRect frame)
     [_appView addSubview:_allowedTitle];
     _allowed = button(@"", NSMakeRect(width - 30, y, 24, 22), NSSwitchButton, self, @selector(changed:));
     [_appView addSubview:_allowed];
+    _allowedNote = note(@"", NSMakeRect(0, y - 16, width, 16));
+    [_appView addSubview:_allowedNote];
     y -= 36;
     _styleTitle = label(@"", NSMakeRect(0, y, width, 20), NSLeftTextAlignment);
     [_appView addSubview:_styleTitle];
@@ -191,6 +207,9 @@ static NSTextField *note(NSString *text, NSRect frame)
 
     /* Do Not Disturb from the menu bar, or a new app, while the pane is open. */
     __weak NotificationsPane *weakSelf = self;
+    notify_register_dispatch(PERMISSIONS_CHANGED, &_permissionsToken, dispatch_get_main_queue(), ^(int token) {
+        [weakSelf reload];
+    });
     notify_register_dispatch(kNCSettingsChanged, &_token, dispatch_get_main_queue(), ^(int token) {
         [weakSelf reload];
     });
@@ -205,6 +224,8 @@ static NSTextField *note(NSString *text, NSRect frame)
 {
     if (_token != 0)
         notify_cancel(_token);
+    if (_permissionsToken != 0)
+        notify_cancel(_permissionsToken);
 }
 
 - (void)willSelect
@@ -220,6 +241,9 @@ static NSTextField *note(NSString *text, NSRect frame)
     CFArrayRef all;
 
     CFPreferencesAppSynchronize(kDomain);
+    NSDictionary *permissions = CFBridgingRelease(_PPCopyPermissions());
+    NSArray *entries = [permissions isKindOfClass:[NSDictionary class]] ? permissions[@PERMISSION_NOTIFICATIONS] : nil;
+    _permissions = [entries isKindOfClass:[NSArray class]] ? entries : nil;
     [_quiet setState:CFPreferencesGetAppBooleanValue(CFSTR(kNCSettingDoNotDisturb), kDomain, NULL) ? NSOnState : NSOffState];
     CFPropertyListRef order = CFPreferencesCopyAppValue(CFSTR(kNCSettingSortOrder), kDomain);
     [_sortOrder selectItemAtIndex:order != NULL && CFEqual(order, CFSTR("recentsByApp")) ? 1 : 0];
@@ -256,11 +280,14 @@ static NSTextField *note(NSString *text, NSRect frame)
     return app;
 }
 
+/* The name the app gave with its notifications: its own text, so on one
+   line and never like the pane's own sentences (SystemPromptText.h), as in
+   the Applications pane. */
 - (NSString *)nameOf:(NSString *)key
 {
-    NSString *name = [self app:key][@kNCAppName];
+    NSString *name = SPTCleanText([self app:key][@kNCAppName], SPT_MAX_CHARACTERS);
 
-    return name.length > 0 ? name : [key substringFromIndex:strlen(kNCSettingAppPrefix)];
+    return name.length > 0 ? name : SPTCleanText([key substringFromIndex:strlen(kNCSettingAppPrefix)], SPT_MAX_CHARACTERS) ?: @"?";
 }
 
 - (NSString *)chosenKey
@@ -275,10 +302,47 @@ static BOOL flag(NSDictionary *app, NSString *key)
     return app[key] == nil || [app[key] boolValue];
 }
 
-/* What an app may do, under its name: as the reference's list says it. */
-- (NSString *)detailOf:(NSDictionary *)app
+/* permissionsd's entry for the app: the one whose program is inside the
+   app's bundle, else the one signed with the app's bundle identifier. */
+- (NSDictionary *)permissionOf:(NSString *)key app:(NSDictionary *)app
 {
-    if (!flag(app, @kNCAppAllowed))
+    NSString *path = [app[@kNCAppPath] isKindOfClass:[NSString class]] ? [app[@kNCAppPath] stringByStandardizingPath] : nil;
+    NSString *identifier = [key substringFromIndex:strlen(kNCSettingAppPrefix)];
+    NSDictionary *byIdentifier = nil;
+
+    for (NSDictionary *e in _permissions) {
+        if (![e isKindOfClass:[NSDictionary class]])
+            continue;
+        NSString *program = [e[@PERMISSION_KEY_PATH] isKindOfClass:[NSString class]] ? e[@PERMISSION_KEY_PATH] : nil;
+        if (path.length > 1 && ([program isEqual:path] || [program hasPrefix:[path stringByAppendingString:@"/"]]))
+            return e;
+        if (byIdentifier == nil && [e[@PERMISSION_KEY_IDENTIFIER] isEqual:identifier])
+            byIdentifier = e;
+    }
+    return byIdentifier;
+}
+
+/* Allowed by the system: one of its own apps, which may always notify. */
+static BOOL systemApp(NSDictionary *app)
+{
+    NSString *path = [app[@kNCAppPath] isKindOfClass:[NSString class]] ? app[@kNCAppPath] : nil;
+    return [[path stringByStandardizingPath] hasPrefix:@"/System/"];
+}
+
+/* What permissionsd says: allowed, else not (denied, not asked, unknown). */
+- (BOOL)allowed:(NSString *)key app:(NSDictionary *)app
+{
+    NSDictionary *e = [self permissionOf:key app:app];
+
+    if (e != nil)
+        return [e[@PERMISSION_KEY_STATE] intValue] == PERMISSION_ALLOWED;
+    return systemApp(app);
+}
+
+/* What an app may do, under its name: as the reference's list says it. */
+- (NSString *)detailOf:(NSDictionary *)app key:(NSString *)key
+{
+    if (![self allowed:key app:app])
         return [self text:@"Off"];
     NSMutableArray *parts = [NSMutableArray array];
     if (flag(app, @kNCAppBadge))
@@ -308,7 +372,7 @@ static BOOL flag(NSDictionary *app, NSString *key)
         NSString *key = _keys[row - 1];
         NSDictionary *app = [self app:key];
         v.name = [self nameOf:key];
-        v.detail = [self detailOf:app];
+        v.detail = [self detailOf:app key:key];
         NSString *path = app[@kNCAppPath];
         v.icon = path.length > 0 ? [[NSWorkspace sharedWorkspace] iconForFile:path]
                                  : [NSImage imageNamed:NSImageNameApplicationIcon];
@@ -337,13 +401,19 @@ static BOOL flag(NSDictionary *app, NSString *key)
         return;
 
     NSString *name = [self nameOf:key];
-    BOOL allowed = flag(app, @kNCAppAllowed);
+    NSDictionary *permission = [self permissionOf:key app:app];
+    BOOL allowed = [self allowed:key app:app];
     NSString *style = app[@kNCAppStyle] ?: @"banner";
     NSString *preview = app[@kNCAppPreview] ?: @"always";
 
     [_allowedTitle setStringValue:[NSString stringWithFormat:[self text:@"Allow Notifications from %@"], name]];
     [_styleTitle setStringValue:[NSString stringWithFormat:[self text:@"%@ alert style:"], name]];
     [_allowed setState:allowed ? NSOnState : NSOffState];
+    [_allowed setEnabled:permission != nil];
+    [_allowedNote setStringValue:_permissions == nil ? [self text:@"Whether it may notify you cannot be read now."] :
+                                 permission != nil ? @"" :
+                                 systemApp(app) ? [self text:@"One of the system's apps: it may always notify you."]
+                                                : [self text:@"It has not asked: it asks the first time it notifies you."]];
     [_none setState:[style isEqual:@"none"] ? NSOnState : NSOffState];
     [_alert setState:[style isEqual:@"alert"] ? NSOnState : NSOffState];
     [_banner setState:[_none state] == NSOffState && [_alert state] == NSOffState ? NSOnState : NSOffState];
@@ -393,9 +463,26 @@ static BOOL flag(NSDictionary *app, NSString *key)
         return;
     CFPreferencesAppSynchronize(kDomain);
     app = [[self app:key] mutableCopy] ?: [NSMutableDictionary dictionary];
+    if (sender == _allowed) {
+        /* Allowed or denied by permissionsd; what is written below follows it. */
+        NSDictionary *e = [self permissionOf:key app:app];
+        NSString *requirement = [e[@PERMISSION_KEY_REQUIREMENT] isKindOfClass:[NSString class]] ? e[@PERMISSION_KEY_REQUIREMENT] : nil;
+        if (e == nil ||
+            _PPSetPermission(PERMISSION_NOTIFICATIONS, (__bridge CFStringRef)requirement, [e[@PERMISSION_KEY_PID] longLongValue],
+                             [e[@PERMISSION_KEY_PIDVERSION] longLongValue],
+                             [_allowed state] == NSOnState ? PERMISSION_ALLOWED : PERMISSION_DENIED) != 0) {
+            NSBeep();
+            [self reload];
+            return;
+        }
+        NSDictionary *permissions = CFBridgingRelease(_PPCopyPermissions());
+        NSArray *entries = [permissions isKindOfClass:[NSDictionary class]] ? permissions[@PERMISSION_NOTIFICATIONS] : nil;
+        _permissions = [entries isKindOfClass:[NSArray class]] ? entries : nil;
+    }
     style = [_none state] == NSOnState ? @"none" : [_alert state] == NSOnState ? @"alert" : @"banner";
     preview = [_preview state] == NSOffState ? @"never" : [_previewWhen indexOfSelectedItem] == 1 ? @"unlocked" : @"always";
-    app[@kNCAppAllowed] = @([_allowed state] == NSOnState);
+    /* Only a further say of the presenter's: permissionsd decides. */
+    app[@kNCAppAllowed] = @([self allowed:key app:app]);
     app[@kNCAppStyle] = style;
     app[@kNCAppSound] = @([_sound state] == NSOnState);
     app[@kNCAppLockScreen] = @([_lockScreen state] == NSOnState);

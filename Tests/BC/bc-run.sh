@@ -97,6 +97,24 @@ wait_for() {
 	"$@"
 }
 
+# used: the app's processor time so far, in hundredths of a second.
+used() {
+	ps -o time= -p "$pid" | awk '{ n = split($1, t, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; printf "%d\n", s * 100 }'
+}
+
+# calm SECONDS (times $slow): until the app works for less than a quarter of
+# two seconds, at most SECONDS. For a step whose work has no window or title
+# to wait for: keys that come before its end go to what is there until then.
+calm() {
+	_end=$(($(date +%s) + $1 * slow)); _was=$(used)
+	while [ "$(date +%s)" -lt $_end ]; do
+		sleep 2
+		_is=$(used)
+		[ $((${_is:-0} - ${_was:-0})) -lt 50 ] && return 0
+		_was=$_is
+	done
+}
+
 more_than() { [ "$(visible)" -gt "$1" ]; }
 exactly() { [ "$(visible)" -eq "$1" ]; }
 gone() { ! alive; }
@@ -517,10 +535,15 @@ action_KeePassXC() {
 	password=Minkar-gate-BC-7zVx2Lp-94kTz
 	db=$(eval echo "~${user:-root}")/bc.kdbx
 	rm -f "$db"
-	"$keys" shift+cmd+n; pause 3
+	# Keys that come while the app works wait for it, and the first is taken
+	# before the new page's field is ready for it: each page is given its
+	# time (calm).
+	"$keys" shift+cmd+n; pause 3; calm 30
 	"$keys" text:bc; pause 0.5
-	"$keys" return; pause 2		# the name: Continue
-	"$keys" return; pause 2		# its encryption: Continue
+	"$keys" return; pause 2; calm 30	# the name: Continue
+	# Its encryption: Continue. The app measures the machine, a second or,
+	# on a slow one, many, with this page still there.
+	"$keys" return; pause 2; calm 30
 	# Into the password's field with the mouse, as a user would (the
 	# wizard is the app's front window; Qt asks a mouse event more than a
 	# key's).
@@ -542,13 +565,14 @@ action_KeePassXC() {
 	"$keys" return
 	wait_for 20 test -s "$db" || { echo "the new database was not saved (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
 	pause 2
-	"$keys" cmd+n; pause 3
+	"$keys" cmd+n; pause 3; calm 30
 	"$keys" text:bc-entry; pause 0.5
 	"$keys" return; pause 2
 	"$keys" cmd+s; pause 3
 	"$keys" cmd+w; pause 2
 	as_user "open -a '$app' '$db'" > /dev/null 2>&1
 	wait_for 15 titled Locked || { echo "the database was not asked for its password again (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
+	calm 10
 	"$keys" text:$password return
 	wait_for 20 titled "bc - KeePassXC" || { echo "the database did not open again (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
 	listed=$(printf '%s\n' "$password" | "$app/Contents/MacOS/keepassxc-cli" ls -q "$db" 2>&1)

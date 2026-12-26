@@ -8,11 +8,13 @@ SUBDIR =
 BUNDLE =		Applications
 BUNDLE_EXTENSION =	prefPane
 BUNDLE_INSTALL_DIR =	/System/Library/PreferencePanes
-SRCS =			ApplicationsPane.m
+SRCS =			ApplicationsPane.m PanePermissions.c
 FRAMEWORKS =		Cocoa PreferencePanes CoreServices
 MK_WERROR =		no
 CFLAGS +=		-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
 LDFLAGS +=		-lobjc
+# permissionsd's messages (ADR 0010).
+CFLAGS.PanePermissions.c =	-I${ROOT_SOURCE_DIR}/CoreServices/permissionsd
 # The Spanish texts (the English ones are the keys).
 RESOURCES =		${.CURDIR}/es.lproj
 

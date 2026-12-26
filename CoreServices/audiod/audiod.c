@@ -23,6 +23,13 @@
  * cycle is placed and the next wake-up timed from that measure: before
  * the buffer first wraps, the start's time stamp says nothing of how far
  * the DMA has already read.
+ *
+ * What an input records goes only to a client the user allowed to use the
+ * microphone (ADR 0010): permissionsd is asked, by the audit token of the
+ * client's start, when its session starts and again whenever a decision
+ * changes (PERMISSIONS_CHANGED), so taking the permission away silences a
+ * recording at once. Any other client is given silence where the input
+ * would be; its IO goes on.
  */
 
 #include <CoreFoundation/CoreFoundation.h>
@@ -47,6 +54,7 @@
 #include "AudioServerTypes.h"
 #include "AudioServerServer.h"
 #include "plugins.h"
+#include "Permissions.h"        /* CoreServices/permissionsd */
 
 #define kMaxDevices     8
 #define kMaxSessions    32
@@ -99,6 +107,8 @@ typedef struct Session {
     semaphore_t     wake, done;
     volatile int    active;
     pid_t           pid;
+    audit_token_t   token;              /* of the client's start */
+    volatile int    mayRecord;          /* the user allowed it the microphone */
 } Session;
 
 /* A process tap (AU10): what some processes play on a device, mixed and
@@ -513,8 +523,13 @@ static void serveClients(Device *d, uint64_t cycle, uint32_t kFramesPerCycle, ui
         s->area->outputHostTime = outputHost;
         s->area->framesPerCycle = kFramesPerCycle;
         if (s->area->inputChannels > 0) {
-            memcpy((char *)s->area + s->area->inputSamplesOffset, recorded,
-                   kFramesPerCycle * kChannels * sizeof(float));
+            /* Silence for a client that may not record. */
+            if (s->mayRecord)
+                memcpy((char *)s->area + s->area->inputSamplesOffset, recorded,
+                       kFramesPerCycle * kChannels * sizeof(float));
+            else
+                memset((char *)s->area + s->area->inputSamplesOffset, 0,
+                       kFramesPerCycle * kChannels * sizeof(float));
             s->area->inputSampleTime = readFrame;
             s->area->inputHostTime = inputHost;
         }
@@ -824,6 +839,51 @@ static void endSession(Session *s) {
     memset(s, 0, sizeof(*s));
 }
 
+/* permissionsd's answer about the client that sent a start: whether the
+   user allowed it the microphone. Nothing that cannot be asked is. */
+static int mayRecord(audit_token_t token) {
+    xpc_object_t request = xpc_dictionary_create(NULL, NULL, 0), reply;
+    int allowed = 0;
+
+    xpc_dictionary_set_string(request, "op", "check");
+    xpc_dictionary_set_string(request, "service", PERMISSION_MICROPHONE);
+    xpc_dictionary_set_data(request, "for", &token, sizeof(token));
+    reply = permission_ask_service(request);
+    xpc_release(request);
+    if (reply != NULL) {
+        allowed = xpc_dictionary_get_int64(reply, "status") == 0 &&
+                  xpc_dictionary_get_int64(reply, "state") == PERMISSION_ALLOWED;
+        xpc_release(reply);
+    }
+    return allowed;
+}
+
+/* A decision changed: every session's client is asked about again. */
+static void checkRecording(void) {
+    int32_t ids[kMaxSessions];
+    audit_token_t tokens[kMaxSessions];
+    int allowed[kMaxSessions], n = 0;
+
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < kMaxSessions; i++)
+        if (sessions[i].id != 0) {
+            ids[n] = sessions[i].id;
+            tokens[n++] = sessions[i].token;
+        }
+    pthread_mutex_unlock(&lock);
+    for (int k = 0; k < n; k++)
+        allowed[k] = mayRecord(tokens[k]);
+    pthread_mutex_lock(&lock);
+    for (int k = 0; k < n; k++)
+        for (int i = 0; i < kMaxSessions; i++)
+            if (sessions[i].id == ids[k] && sessions[i].mayRecord != allowed[k]) {
+                sessions[i].mayRecord = allowed[k];
+                syslog(LOG_INFO, "session %d of pid %d: the microphone %s", sessions[i].id, sessions[i].pid,
+                       allowed[k] ? "allowed" : "taken away");
+            }
+    pthread_mutex_unlock(&lock);
+}
+
 kern_return_t ass_hello(mach_port_t server, int32_t *version) {
     *version = kAudioServerInterfaceVersion;
     return KERN_SUCCESS;
@@ -841,6 +901,8 @@ kern_return_t ass_start_io(mach_port_t server, audit_token_t token, as_name_t ui
     *area = *wake = *done = MACH_PORT_NULL;
     *size = 0;
     *result = '!dev';
+    /* Asked before the lock: permissionsd never waits for audiod. */
+    int allowed = mayRecord(token);
     pthread_mutex_lock(&lock);
     d = deviceWithUID(uid);
     for (int i = 0; d != NULL && s == NULL && i < kMaxSessions; i++)
@@ -860,6 +922,8 @@ kern_return_t ass_start_io(mach_port_t server, audit_token_t token, as_name_t ui
     }
     s->device = d;
     s->pid = audit_token_to_pid(token);
+    s->token = token;
+    s->mayRecord = allowed;
     s->client = client;
     /* The output's samples, then the input's. */
     s->areaSize = round_page(kSamplesOffset + 2 * kMaxFrames * kChannels * sizeof(float));
@@ -897,7 +961,8 @@ kern_return_t ass_start_io(mach_port_t server, audit_token_t token, as_name_t ui
     *session = s->id;
     *size = (uint32_t)s->areaSize;
     *result = 0;
-    syslog(LOG_INFO, "session %d of pid %d on %s", s->id, s->pid, d->uid);
+    syslog(LOG_INFO, "session %d of pid %d on %s%s", s->id, s->pid, d->uid,
+           d->hasInput && !s->mayRecord ? " (its input is silence: the microphone is not allowed)" : "");
     pthread_mutex_unlock(&lock);
     return KERN_SUCCESS;
 }
@@ -1143,6 +1208,14 @@ int main(int argc, char **argv) {
     mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_PORT_SET, &portSet);
     mach_port_move_member(mach_task_self(), service, portSet);
     mach_port_move_member(mach_task_self(), notifyPort, portSet);
+    /* Told when a decision about the microphone changes. */
+    mach_port_t permissionsPort = MACH_PORT_NULL;
+    int permissionsToken = 0;
+    if (notify_register_mach_port(PERMISSIONS_CHANGED, &permissionsPort, 0, &permissionsToken) == NOTIFY_STATUS_OK)
+        mach_port_move_member(mach_task_self(), permissionsPort, portSet);
+    else
+        syslog(LOG_ERR, "cannot watch %s: a microphone taken away stays until the session ends",
+               PERMISSIONS_CHANGED);
     syslog(LOG_INFO, "ready, %d devices", deviceCount);
 
     /* Every two seconds: the devices' volume and mute saved when they
@@ -1168,6 +1241,11 @@ int main(int argc, char **argv) {
                                         0, sizeof(request), portSet, 2000, MACH_PORT_NULL);
         if (mr != MACH_MSG_SUCCESS)
             continue;
+        if (permissionsPort != MACH_PORT_NULL && request.header.msgh_local_port == permissionsPort) {
+            mach_msg_destroy(&request.header);
+            checkRecording();
+            continue;
+        }
         if (request.header.msgh_local_port == notifyPort) {
             if (request.header.msgh_id == MACH_NOTIFY_DEAD_NAME)
                 clientDied(((mach_dead_name_notification_t *)&request.header)->not_port);

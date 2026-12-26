@@ -18,6 +18,13 @@
  * app. So are their scheduled notifications (on disk, kSchedulesPath):
  * at each date, one whose app is no longer running is shown from here;
  * a running app's own timer shows it.
+ *
+ * Only an app the user allowed (ADR 0010) has its notifications shown or
+ * scheduled (a Dock tile's badge is the app's own, as NSDockTile's is): permissionsd is asked each time,
+ * by the audit token of the app's message, never by what the message says.
+ * A scheduled notification is kept with its app's code requirement and
+ * user, and when its app is gone it is shown only while that code is still
+ * allowed; code without a requirement is allowed only while it runs.
  */
 
 #include <CoreFoundation/CoreFoundation.h>
@@ -36,6 +43,7 @@
 
 #include "NotificationCenterTypes.h"
 #include "NotificationCenterServer.h"	/* MIG, generated */
+#include "Permissions.h"		/* CoreServices/permissionsd */
 
 #define kMaxApps	64
 #define kMaxWaiting	8
@@ -47,6 +55,85 @@ static struct {
 } apps[kMaxApps];
 
 #define kSchedulesPath	"/private/var/db/notificationd/schedules.plist"
+/* notificationd's own keys of a scheduled notification: its app's code
+   requirement and user, and whether it is a program of the system's. What
+   an app sends under them is dropped. */
+#define kScheduleRequirement	"_requirement"
+#define kScheduleUID		"_uid"
+#define kSchedulePlatform	"_platform"
+
+/* ---- Whether the app may (ADR 0010) ---------------------------------------- */
+
+/* permissionsd's answer about the process that sent a message: allowed or
+   not, and, when *requirement is given, its code's requirement (a new
+   string, NULL when none) and whether it is the system's. Nothing that
+   cannot be asked is allowed. */
+static int mayNotify(audit_token_t token, CFStringRef *requirement, int *platform)
+{
+	xpc_object_t request = xpc_dictionary_create(NULL, NULL, 0), reply;
+	int allowed = 0;
+
+	if (requirement != NULL)
+		*requirement = NULL;
+	if (platform != NULL)
+		*platform = 0;
+	xpc_dictionary_set_string(request, "op", "check");
+	xpc_dictionary_set_string(request, "service", PERMISSION_NOTIFICATIONS);
+	xpc_dictionary_set_data(request, "for", &token, sizeof(token));
+	reply = permission_ask_service(request);
+	xpc_release(request);
+	if (reply == NULL) {
+		fprintf(stderr, "notificationd: permissionsd did not answer: pid %d's notification not allowed\n",
+		    audit_token_to_pid(token));
+		return 0;
+	}
+	if (xpc_dictionary_get_int64(reply, "status") == 0) {
+		const char *text = xpc_dictionary_get_string(reply, "requirement");
+		allowed = xpc_dictionary_get_int64(reply, "state") == PERMISSION_ALLOWED;
+		if (requirement != NULL && text != NULL)
+			*requirement = CFStringCreateWithCString(NULL, text, kCFStringEncodingUTF8);
+		if (platform != NULL)
+			*platform = xpc_dictionary_get_bool(reply, "platform");
+	}
+	xpc_release(reply);
+	return allowed;
+}
+
+/* Whether the code of that requirement is allowed for that user still. */
+static int requirementMayNotify(CFStringRef requirement, int64_t uid)
+{
+	xpc_object_t request, reply;
+	char text[8192];
+	int allowed = 0;
+
+	if (requirement == NULL || CFGetTypeID(requirement) != CFStringGetTypeID() ||
+	    !CFStringGetCString(requirement, text, sizeof(text), kCFStringEncodingUTF8))
+		return 0;
+	request = xpc_dictionary_create(NULL, NULL, 0);
+	xpc_dictionary_set_string(request, "op", "check-requirement");
+	xpc_dictionary_set_string(request, "service", PERMISSION_NOTIFICATIONS);
+	xpc_dictionary_set_string(request, "requirement", text);
+	xpc_dictionary_set_uint64(request, "uid", (uint64_t)uid);
+	reply = permission_ask_service(request);
+	xpc_release(request);
+	if (reply != NULL) {
+		allowed = xpc_dictionary_get_int64(reply, "status") == 0 &&
+		    xpc_dictionary_get_int64(reply, "state") == PERMISSION_ALLOWED;
+		xpc_release(reply);
+	}
+	return allowed;
+}
+
+/* Said once for each process in a row: its notifications are not shown. */
+static void refused(audit_token_t token, const char *what)
+{
+	static pid_t last;
+	pid_t pid = audit_token_to_pid(token);
+
+	if (pid != last)
+		fprintf(stderr, "notificationd: pid %d may not show notifications: %s refused\n", pid, what);
+	last = pid;
+}
 
 static mach_port_t presenter = MACH_PORT_NULL;
 static pid_t presenterPID;
@@ -246,6 +333,19 @@ static void fireSchedules(void)
 			changed = 1;
 		}
 		if (due && n != NULL && !appRunning(pid)) {
+			CFTypeRef platform = CFDictionaryGetValue(e, CFSTR(kSchedulePlatform));
+			CFNumberRef uidNumber = CFDictionaryGetValue(e, CFSTR(kScheduleUID));
+			int64_t uid = -1;
+			if (uidNumber != NULL && CFGetTypeID(uidNumber) == CFNumberGetTypeID())
+				CFNumberGetValue(uidNumber, kCFNumberSInt64Type, &uid);
+			if (!(platform == kCFBooleanTrue) &&
+			    (uid < 0 || !requirementMayNotify(CFDictionaryGetValue(e, CFSTR(kScheduleRequirement)), uid))) {
+				fprintf(stderr, "notificationd: a scheduled notification of an app that may not show "
+				    "notifications: not shown\n");
+				n = NULL;
+			}
+		}
+		if (due && n != NULL && !appRunning(pid)) {
 			CFMutableDictionaryRef shown = CFDictionaryCreateMutableCopy(NULL, 0, n);
 			int none = 0;
 			CFNumberRef zero = CFNumberCreate(NULL, kCFNumberIntType, &none);
@@ -344,6 +444,29 @@ ncd_schedule(mach_port_t server, audit_token_t token, nc_bytes_t request, mach_m
 		CFRelease(plist);
 		return KERN_SUCCESS;
 	}
+	CFStringRef requirement = NULL;
+	int platform = 0;
+	CFDictionaryRemoveValue(e, CFSTR(kScheduleRequirement));
+	CFDictionaryRemoveValue(e, CFSTR(kScheduleUID));
+	CFDictionaryRemoveValue(e, CFSTR(kSchedulePlatform));
+	if (!mayNotify(token, &requirement, &platform)) {
+		refused(token, "a scheduled notification");
+		if (requirement != NULL)
+			CFRelease(requirement);
+		CFRelease(plist);
+		*result = kNCNotAllowed;
+		return KERN_SUCCESS;
+	}
+	int64_t uid = audit_token_to_euid(token);
+	CFNumberRef uidNumber = CFNumberCreate(NULL, kCFNumberSInt64Type, &uid);
+	CFDictionarySetValue(e, CFSTR(kScheduleUID), uidNumber);
+	CFRelease(uidNumber);
+	if (requirement != NULL) {
+		CFDictionarySetValue(e, CFSTR(kScheduleRequirement), requirement);
+		CFRelease(requirement);
+	}
+	if (platform)
+		CFDictionarySetValue(e, CFSTR(kSchedulePlatform), kCFBooleanTrue);
 	CFStringRef bundle = bundleOf(n);
 	CFNumberRef pidNumber = CFNumberCreate(NULL, kCFNumberIntType, &pid);
 	CFDictionarySetValue(e, CFSTR(kNCKeyPID), pidNumber);
@@ -427,6 +550,14 @@ ncd_post(mach_port_t server, audit_token_t token, nc_bytes_t notification,
 		if (plist != NULL)
 			CFRelease(plist);
 		*result = kNCIllegalArgument;
+		return KERN_SUCCESS;
+	}
+	/* Not shown, heard or kept in the list of an app the user did not
+	   allow: the presenter never has it. */
+	if (!mayNotify(token, NULL, NULL)) {
+		refused(token, "a notification");
+		CFRelease(plist);
+		*result = kNCNotAllowed;
 		return KERN_SUCCESS;
 	}
 	dict = CFDictionaryCreateMutableCopy(NULL, 0, plist);

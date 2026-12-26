@@ -22,6 +22,8 @@ SUBDIR =
 
 FMWKS = ${MINKAR_SDKROOT}/System/Library/Frameworks
 CFLAGS += -I${.CURDIR:H} -F${FMWKS}
+# Asking whether the app may record (ADR 0010): permissionsd's messages.
+CFLAGS.AUOutputUnit.c = -I${ROOT_SOURCE_DIR}/CoreServices/permissionsd
 CFLAGS += -DOUTSIDE_SPEEX -DFLOATING_POINT -DRANDOM_PREFIX=minkar_audio \
   -DEXPORT='__attribute__((visibility("hidden")))'
 LDFLAGS += -F${FMWKS} -framework CoreFoundation -framework CoreAudio

@@ -10,6 +10,12 @@
 #include <servers/bootstrap.h>
 #include "NotificationCenterTypes.h"
 #include "NotificationCenterUser.h"     /* MIG, generated */
+#define PERMISSIONS_NO_CLIENT
+#include "Permissions.h"                /* CoreServices/permissionsd */
+
+/* NCPermission.c: this app's say, asked of permissionsd (ADR 0010). */
+extern int _NCPermissionStatus(int64_t *options);
+extern int _NCPermissionRequest(int64_t options);
 
 /* The app's user notifications. A notification is delivered now
  * (deliverNotification:) or at its delivery date, on the main run loop,
@@ -20,7 +26,12 @@
  * delegate says otherwise: it goes to notificationd (Atlas.md, 5.6, N0),
  * which has SystemUIServer show its banner and play its sound. A click on
  * the banner comes back on the app's own port, on the main run loop, and
- * the delegate hears of the activation. */
+ * the delegate hears of the activation.
+ *
+ * Only an app the user allowed shows notifications (ADR 0010): the user
+ * is asked at the app's first notification (this class has no call to ask
+ * first), which is shown once the user says yes; notificationd shows
+ * nothing of an app that is not allowed. */
 
 NSString *const NSUserNotificationDefaultSoundName = @"NSUserNotificationDefaultSoundName";
 
@@ -67,6 +78,11 @@ NSString *const NSUserNotificationDefaultSoundName = @"NSUserNotificationDefault
 - (BOOL)_scheduleWithCenter:(NSUserNotification *)notification identifier:(NSString *)identifier
                       dates:(NSArray<NSDate *> *)dates;
 - (void)_unscheduleWithCenter:(nullable NSString *)identifier;
+/* The app's say about notifications (Permissions.h's states), and the
+   options it was granted; and the user asked when nothing is decided,
+   waiting for the answer (never on the main thread). */
+- (NSInteger)_authorizationStatusWithOptions:(nullable NSInteger *)options;
+- (NSInteger)_requestAuthorizationWithOptions:(NSInteger)options;
 @end
 
 @implementation NSUserNotification
@@ -161,6 +177,16 @@ static BOOL checkIn(mach_port_t server)
         ncCheckedIn = YES;
         return YES;
     }
+}
+
+/* Said once: the user did not allow this app's notifications. */
+static void notAllowed(void)
+{
+    static BOOL said;
+
+    if (!said)
+        fprintf(stderr, "NSUserNotificationCenter: this app may not show notifications: not shown\n");
+    said = YES;
 }
 
 /* Said once: the notifications are not shown. */
@@ -302,7 +328,11 @@ static BOOL appIsActive(void)
     }
     if (notification._scheduleID == nil)
         notification._scheduleID = notification.identifier ?: [[NSUUID UUID] UUIDString];
-    [self _scheduleWithCenter:notification identifier:notification._scheduleID dates:dates];
+    /* notificationd keeps only an allowed app's: the user is asked first. */
+    NSString *identifier = notification._scheduleID;
+    [self _whenAllowed:^{
+        [self _scheduleWithCenter:notification identifier:identifier dates:dates];
+    }];
 }
 
 - (BOOL)_scheduleWithCenter:(NSUserNotification *)notification identifier:(NSString *)identifier
@@ -469,11 +499,62 @@ static NSMutableDictionary *centerDictionary(NSUserNotification *notification)
         unreachable("notification too large", 0);
         return NO;
     }
-    return callServer(^kern_return_t(mach_port_t server) {
-        int32_t result = kNCSuccess;
-        kern_return_t kr = ncc_post(server, (char *)data.bytes, (mach_msg_type_number_t)data.length, &result);
-        return kr;
+    __block int32_t result = kNCSuccess;
+    BOOL sent = callServer(^kern_return_t(mach_port_t server) {
+        return ncc_post(server, (char *)data.bytes, (mach_msg_type_number_t)data.length, &result);
     });
+    /* Shown, or kept until the presenter comes; not when it was refused. */
+    return sent && (result == kNCSuccess || result == kNCNoPresenter);
+}
+
+- (NSInteger)_authorizationStatusWithOptions:(NSInteger *)options
+{
+    int64_t granted = 0;
+    NSInteger state = _NCPermissionStatus(&granted);
+
+    if (options != NULL)
+        *options = (NSInteger)granted;
+    return state;
+}
+
+- (NSInteger)_requestAuthorizationWithOptions:(NSInteger)options
+{
+    return _NCPermissionRequest(options);
+}
+
+/* What needs the user's yes: done at once when the user said it already (an
+   app may schedule a notification and quit); at the app's first
+   notification the user is asked, off the main thread and one question at
+   a time, and then it is done. */
+- (void)_whenAllowed:(void (^)(void))then
+{
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+
+    if ([self _authorizationStatusWithOptions:NULL] == PERMISSION_ALLOWED) {
+        then();
+        return;
+    }
+    dispatch_once(&once, ^{
+        queue = dispatch_queue_create("org.minkar.Foundation.NSUserNotificationCenter.ask", DISPATCH_QUEUE_SERIAL);
+    });
+    dispatch_async(queue, ^{
+        NSInteger state = [self _authorizationStatusWithOptions:NULL];
+        if (state == PERMISSION_NOT_ASKED)
+            state = [self _requestAuthorizationWithOptions:PERMISSION_OPTION_ALERT | PERMISSION_OPTION_SOUND |
+                                                           PERMISSION_OPTION_BADGE];
+        if (state == PERMISSION_ALLOWED)
+            then();
+        else
+            notAllowed();
+    });
+}
+
+- (void)_askThenPresent:(NSUserNotification *)notification
+{
+    [self _whenAllowed:^{
+        notification.presented = [self presentNotification:notification];
+    }];
 }
 
 - (void)removePresented:(NSUserNotification *)notification
@@ -555,8 +636,17 @@ static NSMutableDictionary *centerDictionary(NSUserNotification *notification)
     BOOL show = present >= 0 ? present != 0 : !appIsActive();
     if (present < 0 && [delegate respondsToSelector:@selector(userNotificationCenter:shouldPresentNotification:)])
         show = [delegate userNotificationCenter:self shouldPresentNotification:notification];
-    if (show)
-        notification.presented = [self presentNotification:notification];
+    if (show) {
+        /* Only when the user allowed it; this class's own deliveries ask
+           first (UserNotifications' apps ask for themselves). */
+        NSInteger state = [self _authorizationStatusWithOptions:NULL];
+        if (state == PERMISSION_ALLOWED)
+            notification.presented = [self presentNotification:notification];
+        else if (state == PERMISSION_NOT_ASKED && present < 0)
+            [self _askThenPresent:notification];
+        else
+            notAllowed();
+    }
     if ([delegate respondsToSelector:@selector(userNotificationCenter:didDeliverNotification:)])
         [delegate userNotificationCenter:self didDeliverNotification:notification];
 }

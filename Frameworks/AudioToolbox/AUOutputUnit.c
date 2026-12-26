@@ -21,6 +21,8 @@
 #include <string.h>
 
 #include "speexdsp/speex_resampler.h"
+#include <dispatch/dispatch.h>
+#include "Permissions.h"        /* CoreServices/permissionsd */
 
 #define kOutChannels        2
 #define kDefaultMaxFrames   4096
@@ -266,6 +268,19 @@ static void outputDispose(AudioUnit unit) {
     unit->state = NULL;
 }
 
+/* Recording: the user is asked whether this app may use the microphone,
+   once per process, without waiting for the answer (ADR 0010). Until the
+   user says yes, audiod gives the input as silence. */
+static void askForMicrophone(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            if (permission_status(PERMISSION_MICROPHONE) == PERMISSION_NOT_ASKED)
+                (void)permission_request(PERMISSION_MICROPHONE, 0);
+        });
+    });
+}
+
 static OSStatus outputStart(AudioUnit unit) {
     OutputState *s = S(unit);
     OSStatus status;
@@ -281,6 +296,8 @@ static OSStatus outputStart(AudioUnit unit) {
     status = AudioDeviceStart(s->device, s->procID);
     if (status != noErr)
         s->running = false;
+    else if (s->inputEnabled)
+        askForMicrophone();
     pthread_mutex_unlock(&unit->lock);
     if (status == noErr)
         _AUPropertyChanged(unit, kAudioOutputUnitProperty_IsRunning, kAudioUnitScope_Global, 0);

@@ -142,7 +142,7 @@ typedef struct {
 
 static client_t gClients[MAX_CLIENTS];
 static size_t gClientCount;
-static SecRequirementRef *gRequirements;
+static CFStringRef *gRequirements;   /* the designated requirements granted, as text */
 static size_t gRequirementCount;
 static uint64_t gGeneration = 1;
 static struct timespec gLoadedTime; /* its ctime: any write, chmod or chown */
@@ -226,19 +226,16 @@ static void loadTrusted(void) {
         apps = CFDictionaryGetValue(list, CFSTR(ACCESSIBILITY_KEY_APPLICATIONS));
     if (apps != NULL && CFGetTypeID(apps) == CFArrayGetTypeID()) {
         CFIndex n = CFArrayGetCount(apps);
-        gRequirements = calloc((size_t)n + 1, sizeof(SecRequirementRef));
+        gRequirements = calloc((size_t)n + 1, sizeof(CFStringRef));
         for (CFIndex i = 0; gRequirements != NULL && i < n; i++) {
             CFDictionaryRef entry = CFArrayGetValueAtIndex(apps, i);
             CFStringRef text;
-            SecRequirementRef requirement = NULL;
             if (CFGetTypeID(entry) != CFDictionaryGetTypeID())
                 continue;
             text = CFDictionaryGetValue(entry, CFSTR(ACCESSIBILITY_KEY_REQUIREMENT));
             if (text == NULL || CFGetTypeID(text) != CFStringGetTypeID())
                 continue;
-            if (SecRequirementCreateWithString(text, kSecCSDefaultFlags, &requirement) == errSecSuccess &&
-                requirement != NULL)
-                gRequirements[gRequirementCount++] = requirement;
+            gRequirements[gRequirementCount++] = CFRetain(text);
         }
     }
     if (list != NULL)
@@ -257,8 +254,11 @@ static void refreshTrusted(void) {
         reload();
 }
 
-/* Whether the code of the process that sent the message with this token
-   satisfies one of the requirements the user granted. */
+/* Whether the user granted the code of the process that sent the message
+   with this token: it is valid and its designated requirement, which it
+   satisfies, is one of those kept, the same text. Not whether it satisfies
+   one of them: an app writes its own, and one that any code satisfies would
+   be a permission for every program (as permissionsd does, ADR 0010). */
 static bool evaluate(const audit_token_t *token) {
     CFDataRef auditData;
     CFMutableDictionaryRef attributes;
@@ -272,8 +272,21 @@ static bool evaluate(const audit_token_t *token) {
     CFDictionarySetValue(attributes, kSecGuestAttributeAudit, auditData);
     CFRelease(auditData);
     if (SecCodeCopyGuestWithAttributes(NULL, attributes, kSecCSDefaultFlags, &code) == errSecSuccess && code != NULL) {
-        for (size_t i = 0; i < gRequirementCount && !result; i++)
-            result = SecCodeCheckValidity(code, kSecCSDefaultFlags, gRequirements[i]) == errSecSuccess;
+        SecStaticCodeRef staticCode = NULL;
+        SecRequirementRef requirement = NULL;
+        CFStringRef text = NULL;
+        if (SecCodeCopyStaticCode(code, kSecCSDefaultFlags, &staticCode) == errSecSuccess &&
+            SecCodeCopyDesignatedRequirement(staticCode, kSecCSDefaultFlags, &requirement) == errSecSuccess &&
+            SecCodeCheckValidity(code, kSecCSDefaultFlags, requirement) == errSecSuccess &&
+            SecRequirementCopyString(requirement, kSecCSDefaultFlags, &text) == errSecSuccess)
+            for (size_t i = 0; i < gRequirementCount && !result; i++)
+                result = CFEqual(text, gRequirements[i]);
+        if (text != NULL)
+            CFRelease(text);
+        if (requirement != NULL)
+            CFRelease(requirement);
+        if (staticCode != NULL)
+            CFRelease(staticCode);
         CFRelease(code);
     }
     CFRelease(attributes);

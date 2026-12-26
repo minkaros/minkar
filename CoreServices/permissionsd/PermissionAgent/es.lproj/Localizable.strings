@@ -1,0 +1,9 @@
+/* Permission Agent */
+"“%@” would like to use the microphone." = "«%@» quiere usar el micrófono.";
+"“%@” would like to send you notifications." = "«%@» quiere enviarte notificaciones.";
+"The application says: “%@”" = "La aplicación dice: «%@»";
+"Notifications may include alerts, sounds and badges." = "Las notificaciones pueden incluir avisos, sonidos y globos.";
+"You can change this in System Preferences, Applications, Permissions." = "Puedes cambiarlo en Preferencias del Sistema, Aplicaciones, Permisos.";
+"Don't Allow" = "No permitir";
+"Allow" = "Permitir";
+"An application" = "Una aplicación";

@@ -5,9 +5,21 @@
  *
  * No camera or microphone is driven yet: there are no capture devices, so
  * no input can be made; sessions run with what they have (nothing).
+ *
+ * Whether the app may record from the microphone is the user's (ADR 0010):
+ * asked once, by requestAccessForMediaType: with AVMediaTypeAudio, and kept
+ * by permissionsd; audiod gives an app that may not record silence, on any
+ * path. There is no camera: a request for video is answered no without
+ * asking, and its status stays restricted.
  */
 
 #import <AVFoundation/AVCapture.h>
+#define PERMISSIONS_NO_CLIENT
+#include "Permissions.h"
+
+/* AVPermission.c. */
+extern int _AVMicrophoneStatus(void);
+extern int _AVMicrophoneRequest(void);
 
 #define KEY(name) NSString *const name = @#name
 KEY(AVCaptureDeviceTypeBuiltInWideAngleCamera);
@@ -49,14 +61,37 @@ KEY(AVCaptureSessionPreset1280x720);
     return nil;
 }
 
-/* Nothing to ask permission for: no device can be used. */
+/* Audio: the user's answer about this app. Anything else: no device can be
+   used, and nothing can change that. */
 + (AVAuthorizationStatus)authorizationStatusForMediaType:(AVMediaType)mediaType {
-    return AVAuthorizationStatusRestricted;
+    if (![mediaType isEqual:AVMediaTypeAudio])
+        return AVAuthorizationStatusRestricted;
+    switch (_AVMicrophoneStatus()) {
+    case PERMISSION_ALLOWED:
+        return AVAuthorizationStatusAuthorized;
+    case PERMISSION_DENIED:
+        return AVAuthorizationStatusDenied;
+    default:
+        return AVAuthorizationStatusNotDetermined;
+    }
 }
 
+/* The user is asked the first time (in the user's session; the app's
+   NSMicrophoneUsageDescription is shown as its own words, and without one
+   it is not asked); afterwards the answer is what the user chose. One
+   question at a time; the handler runs on a queue of its own. */
 + (void)requestAccessForMediaType:(AVMediaType)mediaType completionHandler:(void (^)(BOOL))handler {
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        handler(NO);
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    BOOL audio = [mediaType isEqual:AVMediaTypeAudio];
+
+    dispatch_once(&once, ^{
+        queue = dispatch_queue_create("org.minkar.AVFoundation.authorization", DISPATCH_QUEUE_SERIAL);
+    });
+    dispatch_async(queue, ^{
+        BOOL granted = audio && _AVMicrophoneRequest() == PERMISSION_ALLOWED;
+        if (handler)
+            handler(granted);
     });
 }
 

@@ -14,7 +14,8 @@ SRCS =	audiod.c plugins.c AudioServerServer.c
 MAN =
 CA = ${ROOT_SOURCE_DIR}/Frameworks/CoreAudio
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
-	-Wno-incompatible-sysroot -I${.OBJDIR} -I${CA}
+	-Wno-incompatible-sysroot -I${.OBJDIR} -I${CA} \
+	-I${ROOT_SOURCE_DIR}/CoreServices/permissionsd
 LDFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-fuse-ld=${LD}
 LDADD += -lbsm -framework IOKit -framework CoreFoundation

@@ -17,7 +17,8 @@ SRCS =	notificationd.c NotificationCenterServer.c
 MAN =
 NC = ${ROOT_SOURCE_DIR}/Frameworks/Foundation/NSUserNotification
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
-	-Wno-incompatible-sysroot -Wno-nullability-completeness -I${.OBJDIR} -I${NC}
+	-Wno-incompatible-sysroot -Wno-nullability-completeness -I${.OBJDIR} -I${NC} \
+	-I${ROOT_SOURCE_DIR}/CoreServices/permissionsd
 LDFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-fuse-ld=${LD}
 LDADD += -lbsm -framework CoreFoundation
