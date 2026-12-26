@@ -348,6 +348,26 @@ testSourceState(void)
 	CFRelease(up);
 }
 
+/* A posted key held for longer than a keyboard's takes to repeat is one key
+ * down: its process posts the repeats it wants. */
+static void
+testNoRepeat(void)
+{
+	char keys[64];
+	CGEventRef down = CGEventCreateKeyboardEvent(NULL, 0, true);
+	CGEventRef up = CGEventCreateKeyboardEvent(NULL, 0, false);
+
+	makeKeyWindow();
+	(void)keysReceived(300, keys, sizeof(keys));
+	CGEventPost(kCGSessionEventTap, down);
+	int n = keysReceived(1500, keys, sizeof(keys));
+	CGEventPost(kCGSessionEventTap, up);
+	check(n == 1, "a posted key held does not repeat by itself", keys);
+	SLSReleaseWindow(window);
+	CFRelease(down);
+	CFRelease(up);
+}
+
 /* A key and a click posted at the test's window. */
 static void
 postKeyAndClick(void)
@@ -483,6 +503,7 @@ main(int argc, char *argv[])
 	testEvents();
 	testPostAndTaps();
 	testSourceState();
+	testNoRepeat();
 	printf("eventtap-test: %d passed, %d failed\n", passed, failed);
 	return failed;
 }
