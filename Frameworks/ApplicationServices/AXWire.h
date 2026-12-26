@@ -46,6 +46,7 @@ enum {
     AXW_OP_NOTIFY = 4,
     AXW_OP_DROP_OWNER = 5,
     AXW_OP_RELOAD = 6,
+    AXW_OP_GRANT = 7,
 
     /* The requests about an element, forwarded to the app. */
     AXW_OP_FIRST_REQUEST = 16,
@@ -69,6 +70,21 @@ enum {
 /* AXW_OP_TRUST's flags: ask the user (AXIsProcessTrustedWithOptions with
    kAXTrustedCheckOptionPrompt true). */
 #define AXW_FLAG_PROMPT 1u
+
+/* The agent that asks the user (CoreServices/accessibilityd/
+   AccessibilityAgent), in the user's session: a request, an empty XPC pipe
+   dictionary answered with another at once, is about the process that
+   sends it. */
+#define AXW_AGENT_SERVICE_NAME "org.minkar.accessibility.agent"
+
+/* AXW_OP_GRANT, from that agent only, once the user allowed it: who is
+   granted, and the administrator's authorization, which accessibilityd
+   checks again. Its answer, as AXW_OP_TRUST's, 1 or 0. */
+#define AXW_GRANT_RIGHT "org.minkar.accessibility.grant"
+typedef struct {
+    audit_token_t app;
+    uint8_t authorization[32];   /* an AuthorizationExternalForm */
+} axw_grant_t;
 
 /* The element of the application itself, in every app. */
 #define AXW_APPLICATION_TOKEN 0ull

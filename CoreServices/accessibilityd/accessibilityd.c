@@ -366,6 +366,162 @@ static void reload(void) {
     }
 }
 
+/* ---- Granting, for the agent that asks the user ---- */
+
+extern int csops_audittoken(pid_t pid, unsigned int ops, void *useraddr, size_t usersize, audit_token_t *token);
+
+/* The kernel's code signing operations and flags (the tree's
+   bsd/sys/codesign.h and osfmk/kern/cs_blobs.h). */
+#define CS_OPS_STATUS 0
+#define CS_OPS_IDENTITY 11
+#define CS_VALID 0x00000001
+#define CS_PLATFORM_BINARY 0x04000000
+#define CS_DEBUGGED 0x10000000
+
+#define AGENT_IDENTIFIER "org.minkar.AccessibilityAgent"
+
+/* Whether the sender is the agent, by the kernel's record of its code
+   signature (a copy of it elsewhere is no platform binary). */
+static bool isAgent(audit_token_t token) {
+    pid_t pid = audit_token_to_pid(token);
+    uint32_t flags = 0;
+    struct { uint8_t header[8]; char identity[256]; } blob;
+
+    if (csops_audittoken(pid, CS_OPS_STATUS, &flags, sizeof(flags), &token) != 0 ||
+        (flags & (CS_VALID | CS_PLATFORM_BINARY)) != (CS_VALID | CS_PLATFORM_BINARY) || (flags & CS_DEBUGGED))
+        return false;
+    memset(&blob, 0, sizeof(blob));
+    if (csops_audittoken(pid, CS_OPS_IDENTITY, &blob, sizeof(blob), &token) != 0)
+        return false;
+    blob.identity[sizeof(blob.identity) - 1] = '\0';
+    return strcmp(blob.identity, AGENT_IDENTIFIER) == 0;
+}
+
+/* Whether an administrator has given the authorization, just now, in the
+   Authorization Agent's window: checked without asking again. */
+static bool authorized(const uint8_t bytes[32]) {
+    AuthorizationExternalForm external;
+    AuthorizationRef authorization = NULL;
+    AuthorizationItem item = { AXW_GRANT_RIGHT, 0, NULL, 0 };
+    AuthorizationRights rights = { 1, &item };
+    OSStatus status;
+
+    _Static_assert(sizeof(external) == 32, "AuthorizationExternalForm's size");
+    memcpy(&external, bytes, sizeof(external));
+    if (AuthorizationCreateFromExternalForm(&external, &authorization) != errAuthorizationSuccess)
+        return false;
+    status = AuthorizationCopyRights(authorization, &rights, kAuthorizationEmptyEnvironment,
+                                     kAuthorizationFlagExtendRights, NULL);
+    AuthorizationFree(authorization, kAuthorizationFlagDefaults);
+    return status == errAuthorizationSuccess;
+}
+
+/* The running code of the token's process added to the list, by its
+   designated requirement: not its path or its name. Code without a valid
+   signature is not granted anything. */
+static bool grantProcess(const audit_token_t *token) {
+    CFDataRef auditData = CFDataCreate(NULL, (const UInt8 *)token, sizeof(*token)), old, data = NULL;
+    const void *key = kSecGuestAttributeAudit, *value = auditData;
+    CFDictionaryRef attributes = CFDictionaryCreate(NULL, &key, &value, 1, &kCFTypeDictionaryKeyCallBacks,
+                                                    &kCFTypeDictionaryValueCallBacks);
+    SecCodeRef code = NULL;
+    SecStaticCodeRef staticCode = NULL;
+    SecRequirementRef requirement = NULL;
+    CFDictionaryRef info = NULL;
+    CFStringRef text = NULL;
+    char path[PROC_PIDPATHINFO_MAXSIZE];
+    bool done = false;
+
+    if (SecCodeCopyGuestWithAttributes(NULL, attributes, kSecCSDefaultFlags, &code) == errSecSuccess &&
+        SecCodeCheckValidity(code, kSecCSDefaultFlags, NULL) == errSecSuccess &&
+        SecCodeCopyStaticCode(code, kSecCSDefaultFlags, &staticCode) == errSecSuccess &&
+        SecCodeCopyDesignatedRequirement(staticCode, kSecCSDefaultFlags, &requirement) == errSecSuccess &&
+        SecCodeCheckValidity(code, kSecCSDefaultFlags, requirement) == errSecSuccess &&
+        SecRequirementCopyString(requirement, kSecCSDefaultFlags, &text) == errSecSuccess) {
+        struct stat st;
+        CFMutableArrayRef apps = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+        CFMutableDictionaryRef entry = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks,
+                                                                 &kCFTypeDictionaryValueCallBacks);
+        CFPropertyListRef list = NULL;
+
+        if ((old = readTrusted(&st)) != NULL) {
+            list = CFPropertyListCreateWithData(NULL, old, kCFPropertyListImmutable, NULL, NULL);
+            CFRelease(old);
+        }
+        if (list != NULL && CFGetTypeID(list) == CFDictionaryGetTypeID()) {
+            CFArrayRef have = CFDictionaryGetValue(list, CFSTR(ACCESSIBILITY_KEY_APPLICATIONS));
+            if (have != NULL && CFGetTypeID(have) == CFArrayGetTypeID())
+                for (CFIndex i = 0; i < CFArrayGetCount(have); i++) {
+                    CFDictionaryRef one = CFArrayGetValueAtIndex(have, i);
+                    CFTypeRef its;
+                    if (CFGetTypeID(one) != CFDictionaryGetTypeID())
+                        continue;
+                    its = CFDictionaryGetValue(one, CFSTR(ACCESSIBILITY_KEY_REQUIREMENT));
+                    if (its == NULL || !CFEqual(its, text))
+                        CFArrayAppendValue(apps, one);
+                }
+        }
+        if (list != NULL)
+            CFRelease(list);
+        CFDictionarySetValue(entry, CFSTR(ACCESSIBILITY_KEY_REQUIREMENT), text);
+        if (SecCodeCopySigningInformation(staticCode, kSecCSDefaultFlags, &info) == errSecSuccess && info != NULL) {
+            CFTypeRef identifier = CFDictionaryGetValue(info, kSecCodeInfoIdentifier);
+            if (identifier != NULL)
+                CFDictionarySetValue(entry, CFSTR(ACCESSIBILITY_KEY_IDENTIFIER), identifier);
+            CFRelease(info);
+        }
+        if (proc_pidpath(audit_token_to_pid(*token), path, sizeof(path)) > 0) {
+            CFStringRef string = CFStringCreateWithFileSystemRepresentation(NULL, path);
+            if (string != NULL) {
+                CFDictionarySetValue(entry, CFSTR(ACCESSIBILITY_KEY_PATH), string);
+                CFRelease(string);
+            }
+        }
+        CFArrayAppendValue(apps, entry);
+        CFRelease(entry);
+        key = CFSTR(ACCESSIBILITY_KEY_APPLICATIONS);
+        value = apps;
+        CFDictionaryRef plist = CFDictionaryCreate(NULL, &key, &value, 1, &kCFTypeDictionaryKeyCallBacks,
+                                                   &kCFTypeDictionaryValueCallBacks);
+        data = CFPropertyListCreateData(NULL, plist, kCFPropertyListXMLFormat_v1_0, 0, NULL);
+        CFRelease(plist);
+        CFRelease(apps);
+        if (data != NULL) {
+            done = accessibility_write_file(ACCESSIBILITY_TRUSTED_FILE, CFDataGetBytePtr(data),
+                                            (size_t)CFDataGetLength(data)) == 0;
+            CFRelease(data);
+        }
+    }
+    if (text != NULL)
+        CFRelease(text);
+    if (requirement != NULL)
+        CFRelease(requirement);
+    if (staticCode != NULL)
+        CFRelease(staticCode);
+    if (code != NULL)
+        CFRelease(code);
+    CFRelease(attributes);
+    CFRelease(auditData);
+    return done;
+}
+
+static bool grant(const audit_token_t *sender, const axw_msg_t *m) {
+    axw_grant_t request;
+
+    if (!isAgent(*sender)) {
+        syslog(LOG_WARNING, "pid %d is not the agent: nothing is granted", audit_token_to_pid(*sender));
+        return false;
+    }
+    if (m->data.size != sizeof(request) || m->data.address == NULL)
+        return false;
+    memcpy(&request, m->data.address, sizeof(request));
+    if (!authorized(request.authorization) || !grantProcess(&request.app))
+        return false;
+    syslog(LOG_NOTICE, "granted to pid %d", audit_token_to_pid(request.app));
+    reload();
+    return true;
+}
+
 /* ---- Requests to ask the user ---- */
 
 /* Kept for the window that asks (the main lane's; accessibilityctl
@@ -558,6 +714,19 @@ static void handle(axw_rcv_t *buf) {
         mach_msg_destroy(h);
         if (replyType == MACH_MSG_TYPE_MOVE_SEND_ONCE)
             reply(replyPort, replyType, trusted ? 1 : 0);
+        else if (MACH_PORT_VALID(replyPort))
+            mach_port_deallocate(mach_task_self(), replyPort);
+        break;
+    }
+    case AXW_OP_GRANT: {
+        mach_port_t replyPort = h->msgh_remote_port;
+        mach_msg_type_name_t replyType = MACH_MSGH_BITS_REMOTE(h->msgh_bits);
+        bool granted = grant(&token, m);
+        h->msgh_remote_port = MACH_PORT_NULL;
+        h->msgh_bits &= ~MACH_MSGH_BITS_REMOTE_MASK;
+        mach_msg_destroy(h);
+        if (replyType == MACH_MSG_TYPE_MOVE_SEND_ONCE)
+            reply(replyPort, replyType, granted ? 1 : 0);
         else if (MACH_PORT_VALID(replyPort))
             mach_port_deallocate(mach_task_self(), replyPort);
         break;
