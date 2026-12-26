@@ -8,3 +8,12 @@
 "Cancel" = "Cancelar";
 "Unlock" = "Desbloquear";
 "An application" = "Una aplicación";
+"an item" = "un elemento";
+"“%@” wants to use “%@” from your keychain." = "«%@» quiere usar «%@» de tu llavero.";
+"Another application saved this item." = "Este elemento lo guardó otra aplicación.";
+"The application says: “%@”" = "La aplicación dice: «%@»";
+"Enter your login password to allow it." = "Escribe tu contraseña de inicio de sesión para permitirlo.";
+"Do you want to allow it?" = "¿Quieres permitirlo?";
+"Deny" = "Denegar";
+"Allow" = "Permitir";
+"Always Allow" = "Permitir siempre";
