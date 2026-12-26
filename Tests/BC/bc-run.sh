@@ -463,6 +463,9 @@ action_VLC() {
 	echo "a sound file opened, its name on the window"
 }
 
+# Its first launch shows two windows, its Highlights and, later, the welcome
+# window: both there before the windows are counted.
+ready_IINA() { wait_for 40 more_than 1; settle; }
 action_IINA() {
 	# The silent WAV of VLC's check, opened as from Files: IINA's player
 	# window takes the file's name while it plays.
