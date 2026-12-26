@@ -36,6 +36,17 @@ static BOOL curveIsFlat(CGFloat desiredFlatness, CGPoint start, CGPoint cp1, CGP
         return (ux+uy <= desiredFlatness);
 }
 
+/* Minkar: a quadratic segment as the cubic that draws the same curve (its
+   control points two thirds of the way from each end to the quadratic's
+   one); a font's TrueType outlines are made of them. */
+static void appendQuadratic(NSBezierPath *path,CGPoint control,CGPoint end) {
+   CGPoint start=[path currentPoint];
+   CGPoint c1=CGPointMake(start.x+2.0/3.0*(control.x-start.x),start.y+2.0/3.0*(control.y-start.y));
+   CGPoint c2=CGPointMake(end.x+2.0/3.0*(control.x-end.x),end.y+2.0/3.0*(control.y-end.y));
+
+   [path curveToPoint:end controlPoint1:c1 controlPoint2:c2];
+}
+
 static void CGPathConverter( void* info, const CGPathElement* element )
 {
         NSBezierPath* bezier = (NSBezierPath*)info;
@@ -52,7 +63,7 @@ static void CGPathConverter( void* info, const CGPathElement* element )
                         break;
 
                 case kCGPathElementAddQuadCurveToPoint:
-//                      [bezier quadraticCurveToPoint:*(CGPoint*) &element->points[1] controlPoint:*(CGPoint*) &element->points[0]];
+                        appendQuadratic(bezier,element->points[0],element->points[1]);
                         break;
 
                 case kCGPathElementAddCurveToPoint:
@@ -696,6 +707,7 @@ static void cgApplier(void *info,const CGPathElement *element) {
      break;
 
     case kCGPathElementAddQuadCurveToPoint:
+     appendQuadratic(self,element->points[0],element->points[1]);
      break;
 
     case kCGPathElementAddCurveToPoint:
@@ -836,56 +848,70 @@ static inline CGFloat degreesToRadians(CGFloat degrees){
         CGFontRelease(cgFont);
 }
 
--(void)appendBezierPathWithGlyphs:(NSGlyph *)glyphs count:(NSUInteger)count inFont:(NSFont *)font {
-        int i;
-   for (i = 0; i < count; ++i) {
-                [self appendBezierPathWithGlyph:glyphs[i] inFont:font];
-        }
-}
+/* Minkar: glyphs laid out from the current point, one after another:
+   each outline moved to its place and the point moved on by the glyph's
+   advance from the font itself (NSFont's getAdvancements:), then left
+   after the last glyph (the appendBezierPathWithGlyphs:count:inFont: and
+   appendBezierPathWithCGGlyphs:count:inFont: pages: the glyphs are laid
+   out from the current point). The font's CTFont is made once, as
+   appendBezierPathWithGlyph: makes it. The glyphs are taken in pieces of
+   a fixed size, so nothing on the stack grows with their number. */
+#define GLYPH_PIECE 256
 
-/* Minkar: the font's CTFont made once, as appendBezierPathWithGlyph:
-   makes it; each outline moved to its place, and the advances from the
-   font itself (NSFont's getAdvancements:). */
--(void)appendBezierPathWithCGGlyphs:(const CGGlyph *)glyphs count:(NSInteger)count inFont:(NSFont *)font {
+static void appendGlyphs(NSBezierPath *self,const NSGlyph *glyphs,const CGGlyph *cgGlyphs,NSUInteger count,NSFont *font) {
    CGFontRef  cgFont;
    CTFontRef  fontRef=NULL;
-   NSPoint    point=[self currentPoint];
-   NSInteger  i;
+   NSPoint    point;
+   NSUInteger done,i;
 
-   if(glyphs==NULL || count<=0 || font==nil)
+   if((glyphs==NULL && cgGlyphs==NULL) || count==0 || font==nil)
     return;
-   NSGlyph nsGlyphs[count];
-   NSSize  advances[count];
-
-   for(i=0;i<count;i++)
-    nsGlyphs[i]=glyphs[i];
-   [font getAdvancements:advances forGlyphs:nsGlyphs count:count];
+   point=[self currentPoint];
    cgFont=CGFontCreateWithFontName((CFStringRef)[font fontName]);
    if(cgFont!=NULL)
     fontRef=CTFontCreateWithGraphicsFont(cgFont,[font pointSize],NULL,NULL);
    if(fontRef==NULL)
     NSLog(@"Can't create CTFont %@",[font fontName]);
-   for(i=0;i<count;i++){
-    if(fontRef!=NULL){
-     CGPathRef outline=CTFontCreatePathForGlyph(fontRef,glyphs[i],NULL);
+   for(done=0;done<count;){
+    NSUInteger n=MIN((NSUInteger)GLYPH_PIECE,count-done);
+    NSGlyph    piece[GLYPH_PIECE];
+    NSSize     advances[GLYPH_PIECE];
 
-     if(outline!=NULL){
-      NSBezierPath      *path=[NSBezierPath bezierPathWithCGPath:outline];
-      NSAffineTransform *place=[NSAffineTransform transform];
+    for(i=0;i<n;i++)
+     piece[i]=(glyphs!=NULL)?glyphs[done+i]:cgGlyphs[done+i];
+    [font getAdvancements:advances forGlyphs:piece count:n];
+    for(i=0;i<n;i++){
+     if(fontRef!=NULL){
+      CGPathRef outline=CTFontCreatePathForGlyph(fontRef,(CGGlyph)piece[i],NULL);
 
-      [place translateXBy:point.x yBy:point.y];
-      [path transformUsingAffineTransform:place];
-      [self appendBezierPath:path];
-      CGPathRelease(outline);
+      if(outline!=NULL){
+       NSBezierPath      *path=[NSBezierPath bezierPathWithCGPath:outline];
+       NSAffineTransform *place=[NSAffineTransform transform];
+
+       [place translateXBy:point.x yBy:point.y];
+       [path transformUsingAffineTransform:place];
+       [self appendBezierPath:path];
+       CGPathRelease(outline);
+      }
      }
+     point.x+=advances[i].width;
+     point.y+=advances[i].height;
     }
-    point.x+=advances[i].width;
-    point.y+=advances[i].height;
+    done+=n;
    }
    [self moveToPoint:point];
    if(fontRef!=NULL)
     CFRelease(fontRef);
    CGFontRelease(cgFont);
+}
+
+-(void)appendBezierPathWithGlyphs:(NSGlyph *)glyphs count:(NSUInteger)count inFont:(NSFont *)font {
+   appendGlyphs(self,glyphs,NULL,count,font);
+}
+
+-(void)appendBezierPathWithCGGlyphs:(const CGGlyph *)glyphs count:(NSInteger)count inFont:(NSFont *)font {
+   if(count>0)
+    appendGlyphs(self,NULL,glyphs,(NSUInteger)count,font);
 }
 
 -(void)appendBezierPathWithPackedGlyphs:(const char *)packed {
