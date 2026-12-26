@@ -62,6 +62,8 @@ SUBDIR += fontcache
 # links or web pages (launchservicesd/DefaultAppRequest.h).
 SUBDIR += launchservicesd/DefaultAppAgent
 SUBDIR += accessibilityd/AccessibilityAgent
+# Whether apps may notify and record, and the window that asks (ADR 0010).
+SUBDIR += permissionsd permissionsd/PermissionAgent
 # The desktop session apps loginwindow starts (Phase 5): the Dock and
 # the desktop (Atlas.md, D1), Files, the file manager (K1), and the Menu Extras
 # (Atlas.md, MB1).

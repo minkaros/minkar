@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: BSD-2-Clause
+     Copyright (c) 2026 The Minkar contributors
+     Part of Minkar. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>org.minkar.permissionagent</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/System/Library/CoreServices/PermissionAgent.app/Contents/MacOS/PermissionAgent</string>
+	</array>
+	<!-- Asks whether an application may show notifications or use the
+	     microphone (main.m, ADR 0010): in the user's session, started by
+	     the first that asks. -->
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>MachServices</key>
+	<dict>
+		<key>org.minkar.permissionagent</key>
+		<true/>
+	</dict>
+</dict>
+</plist>
