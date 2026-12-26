@@ -1,5 +1,6 @@
 #import <QuartzCore/CAAnimation.h>
 #import <QuartzCore/CATransaction.h>
+#import <QuartzCore/CALayer.h>
 #import <Foundation/NSRaise.h>
 #import <Foundation/NSValue.h>
 #import <objc/runtime.h>
@@ -37,6 +38,13 @@ NSString *const kCAFillModeRemoved=@"removed";
 
 /* A layer keeps a copy of what it is given: its delegate, timing and
  * fill go with it. */
+/* CAAction: an animation run for a layer's change is added to the layer
+   for that key (CAAnimation's page). */
+-(void)runActionForKey:(NSString *)event object:(id)anObject arguments:(NSDictionary *)dict {
+   if([anObject isKindOfClass:[CALayer class]])
+    [(CALayer *)anObject addAnimation:self forKey:event];
+}
+
 -copyWithZone:(NSZone *)zone {
    CAAnimation *copy=[[[self class] allocWithZone:zone] init];
 

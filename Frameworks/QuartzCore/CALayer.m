@@ -10,6 +10,7 @@
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSNull.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -452,8 +453,9 @@ static char shadowPathKey;
    if(_context!=nil && animation==nil && ![CATransaction disableActions]){
     id action=[self actionForKey:@"position"];
     
-    if(action!=nil)
-     [self addAnimation:action forKey:@"position"];
+    /* NSNull: no action (actionForKey:'s page). */
+    if(action!=nil && action!=(id)[NSNull null])
+     [action runActionForKey:@"position" object:self arguments:nil];
    }
    
    _position=value;
@@ -470,8 +472,9 @@ static char shadowPathKey;
    if(_context!=nil && animation==nil && ![CATransaction disableActions]){
     id action=[self actionForKey:@"bounds"];
 
-    if(action!=nil)
-     [self addAnimation:action forKey:@"bounds"];
+    /* NSNull: no action (actionForKey:'s page). */
+    if(action!=nil && action!=(id)[NSNull null])
+     [action runActionForKey:@"bounds" object:self arguments:nil];
    }
    
    if(_needsDisplayOnBoundsChange && !CGSizeEqualToSize(_bounds.size,value.size))
@@ -523,8 +526,9 @@ static char shadowPathKey;
    if(_context!=nil && animation==nil && ![CATransaction disableActions]){
     id action=[self actionForKey:@"opacity"];
 
-    if(action!=nil)
-     [self addAnimation:action forKey:@"opacity"];
+    /* NSNull: no action (actionForKey:'s page). */
+    if(action!=nil && action!=(id)[NSNull null])
+     [action runActionForKey:@"opacity" object:self arguments:nil];
    }
 
    _opacity=value;
