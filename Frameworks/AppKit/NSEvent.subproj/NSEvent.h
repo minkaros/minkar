@@ -379,6 +379,16 @@ typedef NS_ENUM(short, NSEventSubtype) {
 @property (readonly) NSInteger absoluteZ;
 @property (readonly) NSUInteger capabilityMask;
 @property (readonly) NSUInteger vendorPointingDeviceType;
+@property (readonly) NSInteger absoluteX;
+@property (readonly) NSInteger absoluteY;
+@property (readonly) NSUInteger buttonMask;
+@property (readonly) id vendorDefined;
+@property (readonly) NSUInteger vendorID;
+@property (readonly) NSUInteger tabletID;
+@property (readonly) NSUInteger pointingDeviceID;
+@property (readonly) NSUInteger systemTabletID;
+@property (readonly) NSUInteger pointingDeviceSerialNumber;
+@property (readonly) unsigned long long uniqueID;
 
 @property (readonly, copy) NSString *characters;
 @property (readonly, copy) NSString *charactersIgnoringModifiers;
