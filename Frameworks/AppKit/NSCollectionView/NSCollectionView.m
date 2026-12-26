@@ -5,6 +5,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+#import <objc/runtime.h>
 #import <AppKit/NSCollectionView.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSRaise.h>
@@ -103,6 +104,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 -(void)setAllowsMultipleSelection:(BOOL)value {
    _allowsMultipleSelection=value;
+}
+
+static char disallowsEmptySelectionKey;
+
+-(BOOL)allowsEmptySelection {
+   return ![objc_getAssociatedObject(self,&disallowsEmptySelectionKey) boolValue];
+}
+
+/* It is about what the user does, and the mouse does not select items here
+   yet: kept, and said when it would matter. */
+-(void)setAllowsEmptySelection:(BOOL)value {
+   if(!value)
+    NSUnimplementedMethod();
+   objc_setAssociatedObject(self,&disallowsEmptySelectionKey,value?nil:[NSNumber numberWithBool:YES],OBJC_ASSOCIATION_RETAIN);
 }
 
 -(void)setSelectionIndexes:(NSIndexSet *)value {
