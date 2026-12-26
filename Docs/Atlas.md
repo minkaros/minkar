@@ -340,7 +340,10 @@ of the designated apps (group cr/accessibility).
 - **Administration.** `/usr/sbin/accessibilityctl` (root only): `grant PATH`,
   `revoke PATH|IDENTIFIER`, `reset`, `list`, `requests`. It writes the file atomically and
   tells accessibilityd.
-- **Not done:** the settings pane that lists and withdraws the permission, a screen reader, event taps,
+- **Taking it away.** System Preferences, Applications, Permissions lists who has it and takes it
+  away at once, with no password (`AXW_OP_LIST`, `AXW_OP_REVOKE`: accessibilityd answers them to
+  System Preferences, known by its code signature, and to root).
+- **Not done:** a screen reader, event taps,
   text markers, apps of Minkar's that do not use AppKit.
 - **Tests:** `/usr/local/tests/accessibility/ax-test.sh` with its own app and client
   (`CoreServices/accessibilityd/tests`), run as root in the desktop session.

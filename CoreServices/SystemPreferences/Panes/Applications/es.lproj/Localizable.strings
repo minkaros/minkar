@@ -20,4 +20,8 @@
 "Item" = "Elemento";
 "Add" = "Añadir";
 "To hide an app when you log in, select Hide next to it." = "Para ocultar una app al iniciar sesión, marca «Ocultar» junto a ella.";
-"What each app may reach (the network, your folders, devices, notifications, the screen…) will be chosen here." = "Aquí se elegirá a qué puede acceder cada app (la red, tus carpetas, los dispositivos, las notificaciones, la pantalla…).";
+"These apps may control this computer (accessibility):" = "Estas apps pueden controlar este ordenador (accesibilidad):";
+"App" = "App";
+"Where it was" = "Dónde estaba";
+"An app that needs it asks you when you use it." = "Si una app lo necesita, te lo pide al usarla.";
+"What else each app may reach (your folders, devices, notifications…) will be chosen here." = "Aquí se elegirá a qué más puede acceder cada app (tus carpetas, los dispositivos, las notificaciones…).";
