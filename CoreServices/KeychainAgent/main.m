@@ -8,7 +8,9 @@
  * in the user's session, and it asks the user for the login password. The
  * password goes to keychaind and nowhere else; the application only learns
  * whether the keychain was unlocked, and asks keychaind again. Applications
- * that ask at the same time wait for the one window.
+ * that ask at the same time wait for the one window, which keeps its text
+ * and its answer. The application's name is shown as clean, short text
+ * (../launchservicesd/SystemPromptText.h).
  */
 
 #import <AppKit/AppKit.h>
@@ -19,6 +21,7 @@
 #include <xpc/xpc.h>
 #include <xpc/launchd.h>
 #include "KeychainItem.h"
+#include "../launchservicesd/SystemPromptText.h"
 
 extern int xpc_pipe_receive_request(mach_port_t, xpc_object_t *, mach_port_t *, uint64_t *);
 extern int xpc_pipe_send_reply(xpc_object_t, mach_port_t, uint64_t);
@@ -53,20 +56,15 @@ static BOOL isUnlocked(void)
     return askService("state", NULL, &state) == 0 && state == KEYCHAIN_UNLOCKED;
 }
 
-/* The application as the user knows it: its bundle's name, else its file's. */
+/* The application as the user knows it: its bundle's name, else its
+   file's; clean. */
 static NSString *nameOf(pid_t pid)
 {
     char path[PROC_PIDPATHINFO_MAXSIZE] = "";
-    if (proc_pidpath(pid, path, sizeof(path)) <= 0)
+    if (pid <= 0 || proc_pidpath(pid, path, sizeof(path)) <= 0)
         return text(@"An application");
-    NSString *p = @(path);
-    for (NSString *b = p; [b length] > 1; b = [b stringByDeletingLastPathComponent])
-        if ([[b pathExtension] isEqualToString:@"app"]) {
-            NSBundle *bundle = [NSBundle bundleWithPath:b];
-            return [bundle objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?:
-                [bundle objectForInfoDictionaryKey:@"CFBundleName"] ?: [[b lastPathComponent] stringByDeletingPathExtension];
-        }
-    return [p lastPathComponent];
+    NSString *p = [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path length:strlen(path)];
+    return SPTNameForPath(p, NULL) ?: text(@"An application");
 }
 
 @interface UnlockWindow : NSObject
@@ -92,7 +90,12 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     return field;
 }
 
-- (void)cancel:(id)sender { [NSApp stopModalWithCode:NSModalResponseCancel]; }
+/* Only this window's own session is stopped. */
+- (void)cancel:(id)sender
+{
+    if ([NSApp modalWindow] == _panel)
+        [NSApp stopModalWithCode:NSModalResponseCancel];
+}
 
 - (void)unlock:(id)sender
 {
@@ -100,7 +103,8 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     [_password setStringValue:@""];
     if (status == 0) {
         _unlocked = YES;
-        [NSApp stopModalWithCode:NSModalResponseOK];
+        if ([NSApp modalWindow] == _panel)
+            [NSApp stopModalWithCode:NSModalResponseOK];
         return;
     }
     os_log_info(OS_LOG_DEFAULT, "keychain agent: not unlocked (%lld)", status);
@@ -109,6 +113,7 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
             text(@"If an administrator changed your password, enter the one before.")] :
         text(@"Your keychain could not be opened.")];
     [_message setTextColor:[NSColor systemRedColor]];
+    SPTGrowLabels(_panel, @[ _message ]);
     [_panel makeFirstResponder:_password];
 }
 
@@ -124,8 +129,11 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     [lock setImage:[NSImage imageNamed:NSImageNameLockLockedTemplate] ?: [NSImage imageNamed:NSImageNameCaution]];
     [lock setImageScaling:NSImageScaleProportionallyUpOrDown];
     [content addSubview:lock];
-    [content addSubview:label([NSString stringWithFormat:text(@"%@ wants to use your keychain."), application],
-                              NSMakeRect(92, 140, 330, 20), [NSFont boldSystemFontOfSize:13])];
+    NSFont *titleFont = [NSFont boldSystemFontOfSize:13];
+    NSTextField *title = label([NSString stringWithFormat:text(@"%@ wants to use your keychain."),
+                                   SPTFitWidth(application, titleFont, 200)],
+                               NSMakeRect(92, 140, 330, 20), titleFont);
+    [content addSubview:title];
     _message = label(text(@"Your keychain is locked. Enter your login password to unlock it."), NSMakeRect(92, 98, 330, 36),
                      [NSFont systemFontOfSize:11]);
     [content addSubview:_message];
@@ -143,7 +151,8 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     [ok setKeyEquivalent:@"\r"];
     [content addSubview:ok];
     [_panel setInitialFirstResponder:_password];
-    [_panel center];
+    /* However long the text, it does not reach the field and buttons. */
+    SPTGrowLabels(_panel, @[ _message, title ]);
     [NSApp activateIgnoringOtherApps:YES];
     [_panel makeKeyAndOrderFront:nil];
     [_panel makeFirstResponder:_password];
