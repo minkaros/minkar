@@ -66,6 +66,11 @@ static void evaluate(void *info,CGFloat const *input,CGFloat *output) {
 }
 
 
+/* Immutable (NSGradient's page: NSCopying): a copy is the object itself. */
+-copyWithZone:(NSZone *)zone {
+   return [self retain];
+}
+
 -initWithStartingColor:(NSColor *)startingColor endingColor:(NSColor *)endingColor {
    NSArray *colors=[NSArray arrayWithObjects:startingColor,endingColor,nil];
    CGFloat  locations[2]={0.0,1.0};

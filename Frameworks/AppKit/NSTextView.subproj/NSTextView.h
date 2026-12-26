@@ -22,6 +22,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSParagraphStyle.h>
 #import <Foundation/NSTextCheckingResult.h>
 #import <AppKit/NSTextContent.h>
+#import <AppKit/NSUserInterfaceValidation.h>
 
 @class NSTextStorage, NSLayoutManager, NSTextContainer, NSUndoManager;
 @class NSRulerView, NSRulerMarker;
@@ -55,7 +56,7 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 
 @class NSUndoTyping;
 
-@interface NSTextView : NSText <NSTextInput, NSTextInputClient> {
+@interface NSTextView : NSText <NSTextInput, NSTextInputClient, NSUserInterfaceValidations> {
     NSTextStorage *_textStorage;
     NSTextContainer *_textContainer;
     NSSize _textContainerInset;

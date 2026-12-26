@@ -14,7 +14,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @class NSMenu, NSImage, NSAttributedString;
 
 NS_SWIFT_UI_ACTOR
-@interface NSMenuItem : NSObject <NSCopying, NSValidatedUserInterfaceItem> {
+@interface NSMenuItem : NSObject <NSCopying, NSCoding, NSValidatedUserInterfaceItem, NSUserInterfaceItemIdentification> {
     NSMenu *_menu;
     NSString *_title;
     NSAttributedString *_atitle;

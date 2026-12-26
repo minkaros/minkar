@@ -4470,6 +4470,14 @@ void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *
     [[self undoManager] redo];
 }
 
+/* NSUserInterfaceValidations: a menu item is validated as validateMenuItem:
+   does; any other item (a toolbar item) is enabled. */
+-(BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item {
+   if([(id)item isKindOfClass:[NSMenuItem class]])
+    return [self validateMenuItem:(NSMenuItem *)item];
+   return YES;
+}
+
 -(BOOL)validateMenuItem:(NSMenuItem *)item {
     if ([item action] == @selector(toggleFullScreen:)) {
         NSString *key = objc_getAssociatedObject(self, &fullScreenFrameKey) != nil ? @"Exit Full Screen" : @"Enter Full Screen";

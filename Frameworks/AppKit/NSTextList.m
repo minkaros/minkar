@@ -16,6 +16,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return self;
 }
 
+/* NSCopying (NSTextList's page): a list with the same format and options. */
+-copyWithZone:(NSZone *)zone {
+   return [[[self class] allocWithZone:zone] initWithMarkerFormat:_markerFormat options:_options];
+}
+
 -(void)dealloc {
    [_markerFormat release];
    [super dealloc];

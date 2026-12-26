@@ -29,7 +29,7 @@ typedef NS_OPTIONS(NSUInteger, NSTrackingAreaOptions) {
 } NS_SWIFT_NAME(NSTrackingArea.Options);
 
 
-@interface NSTrackingArea : NSObject {
+@interface NSTrackingArea : NSObject <NSCopying> {
     NSRect _rect;
     NSTrackingAreaOptions _options;
     id _owner;
