@@ -822,9 +822,9 @@ for i in $(seq "$wait"); do
 	fi
 	if printf '%s\n' "$list" | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { f = 1 } END { exit !f }'; then
 		window=yes
-		# Its menu bar may come a little after its first window:
-		# up to 10 s.
-		for j in $(seq 10); do
+		# Its menu bar may come a little after its first window: up
+		# to a quarter of the wait (10 s; 30 s in the CI, without KVM).
+		for j in $(seq $((wait / 4 > 10 ? wait / 4 : 10))); do
 			sleep 1
 			/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 24 { f = 1 } END { exit !f }' && { menus=yes; break; }
 		done
@@ -869,6 +869,10 @@ exception=$(grep -m 1 -o "Terminating app due to uncaught exception.*" "$work/ou
 # Its stack, as Foundation prints it, into the gate's log (not the
 # report): where the app was when it stopped.
 [ -n "$exception" ] && sed -n '/^\*\*\* First throw call stack:/,+20p' "$work/out.txt" | sed 's/^/bc: stack /'
+# A Java virtual machine that stops writes its own report and names it last:
+# its head and the thread's stack go into the gate's log.
+jvm=$(grep -o '/[^ ]*/hs_err_pid[0-9]*\.log' "$work/out.txt" | tail -1)
+[ -f "$jvm" ] && sed -n -e '1,30p' -e '/^Stack: /,/^$/p' "$jvm" | head -80 | sed 's/^/bc: jvm /'
 crashed "$work/dmesg.before" "$pid" && last="it crashed (the kernel kept its corpse); $last"
 sleep 0.5
 if ! grep -q '^init$' "$work/dyld.txt" 2>/dev/null; then
