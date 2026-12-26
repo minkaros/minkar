@@ -321,6 +321,7 @@ SRCS = 	NSFormatter.m \
 	NSMetadata/NSMetadata.m \
 	NSUserNotification/NSUserNotification.m \
 	NotificationCenterUser.c \
+	NSUserNotification/NCPermission.c \
 	DistributedNotificationsUser.c \
 	NSPlatform.m \
 	NSPropertyList/NSOldXMLAttribute.m \
@@ -454,7 +455,8 @@ CFLAGS.NSDistantObject.m = -fobjc-arc
 CFLAGS.NSConnection.m = -fobjc-arc
 CFLAGS.NSSubscripting.m = -fobjc-arc
 CFLAGS.NSCollectionBlocks.m = -fobjc-arc
-CFLAGS.NSUserNotification.m = -fobjc-arc -I${.OBJDIR} -I${.CURDIR}/NSUserNotification
+CFLAGS.NSUserNotification.m = -fobjc-arc -I${.OBJDIR} -I${.CURDIR}/NSUserNotification \
+	-I${ROOT_SOURCE_DIR}/CoreServices/permissionsd
 CFLAGS.NSJSONSerialization.m = -fobjc-arc
 CFLAGS.NSCache.m = -fobjc-arc
 CFLAGS.NSProgress.m = -fobjc-arc
@@ -512,6 +514,8 @@ NotificationCenterUser.c NotificationCenterUser.h: ${.CURDIR}/NSUserNotification
 	    -server /dev/null -sheader /dev/null ${.ALLSRC}
 NSUserNotification.o NotificationCenterUser.o: NotificationCenterUser.h
 CFLAGS.NotificationCenterUser.c = -I${.CURDIR}/NSUserNotification -fvisibility=hidden
+# Asking permissionsd (ADR 0010): its messages are CoreServices'.
+CFLAGS.NCPermission.c = -I${ROOT_SOURCE_DIR}/CoreServices/permissionsd -fvisibility=hidden
 
 # The client side of distnoted's MIG interface (NSDistributedNotificationCenter).
 CLEANFILES += DistributedNotificationsUser.c DistributedNotificationsUser.h
