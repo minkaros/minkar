@@ -825,9 +825,10 @@ for i in $(seq "$wait"); do
 	fi
 	if printf '%s\n' "$list" | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { f = 1 } END { exit !f }'; then
 		window=yes
-		# Its menu bar may come a little after its first window: up
-		# to a quarter of the wait (10 s; 30 s in the CI, without KVM).
-		for j in $(seq $((wait / 4 > 10 ? wait / 4 : 10))); do
+		# Its menu bar may come a little after its first window, which
+		# may be a picture shown while it starts (LibreOffice): up to
+		# 10 s, or the whole wait on a slow machine.
+		for j in $(seq $((slow > 1 ? wait : 10))); do
 			sleep 1
 			/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 24 { f = 1 } END { exit !f }' && { menus=yes; break; }
 		done
