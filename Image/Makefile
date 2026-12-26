@@ -185,6 +185,9 @@ ${LOADER}: ${EFILOADER_SRC} ${EFILOADER_PATCHES:S,^,${.CURDIR}/patches/,}
 .for t in llvm-ar ld.lld lld llvm-objcopy
 	ln -sf ${TOOLS}/${t} ${EFILOADER_TOOLS}/${t}
 .endfor
+	# edksetup.sh reloads what its last run saved, with that build tree's
+	# paths: a cache copied from another tree would not find "build".
+	rm -f ${EFILOADER_SRC}/Conf/BuildEnv.sh
 	cd ${EFILOADER_SRC} && env -u WORKSPACE -u EDK_TOOLS_PATH -u MAKEFLAGS \
 	    CLANG_BIN=${EFILOADER_TOOLS}/ \
 	    CPATH=${MINKAR_SDKROOT}/System/Library/Frameworks/Kernel.framework/Versions/A/Headers:${MINKAR_SDKROOT}/usr/include \
