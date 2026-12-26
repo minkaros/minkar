@@ -21,9 +21,10 @@ CGFontRef CGFontCreateWithFontName(CFStringRef name) {
 }
 
 /* A font from a platform font reference (an ATSFontRef). Minkar has no
-   Apple Type Services fonts, so no reference can name one: NULL, as the
-   function gives for a reference it cannot use. */
-/* Minkar has no platform font references (ATS) to make a font from. */
+   Apple Type Services fonts, and nothing in it gives out such a reference,
+   so none can name a font: NULL, as the function gives for a reference it
+   cannot use. A caller that has one expects a font Minkar cannot make, so
+   the first call is still reported, as a noisy stub. */
 CGFontRef CGFontCreateWithPlatformFont(void *platformFontReference) {
    (void)platformFontReference;
    MINKAR_STUB();
