@@ -191,6 +191,28 @@ static inline NSString *SPTNameForPath(NSString *path, NSString **bundlePath)
     return SPTCleanText([path lastPathComponent], SPT_MAX_CHARACTERS);
 }
 
+/* Applications' names for a menu, in the order of their identifiers: each
+   one the application's own text, so on one clean line, and followed by the
+   identifier when two are the same, so one cannot pass for the other. */
+static inline NSArray<NSString *> *SPTMenuNames(NSArray<NSString *> *identifiers)
+{
+    NSMutableArray *names = [NSMutableArray array];
+    NSCountedSet *seen = [NSCountedSet set];
+    for (NSString *identifier in identifiers) {
+        NSURL *url = [[NSWorkspace sharedWorkspace] URLForApplicationWithBundleIdentifier:identifier];
+        NSString *name = url != nil ? [[NSFileManager defaultManager] displayNameAtPath:[url path]] : identifier;
+        if ([[name pathExtension] isEqual:@"app"])
+            name = [name stringByDeletingPathExtension];
+        name = SPTCleanText(name, SPT_MAX_CHARACTERS) ?: SPTCleanText(identifier, SPT_MAX_PROMPT) ?: @"?";
+        [names addObject:name];
+        [seen addObject:[name lowercaseString]];
+    }
+    for (NSUInteger i = 0; i < [names count]; i++)
+        if ([seen countForObject:[names[i] lowercaseString]] > 1)
+            names[i] = [NSString stringWithFormat:@"%@ (%@)", names[i], SPTCleanText(identifiers[i], SPT_MAX_PROMPT) ?: @"?"];
+    return names;
+}
+
 /* Each label as tall as its text needs at its width: the window grows by
    what is added, and what is above the label moves up with it, so nothing
    overlaps and the buttons below stay where they are. The labels' cells

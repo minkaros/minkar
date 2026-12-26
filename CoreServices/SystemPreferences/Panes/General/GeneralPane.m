@@ -33,6 +33,7 @@
 extern NSColor *_NSAppearanceThemeColor(NSString *key);
 #include <CoreServices/CoreServices.h>
 #include <os/log.h>
+#include "../../../launchservicesd/SystemPromptText.h"
 
 @interface GeneralPane : NSPreferencePane
 @end
@@ -468,13 +469,12 @@ static NSBox *separator(CGFloat y)
     for (NSString *identifier in ids) {
         if ([kept containsObject:identifier])
             continue;
-        NSURL *url = [[NSWorkspace sharedWorkspace] URLForApplicationWithBundleIdentifier:identifier];
-        NSString *name = url != nil ? [[NSFileManager defaultManager] displayNameAtPath:[url path]] : identifier;
-        if ([[name pathExtension] isEqual:@"app"])
-            name = [name stringByDeletingPathExtension];
-        [_browser addItemWithTitle:name];
         [kept addObject:identifier];
     }
+    /* Not the button's addItemWithTitle:, which takes out an item of the
+       same title: the items and _browsers go in step. */
+    for (NSString *name in SPTMenuNames(kept))
+        [[_browser menu] addItemWithTitle:name action:NULL keyEquivalent:@""];
     _browsers = kept;
     if (kept.count == 0)
         [_browser addItemWithTitle:[self text:@"None"]];

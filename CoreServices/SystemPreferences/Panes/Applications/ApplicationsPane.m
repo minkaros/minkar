@@ -18,6 +18,7 @@
 #import <Cocoa/Cocoa.h>
 #import <PreferencePanes/PreferencePanes.h>
 #import <CoreServices/CoreServices.h>
+#include "../../../launchservicesd/SystemPromptText.h"
 
 static const CGFloat kWidth = 668, kHeight = 470;
 
@@ -71,7 +72,9 @@ static NSURL *appURL(NSString *bundleID)
 static NSString *appName(NSURL *url)
 {
     NSString *name = [[NSFileManager defaultManager] displayNameAtPath:[url path]];
-    return [name hasSuffix:@".app"] ? [name stringByDeletingPathExtension] : name;
+    if ([name hasSuffix:@".app"])
+        name = [name stringByDeletingPathExtension];
+    return SPTCleanText(name, SPT_MAX_CHARACTERS) ?: @"?";
 }
 
 @interface ApplicationsPane : NSPreferencePane <NSTableViewDataSource, NSTableViewDelegate>
@@ -192,10 +195,13 @@ static NSString *appName(NSURL *url)
             continue;
         }
         [popup setEnabled:YES];
-        for (NSString *bundleID in handlers) {
+        NSArray *names = SPTMenuNames(handlers);
+        for (NSUInteger i = 0; i < [handlers count]; i++) {
+            NSString *bundleID = handlers[i];
             NSURL *url = appURL(bundleID);
-            [popup addItemWithTitle:appName(url)];
-            NSMenuItem *item = [popup lastItem];
+            /* Not the button's addItemWithTitle:, which takes out an item
+               of the same title. */
+            NSMenuItem *item = [[popup menu] addItemWithTitle:names[i] action:NULL keyEquivalent:@""];
             [item setRepresentedObject:bundleID];
             NSImage *icon = [[NSWorkspace sharedWorkspace] iconForFile:[url path]];
             [icon setSize:NSMakeSize(16, 16)];
@@ -296,7 +302,9 @@ static NSString *appName(NSURL *url)
         return @([hidden boolValue]);
     }
     NSString *name = CFBridgingRelease(LSSharedFileListItemCopyDisplayName(item));
-    return [name hasSuffix:@".app"] ? [name stringByDeletingPathExtension] : name;
+    if ([name hasSuffix:@".app"])
+        name = [name stringByDeletingPathExtension];
+    return SPTCleanText(name, SPT_MAX_CHARACTERS) ?: @"?";
 }
 
 - (void)tableView:(NSTableView *)table setObjectValue:(id)value forTableColumn:(NSTableColumn *)column
