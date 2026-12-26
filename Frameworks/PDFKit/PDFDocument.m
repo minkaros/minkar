@@ -102,6 +102,106 @@ static void collectNumberTree(CGPDFDictionaryRef node, NSMutableArray *entries, 
         }
 }
 
+/* ---- printing ---- */
+
+/* What a print operation prints: the document's pages one below the
+   other, each in a cell the size of the paper's printable area (the
+   paper less its margins, where NSView's printing puts a page's
+   content), so that page n of the operation is cell n. */
+@interface PDFDocumentPrintView : NSView
+- (instancetype)initWithDocument:(PDFDocument *)document printInfo:(NSPrintInfo *)printInfo scalingMode:(PDFPrintScalingMode)scaleMode autoRotate:(BOOL)doRotate;
+@end
+
+@implementation PDFDocumentPrintView {
+    PDFDocument *_document;
+    NSSize _cell;
+    PDFPrintScalingMode _scaleMode;
+    BOOL _autoRotate;
+}
+
+- (instancetype)initWithDocument:(PDFDocument *)document printInfo:(NSPrintInfo *)printInfo scalingMode:(PDFPrintScalingMode)scaleMode autoRotate:(BOOL)doRotate {
+    NSSize paper = printInfo.paperSize;
+
+    if (paper.width <= 0 || paper.height <= 0)
+        paper = NSMakeSize(612, 792);
+    _cell = NSMakeSize(MAX(1, paper.width - printInfo.leftMargin - printInfo.rightMargin),
+                       MAX(1, paper.height - printInfo.topMargin - printInfo.bottomMargin));
+    if ((self = [super initWithFrame:NSMakeRect(0, 0, _cell.width, _cell.height * MAX((NSUInteger)1, document.pageCount))]) == nil)
+        return nil;
+    _document = document;
+    _scaleMode = scaleMode;
+    _autoRotate = doRotate;
+    return self;
+}
+
+- (BOOL)isFlipped {
+    return YES;
+}
+
+- (BOOL)knowsPageRange:(NSRangePointer)range {
+    *range = NSMakeRange(1, _document.pageCount);
+    return YES;
+}
+
+- (NSRect)rectForPage:(NSInteger)page {
+    return NSMakeRect(0, (page - 1) * _cell.height, _cell.width, _cell.height);
+}
+
+/* Page index in its cell: its crop box (as shown), turned a quarter when
+   autoRotate is on and the page and the cell are not both upright or both
+   wide, scaled as the mode says and centered. */
+- (void)_drawPageAtIndex:(NSUInteger)index inContext:(CGContextRef)context {
+    PDFPage *page = [_document pageAtIndex:index];
+    CGRect box = [page boundsForBox:kPDFDisplayBoxCropBox];
+    NSInteger angle = ((page.rotation % 360) + 360) % 360;
+    CGSize size = (angle == 90 || angle == 270) ? CGSizeMake(box.size.height, box.size.width) : box.size;
+    CGSize drawn;
+    CGFloat scale = 1;
+    BOOL turn;
+
+    if (page == nil || size.width <= 0 || size.height <= 0)
+        return;
+    turn = _autoRotate && ((size.width > size.height) != (_cell.width > _cell.height));
+    drawn = turn ? CGSizeMake(size.height, size.width) : size;
+    if (_scaleMode == kPDFPrintPageScaleToFit || _scaleMode == kPDFPrintPageScaleDownToFit) {
+        scale = MIN(_cell.width / drawn.width, _cell.height / drawn.height);
+        if (_scaleMode == kPDFPrintPageScaleDownToFit)
+            scale = MIN(1, scale);
+        /* Down to a ten-thousandth, so the fitted side never overflows. */
+        scale = floor(scale * 10000) / 10000;
+    }
+    CGRect cell = CGRectMake(0, index * _cell.height, _cell.width, _cell.height);
+    /* Rounded to a thousandth of a point: the fitted side's margin is
+       then 0, not a remainder like 1e-14, which the PDF writer would put
+       in the content stream as a number PDF has no syntax for. */
+    CGRect target = CGRectMake(round((CGRectGetMinX(cell) + (_cell.width - drawn.width * scale) / 2) * 1000) / 1000,
+                               round((CGRectGetMinY(cell) + (_cell.height - drawn.height * scale) / 2) * 1000) / 1000,
+                               drawn.width * scale, drawn.height * scale);
+
+    CGContextSaveGState(context);
+    CGContextClipToRect(context, cell);
+    /* From the flipped view to the page's own space: y up, the origin at
+       the lower left of where the page goes. */
+    CGContextTranslateCTM(context, CGRectGetMinX(target), CGRectGetMaxY(target));
+    CGContextScaleCTM(context, scale, -scale);
+    if (turn)  // (x, y) -> (y, width - x): a quarter turn clockwise
+        CGContextConcatCTM(context, CGAffineTransformMake(0, -1, 1, 0, 0, size.width));
+    [page drawWithBox:kPDFDisplayBoxCropBox toContext:context];
+    CGContextRestoreGState(context);
+}
+
+- (void)drawRect:(NSRect)dirty {
+    CGContextRef context = [[NSGraphicsContext currentContext] CGContext];
+    NSUInteger count = _document.pageCount;
+    NSInteger first = (NSInteger)floor(NSMinY(dirty) / _cell.height);
+    NSInteger last = (NSInteger)ceil(NSMaxY(dirty) / _cell.height) - 1;
+
+    for (NSInteger i = MAX(0, first); i <= last && i < (NSInteger)count; i++)
+        [self _drawPageAtIndex:(NSUInteger)i inContext:context];
+}
+
+@end
+
 @implementation PDFDocument {
     CGPDFDocumentRef _documentRef;
     NSData *_data;
@@ -958,6 +1058,26 @@ static CGPDFObjectRef lookUpNameTree(CGPDFDictionaryRef node, const char *name, 
 
 - (BOOL)writeToFile:(NSString *)path {
     return [self writeToFile:path withOptions:nil];
+}
+
+- (NSPrintOperation *)printOperationForPrintInfo:(NSPrintInfo *)printInfo scalingMode:(PDFPrintScalingMode)scaleMode autoRotate:(BOOL)doRotate {
+    NSPrintInfo *info = printInfo ?: [NSPrintInfo sharedPrintInfo];
+    PDFDocumentPrintView *view;
+    NSPrintOperation *operation;
+    NSString *title;
+
+    /* What the document allows is not relaxed: a locked one has no pages
+       to draw, and one that forbids printing is not printed. */
+    if (self.isLocked || !self.allowsPrinting || self.pageCount == 0)
+        return nil;
+    view = [[PDFDocumentPrintView alloc] initWithDocument:self printInfo:info scalingMode:scaleMode autoRotate:doRotate];
+    operation = [NSPrintOperation printOperationWithView:view printInfo:info];
+    title = self.documentAttributes[PDFDocumentTitleAttribute];
+    if (title.length == 0)
+        title = self.documentURL.lastPathComponent.stringByDeletingPathExtension;
+    if (title.length != 0)
+        operation.jobTitle = title;
+    return operation;
 }
 
 @end

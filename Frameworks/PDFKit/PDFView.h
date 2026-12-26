@@ -94,6 +94,9 @@ PDFKIT_CLASS_AVAILABLE(10_4, 11_0)
 @property (nonatomic) BOOL displaysAsBook;
 @property (nonatomic) BOOL displaysRTL;
 @property (nonatomic, copy, nullable) NSColor *backgroundColor;
+/* Whether each page is drawn with a shadow under it (YES until set). */
+@property (nonatomic, readonly) BOOL pageShadowsEnabled;
+- (void)enablePageShadows:(BOOL)control;
 @property (nonatomic) PDFInterpolationQuality interpolationQuality;
 @property (nonatomic) CGFloat greekingThreshold;
 @property (nonatomic) BOOL shouldAntiAlias;

@@ -43,6 +43,19 @@ typedef NS_ENUM(NSInteger, PDFDocumentPermissions) {
     kPDFDocumentPermissionsOwner = 2
 };
 
+/* How each page is fitted to the paper when the document is printed
+   (printOperationForPrintInfo:scalingMode:autoRotate:): at its own size,
+   scaled up or down to the printable area, or only scaled down when it
+   is larger. MINKAR-INTERFACE-UNSOURCED: the documentation names the
+   three modes in this order, not their numbers; 0 to 2 in that order,
+   written from the session's knowledge of the page, without network
+   access to fetch it; to be checked by the audit. */
+typedef NS_ENUM(NSInteger, PDFPrintScalingMode) {
+    kPDFPrintPageScaleNone = 0,
+    kPDFPrintPageScaleToFit = 1,
+    kPDFPrintPageScaleDownToFit = 2
+};
+
 /* A PDF document: its pages (made as the pageClass), outline and
    attributes. */
 PDFKIT_CLASS_AVAILABLE(10_4, 11_0)
@@ -108,6 +121,13 @@ PDFKIT_CLASS_AVAILABLE(10_4, 11_0)
 - (BOOL)writeToFile:(NSString *)path withOptions:(nullable NSDictionary<PDFDocumentWriteOption, id> *)options;
 - (BOOL)writeToURL:(NSURL *)url;
 - (BOOL)writeToURL:(NSURL *)url withOptions:(nullable NSDictionary<PDFDocumentWriteOption, id> *)options;
+
+/* An operation that prints the document's pages, one page to a sheet,
+   each fitted to the printable area as scaleMode says and, with doRotate,
+   turned a quarter when that suits the paper better; running it shows the
+   print panel. printInfo nil: the shared print info. Nil when the
+   document is locked or does not allow printing. */
+- (nullable NSPrintOperation *)printOperationForPrintInfo:(nullable NSPrintInfo *)printInfo scalingMode:(PDFPrintScalingMode)scaleMode autoRotate:(BOOL)doRotate;
 
 @end
 
