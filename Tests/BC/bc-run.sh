@@ -48,6 +48,9 @@ name=$1 archive=$2 bundle=$3 exe=$4 wait=${5:-40}
 work=/private/tmp/bc/$name
 watch=/usr/local/tests/bc/bcwatch
 app=/Applications/$bundle
+# The checks' own waits grow with WAIT: 40 s is a machine with KVM, 120 s
+# (the CI, without it) three times as slow.
+slow=$((wait / 40)); [ "$slow" -ge 1 ] || slow=1
 
 report() {
 	# report STAGE WORD REASON
@@ -67,12 +70,12 @@ visible() {
 }
 
 # settle: until the app's window count has stayed the same for three
-# seconds, at most twenty: a first launch may open a window late (IINA's
+# seconds (times $slow), at most twenty: a first launch may open a window late (IINA's
 # welcome window comes a few seconds after its Highlights), and the
 # windows are counted after it.
 settle() {
 	_last=$(visible); _same=0; _i=0
-	while [ $_i -lt 20 ] && [ $_same -lt 3 ]; do
+	while [ $_i -lt $((20 * slow)) ] && [ $_same -lt $((3 * slow)) ]; do
 		sleep 1
 		_now=$(visible)
 		if [ "$_now" = "$_last" ]; then _same=$((_same + 1)); else _same=0; _last=$_now; fi
@@ -80,9 +83,9 @@ settle() {
 	done
 }
 
-# wait_for SECONDS TEST...: until TEST holds, at most SECONDS.
+# wait_for SECONDS TEST...: until TEST holds, at most SECONDS (times $slow).
 wait_for() {
-	s=$1
+	s=$(($1 * slow))
 	shift
 	for i in $(seq $((s * 2))); do
 		"$@" && return 0

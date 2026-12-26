@@ -691,6 +691,8 @@ def main(argv=None):
     p.add_argument('--user-password', default=os.environ.get('BC_USER_PASSWORD'),
                    help='the login password of the image\'s first user, which opens its keychain '
                    '(default: $BC_USER_PASSWORD; without one it stays locked)')
+    p.add_argument('--put-runner', action='store_true',
+                   help='run this tree\'s Tests/BC/bc-run.sh, not the image\'s (for development)')
     p.add_argument('--no-apps-disk', action='store_true',
                    help='copy each archive over ssh, without the apps disk')
     n = p.add_argument_group('on a real machine')
@@ -757,6 +759,8 @@ def main(argv=None):
     disk = (None if args.native or args.no_apps_disk or not runnable
             else apps_disk(args.apps, runnable))
     steps = plan(runnable, args.wait, disk is not None, args.app_timeout, args.user_password)
+    if args.put_runner:
+        steps.insert(0, {'put': [os.path.join(TOP, 'Tests/BC/bc-run.sh'), RUNNER]})
     native = Native(args, args.native_commit or whole_commit()) if args.native else None
     plan_path = os.path.join(args.apps, 'bc-plan.json')
     if not native:
