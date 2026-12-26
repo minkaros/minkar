@@ -39,6 +39,9 @@ NS_SWIFT_UI_ACTOR
 }
 
 + (NSMenuItem *)separatorItem;
+/* API 14.0: an item that heads a section of the menu: its title only,
+   drawn small and bold, never chosen. */
++ (NSMenuItem *)sectionHeaderWithTitle:(NSString *)title API_AVAILABLE(macos(14.0));
 
 - initWithTitle:(NSString *)title action:(SEL)action keyEquivalent:(NSString *)keyEquivalent;
 
@@ -66,6 +69,7 @@ NS_SWIFT_UI_ACTOR
 @property (strong) NSMenu *submenu;
 
 @property (readonly, getter=isSeparatorItem) BOOL separatorItem;
+@property (readonly) BOOL isSectionHeader API_AVAILABLE(macos(14.0));
 - (BOOL)isEnabled;
 - (BOOL)isHidden;
 

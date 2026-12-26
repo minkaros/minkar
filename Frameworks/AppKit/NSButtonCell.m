@@ -1252,6 +1252,39 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize,NSSize frameSize,NSIma
      break;
    }
 
+   /* The image next to the title (NSButton's imageHugsTitle): the two as
+      one, the image, a 4-point gap and as much of the title as fits,
+      placed in the frame as the cell's alignment says. */
+   if(drawImage && drawTitle && [title length]>0 && ![self _isToggleLayout] &&
+      (imagePosition==NSImageLeft || imagePosition==NSImageRight) &&
+      [controlView isKindOfClass:[NSButton class]] && [(NSButton *)controlView imageHugsTitle]){
+    CGFloat room=frame.size.width-2*kImageMargin;
+    CGFloat textWidth=MAX(0,MIN(ceil(titleSize.width),room-imageSize.width-4));
+    CGFloat width=imageSize.width+4+textWidth;
+    CGFloat left;
+
+    switch([self alignment]){
+     case NSRightTextAlignment:
+      left=NSMaxX(frame)-kImageMargin-width;
+      break;
+     case NSCenterTextAlignment:
+      left=frame.origin.x+floor((frame.size.width-width)/2);
+      break;
+     default:
+      left=frame.origin.x+kImageMargin;
+      break;
+    }
+    if(imagePosition==NSImageLeft){
+     imageOrigin.x=left;
+     titleRect.origin.x=left+imageSize.width+4;
+    }
+    else {
+     titleRect.origin.x=left;
+     imageOrigin.x=left+textWidth+4;
+    }
+    titleRect.size.width=textWidth;
+   }
+
    if(![self isBordered]){
     if([self isVisuallyHighlighted]){
      [[NSColor whiteColor] setFill];

@@ -537,6 +537,9 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
 - (NSRect)frameRectForContentRect:(NSRect)rect;
 - (NSRect)contentRectForFrameRect:(NSRect)rect;
 @property (readonly) NSRect contentLayoutRect;
+/* API 10.10: a layout guide for constraints that is contentLayoutRect, in
+   the content view (nil while there is none). */
+@property (readonly) id contentLayoutGuide API_AVAILABLE(macos(10.10));
 @property (readonly) NSUserInterfaceLayoutDirection windowTitlebarLayoutDirection;
 /* Whether the window shows on screen (API 10.9). */
 @property (readonly) NSWindowOcclusionState occlusionState;

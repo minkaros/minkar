@@ -148,6 +148,10 @@ typedef NS_ENUM(NSUInteger, NSWindingRule) {
 - (void)appendBezierPathWithArcWithCenter:(NSPoint)center radius:(CGFloat)radius startAngle:(CGFloat)startAngle endAngle:(CGFloat)endAngle clockwise:(BOOL)clockwise;
 - (void)appendBezierPathWithGlyph:(NSGlyph)glyph inFont:(NSFont *)font;
 - (void)appendBezierPathWithGlyphs:(NSGlyph *)glyphs count:(NSUInteger)count inFont:(NSFont *)font;
+/* API 10.13: the outlines of count glyphs of font, the first at the
+   current point, each next one its advance further on; the current point
+   ends past the last. */
+- (void)appendBezierPathWithCGGlyphs:(const CGGlyph *)glyphs count:(NSInteger)count inFont:(NSFont *)font API_AVAILABLE(macos(10.13));
 - (void)appendBezierPathWithPackedGlyphs:(const char *)packed;
 - (void)appendBezierPath:(NSBezierPath *)other;
 
