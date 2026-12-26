@@ -981,6 +981,21 @@ See remaining rules for examples.
 			<key>version</key>
 			<integer>1</integer>
 		</dict>
+		<key>org.minkar.accessibility.grant</key>
+		<dict>
+			<key>class</key>
+			<string>user</string>
+			<key>comment</key>
+			<string>Minkar: accessibilityd, before an application may control the others. Asked for each time.</string>
+			<key>group</key>
+			<string>admin</string>
+			<key>allow-root</key>
+			<false/>
+			<key>shared</key>
+			<false/>
+			<key>timeout</key>
+			<integer>0</integer>
+		</dict>
 		<key>system.preferences</key>
 		<dict>
 			<key>allow-root</key>

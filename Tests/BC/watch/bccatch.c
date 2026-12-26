@@ -64,6 +64,14 @@ static void pointee(task_t t, uint64_t a, uint64_t sp) {
     seen[n++ % 64] = a; printf(" *%llx: %llx %llx %llx %llx\n", a, w[0], w[1], w[2], w[3]);
     if (w[0] & 0x7ffffffffff8) where(w[0] & 0x7ffffffffff8);
 }
+/* The memory around an address: what was written there, and beside it. */
+static void around(task_t t, const char *reg, uint64_t a) {
+    uint64_t w[12], from = (a & ~7ull) - 32;
+    if (a < 0x100000 || !rd(t, from, w, sizeof w)) return;
+    printf(" %s %llx, memory from %llx:", reg, a, from);
+    for (unsigned i = 0; i < 12; i++) printf(" %llx", w[i]);
+    printf("\n");
+}
 static void threads(task_t t, thread_t faulted) {
     thread_act_array_t l; mach_msg_type_number_t n = 0; if (task_threads(t, &l, &n)) return;
     for (unsigned i = 0; i < n; i++) {
@@ -102,6 +110,9 @@ int main(void) {
             char sel[80] = ""; if (rd(r.task.name, s.__rsi, sel, 60)) printf(" rsi as text: %.60s\n", sel);
             where(s.__rip); uint64_t top; if (rd(r.task.name, s.__rsp, &top, 8)) { printf(" top of stack:\n"); where(top); }
             frames(r.task.name, s.__rbp, 60);
+            const char *names[] = { "rax", "rbx", "rcx", "rdx", "rdi", "rsi", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15" };
+            uint64_t regs[] = { s.__rax, s.__rbx, s.__rcx, s.__rdx, s.__rdi, s.__rsi, s.__r8, s.__r9, s.__r10, s.__r11, s.__r12, s.__r13, s.__r14, s.__r15 };
+            for (unsigned i = 0; i < 14; i++) around(r.task.name, names[i], regs[i]);
             printf(" what its registers and the stack's first words point to:\n");
             uint64_t v[] = { s.__rax, s.__rbx, s.__rcx, s.__rdx, s.__rdi, s.__rsi, s.__r8, s.__r9, s.__r10, s.__r11, s.__r12, s.__r13, s.__r14, s.__r15 };
             for (unsigned i = 0; i < sizeof v / sizeof *v; i++) pointee(r.task.name, v[i], s.__rsp);

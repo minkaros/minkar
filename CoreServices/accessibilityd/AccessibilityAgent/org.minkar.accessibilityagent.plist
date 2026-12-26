@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: BSD-2-Clause
+     Copyright (c) 2026 The Minkar contributors
+     Part of Minkar. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>org.minkar.accessibilityagent</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/System/Library/CoreServices/AccessibilityAgent.app/Contents/MacOS/AccessibilityAgent</string>
+	</array>
+	<!-- Asks the user before an application may control the others through
+	     accessibility (main.m): in the user's session, started by the
+	     first request. -->
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>MachServices</key>
+	<dict>
+		<key>org.minkar.accessibility.agent</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

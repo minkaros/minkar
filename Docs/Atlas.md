@@ -329,12 +329,18 @@ of the designated apps (group cr/accessibility).
   no text: its value, selected text, character count and ranges answer `kAXErrorNoValue`, and
   its notifications carry no user info.
 - **Asking the user.** `AXIsProcessTrustedWithOptions` with `kAXTrustedCheckOptionPrompt`
-  answers as without it, and records the request (`accessibilityctl requests`); the window
-  that asks the user belongs to the system settings and is not written yet (a noisy stub).
+  answers as without it, records the request (`accessibilityctl requests`) and has the
+  Accessibility Agent (`CoreServices/accessibilityd/AccessibilityAgent`, a LaunchAgent) show
+  its window, which names the app by its running code. Don't Allow is the default, and what no
+  answer in a minute means; after Allow, accessibilityd, which takes
+  grants from that agent only, asks for an administrator's name and password itself (each time:
+  the right's own rule shares no earlier one) and writes the app's code requirement. The window takes the user's own input only: no event an
+  app posts, and no accessibility client, reaches it. A declined app is not asked about again
+  for an hour.
 - **Administration.** `/usr/sbin/accessibilityctl` (root only): `grant PATH`,
   `revoke PATH|IDENTIFIER`, `reset`, `list`, `requests`. It writes the file atomically and
   tells accessibilityd.
-- **Not done:** the settings pane that grants the permission, a screen reader, event taps,
+- **Not done:** the settings pane that lists and withdraws the permission, a screen reader, event taps,
   text markers, apps of Minkar's that do not use AppKit.
 - **Tests:** `/usr/local/tests/accessibility/ax-test.sh` with its own app and client
   (`CoreServices/accessibilityd/tests`), run as root in the desktop session.

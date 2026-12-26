@@ -14,6 +14,9 @@
  */
 
 #include "AXUIElement.h"
+#include <dispatch/dispatch.h>
+#include <xpc/xpc.h>
+#include <xpc/launchd.h>
 #include "AXWire.h"
 #include "Processes.h"
 #include <CoreFoundation/CFRuntime.h>
@@ -969,15 +972,31 @@ Boolean AXIsProcessTrusted(void) {
 }
 
 /* Asking records the request with accessibilityd (accessibilityctl
-   requests lists them); the window that asks the user is not written yet,
-   so a request that is not granted says so once. */
+   requests lists them) and has the agent of the user's session show its
+   window. As the documentation says, the user is asked meanwhile and the
+   answer is the present one: the call does not wait. Without the agent
+   (no session: a daemon, a remote shell) nobody is asked. */
+static void askUser(void) {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        xpc_pipe_t pipe = xpc_pipe_create(AXW_AGENT_SERVICE_NAME, 0);
+        xpc_object_t request, reply = NULL;
+        if (pipe == NULL)
+            return;
+        request = xpc_dictionary_create(NULL, NULL, 0);
+        if (xpc_pipe_routine(pipe, request, &reply) == 0 && reply != NULL)
+            xpc_release(reply);
+        xpc_release(request);
+        xpc_release(pipe);
+    });
+}
+
 Boolean AXIsProcessTrustedWithOptions(CFDictionaryRef options) {
     CFTypeRef prompt = options != NULL ? CFDictionaryGetValue(options, kAXTrustedCheckOptionPrompt) : NULL;
     Boolean ask = prompt != NULL && CFGetTypeID(prompt) == CFBooleanGetTypeID() && CFBooleanGetValue(prompt);
     Boolean result = trusted(ask);
 
     if (ask && !result)
-        MINKAR_STUB();
+        askUser();
     return result;
 }
 
