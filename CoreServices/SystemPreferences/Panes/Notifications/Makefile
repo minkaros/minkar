@@ -8,12 +8,14 @@ SUBDIR =
 BUNDLE =		Notifications
 BUNDLE_EXTENSION =	prefPane
 BUNDLE_INSTALL_DIR =	/System/Library/PreferencePanes
-SRCS =			NotificationsPane.m
+SRCS =			NotificationsPane.m PanePermissions.c
 FRAMEWORKS =		Cocoa PreferencePanes 
 MK_WERROR =		no
 CFLAGS +=		-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness \
 			-I${ROOT_SOURCE_DIR}/Frameworks/Foundation/NSUserNotification
 LDFLAGS +=		-lobjc
+# permissionsd's messages (ADR 0010).
+CFLAGS +=		-I${ROOT_SOURCE_DIR}/CoreServices/permissionsd
 # The Spanish texts (the English ones are the keys).
 RESOURCES =		${.CURDIR}/es.lproj
 

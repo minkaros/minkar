@@ -25,3 +25,6 @@
 "Off" = "Desactivadas";
 "Badges" = "Globos";
 "Sounds" = "Sonidos";
+"Whether it may notify you cannot be read now." = "Ahora no se puede saber si puede avisarte.";
+"One of the system's apps: it may always notify you." = "Una app del sistema: siempre puede avisarte.";
+"It has not asked: it asks the first time it notifies you." = "No lo ha pedido: te lo pedirá la primera vez que te avise.";
