@@ -374,6 +374,11 @@ typedef NS_ENUM(short, NSEventSubtype) {
 @property (readonly) float rotation;
 @property (readonly) NSInteger stage;
 @property (readonly) NSPointingDeviceType pointingDeviceType;
+/* A tablet's: 0 on every event, as no tablet is driven yet. */
+@property (readonly) NSUInteger deviceID;
+@property (readonly) NSInteger absoluteZ;
+@property (readonly) NSUInteger capabilityMask;
+@property (readonly) NSUInteger vendorPointingDeviceType;
 
 @property (readonly, copy) NSString *characters;
 @property (readonly, copy) NSString *charactersIgnoringModifiers;

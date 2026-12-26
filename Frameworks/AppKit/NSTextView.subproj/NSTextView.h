@@ -140,6 +140,9 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 @property (strong) NSColor *insertionPointColor;
 @property (strong) NSDictionary *typingAttributes;
 @property (strong) NSDictionary *selectedTextAttributes;
+/* For the text an input method is composing: underlined unless set. The
+   view itself does not draw it apart yet. */
+@property (copy) NSDictionary *markedTextAttributes;
 @property (copy) NSArray<NSValue *> *selectedRanges;
 @property (strong) NSParagraphStyle *defaultParagraphStyle;
 

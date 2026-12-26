@@ -234,6 +234,20 @@ static NSRect screenFrame(CGDirectDisplayID display, CGFloat mainHeight, NSRect 
    NSUnimplementedMethod();
 }
 
+/* The first event in the queue the mask takes, NSNotFound with none. The
+   caller holds the queue. */
+-(NSUInteger)_indexOfEventMatchingMask:(NSEventMask)mask {
+    NSUInteger i, count=[_eventQueue count];
+
+    for(i=0;i<count;i++)
+        if(NSEventMaskFromType([(NSEvent *)[_eventQueue objectAtIndex:i] type])&mask)
+            return i;
+    return NSNotFound;
+}
+
+/* The events the mask does not take stay in the queue, in their order, for
+   whoever asks for them next: a key typed while a control tracks the mouse
+   is not lost. */
 -(NSEvent *)nextEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)untilDate inMode:(NSString *)mode dequeue:(BOOL)dequeue {
     NSEvent *result=nil;
     /* The event pipe is watched in a mode while any call waits in it: a
@@ -251,7 +265,7 @@ static NSRect screenFrame(CGDirectDisplayID display, CGFloat mainHeight, NSRect 
     mode=[[mode copy] autorelease];
 
     @synchronized(_eventQueue) {
-        if([_eventQueue count])
+        if([self _indexOfEventMatchingMask:mask]!=NSNotFound)
             untilDate=[NSDate date];
     }
 
@@ -266,37 +280,33 @@ static NSRect screenFrame(CGDirectDisplayID display, CGFloat mainHeight, NSRect 
 
     /* The queue is filled by the window server's thread too. */
     @synchronized(_eventQueue) {
-    while(result==nil && [_eventQueue count]>0) {
-        NSEvent *check=[_eventQueue objectAtIndex:0];
-    
-    if(!(NSEventMaskFromType([check type])&mask))
-         [_eventQueue removeObjectAtIndex:0];
-    else {
-         result=[[check retain] autorelease];
+    NSUInteger index=[self _indexOfEventMatchingMask:mask];
 
-         /* Where the pointer is on the screen (mouseLocation): an event's
-            location is its window's, so the window's origin is added. */
-         if(NSEventMaskFromType([result type]) & (NSMouseMovedMask | NSLeftMouseDraggedMask |
-            NSRightMouseDraggedMask | NSOtherMouseDraggedMask | NSLeftMouseDownMask |
-            NSLeftMouseUpMask | NSRightMouseDownMask | NSRightMouseUpMask)) {
-             NSPoint p = [result locationInWindow];
-             NSWindow *w = [result window];
-             if(w != nil) {
-                 p.x += NSMinX([w frame]);
-                 p.y += NSMinY([w frame]);
-             }
-             pointerPos = p;
-         }
+    if(index!=NSNotFound) {
+        result=[[[_eventQueue objectAtIndex:index] retain] autorelease];
 
-         /* A cursor hidden until the mouse moves shows again. */
-         if(dequeue && (NSEventMaskFromType([result type]) & (NSMouseMovedMask | NSLeftMouseDraggedMask |
-            NSRightMouseDraggedMask | NSOtherMouseDraggedMask)))
-             NSCursorMouseDidMove();
+        /* Where the pointer is on the screen (mouseLocation): an event's
+           location is its window's, so the window's origin is added. */
+        if(NSEventMaskFromType([result type]) & (NSMouseMovedMask | NSLeftMouseDraggedMask |
+           NSRightMouseDraggedMask | NSOtherMouseDraggedMask | NSLeftMouseDownMask |
+           NSLeftMouseUpMask | NSRightMouseDownMask | NSRightMouseUpMask)) {
+            NSPoint p = [result locationInWindow];
+            NSWindow *w = [result window];
+            if(w != nil) {
+                p.x += NSMinX([w frame]);
+                p.y += NSMinY([w frame]);
+            }
+            pointerPos = p;
+        }
+
+        /* A cursor hidden until the mouse moves shows again. */
+        if(dequeue && (NSEventMaskFromType([result type]) & (NSMouseMovedMask | NSLeftMouseDraggedMask |
+           NSRightMouseDraggedMask | NSOtherMouseDraggedMask)))
+            NSCursorMouseDidMove();
 
         if(dequeue)
-            [_eventQueue removeObjectAtIndex:0];
-       }
-   }
+            [_eventQueue removeObjectAtIndex:index];
+    }
     }
 
     if(result==nil)
@@ -306,16 +316,25 @@ static NSRect screenFrame(CGDirectDisplayID display, CGFloat mainHeight, NSRect 
 }
 
 /* The events before the given one that the mask takes, each by its own
-   type (it looked at the given event's). */
+   type (it looked at the given event's). The given one is usually the last
+   that a tracking loop took, out of the queue by now: then those older than
+   it. What the window server tells the app about its windows and displays
+   (NSAppKitDefined) is not input to discard. */
 -(void)discardEventsMatchingMask:(NSEventMask)mask beforeEvent:(NSEvent *)event {
    @synchronized(_eventQueue) {
-   NSInteger count=[_eventQueue count];
-   NSInteger index=[_eventQueue indexOfObjectIdenticalTo:event];
+   NSUInteger marker=[_eventQueue indexOfObjectIdenticalTo:event];
+   NSUInteger i=0, count=(marker!=NSNotFound)?marker:[_eventQueue count];
 
-   count=(index!=NSNotFound)?index:0;
-   while(--count>=0){
-    if(NSEventMaskFromType([(NSEvent *)[_eventQueue objectAtIndex:count] type])&mask)
-     [_eventQueue removeObjectAtIndex:count];
+   for(;i<count;){
+    NSEvent *check=[_eventQueue objectAtIndex:i];
+
+    if((NSEventMaskFromType([check type])&mask) && [check type]!=NSAppKitDefined &&
+       (marker!=NSNotFound || [check timestamp]<[event timestamp])){
+     [_eventQueue removeObjectAtIndex:i];
+     count--;
+    }
+    else
+     i++;
    }
    }
 }

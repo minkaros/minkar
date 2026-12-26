@@ -3297,7 +3297,7 @@ static void sendAppearance(NSView *view,SEL selector) {
 }
 
 -(void)discardEventsMatchingMask:(NSEventMask)mask beforeEvent:(NSEvent *)event {
-   NSUnimplementedMethod();
+   [NSApp discardEventsMatchingMask:mask beforeEvent:event];
 }
 
 /* A click's ordering: key and in front (see sendEvent:). */

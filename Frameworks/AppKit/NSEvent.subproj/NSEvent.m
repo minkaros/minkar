@@ -272,7 +272,10 @@ NSEvent *NSEventRunLocalMonitors(NSEvent *event) {
 }
 
 +(NSEvent *)keyEventWithType:(NSEventType)type location:(NSPoint)location modifierFlags:(NSEventModifierFlags)modifierFlags timestamp:(NSTimeInterval)timestamp windowNumber:(NSInteger)windowNumber context:(NSGraphicsContext *)context characters:(NSString *)characters charactersIgnoringModifiers:(NSString *)charactersIgnoringModifiers isARepeat:(BOOL)isARepeat keyCode:(unsigned short)keyCode {   
-   return [[[NSEvent_keyboard alloc] initWithType:type location:location modifierFlags:modifierFlags window:[NSApp windowWithWindowNumber:windowNumber] characters:characters charactersIgnoringModifiers:charactersIgnoringModifiers isARepeat:isARepeat keyCode:keyCode] autorelease];
+   NSEvent *event=[[NSEvent_keyboard alloc] initWithType:type location:location modifierFlags:modifierFlags window:[NSApp windowWithWindowNumber:windowNumber] characters:characters charactersIgnoringModifiers:charactersIgnoringModifiers isARepeat:isARepeat keyCode:keyCode];
+
+   event->_timestamp=timestamp;
+   return [event autorelease];
 }
 
 +(NSEvent *)otherEventWithType:(NSEventType)type location:(NSPoint)location modifierFlags:(NSEventModifierFlags)flags timestamp:(NSTimeInterval)timestamp windowNumber:(NSInteger)windowNum context:(NSGraphicsContext *)context subtype:(short)subtype data1:(NSInteger)data1 data2:(NSInteger)data2 {
@@ -387,6 +390,24 @@ NSEvent *NSEventRunLocalMonitors(NSEvent *event) {
 
 -(NSPointingDeviceType)pointingDeviceType {
    return NSPointingDeviceTypeUnknown;
+}
+
+/* The device of a tablet's events, matched with its proximity events: a
+   mouse's have none. Qt asks for it at every mouse event. */
+-(NSUInteger)deviceID {
+   return 0;
+}
+
+-(NSInteger)absoluteZ {
+   return 0;
+}
+
+-(NSUInteger)capabilityMask {
+   return 0;
+}
+
+-(NSUInteger)vendorPointingDeviceType {
+   return 0;
 }
 
 -(BOOL)isARepeat {
