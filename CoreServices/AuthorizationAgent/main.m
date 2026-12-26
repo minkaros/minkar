@@ -251,13 +251,18 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     NSImage *icon = [NSImage imageNamed:NSImageNameLockLockedTemplate] ?: [NSImage imageNamed:NSImageNameCaution];
     [lock setImage:icon];
     [lock setImageScaling:NSImageScaleProportionallyUpOrDown];
+    /* A template image: in the label color, so it shows in the dark appearance too. */
+    [lock setContentTintColor:[NSColor labelColor]];
     [content addSubview:lock];
 
     NSString *title = [NSString stringWithFormat:text(@"%@ wants to make changes."),
                        SPTFitWidth(client, [NSFont boldSystemFontOfSize:13], 200)];
     NSTextField *titleLabel = label(title, NSMakeRect(92, 170, 330, 20), [NSFont boldSystemFontOfSize:13]);
     [content addSubview:titleLabel];
-    NSString *detail = [prompt length] ? prompt :
+    /* The client's own words, quoted and said to be its own, so they never
+       read as the system's (SPTCleanText has turned their double quotes into
+       single ones: they cannot close the quote). */
+    NSString *detail = [prompt length] ? [NSString stringWithFormat:text(@"Message from the application: “%@”"), prompt] :
         admin ? text(@"Enter an administrator’s name and password to allow this.")
               : text(@"Enter your password to allow this.");
     _message = label(retry ? [NSString stringWithFormat:@"%@\n%@", text(@"The name or password is incorrect."), detail] : detail,
