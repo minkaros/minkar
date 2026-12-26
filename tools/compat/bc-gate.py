@@ -322,24 +322,26 @@ def apps_disk(apps_dir, apps):
     return disk
 
 
-# One app's whole check (Tests/BC/bc-run.sh) may take at most this long: an
-# app that hangs, or a dialog nobody answers (Firefox's crash reporter after
-# a crash), stops it there, the app's processes are ended, the result says
-# so, and the gate goes on with the next app instead of waiting for the
-# boot's own limit.
-APP_TIMEOUT = int(os.environ.get('BC_APP_TIMEOUT', 300))
+# One app's whole check (Tests/BC/bc-run.sh) has no limit of its own: without
+# KVM a check that works takes many minutes. Only the pass's (--timeout)
+# stops an app that hangs. With --app-timeout, one that reaches it is ended,
+# the result says so, and the gate goes on with the next app.
+APP_TIMEOUT = int(os.environ.get('BC_APP_TIMEOUT', 0))
 
 
 def run_step(app, remote, d, wait, limit):
+    check = "sh %s '%s' '%s' '%s' '%s' %d" % (
+        RUNNER, app['name'], remote, d['bundle'], d['exe'], wait)
+    if not limit:
+        return check + '; true'     # boottest runs a failed step again
     first = d['bundle'][0]
     pattern = '/Applications/[%s]%s/' % (first, d['bundle'][1:])
-    return ("timeout -k 10 %d sh %s '%s' '%s' '%s' '%s' %d; rc=$?; "
+    return ("timeout -k 10 %d %s; rc=$?; "
             "if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then "
             "pkill -9 -f '%s'; "
             "echo 'bc: %s stage=4 result=at-start menus=no reason=the check did not end in %d s "
             "(the app hung or left a window waiting)'; echo 'bc: %s end'; fi") % (
-               limit, RUNNER, app['name'], remote, d['bundle'], d['exe'], wait,
-               pattern, app['name'], limit, app['name'])
+               limit, check, pattern, app['name'], limit, app['name'])
 
 
 def plan(apps, wait, disk=False, limit=APP_TIMEOUT, password=None):
@@ -482,7 +484,8 @@ class Native:
                         say('could not copy ' + os.path.basename(step['put'][0]))
                         return False
                 elif 'ssh' in step:
-                    rc, out = remote(step['ssh'], self.args.app_timeout + 60)
+                    rc, out = remote(step['ssh'], self.args.app_timeout + 60 if self.args.app_timeout
+                                     else self.args.timeout)
                     # ssh's own failure: the machine went away (a panic, a hang).
                     if rc is None or rc == 255:
                         say('it stopped answering')
@@ -678,7 +681,8 @@ def main(argv=None):
                    help='seconds each app gets to show a window (default: $BC_WAIT or 40)')
     p.add_argument('--timeout', type=int, default=int(os.environ.get('BC_TIMEOUT', 7200)))
     p.add_argument('--app-timeout', type=int, default=APP_TIMEOUT,
-                   help='seconds one app\'s check may take (default %(default)s; $BC_APP_TIMEOUT)')
+                   help='seconds one app\'s check may take, 0 for no limit '
+                   '(default: $BC_APP_TIMEOUT or 0)')
     p.add_argument('--passes', type=int, default=int(os.environ.get('BC_PASSES', 3)),
                    help='whole passes on the same image; works needs all (default: $BC_PASSES or 3)')
     p.add_argument('--only', action='append', help='only this app (repeatable; for development)')
