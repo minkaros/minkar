@@ -435,6 +435,7 @@ static NSData *askAccessibility(uint32_t op, NSData *payload)
     [path setEditable:NO];
     [_accessTable addTableColumn:name];
     [_accessTable addTableColumn:path];
+    [_accessTable setAllowsColumnSelection:NO];
     [_accessTable setDataSource:self];
     [_accessTable setDelegate:self];
     [scroll setDocumentView:_accessTable];
