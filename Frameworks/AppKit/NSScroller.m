@@ -36,6 +36,10 @@ NSString * const NSPreferredScrollerStyleDidChangeNotification=@"NSPreferredScro
    return self==[NSScroller class];
 }
 
+/* What Atlas draws: scrollers that take their room beside the content and
+   are always shown (drawRect: below; NSScrollView lays them out so), which
+   the documentation calls the legacy style. The answer never changes, so
+   NSPreferredScrollerStyleDidChangeNotification is never posted. */
 +(NSScrollerStyle)preferredScrollerStyle {
    return NSScrollerStyleLegacy;
 }
@@ -387,7 +391,14 @@ static inline float roundFloat(float value){
    }
 }
 
+/* The slot the knob moves in, as drawRect: draws it: Atlas's track, the
+   same whether or not it is highlighted. An app may call it to draw the
+   track itself, or override it; drawRect: then draws the slot through the
+   override. */
 -(void)drawKnobSlotInRect:(NSRect)rect highlight:(BOOL)flag {
+   (void)flag;
+   if(!NSIsEmptyRect(rect))
+    [[self graphicsStyle] drawScrollerTrackInRect:rect vertical:[self isVertical]];
 }
 
 -(void)drawParts {
@@ -451,14 +462,20 @@ static char knobStyleKey;
    high=(_hitPart==NSScrollerDecrementLine) && _isHighlighted;
    [self drawArrow:NSScrollerDecrementArrow highlight:high];
 
-   if(!NSIsEmptyRect(decPage))
-    [[self graphicsStyle] drawScrollerTrackInRect:decPage vertical:[self isVertical] upOrLeft:YES];
+   /* A subclass that draws its own slot draws all of it. */
+   if([self methodForSelector:@selector(drawKnobSlotInRect:highlight:)]!=
+      [NSScroller instanceMethodForSelector:@selector(drawKnobSlotInRect:highlight:)])
+    [self drawKnobSlotInRect:slot highlight:NO];
+   else {
+    if(!NSIsEmptyRect(decPage))
+     [[self graphicsStyle] drawScrollerTrackInRect:decPage vertical:[self isVertical] upOrLeft:YES];
 
-   if(!NSIsEmptyRect(incPage))
-    [[self graphicsStyle] drawScrollerTrackInRect:incPage vertical:[self isVertical] upOrLeft:NO];
+    if(!NSIsEmptyRect(incPage))
+     [[self graphicsStyle] drawScrollerTrackInRect:incPage vertical:[self isVertical] upOrLeft:NO];
 
-   if(NSIsEmptyRect(knob) && !NSIsEmptyRect(slot))
-    [[self graphicsStyle] drawScrollerTrackInRect:slot vertical:[self isVertical]];
+    if(NSIsEmptyRect(knob) && !NSIsEmptyRect(slot))
+     [self drawKnobSlotInRect:slot highlight:NO];
+   }
 
    [self drawKnob];
 }

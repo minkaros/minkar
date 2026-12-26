@@ -574,7 +574,10 @@ static char predominantAxisKey;
    objc_setAssociatedObject(self,&predominantAxisKey,flag?nil:[NSNumber numberWithBool:NO],OBJC_ASSOCIATION_RETAIN);
 }
 
-/* Shows overlay scrollers for a moment: these are always shown. */
+/* The documentation: flashes the overlay scrollers, so the user sees them
+   for a moment. Atlas's scrollers are of the legacy style
+   (+[NSScroller preferredScrollerStyle]) and always shown, so there is
+   nothing to flash: nothing to do, which is what the call asks for. */
 -(void)flashScrollers {
 }
 
