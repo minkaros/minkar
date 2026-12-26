@@ -38,12 +38,17 @@ LSHandlerStoreMatches(CFDictionaryRef handler, CFStringRef kindKey, CFStringRef 
 	    CFStringCompare(have, value, kCFCompareCaseInsensitive) == kCFCompareEqualTo;
 }
 
-/* The bundle identifier the user chose, retained, or NULL. */
+/* The bundle identifier the user chose, retained, or NULL. The store is
+   read again first: other processes (the agent, System Preferences) write
+   it, and a long-lived process must not answer with an old choice. */
 static inline CFStringRef
 LSHandlerStoreCopy(CFStringRef kindKey, CFStringRef value)
 {
-	CFPropertyListRef handlers = CFPreferencesCopyAppValue(kLSHandlerStoreKey, kLSHandlerStoreDomain);
+	CFPropertyListRef handlers;
 	CFStringRef found = NULL;
+
+	(void)CFPreferencesAppSynchronize(kLSHandlerStoreDomain);
+	handlers = CFPreferencesCopyAppValue(kLSHandlerStoreKey, kLSHandlerStoreDomain);
 
 	if (value != NULL && handlers != NULL && CFGetTypeID(handlers) == CFArrayGetTypeID()) {
 		for (CFIndex i = 0, n = CFArrayGetCount((CFArrayRef)handlers); i < n && found == NULL; i++) {
@@ -63,7 +68,9 @@ LSHandlerStoreCopy(CFStringRef kindKey, CFStringRef value)
 }
 
 /* The choice written (any earlier one for the same scheme or type
-   replaced) and saved: 0, or -1 when it could not be saved. */
+   replaced) and saved: 0, or -1 when it could not be saved. The store is
+   read again first, so the array written back keeps what other processes
+   saved since this one last read it. */
 static inline int
 LSHandlerStoreSet(CFStringRef kindKey, CFStringRef value, CFStringRef bundleID)
 {
@@ -72,6 +79,7 @@ LSHandlerStoreSet(CFStringRef kindKey, CFStringRef value, CFStringRef bundleID)
 
 	if (value == NULL || bundleID == NULL)
 		return -1;
+	(void)CFPreferencesAppSynchronize(kLSHandlerStoreDomain);
 	old = CFPreferencesCopyAppValue(kLSHandlerStoreKey, kLSHandlerStoreDomain);
 	handlers = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
 	if (old != NULL && CFGetTypeID(old) == CFArrayGetTypeID())
