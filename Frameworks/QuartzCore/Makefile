@@ -16,6 +16,7 @@ SRCS= \
 	CAKeyframeAnimation.m \
 	CASpringAnimation.m \
 	CALayer.m \
+	CAAnimationEvaluation.m \
 	CAYUVImage.c \
 	CAShapeLayer.m \
 	CALayerContext.m \

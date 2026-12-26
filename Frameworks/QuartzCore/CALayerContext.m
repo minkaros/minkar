@@ -6,6 +6,7 @@
 #import <Foundation/NSString.h>
 
 @interface CALayer(private)
+-(BOOL)_minkarHasProgressingAnimations;
 -(void)_setContext:(CALayerContext *)context;
 -(NSNumber *)_textureId;
 -(void)_setTextureId:(NSNumber *)value;
@@ -123,12 +124,21 @@
    [self renderLayer:_layer];
 }
 
+/* A frame for the animations; once none of the tree's moves (all over,
+   or their layers' time stopped) no more frames are drawn until one is
+   added or a layer's time moves again (CALayer.m starts the timer). */
 -(void)timer:(NSTimer *)timer {
    [_renderer beginFrameAtTime:CACurrentMediaTime() timeStamp:NULL];
 
    [self render];
 
    [_renderer endFrame];
+
+   if(![_layer _minkarHasProgressingAnimations]){
+    [_timer invalidate];
+    [_timer release];
+    _timer=nil;
+   }
 }
 
 -(void)startTimerIfNeeded {

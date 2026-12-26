@@ -34,6 +34,28 @@ NSString *const kCALineCapSquare=@"square";
    return self;
 }
 
+/* Minkar: a copy of another shape layer (for its presentation layer). */
+-initWithLayer:(id)other {
+   CAShapeLayer *layer=other;
+
+   self=[super initWithLayer:other];
+   if(self==nil || ![layer isKindOfClass:[CAShapeLayer class]])
+    return self;
+   _path=CGPathRetain(layer->_path);
+   _fillColor=CGColorRetain(layer->_fillColor);
+   _strokeColor=CGColorRetain(layer->_strokeColor);
+   _fillRule=[layer->_fillRule copy];
+   _lineWidth=layer->_lineWidth;
+   _miterLimit=layer->_miterLimit;
+   _lineCap=[layer->_lineCap copy];
+   _lineJoin=[layer->_lineJoin copy];
+   _lineDashPhase=layer->_lineDashPhase;
+   _lineDashPattern=[layer->_lineDashPattern copy];
+   _strokeStart=layer->_strokeStart;
+   _strokeEnd=layer->_strokeEnd;
+   return self;
+}
+
 -(void)dealloc {
    CGPathRelease(_path);
    CGColorRelease(_fillColor);

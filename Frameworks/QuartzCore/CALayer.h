@@ -3,6 +3,7 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/CATransform3D.h>
 #import <QuartzCore/CAAction.h>
+#import <QuartzCore/CAMediaTiming.h>
 #include <os/availability.h>
 #import <OpenGL/OpenGL.h>
 
@@ -67,7 +68,17 @@ CA_EXPORT CADynamicRange const CADynamicRangeStandard;
 CA_EXPORT CADynamicRange const CADynamicRangeConstrainedHigh;
 CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 
-@interface CALayer : NSObject {
+/* CAMediaTiming (CALayer's and CAMediaTiming's reference documentation):
+   a layer's local time is its superlayer's (absolute time, as
+   CACurrentMediaTime gives it, for a root) less its beginTime, times its
+   speed, plus its timeOffset. Its animations, and its sublayers', run in
+   it: a speed of 0 stops them where they are, 2 runs them twice as fast.
+   With a duration, the layer's time also goes round in passes as an
+   animation's does (repeatCount, repeatDuration, autoreverses), and with
+   the fill mode removed nothing of it is animated outside them. The
+   defaults are the documented ones: speed 1, everything else 0, NO or
+   kCAFillModeRemoved. Kept outside the instance variables. */
+@interface CALayer : NSObject <CAMediaTiming> {
     CALayerContext *_context;
     CALayer *_superlayer;
     NSArray *_sublayers;
@@ -179,6 +190,10 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 @property CGPathRef shadowPath API_AVAILABLE(macos(10.7));
 
 - (instancetype)init NS_DESIGNATED_INITIALIZER;
+/* A copy of another layer's properties (not its animations, sublayers or
+   superlayer), as Core Animation makes for presentationLayer; a subclass
+   copies its own and calls this. */
+- (instancetype)initWithLayer:(id)layer;
 
 - (void)addSublayer:(CALayer *)layer;
 - (void)insertSublayer:(CALayer *)layer atIndex:(unsigned)index;
@@ -202,7 +217,10 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 - (CGRect)convertRect:(CGRect)rect fromLayer:(CALayer *)layer;
 - (CGRect)convertRect:(CGRect)rect toLayer:(CALayer *)layer;
 /* A time from one layer's local time to another's (nil: absolute time,
-   as CACurrentMediaTime gives it). */
+   as CACurrentMediaTime gives it), through the beginTime, speed and
+   timeOffset of the layers on the way. Going up through a layer whose
+   speed is 0 the time is left as it is: every time above gives the same
+   time there. */
 - (CFTimeInterval)convertTime:(CFTimeInterval)t fromLayer:(CALayer *)layer;
 - (CFTimeInterval)convertTime:(CFTimeInterval)t toLayer:(CALayer *)layer;
 - (BOOL)containsPoint:(CGPoint)point;
@@ -211,6 +229,10 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
    coordinates (the presentation is the model: no animation in flight is
    drawn). */
 - (void)renderInContext:(CGContextRef)context;
+/* A copy of the layer as it shows now: its properties with what its
+   animations give them at its local time. Its superlayer and sublayers are
+   the model's (not copies). The model layer of a presentation is the layer
+   it was made from; a model is its own. */
 - (id)presentationLayer;
 - (id)modelLayer;
 + (id)defaultValueForKey:(NSString *)key;

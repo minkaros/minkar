@@ -15,6 +15,8 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #include <math.h>
+#include <stdatomic.h>
+#import "CAAnimationEvaluation.h"
 
 NSString * const kCAFilterLinear=@"linear";
 NSString * const kCAFilterNearest=@"nearest";
@@ -41,13 +43,19 @@ NSString * const kCAGravityResizeAspectFill=@"resizeAspectFill";
 -(void)_animationRunDidEnd:(id)run;
 @end
 
+/* How many animation runs there are: with none, a change of timing or of
+   the tree has no timers to look at. */
+static atomic_long liveRuns;
+
 /* An animation a layer runs: its delegate hears it start, and stop when
  * its active time is over (finished) or when it is removed before
  * (not finished); one removed on completion goes then. The layer is kept
- * while its animations run. */
+ * while a timer waits for the end of one of its animations; an animation
+ * whose time stands still (its layer's speed or an ancestor's is 0) has
+ * no timer and does not keep it. */
 @interface CALayerAnimationRun : NSObject {
 @public
-   CALayer     *_layer;
+   CALayer     *_layer;       /* retained while _timer is set */
    NSString    *_key;
    CAAnimation *_animation;
    NSTimer     *_timer;
@@ -57,11 +65,35 @@ NSString * const kCAGravityResizeAspectFill=@"resizeAspectFill";
 
 @implementation CALayerAnimationRun
 
+-init {
+   if((self=[super init])!=nil)
+    atomic_fetch_add(&liveRuns,1);
+   return self;
+}
+
 -(void)dealloc {
-   [_layer release];
+   atomic_fetch_sub(&liveRuns,1);
+   if(_timer!=nil){
+    [_timer invalidate];
+    [_layer release];
+   }
    [_key release];
    [_animation release];
    [super dealloc];
+}
+
+/* The timer that waits for the end (nil for none); the layer is held while
+   there is one. */
+-(void)setTimer:(NSTimer *)timer {
+   NSTimer *old=_timer;
+
+   _timer=timer;
+   if(old!=nil)
+    [old invalidate];
+   if(timer!=nil && old==nil)
+    [_layer retain];
+   else if(timer==nil && old!=nil)
+    [_layer autorelease];
 }
 
 -(void)start {
@@ -81,16 +113,18 @@ NSString * const kCAGravityResizeAspectFill=@"resizeAspectFill";
     return;
    [self start];
    _stopped=YES;
-   [_timer invalidate];
-   _timer=nil;
+   [[self retain] autorelease];
+   [self setTimer:nil];
    if([delegate respondsToSelector:@selector(animationDidStop:finished:)])
     [delegate animationDidStop:_animation finished:finished];
 }
 
 -(void)timerFired:(NSTimer *)timer {
+   CALayer *layer=[[_layer retain] autorelease];
+
    [[self retain] autorelease];
-   _timer=nil;
-   [_layer _animationRunDidEnd:self];
+   [self setTimer:nil];
+   [layer _animationRunDidEnd:self];
 }
 
 @end
@@ -107,33 +141,142 @@ static NSMutableDictionary *animationRuns(CALayer *self) {
    return runs;
 }
 
-/* How long an animation runs from now: its duration (the default when it
- * has none), repeated, reversed and scaled by its speed, after its begin
- * time; a paused one does not end. */
-static CFTimeInterval animationActiveTime(CAAnimation *animation) {
-   CFTimeInterval duration=[animation duration],total;
-   float          repeatCount=[animation repeatCount],speed=[animation speed];
+/* ---- timing of layers ----
+   The values of CAMediaTiming a layer was given, kept outside the instance
+   variables (their layout stays as it is); a layer without them has the
+   documented defaults. */
+@interface _CALayerTiming : NSObject {
+@public
+   CFTimeInterval beginTime,timeOffset,duration,repeatDuration;
+   float          speed,repeatCount;
+   BOOL           autoreverses;
+   NSString      *fillMode;
+}
+@end
 
-   if(duration<=0)
-    duration=0.25;
-   if([animation repeatDuration]>0)
-    total=[animation repeatDuration];
-   else if(repeatCount>0)
-    total=duration*repeatCount;
-   else
-    total=duration;
-   if([animation autoreverses])
-    total*=2;
-   if(speed<=0 || isinf(total))
-    return INFINITY;
-   total/=speed;
-   if([animation beginTime]>0){
-    CFTimeInterval now=CACurrentMediaTime();
+@implementation _CALayerTiming
 
-    if([animation beginTime]>now)
-     total+=[animation beginTime]-now;
+-init {
+   if((self=[super init])!=nil){
+    speed=1;
+    fillMode=[kCAFillModeRemoved copy];
    }
-   return total;
+   return self;
+}
+
+-(void)dealloc {
+   [fillMode release];
+   [super dealloc];
+}
+
+@end
+
+static char timingKey;
+
+static _CALayerTiming *timingOf(CALayer *layer) {
+   return objc_getAssociatedObject(layer,&timingKey);
+}
+
+static _CALayerTiming *writableTimingOf(CALayer *layer) {
+   _CALayerTiming *timing=timingOf(layer);
+
+   if(timing==nil){
+    timing=[[[_CALayerTiming alloc] init] autorelease];
+    objc_setAssociatedObject(layer,&timingKey,timing,OBJC_ASSOCIATION_RETAIN);
+   }
+   return timing;
+}
+
+/* A time of the layer's own, going up to absolute time through the layer
+   and its ancestors; NO when a speed of 0 on the way leaves it unknown. */
+static BOOL absoluteTimeOfLayerTime(CALayer *layer,CFTimeInterval t,CFTimeInterval *result) {
+   for(;layer!=nil;layer=[layer superlayer]){
+    CATimingValues values;
+
+    CATimingValuesOf(layer,&values);
+    if(!CATimingParentTime(&values,t,&t))
+     return NO;
+   }
+   *result=t;
+   return YES;
+}
+
+/* The time a layer's animations see at an absolute time: its ancestors'
+   timing and its own, its own duration's passes when it has one; NO when
+   the layer is outside its active time and does not fill it. */
+static BOOL animationTimeOfLayer(CALayer *layer,CFTimeInterval absolute,CFTimeInterval *time) {
+   CALayer       *parent=[layer superlayer];
+   CATimingValues values;
+   CFTimeInterval t=absolute;
+   double         iteration;
+
+   if(parent!=nil && !animationTimeOfLayer(parent,absolute,&t))
+    return NO;
+   CATimingValuesOf(layer,&values);
+   return CATimingSimpleTime(&values,values.duration,t,time,&iteration);
+}
+
+/* When (absolute time) an animation's active time is over: INFINITY when
+   it never is, or when time stands still on the way to it. */
+static CFTimeInterval endOfAnimation(CALayer *layer,CAAnimation *animation) {
+   CATimingValues values;
+   CFTimeInterval active,end,absolute;
+
+   CATimingValuesOf(animation,&values);
+   active=CATimingActiveDuration(&values,CAAnimationBasicDuration(animation));
+   if(values.speed==0 || isinf(active) || isnan(active))
+    return INFINITY;
+   /* Its local time reaches the end of its active duration (going
+      backwards, its start). */
+   end=values.beginTime+(((values.speed>0)?active:0)-values.timeOffset)/values.speed;
+   if(!absoluteTimeOfLayerTime(layer,end,&absolute))
+    return INFINITY;
+   return absolute;
+}
+
+/* Whether an animation's active time is over now. */
+static BOOL animationIsOver(CALayer *layer,CAAnimation *animation) {
+   CATimingValues values;
+   CFTimeInterval layerTime,local,active;
+
+   if(!animationTimeOfLayer(layer,CACurrentMediaTime(),&layerTime))
+    return NO;
+   CATimingValuesOf(animation,&values);
+   active=CATimingActiveDuration(&values,CAAnimationBasicDuration(animation));
+   local=CATimingLocalTime(&values,layerTime);
+   if(values.speed>0)
+    return local>=active-1e-6;
+   if(values.speed<0)
+    return local<=1e-6;
+   return NO;
+}
+
+/* Sets the timer that waits for the end of a run's animation, from now
+   (none when it does not end or time stands still). On the main thread. */
+static void scheduleRun(CALayerAnimationRun *run) {
+   CFTimeInterval end,interval;
+   NSTimer       *timer=nil;
+
+   if(run->_stopped){
+    [run setTimer:nil];
+    return;
+   }
+   end=endOfAnimation(run->_layer,run->_animation);
+   if(!isinf(end)){
+    interval=MAX(0,end-CACurrentMediaTime());
+    timer=[NSTimer timerWithTimeInterval:interval target:run selector:@selector(timerFired:) userInfo:nil repeats:NO];
+    [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+   }
+   [run setTimer:timer];
+}
+
+static void rescheduleTree(CALayer *layer);
+
+static void onMainThread(void (^block)(void)) {
+   if([NSThread isMainThread])
+    block();
+   else
+    dispatch_async(dispatch_get_main_queue(),block);
 }
 
 /* Minkar: a layer tree a view hosts is drawn by that view; a change
@@ -213,13 +356,18 @@ static char shadowPathKey;
    leaves its old one first, as on the reference platform. */
 -(void)setSublayers:(NSArray *)sublayers {
    NSArray        *old;
-   NSMutableArray *formerParents=nil;
+   NSMutableArray *formerParents=nil,*moved=nil;
 
    [treeLock() lock];
    sublayers=[sublayers copy];
    for(CALayer *layer in sublayers){
     CALayer *parent=layer->_superlayer;
 
+    if(parent!=self && atomic_load(&liveRuns)>0){
+     if(moved==nil)
+      moved=[NSMutableArray array];
+     [moved addObject:layer];
+    }
     if(parent!=nil && parent!=self){
      NSMutableArray *layers=[parent->_sublayers mutableCopy];
 
@@ -246,6 +394,16 @@ static char shadowPathKey;
    for(CALayer *parent in formerParents)
     layerChanged(parent);
    layerChanged(self);
+   /* Under a new superlayer their time is another: the ends of their
+      animations are waited for again. */
+   if(moved!=nil){
+    [moved retain];
+    onMainThread(^{
+     for(CALayer *layer in moved)
+      rescheduleTree(layer);
+     [moved release];
+    });
+   }
 }
 
 +(void)_minkarLockTree {
@@ -460,6 +618,11 @@ static char wantsEDRKey;
 }
 
 -init {
+   return [self _minkarInitDefaults];
+}
+
+/* The documented defaults of a new layer (init and initWithLayer:). */
+-(instancetype)_minkarInitDefaults {
    _superlayer=nil;
    _sublayers=[NSArray new];
    _delegate=nil;
@@ -485,6 +648,180 @@ static char wantsEDRKey;
    _shadowRadius=3;
    _doubleSided=YES;
    return self;
+}
+
+static char presentationModelKey;
+static char preferredDynamicRangeKey;
+
+/* Minkar: the properties of another layer, as a presentation layer needs
+   them (CALayer's initWithLayer: page): the instance variables and what is
+   kept outside them; not its animations, nor its place in the tree (the
+   superlayer and sublayers are the other layer's, pointed to, not made
+   this layer's: a presentation is not part of the tree). */
+-(instancetype)initWithLayer:(id)other {
+   CALayer *layer=other;
+
+   if((self=[super init])==nil)
+    return nil;
+   [self _minkarInitDefaults];
+   if(![layer isKindOfClass:[CALayer class]])
+    return self;
+   [treeLock() lock];
+   _contents=[layer->_contents retain];
+   [treeLock() unlock];
+   _delegate=layer->_delegate;
+   _anchorPoint=layer->_anchorPoint;
+   _position=layer->_position;
+   _bounds=layer->_bounds;
+   _opacity=layer->_opacity;
+   _opaque=layer->_opaque;
+   _transform=layer->_transform;
+   _sublayerTransform=layer->_sublayerTransform;
+   [_minificationFilter release];
+   _minificationFilter=[layer->_minificationFilter copy];
+   [_magnificationFilter release];
+   _magnificationFilter=[layer->_magnificationFilter copy];
+   _backgroundColor=CGColorRetain(layer->_backgroundColor);
+   _borderColor=CGColorRetain(layer->_borderColor);
+   _shadowColor=CGColorRetain(layer->_shadowColor);
+   _borderWidth=layer->_borderWidth;
+   _cornerRadius=layer->_cornerRadius;
+   _contentsScale=layer->_contentsScale;
+   _zPosition=layer->_zPosition;
+   _shadowRadius=layer->_shadowRadius;
+   _shadowOpacity=layer->_shadowOpacity;
+   _shadowOffset=layer->_shadowOffset;
+   _contentsRect=layer->_contentsRect;
+   _masksToBounds=layer->_masksToBounds;
+   _hidden=layer->_hidden;
+   _needsDisplayOnBoundsChange=layer->_needsDisplayOnBoundsChange;
+   _drawsAsynchronously=layer->_drawsAsynchronously;
+   _doubleSided=layer->_doubleSided;
+   _geometryFlipped=layer->_geometryFlipped;
+   _allowsEdgeAntialiasing=layer->_allowsEdgeAntialiasing;
+   _edgeAntialiasingMask=layer->_edgeAntialiasingMask;
+   _maskedCorners=layer->_maskedCorners;
+   _name=[layer->_name copy];
+   [_contentsGravity release];
+   _contentsGravity=[layer->_contentsGravity copy];
+   _mask=[layer->_mask retain];
+   _actions=[layer->_actions copy];
+   _style=[layer->_style copy];
+   /* What is kept outside the instance variables. */
+   [self setContentsFormat:objc_getAssociatedObject(layer,&contentsFormatKey)];
+   [self setWantsExtendedDynamicRangeContent:[layer wantsExtendedDynamicRangeContent]];
+   [self setShadowPath:[layer shadowPath]];
+   [self setLayoutManager:[layer layoutManager]];
+   _needsLayout=NO;
+   [self setAutoresizingMask:[layer autoresizingMask]];
+   [self setPreferredDynamicRange:objc_getAssociatedObject(layer,&preferredDynamicRangeKey)];
+   {
+    _CALayerTiming *timing=timingOf(layer);
+
+    if(timing!=nil){
+     _CALayerTiming *mine=writableTimingOf(self);
+
+     mine->beginTime=timing->beginTime;
+     mine->timeOffset=timing->timeOffset;
+     mine->duration=timing->duration;
+     mine->repeatDuration=timing->repeatDuration;
+     mine->speed=timing->speed;
+     mine->repeatCount=timing->repeatCount;
+     mine->autoreverses=timing->autoreverses;
+     [mine->fillMode release];
+     mine->fillMode=[timing->fillMode copy];
+    }
+   }
+   /* Last: until here a change told nobody (the copy had no superlayer). */
+   [treeLock() lock];
+   _superlayer=layer->_superlayer;
+   [_sublayers release];
+   _sublayers=[layer->_sublayers retain];
+   [treeLock() unlock];
+   return self;
+}
+
+/* ---- CAMediaTiming ---- */
+
+-(CFTimeInterval)beginTime { _CALayerTiming *t=timingOf(self); return t?t->beginTime:0; }
+-(CFTimeInterval)timeOffset { _CALayerTiming *t=timingOf(self); return t?t->timeOffset:0; }
+-(CFTimeInterval)duration { _CALayerTiming *t=timingOf(self); return t?t->duration:0; }
+-(CFTimeInterval)repeatDuration { _CALayerTiming *t=timingOf(self); return t?t->repeatDuration:0; }
+-(float)speed { _CALayerTiming *t=timingOf(self); return t?t->speed:1; }
+-(float)repeatCount { _CALayerTiming *t=timingOf(self); return t?t->repeatCount:0; }
+-(BOOL)autoreverses { _CALayerTiming *t=timingOf(self); return t?t->autoreverses:NO; }
+-(NSString *)fillMode { _CALayerTiming *t=timingOf(self); return t?t->fillMode:kCAFillModeRemoved; }
+
+#define TIMING_SETTER(setter,type,field) \
+   -(void)setter:(type)value { writableTimingOf(self)->field=value; [self _minkarTimingChanged]; }
+
+TIMING_SETTER(setBeginTime,CFTimeInterval,beginTime)
+TIMING_SETTER(setTimeOffset,CFTimeInterval,timeOffset)
+TIMING_SETTER(setDuration,CFTimeInterval,duration)
+TIMING_SETTER(setRepeatDuration,CFTimeInterval,repeatDuration)
+TIMING_SETTER(setSpeed,float,speed)
+TIMING_SETTER(setRepeatCount,float,repeatCount)
+TIMING_SETTER(setAutoreverses,BOOL,autoreverses)
+
+-(void)setFillMode:(NSString *)value {
+   _CALayerTiming *timing=writableTimingOf(self);
+
+   value=[(value!=nil?value:kCAFillModeRemoved) copy];
+   [timing->fillMode release];
+   timing->fillMode=value;
+   [self _minkarTimingChanged];
+}
+
+/* Whether time moves for the layer: no speed of 0 on its way up. */
+static BOOL layerTimeMoves(CALayer *layer) {
+   for(;layer!=nil;layer=[layer superlayer])
+    if([layer speed]==0)
+     return NO;
+   return YES;
+}
+
+/* Whether an animation of the layer or of its sublayers is still going on
+   with its time moving: what a renderer that draws the tree's animations
+   needs to draw frames for. */
+-(BOOL)_minkarHasProgressingAnimations {
+   NSDictionary *runs=objc_getAssociatedObject(self,&animationRunsKey);
+
+   if([runs count]>0 && layerTimeMoves(self))
+    for(CALayerAnimationRun *run in [runs allValues])
+     if(!run->_stopped && [run->_animation speed]!=0)
+      return YES;
+   for(CALayer *child in [self sublayers])
+    if([child _minkarHasProgressingAnimations])
+     return YES;
+   return NO;
+}
+
+static void rescheduleTree(CALayer *layer) {
+   NSDictionary *runs=objc_getAssociatedObject(layer,&animationRunsKey);
+
+   for(CALayerAnimationRun *run in [runs allValues])
+    scheduleRun(run);
+   for(CALayer *child in [layer sublayers])
+    rescheduleTree(child);
+}
+
+/* The layer's time changed, so its animations' and its sublayers' did:
+   the ends are waited for again, and a renderer drawing frames of the
+   tree starts again if they move. (A view hosting the tree draws its
+   model, which this does not change.) */
+-(void)_minkarTimingChanged {
+   if(atomic_load(&liveRuns)==0)
+    return;
+   CALayer *layer=[self retain];
+   onMainThread(^{
+    rescheduleTree(layer);
+    for(CALayer *up=layer;up!=nil;up=[up superlayer])
+     if([up _context]!=nil && [up _minkarHasProgressingAnimations]){
+      [[up _context] startTimerIfNeeded];
+      break;
+     }
+    [layer release];
+   });
 }
 
 -(void)dealloc {
@@ -878,35 +1215,29 @@ static void autoresizeAxis(CGFloat *origin,CGFloat *length,CGFloat oldSuper,CGFl
 /* ---- time ----
    A layer's local time is its superlayer's (absolute time for the root)
    less its begin time, times its speed, plus its time offset, as the
-   documentation of CAMediaTiming gives it. Minkar's CALayer keeps no
-   timing of its own (begin time 0, speed 1, offset 0: every layer's time
-   is absolute time); a subclass that answers beginTime, speed and
-   timeOffset is taken at its word. A speed of 0 stops time: the layer's
-   time is its offset, and going back up the parent's time is unknown, so
-   it is left as it is. */
-static double timingValue(CALayer *layer,SEL selector,double none){
-   if(![layer respondsToSelector:selector])
-    return none;
-   if(selector==@selector(speed))
-    return ((float (*)(id,SEL))objc_msgSend)(layer,selector);
-   return ((CFTimeInterval (*)(id,SEL))objc_msgSend)(layer,selector);
-}
-
+   documentation of CAMediaTiming gives it. A speed of 0 stops time: the
+   layer's time is its offset, and going back up the parent's time is
+   unknown, so it is left as it is. */
 static CFTimeInterval absoluteTimeOf(CALayer *layer,CFTimeInterval t){
    for(;layer!=nil;layer=[layer superlayer]){
-    double speed=timingValue(layer,@selector(speed),1);
+    CATimingValues values;
+    CFTimeInterval parent;
 
-    if(speed!=0)
-     t=(t-timingValue(layer,@selector(timeOffset),0))/speed+timingValue(layer,@selector(beginTime),0);
+    CATimingValuesOf(layer,&values);
+    if(CATimingParentTime(&values,t,&parent))
+     t=parent;
    }
    return t;
 }
 
 static CFTimeInterval localTimeOf(CALayer *layer,CFTimeInterval t){
+   CATimingValues values;
+
    if(layer==nil)
     return t;
    t=localTimeOf([layer superlayer],t);
-   return (t-timingValue(layer,@selector(beginTime),0))*timingValue(layer,@selector(speed),1)+timingValue(layer,@selector(timeOffset),0);
+   CATimingValuesOf(layer,&values);
+   return CATimingLocalTime(&values,t);
 }
 
 -(CFTimeInterval)convertTime:(CFTimeInterval)t fromLayer:(CALayer *)layer {
@@ -944,12 +1275,69 @@ static CFTimeInterval localTimeOf(CALayer *layer,CFTimeInterval t){
    return [self containsPoint:local]?self:nil;
 }
 
+/* The keys of the layer's animations in the order they were added (they
+   are applied in that order), kept outside the instance variables. */
+static char animationOrderKey;
+
+static NSMutableArray *animationOrder(CALayer *layer,BOOL create) {
+   NSMutableArray *order=objc_getAssociatedObject(layer,&animationOrderKey);
+
+   if(order==nil && create){
+    order=[NSMutableArray array];
+    objc_setAssociatedObject(layer,&animationOrderKey,order,OBJC_ASSOCIATION_RETAIN);
+   }
+   return order;
+}
+
 -(id)presentationLayer {
-   return self;
+   CALayer        *presentation;
+   NSArray        *sublayers;
+   CALayer        *superlayer;
+   CFTimeInterval  layerTime;
+
+   if(objc_getAssociatedObject(self,&presentationModelKey)!=nil)
+    return self;
+   presentation=[[[[self class] alloc] initWithLayer:self] autorelease];
+   if(presentation==nil)
+    return self;
+   objc_setAssociatedObject(presentation,&presentationModelKey,self,OBJC_ASSOCIATION_RETAIN);
+   if([_animations count]==0 || !animationTimeOfLayer(self,CACurrentMediaTime(),&layerTime))
+    return presentation;
+   /* Written while out of the tree: no view is told, no sublayer of the
+      model resized. */
+   superlayer=presentation->_superlayer;
+   sublayers=presentation->_sublayers;
+   presentation->_superlayer=nil;
+   presentation->_sublayers=[NSArray new];
+   for(NSString *key in [[animationOrder(self,NO) copy] autorelease]){
+    CAAnimation *animation=[_animations objectForKey:key];
+
+    if(animation!=nil)
+     CAAnimationApplyToPresentation(animation,presentation,self,layerTime);
+   }
+   [presentation->_sublayers release];
+   presentation->_sublayers=sublayers;
+   presentation->_superlayer=superlayer;
+   presentation->_needsDisplay=NO;
+   presentation->_needsLayout=NO;
+   return presentation;
 }
 
 -(id)modelLayer {
-   return self;
+   CALayer *model=objc_getAssociatedObject(self,&presentationModelKey);
+
+   return (model!=nil)?model:self;
+}
+
+/* Minkar: the angle an animation along a path with a rotation mode turns
+   the layer to now (the renderer draws it). */
+-(BOOL)_minkarHeadingForKey:(NSString *)key angle:(CGFloat *)angle {
+   CFTimeInterval layerTime;
+   CAAnimation   *animation=[_animations objectForKey:key];
+
+   if(animation==nil || !animationTimeOfLayer(self,CACurrentMediaTime(),&layerTime))
+    return NO;
+   return CAAnimationHeadingAtTime(animation,layerTime,angle);
 }
 
 +(id)defaultValueForKey:(NSString *)key {
@@ -1155,10 +1543,12 @@ static CGImageRef createImageFromSurface(IOSurfaceRef surface,BOOL opaque) {
    CGContextRestoreGState(context);
 }
 
-/* The layer keeps a copy; with no key it makes one. */
+/* The layer keeps a copy; with no key it makes one. An animation whose
+   begin time is 0 begins now, in the layer's time (CAAnimation's beginTime
+   page): the copy's begin time is set to that. */
 -(void)addAnimation:(CAAnimation *)animation forKey:(NSString *)key {
    CALayerAnimationRun *run;
-   CFTimeInterval       active;
+   CFTimeInterval       now;
 
    if(animation==nil)
     return;
@@ -1167,35 +1557,53 @@ static CGImageRef createImageFromSurface(IOSurfaceRef surface,BOOL opaque) {
     key=[NSString stringWithFormat:@"_CAAnimation%p",animation];
    [self removeAnimationForKey:key];
 
+   if([animation beginTime]==0 && animationTimeOfLayer(self,CACurrentMediaTime(),&now))
+    [animation setBeginTime:now];
    [_animations setObject:animation forKey:key];
-   if(_context!=nil)
-    [_context startTimerIfNeeded];
+   [animationOrder(self,YES) addObject:key];
+   /* The frames are drawn by the context of the tree's root (a view's
+      layer), whichever layer of the tree the animation is on. */
+   for(CALayer *up=self;up!=nil;up=[up superlayer])
+    if([up _context]!=nil){
+     [[up _context] startTimerIfNeeded];
+     break;
+    }
 
    run=[[[CALayerAnimationRun alloc] init] autorelease];
-   run->_layer=[self retain];
+   run->_layer=self;
    run->_key=[key copy];
    run->_animation=[animation retain];
    [animationRuns(self) setObject:run forKey:key];
    [run performSelector:@selector(start) withObject:nil afterDelay:0
        inModes:[NSArray arrayWithObject:NSRunLoopCommonModes]];
-
-   active=animationActiveTime(animation);
-   if(!isinf(active)){
-    run->_timer=[NSTimer timerWithTimeInterval:active target:run selector:@selector(timerFired:) userInfo:nil repeats:NO];
-    [[NSRunLoop mainRunLoop] addTimer:run->_timer forMode:NSRunLoopCommonModes];
-   }
+   [self retain];
+   onMainThread(^{
+    if(!run->_stopped && [animationRuns(self) objectForKey:run->_key]==run)
+     scheduleRun(run);
+    [self release];
+   });
 }
 
-/* An animation's active time is over. */
+/* An animation's end was waited for: it is over, or the layer's time went
+   another way meanwhile and the end is waited for again. */
 -(void)_animationRunDidEnd:(CALayerAnimationRun *)run {
    NSMutableDictionary *runs=animationRuns(self);
+   CFTimeInterval       end;
 
    if([runs objectForKey:run->_key]!=run)
     return;
+   if(!animationIsOver(self,run->_animation)){
+    end=endOfAnimation(self,run->_animation);
+    if(!isinf(end) && end-CACurrentMediaTime()>0.001)
+     scheduleRun(run);
+    return;
+   }
    [[run retain] autorelease];
    [runs removeObjectForKey:run->_key];
-   if([run->_animation isRemovedOnCompletion] && [_animations objectForKey:run->_key]==run->_animation)
+   if([run->_animation isRemovedOnCompletion] && [_animations objectForKey:run->_key]==run->_animation){
     [_animations removeObjectForKey:run->_key];
+    [animationOrder(self,NO) removeObject:run->_key];
+   }
    [run stopFinished:YES];
 }
 
@@ -1218,14 +1626,21 @@ static CGImageRef createImageFromSurface(IOSurfaceRef surface,BOOL opaque) {
    runs=objc_getAssociatedObject(self,&animationRunsKey);
    run=[[[runs objectForKey:key] retain] autorelease];
    [_animations removeObjectForKey:key];
+   [animationOrder(self,NO) removeObject:key];
    if(run!=nil){
     [runs removeObjectForKey:key];
     [run stopFinished:NO];
    }
 }
 
+/* In the order they were added. */
 -(NSArray *)animationKeys {
-   return [_animations allKeys];
+   NSMutableArray *keys=[NSMutableArray array];
+
+   for(NSString *key in animationOrder(self,NO))
+    if([_animations objectForKey:key]!=nil)
+     [keys addObject:key];
+   return keys;
 }
 
 -valueForKey:(NSString *)key {
@@ -1298,8 +1713,6 @@ static void layerChanged(CALayer *layer) {
    if(view!=nil)
     [view performSelectorOnMainThread:@selector(_minkarLayerTreeDidChange) withObject:nil waitUntilDone:NO];
 }
-
-static char preferredDynamicRangeKey;
 
 @implementation CALayer (DynamicRange)
 

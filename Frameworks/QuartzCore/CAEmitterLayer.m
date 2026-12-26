@@ -32,6 +32,31 @@ NSString *const kCAEmitterLayerAdditive=@"kCAEmitterLayerAdditive";
    return self;
 }
 
+/* Minkar: a copy of another emitter layer (for its presentation layer). */
+-initWithLayer:(id)other {
+   CAEmitterLayer *layer=other;
+
+   self=[super initWithLayer:other];
+   if(self==nil || ![layer isKindOfClass:[CAEmitterLayer class]])
+    return self;
+   _emitterCells=[layer->_emitterCells copy];
+   _birthRate=layer->_birthRate;
+   _lifetime=layer->_lifetime;
+   _emitterPosition=layer->_emitterPosition;
+   _emitterZPosition=layer->_emitterZPosition;
+   _emitterSize=layer->_emitterSize;
+   _emitterDepth=layer->_emitterDepth;
+   _emitterShape=[layer->_emitterShape copy];
+   _emitterMode=[layer->_emitterMode copy];
+   _renderMode=[layer->_renderMode copy];
+   _preservesDepth=layer->_preservesDepth;
+   _velocity=layer->_velocity;
+   _scale=layer->_scale;
+   _spin=layer->_spin;
+   _seed=layer->_seed;
+   return self;
+}
+
 -(void)dealloc {
    [_emitterCells release];
    [_emitterShape release];
