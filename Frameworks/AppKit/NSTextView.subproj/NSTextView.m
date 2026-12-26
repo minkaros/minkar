@@ -197,12 +197,16 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
     _isSelectable=YES;
     _isRichText=YES;
     _usesFontPanel=YES;
-    _backgroundColor=[[NSColor whiteColor] copy];
+    /* Minkar: the system's text colors, which follow the appearance (the
+       backgroundColor page gives textBackgroundColor; the insertion point
+       is drawn in the text's color, black in the light look, so it can be
+       seen in the dark one too). */
+    _backgroundColor=[[NSColor textBackgroundColor] copy];
     _drawsBackground=YES;
     _font=[[NSFont userFontOfSize:0] retain];
     _textColor=[[NSColor textColor] copy];
     _textAlignment=NSLeftTextAlignment;
-    _insertionPointColor=[[NSColor blackColor] copy];
+    _insertionPointColor=[[NSColor textColor] copy];
     _isFieldEditor=NO;
     _maxSize=[self bounds].size;
     _isHorizontallyResizable=NO;
