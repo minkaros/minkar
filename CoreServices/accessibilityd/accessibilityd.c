@@ -37,8 +37,10 @@
 #include <libproc.h>
 #include <mach/mach.h>
 #include <mach/notify.h>
+#include <pthread.h>
 #include <servers/bootstrap.h>
 #include <signal.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -397,22 +399,21 @@ static bool isAgent(audit_token_t token) {
     return strcmp(blob.identity, AGENT_IDENTIFIER) == 0;
 }
 
-/* Whether an administrator has given the authorization, just now, in the
-   Authorization Agent's window: checked without asking again. */
-static bool authorized(const uint8_t bytes[32]) {
-    AuthorizationExternalForm external;
+/* An administrator's name and password, asked for in the Authorization
+   Agent's window. The right has its own rule in authd's database: the
+   password is asked for each time, not taken from another request. */
+static bool authorized(void) {
     AuthorizationRef authorization = NULL;
     AuthorizationItem item = { AXW_GRANT_RIGHT, 0, NULL, 0 };
     AuthorizationRights rights = { 1, &item };
-    OSStatus status;
+    OSStatus status = AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment, kAuthorizationFlagDefaults,
+                                          &authorization);
 
-    _Static_assert(sizeof(external) == 32, "AuthorizationExternalForm's size");
-    memcpy(&external, bytes, sizeof(external));
-    if (AuthorizationCreateFromExternalForm(&external, &authorization) != errAuthorizationSuccess)
-        return false;
-    status = AuthorizationCopyRights(authorization, &rights, kAuthorizationEmptyEnvironment,
-                                     kAuthorizationFlagExtendRights, NULL);
-    AuthorizationFree(authorization, kAuthorizationFlagDefaults);
+    if (status == errAuthorizationSuccess) {
+        status = AuthorizationCopyRights(authorization, &rights, kAuthorizationEmptyEnvironment,
+                                         kAuthorizationFlagInteractionAllowed | kAuthorizationFlagExtendRights, NULL);
+        AuthorizationFree(authorization, kAuthorizationFlagDestroyRights);
+    }
     return status == errAuthorizationSuccess;
 }
 
@@ -505,21 +506,65 @@ static bool grantProcess(const audit_token_t *token) {
     return done;
 }
 
-static bool grant(const audit_token_t *sender, const axw_msg_t *m) {
+/* A grant takes as long as the administrator does: on a thread of its own,
+   one at a time, while the requests go on. */
+typedef struct {
+    audit_token_t app;
+    mach_port_t replyPort;
+    mach_msg_type_name_t replyType;
+} grant_t;
+
+static atomic_bool gGranting;
+
+static void reply(mach_port_t port, mach_msg_type_name_t type, int32_t status);
+
+static void *grantThread(void *argument) {
+    grant_t *g = argument;
+    bool granted = authorized() && grantProcess(&g->app);
+
+    if (granted) {
+        /* The list is read again on the main thread, by its own request. */
+        axw_msg_t m;
+        syslog(LOG_NOTICE, "granted to pid %d", audit_token_to_pid(g->app));
+        axw_msg_init(&m, AXW_OP_RELOAD, gService, MACH_MSG_TYPE_MAKE_SEND, MACH_PORT_NULL, 0, MACH_PORT_NULL, 0, NULL,
+                     0, 0);
+        axw_send(&m, 1000);
+    }
+    atomic_store(&gGranting, false);
+    if (g->replyType == MACH_MSG_TYPE_MOVE_SEND_ONCE)
+        reply(g->replyPort, g->replyType, granted ? 1 : 0);
+    else if (MACH_PORT_VALID(g->replyPort))
+        mach_port_deallocate(mach_task_self(), g->replyPort);
+    free(g);
+    return NULL;
+}
+
+/* Whether the grant was taken, and with it the reply port. */
+static bool startGrant(const audit_token_t *sender, const axw_msg_t *m, mach_port_t replyPort,
+                       mach_msg_type_name_t replyType) {
     axw_grant_t request;
+    grant_t *g;
+    pthread_t thread;
 
     if (!isAgent(*sender)) {
         syslog(LOG_WARNING, "pid %d is not the agent: nothing is granted", audit_token_to_pid(*sender));
         return false;
     }
-    if (m->data.size != sizeof(request) || m->data.address == NULL)
+    if (m->data.size != sizeof(request) || m->data.address == NULL || atomic_exchange(&gGranting, true))
         return false;
     memcpy(&request, m->data.address, sizeof(request));
-    if (!authorized(request.authorization) || !grantProcess(&request.app))
-        return false;
-    syslog(LOG_NOTICE, "granted to pid %d", audit_token_to_pid(request.app));
-    reload();
-    return true;
+    if ((g = malloc(sizeof(*g))) != NULL) {
+        g->app = request.app;
+        g->replyPort = replyPort;
+        g->replyType = replyType;
+        if (pthread_create(&thread, NULL, grantThread, g) == 0) {
+            pthread_detach(thread);
+            return true;
+        }
+        free(g);
+    }
+    atomic_store(&gGranting, false);
+    return false;
 }
 
 /* ---- Requests to ask the user ---- */
@@ -721,12 +766,14 @@ static void handle(axw_rcv_t *buf) {
     case AXW_OP_GRANT: {
         mach_port_t replyPort = h->msgh_remote_port;
         mach_msg_type_name_t replyType = MACH_MSGH_BITS_REMOTE(h->msgh_bits);
-        bool granted = grant(&token, m);
+        bool taken = startGrant(&token, m, replyPort, replyType);
         h->msgh_remote_port = MACH_PORT_NULL;
         h->msgh_bits &= ~MACH_MSGH_BITS_REMOTE_MASK;
         mach_msg_destroy(h);
+        if (taken)
+            break;
         if (replyType == MACH_MSG_TYPE_MOVE_SEND_ONCE)
-            reply(replyPort, replyType, granted ? 1 : 0);
+            reply(replyPort, replyType, 0);
         else if (MACH_PORT_VALID(replyPort))
             mach_port_deallocate(mach_task_self(), replyPort);
         break;

@@ -78,12 +78,11 @@ enum {
 #define AXW_AGENT_SERVICE_NAME "org.minkar.accessibility.agent"
 
 /* AXW_OP_GRANT, from that agent only, once the user allowed it: who is
-   granted, and the administrator's authorization, which accessibilityd
-   checks again. Its answer, as AXW_OP_TRUST's, 1 or 0. */
+   granted. accessibilityd then asks for an administrator's authorization
+   itself. Its answer, as AXW_OP_TRUST's, 1 or 0. */
 #define AXW_GRANT_RIGHT "org.minkar.accessibility.grant"
 typedef struct {
     audit_token_t app;
-    uint8_t authorization[32];   /* an AuthorizationExternalForm */
 } axw_grant_t;
 
 /* The element of the application itself, in every app. */

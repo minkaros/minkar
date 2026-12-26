@@ -10,7 +10,7 @@ SUBDIR =
 APP =		AccessibilityAgent
 APP_INSTALL_DIR = /System/Library/CoreServices
 SRCS =		main.m
-FRAMEWORKS =	AppKit Foundation Security
+FRAMEWORKS =	AppKit Foundation
 MK_WERROR =	no
 # XPC's objects are libxpc's, not Objective-C objects ARC could manage.
 CFLAGS +=	-fobjc-arc -DOS_OBJECT_USE_OBJC=0 -g -std=gnu17 -Wno-incompatible-sysroot \

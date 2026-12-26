@@ -332,9 +332,9 @@ of the designated apps (group cr/accessibility).
   answers as without it, records the request (`accessibilityctl requests`) and has the
   Accessibility Agent (`CoreServices/accessibilityd/AccessibilityAgent`, a LaunchAgent) show
   its window, which names the app by its running code. Don't Allow is the default, and what no
-  answer in a minute means; Allow needs an administrator's name and password, and
-  accessibilityd, which takes grants from that agent only, checks the authorization again and
-  writes the app's code requirement. The window takes the user's own input only: no event an
+  answer in a minute means; after Allow, accessibilityd, which takes
+  grants from that agent only, asks for an administrator's name and password itself (each time:
+  the right's own rule shares no earlier one) and writes the app's code requirement. The window takes the user's own input only: no event an
   app posts, and no accessibility client, reaches it. A declined app is not asked about again
   for an hour.
 - **Administration.** `/usr/sbin/accessibilityctl` (root only): `grant PATH`,

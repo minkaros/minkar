@@ -7,11 +7,11 @@
  * (AXIsProcessTrustedWithOptions with kAXTrustedCheckOptionPrompt) is not
  * given that by asking: this agent asks the user, in its own window, which
  * names the application by its running code. Don't Allow is the default,
- * and what no answer in a minute means. Allow asks for an administrator's
- * name and password (the Authorization Agent's window), and accessibilityd
- * checks that authorization again before it writes the permission, for the
- * application's code signature and not for its name or place. The window
- * takes the user's own input only (../../launchservicesd/SystemPromptText.h).
+ * and what no answer in a minute means. After Allow, accessibilityd itself
+ * asks for an administrator's name and password (the Authorization Agent's
+ * window) before it writes the permission, for the application's code
+ * signature and not for its name or place. The window takes the user's own
+ * input only (../../launchservicesd/SystemPromptText.h).
  *
  * The application gets no answer from here: AXIsProcessTrusted tells it,
  * the next time it asks. One the user declined is not asked about again
@@ -19,7 +19,6 @@
  */
 
 #import <AppKit/AppKit.h>
-#include <Security/Security.h>
 #include <bsm/libbsm.h>
 #include <libproc.h>
 #include <mach/mach.h>
@@ -41,8 +40,7 @@ static NSString *text(NSString *english)
 
 /* ---- accessibilityd ---- */
 
-/* An operation of accessibilityd's: its answer, 1 or 0. A grant waits for
-   the signature to be checked, so for longer than a request does. */
+/* The grant, which waits for the administrator (five minutes at most). */
 static BOOL daemonGrants(const axw_grant_t *grant)
 {
     mach_port_t service = MACH_PORT_NULL, reply = MACH_PORT_NULL;
@@ -58,7 +56,7 @@ static BOOL daemonGrants(const axw_grant_t *grant)
     axw_msg_init(&buf.msg, AXW_OP_GRANT, service, MACH_MSG_TYPE_COPY_SEND, reply, MACH_MSG_TYPE_MAKE_SEND_ONCE,
                  MACH_PORT_NULL, 0, grant, sizeof(*grant), 0);
     if (axw_send(&buf.msg, 10000) == MACH_MSG_SUCCESS &&
-        mach_msg(&buf.msg.head, MACH_RCV_MSG | MACH_RCV_TIMEOUT, 0, sizeof(buf), reply, 30000, MACH_PORT_NULL) ==
+        mach_msg(&buf.msg.head, MACH_RCV_MSG | MACH_RCV_TIMEOUT, 0, sizeof(buf), reply, 300000, MACH_PORT_NULL) ==
             MACH_MSG_SUCCESS) {
         granted = axw_msg_valid(&buf.msg.head, buf.msg.head.msgh_size) && buf.msg.op == AXW_OP_REPLY &&
                   buf.msg.status == 1;
@@ -67,34 +65,6 @@ static BOOL daemonGrants(const axw_grant_t *grant)
     mach_port_mod_refs(mach_task_self(), reply, MACH_PORT_RIGHT_RECEIVE, -1);
     mach_port_deallocate(mach_task_self(), service);
     return granted;
-}
-
-/* An administrator's authorization, asked for by the Authorization Agent. */
-static BOOL authorize(uint8_t bytes[32])
-{
-    AuthorizationRef authorization = NULL;
-    AuthorizationExternalForm external;
-    AuthorizationItem item = { AXW_GRANT_RIGHT, 0, NULL, 0 };
-    AuthorizationRights rights = { 1, &item };
-    BOOL given = NO;
-
-    if (AuthorizationCreate(NULL, kAuthorizationEmptyEnvironment, kAuthorizationFlagDefaults, &authorization) !=
-        errAuthorizationSuccess)
-        return NO;
-    if (AuthorizationCopyRights(authorization, &rights, kAuthorizationEmptyEnvironment,
-                                kAuthorizationFlagInteractionAllowed | kAuthorizationFlagExtendRights, NULL) ==
-            errAuthorizationSuccess &&
-        AuthorizationMakeExternalForm(authorization, &external) == errAuthorizationSuccess) {
-        memcpy(bytes, &external, sizeof(external));
-        given = YES;
-    }
-    /* Kept until the process ends: accessibilityd uses it meanwhile, and
-       freeing it here would take the rights away. The next one frees it. */
-    static AuthorizationRef last;
-    if (last != NULL)
-        AuthorizationFree(last, kAuthorizationFlagDestroyRights);
-    last = authorization;
-    return given;
 }
 
 /* ---- The window ---- */
@@ -210,7 +180,7 @@ static void handle(audit_token_t token)
     });
     /* What is authorized is this process: its token names no other. */
     axw_grant_t grant = { .app = token };
-    BOOL granted = allowed && authorize(grant.authorization) && daemonGrants(&grant);
+    BOOL granted = allowed && daemonGrants(&grant);
     if (!granted)
         declined[path] = @(time(NULL));
     os_log_info(OS_LOG_DEFAULT, "accessibility for %{public}s (%d): %{public}s", buffer, pid,
