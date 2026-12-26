@@ -18,6 +18,7 @@
 #define _NW_INTERNAL_H_
 
 #include <Network/NetworkPrivate.h>
+#include <Security/SecureTransport.h>
 #include <Block.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <errno.h>
@@ -199,6 +200,21 @@ struct nw_protocol_metadata_s {
 nw_protocol_definition_t nw_definition_shared(nw_proto_kind_t kind);
 nw_protocol_options_t nw_options_create(nw_protocol_definition_t definition);
 nw_protocol_options_t nw_options_copy(nw_protocol_options_t options);
+/* protocols.m: drops an options' or metadata's Security object. */
+void nw_sec_object_drop(id object);
+
+/*
+ * Security's, Minkar's own (Security/minkar/SecProtocol.m): what a program
+ * set through sec_protocol_options, applied to a TLS connection.
+ */
+void _sec_protocol_options_copy_settings(sec_protocol_options_t from, sec_protocol_options_t to);
+OSStatus _sec_protocol_options_configure(sec_protocol_options_t options, SSLContextRef context, bool server,
+    bool *verify, bool *challenge);
+void _sec_protocol_options_verify(sec_protocol_options_t options, sec_protocol_metadata_t metadata, SecTrustRef trust,
+    void (^done)(bool result));
+void _sec_protocol_options_challenge(sec_protocol_options_t options, sec_protocol_metadata_t metadata,
+    void (^done)(SecIdentityRef identity));
+void _sec_protocol_metadata_set_peer_certificates(sec_protocol_metadata_t metadata, CFArrayRef certificates);
 nw_protocol_metadata_t nw_metadata_create(nw_protocol_definition_t definition);
 nw_proto_kind_t nw_options_kind(nw_protocol_options_t options);
 

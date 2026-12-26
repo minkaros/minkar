@@ -62,3 +62,35 @@ sources may still replace it later, as the apps only see the public interface.
   asking for the password; one that starts an app without the hardened runtime with a library
   of its own inside (`DYLD_INSERT_LIBRARIES`), and so asks as that app; and an older copy of
   the file put back in its place.
+
+## 2026-12-26: the user is asked (group cr/keychain-access-1)
+
+- **Another app's item:** keychaind no longer answers `errSecAuthFailed` at once. It gives
+  the app a ticket, bound to that process (its audit token: the pid and its version), the
+  operation and the item as it is, and the app takes it to the Keychain Agent of its
+  session. The agent shows the app's name and the item's (clean, short text,
+  `SystemPromptText.h`) and asks: **Deny** (the default: Return, or a minute with no
+  answer), **Allow** (this once), **Always Allow**. The agent tells keychaind the answer;
+  keychaind checks that the sender is the agent by the kernel's record of its code
+  signature (a valid platform binary with the agent's identifier, of the same user), keeps
+  the answer on the ticket, and gives the secret to the app when it asks again with it. The
+  agent never has the secret. A denial is `errSecUserCanceled`.
+- **Always Allow** adds the app's designated requirement to the item's readers: it may then
+  read the secret, not change or delete the item. Never by path or name; an app without a
+  valid signature has no requirement, so it is only offered Allow.
+- **Access control:** an item whose `kSecAttrAccessControl` asks for user presence or the
+  device passcode asks for the login password in the same window, and keychaind checks it
+  (OpenDirectory) with the backoff of unlocking. The app's `kSecUseOperationPrompt` is shown
+  as its own text, in quotes. Biometry, a companion device and an application password,
+  which Minkar does not have, cannot be met: `errSecAuthFailed`, without asking.
+  `kSecAccessControlOr` takes one constraint; otherwise all are needed.
+- **Never asked:** `kSecUseAuthenticationUIFail` gives `errSecInteractionNotAllowed`,
+  `kSecUseAuthenticationUISkip` passes the item over, and so does a process with no agent to
+  ask (no graphical session). The older calls (`SecKeychainFindGenericPassword`,
+  `SecKeychainItemCopyContent`, `SecKeychainItemCopyAttributesAndData`, ...) follow the same
+  rules. Changing another app's item is still refused without asking.
+- **Hostile cases:** one window at a time, the others wait; an app that quits, or an item
+  that changes or goes, ends its question as denied; an app just denied is not asked again
+  for 10 seconds, and one is asked at most three times a minute, so a thousand requests are
+  not a thousand windows; keychaind keeps at most 16 questions per user, each for at most
+  150 seconds, and three wrong passwords end one.

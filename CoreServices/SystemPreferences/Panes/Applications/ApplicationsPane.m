@@ -18,7 +18,9 @@
 #import <Cocoa/Cocoa.h>
 #import <PreferencePanes/PreferencePanes.h>
 #import <CoreServices/CoreServices.h>
+#include <servers/bootstrap.h>
 #include "../../../launchservicesd/SystemPromptText.h"
+#include "../../../../Frameworks/ApplicationServices/AXWire.h"
 
 static const CGFloat kWidth = 668, kHeight = 470;
 
@@ -86,6 +88,9 @@ static NSString *appName(NSURL *url)
     NSTableView *_loginTable;
     NSArray *_loginItems;          /* LSSharedFileListItemRef */
     NSButton *_remove;
+    NSTableView *_accessTable;
+    NSArray<NSDictionary *> *_accessEntries;   /* accessibilityd's, as it keeps them */
+    NSButton *_revoke;
 }
 
 - (NSString *)text:(NSString *)key
@@ -122,6 +127,7 @@ static NSString *appName(NSURL *url)
 {
     [self reloadDefaults];
     [self reloadLoginItems];
+    [self reloadAccess];
 }
 
 /* ---- Defaults ---- */
@@ -291,11 +297,15 @@ static NSString *appName(NSURL *url)
 
 - (NSInteger)numberOfRowsInTableView:(NSTableView *)table
 {
+    if (table == _accessTable)
+        return (NSInteger)[_accessEntries count];
     return (NSInteger)[_loginItems count];
 }
 
 - (id)tableView:(NSTableView *)table objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row
 {
+    if (table == _accessTable)
+        return [self accessValue:[column identifier] row:row];
     LSSharedFileListItemRef item = (__bridge LSSharedFileListItemRef)_loginItems[(NSUInteger)row];
     if ([[column identifier] isEqual:@"hide"]) {
         id hidden = CFBridgingRelease(LSSharedFileListItemCopyProperty(item, kLSSharedFileListLoginItemHidden));
@@ -310,7 +320,7 @@ static NSString *appName(NSURL *url)
 - (void)tableView:(NSTableView *)table setObjectValue:(id)value forTableColumn:(NSTableColumn *)column
               row:(NSInteger)row
 {
-    if (![[column identifier] isEqual:@"hide"])
+    if (table == _accessTable || ![[column identifier] isEqual:@"hide"])
         return;
     LSSharedFileListItemRef item = (__bridge LSSharedFileListItemRef)_loginItems[(NSUInteger)row];
     CFURLRef url = LSSharedFileListItemCopyResolvedURL(item, 0, NULL);
@@ -334,6 +344,10 @@ static NSString *appName(NSURL *url)
 
 - (void)tableViewSelectionDidChange:(NSNotification *)note
 {
+    if ([note object] == _accessTable) {
+        [_revoke setEnabled:[_accessTable selectedRow] >= 0];
+        return;
+    }
     [_remove setEnabled:[_loginTable selectedRow] >= 0];
 }
 
@@ -373,16 +387,116 @@ static NSString *appName(NSURL *url)
 
 /* ---- Permissions ---- */
 
+/* Asks accessibilityd (AXWire.h): the bytes of its answer, or nil when it
+   refused or did not answer. */
+static NSData *askAccessibility(uint32_t op, NSData *payload)
+{
+    mach_port_t service = MACH_PORT_NULL, reply = MACH_PORT_NULL;
+    NSData *answer = nil;
+    axw_rcv_t buf;
+
+    if (bootstrap_look_up(bootstrap_port, AXW_SERVICE_NAME, &service) != KERN_SUCCESS)
+        return nil;
+    if (mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &reply) == KERN_SUCCESS) {
+        axw_msg_init(&buf.msg, op, service, MACH_MSG_TYPE_COPY_SEND, reply, MACH_MSG_TYPE_MAKE_SEND_ONCE,
+                     MACH_PORT_NULL, 0, [payload bytes], (uint32_t)[payload length], 0);
+        if (axw_send(&buf.msg, 2000) == MACH_MSG_SUCCESS &&
+            mach_msg(&buf.msg.head, MACH_RCV_MSG | MACH_RCV_TIMEOUT, 0, sizeof(buf), reply, 5000, MACH_PORT_NULL) ==
+                MACH_MSG_SUCCESS) {
+            if (axw_msg_valid(&buf.msg.head, buf.msg.head.msgh_size) && buf.msg.op == AXW_OP_REPLY &&
+                buf.msg.status == 1)
+                answer = buf.msg.data.size > 0 ? [NSData dataWithBytes:buf.msg.data.address length:buf.msg.data.size]
+                                               : [NSData data];
+            mach_msg_destroy(&buf.msg.head);
+        }
+        mach_port_mod_refs(mach_task_self(), reply, MACH_PORT_RIGHT_RECEIVE, -1);
+    }
+    mach_port_deallocate(mach_task_self(), service);
+    return answer;
+}
+
+/* Who may control the others through accessibility, to take it away. An
+   app gets it by asking, in the Accessibility Agent's window, not here. */
 - (NSView *)permissionsView:(NSSize)size
 {
     NSView *view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
-    NSTextField *note = label([self text:@"What each app may reach (the network, your folders, devices, "
-                                          @"notifications, the screen…) will be chosen here."],
-                              NSMakeRect(40, size.height / 2 - 20, size.width - 80, 40), NSCenterTextAlignment);
+
+    [view addSubview:label([self text:@"These apps may control this computer (accessibility):"],
+                           NSMakeRect(20, size.height - 34, size.width - 40, 20), NSLeftTextAlignment)];
+    NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 72, size.width - 40, size.height - 116)];
+    _accessTable = [[NSTableView alloc] initWithFrame:[[scroll contentView] bounds]];
+    NSTableColumn *name = [[NSTableColumn alloc] initWithIdentifier:@"name"];
+    [[name headerCell] setStringValue:[self text:@"App"]];
+    [name setWidth:150];
+    [name setEditable:NO];
+    NSTableColumn *path = [[NSTableColumn alloc] initWithIdentifier:@"path"];
+    [[path headerCell] setStringValue:[self text:@"Where it was"]];
+    [path setWidth:size.width - 210];
+    [path setEditable:NO];
+    [_accessTable addTableColumn:name];
+    [_accessTable addTableColumn:path];
+    [_accessTable setAllowsColumnSelection:NO];
+    [_accessTable setDataSource:self];
+    [_accessTable setDelegate:self];
+    [scroll setDocumentView:_accessTable];
+    [scroll setHasVerticalScroller:YES];
+    [scroll setBorderType:NSBezelBorder];
+    [view addSubview:scroll];
+
+    _revoke = [[NSButton alloc] initWithFrame:NSMakeRect(20, 40, 28, 26)];
+    [_revoke setTitle:@"−"];
+    [_revoke setBezelStyle:NSSmallSquareBezelStyle];
+    [_revoke setTarget:self];
+    [_revoke setAction:@selector(revokeAccess:)];
+    [view addSubview:_revoke];
+    [view addSubview:label([self text:@"An app that needs it asks you when you use it."],
+                           NSMakeRect(62, 44, size.width - 82, 18), NSLeftTextAlignment)];
+    NSTextField *note = label([self text:@"What else each app may reach (your folders, devices, notifications…) will be chosen here."],
+                              NSMakeRect(20, 6, size.width - 40, 28), NSLeftTextAlignment);
     [[note cell] setWraps:YES];
     [note setTextColor:[NSColor secondaryLabelColor]];
     [view addSubview:note];
+    [self reloadAccess];
     return view;
+}
+
+- (void)reloadAccess
+{
+    NSData *data = askAccessibility(AXW_OP_LIST, nil);
+    NSDictionary *list = [data length] > 0 ? [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL
+                                                                                         error:NULL] : nil;
+    NSMutableArray *entries = [NSMutableArray array];
+
+    if ([list isKindOfClass:[NSDictionary class]] && [list[@"Applications"] isKindOfClass:[NSArray class]])
+        for (NSDictionary *one in list[@"Applications"])
+            if ([one isKindOfClass:[NSDictionary class]] && [one[@"Requirement"] isKindOfClass:[NSString class]])
+                [entries addObject:one];
+    _accessEntries = entries;
+    [_accessTable reloadData];
+    [_revoke setEnabled:[_accessTable selectedRow] >= 0];
+}
+
+- (void)revokeAccess:(id)sender
+{
+    NSInteger row = [_accessTable selectedRow];
+    if (row < 0 || row >= (NSInteger)[_accessEntries count])
+        return;
+    if (askAccessibility(AXW_OP_REVOKE, [_accessEntries[(NSUInteger)row][@"Requirement"] dataUsingEncoding:NSUTF8StringEncoding]) == nil)
+        NSBeep();
+    [_accessTable deselectAll:nil];
+    [self reloadAccess];
+}
+
+/* The app's name as its bundle says it now, else its signing identifier. */
+- (NSString *)accessValue:(NSString *)column row:(NSInteger)row
+{
+    NSDictionary *entry = _accessEntries[(NSUInteger)row];
+    NSString *path = [entry[@"Path"] isKindOfClass:[NSString class]] ? entry[@"Path"] : @"", *bundle = nil;
+    NSString *name = [[NSFileManager defaultManager] fileExistsAtPath:path] ? SPTNameForPath(path, &bundle) : nil;
+
+    if ([column isEqual:@"path"])
+        return SPTCleanText(bundle ?: path, SPT_MAX_PROMPT) ?: @"";
+    return name ?: SPTCleanText(entry[@"Identifier"], SPT_MAX_CHARACTERS) ?: @"?";
 }
 
 @end

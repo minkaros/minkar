@@ -18,6 +18,19 @@
  *   suspends the handshake there (SSL_set_retry_verify): SSLHandshake
  *   returns errSSLServerAuthCompleted, the caller evaluates SSLCopyPeerTrust
  *   itself, and the next SSLHandshake goes on.
+ * - A server asks for the client's certificates as SSLSetClientSideAuthenticate
+ *   says, and checks them with SecTrust (SecPolicyCreateSSL for a client, the
+ *   system's anchors). With kSSLSessionOptionBreakOnClientAuth it leaves them
+ *   to the caller: libssl's handshake ends, and SSLHandshake returns
+ *   errSSLClientAuthCompleted before the connection is open; nothing is read
+ *   or written until the caller calls SSLHandshake again.
+ * - With kSSLSessionOptionBreakOnCertRequested a client's handshake stops
+ *   where the server asks for a certificate (libssl's certificate callback,
+ *   SSL_set_cert_cb): SSLHandshake returns errSSLClientCertRequested, the
+ *   caller may call SSLSetCertificate, and the next SSLHandshake goes on.
+ * - Pre-shared keys (RFC 4279, and RFC 8446's external PSKs, with SHA-256 as
+ *   libssl's older callbacks give them) through _SSLAddPreSharedKey, for
+ *   Security's sec_protocol_options (SecProtocol.m).
  * - Stream connections only: libssl's DTLS is not offered here.
  */
 
@@ -49,7 +62,8 @@ enum {
     SSL_CTRL_SET_DH_AUTO = 118, SSL_CTRL_SET_MIN_PROTO_VERSION = 123, SSL_CTRL_SET_MAX_PROTO_VERSION = 124,
     SSL_CTRL_SET_RETRY_VERIFY = 136
 };
-enum { TLSEXT_NAMETYPE_host_name = 0, SSL_VERIFY_NONE = 0, SSL_VERIFY_PEER = 1, SSL_MODE_AUTO_RETRY = 4 };
+enum { TLSEXT_NAMETYPE_host_name = 0, SSL_VERIFY_NONE = 0, SSL_VERIFY_PEER = 1, SSL_VERIFY_FAIL_IF_NO_PEER_CERT = 2,
+       SSL_MODE_AUTO_RETRY = 4, SSL_ERROR_WANT_X509_LOOKUP = 4 };
 enum { SSL3_VERSION = 0x0300, TLS1_VERSION = 0x0301, TLS1_1_VERSION = 0x0302, TLS1_2_VERSION = 0x0303,
        TLS1_3_VERSION = 0x0304 };
 enum { BIO_TYPE_SOURCE_SINK = 0x0400, BIO_FLAGS_READ = 0x01, BIO_FLAGS_WRITE = 0x02, BIO_FLAGS_IO_SPECIAL = 0x04,
@@ -68,6 +82,12 @@ static struct {
     void (*SSL_set_connect_state)(SSL *);
     void (*SSL_set_accept_state)(SSL *);
     void (*SSL_set_verify)(SSL *, int, void *);
+    void (*SSL_set_cert_cb)(SSL *, int (*)(SSL *, void *), void *);
+    void (*SSL_set_psk_client_callback)(SSL *, unsigned int (*)(SSL *, const char *, char *, unsigned int,
+                                                               unsigned char *, unsigned int));
+    void (*SSL_set_psk_server_callback)(SSL *, unsigned int (*)(SSL *, const char *, unsigned char *, unsigned int));
+    int (*SSL_set_ex_data)(SSL *, int, void *);
+    void *(*SSL_get_ex_data)(const SSL *, int);
     int (*SSL_do_handshake)(SSL *);
     int (*SSL_get_error)(const SSL *, int);
     int (*SSL_read_ex)(SSL *, void *, size_t, size_t *);
@@ -131,6 +151,8 @@ static void loadSSL(void) {
         LOADSSL(TLS_method); LOADSSL(SSL_CTX_new); LOADSSL(SSL_CTX_free); LOADSSL(SSL_CTX_set_cert_verify_callback);
         LOADSSL(SSL_new); LOADSSL(SSL_free); LOADSSL(SSL_set_bio); LOADSSL(SSL_set_connect_state);
         LOADSSL(SSL_set_accept_state); LOADSSL(SSL_set_verify); LOADSSL(SSL_do_handshake); LOADSSL(SSL_get_error);
+        LOADSSL(SSL_set_cert_cb); LOADSSL(SSL_set_psk_client_callback); LOADSSL(SSL_set_psk_server_callback);
+        LOADSSL(SSL_set_ex_data); LOADSSL(SSL_get_ex_data);
         LOADSSL(SSL_read_ex); LOADSSL(SSL_write_ex); LOADSSL(SSL_shutdown); LOADSSL(SSL_pending); LOADSSL(SSL_ctrl);
         LOADSSL(SSL_get_ex_data_X509_STORE_CTX_idx); LOADSSL(SSL_use_certificate);
         LOADSSL(SSL_use_PrivateKey); LOADSSL(SSL_check_private_key); LOADSSL(SSL_get_ciphers);
@@ -173,6 +195,12 @@ struct SSLContext {
     Boolean options[kSSLSessionOptionEnableSessionTickets + 1];
     Boolean enableCertVerify, allowsAnyRoot, allowsExpiredCerts, allowsExpiredRoots;
     Boolean authSuspended;            /* the handshake stopped for the caller's check */
+    SSLAuthenticate clientAuth;       /* a server's: SSLSetClientSideAuthenticate */
+    Boolean clientAuthPending;        /* a server's handshake ended, the caller checks the client */
+    Boolean certRequested;            /* a client's handshake stopped at the server's request */
+    Boolean certAnswered;             /* and the caller had its say */
+    OSStatus pendingBreak;            /* the break SSLHandshake returned, until it is called again */
+    CFMutableArrayRef preSharedKeys;  /* pairs of CFData: identity, key */
     SSLProtocol minVersion, maxVersion;
     CFArrayRef certificates;          /* SSLSetCertificate's */
     CFArrayRef peerCertificates;      /* the peer's, the leaf first */
@@ -192,6 +220,8 @@ static void contextFinalize(CFTypeRef cf) {
         CFRelease(c->certificates);
     if (c->peerCertificates != NULL)
         CFRelease(c->peerCertificates);
+    if (c->preSharedKeys != NULL)
+        CFRelease(c->preSharedKeys);
     free(c->peerName);
     free(c->out);
 }
@@ -226,6 +256,7 @@ SSLContextRef SSLCreateContext(CFAllocatorRef alloc, SSLProtocolSide protocolSid
     L.BIO_set_data(bio, c);
     L.BIO_set_init(bio, 1);
     L.SSL_set_bio(c->ssl, bio, bio);
+    L.SSL_set_ex_data(c->ssl, 0, c);
     L.SSL_ctrl(c->ssl, SSL_CTRL_MODE, SSL_MODE_AUTO_RETRY, NULL);
     if (protocolSide == kSSLClientSide) {
         L.SSL_set_connect_state(c->ssl);
@@ -269,14 +300,18 @@ OSStatus SSLGetSessionState(SSLContextRef context, SSLSessionState *state) {
     return errSecSuccess;
 }
 
-/* Only kSSLSessionOptionBreakOnServerAuth changes what is done; the others
- * are kept for SSLGetSessionOption (libssl offers no false start, and asks
- * for no client certificate here). */
+static int certificateRequested(SSL *ssl, void *arg);
+
+/* kSSLSessionOptionBreakOnServerAuth, kSSLSessionOptionBreakOnClientAuth and
+ * kSSLSessionOptionBreakOnCertRequested change what is done; the others are
+ * kept for SSLGetSessionOption (libssl offers no false start). */
 OSStatus SSLSetSessionOption(SSLContextRef context, SSLSessionOption option, Boolean value) {
     CONTEXT(context);
     if ((int)option < 0 || option > kSSLSessionOptionEnableSessionTickets)
         return errSecParam;
     c->options[option] = value;
+    if (option == kSSLSessionOptionBreakOnCertRequested && c->side == kSSLClientSide)
+        L.SSL_set_cert_cb(c->ssl, value ? certificateRequested : NULL, c);
     return errSecSuccess;
 }
 
@@ -354,10 +389,13 @@ OSStatus SSLGetPeerDomainName(SSLContextRef context, char *peerName, size_t *pee
     return errSecSuccess;
 }
 
-/* certRefs: an identity, then the certificates of its chain (not the root). */
+/* certRefs: an identity, then the certificates of its chain (not the root).
+ * Before the handshake, or, as documented, right after SSLHandshake returned
+ * errSSLClientCertRequested. */
 OSStatus SSLSetCertificate(SSLContextRef context, CFArrayRef certRefs) {
     CONTEXT(context);
-    BEFORE_HANDSHAKE();
+    if (c->state != kSSLIdle && !c->certRequested)
+        return errSecBadReq;
     if (certRefs == NULL) {
         if (c->certificates != NULL)
             CFRelease(c->certificates);
@@ -433,6 +471,97 @@ OSStatus SSLGetEnableCertVerify(SSLContextRef context, Boolean *enableVerify) {
 FLAG_ACCESSORS(AllowsAnyRoot, allowsAnyRoot)
 FLAG_ACCESSORS(AllowsExpiredCerts, allowsExpiredCerts)
 FLAG_ACCESSORS(AllowsExpiredRoots, allowsExpiredRoots)
+
+/* ---- The client's certificate ---- */
+
+/* A server's: never (the default), try, or always ask for the client's
+ * certificates, which are then checked (verifyPeer) or, with
+ * kSSLSessionOptionBreakOnClientAuth, left to the caller. */
+OSStatus SSLSetClientSideAuthenticate(SSLContextRef context, SSLAuthenticate auth) {
+    CONTEXT(context);
+    BEFORE_HANDSHAKE();
+    int mode;
+    if (c->side != kSSLServerSide)
+        return errSecParam;
+    switch (auth) {
+    case kNeverAuthenticate: mode = SSL_VERIFY_NONE; break;
+    case kTryAuthenticate: mode = SSL_VERIFY_PEER; break;
+    case kAlwaysAuthenticate: mode = SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT; break;
+    default: return errSecParam;
+    }
+    L.SSL_set_verify(c->ssl, mode, NULL);
+    c->clientAuth = auth;
+    return errSecSuccess;
+}
+
+/* libssl asks for the client's certificate when the server requested one:
+ * the first time the handshake stops for the caller, then it goes on with
+ * what the caller set (SSLSetCertificate), or with none. */
+static int certificateRequested(SSL *ssl, void *arg) {
+    struct SSLContext *c = arg;
+    (void)ssl;
+    if (!c->certAnswered) {
+        c->certRequested = true;
+        return -1;
+    }
+    c->certRequested = false;
+    return 1;
+}
+
+/* ---- Pre-shared keys ---- */
+
+/* A client offers its first key; libssl's older callback takes one, and
+ * TLS 1.3 then uses it with SHA-256. */
+static unsigned int pskClient(SSL *ssl, const char *hint, char *identity, unsigned int maxIdentity, unsigned char *psk,
+                              unsigned int maxKey) {
+    struct SSLContext *c = L.SSL_get_ex_data(ssl, 0);
+    (void)hint;
+    if (c == NULL || c->preSharedKeys == NULL || CFArrayGetCount(c->preSharedKeys) < 2)
+        return 0;
+    CFDataRef name = CFArrayGetValueAtIndex(c->preSharedKeys, 0), key = CFArrayGetValueAtIndex(c->preSharedKeys, 1);
+    if ((unsigned)CFDataGetLength(name) + 1 > maxIdentity || (unsigned)CFDataGetLength(key) > maxKey)
+        return 0;
+    memcpy(identity, CFDataGetBytePtr(name), (size_t)CFDataGetLength(name));
+    identity[CFDataGetLength(name)] = '\0';
+    memcpy(psk, CFDataGetBytePtr(key), (size_t)CFDataGetLength(key));
+    return (unsigned int)CFDataGetLength(key);
+}
+
+/* A server takes the key of the identity the client names, and no other. */
+static unsigned int pskServer(SSL *ssl, const char *identity, unsigned char *psk, unsigned int maxKey) {
+    struct SSLContext *c = L.SSL_get_ex_data(ssl, 0);
+    size_t length = identity != NULL ? strlen(identity) : 0;
+    for (CFIndex i = 0; c != NULL && c->preSharedKeys != NULL && i + 1 < CFArrayGetCount(c->preSharedKeys); i += 2) {
+        CFDataRef name = CFArrayGetValueAtIndex(c->preSharedKeys, i), key = CFArrayGetValueAtIndex(c->preSharedKeys, i + 1);
+        if ((size_t)CFDataGetLength(name) == length && memcmp(CFDataGetBytePtr(name), identity, length) == 0) {
+            if ((unsigned)CFDataGetLength(key) > maxKey)
+                return 0;
+            memcpy(psk, CFDataGetBytePtr(key), (size_t)CFDataGetLength(key));
+            return (unsigned int)CFDataGetLength(key);
+        }
+    }
+    return 0;
+}
+
+/* Minkar's own (SecInternal.h): a key and its identity, which libssl's
+ * callbacks take as a string, so an identity with a NUL byte in it is
+ * refused. */
+OSStatus _SSLAddPreSharedKey(SSLContextRef context, CFDataRef key, CFDataRef identity) {
+    CONTEXT(context);
+    BEFORE_HANDSHAKE();
+    if (key == NULL || identity == NULL || CFDataGetLength(key) == 0 || CFDataGetLength(identity) == 0 ||
+        memchr(CFDataGetBytePtr(identity), 0, (size_t)CFDataGetLength(identity)) != NULL)
+        return errSecParam;
+    if (c->preSharedKeys == NULL)
+        c->preSharedKeys = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    CFArrayAppendValue(c->preSharedKeys, identity);
+    CFArrayAppendValue(c->preSharedKeys, key);
+    if (c->side == kSSLClientSide)
+        L.SSL_set_psk_client_callback(c->ssl, pskClient);
+    else
+        L.SSL_set_psk_server_callback(c->ssl, pskServer);
+    return errSecSuccess;
+}
 
 /* ---- Protocol versions ---- */
 
@@ -798,7 +927,8 @@ static SecTrustRef peerTrust(struct SSLContext *c) {
     return trust;
 }
 
-/* errSecSuccess when the server's chain is accepted, or the error the
+/* errSecSuccess when the peer's chain is accepted (a server's for a client,
+ * a client's for a server, by SecPolicyCreateSSL), or the error the
  * handshake ends with. */
 static OSStatus checkServer(struct SSLContext *c) {
     SecTrustRef trust = peerTrust(c);
@@ -867,7 +997,10 @@ static int verifyPeer(X509_STORE_CTX *store, void *arg) {
         L.X509_STORE_CTX_set_error(store, X509_V_OK);
         return 1;
     }
-    if (c->side == kSSLServerSide || !c->enableCertVerify) {
+    /* A server checks a client's certificates when it asks for them, unless
+       the caller checks them after the handshake. */
+    if ((c->side == kSSLServerSide && (c->clientAuth == kNeverAuthenticate || c->options[kSSLSessionOptionBreakOnClientAuth])) ||
+        (c->side == kSSLClientSide && !c->enableCertVerify)) {
         L.X509_STORE_CTX_set_error(store, X509_V_OK);
         return 1;
     }
@@ -929,18 +1062,34 @@ OSStatus SSLHandshake(SSLContextRef context) {
     }
     if (c->readFunc == NULL || c->writeFunc == NULL)
         return errSecParam;
+    c->pendingBreak = errSecSuccess;
+    /* The caller has checked the client: the connection opens. */
+    if (c->clientAuthPending) {
+        c->clientAuthPending = false;
+        c->state = kSSLConnected;
+        OSStatus flushed = flushOut(c);
+        return flushed == errSSLWouldBlock ? errSecSuccess : flushed;
+    }
+    if (c->certRequested)
+        c->certAnswered = true;
     c->state = kSSLHandshake;
     c->ioError = errSecSuccess;
     L.ERR_clear_error();
     int result = L.SSL_do_handshake(c->ssl);
     OSStatus flushed = flushOut(c);
     if (result == 1) {
+        if (c->side == kSSLServerSide && c->options[kSSLSessionOptionBreakOnClientAuth] && c->peerCertificates != NULL) {
+            c->clientAuthPending = true;
+            return c->pendingBreak = errSSLClientAuthCompleted;
+        }
         c->state = kSSLConnected;
         return flushed == errSSLWouldBlock ? errSecSuccess : flushed;
     }
     int error = L.SSL_get_error(c->ssl, result);
     if (error == SSL_ERROR_WANT_RETRY_VERIFY)
-        return errSSLServerAuthCompleted;
+        return c->pendingBreak = errSSLServerAuthCompleted;
+    if (error == SSL_ERROR_WANT_X509_LOOKUP && c->certRequested)
+        return c->pendingBreak = errSSLClientCertRequested;
     OSStatus status = statusFor(c, error);
     if (status == errSSLNegotiation || status == errSSLProtocol)
         status = c->verifyError != errSecSuccess ? c->verifyError : errSSLPeerHandshakeFail;
@@ -952,6 +1101,9 @@ OSStatus SSLRead(SSLContextRef context, void *data, size_t dataLength, size_t *p
     if (processed == NULL || (data == NULL && dataLength > 0))
         return errSecParam;
     *processed = 0;
+    /* A break is the caller's to end, with SSLHandshake. */
+    if (c->pendingBreak != errSecSuccess)
+        return c->pendingBreak;
     if (c->state == kSSLIdle || c->state == kSSLHandshake) {
         OSStatus status = SSLHandshake(c);
         if (status != errSecSuccess)
@@ -990,6 +1142,8 @@ OSStatus SSLWrite(SSLContextRef context, const void *data, size_t dataLength, si
     if (processed == NULL || (data == NULL && dataLength > 0))
         return errSecParam;
     *processed = 0;
+    if (c->pendingBreak != errSecSuccess)
+        return c->pendingBreak;
     if (c->state == kSSLIdle || c->state == kSSLHandshake) {
         OSStatus status = SSLHandshake(c);
         if (status != errSecSuccess)

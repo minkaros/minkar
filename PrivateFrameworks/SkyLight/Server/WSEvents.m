@@ -458,6 +458,10 @@ windowAtPoint(WSInputModel *m, double x, double y)
 /* Whether the event being routed was posted, or changed by a filtering tap,
  * by a process other than root's; the same of the key that repeats. */
 static BOOL notTheUsers, repeatNotTheUsers;
+/* Whether it came from an input device, not posted by a process. */
+static BOOL fromDevice;
+/* When the key's next repeat is due (WSNanoseconds). */
+static uint64_t repeatDue;
 
 static void
 send(WSInputWindow *w, SLSEvent *e)
@@ -556,6 +560,7 @@ startRepeat(const SLSEvent *e)
 	repeatEvent = *e;
 	repeatEvent.isRepeat = 1;
 	repeatNotTheUsers = notTheUsers;
+	repeatDue = WSNanoseconds() + kRepeatDelay;
 	repeatTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, WSInputQueue);
 	dispatch_source_set_timer(repeatTimer, dispatch_time(DISPATCH_TIME_NOW, kRepeatDelay),
 	    kRepeatInterval, kRepeatInterval / 10);
@@ -565,7 +570,15 @@ startRepeat(const SLSEvent *e)
 			stopRepeat();
 			return;
 		}
-		repeatEvent.timestamp = WSNanoseconds();
+		/* Late: this queue was held up, and the key's release may be
+		 * waiting in it behind this timer. Whether the key is still held
+		 * is known at the next one. */
+		uint64_t now = WSNanoseconds();
+		BOOL late = now > repeatDue + kRepeatInterval;
+		repeatDue = now + kRepeatInterval;
+		if (late)
+			return;
+		repeatEvent.timestamp = now;
 		notTheUsers = repeatNotTheUsers;
 		send(target, &repeatEvent);
 		notTheUsers = NO;
@@ -581,7 +594,10 @@ routeKey(WSInputModel *m, SLSEvent *e)
 	/* A system-wide shortcut goes to its owner, not to the key window. */
 	if (WSHotKeysHandle(e, target.owner, target.windowID, m.front))
 		return;
-	if (e->type == kSLSEventKeyDown && !e->isRepeat)
+	/* A key held on a keyboard repeats. A posted one does not: its process
+	 * posts the repeats it wants (kCGKeyboardEventAutorepeat), and one held
+	 * up between its two posts did not hold the key. */
+	if (fromDevice && e->type == kSLSEventKeyDown && !e->isRepeat)
 		startRepeat(e);
 	else if (e->type == kSLSEventKeyUp && e->keyCode == repeatEvent.keyCode)
 		stopRepeat();
@@ -791,7 +807,9 @@ WSRouteEvent(SLSEvent *e)
 	pthread_mutex_lock(&hidLock);
 	noteState(&hidStates[kSLSHIDStateHardware], e);
 	pthread_mutex_unlock(&hidLock);
+	fromDevice = YES;
 	WSRouteEventAt(e, 0);
+	fromDevice = NO;
 }
 
 static void

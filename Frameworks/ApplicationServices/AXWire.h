@@ -47,6 +47,8 @@ enum {
     AXW_OP_DROP_OWNER = 5,
     AXW_OP_RELOAD = 6,
     AXW_OP_GRANT = 7,
+    AXW_OP_LIST = 8,
+    AXW_OP_REVOKE = 9,
 
     /* The requests about an element, forwarded to the app. */
     AXW_OP_FIRST_REQUEST = 16,
@@ -85,6 +87,11 @@ typedef struct {
     audit_token_t app;
     char prompt[512];   /* what the password is for, in the user's language */
 } axw_grant_t;
+
+/* From System Preferences only (or root): AXW_OP_LIST answers with who has
+   the permission, the bytes of accessibilityd.h's Trusted.plist; and
+   AXW_OP_REVOKE, whose payload is an entry's Requirement in UTF-8, takes it
+   away from that code, at once. Taking away needs no password. */
 
 /* The element of the application itself, in every app. */
 #define AXW_APPLICATION_TOKEN 0ull

@@ -382,9 +382,11 @@ extern int csops_audittoken(pid_t pid, unsigned int ops, void *useraddr, size_t 
 
 #define AGENT_IDENTIFIER "org.minkar.AccessibilityAgent"
 
-/* Whether the sender is the agent, by the kernel's record of its code
-   signature (a copy of it elsewhere is no platform binary). */
-static bool isAgent(audit_token_t token) {
+#define PREFERENCES_IDENTIFIER "org.minkar.systempreferences"
+
+/* Whether the sender is that program of the system's, by the kernel's
+   record of its code signature (a copy elsewhere is no platform binary). */
+static bool isSystem(audit_token_t token, const char *identifier) {
     pid_t pid = audit_token_to_pid(token);
     uint32_t flags = 0;
     struct { uint8_t header[8]; char identity[256]; } blob;
@@ -396,7 +398,7 @@ static bool isAgent(audit_token_t token) {
     if (csops_audittoken(pid, CS_OPS_IDENTITY, &blob, sizeof(blob), &token) != 0)
         return false;
     blob.identity[sizeof(blob.identity) - 1] = '\0';
-    return strcmp(blob.identity, AGENT_IDENTIFIER) == 0;
+    return strcmp(blob.identity, identifier) == 0;
 }
 
 /* An administrator's name and password, asked for in the Authorization
@@ -549,7 +551,7 @@ static bool startGrant(const audit_token_t *sender, const axw_msg_t *m, mach_por
     grant_t *g;
     pthread_t thread;
 
-    if (!isAgent(*sender)) {
+    if (!isSystem(*sender, AGENT_IDENTIFIER)) {
         syslog(LOG_WARNING, "pid %d is not the agent: nothing is granted", audit_token_to_pid(*sender));
         return false;
     }
@@ -629,6 +631,64 @@ static void recordRequest(const audit_token_t *token) {
 }
 
 /* ---- Messages ---- */
+
+/* An answer with bytes; the port goes with it. */
+static void replyWith(mach_port_t port, mach_msg_type_name_t type, int32_t status, CFDataRef data) {
+    axw_msg_t m;
+    if (!MACH_PORT_VALID(port))
+        return;
+    axw_msg_init(&m, AXW_OP_REPLY, port, type, MACH_PORT_NULL, 0, MACH_PORT_NULL, 0,
+                 data != NULL ? CFDataGetBytePtr(data) : NULL, data != NULL ? (uint32_t)CFDataGetLength(data) : 0, 0);
+    m.status = status;
+    axw_send(&m, 0);
+}
+
+static bool mayManage(const audit_token_t *token) {
+    return audit_token_to_euid(*token) == 0 || isSystem(*token, PREFERENCES_IDENTIFIER);
+}
+
+/* The entries whose requirement is not the one given, written: true when
+   there was one to take away and it is gone. */
+static bool revokeCode(const void *bytes, size_t length) {
+    struct stat st;
+    CFStringRef requirement = length > 0 && length < 65536 ?
+        CFStringCreateWithBytes(NULL, bytes, (CFIndex)length, kCFStringEncodingUTF8, false) : NULL;
+    CFDataRef old = requirement != NULL ? readTrusted(&st) : NULL;
+    CFPropertyListRef list = old != NULL ?
+        CFPropertyListCreateWithData(NULL, old, kCFPropertyListMutableContainers, NULL, NULL) : NULL;
+    bool done = false;
+
+    if (list != NULL && CFGetTypeID(list) == CFDictionaryGetTypeID()) {
+        CFMutableArrayRef apps = (CFMutableArrayRef)CFDictionaryGetValue(list, CFSTR(ACCESSIBILITY_KEY_APPLICATIONS));
+        CFIndex removed = 0;
+        if (apps != NULL && CFGetTypeID(apps) == CFArrayGetTypeID())
+            for (CFIndex i = CFArrayGetCount(apps) - 1; i >= 0; i--) {
+                CFDictionaryRef one = CFArrayGetValueAtIndex(apps, i);
+                CFTypeRef its = CFGetTypeID(one) == CFDictionaryGetTypeID() ?
+                    CFDictionaryGetValue(one, CFSTR(ACCESSIBILITY_KEY_REQUIREMENT)) : NULL;
+                if (its != NULL && CFEqual(its, requirement)) {
+                    CFArrayRemoveValueAtIndex(apps, i);
+                    removed++;
+                }
+            }
+        CFDataRef data = removed > 0 ?
+            CFPropertyListCreateData(NULL, list, kCFPropertyListXMLFormat_v1_0, 0, NULL) : NULL;
+        if (data != NULL) {
+            done = accessibility_write_file(ACCESSIBILITY_TRUSTED_FILE, CFDataGetBytePtr(data),
+                                            (size_t)CFDataGetLength(data)) == 0;
+            CFRelease(data);
+        }
+    }
+    if (list != NULL)
+        CFRelease(list);
+    if (old != NULL)
+        CFRelease(old);
+    if (requirement != NULL)
+        CFRelease(requirement);
+    if (done)
+        reload();   /* those that lost it lose what they registered */
+    return done;
+}
 
 static void reply(mach_port_t port, mach_msg_type_name_t type, int32_t status) {
     axw_msg_t m;
@@ -781,6 +841,31 @@ static void handle(axw_rcv_t *buf) {
             reply(replyPort, replyType, 0);
         else if (MACH_PORT_VALID(replyPort))
             mach_port_deallocate(mach_task_self(), replyPort);
+        break;
+    }
+    case AXW_OP_LIST:
+    case AXW_OP_REVOKE: {
+        mach_port_t replyPort = h->msgh_remote_port;
+        mach_msg_type_name_t replyType = MACH_MSGH_BITS_REMOTE(h->msgh_bits);
+        struct stat st;
+        CFDataRef list = NULL;
+        bool done = false;
+        if (mayManage(&token)) {
+            if (m->op == AXW_OP_LIST) {
+                list = readTrusted(&st);
+                done = true;
+            } else
+                done = m->data.address != NULL && revokeCode(m->data.address, m->data.size);
+        }
+        h->msgh_remote_port = MACH_PORT_NULL;
+        h->msgh_bits &= ~MACH_MSGH_BITS_REMOTE_MASK;
+        mach_msg_destroy(h);
+        if (replyType == MACH_MSG_TYPE_MOVE_SEND_ONCE)
+            replyWith(replyPort, replyType, done ? 1 : 0, list);
+        else if (MACH_PORT_VALID(replyPort))
+            mach_port_deallocate(mach_task_self(), replyPort);
+        if (list != NULL)
+            CFRelease(list);
         break;
     }
     case AXW_OP_RELOAD:

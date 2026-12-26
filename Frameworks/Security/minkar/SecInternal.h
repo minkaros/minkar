@@ -38,6 +38,8 @@ CFDictionaryRef _SecAccessControlCopyPropertyList(struct __SecAccessControl *acc
 CFStringRef _SecAccessControlGetProtection(struct __SecAccessControl *access);
 struct __SecAccessControl *_SecAccessControlCreateFromPropertyList(CFTypeRef plist);
 Boolean _SecAccessControlPropertyListNeedsUser(CFTypeRef plist);
+int _SecAccessControlPropertyListUserNeed(CFTypeRef plist);
+Boolean _SecAccessControlPropertyListNeedsApplicationPassword(CFTypeRef plist);
 Boolean _SecIsAccess(CFTypeRef value);
 CFArrayRef _SecAccessCopyPropertyList(SecAccessRef access);
 
@@ -61,6 +63,10 @@ CFStringRef _SecPolicyGetHostname(SecPolicyRef policy);
 Boolean _SecPolicyHasOid(SecPolicyRef policy, CFStringRef oid);
 /* Every failure of a trust's last evaluation, as CFNumbers of OSStatus. */
 CFArrayRef _SecTrustCopyFailures(SecTrustRef trust);
+/* SecureTransport.c: a pre-shared key and its identity for the context
+   (RFC 4279; sec_protocol_options_add_pre_shared_key). */
+struct SSLContext;
+OSStatus _SSLAddPreSharedKey(struct SSLContext *context, CFDataRef key, CFDataRef identity);
 extern const CFStringRef kSecPolicyAppleSoftwareSigning;
 CFArrayRef SecGetAppleTrustAnchors(bool allowNonProduction);
 

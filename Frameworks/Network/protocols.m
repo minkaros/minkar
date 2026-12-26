@@ -78,6 +78,7 @@ nw_protocol_options_finalize(nw_protocol_options_t options)
 	free(f->server_name);
 	if (f->subprotocols)
 		CFRelease(f->subprotocols);
+	nw_sec_object_drop(f->sec_options);
 }
 
 nw_protocol_options_t
@@ -105,6 +106,11 @@ nw_options_copy(nw_protocol_options_t options)
 	c->maximum_message_size = f->maximum_message_size;
 	if (f->subprotocols)
 		c->subprotocols = CFArrayCreateMutableCopy(NULL, 0, f->subprotocols);
+	if (f->sec_options) {
+		sec_protocol_options_t to = nw_tls_copy_sec_protocol_options(copy);
+		_sec_protocol_options_copy_settings((sec_protocol_options_t)f->sec_options, to);
+		nw_release(to);
+	}
 	return copy;
 }
 
@@ -198,6 +204,7 @@ nw_protocol_metadata_finalize(nw_protocol_metadata_t metadata)
 	nw_release_opt(f->definition);
 	if (f->values)
 		CFRelease(f->values);
+	nw_sec_object_drop(f->sec_metadata);
 }
 
 nw_protocol_metadata_t
@@ -291,51 +298,71 @@ nw_minkar_framer_message_get_object(nw_framer_message_t message, const char *key
 
 /*
  * sec_protocol_options_t and sec_protocol_metadata_t are Security's
- * types; Security does not implement them yet, so the objects that stand
- * for a TLS layer's options and metadata are Network's own, conforming to
- * Security's protocols, and retain what they stand for.
+ * types, and the objects that stand for a TLS layer's options and metadata
+ * are Network's own, conforming to Security's protocols. Each options or
+ * metadata object has one, kept in its sec_options or sec_metadata, so
+ * what a program sets through Security (SecProtocol.m, which keeps it on
+ * the object) is there for the TLS layer. The object does not retain what
+ * it stands for, which would be a cycle; owner is cleared when that goes.
  */
 struct nw_sec_object_s {
 	NW_HEADER;
 	void *owner;
 };
 
+static pthread_mutex_t nw_sec_lock = PTHREAD_MUTEX_INITIALIZER;
+
 @interface OS_nw_minkar_sec_protocol_options : OS_object <OS_sec_protocol_options>
 @end
 @implementation OS_nw_minkar_sec_protocol_options
-- (void)dealloc
-{
-	nw_release_opt(((struct nw_sec_object_s *)(void *)self)->owner);
-	[super dealloc];
-}
 @end
 
 @interface OS_nw_minkar_sec_protocol_metadata : OS_object <OS_sec_protocol_metadata>
 @end
 @implementation OS_nw_minkar_sec_protocol_metadata
-- (void)dealloc
-{
-	nw_release_opt(((struct nw_sec_object_s *)(void *)self)->owner);
-	[super dealloc];
-}
 @end
+
+void
+nw_sec_object_drop(id object)
+{
+	if (object == nil)
+		return;
+	pthread_mutex_lock(&nw_sec_lock);
+	((struct nw_sec_object_s *)(void *)object)->owner = NULL;
+	pthread_mutex_unlock(&nw_sec_lock);
+	[object release];
+}
+
+static id
+nw_sec_object_of(void *owner, id *slot, Class cls)
+{
+	pthread_mutex_lock(&nw_sec_lock);
+	if (*slot == nil) {
+		struct nw_sec_object_s *o = _os_object_alloc((const void *)cls, sizeof(struct nw_sec_object_s));
+		o->owner = owner;
+		*slot = (id)o;
+	}
+	id object = [*slot retain];
+	pthread_mutex_unlock(&nw_sec_lock);
+	return object;
+}
 
 sec_protocol_options_t
 nw_tls_copy_sec_protocol_options(nw_protocol_options_t options)
 {
-	struct nw_sec_object_s *o = _os_object_alloc(
-	    (const void *)[OS_nw_minkar_sec_protocol_options class], sizeof(struct nw_sec_object_s));
-	o->owner = nw_retain(options);
-	return (sec_protocol_options_t)(void *)o;
+	if (options == NULL)
+		return NULL;
+	return (sec_protocol_options_t)nw_sec_object_of(options, &NW_FIELDS(nw_protocol_options, options)->sec_options,
+	    [OS_nw_minkar_sec_protocol_options class]);
 }
 
 sec_protocol_metadata_t
 nw_tls_copy_sec_protocol_metadata(nw_protocol_metadata_t metadata)
 {
-	struct nw_sec_object_s *o = _os_object_alloc(
-	    (const void *)[OS_nw_minkar_sec_protocol_metadata class], sizeof(struct nw_sec_object_s));
-	o->owner = nw_retain(metadata);
-	return (sec_protocol_metadata_t)(void *)o;
+	if (metadata == NULL)
+		return NULL;
+	return (sec_protocol_metadata_t)nw_sec_object_of(metadata, &NW_FIELDS(nw_protocol_metadata, metadata)->sec_metadata,
+	    [OS_nw_minkar_sec_protocol_metadata class]);
 }
 
 /* ------------------------------------------------ the protocol stack */

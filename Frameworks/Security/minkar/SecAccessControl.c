@@ -16,6 +16,7 @@
 
 #include "Security.h"
 #include "SecInternal.h"
+#include "KeychainItem.h"
 
 struct __SecAccessControl {
     CFRuntimeBase base;
@@ -120,6 +121,40 @@ SecAccessControlRef _SecAccessControlCreateFromPropertyList(CFTypeRef plist) {
     CFStringRef protection;
     SecAccessControlCreateFlags flags;
     return fromPropertyList(plist, &protection, &flags) ? create(protection, flags) : NULL;
+}
+
+/* What reading an item kept with this property list needs of the user
+   (KeychainItem.h): nothing, the login password (kSecAccessControlUserPresence
+   is "biometry or the passcode", kSecAccessControlDevicePasscode the
+   passcode, which here is the login password), or what cannot be had.
+   Minkar has no biometry and no companion device, and an application
+   password is not taken yet: a constraint on them alone cannot be met, as
+   when the device has none. With kSecAccessControlOr one constraint the
+   password meets is enough; otherwise (kSecAccessControlAnd, or neither,
+   taken as "and": never less safe) every one must be met. A list that
+   cannot be read cannot be met. */
+int _SecAccessControlPropertyListUserNeed(CFTypeRef plist) {
+    CFStringRef protection;
+    SecAccessControlCreateFlags flags;
+    const SecAccessControlCreateFlags byPassword = kSecAccessControlUserPresence | kSecAccessControlDevicePasscode;
+    if (plist == NULL)
+        return kSecUserNeedNothing;
+    if (!fromPropertyList(plist, &protection, &flags))
+        return kSecUserNeedImpossible;
+    SecAccessControlCreateFlags constraints = flags & kConstraintFlags;
+    if (constraints == 0)
+        return kSecUserNeedNothing;
+    if (flags & kSecAccessControlOr)
+        return (constraints & byPassword) ? kSecUserNeedPassword : kSecUserNeedImpossible;
+    return (constraints & ~byPassword) ? kSecUserNeedImpossible : kSecUserNeedPassword;
+}
+
+/* Whether an item kept with this property list needs an application
+   password, which Minkar does not take yet. */
+Boolean _SecAccessControlPropertyListNeedsApplicationPassword(CFTypeRef plist) {
+    CFStringRef protection;
+    SecAccessControlCreateFlags flags;
+    return plist != NULL && fromPropertyList(plist, &protection, &flags) && (flags & kSecAccessControlApplicationPassword);
 }
 
 /* Whether reading an item kept with this property list needs the user.

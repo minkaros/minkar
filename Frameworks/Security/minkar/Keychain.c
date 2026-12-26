@@ -184,15 +184,29 @@ static Boolean askUserToUnlock(void) {
     return unlocked;
 }
 
+/* What a request about one item carries for the user's say (KeychainItem.h):
+   the application's prompt, whether the user may be asked, a ticket. */
+typedef struct { CFStringRef prompt; Boolean noask; uint64_t ticket; uint64_t gotTicket; } AskExtra;
+
 /* Sends "op" about the item with this identifier and with these contents
    (either may be NULL); *answer gets the plist under answerKey. */
-static OSStatus ask(const char *op, CFStringRef identifier, CFDictionaryRef item, Boolean mayAsk, const char *answerKey,
-                    CFPropertyListRef *answer) {
+static OSStatus askWith(const char *op, CFStringRef identifier, CFDictionaryRef item, Boolean mayAsk, const char *answerKey,
+                        CFPropertyListRef *answer, AskExtra *extra) {
     xpc_object_t request = xpc_dictionary_create(NULL, NULL, 0), reply = NULL;
     OSStatus status = errSecSuccess;
     if (answer != NULL)
         *answer = NULL;
     xpc_dictionary_set_string(request, "op", op);
+    if (extra != NULL) {
+        char text[1024];
+        extra->gotTicket = 0;
+        if (extra->prompt != NULL && CFStringGetCString(extra->prompt, text, sizeof(text), kCFStringEncodingUTF8))
+            xpc_dictionary_set_string(request, "prompt", text);
+        if (extra->noask)
+            xpc_dictionary_set_bool(request, "noask", true);
+        if (extra->ticket != 0)
+            xpc_dictionary_set_uint64(request, "ticket", extra->ticket);
+    }
     if (identifier != NULL) {
         char text[128];
         if (CFStringGetCString(identifier, text, sizeof(text), kCFStringEncodingUTF8))
@@ -214,6 +228,8 @@ static OSStatus ask(const char *op, CFStringRef identifier, CFDictionaryRef item
             status = sendOnce(request, &reply);
         }
     }
+    if (status == errSecInteractionRequired && extra != NULL && reply != NULL)
+        extra->gotTicket = xpc_dictionary_get_uint64(reply, "ticket");
     if (status == errSecSuccess && answerKey != NULL) {
         size_t size = 0;
         const void *bytes = xpc_dictionary_get_data(reply, answerKey, &size);
@@ -230,14 +246,92 @@ static OSStatus ask(const char *op, CFStringRef identifier, CFDictionaryRef item
     return status;
 }
 
+static OSStatus ask(const char *op, CFStringRef identifier, CFDictionaryRef item, Boolean mayAsk, const char *answerKey,
+                    CFPropertyListRef *answer) {
+    return askWith(op, identifier, item, mayAsk, answerKey, answer, NULL);
+}
+
 /* The user's items, without their secrets. */
 static OSStatus copyItems(Boolean mayAsk, CFMutableArrayRef *items) {
     return ask("list", NULL, NULL, mayAsk, "items", (CFPropertyListRef *)items);
 }
 
+typedef enum { kUIAllow, kUIFail, kUISkip } AuthenticationUI;
+
+/* The session's Keychain Agent asks the user about a ticket keychaind gave
+   (KeychainItem.h); keychaind keeps the answer, which the agent's reply does
+   not give. False: nobody could be asked (no agent: no graphical session). */
+static Boolean askUserAbout(uint64_t ticket) {
+    xpc_pipe_t agent = xpc_pipe_create(KEYCHAIN_AGENT_SERVICE, 0);
+    xpc_object_t request, reply = NULL;
+    Boolean asked = false;
+    if (agent == NULL)
+        return false;
+    request = xpc_dictionary_create(NULL, NULL, 0);
+    xpc_dictionary_set_string(request, "op", "access");
+    xpc_dictionary_set_uint64(request, "ticket", ticket);
+    if (xpc_pipe_routine(agent, request, &reply) == 0 && reply != NULL) {
+        asked = true;
+        xpc_release(reply);
+    }
+    xpc_release(request);
+    xpc_release(agent);
+    return asked;
+}
+
+/*
+ * "item" or "update" about one item, with the user's say when keychaind
+ * needs it: another application's item, or an access control that asks for
+ * the user (presence, the passcode: the login password). As documented,
+ * kSecUseAuthenticationUIFail gives errSecInteractionNotAllowed and
+ * kSecUseAuthenticationUISkip errSecInteractionRequired (the caller passes
+ * the item over), both without asking; so does a process with nobody to
+ * ask (an audit session without graphic access, as one from ssh). The user's no is errSecUserCanceled ("User
+ * canceled the operation"). What nothing the user could do would satisfy
+ * (biometry, a companion device, an application password, none of which
+ * Minkar has) is errSecAuthFailed. The prompt is the application's
+ * kSecUseOperationPrompt, shown as its own text.
+ */
+/* Whether this process's audit session is one the user sees (the desktop's):
+   one from ssh has no one to ask. As authd does (OSX/authd/session.c), the
+   initial session, where Atlas's desktop runs until loginwindow makes the
+   user's own, counts as the console's, with graphic access. */
+static Boolean hasGraphicSession(void) {
+    SessionAttributeBits bits = 0;
+    return SessionGetInfo(callerSecuritySession, NULL, &bits) == errSessionSuccess &&
+           (bits & (sessionHasGraphicAccess | sessionIsRoot)) != 0;
+}
+
+static OSStatus withUser(const char *op, CFStringRef identifier, CFDictionaryRef item, AuthenticationUI ui,
+                         CFStringRef prompt, const char *answerKey, CFPropertyListRef *answer) {
+    Boolean noSession = ui == kUIAllow && !hasGraphicSession();
+    AskExtra extra = { prompt, ui != kUIAllow || noSession, 0, 0 };
+    OSStatus status = askWith(op, identifier, item, ui == kUIAllow, answerKey, answer, &extra);
+    if (status != errSecInteractionRequired)
+        return status;
+    if (ui == kUIFail || noSession)
+        return errSecInteractionNotAllowed;
+    if (ui == kUISkip)
+        return errSecInteractionRequired;
+    if (extra.gotTicket == 0)
+        return errSecAuthFailed;
+    if (!askUserAbout(extra.gotTicket))
+        return errSecInteractionNotAllowed;
+    extra.ticket = extra.gotTicket;
+    status = askWith(op, identifier, item, false, answerKey, answer, &extra);
+    return status == errSecInteractionRequired ? errSecUserCanceled : status;
+}
+
 /* The item whole, with its secret, when this application may have it. */
+static OSStatus copyWholeAsking(CFDictionaryRef item, AuthenticationUI ui, CFStringRef prompt, CFDictionaryRef *whole) {
+    if (_SecAccessControlPropertyListNeedsApplicationPassword(CFDictionaryGetValue(item, kItemAccessKey)))
+        MINKAR_STUB();      /* an application password (kSecAccessControlApplicationPassword) */
+    return withUser("item", CFDictionaryGetValue(item, kItemIDKey), NULL, ui, prompt, "item", (CFPropertyListRef *)whole);
+}
+
+/* Without the user: only what this application may have as it is. */
 static OSStatus copyWhole(CFDictionaryRef item, CFDictionaryRef *whole) {
-    return ask("item", CFDictionaryGetValue(item, kItemIDKey), NULL, false, "item", (CFPropertyListRef *)whole);
+    return copyWholeAsking(item, kUISkip, NULL, whole);
 }
 
 /* ---- Items as CF objects (SecKeychainItemRef) ---- */
@@ -547,26 +641,16 @@ static CFTypeRef resultFor(CFDictionaryRef item, CFDictionaryRef query) {
 /* ---- Items that need the user ---- */
 
 /*
- * An item added with an access control whose flags ask for the user
- * (presence, biometry, the passcode, a companion device or an
- * application password) has its secret read only after the user has been
- * authenticated. Minkar has no way to authenticate the user for an item
- * yet (no biometry, no authentication dialog), so such a secret is never
- * given: with kSecUseAuthenticationUIFail the read fails with
- * errSecInteractionNotAllowed, with kSecUseAuthenticationUISkip the item
- * is passed over, and otherwise (kSecUseAuthenticationUIAllow, the
- * default) the authentication cannot be done and the read fails with
- * errSecAuthFailed, a noisy stub. The item's attributes need no
- * authentication. An item of another application's is the same: keychaind
- * does not give its secret, and nobody can be asked to allow it yet.
+ * An item added with an access control whose flags ask for the user, and
+ * an item of another application's, have their secret read only after the
+ * user says so: keychaind decides, and the session's Keychain Agent asks
+ * (withUser, above). The item's attributes need nobody.
  */
 static Boolean needsUser(CFDictionaryRef item) {
     CFTypeRef allowed = CFDictionaryGetValue(item, kItemAllowedKey);
     return _SecAccessControlPropertyListNeedsUser(CFDictionaryGetValue(item, kItemAccessKey)) ||
            (allowed != NULL && !CFEqual(allowed, kCFBooleanTrue));
 }
-
-typedef enum { kUIAllow, kUIFail, kUISkip } AuthenticationUI;
 
 static AuthenticationUI authenticationUI(CFDictionaryRef query) {
     CFTypeRef ui = CFDictionaryGetValue(query, kSecUseAuthenticationUI);
@@ -577,11 +661,9 @@ static AuthenticationUI authenticationUI(CFDictionaryRef query) {
     return kUIAllow;
 }
 
-static OSStatus cannotAuthenticate(AuthenticationUI ui) {
-    if (ui == kUIFail)
-        return errSecInteractionNotAllowed;
-    MINKAR_STUB();      /* authenticating the user for a keychain item */
-    return errSecAuthFailed;
+static CFStringRef operationPrompt(CFDictionaryRef query) {
+    CFTypeRef prompt = CFDictionaryGetValue(query, kSecUseOperationPrompt);
+    return prompt != NULL && CFGetTypeID(prompt) == CFStringGetTypeID() ? prompt : NULL;
 }
 
 /* The query's own values that have a type to check. */
@@ -870,12 +952,6 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
         CFDictionaryRef plist = _SecAccessControlCopyPropertyList((SecAccessControlRef)access);
         CFDictionarySetValue(item, kItemAccessKey, plist);
         CFRelease(plist);
-        /* The secret is not handed back without the user: asking for it
-           fails before the item is added. */
-        if (result != NULL && wants(attributes, kSecReturnData) && needsUser(item)) {
-            CFRelease(item);
-            return cannotAuthenticate(authenticationUI(attributes));
-        }
     }
     CFTypeRef data = CFDictionaryGetValue(attributes, kSecValueData);
     if (data != NULL && CFGetTypeID(data) == CFDataGetTypeID() && !CFEqual(cls, kSecClassKey) &&
@@ -892,11 +968,25 @@ OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef *result) {
     CFRelease(uuid);
 
     OSStatus status = ask("add", NULL, item, authenticationUI(attributes) == kUIAllow, NULL, NULL);
+    /* The secret is handed back only as reading it would be: with the
+       user's say when its access control asks for the user. Without it,
+       the item is not kept. */
+    CFDictionaryRef whole = NULL;
+    if (status == errSecSuccess && result != NULL && wants(attributes, kSecReturnData) &&
+        _SecAccessControlPropertyListNeedsUser(CFDictionaryGetValue(item, kItemAccessKey))) {
+        status = copyWholeAsking(item, authenticationUI(attributes), operationPrompt(attributes), &whole);
+        if (status == errSecInteractionRequired)        /* kSecUseAuthenticationUISkip */
+            status = errSecInteractionNotAllowed;
+        if (status != errSecSuccess)
+            (void)ask("delete", CFDictionaryGetValue(item, kItemIDKey), NULL, false, NULL, NULL);
+    }
     if (status == errSecSuccess)
         notify(kSecAddEvent, item);
     if (status == errSecSuccess && result != NULL &&
         (wants(attributes, kSecReturnData) || wants(attributes, kSecReturnAttributes) || wants(attributes, kSecReturnRef)))
-        *result = resultFor(item, attributes);
+        *result = resultFor(whole != NULL ? whole : item, attributes);
+    if (whole != NULL)
+        CFRelease(whole);
     CFRelease(item);
     return status;
 }
@@ -954,17 +1044,15 @@ OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef *result) {
         Boolean key = ref && CFEqual(CFDictionaryGetValue(item, kItemClassKey), kSecClassKey) &&
                       CFDictionaryGetValue(item, kItemDataKey) == NULL;
         if (data || key) {
-            status = needsUser(item) ? errSecAuthFailed : copyWhole(item, &whole);
+            status = copyWholeAsking(item, ui, operationPrompt(query), &whole);
             if (status == errSecItemNotFound) {     /* deleted meanwhile */
                 status = errSecSuccess;
                 continue;
             }
-            if (status == errSecAuthFailed || status == errSecInteractionRequired) {
-                if (ui == kUISkip) {
-                    status = errSecSuccess;
-                    continue;
-                }
-                status = cannotAuthenticate(ui);
+            /* kSecUseAuthenticationUISkip: passed over, as documented. */
+            if (ui == kUISkip && (status == errSecInteractionRequired || status == errSecAuthFailed)) {
+                status = errSecSuccess;
+                continue;
             }
             if (status != errSecSuccess)
                 break;
@@ -1025,11 +1113,14 @@ OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate
         CFDictionaryRef item = CFArrayGetValueAtIndex(items, i);
         if (!itemMatches(item, query))
             continue;
-        /* Changing a protected item needs the user, as reading it does. */
-        if (needsUser(item)) {
+        /* Changing a protected item needs the user, as reading it does
+           (keychaind asks for it); another application's item is not
+           changed. */
+        CFTypeRef allowed = CFDictionaryGetValue(item, kItemAllowedKey);
+        if (allowed != NULL && !CFEqual(allowed, kCFBooleanTrue)) {
             if (ui == kUISkip)
                 continue;
-            status = cannotAuthenticate(ui);
+            status = errSecAuthFailed;
             break;
         }
         CFMutableDictionaryRef changed = CFDictionaryCreateMutableCopy(NULL, 0, item);
@@ -1041,8 +1132,8 @@ OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef attributesToUpdate
         /* Its secret goes only when it changes: the kept one stays. */
         if (CFDictionaryGetValue(attributesToUpdate, kSecValueData) == NULL)
             CFDictionaryRemoveValue(changed, kItemDataKey);
-        status = ask("update", CFDictionaryGetValue(item, kItemIDKey), changed, false, NULL, NULL);
-        if (status == errSecAuthFailed && ui == kUISkip) {      /* readable, not this application's */
+        status = withUser("update", CFDictionaryGetValue(item, kItemIDKey), changed, ui, operationPrompt(query), NULL, NULL);
+        if ((status == errSecAuthFailed || status == errSecInteractionRequired) && ui == kUISkip) {
             CFRelease(changed);
             status = errSecItemNotFound;
             continue;
@@ -1224,9 +1315,7 @@ OSStatus SecKeychainSearchCopyNext(SecKeychainSearchRef searchRef, SecKeychainIt
 /* An item's secret as it is now, or only its length. */
 static OSStatus copySecret(CFDictionaryRef item, UInt32 *length, void **outData) {
     CFDictionaryRef whole = NULL;
-    OSStatus status = copyWhole(item, &whole);
-    if (status == errSecAuthFailed || status == errSecInteractionRequired)
-        return cannotAuthenticate(kUIAllow);
+    OSStatus status = copyWholeAsking(item, kUIAllow, NULL, &whole);
     if (status != errSecSuccess)
         return status;
     CFTypeRef data = CFDictionaryGetValue(whole, kItemDataKey);
@@ -1246,8 +1335,6 @@ OSStatus SecKeychainItemCopyContent(SecKeychainItemRef itemRef, SecItemClass *it
         return errSecParam;
     if (i == NULL)
         return errSecInvalidItemRef;
-    if (outData != NULL && needsUser(i->item))
-        return cannotAuthenticate(kUIAllow);
     if (itemClass != NULL)
         *itemClass = itemClassOf(i->item);
     for (UInt32 n = 0; attrList != NULL && n < attrList->count; n++) {
@@ -1276,8 +1363,6 @@ OSStatus SecKeychainItemCopyAttributesAndData(SecKeychainItemRef itemRef, SecKey
         return errSecParam;
     if (i == NULL)
         return errSecInvalidItemRef;
-    if (outData != NULL && needsUser(i->item))
-        return cannotAuthenticate(kUIAllow);
     if (itemClass != NULL)
         *itemClass = itemClassOf(i->item);
     if (attrList != NULL) {

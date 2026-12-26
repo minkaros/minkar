@@ -10,10 +10,18 @@
  * endpoint's host name (or the server name its options give), as Secure
  * Transport does by default.
  *
- * A server needs its identity, which a program gives through
- * sec_protocol_options_set_local_identity: Security does not implement
- * the sec_protocol_options functions yet, so a TLS listener's connections
- * fail (a noisy stub says so).
+ * What a program set through the options' sec_protocol_options (versions,
+ * ciphersuites, pre-shared keys, the local identity, whether the peer
+ * must authenticate, the verify and challenge blocks) is applied to each
+ * connection's context by Security (_sec_protocol_options_configure). A
+ * server needs its identity (sec_protocol_options_set_local_identity) or
+ * pre-shared keys; without them its connections fail. When the handshake
+ * stops for the verify block (the peer's certificates) or the challenge
+ * block (the server asked for the client's), the block runs on its queue
+ * and the handshake goes on, on the connection's queue, once it answers;
+ * a verify block that answers false fails the connection. The metadata
+ * gives the peer's certificates (sec_protocol_metadata_access_peer_
+ * certificate_chain).
  */
 
 #include "internal.h"
@@ -24,7 +32,11 @@ struct nw_tls_state {
 	uint8_t *in;		/* ciphertext from below, not read yet */
 	size_t in_length, in_capacity;
 	bool handshaken, eof, closed;
+	bool verify, challenge;	/* the handshake stops for the program's blocks */
+	bool waiting;		/* for a block's answer */
 };
+
+static void nw_tls_pump(struct nw_layer *layer);
 
 static OSStatus
 nw_tls_read(SSLConnectionRef connection, void *data, size_t *length)
@@ -66,15 +78,109 @@ nw_tls_fail(struct nw_layer *layer, OSStatus status)
 	nw_release(error);
 }
 
+static bool
+nw_tls_is_over(struct nw_layer *layer)
+{
+	struct nw_connection_s *f = NW_FIELDS(nw_connection, layer->connection);
+	return f->state == nw_connection_state_cancelled || f->state == nw_connection_state_failed || f->fd < 0;
+}
+
+static sec_protocol_metadata_t
+nw_tls_copy_sec_metadata(struct nw_layer *layer, nw_protocol_metadata_t *metadata)
+{
+	*metadata = nw_tls_layer_copy_metadata(layer);
+	return nw_tls_copy_sec_protocol_metadata(*metadata);
+}
+
+/* The handshake stopped for the verify block: it is given the peer's trust,
+   and the connection goes on only if it answers true. */
+static void
+nw_tls_ask_verify(struct nw_layer *layer)
+{
+	struct nw_tls_state *s = layer->state;
+	nw_connection_t connection = nw_retain(layer->connection);
+	nw_protocol_metadata_t metadata = NULL;
+	sec_protocol_metadata_t sec_metadata = nw_tls_copy_sec_metadata(layer, &metadata);
+	sec_protocol_options_t options = nw_tls_copy_sec_protocol_options(layer->options);
+	SecTrustRef trust = NULL;
+	(void)SSLCopyPeerTrust(s->context, &trust);
+	s->waiting = true;
+	_sec_protocol_options_verify(options, sec_metadata, trust, ^(bool result) {
+		dispatch_async(NW_FIELDS(nw_connection, connection)->queue, ^{
+			s->waiting = false;
+			if (!nw_tls_is_over(layer)) {
+				if (result)
+					nw_tls_pump(layer);
+				else
+					nw_tls_fail(layer, errSSLBadCert);
+			}
+			nw_release(connection);
+		});
+	});
+	if (trust)
+		CFRelease(trust);
+	nw_release(options);
+	nw_release(sec_metadata);
+	nw_release(metadata);
+}
+
+/* The server asked for the client's certificate: the challenge block
+   chooses the identity, or none. */
+static void
+nw_tls_ask_challenge(struct nw_layer *layer)
+{
+	struct nw_tls_state *s = layer->state;
+	nw_connection_t connection = nw_retain(layer->connection);
+	nw_protocol_metadata_t metadata = NULL;
+	sec_protocol_metadata_t sec_metadata = nw_tls_copy_sec_metadata(layer, &metadata);
+	sec_protocol_options_t options = nw_tls_copy_sec_protocol_options(layer->options);
+	s->waiting = true;
+	_sec_protocol_options_challenge(options, sec_metadata, ^(SecIdentityRef identity) {
+		if (identity)
+			CFRetain(identity);
+		dispatch_async(NW_FIELDS(nw_connection, connection)->queue, ^{
+			s->waiting = false;
+			if (!nw_tls_is_over(layer)) {
+				OSStatus status = noErr;
+				if (identity) {
+					CFArrayRef array = CFArrayCreate(NULL, (const void **)&identity, 1, &kCFTypeArrayCallBacks);
+					status = SSLSetCertificate(s->context, array);
+					CFRelease(array);
+				}
+				if (status == noErr)
+					nw_tls_pump(layer);
+				else
+					nw_tls_fail(layer, status);
+			}
+			if (identity)
+				CFRelease(identity);
+			nw_release(connection);
+		});
+	});
+	nw_release(options);
+	nw_release(sec_metadata);
+	nw_release(metadata);
+}
+
 /* Decrypts what can be, and passes it up. */
 static void
 nw_tls_pump(struct nw_layer *layer)
 {
 	struct nw_tls_state *s = layer->state;
+	if (s->waiting)
+		return;
 	if (!s->handshaken) {
 		OSStatus status = SSLHandshake(s->context);
 		if (status == errSSLWouldBlock)
 			return;
+		if (status == errSSLPeerAuthCompleted && s->verify) {
+			nw_tls_ask_verify(layer);
+			return;
+		}
+		if (status == errSSLClientCertRequested && s->challenge) {
+			nw_tls_ask_challenge(layer);
+			return;
+		}
 		if (status != noErr) {
 			nw_tls_fail(layer, status);
 			return;
@@ -129,20 +235,24 @@ nw_tls_start(struct nw_layer *layer)
 		nw_tls_fail(layer, errSecAllocate);
 		return;
 	}
-	if (server) {
-		NW_STUB("Network: TLS server identity (sec_protocol_options_set_local_identity)");
-		nw_tls_fail(layer, errSSLBadConfiguration);
-		return;
-	}
 	SSLSetIOFuncs(s->context, nw_tls_read, nw_tls_write);
 	SSLSetConnection(s->context, (SSLConnectionRef)layer);
-	const char *name = NW_FIELDS(nw_protocol_options, layer->options)->server_name;
-	nw_endpoint_t e = NW_FIELDS(nw_connection, layer->connection)->endpoint;
-	if (name == NULL && (nw_endpoint_get_type(e) == nw_endpoint_type_host ||
-	    nw_endpoint_get_type(e) == nw_endpoint_type_url))
-		name = nw_endpoint_get_hostname(e);
-	if (name)
-		SSLSetPeerDomainName(s->context, name, strlen(name));
+	if (!server) {
+		const char *name = NW_FIELDS(nw_protocol_options, layer->options)->server_name;
+		nw_endpoint_t e = NW_FIELDS(nw_connection, layer->connection)->endpoint;
+		if (name == NULL && (nw_endpoint_get_type(e) == nw_endpoint_type_host ||
+		    nw_endpoint_get_type(e) == nw_endpoint_type_url))
+			name = nw_endpoint_get_hostname(e);
+		if (name)
+			SSLSetPeerDomainName(s->context, name, strlen(name));
+	}
+	sec_protocol_options_t options = nw_tls_copy_sec_protocol_options(layer->options);
+	OSStatus status = _sec_protocol_options_configure(options, s->context, server, &s->verify, &s->challenge);
+	nw_release(options);
+	if (status != noErr) {
+		nw_tls_fail(layer, status);
+		return;
+	}
 	nw_tls_pump(layer);
 }
 
@@ -240,6 +350,13 @@ nw_tls_layer_copy_metadata(struct nw_layer *layer)
 		SSLGetNegotiatedCipher(s->context, &cipher);
 		NW_FIELDS(nw_protocol_metadata, metadata)->tls_version = (int)version;
 		NW_FIELDS(nw_protocol_metadata, metadata)->tls_cipher = (uint16_t)cipher;
+	}
+	CFArrayRef certificates = NULL;
+	if (s && s->context && SSLCopyPeerCertificates(s->context, &certificates) == noErr && certificates) {
+		sec_protocol_metadata_t sec_metadata = nw_tls_copy_sec_protocol_metadata(metadata);
+		_sec_protocol_metadata_set_peer_certificates(sec_metadata, certificates);
+		nw_release(sec_metadata);
+		CFRelease(certificates);
 	}
 	return metadata;
 }
