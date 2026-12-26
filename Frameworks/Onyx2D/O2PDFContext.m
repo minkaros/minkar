@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Onyx2D/O2PDFContext.h>
 #import <Onyx2D/O2PDFArray.h>
+#import <Onyx2D/O2PDFRaw.h>
 #import <Onyx2D/O2PDFDictionary.h>
 #import <Onyx2D/O2PDFPage.h>
 #import <Onyx2D/O2PDFContext.h>
@@ -327,14 +328,14 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
      case kO2PathElementMoveToPoint:{
        O2Point point=O2PointApplyAffineTransform(points[pi++],invertUserSpaceTransform);
 
-       [self contentWithFormat:@"%g %g m ",point.x,point.y];
+       [self contentWithFormat:@"%@ %@ m ",O2PDFNumberString(point.x),O2PDFNumberString(point.y)];
       }
       break;
 
      case kO2PathElementAddLineToPoint:{
        O2Point point=O2PointApplyAffineTransform(points[pi++],invertUserSpaceTransform);
 
-       [self contentWithFormat:@"%g %g l ",point.x,point.y];
+       [self contentWithFormat:@"%@ %@ l ",O2PDFNumberString(point.x),O2PDFNumberString(point.y)];
       }
       break;
 
@@ -342,7 +343,7 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
        O2Point c1=O2PointApplyAffineTransform(points[pi++],invertUserSpaceTransform);
        O2Point end=O2PointApplyAffineTransform(points[pi++],invertUserSpaceTransform);
 
-       [self contentWithFormat:@"%g %g %g %g v ",c1.x,c1.y,end.x,end.y];
+       [self contentWithFormat:@"%@ %@ %@ %@ v ",O2PDFNumberString(c1.x),O2PDFNumberString(c1.y),O2PDFNumberString(end.x),O2PDFNumberString(end.y)];
       }
       break;
 
@@ -351,7 +352,7 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
        O2Point c2=O2PointApplyAffineTransform(points[pi++],invertUserSpaceTransform);
        O2Point end=O2PointApplyAffineTransform(points[pi++],invertUserSpaceTransform);
 
-       [self contentWithFormat:@"%g %g %g %g %g %g c ",c1.x,c1.y,c2.x,c2.y,end.x,end.y];
+       [self contentWithFormat:@"%@ %@ %@ %@ %@ %@ c ",O2PDFNumberString(c1.x),O2PDFNumberString(c1.y),O2PDFNumberString(c2.x),O2PDFNumberString(c2.y),O2PDFNumberString(end.x),O2PDFNumberString(end.y)];
       }
       break;
 
@@ -365,11 +366,11 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
 
 - (void)translateCTM:(float)x:(float)y
 {
-    [self contentWithFormat:@"1 0 0 1 %f %f cm ", x, y];
+    [self contentWithFormat:@"1 0 0 1 %@ %@ cm ",O2PDFNumberString(x),O2PDFNumberString(y)];
 }
 - (void)scaleCTM:(float)x:(float)y
 {
-    [self contentWithFormat:@"%f 0 0 %f 0 0 cm ", x, y];
+    [self contentWithFormat:@"%@ 0 0 %@ 0 0 cm ",O2PDFNumberString(x),O2PDFNumberString(y)];
 }
 
 -(void)emitSaveGState {
@@ -389,15 +390,15 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
    switch([O2ColorGetColorSpace(gState->_strokeColor) type]){
 
     case kO2ColorSpaceModelMonochrome:
-     [self contentWithFormat:@"%f G ",components[0]];
+     [self contentWithFormat:@"%@ G ",O2PDFNumberString(components[0])];
      break;
 
     case kO2ColorSpaceModelRGB:
-     [self contentWithFormat:@"%f %f %f RG ",components[0],components[1],components[2]];
+     [self contentWithFormat:@"%@ %@ %@ RG ",O2PDFNumberString(components[0]),O2PDFNumberString(components[1]),O2PDFNumberString(components[2])];
      break;
 
     case kO2ColorSpaceModelCMYK:
-     [self contentWithFormat:@"%f %f %f %f K ",components[0],components[1],components[2],components[3]];
+     [self contentWithFormat:@"%@ %@ %@ %@ K ",O2PDFNumberString(components[0]),O2PDFNumberString(components[1]),O2PDFNumberString(components[2]),O2PDFNumberString(components[3])];
      break;
 
     default:
@@ -412,15 +413,15 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
    switch([O2ColorGetColorSpace(gState->_fillColor) type]){
 
     case kO2ColorSpaceModelMonochrome:
-     [self contentWithFormat:@"%f g ",components[0]];
+     [self contentWithFormat:@"%@ g ",O2PDFNumberString(components[0])];
      break;
 
     case kO2ColorSpaceModelRGB:
-     [self contentWithFormat:@"%f %f %f rg ",components[0],components[1],components[2]];
+     [self contentWithFormat:@"%@ %@ %@ rg ",O2PDFNumberString(components[0]),O2PDFNumberString(components[1]),O2PDFNumberString(components[2])];
      break;
 
     case kO2ColorSpaceModelCMYK:
-     [self contentWithFormat:@"%f %f %f %f k ",components[0],components[1],components[2],components[3]];
+     [self contentWithFormat:@"%@ %@ %@ %@ k ",O2PDFNumberString(components[0]),O2PDFNumberString(components[1]),O2PDFNumberString(components[2]),O2PDFNumberString(components[3])];
      break;
 
     default:
@@ -429,18 +430,17 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
    }
   }
 
-   [self contentWithFormat:@"%g Tc ",gState->_characterSpacing];
-   [self contentWithFormat:@"%g w ",gState->_lineWidth];
+   [self contentWithFormat:@"%@ Tc ",O2PDFNumberString(gState->_characterSpacing)];
+   [self contentWithFormat:@"%@ w ",O2PDFNumberString(gState->_lineWidth)];
    [self contentWithFormat:@"%d J ",gState->_lineCap];
    [self contentWithFormat:@"%d j ",gState->_lineJoin];
-   [self contentWithFormat:@"%g M ",gState->_miterLimit];
-   O2PDFArray *array=[O2PDFArray pdfArray];
-   int         i,count=gState->_dashLengthsCount;
+   [self contentWithFormat:@"%@ M ",O2PDFNumberString(gState->_miterLimit)];
+   int i,count=gState->_dashLengthsCount;
 
+   [self contentWithString:@"[ "];
    for(i=0;i<count;i++)
-    [array addNumber:gState->_dashLengths[i]];
-
-   [self contentWithFormat:@"%@ %g d ",array,gState->_dashPhase];
+    [self contentWithFormat:@"%@ ",O2PDFNumberString(gState->_dashLengths[i])];
+   [self contentWithFormat:@"] %@ d ",O2PDFNumberString(gState->_dashPhase)];
 
    const char *name;
 
@@ -465,10 +465,10 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
    }
    [self contentWithFormat:@"/%s ri ",name];
 
-   [self contentWithFormat:@"%g i ",gState->_flatness];
+   [self contentWithFormat:@"%@ i ",O2PDFNumberString(gState->_flatness)];
 
    O2AffineTransform matrix=gState->_userSpaceTransform;
-    [self contentWithFormat:@"%g %g %g %g %g %g cm ",matrix.a,matrix.b,matrix.c,matrix.d,matrix.tx,matrix.ty];
+    [self contentWithFormat:@"%@ %@ %@ %@ %@ %@ cm ",O2PDFNumberString(matrix.a),O2PDFNumberString(matrix.b),O2PDFNumberString(matrix.c),O2PDFNumberString(matrix.d),O2PDFNumberString(matrix.tx),O2PDFNumberString(matrix.ty)];
 
    NSArray *clipPhases=[O2GStateClipState(gState) clipPhases];
 
@@ -550,10 +550,10 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
    O2PDFObject *pdfObject=[O2GStateFont(state) encodeReferenceWithContext:self size:O2GStatePointSize(state)];
    O2PDFObject *name=[self nameForResource:pdfObject inCategory:"Font"];
 
-   [self contentWithFormat:@"%@ %g Tf ",name,O2GStatePointSize(O2ContextCurrentGState(self))];
+   [self contentWithFormat:@"%@ %@ Tf ",name,O2PDFNumberString(O2GStatePointSize(O2ContextCurrentGState(self)))];
 
    O2AffineTransform matrix=O2ContextGetTextMatrix(self);
-   [self contentWithFormat:@"%g %g %g %g %g %g Tm ",matrix.a,matrix.b,matrix.c,matrix.d,matrix.tx,matrix.ty];
+   [self contentWithFormat:@"%@ %@ %@ %@ %@ %@ Tm ",O2PDFNumberString(matrix.a),O2PDFNumberString(matrix.b),O2PDFNumberString(matrix.c),O2PDFNumberString(matrix.d),O2PDFNumberString(matrix.tx),O2PDFNumberString(matrix.ty)];
 
    unsigned char text[count];
 

@@ -378,10 +378,22 @@ static void resetHelpMenu(NSMenu *menu) {
     }
 }
 
+/* A section header's title, unless it has an attributed one: small and
+   bold (drawn as a disabled item's, dimmed). */
+static NSAttributedString *drawnAttributedTitle(NSMenuItem *item) {
+    NSAttributedString *atitle = [item attributedTitle];
+
+    if((atitle == nil || [atitle length] == 0) && [item isSectionHeader] && [[item title] length] > 0) {
+        NSDictionary *attributes = [NSDictionary dictionaryWithObject:[NSFont boldSystemFontOfSize:[NSFont smallSystemFontSize]] forKey:NSFontAttributeName];
+        atitle = [[[NSAttributedString alloc] initWithString:[item title] attributes:attributes] autorelease];
+    }
+    return atitle;
+}
+
 /* An item's title as drawn: its attributed title (its own font) when it
    has one. */
 -(NSSize)_titleSizeOfItem:(NSMenuItem *)item {
-    NSAttributedString *atitle = [item attributedTitle];
+    NSAttributedString *atitle = drawnAttributedTitle(item);
     if(atitle != nil && [atitle length] > 0)
         return [[self graphicsStyle] menuItemAttributedTextSize:atitle];
     return [[self graphicsStyle] menuItemTextSize:[item title]];
@@ -966,7 +978,7 @@ void _NSAppearancePop(BOOL was);
             // Draw the title
             partRect.origin.x += partRect.size.width;
 
-            NSAttributedString *atitle = [item attributedTitle];
+            NSAttributedString *atitle = drawnAttributedTitle(item);
             if(atitle != nil && [atitle length] > 0) {
                 /* With the margins the drawing takes off again: the text's
                    own size alone left it no room, and nothing was drawn

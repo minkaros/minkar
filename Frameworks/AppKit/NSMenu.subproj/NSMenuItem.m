@@ -38,6 +38,22 @@ static BOOL usesUserKeyEquivalents=YES;
    return [[[self alloc] initWithTitle:nil action:NULL keyEquivalent:nil] autorelease];
 }
 
+/* Minkar: whether an item is a section header, kept beside it (the
+   instance variables stay as they are). */
+static char sectionHeaderKey;
+
++(NSMenuItem *)sectionHeaderWithTitle:(NSString *)title {
+   NSMenuItem *item=[[[self alloc] initWithTitle:(title!=nil)?title:@"" action:NULL keyEquivalent:@""] autorelease];
+
+   objc_setAssociatedObject(item,&sectionHeaderKey,[NSNumber numberWithBool:YES],OBJC_ASSOCIATION_RETAIN);
+   [item setEnabled:NO];
+   return item;
+}
+
+-(BOOL)isSectionHeader {
+   return objc_getAssociatedObject(self,&sectionHeaderKey)!=nil;
+}
+
 -(void)encodeWithCoder:(NSCoder *)coder {
    [coder encodeObject:_title forKey:@"NSTitle"];
    [coder encodeObject:_keyEquivalent forKey:@"NSKeyEquiv"];
@@ -129,6 +145,8 @@ static BOOL usesUserKeyEquivalents=YES;
     copy->_mixedStateImage=[_mixedStateImage retain];
     copy->_offStateImage=[_offStateImage retain];
     copy->_representedObject=[_representedObject retain];
+    if([self isSectionHeader])
+     objc_setAssociatedObject(copy,&sectionHeaderKey,[NSNumber numberWithBool:YES],OBJC_ASSOCIATION_RETAIN);
     return copy;
 }
 
@@ -218,8 +236,9 @@ static BOOL usesUserKeyEquivalents=YES;
    return _title==nil;
 }
 
+/* A section header is never enabled, whatever validation says. */
 -(BOOL)isEnabled {
-   return _enabled;
+   return _enabled && ![self isSectionHeader];
 }
 
 -(BOOL)isHidden {

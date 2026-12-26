@@ -334,8 +334,27 @@ static NSError *readError(NSInteger code) {
 #pragma mark -
 #pragma mark Retrieving Font Attribute Information
 
+/* Minkar: over the whole string (containsAttachmentsInRange:). */
 -(BOOL)containsAttachments {
-	NSUnimplementedMethod();
+	return [self containsAttachmentsInRange:NSMakeRange(0,[self length])];
+}
+
+/* Each run of the attachment attribute in range, until one has a value;
+   a range past the end raises NSRangeException, as reading the
+   attributes there does. */
+-(BOOL)containsAttachmentsInRange:(NSRange)range {
+	NSUInteger location=range.location,end;
+
+	if(range.location>[self length] || range.length>[self length]-range.location)
+		[NSException raise:NSRangeException format:@"-[%@ %s]: range %@ beyond the length %lu",[self class],sel_getName(_cmd),NSStringFromRange(range),(unsigned long)[self length]];
+	end=NSMaxRange(range);
+	while(location<end){
+		NSRange run;
+
+		if([self attribute:NSAttachmentAttributeName atIndex:location effectiveRange:&run]!=nil)
+			return YES;
+		location=MAX(location+1,NSMaxRange(run));
+	}
 	return NO;
 }
 

@@ -96,6 +96,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @property (copy) NSImageSymbolConfiguration *symbolConfiguration API_AVAILABLE(macos(11.0));
 @end
 
+/* API 10.12: whether the image, to the left or right of the title, sits
+   next to it, the two placed together as the title's alignment says (YES),
+   or at the edge of the button as the image position says (NO, the
+   default). */
+@interface NSButton (MinkarImageHugsTitle)
+@property BOOL imageHugsTitle API_AVAILABLE(macos(10.12));
+@end
+
 /* API 19 (10.15): whether the button's action is destructive; NO by
    default. */
 @interface NSButton (MinkarDestructiveAction)

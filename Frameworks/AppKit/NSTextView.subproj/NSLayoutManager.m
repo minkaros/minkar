@@ -381,6 +381,70 @@ static char usesDefaultHyphenationKey;
     return result;
 }
 
+/* Minkar: one glyph to a character (as the rest of this layout manager
+   has it), each from the font of its own run of the text. A character
+   the font gives a control glyph for (NSFont's getGlyphs:...) is a
+   control character, glyph 0, except the second half of a surrogate
+   pair, which takes no room: a null glyph. White space is elastic, a
+   non-base character (a combining mark) is one. A character the font has
+   no glyph for keeps glyph 0, drawn as the font's missing glyph. */
+-(NSUInteger)getGlyphsInRange:(NSRange)glyphRange glyphs:(CGGlyph *)glyphBuffer properties:(NSGlyphProperty *)props characterIndexes:(NSUInteger *)charIndexBuffer bidiLevels:(unsigned char *)bidiLevelBuffer {
+    NSUInteger total=[self numberOfGlyphs];
+    NSString *string=[_textStorage string];
+    NSCharacterSet *white=[NSCharacterSet whitespaceCharacterSet];
+    NSCharacterSet *nonBase=[NSCharacterSet nonBaseCharacterSet];
+    NSUInteger i,count;
+
+    if(glyphRange.location>=total)
+        return 0;
+    count=MIN(glyphRange.length,total-glyphRange.location);
+    glyphRange.length=count;
+    if(count==0)
+        return 0;
+
+    for(i=0;i<count;){
+        NSUInteger index=glyphRange.location+i;
+        NSRange run;
+        NSDictionary *attributes=[_textStorage attributesAtIndex:index effectiveRange:&run];
+        NSFont *font=NSFontAttributeInDictionary(attributes);
+        /* A piece at a time: a run may be the whole text, too long for the
+           stack. A surrogate pair is not parted. */
+        enum { kPiece=512 };
+        NSUInteger end=MIN(MIN(NSMaxRange(run),NSMaxRange(glyphRange)),index+kPiece);
+        if(end-index==kPiece && CFStringIsSurrogateHighCharacter([string characterAtIndex:end-1]))
+            end--;
+        NSUInteger length=end-index,j;
+        unichar characters[kPiece];
+        NSGlyph glyphs[kPiece];
+
+        [string getCharacters:characters range:NSMakeRange(index,length)];
+        [font getGlyphs:glyphs forCharacters:characters length:length];
+        for(j=0;j<length;j++,i++){
+            unichar c=characters[j];
+            BOOL lowHalf=(c>=0xDC00 && c<0xE000 && index+j>0 && CFStringIsSurrogateHighCharacter([string characterAtIndex:index+j-1]));
+            NSGlyphProperty property=0;
+
+            if(glyphs[j]==NSControlGlyph)
+                property=lowHalf?NSGlyphPropertyNull:NSGlyphPropertyControlCharacter;
+            else {
+                if([white characterIsMember:c])
+                    property|=NSGlyphPropertyElastic;
+                if([nonBase characterIsMember:c])
+                    property|=NSGlyphPropertyNonBaseCharacter;
+            }
+            if(glyphBuffer!=NULL)
+                glyphBuffer[i]=(property&(NSGlyphPropertyNull|NSGlyphPropertyControlCharacter))?0:(CGGlyph)glyphs[j];
+            if(props!=NULL)
+                props[i]=property;
+            if(charIndexBuffer!=NULL)
+                charIndexBuffer[i]=index+j;
+        }
+    }
+    if(bidiLevelBuffer!=NULL)
+        [_typesetter getGlyphsInRange:glyphRange glyphs:NULL characterIndexes:NULL glyphInscriptions:NULL elasticBits:NULL bidiLevels:bidiLevelBuffer];
+    return count;
+}
+
 -(NSTextContainer *)textContainerForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(NSRangePointer)effectiveGlyphRange {
 
 #if DEBUG_LM_LAYOUT

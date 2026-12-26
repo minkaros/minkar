@@ -492,7 +492,7 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
     }
 
     if (stillSelecting == NO && [[ranges objectAtIndex:0] rangeValue].length==0)
-        _selectionOrigin = [[ranges objectAtIndex:0] rangeValue].length;
+        _selectionOrigin = [[ranges objectAtIndex:0] rangeValue].location;
 
     NSArray *oldRanges=[[_selectedRanges copy] autorelease];
 
@@ -1742,6 +1742,38 @@ static BOOL listHasType(NSArray *list, NSString *type) {
     }
 
     [self _setAndScrollToRange:selectedRange upstream:(downstream == NO)];
+}
+
+/* Minkar: the left and right ends of the line by the direction of its
+   paragraph (as moveLeft: and moveRight: take it): in a left-to-right
+   one the left end is the line's beginning, in a right-to-left one its
+   end. */
+- (void)moveToLeftEndOfLine:sender {
+    if ([self _locationIsLeftToRight:[self selectedRange].location])
+        [self moveToBeginningOfLine:sender];
+    else
+        [self moveToEndOfLine:sender];
+}
+
+- (void)moveToRightEndOfLine:sender {
+    if ([self _locationIsLeftToRight:[self selectedRange].location])
+        [self moveToEndOfLine:sender];
+    else
+        [self moveToBeginningOfLine:sender];
+}
+
+- (void)moveToLeftEndOfLineAndModifySelection:sender {
+    if ([self _locationIsLeftToRight:[self selectedRange].location])
+        [self moveToBeginningOfLineAndModifySelection:sender];
+    else
+        [self moveToEndOfLineAndModifySelection:sender];
+}
+
+- (void)moveToRightEndOfLineAndModifySelection:sender {
+    if ([self _locationIsLeftToRight:[self selectedRange].location])
+        [self moveToEndOfLineAndModifySelection:sender];
+    else
+        [self moveToBeginningOfLineAndModifySelection:sender];
 }
 
 -(void)moveToBeginningOfParagraph:sender {

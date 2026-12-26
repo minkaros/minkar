@@ -209,6 +209,10 @@ APPKIT_EXPORT NSString *const NSOldSelectedCharacterRange;
 - (void)moveBackward:sender;
 - (void)moveToBeginningOfLine:sender;
 - (void)moveToEndOfLine:sender;
+- (void)moveToLeftEndOfLine:sender;
+- (void)moveToRightEndOfLine:sender;
+- (void)moveToLeftEndOfLineAndModifySelection:sender;
+- (void)moveToRightEndOfLineAndModifySelection:sender;
 
 - (void)deleteForward:sender;
 - (void)deleteBackward:sender;

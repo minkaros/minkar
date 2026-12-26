@@ -44,6 +44,7 @@
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSViewController.h>
 #import <AppKit/NSLayoutConstraint.h>
+#import <AppKit/NSLayoutGuide.h>
 #import <AppKit/NSWindow-Private.h>
 #import <AppKit/NSThemeFrame.h>
 #import <AppKit/NSSheetContext.h>
@@ -2286,6 +2287,14 @@ static char sharingTypeKey;
    if(content.size.height<0)
     content.size.height=0;
    return content;
+}
+
+/* Minkar: the content view's safe area guide, which the layout engine
+   places at the content view's bounds less the part of them above
+   contentLayoutRect (NSView's safeAreaInsets): that is contentLayoutRect,
+   in the content view, in every layout pass. */
+-(id)contentLayoutGuide {
+   return [[self contentView] safeAreaLayoutGuide];
 }
 
 /* Observers of contentLayoutRect hear of the changes of the style mask

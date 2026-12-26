@@ -1,5 +1,6 @@
 #import <QuartzCore/CALayer.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <dispatch/dispatch.h>
 #import <IOSurface/IOSurfaceRef.h>
 #import <QuartzCore/CAAnimation.h>
@@ -10,7 +11,9 @@
 #import <Foundation/NSRunLoop.h>
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
+#import <objc/message.h>
 #include <math.h>
 
 NSString * const kCAFilterLinear=@"linear";
@@ -870,6 +873,48 @@ static void autoresizeAxis(CGFloat *origin,CGFloat *length,CGFloat oldSuper,CGFl
    if(layer!=nil)
     t=CGAffineTransformConcat(t,CGAffineTransformInvert([layer _toRoot]));
    return CGRectApplyAffineTransform(rect,t);
+}
+
+/* ---- time ----
+   A layer's local time is its superlayer's (absolute time for the root)
+   less its begin time, times its speed, plus its time offset, as the
+   documentation of CAMediaTiming gives it. Minkar's CALayer keeps no
+   timing of its own (begin time 0, speed 1, offset 0: every layer's time
+   is absolute time); a subclass that answers beginTime, speed and
+   timeOffset is taken at its word. A speed of 0 stops time: the layer's
+   time is its offset, and going back up the parent's time is unknown, so
+   it is left as it is. */
+static double timingValue(CALayer *layer,SEL selector,double none){
+   if(![layer respondsToSelector:selector])
+    return none;
+   if(selector==@selector(speed))
+    return ((float (*)(id,SEL))objc_msgSend)(layer,selector);
+   return ((CFTimeInterval (*)(id,SEL))objc_msgSend)(layer,selector);
+}
+
+static CFTimeInterval absoluteTimeOf(CALayer *layer,CFTimeInterval t){
+   for(;layer!=nil;layer=[layer superlayer]){
+    double speed=timingValue(layer,@selector(speed),1);
+
+    if(speed!=0)
+     t=(t-timingValue(layer,@selector(timeOffset),0))/speed+timingValue(layer,@selector(beginTime),0);
+   }
+   return t;
+}
+
+static CFTimeInterval localTimeOf(CALayer *layer,CFTimeInterval t){
+   if(layer==nil)
+    return t;
+   t=localTimeOf([layer superlayer],t);
+   return (t-timingValue(layer,@selector(beginTime),0))*timingValue(layer,@selector(speed),1)+timingValue(layer,@selector(timeOffset),0);
+}
+
+-(CFTimeInterval)convertTime:(CFTimeInterval)t fromLayer:(CALayer *)layer {
+   return localTimeOf(self,absoluteTimeOf(layer,t));
+}
+
+-(CFTimeInterval)convertTime:(CFTimeInterval)t toLayer:(CALayer *)layer {
+   return localTimeOf(layer,absoluteTimeOf(self,t));
 }
 
 -(CGRect)convertRect:(CGRect)rect fromLayer:(CALayer *)layer {

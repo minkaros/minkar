@@ -1,4 +1,5 @@
 #import <AppKit/NSAccessibility.h>
+#import <AppKit/NSRaise.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSView.h>
 #import <AppKit/NSControl.h>
@@ -980,6 +981,32 @@ AX_WEAK(accessibilityTitleUIElement,setAccessibilityTitleUIElement,@"titleUIElem
    accessibilitySet(self,@"focused",[NSNumber numberWithBool:flag]);
 }
 
+/* The application's own, set by the app, or the focused element of the
+   key window (what its AXFocusedUIElement attribute reports). */
+-(id)accessibilityApplicationFocusedUIElement {
+   NSValue *own=accessibilityGet(self,@"applicationFocusedUIElement");
+
+   if(own!=nil)
+    return [own nonretainedObjectValue];
+   return [self isKindOfClass:[NSApplication class]]?NSAccessibilityMinkarFocusedElement():nil;
+}
+
+-(void)setAccessibilityApplicationFocusedUIElement:(id)value {
+   accessibilitySet(self,@"applicationFocusedUIElement",(value!=nil)?[NSValue valueWithNonretainedObject:value]:nil);
+}
+
+-(BOOL)isAccessibilityAlternateUIVisible {
+   return [accessibilityGet(self,@"alternateUIVisible") boolValue];
+}
+
+/* Kept and given back; no attribute of the tree carries it to other
+   processes (its attribute's name has no source in the tree yet), so the
+   first call says so, as a noisy stub. */
+-(void)setAccessibilityAlternateUIVisible:(BOOL)flag {
+   _minkar_stub("-[NSObject(NSAccessibility) setAccessibilityAlternateUIVisible:] (kept, not reported to assistive apps)",__builtin_return_address(0));
+   accessibilitySet(self,@"alternateUIVisible",flag?[NSNumber numberWithBool:YES]:nil);
+}
+
 @end
 
 /* Minkar: the older API, as the reference platform maps it onto the
@@ -1088,7 +1115,7 @@ static SEL methodForAction(id object,NSString *action) {
     if([attribute isEqualToString:NSAccessibilityWindowsAttribute]) return visibleWindows();
     if([attribute isEqualToString:NSAccessibilityMainWindowAttribute]) return [NSApp mainWindow];
     if([attribute isEqualToString:NSAccessibilityFocusedWindowAttribute]) return [NSApp keyWindow];
-    if([attribute isEqualToString:NSAccessibilityFocusedUIElementAttribute]) return NSAccessibilityMinkarFocusedElement();
+    if([attribute isEqualToString:NSAccessibilityFocusedUIElementAttribute]) return [self accessibilityApplicationFocusedUIElement];
     if([attribute isEqualToString:NSAccessibilityFrontmostAttribute]) return [NSNumber numberWithBool:[NSApp isActive]];
     if([attribute isEqualToString:NSAccessibilityHiddenAttribute]) return [NSNumber numberWithBool:[NSApp isHidden]];
     if([attribute isEqualToString:NSAccessibilityMenuBarAttribute]) return [NSApp mainMenu];
@@ -1261,7 +1288,7 @@ static SEL methodForAction(id object,NSString *action) {
 }
 -accessibilityHitTest:(NSPoint)point { return self; }
 -accessibilityFocusedUIElement {
-   return [self isKindOfClass:[NSApplication class]]?NSAccessibilityMinkarFocusedElement():self;
+   return [self isKindOfClass:[NSApplication class]]?[self accessibilityApplicationFocusedUIElement]:self;
 }
 
 -(NSUInteger)accessibilityIndexOfChild:(id)child {

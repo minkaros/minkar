@@ -378,6 +378,19 @@ static char hasDestructiveActionKey;
 }
 @end
 
+static char imageHugsTitleKey;
+
+@implementation NSButton (MinkarImageHugsTitle)
+-(BOOL)imageHugsTitle {
+   return [objc_getAssociatedObject(self,&imageHugsTitleKey) boolValue];
+}
+
+-(void)setImageHugsTitle:(BOOL)flag {
+   objc_setAssociatedObject(self,&imageHugsTitleKey,flag?[NSNumber numberWithBool:YES]:nil,OBJC_ASSOCIATION_RETAIN);
+   [self setNeedsDisplay:YES];
+}
+@end
+
 @implementation NSButton (MinkarDestructiveAction)
 -(BOOL)hasDestructiveAction {
    return [objc_getAssociatedObject(self,&hasDestructiveActionKey) boolValue];

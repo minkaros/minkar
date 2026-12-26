@@ -14,6 +14,7 @@
 #import "PDFKitPrivate.h"
 #import <PDFKit/PDFView.h>
 #import <PDFKit/PDFAnnotation.h>
+#import <objc/runtime.h>
 
 NSNotificationName const PDFViewDocumentChangedNotification = @"PDFViewChangedDocument";
 NSNotificationName const PDFViewChangedHistoryNotification = @"PDFViewChangedHistory";
@@ -723,8 +724,10 @@ static const NSUInteger kPageImagesKept = 12;
 
         if (!NSIntersectsRect(NSInsetRect(rect, -4, -4), dirty))
             continue;
-        [[NSColor colorWithDeviceWhite:0 alpha:0.25] setFill];
-        NSRectFill(NSOffsetRect(rect, 1, 2));
+        if (self.pageShadowsEnabled) {
+            [[NSColor colorWithDeviceWhite:0 alpha:0.25] setFill];
+            NSRectFill(NSOffsetRect(rect, 1, 2));
+        }
         CGContextSaveGState(context);
         CGContextTranslateCTM(context, NSMinX(rect), NSMaxY(rect));
         CGContextScaleCTM(context, 1, -1);
@@ -923,6 +926,23 @@ static const NSUInteger kPageImagesKept = 12;
     case NSLeftArrowFunctionKey: if (![self _isContinuous]) [self goToPreviousPage:nil]; else [super keyDown:event]; break;
     default: [super keyDown:event]; break;
     }
+}
+
+/* ---- page shadows ---- */
+
+/* Kept beside the view (its instance variables stay as they are): set
+   when the shadows are turned off. */
+static char pageShadowsOffKey;
+
+- (BOOL)pageShadowsEnabled {
+    return ![objc_getAssociatedObject(self, &pageShadowsOffKey) boolValue];
+}
+
+- (void)enablePageShadows:(BOOL)control {
+    if (control == self.pageShadowsEnabled)
+        return;
+    objc_setAssociatedObject(self, &pageShadowsOffKey, control ? nil : @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [_documentView setNeedsDisplay:YES];
 }
 
 /* ---- printing ---- */

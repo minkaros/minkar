@@ -843,6 +843,51 @@ static inline CGFloat degreesToRadians(CGFloat degrees){
         }
 }
 
+/* Minkar: the font's CTFont made once, as appendBezierPathWithGlyph:
+   makes it; each outline moved to its place, and the advances from the
+   font itself (NSFont's getAdvancements:). */
+-(void)appendBezierPathWithCGGlyphs:(const CGGlyph *)glyphs count:(NSInteger)count inFont:(NSFont *)font {
+   CGFontRef  cgFont;
+   CTFontRef  fontRef=NULL;
+   NSPoint    point=[self currentPoint];
+   NSInteger  i;
+
+   if(glyphs==NULL || count<=0 || font==nil)
+    return;
+   NSGlyph nsGlyphs[count];
+   NSSize  advances[count];
+
+   for(i=0;i<count;i++)
+    nsGlyphs[i]=glyphs[i];
+   [font getAdvancements:advances forGlyphs:nsGlyphs count:count];
+   cgFont=CGFontCreateWithFontName((CFStringRef)[font fontName]);
+   if(cgFont!=NULL)
+    fontRef=CTFontCreateWithGraphicsFont(cgFont,[font pointSize],NULL,NULL);
+   if(fontRef==NULL)
+    NSLog(@"Can't create CTFont %@",[font fontName]);
+   for(i=0;i<count;i++){
+    if(fontRef!=NULL){
+     CGPathRef outline=CTFontCreatePathForGlyph(fontRef,glyphs[i],NULL);
+
+     if(outline!=NULL){
+      NSBezierPath      *path=[NSBezierPath bezierPathWithCGPath:outline];
+      NSAffineTransform *place=[NSAffineTransform transform];
+
+      [place translateXBy:point.x yBy:point.y];
+      [path transformUsingAffineTransform:place];
+      [self appendBezierPath:path];
+      CGPathRelease(outline);
+     }
+    }
+    point.x+=advances[i].width;
+    point.y+=advances[i].height;
+   }
+   [self moveToPoint:point];
+   if(fontRef!=NULL)
+    CFRelease(fontRef);
+   CGFontRelease(cgFont);
+}
+
 -(void)appendBezierPathWithPackedGlyphs:(const char *)packed {
 //   NSGlyph *glyphs;
 //   unsigned count=0;

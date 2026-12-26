@@ -193,6 +193,13 @@ APPKIT_EXPORT NSNotificationName const NSControlTintDidChangeNotification NS_SWI
 - (NSColor *)colorWithAlphaComponent:(CGFloat)alpha;
 
 @property (readonly) NSColorType type;
+/* A catalog color's catalog and color names, and a pattern color's
+   image. Each is only for a color of its type (NSColorTypeCatalog,
+   NSColorTypePattern); asked of any other color, it raises
+   NSInternalInconsistencyException. */
+@property (readonly, copy) NSString *catalogNameComponent;
+@property (readonly, copy) NSString *colorNameComponent;
+@property (readonly, strong) NSImage *patternImage;
 /* API 19: the color with a system effect (pressed, disabled...) applied.
    The effects' values have no public source yet (UNSOURCED): the color
    comes back unchanged, and the first call says so. */

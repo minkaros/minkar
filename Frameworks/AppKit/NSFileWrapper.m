@@ -215,6 +215,23 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 	return nil;
 }
 
+/* Minkar: made and added as the documentation describes, through
+   addFileWrapper: (which raises for a wrapper that is not a directory, and
+   finds a key when the name is taken). */
+- (NSString *)addRegularFileWithContents:(NSData *)data preferredFilename:(NSString *)fileName
+{
+	NSFileWrapper *wrapper;
+	NSString *key;
+
+	if (![self isDirectory])
+		[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper %@] sent to a non directory file wrapper.", NSStringFromSelector(_cmd)];
+	wrapper = [[NSFileWrapper alloc] initRegularFileWithContents: data];
+	[wrapper setPreferredFilename: fileName];
+	key = [self addFileWrapper: wrapper];
+	[wrapper release];
+	return key;
+}
+
 - (NSDictionary*) fileWrappers
 {
 	[NSException raise: NSInternalInconsistencyException format: @"-[NSFileWrapper %@] sent to a non directory file wrapper.", NSStringFromSelector(_cmd)];
