@@ -201,6 +201,10 @@ CA_EXPORT CADynamicRange const CADynamicRangeHigh;
 - (CGPoint)convertPoint:(CGPoint)point toLayer:(CALayer *)layer;
 - (CGRect)convertRect:(CGRect)rect fromLayer:(CALayer *)layer;
 - (CGRect)convertRect:(CGRect)rect toLayer:(CALayer *)layer;
+/* A time from one layer's local time to another's (nil: absolute time,
+   as CACurrentMediaTime gives it). */
+- (CFTimeInterval)convertTime:(CFTimeInterval)t fromLayer:(CALayer *)layer;
+- (CFTimeInterval)convertTime:(CFTimeInterval)t toLayer:(CALayer *)layer;
 - (BOOL)containsPoint:(CGPoint)point;
 - (CALayer *)hitTest:(CGPoint)point;
 /* Draws the layer and its sublayers into the context, in the layer's
