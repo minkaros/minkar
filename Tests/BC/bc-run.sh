@@ -158,6 +158,18 @@ check_menus() {
 	    short "menus: the About window did not close"
 }
 
+# What an app that does not quit is doing, for the gate's log: who has the
+# keyboard, its windows, its processes, and its main thread's stack.
+still_there() {
+	{
+		/usr/local/bin/wsctl front
+		/usr/local/bin/wsctl windows | awk -v p="$pid" '$2 == p'
+		"$keys" titles "$pid"
+		ps axo pid,ppid,stat,time,command | grep -F "$app/" | grep -v grep | cut -c1-160
+		sample "$pid" 2 2>/dev/null | head -60
+	} 2>&1 | sed "s/^/bc-diag: $name still: /" >&2
+}
+
 # Quit (Command-Q) ends it within 30 s, with no crash: not ended by a
 # signal and no new crash report. A question it asks first is answered
 # with its default button.
@@ -169,7 +181,7 @@ check_quit() {
 	# Its question first, when it asks one (Firefox: close the window and
 	# quit?): its default button, Quit, as a user answers it.
 	wait_for 6 gone || "$keys" return
-	wait_for 30 gone || short "quit: still running 30 s after Command-Q"
+	wait_for 30 gone || { still_there; short "quit: still running $((30 * slow)) s after Command-Q"; }
 	wait "$launcher" 2>/dev/null
 	rc=$?
 	[ $rc -ge 128 ] && short "quit: ended by signal $((rc - 128))"
