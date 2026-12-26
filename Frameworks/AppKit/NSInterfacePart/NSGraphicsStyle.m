@@ -15,6 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSImage.h>
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSGraphicsContextFunctions.h>
+#import <AppKit/NSStringDrawing.h>
 #import "NSInterfaceGraphics.h"
 
 @implementation NSGraphicsStyle
@@ -183,7 +184,9 @@ static NSDictionary *menuTextAttributes(NSDictionary **cache, NSColor *color) {
 	NSSize result = NSZeroSize;
 	Margins margins = [self menuItemTextMargins];
 	
-	result = [title size];
+	/* An app may answer for its title's box (TextMate's, whose lines are to
+	   be drawn as one): asked as a drawn text's is. */
+	result = [title boundingRectWithSize:NSZeroSize options:NSStringDrawingUsesLineFragmentOrigin context:nil].size;
 	
 	result.height += (margins.top + margins.bottom);
 	result.width += (margins.left + margins.right);
