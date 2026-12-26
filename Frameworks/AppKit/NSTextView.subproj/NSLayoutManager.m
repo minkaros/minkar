@@ -194,6 +194,16 @@ static inline NSGlyphFragment *fragmentAtGlyphIndex(NSLayoutManager *self,unsign
    _glyphGenerator=generator;
 }
 
+static char backgroundLayoutOffKey;
+
+-(BOOL)backgroundLayoutEnabled {
+   return objc_getAssociatedObject(self,&backgroundLayoutOffKey)==nil;
+}
+
+-(void)setBackgroundLayoutEnabled:(BOOL)value {
+   objc_setAssociatedObject(self,&backgroundLayoutOffKey,value?nil:[NSNumber numberWithBool:YES],OBJC_ASSOCIATION_RETAIN);
+}
+
 -(void)setTypesetter:(NSTypesetter *)typesetter {
    typesetter=[typesetter retain];
    [_typesetter release];

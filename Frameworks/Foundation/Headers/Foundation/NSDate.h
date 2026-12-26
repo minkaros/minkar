@@ -8,6 +8,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Foundation/NSObject.h>
 #import <Foundation/NSObjCRuntime.h>
+#include <os/availability.h>
 
 @class NSString, NSArray<ObjectType>, NSDictionary<KeyType, ObjectType>, NSCalendarDate, NSTimeZone;
 
@@ -21,6 +22,7 @@ FOUNDATION_EXPORT const NSTimeInterval NSTimeIntervalSince1970;
 
 @property (class, readonly, copy) NSDate *distantPast;
 @property (class, readonly, copy) NSDate *distantFuture;
+@property (class, readonly, copy) NSDate *now API_AVAILABLE(macos(10.15));
 
 - (nonnull instancetype)init;
 - (instancetype)initWithString:(NSString *)string;
