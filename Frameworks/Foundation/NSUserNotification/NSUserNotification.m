@@ -522,13 +522,19 @@ static NSMutableDictionary *centerDictionary(NSUserNotification *notification)
     return _NCPermissionRequest(options);
 }
 
-/* The app's first notification: the user is asked, off the main thread and
-   one question at a time, and then is done what needs the user's yes. */
+/* What needs the user's yes: done at once when the user said it already (an
+   app may schedule a notification and quit); at the app's first
+   notification the user is asked, off the main thread and one question at
+   a time, and then it is done. */
 - (void)_whenAllowed:(void (^)(void))then
 {
     static dispatch_queue_t queue;
     static dispatch_once_t once;
 
+    if ([self _authorizationStatusWithOptions:NULL] == PERMISSION_ALLOWED) {
+        then();
+        return;
+    }
     dispatch_once(&once, ^{
         queue = dispatch_queue_create("org.minkar.Foundation.NSUserNotificationCenter.ask", DISPATCH_QUEUE_SERIAL);
     });
