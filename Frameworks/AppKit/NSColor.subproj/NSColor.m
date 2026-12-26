@@ -24,6 +24,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <AppKit/NSPasteboard.h>
 #import <Foundation/NSKeyedArchiver.h>
+#import <objc/runtime.h>
 
 @interface NSColor(private)
 -(NSString *)catalogName;
@@ -855,6 +856,8 @@ NSString *const NSControlTintDidChangeNotification = @"NSControlTintDidChangeNot
    return [NSKeyedUnarchiver unarchiveObjectWithData:data];
 }
 
+static char patternImageKey;
+
 static void drawPattern(void *info,CGContextRef cgContext){
    NSImage *image=(NSImage *)info;
    NSSize   size=[image size];
@@ -880,7 +883,9 @@ static void releasePatternInfo(void *info){
    CGColorRef      cgColor=CGColorCreateWithPattern(colorSpace,pattern,components);
    
    NSColor *result=[[[NSColor_CGColor alloc] initWithColorRef:cgColor spaceName:NSPatternColorSpace] autorelease];
-   
+
+   /* Its image, for patternImage. */
+   objc_setAssociatedObject(result,&patternImageKey,image,OBJC_ASSOCIATION_RETAIN);
    CGColorRelease(cgColor);
    CGColorSpaceRelease(colorSpace);
    CGPatternRelease(pattern);
@@ -1017,6 +1022,45 @@ static void releasePatternInfo(void *info){
    if([[self colorSpaceName] isEqualToString:NSPatternColorSpace])
     return NSColorTypePattern;
    return NSColorTypeComponentBased;
+}
+
+/* A component a color has only when it is of one type: the color of that
+   type it stands for (a dynamic color's, for the current appearance), or
+   the exception the documentation gives for any other.
+   MINKAR-INTERFACE-UNSOURCED: the exception's name; the documentation
+   says one is raised, not which: NSInternalInconsistencyException, the
+   name AppKit raises for a call the object's state does not allow. */
+static NSColor *colorOfType(NSColor *color,NSColorType type,SEL selector){
+   if([color type]!=type)
+    [NSException raise:NSInternalInconsistencyException format:@"-[%@ %s] is only valid for a color of type %ld, not %@",
+       [color class],sel_getName(selector),(long)type,color];
+   return [color colorUsingType:type];
+}
+
+-(NSString *)catalogNameComponent {
+   NSColor *catalog=colorOfType(self,NSColorTypeCatalog,_cmd);
+
+   if(catalog!=self && catalog!=nil)
+    return [catalog catalogNameComponent];
+   return [self respondsToSelector:@selector(catalogName)]?[self catalogName]:nil;
+}
+
+-(NSString *)colorNameComponent {
+   NSColor *catalog=colorOfType(self,NSColorTypeCatalog,_cmd);
+
+   if(catalog!=self && catalog!=nil)
+    return [catalog colorNameComponent];
+   return [self respondsToSelector:@selector(colorName)]?[self colorName]:nil;
+}
+
+/* The image the pattern was made with (nil for a pattern made from a
+   CGColor, which has none). */
+-(NSImage *)patternImage {
+   NSColor *pattern=colorOfType(self,NSColorTypePattern,_cmd);
+
+   if(pattern!=self && pattern!=nil)
+    return [pattern patternImage];
+   return objc_getAssociatedObject(self,&patternImageKey);
 }
 
 -(NSColor *)colorUsingType:(NSColorType)type {
