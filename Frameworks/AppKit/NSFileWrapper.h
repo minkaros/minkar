@@ -52,6 +52,10 @@ typedef NS_OPTIONS(NSUInteger, NSFileWrapperWritingOptions) {
 
 @property (readonly, strong) NSDictionary *fileWrappers;
 - (NSString *)addFileWrapper:(NSFileWrapper *)wrapper;
+/* A regular file wrapper of data, named fileName, added to this one, which
+   must be a directory wrapper (any other raises
+   NSInternalInconsistencyException); returns its key among the wrappers. */
+- (NSString *)addRegularFileWithContents:(NSData *)data preferredFilename:(NSString *)fileName;
 
 @property (copy) NSString *filename;
 - (void)setFilename:(NSString *)filename;
