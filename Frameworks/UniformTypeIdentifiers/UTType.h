@@ -17,6 +17,11 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable UTType *)typeWithMIMEType:(NSString *)mimeType conformingToType:(UTType *)supertype;
 + (nullable UTType *)typeWithTag:(NSString *)tag tagClass:(NSString *)tagClass conformingToType:(nullable UTType *)supertype;
 + (NSArray<UTType *> *)typesWithTag:(NSString *)tag tagClass:(NSString *)tagClass conformingToType:(nullable UTType *)supertype;
+/* A type this app's Info.plist exports, or imports from another. */
++ (UTType *)exportedTypeWithIdentifier:(NSString *)identifier;
++ (UTType *)exportedTypeWithIdentifier:(NSString *)identifier conformingToType:(UTType *)parentType;
++ (UTType *)importedTypeWithIdentifier:(NSString *)identifier;
++ (UTType *)importedTypeWithIdentifier:(NSString *)identifier conformingToType:(UTType *)parentType;
 @property (readonly, copy) NSString *identifier;
 @property (nullable, readonly, copy) NSString *preferredFilenameExtension;
 @property (nullable, readonly, copy) NSString *preferredMIMEType;
