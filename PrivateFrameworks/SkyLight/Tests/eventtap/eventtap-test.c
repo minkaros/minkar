@@ -383,6 +383,33 @@ postKeyAndClick(void)
 	CFRelease(up);
 }
 
+/* Names root as the console's user to the kernel, or nobody: IOConsoleUsers
+ * is a property of IOResources, which an administrator may set. */
+static void
+setConsoleUser(bool present)
+{
+	const int uid = 0;
+	CFMutableArrayRef users = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+	io_service_t resources = IOServiceGetMatchingService(kIOMainPortDefault,
+	    IOServiceMatching("IOResources"));
+	kern_return_t kr;
+
+	if (present) {
+		const void *keys[] = { CFSTR("kCGSSessionUserIDKey"), CFSTR("kCGSSessionOnConsoleKey") };
+		const void *values[] = { CFNumberCreate(NULL, kCFNumberIntType, &uid), kCFBooleanTrue };
+		CFDictionaryRef user = CFDictionaryCreate(NULL, keys, values, 2,
+		    &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+		CFArrayAppendValue(users, user);
+		CFRelease(user);
+		CFRelease(values[0]);
+	}
+	kr = IORegistryEntrySetCFProperty(resources, CFSTR("IOConsoleUsers"), users);
+	if (kr != KERN_SUCCESS)
+		printf("the console's user not set: %#x\n", kr);
+	IOObjectRelease(resources);
+	CFRelease(users);
+}
+
 /* A key posted in the kernel, past the window server (IOHIDPostEvent). */
 static void
 postKeyInKernel(void)
@@ -394,23 +421,9 @@ postKeyInKernel(void)
 	NXEventData data;
 
 	/* The kernel takes them from the console's users only, whom nobody
-	 * names yet on Minkar: root names itself. */
-	if (geteuid() == 0) {
-		const int uid = 0;
-		const void *keys[] = { CFSTR("kCGSSessionUserIDKey"), CFSTR("kCGSSessionOnConsoleKey") };
-		const void *values[] = { CFNumberCreate(NULL, kCFNumberIntType, &uid), kCFBooleanTrue };
-		CFDictionaryRef user = CFDictionaryCreate(NULL, keys, values, 2,
-		    &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-		CFArrayRef users = CFArrayCreate(NULL, (const void **)&user, 1, &kCFTypeArrayCallBacks);
-		io_registry_entry_t root = IORegistryGetRootEntry(kIOMainPortDefault);
-		kern_return_t set = IORegistryEntrySetCFProperty(root, CFSTR("IOConsoleUsers"), users);
-		if (set != KERN_SUCCESS)
-			printf("the console's user not set: %#x\n", set);
-		IOObjectRelease(root);
-		CFRelease(users);
-		CFRelease(user);
-		CFRelease(values[0]);
-	}
+	 * names yet on Minkar: root names itself, for as long as it posts. */
+	if (geteuid() == 0)
+		setConsoleUser(true);
 	for (int i = 0; i < 2 && kr == KERN_SUCCESS; i++) {
 		memset(&data, 0, sizeof(data));
 		data.key.keyCode = 0;
@@ -419,6 +432,8 @@ postKeyInKernel(void)
 		usleep(50000);
 	}
 	printf("IOHIDPostEvent %#x\n", kr);
+	if (geteuid() == 0)
+		setConsoleUser(false);
 	if (connect != IO_OBJECT_NULL)
 		IOServiceClose(connect);
 	IOObjectRelease(service);
