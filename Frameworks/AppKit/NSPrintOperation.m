@@ -28,7 +28,6 @@ enum {
    NSPrintOperationPDFInRect,
    NSPrintOperationEPSInRect,
 	NSPrintOperationPrinter,
-	NSPrintOperationFile,
 };
 
 @implementation NSPrintOperation
@@ -48,7 +47,7 @@ static NSPrintOperation *_currentOperation=nil;
 -initWithView:(NSView *)view printInfo:(NSPrintInfo *)printInfo insideRect:(NSRect)rect toData:(NSMutableData *)data type:(NSInteger)type {
    _view=[view retain];
    _printInfo=[printInfo copy];
-   if(type==NSPrintOperationPDFInRect || type==NSPrintOperationEPSInRect || type==NSPrintOperationFile)
+   if(type==NSPrintOperationPDFInRect || type==NSPrintOperationEPSInRect)
     [_printInfo setPaperSize:rect.size];
    _printPanel=[[NSPrintPanel printPanel] retain];
    _showsPrintPanel=YES;
@@ -59,13 +58,14 @@ static NSPrintOperation *_currentOperation=nil;
    return self;
 }
 
+/* Every disposition goes the same way (createContext, destroyContext):
+   the pages drawn on the print info's paper into a PDF, then saved at
+   NSPrintJobSavingURL (or NSPrintSavePath), opened, or printed. A print
+   info that asks to save no longer takes the older way, which made the
+   paper the size of the view, read only NSPrintSavePath and needed a
+   window title. */
 -initWithView:(NSView *)view printInfo:(NSPrintInfo *)printInfo {
-	int type = NSPrintOperationPrinter;
-
-	if ([[printInfo jobDisposition] isEqualToString: NSPrintSaveJob]) {
-		type = NSPrintOperationFile;
-	}
-   return [self initWithView:view printInfo:printInfo insideRect:[view bounds] toData:nil type:type];
+   return [self initWithView:view printInfo:printInfo insideRect:[view bounds] toData:nil type:NSPrintOperationPrinter];
 }
 
 -(void)dealloc {
@@ -281,17 +281,6 @@ static NSPrintOperation *_currentOperation=nil;
     [(id)context autorelease];
     
     CGDataConsumerRelease(consumer);
-   } else if (_type == NSPrintOperationFile) {
-	   NSDictionary *auxiliaryInfo=[NSDictionary dictionaryWithObject:[[_view window] title] forKey:(NSString *)kCGPDFContextTitle];
-	   
-	   NSString *filePath = [_printInfo.dictionary objectForKey:NSPrintSavePath];
-	   CGDataConsumerRef consumer=CGDataConsumerCreateWithURL((CFURLRef)[NSURL fileURLWithPath:filePath]);
-	   
-	   context=CGPDFContextCreate(consumer,&_insideRect,(CFDictionaryRef)auxiliaryInfo);
-	   [(id)context autorelease];
-	   
-	   CGDataConsumerRelease(consumer);
-	   
    } else {
     return nil;
    }
@@ -375,11 +364,22 @@ static NSPrintOperation *_currentOperation=nil;
 		return NO;
 	}
 	
+	/* All the pages unless the print info (or its panel) asks for some
+	   (NSPrintAllPages, YES by default): a first or last page left from
+	   another job does not cut the document. */
 	if (knowsPageRange) {
-		int firstPage = [[dict objectForKey:NSPrintFirstPage] intValue];
-		int lastPage = [[dict objectForKey:NSPrintLastPage] intValue];
-		pageRange.location = firstPage;
-		pageRange.length = lastPage - firstPage + 1;
+		NSNumber *all = [dict objectForKey:NSPrintAllPages];
+
+		if (all == nil || [all boolValue]) {
+			[dict setObject:[NSNumber numberWithInteger:pageRange.location] forKey:NSPrintFirstPage];
+			[dict setObject:[NSNumber numberWithInteger:NSMaxRange(pageRange)-1] forKey:NSPrintLastPage];
+		} else {
+			NSInteger firstPage = MAX([[dict objectForKey:NSPrintFirstPage] integerValue], (NSInteger)pageRange.location);
+			NSInteger lastPage = MIN([[dict objectForKey:NSPrintLastPage] integerValue], (NSInteger)NSMaxRange(pageRange)-1);
+
+			pageRange.location = firstPage;
+			pageRange.length = (lastPage >= firstPage) ? (NSUInteger)(lastPage - firstPage + 1) : 0;
+		}
 	}
    context=[graphicsContext graphicsPort];
    
