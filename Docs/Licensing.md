@@ -259,7 +259,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->192 marks in 133 files: 25 Minkar's own, 73 waiting and 94 open (89 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->194 marks in 134 files: 25 Minkar's own, 74 waiting and 95 open (90 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -385,6 +385,7 @@ it).
 | `NSImageRep.m` (AppKit) | The string of `NSImageHintCTM` (19 Dec 2026, group cr/vscodium-libs) | It holds its own name |
 | `MTLMoreDescriptors.m` (Metal) | The string of `MTLCommandBufferEncoderInfoErrorKey` (19 Dec 2026, group cr/iina-utm-libs) | It holds its own name (decided 16 Dec 2026) |
 | `MTKTextureLoader.m` (MetalKit) | The strings of `MTKTextureLoaderOptionSRGB`, `MTKTextureLoaderOptionOrigin` and `MTKTextureLoaderOriginBottomLeft` (19 Dec 2026, group cr/iina-utm-libs) | Each holds its own name |
+| `MTKTextureLoader.m` (MetalKit) | The strings of `MTKTextureLoaderErrorDomain` and `MTKTextureLoaderErrorKey`: the documentation gives the names, not the strings (25 Dec 2026, group cr/system-questions-1) | Each holds its own name; `newTextureWithCGImage:options:error:` without a Metal device gives an error in that domain, its description under that key, code 0 (no codes are documented) |
 | `hv_types.h` (Hypervisor) | The values of the `hv_return_t` constants, of the register names, of the VMX capability fields, of the memory flags and of the options (19 Dec 2026, group cr/iina-utm-libs) | None is defined: every function fails with Mach's `KERN_NOT_SUPPORTED`, never with success, and reads no such value |
 | `HITheme.h` (Carbon) | The values of `kHIThemeFocusRingOnly`, `kHIThemeFocusRingAbove` and `kHIThemeFocusRingBelow` (19 Dec 2026, group cr/cyberduck-skim-swift) | 0 to 2, in the order the HITheme Reference names them |
 | `CISampler.m` (CoreImage) | The strings of the eight `kCISampler...` options (19 Dec 2026, group cr/cyberduck-skim-swift) | Each holds its own name |
