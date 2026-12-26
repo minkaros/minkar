@@ -117,9 +117,10 @@ NW_EXPORT NW_RETURNS_RETAINED nw_protocol_options_t nw_udp_create_options(void);
 
 NW_EXPORT NW_RETURNS_RETAINED nw_protocol_options_t nw_tls_create_options(void);
 /*
- * The options' Security object. Security does not implement the
- * sec_protocol_options functions yet: the object is Network's, and only
- * says which TLS options it belongs to.
+ * The options' and the metadata's Security objects: one each, Network's,
+ * on which Security's sec_protocol_options and sec_protocol_metadata
+ * functions work (Security/minkar/SecProtocol.m); the TLS layer applies
+ * what was set to each connection.
  */
 NW_EXPORT NW_RETURNS_RETAINED sec_protocol_options_t nw_tls_copy_sec_protocol_options(nw_protocol_options_t options);
 NW_EXPORT NW_RETURNS_RETAINED sec_protocol_metadata_t nw_tls_copy_sec_protocol_metadata(nw_protocol_metadata_t metadata);
