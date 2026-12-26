@@ -34,6 +34,11 @@ APPKIT_EXPORT NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allAp
 - (BOOL)_isStandardButtonHidden:(NSWindowButton)kind;
 /* The new window server's ID for this window (0 with the legacy one). */
 - (uint32_t)_skyLightWindowID;
+/* The user's own input only, for a window that asks the user to allow
+   something: no event an application posts reaches it (the window server's
+   SLSWindowSetUserInputOnly), and no accessibility client acts on this
+   process's elements while it lives. NO when the server refused. */
+- (BOOL)_takeUserInputOnly;
 /* Notes a rect drawn (in the window's base coordinates), sent to the
  * window server at the next flush. */
 - (void)_addDamageRect:(NSRect)rect;

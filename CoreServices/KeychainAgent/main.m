@@ -155,6 +155,8 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     [_panel setInitialFirstResponder:_password];
     /* However long the text, it does not reach the field and buttons. */
     SPTGrowLabels(_panel, @[ _message, title ]);
+    if (!SPTUserInputOnly(_panel))
+        return NO;
     [NSApp activateIgnoringOtherApps:YES];
     [_panel makeKeyAndOrderFront:nil];
     [_panel makeFirstResponder:_password];

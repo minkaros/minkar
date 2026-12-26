@@ -48,6 +48,8 @@
 #include "AXWire.h"
 #import "NSAccessibilityServer.h"
 
+extern BOOL _NSUserInputOnly(void);	/* NSWindow.m */
+
 _Atomic int NSAccessibilityServerRegistrations;
 
 /* Posted by -[NSWindow orderWindow:relativeTo:] when a window shows
@@ -674,7 +676,8 @@ static int32_t serve(uint32_t op, uint64_t token, const void *in, size_t inLengt
         case AXW_OP_SET_ATTRIBUTE:
             name = getNSString(&r);
             value = getObject(&r, 0);
-            status = r.failed ? kAXErrorIllegalArgument : setValue(element, name, value);
+            status = r.failed ? kAXErrorIllegalArgument :
+                _NSUserInputOnly() ? kAXErrorCannotComplete : setValue(element, name, value);
             break;
         case AXW_OP_PARAMETERIZED_NAMES:
             putObject(&b, namesOrEmpty([element accessibilityParameterizedAttributeNames]), 0);
@@ -705,6 +708,8 @@ static int32_t serve(uint32_t op, uint64_t token, const void *in, size_t inLengt
             name = getNSString(&r);
             if (name == nil || ![[element accessibilityActionNames] containsObject:name])
                 status = kAXErrorActionUnsupported;
+            else if (_NSUserInputOnly())
+                status = kAXErrorCannotComplete;   /* the user's to do */
             else {
                 /* Done on the next turn of the run loop, after the answer:
                    an action that runs a modal panel does not keep the

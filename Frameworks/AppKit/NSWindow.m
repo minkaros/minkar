@@ -4670,6 +4670,19 @@ static void slsCollectExcluded(NSView *view, NSSize size, SLSIntRect *rects, uin
     return slsWindowFor(_number);
 }
 
+/* Set once, never back: a process with such a window is one of the system's
+   agents, and none of its elements is an accessibility client's to act on. */
+static BOOL userInputOnly;
+
+BOOL _NSUserInputOnly(void) {
+    return userInputOnly;
+}
+
+-(BOOL)_takeUserInputOnly {
+    userInputOnly = YES;
+    return SLSWindowSetUserInputOnly(slsWindowFor(_number)) == kSLSErrorSuccess;
+}
+
 -(void)_sendOrder:(NSWindowOrderingMode)place relativeTo:(NSInteger)relativeTo {
     SLSOrderWindow(slsWindowFor(_number), place == NSWindowAbove ? kSLSOrderAbove : kSLSOrderBelow,
         relativeTo ? slsWindowFor(relativeTo) : 0);

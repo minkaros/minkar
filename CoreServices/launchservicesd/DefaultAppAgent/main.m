@@ -236,6 +236,8 @@ static void stopModal(NSModalResponse response)
     [content addSubview:keepButton];
     /* However long the text, it does not reach the buttons. */
     SPTGrowLabels(_panel, @[ messageLabel, titleLabel ]);
+    if (!SPTUserInputOnly(_panel))
+        return NO;
     [NSApp activateIgnoringOtherApps:YES];
     [_panel makeKeyAndOrderFront:nil];
     NSTimer *timer = [NSTimer timerWithTimeInterval:kAnswerTimeout target:self selector:@selector(timedOut:)

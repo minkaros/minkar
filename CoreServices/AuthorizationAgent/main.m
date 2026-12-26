@@ -302,6 +302,8 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
 
 - (NSModalResponse)run
 {
+    if (!SPTUserInputOnly(_panel))
+        return NSModalResponseCancel;
     [NSApp activateIgnoringOtherApps:YES];
     [_panel makeKeyAndOrderFront:nil];
     [_panel makeFirstResponder:[[_nameField stringValue] length] ? _passwordField : _nameField];

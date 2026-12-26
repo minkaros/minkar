@@ -61,6 +61,21 @@ static inline BOOL SPTIsDoubleQuote(UTF32Char c)
            c == 0x203A || c == 0xFF02 || c == 0x301D || c == 0x301E || c == 0x301F;
 }
 
+@interface NSWindow (UserInputOnly)
+- (BOOL)_takeUserInputOnly;     /* AppKit's NSWindow-Private.h */
+@end
+
+/* The question is the user's to answer: no click or key an application
+   posts, and no accessibility client, reaches the window. NO when that
+   could not be had: the question is then not asked, as if declined. */
+static inline BOOL SPTUserInputOnly(NSWindow *window)
+{
+    if ([window respondsToSelector:@selector(_takeUserInputOnly)] && [window _takeUserInputOnly])
+        return YES;
+    NSLog(@"the window cannot be kept for the user's own input: not shown");
+    return NO;
+}
+
 /* The text as one clean line of at most `limit` characters, or nil when
    nothing is left (or it is not a string: an Info.plist may say anything). */
 static inline NSString *SPTCleanText(id raw, NSUInteger limit)
