@@ -128,6 +128,8 @@ static NSTextField *label(NSString *string, NSRect frame, NSFont *font)
     NSImageView *lock = [[NSImageView alloc] initWithFrame:NSMakeRect(20, 106, 56, 56)];
     [lock setImage:[NSImage imageNamed:NSImageNameLockLockedTemplate] ?: [NSImage imageNamed:NSImageNameCaution]];
     [lock setImageScaling:NSImageScaleProportionallyUpOrDown];
+    /* A template image: in the label color, so it shows in the dark appearance too. */
+    [lock setContentTintColor:[NSColor labelColor]];
     [content addSubview:lock];
     NSFont *titleFont = [NSFont boldSystemFontOfSize:13];
     NSTextField *title = label([NSString stringWithFormat:text(@"%@ wants to use your keychain."),
