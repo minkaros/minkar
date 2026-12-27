@@ -25,6 +25,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSPasteboard.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <objc/runtime.h>
+#include <stdlib.h>
+#include <string.h>
+#import "../NSAppKitSecureDecoding.h"
+
+@interface NSColor_catalog (NSSecureDecoding)
++(NSColor *)colorWithCatalogName:(NSString *)catalogName colorName:(NSString *)colorName color:(NSColor *)color;
+@end
 
 @interface NSColor(private)
 -(NSString *)catalogName;
@@ -191,136 +198,163 @@ NSString *const NSControlTintDidChangeNotification = @"NSControlTintDidChangeNot
 	return objc_lookUpClass("NSColor");
 }
 
--initWithCoder:(NSCoder *)coder {
-   if([coder allowsKeyedCoding]){
-    NSKeyedUnarchiver *keyed=(NSKeyedUnarchiver *)coder;
-    int                colorSpace=[keyed decodeIntForKey:@"NSColorSpace"];
-    NSColor           *result;
+/* Every color is archived as an NSColor, whatever class makes it. */
+-(Class)classForKeyedArchiver {
+   return objc_lookUpClass("NSColor");
+}
+
+/* The documentation of NSSecureCoding. initWithCoder: reads each object
+   with its class, bounds what it reads, and gives nil for data that is
+   not a color. */
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
+/* The components archived under key as ASCII numbers separated by spaces
+   (the reference's strings may end with a NUL): between min and max of
+   them, each finite. NO when there are none or they cannot be read. */
+#define MAX_COMPONENTS_LENGTH 256
+
+static BOOL decodeComponents(NSCoder *coder,NSString *key,CGFloat *values,NSInteger min,NSInteger max,NSInteger *countp){
+   NSUInteger     length=0;
+   const uint8_t *bytes=[coder decodeBytesForKey:key returnedLength:&length];
+   char           buffer[MAX_COMPONENTS_LENGTH+1];
+   char          *cursor;
+   NSInteger      count=0;
+
+   if(bytes==NULL || length==0 || length>MAX_COMPONENTS_LENGTH)
+    return NO;
+   memcpy(buffer,bytes,length);
+   buffer[length]='\0';
+   /* A NUL ends the string: the reference's end with one. */
+   cursor=buffer;
+   for(;;){
+    char  *end;
+    double value;
+
+    while(*cursor==' ' || *cursor=='\t' || *cursor=='\n')
+     cursor++;
+    if(*cursor=='\0')
+     break;
+    if(count>=max)
+     return NO;
+    value=strtod(cursor,&end);
+    if(end==cursor || !isfinite(value) || (*end!='\0' && *end!=' ' && *end!='\t' && *end!='\n'))
+     return NO;
+    values[count++]=value;
+    cursor=end;
+   }
+   /* Only NULs may follow the string. */
+   if(strlen(buffer)<length){
+    NSUInteger i;
+
+    for(i=strlen(buffer);i<length;i++)
+     if(buffer[i]!='\0')
+      return NO;
+   }
+   if(count<min)
+    return NO;
+   *countp=count;
+   return YES;
+}
+
+static id colorDecodingFailed(NSCoder *coder,NSString *reason){
+   NSAppKitDecodingFailed(coder,reason);
+   return nil;
+}
+
+/* The color a keyed archive holds, or nil. */
+static NSColor *decodeKeyedColor(NSCoder *coder){
+    NSInteger          colorSpace=[coder decodeIntegerForKey:@"NSColorSpace"];
+    NSColor           *result=nil;
+    CGFloat            values[6];
+    NSInteger          count=0;
 
     /* A color of a space of its own (sRGB, Display P3, Gray Gamma 2.2...):
        its components in that space, as the reference archives them beside
        the calibrated values (NSRGB, NSWhite) older readers take. */
-    if([keyed containsValueForKey:@"NSCustomColorSpace"] && [keyed containsValueForKey:@"NSComponents"]){
-     NSColorSpace  *space=[keyed decodeObjectForKey:@"NSCustomColorSpace"];
-     NSUInteger     length;
-     const uint8_t *bytes=[keyed decodeBytesForKey:@"NSComponents" returnedLength:&length];
-     NSString      *string=(bytes!=NULL)?[[[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding] autorelease]:nil;
-     NSArray       *parts=[[string stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@" \0"]] componentsSeparatedByString:@" "];
-     CGFloat        values[6];
-     NSInteger      i,count=MIN((NSInteger)[parts count],6);
+    if([coder containsValueForKey:@"NSCustomColorSpace"] && [coder containsValueForKey:@"NSComponents"]){
+     NSColorSpace *space=[coder decodeObjectOfClass:[NSColorSpace class] forKey:@"NSCustomColorSpace"];
 
-     for(i=0;i<count;i++)
-      values[i]=[[parts objectAtIndex:i] doubleValue];
-     if([space isKindOfClass:[NSColorSpace class]] && [space CGColorSpace]!=NULL && count==[space numberOfColorComponents]+1){
-      [self autorelease];
-      return [[NSColor colorWithColorSpace:space components:values count:count] retain];
-     }
+     if(space==nil || [space CGColorSpace]==NULL)
+      return colorDecodingFailed(coder,@"The color's space could not be read");
+     if(!decodeComponents(coder,@"NSComponents",values,1,6,&count))
+      return colorDecodingFailed(coder,@"The color's components could not be read");
+     if(count==[space numberOfColorComponents]+1)
+      return [NSColor colorWithColorSpace:space components:values count:count];
+     /* Components that do not fit the space: the calibrated values. */
     }
 
+    if(NSAppKitDecodingHasFailed(coder))
+     return nil;
+
     switch(colorSpace){
-    
-     case 1:{
-// NSComponents data
-// NSCustomColorSpace NSColorSpace
-       NSUInteger    length;
-       const uint8_t *rgb=[keyed decodeBytesForKey:@"NSRGB" returnedLength:&length];
-       NSString   *string=[[[NSString alloc] initWithBytes:rgb length:length encoding:NSUTF8StringEncoding] autorelease];
-       NSArray    *components=[string componentsSeparatedByString:@" "];
-       CGFloat       values[4]={0,0,0,1};
-       int         i,count=[components count];
-       
-       for(i=0;i<count && i<4;i++)
-        values[i]=[[components objectAtIndex:i] floatValue];
-       
-       result=[NSColor colorWithCalibratedRed:values[0] green:values[1] blue:values[2] alpha:values[3]];
-      }
+     case 1:
+     case 2:
+      /* Red, green, blue and an alpha that may be left out (1). */
+      if(!decodeComponents(coder,@"NSRGB",values,3,4,&count))
+       return colorDecodingFailed(coder,@"The color's RGB components could not be read");
+      if(count==3)
+       values[3]=1;
+      result=(colorSpace==1)?[NSColor colorWithCalibratedRed:values[0] green:values[1] blue:values[2] alpha:values[3]]:
+       [NSColor colorWithDeviceRed:values[0] green:values[1] blue:values[2] alpha:values[3]];
       break;
-      
-     case 2:{
-       NSUInteger    length;
-       const uint8_t *rgb=[keyed decodeBytesForKey:@"NSRGB" returnedLength:&length];
-       NSString   *string=[[[NSString alloc] initWithBytes:rgb length:length encoding:NSUTF8StringEncoding] autorelease];
-       NSArray    *components=[string componentsSeparatedByString:@" "];
-       CGFloat       values[4]={0,0,0,1};
-       int         i,count=[components count];
-       
-       for(i=0;i<count && i<4;i++)
-        values[i]=[[components objectAtIndex:i] floatValue];
 
-       result=[NSColor colorWithDeviceRed:values[0] green:values[1] blue:values[2] alpha:values[3]];
-      }
+     case 3:
+     case 4:
+      if(!decodeComponents(coder,@"NSWhite",values,1,2,&count))
+       return colorDecodingFailed(coder,@"The color's white component could not be read");
+      if(count==1)
+       values[1]=1;
+      result=(colorSpace==3)?[NSColor colorWithCalibratedWhite:values[0] alpha:values[1]]:
+       [NSColor colorWithDeviceWhite:values[0] alpha:values[1]];
       break;
-      
-     case 3:{
-       NSUInteger    length;
-       const uint8_t *white=[keyed decodeBytesForKey:@"NSWhite" returnedLength:&length];
-       NSString   *string=[[[NSString alloc] initWithBytes:white length:length encoding:NSUTF8StringEncoding] autorelease];
-       NSArray    *components=[string componentsSeparatedByString:@" "];
-       CGFloat       values[2]={0,1};
-       int         i,count=[components count];
-              
-       for(i=0;i<count && i<2;i++)
-        values[i]=[[components objectAtIndex:i] floatValue];
 
-       result=[NSColor colorWithCalibratedWhite:values[0] alpha:values[1]];
-      }
+     case 5:
+      if(!decodeComponents(coder,@"NSCMYK",values,4,5,&count))
+       return colorDecodingFailed(coder,@"The color's CMYK components could not be read");
+      if(count==4)
+       values[4]=1;
+      result=[NSColor colorWithDeviceCyan:values[0] magenta:values[1] yellow:values[2] black:values[3] alpha:values[4]];
       break;
-      
-     case 4:{
-       NSUInteger    length;
-       const uint8_t *white=[keyed decodeBytesForKey:@"NSWhite" returnedLength:&length];
-       NSString   *string=[[[NSString alloc] initWithBytes:white length:length encoding:NSUTF8StringEncoding] autorelease];
-       NSArray    *components=[string componentsSeparatedByString:@" "];
-       CGFloat       values[2]={0,1};
-       int         i,count=[components count];
-       
-       for(i=0;i<count && i<2;i++)
-        values[i]=[[components objectAtIndex:i] floatValue];
 
-       result=[NSColor colorWithDeviceWhite:values[0] alpha:values[1]];
-      }
-      break;
-      
-     case 5:{
-// NSComponents data
-// NSCustomColorSpace NSColorSpace
-       NSUInteger    length;
-       const uint8_t *cmyk=[keyed decodeBytesForKey:@"NSCMYK" returnedLength:&length];
-       NSString   *string=[[[NSString alloc] initWithBytes:cmyk length:length-1 encoding:NSUTF8StringEncoding] autorelease];
-       NSArray    *components=[string componentsSeparatedByString:@" "];
-       CGFloat       values[5]={0,0,0,0,1};
-       int         i,count=[components count];
-       
-       for(i=0;i<count && i<5;i++)
-        values[i]=[[components objectAtIndex:i] floatValue];
-
-       result=[NSColor colorWithDeviceCyan:values[0] magenta:values[1] yellow:values[2] black:values[3] alpha:values[4]];
-      }
-      break;
-      
      case 6:{
-       NSString *catalogName=[keyed decodeObjectForKey:@"NSCatalogName"];
-       NSString *colorName=[keyed decodeObjectForKey:@"NSColorName"];
-       NSColor  *color=[keyed decodeObjectForKey:@"NSColor"];
-       
+       NSString *catalogName=[coder decodeObjectOfClass:[NSString class] forKey:@"NSCatalogName"];
+       NSString *colorName=[coder decodeObjectOfClass:[NSString class] forKey:@"NSColorName"];
+       NSColor  *color=[coder decodeObjectOfClass:[NSColor class] forKey:@"NSColor"];
+       NSColor  *known;
+
+       /* An NSColor itself is never a color (each is one of its
+          subclasses): it would be this archive's color, still being read. */
+       if([color class]==[NSColor class])
+        return colorDecodingFailed(coder,@"The color holds itself");
+       if(catalogName==nil || colorName==nil || NSAppKitDecodingHasFailed(coder))
+        return colorDecodingFailed(coder,@"The color's catalog or name could not be read");
        /* The catalog's own color (the system's, as it is now), as the
           reference reads it; the archive's copy only for a name the
           catalog does not have. */
-       NSColor  *known=[[NSColorList colorListNamed:catalogName] colorWithKey:colorName];
-
+       known=[[NSColorList colorListNamed:catalogName] colorWithKey:colorName];
        if(known!=nil)
         result=[NSColor colorWithCatalogName:catalogName colorName:colorName];
+       else if(color!=nil)
+        result=[NSColor_catalog colorWithCatalogName:catalogName colorName:colorName color:color];
        else
-        result=[NSColor_catalog colorWithCatalogName: catalogName colorName: colorName color:color];
+        return colorDecodingFailed(coder,@"The catalog has no such color and the archive gives none");
       }
       break;
 
      default:
-      NSLog(@"-[%@ %s] unknown color space %d",[self class], sel_getName(_cmd),colorSpace);
-      result=[NSColor blackColor];
-      break;
+      return colorDecodingFailed(coder,[NSString stringWithFormat:@"Unknown color space %ld",(long)colorSpace]);
     }
-    
+    return result;
+}
+
+-initWithCoder:(NSCoder *)coder {
+   if([coder allowsKeyedCoding]){
+    NSColor *result=decodeKeyedColor(coder);
+
+    /* The color is one of the subclasses' own; this one is not kept. */
+    [self release];
     return [result retain];
    }
 

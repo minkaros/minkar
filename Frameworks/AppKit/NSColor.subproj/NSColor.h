@@ -26,7 +26,7 @@ typedef NS_ENUM(NSInteger, NSColorType) {
 APPKIT_EXPORT NSString *const NSSystemColorsDidChangeNotification;
 APPKIT_EXPORT NSNotificationName const NSControlTintDidChangeNotification NS_SWIFT_NAME(NSControl.tintDidChangeNotification);
 
-@interface NSColor : NSObject <NSCopying, NSCoding>
+@interface NSColor : NSObject <NSCopying, NSSecureCoding>
 
 @property (class, readonly, strong) NSColor *highlightColor;
 @property (class, readonly, strong) NSColor *shadowColor;

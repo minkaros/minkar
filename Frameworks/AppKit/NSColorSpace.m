@@ -13,6 +13,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSData.h>
 #import <Foundation/NSKeyedArchiver.h>
 #include <string.h>
+#import "NSAppKitSecureDecoding.h"
 
 @implementation NSColorSpace
 
@@ -261,7 +262,7 @@ static const struct { int number; BOOL newer; const char *name; } spaceNumbers[]
 
    if(name==nil && [coder allowsKeyedCoding]){
     BOOL   newer=[coder containsValueForKey:@"NSSpaceID"];
-    int    number=newer?[coder decodeIntForKey:@"NSSpaceID"]:[coder decodeIntForKey:@"NSID"];
+    NSInteger number=newer?[coder decodeIntegerForKey:@"NSSpaceID"]:[coder decodeIntegerForKey:@"NSID"];
     size_t i;
 
     for(i=0;i<sizeof(spaceNumbers)/sizeof(spaceNumbers[0]);i++)
@@ -279,6 +280,9 @@ static const struct { int number; BOOL newer; const char *name; } spaceNumbers[]
     cg=CGColorSpaceCreateWithName((CFStringRef)name);
    self=[self initWithCGColorSpace:cg];
    CGColorSpaceRelease(cg);
+   /* No space by that name or number: nil, and the coder is told. */
+   if(self==nil)
+    NSAppKitDecodingFailed(coder,@"The color space could not be read");
    return self;
 }
 
