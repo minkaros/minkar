@@ -377,6 +377,7 @@ static NSRect gridFrame(NSCollectionViewGrid grid, NSInteger index) {
      [item setSelected:selected];
    }
    state->_tiledRect=[self visibleRect];
+   state->_tiledWidth=availableSize(self).width;
    state->_tiling=NO;
    [self setNeedsDisplay:YES];
 }
@@ -398,7 +399,7 @@ static NSRect gridFrame(NSCollectionViewGrid grid, NSInteger index) {
 
    if(state->_tiling)
     return;
-   if(fabs(available.width-[self frame].size.width)>0.5 ||
+   if(fabs(available.width-state->_tiledWidth)>0.5 ||
       (NSCollectionViewUsesDataSource(self) && !NSIsEmptyRect(visible) && !NSContainsRect(state->_tiledRect,visible)))
     [self _tileItems];
 }

@@ -584,6 +584,7 @@ static void endUpdates(NSCollectionView *self) {
             [[[state->_items objectForKey:path] view] removeFromSuperview];
     [state->_items setDictionary:shown];
     state->_tiledRect = visibleRect;
+    state->_tiledWidth = (scrollView != nil) ? [scrollView contentSize].width : [self bounds].size.width;
     state->_tiling = NO;
 }
 

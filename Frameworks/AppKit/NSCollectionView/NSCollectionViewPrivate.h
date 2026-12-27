@@ -37,8 +37,11 @@
     NSMutableSet *_highlightedForSelection, *_highlightedForDeselection;
     /* The rubber band being dragged, drawn over the items. */
     NSView *_marquee;
-    /* The part of the view the items were last made for. */
+    /* The part of the view the items were last made for, and the width
+       they were given: the view may be wider than that (an item that does
+       not fit), and is not placed again for it. */
     NSRect _tiledRect;
+    CGFloat _tiledWidth;
 }
 @end
 
