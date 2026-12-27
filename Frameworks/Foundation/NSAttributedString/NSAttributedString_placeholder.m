@@ -15,6 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSAttributedString_nilAttributes.h"
 #import "NSAttributedString_oneAttribute.h"
 #import "NSAttributedString_manyAttributes.h"
+#import "NSAttributedString_coding.h"
 #import <dispatch/dispatch.h>
 
 /* Minkar: one placeholder, shared and never deallocated, as the reference
@@ -68,15 +69,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return [NSAllocateObject([NSAttributedString_manyAttributes class],0,NULL) initWithAttributedString:other];
 }
 
+/* The archive's attributed string (NSAttributedString.m reads it), or
+   nil when it cannot be read. */
 -initWithCoder:(NSCoder *)coder {
-	
-	// A very basic implementation that handles AttributedString encoding in nib files
-	NSString* string = [coder decodeObjectForKey: @"NSString"];
-	if ([coder containsValueForKey: @"NSAttributes"]) {
-		NSDictionary* attributes = [coder decodeObjectForKey: @"NSAttributes"];
-		return [NSAllocateObject([NSAttributedString_oneAttribute class],0,NULL) initWithString:string attributes:attributes];
-	}
-	return [NSAllocateObject([NSAttributedString_nilAttributes class],0,NULL) initWithString:string];
+   NSAttributedString *decoded=NSAttributedStringDecodeFromCoder(coder);
+
+   if(decoded==nil)
+    return nil;
+   return [self initWithAttributedString:decoded];
 }
 
 @end

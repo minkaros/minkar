@@ -15,6 +15,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @implementation NSAttributedString_oneAttribute
 
+/* Minkar: archived as the public class, which reads it back. */
+-(Class)classForCoder {
+   return [NSAttributedString class];
+}
+
 -(NSString *)string {
    return _string;
 }

@@ -25,7 +25,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
    and returned as given, not applied. */
 FOUNDATION_EXPORT NSString *const NSPresentationIntentAttributeName;
 
-@interface NSAttributedString : NSObject <NSCopying, NSCoding, NSMutableCopying>
+@interface NSAttributedString : NSObject <NSCopying, NSSecureCoding, NSMutableCopying>
 
 - (instancetype)initWithString:(NSString *)string;
 - (instancetype)initWithString:(NSString *)string attributes:(NSDictionary<NSAttributedStringKey, id> *)attributes;

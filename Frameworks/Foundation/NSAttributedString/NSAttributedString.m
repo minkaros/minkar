@@ -23,6 +23,17 @@ NSString *const NSPresentationIntentAttributeName=@"NSPresentationIntentAttribut
 #import <Foundation/NSRaise.h>
 
 #import "NSAttributedString_placeholder.h"
+#import "NSAttributedString_coding.h"
+#import <Foundation/NSArray.h>
+#import <Foundation/NSSet.h>
+#import <Foundation/NSData.h>
+#import <Foundation/NSDate.h>
+#import <Foundation/NSURL.h>
+#import <Foundation/NSValue.h>
+#import <Foundation/NSError.h>
+#import <Foundation/NSException.h>
+#import <Foundation/NSCoder.h>
+#import <Foundation/FoundationErrors.h>
 
 @implementation NSAttributedString
 
@@ -60,13 +71,223 @@ NSString *const NSPresentationIntentAttributeName=@"NSPresentationIntentAttribut
    return nil;
 }
 
+/* ---- Archiving (Minkar) -------------------------------------------------
+
+   The format is the one the tree's classes read and wrote (Cocotron's): the
+   string under NSString; one dictionary under NSAttributes when one set of
+   attributes covers the whole string; otherwise an array of dictionaries
+   under NSAttributes and, under NSAttributeInfo, the runs, each its length
+   and the index of its dictionary. A number is one byte below 127; a larger
+   one is two, the first its remainder by 127 with the top bit set and the
+   second its quotient. A run longer than two bytes can hold is written as
+   several runs of the same dictionary.
+
+   Reading it (the documentation of NSSecureCoding): the string with its
+   class, the attributes with the classes an attribute can be, and every
+   run checked against the string and the array: no run goes past the end
+   of the string or names a dictionary the array does not have; anything
+   else is nil and the coder's error. */
+
+#define MAX_RUN_NUMBER (127*127+126)
+
+static void encodeRunNumber(NSMutableData *data,NSUInteger value){
+   unsigned char bytes[2];
+
+   if(value<127){
+    bytes[0]=value;
+    [data appendBytes:bytes length:1];
+   }
+   else {
+    bytes[0]=(value%127)|0x80;
+    bytes[1]=value/127;
+    [data appendBytes:bytes length:2];
+   }
+}
+
+/* NO when the data ends before the number does. */
+static BOOL decodeRunNumber(const unsigned char *bytes,NSUInteger length,NSUInteger *offset,NSUInteger *value){
+   unsigned char first;
+
+   if(*offset>=length)
+    return NO;
+   first=bytes[(*offset)++];
+   if(!(first&0x80)){
+    *value=first;
+    return YES;
+   }
+   if(*offset>=length || bytes[*offset]>127)
+    return NO;
+   *value=(NSUInteger)bytes[(*offset)++]*127+(first&0x7F);
+   return YES;
+}
+
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
 -(void)encodeWithCoder:(NSCoder *)coder {
-	NSUnimplementedMethod();
+   NSString        *string=[[[self string] copy] autorelease];
+   NSUInteger       length=[string length],location=0;
+   NSMutableArray  *dictionaries=[NSMutableArray array];
+   NSMutableData   *runs=[NSMutableData data];
+   NSRange          range;
+   NSDictionary    *attributes;
+
+   if(![coder allowsKeyedCoding]){
+    NSUnimplementedMethod();
+    return;
+   }
+   [coder encodeObject:string forKey:@"NSString"];
+   if(length==0)
+    return;
+   attributes=[self attributesAtIndex:0 effectiveRange:&range];
+   if(range.length>=length){
+    if([attributes count]>0)
+     [coder encodeObject:attributes forKey:@"NSAttributes"];
+    return;
+   }
+   while(location<length){
+    NSUInteger index,remaining;
+
+    attributes=[self attributesAtIndex:location effectiveRange:&range];
+    if(attributes==nil)
+     attributes=[NSDictionary dictionary];
+    if((index=[dictionaries indexOfObject:attributes])==NSNotFound){
+     index=[dictionaries count];
+     if(index>MAX_RUN_NUMBER)
+      [NSException raise:NSInvalidArgumentException format:@"-[%@ %s]: too many sets of attributes to archive",[self class],sel_getName(_cmd)];
+     [dictionaries addObject:attributes];
+    }
+    remaining=NSMaxRange(range)-location;
+    while(remaining>0){
+     NSUInteger part=MIN(remaining,(NSUInteger)MAX_RUN_NUMBER);
+
+     encodeRunNumber(runs,part);
+     encodeRunNumber(runs,index);
+     remaining-=part;
+    }
+    location=NSMaxRange(range);
+   }
+   [coder encodeObject:dictionaries forKey:@"NSAttributes"];
+   [coder encodeObject:runs forKey:@"NSAttributeInfo"];
+}
+
+/* The classes an attribute's value can be: Foundation's property list
+   classes and the values of the text system's attributes, when AppKit is
+   loaded. */
+static NSSet *attributeValueClasses(void){
+   static NSSet *classes;
+
+   @synchronized([NSAttributedString class]){
+    if(classes==nil){
+     NSMutableSet *set=[NSMutableSet setWithObjects:[NSDictionary class],[NSArray class],[NSString class],
+      [NSNumber class],[NSData class],[NSDate class],[NSURL class],nil];
+     const char *names[]={ "NSColor","NSFont","NSFontDescriptor","NSParagraphStyle","NSShadow",
+      "NSTextAttachment","NSTextList","NSTextBlock","NSTextTable","NSTextTableBlock","NSTextTab",NULL };
+     int i;
+
+     for(i=0;names[i]!=NULL;i++){
+      Class cls=objc_lookUpClass(names[i]);
+
+      if(cls!=Nil)
+       [set addObject:cls];
+     }
+     classes=[set copy];
+    }
+   }
+   return classes;
+}
+
+static BOOL attributesAreValid(id attributes){
+   if(![attributes isKindOfClass:[NSDictionary class]])
+    return NO;
+   for(id key in attributes)
+    if(![key isKindOfClass:[NSString class]])
+     return NO;
+   return YES;
+}
+
+static NSAttributedString *decodingFailed(NSCoder *coder,NSString *reason){
+   if([coder requiresSecureCoding] || [coder decodingFailurePolicy]==NSDecodingFailurePolicySetErrorAndReturn)
+    [coder failWithError:[NSError errorWithDomain:NSCocoaErrorDomain code:NSCoderReadCorruptError
+      userInfo:[NSDictionary dictionaryWithObject:reason forKey:NSDebugDescriptionErrorKey]]];
+   return nil;
+}
+
+static BOOL decodingHasFailed(NSCoder *coder){
+   return [coder decodingFailurePolicy]==NSDecodingFailurePolicySetErrorAndReturn && [coder error]!=nil;
+}
+
+NSAttributedString *NSAttributedStringDecodeFromCoder(NSCoder *coder) {
+   NSString                  *string=[coder decodeObjectOfClass:[NSString class] forKey:@"NSString"];
+   NSMutableSet              *classes;
+   id                         attributes;
+   NSMutableAttributedString *result;
+   NSData                    *info;
+   const unsigned char       *bytes;
+   NSUInteger                 length,count,offset=0,location=0;
+
+   if(string==nil || decodingHasFailed(coder))
+    return decodingFailed(coder,@"The attributed string has no string");
+   length=[string length];
+   if(![coder containsValueForKey:@"NSAttributes"])
+    return [[[NSAttributedString alloc] initWithString:string] autorelease];
+
+   classes=[NSMutableSet setWithSet:attributeValueClasses()];
+   attributes=[coder decodeObjectOfClasses:classes forKey:@"NSAttributes"];
+   if(attributes==nil || decodingHasFailed(coder))
+    return decodingFailed(coder,@"The attributes could not be read");
+
+   if([attributes isKindOfClass:[NSDictionary class]]){
+    if(!attributesAreValid(attributes))
+     return decodingFailed(coder,@"The attributes are not a dictionary of strings");
+    return [[[NSAttributedString alloc] initWithString:string attributes:attributes] autorelease];
+   }
+
+   if(![attributes isKindOfClass:[NSArray class]] || (count=[attributes count])==0)
+    return decodingFailed(coder,@"The attributes are neither a dictionary nor an array of them");
+   for(id item in attributes)
+    if(!attributesAreValid(item))
+     return decodingFailed(coder,@"The attributes are not dictionaries of strings");
+   info=[coder decodeObjectOfClass:[NSData class] forKey:@"NSAttributeInfo"];
+   if(info==nil || decodingHasFailed(coder))
+    return decodingFailed(coder,@"The attribute runs could not be read");
+
+   bytes=[info bytes];
+   result=[[[NSMutableAttributedString alloc] initWithString:string] autorelease];
+   while(offset<[info length]){
+    NSUInteger runLength,index;
+
+    if(!decodeRunNumber(bytes,[info length],&offset,&runLength) ||
+       !decodeRunNumber(bytes,[info length],&offset,&index))
+     return decodingFailed(coder,@"An attribute run is cut short");
+    if(index>=count)
+     return decodingFailed(coder,@"An attribute run names no set of attributes");
+    if(runLength>length-location)
+     return decodingFailed(coder,@"An attribute run goes past the end of the string");
+    if(runLength>0)
+     [result setAttributes:[attributes objectAtIndex:index] range:NSMakeRange(location,runLength)];
+    location+=runLength;
+   }
+   /* Runs that stop before the end leave the rest without attributes:
+      the encoder before this one lost the high byte of runs of 16256
+      characters or more, and its archives are read as its reader did. */
+   return result;
 }
 
 -initWithCoder:(NSCoder *)coder {
-	NSUnimplementedMethod();
-   return self;
+   NSAttributedString *decoded;
+
+   if(![coder allowsKeyedCoding]){
+    NSUnimplementedMethod();
+    return self;
+   }
+   decoded=NSAttributedStringDecodeFromCoder(coder);
+   if(decoded==nil){
+    [self release];
+    return nil;
+   }
+   return [self initWithAttributedString:decoded];
 }
 
 -copy {

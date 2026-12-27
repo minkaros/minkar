@@ -14,6 +14,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @implementation NSAttributedString_manyAttributes
 
+/* Minkar: archived as the public class, which reads it back. */
+-(Class)classForCoder {
+   return [NSAttributedString class];
+}
+
 -initWithAttributedString:(NSAttributedString *)other {
    NSUInteger location=0;
    NSUInteger limit=[other length];
