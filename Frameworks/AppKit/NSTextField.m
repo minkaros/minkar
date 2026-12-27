@@ -21,23 +21,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSKeyValueBinding/NSObject+BindingSupport.h"
 
 
-@interface NSTextFieldCell (Private)
-
-- (CGFloat) _fontSize;
-- (void) _setFontSize:(CGFloat)fontSize;
-- (NSString*) _fontName;
-- (void) _setFontName:(NSString*)name;
-- (BOOL) _fontBold;
-- (void) _setFontBold:(BOOL)on;
-- (BOOL) _fontItalic;
-- (void) _setFontItalic:(BOOL)on;
-- (NSString*) _fontFamilyName;
-- (void) _setFontFamilyName:(NSString*)familyName;
-
-@end
-
-
-
 @implementation NSTextField
 
 /* A label (neither editable nor selectable) is part of what it sits on:
@@ -637,41 +620,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 -(void)setTitleWithMnemonic:(NSString *)value {
    [self setStringValue:value];
-}
-
-@end
-
-@implementation NSTextField (Bindings)
-
-- (CGFloat) _fontSize {
-    return [(NSTextFieldCell*)_cell _fontSize];
-}
-- (void) _setFontSize:(CGFloat)fontSize {
-    [(NSTextFieldCell*)_cell _setFontSize:fontSize];
-}
-- (NSString*) _fontName {
-    return [(NSTextFieldCell*)_cell _fontName];
-}
-- (void) _setFontName:(NSString*)name {
-    [(NSTextFieldCell*)_cell _setFontName:name];
-}
-- (BOOL) _fontBold {
-    return [(NSTextFieldCell*)_cell _fontBold];
-}
-- (void) _setFontBold:(BOOL)on {
-    [(NSTextFieldCell*)_cell _setFontBold:on];
-}
-- (BOOL) _fontItalic {
-    return [(NSTextFieldCell*)_cell _fontItalic];
-}
-- (void) _setFontItalic:(BOOL)on {
-    [(NSTextFieldCell*)_cell _setFontItalic:on];
-}
-- (NSString*) _fontFamilyName {
-    return [(NSTextFieldCell*)_cell _fontFamilyName];
-}
-- (void) _setFontFamilyName:(NSString*)familyName {
-    [(NSTextFieldCell*)_cell _setFontFamilyName:familyName];
 }
 
 @end
