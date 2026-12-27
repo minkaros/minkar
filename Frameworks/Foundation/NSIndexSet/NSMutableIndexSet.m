@@ -68,6 +68,9 @@ static void removeRangeAtPosition(NSRange *ranges,NSUInteger length,NSUInteger p
 -(void)addIndexesInRange:(NSRange)range {
    NSUInteger pos=positionOfRangeLessThanOrEqualToLocation(_ranges,_length,range.location);
    BOOL     insert=NO;
+
+   if(range.length==0)
+    return;
        
    if(pos==NSNotFound){
     pos=0;
@@ -166,63 +169,37 @@ static void removeRangeAtPosition(NSRange *ranges,NSUInteger length,NSUInteger p
 }
 
 -(void)shiftIndexesStartingAtIndex:(NSUInteger)index by:(NSInteger)delta {
+   NSUInteger pos;
 
    if(delta<0){
-    delta=-delta;
-    NSInteger pos=positionOfRangeLessThanOrEqualToLocation(_ranges,_length,index-delta);
-    
-    if(pos==NSNotFound)
-     return; // raise?
-     
-    NSInteger count=_length;
-    
-    while(--count>=pos){
-     if(_ranges[count].location>=index) // if above index just move it down
-      _ranges[count].location-=delta;
-     else if(NSMaxRange(_ranges[count])<=index-delta) // below area, ignore
-      ;
-     else if(_ranges[count].length>delta){ // if below, shorten
-      if(NSMaxRange(_ranges[count])-index>=delta) // if deletion entirely inside
-       _ranges[count].length-=delta;
-      else
-       _ranges[count].length=NSMaxRange(_ranges[count])-(index-delta);
-     }
-     else { // if below and shorter than the delta, remove
-       NSInteger i;
-        
-       _length--;
-       for(i=count;i<_length;i++)
-        _ranges[i]=_ranges[i+1];
-     }
-    }
-    
-   }
-   else {
-    NSInteger pos=positionOfRangeLessThanOrEqualToLocation(_ranges,_length,index);
-        
-    if(pos==NSNotFound)
-     return; // raise?
-    
-    // if index is inside a range, split it
-    if(_ranges[pos].location<index && index<NSMaxRange(_ranges[pos])){
-     NSRange below=_ranges[pos];
-     
-     below.length=index-below.location;
-     _ranges[pos].length=NSMaxRange(_ranges[pos])-index;
-     _ranges[pos].location=index;
-     
-     [self _insertRange:below position:pos];
-    }
-    
-    // move all ranges at or above index by delta
-    NSInteger count=_length;
+    /* The indexes between where they go and where they were are gone. */
+    NSUInteger down=MIN((NSUInteger)-delta,index),to=index-down;
 
-    while(--count>=pos){
-     if(_ranges[count].location>=index)
-      _ranges[count].location+=delta;
+    [self removeIndexesInRange:NSMakeRange(to,down)];
+    for(pos=0;pos<_length;pos++)
+     if(_ranges[pos].location>=index)
+      _ranges[pos].location-=down;
+    /* What is moved may touch what stayed: one run then. */
+    for(pos=0;pos+1<_length;pos++)
+     if(NSMaxRange(_ranges[pos])==_ranges[pos+1].location){
+      _ranges[pos].length+=_ranges[pos+1].length;
+      removeRangeAtPosition(_ranges,_length,pos+1);
+      _length--;
+      break;
+     }
+   }
+   else if(delta>0){
+    for(pos=0;pos<_length;pos++){
+     NSRange run=_ranges[pos];
+
+     if(run.location<index && index<NSMaxRange(run)){
+      _ranges[pos].length=index-run.location;
+      [self _insertRange:NSMakeRange(index,NSMaxRange(run)-index) position:pos+1];
+     }
+     else if(run.location>=index)
+      _ranges[pos].location+=delta;
     }
    }
-
 }
 
 -(void)encodeWithCoder:(NSCoder *)coder {

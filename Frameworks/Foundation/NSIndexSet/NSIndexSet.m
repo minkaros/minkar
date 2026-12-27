@@ -125,35 +125,30 @@ static NSUInteger positionOfRangeLessThanOrEqualToLocation(NSRange *ranges,NSUIn
    return NSNotFound;
 }
 
+/* The indexes in the range (all of them without one), as many as fit; the
+   range is then what is left of it after the last one given. */
 -(NSUInteger)getIndexes:(NSUInteger *)buffer maxCount:(NSUInteger)capacity inIndexRange:(NSRange *)rangePtr {
-   NSRange  range;
-   NSUInteger first;
-   NSUInteger result=0;
-   NSUInteger location=0;
-   
-   if(rangePtr!=NULL)
-    range=*rangePtr;
-   else {
-    range.location=_ranges[0].location;
-    range.length=NSMaxRange(_ranges[_length-1])-range.location;
-   }
-   
-   first=positionOfRangeGreaterThanOrEqualToLocation(_ranges,_length,range.location);
+   NSUInteger start=0,end=NSNotFound,result=0,i;
 
-   for(;first<_length && result<capacity;first++){
-    NSUInteger max=NSMaxRange(_ranges[first]);
-    
-    for(location=_ranges[first].location;location<max && result<capacity;location++)
-     buffer[result++]=location;
-   }
-   
    if(rangePtr!=NULL){
-    NSUInteger max=NSMaxRange(*rangePtr);
-    
-    rangePtr->location=location;
-    rangePtr->length=max-rangePtr->location;
+    start=rangePtr->location;
+    end=NSMaxRange(*rangePtr);
    }
-   
+
+   for(i=0;i<_length && _ranges[i].location<end && result<capacity;i++){
+    NSUInteger index=MAX(start,_ranges[i].location),max=MIN(end,NSMaxRange(_ranges[i]));
+
+    for(;index<max && result<capacity;index++)
+     buffer[result++]=index;
+   }
+
+   if(rangePtr!=NULL){
+    NSUInteger next=(result==capacity && result>0)?buffer[result-1]+1:end;
+
+    rangePtr->location=next;
+    rangePtr->length=end-next;
+   }
+
    return result;
 }
 
