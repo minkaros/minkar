@@ -272,6 +272,7 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
    unsigned       type=nextUnsigned16(self);
    unsigned       count;
    unsigned char *ascii;
+   NSString      *result;
 
    if(type!=NSTIFFTypeASCII){
     NSLog(@"TIFF parse error, expecting ASCII, got %d",type);
@@ -281,11 +282,15 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
    [self _decodeArrayOfUnsigned8:&ascii count:&count];
 
    if(count==0){
+    NSZoneFree([self zone],ascii);
     NSLog(@"TIFF parse error, ASCII count = 0");
     return nil;
    }
 
-   return [[[NSString alloc] initWithBytes:ascii length:count-1 encoding:NSISOLatin1StringEncoding] autorelease];
+   /* Minkar: the bytes were not freed. */
+   result=[[[NSString alloc] initWithBytes:ascii length:count-1 encoding:NSISOLatin1StringEncoding] autorelease];
+   NSZoneFree([self zone],ascii);
+   return result;
 }
 
 -(unsigned)expectUnsigned16OrUnsigned32 {
@@ -360,7 +365,9 @@ static unsigned parseDirectoryAtOffset(O2Decoder_TIFF *self,unsigned offset,NSMu
    [directoryBytes addIndexesInRange:NSMakeRange(offset,(NSUInteger)size)];
    seekToOffset(self,offset);
 
-   imageFileDirectory=[[[O2TIFFImageDirectory alloc] initWithTIFFReader:self] autorelease];
+   /* Owned by the pool before it is read, so one that raises is not lost. */
+   imageFileDirectory=[[O2TIFFImageDirectory alloc] autorelease];
+   imageFileDirectory=[imageFileDirectory initWithTIFFReader:self];
 
    [self->_directory addObject:imageFileDirectory];
 

@@ -222,6 +222,27 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 
 #endif
 
+/* Minkar: a tag that comes again replaces what the first one gave,
+   which was lost; and a value is replaced only once it has been read, so a
+   read that raises leaves the directory as it was, to be freed whole. */
+#define SET_STRING(ivar) do { \
+   NSString *value_=[[reader expectASCII] copy]; \
+   [ivar release]; \
+   ivar=value_; \
+ } while(0)
+
+#define SET_ARRAY(method,ivar,sizeIvar) do { \
+   __typeof__(ivar) values_=NULL; \
+   unsigned         count_=0; \
+   [reader method:&values_ count:&count_]; \
+   if(values_!=NULL){ \
+    if(ivar!=NULL) \
+     NSZoneFree(NULL,ivar); \
+    ivar=values_; \
+    sizeIvar=count_; \
+   } \
+ } while(0)
+
 @implementation O2TIFFImageDirectory
 
 -initWithTIFFReader:(O2Decoder_TIFF *)reader {
@@ -243,11 +264,11 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
     switch(tag){
 
      case NSTIFFTagArtist:
-      _artist=[[reader expectASCII] copy];
+      SET_STRING(_artist);
       break;
 
      case NSTIFFTagBitsPerSample:
-      [reader expectArrayOfUnsigned16:&_bitsPerSample count:&_sizeOfBitsPerSample];
+      SET_ARRAY(expectArrayOfUnsigned16,_bitsPerSample,_sizeOfBitsPerSample);
       break;
 
      case NSTIFFTagCellLength:
@@ -259,7 +280,7 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagColorMap:
-      [reader expectArrayOfUnsigned16:&_colorMap count:&_sizeOfColorMap];
+      SET_ARRAY(expectArrayOfUnsigned16,_colorMap,_sizeOfColorMap);
       break;
 
      case NSTIFFTagCompression:
@@ -267,19 +288,19 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagCopyright:
-      _copyright=[[reader expectASCII] copy];
+      SET_STRING(_copyright);
       break;
 
      case NSTIFFTagDateTime:
-      _dateTime=[[reader expectASCII] copy];
+      SET_STRING(_dateTime);
       break;
 
      case NSTIFFTagDocumentName:
-      _documentName=[[reader expectASCII] copy];
+      SET_STRING(_documentName);
       break;
 
      case NSTIFFTagExtraSamples:
-      [reader expectArrayOfUnsigned16:&_extraSamples count:&_sizeOfExtraSamples];
+      SET_ARRAY(expectArrayOfUnsigned16,_extraSamples,_sizeOfExtraSamples);
       break;
 
      case NSTIFFTagFillOrder:
@@ -295,7 +316,7 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagGrayResponseCurve:
-      [reader expectArrayOfUnsigned16:&_grayResponseCurve count:&_sizeOfGrayResponseCurve];
+      SET_ARRAY(expectArrayOfUnsigned16,_grayResponseCurve,_sizeOfGrayResponseCurve);
       break;
 
      case NSTIFFTagGrayResponseUnit:
@@ -303,11 +324,11 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagHostComputer:
-      _hostComputer=[[reader expectASCII] copy]; 
+      SET_STRING(_hostComputer); 
       break;
 
      case NSTIFFTagImageDescription:
-      _imageDescription=[[reader expectASCII] copy]; 
+      SET_STRING(_imageDescription); 
       break;
 
      case NSTIFFTagImageLength:
@@ -319,19 +340,19 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagMake:
-      _make=[[reader expectASCII] copy]; 
+      SET_STRING(_make); 
       break;
 
      case NSTIFFTagMaxSampleValue:
-      [reader expectArrayOfUnsigned16:&_maxSampleValue count:&_sizeOfMaxSampleValue];
+      SET_ARRAY(expectArrayOfUnsigned16,_maxSampleValue,_sizeOfMaxSampleValue);
       break;
 
      case NSTIFFTagMinSampleValue:
-      [reader expectArrayOfUnsigned16:&_minSampleValue count:&_sizeOfMinSampleValue];
+      SET_ARRAY(expectArrayOfUnsigned16,_minSampleValue,_sizeOfMinSampleValue);
       break;
 
      case NSTIFFTagModel:
-      _model=[[reader expectASCII] copy]; 
+      SET_STRING(_model); 
       break;
 
      case NSTIFFTagNewSubfileType:
@@ -343,11 +364,11 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagPageName:
-      _pageName=[[reader expectASCII] copy]; 
+      SET_STRING(_pageName); 
       break;
 
      case NSTIFFTagPageNumber:
-      [reader expectArrayOfUnsigned16:&_pageNumbers count:&_sizeOfPageNumbers];
+      SET_ARRAY(expectArrayOfUnsigned16,_pageNumbers,_sizeOfPageNumbers);
       break;
 
      case NSTIFFTagPhotometricInterpretation:
@@ -367,7 +388,7 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagSampleFormat:
-      [reader expectArrayOfUnsigned16:&_sampleFormats count:&_sizeOfSampleFormats];
+      SET_ARRAY(expectArrayOfUnsigned16,_sampleFormats,_sizeOfSampleFormats);
       break;
      
      case NSTIFFTagSamplesPerPixel:
@@ -375,15 +396,15 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagSoftware:
-      _software=[[reader expectASCII] copy]; 
+      SET_STRING(_software); 
       break;
 
      case NSTIFFTagStripByteCounts:
-      [reader expectArrayOfUnsigned16OrUnsigned32:&_stripByteCounts count:&_sizeOfStripByteCounts];
+      SET_ARRAY(expectArrayOfUnsigned16OrUnsigned32,_stripByteCounts,_sizeOfStripByteCounts);
       break;
 
      case NSTIFFTagStripOffsets:
-      [reader expectArrayOfUnsigned16OrUnsigned32:&_stripOffsets count:&_sizeOfStripOffsets];
+      SET_ARRAY(expectArrayOfUnsigned16OrUnsigned32,_stripOffsets,_sizeOfStripOffsets);
       break;
 
      case NSTIFFTagSubfileType:
@@ -395,7 +416,7 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagXMP:
-      [reader expectArrayOfUnsigned8:&_xmp count:&_sizeOfXMP];
+      SET_ARRAY(expectArrayOfUnsigned8,_xmp,_sizeOfXMP);
       break;
 
      case NSTIFFTagXPosition:
