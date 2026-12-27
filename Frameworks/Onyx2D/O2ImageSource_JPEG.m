@@ -38,6 +38,9 @@ static O2ImageDecoder *createImageDecoderWithDataProvider(O2DataProviderRef data
 }
 
 NSData *O2DCTDecode(NSData *data) {
+#ifdef LIBJPEG_PRESENT
+    return [O2ImageDecoder_JPEG_libjpeg componentsOfJPEG:data];
+#endif
     O2DataProviderRef dataProvider=O2DataProviderCreateWithCFData((CFDataRef)data);
     O2ImageDecoderRef decoder=createImageDecoderWithDataProvider(dataProvider);
     CFDataRef result=O2ImageDecoderCreatePixelData(decoder);

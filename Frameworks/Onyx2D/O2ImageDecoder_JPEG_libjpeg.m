@@ -28,10 +28,9 @@ static void o2error_exit(j_common_ptr cinfo)
 static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, int len, int *x, int *y)
 {
 	struct jpeg_decompress_struct cinfo;
-	jpeg_create_decompress(&cinfo);
-	
 	o2jpg_error_mgr jerr;
     
+	memset(&cinfo, 0, sizeof(cinfo));
 	cinfo.err = jpeg_std_error(&jerr.err);
 	// Use our own exit routine - we don't want to exit the app when something goes wrong
 	jerr.err.error_exit = o2error_exit;
@@ -41,6 +40,7 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
 		jpeg_destroy_decompress(&cinfo);
 		return 0;
 	}
+	jpeg_create_decompress(&cinfo);
 	
 	/// Read the data from our memory buffer
 	jpeg_mem_src( &cinfo, (unsigned char *)buffer, len );
@@ -149,6 +149,62 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
 	jpeg_destroy_decompress( &cinfo );
 	
 	return outputImage;
+}
+
+/* Minkar: the samples of a PDF's DCTDecode stream, in the image's own
+   components, 8 bits each, with nothing between them: gray, RGB (from
+   YCbCr) or CMYK (from YCCK), as the PDF Reference's DCTDecode filter
+   gives them; the image's color space and Decode array take it from
+   there. Data that breaks off gives the rows there are, then zeros. */
++(NSData *)componentsOfJPEG:(NSData *)jpeg {
+	struct jpeg_decompress_struct cinfo;
+	o2jpg_error_mgr jerr;
+	/* What is changed after setjmp and read after longjmp. */
+	NSMutableData *volatile result = nil;
+
+	memset(&cinfo, 0, sizeof(cinfo));
+	cinfo.err = jpeg_std_error(&jerr.err);
+	jerr.err.error_exit = o2error_exit;
+	if (setjmp(jerr.jmp)) {
+		jpeg_destroy_decompress(&cinfo);
+		return result;
+	}
+	jpeg_create_decompress(&cinfo);
+	jpeg_mem_src(&cinfo, (unsigned char *)[jpeg bytes], [jpeg length]);
+	jpeg_read_header(&cinfo, TRUE);
+	switch (cinfo.jpeg_color_space) {
+	case JCS_GRAYSCALE:
+		cinfo.out_color_space = JCS_GRAYSCALE;
+		break;
+	case JCS_CMYK:
+	case JCS_YCCK:
+		cinfo.out_color_space = JCS_CMYK;
+		break;
+	case JCS_RGB:
+	case JCS_YCbCr:
+		cinfo.out_color_space = JCS_RGB;
+		break;
+	default:
+		break;
+	}
+	jpeg_start_decompress(&cinfo);
+
+	size_t rowBytes = (size_t)cinfo.output_width * cinfo.output_components;
+
+	/* libjpeg's dimensions are 16 bits: this does not overflow. */
+	result = [NSMutableData dataWithLength:rowBytes * cinfo.output_height];
+	if (result == nil) {
+		jpeg_destroy_decompress(&cinfo);
+		return nil;
+	}
+	while (cinfo.output_scanline < cinfo.output_height) {
+		JSAMPROW row = (JSAMPROW)[result mutableBytes] + rowBytes * cinfo.output_scanline;
+
+		jpeg_read_scanlines(&cinfo, &row, 1);
+	}
+	jpeg_finish_decompress(&cinfo);
+	jpeg_destroy_decompress(&cinfo);
+	return result;
 }
 
 -initWithDataProvider:(O2DataProviderRef)dataProvider {
