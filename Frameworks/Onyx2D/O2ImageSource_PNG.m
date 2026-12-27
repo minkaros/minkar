@@ -49,17 +49,20 @@ enum
 
 typedef struct png_data_t {
 	const uint8_t *data;
-	int len;
+	size_t len;
 } png_data_t;
 
+/* Minkar: libpng asks for what the file should have; what is not there is
+   an error (png_error does not return), where the bytes after the data
+   were copied. */
 static void png_read_data(png_structp pngPtr, png_bytep data, png_size_t length) {
-    //Here we get our IO pointer back from the read struct.
-    //This is the parameter we passed to the png_set_read_fn() function.
-    //Our std::istream pointer.
     png_data_t *a = (png_data_t *)png_get_io_ptr(pngPtr);
-    //Cast the pointer to std::istream* and read 'length' bytes into 'data'
+
+    if (length > a->len)
+        png_error(pngPtr, "The PNG data ends early");
     memcpy(data, a->data, length);
 	a->data += length;
+	a->len -= length;
 }
 
 // Load an unpacked image into outData - RGBA 8 bits/pixels
@@ -68,6 +71,9 @@ bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int 
     png_structp png_ptr;
     png_infop info_ptr;
     unsigned int sig_read = 0;
+
+    if (length <= 0)
+        return false;
 	
     /* Create and initialize the png_struct
      * with the desired error handler
@@ -117,7 +123,7 @@ bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int 
      * you are using standard C streams */
 	png_data_t data = {
 		.data = buffer,
-		.len = length
+		.len = (size_t)length
 	};
 	png_set_read_fn(png_ptr,(png_voidp)&data, png_read_data);
 
