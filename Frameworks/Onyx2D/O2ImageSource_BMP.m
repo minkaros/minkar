@@ -92,6 +92,16 @@ static int skip(int n)
    return 1;
 }
 
+/* Minkar: the rows must be in the file (the last may lack its padding):
+   with fewer bytes the image was made of zeros, as large as the header
+   said, from a file of a few bytes. */
+static int rows_are_in_file(int64_t rowBytes, int64_t rows)
+{
+   int64_t pad = (-rowBytes) & 3;
+
+   return (rows - 1) * (rowBytes + pad) + rowBytes <= img_buffer_end - img_buffer;
+}
+
 static uint8 compute_y(int r, int g, int b)
 {
    return (uint8) (((r*77) + (g*150) +  (29*b)) >> 8);
@@ -314,6 +324,10 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
       else if (bpp == 8) width = img_x;
       else return ep("bad bpp", "Corrupt BMP");
       pad = (-width)&3;
+      if (!rows_are_in_file(width, img_y)) {
+         NSZoneFree(NULL,out);
+         return ep("truncated", "BMP pixels are not all in the file");
+      }
       for (j=0; j < (int) img_y; ++j) {
          for (i=0; i < (int) img_x; i += 2) {
             int v=get8(),v2=0;
@@ -346,6 +360,10 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
       else if (bpp == 16) width = 2*img_x;
       else /* bpp = 32 and pad = 0 */ width=0;
       pad = (-width) & 3;
+      if (!rows_are_in_file(width ? width : 4 * (int64_t)img_x, img_y)) {
+         NSZoneFree(NULL,out);
+         return ep("truncated", "BMP pixels are not all in the file");
+      }
       if (bpp == 24) {
          easy = 1;
       } else if (bpp == 32) {
