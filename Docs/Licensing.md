@@ -259,7 +259,7 @@ code carries one of three marks next to it (decided 15 Dec 2026):
 The count is made from the tree by `tools/check/unsourced.py` (`--update` writes it into this
 document and the roadmap; legends that only explain the marks are not counted). A header
 installed in several places counts once per copy, and once among the distinct values:
-<!-- unsourced:count:begin -->197 marks in 137 files: 25 Minkar's own, 74 waiting and 98 open (93 distinct values)<!-- unsourced:count:end -->.
+<!-- unsourced:count:begin -->199 marks in 139 files: 25 Minkar's own, 74 waiting and 100 open (95 distinct values)<!-- unsourced:count:end -->.
 `git grep` on the three marks must find nothing that is not listed below.
 
 ### Minkar's own
@@ -416,6 +416,7 @@ it).
 | `PDFDocument.h` (PDFKit) | The values of `kPDFPrintPageScaleNone`, `kPDFPrintPageScaleToFit` and `kPDFPrintPageScaleDownToFit`: the documentation, read from memory in the clean room, which has no network, gives the names in that order, not their numbers (26 Dec 2026, group cr/appkit-missing-calls-1) | 0 to 2 in that order; `printOperationForPrintInfo:scalingMode:autoRotate:` fits each page by them. Skim prints by them |
 | `NSLayoutManager.h` (AppKit) | The values of `NSGlyphPropertyNull`, `NSGlyphPropertyControlCharacter`, `NSGlyphPropertyElastic` and `NSGlyphPropertyNonBaseCharacter`: the documentation, read from memory in the clean room, gives the names in that order, not their numbers (26 Dec 2026, group cr/appkit-missing-calls-1) | One bit each in that order, as `getGlyphsInRange:glyphs:properties:characterIndexes:bidiLevels:` gives them |
 | `NSColor.m` (AppKit) | The name of the exception `catalogNameComponent`, `colorNameComponent` and `patternImage` raise for a color of another type: the documentation says one is raised, not which (26 Dec 2026, group cr/appkit-missing-calls-1) | `NSInternalInconsistencyException`, the name AppKit raises for a call the object's state does not allow |
+| `NSScriptObjectSpecifiers.m` (Foundation) | The four-character codes of an object specifier record's parts (`keyAEDesiredClass`, `keyAEContainer`, `keyAEKeyForm`, `keyAEKeyData`), of its forms (absolute position, name, unique ID, property, range, relative position, test, whose), of the absolute ordinals, of next and previous, of a range's ends, and of `typeAbsoluteOrdinal`, `typeCurrentContainer` and `typeObjectBeingExamined`: the Apple Event Manager's documentation, read from memory in the clean room, which has no network; the tree's `AEDataModel.h` gives only `typeObjectSpecifier`, `typeProperty`, `typeNull`, `typeEnumerated` and `typeType` (26 Dec 2026, group cr/appkit-interaction-1) | `+objectSpecifierWithDescriptor:` reads them as written there; a whose test is not supported and says so in the log |
 | `NSTableView.m` (AppKit) | The user defaults key the columns are saved under and what is stored there: the documentation says they are saved in the user defaults under the autosave name, not how (26 Dec 2026, group cr/appkit-interaction-1) | Minkar's own: `NSTableView Columns <name>`, an array with each column's `Identifier` and `Width` in order; columns saved on the reference system are not read |
 
 **The PS/2 and interrupt controllers' hardware values (14 Dec 2026, group unsourced-1).** The
