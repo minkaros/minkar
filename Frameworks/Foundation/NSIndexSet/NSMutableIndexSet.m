@@ -120,64 +120,36 @@ static void removeRangeAtPosition(NSRange *ranges,NSUInteger length,NSUInteger p
 }
 
 -(void)removeIndexesInRange:(NSRange)range {
-   NSUInteger pos=positionOfRangeLessThanOrEqualToLocation(_ranges,_length,range.location);
+   NSUInteger start=range.location,end=NSMaxRange(range);
+   NSUInteger pos=positionOfRangeLessThanOrEqualToLocation(_ranges,_length,start);
 
+   if(range.length==0)
+    return;
    if(pos==NSNotFound)
     pos=0;
+   if(pos<_length && NSMaxRange(_ranges[pos])<=start)
+    pos++;
 
-   while(range.length>0 && pos<_length){
-    if(_ranges[pos].location>=NSMaxRange(range))
-     break;
-     
-    if(NSMaxRange(_ranges[pos])==NSMaxRange(range)){
-   
-     if(_ranges[pos].location==range.location){
-      removeRangeAtPosition(_ranges,_length,pos);
-      _length--;
-     }
-     else
-      _ranges[pos].length=range.location-_ranges[pos].location;
-    
-     break;
-    }
-   
-    if(NSMaxRange(_ranges[pos])>NSMaxRange(range)){
-   
-     if(_ranges[pos].location==range.location){
-      NSUInteger max=NSMaxRange(_ranges[pos]);
-     
-      _ranges[pos].location=NSMaxRange(range);
-      _ranges[pos].length=max-_ranges[pos].location;
-     }
-     else {
-      NSRange iceberg;
-     
-      iceberg.location=NSMaxRange(range);
-      iceberg.length=NSMaxRange(_ranges[pos])-iceberg.location;
-     
-      _ranges[pos].length=range.location-_ranges[pos].location;
-     
-      [self _insertRange:iceberg position:pos+1];
-     }
-     break;
-    }
+   while(pos<_length && _ranges[pos].location<end){
+    NSUInteger first=_ranges[pos].location,last=NSMaxRange(_ranges[pos]);
 
-    if(range.location>=NSMaxRange(_ranges[pos]))
+    if(first<start){
+     /* What is before the range stays. */
+     _ranges[pos].length=start-first;
      pos++;
-    else {
-     NSUInteger max=NSMaxRange(range);
-     NSRange  temp=_ranges[pos];
-    
-     if(_ranges[pos].location>=range.location){
-      removeRangeAtPosition(_ranges,_length,pos);
-      _length--;
+     if(last>end){
+      [self _insertRange:NSMakeRange(end,last-end) position:pos];
+      return;
      }
-     else {
-      _ranges[pos].length=range.location-_ranges[pos].location;
-      pos++;
-     }    
-     range.location=NSMaxRange(temp);
-     range.length=max-range.location;
+    }
+    else if(last>end){
+     /* What is after it stays. */
+     _ranges[pos]=NSMakeRange(end,last-end);
+     return;
+    }
+    else {
+     removeRangeAtPosition(_ranges,_length,pos);
+     _length--;
     }
    }
 }
