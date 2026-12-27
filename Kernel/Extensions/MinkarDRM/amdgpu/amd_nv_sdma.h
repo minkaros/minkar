@@ -157,6 +157,22 @@ nv_sdma_fence(uint32_t w[4], uint64_t at, uint32_t value)
 	w[3] = value;
 	return 4;
 }
+
+/* An interrupt when the ring gets here; two words (a fence before it). */
+static inline unsigned
+nv_sdma_trap(uint32_t w[2])
+{
+	w[0] = 6;	/* SDMA_OP_TRAP */
+	w[1] = 0;
+	return 2;
+}
+
+/* sdma_v5_2_set_trap_irq_state. */
+static inline void
+nv_sdma_trap_enable(const struct amd_nv_io *io, int on)
+{
+	SSET(SDMA0_CNTL, TRAP_ENABLE, on != 0);
+}
 #undef SRD
 #undef SWR
 #undef SSET

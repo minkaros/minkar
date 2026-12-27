@@ -89,7 +89,7 @@ OTHERS = [
 # The copy engine (SDMA 5.2, its first instance), and what says that the
 # graphics block has its firmware: fields after each name.
 GC_REGS = [
-    ('SDMA0_CNTL', ['UTC_L1_ENABLE', 'MIDCMD_PREEMPT_ENABLE', 'AUTO_CTXSW_ENABLE']),
+    ('SDMA0_CNTL', ['TRAP_ENABLE', 'UTC_L1_ENABLE', 'MIDCMD_PREEMPT_ENABLE', 'AUTO_CTXSW_ENABLE']),
     ('SDMA0_SEM_WAIT_FAIL_TIMER_CNTL', []), ('SDMA0_STATUS_REG', ['IDLE']),
     ('SDMA0_F32_CNTL', ['HALT']),
     ('SDMA0_PHASE0_QUANTUM', ['UNIT', 'VALUE']), ('SDMA0_PHASE1_QUANTUM', []), ('SDMA0_PHASE2_QUANTUM', []),
@@ -105,6 +105,25 @@ GC_REGS = [
     ('SDMA0_GFX_RB_WPTR_POLL_ADDR_HI', []), ('SDMA0_GFX_RB_WPTR_POLL_ADDR_LO', []),
     ('GRBM_SOFT_RESET', ['SOFT_RESET_SDMA0']), ('GRBM_STATUS2', []), ('CP_STAT', []),
     ('RLC_RLCS_BOOTLOAD_STATUS', ['BOOTLOAD_COMPLETE']),
+]
+# The interrupt ring (IH), and how the bus passes it on.
+IH_REGS = [
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_RB_CNTL', [
+        'RB_ENABLE', 'RB_SIZE', 'RB_GPU_TS_ENABLE', 'WPTR_WRITEBACK_ENABLE', 'WPTR_OVERFLOW_ENABLE',
+        'ENABLE_INTR', 'MC_SNOOP', 'RPTR_REARM', 'MC_RO', 'MC_VMID', 'MC_SPACE', 'WPTR_OVERFLOW_CLEAR']),
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_RB_BASE', []), ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_RB_BASE_HI', []),
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_RB_RPTR', []),
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_RB_WPTR', ['RB_OVERFLOW']),
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_RB_WPTR_ADDR_HI', []),
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_RB_WPTR_ADDR_LO', []),
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_DOORBELL_RPTR', []),
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_RB_CNTL_RING1', ['RB_USED_INT_THRESHOLD']),
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_RB_CNTL_RING2', ['RB_USED_INT_THRESHOLD']),
+    ('OSSSYS_BASE', 'oss/osssys_5_0_0', 'IH_CNTL2', [
+        'SELF_IV_FORCE_WPTR_UPDATE_TIMEOUT', 'SELF_IV_FORCE_WPTR_UPDATE_ENABLE']),
+    ('NBIO_BASE', 'nbio/nbio_2_3', 'INTERRUPT_CNTL', ['IH_DUMMY_RD_OVERRIDE', 'IH_REQ_NONSNOOP_EN']),
+    ('NBIO_BASE', 'nbio/nbio_2_3', 'INTERRUPT_CNTL2', []),
+    ('NBIO_BASE', 'nbio/nbio_2_3', 'BIF_IH_DOORBELL_RANGE', ['SIZE']),
 ]
 DEFAULTS = ['VM_L2_CNTL3', 'VM_L2_CNTL4', 'VM_L2_CNTL5']
 FIELDS = {
@@ -198,6 +217,13 @@ def run(source):
         for f in names:
             n = '%s__%s' % (name, f)
             fields.append((n, masks[n + '__SHIFT'], masks[n + '_MASK']))
+    for base, files, name, names in IH_REGS:
+        path = os.path.join(inc, 'asic_reg', files)
+        offsets, masks = defines(path + '_offset.h'), defines(path + '_sh_mask.h')
+        others.append((name, bases['%s__INST0_SEG%d' % (base, offsets['mm' + name + '_BASE_IDX'])] + offsets['mm' + name]))
+        for f in names:
+            n = '%s__%s' % (name, f)
+            fields.append((n, masks[n + '__SHIFT'], masks[n + '_MASK']))
     notice = open(os.path.join(inc, 'asic_reg', 'gc', 'gc_10_3_0_offset.h')).read()
     return hubs, fields, others, notice[:notice.index('*/') + 2]
 
@@ -206,7 +232,7 @@ def header(hubs, fields, others, notice, version):
     out = [notice, '', '/*',
            ' * Navi 23\'s memory hubs (GC 10.3 and MMHUB 2.1), as numbers: generated',
            ' * by tools/drm-import/navi23-regs.py from drm-kmod %s' % version,
-           ' * (dimgrey_cavefish_ip_offset.h, gc_10_3_0 and mmhub_2_0_0: each',
+           ' * (dimgrey_cavefish_ip_offset.h, gc_10_3_0, mmhub_2_0_0, osssys_5_0_0 and nbio_2_3: each',
            ' * register\'s dword index in the register window; the fields, the same',
            ' * in both), under the notice above. Do not edit: run the tool again.',
            ' */', '',
@@ -216,7 +242,7 @@ def header(hubs, fields, others, notice, version):
     for hub, values in hubs:
         out.append('static const struct amd_nv_hub amd_nv_%s = {' % hub)
         out += ['\t.%s = 0x%05x,' % v for v in values] + ['};', '']
-    out.append('/* The host data path; the copy engine and the graphics block. */')
+    out.append('/* The host data path; the copy engine, the graphics block; interrupts. */')
     out += ['#define mmNV_%s\t0x%05x' % v for v in others] + ['']
     out.append('/* Fields: shift and mask. */')
     for n, shift, mask in fields:
