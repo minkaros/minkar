@@ -54,6 +54,10 @@ static NSString *openPanelText(NSString *english) {
  * what may be chosen and ends with it. _fileList holds the browser.
  */
 
+@interface NSSavePanel (NSSavePanelBegin)
+-(void)_beginForWindow:(NSWindow *)window modalDelegate:(id)modalDelegate didEndSelector:(SEL)didEndSelector contextInfo:(void *)contextInfo;
+@end
+
 @implementation NSOpenPanel
 
 +(NSOpenPanel *)openPanel {
@@ -100,7 +104,7 @@ static NSString *openPanelText(NSString *english) {
    return result;
 }
 
--(NSInteger)runModalForDirectory:(NSString *)directory file:(NSString *)file types:(NSArray *)types {
+-(void)_takeDirectory:(NSString *)directory file:(NSString *)file types:(NSArray *)types {
    BOOL isDir=NO;
 
    if(file!=nil)
@@ -111,6 +115,10 @@ static NSString *openPanelText(NSString *english) {
       [self setDirectory:NSHomeDirectory()];
    [_types release];
    _types=[types copy];
+}
+
+-(NSInteger)runModalForDirectory:(NSString *)directory file:(NSString *)file types:(NSArray *)types {
+   [self _takeDirectory:directory file:file types:types];
    return [self _runOpenPanel];
 }
 
@@ -322,42 +330,8 @@ static NSString *openPanelText(NSString *english) {
                 didEndSelector:(SEL)didEndSelector 
                    contextInfo:(void *)contextInfo
 {
-	id inv=[NSInvocation invocationWithMethodSignature:[self methodSignatureForSelector:@selector(_background_beginSheetForDirectory:file:types:modalForWindow:modalDelegate:didEndSelector:contextInfo:)]];
-	[inv setTarget:self];
-	[inv setSelector:@selector(_background_beginSheetForDirectory:file:types:modalForWindow:modalDelegate:didEndSelector:contextInfo:)];
-	[inv setArgument:&path atIndex:2];
-	[inv setArgument:&name atIndex:3];
-   [inv setArgument:&fileTypes atIndex:4];
-	[inv setArgument:&docWindow atIndex:5];
-	[inv setArgument:&modalDelegate atIndex:6];
-	[inv setArgument:&didEndSelector atIndex:7];
-	[inv setArgument:&contextInfo atIndex:8];
-	[inv retainArguments];
-	[inv performSelectorInBackground:@selector(invoke) withObject:nil];
-}
-
-- (void)_background_beginSheetForDirectory:(NSString *)path
-                                      file:(NSString *)name 
-                                     types:(NSArray *)fileTypes
-                            modalForWindow:(NSWindow *)docWindow
-                             modalDelegate:(id)modalDelegate 
-                            didEndSelector:(SEL)didEndSelector 
-                               contextInfo:(void *)contextInfo
-{
-	id pool=[NSAutoreleasePool new];
-	int ret=[self runModalForDirectory:path file:name types:fileTypes];
-	
-	id inv=[NSInvocation invocationWithMethodSignature:[self methodSignatureForSelector:@selector(_selector_savePanelDidEnd:returnCode:contextInfo:)]];
-	
-	[inv setTarget:modalDelegate];
-	[inv setSelector:didEndSelector];
-	[inv setArgument:&self atIndex:2];
-	[inv setArgument:&ret atIndex:3];
-	[inv setArgument:&contextInfo atIndex:4];
-	[inv retainArguments];
-	
-	[inv performSelectorOnMainThread:@selector(invoke) withObject:nil waitUntilDone:NO];
-   [pool release];
+   [self _takeDirectory:path file:name types:fileTypes];
+   [self _beginForWindow:docWindow modalDelegate:modalDelegate didEndSelector:didEndSelector contextInfo:contextInfo];
 }
 
 @end

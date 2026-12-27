@@ -6,6 +6,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+#import <objc/message.h>
 #import <objc/runtime.h>
 #import <AppKit/NSSavePanel.h>
 #import <AppKit/NSLayoutConstraint.h>
@@ -822,45 +823,32 @@ static char disclosedKey;
 				didEndSelector:(SEL)didEndSelector 
 				   contextInfo:(void *)contextInfo
 {
-	id inv=[NSInvocation invocationWithMethodSignature:[self methodSignatureForSelector:@selector(_background_beginSheetForDirectory:file:modalForWindow:modalDelegate:didEndSelector:contextInfo:)]];
-	[inv setTarget:self];
-	[inv setSelector:@selector(_background_beginSheetForDirectory:file:modalForWindow:modalDelegate:didEndSelector:contextInfo:)];
-	[inv setArgument:&path atIndex:2];
-	[inv setArgument:&name atIndex:3];
-	[inv setArgument:&docWindow atIndex:4];
-	[inv setArgument:&modalDelegate atIndex:5];
-	[inv setArgument:&didEndSelector atIndex:6];
-	[inv setArgument:&contextInfo atIndex:7];
-	[inv retainArguments];
-	[inv performSelectorInBackground:@selector(invoke) withObject:nil];
+   if([path length])
+      [self setDirectory:path];
+   if(name!=nil)
+      [self _setFilename:name];
+   [self _beginForWindow:docWindow modalDelegate:modalDelegate didEndSelector:didEndSelector contextInfo:contextInfo];
 }
 
-- (void)_selector_savePanelDidEnd:(NSSavePanel *)sheet returnCode:(NSInteger)returnCode  contextInfo:(void  *)contextInfo;
-{
-	
+-(void)_runWithHandler:(void (^)(NSInteger))handler {
+   [self beginSheetModalForWindow:nil completionHandler:handler];
 }
 
-- (void)_background_beginSheetForDirectory:(NSString *)path
-									  file:(NSString *)name 
-							modalForWindow:(NSWindow *)docWindow
-							 modalDelegate:(id)modalDelegate 
-							didEndSelector:(SEL)didEndSelector 
-							   contextInfo:(void *)contextInfo
-{
-	id pool=[NSAutoreleasePool new];
-	int ret=[self runModalForDirectory:path file:name];
-   
-	id inv=[NSInvocation invocationWithMethodSignature:[self methodSignatureForSelector:@selector(_selector_savePanelDidEnd:returnCode:contextInfo:)]];
-	
-	[inv setTarget:modalDelegate];
-	[inv setSelector:didEndSelector];
-	[inv setArgument:&self atIndex:2];
-	[inv setArgument:&ret atIndex:3];
-	[inv setArgument:&contextInfo atIndex:4];
-	[inv retainArguments];
-	
-	[inv performSelectorOnMainThread:@selector(invoke) withObject:nil waitUntilDone:YES];
-   [pool release];
+/* The older way to begin a panel, on the newer one's: a sheet on the
+   window, or, without one, a modal panel once the caller has returned; the
+   delegate is told when it ends. On the main thread, as all of AppKit's
+   drawing: it ran in a thread of its own, beside the app's, and the two
+   spoiled each other's memory. */
+-(void)_beginForWindow:(NSWindow *)window modalDelegate:(id)modalDelegate didEndSelector:(SEL)didEndSelector contextInfo:(void *)contextInfo {
+   void (^handler)(NSInteger)=^(NSInteger result) {
+      if(modalDelegate!=nil && didEndSelector!=NULL)
+         ((void (*)(id,SEL,id,NSInteger,void *))objc_msgSend)(modalDelegate,didEndSelector,self,result,contextInfo);
+   };
+
+   if(window!=nil)
+      [self beginSheetModalForWindow:window completionHandler:handler];
+   else
+      [self performSelector:@selector(_runWithHandler:) withObject:[[handler copy] autorelease] afterDelay:0];
 }
 
 
