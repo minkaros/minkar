@@ -21,17 +21,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSKeyValueBinding/NSObject+BindingSupport.h"
 
 
-@interface NSTextFieldCell (Private)
-
-- (CGFloat) _fontSize;
-- (void) _setFontSize:(CGFloat)fontSize;
-- (NSString*) _fontFamilyName;
-- (void) _setFontFamilyName:(NSString*)familyName;
-
-@end
-
-
-
 @implementation NSTextField
 
 /* A label (neither editable nor selectable) is part of what it sits on:
@@ -631,23 +620,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 -(void)setTitleWithMnemonic:(NSString *)value {
    [self setStringValue:value];
-}
-
-@end
-
-@implementation NSTextField (Bindings)
-
-- (CGFloat) _fontSize {
-    return [(NSTextFieldCell*)_cell _fontSize];
-}
-- (void) _setFontSize:(CGFloat)fontSize {
-    [(NSTextFieldCell*)_cell _setFontSize:fontSize];
-}
-- (NSString*) _fontFamilyName {
-    return [(NSTextFieldCell*)_cell _fontFamilyName];
-}
-- (void) _setFontFamilyName:(NSString*)familyName {
-    [(NSTextFieldCell*)_cell _setFontFamilyName:familyName];
 }
 
 @end

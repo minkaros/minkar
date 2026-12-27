@@ -271,14 +271,31 @@ static NSString * const NSPopUpButtonBindingObservationContext=@"NSPopUpButtonBi
 
 @implementation NSPopUpButton (BindingSupport)
 
+/* As many items as values, each with its value for the key: its title, or
+   the object it stands for. The items that stay keep the rest and the
+   choice, so objects and titles may come in either order. */
 -(void)_setItemValues:(NSArray *)values forKey:(NSString *)key {
+	NSMenu    *menu = [self menu];
+	NSUInteger i, count = [values count];
+	BOOL       wasEmpty = ([menu numberOfItems] == 0);
 
-    [_cell removeAllItems];
-    [_cell addItemsWithTitles:values];
-    
-	if ([self indexOfSelectedItem] >= values.count) {
-		[self selectItem:nil];
+	while ([menu numberOfItems] > (NSInteger)count)
+		[menu removeItemAtIndex:[menu numberOfItems] - 1];
+	while ([menu numberOfItems] < (NSInteger)count)
+		[menu addItemWithTitle:@"" action:NULL keyEquivalent:@""];
+	for (i = 0; i < count; i++) {
+		id value = [values objectAtIndex:i];
+		NSMenuItem *item = [menu itemAtIndex:i];
+
+		if ([key isEqualToString:@"representedObject"])
+			[item setRepresentedObject:value];
+		else
+			[item setTitle:[value isKindOfClass:[NSString class]] ? value : [value description]];
 	}
+	if ([self indexOfSelectedItem] >= (NSInteger)count)
+		[self selectItem:nil];
+	else if (wasEmpty && count > 0 && [self indexOfSelectedItem] < 0 && ![self _binderForBinding:@"selectedObject"])
+		[self selectItemAtIndex:0];
 	[self synchronizeTitleAndSelectedItem];
 }
 
@@ -313,6 +330,8 @@ static NSString * const NSPopUpButtonBindingObservationContext=@"NSPopUpButtonBi
 	{
 		[self _setItemValues: [values valueForKey: @"description"] forKey:@"title"];
 	}
+	/* The object chosen may have come before what there is to choose from. */
+	[(id)[self _binderForBinding:@"selectedObject"] syncUp];
 }
 
 
@@ -336,6 +355,19 @@ static NSString * const NSPopUpButtonBindingObservationContext=@"NSPopUpButtonBi
 -(void)_setSelectedIndex:(NSUInteger)idx
 {
 	[self selectItemAtIndex:idx];
+}
+
+/* selectedObject: the object the content binding gave the chosen item. */
+-(id)_selectedObject
+{
+	return [[self selectedItem] representedObject];
+}
+
+-(void)_setSelectedObject:(id)object
+{
+	NSInteger index = (object != nil) ? [self indexOfItemWithRepresentedObject:object] : -1;
+
+	[self selectItemAtIndex:index];
 }
 
 -(id)_selectedValue

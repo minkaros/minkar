@@ -6,6 +6,7 @@
 #import <Foundation/NSString.h>
 #import <objc/runtime.h>
 #include <math.h>
+#include <minkar/stub.h>
 
 CIImage *CIImageWithFilter(CIFilter *filter) {
    CIImage *image=[[[CIImage alloc] initWithCGImage:NULL] autorelease];
@@ -207,6 +208,12 @@ static CGRect recipeExtent(_CIImageRecipe *recipe) {
 
 -(_CIImageRecipe *)_recipe {
    return objc_getAssociatedObject(self,&recipeKey);
+}
+
+-initWithMTLTexture:(id<MTLTexture>)texture options:(NSDictionary *)options {
+   MINKAR_STUB();
+   [self release];
+   return nil;
 }
 
 /* Minkar: the buffer is kept, and read when the image is drawn. */

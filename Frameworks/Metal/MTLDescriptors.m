@@ -4,10 +4,43 @@
  * Part of Minkar.
  */
 #import <Metal/Metal.h>
+#import "MTLInternal.h"
 #include <float.h>
 #include <minkar/stub.h>
 
 @implementation MTLTextureDescriptor
+
+/* Every level down to one of 1x1, or the first alone. */
+static NSUInteger mipmapLevels(NSUInteger width, NSUInteger height, BOOL mipmapped) {
+    NSUInteger levels = 1;
+
+    if (mipmapped)
+        for (NSUInteger side = MAX(width, height); side > 1; side >>= 1)
+            levels++;
+    return levels;
+}
+
++ (MTLTextureDescriptor *)texture2DDescriptorWithPixelFormat:(MTLPixelFormat)pixelFormat width:(NSUInteger)width
+                                                      height:(NSUInteger)height mipmapped:(BOOL)mipmapped {
+    MTLTextureDescriptor *descriptor = [[self alloc] init];
+
+    descriptor.textureType = MTLTextureType2D;
+    descriptor.pixelFormat = pixelFormat;
+    descriptor.width = width;
+    descriptor.height = height;
+    descriptor.mipmapLevelCount = mipmapLevels(width, height, mipmapped);
+    return descriptor;
+}
+
+/* The size of one of its six sides, a square. */
++ (MTLTextureDescriptor *)textureCubeDescriptorWithPixelFormat:(MTLPixelFormat)pixelFormat size:(NSUInteger)size
+                                                     mipmapped:(BOOL)mipmapped {
+    MTLTextureDescriptor *descriptor = [self texture2DDescriptorWithPixelFormat:pixelFormat width:size height:size
+                                                                      mipmapped:mipmapped];
+
+    descriptor.textureType = MTLTextureTypeCube;
+    return descriptor;
+}
 
 - (instancetype)init {
     if ((self = [super init]) != nil) {
@@ -23,6 +56,7 @@
         _cpuCacheMode = MTLCPUCacheModeDefaultCache;
         _storageMode = MTLStorageModeManaged;
         _usage = MTLTextureUsageShaderRead;
+        _allowGPUOptimizedContents = YES;
     }
     return self;
 }
@@ -41,6 +75,7 @@
     copy.cpuCacheMode = self.cpuCacheMode;
     copy.storageMode = self.storageMode;
     copy.usage = self.usage;
+    copy.allowGPUOptimizedContents = self.allowGPUOptimizedContents;
     return copy;
 }
 
@@ -77,6 +112,8 @@
     copy.normalizedCoordinates = self.normalizedCoordinates;
     copy.lodMinClamp = self.lodMinClamp;
     copy.lodMaxClamp = self.lodMaxClamp;
+    copy.lodAverage = self.lodAverage;
+    copy.supportArgumentBuffers = self.supportArgumentBuffers;
     copy.compareFunction = self.compareFunction;
     copy.label = self.label;
     return copy;
@@ -242,6 +279,9 @@
     copy.preprocessorMacros = self.preprocessorMacros;
     copy.fastMathEnabled = self.fastMathEnabled;
     copy.languageVersion = self.languageVersion;
+    copy.mathMode = self.mathMode;
+    copy.mathFloatingPointFunctions = self.mathFloatingPointFunctions;
+    copy.preserveInvariance = self.preserveInvariance;
     return copy;
 }
 
@@ -359,6 +399,9 @@ DESCRIPTOR_ARRAY(MTLRenderPassColorAttachmentDescriptorArray, MTLRenderPassColor
     _colorAttachments = [[MTLRenderPipelineColorAttachmentDescriptorArray alloc] init];
     _depthAttachmentPixelFormat = MTLPixelFormatInvalid;
     _stencilAttachmentPixelFormat = MTLPixelFormatInvalid;
+    _vertexBuffers = [[MTLPipelineBufferDescriptorArray alloc] init];
+    _fragmentBuffers = [[MTLPipelineBufferDescriptorArray alloc] init];
+    _binaryArchives = nil;
 }
 
 - (id)copyWithZone:(NSZone *)zone {
@@ -374,6 +417,9 @@ DESCRIPTOR_ARRAY(MTLRenderPassColorAttachmentDescriptorArray, MTLRenderPassColor
     copy.depthAttachmentPixelFormat = _depthAttachmentPixelFormat;
     copy.stencilAttachmentPixelFormat = _stencilAttachmentPixelFormat;
     [_colorAttachments _copyInto:copy->_colorAttachments];
+    [_vertexBuffers _copyInto:copy->_vertexBuffers];
+    [_fragmentBuffers _copyInto:copy->_fragmentBuffers];
+    copy.binaryArchives = _binaryArchives;
     return copy;
 }
 
@@ -501,7 +547,48 @@ DESCRIPTOR_ARRAY(MTLRenderPassColorAttachmentDescriptorArray, MTLRenderPassColor
 
 @end
 
+/* A scope to capture: nothing captures yet, so it marks nothing. */
+@interface MinkarMTLCaptureScope : NSObject <MTLCaptureScope>
+- (instancetype)initWithDevice:(id<MTLDevice>)device commandQueue:(id<MTLCommandQueue>)commandQueue;
+@end
+
+@implementation MinkarMTLCaptureScope
+@synthesize label = _label, device = _device, commandQueue = _commandQueue;
+
+- (instancetype)initWithDevice:(id<MTLDevice>)device commandQueue:(id<MTLCommandQueue>)commandQueue {
+    if ((self = [super init]) != nil) {
+        _device = device;
+        _commandQueue = commandQueue;
+    }
+    return self;
+}
+
+- (void)beginScope {
+}
+
+- (void)endScope {
+}
+
+@end
+
+@interface NSObject (MinkarCommandQueueDevice)
+- (id<MTLDevice>)device;
+@end
+
 @implementation MTLCaptureManager
+
+- (id<MTLCaptureScope>)newCaptureScopeWithDevice:(id<MTLDevice>)device {
+    return [[MinkarMTLCaptureScope alloc] initWithDevice:device commandQueue:nil];
+}
+
+- (id<MTLCaptureScope>)newCaptureScopeWithCommandQueue:(id<MTLCommandQueue>)commandQueue {
+    return [[MinkarMTLCaptureScope alloc] initWithDevice:[(NSObject *)commandQueue device] commandQueue:commandQueue];
+}
+
+/* No device, no destination for what it did. */
+- (BOOL)supportsDestination:(MTLCaptureDestination)destination {
+    return NO;
+}
 
 + (MTLCaptureManager *)sharedCaptureManager {
     static MTLCaptureManager *manager;

@@ -17,6 +17,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSGraphicsStyle.h>
 #import <AppKit/NSFont.h>
+#import <AppKit/NSFontManager.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSParagraphStyle.h>
 #import <AppKit/NSStringDrawer.h>
@@ -407,6 +408,39 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
     [self setFont:[NSFont fontWithName:fontName
                                   size:fontSize]];
 }
+/* The other font bindings: the name, bold and italic. */
+- (NSString*) _fontName {
+    return [_font fontName];
+}
+- (void) _setFontName:(NSString*)name {
+    NSFont *font = name ? [NSFont fontWithName:name size:[_font pointSize]] : nil;
+
+    if (font)
+        [self setFont:font];
+}
+- (BOOL) _hasFontTrait:(NSFontTraitMask)trait {
+    return _font != nil && ([[NSFontManager sharedFontManager] traitsOfFont:_font] & trait) != 0;
+}
+- (void) _setFontTrait:(NSFontTraitMask)trait to:(BOOL)on {
+    NSFontManager *manager = [NSFontManager sharedFontManager];
+
+    if (_font == nil || [self _hasFontTrait:trait] == on)
+        return;
+    [self setFont:on ? [manager convertFont:_font toHaveTrait:trait]
+                     : [manager convertFont:_font toNotHaveTrait:trait]];
+}
+- (BOOL) _fontBold {
+    return [self _hasFontTrait:NSBoldFontMask];
+}
+- (void) _setFontBold:(BOOL)on {
+    [self _setFontTrait:NSBoldFontMask to:on];
+}
+- (BOOL) _fontItalic {
+    return [self _hasFontTrait:NSItalicFontMask];
+}
+- (void) _setFontItalic:(BOOL)on {
+    [self _setFontTrait:NSItalicFontMask to:on];
+}
 - (NSString*) _fontFamilyName {
     return [_font familyName];
 }
@@ -414,8 +448,6 @@ static void drawRoundedBezel(CGContextRef context,CGRect frame){
     if (!familyName) {
         return;
     }
-
-    NSLog(@"_setFontFamilyName: %@", familyName);
 
     CGFloat currentSize = [_font pointSize];
     [self setFont:[NSFont fontWithName:familyName

@@ -20,6 +20,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSObject+BindingSupport.h>
 #import <objc/runtime.h>
+#import "NSKeyValueBinding/NSActionBinder.h"
+#import <AppKit/NSFontManager.h>
 
 NSString * const NSControlTextDidBeginEditingNotification=@"NSControlTextDidBeginEditingNotification";
 NSString * const NSControlTextDidChangeNotification=@"NSControlTextDidChangeNotification";
@@ -76,6 +78,13 @@ static NSMutableDictionary *cellClassDictionary = nil;
 // FIX, verify in subclasses
     [self setCell:[[[[[self class] cellClass] alloc] init] autorelease]];
    return self;
+}
+
+/* target, argument, argument2, ...: the message its click sends. */
++(Class)_binderClassForBinding:(id)binding {
+   if([binding isEqual:NSTargetBinding] || [binding hasPrefix:NSArgumentBinding])
+    return [_NSActionBinder class];
+   return [super _binderClassForBinding:binding];
 }
 
 -(void)dealloc {
@@ -732,4 +741,75 @@ static char tintProminenceKey;
    objc_setAssociatedObject(self,&borderShapeKey,shape==NSControlBorderShapeAutomatic?nil:[NSNumber numberWithInteger:shape],OBJC_ASSOCIATION_RETAIN);
    [self setNeedsDisplay:YES];
 }
+@end
+
+/* The font bindings (fontName, fontFamilyName, fontSize, fontBold,
+   fontItalic): each changes its part of the control's font. A control may
+   follow several, Skim's font well the name and the size. */
+@implementation NSControl (MinkarFontBindings)
+
+-(void)_setFontNamed:(NSString *)name size:(CGFloat)size {
+   NSFont *font=(name!=nil && size>0)?[NSFont fontWithName:name size:size]:nil;
+
+   if(font!=nil && ![font isEqual:[self font]])
+    [self setFont:font];
+}
+
+-(CGFloat)_fontSize {
+   return [[self font] pointSize];
+}
+
+-(void)_setFontSize:(CGFloat)size {
+   [self _setFontNamed:[[self font] fontName] size:size];
+}
+
+-(NSString *)_fontName {
+   return [[self font] fontName];
+}
+
+-(void)_setFontName:(NSString *)name {
+   [self _setFontNamed:name size:[[self font] pointSize]];
+}
+
+-(NSString *)_fontFamilyName {
+   return [[self font] familyName];
+}
+
+-(void)_setFontFamilyName:(NSString *)name {
+   [self _setFontNamed:name size:[[self font] pointSize]];
+}
+
+-(BOOL)_hasFontTrait:(NSFontTraitMask)trait {
+   NSFont *font=[self font];
+
+   return font!=nil && ([[NSFontManager sharedFontManager] traitsOfFont:font]&trait)!=0;
+}
+
+-(void)_setFontTrait:(NSFontTraitMask)trait to:(BOOL)on {
+   NSFontManager *manager=[NSFontManager sharedFontManager];
+   NSFont        *font=[self font];
+
+   if(font==nil || [self _hasFontTrait:trait]==on)
+    return;
+   font=on?[manager convertFont:font toHaveTrait:trait]:[manager convertFont:font toNotHaveTrait:trait];
+   if(font!=nil)
+    [self setFont:font];
+}
+
+-(BOOL)_fontBold {
+   return [self _hasFontTrait:NSBoldFontMask];
+}
+
+-(void)_setFontBold:(BOOL)on {
+   [self _setFontTrait:NSBoldFontMask to:on];
+}
+
+-(BOOL)_fontItalic {
+   return [self _hasFontTrait:NSItalicFontMask];
+}
+
+-(void)_setFontItalic:(BOOL)on {
+   [self _setFontTrait:NSItalicFontMask to:on];
+}
+
 @end

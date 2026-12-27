@@ -74,6 +74,7 @@ typedef NS_ENUM(NSUInteger, MTLMutability) { MTLMutabilityDefault = 0, MTLMutabi
 @property (nullable, copy) MTLStageInputOutputDescriptor *stageInputDescriptor;
 @property (readonly) MTLPipelineBufferDescriptorArray *buffers;
 @property (nonatomic) BOOL supportIndirectCommandBuffers;
+@property (nullable, copy, nonatomic) NSArray<id<MTLBinaryArchive>> *binaryArchives;
 - (void)reset;
 @end
 
