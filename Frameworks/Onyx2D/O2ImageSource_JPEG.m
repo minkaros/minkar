@@ -95,6 +95,10 @@ NSData *O2DCTDecode(NSData *data) {
 
 -(O2ImageRef)createImageAtIndex:(unsigned)index options:(CFDictionaryRef)options {
     O2ImageDecoderRef decoder=createImageDecoderWithDataProvider(_provider);
+
+    if(decoder==NULL)
+        return NULL;
+
     O2DataProviderRef provider=O2ImageDecoderCreatePixelDataProvider(decoder);
         
     O2Image        *image=[[O2Image alloc] initWithWidth:O2ImageDecoderGetWidth(decoder)

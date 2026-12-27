@@ -1149,7 +1149,9 @@ static unsigned char *stbi_jpeg_load_from_memory(jpeg *j,stbi_uc const *buffer, 
 -(void)dealloc {
     [_dataProvider release];
     [_colorSpace release];
-    CFRelease(_pixelData);
+    /* Minkar: none when the JPEG was not read; CFRelease(NULL) ends the app. */
+    if(_pixelData!=NULL)
+        CFRelease(_pixelData);
     [super dealloc];
 }
 
