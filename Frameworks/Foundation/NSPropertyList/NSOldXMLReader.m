@@ -178,7 +178,8 @@ enum {
    else {
     NSUInteger  length;
     unichar  *buffer=NSUTF8ToUnicode((const char *)(_bytes+_range.location),_range.length,&length,NULL);
-    NSString *result=[[NSString alloc] initWithCharacters:buffer length:length];
+    /* Minkar: autoreleased; each string with a byte above 127 was lost. */
+    NSString *result=[[[NSString alloc] initWithCharacters:buffer length:length] autorelease];
     
     NSZoneFree(NULL,buffer);
     
