@@ -84,6 +84,26 @@ STRIDES = [
 OTHERS = [
     ('NBIO_BASE', 'nbio/nbio_2_3', 'BIF_BX_PF_HDP_MEM_COHERENCY_FLUSH_CNTL', 'HDP_MEM_COHERENCY_FLUSH_CNTL'),
     ('HDP_BASE', 'hdp/hdp_5_0_0', 'HDP_MISC_CNTL', 'HDP_MISC_CNTL'),
+    ('HDP_BASE', 'hdp/hdp_5_0_0', 'HDP_READ_CACHE_INVALIDATE', 'HDP_READ_CACHE_INVALIDATE'),
+]
+# The copy engine (SDMA 5.2, its first instance), and what says that the
+# graphics block has its firmware: fields after each name.
+GC_REGS = [
+    ('SDMA0_CNTL', ['UTC_L1_ENABLE', 'MIDCMD_PREEMPT_ENABLE', 'AUTO_CTXSW_ENABLE']),
+    ('SDMA0_SEM_WAIT_FAIL_TIMER_CNTL', []), ('SDMA0_STATUS_REG', ['IDLE']),
+    ('SDMA0_F32_CNTL', ['HALT']),
+    ('SDMA0_UTCL1_CNTL', ['RESP_MODE', 'REDO_DELAY']), ('SDMA0_UTCL1_PAGE', ['LLC_NOALLOC']),
+    ('SDMA0_GFX_RB_CNTL', ['RB_ENABLE', 'RB_SIZE', 'RPTR_WRITEBACK_ENABLE']),
+    ('SDMA0_GFX_RB_BASE', []), ('SDMA0_GFX_RB_BASE_HI', []),
+    ('SDMA0_GFX_RB_RPTR', []), ('SDMA0_GFX_RB_RPTR_HI', []),
+    ('SDMA0_GFX_RB_WPTR', []), ('SDMA0_GFX_RB_WPTR_HI', []),
+    ('SDMA0_GFX_RB_WPTR_POLL_CNTL', ['F32_POLL_ENABLE']),
+    ('SDMA0_GFX_RB_RPTR_ADDR_HI', []), ('SDMA0_GFX_RB_RPTR_ADDR_LO', []),
+    ('SDMA0_GFX_IB_CNTL', ['IB_ENABLE']), ('SDMA0_GFX_DOORBELL', ['ENABLE']),
+    ('SDMA0_GFX_DOORBELL_OFFSET', []), ('SDMA0_GFX_MINOR_PTR_UPDATE', []),
+    ('SDMA0_GFX_RB_WPTR_POLL_ADDR_HI', []), ('SDMA0_GFX_RB_WPTR_POLL_ADDR_LO', []),
+    ('GRBM_SOFT_RESET', ['SOFT_RESET_SDMA0']), ('GRBM_STATUS2', []), ('CP_STAT', []),
+    ('RLC_RLCS_BOOTLOAD_STATUS', ['BOOTLOAD_COMPLETE']),
 ]
 DEFAULTS = ['VM_L2_CNTL3', 'VM_L2_CNTL4', 'VM_L2_CNTL5']
 FIELDS = {
@@ -170,6 +190,13 @@ def run(source):
     for base, files, name, short in OTHERS:
         offsets = defines(os.path.join(inc, 'asic_reg', files + '_offset.h'))
         others.append((short, bases['%s__INST0_SEG%d' % (base, offsets['mm' + name + '_BASE_IDX'])] + offsets['mm' + name]))
+    path = os.path.join(inc, 'asic_reg', 'gc', 'gc_10_3_0')
+    offsets, masks = defines(path + '_offset.h'), defines(path + '_sh_mask.h')
+    for name, names in GC_REGS:
+        others.append((name, bases['GC_BASE__INST0_SEG%d' % offsets['mm' + name + '_BASE_IDX']] + offsets['mm' + name]))
+        for f in names:
+            n = '%s__%s' % (name, f)
+            fields.append((n, masks[n + '__SHIFT'], masks[n + '_MASK']))
     notice = open(os.path.join(inc, 'asic_reg', 'gc', 'gc_10_3_0_offset.h')).read()
     return hubs, fields, others, notice[:notice.index('*/') + 2]
 
@@ -188,7 +215,7 @@ def header(hubs, fields, others, notice, version):
     for hub, values in hubs:
         out.append('static const struct amd_nv_hub amd_nv_%s = {' % hub)
         out += ['\t.%s = 0x%05x,' % v for v in values] + ['};', '']
-    out.append('/* The host data path. */')
+    out.append('/* The host data path; the copy engine and the graphics block. */')
     out += ['#define mmNV_%s\t0x%05x' % v for v in others] + ['']
     out.append('/* Fields: shift and mask. */')
     for n, shift, mask in fields:

@@ -29,13 +29,18 @@
 /*
  * Navi 23's memory hubs (R3): the setup amd_nv_gart.h has, tried on the
  * card and undone. A step by hand ("MinkarPSPStep" 6 and 7,
- * administrators), until the SDMA engine can use what it maps.
+ * administrators); then its copy engine, with the firmware of the whole
+ * graphics block (8), copying through what they map (9).
  */
 
 #include <IOKit/IOLib.h>
 #include <libkern/OSAtomic.h>
 #include "MinkarAMDGPU.h"
+#include "MinkarAMDFirmware.h"
 #include "amd_nv_gart.h"
+#include "amd_nv_sdma.h"
+#include "amd_nv_fw.h"
+#include "amd_psp.h"
 
 #define LOG(fmt, ...)	IOLog("MinkarAMDGPU: memory: " fmt "\n", ##__VA_ARGS__)
 
@@ -45,6 +50,13 @@ enum {
 	kNVGARTBytes = 512 << 20,
 	kNVTableBytes = kNVGARTBytes / 4096 * 8,
 	kNVScratchOffset = kNVTableOffset + kNVTableBytes,
+	/* The copy engine's ring, what it writes for the CPU, and the check's
+	 * two buffers, past the table. */
+	kNVRingOffset = 180 << 20, kNVRingWords = 1024,
+	kNVWritebackOffset = kNVRingOffset + 4096,
+	kNVFromOffset = 184 << 20, kNVToOffset = 188 << 20,
+	kNVCopyBytes = 1 << 20,
+	kPSPCommandLoadIPFW = 0x6, kPSPCommandAutoloadRLC = 0x21,
 	kNVSavedRegisters = 512,	/* the two hubs write some 350 */
 };
 
@@ -169,4 +181,231 @@ MinkarAMDGPU::nvHubTest(bool both)
 	map->release();
 	IOFree(r, sizeof(*r));
 	return good ? kIOReturnSuccess : kIOReturnIOError;
+}
+
+/*
+ * Step 8: AMD's firmware for the graphics block and the copy engine, which
+ * the security processor takes together and the RLC then loads (amdgpu's
+ * psp_load_non_psp_fw and psp_rlc_autoload_start); and what says that it
+ * has (gfx_v10_0_wait_for_rlc_autoload_complete).
+ */
+IOReturn
+MinkarAMDGPU::nvLoadGFXFirmware()
+{
+	uint32_t reply[5];
+
+	if (!pspSOSAlive() || fPSPMap == NULL)
+		return kIOReturnNotReady;
+	if (readReg(mmNV_RLC_RLCS_BOOTLOAD_STATUS) & NV_RLC_RLCS_BOOTLOAD_STATUS__BOOTLOAD_COMPLETE_MASK) {
+		LOG("the graphics block has its firmware already");
+		return kIOReturnSuccess;
+	}
+	for (unsigned i = 0; i < NV_FILES; i++) {
+		char name[48];
+		uint8_t *file = NULL;
+		size_t bytes = 0;
+		struct amd_nv_fw_part parts[NV_FW_MAX_PARTS];
+
+		snprintf(name, sizeof(name), "dimgrey_cavefish_%s.bin", amd_nv_fw_names[i]);
+		if (!MinkarAMDReadFirmware(name, &file, &bytes)) {
+			LOG("%s cannot be read", name);
+			return kIOReturnNotReady;
+		}
+		unsigned count = nv_fw_parts((enum amd_nv_fw_file)i, file, bytes, parts);
+		IOReturn err = count != 0 ? kIOReturnSuccess : kIOReturnUnsupported;
+		for (unsigned p = 0; p < count && err == kIOReturnSuccess; p++) {
+			uint32_t size = parts[p].bytes, room = (size + 4095) & ~4095U;
+			if (room > AMD_PSP_IP_FW_BYTES) {
+				err = kIOReturnNoSpace;
+				break;
+			}
+			volatile uint32_t *to = pspWords(AMD_PSP_IP_FW_OFFSET);
+			for (uint32_t w = 0; w < room / 4; w++)
+				to[w] = 4 * w < size ? nv_fw_word(file, parts[p].offset + 4 * w) : 0;
+			uint64_t at = gpuAddress(fPSPOffset + AMD_PSP_IP_FW_OFFSET);
+			uint32_t args[4] = { (uint32_t)at, (uint32_t)(at >> 32), size, parts[p].type };
+			int64_t status = pspCommand(kPSPCommandLoadIPFW, args, 4, reply);
+			LOG("%s: type %u, %u bytes: status 0x%llx", name, parts[p].type, size, (long long)status);
+			if (status != 0)
+				err = kIOReturnIOError;
+		}
+		MinkarAMDFreeFirmware(file, bytes);
+		if (err != kIOReturnSuccess) {
+			LOG("%s: not loaded (0x%x)", name, err);
+			return err;
+		}
+	}
+	int64_t status = pspCommand(kPSPCommandAutoloadRLC, NULL, 0, reply);
+	LOG("the RLC told to load them: status 0x%llx", (long long)status);
+	uint32_t cp = 0, boot = 0;
+	unsigned ms;
+	for (ms = 0; ms < 2000; ms++) {
+		cp = readReg(mmNV_CP_STAT);
+		boot = readReg(mmNV_RLC_RLCS_BOOTLOAD_STATUS);
+		if (cp == 0 && (boot & NV_RLC_RLCS_BOOTLOAD_STATUS__BOOTLOAD_COMPLETE_MASK) != 0)
+			break;
+		IOSleep(1);
+	}
+	bool done = ms < 2000;
+	LOG("the graphics block %s its firmware after %u ms (CP_STAT 0x%x, boot status 0x%x)",
+	    done ? "has" : "does not have", ms, cp, boot);
+	setProperty("MinkarNVGFXFirmware", done);
+	return done ? kIOReturnSuccess : kIOReturnTimeout;
+}
+
+/* The copy engine's ring, as the check below uses it. */
+struct CopyRing {
+	const struct amd_nv_io *io;
+	volatile uint32_t *words, *writeback;	/* writeback: rptr +0, wptr +8, fence +16 */
+	uint64_t writebackAt;
+	uint32_t next, fence;
+};
+
+/* One copy and a fence, waited for up to a second. */
+static bool
+ringCopy(CopyRing *r, MinkarAMDGPU *gpu, uint64_t to, uint64_t from, uint32_t bytes, uint64_t *ns)
+{
+	uint32_t w[11];
+	uint64_t t0, t1;
+	unsigned n = nv_sdma_copy(w, to, from, bytes);
+
+	n += nv_sdma_fence(w + n, r->writebackAt + 16, ++r->fence);
+	for (unsigned i = 0; i < n; i++)
+		r->words[(r->next + i) & (kNVRingWords - 1)] = w[i];
+	r->next += n;
+	r->writeback[2] = r->next << 2;
+	r->writeback[3] = 0;
+	OSSynchronizeIO();
+	gpu->writeReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL, 0);
+	(void)gpu->readReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL);
+	absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
+	r->io->wr(r->io->ctx, mmNV_SDMA0_GFX_RB_WPTR, r->next << 2);
+	r->io->wr(r->io->ctx, mmNV_SDMA0_GFX_RB_WPTR_HI, 0);
+	for (unsigned us = 0; us < 1000000; us++) {
+		gpu->writeReg(mmNV_HDP_READ_CACHE_INVALIDATE, 1);
+		if (r->writeback[4] == r->fence) {
+			absolutetime_to_nanoseconds(mach_absolute_time(), &t1);
+			*ns = t1 - t0;
+			return true;
+		}
+		IODelay(1);
+	}
+	return false;
+}
+
+/*
+ * Step 9: the graphics hub on with 1 MB of system memory in its table, the
+ * copy engine started, and that megabyte copied by it: VRAM to VRAM, system
+ * memory to VRAM and back, each side checked by the CPU, word by word. Then
+ * the engine is halted and the hub put back. Results in MinkarNVCopyTest.
+ */
+IOReturn
+MinkarAMDGPU::nvCopyTest()
+{
+	const struct amd_nv_hub *hub = &amd_nv_gfxhub;
+	struct amd_nv_gart_layout layout;
+	IOReturn err = kIOReturnNoMemory;
+
+	if (!(readReg(mmNV_RLC_RLCS_BOOTLOAD_STATUS) & NV_RLC_RLCS_BOOTLOAD_STATUS__BOOTLOAD_COMPLETE_MASK))
+		return kIOReturnNotReady;
+	if (fWindow == NULL || (uint64_t)kNVToOffset + kNVCopyBytes > fWindow->getLength())
+		return kIOReturnNoSpace;
+	Recorder *rec = (Recorder *)IOMallocZero(sizeof(*rec));
+	IODeviceMemory *range = IODeviceMemory::withSubRange(fWindow, kNVTableOffset,
+	    kNVToOffset + kNVCopyBytes - kNVTableOffset);
+	IOMemoryMap *map = range != NULL ? range->map(kIOMapInhibitCache) : NULL;
+	OSSafeReleaseNULL(range);
+	IOBufferMemoryDescriptor *sys = IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task,
+	    kIODirectionInOut, kNVCopyBytes, 4096);
+	bool wired = sys != NULL && sys->prepare() == kIOReturnSuccess;
+	if (rec == NULL || map == NULL || !wired)
+		goto out;
+	{
+	rec->regs = &fRegs;
+	const struct amd_nv_io saving = { rec, readDirect, writeSaving, pause };
+	const struct amd_nv_io direct = { rec, readDirect, writeDirect, pause };
+	uint8_t *base = (uint8_t *)map->getVirtualAddress();
+	volatile uint64_t *table = (volatile uint64_t *)base;
+	volatile uint32_t *from = (volatile uint32_t *)(base + kNVFromOffset - kNVTableOffset);
+	volatile uint32_t *to = (volatile uint32_t *)(base + kNVToOffset - kNVTableOffset);
+	volatile uint32_t *mem = (volatile uint32_t *)sys->getBytesNoCopy();
+	const uint32_t words = kNVCopyBytes / 4;
+	uint64_t ns[3] = { 0, 0, 0 };
+	uint32_t bad[3] = { 0, 0, 0 };
+	bool ran[3] = { false, false, false };
+
+	if (!nv_gart_place(&direct, hub, kNVGARTBytes, kNVTableOffset, kNVScratchOffset, &layout)) {
+		err = kIOReturnNoSpace;
+		goto out;
+	}
+	for (unsigned i = 0; i < (kNVTableBytes + 4096) / 8; i++)
+		table[i] = 0;
+	for (unsigned i = 0; i < kNVCopyBytes / 4096; i++) {
+		IOByteCount segment = 0;
+		addr64_t physical = sys->getPhysicalSegment((IOByteCount)i * 4096, &segment, kIOMemoryMapperNone);
+		if (physical == 0)
+			goto out;
+		table[i] = nv_gart_pte(physical);
+	}
+	volatile uint32_t *ring = (volatile uint32_t *)(base + kNVRingOffset - kNVTableOffset);
+	for (unsigned i = 0; i < kNVRingWords + 1024; i++)	/* and the write-back page */
+		ring[i] = 0;
+	for (uint32_t i = 0; i < words; i++) {
+		from[i] = (i * 2246822519u) ^ 0x5a5a5a5a;
+		to[i] = 0;
+		mem[i] = (i * 3266489917u) ^ 0x3c3c3c3c;
+	}
+	OSSynchronizeIO();
+	writeReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL, 0);
+	(void)readReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL);
+
+	nv_hub_enable(&saving, hub, &layout);
+	bool answered = nv_flush_tlb(&direct, hub, 0, false);
+	struct amd_nv_sdma_ring setup = { gpuAddress(kNVRingOffset), kNVRingWords,
+	    gpuAddress(kNVWritebackOffset), gpuAddress(kNVWritebackOffset) + 8 };
+	CopyRing r = { &direct, ring, (volatile uint32_t *)((volatile uint8_t *)ring + 4096),
+	    gpuAddress(kNVWritebackOffset), 0, 0 };
+	nv_sdma_reset(&direct);
+	nv_sdma_start(&direct, &setup);
+	LOG("copy engine started: status 0x%x, hub %s", readReg(mmNV_SDMA0_STATUS_REG),
+	    answered ? "answers" : "does not answer");
+
+	ran[0] = answered && ringCopy(&r, this, gpuAddress(kNVToOffset), gpuAddress(kNVFromOffset), kNVCopyBytes, &ns[0]);
+	for (uint32_t i = 0; ran[0] && i < words; i++)
+		bad[0] += to[i] != ((i * 2246822519u) ^ 0x5a5a5a5a);
+	ran[1] = ran[0] && ringCopy(&r, this, gpuAddress(kNVToOffset), layout.start, kNVCopyBytes, &ns[1]);
+	writeReg(mmNV_HDP_READ_CACHE_INVALIDATE, 1);
+	for (uint32_t i = 0; ran[1] && i < words; i++)
+		bad[1] += to[i] != ((i * 3266489917u) ^ 0x3c3c3c3c);
+	for (uint32_t i = 0; i < words; i++)
+		mem[i] = 0;
+	OSSynchronizeIO();
+	ran[2] = ran[1] && ringCopy(&r, this, layout.start, gpuAddress(kNVFromOffset), kNVCopyBytes, &ns[2]);
+	for (uint32_t i = 0; ran[2] && i < words; i++)
+		bad[2] += mem[i] != ((i * 2246822519u) ^ 0x5a5a5a5a);
+
+	uint32_t fault = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS), status = readReg(mmNV_SDMA0_STATUS_REG);
+	uint32_t rptr = readReg(mmNV_SDMA0_GFX_RB_RPTR), wptr = readReg(mmNV_SDMA0_GFX_RB_WPTR);
+	nv_sdma_stop(&direct);
+	for (unsigned i = rec->count; i-- > 0;)
+		writeReg(rec->saved[i].reg, rec->saved[i].value);
+	static const char *const what[3] = { "VRAM to VRAM", "system memory to VRAM", "VRAM to system memory" };
+	bool good = fault == 0;
+	for (unsigned i = 0; i < 3; i++) {
+		LOG("%s: %s, %u of %u words wrong, %llu us", what[i], ran[i] ? "copied" : "not copied", bad[i], words,
+		    (unsigned long long)ns[i] / 1000);
+		good = good && ran[i] && bad[i] == 0;
+	}
+	LOG("faults 0x%x, status 0x%x, pointers %u/%u; %s", fault, status, rptr, wptr, good ? "passed" : "FAILED");
+	setProperty("MinkarNVCopyTest", good);
+	err = good ? kIOReturnSuccess : kIOReturnIOError;
+	}
+out:
+	if (wired)
+		sys->complete();
+	OSSafeReleaseNULL(sys);
+	OSSafeReleaseNULL(map);
+	if (rec != NULL)
+		IOFree(rec, sizeof(*rec));
+	return err;
 }

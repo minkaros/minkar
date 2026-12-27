@@ -163,6 +163,8 @@ private:
 	IOReturn smuSetUp();
 	void pspStart();
 	IOReturn nvHubTest(bool both);	/* MinkarAMDNVMemory.cpp */
+	IOReturn nvLoadGFXFirmware();
+	IOReturn nvCopyTest();
 	static void pspThread(void *gpu, wait_result_t);
 	uint32_t		fPSPFence;
 	bool			fNavi23;

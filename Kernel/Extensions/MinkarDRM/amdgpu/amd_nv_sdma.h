@@ -1,0 +1,144 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ *
+ * Copyright (c) 2026 The Minkar contributors
+ * Part of Minkar.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+ * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+ * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+ * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+ * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+ * SUCH DAMAGE.
+ */
+
+/*
+ * The copy engine of Navi 23 (SDMA 5.2), its first instance and that one's
+ * graphics ring: how it is started and stopped, and the packets of a copy
+ * and a fence (amdgpu's sdma_v5_2.c and navi10_sdma_pkt_open.h, MIT), with
+ * no doorbell: the write pointer goes through its register. Plain C, for
+ * the driver and its host test.
+ */
+
+#ifndef _MINKAR_AMD_NV_SDMA_H
+#define _MINKAR_AMD_NV_SDMA_H
+
+#include "amd_nv_gart.h"
+
+#define NV_SDMA_MAX_COPY	(1u << 22)	/* sdma_v5_2_buffer_funcs */
+
+struct amd_nv_sdma_ring {
+	uint64_t ring;		/* its address in the GPU's space, 256-byte aligned */
+	uint32_t words;		/* a power of two */
+	uint64_t rptr, wptr;	/* where the engine writes and polls them */
+};
+
+#define SRD(reg)	io->rd(io->ctx, mmNV_##reg)
+#define SWR(reg, v)	io->wr(io->ctx, mmNV_##reg, (uint32_t)(v))
+#define SSET(reg, field, v)	SWR(reg, NV_SET(SRD(reg), reg##__##field, v))
+
+/* sdma_v5_2_soft_reset. */
+static inline void
+nv_sdma_reset(const struct amd_nv_io *io)
+{
+	SSET(GRBM_SOFT_RESET, SOFT_RESET_SDMA0, 1);
+	(void)SRD(GRBM_SOFT_RESET);
+	io->usleep(io->ctx, 50);
+	SSET(GRBM_SOFT_RESET, SOFT_RESET_SDMA0, 0);
+	(void)SRD(GRBM_SOFT_RESET);
+	io->usleep(io->ctx, 50);
+}
+
+/* sdma_v5_2_gfx_resume, one instance. */
+static inline void
+nv_sdma_start(const struct amd_nv_io *io, const struct amd_nv_sdma_ring *r)
+{
+	uint32_t cntl, v, order = 0;
+
+	while ((1u << order) < r->words)
+		order++;
+	SWR(SDMA0_SEM_WAIT_FAIL_TIMER_CNTL, 0);
+	cntl = NV_SET(SRD(SDMA0_GFX_RB_CNTL), SDMA0_GFX_RB_CNTL__RB_SIZE, order);
+	SWR(SDMA0_GFX_RB_CNTL, cntl);
+	SWR(SDMA0_GFX_RB_RPTR, 0);
+	SWR(SDMA0_GFX_RB_RPTR_HI, 0);
+	SWR(SDMA0_GFX_RB_WPTR, 0);
+	SWR(SDMA0_GFX_RB_WPTR_HI, 0);
+	SWR(SDMA0_GFX_RB_WPTR_POLL_ADDR_LO, r->wptr);
+	SWR(SDMA0_GFX_RB_WPTR_POLL_ADDR_HI, r->wptr >> 32);
+	SSET(SDMA0_GFX_RB_WPTR_POLL_CNTL, F32_POLL_ENABLE, 1);
+	SWR(SDMA0_GFX_RB_RPTR_ADDR_HI, r->rptr >> 32);
+	SWR(SDMA0_GFX_RB_RPTR_ADDR_LO, r->rptr & 0xfffffffc);
+	cntl = NV_SET(cntl, SDMA0_GFX_RB_CNTL__RPTR_WRITEBACK_ENABLE, 1);
+	SWR(SDMA0_GFX_RB_BASE, r->ring >> 8);
+	SWR(SDMA0_GFX_RB_BASE_HI, r->ring >> 40);
+	SWR(SDMA0_GFX_MINOR_PTR_UPDATE, 1);
+	SWR(SDMA0_GFX_RB_WPTR, 0);
+	SWR(SDMA0_GFX_RB_WPTR_HI, 0);
+	SSET(SDMA0_GFX_DOORBELL, ENABLE, 0);
+	SWR(SDMA0_GFX_DOORBELL_OFFSET, SRD(SDMA0_GFX_DOORBELL_OFFSET));
+	SWR(SDMA0_GFX_MINOR_PTR_UPDATE, 0);
+	v = NV_SET(SRD(SDMA0_CNTL), SDMA0_CNTL__UTC_L1_ENABLE, 1);
+	SWR(SDMA0_CNTL, NV_SET(v, SDMA0_CNTL__MIDCMD_PREEMPT_ENABLE, 1));
+	v = NV_SET(SRD(SDMA0_UTCL1_CNTL), SDMA0_UTCL1_CNTL__RESP_MODE, 3);
+	SWR(SDMA0_UTCL1_CNTL, NV_SET(v, SDMA0_UTCL1_CNTL__REDO_DELAY, 9));
+	/* The caches' default policies for reads and writes. */
+	v = SRD(SDMA0_UTCL1_PAGE) & 0xff0fff;
+	SWR(SDMA0_UTCL1_PAGE, v | 0x00000002 << 12 | 0x00000003 << 14 | NV_SDMA0_UTCL1_PAGE__LLC_NOALLOC_MASK);
+	SSET(SDMA0_F32_CNTL, HALT, 0);
+	SWR(SDMA0_GFX_RB_CNTL, NV_SET(cntl, SDMA0_GFX_RB_CNTL__RB_ENABLE, 1));
+	SSET(SDMA0_GFX_IB_CNTL, IB_ENABLE, 1);
+}
+
+/* sdma_v5_2_enable, off: no ring, and the engine halted. */
+static inline void
+nv_sdma_stop(const struct amd_nv_io *io)
+{
+	SSET(SDMA0_GFX_RB_CNTL, RB_ENABLE, 0);
+	SSET(SDMA0_GFX_IB_CNTL, IB_ENABLE, 0);
+	SSET(SDMA0_F32_CNTL, HALT, 1);
+}
+
+/* At most NV_SDMA_MAX_COPY bytes; seven words. */
+static inline unsigned
+nv_sdma_copy(uint32_t w[7], uint64_t to, uint64_t from, uint32_t bytes)
+{
+	w[0] = 1;	/* SDMA_OP_COPY, linear */
+	w[1] = bytes - 1;
+	w[2] = 0;
+	w[3] = (uint32_t)from;
+	w[4] = (uint32_t)(from >> 32);
+	w[5] = (uint32_t)to;
+	w[6] = (uint32_t)(to >> 32);
+	return 7;
+}
+
+/* Four words. */
+static inline unsigned
+nv_sdma_fence(uint32_t w[4], uint64_t at, uint32_t value)
+{
+	w[0] = 5 | NV_MTYPE_UC << 16;	/* SDMA_OP_FENCE, uncached */
+	w[1] = (uint32_t)at;
+	w[2] = (uint32_t)(at >> 32);
+	w[3] = value;
+	return 4;
+}
+#undef SRD
+#undef SWR
+#undef SSET
+
+#endif
