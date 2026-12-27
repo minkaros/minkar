@@ -106,6 +106,30 @@ static bool png_header_is_plausible(const unsigned char *buffer, size_t length) 
     return true;
 }
 
+/* Minkar: every chunk up to IEND must be in the file (PNG specification,
+   5.3: length, type, data, CRC). libpng reads a chunk's data into a buffer
+   as long as its length field says before it reads a byte of it, and a
+   length past the limit is only a warning when reading: a file of a few
+   kilobytes had 2 GB reserved and cleared for one text chunk. Such a file
+   was not read anyway (its data ends early), so nothing that was read
+   changes. After IEND libpng reads nothing. */
+static bool png_chunks_are_in_file(const unsigned char *buffer, size_t length) {
+    size_t at = 8;
+
+    while (length - at >= 8) {
+        uint64_t size = (uint64_t)png_be32(buffer + at) + 12;
+
+        if (size > length - at) {
+            NSLog(@"PNG chunk %.4s of %u bytes is not read: it passes the end of the file", (const char *)(buffer + at + 4), png_be32(buffer + at));
+            return false;
+        }
+        if (memcmp(buffer + at + 4, "IEND", 4) == 0)
+            break;
+        at += (size_t)size;
+    }
+    return true;
+}
+
 // Load an unpacked image into outData - RGBA 8 bits/pixels
 // Adapted from libpng sample code
 bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int *outHeight, void **outData) {
@@ -113,7 +137,7 @@ bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int 
     png_infop info_ptr;
     unsigned int sig_read = 0;
 
-    if (length <= 0 || !png_header_is_plausible(buffer, (size_t)length))
+    if (length < 8 || !png_header_is_plausible(buffer, (size_t)length) || !png_chunks_are_in_file(buffer, (size_t)length))
         return false;
 	
     /* Create and initialize the png_struct
