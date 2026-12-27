@@ -191,21 +191,30 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
    return result;
 }
 
--(void)parseIcon {
+/* Minkar: NO when the element is not whole (its size, which counts its
+   eight-byte header, is smaller than that or larger than what is left):
+   the size wrapped below 8 and the position went back, without end, and
+   a long one was read past the file. */
+-(BOOL)parseIcon {
    uint32_t type=nextUnsigned32(self);
-   uint32_t length=nextUnsigned32(self)-8;
+   uint32_t elementSize=nextUnsigned32(self);
+   uint32_t length;
    uint32_t width=0;
    uint32_t height=0;
    uint32_t bitsPerPixel=0;
    bool     isMask=FALSE;
    bool     maskFollows=FALSE;
    
+   if(elementSize<8 || elementSize-8>_length-_position)
+    return NO;
+   length=elementSize-8;
+
    //NSLog(@" .icns icon type=%c %c %c %c",type>>24,type>>16,type>>8,type);
 
    // Minkar: icons since API 10.7 hold their larger sizes (ic07 to ic14,
    // icp4 to icp6) as PNG: decoded as PNG, whatever the type.
    static const uint8_t pngSignature[8]={ 0x89,'P','N','G','\r','\n',0x1A,'\n' };
-   if(length>=8 && _position+length<=_length && memcmp(_bytes+_position,pngSignature,8)==0){
+   if(length>=8 && memcmp(_bytes+_position,pngSignature,8)==0){
     NSData         *png=[[NSData alloc] initWithBytes:_bytes+_position length:length];
     O2DataProvider *pngProvider=O2DataProviderCreateWithCFData((CFDataRef)png);
     O2ImageSource_PNG *source=[[O2ImageSource_PNG alloc] initWithDataProvider:pngProvider options:nil];
@@ -219,7 +228,7 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
     O2DataProviderRelease(pngProvider);
     [png release];
     _position+=length;
-    return;
+    return YES;
    }
 
    switch(type){
@@ -535,6 +544,7 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
    }
 
    _position+=length;
+   return YES;
 }
 
 -(O2ICNSNode *)maskNodeForIconNode:(O2ICNSNode *)imageNode {
@@ -557,7 +567,8 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
    uint32_t length=nextUnsigned32(self);
 
    while(_position<_length)
-    [self parseIcon];
+    if(![self parseIcon])
+     break;
 
    O2ICNSNode *iconNode;
    
