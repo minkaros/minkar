@@ -4,17 +4,18 @@
  * Part of Minkar.
  */
 
-/* How deep the text property list readers let a document nest. Private to
+/* How deep the property list readers let a document nest. Private to
    Foundation: not installed.
 
-   The readers themselves do not recurse, but turning an XML document into
-   a property list does, and releasing the result (or what was read when
-   the reader gives up) does too, one call or more for each level. A
-   document nested a million levels deep, a few megabytes, ran out of stack
-   and closed the application; on a thread with a 512 KiB stack about 4700
-   levels of XML were enough. A fixed number of levels would refuse what a thread with a
-   large stack read before, or still let a small stack run out, so the
-   readers look at the stack the thread has left. */
+   The text readers do not recurse, but turning an XML document into a
+   property list does, the binary reader does, and releasing the result
+   (or what was read when the reader gives up) does too, one call or more
+   for each level. A document nested a million levels deep, a few
+   megabytes, ran out of stack and closed the application; on a thread
+   with a 512 KiB stack about 4700 levels of XML were enough. A fixed
+   number of levels would refuse what a thread with a large stack read
+   before, or still let a small stack run out, so the readers look at the
+   stack the thread has left. */
 
 #ifndef NSPROPERTYLISTNESTING_H
 #define NSPROPERTYLISTNESTING_H

@@ -8,6 +8,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import "NSPropertyListReader_binary1.h"
+#import "NSPropertyListNesting.h"
 #import <Foundation/NSData.h>
 #import <Foundation/NSException.h>
 #import <Foundation/NSNull.h>
@@ -38,7 +39,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #define FORMAT "00"
 #define HEADER_SIZE 8
 #define TRAILER_SIZE 32
-#define MAX_NESTING 512
+/* Minkar's own limit: the stack each level of nesting may need, beyond
+   NSPropertyListStackReserve, for reading it (readObject recurses) and
+   releasing it. Measured at 80 bytes a level (the deepest arrays read on
+   threads of 512 KiB, 1 MiB and 4 MiB); twice that, for other shapes of
+   nesting. A fixed 512 levels refused lists read before. As the check is
+   made inside the recursion, the levels already read are counted twice:
+   on the safe side. See NSPropertyListNesting.h. */
+#define NSPropertyListBinaryStackPerLevel 160
 
 typedef struct {
    const uint8_t *bytes;
@@ -306,7 +314,7 @@ static id readContents(Reader *r, uint64_t index) {
 static id readObject(Reader *r, uint64_t index) {
    id result;
 
-   if (index >= r->count || r->reading[index] || r->depth >= MAX_NESTING)
+   if (index >= r->count || r->reading[index] || !NSPropertyListNestingFits(r->depth + 1, NSPropertyListBinaryStackPerLevel))
       return nil;
    if (r->objects[index] != nil)
       return [r->objects[index] retain];
