@@ -580,6 +580,8 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 		return nvCopyTest(false, true);
 	case 12:
 		return nvEngineStart();
+	case 13:
+		return nvCommandTest();
 	default:
 		return kIOReturnBadArgument;
 	}

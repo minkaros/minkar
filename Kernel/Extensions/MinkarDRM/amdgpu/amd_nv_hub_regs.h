@@ -219,6 +219,7 @@ static const struct amd_nv_hub amd_nv_mmhub = {
 #define mmNV_SDMA0_GFX_RB_WPTR_POLL_ADDR_LO	0x01313
 #define mmNV_GRBM_SOFT_RESET	0x02008
 #define mmNV_GRBM_STATUS2	0x02002
+#define mmNV_GRBM_SCRATCH_REG0	0x02040
 #define mmNV_CP_STAT	0x021a0
 #define mmNV_RLC_RLCS_BOOTLOAD_STATUS	0x0ee8d
 #define mmNV_IH_RB_CNTL	0x01120

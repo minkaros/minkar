@@ -544,8 +544,10 @@ MinkarAMDGPU::nvEntry(unsigned vmid, uint64_t va, bool make)
 	return p != NULL ? p + nv_vm_index(va, 0) : NULL;
 }
 
+/* memory's pages from offset, or VRAM's; commands: the GPU may run them. */
 IOReturn
-MinkarAMDGPU::nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset, IOMemoryDescriptor *memory)
+MinkarAMDGPU::nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset, IOMemoryDescriptor *memory,
+    bool commands)
 {
 	IOReturn err = kIOReturnSuccess;
 
@@ -562,7 +564,7 @@ MinkarAMDGPU::nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset,
 			else
 				pte = nv_vm_pte_system(physical);
 		} else
-			pte = nv_vm_pte_vram(&fNV->layout, offset + done, false);
+			pte = nv_vm_pte_vram(&fNV->layout, offset + done, commands);
 		volatile uint64_t *entry = err == kIOReturnSuccess ? nvEntry(vmid, va + done, true) : NULL;
 		if (entry != NULL)
 			*entry = pte;

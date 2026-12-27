@@ -53,6 +53,7 @@ struct minkar_atom;
 struct MinkarNVInterrupts;
 struct CopyRing;
 struct MinkarNVEngine;
+struct MinkarNVTestClient;
 struct amd_nv_gart_layout;
 
 class MinkarAMDGPU : public IOService
@@ -175,6 +176,9 @@ private:
 	bool nvIsolationTest(struct CopyRing *r, const struct amd_nv_gart_layout *layout, volatile uint8_t *vram);
 	/* Its clients (MinkarAMDNVEngine.cpp). */
 	IOReturn nvEngineStart();
+	IOReturn nvCommandTest();	/* MinkarAMDNVCommands.cpp */
+	IOReturn nvRunCommands(struct MinkarNVTestClient *client, uint32_t *w, unsigned n);
+	bool nvStillCopies(struct MinkarNVTestClient *client, unsigned number);
 	void nvEngineStop();
 	IOReturn nvRun(uint32_t *w, unsigned n);
 	IOReturn nvCopy(uint64_t dst, uint64_t src, uint64_t bytes, uint64_t *ns);
@@ -186,7 +190,8 @@ private:
 	volatile uint64_t *nvEntry(unsigned vmid, uint64_t va, bool make);
 	IOReturn nvCreateVM(unsigned *vmid);
 	void nvDestroyVM(unsigned vmid);
-	IOReturn nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset, IOMemoryDescriptor *memory);
+	IOReturn nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset, IOMemoryDescriptor *memory,
+	    bool commands = false);
 	void nvUnmap(unsigned vmid, uint64_t va, uint64_t bytes);
 	bool gartOn() { return fGART.on || fNV != NULL; }
 	bool nvInterruptsOn(struct MinkarNVInterrupts *in);

@@ -201,6 +201,30 @@ nv_sdma_fill(uint32_t w[5], uint64_t to, uint32_t value, uint32_t bytes)
 	return 5;
 }
 
+/* A register written; three words (sdma_v5_2_ring_emit_wreg). */
+static inline unsigned
+nv_sdma_write_register(uint32_t w[3], uint32_t reg, uint32_t value)
+{
+	w[0] = 14 | 0xfu << 28;	/* SDMA_OP_SRBM_WRITE, all four bytes */
+	w[1] = reg;
+	w[2] = value;
+	return 3;
+}
+
+/* Nothing after it until the word at an address is value; six words
+ * (sdma_v5_2_ring_emit_pipeline_sync). */
+static inline unsigned
+nv_sdma_wait(uint32_t w[6], uint64_t at, uint32_t value)
+{
+	w[0] = 8 | 3u << 28 | 1u << 31;	/* SDMA_OP_POLL_REGMEM: equal, memory */
+	w[1] = (uint32_t)at & 0xfffffffc;
+	w[2] = (uint32_t)(at >> 32);
+	w[3] = value;
+	w[4] = 0xffffffff;
+	w[5] = 0xfffu << 16 | 4;	/* again and again */
+	return 6;
+}
+
 /* sdma_v5_2_set_trap_irq_state. */
 static inline void
 nv_sdma_trap_enable(const struct amd_nv_io *io, int on)

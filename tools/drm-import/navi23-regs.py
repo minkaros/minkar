@@ -103,7 +103,7 @@ GC_REGS = [
     ('SDMA0_GFX_IB_CNTL', ['IB_ENABLE']), ('SDMA0_GFX_DOORBELL', ['ENABLE']),
     ('SDMA0_GFX_DOORBELL_OFFSET', []), ('SDMA0_GFX_MINOR_PTR_UPDATE', []),
     ('SDMA0_GFX_RB_WPTR_POLL_ADDR_HI', []), ('SDMA0_GFX_RB_WPTR_POLL_ADDR_LO', []),
-    ('GRBM_SOFT_RESET', ['SOFT_RESET_SDMA0']), ('GRBM_STATUS2', []), ('CP_STAT', []),
+    ('GRBM_SOFT_RESET', ['SOFT_RESET_SDMA0']), ('GRBM_STATUS2', []), ('GRBM_SCRATCH_REG0', []), ('CP_STAT', []),
     ('RLC_RLCS_BOOTLOAD_STATUS', ['BOOTLOAD_COMPLETE']),
 ]
 # The interrupt ring (IH), and how the bus passes it on.

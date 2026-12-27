@@ -22,7 +22,7 @@ SRCS = lkpi_xnu.cpp atom_glue.c atom_glue_fw.c amd_psp.c atom.c MinkarAMDDevice.
 	MinkarAMDFramebuffer.cpp MinkarAMDDMA.cpp MinkarAMDGART.cpp MinkarAMDUserClient.cpp minkar_vram.c \
 	MinkarAMDFirmware.cpp MinkarAMDGFX.cpp MinkarAMDNode.cpp MinkarAMDDCN.cpp \
 	MinkarAMDFramebufferDCN.cpp MinkarAMDDCNI2C.cpp MinkarAMDDMCUB.cpp \
-	MinkarAMDDCNClocks.cpp MinkarAMDDCNAudio.cpp MinkarAMDPSP.cpp MinkarAMDNVMemory.cpp MinkarAMDNVEngine.cpp \
+	MinkarAMDDCNClocks.cpp MinkarAMDDCNAudio.cpp MinkarAMDPSP.cpp MinkarAMDNVMemory.cpp MinkarAMDNVEngine.cpp MinkarAMDNVCommands.cpp \
 	MinkarAMDDCNState.cpp
 
 CFLAGS = -Wno-implicit-int-conversion -Wno-sign-conversion -Wno-format-zero-length \
