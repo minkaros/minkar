@@ -50,7 +50,11 @@ CHIP = ('_Sienna_Cichlid', '_gc_10_3')
 REGS = [
     ('GRBM_CNTL', ['READ_TIMEOUT']), ('GRBM_STATUS', ['GUI_ACTIVE']),
     ('GRBM_GFX_CNTL', ['PIPEID', 'MEID', 'VMID', 'QUEUEID']),
-    ('GRBM_GFX_INDEX', ['INSTANCE_BROADCAST_WRITES', 'SA_BROADCAST_WRITES', 'SE_BROADCAST_WRITES']),
+    ('GRBM_GFX_INDEX', ['INSTANCE_BROADCAST_WRITES', 'SA_BROADCAST_WRITES', 'SE_BROADCAST_WRITES',
+                        'SA_INDEX', 'SE_INDEX']),
+    ('CC_RB_BACKEND_DISABLE', ['BACKEND_DISABLE']), ('GC_USER_RB_BACKEND_DISABLE', []),
+    ('CC_GC_SHADER_ARRAY_CONFIG', ['INACTIVE_WGPS']), ('GC_USER_SHADER_ARRAY_CONFIG', ['INACTIVE_WGPS']),
+    ('CGTS_TCC_DISABLE_gc_10_3', []), ('CGTS_USER_TCC_DISABLE_gc_10_3', []), ('GB_ADDR_CONFIG', []),
     ('GRBM_CAM_INDEX', []), ('GRBM_CAM_DATA', ['CAM_ADDR', 'CAM_REMAPADDR']), ('GRBM_CAM_DATA_UPPER', []),
     ('VGT_TF_RING_SIZE_UMD', []), ('VGT_TF_RING_SIZE_Sienna_Cichlid', []),
     ('VGT_TF_MEMORY_BASE_UMD', []), ('VGT_TF_MEMORY_BASE_Sienna_Cichlid', []),
@@ -89,8 +93,10 @@ FIELDS = [
     'PWRBRK_STALL_PATTERN_CTRL__PWRBRK_STEP_INTERVAL', 'PWRBRK_STALL_PATTERN_CTRL__PWRBRK_BEGIN_STEP',
     'PWRBRK_STALL_PATTERN_CTRL__PWRBRK_END_STEP', 'PWRBRK_STALL_PATTERN_CTRL__PWRBRK_THROTTLE_PATTERN_BIT_NUMS',
     'GC_THROTTLE_CTRL__PWRBRK_STALL_EN', 'GC_THROTTLE_CTRL__PATTERN_MODE', 'GC_THROTTLE_CTRL__RELEASE_STEP_INTERVAL',
-    'DIDT_SQ_THROTTLE_CTRL__PWRBRK_STALL_EN',
+    'DIDT_SQ_THROTTLE_CTRL__PWRBRK_STALL_EN', 'CGTS_TCC_DISABLE__TCC_DISABLE', 'CGTS_TCC_DISABLE__HI_TCC_DISABLE',
 ]
+# The bus interface's: the memory's size and the chip's revision.
+BUS = [('RCC_DEV0_EPF0_RCC_CONFIG_MEMSIZE', []), ('RCC_DEV0_EPF0_STRAP0', ['STRAP_ATI_REV_ID_DEV0_F0'])]
 IN_HUB_REGS = ('GRBM_SOFT_RESET',)
 
 
@@ -130,6 +136,11 @@ def run(source):
             n = '%s__%s' % (name, f)
             fields.append((n, masks[n + '__SHIFT'], masks[n + '_MASK']))
     fields += [(n, masks[n + '__SHIFT'], masks[n + '_MASK']) for n in FIELDS]
+    bus = os.path.join(inc, 'asic_reg', 'nbio', 'nbio_2_3')
+    where, bits = defines(bus + '_offset.h'), defines(bus + '_sh_mask.h')
+    for name, names in BUS:
+        regs.append((name, bases['NBIO_BASE__INST0_SEG%d' % where['mm' + name + '_BASE_IDX']] + where['mm' + name]))
+        fields += [('%s__%s' % (name, f), bits['%s__%s__SHIFT' % (name, f)], bits['%s__%s_MASK' % (name, f)]) for f in names]
     regs += [(n + '_INDEX', offsets['ix' + n]) for n in INDIRECT]
     text = open(code).read()
     m = re.search(r'golden_settings_gc_10_3_4\[\] = \{(.*?)\n\};', text, re.S)

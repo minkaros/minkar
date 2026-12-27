@@ -185,6 +185,7 @@ private:
 	/* The graphics engine (MinkarAMDNVGraphics.cpp). */
 	IOReturn nvGraphicsStart();
 	bool nvGraphicsRing();
+	bool nvGraphicsDescribe();
 	IOReturn nvGraphicsSubmit(uint32_t *w, unsigned n);
 	IOReturn nvGraphicsRun(unsigned vmid, uint64_t at, uint32_t words, uint64_t *ns);
 	void nvGraphicsRecover(uint32_t contexts);

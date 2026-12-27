@@ -39,6 +39,7 @@
 #include "MinkarAMDNV.h"
 #include "amd_nv_sdma.h"
 #include "amd_nv_gfx.h"
+#include "amd_nv_gfx_info.h"
 
 #define LOG(fmt, ...)	IOLog("MinkarAMDGPU: graphics: " fmt "\n", ##__VA_ARGS__)
 
@@ -152,6 +153,62 @@ MinkarAMDGPU::nvGraphicsRing()
 	return e->gfxOn;
 }
 
+/* What the engine has, said in MinkarGFXConfig for the clients' drivers.
+ * Called with fDMALock held, the engine on. */
+bool
+MinkarAMDGPU::nvGraphicsDescribe()
+{
+	MinkarNVEngine *e = fNV;
+	struct amd_nv_gfx_info info;
+	uint32_t *table = (uint32_t *)IOMallocData(NV_DISCOVERY_BYTES);
+	uint64_t memory = (uint64_t)readReg(mmNV_RCC_DEV0_EPF0_RCC_CONFIG_MEMSIZE) << 20;
+
+	if (table == NULL || memory <= NV_DISCOVERY_FROM_END) {
+		if (table != NULL)
+			IOFreeData(table, NV_DISCOVERY_BYTES);
+		return false;
+	}
+	MinkarAMDVRAMAccess(&fRegs, memory - NV_DISCOVERY_FROM_END, table, NV_DISCOVERY_BYTES / 4, false);
+	int why = nv_gfx_discovery((const uint8_t *)table, &info);
+	IOFreeData(table, NV_DISCOVERY_BYTES);
+	if (why != 0) {
+		LOG("the card's table of its parts is not right (%d)", why);
+		return false;
+	}
+	nv_gfx_units(&e->io, &info);
+	uint32_t revision = NV_GET(readReg(mmNV_RCC_DEV0_EPF0_STRAP0), RCC_DEV0_EPF0_STRAP0__STRAP_ATI_REV_ID_DEV0_F0);
+	const struct { const char *key; uint32_t value; } numbers[] = {
+		{ "RevisionID", revision }, { "ShaderEngines", info.engines }, { "ShaderArraysPerEngine", info.arrays_per_engine },
+		{ "ComputeUnitsPerArray", info.cus_per_array }, { "ComputeUnits", info.cus },
+		{ "BackendsPerEngine", info.rbs_per_engine }, { "Backends", info.rbs }, { "BackendMask", info.rb_mask },
+		{ "L2Caches", info.l2_caches }, { "L2CachesDisabled", info.l2_disabled }, { "AddrConfig", info.addr_config },
+		{ "VectorRegisters", info.vgprs }, { "GeometryThreads", info.gs_threads },
+		{ "GeometryTableDepth", info.gs_table_depth }, { "GeometryBufferDepth", info.gs_buffer_depth },
+		{ "DoubleOffchipBuffers", info.double_offchip }, { "WaveSize", info.wave_size },
+	};
+	OSDictionary *d = OSDictionary::withCapacity(18);
+	if (d == NULL)
+		return false;
+	for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++) {
+		OSNumber *n = OSNumber::withNumber(numbers[i].value, 32);
+		if (n != NULL) {
+			d->setObject(numbers[i].key, n);
+			n->release();
+		}
+	}
+	OSData *cu = OSData::withBytes(info.cu_mask, sizeof(info.cu_mask));
+	if (cu != NULL) {
+		d->setObject("ComputeUnitMasks", cu);
+		cu->release();
+	}
+	setProperty("MinkarGFXConfig", d);
+	d->release();
+	LOG("%u engines of %u arrays, %u compute units, %u render backends (0x%x), %u L2 caches (0x%x off), "
+	    "GB_ADDR_CONFIG 0x%08x, revision %u", info.engines, info.arrays_per_engine, info.cus, info.rbs, info.rb_mask,
+	    info.l2_caches, info.l2_disabled, info.addr_config, revision);
+	return true;
+}
+
 IOReturn
 MinkarAMDGPU::nvGraphicsStart()
 {
@@ -168,6 +225,8 @@ MinkarAMDGPU::nvGraphicsStart()
 		    (unsigned long long)(nowNS() - t0) / 1000, readReg(mmNV_GRBM_STATUS), readReg(mmNV_GRBM_STATUS2),
 		    e->writeback[kGFXReadPointer]);
 		setProperty("MinkarNVGraphics", on);
+		if (on && !nvGraphicsDescribe())
+			LOG("the engine is not described: no driver can use it");
 	}
 	IOLockUnlock(fDMALock);
 	return on ? kIOReturnSuccess : kIOReturnIOError;
