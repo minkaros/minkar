@@ -12,6 +12,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSFont.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSParagraphStyle.h>
+#import <AppKit/NSTextTableBlock.h>
+#import <AppKit/NSTextTable.h>
 #import <AppKit/NSStringDrawer.h>
 #import <AppKit/NSTextAttachment.h>
 #import <AppKit/NSRichTextReader.h>
@@ -497,9 +499,51 @@ static NSError *readError(NSInteger code) {
    return 0;
 }
 
+/* Minkar: whether the paragraph at index is in the block (or, with a
+   table, in one of its cells). */
+static BOOL paragraphIsInBlock(NSAttributedString *self,NSUInteger index,id block,BOOL table) {
+   NSParagraphStyle *style=[self attribute:NSParagraphStyleAttributeName atIndex:index effectiveRange:NULL];
+
+   for(NSTextBlock *each in [style textBlocks]){
+    if(each==block)
+     return YES;
+    if(table && [each isKindOfClass:[NSTextTableBlock class]] && [(NSTextTableBlock *)each table]==block)
+     return YES;
+   }
+   return NO;
+}
+
+/* The paragraphs around index that are all in the block: the range of
+   the block (or the table) there, {NSNotFound, 0} when index is not in
+   it. */
+static NSRange rangeOfParagraphsInBlock(NSAttributedString *self,id block,NSUInteger index,BOOL table) {
+   NSString  *string=[self string];
+   NSUInteger length=[string length];
+   NSRange    paragraph,result;
+
+   if(block==nil || index>=length)
+    return NSMakeRange(NSNotFound,0);
+   paragraph=[string paragraphRangeForRange:NSMakeRange(index,0)];
+   if(!paragraphIsInBlock(self,paragraph.location,block,table))
+    return NSMakeRange(NSNotFound,0);
+   result=paragraph;
+   while(result.location>0){
+    paragraph=[string paragraphRangeForRange:NSMakeRange(result.location-1,0)];
+    if(paragraph.location>=result.location || !paragraphIsInBlock(self,paragraph.location,block,table))
+     break;
+    result=NSUnionRange(result,paragraph);
+   }
+   while(NSMaxRange(result)<length){
+    paragraph=[string paragraphRangeForRange:NSMakeRange(NSMaxRange(result),0)];
+    if(NSMaxRange(paragraph)<=NSMaxRange(result) || !paragraphIsInBlock(self,paragraph.location,block,table))
+     break;
+    result=NSUnionRange(result,paragraph);
+   }
+   return result;
+}
+
 -(NSRange)rangeOfTextBlock:(NSTextBlock *)block atIndex:(NSUInteger)index {
-   NSUnimplementedMethod();
-   return NSMakeRange(0,0);
+   return rangeOfParagraphsInBlock(self,block,index,NO);
 }
 
 -(NSRange)rangeOfTextList:(NSTextList *)list atIndex:(NSUInteger)index {
@@ -508,8 +552,7 @@ static NSError *readError(NSInteger code) {
 }
 
 -(NSRange)rangeOfTextTable:(NSTextTable *)table atIndex:(NSUInteger)index {
-   NSUnimplementedMethod();
-   return NSMakeRange(0,0);
+   return rangeOfParagraphsInBlock(self,table,index,YES);
 }
 
 #pragma mark -

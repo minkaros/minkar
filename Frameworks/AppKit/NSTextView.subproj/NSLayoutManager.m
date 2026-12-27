@@ -33,6 +33,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import "NSRulerMarker+NSTextExtensions.h"
 #import "NSBidiHelper.h"
+#import "NSTextTable/NSTextBlockLayout.h"
 
 typedef struct {
    NSRect  rect;
@@ -715,6 +716,15 @@ static char usesDefaultHyphenationKey;
     }
    }
 
+   /* Minkar: with the bounds of the text blocks laid out in it (their
+      padding, borders and margins), unless one is as wide as a container
+      with no limit. */
+   for(_NSTextBlockRecord *record in [self _textBlockRecords])
+    if(record->_hasBoundsRect && record->_container==container && NSWidth(record->_boundsRect)<NSTextBlockUnboundedWidth){
+     result=assignFirst?record->_boundsRect:NSUnionRect(result,record->_boundsRect);
+     assignFirst=NO;
+    }
+
 #if DEBUG_usedRectForTextContainer
       NSLog(@"result: %@", NSStringFromRect(result));
       NSLog(@"result.size.width: %f", result.size.width);
@@ -779,6 +789,32 @@ static char usesDefaultHyphenationKey;
 
    fragment->rect=rect;
    fragment->usedRect=usedRect;
+}
+
+/* Minkar: moves the line fragments laid out for the glyphs (and the text
+   blocks inside them) down by dy: a table cell aligned to the middle or
+   the bottom of its row. */
+-(void)_moveLaidOutGlyphRange:(NSRange)range by:(CGFloat)dy {
+   NSUInteger index=range.location;
+
+   if(dy==0)
+    return;
+   while(index<NSMaxRange(range)){
+    NSRange          effective;
+    NSGlyphFragment *fragment=fragmentAtGlyphIndex(self,index,&effective);
+
+    if(fragment==NULL || effective.length==0){
+     index++;
+     continue;
+    }
+    if(effective.location>=range.location && NSMaxRange(effective)<=NSMaxRange(range)){
+     fragment->rect.origin.y+=dy;
+     fragment->usedRect.origin.y+=dy;
+     fragment->location.y+=dy;
+    }
+    index=NSMaxRange(effective);
+   }
+   [self _moveTextBlockRecordsInRange:range by:dy];
 }
 
 -(void)setLocation:(NSPoint)location forStartOfGlyphRange:(NSRange)range {
@@ -1532,6 +1568,9 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
     unsigned         limit=NSMaxRange(characterRange);
     BOOL             isFlipped=[[NSGraphicsContext currentContext] isFlipped];
     float            usedHeight=[self usedRectForTextContainer:container].size.height;
+
+    /* Minkar: text blocks' backgrounds and borders, under the text's. */
+    [self _drawTextBlocksForGlyphRange:glyphRange atPoint:origin usedHeight:usedHeight];
 
     while(location<limit){
      NSRange          effectiveRange;
