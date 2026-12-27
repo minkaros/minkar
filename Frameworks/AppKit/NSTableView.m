@@ -154,6 +154,8 @@ static char dataSourceWatcherKey;
     _selectedColumns = [[NSMutableArray alloc] init];
     _editedColumn = -1;
     _editedRow = -1;
+    _clickedColumn = -1;
+    _clickedRow = -1;
     _numberOfRows = -1;
     _draggingRow = -1;
 
@@ -190,6 +192,8 @@ static char dataSourceWatcherKey;
     _selectedColumns = [[NSMutableArray alloc] init];
     _editedColumn = -1;
     _editedRow = -1;
+    _clickedColumn = -1;
+    _clickedRow = -1;
     _numberOfRows = -1;
     _draggingRow = -1;
 
@@ -1908,6 +1912,18 @@ static NSUInteger selectionNoteDeferred;
     return [_dataSource respondsToSelector:@selector(tableView:setObjectValue:forTableColumn:row:)];
 }
 
+/* The row and the column under the click of a contextual menu are the
+   clicked ones too, -1 where there is none: the menu's delegate and its
+   items' actions ask for them (NSTableView, clickedRow). They stayed the
+   last ones the left button had clicked, of a row that could be gone. */
+-(NSMenu *)menuForEvent:(NSEvent *)event {
+    NSPoint location = [self convertPoint:[event locationInWindow] fromView:nil];
+
+    _clickedColumn = [self columnAtPoint:location];
+    _clickedRow = [self rowAtPoint:location];
+    return [super menuForEvent:event];
+}
+
 -(void)mouseDown:(NSEvent *)event {
     NSPoint location = [self convertPoint:[event locationInWindow] fromView:nil];
     NSInteger numberOfRows=[self numberOfRows];
@@ -1926,9 +1942,10 @@ static NSUInteger selectionNoteDeferred;
         return;
     }
 
-    NSTableColumn *clickedColumnObject = [_tableColumns objectAtIndex:_clickedColumn];
+    /* None right of the last column: the click is still on the row. */
+    NSTableColumn *clickedColumnObject = (_clickedColumn >= 0) ? [_tableColumns objectAtIndex:_clickedColumn] : nil;
 
-    if(![self delegateShouldSelectTableColumn:clickedColumnObject])
+    if(clickedColumnObject != nil && ![self delegateShouldSelectTableColumn:clickedColumnObject])
      return;
     if(![self delegateShouldSelectRow:_clickedRow])
      return;
@@ -2081,9 +2098,9 @@ static NSUInteger selectionNoteDeferred;
     else if ([event clickCount] == 2) {
        // nb this logic was backwards previously
 
-       id binder=[[_tableColumns objectAtIndex:_clickedColumn] _binderForBinding:@"value" create:NO];
+       id binder=[clickedColumnObject _binderForBinding:@"value" create:NO];
        BOOL interpretedAsEdit=NO;
-       if ([[_tableColumns objectAtIndex:_clickedColumn] isEditable])
+       if ([clickedColumnObject isEditable])
        {
           if ([self dataSourceCanSetObjectValue] ||
               [binder allowsEditingForRow:_clickedRow]) {
