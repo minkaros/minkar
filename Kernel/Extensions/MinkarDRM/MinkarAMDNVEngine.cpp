@@ -39,6 +39,7 @@
 #include "MinkarAMDGPU.h"
 #include "MinkarAMDNV.h"
 #include "amd_nv_sdma.h"
+#include "amd_nv_gfx.h"
 #include "amd_nv_ih.h"
 #include "amd_si_vm.h"		/* si_vm_range_ok: the interface's address range */
 
@@ -287,6 +288,10 @@ MinkarAMDGPU::nvEngineStop()
 
 	if (e == NULL)
 		return;
+	if (e->gfxOn) {
+		e->gfxOn = false;
+		(void)nv_gfx_enable(&e->io, 0);
+	}
 	nv_sdma_stop(&e->io);
 	if (e->listening) {
 		nv_ih_stop(&e->io);

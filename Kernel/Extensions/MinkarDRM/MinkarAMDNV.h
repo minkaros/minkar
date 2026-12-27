@@ -47,7 +47,10 @@ enum {
 	/* The copy engine's ring, and what it writes for the CPU. */
 	kNVRingOffset = 180 << 20, kNVRingWords = 1024,
 	kNVWritebackOffset = kNVRingOffset + 4096,
-	kNVEngineEnd = kNVWritebackOffset + 4096,
+	/* The graphics engine's (R4), and the clear state's commands. */
+	kNVGFXRingOffset = kNVWritebackOffset + 4096, kNVGFXRingWords = 4096,
+	kNVGFXClearOffset = kNVGFXRingOffset + kNVGFXRingWords * 4,
+	kNVEngineEnd = kNVGFXClearOffset + 4096,
 	kNVIHBytes = 64 << 10,
 };
 
@@ -67,7 +70,8 @@ struct MinkarNVEngine {
 	IOMemoryMap *		map;		/* the table to the write-back page */
 	volatile uint64_t *	table;		/* the GART's, one entry a page */
 	volatile uint32_t *	ring;
-	volatile uint32_t *	writeback;	/* read pointer +0, write pointer +8, fence +16 */
+	volatile uint32_t *	writeback;	/* read pointer +0, write pointer +8, fence +16; the
+						 * graphics ring's at +64, +72 and +80 */
 	IOBufferMemoryDescriptor *system;	/* the interrupt ring, its write pointer, the bus's page */
 	struct MinkarNVInterrupts *interrupts;
 	IOLock *		flushLock;	/* the hubs' invalidations, one at a time */
@@ -77,7 +81,30 @@ struct MinkarNVEngine {
 	uint64_t		directory[16];	/* each context's top table in VRAM; 0: free */
 	bool			listening;	/* its interrupts come */
 	bool			on;
+	uint64_t		gfxNext;	/* the graphics ring's words, as next */
+	uint32_t		gfxFence;
+	uint32_t		gfxResets;
+	bool			gfxOn;
 };
+
+/* The checks' own clients (MinkarAMDNVCommands.cpp): each has its context
+ * and three pages of VRAM at kNVTestAddress, the first for commands. */
+enum { kTestCommands, kTestSource, kTestTarget, kTestPages, kTestWords = 1024, kTestClients = 2 };
+#define kNVTestAddress	0x100000ull
+
+struct MinkarNVTestClient {
+	unsigned vmid;
+	uint64_t offset;	/* its pages in VRAM */
+	bool made;
+	volatile uint32_t *page[kTestPages];
+};
+
+/* What a client's page holds. */
+static inline uint32_t
+nvTestWord(unsigned client, unsigned i)
+{
+	return (i * 2654435761u) ^ ((client + 1) * 0x11111111u);
+}
 
 /* The type a program opens the user client with while only administrators'
  * checks may use it (MinkarAMDUserClient::start). */

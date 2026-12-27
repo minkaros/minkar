@@ -582,6 +582,12 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 		return nvEngineStart();
 	case 13:
 		return nvCommandTest();
+	case 14:
+		return nvGraphicsTest();
+	case 15:
+		return nvGraphicsIsolationTest();
+	case 16:
+		return nvGraphicsHangTest();
 	default:
 		return kIOReturnBadArgument;
 	}

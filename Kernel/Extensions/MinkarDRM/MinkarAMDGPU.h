@@ -177,9 +177,21 @@ private:
 	/* Its clients (MinkarAMDNVEngine.cpp). */
 	IOReturn nvEngineStart();
 	IOReturn nvCommandTest();	/* MinkarAMDNVCommands.cpp */
+	IOReturn nvMakeTestClients(struct MinkarNVTestClient *client);
+	void nvDropTestClients(struct MinkarNVTestClient *client);
 	IOReturn nvRunCommands(struct MinkarNVTestClient *client, uint32_t *w, unsigned n);
 	bool nvStillCopies(struct MinkarNVTestClient *client, unsigned number);
 	void nvEngineStop();
+	/* The graphics engine (MinkarAMDNVGraphics.cpp). */
+	IOReturn nvGraphicsStart();
+	bool nvGraphicsRing();
+	IOReturn nvGraphicsSubmit(uint32_t *w, unsigned n);
+	IOReturn nvGraphicsRun(unsigned vmid, uint64_t at, uint32_t words, uint64_t *ns);
+	void nvGraphicsRecover(uint32_t contexts);
+	bool nvStillWrites(struct MinkarNVTestClient *client, unsigned number);
+	IOReturn nvGraphicsTest();
+	IOReturn nvGraphicsIsolationTest();
+	IOReturn nvGraphicsHangTest();
 	IOReturn nvRun(uint32_t *w, unsigned n);
 	void nvRecover();
 	IOReturn nvCopy(uint64_t dst, uint64_t src, uint64_t bytes, uint64_t *ns);

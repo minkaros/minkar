@@ -39,20 +39,44 @@
 
 #define LOG(fmt, ...)	IOLog("MinkarAMDGPU: commands: " fmt "\n", ##__VA_ARGS__)
 
-enum { kPageCommands, kPageSource, kPageTarget, kTestPages, kPageWords = 1024, kTestClients = 2, kHangs = 3 };
-static const uint64_t kTestAddress = 0x100000;
+enum { kHangs = 3 };
 
-struct MinkarNVTestClient {
-	unsigned vmid;
-	uint64_t offset;	/* its pages in VRAM */
-	bool made, mapped;
-	volatile uint32_t *page[kTestPages];
-};
-
-static uint32_t
-testWord(unsigned client, unsigned i)
+/* kTestClients of them; dropped by nvDropTestClients, also after an error. */
+IOReturn
+MinkarAMDGPU::nvMakeTestClients(MinkarNVTestClient *client)
 {
-	return (i * 2654435761u) ^ ((client + 1) * 0x11111111u);
+	IOReturn err = kIOReturnSuccess;
+
+	for (unsigned c = 0; err == kIOReturnSuccess && c < kTestClients; c++) {
+		MinkarNVTestClient *t = &client[c];
+		err = nvCreateVM(&t->vmid);
+		if (err == kIOReturnSuccess)
+			err = createBuffer(kTestPages * 4096, &t->offset);
+		t->made = err == kIOReturnSuccess;
+		if (err == kIOReturnSuccess)
+			err = nvMap(t->vmid, kNVTestAddress, 4096, t->offset, NULL, true);
+		if (err == kIOReturnSuccess)
+			err = nvMap(t->vmid, kNVTestAddress + 4096, (kTestPages - 1) * 4096, t->offset + 4096, NULL);
+		for (unsigned p = 0; err == kIOReturnSuccess && p < kTestPages; p++) {
+			t->page[p] = (volatile uint32_t *)vramPointer(t->offset + p * 4096, 4096);
+			if (t->page[p] == NULL)
+				err = kIOReturnNoMemory;
+		}
+		for (unsigned i = 0; err == kIOReturnSuccess && i < kTestWords; i++)
+			t->page[kTestSource][i] = nvTestWord(c, i);
+	}
+	return err;
+}
+
+void
+MinkarAMDGPU::nvDropTestClients(MinkarNVTestClient *client)
+{
+	for (unsigned c = 0; c < kTestClients; c++) {
+		if (client[c].vmid != 0)
+			nvDestroyVM(client[c].vmid);
+		if (client[c].made)
+			destroyBuffer(client[c].offset, kTestPages * 4096);
+	}
 }
 
 /* n words of commands (room to round them to eight), run in the client's
@@ -65,9 +89,9 @@ MinkarAMDGPU::nvRunCommands(MinkarNVTestClient *c, uint32_t *w, unsigned n)
 	while (n & 7)
 		w[n++] = 0;
 	for (unsigned i = 0; i < n; i++)
-		c->page[kPageCommands][i] = w[i];
+		c->page[kTestCommands][i] = w[i];
 	return nvRun(ring, nv_sdma_indirect(ring, (uint32_t)fNV->next, c->vmid,
-	    kTestAddress + kPageCommands * 4096, n));
+	    kNVTestAddress + kTestCommands * 4096, n));
 }
 
 /* The client copies its page: whether every word is there. */
@@ -77,12 +101,12 @@ MinkarAMDGPU::nvStillCopies(MinkarNVTestClient *c, unsigned client)
 	uint32_t w[8];
 	unsigned wrong = 0;
 
-	for (unsigned i = 0; i < kPageWords; i++)
-		c->page[kPageTarget][i] = 0;
-	IOReturn err = nvRunCommands(c, w, nv_sdma_copy(w, kTestAddress + kPageTarget * 4096,
-	    kTestAddress + kPageSource * 4096, 4096));
-	for (unsigned i = 0; i < kPageWords; i++)
-		wrong += c->page[kPageTarget][i] != testWord(client, i);
+	for (unsigned i = 0; i < kTestWords; i++)
+		c->page[kTestTarget][i] = 0;
+	IOReturn err = nvRunCommands(c, w, nv_sdma_copy(w, kNVTestAddress + kTestTarget * 4096,
+	    kNVTestAddress + kTestSource * 4096, 4096));
+	for (unsigned i = 0; i < kTestWords; i++)
+		wrong += c->page[kTestTarget][i] != nvTestWord(client, i);
 	if (err != kIOReturnSuccess || wrong != 0)
 		LOG("client %u's copy: 0x%x, %u words wrong", client + 1, err, wrong);
 	return err == kIOReturnSuccess && wrong == 0;
@@ -110,24 +134,7 @@ MinkarAMDGPU::nvCommandTest()
 
 	if (e == NULL || !e->on)
 		return kIOReturnNotReady;
-	for (unsigned c = 0; err == kIOReturnSuccess && c < kTestClients; c++) {
-		MinkarNVTestClient *t = &client[c];
-		err = nvCreateVM(&t->vmid);
-		if (err == kIOReturnSuccess)
-			err = createBuffer(kTestPages * 4096, &t->offset);
-		t->made = err == kIOReturnSuccess;
-		if (err == kIOReturnSuccess)
-			err = nvMap(t->vmid, kTestAddress, 4096, t->offset, NULL, true);
-		if (err == kIOReturnSuccess)
-			err = nvMap(t->vmid, kTestAddress + 4096, (kTestPages - 1) * 4096, t->offset + 4096, NULL);
-		for (unsigned p = 0; err == kIOReturnSuccess && p < kTestPages; p++) {
-			t->page[p] = (volatile uint32_t *)vramPointer(t->offset + p * 4096, 4096);
-			if (t->page[p] == NULL)
-				err = kIOReturnNoMemory;
-		}
-		for (unsigned i = 0; err == kIOReturnSuccess && i < kPageWords; i++)
-			t->page[kPageSource][i] = testWord(c, i);
-	}
+	err = nvMakeTestClients(client);
 
 	if (err == kIOReturnSuccess) {
 		const uint32_t table = amd_nv_gfxhub.VM_CONTEXT0_PAGE_TABLE_BASE_ADDR_LO32 +
@@ -151,9 +158,9 @@ MinkarAMDGPU::nvCommandTest()
 			writeReg(reg, was);
 			uint32_t before = readReg(reg);
 
-			client[0].page[kPageTarget][0] = 0;
+			client[0].page[kTestTarget][0] = 0;
 			unsigned n = nv_sdma_write_register(w, reg, theirs);
-			n += nv_sdma_fence(w + n, kTestAddress + kPageTarget * 4096, 0x600d);
+			n += nv_sdma_fence(w + n, kNVTestAddress + kTestTarget * 4096, 0x600d);
 			uint64_t others = e->interrupts->others;
 			uint32_t resets = e->resets;
 			IOReturn sent = nvRunCommands(&client[0], w, n);
@@ -166,19 +173,19 @@ MinkarAMDGPU::nvCommandTest()
 			kept += refused;
 			LOG("%s (0x%x, 0x%x): the kernel's write 0x%x leaves 0x%x; a client's 0x%x leaves 0x%x, "
 			    "what follows it %s, %u interrupts, %u resets; %s", registers[r].what, reg, was, ran, kernel,
-			    sent, after, client[0].page[kPageTarget][0] == 0x600d ? "runs" : "does not run",
+			    sent, after, client[0].page[kTestTarget][0] == 0x600d ? "runs" : "does not run",
 			    (unsigned)(e->interrupts->others - others), e->resets - resets,
 			    !known ? "NOT KNOWN" : refused ? "refused" : "NOT REFUSED");
 			same = same && refused && nvStillCopies(&client[0], 0);
 		}
 		for (unsigned h = 0; good && err == kIOReturnSuccess && h < kHangs; h++) {
-			volatile uint32_t *word = client[0].page[kPageTarget];
+			volatile uint32_t *word = client[0].page[kTestTarget];
 			uint64_t t0, t1;
 
 			word[0] = 0;
 			word[1] = 0;
-			unsigned n = nv_sdma_wait(w, kTestAddress + kPageTarget * 4096, 0x77);
-			n += nv_sdma_fence(w + n, kTestAddress + kPageTarget * 4096 + 4, 0xbad);
+			unsigned n = nv_sdma_wait(w, kNVTestAddress + kTestTarget * 4096, 0x77);
+			n += nv_sdma_fence(w + n, kNVTestAddress + kTestTarget * 4096 + 4, 0xbad);
 			absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
 			IOReturn hung = nvRunCommands(&client[0], w, n);
 			absolutetime_to_nanoseconds(mach_absolute_time(), &t1);
@@ -199,12 +206,7 @@ MinkarAMDGPU::nvCommandTest()
 		IOLockUnlock(fDMALock);
 		good = good && err == kIOReturnSuccess && same && kept == tried && recovered == kHangs;
 	}
-	for (unsigned c = 0; c < kTestClients; c++) {
-		if (client[c].vmid != 0)
-			nvDestroyVM(client[c].vmid);
-		if (client[c].made)
-			destroyBuffer(client[c].offset, kTestPages * 4096);
-	}
+	nvDropTestClients(client);
 	LOG("%u of %u register writes refused, %u of %u hangs recovered (0x%x); %s", kept, tried, recovered,
 	    (unsigned)kHangs, err, good ? "passed" : "FAILED");
 	setProperty("MinkarNVCommandTest", good);
