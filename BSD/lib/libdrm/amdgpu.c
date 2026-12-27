@@ -165,7 +165,14 @@ amdgpu_device_get_fd(amdgpu_device_handle d)
 const char *
 amdgpu_get_marketing_name(amdgpu_device_handle d)
 {
-	(void)d;
+	struct drm_amdgpu_info_device info = { 0 };
+	struct drm_amdgpu_info request = { 0 };
+
+	request.return_pointer = (uintptr_t)&info;
+	request.return_size = sizeof(info);
+	request.query = AMDGPU_INFO_DEV_INFO;
+	if (drmCommandWrite(d->fd, DRM_AMDGPU_INFO, &request, sizeof(request)) == 0 && info.family == AMDGPU_FAMILY_NV)
+		return "AMD Navi 23 (MinkarAMDGPU)";
 	return "AMD GCN 1.0 (MinkarAMDGPU)";
 }
 

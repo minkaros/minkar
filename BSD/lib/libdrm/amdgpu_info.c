@@ -141,6 +141,38 @@ externalRevision(uint16_t device, uint8_t rev)
 	return 70;						/* Hainan */
 }
 
+/* A graphics engine of GC 10.3 (Navi 23), which says its version. */
+static bool
+isNavi(const struct gpu_view *v)
+{
+	return configNumber(v, "GraphicsMajor") == 10;
+}
+
+/* What amdgpu's nv.c, gfx_v10_0.c and amdgpu_atomfirmware.c give of it. */
+static void
+naviInfo(const struct gpu_view *v, struct drm_amdgpu_info_device *d)
+{
+	d->external_rev = d->chip_rev + 0x3c;	/* GC 10.3.4 */
+	d->family = AMDGPU_FAMILY_NV;
+	d->gpu_counter_freq = configNumber(v, "ReferenceClock");
+	d->max_engine_clock = d->min_engine_clock = configNumber(v, "EngineClock");
+	d->max_memory_clock = d->min_memory_clock = configNumber(v, "MemoryClock");
+	d->num_rb_pipes = configNumber(v, "BackendsPerEngine") * d->num_shader_engines;
+	d->ce_ram_size = 0;
+	/* atom_dgpu_vram_type */
+	d->vram_type = configNumber(v, "MemoryType") == 0x70 ? AMDGPU_VRAM_TYPE_GDDR6 : AMDGPU_VRAM_TYPE_UNKNOWN;
+	d->vram_bit_width = configNumber(v, "MemoryWidth");
+	d->wave_front_size = configNumber(v, "WaveSize");
+	d->num_shader_visible_vgprs = configNumber(v, "VectorRegisters");
+	d->num_tcc_blocks = configNumber(v, "L2Caches");
+	d->tcc_disabled_mask = configNumber(v, "L2CachesDisabled");
+	d->gs_vgt_table_depth = configNumber(v, "GeometryTableDepth");
+	d->gs_prim_buffer_depth = configNumber(v, "GeometryBufferDepth");
+	d->max_gs_waves_per_vgt = configNumber(v, "GeometryThreads");
+	d->gc_double_offchip_lds_buf = configNumber(v, "DoubleOffchipBuffers");
+	d->pa_sc_tile_steering_override = 0;	/* none from GC 10.3 on */
+}
+
 static int
 devInfo(const struct gpu_view *v, struct drm_amdgpu_info_device *d)
 {
@@ -186,6 +218,8 @@ devInfo(const struct gpu_view *v, struct drm_amdgpu_info_device *d)
 	d->gs_vgt_table_depth = 32;
 	d->gs_prim_buffer_depth = 1792;
 	d->max_gs_waves_per_vgt = 32;
+	if (isNavi(v))
+		naviInfo(v, d);
 	return v->config != NULL ? 0 : -ENODEV;
 }
 
@@ -217,21 +251,30 @@ gartBytes(const struct gpu_view *v)
 	return (uint64_t)mb << 20;
 }
 
-/* A microcode file's version, from its header (amdgpu's common header:
- * ucode_version at 16), or 0. */
 static uint32_t
-microcodeVersion(const char *part)
+word(const uint8_t *p)
+{
+	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+/* A microcode file's version and feature number, from its header (amdgpu's
+ * gfx_firmware_header_v1_0: ucode_version at 16, ucode_feature_version at
+ * 32), or 0. */
+static void
+microcodeVersion(const struct gpu_view *v, const char *part, struct drm_amdgpu_info_firmware *out)
 {
 	char path[128];
-	uint8_t h[32];
-	snprintf(path, sizeof(path), "/usr/share/firmware/amdgpu/tahiti_%s.bin", part);
+	uint8_t h[36];
+	snprintf(path, sizeof(path), "/usr/share/firmware/amdgpu/%s_%s.bin",
+	    isNavi(v) ? "dimgrey_cavefish" : "tahiti", part);
 	FILE *f = fopen(path, "rb");
 	if (f == NULL)
-		return 0;
-	size_t n = fread(h, 1, sizeof(h), f);
+		return;
+	if (fread(h, 1, sizeof(h), f) == sizeof(h)) {
+		out->ver = word(h + 16);
+		out->feature = word(h + 32);
+	}
 	fclose(f);
-	return n == sizeof(h) ? (uint32_t)h[16] | (uint32_t)h[17] << 8 | (uint32_t)h[18] << 16 |
-	    (uint32_t)h[19] << 24 : 0;
 }
 
 /* The registers clients read (ac_drm_query_gpu_info's), as set. */
@@ -244,6 +287,12 @@ readRegisters(const struct gpu_view *v, uint32_t offset, uint32_t count, uint32_
 
 	if (instance == 0xffffffff)
 		se = 0;
+	if (isNavi(v)) {	/* nv.c's list has one that says how it is set */
+		if (count != 1 || offset != 0x263e)		/* GB_ADDR_CONFIG */
+			return -EINVAL;
+		out[0] = configNumber(v, "AddrConfig");
+		return 0;
+	}
 	for (uint32_t i = 0; i < count; i++) {
 		uint32_t reg = offset + i;
 		if (reg >= 0x2644 && reg < 0x2644 + 32) {		/* GB_TILE_MODE0-31 */
@@ -323,10 +372,14 @@ info(int fd, struct drm_amdgpu_info *req)
 	case AMDGPU_INFO_FW_VERSION: {
 		struct drm_amdgpu_info_firmware f = { 0, 0 };
 		switch (req->query_fw.fw_type) {
-		case AMDGPU_INFO_FW_GFX_ME:	f.ver = microcodeVersion("me"); break;
-		case AMDGPU_INFO_FW_GFX_PFP:	f.ver = microcodeVersion("pfp"); break;
-		case AMDGPU_INFO_FW_GFX_CE:	f.ver = microcodeVersion("ce"); break;
-		default:			break;	/* none: no MEC, UVD, VCE */
+		case AMDGPU_INFO_FW_GFX_ME:	microcodeVersion(&v, "me", &f); break;
+		case AMDGPU_INFO_FW_GFX_PFP:	microcodeVersion(&v, "pfp", &f); break;
+		case AMDGPU_INFO_FW_GFX_CE:	microcodeVersion(&v, "ce", &f); break;
+		case AMDGPU_INFO_FW_GFX_MEC:
+			if (isNavi(&v))
+				microcodeVersion(&v, "mec", &f);
+			break;
+		default:			break;	/* none: no UVD, VCE, VCN */
 		}
 		memcpy(ret, &f, size < sizeof(f) ? size : sizeof(f));
 		break;
@@ -337,6 +390,11 @@ info(int fd, struct drm_amdgpu_info *req)
 		if (req->query_hw_ip.type == AMDGPU_HW_IP_GFX && req->query_hw_ip.ip_instance == 0) {
 			ip.hw_ip_version_major = 6;
 			ip.hw_ip_version_minor = 0;
+			if (isNavi(&v)) {
+				ip.hw_ip_version_major = 10;
+				ip.ip_discovery_version = configNumber(&v, "GraphicsMajor") << 16 |
+				    configNumber(&v, "GraphicsMinor") << 8 | configNumber(&v, "GraphicsStepping");
+			}
 			ip.ib_start_alignment = 32;
 			ip.ib_size_alignment = 32;
 			ip.available_rings = 1;
@@ -368,8 +426,8 @@ info(int fd, struct drm_amdgpu_info *req)
 		uint32_t ibs[AMDGPU_HW_IP_NUM];
 		memset(ibs, 0, sizeof(ibs));
 		/* The submission runs its IBs one after another, so any number
-		 * fits; amdgpu's own limit for GFX6 (as Mesa assumes it). */
-		ibs[AMDGPU_HW_IP_GFX] = 144;
+		 * fits; amdgpu's own limits (as Mesa assumes them). */
+		ibs[AMDGPU_HW_IP_GFX] = isNavi(&v) ? 192 : 144;
 		memcpy(ret, ibs, size < sizeof(ibs) ? size : sizeof(ibs));
 		break;
 	}

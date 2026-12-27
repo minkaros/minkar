@@ -259,7 +259,7 @@ MinkarAMDGPU::nvEngineStart()
 		nvEngineStop();
 		return err;
 	}
-	/* For the checks by hand alone (kMinkarNVCheckClient). */
+	/* For the checks by hand alone (kMinkarAMDGPUCheckClient). */
 	setProperty("MinkarVRAMMegabytes", (unsigned long long)vramBytes >> 20, 32);
 	setProperty("IOUserClientClass", "MinkarAMDUserClient");
 	return kIOReturnSuccess;

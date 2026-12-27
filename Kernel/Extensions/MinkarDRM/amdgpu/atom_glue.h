@@ -122,6 +122,14 @@ struct minkar_atom_fw_path {
 	uint8_t i2c_id, hpd_pin;
 };
 int minkar_atom_fw_paths(struct minkar_atom *a, struct minkar_atom_fw_path *out, int max);
+/* The card's memory and the clocks it boots with, from the VBIOS (amdgpu's
+ * amdgpu_atomfirmware.c, MIT); what a table does not say is 0. type is
+ * atom_dgpu_vram_type, width in bits, the clocks in units of 10 kHz. */
+struct minkar_atom_fw_board {
+	uint32_t type, width, engine_clock, memory_clock, reference_clock;
+};
+void minkar_atom_fw_board(struct minkar_atom *a, minkar_reg_read_t read, void *gpu,
+    struct minkar_atom_fw_board *out);
 /* DIG1TransmitterControl v1.6: action 0 disables, 1 enables; digmode 3 is
  * HDMI (atom_encode_mode_def). */
 struct minkar_atom_fw_transmitter_args {

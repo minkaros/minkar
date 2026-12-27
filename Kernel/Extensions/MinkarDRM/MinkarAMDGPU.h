@@ -115,7 +115,7 @@ public:
 	 * blank (0, 0: its framebuffer again); ns: how long it took. */
 	IOReturn flip(uint64_t offset, uint64_t bytes, uint64_t *ns);
 	/* Navi 23's clients are its checks alone, for now: administrators
-	 * that open it with kMinkarNVCheckClient. */
+	 * that open it with kMinkarAMDGPUCheckClient. */
 	bool checksOnly() { return fNavi23; }
 
 private:
@@ -187,6 +187,7 @@ private:
 	bool nvGraphicsRing();
 	bool nvGraphicsDescribe();
 	IOReturn nvGraphicsSubmit(uint32_t *w, unsigned n);
+	IOReturn nvRunClient(unsigned vmid, uint64_t at, uint32_t words, uint64_t *ns, uint32_t *fault);
 	IOReturn nvGraphicsRun(unsigned vmid, uint64_t at, uint32_t words, uint64_t *ns);
 	void nvGraphicsRecover(uint32_t contexts);
 	bool nvStillWrites(struct MinkarNVTestClient *client, unsigned number);

@@ -40,6 +40,7 @@
 #include "amd_nv_sdma.h"
 #include "amd_nv_gfx.h"
 #include "amd_nv_gfx_info.h"
+#include "atom_glue.h"
 
 #define LOG(fmt, ...)	IOLog("MinkarAMDGPU: graphics: " fmt "\n", ##__VA_ARGS__)
 
@@ -153,6 +154,12 @@ MinkarAMDGPU::nvGraphicsRing()
 	return e->gfxOn;
 }
 
+static uint32_t
+vbiosRead(void *gpu, uint32_t reg)
+{
+	return ((MinkarAMDGPU *)gpu)->readReg(reg);
+}
+
 /* What the engine has, said in MinkarGFXConfig for the clients' drivers.
  * Called with fDMALock held, the engine on. */
 bool
@@ -177,7 +184,13 @@ MinkarAMDGPU::nvGraphicsDescribe()
 	}
 	nv_gfx_units(&e->io, &info);
 	uint32_t revision = NV_GET(readReg(mmNV_RCC_DEV0_EPF0_STRAP0), RCC_DEV0_EPF0_STRAP0__STRAP_ATI_REV_ID_DEV0_F0);
+	struct minkar_atom_fw_board board = {};
+	if (fAtom != NULL)
+		minkar_atom_fw_board(fAtom, vbiosRead, this, &board);
 	const struct { const char *key; uint32_t value; } numbers[] = {
+		{ "GraphicsMajor", 10 }, { "GraphicsMinor", 3 }, { "GraphicsStepping", 4 },
+		{ "MemoryType", board.type }, { "MemoryWidth", board.width }, { "EngineClock", board.engine_clock * 10 },
+		{ "MemoryClock", board.memory_clock * 10 }, { "ReferenceClock", board.reference_clock * 10 },
 		{ "RevisionID", revision }, { "ShaderEngines", info.engines }, { "ShaderArraysPerEngine", info.arrays_per_engine },
 		{ "ComputeUnitsPerArray", info.cus_per_array }, { "ComputeUnits", info.cus },
 		{ "BackendsPerEngine", info.rbs_per_engine }, { "Backends", info.rbs }, { "BackendMask", info.rb_mask },
@@ -186,7 +199,7 @@ MinkarAMDGPU::nvGraphicsDescribe()
 		{ "GeometryTableDepth", info.gs_table_depth }, { "GeometryBufferDepth", info.gs_buffer_depth },
 		{ "DoubleOffchipBuffers", info.double_offchip }, { "WaveSize", info.wave_size },
 	};
-	OSDictionary *d = OSDictionary::withCapacity(18);
+	OSDictionary *d = OSDictionary::withCapacity(26);
 	if (d == NULL)
 		return false;
 	for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++) {
@@ -206,6 +219,8 @@ MinkarAMDGPU::nvGraphicsDescribe()
 	LOG("%u engines of %u arrays, %u compute units, %u render backends (0x%x), %u L2 caches (0x%x off), "
 	    "GB_ADDR_CONFIG 0x%08x, revision %u", info.engines, info.arrays_per_engine, info.cus, info.rbs, info.rb_mask,
 	    info.l2_caches, info.l2_disabled, info.addr_config, revision);
+	LOG("the VBIOS's memory: type 0x%x, %u bits; clocks at boot: engine %u kHz, memory %u kHz, reference %u kHz",
+	    board.type, board.width, board.engine_clock * 10, board.memory_clock * 10, board.reference_clock * 10);
 	return true;
 }
 
@@ -271,6 +286,36 @@ MinkarAMDGPU::nvGraphicsRun(unsigned vmid, uint64_t at, uint32_t words, uint64_t
 		*ns = nowNS() - t0;
 	if (err != kIOReturnSuccess)
 		nvGraphicsRecover(1u << vmid);
+	return err;
+}
+
+/* A client's buffer, run in its space; fault is what it touched and does
+ * not have, said once and cleared for the next. */
+IOReturn
+MinkarAMDGPU::nvRunClient(unsigned vmid, uint64_t at, uint32_t words, uint64_t *ns, uint32_t *fault)
+{
+	const struct amd_nv_hub *hub = &amd_nv_gfxhub;
+
+	if (fNV == NULL || fDMALock == NULL)
+		return kIOReturnNotReady;
+	if (vmid == 0 || vmid >= 16)
+		return kIOReturnBadArgument;
+	IOLockLock(fDMALock);
+	IOReturn err = fNV->directory[vmid] == 0 ? kIOReturnBadArgument : nvGraphicsRun(vmid, at, words, ns);
+	uint32_t status = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS);
+	if (status != 0) {
+		uint64_t where = (uint64_t)readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_HI32) << 32 |
+		    readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_LO32);
+		LOG("context %u: protection fault 0x%x at 0x%llx", NV_GET(status, VM_L2_PROTECTION_FAULT_STATUS__VMID),
+		    status, (unsigned long long)where << 12);
+		writeReg(hub->VM_L2_PROTECTION_FAULT_CNTL, readReg(hub->VM_L2_PROTECTION_FAULT_CNTL) | 1);
+		/* Another context's (a copy's) is not this client's to know. */
+		if (NV_GET(status, VM_L2_PROTECTION_FAULT_STATUS__VMID) != vmid)
+			status = 0;
+	}
+	IOLockUnlock(fDMALock);
+	if (fault != NULL)
+		*fault = status;
 	return err;
 }
 

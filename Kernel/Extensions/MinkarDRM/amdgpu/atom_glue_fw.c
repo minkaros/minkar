@@ -31,7 +31,7 @@
  * the display paths of the object table, each with its connector, its
  * encoder and the DDC and hot-plug records, and the DIG transmitter
  * control table (v1.6), as amdgpu's bios_parser2.c and command_table2.c
- * use them.
+ * use them; and the card's memory and clocks, as amdgpu_atomfirmware.c does.
  */
 
 #include "amdgpu.h"
@@ -131,4 +131,61 @@ minkar_atom_fw_transmitter(struct minkar_atom *a, const struct minkar_atom_fw_tr
 	u.ps.param.digfe_sel = t->digfe_sel;
 	u.ps.param.connobj_id = t->connobj_id;
 	return minkar_atom_execute(a, CMD_TABLE(dig1transmittercontrol), u.dwords, sizeof(u.ps));
+}
+
+/* A data table of at least bytes, or NULL; its version in frev and crev. */
+static const void *
+table(struct minkar_atom *a, int index, size_t bytes, uint8_t *frev, uint8_t *crev, uint16_t *size)
+{
+	uint16_t offset;
+
+	if (!minkar_atom_data_header(a, index, size, frev, crev, &offset) || *size < bytes)
+		return NULL;
+	return minkar_atom_bios(a) + offset;
+}
+
+void
+minkar_atom_fw_board(struct minkar_atom *a, minkar_reg_read_t read, void *gpu,
+    struct minkar_atom_fw_board *out)
+{
+	uint8_t frev, crev;
+	uint16_t size;
+
+	memset(out, 0, sizeof(*out));
+	const struct atom_firmware_info_v3_1 *f = table(a, DATA_TABLE(firmwareinfo), sizeof(*f), &frev, &crev, &size);
+	if (f == NULL || frev != 3 || crev < 1 || crev > 4)
+		return;		/* 3.5 has no clocks, and is not this chip's */
+	out->engine_clock = le32_to_cpu(f->bootup_sclk_in10khz);
+	out->memory_clock = le32_to_cpu(f->bootup_mclk_in10khz);
+	uint32_t scratch = le32_to_cpu(f->bios_scratch_reg_startaddr);
+
+	const struct atom_gfx_info_v2_2 *g = table(a, DATA_TABLE(gfx_info), sizeof(*g), &frev, &crev, &size);
+	if (g != NULL && frev == 2 && crev >= 2 && crev != 6)
+		out->reference_clock = le32_to_cpu(g->rlc_gpu_timer_refclk);
+
+	/* The modules the board may have, one after another, each with its
+	 * size; the firmware left which one it has in a scratch register. */
+	const size_t head = offsetof(struct atom_vram_info_header_v2_3, vram_module);
+	const struct atom_vram_info_header_v2_3 *v = table(a, DATA_TABLE(vram_info), head, &frev, &crev, &size);
+	if (v == NULL || frev != 2 || crev != 3)
+		return;
+	uint32_t module = read(gpu, scratch + 4) >> 16 & 0xff;
+	size_t at = head;
+	if (module > v->vram_module_num)
+		module = 0;
+	for (;; module--) {
+		const struct atom_vram_module_v9 *m = (const void *)((const uint8_t *)v + at);
+		if (at + sizeof(*m) > size)
+			return;
+		if (module == 0) {
+			if (m->channel_width < 8) {
+				out->type = m->memory_type;
+				out->width = (uint32_t)m->channel_num << m->channel_width;
+			}
+			return;
+		}
+		if (le16_to_cpu(m->vram_module_size) == 0)
+			return;
+		at += le16_to_cpu(m->vram_module_size);
+	}
 }

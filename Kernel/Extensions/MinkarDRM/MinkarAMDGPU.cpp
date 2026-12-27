@@ -1212,8 +1212,8 @@ IOReturn
 MinkarAMDGPU::runGFX(uint64_t address, uint32_t dwords, unsigned vmid, uint64_t *ns,
     uint32_t *fault)
 {
-	if (fNavi23)	/* R4 */
-		return kIOReturnUnsupported;
+	if (fNavi23)
+		return nvRunClient(vmid, address, dwords, ns, fault);
 	if (fDMALock == NULL || fWindow == NULL || fVRAMLock == NULL || vmid >= kSIVMContexts)
 		return kIOReturnNotReady;
 	IOLockLock(fDMALock);

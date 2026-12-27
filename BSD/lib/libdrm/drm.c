@@ -39,6 +39,7 @@
 #include <sys/types.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <xf86drm.h>
+#include "MinkarAMDGPUInterface.h"
 #include "minkar_drm_private.h"
 
 /* ---- The GPUs ---- */
@@ -284,8 +285,11 @@ minkar_drm_connection(int fd)
 		struct minkar_drm_gpu gpus[MINKAR_DRM_MAX_GPUS];
 		unsigned n = minkar_drm_gpus(gpus, MINKAR_DRM_MAX_GPUS);
 		int index = minkar_drm_gpu_for_minor(gpus, n, minkar_drm_fd_minor(fd));
+		/* A GPU still being brought up takes administrators' checks
+		 * alone; the driver decides who is one. */
 		if (index >= 0 &&
-		    IOServiceOpen(gpus[index].service, mach_task_self(), 0, &conn) != KERN_SUCCESS)
+		    IOServiceOpen(gpus[index].service, mach_task_self(), 0, &conn) != KERN_SUCCESS &&
+		    IOServiceOpen(gpus[index].service, mach_task_self(), kMinkarAMDGPUCheckClient, &conn) != KERN_SUCCESS)
 			conn = IO_OBJECT_NULL;
 		minkar_drm_release_gpus(gpus, n);
 		for (unsigned i = 0; conn != IO_OBJECT_NULL &&

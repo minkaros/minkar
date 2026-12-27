@@ -149,6 +149,10 @@ enum {
 	kMinkarAMDGPUMethodCount
 };
 
+/* The type IOServiceOpen gives for a GPU still being brought up (Navi 23):
+ * administrators' checks alone may open it, and only so. */
+#define kMinkarAMDGPUCheckClient	0x4e56
+
 /* The entitlement that lets a program present into the display's
  * framebuffer (CopyToScanout, Flip) without administrator rights. */
 #define kMinkarGPUClientEntitlement	"org.minkar.gpu-client"

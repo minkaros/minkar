@@ -106,8 +106,4 @@ nvTestWord(unsigned client, unsigned i)
 	return (i * 2654435761u) ^ ((client + 1) * 0x11111111u);
 }
 
-/* The type a program opens the user client with while only administrators'
- * checks may use it (MinkarAMDUserClient::start). */
-#define kMinkarNVCheckClient	0x4e56
-
 #endif

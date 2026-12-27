@@ -64,7 +64,7 @@ MinkarAMDUserClient::start(IOService *provider)
 {
 	fGPU = OSDynamicCast(MinkarAMDGPU, provider);
 	/* A GPU still being brought up: its checks alone. */
-	if (fGPU != NULL && fGPU->checksOnly() && !(fAdministrator && fType == kMinkarNVCheckClient))
+	if (fGPU != NULL && fGPU->checksOnly() && !(fAdministrator && fType == kMinkarAMDGPUCheckClient))
 		return false;
 	return fGPU != NULL && super::start(provider);
 }
@@ -228,8 +228,9 @@ MinkarAMDUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments
 	(void)dispatch; (void)target;
 	if (selector >= kMinkarAMDGPUMethodCount)
 		return kIOReturnUnsupported;
-	/* What a GPU still being brought up can do: buffers and copies. The
-	 * rest are the other family's registers and tables. */
+	/* What a GPU still being brought up can do: buffers, copies and
+	 * command buffers in a client's own space. The rest are the other
+	 * family's registers and tables. */
 	if (fGPU->checksOnly())
 		switch (selector) {
 		case kMinkarAMDGPUInfo: case kMinkarAMDGPUReadRegister:
@@ -238,6 +239,7 @@ MinkarAMDUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments
 		case kMinkarAMDGPUCreateSharedBuffer: case kMinkarAMDGPURetainSharedBuffer:
 		case kMinkarAMDGPUDestroyBuffer: case kMinkarAMDGPUCopy:
 		case kMinkarAMDGPUMapBuffer: case kMinkarAMDGPUUnmapBuffer:
+		case kMinkarAMDGPUSubmitGFXVM:
 			break;
 		default:
 			return kIOReturnUnsupported;
