@@ -11,7 +11,21 @@ older one: to have it, move to the latest.
 | 25.5.0 | No: move to 25.5.1. Its images were withdrawn |
 | 19.6.0 | No: **end of life** since 25 December 2026. It gets no fixes of any kind; do not use it |
 
-Minkar is a Pre Alpha: do not use it for anything that depends on its security.
+Minkar is a Pre Alpha: do not use it for anything that depends on its security. **While it
+is one, do not use it with data whose origin you do not trust**: files, disk images and
+apps from people or places you do not know.
+
+## How soon a fix comes out
+
+Decided on 27 December 2026:
+
+| Kind | What it is | When it comes out |
+| --- | --- | --- |
+| Urgent | It can be used over the network, or without anything done by the user | In a release of its own, at once |
+| Grouped | It takes opening a file prepared for it | Kept private, and out with the next correction, within 14 days at most |
+
+A problem that is being kept is not described in the public repository, its issues or its
+commits until the release that fixes it.
 
 ## Reporting a security problem
 
