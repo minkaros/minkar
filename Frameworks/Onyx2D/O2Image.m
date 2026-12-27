@@ -136,18 +136,10 @@ ONYX2D_STATIC BOOL initFunctionsForRGBColorSpace(O2Image *self,size_t bitsPerCom
       case 24:
        switch(bitmapInfo&kO2BitmapAlphaInfoMask){
         case kO2ImageAlphaNone:
-			   switch(bitmapInfo&kO2BitmapByteOrderMask){
-				   case kO2BitmapByteOrder16Little:
-				   case kO2BitmapByteOrder32Little:
-					   self->_read_argb8u=O2ImageRead_ABGR8888_to_argb8u;
-					   return YES;
-					   
-				   case kO2BitmapByteOrder16Big:
-				   case kO2BitmapByteOrder32Big:
-					   self->_read_argb8u=O2ImageRead_RGBA8888_to_argb8u;
-					   return YES;
-			   }
-			   return YES;
+         /* Three bytes a pixel, in order: a byte order is about units of 16
+            or 32 bits, and there are none. */
+         self->_read_argb8u=O2ImageRead_RGB888_to_argb8u;
+         return YES;
        }
        break;
        
