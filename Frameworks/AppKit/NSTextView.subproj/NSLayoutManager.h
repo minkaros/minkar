@@ -79,6 +79,9 @@ typedef NS_OPTIONS(NSInteger, NSGlyphProperty) {
 - (void)setDelegate:delegate;
 
 @property BOOL usesScreenFonts;
+/* Whether text may be laid out while the app is idle (YES until set). Kept:
+   Minkar lays out only what is asked for, when it is asked for. */
+@property BOOL backgroundLayoutEnabled;
 - (void)setUsesScreenFonts:(BOOL)yorn;
 
 @property BOOL usesDefaultHyphenation API_AVAILABLE(macos(14.0));

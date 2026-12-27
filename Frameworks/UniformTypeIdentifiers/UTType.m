@@ -70,6 +70,25 @@ static NSMutableDictionary<NSString *, UTType *> *sTypes;
     return types;
 }
 
+/* A type the app's Info.plist declares, exported (its own) or imported
+   (another's). The declaration says what it conforms to; an undeclared one is
+   still a type, as documented, so an app that asks for one goes on. */
++ (UTType *)exportedTypeWithIdentifier:(NSString *)identifier {
+    return [self typeWithIdentifier:identifier];
+}
+
++ (UTType *)exportedTypeWithIdentifier:(NSString *)identifier conformingToType:(UTType *)parentType {
+    return [self typeWithIdentifier:identifier];
+}
+
++ (UTType *)importedTypeWithIdentifier:(NSString *)identifier {
+    return [self typeWithIdentifier:identifier];
+}
+
++ (UTType *)importedTypeWithIdentifier:(NSString *)identifier conformingToType:(UTType *)parentType {
+    return [self typeWithIdentifier:identifier];
+}
+
 + (BOOL)supportsSecureCoding { return YES; }
 - (id)copyWithZone:(NSZone *)zone { return self; }
 - (void)encodeWithCoder:(NSCoder *)coder { [coder encodeObject:_identifier forKey:@"UTTypeIdentifier"]; }

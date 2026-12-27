@@ -123,7 +123,7 @@ enum {
 };
 
 NS_SWIFT_UI_ACTOR
-@interface NSCell : NSObject <NSCopying, NSCoding>
+@interface NSCell : NSObject <NSCopying, NSCoding, NSUserInterfaceItemIdentification>
 /* Minkar: its instance variables are AppKit's own, seen only as AppKit
    builds (_APPKIT_INTERNAL): an app's subclass may name its own as it
    likes (_image, _font, ...), as with the reference's headers, which do

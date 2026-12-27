@@ -36,15 +36,42 @@ const float NSStringDrawerLargeDimension=1000000.;
    return self;
 }
 
--(NSSize)sizeOfString:(NSString *)string withAttributes:(NSDictionary *)attributes  inSize:(NSSize)maxSize {
+/* Lays the text out in maxSize (zero: no limit) and gives the size it takes.
+   With no limit to the width, lines that are not aligned to the left would
+   be laid out at the far end of it, or in its middle: they are aligned in
+   the widest line's width instead. */
+-(NSSize)_layOutInSize:(NSSize)maxSize {
+   NSUInteger index=0,count;
+   CGFloat    widest=0;
+   NSRect     used;
+
    if(maxSize.width==NSZeroSize.width && maxSize.height==NSZeroSize.height)
     maxSize=NSMakeSize(NSStringDrawerLargeDimension,NSStringDrawerLargeDimension);
    [_textContainer setContainerSize:maxSize];
+   used=[_layoutManager usedRectForTextContainer:_textContainer];
+   if(maxSize.width<NSStringDrawerLargeDimension || NSMaxX(used)<NSStringDrawerLargeDimension/4)
+    return used.size;
+   count=[_layoutManager numberOfGlyphs];
+   while(index<count){
+    NSRange line;
+    NSRect  rect=[_layoutManager lineFragmentUsedRectForGlyphAtIndex:index effectiveRange:&line];
+
+    widest=MAX(widest,rect.size.width);
+    index=MAX(index+1,NSMaxRange(line));
+   }
+   /* A point more, so that rounding does not break the widest line. */
+   maxSize.width=ceil(widest)+1;
+   [_textContainer setContainerSize:maxSize];
+   used=[_layoutManager usedRectForTextContainer:_textContainer];
+   return NSMakeSize(MIN(used.size.width,maxSize.width),used.size.height);
+}
+
+-(NSSize)sizeOfString:(NSString *)string withAttributes:(NSDictionary *)attributes  inSize:(NSSize)maxSize {
    [_textStorage beginEditing];
    [_textStorage replaceCharactersInRange:NSMakeRange(0,[_textStorage length]) withString:string];
    [_textStorage setAttributes:attributes range:NSMakeRange(0,[_textStorage length])];
    [_textStorage endEditing];
-   return [_layoutManager usedRectForTextContainer:_textContainer].size;
+   return [self _layOutInSize:maxSize];
 }
 
 -(void)drawString:(NSString *)string withAttributes:(NSDictionary *)attributes inRect:(NSRect)rect {
@@ -65,25 +92,20 @@ const float NSStringDrawerLargeDimension=1000000.;
 -(void)drawString:(NSString *)string withAttributes:(NSDictionary *)attributes atPoint:(NSPoint)point inSize:(NSSize)maxSize {
    NSRange glyphRange;
 
-   if(maxSize.width==NSZeroSize.width && maxSize.height==NSZeroSize.height)
-    maxSize=NSMakeSize(NSStringDrawerLargeDimension,NSStringDrawerLargeDimension);
-   [_textContainer setContainerSize:maxSize];
    [_textStorage beginEditing];
    [_textStorage replaceCharactersInRange:NSMakeRange(0,[_textStorage length]) withString:string];
    [_textStorage setAttributes:attributes range:NSMakeRange(0,[_textStorage length])];
    [_textStorage endEditing];
 
+   [self _layOutInSize:maxSize];
    glyphRange=[_layoutManager glyphRangeForTextContainer:_textContainer];
    [_layoutManager drawBackgroundForGlyphRange:glyphRange atPoint:point];
    [_layoutManager drawGlyphsForGlyphRange:glyphRange atPoint:point];
 }
 
 -(NSSize)sizeOfAttributedString:(NSAttributedString *)astring inSize:(NSSize)maxSize {
-   if(maxSize.width==NSZeroSize.width && maxSize.height==NSZeroSize.height)
-    maxSize=NSMakeSize(NSStringDrawerLargeDimension,NSStringDrawerLargeDimension);
-   [_textContainer setContainerSize:maxSize];
    [_textStorage setAttributedString:astring];
-   return [_layoutManager usedRectForTextContainer:_textContainer].size;
+   return [self _layOutInSize:maxSize];
 }
 
 -(void)drawAttributedString:(NSAttributedString *)astring inRect:(NSRect)rect {
@@ -100,11 +122,9 @@ const float NSStringDrawerLargeDimension=1000000.;
 -(void)drawAttributedString:(NSAttributedString *)astring atPoint:(NSPoint)point inSize:(NSSize)maxSize {
    NSRange glyphRange;
 
-   if(maxSize.width==NSZeroSize.width && maxSize.height==NSZeroSize.height)
-    maxSize=NSMakeSize(NSStringDrawerLargeDimension,NSStringDrawerLargeDimension);
-   [_textContainer setContainerSize:maxSize];
    [_textStorage setAttributedString:astring];
 
+   [self _layOutInSize:maxSize];
    glyphRange=[_layoutManager glyphRangeForTextContainer:_textContainer];
    [_layoutManager drawBackgroundForGlyphRange:glyphRange atPoint:point];
    [_layoutManager drawGlyphsForGlyphRange:glyphRange atPoint:point];

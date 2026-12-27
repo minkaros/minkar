@@ -7,6 +7,7 @@
  * panes are child view controllers' views.
  */
 
+#import <AppKit/NSWindow.h>
 #import <AppKit/NSViewController.h>
 #import <AppKit/NSSplitView.h>
 
@@ -64,6 +65,8 @@ typedef NS_ENUM(NSInteger, NSSplitViewItemCollapseBehavior) {
 /* Whether the item's view may extend under a full-size content view's
    title bar. Kept; the split view lays its items out the same either way. */
 @property BOOL allowsFullHeightLayout API_AVAILABLE(macos(11.0));
+/* The line between the title bar and this pane; kept, as the window's is. */
+@property NSTitlebarSeparatorStyle titlebarSeparatorStyle API_AVAILABLE(macos(11.0));
 
 @end
 

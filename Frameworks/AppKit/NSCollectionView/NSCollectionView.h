@@ -53,6 +53,8 @@ typedef NS_OPTIONS(NSUInteger, NSCollectionViewScrollPosition) {
 
 @property (strong) NSArray *backgroundColors;
 @property BOOL allowsMultipleSelection;
+/* Whether the user may leave no item selected (YES until set). */
+@property BOOL allowsEmptySelection;
 @property (strong) NSIndexSet *selectionIndexes;
 
 - (void)setContent:(NSArray *)value;

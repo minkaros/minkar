@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "_NSControllerArray.h"
 #import <AppKit/NSArrayController.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSSet.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSEnumerator.h>
 #import <Foundation/NSKeyValueObserving.h>
@@ -61,13 +62,28 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 	[super dealloc];
 }
 
+/* What is observed is written down, and that is what stops being observed:
+   the selection may be another by then. */
 - (void)_startObservingKey:(NSString*)key
 {
-	// Stop observing all the current selectedObjects for the keys we're interested in
-	NSArray *selectedObjects = [_controller selectedObjects];
-	for (id obj in selectedObjects) {
+	if(_observed==nil)
+		_observed = [NSMutableArray new];
+	for (id obj in [_controller selectedObjects]) {
+		NSUInteger i, count = [_observed count];
+
+		/* A controller with no content has nil for its object; and a
+		   collection cannot be observed for a key: it raises. */
+		if(obj==nil || [obj isKindOfClass:[NSArray class]] || [obj isKindOfClass:[NSSet class]])
+			continue;
+		for(i=0;i<count;i+=2)
+			if([_observed objectAtIndex:i]==obj && [[_observed objectAtIndex:i+1] isEqual:key])
+				break;
+		if(i<count)
+			continue;
 		[obj addObserver: self forKeyPath: key options: NSKeyValueObservingOptionOld | NSKeyValueObservingOptionNew context: nil];
-	}	
+		[_observed addObject:obj];
+		[_observed addObject:key];
+	}
 }
 
 -(id)valueForKey:(NSString*)key
@@ -170,24 +186,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 - (void)_stopObservingSelectedObjects
 {
-	// Stop observing all the current selectedObjects for the keys we're interested in
-	NSArray *selectedObjects = [_controller selectedObjects];
-	for (id obj in selectedObjects) {
-		for(id key in _cachedKeysForKVO) {
-			[obj removeObserver: self forKeyPath: key];
-		}
-	}
+	NSArray *observed = [_observed autorelease];
+	NSUInteger i, count = [observed count];
+
+	_observed = nil;
+	for(i=0;i<count;i+=2)
+		[[observed objectAtIndex:i] removeObserver: self forKeyPath: [observed objectAtIndex:i+1]];
 }
 
 - (void)_startObservingSelectedObjects
 {
 	// Start observing all the current selectedObjects for the keys we're interested in
-	NSArray *selectedObjects = [_controller selectedObjects];
-	for (id obj in selectedObjects) {
-		for(id key in _cachedKeysForKVO) {
-			[obj addObserver: self forKeyPath: key options: NSKeyValueObservingOptionOld | NSKeyValueObservingOptionNew context: nil];
-		}
-	}
+	for(id key in _cachedKeysForKVO)
+		[self _startObservingKey:key];
 }
 
 -(void)controllerWillChange

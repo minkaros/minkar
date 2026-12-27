@@ -484,7 +484,18 @@ static BOOL removingForContext;
 {
 	id idxs=[self selectionIndexes];
 	if(idxs) {
-		return [[self arrangedObjects] objectsAtIndexes:idxs];
+		/* While the content changes the selection may be ahead of it, or
+		   behind: what is not there is not selected. */
+		NSArray *arranged = [self arrangedObjects];
+		NSUInteger count = [arranged count];
+
+		if([idxs count]>0 && [idxs lastIndex]>=count) {
+			NSMutableIndexSet *there = [[idxs mutableCopy] autorelease];
+
+			[there removeIndexesInRange:NSMakeRange(count,[idxs lastIndex]-count+1)];
+			idxs = there;
+		}
+		return [arranged objectsAtIndexes:idxs];
 	}
 	return [NSArray array];
 }
@@ -607,6 +618,8 @@ static BOOL removingForContext;
 	
 	[self willChangeValueForKey: @"content"];
 	[self willChangeValueForKey: @"arrangedObjects"];
+	if(_content==nil)
+		_content=[[NSMutableArray alloc] init];
 	[_content addObject:object];
 	[_arrangedObjects insertObject: object atIndex: index];
 	[self didChangeValueForKey: @"content"];
@@ -632,6 +645,8 @@ static BOOL removingForContext;
 	[self willChangeValueForKey: @"content"];
 	[self willChangeValueForKey: @"arrangedObjects"];
 
+	if(_content==nil)
+		_content=[[NSMutableArray alloc] init];
 	int i = 0;
 	NSUInteger index = [indices firstIndex];
 	while (index != NSNotFound) {

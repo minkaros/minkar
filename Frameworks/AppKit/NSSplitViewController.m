@@ -5,6 +5,8 @@
  */
 
 #import <AppKit/NSSplitViewController.h>
+#import <AppKit/NSRaise.h>
+#import <objc/runtime.h>
 
 const CGFloat NSSplitViewItemUnspecifiedDimension=-1;
 const CGFloat NSSplitViewControllerAutomaticDimension=-1;
@@ -111,6 +113,19 @@ const CGFloat NSSplitViewControllerAutomaticDimension=-1;
 -(void)setSpringLoaded:(BOOL)flag { _springLoaded=flag; }
 -(BOOL)allowsFullHeightLayout { return _allowsFullHeightLayout; }
 -(void)setAllowsFullHeightLayout:(BOOL)flag { _allowsFullHeightLayout=flag; }
+
+static char itemSeparatorKey;
+
+/* Atlas draws no separator under the title bar (NSWindow's
+   titlebarSeparatorStyle): the pane's is kept for the app, and says so. */
+-(NSTitlebarSeparatorStyle)titlebarSeparatorStyle {
+   return [objc_getAssociatedObject(self,&itemSeparatorKey) integerValue];
+}
+
+-(void)setTitlebarSeparatorStyle:(NSTitlebarSeparatorStyle)style {
+   NSUnimplementedMethod();
+   objc_setAssociatedObject(self,&itemSeparatorKey,[NSNumber numberWithInteger:style],OBJC_ASSOCIATION_RETAIN);
+}
 
 -(void)_setCollapsedState:(BOOL)flag { _collapsed=flag; }
 -(CGFloat)_expandedThickness { return _expandedThickness; }

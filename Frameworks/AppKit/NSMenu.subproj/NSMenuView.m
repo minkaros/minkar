@@ -1415,6 +1415,10 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 					NSArray *items = [activeMenuView itemArray];
 					if ([items count] == 0)
 						break;
+					/* The menu may have fewer items than when that one was
+					   selected (one made again as it opens): then none is. */
+					if (oldIndex != NSNotFound && oldIndex >= [items count])
+						oldIndex = NSNotFound;
 					/* NSUInteger: in a narrower type NSNotFound (nothing
 					   selected) became an index, and Up went to -2. With
 					   nothing selected, Up starts from the last item. */
@@ -1456,6 +1460,10 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 					NSArray *items = [activeMenuView itemArray];
 					if ([items count] == 0)
 						break;
+					/* The menu may have fewer items than when that one was
+					   selected (one made again as it opens): then none is. */
+					if (oldIndex != NSNotFound && oldIndex >= [items count])
+						oldIndex = NSNotFound;
 					// Look for the next enabled item by search down and wrapping around to the top
 					NSUInteger newIndex = 0;
 					if (oldIndex != NSNotFound) {
@@ -1542,6 +1550,10 @@ enum { kNSMenuCancelTrackingSubtype=0x4d43 };
 					NSArray *items = [activeMenuView itemArray];
 					if ([items count] == 0)
 						break;
+					/* The menu may have fewer items than when that one was
+					   selected (one made again as it opens): then none is. */
+					if (oldIndex != NSNotFound && oldIndex >= [items count])
+						oldIndex = NSNotFound;
 					// Look for the next enabled item by search down and wrapping around to the top
 					NSUInteger newIndex = 0;
 					if (oldIndex != NSNotFound) {

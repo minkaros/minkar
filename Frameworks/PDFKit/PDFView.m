@@ -951,15 +951,31 @@ static char pageShadowsOffKey;
     [self printWithInfo:printInfo autoRotate:doRotate pageScaling:0];
 }
 
+/* The document's own print operation (PDFDocument's
+   printOperationForPrintInfo:scalingMode:autoRotate:): each page fitted to
+   the paper as asked, turned with autoRotate, the job named after the
+   document unless the delegate names it; not the view's pixels. A
+   document that forbids printing is not printed (the permission
+   notification says so), nor one with nothing to print. */
 - (void)printWithInfo:(NSPrintInfo *)printInfo autoRotate:(BOOL)doRotate pageScaling:(NSInteger)scale {
     if (_document != nil && !_document.allowsPrinting) {
         [self _post:PDFViewPrintPermissionNotification];
         return;
     }
-    NSPrintOperation *operation = [NSPrintOperation printOperationWithView:_documentView printInfo:printInfo ?: [NSPrintInfo sharedPrintInfo]];
-    if ([_delegate respondsToSelector:@selector(PDFViewPrintJobTitle:)])
-        operation.jobTitle = [_delegate PDFViewPrintJobTitle:self];
-    [operation runOperation];
+    NSPrintOperation *operation = [_document printOperationForPrintInfo:printInfo ?: [NSPrintInfo sharedPrintInfo]
+                                                           scalingMode:(PDFPrintScalingMode)scale autoRotate:doRotate];
+    if (operation == nil)
+        return;
+    if ([_delegate respondsToSelector:@selector(PDFViewPrintJobTitle:)]) {
+        NSString *title = [_delegate PDFViewPrintJobTitle:self];
+
+        if (title.length != 0)
+            operation.jobTitle = title;
+    }
+    if (self.window != nil)
+        [operation runOperationModalForWindow:self.window delegate:nil didRunSelector:NULL contextInfo:NULL];
+    else
+        [operation runOperation];
 }
 
 @end

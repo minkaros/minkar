@@ -26,6 +26,7 @@
 #import <Foundation/NSNotification.h>
 #import <AppKit/NSUserInterfaceLayout.h>
 #import <AppKit/NSAppearance.h>
+#import <AppKit/NSUserInterfaceValidation.h>
 #import <AppKit/AppKitExport.h>
 #import <AppKit/NSGraphics.h>
 
@@ -159,7 +160,7 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationOcclusionState) {
     NSApplicationOcclusionStateVisible = 1UL << 1,
 };
 
-@interface NSApplication : NSResponder <NSAppearanceCustomization> {
+@interface NSApplication : NSResponder <NSAppearanceCustomization, NSUserInterfaceValidations> {
     NSString *bundleID;
     NSDisplay *_display;
     id _delegate;

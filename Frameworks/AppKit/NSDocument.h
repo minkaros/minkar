@@ -31,7 +31,7 @@ typedef enum {
     NSAutosaveOperation = NSAutosaveElsewhereOperation,
 } NSSaveOperationType;
 
-@interface NSDocument : NSObject {
+@interface NSDocument : NSObject <NSUserInterfaceValidations> {
     NSMutableArray *_windowControllers;
     NSURL *_fileURL;
     NSString *_fileType;

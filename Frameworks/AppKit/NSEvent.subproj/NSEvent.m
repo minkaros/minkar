@@ -410,6 +410,18 @@ NSEvent *NSEventRunLocalMonitors(NSEvent *event) {
    return 0;
 }
 
+/* The rest of a tablet's, as VSCodium asks for (pointingDeviceID). */
+-(NSInteger)absoluteX { return 0; }
+-(NSInteger)absoluteY { return 0; }
+-(NSUInteger)buttonMask { return 0; }
+-(id)vendorDefined { return nil; }
+-(NSUInteger)vendorID { return 0; }
+-(NSUInteger)tabletID { return 0; }
+-(NSUInteger)pointingDeviceID { return 0; }
+-(NSUInteger)systemTabletID { return 0; }
+-(NSUInteger)pointingDeviceSerialNumber { return 0; }
+-(unsigned long long)uniqueID { return 0; }
+
 -(BOOL)isARepeat {
    [NSException raise:NSInternalInconsistencyException format:@"-[%@ %s] not valid for type %lu",[self class],sel_getName(_cmd),(unsigned long)_type];
    return NO;

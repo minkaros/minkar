@@ -118,6 +118,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     [self setDoubleValue:value];
 }
 
+/* Two arrows, one over the other: the size the apps' interface files give
+   it. */
+-(NSSize)cellSize {
+    return NSMakeSize(19,27);
+}
+
 // not so pretty
 -(BOOL)trackMouse:(NSEvent *)event inRect:(NSRect)cellFrame ofView:(NSView *)controlView untilMouseUp:(BOOL)untilMouseUp {
     NSPoint point;

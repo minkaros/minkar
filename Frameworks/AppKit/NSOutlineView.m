@@ -937,12 +937,19 @@ static NSInteger indexOfChild(NSOutlineView *self,id parent,id child) {
                                                        object:self];
 }
 
+/* The items shown, kept until others are loaded: the tables hold plain
+   pointers, and a data source may make its items as they are asked for and
+   let them go. Beside the instance variables. */
+static char keptItemsKey;
+
 static void loadItemIntoMapTables(NSOutlineView *self,id item,unsigned *rowCountPtr,unsigned recursionLevel,NSHashTable *removeItems){
     int i,numberOfChildren=numberOfChildrenOfItemAndReload(self,item,YES);
 
     for (i = 0; i < numberOfChildren; ++i) {
         id child = [outlineSource(self) outlineView:self child:i ofItem:item];
 
+        if (child != nil)
+            [objc_getAssociatedObject(self, &keptItemsKey) addObject:child];
         NSHashRemove(removeItems,child);
 
      //   NSLog(@"got child %@ for row %d, level %d", child, *rowCountPtr, recursionLevel);
@@ -970,6 +977,9 @@ static void loadItemIntoMapTables(NSOutlineView *self,id item,unsigned *rowCount
      NSHashInsert(removeItems,key);
    }
 
+   /* Those there were live on until this event is over: they may be in use. */
+   [[objc_getAssociatedObject(self,&keptItemsKey) retain] autorelease];
+   objc_setAssociatedObject(self,&keptItemsKey,[NSMutableArray array],OBJC_ASSOCIATION_RETAIN);
    loadItemIntoMapTables(self,nil,&_numberOfCachedRows,0,removeItems);
 
    {

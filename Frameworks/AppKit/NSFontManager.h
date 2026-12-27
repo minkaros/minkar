@@ -85,6 +85,10 @@ typedef NS_OPTIONS(NSUInteger, NSFontTraitMask) {
 
 - (BOOL)sendAction;
 
+/* Whom sendAction sends the action to; nil (the default) is the responder
+   chain. Not kept. */
+@property (weak) id target;
+
 @property (readonly, getter=isEnabled) BOOL enabled;
 @property (readonly, getter=isMultiple) BOOL multiple;
 @property (readonly, strong) NSFont *selectedFont;

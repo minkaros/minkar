@@ -16,7 +16,7 @@ typedef NS_OPTIONS(NSUInteger, NSGradientDrawingOptions) {
     NSGradientDrawsAfterEndingLocation = (1 << 1),
 };
 
-@interface NSGradient : NSObject {
+@interface NSGradient : NSObject <NSCopying> {
     NSColorSpace *_colorSpace;
     NSInteger _numberOfColors;
     NSInteger _numberOfComponents;

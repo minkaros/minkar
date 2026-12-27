@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSUserInterfaceLayout.h>
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKitExport.h>
+#import <AppKit/NSAppearance.h>
 
 @class NSScreen, NSMenu, NSMenuItem, NSWindow, NSEvent, NSView, NSFont;
 
@@ -37,7 +38,7 @@ typedef NS_OPTIONS(NSUInteger, NSMenuProperties) {
 @class NSAppearance;
 
 NS_SWIFT_UI_ACTOR
-@interface NSMenu : NSObject <NSCopying> {
+@interface NSMenu : NSObject <NSCopying, NSCoding, NSAppearanceCustomization> {
     NSMenu *_supermenu;
     NSString *_title;
     NSString *_name;

@@ -53,8 +53,8 @@ CFTypeID O2ImageDestinationGetTypeID(void) {
 }
 
 CFArrayRef O2ImageDestinationCopyTypeIdentifiers(void) {
-   return (CFArrayRef)[[NSArray alloc] initWithObjects:@"public.png",@"public.jpeg",@"public.tiff",
-      @"com.compuserve.gif",@"com.microsoft.bmp",nil];
+   /* The types there is an encoder for (canEncode). */
+   return (CFArrayRef)[[NSArray alloc] initWithObjects:@"public.png",@"public.jpeg",@"public.tiff",nil];
 }
 
 

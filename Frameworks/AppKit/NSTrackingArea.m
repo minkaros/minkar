@@ -47,6 +47,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return self;
 }
 
+/* NSCopying (NSTrackingArea's page): an area with the same rect, options,
+   owner and user info, not yet in a view. */
+-copyWithZone:(NSZone *)zone {
+   return [[[self class] allocWithZone:zone] _initWithRect:_rect options:_options owner:_owner userData:_userData
+     retainUserData:_retainUserData isToolTip:_isToolTip isLegacy:_legacy];
+}
+
 -(void)dealloc {
    [_owner release];
    if(_retainUserData)

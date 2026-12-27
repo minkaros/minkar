@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <AppKit/NSControl.h>
 #import <AppKit/NSTextContent.h>
+#import <AppKit/NSTextFieldCell.h>
 
 @interface NSTextField : NSControl {
     id _delegate;
@@ -46,6 +47,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (void)setBackgroundColor:(NSColor *)color;
 - (void)setTextColor:(NSColor *)color;
 - (void)setDrawsBackground:(BOOL)flag;
+
+/* The kind of bezel, when it has one: its cell's. */
+@property NSTextFieldBezelStyle bezelStyle;
 
 - (void)selectText:sender;
 

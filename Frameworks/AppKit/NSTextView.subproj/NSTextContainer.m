@@ -308,12 +308,17 @@ static NSUInteger freeStretches(NSArray *polygons,CGFloat top,CGFloat bottom,CGF
    return used;
 }
 
-/* The proposed rect less the exclusion paths: on a new line (proposed at
-   the container's left) the widest free stretch, after the start of a
-   line the stretch it continues in; the band moves down, a point at a
-   time, while no stretch has room (the narrowest is Minkar's own choice:
+/* The proposed rect less the exclusion paths: the first free stretch in
+   the sweep (left to right) that has room, from where the proposed rect
+   starts (NSTextContainer's lineFragmentRectForProposedRect:... page: the
+   fragment is the first available part of the proposed rect, and the
+   remaining rect what is left of it after the fragment, where the
+   typesetter goes on with the same line); the band moves down, a point at
+   a time, while no stretch has room (the narrowest is Minkar's own choice:
    both paddings and 8 points, about one glyph) and the band is still
-   beside a path. The next stretch to the right is the remaining rect. */
+   beside a path. The remaining rect starts at the next free stretch with
+   room (so a shape in the middle has text on both sides) and goes to the
+   end of the proposed rect. */
 -(NSRect)_rectExcludingPaths:(NSRect)rect proposedX:(CGFloat)proposedX remainingRect:(NSRectPointer)remaining {
    NSArray *polygons=objc_getAssociatedObject(self,&exclusionPolygonsKey);
    CGFloat  narrowest=2*_lineFragmentPadding+8,lowest=0;
@@ -340,15 +345,17 @@ static NSUInteger freeStretches(NSArray *polygons,CGFloat top,CGFloat bottom,CGF
     for(i=0;i<count;i++){
      if(stretches[i].size.width<narrowest)
       continue;
-     if(!newLine){
-      if(NSMaxX(stretches[i])>proposedX){ best=i; break; }
-     }
-     else if(best==NSNotFound || stretches[i].size.width>stretches[best].size.width)
-      best=i;
+     if(newLine || NSMaxX(stretches[i])>proposedX){ best=i; break; }
     }
     if(best!=NSNotFound){
-     if(remaining!=NULL)
-      *remaining=(best+1<count)?stretches[best+1]:NSZeroRect;
+     if(remaining!=NULL){
+      *remaining=NSZeroRect;
+      for(i=best+1;i<count;i++)
+       if(stretches[i].size.width>=narrowest){
+        *remaining=NSMakeRect(NSMinX(stretches[i]),NSMinY(stretches[i]),NSMaxX(rect)-NSMinX(stretches[i]),NSHeight(stretches[i]));
+        break;
+       }
+     }
      return stretches[best];
     }
     if(!newLine || NSMaxY(rect)+1>_size.height)

@@ -138,5 +138,7 @@ typedef NS_ENUM(NSInteger, NSCorrectionResponse) {
 #pragma mark Automatic Text Replacement
 
 + (BOOL)isAutomaticTextReplacementEnabled;
++ (BOOL)isAutomaticQuoteSubstitutionEnabled API_AVAILABLE(macos(10.9));
++ (BOOL)isAutomaticDashSubstitutionEnabled API_AVAILABLE(macos(10.9));
 
 @end

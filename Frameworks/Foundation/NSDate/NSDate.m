@@ -82,6 +82,10 @@ const NSTimeInterval NSTimeIntervalSince1970 = (NSTimeInterval)978307200.0;
      NSPlatformTimeIntervalSinceReferenceDate()] autorelease];
 }
     
++(NSDate *)now {
+   return [self date];
+}
+
 +dateWithString:(NSString *)string {
    return [[[NSCalendarDate allocWithZone:NULL] initWithString:string] autorelease];
 }

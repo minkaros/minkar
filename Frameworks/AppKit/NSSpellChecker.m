@@ -620,4 +620,14 @@ static NSInteger countWords(NSString *string,NSRange range) {
    return NO;
 }
 
+/* The same for typographic quotes and dashes: nothing is put in place of
+   what the user types. */
++(BOOL)isAutomaticQuoteSubstitutionEnabled {
+   return NO;
+}
+
++(BOOL)isAutomaticDashSubstitutionEnabled {
+   return NO;
+}
+
 @end

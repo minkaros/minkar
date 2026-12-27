@@ -335,8 +335,9 @@ static void startRun(NSAnimatorRun *run) {
 }
 
 /* The pacing of a group whose context and animation give no timing
-   function: the default timing function of the tree's Core Animation, as
-   its renderer paces an animation without one (CARenderer.m).
+   function: the default timing function of the tree's Core Animation (a
+   CAAnimation without one is paced linearly, as its timingFunction page
+   says; that page does not decide this case).
    MINKAR-INTERFACE-UNSOURCED: the documentation read for this does not say
    which pacing an animator change takes when no timing function is set. */
 static CAMediaTimingFunction *defaultPacing(void) {

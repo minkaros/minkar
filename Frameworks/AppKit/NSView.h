@@ -79,7 +79,6 @@ typedef NSString *NSUserInterfaceItemIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 
 @protocol NSUserInterfaceItemIdentification
 @property (copy) NSUserInterfaceItemIdentifier identifier;
-@property (copy) NSUserInterfaceItemIdentifier userInterfaceItemIdentifier;
 @end
 
 @class NSDraggingSession;

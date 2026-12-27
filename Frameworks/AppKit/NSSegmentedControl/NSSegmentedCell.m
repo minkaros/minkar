@@ -56,7 +56,7 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
 - (id)initImageCell:(NSImage *)image {
    if ((self = [super initImageCell:image])) {
       _segments = [[NSMutableArray arrayWithCapacity:5] retain];
-      _selectedSegment = NSNotFound; // initially empty
+      _selectedSegment = -1; // initially empty
       _trackingMode = NSSegmentSwitchTrackingSelectOne; // default
    }
    return self;
@@ -77,7 +77,7 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
    if ([coder containsValueForKey:@"NSSelectedSegment"])
     _selectedSegment = [coder decodeIntForKey:@"NSSelectedSegment"];
    else
-    _selectedSegment = NSNotFound;
+    _selectedSegment = -1;
 
    _trackingMode = [coder decodeIntForKey:@"NSTrackingMode"];
 
@@ -136,14 +136,17 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
    return [[_segments objectAtIndex:segment] imageScaling];
 }
 
+/* No selected segment is -1 for apps, as documented, and here too: the
+   instance variables are ints, in which NSNotFound became -1 and was never
+   told from a segment. */
 -(NSInteger)selectedSegment {
+   NSInteger i,count=[_segments count];
 
-   if(_selectedSegment==NSNotFound) {
-      int i,count=[_segments count];
-
+   if(_selectedSegment<0 || _selectedSegment>=count) {
       for(i=0;i<count;i++)
          if([[_segments objectAtIndex:i] isSelected])
             return i;
+      return -1;
    }
 
    return _selectedSegment;
@@ -224,7 +227,7 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
 
 -(void)setSelected:(BOOL)flag forSegment:(NSInteger)segment {
    [self willChangeValueForKey:@"selectedSegment"];
-   _selectedSegment=NSNotFound;  // will be recomputed in -selectedSegment
+   _selectedSegment=-1;  // will be recomputed in -selectedSegment
    [[_segments objectAtIndex:segment] setSelected:flag];
    [self didChangeValueForKey:@"selectedSegment"];
 }
@@ -451,7 +454,10 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
 
 - (BOOL)startTrackingAt:(NSPoint)startPoint inView:(NSView *)controlView {
    // save the segment clicked on and its state
-   _firstTrackingSegmentIndex=[self _segmentForPoint:[controlView convertPoint:startPoint fromView:nil]];
+   NSInteger first=[self _segmentForPoint:[controlView convertPoint:startPoint fromView:nil]];
+   if(first==NSNotFound)
+      return NO;
+   _firstTrackingSegmentIndex=(int)first;
    NSSegmentItem *trackingItem=[_segments objectAtIndex:_firstTrackingSegmentIndex];
    if(![trackingItem isEnabled])
       return YES;
@@ -471,7 +477,7 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
    if(![trackingItem isEnabled])
       return YES;
 
-   int currentSegmentIdx=[self _segmentForPoint:currentPoint];
+   NSInteger currentSegmentIdx=[self _segmentForPoint:currentPoint];
 
    // change segments state depending on if inside or outside
    if(currentSegmentIdx==_firstTrackingSegmentIndex)  // we're inside, so switch state relative to initial state
@@ -496,7 +502,7 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
       return;
 
    [self willChangeValueForKey:@"selectedSegment"];
-   _selectedSegment=NSNotFound;
+   _selectedSegment=-1;
    // if segment is still switched, it'll be the new "selected segment"
    if([trackingItem isSelected]!=_firstTrackingSegmentInitialState)
    {
@@ -522,7 +528,7 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
       }
       case NSSegmentSwitchTrackingSelectOne:
       {
-         if(_selectedSegment!=NSNotFound)
+         if(_selectedSegment>=0)
          {
             for(NSSegmentItem *item in _segments)
             {
@@ -542,18 +548,20 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
    NSPoint        startPoint=[event locationInWindow];
    NSInteger      segmentUnderMouse=[self _segmentForPoint:[controlView convertPoint:startPoint fromView:nil]];
 
+   /* NO sends no action: none for a press on no segment or on a disabled
+      one, nor for one let go outside its segment (below). */
    if(segmentUnderMouse==NSNotFound)
-    return YES;
+    return NO;
 
    NSSegmentItem *trackingItem=[_segments objectAtIndex:segmentUnderMouse];
 
    if(![trackingItem isEnabled])
-      return YES;
+      return NO;
 
    NSMenu *menu=[trackingItem menu];
 
    if(menu==nil)
-    return [super trackMouse:event inRect:cellFrame ofView:controlView untilMouseUp:flag];
+    return [super trackMouse:event inRect:cellFrame ofView:controlView untilMouseUp:flag] && _selectedSegment>=0;
 
    [self setSelectedSegment:segmentUnderMouse];
 

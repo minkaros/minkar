@@ -197,12 +197,16 @@ NSString * const NSOldSelectedCharacterRange=@"NSOldSelectedCharacterRange";
     _isSelectable=YES;
     _isRichText=YES;
     _usesFontPanel=YES;
-    _backgroundColor=[[NSColor whiteColor] copy];
+    /* Minkar: the system's text colors, which follow the appearance (the
+       backgroundColor page gives textBackgroundColor; the insertion point
+       is drawn in the text's color, black in the light look, so it can be
+       seen in the dark one too). */
+    _backgroundColor=[[NSColor textBackgroundColor] copy];
     _drawsBackground=YES;
     _font=[[NSFont userFontOfSize:0] retain];
     _textColor=[[NSColor textColor] copy];
     _textAlignment=NSLeftTextAlignment;
-    _insertionPointColor=[[NSColor blackColor] copy];
+    _insertionPointColor=[[NSColor textColor] copy];
     _isFieldEditor=NO;
     _maxSize=[self bounds].size;
     _isHorizontallyResizable=NO;
@@ -2725,6 +2729,31 @@ static char importsGraphicsKey;
     }
 }
 
+/* The color panel's color for the selected text (NSColorChanging; the
+   selection's characters, or the whole text when it is not rich), and for
+   what is typed next. */
+-(void)changeColor:sender {
+    NSColor *color;
+    NSRange range;
+
+    if (![sender respondsToSelector:@selector(color)] || (color = [sender color]) == nil)
+        return;
+    if (![self isRichText]) {
+        [self setTextColor:color];
+        return;
+    }
+    range = [self rangeForUserCharacterAttributeChange];
+    if (range.location != NSNotFound && range.length > 0) {
+        if (![self shouldChangeTextInRange:range replacementString:nil])
+            return;
+        [_textStorage addAttribute:NSForegroundColorAttributeName value:color range:range];
+        [self didChangeText];
+    }
+    NSMutableDictionary *typing = [[[self typingAttributes] mutableCopy] autorelease];
+    [typing setObject:color forKey:NSForegroundColorAttributeName];
+    [self setTypingAttributes:typing];
+}
+
 -(void)changeFont:sender {
     if(![self isRichText]) {
         NSFont *font=[sender convertFont:[self font]];
@@ -3209,6 +3238,19 @@ static BOOL textSetting(NSString *key) {
         return _fieldEditorUndoManager;
 
     return [super undoManager];
+}
+
+/* NSUserInterfaceValidations: a menu item is validated as validateMenuItem:
+   does; another item (a toolbar item) by its action, undo and redo as their
+   menu items, the rest enabled. */
+-(BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item {
+    if ([(id)item isKindOfClass:[NSMenuItem class]])
+        return [self validateMenuItem:(NSMenuItem *)item];
+    if ([item action] == @selector(undo:))
+        return _allowsUndo ? [[self undoManager] canUndo] : NO;
+    if ([item action] == @selector(redo:))
+        return _allowsUndo ? [[self undoManager] canRedo] : NO;
+    return YES;
 }
 
 -(BOOL)validateMenuItem:(NSMenuItem *)item {

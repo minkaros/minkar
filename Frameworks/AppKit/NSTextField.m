@@ -188,6 +188,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    }
 }
 
+-(NSTextFieldBezelStyle)bezelStyle {
+   return [_cell respondsToSelector:@selector(bezelStyle)]?[(NSTextFieldCell *)_cell bezelStyle]:NSTextFieldSquareBezel;
+}
+
+-(void)setBezelStyle:(NSTextFieldBezelStyle)style {
+   if([_cell respondsToSelector:@selector(setBezelStyle:)])
+    [(NSTextFieldCell *)_cell setBezelStyle:style];
+   [self setNeedsDisplay:YES];
+}
+
 -(void)selectText:sender {
    [self _selectTextWithRange:NSMakeRange(0,[[self stringValue] length])];        
 }

@@ -6,4 +6,5 @@
 
 - initWithDataProvider:(O2DataProviderRef)dataProvider;
 
++ (NSData *)componentsOfJPEG:(NSData *)jpeg;
 @end

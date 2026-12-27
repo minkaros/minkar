@@ -28,6 +28,21 @@ NSString *const kCAGradientLayerConic=@"kCAGradientLayerConic";
    return self;
 }
 
+/* Minkar: a copy of another gradient layer (for its presentation layer). */
+-initWithLayer:(id)other {
+   CAGradientLayer *layer=other;
+
+   self=[super initWithLayer:other];
+   if(self==nil || ![layer isKindOfClass:[CAGradientLayer class]])
+    return self;
+   _colors=[layer->_colors copy];
+   _locations=[layer->_locations copy];
+   _startPoint=layer->_startPoint;
+   _endPoint=layer->_endPoint;
+   _type=[layer->_type copy];
+   return self;
+}
+
 -(void)dealloc {
    [_colors release];
    [_locations release];

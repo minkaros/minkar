@@ -180,7 +180,7 @@ static char segmentDistributionKey;
 {
 	NSInteger selectedSegment = [_cell selectedSegment];
 	NSInteger tag = -1;
-	if (selectedSegment != -1) {
+	if (selectedSegment >= 0 && selectedSegment < [_cell segmentCount]) {
 		tag = [_cell tagForSegment: selectedSegment];
 	}
    return tag;

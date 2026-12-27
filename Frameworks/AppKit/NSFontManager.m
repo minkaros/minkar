@@ -335,8 +335,21 @@ static NSFontTraitMask typefaceTraits(NSFontTypeface *typeface) {
    return _panel;
 }
 
+/* The font manager is one: its target is kept beside its instance
+   variables, as a zeroing reference. */
+static id actionTarget;
+extern id objc_storeWeakOrNil(id *location,id object);   /* objc4's runtime ABI */
+
+-target {
+   return objc_loadWeak(&actionTarget);
+}
+
+-(void)setTarget:target {
+   objc_storeWeakOrNil(&actionTarget,target);
+}
+
 -(BOOL)sendAction {
-   return [NSApp sendAction:_action to:nil from:[NSFontManager sharedFontManager]];
+   return [NSApp sendAction:_action to:[self target] from:[NSFontManager sharedFontManager]];
 }
 
 -(BOOL)isEnabled {

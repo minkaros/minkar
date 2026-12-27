@@ -40,8 +40,12 @@ NSViewController *_NSViewControllerForView(NSView *view) {
 }
 
 -(void)dealloc {
-   if(_view!=nil && _NSViewControllerForView(_view)==self)
+   if(_view!=nil && _NSViewControllerForView(_view)==self){
     objc_setAssociatedObject(_view,&controllerKey,nil,OBJC_ASSOCIATION_RETAIN);
+    /* The view may live on, in a window: its events go past the controller. */
+    if([_view nextResponder]==self)
+     [_view setNextResponder:[self nextResponder]];
+   }
    for(NSViewController *child in _childViewControllers)
     child->_parentViewController=nil;
    [_childViewControllers release];

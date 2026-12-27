@@ -330,9 +330,12 @@ static float constrainTo(float value,float min,float max){
 -(void)mouseDown:(NSEvent *)event {
 
     NSPoint  firstPoint=[self convertPoint:[event locationInWindow] fromView:nil];
-    unsigned divider=[self dividerIndexAtPoint:firstPoint];
+    /* As wide as NSNotFound: in an unsigned int it never was, and a click
+       on no divider moved one that does not exist. */
+    NSUInteger divider=[self dividerIndexAtPoint:firstPoint];
 
     if (divider == NSNotFound) {
+        [super mouseDown:event];
         return;
     }
     

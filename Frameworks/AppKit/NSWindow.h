@@ -200,7 +200,7 @@ typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
     NSWindowToolbarStyleUnifiedCompact
 } API_AVAILABLE(macos(11.0));
 
-@interface NSWindow : NSResponder <NSAppearanceCustomization> {
+@interface NSWindow : NSResponder <NSAppearanceCustomization, NSUserInterfaceValidations> {
     int _number;
     //CGLContextObj _cglContext;
     //CAWindowOpenGLContext *_caContext;
