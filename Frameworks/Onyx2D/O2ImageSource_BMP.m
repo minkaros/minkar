@@ -331,11 +331,21 @@ static stbi_uc *bmp_load(bmp_context *s, int *x, int *y, int *comp, int req_comp
       else width = 4 * (int64_t)s->img_x;
    }
    pad = (-width) & 3;
-   /* The rows must be in the file (the last may lack its padding): with
-      fewer bytes the image was made of zeros, as large as the header
-      said. */
+   /* Minkar's own limit: the file must hold at least one row in every
+      BMP_MIN_ROWS_IN_FILE the header gives (the last row may lack its
+      padding). A file cut short is still shown, the missing rows as
+      zeros, as before; but a header alone made an image of zeros as large
+      as it said (gigabytes from 54 bytes). With this limit what is
+      reserved is at most 16 x 8 = 128 times the file's size (4 bytes out
+      for each 4-bit pixel in). */
+#define BMP_MIN_ROWS_IN_FILE 16
    rows = s->img_y;
-   if ((rows - 1) * (width + pad) + width > remaining(s)) return ep("truncated", "BMP pixels are not all in the file");
+   {
+      int64_t left = remaining(s);
+      int64_t rowsInFile = left < width ? 0 : (left - width) / (width + pad) + 1;
+
+      if (rowsInFile * BMP_MIN_ROWS_IN_FILE < rows) return ep("truncated", "BMP holds too few of its rows");
+   }
 
    out = (stbi_uc *) NSZoneMalloc(NULL,(size_t)target * s->img_x * s->img_y);
    if (!out) return ep("outofmem", "Out of memory");
