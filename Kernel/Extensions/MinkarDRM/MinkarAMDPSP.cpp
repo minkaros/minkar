@@ -573,7 +573,9 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 	case 8:
 		return nvLoadGFXFirmware();
 	case 9:
-		return nvCopyTest();
+		return nvCopyTest(false);
+	case 10:
+		return nvCopyTest(true);
 	default:
 		return kIOReturnBadArgument;
 	}

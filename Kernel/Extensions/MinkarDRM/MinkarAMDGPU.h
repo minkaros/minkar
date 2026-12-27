@@ -50,6 +50,7 @@
 #include "MinkarAMDGART.h"
 
 struct minkar_atom;
+struct MinkarNVInterrupts;
 
 class MinkarAMDGPU : public IOService
 {
@@ -164,7 +165,11 @@ private:
 	void pspStart();
 	IOReturn nvHubTest(bool both);	/* MinkarAMDNVMemory.cpp */
 	IOReturn nvLoadGFXFirmware();
-	IOReturn nvCopyTest();
+	IOReturn nvCopyTest(bool interrupts);
+	bool nvInterruptsOn(struct MinkarNVInterrupts *in);
+	void nvInterruptsOff();
+	bool nvInterruptFilter(IOFilterInterruptEventSource *source);
+	void nvInterruptHandler(IOInterruptEventSource *source, int count);
 	static void pspThread(void *gpu, wait_result_t);
 	uint32_t		fPSPFence;
 	bool			fNavi23;
@@ -207,6 +212,7 @@ private:
 	/* Interrupts: the IH ring and its write-back in system memory. */
 	IOWorkLoop *		fWorkLoop;
 	IOFilterInterruptEventSource *fInterrupt;
+	struct MinkarNVInterrupts *fNVInterrupts;	/* the RX 6600's, while it is checked */
 	IOBufferMemoryDescriptor *fIHMemory;
 	uint64_t		fIHGPU;
 	uint32_t		fIHRptr;

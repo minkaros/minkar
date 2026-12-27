@@ -30,7 +30,8 @@
  * Navi 23's memory hubs (R3): the setup amd_nv_gart.h has, tried on the
  * card and undone. A step by hand ("MinkarPSPStep" 6 and 7,
  * administrators); then its copy engine, with the firmware of the whole
- * graphics block (8), copying through what they map (9).
+ * graphics block (8), copying through what they map (9), and its
+ * interrupts with it (10).
  */
 
 #include <IOKit/IOLib.h>
@@ -39,6 +40,7 @@
 #include "MinkarAMDFirmware.h"
 #include "amd_nv_gart.h"
 #include "amd_nv_sdma.h"
+#include "amd_nv_ih.h"
 #include "amd_nv_fw.h"
 #include "amd_psp.h"
 
@@ -56,6 +58,13 @@ enum {
 	kNVWritebackOffset = kNVRingOffset + 4096,
 	kNVFromOffset = 184 << 20, kNVToOffset = 188 << 20,
 	kNVCopyBytes = 1 << 20,
+	/* System memory in the table: the copies' buffer, the interrupt ring,
+	 * its write pointer's page and the bus's dummy page. */
+	kNVIHOffset = kNVCopyBytes, kNVIHBytes = 64 << 10,
+	kNVIHWritebackOffset = kNVIHOffset + kNVIHBytes,
+	kNVIHDummyOffset = kNVIHWritebackOffset + 4096,
+	kNVSystemBytes = kNVIHDummyOffset + 4096,
+	kNVTraps = 1000,
 	kPSPCommandLoadIPFW = 0x6, kPSPCommandAutoloadRLC = 0x21,
 	kNVSavedRegisters = 512,	/* the two hubs write some 350 */
 };
@@ -293,14 +302,146 @@ ringCopy(CopyRing *r, MinkarAMDGPU *gpu, uint64_t to, uint64_t from, uint32_t by
 	return false;
 }
 
+/* What the interrupt handler and the check share. */
+struct MinkarNVInterrupts {
+	struct amd_nv_io io;
+	volatile uint32_t *ring, *writeback;
+	IOLock *lock;
+	uint32_t rptr;
+	uint64_t interrupts, traps, others, overflows;
+};
+
+static void
+countEntry(const struct nv_ih_entry *e, void *info)
+{
+	MinkarNVInterrupts *in = (MinkarNVInterrupts *)info;
+
+	if (e->client == kNVIHClientSDMA0 && e->source == kNVIHSourceTrap)
+		in->traps++;
+	else if (in->others++ == 0)
+		LOG("an interrupt of client %u, source %u", e->client, e->source);
+}
+
+/* On the work loop: the entries since the last time, and the MSI armed again. */
+void
+MinkarAMDGPU::nvInterruptHandler(IOInterruptEventSource *, int)
+{
+	MinkarNVInterrupts *in = fNVInterrupts;
+	int overflowed;
+
+	if (in == NULL)
+		return;
+	IOLockLock(in->lock);
+	in->interrupts++;
+	in->rptr = nv_ih_drain(in->ring, kNVIHBytes, in->rptr, in->writeback[0], &overflowed, countEntry, in);
+	if (overflowed) {
+		nv_ih_clear_overflow(&in->io);
+		in->overflows++;
+	}
+	writeReg(mmNV_IH_RB_RPTR, in->rptr);
+	IOLockWakeup(in->lock, &in->traps, false);
+	IOLockUnlock(in->lock);
+}
+
+/* The card's MSI on a work loop of its own. */
+bool
+MinkarAMDGPU::nvInterruptsOn(MinkarNVInterrupts *in)
+{
+	OSArray *controllers = OSDynamicCast(OSArray, fPCI->getProperty(gIOInterruptControllersKey));
+	int index = -1, type;
+
+	for (unsigned i = 0; index < 0 && controllers != NULL && i < controllers->getCount(); i++)
+		if (fPCI->getInterruptType((int)i, &type) == kIOReturnSuccess && (type & kIOInterruptTypePCIMessaged))
+			index = (int)i;
+	if (index < 0 || fInterrupt != NULL) {
+		LOG("interrupts: no MSI");
+		return false;
+	}
+	fWorkLoop = IOWorkLoop::workLoop();
+	fNVInterrupts = in;
+	fInterrupt = IOFilterInterruptEventSource::filterInterruptEventSource(this,
+	    OSMemberFunctionCast(IOInterruptEventSource::Action, this, &MinkarAMDGPU::nvInterruptHandler),
+	    OSMemberFunctionCast(IOFilterInterruptEventSource::Filter, this, &MinkarAMDGPU::nvInterruptFilter),
+	    fPCI, index);
+	if (fWorkLoop == NULL || fInterrupt == NULL || fWorkLoop->addEventSource(fInterrupt) != kIOReturnSuccess) {
+		LOG("interrupts: no interrupt source");
+		OSSafeReleaseNULL(fInterrupt);
+		OSSafeReleaseNULL(fWorkLoop);
+		fNVInterrupts = NULL;
+		return false;
+	}
+	fPCI->setBusMasterEnable(true);
+	fInterrupt->enable();
+	return true;
+}
+
+/* Primary interrupt time: the work is on the work loop. */
+bool
+MinkarAMDGPU::nvInterruptFilter(IOFilterInterruptEventSource *)
+{
+	return fNVInterrupts != NULL;
+}
+
+/* No handler runs after it. */
+void
+MinkarAMDGPU::nvInterruptsOff()
+{
+	if (fInterrupt != NULL) {
+		fInterrupt->disable();
+		fWorkLoop->removeEventSource(fInterrupt);
+		OSSafeReleaseNULL(fInterrupt);
+	}
+	OSSafeReleaseNULL(fWorkLoop);
+	fNVInterrupts = NULL;
+}
+
+/* A fence and a trap, slept for until the interrupt comes, 100 ms at most;
+ * the fence is there by then. */
+static bool
+ringTrap(CopyRing *r, MinkarAMDGPU *gpu, MinkarNVInterrupts *in, uint64_t *ns)
+{
+	uint32_t w[6];
+	uint64_t t0, t1, before;
+	AbsoluteTime deadline;
+	unsigned n = nv_sdma_fence(w, r->writebackAt + 16, ++r->fence);
+
+	n += nv_sdma_trap(w + n);
+	for (unsigned i = 0; i < n; i++)
+		r->words[(r->next + i) & (kNVRingWords - 1)] = w[i];
+	r->next += n;
+	r->writeback[2] = r->next << 2;
+	r->writeback[3] = 0;
+	OSSynchronizeIO();
+	gpu->writeReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL, 0);
+	(void)gpu->readReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL);
+	clock_interval_to_deadline(100, kMillisecondScale, &deadline);
+	IOLockLock(in->lock);
+	before = in->traps;
+	absolutetime_to_nanoseconds(mach_absolute_time(), &t0);
+	r->io->wr(r->io->ctx, mmNV_SDMA0_GFX_RB_WPTR, r->next << 2);
+	r->io->wr(r->io->ctx, mmNV_SDMA0_GFX_RB_WPTR_HI, 0);
+	while (in->traps == before)
+		if (IOLockSleepDeadline(in->lock, &in->traps, deadline, THREAD_UNINT) == THREAD_TIMED_OUT)
+			break;
+	bool came = in->traps == before + 1;
+	IOLockUnlock(in->lock);
+	absolutetime_to_nanoseconds(mach_absolute_time(), &t1);
+	*ns = t1 - t0;
+	gpu->writeReg(mmNV_HDP_READ_CACHE_INVALIDATE, 1);
+	return came && r->writeback[4] == r->fence;
+}
+
 /*
  * Step 9: the graphics hub on with 1 MB of system memory in its table, the
  * copy engine started, and that megabyte copied by it: VRAM to VRAM, system
  * memory to VRAM and back, each side checked by the CPU, word by word. Then
  * the engine is halted and the hub put back. Results in MinkarNVCopyTest.
+ * Step 10, with interrupts: the system's hub on too, the interrupt ring in
+ * system memory through it, and after the copies 1000 fences, each waited
+ * for asleep until its interrupt. Results in MinkarNVInterruptTest.
  */
 IOReturn
-MinkarAMDGPU::nvCopyTest()
+MinkarAMDGPU::nvCopyTest(bool interrupts)
 {
 	const struct amd_nv_hub *hub = &amd_nv_gfxhub;
 	struct amd_nv_gart_layout layout;
@@ -316,9 +457,10 @@ MinkarAMDGPU::nvCopyTest()
 	IOMemoryMap *map = range != NULL ? range->map(kIOMapInhibitCache) : NULL;
 	OSSafeReleaseNULL(range);
 	IOBufferMemoryDescriptor *sys = IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task,
-	    kIODirectionInOut, kNVCopyBytes, 4096);
+	    kIODirectionInOut, kNVSystemBytes, 4096);
+	IOLock *lock = IOLockAlloc();
 	bool wired = sys != NULL && sys->prepare() == kIOReturnSuccess;
-	if (rec == NULL || map == NULL || !wired)
+	if (rec == NULL || map == NULL || !wired || lock == NULL)
 		goto out;
 	{
 	rec->regs = &fRegs;
@@ -340,7 +482,7 @@ MinkarAMDGPU::nvCopyTest()
 	}
 	for (unsigned i = 0; i < (kNVTableBytes + 4096) / 8; i++)
 		table[i] = 0;
-	for (unsigned i = 0; i < kNVCopyBytes / 4096; i++) {
+	for (unsigned i = 0; i < kNVSystemBytes / 4096; i++) {
 		IOByteCount segment = 0;
 		addr64_t physical = sys->getPhysicalSegment((IOByteCount)i * 4096, &segment, kIOMemoryMapperNone);
 		if (physical == 0)
@@ -355,12 +497,27 @@ MinkarAMDGPU::nvCopyTest()
 		to[i] = 0;
 		mem[i] = (i * 3266489917u) ^ 0x3c3c3c3c;
 	}
+	for (uint32_t i = words; i < kNVSystemBytes / 4; i++)
+		mem[i] = 0;
 	OSSynchronizeIO();
 	writeReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL, 0);
 	(void)readReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL);
 
 	nv_hub_enable(&saving, hub, &layout);
 	bool answered = nv_flush_tlb(&direct, hub, 0, false);
+	MinkarNVInterrupts in = { direct, mem + kNVIHOffset / 4, mem + kNVIHWritebackOffset / 4, lock, 0, 0, 0, 0, 0 };
+	bool listening = false;
+	if (interrupts) {
+		nv_hub_enable(&saving, &amd_nv_mmhub, &layout);
+		answered = nv_flush_tlb(&direct, &amd_nv_mmhub, 0, true) && answered;
+		if (answered && !rec->full && nvInterruptsOn(&in)) {
+			struct amd_nv_ih_ring ih = { layout.start + kNVIHOffset, kNVIHBytes,
+			    layout.start + kNVIHWritebackOffset,
+			    sys->getPhysicalSegment(kNVIHDummyOffset, NULL, kIOMemoryMapperNone), true };
+			nv_ih_start(&direct, &ih);
+			listening = true;
+		}
+	}
 	struct amd_nv_sdma_ring setup = { gpuAddress(kNVRingOffset), kNVRingWords,
 	    gpuAddress(kNVWritebackOffset), gpuAddress(kNVWritebackOffset) + 8 };
 	CopyRing r = { &direct, ring, (volatile uint32_t *)((volatile uint8_t *)ring + 4096),
@@ -383,6 +540,18 @@ MinkarAMDGPU::nvCopyTest()
 	for (uint32_t i = 0; ran[2] && i < words; i++)
 		bad[2] += mem[i] != ((i * 2246822519u) ^ 0x5a5a5a5a);
 
+	unsigned came = 0;
+	bool interrupted = !interrupts;
+	uint64_t slowest = 0, total = 0;
+	if (ran[2] && listening) {
+		nv_sdma_trap_enable(&direct, 1);
+		for (uint64_t one; came < kNVTraps && ringTrap(&r, this, &in, &one); came++) {
+			total += one;
+			slowest = one > slowest ? one : slowest;
+		}
+		nv_sdma_trap_enable(&direct, 0);
+	}
+
 	uint32_t fault = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS), status = readReg(mmNV_SDMA0_STATUS_REG);
 	uint32_t rptr = readReg(mmNV_SDMA0_GFX_RB_RPTR), wptr = readReg(mmNV_SDMA0_GFX_RB_WPTR);
 	if (!ran[2])	/* what it was doing, before it is halted */
@@ -390,10 +559,26 @@ MinkarAMDGPU::nvCopyTest()
 		    readReg(mmNV_SDMA0_CNTL), readReg(mmNV_SDMA0_F32_CNTL), readReg(mmNV_SDMA0_GFX_RB_CNTL),
 		    readReg(mmNV_SDMA0_GFX_IB_CNTL), r.writeback[0], r.writeback[4], r.fence);
 	nv_sdma_stop(&direct);
+	if (interrupts) {
+		uint32_t control = readReg(mmNV_IH_RB_CNTL), at = readReg(mmNV_IH_RB_WPTR);
+		uint32_t systemFault = readReg(amd_nv_mmhub.VM_L2_PROTECTION_FAULT_STATUS);
+		if (listening) {	/* nothing is written to its ring once the hub is put back */
+			nv_ih_stop(&direct);
+			IOSleep(1);
+			nvInterruptsOff();
+		}
+		LOG("interrupts: %u of %u came, %llu us on average, %llu at most; %llu handled, %llu others, "
+		    "%llu overflows; ring control 0x%x, pointers %u/%u, system hub's faults 0x%x", came, kNVTraps,
+		    (unsigned long long)(came != 0 ? total / came / 1000 : 0), (unsigned long long)slowest / 1000,
+		    (unsigned long long)in.interrupts, (unsigned long long)in.others,
+		    (unsigned long long)in.overflows, control, in.rptr, at, systemFault);
+		interrupted = came == kNVTraps && in.overflows == 0 && systemFault == 0;
+		setProperty("MinkarNVInterruptTest", interrupted);
+	}
 	for (unsigned i = rec->count; i-- > 0;)
 		writeReg(rec->saved[i].reg, rec->saved[i].value);
 	static const char *const what[3] = { "VRAM to VRAM", "system memory to VRAM", "VRAM to system memory" };
-	bool good = fault == 0;
+	bool good = fault == 0 && interrupted;
 	for (unsigned i = 0; i < 3; i++) {
 		LOG("%s: %s, %u of %u words wrong, %llu us", what[i], ran[i] ? "copied" : "not copied", bad[i], words,
 		    (unsigned long long)ns[i] / 1000);
@@ -408,6 +593,8 @@ out:
 		sys->complete();
 	OSSafeReleaseNULL(sys);
 	OSSafeReleaseNULL(map);
+	if (lock != NULL)
+		IOLockFree(lock);
 	if (rec != NULL)
 		IOFree(rec, sizeof(*rec));
 	return err;
