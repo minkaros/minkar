@@ -8,6 +8,7 @@
 
 #import "O2EXIFDecoder.h"
 #import "O2ImageSource.h"
+#include <string.h>
 
 @implementation O2EXIFDecoder
 
@@ -607,18 +608,22 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
                     }
                 }
                 break;
+            /* Minkar: copied, not read through a pointer that need not be
+               aligned; a count of 0 has no value to read. */
             case tFloat:
-            {
-                float *value = (float *)rawValue;
-                val = [NSNumber numberWithFloat:*value];
-            }
+                if (count > 0) {
+                    float value;
+                    memcpy(&value, rawValue, sizeof(value));
+                    val = [NSNumber numberWithFloat:value];
+                }
                 break;
                 
             case tDouble:
-            {
-                double *value = (double *)rawValue;
-                val = [NSNumber numberWithDouble:*value];
-            }
+                if (count > 0) {
+                    double value;
+                    memcpy(&value, rawValue, sizeof(value));
+                    val = [NSNumber numberWithDouble:value];
+                }
                 break;
             default:
                 return false; // Unexpected Type
