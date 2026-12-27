@@ -557,12 +557,17 @@ static void setComponent(O2rgba8u_BE *pixel,int slot,uint8_t value) {
 }
 
 -(void)parseImages {
-   uint32_t magic=nextUnsigned32(self);
-   uint32_t length=nextUnsigned32(self);
+   /* Minkar: a file that breaks off gives the icons before the break; the
+      exception left -count, and the app, from here. */
+   NS_DURING
+    uint32_t magic=nextUnsigned32(self);
+    uint32_t length=nextUnsigned32(self);
 
-   while(_position<_length)
-    if(![self parseIcon])
-     break;
+    while(_position<_length)
+     if(![self parseIcon])
+      break;
+   NS_HANDLER
+   NS_ENDHANDLER
 
    O2ICNSNode *iconNode;
    
