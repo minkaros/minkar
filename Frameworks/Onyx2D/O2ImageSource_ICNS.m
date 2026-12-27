@@ -161,6 +161,14 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
    return result;
 }
 
+static void setComponent(O2rgba8u_BE *pixel,int slot,uint8_t value) {
+   switch(slot){
+    case 0: pixel->r=value; break;
+    case 1: pixel->g=value; break;
+    case 2: pixel->b=value; break;
+   }
+}
+
 -(O2ICNSNode *)createNodeForWidth:(size_t)width height:(size_t)height bitsPerPixel:(size_t)bitsPerPixel isMask:(bool)isMask {
    O2ICNSNode *result=NSZoneMalloc(NULL,sizeof(O2ICNSNode));
    result->width=width;
@@ -477,7 +485,7 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
 #endif
    else if(bitsPerPixel==24){
     O2ICNSNode    *node=[self createNodeForWidth:width height:height bitsPerPixel:bitsPerPixel isMask:FALSE];
-    int            pixelCount=width*height;
+    uint32_t       pixelCount=width*height;
     O2rgba8u_BE   *pixels=node->samples;
         
     if(length==width*height*3){
@@ -492,53 +500,39 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
      }
     }
     else {
-     int            pixelOffset,rleOffset=0;
+     uint32_t       pixelOffset,rleOffset=0;
      const uint8_t *rleBytes=_bytes+_position;
-     enum { COMPONENT_R,COMPONENT_G,COMPONENT_B} componentSlot=COMPONENT_R;
+     int            componentSlot;
         
      // 24 is RLE encoded.
-    if(rleBytes[0]==0 && rleBytes[1]==0 && rleBytes[2]==0 && rleBytes[3]==0)
-     rleOffset+=4;
+     /* Minkar: every byte is read inside the element, every pixel written
+        inside the image, and three components at most are decoded: runs
+        were written past the image, and a fourth component did not
+        advance and read on past the file. */
+     if(length>=4 && rleBytes[0]==0 && rleBytes[1]==0 && rleBytes[2]==0 && rleBytes[3]==0)
+      rleOffset+=4;
 
-    for(;rleOffset<length;){
-      for(pixelOffset=0;pixelOffset<pixelCount;){
-       if(rleBytes[rleOffset]&0x80){
-        unsigned  rleInfo=rleBytes[rleOffset++];
-        unsigned  i,chunkLength=(rleInfo&0x7F)+3;
-        uint8_t componentValue=rleBytes[rleOffset++];
+     for(componentSlot=0;componentSlot<3 && rleOffset<length;componentSlot++){
+      for(pixelOffset=0;pixelOffset<pixelCount && rleOffset<length;){
+       unsigned rleInfo=rleBytes[rleOffset++];
+       unsigned i,chunkLength;
 
-        for(i=0;i<chunkLength;i++){
-         switch(componentSlot){
-          case COMPONENT_R:
-           pixels[pixelOffset++].r=componentValue;
-           break;
-          case COMPONENT_G:
-           pixels[pixelOffset++].g=componentValue;
-           break;
-          case COMPONENT_B:
-           pixels[pixelOffset++].b=componentValue;
-           break;
-         }
-        }
+       if(rleInfo&0x80){
+        uint8_t componentValue;
+
+        if(rleOffset>=length)
+         break;
+        chunkLength=(rleInfo&0x7F)+3;
+        componentValue=rleBytes[rleOffset++];
+        for(i=0;i<chunkLength && pixelOffset<pixelCount;i++,pixelOffset++)
+         setComponent(pixels+pixelOffset,componentSlot,componentValue);
        }
        else {
-        unsigned i,chunkLength=rleBytes[rleOffset++]+1;
-       
-        for(i=0;i<chunkLength;i++)
-         switch(componentSlot){
-          case COMPONENT_R:
-           pixels[pixelOffset++].r=rleBytes[rleOffset++];
-           break;
-          case COMPONENT_G:
-           pixels[pixelOffset++].g=rleBytes[rleOffset++];
-           break;
-          case COMPONENT_B:
-           pixels[pixelOffset++].b=rleBytes[rleOffset++];
-           break;
-         }
+        chunkLength=rleInfo+1;
+        for(i=0;i<chunkLength && pixelOffset<pixelCount && rleOffset<length;i++,pixelOffset++)
+         setComponent(pixels+pixelOffset,componentSlot,rleBytes[rleOffset++]);
        }
       }
-      componentSlot++;
      }
     }
    }
