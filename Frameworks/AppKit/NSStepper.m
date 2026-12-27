@@ -12,11 +12,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSImage.h>
 #import <AppKit/NSWindow.h>
 
-@interface NSStepperCell(NSStepperCell_private)
--(NSImage *)_stepUpImage;
--(NSImage *)_stepDownImage;
-@end
-
 @implementation NSStepper
 
 +(Class)cellClass {
@@ -64,15 +59,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 -(void)sizeToFit {
-    NSSize size=_bounds.size;
-    NSSize size1=[[_cell _stepUpImage] size];
-    NSSize size2=[[_cell _stepDownImage] size];
-
-    size.width=MAX(size1.width,size2.width);
-    size.width+=12;
-    size.height=size1.height+size.height;
-    size.height+=4;
-    [self setBoundsSize:size];
+    [self setFrameSize:[_cell cellSize]];
 }
 
 -(void)mouseDown:(NSEvent *)event {
