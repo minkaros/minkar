@@ -14,6 +14,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSException.h>
 #import <Foundation/NSNumber.h>
 
+#include <string.h>
+
 @implementation NSIndexSet
 
 +indexSetWithIndexesInRange:(NSRange)range {
@@ -78,6 +80,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
      return NO;
 
    return YES;
+}
+
+/* Minkar: as NSObject's documentation says for value classes, two index
+   sets are equal when they hold the same indexes, whatever their class;
+   equal sets have the same hash (their count and first index). */
+-(BOOL)isEqual:other {
+   if(other==self)
+    return YES;
+   if(![other isKindOfClass:[NSIndexSet class]])
+    return NO;
+   return [self isEqualToIndexSet:other];
+}
+
+-(NSUInteger)hash {
+   return [self count]^(_length>0?_ranges[0].location:0);
 }
 
 -(NSUInteger)count {
@@ -283,30 +300,52 @@ static NSUInteger positionOfRangeLessThanOrEqualToLocation(NSRange *ranges,NSUIn
 	}
 }
 
+/* The archive's ranges, as many as it says and has: in order, none empty,
+   none over the next, none past the last index. Anything else is no
+   index set. */
+static BOOL takeRanges(NSIndexSet *self,const void *bytes,NSUInteger size,NSUInteger count) {
+   NSUInteger i,next=0;
+
+   if(count>size/sizeof(NSRange) || (count>0 && bytes==NULL))
+    return NO;
+   self->_ranges=NSZoneMalloc([self zone],sizeof(NSRange)*((count==0)?1:count));
+   if(self->_ranges==NULL)
+    return NO;
+   if(count>0)
+    memcpy(self->_ranges,bytes,sizeof(NSRange)*count);
+   for(i=0;i<count;i++){
+    NSRange range=self->_ranges[i];
+
+    if(range.length==0 || range.location<next || range.location>=NSNotFound || range.length>NSNotFound-range.location)
+     return NO;
+    next=NSMaxRange(range);
+   }
+   self->_length=count;
+   return YES;
+}
+
 -(id)initWithCoder:(NSCoder *)coder {
-	//Structure of this method is based on what I saw in NSSortDescriptor r662
-	if ([coder allowsKeyedCoding]) {
-		NSKeyedUnarchiver *keyed = (NSKeyedUnarchiver *)coder;
-		_length = [[keyed decodeObjectForKey:@"length"] intValue];
-		NSUInteger length;
-		int i;
-		const uint8_t *rangebytes = [keyed decodeBytesForKey:@"ranges" returnedLength:&length];
-		NSRange *ranges = (NSRange *)rangebytes;
-		_ranges = NSZoneMalloc([self zone],sizeof(NSRange)*((_length==0)?1:_length));
-		for(i=0; i<_length; i++)
-			_ranges[i] = ranges[i];		
-	}
-	else {
-		[coder decodeValueOfObjCType:@encode(NSUInteger) at:&_length];
-		NSUInteger length;
-		int i;
-		const uint8_t *rangebytes = [coder decodeBytesWithReturnedLength:&length];
-		NSRange *ranges = (NSRange *)rangebytes;
-		_ranges = NSZoneMalloc([self zone],sizeof(NSRange)*((_length==0)?1:_length));
-		for(i=0; i<_length; i++)
-			_ranges[i] = ranges[i];		
-	}
-	return self;
+   const void *bytes;
+   NSUInteger  size=0,count=0;
+
+   if([coder allowsKeyedCoding]){
+    NSKeyedUnarchiver *keyed=(NSKeyedUnarchiver *)coder;
+    NSNumber          *length=[keyed decodeObjectForKey:@"length"];
+
+    if([length isKindOfClass:[NSNumber class]] && [length longLongValue]>0)
+     count=[length unsignedLongLongValue];
+    bytes=[keyed decodeBytesForKey:@"ranges" returnedLength:&size];
+   }
+   else {
+    [coder decodeValueOfObjCType:@encode(NSUInteger) at:&count];
+    bytes=[coder decodeBytesWithReturnedLength:&size];
+   }
+   if(!takeRanges(self,bytes,size,count)){
+    NSLog(@"-[%@ initWithCoder:]: the archive's ranges are not an index set's",[self class]);
+    [self release];
+    return nil;
+   }
+   return self;
 }
 
 /* The ranges one by one, as Swift's Foundation overlay reads an

@@ -7,7 +7,7 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSZone.h>
 
-@class NSScriptClassDescription, NSScriptWhoseTest, NSString;
+@class NSScriptClassDescription, NSScriptWhoseTest, NSString, NSAppleEventDescriptor;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -65,6 +65,9 @@ typedef NS_ENUM(NSUInteger, NSWhoseSubelementIdentifier) {
 - (nullable NSInteger *)indicesOfObjectsByEvaluatingWithContainer:(id)container count:(NSInteger *)numRefs NS_RETURNS_INNER_POINTER;
 - (nullable id)objectsByEvaluatingWithContainers:(id)containers;
 @property (nullable, readonly, retain) id objectsByEvaluatingSpecifier;
+
+/* The specifier an Apple event's object specifier stands for (API 10.5). */
++ (nullable NSScriptObjectSpecifier *)objectSpecifierWithDescriptor:(NSAppleEventDescriptor *)descriptor;
 
 @end
 

@@ -35,6 +35,8 @@ const float NSTableViewDefaultRowHeight=16.0f;
 -(void)noteSelectionDidChange;
 -(void)noteColumnDidResizeWithOldWidth:(CGFloat)oldWidth;
 -(void)_noteColumnDidMoveFrom:(NSInteger)oldIndex to:(NSInteger)newIndex;
+-(void)_saveTableColumns;
+-(void)_restoreTableColumns;
 -(BOOL)dataSourceCanSetObjectValue;
 -(void)dataSourceSetObjectValue:object forTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
 -(CGFloat)_displayWidthOfColumns;
@@ -275,9 +277,11 @@ static char dataSourceWatcherKey;
    return _gridColor;
 }
 
-/* Minkar: the name is kept for the app to read back; the columns' widths
-   and order are not saved under it yet. */
-static char autosaveNameKey;
+/* Minkar: with a name and autosaveTableColumns on, the columns' order and
+   widths are saved in the user defaults when a column moves or is
+   resized, and restored when the name is set, saving is turned on or a
+   column is added (NSTableViewAutosave below). */
+static char autosaveNameKey, autosaveColumnsKey, autosaveRestoringKey;
 
 -(NSString *)autosaveName {
    return objc_getAssociatedObject(self,&autosaveNameKey);
@@ -318,8 +322,7 @@ static char autosaveNameKey;
 }
 
 -(BOOL)autosaveTableColumns {
-   NSUnimplementedMethod();
-   return NO;
+   return [objc_getAssociatedObject(self,&autosaveColumnsKey) boolValue];
 }
 
 // row background and grid attributes for OS X >= 10.3
@@ -664,6 +667,7 @@ static float rowHeightAtIndex(NSTableView *self,int index){
 
 -(void)setAutosaveName:(NSString *)name {
    objc_setAssociatedObject(self,&autosaveNameKey,name,OBJC_ASSOCIATION_COPY);
+   [self _restoreTableColumns];
 }
 
 // deprecated in OS X >= 10.3
@@ -701,7 +705,74 @@ static float rowHeightAtIndex(NSTableView *self,int index){
 }
 
 -(void)setAutosaveTableColumns:(BOOL)flag {
-   NSUnimplementedMethod();
+   objc_setAssociatedObject(self,&autosaveColumnsKey,flag?[NSNumber numberWithBool:YES]:nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+   [self _restoreTableColumns];
+}
+
+/* The defaults key the columns are saved under, nil when they are not.
+   MINKAR-INTERFACE-UNSOURCED: the key's text and what is stored under it
+   (an array with a dictionary for each column, in order: its identifier
+   under "Identifier" and its width under "Width") are Minkar's own; the
+   documentation says the columns are saved in the user defaults under the
+   name, not how. See Docs/Licensing.md. */
+-(NSString *)_tableColumnsDefaultsKey {
+   NSString *name=[self autosaveName];
+
+   if(![self autosaveTableColumns] || [name length]==0)
+    return nil;
+   return [@"NSTableView Columns " stringByAppendingString:name];
+}
+
+-(void)_saveTableColumns {
+   NSString       *key=[self _tableColumnsDefaultsKey];
+   NSMutableArray *columns;
+
+   if(key==nil || objc_getAssociatedObject(self,&autosaveRestoringKey)!=nil)
+    return;
+   columns=[NSMutableArray array];
+   for(NSTableColumn *column in _tableColumns){
+    id identifier=[column identifier];
+
+    if(![identifier isKindOfClass:[NSString class]])
+     continue;
+    [columns addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+     identifier,@"Identifier",[NSNumber numberWithDouble:[column width]],@"Width",nil]];
+   }
+   [[NSUserDefaults standardUserDefaults] setObject:columns forKey:key];
+}
+
+/* The saved columns take their places and widths; columns not saved keep
+   theirs, after them. */
+-(void)_restoreTableColumns {
+   NSString  *key=[self _tableColumnsDefaultsKey];
+   NSArray   *saved;
+   NSInteger  place=0;
+
+   if(key==nil || objc_getAssociatedObject(self,&autosaveRestoringKey)!=nil)
+    return;
+   saved=[[NSUserDefaults standardUserDefaults] arrayForKey:key];
+   if([saved count]==0)
+    return;
+   objc_setAssociatedObject(self,&autosaveRestoringKey,[NSNumber numberWithBool:YES],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+   for(NSDictionary *entry in saved){
+    NSString *identifier;
+    NSInteger index;
+
+    if(![entry isKindOfClass:[NSDictionary class]])
+     continue;
+    identifier=[entry objectForKey:@"Identifier"];
+    if(![identifier isKindOfClass:[NSString class]] || (index=[self columnWithIdentifier:identifier])<0)
+     continue;
+    if(index!=place && place<(NSInteger)[_tableColumns count])
+     [self moveColumn:index toColumn:place];
+    if([[entry objectForKey:@"Width"] respondsToSelector:@selector(doubleValue)])
+     [[_tableColumns objectAtIndex:place] setWidth:[[entry objectForKey:@"Width"] doubleValue]];
+    place++;
+   }
+   objc_setAssociatedObject(self,&autosaveRestoringKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+   [self tile];
+   [self setNeedsDisplay:YES];
+   [_headerView setNeedsDisplay:YES];
 }
 
 // row background and grid attributes for OS X >= 10.3
@@ -726,6 +797,7 @@ static float rowHeightAtIndex(NSTableView *self,int index){
     [column setTableView:self];
     [self reloadData];
     [_headerView setNeedsDisplay:YES];
+    [self _restoreTableColumns];
 }
 
 -(void)removeTableColumn:(NSTableColumn *)column {
@@ -823,6 +895,7 @@ static NSInteger movedColumnIndex(NSInteger index,NSInteger from,NSInteger to) {
 }
 
 -(void)_noteColumnDidMoveFrom:(NSInteger)oldIndex to:(NSInteger)newIndex {
+    [self _saveTableColumns];
     [[NSNotificationCenter defaultCenter] postNotificationName:NSTableViewColumnDidMoveNotification
             object:self
             userInfo:[NSDictionary dictionaryWithObjectsAndKeys:
@@ -1823,6 +1896,7 @@ static NSUInteger selectionNoteDeferred;
 
 -(void)noteColumnDidResizeWithOldWidth:(CGFloat)oldWidth
 {
+    [self _saveTableColumns];
     [[NSNotificationCenter defaultCenter] postNotificationName:NSTableViewColumnDidResizeNotification
             object:self
             userInfo:[NSDictionary dictionaryWithObjectsAndKeys:

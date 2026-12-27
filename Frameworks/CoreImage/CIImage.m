@@ -1,5 +1,6 @@
 #import <CoreImage/CIImage.h>
 #import <CoreImage/CIFilter.h>
+#import <CoreImage/CIColor.h>
 #import "CIImagePrivate.h"
 #import <Foundation/NSRaise.h>
 #import <Foundation/NSString.h>
@@ -23,6 +24,7 @@ CIImage *CIImageWithFilter(CIFilter *filter) {
    [_kernel release];
    [_arguments release];
    [_roiCallback release];
+   [_color release];
    if(_pixelBuffer!=NULL)
     CVPixelBufferRelease(_pixelBuffer);
    [super dealloc];
@@ -106,6 +108,9 @@ static CGRect recipeExtent(_CIImageRecipe *recipe) {
     case CIImageRecipePixelBuffer:
      return CGRectMake(0,0,CVPixelBufferGetWidth(recipe->_pixelBuffer),CVPixelBufferGetHeight(recipe->_pixelBuffer));
 
+    case CIImageRecipeColor:
+     return CGRectInfinite;
+
     case CIImageRecipeKernel:
      return CGRectIsInfinite(recipe->_rect)?CGRectInfinite:
       ((CGRectIsNull(recipe->_rect) || CGRectIsEmpty(recipe->_rect))?CGRectZero:CGRectStandardize(recipe->_rect));
@@ -117,6 +122,26 @@ static CGRect recipeExtent(_CIImageRecipe *recipe) {
 
 +(CIImage *)emptyImage {
    return [[[self alloc] initWithCGImage:NULL] autorelease];
+}
+
+/* Minkar: as the documentation says, an image of one color, as far as
+   the plane goes (its extent is infinite). */
++(CIImage *)imageWithColor:(CIColor *)color {
+   _CIImageRecipe *recipe;
+   CIImage        *image;
+
+   if(color==nil)
+    return [self emptyImage];
+   recipe=newRecipe(CIImageRecipeColor,nil);
+   recipe->_color=[color retain];
+   image=imageWithRecipe(recipe);
+   [recipe release];
+   return image;
+}
+
+-initWithColor:(CIColor *)color {
+   [self release];
+   return [[CIImage imageWithColor:color] retain];
 }
 
 +(CIImage *)imageWithCGImage:(CGImageRef)cgImage {

@@ -22,6 +22,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSRaise.h>
 
 #import "NSBidiHelper.h"
+#import "NSTypesetter_concrete+TextBlocks.h"
 #include <unicode/ubrk.h>
 
 @interface NSLayoutManager (NSTypesetterLaidOut)
@@ -137,7 +138,7 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
 
     // 1. Check with the container that we have space available for a rect with the wanted height
 
-        _scanRect = [_container lineFragmentRectForProposedRect:_scanRect sweepDirection:NSLineSweepRight movementDirection:NSLineMovesDown remainingRect:remainingRect];
+        _scanRect = [self _lineFragmentRectForProposedRect:_scanRect remainingRect:remainingRect];
 
         if ([_glyphRangesInLine count] != 0 && _scanRect.origin.y > proposedRect.origin.y) {
 #if DEBUG_GETLINEFRAGMENTRECT
@@ -567,7 +568,7 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
 #endif
                         // Check we still fit if something changed our height
                         _scanRect.size.height=height;
-                        _scanRect = [_container lineFragmentRectForProposedRect:_scanRect sweepDirection:NSLineSweepRight movementDirection:NSLineMovesDown remainingRect:remainingRect];
+                        _scanRect = [self _lineFragmentRectForProposedRect:_scanRect remainingRect:remainingRect];
                 }
                 if (!NSEqualRects(_scanRect, NSZeroRect)) {
 #if DEBUG_GETLINEFRAGMENTRECT
@@ -984,7 +985,12 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
    _scanRect.size.height=0;
    _maxAscender=0;
         _wordWrapWidth=0;
+   /* Minkar: text blocks and tables (NSTypesetterTextBlocks.m). */
+   [self _beginTextBlocks];
   while(_nextGlyphLocation<_numberOfGlyphs){
+
+    if([_glyphRangesInLine count]==0)
+     [self _layOutTextBlocksAtGlyphIndex:_nextGlyphLocation];
 
 #if DEBUG_LAYOUTGLYPHSINLAYOUTMANAGER
       NSLog(@"checking glyph location: %d", _nextGlyphLocation);
@@ -1002,6 +1008,7 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
                    break;
            }
    }
+   [self _endTextBlocks];
 
    if(_font==nil){
     _font=NSFontAttributeInDictionary(nil);

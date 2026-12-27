@@ -48,6 +48,7 @@ SRCS = \
     NSCollectionView/NSCollectionViewLayout.m \
     NSCollectionView/NSCollectionViewDataSource.m \
     NSCollectionView/NSCollectionViewItem.m \
+    NSCollectionView/NSCollectionViewSelection.m \
     NSColor.subproj/NSColor.m \
     NSColor.subproj/NSColor_CGColor.m \
     NSColor.subproj/NSColor_catalog.m \
@@ -254,6 +255,7 @@ SRCS = \
     NSTextView.subproj/NSBidiHelper.m \
     NSTextView.subproj/NSFindPanel.m \
     NSTextView.subproj/NSLayoutManager.m \
+    NSTextView.subproj/NSLayoutManager+TextBlocks.m \
     NSTextView.subproj/NSRangeArray.m \
     NSTextView.subproj/NSRulerMarker+NSTextExtensions.m \
     NSTextView.subproj/NSSecureLayoutManager.m \
@@ -266,6 +268,7 @@ SRCS = \
     NSTextView.subproj/NSTextViewSharedData.m \
     NSTextView.subproj/NSTypesetter.m \
     NSTextView.subproj/NSTypesetter_concrete.m \
+    NSTextView.subproj/NSTypesetterTextBlocks.m \
     NSTextView.subproj/NSUndoTextOperation.m \
     NSThemeFrame.m \
     NSTokenAttachmentCell.m \

@@ -952,3 +952,214 @@ typedef NS_ENUM(NSInteger, _NSLogicalOperator) { _NSLogicalAnd, _NSLogicalOr, _N
 }
 
 @end
+
+#pragma mark - From an Apple event descriptor
+
+/* The parts of an object specifier record and the codes of its forms.
+   MINKAR-INTERFACE-UNSOURCED: the four-character codes below are the
+   Apple Event Manager's public constants (keyAEDesiredClass,
+   keyAEContainer, keyAEKeyForm, keyAEKeyData, the formXxx forms, the
+   kAEFirst... ordinals, kAENext and kAEPrevious, keyAERangeStart and
+   keyAERangeStop, typeAbsoluteOrdinal, typeCurrentContainer and
+   typeObjectBeingExamined), written from the session's knowledge of the
+   documentation, without network access to read it; the tree's own
+   AEDataModel.h gives only typeObjectSpecifier, typeProperty, typeNull,
+   typeEnumerated and typeType. See Docs/Licensing.md. */
+enum {
+    NSAEKeyDesiredClass = 'want',
+    NSAEKeyContainer = 'from',
+    NSAEKeyForm = 'form',
+    NSAEKeyData = 'seld',
+    NSAEFormAbsolutePosition = 'indx',
+    NSAEFormName = 'name',
+    NSAEFormUniqueID = 'ID  ',
+    NSAEFormPropertyID = 'prop',
+    NSAEFormRange = 'rang',
+    NSAEFormRelativePosition = 'rele',
+    NSAEFormTest = 'test',
+    NSAEFormWhose = 'whos',
+    NSAEFirst = 'firs',
+    NSAELast = 'last',
+    NSAEMiddle = 'midd',
+    NSAEAny = 'any ',
+    NSAEAll = 'all ',
+    NSAENext = 'next',
+    NSAEPrevious = 'prev',
+    NSAEKeyRangeStart = 'star',
+    NSAEKeyRangeStop = 'stop',
+    NSAETypeAbsoluteOrdinal = 'abso',
+    NSAETypeCurrentContainer = 'ccnt',
+    NSAETypeObjectBeingExamined = 'exmn',
+};
+
+/* A four-byte code in the descriptor, whatever its type says it is. */
+static OSType codeIn(NSAppleEventDescriptor *descriptor) {
+    NSData *data = descriptor.data;
+    uint32_t code = 0;
+
+    if (data.length != 4)
+        return 0;
+    [data getBytes:&code length:4];
+    return code;
+}
+
+/* The key of the container's elements of the class whose code is want:
+   its to-many relationship (or, failing that, its to-one) whose class
+   matches. */
+static NSString *elementKey(NSScriptClassDescription *container, FourCharCode want) {
+    for (NSString *key in [container toManyRelationshipKeys])
+        if ([[container classDescriptionForKey:key] matchesAppleEventCode:want])
+            return key;
+    for (NSString *key in [container toOneRelationshipKeys])
+        if ([[container classDescriptionForKey:key] matchesAppleEventCode:want])
+            return key;
+    return nil;
+}
+
+static NSScriptClassDescription *applicationClassDescription(void) {
+    Class application = NSClassFromString(@"NSApplication");
+
+    return application != Nil ? [NSScriptClassDescription classDescriptionForClass:application] : nil;
+}
+
+static void unsupported(NSString *what) {
+    NSLog(@"+[NSScriptObjectSpecifier objectSpecifierWithDescriptor:]: %@ is not supported; no specifier", what);
+}
+
+/* The specifier for an object specifier record. rangeContainer, when not
+   nil, is the class of the objects a range's ends are in: the ends'
+   container is "the current container" then. */
+#define NSMaximumSpecifierDepth 64
+
+static NSScriptObjectSpecifier *specifierFor(NSAppleEventDescriptor *descriptor, NSScriptClassDescription *rangeContainer, NSUInteger depth) {
+    NSAppleEventDescriptor *record, *from, *data;
+    NSScriptObjectSpecifier *container = nil;
+    NSScriptClassDescription *containerClass;
+    FourCharCode want, form;
+    NSString *key;
+
+    /* It comes from another program: what it nests has a bound. */
+    if (descriptor == nil || depth >= NSMaximumSpecifierDepth)
+        return nil;
+    if (descriptor.descriptorType == typeObjectSpecifier)
+        record = [descriptor coerceToDescriptorType:typeAERecord] ?: descriptor;
+    else if (descriptor.descriptorType == typeAERecord)
+        record = descriptor;
+    else
+        return nil;
+    want = codeIn([record descriptorForKeyword:NSAEKeyDesiredClass]);
+    form = codeIn([record descriptorForKeyword:NSAEKeyForm]);
+    from = [record descriptorForKeyword:NSAEKeyContainer];
+    data = [record descriptorForKeyword:NSAEKeyData];
+
+    /* The container: the application, the range's objects, or another
+       object specifier. */
+    if (from == nil || from.descriptorType == typeNull)
+        containerClass = applicationClassDescription();
+    else if (from.descriptorType == NSAETypeCurrentContainer && rangeContainer != nil)
+        containerClass = rangeContainer;
+    else if (from.descriptorType == NSAETypeObjectBeingExamined) {
+        unsupported(@"a specifier inside a whose test");
+        return nil;
+    } else {
+        container = specifierFor(from, nil, depth + 1);
+        if (container == nil)
+            return nil;
+        containerClass = container.keyClassDescription;
+    }
+
+    switch (form) {
+        case NSAEFormPropertyID: {
+            key = [containerClass keyWithAppleEventCode:codeIn(data)];
+            if (key == nil)
+                return nil;
+            return [[NSPropertySpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key];
+        }
+        case NSAEFormAbsolutePosition: {
+            key = elementKey(containerClass, want);
+            if (key == nil)
+                return nil;
+            if (data.descriptorType == NSAETypeAbsoluteOrdinal || data.descriptorType == typeEnumerated) {
+                switch (codeIn(data)) {
+                    case NSAEFirst:
+                        return [[NSIndexSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key index:0];
+                    case NSAELast:
+                        return [[NSIndexSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key index:-1];
+                    case NSAEMiddle:
+                        return [[NSMiddleSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key];
+                    case NSAEAny:
+                        return [[NSRandomSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key];
+                    case NSAEAll:
+                        /* Every one: a range with no ends. */
+                        return [[NSRangeSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key startSpecifier:nil endSpecifier:nil];
+                    default:
+                        return nil;
+                }
+            } else {
+                /* An index counted from 1, negative from the end. */
+                SInt32 index = data.int32Value;
+
+                if (index == 0)
+                    return nil;
+                return [[NSIndexSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key
+                                                                             index:index > 0 ? index - 1 : index];
+            }
+        }
+        case NSAEFormName: {
+            NSString *name = data.stringValue;
+
+            key = elementKey(containerClass, want);
+            if (key == nil || name == nil)
+                return nil;
+            return [[NSNameSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key name:name];
+        }
+        case NSAEFormUniqueID: {
+            id uniqueID = data.descriptorType == typeSInt32 ? (id)[NSNumber numberWithInt:data.int32Value] : (id)data.stringValue;
+
+            key = elementKey(containerClass, want);
+            if (key == nil || uniqueID == nil)
+                return nil;
+            return [[NSUniqueIDSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key uniqueID:uniqueID];
+        }
+        case NSAEFormRange: {
+            NSAppleEventDescriptor *range = [data coerceToDescriptorType:typeAERecord] ?: data;
+            NSScriptObjectSpecifier *start, *stop;
+
+            key = elementKey(containerClass, want);
+            if (key == nil)
+                return nil;
+            start = specifierFor([range descriptorForKeyword:NSAEKeyRangeStart], [containerClass classDescriptionForKey:key], depth + 1);
+            stop = specifierFor([range descriptorForKeyword:NSAEKeyRangeStop], [containerClass classDescriptionForKey:key], depth + 1);
+            return [[NSRangeSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key
+                                                                startSpecifier:start endSpecifier:stop];
+        }
+        case NSAEFormRelativePosition: {
+            /* The container is the object it is next to; the objects are
+               that object's container's. */
+            NSScriptObjectSpecifier *base = container;
+            OSType position = codeIn(data);
+
+            if (base == nil || (position != NSAENext && position != NSAEPrevious))
+                return nil;
+            key = elementKey(base.containerClassDescription, want) ?: base.key;
+            return [[NSRelativeSpecifier alloc] initWithContainerClassDescription:base.containerClassDescription
+                                                               containerSpecifier:base.containerSpecifier key:key
+                                                                 relativePosition:position == NSAENext ? NSRelativeAfter : NSRelativeBefore
+                                                                   baseSpecifier:base];
+        }
+        case NSAEFormTest:
+        case NSAEFormWhose:
+            unsupported(@"a whose test");
+            return nil;
+        default:
+            return nil;
+    }
+}
+
+@implementation NSScriptObjectSpecifier (NSAppleEventDescriptor)
+
++ (NSScriptObjectSpecifier *)objectSpecifierWithDescriptor:(NSAppleEventDescriptor *)descriptor {
+    return specifierFor(descriptor, nil, 0);
+}
+
+@end

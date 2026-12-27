@@ -51,6 +51,7 @@ NSString * const NSOutlineViewDisclosureButtonKey=@"NSOutlineViewDisclosureButto
 -(void)noteSelectionIsChanging;
 -(void)noteSelectionDidChange;
 -(void)noteColumnDidResizeWithOldWidth:(CGFloat)oldWidth;
+-(void)_saveTableColumns;
 -(id)dataSourceObjectValueForTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
 -(BOOL)dataSourceCanSetObjectValue;
 -(void)dataSourceSetObjectValue:(id)object forTableColumn:(NSTableColumn *)tableColumn row:(NSInteger)row;
@@ -1320,6 +1321,7 @@ static void loadItemIntoMapTables(NSOutlineView *self,id item,unsigned *rowCount
 
 /* An outline view's columns move with its own notification. */
 -(void)_noteColumnDidMoveFrom:(NSInteger)oldIndex to:(NSInteger)newIndex {
+    [self _saveTableColumns];
     [[NSNotificationCenter defaultCenter] postNotificationName:NSOutlineViewColumnDidMoveNotification
             object:self
             userInfo:[NSDictionary dictionaryWithObjectsAndKeys:
@@ -1329,6 +1331,7 @@ static void loadItemIntoMapTables(NSOutlineView *self,id item,unsigned *rowCount
 
 -(void)noteColumnDidResizeWithOldWidth:(CGFloat)oldWidth
 {
+    [self _saveTableColumns];
     [[NSNotificationCenter defaultCenter] postNotificationName:NSOutlineViewColumnDidResizeNotification
             object:self
             userInfo:[NSDictionary dictionaryWithObjectsAndKeys:

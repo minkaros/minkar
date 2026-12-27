@@ -64,7 +64,7 @@ CORE_IMAGE_EXPORT NSString *const kCIImageProviderTileSize;
 CORE_IMAGE_EXPORT NSString *const kCIImageProviderUserInfo;
 
 
-@class CIFilter;
+@class CIFilter, CIColor;
 
 @interface CIImage : NSObject {
     CGImageRef _cgImage;
@@ -73,6 +73,9 @@ CORE_IMAGE_EXPORT NSString *const kCIImageProviderUserInfo;
 
 + (CIImage *)emptyImage;
 + (CIImage *)imageWithCGImage:(CGImageRef)cgImage;
+/* An image of one color over the whole plane. */
++ (CIImage *)imageWithColor:(CIColor *)color;
+- initWithColor:(CIColor *)color;
 
 - initWithCGImage:(CGImageRef)cgImage;
 - (CGRect)extent;

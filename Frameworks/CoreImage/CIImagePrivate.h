@@ -35,6 +35,7 @@ typedef enum {
     CIImageRecipeSourceOver,
     CIImageRecipePixelBuffer,
     CIImageRecipeKernel,        /* a CIKernel applied to its arguments (CIKernel.m) */
+    CIImageRecipeColor,         /* one color over the whole plane */
 } CIImageRecipeKind;
 
 @interface _CIImageRecipe : NSObject {
@@ -48,6 +49,7 @@ typedef enum {
     id _kernel;                 /* kernel: the CIKernel, */
     NSArray *_arguments;        /* its arguments (CISampler for the images), */
     id _roiCallback;            /* and a CIKernelROICallback, or nil */
+    id _color;                  /* color: the CIColor */
 }
 @end
 
