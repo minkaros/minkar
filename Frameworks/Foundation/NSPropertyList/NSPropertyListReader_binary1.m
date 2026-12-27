@@ -18,12 +18,39 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSAutoreleasePool.h>
 #import <Foundation/CFUID.h>
-#include <assert.h>
 #include <string.h>
+#include <stdlib.h>
 
 @implementation NSPropertyListReader_binary1
 
-static id _readInlineObjectAtOffset(NSPropertyListReader_binary1 *self,NSUInteger *offset);
+/* Minkar: every offset, size, count and reference the data gives is
+   checked before it is used; data that is cut short, a reference out of
+   range, a container that holds itself, or a size that does not fit
+   give nil, never a read outside the data. Each object is read once
+   (an object several containers share is not read again), and nesting
+   is bounded. The format: an 8-byte header ("bplist00"), the objects,
+   the offset table and a 32-byte trailer (6 unused bytes, the size of
+   an offset, the size of a reference, the number of objects, the top
+   object and the offset table's offset), as the tree's writer
+   (NSPropertyListWriter_binary1.m) writes it. */
+
+#define MAGIC "bplist"
+#define FORMAT "00"
+#define HEADER_SIZE 8
+#define TRAILER_SIZE 32
+#define MAX_NESTING 512
+
+typedef struct {
+   const uint8_t *bytes;
+   uint64_t       length;
+   uint8_t        offsetSize;
+   uint8_t        refSize;
+   uint64_t       count;
+   uint64_t       tableOffset;
+   id            *objects;   /* each object read so far, retained */
+   uint8_t       *reading;   /* the objects being read, to find cycles */
+   unsigned       depth;
+} Reader;
 
 +propertyListFromData:(NSData *)data {
   NSPropertyListReader_binary1 *reader=[[self alloc] initWithData:data];
@@ -38,20 +65,10 @@ static id _readInlineObjectAtOffset(NSPropertyListReader_binary1 *self,NSUIntege
   return result;
 }
 
-#define MAGIC "bplist"
-#define FORMAT "00"
-#define TRAILER_SIZE (sizeof( uint8_t ) * 2 + sizeof( uint64_t ) * 3)
-
 -initWithData: (NSData *)data {
    size_t magiclen = strlen( MAGIC FORMAT );
 
-   BOOL good = YES;
-   if( good && [data length] < magiclen + TRAILER_SIZE )
-    good = NO;
-   if( good && strncmp( [data bytes], MAGIC FORMAT, magiclen ) != 0 )
-    good = NO;
-
-   if( !good ){
+   if([data length] < HEADER_SIZE + TRAILER_SIZE + 1 || memcmp([data bytes], MAGIC FORMAT, magiclen) != 0){
     [self release];
     return nil;
    }
@@ -68,272 +85,294 @@ static id _readInlineObjectAtOffset(NSPropertyListReader_binary1 *self,NSUIntege
    [super dealloc];
 }
 
-static inline uint64_t _readIntOfSize(NSPropertyListReader_binary1 *self,size_t size,NSUInteger *offsetPtr) {
-        uint64_t ret = 0;
-        const uint8_t *ptr = self->_bytes + *offsetPtr;
-        size_t i;
-        for( i = 0; i < size; i++ )
-        {
-                ret <<= 8;
-                ret |= *ptr;
-                ptr++;
-        }
+/* A big-endian unsigned integer of 1 to 8 bytes at offset, if it is within the data. */
+static BOOL readUInt(Reader *r, uint64_t offset, unsigned size, uint64_t *value) {
+   uint64_t result = 0;
+   unsigned i;
 
-        *offsetPtr += size;
-
-        return ret;
+   if (size < 1 || size > 8 || offset > r->length || size > r->length - offset)
+      return NO;
+   for (i = 0; i < size; i++)
+      result = (result << 8) | r->bytes[offset + i];
+   *value = result;
+   return YES;
 }
 
-
-static inline double _readFloatOfSize(NSPropertyListReader_binary1 *self, size_t size, NSUInteger *offsetPtr)
-{
-    uint64_t val = _readIntOfSize(self, size, offsetPtr);
-
-    if (size == 4) {
-        uint32_t val32 = (uint32_t)val;
-        void *p = &val32;
-        return *((float *)p);
-    } else if (size == 8) {
-        void *p = &val;
-        return *((double *)p);
-    }
-
-    [NSException raise: @"Invalid size" format: @"Don't know how to read float of size %u", size];
-    return 0.0;
+/* Where object number index starts: between the header and the offset table. */
+static BOOL objectOffset(Reader *r, uint64_t index, uint64_t *offset) {
+   if (index >= r->count)
+      return NO;
+   if (!readUInt(r, r->tableOffset + index * r->offsetSize, r->offsetSize, offset))
+      return NO;
+   return *offset >= HEADER_SIZE && *offset < r->tableOffset;
 }
 
+static id readObject(Reader *r, uint64_t index);
 
-- (void)_readHeader
-{
-        NSUInteger trailerStart = _length - TRAILER_SIZE;
+/* The length of a string, data, array, dictionary: in the marker's low
+   nibble, or 0xF and an integer object after the marker. */
+static BOOL readLength(Reader *r, uint8_t nibble, uint64_t *offset, uint64_t *length) {
+   uint8_t marker;
+   unsigned size;
 
-        _trailerOffsetIntSize= _readIntOfSize(self, sizeof( _trailerOffsetIntSize ), &trailerStart);
-        _trailerOffsetRefSize= _readIntOfSize(self, sizeof( _trailerOffsetRefSize ), &trailerStart);
-        _trailerNumObjects= _readIntOfSize(self, sizeof( _trailerNumObjects ), &trailerStart);
-        _trailerTopObject= _readIntOfSize(self, sizeof( _trailerTopObject ), &trailerStart);
-        _trailerOffsetTableOffset = _readIntOfSize(self, sizeof( _trailerOffsetTableOffset ), &trailerStart);
+   if (nibble != 0xF) {
+      *length = nibble;
+      return YES;
+   }
+   if (*offset >= r->tableOffset)
+      return NO;
+   marker = r->bytes[*offset];
+   if ((marker >> 4) != 0x1 || (marker & 0x0F) > 3)
+      return NO;
+   size = 1u << (marker & 0x0F);
+   if (!readUInt(r, *offset + 1, size, length))
+      return NO;
+   *offset += 1 + size;
+   return YES;
 }
 
-static uint64_t ReadSizedInt(NSPropertyListReader_binary1 *bplist, uint64_t offset, uint8_t size)
-{
-        const uint8_t   *ptr = bplist->_bytes;
-        NSUInteger        length=bplist->_length;
-
-        assert(ptr != NULL && size >= 1 && size <= 8 && offset + size <= length);
-
-        uint64_t                result = 0;
-        const uint8_t        *byte = ptr + offset;
-
-        do
-        {
-                result = (result << 8) | *byte++;
-        } while (--size);
-
-        return result;
+/* Whether count items of size bytes fit from offset up to the offset table. */
+static BOOL fits(Reader *r, uint64_t offset, uint64_t count, uint64_t size) {
+   if (offset > r->tableOffset)
+      return NO;
+   if (size != 0 && count > (r->tableOffset - offset) / size)
+      return NO;
+   return YES;
 }
 
-static BOOL ReadSelfSizedInt(NSPropertyListReader_binary1 *bplist, uint64_t offset, uint64_t *outValue, size_t *outSize)
-{
-        const uint8_t   *ptr = bplist->_bytes;
-        NSUInteger        length=bplist->_length;
+/* The objects an array or dictionary refers to, retained, or NO. */
+static BOOL readReferences(Reader *r, uint64_t offset, uint64_t count, id *objects) {
+   uint64_t i;
 
-        uint32_t                        size;
-        int64_t                                value;
+   for (i = 0; i < count; i++) {
+      uint64_t index;
 
-        assert(ptr != NULL && offset < length);
-
-        size = 1 << (ptr[offset] & 0x0F);
-        if (size > 8)
-        {
-                // Maximum allowable size in this implementation is 1<<3 = 8 bytes.
-                // This also happens to be the biggest NSNumber can handle.
-                return NO;
-        }
-
-        if (offset + 1+size > length)
-        {
-                // Out of range.
-                return NO;
-        }
-
-        value = ReadSizedInt(bplist, offset +1, size);
-
-        if (outValue != NULL)  *outValue = value;
-        if (outSize != NULL)  *outSize = size + 1; // +1 for tag byte.
-        return YES;
+      if (!readUInt(r, offset + i * r->refSize, r->refSize, &index) || (objects[i] = readObject(r, index)) == nil) {
+         while (i > 0)
+            [objects[--i] release];
+         return NO;
+      }
+   }
+   return YES;
 }
 
-static id ExtractUID(NSPropertyListReader_binary1 *bplist, uint64_t offset) {
-        /*        UIDs are used by Cocoa's key-value coder.
-                When writing other plist formats, they are expanded to dictionaries of
-                the form <dict><key>CF$UID</key><integer>value</integer></dict>, so we
-                do the same here on reading. This results in plists identical to what
-                running plutil -convert xml1 gives us. However, this is not the same
-                result as [Core]Foundation's plist parser, which extracts them as un-
-                introspectable CF objects. In fact, it even seems to convert the CF$UID
-                dictionaries from XML plists on the fly.
-        */
+/* Object number index, retained, or nil. */
+static id readContents(Reader *r, uint64_t index) {
+   uint64_t offset, length = 0;
+   uint8_t marker, high, low;
 
-        /* Minkar: a UID's marker 0x8n is followed by n + 1 bytes (not 1 << n,
-           as an integer's): read as an integer, a UID of 4 bytes (over 65535
-           objects in a keyed archive) took 8 and unarchiving failed. */
-        uint8_t                         size = (bplist->_bytes[offset] & 0x0F) + 1;
+   if (!objectOffset(r, index, &offset))
+      return nil;
+   marker = r->bytes[offset++];
+   high = marker >> 4;
+   low = marker & 0x0F;
 
-        if (size > 8 || offset + 1 + size > bplist->_length)
-        {
-                NSLog(@"Bad binary plist: invalid UID object.");
-                return nil;
-        }
+   switch (high) {
+   case 0x0:
+      if (marker == 0x00)
+         return [[NSNull null] retain];
+      if (marker == 0x08)
+         return [(id)kCFBooleanFalse retain];
+      if (marker == 0x09)
+         return [(id)kCFBooleanTrue retain];
+      return nil;
 
-        return [[CFUID alloc] initWithUnsignedLongLong:ReadSizedInt(bplist, offset + 1, size)];
-}
+   case 0x1: {
+      uint64_t value, highHalf;
 
+      /* Minkar: a 16-byte integer is how values above INT64_MAX are
+         written (the high half zero); they read back as -1 and the like. */
+      if (low == 4) {
+         if (!readUInt(r, offset, 8, &highHalf) || !readUInt(r, offset + 8, 8, &value) || offset + 16 > r->tableOffset)
+            return nil;
+         if (highHalf == 0)
+            return [[NSNumber alloc] initWithUnsignedLongLong:value];
+         return [[NSNumber alloc] initWithLongLong:(long long)value];
+      }
+      if (low > 3 || !readUInt(r, offset, 1u << low, &value) || offset + (1u << low) > r->tableOffset)
+         return nil;
+      return [[NSNumber alloc] initWithLongLong:(long long)value];
+   }
 
-static id _readObjectAtOffset(NSPropertyListReader_binary1 *self,NSUInteger *offset)
-{
-    const uint8_t *ptr = self->_bytes;
-    uint8_t marker = ptr[*offset];
+   case 0x2: {
+      uint64_t value;
 
-    (*offset)++;
+      if (low == 2 && readUInt(r, offset, 4, &value) && offset + 4 <= r->tableOffset) {
+         uint32_t value32 = (uint32_t)value;
+         float f;
 
-    if (marker == 0x00) {
-        return [NSNull null];
-    }
-    if (marker == 0x08) {
-        return (id)kCFBooleanFalse;
-    }
-    if (marker == 0x09) {
-        return (id)kCFBooleanTrue;
-    }
+         memcpy(&f, &value32, sizeof(f));
+         return [[NSNumber alloc] initWithFloat:f];
+      }
+      if (low == 3 && readUInt(r, offset, 8, &value) && offset + 8 <= r->tableOffset) {
+         double d;
 
-    uint8_t topNibble = marker >> 4;
-    uint8_t botNibble = marker & 0x0F;
+         memcpy(&d, &value, sizeof(d));
+         return [[NSNumber alloc] initWithDouble:d];
+      }
+      return nil;
+   }
 
-    if (topNibble == 0x1) {
-        // Minkar: a 16-byte integer is how values above INT64_MAX are
-        // written (the high half zero); they read back as -1 and the like.
-        if (botNibble == 4) {
-            uint64_t high = _readIntOfSize(self, 8, offset);
-            uint64_t low = _readIntOfSize(self, 8, offset);
-            if (high == 0)
-                return [[NSNumber alloc] initWithUnsignedLongLong:low];
-            return [[NSNumber alloc] initWithLongLong:(long long)low];
-        }
-        return [[NSNumber alloc] initWithLongLong: _readIntOfSize(self, 1 << botNibble, offset)];
-    }
-    if (topNibble == 0x2) {
-        size_t size = 1 << botNibble;
-        uint64_t val = _readIntOfSize(self, size, offset);
+   case 0x3: {
+      uint64_t value;
+      double d;
 
-        if (size == 4) {
-            uint32_t val32 = (uint32_t)val;
-            void *p = &val32;
-            return [[NSNumber alloc] initWithFloat: *(float*)p];
-        }
-        if (size == 8) {
-            void *p = &val;
-            return [[NSNumber alloc] initWithDouble: *(double*)p];
-        }
-        return [[NSNumber alloc] initWithDouble:0.0];
-    }
-    if (topNibble == 0x3) {
-        return [[NSDate alloc] initWithTimeIntervalSinceReferenceDate:_readFloatOfSize(self, 8, offset)];
-    }
-    if (topNibble == 0x4 || topNibble == 0x5 || topNibble == 0x6 || topNibble == 0x8 || topNibble == 0xA || topNibble == 0xD) {
-        uint64_t length = 0;
-        if (botNibble != 0xF) {
-            length = botNibble;
-        } else {
-            NSNumber *number=_readObjectAtOffset(self, offset);
-            length = [number unsignedLongLongValue];
-            [number release];
-        }
+      if (marker != 0x33 || !readUInt(r, offset, 8, &value) || offset + 8 > r->tableOffset)
+         return nil;
+      memcpy(&d, &value, sizeof(d));
+      return [[NSDate alloc] initWithTimeIntervalSinceReferenceDate:d];
+   }
 
-        if (topNibble == 0x4) {
-            return [[self->_data subdataWithRange: NSMakeRange(*offset, length)] copy];
-        }
-        if (topNibble == 0x5) {
-            return [[NSString alloc] initWithBytes:self->_bytes + *offset length:length encoding: NSASCIIStringEncoding];
-        }
-        if (topNibble == 0x6) {
-            return [[NSString alloc] initWithBytes:self->_bytes+*offset length:length*2 encoding: NSUTF16BigEndianStringEncoding];
-        }
-        if (topNibble == 0x8) {
-            return ExtractUID(self, (*offset) - 1);
-        }
+   case 0x4:
+      if (!readLength(r, low, &offset, &length) || !fits(r, offset, length, 1))
+         return nil;
+      return [[NSData alloc] initWithBytes:r->bytes + offset length:(NSUInteger)length];
 
-        if (topNibble == 0xA) {
-            id result;
-            id *objs = NSZoneMalloc(NULL, length * sizeof(*objs));
-            uint64_t i;
-            for (i = 0; i < length; i++) {
-                objs[i] = _readInlineObjectAtOffset(self, offset);
+   case 0x5:
+      if (!readLength(r, low, &offset, &length) || !fits(r, offset, length, 1))
+         return nil;
+      return [[NSString alloc] initWithBytes:r->bytes + offset length:(NSUInteger)length encoding:NSASCIIStringEncoding];
+
+   case 0x6:
+      if (!readLength(r, low, &offset, &length) || !fits(r, offset, length, 2))
+         return nil;
+      return [[NSString alloc] initWithBytes:r->bytes + offset length:(NSUInteger)(length * 2) encoding:NSUTF16BigEndianStringEncoding];
+
+   case 0x8: {
+      /* Minkar: a UID's marker 0x8n is followed by n + 1 bytes (not
+         1 << n, as an integer's): read as an integer, a UID of 4 bytes
+         (over 65535 objects in a keyed archive) took 8. */
+      uint64_t value;
+
+      if (!readUInt(r, offset, low + 1u, &value) || offset + low + 1 > r->tableOffset)
+         return nil;
+      return [[CFUID alloc] initWithUnsignedLongLong:value];
+   }
+
+   case 0xA: {
+      id *objects;
+      id  result;
+      uint64_t i;
+
+      if (!readLength(r, low, &offset, &length) || !fits(r, offset, length, r->refSize))
+         return nil;
+      if ((objects = malloc((size_t)(length ? length : 1) * sizeof(id))) == NULL)
+         return nil;
+      if (!readReferences(r, offset, length, objects)) {
+         free(objects);
+         return nil;
+      }
+      result = [[NSArray alloc] initWithObjects:objects count:(NSUInteger)length];
+      for (i = 0; i < length; i++)
+         [objects[i] release];
+      free(objects);
+      return result;
+   }
+
+   case 0xD: {
+      id *keys, *objects;
+      id  result = nil;
+      uint64_t i;
+
+      if (!readLength(r, low, &offset, &length) || length > UINT64_MAX / 2 || !fits(r, offset, length * 2, r->refSize))
+         return nil;
+      keys = malloc((size_t)(length ? length : 1) * sizeof(id));
+      objects = malloc((size_t)(length ? length : 1) * sizeof(id));
+      if (keys != NULL && objects != NULL) {
+         if (readReferences(r, offset, length, keys)) {
+            if (readReferences(r, offset + length * r->refSize, length, objects)) {
+               BOOL stringKeys = YES;
+
+               for (i = 0; i < length; i++)
+                  if (![keys[i] isKindOfClass:[NSString class]])
+                     stringKeys = NO;
+               if (stringKeys)
+                  result = [[NSDictionary alloc] initWithObjects:objects forKeys:keys count:(NSUInteger)length];
+               for (i = 0; i < length; i++)
+                  [objects[i] release];
             }
-
-            result = [[NSArray alloc] initWithObjects: objs count: length];
-            for (i = 0; i < length; i++) {
-                [objs[i] release];
-            }
-            free(objs);
-            return result;
-        }
-
-        if (topNibble == 0xD) {
-            id result;
-            id *keys = NSZoneMalloc(NULL, length * sizeof(*keys));
-            id *objs = NSZoneMalloc(NULL, length * sizeof(*objs));
-            uint64_t i;
-            for (i = 0; i < length; i++) {
-                keys[i] = _readInlineObjectAtOffset(self, offset);
-            }
-            for (i = 0; i < length; i++) {
-                objs[i] = _readInlineObjectAtOffset(self, offset);
-            }
-
-            result = [[NSDictionary alloc] initWithObjects: objs forKeys: keys count: length];
-            for (i = 0; i < length; i++){
-                [keys[i] release];
-                [objs[i] release];
-            }
-            free(keys);
-            free(objs);
-            return result;
-        }
-    }
-
-    [NSException raise: @"Unknown marker in plist" format: @"Unable to read marker 0x%uX", marker];
-    return nil;
+            for (i = 0; i < length; i++)
+               [keys[i] release];
+         }
+      }
+      free(keys);
+      free(objects);
+      return result;
+   }
+   }
+   return nil;
 }
 
+static id readObject(Reader *r, uint64_t index) {
+   id result;
 
-static id _readInlineObjectAtOffset(NSPropertyListReader_binary1 *self,NSUInteger *offset) {
-        // first read the offset table index out of the file
-        NSUInteger objOffset = _readIntOfSize(self, self->_trailerOffsetRefSize , offset);
+   if (index >= r->count || r->reading[index] || r->depth >= MAX_NESTING)
+      return nil;
+   if (r->objects[index] != nil)
+      return [r->objects[index] retain];
+   r->reading[index] = 1;
+   r->depth++;
+   result = readContents(r, index);
+   r->depth--;
+   r->reading[index] = 0;
+   if (result != nil)
+      r->objects[index] = [result retain];
+   return result;
+}
 
-        // then transform the index into an offset in the file which points to
-        // that offset table entry
-        objOffset = self->_trailerOffsetTableOffset + objOffset * self->_trailerOffsetIntSize;
+- (void)_readHeader {
+   uint64_t trailer = _length - TRAILER_SIZE + 6, value = 0;
+   Reader   r;
 
-        // lastly read the offset stored at that entry
-        objOffset = _readIntOfSize(self, self->_trailerOffsetIntSize , &objOffset);
+   memset(&r, 0, sizeof(r));
+   r.bytes = _bytes;
+   r.length = _length;
 
-        // and read the object stored there
-        return _readObjectAtOffset(self, &objOffset);
-
+   readUInt(&r, trailer, 1, &value);
+   _trailerOffsetIntSize = (uint8_t)value;
+   readUInt(&r, trailer + 1, 1, &value);
+   _trailerOffsetRefSize = (uint8_t)value;
+   readUInt(&r, trailer + 2, 8, &_trailerNumObjects);
+   readUInt(&r, trailer + 10, 8, &_trailerTopObject);
+   readUInt(&r, trailer + 18, 8, &_trailerOffsetTableOffset);
 }
 
 - (id)read {
-        id result=nil;
+   Reader   r;
 
-        @try {
-                [self _readHeader];
+   memset(&r, 0, sizeof(r));
+   r.bytes = _bytes;
+   r.length = _length;
+   uint64_t tableEnd = _length - TRAILER_SIZE, i;
+   id       result = nil;
 
-                NSUInteger offset = _trailerTopObject + strlen( MAGIC FORMAT );
-                 result= _readObjectAtOffset(self,&offset);
-        }
-        @catch( id exception ) {
-                NSLog( @"Unable to read binary plist: %@", exception );
-        }
+   [self _readHeader];
+   r.offsetSize = _trailerOffsetIntSize;
+   r.refSize = _trailerOffsetRefSize;
+   r.count = _trailerNumObjects;
+   r.tableOffset = _trailerOffsetTableOffset;
+
+   /* The trailer must describe this data: sizes of 1 to 8 bytes, an
+      offset table that ends where the trailer starts, a top object
+      among the objects, references that can name every object. */
+   if (r.offsetSize < 1 || r.offsetSize > 8 || r.refSize < 1 || r.refSize > 8)
+      return nil;
+   if (r.count == 0 || _trailerTopObject >= r.count)
+      return nil;
+   if (r.tableOffset <= HEADER_SIZE || r.tableOffset > tableEnd || r.count > (tableEnd - r.tableOffset) / r.offsetSize)
+      return nil;
+   if (r.refSize < 8 && r.count - 1 >= ((uint64_t)1 << (8 * r.refSize)))
+      return nil;
+
+   r.objects = calloc((size_t)r.count, sizeof(id));
+   r.reading = calloc((size_t)r.count, 1);
+   if (r.objects != NULL && r.reading != NULL)
+      result = readObject(&r, _trailerTopObject);
+   if (r.objects != NULL)
+      for (i = 0; i < r.count; i++)
+         [r.objects[i] release];
+   free(r.objects);
+   free(r.reading);
 
    return [result autorelease];
 }
