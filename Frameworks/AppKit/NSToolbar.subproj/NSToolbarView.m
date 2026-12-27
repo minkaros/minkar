@@ -361,12 +361,31 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     return NSDragOperationCopy;
 }
 
+-(void)_overflowItemChosen:(NSMenuItem *)sender {
+   NSToolbarItem *item=[sender representedObject];
+
+   [NSApp sendAction:[item action] to:[item target] from:item];
+}
+
+-(BOOL)validateMenuItem:(NSMenuItem *)sender {
+   NSToolbarItem *item=[sender representedObject];
+
+   if([sender action]!=@selector(_overflowItemChosen:))
+    return YES;
+   [item validate];
+   return [item isEnabled] && [item action]!=NULL;
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
     if ([_toolbar customizationPaletteIsRunning]) {
         NSPasteboard *pasteboard = [NSPasteboard pasteboardWithName:NSDragPboard];
         NSView *subview = [self hitTest:[event locationInWindow]];
-        int index = [[self subviews] indexOfObject:subview];
+        NSUInteger index = [[self subviews] indexOfObject:subview];
+
+        /* A press between the items, or on a part of an item's view. */
+        if (index == NSNotFound || index >= [[_toolbar items] count])
+            return;
         NSToolbarItem *item = [[[_toolbar items] objectAtIndex:index] retain];
         NSRect frame = NSMakeRect(0, 0, [subview frame].size.width + 4, [subview frame].size.height + 4);
         NSImage *image = [[[NSImage alloc] initWithSize:frame.size] autorelease];
@@ -405,11 +424,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    NSArray      *items=[_toolbar items];
    NSInteger     i,count=[items count];
    NSMenu       *menu=[[NSMenu alloc] initWithTitle: NSLocalizedStringFromTableInBundle(@"Overflow", nil, [NSBundle bundleForClass: [NSToolbarView class]], @"Describes the overflow area of the toolbar")];
-   // FIXME: need some kind of window here
-   //NSMenuWindow *window;
-   NSWindow *window;
-   NSMenuItem   *item;
-   NSRect       menuFrame = [self frame];
 
    for(i=0;i<count;i++){
     NSToolbarItem *item=[items objectAtIndex:i];
@@ -420,40 +434,31 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
        [identifier isEqualToString:NSToolbarSpaceItemIdentifier])
      continue;
 
-    if([[item _enclosingView] superview]==nil)
-     [menu addItem:[item menuFormRepresentation]];
+    NSMenuItem *form=[item menuFormRepresentation];
+
+    if([[item _enclosingView] superview]!=nil || form==nil)
+     continue;
+    /* One the app gave goes in as it is. The one made for the item stands
+       for it: the action's sender is the toolbar item, as at a click on it
+       (Cyberduck asks it for its identifier). */
+    if([form representedObject]==item){
+     NSMenuItem *stand=[[[NSMenuItem alloc] initWithTitle:[form title] action:@selector(_overflowItemChosen:) keyEquivalent:@""] autorelease];
+
+     [stand setImage:[form image]];
+     [stand setTarget:self];
+     [stand setRepresentedObject:item];
+     form=stand;
+    }
+    [menu addItem:form];
    }
 
-   for (i = 0; i < [menu numberOfItems]; ++i) {
-    NSToolbarItem *item = [[menu itemAtIndex:i] representedObject];
+   /* Under the arrows; the menu sends the chosen item's action. */
+   NSRect rect=[self overflowRect];
 
-    if ([[item label] sizeWithAttributes:nil].width > menuFrame.size.width)
-     menuFrame.size.width = [[item label] sizeWithAttributes:nil].width + 20.0;  // argh
-   }
-
-   //window=[[NSMenuWindow alloc] initWithMenu:menu];
-
-   menuFrame.origin.x = NSMaxX([self frame]);
-   menuFrame.origin.y = [self frame].origin.y + [self frame].size.height/2;
-   menuFrame.origin = [[self window] convertBaseToScreen:menuFrame.origin];
-
-   menuFrame.origin.y -= [[window menuView] frame].size.height;
-
-   [window setFrameOrigin:menuFrame.origin];
-   [window orderFront:nil];
-
-   BOOL        didAccept=[window acceptsMouseMovedEvents];
-   NSMenuItem *menuItem;
-
-   [window setAcceptsMouseMovedEvents:YES];
-   menuItem=[[window menuView] trackForEvent:event];
-   [window setAcceptsMouseMovedEvents:didAccept];
-
-   [window close];
-
-   if(menuItem != nil)
-    [NSApp sendAction:[menuItem action] to:[menuItem target] from:[menuItem representedObject]];
-
+   if([menu numberOfItems]>0)
+    [menu popUpMenuPositioningItem:nil atLocation:NSMakePoint(NSMinX(rect),[self isFlipped]?NSMaxY(rect)+2:NSMinY(rect)-2) inView:self];
+   /* The items keep their menu forms: they go in another menu next time. */
+   [menu removeAllItems];
    [menu release];
 }
 
