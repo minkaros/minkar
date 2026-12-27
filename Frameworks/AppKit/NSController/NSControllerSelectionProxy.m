@@ -10,6 +10,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "_NSControllerArray.h"
 #import <AppKit/NSArrayController.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSSet.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSEnumerator.h>
 #import <Foundation/NSKeyValueObserving.h>
@@ -70,6 +71,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 	for (id obj in [_controller selectedObjects]) {
 		NSUInteger i, count = [_observed count];
 
+		/* A controller with no content has nil for its object; and a
+		   collection cannot be observed for a key: it raises. */
+		if(obj==nil || [obj isKindOfClass:[NSArray class]] || [obj isKindOfClass:[NSSet class]])
+			continue;
 		for(i=0;i<count;i+=2)
 			if([_observed objectAtIndex:i]==obj && [[_observed objectAtIndex:i+1] isEqual:key])
 				break;
