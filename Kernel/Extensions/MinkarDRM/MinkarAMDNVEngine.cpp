@@ -101,7 +101,7 @@ flushContext(struct MinkarNVEngine *e, unsigned vmid)
 	return done;
 }
 
-/* The copy engine from a reset, its ring empty. */
+/* The copy engine after a reset, its ring empty. */
 static void
 startRing(struct MinkarNVEngine *e, uint64_t vram)
 {
@@ -115,7 +115,7 @@ startRing(struct MinkarNVEngine *e, uint64_t vram)
 	e->next = 0;
 	e->fence = 0;
 	flushWrites(e);
-	nv_sdma_start(&e->io, &r);
+	nv_sdma_resume(&e->io, &r);
 	if (e->listening)
 		nv_sdma_trap_enable(&e->io, 1);
 }
@@ -225,6 +225,7 @@ MinkarAMDGPU::nvEngineStart()
 	}
 	fVRAMStart = vram;
 	e->on = true;
+	nv_sdma_reset(&e->io);
 	startRing(e, vram);
 	fNV = e;
 
@@ -305,6 +306,53 @@ MinkarAMDGPU::nvEngineStop()
 	IOFree(e, sizeof(*e));
 }
 
+/* n words on the ring, and the engine told. */
+static void
+submit(struct MinkarNVEngine *e, const uint32_t *w, unsigned n)
+{
+	for (unsigned i = 0; i < n; i++)
+		e->ring[(e->next + i) & (kNVRingWords - 1)] = w[i];
+	e->next += n;
+	e->writeback[2] = (uint32_t)(e->next << 2);
+	e->writeback[3] = (uint32_t)(e->next >> 30);
+	flushWrites(e);
+	MinkarAMDWrite(e->regs, mmNV_SDMA0_GFX_RB_WPTR, (uint32_t)(e->next << 2));
+	MinkarAMDWrite(e->regs, mmNV_SDMA0_GFX_RB_WPTR_HI, (uint32_t)(e->next >> 30));
+}
+
+/* The engine from a hang: stopped, reset, and a fence through it. When it
+ * does not come back it is halted for good, so that nobody waits for it.
+ * Called with fDMALock held. */
+void
+MinkarAMDGPU::nvRecover()
+{
+	MinkarNVEngine *e = fNV;
+	uint32_t w[4];
+
+	e->resets++;
+	setProperty("MinkarNVResets", e->resets, 32);
+	nv_rlc_safe_mode(&e->io, 1);
+	unsigned us = nv_sdma_freeze(&e->io);
+	nv_sdma_reset(&e->io);
+	nv_sdma_unfreeze(&e->io);
+	startRing(e, fVRAMStart);
+	nv_rlc_safe_mode(&e->io, 0);
+	submit(e, w, nv_sdma_fence(w, fVRAMStart + kNVWritebackOffset + 16, ++e->fence));
+	for (unsigned ms = 0; ms < 100; ms++) {
+		writeReg(mmNV_HDP_READ_CACHE_INVALIDATE, 1);
+		if (e->writeback[4] == e->fence) {
+			LOG("reset %u: frozen in %d us, back in %u ms", e->resets, (int)us, ms);
+			return;
+		}
+		IOSleep(1);
+	}
+	LOG("reset %u: frozen in %d us, not back: status 0x%x 0x%x, pointer 0x%x; halted", e->resets, (int)us,
+	    readReg(mmNV_SDMA0_STATUS_REG), readReg(mmNV_SDMA0_STATUS1_REG), readReg(mmNV_SDMA0_GFX_RB_RPTR));
+	e->on = false;
+	setProperty("MinkarNVEngine", false);
+	nv_sdma_stop(&e->io);
+}
+
 /* The packets in w (n words, room for six more), then a fence, waited for
  * asleep. An engine that does not get there is reset, so that nothing it
  * was told is done later. Called with fDMALock held. */
@@ -321,15 +369,8 @@ MinkarAMDGPU::nvRun(uint32_t *w, unsigned n)
 	n += nv_sdma_fence(w + n, fVRAMStart + kNVWritebackOffset + 16, e->fence);
 	if (e->listening)
 		n += nv_sdma_trap(w + n);
-	for (unsigned i = 0; i < n; i++)
-		e->ring[(e->next + i) & (kNVRingWords - 1)] = w[i];
-	e->next += n;
-	e->writeback[2] = (uint32_t)(e->next << 2);
-	e->writeback[3] = (uint32_t)(e->next >> 30);
-	flushWrites(e);
+	submit(e, w, n);
 	clock_interval_to_deadline(kNVTimeoutMS, kMillisecondScale, &end);
-	writeReg(mmNV_SDMA0_GFX_RB_WPTR, (uint32_t)(e->next << 2));
-	writeReg(mmNV_SDMA0_GFX_RB_WPTR_HI, (uint32_t)(e->next >> 30));
 	do {
 		writeReg(mmNV_HDP_READ_CACHE_INVALIDATE, 1);
 		if (e->writeback[4] == e->fence)
@@ -350,9 +391,7 @@ MinkarAMDGPU::nvRun(uint32_t *w, unsigned n)
 	LOG("fence %u not reached (%u): status 0x%x, pointers 0x%x/0x%x, faults 0x%x; reset", e->fence,
 	    e->writeback[4], readReg(mmNV_SDMA0_STATUS_REG), readReg(mmNV_SDMA0_GFX_RB_RPTR),
 	    readReg(mmNV_SDMA0_GFX_RB_WPTR), readReg(amd_nv_gfxhub.VM_L2_PROTECTION_FAULT_STATUS));
-	e->resets++;
-	setProperty("MinkarNVResets", e->resets, 32);
-	startRing(e, fVRAMStart);
+	nvRecover();
 	return kIOReturnTimeout;
 }
 

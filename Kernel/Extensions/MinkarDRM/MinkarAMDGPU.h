@@ -181,6 +181,7 @@ private:
 	bool nvStillCopies(struct MinkarNVTestClient *client, unsigned number);
 	void nvEngineStop();
 	IOReturn nvRun(uint32_t *w, unsigned n);
+	void nvRecover();
 	IOReturn nvCopy(uint64_t dst, uint64_t src, uint64_t bytes, uint64_t *ns);
 	bool nvGARTMap(uint32_t first, IOMemoryDescriptor *memory, uint64_t *gpuAddress);
 	void nvGARTUnmap(uint32_t first, uint32_t count);

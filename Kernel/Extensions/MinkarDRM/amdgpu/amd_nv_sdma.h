@@ -77,15 +77,54 @@ nv_sdma_switch(const struct amd_nv_io *io, int on)
 }
 
 /*
- * sdma_v5_2_start, one instance: reset, and its processor running with
- * context switches on before its ring is set up (sdma_v5_2_gfx_resume).
+ * An engine that does not get through what it was told, brought to a stop
+ * before its reset: a reset alone leaves its processor waiting
+ * (sdma_v5_2_stop_queue of Linux 6.18, MIT). The microseconds it took to
+ * freeze; ~0 when it did not and is still working.
+ */
+static inline unsigned
+nv_sdma_freeze(const struct amd_nv_io *io)
+{
+	const unsigned most = 100000;	/* amdgpu's usec_timeout */
+	unsigned us;
+
+	SSET(SDMA0_GFX_RB_CNTL, RB_ENABLE, 0);
+	SSET(SDMA0_GFX_IB_CNTL, IB_ENABLE, 0);
+	SSET(SDMA0_FREEZE, FREEZE, 1);
+	for (us = 0; us < most && !(SRD(SDMA0_FREEZE) & NV_SDMA0_FREEZE__FROZEN_MASK); us++)
+		io->usleep(io->ctx, 1);
+	if (us == most && (SRD(SDMA0_STATUS1_REG) & 0x3ff) != 0x3ff)
+		us = ~0u;
+	SSET(SDMA0_F32_CNTL, HALT, 1);
+	SSET(SDMA0_CNTL, UTC_L1_ENABLE, 0);
+	return us;
+}
+
+static inline void
+nv_sdma_unfreeze(const struct amd_nv_io *io)
+{
+	SSET(SDMA0_FREEZE, FREEZE, 0);
+}
+
+/* The RLC told that the graphics block's clocks are to stay as they are,
+ * around a reset (gfx_v10_0_set_safe_mode and gfx_v10_0_unset_safe_mode). */
+static inline void
+nv_rlc_safe_mode(const struct amd_nv_io *io, int on)
+{
+	SWR(RLC_SAFE_MODE, NV_RLC_SAFE_MODE__CMD_MASK | (on ? 1u << NV_RLC_SAFE_MODE__MESSAGE__SHIFT : 0));
+	for (unsigned us = 0; on && us < 100000 && (SRD(RLC_SAFE_MODE) & NV_RLC_SAFE_MODE__CMD_MASK); us++)
+		io->usleep(io->ctx, 1);
+}
+
+/*
+ * After its reset, its processor running with context switches on before
+ * its ring is set up (sdma_v5_2_gfx_resume).
  */
 static inline void
-nv_sdma_start(const struct amd_nv_io *io, const struct amd_nv_sdma_ring *r)
+nv_sdma_resume(const struct amd_nv_io *io, const struct amd_nv_sdma_ring *r)
 {
 	uint32_t cntl, v, order = 0;
 
-	nv_sdma_reset(io);
 	SSET(SDMA0_F32_CNTL, HALT, 0);
 	nv_sdma_switch(io, 1);
 	while ((1u << order) < r->words)
@@ -121,6 +160,14 @@ nv_sdma_start(const struct amd_nv_io *io, const struct amd_nv_sdma_ring *r)
 	SSET(SDMA0_F32_CNTL, HALT, 0);
 	SWR(SDMA0_GFX_RB_CNTL, NV_SET(cntl, SDMA0_GFX_RB_CNTL__RB_ENABLE, 1));
 	SSET(SDMA0_GFX_IB_CNTL, IB_ENABLE, 1);
+}
+
+/* sdma_v5_2_start, one instance. */
+static inline void
+nv_sdma_start(const struct amd_nv_io *io, const struct amd_nv_sdma_ring *r)
+{
+	nv_sdma_reset(io);
+	nv_sdma_resume(io, r);
 }
 
 /* sdma_v5_2_hw_fini: no switches, no ring, and the engine halted. */
