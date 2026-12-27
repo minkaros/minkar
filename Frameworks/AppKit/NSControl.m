@@ -20,6 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSObject+BindingSupport.h>
 #import <objc/runtime.h>
+#import "NSKeyValueBinding/NSActionBinder.h"
 
 NSString * const NSControlTextDidBeginEditingNotification=@"NSControlTextDidBeginEditingNotification";
 NSString * const NSControlTextDidChangeNotification=@"NSControlTextDidChangeNotification";
@@ -76,6 +77,13 @@ static NSMutableDictionary *cellClassDictionary = nil;
 // FIX, verify in subclasses
     [self setCell:[[[[[self class] cellClass] alloc] init] autorelease]];
    return self;
+}
+
+/* target, argument, argument2, ...: the message its click sends. */
++(Class)_binderClassForBinding:(id)binding {
+   if([binding isEqual:NSTargetBinding] || [binding hasPrefix:NSArgumentBinding])
+    return [_NSActionBinder class];
+   return [super _binderClassForBinding:binding];
 }
 
 -(void)dealloc {

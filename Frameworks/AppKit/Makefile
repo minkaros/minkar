@@ -138,6 +138,7 @@ SRCS = \
     NSKeyValueBinding/NSObject+BindingSupport.m \
     NSKeyValueBinding/NSTextBinder.m \
     NSKeyValueBinding/NSTextFieldBinder.m \
+    NSKeyValueBinding/NSActionBinder.m \
     NSKeyboardBinding/NSKeyboardBinding.m \
     NSKeyboardBinding/NSKeyboardBindingManager.m \
     NSLevelIndicator.m \
