@@ -264,17 +264,18 @@ static void removeRangeAtPosition(NSRange *ranges,NSUInteger length,NSUInteger p
 	}
 }
 	
+/* The room there is, is what was just made for its ranges, whatever the
+   archive says. */
 -(id)initWithCoder:(NSCoder *)coder {
-	//Structure of this method is based on NSSortDescriptor r662
-	[super initWithCoder:coder];
-	if ([coder allowsKeyedCoding]) {
-		NSKeyedUnarchiver *keyed = (NSKeyedUnarchiver *)coder;
-		_capacity = [[keyed decodeObjectForKey:@"capacity"] intValue];
-	}
-	else {
-		[coder decodeValueOfObjCType:@encode(NSUInteger) at:&_capacity];
-	}
-	return self;
+   if((self=[super initWithCoder:coder])==nil)
+    return nil;
+   if(![coder allowsKeyedCoding]){
+    NSUInteger archived;
+
+    [coder decodeValueOfObjCType:@encode(NSUInteger) at:&archived];
+   }
+   _capacity=(_length==0)?1:_length;
+   return self;
 }
 
 @end
