@@ -45,10 +45,21 @@ NSString* NSInvalidUnarchiveOperationException=@"NSInvalidUnarchiveOperationExce
 
 -initForReadingWithData:(NSData *)data {
    _nameToReplacementClass=[NSMutableDictionary new];
-   _propertyList=[[NSPropertyListReader propertyListFromData:data] retain];
-   _objects=[[_propertyList objectForKey:@"$objects"] retain];
+   id plist=[NSPropertyListReader propertyListFromData:data];
+   id objects=[plist isKindOfClass:[NSDictionary class]]?[plist objectForKey:@"$objects"]:nil;
+   id top=[plist isKindOfClass:[NSDictionary class]]?[plist objectForKey:@"$top"]:nil;
+
+   /* Minkar: only a dictionary with an array of objects and a dictionary
+      of top-level values is an archive; anything else has no values. */
+   if(![objects isKindOfClass:[NSArray class]] || ![top isKindOfClass:[NSDictionary class]]){
+    plist=nil;
+    objects=nil;
+    top=[NSDictionary dictionary];
+   }
+   _propertyList=[plist retain];
+   _objects=[objects retain];
    _plistStack=[NSMutableArray new];
-   [_plistStack addObject:[_propertyList objectForKey:@"$top"]];
+   [_plistStack addObject:top];
    _uidToObject=NSCreateMapTable(NSIntMapKeyCallBacks,NSNonOwnedPointerMapValueCallBacks,0);
    _objectToUid=NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,NSIntMapValueCallBacks,0);
    _classVersions=NSCreateMapTable(NSObjectMapKeyCallBacks,NSIntMapValueCallBacks,0);
@@ -386,6 +397,10 @@ static char finishedKey;
    be decoded then. */
 static inline NSDictionary *currentValues(NSKeyedUnarchiver *self) {
    if(objc_getAssociatedObject(self,&finishedKey)!=nil)
+    return nil;
+   /* The documentation of NSDecodingFailurePolicySetErrorAndReturn: once
+      decoding failed, further decodes give nil or zero. */
+   if(self->_error!=nil && self->_decodingFailurePolicy==NSDecodingFailurePolicySetErrorAndReturn)
     return nil;
    return [self->_plistStack lastObject];
 }
