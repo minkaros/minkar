@@ -124,12 +124,23 @@ enum {
     [element addContent:contents];
 }
 
--(void)sTag:(NSString *)sTag {
+/* Minkar's own limit: elements nest 514 levels at most: the 512 levels of
+   dictionaries and arrays the property list readers allow (as the binary
+   one), the plist element around them and a value inside. Releasing a
+   document nested a million levels deep ran out of stack. */
+#define MAX_NESTING (512+2)
+
+/* Minkar: NO (and the document is not read) when an element is opened
+   too deep. */
+-(BOOL)sTag:(NSString *)sTag {
+   if([_stack count]>=MAX_NESTING)
+    return NO;
    [_stack addObject:[NSOldXMLElement elementWithName:sTag]];
    if([_stack count]==1){
     [_rootElement release];
     _rootElement=[[_stack lastObject] retain];
    }
+   return YES;
 }
 
 -(void)popElement {
@@ -394,7 +405,8 @@ static inline BOOL codeIsNameContinue(uint8_t code){
       if(codeIsNameContinue(code))
        _state=STATE_STag;
       else {
-       [self sTag:[self uniqueSelf]];
+       if(![self sTag:[self uniqueSelf]])
+        return NO;
        _state=STATE_Attributes;
        rangeAction=advanceLocationToCurrent;
       }
