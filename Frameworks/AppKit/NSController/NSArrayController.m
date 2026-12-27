@@ -618,6 +618,8 @@ static BOOL removingForContext;
 	
 	[self willChangeValueForKey: @"content"];
 	[self willChangeValueForKey: @"arrangedObjects"];
+	if(_content==nil)
+		_content=[[NSMutableArray alloc] init];
 	[_content addObject:object];
 	[_arrangedObjects insertObject: object atIndex: index];
 	[self didChangeValueForKey: @"content"];
@@ -643,6 +645,8 @@ static BOOL removingForContext;
 	[self willChangeValueForKey: @"content"];
 	[self willChangeValueForKey: @"arrangedObjects"];
 
+	if(_content==nil)
+		_content=[[NSMutableArray alloc] init];
 	int i = 0;
 	NSUInteger index = [indices firstIndex];
 	while (index != NSNotFound) {
