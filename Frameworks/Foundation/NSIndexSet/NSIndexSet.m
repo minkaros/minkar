@@ -80,6 +80,21 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return YES;
 }
 
+/* Minkar: as NSObject's documentation says for value classes, two index
+   sets are equal when they hold the same indexes, whatever their class;
+   equal sets have the same hash (their count and first index). */
+-(BOOL)isEqual:other {
+   if(other==self)
+    return YES;
+   if(![other isKindOfClass:[NSIndexSet class]])
+    return NO;
+   return [self isEqualToIndexSet:other];
+}
+
+-(NSUInteger)hash {
+   return [self count]^(_length>0?_ranges[0].location:0);
+}
+
 -(NSUInteger)count {
    NSUInteger result=0;
    NSInteger i;
