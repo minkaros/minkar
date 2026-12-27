@@ -16,6 +16,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     id _observableSelection;
     NSMutableArray *_observationProxies;
     id _cachedKeysForKVO;
+    NSMutableArray *_observed; // Minkar: each object observed and its key, one after the other
     NSUInteger _respondingToSelectionChanges; // use to make sure we don't keep talking to the controller while it's making changes
 }
 - (id)initWithController:(id)cont;
