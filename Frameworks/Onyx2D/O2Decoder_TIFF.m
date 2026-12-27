@@ -8,6 +8,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Onyx2D/O2Decoder_TIFF.h>
 #import "O2TIFFImageDirectory.h"
+#import <Foundation/NSIndexSet.h>
 
 @implementation O2Decoder_TIFF
 
@@ -342,16 +343,37 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
     NSLog(@"TIFF parse error, expecting unsigned16");
 }
 
--(unsigned)parseImageFileDirectoryAtOffset:(unsigned)offset {
+/* Minkar: a directory is read only when all its entries and its next
+   offset are in the file and it shares no byte with one read before
+   (TIFF 6.0, section 2: each directory is its own; one that comes back is a
+   cycle). So every entry of the file is read once at most: directories
+   that pointed back, or into each other, were read again and again, up to
+   length / 6 of them, each with all its entries. */
+static unsigned parseDirectoryAtOffset(O2Decoder_TIFF *self,unsigned offset,NSMutableIndexSet *directoryBytes) {
    O2TIFFImageDirectory *imageFileDirectory;
+   unsigned              numberOfEntries;
+   uint64_t              size;
 
+   seekToOffset(self,offset);
+   numberOfEntries=nextUnsigned16(self);
+   size=2+(uint64_t)numberOfEntries*12+4;
+   if(size>self->_length-offset)
+    [NSException raise:NSInvalidArgumentException format:@"A TIFF directory at %u has %u entries, in %u bytes",offset,numberOfEntries,self->_length];
+   if([directoryBytes intersectsIndexesInRange:NSMakeRange(offset,(NSUInteger)size)])
+    [NSException raise:NSInvalidArgumentException format:@"The TIFF directory at %u overlaps one read before",offset];
+   [directoryBytes addIndexesInRange:NSMakeRange(offset,(NSUInteger)size)];
    seekToOffset(self,offset);
 
    imageFileDirectory=[[[O2TIFFImageDirectory alloc] initWithTIFFReader:self] autorelease];
 
-   [_directory addObject:imageFileDirectory];
+   [self->_directory addObject:imageFileDirectory];
 
+   seekToOffset(self,offset+2+numberOfEntries*12);
    return nextUnsigned32(self);
+}
+
+-(unsigned)parseImageFileDirectoryAtOffset:(unsigned)offset {
+   return parseDirectoryAtOffset(self,offset,[NSMutableIndexSet indexSet]);
 }
 
 -(BOOL)parseImageFileHeader {
@@ -362,6 +384,7 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
     unsigned char byte1=nextUnsigned8(self);
     unsigned      fortyTwo;
     unsigned      nextEntryOffset;
+    NSMutableIndexSet *directoryBytes=[NSMutableIndexSet indexSet];
 
     if(byte0=='I' && byte1=='I')
      _bigEndian=NO;
@@ -380,11 +403,10 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
      return NO;
     }
 
-    /* A directory may name one before it as the next: never more of them
-       than there is room for, each with an entry count and a next offset. */
-    while((nextEntryOffset=[self parseImageFileDirectoryAtOffset:nextEntryOffset])!=0)
-     if([_directory count]>_length/6)
-      [NSException raise:NSInvalidArgumentException format:@"The TIFF's image directories do not end"];
+    /* The header itself is no directory. */
+    [directoryBytes addIndexesInRange:NSMakeRange(0,8)];
+    while((nextEntryOffset=parseDirectoryAtOffset(self,nextEntryOffset,directoryBytes))!=0)
+     ;
 
    NS_HANDLER
     result=NO;
