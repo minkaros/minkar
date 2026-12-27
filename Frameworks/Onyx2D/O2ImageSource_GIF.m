@@ -10,6 +10,65 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2DataProvider.h>
 #import <Onyx2D/O2ColorSpace.h>
 #import <Onyx2D/O2Image.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <stdint.h>
+
+/* Minkar: the largest frame this reader kept before: DGifSlurp computed
+   its size, width * height, in an int. */
+static int frameSizeIsDecodable(int width,int height) {
+   return width>0 && height>0 && (uint64_t)width*height<=INT_MAX;
+}
+
+/* Minkar: the frames, read with giflib's record functions (the library is
+   not changed). DGifSlurp counted a frame before its raster was reserved
+   or read: a failed reservation left a frame with no raster, and a failed
+   read one with memory that had not been written. Here a frame is kept
+   only with its raster, zeroed before it is read, so a file that breaks
+   off gives the rows it has; a frame that may not be decoded is dropped
+   and ends the reading. */
+static void readFrames(GifFileType *gif) {
+   for(;;){
+    GifRecordType type;
+
+    if(DGifGetRecordType(gif,&type)==GIF_ERROR)
+     return;
+
+    if(type==IMAGE_DESC_RECORD_TYPE){
+     SavedImage *frame;
+     int         width,height;
+
+     if(DGifGetImageDesc(gif)==GIF_ERROR)
+      return;
+     frame=gif->SavedImages+gif->ImageCount-1;
+     width=frame->ImageDesc.Width;
+     height=frame->ImageDesc.Height;
+     if(frameSizeIsDecodable(width,height))
+      frame->RasterBits=calloc((size_t)width*height,1);
+     if(frame->RasterBits==NULL){
+      if(frame->ImageDesc.ColorMap!=NULL)
+       FreeMapObject(frame->ImageDesc.ColorMap);
+      frame->ImageDesc.ColorMap=NULL;
+      gif->ImageCount--;
+      return;
+     }
+     if(DGifGetLine(gif,frame->RasterBits,width*height)==GIF_ERROR)
+      return;
+    }
+    else if(type==EXTENSION_RECORD_TYPE){
+     int      code;
+     uint8_t *extension;
+
+     if(DGifGetExtension(gif,&code,&extension)==GIF_ERROR)
+      return;
+     while(extension!=NULL)
+      if(DGifGetExtensionNext(gif,&extension)==GIF_ERROR)
+       return;
+    }
+    else if(type==TERMINATE_RECORD_TYPE)
+     return;
+   }
+}
 
 /* The row of the image that the file's row r is (GIF89a, appendix E:
    rows 0, 8, 16...; then 4, 12...; then 2, 6...; then 1, 3, 5...). */
@@ -56,7 +115,7 @@ static size_t imageRowOfFileRow(size_t r,size_t height,BOOL interlace) {
     return nil;
    }
    
-   DGifSlurp(_gif);
+   readFrames(_gif);
    return self;
 }
 
