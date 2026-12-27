@@ -6,6 +6,7 @@ The above copyright notice and this permission notice shall be included in all c
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#include <limits.h>
 #import <Onyx2D/O2ImageSource_TIFF.h>
 #import <Onyx2D/O2Decoder_TIFF.h>
 #import "O2TIFFImageDirectory.h"
@@ -96,6 +97,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    unsigned char *bytes;
    NSData        *bitmap;
    
+   /* The header's own numbers: with large ones the size, in 32 bits, came
+      out smaller than what is written. */
+   if (width <= 0 || height <= 0 || (long long)width * height > INT_MAX / 4) {
+        NSLog(@"TIFF image of %dx%d is not read: too large, or empty", width, height);
+        return nil;
+   }
    bytes=NSZoneMalloc([self zone],bytesPerRow*height);
    if (bytes == NULL) {
         NSLog(@"Can't allocate %d bytes for %dx%d bitmap for provider %@", bytesPerRow*height, width, height, _provider);

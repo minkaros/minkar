@@ -201,6 +201,9 @@ static unsigned nextUnsigned32AtOffset(O2Decoder_TIFF *self,unsigned *offset) {
    unsigned       numberOfValues=nextUnsigned32(self);
    unsigned char *values;
 
+   /* Each value takes a byte or more of the file. */
+   if(numberOfValues>self->_length)
+    [NSException raise:NSInvalidArgumentException format:@"A TIFF entry has %u values, in %u bytes",numberOfValues,self->_length];
    values=NSZoneMalloc([self zone],numberOfValues*sizeof(unsigned));
 
    if(numberOfValues==1)
@@ -224,6 +227,9 @@ static void _decodeArrayOfUnsigned16(O2Decoder_TIFF *self,unsigned **valuesp,uns
    unsigned  numberOfValues=nextUnsigned32(self);
    unsigned *values;
 
+   /* Each value takes a byte or more of the file. */
+   if(numberOfValues>self->_length)
+    [NSException raise:NSInvalidArgumentException format:@"A TIFF entry has %u values, in %u bytes",numberOfValues,self->_length];
    values=NSZoneMalloc([self zone],numberOfValues*sizeof(unsigned));
 
    if(numberOfValues==1)
@@ -247,6 +253,9 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
    unsigned  numberOfValues=nextUnsigned32(self);
    unsigned *values;
 
+   /* Each value takes a byte or more of the file. */
+   if(numberOfValues>self->_length)
+    [NSException raise:NSInvalidArgumentException format:@"A TIFF entry has %u values, in %u bytes",numberOfValues,self->_length];
    values=NSZoneMalloc([self zone],numberOfValues*sizeof(unsigned));
 
    if(numberOfValues==1)
@@ -371,8 +380,11 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
      return NO;
     }
 
+    /* A directory may name one before it as the next: never more of them
+       than there is room for, each with an entry count and a next offset. */
     while((nextEntryOffset=[self parseImageFileDirectoryAtOffset:nextEntryOffset])!=0)
-     ;
+     if([_directory count]>_length/6)
+      [NSException raise:NSInvalidArgumentException format:@"The TIFF's image directories do not end"];
 
    NS_HANDLER
     result=NO;
