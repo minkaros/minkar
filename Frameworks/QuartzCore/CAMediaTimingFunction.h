@@ -7,7 +7,7 @@ CA_EXPORT NSString *const kCAMediaTimingFunctionEaseOut;
 CA_EXPORT NSString *const kCAMediaTimingFunctionEaseInEaseOut;
 CA_EXPORT NSString *const kCAMediaTimingFunctionDefault;
 
-@interface CAMediaTimingFunction : NSObject {
+@interface CAMediaTimingFunction : NSObject <NSSecureCoding> {
     float _c1x;
     float _c1y;
     float _c2x;
