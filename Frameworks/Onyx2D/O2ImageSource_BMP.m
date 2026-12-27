@@ -15,6 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2ColorSpace.h>
 #import <Onyx2D/O2Image.h>
 #import <assert.h>
+#import "O2ImageLimits.h"
 
 typedef unsigned char uint8;
 typedef unsigned short uint16;
@@ -218,7 +219,12 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
    bpp = get16le();
    if (bpp == 1) return ep("monochrome", "BMP type not supported: 1-bit");
    flip_vertically = img_y > 0;
+   /* Minkar: abs(INT32_MIN) stays negative. */
+   if (img_y == INT32_MIN) return ep("too large", "Corrupt BMP");
    img_y = abs(img_y);
+   /* Minkar: target * img_x * img_y was an int: large sizes wrapped to a
+      small buffer, and the pixels were written past it. */
+   if (!O2ImageSizeIsDecodable(img_x, img_y)) return ep("too large", "Corrupt BMP");
    if (hsz == 12) {
       if (bpp < 24)
          psize = (offset - 14 - 24) / 3;
@@ -280,7 +286,7 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
       target = req_comp;
    else
       target = img_n; // if they want monochrome, we'll post-convert
-   out = (stbi_uc *) NSZoneMalloc(NULL,target * img_x * img_y);
+   out = (stbi_uc *) NSZoneMalloc(NULL,(size_t)target * img_x * img_y);
    if (!out) return ep("outofmem", "Out of memory");
    if (bpp < 16) {
       int z=0;
