@@ -84,6 +84,8 @@ REGS = [
     ('GRBM_SOFT_RESET', ['SOFT_RESET_CP', 'SOFT_RESET_GFX']),
     ('CP_STALLED_STAT1', []), ('CP_STALLED_STAT2', []), ('CP_BUSY_STAT', []),
     ('CP_IB1_BASE_LO', []), ('CP_IB1_BASE_HI', []),
+    ('CP_PFP_INSTR_PNTR', []), ('CP_ME_INSTR_PNTR', []), ('CP_CE_INSTR_PNTR', []), ('CP_MEC1_INSTR_PNTR', []),
+    ('CP_MEC_CNTL_Sienna_Cichlid', []),
     ('GC_CAC_IND_INDEX', []), ('GC_CAC_IND_DATA', []), ('DIDT_IND_INDEX', []), ('DIDT_IND_DATA', []),
     ('GC_THROTTLE_CTRL_Sienna_Cichlid', []),
 ]

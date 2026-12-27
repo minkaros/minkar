@@ -167,6 +167,7 @@ private:
 	IOReturn pspLoadSMU();
 	uint32_t smuMessage(uint32_t box, uint32_t message, uint32_t argument, uint32_t *reply);
 	IOReturn smuProbe();
+	bool smuCalibrateGraphics();
 	bool smuSend(uint32_t message, uint32_t argument, uint32_t *reply, const char *name);
 	IOReturn smuSetUp();
 	void pspStart();
@@ -184,7 +185,7 @@ private:
 	void nvEngineStop();
 	/* The graphics engine (MinkarAMDNVGraphics.cpp). */
 	IOReturn nvGraphicsStart();
-	bool nvGraphicsRing();
+	bool nvGraphicsRing(unsigned way);
 	bool nvGraphicsDescribe();
 	IOReturn nvGraphicsSubmit(uint32_t *w, unsigned n);
 	IOReturn nvRunClient(unsigned vmid, uint64_t at, uint32_t words, uint64_t *ns, uint32_t *fault);

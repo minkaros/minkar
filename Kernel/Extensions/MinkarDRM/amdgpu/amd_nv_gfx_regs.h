@@ -100,6 +100,11 @@
 #define mmNV_CP_BUSY_STAT	0x0219f
 #define mmNV_CP_IB1_BASE_LO	0x0c0cc
 #define mmNV_CP_IB1_BASE_HI	0x0c0cd
+#define mmNV_CP_PFP_INSTR_PNTR	0x021a5
+#define mmNV_CP_ME_INSTR_PNTR	0x021a6
+#define mmNV_CP_CE_INSTR_PNTR	0x021a7
+#define mmNV_CP_MEC1_INSTR_PNTR	0x021a8
+#define mmNV_CP_MEC_CNTL	0x021b5
 #define mmNV_GC_CAC_IND_INDEX	0x0329c
 #define mmNV_GC_CAC_IND_DATA	0x0329d
 #define mmNV_DIDT_IND_INDEX	0x03280

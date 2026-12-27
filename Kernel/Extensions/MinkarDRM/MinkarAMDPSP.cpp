@@ -441,9 +441,8 @@ MinkarAMDGPU::smuSetUp()
 	    !smuSend(kSMUTransferTableDram2Smu, kTablePPTable, NULL, "TransferTableDram2Smu"))
 		return kIOReturnIOError;
 	LOG("SMU: power play table given (%u bytes, VBIOS table %u bytes)", (unsigned)sizeof(table), size);
-	/* RunDcBtc, the graphics block's calibration, is left for when that
-	 * block is started (R4): without the RLC's firmware it never answers. */
-	(void)kSMURunDcBtc;
+	/* RunDcBtc, the graphics block's calibration, waits for that block
+	 * (smuCalibrateGraphics): without the RLC's firmware it never answers. */
 	if (!smuSend(kSMUSetAllowedFeaturesMaskLow, (uint32_t)kSMUFeatures, NULL, "SetAllowedFeaturesMaskLow") ||
 	    !smuSend(kSMUSetAllowedFeaturesMaskHigh, (uint32_t)(kSMUFeatures >> 32), NULL,
 	    "SetAllowedFeaturesMaskHigh"))
@@ -461,6 +460,16 @@ MinkarAMDGPU::smuSetUp()
 	LOG("SMU: features running 0x%08x", running);
 	setProperty("MinkarSMUFeatures", running, 32);
 	return (running & kSMUEnabledNow) == kSMUEnabledNow ? kIOReturnSuccess : kIOReturnIOError;
+}
+
+/* The graphics block's voltage calibrated (sienna_cichlid_run_btc), once the
+ * RLC has its firmware. Up to five seconds. */
+bool
+MinkarAMDGPU::smuCalibrateGraphics()
+{
+	bool done = smuSend(kSMURunDcBtc, 0, NULL, "RunDcBtc");
+	LOG("SMU: the graphics block %s", done ? "calibrated" : "NOT calibrated");
+	return done;
 }
 
 /* The PSP's region of VRAM, mapped. */

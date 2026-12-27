@@ -47,6 +47,7 @@
 enum {
 	kGFXReadPointer = 16, kGFXWritePointer = 18, kGFXFence = 20,	/* words of the write-back page */
 	kGFXTimeoutMS = 1000,
+	kGFXWays = 3,
 	kGFXRounds = 1000, kGFXWords = 64, kGFXHangs = 3,
 };
 
@@ -102,10 +103,16 @@ MinkarAMDGPU::nvGraphicsSubmit(uint32_t *w, unsigned n)
 	return kIOReturnTimeout;
 }
 
-/* The engine from any state, its ring empty but for the clear state, which
- * the processor has to get through. Called with fDMALock held. */
+/*
+ * The engine from any state, its ring empty but for the clear state, which
+ * the processor has to get through. As amdgpu, a processor that is still
+ * busy with nothing to do is said and given its commands. way: 0, alone;
+ * 1, with the compute processor running too, as amdgpu has it for its
+ * queues; 2, the graphics block calibrated first as well. Called with
+ * fDMALock held.
+ */
 bool
-MinkarAMDGPU::nvGraphicsRing()
+MinkarAMDGPU::nvGraphicsRing(unsigned way)
 {
 	MinkarNVEngine *e = fNV;
 	volatile uint32_t *ring = e->ring + (kNVGFXRingOffset - kNVRingOffset) / 4;
@@ -113,7 +120,6 @@ MinkarAMDGPU::nvGraphicsRing()
 	const uint64_t writeback = fVRAMStart + kNVWritebackOffset;
 	const unsigned room = NV_GFX_CLEAR_WORDS + 4 + 3 + 8;
 	uint32_t *w = (uint32_t *)IOMallocZero(room * sizeof(*w)), nop;
-	IOReturn err = kIOReturnNotReady;
 
 	if (w == NULL)
 		return false;
@@ -132,22 +138,31 @@ MinkarAMDGPU::nvGraphicsRing()
 	    writeback + kGFXReadPointer * 4, writeback + kGFXWritePointer * 4, fVRAMStart + kNVGFXClearOffset, n };
 	e->gfxNext = 0;
 	e->gfxFence = 0;
-	bool rests = nv_gfx_start(&e->io, &r);
-	if (rests) {
-		nv_gfx_power_brake(&e->io);
-		if (e->listening)
-			nv_gfx_refusal_interrupts(&e->io);
-		writeReg(mmNV_SCRATCH_REG0, 0xcafedead);
-		n += nv_gfx_begin(w + n);
-		n += nv_gfx_write_uconfig(w + n, mmNV_SCRATCH_REG0, 0xdeadbeef);
-		n += nv_gfx_fence(w + n, writeback + kGFXFence * 4, ++e->gfxFence, false);
-		err = nvGraphicsSubmit(w, n);
+	if (way >= 2)
+		(void)smuCalibrateGraphics();
+	if (way >= 1) {
+		writeReg(mmNV_CP_MEC_CNTL, 0);
+		IODelay(50);
 	}
+	if (!nv_gfx_start(&e->io, &r))
+		LOG("way %u: busy with nothing to do: processor 0x%x, busy 0x%x, stalled 0x%x 0x%x, at 0x%x 0x%x 0x%x 0x%x",
+		    way, readReg(mmNV_CP_STAT), readReg(mmNV_CP_BUSY_STAT), readReg(mmNV_CP_STALLED_STAT1),
+		    readReg(mmNV_CP_STALLED_STAT2), readReg(mmNV_CP_PFP_INSTR_PNTR), readReg(mmNV_CP_ME_INSTR_PNTR),
+		    readReg(mmNV_CP_CE_INSTR_PNTR), readReg(mmNV_CP_MEC1_INSTR_PNTR));
+	nv_gfx_power_brake(&e->io);
+	if (e->listening)
+		nv_gfx_refusal_interrupts(&e->io);
+	writeReg(mmNV_SCRATCH_REG0, 0xcafedead);
+	n += nv_gfx_begin(w + n);
+	n += nv_gfx_write_uconfig(w + n, mmNV_SCRATCH_REG0, 0xdeadbeef);
+	n += nv_gfx_fence(w + n, writeback + kGFXFence * 4, ++e->gfxFence, false);
+	IOReturn err = nvGraphicsSubmit(w, n);
 	uint32_t scratch = readReg(mmNV_SCRATCH_REG0);
 	e->gfxOn = err == kIOReturnSuccess && scratch == 0xdeadbeef;
 	if (!e->gfxOn) {
-		LOG("not started: the processor %s, 0x%x, scratch 0x%x, processor 0x%x, control 0x%x",
-		    rests ? "rests" : "does not rest", err, scratch, readReg(mmNV_CP_STAT), readReg(mmNV_CP_ME_CNTL));
+		LOG("way %u: not started: 0x%x, scratch 0x%x, processor 0x%x, control 0x%x, at 0x%x 0x%x 0x%x 0x%x", way, err,
+		    scratch, readReg(mmNV_CP_STAT), readReg(mmNV_CP_ME_CNTL), readReg(mmNV_CP_PFP_INSTR_PNTR),
+		    readReg(mmNV_CP_ME_INSTR_PNTR), readReg(mmNV_CP_CE_INSTR_PNTR), readReg(mmNV_CP_MEC1_INSTR_PNTR));
 		(void)nv_gfx_enable(&e->io, 0);
 	}
 	IOFree(w, room * sizeof(*w));
@@ -235,7 +250,17 @@ MinkarAMDGPU::nvGraphicsStart()
 	bool on = e->gfxOn;
 	if (!on) {
 		uint64_t t0 = nowNS();
-		on = nvGraphicsRing();
+		for (unsigned way = 0; way < kGFXWays && !on; way++) {
+			if (way != 0) {
+				nv_rlc_safe_mode(&e->io, 1);
+				bool dropped = nv_gfx_reset(&e->io, 0);
+				nv_rlc_safe_mode(&e->io, 0);
+				LOG("reset for another way: %s, processor 0x%x", dropped ? "done" : "NOT DONE", readReg(mmNV_CP_STAT));
+			}
+			on = nvGraphicsRing(way);
+			e->gfxWay = way;
+		}
+		setProperty("MinkarNVGraphicsWay", e->gfxWay, 32);
 		LOG("%s after %llu us: status 0x%x 0x%x, %u of the ring's words read", on ? "on" : "FAILED",
 		    (unsigned long long)(nowNS() - t0) / 1000, readReg(mmNV_GRBM_STATUS), readReg(mmNV_GRBM_STATUS2),
 		    e->writeback[kGFXReadPointer]);
@@ -261,7 +286,7 @@ MinkarAMDGPU::nvGraphicsRecover(uint32_t contexts)
 	nv_rlc_safe_mode(&e->io, 1);
 	bool dropped = nv_gfx_reset(&e->io, contexts);
 	nv_rlc_safe_mode(&e->io, 0);
-	bool back = nvGraphicsRing();
+	bool back = nvGraphicsRing(e->gfxWay != 0);
 	LOG("reset %u: contexts 0x%x %s, %s after %llu us", e->gfxResets, contexts, dropped ? "dropped" : "NOT DROPPED",
 	    back ? "back" : "not back: off", (unsigned long long)(nowNS() - t0) / 1000);
 	if (!back)
