@@ -19,7 +19,7 @@ typedef enum {
 
 APPKIT_EXPORT NSString *NSTabColumnTerminatorsAttributeName;
 
-@interface NSTextTab : NSObject <NSCoding, NSCopying> {
+@interface NSTextTab : NSObject <NSSecureCoding, NSCopying> {
     NSTextTabType _type;
     CGFloat _location;
 }

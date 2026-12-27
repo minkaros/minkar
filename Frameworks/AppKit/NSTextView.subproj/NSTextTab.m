@@ -12,6 +12,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSParagraphStyle.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSTextTab.h>
+#import "NSAppKitSecureDecoding.h"
 
 NSString *NSTabColumnTerminatorsAttributeName = @"NSTabColumnTerminatorsAttributeName";
 
@@ -49,12 +50,32 @@ NSString *NSTabColumnTerminatorsAttributeName = @"NSTabColumnTerminatorsAttribut
    return self;
 }
 
+/* The documentation of NSSecureCoding: the type is one of its
+   enumeration and the location finite, from 0 to MAX_DECODED_TAB_LOCATION
+   points (Minkar's own bound, as for a paragraph's lengths). */
++ (BOOL)supportsSecureCoding
+{
+	return YES;
+}
+
+#define MAX_DECODED_TAB_LOCATION 1000000.0
+
 - (id)initWithCoder:(NSCoder *)aDecoder
 {
 	if ((self = [super init])) {
-		if ([aDecoder isKindOfClass: [NSKeyedUnarchiver class]]) {
-			_type = [aDecoder decodeIntForKey: @"Type"];
-			_location = [aDecoder decodeFloatForKey: @"Location"];
+		if ([aDecoder allowsKeyedCoding]) {
+			NSInteger type = [aDecoder decodeIntegerForKey: @"Type"];
+			double location = [aDecoder decodeDoubleForKey: @"Location"];
+
+			if (type < NSLeftTabStopType || type > NSDecimalTabStopType ||
+			    !NSAppKitDecodedNumberIsValid(location, 0, MAX_DECODED_TAB_LOCATION) ||
+			    NSAppKitDecodingHasFailed(aDecoder)) {
+				NSAppKitDecodingFailed(aDecoder, @"The tab stop could not be read");
+				[self release];
+				return nil;
+			}
+			_type = type;
+			_location = location;
 		} else {
 			NSUnimplementedMethod();
 			[self release];

@@ -25,7 +25,7 @@ typedef NS_OPTIONS(NSUInteger, NSLineBreakStrategy) {
     NSLineBreakStrategyStandard = 0xFFFF
 } API_AVAILABLE(macos(11.0));
 
-@interface NSParagraphStyle : NSObject <NSCopying, NSMutableCopying> {
+@interface NSParagraphStyle : NSObject <NSCopying, NSMutableCopying, NSSecureCoding> {
     NSWritingDirection _writingDirection;
     CGFloat _paragraphSpacing;
     CGFloat _paragraphSpacingBefore;

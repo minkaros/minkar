@@ -15,6 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSCharacterSet.h>
 
 #import "NSTextTable/NSTextBlockLayout.h"
+#import "../NSAppKitSecureDecoding.h"
 
 /* Minkar: a table of text, as its documentation describes it. Its cells
    are NSTextTableBlocks; the typesetter works out its columns when it lays
@@ -162,6 +163,41 @@ static BOOL cellIsEmpty(NSLayoutManager *layoutManager,NSRange range) {
    if(_hidesEmptyCells && cellIsEmpty(layoutManager,range))
     return;
    [block _drawBackgroundWithFrame:frame];
+}
+
+/* Archiving: the block's values (NSTextBlock.m), then the table's.
+   MINKAR-INTERFACE-UNSOURCED: the table's keys; no public source gives the
+   reference's, so each holds its own name. The number of columns is at
+   most NSTextTableMaximumExtent, the layout algorithm one of its
+   enumeration. */
+-(void)encodeWithCoder:(NSCoder *)coder {
+   [super encodeWithCoder:coder];
+   [coder encodeInteger:_numberOfColumns forKey:@"NSTextTableNumberOfColumns"];
+   [coder encodeBool:_collapsesBorders forKey:@"NSTextTableCollapsesBorders"];
+   [coder encodeBool:_hidesEmptyCells forKey:@"NSTextTableHidesEmptyCells"];
+   [coder encodeInt:_layoutAlgorithm forKey:@"NSTextTableLayoutAlgorithm"];
+}
+
+-initWithCoder:(NSCoder *)coder {
+   NSInteger columns;
+   NSInteger algorithm;
+
+   if((self=[super initWithCoder:coder])==nil)
+    return nil;
+   columns=[coder decodeIntegerForKey:@"NSTextTableNumberOfColumns"];
+   algorithm=[coder decodeIntegerForKey:@"NSTextTableLayoutAlgorithm"];
+   if(columns<0 || columns>NSTextTableMaximumExtent ||
+      (algorithm!=NSTextTableAutomaticLayoutAlgorithm && algorithm!=NSTextTableFixedLayoutAlgorithm) ||
+      NSAppKitDecodingHasFailed(coder)){
+    NSAppKitDecodingFailed(coder,@"The text table could not be read");
+    [self release];
+    return nil;
+   }
+   _numberOfColumns=(unsigned)columns;
+   _collapsesBorders=[coder decodeBoolForKey:@"NSTextTableCollapsesBorders"];
+   _hidesEmptyCells=[coder decodeBoolForKey:@"NSTextTableHidesEmptyCells"];
+   _layoutAlgorithm=algorithm;
+   return self;
 }
 
 @end

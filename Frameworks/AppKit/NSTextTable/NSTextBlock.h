@@ -39,7 +39,7 @@ typedef enum {
     NSTextBlockMargin,
 } NSTextBlockLayer;
 
-@interface NSTextBlock : NSObject {
+@interface NSTextBlock : NSObject <NSSecureCoding> {
     NSColor *_backgroundColor;
     NSMutableArray *_borderColors;
     NSTextBlockVerticalAlignment _verticalAlignment;

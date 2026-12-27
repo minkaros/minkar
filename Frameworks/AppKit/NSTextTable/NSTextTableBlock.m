@@ -9,6 +9,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <AppKit/NSTextTableBlock.h>
 #import <AppKit/NSTextTable.h>
+#import "NSTextTable/NSTextBlockLayout.h"
+#import "../NSAppKitSecureDecoding.h"
 
 /* Minkar: a cell of a table. Where it goes and how its background is
    drawn are its table's to say (rectForBlock:..., boundsRectForBlock:...,
@@ -69,6 +71,51 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     [super drawBackgroundWithFrame:frame inView:view characterRange:range layoutManager:layoutManager];
    else
     [_table drawBackgroundForBlock:self withFrame:frame inView:view characterRange:range layoutManager:layoutManager];
+}
+
+/* Archiving: the block's values (NSTextBlock.m), then the cell's.
+   MINKAR-INTERFACE-UNSOURCED: the cell's keys; no public source gives the
+   reference's, so each holds its own name. The table is read with its
+   class; the starting row and column are at least 0, the spans at least
+   1, and each start and span together within NSTextTableMaximumExtent. */
+-(void)encodeWithCoder:(NSCoder *)coder {
+   [super encodeWithCoder:coder];
+   [coder encodeObject:_table forKey:@"NSTextTableBlockTable"];
+   [coder encodeInteger:_startingRow forKey:@"NSTextTableBlockStartingRow"];
+   [coder encodeInteger:_rowSpan forKey:@"NSTextTableBlockRowSpan"];
+   [coder encodeInteger:_startingColumn forKey:@"NSTextTableBlockStartingColumn"];
+   [coder encodeInteger:_columnSpan forKey:@"NSTextTableBlockColumnSpan"];
+}
+
+static BOOL validExtent(NSInteger start,NSInteger span){
+   return start>=0 && span>=1 && start<=NSTextTableMaximumExtent && span<=NSTextTableMaximumExtent-start;
+}
+
+-initWithCoder:(NSCoder *)coder {
+   NSTextTable *table;
+   NSInteger    row,rowSpan,column,columnSpan;
+
+   if((self=[super initWithCoder:coder])==nil)
+    return nil;
+   table=[coder decodeObjectOfClass:[NSTextTable class] forKey:@"NSTextTableBlockTable"];
+   row=[coder decodeIntegerForKey:@"NSTextTableBlockStartingRow"];
+   rowSpan=[coder decodeIntegerForKey:@"NSTextTableBlockRowSpan"];
+   column=[coder decodeIntegerForKey:@"NSTextTableBlockStartingColumn"];
+   columnSpan=[coder decodeIntegerForKey:@"NSTextTableBlockColumnSpan"];
+   /* A cell is in a table: a table that is not one, or the cell itself
+      (an archive whose table is the cell being read), is not read. */
+   if(table==nil || (id)table==(id)self || ![table isKindOfClass:[NSTextTable class]] ||
+      !validExtent(row,rowSpan) || !validExtent(column,columnSpan) || NSAppKitDecodingHasFailed(coder)){
+    NSAppKitDecodingFailed(coder,@"The table cell could not be read");
+    [self release];
+    return nil;
+   }
+   _table=[table retain];
+   _startingRow=(int)row;
+   _rowSpan=(int)rowSpan;
+   _startingColumn=(int)column;
+   _columnSpan=(int)columnSpan;
+   return self;
 }
 
 @end

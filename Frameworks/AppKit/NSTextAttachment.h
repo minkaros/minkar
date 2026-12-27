@@ -15,7 +15,7 @@ enum {
     NSAttachmentCharacter = 0xFFFC
 };
 
-@interface NSTextAttachment : NSObject {
+@interface NSTextAttachment : NSObject <NSSecureCoding> {
     NSFileWrapper *_fileWrapper;
     id<NSTextAttachmentCell> _cell;
 }

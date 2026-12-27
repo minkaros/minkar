@@ -11,7 +11,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSColor;
 
-@interface NSShadow : NSObject <NSCoding, NSCopying> {
+@interface NSShadow : NSObject <NSSecureCoding, NSCopying> {
     NSSize _offset;
     NSColor *_color;
     CGFloat _blurRadius;

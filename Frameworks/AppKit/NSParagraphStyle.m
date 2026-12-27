@@ -12,6 +12,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSParagraphStyle.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSTextTab.h>
+#import <AppKit/NSTextList.h>
+#import <AppKit/NSTextBlock.h>
+#import <Foundation/NSSet.h>
+#import "NSAppKitSecureDecoding.h"
 #import <objc/runtime.h>
 
 /* Minkar: state kept beside the instance variables (apps subclass the
@@ -82,28 +86,98 @@ void _NSParagraphStyleSetUsesDefaultHyphenation(NSParagraphStyle *style,BOOL fla
    _tighteningFactorForTruncation=0;
 }
 
+/* The documentation of NSSecureCoding: each object is read with its
+   class and each number bounded before it is kept. A length (indents,
+   spacings, line heights, the tab interval) is finite and at most
+   MAX_DECODED_LENGTH points: Minkar's own bound, no text is laid out that
+   wide. */
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
+#define MAX_DECODED_LENGTH 1000000.0
+
+static BOOL decodeLength(NSCoder *coder,NSString *key,double min,double max,CGFloat *value){
+   double decoded=[coder decodeDoubleForKey:key];
+
+   if(!NSAppKitDecodedNumberIsValid(decoded,min,max))
+    return NO;
+   *value=decoded;
+   return YES;
+}
+
+static NSArray *decodeArrayOf(NSCoder *coder,NSString *key,Class cls,BOOL *valid){
+   NSArray *array;
+
+   if(![coder containsValueForKey:key])
+    return nil;
+   array=[coder decodeObjectOfClasses:[NSSet setWithObjects:[NSArray class],cls,nil] forKey:key];
+   /* A style without blocks or lists has the key, with nil. */
+   if(array==nil)
+    return nil;
+   if(![array isKindOfClass:[NSArray class]]){
+    *valid=NO;
+    return nil;
+   }
+   for(id item in array)
+    if(![item isKindOfClass:cls]){
+     *valid=NO;
+     return nil;
+    }
+   return array;
+}
+
 -initWithCoder:(NSCoder *)coder {
    if([coder allowsKeyedCoding]){
-           /* Minkar: an archive without the key is natural, the default. */
-           _writingDirection = [coder containsValueForKey: @"BaseWritingDirection"]?[coder decodeIntForKey: @"BaseWritingDirection"]:NSWritingDirectionNatural;
-           _paragraphSpacing = [coder decodeFloatForKey: @"ParagraphSpacing"];
-           _paragraphSpacingBefore = [coder decodeFloatForKey: @"ParagraphSpacingBefore"];
-           _textBlocks = [[coder decodeObjectForKey: @"Blocks"] retain];
-           _textLists = [coder decodeObjectForKey: @"Lists"];
-           _headerLevel = [coder decodeIntForKey: @"HeaderLevel"];
-           _firstLineHeadIndent = [coder decodeFloatForKey: @"FirstLineHeadIndent"];
-           _headIndent = [coder decodeFloatForKey: @"HeadIndent"];
-           _tailIndent = [coder decodeFloatForKey: @"TailIndent"];
-           _alignment = [coder decodeIntForKey: @"Alignment"];
-           _lineBreakMode = [coder decodeIntForKey: @"LineBreakMode"];
-           _minimumLineHeight = [coder decodeFloatForKey: @"MinimumLineHeight"];
-           _maximumLineHeight = [coder decodeFloatForKey: @"MaximumLineHeight"];
-           _lineHeightMultiple = [coder decodeFloatForKey: @"LineHeightMultiple"];
-           _lineSpacing = [coder decodeFloatForKey: @"LineSpacing"];
-           _defaultTabInterval = [coder decodeFloatForKey: @"DefaultTabInterval"];
-           _tabStops = [[coder decodeObjectForKey: @"Tabs"] retain];
-           _hyphenationFactor = [coder decodeFloatForKey: @"HyphenationFactor"];
-           _tighteningFactorForTruncation = [coder decodeFloatForKey: @"TighteningFactor"];
+    BOOL    valid=YES;
+    NSInteger direction=[coder containsValueForKey:@"BaseWritingDirection"]?[coder decodeIntegerForKey:@"BaseWritingDirection"]:NSWritingDirectionNatural;
+    NSInteger headerLevel=[coder decodeIntegerForKey:@"HeaderLevel"];
+    NSInteger alignment=[coder decodeIntegerForKey:@"Alignment"];
+    NSInteger lineBreakMode=[coder decodeIntegerForKey:@"LineBreakMode"];
+    NSArray *blocks=decodeArrayOf(coder,@"Blocks",[NSTextBlock class],&valid);
+    NSArray *lists=decodeArrayOf(coder,@"Lists",[NSTextList class],&valid);
+    NSArray *tabs=decodeArrayOf(coder,@"Tabs",[NSTextTab class],&valid);
+    CGFloat hyphenation=0,tightening=0;
+
+    /* Minkar: an archive without the key is natural, the default. */
+    _writingDirection=direction;
+    _headerLevel=headerLevel;
+    _alignment=alignment;
+    _lineBreakMode=lineBreakMode;
+    /* The documented values: a direction (natural, left to right, right to
+       left), an alignment and a line break mode of their enumerations, a
+       header level of 0 (none) to 6. */
+    if(direction<NSWritingDirectionNatural || direction>NSWritingDirectionRightToLeft ||
+       alignment<NSTextAlignmentLeft || alignment>NSTextAlignmentNatural ||
+       lineBreakMode<NSLineBreakByWordWrapping || lineBreakMode>NSLineBreakByTruncatingMiddle ||
+       headerLevel<0 || headerLevel>6)
+     valid=NO;
+    if(!decodeLength(coder,@"ParagraphSpacing",0,MAX_DECODED_LENGTH,&_paragraphSpacing) ||
+       !decodeLength(coder,@"ParagraphSpacingBefore",0,MAX_DECODED_LENGTH,&_paragraphSpacingBefore) ||
+       !decodeLength(coder,@"FirstLineHeadIndent",0,MAX_DECODED_LENGTH,&_firstLineHeadIndent) ||
+       !decodeLength(coder,@"HeadIndent",0,MAX_DECODED_LENGTH,&_headIndent) ||
+       /* Negative: from the trailing margin. */
+       !decodeLength(coder,@"TailIndent",-MAX_DECODED_LENGTH,MAX_DECODED_LENGTH,&_tailIndent) ||
+       !decodeLength(coder,@"MinimumLineHeight",0,MAX_DECODED_LENGTH,&_minimumLineHeight) ||
+       !decodeLength(coder,@"MaximumLineHeight",0,MAX_DECODED_LENGTH,&_maximumLineHeight) ||
+       !decodeLength(coder,@"LineHeightMultiple",0,MAX_DECODED_LENGTH,&_lineHeightMultiple) ||
+       !decodeLength(coder,@"LineSpacing",0,MAX_DECODED_LENGTH,&_lineSpacing) ||
+       !decodeLength(coder,@"DefaultTabInterval",0,MAX_DECODED_LENGTH,&_defaultTabInterval) ||
+       /* The documentation: 0.0 to 1.0. */
+       !decodeLength(coder,@"HyphenationFactor",0,1,&hyphenation) ||
+       !decodeLength(coder,@"TighteningFactor",0,MAX_DECODED_LENGTH,&tightening))
+     valid=NO;
+    _hyphenationFactor=hyphenation;
+    _tighteningFactorForTruncation=tightening;
+    _lineBreakStrategy=NSLineBreakStrategyNone;
+    if(!valid || NSAppKitDecodingHasFailed(coder)){
+     NSAppKitDecodingFailed(coder,@"The paragraph style could not be read");
+     [self release];
+     return nil;
+    }
+    _textBlocks=[blocks copy];
+    _textLists=[lists copy];
+    _tabStops=[tabs copy];
    }
    else {
     [NSException raise:NSInvalidArgumentException format:@"-[%@ %s] is not implemented for coder %@",[self class],sel_getName(_cmd),coder];

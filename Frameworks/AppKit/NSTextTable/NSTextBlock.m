@@ -16,6 +16,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSArray.h>
 #import <Foundation/NSNull.h>
 #import <AppKit/NSRaise.h>
+#import <Foundation/NSSet.h>
+#import <Foundation/NSValue.h>
+#import <Foundation/NSException.h>
+#import "../NSAppKitSecureDecoding.h"
 
 #import "NSTextTable/NSTextBlockLayout.h"
 
@@ -301,6 +305,115 @@ static CGFloat resolve(CGFloat value,NSTextBlockValueType type,CGFloat relativeT
 
 -(void)drawBackgroundWithFrame:(NSRect)frame inView:(NSView *)view characterRange:(NSRange)range layoutManager:(NSLayoutManager *)layoutManager {
    [self _drawBackgroundWithFrame:frame];
+}
+
+/* ---- Archiving (the documentation of NSSecureCoding) --------------------
+
+   MINKAR-INTERFACE-UNSOURCED: the keys a block, a table and a cell are
+   archived under. The tree did not archive them and no public source gives
+   the reference's keys, so each holds its own name. Every value read is
+   checked: the colors with their class, the alignment and the value types
+   against their enumerations, each width and value finite and at most
+   MAX_DECODED_BLOCK_VALUE (Minkar's own bound; a percentage is a value). */
+
+#define MAX_DECODED_BLOCK_VALUE 1000000.0
+
+static NSString * const edgeKeys[NSMaxYEdge+1]={
+   @"NSTextBlockBorderColorMinX",@"NSTextBlockBorderColorMinY",
+   @"NSTextBlockBorderColorMaxX",@"NSTextBlockBorderColorMaxY"
+};
+
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
+-(void)encodeWithCoder:(NSCoder *)coder {
+   NSMutableArray *dimensions=[NSMutableArray array],*layers=[NSMutableArray array];
+   NSRectEdge      edge;
+   int             i;
+
+   if(![coder allowsKeyedCoding])
+    [NSException raise:NSInvalidArgumentException format:@"%@ can not encodeWithCoder:%@",[self class],[coder class]];
+   [coder encodeObject:_backgroundColor forKey:@"NSTextBlockBackgroundColor"];
+   for(edge=0;edge<=NSMaxYEdge;edge++)
+    [coder encodeObject:[self borderColorForEdge:edge] forKey:edgeKeys[edge]];
+   [coder encodeInt:_verticalAlignment forKey:@"NSTextBlockVerticalAlignment"];
+   /* Each dimension's value and type, in the enumeration's order. */
+   for(i=0;i<=NSTextBlockMaximumHeight;i++){
+    [dimensions addObject:[NSNumber numberWithDouble:_dimensionValues[i]]];
+    [dimensions addObject:[NSNumber numberWithInt:(int)_dimensionValueTypes[i]]];
+   }
+   [coder encodeObject:dimensions forKey:@"NSTextBlockDimensions"];
+   /* Each layer's width and type on each edge: layers in their
+      enumeration's order, edges in theirs. */
+   for(i=0;i<=NSTextBlockMargin;i++)
+    for(edge=0;edge<=NSMaxYEdge;edge++){
+     [layers addObject:[NSNumber numberWithDouble:_layerWidths[i][edge]]];
+     [layers addObject:[NSNumber numberWithInt:(int)_layerValueTypes[i][edge]]];
+    }
+   [coder encodeObject:layers forKey:@"NSTextBlockLayers"];
+}
+
+/* An array of count numbers, value and type in turns: each value finite
+   and within the bound, each type of the enumeration. */
+static NSArray *decodeValuesAndTypes(NSCoder *coder,NSString *key,NSUInteger count){
+   NSArray   *array=[coder decodeObjectOfClasses:[NSSet setWithObjects:[NSArray class],[NSNumber class],nil] forKey:key];
+   NSUInteger i;
+
+   if(![array isKindOfClass:[NSArray class]] || [array count]!=count)
+    return nil;
+   for(i=0;i<count;i+=2){
+    id value=[array objectAtIndex:i],type=[array objectAtIndex:i+1];
+
+    if(![value isKindOfClass:[NSNumber class]] || ![type isKindOfClass:[NSNumber class]])
+     return nil;
+    if(!NSAppKitDecodedNumberIsValid([value doubleValue],-MAX_DECODED_BLOCK_VALUE,MAX_DECODED_BLOCK_VALUE))
+     return nil;
+    if([type integerValue]!=NSTextBlockAbsoluteValueType && [type integerValue]!=NSTextBlockPercentageValueType)
+     return nil;
+   }
+   return array;
+}
+
+-initWithCoder:(NSCoder *)coder {
+   NSColor   *background,*borders[NSMaxYEdge+1];
+   NSInteger  alignment;
+   NSArray   *dimensions,*layers;
+   NSRectEdge edge;
+   int        i,layer;
+
+   if(![coder allowsKeyedCoding]){
+    [self release];
+    [NSException raise:NSInvalidArgumentException format:@"NSTextBlock can not initWithCoder:%@",[coder class]];
+    return nil;
+   }
+   if((self=[self init])==nil)
+    return nil;
+   background=[coder decodeObjectOfClass:[NSColor class] forKey:@"NSTextBlockBackgroundColor"];
+   for(edge=0;edge<=NSMaxYEdge;edge++)
+    borders[edge]=[coder decodeObjectOfClass:[NSColor class] forKey:edgeKeys[edge]];
+   alignment=[coder decodeIntegerForKey:@"NSTextBlockVerticalAlignment"];
+   dimensions=decodeValuesAndTypes(coder,@"NSTextBlockDimensions",(NSTextBlockMaximumHeight+1)*2);
+   layers=decodeValuesAndTypes(coder,@"NSTextBlockLayers",(NSTextBlockMargin+1)*(NSMaxYEdge+1)*2);
+   if(dimensions==nil || layers==nil || alignment<NSTextBlockTopAlignment || alignment>NSTextBlockBaselineAlignment ||
+      NSAppKitDecodingHasFailed(coder)){
+    NSAppKitDecodingFailed(coder,@"The text block could not be read");
+    [self release];
+    return nil;
+   }
+   [self setBackgroundColor:background];
+   for(edge=0;edge<=NSMaxYEdge;edge++)
+    [self setBorderColor:borders[edge] forEdge:edge];
+   [self setVerticalAlignment:alignment];
+   for(i=0;i<=NSTextBlockMaximumHeight;i++)
+    [self setValue:[[dimensions objectAtIndex:i*2] doubleValue] type:[[dimensions objectAtIndex:i*2+1] intValue] forDimension:i];
+   for(layer=0;layer<=NSTextBlockMargin;layer++)
+    for(edge=0;edge<=NSMaxYEdge;edge++){
+     NSUInteger at=(layer*(NSMaxYEdge+1)+edge)*2;
+
+     [self setWidth:[[layers objectAtIndex:at] doubleValue] type:[[layers objectAtIndex:at+1] intValue] forLayer:layer edge:edge];
+    }
+   return self;
 }
 
 @end

@@ -11,7 +11,7 @@ enum {
     NSTextListPrependEnclosingMarker = 0x01
 };
 
-@interface NSTextList : NSObject <NSCopying> {
+@interface NSTextList : NSObject <NSCopying, NSSecureCoding> {
     NSString *_markerFormat;
     unsigned _options;
 }

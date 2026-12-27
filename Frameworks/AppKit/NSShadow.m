@@ -11,6 +11,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <ApplicationServices/ApplicationServices.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSColor.h>
+#import <Foundation/NSException.h>
+#import "NSAppKitSecureDecoding.h"
 
 @interface NSColor(NSAppKitPrivate)
 -(CGColorRef)CGColorRef;
@@ -30,13 +32,56 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    [super dealloc];
 }
 
--initWithCoder:(NSCoder *)coder {
-   NSUnimplementedMethod();
-   return self;
+/* Archiving (the documentation of NSSecureCoding).
+   MINKAR-INTERFACE-UNSOURCED: the keys a shadow is archived under; the
+   tree did not archive shadows and no public source gives the
+   reference's keys, so each holds its own name. The color is read with
+   its class; the offset and the blur radius are finite and at most
+   MAX_DECODED_SHADOW_LENGTH points (Minkar's own bound: the blur radius
+   sizes what is drawn), the radius not negative. */
++(BOOL)supportsSecureCoding {
+   return YES;
 }
 
+#define MAX_DECODED_SHADOW_LENGTH 100000.0
+
 -(void)encodeWithCoder:(NSCoder *)coder {
-   NSUnimplementedMethod();
+   if(![coder allowsKeyedCoding])
+    [NSException raise:NSInvalidArgumentException format:@"%@ can not encodeWithCoder:%@",[self class],[coder class]];
+   [coder encodeDouble:_offset.width forKey:@"NSShadowOffsetWidth"];
+   [coder encodeDouble:_offset.height forKey:@"NSShadowOffsetHeight"];
+   [coder encodeDouble:_blurRadius forKey:@"NSShadowBlurRadius"];
+   [coder encodeObject:_color forKey:@"NSShadowColor"];
+}
+
+-initWithCoder:(NSCoder *)coder {
+   double   width,height,radius;
+   NSColor *color;
+
+   if(![coder allowsKeyedCoding]){
+    [self release];
+    [NSException raise:NSInvalidArgumentException format:@"NSShadow can not initWithCoder:%@",[coder class]];
+    return nil;
+   }
+   if((self=[self init])==nil)
+    return nil;
+   width=[coder decodeDoubleForKey:@"NSShadowOffsetWidth"];
+   height=[coder decodeDoubleForKey:@"NSShadowOffsetHeight"];
+   radius=[coder decodeDoubleForKey:@"NSShadowBlurRadius"];
+   color=[coder decodeObjectOfClass:[NSColor class] forKey:@"NSShadowColor"];
+   if(!NSAppKitDecodedNumberIsValid(width,-MAX_DECODED_SHADOW_LENGTH,MAX_DECODED_SHADOW_LENGTH) ||
+      !NSAppKitDecodedNumberIsValid(height,-MAX_DECODED_SHADOW_LENGTH,MAX_DECODED_SHADOW_LENGTH) ||
+      !NSAppKitDecodedNumberIsValid(radius,0,MAX_DECODED_SHADOW_LENGTH) || NSAppKitDecodingHasFailed(coder)){
+    NSAppKitDecodingFailed(coder,@"The shadow could not be read");
+    [self release];
+    return nil;
+   }
+   _offset=NSMakeSize(width,height);
+   _blurRadius=radius;
+   /* No color in the archive: the default one init gave. */
+   if(color!=nil)
+    [self setShadowColor:color];
+   return self;
 }
 
 -copyWithZone:(NSZone *)zone {

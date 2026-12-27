@@ -29,8 +29,11 @@ NSString * const NSTextStorageDidProcessEditingNotification=@"NSTextStorageDidPr
    return self;
 }
 
+/* Archived as the attributed string it is (classForCoder is
+   NSMutableAttributedString's); it wrote nothing before, so a text
+   storage came back empty. */
 -(void)encodeWithCoder:(NSCoder *)coder {
-  
+   [super encodeWithCoder:coder];
 }
 
 -initWithString:(NSString *)string {

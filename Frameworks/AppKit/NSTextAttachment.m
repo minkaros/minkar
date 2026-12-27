@@ -10,6 +10,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSTextAttachment.h>
 #import <AppKit/NSImage.h>
 #import <AppKit/NSFileWrapper.h>
+#import <Foundation/NSException.h>
+#import <Foundation/NSCharacterSet.h>
+#import "NSAppKitSecureDecoding.h"
 
 @implementation NSTextAttachment
 
@@ -68,6 +71,58 @@ static NSImage *imageOfFileWrapper(NSFileWrapper *fileWrapper) {
    [_cell release];
    _cell=cell;
    [cell setAttachment:self];
+}
+
+/* Archiving (the documentation of NSSecureCoding).
+   MINKAR-INTERFACE-UNSOURCED: the keys an attachment is archived under;
+   the tree did not archive attachments and no public source gives the
+   reference's keys, so each holds its own name. What is archived is the
+   file of a regular file wrapper: its contents and its name (a file
+   wrapper of a directory or a link is not archived; its attachment comes
+   back without a file). The contents are data; the name a string that is
+   a file's name only (not empty, no "/", no NUL, not "." or ".."), so a
+   wrapper written out later stays in its directory. */
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
+-(void)encodeWithCoder:(NSCoder *)coder {
+   if(![coder allowsKeyedCoding])
+    [NSException raise:NSInvalidArgumentException format:@"%@ can not encodeWithCoder:%@",[self class],[coder class]];
+   if([_fileWrapper isRegularFile]){
+    [coder encodeObject:[_fileWrapper regularFileContents] forKey:@"NSTextAttachmentFileContents"];
+    [coder encodeObject:[_fileWrapper preferredFilename] forKey:@"NSTextAttachmentFileName"];
+   }
+}
+
+static BOOL isFileName(NSString *name){
+   return [name length]>0 && [name rangeOfString:@"/"].location==NSNotFound &&
+    [name rangeOfCharacterFromSet:[NSCharacterSet characterSetWithRange:NSMakeRange(0,1)]].location==NSNotFound && ![name isEqualToString:@"."] && ![name isEqualToString:@".."];
+}
+
+-initWithCoder:(NSCoder *)coder {
+   NSData        *contents;
+   NSString      *name;
+   NSFileWrapper *wrapper=nil;
+
+   if(![coder allowsKeyedCoding]){
+    [self release];
+    [NSException raise:NSInvalidArgumentException format:@"NSTextAttachment can not initWithCoder:%@",[coder class]];
+    return nil;
+   }
+   contents=[coder decodeObjectOfClass:[NSData class] forKey:@"NSTextAttachmentFileContents"];
+   name=[coder decodeObjectOfClass:[NSString class] forKey:@"NSTextAttachmentFileName"];
+   if(NSAppKitDecodingHasFailed(coder) || (name!=nil && !isFileName(name)) || (name!=nil && contents==nil)){
+    NSAppKitDecodingFailed(coder,@"The text attachment could not be read");
+    [self release];
+    return nil;
+   }
+   if(contents!=nil){
+    wrapper=[[[NSFileWrapper alloc] initRegularFileWithContents:contents] autorelease];
+    if(name!=nil)
+     [wrapper setPreferredFilename:name];
+   }
+   return [self initWithFileWrapper:wrapper];
 }
 
 @end
