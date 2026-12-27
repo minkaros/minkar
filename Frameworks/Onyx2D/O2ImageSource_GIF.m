@@ -10,14 +10,39 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2DataProvider.h>
 #import <Onyx2D/O2ColorSpace.h>
 #import <Onyx2D/O2Image.h>
+#import <Foundation/NSFileManager.h>
 #include <stdlib.h>
 #include <limits.h>
 #include <stdint.h>
 
+#define GIF_MOST_PIXELS_PER_BYTE (8*4096)
+
 /* Minkar: the largest frame this reader kept before: DGifSlurp computed
    its size, width * height, in an int. */
-static int frameSizeIsDecodable(int width,int height) {
-   return width>0 && height>0 && (uint64_t)width*height<=INT_MAX;
+static int frameSizeIsDecodable(int width,int height,uint64_t fileBytes) {
+   if(!(width>0 && height>0 && (uint64_t)width*height<=INT_MAX))
+    return 0;
+   /* Minkar: and no larger than the file's bytes can give. A GIF raster is
+      LZW codes of at least 1 bit (code size 0 is read as such), and each
+      code gives at most one string of the 4096-entry table, so a byte gives
+      at most 8 * 4096 pixels. A frame that says more holds mostly pixels
+      the file does not have: it was reserved, read and converted whole
+      (a 300-byte file asked for 2 GB of raster and 8 GB of image). */
+   return (uint64_t)width*height<=fileBytes*GIF_MOST_PIXELS_PER_BYTE;
+}
+
+/* Minkar: the file's size; a provider reading a file it has not loaded
+   gives it from the file system. Unknown, the frame size limit above is
+   the only one. */
+static uint64_t providerFileBytes(O2DataProvider *provider) {
+   if([provider isDirectAccess])
+    return [provider length];
+   if([provider path]!=nil){
+    NSDictionary *attributes=[[NSFileManager defaultManager] attributesOfItemAtPath:[provider path] error:NULL];
+    if(attributes!=nil)
+     return [attributes fileSize];
+   }
+   return UINT64_MAX/GIF_MOST_PIXELS_PER_BYTE;
 }
 
 /* Minkar: the frames, read with giflib's record functions (the library is
@@ -27,7 +52,7 @@ static int frameSizeIsDecodable(int width,int height) {
    only with its raster, zeroed before it is read, so a file that breaks
    off gives the rows it has; a frame that may not be decoded is dropped
    and ends the reading. */
-static void readFrames(GifFileType *gif) {
+static void readFrames(GifFileType *gif,uint64_t fileBytes) {
    for(;;){
     GifRecordType type;
 
@@ -43,7 +68,7 @@ static void readFrames(GifFileType *gif) {
      frame=gif->SavedImages+gif->ImageCount-1;
      width=frame->ImageDesc.Width;
      height=frame->ImageDesc.Height;
-     if(frameSizeIsDecodable(width,height))
+     if(frameSizeIsDecodable(width,height,fileBytes))
       frame->RasterBits=calloc((size_t)width*height,1);
      if(frame->RasterBits==NULL){
       if(frame->ImageDesc.ColorMap!=NULL)
@@ -115,7 +140,7 @@ static size_t imageRowOfFileRow(size_t r,size_t height,BOOL interlace) {
     return nil;
    }
    
-   readFrames(_gif);
+   readFrames(_gif,providerFileBytes(_provider));
    return self;
 }
 
