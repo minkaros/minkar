@@ -17,6 +17,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2Image.h>
 
 #import "O2Defines_libpng.h"
+#include <string.h>
 #import <assert.h>
 
 // clang-format off
@@ -72,6 +73,39 @@ static void png_read_data(png_structp pngPtr, png_bytep data, png_size_t length)
 	a->len -= length;
 }
 
+static uint32_t png_be32(const unsigned char *bytes) {
+    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | bytes[3];
+}
+
+/* Minkar: before libpng reserves a row, the size the header gives is
+   checked against what may be decoded and against what the file can hold:
+   deflate gives at most 1032 bytes for one (RFC 1951: a match is 258 bytes
+   at most and takes 2 bits at least), so a file of n bytes holds no image
+   of more than 1032 n bytes of samples. A PNG starts with its signature and
+   IHDR (PNG specification, 5.2 and 11.2.2); libpng checks them again. */
+static bool png_header_is_plausible(const unsigned char *buffer, size_t length) {
+    static const uint8_t channelsOfColorType[7] = { 1, 0, 3, 1, 2, 0, 4 };
+    uint32_t width, height;
+    unsigned depth, colorType, channels;
+
+    if (length < 33 || memcmp(buffer + 12, "IHDR", 4) != 0)
+        return true; /* libpng refuses it itself */
+    width = png_be32(buffer + 16);
+    height = png_be32(buffer + 20);
+    depth = buffer[24];
+    colorType = buffer[25];
+    channels = (colorType < 7 && channelsOfColorType[colorType] != 0) ? channelsOfColorType[colorType] : 1;
+    if (!png_size_is_decodable(width, height)) {
+        NSLog(@"PNG image of %ux%u is not read: too large, or empty", width, height);
+        return false;
+    }
+    if (height * ((width * (uint64_t)channels * depth + 7) / 8) > (uint64_t)length * 1032) {
+        NSLog(@"PNG image of %ux%u is not read: the file is too short for it", width, height);
+        return false;
+    }
+    return true;
+}
+
 // Load an unpacked image into outData - RGBA 8 bits/pixels
 // Adapted from libpng sample code
 bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int *outHeight, void **outData) {
@@ -79,7 +113,7 @@ bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int 
     png_infop info_ptr;
     unsigned int sig_read = 0;
 
-    if (length <= 0)
+    if (length <= 0 || !png_header_is_plausible(buffer, (size_t)length))
         return false;
 	
     /* Create and initialize the png_struct
