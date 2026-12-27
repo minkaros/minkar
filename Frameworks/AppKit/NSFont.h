@@ -54,7 +54,7 @@ APPKIT_EXPORT const NSFontWeight NSFontWeightBlack;
 /* Posted when the set of fonts installed changes. */
 APPKIT_EXPORT NSString *const NSFontSetChangedNotification;
 
-@interface NSFont : NSObject <NSCopying> {
+@interface NSFont : NSObject <NSCopying, NSSecureCoding> {
     NSString *_name;
     CGFloat _pointSize;
     CGFloat _matrix[6];

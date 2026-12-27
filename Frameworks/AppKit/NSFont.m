@@ -20,6 +20,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <ApplicationServices/ApplicationServices.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <AppKit/NSRaise.h>
+#import "NSAppKitSecureDecoding.h"
 #import <Foundation/NSAffineTransform.h>
 
 #import <Onyx2D/O2Font.h>
@@ -388,19 +389,47 @@ static NSString *interFaceForWeight(NSFontWeight weight){
    }
 }
 
+/* The documentation of NSSecureCoding: initWithCoder: reads the name as
+   a string and bounds the size. */
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
+/* Every font is archived as an NSFont (the monospaced-digits one as the
+   font it is made from: its name and size). */
+-(Class)classForKeyedArchiver {
+   return [NSFont class];
+}
+
+/* The largest size read from an archive (Minkar's own bound: no font is
+   drawn that large, and the size sizes the glyph caches). */
+#define MAX_DECODED_FONT_SIZE 16384
+
 -initWithCoder:(NSCoder *)coder {
    if([coder allowsKeyedCoding]){
-    NSKeyedUnarchiver *keyed=(NSKeyedUnarchiver *)coder;
-       NSString *fontName = [keyed decodeObjectForKey:@"NSName"];
-    NSString          *name=[[NSFont nibFontTranslator] translateFromNibFontName: fontName];
-    float              size=[keyed decodeFloatForKey:@"NSSize"];
+    NSString *fontName=[coder decodeObjectOfClass:[NSString class] forKey:@"NSName"];
+    float     size=[coder decodeFloatForKey:@"NSSize"];
+    NSString *name;
+    NSFont   *realFont=nil;
+
     // int                flags=[keyed decodeIntForKey:@"NSfFlags"]; // ?
 
+    if(fontName==nil || [fontName length]==0 || !isfinite(size) || size>MAX_DECODED_FONT_SIZE ||
+       NSAppKitDecodingHasFailed(coder)){
+     NSAppKitDecodingFailed(coder,@"The font's name or size could not be read");
+    }
+    else {
+     name=[[NSFont nibFontTranslator] translateFromNibFontName:fontName];
+     /* fontWithName:size: takes a size of 0 or less as the default one. */
+     realFont=[NSFont fontWithName:(name!=nil)?name:fontName size:size];
+     /* A font that is not installed: the user's font at that size, so that
+        a document that names it can still be read (Minkar's choice). */
+     if(realFont==nil)
+      realFont=[NSFont userFontOfSize:size];
+     O2FontLog(@"coded font name: %@ translated font name: %@ rendered font: %@", fontName, name, realFont);
+    }
     [self dealloc];
-
-    NSFont *realFont = [[NSFont fontWithName:name size:size] retain];
-       O2FontLog(@"coded font name: %@ translated font name: %@ rendered font: %@", fontName, name, realFont);
-       return realFont;
+    return [realFont retain];
    }
    else {
     [NSException raise:NSInvalidArgumentException format:@"%@ can not initWithCoder:%@",[self class],[coder class]];

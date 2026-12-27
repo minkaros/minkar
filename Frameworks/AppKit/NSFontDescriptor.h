@@ -32,7 +32,7 @@ APPKIT_EXPORT NSString *const NSFontWeightTrait;
 APPKIT_EXPORT NSString *const NSFontWidthTrait;
 APPKIT_EXPORT NSString *const NSFontSlantTrait;
 
-@interface NSFontDescriptor : NSObject <NSCopying> {
+@interface NSFontDescriptor : NSObject <NSCopying, NSSecureCoding> {
     NSDictionary *_attributes;
 }
 
