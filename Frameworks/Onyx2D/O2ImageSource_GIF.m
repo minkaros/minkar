@@ -89,11 +89,14 @@ static size_t imageRowOfFileRow(size_t r,size_t height,BOOL interlace) {
    ColorMapObject *colorMap=_gif->SColorMap;
    if(colorMap==NULL)
     colorMap=gifImage->ImageDesc.ColorMap;
+   /* Minkar: a file with neither table has no colors to give, and a frame
+      whose raster could not be reserved has no pixels. */
+   if(colorMap==NULL || gifImage->RasterBits==NULL)
+    return nil;
    int             bgColorIndex=(_gif->SColorMap==NULL)?-1:_gif->SBackGroundColor;
    int             colorCount=colorMap->ColorCount;
    GifColorType   *colorLUT=colorMap->Colors;
    unsigned char  *gifRaster=gifImage->RasterBits;
-   O2ColorSpaceRef colorSpace=O2ColorSpaceCreateDeviceRGB();
    size_t         width=gifImage->ImageDesc.Width;
    size_t         height=gifImage->ImageDesc.Height;
    size_t         bytesPerRow=width*sizeof(O2rgba8u_BE);
@@ -101,6 +104,11 @@ static size_t imageRowOfFileRow(size_t r,size_t height,BOOL interlace) {
    size_t         bitsPerPixel=32;
    O2rgba8u_BE    *pixels=NSZoneMalloc(NULL,bytesPerRow*height);
    BOOL           interlace=gifImage->ImageDesc.Interlace;
+
+   if(pixels==NULL)
+    return nil;
+
+   O2ColorSpaceRef colorSpace=O2ColorSpaceCreateDeviceRGB();
    NSData        *bitmap=[[NSData alloc] initWithBytesNoCopy:pixels length:bytesPerRow*height];
   
    size_t r,c;
