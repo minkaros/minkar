@@ -22,7 +22,23 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSRaise.h>
 #import <objc/message.h>
 
+/* objc4's runtime ABI, not in its public headers. */
+extern id objc_storeWeakOrNil(id *location,id object);
+extern void objc_destroyWeak(id *location);
+
 @implementation NSResponder
+
+/* The next responder is not kept (its page), and it may go first: it is a
+   zeroing reference, so an event that nobody took does not reach an object
+   that is gone. */
+static id nextOf(NSResponder *self) {
+   return objc_loadWeak(&self->_nextResponder);
+}
+
+-(void)dealloc {
+   objc_destroyWeak(&_nextResponder);
+   [super dealloc];
+}
 
 -(void)encodeWithCoder:(NSCoder *)encoder {
 }
@@ -37,7 +53,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 -(NSResponder *)nextResponder {
-   return _nextResponder;
+   return nextOf(self);
 }
 
 -(NSMenu *)menu {
@@ -46,11 +62,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 -(NSUndoManager *)undoManager {
-    return [_nextResponder performSelector:_cmd];
+    return [nextOf(self) performSelector:_cmd];
 }
 
 -(void)setNextResponder:(NSResponder *)responder {
-   _nextResponder=responder;
+   objc_storeWeakOrNil(&_nextResponder,responder);
 }
 
 -(void)setMenu:(NSMenu *)menu {
@@ -58,7 +74,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 -validRequestorForSendType:(NSString *)sendType returnType:(NSString *)returnType {
-   return [_nextResponder validRequestorForSendType:sendType returnType:returnType];
+   return [nextOf(self) validRequestorForSendType:sendType returnType:returnType];
 }
 
 -(void)doCommandBySelector:(SEL)selector {
@@ -67,7 +83,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
         [self performSelector:selector withObject:nil];
     }
     else
-        [_nextResponder doCommandBySelector:selector];
+        [nextOf(self) doCommandBySelector:selector];
 }
 
 -(void)interpretKeyEvents:(NSArray *)events {
@@ -134,7 +150,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     return YES;
    }
 
-   return [_nextResponder tryToPerform:action with:object];
+   return [nextOf(self) tryToPerform:action with:object];
 }
 
 -(void)noResponderFor:(SEL)action {
@@ -193,7 +209,7 @@ static NSUInteger optionIndexForResponse(NSModalResponse response) {
  * with willPresentError:) and NSApp shows it. */
 -(BOOL)presentError:(NSError *)error {
 	if(self!=NSApp)
-		return [(_nextResponder ? _nextResponder : NSApp) presentError:[self willPresentError:error]];
+		return [(nextOf(self) ?: NSApp) presentError:[self willPresentError:error]];
 
 	BOOL canRecover;
 	NSError *shown=presentableError(error,NO,&canRecover);
@@ -210,7 +226,7 @@ static NSUInteger optionIndexForResponse(NSModalResponse response) {
  * -didPresentErrorWithRecovery:(BOOL)recovered contextInfo:(void *)info. */
 -(void)presentError:(NSError *)error modalForWindow:(NSWindow *)window delegate:delegate didPresentSelector:(SEL)selector contextInfo:(void *)info {
 	if(self!=NSApp) {
-		[(_nextResponder ? _nextResponder : NSApp) presentError:[self willPresentError:error] modalForWindow:window delegate:delegate didPresentSelector:selector contextInfo:info];
+		[(nextOf(self) ?: NSApp) presentError:[self willPresentError:error] modalForWindow:window delegate:delegate didPresentSelector:selector contextInfo:info];
 		return;
 	}
 
@@ -233,111 +249,111 @@ static NSUInteger optionIndexForResponse(NSModalResponse response) {
 }
 
 -(void)flagsChanged:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)keyUp:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)keyDown:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)cursorUpdate:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)scrollWheel:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)magnifyWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)rotateWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)swipeWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)smartMagnifyWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)beginGestureWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)endGestureWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)pressureChangeWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)touchesBeganWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)touchesMovedWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)touchesEndedWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)touchesCancelledWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)quickLookWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)changeModeWithEvent:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)mouseUp:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)mouseDown:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)mouseMoved:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)mouseEntered:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)mouseExited:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)mouseDragged:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)rightMouseUp:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)rightMouseDown:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)rightMouseDragged:(NSEvent *)event {
-   [_nextResponder performSelector:_cmd withObject:event];
+   [nextOf(self) performSelector:_cmd withObject:event];
 }
 
 -(void)noop:sender {
