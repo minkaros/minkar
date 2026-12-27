@@ -74,25 +74,34 @@ NSString* NSInvalidUnarchiveOperationException=@"NSInvalidUnarchiveOperationExce
    return YES;
 }
 
-static inline int integerFromCFUID(id object){
-// We can deal with CFUID's and dictionaries
-   unsigned typeID=[object _cfTypeID];
+/* The object number a reference holds: a UID, or a dictionary {CF$UID: n}.
+   Minkar: as an NSInteger (an int took a UID of 2^32 for object 0), and
+   -1, which no object has, for anything else. */
+static inline NSInteger integerFromCFUID(id object){
+   if([object isKindOfClass:[CFUID class]]){
+    unsigned long long value=[object unsignedLongLongValue];
 
-   if(typeID==kNSCFTypeDictionary){
-    NSNumber *uid=[object objectForKey:@"CF$UID"];
-    return [uid integerValue];
+    return (value>(unsigned long long)NSIntegerMax)?-1:(NSInteger)value;
    }
+   if([object isKindOfClass:[NSDictionary class]]){
+    id uid=[object objectForKey:@"CF$UID"];
 
-   return [object integerValue];
+    return [uid isKindOfClass:[NSNumber class]]?[uid integerValue]:-1;
+   }
+   if([object isKindOfClass:[NSNumber class]])
+    return [object integerValue];
+   return -1;
 }
 
 -(Class)decodeClassFromDictionary:(NSDictionary *)classReference {
    Class         result;
    NSDictionary *plist=[classReference objectForKey:@"$class"];
    NSDictionary *profile=[_objects objectAtIndex:integerFromCFUID(plist)];
-   //unused
-   NSDictionary *classes=[profile objectForKey:@"$classes"];
-   NSString     *className=[profile objectForKey:@"$classname"];
+   NSString     *className;
+
+   /* Minkar: the class is a dictionary with the class name as a string. */
+   if(![profile isKindOfClass:[NSDictionary class]] || ![(className=[profile objectForKey:@"$classname"]) isKindOfClass:[NSString class]])
+    [NSException raise:NSInvalidArgumentException format:@"The archive's class description is not valid"];
 
    // TODO: decode class version
 
@@ -126,11 +135,34 @@ static inline int integerFromCFUID(id object){
      Class class=[self decodeClassFromDictionary:plist];
 
      [self _checkSecureClass:class];
+     NSUInteger depth=[_plistStack count];
+
      [_plistStack addObject:plist];
      result=[class allocWithKeyedUnarchiver:self];
      NSMapInsert(_uidToObject,(void *)uidIntValue,result);
      NSMapInsert(_objectToUid,result,(void *)uidIntValue);
-     result=[result initWithCoder:self];
+     /* Minkar: when the object cannot be read, its values are taken off
+        the stack, so that whoever holds it goes on reading its own values,
+        and the object is forgotten, so that a later reference to it does
+        not get the half-read one. */
+     @try {
+      id object=result;
+
+      result=[result initWithCoder:self];
+      if(result!=object)
+       NSMapRemove(_objectToUid,object);
+     } @catch(NSException *exception) {
+      NSMapRemove(_objectToUid,NSMapGet(_uidToObject,(void *)uidIntValue));
+      NSMapRemove(_uidToObject,(void *)uidIntValue);
+      while([_plistStack count]>depth)
+       [_plistStack removeLastObject];
+      @throw;
+     }
+     if(result==nil){
+      NSMapRemove(_uidToObject,(void *)uidIntValue);
+      [_plistStack removeLastObject];
+      return nil;
+     }
      NSMapInsert(_uidToObject,(void *)uidIntValue,result);
      NSMapInsert(_objectToUid,result,(void *)uidIntValue);
      result=[result awakeAfterUsingCoder:self];
@@ -308,6 +340,10 @@ static inline int integerFromCFUID(id object){
    if(unarchiver==nil)
     return nil;
    result=[unarchiver decodeObjectOfClasses:classes forKey:@"root"];
+   /* Something inside failed: the object may be incomplete, so none is
+      given (the documentation: nil, and the error, when it fails). */
+   if([unarchiver error]!=nil)
+    result=nil;
    if(result==nil && error!=NULL)
     *error=[unarchiver error] ? [unarchiver error]
       : [NSError errorWithDomain:NSCocoaErrorDomain code:NSCoderValueNotFoundError userInfo:nil];
@@ -347,7 +383,11 @@ static inline int integerFromCFUID(id object){
 -(const uint8_t *)decodeBytesForKey:(NSString *)key returnedLength:(NSUInteger *)lengthp {
    NSData *data=[[_plistStack lastObject] objectForKey:key];
 
-   *lengthp=[data length];
+   /* Minkar: a value of another type is not read as bytes. */
+   if(data!=nil && [data _cfTypeID]!=kNSCFTypeData)
+    [NSException raise:@"NSKeyedUnarchiverException" format:@"Expecting data, got %@, for key=%@",[data class],key];
+   if(lengthp!=NULL)
+    *lengthp=[data length];
 
    return [data bytes];
 }
@@ -453,14 +493,18 @@ static inline NSNumber *_numberForKey(NSKeyedUnarchiver *self,NSString *key){
    if(number==nil)
     return 0;
 
-   return [number intValue];
+   return [number longLongValue];
 }
 
-// not a lot of validation
--(NSUInteger)decodeArrayOfFloats:(float *)result forKey:(NSString *)key {
+/* Minkar: at most capacity values are written, the string is a string
+   and not longer than a geometry string can be (the buffer on the stack
+   is bounded by it). */
+#define MAX_GEOMETRY_LENGTH 512
+
+-(NSUInteger)decodeArrayOfFloats:(float *)result capacity:(NSUInteger)capacity forKey:(NSString *)key {
    NSString *string=[self decodeObjectForKey:key];
-   NSUInteger i,length=[string length],resultLength=0;
-   unichar  buffer[length];
+   NSUInteger i,length,resultLength=0;
+   unichar  buffer[MAX_GEOMETRY_LENGTH];
    float   multiplier=0.10f,sign=1,exponent=0,expsign=1;
    enum {
     expectingBraceOrSpace,
@@ -475,11 +519,19 @@ static inline NSNumber *_numberForKey(NSKeyedUnarchiver *self,NSString *key){
 
    if(string==nil)
     return NSNotFound;
+   if(![string isKindOfClass:[NSString class]] || (length=[string length])>MAX_GEOMETRY_LENGTH)
+    [NSException raise:NSInvalidArgumentException format:@"Unable to parse geometry for key %@",key];
 
    [string getCharacters:buffer];
 
    for(i=0;i<length;i++){
     unichar code=buffer[i];
+
+    /* The states that write a value, past the last one there is room for. */
+    if(resultLength>=capacity && code>' ' &&
+       ((state==expectingBraceSpaceOrInteger && code!='{') || state==expectingSpaceOrInteger ||
+        state==expectingFraction || state==expectingExponent))
+     [NSException raise:NSInvalidArgumentException format:@"Unable to parse geometry %@: more than %lu values",string,(unsigned long)capacity];
 
     switch(state){
 
@@ -599,21 +651,21 @@ static inline NSNumber *_numberForKey(NSKeyedUnarchiver *self,NSString *key){
 
 -(NSPoint)decodePointForKey:(NSString *)key {
    float    array[4]={ 0,0,0,0 };
-   [self decodeArrayOfFloats:array forKey:key];
+   [self decodeArrayOfFloats:array capacity:4 forKey:key];
 
    return NSMakePoint(array[0],array[1]);
 }
 
 -(NSSize)decodeSizeForKey:(NSString *)key {
    float     array[4]={ 0,0,0,0 };
-   [self decodeArrayOfFloats:array forKey:key];
+   [self decodeArrayOfFloats:array capacity:4 forKey:key];
 
    return NSMakeSize(array[0],array[1]);
 }
 
 -(NSRect)decodeRectForKey:(NSString *)key {
    float    array[4]={ 0,0,0,0 };
-   [self decodeArrayOfFloats:array forKey:key];
+   [self decodeArrayOfFloats:array capacity:4 forKey:key];
 
    return NSMakeRect(array[0],array[1],array[2],array[3]);
 }
