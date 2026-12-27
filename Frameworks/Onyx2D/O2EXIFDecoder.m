@@ -451,7 +451,8 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
 
 
 
-#define CHECK_AVAILABLE_BYTES(offset,s) if(offset+s>size) { return 0; }
+/* Minkar: no sum that can wrap; s may be a count of values from the file. */
+#define CHECK_AVAILABLE_BYTES(offset,s) if((uint64_t)(s)>size || (uint64_t)(offset)>size-(uint64_t)(s)) { return 0; }
 
 - (size_t)_readIFD:(const uint8_t *)data offset:(size_t)offset bigendian:(BOOL)bigendian mode:(int)mode
               size:(size_t)size
@@ -481,14 +482,16 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
         }
         
         int typeLengths[] = {-1, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8 };
-        int dataLength = typeLengths[type] * count;
+        /* Minkar: in 64 bits; in int, a large count wrapped to a small or
+           negative length and the values were read past the data. */
+        uint64_t dataLength = (uint64_t)typeLengths[type] * (uint64_t)count;
         
         if (dataLength > 4) {
             // The 4 bytes data is just an offset to the real data
             CHECK_AVAILABLE_BYTES(offset,4);
-            long dataOffset = _getLong(data, offset, bigendian);
-            rawValue = data + dataOffset;
+            unsigned long dataOffset = _getLong(data, offset, bigendian);
             CHECK_AVAILABLE_BYTES(dataOffset,dataLength);
+            rawValue = data + dataOffset;
         }
         else {
             // The 4 bytes data is the real data
