@@ -64,7 +64,7 @@ enum {
 	kNVIHWritebackOffset = kNVIHOffset + kNVIHBytes,
 	kNVIHDummyOffset = kNVIHWritebackOffset + 4096,
 	kNVSystemBytes = kNVIHDummyOffset + 4096,
-	kNVTraps = 1000,
+	kNVTraps = 5000,	/* the interrupt ring goes round twice */
 	kPSPCommandLoadIPFW = 0x6, kPSPCommandAutoloadRLC = 0x21,
 	kNVSavedRegisters = 512,	/* the two hubs write some 350 */
 };
@@ -437,7 +437,7 @@ ringTrap(CopyRing *r, MinkarAMDGPU *gpu, MinkarNVInterrupts *in, uint64_t *ns)
  * memory to VRAM and back, each side checked by the CPU, word by word. Then
  * the engine is halted and the hub put back. Results in MinkarNVCopyTest.
  * Step 10, with interrupts: the system's hub on too, the interrupt ring in
- * system memory through it, and after the copies 1000 fences, each waited
+ * system memory through it, and after the copies 5000 fences, each waited
  * for asleep until its interrupt. Results in MinkarNVInterruptTest.
  */
 IOReturn
