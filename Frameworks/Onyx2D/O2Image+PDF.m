@@ -221,6 +221,12 @@ const char *O2ImageNameWithIntent(O2ColorRenderingIntent intent){
     return NULL;
    }
           
+   /* Before anything is allocated: what a PDF image can have (8.9.5.1). */
+   if(width<1 || height<1 || (bitsPerComponent!=1 && bitsPerComponent!=2 && bitsPerComponent!=4 && bitsPerComponent!=8 && bitsPerComponent!=16)){
+    O2PDFError(__FILE__,__LINE__,@"Invalid image, %d x %d of %d bits",width,height,bitsPerComponent);
+    return NULL;
+   }
+
    if(![dictionary getNameForKey:"Intent" value:&intent])
     intent=NULL;
      
@@ -274,7 +280,19 @@ const char *O2ImageNameWithIntent(O2ColorRenderingIntent intent){
    }
     
     int               bitsPerPixel=componentsPerPixel*bitsPerComponent;
-    int               bytesPerRow=((width*bitsPerPixel)+7)/8;
+    size_t            rowLength=((size_t)width*bitsPerPixel+7)/8;
+
+   /* O2Image counts its bytes in an int. */
+   if(rowLength>(size_t)INT_MAX/height){
+    O2PDFError(__FILE__,__LINE__,@"Image too large, %d x %d of %d bits a pixel",width,height,bitsPerPixel);
+    if(decode!=NULL)
+     NSZoneFree(NULL,decode);
+    [softMask release];
+    O2ColorSpaceRelease(colorSpace);
+    return NULL;
+   }
+
+    int               bytesPerRow=(int)rowLength;
     NSData           *data=[stream data];
     O2DataProvider * provider;
     O2Image *image=NULL;
