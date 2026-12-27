@@ -723,7 +723,9 @@ void depredict_R8G8B8A8(uint8_t *pixelBytes,unsigned bytesPerRow,unsigned height
    [result setObject:[NSNumber numberWithDouble:_xResolution] forKey:kO2ImagePropertyDPIWidth];
    [result setObject:[NSNumber numberWithDouble:_yResolution] forKey:kO2ImagePropertyDPIHeight];
 
-   return result;
+   /* Minkar: the caller copies it; made with new and returned as it was, it
+      was lost with each read. */
+   return [result autorelease];
 }
 
 @end
