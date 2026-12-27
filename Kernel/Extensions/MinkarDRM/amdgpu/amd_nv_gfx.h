@@ -30,9 +30,11 @@
  * The graphics engine of Navi 23 (GC 10.3.4) and its command processor's
  * ring: how it is started once the RLC has loaded its firmware, and the
  * packets of the ring (amdgpu's gfx_v10_0.c, nv.c and nvd.h, MIT). The ring
- * is the one the kernel sets up through registers (amdgpu's
- * async_gfx_ring=0), with no doorbell; no queue of the compute processor is
- * used, since the ring runs compute work too. Plain C, for the driver and
+ * is a queue with its descriptor in memory, which this firmware reads (with
+ * none it reads address 0 and stops), put into the registers by the driver,
+ * as amdgpu's gfx_v10_0_gfx_queue_init_register did (Linux 5.10, MIT), with
+ * no doorbell; no queue of the compute processor is used, since the ring
+ * runs compute work too. Plain C, for the driver and
  * its host test.
  */
 
@@ -61,6 +63,8 @@ struct amd_nv_gfx_ring {
 	uint64_t rptr, wptr;	/* where the processor writes and polls them */
 	uint64_t clear;		/* the clear state's commands (nv_gfx_clear), for the RLC */
 	uint32_t clear_words;
+	uint64_t mqd;		/* the queue's descriptor, 256-byte aligned */
+	volatile uint32_t *mqd_words;	/* the same, for the driver to write */
 };
 
 #define GRD(reg)	io->rd(io->ctx, mmNV_##reg)
@@ -226,34 +230,66 @@ nv_gfx_enable(const struct amd_nv_io *io, int on)
 	return false;
 }
 
-/* The ring, empty, and the processor on: the commands of nv_gfx_clear and
- * nv_gfx_begin go first (gfx_v10_0_cp_gfx_resume, _cp_gfx_start). */
-static inline bool
-nv_gfx_resume(const struct amd_nv_io *io, const struct amd_nv_gfx_ring *r)
+/* The ring's queue: its descriptor written (gfx_v10_0_gfx_mqd_init) and put
+ * in the registers (gfx_v10_0_gfx_queue_init_register). */
+static inline void
+nv_gfx_queue(const struct amd_nv_io *io, const struct amd_nv_gfx_ring *r)
 {
-	uint32_t cntl, order = 0;
+	volatile uint32_t *q = r->mqd_words;
+	uint32_t v, order = 0;
 
 	while ((2u << order) < r->words)	/* its size, in units of eight bytes */
 		order++;
-	GWR(CP_RB_WPTR_DELAY, 0);
-	GWR(CP_RB_VMID, 0);
-	GSET(GRBM_GFX_CNTL, PIPEID, 0);
-	cntl = NV_SET(0, CP_RB0_CNTL__RB_BUFSZ, order);
-	cntl = NV_SET(cntl, CP_RB0_CNTL__RB_BLKSZ, order - 2);
-	GWR(CP_RB0_CNTL, cntl);
-	GWR(CP_RB0_WPTR, 0);
-	GWR(CP_RB0_WPTR_HI, 0);
-	GWR(CP_RB0_RPTR_ADDR, r->rptr);
-	GWR(CP_RB0_RPTR_ADDR_HI, (r->rptr >> 32) & NV_CP_RB_RPTR_ADDR_HI__RB_RPTR_ADDR_HI_MASK);
-	GWR(CP_RB_WPTR_POLL_ADDR_LO, r->wptr);
-	GWR(CP_RB_WPTR_POLL_ADDR_HI, r->wptr >> 32);
-	io->usleep(io->ctx, 1000);
-	GWR(CP_RB0_CNTL, cntl);
-	GWR(CP_RB0_BASE, r->ring >> 8);
-	GWR(CP_RB0_BASE_HI, r->ring >> 40);
-	GWR(CP_RB_ACTIVE, 1);
-	GSET(CP_RB_DOORBELL_CONTROL, DOORBELL_EN, 0);
-	GSET(GRBM_GFX_CNTL, PIPEID, 0);
+	for (unsigned i = 0; i < NV_MQD_words; i++)
+		q[i] = 0;
+	q[NV_MQD_cp_mqd_base_addr] = (uint32_t)r->mqd & 0xfffffffc;
+	q[NV_MQD_cp_mqd_base_addr_hi] = (uint32_t)(r->mqd >> 32);
+	v = NV_SET(GRD(CP_GFX_MQD_CONTROL), CP_GFX_MQD_CONTROL__VMID, 0);
+	v = NV_SET(v, CP_GFX_MQD_CONTROL__PRIV_STATE, 1);
+	q[NV_MQD_cp_gfx_mqd_control] = NV_SET(v, CP_GFX_MQD_CONTROL__CACHE_POLICY, 0);
+	q[NV_MQD_cp_gfx_hqd_queue_priority] = NV_SET(GRD(CP_GFX_HQD_QUEUE_PRIORITY),
+	    CP_GFX_HQD_QUEUE_PRIORITY__PRIORITY_LEVEL, 0);
+	q[NV_MQD_cp_gfx_hqd_quantum] = NV_SET(GRD(CP_GFX_HQD_QUANTUM), CP_GFX_HQD_QUANTUM__QUANTUM_EN, 1);
+	q[NV_MQD_cp_gfx_hqd_base] = (uint32_t)(r->ring >> 8);
+	q[NV_MQD_cp_gfx_hqd_base_hi] = (uint32_t)(r->ring >> 40);
+	q[NV_MQD_cp_gfx_hqd_rptr_addr] = (uint32_t)r->rptr & 0xfffffffc;
+	q[NV_MQD_cp_gfx_hqd_rptr_addr_hi] = (uint32_t)(r->rptr >> 32) & 0xffff;
+	q[NV_MQD_cp_rb_wptr_poll_addr_lo] = (uint32_t)r->wptr & 0xfffffffc;
+	q[NV_MQD_cp_rb_wptr_poll_addr_hi] = (uint32_t)(r->wptr >> 32) & 0xffff;
+	v = NV_SET(GRD(CP_GFX_HQD_CNTL), CP_GFX_HQD_CNTL__RB_BUFSZ, order);
+	q[NV_MQD_cp_gfx_hqd_cntl] = NV_SET(v, CP_GFX_HQD_CNTL__RB_BLKSZ, order - 2);
+	q[NV_MQD_cp_rb_doorbell_control] = NV_SET(GRD(CP_RB_DOORBELL_CONTROL), CP_RB_DOORBELL_CONTROL__DOORBELL_EN, 0);
+	q[NV_MQD_cp_gfx_hqd_rptr] = GRD(CP_GFX_HQD_RPTR);
+	q[NV_MQD_cp_gfx_hqd_active] = 1;
+	(void)q[NV_MQD_cp_gfx_hqd_active];	/* all of it written */
+
+	GWR(CP_GFX_HQD_WPTR, q[NV_MQD_cp_gfx_hqd_wptr]);
+	GWR(CP_GFX_HQD_WPTR_HI, q[NV_MQD_cp_gfx_hqd_wptr_hi]);
+	GWR(CP_GFX_MQD_BASE_ADDR, q[NV_MQD_cp_mqd_base_addr]);
+	GWR(CP_GFX_MQD_BASE_ADDR_HI, q[NV_MQD_cp_mqd_base_addr_hi]);
+	GWR(CP_GFX_MQD_CONTROL, q[NV_MQD_cp_gfx_mqd_control]);
+	GWR(CP_GFX_HQD_VMID, q[NV_MQD_cp_gfx_hqd_vmid]);
+	GWR(CP_GFX_HQD_QUEUE_PRIORITY, q[NV_MQD_cp_gfx_hqd_queue_priority]);
+	GWR(CP_GFX_HQD_QUANTUM, q[NV_MQD_cp_gfx_hqd_quantum]);
+	GWR(CP_GFX_HQD_BASE, q[NV_MQD_cp_gfx_hqd_base]);
+	GWR(CP_GFX_HQD_BASE_HI, q[NV_MQD_cp_gfx_hqd_base_hi]);
+	GWR(CP_GFX_HQD_RPTR_ADDR, q[NV_MQD_cp_gfx_hqd_rptr_addr]);
+	GWR(CP_GFX_HQD_RPTR_ADDR_HI, q[NV_MQD_cp_gfx_hqd_rptr_addr_hi]);
+	GWR(CP_GFX_HQD_CNTL, q[NV_MQD_cp_gfx_hqd_cntl]);
+	GWR(CP_RB_WPTR_POLL_ADDR_LO, q[NV_MQD_cp_rb_wptr_poll_addr_lo]);
+	GWR(CP_RB_WPTR_POLL_ADDR_HI, q[NV_MQD_cp_rb_wptr_poll_addr_hi]);
+	GWR(CP_RB_DOORBELL_CONTROL, q[NV_MQD_cp_rb_doorbell_control]);
+	GWR(CP_GFX_HQD_ACTIVE, q[NV_MQD_cp_gfx_hqd_active]);
+}
+
+/* The ring, empty, and the processor on: the commands of nv_gfx_clear and
+ * nv_gfx_begin go first (gfx_v10_0_kgq_init_queue, _cp_gfx_start). */
+static inline bool
+nv_gfx_resume(const struct amd_nv_io *io, const struct amd_nv_gfx_ring *r)
+{
+	nv_gfx_select(io, 0);	/* the first engine, pipe and queue too */
+	nv_gfx_queue(io, r);
+	nv_gfx_select(io, 0);
 	GWR(CP_MAX_CONTEXT, 7);
 	GWR(CP_DEVICE_ID, 1);
 	return nv_gfx_enable(io, 1);

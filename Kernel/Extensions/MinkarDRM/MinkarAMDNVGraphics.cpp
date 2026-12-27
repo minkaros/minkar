@@ -95,11 +95,12 @@ MinkarAMDGPU::nvGraphicsSubmit(uint32_t *w, unsigned n)
 			IOSleep(1);
 	}
 	LOG("fence %u not reached (%u): status 0x%x 0x%x, processor 0x%x, busy 0x%x, stalled 0x%x 0x%x, "
-	    "pointers 0x%x/0x%x, buffer 0x%x%08x, faults 0x%x", e->gfxFence, e->writeback[kGFXFence],
+	    "pointers 0x%x/0x%x, buffer 0x%x%08x, fault 0x%x at page 0x%x%08x", e->gfxFence, e->writeback[kGFXFence],
 	    readReg(mmNV_GRBM_STATUS), readReg(mmNV_GRBM_STATUS2), readReg(mmNV_CP_STAT), readReg(mmNV_CP_BUSY_STAT),
 	    readReg(mmNV_CP_STALLED_STAT1), readReg(mmNV_CP_STALLED_STAT2), readReg(mmNV_CP_RB0_RPTR),
 	    readReg(mmNV_CP_RB0_WPTR), readReg(mmNV_CP_IB1_BASE_HI), readReg(mmNV_CP_IB1_BASE_LO),
-	    readReg(amd_nv_gfxhub.VM_L2_PROTECTION_FAULT_STATUS));
+	    readReg(amd_nv_gfxhub.VM_L2_PROTECTION_FAULT_STATUS), readReg(amd_nv_gfxhub.VM_L2_PROTECTION_FAULT_ADDR_HI32),
+	    readReg(amd_nv_gfxhub.VM_L2_PROTECTION_FAULT_ADDR_LO32));
 	return kIOReturnTimeout;
 }
 
@@ -135,7 +136,8 @@ MinkarAMDGPU::nvGraphicsRing(unsigned way)
 	writeReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL, 0);
 	(void)readReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL);
 	const struct amd_nv_gfx_ring r = { fVRAMStart + kNVGFXRingOffset, kNVGFXRingWords,
-	    writeback + kGFXReadPointer * 4, writeback + kGFXWritePointer * 4, fVRAMStart + kNVGFXClearOffset, n };
+	    writeback + kGFXReadPointer * 4, writeback + kGFXWritePointer * 4, fVRAMStart + kNVGFXClearOffset, n,
+	    fVRAMStart + kNVGFXQueueOffset, e->ring + (kNVGFXQueueOffset - kNVRingOffset) / 4 };
 	e->gfxNext = 0;
 	e->gfxFence = 0;
 	if (way >= 2)

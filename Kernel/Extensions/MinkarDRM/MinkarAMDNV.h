@@ -47,10 +47,12 @@ enum {
 	/* The copy engine's ring, and what it writes for the CPU. */
 	kNVRingOffset = 180 << 20, kNVRingWords = 1024,
 	kNVWritebackOffset = kNVRingOffset + 4096,
-	/* The graphics engine's (R4), and the clear state's commands. */
+	/* The graphics engine's (R4), the clear state's commands and the
+	 * ring's descriptor. */
 	kNVGFXRingOffset = kNVWritebackOffset + 4096, kNVGFXRingWords = 4096,
 	kNVGFXClearOffset = kNVGFXRingOffset + kNVGFXRingWords * 4,
-	kNVEngineEnd = kNVGFXClearOffset + 4096,
+	kNVGFXQueueOffset = kNVGFXClearOffset + 4096,
+	kNVEngineEnd = kNVGFXQueueOffset + 4096,
 	kNVIHBytes = 64 << 10,
 };
 
