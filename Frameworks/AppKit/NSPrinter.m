@@ -18,6 +18,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSGraphics.h>
 #import <Foundation/Foundation.h>
 #import <ApplicationServices/ApplicationServices.h>
+#import "NSAppKitSecureDecoding.h"
 #include <cups/ppd.h>
 
 @implementation NSPrinter
@@ -108,9 +109,25 @@ static NSArray *allPrinters(void) {
     [coder encodeObject:printerID];
 }
 
+/* The documentation of NSSecureCoding: the ID is read as a string, of
+   at most MAX_DECODED_PRINTER_ID characters (Minkar's own bound); a
+   printer by an ID that is not there is the generic one, as before. */
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
+#define MAX_DECODED_PRINTER_ID 1024
+
 -initWithCoder:(NSCoder *)coder {
-   NSString *printerID=[coder allowsKeyedCoding]?[coder decodeObjectForKey:@"NSPrinterID"]:[coder decodeObject];
-   PMPrinter printer=printerID!=nil?PMPrinterCreateFromPrinterID((CFStringRef)printerID):NULL;
+   NSString *printerID=[coder allowsKeyedCoding]?[coder decodeObjectOfClass:[NSString class] forKey:@"NSPrinterID"]:[coder decodeObject];
+   PMPrinter printer;
+
+   if(printerID!=nil && (![printerID isKindOfClass:[NSString class]] || [printerID length]>MAX_DECODED_PRINTER_ID)){
+    NSAppKitDecodingFailed(coder,@"The printer's ID could not be read");
+    [self release];
+    return nil;
+   }
+   printer=printerID!=nil?PMPrinterCreateFromPrinterID((CFStringRef)printerID):NULL;
 
    if(printer==NULL)
     PMCreateGenericPrinter(&printer);

@@ -73,7 +73,7 @@ APPKIT_EXPORT NSString *const NSPrintFaxNumber;
 APPKIT_EXPORT NSString *const NSPrintJobSavingURL;
 APPKIT_EXPORT NSString *const NSPrintJobSavingFileNameExtensionHidden;
 
-@interface NSPrintInfo : NSObject <NSCopying, NSCoding> {
+@interface NSPrintInfo : NSObject <NSCopying, NSSecureCoding> {
     NSMutableDictionary *_attributes;
     /* PrintCore's objects (PMPrintSession, PMPageFormat, PMPrintSettings),
        made when first asked for, kept in step with the dictionary. */

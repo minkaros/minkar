@@ -26,7 +26,7 @@ typedef enum {
 
 /* A printer (PrintCore's PMPrinter, CUPS's queue): its name, type and
    papers; its description table ("PPD") when it has one. */
-@interface NSPrinter : NSObject <NSCopying, NSCoding> {
+@interface NSPrinter : NSObject <NSCopying, NSSecureCoding> {
     void *_printer;     /* PMPrinter, retained */
 }
 

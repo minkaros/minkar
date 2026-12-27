@@ -15,6 +15,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSPasteboard.h>
 #import <objc/runtime.h>
+#include <limits.h>
+#import "NSAppKitSecureDecoding.h"
 
 NSString* NSImageCompressionFactor = @"NSImageCompressionFactor";
 
@@ -946,6 +948,122 @@ static NSNumber *frameDuration(CGImageSourceRef source,size_t index) {
    CGImageRelease(converted);
    [result setSize:[self size]];
    return result;
+}
+
+/* ---- Archiving (the documentation of NSSecureCoding) --------------------
+
+   A bitmap is archived as its TIFF representation, as NSImage's is
+   (NSTIFFRepresentation, the tree's key for NSImage). MINKAR-INTERFACE-UNSOURCED:
+   the key a bitmap image rep is archived under; the tree did not archive
+   bitmap reps and no public source gives the reference's, so it holds the
+   name NSImage's has.
+
+   Before the TIFF is decoded, its every image is bounded from its header:
+   the decoder makes the bitmap from the width and height it reads, in
+   32-bit arithmetic, so a header with large ones would make a bitmap
+   smaller than what it writes. Each image is at most MAX_DECODED_PIXELS
+   wide and high and its 32-bit pixels fit in INT_MAX bytes; at most
+   MAX_DECODED_FRAMES images; a resolution, when given, from 1 to 100000
+   dots per inch. These bounds are Minkar's own. */
+
+#define MAX_DECODED_PIXELS 32768
+#define MAX_DECODED_FRAMES 4096
+
+static BOOL isTIFF(NSData *data){
+   const unsigned char *bytes=[data bytes];
+
+   if([data length]<8)
+    return NO;
+   return (bytes[0]=='I' && bytes[1]=='I' && bytes[2]==42 && bytes[3]==0) ||
+          (bytes[0]=='M' && bytes[1]=='M' && bytes[2]==0 && bytes[3]==42);
+}
+
+static BOOL propertyIsBounded(CFDictionaryRef properties,CFStringRef key,double min,double max,BOOL required){
+   id value=(id)CFDictionaryGetValue(properties,key);
+
+   if(value==nil)
+    return !required;
+   if(![value isKindOfClass:[NSNumber class]])
+    return NO;
+   return NSAppKitDecodedNumberIsValid([value doubleValue],min,max);
+}
+
+NSBitmapImageRep *_NSBitmapImageRepFromArchivedTIFF(NSData *data) {
+   CGImageSourceRef source;
+   size_t           i,count;
+   BOOL             bounded=YES;
+
+   if(data==nil || !isTIFF(data))
+    return nil;
+   if((source=CGImageSourceCreateWithData((CFDataRef)data,nil))==NULL)
+    return nil;
+   count=CGImageSourceGetCount(source);
+   if(count==0 || count>MAX_DECODED_FRAMES)
+    bounded=NO;
+   for(i=0;bounded && i<count;i++){
+    CFDictionaryRef properties=CGImageSourceCopyPropertiesAtIndex(source,i,nil);
+
+    if(properties==NULL){
+     bounded=NO;
+     break;
+    }
+    if(!propertyIsBounded(properties,kCGImagePropertyPixelWidth,1,MAX_DECODED_PIXELS,YES) ||
+       !propertyIsBounded(properties,kCGImagePropertyPixelHeight,1,MAX_DECODED_PIXELS,YES))
+     bounded=NO;
+    else {
+     double width=[(id)CFDictionaryGetValue(properties,kCGImagePropertyPixelWidth) doubleValue];
+     double height=[(id)CFDictionaryGetValue(properties,kCGImagePropertyPixelHeight) doubleValue];
+     id     xres=(id)CFDictionaryGetValue(properties,kCGImagePropertyDPIWidth);
+     id     yres=(id)CFDictionaryGetValue(properties,kCGImagePropertyDPIHeight);
+
+     if(width*height*4>(double)INT_MAX)
+      bounded=NO;
+     /* 0 is no resolution given. */
+     if((xres!=nil && [xres doubleValue]!=0 && !propertyIsBounded(properties,kCGImagePropertyDPIWidth,1,100000,NO)) ||
+        (yres!=nil && [yres doubleValue]!=0 && !propertyIsBounded(properties,kCGImagePropertyDPIHeight,1,100000,NO)))
+      bounded=NO;
+    }
+    CFRelease(properties);
+   }
+   CFRelease(source);
+   if(!bounded)
+    return nil;
+   return [[[NSBitmapImageRep alloc] initWithData:data] autorelease];
+}
+
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
+-(void)encodeWithCoder:(NSCoder *)coder {
+   NSData *data;
+
+   if(![coder allowsKeyedCoding])
+    [NSException raise:NSInvalidArgumentException format:@"%@ can not encodeWithCoder:%@",[self class],[coder class]];
+   data=[self TIFFRepresentation];
+   [coder encodeBytes:[data bytes] length:[data length] forKey:@"NSTIFFRepresentation"];
+}
+
+-initWithCoder:(NSCoder *)coder {
+   NSUInteger           length=0;
+   const unsigned char *bytes;
+   NSBitmapImageRep    *rep=nil;
+
+   if(![coder allowsKeyedCoding]){
+    [self release];
+    [NSException raise:NSInvalidArgumentException format:@"NSBitmapImageRep can not initWithCoder:%@",[coder class]];
+    return nil;
+   }
+   bytes=[coder decodeBytesForKey:@"NSTIFFRepresentation" returnedLength:&length];
+   if(bytes!=NULL && !NSAppKitDecodingHasFailed(coder))
+    rep=_NSBitmapImageRepFromArchivedTIFF([NSData dataWithBytes:bytes length:length]);
+   /* This one was only allocated: the rep is the one the data makes. */
+   [self dealloc];
+   if(rep==nil){
+    NSAppKitDecodingFailed(coder,@"The bitmap image rep could not be read");
+    return nil;
+   }
+   return [rep retain];
 }
 
 @end

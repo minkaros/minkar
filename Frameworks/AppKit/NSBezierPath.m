@@ -15,6 +15,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSGraphicsContext.h>
 #import <Foundation/NSAffineTransform.h>
 #import <AppKit/NSRaise.h>
+#import <Foundation/NSSet.h>
+#import <Foundation/NSException.h>
+#import "NSAppKitSecureDecoding.h"
 
 @implementation NSBezierPath
 
@@ -1282,6 +1285,192 @@ static void _addPathToContext(NSBezierPath *self,CGContextRef context) {
                 }
         }
         return desc;
+}
+
+/* ---- Archiving (the documentation of NSSecureCoding) --------------------
+
+   MINKAR-INTERFACE-UNSOURCED: the keys a path is archived under. The tree
+   did not archive paths and no public source gives the reference's keys,
+   so each holds its own name. The elements are bytes, one per element;
+   the points are numbers, x and y in turns, as many as the elements take
+   (a move or a line one point, a curve three, a close none); a property
+   that is the default is left out and stays the default.
+
+   Reading: each element is one of its enumeration and the path starts
+   with a move; the points are exactly as many as the elements take, each
+   finite and at most MAX_DECODED_COORDINATE from the origin; the line
+   width and miter limit finite from 0 to MAX_DECODED_COORDINATE; the
+   flatness from MIN_DECODED_FLATNESS (a smaller one makes flattening a
+   curve take more points without bound); the rule, cap and join of their
+   enumerations; at most MAX_DECODED_DASHES dash lengths, each finite and
+   not negative. These bounds are Minkar's own. */
+
+#define MAX_DECODED_COORDINATE 10000000.0
+#define MIN_DECODED_FLATNESS 0.01
+#define MAX_DECODED_DASHES 1024
+
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
+static NSUInteger pointsOfElement(uint8_t element){
+   switch(element){
+    case NSBezierPathElementMoveTo:
+    case NSBezierPathElementLineTo:
+     return 1;
+    case NSBezierPathElementCurveTo:
+     return 3;
+    default:
+     return 0;
+   }
+}
+
+-(void)encodeWithCoder:(NSCoder *)coder {
+   NSMutableArray *points=[NSMutableArray arrayWithCapacity:_numberOfPoints*2];
+   NSUInteger      i;
+
+   if(![coder allowsKeyedCoding])
+    [NSException raise:NSInvalidArgumentException format:@"%@ can not encodeWithCoder:%@",[self class],[coder class]];
+   for(i=0;i<_numberOfPoints;i++){
+    [points addObject:[NSNumber numberWithDouble:_points[i].x]];
+    [points addObject:[NSNumber numberWithDouble:_points[i].y]];
+   }
+   [coder encodeObject:[NSData dataWithBytes:_elements length:_numberOfElements] forKey:@"NSBezierPathElements"];
+   [coder encodeObject:points forKey:@"NSBezierPathPoints"];
+   if(!_lineWidthIsDefault)
+    [coder encodeDouble:_lineWidth forKey:@"NSBezierPathLineWidth"];
+   if(!_miterLimitIsDefault)
+    [coder encodeDouble:_miterLimit forKey:@"NSBezierPathMiterLimit"];
+   if(!_flatnessIsDefault)
+    [coder encodeDouble:_flatness forKey:@"NSBezierPathFlatness"];
+   if(!_windingRuleIsDefault)
+    [coder encodeInteger:_windingRule forKey:@"NSBezierPathWindingRule"];
+   if(!_lineCapStyleIsDefault)
+    [coder encodeInteger:_lineCapStyle forKey:@"NSBezierPathLineCapStyle"];
+   if(!_lineJoinStyleIsDefault)
+    [coder encodeInteger:_lineJoinStyle forKey:@"NSBezierPathLineJoinStyle"];
+   if(_dashCount>0){
+    NSMutableArray *dashes=[NSMutableArray arrayWithCapacity:_dashCount];
+    int             d;
+
+    for(d=0;d<_dashCount;d++)
+     [dashes addObject:[NSNumber numberWithDouble:_dashes[d]]];
+    [coder encodeObject:dashes forKey:@"NSBezierPathDashes"];
+    [coder encodeDouble:_dashPhase forKey:@"NSBezierPathDashPhase"];
+   }
+}
+
+/* A number under key, when there is one, within [min,max]. */
+static BOOL decodeBounded(NSCoder *coder,NSString *key,double min,double max,BOOL *present,double *value){
+   *present=[coder containsValueForKey:key];
+   if(!*present)
+    return YES;
+   *value=[coder decodeDoubleForKey:key];
+   return NSAppKitDecodedNumberIsValid(*value,min,max);
+}
+
+static BOOL decodeEnumeration(NSCoder *coder,NSString *key,NSInteger max,BOOL *present,NSInteger *value){
+   *present=[coder containsValueForKey:key];
+   if(!*present)
+    return YES;
+   *value=[coder decodeIntegerForKey:key];
+   return *value>=0 && *value<=max;
+}
+
+static BOOL numbersAreBounded(NSArray *numbers,double min,double max){
+   for(id number in numbers)
+    if(![number isKindOfClass:[NSNumber class]] || !NSAppKitDecodedNumberIsValid([number doubleValue],min,max))
+     return NO;
+   return YES;
+}
+
+-initWithCoder:(NSCoder *)coder {
+   NSSet         *numbers=[NSSet setWithObjects:[NSArray class],[NSNumber class],nil];
+   NSData        *elements;
+   NSArray       *points,*dashes=nil;
+   const uint8_t *bytes;
+   NSUInteger     i,count,needed=0,at=0;
+   BOOL           valid=YES,hasWidth,hasMiter,hasFlatness,hasRule,hasCap,hasJoin,hasPhase;
+   double         width=0,miter=0,flatness=0,phase=0;
+   NSInteger      rule=0,cap=0,join=0;
+
+   if(![coder allowsKeyedCoding]){
+    [self release];
+    [NSException raise:NSInvalidArgumentException format:@"NSBezierPath can not initWithCoder:%@",[coder class]];
+    return nil;
+   }
+   if((self=[self init])==nil)
+    return nil;
+
+   elements=[coder decodeObjectOfClass:[NSData class] forKey:@"NSBezierPathElements"];
+   points=[coder decodeObjectOfClasses:numbers forKey:@"NSBezierPathPoints"];
+   if(elements==nil || ![points isKindOfClass:[NSArray class]] || !numbersAreBounded(points,-MAX_DECODED_COORDINATE,MAX_DECODED_COORDINATE))
+    valid=NO;
+   bytes=[elements bytes];
+   count=[elements length];
+   for(i=0;valid && i<count;i++){
+    if(bytes[i]>NSBezierPathElementClosePath || (i==0 && bytes[i]!=NSBezierPathElementMoveTo))
+     valid=NO;
+    needed+=pointsOfElement(bytes[i]);
+   }
+   if(valid && [points count]!=needed*2)
+    valid=NO;
+
+   if(!decodeBounded(coder,@"NSBezierPathLineWidth",0,MAX_DECODED_COORDINATE,&hasWidth,&width) ||
+      !decodeBounded(coder,@"NSBezierPathMiterLimit",0,MAX_DECODED_COORDINATE,&hasMiter,&miter) ||
+      !decodeBounded(coder,@"NSBezierPathFlatness",MIN_DECODED_FLATNESS,MAX_DECODED_COORDINATE,&hasFlatness,&flatness) ||
+      !decodeEnumeration(coder,@"NSBezierPathWindingRule",NSWindingRuleEvenOdd,&hasRule,&rule) ||
+      !decodeEnumeration(coder,@"NSBezierPathLineCapStyle",NSLineCapStyleSquare,&hasCap,&cap) ||
+      !decodeEnumeration(coder,@"NSBezierPathLineJoinStyle",NSLineJoinStyleBevel,&hasJoin,&join) ||
+      !decodeBounded(coder,@"NSBezierPathDashPhase",-MAX_DECODED_COORDINATE,MAX_DECODED_COORDINATE,&hasPhase,&phase))
+    valid=NO;
+   if([coder containsValueForKey:@"NSBezierPathDashes"]){
+    dashes=[coder decodeObjectOfClasses:numbers forKey:@"NSBezierPathDashes"];
+    if(![dashes isKindOfClass:[NSArray class]] || [dashes count]>MAX_DECODED_DASHES ||
+       !numbersAreBounded(dashes,0,MAX_DECODED_COORDINATE))
+     valid=NO;
+   }
+
+   if(!valid || NSAppKitDecodingHasFailed(coder)){
+    NSAppKitDecodingFailed(coder,@"The Bezier path could not be read");
+    [self release];
+    return nil;
+   }
+
+   for(i=0;i<count;i++){
+    NSPoint p[3];
+    NSUInteger j,n=pointsOfElement(bytes[i]);
+
+    for(j=0;j<n;j++,at+=2)
+     p[j]=NSMakePoint([[points objectAtIndex:at] doubleValue],[[points objectAtIndex:at+1] doubleValue]);
+    switch(bytes[i]){
+     case NSBezierPathElementMoveTo: [self moveToPoint:p[0]]; break;
+     case NSBezierPathElementLineTo: [self lineToPoint:p[0]]; break;
+     case NSBezierPathElementCurveTo: [self curveToPoint:p[2] controlPoint1:p[0] controlPoint2:p[1]]; break;
+     default: [self closePath]; break;
+    }
+   }
+   if(hasWidth)
+    [self setLineWidth:width];
+   if(hasMiter)
+    [self setMiterLimit:miter];
+   if(hasFlatness)
+    [self setFlatness:flatness];
+   if(hasRule)
+    [self setWindingRule:rule];
+   if(hasCap)
+    [self setLineCapStyle:cap];
+   if(hasJoin)
+    [self setLineJoinStyle:join];
+   if([dashes count]>0){
+    CGFloat    lengths[MAX_DECODED_DASHES];
+    NSUInteger d;
+
+    for(d=0;d<[dashes count];d++)
+     lengths[d]=[[dashes objectAtIndex:d] doubleValue];
+    [self setLineDash:lengths count:[dashes count] phase:phase];
+   }
+   return self;
 }
 
 @end

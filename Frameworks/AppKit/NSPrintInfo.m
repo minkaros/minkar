@@ -18,6 +18,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSURL.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSCoder.h>
+#import <Foundation/NSSet.h>
+#import <Foundation/NSDate.h>
+#import <Foundation/NSData.h>
+#include <limits.h>
+#include <string.h>
+#import "NSAppKitSecureDecoding.h"
 
 NSString * const NSPrintPrinter=@"NSPrintPrinter";	
 NSString * const NSPrintPrinterName=@"NSPrintPrinterName"; 
@@ -157,11 +163,51 @@ static NSPrintInfo *sharedPrintInfo;
 }
 
 /* The dictionary, without the printer (archived by its ID). */
--(void)encodeWithCoder:(NSCoder *)coder {
-   NSMutableDictionary *plain=[[_attributes mutableCopy] autorelease];
-   NSPrinter *printer=[self printer];
+/* NSValue has no archive in Foundation: the paper size and the imageable
+   rectangle are archived as arrays of numbers ([width, height] and
+   [x, y, width, height]) and read back as values (Minkar's own format). */
+#define IMAGEABLE_RECT_KEY @"_imageableRect"
+
+static NSMutableDictionary *archivableAttributes(NSDictionary *attributes){
+   NSMutableDictionary *plain=[[attributes mutableCopy] autorelease];
+   NSValue *size=[attributes objectForKey:NSPrintPaperSize];
+   NSValue *imageable=[attributes objectForKey:IMAGEABLE_RECT_KEY];
 
    [plain removeObjectForKey:NSPrintPrinter];
+   if([size isKindOfClass:[NSValue class]]){
+    NSSize value=[size sizeValue];
+
+    [plain setObject:[NSArray arrayWithObjects:[NSNumber numberWithDouble:value.width],[NSNumber numberWithDouble:value.height],nil] forKey:NSPrintPaperSize];
+   }
+   if([imageable isKindOfClass:[NSValue class]]){
+    NSRect value=[imageable rectValue];
+
+    [plain setObject:[NSArray arrayWithObjects:[NSNumber numberWithDouble:value.origin.x],[NSNumber numberWithDouble:value.origin.y],
+     [NSNumber numberWithDouble:value.size.width],[NSNumber numberWithDouble:value.size.height],nil] forKey:IMAGEABLE_RECT_KEY];
+   }
+   return plain;
+}
+
+/* The numbers of an array of count finite numbers in [min, max], or NO. */
+static BOOL archivedNumbers(id array,NSUInteger count,double min,double max,double *values){
+   NSUInteger i;
+
+   if(![array isKindOfClass:[NSArray class]] || [array count]!=count)
+    return NO;
+   for(i=0;i<count;i++){
+    id number=[array objectAtIndex:i];
+
+    if(![number isKindOfClass:[NSNumber class]] || !NSAppKitDecodedNumberIsValid([number doubleValue],min,max))
+     return NO;
+    values[i]=[number doubleValue];
+   }
+   return YES;
+}
+
+-(void)encodeWithCoder:(NSCoder *)coder {
+   NSMutableDictionary *plain=archivableAttributes(_attributes);
+   NSPrinter *printer=[self printer];
+
    if([coder allowsKeyedCoding]){
     [coder encodeObject:plain forKey:@"NSAttributes"];
     [coder encodeObject:printer forKey:@"NSPrinter"];
@@ -173,12 +219,103 @@ static NSPrintInfo *sharedPrintInfo;
    }
 }
 
+/* The documentation of NSSecureCoding. The attributes and the settings
+   are read with the classes their values can be, the printer with its
+   class; each attribute the print info works with is checked against the
+   type and the values its documentation gives: the paper size, the
+   margins (finite, from 0 to MAX_DECODED_PRINT_LENGTH points, Minkar's own
+   bound), the orientation and the paginations of their enumerations, a
+   scaling factor above 0 and at most MAX_DECODED_PRINT_SCALE, copies and
+   pages from 1, names and dispositions strings, the saving URL a URL. */
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
+#define MAX_DECODED_PRINT_LENGTH 1000000.0
+#define MAX_DECODED_PRINT_SCALE 1000.0
+
+static BOOL numberIn(NSDictionary *attributes,NSString *key,double min,double max){
+   id value=[attributes objectForKey:key];
+
+   if(value==nil)
+    return YES;
+   return [value isKindOfClass:[NSNumber class]] && NSAppKitDecodedNumberIsValid([value doubleValue],min,max);
+}
+
+static BOOL ofClass(NSDictionary *attributes,NSString *key,Class cls){
+   id value=[attributes objectForKey:key];
+
+   return value==nil || [value isKindOfClass:cls];
+}
+
+static BOOL printAttributesAreValid(NSDictionary *attributes){
+   id size=[attributes objectForKey:NSPrintPaperSize];
+
+   if(![attributes isKindOfClass:[NSDictionary class]])
+    return NO;
+   for(id key in attributes)
+    if(![key isKindOfClass:[NSString class]])
+     return NO;
+   if(size!=nil){
+    double paper[2];
+
+    if(!archivedNumbers(size,2,0,MAX_DECODED_PRINT_LENGTH,paper))
+     return NO;
+   }
+   if([attributes objectForKey:IMAGEABLE_RECT_KEY]!=nil){
+    double rect[4];
+
+    if(!archivedNumbers([attributes objectForKey:IMAGEABLE_RECT_KEY],4,-MAX_DECODED_PRINT_LENGTH,MAX_DECODED_PRINT_LENGTH,rect) || rect[2]<0 || rect[3]<0)
+     return NO;
+   }
+   return numberIn(attributes,NSPrintLeftMargin,0,MAX_DECODED_PRINT_LENGTH) &&
+    numberIn(attributes,NSPrintRightMargin,0,MAX_DECODED_PRINT_LENGTH) &&
+    numberIn(attributes,NSPrintTopMargin,0,MAX_DECODED_PRINT_LENGTH) &&
+    numberIn(attributes,NSPrintBottomMargin,0,MAX_DECODED_PRINT_LENGTH) &&
+    numberIn(attributes,NSPrintOrientation,NSPaperOrientationPortrait,NSPaperOrientationLandscape) &&
+    numberIn(attributes,NSPrintHorizontalPagination,NSAutoPagination,NSClipPagination) &&
+    numberIn(attributes,NSPrintVerticalPagination,NSAutoPagination,NSClipPagination) &&
+    numberIn(attributes,NSPrintScalingFactor,0.0001,MAX_DECODED_PRINT_SCALE) &&
+    numberIn(attributes,NSPrintCopies,1,INT_MAX) &&
+    numberIn(attributes,NSPrintFirstPage,1,INT_MAX) &&
+    numberIn(attributes,NSPrintLastPage,1,INT_MAX) &&
+    numberIn(attributes,NSPrintPagesAcross,1,INT_MAX) &&
+    numberIn(attributes,NSPrintPagesDown,1,INT_MAX) &&
+    ofClass(attributes,NSPrintPaperName,[NSString class]) &&
+    ofClass(attributes,NSPrintPrinterName,[NSString class]) &&
+    ofClass(attributes,NSPrintJobDisposition,[NSString class]) &&
+    ofClass(attributes,NSPrintSavePath,[NSString class]) &&
+    ofClass(attributes,NSPrintFaxNumber,[NSString class]) &&
+    ofClass(attributes,NSPrintJobSavingURL,[NSURL class]) &&
+    ofClass(attributes,NSPrintTime,[NSDate class]) &&
+    /* The printer is archived by itself, never in the dictionary. */
+    [attributes objectForKey:NSPrintPrinter]==nil;
+}
+
 -initWithCoder:(NSCoder *)coder {
    BOOL keyed=[coder allowsKeyedCoding];
-   NSDictionary *plain=keyed?[coder decodeObjectForKey:@"NSAttributes"]:[coder decodeObject];
-   NSPrinter *printer=keyed?[coder decodeObjectForKey:@"NSPrinter"]:[coder decodeObject];
-   NSDictionary *settings=keyed?[coder decodeObjectForKey:@"NSPrintSettings"]:[coder decodeObject];
+   NSSet *classes=[NSSet setWithObjects:[NSDictionary class],[NSArray class],[NSString class],[NSNumber class],
+    [NSData class],[NSDate class],[NSURL class],nil];
+   NSDictionary *plain=keyed?[coder decodeObjectOfClasses:classes forKey:@"NSAttributes"]:[coder decodeObject];
+   NSPrinter *printer=keyed?[coder decodeObjectOfClass:[NSPrinter class] forKey:@"NSPrinter"]:[coder decodeObject];
+   NSDictionary *settings=keyed?[coder decodeObjectOfClasses:classes forKey:@"NSPrintSettings"]:[coder decodeObject];
 
+   if((plain!=nil && !printAttributesAreValid(plain)) || (printer!=nil && ![printer isKindOfClass:[NSPrinter class]]) ||
+      (settings!=nil && ![settings isKindOfClass:[NSDictionary class]]) || NSAppKitDecodingHasFailed(coder)){
+    NSAppKitDecodingFailed(coder,@"The print info could not be read");
+    [self release];
+    return nil;
+   }
+   if(plain!=nil){
+    NSMutableDictionary *values=[[plain mutableCopy] autorelease];
+    double numbers[4];
+
+    if(archivedNumbers([plain objectForKey:NSPrintPaperSize],2,0,MAX_DECODED_PRINT_LENGTH,numbers))
+     [values setObject:[NSValue valueWithSize:NSMakeSize(numbers[0],numbers[1])] forKey:NSPrintPaperSize];
+    if(archivedNumbers([plain objectForKey:IMAGEABLE_RECT_KEY],4,-MAX_DECODED_PRINT_LENGTH,MAX_DECODED_PRINT_LENGTH,numbers))
+     [values setObject:[NSValue valueWithRect:NSMakeRect(numbers[0],numbers[1],numbers[2],numbers[3])] forKey:IMAGEABLE_RECT_KEY];
+    plain=values;
+   }
    if([self initWithDictionary:plain?plain:[NSDictionary dictionary]]==nil)
     return nil;
    if(printer!=nil)
@@ -316,7 +453,7 @@ static PMPaper copyPaper(PMPrinter printer,NSString *name,NSSize size) {
    PMGetUnadjustedPageRect(format,&page);
    PMGetUnadjustedPaperRect(format,&paperRect);
    NSRect imageable=NSMakeRect(-paperRect.left,paperRect.bottom-page.bottom,page.right-page.left,page.bottom-page.top);
-   [_attributes setObject:[NSValue valueWithRect:imageable] forKey:@"_imageableRect"];
+   [_attributes setObject:[NSValue valueWithRect:imageable] forKey:IMAGEABLE_RECT_KEY];
 }
 
 -(void)updateFromPMPrintSettings {
@@ -449,7 +586,7 @@ static PMPaper copyPaper(PMPrinter printer,NSString *name,NSSize size) {
 
 -(NSRect)imageablePageBounds {
    NSRect       result;
-   NSValue     *imageable=[_attributes objectForKey:@"_imageableRect"];
+   NSValue     *imageable=[_attributes objectForKey:IMAGEABLE_RECT_KEY];
    
    if(imageable!=nil)
     result=[imageable rectValue];

@@ -160,7 +160,7 @@ APPKIT_EXPORT NSImageName const NSImageNameStatusPartiallyAvailable;
 APPKIT_EXPORT NSImageName const NSImageNameStatusUnavailable;
 APPKIT_EXPORT NSImageName const NSImageNameStatusNone;
 
-@interface NSImage : NSObject <NSCopying, NSCoding> {
+@interface NSImage : NSObject <NSCopying, NSSecureCoding> {
     NSString *_name;
     NSSize _size;
     NSColor *_backgroundColor;

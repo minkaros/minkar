@@ -25,6 +25,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSGraphicsContextFunctions.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <AppKit/NSRaise.h>
+#import "NSAppKitSecureDecoding.h"
 
 #define ABS(x) ((x)>=0 ? (x) : -(x))
 
@@ -190,21 +191,24 @@ static void setTemplateFromName(NSImage *image,NSString *name) {
     }
 }
 
+/* The documentation of NSSecureCoding: the TIFF is read as data, and its
+   images' sizes are bounded from its header before it is decoded
+   (_NSBitmapImageRepFromArchivedTIFF, NSBitmapImageRep.m). */
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
 -initWithCoder:(NSCoder *)coder {
    if([coder allowsKeyedCoding]){
-    NSKeyedUnarchiver *keyed=(NSKeyedUnarchiver *)coder;
-    NSUInteger            length;
-    const unsigned char  *tiff=[keyed decodeBytesForKey:@"NSTIFFRepresentation" returnedLength:&length];
-    NSBitmapImageRep     *rep;
+    NSUInteger            length=0;
+    const unsigned char  *tiff=[coder decodeBytesForKey:@"NSTIFFRepresentation" returnedLength:&length];
+    NSBitmapImageRep     *rep=nil;
 
-    if(tiff==NULL){
-        [self release];
-     return nil;
-    }
-
-    rep=[NSBitmapImageRep imageRepWithData:[NSData dataWithBytes:tiff length:length]];
+    if(tiff!=NULL && !NSAppKitDecodingHasFailed(coder))
+     rep=_NSBitmapImageRepFromArchivedTIFF([NSData dataWithBytes:tiff length:length]);
     if(rep==nil){
-        [self release];
+     NSAppKitDecodingFailed(coder,@"The image could not be read");
+     [self release];
      return nil;
     }
 

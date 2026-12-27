@@ -48,7 +48,7 @@ typedef NS_ENUM(NSUInteger, NSWindingRule) {
     NSEvenOddWindingRule NS_SWIFT_UNAVAILABLE("Use NSWindingRuleEvenOdd") = NSWindingRuleEvenOdd,
 };
 
-@interface NSBezierPath : NSObject <NSCopying> {
+@interface NSBezierPath : NSObject <NSCopying, NSSecureCoding> {
     NSUInteger _capacityOfElements;
     NSUInteger _numberOfElements;
     NSUInteger _capacityOfPoints;
