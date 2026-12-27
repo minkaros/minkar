@@ -304,6 +304,10 @@ ONYX2D_STATIC BOOL initFunctionsForCMYKColorSpace(O2Image *self,size_t bitsPerCo
 
 ONYX2D_STATIC BOOL initFunctionsForIndexedColorSpace(O2Image *self,size_t bitsPerComponent,size_t bitsPerPixel,O2ColorSpaceRef colorSpace,O2BitmapInfo bitmapInfo){
 
+   /* One index a pixel, of 1, 2, 4 or 8 bits (PDF 8.9.5.1). */
+   if(bitsPerPixel!=bitsPerComponent || (bitsPerComponent!=1 && bitsPerComponent!=2 && bitsPerComponent!=4 && bitsPerComponent!=8))
+    return NO;
+
    switch([[(O2ColorSpace_indexed *)colorSpace baseColorSpace] type]){
 
     case kO2ColorSpaceModelRGB:
@@ -1235,14 +1239,19 @@ O2argb8u *O2ImageRead_I8_to_argb8u(O2Image *self,int x,int y,O2argb8u *span,int 
    if(scanline==NULL)
     return NULL;
    
-   scanline+=x;
+   unsigned bits=self->_bitsPerComponent;
+   unsigned mask=(1u<<bits)-1;
 
    for(i=0;i<length;i++){
-    unsigned index=*scanline++;
+    /* The indices are packed from the most significant bit; one past the
+       palette's end is its last color (PDF 8.6.6.3). */
+    size_t   bit=((size_t)x+i)*bits;
+    unsigned index=(scanline[bit>>3]>>(8-bits-(bit&7)))&mask;
     O2argb8u argb;
 
-    RI_INT_CLAMP(index,0,hival); // it is external data after all
-    
+    if(index>hival)
+     index=hival;
+
     argb.r=palette[index*3+0];
     argb.g=palette[index*3+1];
     argb.b=palette[index*3+2];

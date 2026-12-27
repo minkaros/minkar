@@ -80,8 +80,8 @@
       return nil;
      }
      
-     if(hival>255){
-      NSLog(@"hival > 255, %d",hival);
+     if(hival<0 || hival>255){
+      NSLog(@"hival not in 0-255, %d",hival);
       return nil;
      }
      baseNumberOfComponents=O2ColorSpaceGetNumberOfComponents(baseColorSpace);
