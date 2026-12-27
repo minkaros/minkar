@@ -697,6 +697,10 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     }
     bytes += 6;
     length -= 6;
+    /* The TIFF header: byte order, 42, the first directory. */
+    if (length < 8) {
+        return;
+    }
     short endianness = _getShort(bytes, 0, true);
     BOOL bigendian = (endianness == 0x4d4d);
     
@@ -727,6 +731,12 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
 - (void)_analyze:(const uint8_t *)data length:(size_t)length
 {
     size_t index = 0;
+    /* Minkar: no byte is read before it is known to be there, and the
+       EXIF and JFIF readers get their segment's length, not the file's
+       (they read past the end of the data). */
+    if (length < 2) {
+        return;
+    }
     uint8_t c1 = data[index++];
     uint8_t c2 = data[index++];
     // Check for the JPEG signature
@@ -736,7 +746,7 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     }
 	
     // Scan for the EXIF & JFIF blocks
-    while (1) {
+    while (index < length) {
         int marker;
 		
         // First, skip any non 0xFF bytes
@@ -745,6 +755,9 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
         while (index<length && (c != 0xFF)) {
             discarded++;
             c = data[index++];
+        }
+        if (c != 0xFF || index>=length) {
+            break; // ERROR: Unexpected EOF
         }
         // Then skip all 0xFF until the marker byte
         do {
@@ -757,7 +770,10 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
         if (discarded != 0) {
             break; // ERROR: Extraneous data
         }
-        int len = data[index++];
+        if (length - index < 2) {
+            break; // ERROR: Unexpected EOF
+        }
+        size_t len = data[index++];
 		len = len*256 + data[index++];
 		
 		if (index>=length) {
@@ -772,12 +788,13 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
             // SOS: Start of scan... the image itself and the last block on the file
             break;
         }
+        size_t segmentLength = MIN(len, length - index);
 		if (marker == 0xE1) {
-            [self _decodeEXIF:data+index length:length];
+            [self _decodeEXIF:data+index length:(int)segmentLength];
 		}
         
         if (marker == 0xE0) {
-            [self _decodeJFIF:data+index length:length];
+            [self _decodeJFIF:data+index length:(int)segmentLength];
 		}
         
 		index += len;
