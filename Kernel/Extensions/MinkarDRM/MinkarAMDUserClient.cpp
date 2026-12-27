@@ -31,6 +31,7 @@
 #include "MinkarAMDUserClient.h"
 #include "amd_si_vm.h"
 #include "MinkarAMDGPU.h"
+#include "MinkarAMDNV.h"
 #include "atom_glue.h"
 
 #define super IOUserClient
@@ -53,6 +54,7 @@ MinkarAMDUserClient::initWithTask(task_t owningTask, void *securityID, UInt32 ty
 	fEntitled = fAdministrator || e == kOSBooleanTrue;
 	OSSafeReleaseNULL(e);
 	fTask = owningTask;
+	fType = type;
 	fLock = IOLockAlloc();
 	return fLock != NULL;
 }
@@ -61,6 +63,9 @@ bool
 MinkarAMDUserClient::start(IOService *provider)
 {
 	fGPU = OSDynamicCast(MinkarAMDGPU, provider);
+	/* A GPU still being brought up: its checks alone. */
+	if (fGPU != NULL && fGPU->checksOnly() && !(fAdministrator && fType == kMinkarNVCheckClient))
+		return false;
 	return fGPU != NULL && super::start(provider);
 }
 
@@ -223,6 +228,20 @@ MinkarAMDUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments
 	(void)dispatch; (void)target;
 	if (selector >= kMinkarAMDGPUMethodCount)
 		return kIOReturnUnsupported;
+	/* What a GPU still being brought up can do: buffers and copies. The
+	 * rest are the other family's registers and tables. */
+	if (fGPU->checksOnly())
+		switch (selector) {
+		case kMinkarAMDGPUInfo: case kMinkarAMDGPUReadRegister:
+		case kMinkarAMDGPUCreateBuffer: case kMinkarAMDGPUCreateHiddenBuffer:
+		case kMinkarAMDGPUCreateSystemBuffer: case kMinkarAMDGPUImportMemory:
+		case kMinkarAMDGPUCreateSharedBuffer: case kMinkarAMDGPURetainSharedBuffer:
+		case kMinkarAMDGPUDestroyBuffer: case kMinkarAMDGPUCopy:
+		case kMinkarAMDGPUMapBuffer: case kMinkarAMDGPUUnmapBuffer:
+			break;
+		default:
+			return kIOReturnUnsupported;
+		}
 	return super::externalMethod(selector, args, &methods[selector], this, reference);
 }
 

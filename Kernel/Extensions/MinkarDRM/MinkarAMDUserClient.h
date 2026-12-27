@@ -102,6 +102,7 @@ private:
 
 	MinkarAMDGPU *		fGPU;
 	task_t			fTask;		/* the client's, for ImportMemory */
+	UInt32			fType;		/* what it was opened with */
 	bool			fAdministrator;
 	bool			fEntitled;	/* gpu-client, or an administrator */
 	bool			fFlipped;	/* the display shows one of its buffers, */

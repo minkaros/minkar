@@ -166,9 +166,11 @@ MinkarAMDGPU::start(IOService *provider)
 void
 MinkarAMDGPU::setUpVRAM(uint32_t megabytes)
 {
-	fVRAMLock = IOLockAlloc();
+	if (fVRAMLock == NULL)
+		fVRAMLock = IOLockAlloc();
 	/* Room for many buffers (a Vulkan app makes thousands). */
-	fVRAMRanges = (struct minkar_vram_range *)IOMallocZero(kVRAMRanges * sizeof(*fVRAMRanges));
+	if (fVRAMRanges == NULL)
+		fVRAMRanges = (struct minkar_vram_range *)IOMallocZero(kVRAMRanges * sizeof(*fVRAMRanges));
 	if (fVRAMRanges == NULL) {
 		LOG("VRAM allocator not set up: no memory for its ranges");
 		return;
@@ -457,7 +459,7 @@ MinkarAMDGPU::createBuffer(uint64_t size, uint64_t *offset, bool cpuVisible)
 {
 	const uint64_t unit = kBufferUnit;
 
-	if (fWindow == NULL || fVRAMLock == NULL || fVRAMRanges == NULL)
+	if (fWindow == NULL || fVRAMLock == NULL || fVRAMRanges == NULL || (fNavi23 && fNV == NULL))
 		return kIOReturnNotReady;
 	if (size == 0 || size > (cpuVisible ? fWindow->getLength() : fVRAM.size))
 		return kIOReturnBadArgument;
@@ -472,6 +474,14 @@ MinkarAMDGPU::createBuffer(uint64_t size, uint64_t *offset, bool cpuVisible)
 		err = -1;
 	}
 	IOLockUnlock(fVRAMLock);
+	/* What another program left in it is cleared first. */
+	if (err == 0 && fNV != NULL) {
+		IOReturn cleared = nvCopy(gpuAddress(*offset), ~0ull, size, NULL);
+		if (cleared != kIOReturnSuccess) {
+			destroyBuffer(*offset, size);
+			return cleared;
+		}
+	}
 	return err == 0 ? kIOReturnSuccess : kIOReturnNoMemory;
 }
 
@@ -496,7 +506,9 @@ MinkarAMDGPU::bufferMemory(uint64_t offset, uint64_t size)
 IOReturn
 MinkarAMDGPU::copy(uint64_t dst, uint64_t src, uint64_t bytes, uint64_t *ns)
 {
-	if (fDMALock == NULL)
+	if (fNV != NULL)
+		return nvCopy(dst, src, bytes, ns);
+	if (fDMALock == NULL || fNavi23)
 		return kIOReturnNotReady;
 	IOLockLock(fDMALock);
 	IOReturn err = kIOReturnNotReady;
@@ -520,13 +532,14 @@ MinkarAMDGPU::mapSystemMemory(IOMemoryDescriptor *m, uint64_t *gpuAddress)
 {
 	uint64_t offset, size = (m->getLength() + 4095) & ~4095ULL;
 
-	if (!fGART.on)
+	if (!gartOn())
 		return kIOReturnUnsupported;
 	if (size == 0 || size > fGARTPages.size)
 		return kIOReturnBadArgument;
 	IOLockLock(fVRAMLock);
 	bool have = minkar_vram_alloc(&fGARTPages, size, 4096, &offset) == 0;
-	bool mapped = have && MinkarAMDGARTMap(&fGART, (uint32_t)(offset / 4096), m, gpuAddress);
+	bool mapped = have && (fNV != NULL ? nvGARTMap((uint32_t)(offset / 4096), m, gpuAddress) :
+	    MinkarAMDGARTMap(&fGART, (uint32_t)(offset / 4096), m, gpuAddress));
 	if (have && !mapped)
 		minkar_vram_free(&fGARTPages, offset, size);
 	IOLockUnlock(fVRAMLock);
@@ -536,11 +549,14 @@ MinkarAMDGPU::mapSystemMemory(IOMemoryDescriptor *m, uint64_t *gpuAddress)
 void
 MinkarAMDGPU::unmapSystemMemory(uint64_t gpuAddress, uint64_t size)
 {
-	uint64_t offset = gpuAddress - fGART.start;
+	uint64_t offset = gpuAddress - (fNV != NULL ? nvGARTStart() : fGART.start);
 
 	size = (size + 4095) & ~4095ULL;
 	IOLockLock(fVRAMLock);
-	MinkarAMDGARTUnmap(&fGART, (uint32_t)(offset / 4096), (uint32_t)(size / 4096));
+	if (fNV != NULL)
+		nvGARTUnmap((uint32_t)(offset / 4096), (uint32_t)(size / 4096));
+	else
+		MinkarAMDGARTUnmap(&fGART, (uint32_t)(offset / 4096), (uint32_t)(size / 4096));
 	minkar_vram_free(&fGARTPages, offset, size);
 	IOLockUnlock(fVRAMLock);
 }
@@ -550,7 +566,7 @@ IOReturn
 MinkarAMDGPU::createSystemBuffer(uint64_t size, IOBufferMemoryDescriptor **memory,
     uint64_t *gpuAddress)
 {
-	if (!fGART.on)
+	if (!gartOn())
 		return kIOReturnUnsupported;
 	if (size == 0 || size > fGARTPages.size)
 		return kIOReturnBadArgument;
@@ -1196,6 +1212,8 @@ IOReturn
 MinkarAMDGPU::runGFX(uint64_t address, uint32_t dwords, unsigned vmid, uint64_t *ns,
     uint32_t *fault)
 {
+	if (fNavi23)	/* R4 */
+		return kIOReturnUnsupported;
 	if (fDMALock == NULL || fWindow == NULL || fVRAMLock == NULL || vmid >= kSIVMContexts)
 		return kIOReturnNotReady;
 	IOLockLock(fDMALock);
@@ -1252,6 +1270,8 @@ MinkarAMDGPU::vmFlush(unsigned vmid)
 IOReturn
 MinkarAMDGPU::createVM(unsigned *vmid)
 {
+	if (fNV != NULL)
+		return nvCreateVM(vmid);
 	if (fDMALock == NULL || fVRAMLock == NULL || fWindow == NULL || !fGART.on)
 		return kIOReturnNotReady;
 	IOLockLock(fDMALock);
@@ -1289,6 +1309,10 @@ MinkarAMDGPU::createVM(unsigned *vmid)
 void
 MinkarAMDGPU::destroyVM(unsigned vmid)
 {
+	if (fNV != NULL) {
+		nvDestroyVM(vmid);
+		return;
+	}
 	if (vmid == 0 || vmid >= kSIVMContexts || fDMALock == NULL)
 		return;
 	IOLockLock(fDMALock);
@@ -1338,6 +1362,8 @@ IOReturn
 MinkarAMDGPU::vmMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset,
     IOMemoryDescriptor *memory)
 {
+	if (fNV != NULL)
+		return nvMap(vmid, va, bytes, offset, memory);
 	if (vmid == 0 || vmid >= kSIVMContexts || !si_vm_range_ok(va, bytes))
 		return kIOReturnBadArgument;
 	IOLockLock(fDMALock);
@@ -1396,6 +1422,10 @@ MinkarAMDGPU::vmMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset,
 void
 MinkarAMDGPU::vmUnmap(unsigned vmid, uint64_t va, uint64_t bytes)
 {
+	if (fNV != NULL) {
+		nvUnmap(vmid, va, bytes);
+		return;
+	}
 	if (vmid == 0 || vmid >= kSIVMContexts || !si_vm_range_ok(va, bytes))
 		return;
 	IOLockLock(fDMALock);
@@ -1520,6 +1550,7 @@ MinkarAMDGPU::stop(IOService *provider)
 void
 MinkarAMDGPU::free()
 {
+	nvEngineStop();
 	OSSafeReleaseNULL(fPSPMap);
 	minkar_atom_close(fAtom);
 	MinkarAMDFreeVBIOS(fBIOS);

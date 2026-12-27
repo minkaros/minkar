@@ -52,6 +52,7 @@
 struct minkar_atom;
 struct MinkarNVInterrupts;
 struct CopyRing;
+struct MinkarNVEngine;
 struct amd_nv_gart_layout;
 
 class MinkarAMDGPU : public IOService
@@ -112,6 +113,9 @@ public:
 	/* The display shows bytes of VRAM at offset from its next vertical
 	 * blank (0, 0: its framebuffer again); ns: how long it took. */
 	IOReturn flip(uint64_t offset, uint64_t bytes, uint64_t *ns);
+	/* Navi 23's clients are its checks alone, for now: administrators
+	 * that open it with kMinkarNVCheckClient. */
+	bool checksOnly() { return fNavi23; }
 
 private:
 	void dmaSelfTest();
@@ -169,6 +173,22 @@ private:
 	IOReturn nvLoadGFXFirmware();
 	IOReturn nvCopyTest(bool interrupts, bool clients);
 	bool nvIsolationTest(struct CopyRing *r, const struct amd_nv_gart_layout *layout, volatile uint8_t *vram);
+	/* Its clients (MinkarAMDNVEngine.cpp). */
+	IOReturn nvEngineStart();
+	void nvEngineStop();
+	IOReturn nvRun(uint32_t *w, unsigned n);
+	IOReturn nvCopy(uint64_t dst, uint64_t src, uint64_t bytes, uint64_t *ns);
+	bool nvGARTMap(uint32_t first, IOMemoryDescriptor *memory, uint64_t *gpuAddress);
+	void nvGARTUnmap(uint32_t first, uint32_t count);
+	uint64_t nvGARTStart();
+	uint64_t nvNewTable();
+	void nvFreeTables(uint64_t table, unsigned level);
+	volatile uint64_t *nvEntry(unsigned vmid, uint64_t va, bool make);
+	IOReturn nvCreateVM(unsigned *vmid);
+	void nvDestroyVM(unsigned vmid);
+	IOReturn nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset, IOMemoryDescriptor *memory);
+	void nvUnmap(unsigned vmid, uint64_t va, uint64_t bytes);
+	bool gartOn() { return fGART.on || fNV != NULL; }
 	bool nvInterruptsOn(struct MinkarNVInterrupts *in);
 	void nvInterruptsOff();
 	bool nvInterruptFilter(IOFilterInterruptEventSource *source);
@@ -176,6 +196,7 @@ private:
 	static void pspThread(void *gpu, wait_result_t);
 	uint32_t		fPSPFence;
 	bool			fNavi23;
+	struct MinkarNVEngine *	fNV;		/* on for clients, or NULL */
 	IOMemoryMap *		fPSPMap;	/* its region of VRAM */
 	uint64_t		fPSPOffset;
 

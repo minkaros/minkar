@@ -262,6 +262,22 @@ nv_vm_pte_vram(const struct amd_nv_gart_layout *l, uint64_t offset, bool executa
 	    NV_PTE_WRITEABLE | (executable ? NV_PTE_EXECUTABLE : 0) | NV_PTE_MTYPE(NV_MTYPE_UC);
 }
 
+/* A page of system memory for a client, by its physical address: snooped,
+ * and never commands. */
+static inline uint64_t
+nv_vm_pte_system(uint64_t physical)
+{
+	return (physical & 0x0000fffffffff000ull) | NV_PTE_VALID | NV_PTE_SYSTEM | NV_PTE_SNOOPED |
+	    NV_PTE_READABLE | NV_PTE_WRITEABLE | NV_PTE_MTYPE(NV_MTYPE_UC);
+}
+
+/* The offset in VRAM of the table a directory's entry names; ~0 for none. */
+static inline uint64_t
+nv_vm_pde_table(const struct amd_nv_gart_layout *l, uint64_t pde)
+{
+	return (pde & NV_PTE_VALID) == 0 ? ~0ull : (pde & 0x0000fffffffff000ull) - l->vram_offset;
+}
+
 /* A directory's entry: the table below it, by its offset in VRAM. */
 static inline uint64_t
 nv_vm_pde(const struct amd_nv_gart_layout *l, uint64_t table)

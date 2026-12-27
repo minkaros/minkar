@@ -86,6 +86,8 @@
  *   minkar-gputest [-g GPU] -e		whether VRAM mapped from the user
  *					client can be shared as a Mach memory
  *					entry (IOSurfaces in VRAM)
+ *   minkar-gputest [-g GPU] -n		a GPU still being brought up, as
+ *					its clients use it (nvclients.c)
  */
 
 #include <IOKit/IOKitLib.h>
@@ -102,6 +104,8 @@
 
 #include "MinkarAMDGPUInterface.h"
 #include "amdgpu/amd_si_gfx.h"
+
+int nvClients(io_service_t gpu);
 
 static int failures;
 
@@ -315,13 +319,13 @@ int
 main(int argc, char **argv)
 {
 	unsigned gpu = 0, megabytes = 8;
-	int list = 0, entry = 0, vram = 0, gfx = 0, vm = 0, priv = 0, compute = 0, c;
+	int list = 0, entry = 0, vram = 0, clients = 0, gfx = 0, vm = 0, priv = 0, compute = 0, c;
 	unsigned childID = 0;
 	int childFD = -1;
 	const char *regs = NULL, *auxSpec = NULL, *i2cSpec = NULL, *modeSpec = NULL, *writes = NULL;
 	char detail[256];
 
-	while ((c = getopt(argc, argv, "g:m:lr:evV:F:a:i:s:cupkw:")) != -1)
+	while ((c = getopt(argc, argv, "g:m:lr:evV:F:a:i:s:cupkw:n")) != -1)
 		switch (c) {
 		case 'g': gpu = (unsigned)strtoul(optarg, NULL, 0); break;
 		case 'm': megabytes = (unsigned)strtoul(optarg, NULL, 0); break;
@@ -337,6 +341,7 @@ main(int argc, char **argv)
 		case 'k': compute = 1; break;
 		case 'w': writes = optarg; break;
 		case 'v': vram = 1; break;
+		case 'n': clients = 1; break;
 		case 'V': childID = (unsigned)strtoul(optarg, NULL, 0); break;
 		case 'F': childFD = (int)strtol(optarg, NULL, 0); break;
 		default:
@@ -374,6 +379,9 @@ main(int argc, char **argv)
 		check(0, "find the GPU", detail);
 		return failures;
 	}
+
+	if (clients)
+		return nvClients(service);
 
 	io_connect_t conn;
 	kern_return_t kr = IOServiceOpen(service, mach_task_self(), 0, &conn);

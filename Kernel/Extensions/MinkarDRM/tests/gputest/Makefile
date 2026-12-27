@@ -11,7 +11,7 @@ WARNS ?= 2
 MK_PIE = no
 MK_DEBUG_FILES = no
 PROG =	minkar-gputest
-SRCS =	gputest.c
+SRCS =	gputest.c nvclients.c
 MAN =
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-Wno-nullability-completeness -Wno-incompatible-sysroot -I${.CURDIR:H:H}

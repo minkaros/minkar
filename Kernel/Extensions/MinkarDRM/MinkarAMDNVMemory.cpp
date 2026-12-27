@@ -38,6 +38,7 @@
 #include <libkern/OSAtomic.h>
 #include "MinkarAMDGPU.h"
 #include "MinkarAMDFirmware.h"
+#include "MinkarAMDNV.h"
 #include "amd_nv_gart.h"
 #include "amd_nv_sdma.h"
 #include "amd_nv_ih.h"
@@ -47,20 +48,12 @@
 #define LOG(fmt, ...)	IOLog("MinkarAMDGPU: memory: " fmt "\n", ##__VA_ARGS__)
 
 enum {
-	/* VRAM in the CPU's window, past the PSP's region. */
-	kNVTableOffset = 176 << 20,
-	kNVGARTBytes = 512 << 20,
-	kNVTableBytes = kNVGARTBytes / 4096 * 8,
-	kNVScratchOffset = kNVTableOffset + kNVTableBytes,
-	/* The copy engine's ring, what it writes for the CPU, and the check's
-	 * two buffers, past the table. */
-	kNVRingOffset = 180 << 20, kNVRingWords = 1024,
-	kNVWritebackOffset = kNVRingOffset + 4096,
+	/* The check's two buffers, past the engine's own (MinkarAMDNV.h). */
 	kNVFromOffset = 184 << 20, kNVToOffset = 188 << 20,
 	kNVCopyBytes = 1 << 20,
 	/* System memory in the table: the copies' buffer, the interrupt ring,
 	 * its write pointer's page and the bus's dummy page. */
-	kNVIHOffset = kNVCopyBytes, kNVIHBytes = 64 << 10,
+	kNVIHOffset = kNVCopyBytes,
 	kNVIHWritebackOffset = kNVIHOffset + kNVIHBytes,
 	kNVIHDummyOffset = kNVIHWritebackOffset + 4096,
 	kNVSystemBytes = kNVIHDummyOffset + 4096,
@@ -131,6 +124,8 @@ MinkarAMDGPU::nvHubTest(bool both)
 	struct amd_nv_gart_layout layout;
 	bool good = true;
 
+	if (fNV != NULL)
+		return kIOReturnBusy;
 	if (fWindow == NULL || kNVScratchOffset + 4096ULL > fWindow->getLength())
 		return kIOReturnNoSpace;
 	Recorder *r = (Recorder *)IOMallocZero(sizeof(*r));
@@ -419,15 +414,6 @@ MinkarAMDGPU::nvIsolationTest(CopyRing *r, const struct amd_nv_gart_layout *layo
 	return good;
 }
 
-/* What the interrupt handler and the check share. */
-struct MinkarNVInterrupts {
-	struct amd_nv_io io;
-	volatile uint32_t *ring, *writeback;
-	IOLock *lock;
-	uint32_t rptr;
-	uint64_t interrupts, traps, others, overflows;
-};
-
 static void
 countEntry(const struct nv_ih_entry *e, void *info)
 {
@@ -566,6 +552,8 @@ MinkarAMDGPU::nvCopyTest(bool interrupts, bool clients)
 	struct amd_nv_gart_layout layout;
 	IOReturn err = kIOReturnNoMemory;
 
+	if (fNV != NULL)	/* the engine is on, for clients */
+		return kIOReturnBusy;
 	if (!(readReg(mmNV_RLC_RLCS_BOOTLOAD_STATUS) & NV_RLC_RLCS_BOOTLOAD_STATUS__BOOTLOAD_COMPLETE_MASK))
 		return kIOReturnNotReady;
 	if (fWindow == NULL || (uint64_t)kNVClientOffset + 2 * kNVClientBytes > fWindow->getLength())

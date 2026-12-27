@@ -189,6 +189,18 @@ nv_sdma_indirect(uint32_t w[13], uint32_t next, unsigned vmid, uint64_t at, uint
 	return n;
 }
 
+/* A value in every word of a range, at most 4 MB (sdma_v5_2_emit_fill_buffer). */
+static inline unsigned
+nv_sdma_fill(uint32_t w[5], uint64_t to, uint32_t value, uint32_t bytes)
+{
+	w[0] = 11;	/* SDMA_OP_CONST_FILL, words */
+	w[1] = (uint32_t)to;
+	w[2] = (uint32_t)(to >> 32);
+	w[3] = value;
+	w[4] = bytes - 1;
+	return 5;
+}
+
 /* sdma_v5_2_set_trap_irq_state. */
 static inline void
 nv_sdma_trap_enable(const struct amd_nv_io *io, int on)
