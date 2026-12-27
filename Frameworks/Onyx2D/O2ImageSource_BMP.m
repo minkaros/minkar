@@ -79,9 +79,17 @@ static uint32 get32le(void)
    return z + (get16le() << 16);
 }
 
-static void skip(int n)
+/* Minkar: a negative count (a data offset inside the headers) took the
+   pointer before the data, and get8 read there; one past the end left
+   the data. Skipping back is refused; forward stops at the end. */
+static int skip(int n)
 {
-      img_buffer += n;
+   if (n < 0)
+      return 0;
+   if (n > img_buffer_end - img_buffer)
+      n = (int)(img_buffer_end - img_buffer);
+   img_buffer += n;
+   return 1;
 }
 
 static uint8 compute_y(int r, int g, int b)
@@ -298,7 +306,10 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
          if (hsz != 12) get8();
          pal[i][3] = 255;
       }
-      skip(offset - 14 - hsz - psize * (hsz == 12 ? 3 : 4));
+      if (!skip(offset - 14 - hsz - psize * (hsz == 12 ? 3 : 4))) {
+         NSZoneFree(NULL,out);
+         return ep("bad offset", "Corrupt BMP");
+      }
       if (bpp == 4) width = (img_x + 1) >> 1;
       else if (bpp == 8) width = img_x;
       else return ep("bad bpp", "Corrupt BMP");
@@ -327,7 +338,10 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
       int rshift=0,gshift=0,bshift=0,ashift=0,rcount=0,gcount=0,bcount=0,acount=0;
       int z = 0;
       int easy=0;
-      skip(offset - 14 - hsz);
+      if (!skip(offset - 14 - hsz)) {
+         NSZoneFree(NULL,out);
+         return ep("bad offset", "Corrupt BMP");
+      }
       if (bpp == 24) width = 3 * img_x;
       else if (bpp == 16) width = 2*img_x;
       else /* bpp = 32 and pad = 0 */ width=0;
