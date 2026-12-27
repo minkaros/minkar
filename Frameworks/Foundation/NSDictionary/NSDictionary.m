@@ -466,13 +466,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return nil;
 }
 
+/* Minkar: as the documentation says, the dictionary as a property list,
+   like description (its keys in order), each value that has
+   descriptionWithLocale: described with the locale (an NSLocale or a
+   dictionary of its settings); at an indent, each level deeper by the
+   description's own step. Every kind of dictionary (the map table one
+   too) inherits it. */
 -(NSString *)descriptionWithLocale:locale {
    return [self descriptionWithLocale:locale indent:0];
 }
 
 -(NSString *)descriptionWithLocale:locale indent:(NSUInteger)indent {
-   NSUnimplementedMethod();
-   return [self description];
+   return [NSPropertyListWriter_vintage stringWithPropertyList:self locale:locale indent:indent];
 }
 
 
