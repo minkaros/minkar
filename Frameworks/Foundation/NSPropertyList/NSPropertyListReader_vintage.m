@@ -93,6 +93,11 @@ YES,YES,YES,YES,YES,YES,YES,YES,YES,YES,YES, NO, NO, NO, NO, NO,// 112
    return nil;
 }
 
+/* Minkar's own limit: dictionaries and arrays nest 512 levels at most,
+   as in the binary reader; releasing a property list nested a million
+   levels deep ran out of stack. */
+#define MAX_NESTING 512
+
 static inline void pushObject(NSPropertyListReader_vintage *self,id object){
    if(self->_stackSize>=self->_stackCapacity){
     self->_stackCapacity*=2;
@@ -159,6 +164,7 @@ static inline void appendByte(NSPropertyListReader_vintage *self,uint8_t c){
     EXPECT_SEPARATOR,
     EXPECT_EOF
    } expect=EXPECT_VAL;
+   int depth=0;
 
    for(_index=0;_index<_length;){
     uint8_t code=_bytes[_index++];
@@ -194,9 +200,10 @@ static inline void appendByte(NSPropertyListReader_vintage *self,uint8_t c){
        state=STATE_DATA_HINIBBLE;
       }
       else if(code=='{'){
-       if(expect!=EXPECT_VAL)
+       if(expect!=EXPECT_VAL || depth>=MAX_NESTING)
         return [self parseError:expect token:code info:info];
 
+       depth++;
        pushObject(self,[[NSMutableDictionary allocWithZone:NULL] init]);
        expect=EXPECT_KEY;
       }
@@ -238,12 +245,14 @@ static inline void appendByte(NSPropertyListReader_vintage *self,uint8_t c){
        if(![topObject(self) isKindOfClass:_dictionaryClass])
         return [self internalError:_dictionaryClass];
 
+       depth--;
        expect=(_stackSize==1)?EXPECT_EOF:EXPECT_SEPARATOR;
       }
       else if(code=='('){
-       if(expect!=EXPECT_VAL)
+       if(expect!=EXPECT_VAL || depth>=MAX_NESTING)
         return [self parseError:expect token:code info:info];
 
+       depth++;
        pushObject(self,[[NSMutableArray allocWithZone:NULL] init]);
        expect=EXPECT_VAL;
       }
@@ -289,6 +298,7 @@ static inline void appendByte(NSPropertyListReader_vintage *self,uint8_t c){
         [object release];
        }
 
+       depth--;
        expect=(_stackSize==1)?EXPECT_EOF:EXPECT_SEPARATOR;
       }
       else
