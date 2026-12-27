@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <minkar/stub.h>
 
 @interface CIContext ()
 -(CGImageRef)_createPixels:(CIImage *)image rect:(CGRect)rect;
@@ -33,6 +34,21 @@
    return [[[self alloc] initWithCGContext:cgContext options:options] autorelease];
 }
 
+/* Minkar: a context with no CGContext to draw into: it makes pixels, and
+   drawing (into the OpenGL context, or with the Metal device) is the
+   noisy stub in drawImage:inRect:fromRect:. */
++(CIContext *)contextWithCGLContext:(CGLContextObj)cglContext pixelFormat:(CGLPixelFormatObj)pixelFormat colorSpace:(CGColorSpaceRef)colorSpace options:(NSDictionary *)options {
+   return [[[self alloc] initWithCGContext:NULL options:options] autorelease];
+}
+
++(CIContext *)contextWithMTLDevice:(id<MTLDevice>)device {
+   return [self contextWithMTLDevice:device options:nil];
+}
+
++(CIContext *)contextWithMTLDevice:(id<MTLDevice>)device options:(NSDictionary *)options {
+   return [[[self alloc] initWithCGContext:NULL options:options] autorelease];
+}
+
 -(void)drawImage:(CIImage *)image atPoint:(CGPoint)atPoint fromRect:(CGRect)fromRect {
    CGRect inRect={{atPoint.x,atPoint.y},{fromRect.size.width,fromRect.size.height}};
    
@@ -43,8 +59,14 @@
    of its inputs) and drawn; image coordinates have their origin at the
    bottom left, as a context's. */
 -(void)drawImage:(CIImage *)image inRect:(CGRect)inRect fromRect:(CGRect)fromRect {
-   CGImageRef pixels=[self createCGImage:image fromRect:fromRect];
+   CGImageRef pixels;
 
+   if(_cgContext==NULL){
+    /* An OpenGL or Metal context: nothing to draw into. */
+    MINKAR_STUB();
+    return;
+   }
+   pixels=[self createCGImage:image fromRect:fromRect];
    if(pixels==NULL)
     return;
    CGContextDrawImage(_cgContext,inRect,pixels);
@@ -370,6 +392,18 @@ static CGImageRef createImageOfPixelBuffer(CVPixelBufferRef buffer) {
 
     case CIImageRecipeKernel:
      CIKernelDrawRecipe(self,recipe,bitmap,rect);
+     break;
+
+    case CIImageRecipeColor:{
+      CIColor   *color=recipe->_color;
+      CGColorRef fill=CGColorCreate([color colorSpace],[color components]);
+
+      if(fill!=NULL){
+       CGContextSetFillColorWithColor(bitmap,fill);
+       CGContextFillRect(bitmap,CGRectMake(0,0,CGBitmapContextGetWidth(bitmap),CGBitmapContextGetHeight(bitmap)));
+       CGColorRelease(fill);
+      }
+     }
      break;
 
     case CIImageRecipePixelBuffer:{

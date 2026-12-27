@@ -31,12 +31,25 @@ CORE_IMAGE_EXPORT NSString *const kCIImageRepresentationSemanticSegmentationTeet
 
 
 @class CIImage, NSDictionary;
+@protocol MTLDevice;
+
+/* OpenGL's context and pixel format (OpenGL's CGLTypes.h). */
+typedef struct _CGLContextObject *CGLContextObj;
+typedef struct _CGLPixelFormatObject *CGLPixelFormatObj;
 
 @interface CIContext : NSObject {
     CGContextRef _cgContext;
 }
 
 + (CIContext *)contextWithCGContext:(CGContextRef)cgContext options:(NSDictionary *)options;
+/* Minkar: contexts for an OpenGL context and for a Metal device. They
+   make images into pixels (createCGImage:fromRect:,
+   render:toCVPixelBuffer:) as any context does, on the processor;
+   drawing into the OpenGL context or with the device is not done, and
+   drawImage: says so in the log. */
++ (CIContext *)contextWithCGLContext:(CGLContextObj)cglContext pixelFormat:(CGLPixelFormatObj)pixelFormat colorSpace:(CGColorSpaceRef)colorSpace options:(NSDictionary *)options API_DEPRECATED("OpenGL", macos(10.6, 10.14));
++ (CIContext *)contextWithMTLDevice:(id<MTLDevice>)device API_AVAILABLE(macos(10.11));
++ (CIContext *)contextWithMTLDevice:(id<MTLDevice>)device options:(NSDictionary *)options API_AVAILABLE(macos(10.11));
 
 - (void)drawImage:(CIImage *)image atPoint:(CGPoint)atPoint fromRect:(CGRect)fromRect;
 - (void)drawImage:(CIImage *)image inRect:(CGRect)inRect fromRect:(CGRect)fromRect;
