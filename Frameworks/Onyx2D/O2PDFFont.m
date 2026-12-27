@@ -4,6 +4,7 @@
 #import <Onyx2D/O2Font.h>
 #import <Onyx2D/O2Encoding.h>
 #import "O2PDFCharWidths.h"
+#import <Foundation/NSMapTable.h>
 #include <stdlib.h>
 #include <stdint.h>
 
@@ -65,8 +66,8 @@ static NSString *hexText(const char **p,const char *end,int *byteCount){
    return [NSString stringWithCharacters:units length:count];
 }
 
-/* Minkar: a composite font's widths (W) and text (ToUnicode) for its
-   codes. Its codes are looked up two bytes at a time (decodeBytes:), so
+/* Minkar: a composite font's text (ToUnicode) for its codes (its widths,
+   W, below, the same way). Its codes are looked up two bytes at a time (decodeBytes:), so
    only codes up to 0xFFFF are ever read; a later entry replaces an
    earlier one. Each entry gave each of its codes again: a range gives up
    to 65536, and a W or a CMap of 20000 ranges over the same codes (a few
@@ -275,6 +276,156 @@ static BOOL O2PDFParseToUnicode(NSData *data,unichar *unicode){
    return mapped;
 }
 
+/* Minkar: W's widths (PDF 1.7, 9.7.4.3): "c [w1 w2 ...]" gives codes from
+   c on, one a number; "c1 c2 w" gives c1 to c2 one width (at most 65536
+   codes from c1, as before). A later entry replaces an earlier one, and
+   an element that is not a number gives no width: the code keeps an
+   earlier entry's. Only codes up to 0xFFFF are looked up. A list may be
+   named by many entries through a reference ("/W [0 9 0 R 0 9 0 R ...]",
+   9 0 obj a list of 65536 numbers): each entry went through the whole
+   list again, and 20000 of them (a few hundred KB) went through over a
+   thousand million elements. Each list is now read once, into a bit for
+   each element that is a number, and the entries, from the last back,
+   take 64 codes at a time those their list has a number for and no later
+   entry gave: at most 1024 words an entry. */
+typedef struct {
+   O2PDFArray *list;      /* nil: a range of one width */
+   size_t      listIndex;
+   int64_t     delta;     /* the list's element for code c is c + delta */
+   uint32_t    low,high;  /* within 0..0xFFFF */
+   O2PDFReal   width;
+} O2PDFWidthEntry;
+
+typedef struct {
+   O2PDFArray *list;
+   uint64_t   *numbers;   /* a bit for each element that is a number */
+   int64_t     count;
+} O2PDFWidthList;
+
+/* 64 bits of a list's numbers from element start on (0 outside it). */
+static uint64_t widthListBits(const O2PDFWidthList *list,int64_t start){
+   int64_t  words=(list->count+63)/64;
+   uint64_t low,high;
+
+   if(start<=-64 || start>=list->count)
+    return 0;
+   if(start<0)
+    return list->numbers[0]<<(-start);
+   low=list->numbers[start>>6]>>(start&63);
+   high=((start&63)!=0 && (start>>6)+1<words)?list->numbers[(start>>6)+1]<<(64-(start&63)):0;
+   return low|high;
+}
+
+static void O2PDFReadWidths(O2PDFArray *w,NSMutableDictionary *result){
+   unsigned         i=0,count=[w count];
+   O2PDFWidthEntry *entries=NULL;
+   O2PDFWidthList  *lists=NULL;
+   size_t           entryCount=0,listCount=0;
+   uint64_t        *notGiven;
+   NSMapTable      *seen;
+
+   if(count==0)
+    return;
+   seen=NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,NSIntegerMapValueCallBacks,0);
+   /* At most one entry for each two elements of W, one list for each. */
+   entries=calloc(count/2+1,sizeof(O2PDFWidthEntry));
+   lists=calloc(count/2+1,sizeof(O2PDFWidthList));
+   notGiven=malloc((O2PDFTwoByteCodes/64)*sizeof(uint64_t));
+   if(entries==NULL || lists==NULL || notGiven==NULL)
+    goto done;
+
+   while(i<count){
+    O2PDFInteger first,last;
+    O2PDFArray  *list;
+    O2PDFReal    width;
+
+    if(![w getIntegerAtIndex:i value:&first])
+     break;
+    if([w getArrayAtIndex:i+1 value:&list]){
+     /* Code (unsigned)first+k is element k, as before (the sum wraps). */
+     uint32_t base=(uint32_t)first;
+     int64_t  delta=(base<O2PDFTwoByteCodes)?-(int64_t)base:(int64_t)(UINT64_C(4294967296)-base);
+     int64_t  elements=[list count],low=(delta<0)?-delta:0,high=elements-1-delta;
+     size_t   l;
+
+     if(high>O2PDFTwoByteCodes-1)
+      high=O2PDFTwoByteCodes-1;
+     if(elements>0 && low<=high){
+      /* The map holds each list's index plus one. */
+      l=(size_t)NSMapGet(seen,list);
+      if(l!=0)
+       l--;
+      else {
+       l=listCount;
+       lists[l].list=list;
+       lists[l].count=elements;
+       if((lists[l].numbers=calloc((size_t)(elements+63)/64,sizeof(uint64_t)))==NULL)
+        break;
+       for(int64_t k=0;k<elements;k++)
+        if([list getNumberAtIndex:(unsigned)k value:&width])
+         lists[l].numbers[k>>6]|=UINT64_C(1)<<(k&63);
+       listCount++;
+       NSMapInsert(seen,list,(void *)(uintptr_t)listCount);
+      }
+      entries[entryCount++]=(O2PDFWidthEntry){ lists[l].list,l,delta,(uint32_t)low,(uint32_t)high,0 };
+     }
+     i+=2;
+    }
+    else if([w getIntegerAtIndex:i+1 value:&last] && [w getNumberAtIndex:i+2 value:&width]){
+     /* CIDs first to last, at most 65536 of them, as before; the
+        negative ones were never looked up. */
+     int64_t low=(first<0)?0:first,high=((int64_t)last<(int64_t)first+65535)?last:(int64_t)first+65535;
+
+     if(high>O2PDFTwoByteCodes-1)
+      high=O2PDFTwoByteCodes-1;
+     if(low<=high)
+      entries[entryCount++]=(O2PDFWidthEntry){ nil,0,0,(uint32_t)low,(uint32_t)high,width };
+     i+=3;
+    }
+    else
+     break;
+   }
+
+   for(size_t c=0;c<O2PDFTwoByteCodes/64;c++)
+    notGiven[c]=~UINT64_C(0);
+   for(size_t e=entryCount;e-->0;){
+    O2PDFWidthEntry *entry=entries+e;
+    O2PDFWidthList  *list=NULL;
+    NSNumber        *rangeWidth=nil;
+
+    if(entry->list!=nil)
+     list=lists+entry->listIndex;
+    else
+     rangeWidth=[NSNumber numberWithDouble:entry->width/1000.0];
+    for(uint32_t word=entry->low/64;word<=entry->high/64;word++){
+     uint32_t first=word*64,from=(entry->low>first)?entry->low-first:0,to=(entry->high<first+63)?entry->high-first:63;
+     uint64_t mask=((to==63)?~UINT64_C(0):((UINT64_C(1)<<(to+1))-1))&~((UINT64_C(1)<<from)-1);
+     uint64_t take;
+
+     if(list!=NULL)
+      mask&=widthListBits(list,(int64_t)first+entry->delta);
+     take=notGiven[word]&mask;
+     notGiven[word]&=~take;
+     for(;take!=0;take&=take-1){
+      uint32_t  code=first+(uint32_t)__builtin_ctzll(take);
+      O2PDFReal width=0;
+
+      if(list!=NULL)
+       [list->list getNumberAtIndex:(unsigned)(code+entry->delta) value:&width];
+      [result setObject:(list!=NULL)?[NSNumber numberWithDouble:width/1000.0]:rangeWidth forKey:[NSNumber numberWithUnsignedInt:code]];
+     }
+    }
+   }
+
+done:
+   for(size_t l=0;l<listCount;l++)
+    free(lists[l].numbers);
+   free(lists);
+   free(entries);
+   free(notGiven);
+   NSFreeMapTable(seen);
+}
+
 @implementation O2PDFFont
 
 /* Minkar: a composite font (PDF 1.7, 9.7): its descendant CIDFont's
@@ -299,37 +450,8 @@ static BOOL O2PDFParseToUnicode(NSData *data,unichar *unicode){
    _baseFont=baseFont;
    [cidFont getNumberForKey:"DW" value:&dw];
    _defaultWidth=dw/1000.0;
-   if([cidFont getArrayForKey:"W" value:&w]){
-    unsigned         i=0,count=[w count];
-    O2PDFCodeEntries entries={ NULL,0,0 };
-
-    while(i<count){
-     O2PDFInteger first,last;
-     O2PDFArray  *list;
-     O2PDFReal    width;
-
-     if(![w getIntegerAtIndex:i value:&first])
-      break;
-     if([w getArrayAtIndex:i+1 value:&list]){
-      for(unsigned k=0;k<[list count];k++)
-       if([list getNumberAtIndex:k value:&width])
-        codeEntriesAdd(&entries,(unsigned)first+k,(unsigned)first+k,[NSNumber numberWithDouble:width/1000.0],NO);
-      i+=2;
-     }
-     else if([w getIntegerAtIndex:i+1 value:&last] && [w getNumberAtIndex:i+2 value:&width]){
-      /* CIDs first to last, at most 65536 of them, as before; the
-         negative ones were never looked up. */
-      int64_t low=(first<0)?0:first,high=((int64_t)last<(int64_t)first+65535)?last:(int64_t)first+65535;
-
-      if(low<=high)
-       codeEntriesAdd(&entries,(low<O2PDFTwoByteCodes)?(uint32_t)low:O2PDFTwoByteCodes,(high<O2PDFTwoByteCodes)?(uint32_t)high:O2PDFTwoByteCodes-1,[NSNumber numberWithDouble:width/1000.0],NO);
-      i+=3;
-     }
-     else
-      break;
-    }
-    codeEntriesGiveOut(&entries,_cidWidths);
-   }
+   if([cidFont getArrayForKey:"W" value:&w])
+    O2PDFReadWidths(w,_cidWidths);
    if([cidFont getStreamForKey:"CIDToGIDMap" value:&map])
     _cidToGID=[[map data] retain];
    else if([cidFont getNameForKey:"CIDToGIDMap" value:&mapName])
