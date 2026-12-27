@@ -121,6 +121,8 @@ static const CGFloat kSidebarWidth = 150, kFindBarHeight = 34, kThumbHeight = 12
     [_search setAutoresizingMask:NSViewMinXMargin];
     [_search setTarget:self];
     [_search setAction:@selector(findNext:)];
+    /* Each search goes on to the next place: at Return, not as one types. */
+    [_search setSendsWholeSearchString:YES];
     [_search setDelegate:self];
     [_findBar addSubview:_search];
     _findStatus = [[NSTextField alloc] initWithFrame:NSMakeRect(12, 9, NSWidth(b) - 290, 16)];
