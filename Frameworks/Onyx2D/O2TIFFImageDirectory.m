@@ -27,9 +27,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (id)initWithData:(NSData *)data;
 
 // Data access methods for libtiff
-- (int)write:(tdata_t)data size:(tsize_t)size;
-- (int)read:(tdata_t)data size:(tsize_t)size;
-- (toff_t)seek:(tsize_t)offset whence:(int)whence;
+- (tsize_t)write:(tdata_t)data size:(tsize_t)size;
+- (tsize_t)read:(tdata_t)data size:(tsize_t)size;
+- (toff_t)seek:(toff_t)offset whence:(int)whence;
 - (int)map:(tdata_t *)data size:(toff_t *)size;
 - (void)unmap:(tdata_t)data size:(toff_t)size;
 - (toff_t)size;
@@ -94,42 +94,53 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 	[super dealloc];
 }
 
-- (int)write:(tdata_t)data size:(tsize_t)size
+- (tsize_t)write:(tdata_t)data size:(tsize_t)size
 {
 	return 0;
 }
 
-- (int)read:(tdata_t)data size:(tsize_t)size
+/* Minkar: the position is never past the end (seek refuses it), and what
+   is copied is what is left: after a seek that failed the position was
+   (toff_t)-1, and the copy started one byte before the data. */
+- (tsize_t)read:(tdata_t)data size:(tsize_t)size
 {
-	int bytesCount = MIN(size, [_data length] - _currentOffset);
-	memcpy(data, [_data bytes]+_currentOffset, bytesCount);
-	_currentOffset += bytesCount;
-	return bytesCount;
+	toff_t length = [_data length];
+	toff_t count;
+
+	if (size <= 0 || _currentOffset >= length)
+		return 0;
+	count = MIN((toff_t)size, length - _currentOffset);
+	memcpy(data, (const uint8_t *)[_data bytes] + _currentOffset, (size_t)count);
+	_currentOffset += count;
+	return (tsize_t)count;
 }
 
--(toff_t)seek:(tsize_t)offset whence:(int)whence
+/* lseek's meaning (SEEK_END counts from the end, it was one byte short); a
+   position before the start or past the end is refused, and the position
+   stays where it was. */
+-(toff_t)seek:(toff_t)offset whence:(int)whence
 {
-	/*
-	If whence is SEEK_SET, the offset is set to offset bytes.
-	If whence is SEEK_CUR, the offset is set to its current location plus offset bytes.
-	If whence is SEEK_END, the offset is set to the size of the file plus offset bytes.
-	*/
+	toff_t length = [_data length];
+	toff_t base;
+
 	switch(whence) {
 		case SEEK_SET:
-			_currentOffset = offset;
+			base = 0;
 			break;
 		case SEEK_CUR:
-			_currentOffset += offset;
+			base = _currentOffset;
 			break;
 		case SEEK_END:
-			_currentOffset = [_data length] + offset - 1;
+			base = length;
 			break;
+		default:
+			return (toff_t)-1;
 	}
-	if (_currentOffset > [_data length]) {
-		_currentOffset = -1;
-	}
-
-	return _currentOffset; 
+	/* offset is a two's complement off_t carried in a toff_t. */
+	if ((int64_t)offset < 0 ? (toff_t)0 - offset > base : offset > length - base)
+		return (toff_t)-1;
+	_currentOffset = base + offset;
+	return _currentOffset;
 }
 
 - (int)map:(tdata_t *)data size:(toff_t *)size
