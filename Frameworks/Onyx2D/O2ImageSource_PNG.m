@@ -120,7 +120,12 @@ static bool png_chunks_are_in_file(const unsigned char *buffer, size_t length) {
         uint64_t size = (uint64_t)png_be32(buffer + at) + 12;
 
         if (size > length - at) {
-            NSLog(@"PNG chunk %.4s of %u bytes is not read: it passes the end of the file", (const char *)(buffer + at + 4), png_be32(buffer + at));
+            /* The type is copied: a %s reads up to a zero byte, past the
+               end of the file when the type is its last bytes. */
+            char type[5] = {0};
+
+            memcpy(type, buffer + at + 4, 4);
+            NSLog(@"PNG chunk %s of %u bytes is not read: it passes the end of the file", type, png_be32(buffer + at));
             return false;
         }
         if (memcmp(buffer + at + 4, "IEND", 4) == 0)
