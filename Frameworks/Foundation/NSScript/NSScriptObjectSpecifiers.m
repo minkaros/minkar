@@ -1029,14 +1029,17 @@ static void unsupported(NSString *what) {
 /* The specifier for an object specifier record. rangeContainer, when not
    nil, is the class of the objects a range's ends are in: the ends'
    container is "the current container" then. */
-static NSScriptObjectSpecifier *specifierFor(NSAppleEventDescriptor *descriptor, NSScriptClassDescription *rangeContainer) {
+#define NSMaximumSpecifierDepth 64
+
+static NSScriptObjectSpecifier *specifierFor(NSAppleEventDescriptor *descriptor, NSScriptClassDescription *rangeContainer, NSUInteger depth) {
     NSAppleEventDescriptor *record, *from, *data;
     NSScriptObjectSpecifier *container = nil;
     NSScriptClassDescription *containerClass;
     FourCharCode want, form;
     NSString *key;
 
-    if (descriptor == nil)
+    /* It comes from another program: what it nests has a bound. */
+    if (descriptor == nil || depth >= NSMaximumSpecifierDepth)
         return nil;
     if (descriptor.descriptorType == typeObjectSpecifier)
         record = [descriptor coerceToDescriptorType:typeAERecord] ?: descriptor;
@@ -1059,7 +1062,7 @@ static NSScriptObjectSpecifier *specifierFor(NSAppleEventDescriptor *descriptor,
         unsupported(@"a specifier inside a whose test");
         return nil;
     } else {
-        container = specifierFor(from, nil);
+        container = specifierFor(from, nil, depth + 1);
         if (container == nil)
             return nil;
         containerClass = container.keyClassDescription;
@@ -1125,8 +1128,8 @@ static NSScriptObjectSpecifier *specifierFor(NSAppleEventDescriptor *descriptor,
             key = elementKey(containerClass, want);
             if (key == nil)
                 return nil;
-            start = specifierFor([range descriptorForKeyword:NSAEKeyRangeStart], [containerClass classDescriptionForKey:key]);
-            stop = specifierFor([range descriptorForKeyword:NSAEKeyRangeStop], [containerClass classDescriptionForKey:key]);
+            start = specifierFor([range descriptorForKeyword:NSAEKeyRangeStart], [containerClass classDescriptionForKey:key], depth + 1);
+            stop = specifierFor([range descriptorForKeyword:NSAEKeyRangeStop], [containerClass classDescriptionForKey:key], depth + 1);
             return [[NSRangeSpecifier alloc] initWithContainerClassDescription:containerClass containerSpecifier:container key:key
                                                                 startSpecifier:start endSpecifier:stop];
         }
@@ -1156,7 +1159,7 @@ static NSScriptObjectSpecifier *specifierFor(NSAppleEventDescriptor *descriptor,
 @implementation NSScriptObjectSpecifier (NSAppleEventDescriptor)
 
 + (NSScriptObjectSpecifier *)objectSpecifierWithDescriptor:(NSAppleEventDescriptor *)descriptor {
-    return specifierFor(descriptor, nil);
+    return specifierFor(descriptor, nil, 0);
 }
 
 @end
