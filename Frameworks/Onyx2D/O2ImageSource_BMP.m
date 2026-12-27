@@ -15,7 +15,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2ColorSpace.h>
 #import <Onyx2D/O2Image.h>
 #import <assert.h>
-#include <string.h>
+#import <stdlib.h>
+#import <string.h>
 #import "O2ImageLimits.h"
 
 typedef unsigned char uint8;
@@ -36,17 +37,20 @@ enum
 };
 
 typedef unsigned char stbi_uc;
-static int32 img_x, img_y;
-static int img_n, img_out_n;
 
-static uint8  *out;
-static const uint8 *img_buffer, *img_buffer_end;
+/* Minkar: the reader's state is the decode's own (it was in globals, and
+   two decodes at once overwrote each other's), and every number of the
+   file is checked before it is used: the size of the image against what
+   the file holds and what can be made, offsets that go back into the
+   header, palettes. Counted in 64 bits. */
+typedef struct bmp_context {
+   const uint8 *buffer, *buffer_end;
+   int32        img_x, img_y;
+   int          img_n, img_out_n;
+} bmp_context;
 
-
-static char *failure_reason;
-static int e(char *str)
+static int e(const char *str)
 {
-   failure_reason = str;
    NSLog(@"BMP failure: %s",str);
    return 0;
 }
@@ -54,53 +58,47 @@ static int e(char *str)
    #define e(x,y)  e(x)
 #define ep(x,y)   (e(x,y),NULL)   
 
-static void start_mem(const uint8 *buffer, int len)
+static void start_mem(bmp_context *s, const uint8 *buffer, int len)
 {
-   img_buffer = buffer;
-   img_buffer_end = buffer+len;
+   s->buffer = buffer;
+   s->buffer_end = buffer+(len > 0 ? len : 0);
 }
 
-static int get8(void)
+static int get8(bmp_context *s)
 {
-   if (img_buffer < img_buffer_end)
-      return *img_buffer++;
+   if (s->buffer < s->buffer_end)
+      return *s->buffer++;
    return 0;
 }
 
 
-static int get16le(void)
+static int get16le(bmp_context *s)
 {
-   int z = get8();
-   return z + (get8() << 8);
+   int z = get8(s);
+   return z + (get8(s) << 8);
 }
 
-static uint32 get32le(void)
+static uint32 get32le(bmp_context *s)
 {
-   uint32 z = get16le();
-   return z + (get16le() << 16);
+   uint32 z = get16le(s);
+   return z + (get16le(s) << 16);
 }
 
-/* Minkar: a negative count (a data offset inside the headers) took the
-   pointer before the data, and get8 read there; one past the end left
-   the data. Skipping back is refused; forward stops at the end. */
-static int skip(int n)
+/* What is left of the file. */
+static int64_t remaining(bmp_context *s)
+{
+   return s->buffer_end - s->buffer;
+}
+
+/* Never backwards, never past the end. */
+static int skip(bmp_context *s, int64_t n)
 {
    if (n < 0)
       return 0;
-   if (n > img_buffer_end - img_buffer)
-      n = (int)(img_buffer_end - img_buffer);
-   img_buffer += n;
+   if (n > remaining(s))
+      n = remaining(s);
+   s->buffer += n;
    return 1;
-}
-
-/* Minkar: the rows must be in the file (the last may lack its padding):
-   with fewer bytes the image was made of zeros, as large as the header
-   said, from a file of a few bytes. */
-static int rows_are_in_file(int64_t rowBytes, int64_t rows)
-{
-   int64_t pad = (-rowBytes) & 3;
-
-   return (rows - 1) * (rowBytes + pad) + rowBytes <= img_buffer_end - img_buffer;
 }
 
 static uint8 compute_y(int r, int g, int b)
@@ -108,26 +106,26 @@ static uint8 compute_y(int r, int g, int b)
    return (uint8) (((r*77) + (g*150) +  (29*b)) >> 8);
 }
 
-static unsigned char *convert_format(unsigned char *data, int img_n, int req_comp)
+static unsigned char *convert_format(bmp_context *s, unsigned char *data, int img_n, int req_comp)
 {
-   uint i,j;
+   size_t i,j;
    unsigned char *good;
 
    if (req_comp == img_n) return data;
    assert(req_comp >= 1 && req_comp <= 4);
 
-   good = (unsigned char *) NSZoneMalloc(NULL,req_comp * img_x * img_y);
+   good = (unsigned char *) NSZoneMalloc(NULL,(size_t)req_comp * s->img_x * s->img_y);
    if (good == NULL) {
       NSZoneFree(NULL,data);
       return ep("outofmem", "Out of memory");
    }
 
-   for (j=0; j < img_y; ++j) {
-      unsigned char *src  = data + j * img_x * img_n   ;
-      unsigned char *dest = good + j * img_x * req_comp;
+   for (j=0; j < (size_t)s->img_y; ++j) {
+      unsigned char *src  = data + j * s->img_x * img_n   ;
+      unsigned char *dest = good + j * s->img_x * req_comp;
 
       #define COMBO(a,b)  ((a)*8+(b))
-      #define CASE(a,b)   case COMBO(a,b): for(i=0; i < img_x; ++i, src += a, dest += b)
+      #define CASE(a,b)   case COMBO(a,b): for(i=0; i < (size_t)s->img_x; ++i, src += a, dest += b)
 
       // convert source image with img_n components to one with req_comp components
       switch(COMBO(img_n, req_comp)) {
@@ -149,28 +147,30 @@ static unsigned char *convert_format(unsigned char *data, int img_n, int req_com
    }
 
    NSZoneFree(NULL,data);
-   img_out_n = req_comp;
+   s->img_out_n = req_comp;
    return good;
 }
 
-static int bmp_test(void)
+static int bmp_test(bmp_context *s)
 {
    int sz;
-   if (get8() != 'B') return 0;
-   if (get8() != 'M') return 0;
-   get32le(); // discard filesize
-   get16le(); // discard reserved
-   get16le(); // discard reserved
-   get32le(); // discard data offset
-   sz = get32le();
+   if (get8(s) != 'B') return 0;
+   if (get8(s) != 'M') return 0;
+   get32le(s); // discard filesize
+   get16le(s); // discard reserved
+   get16le(s); // discard reserved
+   get32le(s); // discard data offset
+   sz = get32le(s);
    if (sz == 12 || sz == 40 || sz == 56 || sz == 108) return 1;
    return 0;
 }
 
 int      stbi_bmp_test_memory      (stbi_uc *buffer, int len)
 {
-   start_mem(buffer, len);
-   return bmp_test();
+   bmp_context s;
+
+   start_mem(&s, buffer, len);
+   return bmp_test(&s);
 }
 
 // returns 0..31 for the highest set bit
@@ -213,60 +213,61 @@ static int shiftsigned(int v, int shift, int bits)
    return result;
 }
 
-static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
+static stbi_uc *bmp_load(bmp_context *s, int *x, int *y, int *comp, int req_comp)
 {
    unsigned int mr=0,mg=0,mb=0,ma=0;
    stbi_uc pal[256][4];
-   int psize=0,i,j,compress=0,width;
-   int bpp, flip_vertically, pad, target, offset, hsz;
-   if (get8() != 'B' || get8() != 'M') return ep("not BMP", "Corrupt BMP");
-   get32le(); // discard filesize
-   get16le(); // discard reserved
-   get16le(); // discard reserved
-   offset = get32le();
-   hsz = get32le();
+   stbi_uc *out;
+   int psize=0,i,j,compress=0;
+   int64_t width, rows, pad, offset, hsz;
+   int bpp, flip_vertically, target;
+   if (get8(s) != 'B' || get8(s) != 'M') return ep("not BMP", "Corrupt BMP");
+   get32le(s); // discard filesize
+   get16le(s); // discard reserved
+   get16le(s); // discard reserved
+   offset = get32le(s);
+   hsz = get32le(s);
    if (hsz != 12 && hsz != 40 && hsz != 56 && hsz != 108) return ep("unknown BMP", "BMP type not supported: unknown");
-   failure_reason = "bad BMP";
    if (hsz == 12) {
-      img_x = get16le();
-      img_y = get16le();
+      s->img_x = get16le(s);
+      s->img_y = get16le(s);
    } else {
-      img_x = get32le();
-      img_y = get32le();
+      s->img_x = (int32)get32le(s);
+      s->img_y = (int32)get32le(s);
    }
-   if (get16le() != 1) return 0;
-   bpp = get16le();
+   if (get16le(s) != 1) return 0;
+   bpp = get16le(s);
    if (bpp == 1) return ep("monochrome", "BMP type not supported: 1-bit");
-   flip_vertically = img_y > 0;
-   /* Minkar: abs(INT32_MIN) stays negative. */
-   if (img_y == INT32_MIN) return ep("too large", "Corrupt BMP");
-   img_y = abs(img_y);
-   /* Minkar: target * img_x * img_y was an int: large sizes wrapped to a
-      small buffer, and the pixels were written past it. */
-   if (!O2ImageSizeIsDecodable(img_x, img_y)) return ep("too large", "Corrupt BMP");
+   /* The depths this reader decodes; any other wrote nothing or misread. */
+   if (bpp != 4 && bpp != 8 && bpp != 16 && bpp != 24 && bpp != 32) return ep("bad bpp", "Corrupt BMP");
+   /* A height of INT_MIN has no positive value. */
+   if (s->img_y == INT32_MIN) return ep("bad size", "Corrupt BMP");
+   flip_vertically = s->img_y > 0;
+   s->img_y = abs(s->img_y);
+   if (!O2ImageSizeIsDecodable(s->img_x, s->img_y)) return ep("bad size", "BMP too large, or empty");
    if (hsz == 12) {
       if (bpp < 24)
-         psize = (offset - 14 - 24) / 3;
+         psize = (int)((offset - 14 - 24) / 3);
    } else {
-      compress = get32le();
+      compress = get32le(s);
       if (compress == 1 || compress == 2) return ep("BMP RLE", "BMP type not supported: RLE");
-      get32le(); // discard sizeof
-      get32le(); // discard hres
-      get32le(); // discard vres
-      get32le(); // discard colorsused
-      get32le(); // discard max important
+      get32le(s); // discard sizeof
+      get32le(s); // discard hres
+      get32le(s); // discard vres
+      get32le(s); // discard colorsused
+      get32le(s); // discard max important
       if (hsz == 40 || hsz == 56) {
          if (hsz == 56) {
-            get32le();
-            get32le();
-            get32le();
-            get32le();
+            get32le(s);
+            get32le(s);
+            get32le(s);
+            get32le(s);
          }
          if (bpp == 16 || bpp == 32) {
             mr = mg = mb = ma = 0;
             if (compress == 0) {
                if (bpp == 32) {
-                  ma = 0xff << 24;
+                  ma = 0xffu << 24;
                   mr = 0xff << 16;
                   mg = 0xff <<  8;
                   mb = 0xff <<  0;
@@ -276,9 +277,9 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
                   mb = 31 <<  0;
                }
             } else if (compress == 3) {
-               mr = get32le();
-               mg = get32le();
-               mb = get32le();
+               mr = get32le(s);
+               mg = get32le(s);
+               mb = get32le(s);
                // not documented, but generated by photoshop and handled by mspaint
                if (mr == mg && mg == mb) {
                   // ?!?!?
@@ -289,55 +290,60 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
          }
       } else {
          assert(hsz == 108);
-         mr = get32le();
-         mg = get32le();
-         mb = get32le();
-         ma = get32le();
-         get32le(); // discard color space
+         mr = get32le(s);
+         mg = get32le(s);
+         mb = get32le(s);
+         ma = get32le(s);
+         get32le(s); // discard color space
          for (i=0; i < 12; ++i)
-            get32le(); // discard color space parameters
+            get32le(s); // discard color space parameters
       }
       if (bpp < 16)
-         psize = (offset - 14 - hsz) >> 2;
+         psize = (int)((offset - 14 - hsz) >> 2);
    }
-   img_n = ma ? 4 : 3;
+   s->img_n = ma ? 4 : 3;
    if (req_comp && req_comp >= 3) // we can directly decode 3 or 4
       target = req_comp;
    else
-      target = img_n; // if they want monochrome, we'll post-convert
-   out = (stbi_uc *) NSZoneMalloc(NULL,(size_t)target * img_x * img_y);
-   if (!out) return ep("outofmem", "Out of memory");
+      target = s->img_n; // if they want monochrome, we'll post-convert
+
+   /* Where the pixels start, and what one row of them takes in the file
+      (rows end on four bytes). */
    if (bpp < 16) {
-      int z=0;
       /* Minkar: a negative size passed, and the entries the file does not
          give were what the stack held: they went into the image. */
-      if (psize <= 0 || psize > 256) {
-         NSZoneFree(NULL,out);
-         return ep("invalid", "Corrupt BMP");
-      }
+      if (psize <= 0 || psize > 256) return ep("invalid", "Corrupt BMP");
       memset(pal, 0, sizeof(pal));
       for (i=0; i < psize; ++i) {
-         pal[i][2] = get8();
-         pal[i][1] = get8();
-         pal[i][0] = get8();
-         if (hsz != 12) get8();
+         pal[i][2] = get8(s);
+         pal[i][1] = get8(s);
+         pal[i][0] = get8(s);
+         if (hsz != 12) get8(s);
          pal[i][3] = 255;
       }
-      if (!skip(offset - 14 - hsz - psize * (hsz == 12 ? 3 : 4))) {
-         NSZoneFree(NULL,out);
-         return ep("bad offset", "Corrupt BMP");
-      }
-      if (bpp == 4) width = (img_x + 1) >> 1;
-      else if (bpp == 8) width = img_x;
-      else return ep("bad bpp", "Corrupt BMP");
-      pad = (-width)&3;
-      if (!rows_are_in_file(width, img_y)) {
-         NSZoneFree(NULL,out);
-         return ep("truncated", "BMP pixels are not all in the file");
-      }
-      for (j=0; j < (int) img_y; ++j) {
-         for (i=0; i < (int) img_x; i += 2) {
-            int v=get8(),v2=0;
+      if (!skip(s, offset - 14 - hsz - psize * (hsz == 12 ? 3 : 4))) return ep("bad offset", "Corrupt BMP");
+      if (bpp == 4) width = ((int64_t)s->img_x + 1) >> 1;
+      else width = s->img_x;
+   } else {
+      if (!skip(s, offset - 14 - hsz)) return ep("bad offset", "Corrupt BMP");
+      if (bpp == 24) width = 3 * (int64_t)s->img_x;
+      else if (bpp == 16) width = 2 * (int64_t)s->img_x;
+      else width = 4 * (int64_t)s->img_x;
+   }
+   pad = (-width) & 3;
+   /* The rows must be in the file (the last may lack its padding): with
+      fewer bytes the image was made of zeros, as large as the header
+      said. */
+   rows = s->img_y;
+   if ((rows - 1) * (width + pad) + width > remaining(s)) return ep("truncated", "BMP pixels are not all in the file");
+
+   out = (stbi_uc *) NSZoneMalloc(NULL,(size_t)target * s->img_x * s->img_y);
+   if (!out) return ep("outofmem", "Out of memory");
+   if (bpp < 16) {
+      size_t z=0;
+      for (j=0; j < (int) s->img_y; ++j) {
+         for (i=0; i < (int) s->img_x; i += 2) {
+            int v=get8(s),v2=0;
             if (bpp == 4) {
                v2 = v & 15;
                v >>= 4;
@@ -346,31 +352,19 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
             out[z++] = pal[v][1];
             out[z++] = pal[v][2];
             if (target == 4) out[z++] = 255;
-            if (i+1 == (int) img_x) break;
-            v = (bpp == 8) ? get8() : v2;
+            if (i+1 == (int) s->img_x) break;
+            v = (bpp == 8) ? get8(s) : v2;
             out[z++] = pal[v][0];
             out[z++] = pal[v][1];
             out[z++] = pal[v][2];
             if (target == 4) out[z++] = 255;
          }
-         skip(pad);
+         skip(s, pad);
       }
    } else {
       int rshift=0,gshift=0,bshift=0,ashift=0,rcount=0,gcount=0,bcount=0,acount=0;
-      int z = 0;
+      size_t z = 0;
       int easy=0;
-      if (!skip(offset - 14 - hsz)) {
-         NSZoneFree(NULL,out);
-         return ep("bad offset", "Corrupt BMP");
-      }
-      if (bpp == 24) width = 3 * img_x;
-      else if (bpp == 16) width = 2*img_x;
-      else /* bpp = 32 and pad = 0 */ width=0;
-      pad = (-width) & 3;
-      if (!rows_are_in_file(width ? width : 4 * (int64_t)img_x, img_y)) {
-         NSZoneFree(NULL,out);
-         return ep("truncated", "BMP pixels are not all in the file");
-      }
       if (bpp == 24) {
          easy = 1;
       } else if (bpp == 32) {
@@ -378,27 +372,30 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
             easy = 2;
       }
       if (!easy) {
-         if (!mr || !mg || !mb) return ep("bad masks", "Corrupt BMP");
+         if (!mr || !mg || !mb) {
+            NSZoneFree(NULL,out);
+            return ep("bad masks", "Corrupt BMP");
+         }
          // right shift amt to put high bit in position #7
          rshift = high_bit(mr)-7; rcount = bitcount(mr);
          gshift = high_bit(mg)-7; gcount = bitcount(mr);
          bshift = high_bit(mb)-7; bcount = bitcount(mr);
          ashift = high_bit(ma)-7; acount = bitcount(mr);
       }
-      for (j=0; j < (int) img_y; ++j) {
+      for (j=0; j < (int) s->img_y; ++j) {
          if (easy) {
-            for (i=0; i < (int) img_x; ++i) {
+            for (i=0; i < (int) s->img_x; ++i) {
                int a;
-               out[z+2] = get8();
-               out[z+1] = get8();
-               out[z+0] = get8();
+               out[z+2] = get8(s);
+               out[z+1] = get8(s);
+               out[z+0] = get8(s);
                z += 3;
-               a = (easy == 2 ? get8() : 255);
+               a = (easy == 2 ? get8(s) : 255);
                if (target == 4) out[z++] = a;
             }
          } else {
-            for (i=0; i < (int) img_x; ++i) {
-               unsigned long v = (bpp == 16 ? get16le() : get32le());
+            for (i=0; i < (int) s->img_x; ++i) {
+               unsigned long v = (bpp == 16 ? get16le(s) : get32le(s));
                int a;
                out[z++] = shiftsigned(v & mr, rshift, rcount);
                out[z++] = shiftsigned(v & mg, gshift, gcount);
@@ -407,35 +404,39 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
                if (target == 4) out[z++] = a; 
             }
          }
-         skip(pad);
+         skip(s, pad);
       }
    }
    if (flip_vertically) {
       stbi_uc t;
-      for (j=0; j < (int) img_y>>1; ++j) {
-         stbi_uc *p1 = out +      j     *img_x*target;
-         stbi_uc *p2 = out + (img_y-1-j)*img_x*target;
-         for (i=0; i < (int) img_x*target; ++i) {
-            t = p1[i], p1[i] = p2[i], p2[i] = t;
+      size_t rowLength = (size_t)s->img_x*target, k;
+      for (j=0; j < (int) s->img_y>>1; ++j) {
+         stbi_uc *p1 = out +      j     *rowLength;
+         stbi_uc *p2 = out + (size_t)(s->img_y-1-j)*rowLength;
+         for (k=0; k < rowLength; ++k) {
+            t = p1[k], p1[k] = p2[k], p2[k] = t;
          }
       }
    }
 
    if (req_comp && req_comp != target) {
-      out = convert_format(out, target, req_comp);
+      out = convert_format(s, out, target, req_comp);
       if (out == NULL) return out; // convert_format frees input on failure
    }
 
-   *x = img_x;
-   *y = img_y;
+   *x = s->img_x;
+   *y = s->img_y;
    if (comp) *comp = target;
    return out;
 }
 
 stbi_uc *stbi_bmp_load_from_memory (const stbi_uc *buffer, int len, int *x, int *y, int *comp, int req_comp)
 {
-   start_mem(buffer, len);
-   return bmp_load(x,y,comp,req_comp);
+   bmp_context s;
+
+   memset(&s, 0, sizeof(s));
+   start_mem(&s, buffer, len);
+   return bmp_load(&s, x,y,comp,req_comp);
 }
 
 @implementation O2ImageSource_BMP
