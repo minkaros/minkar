@@ -464,37 +464,44 @@ nv_gfx_copy_word(uint32_t w[6], uint64_t to, uint64_t from)
 }
 
 /*
- * A processor that does not get through what it was told: halted, the
- * contexts it ran dropped, and it and the drawing blocks reset. The RLC is
- * not: the security processor gave it the firmware it loads into the others.
- * Everything is to be started again after it (nv_gfx_start). The blocks are
- * gfx_v10_0_soft_reset's, the order gfx_v11_0_soft_reset's (Linux 6.18,
- * MIT), whose firmware comes the same way. False: a context was not let go.
+ * A processor that does not get through what it was told: the contexts it
+ * ran and its queue dropped (while it still runs: it is who does it, as in
+ * gfx_v10_0_reset_kgq), then halted, and it and the drawing blocks reset.
+ * The RLC is not: the security processor gave it the firmware it loads into
+ * the others. Everything is to be started again after it (nv_gfx_start).
+ * The blocks are gfx_v10_0_soft_reset's, the order gfx_v11_0_soft_reset's
+ * (Linux 6.18, MIT), whose firmware comes the same way. held: the contexts
+ * the processor itself did not let go; the request is then taken back once
+ * all it ran is gone, as gfx_v9_0_reset_kgq ends, or their next buffers
+ * would never run. False: the request does not go.
  */
 static inline bool
-nv_gfx_reset(const struct amd_nv_io *io, uint32_t contexts)
+nv_gfx_reset(const struct amd_nv_io *io, uint32_t contexts, uint32_t *held)
 {
 	const uint32_t blocks = NV_GRBM_SOFT_RESET__SOFT_RESET_CP_MASK | NV_GRBM_SOFT_RESET__SOFT_RESET_GFX_MASK;
-	uint32_t v = GRD(CP_ME_CNTL);
+	uint32_t v;
 
-	v = NV_SET(v, CP_ME_CNTL__ME_HALT, 1);
+	if (contexts != 0) {
+		v = NV_SET(0, CP_VMID_RESET__RESET_REQUEST, contexts);
+		GWR(CP_VMID_RESET, NV_SET(v, CP_VMID_RESET__PIPE0_QUEUES, 1));
+		for (unsigned i = 0; i < 3; i++)	/* time for it */
+			(void)GRD(CP_VMID_RESET);
+		for (unsigned us = 0; us < 10000 && (GRD(CP_GFX_HQD_ACTIVE) & 1) != 0; us += 10)
+			io->usleep(io->ctx, 10);
+	}
+	v = NV_SET(GRD(CP_ME_CNTL), CP_ME_CNTL__ME_HALT, 1);
 	v = NV_SET(v, CP_ME_CNTL__PFP_HALT, 1);
 	GWR(CP_ME_CNTL, NV_SET(v, CP_ME_CNTL__CE_HALT, 1));
-	GWR(CP_VMID_RESET, NV_SET(0, CP_VMID_RESET__RESET_REQUEST, contexts));
-	for (unsigned i = 0; i < 3; i++)	/* time for it */
-		(void)GRD(CP_VMID_RESET);
 	GWR(GRBM_SOFT_RESET, GRD(GRBM_SOFT_RESET) | blocks);
 	(void)GRD(GRBM_SOFT_RESET);
 	io->usleep(io->ctx, 50);
 	GWR(GRBM_SOFT_RESET, GRD(GRBM_SOFT_RESET) & ~blocks);
 	(void)GRD(GRBM_SOFT_RESET);
 	io->usleep(io->ctx, 50);
-	for (unsigned us = 0; us < 100000; us++) {
-		if (GRD(CP_VMID_RESET) == 0)
-			return true;
-		io->usleep(io->ctx, 1);
-	}
-	return false;
+	*held = GRD(CP_VMID_RESET);
+	if (*held != 0)
+		GWR(CP_VMID_RESET, 0);
+	return GRD(CP_VMID_RESET) == 0;
 }
 
 /* Interrupts for what the processor refuses: registers and packets that are

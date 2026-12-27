@@ -87,7 +87,8 @@ struct MinkarNVEngine {
 	uint32_t		gfxFence;
 	uint32_t		gfxResets;
 	bool			gfxOn;
-	unsigned		gfxWay;		/* how it came on (nvGraphicsRing) */
+	uint32_t		gfxFault;	/* what the last buffer touched and does not have: */
+	uint64_t		gfxFaultAt;	/* read before a reset forgets it */
 };
 
 /* The checks' own clients (MinkarAMDNVCommands.cpp): each has its context

@@ -185,12 +185,13 @@ private:
 	void nvEngineStop();
 	/* The graphics engine (MinkarAMDNVGraphics.cpp). */
 	IOReturn nvGraphicsStart();
-	bool nvGraphicsRing(unsigned way);
+	bool nvGraphicsRing(bool calibrate);
 	bool nvGraphicsDescribe();
 	IOReturn nvGraphicsSubmit(uint32_t *w, unsigned n);
 	IOReturn nvRunClient(unsigned vmid, uint64_t at, uint32_t words, uint64_t *ns, uint32_t *fault);
 	IOReturn nvGraphicsRun(unsigned vmid, uint64_t at, uint32_t words, uint64_t *ns);
 	void nvGraphicsRecover(uint32_t contexts);
+	void nvGraphicsTakeFault();
 	bool nvStillWrites(struct MinkarNVTestClient *client, unsigned number);
 	IOReturn nvGraphicsTest();
 	IOReturn nvGraphicsIsolationTest();

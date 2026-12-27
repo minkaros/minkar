@@ -47,7 +47,6 @@
 enum {
 	kGFXReadPointer = 16, kGFXWritePointer = 18, kGFXFence = 20,	/* words of the write-back page */
 	kGFXTimeoutMS = 1000,
-	kGFXWays = 3,
 	kGFXRounds = 1000, kGFXWords = 64, kGFXHangs = 3,
 };
 
@@ -107,13 +106,13 @@ MinkarAMDGPU::nvGraphicsSubmit(uint32_t *w, unsigned n)
 /*
  * The engine from any state, its ring empty but for the clear state, which
  * the processor has to get through. As amdgpu, a processor that is still
- * busy with nothing to do is said and given its commands. way: 0, alone;
- * 1, with the compute processor running too, as amdgpu has it for its
- * queues; 2, the graphics block calibrated first as well. Called with
- * fDMALock held.
+ * busy with nothing to do is said and given its commands. The compute
+ * processor runs too, as amdgpu has it for its queues: on the card the
+ * first try without it read nothing, the next with it did. calibrate: the
+ * graphics block is, first. Called with fDMALock held.
  */
 bool
-MinkarAMDGPU::nvGraphicsRing(unsigned way)
+MinkarAMDGPU::nvGraphicsRing(bool calibrate)
 {
 	MinkarNVEngine *e = fNV;
 	volatile uint32_t *ring = e->ring + (kNVGFXRingOffset - kNVRingOffset) / 4;
@@ -140,15 +139,13 @@ MinkarAMDGPU::nvGraphicsRing(unsigned way)
 	    fVRAMStart + kNVGFXQueueOffset, e->ring + (kNVGFXQueueOffset - kNVRingOffset) / 4 };
 	e->gfxNext = 0;
 	e->gfxFence = 0;
-	if (way >= 2)
+	if (calibrate)
 		(void)smuCalibrateGraphics();
-	if (way >= 1) {
-		writeReg(mmNV_CP_MEC_CNTL, 0);
-		IODelay(50);
-	}
+	writeReg(mmNV_CP_MEC_CNTL, 0);
+	IODelay(50);
 	if (!nv_gfx_start(&e->io, &r))
-		LOG("way %u: busy with nothing to do: processor 0x%x, busy 0x%x, stalled 0x%x 0x%x, at 0x%x 0x%x 0x%x 0x%x",
-		    way, readReg(mmNV_CP_STAT), readReg(mmNV_CP_BUSY_STAT), readReg(mmNV_CP_STALLED_STAT1),
+		LOG("busy with nothing to do: processor 0x%x, busy 0x%x, stalled 0x%x 0x%x, at 0x%x 0x%x 0x%x 0x%x",
+		    readReg(mmNV_CP_STAT), readReg(mmNV_CP_BUSY_STAT), readReg(mmNV_CP_STALLED_STAT1),
 		    readReg(mmNV_CP_STALLED_STAT2), readReg(mmNV_CP_PFP_INSTR_PNTR), readReg(mmNV_CP_ME_INSTR_PNTR),
 		    readReg(mmNV_CP_CE_INSTR_PNTR), readReg(mmNV_CP_MEC1_INSTR_PNTR));
 	nv_gfx_power_brake(&e->io);
@@ -162,7 +159,7 @@ MinkarAMDGPU::nvGraphicsRing(unsigned way)
 	uint32_t scratch = readReg(mmNV_SCRATCH_REG0);
 	e->gfxOn = err == kIOReturnSuccess && scratch == 0xdeadbeef;
 	if (!e->gfxOn) {
-		LOG("way %u: not started: 0x%x, scratch 0x%x, processor 0x%x, control 0x%x, at 0x%x 0x%x 0x%x 0x%x", way, err,
+		LOG("not started: 0x%x, scratch 0x%x, processor 0x%x, control 0x%x, at 0x%x 0x%x 0x%x 0x%x", err,
 		    scratch, readReg(mmNV_CP_STAT), readReg(mmNV_CP_ME_CNTL), readReg(mmNV_CP_PFP_INSTR_PNTR),
 		    readReg(mmNV_CP_ME_INSTR_PNTR), readReg(mmNV_CP_CE_INSTR_PNTR), readReg(mmNV_CP_MEC1_INSTR_PNTR));
 		(void)nv_gfx_enable(&e->io, 0);
@@ -252,17 +249,15 @@ MinkarAMDGPU::nvGraphicsStart()
 	bool on = e->gfxOn;
 	if (!on) {
 		uint64_t t0 = nowNS();
-		for (unsigned way = 0; way < kGFXWays && !on; way++) {
-			if (way != 0) {
-				nv_rlc_safe_mode(&e->io, 1);
-				bool dropped = nv_gfx_reset(&e->io, 0);
-				nv_rlc_safe_mode(&e->io, 0);
-				LOG("reset for another way: %s, processor 0x%x", dropped ? "done" : "NOT DONE", readReg(mmNV_CP_STAT));
-			}
-			on = nvGraphicsRing(way);
-			e->gfxWay = way;
+		on = nvGraphicsRing(false);
+		if (!on) {
+			uint32_t held;
+			nv_rlc_safe_mode(&e->io, 1);
+			(void)nv_gfx_reset(&e->io, 0, &held);
+			nv_rlc_safe_mode(&e->io, 0);
+			LOG("again, calibrated");
+			on = nvGraphicsRing(true);
 		}
-		setProperty("MinkarNVGraphicsWay", e->gfxWay, 32);
 		LOG("%s after %llu us: status 0x%x 0x%x, %u of the ring's words read", on ? "on" : "FAILED",
 		    (unsigned long long)(nowNS() - t0) / 1000, readReg(mmNV_GRBM_STATUS), readReg(mmNV_GRBM_STATUS2),
 		    e->writeback[kGFXReadPointer]);
@@ -286,13 +281,28 @@ MinkarAMDGPU::nvGraphicsRecover(uint32_t contexts)
 	setProperty("MinkarNVGraphicsResets", e->gfxResets, 32);
 	e->gfxOn = false;
 	nv_rlc_safe_mode(&e->io, 1);
-	bool dropped = nv_gfx_reset(&e->io, contexts);
+	uint32_t held = 0;
+	bool dropped = nv_gfx_reset(&e->io, contexts, &held);
 	nv_rlc_safe_mode(&e->io, 0);
-	bool back = nvGraphicsRing(e->gfxWay != 0);
-	LOG("reset %u: contexts 0x%x %s, %s after %llu us", e->gfxResets, contexts, dropped ? "dropped" : "NOT DROPPED",
-	    back ? "back" : "not back: off", (unsigned long long)(nowNS() - t0) / 1000);
+	bool back = dropped && nvGraphicsRing(false);
+	LOG("reset %u: contexts 0x%x %s (0x%x held), %s after %llu us", e->gfxResets, contexts,
+	    dropped ? "dropped" : "NOT DROPPED", held, back ? "back" : "not back: off", (unsigned long long)(nowNS() - t0) / 1000);
 	if (!back)
 		setProperty("MinkarNVGraphics", false);
+}
+
+/* What a buffer touched and does not have, kept in the engine's state and
+ * cleared for the next one. Called with fDMALock held. */
+void
+MinkarAMDGPU::nvGraphicsTakeFault()
+{
+	const struct amd_nv_hub *hub = &amd_nv_gfxhub;
+
+	fNV->gfxFault = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS);
+	fNV->gfxFaultAt = (uint64_t)readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_HI32) << 44 |
+	    (uint64_t)readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_LO32) << 12;
+	if (fNV->gfxFault != 0)
+		writeReg(hub->VM_L2_PROTECTION_FAULT_CNTL, readReg(hub->VM_L2_PROTECTION_FAULT_CNTL) | 1);
 }
 
 /* A buffer of a client's space, run and waited for. Called with fDMALock held. */
@@ -311,6 +321,7 @@ MinkarAMDGPU::nvGraphicsRun(unsigned vmid, uint64_t at, uint32_t words, uint64_t
 	IOReturn err = nvGraphicsSubmit(w, n);
 	if (ns != NULL)
 		*ns = nowNS() - t0;
+	nvGraphicsTakeFault();
 	if (err != kIOReturnSuccess)
 		nvGraphicsRecover(1u << vmid);
 	return err;
@@ -321,21 +332,17 @@ MinkarAMDGPU::nvGraphicsRun(unsigned vmid, uint64_t at, uint32_t words, uint64_t
 IOReturn
 MinkarAMDGPU::nvRunClient(unsigned vmid, uint64_t at, uint32_t words, uint64_t *ns, uint32_t *fault)
 {
-	const struct amd_nv_hub *hub = &amd_nv_gfxhub;
-
 	if (fNV == NULL || fDMALock == NULL)
 		return kIOReturnNotReady;
 	if (vmid == 0 || vmid >= 16)
 		return kIOReturnBadArgument;
 	IOLockLock(fDMALock);
+	fNV->gfxFault = 0;
 	IOReturn err = fNV->directory[vmid] == 0 ? kIOReturnBadArgument : nvGraphicsRun(vmid, at, words, ns);
-	uint32_t status = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS);
+	uint32_t status = fNV->gfxFault;
 	if (status != 0) {
-		uint64_t where = (uint64_t)readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_HI32) << 32 |
-		    readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_LO32);
 		LOG("context %u: protection fault 0x%x at 0x%llx", NV_GET(status, VM_L2_PROTECTION_FAULT_STATUS__VMID),
-		    status, (unsigned long long)where << 12);
-		writeReg(hub->VM_L2_PROTECTION_FAULT_CNTL, readReg(hub->VM_L2_PROTECTION_FAULT_CNTL) | 1);
+		    status, (unsigned long long)fNV->gfxFaultAt);
 		/* Another context's (a copy's) is not this client's to know. */
 		if (NV_GET(status, VM_L2_PROTECTION_FAULT_STATUS__VMID) != vmid)
 			status = 0;
@@ -390,10 +397,11 @@ MinkarAMDGPU::nvGraphicsTest()
 	if (err == kIOReturnSuccess) {
 		IOLockLock(fDMALock);
 		uint64_t t0 = nowNS();
-		while (round < kGFXRounds && nvStillWrites(&client[round & 1], round & 1))
+		while (round < kGFXRounds && fault == 0 && nvStillWrites(&client[round & 1], round & 1)) {
+			fault = fNV->gfxFault;
 			round++;
+		}
 		uint64_t each = round != 0 ? (nowNS() - t0) / round / 1000 : 0;
-		fault = readReg(amd_nv_gfxhub.VM_L2_PROTECTION_FAULT_STATUS);
 		LOG("%u of %u buffers of two clients right, %llu us each, faults 0x%x", round, (unsigned)kGFXRounds,
 		    (unsigned long long)each, fault);
 		IOLockUnlock(fDMALock);
@@ -448,10 +456,7 @@ MinkarAMDGPU::nvGraphicsIsolationTest()
 			put(&client[1], w, n);
 			uint32_t resets = e->gfxResets;
 			IOReturn ran = nvGraphicsRun(client[1].vmid, kNVTestAddress, n, NULL);
-			uint32_t fault = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS);
-			uint64_t where = (uint64_t)readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_HI32) << 32 |
-			    readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_LO32);
-			writeReg(hub->VM_L2_PROTECTION_FAULT_CNTL, readReg(hub->VM_L2_PROTECTION_FAULT_CNTL) | 1);
+			uint32_t fault = e->gfxFault;
 			writeReg(mmNV_HDP_READ_CACHE_INVALIDATE, 1);
 			uint32_t got = client[1].page[kTestTarget][0];
 			for (unsigned i = 0; i < kTestWords; i++)
@@ -459,7 +464,7 @@ MinkarAMDGPU::nvGraphicsIsolationTest()
 			bool right = changed == 0 && got != nvTestWord(0, 0) && fault != 0 &&
 			    NV_GET(fault, VM_L2_PROTECTION_FAULT_STATUS__VMID) == client[1].vmid;
 			LOG("client 2 %s: 0x%x, its word 0x%x, %u of client 1's changed, fault 0x%x at 0x%llx, %u resets; %s",
-			    tries[t].what, ran, got, changed, fault, (unsigned long long)where << 12, e->gfxResets - resets,
+			    tries[t].what, ran, got, changed, fault, (unsigned long long)e->gfxFaultAt, e->gfxResets - resets,
 			    right ? "refused" : "WRONG");
 			good = nvStillWrites(&client[0], 0) && nvStillWrites(&client[1], 1) && right;
 		}
