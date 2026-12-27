@@ -3,6 +3,7 @@
 #import <Onyx2D/O2PDFObject_Name.h>
 #import <Onyx2D/O2Font.h>
 #import <Onyx2D/O2Encoding.h>
+#import <Onyx2D/O2PDFArray.h>
 #import "O2PDFCharWidths.h"
 #import <Foundation/NSMapTable.h>
 #include <stdlib.h>
