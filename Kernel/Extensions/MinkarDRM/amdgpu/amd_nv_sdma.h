@@ -167,6 +167,28 @@ nv_sdma_trap(uint32_t w[2])
 	return 2;
 }
 
+/*
+ * A client's buffer of words commands (32-byte aligned, a multiple of
+ * eight), run in its address space: at most 13 words. The packet has to
+ * end on eight, so next, the ring's write pointer in words, says how many
+ * empty ones come before it (sdma_v5_2_ring_emit_ib).
+ */
+static inline unsigned
+nv_sdma_indirect(uint32_t w[13], uint32_t next, unsigned vmid, uint64_t at, uint32_t words)
+{
+	unsigned n = 0;
+
+	while ((next + n + 6) & 7)
+		w[n++] = 0;	/* SDMA_OP_NOP */
+	w[n++] = 4 | (vmid & 0xf) << 16;	/* SDMA_OP_INDIRECT */
+	w[n++] = (uint32_t)at & 0xffffffe0;
+	w[n++] = (uint32_t)(at >> 32);
+	w[n++] = words;
+	w[n++] = 0;		/* where to save a preempted one: nowhere */
+	w[n++] = 0;
+	return n;
+}
+
 /* sdma_v5_2_set_trap_irq_state. */
 static inline void
 nv_sdma_trap_enable(const struct amd_nv_io *io, int on)

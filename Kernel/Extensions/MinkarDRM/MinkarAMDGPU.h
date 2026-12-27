@@ -51,6 +51,8 @@
 
 struct minkar_atom;
 struct MinkarNVInterrupts;
+struct CopyRing;
+struct amd_nv_gart_layout;
 
 class MinkarAMDGPU : public IOService
 {
@@ -165,7 +167,8 @@ private:
 	void pspStart();
 	IOReturn nvHubTest(bool both);	/* MinkarAMDNVMemory.cpp */
 	IOReturn nvLoadGFXFirmware();
-	IOReturn nvCopyTest(bool interrupts);
+	IOReturn nvCopyTest(bool interrupts, bool clients);
+	bool nvIsolationTest(struct CopyRing *r, const struct amd_nv_gart_layout *layout, volatile uint8_t *vram);
 	bool nvInterruptsOn(struct MinkarNVInterrupts *in);
 	void nvInterruptsOff();
 	bool nvInterruptFilter(IOFilterInterruptEventSource *source);

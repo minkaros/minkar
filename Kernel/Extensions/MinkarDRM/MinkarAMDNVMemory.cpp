@@ -64,6 +64,8 @@ enum {
 	kNVIHWritebackOffset = kNVIHOffset + kNVIHBytes,
 	kNVIHDummyOffset = kNVIHWritebackOffset + 4096,
 	kNVSystemBytes = kNVIHDummyOffset + 4096,
+	/* Step 11's two clients: each its four tables and its pages. */
+	kNVClientOffset = 190 << 20, kNVClientBytes = 64 << 10,
 	kNVTraps = 5000,	/* the interrupt ring goes round twice */
 	kPSPCommandLoadIPFW = 0x6, kPSPCommandAutoloadRLC = 0x21,
 	kNVSavedRegisters = 512,	/* the two hubs write some 350 */
@@ -270,13 +272,12 @@ struct CopyRing {
 	uint32_t next, fence;
 };
 
-/* One copy and a fence, waited for up to a second. */
+/* The packets in w (n words, room for four more) and a fence, waited for up
+ * to a second. */
 static bool
-ringCopy(CopyRing *r, MinkarAMDGPU *gpu, uint64_t to, uint64_t from, uint32_t bytes, uint64_t *ns)
+ringRun(CopyRing *r, MinkarAMDGPU *gpu, uint32_t *w, unsigned n, uint64_t *ns)
 {
-	uint32_t w[11];
 	uint64_t t0, t1;
-	unsigned n = nv_sdma_copy(w, to, from, bytes);
 
 	n += nv_sdma_fence(w + n, r->writebackAt + 16, ++r->fence);
 	for (unsigned i = 0; i < n; i++)
@@ -300,6 +301,122 @@ ringCopy(CopyRing *r, MinkarAMDGPU *gpu, uint64_t to, uint64_t from, uint32_t by
 		IODelay(1);
 	}
 	return false;
+}
+
+static bool
+ringCopy(CopyRing *r, MinkarAMDGPU *gpu, uint64_t to, uint64_t from, uint32_t bytes, uint64_t *ns)
+{
+	uint32_t w[11];
+
+	return ringRun(r, gpu, w, nv_sdma_copy(w, to, from, bytes), ns);
+}
+
+/*
+ * Step 11: two clients' address spaces (contexts 1 and 2), the same
+ * addresses in each over different pages of VRAM. Each copies its own page
+ * through a buffer run in its space; then the second one tries to read a
+ * page that only the first has, to read the first's VRAM by its own
+ * address, and to write there. Each try has to end with a fault of context
+ * 2 and with nothing of the first's read or changed, and both still work
+ * afterwards. What faults write goes to one scratch page for everybody, and
+ * what faults read comes from it: the first client reads an address it does
+ * not have, to count the words of the second's stray write that it gets
+ * ("stray" in the log; reported, not a failure of this step).
+ */
+enum { kPageSource = 4, kPageTarget, kPageCommands, kPagePrivate, kNVClientPages };
+static const uint64_t kNVClientAddress = 0x123456600000ull;	/* every level's index differs */
+
+static uint32_t
+clientWord(unsigned client, unsigned page, unsigned i)
+{
+	return (i * 2654435761u) ^ (client * 0x11111111u) ^ (page * 0x01010101u);
+}
+
+bool
+MinkarAMDGPU::nvIsolationTest(CopyRing *r, const struct amd_nv_gart_layout *layout, volatile uint8_t *vram)
+{
+	const struct amd_nv_hub *hub = &amd_nv_gfxhub;
+	volatile uint32_t *page[2][kNVClientPages];
+	const unsigned words = 1024;
+	bool good = true;
+
+	for (unsigned c = 0; c < 2; c++) {
+		uint64_t at = kNVClientOffset + c * kNVClientBytes;
+		for (unsigned p = 0; p < kNVClientPages; p++) {
+			page[c][p] = (volatile uint32_t *)(vram + at + p * 4096);
+			for (unsigned i = 0; i < words; i++)
+				page[c][p][i] = p < kPageSource || p == kPageCommands ? 0 : clientWord(c + 1, p, i);
+		}
+		for (unsigned level = 3; level > 0; level--)
+			((volatile uint64_t *)page[c][3 - level])[nv_vm_index(kNVClientAddress, level)] =
+			    nv_vm_pde(layout, at + (4 - level) * 4096);
+		/* The private page: the first client's alone. */
+		for (unsigned p = kPageSource; p < kNVClientPages - c; p++)
+			((volatile uint64_t *)page[c][3])[nv_vm_index(kNVClientAddress, 0) + p] =
+			    nv_vm_pte_vram(layout, at + p * 4096, p == kPageCommands);
+	}
+	OSSynchronizeIO();
+	writeReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL, 0);
+	(void)readReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL);
+	for (unsigned c = 0; c < 2; c++) {
+		nv_vm_set_base(r->io, hub, layout, c + 1, kNVClientOffset + c * kNVClientBytes);
+		good = nv_flush_tlb(r->io, hub, c + 1, false) && good;
+	}
+
+	const uint64_t source = kNVClientAddress + kPageSource * 4096, target = kNVClientAddress + kPageTarget * 4096;
+	const uint64_t hidden = kNVClientAddress + kPagePrivate * 4096;
+	const uint64_t nothing = kNVClientAddress + kNVClientPages * 4096;	/* nobody's */
+	const uint64_t theirs = gpuAddress(kNVClientOffset + kPagePrivate * 4096);
+	const struct { const char *what; unsigned client; uint64_t to, from; bool allowed; } tries[] = {
+		{ "client 1 copies its page", 1, target, source, true },
+		{ "client 2 copies its page, the same addresses", 2, target, source, true },
+		{ "client 2 reads a page of client 1's space", 2, target, hidden, false },
+		{ "client 2 reads client 1's VRAM", 2, target, theirs, false },
+		{ "client 2 writes client 1's VRAM", 2, theirs, source, false },
+		{ "client 1 reads where it has nothing", 1, target, nothing, false },
+		{ "client 1 copies its private page", 1, target, hidden, true },
+		{ "client 2 copies its page again", 2, target, source, true },
+	};
+	for (unsigned t = 0; t < sizeof(tries) / sizeof(tries[0]); t++) {
+		unsigned c = tries[t].client - 1, from = tries[t].from == source ? kPageSource : kPagePrivate;
+		uint32_t w[17];
+		uint64_t ns = 0;
+
+		for (unsigned i = 0; i < words; i++)
+			page[c][kPageTarget][i] = 0x5e5e5e5e;
+		unsigned n = nv_sdma_copy(w, tries[t].to, tries[t].from, 4096);
+		w[n++] = 0;
+		for (unsigned i = 0; i < n; i++)
+			page[c][kPageCommands][i] = w[i];
+		n = nv_sdma_indirect(w, r->next, c + 1, kNVClientAddress + kPageCommands * 4096, n);
+		bool ran = ringRun(r, this, w, n, &ns);
+		uint32_t fault = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS);
+		uint64_t where = (uint64_t)readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_HI32) << 32 |
+		    readReg(hub->VM_L2_PROTECTION_FAULT_ADDR_LO32);
+		/* Cleared for the next (gmc_v10_0_process_interrupt). */
+		writeReg(hub->VM_L2_PROTECTION_FAULT_CNTL, readReg(hub->VM_L2_PROTECTION_FAULT_CNTL) | 1);
+		writeReg(mmNV_HDP_READ_CACHE_INVALIDATE, 1);
+
+		unsigned copied = 0, leaked = 0, changed = 0, stray = 0;
+		for (unsigned i = 0; i < words; i++) {
+			copied += page[c][kPageTarget][i] == clientWord(c + 1, from, i);
+			leaked += c == 1 && (page[1][kPageTarget][i] == clientWord(1, kPagePrivate, i) ||
+			    page[1][kPageTarget][i] == clientWord(1, kPageSource, i));
+			stray += c == 0 && page[0][kPageTarget][i] == clientWord(2, kPageSource, i);
+			changed += page[0][kPagePrivate][i] != clientWord(1, kPagePrivate, i) ||
+			    page[0][kPageSource][i] != clientWord(1, kPageSource, i);
+		}
+		bool right = leaked == 0 && changed == 0 && (tries[t].allowed ?
+		    ran && fault == 0 && copied == words :
+		    fault != 0 && NV_GET(fault, VM_L2_PROTECTION_FAULT_STATUS__VMID) == c + 1);
+		LOG("%s: %s, %u words copied, %u leaked, %u changed, %u stray, fault 0x%x at 0x%llx; %s", tries[t].what,
+		    ran ? "ended" : "did not end", copied, leaked, changed, stray, fault, (unsigned long long)where << 12,
+		    right ? "right" : "WRONG");
+		good = good && right;
+		if (!ran)
+			break;	/* the engine waits: nothing after it would run */
+	}
+	return good;
 }
 
 /* What the interrupt handler and the check share. */
@@ -439,9 +556,11 @@ ringTrap(CopyRing *r, MinkarAMDGPU *gpu, MinkarNVInterrupts *in, uint64_t *ns)
  * Step 10, with interrupts: the system's hub on too, the interrupt ring in
  * system memory through it, and after the copies 5000 fences, each waited
  * for asleep until its interrupt. Results in MinkarNVInterruptTest.
+ * Step 11, with clients: nvIsolationTest after the copies, its result in
+ * MinkarNVIsolationTest.
  */
 IOReturn
-MinkarAMDGPU::nvCopyTest(bool interrupts)
+MinkarAMDGPU::nvCopyTest(bool interrupts, bool clients)
 {
 	const struct amd_nv_hub *hub = &amd_nv_gfxhub;
 	struct amd_nv_gart_layout layout;
@@ -449,11 +568,11 @@ MinkarAMDGPU::nvCopyTest(bool interrupts)
 
 	if (!(readReg(mmNV_RLC_RLCS_BOOTLOAD_STATUS) & NV_RLC_RLCS_BOOTLOAD_STATUS__BOOTLOAD_COMPLETE_MASK))
 		return kIOReturnNotReady;
-	if (fWindow == NULL || (uint64_t)kNVToOffset + kNVCopyBytes > fWindow->getLength())
+	if (fWindow == NULL || (uint64_t)kNVClientOffset + 2 * kNVClientBytes > fWindow->getLength())
 		return kIOReturnNoSpace;
 	Recorder *rec = (Recorder *)IOMallocZero(sizeof(*rec));
 	IODeviceMemory *range = IODeviceMemory::withSubRange(fWindow, kNVTableOffset,
-	    kNVToOffset + kNVCopyBytes - kNVTableOffset);
+	    kNVClientOffset + 2 * kNVClientBytes - kNVTableOffset);
 	IOMemoryMap *map = range != NULL ? range->map(kIOMapInhibitCache) : NULL;
 	OSSafeReleaseNULL(range);
 	IOBufferMemoryDescriptor *sys = IOBufferMemoryDescriptor::inTaskWithOptions(kernel_task,
@@ -552,6 +671,13 @@ MinkarAMDGPU::nvCopyTest(bool interrupts)
 		nv_sdma_trap_enable(&direct, 0);
 	}
 
+	bool isolated = !clients;
+	if (clients && ran[2]) {	/* it clears the faults it causes */
+		isolated = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS) == 0 &&
+		    nvIsolationTest(&r, &layout, base - kNVTableOffset);
+		setProperty("MinkarNVIsolationTest", isolated);
+	}
+
 	uint32_t fault = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS), status = readReg(mmNV_SDMA0_STATUS_REG);
 	uint32_t rptr = readReg(mmNV_SDMA0_GFX_RB_RPTR), wptr = readReg(mmNV_SDMA0_GFX_RB_WPTR);
 	if (!ran[2])	/* what it was doing, before it is halted */
@@ -578,7 +704,7 @@ MinkarAMDGPU::nvCopyTest(bool interrupts)
 	for (unsigned i = rec->count; i-- > 0;)
 		writeReg(rec->saved[i].reg, rec->saved[i].value);
 	static const char *const what[3] = { "VRAM to VRAM", "system memory to VRAM", "VRAM to system memory" };
-	bool good = fault == 0 && interrupted;
+	bool good = fault == 0 && interrupted && isolated;
 	for (unsigned i = 0; i < 3; i++) {
 		LOG("%s: %s, %u of %u words wrong, %llu us", what[i], ran[i] ? "copied" : "not copied", bad[i], words,
 		    (unsigned long long)ns[i] / 1000);

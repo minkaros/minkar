@@ -253,6 +253,30 @@ nv_vm_set_base(const struct amd_nv_io *io, const struct amd_nv_hub *h, const str
 	    (uint32_t)(base >> 32));
 }
 
+/* A page of VRAM for a client, by its offset in VRAM; uncached. One that
+ * holds commands is executable. */
+static inline uint64_t
+nv_vm_pte_vram(const struct amd_nv_gart_layout *l, uint64_t offset, bool executable)
+{
+	return ((offset + l->vram_offset) & 0x0000fffffffff000ull) | NV_PTE_VALID | NV_PTE_READABLE |
+	    NV_PTE_WRITEABLE | (executable ? NV_PTE_EXECUTABLE : 0) | NV_PTE_MTYPE(NV_MTYPE_UC);
+}
+
+/* A directory's entry: the table below it, by its offset in VRAM. */
+static inline uint64_t
+nv_vm_pde(const struct amd_nv_gart_layout *l, uint64_t table)
+{
+	return ((table + l->vram_offset) & 0x0000fffffffff000ull) | NV_PTE_VALID;
+}
+
+/* An address's entry in the table of a level: 3 the top directory, 0 the
+ * page table; 512 entries in each. */
+static inline unsigned
+nv_vm_index(uint64_t va, unsigned level)
+{
+	return (unsigned)(va >> (12 + 9 * level)) & 511;
+}
+
 /* get_invalidate_req: everything the caches hold of one context. */
 static inline uint32_t
 nv_invalidate_req(unsigned vmid)
