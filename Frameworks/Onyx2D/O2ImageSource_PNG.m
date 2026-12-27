@@ -47,6 +47,13 @@ enum
 #if LIBPNG_PRESENT
 #include <png.h>
 
+/* Minkar: the largest image this reader decoded before: its RGBA size,
+   4 * width * height, was computed in 32 bits, and wrapped past 4 GiB.
+   Below that nothing it read is refused. */
+static bool png_size_is_decodable(uint32_t width, uint32_t height) {
+    return width != 0 && height != 0 && (uint64_t)width * height <= (uint64_t)UINT32_MAX / 4;
+}
+
 typedef struct png_data_t {
 	const uint8_t *data;
 	size_t len;
@@ -138,13 +145,21 @@ bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int 
     int height = png_get_image_height(png_ptr, info_ptr);
 	
 	// Adjust the size to adding the alpha if needed
-    unsigned int row_bytes = png_get_rowbytes(png_ptr, info_ptr);
+    size_t row_bytes = png_get_rowbytes(png_ptr, info_ptr);
+	/* Minkar: the transforms give 8-bit RGB or RGBA; anything else would
+	   not fill the four bytes a pixel is given below. row_bytes * height
+	   was computed in 32 bits, and wrapped for a large image. */
+	if ((nb_comp != 3 && nb_comp != 4) || !png_size_is_decodable(width, height) ||
+	    row_bytes != (size_t)width * nb_comp) {
+        png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+        return false;
+	}
 	if (nb_comp == 3) {
 		row_bytes += width; // Add some room for the alpha
 	}
     *outData = (unsigned char*) malloc(row_bytes * height);
     if (*outData == NULL) {
-        NSLog(@"Can't allocate %d bytes for %dx%d bitmap", row_bytes*height, width, height);
+        NSLog(@"Can't allocate %zu bytes for %dx%d bitmap", row_bytes*height, width, height);
         png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
         return false;
     }
