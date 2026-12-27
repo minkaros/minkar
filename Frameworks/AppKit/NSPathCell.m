@@ -3,6 +3,7 @@
 #import <AppKit/NSPathComponentCell.h>
 #import <AppKit/AppKit.h>
 
+#import <objc/runtime.h>
 #import "AppKit/NSRaise.h"
 
 @implementation NSPathCell
@@ -68,12 +69,15 @@
 - (void)setObjectValue:(id <NSCopying>)valueX {
    id value=(id)valueX;
    
-   if([(id)value isKindOfClass: [NSURL class]])
+   /* Minkar: a URL or a path (nil clears it); anything else raises. */
+   if(value==nil)
+    [self setURL:nil];
+   else if([(id)value isKindOfClass: [NSURL class]])
     [self setURL:(id)value];
    else if([(id)value isKindOfClass: [NSString class]])
     [self setURL:[NSURL fileURLWithPath:(id)value]];
-
-   [NSException raise:NSInvalidArgumentException format:@"-[%@ %s] only accepts URL's and strings, class=%@",[self class], _cmd,[(id)value class]];
+   else
+    [NSException raise:NSInvalidArgumentException format:@"-[%@ %s] only accepts URL's and strings, class=%@",[self class], sel_getName(_cmd),[(id)value class]];
 }
 
 -(NSAttributedString *)placeholderAttributedString {
@@ -164,6 +168,13 @@
     
 
     return (_clickPathComponentCell!=nil);
+}
+
+/* Minkar: the component the control was clicked on (NSPathControl.m). */
+-(void)_setClickedPathComponentCell:(NSPathComponentCell *)cell {
+   cell=[cell retain];
+   [_clickPathComponentCell release];
+   _clickPathComponentCell=cell;
 }
 
 - (NSPathComponentCell *)clickedPathComponentCell {    
@@ -276,6 +287,18 @@ static void drawSeparator(NSRect rect){
     NSRectFill(frame);
    }
 
+   /* Minkar: the pop-up style shows the last component only (the others
+      are in its menu), with a chevron that says it pops up. */
+   if(_pathStyle==NSPathStylePopUp){
+    if(count>0){
+     NSRect cellFrame=frame;
+
+     cellFrame.size.width=MAX(NSWidth(frame)-12,0);
+     [[_pathComponentCells lastObject] drawWithFrame:cellFrame inView:view];
+     drawSeparator(NSMakeRect(NSMaxX(frame)-6,NSMinY(frame),6,NSHeight(frame)));
+    }
+    return;
+   }
    /* Last to first, so a component's chevron is not covered by the next. */
    while(--count>=0){
     NSPathComponentCell *cell=[_pathComponentCells objectAtIndex:count];
