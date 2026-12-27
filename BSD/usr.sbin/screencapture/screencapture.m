@@ -130,15 +130,15 @@ main(int argc, char *argv[])
 			}
 			case 't': {
 				type = typeFor(optarg);
-				/* A format without an encoder (JPEG, until libjpeg is built
-				 * before the frameworks) is refused here, not written empty. */
+				/* A format without an encoder is refused here, not
+				 * written empty. */
 				CFMutableDataRef probe = CFDataCreateMutable(NULL, 0);
 				CGImageDestinationRef d = type != NULL ?
 				    CGImageDestinationCreateWithData(probe, type, 1, NULL) : NULL;
 				CFRelease(probe);
 				if (d == NULL) {
 					fprintf(stderr, "screencapture: %s: not a format it writes "
-					    "(png, tiff)\n", optarg);
+					    "(png, jpg, tiff)\n", optarg);
 					return 1;
 				}
 				CFRelease(d);
