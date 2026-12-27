@@ -276,12 +276,20 @@ static NSColor *decodeKeyedColor(NSCoder *coder){
     if([coder containsValueForKey:@"NSCustomColorSpace"] && [coder containsValueForKey:@"NSComponents"]){
      NSColorSpace *space=[coder decodeObjectOfClass:[NSColorSpace class] forKey:@"NSCustomColorSpace"];
 
-     if(space==nil || [space CGColorSpace]==NULL)
-      return colorDecodingFailed(coder,@"The color's space could not be read");
-     if(!decodeComponents(coder,@"NSComponents",values,1,6,&count))
-      return colorDecodingFailed(coder,@"The color's components could not be read");
-     if(count==[space numberOfColorComponents]+1)
-      return [NSColor colorWithColorSpace:space components:values count:count];
+     if(space==nil || [space CGColorSpace]==NULL){
+      /* A space Minkar does not know (a nib's own profile): the calibrated
+         values beside it, which are there for that. A secure coder has the
+         error already, and gets none. */
+      if([coder requiresSecureCoding] || NSAppKitDecodingHasFailed(coder) ||
+         !([coder containsValueForKey:@"NSRGB"] || [coder containsValueForKey:@"NSWhite"] || [coder containsValueForKey:@"NSCMYK"]))
+       return colorDecodingFailed(coder,@"The color's space could not be read");
+     }
+     else {
+      if(!decodeComponents(coder,@"NSComponents",values,1,6,&count))
+       return colorDecodingFailed(coder,@"The color's components could not be read");
+      if(count==[space numberOfColorComponents]+1)
+       return [NSColor colorWithColorSpace:space components:values count:count];
+     }
      /* Components that do not fit the space: the calibrated values. */
     }
 
