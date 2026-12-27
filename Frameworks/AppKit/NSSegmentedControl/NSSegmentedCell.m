@@ -548,18 +548,20 @@ static NSBezierPath *_NSSegmentPath(NSRect r,CGFloat radius,BOOL left,BOOL right
    NSPoint        startPoint=[event locationInWindow];
    NSInteger      segmentUnderMouse=[self _segmentForPoint:[controlView convertPoint:startPoint fromView:nil]];
 
+   /* NO sends no action: none for a press on no segment or on a disabled
+      one, nor for one let go outside its segment (below). */
    if(segmentUnderMouse==NSNotFound)
-    return YES;
+    return NO;
 
    NSSegmentItem *trackingItem=[_segments objectAtIndex:segmentUnderMouse];
 
    if(![trackingItem isEnabled])
-      return YES;
+      return NO;
 
    NSMenu *menu=[trackingItem menu];
 
    if(menu==nil)
-    return [super trackMouse:event inRect:cellFrame ofView:controlView untilMouseUp:flag];
+    return [super trackMouse:event inRect:cellFrame ofView:controlView untilMouseUp:flag] && _selectedSegment>=0;
 
    [self setSelectedSegment:segmentUnderMouse];
 
