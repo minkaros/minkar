@@ -81,6 +81,13 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 	[reader unmap:data size:size];
 }
 
+/* libtiff's warnings are not shown, as before, now for this file only:
+   setting the global handler on each read raced with other threads. */
+static int sTIFFIgnoreWarning(TIFF *tif, void *userData, const char *module, const char *format, va_list ap)
+{
+	return 1;
+}
+
 @implementation O2TIFFReader
 - (id)initWithData:(NSData *)data
 {
@@ -175,21 +182,24 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 {
 	BOOL result = NO;
 
-	// Temporary disable warnings - we're getting too many at app launch 
-	// and with a lot of tiff files
-	TIFFErrorHandler prevHandler = TIFFSetWarningHandler(NULL);
-	TIFF *tif = TIFFClientOpen([NSStringFromClass([self class]) UTF8String], 
+	TIFFOpenOptions *options = TIFFOpenOptionsAlloc();
+	TIFF *tif;
+	if (options == NULL)
+		return NO;
+	TIFFOpenOptionsSetWarningHandlerExtR(options, sTIFFIgnoreWarning, NULL);
+	tif = TIFFClientOpenExt([NSStringFromClass([self class]) UTF8String],
 							   "r", 
 							   self,
 							   sTIFFReadProc, sTIFFWriteProc, 
 							   sTIFFSeekProc,
 							   sTIFFCloseProc, sTIFFSizeProc, 
 							   sTIFFMapFileProc,
-							   sTIFFUnmapFileProc
+							   sTIFFUnmapFileProc,
+							   options
 							   );
+	TIFFOpenOptionsFree(options);
 	if (tif == NULL) {
 		NSLog(@"Couldn't open the TIFF image");
-		TIFFSetWarningHandler(prevHandler);
 		return NO;
 	}
 
@@ -214,8 +224,6 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 		NSLog(@"Couldn't not read TIFF Image dimensions at index %d", directory);
 	}
 	TIFFClose(tif);
-	
-	TIFFSetWarningHandler(prevHandler);
 	return result;
 }	
 @end
