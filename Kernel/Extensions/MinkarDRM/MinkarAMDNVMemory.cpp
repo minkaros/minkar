@@ -365,7 +365,6 @@ MinkarAMDGPU::nvCopyTest()
 	    gpuAddress(kNVWritebackOffset), gpuAddress(kNVWritebackOffset) + 8 };
 	CopyRing r = { &direct, ring, (volatile uint32_t *)((volatile uint8_t *)ring + 4096),
 	    gpuAddress(kNVWritebackOffset), 0, 0 };
-	nv_sdma_reset(&direct);
 	nv_sdma_start(&direct, &setup);
 	LOG("copy engine started: status 0x%x, hub %s", readReg(mmNV_SDMA0_STATUS_REG),
 	    answered ? "answers" : "does not answer");
@@ -386,6 +385,10 @@ MinkarAMDGPU::nvCopyTest()
 
 	uint32_t fault = readReg(hub->VM_L2_PROTECTION_FAULT_STATUS), status = readReg(mmNV_SDMA0_STATUS_REG);
 	uint32_t rptr = readReg(mmNV_SDMA0_GFX_RB_RPTR), wptr = readReg(mmNV_SDMA0_GFX_RB_WPTR);
+	if (!ran[2])	/* what it was doing, before it is halted */
+		LOG("control 0x%x, processor 0x%x, ring 0x%x, buffers 0x%x, read pointer in memory %u, fence %u of %u",
+		    readReg(mmNV_SDMA0_CNTL), readReg(mmNV_SDMA0_F32_CNTL), readReg(mmNV_SDMA0_GFX_RB_CNTL),
+		    readReg(mmNV_SDMA0_GFX_IB_CNTL), r.writeback[0], r.writeback[4], r.fence);
 	nv_sdma_stop(&direct);
 	for (unsigned i = rec->count; i-- > 0;)
 		writeReg(rec->saved[i].reg, rec->saved[i].value);

@@ -63,12 +63,31 @@ nv_sdma_reset(const struct amd_nv_io *io)
 	io->usleep(io->ctx, 50);
 }
 
-/* sdma_v5_2_gfx_resume, one instance. */
+/* sdma_v5_2_ctx_switch_enable, with amdgpu's quantum of 32 units. */
+static inline void
+nv_sdma_switch(const struct amd_nv_io *io, int on)
+{
+	if (on) {
+		uint32_t quantum = 32u << NV_SDMA0_PHASE0_QUANTUM__VALUE__SHIFT;
+		SWR(SDMA0_PHASE0_QUANTUM, quantum);
+		SWR(SDMA0_PHASE1_QUANTUM, quantum);
+		SWR(SDMA0_PHASE2_QUANTUM, quantum);
+	}
+	SSET(SDMA0_CNTL, AUTO_CTXSW_ENABLE, on != 0);
+}
+
+/*
+ * sdma_v5_2_start, one instance: reset, and its processor running with
+ * context switches on before its ring is set up (sdma_v5_2_gfx_resume).
+ */
 static inline void
 nv_sdma_start(const struct amd_nv_io *io, const struct amd_nv_sdma_ring *r)
 {
 	uint32_t cntl, v, order = 0;
 
+	nv_sdma_reset(io);
+	SSET(SDMA0_F32_CNTL, HALT, 0);
+	nv_sdma_switch(io, 1);
 	while ((1u << order) < r->words)
 		order++;
 	SWR(SDMA0_SEM_WAIT_FAIL_TIMER_CNTL, 0);
@@ -104,10 +123,11 @@ nv_sdma_start(const struct amd_nv_io *io, const struct amd_nv_sdma_ring *r)
 	SSET(SDMA0_GFX_IB_CNTL, IB_ENABLE, 1);
 }
 
-/* sdma_v5_2_enable, off: no ring, and the engine halted. */
+/* sdma_v5_2_hw_fini: no switches, no ring, and the engine halted. */
 static inline void
 nv_sdma_stop(const struct amd_nv_io *io)
 {
+	nv_sdma_switch(io, 0);
 	SSET(SDMA0_GFX_RB_CNTL, RB_ENABLE, 0);
 	SSET(SDMA0_GFX_IB_CNTL, IB_ENABLE, 0);
 	SSET(SDMA0_F32_CNTL, HALT, 1);
