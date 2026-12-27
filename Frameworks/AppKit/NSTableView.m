@@ -989,7 +989,8 @@ static NSUInteger selectionNoteDeferred;
    [_selectedRowIndexes release];
    _selectedRowIndexes = value;
 
-   if([_selectedRowIndexes count]==0 && !_allowsEmptySelection){
+   /* With no rows there is nothing to select, whatever is allowed. */
+   if([_selectedRowIndexes count]==0 && !_allowsEmptySelection && [self numberOfRows]>0){
     [_selectedRowIndexes release];
     _selectedRowIndexes=[[NSIndexSet alloc] initWithIndex:0];
    }
