@@ -19,6 +19,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSKeyedArchiver.h>
 #import <AppKit/NSRaise.h>
 #import <objc/runtime.h>
+#import <AppKit/NSKeyValueBinding.h>
+#import <AppKit/NSPopUpButton.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWindow.h>
 
@@ -803,6 +805,46 @@ static char attachedViewKey, attachedFrameKey, altersStateKey;
      [self selectItemAtIndex:index];
    }
    [self dismissPopUp];
+}
+
+@end
+
+/* Minkar: a nib may bind the cell in place of its button (Sloth's access
+   mode does): what is selected and what the menu holds are the button's
+   bindings, and it is the button that follows them. */
+@implementation NSPopUpButtonCell (MinkarBindings)
+
+-(id)_controlForBinding:(NSString *)binding {
+   NSView *control=[self controlView];
+
+   if([control isKindOfClass:[NSPopUpButton class]] && [(NSPopUpButton *)control cell]==self &&
+      ([binding hasPrefix:@"selected"] || [binding hasPrefix:@"content"]))
+    return control;
+   return nil;
+}
+
+-(void)bind:(NSString *)binding toObject:(id)object withKeyPath:(NSString *)keyPath options:(NSDictionary *)options {
+   id control=[self _controlForBinding:binding];
+
+   if(control!=nil)
+    [control bind:binding toObject:object withKeyPath:keyPath options:options];
+   else
+    [super bind:binding toObject:object withKeyPath:keyPath options:options];
+}
+
+-(void)unbind:(NSString *)binding {
+   id control=[self _controlForBinding:binding];
+
+   if(control!=nil)
+    [control unbind:binding];
+   else
+    [super unbind:binding];
+}
+
+-(NSDictionary *)infoForBinding:(NSString *)binding {
+   id control=[self _controlForBinding:binding];
+
+   return control!=nil?[control infoForBinding:binding]:[super infoForBinding:binding];
 }
 
 @end
