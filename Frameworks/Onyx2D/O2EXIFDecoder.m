@@ -744,6 +744,15 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     }
 }
 
+/* A tag's value is whatever its entry holds: an entry with a count above 1
+   gives an array, and an UNDEFINED one gives data, which do not answer
+   -intValue or -floatValue. The file chose the type and the count, so a
+   value that is not a single number is no unit. */
+static int O2EXIFIntOf(id value)
+{
+    return [value respondsToSelector:@selector(intValue)] ? [value intValue] : 0;
+}
+
 - (void)_analyze:(const uint8_t *)data length:(size_t)length
 {
     size_t index = 0;
@@ -829,8 +838,8 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     if (value) {
         id currentValue = [self tagForTypeKey:nil numberKey:kO2ImagePropertyDPIWidth];
         if (currentValue == nil) {
-            int unit = [[self tagForKey:kTIFF number:kTIFF_TIFFResolutionUnit] intValue];
-            if (unit == 2 ||  unit == 3) {
+            int unit = O2EXIFIntOf([self tagForKey:kTIFF number:kTIFF_TIFFResolutionUnit]);
+            if ((unit == 2 ||  unit == 3) && [value respondsToSelector:@selector(floatValue)]) {
                 float dpi = [value floatValue];
                 if (unit == 3) {
                     // pixels/cm
@@ -850,8 +859,8 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     if (value) {
         id currentValue = [self tagForTypeKey:0 numberKey:kO2ImagePropertyDPIHeight];
         if (currentValue == nil) {
-            int unit = [[self tagForKey:kTIFF number:kTIFF_TIFFResolutionUnit] intValue];
-            if (unit == 2 ||  unit == 3) {
+            int unit = O2EXIFIntOf([self tagForKey:kTIFF number:kTIFF_TIFFResolutionUnit]);
+            if ((unit == 2 ||  unit == 3) && [value respondsToSelector:@selector(floatValue)]) {
                 float dpi = [value floatValue];
                 if (unit == 3) {
                     // pixels/cm
