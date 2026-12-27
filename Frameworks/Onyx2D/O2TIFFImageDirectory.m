@@ -35,6 +35,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (toff_t)size;
 - (int)close;
 
+- (BOOL)readImage:(void *)pixelBytes directory:(int)directory width:(uint32_t)width height:(uint32_t)height;
+
 @end
 
 static tsize_t sTIFFWriteProc(thandle_t userData, tdata_t data, tsize_t size)
@@ -164,10 +166,15 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 	return 0;
 }
 
-- (void)readImage:(void *)pixelBytes directory:(int)directory
+/* Minkar: the image is read only when libtiff opens the file, finds the
+   directory and sees in it the size the buffer was made for: the directory
+   reader of this file and libtiff's could disagree, and libtiff wrote its
+   own width * height into the buffer. A failure of libtiff is a failure of
+   the read, where the image came out anyway with what the buffer held. */
+- (BOOL)readImage:(void *)pixelBytes directory:(int)directory width:(uint32_t)expectedWidth height:(uint32_t)expectedHeight
 {
-	const char *data = [_data bytes];
-	
+	BOOL result = NO;
+
 	// Temporary disable warnings - we're getting too many at app launch 
 	// and with a lot of tiff files
 	TIFFErrorHandler prevHandler = TIFFSetWarningHandler(NULL);
@@ -180,17 +187,28 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 							   sTIFFMapFileProc,
 							   sTIFFUnmapFileProc
 							   );
-	
-	uint32 width = 0;
-	uint32 height = 0;
-	TIFFSetDirectory(tif, directory);
-	if (TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width) != 0 &&
+	if (tif == NULL) {
+		NSLog(@"Couldn't open the TIFF image");
+		TIFFSetWarningHandler(prevHandler);
+		return NO;
+	}
+
+	uint32_t width = 0;
+	uint32_t height = 0;
+	if (directory < 0 || !TIFFSetDirectory(tif, (tdir_t)directory)) {
+		NSLog(@"Couldn't find the TIFF image at index %d", directory);
+	} else if (TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width) != 0 &&
 		TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height) != 0) {
+		if (width != expectedWidth || height != expectedHeight) {
+			NSLog(@"The TIFF image at index %d is %ux%u to libtiff and %ux%u to its directory", directory, width, height, expectedWidth, expectedHeight);
+		}
 		// We want top-left orientation - libtiff default is bottom-left, which is giving flipped bitmaps
 		// libtiff is giving us pixels in the same order we need - so we can just fill the pixels using libtiff and
 		// no post-processing is needed
-		if (TIFFReadRGBAImageOriented(tif, width, height, pixelBytes, ORIENTATION_TOPLEFT, 1) == 0) {
+		else if (TIFFReadRGBAImageOriented(tif, width, height, pixelBytes, ORIENTATION_TOPLEFT, 1) == 0) {
 			NSLog(@"Couldn't not decode TIFF Image at index %d", directory);
+		} else {
+			result = YES;
 		}
 	} else {
 		NSLog(@"Couldn't not read TIFF Image dimensions at index %d", directory);
@@ -198,6 +216,7 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 	TIFFClose(tif);
 	
 	TIFFSetWarningHandler(prevHandler);
+	return result;
 }	
 @end
 
@@ -539,8 +558,9 @@ void depredict_R8G8B8A8(uint8_t *pixelBytes,unsigned bytesPerRow,unsigned height
 	// but we're doing minimal changes to the non-libtiff version - so we're just using LIBTIFF to do the image decoding
 	// for an image directory object (in order to support more image codecs than the one supported natively by cocotron)
 	O2TIFFReader *tiffReader = [[O2TIFFReader alloc] initWithData:data];
-	[tiffReader readImage:pixelBytes directory:_idx];
+	BOOL result = [tiffReader readImage:pixelBytes directory:_idx width:_imageWidth height:_imageLength];
 	[tiffReader release];
+	return result;
 #else
    const unsigned char *bytes=[data bytes];
    unsigned             length=[data length];
