@@ -21,7 +21,7 @@ de la última pasada completa del gate BC; cada pasada la actualiza, y también 
 (decidido el 22 dic 2026).
 
 <!-- compat:matrix:begin -->
-_Comprobado: 2026-12-27 on ced859b4c0; ProductVersion 26.0; the gate took 53 minutes._
+_Comprobado: 2026-12-27 on dd9b3c5f50; ProductVersion 26.0; the gate took 53 minutes._
 
 15 de 16 apps funcionan; 0 más muestran una ventana.
 
@@ -47,7 +47,7 @@ _Comprobado: 2026-12-27 on ced859b4c0; ProductVersion 26.0; the gate took 53 min
 | LibreOffice | 26.8.4 | 11.0.0 | 27.2 | x86_64 | `works` | sí | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
 | Skim | 1.7.20 | 10.13 | 12.1 | arm64, x86_64 | `works` | sí | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
 | Transmission | 4.1.5 | 12.0 | 27.2 | arm64, x86_64 | `works` | sí | as minkar; a window at 71,309, 480x287; menus, About, a torrent opened, its name shown, Quit and a second launch |
-| UTM | 5.0.9 | 12.0 | 27.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[4238]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
+| UTM | 5.0.9 | 12.0 | 27.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[4211]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
 | VLC | 3.0.24 | 10.7.5 | 11.1 | arm64, x86_64 | `works` | sí | as minkar; a window at 418,375, 716x355; menus, About, a sound file opened, its name on the window, Quit and a second launch |
 | VSCodium | 1.143.17232 | 12.0 | 26.5 | x86_64 | `works` | sí | as minkar; a window at 40,22, 1200x708; menus, About, a text file typed into and saved, Quit and a second launch |
 
