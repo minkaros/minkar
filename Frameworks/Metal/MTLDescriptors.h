@@ -74,10 +74,17 @@ typedef NS_ENUM(NSUInteger, MTLStoreAction) { MTLStoreActionDontCare = 0, MTLSto
 typedef struct { double red, green, blue, alpha; } MTLClearColor;
 
 @protocol MTLDevice;
+@protocol MTLCommandQueue;
+@protocol MTLBinaryArchive;
+@class MTLPipelineBufferDescriptorArray;
 @protocol MTLTexture;
 @protocol MTLFunction;
 
 @interface MTLTextureDescriptor : NSObject <NSCopying>
++ (MTLTextureDescriptor *)texture2DDescriptorWithPixelFormat:(MTLPixelFormat)pixelFormat width:(NSUInteger)width
+                                                      height:(NSUInteger)height mipmapped:(BOOL)mipmapped;
++ (MTLTextureDescriptor *)textureCubeDescriptorWithPixelFormat:(MTLPixelFormat)pixelFormat size:(NSUInteger)size
+                                                     mipmapped:(BOOL)mipmapped;
 @property (nonatomic, assign) MTLTextureType textureType;
 @property (nonatomic, assign) MTLPixelFormat pixelFormat;
 @property (nonatomic, assign) NSUInteger width;
@@ -90,6 +97,7 @@ typedef struct { double red, green, blue, alpha; } MTLClearColor;
 @property (nonatomic, assign) MTLCPUCacheMode cpuCacheMode;
 @property (nonatomic, assign) MTLStorageMode storageMode;
 @property (nonatomic, assign) MTLTextureUsage usage;
+@property (nonatomic, assign) BOOL allowGPUOptimizedContents;
 @end
 
 @interface MTLSamplerDescriptor : NSObject <NSCopying>
@@ -104,6 +112,8 @@ typedef struct { double red, green, blue, alpha; } MTLClearColor;
 @property (nonatomic, assign) float lodMinClamp;
 @property (nonatomic, assign) float lodMaxClamp;
 @property (nonatomic, assign) MTLCompareFunction compareFunction;
+@property (nonatomic, assign) BOOL lodAverage;
+@property (nonatomic, assign) BOOL supportArgumentBuffers;
 @property (nonatomic, copy, nullable) NSString *label;
 @end
 
@@ -148,7 +158,17 @@ typedef struct { double red, green, blue, alpha; } MTLClearColor;
 @property (nonatomic, assign) MTLColorWriteMask writeMask;
 @end
 
+/* The floating-point mode and functions a library is compiled with. Their
+   cases are not named here: the documentation gives no numbers for them.
+   What an app sets is kept as it is, for the compiler to come; until then
+   fastMathEnabled does not change them, as it is documented to. */
+typedef NSInteger MTLMathMode;
+typedef NSInteger MTLMathFloatingPointFunctions;
+
 @interface MTLCompileOptions : NSObject <NSCopying>
+@property (nonatomic, assign) MTLMathMode mathMode;
+@property (nonatomic, assign) MTLMathFloatingPointFunctions mathFloatingPointFunctions;
+@property (nonatomic, assign) BOOL preserveInvariance;
 @property (nonatomic, copy, nullable) NSDictionary *preprocessorMacros;
 @property (nonatomic, assign) BOOL fastMathEnabled;
 @property (nonatomic, assign) MTLLanguageVersion languageVersion;
@@ -203,6 +223,9 @@ typedef NSUInteger MTLCommandBufferErrorOption;
 @property (readonly) MTLRenderPipelineColorAttachmentDescriptorArray *colorAttachments;
 @property MTLPixelFormat depthAttachmentPixelFormat;
 @property MTLPixelFormat stencilAttachmentPixelFormat;
+@property (readonly) MTLPipelineBufferDescriptorArray *vertexBuffers;
+@property (readonly) MTLPipelineBufferDescriptorArray *fragmentBuffers;
+@property (nullable, copy) NSArray<id<MTLBinaryArchive>> *binaryArchives;
 - (void)reset;
 @end
 
@@ -246,7 +269,20 @@ typedef NSUInteger MTLCommandBufferErrorOption;
 - (void)reset;
 @end
 
+/* The commands a capture takes in, between beginScope and endScope. */
+@protocol MTLCaptureScope <NSObject>
+- (void)beginScope;
+- (void)endScope;
+@property (nullable, copy, atomic) NSString *label;
+@property (nullable, readonly, nonatomic) id<MTLDevice> device;
+@property (nullable, readonly, nonatomic) id<MTLCommandQueue> commandQueue;
+@end
+
 @interface MTLCaptureManager : NSObject
+- (id<MTLCaptureScope>)newCaptureScopeWithDevice:(id<MTLDevice>)device;
+- (id<MTLCaptureScope>)newCaptureScopeWithCommandQueue:(id<MTLCommandQueue>)commandQueue;
+@property (nullable, strong) id<MTLCaptureScope> defaultCaptureScope;
+- (BOOL)supportsDestination:(MTLCaptureDestination)destination;
 + (MTLCaptureManager *)sharedCaptureManager;
 - (BOOL)startCaptureWithDescriptor:(MTLCaptureDescriptor *)descriptor error:(NSError **)error;
 - (void)stopCapture;

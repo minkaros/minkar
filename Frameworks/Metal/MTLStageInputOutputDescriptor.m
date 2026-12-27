@@ -151,6 +151,7 @@ STAGE_DESCRIPTOR_ARRAY(MTLPipelineBufferDescriptorArray, MTLPipelineBufferDescri
     _stageInputDescriptor = nil;
     _buffers = [[MTLPipelineBufferDescriptorArray alloc] init];
     _supportIndirectCommandBuffers = NO;
+    _binaryArchives = nil;
 }
 
 - (id)copyWithZone:(NSZone *)zone {
@@ -162,6 +163,7 @@ STAGE_DESCRIPTOR_ARRAY(MTLPipelineBufferDescriptorArray, MTLPipelineBufferDescri
     copy.stageInputDescriptor = _stageInputDescriptor;
     [_buffers _copyInto:copy->_buffers];
     copy.supportIndirectCommandBuffers = _supportIndirectCommandBuffers;
+    copy.binaryArchives = _binaryArchives;
     return copy;
 }
 

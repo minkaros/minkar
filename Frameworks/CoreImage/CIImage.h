@@ -4,6 +4,8 @@
 #import <CoreVideo/CVPixelBuffer.h>
 #include <os/availability.h>
 
+@protocol MTLTexture;
+
 @class NSString;
 
 /* A pixel format of an image's data. */
@@ -90,6 +92,10 @@ CORE_IMAGE_EXPORT NSString *const kCIImageProviderUserInfo;
    (32ARGB, 32BGRA, 32ABGR, 32RGBA), premultiplied, as sRGB; for any other
    format it says so in the log and gives nil. */
 - (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)pixelBuffer API_AVAILABLE(macos(10.11));
+
+/* The pixels of a Metal texture. No device makes textures in Minkar yet:
+   nil, and the log says so. */
+- (instancetype)initWithMTLTexture:(id<MTLTexture>)texture options:(NSDictionary *)options API_AVAILABLE(macos(10.11));
 
 /* The image moved by the transform; its extent the transformed extent's
    bounding box. Sampled linearly. */
