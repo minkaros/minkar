@@ -96,10 +96,11 @@ YES,YES,YES,YES,YES,YES,YES,YES,YES,YES,YES, NO, NO, NO, NO, NO,// 112
 
 /* Minkar's own limit: the stack each level of dictionaries and arrays may
    need, beyond NSPropertyListStackReserve. The reader does not recurse;
-   releasing what it read does. Measured at 48 bytes a level (the deepest
-   arrays read on threads of 512 KiB, 1 MiB and 4 MiB); twice that, for
-   other shapes of nesting. See NSPropertyListNesting.h. */
-#define NSPropertyListVintageStackPerLevel 96
+   releasing what it read does. Measured from the deepest nesting read on
+   threads of 512 KiB and 4 MiB: 48 bytes a level for arrays, 64 for
+   arrays and dictionaries in turn, 80 for dictionaries; twice the most.
+   See NSPropertyListNesting.h. */
+#define NSPropertyListVintageStackPerLevel 160
 
 static inline void pushObject(NSPropertyListReader_vintage *self,id object){
    if(self->_stackSize>=self->_stackCapacity){

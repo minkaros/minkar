@@ -41,12 +41,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #define TRAILER_SIZE 32
 /* Minkar's own limit: the stack each level of nesting may need, beyond
    NSPropertyListStackReserve, for reading it (readObject recurses) and
-   releasing it. Measured at 80 bytes a level (the deepest arrays read on
-   threads of 512 KiB, 1 MiB and 4 MiB); twice that, for other shapes of
-   nesting. A fixed 512 levels refused lists read before. As the check is
+   releasing it. Measured from the deepest nesting read on threads of
+   512 KiB and 4 MiB: 80 bytes a level for arrays (and for arrays and
+   dictionaries in turn), 112 for dictionaries; twice the most. A fixed 512 levels refused lists read before. As the check is
    made inside the recursion, the levels already read are counted twice:
    on the safe side. See NSPropertyListNesting.h. */
-#define NSPropertyListBinaryStackPerLevel 160
+#define NSPropertyListBinaryStackPerLevel 224
 
 typedef struct {
    const uint8_t *bytes;

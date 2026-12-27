@@ -127,10 +127,11 @@ enum {
 
 /* Minkar's own limit: the stack each level of elements may need, beyond
    NSPropertyListStackReserve, for releasing the document, turning it into
-   a property list and releasing that. Measured at 112 bytes a level (the
-   deepest arrays read on threads of 512 KiB, 1 MiB and 4 MiB); twice that,
-   for other shapes of nesting. See NSPropertyListNesting.h. */
-#define NSOldXMLStackPerLevel 224
+   a property list and releasing that. Measured from the deepest nesting
+   read on threads of 512 KiB and 4 MiB: 112 bytes a level for arrays, 128
+   for arrays and dictionaries in turn, 144 for dictionaries; twice the
+   most. See NSPropertyListNesting.h. */
+#define NSOldXMLStackPerLevel 288
 
 /* Minkar: NO (and the document is not read) when an element is opened
    deeper than the stack this thread has left allows. */
