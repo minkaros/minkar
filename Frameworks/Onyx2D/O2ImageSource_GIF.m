@@ -11,6 +11,24 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2ColorSpace.h>
 #import <Onyx2D/O2Image.h>
 
+/* The row of the image that the file's row r is (GIF89a, appendix E:
+   rows 0, 8, 16...; then 4, 12...; then 2, 6...; then 1, 3, 5...). */
+static size_t imageRowOfFileRow(size_t r,size_t height,BOOL interlace) {
+   static const size_t start[4]={ 0,4,2,1 },step[4]={ 8,8,4,2 };
+   int pass;
+
+   if(!interlace)
+    return r;
+   for(pass=0;pass<4;pass++){
+    size_t rows=(height>start[pass])?(height-start[pass]+step[pass]-1)/step[pass]:0;
+
+    if(r<rows)
+     return start[pass]+r*step[pass];
+    r-=rows;
+   }
+   return height;
+}
+
 @implementation O2ImageSource_GIF
 
 +(BOOL)isPresentInDataProvider:(O2DataProvider *)provider {
@@ -82,15 +100,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    size_t         bitsPerComponent=8;
    size_t         bitsPerPixel=32;
    O2rgba8u_BE    *pixels=NSZoneMalloc(NULL,bytesPerRow*height);
-   O2rgba8u_BE    *scanline=pixels;
    BOOL           interlace=gifImage->ImageDesc.Interlace;
-   int            interlacePass=1;
-   int            interlaceDelta=8;
    NSData        *bitmap=[[NSData alloc] initWithBytesNoCopy:pixels length:bytesPerRow*height];
   
    size_t r,c;
    
+   /* Minkar: the rows of an interlaced image go where appendix E puts
+      them; with fewer than five rows the second pass started at row 4,
+      outside the image, and wrote there. */
    for(r=0;r<height;r++){
+    O2rgba8u_BE *scanline=pixels+imageRowOfFileRow(r,height,interlace)*width;
 
     for(c=0;c<width;c++){
      unsigned char colorIndex=*gifRaster;
@@ -117,28 +136,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
      }
      scanline++;
      gifRaster++;
-    }
-    
-    if(interlace){
-     scanline+=(interlaceDelta-1)*width;
-     if(scanline>=pixels+width*height){
-      interlacePass++;
-      
-      switch(interlacePass){
-       case 2:
-        scanline=pixels+width*4;
-        interlaceDelta=8;
-        break;
-       case 3:
-        scanline=pixels+width*2;
-        interlaceDelta=4;
-        break;
-       case 4:
-        scanline=pixels+width*1;
-        interlaceDelta=2;
-        break;
-      }
-     }
     }
    }
   
