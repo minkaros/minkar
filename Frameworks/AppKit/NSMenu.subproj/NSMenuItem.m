@@ -165,8 +165,9 @@ static char sectionHeaderKey;
    _submenu.supermenu=menu;
 }
 
+/* A separator has none: an empty one, never nil (apps put it in arrays). */
 -(NSString *)title {
-   return _title;
+   return _title!=nil?_title:@"";
 }
 
 -(NSAttributedString *)attributedTitle {
