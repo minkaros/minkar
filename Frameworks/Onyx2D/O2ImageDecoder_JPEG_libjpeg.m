@@ -1,10 +1,13 @@
 #import "O2ImageDecoder_JPEG_libjpeg.h"
+#include <limits.h>
+#include <stdint.h>
 
 #import "O2Defines_libjpeg.h"
 
 #ifdef LIBJPEG_PRESENT
 
 #import <jpeglib.h>
+#include <stdlib.h>
 
 @implementation O2ImageDecoder_JPEG_libjpeg
 
@@ -12,6 +15,14 @@ typedef struct o2jpg_error_mgr {
 struct jpeg_error_mgr err;
 jmp_buf jmp; // Additional info about where to go on error
 } o2jpg_error_mgr;
+
+/* Minkar: the largest image this reader decoded before: the RGBA output's
+   size was checked against UINT_MAX (4 GiB). Now before anything is started
+   or reserved, and in 64 bits. */
+static int o2jpegOutputFits(JDIMENSION width, JDIMENSION height)
+{
+	return width != 0 && height != 0 && (uint64_t)width * height * 4 <= UINT_MAX;
+}
 
 // Use libjpeg to do the decoding
 static void o2error_exit(j_common_ptr cinfo)
@@ -25,13 +36,16 @@ static void o2error_exit(j_common_ptr cinfo)
 	longjmp(o2err->jmp, 1);
 }
 
+/* Minkar: the output is freed when libjpeg gives up (it was lost with each
+   bad file), and the size is checked before anything is reserved. */
 static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, int len, int *x, int *y)
 {
 	struct jpeg_decompress_struct cinfo;
-	jpeg_create_decompress(&cinfo);
-	
 	o2jpg_error_mgr jerr;
+	/* Changed after setjmp and read after longjmp. */
+	unsigned char *volatile outputImage = NULL;
     
+	memset(&cinfo, 0, sizeof(cinfo));
 	cinfo.err = jpeg_std_error(&jerr.err);
 	// Use our own exit routine - we don't want to exit the app when something goes wrong
 	jerr.err.error_exit = o2error_exit;
@@ -39,14 +53,22 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
 	if (setjmp(jerr.jmp)) {
 		// Do some cleaning and return an empty image
 		jpeg_destroy_decompress(&cinfo);
+		free(outputImage);
 		return 0;
 	}
+	jpeg_create_decompress(&cinfo);
 	
 	/// Read the data from our memory buffer
 	jpeg_mem_src( &cinfo, (unsigned char *)buffer, len );
     
 	// Setup the jpeg header and set the decompress options
 	jpeg_read_header(&cinfo, TRUE);
+
+	if (!o2jpegOutputFits(cinfo.image_width, cinfo.image_height)) {
+		NSLog(@"JPEG image of %ux%u is not read: too large, or empty", cinfo.image_width, cinfo.image_height);
+		jpeg_destroy_decompress(&cinfo);
+		return NULL;
+	}
     
 	// We only support RGBA format for the output format
 	if (cinfo.jpeg_color_space == JCS_CMYK || cinfo.jpeg_color_space == JCS_YCCK) {
@@ -69,12 +91,14 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
 	*y = cinfo.output_height;
 	
 	// Number of bytes in a decompressed row
-	long bytesPerRow = cinfo.output_width*wantedPixelSize;
-	if(bytesPerRow > UINT_MAX || (bytesPerRow*cinfo.output_height) > UINT_MAX)
-	        return NULL; /* too big - let constructor fail */
+	size_t bytesPerRow = (size_t)cinfo.output_width*wantedPixelSize;
+	if (!o2jpegOutputFits(cinfo.output_width, cinfo.output_height)) {
+		jpeg_destroy_decompress(&cinfo);
+		return NULL; /* too big - let constructor fail */
+	}
 	
 	// Buffer for the final decompressed data
-	unsigned char *outputImage = (unsigned char*)malloc(bytesPerRow*cinfo.output_height);
+	outputImage = (unsigned char*)malloc(bytesPerRow*cinfo.output_height);
 	if (outputImage) {
 #ifdef JCS_ALPHA_EXTENSIONS
         // Scanline buffers pointers - they'll point directly to the final image buffer
