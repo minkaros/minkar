@@ -75,6 +75,8 @@ typedef NS_OPTIONS(NSUInteger, NSCollectionViewScrollPosition) {
 
 /* Minkar: as properties too, for dot syntax. */
 @property (getter=isSelectable) BOOL selectable;
+
+/* Every item selected, or none, as the user would (API 10.11). */
 @end
 
 NS_ASSUME_NONNULL_BEGIN
@@ -124,8 +126,14 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSView *)collectionView:(NSCollectionView *)collectionView viewForSupplementaryElementOfKind:(NSCollectionViewSupplementaryElementKind)kind atIndexPath:(NSIndexPath *)indexPath;
 @end
 
+/* The user's selection (API 10.11): asked and told only when the user
+   selects; each "should" method may return fewer index paths. */
 @protocol NSCollectionViewDelegate <NSObject>
 @optional
+- (NSSet<NSIndexPath *> *)collectionView:(NSCollectionView *)collectionView shouldChangeItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths toHighlightState:(NSCollectionViewItemHighlightState)highlightState API_AVAILABLE(macos(10.11));
+- (void)collectionView:(NSCollectionView *)collectionView didChangeItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths toHighlightState:(NSCollectionViewItemHighlightState)highlightState API_AVAILABLE(macos(10.11));
+- (NSSet<NSIndexPath *> *)collectionView:(NSCollectionView *)collectionView shouldSelectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths API_AVAILABLE(macos(10.11));
+- (NSSet<NSIndexPath *> *)collectionView:(NSCollectionView *)collectionView shouldDeselectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths API_AVAILABLE(macos(10.11));
 - (void)collectionView:(NSCollectionView *)collectionView didSelectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths;
 - (void)collectionView:(NSCollectionView *)collectionView didDeselectItemsAtIndexPaths:(NSSet<NSIndexPath *> *)indexPaths;
 @end
@@ -140,6 +148,12 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSIndexPath *)indexPathForItem:(NSInteger)item inSection:(NSInteger)section;
 @property (readonly) NSInteger item;
 @property (readonly) NSInteger section;
+@end
+
+/* Selecting every item, or none (the Select All and Deselect All commands). */
+@interface NSCollectionView (NSCollectionViewUserSelection)
+- (void)selectAll:(id)sender;
+- (void)deselectAll:(id)sender;
 @end
 
 NS_ASSUME_NONNULL_END

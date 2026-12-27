@@ -9,36 +9,10 @@
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 
+#import "NSCollectionViewPrivate.h"
+
 @interface NSCollectionViewLayout (NSCollectionViewPrivate)
 - (void)_setCollectionView:(NSCollectionView *)view;
-@end
-
-@interface NSCollectionViewItem (NSCollectionViewPrivate)
-- (void)_setCollectionView:(NSCollectionView *)view;
-@end
-
-@interface NSCollectionView (NSCollectionViewTiling)
-- (void)_tileItems;
-@end
-
-/* What a collection view with a data source keeps. */
-@interface _NSCollectionViewDataSourceState : NSObject {
-@public
-    id _dataSource, _delegate;
-    NSCollectionViewLayout *_layout;
-    NSMutableDictionary *_registered;   /* identifier: class or nib */
-    NSMutableDictionary *_items;        /* index path: item shown */
-    NSMutableArray *_sectionCounts;
-    NSSet *_selection;
-    BOOL _tiling;
-    /* The updates of the batch being made (performBatchUpdates:, or one
-       call on its own): deletions, reloads and the moves' sources in the
-       index paths from before it, insertions and the moves' destinations
-       in those after it. */
-    NSInteger _batchDepth;
-    NSMutableSet *_deleted, *_reloaded, *_inserted;
-    NSMutableDictionary *_moved;        /* old index path: new one */
-}
 @end
 
 @implementation _NSCollectionViewDataSourceState
@@ -53,6 +27,9 @@
         _reloaded = [[NSMutableSet alloc] init];
         _inserted = [[NSMutableSet alloc] init];
         _moved = [[NSMutableDictionary alloc] init];
+        _contentItems = [[NSMutableArray alloc] init];
+        _highlightedForSelection = [[NSMutableSet alloc] init];
+        _highlightedForDeselection = [[NSMutableSet alloc] init];
     }
     return self;
 }
@@ -68,6 +45,12 @@
     [_reloaded release];
     [_inserted release];
     [_moved release];
+    [_contentItems release];
+    [_anchor release];
+    [_cursor release];
+    [_highlightedForSelection release];
+    [_highlightedForDeselection release];
+    [_marquee release];
     [super dealloc];
 }
 
@@ -75,7 +58,7 @@
 
 static char stateKey;
 
-static _NSCollectionViewDataSourceState *stateOf(NSCollectionView *self) {
+_NSCollectionViewDataSourceState *NSCollectionViewStateOf(NSCollectionView *self) {
     _NSCollectionViewDataSourceState *state = objc_getAssociatedObject(self, &stateKey);
 
     if (state == nil) {
@@ -84,6 +67,12 @@ static _NSCollectionViewDataSourceState *stateOf(NSCollectionView *self) {
     }
     return state;
 }
+
+BOOL NSCollectionViewUsesDataSource(NSCollectionView *view) {
+    return NSCollectionViewStateOf(view)->_dataSource != nil;
+}
+
+#define stateOf NSCollectionViewStateOf
 
 @implementation NSIndexPath (NSCollectionViewAdditions)
 
@@ -123,12 +112,17 @@ static _NSCollectionViewDataSourceState *stateOf(NSCollectionView *self) {
     [layout invalidateLayout];
 }
 
+/* Without a data source, one section of the content's items. */
 - (NSInteger)numberOfSections {
+    if (!NSCollectionViewUsesDataSource(self))
+        return 1;
     return (NSInteger)[stateOf(self)->_sectionCounts count];
 }
 
 - (NSInteger)numberOfItemsInSection:(NSInteger)section {
     NSArray *counts = stateOf(self)->_sectionCounts;
+    if (!NSCollectionViewUsesDataSource(self))
+        return (section == 0) ? (NSInteger)[stateOf(self)->_contentItems count] : 0;
     return (section >= 0 && section < (NSInteger)[counts count]) ? [[counts objectAtIndex:section] integerValue] : 0;
 }
 
@@ -175,6 +169,11 @@ static _NSCollectionViewDataSourceState *stateOf(NSCollectionView *self) {
 }
 
 - (NSCollectionViewItem *)itemAtIndexPath:(NSIndexPath *)indexPath {
+    if (!NSCollectionViewUsesDataSource(self)) {
+        NSArray *items = stateOf(self)->_contentItems;
+        NSInteger item = [indexPath item];
+        return ([indexPath length] == 2 && [indexPath section] == 0 && item >= 0 && item < (NSInteger)[items count]) ? [items objectAtIndex:item] : nil;
+    }
     return [stateOf(self)->_items objectForKey:indexPath];
 }
 
@@ -184,39 +183,84 @@ static _NSCollectionViewDataSourceState *stateOf(NSCollectionView *self) {
 
 - (NSIndexPath *)indexPathForItem:(NSCollectionViewItem *)item {
     NSDictionary *items = stateOf(self)->_items;
+
+    if (!NSCollectionViewUsesDataSource(self)) {
+        NSUInteger index = [stateOf(self)->_contentItems indexOfObjectIdenticalTo:item];
+        return (index != NSNotFound) ? [NSIndexPath indexPathForItem:(NSInteger)index inSection:0] : nil;
+    }
     for (NSIndexPath *path in items)
         if ([items objectForKey:path] == item)
             return path;
     return nil;
 }
 
+/* Without a data source every item of the content is made. */
 - (NSArray *)visibleItems {
+    if (!NSCollectionViewUsesDataSource(self))
+        return [NSArray arrayWithArray:stateOf(self)->_contentItems];
     return [stateOf(self)->_items allValues];
 }
 
 - (NSSet *)indexPathsForVisibleItems {
+    if (!NSCollectionViewUsesDataSource(self))
+        return [NSSet setWithArray:[self _allIndexPaths]];
     return [NSSet setWithArray:[stateOf(self)->_items allKeys]];
 }
 
 - (NSCollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)indexPath {
+    if (!NSCollectionViewUsesDataSource(self)) {
+        NSRect frame = [self _frameForItemAtIndexPath:indexPath];
+        NSCollectionViewLayoutAttributes *attributes;
+
+        if (NSIsEmptyRect(frame))
+            return nil;
+        attributes = [NSCollectionViewLayoutAttributes layoutAttributesForItemWithIndexPath:indexPath];
+        [attributes setFrame:frame];
+        return attributes;
+    }
     return [stateOf(self)->_layout layoutAttributesForItemAtIndexPath:indexPath];
 }
 
 - (NSRect)frameForItemAtIndex:(NSUInteger)index {
-    return [[self layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:(NSInteger)index inSection:0]] frame];
+    return [self _frameForItemAtIndexPath:[NSIndexPath indexPathForItem:(NSInteger)index inSection:0]];
 }
 
+/* Without a data source, the selection is selectionIndexes', in the one
+   section. */
 - (NSSet *)selectionIndexPaths {
+    if (!NSCollectionViewUsesDataSource(self)) {
+        NSMutableSet *paths = [NSMutableSet set];
+        NSIndexSet *indexes = [self selectionIndexes];
+
+        for (NSUInteger index = [indexes firstIndex]; index != NSNotFound; index = [indexes indexGreaterThanIndex:index])
+            [paths addObject:[NSIndexPath indexPathForItem:(NSInteger)index inSection:0]];
+        return paths;
+    }
     return stateOf(self)->_selection;
 }
 
 - (void)setSelectionIndexPaths:(NSSet *)paths {
     _NSCollectionViewDataSourceState *state = stateOf(self);
+
+    if (!NSCollectionViewUsesDataSource(self)) {
+        NSMutableIndexSet *indexes = [NSMutableIndexSet indexSet];
+
+        for (NSIndexPath *path in paths)
+            if ([path length] == 2 && [path section] == 0 && [path item] >= 0)
+                [indexes addIndex:(NSUInteger)[path item]];
+        [self setSelectionIndexes:indexes];
+        return;
+    }
     paths = [paths copy];
     [state->_selection release];
     state->_selection = (paths != nil) ? paths : [[NSSet alloc] init];
-    for (NSIndexPath *path in state->_items)
-        [[state->_items objectForKey:path] setSelected:[state->_selection containsObject:path]];
+    for (NSIndexPath *path in state->_items) {
+        NSCollectionViewItem *item = [state->_items objectForKey:path];
+        BOOL selected = [state->_selection containsObject:path];
+
+        if ([item isSelected] != selected)
+            [item setSelected:selected];
+    }
 }
 
 - (void)selectItemsAtIndexPaths:(NSSet *)paths scrollPosition:(NSCollectionViewScrollPosition)position {
@@ -250,11 +294,11 @@ static _NSCollectionViewDataSourceState *stateOf(NSCollectionView *self) {
     if (position == NSCollectionViewScrollPositionNone)
         return;
     for (NSIndexPath *path in paths) {
-        NSRect frame = [[self layoutAttributesForItemAtIndexPath:path] frame];
+        NSRect frame = [self _frameForItemAtIndexPath:path];
         target = NSIsEmptyRect(target) ? frame : NSUnionRect(target, frame);
     }
-    if (!NSIsEmptyRect(target))
-        [self scrollRectToVisible:target];
+    if (!NSIsEmptyRect(target) && [self scrollRectToVisible:target])
+        [self _tileItems];
 }
 
 /* The counts asked again, the items made again. */
@@ -477,9 +521,23 @@ static void endUpdates(NSCollectionView *self) {
     [self _tileItems];
 }
 
+/* Every index path: the data source's counts, or the content's items. */
+- (NSArray *)_allIndexPaths {
+    NSMutableArray *paths = [NSMutableArray array];
+    NSInteger sections = [self numberOfSections];
+
+    for (NSInteger section = 0; section < sections; section++) {
+        NSInteger count = [self numberOfItemsInSection:section];
+
+        for (NSInteger item = 0; item < count; item++)
+            [paths addObject:[NSIndexPath indexPathForItem:item inSection:section]];
+    }
+    return paths;
+}
+
 /* Sized to the layout's content (at least its scroll view's visible
    size), the items in view made and placed. */
-- (void)_tileItems {
+- (void)_tileDataSourceItems {
     _NSCollectionViewDataSourceState *state = stateOf(self);
     NSCollectionViewLayout *layout = state->_layout;
     id source = state->_dataSource;
@@ -516,14 +574,16 @@ static void endUpdates(NSCollectionView *self) {
         [view setHidden:[attributes isHidden]];
         [view setAlphaValue:[attributes alpha]];
         if ([view superview] != self)
-            [self addSubview:view];
-        [item setSelected:[state->_selection containsObject:path]];
+            [self addSubview:view positioned:NSWindowBelow relativeTo:state->_marquee];
+        if ([item isSelected] != [state->_selection containsObject:path])
+            [item setSelected:[state->_selection containsObject:path]];
         [shown setObject:item forKey:path];
     }
     for (NSIndexPath *path in [state->_items allKeys])
         if ([shown objectForKey:path] == nil)
             [[[state->_items objectForKey:path] view] removeFromSuperview];
     [state->_items setDictionary:shown];
+    state->_tiledRect = visibleRect;
     state->_tiling = NO;
 }
 

@@ -48,6 +48,7 @@ SRCS = \
     NSCollectionView/NSCollectionViewLayout.m \
     NSCollectionView/NSCollectionViewDataSource.m \
     NSCollectionView/NSCollectionViewItem.m \
+    NSCollectionView/NSCollectionViewSelection.m \
     NSColor.subproj/NSColor.m \
     NSColor.subproj/NSColor_CGColor.m \
     NSColor.subproj/NSColor_catalog.m \
