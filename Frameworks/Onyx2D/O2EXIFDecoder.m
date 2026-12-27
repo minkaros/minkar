@@ -454,8 +454,13 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
 /* Minkar: no sum that can wrap; s may be a count of values from the file. */
 #define CHECK_AVAILABLE_BYTES(offset,s) if((uint64_t)(s)>size || (uint64_t)(offset)>size-(uint64_t)(s)) { return 0; }
 
+/* Minkar: followed holds a bit for each kind of directory (EXIF, GPS,
+   interoperability) already read: each is read once, from the first
+   entry that points at it. Every entry of a directory could point at one
+   with thousands of entries, each pointing again: the time grew with the
+   cube of the segment. */
 - (size_t)_readIFD:(const uint8_t *)data offset:(size_t)offset bigendian:(BOOL)bigendian mode:(int)mode
-              size:(size_t)size
+              size:(size_t)size followed:(unsigned *)followed
 {
     CHECK_AVAILABLE_BYTES(offset,2);
     short numEntries = _getShort(data, offset, bigendian);
@@ -619,14 +624,19 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
                 return false; // Unexpected Type
         }
         
+        int subMode = -1;
         if ((mode == kIFD0) && (tag == kImage_ExifIFDOffset)) {  // ExifIFDOffset
-            [self _readIFD:data offset:value bigendian:bigendian mode:kEXIF size:size];
+            subMode = kEXIF;
         }
         else if ((mode == kIFD0) && (tag == kImage_GPSIFDOffset)) {  // GPSIFDOffset
-            [self _readIFD:data offset:value bigendian:bigendian mode:kGPS size:size];
+            subMode = kGPS;
         }
         else if ((mode == kEXIF) && (tag == kEXIF_InteropIFDOffset)) {  // InteropIFDOffset
-            [self _readIFD:data offset:value bigendian:bigendian mode:kInterop size:size];
+            subMode = kInterop;
+        }
+        if (subMode >= 0 && !(*followed & (1u << subMode))) {
+            *followed |= 1u << subMode;
+            [self _readIFD:data offset:value bigendian:bigendian mode:subMode size:size followed:followed];
         }
         
         if (val) {
@@ -701,6 +711,7 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     if (length < 8) {
         return;
     }
+    unsigned followed = 0;
     short endianness = _getShort(bytes, 0, true);
     BOOL bigendian = (endianness == 0x4d4d);
     
@@ -712,7 +723,7 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     long offsetIFD0 = _getLong(bytes, 4, bigendian);
     
     if (offsetIFD0 && offsetIFD0 != -1) {
-        size_t offset = [self _readIFD:bytes offset:offsetIFD0 bigendian:bigendian mode:kIFD0 size:length];
+        size_t offset = [self _readIFD:bytes offset:offsetIFD0 bigendian:bigendian mode:kIFD0 size:length followed:&followed];
         
         // I don't think the following block is ever needed - and it seems we can have several blocks of TIFF data
         // At least when using Windows Explorer rotate function on an already rotated image - you have some
@@ -722,7 +733,7 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
             id typeKey = [self keyForType:kIFD1];
             if ([_tags objectForKey:typeKey] == nil) {
                 // No tiff data yet - let's try to decode this block
-                [self _readIFD:bytes offset:offset bigendian:bigendian mode:kIFD1 size:length];
+                [self _readIFD:bytes offset:offset bigendian:bigendian mode:kIFD1 size:length followed:&followed];
             }
         }
     }
