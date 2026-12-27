@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSOldXMLElement.h"
 #import "NSOldXMLAttribute.h"
 #import "NSOldXMLDocument.h"
+#import "NSPropertyListNesting.h"
 #import <Foundation/NSData.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
@@ -124,16 +125,17 @@ enum {
     [element addContent:contents];
 }
 
-/* Minkar's own limit: elements nest 514 levels at most: the 512 levels of
-   dictionaries and arrays the property list readers allow (as the binary
-   one), the plist element around them and a value inside. Releasing a
-   document nested a million levels deep ran out of stack. */
-#define MAX_NESTING (512+2)
+/* Minkar's own limit: the stack each level of elements may need, beyond
+   NSPropertyListStackReserve, for releasing the document, turning it into
+   a property list and releasing that. Measured at 112 bytes a level (the
+   deepest arrays read on threads of 512 KiB, 1 MiB and 4 MiB); twice that,
+   for other shapes of nesting. See NSPropertyListNesting.h. */
+#define NSOldXMLStackPerLevel 224
 
 /* Minkar: NO (and the document is not read) when an element is opened
-   too deep. */
+   deeper than the stack this thread has left allows. */
 -(BOOL)sTag:(NSString *)sTag {
-   if([_stack count]>=MAX_NESTING)
+   if(!NSPropertyListNestingFits([_stack count]+1,NSOldXMLStackPerLevel))
     return NO;
    [_stack addObject:[NSOldXMLElement elementWithName:sTag]];
    if([_stack count]==1){

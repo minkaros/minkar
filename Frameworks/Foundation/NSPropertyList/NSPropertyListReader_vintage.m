@@ -7,6 +7,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import "NSPropertyListReader_vintage.h"
+#import "NSPropertyListNesting.h"
 #import <Foundation/NSData.h>
 #import <Foundation/NSString.h>
 #import <Foundation/NSDictionary.h>
@@ -93,10 +94,12 @@ YES,YES,YES,YES,YES,YES,YES,YES,YES,YES,YES, NO, NO, NO, NO, NO,// 112
    return nil;
 }
 
-/* Minkar's own limit: dictionaries and arrays nest 512 levels at most,
-   as in the binary reader; releasing a property list nested a million
-   levels deep ran out of stack. */
-#define MAX_NESTING 512
+/* Minkar's own limit: the stack each level of dictionaries and arrays may
+   need, beyond NSPropertyListStackReserve. The reader does not recurse;
+   releasing what it read does. Measured at 48 bytes a level (the deepest
+   arrays read on threads of 512 KiB, 1 MiB and 4 MiB); twice that, for
+   other shapes of nesting. See NSPropertyListNesting.h. */
+#define NSPropertyListVintageStackPerLevel 96
 
 static inline void pushObject(NSPropertyListReader_vintage *self,id object){
    if(self->_stackSize>=self->_stackCapacity){
@@ -200,7 +203,7 @@ static inline void appendByte(NSPropertyListReader_vintage *self,uint8_t c){
        state=STATE_DATA_HINIBBLE;
       }
       else if(code=='{'){
-       if(expect!=EXPECT_VAL || depth>=MAX_NESTING)
+       if(expect!=EXPECT_VAL || !NSPropertyListNestingFits(depth+1,NSPropertyListVintageStackPerLevel))
         return [self parseError:expect token:code info:info];
 
        depth++;
@@ -249,7 +252,7 @@ static inline void appendByte(NSPropertyListReader_vintage *self,uint8_t c){
        expect=(_stackSize==1)?EXPECT_EOF:EXPECT_SEPARATOR;
       }
       else if(code=='('){
-       if(expect!=EXPECT_VAL || depth>=MAX_NESTING)
+       if(expect!=EXPECT_VAL || !NSPropertyListNestingFits(depth+1,NSPropertyListVintageStackPerLevel))
         return [self parseError:expect token:code info:info];
 
        depth++;
