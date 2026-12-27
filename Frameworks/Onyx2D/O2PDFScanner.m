@@ -327,8 +327,9 @@ BOOL O2PDFScanObject(const char *bytes,unsigned length,O2PDFInteger position,O2P
 
    *objectp=NULL;
    
-   for(;position<length;position++){
-    unsigned char code=bytes[position];
+   /* The end of the data ends a token, as white space does. */
+   for(;position<=length;position++){
+    unsigned char code=(position<length)?bytes[position]:' ';
 	
 	switch(state){
           
@@ -474,7 +475,7 @@ BOOL O2PDFScanObject(const char *bytes,unsigned length,O2PDFInteger position,O2P
        break;
       }
       else {
-       O2PDFByteBufferAppend(byteBuffer,bytes[position]);
+       O2PDFByteBufferAppend(byteBuffer,code);
       }
       break;
 
@@ -634,7 +635,7 @@ BOOL O2PDFScanObject(const char *bytes,unsigned length,O2PDFInteger position,O2P
    if(byteBuffer!=NULL)
     O2PDFByteBufferFree(byteBuffer);
     
-   *lastPosition=position;
+   *lastPosition=length;
     
    return (state==STATE_SCANNING)?YES:NO;
 }
