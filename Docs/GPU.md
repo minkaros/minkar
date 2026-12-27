@@ -55,7 +55,7 @@ The RX 6600 is Navi 23 (PCI 1002:73ff): GFX 10.3, display engine DCN 3.0.2 (amdg
 | R1 | Display taken over in the firmware's mode, own framebuffer, flips at the vertical blank | Done (`603ab40577`) |
 | R2 | EDID, sleep and wake, hot plug, HDMI audio, PSP and SMU, 50 and 60 Hz | Done (`1d2ea76c1f`, `7fb2d83841`, `1120783e0c`) |
 | R2b | A display the firmware did not light; smaller sizes through the scaler; other totals | Partial: a display lit after start works; the scaler and other totals are left |
-| R3 | Memory hubs (GART, per-process address spaces), SDMA 5.2, interrupts, user client | Not started. Gate: G2's checks on PC 1 |
+| R3 | Memory hubs (GART, per-process address spaces), SDMA 5.2, interrupts, user client | Works on PC 1 (`81235aeee4`, `1e0725df52`): copies, an address space for each client, recovery from a hang. Turned on by hand and for administrators' checks alone; at start and for programs with R4 |
 | R4 | GFX 10.3 with its microcode, libdrm and RADV, the Vulkan backend | Not started. Gate: G3's and G4's checks on PC 1 |
 | R5 | SMU clocks and power: full clocks and idle states, then the measurements again | Not started |
 
