@@ -15,6 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2ColorSpace.h>
 #import <Onyx2D/O2Image.h>
 #import <assert.h>
+#include <string.h>
 #import "O2ImageLimits.h"
 
 typedef unsigned char uint8;
@@ -308,7 +309,13 @@ static stbi_uc *bmp_load(int *x, int *y, int *comp, int req_comp)
    if (!out) return ep("outofmem", "Out of memory");
    if (bpp < 16) {
       int z=0;
-      if (psize == 0 || psize > 256) return ep("invalid", "Corrupt BMP");
+      /* Minkar: a negative size passed, and the entries the file does not
+         give were what the stack held: they went into the image. */
+      if (psize <= 0 || psize > 256) {
+         NSZoneFree(NULL,out);
+         return ep("invalid", "Corrupt BMP");
+      }
+      memset(pal, 0, sizeof(pal));
       for (i=0; i < psize; ++i) {
          pal[i][2] = get8();
          pal[i][1] = get8();
