@@ -429,9 +429,8 @@ MinkarAMDFramebuffer::describeOutputDCN()
 	    fDIGFE, fDIGBE, fDIGMode, fHPDSelect, fPHY, fConnectorID);
 }
 
-/* The pixel clock of the mode on screen: the EDID's detailed timing of
- * the timing generator's totals whose rate is the measured one; 0 if
- * none. kHz. */
+/* The pixel clock of the mode on screen: from the timing generator's
+ * totals and the measured rate; 0 if there is no measure. kHz. */
 uint32_t
 MinkarAMDFramebuffer::pixelClockDCN()
 {
@@ -440,16 +439,7 @@ MinkarAMDFramebuffer::pixelClockDCN()
 	struct edid_mode modes[32];
 	unsigned n = fEDIDBytes >= 128 ? edid_modes(fEDID, fEDIDBytes, modes, 32) : 0;
 
-	for (unsigned i = 0; i < n; i++) {
-		const struct edid_mode &m = modes[i];
-		uint32_t hz = edid_refresh_mhz(&m);
-		if (m.hactive == fModes[0].width && m.vactive == fModes[0].height &&
-		    (uint32_t)(m.hactive + m.hfront + m.hsync + m.hback) == htotal &&
-		    (uint32_t)(m.vactive + m.vfront + m.vsync + m.vback) == vtotal &&
-		    (hz > fRefreshMilliHz ? hz - fRefreshMilliHz : fRefreshMilliHz - hz) <= 1000)
-			return m.clock;
-	}
-	return 0;
+	return edid_running_clock(modes, n, htotal, vtotal, fRefreshMilliHz);
 }
 
 /* DIG1TransmitterControl for the display's HDMI or DVI transmitter, on (at
@@ -536,8 +526,11 @@ MinkarAMDFramebuffer::setDisplayPowerDCN(bool on)
 		return kIOReturnUnsupported;
 	if (on == fDisplayOn)
 		return kIOReturnSuccess;
-	if (on && fPixelKHz == 0)
+	/* Not off either: it could not be lit again. */
+	if (fPixelKHz == 0) {
+		LOG("the pixel clock is not known: the display stays as it is");
 		return kIOReturnNotReady;
+	}
 	IOReturn rc = transmitterDCN(on, fPixelKHz);
 	LOG("display %s: transmitter %d, %u kHz: 0x%x", on ? "on" : "off", fPHY, fPixelKHz, rc);
 	if (rc != kIOReturnSuccess)

@@ -272,4 +272,26 @@ edid_rates(const struct edid_mode *modes, unsigned n, unsigned width, unsigned h
 	return count;
 }
 
+/*
+ * The pixel clock (kHz) of a timing that runs: its totals and its measured
+ * refresh rate (mHz, off by a few tenths of a hertz). The EDID's own clock
+ * when a mode has those totals at that rate, else what they give. The size
+ * of the picture says nothing: the firmware's may be scaled to the
+ * display's (1024x768 shown on 3440x1440). 0 with no measure.
+ */
+static inline uint32_t
+edid_running_clock(const struct edid_mode *modes, unsigned n, uint32_t htotal, uint32_t vtotal,
+    uint32_t refresh)
+{
+	if (refresh == 0)
+		return 0;
+	for (unsigned i = 0; i < n; i++) {
+		uint32_t hz = edid_refresh_mhz(&modes[i]);
+		if (edid_htotal(&modes[i]) == htotal && edid_vtotal(&modes[i]) == vtotal &&
+		    (hz > refresh ? hz - refresh : refresh - hz) <= 1000)
+			return modes[i].clock;
+	}
+	return (uint32_t)(((uint64_t)htotal * vtotal * refresh + 500000) / 1000000);
+}
+
 #endif
