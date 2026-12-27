@@ -188,6 +188,10 @@ static const struct amd_nv_hub amd_nv_mmhub = {
 	.VM_L2_CNTL5_DEFAULT = 0x03fe0,
 };
 
+/* The host data path. */
+#define mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL	0x00e17
+#define mmNV_HDP_MISC_CNTL	0x00ff3
+
 /* Fields: shift and mask. */
 #define NV_MC_VM_FB_LOCATION_BASE__FB_BASE__SHIFT	0
 #define NV_MC_VM_FB_LOCATION_BASE__FB_BASE_MASK	0x00ffffffu

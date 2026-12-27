@@ -79,6 +79,12 @@ STRIDES = [
     ('eng_distance', 'VM_INVALIDATE_ENG0_REQ', 'VM_INVALIDATE_ENG1_REQ'),
     ('eng_addr_distance', 'VM_INVALIDATE_ENG0_ADDR_RANGE_LO32', 'VM_INVALIDATE_ENG1_ADDR_RANGE_LO32'),
 ]
+# Registers of other blocks: the host data path's (the CPU's writes to
+# VRAM through the window wait there until it is flushed).
+OTHERS = [
+    ('NBIO_BASE', 'nbio/nbio_2_3', 'BIF_BX_PF_HDP_MEM_COHERENCY_FLUSH_CNTL', 'HDP_MEM_COHERENCY_FLUSH_CNTL'),
+    ('HDP_BASE', 'hdp/hdp_5_0_0', 'HDP_MISC_CNTL', 'HDP_MISC_CNTL'),
+]
 DEFAULTS = ['VM_L2_CNTL3', 'VM_L2_CNTL4', 'VM_L2_CNTL5']
 FIELDS = {
     'MC_VM_FB_LOCATION_BASE': ['FB_BASE'], 'MC_VM_FB_LOCATION_TOP': ['FB_TOP'],
@@ -160,11 +166,15 @@ def run(source):
         if fields is not None and mine != fields:
             sys.exit('navi23-regs: the hubs differ: %s' % [a for a, b in zip(mine, fields) if a != b])
         fields = mine
+    others = []
+    for base, files, name, short in OTHERS:
+        offsets = defines(os.path.join(inc, 'asic_reg', files + '_offset.h'))
+        others.append((short, bases['%s__INST0_SEG%d' % (base, offsets['mm' + name + '_BASE_IDX'])] + offsets['mm' + name]))
     notice = open(os.path.join(inc, 'asic_reg', 'gc', 'gc_10_3_0_offset.h')).read()
-    return hubs, fields, notice[:notice.index('*/') + 2]
+    return hubs, fields, others, notice[:notice.index('*/') + 2]
 
 
-def header(hubs, fields, notice, version):
+def header(hubs, fields, others, notice, version):
     out = [notice, '', '/*',
            ' * Navi 23\'s memory hubs (GC 10.3 and MMHUB 2.1), as numbers: generated',
            ' * by tools/drm-import/navi23-regs.py from drm-kmod %s' % version,
@@ -178,6 +188,8 @@ def header(hubs, fields, notice, version):
     for hub, values in hubs:
         out.append('static const struct amd_nv_hub amd_nv_%s = {' % hub)
         out += ['\t.%s = 0x%05x,' % v for v in values] + ['};', '']
+    out.append('/* The host data path. */')
+    out += ['#define mmNV_%s\t0x%05x' % v for v in others] + ['']
     out.append('/* Fields: shift and mask. */')
     for n, shift, mask in fields:
         out += ['#define NV_%s__SHIFT\t%d' % (n, shift), '#define NV_%s_MASK\t0x%08xu' % (n, mask)]

@@ -162,6 +162,7 @@ private:
 	bool smuSend(uint32_t message, uint32_t argument, uint32_t *reply, const char *name);
 	IOReturn smuSetUp();
 	void pspStart();
+	IOReturn nvHubTest(bool both);	/* MinkarAMDNVMemory.cpp */
 	static void pspThread(void *gpu, wait_result_t);
 	uint32_t		fPSPFence;
 	bool			fNavi23;

@@ -566,6 +566,10 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 		return smuProbe();
 	case 5:
 		return smuSetUp();
+	case 6:
+		return nvHubTest(false);
+	case 7:
+		return nvHubTest(true);
 	default:
 		return kIOReturnBadArgument;
 	}
