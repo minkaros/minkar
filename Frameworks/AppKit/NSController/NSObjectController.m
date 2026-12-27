@@ -264,14 +264,24 @@ static char contextKey, entityNameKey, fetchPredicateKey, lazyKey, watchingKey;
 }
 
 
+/* The documentation of selectedObjects: the content, the one object an
+   object controller selects; with no content there is none, so the array
+   is empty (it was an array of one nil). */
 -(NSArray *)selectedObjects
 {
-	NSArray *result=[NSArray arrayWithObject:_content];
-    return result;
+	if(_content==nil)
+	 return [NSArray array];
+	return [NSArray arrayWithObject:_content];
 }
 
+/* The documentation of selection: NSNoSelectionMarker when nothing is
+   selected, else the proxy whose values are the selected objects'. The
+   change is posted with the selection's (_selectionWillChange and
+   _selectionDidChange), as the content or the selection changes. */
 -(id)selection
 {
+	if([[self selectedObjects] count]==0)
+	 return NSNoSelectionMarker;
 	return _selection;
 }
 
