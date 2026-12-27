@@ -50,18 +50,29 @@ void O2JPGEncoderWriteImage(O2JPGEncoderRef self,O2ImageRef image,CFDictionaryRe
 	size_t height = O2ImageGetHeight(image);
 	
 	uint8_t* outbuffer = NULL;
+	O2argb8u *imageRowBuffer = NULL;						 // a ARGB pixel row
+	uint8_t *rgbdata = NULL;       // a RGB pixel row
 	
 	struct jpeg_compress_struct cinfo = {0};
 	encoderError jerr;
 	
-	/* A row is on the stack, so its width has a bound: libjpeg's own. */
 	if (width == 0 || height == 0 || width > JPEG_MAX_DIMENSION || height > JPEG_MAX_DIMENSION)
 		return;
+
+	imageRowBuffer = malloc(width * sizeof(O2argb8u));
+	rgbdata = malloc(width * 3);
+	if (imageRowBuffer == NULL || rgbdata == NULL) {
+		free(imageRowBuffer);
+		free(rgbdata);
+		return;
+	}
 
 	cinfo.err = jpeg_std_error(&jerr.mgr);
 	jerr.mgr.error_exit = encoderFailed;
 	if (setjmp(jerr.leave)) {
 		jpeg_destroy_compress(&cinfo);
+		free(imageRowBuffer);
+		free(rgbdata);
 		return;
 	}
 	jpeg_create_compress(&cinfo);
@@ -90,8 +101,6 @@ void O2JPGEncoderWriteImage(O2JPGEncoderRef self,O2ImageRef image,CFDictionaryRe
 	
 	jpeg_start_compress(&cinfo, TRUE);
 	
-	O2argb8u imageRowBuffer[width];						 // a ARGB pixel row
-	uint8_t rgbdata[width*cinfo.input_components];       // a RGB pixel row
 	JSAMPROW row_pointer[1];							 // Array of a single row
 	row_pointer[0] = rgbdata;
 	while (cinfo.next_scanline < cinfo.image_height) {
@@ -111,6 +120,8 @@ void O2JPGEncoderWriteImage(O2JPGEncoderRef self,O2ImageRef image,CFDictionaryRe
 	
 	jpeg_destroy_compress(&cinfo);
 	
+	free(imageRowBuffer);
+	free(rgbdata);
 	free(outbuffer);
 }
 
