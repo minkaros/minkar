@@ -8,6 +8,7 @@
 
 #import <jpeglib.h>
 #include <stdlib.h>
+#include <string.h>
 
 @implementation O2ImageDecoder_JPEG_libjpeg
 
@@ -36,11 +37,36 @@ static void o2error_exit(j_common_ptr cinfo)
 	longjmp(o2err->jmp, 1);
 }
 
+/* Minkar's own limit: a progressive JPEG with more scans than this is not
+   read. Each scan may walk the whole image again with almost no data (a run
+   of end-of-block codes), so a small file could keep the reader busy for
+   minutes; 500 is what libjpeg-turbo's TurboJPEG uses for its
+   TJFLAG_LIMITSCANS (BSD/lib/libjpeg/turbojpeg.c, djpeg's -maxscans). */
+#define O2JPEGMaxScans 500
+
+static void o2progress(j_common_ptr cinfo)
+{
+	if (cinfo->is_decompressor && ((j_decompress_ptr)cinfo)->input_scan_number > O2JPEGMaxScans) {
+		NSLog(@"JPEG image has more than %d scans: not read", O2JPEGMaxScans);
+		longjmp(((o2jpg_error_mgr *)cinfo->err)->jmp, 1);
+	}
+}
+
+/* Minkar: what a JPEG may make libjpeg do, set before the header is
+   read: no more scans than O2JPEGMaxScans. */
+static void o2limit(j_decompress_ptr cinfo, struct jpeg_progress_mgr *progress)
+{
+	memset(progress, 0, sizeof(*progress));
+	progress->progress_monitor = o2progress;
+	cinfo->progress = progress;
+}
+
 /* Minkar: the output is freed when libjpeg gives up (it was lost with each
    bad file), and the size is checked before anything is reserved. */
 static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, int len, int *x, int *y)
 {
 	struct jpeg_decompress_struct cinfo;
+	struct jpeg_progress_mgr progress;
 	o2jpg_error_mgr jerr;
 	/* Changed after setjmp and read after longjmp. */
 	unsigned char *volatile outputImage = NULL;
@@ -57,6 +83,7 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
 		return 0;
 	}
 	jpeg_create_decompress(&cinfo);
+	o2limit(&cinfo, &progress);
 	
 	/// Read the data from our memory buffer
 	jpeg_mem_src( &cinfo, (unsigned char *)buffer, len );
