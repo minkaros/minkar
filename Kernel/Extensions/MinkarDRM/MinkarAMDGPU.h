@@ -174,6 +174,12 @@ private:
 	bool smuCalibrateGraphics();
 	bool smuSend(uint32_t message, uint32_t argument, uint32_t *reply, const char *name);
 	IOReturn smuSetUp();
+	/* MinkarAMDNVClocks.cpp */
+	bool smuRunning(uint64_t *features);
+	bool smuEnable(uint64_t features, const char *what);
+	IOReturn smuMeasure(uint32_t *hottest);
+	IOReturn smuShow();
+	IOReturn smuGraphicsClock();
 	void pspStart();
 	IOReturn nvHubTest(bool both);	/* MinkarAMDNVMemory.cpp */
 	IOReturn nvLoadGFXFirmware();

@@ -632,6 +632,10 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 		return nvGraphicsIsolationTest();
 	case 16:
 		return nvGraphicsHangTest();
+	case 17:
+		return smuShow();
+	case 18:
+		return smuGraphicsClock();
 	default:
 		return kIOReturnBadArgument;
 	}
