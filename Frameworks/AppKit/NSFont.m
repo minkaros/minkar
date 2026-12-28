@@ -945,24 +945,35 @@ arrayWithArray:[_name componentsSeparatedByString:blank]];
    NSUnimplementedMethod();
 }
 
+/* In blocks, as the advances: a block does not end between the halves of
+   a surrogate pair, which map to one glyph together. */
 -(NSUInteger)getGlyphs:(NSGlyph *)glyphs forCharacters:(unichar *)characters length:(NSUInteger)length {
-   CGGlyph  cgGlyphs[length];
-   int      i;
+   CGGlyph cgGlyphs[NSFontGlyphBlock];
 
-   CTFontGetGlyphsForCharacters(_ctFont,characters,cgGlyphs,length);
+   for(NSUInteger start=0;start<length;){
+    NSUInteger j,n=MIN((NSUInteger)NSFontGlyphBlock,length-start);
 
-   for(i=0;i<length;i++){
-    unichar check=characters[i];
+    if(n>1 && start+n<length && characters[start+n-1]>=0xD800 && characters[start+n-1]<0xDC00 &&
+       characters[start+n]>=0xDC00 && characters[start+n]<0xE000)
+     n--;
 
-    if(check<' ' || (check>=0x7F && check<=0x9F) || check==0x200B || check==0x2028 || check==0x2029)
-     glyphs[i]=NSControlGlyph;
-    /* Minkar: a surrogate pair is one character, one glyph: the first
-       half has it, the second takes no room (a control glyph the
-       typesetter advances by nothing). */
-    else if(check>=0xDC00 && check<0xE000 && i>0 && characters[i-1]>=0xD800 && characters[i-1]<0xDC00)
-     glyphs[i]=NSControlGlyph;
-    else
-     glyphs[i]=cgGlyphs[i];
+    CTFontGetGlyphsForCharacters(_ctFont,characters+start,cgGlyphs,n);
+
+    for(j=0;j<n;j++){
+     NSUInteger i=start+j;
+     unichar check=characters[i];
+
+     if(check<' ' || (check>=0x7F && check<=0x9F) || check==0x200B || check==0x2028 || check==0x2029)
+      glyphs[i]=NSControlGlyph;
+     /* Minkar: a surrogate pair is one character, one glyph: the first
+        half has it, the second takes no room (a control glyph the
+        typesetter advances by nothing). */
+     else if(check>=0xDC00 && check<0xE000 && i>0 && characters[i-1]>=0xD800 && characters[i-1]<0xDC00)
+      glyphs[i]=NSControlGlyph;
+     else
+      glyphs[i]=cgGlyphs[j];
+    }
+    start+=n;
    }
 
    return length;
