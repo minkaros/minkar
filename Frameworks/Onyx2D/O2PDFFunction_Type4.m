@@ -285,7 +285,13 @@ static void evaluate(void *info,const O2Float *input,O2Float *output) {
 #define CR 13
 
 static O2PDFIdentifier O2PostScriptClassifyIdentifier(const char *bytes,unsigned length) {
-   char name[length+1];
+   /* Minkar: no operator is longer than 8 characters (truncate): a
+      longer identifier is none of them, and was copied into a stack
+      array as long as the function's. */
+   if(length>8)
+    return O2PDFIdentifierUnknown;
+
+   char name[9];
    
    strncpy(name,bytes,length);
    name[length]='\0';
