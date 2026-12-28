@@ -1338,6 +1338,16 @@ NSData *O2PDFScannerCreateDataWithLength(O2PDFScanner *self,size_t length) {
    return result;
 }
 
+/* Minkar: content read inside other content (a form drawn by Do inside
+   a page or inside another form) goes at most 32 deep, and at most 2^23
+   operators of it are run for each outermost content: a form that drew
+   itself recursed until the stack ran out, and forms each drawing the
+   next twice ran 2^n of them. A page nests a few forms, and runs fewer
+   operators of them than that. */
+#define O2PDFScannerMaximumDepth 32
+#define O2PDFScannerMaximumNestedOperators (1u<<23)
+static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators;
+
 -(BOOL)scanStream:(O2PDFStream *)stream {
    O2PDFxref   *xref=[stream xref];
    NSData      *data=[stream data];
@@ -1363,6 +1373,8 @@ NSData *O2PDFScannerCreateDataWithLength(O2PDFScanner *self,size_t length) {
      else {
       O2PDFOperatorCallback callback=[_operatorTable callbackForName:[(O2PDFObject_identifier *)object name]];
       
+      if(O2PDFScannerDepth>1 && ++O2PDFScannerNestedOperators>O2PDFScannerMaximumNestedOperators)
+       return NO;
       if(callback!=NULL){
        callback(self,_info);
       }
@@ -1380,22 +1392,27 @@ NSData *O2PDFScannerCreateDataWithLength(O2PDFScanner *self,size_t length) {
    return YES;
 }
 
+
 -(BOOL)scan {
    BOOL     result=YES;
    NSArray *streams=[_stream streams];
    int      count=[streams count];
    
+   if(O2PDFScannerDepth>=O2PDFScannerMaximumDepth)
+    return NO;
+   if(O2PDFScannerDepth==0)
+    O2PDFScannerNestedOperators=0;
+   O2PDFScannerDepth++;
+
    for(_currentStream=0;(_currentStream<count) && result;_currentStream++){
     O2PDFObject *object=[streams objectAtIndex:_currentStream];
     O2PDFStream *scan;
     
-    if(![object checkForType:kO2PDFObjectTypeStream value:&scan])
-     return NO;
-
-    if(![self scanStream:scan])
-     return NO;
+    if(![object checkForType:kO2PDFObjectTypeStream value:&scan] || ![self scanStream:scan])
+     result=NO;
    }
 
+   O2PDFScannerDepth--;
    return result;
 }
 
