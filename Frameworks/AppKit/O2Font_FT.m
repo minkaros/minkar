@@ -524,7 +524,11 @@ static const char *const kASCIINames[95] = {
      v=(v<lo)?lo:(v>hi)?hi:v;
      coords[i]=(FT_Fixed)(v*65536.0);
     }
-    [applied setObject:[NSNumber numberWithDouble:coords[i]/65536.0] forKey:axisName];
+    /* Minkar: an axis whose name is not UTF-8 (a TrueType axis's is its
+       tag, four bytes of the file) is given by its tag as a number, as
+       CoreText's keys are; a nil key raised and ended the app. */
+    [applied setObject:[NSNumber numberWithDouble:coords[i]/65536.0]
+                forKey:(axisName!=nil)?(id)axisName:[NSNumber numberWithUnsignedInt:(unsigned)axis->tag]];
    }
    FT_Set_Var_Design_Coordinates(face,mm->num_axis,coords);
    FT_Done_MM_Var(O2FontSharedFreeTypeLibrary(),mm);
