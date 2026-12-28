@@ -366,11 +366,10 @@ MinkarAMDGPU::smuProbe()
  * the power play table (the VBIOS's powerplayinfo, its board part from
  * smc_dpm_info) passed through it, the features allowed, and all of
  * them enabled. The features: amdgpu's that need no
- * other block, and the SOC and display clocks' DPM. Not, until the
- * graphics block runs (R4): its clocks, GFXOFF, its spread spectrum, the
- * DFLL, the D-states, the power and current limits (EnableAllSmuFeatures
- * never answers with them and no RLC); nor BACO, power gating, or the
- * memory clock's DPM (the display's watermarks are not set).
+ * other block, and the SOC and display clocks' DPM; the protections and
+ * the engine's and memory's clocks are allowed, and left off for
+ * MinkarAMDNVClocks.cpp, as EnableAllSmuFeatures never answers with them
+ * and no RLC firmware. Not GFXOFF, the D-states, BACO or power gating.
  */
 enum {
 	kSMUGetDriverIfVersion = 0x3, kSMUSetAllowedFeaturesMaskLow = 0x4,
@@ -395,7 +394,8 @@ static const uint64_t kSMUFeatures =
     (1ULL << 31) |	/* FW_CTF */
     (1ULL << 32) |	/* FAN_CONTROL */
     (1ULL << 33) |	/* THERMAL */
-    (1ULL << 44);	/* RSMU_SMN_CG */
+    (1ULL << 44) |	/* RSMU_SMN_CG */
+    MINKAR_SMU_PROTECTIONS | MINKAR_SMU_ENGINE_CLOCK | MINKAR_SMU_MEMORY_CLOCK;	/* off until their steps */
 
 bool
 MinkarAMDGPU::smuSend(uint32_t message, uint32_t argument, uint32_t *reply, const char *name)
@@ -635,7 +635,11 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 	case 17:
 		return smuShow();
 	case 18:
-		return smuGraphicsClock();
+		return smuProtect();
+	case 19:
+		return smuFreeClock(MINKAR_SMU_ENGINE_CLOCK, "the engine's clock");
+	case 20:
+		return smuFreeClock(MINKAR_SMU_MEMORY_CLOCK, "the memory's and the fabric's clocks");
 	default:
 		return kIOReturnBadArgument;
 	}

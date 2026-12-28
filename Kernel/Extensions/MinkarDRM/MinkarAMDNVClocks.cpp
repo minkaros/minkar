@@ -30,9 +30,8 @@
  * and smu_v11_0.c (MIT) ask for them. Until now the graphics engine ran
  * at the clocks of the firmware. Steps by hand ("MinkarPSPStep",
  * administrators), the graphics engine on (14): what the SMU measures and
- * the clocks it allows (17), and the engine's clock let go with the
- * load (18). The protections go on first, and are seen on: the
- * temperatures' limits, the fan, the power's and the currents'.
+ * the clocks it allows (17), the protections (18), and with them the
+ * engine's clock (19) and the memory's (20) let go with the load.
  */
 
 #include <IOKit/IOLib.h>
@@ -45,8 +44,8 @@
 #define LOG(fmt, ...)	IOLog("MinkarAMDGPU: clocks: " fmt "\n", ##__VA_ARGS__)
 
 enum {
-	kSMUSetAllowedFeaturesMaskLow = 0x4, kSMUSetAllowedFeaturesMaskHigh = 0x5,
-	kSMUEnableSmuFeaturesLow = 0x8, kSMUEnableSmuFeaturesHigh = 0x9, kSMUDisableSmuFeaturesLow = 0xA,
+	kSMUEnableSmuFeaturesLow = 0x8, kSMUEnableSmuFeaturesHigh = 0x9,
+	kSMUDisableSmuFeaturesLow = 0xA, kSMUDisableSmuFeaturesHigh = 0xB,
 	kSMUGetRunningSmuFeaturesLow = 0xC, kSMUGetRunningSmuFeaturesHigh = 0xD,
 	kSMUTransferTableSmu2Dram = 0x12, kSMUGetMinDpmFreq = 0x1D, kSMUGetMaxDpmFreq = 0x1E,
 	kTableMetrics = 5,
@@ -56,18 +55,6 @@ enum {
 	kMetricsV2Firmware = 0x3B2300,
 	kHotLimit = 90		/* no clock is let go from here, in degrees */
 };
-
-static const uint64_t kProtections =
-    (1ULL << 24) |	/* PPT: the power's limit */
-    (1ULL << 25) |	/* TDC: the currents' */
-    (1ULL << 31) |	/* FW_CTF: off at the critical temperature */
-    (1ULL << 32) |	/* FAN_CONTROL */
-    (1ULL << 33);	/* THERMAL */
-static const uint64_t kGraphicsClock = 1ULL << 1;	/* DPM_GFXCLK */
-/* What smuSetUp allows, with these. */
-static const uint64_t kAllowedNow = kProtections | kGraphicsClock |
-    (1ULL << 0) | (1ULL << 4) | (1ULL << 5) | (1ULL << 6) | (1ULL << 7) | (1ULL << 8) | (1ULL << 13) |
-    (1ULL << 14) | (1ULL << 16) | (1ULL << 42) /* APCC_DFLL: the engine clock's source */ | (1ULL << 44);
 
 static const struct { uint32_t id; const char *name; } kClocks[] = {
 	{ 0, "engine" }, { 1, "SOC" }, { 2, "memory" }, { 3, "fabric" }, { 8, "display" },
@@ -176,40 +163,55 @@ MinkarAMDGPU::smuEnable(uint64_t features, const char *what)
 	return sent && running;
 }
 
-/*
- * Step 18: the engine's clock with the load. The graphics block is
- * calibrated, the protections go on, and only with all of them running
- * the clock is let go; it is taken back if the engine does not work
- * with it.
- */
+/* Step 18: the protections on. The SMU measures the temperatures only
+ * with them. */
 IOReturn
-MinkarAMDGPU::smuGraphicsClock()
+MinkarAMDGPU::smuProtect()
 {
 	uint32_t hottest = 0;
+
+	if (fPSPMap == NULL)
+		return kIOReturnNotReady;
+	if (!smuEnable(MINKAR_SMU_PROTECTIONS, "the protections"))
+		return kIOReturnIOError;
+	IOSleep(500);	/* its averages */
+	IOReturn err = smuMeasure(&hottest);
+	return err != kIOReturnSuccess ? err : hottest != 0 ? kIOReturnSuccess : kIOReturnNotReady;
+}
+
+/*
+ * Steps 19 and 20: a clock with the load. Only with every protection
+ * running and a temperature measured, and not a high one; taken back if
+ * the engine does not work with it. The memory's clock changes with the
+ * display on in the time the firmware's watermarks give it
+ * (DCHUBBUB_ARB_ALLOW_DRAM_CLK_CHANGE_WATERMARK).
+ */
+IOReturn
+MinkarAMDGPU::smuFreeClock(uint64_t features, const char *what)
+{
+	uint32_t hottest = 0;
+	uint64_t on = 0;
 
 	if (fPSPMap == NULL || fNV == NULL || !fNV->gfxOn)
 		return kIOReturnNotReady;
 	IOReturn err = smuMeasure(&hottest);
 	if (err != kIOReturnSuccess)
 		return err;
-	if (hottest == 0 || hottest >= kHotLimit) {
-		LOG("%u C: the clocks stay", hottest);
+	if (!smuRunning(&on) || (on & MINKAR_SMU_PROTECTIONS) != MINKAR_SMU_PROTECTIONS ||
+	    hottest == 0 || hottest >= kHotLimit) {
+		LOG("features running 0x%llx, %u C: %s stay", (unsigned long long)on, hottest, what);
 		return kIOReturnNotReady;
 	}
-	IOLockLock(fDMALock);	/* nothing runs meanwhile */
-	bool good = smuCalibrateGraphics() &&
-	    smuSend(kSMUSetAllowedFeaturesMaskHigh, (uint32_t)(kAllowedNow >> 32), NULL, "SetAllowedFeaturesMaskHigh") &&
-	    smuSend(kSMUSetAllowedFeaturesMaskLow, (uint32_t)kAllowedNow, NULL, "SetAllowedFeaturesMaskLow") &&
-	    smuEnable(kProtections, "the protections") && smuEnable(kGraphicsClock, "the engine's clock");
-	IOLockUnlock(fDMALock);
-	if (!good)
-		return kIOReturnIOError;
+	bool good = smuEnable(features, what);
 	IOSleep(100);
 	(void)smuShow();
-	err = nvGraphicsTest();
+	err = good ? nvGraphicsTest() : kIOReturnIOError;
 	if (err != kIOReturnSuccess) {
-		(void)smuSend(kSMUDisableSmuFeaturesLow, (uint32_t)kGraphicsClock, NULL, "DisableSmuFeaturesLow");
-		LOG("the engine does not work with it (0x%x): its clock is taken back", err);
+		(void)smuSend(kSMUDisableSmuFeaturesLow, (uint32_t)features, NULL, "DisableSmuFeaturesLow");
+		if ((features >> 32) != 0)
+			(void)smuSend(kSMUDisableSmuFeaturesHigh, (uint32_t)(features >> 32), NULL,
+			    "DisableSmuFeaturesHigh");
+		LOG("the engine does not work with it (0x%x): %s taken back", err, what);
 	}
 	(void)smuMeasure(NULL);
 	return err;

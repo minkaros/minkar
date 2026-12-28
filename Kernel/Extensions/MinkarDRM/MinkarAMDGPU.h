@@ -56,6 +56,15 @@ struct MinkarNVEngine;
 struct MinkarNVTestClient;
 struct amd_nv_gart_layout;
 
+/* The SMU's features, by amdgpu's smu11_driver_if_sienna_cichlid.h: the
+ * limits of power (PPT) and current (TDC), VR0HOT, FW_CTF (off at the
+ * critical temperature), FAN_CONTROL and THERMAL; the engine's clock with
+ * the load (DPM_GFXCLK, with GFX_SS and APCC_DFLL); the memory's
+ * (DPM_UCLK, MEM_VDDCI and MEM_MVDD) and the fabric's (DPM_FCLK). */
+#define MINKAR_SMU_PROTECTIONS	(1ULL << 24 | 1ULL << 25 | 1ULL << 29 | 1ULL << 31 | 1ULL << 32 | 1ULL << 33)
+#define MINKAR_SMU_ENGINE_CLOCK	(1ULL << 1 | 1ULL << 37 | 1ULL << 42)
+#define MINKAR_SMU_MEMORY_CLOCK	(1ULL << 3 | 1ULL << 4 | 1ULL << 10 | 1ULL << 11)
+
 class MinkarAMDGPU : public IOService
 {
 	OSDeclareDefaultStructors(MinkarAMDGPU);
@@ -179,7 +188,8 @@ private:
 	bool smuEnable(uint64_t features, const char *what);
 	IOReturn smuMeasure(uint32_t *hottest);
 	IOReturn smuShow();
-	IOReturn smuGraphicsClock();
+	IOReturn smuProtect();
+	IOReturn smuFreeClock(uint64_t features, const char *what);
 	void pspStart();
 	IOReturn nvHubTest(bool both);	/* MinkarAMDNVMemory.cpp */
 	IOReturn nvLoadGFXFirmware();
