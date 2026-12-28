@@ -64,7 +64,24 @@ static void evaluate(void *info,const O2Float *input,O2Float *output) {
     [self dealloc];
     return nil;
    }
+   /* Minkar: k functions, k-1 bounds and 2k numbers of Encode (ISO
+      32000-1, 7.10.4, table 39): an input past the last bound took a
+      function, and its Encode pair, past the end of their arrays. */
+   if(_boundsCount+1!=_functionCount || _encodeCount!=2*_functionCount){
+    [self dealloc];
+    return nil;
+   }
       
+   /* Minkar: every function with as many outputs as this one has: each
+      writes its own, and what evaluates this one makes room for its
+      Range's (or, with none, its functions'). */
+   for(i=0;i<_functionCount;i++)
+    if([_functions[i] rangeCount]!=[_functions[0] rangeCount] ||
+       (_rangeCount!=0 && [_functions[i] rangeCount]!=_rangeCount)){
+     [self dealloc];
+     return nil;
+    }
+
    if(_rangeCount==0){
     int i;
     
