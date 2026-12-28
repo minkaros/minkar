@@ -12,13 +12,15 @@ static void O2ContextDistillShowText(O2ContextRef self,const char *text,unsigned
    O2Size            fontSize=O2SizeApplyAffineTransform(O2SizeMake(0,O2GStatePointSize(gState)),Trm);
    O2Encoding      *encoding=[gState encoding];
    O2PDFCharWidths *widths=[gState pdfCharWidths];
-   O2Glyph          glyphs[length];
-   uint16_t         unicode[length];
+   /* Minkar: in blocks of the heap, not stack arrays as long as the
+      text (a PDF's string). */
+   O2Glyph         *glyphs=NSZoneMalloc(NULL,sizeof(O2Glyph)*(length+1));
+   uint16_t        *unicode=NSZoneMalloc(NULL,sizeof(uint16_t)*(length+1));
       
    O2EncodingGetGlyphsForBytes(encoding,glyphs,text,length);
    O2EncodingGetUnicodeForBytes(encoding,unicode,text,length);
    
-   O2Size advances[length];
+   O2Size *advances=NSZoneMalloc(NULL,sizeof(O2Size)*(length+1));
    int    i;
     
    if(widths!=nil)
@@ -34,7 +36,7 @@ static void O2ContextDistillShowText(O2ContextRef self,const char *text,unsigned
 // FIXME: Trm includes the device transform which in this case is identity, producing the right result, however the matrix
 // used here should not use the device transform, just the CTM because we want the results officially in default user space, not device
 
-   O2Rect  glyphRects[length];
+   O2Rect *glyphRects=NSZoneMalloc(NULL,sizeof(O2Rect)*(length+1));
    O2Font *font=O2GStateFont(gState);
    /* Minkar: no font (or one with no em) has no descent. */
    O2Float descent=(font!=nil && O2FontGetUnitsPerEm(font)>0)?((CGFloat)O2FontGetDescent(font)/(CGFloat)O2FontGetUnitsPerEm(font))*O2GStatePointSize(gState):0;
@@ -56,6 +58,10 @@ static void O2ContextDistillShowText(O2ContextRef self,const char *text,unsigned
    O2ContextConcatAdvancesToTextMatrix(self,advances,length);
 
    [((O2Context_distill *)self)->_delegate distiller:(O2Context_distill *)self unicode:unicode rects:glyphRects count:length];
+   NSZoneFree(NULL,glyphs);
+   NSZoneFree(NULL,unicode);
+   NSZoneFree(NULL,advances);
+   NSZoneFree(NULL,glyphRects);
 }
 
 -(void)drawPath:(O2PathDrawingMode)pathMode {
