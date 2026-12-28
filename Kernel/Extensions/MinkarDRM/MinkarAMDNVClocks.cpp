@@ -31,7 +31,9 @@
  * at the clocks of the firmware. Steps by hand ("MinkarPSPStep",
  * administrators), the graphics engine on (14): what the SMU measures and
  * the clocks it allows (17), the protections (18), and with them the
- * engine's clock (19) and the memory's (20) let go with the load.
+ * engine's clock (19) and the memory's (20) let go with the load, and the
+ * fan in the SMU's hands (21). From 18 on a thread watches the sensor and
+ * the fan.
  */
 
 #include <IOKit/IOLib.h>
@@ -49,7 +51,13 @@ enum {
 	kSMUGetRunningSmuFeaturesLow = 0xC, kSMUGetRunningSmuFeaturesHigh = 0xD,
 	kSMUTransferTableSmu2Dram = 0x12, kSMUGetMinDpmFreq = 0x1D, kSMUGetMaxDpmFreq = 0x1E,
 	kTableMetrics = 5,
-	kThermalStatus = 0x16600 + 0x5f,	/* THM's mmCG_MULT_THERMAL_STATUS: CTF_TEMP, bits 9 to 17 */
+	/* THM's: CG_MULT_THERMAL_STATUS (CTF_TEMP, bits 9 to 17), CG_FDO_CTRL0
+	 * (FDO_STATIC_DUTY, 0 to 7), 1 (FMAX_DUTY100, 0 to 7) and 2 (TMIN, 0 to
+	 * 7; FDO_PWM_MODE, 11 to 13: 1 static) and CG_TACH_STATUS (0 with the
+	 * fan still). */
+	kThermalStatus = 0x16600 + 0x5f, kFanControl0 = 0x16600 + 0x67, kFanControl1 = 0x16600 + 0x68,
+	kFanControl2 = 0x16600 + 0x69, kFanTachometer = 0x16600 + 0x6b,
+	kFanNeeded = 60, kTooHot = 95,	/* degrees */
 	/* SmuMetrics_V2_t (firmware 0x3B2300 and later), in bytes. */
 	kMetricsBytes = 256, kMetricsClocks = 0, kMetricsActivity = 64, kMetricsPower = 72, kMetricsEdge = 74,
 	kMetricsHotspot = 76, kMetricsMemory = 78, kMetricsFanPercent = 121, kMetricsFanSpeed = 122,
@@ -177,7 +185,7 @@ MinkarAMDGPU::smuProtect()
 {
 	uint32_t hottest = 0;
 
-	if (fPSPMap == NULL)
+	if (fPSPMap == NULL || !coolingStart())
 		return kIOReturnNotReady;
 	if (!smuEnable(MINKAR_SMU_PROTECTIONS, "the protections"))
 		return kIOReturnIOError;
@@ -205,8 +213,9 @@ MinkarAMDGPU::smuFreeClock(uint64_t features, const char *what)
 	if (err != kIOReturnSuccess)
 		return err;
 	if (!smuRunning(&on) || (on & MINKAR_SMU_PROTECTIONS) != MINKAR_SMU_PROTECTIONS ||
-	    hottest == 0 || hottest >= kHotLimit) {
-		LOG("features running 0x%llx, %u C: %s stay", (unsigned long long)on, hottest, what);
+	    hottest == 0 || hottest >= kHotLimit || !fCoolingWatched || readReg(kFanTachometer) == 0) {
+		LOG("features running 0x%llx, %u C, tachometer 0x%x: %s stay", (unsigned long long)on, hottest,
+		    readReg(kFanTachometer), what);
 		return kIOReturnNotReady;
 	}
 	bool good = smuEnable(features, what);
@@ -222,4 +231,89 @@ MinkarAMDGPU::smuFreeClock(uint64_t features, const char *what)
 	}
 	(void)smuMeasure(NULL);
 	return err;
+}
+
+/* The fan at a part of its speed, out of the SMU's hands
+ * (smu_v11_0_set_fan_speed_pwm). */
+void
+MinkarAMDGPU::fanStatic(uint32_t percent)
+{
+	uint32_t most = readReg(kFanControl1) & 0xff;
+
+	(void)smuSend(kSMUDisableSmuFeaturesHigh, (uint32_t)(MINKAR_SMU_FAN_CONTROL >> 32), NULL,
+	    "DisableSmuFeaturesHigh");
+	if (most == 0)
+		most = 0xff;
+	writeReg(kFanControl0, (readReg(kFanControl0) & ~0xffU) | most * percent / 100);
+	writeReg(kFanControl2, readReg(kFanControl2) & ~0xffU);
+	writeReg(kFanControl2, (readReg(kFanControl2) & ~0x3800U) | 1U << 11);
+	LOG("the fan at %u%% by hand", percent);
+}
+
+/* Step 21: the fan by the SMU, which must have a temperature to do it. */
+IOReturn
+MinkarAMDGPU::smuFanControl()
+{
+	const uint16_t *h;
+	uint32_t hottest = 0;
+
+	if (fPSPMap == NULL || !fCoolingWatched)
+		return kIOReturnNotReady;
+	IOReturn err = smuMeasure(&hottest);
+	if (err != kIOReturnSuccess)
+		return err;
+	h = (const uint16_t *)(uintptr_t)pspWords(AMD_PSP_SMU_TABLE_OFFSET);
+	if (h[kMetricsEdge / 2] == 0) {
+		LOG("the SMU has no temperature: the fan stays as it is");
+		return kIOReturnNotReady;
+	}
+	return smuEnable(MINKAR_SMU_FAN_CONTROL, "the fan's control") ? smuMeasure(NULL) : kIOReturnIOError;
+}
+
+bool
+MinkarAMDGPU::coolingStart()
+{
+	thread_t thread;
+
+	if (fCoolingWatched)
+		return true;
+	retain();
+	if (kernel_thread_start(&MinkarAMDGPU::coolingThread, this, &thread) != KERN_SUCCESS) {
+		release();
+		return false;
+	}
+	thread_deallocate(thread);
+	return fCoolingWatched = true;
+}
+
+/*
+ * The sensor and the fan every two seconds, whatever the SMU does: a fan
+ * still in a warm card turns again, by hand; and too hot, it goes as fast
+ * as it can and the clocks go back.
+ */
+void
+MinkarAMDGPU::coolingThread(void *gpu, wait_result_t)
+{
+	MinkarAMDGPU *self = (MinkarAMDGPU *)gpu;
+	uint32_t still = 0;
+	bool hot = false;
+
+	while (!self->isInactive()) {
+		uint32_t degrees = self->readReg(kThermalStatus) >> 9 & 0x1ff;
+		still = degrees >= kFanNeeded && self->readReg(kFanTachometer) == 0 ? still + 1 : 0;
+		if (degrees >= kTooHot && !hot) {
+			hot = true;
+			LOG("%u C: the clocks go back", degrees);
+			self->fanStatic(100);
+			(void)self->smuSend(kSMUDisableSmuFeaturesLow, (uint32_t)(MINKAR_SMU_ENGINE_CLOCK |
+			    MINKAR_SMU_MEMORY_CLOCK), NULL, "DisableSmuFeaturesLow");
+		} else if (still == 5) {	/* ten seconds: it may be starting */
+			LOG("%u C and the fan is still", degrees);
+			self->fanStatic(50);
+		}
+		if (degrees < kFanNeeded)
+			hot = false;
+		IOSleep(2000);
+	}
+	self->release();
 }

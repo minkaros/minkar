@@ -1584,6 +1584,8 @@ MinkarAMDGPU::free()
 		IOFree(fGARTRanges, kGARTRanges * sizeof(*fGARTRanges));
 	if (fDMALock != NULL)
 		IOLockFree(fDMALock);
+	if (fSMULock != NULL)
+		IOLockFree(fSMULock);
 	OSSafeReleaseNULL(fPCI);
 	super::free();
 }

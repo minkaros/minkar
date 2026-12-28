@@ -332,6 +332,9 @@ MinkarAMDGPU::smuMessage(uint32_t box, uint32_t message, uint32_t argument, uint
 		{ 0x1628a, 0x16273, 0x16274 },	/* C2PMSG_74/51/52: the display's (DAL) */
 	};
 	const auto &b = boxes[box & 1];
+	if (fSMULock == NULL)
+		return 0;
+	IOLockLock(fSMULock);
 	/* The last message done (up to 2 s, amdgpu's wait), then this one
 	 * (up to 5 s: the DC calibration takes its time). */
 	for (int i = 0; i < 2000 && readReg(b.resp) == 0; i++)
@@ -344,6 +347,7 @@ MinkarAMDGPU::smuMessage(uint32_t box, uint32_t message, uint32_t argument, uint
 		IODelay(1000);
 	if (reply != NULL)
 		*reply = readReg(b.arg);
+	IOLockUnlock(fSMULock);
 	return result;
 }
 
@@ -395,7 +399,7 @@ static const uint64_t kSMUFeatures =
     (1ULL << 32) |	/* FAN_CONTROL */
     (1ULL << 33) |	/* THERMAL */
     (1ULL << 44) |	/* RSMU_SMN_CG */
-    MINKAR_SMU_PROTECTIONS | MINKAR_SMU_ENGINE_CLOCK | MINKAR_SMU_MEMORY_CLOCK;	/* off until their steps */
+    MINKAR_SMU_PROTECTIONS | MINKAR_SMU_FAN_CONTROL | MINKAR_SMU_ENGINE_CLOCK | MINKAR_SMU_MEMORY_CLOCK;	/* off until their steps */
 
 bool
 MinkarAMDGPU::smuSend(uint32_t message, uint32_t argument, uint32_t *reply, const char *name)
@@ -478,7 +482,9 @@ MinkarAMDGPU::pspMap()
 {
 	if (fWindow == NULL)
 		fWindow = MinkarAMDBARRange(fPCI, kIOPCIConfigBaseAddress0);
-	if (fWindow == NULL || kPSPRegionOffset + AMD_PSP_REGION_BYTES > fWindow->getLength())
+	if (fSMULock == NULL)
+		fSMULock = IOLockAlloc();
+	if (fSMULock == NULL || fWindow == NULL || kPSPRegionOffset + AMD_PSP_REGION_BYTES > fWindow->getLength())
 		return false;
 	fPSPOffset = kPSPRegionOffset;
 	IODeviceMemory *range = IODeviceMemory::withSubRange(fWindow, fPSPOffset, AMD_PSP_REGION_BYTES);
@@ -603,7 +609,8 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 	/* Other features of the SMU's allowed ones, to try them, with the
 	 * clocks' conditions. */
 	if (step == NULL)
-		return smuFreeClock(features->unsigned64BitValue() & kSMUFeatures, "the features asked for");
+		return smuFreeClock(features->unsigned64BitValue() & kSMUFeatures & ~MINKAR_SMU_FAN_CONTROL,
+		    "the features asked for");
 	switch (step->unsigned32BitValue()) {
 	case 1:
 		return pspStartSOS();
@@ -645,6 +652,8 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 		return smuFreeClock(MINKAR_SMU_ENGINE_CLOCK, "the engine's clock");
 	case 20:
 		return smuFreeClock(MINKAR_SMU_MEMORY_CLOCK, "the memory's and the fabric's clocks");
+	case 21:
+		return smuFanControl();
 	default:
 		return kIOReturnBadArgument;
 	}
