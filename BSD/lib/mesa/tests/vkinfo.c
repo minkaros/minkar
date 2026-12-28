@@ -86,8 +86,10 @@ main(void)
 
 	VkPhysicalDevice pd[8];
 	uint32_t n = 8;
-	vkEnumeratePhysicalDevices(inst, &n, pd);
-	snprintf(detail, sizeof(detail), "%u", n);
+	r = vkEnumeratePhysicalDevices(inst, &n, pd);
+	if (r != VK_SUCCESS)
+		n = 0;
+	snprintf(detail, sizeof(detail), "%u, result %d", n, r);
 	check(n > 0, "physical devices", detail);
 	for (uint32_t i = 0; i < n; i++) {
 		VkPhysicalDeviceDriverProperties drv = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES };
