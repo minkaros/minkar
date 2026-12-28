@@ -1101,11 +1101,17 @@ BOOL O2PDFParseIndirectObject(NSData *data,O2PDFInteger position,O2PDFObject **o
     if(![dictionary getIntegerForKey:"Length" value:&streamLength])
      return debugError(bytes,length,position,@"stream dictionary does not contain /Length");
     
-    if(bytes[position]==CR)
+    if(position<length && bytes[position]==CR)
      position++;
-    if(bytes[position]==LF)
+    if(position<length && bytes[position]==LF)
      position++;
     
+    /* Minkar: the stream's bytes must be in the file: a negative /Length,
+       or one past the end, raised an exception taking them, which nothing
+       catches. */
+    if(streamLength<0 || (unsigned)streamLength>length-position)
+     return debugError(bytes,length,position,@"stream /Length %d is not in the file",streamLength);
+
     object=[[[O2PDFStream alloc] initWithDictionary:dictionary xref:xref position:position] autorelease];
 
     position+=streamLength;

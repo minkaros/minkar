@@ -22,11 +22,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    
    _dictionary=[dictionary retain];
    
-   if(![_dictionary getIntegerForKey:"Length" value:&length])
-    _data=nil;
-
+   /* Minkar: no bytes when /Length is missing or the bytes are not in
+      the data (the length was used uninitialized, or past the end). */
+   if(![_dictionary getIntegerForKey:"Length" value:&length] || length<0 || position<0 ||
+      (NSUInteger)position>[[xref data] length] || (NSUInteger)length>[[xref data] length]-position)
+    _data=[[NSData alloc] init];
+   else
 // FIX, can do a more efficient subdata here
-   _data=[[[xref data] subdataWithRange:NSMakeRange(position,length)] retain];
+    _data=[[[xref data] subdataWithRange:NSMakeRange(position,length)] retain];
    _xref=[xref retain];
    return self;
 }
