@@ -462,12 +462,16 @@ static void releaseMaskedBytes(void *info,const void *data,size_t size){
    if(mask==nil || width==0 || height==0 || _read_argb8u==NULL || mask->_read_a8u==NULL)
     return nil;
    bytes=malloc(width*height*4);
-   if(bytes==NULL)
+   /* The rows are as long as the file says: not on the stack. */
+   O2argb8u *row=calloc(width,sizeof(O2argb8u));
+   uint8_t  *covered=calloc(mask->_width>0?mask->_width:1,1);
+   if(bytes==NULL || row==NULL || covered==NULL){
+    free(bytes);
+    free(row);
+    free(covered);
     return nil;
+   }
    {
-    O2argb8u row[width];
-    uint8_t  covered[mask->_width>0?mask->_width:1];
-
     for(y=0;y<height;y++){
      size_t   maskY=mask->_height==height?y:(y*mask->_height)/height;
      O2argb8u *span=_read_argb8u(self,0,(int)y,row,(int)width);
@@ -488,6 +492,8 @@ static void releaseMaskedBytes(void *info,const void *data,size_t size){
      }
     }
    }
+   free(row);
+   free(covered);
    O2DataProviderRef provider=O2DataProviderCreateWithData(NULL,bytes,width*height*4,releaseMaskedBytes);
    O2ColorSpaceRef   rgb=O2ColorSpaceCreateDeviceRGB();
    O2Image *result=[[O2Image alloc] initWithWidth:width height:height bitsPerComponent:8 bitsPerPixel:32 bytesPerRow:width*4
@@ -1290,7 +1296,8 @@ ONYX2D_STATIC_INLINE void O2ImageReadTileSpanExtendEdge_largb8u_PRE(O2Image *sel
      span[i]=direct[0];
    }   
 
-   int chunk=RI_MIN(length-i,self->_width-u);
+   /* Nothing of the row is left to the right of the image. */
+   int chunk=u<(int)self->_width?RI_MIN(length-i,(int)self->_width-u):0;
    direct=self->_read_argb8u(self,u,v,span+i,chunk);
    if(direct!=NULL) {
     int k;
@@ -1322,7 +1329,8 @@ void O2ImageReadTileSpanExtendEdge__largb32f_PRE(O2Image *self,int u, int v, O2a
      span[i]=direct[0];
    }
    
-   int chunk=RI_MIN(length-i,self->_width-u);
+   /* Nothing of the row is left to the right of the image. */
+   int chunk=u<(int)self->_width?RI_MIN(length-i,(int)self->_width-u):0;
    direct=O2Image_read_argb32f(self,u,v,span+i,chunk);
    if(direct!=NULL) {
     int k;
@@ -1527,6 +1535,8 @@ void O2ImageBilinear_largb32f_PRE(O2Image *self,int x, int y,O2argb32f *span,int
  * each pixel is the mean of the image's pixels under it (a box filter).
  * Bilinear sampling reads four of them and skips the rest, which breaks
  * thin lines into steps (an app's 512-pixel icon in a 48-point Dock). */
+enum { kAreaPiece=256, kAreaSamples=4096 };
+
 void O2ImageArea_largb8u_PRE(O2Image *self,int x, int y,O2argb8u *span,int length, O2AffineTransform surfaceToImage){
    double su=fabs(surfaceToImage.a);
    double sv=fabs(surfaceToImage.d);
@@ -1541,26 +1551,33 @@ void O2ImageArea_largb8u_PRE(O2Image *self,int x, int y,O2argb8u *span,int lengt
    for(i=0;i<length;i++){
     int u0=RI_FLOOR_TO_INT(du-su/2+0.5);
     int u1=RI_FLOOR_TO_INT(du+su/2+0.5);
-    int w,v,k;
-    uint32_t sa=0,sr=0,sg=0,sb=0,n;
 
     if(u1<=u0)
      u1=u0+1;
-    w=u1-u0;
-    {
-     O2argb8u row[w];
+    uint64_t sa=0,sr=0,sg=0,sb=0,n=0;
+    int64_t  u,v;
+    /* An image far larger than what it is drawn on (a file may say any
+       size): at most some thousands of its pixels each way for one of the
+       surface's. */
+    int64_t  stepU=1+((int64_t)u1-u0)/kAreaSamples;
+    int64_t  stepV=1+((int64_t)v1-v0)/kAreaSamples;
 
-     for(v=v0;v<v1;v++){
-      O2ImageReadTileSpanExtendEdge_largb8u_PRE(self,u0,v,row,w);
+    for(v=v0;v<v1;v+=stepV){
+     O2argb8u row[kAreaPiece];
+     int      w,k;
+
+     for(u=u0;u<u1;u+=w*stepU){
+      w=stepU>1?1:(int)RI_MIN(u1-u,kAreaPiece);
+      O2ImageReadTileSpanExtendEdge_largb8u_PRE(self,(int)u,(int)v,row,w);
       for(k=0;k<w;k++){
        sa+=row[k].a;
        sr+=row[k].r;
        sg+=row[k].g;
        sb+=row[k].b;
       }
+      n+=w;
      }
     }
-    n=w*(v1-v0);
     span[i].a=(sa+n/2)/n;
     span[i].r=(sr+n/2)/n;
     span[i].g=(sg+n/2)/n;
