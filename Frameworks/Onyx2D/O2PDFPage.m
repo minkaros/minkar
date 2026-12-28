@@ -47,7 +47,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 BOOL O2PDFGetPageObjectForKey(O2PDFPage *page,const char *key,O2PDFObject **object){
    O2PDFDictionary *dictionary=[page dictionary];
+   int              ancestors=0;
    
+   /* Minkar: at most 256 ancestors: a /Parent that leads back to a node
+      already passed looped for ever. A page tree is a few levels deep. */
    do{
     O2PDFObject *check;
     
@@ -56,7 +59,7 @@ BOOL O2PDFGetPageObjectForKey(O2PDFPage *page,const char *key,O2PDFObject **obje
      return YES;
     }
     
-   }while([dictionary getDictionaryForKey:"Parent" value:&dictionary]);
+   }while(++ancestors<=256 && [dictionary getDictionaryForKey:"Parent" value:&dictionary]);
    
    return NO;
 }

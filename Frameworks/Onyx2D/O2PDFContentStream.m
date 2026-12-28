@@ -31,7 +31,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    /* Minkar: Resources is inheritable (PDF 1.7, table 30): a page without
       its own takes its nearest ancestor's. */
    resources=nil;
-   for(O2PDFDictionary *node=dictionary;node!=nil && resources==nil;){
+   /* Minkar: at most 256 ancestors: a /Parent that leads back to a node
+      other than the one before looped for ever. */
+   int ancestors=0;
+   for(O2PDFDictionary *node=dictionary;node!=nil && resources==nil && ++ancestors<=256;){
     O2PDFDictionary *parent;
 
     if(![node getDictionaryForKey:"Resources" value:&resources])

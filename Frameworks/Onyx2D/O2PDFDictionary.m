@@ -117,14 +117,17 @@ NSMapTableKeyCallBacks O2PDFOwnedCStringKeyCallBacks={
 -(O2PDFObject *)inheritedForCStringKey:(const char *)cStringKey typecheck:(O2PDFObjectType)type {
    O2PDFDictionary *parent=self;
    O2PDFObject     *object;
+   int              ancestors=0;
 
+   /* Minkar: at most 256 ancestors: a /Parent that leads back to a node
+      already passed looped for ever. A page tree is a few levels deep. */
    do{
     if((object=[parent objectForCStringKey:cStringKey])!=nil){
      if([object objectType]==type)
       return object;
     }
     
-   }while([parent getDictionaryForKey:"Parent" value:&parent]);
+   }while(++ancestors<=256 && [parent getDictionaryForKey:"Parent" value:&parent]);
    
    return nil;
 }
