@@ -53,6 +53,8 @@ static NSString *panelText(NSString *english) {
 static NSString * const kExpandedKey=@"NSSavePanelMinkarExpanded";
 static char browserKey, tagsFieldKey;
 static const CGFloat kSaveBar=39, kSaveControl=23;
+/* Added over the compact panel's fields, whose own margin is 8: 20 in all. */
+static const CGFloat kCompactTop=12;
 
 /* The button beside the folder: a chevron down (to expand) or up. */
 static NSImage *chevronPicture(BOOL up) {
@@ -438,10 +440,10 @@ static void tagWhenWritten(NSString *path, NSArray *tags) {
    }
    NSSize accessory=_accessoryView ? [_accessoryView frame].size : NSZeroSize;
    CGFloat width=MAX(420,accessory.width+40);
-   CGFloat height=kSaveBar+32+([_message length] ? 28 : 0)+36+(_accessoryView ? accessory.height+12 : 0)+56;
+   CGFloat height=kCompactTop+kSaveBar+32+([_message length] ? 28 : 0)+36+(_accessoryView ? accessory.height+12 : 0)+56;
    NSSavePanelSurface *content=[[[NSSavePanelSurface alloc] initWithFrame:NSMakeRect(0,0,width,height)] autorelease];
    NSView *fields=[self _fieldsOfWidth:width name:name tags:tags labels:80 field:250];
-   CGFloat top=height-NSHeight([fields frame]);
+   CGFloat top=height-kCompactTop-NSHeight([fields frame]);
 
    [fields setFrameOrigin:NSMakePoint(0,top)];
    [content addSubview:fields];
