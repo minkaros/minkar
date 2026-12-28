@@ -189,8 +189,17 @@ const char *O2ImageNameWithIntent(O2ColorRenderingIntent intent){
 
 
 
+/* Minkar: a soft mask is a grayscale image that masks another (ISO
+   32000-1, 11.6.5.3); its own SMask has no meaning there and is not read.
+   An SMask naming its own image, or a chain of them, recursed without end
+   and ran out of stack. */
+static O2Image *O2ImageCreateWithPDFStream(O2PDFStream *stream,BOOL readSoftMask);
+
 +(O2Image *)imageWithPDFObject:(O2PDFObject *)object {
-   O2PDFStream     *stream=(O2PDFStream *)object;
+   return O2ImageCreateWithPDFStream((O2PDFStream *)object,YES);
+}
+
+static O2Image *O2ImageCreateWithPDFStream(O2PDFStream *stream,BOOL readSoftMask) {
    O2PDFDictionary *dictionary=[stream dictionary];
    O2PDFInteger width;
    O2PDFInteger height;
@@ -275,8 +284,8 @@ const char *O2ImageNameWithIntent(O2ColorRenderingIntent intent){
    if(![dictionary getBooleanForKey:"Interpolate" value:&interpolate])
     interpolate=NO;
     
-   if([dictionary getStreamForKey:"SMask" value:&softMaskStream]){
-    softMask=[self imageWithPDFObject:softMaskStream];
+   if(readSoftMask && [dictionary getStreamForKey:"SMask" value:&softMaskStream]){
+    softMask=O2ImageCreateWithPDFStream(softMaskStream,NO);
    }
     
     int               bitsPerPixel=componentsPerPixel*bitsPerComponent;
