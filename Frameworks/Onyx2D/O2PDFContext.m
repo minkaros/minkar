@@ -555,11 +555,15 @@ const NSString *kO2PDFContextTitle=@"kO2PDFContextTitle";
    O2AffineTransform matrix=O2ContextGetTextMatrix(self);
    [self contentWithFormat:@"%g %g %g %g %g %g Tm ",matrix.a,matrix.b,matrix.c,matrix.d,matrix.tx,matrix.ty];
 
-   unsigned char text[count];
+   /* Minkar: in a block of the heap, not a stack array of count (a
+      PDF's string, or an app's), and zeros with no font (it left the
+      array as it found it, and wrote the stack's bytes). */
+   unsigned char *text=NSZoneCalloc(NULL,count+1,1);
 
    [O2GStateFont(O2ContextCurrentGState(self)) getMacRomanBytes:text forGlyphs:glyphs length:count];
 
    [self contentPDFStringWithBytes:text length:count];
+   NSZoneFree(NULL,text);
    [self contentWithString:@" Tj "];
 
    [self contentWithString:@"ET "];
