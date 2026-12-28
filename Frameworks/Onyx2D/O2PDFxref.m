@@ -102,11 +102,16 @@ static O2PDFObject *objectInObjectStream(O2PDFxref *xref,O2PDFInteger streamNumb
 }
 
 -(O2PDFxrefEntry *)entryWithNumber:(O2PDFInteger)number generation:(O2PDFInteger)generation {
-   void *key=(void *)number;
-   id    check=NSMapGet(_numberToEntries,key);
+   void      *key=(void *)number;
+   O2PDFxref *table=self;
+   id         check=NSMapGet(_numberToEntries,key);
       
+   /* Minkar: the earlier tables in turn, not by recursion (one call per
+      table of the file). */
+   while(check==nil && (table=table->_previous)!=nil)
+    check=NSMapGet(table->_numberToEntries,key);
    if(check==nil)
-    return [_previous entryWithNumber:number generation:generation];
+    return nil;
     
    if([check isKindOfClass:[NSArray class]]){
     NSArray *array=check;

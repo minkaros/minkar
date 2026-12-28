@@ -1026,11 +1026,22 @@ BOOL O2PDFParse_xref(NSData *data,O2PDFxref **xrefp) {
    if(!O2PDFScanInteger(bytes,length,position,&ignore,&position))
     return debugError(bytes,length,position,@"Expecting integer");
    
+   /* Minkar: each table read once, and at most 1024 of them: a /Prev
+      naming a table already read (its own, or an earlier one's) read
+      the cycle without end, and each table is a link that is looked up
+      and released in turn. An incremental update adds one table; a file
+      updated more than 1024 times has its older tables left out. */
+   NSMutableSet *read=[NSMutableSet set];
+
    do {
     O2PDFxref  *table;
     
+    if([read containsObject:[NSNumber numberWithInt:position]] || [read count]>=1024)
+     break;
+    [read addObject:[NSNumber numberWithInt:position]];
+
     if(!O2PDFParse_xrefAtPosition(data,position,&table))
-     return NO;
+     return (lastTable!=nil)?YES:NO;
      
     if(lastTable==nil)
      *xrefp=table;
