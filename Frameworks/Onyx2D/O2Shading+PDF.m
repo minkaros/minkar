@@ -47,6 +47,17 @@
    return [context encodeIndirectPDFObject:result];
 }
 
+/* Minkar: a shading's function gives one output for each component of
+   its colour space: the shading is drawn with room for those (on the
+   stack), and a function giving more wrote past them. */
+static O2Function *O2ShadingCreateFunction(O2PDFDictionary *dictionary,O2ColorSpaceRef colorSpace){
+   O2Function *function=[O2Function createFunctionWithDictionary:dictionary];
+
+   if(function!=nil && [function rangeCount]!=2*O2ColorSpaceGetNumberOfComponents(colorSpace))
+    return nil;
+   return function;
+}
+
 O2Shading *axialShading(O2PDFDictionary *dictionary,O2ColorSpaceRef colorSpace){
    O2PDFArray *coordsArray;
    O2PDFArray *domainArray;
@@ -101,7 +112,7 @@ O2Shading *axialShading(O2PDFDictionary *dictionary,O2ColorSpaceRef colorSpace){
     NSLog(@"No Function entry in axial shader");
     return NULL;
    }
-   if((function=[O2Function createFunctionWithDictionary:fnDictionary])==NULL)
+   if((function=O2ShadingCreateFunction(fnDictionary,colorSpace))==NULL)
     return NULL;
     
    if([dictionary getArrayForKey:"Extend" value:&extendArray]){
@@ -182,7 +193,7 @@ O2Shading *radialShading(O2PDFDictionary *dictionary,O2ColorSpaceRef colorSpace)
     NSLog(@"No Function entry in radial shader");
     return NULL;
    }
-   if((function=[O2Function createFunctionWithDictionary:fnDictionary])==NULL)
+   if((function=O2ShadingCreateFunction(fnDictionary,colorSpace))==NULL)
     return NULL;
     
    if([dictionary getArrayForKey:"Extend" value:&extendArray]){
