@@ -69,56 +69,63 @@ visible() {
 	    awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 0 { n++ } END { print n + 0 }'
 }
 
-# settle: until the app's window count has stayed the same for three
-# seconds (times $slow), at most twenty: a first launch may open a window late (IINA's
-# welcome window comes a few seconds after its Highlights), and the
-# windows are counted after it.
-settle() {
-	_last=$(visible); _same=0; _i=0
-	while [ $_i -lt $((20 * slow)) ] && [ $_same -lt $((3 * slow)) ]; do
-		sleep 1
-		_now=$(visible)
-		if [ "$_now" = "$_last" ]; then _same=$((_same + 1)); else _same=0; _last=$_now; fi
-		_i=$((_i + 1))
-	done
-}
-
 # pause SECONDS (times $slow): what a user would wait before the next key.
 pause() { sleep "$(echo "$1 $slow" | awk '{ print $1 * $2 }')"; }
 
 # wait_for SECONDS TEST...: until TEST holds, at most SECONDS (times $slow).
 wait_for() {
-	s=$(($1 * slow))
+	_until=$(($(date +%s) + $1 * slow))
 	shift
-	for i in $(seq $((s * 2))); do
+	while [ "$(date +%s)" -le $_until ]; do
 		"$@" && return 0
-		sleep 0.5
+		sleep 0.2
 	done
 	"$@"
 }
 
-# used: the app's processor time so far, in hundredths of a second.
+# used: the processor time so far of the app's processes, in hundredths of
+# a second (all of them: an editor's page is drawn by a helper).
 used() {
-	ps -o time= -p "$pid" | awk '{ n = split($1, t, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; printf "%d\n", s * 100 }'
+	ps axo time,command | awk -v a="$app/" 'index($0, a) && !/awk/ { n = split($1, t, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; u += s } END { printf "%d\n", u * 100 }'
 }
 
-# calm SECONDS (times $slow): until the app works for less than a quarter of
-# two seconds, at most SECONDS. For a step whose work has no window or title
-# to wait for: keys that come before its end go to what is there until then.
-calm() {
-	_end=$(($(date +%s) + $1 * slow)); _was=$(used)
-	while [ "$(date +%s)" -lt $_end ]; do
-		sleep 2
-		_is=$(used)
-		[ $((${_is:-0} - ${_was:-0})) -lt 50 ] && return 0
-		_was=$_is
+# quiet SECONDS (times $slow) [COMMAND...]: until the app has done what it was asked:
+# for a second and a half its processes use less than a tenth of a
+# processor and its windows are the same; at most SECONDS. For a step whose
+# end no window or title tells: keys that come before it go to what is
+# there until then. With COMMAND, only until it succeeds, if that comes
+# first (a question drawn inside a window that was there has no window or
+# title of its own: Firefox's at Quit, VSCodium's about a file).
+quiet() {
+	_end=$(($(date +%s) + $1 * slow)); _still=0; _was=$(used); _had=$(visible)
+	shift
+	while [ $_still -lt 3 ] && [ "$(date +%s)" -lt $_end ]; do
+		[ $# -gt 0 ] && "$@" && return 0
+		sleep 0.5
+		_is=$(used); _has=$(visible)
+		if [ $((_is - _was)) -le 5 ] && [ "$_has" = "$_had" ]; then _still=$((_still + 1)); else _still=0; fi
+		_was=$_is _had=$_has
 	done
 }
+
+# The app's menu that is open: its window, or nothing.
+menu() {
+	/usr/local/bin/wsctl windows 2>/dev/null |
+	    awk -v p="$pid" '$2 == p && $4 == "yes" && $3 == 101 { print $1; exit }'
+}
+menu_after() { _m=$(menu); [ -n "$_m" ] && [ "$_m" != "$1" ]; }
+
+# The window of the app's that has the keyboard: a question it asks, or a
+# panel or a sheet it opens, takes it.
+keyed() { /usr/local/bin/wsctl front 2>/dev/null | sed -n "s/^front pid=$pid key window=//p"; }
+asks() { _k=$(keyed); [ -n "$_k" ] && [ "$_k" != "$1" ]; }
 
 more_than() { [ "$(visible)" -gt "$1" ]; }
 exactly() { [ "$(visible)" -eq "$1" ]; }
 gone() { ! alive; }
+gone_or_asks() { gone || asks "$1"; }
 front() { /usr/local/bin/wsctl front 2>/dev/null | grep -q "^front pid=$pid "; }
+titled_or_asks() { titled "$1" || asks "$2"; }
 titled() { "$keys" titles "$pid" | grep -q -F "$1"; }
 
 # Whether the app's process (PID) crashed since FILE's copy of the kernel's
@@ -145,9 +152,10 @@ to_front() {
 # Down opens the system menu, Right the app's), its first item (About)
 # shows a window, and Command-W closes it.
 open_about() {
-	"$keys" ctrl+f2; pause 1
-	"$keys" down; pause 1
-	"$keys" right; pause 1
+	"$keys" ctrl+f2; pause 0.3	# no window tells it
+	"$keys" down; wait_for 3 menu_after ""
+	system=$(menu)
+	"$keys" right; wait_for 3 menu_after "$system"
 	"$keys" return
 }
 
@@ -156,8 +164,8 @@ check_menus() {
 	to_front || short "menus: it does not come to the front"
 	# A first launch's question (an updater's: check automatically?)
 	# answered no, as a user would, before the windows are counted.
-	"$keys" esc; pause 2
-	settle
+	"$keys" esc; pause 0.3
+	quiet 20
 	# Until the app has its own menus: VSCodium starts with an app menu
 	# whose one item is Quit, and it was chosen here.
 	type "ready_$name" > /dev/null 2>&1 && "ready_$name"
@@ -171,8 +179,10 @@ check_menus() {
 		open_about
 		wait_for 10 more_than "$n"
 	} || { "$keys" esc esc; short "menus: About (the app menu's first item) showed no window"; }
+	# Command-W, or Escape in a dialog that takes no Command-W
+	# (KeePassXC's and VSCodium's).
 	"$keys" cmd+w
-	wait_for 8 exactly "$n" || { "$keys" esc; wait_for 4 exactly "$n"; } ||
+	wait_for 2 exactly "$n" || { "$keys" esc; wait_for 10 exactly "$n"; } ||
 	    short "menus: the About window did not close"
 }
 
@@ -195,10 +205,12 @@ check_quit() {
 	to_front || short "quit: it does not come to the front"
 	before=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
 	dmesg > "$work/dmesg.quit"
+	k=$(keyed)
 	"$keys" cmd+q
 	# Its question first, when it asks one (Firefox: close the window and
 	# quit?): its default button, Quit, as a user answers it.
-	wait_for 6 gone || "$keys" return
+	quiet 6 gone_or_asks "$k"
+	gone || { pause 0.3; "$keys" return; }
 	wait_for 30 gone || { still_there; short "quit: still running $((30 * slow)) s after Command-Q"; }
 	wait "$launcher" 2>/dev/null
 	rc=$?
@@ -257,12 +269,14 @@ on_KeepingYouAwake() { pgrep -P "$pid" -x caffeinate > /dev/null; }
 left_KeepingYouAwake() { pgrep -x caffeinate | tr '\n' ' '; }
 effect_KeepingYouAwake="caffeinate running"
 
+off() { ! "on_$name"; }
+
 works_item() {
 	shown=$1
 	type "on_$name" > /dev/null 2>&1 || short "no check of its own action yet"
 	eval effect=\$effect_$name
 	# Settled: what it shows by itself at start comes first.
-	pause 5
+	quiet 10
 	item || short_item "its item in the menu bar is gone"
 	n=$(shown_all)
 	"$keys" click "$ix" "$iy" right
@@ -273,13 +287,13 @@ works_item() {
 	"$keys" click "$ix" "$iy"
 	wait_for 5 "on_$name" || short_item "a click on its item did not turn it on ($effect)"
 	"$keys" click "$ix" "$iy"
-	wait_for 5 "on_$name" && pause 1
+	wait_for 5 off
 	"on_$name" && short_item "a second click did not turn it off ($effect)"
 	# Quit, the last item of its menu (Up from the open menu chooses the
 	# last item).
 	before=$(ls /Library/Logs/DiagnosticReports ${user:+/Users/$user/Library/Logs/DiagnosticReports} 2>/dev/null | grep -c -i "$exe")
 	dmesg > "$work/dmesg.quit"
-	"$keys" click "$ix" "$iy" right; pause 1
+	"$keys" click "$ix" "$iy" right; wait_for 5 all_more_than "$n"; pause 0.3
 	"$keys" up return
 	wait_for 30 gone || short_item "quit: still running 30 s after Quit from its menu"
 	wait "$launcher" 2>/dev/null
@@ -325,18 +339,19 @@ action_LibreOffice() {
 	wait_for 40 titled note.txt || { echo "its document window did not open (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
 	# Its title comes before the document has loaded and its first
 	# launch's welcome dialog shows.
-	pause 10
+	quiet 20
 	# That dialog, closed as a user would.
-	"$keys" esc; pause 2
+	"$keys" esc; quiet 5
+	k=$(keyed)
 	"$keys" text:minkar cmd+s
 	# Its question: keep the plain text format? Its buttons are reached
 	# with Tab, then Left (Use ODF Format) and Right (Use Text Format).
 	# (The dialog opens with no control focused yet, so Return alone does
 	# nothing: to be looked at in VCL's focus on Minkar.)
-	pause 4
-	"$keys" tab; pause 1
-	"$keys" left; pause 1
-	"$keys" right; pause 1
+	wait_for 5 asks "$k"; quiet 5
+	"$keys" tab; pause 0.5
+	"$keys" left; pause 0.5
+	"$keys" right; pause 0.5
 	"$keys" return
 	wait_for 10 grep -q '^minkarhello' "$work/note.txt" ||
 	    { echo "typed and saved: the file has '$(head -c 40 "$work/note.txt")'"; return 1; }
@@ -344,20 +359,22 @@ action_LibreOffice() {
 	echo "a text document typed into and saved"
 }
 
-ready_VSCodium() { wait_for 30 titled Welcome; pause 6; }
+ready_VSCodium() { wait_for 30 titled Welcome; quiet 20; }
 action_VSCodium() {
 	# Opened as from Files: its window takes the file's name before the
 	# editor is there (it crashed as it came, 24 Dec 2026), so what is
 	# typed must reach the file.
 	user_file note.txt "hello
 "
+	k=$(keyed)
 	as_user "open -a '$app' '$work/note.txt'" > /dev/null 2>&1
 	# In a window with no folder it asks whether to open a file it was not
 	# told to trust: Open, its default button, as a user would.
-	wait_for 10 titled note.txt || "$keys" return
+	quiet 10 titled_or_asks note.txt "$k"
+	titled note.txt || { quiet 3; "$keys" return; }
 	wait_for 20 titled note.txt || { echo "the file's window did not open (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
-	pause 8
-	"$keys" text:minkar; pause 1
+	quiet 20
+	"$keys" text:minkar; pause 0.5
 	"$keys" cmd+s
 	wait_for 10 grep -q '^minkarhello$' "$work/note.txt" ||
 	    { echo "typed and saved: the file has '$(head -c 40 "$work/note.txt")'"; return 1; }
@@ -371,8 +388,9 @@ action_HexFiend() {
 	as_user "open -a '$app' '$work/data.bin'" > /dev/null 2>&1
 	wait_for 10 titled data.bin || { echo "the file's window did not open"; return 1; }
 	# Typed in the hex column: the byte 0x42 at the start (inserted).
-	"$keys" text:42; pause 1
-	"$keys" shift+cmd+s; pause 2
+	"$keys" text:42; pause 0.5
+	k=$(keyed)
+	"$keys" shift+cmd+s; wait_for 5 asks "$k"; pause 0.5
 	"$keys" cmd+a text:copy.bin; pause 0.5
 	"$keys" return
 	wait_for 10 test -f "$work/copy.bin" || { echo "Save As wrote no copy"; return 1; }
@@ -391,8 +409,9 @@ echo platypus-ok > '$work/ran.txt'
 	rm -rf "$home/Hello.app"
 	# Opened in it, a script is the new app's script (named after it).
 	as_user "open -a '$app' '$work/hello.sh'" > /dev/null 2>&1
-	pause 3
-	"$keys" return; pause 3	# Create App, the default button
+	quiet 10
+	k=$(keyed)
+	"$keys" return; wait_for 5 asks "$k"; quiet 5	# Create App, the default button
 	"$keys" return		# its save panel: the home folder
 	wait_for 30 test -x "$home/Hello.app/Contents/MacOS/Hello" || { echo "no app made from the script"; return 1; }
 	as_user "open '$home/Hello.app'" > /dev/null 2>&1
@@ -437,7 +456,7 @@ action_iTerm2() {
 	chmod 755 "$work/typed"
 	# The Escape sent before its menus went to the shell, which joins it to
 	# the next key (Escape-t): Control-C first gives a clean line.
-	"$keys" ctrl+c; pause 1
+	"$keys" ctrl+c; pause 0.5
 	"$keys" text:"touch $work/typed/bc" return
 	wait_for 15 test -e "$work/typed/bc" ||
 	    { echo "a command typed into its terminal made no file (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
@@ -495,7 +514,7 @@ action_VLC() {
 
 # Its first launch shows two windows, its Highlights and, later, the welcome
 # window: both there before the windows are counted.
-ready_IINA() { wait_for 40 more_than 1; settle; }
+ready_IINA() { wait_for 40 more_than 1; quiet 20; }
 action_IINA() {
 	# The silent WAV of VLC's check, opened as from Files: IINA's player
 	# window takes the file's name while it plays.
@@ -537,19 +556,20 @@ action_KeePassXC() {
 	rm -f "$db"
 	# Keys that come while the app works wait for it, and the first is taken
 	# before the new page's field is ready for it: each page is given its
-	# time (calm).
-	"$keys" shift+cmd+n; pause 3; calm 30
+	# time (quiet).
+	k=$(keyed)
+	"$keys" shift+cmd+n; wait_for 5 asks "$k"; quiet 30
 	"$keys" text:bc; pause 0.5
-	"$keys" return; pause 2; calm 30	# the name: Continue
+	"$keys" return; quiet 30	# the name: Continue
 	# Its encryption: Continue. The app measures the machine, a second or,
 	# on a slow one, many, with this page still there.
-	"$keys" return; pause 2; calm 30
+	"$keys" return; quiet 30
 	# Into the password's field with the mouse, as a user would (the
 	# wizard is the app's front window; Qt asks a mouse event more than a
 	# key's).
 	at=$(/usr/local/bin/wsctl windows 2>/dev/null | awk -v p="$pid" \
 	    '$2 == p && $4 == "yes" && $3 == 0 { split($5, o, ","); print o[1] + 468, o[2] + 147; exit }')
-	"$keys" click $at; pause 1
+	"$keys" click $at; pause 0.5
 	alive || { echo "the app quit at a click: $(grep -v -e '^ *$' "$work/out.txt" | tail -2 | tr '\n' ' ')"; return 1; }
 	"$keys" text:$password tab text:$password; pause 0.5
 	"$keys" return			# the password: Done
@@ -560,19 +580,19 @@ action_KeePassXC() {
 		alive || { echo "the app quit making a database: $(grep -v -e '^ *$' "$work/out.txt" | tail -2 | tr '\n' ' ')"; return 1; }
 		echo "no save panel for the new database (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1
 	}
-	pause 1
+	pause 0.5
 	"$keys" text:bc; pause 0.5
 	"$keys" return
 	wait_for 20 test -s "$db" || { echo "the new database was not saved (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
-	pause 2
-	"$keys" cmd+n; pause 3; calm 30
+	quiet 10
+	"$keys" cmd+n; quiet 30
 	"$keys" text:bc-entry; pause 0.5
-	"$keys" return; pause 2
-	"$keys" cmd+s; pause 3
-	"$keys" cmd+w; pause 2
+	"$keys" return; quiet 10
+	"$keys" cmd+s; quiet 10
+	"$keys" cmd+w; quiet 10
 	as_user "open -a '$app' '$db'" > /dev/null 2>&1
 	wait_for 15 titled Locked || { echo "the database was not asked for its password again (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
-	calm 10
+	quiet 10
 	"$keys" text:$password return
 	wait_for 20 titled "bc - KeePassXC" || { echo "the database did not open again (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
 	listed=$(printf '%s\n' "$password" | "$app/Contents/MacOS/keepassxc-cli" ls -q "$db" 2>&1)
@@ -657,7 +677,7 @@ action_Cyberduck() {
 	done
 	made=no
 	[ -d "$dir/bc-made" ] && made=yes
-	"$keys" cmd+w; pause 2
+	"$keys" cmd+w; quiet 5
 	cyberduck_restore
 	[ $seen = yes ] || { echo "the bookmark opened no browser (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
 	[ $made = yes ] || { echo "no folder made over SFTP (its windows: $("$keys" titles "$pid" | tr '\n' '|'))"; return 1; }
@@ -699,7 +719,7 @@ cleanup() {
 	fi
 	[ -n "${policy:-}" ] && rm -f "$policy"
 	[ -n "$pid" ] && kill "$pid" 2>/dev/null
-	[ -n "$pid" ] && sleep 2 && kill -9 "$pid" 2>/dev/null
+	[ -n "$pid" ] && { wait_for 2 gone; kill -9 "$pid" 2>/dev/null; }
 	# What the app made in the user's Library while it ran (profiles,
 	# caches: Firefox's is large), so the apps after
 	# it have the disk this one had.
