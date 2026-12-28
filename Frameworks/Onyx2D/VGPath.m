@@ -629,6 +629,25 @@ void VGPathStroke(VGPath *self,O2AffineTransform pathToSurface, O2Context_builti
 		dashing = NO;
 	dashPatternLength = RI_MIN(dashPatternLength, RI_FLOAT_MAX);
 
+	/* Minkar: at most 2^20 periods of the dash pattern along the path,
+	   else the path is stroked without dashes: a pattern a millionth of
+	   the path's length long made a dash, two caps and their edges for
+	   each period, hours and gigabytes for one stroke. Dashes that many
+	   are far below a pixel at any size the path can be seen whole. */
+	if(dashing){
+		double pathLength=0;
+
+		for(i=1;i<self->_vertexCount;i++)
+			if(!(self->_vertices[i].flags & START_SUBPATH)){
+				double dx=self->_vertices[i].userPosition.x-self->_vertices[i-1].userPosition.x;
+				double dy=self->_vertices[i].userPosition.y-self->_vertices[i-1].userPosition.y;
+
+				pathLength+=sqrt(dx*dx+dy*dy);
+			}
+		if(!(pathLength/dashPatternLength<=(double)(1<<20)))
+			dashing = NO;
+	}
+
 	//walk along the path
 	//stop at the next event which is either:
 	//-path vertex
