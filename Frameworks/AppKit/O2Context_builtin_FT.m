@@ -148,6 +148,9 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
    
    if(face==NULL){
     NSLog(@"face is NULL");
+    /* Minkar: the paint made above is let go here too: each text drawn
+       with no font kept one. */
+    O2PaintRelease(paint);
     return;
    }
 
