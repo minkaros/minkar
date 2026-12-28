@@ -34,18 +34,21 @@
     unicode[i]=_unicode[i];
 }
 
+/* Minkar: no encoding is a text shown with no font (before any Tf, or
+   with one that has no glyphs, as Onyx2D without the platform's fonts):
+   no glyphs, and the bytes as Latin-1, as the text extractor reads them. */
 void O2EncodingGetGlyphsForBytes(O2Encoding *self,O2Glyph *glyphs,const uint8_t *bytes,unsigned length) {
-   int i;
+   unsigned i;
    
    for(i=0;i<length;i++)
-    glyphs[i]=self->_glyphs[bytes[i]];
+    glyphs[i]=(self!=nil)?self->_glyphs[bytes[i]]:0;
 }
 
 void O2EncodingGetUnicodeForBytes(O2Encoding *self,uint16_t *unicode,const uint8_t *bytes,unsigned length) {
-   int i;
+   unsigned i;
    
    for(i=0;i<length;i++)
-    unicode[i]=self->_unicode[bytes[i]];
+    unicode[i]=(self!=nil)?self->_unicode[bytes[i]]:bytes[i];
 }
 
 void O2EncodingGetMacRomanUnicode(unichar *codes) {

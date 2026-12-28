@@ -36,7 +36,8 @@ static void O2ContextDistillShowText(O2ContextRef self,const char *text,unsigned
 
    O2Rect  glyphRects[length];
    O2Font *font=O2GStateFont(gState);
-   O2Float descent=((CGFloat)O2FontGetDescent(font)/(CGFloat)O2FontGetUnitsPerEm(font))*O2GStatePointSize(gState);
+   /* Minkar: no font (or one with no em) has no descent. */
+   O2Float descent=(font!=nil && O2FontGetUnitsPerEm(font)>0)?((CGFloat)O2FontGetDescent(font)/(CGFloat)O2FontGetUnitsPerEm(font))*O2GStatePointSize(gState):0;
    
    descent=O2SizeApplyAffineTransform(O2SizeMake(0,descent),Trm).height;
    

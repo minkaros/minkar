@@ -1496,10 +1496,17 @@ void O2ContextGetDefaultAdvances(O2ContextRef self,const O2Glyph *glyphs,O2Size 
    O2GState         *gState=O2ContextCurrentGState(self);
    O2Font           *font=O2GStateFont(gState);
    int               intAdvances[count];
-   O2Float           unitsPerEm=O2FontGetUnitsPerEm(font);
+   O2Float           unitsPerEm;
    O2Float           pointSize=O2GStatePointSize(gState);
    size_t            i;
    
+   /* Minkar: no font, or one with no em, has no advances. */
+   if(font==nil || O2FontGetUnitsPerEm(font)<=0){
+    for(i=0;i<count;i++)
+     advances[i]=O2SizeMake(0,0);
+    return;
+   }
+   unitsPerEm=O2FontGetUnitsPerEm(font);
    O2FontGetGlyphAdvances(font,glyphs,count,intAdvances);
     
     float scale = [font nativeSizeForSize:pointSize]/unitsPerEm;
