@@ -115,7 +115,7 @@ main(void)
 		    info.num_cu_per_sh, info.num_rb_pipes, info.enabled_rb_pipes_mask,
 		    info.vram_bit_width, (unsigned long long)info.max_engine_clock / 1000,
 		    (unsigned long long)info.max_memory_clock / 1000);
-		check(r == 0 && info.family == AMDGPU_FAMILY_SI && info.cu_active_number > 0 &&
+		check(r == 0 && (info.family == AMDGPU_FAMILY_SI || info.family == AMDGPU_FAMILY_NV) && info.cu_active_number > 0 &&
 		    info.num_rb_pipes > 0, "DEV_INFO", detail);
 
 		struct drm_amdgpu_memory_info mem;
@@ -146,7 +146,7 @@ main(void)
 		    ip.hw_ip_version_minor, ip.available_rings);
 		check(r == 0 && ip.available_rings == 1, "HW_IP_INFO", detail);
 
-		uint32_t regs[32], addr = 0, ramcfg = 0, rb = 0, raster = 0;
+		uint32_t regs[32] = { 0 }, addr = 0, ramcfg = 0, rb = 0, raster = 0;
 		memset(&x, 0, sizeof(x));
 		x.read_mmr_reg.dword_offset = 0x263e;
 		x.read_mmr_reg.count = 1;
@@ -167,7 +167,10 @@ main(void)
 		snprintf(detail, sizeof(detail), "GB_ADDR_CONFIG 0x%08x, tile 0 0x%08x 8 0x%08x, "
 		    "MC_ARB_RAMCFG 0x%08x, RB disable 0x%08x, raster 0x%08x", addr, regs[0], regs[8],
 		    ramcfg, rb, raster);
-		check(a == 0 && b == 0 && c == 0 && e == 0 && f == 0 && addr != 0 && regs[8] == 4,
+		/* Navi's driver reads the first alone, and the others are refused. */
+		bool navi = info.family == AMDGPU_FAMILY_NV;
+		check(a == 0 && addr != 0 && (navi ? b != 0 && c != 0 && e != 0 && f != 0 :
+		    b == 0 && c == 0 && e == 0 && f == 0 && regs[8] == 4),
 		    "the registers RADV reads", detail);
 
 		/* A buffer through libdrm_amdgpu, written by the CPU. */

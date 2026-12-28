@@ -159,33 +159,51 @@ minkar_atom_fw_board(struct minkar_atom *a, minkar_reg_read_t read, void *gpu,
 	out->memory_clock = le32_to_cpu(f->bootup_mclk_in10khz);
 	uint32_t scratch = le32_to_cpu(f->bios_scratch_reg_startaddr);
 
+	/* amdgpu's order: the SMU's table, and then the graphics block's, which
+	 * wins from Navi on; here only when it says one. */
+	const struct atom_smu_info_v3_1 *s = table(a, DATA_TABLE(smu_info),	/* the start of all of 3.x */
+	    offsetof(struct atom_smu_info_v3_1, core_refclk_10khz) + 4, &frev, &crev, &size);
+	if (s != NULL && frev == 3)
+		out->reference_clock = le32_to_cpu(s->core_refclk_10khz);
+	out->smu_table = s != NULL ? frev << 8 | crev : 0;
 	const struct atom_gfx_info_v2_2 *g = table(a, DATA_TABLE(gfx_info), sizeof(*g), &frev, &crev, &size);
-	if (g != NULL && frev == 2 && crev >= 2 && crev != 6)
+	out->gfx_table = g != NULL ? frev << 8 | crev : 0;
+	if (g != NULL && frev == 2 && crev >= 2 && crev != 6 && g->rlc_gpu_timer_refclk != 0)
 		out->reference_clock = le32_to_cpu(g->rlc_gpu_timer_refclk);
 
 	/* The modules the board may have, one after another, each with its
-	 * size; the firmware left which one it has in a scratch register. */
+	 * size; the firmware left which one it has in a scratch register. The
+	 * header is the same in 2.3 to 2.6, and so is what is read of a module
+	 * in 2.3, 2.4 and 2.6. */
 	const size_t head = offsetof(struct atom_vram_info_header_v2_3, vram_module);
 	const struct atom_vram_info_header_v2_3 *v = table(a, DATA_TABLE(vram_info), head, &frev, &crev, &size);
-	if (v == NULL || frev != 2 || crev != 3)
+	out->vram_table = v != NULL ? frev << 8 | crev : 0;
+	if (v == NULL || frev != 2 || crev < 3 || crev > 6)
 		return;
+	const bool v11 = crev == 5;
+	const size_t least = v11 ? sizeof(struct atom_vram_module_v11) : crev == 4 ?
+	    sizeof(struct atom_vram_module_v10) : sizeof(struct atom_vram_module_v9);
 	uint32_t module = read(gpu, scratch + 4) >> 16 & 0xff;
 	size_t at = head;
 	if (module > v->vram_module_num)
 		module = 0;
 	for (;; module--) {
-		const struct atom_vram_module_v9 *m = (const void *)((const uint8_t *)v + at);
-		if (at + sizeof(*m) > size)
+		const uint8_t *m = (const uint8_t *)v + at;
+		if (at + least > size)
 			return;
+		const struct atom_vram_module_v9 *m9 = (const void *)m;
+		const struct atom_vram_module_v11 *m11 = (const void *)m;
 		if (module == 0) {
-			if (m->channel_width < 8) {
-				out->type = m->memory_type;
-				out->width = (uint32_t)m->channel_num << m->channel_width;
+			uint8_t width = v11 ? m11->channel_width : m9->channel_width;
+			if (width < 8) {
+				out->type = v11 ? m11->memory_type : m9->memory_type;
+				out->width = (uint32_t)(v11 ? m11->channel_num : m9->channel_num) << width;
 			}
 			return;
 		}
-		if (le16_to_cpu(m->vram_module_size) == 0)
+		uint16_t bytes = le16_to_cpu(v11 ? m11->vram_module_size : m9->vram_module_size);
+		if (bytes == 0)
 			return;
-		at += le16_to_cpu(m->vram_module_size);
+		at += bytes;
 	}
 }

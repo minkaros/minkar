@@ -233,8 +233,9 @@ MinkarAMDGPU::nvGraphicsDescribe()
 	LOG("%u engines of %u arrays, %u compute units, %u render backends (0x%x), %u L2 caches (0x%x off), "
 	    "GB_ADDR_CONFIG 0x%08x, revision %u", info.engines, info.arrays_per_engine, info.cus, info.rbs, info.rb_mask,
 	    info.l2_caches, info.l2_disabled, info.addr_config, revision);
-	LOG("the VBIOS's memory: type 0x%x, %u bits; clocks at boot: engine %u kHz, memory %u kHz, reference %u kHz",
-	    board.type, board.width, board.engine_clock * 10, board.memory_clock * 10, board.reference_clock * 10);
+	LOG("the VBIOS's memory: type 0x%x, %u bits; clocks at boot: engine %u kHz, memory %u kHz, reference %u kHz; "
+	    "tables SMU 0x%x, graphics 0x%x, memory 0x%x", board.type, board.width, board.engine_clock * 10,
+	    board.memory_clock * 10, board.reference_clock * 10, board.smu_table, board.gfx_table, board.vram_table);
 	return true;
 }
 
@@ -246,7 +247,7 @@ MinkarAMDGPU::nvGraphicsStart()
 	if (e == NULL || !e->on)
 		return kIOReturnNotReady;
 	IOLockLock(fDMALock);
-	bool on = e->gfxOn;
+	bool on = e->gfxOn, described = false;
 	if (!on) {
 		uint64_t t0 = nowNS();
 		on = nvGraphicsRing(false);
@@ -262,9 +263,12 @@ MinkarAMDGPU::nvGraphicsStart()
 		    (unsigned long long)(nowNS() - t0) / 1000, readReg(mmNV_GRBM_STATUS), readReg(mmNV_GRBM_STATUS2),
 		    e->writeback[kGFXReadPointer]);
 		setProperty("MinkarNVGraphics", on);
-		if (on && !nvGraphicsDescribe())
+		described = on && nvGraphicsDescribe();
+		if (on && !described)
 			LOG("the engine is not described: no driver can use it");
 	}
+	if (described)
+		makeNode();
 	IOLockUnlock(fDMALock);
 	return on ? kIOReturnSuccess : kIOReturnIOError;
 }

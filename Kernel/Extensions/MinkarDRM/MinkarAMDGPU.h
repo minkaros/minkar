@@ -119,6 +119,7 @@ public:
 	bool checksOnly() { return fNavi23; }
 
 private:
+	void makeNode();
 	void dmaSelfTest();
 	/* Navi 23: what each display pipe shows, read only (MinkarAMDDCN.cpp). */
 	void describeDisplayDCN302();

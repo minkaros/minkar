@@ -154,11 +154,21 @@ MinkarAMDGPU::start(IOService *provider)
 
 	registerService();
 
-	/* The render node Minkar's libdrm (Mesa) opens: with the user client. */
-	unsigned drmMinor = 0;
-	if (getProperty("IOUserClientClass") != NULL && MinkarAMDNodeCreate(&drmMinor, &fNode))
-		setProperty("MinkarDRMMinor", drmMinor, 32);
+	/* Navi 23's is made once its graphics engine is on. */
+	if (getProperty("IOUserClientClass") != NULL)
+		makeNode();
 	return true;
+}
+
+/* The render node Minkar's libdrm (Mesa) opens: with the user client, which
+ * says who may use the GPU. */
+void
+MinkarAMDGPU::makeNode()
+{
+	unsigned drmMinor = 0;
+
+	if (fNode == NULL && MinkarAMDNodeCreate(&drmMinor, &fNode))
+		setProperty("MinkarDRMMinor", drmMinor, 32);
 }
 
 /* VRAM's allocator: all of it, less what the firmware and the display

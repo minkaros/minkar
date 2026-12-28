@@ -127,6 +127,7 @@ int minkar_atom_fw_paths(struct minkar_atom *a, struct minkar_atom_fw_path *out,
  * atom_dgpu_vram_type, width in bits, the clocks in units of 10 kHz. */
 struct minkar_atom_fw_board {
 	uint32_t type, width, engine_clock, memory_clock, reference_clock;
+	uint32_t smu_table, gfx_table, vram_table;	/* their versions: major << 8 | minor */
 };
 void minkar_atom_fw_board(struct minkar_atom *a, minkar_reg_read_t read, void *gpu,
     struct minkar_atom_fw_board *out);
