@@ -123,6 +123,9 @@ static O2PDFObject *objectInObjectStream(O2PDFxref *xref,O2PDFInteger streamNumb
      if([entry generation]==generation)
       return entry;
     }
+    /* Minkar: no entry of that generation: none (the array itself was
+       given as the entry, and asked for an entry's methods). */
+    return nil;
    }
    
    return check;
