@@ -1295,8 +1295,12 @@ NSData *O2PDFScannerCreateDataWithLength(O2PDFScanner *self,size_t length) {
        callback(self,_info);
       }
       else {
+       /* Minkar: an operator this reader does not know is passed over
+          with its operands (ISO 32000-1, 7.8.2, has a reader ignore them
+          between BX and EX; elsewhere they are an error of the file): it
+          raised an exception, which nothing catches. */
        NSLog(@"unhandled identifier %@",object);
-       [NSException raise:@"" format:@""];
+       [_stack removeAllObjects];
       }
      }
    }
