@@ -75,10 +75,15 @@ static inline void appendUnichar(NSStringBuffer *buffer,unichar code,unichar fil
    appendCharacters(buffer,&code,1,fillChar,leftAdj,fieldWidth);
 }
 
-static inline void appendUnicodeString(NSStringBuffer *buffer,unichar *characters,unichar fillChar,BOOL leftAdj,int fieldWidth){
+/* Minkar: with a precision (0 or more), at most that many characters are read:
+   the string may then have no zero at its end. */
+static inline void appendUnicodeString(NSStringBuffer *buffer,unichar *characters,unichar fillChar,BOOL leftAdj,int fieldWidth,int precision){
+   static unichar none[]={'(','n','u','l','l',')',0};
    NSInteger length;
    
-   for(length=0;characters[length]!=0x0000;length++)
+   if(characters==NULL)
+    characters=none;
+   for(length=0;(precision<0 || length<precision) && characters[length]!=0x0000;length++)
     ;
    appendCharacters(buffer,characters,length,fillChar,leftAdj,fieldWidth);
 }
@@ -217,15 +222,17 @@ static inline void appendUnsigned(NSStringBuffer *buffer,unsigned long long valu
     appendReversed(buffer,characters,length,fillChar,leftAdj,fieldWidth);
 }
 
+/* Minkar: with a precision (0 or more), at most that many bytes are read: the
+   string may then have no zero at its end. */
 static inline void appendCString(NSStringBuffer *buffer,const char *cString,
-  unichar fillChar,BOOL leftAdj,int fieldWidth){
+  unichar fillChar,BOOL leftAdj,int fieldWidth,int precision){
    NSUInteger length;
    unichar *characters;
 
    if(cString==NULL)
     cString="(null pointer)";
 
-   characters=NSString_anyCStringToUnicode(NSASCIIStringEncoding,cString,strlen(cString),&length,NULL);
+   characters=NSString_anyCStringToUnicode(NSASCIIStringEncoding,cString,(precision<0)?strlen(cString):strnlen(cString,precision),&length,NULL);
    appendCharacters(buffer,characters,length,fillChar,leftAdj,fieldWidth);
 
    NSZoneFree(NULL,characters);
@@ -234,7 +241,7 @@ static inline void appendCString(NSStringBuffer *buffer,const char *cString,
 static inline void appendCStringChar(NSStringBuffer *buffer,char c,
   unichar fillChar,BOOL leftAdj,int fieldWidth){
    char cString[2]={c,'\0'};
-   appendCString(buffer,cString,fillChar,leftAdj,fieldWidth);
+   appendCString(buffer,cString,fillChar,leftAdj,fieldWidth,-1);
 }
 
 double roundDouble(double value) {
@@ -332,7 +339,7 @@ static inline void appendFloat(NSStringBuffer *buffer,double value,
 static inline void appendObject(NSStringBuffer *buffer,id object,
   unichar fillChar,BOOL leftAdj,int fieldWidth){
    if(object==nil)
-    appendCString(buffer,"(null)",fillChar,leftAdj,fieldWidth);
+    appendCString(buffer,"(null)",fillChar,leftAdj,fieldWidth,-1);
    else {
     NSString *string=[object description];
     unibuffer ubuffer=NewUnibufferWithString(string);
@@ -689,11 +696,11 @@ unichar *NSCharactersNewWithFormatAndGrouping(NSString *format,NSDictionary *loc
         break;
 
        case 's':
-        appendCString(&result,((char *)NEXT_POINTER()),fillChar,leftAdj,fieldWidth);
+        appendCString(&result,((char *)NEXT_POINTER()),fillChar,leftAdj,fieldWidth,precision);
         break;
 
        case 'S':
-        appendUnicodeString(&result,((unichar *)NEXT_POINTER()),fillChar,leftAdj,fieldWidth);
+        appendUnicodeString(&result,((unichar *)NEXT_POINTER()),fillChar,leftAdj,fieldWidth,precision);
         break;
 
        case 'f': case 'F':{
