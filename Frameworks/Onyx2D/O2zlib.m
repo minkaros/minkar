@@ -205,15 +205,33 @@ static int zhuffman_decode(O2FlateDecode *inflate,zhuffman *z) {
    return z->value[b];
 }
 
- // need to make room for n bytes
-static void expand(O2FlateDecode *inflate,int n)  {   
+/* Minkar: a decoded stream is at most 256 MiB: a few bytes of Flate data
+   decode to over a thousand times their size, again in each filter of a
+   chain, and the length, doubled in 32 bits, wrapped to zero and doubled
+   for ever. 256 MiB is a page's image of 8192 x 8192 in four components;
+   a stream that decodes to more is an error. */
+#define O2FlateDecodeMaximumLength (256u*1024*1024)
+
+ // need to make room for n bytes; 0 when there is none
+static int expand(O2FlateDecode *inflate,int n)  {   
+   if(n<0 || (size_t)inflate->outPosition+n>O2FlateDecodeMaximumLength)
+    return 0;
    if(inflate->outPosition+n>inflate->outLength){
+    unsigned       length=inflate->outLength;
+    unsigned char *bytes;
+
     do{
-     inflate->outLength*=2;
-    }while (inflate->outPosition + n > inflate->outLength);
+     length*=2;
+    }while (inflate->outPosition + n > length);
+    if(length>O2FlateDecodeMaximumLength)
+     length=O2FlateDecodeMaximumLength;
    
-    inflate->outBytes = NSZoneRealloc(NULL,inflate->outBytes, inflate->outLength);
+    if((bytes=NSZoneRealloc(NULL,inflate->outBytes,length))==NULL)
+     return 0;
+    inflate->outBytes=bytes;
+    inflate->outLength=length;
    }
+   return 1;
 }
 
 static void appendBytes(O2FlateDecode *inflate,const unsigned char *bytes,unsigned length){
@@ -234,7 +252,8 @@ static int parse_huffman_block(O2FlateDecode *inflate) {
          if (z < 0)
           return e("bad huffman code"); // error in huffman codes
          
-         expand(inflate,1);
+         if (!expand(inflate,1))
+          return e("too long");
          inflate->outBytes[inflate->outPosition++] = z;
       } else {
          int len,dist;
@@ -259,7 +278,8 @@ static int parse_huffman_block(O2FlateDecode *inflate) {
          if (inflate->outPosition < dist)
           return e("bad dist");
           
-         expand(inflate,len); // we need to pre-expand to make sure outBytes doesn't change
+         if (!expand(inflate,len)) // we need to pre-expand to make sure outBytes doesn't change
+          return e("too long");
          appendBytes(inflate,inflate->outBytes+inflate->outPosition-dist,len);
         }
    }
@@ -347,7 +367,8 @@ static int parse_uncompressed_block(O2FlateDecode *inflate) {
    if (inflate->inPosition + len > inflate->inLength)
     return e("read past buffer");
    
-   expand(inflate,len);
+   if (!expand(inflate,len))
+    return e("too long");
    appendBytes(inflate,inflate->inBytes+inflate->inPosition,len);
    inflate->inPosition += len;
 
