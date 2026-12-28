@@ -118,6 +118,8 @@ public:
 	/* Navi 23's clients, for now: administrators and the window server,
 	 * who open it with kMinkarAMDGPUCheckClient. */
 	bool checksOnly() { return fNavi23; }
+	/* Whether the graphics engine is turned on at start (minkaramd_gfx). */
+	static bool graphicsAtStart();
 
 private:
 	void makeNode();
@@ -175,6 +177,7 @@ private:
 	void pspStart();
 	IOReturn nvHubTest(bool both);	/* MinkarAMDNVMemory.cpp */
 	IOReturn nvLoadGFXFirmware();
+	void acceleratorStarted();
 	IOReturn nvCopyTest(bool interrupts, bool clients);
 	bool nvIsolationTest(struct CopyRing *r, const struct amd_nv_gart_layout *layout, volatile uint8_t *vram);
 	/* Its clients (MinkarAMDNVEngine.cpp). */

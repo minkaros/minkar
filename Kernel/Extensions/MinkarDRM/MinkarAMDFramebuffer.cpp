@@ -34,6 +34,7 @@
 #include <kern/clock.h>
 #include <pexpert/pexpert.h>
 #include "MinkarAMDFramebuffer.h"
+#include "MinkarAMDGPU.h"
 
 #include "atom_glue.h"
 #include "amd_atom_objects.h"
@@ -1168,6 +1169,8 @@ MinkarAMDFramebuffer::takeOver(IOService *provider, const PE_Video *bootInfo)
 	 * 1.0; on Navi 23 once its graphics engine is on). */
 	if (!fDCN)
 		setProperty("MinkarAcceleratorClass", "MinkarAMDGPU");
+	else if (MinkarAMDGPU::graphicsAtStart())
+		setProperty("MinkarAcceleratorStarting", true);	/* until MinkarAMDGPU says */
 	LOG("%s %u, %ux%u at %u.%03u Hz, framebuffer at VRAM 0x%llx, %u modes",
 	    fDCN ? "pipe" : "crtc", fCRTC,
 	    fModes[0].width, fModes[0].height, fRefreshMilliHz / 1000, fRefreshMilliHz % 1000,

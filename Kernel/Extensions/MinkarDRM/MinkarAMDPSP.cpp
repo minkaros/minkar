@@ -524,6 +524,7 @@ MinkarAMDGPU::pspThread(void *gpu, wait_result_t)
 		IOSleep(1000);
 	if (file == NULL) {
 		LOG("AMD's files cannot be read: the PSP is left alone");
+		self->acceleratorStarted();
 		self->release();
 		return;
 	}
@@ -549,7 +550,41 @@ MinkarAMDGPU::pspThread(void *gpu, wait_result_t)
 		}
 		OSSafeReleaseNULL(it);
 	}
+	if (err == kIOReturnSuccess && graphicsAtStart()) {
+		err = self->nvLoadGFXFirmware();
+		if (err == kIOReturnSuccess)
+			err = self->nvEngineStart();
+		if (err == kIOReturnSuccess)
+			err = self->nvGraphicsStart();
+		LOG("the graphics engine is %s at start (0x%x)", err == kIOReturnSuccess ? "on" : "not on", err);
+	}
+	self->acceleratorStarted();
 	self->release();
+}
+
+/* "minkaramd_gfx=1": the graphics engine on at start, without the steps
+ * by hand (8, 12 and 14). Off until programs may use it. */
+bool
+MinkarAMDGPU::graphicsAtStart()
+{
+	UInt32 graphics = 0;
+
+	return PE_parse_boot_argn("minkaramd_gfx", &graphics, sizeof(graphics)) && graphics != 0;
+}
+
+/* On or not, the window server waits for the engine no more. */
+void
+MinkarAMDGPU::acceleratorStarted()
+{
+	OSIterator *it = fPCI->getClientIterator();
+	OSObject *o;
+
+	while (it != NULL && (o = it->getNextObject()) != NULL) {
+		MinkarAMDFramebuffer *f = OSDynamicCast(MinkarAMDFramebuffer, o);
+		if (f != NULL)
+			f->setProperty("MinkarAcceleratorStarting", false);
+	}
+	OSSafeReleaseNULL(it);
 }
 
 IOReturn

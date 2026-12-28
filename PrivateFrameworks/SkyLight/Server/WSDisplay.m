@@ -445,6 +445,29 @@ static const SLSGammaFormula identityFormula = { 0, 1, 1, 0, 1, 1, 0, 1, 1 };
 	return YES;
 }
 
+/* The GPU's engine may still be starting when the window server does (its
+ * files are on the root file system): waited for, up to ten seconds, once. */
+static void
+waitForAccelerator(io_service_t framebuffer)
+{
+	static BOOL gaveUp;
+
+	for (int i = 0; i < 200 && !gaveUp; i++) {
+		CFTypeRef starting = IORegistryEntryCreateCFProperty(framebuffer,
+		    CFSTR("MinkarAcceleratorStarting"), kCFAllocatorDefault, 0);
+		BOOL wait = starting == kCFBooleanTrue;
+
+		if (starting != NULL)
+			CFRelease(starting);
+		if (!wait)
+			return;
+		usleep(50000);
+	}
+	if (!gaveUp)
+		fprintf(stderr, "WindowServer: the GPU's engine did not start in ten seconds\n");
+	gaveUp = YES;
+}
+
 /* The framebuffer's sibling on the same device, of the class it names;
  * its render node in *minor (0 if none) and its registry entry ID in
  * *entryID. */
@@ -568,6 +591,8 @@ openAccelerator(io_service_t framebuffer, uint32_t *minor, uint64_t *entryID)
 
 - (uint32_t)gpuRenderMinor
 {
+	if (_gpu == IO_OBJECT_NULL)
+		waitForAccelerator(_service);
 	if (_gpu == IO_OBJECT_NULL)
 		_gpu = openAccelerator(_service, &_gpuRenderMinor, &_gpuEntryID);
 	return _gpuRenderMinor;
