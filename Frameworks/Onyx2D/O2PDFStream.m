@@ -14,6 +14,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2PDFContext.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSAutoreleasePool.h>
 
 @implementation O2PDFStream
 
@@ -111,15 +112,33 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     if(![_dictionary getArrayForKey:"DecodeParms" value:&parameterArray])
      parameterArray=nil;
     
-    for(i=0;i<count;i++){
+    /* Minkar: at most 16 filters, and each one's data released once the
+       next has decoded it: every stage of a long chain was kept until
+       the pool drained, up to 256 MiB each (O2zlib.m). A file uses one
+       or two; a stream with more is an error. */
+    if(count>16){
+     O2PDFError(__FILE__,__LINE__,@"%d filters",count);
+     return nil;
+    }
+    [result retain];
+    for(i=0;i<count && result!=nil;i++){
+     NSAutoreleasePool *pool;
+     NSData            *next;
+
      if(![filters getNameAtIndex:i value:&name]){
       O2PDFError(__FILE__,__LINE__,@"expecting filter name at %d",i);
+      [result release];
       return nil;
      }
      if(![parameterArray getDictionaryAtIndex:i value:&parameters])
       parameters=nil;
-	 result=O2PDFFilterWithName(name,result,parameters);
+     pool=[NSAutoreleasePool new];
+     next=[O2PDFFilterWithName(name,result,parameters) retain];
+     [pool release];
+     [result release];
+     result=next;
     }
+    [result autorelease];
     
    }
      
