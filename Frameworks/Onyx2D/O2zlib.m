@@ -58,8 +58,11 @@ static int zbuild_huffman(zhuffman *z, const unsigned char *sizelist, int num) {
    for (i=0; i < num; ++i) 
       ++sizes[sizelist[i]];
    sizes[0] = 0;
+   /* Minkar: more codes of a length than the length has is the file's
+      error, not the program's: it ended the app. */
    for (i=1; i < 16; ++i)
-      assert(sizes[i] <= (1 << i));
+      if (sizes[i] > (1 << i))
+       return e("bad sizes");
    code = 0;
    for (i=1; i < 16; ++i) {
       next_code[i] = code;
@@ -197,7 +200,11 @@ static int zhuffman_decode(O2FlateDecode *inflate,zhuffman *z) {
    // code size is s, so:
    b = (k >> (16-s)) - z->firstcode[s] + z->firstsymbol[s];
    
-   assert(z->size[b] == s);
+   /* Minkar: an incomplete set of code lengths leads here to a symbol of
+      another length or past the table; that is a bad code, not the end of
+      the app. */
+   if (b < 0 || b >= 288 || z->size[b] != s)
+    return -1;
    
    inflate->code_buffer >>= s;
    inflate->num_bits -= s;
@@ -309,21 +316,32 @@ static int compute_huffman_codes(O2FlateDecode *inflate) {
    while (n < hlit + hdist) {
       int c = zhuffman_decode(inflate,&z_codelength);
       
-      assert(c >= 0 && c < 19);
+      /* Minkar: a bad code ended the app; a repeat (16) first read the
+         byte before lencodes, and a repeat past hlit+hdist wrote past it
+         (RFC 1951, 3.2.7: the lengths are hlit+hdist in all). */
+      if (c < 0 || c >= 19)
+       return e("bad codelengths");
+      if (c == 16 && n == 0)
+       return e("bad codelengths");
       
       if (c < 16)
          lencodes[n++] = c;
       else if (c == 16) {
          c = zreceive(inflate,2)+3;
+         if (c > hlit+hdist-n)
+          return e("bad codelengths");
          memset(lencodes+n, lencodes[n-1], c);
          n += c;
       } else if (c == 17) {
          c = zreceive(inflate,3)+3;
+         if (c > hlit+hdist-n)
+          return e("bad codelengths");
          memset(lencodes+n, 0, c);
          n += c;
       } else {
-         assert(c == 18);
          c = zreceive(inflate,7)+11;
+         if (c > hlit+hdist-n)
+          return e("bad codelengths");
          memset(lencodes+n, 0, c);
          n += c;
       }
