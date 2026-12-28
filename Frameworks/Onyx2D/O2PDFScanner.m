@@ -1420,16 +1420,58 @@ static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators;
 }
 
 
+/* Minkar: the graphics states each content saved with q and has not
+   restored, at most 256 in all (ISO 32000-1, 8.4.2: q and Q in pairs
+   inside a content stream). A Q with no q of its content's restored the
+   states of whoever drew the page, down to none, and the next operator
+   used a state that was not there; a stream of a million q kept a copy of
+   the state for each. A q past 256 is passed over, and its Q with it. */
+#define O2PDFScannerMaximumGStates 256
+static __thread unsigned O2PDFScannerGStates[O2PDFScannerMaximumDepth+1],O2PDFScannerGStatesTotal,O2PDFScannerGStatesSkipped[O2PDFScannerMaximumDepth+1],O2PDFScannerGStatesLeft;
+
+BOOL O2PDFScannerSaveGState(void) {
+   if(O2PDFScannerGStatesTotal>=O2PDFScannerMaximumGStates){
+    O2PDFScannerGStatesSkipped[O2PDFScannerDepth]++;
+    return NO;
+   }
+   O2PDFScannerGStates[O2PDFScannerDepth]++;
+   O2PDFScannerGStatesTotal++;
+   return YES;
+}
+
+BOOL O2PDFScannerRestoreGState(void) {
+   if(O2PDFScannerGStatesSkipped[O2PDFScannerDepth]>0){
+    O2PDFScannerGStatesSkipped[O2PDFScannerDepth]--;
+    return NO;
+   }
+   if(O2PDFScannerGStates[O2PDFScannerDepth]==0)
+    return NO;
+   O2PDFScannerGStates[O2PDFScannerDepth]--;
+   O2PDFScannerGStatesTotal--;
+   return YES;
+}
+
+/* The states the content just read left saved: its reader restores them. */
+unsigned O2PDFScannerTakeSavedGStates(void) {
+   unsigned result=O2PDFScannerGStatesLeft;
+
+   O2PDFScannerGStatesLeft=0;
+   return result;
+}
+
 -(BOOL)scan {
    BOOL     result=YES;
    NSArray *streams=[_stream streams];
    int      count=[streams count];
    
+   O2PDFScannerGStatesLeft=0;
    if(O2PDFScannerDepth>=O2PDFScannerMaximumDepth)
     return NO;
    if(O2PDFScannerDepth==0)
     O2PDFScannerNestedOperators=0;
    O2PDFScannerDepth++;
+   O2PDFScannerGStates[O2PDFScannerDepth]=0;
+   O2PDFScannerGStatesSkipped[O2PDFScannerDepth]=0;
 
    for(_currentStream=0;(_currentStream<count) && result;_currentStream++){
     O2PDFObject *object=[streams objectAtIndex:_currentStream];
@@ -1439,6 +1481,8 @@ static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators;
      result=NO;
    }
 
+   O2PDFScannerGStatesLeft=O2PDFScannerGStates[O2PDFScannerDepth];
+   O2PDFScannerGStatesTotal-=O2PDFScannerGStatesLeft;
    O2PDFScannerDepth--;
    return result;
 }

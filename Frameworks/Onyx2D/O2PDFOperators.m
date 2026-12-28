@@ -353,6 +353,9 @@ void O2PDF_render_Do(O2PDFScanner *scanner,void *info) {
       O2ContextClipToRect(context,O2RectMake(MIN(b[0],b[2]),MIN(b[1],b[3]),fabs(b[2]-b[0]),fabs(b[3]-b[1])));
     }
     [doScanner scan];
+    /* Minkar: the states the form saved and did not restore. */
+    for(unsigned left=O2PDFScannerTakeSavedGStates();left>0;left--)
+     O2ContextRestoreGState(context);
     O2ContextRestoreGState(context);
    }
    }
@@ -900,14 +903,18 @@ void O2PDF_render_n(O2PDFScanner *scanner,void *info) {
 void O2PDF_render_q(O2PDFScanner *scanner,void *info) {
    O2Context *context=kgContextFromInfo(info);
    
-   O2ContextSaveGState(context);
+   /* Minkar: only the states the content may save (O2PDFScanner.m). */
+   if(O2PDFScannerSaveGState())
+    O2ContextSaveGState(context);
 }
 
 // grestore
 void O2PDF_render_Q(O2PDFScanner *scanner,void *info) {
    O2Context *context=kgContextFromInfo(info);
    
-   O2ContextRestoreGState(context);
+   /* Minkar: only a state the content saved. */
+   if(O2PDFScannerRestoreGState())
+    O2ContextRestoreGState(context);
 }
 
 // Append rectangle to path

@@ -39,6 +39,10 @@ BOOL O2PDFParseObject(const char *bytes, unsigned length, O2PDFInteger position,
 
 - (O2PDFContentStream *)contentStream;
 
+BOOL O2PDFScannerSaveGState(void);
+BOOL O2PDFScannerRestoreGState(void);
+unsigned O2PDFScannerTakeSavedGStates(void);
+
 BOOL O2PDFScannerPopObject(O2PDFScanner *scanner, O2PDFObject **value);
 BOOL O2PDFScannerPopBoolean(O2PDFScanner *scanner, O2PDFBoolean *value);
 BOOL O2PDFScannerPopInteger(O2PDFScanner *scanner, O2PDFInteger *value);

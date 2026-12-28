@@ -141,6 +141,10 @@ O2AffineTransform O2PDFPageGetDrawingTransform(O2PDFPageRef self,O2PDFBox box,O2
    O2PDFScanner       *scanner=[[[O2PDFScanner alloc] initWithContentStream:contentStream operatorTable:operatorTable info:context] autorelease];
 
    [scanner scan];
+   /* Minkar: the states the page saved and did not restore (q with no
+      Q) were left to whoever drew it. */
+   for(unsigned left=O2PDFScannerTakeSavedGStates();left>0;left--)
+    O2ContextRestoreGState(context);
 }
 
 @end
