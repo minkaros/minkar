@@ -1249,19 +1249,64 @@ BOOL O2PDFScannerPopStream(O2PDFScanner *self,O2PDFStream **value) {
    return [lastObject checkForType:kO2PDFObjectTypeStream value:value];
 }
 
+/* Minkar: an inline image's data (ISO 32000-1, 8.9.7): after ID and the
+   one white-space byte that ends it, length bytes when the image says
+   how many (SIZE_MAX when it does not: a filter's, or a color space this
+   reader does not know), else up to the EI that ends it. The scanner goes
+   on at that EI. The length was the file's, unchecked: past the end of
+   the stream it raised an exception, which nothing catches, and a wrong
+   one left the image's bytes to be read as operators. nil when there is
+   no stream. */
+static BOOL O2PDFIsWhiteSpace(uint8_t c) {
+   return c==' ' || c=='\t' || c==CR || c==LF || c==FF || c=='\0';
+}
+
+static BOOL O2PDFIsEIAt(const uint8_t *bytes,size_t length,size_t at) {
+   return at+2<=length && bytes[at]=='E' && bytes[at+1]=='I' &&
+          (at==0 || O2PDFIsWhiteSpace(bytes[at-1])) &&
+          (at+2==length || O2PDFIsWhiteSpace(bytes[at+2]));
+}
+
 NSData *O2PDFScannerCreateDataWithLength(O2PDFScanner *self,size_t length) {
    NSArray     *streams=[self->_stream streams];
-   O2PDFObject *object=[streams objectAtIndex:self->_currentStream];
+   O2PDFObject *object;
    O2PDFStream *stream;
     
+   if(self->_currentStream<0 || self->_currentStream>=(O2PDFInteger)[streams count])
+    return nil;
+   object=[streams objectAtIndex:self->_currentStream];
    if(![object checkForType:kO2PDFObjectTypeStream value:&stream])
     return nil;
     
-   NSData *data=[stream data];
+   NSData        *data=[stream data];
+   const uint8_t *bytes=[data bytes];
+   size_t         total=[data length],start=self->_position,end,at;
 
-   NSData *result=[data subdataWithRange:NSMakeRange(self->_position,length)];
+   if(start>total)
+    start=total;
+   if(start<total && O2PDFIsWhiteSpace(bytes[start]))
+    start++;
+
+   end=total;
+   if(length!=SIZE_MAX && length<=total-start){
+    /* The given length, when an EI follows it. */
+    for(at=start+length;at<total && O2PDFIsWhiteSpace(bytes[at]);at++)
+     ;
+    if(O2PDFIsEIAt(bytes,total,at))
+     end=start+length;
+   }
+   if(end==total){
+    for(at=start;at<total;at++)
+     if(O2PDFIsEIAt(bytes,total,at))
+      break;
+    end=at;
+   }
+   for(at=end;at<total && !O2PDFIsEIAt(bytes,total,at);at++)
+    ;
+
+   NSData *result=[data subdataWithRange:NSMakeRange(start,end-start)];
    
-   self->_position+=length;
+   self->_position=at;
    
    return result;
 }
