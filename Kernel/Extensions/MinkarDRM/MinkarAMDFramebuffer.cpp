@@ -1165,7 +1165,7 @@ MinkarAMDFramebuffer::takeOver(IOService *provider, const PE_Video *bootInfo)
 	setProperty("MinkarRefreshMilliHz", fRefreshMilliHz, 32);
 	setProperty("MinkarScaledModes", fModeCount > 1);
 	/* The window server presents through this GPU's user client (GCN
-	 * 1.0; on Navi 23 it draws in the framebuffer until R3). */
+	 * 1.0; on Navi 23 once its graphics engine is on). */
 	if (!fDCN)
 		setProperty("MinkarAcceleratorClass", "MinkarAMDGPU");
 	LOG("%s %u, %ux%u at %u.%03u Hz, framebuffer at VRAM 0x%llx, %u modes",
@@ -1319,6 +1319,8 @@ MinkarAMDFramebuffer::flip(uint64_t offset, uint64_t bytes)
 		offset = ours;
 	else if (bytes < need || (offset & 0xFF) != 0)
 		return false;
+	if (fDCN)	/* the same pitch; taken at the vertical blank */
+		return scanOutDCN(offset, pitchFor(fModes[fCurrent].width), true);
 	/* Only the surface's address changes; the rest of the mode stays.
 	 * Taken at the vertical blank (GRPH_FLIP_CONTROL 0, as scanOut sets
 	 * it), the update lock held while both halves are written. */

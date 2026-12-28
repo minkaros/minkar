@@ -35,6 +35,7 @@
  */
 
 #include <IOKit/IOLib.h>
+#include "MinkarAMDFramebuffer.h"
 #include "MinkarAMDGPU.h"
 #include "MinkarAMDNV.h"
 #include "amd_nv_sdma.h"
@@ -286,6 +287,15 @@ MinkarAMDGPU::nvGraphicsStart()
 		makeNode();
 	}
 	IOLockUnlock(fDMALock);
+	/* The window server may draw and present with it from its next start. */
+	OSIterator *it = described ? fPCI->getClientIterator() : NULL;
+	OSObject *o;
+	while (it != NULL && (o = it->getNextObject()) != NULL) {
+		MinkarAMDFramebuffer *f = OSDynamicCast(MinkarAMDFramebuffer, o);
+		if (f != NULL)
+			f->setProperty("MinkarAcceleratorClass", "MinkarAMDGPU");
+	}
+	OSSafeReleaseNULL(it);
 	return on ? kIOReturnSuccess : kIOReturnIOError;
 }
 

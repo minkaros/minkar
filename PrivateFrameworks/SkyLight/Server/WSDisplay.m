@@ -471,7 +471,9 @@ openAccelerator(io_service_t framebuffer, uint32_t *minor, uint64_t *entryID)
 	if (IORegistryEntryGetChildIterator(parent, kIOServicePlane, &it) == KERN_SUCCESS) {
 		while (connect == IO_OBJECT_NULL && (s = IOIteratorNext(it)) != IO_OBJECT_NULL) {
 			if (IOObjectConformsTo(s, class) &&
-			    IOServiceOpen(s, mach_task_self(), 0, &connect) != KERN_SUCCESS)
+			    /* A GPU still being brought up: administrators' checks alone. */
+			    IOServiceOpen(s, mach_task_self(), 0, &connect) != KERN_SUCCESS &&
+			    IOServiceOpen(s, mach_task_self(), kMinkarAMDGPUCheckClient, &connect) != KERN_SUCCESS)
 				connect = IO_OBJECT_NULL;
 			if (connect != IO_OBJECT_NULL && entryID != NULL)
 				IORegistryEntryGetRegistryEntryID(s, entryID);

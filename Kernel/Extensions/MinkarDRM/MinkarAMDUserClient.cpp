@@ -228,8 +228,8 @@ MinkarAMDUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments
 	(void)dispatch; (void)target;
 	if (selector >= kMinkarAMDGPUMethodCount)
 		return kIOReturnUnsupported;
-	/* What a GPU still being brought up can do: buffers, copies and
-	 * command buffers in a client's own space. The rest are the other
+	/* What a GPU still being brought up can do: buffers, copies,
+	 * command buffers in a client's own space and the display's frames. The rest are the other
 	 * family's registers and tables. */
 	if (fGPU->checksOnly())
 		switch (selector) {
@@ -240,6 +240,7 @@ MinkarAMDUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments
 		case kMinkarAMDGPUDestroyBuffer: case kMinkarAMDGPUCopy:
 		case kMinkarAMDGPUMapBuffer: case kMinkarAMDGPUUnmapBuffer:
 		case kMinkarAMDGPUSubmitGFXVM:
+		case kMinkarAMDGPUCopyToScanout: case kMinkarAMDGPUFlip:
 			break;
 		default:
 			return kIOReturnUnsupported;
