@@ -101,6 +101,7 @@ the GPUs that light no display and `2` on every GPU.
 | minkaramd_hdmi=0     | MinkarDRM       | Keep an HDMI display the firmware lit as DVI on DVI (no HDMI audio) |
 | minkaramd_dpms=0     | MinkarDRM       | The display stays lit when the system's display sleeps |
 | minkaramd_psp=0      | MinkarDRM       | Leave Navi 23's security processor (PSP) alone: no SMU firmware, the firmware's display clocks |
+| minkaramd_gfx=1      | MinkarDRM       | Navi 23's graphics engine on at start (R4), for administrators and the window server |
 | minkaramd_fliptest=1 | MinkarDRM       | R1's flip test on DCN at start |
 | minkaramd_pattern=1  | MinkarDRM       | R1's pitch pattern on DCN at start (green, then blue frame) |
 | minkaramd_gart=1\|2  | MinkarDRM       | The GART on for the driver's life, for clients' buffers |
