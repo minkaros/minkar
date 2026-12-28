@@ -654,6 +654,12 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 		return smuFreeClock(MINKAR_SMU_MEMORY_CLOCK, "the memory's and the fabric's clocks");
 	case 21:
 		return smuFanControl();
+	case 22:
+		return smuEnableAll();
+	case 23:	/* half the engine's clock and all the memory's, whatever the load */
+		return smuLeast(1700, 875);
+	case 24:
+		return smuLeast(500, 96);
 	default:
 		return kIOReturnBadArgument;
 	}

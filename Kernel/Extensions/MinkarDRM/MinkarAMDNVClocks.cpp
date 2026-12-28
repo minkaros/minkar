@@ -32,7 +32,9 @@
  * administrators), the graphics engine on (14): what the SMU measures and
  * the clocks it allows (17), the protections (18), and with them the
  * engine's clock (19) and the memory's (20) let go with the load, and the
- * fan in the SMU's hands (21). From 18 on a thread watches the sensor and
+ * fan in the SMU's hands (21); every allowed feature at once, as amdgpu
+ * does (22); and the least the clocks may be, raised (23) and as it was
+ * (24). From 18 on a thread watches the sensor and
  * the fan.
  */
 
@@ -49,6 +51,7 @@ enum {
 	kSMUEnableSmuFeaturesLow = 0x8, kSMUEnableSmuFeaturesHigh = 0x9,
 	kSMUDisableSmuFeaturesLow = 0xA, kSMUDisableSmuFeaturesHigh = 0xB,
 	kSMUGetRunningSmuFeaturesLow = 0xC, kSMUGetRunningSmuFeaturesHigh = 0xD,
+	kSMUEnableAllSmuFeatures = 0x6, kSMUSetSoftMinByFreq = 0x19, kSMUSetHardMinByFreq = 0x1B,
 	kSMUTransferTableSmu2Dram = 0x12, kSMUGetMinDpmFreq = 0x1D, kSMUGetMaxDpmFreq = 0x1E,
 	kTableMetrics = 5,
 	/* THM's: CG_MULT_THERMAL_STATUS (CTF_TEMP, bits 9 to 17), CG_FDO_CTRL0
@@ -161,7 +164,13 @@ MinkarAMDGPU::smuShow()
 		    smuSend(kSMUGetMaxDpmFreq, kClocks[i].id << 16, &most, "GetMaxDpmFreq"))
 			LOG("%s: %u to %u MHz", kClocks[i].name, least, most);
 	}
-	return smuMeasure(NULL);
+	IOReturn err = smuMeasure(NULL);
+	/* The table as it came, its words that are not zero. */
+	volatile uint32_t *table = pspWords(AMD_PSP_SMU_TABLE_OFFSET);
+	for (unsigned i = 0; err == kIOReturnSuccess && i < kMetricsBytes / 4; i++)
+		if (table[i] != 0 && table[i] != ~0U)
+			LOG("table word %u: 0x%08x", i, table[i]);
+	return err;
 }
 
 /* One group of features on, and seen running. */
@@ -194,6 +203,24 @@ MinkarAMDGPU::smuProtect()
 	return err != kIOReturnSuccess ? err : hottest != 0 ? kIOReturnSuccess : kIOReturnNotReady;
 }
 
+/* Whether clocks may be raised: every protection running, a fan that
+ * turns and is watched, a temperature, and not a high one. */
+bool
+MinkarAMDGPU::smuSafe(const char *what)
+{
+	uint32_t hottest = 0;
+	uint64_t on = 0;
+
+	if (fPSPMap == NULL || fNV == NULL || !fNV->gfxOn || smuMeasure(&hottest) != kIOReturnSuccess)
+		return false;
+	if (smuRunning(&on) && (on & MINKAR_SMU_PROTECTIONS) == MINKAR_SMU_PROTECTIONS && hottest != 0 &&
+	    hottest < kHotLimit && fCoolingWatched && readReg(kFanTachometer) != 0)
+		return true;
+	LOG("features running 0x%llx, %u C, tachometer 0x%x: %s stay", (unsigned long long)on, hottest,
+	    readReg(kFanTachometer), what);
+	return false;
+}
+
 /*
  * Steps 19 and 20: a clock with the load. Only with every protection
  * running and a temperature measured, and not a high one; taken back if
@@ -204,24 +231,12 @@ MinkarAMDGPU::smuProtect()
 IOReturn
 MinkarAMDGPU::smuFreeClock(uint64_t features, const char *what)
 {
-	uint32_t hottest = 0;
-	uint64_t on = 0;
-
-	if (fPSPMap == NULL || fNV == NULL || !fNV->gfxOn)
+	if (!smuSafe(what))
 		return kIOReturnNotReady;
-	IOReturn err = smuMeasure(&hottest);
-	if (err != kIOReturnSuccess)
-		return err;
-	if (!smuRunning(&on) || (on & MINKAR_SMU_PROTECTIONS) != MINKAR_SMU_PROTECTIONS ||
-	    hottest == 0 || hottest >= kHotLimit || !fCoolingWatched || readReg(kFanTachometer) == 0) {
-		LOG("features running 0x%llx, %u C, tachometer 0x%x: %s stay", (unsigned long long)on, hottest,
-		    readReg(kFanTachometer), what);
-		return kIOReturnNotReady;
-	}
 	bool good = smuEnable(features, what);
 	IOSleep(100);
 	(void)smuShow();
-	err = good ? nvGraphicsTest() : kIOReturnIOError;
+	IOReturn err = good ? nvGraphicsTest() : kIOReturnIOError;
 	if (err != kIOReturnSuccess) {
 		(void)smuSend(kSMUDisableSmuFeaturesLow, (uint32_t)features, NULL, "DisableSmuFeaturesLow");
 		if ((features >> 32) != 0)
@@ -233,6 +248,36 @@ MinkarAMDGPU::smuFreeClock(uint64_t features, const char *what)
 	return err;
 }
 
+/* Step 22: every allowed feature, in one message (smu_v11_0_system_features_control). */
+IOReturn
+MinkarAMDGPU::smuEnableAll()
+{
+	uint64_t on = 0;
+
+	if (!smuSafe("the features"))
+		return kIOReturnNotReady;
+	bool good = smuSend(kSMUEnableAllSmuFeatures, 0, NULL, "EnableAllSmuFeatures");
+	(void)smuRunning(&on);
+	LOG("every feature: %s, features running 0x%llx", good ? "on" : "no answer", (unsigned long long)on);
+	IOSleep(1000);
+	(void)smuShow();
+	return good ? nvGraphicsTest() : kIOReturnIOError;
+}
+
+/* Steps 23 and 24: the least the engine's clock may be, a wish, and the
+ * memory's, an order, in MHz. */
+IOReturn
+MinkarAMDGPU::smuLeast(uint32_t engine, uint32_t memory)
+{
+	if (engine > 500 && !smuSafe("the least clocks"))
+		return kIOReturnNotReady;
+	bool good = smuSend(kSMUSetSoftMinByFreq, 0U << 16 | engine, NULL, "SetSoftMinByFreq") &&
+	    smuSend(kSMUSetHardMinByFreq, 2U << 16 | memory, NULL, "SetHardMinByFreq");
+	IOSleep(100);
+	(void)smuMeasure(NULL);
+	return good ? kIOReturnSuccess : kIOReturnIOError;
+}
+
 /* The fan at a part of its speed, out of the SMU's hands
  * (smu_v11_0_set_fan_speed_pwm). */
 void
@@ -240,13 +285,17 @@ MinkarAMDGPU::fanStatic(uint32_t percent)
 {
 	uint32_t most = readReg(kFanControl1) & 0xff;
 
-	(void)smuSend(kSMUDisableSmuFeaturesHigh, (uint32_t)(MINKAR_SMU_FAN_CONTROL >> 32), NULL,
-	    "DisableSmuFeaturesHigh");
 	if (most == 0)
 		most = 0xff;
-	writeReg(kFanControl0, (readReg(kFanControl0) & ~0xffU) | most * percent / 100);
-	writeReg(kFanControl2, readReg(kFanControl2) & ~0xffU);
-	writeReg(kFanControl2, (readReg(kFanControl2) & ~0x3800U) | 1U << 11);
+	/* Before the message, for an SMU that does not answer, and after it. */
+	for (int i = 0; i < 2; i++) {
+		writeReg(kFanControl0, (readReg(kFanControl0) & ~0xffU) | most * percent / 100);
+		writeReg(kFanControl2, readReg(kFanControl2) & ~0xffU);
+		writeReg(kFanControl2, (readReg(kFanControl2) & ~0x3800U) | 1U << 11);
+		if (i == 0)
+			(void)smuSend(kSMUDisableSmuFeaturesHigh, (uint32_t)(MINKAR_SMU_FAN_CONTROL >> 32), NULL,
+			    "DisableSmuFeaturesHigh");
+	}
 	LOG("the fan at %u%% by hand", percent);
 }
 
@@ -305,6 +354,7 @@ MinkarAMDGPU::coolingThread(void *gpu, wait_result_t)
 			hot = true;
 			LOG("%u C: the clocks go back", degrees);
 			self->fanStatic(100);
+			(void)self->smuLeast(500, 96);
 			(void)self->smuSend(kSMUDisableSmuFeaturesLow, (uint32_t)(MINKAR_SMU_ENGINE_CLOCK |
 			    MINKAR_SMU_MEMORY_CLOCK), NULL, "DisableSmuFeaturesLow");
 		} else if (still == 5) {	/* ten seconds: it may be starting */

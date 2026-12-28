@@ -193,6 +193,9 @@ private:
 	IOReturn smuProtect();
 	IOReturn smuFreeClock(uint64_t features, const char *what);
 	IOReturn smuFanControl();
+	bool smuSafe(const char *what);
+	IOReturn smuEnableAll();
+	IOReturn smuLeast(uint32_t engine, uint32_t memory);
 	void fanStatic(uint32_t percent);
 	bool coolingStart();
 	static void coolingThread(void *gpu, wait_result_t);
