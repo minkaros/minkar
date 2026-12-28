@@ -291,8 +291,11 @@ static O2Image *O2ImageCreateWithPDFStream(O2PDFStream *stream,BOOL readSoftMask
     int               bitsPerPixel=componentsPerPixel*bitsPerComponent;
     size_t            rowLength=((size_t)width*bitsPerPixel+7)/8;
 
-   /* O2Image counts its bytes in an int. */
-   if(rowLength>(size_t)INT_MAX/height){
+   /* At most 2^28 pixels and 256 MiB of samples, as a stream decodes to at
+      most (O2zlib.m): an image with less data than its size was given a
+      block of its size, 65535 x 65535 in RGB being 12 GiB. A mask has one
+      bit a pixel (ISO 32000-1, 8.9.6.2). */
+   if(rowLength>(size_t)256*1024*1024/height || (int64_t)width*height>(1<<28) || (isImageMask && bitsPerComponent!=1)){
     O2PDFError(__FILE__,__LINE__,@"Image too large, %d x %d of %d bits a pixel",width,height,bitsPerPixel);
     if(decode!=NULL)
      NSZoneFree(NULL,decode);
