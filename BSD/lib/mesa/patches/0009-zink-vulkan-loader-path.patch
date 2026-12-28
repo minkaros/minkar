@@ -1,0 +1,16 @@
+Zink opens Minkar's own Vulkan loader by its path in the system, as
+EGL's callers find it: @rpath/libvulkan.1.dylib named no directory here,
+since the libraries carry no rpath, and an app's could name another.
+
+--- a/src/gallium/drivers/zink/zink_screen.c
++++ b/src/gallium/drivers/zink/zink_screen.c
+@@ -71,8 +71,7 @@
+ #else
+ #include <unistd.h>
+ #if DETECT_OS_APPLE
+-/* See the vulkan-loader-rpath meson option for how to specify rpath at build time. */
+-#define VK_LIBNAME "@rpath/libvulkan.1.dylib"
++#define VK_LIBNAME "/usr/lib/libvulkan.1.dylib"
+ #elif DETECT_OS_ANDROID
+ #define VK_LIBNAME "libvulkan.so"
+ #else
