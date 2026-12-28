@@ -577,6 +577,14 @@ NSLog(@"check=%@",check);
       break;
            
      case O2PDFObjectTypeMark_proc_open:
+       /* Minkar: blocks at most 64 inside one another: describing and
+          releasing a block goes down them by recursion, and a few bytes
+          of { nested a hundred thousand deep ran out of stack. A
+          calculator nests the blocks of a few if and ifelse. */
+       if([stack count]>=64){
+        O2PDFError(__FILE__,__LINE__,@"PS calculator blocks nested more than 64 deep");
+        return nil;
+       }
        [stack addObject:[O2PDFBlock pdfBlock]];
        break;
 
