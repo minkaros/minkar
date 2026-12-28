@@ -94,7 +94,9 @@ static O2PDFObject *objectInObjectStream(O2PDFxref *xref,O2PDFInteger streamNumb
        !O2PDFScanInteger(bytes,length,position,&position,&offset))
      return [O2PDFObject_const pdfObjectWithNull];
    }
-   if(offset<0 || first+offset>=length ||
+   /* Minkar: /First and the offset inside the data: a negative /First
+      read before it, and their sum, taken in int, wrapped. */
+   if(offset<0 || first<0 || (int64_t)first+offset>=length ||
       !O2PDFParseObject(bytes,length,first+offset,&position,&object,xref) || object==nil)
     return [O2PDFObject_const pdfObjectWithNull];
 
