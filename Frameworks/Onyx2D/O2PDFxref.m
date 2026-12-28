@@ -123,6 +123,15 @@ static O2PDFObject *objectInObjectStream(O2PDFxref *xref,O2PDFInteger streamNumb
    return check;
 }
 
+/* Minkar: how many objects this thread is reading inside one another: a
+   stream's /Length, an object stream, an object that is only a reference
+   to another. Past 64 an object is null: a chain of references, each to
+   the next, recursed once per link and ran out of stack. No file needs
+   more than a few: an object of an object stream whose /Length is a
+   reference is three deep. */
+#define O2PDFxrefMaximumDepth 64
+static __thread unsigned O2PDFxrefDepth;
+
 -(O2PDFObject *)objectAtNumber:(O2PDFInteger)number generation:(O2PDFInteger)generation {
    O2PDFxrefEntry *lookup=[self entryWithNumber:number generation:generation];
    
@@ -132,12 +141,27 @@ static O2PDFObject *objectInObjectStream(O2PDFxref *xref,O2PDFInteger streamNumb
     O2PDFObject *result=NSMapGet(_entryToObject,lookup);
 
     if(result==nil){
+     if(O2PDFxrefDepth>=O2PDFxrefMaximumDepth)
+      return [O2PDFObject_const pdfObjectWithNull];
+     O2PDFxrefDepth++;
+     /* Minkar: null while it is read: an object that needs itself to be
+        read (a stream whose /Length names the stream, an object stream
+        that holds itself, an object that is a reference to itself, or a
+        cycle of them) recursed without end. */
+     NSMapInsert(_entryToObject,lookup,[O2PDFObject_const pdfObjectWithNull]);
      if([lookup objectStream]!=0)
       result=objectInObjectStream(self,[lookup objectStream],[lookup objectStreamIndex]);
      else if(!O2PDFParseIndirectObject(_data,[lookup position],&result,number,generation,self))
       result=[O2PDFObject_const pdfObjectWithNull];
-      
+     /* Minkar: an object that is only a reference is the object it names
+        (null in a cycle): such a reference was resolved again and again
+        through the cycle, without end. */
+     if([result objectTypeNoParsing]==O2PDFObjectType_R)
+      result=[result realObject];
+     if(result==nil)
+      result=[O2PDFObject_const pdfObjectWithNull];
      NSMapInsert(_entryToObject,lookup,result);
+     O2PDFxrefDepth--;
     }
     
     return result;
