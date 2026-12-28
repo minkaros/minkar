@@ -832,6 +832,12 @@ find_pattern_in_buffer(const char *pattern, size_t len, size_t expected_count)
 	return match_count;
 }
 
+#endif
+
+/*
+ * Minkar: outside CONFIG_XNUPOST, where the published source has it: a kernel
+ * built without the power-on tests took no notice of msgbuf=.
+ */
 __startup_func
 static void
 oslog_init_msgbuf(void)
@@ -843,5 +849,3 @@ oslog_init_msgbuf(void)
 	}
 }
 STARTUP(OSLOG, STARTUP_RANK_SECOND, oslog_init_msgbuf);
-
-#endif
