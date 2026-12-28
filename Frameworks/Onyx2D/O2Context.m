@@ -1270,34 +1270,62 @@ void O2ContextShowGlyphsWithAdvances(O2ContextRef self,const O2Glyph *glyphs,con
    self->_showGlyphsFunction(self,NULL,glyphs,advances,count);
 }
 
+/* Minkar: a text's glyphs and advances are in blocks of the heap, not in
+   stack arrays as long as the text (a PDF's string, or an app's): a
+   string of a few MiB ran the thread out of stack. A text with no
+   advances is given to showGlyphs O2ContextShowTextPiece glyphs at a
+   time: the platform's drawing keeps a stack array of their advances,
+   and moves the text matrix past each piece, so the pieces are drawn as
+   the whole was. A piece is an even number of bytes, two-byte codes
+   whole. */
+#define O2ContextShowTextPiece 16384
+
+static void O2ContextShowGlyphsInPieces(O2ContextRef self,const O2Glyph *glyphs,const O2Size *advances,unsigned count) {
+   if(advances!=NULL){
+    self->_showGlyphsFunction(self,NULL,glyphs,advances,count);
+    return;
+   }
+   while(count>O2ContextShowTextPiece){
+    self->_showGlyphsFunction(self,NULL,glyphs,NULL,O2ContextShowTextPiece);
+    glyphs+=O2ContextShowTextPiece;
+    count-=O2ContextShowTextPiece;
+   }
+   self->_showGlyphsFunction(self,NULL,glyphs,NULL,count);
+}
+
 void O2ContextDefaultShowText(O2ContextRef self,const char *text,unsigned length) {
    O2GState        *gState=O2ContextCurrentGState(self);
    id               pdfFont=O2GStatePDFFont(gState);
 
    /* Minkar: a composite PDF font's two-byte codes, its glyphs and widths. */
    if(pdfFont!=nil && [pdfFont isComposite]){
-    unsigned codes[length/2+1];
-    O2Glyph  glyphs[length/2+1];
-    O2Float  widths[length/2+1];
-    O2Size   advances[length/2+1];
+    unsigned  room=length/2+1;
+    unsigned *codes=NSZoneMalloc(NULL,sizeof(unsigned)*room);
+    O2Glyph  *glyphs=NSZoneMalloc(NULL,sizeof(O2Glyph)*room);
+    O2Float  *widths=NSZoneMalloc(NULL,sizeof(O2Float)*room);
+    O2Size   *advances=NSZoneMalloc(NULL,sizeof(O2Size)*room);
     unsigned i,count=[pdfFont decodeBytes:(const uint8_t *)text length:length codes:codes glyphs:glyphs widths:widths];
 
     for(i=0;i<count;i++)
      advances[i]=O2SizeMake(widths[i]*gState->_pointSize+gState->_characterSpacing,0);
     self->_showGlyphsFunction(self,NULL,glyphs,advances,count);
+    NSZoneFree(NULL,codes);
+    NSZoneFree(NULL,glyphs);
+    NSZoneFree(NULL,widths);
+    NSZoneFree(NULL,advances);
     return;
    }
 
    O2Encoding      *encoding=O2GStateEncoding(gState);
    O2PDFCharWidths *widths=O2GStateCharWidths(gState);
-   O2Glyph          glyphs[length];
+   O2Glyph         *glyphs=NSZoneMalloc(NULL,sizeof(O2Glyph)*(length+1));
    
    O2EncodingGetGlyphsForBytes(encoding,glyphs,(const uint8_t *)text,length);
    if(widths==nil && gState->_characterSpacing==0)
-    self->_showGlyphsFunction(self,NULL,glyphs,NULL,length);
+    O2ContextShowGlyphsInPieces(self,glyphs,NULL,length);
    else {
-    O2Size advances[length];
-    int    i;
+    O2Size  *advances=NSZoneMalloc(NULL,sizeof(O2Size)*(length+1));
+    unsigned i;
     
     if(widths!=nil){
      /* Minkar: a PDF font's widths are thousandths of its size: scaled
@@ -1315,7 +1343,9 @@ void O2ContextDefaultShowText(O2ContextRef self,const char *text,unsigned length
     }
     
     self->_showGlyphsFunction(self,NULL,glyphs,advances,length);
+    NSZoneFree(NULL,advances);
    }
+   NSZoneFree(NULL,glyphs);
 }
 
 
@@ -1495,7 +1525,7 @@ O2AffineTransform O2ContextGetTextRenderingMatrix(O2ContextRef self) {
 void O2ContextGetDefaultAdvances(O2ContextRef self,const O2Glyph *glyphs,O2Size *advances,size_t count) {
    O2GState         *gState=O2ContextCurrentGState(self);
    O2Font           *font=O2GStateFont(gState);
-   int               intAdvances[count];
+   int              *intAdvances;
    O2Float           unitsPerEm;
    O2Float           pointSize=O2GStatePointSize(gState);
    size_t            i;
@@ -1507,6 +1537,8 @@ void O2ContextGetDefaultAdvances(O2ContextRef self,const O2Glyph *glyphs,O2Size 
     return;
    }
    unitsPerEm=O2FontGetUnitsPerEm(font);
+   /* Minkar: in a block of the heap, not a stack array of count. */
+   intAdvances=NSZoneMalloc(NULL,sizeof(int)*(count+1));
    O2FontGetGlyphAdvances(font,glyphs,count,intAdvances);
     
     float scale = [font nativeSizeForSize:pointSize]/unitsPerEm;
@@ -1514,6 +1546,7 @@ void O2ContextGetDefaultAdvances(O2ContextRef self,const O2Glyph *glyphs,O2Size 
     advances[i].width=intAdvances[i]*scale;
     advances[i].height=0;
    }
+   NSZoneFree(NULL,intAdvances);
 }
 
 void O2ContextConcatAdvancesToTextMatrix(O2ContextRef self,const O2Size *advances,size_t count){
