@@ -552,19 +552,32 @@ BOOL O2PDFScanObject(const char *bytes,unsigned length,O2PDFInteger position,O2P
        *lastPosition=position+1;
        return YES;
       }
+      /* Minkar: an empty hexadecimal string, and white space before its
+         first digit (ISO 32000-1, 7.3.4.3, ignores white space in it):
+         <> raised an exception, which nothing catches. */
+      else if(code=='>'){
+       *objectp=[O2PDFString pdfObjectWithBytes:(const unsigned char *)"" length:0];
+       *lastPosition=position+1;
+       return YES;
+      }
       else {
        byteBuffer=O2PDFByteBufferCreate();
-       if(O2PDFByteBufferAppendHighNibble(byteBuffer,code))
+       if(code==' ' || code==CR || code==FF || code==LF || code=='\t' || code=='\0')
+        state=STATE_HEX_STRING_NIBBLE1;
+       else if(O2PDFByteBufferAppendHighNibble(byteBuffer,code))
         state=STATE_HEX_STRING_NIBBLE2;
-       else
+       else {
+        O2PDFByteBufferFree(byteBuffer);
         return debugError(bytes,length,position,@"Invalid hex character code=0x%02X",code);
+       }
       }
       break;
 
      case STATE_HEX_STRING_NIBBLE1:
      case STATE_HEX_STRING_NIBBLE2:
       if(code=='>'){
-       *objectp=[O2PDFString pdfObjectWithBytes:byteBuffer->bytes length:byteBuffer->length];
+       /* Minkar: only white space read: no bytes yet. */
+       *objectp=[O2PDFString pdfObjectWithBytes:(byteBuffer->bytes!=NULL)?byteBuffer->bytes:(const unsigned char *)"" length:byteBuffer->length];
        O2PDFByteBufferFree(byteBuffer);
        *lastPosition=position+1;
        return YES;
