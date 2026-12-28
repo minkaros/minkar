@@ -3,7 +3,22 @@ libdrm (the GPU driver's user client), as the render node has no mmap.
 
 --- a/src/amd/vulkan/winsys/amdgpu/radv_amdgpu_bo.c
 +++ b/src/amd/vulkan/winsys/amdgpu/radv_amdgpu_bo.c
-@@ -740,6 +740,24 @@
+@@ -377,8 +377,14 @@
+       return;
+    }
+ 
++#ifdef __APPLE__
++   /* Darwin: the map is libdrm's, which undoes it as the buffer goes;
++    * undone here too, the kernel ends the process (a guard on
++    * deallocating what is not mapped). */
++#else
+    if (bo->cpu_map)
+       munmap(bo->cpu_map, bo->base.size);
++#endif
+ 
+    if (ws->debug_all_bos)
+       radv_amdgpu_global_bo_list_del(ws, bo);
+@@ -740,6 +746,24 @@
     }
  #endif
  
@@ -28,7 +43,7 @@ libdrm (the GPU driver's user client), as the render node has no mmap.
     union drm_amdgpu_gem_mmap args;
     memset(&args, 0, sizeof(args));
     args.in.handle = bo->bo_handle;
-@@ -767,6 +785,15 @@
+@@ -767,6 +791,15 @@
        return;
  
     assert(bo->cpu_map);
