@@ -58,7 +58,29 @@
    return [context encodeIndirectPDFObject:result];
 }
 
+/* Minkar: stitching functions at most 8 inside one another, and at most
+   1024 functions made for one outermost function: a stitching function
+   among its own functions recursed without end, and functions each made
+   of the next one twice made 2^n of them. A file nests one or two. */
+#define O2FunctionMaximumDepth 8
+#define O2FunctionMaximumFunctions 1024
+static __thread unsigned O2FunctionDepth,O2FunctionsMade;
+static O2Function *O2FunctionCreateWithDictionaryNested(O2PDFDictionary *dictionary);
+
 +(O2Function *)createFunctionWithDictionary:(O2PDFDictionary *)dictionary {
+   O2Function *result;
+
+   if(O2FunctionDepth==0)
+    O2FunctionsMade=0;
+   if(O2FunctionDepth>=O2FunctionMaximumDepth || ++O2FunctionsMade>O2FunctionMaximumFunctions)
+    return nil;
+   O2FunctionDepth++;
+   result=O2FunctionCreateWithDictionaryNested(dictionary);
+   O2FunctionDepth--;
+   return result;
+}
+
+static O2Function *O2FunctionCreateWithDictionaryNested(O2PDFDictionary *dictionary) {
    O2PDFInteger type;
    O2PDFArray  *domain;
    O2PDFArray  *range;
