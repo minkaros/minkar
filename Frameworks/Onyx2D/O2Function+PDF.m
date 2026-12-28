@@ -27,7 +27,10 @@
    int              i,numberOfSamples=1024,numberOfChannels=_rangeCount/2;
    O2PDFStream     *result=[O2PDFStream pdfStream];
    O2PDFDictionary *dictionary=[result dictionary];
-   unsigned char    samples[numberOfSamples*numberOfChannels];
+   /* Minkar: in blocks of the heap, not stack arrays as long as the
+      file's Range. */
+   unsigned char   *samples=NSZoneMalloc(NULL,numberOfSamples*numberOfChannels+1);
+   O2Float         *output=NSZoneMalloc(NULL,sizeof(O2Float)*(numberOfChannels+1));
    
    [dictionary setIntegerForKey:"FunctionType" value:0];
    [dictionary setObjectForKey:"Domain" value:[O2PDFArray pdfArrayWithNumbers:_domain count:_domainCount]];
@@ -37,7 +40,6 @@
    [dictionary setIntegerForKey:"Order" value:1];
    for(i=0;i<numberOfSamples;i++){
     O2Float x=_domain[0]+((O2Float)i/(O2Float)numberOfSamples)*(_domain[1]-_domain[0]);
-    O2Float output[numberOfChannels];
     int   j;
     
     O2FunctionEvaluate(self,x,output);
@@ -47,6 +49,8 @@
     }
    }
    [[result mutableData] appendBytes:samples length:numberOfSamples*numberOfChannels];
+   NSZoneFree(NULL,samples);
+   NSZoneFree(NULL,output);
 
    return [context encodeIndirectPDFObject:result];
 }
