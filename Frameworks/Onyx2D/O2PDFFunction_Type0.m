@@ -39,9 +39,21 @@ static void evaluate(void *info,const O2Float *input,O2Float *output) {
 // FIXME, scale input to domain, more bounds checking
    int      i,numberOfOutputs=self->_rangeCount/2;
 
-   int      inputIndex=MIN(MAX(0,input[0]*(self->_size[0]-1)),self->_size[self->_sizeCount-1]);
+   /* Minkar: the sample inside the data. The index could be Size itself
+      (one past the last sample), Size was not checked against the data,
+      and the products were taken in int: a Size or Range larger than the
+      data read past its end. An input that is not a number is the first
+      sample; a sample not in the data gives zeros. */
+   O2Float  position=input[0]*((O2Float)self->_size[0]-1);
+   int64_t  inputIndex=(position>0)?((position<(O2Float)self->_size[0]-1)?(int64_t)position:(int64_t)self->_size[0]-1):0;
    int      bytesPerSample=self->_bitsPerSample/8;
-   int      sampleOffset=inputIndex*(bytesPerSample*numberOfOutputs);
+   uint64_t sampleOffset=(uint64_t)inputIndex*(uint64_t)(bytesPerSample*numberOfOutputs);
+
+   if(self->_size[0]<1 || sampleOffset+(uint64_t)numberOfOutputs>(uint64_t)self->_dataLength){
+    for(i=0;i<numberOfOutputs;i++)
+     output[i]=0;
+    return;
+   }
       
    const uint8_t *samples=self->_bytes+sampleOffset;
    
