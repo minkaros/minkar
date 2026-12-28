@@ -30,7 +30,8 @@ PATCHES =	0001-darwin-libdrm.patch \
 		0006-minkar-wsi-gpu-copy.patch \
 		0007-zink-darwin-without-moltenvk.patch \
 		0008-radv-blit-queue-without-sdma.patch \
-		0009-zink-vulkan-loader-path.patch
+		0009-zink-vulkan-loader-path.patch \
+		0010-loader-zink-on-navi23.patch
 
 PIP_WHEEL =	pip-25.0.1-py3-none-any.whl
 PIP_URL =	https://files.pythonhosted.org/packages/c9/bc/b7db44f5f39f9d0494071bddae6880eb645970366d0a200022a1a93d57f5/${PIP_WHEEL}

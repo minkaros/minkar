@@ -61,9 +61,11 @@ static void register_builtin_drivers(void)
        CGL_DISABLE_MESA=1; it is loaded here, when CGL is first used. */
     const char *noMesa = getenv("CGL_DISABLE_MESA");
 
-    if ((noMesa == NULL || strcmp(noMesa, "1") != 0) && cgl_mesa_available()) {
+    const CGLDriver *mesa = noMesa == NULL || strcmp(noMesa, "1") != 0 ? cgl_mesa_renderer() : NULL;
+
+    if (mesa != NULL) {
         pthread_mutex_lock(&registry_lock);
-        register_locked(&cgl_mesa_driver);
+        register_locked(mesa);
         pthread_mutex_unlock(&registry_lock);
     }
 

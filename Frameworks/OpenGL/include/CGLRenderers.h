@@ -42,4 +42,7 @@
 #define kCGLRendererGenericFloatID   0x00020400
 #define kCGLRendererAppleSWID        0x00020600
 
+/* Minkar's own: Mesa drawing with the GPU, whichever it is. */
+#define kCGLRendererMinkarGPUID      0x00024D00
+
 #endif /* _OPENGL_CGLRENDERERS_H_ */

@@ -1,0 +1,25 @@
+OpenGL on Navi 23 is zink's: radeonsi needs LLVM or a build of its own
+and is not in Minkar, and without it EGL fell back to software. Only the
+GPU it was tested on (PC 1's RX 6600); the others stay in software. A
+process the GPU refuses falls back to softpipe as before.
+
+--- a/src/loader/loader.c
++++ b/src/loader/loader.c
+@@ -802,6 +802,17 @@
+    if (!driver)
+       driver = loader_get_kernel_driver_name(fd);
+ 
++#ifdef __APPLE__
++   /* Minkar has no radeonsi: OpenGL on Navi 23 is zink's, on RADV. */
++   int vendor_id, chip_id;
++   if (driver && strcmp(driver, "radeonsi") == 0 &&
++       loader_get_pci_id_for_fd(fd, &vendor_id, &chip_id) &&
++       (chip_id & 0xffe0) == 0x73e0) {
++      free(driver);
++      driver = strdup("zink");
++   }
++#endif
++
+    return driver;
+ }
+ 

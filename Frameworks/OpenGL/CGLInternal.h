@@ -134,6 +134,7 @@ CGL_HIDDEN CGLGLProc cgl_gl_proc(int index);
 /* Built-in drivers. */
 CGL_HIDDEN extern const CGLDriver cgl_null_driver;
 CGL_HIDDEN extern const CGLDriver cgl_mesa_driver;
+CGL_HIDDEN extern const CGLDriver cgl_mesa_gpu_driver;
 
 /* Window surfaces (CGLSurface.c); the context locked. */
 CGL_HIDDEN void cgl_surface_update(CGLContextObj ctx);
@@ -142,5 +143,6 @@ CGL_HIDDEN void cgl_surface_free(CGLContextObj ctx);
 CGL_HIDDEN void cgl_surface_gl_flushed(void);
 CGL_HIDDEN GLint cgl_param_slot(GLint pname);
 CGL_HIDDEN int cgl_mesa_available(void);
+CGL_HIDDEN const CGLDriver *cgl_mesa_renderer(void);
 
 #endif /* _CGL_INTERNAL_H_ */

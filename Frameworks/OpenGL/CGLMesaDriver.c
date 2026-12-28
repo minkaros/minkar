@@ -34,8 +34,10 @@
  * and an offscreen drawable (CGLSetOffScreen) is a pbuffer read back into
  * the app's memory when it is flushed. Mesa is loaded when CGL first
  * looks for renderers: a system without it keeps the other renderers.
- * Mesa draws in software here (softpipe), so the renderer says it is not
- * accelerated, with the generic software renderer's ID.
+ * Mesa draws with the GPU when its driver takes this process (zink, on
+ * Vulkan), and in software otherwise (softpipe). Two renderers say which:
+ * an accelerated one with an ID of Minkar's, or the generic software one;
+ * a process has the one its display was opened with.
  */
 
 #include "CGLInternal.h"
@@ -99,6 +101,7 @@ typedef EGLBoolean (*PFNEGLDESTROYSURFACEPROC)(EGLDisplay, EGLSurface);
 typedef EGLBoolean (*PFNEGLMAKECURRENTPROC)(EGLDisplay, EGLSurface, EGLSurface, EGLContext);
 typedef EGLContext (*PFNEGLGETCURRENTCONTEXTPROC)(void);
 typedef EGLint     (*PFNEGLGETERRORPROC)(void);
+typedef const char *(*PFNEGLGETDISPLAYDRIVERNAMEPROC)(EGLDisplay);
 
 /* GL's own values, so this file needs no GL header of its own. */
 #define MESA_GL_BGRA                        0x80E1
@@ -164,6 +167,7 @@ static __thread struct mesa_context *mesa_current;
 
 static pthread_once_t mesa_once = PTHREAD_ONCE_INIT;
 static int mesa_ready;
+static int mesa_accelerated;    /* zink: the GPU draws */
 
 static void *egl_symbol(const char *name)
 {
@@ -173,6 +177,8 @@ static void *egl_symbol(const char *name)
 static void mesa_load(void)
 {
     PFNEGLGETPLATFORMDISPLAYEXTPROC getPlatformDisplay;
+    PFNEGLGETDISPLAYDRIVERNAMEPROC getDriverName;
+    const char *driverName;
     EGLint major, minor;
 
     mesa.library = dlopen(MESA_EGL_LIBRARY, RTLD_NOW | RTLD_LOCAL);
@@ -204,6 +210,9 @@ static void mesa_load(void)
         return;
     if (!mesa.bindAPI(EGL_OPENGL_API))
         return;
+    getDriverName = (PFNEGLGETDISPLAYDRIVERNAMEPROC)mesa.getProcAddress("eglGetDisplayDriverName");
+    driverName = getDriverName != NULL ? getDriverName(mesa.display) : NULL;
+    mesa_accelerated = driverName != NULL && strcmp(driverName, "zink") == 0;
 
     mesa.glFinish = (void (*)(void))mesa.getProcAddress("glFinish");
     mesa.glReadPixels = (void (*)(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void *))
@@ -233,6 +242,14 @@ CGL_HIDDEN int cgl_mesa_available(void)
 {
     pthread_once(&mesa_once, mesa_load);
     return mesa_ready;
+}
+
+/* The renderer of this process: the GPU's or the software one. */
+CGL_HIDDEN const CGLDriver *cgl_mesa_renderer(void)
+{
+    if (!cgl_mesa_available())
+        return NULL;
+    return mesa_accelerated ? &cgl_mesa_gpu_driver : &cgl_mesa_driver;
 }
 
 /* ---- IOSurfaces as textures ------------------------------------------- */
@@ -414,9 +431,10 @@ static void mesa_gl_finish(void)
 static CGLError mesa_describe(const CGLDriver *driver, CGLRendererProperty prop,
                               GLint *value)
 {
-    (void)driver;
     switch (prop) {
     case kCGLRPAccelerated:
+        *value = driver == &cgl_mesa_gpu_driver;
+        return kCGLNoError;
     case kCGLRPAcceleratedCompute:
     case kCGLRPFullScreen:
     case kCGLRPRemovable:
@@ -482,7 +500,6 @@ static CGLError mesa_choose(const CGLDriver *driver,
 {
     GLint profile;
 
-    (void)driver;
     if (!cgl_mesa_available())
         return kCGLBadMatch;
     /* Things this renderer cannot provide. */
@@ -491,8 +508,11 @@ static CGLError mesa_choose(const CGLDriver *driver,
         req->value[kCGLPFAAuxBuffers] > 0 || req->value[kCGLPFASamples] > 0 ||
         req->value[kCGLPFASampleBuffers] > 0 || req->present[kCGLPFAStereo] ||
         req->present[kCGLPFAColorFloat] || req->present[kCGLPFATripleBuffer] ||
-        req->present[kCGLPFAFullScreen] || req->present[kCGLPFAAccelerated] ||
-        req->present[kCGLPFANoRecovery])
+        req->present[kCGLPFAFullScreen])
+        return kCGLBadMatch;
+    /* An app that takes no software renderer. */
+    if (driver != &cgl_mesa_gpu_driver &&
+        (req->present[kCGLPFAAccelerated] || req->present[kCGLPFANoRecovery]))
         return kCGLBadMatch;
     profile = req->present[kCGLPFAOpenGLProfile] ?
         req->value[kCGLPFAOpenGLProfile] : kCGLOGLPVersion_Legacy;
@@ -710,21 +730,28 @@ static void *mesa_get_proc_address(void *context, const char *name)
     return (void *)mesa.getProcAddress(name);
 }
 
-CGL_HIDDEN const CGLDriver cgl_mesa_driver = {
-    .abiVersion         = CGL_DRIVER_ABI_VERSION,
-    .name               = "Mesa",
-    .rendererID         = kCGLRendererGenericFloatID,
-    .displayMask        = 0x1,
-    .describeRenderer   = mesa_describe,
-    .choosePixelFormat  = mesa_choose,
-    .createContext      = mesa_create,
-    .destroyContext     = mesa_destroy,
-    .makeCurrent        = mesa_make_current,
-    .flushDrawable      = mesa_flush,
-    .clearDrawable      = mesa_clear_drawable,
-    .setOffScreen       = mesa_set_offscreen,
-    .getProcAddress     = mesa_get_proc_address,
 #ifdef CGL_MESA_IOSURFACE
-    .texImageIOSurface  = mesa_tex_image_iosurface,
+#define MESA_TEX_IMAGE_IOSURFACE mesa_tex_image_iosurface
+#else
+#define MESA_TEX_IMAGE_IOSURFACE NULL
 #endif
-};
+
+#define MESA_RENDERER(id) { \
+    .abiVersion         = CGL_DRIVER_ABI_VERSION, \
+    .name               = "Mesa", \
+    .rendererID         = (id), \
+    .displayMask        = 0x1, \
+    .describeRenderer   = mesa_describe, \
+    .choosePixelFormat  = mesa_choose, \
+    .createContext      = mesa_create, \
+    .destroyContext     = mesa_destroy, \
+    .makeCurrent        = mesa_make_current, \
+    .flushDrawable      = mesa_flush, \
+    .clearDrawable      = mesa_clear_drawable, \
+    .setOffScreen       = mesa_set_offscreen, \
+    .getProcAddress     = mesa_get_proc_address, \
+    .texImageIOSurface  = MESA_TEX_IMAGE_IOSURFACE, \
+}
+
+CGL_HIDDEN const CGLDriver cgl_mesa_driver = MESA_RENDERER(kCGLRendererGenericFloatID);
+CGL_HIDDEN const CGLDriver cgl_mesa_gpu_driver = MESA_RENDERER(kCGLRendererMinkarGPUID);
