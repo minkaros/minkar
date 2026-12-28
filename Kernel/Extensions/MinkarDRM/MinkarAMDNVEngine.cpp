@@ -212,7 +212,7 @@ MinkarAMDGPU::nvEngineStart()
 
 	/* The interrupts; without them, fences are looked at. */
 	volatile uint32_t *words = (volatile uint32_t *)e->system->getBytesNoCopy();
-	MinkarNVInterrupts in = { e->io, words, words + kNVSystemWriteback / 4, lock, 0, 0, 0, 0, 0 };
+	MinkarNVInterrupts in = { e->io, words, words + kNVSystemWriteback / 4, lock, 0, 0, 0, 0, 0, 0 };
 	e->interrupts = (MinkarNVInterrupts *)IOMallocZero(sizeof(in));
 	if (e->interrupts == NULL)
 		goto fail;

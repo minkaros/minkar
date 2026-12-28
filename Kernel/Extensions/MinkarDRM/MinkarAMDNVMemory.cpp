@@ -422,6 +422,8 @@ countEntry(const struct nv_ih_entry *e, void *info)
 
 	if (e->client == kNVIHClientSDMA0 && e->source == kNVIHSourceTrap)
 		in->traps++;
+	else if (e->client == kNVIHClientGraphics && e->source == kNVIHSourceEnd)
+		in->ends++;
 	else if (in->others++ == 0)
 		LOG("an interrupt of client %u, source %u", e->client, e->source);
 }
@@ -613,7 +615,7 @@ MinkarAMDGPU::nvCopyTest(bool interrupts, bool clients)
 
 	nv_hub_enable(&saving, hub, &layout);
 	bool answered = nv_flush_tlb(&direct, hub, 0, false);
-	MinkarNVInterrupts in = { direct, mem + kNVIHOffset / 4, mem + kNVIHWritebackOffset / 4, lock, 0, 0, 0, 0, 0 };
+	MinkarNVInterrupts in = { direct, mem + kNVIHOffset / 4, mem + kNVIHWritebackOffset / 4, lock, 0, 0, 0, 0, 0, 0 };
 	bool listening = false;
 	if (interrupts) {
 		nv_hub_enable(&saving, &amd_nv_mmhub, &layout);

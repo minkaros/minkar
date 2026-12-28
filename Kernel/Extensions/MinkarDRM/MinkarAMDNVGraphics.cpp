@@ -47,6 +47,7 @@
 enum {
 	kGFXReadPointer = 16, kGFXWritePointer = 18, kGFXFence = 20,	/* words of the write-back page */
 	kGFXTimeoutMS = 1000,
+	kGFXSpinNS = 20000,		/* the shortest buffers end before a sleep would */
 	kGFXRounds = 1000, kGFXWords = 64, kGFXHangs = 3,
 };
 
@@ -88,9 +89,19 @@ MinkarAMDGPU::nvGraphicsSubmit(uint32_t *w, unsigned n)
 			return kIOReturnSuccess;
 		if (waited > kGFXTimeoutMS * 1000000ull)
 			break;
-		if (waited < 200000)
+		if (waited < (e->listening ? kGFXSpinNS : 200000))
 			IODelay(2);
-		else
+		else if (e->listening) {
+			/* Until its interrupt, a millisecond at most: the fence is what counts. */
+			MinkarNVInterrupts *in = e->interrupts;
+			AbsoluteTime soon;
+			clock_interval_to_deadline(1, kMillisecondScale, &soon);
+			IOLockLock(in->lock);
+			writeReg(mmNV_HDP_READ_CACHE_INVALIDATE, 1);
+			if (e->writeback[kGFXFence] != e->gfxFence)
+				(void)IOLockSleepDeadline(in->lock, &in->traps, soon, THREAD_UNINT);
+			IOLockUnlock(in->lock);
+		} else
 			IOSleep(1);
 	}
 	LOG("fence %u not reached (%u): status 0x%x 0x%x, processor 0x%x, busy 0x%x, stalled 0x%x 0x%x, "
@@ -149,8 +160,10 @@ MinkarAMDGPU::nvGraphicsRing(bool calibrate)
 		    readReg(mmNV_CP_STALLED_STAT2), readReg(mmNV_CP_PFP_INSTR_PNTR), readReg(mmNV_CP_ME_INSTR_PNTR),
 		    readReg(mmNV_CP_CE_INSTR_PNTR), readReg(mmNV_CP_MEC1_INSTR_PNTR));
 	nv_gfx_power_brake(&e->io);
-	if (e->listening)
+	if (e->listening) {
 		nv_gfx_refusal_interrupts(&e->io);
+		nv_gfx_end_interrupts(&e->io);
+	}
 	writeReg(mmNV_SCRATCH_REG0, 0xcafedead);
 	n += nv_gfx_begin(w + n);
 	n += nv_gfx_write_uconfig(w + n, mmNV_SCRATCH_REG0, 0xdeadbeef);
@@ -267,8 +280,11 @@ MinkarAMDGPU::nvGraphicsStart()
 		if (on && !described)
 			LOG("the engine is not described: no driver can use it");
 	}
-	if (described)
+	if (described) {
+		/* Whose memory windows' frames are best in. */
+		setProperty("MinkarLightsDisplay", lightsDisplay());
 		makeNode();
+	}
 	IOLockUnlock(fDMALock);
 	return on ? kIOReturnSuccess : kIOReturnIOError;
 }
@@ -321,7 +337,7 @@ MinkarAMDGPU::nvGraphicsRun(unsigned vmid, uint64_t at, uint32_t words, uint64_t
 	if (vmid == 0 || vmid >= 16 || words == 0 || words > 0xfffff || (at & 3) != 0)
 		return kIOReturnBadArgument;	/* never in the kernel's space */
 	uint64_t t0 = nowNS();
-	unsigned n = nv_gfx_job(w, vmid, at, words, fVRAMStart + kNVWritebackOffset + kGFXFence * 4, ++e->gfxFence, false);
+	unsigned n = nv_gfx_job(w, vmid, at, words, fVRAMStart + kNVWritebackOffset + kGFXFence * 4, ++e->gfxFence, e->listening);
 	IOReturn err = nvGraphicsSubmit(w, n);
 	if (ns != NULL)
 		*ns = nowNS() - t0;
@@ -400,14 +416,15 @@ MinkarAMDGPU::nvGraphicsTest()
 	err = nvMakeTestClients(client);
 	if (err == kIOReturnSuccess) {
 		IOLockLock(fDMALock);
-		uint64_t t0 = nowNS();
+		uint64_t t0 = nowNS(), ends = fNV->listening ? fNV->interrupts->ends : 0;
 		while (round < kGFXRounds && fault == 0 && nvStillWrites(&client[round & 1], round & 1)) {
 			fault = fNV->gfxFault;
 			round++;
 		}
 		uint64_t each = round != 0 ? (nowNS() - t0) / round / 1000 : 0;
-		LOG("%u of %u buffers of two clients right, %llu us each, faults 0x%x", round, (unsigned)kGFXRounds,
-		    (unsigned long long)each, fault);
+		LOG("%u of %u buffers of two clients right, %llu us each, %llu interrupts, faults 0x%x", round,
+		    (unsigned)kGFXRounds, (unsigned long long)each,
+		    (unsigned long long)(fNV->listening ? fNV->interrupts->ends - ends : 0), fault);
 		IOLockUnlock(fDMALock);
 	}
 	nvDropTestClients(client);

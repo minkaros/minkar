@@ -43,6 +43,8 @@
 #define kNVIHEntryBytes		32
 #define kNVIHClientSDMA0	8	/* SOC15_IH_CLIENTID_SDMA0 */
 #define kNVIHSourceTrap		224	/* SDMA0_5_0__SRCID__SDMA_TRAP */
+#define kNVIHClientGraphics	20	/* SOC15_IH_CLIENTID_GRBM_CP */
+#define kNVIHSourceEnd		181	/* GFX_10_1__SRCID__CP_EOP_INTERRUPT */
 
 struct amd_nv_ih_ring {
 	uint64_t ring;		/* its address in the GPU's space, 256-byte aligned */

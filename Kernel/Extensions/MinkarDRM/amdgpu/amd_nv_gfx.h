@@ -504,6 +504,14 @@ nv_gfx_reset(const struct amd_nv_io *io, uint32_t contexts, uint32_t *held)
 	return GRD(CP_VMID_RESET) == 0;
 }
 
+/* Interrupts of the fences that ask for one
+ * (gfx_v10_0_set_gfx_eop_interrupt_state). */
+static inline void
+nv_gfx_end_interrupts(const struct amd_nv_io *io)
+{
+	GSET(CP_INT_CNTL_RING0, TIME_STAMP_INT_ENABLE, 1);
+}
+
 /* Interrupts for what the processor refuses: registers and packets that are
  * the kernel's, packets it does not know (gfx_v10_0_set_priv_reg_fault_state
  * and its two neighbours). */

@@ -62,7 +62,7 @@ struct MinkarNVInterrupts {
 	volatile uint32_t *ring, *writeback;
 	IOLock *lock;
 	uint32_t rptr;
-	uint64_t interrupts, traps, others, overflows;
+	uint64_t interrupts, traps, ends, others, overflows;	/* ends: the graphics engine's fences */
 };
 
 struct MinkarNVEngine {
