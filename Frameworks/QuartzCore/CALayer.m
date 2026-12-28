@@ -144,8 +144,41 @@ static NSRecursiveLock *treeLock(void) {
    return lock;
 }
 
+/* The runtime's weak references, as compiled code without ARC calls them. */
+extern id   objc_initWeak(id *location,id object);
+extern id   objc_loadWeak(id *location);
+extern void objc_destroyWeak(id *location);
+
+@interface NSObject (CALayerHost)
+-(void)_minkarLayerTreeDidChange;
+@end
+
+/* The view is not retained, and may go before its tree, or while another
+   thread changes the tree: a weak reference, never a freed view. Told on
+   the main thread, where views live and go. */
+@interface _CALayerHostReference : NSObject {
+@public
+   id _view;
+}
+-(void)treeDidChange;
+@end
+
+@implementation _CALayerHostReference
+
+-(void)dealloc {
+   objc_destroyWeak(&_view);
+   [super dealloc];
+}
+
+-(void)treeDidChange {
+   [objc_loadWeak(&_view) _minkarLayerTreeDidChange];
+}
+
+@end
+
 static char hostViewKey;
 
+static _CALayerHostReference *copyHostReference(CALayer *layer);
 static void layerChanged(CALayer *layer);
 
 /* Minkar: the shadow's shape, kept outside the instance variables (their
@@ -255,7 +288,14 @@ static char shadowPathKey;
 
 /* The view that draws this tree (not retained), or nil. */
 -(void)_minkarSetHostView:(id)view {
-   objc_setAssociatedObject(self,&hostViewKey,view,OBJC_ASSOCIATION_ASSIGN);
+   _CALayerHostReference *reference=nil;
+
+   if(view!=nil){
+    reference=[_CALayerHostReference new];
+    objc_initWeak(&reference->_view,view);
+   }
+   objc_setAssociatedObject(self,&hostViewKey,reference,OBJC_ASSOCIATION_RETAIN);
+   [reference release];
 }
 
 /* The same contents changed in place (an IOSurface drawn again). */
@@ -1222,11 +1262,10 @@ static void displayMarked(void) {
     displayScheduled=NO;
    }
    for(CALayer *layer in layers){
-    CALayer *root=layer;
-    while([root superlayer]!=nil)
-     root=[root superlayer];
-    if(objc_getAssociatedObject(root,&hostViewKey)!=nil)
+    _CALayerHostReference *reference=copyHostReference(layer);
+    if(reference!=nil && objc_loadWeak(&reference->_view)!=nil)
      [layer displayIfNeeded];
+    [reference release];
    }
    [layers release];
 }
@@ -1243,14 +1282,26 @@ static void scheduleDisplay(CALayer *layer) {
    dispatch_async(dispatch_get_main_queue(),^{ displayMarked(); });
 }
 
-static void layerChanged(CALayer *layer) {
-   CALayer *root=layer;
+/* The reference to the view that hosts the layer's tree, retained, or nil.
+   Under the tree's lock: a layer's parent is not retained, and stays while
+   it is held. */
+static _CALayerHostReference *copyHostReference(CALayer *layer) {
+   _CALayerHostReference *reference;
+   CALayer               *root=layer;
 
+   [treeLock() lock];
    while([root superlayer]!=nil)
     root=[root superlayer];
-   id view=objc_getAssociatedObject(root,&hostViewKey);
-   if(view!=nil)
-    [view performSelectorOnMainThread:@selector(_minkarLayerTreeDidChange) withObject:nil waitUntilDone:NO];
+   reference=[objc_getAssociatedObject(root,&hostViewKey) retain];
+   [treeLock() unlock];
+   return reference;
+}
+
+static void layerChanged(CALayer *layer) {
+   _CALayerHostReference *reference=copyHostReference(layer);
+
+   [reference performSelectorOnMainThread:@selector(treeDidChange) withObject:nil waitUntilDone:NO];
+   [reference release];
 }
 
 static char preferredDynamicRangeKey;
