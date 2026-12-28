@@ -396,6 +396,7 @@ static void drawCross(NSRect r, NSColor *color)
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(preferencesDidChange:)
         name:TMPreferencesDidChangeNotification object:nil];
     TMTerminalView *first = [self addTabWithArguments:arguments];
+    NSSize asked = NSZeroSize;
     if (first != nil) {
         /* The size the preferences ask for, in rows and columns, under
            the bar. */
@@ -405,6 +406,7 @@ static void drawCross(NSRect r, NSColor *color)
             hasVerticalScroller:YES borderType:NSNoBorder];
         size.height += kBarHeight;
         [window setContentSize:size];
+        asked = [window frame].size;
         [self updateTabBar];
         [self updateTitles];
     }
@@ -413,6 +415,15 @@ static void drawCross(NSRect r, NSColor *color)
        right while another window is there. */
     if (![window setFrameUsingName:@"Terminal Window"])
         [window center];
+    else if (first != nil && [self gridPreferenceChanged]) {
+        /* Other rows and columns were asked for since that frame was
+           saved: its place, with the size they give. */
+        NSRect frame = [window frame];
+        CGFloat top = NSMaxY(frame);
+        frame.size = asked;
+        frame.origin.y = top - NSHeight(frame);
+        [window setFrame:[window constrainFrameRect:frame toScreen:[window screen]] display:NO];
+    }
     for (BOOL moved = YES; moved; ) {
         moved = NO;
         for (NSWindow *other in [NSApp windows])
@@ -626,16 +637,38 @@ static void drawCross(NSRect r, NSColor *color)
     [self updateTitles];
 }
 
+/* The rows and columns the preferences had when the frame was saved (none:
+   a frame saved before this was kept, taken as the factory's). */
+static NSString *const kSavedGridKey = @"Terminal Window Grid";
+
+static NSString *gridPreference(void)
+{
+    TMPreferences *prefs = [TMPreferences sharedPreferences];
+    return [NSString stringWithFormat:@"%dx%d", prefs.columns, prefs.rows];
+}
+
+- (BOOL)gridPreferenceChanged
+{
+    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:kSavedGridKey] ?: @"80x24";
+    return ![saved isEqualToString:gridPreference()];
+}
+
+- (void)saveFrame
+{
+    if (!_placed)
+        return;
+    [[self window] saveFrameUsingName:@"Terminal Window"];
+    [[NSUserDefaults standardUserDefaults] setObject:gridPreference() forKey:kSavedGridKey];
+}
+
 - (void)windowDidMove:(NSNotification *)note
 {
-    if (_placed)
-        [[self window] saveFrameUsingName:@"Terminal Window"];
+    [self saveFrame];
 }
 
 - (void)windowDidResize:(NSNotification *)note
 {
-    if (_placed)
-        [[self window] saveFrameUsingName:@"Terminal Window"];
+    [self saveFrame];
     for (TMTerminalView *terminal in [self terminals])
         [terminal fitToScrollView];
     [self updateTitles];
@@ -643,8 +676,7 @@ static void drawCross(NSRect r, NSColor *color)
 
 - (void)windowWillClose:(NSNotification *)note
 {
-    if (_placed)
-        [[self window] saveFrameUsingName:@"Terminal Window"];
+    [self saveFrame];
     for (TMTerminalView *terminal in [self terminals])
         [terminal.session terminate];
     [[NSNotificationCenter defaultCenter] removeObserver:self name:TMPreferencesDidChangeNotification object:nil];
