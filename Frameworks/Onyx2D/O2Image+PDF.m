@@ -120,8 +120,8 @@ const char *O2ImageNameWithIntent(O2ColorRenderingIntent intent){
                 for (size_t j = 0; j < _width; j++, linePtr += bytesPerPixel) {
                     const uint8_t *pixelPtr = linePtr;
 
-                    if ((alphaFirst && bigEndian) || (alphaLast && littleEndian))
-                        ++pixelPtr; // Skip the alpha
+                    if (bytesPerPixel == 4 && ((alphaFirst && bigEndian) || (alphaLast && littleEndian)))
+                        ++pixelPtr; // Skip the alpha, which three bytes have no room for
                     if (bigEndian) {
                         rgb[0] = pixelPtr[0]; rgb[1] = pixelPtr[1]; rgb[2] = pixelPtr[2];
                     } else {
