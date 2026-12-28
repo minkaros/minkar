@@ -2,13 +2,15 @@
 
 Every decision the project has taken, one line each, newest first, with a link to where
 its detail lives: an ADR, a design document or the commit that made it. For anyone who
-wants to know why something is the way it is. Last reviewed: 2026-12-27.
+wants to know why something is the way it is. Last reviewed: 2026-12-28.
 
 A decision of architecture gets an ADR in [ADR/](ADR/) (0001–0010); the others are
 recorded here when they are taken. A line that a later one replaces says so.
 
 | Date | Decision | Detail |
 | --- | --- | --- |
+| 2026-12-28 | Which test runs when. **T0**, each commit (8 minutes at most): static checks, the build and the component's own tests. **T1**, each batch before it enters `devel` (30 minutes): gate BC with every app, one pass; M3 and M4 only when the change reaches them; the affected image tests without the long ones. **T2**, each night on `devel`: gate BC in three passes, the whole suite, the installation, M5, M6 and the long tests (`hexfiend-compare`, `sparkle-update`, `notifications`; in T1 only when the change touches their component). **T3**, checkpoints and versions: PC 1 with a clean installation, performance, TCG. M2 is not run alone: M3, M4 and BC include it. No test is removed and no criterion lowered: `works` still takes three passes | This line |
+| 2026-12-28 | Rules of the test levels. An app that fails in T1 is run again once, alone; if it passes it goes to the list of unstable ones and does not block. Each gate runs on one machine, except in T3. TCG is for CI, T3 and faults of TCG's own. A commit that does not change the image's contents uses the earlier evidence and says so. A batch that passed T1 goes to `devel`; `main`, tags, releases, deleting or forcing branches and every other repository take the maintainer's yes. Milestones and versions need T2 or T3 evidence of their own commit | This line |
 | 2026-12-27 | Security fixes. **Urgent**: used over the network or without anything done by the user; a release at once. **Grouped**: it takes opening a prepared file; the fix is kept private and comes out with the next correction, within 14 days at most. While Minkar is a Pre Alpha it is not to be used with data whose origin is not trusted | [SECURITY.md](../SECURITY.md#how-soon-a-fix-comes-out) |
 | 2026-12-26 | An app is asked for before it shows notifications or records from the microphone: one service of Minkar's own (`permissionsd`) keeps each user's decisions by the app's code signature, the Permission Agent asks the user, and the services that do the work (notificationd, audiod) check each time by the kernel's audit token; denied is no notification and silence. System Preferences' Permissions changes them, at once | [ADR 0010](ADR/0010-App-Permissions.md) |
 | 2026-12-25 | Minkar 19.6.0 is at its end of life: no maintenance and no fixes of any kind; only the latest 25.x gets them. Nothing is deleted: its page, notes, history, the tag `v19.6.0` and the branch `darwin19` stay, the last two untouched, and nobody works on `darwin19`. A fault that also affects it gets one line in the notice and nothing else. It is no longer offered in the README or the starting documents; its image is not published, and a private copy is kept for the pending performance measure | [SECURITY.md](../SECURITY.md) |
