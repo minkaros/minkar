@@ -13,6 +13,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2PDFContext.h>
 #import <Onyx2D/O2PDFScanner.h>
 #import <Onyx2D/O2PDFStream.h>
+#import <objc/runtime.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
@@ -87,13 +88,30 @@ static O2PDFObject *objectInObjectStream(O2PDFxref *xref,O2PDFInteger streamNumb
    const char *bytes=[data bytes];
    unsigned    length=[data length];
 
-   for(O2PDFInteger i=0;i<=index;i++){
-    O2PDFInteger number;
+   /* Minkar: the offsets read once per stream, kept with it: each object
+      read all the pairs before its own, so a stream of n objects took
+      n*n/2 reads, minutes for a stream of a hundred thousand. Only the
+      pairs that are in the data are kept. */
+   static char offsetsKey;
+   NSData     *offsets=objc_getAssociatedObject(stream,&offsetsKey);
 
-    if(!O2PDFScanInteger(bytes,length,position,&position,&number) ||
-       !O2PDFScanInteger(bytes,length,position,&position,&offset))
-     return [O2PDFObject_const pdfObjectWithNull];
+   if(offsets==nil){
+    NSMutableData *table=[NSMutableData data];
+
+    for(O2PDFInteger i=0;i<count;i++){
+     O2PDFInteger number,at;
+
+     if(!O2PDFScanInteger(bytes,length,position,&position,&number) ||
+        !O2PDFScanInteger(bytes,length,position,&position,&at))
+      break;
+     [table appendBytes:&at length:sizeof(at)];
+    }
+    objc_setAssociatedObject(stream,&offsetsKey,table,OBJC_ASSOCIATION_RETAIN);
+    offsets=table;
    }
+   if((NSUInteger)index>=[offsets length]/sizeof(O2PDFInteger))
+    return [O2PDFObject_const pdfObjectWithNull];
+   offset=((const O2PDFInteger *)[offsets bytes])[index];
    /* Minkar: /First and the offset inside the data: a negative /First
       read before it, and their sum, taken in int, wrapped. */
    if(offset<0 || first<0 || (int64_t)first+offset>=length ||
