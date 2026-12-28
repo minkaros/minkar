@@ -124,7 +124,10 @@ static inline BOOL O2PDFByteBufferAddOctal(O2PDFByteBuffer *buffer,uint8_t octal
 }
 
 static void debugTracev(const char *bytes,unsigned length,O2PDFInteger position,NSString *format,va_list arguments) {
-   NSString *dump=[[[NSString alloc] initWithBytes:bytes+position length:MIN(80,(length-position)) encoding:NSISOLatin1StringEncoding] autorelease];
+   /* Minkar: at most the 80 bytes there are from the position (a
+      position past the end read past the data). */
+   O2PDFInteger at=(position>=0 && position<=length)?position:length;
+   NSString *dump=[[[NSString alloc] initWithBytes:bytes+at length:MIN(80,(length-at)) encoding:NSISOLatin1StringEncoding] autorelease];
    
    NSLogv(format,arguments);
    NSLog(@"position=%d,dump=[%@]",position,dump);
@@ -143,7 +146,10 @@ static BOOL debugError(const char *bytes,unsigned length,O2PDFInteger position,N
 
    va_start(arguments,format);
    debugTracev(bytes,length,position,format,arguments);
-   [NSException raise:@"" format:@""];;
+   va_end(arguments);
+   /* Minkar: an error of the file's syntax is NO, which every caller
+      passes on: it raised an exception, which nothing catches, so any
+      file with one ended the app. */
    return NO;
 }
 
