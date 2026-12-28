@@ -922,14 +922,19 @@ arrayWithArray:[_name componentsSeparatedByString:blank]];
    return [(KTFont *)_ctFont positionOfGlyph:current precededByGlyph:previous isNominal:isNominalp];
 }
 
+/* In blocks: a stack array as long as the text's glyphs ran past a
+   thread's stack. */
 -(void)getAdvancements:(NSSize *)advancements forGlyphs:(const NSGlyph *)glyphs count:(NSUInteger)count {
-   CGGlyph cgGlyphs[count];
-   int     i;
+   CGGlyph cgGlyphs[NSFontGlyphBlock];
 
-   for(i=0;i<count;i++)
-    cgGlyphs[i]=glyphs[i];
+   for(NSUInteger start=0;start<count;start+=NSFontGlyphBlock){
+    NSUInteger i,n=MIN((NSUInteger)NSFontGlyphBlock,count-start);
 
-   CTFontGetAdvancesForGlyphs(_ctFont,0,cgGlyphs,advancements,count);
+    for(i=0;i<n;i++)
+     cgGlyphs[i]=glyphs[start+i];
+
+    CTFontGetAdvancesForGlyphs(_ctFont,0,cgGlyphs,advancements+start,n);
+   }
 }
 
 -(void)getAdvancements:(NSSize *)advancements forPackedGlyphs:(const void *)packed length:(NSUInteger)length {
