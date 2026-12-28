@@ -56,14 +56,17 @@ The RX 6600 is Navi 23 (PCI 1002:73ff): GFX 10.3, display engine DCN 3.0.2 (amdg
 | R2 | EDID, sleep and wake, hot plug, HDMI audio, PSP and SMU, 50 and 60 Hz | Done (`1d2ea76c1f`, `7fb2d83841`, `1120783e0c`) |
 | R2b | A display the firmware did not light; smaller sizes through the scaler; other totals | Partial: a display lit after start works; the scaler and other totals are left |
 | R3 | Memory hubs (GART, per-process address spaces), SDMA 5.2, interrupts, user client | Works on PC 1 (`81235aeee4`, `1e0725df52`): copies, an address space for each client, recovery from a hang. Turned on by hand and for administrators' checks alone; at start and for programs with R4 |
-| R4 | GFX 10.3 with its microcode, libdrm and RADV, the Vulkan backend | Not started. Gate: G3's and G4's checks on PC 1 |
+| R4 | GFX 10.3 with its microcode, libdrm and RADV, the Vulkan backend | Works on PC 1: Vulkan 1.4, OpenGL 4.6 through zink (`e29b6391b7`), and the desktop drawn by the GPU, bit for bit pixman's (`cb3ce462d1`, `1f76f6a6ba`). For administrators and the window server only; the engine is on at start with `minkaramd_gfx=1`. Left: programs, and G4.6's measurements |
 | R5 | SMU clocks and power: full clocks and idle states, then the measurements again | Not started |
 
 HDMI 2.0 rates (above 340 MHz, scrambled) are out, as on GCN 1.0. DisplayPort waits
 for a DisplayPort display. **Next:** R2b.
 
-Until R3 and R4, PC 1 composites on the CPU (pixman) and Firefox's WebRender draws in
-software; R4 gives the compositor Vulkan, and OpenGL through Mesa for WebRender.
+Unless asked for (`minkaramd_gfx=1` and the window server's `Compositor` preference,
+`vulkan`), PC 1 composites on the CPU (pixman). Firefox's WebRender draws in software
+until programs may use the GPU. A layer's frames are in the GPU's memory only while the
+GPU composes: the CPU reads that memory slowly (49 frames a second down to 22 in
+`minkar-vkwindow`).
 
 ## The performance requirement
 
