@@ -249,13 +249,18 @@ void O2PDF_render_d(O2PDFScanner *scanner,void *info) {
     return;
    count=[array count];
    {
-    O2PDFReal lengths[count];
+    /* Minkar: in a block of the heap, not a stack array as long as the
+       file's. */
+    O2PDFReal *lengths=NSZoneMalloc(NULL,sizeof(O2PDFReal)*(count+1));
    
     for(i=0;i<count;i++)
-     if(![array getNumberAtIndex:i value:lengths+i])
+     if(![array getNumberAtIndex:i value:lengths+i]){
+      NSZoneFree(NULL,lengths);
       return;
+     }
    
     O2ContextSetLineDash(context,phase,lengths,count);
+    NSZoneFree(NULL,lengths);
    }
 }
 
