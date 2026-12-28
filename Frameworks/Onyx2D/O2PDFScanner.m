@@ -1153,6 +1153,12 @@ BOOL O2PDFScannerPopObject(O2PDFScanner *self,O2PDFObject **value) {
 }
 
 BOOL O2PDFScannerPopBoolean(O2PDFScanner *self,O2PDFBoolean *value) {
+   /* Minkar: NO on an empty stack (an operator given fewer operands than
+      it takes): removing the last of none raised an exception, which
+      nothing catches. */
+   if([self->_stack count]==0)
+    return NO;
+
    BOOL result=[[self->_stack lastObject] checkForType:kO2PDFObjectTypeBoolean value:value];
    
    [self->_stack removeLastObject];
@@ -1161,6 +1167,12 @@ BOOL O2PDFScannerPopBoolean(O2PDFScanner *self,O2PDFBoolean *value) {
 }
 
 BOOL O2PDFScannerPopInteger(O2PDFScanner *self,O2PDFInteger *value) {
+   /* Minkar: NO on an empty stack (an operator given fewer operands than
+      it takes): removing the last of none raised an exception, which
+      nothing catches. */
+   if([self->_stack count]==0)
+    return NO;
+
    BOOL result=[[self->_stack lastObject] checkForType:kO2PDFObjectTypeInteger value:value];
    
    [self->_stack removeLastObject];
@@ -1169,6 +1181,12 @@ BOOL O2PDFScannerPopInteger(O2PDFScanner *self,O2PDFInteger *value) {
 }
 
 BOOL O2PDFScannerPopNumber(O2PDFScanner *self,O2PDFReal *value) {
+   /* Minkar: NO on an empty stack (an operator given fewer operands than
+      it takes): removing the last of none raised an exception, which
+      nothing catches. */
+   if([self->_stack count]==0)
+    return NO;
+
    BOOL result=[[self->_stack lastObject] checkForType:kO2PDFObjectTypeReal value:value];
 
    [self->_stack removeLastObject];
