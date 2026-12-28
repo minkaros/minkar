@@ -271,7 +271,10 @@ static void openGPU(void) {
 	IOObjectRelease(it);
 	if (chosen == IO_OBJECT_NULL)
 		return;
-	if (IOServiceOpen(chosen, mach_task_self(), 0, &gpu) != KERN_SUCCESS)
+	/* A GPU still being brought up takes administrators' checks alone; the
+	 * driver decides who is one. */
+	if (IOServiceOpen(chosen, mach_task_self(), 0, &gpu) != KERN_SUCCESS &&
+	    IOServiceOpen(chosen, mach_task_self(), kMinkarAMDGPUCheckClient, &gpu) != KERN_SUCCESS)
 		gpu = IO_OBJECT_NULL;
 	else
 		IORegistryEntryGetRegistryEntryID(chosen, &gpuEntryID);

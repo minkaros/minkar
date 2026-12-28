@@ -124,7 +124,8 @@ static io_connect_t gpuConnect(uint64_t entryID) {
 	    IORegistryEntryIDMatching(entryID));
 	io_connect_t connect = IO_OBJECT_NULL;
 	if (service == IO_OBJECT_NULL || !IOObjectConformsTo(service, "MinkarAMDGPU") ||
-	    IOServiceOpen(service, mach_task_self(), 0, &connect) != KERN_SUCCESS)
+	    (IOServiceOpen(service, mach_task_self(), 0, &connect) != KERN_SUCCESS &&
+	    IOServiceOpen(service, mach_task_self(), kMinkarAMDGPUCheckClient, &connect) != KERN_SUCCESS))
 		connect = IO_OBJECT_NULL;
 	if (service != IO_OBJECT_NULL)
 		IOObjectRelease(service);
