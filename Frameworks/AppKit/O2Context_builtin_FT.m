@@ -143,7 +143,7 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
    O2Font_FT *font=(O2Font_FT *)gState->_font;
    FT_Face    face=[font face];
 
-   int        i;
+   unsigned   i;
    FT_Error   ftError;
    
    if(face==NULL){
@@ -242,16 +242,27 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
     return;
    }
 
-   int     glyphAdvances[count];
-   O2Float unitsPerEm=O2FontGetUnitsPerEm(font);
-   
-   O2FontGetGlyphAdvances(font,glyphs,count,glyphAdvances);
-   
+   /* Minkar: the font's advances are summed a block at a time, in a
+      block of fixed size, in the order they were summed whole. The block
+      was a stack array of count advances, as long as the caller's text:
+      millions of glyphs ran the thread out of stack (a secondary thread's
+      512 KiB at 131072), and a count of 0 made an array of none. 256 is
+      the block's own size, 1 KiB of stack: no allocation that may fail. */
+   enum { advanceBlock=256 };
+   int     glyphAdvances[advanceBlock];
    O2Float total=0;
-   
-   for(i=0;i<count;i++)
-    total+=glyphAdvances[i];
-    
+   unsigned done;
+
+   for(done=0;done<count;){
+    unsigned block=MIN(count-done,(unsigned)advanceBlock);
+    unsigned k;
+
+    O2FontGetGlyphAdvances(font,glyphs+done,block,glyphAdvances);
+    for(k=0;k<block;k++)
+     total+=glyphAdvances[k];
+    done+=block;
+   }
+
    total=(total/O2FontGetUnitsPerEm(font))*gState->_pointSize;
    
    //FIXME: _textTransform no longer exists--are these lines still needed?
