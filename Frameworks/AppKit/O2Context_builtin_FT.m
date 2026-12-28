@@ -129,6 +129,10 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
    (text space, as CGContextShowGlyphsWithAdvances takes them) or else the
    font's; the text position moves as far. */
 -(void)showGlyphs:(const O2Glyph *)glyphs advances:(const O2Size *)advances count:(unsigned)count {
+   /* Minkar: no glyphs, nothing drawn and the pen where it was; they
+      were read from address 0. (No advances is the font's, below.) */
+   if(glyphs==NULL)
+    return;
 
    O2AffineTransform transform=O2ContextGetUserSpaceToDeviceSpaceTransform(self);
    O2GState         *gState=O2ContextCurrentGState(self);
