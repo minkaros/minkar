@@ -73,8 +73,17 @@ NSData *O2PDFFilterWithName(const char *name,NSData *data,O2PDFDictionary *param
      if(![parameters getIntegerForKey:"Columns" value:&columns] || columns<1)
       columns=1;
 
-     NSUInteger bytesPerPixel=(colors*bitsPerComponent+7)/8;
-     NSUInteger bytesPerRow=(colors*bitsPerComponent*columns+7)/8;
+     /* Minkar: the products in 64 bits (in int they wrapped), and a row
+        no longer than the data: Columns of 2^30 allocated two rows of a
+        GiB, and an allocation that failed was written through. A data
+        shorter than a row has no rows. */
+     if(colors>32)
+      colors=32;
+     if(bitsPerComponent>16)
+      bitsPerComponent=16;
+     NSUInteger bytesPerPixel=((uint64_t)colors*bitsPerComponent+7)/8;
+     uint64_t   rowBits=(uint64_t)colors*bitsPerComponent*(uint64_t)columns;
+     NSUInteger bytesPerRow=(rowBits/8<length)?(NSUInteger)((rowBits+7)/8):length+1;
 
      if(predictor==2){
       NSMutableData *mutable=[NSMutableData dataWithBytes:bytes length:length];
@@ -89,6 +98,12 @@ NSData *O2PDFFilterWithName(const char *name,NSData *data,O2PDFDictionary *param
      else if(predictor>=10){
       NSMutableData *mutable=[NSMutableData dataWithCapacity:length];
       unsigned char *previous=calloc(bytesPerRow,1),*current=calloc(bytesPerRow,1);
+
+      if(previous==NULL || current==NULL){
+       free(previous);
+       free(current);
+       return nil;
+      }
 
       for(NSUInteger at=0;at+1+bytesPerRow<=length;at+=1+bytesPerRow){
        int filter=bytes[at];
