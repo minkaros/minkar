@@ -110,8 +110,10 @@ main(void)
 	check(drm.hasRender, "the device's render node (VK_EXT_physical_device_drm)", detail);
 	io_service_t service = gpuForMinor((uint32_t)drm.renderMinor);
 	io_connect_t conn = IO_OBJECT_NULL;
-	if (service != IO_OBJECT_NULL)
-		IOServiceOpen(service, mach_task_self(), 0, &conn);
+	/* As libdrm: a GPU being brought up takes administrators' checks alone. */
+	if (service != IO_OBJECT_NULL && IOServiceOpen(service, mach_task_self(), 0, &conn) != KERN_SUCCESS &&
+	    IOServiceOpen(service, mach_task_self(), kMinkarAMDGPUCheckClient, &conn) != KERN_SUCCESS)
+		conn = IO_OBJECT_NULL;
 	check(conn != IO_OBJECT_NULL, "its GPU's user client", "");
 	if (conn == IO_OBJECT_NULL)
 		return failures;
