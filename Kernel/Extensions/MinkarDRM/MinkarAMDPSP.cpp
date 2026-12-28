@@ -592,13 +592,18 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 {
 	OSDictionary *d = OSDynamicCast(OSDictionary, properties);
 	OSNumber *step = d != NULL ? OSDynamicCast(OSNumber, d->getObject("MinkarPSPStep")) : NULL;
+	OSNumber *features = d != NULL ? OSDynamicCast(OSNumber, d->getObject("MinkarSMUEnable")) : NULL;
 
-	if (step == NULL)
+	if (step == NULL && features == NULL)
 		return IOService::setProperties(properties);
 	if (IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator) != kIOReturnSuccess)
 		return kIOReturnNotPrivileged;
 	if (!fNavi23)
 		return kIOReturnUnsupported;
+	/* Other features of the SMU's allowed ones, to try them, with the
+	 * clocks' conditions. */
+	if (step == NULL)
+		return smuFreeClock(features->unsigned64BitValue() & kSMUFeatures, "the features asked for");
 	switch (step->unsigned32BitValue()) {
 	case 1:
 		return pspStartSOS();

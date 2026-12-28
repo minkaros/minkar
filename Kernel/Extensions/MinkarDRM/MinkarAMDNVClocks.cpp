@@ -49,6 +49,7 @@ enum {
 	kSMUGetRunningSmuFeaturesLow = 0xC, kSMUGetRunningSmuFeaturesHigh = 0xD,
 	kSMUTransferTableSmu2Dram = 0x12, kSMUGetMinDpmFreq = 0x1D, kSMUGetMaxDpmFreq = 0x1E,
 	kTableMetrics = 5,
+	kThermalStatus = 0x16600 + 0x5f,	/* THM's mmCG_MULT_THERMAL_STATUS: CTF_TEMP, bits 9 to 17 */
 	/* SmuMetrics_V2_t (firmware 0x3B2300 and later), in bytes. */
 	kMetricsBytes = 256, kMetricsClocks = 0, kMetricsActivity = 64, kMetricsPower = 72, kMetricsEdge = 74,
 	kMetricsHotspot = 76, kMetricsMemory = 78, kMetricsFanPercent = 121, kMetricsFanSpeed = 122,
@@ -102,10 +103,17 @@ MinkarAMDGPU::smuMeasure(uint32_t *hottest)
 		return kIOReturnIOError;
 	}
 	const uint32_t *clock = w + kMetricsClocks;
-	uint32_t hot = h[kMetricsHotspot / 2] > h[kMetricsMemory / 2] ? h[kMetricsHotspot / 2] : h[kMetricsMemory / 2];
-	LOG("engine %u MHz, memory %u, SOC %u, fabric %u; busy %u%%, %u W; edge %u C, hottest %u C, memory %u C; "
+	/* The sensor itself too: the SMU's table had no temperatures with
+	 * the engine's clock still the firmware's. */
+	uint32_t sensor = readReg(kThermalStatus) >> 9 & 0x1ff, hot = sensor;
+	if (hot < h[kMetricsHotspot / 2])
+		hot = h[kMetricsHotspot / 2];
+	if (hot < h[kMetricsMemory / 2])
+		hot = h[kMetricsMemory / 2];
+	LOG("engine %u MHz, memory %u, SOC %u, fabric %u; busy %u%%, %u W; sensor %u C, edge %u C, "
+	    "hottest %u C, memory %u C; "
 	    "fan %u%%, %u rpm", clock[0], clock[2], clock[1], clock[3], h[kMetricsActivity / 2], h[kMetricsPower / 2],
-	    h[kMetricsEdge / 2], h[kMetricsHotspot / 2], h[kMetricsMemory / 2], b[kMetricsFanPercent],
+	    sensor, h[kMetricsEdge / 2], h[kMetricsHotspot / 2], h[kMetricsMemory / 2], b[kMetricsFanPercent],
 	    h[kMetricsFanSpeed / 2]);
 	const struct { const char *key; uint32_t value; } numbers[] = {
 		{ "EngineMHz", clock[0] }, { "MemoryMHz", clock[2] }, { "Busy", h[kMetricsActivity / 2] },
@@ -163,8 +171,7 @@ MinkarAMDGPU::smuEnable(uint64_t features, const char *what)
 	return sent && running;
 }
 
-/* Step 18: the protections on. The SMU measures the temperatures only
- * with them. */
+/* Step 18: the protections on. */
 IOReturn
 MinkarAMDGPU::smuProtect()
 {
