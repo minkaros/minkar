@@ -7,6 +7,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <Onyx2D/O2PDFScanner.h>
+#import <Foundation/NSAutoreleasePool.h>
 #import <Onyx2D/O2PDFxrefEntry.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/NSValue.h>
@@ -1359,14 +1360,29 @@ static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators;
    if(O2PDFScannerDumpStream)
     NSLog(@"data[%d]=%@",[data length],[[[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding] autorelease]);
    
+   /* Minkar: what each object leaves autoreleased is released every 4096
+      objects: a stream's millions of operators kept everything they made
+      until the page was drawn, gigabytes for a long stream. The operands
+      waiting on the stack are retained by it. */
+   NSAutoreleasePool *pool=[NSAutoreleasePool new];
+   unsigned           objects=0;
+   BOOL               result=YES;
+
    while(_position<length) {
     O2PDFObject *object;
     
-    if(!O2PDFParseObject(bytes,length,_position,&_position,&object,xref))
-     return NO;
+    if(++objects%4096==0){
+     [pool release];
+     pool=[NSAutoreleasePool new];
+    }
+
+    if(!O2PDFParseObject(bytes,length,_position,&_position,&object,xref)){
+     result=NO;
+     break;
+    }
 
     if(object==NULL)
-     return YES;
+     break;
      
     if([object objectTypeNoParsing]!=O2PDFObjectType_identifier){
      /* Minkar: at most 1024 operands waiting for their operator: a stream
@@ -1381,8 +1397,10 @@ static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators;
      else {
       O2PDFOperatorCallback callback=[_operatorTable callbackForName:[(O2PDFObject_identifier *)object name]];
       
-      if(O2PDFScannerDepth>1 && ++O2PDFScannerNestedOperators>O2PDFScannerMaximumNestedOperators)
-       return NO;
+      if(O2PDFScannerDepth>1 && ++O2PDFScannerNestedOperators>O2PDFScannerMaximumNestedOperators){
+       result=NO;
+       break;
+      }
       if(callback!=NULL){
        callback(self,_info);
       }
@@ -1397,7 +1415,8 @@ static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators;
      }
    }
    
-   return YES;
+   [pool release];
+   return result;
 }
 
 
