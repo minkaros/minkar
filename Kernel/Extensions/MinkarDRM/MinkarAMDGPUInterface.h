@@ -149,6 +149,15 @@ enum {
 	kMinkarAMDGPUMethodCount
 };
 
+/* What the GPU may do with a buffer kMinkarAMDGPUMapBuffer maps, its fifth
+ * input: amdgpu's AMDGPU_VM_PAGE_* bits. Without it, read and write. The
+ * GCN cards' pages allow all three. */
+enum {
+	kMinkarAMDGPUMapReadable = 1 << 1,
+	kMinkarAMDGPUMapWriteable = 1 << 2,
+	kMinkarAMDGPUMapExecutable = 1 << 3
+};
+
 /* The type IOServiceOpen gives for a GPU still being brought up (Navi 23):
  * administrators' checks alone may open it, and only so. */
 #define kMinkarAMDGPUCheckClient	0x4e56

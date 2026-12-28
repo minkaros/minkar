@@ -348,7 +348,8 @@ MinkarAMDGPU::nvIsolationTest(CopyRing *r, const struct amd_nv_gart_layout *layo
 		/* The private page: the first client's alone. */
 		for (unsigned p = kPageSource; p < kNVClientPages - c; p++)
 			((volatile uint64_t *)page[c][3])[nv_vm_index(kNVClientAddress, 0) + p] =
-			    nv_vm_pte_vram(layout, at + p * 4096, p == kPageCommands);
+			    nv_vm_pte_vram(layout, at + p * 4096, NV_PTE_WRITEABLE |
+			    (p == kPageCommands ? NV_PTE_EXECUTABLE : 0));
 	}
 	OSSynchronizeIO();
 	writeReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL, 0);

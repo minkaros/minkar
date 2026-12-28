@@ -207,8 +207,11 @@ gemVA(int fd, struct drm_amdgpu_gem_va *va)
 		unmapRange(fd, conn, va->va_address, va->map_size);
 		/* FALLTHROUGH */
 	case AMDGPU_VA_OP_MAP: {
-		uint64_t in[4] = { va->handle, va->va_address, va->offset_in_bo, va->map_size };
-		err = kernError(IOConnectCallScalarMethod(conn, kMinkarAMDGPUMapBuffer, in, 4, NULL, NULL));
+		/* The permissions are the kernel's own bits; its caching and tiling
+		 * ones have nothing to say here. */
+		uint64_t in[5] = { va->handle, va->va_address, va->offset_in_bo, va->map_size,
+		    va->flags & (AMDGPU_VM_PAGE_READABLE | AMDGPU_VM_PAGE_WRITEABLE | AMDGPU_VM_PAGE_EXECUTABLE) };
+		err = kernError(IOConnectCallScalarMethod(conn, kMinkarAMDGPUMapBuffer, in, 5, NULL, NULL));
 		if (err == 0) {
 			pthread_mutex_lock(&sLock);
 			for (unsigned i = 0; i < MINKAR_MAPPINGS; i++)

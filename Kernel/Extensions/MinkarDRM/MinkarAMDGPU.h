@@ -105,9 +105,10 @@ public:
 	 * one made, VRAM mapped into it and out, and gone. */
 	IOReturn createVM(unsigned *vmid);
 	void destroyVM(unsigned vmid);
-	IOReturn vmMapVRAM(unsigned vmid, uint64_t va, uint64_t offset, uint64_t bytes);
+	/* access: kMinkarAMDGPUMap*. */
+	IOReturn vmMapVRAM(unsigned vmid, uint64_t va, uint64_t offset, uint64_t bytes, uint32_t access);
 	IOReturn vmMapSystem(unsigned vmid, uint64_t va, IOMemoryDescriptor *memory, uint64_t offset,
-	    uint64_t bytes);
+	    uint64_t bytes, uint32_t access);
 	void vmUnmap(unsigned vmid, uint64_t va, uint64_t bytes);
 	/* Into the framebuffer the display shows, at offset. */
 	IOReturn copyToScanout(uint64_t src, uint64_t offset, uint64_t bytes, uint64_t *ns);
@@ -135,7 +136,7 @@ private:
 	volatile uint64_t *vramPointer(uint64_t offset, uint64_t bytes);
 	void vmFlush(unsigned vmid);
 	IOReturn vmMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset,
-	    IOMemoryDescriptor *memory);
+	    IOMemoryDescriptor *memory, uint32_t access);
 	void gartSelfTest(struct MinkarAMDDMA *dma, IODeviceMemory *window, uint64_t region,
 	    uint64_t vramStart);
 	void setUpVRAM(uint32_t megabytes);
@@ -209,7 +210,7 @@ private:
 	IOReturn nvCreateVM(unsigned *vmid);
 	void nvDestroyVM(unsigned vmid);
 	IOReturn nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset, IOMemoryDescriptor *memory,
-	    bool commands = false);
+	    uint32_t access);
 	void nvUnmap(unsigned vmid, uint64_t va, uint64_t bytes);
 	bool gartOn() { return fGART.on || fNV != NULL; }
 	bool nvInterruptsOn(struct MinkarNVInterrupts *in);

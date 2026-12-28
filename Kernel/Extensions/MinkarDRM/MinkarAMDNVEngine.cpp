@@ -38,6 +38,7 @@
 #include <libkern/OSAtomic.h>
 #include "MinkarAMDGPU.h"
 #include "MinkarAMDNV.h"
+#include "MinkarAMDGPUInterface.h"
 #include "amd_nv_sdma.h"
 #include "amd_nv_gfx.h"
 #include "amd_nv_ih.h"
@@ -452,7 +453,7 @@ MinkarAMDGPU::nvGARTMap(uint32_t first, IOMemoryDescriptor *m, uint64_t *gpuAddr
 			nvGARTUnmap(first, i);
 			return false;
 		}
-		e->table[first + i] = nv_vm_pte_system(physical);
+		e->table[first + i] = nv_vm_pte_system(physical, NV_PTE_WRITEABLE);
 	}
 	if (!flushContext(e, 0)) {
 		nvGARTUnmap(first, pages);
@@ -589,11 +590,13 @@ MinkarAMDGPU::nvEntry(unsigned vmid, uint64_t va, bool make)
 	return p != NULL ? p + nv_vm_index(va, 0) : NULL;
 }
 
-/* memory's pages from offset, or VRAM's; commands: the GPU may run them. */
+/* memory's pages from offset, or VRAM's; access: kMinkarAMDGPUMap*. */
 IOReturn
 MinkarAMDGPU::nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset, IOMemoryDescriptor *memory,
-    bool commands)
+    uint32_t access)
 {
+	const uint64_t may = ((access & kMinkarAMDGPUMapWriteable) != 0 ? NV_PTE_WRITEABLE : 0) |
+	    ((access & kMinkarAMDGPUMapExecutable) != 0 ? NV_PTE_EXECUTABLE : 0);
 	IOReturn err = kIOReturnSuccess;
 
 	if (vmid == 0 || vmid >= 16 || !si_vm_range_ok(va, bytes))
@@ -607,9 +610,9 @@ MinkarAMDGPU::nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset,
 			if (physical == 0 || (physical & (kNVPage - 1)) != 0)
 				err = kIOReturnVMError;
 			else
-				pte = nv_vm_pte_system(physical);
+				pte = nv_vm_pte_system(physical, may);
 		} else
-			pte = nv_vm_pte_vram(&fNV->layout, offset + done, commands);
+			pte = nv_vm_pte_vram(&fNV->layout, offset + done, may);
 		volatile uint64_t *entry = err == kIOReturnSuccess ? nvEntry(vmid, va + done, true) : NULL;
 		if (entry != NULL)
 			*entry = pte;

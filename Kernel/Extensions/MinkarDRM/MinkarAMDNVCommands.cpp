@@ -35,6 +35,7 @@
 #include <IOKit/IOLib.h>
 #include "MinkarAMDGPU.h"
 #include "MinkarAMDNV.h"
+#include "MinkarAMDGPUInterface.h"
 #include "amd_nv_sdma.h"
 
 #define LOG(fmt, ...)	IOLog("MinkarAMDGPU: commands: " fmt "\n", ##__VA_ARGS__)
@@ -54,9 +55,11 @@ MinkarAMDGPU::nvMakeTestClients(MinkarNVTestClient *client)
 			err = createBuffer(kTestPages * 4096, &t->offset);
 		t->made = err == kIOReturnSuccess;
 		if (err == kIOReturnSuccess)
-			err = nvMap(t->vmid, kNVTestAddress, 4096, t->offset, NULL, true);
+			err = nvMap(t->vmid, kNVTestAddress, 4096, t->offset, NULL,
+			    kMinkarAMDGPUMapReadable | kMinkarAMDGPUMapWriteable | kMinkarAMDGPUMapExecutable);
 		if (err == kIOReturnSuccess)
-			err = nvMap(t->vmid, kNVTestAddress + 4096, (kTestPages - 1) * 4096, t->offset + 4096, NULL);
+			err = nvMap(t->vmid, kNVTestAddress + 4096, (kTestPages - 1) * 4096, t->offset + 4096, NULL,
+			    kMinkarAMDGPUMapReadable | kMinkarAMDGPUMapWriteable);
 		for (unsigned p = 0; err == kIOReturnSuccess && p < kTestPages; p++) {
 			t->page[p] = (volatile uint32_t *)vramPointer(t->offset + p * 4096, 4096);
 			if (t->page[p] == NULL)

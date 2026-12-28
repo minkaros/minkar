@@ -218,7 +218,7 @@ MinkarAMDUserClient::externalMethod(uint32_t selector, IOExternalMethodArguments
 		{ (IOExternalMethodAction)&sI2C, 4, 0, 3, 0 },
 		{ (IOExternalMethodAction)&sModeSet, 2, 0, 6, 0 },
 		{ (IOExternalMethodAction)&sSubmitGFX, 3, 0, 1, 0 },
-		{ (IOExternalMethodAction)&sMapBuffer, 4, 0, 0, 0 },
+		{ (IOExternalMethodAction)&sMapBuffer, kIOUCVariableStructureSize, 0, 0, 0 },
 		{ (IOExternalMethodAction)&sUnmapBuffer, 1, 0, 0, 0 },
 		{ (IOExternalMethodAction)&sSubmitGFXVM, 2, 0, 2, 0 },
 		{ (IOExternalMethodAction)&sCreateHidden, 1, 0, 2, 0 },
@@ -384,6 +384,12 @@ MinkarAMDUserClient::sMapBuffer(OSObject *target, void *, IOExternalMethodArgume
 	const uint64_t *in = args->scalarInput;
 	IOReturn err = kIOReturnSuccess;
 
+	if (args->scalarInputCount != 4 && args->scalarInputCount != 5)
+		return kIOReturnBadArgument;
+	uint64_t access = args->scalarInputCount == 5 ? in[4] : kMinkarAMDGPUMapReadable | kMinkarAMDGPUMapWriteable;
+	if ((access & kMinkarAMDGPUMapReadable) == 0 || (access & ~(uint64_t)(kMinkarAMDGPUMapReadable |
+	    kMinkarAMDGPUMapWriteable | kMinkarAMDGPUMapExecutable)) != 0)
+		return kIOReturnBadArgument;
 	IOLockLock(me->fLock);
 	Buffer *b = me->buffer(in[0]);
 	uint64_t va = in[1], offset = in[2], bytes = in[3];
@@ -409,9 +415,9 @@ MinkarAMDUserClient::sMapBuffer(OSObject *target, void *, IOExternalMethodArgume
 	/* System and imported buffers by their pages; VRAM ones (shared ones
 	 * too) by their offset. */
 	if (err == kIOReturnSuccess)
-		err = b->system != NULL ? me->fGPU->vmMapSystem(me->fVMID, va, b->system, offset, bytes) :
-		    b->imported != NULL ? me->fGPU->vmMapSystem(me->fVMID, va, b->imported, offset, bytes) :
-		    me->fGPU->vmMapVRAM(me->fVMID, va, b->offset + offset, bytes);
+		err = b->system != NULL ? me->fGPU->vmMapSystem(me->fVMID, va, b->system, offset, bytes, (uint32_t)access) :
+		    b->imported != NULL ? me->fGPU->vmMapSystem(me->fVMID, va, b->imported, offset, bytes, (uint32_t)access) :
+		    me->fGPU->vmMapVRAM(me->fVMID, va, b->offset + offset, bytes, (uint32_t)access);
 	if (err == kIOReturnSuccess) {
 		me->fMappings[slot].va = va;
 		me->fMappings[slot].bytes = bytes;

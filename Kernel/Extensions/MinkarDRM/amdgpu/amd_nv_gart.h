@@ -253,22 +253,24 @@ nv_vm_set_base(const struct amd_nv_io *io, const struct amd_nv_hub *h, const str
 	    (uint32_t)(base >> 32));
 }
 
-/* A page of VRAM for a client, by its offset in VRAM; uncached. One that
- * holds commands is executable. */
+/* What a client may do with a page of its own: always read it, and write it
+ * or run it (commands, shaders) as access says. */
+#define NV_PTE_ACCESS		(NV_PTE_WRITEABLE | NV_PTE_EXECUTABLE)
+
+/* A page of VRAM for a client, by its offset in VRAM; uncached. */
 static inline uint64_t
-nv_vm_pte_vram(const struct amd_nv_gart_layout *l, uint64_t offset, bool executable)
+nv_vm_pte_vram(const struct amd_nv_gart_layout *l, uint64_t offset, uint64_t access)
 {
 	return ((offset + l->vram_offset) & 0x0000fffffffff000ull) | NV_PTE_VALID | NV_PTE_READABLE |
-	    NV_PTE_WRITEABLE | (executable ? NV_PTE_EXECUTABLE : 0) | NV_PTE_MTYPE(NV_MTYPE_UC);
+	    (access & NV_PTE_ACCESS) | NV_PTE_MTYPE(NV_MTYPE_UC);
 }
 
-/* A page of system memory for a client, by its physical address: snooped,
- * and never commands. */
+/* A page of system memory for a client, by its physical address: snooped. */
 static inline uint64_t
-nv_vm_pte_system(uint64_t physical)
+nv_vm_pte_system(uint64_t physical, uint64_t access)
 {
 	return (physical & 0x0000fffffffff000ull) | NV_PTE_VALID | NV_PTE_SYSTEM | NV_PTE_SNOOPED |
-	    NV_PTE_READABLE | NV_PTE_WRITEABLE | NV_PTE_MTYPE(NV_MTYPE_UC);
+	    NV_PTE_READABLE | (access & NV_PTE_ACCESS) | NV_PTE_MTYPE(NV_MTYPE_UC);
 }
 
 /* The offset in VRAM of the table a directory's entry names; ~0 for none. */

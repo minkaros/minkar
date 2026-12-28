@@ -1349,31 +1349,31 @@ MinkarAMDGPU::destroyVM(unsigned vmid)
 
 /* VRAM at offset (page aligned, bytes of it) at va in the context. */
 IOReturn
-MinkarAMDGPU::vmMapVRAM(unsigned vmid, uint64_t va, uint64_t offset, uint64_t bytes)
+MinkarAMDGPU::vmMapVRAM(unsigned vmid, uint64_t va, uint64_t offset, uint64_t bytes, uint32_t access)
 {
 	if ((offset & (kSIGPUPage - 1)) != 0)
 		return kIOReturnBadArgument;
-	return vmMap(vmid, va, bytes, offset, NULL);
+	return vmMap(vmid, va, bytes, offset, NULL, access);
 }
 
 /* Prepared (wired) system memory, bytes of it from offset, at va. */
 IOReturn
 MinkarAMDGPU::vmMapSystem(unsigned vmid, uint64_t va, IOMemoryDescriptor *memory, uint64_t offset,
-    uint64_t bytes)
+    uint64_t bytes, uint32_t access)
 {
 	if (memory == NULL || offset > memory->getLength() || bytes > memory->getLength() - offset)
 		return kIOReturnBadArgument;
-	return vmMap(vmid, va, bytes, offset, memory);
+	return vmMap(vmid, va, bytes, offset, memory, access);
 }
 
 /* Pages at va: VRAM from offset, or memory's pages from offset when it is
  * given. */
 IOReturn
 MinkarAMDGPU::vmMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset,
-    IOMemoryDescriptor *memory)
+    IOMemoryDescriptor *memory, uint32_t access)
 {
 	if (fNV != NULL)
-		return nvMap(vmid, va, bytes, offset, memory);
+		return nvMap(vmid, va, bytes, offset, memory, access);
 	if (vmid == 0 || vmid >= kSIVMContexts || !si_vm_range_ok(va, bytes))
 		return kIOReturnBadArgument;
 	IOLockLock(fDMALock);
