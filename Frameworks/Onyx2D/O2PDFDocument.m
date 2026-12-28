@@ -15,6 +15,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2PDFString.h>
 #import <Onyx2D/O2PDFScanner.h>
 
+#import <objc/runtime.h>
+#import <Foundation/NSHashTable.h>
+#import <Foundation/NSValue.h>
 #import <limits.h>
 #import <stdio.h>
 #import <string.h>
@@ -90,67 +93,79 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return result;
 }
 
--(int)pageCount {
-   O2PDFInteger result;
-   
-   if(![[self pagesRoot] getIntegerForKey:"Count" value:&result])
-    return 0;
-    
+/* Minkar: the pages are the leaves of the page tree, found once and kept
+   with the document. /Count was taken as the number of pages as it came:
+   negative it was a huge size_t, and 2^31-1 had a reader make a place
+   for each of them; a Pages node among its own descendants recursed
+   without end, and each page was looked for from the root, n*n/2 visits
+   for a document of n pages. Each node is visited once, without
+   recursion; the walk stops at a kid that is neither Page nor Pages, as
+   the lookup did. */
+static char O2PDFDocumentPagesKey;
+
+static NSArray *O2PDFDocumentPages(O2PDFDocument *self){
+   NSArray *result=objc_getAssociatedObject(self,&O2PDFDocumentPagesKey);
+
+   if(result==nil){
+    NSMutableArray  *pages=[NSMutableArray array];
+    NSMutableArray  *kidsStack=[NSMutableArray array];
+    NSMutableArray  *indexStack=[NSMutableArray array];
+    NSHashTable     *visited=NSCreateHashTable(NSNonOwnedPointerHashCallBacks,0);
+    O2PDFDictionary *root=[self pagesRoot];
+    O2PDFArray      *kids;
+
+    if(root!=nil && [root getArrayForKey:"Kids" value:&kids]){
+     NSHashInsert(visited,root);
+     [kidsStack addObject:kids];
+     [indexStack addObject:[NSNumber numberWithUnsignedInteger:0]];
+    }
+    while([kidsStack count]>0){
+     O2PDFArray      *array=[kidsStack lastObject];
+     NSUInteger       i=[[indexStack lastObject] unsignedIntegerValue];
+     O2PDFDictionary *check;
+     const char      *type;
+
+     if(i>=[array count]){
+      [kidsStack removeLastObject];
+      [indexStack removeLastObject];
+      continue;
+     }
+     [indexStack replaceObjectAtIndex:[indexStack count]-1 withObject:[NSNumber numberWithUnsignedInteger:i+1]];
+
+     if(![array getDictionaryAtIndex:i value:&check] || ![check getNameForKey:"Type" value:&type])
+      break;
+     if(strcmp(type,"Page")==0)
+      [pages addObject:check];
+     else if(strcmp(type,"Pages")==0){
+      if(NSHashGet(visited,check)!=NULL || ![check getArrayForKey:"Kids" value:&kids])
+       continue;
+      NSHashInsert(visited,check);
+      [kidsStack addObject:kids];
+      [indexStack addObject:[NSNumber numberWithUnsignedInteger:0]];
+     }
+     else
+      break;
+    }
+    NSFreeHashTable(visited);
+    objc_setAssociatedObject(self,&O2PDFDocumentPagesKey,pages,OBJC_ASSOCIATION_RETAIN);
+    result=pages;
+   }
    return result;
 }
 
--(O2PDFPage *)pageAtNumber:(int)pageNumber pages:(O2PDFDictionary *)pages pagesOffset:(int)pagesOffset {
-   O2PDFArray  *kids;
-   O2PDFInteger i,kidsCount,pageCount;
-   
-   if(![pages getArrayForKey:"Kids" value:&kids])
-    return nil;
+-(int)pageCount {
+   NSUInteger count=[O2PDFDocumentPages(self) count];
 
-   if(![pages getIntegerForKey:"Count" value:&pageCount])
-    return nil;
-
-   kidsCount=[kids count];
-   for(i=0;i<kidsCount;i++){
-    O2PDFDictionary *check;
-    const char      *type;
-        
-    if(![kids getDictionaryAtIndex:i value:&check])
-     return nil;
-
-    if(![check getNameForKey:"Type" value:&type])
-     return nil;
-    
-    if(strcmp(type,"Page")==0){
-     if(pagesOffset==pageNumber)
-      return [O2PDFPage pdfPageWithDocument:self pageNumber:pageNumber dictionary:check];
-      
-     pagesOffset++;
-    }
-    else if(strcmp(type,"Pages")==0){
-     O2PDFPage *checkPage=[self pageAtNumber:pageNumber pages:check pagesOffset:pagesOffset];
-     
-     if(checkPage!=nil)
-      return checkPage;
-     else {
-      O2PDFInteger checkCount;
-     
-      if(![check getIntegerForKey:"Count" value:&checkCount])
-       return nil;
-     
-      pagesOffset+=checkCount;
-     }
-    }
-    else
-     return nil;
-   }
-   return nil;
+   return (count>INT_MAX)?INT_MAX:(int)count;
 }
 
 -(O2PDFPage *)pageAtNumber:(int)pageNumber {
-   O2PDFDictionary *pages=[self pagesRoot];
-   O2PDFPage       *page=[self pageAtNumber:pageNumber-1 pages:pages pagesOffset:0];
+   NSArray *pages=O2PDFDocumentPages(self);
 
-   return page;
+   if(pageNumber<1 || (NSUInteger)pageNumber>[pages count])
+    return nil;
+
+   return [O2PDFPage pdfPageWithDocument:self pageNumber:pageNumber-1 dictionary:[pages objectAtIndex:pageNumber-1]];
 }
 
 -(void)getVersionMajor:(int *)major minor:(int *)minor {
