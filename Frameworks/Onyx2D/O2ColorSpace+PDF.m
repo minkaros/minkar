@@ -8,6 +8,37 @@
 #import <Onyx2D/O2PDFDictionary.h>
 #import <Onyx2D/O2Function+PDF.h>
 
+/* Minkar: the family of a color space array ([/Indexed ...] and the
+   like), or NULL for a name or anything else. A space's base or
+   alternate is checked by family before it is read: a space naming
+   itself as its base, or a chain of them, recursed without end and ran
+   out of stack. With the families ISO 32000-1 allows there (8.6.6.3 for
+   Indexed's base, 8.6.6.4 and 8.6.6.5 for an alternate) a space is at
+   most three deep: Indexed, then Separation or DeviceN, then a device or
+   CIE-based space. */
+static const char *O2PDFColorSpaceFamily(O2PDFObject *object) {
+   O2PDFArray *array;
+   const char *family;
+
+   if(![object checkForType:kO2PDFObjectTypeArray value:&array])
+    return NULL;
+   if(![array getNameAtIndex:0 value:&family])
+    return NULL;
+   return family;
+}
+
+static BOOL O2PDFColorSpaceFamilyIsSpecial(O2PDFObject *object,BOOL separationAllowed) {
+   const char *family=O2PDFColorSpaceFamily(object);
+
+   if(family==NULL)
+    return NO;
+   if(strcmp(family,"Indexed")==0 || strcmp(family,"Pattern")==0)
+    return YES;
+   if(!separationAllowed && (strcmp(family,"Separation")==0 || strcmp(family,"DeviceN")==0))
+    return YES;
+   return NO;
+}
+
 /* Minkar: a Separation or DeviceN space's tint transform (ISO 32000-1,
    8.6.6.4 and 8.6.6.5): a function of as many inputs as the space has
    components and as many outputs as its alternate space, which is a
@@ -119,6 +150,10 @@ static O2Function *O2ColorSpaceCreateTintTransform(O2PDFObject *tintObject,O2Col
       return nil;
      }
 
+     if(O2PDFColorSpaceFamilyIsSpecial(baseObject,YES)){
+      NSLog(@"Indexed color space base is Indexed or Pattern");
+      return nil;
+     }
      if((baseColorSpace=[O2ColorSpace createColorSpaceFromPDFObject:baseObject])==NULL){
       NSLog(@"Indexed color space invalid base %@",baseObject);
       return nil;
@@ -207,6 +242,10 @@ static O2Function *O2ColorSpaceCreateTintTransform(O2PDFObject *tintObject,O2Col
       return nil;
      }
      
+     if(O2PDFColorSpaceFamilyIsSpecial(alternateDictionary,NO)){
+      O2PDFError(__FILE__,__LINE__,@"alternateSpace is a special color space");
+      return nil;
+     }
      O2ColorSpaceRef alternateSpace=[self createColorSpaceFromPDFObject:alternateDictionary];
      O2Function     *tintFunction=O2ColorSpaceCreateTintTransform(tintObject,alternateSpace,1);
 
@@ -259,6 +298,10 @@ static O2Function *O2ColorSpaceCreateTintTransform(O2PDFObject *tintObject,O2Col
  
      cStringNames[i]=NULL;
 
+     if(O2PDFColorSpaceFamilyIsSpecial(alternateDictionary,NO)){
+      O2PDFError(__FILE__,__LINE__,@"alternateSpace is a special color space");
+      return nil;
+     }
      O2ColorSpaceRef alternateSpace=[self createColorSpaceFromPDFObject:alternateDictionary];
      O2Function     *tintFunction=O2ColorSpaceCreateTintTransform(tintObject,alternateSpace,count);
 
