@@ -1,0 +1,16 @@
+The swapchain's copies go to the application's queue where the driver has
+no SDMA rings: RADV made a private SDMA queue on every GFX9 and later GPU,
+and its submissions, limited to 0 command buffers, never ended.
+
+--- a/src/amd/vulkan/radv_wsi.c
++++ b/src/amd/vulkan/radv_wsi.c
+@@ -52,7 +52,8 @@
+       return &device->private_sdma_queue->vk;
+    }
+ 
+-   if (pdev->info.gfx_level >= GFX9 && !(instance->debug_flags & RADV_DEBUG_NO_DMA_BLIT)) {
++   if (pdev->info.gfx_level >= GFX9 && pdev->info.ip[AMD_IP_SDMA].num_queues > 0 &&
++       !(instance->debug_flags & RADV_DEBUG_NO_DMA_BLIT)) {
+ 
+       uint32_t queue_family_index = pdev->num_queues;
+       for (uint32_t i = 0; i < pdev->num_queues; i++) {
