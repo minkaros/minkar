@@ -106,6 +106,9 @@ main(void)
 		check(hasExtension(dext, dn, VK_KHR_SWAPCHAIN_EXTENSION_NAME), "a device, with VK_KHR_swapchain", detail);
 	}
 
+	if (n == 0)
+		return failures;
+
 	/* A buffer the first device fills (the command processor's DMA). */
 	float prio = 1.0f;
 	VkDeviceQueueCreateInfo qci = { VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, 0, 1, &prio };
