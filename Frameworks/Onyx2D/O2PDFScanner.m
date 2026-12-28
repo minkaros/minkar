@@ -690,6 +690,7 @@ BOOL O2PDFScanInteger(const char *bytes,unsigned length,O2PDFInteger position,O2
 BOOL O2PDFParseObject(const char *bytes,unsigned length,O2PDFInteger position,O2PDFInteger *lastPosition,O2PDFObject **objectp,O2PDFxref *xref) {
    NSMutableArray *stack=nil;
    O2PDFObject    *check;
+   unsigned        depth=0;
    
    debugTrace(bytes,length,position,@"O2PDFParseObject");
    while(YES) {
@@ -726,6 +727,13 @@ BOOL O2PDFParseObject(const char *bytes,unsigned length,O2PDFInteger position,O2
      case O2PDFObjectTypeMark_dictionary_open:
        if(stack==nil)
         stack=[NSMutableArray array];
+       /* Minkar: arrays and dictionaries at most 256 inside one another.
+          The parse keeps its own stack, but what reads, draws, writes or
+          releases the object goes down it by recursion, one call per
+          level: a few bytes of [ nested a hundred thousand deep ran out
+          of stack there. A file nests a handful. */
+       if(++depth>256)
+        return debugError(bytes,length,position,@"arrays and dictionaries nested more than 256 deep");
        [stack addObject:check];
        break;
 
@@ -751,6 +759,7 @@ BOOL O2PDFParseObject(const char *bytes,unsigned length,O2PDFInteger position,O2
         
        [stack removeObjectsInRange:remove];
        [stack addObject:array];
+       depth--;
 
        if([stack count]==1){
         *objectp=(O2PDFObject *)array;
@@ -775,6 +784,7 @@ BOOL O2PDFParseObject(const char *bytes,unsigned length,O2PDFInteger position,O2
          else {
           [stack removeLastObject];
           [stack addObject:dictionary];
+          depth--;
           break;
          }
         }
