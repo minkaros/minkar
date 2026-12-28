@@ -63,8 +63,9 @@ bool
 MinkarAMDUserClient::start(IOService *provider)
 {
 	fGPU = OSDynamicCast(MinkarAMDGPU, provider);
-	/* A GPU still being brought up: its checks alone. */
-	if (fGPU != NULL && fGPU->checksOnly() && !(fAdministrator && fType == kMinkarAMDGPUCheckClient))
+	/* A GPU still being brought up: administrators' checks and the window
+	 * server (fEntitled), no other program. */
+	if (fGPU != NULL && fGPU->checksOnly() && !(fEntitled && fType == kMinkarAMDGPUCheckClient))
 		return false;
 	return fGPU != NULL && super::start(provider);
 }

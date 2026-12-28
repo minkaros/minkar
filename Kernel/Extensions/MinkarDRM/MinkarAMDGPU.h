@@ -115,8 +115,8 @@ public:
 	/* The display shows bytes of VRAM at offset from its next vertical
 	 * blank (0, 0: its framebuffer again); ns: how long it took. */
 	IOReturn flip(uint64_t offset, uint64_t bytes, uint64_t *ns);
-	/* Navi 23's clients are its checks alone, for now: administrators
-	 * that open it with kMinkarAMDGPUCheckClient. */
+	/* Navi 23's clients, for now: administrators and the window server,
+	 * who open it with kMinkarAMDGPUCheckClient. */
 	bool checksOnly() { return fNavi23; }
 
 private:

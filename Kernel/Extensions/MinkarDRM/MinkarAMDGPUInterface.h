@@ -159,7 +159,8 @@ enum {
 };
 
 /* The type IOServiceOpen gives for a GPU still being brought up (Navi 23):
- * administrators' checks alone may open it, and only so. */
+ * administrators and programs with the gpu-client entitlement may open it,
+ * and only so. */
 #define kMinkarAMDGPUCheckClient	0x4e56
 
 /* The entitlement that lets a program present into the display's
