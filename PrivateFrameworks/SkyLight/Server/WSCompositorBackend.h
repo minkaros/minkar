@@ -58,6 +58,8 @@
 - (void)beginFrame:(pixman_region32_t *)damage;
 /* Opaque black (a shielding window). */
 - (void)fillBlackX:(int)x y:(int)y width:(int)width height:(int)height;
+/* A premultiplied ARGB colour over what is drawn (a sheet's dim). */
+- (void)fillColor:(uint32_t)argb x:(int)x y:(int)y width:(int)width height:(int)height;
 /* A window's drop shadow, under a window at (x, y) of this size, faded with
  * the window's alpha. */
 - (void)drawShadowX:(int)x y:(int)y width:(int)width height:(int)height alpha:(double)alpha;

@@ -259,6 +259,20 @@ SLSSetWindowParent(SLSWindowID child, SLSWindowID parent, int32_t place)
 }
 
 int
+SLSSetWindowSheet(SLSWindowID sheet, SLSWindowID parent, const SLSSheetStyle *style)
+{
+	int32_t result = kSLSErrorFailure;
+	mach_port_t server = SLSServerPort();
+	SLSSheetStyle none = { 0 };
+
+	if (server == MACH_PORT_NULL ||
+	    ws_window_set_sheet(server, sheet, parent, style != NULL ? *style : none,
+	    &result) != KERN_SUCCESS)
+		return kSLSErrorFailure;
+	return result;
+}
+
+int
 SLSSetWindowShadow(SLSWindowID window, int hasShadow)
 {
 	int32_t result = kSLSErrorFailure;

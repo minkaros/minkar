@@ -22,6 +22,8 @@
 		<string>0.878 0.878 0.878</string>
 		<key>MinkarProgressColor</key>
 		<string>0.475 0.475 0.475</string>
+		<key>MinkarSheetDimColor</key>
+		<string>0 0 0 0.32</string>
 		<key>MinkarSidebarSelectionColor</key>
 		<string>0.192 0.404 0.627</string>
 		<key>MinkarSliderFillColor</key>
@@ -95,6 +97,8 @@
 		<string>0.878 0.878 0.878</string>
 		<key>MinkarProgressColor</key>
 		<string>0.463 0.463 0.463</string>
+		<key>MinkarSheetDimColor</key>
+		<string>0 0 0 0.18</string>
 		<key>MinkarSidebarSelectionColor</key>
 		<string>0.192 0.404 0.620</string>
 		<key>MinkarSliderFillColor</key>
@@ -147,6 +151,17 @@
 		<string>0.851 0.851 0.851</string>
 		<key>windowFrameTextColor</key>
 		<string>0.259 0.255 0.267</string>
+	</dict>
+	<key>Motion</key>
+	<dict>
+		<key>SheetCloseMilliseconds</key>
+		<integer>120</integer>
+		<key>SheetOpenMilliseconds</key>
+		<integer>180</integer>
+		<key>SheetReducedMotionMilliseconds</key>
+		<integer>80</integer>
+		<key>SheetStartScale</key>
+		<real>0.96</real>
 	</dict>
 </dict>
 </plist>

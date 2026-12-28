@@ -76,6 +76,7 @@ extern const float NSWindowTitleHeight;	/* NSThemeFrame.m */
 #import <AppKit/NSControl.h>
 #import <AppKit/NSOpenGLView.h>
 #import <AppKit/NSDocument.h>
+#import <AppKit/NSWorkspace.h>
 #include <SkyLight/SkyLight.h>
 #import "O2Context_builtin_FT.h"
 #import <objc/runtime.h>
@@ -3936,6 +3937,40 @@ static NSMutableSet *hiddenByHide;
 
 void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *left,CGFloat *bottom,CGFloat *right);
 
+NSColor *_NSAtlasAppearanceColor(NSString *key);
+double _NSAtlasMotionValue(NSString *key, double fallback);
+
+/* How the window server shows a sheet (Atlas's, 23 Dec 2026): a card over
+   its window, which it dims with AtlasAppearance.plist's
+   MinkarSheetDimColor for the appearance shown; it fades in and grows a
+   little in the plist's times (only fades, faster, to reduce motion). */
+static SLSSheetStyle sheetStyle(void) {
+   SLSSheetStyle style;
+   BOOL reduce=[[NSWorkspace sharedWorkspace] accessibilityDisplayShouldReduceMotion];
+   NSColor *dim=[_NSAtlasAppearanceColor(@"MinkarSheetDimColor") colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+
+   memset(&style, 0, sizeof(style));
+   if(dim!=nil){
+    CGFloat a=MAX(0, MIN(1, [dim alphaComponent]));
+    uint32_t A=(uint32_t)lround(a*255);
+    uint32_t R=(uint32_t)lround(MAX(0, MIN(1, [dim redComponent]))*a*255);
+    uint32_t G=(uint32_t)lround(MAX(0, MIN(1, [dim greenComponent]))*a*255);
+    uint32_t B=(uint32_t)lround(MAX(0, MIN(1, [dim blueComponent]))*a*255);
+    style.dimColor=(A<<24)|(R<<16)|(G<<8)|B;
+   }
+   if(reduce){
+    uint32_t ms=(uint32_t)MAX(0, _NSAtlasMotionValue(@"SheetReducedMotionMilliseconds", 80));
+    style.openMillis=ms;
+    style.closeMillis=ms;
+    style.flags=kSLSSheetReduceMotion;
+   } else {
+    style.openMillis=(uint32_t)MAX(0, _NSAtlasMotionValue(@"SheetOpenMilliseconds", 180));
+    style.closeMillis=(uint32_t)MAX(0, _NSAtlasMotionValue(@"SheetCloseMilliseconds", 120));
+   }
+   style.startScale=(uint32_t)lround(MAX(0, MIN(1, _NSAtlasMotionValue(@"SheetStartScale", 0.96)))*1000);
+   return style;
+}
+
 -(void)_setSheetOrigin {
    NSWindow *sheet=[_sheetContext sheet];
    NSRect    sheetFrame=[sheet frame];
@@ -3954,14 +3989,20 @@ void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *
     CGNativeBorderFrameWidthsForStyle(_styleMask & ~NSWindowStyleMaskFullSizeContentView, &titleTop, &left, &bottom, &right);
     top=NSMaxY(frame)-MAX(titleTop, _titlebarHeight);
    }
+   /* Atlas's card (23 Dec 2026): centered over the content area below
+      the bars, or just under them when it is taller than that area. */
+   CGFloat room=top-NSMinY(frame);
+   origin.y=(sheetFrame.size.height<=room)?NSMinY(frame)+floor((room-sheetFrame.size.height)/2):
+      top-sheetFrame.size.height;
    /* The delegate may move it (window:willPositionSheet:usingRect:, in
-      the window's coordinates): the sheet hangs from the rect's origin. */
+      the window's coordinates): given another rect, the sheet hangs from
+      its origin. */
    if([_delegate respondsToSelector:@selector(window:willPositionSheet:usingRect:)]){
-    NSRect at=NSMakeRect(0, top-frame.origin.y, frame.size.width, 0);
-    at=[_delegate window:self willPositionSheet:sheet usingRect:at];
-    top=frame.origin.y+at.origin.y;
+    NSRect proposed=NSMakeRect(0, top-frame.origin.y, frame.size.width, 0);
+    NSRect at=[_delegate window:self willPositionSheet:sheet usingRect:proposed];
+    if(!NSEqualRects(at, proposed))
+     origin.y=frame.origin.y+at.origin.y-sheetFrame.size.height;
    }
-   origin.y=top-sheetFrame.size.height;
    origin.x=frame.origin.x+floor((frame.size.width-sheetFrame.size.width)/2);
 
    [sheet setFrameOrigin:origin];
@@ -3994,7 +4035,10 @@ void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *
    [self _setSheetOrigin];
    sheetFrame = [sheet frame];
 
-   /* A sheet is a child window over the title bar's bottom edge. */
+   /* A sheet is a child window over its window, which the window server
+      dims; told before it is ordered in, so it opens animated. */
+   SLSSheetStyle style=sheetStyle();
+   SLSSetWindowSheet(slsWindowFor([sheet windowNumber]), slsWindowFor(_number), &style);
    [sheet orderWindow:NSWindowAbove relativeTo:_number];
    SLSSetWindowParent(slsWindowFor([sheet windowNumber]), slsWindowFor(_number),
        kSLSOrderAbove);
@@ -4024,8 +4068,11 @@ void CGNativeBorderFrameWidthsForStyle(unsigned styleMask,CGFloat *top,CGFloat *
 
     BOOL      wasKey = [sheet isKeyWindow];
 
-    SLSSetWindowParent(slsWindowFor([sheet windowNumber]), 0, 0);
+    /* Ordered out while still a sheet: the window server closes it from
+       a copy of its picture, the app does not wait. */
     [sheet orderWindow:NSWindowOut relativeTo:0];
+    SLSSetWindowParent(slsWindowFor([sheet windowNumber]), 0, 0);
+    SLSSetWindowSheet(slsWindowFor([sheet windowNumber]), 0, NULL);
     /* The keys go back to the window the sheet was on. */
     if(wasKey && [self isVisible])
      [self makeKeyWindow];

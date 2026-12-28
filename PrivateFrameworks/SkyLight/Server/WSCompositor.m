@@ -42,6 +42,13 @@
 @end
 
 @implementation WSFrameItem
+- (instancetype)init
+{
+	if ((self = [super init]) != nil)
+		_scale = 1;
+	return self;
+}
+
 - (void)dealloc
 {
 	if (_layerNotify != MACH_PORT_NULL)
@@ -651,6 +658,20 @@ backendClass(void)
 		WSSurface *surface = item.surface;
 		if (surface == nil || !surface.committed || item.alpha <= 0)
 			continue;
+		/* A sheet opening or closing: its picture and its shadow scaled
+		 * about its centre, faded; its layers wait until it is shown. */
+		if (item.scale != 1) {
+			int w = (int)lround(surface.width * item.scale);
+			int h = (int)lround(surface.height * item.scale);
+			int sx = x + ((int)surface.width - w) / 2, sy = y + ((int)surface.height - h) / 2;
+			if (w <= 0 || h <= 0)
+				continue;
+			if (item.shadow)
+				[_backend drawShadowX:sx y:sy width:w height:h alpha:item.alpha];
+			[_backend drawSurface:surface x:sx y:sy width:w height:h flipped:NO
+			    clip:(SLSIntRect){ sx, sy, w, h } alpha:item.alpha];
+			continue;
+		}
 		/* The shadow first, black through its mask, faded with the
 		 * window's alpha. */
 		if (item.shadow)
@@ -694,6 +715,22 @@ backendClass(void)
 		if (layer != nil)
 			[_backend drawSurface:layer x:x + item.layerRect.x y:y + item.layerRect.y
 			    alpha:item.alpha];
+		/* Under a sheet: dimmed, all of it (its title bar and toolbar
+		 * too), inside its rounded shape. */
+		if (item.dimColor != 0) {
+			int w = (int)ceil(item.frame.width), h = (int)ceil(item.frame.height);
+			pixman_region32_t dim;
+			if (item.rounded)
+				roundedShape(&dim, x, y, w, h);
+			else
+				pixman_region32_init_rect(&dim, x, y, (unsigned)w, (unsigned)h);
+			int ndim = 0;
+			pixman_box32_t *db = pixman_region32_rectangles(&dim, &ndim);
+			for (int k = 0; k < ndim; k++)
+				[_backend fillColor:item.dimColor x:db[k].x1 y:db[k].y1
+				    width:db[k].x2 - db[k].x1 height:db[k].y2 - db[k].y1];
+			pixman_region32_fini(&dim);
+		}
 	}
 	[_backend endWindows];
 

@@ -68,7 +68,8 @@ typedef struct {
 } WSComposeOp;
 _Static_assert(sizeof(WSComposeOp) == 80, "compose.comp's push constants");
 
-enum { kFillBlack = 0, kOver = 1, kShadow = 2, kCopy = 3, kCopyTable = 4, kOverScaled = 5 };
+enum { kFillBlack = 0, kOver = 1, kShadow = 2, kCopy = 3, kCopyTable = 4, kOverScaled = 5,
+	kFillOver = 6 };
 
 /* What the loader gives, found once by name. */
 #define WS_VK_FUNCTIONS(X) \
@@ -764,6 +765,13 @@ hasExtension(const VkExtensionProperties *list, uint32_t n, const char *name)
 {
 	WSComposeOp op = { .dst = _frame->_address, .rect = { x, y, width, height },
 	    .dstStride = _rowBytes / 4, .mode = kFillBlack };
+	[self run:op];
+}
+
+- (void)fillColor:(uint32_t)argb x:(int)x y:(int)y width:(int)width height:(int)height
+{
+	WSComposeOp op = { .dst = _frame->_address, .rect = { x, y, width, height },
+	    .dstStride = _rowBytes / 4, .mode = kFillOver, .alpha = argb };
 	[self run:op];
 }
 

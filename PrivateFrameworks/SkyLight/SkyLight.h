@@ -48,7 +48,7 @@ extern "C" {
 #define kSLSServiceName		"org.minkar.WindowServer"
 
 /* The interface version both sides are built for. */
-#define kSLSInterfaceVersion	31
+#define kSLSInterfaceVersion	32
 
 typedef int32_t SLSConnectionID;
 
@@ -483,6 +483,30 @@ int SLSCopyWindowImage(SLSWindowID window, uint8_t **pixels, uint32_t *width,
  * detaches its children.
  */
 int SLSSetWindowParent(SLSWindowID child, SLSWindowID parent, int32_t place);
+
+/*
+ * Sheets (interface version 32): a child window shown as a sheet of its
+ * parent. While it is on the screen the server dims the whole parent with
+ * dimColor, and it animates both itself: when the sheet is first drawn,
+ * the dim fades in and the sheet fades and grows from startScale to its
+ * size in openMillis; when the sheet is ordered out, both go back in
+ * closeMillis, from a copy of its last picture (the app need not wait).
+ * An order out during the opening starts from where it is. The app is
+ * never asked to draw a step. parent 0: no longer a sheet, at once.
+ */
+enum {
+	/* No growing, only a fade (the reduce motion preference). */
+	kSLSSheetReduceMotion	= 1 << 0,
+};
+typedef struct {
+	uint32_t dimColor;	/* premultiplied ARGB over the parent; 0 none */
+	uint32_t openMillis;
+	uint32_t closeMillis;
+	uint32_t startScale;	/* thousandths: 960 grows from 96 % */
+	uint32_t flags;		/* kSLSSheet* */
+	uint32_t reserved;
+} SLSSheetStyle;
+int SLSSetWindowSheet(SLSWindowID sheet, SLSWindowID parent, const SLSSheetStyle *style);
 
 /*
  * Window shadows (interface version 13), as NSWindow's hasShadow: the

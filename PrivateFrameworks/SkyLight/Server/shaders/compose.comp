@@ -25,14 +25,14 @@ layout(push_constant) uniform Op {
 	uint dstStride;		// pixels a row
 	uint srcStride;
 	uint mode;
-	uint alpha;		// 0-255: the window's alpha (or the shade's)
+	uint alpha;		// 0-255: the window's alpha (or the shade's); kFillOver: the colour
 	ivec2 size;		// a shadow's window, width and height
 	ivec2 drawSize;		// kOverScaled: src drawn at this size (height < 0: upside down)
 	ivec2 srcSize;		// kOverScaled: src's width and height
 } op;
 
 const uint kFillBlack = 0u, kOver = 1u, kShadow = 2u, kCopy = 3u, kCopyTable = 4u;
-const uint kOverScaled = 5u;
+const uint kOverScaled = 5u, kFillOver = 6u;
 const int kRadius = 16;		// kWSShadowRadius
 const int kOffsetY = 6;		// kWSShadowOffsetY
 
@@ -99,6 +99,9 @@ void main()
 
 	if (op.mode == kFillBlack) {
 		dst.p[di] = 0xff000000u;
+	} else if (op.mode == kFillOver) {
+		// A premultiplied colour over the frame (a sheet's dim).
+		dst.p[di] = over(op.alpha, dst.p[di]);
 	} else if (op.mode == kOver || op.mode == kCopy) {
 		ivec2 s = at - op.srcOrigin;
 		uint v = Pixels(op.src).p[uint(s.y) * op.srcStride + uint(s.x)];

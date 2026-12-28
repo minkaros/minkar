@@ -23,6 +23,7 @@
  */
 
 #import <objc/runtime.h>
+#import <AppKit/NSBezierPath.h>
 #import <AppKit/NSGraphicsStyle.h>
 #import <AppKit/NSThemeFrame.h>
 #import <AppKit/NSWindow.h>
@@ -145,6 +146,15 @@ static const CGFloat NSWindowControlLeft = 11;
            and in the dark appearance its fixed grey showed as dark marks
            at the four corners (found on PC 1). The clear fill's edge is
            antialiased against the window's own pixels. */
+    }
+    /* A sheet's thin border, along its rounded edge. */
+    if([[self window] isSheet]) {
+        [_NSControlGray(0.70) setStroke];
+        NSBezierPath *border = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(b, 0.5, 0.5)
+            xRadius:r - 0.5 yRadius:r - 0.5];
+        [border setLineWidth:1];
+        [border stroke];
+        return;
     }
     if(([[self window] styleMask] & NSWindowStyleMaskFullSizeContentView) &&
        NSIntersectsRect(rect, NSMakeRect(0, NSMaxY(b) - NSWindowTitleHeight, NSWidth(b), NSWindowTitleHeight)))
@@ -441,17 +451,17 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
 
 -(void)setWindowBorderType:(NSWindowBorderType)borderType {
    _borderType = borderType;
+   /* A sheet's corners and border are drawn over its content. */
+   [self _updateTitlebarOverlay];
    [self setNeedsDisplay:YES];
 }
 
 -(void)drawRect:(NSRect)rect {
-    /* A sheet: its background and a thin border, no title bar (it hangs
-       under its window's). */
+    /* A sheet: its background, no title bar (a card over its window);
+       its rounded corners and thin border are drawn over its content. */
     if([[self window] isSheet]) {
         [[[self window] backgroundColor] setFill];
         NSRectFill(rect);
-        [_NSControlGray(0.70) set];
-        NSFrameRect([self bounds]);
         return;
     }
 
@@ -611,8 +621,9 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
    window's corners over the content view, and draws the window's
    buttons and title above a full-size content view. */
 -(void)_updateTitlebarOverlay {
-    /* Every window with a frame (its corners), not only full-size ones. */
-    BOOL framed = ([[self window] styleMask] & NSWindowStyleMaskTitled) && ![[self window] isSheet];
+    /* Every window with a frame (its corners), not only full-size ones,
+       and sheets (Atlas's cards: four round corners and a border). */
+    BOOL framed = ([[self window] styleMask] & NSWindowStyleMaskTitled) || [[self window] isSheet];
 
     if(framed && _titlebarOverlay == nil) {
         _titlebarOverlay = [[NSTitlebarOverlayView alloc] initWithFrame:[self bounds]];

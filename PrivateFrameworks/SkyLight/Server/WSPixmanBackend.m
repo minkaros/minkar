@@ -201,6 +201,22 @@ shadowMask(int x, int y, int w, int h)
 	pixman_image_fill_boxes(PIXMAN_OP_SRC, _shadow, &black, 1, &box);
 }
 
+- (void)fillColor:(uint32_t)argb x:(int)x y:(int)y width:(int)width height:(int)height
+{
+	/* pixman's colours are 16 bits a channel, not premultiplied. */
+	uint32_t a = argb >> 24;
+	if (a == 0)
+		return;
+	pixman_color_t c = {
+		(uint16_t)(((argb >> 16) & 0xff) * 0xffff / a),
+		(uint16_t)(((argb >> 8) & 0xff) * 0xffff / a),
+		(uint16_t)((argb & 0xff) * 0xffff / a),
+		(uint16_t)(a * 0x101) };
+	pixman_box32_t box = { x, y, x + width, y + height };
+
+	pixman_image_fill_boxes(PIXMAN_OP_OVER, _shadow, &c, 1, &box);
+}
+
 - (void)drawShadowX:(int)x y:(int)y width:(int)sw height:(int)sh alpha:(double)alpha
 {
 	int stride;

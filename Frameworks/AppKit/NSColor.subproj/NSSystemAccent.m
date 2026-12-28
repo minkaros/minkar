@@ -181,13 +181,17 @@ static BOOL wantsDark(void) {
    MinkarAppearanceTheme names, its Appearance.plist giving, for Light and
    for Dark, system colors by name: "0.176" a grey (gamma 2.2), "r g b" or
    "r g b a" (sRGB). Laid over Atlas's own; what it lacks stays Atlas's. */
-static NSDictionary *atlasAppearance(BOOL dark) {
+static NSDictionary *atlasPlist(void) {
     static NSDictionary *plist;
 
     if (plist == nil)
         plist = [[NSDictionary alloc] initWithContentsOfFile:
             [[NSBundle bundleForClass:[NSColorList class]] pathForResource:@"AtlasAppearance" ofType:@"plist"]];
-    id colors = [plist objectForKey:dark ? @"Dark" : @"Light"];
+    return plist;
+}
+
+static NSDictionary *atlasAppearance(BOOL dark) {
+    id colors = [atlasPlist() objectForKey:dark ? @"Dark" : @"Light"];
     return [colors isKindOfClass:[NSDictionary class]] ? colors : nil;
 }
 
@@ -278,6 +282,24 @@ NSColor *_NSAppearanceThemeColor(NSString *key) {
         [themeColorCache setObject:color forKey:key];
     }
     return color == [NSNull null] ? nil : color;
+}
+
+/* A color of Atlas's for the appearance shown, by name: the appearance
+   theme's, or Atlas's own when the theme does not give it. */
+NSColor *_NSAtlasAppearanceColor(NSString *key) {
+    NSColor *color = _NSAppearanceThemeColor(key);
+
+    return color != nil ? color :
+        themeColor([atlasAppearance(_NSSystemAppearanceIsDark()) objectForKey:key]);
+}
+
+/* A number of Atlas's motion (AtlasAppearance.plist's Motion: the
+   sheets' times and scale), or the fallback when it has none. */
+double _NSAtlasMotionValue(NSString *key, double fallback) {
+    id motion = [atlasPlist() objectForKey:@"Motion"];
+    id value = [motion isKindOfClass:[NSDictionary class]] ? [motion objectForKey:key] : nil;
+
+    return [value isKindOfClass:[NSNumber class]] ? [value doubleValue] : fallback;
 }
 
 /* The neutrals for the appearance: dark ones, or the light ones kept. */

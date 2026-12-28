@@ -51,6 +51,68 @@
  * up again. */
 enum { kRecentIOSurfaces = 16 };
 
+/* A sheet's opening or closing: its progress (0 gone, 1 shown) goes from
+ * `from` to `to` in `duration` nanoseconds from `start`; start 0 is an
+ * opening waiting for the sheet's first picture. */
+typedef struct {
+	double from, to;
+	uint64_t start, duration;
+} WSSheetMotion;
+
+/* A copy of a sheet's last picture, for its closing after its app
+ * ordered it out (the app may draw in its buffers again, or release
+ * them). Drawn as a surface: pixels in memory, uploaded as they are. */
+@interface WSPictureCopy : NSObject
+@property (readonly) uint32_t width, height, rowBytes;
+@property (readonly) BOOL committed, live;
+- (instancetype)initWithSurface:(id)surface;
+- (const uint8_t *)lockFront;
+- (void)unlock;
+@end
+
+@implementation WSPictureCopy {
+	NSMutableData *_pixels;
+}
+- (instancetype)initWithSurface:(id)surface
+{
+	WSSurface *s = surface;
+
+	if ((self = [super init]) == nil || s == nil || !s.committed || s.width == 0 ||
+	    s.height == 0)
+		return nil;
+	_width = s.width;
+	_height = s.height;
+	_rowBytes = s.rowBytes;
+	_committed = YES;
+	const uint8_t *from = [s lockFront];
+	if (from == NULL) {
+		[s unlock];
+		return nil;
+	}
+	_pixels = [NSMutableData dataWithBytes:from length:(NSUInteger)_rowBytes * _height];
+	[s unlock];
+	return self;
+}
+- (const uint8_t *)lockFront { return _pixels.bytes; }
+- (void)unlock {}
+@end
+
+/* A sheet closing after its window left the screen: drawn over its parent
+ * where it was, until its progress is 0. */
+@interface WSSheetGhost : NSObject
+@property (weak) WSWindow *parent;
+@property SLSWindowID windowID;		/* the sheet's */
+@property (strong) WSPictureCopy *picture;
+@property SLSRect offset;		/* from the parent's origin; its size */
+@property SLSRect drawn;		/* where it was drawn last, global */
+@property BOOL shadow;
+@property SLSSheetStyle style;
+@property WSSheetMotion motion;
+@end
+
+@implementation WSSheetGhost
+@end
+
 @interface WSWindow ()
 @property (readwrite) int32_t level;
 @property (readwrite) SLSRect frame;
@@ -80,6 +142,13 @@ enum { kRecentIOSurfaces = 16 };
  * the layer is the last and which was last put in a frame. */
 @property mach_port_t layerNotify;
 @property uint64_t layerSerial, layerSnapshotSerial;
+/* A sheet (SLSSetWindowSheet): the window it dims, how, and its opening;
+ * whether it was drawn since it was ordered in, and when that was. */
+@property (weak) WSWindow *sheetParent;
+@property SLSSheetStyle sheetStyle;
+@property WSSheetMotion sheetMotion;
+@property BOOL sheetPictured;
+@property uint64_t sheetShownAt;
 @end
 
 @implementation WSWindow
@@ -336,9 +405,14 @@ WSWindowCreate(WSConnection *owner, int32_t level, SLSRect frame)
 	return w;
 }
 
+static void sheetOrderedOut(WSWindow *w);
+
 void
 WSWindowRelease(WSWindow *w)
 {
+	/* A sheet released on the screen closes as if ordered out. */
+	if (w.onScreen && w.sheetParent != nil)
+		sheetOrderedOut(w);
 	damageWindow(w);
 	[stack removeObject:w];
 	[allWindows removeObject:w];
@@ -472,6 +546,139 @@ levelEdge(int32_t level, BOOL front)
 	return i;
 }
 
+/* ---- Sheets ---- */
+
+/* Sheets closing after their windows left the screen. */
+static NSMutableArray<WSSheetGhost *> *sheetGhosts;
+
+/* How long an opening waits for the sheet's first picture after it was
+ * ordered in (one drawn before shows then). */
+static const uint64_t kSheetPictureWaitNs = 100000000;
+
+/* Where a motion is now; *running when it is not over. */
+static double
+motionProgress(WSSheetMotion m, uint64_t now, BOOL *running)
+{
+	if (m.start == 0) {
+		*running = m.from != m.to;
+		return m.from;
+	}
+	if (m.duration == 0 || now >= m.start + m.duration) {
+		*running = NO;
+		return m.to;
+	}
+	double t = (double)(now - m.start) / (double)m.duration;
+	double eased = 1 - (1 - t) * (1 - t) * (1 - t);	/* fast, then slowing */
+	*running = YES;
+	return m.from + (m.to - m.from) * eased;
+}
+
+static uint64_t
+millisToNs(uint32_t ms, double part)
+{
+	return (uint64_t)(ms * part * 1000000.0);
+}
+
+/* A shadow's reach around a rectangle, for damage. */
+static SLSRect
+withShadow(SLSRect r)
+{
+	r.x -= kWSShadowRadius;
+	r.y -= kWSShadowRadius;
+	r.width += 2 * kWSShadowRadius;
+	r.height += 2 * kWSShadowRadius + kWSShadowOffsetY;
+	return r;
+}
+
+/* A sheet comes on the screen: it opens from where a closing of it got
+ * to (0 when there is none), once it is drawn. */
+static void
+sheetOrderedIn(WSWindow *w)
+{
+	double from = 0;
+	uint64_t now = WSNanoseconds();
+
+	for (WSSheetGhost *g in [sheetGhosts copy])
+		if (g.windowID == w.windowID) {
+			BOOL running;
+			from = motionProgress(g.motion, now, &running);
+			WSWindow *parent = g.parent;
+			if (parent != nil && parent.onScreen)
+				WSDamageGlobalRect(withShadow(parent.frame));
+			[sheetGhosts removeObject:g];
+		}
+	w.sheetMotion = (WSSheetMotion){ from, 1, 0, millisToNs(w.sheetStyle.openMillis, 1 - from) };
+	w.sheetPictured = NO;
+	w.sheetShownAt = now;
+	/* Drawn already (its buffers kept from before): it opens with that. */
+	__weak WSWindow *weak = w;
+	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)kSheetPictureWaitNs + 1000000),
+	    WSIPCQueue, ^{
+		WSWindow *later = weak;
+		if (later != nil && later.onScreen)
+			damageWindow(later);
+	});
+}
+
+/* A sheet leaves the screen (or goes away): it closes from where it is,
+ * from a copy of its picture. */
+static void
+sheetOrderedOut(WSWindow *w)
+{
+	WSWindow *parent = w.sheetParent;
+	BOOL running;
+	uint64_t now = WSNanoseconds();
+	double at = motionProgress(w.sheetMotion, now, &running);
+
+	w.sheetMotion = (WSSheetMotion){ 0, 0, 0, 0 };
+	if (parent == nil || !parent.onScreen)
+		return;
+	WSDamageGlobalRect(withShadow(parent.frame));
+	if (at <= 0 || w.sheetStyle.closeMillis == 0)
+		return;
+	WSPictureCopy *picture = [[WSPictureCopy alloc] initWithSurface:w.surface];
+	if (picture == nil)
+		return;
+	WSSheetGhost *g = [[WSSheetGhost alloc] init];
+	g.parent = parent;
+	g.windowID = w.windowID;
+	g.picture = picture;
+	g.offset = (SLSRect){ w.frame.x - parent.frame.x, w.frame.y - parent.frame.y,
+	    w.frame.width, w.frame.height };
+	g.shadow = w.hasShadow;
+	g.style = w.sheetStyle;
+	g.motion = (WSSheetMotion){ at, 0, now, millisToNs(w.sheetStyle.closeMillis, at) };
+	if (sheetGhosts == nil)
+		sheetGhosts = [NSMutableArray array];
+	[sheetGhosts addObject:g];
+	WSDamageGlobalRect(withShadow(w.frame));
+}
+
+/* A sheet's scale at a progress. */
+static double
+sheetScale(SLSSheetStyle style, double progress)
+{
+	if ((style.flags & kSLSSheetReduceMotion) || style.startScale == 0)
+		return 1;
+	double from = style.startScale / 1000.0;
+	return from + (1 - from) * progress;
+}
+
+/* A premultiplied colour faded to a part of itself. */
+static uint32_t
+fadeColor(uint32_t argb, double part)
+{
+	uint32_t r = 0;
+
+	if (part <= 0)
+		return 0;
+	if (part >= 1)
+		return argb;
+	for (int i = 0; i < 4; i++)
+		r |= (uint32_t)(((argb >> (8 * i)) & 0xff) * part + 0.5) << (8 * i);
+	return r;
+}
+
 int
 WSWindowOrder(WSWindow *w, int32_t place, SLSWindowID relativeTo)
 {
@@ -484,11 +691,14 @@ WSWindowOrder(WSWindow *w, int32_t place, SLSWindowID relativeTo)
 		if (relative == nil || relative == w)
 			return kSLSErrorIllegalArgument;
 	}
+	BOOL wasOnScreen = w.onScreen;
 	damageWindow(w);
 	[stack removeObject:w];
 	w.onScreen = NO;
 	WSInputModelChanged();
 	if (place == kSLSOrderOut) {
+		if (wasOnScreen && w.sheetParent != nil)
+			sheetOrderedOut(w);
 		/* The status items left of it close up. */
 		if (isStatusItem(w))
 			layoutStatusArea();
@@ -514,6 +724,8 @@ WSWindowOrder(WSWindow *w, int32_t place, SLSWindowID relativeTo)
 		index = levelEdge(w.level, place == kSLSOrderAbove);
 	[stack insertObject:w atIndex:index];
 	w.onScreen = YES;
+	if (!wasOnScreen && w.sheetParent != nil)
+		sheetOrderedIn(w);
 	damageWindow(w);
 	if (isStatusItem(w))
 		layoutStatusArea();
@@ -685,6 +897,38 @@ wss_window_set_parent(mach_port_t server, audit_token_t token, uint32_t child,
 		if (p.onScreen && c.onScreen)
 			placeChildren(p);
 	}
+	*result = kSLSErrorSuccess;
+	return KERN_SUCCESS;
+}
+
+kern_return_t
+wss_window_set_sheet(mach_port_t server, audit_token_t token, uint32_t window, uint32_t parent,
+    SLSSheetStyle style, int32_t *result)
+{
+	WSWindow *w = ownWindow(token, window, result);
+	WSWindow *p = nil;
+
+	if (w == nil)
+		return KERN_SUCCESS;
+	if (parent != 0) {
+		p = ownWindow(token, parent, result);
+		if (p == nil)
+			return KERN_SUCCESS;
+		if (p == w || style.startScale > 1000 || style.openMillis > 2000 ||
+		    style.closeMillis > 2000) {
+			*result = kSLSErrorIllegalArgument;
+			return KERN_SUCCESS;
+		}
+	}
+	WSWindow *was = w.sheetParent;
+	if (was != nil && was.onScreen)
+		WSDamageGlobalRect(withShadow(was.frame));
+	w.sheetParent = p;
+	w.sheetStyle = style;
+	/* Made a sheet on the screen: shown as it is, its parent dimmed. */
+	w.sheetMotion = (WSSheetMotion){ 1, 1, 0, 0 };
+	if (p != nil && p.onScreen)
+		WSDamageGlobalRect(withShadow(p.frame));
 	*result = kSLSErrorSuccess;
 	return KERN_SUCCESS;
 }
@@ -1058,6 +1302,7 @@ wss_window_commit(mach_port_t server, audit_token_t token, uint32_t window, uint
 			WSDamageGlobalRect((SLSRect){ w.frame.x + damage[i].x, w.frame.y + damage[i].y,
 			    damage[i].width, damage[i].height });
 	WSStatsCountCommit();
+	w.sheetPictured = YES;
 	*back = surface.backBuffer;
 	return KERN_SUCCESS;
 }
@@ -1287,17 +1532,115 @@ wss_window_set_iosurface(mach_port_t server, audit_token_t token, uint32_t windo
 	}
 	w.surface = (id)backing;
 	w.pendingSurface = nil;
+	w.sheetPictured = YES;
 	damageWindow(w);
 	return KERN_SUCCESS;
 }
 
 /* ---- Frames ---- */
 
+/* A window's rounded shape: a titled window's (a shadow, a normal level,
+ * not too small), as AppKit draws it. */
+static BOOL
+roundedFrame(BOOL shadow, int32_t level, SLSRect frame)
+{
+	return shadow && level >= 0 && level < 100 && frame.width >= 3 * kWSShadowCornerRadius &&
+	    frame.height >= 3 * kWSShadowCornerRadius;
+}
+
+/* A window's area with its shadow, to draw again. */
+static void
+addMoving(NSMutableArray<NSValue *> *moving, SLSRect frame)
+{
+	SLSRect r = withShadow(frame);
+	[moving addObject:[NSValue valueWithBytes:&r objCType:@encode(SLSRect)]];
+}
+
+/* Sheets: their openings start once they are drawn; finished closings
+ * go. What moves is damaged for this frame and the next. */
+static void
+advanceSheets(uint64_t now, NSMutableArray<NSValue *> *moving)
+{
+	for (WSWindow *w in stack) {
+		WSSheetMotion m = w.sheetMotion;
+		if (w.sheetParent == nil || m.start != 0 || m.from == m.to)
+			continue;
+		WSSurface *surface = w.surface;
+		if (surface == nil || !surface.committed)
+			continue;
+		if (w.sheetPictured || now - w.sheetShownAt >= kSheetPictureWaitNs) {
+			m.start = now;
+			w.sheetMotion = m;
+		}
+	}
+	for (WSWindow *w in stack) {
+		BOOL running = NO;
+		WSWindow *parent = w.sheetParent;
+		if (parent == nil)
+			continue;
+		(void)motionProgress(w.sheetMotion, now, &running);
+		if (running && w.sheetMotion.start != 0) {
+			addMoving(moving, w.frame);
+			if (parent.onScreen)
+				addMoving(moving, parent.frame);
+		}
+	}
+	for (WSSheetGhost *g in [sheetGhosts copy]) {
+		WSWindow *parent = g.parent;
+		BOOL running = NO;
+		(void)motionProgress(g.motion, now, &running);
+		/* Where it is drawn: it may reach out of its parent (a sheet
+		 * taller than its window). */
+		if (parent == nil || !parent.onScreen || !running) {
+			[sheetGhosts removeObject:g];
+			if (parent != nil && parent.onScreen)
+				WSDamageGlobalRect(withShadow(parent.frame));
+			if (g.drawn.width > 0)
+				WSDamageGlobalRect(withShadow(g.drawn));
+			continue;
+		}
+		SLSRect o = g.offset;
+		g.drawn = (SLSRect){ parent.frame.x + o.x, parent.frame.y + o.y, o.width, o.height };
+		addMoving(moving, parent.frame);
+		addMoving(moving, g.drawn);
+	}
+}
+
+/* How dim a window is: as far as the sheets over it are shown. */
+static uint32_t
+dimOf(WSWindow *w, uint64_t now)
+{
+	double most = 0;
+	uint32_t color = 0;
+	BOOL running;
+
+	for (WSWindow *child in w.children)
+		if (child.sheetParent == w && child.onScreen) {
+			double p = motionProgress(child.sheetMotion, now, &running);
+			if (p >= most && child.sheetStyle.dimColor != 0) {
+				most = p;
+				color = child.sheetStyle.dimColor;
+			}
+		}
+	for (WSSheetGhost *g in sheetGhosts)
+		if (g.parent == w) {
+			double p = motionProgress(g.motion, now, &running);
+			if (p >= most && g.style.dimColor != 0) {
+				most = p;
+				color = g.style.dimColor;
+			}
+		}
+	return fadeColor(color, most);
+}
+
 NSArray<WSFrameItem *> *
 WSWindowSnapshot(void)
 {
 	NSMutableArray *items = [NSMutableArray arrayWithCapacity:stack.count];
+	NSMutableArray<NSValue *> *moving = [NSMutableArray array];
+	uint64_t now = WSNanoseconds();
 
+	advanceSheets(now, moving);
 	for (WSWindow *w in [stack reverseObjectEnumerator]) {
 		WSFrameItem *item = [[WSFrameItem alloc] init];
 		item.frame = w.resizing ? w.shownFrame : w.frame;
@@ -1308,9 +1651,16 @@ WSWindowSnapshot(void)
 		WSSurface *surface = w.surface;
 		item.solid = w.shield && !(surface != nil && surface.committed);
 		item.shadow = w.hasShadow && !w.shield;
-		item.rounded = item.shadow && w.level >= 0 && w.level < 100 &&
-		    item.frame.width >= 3 * kWSShadowCornerRadius &&
-		    item.frame.height >= 3 * kWSShadowCornerRadius;
+		item.rounded = roundedFrame(item.shadow, w.level, item.frame);
+		/* A sheet fades and grows as it opens; its parent dims. */
+		if (w.sheetParent != nil) {
+			BOOL running;
+			double p = motionProgress(w.sheetMotion, now, &running);
+			item.alpha *= p;
+			item.scale = sheetScale(w.sheetStyle, p);
+		}
+		if (w.children.count > 0 || sheetGhosts.count > 0)
+			item.dimColor = dimOf(w, now);
 		item.layerSurface = w.layerSurface;
 		item.layerRect = w.layerRect;
 		item.underLayers = w.underLayers;
@@ -1326,7 +1676,38 @@ WSWindowSnapshot(void)
 			w.layerSnapshotSerial = w.layerSerial;
 		}
 		[items addObject:item];
+		/* Its sheets closing after they left the screen, over it. */
+		for (WSSheetGhost *g in sheetGhosts) {
+			if (g.parent != w)
+				continue;
+			BOOL running;
+			double p = motionProgress(g.motion, now, &running);
+			WSFrameItem *ghost = [[WSFrameItem alloc] init];
+			SLSRect o = g.offset;
+			ghost.frame = (SLSRect){ w.frame.x + o.x, w.frame.y + o.y, o.width, o.height };
+			ghost.surface = g.picture;
+			ghost.alpha = p;
+			ghost.scale = sheetScale(g.style, p);
+			ghost.shadow = g.shadow;
+			ghost.rounded = roundedFrame(g.shadow, w.level, ghost.frame);
+			[items addObject:ghost];
+		}
 	}
+	/* What moves: in this frame, and again for the next (this frame took
+	 * the damage there was). */
+	for (NSValue *v in moving) {
+		SLSRect r;
+		[v getValue:&r];
+		WSDamageGlobalRect(r);
+	}
+	if (moving.count > 0)
+		dispatch_async(WSIPCQueue, ^{
+			for (NSValue *v in moving) {
+				SLSRect r;
+				[v getValue:&r];
+				WSDamageGlobalRect(r);
+			}
+		});
 	return items;
 }
 

@@ -72,6 +72,12 @@
 @property BOOL layerFresh;
 @property uint32_t windowID;
 @property mach_port_t layerNotify;
+/* A sheet opening or closing: drawn at this scale (1: its size) about its
+ * centre, without its layers. */
+@property double scale;
+/* A window under a sheet: dimmed with this premultiplied ARGB colour over
+ * its shape (0: not dimmed). */
+@property uint32_t dimColor;
 @end
 
 @interface WSCompositor : NSObject

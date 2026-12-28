@@ -87,6 +87,8 @@ type ws_pixels_t = ^array[] of uint8_t;
 type ws_window_title_t = array[*:256] of char;
 type ws_hid_state_t = struct[104] of uint32_t
 	ctype: SLSHIDState;
+type ws_sheet_style_t = struct[6] of uint32_t
+	ctype: SLSSheetStyle;
 
 /*
  * Opens a connection: the server records the client's PID and user from
@@ -803,4 +805,15 @@ routine window_set_user_input_only(
 	server			: mach_port_t;
 	ServerAuditToken token	: audit_token_t;
 	window			: uint32_t;
+	out result		: int32_t);
+
+/* ---- Sheets (interface version 32) ---- */
+
+/* See SLSSetWindowSheet. */
+routine window_set_sheet(
+	server			: mach_port_t;
+	ServerAuditToken token	: audit_token_t;
+	window			: uint32_t;
+	parent			: uint32_t;
+	style			: ws_sheet_style_t;
 	out result		: int32_t);
