@@ -803,20 +803,33 @@ arrayWithArray:[_name componentsSeparatedByString:blank]];
    return NSMakeSize(cgSize.width,cgSize.height);
 }
 
+/* The font's glyphs, in blocks of a fixed size: two stack arrays as long
+   as the font's glyph count (up to 65536, a number of the font's file)
+   took 1.1 MiB, past a thread's stack. A glyph's advance does not depend
+   on the others, so the largest is the same. */
+#define NSFontGlyphBlock 256
+
 -(NSSize)maximumAdvancement {
    CGSize  max=CGSizeZero;
-   int     glyph,glyphCount=CTFontGetGlyphCount(_ctFont);
-   CGGlyph glyphs[glyphCount];
-   CGSize  advances[glyphCount];
+   size_t  glyphCount=CTFontGetGlyphCount(_ctFont);
+   CGGlyph glyphs[NSFontGlyphBlock];
+   CGSize  advances[NSFontGlyphBlock];
 
-   for(glyph=0;glyph<glyphCount;glyph++)
-    glyphs[glyph]=glyph;
+   /* CGGlyph numbers a font's glyphs: there are no more than 65536. */
+   if(glyphCount>65536)
+    glyphCount=65536;
+   for(size_t start=0;start<glyphCount;start+=NSFontGlyphBlock){
+    size_t i,n=MIN((size_t)NSFontGlyphBlock,glyphCount-start);
 
-   CTFontGetAdvancesForGlyphs(_ctFont,0,glyphs,advances,glyphCount);
+    for(i=0;i<n;i++)
+     glyphs[i]=(CGGlyph)(start+i);
 
-   for(glyph=0;glyph<glyphCount;glyph++){
-    max.width=MAX(max.width,advances[glyph].width);
-    max.height=MAX(max.height,advances[glyph].height);
+    CTFontGetAdvancesForGlyphs(_ctFont,0,glyphs,advances,n);
+
+    for(i=0;i<n;i++){
+     max.width=MAX(max.width,advances[i].width);
+     max.height=MAX(max.height,advances[i].height);
+    }
    }
 
    return max;
