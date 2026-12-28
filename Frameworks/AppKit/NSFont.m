@@ -1072,13 +1072,17 @@ int NSConvertGlyphsToPackedGlyphs(NSGlyph *glyphs,int length,NSMultibyteGlyphPac
 }
 
 -(void)getAdvancements:(NSSize *)advancements forGlyphs:(const NSGlyph *)glyphs count:(NSUInteger)count {
-   CGGlyph    cgGlyphs[count];
-   NSUInteger i;
+   CGGlyph cgGlyphs[NSFontGlyphBlock];
 
    [super getAdvancements:advancements forGlyphs:glyphs count:count];
-   for(i=0;i<count;i++)
-    cgGlyphs[i]=glyphs[i];
-   [self _widenDigits:(CGSize *)advancements glyphs:cgGlyphs count:count];
+   /* In blocks: each glyph is widened on its own. */
+   for(NSUInteger start=0;start<count;start+=NSFontGlyphBlock){
+    NSUInteger i,n=MIN((NSUInteger)NSFontGlyphBlock,count-start);
+
+    for(i=0;i<n;i++)
+     cgGlyphs[i]=glyphs[start+i];
+    [self _widenDigits:(CGSize *)advancements+start glyphs:cgGlyphs count:n];
+   }
 }
 
 /* The typesetter gets each glyph's place after the previous one here
