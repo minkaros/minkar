@@ -24,7 +24,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 -initWithData:(NSData *)data {
    _data=[data retain];
    _previous=nil;
-   _numberToEntries=NSCreateMapTable(NSIntegerMapKeyCallBacks,NSNonRetainedObjectMapValueCallBacks,0);
+   /* Minkar: the values retained: a number listed more than once has an
+      autoreleased array of its entries there, which was freed with its
+      pool and then read. */
+   _numberToEntries=NSCreateMapTable(NSIntegerMapKeyCallBacks,NSObjectMapValueCallBacks,0);
    _entryToObject=NSCreateMapTable(NSNonRetainedObjectMapKeyCallBacks,NSObjectMapValueCallBacks,0);
    _entriesInOrder=[NSMutableArray new];
    _trailer=nil;   
@@ -216,7 +219,7 @@ static __thread unsigned O2PDFxrefDepth;
    if([check isKindOfClass:[NSMutableArray class]])
     [check addObject:entry];
    else if([check isKindOfClass:[O2PDFxrefEntry class]])
-    NSMapInsert(_numberToEntries,key,[NSMutableArray arrayWithObject:entry]);
+    NSMapInsert(_numberToEntries,key,[NSMutableArray arrayWithObjects:check,entry,nil]);
 }
 
 -(void)addEntry:(O2PDFxrefEntry *)entry object:(O2PDFObject *)object {
