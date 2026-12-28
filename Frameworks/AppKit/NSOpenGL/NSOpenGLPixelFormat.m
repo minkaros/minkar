@@ -12,6 +12,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSCoder.h>
 #import <Foundation/NSData.h>
 #import <OpenGL/OpenGL.h>
+#import "NSScratchBuffer.h"
 
 void NSOpenGLSetOption(NSOpenGLGlobalOption pname, GLint param) {
    CGLSetOption((CGLGlobalOption)pname, param);
@@ -110,23 +111,41 @@ static NSData *attributesData(const NSOpenGLPixelFormatAttribute *attributes) {
     [coder encodeObject:data];
 }
 
+/* The attributes come from the archive (a nib, an archive of objects), as
+   many as its data holds: a stack array that long ran past a thread's
+   stack. A pixel format's few attributes stay on the stack; more go to the
+   heap. Two zeros end them: the list is read up to its 0, and one more
+   element is read after an attribute that takes a value. */
 -initWithCoder:(NSCoder *)coder {
    NSData *data=[coder allowsKeyedCoding]?[coder decodeObjectForKey:@"NSPixelAttributes"]:[coder decodeObject];
    NSUInteger i,length=[data length];
    const unsigned char *bytes=[data bytes];
-   NSOpenGLPixelFormatAttribute attributes[length/4+1];
+   NSOpenGLPixelFormatAttribute small[64],*attributes;
    NSUInteger a=0;
+   id result=nil;
 
    if(length%4>0){
     NSLog(@"NSPixelAttributes is not a multiple of 4, length=%lu",(unsigned long)length);
     [self release];
     return nil;
    }
-   for(i=0;i<length;i+=4)
-    attributes[a++]=((NSOpenGLPixelFormatAttribute)bytes[i]<<24)|((NSOpenGLPixelFormatAttribute)bytes[i+1]<<16)|
-                    ((NSOpenGLPixelFormatAttribute)bytes[i+2]<<8)|bytes[i+3];
-   attributes[a]=0;
-   return [self initWithAttributes:attributes];
+   attributes=NSScratchAllocate(small,sizeof(small),length/4+2,sizeof(NSOpenGLPixelFormatAttribute));
+   if(attributes==NULL){
+    [self release];
+    return nil;
+   }
+   @try {
+    for(i=0;i<length;i+=4)
+     attributes[a++]=((NSOpenGLPixelFormatAttribute)bytes[i]<<24)|((NSOpenGLPixelFormatAttribute)bytes[i+1]<<16)|
+                     ((NSOpenGLPixelFormatAttribute)bytes[i+2]<<8)|bytes[i+3];
+    attributes[a]=0;
+    attributes[a+1]=0;
+    result=[self initWithAttributes:attributes];
+   }
+   @finally {
+    NSScratchFree(attributes,small);
+   }
+   return result;
 }
 
 -(void *)CGLPixelFormatObj {
