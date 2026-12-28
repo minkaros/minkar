@@ -817,3 +817,10 @@ routine window_set_sheet(
 	parent			: uint32_t;
 	style			: ws_sheet_style_t;
 	out result		: int32_t);
+
+/* ---- The compositor's GPU (interface version 33) ---- */
+
+/* See SLSGetCompositorGPU. */
+routine compositor_gpu(
+	server			: mach_port_t;
+	out entry_id		: uint64_t);

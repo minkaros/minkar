@@ -273,6 +273,15 @@ SLSWindowFlushPixels(SLSWindowID window, const void *pixels, uint32_t rowBytes,
 	return err;
 }
 
+uint64_t
+SLSGetCompositorGPU(void)
+{
+	uint64_t entryID = 0;
+	mach_port_t server = SLSServerPort();
+
+	return server != MACH_PORT_NULL && ws_compositor_gpu(server, &entryID) == KERN_SUCCESS ? entryID : 0;
+}
+
 int
 SLSWindowSetLayerIOSurface(SLSWindowID window, uint32_t surfaceID, SLSIntRect rect)
 {

@@ -157,6 +157,14 @@ wss_server_stats(mach_port_t server, SLSServerStats *stats)
 }
 
 kern_return_t
+wss_compositor_gpu(mach_port_t server, uint64_t *entryID)
+{
+	(void)server;
+	*entryID = [WSCompositor gpuEntryID];
+	return KERN_SUCCESS;
+}
+
+kern_return_t
 wss_server_stats_reset(mach_port_t server)
 {
 	[WSCompositor resetStats];

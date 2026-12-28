@@ -268,11 +268,15 @@ newSurface(size_t width, size_t height, BOOL gpu)
 			_next = 0;
 		}
 		if ([_drawables count] < _maximumDrawableCount) {
-			IOSurfaceRef s = sGPUSurfaces ? newSurface(w, h, YES) : NULL;
-			if (s == NULL) {
-				sGPUSurfaces = NO;
-				s = newSurface(w, h, NO);
+			/* The CPU reads the GPU's memory slowly: only for a
+			 * window server that composes with the GPU. */
+			IOSurfaceRef s = NULL;
+			if (sGPUSurfaces && SLSGetCompositorGPU() != 0) {
+				s = newSurface(w, h, YES);
+				sGPUSurfaces = s != NULL;
 			}
+			if (s == NULL)
+				s = newSurface(w, h, NO);
 			if (s == NULL)
 				return nil;
 			CAMetalDrawableMinkar *d = [[CAMetalDrawableMinkar alloc] initWithLayer:self surface:s

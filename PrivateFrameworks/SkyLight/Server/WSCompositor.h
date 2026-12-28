@@ -104,6 +104,10 @@
 + (void)getStats:(SLSServerStats *)stats;
 + (void)resetStats;
 
+/* The GPU a compositor draws with (its registry entry ID), 0 when none
+ * does: surfaces in its memory are read in place. Any thread. */
++ (uint64_t)gpuEntryID;
+
 @end
 
 /* Damage on every display the rectangle touches. */

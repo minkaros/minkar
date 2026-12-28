@@ -30,6 +30,7 @@
 #include <math.h>
 #include <pixman.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -218,6 +219,7 @@ micros(uint64_t ticks)
 }
 
 static NSMutableArray<WSCompositor *> *compositors;
+static _Atomic uint64_t compositorGPU;
 
 void
 WSDamageGlobalRect(SLSRect rect)
@@ -386,6 +388,11 @@ backendClass(void)
 	    [WSVulkanBackend class] : [WSPixmanBackend class];
 }
 
++ (uint64_t)gpuEntryID
+{
+	return atomic_load(&compositorGPU);
+}
+
 /* The backend's buffers, for the current mode. */
 - (BOOL)setUpBuffers
 {
@@ -407,6 +414,7 @@ backendClass(void)
 	}
 	fprintf(stderr, "WindowServer: display 0x%x: %ux%u, %s\n", _display.displayID, width, height,
 	    _backend.backendDescription.UTF8String);
+	atomic_store(&compositorGPU, [_backend isKindOfClass:[WSVulkanBackend class]] ? _display.gpuEntryID : 0);
 	pthread_mutex_lock(&_lock);
 	_width = width;
 	_height = height;

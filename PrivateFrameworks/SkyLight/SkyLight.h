@@ -48,7 +48,7 @@ extern "C" {
 #define kSLSServiceName		"org.minkar.WindowServer"
 
 /* The interface version both sides are built for. */
-#define kSLSInterfaceVersion	32
+#define kSLSInterfaceVersion	33
 
 typedef int32_t SLSConnectionID;
 
@@ -557,6 +557,13 @@ int SLSWindowSetIOSurface(SLSWindowID window, uint32_t surfaceID);
  * present); surface 0 takes the layer away (interface version 16).
  */
 int SLSWindowSetLayerIOSurface(SLSWindowID window, uint32_t surfaceID, SLSIntRect rect);
+
+/*
+ * The GPU the screen is composed with (its registry entry ID): a layer's
+ * surfaces in its memory are read in place. 0 when the CPU composes, for
+ * which that memory is slow to read (interface version 32).
+ */
+uint64_t SLSGetCompositorGPU(void);
 
 /*
  * Layers under the window's content (interface version 22): IOSurfaces of
