@@ -70,6 +70,16 @@ less far than before with the same version does (a regression), as does a
 boot that does not reach the end. --update writes the new results there;
 otherwise they go to --out.
 
+The log says which image and which machine it was (LOG.about: the image's
+SHA-256, the check's, the apps' versions). With --resume, a gate that was
+cut short goes on with the same image: an app whose whole check is in the
+pass's log, and which got as far as the last results say, is not run
+again; the others are. Anything else in LOG.about that is not the same and
+the gate starts from the beginning. With --retry, each app that got less
+far than before runs once more, alone in a VM of its own: if it gets as
+far as before it is unstable, not a regression, which the gate says and
+keeps in its reason. Not with --update: the matrix is of whole passes.
+
 On a real machine instead of a VM (--native HOST, its root reached over
 ssh with --native-key): the image is already on its disk and running. Each
 pass first runs --before-pass, if given (a command here: writing the image
@@ -88,8 +98,10 @@ Exit status: 0 with no regression, 1 otherwise.
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
+import platform
 import plistlib
 import shlex
 import shutil
@@ -519,6 +531,42 @@ def parse_log(path):
     return product, found
 
 
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 22), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def about(image, apps, args):
+    """What a log is a log of: --resume goes on only with the same."""
+    return {'image': sha256(image), 'machine': platform.node(),
+            'gate': sha256(os.path.abspath(__file__)),
+            'runner': sha256(os.path.join(TOP, 'Tests', 'BC', 'bc-run.sh')) if args.put_runner else 'image',
+            'wait': args.wait, 'app-timeout': args.app_timeout,
+            'apps': {a['name']: a['version'] for a in apps}}
+
+
+def ended(path):
+    """The apps whose check reached its end in a log."""
+    with open(path, 'rb') as f:
+        return {line.split()[2].decode('utf-8', 'replace') for line in f
+                if line.startswith(b'ssh| bc: ') and line.split()[3:] == [b'end']}
+
+
+def left_to_run(apps, found, done, product, last):
+    """The apps --resume runs: those with no whole check in the log, and
+    those that got less far than the last results say."""
+    return [a for a in apps if a['name'] not in done or
+            less_far(judge(a, found.get(a['name']), product), last.get(a['name']))]
+
+
+def less_far(row, before):
+    return bool(before and before['version'] == row['version'] and
+                int(row['stage']) < int(before['stage']))
+
+
 def judge(app, got, product):
     stage = int(got['stage']) if got else -1
     word = got['result'] if got else 'not-run'
@@ -691,6 +739,10 @@ def main(argv=None):
     p.add_argument('--user-password', default=os.environ.get('BC_USER_PASSWORD'),
                    help='the login password of the image\'s first user, which opens its keychain '
                    '(default: $BC_USER_PASSWORD; without one it stays locked)')
+    p.add_argument('--resume', action='store_true',
+                   help='go on with a gate cut short, with the same image and the same --log')
+    p.add_argument('--retry', action='store_true',
+                   help='run an app that got less far than before once more, alone')
     p.add_argument('--put-runner', action='store_true',
                    help='run this tree\'s Tests/BC/bc-run.sh, not the image\'s (for development)')
     p.add_argument('--no-apps-disk', action='store_true',
@@ -716,6 +768,11 @@ def main(argv=None):
                 '--image' if args.image else '--update' if args.update else ' '.join(boottest_args)))
     elif not args.image:
         p.error('--image or --native is needed')
+
+    if args.retry and args.update:
+        p.error('--retry is not with --update')
+    if (args.resume or args.retry) and args.native:
+        p.error('--resume and --retry are for a VM')
 
     # The tree as the gate starts, before the results are written into it
     # (--update), which would mark it as changed.
@@ -758,14 +815,39 @@ def main(argv=None):
         boottest_args += ['--accel', 'kvm']
     disk = (None if args.native or args.no_apps_disk or not runnable
             else apps_disk(args.apps, runnable))
-    steps = plan(runnable, args.wait, disk is not None, args.app_timeout, args.user_password)
-    if args.put_runner:
-        steps.insert(0, {'put': [os.path.join(TOP, 'Tests/BC/bc-run.sh'), RUNNER]})
+
+    def steps_for(some):
+        steps = plan(some, args.wait, disk is not None, args.app_timeout, args.user_password)
+        if args.put_runner:
+            steps.insert(0, {'put': [os.path.join(TOP, 'Tests/BC/bc-run.sh'), RUNNER]})
+        return steps
+
     native = Native(args, args.native_commit or whole_commit()) if args.native else None
     plan_path = os.path.join(args.apps, 'bc-plan.json')
-    if not native:
+
+    def boot(some, log):
+        """Boots the image and checks these apps: whether it reached the end."""
         with open(plan_path, 'w') as f:
-            json.dump(steps, f, indent=1)
+            json.dump(steps_for(some), f, indent=1)
+        return subprocess.run([sys.executable, '-B', BOOTTEST, '--image', args.image,
+                               '--gate', 'BC', '--audio', '--bc-plan', plan_path, '--log', log,
+                               '--timeout', str(args.timeout)] +
+                              (['--data-disk', disk] if disk else []) + boottest_args).returncode == 0
+
+    last = read_results(args.results)
+    resume = False
+    if not native:
+        this, about_path = about(args.image, runnable, args), args.log + '.about'
+        if args.resume and os.path.exists(about_path):
+            with open(about_path) as f:
+                was = json.load(f)
+            other = [k for k in this if k != 'machine' and was.get(k) != this[k]]
+            resume = not other
+            if other:
+                print('bc-gate: not resumed, not the same %s' % ', '.join(other), file=sys.stderr)
+        with open(about_path, 'w') as f:
+            json.dump(this, f, indent=1)
+        print('bc-gate: image %s on %s' % (this['image'], this['machine']))
     # Each pass boots the image again: the first pass's log is --log, the
     # others --log with .2, .3 ... A pass's log is its own: a boottest that
     # stops before booting must not leave an earlier run's results to read.
@@ -773,25 +855,29 @@ def main(argv=None):
     all_rows, product, boot_failed = [], None, False
     for i in range(passes):
         log = args.log if i == 0 else '%s.%d' % (args.log, i + 1)
+        kept, k_product, todo = {}, None, runnable
+        if resume and os.path.exists(log):
+            k_product, kept = parse_log(log)
+            todo = left_to_run(runnable, kept, ended(log), k_product, last)
+            kept = {n: g for n, g in kept.items() if n not in {a['name'] for a in todo}}
+            print('bc-gate: pass %d resumed: %d apps kept, %s to run' % (
+                i + 1, len(kept), ', '.join(a['name'] for a in todo) or 'none'))
+            log += '.resumed'
         if os.path.exists(log):
             os.remove(log)
         print('bc-gate: pass %d of %d' % (i + 1, passes), file=sys.stderr)
         if native:
-            boot_failed = not native.run(steps, log) or boot_failed
-        else:
-            boot = subprocess.run([sys.executable, '-B', BOOTTEST, '--image', args.image,
-                                   '--gate', 'BC', '--audio', '--bc-plan', plan_path, '--log', log,
-                                   '--timeout', str(args.timeout)] +
-                                  (['--data-disk', disk] if disk else []) + boottest_args)
-            boot_failed = boot_failed or boot.returncode != 0
+            boot_failed = not native.run(steps_for(runnable), log) or boot_failed
+        elif todo or not runnable:
+            boot_failed = not boot(todo, log) or boot_failed
         p_product, found = parse_log(log) if os.path.exists(log) else (None, {})
+        p_product, found = p_product or k_product, dict(kept, **found)
         product = product or p_product
         all_rows.append([judge(app, found.get(app['name']), p_product or product)
                          for app in apps])
     seconds = time.monotonic() - started
 
-    last = read_results(args.results)
-    rows, regressions = [], []
+    rows, regressions, unstable = [], [], []
     for k, app in enumerate(apps):
         r = combine([pass_rows[k] for pass_rows in all_rows])
         rows.append(r)
@@ -803,7 +889,21 @@ def main(argv=None):
         # min-version (LibreOffice in the CI, 28 Nov 2026).
         if before and int(r['stage']) < 0 and fetch.returncode != 0:
             before = None
-        if before and before['version'] == r['version'] and int(r['stage']) < int(before['stage']):
+        if args.retry and less_far(r, before) and app['described']:
+            log = '%s.%s-alone' % (args.log, app['name'])
+            if os.path.exists(log):
+                os.remove(log)
+            whole = boot([app], log)
+            a_product, found = parse_log(log) if os.path.exists(log) else (None, {})
+            alone = judge(app, found.get(app['name']), a_product or product)
+            if whole and not less_far(alone, before):
+                unstable.append('%s: %s in the pass (%s); alone, %s' % (
+                    r['app'], r['result'], r['reason'], alone['result']))
+                r['reason'] = 'unstable: alone, %s; %s' % (alone['result'], r['reason'])
+                before = None
+            else:
+                r['reason'] += '; alone, %s: %s' % (alone['result'], alone['reason'])
+        if less_far(r, before):
             regressions.append('%s: %s (stage %s) before, %s (stage %s) now: %s' % (
                 r['app'], before['result'], before['stage'], r['result'], r['stage'], r['reason']))
         print('bc-gate: %-16s %-12s %s' % (r['app'], r['result'], r['reason'][:110]))
@@ -821,6 +921,8 @@ def main(argv=None):
           'results in %s' % (
               len(rows), sum(r['result'] in ('window', 'works') for r in rows),
               sum(r['result'] == 'works' for r in rows), passes, round(seconds / 60), out))
+    for line in unstable:
+        print('bc-gate: UNSTABLE %s' % line)
     for line in regressions:
         print('bc-gate: REGRESSION %s' % line, file=sys.stderr)
     if versions:
