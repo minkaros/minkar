@@ -112,11 +112,17 @@ static FT_Long faceIndexOf(FcPattern *font) {
 }
 
 static NSString *filenameAndIndexForPostScriptName(NSString *name,FT_Long *index) {
+   /* Minkar: a name that is nil, empty or not UTF-8 names no font. */
+   const char *cName=[name UTF8String];
+
+   if(cName==NULL || cName[0]=='\0')
+    return nil;
+
    FcPattern *pat=FcPatternCreate();
    FcObjectSet *props=FcObjectSetBuild(FC_FILE, FC_INDEX, NULL);
    NSString *ret=nil;
 
-   FcPatternAddString(pat, FC_POSTSCRIPT_NAME, (const FcChar8 *)[name UTF8String]);
+   FcPatternAddString(pat, FC_POSTSCRIPT_NAME, (const FcChar8 *)cName);
    FcFontSet *set=FcFontList(O2FontSharedFontConfig(), pat, props);
    if(set!=NULL) {
       FcChar8 *filename;
@@ -146,13 +152,26 @@ static NSString *filenameAndIndexForPattern(Class self,NSString *pattern,FT_Long
          return file;
    }
    pattern = [self nativeFontNameForPostscriptName:pattern];
-   FcPattern *pat=FcNameParse((unsigned char*)[pattern UTF8String]);
+
+   /* Minkar: a pattern that is nil or not UTF-8 (a name that was: a C
+      string that is not UTF-8 gives nil) names no file, and one that
+      fontconfig cannot parse either; it was given to FcNameParse as
+      NULL, which ended the app. The caller falls back to its usual font. */
+   const char *cPattern=[pattern UTF8String];
+
+   if(cPattern==NULL)
+    return nil;
+
+   FcPattern *pat=FcNameParse((const FcChar8 *)cPattern);
+
+   if(pat==NULL)
+    return nil;
 
    FcObjectSet *props=FcObjectSetBuild(FC_FILE, FC_INDEX, NULL);
 
    FcFontSet *set = FcFontList (O2FontSharedFontConfig(), pat, props);
    NSString* ret=NULL;
-   for(i = 0; i < set->nfont && !ret; i++) {
+   for(i = 0; set!=NULL && i < set->nfont && !ret; i++) {
       FcChar8 *filename;
 
       if (FcPatternGetString (set->fonts[i], FC_FILE, 0, &filename) == FcResultMatch) {
