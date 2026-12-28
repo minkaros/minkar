@@ -1368,8 +1368,16 @@ static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators;
     if(object==NULL)
      return YES;
      
-    if([object objectTypeNoParsing]!=O2PDFObjectType_identifier)
+    if([object objectTypeNoParsing]!=O2PDFObjectType_identifier){
+     /* Minkar: at most 1024 operands waiting for their operator: a stream
+        of numbers with no operator kept every one, gigabytes for the 256
+        MiB a stream may decode to (O2zlib.m). An operator takes at most a
+        few dozen (scn: one per colorant, 32 at most, and a name); the
+        operands of a stream that has more are dropped. */
+     if([_stack count]>=1024)
+      [_stack removeAllObjects];
      [_stack addObject:object];
+    }
      else {
       O2PDFOperatorCallback callback=[_operatorTable callbackForName:[(O2PDFObject_identifier *)object name]];
       
