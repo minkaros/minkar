@@ -37,8 +37,19 @@ NSData *O2PDFFilterWithName(const char *name,NSData *data,O2PDFDictionary *param
    return [NSData dataWithBytesNoCopy:result length:len];
 }
 
+/* Minkar: LZW data decodes to at most ten times its length, and to at
+   most 256 MiB, as Flate does (O2zlib.m): the product was taken in
+   unsigned, and wrapped. */
+#define O2PDFFilterMaximumLZWLength (256u*1024*1024)
+
+static unsigned O2PDFFilterLZWLength(NSData *data){
+   uint64_t length=(uint64_t)[data length]*10;
+
+   return (length>O2PDFFilterMaximumLZWLength)?O2PDFFilterMaximumLZWLength:(unsigned)length;
+}
+
 +(NSData *)LZWDecode_data:(NSData *)data parameters:(O2PDFDictionary *)parameters {
-   return LZWDecodeWithExpectedResultLength(data,[data length]*10);
+   return LZWDecodeWithExpectedResultLength(data,O2PDFFilterLZWLength(data));
 }
 
 +(NSData *)decodeWithName:(const char *)name data:(NSData *)data parameters:(O2PDFDictionary *)parameters {
@@ -48,7 +59,7 @@ NSData *O2PDFFilterWithName(const char *name,NSData *data,O2PDFDictionary *param
     return O2DCTDecode(data);
    }
    else if((strcmp(name,"LZWDecode")==0) || (strcmp(name,"LZW")==0)){
-    data=LZWDecodeWithExpectedResultLength(data,[data length]*10);
+    data=LZWDecodeWithExpectedResultLength(data,O2PDFFilterLZWLength(data));
    }
    else {
     O2PDFError(__FILE__,__LINE__,@"Unknown O2PDFFilter name = %s, parameters=%@",name,parameters);
