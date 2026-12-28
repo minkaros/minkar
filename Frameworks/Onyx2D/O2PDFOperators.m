@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2PDFOperators.h>
 #import <Onyx2D/O2PDFOperatorTable.h>
 #import <Onyx2D/O2PDFScanner.h>
+#import <Foundation/NSAutoreleasePool.h>
 #import <Onyx2D/O2PDFContentStream.h>
 #import <Onyx2D/O2PDFObject.h>
 #import <Onyx2D/O2PDFObject_Name.h>
@@ -324,6 +325,11 @@ void O2PDF_render_Do(O2PDFScanner *scanner,void *info) {
      }
     }
         
+    /* Minkar: what the form leaves autoreleased is released when it ends:
+       a page's stream of a few objects drawing forms that drew forms
+       kept everything all of them made until the page ended. */
+    NSAutoreleasePool *pool=[NSAutoreleasePool new];
+
     contentStream=[[[O2PDFContentStream alloc] initWithStream:stream resources:resources parent:[scanner contentStream]] autorelease];
     operatorTable=[O2PDFOperatorTable renderingOperatorTable];
     doScanner=[[[O2PDFScanner alloc] initWithContentStream:contentStream operatorTable:operatorTable info:info] autorelease];
@@ -358,6 +364,7 @@ void O2PDF_render_Do(O2PDFScanner *scanner,void *info) {
      O2ContextRestoreGState(context);
     O2ContextRestoreGState(context);
    }
+    [pool release];
    }
    else if(strcmp(subtype,"Image")==0){
     O2Image *image=[O2Image imageWithPDFObject:stream];

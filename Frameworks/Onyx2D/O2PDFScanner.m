@@ -1347,7 +1347,11 @@ NSData *O2PDFScannerCreateDataWithLength(O2PDFScanner *self,size_t length) {
    operators of them than that. */
 #define O2PDFScannerMaximumDepth 32
 #define O2PDFScannerMaximumNestedOperators (1u<<23)
-static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators;
+/* Minkar: and at most 16384 forms for each outermost content: drawing a
+   form costs far more than an operator (its state, its clip, its
+   reader), and 2^23 operators that each draw a form took minutes. */
+#define O2PDFScannerMaximumNestedContents 16384
+static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators,O2PDFScannerNestedContents;
 
 -(BOOL)scanStream:(O2PDFStream *)stream {
    O2PDFxref   *xref=[stream xref];
@@ -1468,7 +1472,9 @@ unsigned O2PDFScannerTakeSavedGStates(void) {
    if(O2PDFScannerDepth>=O2PDFScannerMaximumDepth)
     return NO;
    if(O2PDFScannerDepth==0)
-    O2PDFScannerNestedOperators=0;
+    O2PDFScannerNestedOperators=O2PDFScannerNestedContents=0;
+   else if(++O2PDFScannerNestedContents>O2PDFScannerMaximumNestedContents)
+    return NO;
    O2PDFScannerDepth++;
    O2PDFScannerGStates[O2PDFScannerDepth]=0;
    O2PDFScannerGStatesSkipped[O2PDFScannerDepth]=0;
