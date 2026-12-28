@@ -111,13 +111,21 @@ typedef struct {
    int           num_bits;
    zhuffman      z_length;
    zhuffman      z_distance;
+   unsigned      pastEnd;
 } O2FlateDecode;
 
+/* Minkar: the bytes read past the end of the data, which are zeros. The
+   bits are read ahead a few bytes at a time, so a whole stream reads up
+   to four of them; a stream cut short read zeros without end, and its
+   zero codes could repeat a block's bytes for ever. Past 64 the stream
+   is an error. */
+#define O2FlateDecodeMaximumPastEnd 64
 
 static unsigned char O2FlateDecodeNextByte(O2FlateDecode *inflate){
    if(inflate->inPosition<inflate->inLength)
     return inflate->inBytes[inflate->inPosition++];
    
+   inflate->pastEnd++;
    return 0;
 }
 
@@ -217,6 +225,9 @@ static void appendBytes(O2FlateDecode *inflate,const unsigned char *bytes,unsign
 
 static int parse_huffman_block(O2FlateDecode *inflate) {
    for(;;) {
+      if (inflate->pastEnd > O2FlateDecodeMaximumPastEnd)
+       return e("read past end");
+
       int z = zhuffman_decode(inflate,&(inflate->z_length));
       
       if (z < 256) {
@@ -402,6 +413,8 @@ static int parse_zlib(O2FlateDecode *inflate) {
    inflate->num_bits = 0;
    inflate->code_buffer = 0;
    do {
+      if (inflate->pastEnd > O2FlateDecodeMaximumPastEnd)
+       return 0;
       final = zreceive(inflate,1);
       type = zreceive(inflate,2);
       if (type == 0) {
@@ -436,6 +449,7 @@ unsigned char *stbi_zlib_decode_malloc(const unsigned char *buffer, int len, int
    inflate->inBytes = buffer;
    inflate->inLength=len;
    inflate->inPosition=0;
+   inflate->pastEnd=0;
    
    if (p == NULL) return NULL;
    
