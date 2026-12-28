@@ -427,6 +427,20 @@ done:
    NSFreeMapTable(seen);
 }
 
+/* Minkar: a font's name as a string, never nil. A PDF name is bytes,
+   read as UTF-8 (PDF 1.7, 7.3.5); a name that is not UTF-8 gave nil, and
+   a font made with a nil name ended the app. Latin-1 reads any bytes. */
+static NSString *O2PDFFontNameString(const char *name) {
+   NSString *result=nil;
+
+   if(name!=NULL){
+    result=[NSString stringWithCString:name encoding:NSUTF8StringEncoding];
+    if(result==nil)
+     result=[NSString stringWithCString:name encoding:NSISOLatin1StringEncoding];
+   }
+   return (result!=nil)?result:@"Inter";
+}
+
 @implementation O2PDFFont
 
 /* Minkar: a composite font (PDF 1.7, 9.7): its descendant CIDFont's
@@ -470,7 +484,7 @@ done:
     }
    }
    _embedded=(_resourceFont!=nil);
-   _graphicsFont=_embedded?[_resourceFont retain]:O2FontCreateWithFontName([NSString stringWithCString:_baseFont encoding:NSUTF8StringEncoding]);
+   _graphicsFont=_embedded?[_resourceFont retain]:O2FontCreateWithFontName(O2PDFFontNameString(_baseFont));
    if(toUnicode!=nil)
     _toUnicode=[O2PDFParseToUnicodeTable([toUnicode data]) retain];
    return self;
@@ -685,7 +699,7 @@ static inline O2TextEncoding textEncodingWithName(const char *name){
    if(_resourceFont!=nil)
     _graphicsFont=[_resourceFont retain];
    else
-    _graphicsFont=O2FontCreateWithFontName([NSString stringWithCString:_baseFont encoding:NSUTF8StringEncoding]);
+    _graphicsFont=O2FontCreateWithFontName(O2PDFFontNameString(_baseFont));
     
    _encoding=[_graphicsFont createEncodingForTextEncoding:textEncoding];
    
