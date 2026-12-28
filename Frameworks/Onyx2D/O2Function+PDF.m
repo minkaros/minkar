@@ -12,7 +12,10 @@
 @implementation O2Function(PDF)
 
 -initWithDomain:(O2PDFArray *)domain range:(O2PDFArray *)range {   
-   if(![domain getNumbers:&_domain count:&_domainCount]){
+   /* Minkar: a domain is pairs of numbers, at least one (ISO 32000-1,
+      7.10.1, table 38): evaluating a function reads its first pair, which
+      an empty or one-number Domain did not have. */
+   if(![domain getNumbers:&_domain count:&_domainCount] || _domainCount<2 || (_domainCount%2)!=0){
     [self dealloc];
     return nil;
    }
