@@ -13,6 +13,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSDictionary.h>
 
 #import "NSPropertyListWriter_vintage.h"
+#import "../NSScratchMemory.h"
 
 @implementation NSPropertyListWriter_vintage
 
@@ -56,12 +57,9 @@ static NSInteger keySort(id key1, id key2, void *context)
     [_data appendBytes:"  " length:2];
 }
 
--(void)encodeString:(NSString *)string escape:(BOOL)escape {
-   NSUInteger length=[string length];
-   unichar  buffer[length];
+static void encodeCharacters(NSPropertyListWriter_vintage *self,unichar *buffer,NSUInteger length,BOOL escape) {
+   NSMutableData *_data=self->_data;
    int      i;
-
-   [string getCharacters:buffer];
 
    if(length==0){
     [_data appendBytes:"\"\"" length:2];
@@ -126,6 +124,31 @@ static NSInteger keySort(id key1, id key2, void *context)
 
     [_data appendBytes:charBuf length:bufLen];
     NSZoneFree(NULL,charBuf);
+   }
+}
+
+/* Minkar: the string's characters go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the string,
+   which runs past a thread's stack when writing a property list that
+   holds a long text. */
+-(void)encodeString:(NSString *)string escape:(BOOL)escape {
+   NSUInteger length=[string length];
+   unichar    stackBuffer[NSScratchSmallCharacters];
+   unichar   *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),length,sizeof(unichar));
+
+   if(buffer==stackBuffer){
+    [string getCharacters:buffer];
+    encodeCharacters(self,buffer,length,escape);
+    return;
+   }
+   if(buffer==NULL)
+    NSScratchRaiseNoMemory(length);
+   @try {
+    [string getCharacters:buffer];
+    encodeCharacters(self,buffer,length,escape);
+   }
+   @finally {
+    free(buffer);
    }
 }
 

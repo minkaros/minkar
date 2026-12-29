@@ -10,7 +10,8 @@
    lies past it. Here the usual small case keeps a fixed buffer on the
    caller's stack, as fast as before, and a larger one comes from the heap.
 
-   The fixed buffer is small on purpose (NSScratchSmallCount elements):
+   The fixed buffer is small on purpose (NSScratchSmallCount elements of a
+   collection, NSScratchSmallCharacters characters of a text):
    copying a nested property list or archive takes one frame per level, so
    a large fixed buffer would make deep nests of small collections use more
    stack than the exact-size arrays did.
@@ -31,7 +32,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-enum { NSScratchSmallCount = 16 };
+/* Elements of a collection, and characters of a text, kept on the stack. */
+enum { NSScratchSmallCount = 16, NSScratchSmallCharacters = 128 };
 
 static inline void *NSScratchAllocate(void *stack, size_t stackBytes, size_t count, size_t size) {
    size_t bytes;
@@ -61,7 +63,7 @@ static inline int NSScratchAdd(size_t a, size_t b, size_t *sum) {
    no memory to sort. */
 static inline void NSScratchRaiseNoMemory(size_t count) __attribute__((noreturn));
 static inline void NSScratchRaiseNoMemory(size_t count) {
-   [NSException raise:NSMallocException format:@"no memory for %lu elements", (unsigned long)count];
+   [NSException raise:NSMallocException format:@"no memory for %lu elements or characters", (unsigned long)count];
    __builtin_unreachable();
 }
 #endif
