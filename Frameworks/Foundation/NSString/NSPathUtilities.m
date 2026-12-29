@@ -263,20 +263,29 @@ static id appendingPathComponentToCharacters(NSString *self, unichar *characters
 }
 
 
+static id appendingPathExtensionToCharacters(NSString *self,unichar *characters,void *context) {
+    struct NSPathAppending *appending=context;
+    NSUInteger selfLength=appending->selfLength,otherLength=appending->otherLength;
+
+    [self getCharacters:characters];
+    characters[selfLength]='.';
+    [appending->other getCharacters:characters+selfLength+1];
+
+    return [NSString stringWithCharacters:characters length:selfLength+1+otherLength];
+}
+
 -(NSString *)stringByAppendingPathExtension:(NSString *)other {
     if ([other length] > 0) {
         NSUInteger selfLength=[self length];
         if(selfLength && [self characterAtIndex:selfLength-1]==SLASH)
             selfLength--;
         NSUInteger otherLength=[other length];
-        NSUInteger totalLength=selfLength+1+otherLength;
-        unichar  characters[totalLength];
-        
-        [self getCharacters:characters];
-        characters[selfLength]='.';
-        [other getCharacters:characters+selfLength+1];
-        
-        return [NSString stringWithCharacters:characters length:totalLength];
+        size_t totalLength;
+        struct NSPathAppending appending={other,selfLength,otherLength};
+
+        if(!NSScratchAdd(selfLength,1,&totalLength) || !NSScratchAdd(totalLength,otherLength,&totalLength))
+            NSScratchRaiseNoMemory(SIZE_MAX);
+        return withPathCharacters(self,totalLength,appendingPathExtensionToCharacters,&appending);
     }
     else {
         return self;
