@@ -181,14 +181,36 @@ NSString *NSStringFromSelector(SEL selector) {
     return NSAutorelease(NSString_anyCStringNewWithBytes(NSASCIIStringEncoding, NULL,name, strlen(name)));
 }
 
-Class NSClassFromString(NSString *className) {
-   if (className != nil) {
-    NSUInteger length=[className length];
-    char     cString[length+1];
-
+/* Minkar: as NSSelectorFromString, for a class's name (an archive gives
+   one for each class it holds). */
+static Class classFromCString(NSString *className,char *cString,NSUInteger length) {
+    cString[0]='\0';
     [className getCString:cString maxLength:length+1 encoding:NSASCIIStringEncoding];
 
     return objc_lookUpClass(cString);
+}
+
+Class NSClassFromString(NSString *className) {
+   if (className != nil) {
+    NSUInteger length=[className length];
+    char       stackCString[256];
+    char      *cString=NULL;
+    size_t     count;
+    Class      result;
+
+    if(NSScratchAdd(length,1,&count))
+     cString=NSScratchAllocate(stackCString,sizeof(stackCString),count,1);
+    if(cString==stackCString)
+     return classFromCString(className,cString,length);
+    if(cString==NULL)
+     NSScratchRaiseNoMemory(length);
+    @try {
+     result=classFromCString(className,cString,length);
+    }
+    @finally {
+     free(cString);
+    }
+    return result;
    }
    else
     return nil;
