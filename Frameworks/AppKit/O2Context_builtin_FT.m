@@ -62,17 +62,25 @@ static void blendSpan(O2Context_builtin_FT *self,O2argb8u *src,O2argb8u *dst,int
    if(self->_blend_argb32f_PRE==NULL)
     return;
 
-   O2argb32f *fsrc=__builtin_alloca(length*sizeof(O2argb32f));
-   O2argb32f *fdst=__builtin_alloca(length*sizeof(O2argb32f));
-   int        i;
+   /* In pieces of a fixed size: two alloca()s as long as the span (a
+      glyph tens of thousands of pixels wide, which a text matrix gives)
+      ran past a thread's stack. A blend mode works pixel by pixel, so
+      the result is the same. */
+   enum { kBlendPiece=256 };
+   O2argb32f fsrc[kBlendPiece];
+   O2argb32f fdst[kBlendPiece];
 
-   for(i=0;i<length;i++){
-    fsrc[i]=O2argb32fInit(O2Float32FromByte(src[i].r),O2Float32FromByte(src[i].g),O2Float32FromByte(src[i].b),O2Float32FromByte(src[i].a));
-    fdst[i]=O2argb32fInit(O2Float32FromByte(dst[i].r),O2Float32FromByte(dst[i].g),O2Float32FromByte(dst[i].b),O2Float32FromByte(dst[i].a));
+   for(int start=0;start<length;start+=kBlendPiece){
+    int i,n=MIN(kBlendPiece,length-start);
+
+    for(i=0;i<n;i++){
+     fsrc[i]=O2argb32fInit(O2Float32FromByte(src[start+i].r),O2Float32FromByte(src[start+i].g),O2Float32FromByte(src[start+i].b),O2Float32FromByte(src[start+i].a));
+     fdst[i]=O2argb32fInit(O2Float32FromByte(dst[start+i].r),O2Float32FromByte(dst[start+i].g),O2Float32FromByte(dst[start+i].b),O2Float32FromByte(dst[start+i].a));
+    }
+    self->_blend_argb32f_PRE(fsrc,fdst,n);
+    for(i=0;i<n;i++)
+     src[start+i]=O2argb8uFromO2argb32f(fsrc[i]);
    }
-   self->_blend_argb32f_PRE(fsrc,fdst,length);
-   for(i=0;i<length;i++)
-    src[i]=O2argb8uFromO2argb32f(fsrc[i]);
 }
 
 /* A glyph's coverage, in the fill color, onto the surface: only what is
