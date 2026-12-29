@@ -214,21 +214,16 @@ static id pathExtensionOfCharacters(NSString *self,unichar *buffer,void *context
 }
 
 
-- (NSString *)stringByAppendingPathComponent:(NSString *)other
+struct NSPathAppending {
+    NSString  *other;
+    NSUInteger selfLength, otherLength;
+};
+
+static id appendingPathComponentToCharacters(NSString *self, unichar *characters, void *context)
 {
-    NSUInteger selfLength = [self length];
-
-    if (selfLength == 0){
-        if (other) {
-            return [NSString stringWithString:other];
-        } else {
-            return @"";
-        }
-    }
-
-    NSUInteger otherLength = [other length];
-    NSUInteger totalLength = selfLength + 1 + otherLength;
-    unichar characters[totalLength];
+    struct NSPathAppending *appending = context;
+    NSString *other = appending->other;
+    NSUInteger selfLength = appending->selfLength, otherLength = appending->otherLength;
 
     [self getCharacters:characters];
     NSUInteger p = selfLength;
@@ -244,6 +239,27 @@ static id pathExtensionOfCharacters(NSString *self,unichar *buffer,void *context
     [other getCharacters:characters + p + 1 range:NSMakeRange(q, otherLength - q)];
 
     return [NSString stringWithCharacters:characters length:p + 1 - q + otherLength];
+}
+
+- (NSString *)stringByAppendingPathComponent:(NSString *)other
+{
+    NSUInteger selfLength = [self length];
+
+    if (selfLength == 0){
+        if (other) {
+            return [NSString stringWithString:other];
+        } else {
+            return @"";
+        }
+    }
+
+    NSUInteger otherLength = [other length];
+    size_t totalLength;
+    struct NSPathAppending appending = { other, selfLength, otherLength };
+
+    if (!NSScratchAdd(selfLength, 1, &totalLength) || !NSScratchAdd(totalLength, otherLength, &totalLength))
+        NSScratchRaiseNoMemory(SIZE_MAX);
+    return withPathCharacters(self, totalLength, appendingPathComponentToCharacters, &appending);
 }
 
 
