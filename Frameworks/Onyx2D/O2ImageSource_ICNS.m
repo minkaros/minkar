@@ -161,6 +161,14 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
    return result;
 }
 
+static void setComponent(O2rgba8u_BE *pixel,int slot,uint8_t value) {
+   switch(slot){
+    case 0: pixel->r=value; break;
+    case 1: pixel->g=value; break;
+    case 2: pixel->b=value; break;
+   }
+}
+
 -(O2ICNSNode *)createNodeForWidth:(size_t)width height:(size_t)height bitsPerPixel:(size_t)bitsPerPixel isMask:(bool)isMask {
    O2ICNSNode *result=NSZoneMalloc(NULL,sizeof(O2ICNSNode));
    result->width=width;
@@ -191,21 +199,30 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
    return result;
 }
 
--(void)parseIcon {
+/* Minkar: NO when the element is not whole (its size, which counts its
+   eight-byte header, is smaller than that or larger than what is left):
+   the size wrapped below 8 and the position went back, without end, and
+   a long one was read past the file. */
+-(BOOL)parseIcon {
    uint32_t type=nextUnsigned32(self);
-   uint32_t length=nextUnsigned32(self)-8;
+   uint32_t elementSize=nextUnsigned32(self);
+   uint32_t length;
    uint32_t width=0;
    uint32_t height=0;
    uint32_t bitsPerPixel=0;
    bool     isMask=FALSE;
    bool     maskFollows=FALSE;
    
+   if(elementSize<8 || elementSize-8>_length-_position)
+    return NO;
+   length=elementSize-8;
+
    //NSLog(@" .icns icon type=%c %c %c %c",type>>24,type>>16,type>>8,type);
 
    // Minkar: icons since API 10.7 hold their larger sizes (ic07 to ic14,
    // icp4 to icp6) as PNG: decoded as PNG, whatever the type.
    static const uint8_t pngSignature[8]={ 0x89,'P','N','G','\r','\n',0x1A,'\n' };
-   if(length>=8 && _position+length<=_length && memcmp(_bytes+_position,pngSignature,8)==0){
+   if(length>=8 && memcmp(_bytes+_position,pngSignature,8)==0){
     NSData         *png=[[NSData alloc] initWithBytes:_bytes+_position length:length];
     O2DataProvider *pngProvider=O2DataProviderCreateWithCFData((CFDataRef)png);
     O2ImageSource_PNG *source=[[O2ImageSource_PNG alloc] initWithDataProvider:pngProvider options:nil];
@@ -219,7 +236,7 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
     O2DataProviderRelease(pngProvider);
     [png release];
     _position+=length;
-    return;
+    return YES;
    }
 
    switch(type){
@@ -468,7 +485,7 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
 #endif
    else if(bitsPerPixel==24){
     O2ICNSNode    *node=[self createNodeForWidth:width height:height bitsPerPixel:bitsPerPixel isMask:FALSE];
-    int            pixelCount=width*height;
+    uint32_t       pixelCount=width*height;
     O2rgba8u_BE   *pixels=node->samples;
         
     if(length==width*height*3){
@@ -483,58 +500,45 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
      }
     }
     else {
-     int            pixelOffset,rleOffset=0;
+     uint32_t       pixelOffset,rleOffset=0;
      const uint8_t *rleBytes=_bytes+_position;
-     enum { COMPONENT_R,COMPONENT_G,COMPONENT_B} componentSlot=COMPONENT_R;
+     int            componentSlot;
         
      // 24 is RLE encoded.
-    if(rleBytes[0]==0 && rleBytes[1]==0 && rleBytes[2]==0 && rleBytes[3]==0)
-     rleOffset+=4;
+     /* Minkar: every byte is read inside the element, every pixel written
+        inside the image, and three components at most are decoded: runs
+        were written past the image, and a fourth component did not
+        advance and read on past the file. */
+     if(length>=4 && rleBytes[0]==0 && rleBytes[1]==0 && rleBytes[2]==0 && rleBytes[3]==0)
+      rleOffset+=4;
 
-    for(;rleOffset<length;){
-      for(pixelOffset=0;pixelOffset<pixelCount;){
-       if(rleBytes[rleOffset]&0x80){
-        unsigned  rleInfo=rleBytes[rleOffset++];
-        unsigned  i,chunkLength=(rleInfo&0x7F)+3;
-        uint8_t componentValue=rleBytes[rleOffset++];
+     for(componentSlot=0;componentSlot<3 && rleOffset<length;componentSlot++){
+      for(pixelOffset=0;pixelOffset<pixelCount && rleOffset<length;){
+       unsigned rleInfo=rleBytes[rleOffset++];
+       unsigned i,chunkLength;
 
-        for(i=0;i<chunkLength;i++){
-         switch(componentSlot){
-          case COMPONENT_R:
-           pixels[pixelOffset++].r=componentValue;
-           break;
-          case COMPONENT_G:
-           pixels[pixelOffset++].g=componentValue;
-           break;
-          case COMPONENT_B:
-           pixels[pixelOffset++].b=componentValue;
-           break;
-         }
-        }
+       if(rleInfo&0x80){
+        uint8_t componentValue;
+
+        if(rleOffset>=length)
+         break;
+        chunkLength=(rleInfo&0x7F)+3;
+        componentValue=rleBytes[rleOffset++];
+        for(i=0;i<chunkLength && pixelOffset<pixelCount;i++,pixelOffset++)
+         setComponent(pixels+pixelOffset,componentSlot,componentValue);
        }
        else {
-        unsigned i,chunkLength=rleBytes[rleOffset++]+1;
-       
-        for(i=0;i<chunkLength;i++)
-         switch(componentSlot){
-          case COMPONENT_R:
-           pixels[pixelOffset++].r=rleBytes[rleOffset++];
-           break;
-          case COMPONENT_G:
-           pixels[pixelOffset++].g=rleBytes[rleOffset++];
-           break;
-          case COMPONENT_B:
-           pixels[pixelOffset++].b=rleBytes[rleOffset++];
-           break;
-         }
+        chunkLength=rleInfo+1;
+        for(i=0;i<chunkLength && pixelOffset<pixelCount && rleOffset<length;i++,pixelOffset++)
+         setComponent(pixels+pixelOffset,componentSlot,rleBytes[rleOffset++]);
        }
       }
-      componentSlot++;
      }
     }
    }
 
    _position+=length;
+   return YES;
 }
 
 -(O2ICNSNode *)maskNodeForIconNode:(O2ICNSNode *)imageNode {
@@ -553,11 +557,17 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
 }
 
 -(void)parseImages {
-   uint32_t magic=nextUnsigned32(self);
-   uint32_t length=nextUnsigned32(self);
+   /* Minkar: a file that breaks off gives the icons before the break; the
+      exception left -count, and the app, from here. */
+   NS_DURING
+    uint32_t magic=nextUnsigned32(self);
+    uint32_t length=nextUnsigned32(self);
 
-   while(_position<_length)
-    [self parseIcon];
+    while(_position<_length)
+     if(![self parseIcon])
+      break;
+   NS_HANDLER
+   NS_ENDHANDLER
 
    O2ICNSNode *iconNode;
    

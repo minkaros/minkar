@@ -93,7 +93,10 @@ return GIF_OK;
  * Returns GIF_OK if read succesfully.
  *****************************************************************************/
 static int DLZWDecompressInput(LZWFileType * LZWFile,int *Code) {
-    uint8_t NextByte;
+    /* Minkar: past the end of the data the stream reads nothing and does
+     * not report an error, so this byte was what the stack held, and it
+     * went into the output. Past the end the input now reads as zeros. */
+    uint8_t NextByte = 0;
     static unsigned short CodeMasks[] = {
         0x0000, 0x0001, 0x0003, 0x0007,
         0x000f, 0x001f, 0x003f, 0x007f,
@@ -234,7 +237,13 @@ int DLZWDecompressLine(LZWFileType * LZWFile,O2DataConsumerRef consumer,int Line
                  * and stop if we got LZ_MAX_CODE. obviously we can not
                  * loop more than that.  */
                 j = 0;
+                /* Minkar: the stack has LZ_MAX_CODE places, and a chain of
+                 * codes that loops filled it past its end. */
                 while (j++ <= LZ_MAX_CODE && CrntPrefix > ClearCode && CrntPrefix <= LZ_MAX_CODE) {
+                    if (StackPtr >= LZ_MAX_CODE - 1) {
+                        LZWFile->LZWError = D_GIF_ERR_IMAGE_DEFECT;
+                        return GIF_ERROR;
+                    }
                     Stack[StackPtr++] = Suffix[CrntPrefix];
                     CrntPrefix = Prefix[CrntPrefix];
                 }

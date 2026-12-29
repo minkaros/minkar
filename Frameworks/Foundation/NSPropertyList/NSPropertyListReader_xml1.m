@@ -49,6 +49,19 @@ NSDate* NSDateFromPlistString(NSString* string)
 
 @implementation NSPropertyListReader_xml1
 
+/* Minkar: the text of an element that holds only text, or nil (an element
+   inside it). stringValue gave the inner element itself, which went into
+   the property list or had string methods called on it. */
+static NSString *textOfElement(NSOldXMLElement *element) {
+   NSArray  *contents=[element contents];
+   NSInteger i,count=[contents count];
+
+   for(i=0;i<count;i++)
+    if(![[contents objectAtIndex:i] isKindOfClass:[NSString class]])
+     return nil;
+   return [element stringValue];
+}
+
 +(NSDictionary *)dictionaryFromElement:(NSOldXMLElement *)element {
    NSMutableDictionary *result=[NSMutableDictionary dictionary];
    NSArray             *contents=[element contents];
@@ -60,7 +73,7 @@ NSDate* NSDateFromPlistString(NSString* string)
 
     if([check isKindOfClass:[NSOldXMLElement class]]){
      if([[check name] isEqualToString:@"key"])
-      currentKey=[check stringValue];
+      currentKey=textOfElement(check);
      else
       [result setObject:[self propertyListFromElement:check] forKey:currentKey];
 
@@ -159,8 +172,14 @@ NSDate* NSDateFromPlistString(NSString* string)
    NSArray       *strings=[element contents];
    NSInteger            i,count=[strings count];
 
-   for(i=0;i<count;i++)
-    [result appendData:[self dataFromBase64String:[strings objectAtIndex:i]]];
+   for(i=0;i<count;i++){
+    id string=[strings objectAtIndex:i];
+
+    /* Minkar: an element inside <data> is not base 64. */
+    if(![string isKindOfClass:[NSString class]])
+     return nil;
+    [result appendData:[self dataFromBase64String:string]];
+   }
 
    return result;
 }
@@ -168,6 +187,8 @@ NSDate* NSDateFromPlistString(NSString* string)
 // 64-bit integers, and unsigned ones above INT64_MAX. Minkar: integers
 // were read as int and reals as float.
 static NSNumber *integerFromString(NSString *string) {
+   if(string==nil)
+    return nil;
    const char *text=[[string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] UTF8String];
    long long  value;
 
@@ -182,6 +203,8 @@ static NSNumber *integerFromString(NSString *string) {
 
 static NSNumber *realFromString(NSString *string) {
    static locale_t cLocale;
+   if(string==nil)
+    return nil;
    const char *text=[[string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] UTF8String];
 
    if(cLocale==NULL)
@@ -190,7 +213,7 @@ static NSNumber *realFromString(NSString *string) {
 }
 
 +(NSDate *) dateFromElement:(NSOldXMLElement*) element {
-   NSString* string=[element stringValue];
+   NSString* string=textOfElement(element);
 	return NSDateFromPlistString(string);
 }
 
@@ -203,11 +226,11 @@ static NSNumber *realFromString(NSString *string) {
    else if([name isEqualToString:@"array"])
     result=[self arrayFromElement:element];
    else if([name isEqualToString:@"string"])
-    result=[element stringValue];
+    result=textOfElement(element);
    else if([name isEqualToString:@"integer"])
-    result=integerFromString([element stringValue]);
+    result=integerFromString(textOfElement(element));
    else if([name isEqualToString:@"real"])
-    result=realFromString([element stringValue]);
+    result=realFromString(textOfElement(element));
    else if([name isEqualToString:@"true"])
     result=[NSNumber numberWithBool:YES];
    else if([name isEqualToString:@"false"])

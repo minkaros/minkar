@@ -241,6 +241,10 @@ CFLAGS.${f} += -I${.CURDIR}/lcms2/include -fvisibility=hidden -Wno-everything
 .endfor
 
 RESOURCES = Info.plist English.lproj
+# Arrays on the stack sized by a file (a PDF's strings and lists): the stack is
+# touched page by page, so that one too large ends at its guard page and never
+# writes past it.
+CFLAGS += -Xclang -fstack-clash-protection
 # Optimised: it was built without any -O (2D drawing's hot paths).
 CFLAGS += -O2
 CFLAGS += -I${.CURDIR} -I${.CURDIR:H} -I${.CURDIR:H}/Foundation/Headers \

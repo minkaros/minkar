@@ -7,8 +7,9 @@ older one: to have it, move to the latest.
 
 | Version | Fixes |
 | --- | --- |
-| 25.5.1 (the latest 25.x) | Yes |
-| 25.5.0 | No: move to 25.5.1. Its images were withdrawn |
+| 25.5.2 (the latest 25.x) | Yes |
+| 25.5.1 | No: move to 25.5.2 |
+| 25.5.0 | No: move to 25.5.2. Its images were withdrawn |
 | 19.6.0 | No: **end of life** since 25 December 2026. It gets no fixes of any kind; do not use it |
 
 Minkar is a Pre Alpha: do not use it for anything that depends on its security. **While it

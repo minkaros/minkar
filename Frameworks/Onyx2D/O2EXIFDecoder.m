@@ -8,6 +8,7 @@
 
 #import "O2EXIFDecoder.h"
 #import "O2ImageSource.h"
+#include <string.h>
 
 @implementation O2EXIFDecoder
 
@@ -451,10 +452,16 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
 
 
 
-#define CHECK_AVAILABLE_BYTES(offset,s) if(offset+s>size) { return 0; }
+/* Minkar: no sum that can wrap; s may be a count of values from the file. */
+#define CHECK_AVAILABLE_BYTES(offset,s) if((uint64_t)(s)>size || (uint64_t)(offset)>size-(uint64_t)(s)) { return 0; }
 
+/* Minkar: followed holds a bit for each kind of directory (EXIF, GPS,
+   interoperability) already read: each is read once, from the first
+   entry that points at it. Every entry of a directory could point at one
+   with thousands of entries, each pointing again: the time grew with the
+   cube of the segment. */
 - (size_t)_readIFD:(const uint8_t *)data offset:(size_t)offset bigendian:(BOOL)bigendian mode:(int)mode
-              size:(size_t)size
+              size:(size_t)size followed:(unsigned *)followed
 {
     CHECK_AVAILABLE_BYTES(offset,2);
     short numEntries = _getShort(data, offset, bigendian);
@@ -481,14 +488,16 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
         }
         
         int typeLengths[] = {-1, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8 };
-        int dataLength = typeLengths[type] * count;
+        /* Minkar: in 64 bits; in int, a large count wrapped to a small or
+           negative length and the values were read past the data. */
+        uint64_t dataLength = (uint64_t)typeLengths[type] * (uint64_t)count;
         
         if (dataLength > 4) {
             // The 4 bytes data is just an offset to the real data
             CHECK_AVAILABLE_BYTES(offset,4);
-            long dataOffset = _getLong(data, offset, bigendian);
-            rawValue = data + dataOffset;
+            unsigned long dataOffset = _getLong(data, offset, bigendian);
             CHECK_AVAILABLE_BYTES(dataOffset,dataLength);
+            rawValue = data + dataOffset;
         }
         else {
             // The 4 bytes data is the real data
@@ -599,31 +608,40 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
                     }
                 }
                 break;
+            /* Minkar: copied, not read through a pointer that need not be
+               aligned; a count of 0 has no value to read. */
             case tFloat:
-            {
-                float *value = (float *)rawValue;
-                val = [NSNumber numberWithFloat:*value];
-            }
+                if (count > 0) {
+                    float value;
+                    memcpy(&value, rawValue, sizeof(value));
+                    val = [NSNumber numberWithFloat:value];
+                }
                 break;
                 
             case tDouble:
-            {
-                double *value = (double *)rawValue;
-                val = [NSNumber numberWithDouble:*value];
-            }
+                if (count > 0) {
+                    double value;
+                    memcpy(&value, rawValue, sizeof(value));
+                    val = [NSNumber numberWithDouble:value];
+                }
                 break;
             default:
                 return false; // Unexpected Type
         }
         
+        int subMode = -1;
         if ((mode == kIFD0) && (tag == kImage_ExifIFDOffset)) {  // ExifIFDOffset
-            [self _readIFD:data offset:value bigendian:bigendian mode:kEXIF size:size];
+            subMode = kEXIF;
         }
         else if ((mode == kIFD0) && (tag == kImage_GPSIFDOffset)) {  // GPSIFDOffset
-            [self _readIFD:data offset:value bigendian:bigendian mode:kGPS size:size];
+            subMode = kGPS;
         }
         else if ((mode == kEXIF) && (tag == kEXIF_InteropIFDOffset)) {  // InteropIFDOffset
-            [self _readIFD:data offset:value bigendian:bigendian mode:kInterop size:size];
+            subMode = kInterop;
+        }
+        if (subMode >= 0 && !(*followed & (1u << subMode))) {
+            *followed |= 1u << subMode;
+            [self _readIFD:data offset:value bigendian:bigendian mode:subMode size:size followed:followed];
         }
         
         if (val) {
@@ -694,6 +712,11 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     }
     bytes += 6;
     length -= 6;
+    /* The TIFF header: byte order, 42, the first directory. */
+    if (length < 8) {
+        return;
+    }
+    unsigned followed = 0;
     short endianness = _getShort(bytes, 0, true);
     BOOL bigendian = (endianness == 0x4d4d);
     
@@ -705,7 +728,7 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     long offsetIFD0 = _getLong(bytes, 4, bigendian);
     
     if (offsetIFD0 && offsetIFD0 != -1) {
-        size_t offset = [self _readIFD:bytes offset:offsetIFD0 bigendian:bigendian mode:kIFD0 size:length];
+        size_t offset = [self _readIFD:bytes offset:offsetIFD0 bigendian:bigendian mode:kIFD0 size:length followed:&followed];
         
         // I don't think the following block is ever needed - and it seems we can have several blocks of TIFF data
         // At least when using Windows Explorer rotate function on an already rotated image - you have some
@@ -715,15 +738,30 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
             id typeKey = [self keyForType:kIFD1];
             if ([_tags objectForKey:typeKey] == nil) {
                 // No tiff data yet - let's try to decode this block
-                [self _readIFD:bytes offset:offset bigendian:bigendian mode:kIFD1 size:length];
+                [self _readIFD:bytes offset:offset bigendian:bigendian mode:kIFD1 size:length followed:&followed];
             }
         }
     }
 }
 
+/* A tag's value is whatever its entry holds: an entry with a count above 1
+   gives an array, and an UNDEFINED one gives data, which do not answer
+   -intValue or -floatValue. The file chose the type and the count, so a
+   value that is not a single number is no unit. */
+static int O2EXIFIntOf(id value)
+{
+    return [value respondsToSelector:@selector(intValue)] ? [value intValue] : 0;
+}
+
 - (void)_analyze:(const uint8_t *)data length:(size_t)length
 {
     size_t index = 0;
+    /* Minkar: no byte is read before it is known to be there, and the
+       EXIF and JFIF readers get their segment's length, not the file's
+       (they read past the end of the data). */
+    if (length < 2) {
+        return;
+    }
     uint8_t c1 = data[index++];
     uint8_t c2 = data[index++];
     // Check for the JPEG signature
@@ -733,7 +771,7 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     }
 	
     // Scan for the EXIF & JFIF blocks
-    while (1) {
+    while (index < length) {
         int marker;
 		
         // First, skip any non 0xFF bytes
@@ -742,6 +780,9 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
         while (index<length && (c != 0xFF)) {
             discarded++;
             c = data[index++];
+        }
+        if (c != 0xFF || index>=length) {
+            break; // ERROR: Unexpected EOF
         }
         // Then skip all 0xFF until the marker byte
         do {
@@ -754,7 +795,10 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
         if (discarded != 0) {
             break; // ERROR: Extraneous data
         }
-        int len = data[index++];
+        if (length - index < 2) {
+            break; // ERROR: Unexpected EOF
+        }
+        size_t len = data[index++];
 		len = len*256 + data[index++];
 		
 		if (index>=length) {
@@ -769,12 +813,13 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
             // SOS: Start of scan... the image itself and the last block on the file
             break;
         }
+        size_t segmentLength = MIN(len, length - index);
 		if (marker == 0xE1) {
-            [self _decodeEXIF:data+index length:length];
+            [self _decodeEXIF:data+index length:(int)segmentLength];
 		}
         
         if (marker == 0xE0) {
-            [self _decodeJFIF:data+index length:length];
+            [self _decodeJFIF:data+index length:(int)segmentLength];
 		}
         
 		index += len;
@@ -793,8 +838,8 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     if (value) {
         id currentValue = [self tagForTypeKey:nil numberKey:kO2ImagePropertyDPIWidth];
         if (currentValue == nil) {
-            int unit = [[self tagForKey:kTIFF number:kTIFF_TIFFResolutionUnit] intValue];
-            if (unit == 2 ||  unit == 3) {
+            int unit = O2EXIFIntOf([self tagForKey:kTIFF number:kTIFF_TIFFResolutionUnit]);
+            if ((unit == 2 ||  unit == 3) && [value respondsToSelector:@selector(floatValue)]) {
                 float dpi = [value floatValue];
                 if (unit == 3) {
                     // pixels/cm
@@ -814,8 +859,8 @@ static unsigned long _getLong(const unsigned char*data, size_t offset, bool bige
     if (value) {
         id currentValue = [self tagForTypeKey:0 numberKey:kO2ImagePropertyDPIHeight];
         if (currentValue == nil) {
-            int unit = [[self tagForKey:kTIFF number:kTIFF_TIFFResolutionUnit] intValue];
-            if (unit == 2 ||  unit == 3) {
+            int unit = O2EXIFIntOf([self tagForKey:kTIFF number:kTIFF_TIFFResolutionUnit]);
+            if ((unit == 2 ||  unit == 3) && [value respondsToSelector:@selector(floatValue)]) {
                 float dpi = [value floatValue];
                 if (unit == 3) {
                     // pixels/cm

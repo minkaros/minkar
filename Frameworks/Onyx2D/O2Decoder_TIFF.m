@@ -8,6 +8,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import <Onyx2D/O2Decoder_TIFF.h>
 #import "O2TIFFImageDirectory.h"
+#import <Foundation/NSIndexSet.h>
 
 @implementation O2Decoder_TIFF
 
@@ -106,28 +107,6 @@ static unsigned nextUnsigned32(O2Decoder_TIFF *self) {
    return nextUnsigned32(self);
 }
 
-static unsigned nextUnsigned8AtOffset(O2Decoder_TIFF *self,unsigned *offset) {
-   unsigned result;
-   unsigned save=currentThenSeekToOffset(self,*offset);
-
-   result=nextUnsigned8(self);
-
-   *offset=currentThenSeekToOffset(self,save);
-
-   return result;
-}
-
-static unsigned nextUnsigned16AtOffset(O2Decoder_TIFF *self,unsigned *offset) {
-   unsigned result;
-   unsigned save=currentThenSeekToOffset(self,*offset);
-
-   result=nextUnsigned16(self);
-
-   *offset=currentThenSeekToOffset(self,save);
-
-   return result;
-}
-
 static unsigned nextUnsigned32AtOffset(O2Decoder_TIFF *self,unsigned *offset) {
    unsigned result;
    unsigned save=currentThenSeekToOffset(self,*offset);
@@ -197,66 +176,93 @@ static unsigned nextUnsigned32AtOffset(O2Decoder_TIFF *self,unsigned *offset) {
    return numerator/denominator;
 }
 
--(void)_decodeArrayOfUnsigned8:(unsigned char **)valuesp count:(unsigned *)countp {
-   unsigned       numberOfValues=nextUnsigned32(self);
-   unsigned char *values;
+/* Minkar: the values all the arrays of one file's directories may hold,
+   while its header is parsed (Minkar's own limit): eight times the file's
+   length in bytes, and 64 Ki more. The directories of a correct file
+   rarely share their arrays, so they hold no more values than the file has
+   bytes. Pages that share one array still read: an array of LONGs that
+   fills the whole file may be named by up to 32 pages. Without a limit,
+   a file of about 1.2 MB, tens of thousands of directories all naming the
+   same 1 MB array, had hundreds of GB reserved, 4 bytes for each value
+   each time. */
+static _Thread_local uint64_t *valueBudget;
 
-   values=NSZoneMalloc([self zone],numberOfValues*sizeof(unsigned));
+/* Where the count values of size bytes each of the entry being read are,
+   checked against the file, before anything is reserved for them. Values
+   that fit in the entry's four-byte value field are in it (TIFF 6.0,
+   section 2, "Value Offset"); the field is consumed either way. */
+static unsigned offsetOfValues(O2Decoder_TIFF *self,unsigned count,unsigned size) {
+   uint64_t total=(uint64_t)count*size;
+   unsigned offset;
 
-   if(numberOfValues==1)
-    values[0]=nextUnsigned8(self);
-   else if(numberOfValues==2){
-    values[0]=nextUnsigned8(self);
-    values[1]=nextUnsigned8(self);
+   /* As before: one or two 8- or 16-bit values, or one 32-bit value. */
+   if(total<=4 && !(size==1 && count>2)){
+    offset=self->_position;
+    if(offset>self->_length || self->_length-offset<4)
+     [NSException raise:NSInvalidArgumentException format:@"A TIFF entry is cut short at %u, length=%u",offset,self->_length];
+    self->_position+=4;
    }
    else {
-    unsigned i,offset=nextUnsigned32(self);
-
-    for(i=0;i<numberOfValues;i++)
-     values[i]=nextUnsigned8AtOffset(self,&offset);
+    offset=nextUnsigned32(self);
+    if(offset>self->_length || total>self->_length-offset)
+     [NSException raise:NSInvalidArgumentException format:@"A TIFF entry has %u values at %u, in %u bytes",count,offset,self->_length];
    }
+   if(valueBudget!=NULL){
+    if(count>*valueBudget)
+     [NSException raise:NSInvalidArgumentException format:@"The TIFF's directories hold more values than it has room for"];
+    *valueBudget-=count;
+   }
+   return offset;
+}
+
+/* Values whose place was checked by offsetOfValues. */
+static unsigned unsigned16At(O2Decoder_TIFF *self,unsigned offset) {
+   const uint8_t *bytes=self->_bytes+offset;
+
+   return self->_bigEndian?((unsigned)bytes[0]<<8)|bytes[1]:((unsigned)bytes[1]<<8)|bytes[0];
+}
+
+static unsigned unsigned32At(O2Decoder_TIFF *self,unsigned offset) {
+   const uint8_t *bytes=self->_bytes+offset;
+
+   if(self->_bigEndian)
+    return ((unsigned)bytes[0]<<24)|((unsigned)bytes[1]<<16)|((unsigned)bytes[2]<<8)|bytes[3];
+   return ((unsigned)bytes[3]<<24)|((unsigned)bytes[2]<<16)|((unsigned)bytes[1]<<8)|bytes[0];
+}
+
+/* Nothing is reserved until the values are known to be in the file, and
+   nothing after the reservation raises: an array is never lost. */
+-(void)_decodeArrayOfUnsigned8:(unsigned char **)valuesp count:(unsigned *)countp {
+   unsigned       i,numberOfValues=nextUnsigned32(self);
+   unsigned       offset=offsetOfValues(self,numberOfValues,1);
+   unsigned char *values=NSZoneMalloc([self zone],numberOfValues>0?numberOfValues:1);
+
+   for(i=0;i<numberOfValues;i++)
+    values[i]=self->_bytes[offset+i];
 
    *countp=numberOfValues;
    *valuesp=values; 
 }
 
 static void _decodeArrayOfUnsigned16(O2Decoder_TIFF *self,unsigned **valuesp,unsigned *countp) {
-   unsigned  numberOfValues=nextUnsigned32(self);
-   unsigned *values;
+   unsigned  i,numberOfValues=nextUnsigned32(self);
+   unsigned  offset=offsetOfValues(self,numberOfValues,2);
+   unsigned *values=NSZoneMalloc([self zone],(numberOfValues>0?numberOfValues:1)*sizeof(unsigned));
 
-   values=NSZoneMalloc([self zone],numberOfValues*sizeof(unsigned));
-
-   if(numberOfValues==1)
-    values[0]=nextUnsigned16(self);
-   else if(numberOfValues==2){
-    values[0]=nextUnsigned16(self);
-    values[1]=nextUnsigned16(self);
-   }
-   else {
-    unsigned i,offset=nextUnsigned32(self);
-
-    for(i=0;i<numberOfValues;i++)
-     values[i]=nextUnsigned16AtOffset(self,&offset);
-   }
+   for(i=0;i<numberOfValues;i++)
+    values[i]=unsigned16At(self,offset+i*2);
 
    *countp=numberOfValues;
    *valuesp=values; 
 }
 
 static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,unsigned *countp) {
-   unsigned  numberOfValues=nextUnsigned32(self);
-   unsigned *values;
+   unsigned  i,numberOfValues=nextUnsigned32(self);
+   unsigned  offset=offsetOfValues(self,numberOfValues,4);
+   unsigned *values=NSZoneMalloc([self zone],(numberOfValues>0?numberOfValues:1)*sizeof(unsigned));
 
-   values=NSZoneMalloc([self zone],numberOfValues*sizeof(unsigned));
-
-   if(numberOfValues==1)
-    values[0]=nextUnsigned32(self);
-   else {
-    unsigned i,offset=nextUnsigned32(self);
-
-    for(i=0;i<numberOfValues;i++)
-     values[i]=nextUnsigned32AtOffset(self,&offset);
-   }
+   for(i=0;i<numberOfValues;i++)
+    values[i]=unsigned32At(self,offset+i*4);
 
    *countp=numberOfValues;
    *valuesp=values; 
@@ -266,6 +272,7 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
    unsigned       type=nextUnsigned16(self);
    unsigned       count;
    unsigned char *ascii;
+   NSString      *result;
 
    if(type!=NSTIFFTypeASCII){
     NSLog(@"TIFF parse error, expecting ASCII, got %d",type);
@@ -275,11 +282,15 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
    [self _decodeArrayOfUnsigned8:&ascii count:&count];
 
    if(count==0){
+    NSZoneFree([self zone],ascii);
     NSLog(@"TIFF parse error, ASCII count = 0");
     return nil;
    }
 
-   return [[[NSString alloc] initWithBytes:ascii length:count-1 encoding:NSISOLatin1StringEncoding] autorelease];
+   /* Minkar: the bytes were not freed. */
+   result=[[[NSString alloc] initWithBytes:ascii length:count-1 encoding:NSISOLatin1StringEncoding] autorelease];
+   NSZoneFree([self zone],ascii);
+   return result;
 }
 
 -(unsigned)expectUnsigned16OrUnsigned32 {
@@ -333,26 +344,52 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
     NSLog(@"TIFF parse error, expecting unsigned16");
 }
 
--(unsigned)parseImageFileDirectoryAtOffset:(unsigned)offset {
+/* Minkar: a directory is read only when all its entries and its next
+   offset are in the file and it shares no byte with one read before
+   (TIFF 6.0, section 2: each directory is its own; one that comes back is a
+   cycle). So every entry of the file is read once at most: directories
+   that pointed back, or into each other, were read again and again, up to
+   length / 6 of them, each with all its entries. */
+static unsigned parseDirectoryAtOffset(O2Decoder_TIFF *self,unsigned offset,NSMutableIndexSet *directoryBytes) {
    O2TIFFImageDirectory *imageFileDirectory;
+   unsigned              numberOfEntries;
+   uint64_t              size;
 
    seekToOffset(self,offset);
+   numberOfEntries=nextUnsigned16(self);
+   size=2+(uint64_t)numberOfEntries*12+4;
+   if(size>self->_length-offset)
+    [NSException raise:NSInvalidArgumentException format:@"A TIFF directory at %u has %u entries, in %u bytes",offset,numberOfEntries,self->_length];
+   if([directoryBytes intersectsIndexesInRange:NSMakeRange(offset,(NSUInteger)size)])
+    [NSException raise:NSInvalidArgumentException format:@"The TIFF directory at %u overlaps one read before",offset];
+   [directoryBytes addIndexesInRange:NSMakeRange(offset,(NSUInteger)size)];
+   seekToOffset(self,offset);
 
-   imageFileDirectory=[[[O2TIFFImageDirectory alloc] initWithTIFFReader:self] autorelease];
+   /* Owned by the pool before it is read, so one that raises is not lost. */
+   imageFileDirectory=[[O2TIFFImageDirectory alloc] autorelease];
+   imageFileDirectory=[imageFileDirectory initWithTIFFReader:self];
 
-   [_directory addObject:imageFileDirectory];
+   [self->_directory addObject:imageFileDirectory];
 
+   seekToOffset(self,offset+2+numberOfEntries*12);
    return nextUnsigned32(self);
 }
 
--(BOOL)parseImageFileHeader {
-   BOOL result=YES;
+-(unsigned)parseImageFileDirectoryAtOffset:(unsigned)offset {
+   return parseDirectoryAtOffset(self,offset,[NSMutableIndexSet indexSet]);
+}
 
+-(BOOL)parseImageFileHeader {
+   BOOL      result=YES;
+   uint64_t  budget=(uint64_t)_length*8+65536;
+
+   valueBudget=&budget;
    NS_DURING
     unsigned char byte0=nextUnsigned8(self);
     unsigned char byte1=nextUnsigned8(self);
     unsigned      fortyTwo;
     unsigned      nextEntryOffset;
+    NSMutableIndexSet *directoryBytes=[NSMutableIndexSet indexSet];
 
     if(byte0=='I' && byte1=='I')
      _bigEndian=NO;
@@ -360,23 +397,28 @@ static void _decodeArrayOfUnsigned32(O2Decoder_TIFF *self,unsigned **valuesp,uns
      _bigEndian=YES;
     else {
      NSLog(@"Unknown endian markers %02X %02X",byte0,byte1);
-     return NO;
+     result=NO;
     }
 
-    fortyTwo=nextUnsigned16(self);
-    nextEntryOffset=nextUnsigned32(self);
+    if(result){
+     fortyTwo=nextUnsigned16(self);
+     nextEntryOffset=nextUnsigned32(self);
 
-    if(fortyTwo!=42){
-     NSLog(@"FortyTwo does not equal 42, got %d",fortyTwo);
-     return NO;
+     if(fortyTwo!=42){
+      NSLog(@"FortyTwo does not equal 42, got %d",fortyTwo);
+      result=NO;
+     }
+     else {
+      /* The header itself is no directory. */
+      [directoryBytes addIndexesInRange:NSMakeRange(0,8)];
+      while((nextEntryOffset=parseDirectoryAtOffset(self,nextEntryOffset,directoryBytes))!=0)
+       ;
+     }
     }
-
-    while((nextEntryOffset=[self parseImageFileDirectoryAtOffset:nextEntryOffset])!=0)
-     ;
-
    NS_HANDLER
     result=NO;
    NS_ENDHANDLER
+   valueBudget=NULL;
 
    return result;
 }

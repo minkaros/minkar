@@ -27,13 +27,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 - (id)initWithData:(NSData *)data;
 
 // Data access methods for libtiff
-- (int)write:(tdata_t)data size:(tsize_t)size;
-- (int)read:(tdata_t)data size:(tsize_t)size;
-- (toff_t)seek:(tsize_t)offset whence:(int)whence;
+- (tsize_t)write:(tdata_t)data size:(tsize_t)size;
+- (tsize_t)read:(tdata_t)data size:(tsize_t)size;
+- (toff_t)seek:(toff_t)offset whence:(int)whence;
 - (int)map:(tdata_t *)data size:(toff_t *)size;
 - (void)unmap:(tdata_t)data size:(toff_t)size;
 - (toff_t)size;
 - (int)close;
+
+- (BOOL)readImage:(void *)pixelBytes directory:(int)directory width:(uint32_t)width height:(uint32_t)height;
 
 @end
 
@@ -79,6 +81,13 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 	[reader unmap:data size:size];
 }
 
+/* libtiff's warnings are not shown, as before, now for this file only:
+   setting the global handler on each read raced with other threads. */
+static int sTIFFIgnoreWarning(TIFF *tif, void *userData, const char *module, const char *format, va_list ap)
+{
+	return 1;
+}
+
 @implementation O2TIFFReader
 - (id)initWithData:(NSData *)data
 {
@@ -94,42 +103,53 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 	[super dealloc];
 }
 
-- (int)write:(tdata_t)data size:(tsize_t)size
+- (tsize_t)write:(tdata_t)data size:(tsize_t)size
 {
 	return 0;
 }
 
-- (int)read:(tdata_t)data size:(tsize_t)size
+/* Minkar: the position is never past the end (seek refuses it), and what
+   is copied is what is left: after a seek that failed the position was
+   (toff_t)-1, and the copy started one byte before the data. */
+- (tsize_t)read:(tdata_t)data size:(tsize_t)size
 {
-	int bytesCount = MIN(size, [_data length] - _currentOffset);
-	memcpy(data, [_data bytes]+_currentOffset, bytesCount);
-	_currentOffset += bytesCount;
-	return bytesCount;
+	toff_t length = [_data length];
+	toff_t count;
+
+	if (size <= 0 || _currentOffset >= length)
+		return 0;
+	count = MIN((toff_t)size, length - _currentOffset);
+	memcpy(data, (const uint8_t *)[_data bytes] + _currentOffset, (size_t)count);
+	_currentOffset += count;
+	return (tsize_t)count;
 }
 
--(toff_t)seek:(tsize_t)offset whence:(int)whence
+/* lseek's meaning (SEEK_END counts from the end, it was one byte short); a
+   position before the start or past the end is refused, and the position
+   stays where it was. */
+-(toff_t)seek:(toff_t)offset whence:(int)whence
 {
-	/*
-	If whence is SEEK_SET, the offset is set to offset bytes.
-	If whence is SEEK_CUR, the offset is set to its current location plus offset bytes.
-	If whence is SEEK_END, the offset is set to the size of the file plus offset bytes.
-	*/
+	toff_t length = [_data length];
+	toff_t base;
+
 	switch(whence) {
 		case SEEK_SET:
-			_currentOffset = offset;
+			base = 0;
 			break;
 		case SEEK_CUR:
-			_currentOffset += offset;
+			base = _currentOffset;
 			break;
 		case SEEK_END:
-			_currentOffset = [_data length] + offset - 1;
+			base = length;
 			break;
+		default:
+			return (toff_t)-1;
 	}
-	if (_currentOffset > [_data length]) {
-		_currentOffset = -1;
-	}
-
-	return _currentOffset; 
+	/* offset is a two's complement off_t carried in a toff_t. */
+	if ((int64_t)offset < 0 ? (toff_t)0 - offset > base : offset > length - base)
+		return (toff_t)-1;
+	_currentOffset = base + offset;
+	return _currentOffset;
 }
 
 - (int)map:(tdata_t *)data size:(toff_t *)size
@@ -153,44 +173,83 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
 	return 0;
 }
 
-- (void)readImage:(void *)pixelBytes directory:(int)directory
+/* Minkar: the image is read only when libtiff opens the file, finds the
+   directory and sees in it the size the buffer was made for: the directory
+   reader of this file and libtiff's could disagree, and libtiff wrote its
+   own width * height into the buffer. A failure of libtiff is a failure of
+   the read, where the image came out anyway with what the buffer held. */
+- (BOOL)readImage:(void *)pixelBytes directory:(int)directory width:(uint32_t)expectedWidth height:(uint32_t)expectedHeight
 {
-	const char *data = [_data bytes];
-	
-	// Temporary disable warnings - we're getting too many at app launch 
-	// and with a lot of tiff files
-	TIFFErrorHandler prevHandler = TIFFSetWarningHandler(NULL);
-	TIFF *tif = TIFFClientOpen([NSStringFromClass([self class]) UTF8String], 
+	BOOL result = NO;
+
+	TIFFOpenOptions *options = TIFFOpenOptionsAlloc();
+	TIFF *tif;
+	if (options == NULL)
+		return NO;
+	TIFFOpenOptionsSetWarningHandlerExtR(options, sTIFFIgnoreWarning, NULL);
+	tif = TIFFClientOpenExt([NSStringFromClass([self class]) UTF8String],
 							   "r", 
 							   self,
 							   sTIFFReadProc, sTIFFWriteProc, 
 							   sTIFFSeekProc,
 							   sTIFFCloseProc, sTIFFSizeProc, 
 							   sTIFFMapFileProc,
-							   sTIFFUnmapFileProc
+							   sTIFFUnmapFileProc,
+							   options
 							   );
-	
-	uint32 width = 0;
-	uint32 height = 0;
-	TIFFSetDirectory(tif, directory);
-	if (TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width) != 0 &&
+	TIFFOpenOptionsFree(options);
+	if (tif == NULL) {
+		NSLog(@"Couldn't open the TIFF image");
+		return NO;
+	}
+
+	uint32_t width = 0;
+	uint32_t height = 0;
+	if (directory < 0 || !TIFFSetDirectory(tif, (tdir_t)directory)) {
+		NSLog(@"Couldn't find the TIFF image at index %d", directory);
+	} else if (TIFFGetField(tif, TIFFTAG_IMAGEWIDTH, &width) != 0 &&
 		TIFFGetField(tif, TIFFTAG_IMAGELENGTH, &height) != 0) {
+		if (width != expectedWidth || height != expectedHeight) {
+			NSLog(@"The TIFF image at index %d is %ux%u to libtiff and %ux%u to its directory", directory, width, height, expectedWidth, expectedHeight);
+		}
 		// We want top-left orientation - libtiff default is bottom-left, which is giving flipped bitmaps
 		// libtiff is giving us pixels in the same order we need - so we can just fill the pixels using libtiff and
 		// no post-processing is needed
-		if (TIFFReadRGBAImageOriented(tif, width, height, pixelBytes, ORIENTATION_TOPLEFT, 1) == 0) {
+		else if (TIFFReadRGBAImageOriented(tif, width, height, pixelBytes, ORIENTATION_TOPLEFT, 1) == 0) {
 			NSLog(@"Couldn't not decode TIFF Image at index %d", directory);
+		} else {
+			result = YES;
 		}
 	} else {
 		NSLog(@"Couldn't not read TIFF Image dimensions at index %d", directory);
 	}
 	TIFFClose(tif);
-	
-	TIFFSetWarningHandler(prevHandler);
+	return result;
 }	
 @end
 
 #endif
+
+/* Minkar: a tag that comes again replaces what the first one gave,
+   which was lost; and a value is replaced only once it has been read, so a
+   read that raises leaves the directory as it was, to be freed whole. */
+#define SET_STRING(ivar) do { \
+   NSString *value_=[[reader expectASCII] copy]; \
+   [ivar release]; \
+   ivar=value_; \
+ } while(0)
+
+#define SET_ARRAY(method,ivar,sizeIvar) do { \
+   __typeof__(ivar) values_=NULL; \
+   unsigned         count_=0; \
+   [reader method:&values_ count:&count_]; \
+   if(values_!=NULL){ \
+    if(ivar!=NULL) \
+     NSZoneFree(NULL,ivar); \
+    ivar=values_; \
+    sizeIvar=count_; \
+   } \
+ } while(0)
 
 @implementation O2TIFFImageDirectory
 
@@ -213,11 +272,11 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
     switch(tag){
 
      case NSTIFFTagArtist:
-      _artist=[[reader expectASCII] copy];
+      SET_STRING(_artist);
       break;
 
      case NSTIFFTagBitsPerSample:
-      [reader expectArrayOfUnsigned16:&_bitsPerSample count:&_sizeOfBitsPerSample];
+      SET_ARRAY(expectArrayOfUnsigned16,_bitsPerSample,_sizeOfBitsPerSample);
       break;
 
      case NSTIFFTagCellLength:
@@ -229,7 +288,7 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagColorMap:
-      [reader expectArrayOfUnsigned16:&_colorMap count:&_sizeOfColorMap];
+      SET_ARRAY(expectArrayOfUnsigned16,_colorMap,_sizeOfColorMap);
       break;
 
      case NSTIFFTagCompression:
@@ -237,19 +296,19 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagCopyright:
-      _copyright=[[reader expectASCII] copy];
+      SET_STRING(_copyright);
       break;
 
      case NSTIFFTagDateTime:
-      _dateTime=[[reader expectASCII] copy];
+      SET_STRING(_dateTime);
       break;
 
      case NSTIFFTagDocumentName:
-      _documentName=[[reader expectASCII] copy];
+      SET_STRING(_documentName);
       break;
 
      case NSTIFFTagExtraSamples:
-      [reader expectArrayOfUnsigned16:&_extraSamples count:&_sizeOfExtraSamples];
+      SET_ARRAY(expectArrayOfUnsigned16,_extraSamples,_sizeOfExtraSamples);
       break;
 
      case NSTIFFTagFillOrder:
@@ -265,7 +324,7 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagGrayResponseCurve:
-      [reader expectArrayOfUnsigned16:&_grayResponseCurve count:&_sizeOfGrayResponseCurve];
+      SET_ARRAY(expectArrayOfUnsigned16,_grayResponseCurve,_sizeOfGrayResponseCurve);
       break;
 
      case NSTIFFTagGrayResponseUnit:
@@ -273,11 +332,11 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagHostComputer:
-      _hostComputer=[[reader expectASCII] copy]; 
+      SET_STRING(_hostComputer); 
       break;
 
      case NSTIFFTagImageDescription:
-      _imageDescription=[[reader expectASCII] copy]; 
+      SET_STRING(_imageDescription); 
       break;
 
      case NSTIFFTagImageLength:
@@ -289,19 +348,19 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagMake:
-      _make=[[reader expectASCII] copy]; 
+      SET_STRING(_make); 
       break;
 
      case NSTIFFTagMaxSampleValue:
-      [reader expectArrayOfUnsigned16:&_maxSampleValue count:&_sizeOfMaxSampleValue];
+      SET_ARRAY(expectArrayOfUnsigned16,_maxSampleValue,_sizeOfMaxSampleValue);
       break;
 
      case NSTIFFTagMinSampleValue:
-      [reader expectArrayOfUnsigned16:&_minSampleValue count:&_sizeOfMinSampleValue];
+      SET_ARRAY(expectArrayOfUnsigned16,_minSampleValue,_sizeOfMinSampleValue);
       break;
 
      case NSTIFFTagModel:
-      _model=[[reader expectASCII] copy]; 
+      SET_STRING(_model); 
       break;
 
      case NSTIFFTagNewSubfileType:
@@ -313,11 +372,11 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagPageName:
-      _pageName=[[reader expectASCII] copy]; 
+      SET_STRING(_pageName); 
       break;
 
      case NSTIFFTagPageNumber:
-      [reader expectArrayOfUnsigned16:&_pageNumbers count:&_sizeOfPageNumbers];
+      SET_ARRAY(expectArrayOfUnsigned16,_pageNumbers,_sizeOfPageNumbers);
       break;
 
      case NSTIFFTagPhotometricInterpretation:
@@ -337,7 +396,7 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagSampleFormat:
-      [reader expectArrayOfUnsigned16:&_sampleFormats count:&_sizeOfSampleFormats];
+      SET_ARRAY(expectArrayOfUnsigned16,_sampleFormats,_sizeOfSampleFormats);
       break;
      
      case NSTIFFTagSamplesPerPixel:
@@ -345,15 +404,15 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagSoftware:
-      _software=[[reader expectASCII] copy]; 
+      SET_STRING(_software); 
       break;
 
      case NSTIFFTagStripByteCounts:
-      [reader expectArrayOfUnsigned16OrUnsigned32:&_stripByteCounts count:&_sizeOfStripByteCounts];
+      SET_ARRAY(expectArrayOfUnsigned16OrUnsigned32,_stripByteCounts,_sizeOfStripByteCounts);
       break;
 
      case NSTIFFTagStripOffsets:
-      [reader expectArrayOfUnsigned16OrUnsigned32:&_stripOffsets count:&_sizeOfStripOffsets];
+      SET_ARRAY(expectArrayOfUnsigned16OrUnsigned32,_stripOffsets,_sizeOfStripOffsets);
       break;
 
      case NSTIFFTagSubfileType:
@@ -365,7 +424,7 @@ static void sTIFFUnmapFileProc(thandle_t userData, tdata_t data, toff_t size)
       break;
 
      case NSTIFFTagXMP:
-      [reader expectArrayOfUnsigned8:&_xmp count:&_sizeOfXMP];
+      SET_ARRAY(expectArrayOfUnsigned8,_xmp,_sizeOfXMP);
       break;
 
      case NSTIFFTagXPosition:
@@ -528,8 +587,9 @@ void depredict_R8G8B8A8(uint8_t *pixelBytes,unsigned bytesPerRow,unsigned height
 	// but we're doing minimal changes to the non-libtiff version - so we're just using LIBTIFF to do the image decoding
 	// for an image directory object (in order to support more image codecs than the one supported natively by cocotron)
 	O2TIFFReader *tiffReader = [[O2TIFFReader alloc] initWithData:data];
-	[tiffReader readImage:pixelBytes directory:_idx];
+	BOOL result = [tiffReader readImage:pixelBytes directory:_idx width:_imageWidth height:_imageLength];
 	[tiffReader release];
+	return result;
 #else
    const unsigned char *bytes=[data bytes];
    unsigned             length=[data length];
@@ -663,7 +723,9 @@ void depredict_R8G8B8A8(uint8_t *pixelBytes,unsigned bytesPerRow,unsigned height
    [result setObject:[NSNumber numberWithDouble:_xResolution] forKey:kO2ImagePropertyDPIWidth];
    [result setObject:[NSNumber numberWithDouble:_yResolution] forKey:kO2ImagePropertyDPIHeight];
 
-   return result;
+   /* Minkar: the caller copies it; made with new and returned as it was, it
+      was lost with each read. */
+   return [result autorelease];
 }
 
 @end

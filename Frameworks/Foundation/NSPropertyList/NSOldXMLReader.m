@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSOldXMLElement.h"
 #import "NSOldXMLAttribute.h"
 #import "NSOldXMLDocument.h"
+#import "NSPropertyListNesting.h"
 #import <Foundation/NSData.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSDictionary.h>
@@ -124,12 +125,25 @@ enum {
     [element addContent:contents];
 }
 
--(void)sTag:(NSString *)sTag {
+/* Minkar's own limit: the stack each level of elements may need, beyond
+   NSPropertyListStackReserve, for releasing the document, turning it into
+   a property list and releasing that. Measured from the deepest nesting
+   read on threads of 512 KiB and 4 MiB: 112 bytes a level for arrays, 128
+   for arrays and dictionaries in turn, 144 for dictionaries; twice the
+   most. See NSPropertyListNesting.h. */
+#define NSOldXMLStackPerLevel 288
+
+/* Minkar: NO (and the document is not read) when an element is opened
+   deeper than the stack this thread has left allows. */
+-(BOOL)sTag:(NSString *)sTag {
+   if(!NSPropertyListNestingFits([_stack count]+1,NSOldXMLStackPerLevel))
+    return NO;
    [_stack addObject:[NSOldXMLElement elementWithName:sTag]];
    if([_stack count]==1){
     [_rootElement release];
     _rootElement=[[_stack lastObject] retain];
    }
+   return YES;
 }
 
 -(void)popElement {
@@ -167,7 +181,8 @@ enum {
    else {
     NSUInteger  length;
     unichar  *buffer=NSUTF8ToUnicode((const char *)(_bytes+_range.location),_range.length,&length,NULL);
-    NSString *result=[[NSString alloc] initWithCharacters:buffer length:length];
+    /* Minkar: autoreleased; each string with a byte above 127 was lost. */
+    NSString *result=[[[NSString alloc] initWithCharacters:buffer length:length] autorelease];
     
     NSZoneFree(NULL,buffer);
     
@@ -394,7 +409,8 @@ static inline BOOL codeIsNameContinue(uint8_t code){
       if(codeIsNameContinue(code))
        _state=STATE_STag;
       else {
-       [self sTag:[self uniqueSelf]];
+       if(![self sTag:[self uniqueSelf]])
+        return NO;
        _state=STATE_Attributes;
        rangeAction=advanceLocationToCurrent;
       }

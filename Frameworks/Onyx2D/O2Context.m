@@ -1323,6 +1323,13 @@ void O2ContextShowText(O2ContextRef self,const char *text,unsigned length) {
    if(self==nil)
     return;
 
+   /* Minkar: a PDF's string may have millions of bytes, and each has its
+      glyph and its width on the stack: shown a piece at a time (even, for
+      two-byte codes), each going on from where the last one ended. */
+   const unsigned piece=4096;
+
+   for(;length>piece;text+=piece,length-=piece)
+    self->_showTextFunction(self,text,piece);
    self->_showTextFunction(self,text,length);
 }
 

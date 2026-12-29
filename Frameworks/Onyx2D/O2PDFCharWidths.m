@@ -3,22 +3,27 @@
 
 @implementation O2PDFCharWidths
 
+/* Minkar: FirstChar and LastChar are the font dictionary's numbers (-1
+   when absent), and _widths holds only the 256 one-byte codes. They were
+   used as they came: a LastChar past 255 (or a FirstChar past 256) wrote
+   the Widths array's numbers past the object, and LastChar INT_MAX never
+   stopped (i++ wrapped). Each code from 0 to 255 now takes the same entry
+   as before; codes past 255 are not stored, as no one-byte code reaches
+   them. */
 -initWithArray:(O2PDFArray *)array firstChar:(int)firstChar lastChar:(int)lastChar missingWidth:(CGFloat)missingWidth {
-   int i,arrayIndex;
-   
-   for(i=0;i<firstChar;i++)
-    _widths[i]=missingWidth;
-    
-   for(arrayIndex=0;i<=lastChar;i++,arrayIndex++){
-    O2PDFReal real=0;
-    
-    [array getNumberAtIndex:arrayIndex value:&real];
-    
-    _widths[i]=real/1000.0;
+   int first=(firstChar<0)?0:firstChar;
+   int i;
+
+   for(i=0;i<256;i++){
+    if(i<first || i>lastChar)
+     _widths[i]=missingWidth;
+    else {
+     O2PDFReal real=0;
+
+     [array getNumberAtIndex:(unsigned)(i-first) value:&real];
+     _widths[i]=real/1000.0;
+    }
    }
-   for(;i<256;i++)
-    _widths[i]=missingWidth;
-    
    return self;
 }
 

@@ -17,6 +17,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2Image.h>
 
 #import "O2Defines_libpng.h"
+#include <string.h>
 #import <assert.h>
 
 // clang-format off
@@ -47,19 +48,91 @@ enum
 #if LIBPNG_PRESENT
 #include <png.h>
 
+/* Minkar: the largest image this reader decoded before: its RGBA size,
+   4 * width * height, was computed in 32 bits, and wrapped past 4 GiB.
+   Below that nothing it read is refused. */
+static bool png_size_is_decodable(uint32_t width, uint32_t height) {
+    return width != 0 && height != 0 && (uint64_t)width * height <= (uint64_t)UINT32_MAX / 4;
+}
+
 typedef struct png_data_t {
 	const uint8_t *data;
-	int len;
+	size_t len;
 } png_data_t;
 
+/* Minkar: libpng asks for what the file should have; what is not there is
+   an error (png_error does not return), where the bytes after the data
+   were copied. */
 static void png_read_data(png_structp pngPtr, png_bytep data, png_size_t length) {
-    //Here we get our IO pointer back from the read struct.
-    //This is the parameter we passed to the png_set_read_fn() function.
-    //Our std::istream pointer.
     png_data_t *a = (png_data_t *)png_get_io_ptr(pngPtr);
-    //Cast the pointer to std::istream* and read 'length' bytes into 'data'
+
+    if (length > a->len)
+        png_error(pngPtr, "The PNG data ends early");
     memcpy(data, a->data, length);
 	a->data += length;
+	a->len -= length;
+}
+
+static uint32_t png_be32(const unsigned char *bytes) {
+    return ((uint32_t)bytes[0] << 24) | ((uint32_t)bytes[1] << 16) | ((uint32_t)bytes[2] << 8) | bytes[3];
+}
+
+/* Minkar: before libpng reserves a row, the size the header gives is
+   checked against what may be decoded and against what the file can hold:
+   deflate gives at most 1032 bytes for one (RFC 1951: a match is 258 bytes
+   at most and takes 2 bits at least), so a file of n bytes holds no image
+   of more than 1032 n bytes of samples. A PNG starts with its signature and
+   IHDR (PNG specification, 5.2 and 11.2.2); libpng checks them again. */
+static bool png_header_is_plausible(const unsigned char *buffer, size_t length) {
+    static const uint8_t channelsOfColorType[7] = { 1, 0, 3, 1, 2, 0, 4 };
+    uint32_t width, height;
+    unsigned depth, colorType, channels;
+
+    if (length < 33 || memcmp(buffer + 12, "IHDR", 4) != 0)
+        return true; /* libpng refuses it itself */
+    width = png_be32(buffer + 16);
+    height = png_be32(buffer + 20);
+    depth = buffer[24];
+    colorType = buffer[25];
+    channels = (colorType < 7 && channelsOfColorType[colorType] != 0) ? channelsOfColorType[colorType] : 1;
+    if (!png_size_is_decodable(width, height)) {
+        NSLog(@"PNG image of %ux%u is not read: too large, or empty", width, height);
+        return false;
+    }
+    if (height * ((width * (uint64_t)channels * depth + 7) / 8) > (uint64_t)length * 1032) {
+        NSLog(@"PNG image of %ux%u is not read: the file is too short for it", width, height);
+        return false;
+    }
+    return true;
+}
+
+/* Minkar: every chunk up to IEND must be in the file (PNG specification,
+   5.3: length, type, data, CRC). libpng reads a chunk's data into a buffer
+   as long as its length field says before it reads a byte of it, and a
+   length past the limit is only a warning when reading: a file of a few
+   kilobytes had 2 GB reserved and cleared for one text chunk. Such a file
+   was not read anyway (its data ends early), so nothing that was read
+   changes. After IEND libpng reads nothing. */
+static bool png_chunks_are_in_file(const unsigned char *buffer, size_t length) {
+    size_t at = 8;
+
+    while (length - at >= 8) {
+        uint64_t size = (uint64_t)png_be32(buffer + at) + 12;
+
+        if (size > length - at) {
+            /* The type is copied: a %s reads up to a zero byte, past the
+               end of the file when the type is its last bytes. */
+            char type[5] = {0};
+
+            memcpy(type, buffer + at + 4, 4);
+            NSLog(@"PNG chunk %s of %u bytes is not read: it passes the end of the file", type, png_be32(buffer + at));
+            return false;
+        }
+        if (memcmp(buffer + at + 4, "IEND", 4) == 0)
+            break;
+        at += (size_t)size;
+    }
+    return true;
 }
 
 // Load an unpacked image into outData - RGBA 8 bits/pixels
@@ -68,6 +141,9 @@ bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int 
     png_structp png_ptr;
     png_infop info_ptr;
     unsigned int sig_read = 0;
+
+    if (length < 8 || !png_header_is_plausible(buffer, (size_t)length) || !png_chunks_are_in_file(buffer, (size_t)length))
+        return false;
 	
     /* Create and initialize the png_struct
      * with the desired error handler
@@ -117,7 +193,7 @@ bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int 
      * you are using standard C streams */
 	png_data_t data = {
 		.data = buffer,
-		.len = length
+		.len = (size_t)length
 	};
 	png_set_read_fn(png_ptr,(png_voidp)&data, png_read_data);
 
@@ -132,13 +208,21 @@ bool load_png_image(const unsigned char *buffer, int length, int *outWidth, int 
     int height = png_get_image_height(png_ptr, info_ptr);
 	
 	// Adjust the size to adding the alpha if needed
-    unsigned int row_bytes = png_get_rowbytes(png_ptr, info_ptr);
+    size_t row_bytes = png_get_rowbytes(png_ptr, info_ptr);
+	/* Minkar: the transforms give 8-bit RGB or RGBA; anything else would
+	   not fill the four bytes a pixel is given below. row_bytes * height
+	   was computed in 32 bits, and wrapped for a large image. */
+	if ((nb_comp != 3 && nb_comp != 4) || !png_size_is_decodable(width, height) ||
+	    row_bytes != (size_t)width * nb_comp) {
+        png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
+        return false;
+	}
 	if (nb_comp == 3) {
 		row_bytes += width; // Add some room for the alpha
 	}
     *outData = (unsigned char*) malloc(row_bytes * height);
     if (*outData == NULL) {
-        NSLog(@"Can't allocate %d bytes for %dx%d bitmap", row_bytes*height, width, height);
+        NSLog(@"Can't allocate %zu bytes for %dx%d bitmap", row_bytes*height, width, height);
         png_destroy_read_struct(&png_ptr, &info_ptr, NULL);
         return false;
     }
