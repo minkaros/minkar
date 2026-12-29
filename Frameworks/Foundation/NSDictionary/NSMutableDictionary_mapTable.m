@@ -321,14 +321,40 @@ static void NSDictRemove(NSMutableDictionary_CF *self,const void *key){
    [super dealloc];
 }
 
--(void)addEntriesFromDictionary:(NSDictionary *)dictionary {
-   NSUInteger i,otherCount=[dictionary count];
-   id keys[otherCount],objects[otherCount];
+static inline void addEntries(NSMutableDictionary_CF *self,NSDictionary *dictionary,id *objects,id *keys,NSUInteger otherCount) {
+   NSUInteger i;
 
    [dictionary getObjects:objects andKeys:keys];
 
    for(i=0;i<otherCount;i++)
     setObjectForKey(self,objects[i],keys[i]);
+}
+
+/* Minkar: the other dictionary's entries go through small fixed buffers,
+   or the heap when they are more; they were two stack arrays as long as
+   it. */
+-(void)addEntriesFromDictionary:(NSDictionary *)dictionary {
+   NSUInteger otherCount=[dictionary count];
+   id         stackKeys[NSScratchSmallCount],stackObjects[NSScratchSmallCount];
+   id        *keys=NSScratchAllocate(stackKeys,sizeof(stackKeys),otherCount,sizeof(id));
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),otherCount,sizeof(id));
+
+   if(keys==stackKeys){
+    addEntries(self,dictionary,objects,keys,otherCount);
+    return;
+   }
+   if(keys==NULL || objects==NULL){
+    NSScratchFree(keys,stackKeys);
+    NSScratchFree(objects,stackObjects);
+    NSScratchRaiseNoMemory(otherCount);
+   }
+   @try {
+    addEntries(self,dictionary,objects,keys,otherCount);
+   }
+   @finally {
+    free(keys);
+    free(objects);
+   }
 }
 
 -(void)getObjects:(id *)objects andKeys:(id *)keys {
