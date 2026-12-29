@@ -19,6 +19,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSPlatform.h>
 #import <Foundation/NSRaise.h>
 #import <Foundation/NSBundle.h>
+#import "../NSScratchMemory.h"
 #include <limits.h>
 #include <stdlib.h>
 
@@ -101,14 +102,40 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return result;
 }
 
--(NSArray *)pathComponents {
+/* Minkar: the path methods below copied the path's characters into stack
+   arrays as long as the path, which runs past a thread's stack for a path
+   of hundreds of thousands of characters (a name taken from an archive or
+   a URL). They go through withPathCharacters: a fixed buffer of 256
+   characters on the stack, as most paths fit in it, or the heap for
+   more, given back on every way out, an exception raised in between
+   included. With no memory it raises NSMallocException. */
+enum { kPathStackCharacters=256 };
+
+typedef id (*NSPathCharactersBody)(NSString *self,unichar *buffer,void *context);
+
+static id withPathCharacters(NSString *self,size_t count,NSPathCharactersBody body,void *context) {
+   unichar  stackBuffer[kPathStackCharacters];
+   unichar *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),count,sizeof(unichar));
+   id       result;
+
+   if(buffer==stackBuffer)
+    return body(self,buffer,context);
+   if(buffer==NULL)
+    NSScratchRaiseNoMemory(count);
+   @try {
+    result=body(self,buffer,context);
+   }
+   @finally {
+    free(buffer);
+   }
+   return result;
+}
+
+static id pathComponentsOfCharacters(NSString *self,unichar *unicode,void *context) {
    NSMutableArray *array=[NSMutableArray array];
-   NSUInteger length=[self length];
-   unichar  unicode[length>0?length:1];
+   NSUInteger length=*(NSUInteger *)context;
    NSUInteger b,e=0;
 
-   if(length==0)
-    return array;
    [self getCharacters:unicode];
 
    if(unicode[0]=='/'){
@@ -129,6 +156,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     [array addObject:@"/"];
 
    return array;
+}
+
+-(NSArray *)pathComponents {
+   NSUInteger length=[self length];
+
+   if(length==0)
+    return [NSMutableArray array];
+   return withPathCharacters(self,length,pathComponentsOfCharacters,&length);
 }
 
 -(NSString *)lastPathComponent {
