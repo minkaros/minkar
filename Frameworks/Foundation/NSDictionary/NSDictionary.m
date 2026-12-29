@@ -88,13 +88,38 @@ static inline id initWithArrays(NSDictionary *self,NSArray *objectArray,NSArray 
    return result;
 }
 
--initWithDictionary:(NSDictionary *)dictionary {
-   NSUInteger count=[dictionary count];
-   id         keys[count],objects[count];
-
+static inline id initWithEntries(NSDictionary *self,NSDictionary *dictionary,id *objects,id *keys,NSUInteger count) {
    [dictionary getObjects:objects andKeys:keys];
 
    return [self initWithObjects:objects forKeys:keys count:count];
+}
+
+/* Minkar: the entries go through small fixed buffers, or the heap when
+   they are more; they were two stack arrays as long as the dictionary,
+   which runs past a thread's stack when copying a large one. */
+-initWithDictionary:(NSDictionary *)dictionary {
+   NSUInteger count=[dictionary count];
+   id         stackKeys[NSScratchSmallCount],stackObjects[NSScratchSmallCount];
+   id        *keys=NSScratchAllocate(stackKeys,sizeof(stackKeys),count,sizeof(id));
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   id         result;
+
+   if(keys==stackKeys)
+    return initWithEntries(self,dictionary,objects,keys,count);
+   if(keys==NULL || objects==NULL){
+    NSScratchFree(keys,stackKeys);
+    NSScratchFree(objects,stackObjects);
+    [self release];
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=initWithEntries(self,dictionary,objects,keys,count);
+   }
+   @finally {
+    free(keys);
+    free(objects);
+   }
+   return result;
 }
 
 -initWithDictionary:(NSDictionary *)dictionary copyItems:(BOOL)copyItems {
