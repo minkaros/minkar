@@ -323,6 +323,17 @@ static inline id initWithEntryCopies(NSDictionary *self,NSDictionary *dictionary
    return objc_lookUpClass("NSDictionary");
 }
 
+static inline id initWithDecodedEntries(NSDictionary *self,NSCoder *coder,id *keys,id *values,unsigned count) {
+   unsigned i;
+
+   for(i=0;i<count;i++){
+    keys[i]=[coder decodeObject];
+    values[i]=[coder decodeObject];
+   }
+
+   return [self initWithObjects:values forKeys:keys count:count];
+}
+
 -initWithCoder:(NSCoder *)coder {
    if([coder allowsKeyedCoding]){
     NSKeyedUnarchiver *keyed=(NSKeyedUnarchiver *)coder;
@@ -332,19 +343,32 @@ static inline id initWithEntryCopies(NSDictionary *self,NSDictionary *dictionary
     return [self initWithObjects:objects forKeys:keys];
    }
    else {
-    unsigned i,count;
-    id      *keys,*values;
+    /* Minkar: the count is the archive's, so the entries go through small
+       fixed buffers, or the heap when they are more; they were two stack
+       arrays that long. */
+    unsigned count;
+    id       stackKeys[NSScratchSmallCount],stackValues[NSScratchSmallCount];
+    id      *keys,*values,result;
 
     [coder decodeValueOfObjCType:@encode(int) at:&count];
-    keys=__builtin_alloca(count*sizeof(id));
-    values=__builtin_alloca(count*sizeof(id));
-
-    for(i=0;i<count;i++){
-     keys[i]=[coder decodeObject];
-     values[i]=[coder decodeObject];
+    keys=NSScratchAllocate(stackKeys,sizeof(stackKeys),count,sizeof(id));
+    values=NSScratchAllocate(stackValues,sizeof(stackValues),count,sizeof(id));
+    if(keys==stackKeys)
+     return initWithDecodedEntries(self,coder,keys,values,count);
+    if(keys==NULL || values==NULL){
+     NSScratchFree(keys,stackKeys);
+     NSScratchFree(values,stackValues);
+     [self release];
+     NSScratchRaiseNoMemory(count);
     }
-
-    return [self initWithObjects:values forKeys:keys count:count];
+    @try {
+     result=initWithDecodedEntries(self,coder,keys,values,count);
+    }
+    @finally {
+     free(keys);
+     free(values);
+    }
+    return result;
    }
 }
 
