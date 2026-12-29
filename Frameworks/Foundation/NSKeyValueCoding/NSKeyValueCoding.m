@@ -380,10 +380,11 @@ static void setValueForKeyWithBuffers(id self, id value, NSString *key, char *ke
    key and on the heap for a longer one; they were three stack arrays as
    long as the key, which runs past a thread's stack for a key of hundreds
    of thousands of characters (setValuesForKeysWithDictionary: with a
-   dictionary read from a document). Each now holds the key in the default
-   C string encoding, UTF-8, at up to 3 bytes a character: they held one
-   byte a character, and getCString: wrote a key that is not ASCII past
-   them. */
+   dictionary read from a document). Each has room for the key at up to 3
+   bytes a character, as the default C string encoding (UTF-8) needs.
+   getCString: writes one byte a character today and raises
+   NSCharacterConversionException for a character past 255, so that room is
+   only kept for when that conversion writes UTF-8. */
 -(void)setValue:(id)value forKey:(NSString *)key
 {
     NSUInteger cStringLength = [key length];
