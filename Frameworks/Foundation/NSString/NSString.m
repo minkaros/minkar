@@ -632,6 +632,11 @@ static inline NSComparisonResult compareCharacters(NSString *self,NSString *othe
        return NSOrderedDescending;
       i+=il;
       j+=jl;
+      /* Minkar: a number that ends either string leaves nothing to read
+         after it; the lengths decide, below. It read the character past
+         the end, outside the buffer. */
+      if(i>=range.length || j>=otherLength)
+       break;
      }
      if(selfBuf[i]<otherBuf[j])
       return NSOrderedAscending;
