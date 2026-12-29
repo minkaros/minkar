@@ -50,6 +50,12 @@ ${.OBJDIR}/lib/libncurses.6.dylib: ${.CURDIR}/Makefile
 	MAKEFLAGS="" ${TOOLS}/gmake ${NCURSES_JOBS}
 
 ${.OBJDIR}/.installed: ${.OBJDIR}/lib/libncurses.6.dylib ${HOST_TIC}
+	# A comment of curses.h lists the files it was generated from: by their
+	# names in this directory, not the build's. With its date, or gmake
+	# would build everything that includes it again.
+	sed 's#${.CURDIR}/##g' include/curses.h > include/curses.h.new && \
+	    touch -r include/curses.h include/curses.h.new && \
+	    mv -f include/curses.h.new include/curses.h
 	# The SDK takes the libraries and headers; the full install (programs,
 	# terminfo database, compiled with tic) goes to the root only.
 	MAKEFLAGS="" ${TOOLS}/gmake install.libs install.includes DESTDIR=${MINKAR_SDKROOT}
