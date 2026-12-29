@@ -20,9 +20,9 @@ from the last whole pass of gate BC; every pass updates it and its history (deci
 22 Dec 2026).
 
 <!-- compat:matrix:begin -->
-_Checked: 2026-12-27 on ff87162bb0; ProductVersion 26.0; the gate took 16 minutes._
+_Checked: 2026-12-29 on 63c678bb27; ProductVersion 26.0; the gate took 16 minutes._
 
-12 of 16 apps work; 3 more show a window.
+10 of 16 apps work; 5 more show a window.
 
 ### The API 19 set (BC4)
 
@@ -30,7 +30,7 @@ _Checked: 2026-12-27 on ff87162bb0; ProductVersion 26.0; the gate took 16 minute
 | --- | --- | --- | --- | --- | --- | --- |
 | Firefox | 160.0 | 10.15 | arm64, x86_64 | `works` | yes | as minkar; a window at 0,22, 1280x708; menus, About, a local page loaded, its title shown, Quit and a second launch |
 | HexFiend | 2.18.1 | 10.14.6 | arm64, x86_64 | `works` | yes | as minkar; a window at 167,275, 367x442; menus, About, a byte typed into a file and a copy saved, Quit and a second launch |
-| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `works` | no | as minkar; its item in the menu bar at 1001,11; its menu, on and off (caffeinate running), Quit and a second launch |
+| KeepingYouAwake | 1.6.8 | 10.13 | arm64, x86_64 | `window` | no | unstable: 2 of 3; pass 1 window: as minkar; its item in the menu bar at 1005,11; works: quit: still running 30 s after Quit from its menu |
 | Platypus | 5.4.1 | 10.11 | arm64, x86_64 | `works` | yes | as minkar; a window at 308,127, 664x546; menus, About, an app made from a script runs it, Quit and a second launch |
 | Sloth | 3.4 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 322,97, 892x633; menus, About, its list of open files has rows (launchd (156)), Quit and a second launch |
 | TextMate | 2.0.23 | 10.12 | arm64, x86_64 | `works` | yes | as minkar; a window at 426,164, 427x425; menus, About, a document typed into and saved, Quit and a second launch |
@@ -40,13 +40,13 @@ _Checked: 2026-12-27 on ff87162bb0; ProductVersion 26.0; the gate took 16 minute
 | App | Version | Minimum | Architectures | Result | Menus | Reason |
 | --- | --- | --- | --- | --- | --- | --- |
 | Cyberduck | 9.6.0 | 10.13 | arm64, x86_64 | `window` | yes | as minkar; a window at 374,204, 532x392; works: no check of its own action yet |
-| IINA | 1.5.1 | 11 | arm64, x86_64 | `works` | yes | as minkar; a window at 2,168, 740x610; menus, About, a sound file opened, its name on the window, Quit and a second launch |
+| IINA | 1.5.1 | 11 | arm64, x86_64 | `window` | yes | unstable: 2 of 3; pass 3 window: as minkar; a window at 2,168, 740x610; works: action: the sound file's name is not on its window (its windows: Highlights\|; running) |
 | iTerm2 | 3.7.8 | 13.0 | arm64, x86_64 | `works` | yes | as minkar; a window at 350,203, 585x377; menus, About, a command typed into its terminal ran, Quit and a second launch |
-| KeePassXC | 2.8.0 | 12.0 | x86_64 | `window` | yes | as minkar; a window at 240,54, 800x622; works: no check of its own action yet |
+| KeePassXC | 2.8.0 | 12.0 | x86_64 | `window` | yes | as minkar; a window at 420,259, 420x177; works: no check of its own action yet |
 | LibreOffice | 26.8.3 | 11.0.0 | x86_64 | `works` | yes | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
 | Skim | 1.7.19 | 10.13 | arm64, x86_64 | `works` | yes | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
 | Transmission | 4.1.4 | 12.0 | arm64, x86_64 | `works` | yes | as minkar; a window at 71,309, 480x309; menus, About, a torrent opened, its name shown, Quit and a second launch |
-| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[3181]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
+| UTM | 5.0.9 | 12.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[3166]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
 | VLC | 3.0.24 | 10.7.5 | arm64, x86_64 | `works` | yes | as minkar; a window at 418,22, 716x355; menus, About, a sound file opened, its name on the window, Quit and a second launch |
 | VSCodium | 1.143.17232 | 12.0 | x86_64 | `window` | yes | as minkar; a window at 40,22, 1200x708; works: no check of its own action yet |
 

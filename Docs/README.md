@@ -16,6 +16,7 @@ reviewed: 2026-12-25.
 - [Compatibility.md](Compatibility.md) — how far each designated app gets, and the frameworks they ask for.
 - [Releases/25.5.1.md](Releases/25.5.1.md) — the notes of Minkar 25.5.1, a security release: what was wrong, what to do.
 - [Releases/25.5.2.md](Releases/25.5.2.md) — the notes of Minkar 25.5.2, a security release: what was wrong, what to do.
+- [Releases/25.5.3.md](Releases/25.5.3.md) — the notes of Minkar 25.5.3, a security release: what was wrong, what to do.
 - [Releases/Publishing.md](Releases/Publishing.md) — the steps to publish a release, and its gates.
 - [SECURITY.md](../SECURITY.md) — which versions get fixes, and how to report a security problem.
 
