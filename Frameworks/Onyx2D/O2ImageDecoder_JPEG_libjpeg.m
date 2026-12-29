@@ -209,6 +209,7 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
    there. Data that breaks off gives the rows there are, then zeros. */
 +(NSData *)componentsOfJPEG:(NSData *)jpeg {
 	struct jpeg_decompress_struct cinfo;
+	struct jpeg_progress_mgr progress;
 	o2jpg_error_mgr jerr;
 	/* What is changed after setjmp and read after longjmp. */
 	NSMutableData *volatile result = nil;
@@ -221,8 +222,14 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
 		return result;
 	}
 	jpeg_create_decompress(&cinfo);
+	o2limit(&cinfo, &progress);
 	jpeg_mem_src(&cinfo, (unsigned char *)[jpeg bytes], [jpeg length]);
 	jpeg_read_header(&cinfo, TRUE);
+	if (!o2jpegOutputFits(cinfo.image_width, cinfo.image_height)) {
+		NSLog(@"JPEG image of %ux%u in a PDF is not read: too large, or empty", cinfo.image_width, cinfo.image_height);
+		jpeg_destroy_decompress(&cinfo);
+		return nil;
+	}
 	switch (cinfo.jpeg_color_space) {
 	case JCS_GRAYSCALE:
 		cinfo.out_color_space = JCS_GRAYSCALE;
