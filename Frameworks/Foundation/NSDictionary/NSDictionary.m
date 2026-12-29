@@ -475,13 +475,41 @@ static inline id initWithDecodedEntries(NSDictionary *self,NSCoder *coder,id *ke
 	return [[self allKeys]countByEnumeratingWithState:state objects:stackbuf count:len];
 }
 
--(NSArray *)allKeys {
-   NSInteger count=[self count];
-   id keys[count],objects[count];
-
+static inline NSArray *arrayOfEntries(NSDictionary *self,BOOL wantKeys,id *objects,id *keys,NSUInteger count) {
    [self getObjects:objects andKeys:keys];
 
-   return [[[NSArray allocWithZone:NULL] initWithObjects:keys count:count] autorelease];
+   return [[[NSArray allocWithZone:NULL] initWithObjects:wantKeys?keys:objects count:count] autorelease];
+}
+
+/* Minkar: the keys or the objects, through small fixed buffers, or the
+   heap when they are more; they were two stack arrays as long as the
+   dictionary. */
+static inline NSArray *allEntries(NSDictionary *self,BOOL wantKeys) {
+   NSUInteger count=[self count];
+   id         stackKeys[NSScratchSmallCount],stackObjects[NSScratchSmallCount];
+   id        *keys=NSScratchAllocate(stackKeys,sizeof(stackKeys),count,sizeof(id));
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   NSArray   *result;
+
+   if(keys==stackKeys)
+    return arrayOfEntries(self,wantKeys,objects,keys,count);
+   if(keys==NULL || objects==NULL){
+    NSScratchFree(keys,stackKeys);
+    NSScratchFree(objects,stackObjects);
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=arrayOfEntries(self,wantKeys,objects,keys,count);
+   }
+   @finally {
+    free(keys);
+    free(objects);
+   }
+   return result;
+}
+
+-(NSArray *)allKeys {
+   return allEntries(self,YES);
 }
 
 -(NSArray *)allKeysForObject:object {
