@@ -195,8 +195,7 @@ static unsigned offsetOfValues(O2Decoder_TIFF *self,unsigned count,unsigned size
    uint64_t total=(uint64_t)count*size;
    unsigned offset;
 
-   /* As before: one or two 8- or 16-bit values, or one 32-bit value. */
-   if(total<=4 && !(size==1 && count>2)){
+   if(total<=4){
     offset=self->_position;
     if(offset>self->_length || self->_length-offset<4)
      [NSException raise:NSInvalidArgumentException format:@"A TIFF entry is cut short at %u, length=%u",offset,self->_length];
