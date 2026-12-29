@@ -31,6 +31,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSEnumerator_array.h"
 #import "NSEnumerator_arrayReverse.h"
 #import "../NSPropertyList/NSPropertyListWriter_vintage.h"
+#import "../NSScratchMemory.h"
 
 @interface NSKeyedArchiver (PrivateToContainers)
 - (void)encodeArray:(NSArray *)array forKey:(NSString *)key;
@@ -46,13 +47,34 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return NSAllocateObject(self,0,zone);
 }
 
--initWithArray:(NSArray *)array {
-   NSUInteger count=[array count];
-   id      *objects=__builtin_alloca(sizeof(id)*count);
-
+static inline id initWithArrayObjects(NSArray *self,NSArray *array,id *objects,NSUInteger count) {
    [array getObjects:objects];
 
    return [self initWithObjects:objects count:count];
+}
+
+/* Minkar: the objects go through a small fixed buffer, or the heap when
+   they are more; they were a stack array as long as the array, which runs
+   past a thread's stack when copying a large array. */
+-initWithArray:(NSArray *)array {
+   NSUInteger count=[array count];
+   id         stackObjects[NSScratchSmallCount];
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   id         result;
+
+   if(objects==stackObjects)
+    return initWithArrayObjects(self,array,objects,count);
+   if(objects==NULL){
+    [self release];
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=initWithArrayObjects(self,array,objects,count);
+   }
+   @finally {
+    free(objects);
+   }
+   return result;
 }
 
 -initWithArray:(NSArray *)array copyItems:(BOOL)copyItems {
