@@ -1831,9 +1831,22 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
         NSFont       *font=NSFontAttributeInDictionary(attributes);
 
         // First draw the packed glyphs
-        char          packedGlyphs[length*2]; // Specs says length*4+1 but needed buffer size is at max length*2 on Cocotron
-        int packedGlyphsLength = NSConvertGlyphsToPackedGlyphs(glyphs, length, NSNativeShortGlyphPacking, packedGlyphs);
-  [self showPackedGlyphs:packedGlyphs length:packedGlyphsLength glyphRange:range atPoint:point font:font color:color printingAdjustment:NSZeroSize];
+        /* Two bytes a glyph (Specs says length*4+1 but needed buffer size is at max length*2 on Cocotron).
+           A stack array as long as the run ran past a thread's stack: a line's
+           worth stays on the stack, more goes to the heap; without room the
+           glyphs are not drawn, and the underline and the rest still are. */
+        char          smallPacked[1024];
+        char         *packedGlyphs = NSScratchAllocate(smallPacked, sizeof(smallPacked), length, 2);
+
+        if (packedGlyphs != NULL) {
+                @try {
+                        int packedGlyphsLength = NSConvertGlyphsToPackedGlyphs(glyphs, length, NSNativeShortGlyphPacking, packedGlyphs);
+                        [self showPackedGlyphs:packedGlyphs length:packedGlyphsLength glyphRange:range atPoint:point font:font color:color printingAdjustment:NSZeroSize];
+                }
+                @finally {
+                        NSScratchFree(packedGlyphs, smallPacked);
+                }
+        }
 
         NSRange glyphRange = range;
 
