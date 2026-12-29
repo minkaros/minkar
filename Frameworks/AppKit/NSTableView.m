@@ -1026,12 +1026,19 @@ static NSUInteger selectionNoteDeferred;
 // Deprecated in Mac OS X 10.3.
 -(NSEnumerator *)selectedRowEnumerator {
    NSMutableArray *rows=[NSMutableArray array];
-   NSUInteger i,count=[_selectedRowIndexes count];
-   NSUInteger buffer[count];
+/* Minkar: the indexes are read in blocks; they were a stack array as long
+   as the selection, which runs past a thread's stack for a table with
+   tens of thousands of rows selected. Same rows, same order. */
+   enum { kRowBlock=256 };
+   NSUInteger buffer[kRowBlock];
+   NSRange    remaining=NSMakeRange(0,NSNotFound);
+   NSUInteger i,count;
 
-   [_selectedRowIndexes getIndexes:buffer maxCount:count inIndexRange:NULL];
-   for(i=0;i<count;i++)
-    [rows addObject:[NSNumber numberWithInteger:buffer[i]]];
+   do {
+    count=[_selectedRowIndexes getIndexes:buffer maxCount:kRowBlock inIndexRange:&remaining];
+    for(i=0;i<count;i++)
+     [rows addObject:[NSNumber numberWithInteger:buffer[i]]];
+   } while(count==kRowBlock);
 
    return [rows objectEnumerator];
 }
