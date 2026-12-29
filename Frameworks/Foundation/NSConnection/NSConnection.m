@@ -606,11 +606,22 @@ static void encodeArgument(NSPortCoder *coder,NSArray *element,void *address) {
     [invocation setReturnValue:&value];
    }
    else if(returnType[0]!='v'){
+    /* Minkar: the signature comes from the other process, so the value
+       goes through a small fixed buffer, or the heap when it is larger;
+       it was a stack array that long. */
     NSUInteger size=[signature methodReturnLength];
-    char       buffer[size>0?size:1];
+    char       stackBuffer[64];
+    char      *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),size>0?size:1,1);
 
-    [reply decodeValueOfObjCType:returnType at:buffer];
-    [invocation setReturnValue:buffer];
+    if(buffer==NULL)
+     NSScratchRaiseNoMemory(size);
+    @try {
+     [reply decodeValueOfObjCType:returnType at:buffer];
+     [invocation setReturnValue:buffer];
+    }
+    @finally {
+     NSScratchFree(buffer,stackBuffer);
+    }
    }
 
    // What out and inout pointers point to, as the method left it.
