@@ -987,65 +987,78 @@ static char usesDefaultHyphenationKey;
 #endif
 
       NSRect   glyphRect=fragment->usedRect;
-      NSGlyph  glyphs[range.length];
+      /* The fragment's glyphs and their order: stack arrays as long as
+         the fragment (a line of a document with no break in it) ran past
+         a thread's stack. A line's worth stays on the stack, more goes to
+         the heap; without room no glyph of this fragment is found, as
+         for a point past its glyphs. */
+      NSGlyph     smallGlyphs[512];
+      NSUInteger  smallOrder[512];
+      NSGlyph    *glyphs=NSScratchAllocate(smallGlyphs,sizeof(smallGlyphs),range.length,sizeof(NSGlyph));
+      NSUInteger *order=NSScratchAllocate(smallOrder,sizeof(smallOrder),range.length,sizeof(NSUInteger));
 
       /* The glyphs start where drawing puts them: the fragment's location,
          after an indent or a tab, not the line's left edge. */
       glyphRect.origin.x=MAX(NSMinX(glyphRect),fragment->location.x);
-      NSUInteger  order[range.length];
-      NSFont  *font=[self _fontForGlyphRange:range];
-      unsigned i,length=[self getOrderedGlyphs:glyphs range:range baseLevel:0 order:order];
-      BOOL ltor = fragment->leftToRight;
+      @try {
+       NSFont  *font=[self _fontForGlyphRange:range];
+       unsigned i,length=(glyphs!=NULL && order!=NULL)?[self getOrderedGlyphs:glyphs range:range baseLevel:0 order:order]:0;
+       BOOL ltor = fragment->leftToRight;
 
-      glyphRect.size.width=0;
+       glyphRect.size.width=0;
 
-      for(i=0;i<length;i++){
-       NSGlyph glyph=glyphs[i];
+       for(i=0;i<length;i++){
+        NSGlyph glyph=glyphs[i];
 
-       /* A tab moves to the paragraph's next tab stop, as layout puts the
-          text after it. */
-       if(glyph==NSControlGlyph){
-        unsigned character=[self characterIndexForGlyphAtIndex:range.location+order[i]];
+        /* A tab moves to the paragraph's next tab stop, as layout puts the
+           text after it. */
+        if(glyph==NSControlGlyph){
+         unsigned character=[self characterIndexForGlyphAtIndex:range.location+order[i]];
 
-        if(character<[_textStorage length] && [[_textStorage string] characterAtIndex:character]=='\t'){
-         NSParagraphStyle *style=[_textStorage attribute:NSParagraphStyleAttributeName atIndex:character effectiveRange:NULL];
-         CGFloat           x=NSMinX(glyphRect)-NSMinX(fragment->rect),next=0;
+         if(character<[_textStorage length] && [[_textStorage string] characterAtIndex:character]=='\t'){
+          NSParagraphStyle *style=[_textStorage attribute:NSParagraphStyleAttributeName atIndex:character effectiveRange:NULL];
+          CGFloat           x=NSMinX(glyphRect)-NSMinX(fragment->rect),next=0;
 
-         for(NSTextTab *tab in [style tabStops])
-          if([tab location]>x+0.5){
-           next=[tab location];
-           break;
+          for(NSTextTab *tab in [style tabStops])
+           if([tab location]>x+0.5){
+            next=[tab location];
+            break;
+           }
+          if(next==0){
+           CGFloat interval=([style defaultTabInterval]>0)?[style defaultTabInterval]:28;
+
+           next=(floor(x/interval)+1)*interval;
           }
-         if(next==0){
-          CGFloat interval=([style defaultTabInterval]>0)?[style defaultTabInterval]:28;
-
-          next=(floor(x/interval)+1)*interval;
+          glyphRect.origin.x=NSMinX(fragment->rect)+next;
          }
-         glyphRect.origin.x=NSMinX(fragment->rect)+next;
+         continue;
         }
-        continue;
-       }
 
-       if(glyph!=NSControlGlyph){
-        NSSize  advancement=[font advancementForGlyph:glyph];
+        if(glyph!=NSControlGlyph){
+         NSSize  advancement=[font advancementForGlyph:glyph];
 
-        glyphRect.size.width=advancement.width;
+         glyphRect.size.width=advancement.width;
 
-        if(point.x>=NSMinX(glyphRect) && point.x<=NSMaxX(glyphRect)){
-         *fraction=(point.x-glyphRect.origin.x)/glyphRect.size.width;
-            if (ltor == NO) {
-                // Right-to-left is flipped horizontally
-                *fraction = 1. - *fraction;
-            }
+         if(point.x>=NSMinX(glyphRect) && point.x<=NSMaxX(glyphRect)){
+          *fraction=(point.x-glyphRect.origin.x)/glyphRect.size.width;
+             if (ltor == NO) {
+                 // Right-to-left is flipped horizontally
+                 *fraction = 1. - *fraction;
+             }
 #if DEBUG_glyphIndexForPoint_inTextContainer_fractionOfDistanceThroughGlyph
-            NSLog(@"found the glyph - returning: %u", range.location+order[i]);
+             NSLog(@"found the glyph - returning: %u", range.location+order[i]);
 #endif
-         return range.location+order[i];
-        }
+          return range.location+order[i];
+         }
 
-        glyphRect.origin.x+=advancement.width;
-        glyphRect.size.width=0;
+         glyphRect.origin.x+=advancement.width;
+         glyphRect.size.width=0;
+        }
        }
+      }
+      @finally {
+       NSScratchFree(glyphs,smallGlyphs);
+       NSScratchFree(order,smallOrder);
       }
      }
         // We're on a line with fragments, but no inside a segment - that's still a candidate
