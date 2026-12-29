@@ -24,6 +24,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSLocale.h>
 #import <Foundation/NSStringFormatter.h>
 #import "NSString_unicodePtr.h"
+#import "NSScratchMemory.h"
 
 #define NSNumberFormatterThousandSeparator 	','
 #define NSNumberFormatterDecimalSeparator 	'.'
@@ -82,21 +83,19 @@ static NSNumberFormatterBehavior _defaultFormatterBehavior=NSNumberFormatterBeha
  */
 
 
-static void extractFormat(NSString *format,
+static void extractFormatCharacters(NSString *format, unichar *buffer, NSUInteger length,
                           NSString **prefix, NSString **suffix,
                           NSUInteger *minimumIntegerDigitsp, NSUInteger *maximumIntegerDigitsp,
                           NSUInteger *minimumFractionDigitsp, NSUInteger *maximumFractionDigitsp,
                           NSUInteger *groupingSizep, NSUInteger *secondaryGroupingSizep)
 {
-    NSUInteger length = [format length];
     NSUInteger prefixLength = 0;
     NSUInteger suffixLength = 0;
 
     NSUInteger groupingSize = 0;
     NSUInteger secondaryGroupingSize = 0;
 
-    unichar buffer[length];
-    unichar prefixBuffer[length], suffixBuffer[length];
+    unichar *prefixBuffer = buffer + length, *suffixBuffer = buffer + 2 * length;
 
     enum {
         STATE_PREFIX,
@@ -209,6 +208,38 @@ static void extractFormat(NSString *format,
 
     if (suffixLength > 0) {
         *suffix = [[NSString allocWithZone: NULL] initWithCharacters: suffixBuffer length: suffixLength];
+    }
+}
+
+/* Minkar: the format, its prefix and its suffix share one scratch buffer,
+   on the stack for a short format and on the heap for a longer one; they
+   were three stack arrays as long as the format. */
+static void extractFormat(NSString *format,
+                          NSString **prefix, NSString **suffix,
+                          NSUInteger *minimumIntegerDigitsp, NSUInteger *maximumIntegerDigitsp,
+                          NSUInteger *minimumFractionDigitsp, NSUInteger *maximumFractionDigitsp,
+                          NSUInteger *groupingSizep, NSUInteger *secondaryGroupingSizep)
+{
+    NSUInteger length = [format length];
+    unichar stackBuffer[NSScratchSmallCharacters];
+    unichar *buffer = NULL;
+    size_t count;
+
+    if (!__builtin_mul_overflow(length, (size_t)3, &count))
+        buffer = NSScratchAllocate(stackBuffer, sizeof(stackBuffer), count, sizeof(unichar));
+    if (buffer == stackBuffer) {
+        extractFormatCharacters(format, buffer, length, prefix, suffix, minimumIntegerDigitsp, maximumIntegerDigitsp,
+            minimumFractionDigitsp, maximumFractionDigitsp, groupingSizep, secondaryGroupingSizep);
+        return;
+    }
+    if (buffer == NULL)
+        NSScratchRaiseNoMemory(length);
+    @try {
+        extractFormatCharacters(format, buffer, length, prefix, suffix, minimumIntegerDigitsp, maximumIntegerDigitsp,
+            minimumFractionDigitsp, maximumFractionDigitsp, groupingSizep, secondaryGroupingSizep);
+    }
+    @finally {
+        free(buffer);
     }
 }
 
