@@ -1446,22 +1446,39 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
 
         CGContextRef context=NSCurrentGraphicsPort();
         CGGlyph     *cgGlyphs=(CGGlyph *)glyphs;
-        int          cgGlyphsLength=length/2;
-    CGSize advances[cgGlyphsLength];
-    NSGlyph nsglyphs[cgGlyphsLength];
-    for (int i = 0; i < cgGlyphsLength; ++i) {
-        nsglyphs[i] = cgGlyphs[i];
-    }
-    [font getAdvancements:advances forGlyphs:nsglyphs count:cgGlyphsLength];
+        NSUInteger   cgGlyphsLength=length/2;
+    /* The advances are drawn with the glyphs in one call: stack arrays as
+       long as the run (a long run of a document) ran past a thread's
+       stack. A line's worth stays on the stack, more goes to the heap;
+       without room the run is not drawn. */
+    CGSize smallAdvances[256];
+    NSGlyph smallGlyphs[256];
+    CGSize *advances;
+    NSGlyph *nsglyphs;
+
+    advances = NSScratchAllocate(smallAdvances, sizeof(smallAdvances), cgGlyphsLength, sizeof(CGSize));
+    nsglyphs = NSScratchAllocate(smallGlyphs, sizeof(smallGlyphs), cgGlyphsLength, sizeof(NSGlyph));
+    @try {
+        if (advances == NULL || nsglyphs == NULL)
+            return;
+        for (NSUInteger i = 0; i < cgGlyphsLength; ++i) {
+            nsglyphs[i] = cgGlyphs[i];
+        }
+        [font getAdvancements:advances forGlyphs:nsglyphs count:cgGlyphsLength];
 
 #if DEBUG_LM_SHOWPACKEDGLYPHS
-    for (int i = 0; i < cgGlyphsLength; i++) {
-        NSLog(@"glyph: %d advancement: %@", nsglyphs[i], NSStringFromSize(advances[i]));
-    }
+        for (NSUInteger i = 0; i < cgGlyphsLength; i++) {
+            NSLog(@"glyph: %d advancement: %@", nsglyphs[i], NSStringFromSize(advances[i]));
+        }
 #endif
 
-    CGContextSetTextPosition(context, point.x, point.y);
-    CGContextShowGlyphsWithAdvances(context, cgGlyphs, advances, cgGlyphsLength);
+        CGContextSetTextPosition(context, point.x, point.y);
+        CGContextShowGlyphsWithAdvances(context, cgGlyphs, advances, cgGlyphsLength);
+    }
+    @finally {
+        NSScratchFree(advances, smallAdvances);
+        NSScratchFree(nsglyphs, smallGlyphs);
+    }
 }
 
 -(void)drawSelectionAtPoint:(NSPoint)origin {
