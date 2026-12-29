@@ -16,6 +16,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #if LIBTIFF_PRESENT
 #import <tiffio.h>
+#import "O2ImageLimits.h"
 
 // TIFF Reader from NSData memory
 @interface O2TIFFReader : NSObject
@@ -173,6 +174,24 @@ static int sTIFFIgnoreWarning(TIFF *tif, void *userData, const char *module, con
 	return 0;
 }
 
+/* Minkar's own limit: the most memory libtiff may reserve at once for an
+   image: 32 bytes for each of its pixels (sixteen 16-bit samples), its
+   file's length, or 256 MiB (a tile of 8192 x 8192 RGBA), whichever is the
+   largest; and never more than 8 bytes for each pixel of the largest image
+   that is read. libtiff only compares a large tile with a thousandth of its
+   size: a file of 1 MB with an image of 2 x 2 had 800 MB reserved and
+   cleared for its tile. */
+static tmsize_t sTIFFLargestReservation(uint32_t width, uint32_t height, NSUInteger fileLength)
+{
+	uint64_t pixels = (uint64_t)width * height;
+	uint64_t most = O2ImageMaxPixels * 8;
+	uint64_t limit = pixels > most / 32 ? most : pixels * 32;
+
+	limit = MAX(limit, (uint64_t)fileLength);
+	limit = MAX(limit, (uint64_t)256 << 20);
+	return (tmsize_t)MIN(limit, most);
+}
+
 /* Minkar: the image is read only when libtiff opens the file, finds the
    directory and sees in it the size the buffer was made for: the directory
    reader of this file and libtiff's could disagree, and libtiff wrote its
@@ -187,6 +206,8 @@ static int sTIFFIgnoreWarning(TIFF *tif, void *userData, const char *module, con
 	if (options == NULL)
 		return NO;
 	TIFFOpenOptionsSetWarningHandlerExtR(options, sTIFFIgnoreWarning, NULL);
+	TIFFOpenOptionsSetMaxSingleMemAlloc(options,
+	    sTIFFLargestReservation(expectedWidth, expectedHeight, [_data length]));
 	tif = TIFFClientOpenExt([NSStringFromClass([self class]) UTF8String],
 							   "r", 
 							   self,
