@@ -1293,66 +1293,81 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
                                 // Use the usedRect - we're not interested in any potential white space lead
                                 fill=fragment->usedRect;
 
-                                NSGlyph glyphs[range.length],previousGlyph=NSNullGlyph;
-                NSUInteger order[range.length];
-                                int     i,length=[self getOrderedGlyphs:glyphs range:range baseLevel:0 order:order];
-                                NSFont *font=[self _fontForGlyphRange:range];
-                                float   advance;
-                                BOOL    ignore;
+                                /* The fragment's glyphs and their order: stack arrays
+                                   as long as the fragment (a long line of a document)
+                                   ran past a thread's stack. A line's worth stays on
+                                   the stack, more goes to the heap; without room the
+                                   rectangle has no glyphs' width, as for no glyphs. */
+                                NSGlyph     smallGlyphs[512],*glyphs,previousGlyph=NSNullGlyph;
+                                NSUInteger  smallOrder[512],*order;
 
-                BOOL ltor = fragment->leftToRight;
+                                glyphs=NSScratchAllocate(smallGlyphs,sizeof(smallGlyphs),range.length,sizeof(NSGlyph));
+                                order=NSScratchAllocate(smallOrder,sizeof(smallOrder),range.length,sizeof(NSUInteger));
+                                @try {
+                                    int     i,length=(glyphs!=NULL && order!=NULL)?[self getOrderedGlyphs:glyphs range:range baseLevel:0 order:order]:0;
+                                    NSFont *font=[self _fontForGlyphRange:range];
+                                    float   advance;
+                                    BOOL    ignore;
 
-                                // Starts with a 0 width - we'll grow it with the width of the glyphs from our intersect range
-                                fill.size.width=0;
+                    BOOL ltor = fragment->leftToRight;
 
-                if (ltor) {
-                    for(i=0;i<length;i++){
-                        NSGlyph glyph=glyphs[i];
+                                    // Starts with a 0 width - we'll grow it with the width of the glyphs from our intersect range
+                                    fill.size.width=0;
 
-                        if(glyph==NSControlGlyph)
-                            glyph=NSNullGlyph;
+                    if (ltor) {
+                        for(i=0;i<length;i++){
+                            NSGlyph glyph=glyphs[i];
 
-                        advance=[font positionOfGlyph:glyph precededByGlyph:previousGlyph isNominal:&ignore].x;
-                        if(range.location+i<=intersect.location) {
-                            // Not yet part of intersect - advance the fill rect origin
-                            fill.origin.x+=advance;
-                        } else if(range.location+i<=NSMaxRange(intersect)) {
-                            // Part of intersect - grow the width
-                            fill.size.width+=advance;
+                            if(glyph==NSControlGlyph)
+                                glyph=NSNullGlyph;
+
+                            advance=[font positionOfGlyph:glyph precededByGlyph:previousGlyph isNominal:&ignore].x;
+                            if(range.location+i<=intersect.location) {
+                                // Not yet part of intersect - advance the fill rect origin
+                                fill.origin.x+=advance;
+                            } else if(range.location+i<=NSMaxRange(intersect)) {
+                                // Part of intersect - grow the width
+                                fill.size.width+=advance;
+                            }
+                            previousGlyph=glyph;
                         }
-                        previousGlyph=glyph;
-                    }
-                    if(NSMaxRange(range)<=NSMaxRange(remainder)){
-                        // We want the full end of fragment, so grow the width to the end of the fragment rect
-                        fill.size.width=NSMaxX(fragment->rect)-fill.origin.x;
-                    }
-                                } else {
-                    // Start from the right
-                    fill.origin.x = NSMaxX(fragment->usedRect);
-                    for(i=0;i<length;i++){
-                        NSGlyph glyph=glyphs[order[i]];
-
-                        if(glyph==NSControlGlyph)
-                            glyph=NSNullGlyph;
-
-                        advance=[font positionOfGlyph:glyph precededByGlyph:previousGlyph isNominal:&ignore].x;
-                        if(range.location+i<=intersect.location) {
-                            // Not yet part of intersect - advance the fill rect origin to the left
-                            fill.origin.x-=advance;
-                        } else if(range.location+i<=NSMaxRange(intersect)) {
-                            // Part of intersect - grow the width to the left
-                            fill.size.width+=advance;
-                            fill.origin.x-=advance;
+                        if(NSMaxRange(range)<=NSMaxRange(remainder)){
+                            // We want the full end of fragment, so grow the width to the end of the fragment rect
+                            fill.size.width=NSMaxX(fragment->rect)-fill.origin.x;
                         }
-                        previousGlyph=glyph;
+                                    } else {
+                        // Start from the right
+                        fill.origin.x = NSMaxX(fragment->usedRect);
+                        for(i=0;i<length;i++){
+                            NSGlyph glyph=glyphs[order[i]];
+
+                            if(glyph==NSControlGlyph)
+                                glyph=NSNullGlyph;
+
+                            advance=[font positionOfGlyph:glyph precededByGlyph:previousGlyph isNominal:&ignore].x;
+                            if(range.location+i<=intersect.location) {
+                                // Not yet part of intersect - advance the fill rect origin to the left
+                                fill.origin.x-=advance;
+                            } else if(range.location+i<=NSMaxRange(intersect)) {
+                                // Part of intersect - grow the width to the left
+                                fill.size.width+=advance;
+                                fill.origin.x-=advance;
+                            }
+                            previousGlyph=glyph;
+                        }
+                        if(NSMaxRange(range)<=NSMaxRange(remainder)){
+                            // We want the full start of fragment, so grow the width to the start of the fragment rect
+                            float max = NSMaxX(fill);
+                            fill.origin.x = fragment->rect.origin.x;
+                            fill.size.width=max-fill.origin.x;
+                        }
                     }
-                    if(NSMaxRange(range)<=NSMaxRange(remainder)){
-                        // We want the full start of fragment, so grow the width to the start of the fragment rect
-                        float max = NSMaxX(fill);
-                        fill.origin.x = fragment->rect.origin.x;
-                        fill.size.width=max-fill.origin.x;
-                    }
-                }
+
+                                }
+                                @finally {
+                                    NSScratchFree(glyphs,smallGlyphs);
+                                    NSScratchFree(order,smallOrder);
+                                }
 
                                 range = intersect;
                         }
