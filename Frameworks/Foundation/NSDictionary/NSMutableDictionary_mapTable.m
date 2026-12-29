@@ -17,6 +17,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSArray.h>
 #import <Foundation/NSRaise.h>
 #import <Foundation/NSRaiseException.h>
+#import "../NSScratchMemory.h"
 
 typedef struct _NSDictNode {
    struct _NSDictNode *next;
@@ -339,13 +340,37 @@ static void NSDictRemove(NSMutableDictionary_CF *self,const void *key){
     NSNextDictionaryEnumeratorPair(&state,(void **)&(keys[i]),(void **)&(objects[i]));
 }
 
-static NSDictionary *copyWithClassAndZone(NSMutableDictionary_CF *self,Class cls,NSZone *zone){
-   void **keys=__builtin_alloca(sizeof(void *)*self->_count);
-   void **values=__builtin_alloca(sizeof(void *)*self->_count);
-
+static inline NSDictionary *copyEntries(NSMutableDictionary_CF *self,Class cls,void **keys,void **values){
    [self getObjects:(id *)values andKeys:(id *)keys];
 
    return [[cls alloc] initWithKeys:(const void **)keys values:(const void **)values count:self->_count keyCallBacks:&(self->_keyCallBacks) valueCallBacks:&(self->_valueCallBacks)];
+}
+
+/* Minkar: the entries go through small fixed buffers, or the heap when
+   they are more; they were two stack arrays as long as the dictionary,
+   which runs past a thread's stack when copying a large one. */
+static NSDictionary *copyWithClassAndZone(NSMutableDictionary_CF *self,Class cls,NSZone *zone){
+   NSUInteger    count=self->_count;
+   void         *stackKeys[NSScratchSmallCount],*stackValues[NSScratchSmallCount];
+   void        **keys=NSScratchAllocate(stackKeys,sizeof(stackKeys),count,sizeof(void *));
+   void        **values=NSScratchAllocate(stackValues,sizeof(stackValues),count,sizeof(void *));
+   NSDictionary *result;
+
+   if(keys==stackKeys)
+    return copyEntries(self,cls,keys,values);
+   if(keys==NULL || values==NULL){
+    NSScratchFree(keys,stackKeys);
+    NSScratchFree(values,stackValues);
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=copyEntries(self,cls,keys,values);
+   }
+   @finally {
+    free(keys);
+    free(values);
+   }
+   return result;
 }
 
 -copy {
