@@ -32,10 +32,11 @@
  * administrators), the graphics engine on (14): what the SMU measures and
  * the clocks it allows (17), the protections (18), and with them the
  * engine's clock (19) and the memory's (20) let go with the load, and the
- * fan in the SMU's hands (21); every allowed feature at once, as amdgpu
- * does (22); and the least the clocks may be, raised (23) and as it was
- * (24). From 18 on a thread watches the sensor and
- * the fan.
+ * fan in the SMU's hands (21); and the least the clocks may be, raised
+ * (23) and as it was (24). From 18 on a thread watches the sensor and the
+ * fan. No clock is raised unless the SMU says a temperature and a power of
+ * its own: without them nothing holds the card within its limits
+ * (smuSetUpWhole, step 25, is the way to them being tried).
  */
 
 #include <IOKit/IOLib.h>
@@ -51,7 +52,7 @@ enum {
 	kSMUEnableSmuFeaturesLow = 0x8, kSMUEnableSmuFeaturesHigh = 0x9,
 	kSMUDisableSmuFeaturesLow = 0xA, kSMUDisableSmuFeaturesHigh = 0xB,
 	kSMUGetRunningSmuFeaturesLow = 0xC, kSMUGetRunningSmuFeaturesHigh = 0xD,
-	kSMUEnableAllSmuFeatures = 0x6, kSMUSetSoftMinByFreq = 0x19, kSMUSetHardMinByFreq = 0x1B,
+	kSMUSetSoftMinByFreq = 0x19, kSMUSetHardMinByFreq = 0x1B,
 	kSMUTransferTableSmu2Dram = 0x12, kSMUGetMinDpmFreq = 0x1D, kSMUGetMaxDpmFreq = 0x1E,
 	kTableMetrics = 5,
 	/* THM's: CG_MULT_THERMAL_STATUS (CTF_TEMP, bits 9 to 17), CG_FDO_CTRL0
@@ -94,6 +95,7 @@ MinkarAMDGPU::smuMeasure(uint32_t *hottest)
 	const uint16_t *h = (const uint16_t *)w;
 	volatile uint32_t *table = pspWords(AMD_PSP_SMU_TABLE_OFFSET);
 
+	fSMUMeasures = false;
 	if (!smuSend(0x2, 0, &version, "GetSmuVersion") || version < kMetricsV2Firmware) {
 		LOG("firmware 0x%x: its measurements have another form", version);
 		return kIOReturnUnsupported;
@@ -121,6 +123,8 @@ MinkarAMDGPU::smuMeasure(uint32_t *hottest)
 		hot = h[kMetricsHotspot / 2];
 	if (hot < h[kMetricsMemory / 2])
 		hot = h[kMetricsMemory / 2];
+	/* The card draws some watts with nothing to do. */
+	fSMUMeasures = h[kMetricsEdge / 2] != 0 && h[kMetricsHotspot / 2] != 0 && h[kMetricsPower / 2] != 0;
 	LOG("engine %u MHz, memory %u, SOC %u, fabric %u; busy %u%%, %u W; sensor %u C, edge %u C, "
 	    "hottest %u C, memory %u C; "
 	    "fan %u%%, %u rpm", clock[0], clock[2], clock[1], clock[3], h[kMetricsActivity / 2], h[kMetricsPower / 2],
@@ -213,6 +217,10 @@ MinkarAMDGPU::smuSafe(const char *what)
 
 	if (fPSPMap == NULL || fNV == NULL || !fNV->gfxOn || smuMeasure(&hottest) != kIOReturnSuccess)
 		return false;
+	if (!fSMUMeasures) {
+		LOG("the SMU says no temperature or no power: %s stay", what);
+		return false;
+	}
 	if (smuRunning(&on) && (on & MINKAR_SMU_PROTECTIONS) == MINKAR_SMU_PROTECTIONS && hottest != 0 &&
 	    hottest < kHotLimit && fCoolingWatched && readReg(kFanTachometer) != 0)
 		return true;
@@ -233,7 +241,8 @@ MinkarAMDGPU::smuFreeClock(uint64_t features, const char *what)
 {
 	if (!smuSafe(what))
 		return kIOReturnNotReady;
-	bool good = smuEnable(features, what);
+	/* Set up in amdgpu's order, the clocks were not allowed until now. */
+	bool good = (!fSMUWhole || smuAllow(MINKAR_SMU_FAN_CONTROL)) && smuEnable(features, what);
 	IOSleep(100);
 	(void)smuShow();
 	IOReturn err = good ? nvGraphicsTest() : kIOReturnIOError;
@@ -246,22 +255,6 @@ MinkarAMDGPU::smuFreeClock(uint64_t features, const char *what)
 	}
 	(void)smuMeasure(NULL);
 	return err;
-}
-
-/* Step 22: every allowed feature, in one message (smu_v11_0_system_features_control). */
-IOReturn
-MinkarAMDGPU::smuEnableAll()
-{
-	uint64_t on = 0;
-
-	if (!smuSafe("the features"))
-		return kIOReturnNotReady;
-	bool good = smuSend(kSMUEnableAllSmuFeatures, 0, NULL, "EnableAllSmuFeatures");
-	(void)smuRunning(&on);
-	LOG("every feature: %s, features running 0x%llx", good ? "on" : "no answer", (unsigned long long)on);
-	IOSleep(1000);
-	(void)smuShow();
-	return good ? nvGraphicsTest() : kIOReturnIOError;
 }
 
 /* Steps 23 and 24: the least the engine's clock may be, a wish, and the
@@ -303,7 +296,6 @@ MinkarAMDGPU::fanStatic(uint32_t percent)
 IOReturn
 MinkarAMDGPU::smuFanControl()
 {
-	const uint16_t *h;
 	uint32_t hottest = 0;
 
 	if (fPSPMap == NULL || !fCoolingWatched)
@@ -311,12 +303,12 @@ MinkarAMDGPU::smuFanControl()
 	IOReturn err = smuMeasure(&hottest);
 	if (err != kIOReturnSuccess)
 		return err;
-	h = (const uint16_t *)(uintptr_t)pspWords(AMD_PSP_SMU_TABLE_OFFSET);
-	if (h[kMetricsEdge / 2] == 0) {
+	if (!fSMUMeasures) {
 		LOG("the SMU has no temperature: the fan stays as it is");
 		return kIOReturnNotReady;
 	}
-	return smuEnable(MINKAR_SMU_FAN_CONTROL, "the fan's control") ? smuMeasure(NULL) : kIOReturnIOError;
+	bool on = (!fSMUWhole || smuAllow(0)) && smuEnable(MINKAR_SMU_FAN_CONTROL, "the fan's control");
+	return on ? smuMeasure(NULL) : kIOReturnIOError;
 }
 
 bool

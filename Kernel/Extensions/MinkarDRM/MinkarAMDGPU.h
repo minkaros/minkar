@@ -184,7 +184,11 @@ private:
 	IOReturn smuProbe();
 	bool smuCalibrateGraphics();
 	bool smuSend(uint32_t message, uint32_t argument, uint32_t *reply, const char *name);
+	bool smuAllow(uint64_t without);
+	IOReturn smuGiveTable();
 	IOReturn smuSetUp();
+	static bool smuInOrder();
+	IOReturn smuSetUpWhole();
 	/* MinkarAMDNVClocks.cpp */
 	bool smuRunning(uint64_t *features);
 	bool smuEnable(uint64_t features, const char *what);
@@ -194,7 +198,6 @@ private:
 	IOReturn smuFreeClock(uint64_t features, const char *what);
 	IOReturn smuFanControl();
 	bool smuSafe(const char *what);
-	IOReturn smuEnableAll();
 	IOReturn smuLeast(uint32_t engine, uint32_t memory);
 	void fanStatic(uint32_t percent);
 	bool coolingStart();
@@ -252,6 +255,8 @@ private:
 	IOMemoryMap *		fPSPMap;	/* its region of VRAM */
 	IOLock *		fSMULock;	/* one message at a time */
 	bool			fCoolingWatched;
+	bool			fSMUWhole;	/* set up in amdgpu's order (step 25) */
+	bool			fSMUMeasures;	/* the SMU says a temperature and a power */
 	uint64_t		fPSPOffset;
 
 	IOPCIDevice *		fPCI;

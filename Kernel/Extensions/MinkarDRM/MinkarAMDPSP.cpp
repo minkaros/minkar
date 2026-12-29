@@ -381,6 +381,7 @@ enum {
 	kSMUSetDriverDramAddrHigh = 0xE, kSMUSetDriverDramAddrLow = 0xF,
 	kSMUTransferTableDram2Smu = 0x13, kSMURunDcBtc = 0x36,
 	kSMUEnableSmuFeaturesLow = 0x8, kSMUGetRunningSmuFeaturesLow = 0xC,
+	kSMUGetRunningSmuFeaturesHigh = 0xD,
 	kSMUEnabledNow = (1U << 5) | (1U << 8),	/* DPM_SOCCLK, DPM_DCEFCLK */
 	kTablePPTable = 0,
 };
@@ -410,8 +411,19 @@ MinkarAMDGPU::smuSend(uint32_t message, uint32_t argument, uint32_t *reply, cons
 	return r == 1;
 }
 
+/* The features the SMU may turn on: all of ours but those of without. */
+bool
+MinkarAMDGPU::smuAllow(uint64_t without)
+{
+	uint64_t mask = kSMUFeatures & ~without;
+
+	return smuSend(kSMUSetAllowedFeaturesMaskLow, (uint32_t)mask, NULL, "SetAllowedFeaturesMaskLow") &&
+	    smuSend(kSMUSetAllowedFeaturesMaskHigh, (uint32_t)(mask >> 32), NULL, "SetAllowedFeaturesMaskHigh");
+}
+
+/* The card's power play table, from its VBIOS, given to the SMU. */
 IOReturn
-MinkarAMDGPU::smuSetUp()
+MinkarAMDGPU::smuGiveTable()
 {
 	uint32_t version = 0;
 	uint16_t size, offset, dpmSize, dpmOffset;
@@ -445,19 +457,26 @@ MinkarAMDGPU::smuSetUp()
 	    !smuSend(kSMUTransferTableDram2Smu, kTablePPTable, NULL, "TransferTableDram2Smu"))
 		return kIOReturnIOError;
 	LOG("SMU: power play table given (%u bytes, VBIOS table %u bytes)", (unsigned)sizeof(table), size);
+	return kIOReturnSuccess;
+}
+
+IOReturn
+MinkarAMDGPU::smuSetUp()
+{
+	IOReturn err = smuGiveTable();
+
+	if (err != kIOReturnSuccess)
+		return err;
 	/* RunDcBtc, the graphics block's calibration, waits for that block
 	 * (smuCalibrateGraphics): without the RLC's firmware it never answers. */
-	if (!smuSend(kSMUSetAllowedFeaturesMaskLow, (uint32_t)kSMUFeatures, NULL, "SetAllowedFeaturesMaskLow") ||
-	    !smuSend(kSMUSetAllowedFeaturesMaskHigh, (uint32_t)(kSMUFeatures >> 32), NULL,
-	    "SetAllowedFeaturesMaskHigh"))
+	if (!smuAllow(0))
 		return kIOReturnIOError;
 	uint32_t running = 0;
 	smuSend(kSMUGetRunningSmuFeaturesLow, 0, &running, "GetRunningSmuFeaturesLow");
 	LOG("SMU: features running 0x%08x", running);
 	/* Enabled one by one, the SOC's and the display's clocks: with every
 	 * allowed feature, EnableAllSmuFeatures never answers while the
-	 * graphics block has no firmware. */
-	(void)kSMUEnableAllSmuFeatures;
+	 * graphics block has no firmware (smuSetUpWhole). */
 	if (!smuSend(kSMUEnableSmuFeaturesLow, kSMUEnabledNow, NULL, "EnableSmuFeaturesLow"))
 		return kIOReturnIOError;
 	smuSend(kSMUGetRunningSmuFeaturesLow, 0, &running, "GetRunningSmuFeaturesLow");
@@ -474,6 +493,55 @@ MinkarAMDGPU::smuCalibrateGraphics()
 	bool done = smuSend(kSMURunDcBtc, 0, NULL, "RunDcBtc");
 	LOG("SMU: the graphics block %s", done ? "calibrated" : "NOT calibrated");
 	return done;
+}
+
+/*
+ * Step 25, with "minkaramd_smu=2": the SMU set up in amdgpu's order
+ * (smu_smc_hw_setup): the graphics block has its firmware, the table is
+ * given, the block calibrated, the features allowed, and all of them
+ * enabled in one message, the first that enables any. The engine's and the
+ * memory's clocks and the fan's control are not allowed yet: they wait for
+ * the SMU to say a temperature and a power of its own, which it does not
+ * with smuSetUp's order. Without them nothing is raised, and the
+ * fan stays the firmware's.
+ */
+IOReturn
+MinkarAMDGPU::smuSetUpWhole()
+{
+	uint32_t low = 0, high = 0;
+
+	if (!smuInOrder() || fSMUWhole || fNV != NULL || !coolingStart())
+		return kIOReturnNotReady;
+	IOReturn err = nvLoadGFXFirmware();
+	if (err == kIOReturnSuccess)
+		err = smuGiveTable();
+	if (err != kIOReturnSuccess)
+		return err;
+	fSMUWhole = true;	/* once: an SMU that stopped halfway is not asked again */
+	if (!smuCalibrateGraphics() ||
+	    !smuAllow(MINKAR_SMU_ENGINE_CLOCK | MINKAR_SMU_MEMORY_CLOCK | MINKAR_SMU_FAN_CONTROL) ||
+	    !smuSend(kSMUEnableAllSmuFeatures, 0, NULL, "EnableAllSmuFeatures"))
+		return kIOReturnIOError;
+	(void)smuSend(kSMUGetRunningSmuFeaturesLow, 0, &low, "GetRunningSmuFeaturesLow");
+	(void)smuSend(kSMUGetRunningSmuFeaturesHigh, 0, &high, "GetRunningSmuFeaturesHigh");
+	LOG("SMU: set up in amdgpu's order, features running 0x%08x%08x", high, low);
+	setProperty("MinkarSMUFeatures", low, 32);
+	IOSleep(1000);	/* its averages */
+	err = smuMeasure(NULL);
+	if (err != kIOReturnSuccess)
+		return err;
+	LOG("SMU: it %s a temperature and a power of its own", fSMUMeasures ? "has" : "does NOT have");
+	return fSMUMeasures ? kIOReturnSuccess : kIOReturnNotReady;
+}
+
+/* "minkaramd_smu=2": the SMU waits for step 25, to be set up in
+ * amdgpu's order. 1, or without it: smuSetUp, at start. */
+bool
+MinkarAMDGPU::smuInOrder()
+{
+	UInt32 order = 1;
+
+	return PE_parse_boot_argn("minkaramd_smu", &order, sizeof(order)) && order == 2;
 }
 
 /* The PSP's region of VRAM, mapped. */
@@ -542,6 +610,13 @@ MinkarAMDGPU::pspThread(void *gpu, wait_result_t)
 		err = self->pspLoadSMU();
 	if (err == kIOReturnSuccess)
 		err = self->smuProbe();
+	if (err == kIOReturnSuccess && smuInOrder()) {
+		LOG("the SMU waits for step 25");
+		self->setProperty("MinkarSMUReady", false);
+		self->acceleratorStarted();
+		self->release();
+		return;
+	}
 	if (err == kIOReturnSuccess)
 		err = self->smuSetUp();
 	self->setProperty("MinkarSMUReady", err == kIOReturnSuccess);
@@ -621,7 +696,7 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 	case 4:
 		return smuProbe();
 	case 5:
-		return smuSetUp();
+		return smuInOrder() ? kIOReturnNotReady : smuSetUp();
 	case 6:
 		return nvHubTest(false);
 	case 7:
@@ -654,12 +729,12 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 		return smuFreeClock(MINKAR_SMU_MEMORY_CLOCK, "the memory's and the fabric's clocks");
 	case 21:
 		return smuFanControl();
-	case 22:
-		return smuEnableAll();
 	case 23:	/* half the engine's clock and all the memory's, whatever the load */
 		return smuLeast(1700, 875);
 	case 24:
 		return smuLeast(500, 96);
+	case 25:
+		return smuSetUpWhole();
 	default:
 		return kIOReturnBadArgument;
 	}
