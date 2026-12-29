@@ -378,10 +378,16 @@ static id expandingTildeInCharacters(NSString *self,unichar *buffer,void *contex
    return withPathCharacters(self,length,expandingTildeInCharacters,&length);
 }
 
--(NSString *)stringByAbbreviatingWithTildeInPath {
-   NSString *homedir=NSHomeDirectory(),*rest;
-   NSUInteger  length=[self length],homelength=[homedir length];
-   unichar   buffer[length],homebuffer[homelength];
+struct NSPathHome {
+   NSString  *homedir;
+   NSUInteger length,homelength;
+};
+
+static id abbreviatingWithTildeInCharacters(NSString *self,unichar *buffer,void *context) {
+   struct NSPathHome *home=context;
+   NSString *homedir=home->homedir,*rest;
+   NSUInteger  length=home->length,homelength=home->homelength;
+   unichar  *homebuffer=buffer+length;
    int       i;
 
    [self getCharacters:buffer];
@@ -401,6 +407,18 @@ static id expandingTildeInCharacters(NSString *self,unichar *buffer,void *contex
                                 length:length-homelength];
 
    return [@"~" stringByAppendingString:rest];
+}
+
+/* The path and the home directory share one scratch buffer, the path
+   first. */
+-(NSString *)stringByAbbreviatingWithTildeInPath {
+   NSString  *homedir=NSHomeDirectory();
+   struct NSPathHome home={homedir,[self length],[homedir length]};
+   size_t     count;
+
+   if(!NSScratchAdd(home.length,home.homelength,&count))
+    NSScratchRaiseNoMemory(SIZE_MAX);
+   return withPathCharacters(self,count,abbreviatingWithTildeInCharacters,&home);
 }
 
 extern char *NSString_unicodeToAnyCString(NSStringEncoding encoding,
