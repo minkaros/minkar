@@ -74,15 +74,45 @@ static inline id initWithArrayObjects(NSSet *self,NSArray *array,id *objects,NSU
    return result;
 }
 
--initWithSet:(NSSet *)set {
+/* The set's objects, as many as it counts and no more: an enumerator that
+   gave more wrote past the array. */
+static inline NSUInteger getSetObjects(NSSet *set,id *objects,NSUInteger count) {
    NSEnumerator *state=[set objectEnumerator];
-   NSUInteger      i,count=[set count];
-   id            objects[count],object;
+   NSUInteger    i;
+   id            object;
 
-   for(i=0;(object=[state nextObject])!=nil;i++)
+   for(i=0;i<count && (object=[state nextObject])!=nil;i++)
     objects[i]=object;
+   return i;
+}
+
+static inline id initWithSetObjects(NSSet *self,NSSet *set,id *objects,NSUInteger count) {
+   count=getSetObjects(set,objects,count);
 
    return [self initWithObjects:objects count:count];
+}
+
+/* Minkar: the set's objects go through a small fixed buffer, or the heap
+   when they are more; they were a stack array as long as the set. */
+-initWithSet:(NSSet *)set {
+   NSUInteger count=[set count];
+   id         stackObjects[NSScratchSmallCount];
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   id         result;
+
+   if(objects==stackObjects)
+    return initWithSetObjects(self,set,objects,count);
+   if(objects==NULL){
+    [self release];
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=initWithSetObjects(self,set,objects,count);
+   }
+   @finally {
+    free(objects);
+   }
+   return result;
 }
 
 -initWithSet:(NSSet *)set copyItems:(BOOL)copyItems {
