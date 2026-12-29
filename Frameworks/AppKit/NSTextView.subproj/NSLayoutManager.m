@@ -33,6 +33,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import "NSRulerMarker+NSTextExtensions.h"
 #import "NSBidiHelper.h"
+#import "NSScratchBuffer.h"
 
 typedef struct {
    NSRect  rect;
@@ -286,10 +287,23 @@ static char usesDefaultHyphenationKey;
 
    NSRange characterRange=[self characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
    NSFont *font=[self _fontForGlyphRange:glyphRange];
-   unichar buffer[characterRange.length];
+   NSString *string=[_textStorage string];
+   /* A piece at a time: a stack array as long as the range (a whole
+      document's) ran past a thread's stack. A piece does not end between
+      the halves of a surrogate pair, which the font maps together, so the
+      glyphs are the same. */
+   enum { kPiece=512 };
+   unichar buffer[kPiece];
 
-   [[_textStorage string] getCharacters:buffer range:characterRange];
-   [font getGlyphs:glyphs forCharacters:buffer length:characterRange.length];
+   for(NSUInteger done=0;done<characterRange.length;){
+    NSUInteger length=MIN((NSUInteger)kPiece,characterRange.length-done);
+
+    [string getCharacters:buffer range:NSMakeRange(characterRange.location+done,length)];
+    if(length==kPiece && done+length<characterRange.length && CFStringIsSurrogateHighCharacter(buffer[length-1]))
+     length--;
+    [font getGlyphs:glyphs+done forCharacters:buffer length:length];
+    done+=length;
+   }
 
 #if DEBUG_getGlyphs_range
     NSLog(@"returning %u", glyphRange.length);
