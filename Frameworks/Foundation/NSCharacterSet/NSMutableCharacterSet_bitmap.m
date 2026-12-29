@@ -76,14 +76,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return self;
 }
 
+/* Minkar: in blocks, as initWithString:. */
 -(void)addCharactersInString:(NSString *)string {
-   NSUInteger i,length=[string length];
-   unichar  unicode[length];
+   NSUInteger i,length=[string length],location,piece;
+   unichar  unicode[NSScratchSmallCharacters];
 
-   [string getCharacters:unicode];
+   for(location=0;location<length;location+=piece){
+    piece=MIN(length-location,(NSUInteger)NSScratchSmallCharacters);
+    [string getCharacters:unicode range:NSMakeRange(location,piece)];
 
-   for(i=0;i<length;i++)
-    bitmapSet(_bitmap,unicode[i]);
+    for(i=0;i<piece;i++)
+     bitmapSet(_bitmap,unicode[i]);
+   }
 }
 
 -(void)addCharactersInRange:(NSRange)range {
