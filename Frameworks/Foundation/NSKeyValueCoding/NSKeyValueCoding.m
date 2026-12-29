@@ -28,6 +28,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSKVCCollectionProxy.h"
 #import "NSString+KVCAdditions.h"
 #import "NSKeyValueObserving-Private.h"
+#import "../NSScratchMemory.h"
 
 NSString *const NSUndefinedKeyException = @"NSUnknownKeyException";
 
@@ -222,20 +223,10 @@ NSString *const NSUndefinedKeyException = @"NSUnknownKeyException";
 #pragma mark Primary methods
 
 
-- (id)valueForKey: (NSString*)key
+static id valueForKeyWithBuffers(id self, NSString *key, const char *keyCString, char *selBuffer, char *keyname)
 {
-    if (!key) {
-        id value = [self valueForUndefinedKey:nil];
-        return value;
-    }
-
-    const char *keyCString = [key UTF8String];
     SEL sel;
 
-    size_t keyCStringLength = strlen(keyCString);
-    char *selBuffer = __builtin_alloca(keyCStringLength + 6);
-
-    char *keyname = __builtin_alloca(keyCStringLength + 1);
     strcpy(keyname, keyCString);
     if (keyname[0] != '\0')
         keyname[0] = toupper(keyname[0]);
@@ -280,6 +271,40 @@ NSString *const NSUndefinedKeyException = @"NSUnknownKeyException";
 
     id value = [self valueForUndefinedKey:key];
     return value;
+}
+
+/* Minkar: the selector's and the key's buffers go through a small fixed
+   buffer, or the heap for a longer key; they were two alloca()s as long as
+   the key, which runs past a thread's stack for a key of hundreds of
+   thousands of characters (valueForKeyPath: or a binding with a path
+   taken from a document). */
+- (id)valueForKey: (NSString*)key
+{
+    if (!key) {
+        id value = [self valueForUndefinedKey:nil];
+        return value;
+    }
+
+    const char *keyCString = [key UTF8String];
+    size_t keyCStringLength = strlen(keyCString), count;
+    char stackBuffer[256];
+    char *buffer = NULL;
+    id result;
+
+    // keyCStringLength + 6 for the selector, + 1 for the key's name.
+    if (NSScratchAdd(keyCStringLength, keyCStringLength, &count) && NSScratchAdd(count, 7, &count))
+        buffer = NSScratchAllocate(stackBuffer, sizeof(stackBuffer), count, 1);
+    if (buffer == stackBuffer)
+        return valueForKeyWithBuffers(self, key, keyCString, buffer, buffer + keyCStringLength + 6);
+    if (buffer == NULL)
+        NSScratchRaiseNoMemory(keyCStringLength);
+    @try {
+        result = valueForKeyWithBuffers(self, key, keyCString, buffer, buffer + keyCStringLength + 6);
+    }
+    @finally {
+        free(buffer);
+    }
+    return result;
 }
 
 
