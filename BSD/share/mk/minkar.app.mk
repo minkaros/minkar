@@ -20,6 +20,10 @@
 # The executable is ad-hoc signed like codesign -s -: the identifier is
 # CFBundleIdentifier and the signature seals Info.plist.
 
+.if !defined(ROOT_SOURCE_DIR)
+.include "minkar.sdk.mk"
+.endif
+
 APP_DIR = ${.OBJDIR}/${APP}.app
 APP_EXEC_DIR ?= MacOS
 APP_INSTALL_DIR ?= /Applications

@@ -211,6 +211,18 @@ directory of its own, against the generated `Minkar.sdk` and with the pinned too
 without access to this tree's headers. When R3 exists, a built artifact pinned by SHA-256
 takes that place.
 
+**The SDK's archive:** `tools/sdk/package.py VERSION SDKROOT TOOLCHAIN OUT` writes
+`minkar-sdk-VERSION.tar.xz` and its `SHA256SUMS` from a build's `Minkar.sdk`. It holds the
+public interface only (headers, module maps, text stubs instead of libraries), the build
+rules of applications (`mk/`), the ad hoc signer, a `MANIFEST` with each file's SHA-256 and
+`BUILDINFO`. `tools/check/sdk-check.py --archive` reads it before it is archived: no private
+header, no compiled code, no key, no path of the build host, and every framework's main
+header compiles against it alone. Without `--archive` the same check reads a build's SDK.
+An application's Makefile is the same in and out of the tree; outside,
+`bmake -m <minkar-sdk>/mk TOOLCHAIN=<Default.xctoolchain>` builds it. The archive depends
+only on the commit and the pinned toolchain (and on xz's version, which does not change
+the content).
+
 **How it is undone:** bring the directories back with an ordinary commit.
 
 **What validates it:** the apps' own tests in the image, gate M5's desktop, and the
