@@ -20,7 +20,7 @@ SRCS =	archive.c arcmod.c b64.c bzxar.c darwinattr.c data.c ea.c err.c \
 XML2 =	${MINKAR_SDKROOT}/usr/include/libxml2
 CFLAGS += --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
 	-I${.CURDIR} -I${.CURDIR}/dist -I${XML2} \
-	-I${MINKAR_SDKROOT}/usr/include/Private \
+	-I${MINKAR_SDKROOT}/usr/local/include/Private \
 	-I${ROOT_SOURCE_DIR}/BSD/lib/bzip2/src \
 	-include ${.CURDIR}/config.h -include stdlib.h \
 	-Wno-nullability-completeness -Wno-deprecated-declarations \

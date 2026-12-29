@@ -92,7 +92,15 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	cd ${.OBJDIR}/libc-headers && find . -type f | sed 's|^\.||' > ${.OBJDIR}/libc-headers.list
 	cd ${.OBJDIR}/d25-headers && find . -type f | sed 's|^\.||' >> ${.OBJDIR}/libc-headers.list
 	rsync -rlc --exclude-from=${.OBJDIR}/libc-headers.list ${.CURDIR}/usr ${.CURDIR}/System ${MINKAR_SDKROOT}/
-	rsync -rlc ${.OBJDIR}/d25-headers/ ${MINKAR_SDKROOT}/
+	# The private headers that those components keep beside the public ones
+	# go to usr/local/include, which the compiler searches first: the tree
+	# finds them there, and usr/include is only the public interface.
+	rsync -rlc --exclude='/usr/include/**_private.h' --exclude='/usr/include/*_private.h' \
+	    --exclude=/usr/include/mach-o/dyld_priv.h --exclude=/usr/include/mach-o/utils_priv.h \
+	    ${.OBJDIR}/d25-headers/ ${MINKAR_SDKROOT}/
+	rsync -rlcm --include='*/' --include='*_private.h' --include=/mach-o/dyld_priv.h \
+	    --include=/mach-o/utils_priv.h --exclude='*' \
+	    ${.OBJDIR}/d25-headers/usr/include/ ${MINKAR_SDKROOT}/usr/local/include/
 	rsync -rlc ${.OBJDIR}/libc-headers/ ${MINKAR_SDKROOT}/
 	# Generated files are made here and copied by content, so unchanged
 	# ones keep their dates (what includes them is not built again).
@@ -139,7 +147,8 @@ all: ${PLATFORM_DIR} ${TOOLS}/unifdef .EXEC
 	# copyfile's headers are its own as well, here and not in its build:
 	# libc++ (Kernel's stage, before Libsystem) includes copyfile.h.
 	cd ${ROOT_SOURCE_DIR}/Libraries/Libsystem/copyfile && rsync -c copyfile.h \
-		copyfile_private.h xattr_flags.h xattr_properties.h ${MINKAR_SDKROOT}/usr/include/
+		xattr_flags.h xattr_properties.h ${MINKAR_SDKROOT}/usr/include/ && \
+		rsync -c copyfile_private.h ${MINKAR_SDKROOT}/usr/local/include/
 	# The resolver's public headers are libresolv's, as it installs them:
 	# <nameser.h>, with <arpa/nameser.h> a link to it, <resolv.h>, <dns.h>
 	# and <dns_util.h>. They must match the library's struct __res_state.

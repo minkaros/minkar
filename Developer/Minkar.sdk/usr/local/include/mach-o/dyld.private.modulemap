@@ -3,17 +3,17 @@ module MachO_Private.dyld [system] [extern_c] {
   export *
 
   explicit module process_info {
-    header "dyld_process_info.h"
+    header "../../../include/mach-o/dyld_process_info.h"
     export *
   }
 
   explicit module interposing {
-    header "dyld-interposing.h"
+    header "../../../include/mach-o/dyld-interposing.h"
     export *
   }
 
   explicit module introspection {
-    header "dyld_introspection.h"
+    header "../../../include/mach-o/dyld_introspection.h"
     export *
   }
 

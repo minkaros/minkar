@@ -21,7 +21,7 @@ SRCS = digest.c digest_spi.c hmac.c aes.c cryptor.c keyderivation.c
 
 # Optimised (-O2: digests and ciphers): it was built without any -O.
 CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN} \
-	-I${.CURDIR} -I${MINKAR_SDKROOT}/usr/include/Private \
+	-I${.CURDIR} -I${MINKAR_SDKROOT}/usr/local/include/Private \
 	-Wno-deprecated-declarations -Wno-nullability-completeness
 
 LDFLAGS = -Wl,-syslibroot,${MINKAR_SDKROOT}/usr/lib -umbrella System \
