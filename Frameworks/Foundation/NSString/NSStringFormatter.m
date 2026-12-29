@@ -23,6 +23,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSString_unicodePtr.h"
 #import "NSString_cString.h" //appendCString
 #import "unibuffer.h"
+#import "../NSScratchMemory.h"
 
 typedef struct {
    NSZone *zone;
@@ -445,9 +446,9 @@ static int scanPositional(const unichar *fmt,NSUInteger length,NSFormatArgKind *
    return highest;
 }
 
-unichar *NSCharactersNewWithFormatAndGrouping(NSString *format,NSDictionary *locale,va_list arguments,NSUInteger *lengthp,NSZone *zone,NSString *groupingSeparator,NSInteger groupingSize){
-   NSUInteger  pos,fmtLength=[format length];
-   unichar   fmtBuffer[fmtLength],unicode;
+static unichar *charactersWithFormat(NSString *format,unichar *fmtBuffer,NSUInteger fmtLength,NSDictionary *locale,va_list arguments,NSUInteger *lengthp,NSZone *zone,NSString *groupingSeparator,NSInteger groupingSize){
+   NSUInteger  pos;
+   unichar   unicode;
    NSStringBuffer result;
 
    unichar fillChar=' ',dwModify=' ';
@@ -774,6 +775,29 @@ unichar *NSCharactersNewWithFormatAndGrouping(NSString *format,NSDictionary *loc
 #undef NEXT_DOUBLE
 #undef NEXT_POINTER
    return prepForReturn(&result,lengthp);
+}
+
+/* Minkar: the format's characters go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the format,
+   which runs past a thread's stack for a format of hundreds of thousands
+   of characters (a localized format read from a .strings file). */
+unichar *NSCharactersNewWithFormatAndGrouping(NSString *format,NSDictionary *locale,va_list arguments,NSUInteger *lengthp,NSZone *zone,NSString *groupingSeparator,NSInteger groupingSize){
+   NSUInteger fmtLength=[format length];
+   unichar    stackBuffer[NSScratchSmallCharacters];
+   unichar   *fmtBuffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),fmtLength,sizeof(unichar));
+   unichar   *result;
+
+   if(fmtBuffer==stackBuffer)
+    return charactersWithFormat(format,fmtBuffer,fmtLength,locale,arguments,lengthp,zone,groupingSeparator,groupingSize);
+   if(fmtBuffer==NULL)
+    NSScratchRaiseNoMemory(fmtLength);
+   @try {
+    result=charactersWithFormat(format,fmtBuffer,fmtLength,locale,arguments,lengthp,zone,groupingSeparator,groupingSize);
+   }
+   @finally {
+    free(fmtBuffer);
+   }
+   return result;
 }
 
 NSString *NSStringNewWithFormat(NSString *format,NSDictionary *locale,
