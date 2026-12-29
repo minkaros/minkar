@@ -982,7 +982,10 @@ static inline void reverseString(unichar *buf, NSUInteger len) {
 
     NSUInteger length=[self length];
     NSUInteger patlength=[pattern length];
-    NSInteger      next[patlength+1];
+    // Minkar: the pattern's table, small on the stack, on the heap when the
+    // pattern is long; it was a stack array as long as the pattern. Nothing
+    // that can raise runs while it is held.
+    NSInteger  stackNext[32],*next;
     
     if(patlength==0) {
         return NSMakeRange(NSNotFound,0);
@@ -1012,9 +1015,16 @@ static inline void reverseString(unichar *buf, NSUInteger len) {
         range.location = length - (range.location + range.length);
     }
     
+    next = NSScratchAllocate(stackNext, sizeof(stackNext), patlength + 1, sizeof(NSInteger));
+    if(next == NULL) {
+        NSZoneFree(NULL, buffer);
+        NSZoneFree(NULL, patbuffer);
+        NSScratchRaiseNoMemory(patlength + 1);
+    }
     computeNext(next,patbuffer,patlength);
     
     NSRange foundRange = rangeOfPatternNext(buffer,patbuffer,next,patlength,range);
+    NSScratchFree(next, stackNext);
     if(options & NSAnchoredSearch && foundRange.location != 0) {
         NSZoneFree(NULL, buffer);
         NSZoneFree(NULL, patbuffer);
