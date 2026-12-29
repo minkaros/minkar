@@ -1611,19 +1611,13 @@ static NSPredicate *parseFormat(predicateScanner *scanner,NSString *format) {
     return nil;
 
    predicateScanner scanner;
-   NSUInteger         length=[format length];
-   unichar          buffer[length];
-
-   [format getCharacters:buffer];
 
    scanner.original=format;
-   scanner.unicode=buffer;
-   scanner.length=length;
    scanner.position=0;
    scanner.nextArgument=0;
    scanner.argumentArray=arguments;
 
-   return nextTopLevelPredicate(&scanner);
+   return parseFormat(&scanner,format);
 }
 
 +(NSPredicate *)predicateWithValue:(BOOL)value {
