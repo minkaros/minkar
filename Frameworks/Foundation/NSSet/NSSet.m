@@ -19,6 +19,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSSet_concrete.h>
 #import <Foundation/NSAutoreleasePool-private.h>
 #import <Foundation/NSPredicate.h>
+#import "../NSScratchMemory.h"
 
 
 @interface NSKeyedArchiver (PrivateToContainers)
@@ -44,13 +45,33 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return nil;
 }
 
--initWithArray:(NSArray *)array {
-   NSUInteger count=[array count];
-   id       objects[count];
-
+static inline id initWithArrayObjects(NSSet *self,NSArray *array,id *objects,NSUInteger count) {
    [array getObjects:objects];
 
    return [self initWithObjects:objects count:count];
+}
+
+/* Minkar: the array's objects go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the array. */
+-initWithArray:(NSArray *)array {
+   NSUInteger count=[array count];
+   id         stackObjects[NSScratchSmallCount];
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   id         result;
+
+   if(objects==stackObjects)
+    return initWithArrayObjects(self,array,objects,count);
+   if(objects==NULL){
+    [self release];
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=initWithArrayObjects(self,array,objects,count);
+   }
+   @finally {
+    free(objects);
+   }
+   return result;
 }
 
 -initWithSet:(NSSet *)set {
