@@ -1169,14 +1169,15 @@ static NSUInteger selectionNoteDeferred;
     [_headerView setFrameSize:headerSize];
 
     NSMutableIndexSet *selection=[[_selectedRowIndexes mutableCopy] autorelease];
-    NSInteger count=[selection count];
-    NSUInteger indexes[count];
-    [selection getIndexes:indexes maxCount:count inIndexRange:NULL];
+    /* Minkar: the rows past the last one leave the selection as one
+       range; every index was copied into a stack array as long as the
+       selection, which runs past a thread's stack for a table with tens of
+       thousands of rows selected. The comparison was unsigned: a negative
+       row count removed nothing, and still removes nothing. */
+    NSUInteger limit=(NSUInteger)numberOfRows;
 
-    while(--count>=0){
-     if(indexes[count]>=numberOfRows)
-      [selection removeIndex:indexes[count]];
-}
+    if(limit<NSNotFound)
+     [selection removeIndexesInRange:NSMakeRange(limit,NSNotFound-limit)];
 
     /* A table that does not allow an empty selection has its first row
        selected as soon as it has rows, as on the reference (Transmission's
