@@ -540,6 +540,10 @@ static inline BOOL codeIsNameContinue(uint8_t code){
       break;
     }
    }
+   /* Minkar: a text that ends inside a tag, or with an element still open,
+      was cut short: it is not read, where it gave what had been closed. */
+   if(_state!=STATE_content || [_stack count]!=0)
+    return NO;
    return YES;
 }
 
