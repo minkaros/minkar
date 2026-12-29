@@ -193,9 +193,10 @@ Calculator, ImageViewer, DocumentViewer, ArchiveManager, Screenshot and Disks, a
 TextEditor last. Their history goes with them, as it is.
 
 **What stays:** the Dock, Files, loginwindow, SystemUIServer, ForceQuit and the daemons.
-(ForceQuit was in the list of those that leave until 2026-12-29.) SystemPreferences stays too: its Mouse and Keyboard panes use the
-private SkyLight interface, and its panes share notification keys and defaults names with
-the Dock and SystemUIServer (decided 2026-11-21).
+(ForceQuit was in the list of those that leave until 2026-12-29.) SystemPreferences stays
+too: its Mouse and Keyboard panes use the private SkyLight interface, and its panes share
+notification keys and defaults names with the Dock and SystemUIServer (decided
+2026-11-21).
 
 **What the apps use outside the public SDK** (checked 2026-12-29 by compiling each one
 against the SDK alone): Terminal, TextEditor, SystemMonitor and Logs include Files' color
