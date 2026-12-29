@@ -38,6 +38,7 @@
 #import <Foundation/NSValue.h>
 #import <Foundation/NSObjCRuntime.h>
 #import "NSConnectionInternal.h"
+#import "../NSScratchMemory.h"
 #include <objc/runtime.h>
 #include <string.h>
 #include <stdlib.h>
@@ -828,11 +829,22 @@ static void encodeArgument(NSPortCoder *coder,NSArray *element,void *address) {
       [pointees addObject:(pointee!=nil)?pointee:[NSNull null]];
      }
      else {
+      /* Minkar: the argument's type is the requesting process's, so it
+         goes through a small fixed buffer, or the heap when it is larger;
+         it was a stack array that long. */
       NSUInteger size=sizeOfType(type);
-      char       buffer[size>0?size:1];
+      char       stackBuffer[64];
+      char      *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),size>0?size:1,1);
 
-      [coder decodeValueOfObjCType:type at:buffer];
-      [invocation setArgument:buffer atIndex:i];
+      if(buffer==NULL)
+       NSScratchRaiseNoMemory(size);
+      @try {
+       [coder decodeValueOfObjCType:type at:buffer];
+       [invocation setArgument:buffer atIndex:i];
+      }
+      @finally {
+       NSScratchFree(buffer,stackBuffer);
+      }
       [pointees addObject:[NSNull null]];
      }
     }
