@@ -506,6 +506,10 @@ static inline void appendByte(NSPropertyListReader_vintage *self,uint8_t c){
         state=STATE_DATA_HINIBBLE;
        }
       }
+      else
+       /* Minkar: only hexadecimal digits and blanks are data; the rest was
+          skipped, and an XML list cut after its first tag was "read". */
+       return [self parseError:expect token:code info:info];
       
       break;
 
