@@ -340,11 +340,10 @@ static id deletingPathExtensionOfCharacters(NSString *self,unichar *buffer,void 
    return withPathCharacters(self,length,deletingPathExtensionOfCharacters,&length);
 }
 
--(NSString *)stringByExpandingTildeInPath {
+static id expandingTildeInCharacters(NSString *self,unichar *buffer,void *context) {
    NSString *homedir,*rest;
-   NSUInteger  length=[self length];
-   unichar   buffer[length];
-   int       i;
+   NSUInteger  length=*(NSUInteger *)context;
+   NSUInteger  i;
 
    [self getCharacters:buffer];
 
@@ -353,7 +352,9 @@ static id deletingPathExtensionOfCharacters(NSString *self,unichar *buffer,void 
    else if(buffer[0]!='~')
     return [NSString stringWithCharacters:buffer length:length];
 
-   for(i=1;!ISSLASH(buffer[i]) && i<length;i++)
+   /* The end is tested first: a user name that ran to the path's end read
+      one character past it. */
+   for(i=1;i<length && !ISSLASH(buffer[i]);i++)
     ;
 
    if(i==1)
@@ -369,6 +370,12 @@ static id deletingPathExtensionOfCharacters(NSString *self,unichar *buffer,void 
    rest=[NSString stringWithCharacters:buffer+i length:length-i];
 
    return [homedir stringByAppendingString:rest];
+}
+
+-(NSString *)stringByExpandingTildeInPath {
+   NSUInteger length=[self length];
+
+   return withPathCharacters(self,length,expandingTildeInCharacters,&length);
 }
 
 -(NSString *)stringByAbbreviatingWithTildeInPath {
