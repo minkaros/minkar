@@ -186,25 +186,47 @@ static inline id initWithArrayCopies(NSArray *self,NSArray *array,id *oldObjects
    return objc_lookUpClass("NSArray");
 }
 
+static inline id initWithDecodedObjects(NSArray *self,NSCoder *coder,id *objects,unsigned count) {
+   unsigned i;
+
+   for(i=0;i<count;i++)
+    objects[i]=[coder decodeObject];
+
+   return [self initWithObjects:objects count:count];
+}
+
 -initWithCoder:(NSCoder *)coder {
    if([coder allowsKeyedCoding]){
     NSKeyedUnarchiver *keyed=(NSKeyedUnarchiver *)coder;
     NSArray           *array=[keyed decodeObjectForKey:@"NS.objects"];
-    
+
     return [self initWithArray:array];
    }
    else {
-    unsigned i,count;
+    /* Minkar: the count is the archive's, so the objects go through a
+       small fixed buffer, or the heap when they are more; they were a
+       stack array that long. */
+    unsigned count;
+    id       stackObjects[NSScratchSmallCount];
     id      *objects;
+    id       result;
 
     [coder decodeValueOfObjCType:@encode(int) at:&count];
 
-    objects=__builtin_alloca(count*sizeof(id));
-
-    for(i=0;i<count;i++)
-     objects[i]=[coder decodeObject];
-
-    return [self initWithObjects:objects count:count];
+    objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+    if(objects==stackObjects)
+     return initWithDecodedObjects(self,coder,objects,count);
+    if(objects==NULL){
+     [self release];
+     NSScratchRaiseNoMemory(count);
+    }
+    @try {
+     result=initWithDecodedObjects(self,coder,objects,count);
+    }
+    @finally {
+     free(objects);
+    }
+    return result;
    }
 }
 
