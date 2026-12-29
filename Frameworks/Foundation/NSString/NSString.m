@@ -62,6 +62,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSString_unicode.h"
 #import "NSString_unicodePtr.h"
 #import "NSString_defaultEncoding.h"
+#import "../NSScratchMemory.h"
 
 extern BOOL NSObjectIsKindOfClass(id object,Class kindOf);
 
@@ -584,27 +585,32 @@ static inline BOOL isNumChar(unichar c)
 }
 
 
+/* Minkar: the digits' value as atoi gave it for their copy, which was a
+   stack array as long as the rest of the string: strtol's, LONG_MAX when
+   it does not fit, then as an int. */
 static inline unsigned uctoi(unichar *c, NSUInteger *len)
 {
     NSUInteger i = 0;
     NSUInteger n = *len;
-    char num[n + 1];
+    unsigned long value = 0;
 
     while (i < n && isNumChar(c[i])) {
-        num[i] = c[i];
+        unsigned long digit = c[i] - '0';
+
+        if (value > (LONG_MAX - digit) / 10)
+            value = LONG_MAX;
+        else
+            value = value * 10 + digit;
         i++;
     }
-    num[i] = '\0';
     *len = i;
-    return atoi(num);
+    return (int)(long)value;
 }
 
 
-static NSComparisonResult compareWithOptions(NSString *self,NSString *other,NSStringCompareOptions options,NSRange range){
+static inline NSComparisonResult compareCharacters(NSString *self,NSString *other,NSStringCompareOptions options,NSRange range,unichar *selfBuf,unichar *otherBuf,NSUInteger otherLength){
    NSUInteger i,j,il,jl;
-   NSUInteger otherLength=[other length];
    int      numResult;
-   unichar  selfBuf[range.length],otherBuf[otherLength];
 
    [self getCharacters:selfBuf range:range];
    [other getCharacters:otherBuf];
@@ -645,6 +651,32 @@ static NSComparisonResult compareWithOptions(NSString *self,NSString *other,NSSt
     return NSOrderedSame;
 
    return (i<otherLength)?NSOrderedAscending:NSOrderedDescending;
+}
+
+/* Minkar: both strings' characters go through small fixed buffers, or the
+   heap when they are more; they were stack arrays as long as them. */
+static NSComparisonResult compareWithOptions(NSString *self,NSString *other,NSStringCompareOptions options,NSRange range){
+   NSUInteger otherLength=[other length];
+   unichar    stackSelf[NSScratchSmallCharacters],stackOther[NSScratchSmallCharacters];
+   unichar   *selfBuf=NSScratchAllocate(stackSelf,sizeof(stackSelf),range.length,sizeof(unichar));
+   unichar   *otherBuf=NSScratchAllocate(stackOther,sizeof(stackOther),otherLength,sizeof(unichar));
+   NSComparisonResult result;
+
+   if(selfBuf==stackSelf && otherBuf==stackOther)
+    return compareCharacters(self,other,options,range,selfBuf,otherBuf,otherLength);
+   if(selfBuf==NULL || otherBuf==NULL){
+    NSScratchFree(selfBuf,stackSelf);
+    NSScratchFree(otherBuf,stackOther);
+    NSScratchRaiseNoMemory(MAX(range.length,otherLength));
+   }
+   @try {
+    result=compareCharacters(self,other,options,range,selfBuf,otherBuf,otherLength);
+   }
+   @finally {
+    NSScratchFree(selfBuf,stackSelf);
+    NSScratchFree(otherBuf,stackOther);
+   }
+   return result;
 }
 
 // Several methods below are CoreFoundation's string functions on a copy of
