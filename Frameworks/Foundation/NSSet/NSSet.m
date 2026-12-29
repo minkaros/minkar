@@ -187,13 +187,31 @@ static inline id initWithSetCopies(NSSet *self,NSSet *set,BOOL copyItems,id *obj
    return NSAutorelease(NSSet_concreteNew(NULL,NULL,0));
 }
 
-+setWithArray:(NSArray *)array {
-   NSUInteger count=[array count];
-   id       objects[count];
-
+static inline NSSet *setWithArrayObjects(NSArray *array,id *objects,NSUInteger count) {
    [array getObjects:objects];
 
    return NSAutorelease(NSSet_concreteNew(NULL,objects,count));
+}
+
+/* Minkar: the array's objects go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the array. */
++setWithArray:(NSArray *)array {
+   NSUInteger count=[array count];
+   id         stackObjects[NSScratchSmallCount];
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   NSSet     *result;
+
+   if(objects==stackObjects)
+    return setWithArrayObjects(array,objects,count);
+   if(objects==NULL)
+    NSScratchRaiseNoMemory(count);
+   @try {
+    result=setWithArrayObjects(array,objects,count);
+   }
+   @finally {
+    free(objects);
+   }
+   return result;
 }
 
 +setWithSet:(NSSet *)set {
