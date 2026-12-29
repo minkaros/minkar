@@ -2023,8 +2023,14 @@ static inline NSRange separateComponents(NSString *self,NSMutableArray *result,u
     if (data) {
         NSUInteger length = [data length], resultLength = 0;
         const unsigned char* buffer = [data bytes];
-        unsigned char result[length*3];
+        // Minkar: the escaped bytes, in a small fixed buffer, or the heap
+        // when there are more; they were a stack array three times as long
+        // as the text.
+        unsigned char stackResult[NSScratchSmallCharacters * 3];
+        unsigned char *result = NSScratchAllocate(stackResult, sizeof(stackResult), length, 3);
         
+        if (result == NULL)
+            NSScratchRaiseNoMemory(length);
         for(NSUInteger i=0;i<length;i++){
             char code=buffer[i];
             
@@ -2039,7 +2045,16 @@ static inline NSRange separateComponents(NSString *self,NSMutableArray *result,u
                 result[resultLength++]=code;
             }
         }
-        string = [[[NSString alloc] initWithBytes:result length:resultLength encoding:NSASCIIStringEncoding] autorelease];
+        if (result == stackResult)
+            string = [[[NSString alloc] initWithBytes:result length:resultLength encoding:NSASCIIStringEncoding] autorelease];
+        else {
+            @try {
+                string = [[[NSString alloc] initWithBytes:result length:resultLength encoding:NSASCIIStringEncoding] autorelease];
+            }
+            @finally {
+                free(result);
+            }
+        }
     }
     return string;
 }
