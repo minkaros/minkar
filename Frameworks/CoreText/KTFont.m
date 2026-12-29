@@ -230,13 +230,22 @@ static CGFloat postValue(CGFontRef font,size_t offset,CGFloat fallback){
    }
 }
 
+/* Minkar: the advances are read in blocks of 256 glyphs; they were a
+   stack array as long as the glyphs, which runs past a thread's stack for
+   a text of hundreds of thousands of glyphs. Each glyph's advance is its
+   own, so the advancements are the same. */
 -(void)getAdvancements:(CGSize *)advancements forGlyphs:(const CGGlyph *)glyphs count:(unsigned)count {
-   int advances[count];
+   enum { kAdvanceBlock=256 };
+   int      advances[kAdvanceBlock];
+   unsigned first,piece;
    
-   CGFontGetGlyphAdvances(_font,glyphs,count,advances);
-   for(int i=0;i<count;i++){
-    advancements[i].width=((CGFloat)advances[i]/(CGFloat)_unitsPerEm)*_size;
-    advancements[i].height=0;
+   for(first=0;first<count;first+=piece){
+    piece=MIN(count-first,(unsigned)kAdvanceBlock);
+    CGFontGetGlyphAdvances(_font,glyphs+first,piece,advances);
+    for(unsigned i=0;i<piece;i++){
+     advancements[first+i].width=((CGFloat)advances[i]/(CGFloat)_unitsPerEm)*_size;
+     advancements[first+i].height=0;
+    }
    }
 }
 
