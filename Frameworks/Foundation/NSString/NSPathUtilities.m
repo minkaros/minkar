@@ -425,6 +425,8 @@ extern char *NSString_unicodeToAnyCString(NSStringEncoding encoding,
                 const unichar *characters, NSUInteger length, BOOL lossy, 
                 NSUInteger *resultLength, NSZone *zone, BOOL zeroTerminate);
 
+static id standardizingCharacters(NSString *standardPath, unichar *buffer, void *context);
+
 -(NSString *)stringByStandardizingPath {
     NSUInteger length = [self length];
     if (length < 1)
@@ -437,10 +439,20 @@ extern char *NSString_unicodeToAnyCString(NSStringEncoding encoding,
         length = [standardPath length];
     }
 
-    unichar buffer[length];
-    unichar cleanedBuffer[length];
-    int cleanedN = 0;
-    int i;
+    size_t count;
+
+    // The path and its cleaned copy share one scratch buffer.
+    if (__builtin_mul_overflow(length, (size_t)2, &count))
+        NSScratchRaiseNoMemory(SIZE_MAX);
+    return withPathCharacters(standardPath, count, standardizingCharacters, &length);
+}
+
+static id standardizingCharacters(NSString *standardPath, unichar *buffer, void *context)
+{
+    NSUInteger length = *(NSUInteger *)context;
+    unichar *cleanedBuffer = buffer + length;
+    NSUInteger cleanedN = 0;
+    NSUInteger i;
 
     [standardPath getCharacters:buffer];
     for (i = 0; i < length; i++) {
