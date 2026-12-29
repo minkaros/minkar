@@ -275,7 +275,12 @@ static locale_t NSFormatterCLocale(void){
    return locale;
 }
 
-static inline void appendFloat(NSStringBuffer *buffer,double value,
+static inline void appendFloatCharacters(NSStringBuffer *buffer,unichar *characters,const char *text,int length,
+  BOOL leftAdj,char conversion,unichar decimalSeparator,NSString *groupingSeparator,NSUInteger groupingLength,NSUInteger groupingSize);
+
+/* Not inlined: its fixed buffer is on the stack only while a number is
+   written, not in the frame of every formatted string. */
+static __attribute__((noinline)) void appendFloat(NSStringBuffer *buffer,double value,
   unichar fillChar,BOOL leftAdj,BOOL plusSign,BOOL spaceSign,
   int fieldWidth,int precision,char conversion,BOOL altForm,NSDictionary *locale,NSString *groupingSeparator,NSUInteger groupingSize){
    char       format[32],*f=format,small[128],*text=small;
@@ -297,6 +302,8 @@ static inline void appendFloat(NSStringBuffer *buffer,double value,
     return;
    if((size_t)length>=sizeof(small)){
     text=malloc((size_t)length+1);
+    if(text==NULL)
+     NSScratchRaiseNoMemory((size_t)length+1);
     snprintf_l(text,(size_t)length+1,NSFormatterCLocale(),format,fieldWidth,precision,value);
    }
 
@@ -306,8 +313,40 @@ static inline void appendFloat(NSStringBuffer *buffer,double value,
     separatorString=[[NSLocale systemLocale] objectForKey:NSLocaleDecimalSeparator];
    decimalSeparator=([separatorString length]>0)?[separatorString characterAtIndex:0]:'.';
 
+   /* Minkar: the characters go through a fixed buffer, or the heap when
+      they are more (a long field width or precision, which a format read
+      from a file can give); they were a stack array that long, its size
+      not checked. */
+   size_t   count,groups;
+   unichar  stackCharacters[256];
+   unichar *characters=NULL;
+
+   if(!__builtin_mul_overflow((size_t)groupingLength,(size_t)length/(groupingSize?groupingSize:1)+1,&groups) &&
+      !__builtin_mul_overflow((size_t)length,(size_t)2,&count) &&
+      NSScratchAdd(count,groups,&count) && NSScratchAdd(count,1,&count))
+    characters=NSScratchAllocate(stackCharacters,sizeof(stackCharacters),count,sizeof(unichar));
+   if(characters==NULL){
+    if(text!=small)
+     free(text);
+    NSScratchRaiseNoMemory(length);
+   }
+   if(characters==stackCharacters)
+    appendFloatCharacters(buffer,characters,text,length,leftAdj,conversion,decimalSeparator,groupingSeparator,groupingLength,groupingSize);
+   else {
+    @try {
+     appendFloatCharacters(buffer,characters,text,length,leftAdj,conversion,decimalSeparator,groupingSeparator,groupingLength,groupingSize);
+    }
+    @finally {
+     free(characters);
+    }
+   }
+   if(text!=small)
+    free(text);
+}
+
+static inline void appendFloatCharacters(NSStringBuffer *buffer,unichar *characters,const char *text,int length,
+  BOOL leftAdj,char conversion,unichar decimalSeparator,NSString *groupingSeparator,NSUInteger groupingLength,NSUInteger groupingSize){
    {
-    unichar    characters[length*2+groupingLength*(length/(groupingSize?groupingSize:1)+1)+1];
     unichar    groupingBuffer[groupingLength+1];
     NSUInteger out=0,i=0,digitsStart,digitsEnd;
 
@@ -333,8 +372,6 @@ static inline void appendFloat(NSStringBuffer *buffer,double value,
      characters[out++]=(text[i]=='.')?decimalSeparator:(unichar)text[i];
     appendCharacters(buffer,characters,out,' ',leftAdj,0);
    }
-   if(text!=small)
-    free(text);
 }
 
 static inline void appendObject(NSStringBuffer *buffer,id object,
