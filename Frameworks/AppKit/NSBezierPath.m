@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import "NSFocusRingStyle.h"
 #import <sys/param.h>
+#import <math.h>
 #import <AppKit/NSBezierPath.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <AppKit/NSGraphicsContext.h>
@@ -910,10 +911,17 @@ static inline CGFloat degreesToRadians(CGFloat degrees){
 /* Each point of the flattened curve, in order, appended to the path as a
    line. The points went into a stack array as long as the curve's points,
    whose number has no bound (a big curve or a small flatness from a
-   document gives hundreds of thousands), and ran past a thread's stack. */
-static void flattenBezierCurve(CGFloat desiredFlatness, CGPoint start, CGPoint cp1, CGPoint cp2, CGPoint end, NSBezierPath *path)
+   document gives hundreds of thousands), and ran past a thread's stack.
+   Subdivision stops at kFlattenMaxDepth halvings (2^24 lines): a point
+   that is not finite, a flatness of 0 or coordinates whose squares
+   overflow never test flat, and recursed until the stack ran out. A
+   curve of normal size and flatness is flat long before (a curve 10^7
+   points wide at flatness 10^-9 takes about 19). */
+enum { kFlattenMaxDepth = 24 };
+
+static void flattenBezierCurve(CGFloat desiredFlatness, CGPoint start, CGPoint cp1, CGPoint cp2, CGPoint end, NSBezierPath *path, unsigned depth)
 {
-        if (curveIsFlat(desiredFlatness, start, cp1, cp2, end) == NO) {
+        if (depth < kFlattenMaxDepth && curveIsFlat(desiredFlatness, start, cp1, cp2, end) == NO) {
                 // Subdivide the curve - Hearn & Baker Computer Graphics pp460-461
                 CGPoint sub1_start = start;
                 CGPoint sub1_cp1 = CGPointMake((start.x + cp1.x)/2, (start.y + cp1.y)/2);
@@ -926,8 +934,8 @@ static void flattenBezierCurve(CGFloat desiredFlatness, CGPoint start, CGPoint c
                 CGPoint sub2_start = CGPointMake((sub1_cp2.x + sub2_cp1.x)/2, (sub1_cp2.y + sub2_cp1.y)/2);
                 CGPoint sub1_end = sub2_start;
 
-                flattenBezierCurve(desiredFlatness, sub1_start, sub1_cp1, sub1_cp2, sub1_end, path);
-                flattenBezierCurve(desiredFlatness, sub2_start, sub2_cp1, sub2_cp2, sub2_end, path);
+                flattenBezierCurve(desiredFlatness, sub1_start, sub1_cp1, sub1_cp2, sub1_end, path, depth + 1);
+                flattenBezierCurve(desiredFlatness, sub2_start, sub2_cp1, sub2_cp2, sub2_end, path, depth + 1);
         } else {
                 // We're flat enough
                 [path lineToPoint: end];
@@ -953,7 +961,12 @@ static void flattenBezierCurve(CGFloat desiredFlatness, CGPoint start, CGPoint c
                         case NSCurveToBezierPathElement:
                         {
                                 CGPoint currentPoint = [path currentPoint];
-                                flattenBezierCurve([self flatness], currentPoint, pts[0], pts[1], pts[2], path);
+                                // Not finite: no subdivision would be flat; its end as a line.
+                                if (!isfinite(currentPoint.x) || !isfinite(currentPoint.y) || !isfinite(pts[0].x) || !isfinite(pts[0].y) ||
+                                    !isfinite(pts[1].x) || !isfinite(pts[1].y) || !isfinite(pts[2].x) || !isfinite(pts[2].y))
+                                        [path lineToPoint: pts[2]];
+                                else
+                                        flattenBezierCurve([self flatness], currentPoint, pts[0], pts[1], pts[2], path, 0);
                         }
                                 break;
                         case NSClosePathBezierPathElement:
