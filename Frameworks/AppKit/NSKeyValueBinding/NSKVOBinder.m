@@ -48,7 +48,11 @@ static void *NSKVOBinderChangeContext;
 NSString *NSFormatDisplayPattern(NSString *pattern,id *values,NSUInteger valueCount){
    NSInteger i,length=[pattern length];
    NSUInteger valueIndex=0;
-   unichar   buffer[length];
+   /* The pattern is read in blocks: a stack array as long as it (a
+      binding's pattern from a nib that is not the app's) ran past a
+      thread's stack. */
+   enum { kPatternBlock=256 };
+   unichar   buffer[kPatternBlock];
    NSInteger resultCount=0,resultCapacity=256;
    unichar  *result=NSZoneMalloc(NULL,sizeof(unichar)*resultCapacity);
    enum {
@@ -58,9 +62,11 @@ NSString *NSFormatDisplayPattern(NSString *pattern,id *values,NSUInteger valueCo
     STATE_CLOSE_BRACE,
    } state=STATE_NONE;
    
-   [pattern getCharacters:buffer];
    for(i=0;i<length;i++){
-    unichar code=buffer[i];
+    if(i%kPatternBlock==0)
+     [pattern getCharacters:buffer range:NSMakeRange(i,MIN((NSInteger)kPatternBlock,length-i))];
+
+    unichar code=buffer[i%kPatternBlock];
     BOOL    append=NO;
     
     switch(state){
