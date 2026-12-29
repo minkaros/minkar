@@ -92,43 +92,51 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
    int            row,height=bitmap->rows;
    int            left=MAX(x,self->_vpx),right=MIN(x+width,self->_vpx+self->_vpwidth);
    int            top=self->_vpy,bottom=self->_vpy+self->_vpheight;
-   O2argb8u      *dstBuffer=__builtin_alloca(width*sizeof(O2argb8u));
-   O2argb8u      *srcBuffer=__builtin_alloca(width*sizeof(O2argb8u));
+   /* Each row in pieces of a fixed size: two alloca()s as wide as the
+      glyph's bitmap (tens of thousands of pixels with a text matrix), made
+      before it was known to fall inside, ran past a thread's stack. The
+      surface, the paint and the coverage are read by pixel, so the result
+      is the same. */
+   enum { kRowPiece=256 };
+   O2argb8u       dstBuffer[kRowPiece];
+   O2argb8u       srcBuffer[kRowPiece];
 
    if(left>=right)
     return;
 
    for(row=0;row<height;row++,y++){
-    unsigned char *coverage=bitmap->buffer+row*bitmap->pitch+(left-x);
-    int            length=right-left;
-    int            column=left;
-    O2argb8u      *dst=dstBuffer;
-    O2argb8u      *src=srcBuffer;
-    O2argb8u      *direct;
-
     if(y<top || y>=bottom)
      continue;
 
-    direct=surface->_read_argb8u(surface,column,y,dst,length);
-    if(direct!=NULL)
-     dst=direct;
+    for(int start=left;start<right;start+=kRowPiece){
+     unsigned char *coverage=bitmap->buffer+row*bitmap->pitch+(start-x);
+     int            length=MIN(kRowPiece,right-start);
+     int            column=start;
+     O2argb8u      *dst=dstBuffer;
+     O2argb8u      *src=srcBuffer;
+     O2argb8u      *direct;
 
-    while(length>0){
-     int chunk=O2PaintReadSpan_argb8u_PRE(paint,column,y,src,length);
+     direct=surface->_read_argb8u(surface,column,y,dst,length);
+     if(direct!=NULL)
+      dst=direct;
 
-     if(chunk<0)
-      chunk=-chunk;
-     else {
-      blendSpan(self,src,dst,chunk);
-      applyCoverageToSpan_lRGBA8888_PRE(dst,coverage,src,chunk);
-      if(direct==NULL)
-       O2SurfaceWriteSpan_argb8u_PRE(surface,column,y,dst,chunk);
+     while(length>0){
+      int chunk=O2PaintReadSpan_argb8u_PRE(paint,column,y,src,length);
+
+      if(chunk<0)
+       chunk=-chunk;
+      else {
+       blendSpan(self,src,dst,chunk);
+       applyCoverageToSpan_lRGBA8888_PRE(dst,coverage,src,chunk);
+       if(direct==NULL)
+        O2SurfaceWriteSpan_argb8u_PRE(surface,column,y,dst,chunk);
+      }
+      coverage+=chunk;
+      length-=chunk;
+      column+=chunk;
+      src+=chunk;
+      dst+=chunk;
      }
-     coverage+=chunk;
-     length-=chunk;
-     column+=chunk;
-     src+=chunk;
-     dst+=chunk;
     }
    }
 }
