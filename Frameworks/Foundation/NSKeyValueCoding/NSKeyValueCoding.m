@@ -308,13 +308,8 @@ static id valueForKeyWithBuffers(id self, NSString *key, const char *keyCString,
 }
 
 
--(void)setValue:(id)value forKey:(NSString *)key
+static void setValueForKeyWithBuffers(id self, id value, NSString *key, char *keyCString, char *uppercaseKeyCString, char *check)
 {
-    NSUInteger cStringLength = [key length];
-    char keyCString[cStringLength + 1];
-    char uppercaseKeyCString[cStringLength + 1];
-    char check[cStringLength + 10]; // needs to accomodate key and set/_set: stuff
-
     [key getCString:keyCString];
     strcpy(uppercaseKeyCString, keyCString);
     uppercaseKeyCString[0] = toupper(uppercaseKeyCString[0]);
@@ -377,6 +372,39 @@ static id valueForKeyWithBuffers(id self, NSString *key, const char *keyCString,
     [self setValue:value forUndefinedKey:key];
     if (shouldNotify) {
         [self didChangeValueForKey:key];
+    }
+}
+
+/* Minkar: the key's C string, its capitalized form and the names built
+   from it go through one buffer, of 256 bytes on the stack for an ordinary
+   key and on the heap for a longer one; they were three stack arrays as
+   long as the key, which runs past a thread's stack for a key of hundreds
+   of thousands of characters (setValuesForKeysWithDictionary: with a
+   dictionary read from a document). Each now holds the key in the default
+   C string encoding, UTF-8, at up to 3 bytes a character: they held one
+   byte a character, and getCString: wrote a key that is not ASCII past
+   them. */
+-(void)setValue:(id)value forKey:(NSString *)key
+{
+    NSUInteger cStringLength = [key length];
+    size_t bytes, count;
+    char stackBuffer[256];
+    char *buffer = NULL;
+
+    if (!__builtin_mul_overflow(cStringLength, (size_t)3, &bytes) && NSScratchAdd(bytes, bytes, &count) &&
+        NSScratchAdd(count, bytes, &count) && NSScratchAdd(count, 12, &count))
+        buffer = NSScratchAllocate(stackBuffer, sizeof(stackBuffer), count, 1);
+    if (buffer == stackBuffer) {
+        setValueForKeyWithBuffers(self, value, key, buffer, buffer + bytes + 1, buffer + 2 * (bytes + 1));
+        return;
+    }
+    if (buffer == NULL)
+        NSScratchRaiseNoMemory(cStringLength);
+    @try {
+        setValueForKeyWithBuffers(self, value, key, buffer, buffer + bytes + 1, buffer + 2 * (bytes + 1));
+    }
+    @finally {
+        free(buffer);
     }
 }
 
