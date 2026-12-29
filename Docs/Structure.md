@@ -3,7 +3,7 @@
 Status: **accepted**, 2026-11-21 (the maintainer's answers, section 8). The decision is
 the maintainer's (2026-11-20); this document says how each step is done, with the numbers
 of the inventory made the same day (step R0, done). R1, the toolchain, is done
-(30 Nov 2026; section 3, "How it was done"); R2 to R4 have not started.
+(30 Nov 2026; section 3, "How it was done"); R4 is being prepared (29 Dec 2026; section 6); R2 and R3 have not started.
 
 ## 1. The decision
 
@@ -21,7 +21,7 @@ image.
 | R1 | The toolchain (`Developer/Default.xctoolchain`) to its own repository; the tree uses it as a prebuilt artifact pinned by SHA-256. In the same step, AArch64 joins LLVM's targets | Right after 19.6.0 ships, before KX1 | It has to be built again for arm64 anyway, and the new kernel starts on the cleaned structure |
 | R2 | BSD's third-party sources become pinned downloads plus a directory of patches, through `minkar.extlib.mk` | During 25.x, one component per commit | A mechanical, reversible change, with no risk for the first release |
 | R3 | The CI publishes each built layer (toolchain, kernel and kexts, base sysroot), so a change builds only its own layer | During 25.x, after R1 | It needs the toolchain to be an artifact already |
-| R4 | Atlas's apps (Terminal, Text Editor, System Monitor, Logs, and A5–A10 as they come) to their own repository, built against the published `Minkar.sdk` | After 19.6.0, once the SDK is published | It needs a published, stable SDK |
+| R4 | Atlas's apps (the eleven of section 6) to their own repository, built against the generated `Minkar.sdk` | During 25.x (began 2026-12-29) | It needs an SDK that builds them without the tree |
 
 **Before 19.6.0 ships, nothing of R1–R4 is done.** Until R1, arm64 in the CI (ARM0) used
 the clang of the swift.org release the build already downloaded, with the header overlay
@@ -187,20 +187,28 @@ build (compared file by file), and the gates pass on it.
 
 ## 6. R4 — Atlas's apps to their own repository
 
-**What moves:** the user apps in `CoreServices`: Terminal, TextEditor, SystemMonitor,
-Logs and ForceQuit, and A5–A10 as they come. SystemPreferences is a candidate too, but its
-Mouse and Keyboard panes use the private SkyLight interface, and its panes share
-notification keys and defaults names with the Dock and SystemUIServer: it stays in the
-core (decided 2026-11-21).
+**What moves** (decided 2026-12-29): eleven user apps of `CoreServices`, to
+`minkaros/minkar-apps`: System Information first, then Terminal, SystemMonitor, Logs,
+Calculator, ImageViewer, DocumentViewer, ArchiveManager, Screenshot and Disks, and
+TextEditor last. Their history goes with them, as it is.
 
-**What stays:** the Dock, Files, loginwindow, SystemUIServer and the twelve daemons.
+**What stays:** the Dock, Files, loginwindow, SystemUIServer, ForceQuit and the daemons.
+(ForceQuit was in the list of those that leave until 2026-12-29.) SystemPreferences stays too: its Mouse and Keyboard panes use the
+private SkyLight interface, and its panes share notification keys and defaults names with
+the Dock and SystemUIServer (decided 2026-11-21).
 
-**What the apps use outside the public SDK:** five of the six candidates use only public
-headers. In the core, Files uses a private AppKit selector and Minkar's `LSRevealInFiles`,
-and the Dock and loginwindow use SkyLight; they stay, so this does not block R4.
+**What the apps use outside the public SDK** (checked 2026-12-29 by compiling each one
+against the SDK alone): Terminal, TextEditor, SystemMonitor and Logs include Files' color
+header, which is not in the SDK, and ask AppKit for the active theme by a private
+function; those four and Calculator set the title bar's height by a private method;
+TextEditor draws its own tabs with private methods; ArchiveManager declares liblzma by
+hand. Each goes before its app leaves, by the decisions of 2026-12-29 in
+[Decisions.md](Decisions.md).
 
-**How it is built:** against the published `Minkar.sdk`, with the same `xcbuild` and
-project files; the image takes the apps' published builds.
+**How it is built:** the image pins a commit of the apps' repository and builds it in a
+directory of its own, against the generated `Minkar.sdk` and with the pinned toolchain,
+without access to this tree's headers. When R3 exists, a built artifact pinned by SHA-256
+takes that place.
 
 **How it is undone:** bring the directories back with an ordinary commit.
 
@@ -226,7 +234,8 @@ The maintainer answered the open questions of the proposed version:
 4. The FreeBSD commands built with bmake stay in the tree; R2 converts only the
    projects with their own build system.
 5. The build output under `BSD/lib/ncurses/obj_s` was removed at once (`723a0f77ba`).
-6. SystemPreferences stays in the core; R4 takes the other apps.
+6. SystemPreferences stays in the core; R4 takes the other apps (but ForceQuit, which
+   stays too: 2026-12-29).
 7. `Developer/Minkar.sdk`'s copies are generated by the build from R1 on.
 8. The 21 components no Makefile built were checked one by one and removed
    (`1d3e679f11`).
