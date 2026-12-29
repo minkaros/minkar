@@ -324,38 +324,58 @@ static char usesDefaultHyphenationKey;
 #define DEBUG_getOrderedGlyphs_range_baseLevel_order 0
 #endif
 
-    uint8_t bidiLevels[glyphRange.length];
-    unsigned result = [self getGlyphsInRange:glyphRange glyphs:NULL characterIndexes:NULL glyphInscriptions:NULL elasticBits:NULL bidiLevels:bidiLevels];
-    BOOL needsOrdering = baseLevel&1;
+    /* The levels and the characters of the whole range, which the bidi
+       algorithm takes at once: stack arrays as long as the range (a long
+       line of a document) ran past a thread's stack. A line's worth stays
+       on the stack, more goes to the heap; without room there are no
+       glyphs, as for an empty range. */
+    uint8_t smallLevels[512];
+    unichar smallBuffer[512];
+    uint8_t *bidiLevels = NSScratchAllocate(smallLevels, sizeof(smallLevels), glyphRange.length, sizeof(uint8_t));
+    unichar *buffer = NULL;
+    unsigned result = 0;
 
-    for (int i = 0; i < glyphRange.length && !needsOrdering; i++) {
-        if (bidiLevels[i]&1) {
-            needsOrdering = YES;
-            break;
+    if (bidiLevels == NULL)
+        return 0;
+    @try {
+        result = [self getGlyphsInRange:glyphRange glyphs:NULL characterIndexes:NULL glyphInscriptions:NULL elasticBits:NULL bidiLevels:bidiLevels];
+        BOOL needsOrdering = baseLevel&1;
+
+        for (int i = 0; i < glyphRange.length && !needsOrdering; i++) {
+            if (bidiLevels[i]&1) {
+                needsOrdering = YES;
+                break;
+            }
+        }
+        if (order) {
+            for (int i = 0; i < glyphRange.length; i++) {
+                order[i] = i;
+            }
+        }
+        if (needsOrdering) {
+            // Reorder the chars & do mirroring, and get the glyphs from that result
+
+            // Get the char for the range
+            NSRange characterRange=[self characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
+            buffer = NSScratchAllocate(smallBuffer, sizeof(smallBuffer), characterRange.length, sizeof(unichar));
+            if (buffer == NULL)
+                return 0;
+            [[_textStorage string] getCharacters:buffer range:characterRange];
+
+            // Process them : that will reorder "order", and do mirroring if needed
+            NSBidiHelperProcessLine(baseLevel, order, buffer, bidiLevels, true, characterRange.length);
+
+            NSFont *font=[self _fontForGlyphRange:glyphRange];
+            result = [font getGlyphs:glyphs forCharacters:buffer length:characterRange.length];
+            // Reorder the glyph
+            NSBidiHelperProcessLine(baseLevel, glyphs, NULL, bidiLevels, false, characterRange.length);
+        } else {
+            result = [self getGlyphs:glyphs range:glyphRange];
         }
     }
-    if (order) {
-        for (int i = 0; i < glyphRange.length; i++) {
-            order[i] = i;
-        }
-    }
-    if (needsOrdering) {
-        // Reorder the chars & do mirroring, and get the glyphs from that result
-
-        // Get the char for the range
-        NSRange characterRange=[self characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
-        unichar buffer[characterRange.length];
-        [[_textStorage string] getCharacters:buffer range:characterRange];
-
-        // Process them : that will reorder "order", and do mirroring if needed
-        NSBidiHelperProcessLine(baseLevel, order, buffer, bidiLevels, true, characterRange.length);
-
-        NSFont *font=[self _fontForGlyphRange:glyphRange];
-        result = [font getGlyphs:glyphs forCharacters:buffer length:characterRange.length];
-        // Reorder the glyph
-        NSBidiHelperProcessLine(baseLevel, glyphs, NULL, bidiLevels, false, characterRange.length);
-    } else {
-        result = [self getGlyphs:glyphs range:glyphRange];
+    @finally {
+        NSScratchFree(bidiLevels, smallLevels);
+        NSScratchFree(buffer, smallBuffer);
     }
     return result;
 }
