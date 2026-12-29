@@ -1527,25 +1527,8 @@ static NSString *NSStringMapCase(NSString *self, int mapping) {
    return [[[NSString alloc] initWithCharactersNoCopy:unicode length:totalLength freeWhenDone:YES] autorelease];
 }
 
--(NSArray *)componentsSeparatedByString:(NSString *)pattern {
-    NSMutableArray *result=[NSMutableArray array];
-    NSUInteger        length=[self length];
-    unichar        *buffer;
-    unichar        *patbuffer;
-    NSUInteger        patlength=[pattern length];
-    NSInteger             next[patlength+1];
-    NSRange         search=NSMakeRange(0,length),where;
-    
-    if (length == 0) {
-        [result addObject:self];
-        return result;
-    }
-    
-    buffer=NSZoneMalloc(NULL,sizeof(unichar)*length);
-    patbuffer=NSZoneMalloc(NULL,sizeof(unichar)*patlength+1);
-    
-    [self getCharacters:buffer];
-    [pattern getCharacters:patbuffer];
+static inline NSRange separateComponents(NSString *self,NSMutableArray *result,unichar *buffer,unichar *patbuffer,NSInteger *next,NSUInteger patlength,NSUInteger length) {
+    NSRange search=NSMakeRange(0,length),where;
     
     computeNext(next,patbuffer,patlength);
     
@@ -1560,6 +1543,47 @@ static NSString *NSStringMapCase(NSString *self, int mapping) {
             search.length=length-search.location;
         }
     }while(where.length>0);
+    return search;
+}
+
+-(NSArray *)componentsSeparatedByString:(NSString *)pattern {
+    NSMutableArray *result=[NSMutableArray array];
+    NSUInteger        length=[self length];
+    unichar        *buffer;
+    unichar        *patbuffer;
+    NSUInteger        patlength=[pattern length];
+    // Minkar: the pattern's table, small on the stack, on the heap when the
+    // pattern is long; it was a stack array as long as the pattern.
+    NSInteger         stackNext[32],*next;
+    NSRange         search=NSMakeRange(0,length);
+    
+    if (length == 0) {
+        [result addObject:self];
+        return result;
+    }
+    
+    buffer=NSZoneMalloc(NULL,sizeof(unichar)*length);
+    patbuffer=NSZoneMalloc(NULL,sizeof(unichar)*patlength+1);
+    
+    [self getCharacters:buffer];
+    [pattern getCharacters:patbuffer];
+    
+    next=NSScratchAllocate(stackNext,sizeof(stackNext),patlength+1,sizeof(NSInteger));
+    if(next==stackNext)
+     search=separateComponents(self,result,buffer,patbuffer,next,patlength,length);
+    else if(next==NULL){
+     NSZoneFree(NULL,buffer);
+     NSZoneFree(NULL,patbuffer);
+     NSScratchRaiseNoMemory(patlength+1);
+    }
+    else {
+     @try {
+      search=separateComponents(self,result,buffer,patbuffer,next,patlength,length);
+     }
+     @finally {
+      free(next);
+     }
+    }
     
     NSZoneFree(NULL,buffer);
     NSZoneFree(NULL,patbuffer);
