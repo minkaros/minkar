@@ -20,6 +20,7 @@ double NSFoundationVersionNumber = 1677.104;
 #import <Foundation/NSAutoreleasePool-private.h>
 
 #import "NSString/NSString_cString.h"
+#import "NSScratchMemory.h"
 
 typedef void (*NSLogCStringFunc)(const char *string, unsigned length, BOOL withSyslogBanner);
 
@@ -66,12 +67,33 @@ static void NSLogDefaultCStringFunction(const char *string, unsigned length, BOO
 void NSLogv(NSString *format,va_list arguments) {
    NSString *string=NSStringNewWithFormat(format,nil,arguments,NULL);
 
+   /* Minkar: the message's characters go through a fixed buffer, or the
+      heap when they are more; they were a stack array as long as the
+      message, which runs past a thread's stack when logging a text of
+      hundreds of thousands of characters (a file's or a reply's
+      contents). */
    NSUInteger length=[string length],byteLength;
-   unichar  unicode[length];
+   unichar  stackUnicode[NSScratchSmallCharacters*2];
+   unichar *unicode=NSScratchAllocate(stackUnicode,sizeof(stackUnicode),length,sizeof(unichar));
    char    *bytes;
 
-   [string getCharacters:unicode];
-   bytes=NSString_cStringFromCharacters(unicode,length,YES,&byteLength,NULL,NO);
+   if(unicode==NULL){
+    [string release];
+    NSScratchRaiseNoMemory(length);
+   }
+   if(unicode==stackUnicode){
+    [string getCharacters:unicode];
+    bytes=NSString_cStringFromCharacters(unicode,length,YES,&byteLength,NULL,NO);
+   }
+   else {
+    @try {
+     [string getCharacters:unicode];
+     bytes=NSString_cStringFromCharacters(unicode,length,YES,&byteLength,NULL,NO);
+    }
+    @finally {
+     free(unicode);
+    }
+   }
    [string release];
    if (bytes == NULL) return;
 
