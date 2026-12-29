@@ -546,12 +546,7 @@ static inline NSArray *allEntries(NSDictionary *self,BOOL wantKeys) {
         }
 
 -(NSArray *)allValues {
-   NSInteger count=[self count];
-   id objects[count],keys[count];
-
-   [self getObjects:objects andKeys:keys];
-
-   return [[[NSArray allocWithZone:NULL] initWithObjects:objects count:count] autorelease];
+   return allEntries(self,NO);
 }
 
 -(NSArray *)objectsForKeys:(NSArray *)keys notFoundMarker:marker {
