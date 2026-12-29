@@ -77,28 +77,52 @@ static inline id initWithArrayObjects(NSArray *self,NSArray *array,id *objects,N
    return result;
 }
 
--initWithArray:(NSArray *)array copyItems:(BOOL)copyItems {
-   if (copyItems == NO) {
-      return [self initWithArray:array];
-   }
-
-   const NSUInteger count=[array count];
-   id *oldObjects = __builtin_alloca(sizeof(id)*count);
-   id *newObjects = __builtin_alloca(sizeof(id)*count);
-
+static inline id initWithArrayCopies(NSArray *self,NSArray *array,id *oldObjects,id *newObjects,NSUInteger count) {
    [array getObjects:oldObjects];
 
    NSUInteger i;
    for (i = 0; i < count; i++) {
       newObjects[i] = [oldObjects[i] copyWithZone:NULL];
    }
-   
+
    self = [self initWithObjects:newObjects count:count];
-   
+
    for (i = 0; i < count; i++) {
       [newObjects[i] release];
    }
    return self;
+}
+
+-initWithArray:(NSArray *)array copyItems:(BOOL)copyItems {
+   if (copyItems == NO) {
+      return [self initWithArray:array];
+   }
+
+   /* Minkar: the objects and their copies go through small fixed buffers,
+      or the heap when they are more; they were two stack arrays as long as
+      the array. */
+   const NSUInteger count=[array count];
+   id stackOld[NSScratchSmallCount],stackNew[NSScratchSmallCount];
+   id *oldObjects=NSScratchAllocate(stackOld,sizeof(stackOld),count,sizeof(id));
+   id *newObjects=NSScratchAllocate(stackNew,sizeof(stackNew),count,sizeof(id));
+   id  result;
+
+   if(oldObjects==stackOld)
+    return initWithArrayCopies(self,array,oldObjects,newObjects,count);
+   if(oldObjects==NULL || newObjects==NULL){
+    NSScratchFree(oldObjects,stackOld);
+    NSScratchFree(newObjects,stackNew);
+    [self release];
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=initWithArrayCopies(self,array,oldObjects,newObjects,count);
+   }
+   @finally {
+    free(oldObjects);
+    free(newObjects);
+   }
+   return result;
 }
 
 -initWithContentsOfFile:(NSString *)path {
