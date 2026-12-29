@@ -14,6 +14,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSObjCRuntime.h>
 
 #import "NSString_cString.h"
+#import "../NSScratchMemory.h"
 
 static inline unsigned short SwapWord(unsigned short w){
    unsigned short hi=w>>8;
@@ -288,27 +289,53 @@ static NSArray *stringListFromBytes(const unichar unicode[],NSInteger length){
    return array;
 }
 
-NSDictionary *NSDictionaryFromStringsFormatData(NSData *data) {
-   NSArray      *array=stringListFromBytes((unichar *)[data bytes],[data length]);
-   NSDictionary *dictionary;
-   id           *keys,*values;
-   NSInteger           i,count;
-
-   if(array==nil)
-    return nil;
-
-   count=[array count]/2;
-
-   keys=__builtin_alloca(sizeof(id)*count);
-   values=__builtin_alloca(sizeof(id)*count);
+static inline NSDictionary *dictionaryFromStringList(NSArray *array,id *keys,id *values,NSUInteger count) {
+   NSUInteger i;
 
    for(i=0;i<count;i++){
     keys[i]=[array objectAtIndex:i*2];
     values[i]=[array objectAtIndex:i*2+1];
    }
 
-   dictionary=[[[NSDictionary allocWithZone:NULL] initWithObjects:values
+   return [[[NSDictionary allocWithZone:NULL] initWithObjects:values
       forKeys:keys count:count] autorelease];
+}
+
+/* Minkar: the file's keys and values go through small fixed buffers, or
+   the heap when they are more; they were two stack arrays as long as the
+   file has entries, which runs past a thread's stack for a .strings file
+   of tens of thousands of entries. */
+NSDictionary *NSDictionaryFromStringsFormatData(NSData *data) {
+   NSArray      *array=stringListFromBytes((unichar *)[data bytes],[data length]);
+   NSDictionary *dictionary;
+   id            stackKeys[NSScratchSmallCount],stackValues[NSScratchSmallCount];
+   id           *keys,*values;
+   NSUInteger    count;
+
+   if(array==nil)
+    return nil;
+
+   count=[array count]/2;
+
+   keys=NSScratchAllocate(stackKeys,sizeof(stackKeys),count,sizeof(id));
+   values=NSScratchAllocate(stackValues,sizeof(stackValues),count,sizeof(id));
+   if(keys==stackKeys)
+    dictionary=dictionaryFromStringList(array,keys,values,count);
+   else if(keys==NULL || values==NULL){
+    NSScratchFree(keys,stackKeys);
+    NSScratchFree(values,stackValues);
+    [array release];
+    NSScratchRaiseNoMemory(count);
+   }
+   else {
+    @try {
+     dictionary=dictionaryFromStringList(array,keys,values,count);
+    }
+    @finally {
+     free(keys);
+     free(values);
+    }
+   }
 
    [array release];
 
