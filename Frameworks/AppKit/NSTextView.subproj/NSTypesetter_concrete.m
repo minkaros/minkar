@@ -856,26 +856,42 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
         range.location = _lineRange.location;
         range.length = NSMaxRange(lineRange) - range.location;
 
-        unichar text[range.length];
-        uint8_t levels[range.length];
-        for (int i = 0; i < range.length; ++i) {
-            levels[i] = _bidiLevels[range.location + i];
-        }
-        [_string getCharacters:text range:range];
-
-        // Resolve the bidi level for the whitespace in this line [we should save the current bidi level at the start of the line and use it]
-        NSBidiHelperProcessLine(_currentParagraphBidiLevel, NULL, text, levels, NO, range.length);
-
-        // We'll create a new fragment everytime the bidi level switches direction
-        _currentBidiLevel = levels[characterIndex - range.location];
-
-        int max = MIN(NSMaxRange(range), NSMaxRange(_attributesRange));
-
-        for (int i = characterIndex + 1; i < max; ++i) {
-            if ((levels[i - range.location]&1) != (_currentBidiLevel&1)) {
-                _attributesRange.length = i - _attributesRange.location;
-                break;
+        /* The line's characters and levels up to its paragraph's end, which
+           the bidi algorithm takes at once: stack arrays that long (a long
+           paragraph of a document) ran past a thread's stack. A line's worth
+           stays on the stack, more goes to the heap; without room the line
+           is laid out in one direction. */
+        unichar smallText[512];
+        uint8_t smallLevels[512];
+        unichar *text = NSScratchAllocate(smallText, sizeof(smallText), range.length, sizeof(unichar));
+        uint8_t *levels = NSScratchAllocate(smallLevels, sizeof(smallLevels), range.length, sizeof(uint8_t));
+        @try {
+        if (text != NULL && levels != NULL) {
+            for (int i = 0; i < range.length; ++i) {
+                levels[i] = _bidiLevels[range.location + i];
             }
+            [_string getCharacters:text range:range];
+
+            // Resolve the bidi level for the whitespace in this line [we should save the current bidi level at the start of the line and use it]
+            NSBidiHelperProcessLine(_currentParagraphBidiLevel, NULL, text, levels, NO, range.length);
+
+            // We'll create a new fragment everytime the bidi level switches direction
+            if (characterIndex - range.location < range.length)
+                _currentBidiLevel = levels[characterIndex - range.location];
+
+            int max = MIN(NSMaxRange(range), NSMaxRange(_attributesRange));
+
+            for (int i = characterIndex + 1; i < max; ++i) {
+                if ((levels[i - range.location]&1) != (_currentBidiLevel&1)) {
+                    _attributesRange.length = i - _attributesRange.location;
+                    break;
+                }
+            }
+        }
+        }
+        @finally {
+            NSScratchFree(text, smallText);
+            NSScratchFree(levels, smallLevels);
         }
     }
     _attributesGlyphRange=_attributesRange; // FIX
