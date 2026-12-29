@@ -25,6 +25,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSAutoreleasePool.h>
 
 #import "../NSPropertyList/NSPropertyListWriter_vintage.h"
+#import "../NSScratchMemory.h"
 
 @interface NSKeyedArchiver (PrivateToContainers)
 - (void)encodeArray:(NSArray *)array forKey:(NSString *)key;
@@ -46,14 +47,45 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return nil;
 }
 
--initWithObjects:(NSArray *)objectArray forKeys:(NSArray *)keyArray {
-   NSUInteger count=[objectArray count];
-   id       objects[count],keys[count];
-
+static inline id initWithArrays(NSDictionary *self,NSArray *objectArray,NSArray *keyArray,id *objects,id *keys,NSUInteger count) {
    [objectArray getObjects:objects];
    [keyArray getObjects:keys];
 
    return [self initWithObjects:objects forKeys:keys count:count];
+}
+
+/* Minkar: the objects and keys go through small fixed buffers, or the
+   heap when they are more; they were two stack arrays as long as the
+   objects. Arrays of different counts raise NSInvalidArgumentException,
+   as the documentation says: more keys than objects were written past
+   the keys' array. */
+-initWithObjects:(NSArray *)objectArray forKeys:(NSArray *)keyArray {
+   NSUInteger count=[objectArray count];
+   id         stackObjects[NSScratchSmallCount],stackKeys[NSScratchSmallCount];
+   id        *objects,*keys,result;
+
+   if([keyArray count]!=count){
+    [self release];
+    [NSException raise:NSInvalidArgumentException format:@"-[NSDictionary initWithObjects:forKeys:]: count of objects (%lu) differs from count of keys (%lu)",(unsigned long)count,(unsigned long)[keyArray count]];
+   }
+   objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   keys=NSScratchAllocate(stackKeys,sizeof(stackKeys),count,sizeof(id));
+   if(objects==stackObjects)
+    return initWithArrays(self,objectArray,keyArray,objects,keys,count);
+   if(objects==NULL || keys==NULL){
+    NSScratchFree(objects,stackObjects);
+    NSScratchFree(keys,stackKeys);
+    [self release];
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=initWithArrays(self,objectArray,keyArray,objects,keys,count);
+   }
+   @finally {
+    free(objects);
+    free(keys);
+   }
+   return result;
 }
 
 -initWithDictionary:(NSDictionary *)dictionary {
