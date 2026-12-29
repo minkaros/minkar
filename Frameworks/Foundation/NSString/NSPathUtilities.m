@@ -166,9 +166,8 @@ static id pathComponentsOfCharacters(NSString *self,unichar *unicode,void *conte
    return withPathCharacters(self,length,pathComponentsOfCharacters,&length);
 }
 
--(NSString *)lastPathComponent {
-   NSUInteger length=[self length];
-   unichar  buffer[length];
+static id lastPathComponentOfCharacters(NSString *self,unichar *buffer,void *context) {
+   NSUInteger length=*(NSUInteger *)context;
    NSInteger      i;
 
    [self getCharacters:buffer];
@@ -181,6 +180,12 @@ static id pathComponentsOfCharacters(NSString *self,unichar *unicode,void *conte
      return [NSString stringWithCharacters:buffer+i+1 length:(length-i)-1];
 
    return [NSString stringWithCharacters:buffer length:length];
+}
+
+-(NSString *)lastPathComponent {
+   NSUInteger length=[self length];
+
+   return withPathCharacters(self,length,lastPathComponentOfCharacters,&length);
 }
 
 -(NSString *)pathExtension {
