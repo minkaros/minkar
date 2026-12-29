@@ -44,6 +44,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <pthread.h>
 #import <sys/socket.h>
 #include <errno.h>
+#import "../NSScratchMemory.h"
 
 
 @implementation NSPlatform_posix
@@ -189,24 +190,9 @@ static void loadUserInformation(void) {
     return result;
 }
 
--(NSDictionary *)environment {
-   id      *objects,*keys;
+static NSDictionary *environmentWithBuffers(NSPlatform *self,char **env,char *keyValue,id *objects,id *keys) {
    NSUInteger count;
-
-   char **env;
-   char  *keyValue;
-   NSInteger    i,len,max;
-
-   env = NSPlatform_environ();
-
-   max=0;
-   for(count=0;env[count];count++)
-    if((len=strlen(env[count]))>max)
-     max=len;
-
-   keyValue=__builtin_alloca(max+1);
-   objects=__builtin_alloca(sizeof(id)*count);
-   keys=__builtin_alloca(sizeof(id)*count);
+   NSInteger  i,len;
 
    for(count=0;env[count];count++){
     len=strlen(strcpy(keyValue,env[count]));
@@ -223,6 +209,51 @@ static void loadUserInformation(void) {
    }
 
    return [[NSDictionary allocWithZone:NULL] initWithObjects:objects forKeys:keys count:count];
+}
+
+/* Minkar: the longest variable and the keys and values go through small
+   fixed buffers, or the heap when they are more; they were three alloca()s
+   as long as the environment, which whoever starts the process sets (a
+   variable of hundreds of kilobytes, or tens of thousands of them, run
+   past a thread's stack). */
+-(NSDictionary *)environment {
+   NSUInteger count;
+   char **env;
+   size_t len,max;
+   char   stackKeyValue[256];
+   id     stackObjects[NSScratchSmallCount],stackKeys[NSScratchSmallCount];
+   char  *keyValue=NULL;
+   id    *objects,*keys;
+   NSDictionary *result;
+
+   env = NSPlatform_environ();
+
+   max=0;
+   for(count=0;env[count];count++)
+    if((len=strlen(env[count]))>max)
+     max=len;
+
+   if(NSScratchAdd(max,1,&len))
+    keyValue=NSScratchAllocate(stackKeyValue,sizeof(stackKeyValue),len,1);
+   objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   keys=NSScratchAllocate(stackKeys,sizeof(stackKeys),count,sizeof(id));
+   if(keyValue==stackKeyValue && objects==stackObjects)
+    return environmentWithBuffers(self,env,keyValue,objects,keys);
+   if(keyValue==NULL || objects==NULL || keys==NULL){
+    NSScratchFree(keyValue,stackKeyValue);
+    NSScratchFree(objects,stackObjects);
+    NSScratchFree(keys,stackKeys);
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=environmentWithBuffers(self,env,keyValue,objects,keys);
+   }
+   @finally {
+    NSScratchFree(keyValue,stackKeyValue);
+    NSScratchFree(objects,stackObjects);
+    NSScratchFree(keys,stackKeys);
+   }
+   return result;
 }
 
 // silly me, we need microsecond granularity!
