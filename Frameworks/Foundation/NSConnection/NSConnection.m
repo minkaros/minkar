@@ -879,11 +879,22 @@ static void encodeArgument(NSPortCoder *coder,NSArray *element,void *address) {
       [reply setBycopy:NO byref:NO];
      }
      else if(returnType[0]!='v'){
+      /* Minkar: the return type is the requesting process's, so the value
+         goes through a small fixed buffer, or the heap when it is larger;
+         it was a stack array that long. */
       NSUInteger size=[[invocation methodSignature] methodReturnLength];
-      char       buffer[size>0?size:1];
+      char       stackBuffer[64];
+      char      *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),size>0?size:1,1);
 
-      [invocation getReturnValue:buffer];
-      [reply encodeValueOfObjCType:returnType at:buffer];
+      if(buffer==NULL)
+       NSScratchRaiseNoMemory(size);
+      @try {
+       [invocation getReturnValue:buffer];
+       [reply encodeValueOfObjCType:returnType at:buffer];
+      }
+      @finally {
+       NSScratchFree(buffer,stackBuffer);
+      }
      }
      for(i=2;i+1<[elements count];i++){
       NSArray       *element=[elements objectAtIndex:i+1];
