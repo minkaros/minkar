@@ -315,9 +315,8 @@ static id deletingLastPathComponentOfCharacters(NSString *self,unichar *buffer,v
    return withPathCharacters(self,length,deletingLastPathComponentOfCharacters,&length);
 }
 
--(NSString *)stringByDeletingPathExtension {
-   NSUInteger length=[self length];
-   unichar  buffer[length];
+static id deletingPathExtensionOfCharacters(NSString *self,unichar *buffer,void *context) {
+   NSUInteger length=*(NSUInteger *)context;
    NSInteger      i;
 
    [self getCharacters:buffer];
@@ -333,6 +332,12 @@ static id deletingLastPathComponentOfCharacters(NSString *self,unichar *buffer,v
    }
 
    return [NSString stringWithCharacters:buffer length:length];
+}
+
+-(NSString *)stringByDeletingPathExtension {
+   NSUInteger length=[self length];
+
+   return withPathCharacters(self,length,deletingPathExtensionOfCharacters,&length);
 }
 
 -(NSString *)stringByExpandingTildeInPath {
