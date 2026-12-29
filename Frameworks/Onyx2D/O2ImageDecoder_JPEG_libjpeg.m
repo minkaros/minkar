@@ -119,7 +119,7 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
 	
 	// Number of bytes in a decompressed row
 	size_t bytesPerRow = (size_t)cinfo.output_width*wantedPixelSize;
-	if (!o2jpegOutputFits(cinfo.output_width, cinfo.output_height)) {
+	if (cinfo.output_components != wantedPixelSize || !o2jpegOutputFits(cinfo.output_width, cinfo.output_height)) {
 		jpeg_destroy_decompress(&cinfo);
 		return NULL; /* too big - let constructor fail */
 	}
@@ -129,23 +129,28 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
 	if (outputImage) {
 #ifdef JCS_ALPHA_EXTENSIONS
         // Scanline buffers pointers - they'll point directly to the final image buffer
-        JSAMPROW scanlineBuffer[cinfo.rec_outbuf_height];
+        /* Minkar: four at most (libjpeg's largest rec_outbuf_height), not a number from the file. */
+        JSAMPROW scanlineBuffer[4];
 #else
         // Scanline buffers
         JSAMPARRAY scanlineBuffer = (*cinfo.mem->alloc_sarray)((j_common_ptr) &cinfo, JPOOL_IMAGE, bytesPerRow, cinfo.rec_outbuf_height);
 #endif
         
-        while(cinfo.output_scanline < cinfo.image_height) {
-            int currentLine = cinfo.output_scanline;
+        while(cinfo.output_scanline < cinfo.output_height) {
+            JDIMENSION currentLine = cinfo.output_scanline;
+            JDIMENSION count;
 #ifdef JCS_ALPHA_EXTENSIONS
-            // We'll decode directly into the final buffer
-            for (int i = 0; i < cinfo.rec_outbuf_height; ++i) {
+            // We'll decode directly into the final buffer, never past its last row
+            JDIMENSION rows = MIN(MIN((JDIMENSION)cinfo.rec_outbuf_height, (JDIMENSION)4), cinfo.output_height - currentLine);
+            for (JDIMENSION i = 0; i < rows; ++i) {
                 scanlineBuffer[i] = outputImage + (currentLine + i)*bytesPerRow;
             }
-            jpeg_read_scanlines(&cinfo, scanlineBuffer, cinfo.rec_outbuf_height);
+            count = jpeg_read_scanlines(&cinfo, scanlineBuffer, rows);
+            if (count == 0)
+                break;
             if (cinfo.out_color_space == JCS_CMYK) {
-                // Convert from CMYK to RGBA
-                for (int i = 0; i < cinfo.rec_outbuf_height; ++i) {
+                // Convert from CMYK to RGBA: the rows libjpeg gave
+                for (JDIMENSION i = 0; i < count; ++i) {
                     unsigned char *out = outputImage + (currentLine++)*bytesPerRow;
                     for (int j = 0; j < cinfo.output_width; ++j) {
                         unsigned char c = out[0];
@@ -164,8 +169,10 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
                 }
             }
 #else
-            int count = jpeg_read_scanlines(&cinfo, scanlineBuffer, cinfo.rec_outbuf_height);
-            for (int i = 0; i < count; ++i) {
+            count = jpeg_read_scanlines(&cinfo, scanlineBuffer, cinfo.rec_outbuf_height);
+            if (count == 0)
+                break;
+            for (JDIMENSION i = 0; i < count; ++i) {
                 char *out = outputImage + (currentLine++)*bytesPerRow;
                 const char *scanline = scanlineBuffer[i];
                 for (int j = 0; j < cinfo.output_width; ++j) {
@@ -194,6 +201,13 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
             }
 #endif
         }
+	}
+	if (outputImage == NULL || cinfo.output_scanline < cinfo.output_height) {
+		/* Minkar: no memory, or libjpeg gives no more rows: the image is
+		   not read, and there is nothing to finish. */
+		jpeg_destroy_decompress(&cinfo);
+		free(outputImage);
+		return NULL;
 	}
 	// We're done - do some cleanup
 	jpeg_finish_decompress( &cinfo );
@@ -258,7 +272,11 @@ static unsigned char *stbi_jpeg_load_from_memory(const uint8_t const *buffer, in
 	while (cinfo.output_scanline < cinfo.output_height) {
 		JSAMPROW row = (JSAMPROW)[result mutableBytes] + rowBytes * cinfo.output_scanline;
 
-		jpeg_read_scanlines(&cinfo, &row, 1);
+		/* Minkar: no row given means no more: the rest stays zero. */
+		if (jpeg_read_scanlines(&cinfo, &row, 1) == 0) {
+			jpeg_destroy_decompress(&cinfo);
+			return result;
+		}
 	}
 	jpeg_finish_decompress(&cinfo);
 	jpeg_destroy_decompress(&cinfo);
