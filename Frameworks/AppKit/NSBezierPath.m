@@ -907,9 +907,12 @@ static inline CGFloat degreesToRadians(CGFloat degrees){
     _points[pi+i]=points[i];
 }
 
-static NSUInteger doFlattenBezierCurve(CGFloat desiredFlatness, CGPoint start, CGPoint cp1, CGPoint cp2, CGPoint end, NSUInteger* index, CGPoint* points)
+/* Each point of the flattened curve, in order, appended to the path as a
+   line. The points went into a stack array as long as the curve's points,
+   whose number has no bound (a big curve or a small flatness from a
+   document gives hundreds of thousands), and ran past a thread's stack. */
+static void flattenBezierCurve(CGFloat desiredFlatness, CGPoint start, CGPoint cp1, CGPoint cp2, CGPoint end, NSBezierPath *path)
 {
-        int count = 0;
         if (curveIsFlat(desiredFlatness, start, cp1, cp2, end) == NO) {
                 // Subdivide the curve - Hearn & Baker Computer Graphics pp460-461
                 CGPoint sub1_start = start;
@@ -923,24 +926,12 @@ static NSUInteger doFlattenBezierCurve(CGFloat desiredFlatness, CGPoint start, C
                 CGPoint sub2_start = CGPointMake((sub1_cp2.x + sub2_cp1.x)/2, (sub1_cp2.y + sub2_cp1.y)/2);
                 CGPoint sub1_end = sub2_start;
 
-                count += doFlattenBezierCurve(desiredFlatness, sub1_start, sub1_cp1, sub1_cp2, sub1_end, index, points);
-                count += doFlattenBezierCurve(desiredFlatness, sub2_start, sub2_cp1, sub2_cp2, sub2_end, index, points);
-                return count;
+                flattenBezierCurve(desiredFlatness, sub1_start, sub1_cp1, sub1_cp2, sub1_end, path);
+                flattenBezierCurve(desiredFlatness, sub2_start, sub2_cp1, sub2_cp2, sub2_end, path);
         } else {
                 // We're flat enough
-                if (index && points) {
-                        points[*index] = end;
-                        *index += 1;
-                }
-                return 1;
+                [path lineToPoint: end];
         }
-}
-
-// pass nil for points to figure out how large the buffer should be
-static NSUInteger flattenBezierCurve(CGFloat desiredFlatness, CGPoint start, CGPoint cp1, CGPoint cp2, CGPoint end, CGPoint* points)
-{
-        NSUInteger index = 0;
-        return doFlattenBezierCurve( desiredFlatness, start, cp1, cp2, end, &index, points);
 }
 
 -(NSBezierPath *)bezierPathByFlatteningPath {
@@ -962,13 +953,7 @@ static NSUInteger flattenBezierCurve(CGFloat desiredFlatness, CGPoint start, CGP
                         case NSCurveToBezierPathElement:
                         {
                                 CGPoint currentPoint = [path currentPoint];
-                                NSUInteger count = flattenBezierCurve([self flatness], currentPoint, pts[0], pts[1], pts[2], nil);
-                                CGPoint flattenedPoints[count];
-                                flattenBezierCurve([self flatness], currentPoint, pts[0], pts[1], pts[2], &flattenedPoints[0]);
-                                int p = 0;
-                                for (p = 0; p < count; p++) {
-                                        [path lineToPoint: flattenedPoints[p]];
-                                }
+                                flattenBezierCurve([self flatness], currentPoint, pts[0], pts[1], pts[2], path);
                         }
                                 break;
                         case NSClosePathBezierPathElement:
