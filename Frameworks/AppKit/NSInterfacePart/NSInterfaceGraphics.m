@@ -10,6 +10,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <ApplicationServices/ApplicationServices.h>
 #import <AppKit/NSColor.h>
 #import <AppKit/NSView.h>
+#import "../NSScratchBuffer.h"
+#include <limits.h>
+#include <math.h>
 
 static NSRect NSInterfaceDrawRects(NSRect boundsRect,NSRect clipRect,const NSRect *sides,NSColor **colors,int count) {
    CGContextRef graphicsPort=NSCurrentGraphicsPort();
@@ -198,25 +201,53 @@ void NSInterfaceDrawProgressIndicatorBezel(NSRect rect,NSRect clipRect) {
 }
 
 
+/* Minkar: a coordinate the dot loops can run on as an int, with room for
+   their one step past it. */
+static BOOL NSInterfaceDotCoordinateFits(CGFloat value) {
+   return isfinite(value) && value>=(CGFloat)INT_MIN+1 && value<=(CGFloat)INT_MAX-1;
+}
+
 void NSInterfaceDrawOutlineGrid(NSRect rect,CGContextRef context) {
    if(rect.size.width<0)
     return;
    if(rect.size.height<0)
     return;
+/* Minkar: the rectangles were a stack array as long as the two sides,
+   which run past a thread's stack for a rectangle thousands of points
+   wide, and a size that is not finite or not an int (NaN passed the tests
+   above) made that length anything. A rectangle whose edges are not
+   finite or do not fit an int is not drawn; the rectangles are on the
+   heap past a few, and are not drawn if they cannot be had. They are
+   still filled in one call. */
+   if(!NSInterfaceDotCoordinateFits(rect.origin.x) || !NSInterfaceDotCoordinateFits(rect.origin.y) ||
+      !NSInterfaceDotCoordinateFits(NSMaxX(rect)) || !NSInterfaceDotCoordinateFits(NSMaxY(rect)))
+    return;
    {
-    NSRect rects[(int)rect.size.width+2+(int)rect.size.height+2];
-    int    count=0;
-    int    x,y,maxx=NSMaxX(rect),maxy=NSMaxY(rect);
-    BOOL   on=NO;
+    NSRect  small[64];
+    NSRect *rects;
+    int     count=0;
+    int     x,y,maxx=NSMaxX(rect),maxy=NSMaxY(rect);
+    BOOL    on=NO;
+    // Steps along each side, as the loops below take them; a dot every other step.
+    size_t  across=(size_t)((int64_t)maxx-(int64_t)(int)rect.origin.x+1);
+    size_t  up=(size_t)((int64_t)maxy-(int64_t)(int)rect.origin.y+1);
 
-    for(x=rect.origin.x;x<maxx;x++,on=!on)
-     if(on)
-      rects[count++]=NSMakeRect(x,rect.origin.y,1,1);
+    rects=NSScratchAllocate(small,sizeof(small),across+up+2,sizeof(NSRect));
+    if(rects==NULL)
+     return;
+    @try {
+     for(x=rect.origin.x;x<maxx;x++,on=!on)
+      if(on)
+       rects[count++]=NSMakeRect(x,rect.origin.y,1,1);
 
-    for(y=rect.origin.y;y<maxy;y++,on=!on)
-     if(on)
-      rects[count++]=NSMakeRect(maxx-1,y,1,1);
+     for(y=rect.origin.y;y<maxy;y++,on=!on)
+      if(on)
+       rects[count++]=NSMakeRect(maxx-1,y,1,1);
 
-    CGContextFillRects(context,rects,count);
+     CGContextFillRects(context,rects,count);
+    }
+    @finally {
+     NSScratchFree(rects,small);
+    }
    }
 }
