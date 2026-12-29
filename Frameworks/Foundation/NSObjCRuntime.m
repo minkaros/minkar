@@ -139,13 +139,38 @@ const char *NSGetSizeAndAlignment(const char *type, NSUInteger *size, NSUInteger
 }
 
 
-SEL NSSelectorFromString(NSString *selectorName) {
-   NSUInteger length=[selectorName length];
-   char     cString[length+1];
-
+/* Minkar: the name's C string goes through a fixed buffer, or the heap
+   when it is longer; it was a stack array as long as the name, which runs
+   past a thread's stack for a name of hundreds of thousands of characters
+   (one read from an archive). A name that is not ASCII leaves it empty:
+   it was left as it was, unset. */
+static SEL selectorFromCString(NSString *selectorName,char *cString,NSUInteger length) {
+   cString[0]='\0';
    [selectorName getCString:cString maxLength:length+1 encoding:NSASCIIStringEncoding];
 
    return sel_getUid(cString);
+}
+
+SEL NSSelectorFromString(NSString *selectorName) {
+   NSUInteger length=[selectorName length];
+   char       stackCString[256];
+   char      *cString=NULL;
+   size_t     count;
+   SEL        result;
+
+   if(NSScratchAdd(length,1,&count))
+    cString=NSScratchAllocate(stackCString,sizeof(stackCString),count,1);
+   if(cString==stackCString)
+    return selectorFromCString(selectorName,cString,length);
+   if(cString==NULL)
+    NSScratchRaiseNoMemory(length);
+   @try {
+    result=selectorFromCString(selectorName,cString,length);
+   }
+   @finally {
+    free(cString);
+   }
+   return result;
 }
 
 NSString *NSStringFromSelector(SEL selector) {
