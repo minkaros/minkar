@@ -33,6 +33,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <CoreFoundation/CFTimeZone.h>
 #import <CoreFoundation/CFNumber.h>
 #import <CoreFoundation/CFDate.h>
+#import "../NSScratchMemory.h"
 
 static NSDateFormatterBehavior defaultBehavior = NSDateFormatterBehavior10_4;
 
@@ -763,9 +764,9 @@ NSInteger NSMillisecondsFromTimeInterval(NSTimeInterval interval){ // 0-999
     return milli;
 }
 
-NSString *NSStringWithDateFormatLocale(NSTimeInterval interval,NSString *format,NSDictionary *locale,NSTimeZone *timeZone) {
-    NSUInteger         pos,fmtLength=[format length];
-    unichar          fmtBuffer[fmtLength],unicode;
+static NSString *stringWithDateFormatCharacters(NSTimeInterval interval,NSString *format,unichar *fmtBuffer,NSUInteger fmtLength,NSDictionary *locale,NSTimeZone *timeZone) {
+    NSUInteger         pos;
+    unichar          unicode;
     NSMutableString *result=[NSMutableString stringWithCapacity:fmtLength];
 
     unichar fillChar='0';
@@ -991,6 +992,29 @@ NSString *NSStringWithDateFormatLocale(NSTimeInterval interval,NSString *format,
     return result;
 }
 
+/* Minkar: the format's characters go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the format,
+   which runs past a thread's stack for a format of hundreds of thousands
+   of characters (one taken from a document or a defaults file). */
+NSString *NSStringWithDateFormatLocale(NSTimeInterval interval,NSString *format,NSDictionary *locale,NSTimeZone *timeZone) {
+    NSUInteger fmtLength=[format length];
+    unichar    stackBuffer[NSScratchSmallCharacters];
+    unichar   *fmtBuffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),fmtLength,sizeof(unichar));
+    NSString  *result;
+
+    if(fmtBuffer==stackBuffer)
+     return stringWithDateFormatCharacters(interval,format,fmtBuffer,fmtLength,locale,timeZone);
+    if(fmtBuffer==NULL)
+     NSScratchRaiseNoMemory(fmtLength);
+    @try {
+     result=stringWithDateFormatCharacters(interval,format,fmtBuffer,fmtLength,locale,timeZone);
+    }
+    @finally {
+     free(fmtBuffer);
+    }
+    return result;
+}
+
 NSString *NSReadStringInString(NSString *aString, NSCharacterSet *characterSet, NSUInteger position, NSUInteger maxLength, NSUInteger *endPosition)
 {
     NSMutableString *resultString = [NSMutableString stringWithCapacity:maxLength];
@@ -1039,10 +1063,10 @@ NSInteger NSReadIntegerInString(NSString *aString, NSCharacterSet *characterSet,
 // might as well use the same code since they're the exact same formatting specifiers
 // ok. we need at minimum the year. everything else is optional.
 // weekday information is useless.
-NSDate *NSDateWithStringDateFormatLocale(NSString *string, NSString *format, NSDictionary *locale, NSTimeZone *timeZone) {
+static NSDate *dateWithStringDateFormatCharacters(NSString *string, NSString *format, unichar *fmtBuffer, NSUInteger fmtLength, NSDictionary *locale, NSTimeZone *timeZone) {
     NSScanner       *scanner = [NSScanner scannerWithString:string];
-    NSUInteger         currentPosition,fmtLength=[format length];
-    unichar          fmtBuffer[fmtLength],unicode;
+    NSUInteger         currentPosition;
+    unichar          unicode;
     NSInteger		     years = NSNotFound, months = NSNotFound, days = NSNotFound, hours = NSNotFound, minutes = NSNotFound, seconds = NSNotFound, milliseconds = NSNotFound;
     NSInteger		     AMPMMultiplier = 0;
     NSTimeInterval   adjustment = 0;
@@ -1314,4 +1338,25 @@ NSDate *NSDateWithStringDateFormatLocale(NSString *string, NSString *format, NSD
 
     date = [[[NSDate allocWithZone:NULL] initWithTimeIntervalSinceReferenceDate:timeInterval] autorelease];
     return date;
+}
+
+/* Minkar: the format's characters go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the format. */
+NSDate *NSDateWithStringDateFormatLocale(NSString *string, NSString *format, NSDictionary *locale, NSTimeZone *timeZone) {
+    NSUInteger fmtLength = [format length];
+    unichar    stackBuffer[NSScratchSmallCharacters];
+    unichar   *fmtBuffer = NSScratchAllocate(stackBuffer, sizeof(stackBuffer), fmtLength, sizeof(unichar));
+    NSDate    *result;
+
+    if (fmtBuffer == stackBuffer)
+        return dateWithStringDateFormatCharacters(string, format, fmtBuffer, fmtLength, locale, timeZone);
+    if (fmtBuffer == NULL)
+        NSScratchRaiseNoMemory(fmtLength);
+    @try {
+        result = dateWithStringDateFormatCharacters(string, format, fmtBuffer, fmtLength, locale, timeZone);
+    }
+    @finally {
+        free(fmtBuffer);
+    }
+    return result;
 }

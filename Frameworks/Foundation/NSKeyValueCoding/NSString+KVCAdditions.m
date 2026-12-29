@@ -7,6 +7,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import "NSString+KVCAdditions.h"
+#import "../NSScratchMemory.h"
 #include <ctype.h>
 
 @implementation NSString (KVCPrivateAdditions)
@@ -27,9 +28,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 // KVO and KVC can not share the path splitting code:
 // Strangely, KVO will observe a key when specified capitalized
 // Even stranger, KVC will treat such a key or path as undefined 
-NSString *_NSKVOSplitKeyPath(NSString *path,NSString **restOfPath){
-   NSInteger dot,length=[path length];
-   unichar   buffer[length];
+static NSString *splitKeyPathCharacters(NSString *path,unichar *buffer,NSInteger length,NSString **restOfPath){
+   NSInteger dot;
    
    [path getCharacters:buffer];
    
@@ -52,6 +52,29 @@ NSString *_NSKVOSplitKeyPath(NSString *path,NSString **restOfPath){
 #endif
     
    return [NSString stringWithCharacters:buffer length:dot];
+}
+
+/* Minkar: the path's characters go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the path,
+   which runs past a thread's stack for a key path of hundreds of
+   thousands of characters (one taken from a document). */
+NSString *_NSKVOSplitKeyPath(NSString *path,NSString **restOfPath){
+   NSUInteger length=[path length];
+   unichar    stackBuffer[NSScratchSmallCharacters];
+   unichar   *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),length,sizeof(unichar));
+   NSString  *result;
+
+   if(buffer==stackBuffer)
+    return splitKeyPathCharacters(path,buffer,length,restOfPath);
+   if(buffer==NULL)
+    NSScratchRaiseNoMemory(length);
+   @try {
+    result=splitKeyPathCharacters(path,buffer,length,restOfPath);
+   }
+   @finally {
+    free(buffer);
+   }
+   return result;
 }
 
 -(void)_KVC_partBeforeDot:(NSString**)before afterDot:(NSString**)after;

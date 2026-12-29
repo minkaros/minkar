@@ -48,6 +48,13 @@ static void evaluate(void *info,const O2Float *input,O2Float *output) {
     return nil;
    }
    
+   /* Minkar: as many outputs as Range has pairs: what evaluates the
+      function makes room for those, and a longer C0 wrote past them (a
+      shading's colour on the stack). */
+   if(_rangeCount!=0 && _rangeCount!=2*_C0Count){
+    [self dealloc];
+    return nil;
+   }
    _N=N;
 
    if(_rangeCount==0){

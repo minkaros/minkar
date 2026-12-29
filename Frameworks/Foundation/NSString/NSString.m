@@ -62,6 +62,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSString_unicode.h"
 #import "NSString_unicodePtr.h"
 #import "NSString_defaultEncoding.h"
+#import "../NSScratchMemory.h"
 
 extern BOOL NSObjectIsKindOfClass(id object,Class kindOf);
 
@@ -584,27 +585,32 @@ static inline BOOL isNumChar(unichar c)
 }
 
 
+/* Minkar: the digits' value as atoi gave it for their copy, which was a
+   stack array as long as the rest of the string: strtol's, LONG_MAX when
+   it does not fit, then as an int. */
 static inline unsigned uctoi(unichar *c, NSUInteger *len)
 {
     NSUInteger i = 0;
     NSUInteger n = *len;
-    char num[n + 1];
+    unsigned long value = 0;
 
     while (i < n && isNumChar(c[i])) {
-        num[i] = c[i];
+        unsigned long digit = c[i] - '0';
+
+        if (value > (LONG_MAX - digit) / 10)
+            value = LONG_MAX;
+        else
+            value = value * 10 + digit;
         i++;
     }
-    num[i] = '\0';
     *len = i;
-    return atoi(num);
+    return (int)(long)value;
 }
 
 
-static NSComparisonResult compareWithOptions(NSString *self,NSString *other,NSStringCompareOptions options,NSRange range){
+static inline NSComparisonResult compareCharacters(NSString *self,NSString *other,NSStringCompareOptions options,NSRange range,unichar *selfBuf,unichar *otherBuf,NSUInteger otherLength){
    NSUInteger i,j,il,jl;
-   NSUInteger otherLength=[other length];
    int      numResult;
-   unichar  selfBuf[range.length],otherBuf[otherLength];
 
    [self getCharacters:selfBuf range:range];
    [other getCharacters:otherBuf];
@@ -617,8 +623,10 @@ static NSComparisonResult compareWithOptions(NSString *self,NSString *other,NSSt
    if(options&NSNumericSearch) {
     for(i=0,j=0;i<range.length && j<otherLength;i++,j++) {
      if(isNumChar(selfBuf[i]) && isNumChar(otherBuf[j])) {
-      il=range.length;
-      jl=otherLength;
+      /* Minkar: what is left of each string, not its whole length: the
+         digits were read on past the end of the buffer. */
+      il=range.length-i;
+      jl=otherLength-j;
       numResult=uctoi(&selfBuf[i],&il)-uctoi(&otherBuf[j],&jl);
       if(numResult<0)
        return NSOrderedAscending;
@@ -626,12 +634,22 @@ static NSComparisonResult compareWithOptions(NSString *self,NSString *other,NSSt
        return NSOrderedDescending;
       i+=il;
       j+=jl;
+      /* Minkar: a number that ends either string leaves nothing to read
+         after it; what is left decides, below. It read the character past
+         the end, outside the buffer. */
+      if(i>=range.length || j>=otherLength)
+       break;
      }
      if(selfBuf[i]<otherBuf[j])
       return NSOrderedAscending;
      else if(selfBuf[i]>otherBuf[j])
       return NSOrderedDescending;
     }
+    /* Minkar: the string with something left is the greater one. The same
+       number can take more characters in one string than in the other
+       ("a07" and "a7x"), so the whole lengths do not tell. */
+    if((i<range.length)!=(j<otherLength))
+     return (i<range.length)?NSOrderedDescending:NSOrderedAscending;
    }
    else {
    for(i=0;i<range.length && i<otherLength;i++)
@@ -645,6 +663,32 @@ static NSComparisonResult compareWithOptions(NSString *self,NSString *other,NSSt
     return NSOrderedSame;
 
    return (i<otherLength)?NSOrderedAscending:NSOrderedDescending;
+}
+
+/* Minkar: both strings' characters go through small fixed buffers, or the
+   heap when they are more; they were stack arrays as long as them. */
+static NSComparisonResult compareWithOptions(NSString *self,NSString *other,NSStringCompareOptions options,NSRange range){
+   NSUInteger otherLength=[other length];
+   unichar    stackSelf[NSScratchSmallCharacters],stackOther[NSScratchSmallCharacters];
+   unichar   *selfBuf=NSScratchAllocate(stackSelf,sizeof(stackSelf),range.length,sizeof(unichar));
+   unichar   *otherBuf=NSScratchAllocate(stackOther,sizeof(stackOther),otherLength,sizeof(unichar));
+   NSComparisonResult result;
+
+   if(selfBuf==stackSelf && otherBuf==stackOther)
+    return compareCharacters(self,other,options,range,selfBuf,otherBuf,otherLength);
+   if(selfBuf==NULL || otherBuf==NULL){
+    NSScratchFree(selfBuf,stackSelf);
+    NSScratchFree(otherBuf,stackOther);
+    NSScratchRaiseNoMemory(MAX(range.length,otherLength));
+   }
+   @try {
+    result=compareCharacters(self,other,options,range,selfBuf,otherBuf,otherLength);
+   }
+   @finally {
+    NSScratchFree(selfBuf,stackSelf);
+    NSScratchFree(otherBuf,stackOther);
+   }
+   return result;
 }
 
 // Several methods below are CoreFoundation's string functions on a copy of
@@ -950,7 +994,10 @@ static inline void reverseString(unichar *buf, NSUInteger len) {
 
     NSUInteger length=[self length];
     NSUInteger patlength=[pattern length];
-    NSInteger      next[patlength+1];
+    // Minkar: the pattern's table, small on the stack, on the heap when the
+    // pattern is long; it was a stack array as long as the pattern. Nothing
+    // that can raise runs while it is held.
+    NSInteger  stackNext[32],*next;
     
     if(patlength==0) {
         return NSMakeRange(NSNotFound,0);
@@ -980,9 +1027,16 @@ static inline void reverseString(unichar *buf, NSUInteger len) {
         range.location = length - (range.location + range.length);
     }
     
+    next = NSScratchAllocate(stackNext, sizeof(stackNext), patlength + 1, sizeof(NSInteger));
+    if(next == NULL) {
+        NSZoneFree(NULL, buffer);
+        NSZoneFree(NULL, patbuffer);
+        NSScratchRaiseNoMemory(patlength + 1);
+    }
     computeNext(next,patbuffer,patlength);
     
     NSRange foundRange = rangeOfPatternNext(buffer,patbuffer,next,patlength,range);
+    NSScratchFree(next, stackNext);
     if(options & NSAnchoredSearch && foundRange.location != 0) {
         NSZoneFree(NULL, buffer);
         NSZoneFree(NULL, patbuffer);
@@ -1485,25 +1539,8 @@ static NSString *NSStringMapCase(NSString *self, int mapping) {
    return [[[NSString alloc] initWithCharactersNoCopy:unicode length:totalLength freeWhenDone:YES] autorelease];
 }
 
--(NSArray *)componentsSeparatedByString:(NSString *)pattern {
-    NSMutableArray *result=[NSMutableArray array];
-    NSUInteger        length=[self length];
-    unichar        *buffer;
-    unichar        *patbuffer;
-    NSUInteger        patlength=[pattern length];
-    NSInteger             next[patlength+1];
-    NSRange         search=NSMakeRange(0,length),where;
-    
-    if (length == 0) {
-        [result addObject:self];
-        return result;
-    }
-    
-    buffer=NSZoneMalloc(NULL,sizeof(unichar)*length);
-    patbuffer=NSZoneMalloc(NULL,sizeof(unichar)*patlength+1);
-    
-    [self getCharacters:buffer];
-    [pattern getCharacters:patbuffer];
+static inline NSRange separateComponents(NSString *self,NSMutableArray *result,unichar *buffer,unichar *patbuffer,NSInteger *next,NSUInteger patlength,NSUInteger length) {
+    NSRange search=NSMakeRange(0,length),where;
     
     computeNext(next,patbuffer,patlength);
     
@@ -1518,6 +1555,47 @@ static NSString *NSStringMapCase(NSString *self, int mapping) {
             search.length=length-search.location;
         }
     }while(where.length>0);
+    return search;
+}
+
+-(NSArray *)componentsSeparatedByString:(NSString *)pattern {
+    NSMutableArray *result=[NSMutableArray array];
+    NSUInteger        length=[self length];
+    unichar        *buffer;
+    unichar        *patbuffer;
+    NSUInteger        patlength=[pattern length];
+    // Minkar: the pattern's table, small on the stack, on the heap when the
+    // pattern is long; it was a stack array as long as the pattern.
+    NSInteger         stackNext[32],*next;
+    NSRange         search=NSMakeRange(0,length);
+    
+    if (length == 0) {
+        [result addObject:self];
+        return result;
+    }
+    
+    buffer=NSZoneMalloc(NULL,sizeof(unichar)*length);
+    patbuffer=NSZoneMalloc(NULL,sizeof(unichar)*patlength+1);
+    
+    [self getCharacters:buffer];
+    [pattern getCharacters:patbuffer];
+    
+    next=NSScratchAllocate(stackNext,sizeof(stackNext),patlength+1,sizeof(NSInteger));
+    if(next==stackNext)
+     search=separateComponents(self,result,buffer,patbuffer,next,patlength,length);
+    else if(next==NULL){
+     NSZoneFree(NULL,buffer);
+     NSZoneFree(NULL,patbuffer);
+     NSScratchRaiseNoMemory(patlength+1);
+    }
+    else {
+     @try {
+      search=separateComponents(self,result,buffer,patbuffer,next,patlength,length);
+     }
+     @finally {
+      free(next);
+     }
+    }
     
     NSZoneFree(NULL,buffer);
     NSZoneFree(NULL,patbuffer);
@@ -1957,8 +2035,14 @@ static NSString *NSStringMapCase(NSString *self, int mapping) {
     if (data) {
         NSUInteger length = [data length], resultLength = 0;
         const unsigned char* buffer = [data bytes];
-        unsigned char result[length*3];
+        // Minkar: the escaped bytes, in a small fixed buffer, or the heap
+        // when there are more; they were a stack array three times as long
+        // as the text.
+        unsigned char stackResult[NSScratchSmallCharacters * 3];
+        unsigned char *result = NSScratchAllocate(stackResult, sizeof(stackResult), length, 3);
         
+        if (result == NULL)
+            NSScratchRaiseNoMemory(length);
         for(NSUInteger i=0;i<length;i++){
             char code=buffer[i];
             
@@ -1973,7 +2057,16 @@ static NSString *NSStringMapCase(NSString *self, int mapping) {
                 result[resultLength++]=code;
             }
         }
-        string = [[[NSString alloc] initWithBytes:result length:resultLength encoding:NSASCIIStringEncoding] autorelease];
+        if (result == stackResult)
+            string = [[[NSString alloc] initWithBytes:result length:resultLength encoding:NSASCIIStringEncoding] autorelease];
+        else {
+            @try {
+                string = [[[NSString alloc] initWithBytes:result length:resultLength encoding:NSASCIIStringEncoding] autorelease];
+            }
+            @finally {
+                free(result);
+            }
+        }
     }
     return string;
 }

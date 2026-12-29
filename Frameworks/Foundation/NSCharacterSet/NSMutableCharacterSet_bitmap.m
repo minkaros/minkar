@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSData.h>
 #import <Foundation/NSException.h>
 #import "NSMutableCharacterSet_bitmap.h"
+#import "../NSScratchMemory.h"
 
 @implementation NSMutableCharacterSet_bitmap
 
@@ -48,14 +49,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return self;
 }
 
+/* Minkar: the string's characters are read in blocks; they were a stack
+   array as long as the string. Each character is set on its own, so the
+   set is the same. */
 -initWithString:(NSString *)string {
-   NSUInteger i,length=[string length];
-   unichar    buffer[length];
+   NSUInteger i,length=[string length],location,piece;
+   unichar    buffer[NSScratchSmallCharacters];
    
-   [string getCharacters:buffer];
+   for(location=0;location<length;location+=piece){
+    piece=MIN(length-location,(NSUInteger)NSScratchSmallCharacters);
+    [string getCharacters:buffer range:NSMakeRange(location,piece)];
    
-   for(i=0;i<length;i++)
-    bitmapSet(_bitmap,buffer[i]);
+    for(i=0;i<piece;i++)
+     bitmapSet(_bitmap,buffer[i]);
+   }
    
    return self;
 }
@@ -69,14 +76,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return self;
 }
 
+/* Minkar: in blocks, as initWithString:. */
 -(void)addCharactersInString:(NSString *)string {
-   NSUInteger i,length=[string length];
-   unichar  unicode[length];
+   NSUInteger i,length=[string length],location,piece;
+   unichar  unicode[NSScratchSmallCharacters];
 
-   [string getCharacters:unicode];
+   for(location=0;location<length;location+=piece){
+    piece=MIN(length-location,(NSUInteger)NSScratchSmallCharacters);
+    [string getCharacters:unicode range:NSMakeRange(location,piece)];
 
-   for(i=0;i<length;i++)
-    bitmapSet(_bitmap,unicode[i]);
+    for(i=0;i<piece;i++)
+     bitmapSet(_bitmap,unicode[i]);
+   }
 }
 
 -(void)addCharactersInRange:(NSRange)range {
@@ -98,14 +109,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
      bitmapSet(_bitmap,code);
 }
 
+/* Minkar: in blocks, as initWithString:. */
 -(void)removeCharactersInString:(NSString *)string {
-   NSUInteger i,length=[string length];
-   unichar  unicode[length];
+   NSUInteger i,length=[string length],location,piece;
+   unichar  unicode[NSScratchSmallCharacters];
 
-   [string getCharacters:unicode];
+   for(location=0;location<length;location+=piece){
+    piece=MIN(length-location,(NSUInteger)NSScratchSmallCharacters);
+    [string getCharacters:unicode range:NSMakeRange(location,piece)];
 
-   for(i=0;i<length;i++)
-    bitmapClear(_bitmap,unicode[i]);
+    for(i=0;i<piece;i++)
+     bitmapClear(_bitmap,unicode[i]);
+   }
 }
 
 -(void)removeCharactersInRange:(NSRange)range {

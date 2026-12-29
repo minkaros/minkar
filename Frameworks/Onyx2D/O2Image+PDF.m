@@ -81,107 +81,67 @@ const char *O2ImageNameWithIntent(O2ColorRenderingIntent intent){
         [[result mutableData] appendData:(NSData *)dctData];
         CFRelease(dctData);
     } else {
-#define CHUNK 65536
-        
-        // Input buffer for image data
-        uint8_t in[CHUNK + 3]; // CHUNK size + some additional room for rgb
-        int idx = 0;
-        
-#if ZLIB_PRESENT
-        // Put ZLIB compressed data in the PDF, using a DCTDecode filter
-        [dictionary setNameForKey:"Filter" value:"FlateDecode"];
-        
-        // allocate deflate state
-        unsigned have;
-        z_stream strm;
-        strm.zalloc = Z_NULL;
-        strm.zfree = Z_NULL;
-        strm.opaque = Z_NULL;
-        
-        deflateInit(&strm, 9);
-        
-        // Compressed output buffer
-        uint8_t out[CHUNK + 3];
-#else
-        // No compression : out buffer = in buffer
-        uint8_t *out = in;
-#endif
-        
-        const void *bytes = [self directBytes];
-        
-        /* FIX, generate soft mask for alpha data
-         [dictionary setObjectForKey:"SMask" value:[softMask encodeReferenceWithContext:context]];
-         */
-        
-        // It would be nice if jpg data would stay jpg data (instead of an uncompress stream), as it does
-        // with Quartz and CGImage
-        
-        // Export RGB bytes, without the alpha data, in the expected order
-        // TODO : support non 32 bits pixels, respect the premultiplied state, non-RGB pixels...
-        const uint8_t *ptr = bytes;
+        /* Minkar: the samples as the image has them when they are already
+           as a PDF image's are (components of the colour space, no alpha):
+           its rows copied. Otherwise only pixels of three or four bytes
+           are converted to RGB, as they were, and the image is written
+           as DeviceRGB of 8 bits. The conversion read three bytes at each
+           pixel whatever its size: a grey image's last row was read two
+           bytes past its end, and its RGB was written as grey. Nothing
+           is read past the image's bytes. */
+        const uint8_t *bytes = [self directBytes];
+        NSUInteger     available = (bytes != NULL) ? _directLength : 0;
+        NSMutableData *samples = [NSMutableData data];
         int alphaInfo = _bitmapInfo & kO2BitmapAlphaInfoMask;
         BOOL hasAlpha = alphaInfo != kO2ImageAlphaNone;
         BOOL alphaFirst = alphaInfo == kO2ImageAlphaPremultipliedFirst || alphaInfo == kO2ImageAlphaFirst || alphaInfo == kO2ImageAlphaNoneSkipFirst;
         BOOL alphaLast = hasAlpha && (alphaFirst == NO);
         BOOL bigEndian = _bitmapInfo & kO2BitmapByteOrder32Big;
         BOOL littleEndian = bigEndian == NO;
-        int bytesPerPixel = _bitsPerPixel/8;
-        for (int i = 0; i < _height; i++, ptr += _bytesPerRow) {
-            const uint8_t *linePtr = ptr;
-            for (int j = 0; j < _width; j++, linePtr += bytesPerPixel) {
-                const uint8_t *pixelPtr = linePtr;
-                /*
-                 AlphaFirst => The Alpha channel is next to the Red channel
-                 (ARGB and BGRA are both Alpha First formats)
-                 AlphaLast => The Alpha channel is next to the Blue channel
-                 (RGBA and ABGR are both Alpha Last formats)
-                 
-                 LittleEndian => Blue comes before Red
-                 (BGRA and ABGR are Little endian formats)
-                 BigEndian => Red comes before Blue
-                 (ARGB and RGBA are Big endian formats).
-                 */
-                uint8_t r = 0, g = 0, b = 0;
-                if ((alphaFirst && bigEndian) || (alphaLast && littleEndian)) {
-                    // Skip the alpha
-                    ++pixelPtr;
-                }
-                if (bigEndian) {
-                    r = *pixelPtr++;
-                    g = *pixelPtr++;
-                    b = *pixelPtr++;
-                } else {
-                    b = *pixelPtr++;
-                    g = *pixelPtr++;
-                    r = *pixelPtr++;
-                }
-                in[idx++] = r;
-                in[idx++] = g;
-                in[idx++] = b;
-                BOOL flush = (i == _height - 1 && j == _width - 1) || (idx > CHUNK);
-                if (flush) {
-#if ZLIB_PRESENT
-                    strm.avail_in = idx;
-                    flush = ((i == _height - 1 && j == _width - 1)) ? Z_FINISH : Z_NO_FLUSH;
-                    strm.next_in = in;
-                    
-                    // run deflate() on input until the output buffer is not full
-                    do {
-                        strm.avail_out = idx;
-                        strm.next_out = out;
-                        deflate(&strm, flush); 
-                        have = idx - strm.avail_out;
-                        [[result mutableData] appendBytes:out length: have];
-                    } while (strm.avail_out == 0);
-#else
-                    [[result mutableData] appendBytes:out length: idx];
-#endif
-                    idx = 0;
+        size_t components = (_isMask || _colorSpace == nil) ? 1 : O2ColorSpaceGetNumberOfComponents(_colorSpace);
+        size_t rowLength = ((size_t)_width * _bitsPerPixel + 7) / 8;
+
+        if (!hasAlpha && _bitsPerPixel == _bitsPerComponent * components) {
+            for (size_t i = 0; i < _height && (size_t)i * _bytesPerRow + rowLength <= available; i++)
+                [samples appendBytes:bytes + i * _bytesPerRow length:rowLength];
+        } else if (_bitsPerPixel == 24 || _bitsPerPixel == 32) {
+            int bytesPerPixel = _bitsPerPixel / 8;
+            uint8_t rgb[3];
+
+            O2Float identity[6] = { 0, 1, 0, 1, 0, 1 };
+
+            [dictionary setNameForKey:"ColorSpace" value:"DeviceRGB"];
+            [dictionary setIntegerForKey:"BitsPerComponent" value:8];
+            if (_decode != NULL)
+                [dictionary setObjectForKey:"Decode" value:[O2PDFArray pdfArrayWithNumbers:identity count:6]];
+            for (size_t i = 0; i < _height && (size_t)i * _bytesPerRow + rowLength <= available; i++) {
+                const uint8_t *linePtr = bytes + i * _bytesPerRow;
+
+                for (size_t j = 0; j < _width; j++, linePtr += bytesPerPixel) {
+                    const uint8_t *pixelPtr = linePtr;
+
+                    if (bytesPerPixel == 4 && ((alphaFirst && bigEndian) || (alphaLast && littleEndian)))
+                        ++pixelPtr; // Skip the alpha, which three bytes have no room for
+                    if (bigEndian) {
+                        rgb[0] = pixelPtr[0]; rgb[1] = pixelPtr[1]; rgb[2] = pixelPtr[2];
+                    } else {
+                        rgb[2] = pixelPtr[0]; rgb[1] = pixelPtr[1]; rgb[0] = pixelPtr[2];
+                    }
+                    [samples appendBytes:rgb length:3];
                 }
             }
         }
 #if ZLIB_PRESENT
-        deflateEnd(&strm);
+        uLongf length = compressBound([samples length]);
+        NSMutableData *compressed = [NSMutableData dataWithLength:length];
+
+        if (compress2([compressed mutableBytes], &length, [samples bytes], [samples length], 9) == Z_OK) {
+            [dictionary setNameForKey:"Filter" value:"FlateDecode"];
+            [[result mutableData] appendBytes:[compressed bytes] length:length];
+        } else
+            [[result mutableData] appendData:samples];
+#else
+        [[result mutableData] appendData:samples];
 #endif
     }
 	return [context encodeIndirectPDFObject:result];
@@ -189,8 +149,17 @@ const char *O2ImageNameWithIntent(O2ColorRenderingIntent intent){
 
 
 
+/* Minkar: a soft mask is a grayscale image that masks another (ISO
+   32000-1, 11.6.5.3); its own SMask has no meaning there and is not read.
+   An SMask naming its own image, or a chain of them, recursed without end
+   and ran out of stack. */
+static O2Image *O2ImageCreateWithPDFStream(O2PDFStream *stream,BOOL readSoftMask);
+
 +(O2Image *)imageWithPDFObject:(O2PDFObject *)object {
-   O2PDFStream     *stream=(O2PDFStream *)object;
+   return O2ImageCreateWithPDFStream((O2PDFStream *)object,YES);
+}
+
+static O2Image *O2ImageCreateWithPDFStream(O2PDFStream *stream,BOOL readSoftMask) {
    O2PDFDictionary *dictionary=[stream dictionary];
    O2PDFInteger width;
    O2PDFInteger height;
@@ -275,15 +244,18 @@ const char *O2ImageNameWithIntent(O2ColorRenderingIntent intent){
    if(![dictionary getBooleanForKey:"Interpolate" value:&interpolate])
     interpolate=NO;
     
-   if([dictionary getStreamForKey:"SMask" value:&softMaskStream]){
-    softMask=[self imageWithPDFObject:softMaskStream];
+   if(readSoftMask && [dictionary getStreamForKey:"SMask" value:&softMaskStream]){
+    softMask=O2ImageCreateWithPDFStream(softMaskStream,NO);
    }
     
     int               bitsPerPixel=componentsPerPixel*bitsPerComponent;
     size_t            rowLength=((size_t)width*bitsPerPixel+7)/8;
 
-   /* O2Image counts its bytes in an int. */
-   if(rowLength>(size_t)INT_MAX/height){
+   /* At most 2^28 pixels and 256 MiB of samples, as a stream decodes to at
+      most (O2zlib.m): an image with less data than its size was given a
+      block of its size, 65535 x 65535 in RGB being 12 GiB. A mask has one
+      bit a pixel (ISO 32000-1, 8.9.6.2). */
+   if(rowLength>(size_t)256*1024*1024/height || (int64_t)width*height>(1<<28) || (isImageMask && bitsPerComponent!=1)){
     O2PDFError(__FILE__,__LINE__,@"Image too large, %d x %d of %d bits a pixel",width,height,bitsPerPixel);
     if(decode!=NULL)
      NSZoneFree(NULL,decode);

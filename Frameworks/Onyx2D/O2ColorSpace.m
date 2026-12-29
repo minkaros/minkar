@@ -162,9 +162,12 @@ O2ColorSpaceModel O2ColorSpaceGetModel(O2ColorSpaceRef self) {
 }
 
 -(BOOL)isEqualToColorSpace:(O2ColorSpaceRef)otherX {
-   O2ColorSpace_indexed *other=(O2ColorSpace_indexed *)other;
-   if(self->_type!=other->_type)
+   /* Minkar: the other space, not the uninitialized pointer being declared
+      (it was read in place of the argument). Only an indexed space has
+      the indexed type, so the cast after the check is to its class. */
+   if(otherX==NULL || self->_type!=O2ColorSpaceGetModel(otherX) || ![otherX isKindOfClass:[O2ColorSpace_indexed class]])
     return NO;
+   O2ColorSpace_indexed *other=(O2ColorSpace_indexed *)otherX;
     
    if(![self->_base isEqualToColorSpace:other->_base])
     return NO;

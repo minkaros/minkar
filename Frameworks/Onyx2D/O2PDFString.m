@@ -88,11 +88,13 @@ const unsigned char *O2PDFStringGetBytePtr(O2PDFStringRef string) {
 }
 
 -(NSString *)description {
-   char s[_length+1];
-   
-   strncpy(s,(const char *)_bytes,_length);
-   s[_length]='\0';
-   return [NSString stringWithFormat:@"<%@ %s>",object_getClass(self),s];
+   /* Minkar: the bytes up to the first zero, as before, from the heap,
+      not a stack array as long as the string (the errors of a bad file
+      describe its objects). */
+   size_t n=strnlen((const char *)_bytes,_length);
+   NSString *text=[[[NSString alloc] initWithBytes:_bytes length:n encoding:NSISOLatin1StringEncoding] autorelease];
+
+   return [NSString stringWithFormat:@"<%@ %@>",object_getClass(self),text];
 }
 
 @end

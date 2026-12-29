@@ -28,6 +28,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSKVCCollectionProxy.h"
 #import "NSString+KVCAdditions.h"
 #import "NSKeyValueObserving-Private.h"
+#import "../NSScratchMemory.h"
 
 NSString *const NSUndefinedKeyException = @"NSUnknownKeyException";
 
@@ -222,20 +223,10 @@ NSString *const NSUndefinedKeyException = @"NSUnknownKeyException";
 #pragma mark Primary methods
 
 
-- (id)valueForKey: (NSString*)key
+static id valueForKeyWithBuffers(id self, NSString *key, const char *keyCString, char *selBuffer, char *keyname)
 {
-    if (!key) {
-        id value = [self valueForUndefinedKey:nil];
-        return value;
-    }
-
-    const char *keyCString = [key UTF8String];
     SEL sel;
 
-    size_t keyCStringLength = strlen(keyCString);
-    char *selBuffer = __builtin_alloca(keyCStringLength + 6);
-
-    char *keyname = __builtin_alloca(keyCStringLength + 1);
     strcpy(keyname, keyCString);
     if (keyname[0] != '\0')
         keyname[0] = toupper(keyname[0]);
@@ -282,14 +273,43 @@ NSString *const NSUndefinedKeyException = @"NSUnknownKeyException";
     return value;
 }
 
-
--(void)setValue:(id)value forKey:(NSString *)key
+/* Minkar: the selector's and the key's buffers go through a small fixed
+   buffer, or the heap for a longer key; they were two alloca()s as long as
+   the key, which runs past a thread's stack for a key of hundreds of
+   thousands of characters (valueForKeyPath: or a binding with a path
+   taken from a document). */
+- (id)valueForKey: (NSString*)key
 {
-    NSUInteger cStringLength = [key length];
-    char keyCString[cStringLength + 1];
-    char uppercaseKeyCString[cStringLength + 1];
-    char check[cStringLength + 10]; // needs to accomodate key and set/_set: stuff
+    if (!key) {
+        id value = [self valueForUndefinedKey:nil];
+        return value;
+    }
 
+    const char *keyCString = [key UTF8String];
+    size_t keyCStringLength = strlen(keyCString), count;
+    char stackBuffer[256];
+    char *buffer = NULL;
+    id result;
+
+    // keyCStringLength + 6 for the selector, + 1 for the key's name.
+    if (NSScratchAdd(keyCStringLength, keyCStringLength, &count) && NSScratchAdd(count, 7, &count))
+        buffer = NSScratchAllocate(stackBuffer, sizeof(stackBuffer), count, 1);
+    if (buffer == stackBuffer)
+        return valueForKeyWithBuffers(self, key, keyCString, buffer, buffer + keyCStringLength + 6);
+    if (buffer == NULL)
+        NSScratchRaiseNoMemory(keyCStringLength);
+    @try {
+        result = valueForKeyWithBuffers(self, key, keyCString, buffer, buffer + keyCStringLength + 6);
+    }
+    @finally {
+        free(buffer);
+    }
+    return result;
+}
+
+
+static void setValueForKeyWithBuffers(id self, id value, NSString *key, char *keyCString, char *uppercaseKeyCString, char *check)
+{
     [key getCString:keyCString];
     strcpy(uppercaseKeyCString, keyCString);
     uppercaseKeyCString[0] = toupper(uppercaseKeyCString[0]);
@@ -352,6 +372,40 @@ NSString *const NSUndefinedKeyException = @"NSUnknownKeyException";
     [self setValue:value forUndefinedKey:key];
     if (shouldNotify) {
         [self didChangeValueForKey:key];
+    }
+}
+
+/* Minkar: the key's C string, its capitalized form and the names built
+   from it go through one buffer, of 256 bytes on the stack for an ordinary
+   key and on the heap for a longer one; they were three stack arrays as
+   long as the key, which runs past a thread's stack for a key of hundreds
+   of thousands of characters (setValuesForKeysWithDictionary: with a
+   dictionary read from a document). Each has room for the key at up to 3
+   bytes a character, as the default C string encoding (UTF-8) needs.
+   getCString: writes one byte a character today and raises
+   NSCharacterConversionException for a character past 255, so that room is
+   only kept for when that conversion writes UTF-8. */
+-(void)setValue:(id)value forKey:(NSString *)key
+{
+    NSUInteger cStringLength = [key length];
+    size_t bytes, count;
+    char stackBuffer[256];
+    char *buffer = NULL;
+
+    if (!__builtin_mul_overflow(cStringLength, (size_t)3, &bytes) && NSScratchAdd(bytes, bytes, &count) &&
+        NSScratchAdd(count, bytes, &count) && NSScratchAdd(count, 12, &count))
+        buffer = NSScratchAllocate(stackBuffer, sizeof(stackBuffer), count, 1);
+    if (buffer == stackBuffer) {
+        setValueForKeyWithBuffers(self, value, key, buffer, buffer + bytes + 1, buffer + 2 * (bytes + 1));
+        return;
+    }
+    if (buffer == NULL)
+        NSScratchRaiseNoMemory(cStringLength);
+    @try {
+        setValueForKeyWithBuffers(self, value, key, buffer, buffer + bytes + 1, buffer + 2 * (bytes + 1));
+    }
+    @finally {
+        free(buffer);
     }
 }
 

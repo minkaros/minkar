@@ -21,6 +21,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSGraphics.h>
 #import <AppKit/NSRaise.h>
 #import <objc/message.h>
+#import "NSScratchBuffer.h"
 
 /* objc4's runtime ABI, not in its public headers. */
 extern id objc_storeWeakOrNil(id *location,id object);
@@ -118,22 +119,34 @@ static id nextOf(NSResponder *self) {
  
      if([string length]>0){ // FIX THIS IN APPKIT shouldnt get 0 length 
 
-      unsigned j,length=[string length];
-      unichar  buffer[length];
-		
-      [string getCharacters:buffer];
-      for(j=0;j<length;j++){
-       unichar check=buffer[j];
+      /* The event's characters (a key's few, or a long text an event was
+         made with): a stack array that long ran past a thread's stack. A
+         key's stay on the stack, more go to the heap; without room nothing
+         is inserted. */
+      NSUInteger j,length=[string length];
+      unichar    small[64];
+      unichar   *buffer=NSScratchAllocate(small,sizeof(small),length,sizeof(unichar));
 
-        // Filter non char codes - Apple functions keys and ctrl chars
-       if(check>=NSUpArrowFunctionKey && check<=NSModeSwitchFunctionKey)
-        check=' ';
-       else if(check<' ')
-        check=' ';
+      if(buffer==NULL)
+       continue;
+      @try {
+       [string getCharacters:buffer];
+       for(j=0;j<length;j++){
+        unichar check=buffer[j];
 
-       buffer[j]=check;
+         // Filter non char codes - Apple functions keys and ctrl chars
+        if(check>=NSUpArrowFunctionKey && check<=NSModeSwitchFunctionKey)
+         check=' ';
+        else if(check<' ')
+         check=' ';
+
+        buffer[j]=check;
+       }
+       string=[NSString stringWithCharacters:buffer length:length];
       }
-      string=[NSString stringWithCharacters:buffer length:length];
+      @finally {
+       NSScratchFree(buffer,small);
+      }
       [self insertText:string];
      }
     }

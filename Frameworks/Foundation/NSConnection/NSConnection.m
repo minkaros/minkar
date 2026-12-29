@@ -38,6 +38,7 @@
 #import <Foundation/NSValue.h>
 #import <Foundation/NSObjCRuntime.h>
 #import "NSConnectionInternal.h"
+#import "../NSScratchMemory.h"
 #include <objc/runtime.h>
 #include <string.h>
 #include <stdlib.h>
@@ -605,11 +606,22 @@ static void encodeArgument(NSPortCoder *coder,NSArray *element,void *address) {
     [invocation setReturnValue:&value];
    }
    else if(returnType[0]!='v'){
+    /* Minkar: the signature comes from the other process, so the value
+       goes through a small fixed buffer, or the heap when it is larger;
+       it was a stack array that long. */
     NSUInteger size=[signature methodReturnLength];
-    char       buffer[size>0?size:1];
+    char       stackBuffer[64];
+    char      *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),size>0?size:1,1);
 
-    [reply decodeValueOfObjCType:returnType at:buffer];
-    [invocation setReturnValue:buffer];
+    if(buffer==NULL)
+     NSScratchRaiseNoMemory(size);
+    @try {
+     [reply decodeValueOfObjCType:returnType at:buffer];
+     [invocation setReturnValue:buffer];
+    }
+    @finally {
+     NSScratchFree(buffer,stackBuffer);
+    }
    }
 
    // What out and inout pointers point to, as the method left it.
@@ -828,11 +840,22 @@ static void encodeArgument(NSPortCoder *coder,NSArray *element,void *address) {
       [pointees addObject:(pointee!=nil)?pointee:[NSNull null]];
      }
      else {
+      /* Minkar: the argument's type is the requesting process's, so it
+         goes through a small fixed buffer, or the heap when it is larger;
+         it was a stack array that long. */
       NSUInteger size=sizeOfType(type);
-      char       buffer[size>0?size:1];
+      char       stackBuffer[64];
+      char      *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),size>0?size:1,1);
 
-      [coder decodeValueOfObjCType:type at:buffer];
-      [invocation setArgument:buffer atIndex:i];
+      if(buffer==NULL)
+       NSScratchRaiseNoMemory(size);
+      @try {
+       [coder decodeValueOfObjCType:type at:buffer];
+       [invocation setArgument:buffer atIndex:i];
+      }
+      @finally {
+       NSScratchFree(buffer,stackBuffer);
+      }
       [pointees addObject:[NSNull null]];
      }
     }
@@ -867,11 +890,22 @@ static void encodeArgument(NSPortCoder *coder,NSArray *element,void *address) {
       [reply setBycopy:NO byref:NO];
      }
      else if(returnType[0]!='v'){
+      /* Minkar: the return type is the requesting process's, so the value
+         goes through a small fixed buffer, or the heap when it is larger;
+         it was a stack array that long. */
       NSUInteger size=[[invocation methodSignature] methodReturnLength];
-      char       buffer[size>0?size:1];
+      char       stackBuffer[64];
+      char      *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),size>0?size:1,1);
 
-      [invocation getReturnValue:buffer];
-      [reply encodeValueOfObjCType:returnType at:buffer];
+      if(buffer==NULL)
+       NSScratchRaiseNoMemory(size);
+      @try {
+       [invocation getReturnValue:buffer];
+       [reply encodeValueOfObjCType:returnType at:buffer];
+      }
+      @finally {
+       NSScratchFree(buffer,stackBuffer);
+      }
      }
      for(i=2;i+1<[elements count];i++){
       NSArray       *element=[elements objectAtIndex:i+1];

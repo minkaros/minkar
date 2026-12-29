@@ -12,6 +12,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSEnumerator.h>
 #import <Foundation/NSRaise.h>
+#import "../NSScratchMemory.h"
 
 @implementation NSXMLElement
 
@@ -190,9 +191,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    NSUnimplementedMethod();
 }
 
-static void appendStringWithCharacterEntities(NSMutableString *result,NSString *string){
-   NSUInteger i,length=[string length],location=0;
-   unichar    buffer[length];
+static void appendCharactersWithCharacterEntities(NSMutableString *result,NSString *string,unichar *buffer,NSUInteger length){
+   NSUInteger i,location=0;
    
    [string getCharacters:buffer];
    
@@ -230,6 +230,29 @@ static void appendStringWithCharacterEntities(NSMutableString *result,NSString *
     NSString *chunk=[[NSString alloc] initWithCharacters:buffer+location length:i-location];
     [result appendString:chunk];
     [chunk release];
+   }
+}
+
+/* Minkar: the string's characters go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the string,
+   which runs past a thread's stack for an element that holds a long
+   text. */
+static void appendStringWithCharacterEntities(NSMutableString *result,NSString *string){
+   NSUInteger length=[string length];
+   unichar    stackBuffer[NSScratchSmallCharacters];
+   unichar   *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),length,sizeof(unichar));
+
+   if(buffer==stackBuffer){
+    appendCharactersWithCharacterEntities(result,string,buffer,length);
+    return;
+   }
+   if(buffer==NULL)
+    NSScratchRaiseNoMemory(length);
+   @try {
+    appendCharactersWithCharacterEntities(result,string,buffer,length);
+   }
+   @finally {
+    free(buffer);
    }
 }
 

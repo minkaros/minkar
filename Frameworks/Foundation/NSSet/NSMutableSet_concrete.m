@@ -11,6 +11,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSData.h>
 #import <Foundation/NSEnumerator_set.h>
 #import <Foundation/NSAutoreleasePool-private.h>
+#import "../NSScratchMemory.h"
 
 @implementation NSMutableSet_concrete
 
@@ -36,13 +37,31 @@ NSSet *NSMutableSet_concreteNewWithObjects(NSZone *zone,id *objects,
    return self;
 }
 
-NSSet *NSMutableSet_concreteNewWithArray(NSZone *zone,NSArray *array) {
-   NSUInteger count=[array count];
-   id       objects[count];
-
+static inline NSSet *newWithArrayObjects(NSZone *zone,NSArray *array,id *objects,NSUInteger count) {
    [array getObjects:objects];
 
    return NSMutableSet_concreteNewWithObjects(zone,objects,count);
+}
+
+/* Minkar: the array's objects go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the array. */
+NSSet *NSMutableSet_concreteNewWithArray(NSZone *zone,NSArray *array) {
+   NSUInteger count=[array count];
+   id         stackObjects[NSScratchSmallCount];
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   NSSet     *result;
+
+   if(objects==stackObjects)
+    return newWithArrayObjects(zone,array,objects,count);
+   if(objects==NULL)
+    NSScratchRaiseNoMemory(count);
+   @try {
+    result=newWithArrayObjects(zone,array,objects,count);
+   }
+   @finally {
+    free(objects);
+   }
+   return result;
 }
 
 -initWithCapacity:(NSUInteger)capacity {

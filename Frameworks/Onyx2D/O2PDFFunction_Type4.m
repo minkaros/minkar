@@ -204,11 +204,16 @@ static void runBlock(NSMutableArray *stack,O2PDFBlock *block){
        O2PDFFix(__FILE__,__LINE__,@"PostScript calculator operator %@",check);
        break;
 
+      /* Minkar: exch, index, pop and roll only with the operands they
+         take on the stack: with fewer they took objects before its
+         start, which raised an exception that nothing catches (exch also
+         removed the object below the pair, not the one it moved). */
       case O2PDFIdentifier_exch:{
         NSInteger count=[stack count];
         
-        [stack addObject:[stack objectAtIndex:count-2]];
-        [stack removeObjectAtIndex:count-3];
+        if(count<2)
+         return;
+        [stack exchangeObjectAtIndex:count-1 withObjectAtIndex:count-2];
        }
        break;
 
@@ -222,10 +227,14 @@ static void runBlock(NSMutableArray *stack,O2PDFBlock *block){
        [stack removeLastObject];
        
        NSInteger count=[stack count];
+       if(index<0 || index>=count)
+        return;
        [stack addObject:[stack objectAtIndex:(count-1)-index]];
        break;
 
       case O2PDFIdentifier_pop:
+       if([stack count]==0)
+        return;
        [stack removeLastObject];
        break;
 
@@ -247,6 +256,14 @@ static void runBlock(NSMutableArray *stack,O2PDFBlock *block){
        
        NSInteger stackSize=[stack count];
        
+       if(rollSize<=0 || rollSize>stackSize)
+        return;
+       /* Minkar: rolling n objects j times is rolling them j mod n times
+          (a negative j the other way round): a j of 2^31 looped two
+          thousand million times. */
+       rollCount%=rollSize;
+       if(rollCount<0)
+        rollCount+=rollSize;
        while(--rollCount>=0){
         id object=[stack objectAtIndex:stackSize-rollSize];
         [stack addObject:object];
@@ -285,7 +302,13 @@ static void evaluate(void *info,const O2Float *input,O2Float *output) {
 #define CR 13
 
 static O2PDFIdentifier O2PostScriptClassifyIdentifier(const char *bytes,unsigned length) {
-   char name[length+1];
+   /* Minkar: no operator is longer than 8 characters (truncate): a
+      longer identifier is none of them, and was copied into a stack
+      array as long as the function's. */
+   if(length>8)
+    return O2PDFIdentifierUnknown;
+
+   char name[9];
    
    strncpy(name,bytes,length);
    name[length]='\0';
@@ -554,6 +577,14 @@ NSLog(@"check=%@",check);
       break;
            
      case O2PDFObjectTypeMark_proc_open:
+       /* Minkar: blocks at most 64 inside one another: describing and
+          releasing a block goes down them by recursion, and a few bytes
+          of { nested a hundred thousand deep ran out of stack. A
+          calculator nests the blocks of a few if and ifelse. */
+       if([stack count]>=64){
+        O2PDFError(__FILE__,__LINE__,@"PS calculator blocks nested more than 64 deep");
+        return nil;
+       }
        [stack addObject:[O2PDFBlock pdfBlock]];
        break;
 

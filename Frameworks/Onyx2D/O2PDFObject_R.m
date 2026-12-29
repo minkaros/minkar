@@ -46,7 +46,10 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 -(NSString *)description {
-   return [NSString stringWithFormat:@"<%@ (%d %d) %@>",object_getClass(self),_number,_generation,[self realObject]];
+   /* Minkar: the reference only, not the object it leads to: a page whose
+      /Contents was its own catalog was logged through /Pages, /Kids and
+      /Parent for ever, until the stack ran out. */
+   return [NSString stringWithFormat:@"<%@ (%d %d R)>",object_getClass(self),_number,_generation];
 }
 
 -(void)encodeWithPDFContext:(O2PDFContext *)encoder {

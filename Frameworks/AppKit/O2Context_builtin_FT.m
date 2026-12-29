@@ -62,17 +62,25 @@ static void blendSpan(O2Context_builtin_FT *self,O2argb8u *src,O2argb8u *dst,int
    if(self->_blend_argb32f_PRE==NULL)
     return;
 
-   O2argb32f *fsrc=__builtin_alloca(length*sizeof(O2argb32f));
-   O2argb32f *fdst=__builtin_alloca(length*sizeof(O2argb32f));
-   int        i;
+   /* In pieces of a fixed size: two alloca()s as long as the span (a
+      glyph tens of thousands of pixels wide, which a text matrix gives)
+      ran past a thread's stack. A blend mode works pixel by pixel, so
+      the result is the same. */
+   enum { kBlendPiece=256 };
+   O2argb32f fsrc[kBlendPiece];
+   O2argb32f fdst[kBlendPiece];
 
-   for(i=0;i<length;i++){
-    fsrc[i]=O2argb32fInit(O2Float32FromByte(src[i].r),O2Float32FromByte(src[i].g),O2Float32FromByte(src[i].b),O2Float32FromByte(src[i].a));
-    fdst[i]=O2argb32fInit(O2Float32FromByte(dst[i].r),O2Float32FromByte(dst[i].g),O2Float32FromByte(dst[i].b),O2Float32FromByte(dst[i].a));
+   for(int start=0;start<length;start+=kBlendPiece){
+    int i,n=MIN(kBlendPiece,length-start);
+
+    for(i=0;i<n;i++){
+     fsrc[i]=O2argb32fInit(O2Float32FromByte(src[start+i].r),O2Float32FromByte(src[start+i].g),O2Float32FromByte(src[start+i].b),O2Float32FromByte(src[start+i].a));
+     fdst[i]=O2argb32fInit(O2Float32FromByte(dst[start+i].r),O2Float32FromByte(dst[start+i].g),O2Float32FromByte(dst[start+i].b),O2Float32FromByte(dst[start+i].a));
+    }
+    self->_blend_argb32f_PRE(fsrc,fdst,n);
+    for(i=0;i<n;i++)
+     src[start+i]=O2argb8uFromO2argb32f(fsrc[i]);
    }
-   self->_blend_argb32f_PRE(fsrc,fdst,length);
-   for(i=0;i<length;i++)
-    src[i]=O2argb8uFromO2argb32f(fsrc[i]);
 }
 
 /* A glyph's coverage, in the fill color, onto the surface: only what is
@@ -84,43 +92,51 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
    int            row,height=bitmap->rows;
    int            left=MAX(x,self->_vpx),right=MIN(x+width,self->_vpx+self->_vpwidth);
    int            top=self->_vpy,bottom=self->_vpy+self->_vpheight;
-   O2argb8u      *dstBuffer=__builtin_alloca(width*sizeof(O2argb8u));
-   O2argb8u      *srcBuffer=__builtin_alloca(width*sizeof(O2argb8u));
+   /* Each row in pieces of a fixed size: two alloca()s as wide as the
+      glyph's bitmap (tens of thousands of pixels with a text matrix), made
+      before it was known to fall inside, ran past a thread's stack. The
+      surface, the paint and the coverage are read by pixel, so the result
+      is the same. */
+   enum { kRowPiece=256 };
+   O2argb8u       dstBuffer[kRowPiece];
+   O2argb8u       srcBuffer[kRowPiece];
 
    if(left>=right)
     return;
 
    for(row=0;row<height;row++,y++){
-    unsigned char *coverage=bitmap->buffer+row*bitmap->pitch+(left-x);
-    int            length=right-left;
-    int            column=left;
-    O2argb8u      *dst=dstBuffer;
-    O2argb8u      *src=srcBuffer;
-    O2argb8u      *direct;
-
     if(y<top || y>=bottom)
      continue;
 
-    direct=surface->_read_argb8u(surface,column,y,dst,length);
-    if(direct!=NULL)
-     dst=direct;
+    for(int start=left;start<right;start+=kRowPiece){
+     unsigned char *coverage=bitmap->buffer+row*bitmap->pitch+(start-x);
+     int            length=MIN(kRowPiece,right-start);
+     int            column=start;
+     O2argb8u      *dst=dstBuffer;
+     O2argb8u      *src=srcBuffer;
+     O2argb8u      *direct;
 
-    while(length>0){
-     int chunk=O2PaintReadSpan_argb8u_PRE(paint,column,y,src,length);
+     direct=surface->_read_argb8u(surface,column,y,dst,length);
+     if(direct!=NULL)
+      dst=direct;
 
-     if(chunk<0)
-      chunk=-chunk;
-     else {
-      blendSpan(self,src,dst,chunk);
-      applyCoverageToSpan_lRGBA8888_PRE(dst,coverage,src,chunk);
-      if(direct==NULL)
-       O2SurfaceWriteSpan_argb8u_PRE(surface,column,y,dst,chunk);
+     while(length>0){
+      int chunk=O2PaintReadSpan_argb8u_PRE(paint,column,y,src,length);
+
+      if(chunk<0)
+       chunk=-chunk;
+      else {
+       blendSpan(self,src,dst,chunk);
+       applyCoverageToSpan_lRGBA8888_PRE(dst,coverage,src,chunk);
+       if(direct==NULL)
+        O2SurfaceWriteSpan_argb8u_PRE(surface,column,y,dst,chunk);
+      }
+      coverage+=chunk;
+      length-=chunk;
+      column+=chunk;
+      src+=chunk;
+      dst+=chunk;
      }
-     coverage+=chunk;
-     length-=chunk;
-     column+=chunk;
-     src+=chunk;
-     dst+=chunk;
     }
    }
 }
@@ -129,6 +145,10 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
    (text space, as CGContextShowGlyphsWithAdvances takes them) or else the
    font's; the text position moves as far. */
 -(void)showGlyphs:(const O2Glyph *)glyphs advances:(const O2Size *)advances count:(unsigned)count {
+   /* Minkar: no glyphs, nothing drawn and the pen where it was; they
+      were read from address 0. (No advances is the font's, below.) */
+   if(glyphs==NULL)
+    return;
 
    O2AffineTransform transform=O2ContextGetUserSpaceToDeviceSpaceTransform(self);
    O2GState         *gState=O2ContextCurrentGState(self);
@@ -143,12 +163,15 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
    O2Font_FT *font=(O2Font_FT *)gState->_font;
    FT_Face    face=[font face];
 
-   int        i;
+   unsigned   i;
    FT_Error   ftError;
    O2Surface *surface=O2ContextBuiltinTargetSurface(self);
    
    if(face==NULL){
     NSLog(@"face is NULL");
+    /* Minkar: the paint made above is let go here too: each text drawn
+       with no font kept one. */
+    O2PaintRelease(paint);
     return;
    }
 
@@ -243,16 +266,27 @@ static void drawFreeTypeBitmap(O2Context_builtin_FT *self,O2Surface *surface,FT_
     return;
    }
 
-   int     glyphAdvances[count];
-   O2Float unitsPerEm=O2FontGetUnitsPerEm(font);
-   
-   O2FontGetGlyphAdvances(font,glyphs,count,glyphAdvances);
-   
+   /* Minkar: the font's advances are summed a block at a time, in a
+      block of fixed size, in the order they were summed whole. The block
+      was a stack array of count advances, as long as the caller's text:
+      millions of glyphs ran the thread out of stack (a secondary thread's
+      512 KiB at 131072), and a count of 0 made an array of none. 256 is
+      the block's own size, 1 KiB of stack: no allocation that may fail. */
+   enum { advanceBlock=256 };
+   int     glyphAdvances[advanceBlock];
    O2Float total=0;
-   
-   for(i=0;i<count;i++)
-    total+=glyphAdvances[i];
-    
+   unsigned done;
+
+   for(done=0;done<count;){
+    unsigned block=MIN(count-done,(unsigned)advanceBlock);
+    unsigned k;
+
+    O2FontGetGlyphAdvances(font,glyphs+done,block,glyphAdvances);
+    for(k=0;k<block;k++)
+     total+=glyphAdvances[k];
+    done+=block;
+   }
+
    total=(total/O2FontGetUnitsPerEm(font))*gState->_pointSize;
    
    //FIXME: _textTransform no longer exists--are these lines still needed?

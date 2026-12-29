@@ -3,7 +3,11 @@
 #import <Onyx2D/O2PDFObject_Name.h>
 #import <Onyx2D/O2Font.h>
 #import <Onyx2D/O2Encoding.h>
+#import <Onyx2D/O2PDFArray.h>
 #import "O2PDFCharWidths.h"
+#import <Foundation/NSMapTable.h>
+#include <stdlib.h>
+#include <stdint.h>
 
 /* The hex string at *p (<...>), as a number of up to 4 bytes; false if
    none is there. */
@@ -63,9 +67,92 @@ static NSString *hexText(const char **p,const char *end,int *byteCount){
    return [NSString stringWithCharacters:units length:count];
 }
 
+/* Minkar: a composite font's text (ToUnicode) for its codes (its widths,
+   W, below, the same way). Its codes are looked up two bytes at a time (decodeBytes:), so
+   only codes up to 0xFFFF are ever read; a later entry replaces an
+   earlier one. Each entry gave each of its codes again: a range gives up
+   to 65536, and a W or a CMap of 20000 ranges over the same codes (a few
+   hundred KB) made over a thousand million objects. The entries are now
+   collected in order and given out from the last one back, each code
+   once: what a code ends with is what it ended with before. */
+#define O2PDFTwoByteCodes 65536
+
+typedef struct {
+   uint32_t  low,high;
+   id        value;     /* not retained: autoreleased in the same pool */
+   BOOL      countsUp;  /* ToUnicode: the last unit counts up from low */
+} O2PDFCodeEntry;
+
+typedef struct {
+   O2PDFCodeEntry *entries;
+   size_t          count,capacity;
+} O2PDFCodeEntries;
+
+static void codeEntriesAdd(O2PDFCodeEntries *list,uint32_t low,uint32_t high,id value,BOOL countsUp){
+   if(low>=O2PDFTwoByteCodes || low>high)
+    return;
+   if(list->count==list->capacity){
+    size_t          capacity=list->capacity?list->capacity*2:64;
+    O2PDFCodeEntry *entries=realloc(list->entries,capacity*sizeof(O2PDFCodeEntry));
+
+    if(entries==NULL)
+     return;
+    list->entries=entries;
+    list->capacity=capacity;
+   }
+   list->entries[list->count++]=(O2PDFCodeEntry){ low,(high<O2PDFTwoByteCodes)?high:O2PDFTwoByteCodes-1,value,countsUp };
+}
+
+/* The first code from c on that no later entry gave (O2PDFTwoByteCodes if
+   none): next[] links each given code to the one after it. */
+static uint32_t codeNotGiven(uint32_t *next,uint32_t c){
+   uint32_t root=c;
+
+   while(next[root]!=root)
+    root=next[root];
+   while(next[c]!=root){
+    uint32_t after=next[c];
+
+    next[c]=root;
+    c=after;
+   }
+   return root;
+}
+
+static void codeEntriesGiveOut(O2PDFCodeEntries *list,NSMutableDictionary *result){
+   uint32_t *next=malloc((O2PDFTwoByteCodes+1)*sizeof(uint32_t));
+
+   if(next!=NULL){
+    for(uint32_t c=0;c<=O2PDFTwoByteCodes;c++)
+     next[c]=c;
+    for(size_t i=list->count;i-->0;){
+     O2PDFCodeEntry *entry=list->entries+i;
+
+     for(uint32_t c=codeNotGiven(next,entry->low);c<=entry->high;c=codeNotGiven(next,c+1)){
+      id value=entry->value;
+
+      if(entry->countsUp){
+       NSMutableString *text=[NSMutableString stringWithString:value];
+       unichar          last=[value characterAtIndex:[value length]-1]+(unichar)(c-entry->low);
+
+       [text replaceCharactersInRange:NSMakeRange([text length]-1,1) withString:[NSString stringWithCharacters:&last length:1]];
+       value=text;
+      }
+      [result setObject:value forKey:[NSNumber numberWithUnsignedInt:c]];
+      next[c]=c+1;
+     }
+    }
+    free(next);
+   }
+   free(list->entries);
+   list->entries=NULL;
+   list->count=list->capacity=0;
+}
+
 static NSMutableDictionary *O2PDFParseToUnicodeTable(NSData *data){
    const char          *bytes=[data bytes],*end=bytes+[data length],*p=bytes;
    NSMutableDictionary *result=[NSMutableDictionary dictionary];
+   O2PDFCodeEntries     entries={ NULL,0,0 };
 
    while(p<end){
     const char *bfchar=strnstr(p,"beginbfchar",end-p),*bfrange=strnstr(p,"beginbfrange",end-p);
@@ -87,7 +174,7 @@ static NSMutableDictionary *O2PDFParseToUnicodeTable(NSData *data){
      if(section==bfchar){
       if((value=hexText(&p,stop,&valueBytes))==nil)
        break;
-      [result setObject:value forKey:[NSNumber numberWithUnsignedInt:code]];
+      codeEntriesAdd(&entries,code,code,value,NO);
       continue;
      }
      if(!nextHex(&p,stop,&high,&highBytes))
@@ -96,7 +183,7 @@ static NSMutableDictionary *O2PDFParseToUnicodeTable(NSData *data){
       p++;
      if(p<stop && *p=='['){
       for(uint32_t c=code;c<=high && (value=hexText(&p,stop,&valueBytes))!=nil;c++)
-       [result setObject:value forKey:[NSNumber numberWithUnsignedInt:c]];
+       codeEntriesAdd(&entries,c,c,value,NO);
       while(p<stop && *p!=']')
        p++;
       if(p<stop)
@@ -105,18 +192,15 @@ static NSMutableDictionary *O2PDFParseToUnicodeTable(NSData *data){
      else {
       if((value=hexText(&p,stop,&valueBytes))==nil || [value length]==0)
        break;
-      /* The last character counts up through the range. */
-      for(uint32_t c=code;c<=high && c-code<65536;c++){
-       NSMutableString *text=[NSMutableString stringWithString:value];
-       unichar          last=[value characterAtIndex:[value length]-1]+(unichar)(c-code);
-
-       [text replaceCharactersInRange:NSMakeRange([text length]-1,1) withString:[NSString stringWithCharacters:&last length:1]];
-       [result setObject:text forKey:[NSNumber numberWithUnsignedInt:c]];
-      }
+      /* The last character counts up through the range (at most 65536
+         codes from the first, as before). */
+      if(high>=code)
+       codeEntriesAdd(&entries,code,(high-code<O2PDFTwoByteCodes)?high:code+(O2PDFTwoByteCodes-1),value,YES);
      }
     }
     p=stop;
    }
+   codeEntriesGiveOut(&entries,result);
    return result;
 }
 
@@ -193,6 +277,170 @@ static BOOL O2PDFParseToUnicode(NSData *data,unichar *unicode){
    return mapped;
 }
 
+/* Minkar: W's widths (PDF 1.7, 9.7.4.3): "c [w1 w2 ...]" gives codes from
+   c on, one a number; "c1 c2 w" gives c1 to c2 one width (at most 65536
+   codes from c1, as before). A later entry replaces an earlier one, and
+   an element that is not a number gives no width: the code keeps an
+   earlier entry's. Only codes up to 0xFFFF are looked up. A list may be
+   named by many entries through a reference ("/W [0 9 0 R 0 9 0 R ...]",
+   9 0 obj a list of 65536 numbers): each entry went through the whole
+   list again, and 20000 of them (a few hundred KB) went through over a
+   thousand million elements. Each list is now read once, into a bit for
+   each element that is a number, and the entries, from the last back,
+   take 64 codes at a time those their list has a number for and no later
+   entry gave: at most 1024 words an entry. */
+typedef struct {
+   O2PDFArray *list;      /* nil: a range of one width */
+   size_t      listIndex;
+   int64_t     delta;     /* the list's element for code c is c + delta */
+   uint32_t    low,high;  /* within 0..0xFFFF */
+   O2PDFReal   width;
+} O2PDFWidthEntry;
+
+typedef struct {
+   O2PDFArray *list;
+   uint64_t   *numbers;   /* a bit for each element that is a number */
+   int64_t     count;
+} O2PDFWidthList;
+
+/* 64 bits of a list's numbers from element start on (0 outside it). */
+static uint64_t widthListBits(const O2PDFWidthList *list,int64_t start){
+   int64_t  words=(list->count+63)/64;
+   uint64_t low,high;
+
+   if(start<=-64 || start>=list->count)
+    return 0;
+   if(start<0)
+    return list->numbers[0]<<(-start);
+   low=list->numbers[start>>6]>>(start&63);
+   high=((start&63)!=0 && (start>>6)+1<words)?list->numbers[(start>>6)+1]<<(64-(start&63)):0;
+   return low|high;
+}
+
+static void O2PDFReadWidths(O2PDFArray *w,NSMutableDictionary *result){
+   unsigned         i=0,count=[w count];
+   O2PDFWidthEntry *entries=NULL;
+   O2PDFWidthList  *lists=NULL;
+   size_t           entryCount=0,listCount=0;
+   uint64_t        *notGiven;
+   NSMapTable      *seen;
+
+   if(count==0)
+    return;
+   seen=NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,NSIntegerMapValueCallBacks,0);
+   /* At most one entry for each two elements of W, one list for each. */
+   entries=calloc(count/2+1,sizeof(O2PDFWidthEntry));
+   lists=calloc(count/2+1,sizeof(O2PDFWidthList));
+   notGiven=malloc((O2PDFTwoByteCodes/64)*sizeof(uint64_t));
+   if(entries==NULL || lists==NULL || notGiven==NULL)
+    goto done;
+
+   while(i<count){
+    O2PDFInteger first,last;
+    O2PDFArray  *list;
+    O2PDFReal    width;
+
+    if(![w getIntegerAtIndex:i value:&first])
+     break;
+    if([w getArrayAtIndex:i+1 value:&list]){
+     /* Code (unsigned)first+k is element k, as before (the sum wraps). */
+     uint32_t base=(uint32_t)first;
+     int64_t  delta=(base<O2PDFTwoByteCodes)?-(int64_t)base:(int64_t)(UINT64_C(4294967296)-base);
+     int64_t  elements=[list count],low=(delta<0)?-delta:0,high=elements-1-delta;
+     size_t   l;
+
+     if(high>O2PDFTwoByteCodes-1)
+      high=O2PDFTwoByteCodes-1;
+     if(elements>0 && low<=high){
+      /* The map holds each list's index plus one. */
+      l=(size_t)NSMapGet(seen,list);
+      if(l!=0)
+       l--;
+      else {
+       l=listCount;
+       lists[l].list=list;
+       lists[l].count=elements;
+       if((lists[l].numbers=calloc((size_t)(elements+63)/64,sizeof(uint64_t)))==NULL)
+        break;
+       for(int64_t k=0;k<elements;k++)
+        if([list getNumberAtIndex:(unsigned)k value:&width])
+         lists[l].numbers[k>>6]|=UINT64_C(1)<<(k&63);
+       listCount++;
+       NSMapInsert(seen,list,(void *)(uintptr_t)listCount);
+      }
+      entries[entryCount++]=(O2PDFWidthEntry){ lists[l].list,l,delta,(uint32_t)low,(uint32_t)high,0 };
+     }
+     i+=2;
+    }
+    else if([w getIntegerAtIndex:i+1 value:&last] && [w getNumberAtIndex:i+2 value:&width]){
+     /* CIDs first to last, at most 65536 of them, as before; the
+        negative ones were never looked up. */
+     int64_t low=(first<0)?0:first,high=((int64_t)last<(int64_t)first+65535)?last:(int64_t)first+65535;
+
+     if(high>O2PDFTwoByteCodes-1)
+      high=O2PDFTwoByteCodes-1;
+     if(low<=high)
+      entries[entryCount++]=(O2PDFWidthEntry){ nil,0,0,(uint32_t)low,(uint32_t)high,width };
+     i+=3;
+    }
+    else
+     break;
+   }
+
+   for(size_t c=0;c<O2PDFTwoByteCodes/64;c++)
+    notGiven[c]=~UINT64_C(0);
+   for(size_t e=entryCount;e-->0;){
+    O2PDFWidthEntry *entry=entries+e;
+    O2PDFWidthList  *list=NULL;
+    NSNumber        *rangeWidth=nil;
+
+    if(entry->list!=nil)
+     list=lists+entry->listIndex;
+    else
+     rangeWidth=[NSNumber numberWithDouble:entry->width/1000.0];
+    for(uint32_t word=entry->low/64;word<=entry->high/64;word++){
+     uint32_t first=word*64,from=(entry->low>first)?entry->low-first:0,to=(entry->high<first+63)?entry->high-first:63;
+     uint64_t mask=((to==63)?~UINT64_C(0):((UINT64_C(1)<<(to+1))-1))&~((UINT64_C(1)<<from)-1);
+     uint64_t take;
+
+     if(list!=NULL)
+      mask&=widthListBits(list,(int64_t)first+entry->delta);
+     take=notGiven[word]&mask;
+     notGiven[word]&=~take;
+     for(;take!=0;take&=take-1){
+      uint32_t  code=first+(uint32_t)__builtin_ctzll(take);
+      O2PDFReal width=0;
+
+      if(list!=NULL)
+       [list->list getNumberAtIndex:(unsigned)(code+entry->delta) value:&width];
+      [result setObject:(list!=NULL)?[NSNumber numberWithDouble:width/1000.0]:rangeWidth forKey:[NSNumber numberWithUnsignedInt:code]];
+     }
+    }
+   }
+
+done:
+   for(size_t l=0;l<listCount;l++)
+    free(lists[l].numbers);
+   free(lists);
+   free(entries);
+   free(notGiven);
+   NSFreeMapTable(seen);
+}
+
+/* Minkar: a font's name as a string, never nil. A PDF name is bytes,
+   read as UTF-8 (PDF 1.7, 7.3.5); a name that is not UTF-8 gave nil, and
+   a font made with a nil name ended the app. Latin-1 reads any bytes. */
+static NSString *O2PDFFontNameString(const char *name) {
+   NSString *result=nil;
+
+   if(name!=NULL){
+    result=[NSString stringWithCString:name encoding:NSUTF8StringEncoding];
+    if(result==nil)
+     result=[NSString stringWithCString:name encoding:NSISOLatin1StringEncoding];
+   }
+   return (result!=nil)?result:@"Inter";
+}
+
 @implementation O2PDFFont
 
 /* Minkar: a composite font (PDF 1.7, 9.7): its descendant CIDFont's
@@ -217,31 +465,8 @@ static BOOL O2PDFParseToUnicode(NSData *data,unichar *unicode){
    _baseFont=baseFont;
    [cidFont getNumberForKey:"DW" value:&dw];
    _defaultWidth=dw/1000.0;
-   if([cidFont getArrayForKey:"W" value:&w]){
-    unsigned i=0,count=[w count];
-
-    while(i<count){
-     O2PDFInteger first,last;
-     O2PDFArray  *list;
-     O2PDFReal    width;
-
-     if(![w getIntegerAtIndex:i value:&first])
-      break;
-     if([w getArrayAtIndex:i+1 value:&list]){
-      for(unsigned k=0;k<[list count];k++)
-       if([list getNumberAtIndex:k value:&width])
-        [_cidWidths setObject:[NSNumber numberWithDouble:width/1000.0] forKey:[NSNumber numberWithUnsignedInt:first+k]];
-      i+=2;
-     }
-     else if([w getIntegerAtIndex:i+1 value:&last] && [w getNumberAtIndex:i+2 value:&width]){
-      for(O2PDFInteger c=first;c<=last && c-first<65536;c++)
-       [_cidWidths setObject:[NSNumber numberWithDouble:width/1000.0] forKey:[NSNumber numberWithUnsignedInt:c]];
-      i+=3;
-     }
-     else
-      break;
-    }
-   }
+   if([cidFont getArrayForKey:"W" value:&w])
+    O2PDFReadWidths(w,_cidWidths);
    if([cidFont getStreamForKey:"CIDToGIDMap" value:&map])
     _cidToGID=[[map data] retain];
    else if([cidFont getNameForKey:"CIDToGIDMap" value:&mapName])
@@ -259,7 +484,7 @@ static BOOL O2PDFParseToUnicode(NSData *data,unichar *unicode){
     }
    }
    _embedded=(_resourceFont!=nil);
-   _graphicsFont=_embedded?[_resourceFont retain]:O2FontCreateWithFontName([NSString stringWithCString:_baseFont encoding:NSUTF8StringEncoding]);
+   _graphicsFont=_embedded?[_resourceFont retain]:O2FontCreateWithFontName(O2PDFFontNameString(_baseFont));
    if(toUnicode!=nil)
     _toUnicode=[O2PDFParseToUnicodeTable([toUnicode data]) retain];
    return self;
@@ -474,7 +699,7 @@ static inline O2TextEncoding textEncodingWithName(const char *name){
    if(_resourceFont!=nil)
     _graphicsFont=[_resourceFont retain];
    else
-    _graphicsFont=O2FontCreateWithFontName([NSString stringWithCString:_baseFont encoding:NSUTF8StringEncoding]);
+    _graphicsFont=O2FontCreateWithFontName(O2PDFFontNameString(_baseFont));
     
    _encoding=[_graphicsFont createEncodingForTextEncoding:textEncoding];
    

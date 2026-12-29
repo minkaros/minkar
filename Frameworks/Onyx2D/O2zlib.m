@@ -58,8 +58,11 @@ static int zbuild_huffman(zhuffman *z, const unsigned char *sizelist, int num) {
    for (i=0; i < num; ++i) 
       ++sizes[sizelist[i]];
    sizes[0] = 0;
+   /* Minkar: more codes of a length than the length has is the file's
+      error, not the program's: it ended the app. */
    for (i=1; i < 16; ++i)
-      assert(sizes[i] <= (1 << i));
+      if (sizes[i] > (1 << i))
+       return e("bad sizes");
    code = 0;
    for (i=1; i < 16; ++i) {
       next_code[i] = code;
@@ -111,13 +114,21 @@ typedef struct {
    int           num_bits;
    zhuffman      z_length;
    zhuffman      z_distance;
+   unsigned      pastEnd;
 } O2FlateDecode;
 
+/* Minkar: the bytes read past the end of the data, which are zeros. The
+   bits are read ahead a few bytes at a time, so a whole stream reads up
+   to four of them; a stream cut short read zeros without end, and its
+   zero codes could repeat a block's bytes for ever. Past 64 the stream
+   is an error. */
+#define O2FlateDecodeMaximumPastEnd 64
 
 static unsigned char O2FlateDecodeNextByte(O2FlateDecode *inflate){
    if(inflate->inPosition<inflate->inLength)
     return inflate->inBytes[inflate->inPosition++];
    
+   inflate->pastEnd++;
    return 0;
 }
 
@@ -189,7 +200,11 @@ static int zhuffman_decode(O2FlateDecode *inflate,zhuffman *z) {
    // code size is s, so:
    b = (k >> (16-s)) - z->firstcode[s] + z->firstsymbol[s];
    
-   assert(z->size[b] == s);
+   /* Minkar: an incomplete set of code lengths leads here to a symbol of
+      another length or past the table; that is a bad code, not the end of
+      the app. */
+   if (b < 0 || b >= 288 || z->size[b] != s)
+    return -1;
    
    inflate->code_buffer >>= s;
    inflate->num_bits -= s;
@@ -197,15 +212,33 @@ static int zhuffman_decode(O2FlateDecode *inflate,zhuffman *z) {
    return z->value[b];
 }
 
- // need to make room for n bytes
-static void expand(O2FlateDecode *inflate,int n)  {   
+/* Minkar: a decoded stream is at most 256 MiB: a few bytes of Flate data
+   decode to over a thousand times their size, again in each filter of a
+   chain, and the length, doubled in 32 bits, wrapped to zero and doubled
+   for ever. 256 MiB is a page's image of 8192 x 8192 in four components;
+   a stream that decodes to more is an error. */
+#define O2FlateDecodeMaximumLength (256u*1024*1024)
+
+ // need to make room for n bytes; 0 when there is none
+static int expand(O2FlateDecode *inflate,int n)  {   
+   if(n<0 || (size_t)inflate->outPosition+n>O2FlateDecodeMaximumLength)
+    return 0;
    if(inflate->outPosition+n>inflate->outLength){
+    unsigned       length=inflate->outLength;
+    unsigned char *bytes;
+
     do{
-     inflate->outLength*=2;
-    }while (inflate->outPosition + n > inflate->outLength);
+     length*=2;
+    }while (inflate->outPosition + n > length);
+    if(length>O2FlateDecodeMaximumLength)
+     length=O2FlateDecodeMaximumLength;
    
-    inflate->outBytes = NSZoneRealloc(NULL,inflate->outBytes, inflate->outLength);
+    if((bytes=NSZoneRealloc(NULL,inflate->outBytes,length))==NULL)
+     return 0;
+    inflate->outBytes=bytes;
+    inflate->outLength=length;
    }
+   return 1;
 }
 
 static void appendBytes(O2FlateDecode *inflate,const unsigned char *bytes,unsigned length){
@@ -217,13 +250,17 @@ static void appendBytes(O2FlateDecode *inflate,const unsigned char *bytes,unsign
 
 static int parse_huffman_block(O2FlateDecode *inflate) {
    for(;;) {
+      if (inflate->pastEnd > O2FlateDecodeMaximumPastEnd)
+       return e("read past end");
+
       int z = zhuffman_decode(inflate,&(inflate->z_length));
       
       if (z < 256) {
          if (z < 0)
           return e("bad huffman code"); // error in huffman codes
          
-         expand(inflate,1);
+         if (!expand(inflate,1))
+          return e("too long");
          inflate->outBytes[inflate->outPosition++] = z;
       } else {
          int len,dist;
@@ -248,7 +285,8 @@ static int parse_huffman_block(O2FlateDecode *inflate) {
          if (inflate->outPosition < dist)
           return e("bad dist");
           
-         expand(inflate,len); // we need to pre-expand to make sure outBytes doesn't change
+         if (!expand(inflate,len)) // we need to pre-expand to make sure outBytes doesn't change
+          return e("too long");
          appendBytes(inflate,inflate->outBytes+inflate->outPosition-dist,len);
         }
    }
@@ -278,21 +316,32 @@ static int compute_huffman_codes(O2FlateDecode *inflate) {
    while (n < hlit + hdist) {
       int c = zhuffman_decode(inflate,&z_codelength);
       
-      assert(c >= 0 && c < 19);
+      /* Minkar: a bad code ended the app; a repeat (16) first read the
+         byte before lencodes, and a repeat past hlit+hdist wrote past it
+         (RFC 1951, 3.2.7: the lengths are hlit+hdist in all). */
+      if (c < 0 || c >= 19)
+       return e("bad codelengths");
+      if (c == 16 && n == 0)
+       return e("bad codelengths");
       
       if (c < 16)
          lencodes[n++] = c;
       else if (c == 16) {
          c = zreceive(inflate,2)+3;
+         if (c > hlit+hdist-n)
+          return e("bad codelengths");
          memset(lencodes+n, lencodes[n-1], c);
          n += c;
       } else if (c == 17) {
          c = zreceive(inflate,3)+3;
+         if (c > hlit+hdist-n)
+          return e("bad codelengths");
          memset(lencodes+n, 0, c);
          n += c;
       } else {
-         assert(c == 18);
          c = zreceive(inflate,7)+11;
+         if (c > hlit+hdist-n)
+          return e("bad codelengths");
          memset(lencodes+n, 0, c);
          n += c;
       }
@@ -336,7 +385,8 @@ static int parse_uncompressed_block(O2FlateDecode *inflate) {
    if (inflate->inPosition + len > inflate->inLength)
     return e("read past buffer");
    
-   expand(inflate,len);
+   if (!expand(inflate,len))
+    return e("too long");
    appendBytes(inflate,inflate->inBytes+inflate->inPosition,len);
    inflate->inPosition += len;
 
@@ -402,6 +452,8 @@ static int parse_zlib(O2FlateDecode *inflate) {
    inflate->num_bits = 0;
    inflate->code_buffer = 0;
    do {
+      if (inflate->pastEnd > O2FlateDecodeMaximumPastEnd)
+       return 0;
       final = zreceive(inflate,1);
       type = zreceive(inflate,2);
       if (type == 0) {
@@ -436,6 +488,7 @@ unsigned char *stbi_zlib_decode_malloc(const unsigned char *buffer, int len, int
    inflate->inBytes = buffer;
    inflate->inLength=len;
    inflate->inPosition=0;
+   inflate->pastEnd=0;
    
    if (p == NULL) return NULL;
    

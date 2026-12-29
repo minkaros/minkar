@@ -23,6 +23,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 #import "NSBidiHelper.h"
 #import "NSTypesetter_concrete+TextBlocks.h"
+#import "NSScratchBuffer.h"
 #include <unicode/ubrk.h>
 
 @interface NSLayoutManager (NSTypesetterLaidOut)
@@ -603,40 +604,55 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
 #if DEBUG_GETLINEFRAGMENTRECT
             NSLog(@"reordering fragments for bidi");
 #endif
-            uint8_t levels[count];
-            NSUInteger indexes[count];
-            for (int i = 0; i < count; ++i) {
-                NSRange range=[_glyphRangesInLine rangeAtIndex:i];
-                levels[i] = _bidiLevels[range.location];
-                indexes[i] = i;
-            }
-            int baseLevel = _currentParagraphBidiLevel;
-            NSBidiHelperProcessLine(baseLevel, indexes, NULL, levels, NO, count);
+            /* The fragments' levels and order: stack arrays as long as the
+               line's fragments (one per change of direction or attributes, a
+               number of the text) ran past a thread's stack. A line's few stay
+               on the stack, more go to the heap; without room the fragments
+               keep their order. */
+            uint8_t smallLevels[64];
+            NSUInteger smallIndexes[64];
+            uint8_t *levels = NSScratchAllocate(smallLevels, sizeof(smallLevels), count, sizeof(uint8_t));
+            NSUInteger *indexes = NSScratchAllocate(smallIndexes, sizeof(smallIndexes), count, sizeof(NSUInteger));
+            @try {
+            if (levels != NULL && indexes != NULL) {
+                for (int i = 0; i < count; ++i) {
+                    NSRange range=[_glyphRangesInLine rangeAtIndex:i];
+                    levels[i] = _bidiLevels[range.location];
+                    indexes[i] = i;
+                }
+                int baseLevel = _currentParagraphBidiLevel;
+                NSBidiHelperProcessLine(baseLevel, indexes, NULL, levels, NO, count);
 
-            NSRange range=[_glyphRangesInLine rangeAtIndex:0];
-            NSPoint currentLocation =[_layoutManager locationForGlyphAtIndex:range.location];
-            for (int i = 0; i < count; ++i) {
-                int idx = indexes[i];
-                NSRange range=[_glyphRangesInLine rangeAtIndex:idx];
+                NSRange range=[_glyphRangesInLine rangeAtIndex:0];
+                NSPoint currentLocation =[_layoutManager locationForGlyphAtIndex:range.location];
+                for (int i = 0; i < count; ++i) {
+                    int idx = indexes[i];
+                    NSRange range=[_glyphRangesInLine rangeAtIndex:idx];
 #if DEBUG_GETLINEFRAGMENTRECT
-                NSLog(@"reordering fragment range: %@", NSStringFromRange(range));
+                    NSLog(@"reordering fragment range: %@", NSStringFromRange(range));
 #endif
-                NSPoint location=[_layoutManager locationForGlyphAtIndex:range.location];
-                NSRect  usedRect=[_layoutManager lineFragmentUsedRectForGlyphAtIndex:range.location effectiveRange:NULL];
-                NSRect  rect=[_layoutManager _laidOutLineFragmentRectForGlyphAtIndex:range.location];
-                usedRect.origin = currentLocation;
-                rect.origin = currentLocation;
-                [_layoutManager setLineFragmentRect:rect forGlyphRange:range usedRect:usedRect];
-                [_layoutManager setLocation:currentLocation forStartOfGlyphRange:range];
-                currentLocation.x += usedRect.size.width;
+                    NSPoint location=[_layoutManager locationForGlyphAtIndex:range.location];
+                    NSRect  usedRect=[_layoutManager lineFragmentUsedRectForGlyphAtIndex:range.location effectiveRange:NULL];
+                    NSRect  rect=[_layoutManager _laidOutLineFragmentRectForGlyphAtIndex:range.location];
+                    usedRect.origin = currentLocation;
+                    rect.origin = currentLocation;
+                    [_layoutManager setLineFragmentRect:rect forGlyphRange:range usedRect:usedRect];
+                    [_layoutManager setLocation:currentLocation forStartOfGlyphRange:range];
+                    currentLocation.x += usedRect.size.width;
+                }
+                // Reorder the ranges LtoR
+                for (int i = 0; i < count; ++i) {
+                    int idx = indexes[i];
+                    [_glyphRangesInLine addRange:[_glyphRangesInLine rangeAtIndex:idx]];
+                }
+                for (int i = 0; i < count; ++i) {
+                    [_glyphRangesInLine removeRangeAtIndex:0];
+                }
             }
-            // Reorder the ranges LtoR
-            for (int i = 0; i < count; ++i) {
-                int idx = indexes[i];
-                [_glyphRangesInLine addRange:[_glyphRangesInLine rangeAtIndex:idx]];
             }
-            for (int i = 0; i < count; ++i) {
-                [_glyphRangesInLine removeRangeAtIndex:0];
+            @finally {
+                NSScratchFree(levels, smallLevels);
+                NSScratchFree(indexes, smallIndexes);
             }
         }
 
@@ -857,26 +873,42 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
         range.location = _lineRange.location;
         range.length = NSMaxRange(lineRange) - range.location;
 
-        unichar text[range.length];
-        uint8_t levels[range.length];
-        for (int i = 0; i < range.length; ++i) {
-            levels[i] = _bidiLevels[range.location + i];
-        }
-        [_string getCharacters:text range:range];
-
-        // Resolve the bidi level for the whitespace in this line [we should save the current bidi level at the start of the line and use it]
-        NSBidiHelperProcessLine(_currentParagraphBidiLevel, NULL, text, levels, NO, range.length);
-
-        // We'll create a new fragment everytime the bidi level switches direction
-        _currentBidiLevel = levels[characterIndex - range.location];
-
-        int max = MIN(NSMaxRange(range), NSMaxRange(_attributesRange));
-
-        for (int i = characterIndex + 1; i < max; ++i) {
-            if ((levels[i - range.location]&1) != (_currentBidiLevel&1)) {
-                _attributesRange.length = i - _attributesRange.location;
-                break;
+        /* The line's characters and levels up to its paragraph's end, which
+           the bidi algorithm takes at once: stack arrays that long (a long
+           paragraph of a document) ran past a thread's stack. A line's worth
+           stays on the stack, more goes to the heap; without room the line
+           is laid out in one direction. */
+        unichar smallText[512];
+        uint8_t smallLevels[512];
+        unichar *text = NSScratchAllocate(smallText, sizeof(smallText), range.length, sizeof(unichar));
+        uint8_t *levels = NSScratchAllocate(smallLevels, sizeof(smallLevels), range.length, sizeof(uint8_t));
+        @try {
+        if (text != NULL && levels != NULL) {
+            for (int i = 0; i < range.length; ++i) {
+                levels[i] = _bidiLevels[range.location + i];
             }
+            [_string getCharacters:text range:range];
+
+            // Resolve the bidi level for the whitespace in this line [we should save the current bidi level at the start of the line and use it]
+            NSBidiHelperProcessLine(_currentParagraphBidiLevel, NULL, text, levels, NO, range.length);
+
+            // We'll create a new fragment everytime the bidi level switches direction
+            if (characterIndex - range.location < range.length)
+                _currentBidiLevel = levels[characterIndex - range.location];
+
+            int max = MIN(NSMaxRange(range), NSMaxRange(_attributesRange));
+
+            for (int i = characterIndex + 1; i < max; ++i) {
+                if ((levels[i - range.location]&1) != (_currentBidiLevel&1)) {
+                    _attributesRange.length = i - _attributesRange.location;
+                    break;
+                }
+            }
+        }
+        }
+        @finally {
+            NSScratchFree(text, smallText);
+            NSScratchFree(levels, smallLevels);
         }
     }
     _attributesGlyphRange=_attributesRange; // FIX

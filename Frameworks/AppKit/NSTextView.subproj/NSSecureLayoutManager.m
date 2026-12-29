@@ -21,13 +21,19 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    NSRange       characterRange=[self characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
    NSDictionary *attributes=[_textStorage attributesAtIndex:characterRange.location effectiveRange:NULL];
    NSFont       *font=NSFontAttributeInDictionary(attributes);
-   unichar       buffer[characterRange.length];
-   int           i;
+   /* In blocks of the same character: a stack array as long as the field's
+      text (a long one pasted into it) ran past a thread's stack. */
+   enum { kBlock=256 };
+   unichar       buffer[kBlock];
+   NSUInteger    i,done,result=0;
 
-   for(i=0;i<characterRange.length;i++)
+   for(i=0;i<kBlock;i++)
     buffer[i]=_echosBullets?0x2022:' '; // unicode bullet
 
-   return [font getGlyphs:glyphs forCharacters:buffer length:characterRange.length];
+   for(done=0;done<characterRange.length;done+=kBlock)
+    result+=[font getGlyphs:glyphs+done forCharacters:buffer length:MIN((NSUInteger)kBlock,characterRange.length-done)];
+
+   return result;
 }
 
 @end

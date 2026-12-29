@@ -19,6 +19,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #include <stdlib.h>
 #include <ctype.h>
 #include <wctype.h>
+#import "../NSScratchMemory.h"
 
 FOUNDATION_EXPORT BOOL _NSDecimalFromString(NSDecimal *d, NSString *string, NSString *separator, NSUInteger *consumed);
 
@@ -205,6 +206,24 @@ FOUNDATION_EXPORT BOOL _NSDecimalFromString(NSDecimal *d, NSString *string, NSSt
     return r;
 }
 
+/* The characters from first to end, the scanner's decimal separator
+   replaced with a ".", read by strtod; how many it read. */
+static inline NSInteger scanDoubleCharacters(NSString *string, NSUInteger location, NSInteger first, NSInteger end, unichar decimalSeperator, char *p, double *value)
+{
+    NSInteger i;
+    char *q;
+
+    for (i = first; i < end; i++) {
+        unichar c  = [string characterAtIndex:i + location];
+        if (c == decimalSeperator)
+            c = '.';
+        p[i - first] = (char)c;
+    }
+    p[end - first] = '\0';
+	*value = strtod(p, &q);
+    return q - p;
+}
+
 // "...returns HUGE_VAL or -HUGE_VAL on overflow, 0.0 on underflow." hmm...
 -(BOOL)scanDouble:(double *)valuep {
     double value;
@@ -221,7 +240,6 @@ FOUNDATION_EXPORT BOOL _NSDecimalFromString(NSDecimal *d, NSString *string, NSSt
     }
     
     NSInteger     len = [_string length] - _location;
-    char    p[len + 1], *q;
     
     NSInteger i = 0;
     // First skip what the skip set holds: only that (a scanner whose
@@ -237,30 +255,40 @@ FOUNDATION_EXPORT BOOL _NSDecimalFromString(NSDecimal *d, NSString *string, NSSt
     // number.
     if (i < len && iswspace([_string characterAtIndex:i + _location]))
         return NO;
-    // Copy potentially useful chars, replacing NSScanner decimal separator with a "."
+    // Minkar: only the potentially useful characters are copied, into a
+    // small fixed buffer, or the heap when they are more; the copy was a
+    // stack array as long as the rest of the string, which runs past a
+    // thread's stack when scanning a number in a large text.
     NSInteger firstUsedIndex = i;
     for (; i < len; i++) {
         unichar c  = [_string characterAtIndex:i + _location];
-        if (c == decimalSeperator) {
-            c = '.';
-        } else {
-            if (!isdigit(c) && c != '+' && c != '-' && c != 'e' && c != 'E') {
-                // Not something that can be part of a "double" anymore
-                // So we can stop here
-                break;                
-            }
-        }
-        p[i] = (char)c;
+        if (c != decimalSeperator && !isdigit(c) && c != '+' && c != '-' && c != 'e' && c != 'E')
+            break;
     }
-    p[i] = '\0';
-	value = strtod(p+firstUsedIndex, &q);
+    size_t count = (size_t)(i - firstUsedIndex) + 1;
+    char   stackChars[NSScratchSmallCharacters];
+    char  *p = NSScratchAllocate(stackChars, sizeof(stackChars), count, 1);
+    NSInteger used;
+
+    if (p == NULL)
+        NSScratchRaiseNoMemory(count);
+    if (p == stackChars)
+        used = scanDoubleCharacters(_string, _location, firstUsedIndex, i, decimalSeperator, p, &value);
+    else {
+        @try {
+            used = scanDoubleCharacters(_string, _location, firstUsedIndex, i, decimalSeperator, p, &value);
+        }
+        @finally {
+            free(p);
+        }
+    }
     // Success only when strtod read a number: skipped characters alone
     // are not one, and the location stays where it was.
-    if (q == p+firstUsedIndex)
+    if (used == 0)
         return NO;
 	if (NULL != valuep)
 		*valuep = value;
-    _location += (q - p);
+    _location += firstUsedIndex + used;
     return YES;
 /*
     enum {

@@ -1196,12 +1196,19 @@ static NSUInteger selectionNoteDeferred;
 // Deprecated in Mac OS X 10.3.
 -(NSEnumerator *)selectedRowEnumerator {
    NSMutableArray *rows=[NSMutableArray array];
-   NSUInteger i,count=[_selectedRowIndexes count];
-   NSUInteger buffer[count];
+/* Minkar: the indexes are read in blocks; they were a stack array as long
+   as the selection, which runs past a thread's stack for a table with
+   tens of thousands of rows selected. Same rows, same order. */
+   enum { kRowBlock=256 };
+   NSUInteger buffer[kRowBlock];
+   NSRange    remaining=NSMakeRange(0,NSNotFound);
+   NSUInteger i,count;
 
-   [_selectedRowIndexes getIndexes:buffer maxCount:count inIndexRange:NULL];
-   for(i=0;i<count;i++)
-    [rows addObject:[NSNumber numberWithInteger:buffer[i]]];
+   do {
+    count=[_selectedRowIndexes getIndexes:buffer maxCount:kRowBlock inIndexRange:&remaining];
+    for(i=0;i<count;i++)
+     [rows addObject:[NSNumber numberWithInteger:buffer[i]]];
+   } while(count==kRowBlock);
 
    return [rows objectEnumerator];
 }
@@ -1332,14 +1339,15 @@ static NSUInteger selectionNoteDeferred;
     [_headerView setFrameSize:headerSize];
 
     NSMutableIndexSet *selection=[[_selectedRowIndexes mutableCopy] autorelease];
-    NSInteger count=[selection count];
-    NSUInteger indexes[count];
-    [selection getIndexes:indexes maxCount:count inIndexRange:NULL];
+    /* Minkar: the rows past the last one leave the selection as one
+       range; every index was copied into a stack array as long as the
+       selection, which runs past a thread's stack for a table with tens of
+       thousands of rows selected. The comparison was unsigned: a negative
+       row count removed nothing, and still removes nothing. */
+    NSUInteger limit=(NSUInteger)numberOfRows;
 
-    while(--count>=0){
-     if(indexes[count]>=numberOfRows)
-      [selection removeIndex:indexes[count]];
-}
+    if(limit<NSNotFound)
+     [selection removeIndexesInRange:NSMakeRange(limit,NSNotFound-limit)];
 
     /* A table that does not allow an empty selection has its first row
        selected as soon as it has rows, as on the reference (Transmission's

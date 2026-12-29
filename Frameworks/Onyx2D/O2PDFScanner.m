@@ -7,6 +7,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <Onyx2D/O2PDFScanner.h>
+#import <Foundation/NSAutoreleasePool.h>
 #import <Onyx2D/O2PDFxrefEntry.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/NSValue.h>
@@ -124,7 +125,10 @@ static inline BOOL O2PDFByteBufferAddOctal(O2PDFByteBuffer *buffer,uint8_t octal
 }
 
 static void debugTracev(const char *bytes,unsigned length,O2PDFInteger position,NSString *format,va_list arguments) {
-   NSString *dump=[[[NSString alloc] initWithBytes:bytes+position length:MIN(80,(length-position)) encoding:NSISOLatin1StringEncoding] autorelease];
+   /* Minkar: at most the 80 bytes there are from the position (a
+      position past the end read past the data). */
+   O2PDFInteger at=(position>=0 && position<=length)?position:length;
+   NSString *dump=[[[NSString alloc] initWithBytes:bytes+at length:MIN(80,(length-at)) encoding:NSISOLatin1StringEncoding] autorelease];
    
    NSLogv(format,arguments);
    NSLog(@"position=%d,dump=[%@]",position,dump);
@@ -143,7 +147,10 @@ static BOOL debugError(const char *bytes,unsigned length,O2PDFInteger position,N
 
    va_start(arguments,format);
    debugTracev(bytes,length,position,format,arguments);
-   [NSException raise:@"" format:@""];;
+   va_end(arguments);
+   /* Minkar: an error of the file's syntax is NO, which every caller
+      passes on: it raised an exception, which nothing catches, so any
+      file with one ended the app. */
    return NO;
 }
 
@@ -553,19 +560,32 @@ BOOL O2PDFScanObject(const char *bytes,unsigned length,O2PDFInteger position,O2P
        *lastPosition=position+1;
        return YES;
       }
+      /* Minkar: an empty hexadecimal string, and white space before its
+         first digit (ISO 32000-1, 7.3.4.3, ignores white space in it):
+         <> raised an exception, which nothing catches. */
+      else if(code=='>'){
+       *objectp=[O2PDFString pdfObjectWithBytes:(const unsigned char *)"" length:0];
+       *lastPosition=position+1;
+       return YES;
+      }
       else {
        byteBuffer=O2PDFByteBufferCreate();
-       if(O2PDFByteBufferAppendHighNibble(byteBuffer,code))
+       if(code==' ' || code==CR || code==FF || code==LF || code=='\t' || code=='\0')
+        state=STATE_HEX_STRING_NIBBLE1;
+       else if(O2PDFByteBufferAppendHighNibble(byteBuffer,code))
         state=STATE_HEX_STRING_NIBBLE2;
-       else
+       else {
+        O2PDFByteBufferFree(byteBuffer);
         return debugError(bytes,length,position,@"Invalid hex character code=0x%02X",code);
+       }
       }
       break;
 
      case STATE_HEX_STRING_NIBBLE1:
      case STATE_HEX_STRING_NIBBLE2:
       if(code=='>'){
-       *objectp=[O2PDFString pdfObjectWithBytes:byteBuffer->bytes length:byteBuffer->length];
+       /* Minkar: only white space read: no bytes yet. */
+       *objectp=[O2PDFString pdfObjectWithBytes:(byteBuffer->bytes!=NULL)?byteBuffer->bytes:(const unsigned char *)"" length:byteBuffer->length];
        O2PDFByteBufferFree(byteBuffer);
        *lastPosition=position+1;
        return YES;
@@ -672,6 +692,7 @@ BOOL O2PDFScanInteger(const char *bytes,unsigned length,O2PDFInteger position,O2
 BOOL O2PDFParseObject(const char *bytes,unsigned length,O2PDFInteger position,O2PDFInteger *lastPosition,O2PDFObject **objectp,O2PDFxref *xref) {
    NSMutableArray *stack=nil;
    O2PDFObject    *check;
+   unsigned        depth=0;
    
    debugTrace(bytes,length,position,@"O2PDFParseObject");
    while(YES) {
@@ -708,6 +729,13 @@ BOOL O2PDFParseObject(const char *bytes,unsigned length,O2PDFInteger position,O2
      case O2PDFObjectTypeMark_dictionary_open:
        if(stack==nil)
         stack=[NSMutableArray array];
+       /* Minkar: arrays and dictionaries at most 256 inside one another.
+          The parse keeps its own stack, but what reads, draws, writes or
+          releases the object goes down it by recursion, one call per
+          level: a few bytes of [ nested a hundred thousand deep ran out
+          of stack there. A file nests a handful. */
+       if(++depth>256)
+        return debugError(bytes,length,position,@"arrays and dictionaries nested more than 256 deep");
        [stack addObject:check];
        break;
 
@@ -733,6 +761,7 @@ BOOL O2PDFParseObject(const char *bytes,unsigned length,O2PDFInteger position,O2
         
        [stack removeObjectsInRange:remove];
        [stack addObject:array];
+       depth--;
 
        if([stack count]==1){
         *objectp=(O2PDFObject *)array;
@@ -757,6 +786,7 @@ BOOL O2PDFParseObject(const char *bytes,unsigned length,O2PDFInteger position,O2
          else {
           [stack removeLastObject];
           [stack addObject:dictionary];
+          depth--;
           break;
          }
         }
@@ -1008,11 +1038,22 @@ BOOL O2PDFParse_xref(NSData *data,O2PDFxref **xrefp) {
    if(!O2PDFScanInteger(bytes,length,position,&ignore,&position))
     return debugError(bytes,length,position,@"Expecting integer");
    
+   /* Minkar: each table read once, and at most 1024 of them: a /Prev
+      naming a table already read (its own, or an earlier one's) read
+      the cycle without end, and each table is a link that is looked up
+      and released in turn. An incremental update adds one table; a file
+      updated more than 1024 times has its older tables left out. */
+   NSMutableSet *read=[NSMutableSet set];
+
    do {
     O2PDFxref  *table;
     
+    if([read containsObject:[NSNumber numberWithInt:position]] || [read count]>=1024)
+     break;
+    [read addObject:[NSNumber numberWithInt:position]];
+
     if(!O2PDFParse_xrefAtPosition(data,position,&table))
-     return NO;
+     return (lastTable!=nil)?YES:NO;
      
     if(lastTable==nil)
      *xrefp=table;
@@ -1072,11 +1113,17 @@ BOOL O2PDFParseIndirectObject(NSData *data,O2PDFInteger position,O2PDFObject **o
     if(![dictionary getIntegerForKey:"Length" value:&streamLength])
      return debugError(bytes,length,position,@"stream dictionary does not contain /Length");
     
-    if(bytes[position]==CR)
+    if(position<length && bytes[position]==CR)
      position++;
-    if(bytes[position]==LF)
+    if(position<length && bytes[position]==LF)
      position++;
     
+    /* Minkar: the stream's bytes must be in the file: a negative /Length,
+       or one past the end, raised an exception taking them, which nothing
+       catches. */
+    if(streamLength<0 || (unsigned)streamLength>length-position)
+     return debugError(bytes,length,position,@"stream /Length %d is not in the file",streamLength);
+
     object=[[[O2PDFStream alloc] initWithDictionary:dictionary xref:xref position:position] autorelease];
 
     position+=streamLength;
@@ -1135,6 +1182,12 @@ BOOL O2PDFScannerPopObject(O2PDFScanner *self,O2PDFObject **value) {
 }
 
 BOOL O2PDFScannerPopBoolean(O2PDFScanner *self,O2PDFBoolean *value) {
+   /* Minkar: NO on an empty stack (an operator given fewer operands than
+      it takes): removing the last of none raised an exception, which
+      nothing catches. */
+   if([self->_stack count]==0)
+    return NO;
+
    BOOL result=[[self->_stack lastObject] checkForType:kO2PDFObjectTypeBoolean value:value];
    
    [self->_stack removeLastObject];
@@ -1143,6 +1196,12 @@ BOOL O2PDFScannerPopBoolean(O2PDFScanner *self,O2PDFBoolean *value) {
 }
 
 BOOL O2PDFScannerPopInteger(O2PDFScanner *self,O2PDFInteger *value) {
+   /* Minkar: NO on an empty stack (an operator given fewer operands than
+      it takes): removing the last of none raised an exception, which
+      nothing catches. */
+   if([self->_stack count]==0)
+    return NO;
+
    BOOL result=[[self->_stack lastObject] checkForType:kO2PDFObjectTypeInteger value:value];
    
    [self->_stack removeLastObject];
@@ -1151,6 +1210,12 @@ BOOL O2PDFScannerPopInteger(O2PDFScanner *self,O2PDFInteger *value) {
 }
 
 BOOL O2PDFScannerPopNumber(O2PDFScanner *self,O2PDFReal *value) {
+   /* Minkar: NO on an empty stack (an operator given fewer operands than
+      it takes): removing the last of none raised an exception, which
+      nothing catches. */
+   if([self->_stack count]==0)
+    return NO;
+
    BOOL result=[[self->_stack lastObject] checkForType:kO2PDFObjectTypeReal value:value];
 
    [self->_stack removeLastObject];
@@ -1213,22 +1278,81 @@ BOOL O2PDFScannerPopStream(O2PDFScanner *self,O2PDFStream **value) {
    return [lastObject checkForType:kO2PDFObjectTypeStream value:value];
 }
 
+/* Minkar: an inline image's data (ISO 32000-1, 8.9.7): after ID and the
+   one white-space byte that ends it, length bytes when the image says
+   how many (SIZE_MAX when it does not: a filter's, or a color space this
+   reader does not know), else up to the EI that ends it. The scanner goes
+   on at that EI. The length was the file's, unchecked: past the end of
+   the stream it raised an exception, which nothing catches, and a wrong
+   one left the image's bytes to be read as operators. nil when there is
+   no stream. */
+static BOOL O2PDFIsWhiteSpace(uint8_t c) {
+   return c==' ' || c=='\t' || c==CR || c==LF || c==FF || c=='\0';
+}
+
+static BOOL O2PDFIsEIAt(const uint8_t *bytes,size_t length,size_t at) {
+   return at+2<=length && bytes[at]=='E' && bytes[at+1]=='I' &&
+          (at==0 || O2PDFIsWhiteSpace(bytes[at-1])) &&
+          (at+2==length || O2PDFIsWhiteSpace(bytes[at+2]));
+}
+
 NSData *O2PDFScannerCreateDataWithLength(O2PDFScanner *self,size_t length) {
    NSArray     *streams=[self->_stream streams];
-   O2PDFObject *object=[streams objectAtIndex:self->_currentStream];
+   O2PDFObject *object;
    O2PDFStream *stream;
     
+   if(self->_currentStream<0 || self->_currentStream>=(O2PDFInteger)[streams count])
+    return nil;
+   object=[streams objectAtIndex:self->_currentStream];
    if(![object checkForType:kO2PDFObjectTypeStream value:&stream])
     return nil;
     
-   NSData *data=[stream data];
+   NSData        *data=[stream data];
+   const uint8_t *bytes=[data bytes];
+   size_t         total=[data length],start=self->_position,end,at;
 
-   NSData *result=[data subdataWithRange:NSMakeRange(self->_position,length)];
+   if(start>total)
+    start=total;
+   if(start<total && O2PDFIsWhiteSpace(bytes[start]))
+    start++;
+
+   end=total;
+   if(length!=SIZE_MAX && length<=total-start){
+    /* The given length, when an EI follows it. */
+    for(at=start+length;at<total && O2PDFIsWhiteSpace(bytes[at]);at++)
+     ;
+    if(O2PDFIsEIAt(bytes,total,at))
+     end=start+length;
+   }
+   if(end==total){
+    for(at=start;at<total;at++)
+     if(O2PDFIsEIAt(bytes,total,at))
+      break;
+    end=at;
+   }
+   for(at=end;at<total && !O2PDFIsEIAt(bytes,total,at);at++)
+    ;
+
+   NSData *result=[data subdataWithRange:NSMakeRange(start,end-start)];
    
-   self->_position+=length;
+   self->_position=at;
    
    return result;
 }
+
+/* Minkar: content read inside other content (a form drawn by Do inside
+   a page or inside another form) goes at most 32 deep, and at most 2^23
+   operators of it are run for each outermost content: a form that drew
+   itself recursed until the stack ran out, and forms each drawing the
+   next twice ran 2^n of them. A page nests a few forms, and runs fewer
+   operators of them than that. */
+#define O2PDFScannerMaximumDepth 32
+#define O2PDFScannerMaximumNestedOperators (1u<<23)
+/* Minkar: and at most 16384 forms for each outermost content: drawing a
+   form costs far more than an operator (its state, its clip, its
+   reader), and 2^23 operators that each draw a form took minutes. */
+#define O2PDFScannerMaximumNestedContents 16384
+static __thread unsigned O2PDFScannerDepth,O2PDFScannerNestedOperators,O2PDFScannerNestedContents;
 
 -(BOOL)scanStream:(O2PDFStream *)stream {
    O2PDFxref   *xref=[stream xref];
@@ -1241,31 +1365,103 @@ NSData *O2PDFScannerCreateDataWithLength(O2PDFScanner *self,size_t length) {
    if(O2PDFScannerDumpStream)
     NSLog(@"data[%d]=%@",[data length],[[[NSString alloc] initWithData:data encoding:NSISOLatin1StringEncoding] autorelease]);
    
+   /* Minkar: what each object leaves autoreleased is released every 4096
+      objects: a stream's millions of operators kept everything they made
+      until the page was drawn, gigabytes for a long stream. The operands
+      waiting on the stack are retained by it. */
+   NSAutoreleasePool *pool=[NSAutoreleasePool new];
+   unsigned           objects=0;
+   BOOL               result=YES;
+
    while(_position<length) {
     O2PDFObject *object;
     
-    if(!O2PDFParseObject(bytes,length,_position,&_position,&object,xref))
-     return NO;
+    if(++objects%4096==0){
+     [pool release];
+     pool=[NSAutoreleasePool new];
+    }
+
+    if(!O2PDFParseObject(bytes,length,_position,&_position,&object,xref)){
+     result=NO;
+     break;
+    }
 
     if(object==NULL)
-     return YES;
+     break;
      
-    if([object objectTypeNoParsing]!=O2PDFObjectType_identifier)
+    if([object objectTypeNoParsing]!=O2PDFObjectType_identifier){
+     /* Minkar: at most 1024 operands waiting for their operator: a stream
+        of numbers with no operator kept every one, gigabytes for the 256
+        MiB a stream may decode to (O2zlib.m). An operator takes at most a
+        few dozen (scn: one per colorant, 32 at most, and a name); the
+        operands of a stream that has more are dropped. */
+     if([_stack count]>=1024)
+      [_stack removeAllObjects];
      [_stack addObject:object];
+    }
      else {
       O2PDFOperatorCallback callback=[_operatorTable callbackForName:[(O2PDFObject_identifier *)object name]];
       
+      if(O2PDFScannerDepth>1 && ++O2PDFScannerNestedOperators>O2PDFScannerMaximumNestedOperators){
+       result=NO;
+       break;
+      }
       if(callback!=NULL){
        callback(self,_info);
       }
       else {
+       /* Minkar: an operator this reader does not know is passed over
+          with its operands (ISO 32000-1, 7.8.2, has a reader ignore them
+          between BX and EX; elsewhere they are an error of the file): it
+          raised an exception, which nothing catches. */
        NSLog(@"unhandled identifier %@",object);
-       [NSException raise:@"" format:@""];
+       [_stack removeAllObjects];
       }
      }
    }
    
+   [pool release];
+   return result;
+}
+
+
+/* Minkar: the graphics states each content saved with q and has not
+   restored, at most 256 in all (ISO 32000-1, 8.4.2: q and Q in pairs
+   inside a content stream). A Q with no q of its content's restored the
+   states of whoever drew the page, down to none, and the next operator
+   used a state that was not there; a stream of a million q kept a copy of
+   the state for each. A q past 256 is passed over, and its Q with it. */
+#define O2PDFScannerMaximumGStates 256
+static __thread unsigned O2PDFScannerGStates[O2PDFScannerMaximumDepth+1],O2PDFScannerGStatesTotal,O2PDFScannerGStatesSkipped[O2PDFScannerMaximumDepth+1],O2PDFScannerGStatesLeft;
+
+BOOL O2PDFScannerSaveGState(void) {
+   if(O2PDFScannerGStatesTotal>=O2PDFScannerMaximumGStates){
+    O2PDFScannerGStatesSkipped[O2PDFScannerDepth]++;
+    return NO;
+   }
+   O2PDFScannerGStates[O2PDFScannerDepth]++;
+   O2PDFScannerGStatesTotal++;
    return YES;
+}
+
+BOOL O2PDFScannerRestoreGState(void) {
+   if(O2PDFScannerGStatesSkipped[O2PDFScannerDepth]>0){
+    O2PDFScannerGStatesSkipped[O2PDFScannerDepth]--;
+    return NO;
+   }
+   if(O2PDFScannerGStates[O2PDFScannerDepth]==0)
+    return NO;
+   O2PDFScannerGStates[O2PDFScannerDepth]--;
+   O2PDFScannerGStatesTotal--;
+   return YES;
+}
+
+/* The states the content just read left saved: its reader restores them. */
+unsigned O2PDFScannerTakeSavedGStates(void) {
+   unsigned result=O2PDFScannerGStatesLeft;
+
+   O2PDFScannerGStatesLeft=0;
+   return result;
 }
 
 -(BOOL)scan {
@@ -1273,17 +1469,28 @@ NSData *O2PDFScannerCreateDataWithLength(O2PDFScanner *self,size_t length) {
    NSArray *streams=[_stream streams];
    int      count=[streams count];
    
+   O2PDFScannerGStatesLeft=0;
+   if(O2PDFScannerDepth>=O2PDFScannerMaximumDepth)
+    return NO;
+   if(O2PDFScannerDepth==0)
+    O2PDFScannerNestedOperators=O2PDFScannerNestedContents=0;
+   else if(++O2PDFScannerNestedContents>O2PDFScannerMaximumNestedContents)
+    return NO;
+   O2PDFScannerDepth++;
+   O2PDFScannerGStates[O2PDFScannerDepth]=0;
+   O2PDFScannerGStatesSkipped[O2PDFScannerDepth]=0;
+
    for(_currentStream=0;(_currentStream<count) && result;_currentStream++){
     O2PDFObject *object=[streams objectAtIndex:_currentStream];
     O2PDFStream *scan;
     
-    if(![object checkForType:kO2PDFObjectTypeStream value:&scan])
-     return NO;
-
-    if(![self scanStream:scan])
-     return NO;
+    if(![object checkForType:kO2PDFObjectTypeStream value:&scan] || ![self scanStream:scan])
+     result=NO;
    }
 
+   O2PDFScannerGStatesLeft=O2PDFScannerGStates[O2PDFScannerDepth];
+   O2PDFScannerGStatesTotal-=O2PDFScannerGStatesLeft;
+   O2PDFScannerDepth--;
    return result;
 }
 

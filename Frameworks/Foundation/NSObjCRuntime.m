@@ -20,6 +20,7 @@ double NSFoundationVersionNumber = 1677.104;
 #import <Foundation/NSAutoreleasePool-private.h>
 
 #import "NSString/NSString_cString.h"
+#import "NSScratchMemory.h"
 
 typedef void (*NSLogCStringFunc)(const char *string, unsigned length, BOOL withSyslogBanner);
 
@@ -66,12 +67,33 @@ static void NSLogDefaultCStringFunction(const char *string, unsigned length, BOO
 void NSLogv(NSString *format,va_list arguments) {
    NSString *string=NSStringNewWithFormat(format,nil,arguments,NULL);
 
+   /* Minkar: the message's characters go through a fixed buffer, or the
+      heap when they are more; they were a stack array as long as the
+      message, which runs past a thread's stack when logging a text of
+      hundreds of thousands of characters (a file's or a reply's
+      contents). */
    NSUInteger length=[string length],byteLength;
-   unichar  unicode[length];
+   unichar  stackUnicode[NSScratchSmallCharacters*2];
+   unichar *unicode=NSScratchAllocate(stackUnicode,sizeof(stackUnicode),length,sizeof(unichar));
    char    *bytes;
 
-   [string getCharacters:unicode];
-   bytes=NSString_cStringFromCharacters(unicode,length,YES,&byteLength,NULL,NO);
+   if(unicode==NULL){
+    [string release];
+    NSScratchRaiseNoMemory(length);
+   }
+   if(unicode==stackUnicode){
+    [string getCharacters:unicode];
+    bytes=NSString_cStringFromCharacters(unicode,length,YES,&byteLength,NULL,NO);
+   }
+   else {
+    @try {
+     [string getCharacters:unicode];
+     bytes=NSString_cStringFromCharacters(unicode,length,YES,&byteLength,NULL,NO);
+    }
+    @finally {
+     free(unicode);
+    }
+   }
    [string release];
    if (bytes == NULL) return;
 
@@ -117,13 +139,38 @@ const char *NSGetSizeAndAlignment(const char *type, NSUInteger *size, NSUInteger
 }
 
 
-SEL NSSelectorFromString(NSString *selectorName) {
-   NSUInteger length=[selectorName length];
-   char     cString[length+1];
-
+/* Minkar: the name's C string goes through a fixed buffer, or the heap
+   when it is longer; it was a stack array as long as the name, which runs
+   past a thread's stack for a name of hundreds of thousands of characters
+   (one read from an archive). A name that is not ASCII leaves it empty:
+   it was left as it was, unset. */
+static SEL selectorFromCString(NSString *selectorName,char *cString,NSUInteger length) {
+   cString[0]='\0';
    [selectorName getCString:cString maxLength:length+1 encoding:NSASCIIStringEncoding];
 
    return sel_getUid(cString);
+}
+
+SEL NSSelectorFromString(NSString *selectorName) {
+   NSUInteger length=[selectorName length];
+   char       stackCString[256];
+   char      *cString=NULL;
+   size_t     count;
+   SEL        result;
+
+   if(NSScratchAdd(length,1,&count))
+    cString=NSScratchAllocate(stackCString,sizeof(stackCString),count,1);
+   if(cString==stackCString)
+    return selectorFromCString(selectorName,cString,length);
+   if(cString==NULL)
+    NSScratchRaiseNoMemory(length);
+   @try {
+    result=selectorFromCString(selectorName,cString,length);
+   }
+   @finally {
+    free(cString);
+   }
+   return result;
 }
 
 NSString *NSStringFromSelector(SEL selector) {
@@ -134,14 +181,36 @@ NSString *NSStringFromSelector(SEL selector) {
     return NSAutorelease(NSString_anyCStringNewWithBytes(NSASCIIStringEncoding, NULL,name, strlen(name)));
 }
 
-Class NSClassFromString(NSString *className) {
-   if (className != nil) {
-    NSUInteger length=[className length];
-    char     cString[length+1];
-
+/* Minkar: as NSSelectorFromString, for a class's name (an archive gives
+   one for each class it holds). */
+static Class classFromCString(NSString *className,char *cString,NSUInteger length) {
+    cString[0]='\0';
     [className getCString:cString maxLength:length+1 encoding:NSASCIIStringEncoding];
 
     return objc_lookUpClass(cString);
+}
+
+Class NSClassFromString(NSString *className) {
+   if (className != nil) {
+    NSUInteger length=[className length];
+    char       stackCString[256];
+    char      *cString=NULL;
+    size_t     count;
+    Class      result;
+
+    if(NSScratchAdd(length,1,&count))
+     cString=NSScratchAllocate(stackCString,sizeof(stackCString),count,1);
+    if(cString==stackCString)
+     return classFromCString(className,cString,length);
+    if(cString==NULL)
+     NSScratchRaiseNoMemory(length);
+    @try {
+     result=classFromCString(className,cString,length);
+    }
+    @finally {
+     free(cString);
+    }
+    return result;
    }
    else
     return nil;

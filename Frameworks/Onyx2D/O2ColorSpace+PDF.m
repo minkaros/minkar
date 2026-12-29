@@ -8,6 +8,86 @@
 #import <Onyx2D/O2PDFDictionary.h>
 #import <Onyx2D/O2Function+PDF.h>
 
+/* Minkar: the family of a color space array ([/Indexed ...] and the
+   like), or NULL for a name or anything else. A space's base or
+   alternate is checked by family before it is read: a space naming
+   itself as its base, or a chain of them, recursed without end and ran
+   out of stack. With the families ISO 32000-1 allows there (8.6.6.3 for
+   Indexed's base, 8.6.6.4 and 8.6.6.5 for an alternate) a space is at
+   most three deep: Indexed, then Separation or DeviceN, then a device or
+   CIE-based space. */
+static const char *O2PDFColorSpaceFamily(O2PDFObject *object) {
+   O2PDFArray *array;
+   const char *family;
+
+   if(![object checkForType:kO2PDFObjectTypeArray value:&array])
+    return NULL;
+   if(![array getNameAtIndex:0 value:&family])
+    return NULL;
+   return family;
+}
+
+static BOOL O2PDFColorSpaceFamilyIsSpecial(O2PDFObject *object,BOOL separationAllowed) {
+   const char *family=O2PDFColorSpaceFamily(object);
+
+   if(family==NULL)
+    return NO;
+   if(strcmp(family,"Indexed")==0 || strcmp(family,"Pattern")==0)
+    return YES;
+   if(!separationAllowed && (strcmp(family,"Separation")==0 || strcmp(family,"DeviceN")==0))
+    return YES;
+   return NO;
+}
+
+/* Minkar: a Separation or DeviceN space's tint transform (ISO 32000-1,
+   8.6.6.4 and 8.6.6.5): a function of as many inputs as the space has
+   components and as many outputs as its alternate space, which is a
+   device or CIE-based space. The function was left uninitialized when
+   the tint object was neither a dictionary nor a stream, and was used
+   with no alternate space or with outputs it does not have (each tint
+   is converted through a buffer of the alternate space's size). NULL
+   when any of that is not so. */
+static O2Function *O2ColorSpaceCreateTintTransform(O2PDFObject *tintObject,O2ColorSpaceRef alternateSpace,unsigned numberOfInputs) {
+   O2Function *tintFunction=NULL;
+
+   if(alternateSpace==NULL){
+    O2PDFError(__FILE__,__LINE__,@"unable to intiialize alternateSpace");
+    return NULL;
+   }
+   switch(O2ColorSpaceGetModel(alternateSpace)){
+    case kO2ColorSpaceModelMonochrome:
+    case kO2ColorSpaceModelRGB:
+    case kO2ColorSpaceModelCMYK:
+    case kO2ColorSpaceModelLab:
+     break;
+    default:
+     O2PDFError(__FILE__,__LINE__,@"alternateSpace is not a device or CIE-based space");
+     return NULL;
+   }
+
+   if([tintObject objectType]==kO2PDFObjectTypeDictionary)
+    tintFunction=[O2Function createFunctionWithDictionary:(O2PDFDictionary *)tintObject];
+   else if([tintObject objectType]==kO2PDFObjectTypeStream)
+    tintFunction=[O2Function createFunctionWithStream:(O2PDFStream *)tintObject];
+   else
+    O2PDFError(__FILE__,__LINE__,@"tintFunction unknown type %d",[tintObject objectType]);
+
+   if(tintFunction==NULL){
+    O2PDFError(__FILE__,__LINE__,@"unable to initialize tintFunction");
+    return NULL;
+   }
+   if([tintFunction domainCount]!=2*numberOfInputs || [tintFunction rangeCount]!=2*O2ColorSpaceGetNumberOfComponents(alternateSpace)){
+    O2PDFError(__FILE__,__LINE__,@"tintFunction has %u inputs and %u outputs, not %u and %zu",[tintFunction domainCount]/2,[tintFunction rangeCount]/2,numberOfInputs,O2ColorSpaceGetNumberOfComponents(alternateSpace));
+    return NULL;
+   }
+   return tintFunction;
+}
+
+/* Minkar: a DeviceN space's colorants, at most 32 (ISO 32000-1, C.2,
+   Table C.1); its names were read into a stack array as long as the
+   file's array, and a name that was not one was left uninitialized. */
+#define O2PDFDeviceNMaximumColorants 32
+
 @implementation O2ColorSpace(PDF)
 
 -(O2PDFObject *)encodeReferenceWithContext:(O2PDFContext *)context {
@@ -70,6 +150,10 @@
       return nil;
      }
 
+     if(O2PDFColorSpaceFamilyIsSpecial(baseObject,YES)){
+      NSLog(@"Indexed color space base is Indexed or Pattern");
+      return nil;
+     }
      if((baseColorSpace=[O2ColorSpace createColorSpaceFromPDFObject:baseObject])==NULL){
       NSLog(@"Indexed color space invalid base %@",baseObject);
       return nil;
@@ -158,22 +242,17 @@
       return nil;
      }
      
+     if(O2PDFColorSpaceFamilyIsSpecial(alternateDictionary,NO)){
+      O2PDFError(__FILE__,__LINE__,@"alternateSpace is a special color space");
+      return nil;
+     }
      O2ColorSpaceRef alternateSpace=[self createColorSpaceFromPDFObject:alternateDictionary];
-     
-     if(alternateSpace==NULL)
-      O2PDFError(__FILE__,__LINE__,@"unable to intiialize alternateSpace");
-     
-     O2Function *tintFunction;
-     
-     if([tintObject objectType]==kO2PDFObjectTypeDictionary)
-      tintFunction=[O2Function createFunctionWithDictionary:(O2PDFDictionary *)tintObject];
-     else if([tintObject objectType]==kO2PDFObjectTypeStream)
-      tintFunction=[O2Function createFunctionWithStream:(O2PDFStream *)tintObject];
-     else
-      O2PDFError(__FILE__,__LINE__,@"tintFunction unknown type %d",[tintObject objectType]);
-      
-     if(tintFunction==NULL)
-      O2PDFError(__FILE__,__LINE__,@"unable to initialize tintFunction");
+     O2Function     *tintFunction=O2ColorSpaceCreateTintTransform(tintObject,alternateSpace,1);
+
+     if(tintFunction==NULL){
+      O2ColorSpaceRelease(alternateSpace);
+      return nil;
+     }
      
      const char *cStringNames[2];
      
@@ -202,29 +281,34 @@
       return nil;
      }
 
-     O2ColorSpaceRef alternateSpace=[self createColorSpaceFromPDFObject:alternateDictionary];
-     if(alternateSpace==NULL)
-      O2PDFError(__FILE__,__LINE__,@"unable to intiialize alternateSpace");
-
-     O2Function *tintFunction;
-     
-     if([tintObject objectType]==kO2PDFObjectTypeDictionary)
-      tintFunction=[O2Function createFunctionWithDictionary:(O2PDFDictionary *)tintObject];
-     else if([tintObject objectType]==kO2PDFObjectTypeStream)
-      tintFunction=[O2Function createFunctionWithStream:(O2PDFStream *)tintObject];
-     else
-      O2PDFError(__FILE__,__LINE__,@"tintFunction unknown type %d",[tintObject objectType]);
-      
-     if(tintFunction==NULL)
-      O2PDFError(__FILE__,__LINE__,@"unable to initialize tintFunction");
-     
      int         i,count=[names count];
-     const char *cStringNames[count+1];
+
+     if(count<1 || count>O2PDFDeviceNMaximumColorants){
+      O2PDFError(__FILE__,__LINE__,@"DeviceN has %d colorants",count);
+      return nil;
+     }
+
+     const char *cStringNames[O2PDFDeviceNMaximumColorants+1];
      
      for(i=0;i<count;i++)
-      [names getNameAtIndex:i value:cStringNames+i];
+      if(![names getNameAtIndex:i value:cStringNames+i]){
+       O2PDFError(__FILE__,__LINE__,@"DeviceN colorant %d is not a name",i);
+       return nil;
+      }
  
      cStringNames[i]=NULL;
+
+     if(O2PDFColorSpaceFamilyIsSpecial(alternateDictionary,NO)){
+      O2PDFError(__FILE__,__LINE__,@"alternateSpace is a special color space");
+      return nil;
+     }
+     O2ColorSpaceRef alternateSpace=[self createColorSpaceFromPDFObject:alternateDictionary];
+     O2Function     *tintFunction=O2ColorSpaceCreateTintTransform(tintObject,alternateSpace,count);
+
+     if(tintFunction==NULL){
+      O2ColorSpaceRelease(alternateSpace);
+      return nil;
+     }
  
      return O2ColorSpaceCreateDeviceN(cStringNames,alternateSpace,tintFunction);
     }

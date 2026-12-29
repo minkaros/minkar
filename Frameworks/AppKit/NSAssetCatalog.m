@@ -693,24 +693,27 @@ static CGImageRef createImage(NSData *pixels, uint32_t format, uint32_t width, u
             // The atlas a region is in: by its key's attributes (identifier,
             // value pairs; the others are 0).
             uint16_t pairsLength = le16(p + at + 34);
-            uint16_t values[_keyCount ? _keyCount : 1];
+            NSMutableData *key;
+            uint8_t *k;
 
             region = NSMakeRect(le32(p + at + 16), le32(p + at + 20), le32(p + at + 24), le32(p + at + 28));
             if (30 + (NSUInteger)pairsLength > length)
                 break;
-            memset(values, 0, sizeof(values));
+            /* The key's attributes are written straight into the key, which
+               starts as zeros (a stack array as long as the format's
+               _keyCount, a number of the file, ran past the stack). */
+            key = [NSMutableData dataWithLength:2 * (NSUInteger)_keyCount];
+            k = [key mutableBytes];
+            if (key == nil || (k == NULL && _keyCount != 0))
+                return nil;
             for (NSUInteger pair = 0; pair + 4 <= pairsLength; pair += 4) {
                 uint16_t identifier = le16(p + at + 38 + pair), value = le16(p + at + 40 + pair);
 
                 for (uint32_t i = 0; i < _keyCount; i++)
-                    if (identifier != 0 && _keyFormat[i] == identifier)
-                        values[i] = value;
-            }
-            NSMutableData *key = [NSMutableData dataWithLength:2 * _keyCount];
-            for (uint32_t i = 0; i < _keyCount; i++) {
-                uint8_t *k = (uint8_t *)[key mutableBytes] + 2 * i;
-                k[0] = values[i] & 0xff;
-                k[1] = values[i] >> 8;
+                    if (identifier != 0 && _keyFormat[i] == identifier) {
+                        k[2 * i] = value & 0xff;
+                        k[2 * i + 1] = value >> 8;
+                    }
             }
             source = [_renditions objectForKey:key];
         }

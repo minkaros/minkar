@@ -11,7 +11,13 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSString.h>
 
 O2PDFIdentifier O2PDFClassifyIdentifier(const char *bytes,unsigned length) {
-   char name[length+1];
+   /* Minkar: no keyword is longer than 9 characters (startxref,
+      endstream): a longer identifier is none of them, and was copied
+      into a stack array as long as the file's. */
+   if(length>9)
+    return O2PDFIdentifierUnknown;
+
+   char name[10];
    
    strncpy(name,bytes,length);
    name[length]='\0';

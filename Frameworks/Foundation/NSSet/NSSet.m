@@ -19,6 +19,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSSet_concrete.h>
 #import <Foundation/NSAutoreleasePool-private.h>
 #import <Foundation/NSPredicate.h>
+#import "../NSScratchMemory.h"
 
 
 @interface NSKeyedArchiver (PrivateToContainers)
@@ -44,33 +45,106 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return nil;
 }
 
--initWithArray:(NSArray *)array {
-   NSUInteger count=[array count];
-   id       objects[count];
-
+static inline id initWithArrayObjects(NSSet *self,NSArray *array,id *objects,NSUInteger count) {
    [array getObjects:objects];
 
    return [self initWithObjects:objects count:count];
 }
 
--initWithSet:(NSSet *)set {
-   NSEnumerator *state=[set objectEnumerator];
-   NSUInteger      i,count=[set count];
-   id            objects[count],object;
+/* Minkar: the array's objects go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the array. */
+-initWithArray:(NSArray *)array {
+   NSUInteger count=[array count];
+   id         stackObjects[NSScratchSmallCount];
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   id         result;
 
-   for(i=0;(object=[state nextObject])!=nil;i++)
+   if(objects==stackObjects)
+    return initWithArrayObjects(self,array,objects,count);
+   if(objects==NULL){
+    [self release];
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=initWithArrayObjects(self,array,objects,count);
+   }
+   @finally {
+    free(objects);
+   }
+   return result;
+}
+
+/* The set's objects, as many as it counts and no more: an enumerator that
+   gave more wrote past the array. */
+static inline NSUInteger getSetObjects(NSSet *set,id *objects,NSUInteger count) {
+   NSEnumerator *state=[set objectEnumerator];
+   NSUInteger    i;
+   id            object;
+
+   for(i=0;i<count && (object=[state nextObject])!=nil;i++)
     objects[i]=object;
+   return i;
+}
+
+static inline id initWithSetObjects(NSSet *self,NSSet *set,id *objects,NSUInteger count) {
+   count=getSetObjects(set,objects,count);
 
    return [self initWithObjects:objects count:count];
 }
 
--initWithSet:(NSSet *)set copyItems:(BOOL)copyItems {
-   NSEnumerator *state=[set objectEnumerator];
-   NSUInteger      i,count=[set count];
-   id            objects[count],object;
+/* Minkar: the set's objects go through a small fixed buffer, or the heap
+   when they are more; they were a stack array as long as the set. */
+-initWithSet:(NSSet *)set {
+   NSUInteger count=[set count];
+   id         stackObjects[NSScratchSmallCount];
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   id         result;
 
-   for(i=0;(object=[state nextObject])!=nil;i++)
-    objects[i]=object;
+   if(objects==stackObjects)
+    return initWithSetObjects(self,set,objects,count);
+   if(objects==NULL){
+    [self release];
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=initWithSetObjects(self,set,objects,count);
+   }
+   @finally {
+    free(objects);
+   }
+   return result;
+}
+
+static inline id initWithSetCopies(NSSet *self,NSSet *set,BOOL copyItems,id *objects,NSUInteger count);
+
+/* Minkar: the set's objects and their copies go through a small fixed
+   buffer, or the heap when they are more; they were a stack array as long
+   as the set. */
+-initWithSet:(NSSet *)set copyItems:(BOOL)copyItems {
+   NSUInteger count=[set count];
+   id         stackObjects[NSScratchSmallCount];
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   id         result;
+
+   if(objects==stackObjects)
+    return initWithSetCopies(self,set,copyItems,objects,count);
+   if(objects==NULL){
+    [self release];
+    NSScratchRaiseNoMemory(count);
+   }
+   @try {
+    result=initWithSetCopies(self,set,copyItems,objects,count);
+   }
+   @finally {
+    free(objects);
+   }
+   return result;
+}
+
+static inline id initWithSetCopies(NSSet *self,NSSet *set,BOOL copyItems,id *objects,NSUInteger count) {
+   NSUInteger i;
+
+   count=getSetObjects(set,objects,count);
 
    if(copyItems){
     for(i=0;i<count;i++)
@@ -113,13 +187,31 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return NSAutorelease(NSSet_concreteNew(NULL,NULL,0));
 }
 
-+setWithArray:(NSArray *)array {
-   NSUInteger count=[array count];
-   id       objects[count];
-
+static inline NSSet *setWithArrayObjects(NSArray *array,id *objects,NSUInteger count) {
    [array getObjects:objects];
 
    return NSAutorelease(NSSet_concreteNew(NULL,objects,count));
+}
+
+/* Minkar: the array's objects go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the array. */
++setWithArray:(NSArray *)array {
+   NSUInteger count=[array count];
+   id         stackObjects[NSScratchSmallCount];
+   id        *objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+   NSSet     *result;
+
+   if(objects==stackObjects)
+    return setWithArrayObjects(array,objects,count);
+   if(objects==NULL)
+    NSScratchRaiseNoMemory(count);
+   @try {
+    result=setWithArrayObjects(array,objects,count);
+   }
+   @finally {
+    free(objects);
+   }
+   return result;
 }
 
 +setWithSet:(NSSet *)set {
@@ -185,6 +277,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return objc_lookUpClass("NSSet");
 }
 
+static inline id initWithDecodedObjects(NSSet *self,NSCoder *coder,id *objects,unsigned count) {
+   unsigned i;
+
+   for(i=0;i<count;i++)
+    objects[i]=[coder decodeObject];
+
+   return [self initWithObjects:objects count:count];
+}
+
 -initWithCoder:(NSCoder *)coder {
    if([coder allowsKeyedCoding]){
     NSKeyedUnarchiver *keyed=(NSKeyedUnarchiver *)coder;
@@ -193,17 +294,29 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     return [self initWithArray:array];
    }
    else {
-    unsigned i,count;
-    id      *objects;
+    /* Minkar: the count is the archive's, so the objects go through a
+       small fixed buffer, or the heap when they are more; they were a
+       stack array that long. */
+    unsigned count;
+    id       stackObjects[NSScratchSmallCount];
+    id      *objects,result;
 
     [coder decodeValueOfObjCType:@encode(unsigned) at:&count];
 
-    objects=__builtin_alloca(count*sizeof(id));
-
-    for(i=0;i<count;i++)
-     objects[i]=[coder decodeObject];
-
-    return [self initWithObjects:objects count:count];
+    objects=NSScratchAllocate(stackObjects,sizeof(stackObjects),count,sizeof(id));
+    if(objects==stackObjects)
+     return initWithDecodedObjects(self,coder,objects,count);
+    if(objects==NULL){
+     [self release];
+     NSScratchRaiseNoMemory(count);
+    }
+    @try {
+     result=initWithDecodedObjects(self,coder,objects,count);
+    }
+    @finally {
+     free(objects);
+    }
+    return result;
    }
 }
 

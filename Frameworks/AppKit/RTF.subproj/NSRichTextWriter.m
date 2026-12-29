@@ -47,46 +47,47 @@
     [_data appendBytes:cString length:strlen(cString)];
 }
 
+/* In blocks of a fixed size: a stack array as long as the range and an
+   alloca() of up to 9 bytes a character (a text of a document with no
+   change of attributes, copied or saved) ran past a thread's stack. Each
+   character is written on its own, so the bytes are the same. */
+enum { kRichTextBlock=256, kRichTextMaxBytes=9 }; // unicode is encoded as '\uXXXXXX?'
+
 -(void)appendStringFromRange:(NSRange)range {
-    unichar        buffer[range.length];
-    unsigned char *ansi;
-    int            i,ansiLength=0;
-    
-    [_string getCharacters:buffer range:range];
-    for(i=0;i<range.length;i++){
-        if(buffer[i]=='\n' || buffer[i]=='\\' || buffer[i]=='{' || buffer[i]=='}')
-            ansiLength+=2;
-        else if(buffer[i]>127)
-            ansiLength+=9; // unicode is encoded as '\uXXXXXX?'
+    unichar        buffer[kRichTextBlock];
+    unsigned char  ansi[kRichTextBlock*kRichTextMaxBytes+1];
+    NSUInteger     done;
+
+    for(done=0;done<range.length;done+=kRichTextBlock){
+        NSUInteger i,length=MIN((NSUInteger)kRichTextBlock,range.length-done),ansiLength=0;
+
+        [_string getCharacters:buffer range:NSMakeRange(range.location+done,length)];
+        for(i=0;i<length;i++){
+            unichar code=buffer[i];
+
+            if(code=='\n'){
+                ansi[ansiLength++]='\\';
+                ansi[ansiLength++]='\n';
+            }
+            else if(code=='\\' || code=='{' || code=='}'){
+                /* Minkar: braces are escaped too, as RTF requires, so that text
+                   with them is read back as it was. */
+                ansi[ansiLength++]='\\';
+                ansi[ansiLength++]=code;
+            }
+            else if(code>127){
+                // "= \u<code>?" where "?" is a substitution char for readers not supporting
+
+                int len = snprintf((char*)ansi+ansiLength, sizeof(ansi)-ansiLength, "\\u%d?", code);
+                ansiLength += len;
+            }
+            else {
+                ansi[ansiLength++]=code;
+            }
+        }
+
+        [_data appendBytes:ansi length:ansiLength];
     }
-    
-    ansi=alloca(sizeof(unsigned char)*ansiLength);
-    ansiLength=0;
-    for(i=0;i<range.length;i++){
-        unichar code=buffer[i];
-        
-        if(code=='\n'){
-            ansi[ansiLength++]='\\';
-            ansi[ansiLength++]='\n';
-        }
-        else if(code=='\\' || code=='{' || code=='}'){
-            /* Minkar: braces are escaped too, as RTF requires, so that text
-               with them is read back as it was. */
-            ansi[ansiLength++]='\\';
-            ansi[ansiLength++]=code;
-        }
-        else if(code>127){
-            // "= \u<code>?" where "?" is a substitution char for readers not supporting
-            
-            int len = sprintf((char*)ansi+ansiLength, "\\u%d?", code);
-            ansiLength += len;
-        }
-        else {
-            ansi[ansiLength++]=code;
-        }
-    }
-    
-    [_data appendBytes:ansi length:ansiLength];
 }
 
 /* Minkar: RTFD's text (RTFDFileWrapperFromRange:documentAttributes:): each

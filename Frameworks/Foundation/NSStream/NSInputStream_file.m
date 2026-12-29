@@ -12,6 +12,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSString.h>
 #import <Foundation/NSError.h>
 #import <Foundation/NSFileHandle.h>
+#import <Foundation/NSValue.h>
+#import <Foundation/NSStream.h>
 
 #include <errno.h>
 #include <unistd.h>
@@ -73,8 +75,30 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    [_fileHandle closeFile];
 }
 
+// Minkar: the offset in the file, the one property a file's stream has. The
+// setter was missing, and the one inherited raises.
 -propertyForKey:(NSString *)key {
+   if([key isEqualToString:NSStreamFileCurrentOffsetKey] && _fileHandle!=nil && _status!=NSStreamStatusClosed){
+    off_t at=lseek([_fileHandle fileDescriptor],0,SEEK_CUR);
+
+    if(at>=0)
+     return [NSNumber numberWithLongLong:at];
+   }
    return nil;
+}
+
+-(BOOL)setProperty:property forKey:(NSString *)key {
+   if(![key isEqualToString:NSStreamFileCurrentOffsetKey] || ![property isKindOfClass:[NSNumber class]])
+    return NO;
+   if(_status!=NSStreamStatusOpen && _status!=NSStreamStatusReading && _status!=NSStreamStatusAtEnd)
+    return NO;
+
+   long long at=[property longLongValue];
+
+   if(at<0 || lseek([_fileHandle fileDescriptor],at,SEEK_SET)<0)
+    return NO;
+   _status=NSStreamStatusOpen;
+   return YES;
 }
 
 -(BOOL)getBuffer:(uint8_t **)buffer length:(NSUInteger *)length {

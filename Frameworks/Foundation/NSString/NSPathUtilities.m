@@ -19,6 +19,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSPlatform.h>
 #import <Foundation/NSRaise.h>
 #import <Foundation/NSBundle.h>
+#import "../NSScratchMemory.h"
 #include <limits.h>
 #include <stdlib.h>
 
@@ -101,14 +102,40 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return result;
 }
 
--(NSArray *)pathComponents {
+/* Minkar: the path methods below copied the path's characters into stack
+   arrays as long as the path, which runs past a thread's stack for a path
+   of hundreds of thousands of characters (a name taken from an archive or
+   a URL). They go through withPathCharacters: a fixed buffer of 256
+   characters on the stack, as most paths fit in it, or the heap for
+   more, given back on every way out, an exception raised in between
+   included. With no memory it raises NSMallocException. */
+enum { kPathStackCharacters=256 };
+
+typedef id (*NSPathCharactersBody)(NSString *self,unichar *buffer,void *context);
+
+static id withPathCharacters(NSString *self,size_t count,NSPathCharactersBody body,void *context) {
+   unichar  stackBuffer[kPathStackCharacters];
+   unichar *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),count,sizeof(unichar));
+   id       result;
+
+   if(buffer==stackBuffer)
+    return body(self,buffer,context);
+   if(buffer==NULL)
+    NSScratchRaiseNoMemory(count);
+   @try {
+    result=body(self,buffer,context);
+   }
+   @finally {
+    free(buffer);
+   }
+   return result;
+}
+
+static id pathComponentsOfCharacters(NSString *self,unichar *unicode,void *context) {
    NSMutableArray *array=[NSMutableArray array];
-   NSUInteger length=[self length];
-   unichar  unicode[length>0?length:1];
+   NSUInteger length=*(NSUInteger *)context;
    NSUInteger b,e=0;
 
-   if(length==0)
-    return array;
    [self getCharacters:unicode];
 
    if(unicode[0]=='/'){
@@ -131,9 +158,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return array;
 }
 
--(NSString *)lastPathComponent {
+-(NSArray *)pathComponents {
    NSUInteger length=[self length];
-   unichar  buffer[length];
+
+   if(length==0)
+    return [NSMutableArray array];
+   return withPathCharacters(self,length,pathComponentsOfCharacters,&length);
+}
+
+static id lastPathComponentOfCharacters(NSString *self,unichar *buffer,void *context) {
+   NSUInteger length=*(NSUInteger *)context;
    NSInteger      i;
 
    [self getCharacters:buffer];
@@ -148,9 +182,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return [NSString stringWithCharacters:buffer length:length];
 }
 
--(NSString *)pathExtension {
+-(NSString *)lastPathComponent {
    NSUInteger length=[self length];
-   unichar  buffer[length];
+
+   return withPathCharacters(self,length,lastPathComponentOfCharacters,&length);
+}
+
+static id pathExtensionOfCharacters(NSString *self,unichar *buffer,void *context) {
+   NSUInteger length=*(NSUInteger *)context;
    NSInteger      i;
 
    [self getCharacters:buffer];
@@ -168,22 +207,23 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return @"";
 }
 
+-(NSString *)pathExtension {
+   NSUInteger length=[self length];
 
-- (NSString *)stringByAppendingPathComponent:(NSString *)other
+   return withPathCharacters(self,length,pathExtensionOfCharacters,&length);
+}
+
+
+struct NSPathAppending {
+    NSString  *other;
+    NSUInteger selfLength, otherLength;
+};
+
+static id appendingPathComponentToCharacters(NSString *self, unichar *characters, void *context)
 {
-    NSUInteger selfLength = [self length];
-
-    if (selfLength == 0){
-        if (other) {
-            return [NSString stringWithString:other];
-        } else {
-            return @"";
-        }
-    }
-
-    NSUInteger otherLength = [other length];
-    NSUInteger totalLength = selfLength + 1 + otherLength;
-    unichar characters[totalLength];
+    struct NSPathAppending *appending = context;
+    NSString *other = appending->other;
+    NSUInteger selfLength = appending->selfLength, otherLength = appending->otherLength;
 
     [self getCharacters:characters];
     NSUInteger p = selfLength;
@@ -201,6 +241,38 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     return [NSString stringWithCharacters:characters length:p + 1 - q + otherLength];
 }
 
+- (NSString *)stringByAppendingPathComponent:(NSString *)other
+{
+    NSUInteger selfLength = [self length];
+
+    if (selfLength == 0){
+        if (other) {
+            return [NSString stringWithString:other];
+        } else {
+            return @"";
+        }
+    }
+
+    NSUInteger otherLength = [other length];
+    size_t totalLength;
+    struct NSPathAppending appending = { other, selfLength, otherLength };
+
+    if (!NSScratchAdd(selfLength, 1, &totalLength) || !NSScratchAdd(totalLength, otherLength, &totalLength))
+        NSScratchRaiseNoMemory(SIZE_MAX);
+    return withPathCharacters(self, totalLength, appendingPathComponentToCharacters, &appending);
+}
+
+
+static id appendingPathExtensionToCharacters(NSString *self,unichar *characters,void *context) {
+    struct NSPathAppending *appending=context;
+    NSUInteger selfLength=appending->selfLength,otherLength=appending->otherLength;
+
+    [self getCharacters:characters];
+    characters[selfLength]='.';
+    [appending->other getCharacters:characters+selfLength+1];
+
+    return [NSString stringWithCharacters:characters length:selfLength+1+otherLength];
+}
 
 -(NSString *)stringByAppendingPathExtension:(NSString *)other {
     if ([other length] > 0) {
@@ -208,23 +280,20 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
         if(selfLength && [self characterAtIndex:selfLength-1]==SLASH)
             selfLength--;
         NSUInteger otherLength=[other length];
-        NSUInteger totalLength=selfLength+1+otherLength;
-        unichar  characters[totalLength];
-        
-        [self getCharacters:characters];
-        characters[selfLength]='.';
-        [other getCharacters:characters+selfLength+1];
-        
-        return [NSString stringWithCharacters:characters length:totalLength];
+        size_t totalLength;
+        struct NSPathAppending appending={other,selfLength,otherLength};
+
+        if(!NSScratchAdd(selfLength,1,&totalLength) || !NSScratchAdd(totalLength,otherLength,&totalLength))
+            NSScratchRaiseNoMemory(SIZE_MAX);
+        return withPathCharacters(self,totalLength,appendingPathExtensionToCharacters,&appending);
     }
     else {
         return self;
     }
 }
 
--(NSString *)stringByDeletingLastPathComponent {
-   NSUInteger length=[self length];
-   unichar  buffer[length];
+static id deletingLastPathComponentOfCharacters(NSString *self,unichar *buffer,void *context) {
+   NSUInteger length=*(NSUInteger *)context;
    NSInteger      i;
 
    [self getCharacters:buffer];
@@ -240,9 +309,14 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return @"";
 }
 
--(NSString *)stringByDeletingPathExtension {
+-(NSString *)stringByDeletingLastPathComponent {
    NSUInteger length=[self length];
-   unichar  buffer[length];
+
+   return withPathCharacters(self,length,deletingLastPathComponentOfCharacters,&length);
+}
+
+static id deletingPathExtensionOfCharacters(NSString *self,unichar *buffer,void *context) {
+   NSUInteger length=*(NSUInteger *)context;
    NSInteger      i;
 
    [self getCharacters:buffer];
@@ -260,11 +334,16 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return [NSString stringWithCharacters:buffer length:length];
 }
 
--(NSString *)stringByExpandingTildeInPath {
+-(NSString *)stringByDeletingPathExtension {
+   NSUInteger length=[self length];
+
+   return withPathCharacters(self,length,deletingPathExtensionOfCharacters,&length);
+}
+
+static id expandingTildeInCharacters(NSString *self,unichar *buffer,void *context) {
    NSString *homedir,*rest;
-   NSUInteger  length=[self length];
-   unichar   buffer[length];
-   int       i;
+   NSUInteger  length=*(NSUInteger *)context;
+   NSUInteger  i;
 
    [self getCharacters:buffer];
 
@@ -273,7 +352,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    else if(buffer[0]!='~')
     return [NSString stringWithCharacters:buffer length:length];
 
-   for(i=1;!ISSLASH(buffer[i]) && i<length;i++)
+   /* The end is tested first: a user name that ran to the path's end read
+      one character past it. */
+   for(i=1;i<length && !ISSLASH(buffer[i]);i++)
     ;
 
    if(i==1)
@@ -291,10 +372,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return [homedir stringByAppendingString:rest];
 }
 
--(NSString *)stringByAbbreviatingWithTildeInPath {
-   NSString *homedir=NSHomeDirectory(),*rest;
-   NSUInteger  length=[self length],homelength=[homedir length];
-   unichar   buffer[length],homebuffer[homelength];
+-(NSString *)stringByExpandingTildeInPath {
+   NSUInteger length=[self length];
+
+   return withPathCharacters(self,length,expandingTildeInCharacters,&length);
+}
+
+struct NSPathHome {
+   NSString  *homedir;
+   NSUInteger length,homelength;
+};
+
+static id abbreviatingWithTildeInCharacters(NSString *self,unichar *buffer,void *context) {
+   struct NSPathHome *home=context;
+   NSString *homedir=home->homedir,*rest;
+   NSUInteger  length=home->length,homelength=home->homelength;
+   unichar  *homebuffer=buffer+length;
    int       i;
 
    [self getCharacters:buffer];
@@ -316,9 +409,23 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
    return [@"~" stringByAppendingString:rest];
 }
 
+/* The path and the home directory share one scratch buffer, the path
+   first. */
+-(NSString *)stringByAbbreviatingWithTildeInPath {
+   NSString  *homedir=NSHomeDirectory();
+   struct NSPathHome home={homedir,[self length],[homedir length]};
+   size_t     count;
+
+   if(!NSScratchAdd(home.length,home.homelength,&count))
+    NSScratchRaiseNoMemory(SIZE_MAX);
+   return withPathCharacters(self,count,abbreviatingWithTildeInCharacters,&home);
+}
+
 extern char *NSString_unicodeToAnyCString(NSStringEncoding encoding,
                 const unichar *characters, NSUInteger length, BOOL lossy, 
                 NSUInteger *resultLength, NSZone *zone, BOOL zeroTerminate);
+
+static id standardizingCharacters(NSString *standardPath, unichar *buffer, void *context);
 
 -(NSString *)stringByStandardizingPath {
     NSUInteger length = [self length];
@@ -332,10 +439,20 @@ extern char *NSString_unicodeToAnyCString(NSStringEncoding encoding,
         length = [standardPath length];
     }
 
-    unichar buffer[length];
-    unichar cleanedBuffer[length];
-    int cleanedN = 0;
-    int i;
+    size_t count;
+
+    // The path and its cleaned copy share one scratch buffer.
+    if (__builtin_mul_overflow(length, (size_t)2, &count))
+        NSScratchRaiseNoMemory(SIZE_MAX);
+    return withPathCharacters(standardPath, count, standardizingCharacters, &length);
+}
+
+static id standardizingCharacters(NSString *standardPath, unichar *buffer, void *context)
+{
+    NSUInteger length = *(NSUInteger *)context;
+    unichar *cleanedBuffer = buffer + length;
+    NSUInteger cleanedN = 0;
+    NSUInteger i;
 
     [standardPath getCharacters:buffer];
     for (i = 0; i < length; i++) {

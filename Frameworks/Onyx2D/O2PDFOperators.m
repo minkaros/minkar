@@ -9,6 +9,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Onyx2D/O2PDFOperators.h>
 #import <Onyx2D/O2PDFOperatorTable.h>
 #import <Onyx2D/O2PDFScanner.h>
+#import <Foundation/NSAutoreleasePool.h>
 #import <Onyx2D/O2PDFContentStream.h>
 #import <Onyx2D/O2PDFObject.h>
 #import <Onyx2D/O2PDFObject_Name.h>
@@ -249,13 +250,18 @@ void O2PDF_render_d(O2PDFScanner *scanner,void *info) {
     return;
    count=[array count];
    {
-    O2PDFReal lengths[count];
+    /* Minkar: in a block of the heap, not a stack array as long as the
+       file's. */
+    O2PDFReal *lengths=NSZoneMalloc(NULL,sizeof(O2PDFReal)*(count+1));
    
     for(i=0;i<count;i++)
-     if(![array getNumberAtIndex:i value:lengths+i])
+     if(![array getNumberAtIndex:i value:lengths+i]){
+      NSZoneFree(NULL,lengths);
       return;
+     }
    
     O2ContextSetLineDash(context,phase,lengths,count);
+    NSZoneFree(NULL,lengths);
    }
 }
 
@@ -319,6 +325,11 @@ void O2PDF_render_Do(O2PDFScanner *scanner,void *info) {
      }
     }
         
+    /* Minkar: what the form leaves autoreleased is released when it ends:
+       a page's stream of a few objects drawing forms that drew forms
+       kept everything all of them made until the page ended. */
+    NSAutoreleasePool *pool=[NSAutoreleasePool new];
+
     contentStream=[[[O2PDFContentStream alloc] initWithStream:stream resources:resources parent:[scanner contentStream]] autorelease];
     operatorTable=[O2PDFOperatorTable renderingOperatorTable];
     doScanner=[[[O2PDFScanner alloc] initWithContentStream:contentStream operatorTable:operatorTable info:info] autorelease];
@@ -348,8 +359,12 @@ void O2PDF_render_Do(O2PDFScanner *scanner,void *info) {
       O2ContextClipToRect(context,O2RectMake(MIN(b[0],b[2]),MIN(b[1],b[3]),fabs(b[2]-b[0]),fabs(b[3]-b[1])));
     }
     [doScanner scan];
+    /* Minkar: the states the form saved and did not restore. */
+    for(unsigned left=O2PDFScannerTakeSavedGStates();left>0;left--)
+     O2ContextRestoreGState(context);
     O2ContextRestoreGState(context);
    }
+    [pool release];
    }
    else if(strcmp(subtype,"Image")==0){
     O2Image *image=[O2Image imageWithPDFObject:stream];
@@ -717,10 +732,40 @@ void O2PDF_render_ID(O2PDFScanner *scanner,void *info) {
     if(![dictionary getIntegerForKey:"Width" value:&width]){
     }
   
-   size_t bytesPerRow=(width*bitsPerComponent)/8;
-   
-   NSData *data=O2PDFScannerCreateDataWithLength(scanner,height*bytesPerRow);
-   
+   /* Minkar: the data's length, from the image's size, components and
+      bits (ISO 32000-1, 8.9.7, rows to whole bytes), when it has no
+      filter and a color space whose components are known; else the data
+      runs to the EI that ends it. The length left out the components and
+      the rounding, and its product was not checked. The image is not
+      drawn: its data is passed over, and the page goes on after it. */
+   size_t      length=SIZE_MAX,components=0;
+   const char *spaceName=NULL;
+   O2PDFArray *spaceArray=NULL;
+
+   if(imageMask)
+    components=1,bitsPerComponent=1;
+   else if([colorSpace checkForType:kO2PDFObjectTypeName value:&spaceName]){
+    if(!strcmp(spaceName,"G") || !strcmp(spaceName,"DeviceGray"))
+     components=1;
+    else if(!strcmp(spaceName,"RGB") || !strcmp(spaceName,"DeviceRGB"))
+     components=3;
+    else if(!strcmp(spaceName,"CMYK") || !strcmp(spaceName,"DeviceCMYK"))
+     components=4;
+   }
+   else if([colorSpace checkForType:kO2PDFObjectTypeArray value:&spaceArray] &&
+           [spaceArray getNameAtIndex:0 value:&spaceName] && (!strcmp(spaceName,"I") || !strcmp(spaceName,"Indexed")))
+    components=1;
+
+   if(filter==NULL && components>0 && width>0 && height>0 &&
+      (bitsPerComponent==1 || bitsPerComponent==2 || bitsPerComponent==4 || bitsPerComponent==8 || bitsPerComponent==16) &&
+      (uint64_t)width<=(SIZE_MAX/64)/components){
+    size_t bytesPerRow=((size_t)width*components*bitsPerComponent+7)/8;
+
+    if((uint64_t)height<=SIZE_MAX/bytesPerRow)
+     length=(size_t)height*bytesPerRow;
+   }
+
+   (void)O2PDFScannerCreateDataWithLength(scanner,length);
 }
 
 // setlinejoin, Set line join style
@@ -865,14 +910,18 @@ void O2PDF_render_n(O2PDFScanner *scanner,void *info) {
 void O2PDF_render_q(O2PDFScanner *scanner,void *info) {
    O2Context *context=kgContextFromInfo(info);
    
-   O2ContextSaveGState(context);
+   /* Minkar: only the states the content may save (O2PDFScanner.m). */
+   if(O2PDFScannerSaveGState())
+    O2ContextSaveGState(context);
 }
 
 // grestore
 void O2PDF_render_Q(O2PDFScanner *scanner,void *info) {
    O2Context *context=kgContextFromInfo(info);
    
-   O2ContextRestoreGState(context);
+   /* Minkar: only a state the content saved. */
+   if(O2PDFScannerRestoreGState())
+    O2ContextRestoreGState(context);
 }
 
 // Append rectangle to path

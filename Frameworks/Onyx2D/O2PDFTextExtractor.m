@@ -34,10 +34,14 @@ static void extractShowText(O2ContextRef self, const char *text, unsigned length
     O2Float size = O2GStatePointSize(gState);
     O2Float spacing = O2GStateCharacterSpacing(gState), wordSpacing = O2GStateWordSpacing(gState);
     O2Float scaling = O2GStateTextHorizontalScaling(gState), rise = O2GStateTextRise(gState);
-    uint16_t unicode[length];
-    O2Glyph glyphs[length];
-    int advances[length];
-    O2Size pdfAdvances[length];
+    /* Minkar: in one block of the heap, not stack arrays as long as the
+       text (a PDF's string). */
+    size_t room = (size_t)length + 1;
+    void *block = NSZoneMalloc(NULL, room * (sizeof(uint16_t) + sizeof(O2Glyph) + sizeof(int) + sizeof(O2Size)) + 16);
+    O2Size *pdfAdvances = block;
+    int *advances = (int *)(pdfAdvances + room);
+    O2Glyph *glyphs = (O2Glyph *)(advances + room);
+    uint16_t *unicode = (uint16_t *)(glyphs + room);
     int unitsPerEm = (font != NULL) ? O2FontGetUnitsPerEm(font) : 1000;
     O2Float ascent = (font != NULL && unitsPerEm > 0) ? (O2Float)O2FontGetCapHeight(font) / unitsPerEm : 0.7;
     O2Float descent = (font != NULL && unitsPerEm > 0) ? (O2Float)O2FontGetDescent(font) / unitsPerEm : -0.2;
@@ -66,15 +70,16 @@ static void extractShowText(O2ContextRef self, const char *text, unsigned length
     if (widths != nil)
         O2PDFCharWidthsGetAdvances(widths, pdfAdvances, (const uint8_t *)text, length);
     else if (font == NULL || !O2FontGetGlyphAdvances(font, glyphs, length, advances))
-        memset(advances, 0, sizeof(advances));
+        memset(advances, 0, sizeof(int) * room);
 
     /* A composite font: two-byte codes, their text from its ToUnicode
        (several characters for a ligature, sharing its width). */
     id pdfFont = O2GStatePDFFont(gState);
     if (pdfFont != nil && [pdfFont isComposite]) {
-        unsigned codes[length / 2 + 1], count;
-        O2Glyph cidGlyphs[length / 2 + 1];
-        O2Float cidWidths[length / 2 + 1];
+        size_t cidRoom = length / 2 + 1;
+        unsigned *codes = NSZoneMalloc(NULL, cidRoom * sizeof(unsigned)), count;
+        O2Glyph *cidGlyphs = NSZoneMalloc(NULL, cidRoom * sizeof(O2Glyph));
+        O2Float *cidWidths = NSZoneMalloc(NULL, cidRoom * sizeof(O2Float));
 
         count = [pdfFont decodeBytes:(const uint8_t *)text length:length codes:codes glyphs:cidGlyphs widths:cidWidths];
         for (unsigned i = 0; i < count; i++) {
@@ -102,6 +107,10 @@ static void extractShowText(O2ContextRef self, const char *text, unsigned length
             O2Float tx = (cidWidths[i] * size + spacing) * scaling;
             O2ContextSetTextMatrix(self, O2AffineTransformConcat(O2AffineTransformMakeTranslation(tx, 0), tm));
         }
+        NSZoneFree(NULL, codes);
+        NSZoneFree(NULL, cidGlyphs);
+        NSZoneFree(NULL, cidWidths);
+        NSZoneFree(NULL, block);
         return;
     }
 
@@ -126,6 +135,7 @@ static void extractShowText(O2ContextRef self, const char *text, unsigned length
         [extractor->_characters appendBytes:&character length:sizeof(character)];
         O2ContextSetTextMatrix(self, O2AffineTransformConcat(O2AffineTransformMakeTranslation(tx, 0), tm));
     }
+    NSZoneFree(NULL, block);
 }
 
 @implementation O2Context_textExtractor

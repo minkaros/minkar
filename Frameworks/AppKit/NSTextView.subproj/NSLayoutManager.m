@@ -34,6 +34,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSRulerMarker+NSTextExtensions.h"
 #import "NSBidiHelper.h"
 #import "NSTextTable/NSTextBlockLayout.h"
+#import "NSScratchBuffer.h"
 
 typedef struct {
    NSRect  rect;
@@ -297,10 +298,23 @@ static char usesDefaultHyphenationKey;
 
    NSRange characterRange=[self characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
    NSFont *font=[self _fontForGlyphRange:glyphRange];
-   unichar buffer[characterRange.length];
+   NSString *string=[_textStorage string];
+   /* A piece at a time: a stack array as long as the range (a whole
+      document's) ran past a thread's stack. A piece does not end between
+      the halves of a surrogate pair, which the font maps together, so the
+      glyphs are the same. */
+   enum { kPiece=512 };
+   unichar buffer[kPiece];
 
-   [[_textStorage string] getCharacters:buffer range:characterRange];
-   [font getGlyphs:glyphs forCharacters:buffer length:characterRange.length];
+   for(NSUInteger done=0;done<characterRange.length;){
+    NSUInteger length=MIN((NSUInteger)kPiece,characterRange.length-done);
+
+    [string getCharacters:buffer range:NSMakeRange(characterRange.location+done,length)];
+    if(length==kPiece && done+length<characterRange.length && CFStringIsSurrogateHighCharacter(buffer[length-1]))
+     length--;
+    [font getGlyphs:glyphs+done forCharacters:buffer length:length];
+    done+=length;
+   }
 
 #if DEBUG_getGlyphs_range
     NSLog(@"returning %u", glyphRange.length);
@@ -321,38 +335,58 @@ static char usesDefaultHyphenationKey;
 #define DEBUG_getOrderedGlyphs_range_baseLevel_order 0
 #endif
 
-    uint8_t bidiLevels[glyphRange.length];
-    unsigned result = [self getGlyphsInRange:glyphRange glyphs:NULL characterIndexes:NULL glyphInscriptions:NULL elasticBits:NULL bidiLevels:bidiLevels];
-    BOOL needsOrdering = baseLevel&1;
+    /* The levels and the characters of the whole range, which the bidi
+       algorithm takes at once: stack arrays as long as the range (a long
+       line of a document) ran past a thread's stack. A line's worth stays
+       on the stack, more goes to the heap; without room there are no
+       glyphs, as for an empty range. */
+    uint8_t smallLevels[512];
+    unichar smallBuffer[512];
+    uint8_t *bidiLevels = NSScratchAllocate(smallLevels, sizeof(smallLevels), glyphRange.length, sizeof(uint8_t));
+    unichar *buffer = NULL;
+    unsigned result = 0;
 
-    for (int i = 0; i < glyphRange.length && !needsOrdering; i++) {
-        if (bidiLevels[i]&1) {
-            needsOrdering = YES;
-            break;
+    if (bidiLevels == NULL)
+        return 0;
+    @try {
+        result = [self getGlyphsInRange:glyphRange glyphs:NULL characterIndexes:NULL glyphInscriptions:NULL elasticBits:NULL bidiLevels:bidiLevels];
+        BOOL needsOrdering = baseLevel&1;
+
+        for (int i = 0; i < glyphRange.length && !needsOrdering; i++) {
+            if (bidiLevels[i]&1) {
+                needsOrdering = YES;
+                break;
+            }
+        }
+        if (order) {
+            for (int i = 0; i < glyphRange.length; i++) {
+                order[i] = i;
+            }
+        }
+        if (needsOrdering) {
+            // Reorder the chars & do mirroring, and get the glyphs from that result
+
+            // Get the char for the range
+            NSRange characterRange=[self characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
+            buffer = NSScratchAllocate(smallBuffer, sizeof(smallBuffer), characterRange.length, sizeof(unichar));
+            if (buffer == NULL)
+                return 0;
+            [[_textStorage string] getCharacters:buffer range:characterRange];
+
+            // Process them : that will reorder "order", and do mirroring if needed
+            NSBidiHelperProcessLine(baseLevel, order, buffer, bidiLevels, true, characterRange.length);
+
+            NSFont *font=[self _fontForGlyphRange:glyphRange];
+            result = [font getGlyphs:glyphs forCharacters:buffer length:characterRange.length];
+            // Reorder the glyph
+            NSBidiHelperProcessLine(baseLevel, glyphs, NULL, bidiLevels, false, characterRange.length);
+        } else {
+            result = [self getGlyphs:glyphs range:glyphRange];
         }
     }
-    if (order) {
-        for (int i = 0; i < glyphRange.length; i++) {
-            order[i] = i;
-        }
-    }
-    if (needsOrdering) {
-        // Reorder the chars & do mirroring, and get the glyphs from that result
-
-        // Get the char for the range
-        NSRange characterRange=[self characterRangeForGlyphRange:glyphRange actualGlyphRange:NULL];
-        unichar buffer[characterRange.length];
-        [[_textStorage string] getCharacters:buffer range:characterRange];
-
-        // Process them : that will reorder "order", and do mirroring if needed
-        NSBidiHelperProcessLine(baseLevel, order, buffer, bidiLevels, true, characterRange.length);
-
-        NSFont *font=[self _fontForGlyphRange:glyphRange];
-        result = [font getGlyphs:glyphs forCharacters:buffer length:characterRange.length];
-        // Reorder the glyph
-        NSBidiHelperProcessLine(baseLevel, glyphs, NULL, bidiLevels, false, characterRange.length);
-    } else {
-        result = [self getGlyphs:glyphs range:glyphRange];
+    @finally {
+        NSScratchFree(bidiLevels, smallLevels);
+        NSScratchFree(buffer, smallBuffer);
     }
     return result;
 }
@@ -1063,65 +1097,78 @@ static char usesDefaultHyphenationKey;
 #endif
 
       NSRect   glyphRect=fragment->usedRect;
-      NSGlyph  glyphs[range.length];
+      /* The fragment's glyphs and their order: stack arrays as long as
+         the fragment (a line of a document with no break in it) ran past
+         a thread's stack. A line's worth stays on the stack, more goes to
+         the heap; without room no glyph of this fragment is found, as
+         for a point past its glyphs. */
+      NSGlyph     smallGlyphs[512];
+      NSUInteger  smallOrder[512];
+      NSGlyph    *glyphs=NSScratchAllocate(smallGlyphs,sizeof(smallGlyphs),range.length,sizeof(NSGlyph));
+      NSUInteger *order=NSScratchAllocate(smallOrder,sizeof(smallOrder),range.length,sizeof(NSUInteger));
 
       /* The glyphs start where drawing puts them: the fragment's location,
          after an indent or a tab, not the line's left edge. */
       glyphRect.origin.x=MAX(NSMinX(glyphRect),fragment->location.x);
-      NSUInteger  order[range.length];
-      NSFont  *font=[self _fontForGlyphRange:range];
-      unsigned i,length=[self getOrderedGlyphs:glyphs range:range baseLevel:0 order:order];
-      BOOL ltor = fragment->leftToRight;
+      @try {
+       NSFont  *font=[self _fontForGlyphRange:range];
+       unsigned i,length=(glyphs!=NULL && order!=NULL)?[self getOrderedGlyphs:glyphs range:range baseLevel:0 order:order]:0;
+       BOOL ltor = fragment->leftToRight;
 
-      glyphRect.size.width=0;
+       glyphRect.size.width=0;
 
-      for(i=0;i<length;i++){
-       NSGlyph glyph=glyphs[i];
+       for(i=0;i<length;i++){
+        NSGlyph glyph=glyphs[i];
 
-       /* A tab moves to the paragraph's next tab stop, as layout puts the
-          text after it. */
-       if(glyph==NSControlGlyph){
-        unsigned character=[self characterIndexForGlyphAtIndex:range.location+order[i]];
+        /* A tab moves to the paragraph's next tab stop, as layout puts the
+           text after it. */
+        if(glyph==NSControlGlyph){
+         unsigned character=[self characterIndexForGlyphAtIndex:range.location+order[i]];
 
-        if(character<[_textStorage length] && [[_textStorage string] characterAtIndex:character]=='\t'){
-         NSParagraphStyle *style=[_textStorage attribute:NSParagraphStyleAttributeName atIndex:character effectiveRange:NULL];
-         CGFloat           x=NSMinX(glyphRect)-NSMinX(fragment->rect),next=0;
+         if(character<[_textStorage length] && [[_textStorage string] characterAtIndex:character]=='\t'){
+          NSParagraphStyle *style=[_textStorage attribute:NSParagraphStyleAttributeName atIndex:character effectiveRange:NULL];
+          CGFloat           x=NSMinX(glyphRect)-NSMinX(fragment->rect),next=0;
 
-         for(NSTextTab *tab in [style tabStops])
-          if([tab location]>x+0.5){
-           next=[tab location];
-           break;
+          for(NSTextTab *tab in [style tabStops])
+           if([tab location]>x+0.5){
+            next=[tab location];
+            break;
+           }
+          if(next==0){
+           CGFloat interval=([style defaultTabInterval]>0)?[style defaultTabInterval]:28;
+
+           next=(floor(x/interval)+1)*interval;
           }
-         if(next==0){
-          CGFloat interval=([style defaultTabInterval]>0)?[style defaultTabInterval]:28;
-
-          next=(floor(x/interval)+1)*interval;
+          glyphRect.origin.x=NSMinX(fragment->rect)+next;
          }
-         glyphRect.origin.x=NSMinX(fragment->rect)+next;
+         continue;
         }
-        continue;
-       }
 
-       if(glyph!=NSControlGlyph){
-        NSSize  advancement=[font advancementForGlyph:glyph];
+        if(glyph!=NSControlGlyph){
+         NSSize  advancement=[font advancementForGlyph:glyph];
 
-        glyphRect.size.width=advancement.width;
+         glyphRect.size.width=advancement.width;
 
-        if(point.x>=NSMinX(glyphRect) && point.x<=NSMaxX(glyphRect)){
-         *fraction=(point.x-glyphRect.origin.x)/glyphRect.size.width;
-            if (ltor == NO) {
-                // Right-to-left is flipped horizontally
-                *fraction = 1. - *fraction;
-            }
+         if(point.x>=NSMinX(glyphRect) && point.x<=NSMaxX(glyphRect)){
+          *fraction=(point.x-glyphRect.origin.x)/glyphRect.size.width;
+             if (ltor == NO) {
+                 // Right-to-left is flipped horizontally
+                 *fraction = 1. - *fraction;
+             }
 #if DEBUG_glyphIndexForPoint_inTextContainer_fractionOfDistanceThroughGlyph
-            NSLog(@"found the glyph - returning: %u", range.location+order[i]);
+             NSLog(@"found the glyph - returning: %u", range.location+order[i]);
 #endif
-         return range.location+order[i];
-        }
+          return range.location+order[i];
+         }
 
-        glyphRect.origin.x+=advancement.width;
-        glyphRect.size.width=0;
+         glyphRect.origin.x+=advancement.width;
+         glyphRect.size.width=0;
+        }
        }
+      }
+      @finally {
+       NSScratchFree(glyphs,smallGlyphs);
+       NSScratchFree(order,smallOrder);
       }
      }
         // We're on a line with fragments, but no inside a segment - that's still a candidate
@@ -1356,66 +1403,81 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
                                 // Use the usedRect - we're not interested in any potential white space lead
                                 fill=fragment->usedRect;
 
-                                NSGlyph glyphs[range.length],previousGlyph=NSNullGlyph;
-                NSUInteger order[range.length];
-                                int     i,length=[self getOrderedGlyphs:glyphs range:range baseLevel:0 order:order];
-                                NSFont *font=[self _fontForGlyphRange:range];
-                                float   advance;
-                                BOOL    ignore;
+                                /* The fragment's glyphs and their order: stack arrays
+                                   as long as the fragment (a long line of a document)
+                                   ran past a thread's stack. A line's worth stays on
+                                   the stack, more goes to the heap; without room the
+                                   rectangle has no glyphs' width, as for no glyphs. */
+                                NSGlyph     smallGlyphs[512],*glyphs,previousGlyph=NSNullGlyph;
+                                NSUInteger  smallOrder[512],*order;
 
-                BOOL ltor = fragment->leftToRight;
+                                glyphs=NSScratchAllocate(smallGlyphs,sizeof(smallGlyphs),range.length,sizeof(NSGlyph));
+                                order=NSScratchAllocate(smallOrder,sizeof(smallOrder),range.length,sizeof(NSUInteger));
+                                @try {
+                                    int     i,length=(glyphs!=NULL && order!=NULL)?[self getOrderedGlyphs:glyphs range:range baseLevel:0 order:order]:0;
+                                    NSFont *font=[self _fontForGlyphRange:range];
+                                    float   advance;
+                                    BOOL    ignore;
 
-                                // Starts with a 0 width - we'll grow it with the width of the glyphs from our intersect range
-                                fill.size.width=0;
+                    BOOL ltor = fragment->leftToRight;
 
-                if (ltor) {
-                    for(i=0;i<length;i++){
-                        NSGlyph glyph=glyphs[i];
+                                    // Starts with a 0 width - we'll grow it with the width of the glyphs from our intersect range
+                                    fill.size.width=0;
 
-                        if(glyph==NSControlGlyph)
-                            glyph=NSNullGlyph;
+                    if (ltor) {
+                        for(i=0;i<length;i++){
+                            NSGlyph glyph=glyphs[i];
 
-                        advance=[font positionOfGlyph:glyph precededByGlyph:previousGlyph isNominal:&ignore].x;
-                        if(range.location+i<=intersect.location) {
-                            // Not yet part of intersect - advance the fill rect origin
-                            fill.origin.x+=advance;
-                        } else if(range.location+i<=NSMaxRange(intersect)) {
-                            // Part of intersect - grow the width
-                            fill.size.width+=advance;
+                            if(glyph==NSControlGlyph)
+                                glyph=NSNullGlyph;
+
+                            advance=[font positionOfGlyph:glyph precededByGlyph:previousGlyph isNominal:&ignore].x;
+                            if(range.location+i<=intersect.location) {
+                                // Not yet part of intersect - advance the fill rect origin
+                                fill.origin.x+=advance;
+                            } else if(range.location+i<=NSMaxRange(intersect)) {
+                                // Part of intersect - grow the width
+                                fill.size.width+=advance;
+                            }
+                            previousGlyph=glyph;
                         }
-                        previousGlyph=glyph;
-                    }
-                    if(NSMaxRange(range)<=NSMaxRange(remainder)){
-                        // We want the full end of fragment, so grow the width to the end of the fragment rect
-                        fill.size.width=NSMaxX(fragment->rect)-fill.origin.x;
-                    }
-                                } else {
-                    // Start from the right
-                    fill.origin.x = NSMaxX(fragment->usedRect);
-                    for(i=0;i<length;i++){
-                        NSGlyph glyph=glyphs[order[i]];
-
-                        if(glyph==NSControlGlyph)
-                            glyph=NSNullGlyph;
-
-                        advance=[font positionOfGlyph:glyph precededByGlyph:previousGlyph isNominal:&ignore].x;
-                        if(range.location+i<=intersect.location) {
-                            // Not yet part of intersect - advance the fill rect origin to the left
-                            fill.origin.x-=advance;
-                        } else if(range.location+i<=NSMaxRange(intersect)) {
-                            // Part of intersect - grow the width to the left
-                            fill.size.width+=advance;
-                            fill.origin.x-=advance;
+                        if(NSMaxRange(range)<=NSMaxRange(remainder)){
+                            // We want the full end of fragment, so grow the width to the end of the fragment rect
+                            fill.size.width=NSMaxX(fragment->rect)-fill.origin.x;
                         }
-                        previousGlyph=glyph;
+                                    } else {
+                        // Start from the right
+                        fill.origin.x = NSMaxX(fragment->usedRect);
+                        for(i=0;i<length;i++){
+                            NSGlyph glyph=glyphs[order[i]];
+
+                            if(glyph==NSControlGlyph)
+                                glyph=NSNullGlyph;
+
+                            advance=[font positionOfGlyph:glyph precededByGlyph:previousGlyph isNominal:&ignore].x;
+                            if(range.location+i<=intersect.location) {
+                                // Not yet part of intersect - advance the fill rect origin to the left
+                                fill.origin.x-=advance;
+                            } else if(range.location+i<=NSMaxRange(intersect)) {
+                                // Part of intersect - grow the width to the left
+                                fill.size.width+=advance;
+                                fill.origin.x-=advance;
+                            }
+                            previousGlyph=glyph;
+                        }
+                        if(NSMaxRange(range)<=NSMaxRange(remainder)){
+                            // We want the full start of fragment, so grow the width to the start of the fragment rect
+                            float max = NSMaxX(fill);
+                            fill.origin.x = fragment->rect.origin.x;
+                            fill.size.width=max-fill.origin.x;
+                        }
                     }
-                    if(NSMaxRange(range)<=NSMaxRange(remainder)){
-                        // We want the full start of fragment, so grow the width to the start of the fragment rect
-                        float max = NSMaxX(fill);
-                        fill.origin.x = fragment->rect.origin.x;
-                        fill.size.width=max-fill.origin.x;
-                    }
-                }
+
+                                }
+                                @finally {
+                                    NSScratchFree(glyphs,smallGlyphs);
+                                    NSScratchFree(order,smallOrder);
+                                }
 
                                 range = intersect;
                         }
@@ -1494,22 +1556,39 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
 
         CGContextRef context=NSCurrentGraphicsPort();
         CGGlyph     *cgGlyphs=(CGGlyph *)glyphs;
-        int          cgGlyphsLength=length/2;
-    CGSize advances[cgGlyphsLength];
-    NSGlyph nsglyphs[cgGlyphsLength];
-    for (int i = 0; i < cgGlyphsLength; ++i) {
-        nsglyphs[i] = cgGlyphs[i];
-    }
-    [font getAdvancements:advances forGlyphs:nsglyphs count:cgGlyphsLength];
+        NSUInteger   cgGlyphsLength=length/2;
+    /* The advances are drawn with the glyphs in one call: stack arrays as
+       long as the run (a long run of a document) ran past a thread's
+       stack. A line's worth stays on the stack, more goes to the heap;
+       without room the run is not drawn. */
+    CGSize smallAdvances[256];
+    NSGlyph smallGlyphs[256];
+    CGSize *advances;
+    NSGlyph *nsglyphs;
+
+    advances = NSScratchAllocate(smallAdvances, sizeof(smallAdvances), cgGlyphsLength, sizeof(CGSize));
+    nsglyphs = NSScratchAllocate(smallGlyphs, sizeof(smallGlyphs), cgGlyphsLength, sizeof(NSGlyph));
+    @try {
+        if (advances == NULL || nsglyphs == NULL)
+            return;
+        for (NSUInteger i = 0; i < cgGlyphsLength; ++i) {
+            nsglyphs[i] = cgGlyphs[i];
+        }
+        [font getAdvancements:advances forGlyphs:nsglyphs count:cgGlyphsLength];
 
 #if DEBUG_LM_SHOWPACKEDGLYPHS
-    for (int i = 0; i < cgGlyphsLength; i++) {
-        NSLog(@"glyph: %d advancement: %@", nsglyphs[i], NSStringFromSize(advances[i]));
-    }
+        for (NSUInteger i = 0; i < cgGlyphsLength; i++) {
+            NSLog(@"glyph: %d advancement: %@", nsglyphs[i], NSStringFromSize(advances[i]));
+        }
 #endif
 
-    CGContextSetTextPosition(context, point.x, point.y);
-    CGContextShowGlyphsWithAdvances(context, cgGlyphs, advances, cgGlyphsLength);
+        CGContextSetTextPosition(context, point.x, point.y);
+        CGContextShowGlyphsWithAdvances(context, cgGlyphs, advances, cgGlyphsLength);
+    }
+    @finally {
+        NSScratchFree(advances, smallAdvances);
+        NSScratchFree(nsglyphs, smallGlyphs);
+    }
 }
 
 -(void)drawSelectionAtPoint:(NSPoint)origin {
@@ -1865,9 +1944,22 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
         NSFont       *font=NSFontAttributeInDictionary(attributes);
 
         // First draw the packed glyphs
-        char          packedGlyphs[length*2]; // Specs says length*4+1 but needed buffer size is at max length*2 on Cocotron
-        int packedGlyphsLength = NSConvertGlyphsToPackedGlyphs(glyphs, length, NSNativeShortGlyphPacking, packedGlyphs);
-  [self showPackedGlyphs:packedGlyphs length:packedGlyphsLength glyphRange:range atPoint:point font:font color:color printingAdjustment:NSZeroSize];
+        /* Two bytes a glyph (Specs says length*4+1 but needed buffer size is at max length*2 on Cocotron).
+           A stack array as long as the run ran past a thread's stack: a line's
+           worth stays on the stack, more goes to the heap; without room the
+           glyphs are not drawn, and the underline and the rest still are. */
+        char          smallPacked[1024];
+        char         *packedGlyphs = NSScratchAllocate(smallPacked, sizeof(smallPacked), length, 2);
+
+        if (packedGlyphs != NULL) {
+                @try {
+                        int packedGlyphsLength = NSConvertGlyphsToPackedGlyphs(glyphs, length, NSNativeShortGlyphPacking, packedGlyphs);
+                        [self showPackedGlyphs:packedGlyphs length:packedGlyphsLength glyphRange:range atPoint:point font:font color:color printingAdjustment:NSZeroSize];
+                }
+                @finally {
+                        NSScratchFree(packedGlyphs, smallPacked);
+                }
+        }
 
         NSRange glyphRange = range;
 
@@ -1976,137 +2068,156 @@ static inline void _appendRectToCache(NSLayoutManager *self,NSRect rect){
         } else {
 
                 // Load the glyphs for this run
-                NSGlyph       glyphs[range.length];
+                /* The run's glyphs and advances: stack arrays as long as the run
+                   (a long run of a document) ran past a thread's stack. A line's
+                   worth stays on the stack, more goes to the heap; without room
+                   the run is not drawn. */
+                NSGlyph       smallGlyphs[256];
+                NSSize        smallAdvances[256];
+                NSGlyph      *glyphs = NSScratchAllocate(smallGlyphs, sizeof(smallGlyphs), range.length, sizeof(NSGlyph));
+                NSSize       *advances = NSScratchAllocate(smallAdvances, sizeof(smallAdvances), range.length, sizeof(NSSize));
                 unsigned      glyphsLength;
 
-                glyphsLength = [self getOrderedGlyphs:glyphs range:range baseLevel:0 order:NULL];
+                @try {
+                if (glyphs != NULL && advances != NULL) {
 
-                // Prepare the font - we're within an attribute run - so this font will be good for
-                // this entire range
-                NSFont *font = NSFontAttributeInDictionary(attributes);
-                [font setInContext: context];
+                        glyphsLength = [self getOrderedGlyphs:glyphs range:range baseLevel:0 order:NULL];
+                        /* All of them, unless getOrderedGlyphs: had no room: then
+                           the rest are null glyphs, which are not drawn. */
+                        for (NSUInteger g = glyphsLength; g < range.length; g++)
+                                glyphs[g] = NSNullGlyph;
 
-                /* Minkar: each part's width from the advances its glyphs are
-                   drawn with (showPackedGlyphs), so the parts around a
-                   selection or temporary attributes join with no gap. */
-                NSSize advances[range.length > 0 ? range.length : 1];
-                if (range.length > 0)
-                        [font getAdvancements:advances forGlyphs:glyphs count:range.length];
-                for (NSUInteger g = 0; g < range.length; g++)
-                        if (glyphs[g] == NSControlGlyph || glyphs[g] == NSNullGlyph)
-                                advances[g].width = 0;
+                        // Prepare the font - we're within an attribute run - so this font will be good for
+                        // this entire range
+                        NSFont *font = NSFontAttributeInDictionary(attributes);
+                        [font setInContext: context];
 
-                // We intersect with the selection so we apparently need to tread carefully...
-                if (intersectRange.length > 0){
-            BOOL ltor = fragment->leftToRight;
+                        /* Minkar: each part's width from the advances its glyphs are
+                           drawn with (showPackedGlyphs), so the parts around a
+                           selection or temporary attributes join with no gap. */
+                        if (range.length > 0)
+                                [font getAdvancements:advances forGlyphs:glyphs count:range.length];
+                        for (NSUInteger g = 0; g < range.length; g++)
+                                if (glyphs[g] == NSControlGlyph || glyphs[g] == NSNullGlyph)
+                                        advances[g].width = 0;
 
-            if (ltor == NO) {
-                // Mirror the selection since the glyphs order is Right-to-Left
-                unsigned int distanceToEnd = NSMaxRange(characterRange) - NSMaxRange(intersectRange);
-                intersectRange.location = characterRange.location + distanceToEnd;
-            }
+                        // We intersect with the selection so we apparently need to tread carefully...
+                        if (intersectRange.length > 0){
+                    BOOL ltor = fragment->leftToRight;
 
-                        NSGlyph  previousGlyph=NSNullGlyph;
-                        float    partWidth = 0;
-                        unsigned i = 0;
-                        unsigned location = range.location;
+                    if (ltor == NO) {
+                        // Mirror the selection since the glyphs order is Right-to-Left
+                        unsigned int distanceToEnd = NSMaxRange(characterRange) - NSMaxRange(intersectRange);
+                        intersectRange.location = characterRange.location + distanceToEnd;
+                    }
 
-                        // We're going to identify runs of glyphs (unselected and selected)
-                        for (i = 0; location <= NSMaxRange(range); i++, location++){
+                                NSGlyph  previousGlyph=NSNullGlyph;
+                                float    partWidth = 0;
+                                unsigned i = 0;
+                                unsigned location = range.location;
 
-                                unsigned offset = 0;
-                                unsigned length = 0;
-                                BOOL     showGlyphs = NO;
+                                // We're going to identify runs of glyphs (unselected and selected)
+                                for (i = 0; location <= NSMaxRange(range); i++, location++){
 
-                                NSGlyph  glyph = (location < NSMaxRange(range)) ? glyphs[i] : NSNullGlyph;
+                                        unsigned offset = 0;
+                                        unsigned length = 0;
+                                        BOOL     showGlyphs = NO;
 
-                                // Glyph is invisible so just translate it to a Null glyph
-                                if (glyph == NSControlGlyph) {
-                                        glyph = NSNullGlyph;
+                                        NSGlyph  glyph = (location < NSMaxRange(range)) ? glyphs[i] : NSNullGlyph;
+
+                                        // Glyph is invisible so just translate it to a Null glyph
+                                        if (glyph == NSControlGlyph) {
+                                                glyph = NSNullGlyph;
+                                        }
+
+                                        // We've found the start of the selected range - so we need to draw the
+                                        // glyphs we've processed so far
+                                        if (location == intersectRange.location && location > range.location) {
+                                                [color setFill];
+
+                                                offset=0;
+
+                                                // length is the difference between the two locations
+                                                length= intersectRange.location - range.location;
+
+                                                showGlyphs=YES;
+                                        }
+
+                                        // We're at the end of the selected range intersection so make sure the glyphs
+                                        // are drawn against the selectedColor background
+                                        else if (location == NSMaxRange(intersectRange)){
+                                                [selectedColor setFill];
+
+                                                offset = intersectRange.location - range.location;
+
+                                                // The length is simply the length of the intersecting range
+                                                length = intersectRange.length;
+
+                                                showGlyphs=YES;
+                                        }
+
+                                        // We're at the end of our fragment range so switch back to the regular background color...
+                                        // and show the remaining glyphs
+                                        else if (location == NSMaxRange(range)){
+                                                [color setFill];
+
+                                                offset = NSMaxRange(intersectRange) - range.location;
+
+                                                // the length is the difference between the end of the full range and the end of
+                                                // the intersection range
+                                                length = NSMaxRange(range) - NSMaxRange(intersectRange);
+
+                                                showGlyphs=YES;
+                                        }
+
+                                        BOOL ignore = NO;
+
+                                        // Make sure we keep track of how many points we've used with each one
+                                        if (i > 0)
+                                                partWidth += advances[i - 1].width;
+
+                                        if (showGlyphs) {
+                                                // Show the range of glyphs specifed by offset and length
+                                                NSRange subRange = NSMakeRange(range.location + offset, length);
+
+                                                [self _drawGlyphs:glyphs+offset length: length  range: subRange atPoint: point inContainer: container withAttributes: attributes origin: origin];
+
+                                                // And make sure we know where we are witin the fragment.
+                                                point.x+=partWidth;
+                                                partWidth=0;
+                                        }
+
+                                        previousGlyph=glyph;
                                 }
+                        }
+                        else {
+                                // No intersection with selection so we can just process the whole thing.
+                                [color setFill];
+                                NSGlyph  previousGlyph=NSNullGlyph;
 
-                                // We've found the start of the selected range - so we need to draw the
-                                // glyphs we've processed so far
-                                if (location == intersectRange.location && location > range.location) {
-                                        [color setFill];
-
-                                        offset=0;
-
-                                        // length is the difference between the two locations
-                                        length= intersectRange.location - range.location;
-
-                                        showGlyphs=YES;
-                                }
-
-                                // We're at the end of the selected range intersection so make sure the glyphs
-                                // are drawn against the selectedColor background
-                                else if (location == NSMaxRange(intersectRange)){
-                                        [selectedColor setFill];
-
-                                        offset = intersectRange.location - range.location;
-
-                                        // The length is simply the length of the intersecting range
-                                        length = intersectRange.length;
-
-                                        showGlyphs=YES;
-                                }
-
-                                // We're at the end of our fragment range so switch back to the regular background color...
-                                // and show the remaining glyphs
-                                else if (location == NSMaxRange(range)){
-                                        [color setFill];
-
-                                        offset = NSMaxRange(intersectRange) - range.location;
-
-                                        // the length is the difference between the end of the full range and the end of
-                                        // the intersection range
-                                        length = NSMaxRange(range) - NSMaxRange(intersectRange);
-
-                                        showGlyphs=YES;
-                                }
-
+                                float partWidth = 0;
                                 BOOL ignore = NO;
 
-                                // Make sure we keep track of how many points we've used with each one
-                                if (i > 0)
-                                        partWidth += advances[i - 1].width;
+                                for (NSUInteger i = 0; i <= range.length; i++){
+                                        NSGlyph  glyph = i < range.length ? glyphs[i] : NSNullGlyph;
 
-                                if (showGlyphs) {
-                                        // Show the range of glyphs specifed by offset and length
-                                        NSRange subRange = NSMakeRange(range.location + offset, length);
-
-                                        [self _drawGlyphs:glyphs+offset length: length  range: subRange atPoint: point inContainer: container withAttributes: attributes origin: origin];
-
-                                        // And make sure we know where we are witin the fragment.
-                                        point.x+=partWidth;
-                                        partWidth=0;
+                                        // Glyph is invisible so just translate it to a Null glyph
+                                        if (glyph == NSControlGlyph) {
+                                                glyph = NSNullGlyph;
+                                        }
+                                        if (i > 0)
+                                                partWidth += advances[i - 1].width;
+                                        previousGlyph = glyph;
                                 }
 
-                                previousGlyph=glyph;
+                                [self _drawGlyphs:glyphs length: glyphsLength range: range atPoint: point  inContainer: container withAttributes: attributes origin: origin];
+                                point.x += partWidth;
                         }
                 }
-                else {
-                        // No intersection with selection so we can just process the whole thing.
-                        [color setFill];
-                        NSGlyph  previousGlyph=NSNullGlyph;
-
-                        float partWidth = 0;
-                        BOOL ignore = NO;
-
-                        for (NSUInteger i = 0; i <= range.length; i++){
-                                NSGlyph  glyph = i < range.length ? glyphs[i] : NSNullGlyph;
-
-                                // Glyph is invisible so just translate it to a Null glyph
-                                if (glyph == NSControlGlyph) {
-                                        glyph = NSNullGlyph;
-                                }
-                                if (i > 0)
-                                        partWidth += advances[i - 1].width;
-                                previousGlyph = glyph;
-                        }
-
-                        [self _drawGlyphs:glyphs length: glyphsLength range: range atPoint: point  inContainer: container withAttributes: attributes origin: origin];
-                        point.x += partWidth;
+                }
+                @finally {
+                        NSScratchFree(glyphs, smallGlyphs);
+                        NSScratchFree(advances, smallAdvances);
                 }
         }
         // Return the distance travelled relative to the fragment origin (we added these on at the start of this method)

@@ -23,6 +23,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import "NSExpression_operator.h"
 #import "NSExpression_array.h"
 #import "NSExpression_assignment.h"
+#import "../NSScratchMemory.h"
 
 #define LF 10
 #define FF 12
@@ -1545,24 +1546,48 @@ static NSPredicate *nextTopLevelPredicate(predicateScanner *scanner){
 -(void)allowEvaluation {
 }
 
+/* Minkar: the format's characters go through a small fixed buffer, or the
+   heap when they are more; they were a stack array as long as the format,
+   which runs past a thread's stack for a format of hundreds of thousands
+   of characters (a saved search read from a file). The heap is given back
+   on every way out, the exception a format that does not parse raises
+   included. */
+static NSPredicate *parseFormat(predicateScanner *scanner,NSString *format) {
+   NSUInteger   length=[format length];
+   unichar      stackBuffer[NSScratchSmallCharacters];
+   unichar     *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),length,sizeof(unichar));
+   NSPredicate *result;
+
+   if(buffer==NULL)
+    NSScratchRaiseNoMemory(length);
+   scanner->unicode=buffer;
+   scanner->length=length;
+   if(buffer==stackBuffer){
+    [format getCharacters:buffer];
+    return nextTopLevelPredicate(scanner);
+   }
+   @try {
+    [format getCharacters:buffer];
+    result=nextTopLevelPredicate(scanner);
+   }
+   @finally {
+    free(buffer);
+   }
+   return result;
+}
+
 +(NSPredicate *)predicateWithFormat:(NSString *)format arguments:(va_list)arguments {
    if(format==nil)
     return nil;
 
    predicateScanner scanner;
-   NSUInteger         length=[format length];
-   unichar          buffer[length];
-
-   [format getCharacters:buffer];
 
    scanner.original=format;
-   scanner.unicode=buffer;
-   scanner.length=length;
    scanner.position=0;
    scanner.nextArgument=-1;
    va_copy(scanner.arguments,arguments);
 
-   NSPredicate *result=nextTopLevelPredicate(&scanner);
+   NSPredicate *result=parseFormat(&scanner,format);
 
    va_end(scanner.arguments);
 
@@ -1586,19 +1611,13 @@ static NSPredicate *nextTopLevelPredicate(predicateScanner *scanner){
     return nil;
 
    predicateScanner scanner;
-   NSUInteger         length=[format length];
-   unichar          buffer[length];
-
-   [format getCharacters:buffer];
 
    scanner.original=format;
-   scanner.unicode=buffer;
-   scanner.length=length;
    scanner.position=0;
    scanner.nextArgument=0;
    scanner.argumentArray=arguments;
 
-   return nextTopLevelPredicate(&scanner);
+   return parseFormat(&scanner,format);
 }
 
 +(NSPredicate *)predicateWithValue:(BOOL)value {

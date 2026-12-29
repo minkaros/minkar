@@ -811,20 +811,33 @@ arrayWithArray:[_name componentsSeparatedByString:blank]];
    return NSMakeSize(cgSize.width,cgSize.height);
 }
 
+/* The font's glyphs, in blocks of a fixed size: two stack arrays as long
+   as the font's glyph count (up to 65536, a number of the font's file)
+   took 1.1 MiB, past a thread's stack. A glyph's advance does not depend
+   on the others, so the largest is the same. */
+#define NSFontGlyphBlock 256
+
 -(NSSize)maximumAdvancement {
    CGSize  max=CGSizeZero;
-   int     glyph,glyphCount=CTFontGetGlyphCount(_ctFont);
-   CGGlyph glyphs[glyphCount];
-   CGSize  advances[glyphCount];
+   size_t  glyphCount=CTFontGetGlyphCount(_ctFont);
+   CGGlyph glyphs[NSFontGlyphBlock];
+   CGSize  advances[NSFontGlyphBlock];
 
-   for(glyph=0;glyph<glyphCount;glyph++)
-    glyphs[glyph]=glyph;
+   /* CGGlyph numbers a font's glyphs: there are no more than 65536. */
+   if(glyphCount>65536)
+    glyphCount=65536;
+   for(size_t start=0;start<glyphCount;start+=NSFontGlyphBlock){
+    size_t i,n=MIN((size_t)NSFontGlyphBlock,glyphCount-start);
 
-   CTFontGetAdvancesForGlyphs(_ctFont,0,glyphs,advances,glyphCount);
+    for(i=0;i<n;i++)
+     glyphs[i]=(CGGlyph)(start+i);
 
-   for(glyph=0;glyph<glyphCount;glyph++){
-    max.width=MAX(max.width,advances[glyph].width);
-    max.height=MAX(max.height,advances[glyph].height);
+    CTFontGetAdvancesForGlyphs(_ctFont,0,glyphs,advances,n);
+
+    for(i=0;i<n;i++){
+     max.width=MAX(max.width,advances[i].width);
+     max.height=MAX(max.height,advances[i].height);
+    }
    }
 
    return max;
@@ -917,14 +930,19 @@ arrayWithArray:[_name componentsSeparatedByString:blank]];
    return [(KTFont *)_ctFont positionOfGlyph:current precededByGlyph:previous isNominal:isNominalp];
 }
 
+/* In blocks: a stack array as long as the text's glyphs ran past a
+   thread's stack. */
 -(void)getAdvancements:(NSSize *)advancements forGlyphs:(const NSGlyph *)glyphs count:(NSUInteger)count {
-   CGGlyph cgGlyphs[count];
-   int     i;
+   CGGlyph cgGlyphs[NSFontGlyphBlock];
 
-   for(i=0;i<count;i++)
-    cgGlyphs[i]=glyphs[i];
+   for(NSUInteger start=0;start<count;start+=NSFontGlyphBlock){
+    NSUInteger i,n=MIN((NSUInteger)NSFontGlyphBlock,count-start);
 
-   CTFontGetAdvancesForGlyphs(_ctFont,0,cgGlyphs,advancements,count);
+    for(i=0;i<n;i++)
+     cgGlyphs[i]=glyphs[start+i];
+
+    CTFontGetAdvancesForGlyphs(_ctFont,0,cgGlyphs,advancements+start,n);
+   }
 }
 
 -(void)getAdvancements:(NSSize *)advancements forPackedGlyphs:(const void *)packed length:(NSUInteger)length {
@@ -935,24 +953,35 @@ arrayWithArray:[_name componentsSeparatedByString:blank]];
    NSUnimplementedMethod();
 }
 
+/* In blocks, as the advances: a block does not end between the halves of
+   a surrogate pair, which map to one glyph together. */
 -(NSUInteger)getGlyphs:(NSGlyph *)glyphs forCharacters:(unichar *)characters length:(NSUInteger)length {
-   CGGlyph  cgGlyphs[length];
-   int      i;
+   CGGlyph cgGlyphs[NSFontGlyphBlock];
 
-   CTFontGetGlyphsForCharacters(_ctFont,characters,cgGlyphs,length);
+   for(NSUInteger start=0;start<length;){
+    NSUInteger j,n=MIN((NSUInteger)NSFontGlyphBlock,length-start);
 
-   for(i=0;i<length;i++){
-    unichar check=characters[i];
+    if(n>1 && start+n<length && characters[start+n-1]>=0xD800 && characters[start+n-1]<0xDC00 &&
+       characters[start+n]>=0xDC00 && characters[start+n]<0xE000)
+     n--;
 
-    if(check<' ' || (check>=0x7F && check<=0x9F) || check==0x200B || check==0x2028 || check==0x2029)
-     glyphs[i]=NSControlGlyph;
-    /* Minkar: a surrogate pair is one character, one glyph: the first
-       half has it, the second takes no room (a control glyph the
-       typesetter advances by nothing). */
-    else if(check>=0xDC00 && check<0xE000 && i>0 && characters[i-1]>=0xD800 && characters[i-1]<0xDC00)
-     glyphs[i]=NSControlGlyph;
-    else
-     glyphs[i]=cgGlyphs[i];
+    CTFontGetGlyphsForCharacters(_ctFont,characters+start,cgGlyphs,n);
+
+    for(j=0;j<n;j++){
+     NSUInteger i=start+j;
+     unichar check=characters[i];
+
+     if(check<' ' || (check>=0x7F && check<=0x9F) || check==0x200B || check==0x2028 || check==0x2029)
+      glyphs[i]=NSControlGlyph;
+     /* Minkar: a surrogate pair is one character, one glyph: the first
+        half has it, the second takes no room (a control glyph the
+        typesetter advances by nothing). */
+     else if(check>=0xDC00 && check<0xE000 && i>0 && characters[i-1]>=0xD800 && characters[i-1]<0xDC00)
+      glyphs[i]=NSControlGlyph;
+     else
+      glyphs[i]=cgGlyphs[j];
+    }
+    start+=n;
    }
 
    return length;
@@ -1062,13 +1091,17 @@ int NSConvertGlyphsToPackedGlyphs(NSGlyph *glyphs,int length,NSMultibyteGlyphPac
 }
 
 -(void)getAdvancements:(NSSize *)advancements forGlyphs:(const NSGlyph *)glyphs count:(NSUInteger)count {
-   CGGlyph    cgGlyphs[count];
-   NSUInteger i;
+   CGGlyph cgGlyphs[NSFontGlyphBlock];
 
    [super getAdvancements:advancements forGlyphs:glyphs count:count];
-   for(i=0;i<count;i++)
-    cgGlyphs[i]=glyphs[i];
-   [self _widenDigits:(CGSize *)advancements glyphs:cgGlyphs count:count];
+   /* In blocks: each glyph is widened on its own. */
+   for(NSUInteger start=0;start<count;start+=NSFontGlyphBlock){
+    NSUInteger i,n=MIN((NSUInteger)NSFontGlyphBlock,count-start);
+
+    for(i=0;i<n;i++)
+     cgGlyphs[i]=glyphs[start+i];
+    [self _widenDigits:(CGSize *)advancements+start glyphs:cgGlyphs count:n];
+   }
 }
 
 /* The typesetter gets each glyph's place after the previous one here

@@ -12,7 +12,10 @@
 @implementation O2Function(PDF)
 
 -initWithDomain:(O2PDFArray *)domain range:(O2PDFArray *)range {   
-   if(![domain getNumbers:&_domain count:&_domainCount]){
+   /* Minkar: a domain is pairs of numbers, at least one (ISO 32000-1,
+      7.10.1, table 38): evaluating a function reads its first pair, which
+      an empty or one-number Domain did not have. */
+   if(![domain getNumbers:&_domain count:&_domainCount] || _domainCount<2 || (_domainCount%2)!=0){
     [self dealloc];
     return nil;
    }
@@ -27,7 +30,10 @@
    int              i,numberOfSamples=1024,numberOfChannels=_rangeCount/2;
    O2PDFStream     *result=[O2PDFStream pdfStream];
    O2PDFDictionary *dictionary=[result dictionary];
-   unsigned char    samples[numberOfSamples*numberOfChannels];
+   /* Minkar: in blocks of the heap, not stack arrays as long as the
+      file's Range. */
+   unsigned char   *samples=NSZoneMalloc(NULL,numberOfSamples*numberOfChannels+1);
+   O2Float         *output=NSZoneMalloc(NULL,sizeof(O2Float)*(numberOfChannels+1));
    
    [dictionary setIntegerForKey:"FunctionType" value:0];
    [dictionary setObjectForKey:"Domain" value:[O2PDFArray pdfArrayWithNumbers:_domain count:_domainCount]];
@@ -37,7 +43,6 @@
    [dictionary setIntegerForKey:"Order" value:1];
    for(i=0;i<numberOfSamples;i++){
     O2Float x=_domain[0]+((O2Float)i/(O2Float)numberOfSamples)*(_domain[1]-_domain[0]);
-    O2Float output[numberOfChannels];
     int   j;
     
     O2FunctionEvaluate(self,x,output);
@@ -47,11 +52,35 @@
     }
    }
    [[result mutableData] appendBytes:samples length:numberOfSamples*numberOfChannels];
+   NSZoneFree(NULL,samples);
+   NSZoneFree(NULL,output);
 
    return [context encodeIndirectPDFObject:result];
 }
 
+/* Minkar: stitching functions at most 8 inside one another, and at most
+   1024 functions made for one outermost function: a stitching function
+   among its own functions recursed without end, and functions each made
+   of the next one twice made 2^n of them. A file nests one or two. */
+#define O2FunctionMaximumDepth 8
+#define O2FunctionMaximumFunctions 1024
+static __thread unsigned O2FunctionDepth,O2FunctionsMade;
+static O2Function *O2FunctionCreateWithDictionaryNested(O2PDFDictionary *dictionary);
+
 +(O2Function *)createFunctionWithDictionary:(O2PDFDictionary *)dictionary {
+   O2Function *result;
+
+   if(O2FunctionDepth==0)
+    O2FunctionsMade=0;
+   if(O2FunctionDepth>=O2FunctionMaximumDepth || ++O2FunctionsMade>O2FunctionMaximumFunctions)
+    return nil;
+   O2FunctionDepth++;
+   result=O2FunctionCreateWithDictionaryNested(dictionary);
+   O2FunctionDepth--;
+   return result;
+}
+
+static O2Function *O2FunctionCreateWithDictionaryNested(O2PDFDictionary *dictionary) {
    O2PDFInteger type;
    O2PDFArray  *domain;
    O2PDFArray  *range;

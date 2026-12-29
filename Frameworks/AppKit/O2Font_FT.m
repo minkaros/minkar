@@ -9,6 +9,7 @@
  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSFontFamily.h>
 #import "O2Font_FT.h"
+#import "NSScratchBuffer.h"
 #import <Onyx2D/O2Encoding.h>
 #import <Onyx2D/O2Context.h>
 #include FT_TRUETYPE_TABLES_H
@@ -113,11 +114,17 @@ static FT_Long faceIndexOf(FcPattern *font) {
 }
 
 static NSString *filenameAndIndexForPostScriptName(NSString *name,FT_Long *index) {
+   /* Minkar: a name that is nil, empty or not UTF-8 names no font. */
+   const char *cName=[name UTF8String];
+
+   if(cName==NULL || cName[0]=='\0')
+    return nil;
+
    FcPattern *pat=FcPatternCreate();
    FcObjectSet *props=FcObjectSetBuild(FC_FILE, FC_INDEX, NULL);
    NSString *ret=nil;
 
-   FcPatternAddString(pat, FC_POSTSCRIPT_NAME, (const FcChar8 *)[name UTF8String]);
+   FcPatternAddString(pat, FC_POSTSCRIPT_NAME, (const FcChar8 *)cName);
    FcFontSet *set=FcFontList(O2FontSharedFontConfig(), pat, props);
    if(set!=NULL) {
       FcChar8 *filename;
@@ -147,13 +154,26 @@ static NSString *filenameAndIndexForPattern(Class self,NSString *pattern,FT_Long
          return file;
    }
    pattern = [self nativeFontNameForPostscriptName:pattern];
-   FcPattern *pat=FcNameParse((unsigned char*)[pattern UTF8String]);
+
+   /* Minkar: a pattern that is nil or not UTF-8 (a name that was: a C
+      string that is not UTF-8 gives nil) names no file, and one that
+      fontconfig cannot parse either; it was given to FcNameParse as
+      NULL, which ended the app. The caller falls back to its usual font. */
+   const char *cPattern=[pattern UTF8String];
+
+   if(cPattern==NULL)
+    return nil;
+
+   FcPattern *pat=FcNameParse((const FcChar8 *)cPattern);
+
+   if(pat==NULL)
+    return nil;
 
    FcObjectSet *props=FcObjectSetBuild(FC_FILE, FC_INDEX, NULL);
 
    FcFontSet *set = FcFontList (O2FontSharedFontConfig(), pat, props);
    NSString* ret=NULL;
-   for(i = 0; i < set->nfont && !ret; i++) {
+   for(i = 0; set!=NULL && i < set->nfont && !ret; i++) {
       FcChar8 *filename;
 
       if (FcPatternGetString (set->fonts[i], FC_FILE, 0, &filename) == FcResultMatch) {
@@ -482,33 +502,53 @@ static const char *const kASCIINames[95] = {
     return [self retain];
    }
 
-   FT_Fixed            coords[mm->num_axis>0?mm->num_axis:1];
-   NSMutableDictionary *applied=[NSMutableDictionary dictionary];
+   /* One coordinate per axis, a number of the font's file (FreeType has
+      checked that the file holds that many): a stack array that long ran
+      past a thread's stack. A font's few axes stay on the stack, more go
+      to the heap; without room the font stays as it is. */
+   FT_Fixed             smallCoords[16];
+   FT_Fixed            *coords=NSScratchAllocate(smallCoords,sizeof(smallCoords),mm->num_axis,sizeof(FT_Fixed));
+   NSMutableDictionary *applied=nil;
 
-   for(FT_UInt i=0;i<mm->num_axis;i++){
-    FT_Var_Axis *axis=&mm->axis[i];
-    NSString    *axisName=[NSString stringWithUTF8String:(axis->name!=NULL)?axis->name:""];
-    id           value=[variations objectForKey:axisName];
-
-    if(value==nil)
-     value=[variations objectForKey:[NSNumber numberWithUnsignedInt:(unsigned)axis->tag]];
-    /* Its tag as four letters ("wght"): the name CGFontCopyVariationAxes
-       gives an axis whose font names it nowhere, which Firefox asks by. */
-    if(value==nil){
-     char tag[5]={(char)(axis->tag>>24),(char)(axis->tag>>16),(char)(axis->tag>>8),(char)axis->tag,0};
-     value=[variations objectForKey:[NSString stringWithUTF8String:tag]];
-    }
-    coords[i]=axis->def;
-    if([value respondsToSelector:@selector(doubleValue)]){
-     double v=[value doubleValue];
-     double lo=axis->minimum/65536.0,hi=axis->maximum/65536.0;
-
-     v=(v<lo)?lo:(v>hi)?hi:v;
-     coords[i]=(FT_Fixed)(v*65536.0);
-    }
-    [applied setObject:[NSNumber numberWithDouble:coords[i]/65536.0] forKey:axisName];
+   if(coords==NULL){
+    FT_Done_MM_Var(O2FontSharedFreeTypeLibrary(),mm);
+    doneFace(face);
+    return [self retain];
    }
-   FT_Set_Var_Design_Coordinates(face,mm->num_axis,coords);
+   @try {
+    applied=[NSMutableDictionary dictionary];
+    for(FT_UInt i=0;i<mm->num_axis;i++){
+     FT_Var_Axis *axis=&mm->axis[i];
+     NSString    *axisName=[NSString stringWithUTF8String:(axis->name!=NULL)?axis->name:""];
+     id           value=[variations objectForKey:axisName];
+
+     if(value==nil)
+      value=[variations objectForKey:[NSNumber numberWithUnsignedInt:(unsigned)axis->tag]];
+     /* Its tag as four letters ("wght"): the name CGFontCopyVariationAxes
+        gives an axis whose font names it nowhere, which Firefox asks by. */
+     if(value==nil){
+      char tag[5]={(char)(axis->tag>>24),(char)(axis->tag>>16),(char)(axis->tag>>8),(char)axis->tag,0};
+      value=[variations objectForKey:[NSString stringWithUTF8String:tag]];
+     }
+     coords[i]=axis->def;
+     if([value respondsToSelector:@selector(doubleValue)]){
+      double v=[value doubleValue];
+      double lo=axis->minimum/65536.0,hi=axis->maximum/65536.0;
+
+      v=(v<lo)?lo:(v>hi)?hi:v;
+      coords[i]=(FT_Fixed)(v*65536.0);
+     }
+     /* Minkar: an axis whose name is not UTF-8 (a TrueType axis's is its
+        tag, four bytes of the file) is given by its tag as a number, as
+        CoreText's keys are; a nil key raised and ended the app. */
+     [applied setObject:[NSNumber numberWithDouble:coords[i]/65536.0]
+                 forKey:(axisName!=nil)?(id)axisName:[NSNumber numberWithUnsignedInt:(unsigned)axis->tag]];
+    }
+    FT_Set_Var_Design_Coordinates(face,mm->num_axis,coords);
+   }
+   @finally {
+    NSScratchFree(coords,smallCoords);
+   }
    FT_Done_MM_Var(O2FontSharedFreeTypeLibrary(),mm);
 
    copy=NSAllocateObject([O2Font_FT class],0,NULL);

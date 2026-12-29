@@ -32,6 +32,7 @@
 #import <Foundation/NSPort.h>
 #import <Foundation/NSObjCRuntime.h>
 #import "NSConnectionInternal.h"
+#import "../NSScratchMemory.h"
 #include <objc/runtime.h>
 #include <string.h>
 
@@ -591,10 +592,23 @@ static BOOL isDistantObject(id object) {
      NSUInteger size;
 
      NSGetSizeAndAlignment([type UTF8String],&size,NULL);
-     char buffer[size>0?size:1];
+     /* Minkar: the type is the other process's, so the value goes through
+        a small fixed buffer, or the heap when it is larger; it was a stack
+        array that long. */
+     char  stackBuffer[64];
+     char *buffer=NSScratchAllocate(stackBuffer,sizeof(stackBuffer),size>0?size:1,1);
+     NSValue *value;
 
-     [self read:buffer length:size];
-     return [NSValue valueWithBytes:buffer objCType:[type UTF8String]];
+     if(buffer==NULL)
+      NSScratchRaiseNoMemory(size);
+     @try {
+      [self read:buffer length:size];
+      value=[NSValue valueWithBytes:buffer objCType:[type UTF8String]];
+     }
+     @finally {
+      NSScratchFree(buffer,stackBuffer);
+     }
+     return value;
     }
     case TagArchived: {
      NSString *name=[self decodeString];

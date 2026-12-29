@@ -863,14 +863,17 @@ static void drawCentered(NSString *string,NSRect rect,NSDictionary *attributes){
    return YES;
 }
 
+/* In blocks: a stack array as long as the text (a long one pasted or
+   sent by an input method) ran past a thread's stack. */
 -(void)insertText:(NSString *)text {
-   NSInteger i,length=[text length];
-   unichar   buffer[length];
-
-   [text getCharacters:buffer];
+   NSUInteger i,length=[text length];
+   unichar    buffer[256];
 
    for(i=0;i<length;i++){
-    unichar check=buffer[i];
+    if(i%256==0)
+     [text getCharacters:buffer range:NSMakeRange(i,MIN((NSUInteger)256,length-i))];
+
+    unichar check=buffer[i%256];
 
     if(check>='0' && check<='9')
      [self _multiplyCurrentUnitBy:10 add:check-'0'];
