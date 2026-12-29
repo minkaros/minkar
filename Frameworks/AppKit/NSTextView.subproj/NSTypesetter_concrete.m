@@ -22,6 +22,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSRaise.h>
 
 #import "NSBidiHelper.h"
+#import "NSScratchBuffer.h"
 #include <unicode/ubrk.h>
 
 @interface NSLayoutManager (NSTypesetterLaidOut)
@@ -595,40 +596,55 @@ static BOOL lineMayBreakAfter(NSTypesetter_concrete *self,NSUInteger index) {
 #if DEBUG_GETLINEFRAGMENTRECT
             NSLog(@"reordering fragments for bidi");
 #endif
-            uint8_t levels[count];
-            NSUInteger indexes[count];
-            for (int i = 0; i < count; ++i) {
-                NSRange range=[_glyphRangesInLine rangeAtIndex:i];
-                levels[i] = _bidiLevels[range.location];
-                indexes[i] = i;
-            }
-            int baseLevel = _currentParagraphBidiLevel;
-            NSBidiHelperProcessLine(baseLevel, indexes, NULL, levels, NO, count);
+            /* The fragments' levels and order: stack arrays as long as the
+               line's fragments (one per change of direction or attributes, a
+               number of the text) ran past a thread's stack. A line's few stay
+               on the stack, more go to the heap; without room the fragments
+               keep their order. */
+            uint8_t smallLevels[64];
+            NSUInteger smallIndexes[64];
+            uint8_t *levels = NSScratchAllocate(smallLevels, sizeof(smallLevels), count, sizeof(uint8_t));
+            NSUInteger *indexes = NSScratchAllocate(smallIndexes, sizeof(smallIndexes), count, sizeof(NSUInteger));
+            @try {
+            if (levels != NULL && indexes != NULL) {
+                for (int i = 0; i < count; ++i) {
+                    NSRange range=[_glyphRangesInLine rangeAtIndex:i];
+                    levels[i] = _bidiLevels[range.location];
+                    indexes[i] = i;
+                }
+                int baseLevel = _currentParagraphBidiLevel;
+                NSBidiHelperProcessLine(baseLevel, indexes, NULL, levels, NO, count);
 
-            NSRange range=[_glyphRangesInLine rangeAtIndex:0];
-            NSPoint currentLocation =[_layoutManager locationForGlyphAtIndex:range.location];
-            for (int i = 0; i < count; ++i) {
-                int idx = indexes[i];
-                NSRange range=[_glyphRangesInLine rangeAtIndex:idx];
+                NSRange range=[_glyphRangesInLine rangeAtIndex:0];
+                NSPoint currentLocation =[_layoutManager locationForGlyphAtIndex:range.location];
+                for (int i = 0; i < count; ++i) {
+                    int idx = indexes[i];
+                    NSRange range=[_glyphRangesInLine rangeAtIndex:idx];
 #if DEBUG_GETLINEFRAGMENTRECT
-                NSLog(@"reordering fragment range: %@", NSStringFromRange(range));
+                    NSLog(@"reordering fragment range: %@", NSStringFromRange(range));
 #endif
-                NSPoint location=[_layoutManager locationForGlyphAtIndex:range.location];
-                NSRect  usedRect=[_layoutManager lineFragmentUsedRectForGlyphAtIndex:range.location effectiveRange:NULL];
-                NSRect  rect=[_layoutManager _laidOutLineFragmentRectForGlyphAtIndex:range.location];
-                usedRect.origin = currentLocation;
-                rect.origin = currentLocation;
-                [_layoutManager setLineFragmentRect:rect forGlyphRange:range usedRect:usedRect];
-                [_layoutManager setLocation:currentLocation forStartOfGlyphRange:range];
-                currentLocation.x += usedRect.size.width;
+                    NSPoint location=[_layoutManager locationForGlyphAtIndex:range.location];
+                    NSRect  usedRect=[_layoutManager lineFragmentUsedRectForGlyphAtIndex:range.location effectiveRange:NULL];
+                    NSRect  rect=[_layoutManager _laidOutLineFragmentRectForGlyphAtIndex:range.location];
+                    usedRect.origin = currentLocation;
+                    rect.origin = currentLocation;
+                    [_layoutManager setLineFragmentRect:rect forGlyphRange:range usedRect:usedRect];
+                    [_layoutManager setLocation:currentLocation forStartOfGlyphRange:range];
+                    currentLocation.x += usedRect.size.width;
+                }
+                // Reorder the ranges LtoR
+                for (int i = 0; i < count; ++i) {
+                    int idx = indexes[i];
+                    [_glyphRangesInLine addRange:[_glyphRangesInLine rangeAtIndex:idx]];
+                }
+                for (int i = 0; i < count; ++i) {
+                    [_glyphRangesInLine removeRangeAtIndex:0];
+                }
             }
-            // Reorder the ranges LtoR
-            for (int i = 0; i < count; ++i) {
-                int idx = indexes[i];
-                [_glyphRangesInLine addRange:[_glyphRangesInLine rangeAtIndex:idx]];
             }
-            for (int i = 0; i < count; ++i) {
-                [_glyphRangesInLine removeRangeAtIndex:0];
+            @finally {
+                NSScratchFree(levels, smallLevels);
+                NSScratchFree(indexes, smallIndexes);
             }
         }
 
