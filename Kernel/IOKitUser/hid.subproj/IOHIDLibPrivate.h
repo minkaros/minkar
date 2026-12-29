@@ -24,8 +24,8 @@
 #ifndef _IOKIT_HID_IOHIDLIBPRIVATE_H
 #define _IOKIT_HID_IOHIDLIBPRIVATE_H
 
-#include "IOHIDEvent.h"
-#include "IOHIDElement.h"
+#include <IOKit/hid/IOHIDEvent.h>
+#include <IOKit/hid/IOHIDElement.h>
 #include <IOKit/hid/IOHIDLib.h>
 #include <IOKit/hid/IOHIDDevicePlugIn.h>
 #include <IOKit/hid/IOHIDLibUserClient.h>

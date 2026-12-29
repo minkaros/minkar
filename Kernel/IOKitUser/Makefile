@@ -196,7 +196,7 @@ CFLAGS.IOEventStatusAPI.o = -std=gnu++11 -I${.CURDIR} -I${.CURDIR}/hid.subproj \
 	-include${MINKAR_SDKROOT}/usr/include/math.h \
 	-include${MINKAR_SDKROOT}/usr/include/os/object.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h \
-	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/hid/IOHIDEventSystemClientPrivate.h
+	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hid/IOHIDEventSystemClientPrivate.h
 CFLAGS.AdjustForNewSegmentLocation.o = -Wno-elaborated-enum-base
 CFLAGS.IOHIDLib.o = -Wno-elaborated-enum-base \
 	-std=gnu++03 -idirafter${XNU_USERLAND}/libkern -I${.OBJDIR} \
@@ -207,7 +207,7 @@ CFLAGS.IOHIDLib.o = -Wno-elaborated-enum-base \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hidobjc/hidobjcbase.h \
 	-include${MINKAR_SDKROOT}/usr/local/include/_simple.h \
 	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/hid/IOHIDProperties.h \
-	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers/hid/IOHIDEventSystemClientPrivate.h
+	-include${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders/hid/IOHIDEventSystemClientPrivate.h
 CFLAGS.KextManager.o = -I${.OBJDIR}
 CFLAGS.IOPowerSources.o = -I${.CURDIR}
 CFLAGS.IOPowerSourcesPrivate.o = -I${.CURDIR}
@@ -325,14 +325,28 @@ copy_headers: .PHONY
 		${.CURDIR}/hid.subproj/hidobjcbase.h \
 		${iokitPrivateHdrs}/hidobjc/
 	mkdir -p ${iokitHdrs}/graphics
-	cp -Rf --preserve=timestamps ${.CURDIR}/graphics.subproj/IOAccelSurfaceControl.h \
-		${.CURDIR}/graphics.subproj/IOGraphicsLibPrivate.h \
+	rsync -rlt --exclude='*Private.h' ${.CURDIR}/graphics.subproj/IOAccelSurfaceControl.h \
 		${.CURDIR}/graphics.subproj/IOGraphicsLib.h \
-		${.CURDIR:H}/Extensions/IOGraphics/IOGraphicsFamily/IOKit/graphics/* \
+		${.CURDIR:H}/Extensions/IOGraphics/IOGraphicsFamily/IOKit/graphics/ \
 		${iokitHdrs}/graphics/
 	mkdir -p ${iokitHdrs}/i2c
-	cp -Rf --preserve=timestamps ${.CURDIR:H}/Extensions/IOGraphics/IOGraphicsFamily/IOKit/i2c/* \
-		${iokitHdrs}/i2c
+	rsync -rlt --exclude='*Private.h' \
+		${.CURDIR:H}/Extensions/IOGraphics/IOGraphicsFamily/IOKit/i2c/ ${iokitHdrs}/i2c/
+	# The private ones, not among the public headers.
+	mkdir -p ${iokitPrivateHdrs}/graphics ${iokitPrivateHdrs}/i2c ${iokitPrivateHdrs}/ps \
+		${iokitPrivateHdrs}/pwr_mgt ${iokitPrivateHdrs}/platform ${iokitPrivateHdrs}/hid
+	rsync -ctL ${.CURDIR}/graphics.subproj/IOGraphicsLibPrivate.h \
+		${.CURDIR:H}/Extensions/IOGraphics/IOGraphicsFamily/IOKit/graphics/IOGraphicsTypesPrivate.h \
+		${iokitPrivateHdrs}/graphics/
+	rsync -ctL ${.CURDIR:H}/Extensions/IOGraphics/IOGraphicsFamily/IOKit/i2c/IOI2CInterfacePrivate.h \
+		${iokitPrivateHdrs}/i2c/
+	rsync -ctL ${.CURDIR}/ps.subproj/IOPowerSourcesPrivate.h ${.CURDIR}/ps.subproj/IOPSKeysPrivate.h \
+		${iokitPrivateHdrs}/ps/
+	rsync -ctL ${.CURDIR}/pwr_mgt.subproj/IOPMUPSPrivate.h ${.CURDIR}/pwr_mgt.subproj/IOPMLibPrivate.h \
+		${iokitPrivateHdrs}/pwr_mgt/
+	rsync -ctL ${.CURDIR}/platform.subproj/IOPlatformSupportPrivate.h ${iokitPrivateHdrs}/platform/
+	rsync -ctL ${.CURDIR}/hid.subproj/IOHID*Private.h ${iokitPrivateHdrs}/hid/
+	rsync -ctL ${.CURDIR}/IOKitLibPrivate.h ${iokitPrivateHdrs}/
 	mkdir -p ${MINKAR_SDKROOT}/usr/local/include/IOKit/kext
 	rsync -ctL \
 		${.CURDIR}/kext.subproj/OSKext.h \
@@ -358,13 +372,9 @@ copy_headers: .PHONY
 	mkdir -p ${iokitHdrs}/hid
 	rsync -ctL \
 		${.CURDIR}/hid.subproj/IOHIDAnalytics.h \
-		${.CURDIR}/hid.subproj/IOHIDEventPrivate.h \
 		${.CURDIR}/hid.subproj/IOHIDConnectionFilterPlugin.h \
 		${.CURDIR}/hid.subproj/IOHIDServiceConnectionCache.h \
-		${.CURDIR}/hid.subproj/IOHIDEventSystemClientPrivate.h \
 		${.CURDIR}/hid.subproj/IOHIDEventSystemConnection.h \
-		${.CURDIR}/hid.subproj/IOHIDEventSystemPrivate.h \
-		${.CURDIR}/hid.subproj/IOHIDEventSystemKeysPrivate.h \
 		${.CURDIR}/hid.subproj/IOHIDServiceClient.h \
 		${.CURDIR}/hid.subproj/IOHIDServiceKeys.h \
 		${.CURDIR}/hid.subproj/IOHIDServicePlugIn.h \
@@ -373,7 +383,6 @@ copy_headers: .PHONY
 		${.CURDIR}/hidsystem.subproj/IOHIDEventSystemClient.h \
 		${.CURDIR}/hid.subproj/IOHIDEventSystemKeys.h \
 		${.CURDIR}/hid.subproj/IOHIDNotification.h \
-		${.CURDIR}/hid.subproj/IOHIDServicePrivate.h \
 		${.CURDIR}/hid.subproj/IOHIDService.h \
 		${.CURDIR}/hid.subproj/IOHIDTypes.h \
 		${.CURDIR}/hid.subproj/IOHIDServiceFilterPlugIn.h \
@@ -387,7 +396,6 @@ copy_headers: .PHONY
 		${.CURDIR}/hid.subproj/IOHIDQueue.h \
 		${.CURDIR}/hid.subproj/IOHIDTransaction.h \
 		${.CURDIR}/hid.subproj/IOHIDValue.h \
-		${.CURDIR}/hid.subproj/IOHIDLibPrivate.h \
 		${.CURDIR}/hid.subproj/IOHIDLib.h \
 		${.CURDIR:H}/Extensions/IOHIDFamily/IOHIDFamily/IOHIDProperties.h \
 		${iokitHdrs}/hid/
@@ -410,22 +418,17 @@ copy_headers: .PHONY
 	rsync -ctL ${ROOT_SOURCE_DIR}/Frameworks/IOKit/usb/*.h ${iokitHdrs}/usb/
 	mkdir -p ${iokitHdrs}/ps
 	rsync -ctL \
-		${.CURDIR}/ps.subproj/IOPowerSourcesPrivate.h \
 		${.CURDIR}/ps.subproj/IOPowerSources.h \
-		${.CURDIR}/ps.subproj/IOPSKeysPrivate.h \
 		${.CURDIR}/ps.subproj/IOPSKeys.h \
 		${iokitHdrs}/ps/
 	mkdir -p ${iokitHdrs}/pwr_mgt
 	rsync -ctL \
-		${.CURDIR}/pwr_mgt.subproj/IOPMUPSPrivate.h \
-		${.CURDIR}/pwr_mgt.subproj/IOPMLibPrivate.h \
 		${.CURDIR}/pwr_mgt.subproj/IOPMKeys.h \
 		${.CURDIR}/pwr_mgt.subproj/IOPMLib.h \
 		${.CURDIR}/pwr_mgt.subproj/powermanagement.defs \
 		${.CURDIR}/pwr_mgt.subproj/powermanagement_mig.h \
 		${iokitHdrs}/pwr_mgt/
 	rsync -ctL \
-		${.CURDIR}/IOKitLibPrivate.h \
 		${.CURDIR}/IOCFPlugIn.h \
 		${.CURDIR}/IOCFSerialize.h \
 		${.CURDIR}/IOCFUnserialize.h \
@@ -433,9 +436,6 @@ copy_headers: .PHONY
 		${.CURDIR}/IOCFURLAccess.h \
 		${.CURDIR}/IODataQueueClient.h \
 		${iokitHdrs}/
-	mkdir -p ${iokitHdrs}/platform
-	rsync -ctL ${.CURDIR}/platform.subproj/IOPlatformSupportPrivate.h \
-		${iokitHdrs}/platform/
 	rm -f ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers
 	rm -f ${MINKAR_SDKROOT}${SLF}/IOKit.framework/PrivateHeaders
 	ln -sf Versions/A/Headers ${MINKAR_SDKROOT}${SLF}/IOKit.framework/Headers

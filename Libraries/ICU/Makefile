@@ -83,8 +83,8 @@ libicucore.A.dylib: .PHONY ${.OBJDIR}/target/config.status
 	rsync -cL ${.OBJDIR}/${.TARGET} ${dir}/usr/lib/
 	ln -sf ${.TARGET} ${dir}/usr/lib/libicucore.dylib
 	rsync -cl ${.OBJDIR}/target/lib/libicudata* ${dir}/usr/lib/
-	rsync -rlc ${.CURDIR}/source/i18n/unicode ${.CURDIR}/source/i18n/*.h \
-	  ${dir}/usr/include
+	# Only <unicode/...> is ICU's interface; i18n/*.h are its own sources'.
+	rsync -rlc ${.CURDIR}/source/i18n/unicode ${dir}/usr/include
 .endfor
 	# All of ICU's headers (common, i18n, io) for the external libraries
 	# built on it (HarfBuzz, WebKit), in the SDK's usr/local: symbols

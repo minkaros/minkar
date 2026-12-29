@@ -75,11 +75,13 @@ HID_IOKIT = IOHIDFamily/IOHIDEventServiceTypes.h \
 	IOHIDLib/IOHIDLibObsolete.h \
 	IOHIDFamily/IOHIDKeys.h \
 	IOHIDFamily/IOHIDUsageTables.h
-HID_IOKIT2 = IOHIDServicePrivate.h IOHIDEvent.h \
-	IOHIDEventSystemClientPrivate.h IOHIDService.h IOHIDServiceClient.h \
-	IOHIDServiceClientPrivate.h IOHIDServiceConnectionCache.h \
+HID_IOKIT2 = IOHIDEvent.h IOHIDService.h IOHIDServiceClient.h \
+	IOHIDServiceConnectionCache.h \
 	IOHIDServiceFilter.h IOHIDServiceFilterPlugIn.h IOHIDServiceKeys.h \
-	IOHIDServicePlugIn.h IOHIDEventSystemKeysPrivate.h
+	IOHIDServicePlugIn.h
+# Private by name: under PrivateHeaders, as hidobjc's, not among the public ones.
+HID_IOKIT2PRIV = IOHIDServicePrivate.h IOHIDEventSystemClientPrivate.h \
+	IOHIDServiceClientPrivate.h IOHIDEventSystemKeysPrivate.h
 
 HID_IOKIT_DST = ${IOKIT_HDRS}/hid
 
@@ -146,7 +148,7 @@ HID_OBJC = hidobjcbase.h HIDConnectionBase.h HIDConnectionIvar.h \
 	HIDEventBase.h HIDEventBasePrivate.h HIDEventIvar.h HIDServiceBase.h \
 	HIDServiceClientBase.h HIDServiceClientIvar.h HIDServiceIvar.h \
 	HIDSessionBase.h HIDSessionIvar.h
-HID_OBJC_DST = ${IOKIT_HDRS}/hidobjc
+HID_OBJC_DST = ${IOKIT_PRIVHDRS}/hidobjc
 
 ${FRAMEWORK}: copy_headers
 
@@ -185,6 +187,10 @@ copy_headers: .PHONY
 .for file in ${HID_IOKIT2}
 	rsync -ctL ${ROOT_SOURCE_DIR}/Kernel/IOKitUser/hid.subproj/${file} \
 	  ${HID_IOKIT_DST}
+.endfor
+.for file in ${HID_IOKIT2PRIV}
+	rsync -ctL ${ROOT_SOURCE_DIR}/Kernel/IOKitUser/hid.subproj/${file} \
+	  ${HID_IOKITPRIV_DST}
 .endfor
 .for file in ${HID_KERN}
 	rsync -ctL ${.CURDIR:H}/${file} ${HID_KERN_DST}
