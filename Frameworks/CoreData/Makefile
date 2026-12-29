@@ -34,29 +34,17 @@ CoreDataExports.h \
 NSAtomicStore.h \
 NSAtomicStoreCacheNode.h \
 NSAttributeDescription.h \
-NSEntityDescription-Private.h \
 NSEntityDescription.h \
 NSFetchRequest.h \
 NSFetchedPropertyDescription.h \
-NSInMemoryPersistentStore.h \
-NSManagedObject-Private.h \
 NSManagedObject.h \
-NSManagedObjectContext-Private.h \
 NSManagedObjectContext.h \
-NSManagedObjectID-Private.h \
 NSManagedObjectID.h \
-NSManagedObjectModel-Private.h \
-NSPropertyDescription-Private.h \
 NSManagedObjectModel.h \
-NSManagedObjectMutableSet.h \
-NSManagedObjectSet.h \
-NSManagedObjectSetEnumerator.h \
 NSPersistentStore.h \
-NSPersistentStoreCoordinator-Private.h \
 NSPersistentStoreCoordinator.h \
 NSPropertyDescription.h \
-NSRelationshipDescription.h \
-NSXMLPersistentStore.h
+NSRelationshipDescription.h
 
 RESOURCES_FILES = Info.plist
 RESOURCES_DIRS = English.lproj
@@ -72,4 +60,20 @@ fmwk-install-hook:
 
 # Optimised: it was built without any -O.
 CFLAGS += -O2
+# Not part of the public API: under PrivateHeaders, where <CoreData/...> finds
+# them inside the tree and the published SDK does not have them.
+PRIVATE_HEADERS = \
+	NSEntityDescription-Private.h \
+	NSInMemoryPersistentStore.h \
+	NSManagedObject-Private.h \
+	NSManagedObjectContext-Private.h \
+	NSManagedObjectID-Private.h \
+	NSManagedObjectModel-Private.h \
+	NSManagedObjectMutableSet.h \
+	NSManagedObjectSet.h \
+	NSManagedObjectSetEnumerator.h \
+	NSPersistentStoreCoordinator-Private.h \
+	NSPropertyDescription-Private.h \
+	NSXMLPersistentStore.h
+
 .include <minkar.framework.mk>

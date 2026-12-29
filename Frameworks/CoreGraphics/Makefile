@@ -43,7 +43,6 @@ HEADERS= \
 	CGColor.h \
 	CGColorSpace.h \
 	CGContext.h \
-	CGConversions.h \
 	CGDataConsumer.h \
 	CGPSConverter.h \
 	CGDataProvider.h \
@@ -58,7 +57,6 @@ HEADERS= \
 	CGImageDestination.h \
 	CGImageProperties.h \
 	CGImageSource.h \
-	CGLPixelSurface.h \
 	CGLayer.h \
 	CGPDFContext.h \
 	CGPDFDocument.h \
@@ -100,5 +98,9 @@ fmwk-install-hook:
 	mkdir -p ${dir}
 	rsync -rlc ${.OBJDIR}/${FRAMEWORK}.framework ${dir}
 .endfor
+
+# Not part of the public API: under PrivateHeaders, where <CoreGraphics/...> finds
+# them inside the tree and the published SDK does not have them.
+PRIVATE_HEADERS = CGConversions.h CGLPixelSurface.h
 
 .include <minkar.framework.mk>

@@ -51,29 +51,24 @@ HEADERS= \
 	CASpringAnimation.h \
 	CALayer.h \
 	CAShapeLayer.h \
-	CALayerContext.h \
 	CAMetalLayer.h \
 	CAOpenGLLayer.h \
-	CAMetalLayerPrivate.h \
 	CAMediaTiming.h \
 	CAMediaTimingFunction.h \
 	CAPropertyAnimation.h \
 	CARenderer.h \
 	CATransaction.h \
-	CATransactionGroup.h \
 	CATransform3D.h \
 	CATransition.h \
 	CAValueFunction.h \
-	CAWindowOpenGLContext.h \
 	CATransformLayer.h \
 	CAEDRMetadata.h \
 	CAMetalDisplayLink.h \
 	CADisplayLink.h \
-	CADisplayLinkPrivate.h \
 	CoreAnimation.h \
 	CoreImage.h \
 	CoreVideo.h \
-	QuartzCore.h 
+	QuartzCore.h
 
 RESOURCES_FILES = Info.plist
 RESOURCES_DIRS = English.lproj
@@ -93,5 +88,14 @@ fmwk-install-hook:
 	mkdir -p ${dir}
 	rsync -rlc --delete ${.OBJDIR}/${FRAMEWORK}.framework ${dir}
 .endfor
+
+# Not part of the public API: under PrivateHeaders, where <QuartzCore/...> finds
+# them inside the tree and the published SDK does not have them.
+PRIVATE_HEADERS = \
+	CADisplayLinkPrivate.h \
+	CALayerContext.h \
+	CAMetalLayerPrivate.h \
+	CATransactionGroup.h \
+	CAWindowOpenGLContext.h
 
 .include <minkar.framework.mk>

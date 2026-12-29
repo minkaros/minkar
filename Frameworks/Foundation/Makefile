@@ -7,8 +7,83 @@ FMWK_VERSION = C
 INFO_PLIST = Info.plist
 RESOURCES_DIRS = English.lproj
 RESOURCES_FILES != cd ${.CURDIR}; echo NSCharacterSet/*.bitmap NSScript/Suites/*.plist
-HEADERS != cd ${.CURDIR}; echo Headers/Foundation/* Headers/*.h \
+_ALL_HEADERS != cd ${.CURDIR}; echo Headers/Foundation/* Headers/*.h \
 	platform_posix/NSSocket_bsd.h
+# Not part of the public API: under PrivateHeaders, where <Foundation/...> finds
+# them inside the tree and the published SDK does not have them.
+PRIVATE_HEADERS = \
+	Headers/Foundation/CFSSLHandler.h \
+	Headers/Foundation/CFUID.h \
+	Headers/Foundation/NSAtomicCompareAndSwap.h \
+	Headers/Foundation/NSAutoreleasePool-private.h \
+	Headers/Foundation/NSCFTypeID.h \
+	Headers/Foundation/NSConcreteDirectoryEnumerator.h \
+	Headers/Foundation/NSConstObject.h \
+	Headers/Foundation/NSDate_timeInterval.h \
+	Headers/Foundation/NSDelayedPerform.h \
+	Headers/Foundation/NSDictionary_mapTable.h \
+	Headers/Foundation/NSEnumerator_dictionaryKeys.h \
+	Headers/Foundation/NSEnumerator_dictionaryObjects.h \
+	Headers/Foundation/NSEnumerator_set.h \
+	Headers/Foundation/NSInlineSetTable.h \
+	Headers/Foundation/NSInputSource.h \
+	Headers/Foundation/NSInputStream_data.h \
+	Headers/Foundation/NSInputStream_file.h \
+	Headers/Foundation/NSMessagePort.h \
+	Headers/Foundation/NSMutableDictionary_mapTable.h \
+	Headers/Foundation/NSMutableSet_concrete.h \
+	Headers/Foundation/NSMutableString_proxyToMutableAttributedString.h \
+	Headers/Foundation/NSNotificationAndModes.h \
+	Headers/Foundation/NSNotificationObserver.h \
+	Headers/Foundation/NSNotificationQueue-Private.h \
+	Headers/Foundation/NSNotification_concrete.h \
+	Headers/Foundation/NSObjectToObservers.h \
+	Headers/Foundation/NSOrderedPerform.h \
+	Headers/Foundation/NSOutputStream_buffer.h \
+	Headers/Foundation/NSOutputStream_data.h \
+	Headers/Foundation/NSOutputStream_file.h \
+	Headers/Foundation/NSPersistantDomain.h \
+	Headers/Foundation/NSPlatform.h \
+	Headers/Foundation/NSPlatform_darwin.h \
+	Headers/Foundation/NSPlatform_posix.h \
+	Headers/Foundation/NSPropertyListReader.h \
+	Headers/Foundation/NSRaise.h \
+	Headers/Foundation/NSRaiseException.h \
+	Headers/Foundation/NSRunLoop-InputSource.h \
+	Headers/Foundation/NSScanner_concrete.h \
+	Headers/Foundation/NSSelectInputSource.h \
+	Headers/Foundation/NSSelectSet.h \
+	Headers/Foundation/NSSet_concrete.h \
+	Headers/Foundation/NSSet_placeholder.h \
+	Headers/Foundation/NSSocket.h \
+	platform_posix/NSSocket_bsd.h \
+	Headers/Foundation/NSSpellEngine.h \
+	Headers/Foundation/NSStringFileIO.h \
+	Headers/Foundation/NSStringFormatter.h \
+	Headers/Foundation/NSStringHashing.h \
+	Headers/Foundation/NSStringSymbol.h \
+	Headers/Foundation/NSStringUTF8.h \
+	Headers/Foundation/NSStringsFileParser.h \
+	Headers/Foundation/NSSynchronization.h \
+	Headers/Foundation/NSThread-Private.h \
+	Headers/Foundation/NSTimeZoneTransition.h \
+	Headers/Foundation/NSTimeZoneType.h \
+	Headers/Foundation/NSTimeZone_absolute.h \
+	Headers/Foundation/NSTimer_block.h \
+	Headers/Foundation/NSTimer_concrete.h \
+	Headers/Foundation/NSTimer_invocation.h \
+	Headers/Foundation/NSTimer_targetAction.h \
+	Headers/Foundation/NSUndoGroup.h \
+	Headers/Foundation/NSUnicodeCaseMapping.h \
+	Headers/Foundation/NSZombieObject.h \
+	Headers/bonjour.h \
+	Headers/Foundation/debugHelpers.h \
+	Headers/forwarding.h \
+	Headers/objc_forward_ffi.h
+HEADERS := ${_ALL_HEADERS}
+.for hdr in ${PRIVATE_HEADERS}
+HEADERS := ${HEADERS:N${hdr}}
+.endfor
 SLF = /System/Library/Frameworks
 INSTALL_NAME_DIR = ${SLF}/${FRAMEWORK}.framework/Versions/${FMWK_VERSION}
 

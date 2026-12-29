@@ -359,21 +359,17 @@ HEADERS = \
     AppKit.h \
     AppKitExport.h \
     CoreData_/NSPersistentDocument.h \
-    CoreData_/_NSManagedProxy.h \
-    ../CoreText/KTFont.h \
     NSAccessibility.h \
     NSAccessibilityProtocols.h \
     NSActionCell.h \
     NSAffineTransform.h \
     NSAlert.h \
-    NSAlertPanel.h \
     NSAnimation/NSAnimation.h \
     NSAnimation/NSAnimationContext.h \
     NSAnimation/NSViewAnimation.h \
     NSApplication.h \
     NSAttributedString.h \
     NSBezierPath.h \
-    NSBitmapImageRep-Private.h \
     NSBitmapImageRep.h \
     NSBox.h \
     NSBrowser.h \
@@ -389,45 +385,28 @@ HEADERS = \
     NSTouch.h \
     NSCachedImageRep.h \
     NSCell.h \
-    NSCellUndoManager.h \
     NSClipView.h \
     NSCollectionView/NSCollectionView.h \
     NSCollectionView/NSCollectionViewLayout.h \
     NSCollectionView/NSCollectionViewItem.h \
     NSColor.subproj/NSColor.h \
-    NSColor.subproj/NSColor_CGColor.h \
-    NSColor.subproj/NSColor_catalog.h \
-    NSColor.subproj/conversions.h \
     NSColorList.h \
     NSColorPanel.h \
     NSColorSampler.h \
-    NSColorPicker.subproj/NSBrowserCellColorList.h \
     NSColorPicker.subproj/NSColorPicker.h \
-    NSColorPicker.subproj/NSColorPickerColorList.h \
-    NSColorPicker.subproj/NSColorPickerSliders.h \
-    NSColorPicker.subproj/NSColorPickerWheel.h \
-    NSColorPicker.subproj/NSColorPickerWheelView.h \
     NSColorSpace.h \
     NSColorWell.h \
     NSComboBox.h \
     NSComboBoxCell.h \
-    NSComboBoxView.h \
-    NSComboBoxWindow.h \
     NSControl.h \
     NSController/NSArrayController.h \
     NSController/NSController.h \
-    NSController/NSControllerMarker.h \
-    NSController/NSControllerSelectionProxy.h \
     NSController/NSDictionaryController.h \
     NSController/NSObjectController.h \
-    NSController/NSObservationProxy.h \
     NSController/NSTreeController.h \
     NSController/NSUserDefaultsController.h \
     NSUserInterfaceLayout.h \
-    NSController/NSUserDefaultsControllerProxy.h \
-    NSController/_NSControllerArray.h \
     NSCursor.h \
-    NSCursorRect.h \
     NSCustomImageRep.h \
     NSDatePicker.h \
     NSDatePickerCell.h \
@@ -436,25 +415,15 @@ HEADERS = \
     NSDocument.h \
     NSDocumentController.h \
     NSDragging.h \
-    NSDraggingManager.h \
     NSDrawer.subproj/NSDrawer.h \
-    NSDrawer.subproj/NSDrawerWindow.h \
     NSEPSImageRep.h \
     NSErrors.h \
     NSEvent.subproj/NSEvent.h \
-    NSEvent.subproj/NSEvent_CoreGraphics.h \
-    NSEvent.subproj/NSEvent_keyboard.h \
-    NSEvent.subproj/NSEvent_mouse.h \
-    NSEvent.subproj/NSEvent_other.h \
-    NSEvent.subproj/NSEvent_periodic.h \
     NSFileWrapper.h \
     NSFont.h \
     NSFontDescriptor.h \
-    NSFontFamily.h \
     NSFontManager.h \
-    NSFontMetric.h \
     NSFontPanel.h \
-    NSFontTypeface.h \
     NSForm.h \
     NSFormCell.h \
     NSGlyphGenerator.h \
@@ -462,35 +431,19 @@ HEADERS = \
     NSGradient.h \
     NSGraphics.h \
     NSGraphicsContext.h \
-    NSGraphicsContextFunctions.h \
     NSHelpManager.h \
     NSImage.h \
     NSImageCell.h \
     NSImageRep.h \
     NSImageView.h \
-    NSInterfacePart/NSGraphicsStyle.h \
-    NSInterfacePart/NSInterfaceGraphics.h \
-    NSInterfacePart/NSInterfacePart.h \
-    NSInterfacePart/NSInterfacePartAttributedString.h \
-    NSInterfacePart/NSInterfacePartDisabledAttributedString.h \
     NSInterfaceStyle.h \
-    NSKeyValueBinding/NSBinder.h \
-    NSKeyValueBinding/NSCachingBinder.h \
-    NSKeyValueBinding/NSKVOBinder.h \
-    NSKeyValueBinding/NSMultipleValueBinder.h \
     NSKeyValueBinding/NSObject+BindingSupport.h \
     NSKeyValueBinding.h \
-    NSKeyValueBinding/NSTextBinder.h \
-    NSKeyValueBinding/NSTextFieldBinder.h \
-    NSKeyboardBinding/NSKeyboardBinding.h \
-    NSKeyboardBinding/NSKeyboardBindingManager.h \
     NSLevelIndicator.h \
     NSMatrix.h \
     NSLevelIndicatorCell.h \
-    NSMeasurementUnit.h \
     NSMenu.subproj/NSMenu.h \
     NSMenu.subproj/NSMenuItem.h \
-    NSModalSessionX.h \
     NSMutableAttributedString.h \
     NSMutableParagraphStyle.h \
     NSOpenGL/NSOpenGL.h \
@@ -514,7 +467,6 @@ HEADERS = \
     NSPathControl.h \
     NSPopover.h \
     NSSwitch.h \
-    NSPoofAnimation.h \
     NSPopUpButton.h \
     NSMenuItemCell.h \
     NSPopUpButtonCell.h \
@@ -524,13 +476,9 @@ HEADERS = \
     NSPrintInfo.h \
     NSPrintOperation.h \
     NSPrintPanel.h \
-    NSPrintProgressPanelController.h \
     NSProgressIndicator.h \
-    ../Foundation/Headers/Foundation/NSRaise.h \
     NSResponder.h \
     NSRuleEditor.h \
-    NSRuleEditorButtonCell.h \
-    NSRuleEditorViewSliceRow.h \
     NSRulerMarker.h \
     NSRulerView.h \
     NSSavePanel.h \
@@ -541,19 +489,15 @@ HEADERS = \
     NSSearchFieldCell.h \
     NSSecureTextField.h \
     NSSecureTextFieldCell.h \
-    NSSegmentedControl/NSSegmentItem.h \
     NSSegmentedControl/NSSegmentedCell.h \
     NSSegmentedControl/NSSegmentedControl.h \
     NSShadow.h \
-    NSSheetContext.h \
     NSSlider.h \
     NSSliderCell.h \
     NSSound.h \
     NSSpeechSynthesizer.h \
     NSSpellChecker.h \
-    NSSpellCheckerTagData.h \
     NSSpellProtocol.h \
-    NSSpellingViewController.h \
     NSSplitView.h \
     NSStackView.h \
     NSStatusBar.h \
@@ -561,12 +505,10 @@ HEADERS = \
     NSStatusBarButton.h \
     NSStepper.h \
     NSStepperCell.h \
-    NSStringDrawer.h \
     NSStringDrawing.h \
     NSTabView.h \
     NSTabViewItem.h \
     NSTableColumn.h \
-    NSTableCornerView.h \
     NSTableHeaderCell.h \
     NSTableHeaderView.h \
     NSTableView.h \
@@ -582,40 +524,23 @@ HEADERS = \
     NSTextTable/NSTextBlock.h \
     NSTextTable/NSTextTable.h \
     NSTextTable/NSTextTableBlock.h \
-    NSTextView.subproj/NSBidiHelper.h \
     NSTextView.subproj/NSLayoutManager.h \
-    NSTextView.subproj/NSRangeArray.h \
-    NSTextView.subproj/NSRulerMarker+NSTextExtensions.h \
-    NSTextView.subproj/NSSecureLayoutManager.h \
-    NSTextView.subproj/NSSecureTextView.h \
     NSTextView.subproj/NSTextContainer.h \
     NSTextView.subproj/NSTextInput.h \
     NSTextView.subproj/NSTextStorage.h \
-    NSTextView.subproj/NSTextStorage_concrete.h \
     NSTextView.subproj/NSTextTab.h \
     NSTextView.subproj/NSTextView.h \
-    NSTextView.subproj/NSTextViewSharedData.h \
     NSTextView.subproj/NSTypesetter.h \
-    NSTextView.subproj/NSTypesetter_concrete.h \
-    NSTextView.subproj/NSUndoTextOperation.h \
-    NSThemeFrame.h \
-    NSTokenAttachmentCell.h \
     NSTokenField.h \
     NSTokenFieldCell.h \
-    NSToolTipWindow.h \
     NSToolbar.subproj/NSToolbar.h \
-    NSToolbar.subproj/NSToolbarCustomizationPalette.h \
-    NSToolbar.subproj/NSToolbarCustomizationView.h \
     NSToolbar.subproj/NSToolbarItem.h \
     NSToolbar.subproj/NSToolbarItemGroup.h \
     NSToolbar.subproj/NSMenuToolbarItem.h \
-    NSToolbar.subproj/NSToolbarItemView.h \
-    NSToolbar.subproj/NSToolbarView.h \
     NSTrackingArea.h \
     NSTreeNode.h \
     NSUserInterfaceValidation.h \
     NSView.h \
-    NSViewBackingLayer.h \
     NSViewController.h \
     NSTouchBar.h \
     NSGestureRecognizer.h \
@@ -651,13 +576,7 @@ HEADERS = \
     NSSplitViewController.h \
     NSTabViewController.h \
     NSPageController.h \
-    NSWindow-Drag.h \
-    NSLayoutProfile.h \
-    NSWindow-Private.h \
     NSWindow.h \
-    NSWindowAnimationContext.h \
-    RTF.subproj/NSRichTextReader.h \
-    RTF.subproj/NSRichTextWriter.h \
     NSWindowController.h \
     NSWindowTab.h \
     NSWindowTabGroup.h \
@@ -665,25 +584,11 @@ HEADERS = \
     NSWindowScripting.h \
     NSWorkspace.h \
     NSRunningApplication.h \
-    _NSRuleEditorViewSliceHolder.h \
-    nib.subproj/NSButtonImageSource.h \
-    nib.subproj/NSClassSwapper.h \
-    nib.subproj/NSCustomObject.h \
-    nib.subproj/NSCustomResource.h \
-    nib.subproj/NSCustomView.h \
-    nib.subproj/NSIBObjectData.h \
     nib.subproj/NSNib.h \
-    nib.subproj/NSNibAXRelationshipConnector.h \
-    nib.subproj/NSNibBindingConnector.h \
     nib.subproj/NSNibConnector.h \
     nib.subproj/NSNibControlConnector.h \
-    nib.subproj/NSNibHelpConnector.h \
     nib.subproj/NSNibLoading.h \
-    nib.subproj/NSNibOutletConnector.h \
-    nib.subproj/NSWindowTemplate.h \
-    KTFont_FT.h \
-    O2Context_builtin_FT.h \
-    O2Font_FT.h
+    nib.subproj/NSNibOutletConnector.h
 
 RESOURCES_DIRS = en.lproj de.lproj fr.lproj es.lproj Symbols
 RESOURCES_FILES = Info.plist \
@@ -841,6 +746,105 @@ fmwk-install-hook:
 		mkdir -p ${MINKAR_SDKROOT}/usr/lib/swift && \
 		install -C -m 0644 ${.CURDIR}/libswiftAppKit.tbd ${MINKAR_SDKROOT}/usr/lib/swift/; \
 	fi
+
+# Not part of the public API: under PrivateHeaders, where <AppKit/...> finds
+# them inside the tree and the published SDK does not have them.
+PRIVATE_HEADERS = \
+	../CoreText/KTFont.h \
+	KTFont_FT.h \
+	NSAlertPanel.h \
+	NSTextView.subproj/NSBidiHelper.h \
+	NSKeyValueBinding/NSBinder.h \
+	NSBitmapImageRep-Private.h \
+	NSColorPicker.subproj/NSBrowserCellColorList.h \
+	nib.subproj/NSButtonImageSource.h \
+	NSKeyValueBinding/NSCachingBinder.h \
+	NSCellUndoManager.h \
+	nib.subproj/NSClassSwapper.h \
+	NSColorPicker.subproj/NSColorPickerColorList.h \
+	NSColorPicker.subproj/NSColorPickerSliders.h \
+	NSColorPicker.subproj/NSColorPickerWheel.h \
+	NSColorPicker.subproj/NSColorPickerWheelView.h \
+	NSColor.subproj/NSColor_CGColor.h \
+	NSColor.subproj/NSColor_catalog.h \
+	NSComboBoxView.h \
+	NSComboBoxWindow.h \
+	NSController/NSControllerMarker.h \
+	NSController/NSControllerSelectionProxy.h \
+	NSCursorRect.h \
+	nib.subproj/NSCustomObject.h \
+	nib.subproj/NSCustomResource.h \
+	nib.subproj/NSCustomView.h \
+	NSDraggingManager.h \
+	NSDrawer.subproj/NSDrawerWindow.h \
+	NSEvent.subproj/NSEvent_CoreGraphics.h \
+	NSEvent.subproj/NSEvent_keyboard.h \
+	NSEvent.subproj/NSEvent_mouse.h \
+	NSEvent.subproj/NSEvent_other.h \
+	NSEvent.subproj/NSEvent_periodic.h \
+	NSFontFamily.h \
+	NSFontMetric.h \
+	NSFontTypeface.h \
+	NSGraphicsContextFunctions.h \
+	NSInterfacePart/NSGraphicsStyle.h \
+	nib.subproj/NSIBObjectData.h \
+	NSInterfacePart/NSInterfaceGraphics.h \
+	NSInterfacePart/NSInterfacePart.h \
+	NSInterfacePart/NSInterfacePartAttributedString.h \
+	NSInterfacePart/NSInterfacePartDisabledAttributedString.h \
+	NSKeyValueBinding/NSKVOBinder.h \
+	NSKeyboardBinding/NSKeyboardBinding.h \
+	NSKeyboardBinding/NSKeyboardBindingManager.h \
+	NSLayoutProfile.h \
+	NSMeasurementUnit.h \
+	NSModalSessionX.h \
+	NSKeyValueBinding/NSMultipleValueBinder.h \
+	nib.subproj/NSNibAXRelationshipConnector.h \
+	nib.subproj/NSNibBindingConnector.h \
+	nib.subproj/NSNibHelpConnector.h \
+	NSController/NSObservationProxy.h \
+	NSPoofAnimation.h \
+	NSPrintProgressPanelController.h \
+	../Foundation/Headers/Foundation/NSRaise.h \
+	NSTextView.subproj/NSRangeArray.h \
+	RTF.subproj/NSRichTextReader.h \
+	RTF.subproj/NSRichTextWriter.h \
+	NSRuleEditorButtonCell.h \
+	NSRuleEditorViewSliceRow.h \
+	NSTextView.subproj/NSRulerMarker+NSTextExtensions.h \
+	NSTextView.subproj/NSSecureLayoutManager.h \
+	NSTextView.subproj/NSSecureTextView.h \
+	NSSegmentedControl/NSSegmentItem.h \
+	NSSheetContext.h \
+	NSSpellCheckerTagData.h \
+	NSSpellingViewController.h \
+	NSStringDrawer.h \
+	NSTableCornerView.h \
+	NSKeyValueBinding/NSTextBinder.h \
+	NSKeyValueBinding/NSTextFieldBinder.h \
+	NSTextView.subproj/NSTextStorage_concrete.h \
+	NSTextView.subproj/NSTextViewSharedData.h \
+	NSThemeFrame.h \
+	NSTokenAttachmentCell.h \
+	NSToolTipWindow.h \
+	NSToolbar.subproj/NSToolbarCustomizationPalette.h \
+	NSToolbar.subproj/NSToolbarCustomizationView.h \
+	NSToolbar.subproj/NSToolbarItemView.h \
+	NSToolbar.subproj/NSToolbarView.h \
+	NSTextView.subproj/NSTypesetter_concrete.h \
+	NSTextView.subproj/NSUndoTextOperation.h \
+	NSController/NSUserDefaultsControllerProxy.h \
+	NSViewBackingLayer.h \
+	NSWindow-Drag.h \
+	NSWindow-Private.h \
+	NSWindowAnimationContext.h \
+	nib.subproj/NSWindowTemplate.h \
+	O2Context_builtin_FT.h \
+	O2Font_FT.h \
+	NSController/_NSControllerArray.h \
+	CoreData_/_NSManagedProxy.h \
+	_NSRuleEditorViewSliceHolder.h \
+	NSColor.subproj/conversions.h
 
 .include <minkar.framework.mk>
 

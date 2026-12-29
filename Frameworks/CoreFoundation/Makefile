@@ -11,11 +11,11 @@ HEADERS = CFArray.h CFAttributedString.h CFBag.h CFFileDescriptor.h CFBase.h CFB
 	CFPreferences.h CFPropertyList.h CFRunLoop.h CFSet.h CFSocket.h \
 	CFStream.h CFString.h CFStringEncodingExt.h CFStringTokenizer.h CFTimeZone.h CFTree.h CFNotificationCenter.h \
 	CFURL.h CFURLAccess.h CFURLEnumerator.h CFUUID.h CFUserNotification.h \
-	CFXMLNode.h CFXMLParser.h CFXPCBridge.h CFAvailability.h CFUtilities.h \
+	CFXMLNode.h CFXMLParser.h CFAvailability.h CFUtilities.h \
 	CFFileSecurity.h \
 	CoreFoundation.h
 
-PRIVATE_HEADERS = CFBundlePriv.h CFCharacterSetPriv.h CFError_Private.h \
+PRIVATE_HEADERS = CFXPCBridge.h CFBundlePriv.h CFCharacterSetPriv.h CFError_Private.h \
 	CFLogUtilities.h CFPriv.h CFRuntime.h CFStorage.h CFStreamAbstract.h \
 	CFStreamPriv.h CFStreamInternal.h CFStringDefaultEncoding.h \
 	CFStringEncodingConverter.h CFStringEncodingConverterExt.h \

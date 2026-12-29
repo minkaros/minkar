@@ -5,7 +5,7 @@ FRAMEWORK = CoreText
 FMWK_COMPAT_VERSION = 1.0.0
 
 SRCS = CTFont.m CTFontDescriptor.m CTFontCollection.m CTFontMatching.c CTFontManager.c KTFont.m CTLine.m CTTypesetter.m CTFramesetter.m CTParagraphStyle.m CTStringAttributes.m
-HEADERS = CoreText.h CoreTextExport.h CTFont.h CTFontDescriptor.h CTFontCollection.h CTFontManager.h KTFont.h CTLine.h CTTypesetter.h CTFramesetter.h CTParagraphStyle.h CTStringAttributes.h SFNTLayoutTypes.h
+HEADERS = CoreText.h CoreTextExport.h CTFont.h CTFontDescriptor.h CTFontCollection.h CTFontManager.h CTLine.h CTTypesetter.h CTFramesetter.h CTParagraphStyle.h CTStringAttributes.h SFNTLayoutTypes.h
 RESOURCES = Info.plist
 LDFLAGS = -framework Onyx2D -framework CoreGraphics -framework Foundation \
 	-framework CoreFoundation -L${.OBJDIR}/libxml2 -lxml2 -lintl -lobjc \
@@ -78,5 +78,9 @@ fmwk-install-hook: fontresources
 	mkdir -p ${dir}
 	rsync -rlc ${.OBJDIR}/${FRAMEWORK}.framework ${dir}
 .endfor
+
+# Not part of the public API: under PrivateHeaders, where <CoreText/...> finds
+# them inside the tree and the published SDK does not have them.
+PRIVATE_HEADERS = KTFont.h
 
 .include <minkar.framework.mk>
