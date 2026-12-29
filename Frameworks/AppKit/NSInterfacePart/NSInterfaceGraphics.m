@@ -232,6 +232,11 @@ void NSInterfaceDrawOutlineGrid(NSRect rect,CGContextRef context) {
     size_t  across=(size_t)((int64_t)maxx-(int64_t)(int)rect.origin.x+1);
     size_t  up=(size_t)((int64_t)maxy-(int64_t)(int)rect.origin.y+1);
 
+    /* Sides of a million points together at most (32 MiB of rectangles):
+       more would take the machine's memory, and near 2^31 a side the count
+       would not fit an int. No rectangle on a screen comes near. */
+    if(across+up>(1u<<20))
+     return;
     rects=NSScratchAllocate(small,sizeof(small),across+up+2,sizeof(NSRect));
     if(rects==NULL)
      return;
