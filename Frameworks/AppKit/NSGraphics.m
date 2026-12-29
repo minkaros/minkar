@@ -33,6 +33,9 @@
 
 #import "NSPoofAnimation.h"
 #import "NSFocusRingStyle.h"
+#import "NSScratchBuffer.h"
+#include <limits.h>
+#include <math.h>
 #include <minkar/stub.h>
 
 const float NSBlack=0;
@@ -267,34 +270,62 @@ void NSFrameRect(NSRect rect) {
    CGContextStrokeRectWithWidth(NSCurrentGraphicsPort(),rect,1);
 }
 
+/* Minkar: a coordinate the dot loops can run on as an int, with room for
+   their one step past it. */
+static BOOL NSDotCoordinateFits(CGFloat value) {
+   return isfinite(value) && value>=(CGFloat)INT_MIN+1 && value<=(CGFloat)INT_MAX-1;
+}
+
 void NSDottedFrameRect(NSRect rect) {
    [[NSColor blackColor] setFill];
 /* Single-pixel dots, drawn as one-pixel rectangles. */
    if(rect.size.width<=0 || rect.size.height<=0)
     return;
+/* Minkar: the rectangles were a stack array as long as the frame's sides,
+   which run past a thread's stack for a frame thousands of points wide,
+   and a size that is not finite or not an int made that length anything.
+   A frame whose edges are not finite or do not fit an int is not drawn;
+   the rectangles are on the heap past a few, and are not drawn if they
+   cannot be had. They are still filled in one call, so dots that touch
+   are filled as before. */
+   if(!NSDotCoordinateFits(rect.origin.x) || !NSDotCoordinateFits(rect.origin.y) ||
+      !NSDotCoordinateFits(NSMaxX(rect)) || !NSDotCoordinateFits(NSMaxY(rect)))
+    return;
    {
-    NSRect rects[(int)rect.size.width+2+(int)rect.size.height+2];
-    int    count=0;
-    int    x,y,maxx=NSMaxX(rect),maxy=NSMaxY(rect);
-    BOOL   on=NO;
+    NSRect  small[64];
+    NSRect *rects;
+    int     count=0;
+    int     x,y,maxx=NSMaxX(rect),maxy=NSMaxY(rect);
+    BOOL    on=NO;
+    // Steps along each side, as the loops below take them; a dot every other step.
+    size_t  across=(size_t)((int64_t)maxx-(int64_t)(int)rect.origin.x+1);
+    size_t  up=(size_t)((int64_t)maxy-(int64_t)(int)rect.origin.y+1);
 
-    for(x=rect.origin.x;x<maxx;x++,on=!on)
-     if(on)
-      rects[count++]=NSMakeRect(x,rect.origin.y,1,1);
+    rects=NSScratchAllocate(small,sizeof(small),across+up+2,sizeof(NSRect));
+    if(rects==NULL)
+     return;
+    @try {
+     for(x=rect.origin.x;x<maxx;x++,on=!on)
+      if(on)
+       rects[count++]=NSMakeRect(x,rect.origin.y,1,1);
 
-    for(y=rect.origin.y;y<maxy;y++,on=!on)
-     if(on)
-      rects[count++]=NSMakeRect(maxx-1,y,1,1);
+     for(y=rect.origin.y;y<maxy;y++,on=!on)
+      if(on)
+       rects[count++]=NSMakeRect(maxx-1,y,1,1);
 
-    for(x=maxx;--x>=rect.origin.x;on=!on)
-     if(on)
-      rects[count++]=NSMakeRect(x,maxy,1,1);
+     for(x=maxx;--x>=rect.origin.x;on=!on)
+      if(on)
+       rects[count++]=NSMakeRect(x,maxy,1,1);
 
-    for(y=maxy;--y>=rect.origin.y;on=!on)
-     if(on)
-      rects[count++]=NSMakeRect(rect.origin.x,y,1,1);
+     for(y=maxy;--y>=rect.origin.y;on=!on)
+      if(on)
+       rects[count++]=NSMakeRect(rect.origin.x,y,1,1);
 
-    CGContextFillRects(NSCurrentGraphicsPort(),rects,count);
+     CGContextFillRects(NSCurrentGraphicsPort(),rects,count);
+    }
+    @finally {
+     NSScratchFree(rects,small);
+    }
    }
 }
 
