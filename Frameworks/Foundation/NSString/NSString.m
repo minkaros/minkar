@@ -623,8 +623,10 @@ static inline NSComparisonResult compareCharacters(NSString *self,NSString *othe
    if(options&NSNumericSearch) {
     for(i=0,j=0;i<range.length && j<otherLength;i++,j++) {
      if(isNumChar(selfBuf[i]) && isNumChar(otherBuf[j])) {
-      il=range.length;
-      jl=otherLength;
+      /* Minkar: what is left of each string, not its whole length: the
+         digits were read on past the end of the buffer. */
+      il=range.length-i;
+      jl=otherLength-j;
       numResult=uctoi(&selfBuf[i],&il)-uctoi(&otherBuf[j],&jl);
       if(numResult<0)
        return NSOrderedAscending;
