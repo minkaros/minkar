@@ -69,26 +69,14 @@ SUBDIR += permissionsd permissionsd/PermissionAgent
 # (Atlas.md, MB1).
 SUBDIR += Dock Files ForceQuit AuthorizationAgent KeychainAgent Installer Setup SystemUIServer SystemUIServer/MenuExtras/Clock SystemUIServer/MenuExtras/Volume SystemUIServer/MenuExtras/TextInput \
 	SystemUIServer/MenuExtras/Displays SystemUIServer/MenuExtras/Network
-# Text Editor (opens plain text through LaunchServices).
-SUBDIR += TextEditor
-# System Monitor (Atlas.md, A3).
-SUBDIR += SystemMonitor
-# Logs (Atlas.md, A4).
-SUBDIR += Logs
-# Calculator (Atlas.md, A9).
-SUBDIR += Calculator
-# Image Viewer (Atlas.md, A6a).
-SUBDIR += ImageViewer
-# Archive Manager (Atlas.md, A10).
-SUBDIR += ArchiveManager
-# Screenshot (Atlas.md, A5).
-SUBDIR += Screenshot
-# Document Viewer (Atlas.md, A6b).
-SUBDIR += DocumentViewer
-# Disks (Atlas.md, A7).
-SUBDIR += Disks
-# Terminal (Atlas.md, A1), with libvterm built in.
-SUBDIR += Terminal
+# Atlas's apps that have not gone to minkar-apps yet (Structure.md, R4): the
+# ones whose directory is here.
+.for app in TextEditor SystemMonitor Logs Calculator ImageViewer ArchiveManager \
+	Screenshot DocumentViewer Disks Terminal
+.if exists(${.CURDIR}/${app}/Makefile)
+SUBDIR += ${app}
+.endif
+.endfor
 # System Preferences and its panes (Phase 5, item 6).
 SUBDIR += SystemPreferences SystemPreferences/Panes/General SystemPreferences/Panes/Displays SystemPreferences/Panes/Dock \
 	SystemPreferences/Panes/DateTime SystemPreferences/Panes/Keyboard SystemPreferences/Panes/Mouse SystemPreferences/Panes/Sound SystemPreferences/Panes/Printers \

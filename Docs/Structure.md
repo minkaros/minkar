@@ -231,10 +231,12 @@ An application's Makefile is the same in and out of the tree; outside,
 only on the commit and the pinned toolchain (and on xz's version, which does not change
 the content).
 
-**What has moved:** System Information, the pilot (30 Dec 2026).
+**What has moved:** System Information, the pilot; Image Viewer, Document Viewer, Screenshot
+and Disks (30 Dec 2026).
 
-**How it is undone:** revert the commit that removed the app's directory, and the one that
-pinned the commit that has it.
+**How it is undone:** each app has a commit of its own in each repository. Revert the one that
+brought it to `minkar-apps`, pin that in `Apps/MANIFEST`, and revert here the one that removed
+its directory; the other apps are not touched.
 
 **What validates it:** the apps' own tests in the image, gate M5's desktop, and the
 batch tests.
