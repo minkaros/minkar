@@ -337,9 +337,4 @@ NS_SWIFT_UI_ACTOR
 @property BOOL allowsExpansionToolTips;
 @end
 
-@interface NSCell (MinkarAccentWhenDisabled)
-- (BOOL)_keepsAccentWhenDisabled;
-- (void)_setKeepsAccentWhenDisabled:(BOOL)flag;
-@end
-
 APPKIT_EXPORT void NSDrawThreePartImage(NSRect frame, NSImage *startCap, NSImage *centerFill, NSImage *endCap, BOOL vertical, NSCompositingOperation operation, CGFloat alpha, BOOL flipped);
