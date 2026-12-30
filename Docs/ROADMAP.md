@@ -1,7 +1,7 @@
 # Roadmap
 
 What Minkar aims at, how it is measured, what is done and what is open. Last reviewed:
-2026-12-12. Spanish copy: [ROADMAP.es.md](ROADMAP.es.md).
+2026-12-30. Spanish copy: [ROADMAP.es.md](ROADMAP.es.md).
 
 The state at a glance is [Progress.md](Progress.md), generated from
 `progress/status.toml`; how far each designated app gets is
@@ -33,27 +33,26 @@ availability macros use the version number.
 The Minkar version follows the Darwin number of its kernel. `ProductVersion` is separate:
 it reports the compatibility level, never the Minkar version. Since 14 Dec 2026 it is 26.0
 (API 25, one behind the reference platform's current API), by the maintainer's decision; it
-was 10.15, and 11.0 earlier that day. It no longer rises by app sets: the designated apps that set
-back at 26.0 against 10.15 are recovered one at a time, and `main` does not advance (nor is
-25.5.0 published) until gate BC at 26.0 equals or passes the matrix of `a49867a365` (6 apps
-working, Cyberduck with a window). Met on 15 Dec 2026: gate BC at 26.0 gives 6 apps working and
-Cyberduck with a window, with Firefox and Cyberduck recovered through two API 21 methods of
-`NSWorkspace`; `main` advances when the maintainer confirms.
+was 10.15. It no longer rises by app sets.
+
+**Published:** 25.5.3 (29 Dec 2026) is the current version, a security correction of the
+25.5 line: [its notes](Releases/25.5.3.md). Before it came 25.5.2 (28 Dec), 25.5.1 (25 Dec),
+25.5.0 (22 Dec) and 19.6.0 (30 Nov 2026). The next minor release is 25.6.0. How the branches
+follow the versions is in [CONTRIBUTING.md](CONTRIBUTING.md#branches).
 
 | Minkar | Kernel | What closes it |
 | --- | --- | --- |
 | 19.6.0 | Darwin 19.6.0 | Gates M5 and M6 (with audio AU1–AU6 and AU8–AU10) and app set 19 green (BC4) |
-| 25.x | Darwin 25 | KX2 and KX3: every gate passes on the new kernel; then fixes, MB4, D4, K4, apps A5–A10, audio AU7, the tests on PC 2; `ProductVersion` may rise by app sets |
+| 25.x | Darwin 25 | KX2 and KX3: every gate passes on the new kernel (done); then fixes, MB4, D4, K4, apps A5–A10 (done), audio AU7, the tests on PC 2 |
 | Later | Its Darwin | Designated apps, arm64, SwiftUI, performance |
 
-- One version is maintained (decided 8 Dec 2026): there is no 19.6.x after 19.6.0, and what
-  was planned for 19.6.x is in 25.x. Darwin 19 is not maintained: its line is the branch
-  `darwin19`, frozen, and the tag `v19.6.0` stays as the reference.
-- `ProductUserVisibleVersion` shows the release (19.6.0); `sw_vers` prints
-  `Minkar 19.6.0 (kernel Darwin 19.6.0)`; `uname -r` stays 19.6.0 on `darwin19`.
-- The first two digits of the release are the kernel's Darwin number and the third is
-  Minkar's (decided 11 Dec 2026). `devel` is 25.5.0, on Darwin 25.5.0, "Pre Alpha"
-  while it is being made; `darwin19` keeps 19.6.1.
+- One version is maintained, the latest 25.x (decided 8 and 25 Dec 2026): there is no 19.6.x
+  after 19.6.0. Darwin 19 is at its end of life: its line is the branch `darwin19`, frozen, and
+  the tag `v19.6.0` stays as the reference.
+- `ProductUserVisibleVersion` shows the release (25.5.3); `sw_vers` prints
+  `Minkar 25.5.3 (kernel Darwin 25.5.0)`. Every release is still a Pre Alpha.
+- A correction (x.y.Z) holds only fixes; a minor release (x.Y.0) may bring new functions
+  ([Decisions.md](Decisions.md), 25 Dec 2026).
 - `@available`, `NSProcessInfo` and `LSMinimumSystemVersion` read `ProductVersion`; every
   missing symbol is a noisy stub, so `@available` hides no silent gap.
   `SYSTEM_VERSION_COMPAT` for binaries linked against an older SDK is still to do.
@@ -244,7 +243,7 @@ The core stays in one repository; the rest leaves it in steps. Detail in
 - [x] R1 — The toolchain to its own repository ([minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain), release 21.1.6-swift6.4.2-1), as a pinned artifact, with AArch64 (30 Nov 2026; [Structure.md](Structure.md#how-it-was-done)). `a4724777a2` `70bcc08709` `02c4588bce` `5cfe359f5b`
 - [ ] R2 — BSD's third-party sources as pinned downloads plus patches; 25.x.
 - [ ] R3 — The CI publishes each built layer; 25.x, after R1.
-- [ ] R4 — Atlas's apps to their own repository, built against the published SDK.
+- [ ] R4 — Atlas's apps to their own repository ([minkaros/minkar-apps](https://github.com/minkaros/minkar-apps)), built against the SDK. In progress: the pilot, System Information, is done (30 Dec 2026). `6e3ade9a53`
 
 ### GPU track
 
@@ -255,16 +254,17 @@ Detail in [GPU.md](GPU.md).
 
 ## Next steps
 
-19.6.0 shipped, and R1 and KX1 are done. Now, on `devel`, on Darwin 25
-([CONTRIBUTING.md](CONTRIBUTING.md#darwin-19s-line-darwin19)):
+Darwin 25 is done (KX2 and KX3) and out, as 25.5.0 to 25.5.3. Now, on `devel`:
 
-Stage 3 and KX2 are done (14 Dec 2026); KX3, `devel` on Darwin 25, is done for the branch.
+1. **R4:** the rest of Atlas's apps leave the tree, in batches
+   ([Structure.md](Structure.md#6-r4--atlass-apps-to-their-own-repository)); Text Editor last,
+   once its tabs use no private interface.
+2. **Reliability:** what makes KeepingYouAwake and IINA fail at times is fixed before 25.6.0,
+   and the tests that fail every night are fixed or explained.
+3. **The GPU on PC 1:** the rest of R3 and R2b, then R4 of [GPU.md](GPU.md) (Vulkan).
 
-In 25.x, after KX3: the loader's cases (BC2); the apps that set back at `ProductVersion` 26.0
-recovered, then VLC, KeepingYouAwake, Cyberduck, VSCodium, Transmission, LibreOffice and IINA,
-one per step with gate BC; USB audio (AU7), sleep
-(S3), the apps A5–A10, MB4, D4, K4, R2, R3 and the tests on PC 2. The GPU (R2b on PC 1) in
-parallel.
+Later in 25.x: the loader's cases (BC2), SwiftUI's missing symbols (SU3), USB audio (AU7),
+sleep (S3), MB4, D4, K4, the NFS client, R2, R3 and the tests on PC 2.
 
 ## Risks
 

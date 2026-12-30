@@ -18,23 +18,23 @@ mismo commit.
 - Una base Unix: launchd, red, SSH y 354 de las 367 órdenes del sistema de referencia
 - Objective-C, Swift 6.4, Foundation y Combine; siete herramientas libres pasan sus pruebas
 - Un servidor de ventanas que compone en la GPU y el escritorio Atlas: inicio de sesión, barra de menús, Dock, Files, Preferencias
-- Terminal, Editor de texto, Monitor del sistema y Registros; imágenes de disco, impresión, un instalador del sistema
+- Las apps de Atlas: Terminal, Editor de texto, Calculadora, Discos y siete más; imágenes de disco, impresión, un instalador
 - WebKit sobre WPE, audio, MIDI y vídeo (CoreAudio, CoreMIDI, AVFoundation, los medios de WebKit)
-- Firefox, Hex Fiend, Skim, TextMate, Platypus y Sloth desde sus binarios publicados
+- 15 de las 16 apps designadas desde sus binarios publicados: Firefox, LibreOffice, VLC, iTerm2, VSCodium...
 
 **En curso**
 
-- Darwin 25 en devel: los bloques 5 (gate BC) y 6 (PC 1 y PC 2) de la etapa 3, y después se cierra KX2
-- Firefox en el uso diario: existen todos los símbolos que importa; hechos sus mensajes sin comprobar
-- Drivers de GPU: la pantalla de la RDNA2 del PC 1 (R2b), después sus anillos y Vulkan (R3–R4)
+- Las apps de Atlas a su propio repositorio (R4): el piloto, Información del sistema, está hecho
+- Fiabilidad: KeepingYouAwake e IINA fallan a veces, y algunas pruebas cada noche
+- Drivers de GPU: la RDNA2 del PC 1 copia y se recupera de un cuelgue (R3), activada a mano
 
 **Siguiente**
 
-- Minkar 25.x sobre Darwin 25: todos los gates en QEMU, PC 1 y PC 2, y después su publicación
-- 25.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2
+- 25.6.0: cada app designada que funciona lo hace siempre
+- 25.x: MB4, D4, K4, audio USB, reposo, los casos del cargador (BC2), Vulkan en el PC 1, las pruebas en el PC 2
 - Después de 25.x: arm64 en QEMU, SwiftUI, rendimiento
 
-_Actualizado el 2026-12-13, devel `d10c91a425`_
+_Actualizado el 2026-12-30, devel `c4fdaaded0`_
 <!-- progress:readme:end -->
 
 Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y hasta dónde:

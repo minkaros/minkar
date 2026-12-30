@@ -32,8 +32,8 @@
 # commit that closes a milestone updates this file and runs
 # "bmake progress" (Docs/CONTRIBUTING.md).
 
-updated = "2026-12-13"
-commit  = "d10c91a425"
+updated = "2026-12-30"
+commit  = "c4fdaaded0"
 branch  = "devel"
 
 deps = [["ws", 555, "dock"], ["fw", 490, "files"], ["fw", 590, "webkit"]]
@@ -243,7 +243,7 @@ doc = "ROADMAP.md#lane-bc--binary-compatibility"
 stations = [
   ["Published apps", 700, "done"], ["BC0 gate", 760, "done"], ["BC1 matrix", 815, "done"],
   ["BC2 loader", 865, "partial"], ["BC3 ABI", 915, "todo"], ["BC4 set 19", 970, "done"],
-  ["BC5…", 1060, "todo"],
+  ["BC5…", 1060, "partial"],
 ]
 
 [[line]]
@@ -252,8 +252,8 @@ name = "Lane KX"
 color = "slate"
 doc = "ROADMAP.md#lane-kx--new-kernel-darwin-25"
 # Darwin 25 (D5): KX1 on 2 Dec 2026; KX3, devel on Darwin 25, on 12 Dec 2026;
-# KX2 (every gate in QEMU, PC 1 and PC 2) is what is left.
-stations = [["KX0 ADR", 915, "done"], ["KX1 M2", 1010, "done"], ["KX2 all", 1060, "current"],
+# KX2 (every gate in QEMU and on PC 1) closed on 14 Dec 2026.
+stations = [["KX0 ADR", 915, "done"], ["KX1 M2", 1010, "done"], ["KX2 all", 1060, "done"],
   ["KX3", 1110, "done"]]
 
 [[line]]
@@ -271,10 +271,10 @@ name = "Lane SU"
 color = "purple"
 doc = "ROADMAP.md#lane-su--swiftui"
 # SwiftUI (D7): Minkar's own public layer on a SwiftCrossUI-based engine.
-# The report, SwiftCrossUI's review and the design now; the import after
-# 19.6.0 ships and the review is approved.
-stations = [["SU0 report", 915, "current"], ["SU0b review", 970, "done"], ["SU1 design", 1020, "current"],
-  ["SU2 engine", 1070, "todo"], ["SU3 ABI", 1120, "todo"], ["SU4 app", 1170, "todo"]]
+# The engine is in and a published app that links SwiftUI works (iTerm2); the
+# symbols the other apps import are left (SU3).
+stations = [["SU0 report", 915, "current"], ["SU0b review", 970, "done"], ["SU1 design", 1020, "done"],
+  ["SU2 engine", 1070, "done"], ["SU3 ABI", 1120, "partial"], ["SU4 app", 1170, "done"]]
 
 [[line]]
 id = "r"
@@ -282,9 +282,10 @@ name = "Lane R"
 color = "brown"
 doc = "ROADMAP.md#lane-r--structure"
 # The project's structure (D8, Structure.md): the inventory, then the
-# toolchain as its own repository (R1, done 30 Nov 2026, before KX1).
+# toolchain as its own repository (R1, done 30 Nov 2026, before KX1). R4: the
+# pilot on 30 Dec 2026 (6e3ade9a53), the rest in batches.
 stations = [["R0 inventory", 915, "done"], ["R1 toolchain", 990, "done"], ["R2 BSD", 1050, "todo"],
-  ["R3 layers", 1100, "todo"], ["R4 apps", 1150, "todo"]]
+  ["R3 layers", 1100, "todo"], ["R4 apps", 1150, "current"]]
 
 # The README's status (README.md and README.es.md, between their
 # progress:readme markers): what works today, what is in progress and what
@@ -295,18 +296,18 @@ works = [
   "A Unix base: launchd, networking, SSH, and 354 of the reference system's 367 commands",
   "Objective-C, Swift 6.4, Foundation and Combine; seven open source tools pass their tests",
   "A GPU-composited window server and the Atlas desktop: login window, menu bar, Dock, Files, System Preferences",
-  "Terminal, Text Editor, System Monitor and Logs; disk images, printing, a system installer",
+  "Atlas's own apps: Terminal, Text Editor, Calculator, Disks and seven more; disk images, printing, an installer",
   "WebKit on WPE, audio, MIDI and video (CoreAudio, CoreMIDI, AVFoundation, WebKit's media)",
-  "Firefox, Hex Fiend, Skim, TextMate, Platypus and Sloth from their published binaries",
+  "15 of the 16 designated apps from their published binaries: Firefox, LibreOffice, VLC, iTerm2, VSCodium...",
 ]
 progress = [
-  "Darwin 25 on devel: stage 3's blocks 5 (gate BC) and 6 (PC 1 and PC 2), then KX2 closes",
-  "Firefox in daily use: every symbol it imports exists; its unchecked messages done",
-  "GPU drivers: the display on PC 1's RDNA2 (R2b), then its rings and Vulkan (R3–R4)",
+  "Atlas's apps to a repository of their own (R4): System Information, the pilot, is done",
+  "Reliability: KeepingYouAwake and IINA fail at times, and so do some tests every night",
+  "GPU drivers: PC 1's RDNA2 copies and recovers from a hang (R3), turned on by hand",
 ]
 next = [
-  "Minkar 25.x on Darwin 25: every gate in QEMU, PC 1 and PC 2, then its release",
-  "25.x: the apps A5–A10, MB4, D4, K4, USB audio, the loader cases (BC2), the tests on PC 2",
+  "25.6.0: every designated app that works does so every time",
+  "25.x: MB4, D4, K4, USB audio, sleep, the loader cases (BC2), Vulkan on PC 1, the tests on PC 2",
   "After 25.x: arm64 in QEMU, SwiftUI, performance",
 ]
 works_es = [
@@ -314,80 +315,79 @@ works_es = [
   "Una base Unix: launchd, red, SSH y 354 de las 367 órdenes del sistema de referencia",
   "Objective-C, Swift 6.4, Foundation y Combine; siete herramientas libres pasan sus pruebas",
   "Un servidor de ventanas que compone en la GPU y el escritorio Atlas: inicio de sesión, barra de menús, Dock, Files, Preferencias",
-  "Terminal, Editor de texto, Monitor del sistema y Registros; imágenes de disco, impresión, un instalador del sistema",
+  "Las apps de Atlas: Terminal, Editor de texto, Calculadora, Discos y siete más; imágenes de disco, impresión, un instalador",
   "WebKit sobre WPE, audio, MIDI y vídeo (CoreAudio, CoreMIDI, AVFoundation, los medios de WebKit)",
-  "Firefox, Hex Fiend, Skim, TextMate, Platypus y Sloth desde sus binarios publicados",
+  "15 de las 16 apps designadas desde sus binarios publicados: Firefox, LibreOffice, VLC, iTerm2, VSCodium...",
 ]
 progress_es = [
-  "Darwin 25 en devel: los bloques 5 (gate BC) y 6 (PC 1 y PC 2) de la etapa 3, y después se cierra KX2",
-  "Firefox en el uso diario: existen todos los símbolos que importa; hechos sus mensajes sin comprobar",
-  "Drivers de GPU: la pantalla de la RDNA2 del PC 1 (R2b), después sus anillos y Vulkan (R3–R4)",
+  "Las apps de Atlas a su propio repositorio (R4): el piloto, Información del sistema, está hecho",
+  "Fiabilidad: KeepingYouAwake e IINA fallan a veces, y algunas pruebas cada noche",
+  "Drivers de GPU: la RDNA2 del PC 1 copia y se recupera de un cuelgue (R3), activada a mano",
 ]
 next_es = [
-  "Minkar 25.x sobre Darwin 25: todos los gates en QEMU, PC 1 y PC 2, y después su publicación",
-  "25.x: las apps A5–A10, MB4, D4, K4, audio USB, los casos del cargador (BC2), las pruebas en el PC 2",
+  "25.6.0: cada app designada que funciona lo hace siempre",
+  "25.x: MB4, D4, K4, audio USB, reposo, los casos del cargador (BC2), Vulkan en el PC 1, las pruebas en el PC 2",
   "Después de 25.x: arm64 en QEMU, SwiftUI, rendimiento",
 ]
 
 [board]
-here = "M6 · 19.6.0"
+here = "25.x"
 
 [[board.now]]
-title = "Firefox in daily use"
-note = "every symbol it imports exists; its unchecked messages (downloads, <select>, printing, drags) done; tried on PC 1"
+title = "Atlas's apps to minkar-apps (R4)"
+note = "the pilot, System Information, is done; the rest leave in batches, Text Editor last"
+line = "r"
+
+[[board.now]]
+title = "Reliability of the designated apps"
+note = "KeepingYouAwake and IINA fail at times; the tests that fail every night"
 line = "bc"
 
 [[board.now]]
-title = "Darwin 25: stage 3, blocks 5 and 6"
-note = "gate BC on Darwin 25 against 19.6.0's matrix; then PC 1 from the medium and PC 2"
-line = "kx"
-
-[[board.now]]
-title = "GPU: PC 1's RX 6600 (R2b)"
-note = "a display the firmware did not light, the scaler; then R3–R4 for WebRender and the compositor"
+title = "GPU: PC 1's RX 6600 (R3)"
+note = "copies, an address space for each client and recovery work, turned on by hand; R2b's scaler; then R4, Vulkan"
 line = "gpu"
 
 [[board.next]]
-title = "KX2, then Minkar 25.x"
-note = "every gate on Darwin 25 in QEMU, PC 1 and PC 2 on one commit; then the release"
-line = "kx"
+title = "Minkar 25.6.0"
+note = "the next minor release, once KeepingYouAwake and IINA work every time"
+line = "bc"
 
 [[board.later]]
 group = "Minkar 25.x"
-items = [["Darwin 25 (KX2)", "kx"], ["Apps A5–A10", "apps"], ["MB4, D4, K4", "mb"], ["AU7: USB audio", "audio"],
-  ["BC2–BC3: the loader, the ABI audit", "bc"], ["The tests on PC 2", "gpu"]]
+items = [["MB4, D4, K4", "mb"], ["AU7: USB audio", "audio"], ["BC2–BC3: the loader, the ABI audit", "bc"],
+  ["SU3: SwiftUI's missing symbols", "su"], ["R2–R3: BSD's sources, layers", "r"], ["The tests on PC 2", "gpu"]]
 
 [[board.later]]
 group = "After 25.x"
-items = [["arm64 boot in QEMU (ARM1–ARM3)", "arm"], ["SwiftUI: own layer, SwiftCrossUI engine (SU2–SU4)", "su"],
-  ["Performance ≥ the reference system", "gpu"]]
+items = [["arm64 boot in QEMU (ARM1–ARM3)", "arm"], ["Performance ≥ the reference system", "gpu"]]
 
 [[board.done]]
-title = "No file under the APSL 1.x"
-note = "the last code rewritten in a clean room, the last three texts removed; apsl1x.py lists nothing (L6) · 13 dec"
-line = "kx"
+title = "R4's pilot: System Information"
+note = "in minkar-apps, built against the SDK alone; the image's bundle is the same (6e3ade9a53) · 30 dec"
+line = "r"
 
 [[board.done]]
-title = "Darwin 25: stage 3, block 4"
-note = "the ADR's shortcuts retired, SIP enforced, CS_KILL on platform binaries; kexts, M5 and M6 in QEMU · 13 dec"
-line = "kx"
-
-[[board.done]]
-title = "devel on Darwin 25 (KX3)"
-note = "darwin25 renamed devel; Darwin 19's line is darwin19, frozen · 12 dec"
-line = "kx"
-
-[[board.done]]
-title = "Darwin 25 boots to gate M2 (KX1)"
-note = "xnu-12377.121.6 in QEMU with the minimum own kexts ported · 2 dec"
-line = "kx"
-
-[[board.done]]
-title = "Gate M6: Minkar 19.6.0"
-note = "installed on PC 1 from the release's USB medium, a DMG's app run, gate BC with five apps of set 19 working · 29 nov"
-line = "apps"
-
-[[board.done]]
-title = "Firefox's imports, all of them"
-note = "2414 of 2414 symbols: ScreenCaptureKit, AuthenticationServices' passkeys, Accessibility, Security · 27 nov"
+title = "Minkar 25.5.3"
+note = "the readers of files, finished: PDF, long texts, large collections; the version in force · 29 dec"
 line = "bc"
+
+[[board.done]]
+title = "Minkar 25.5.2"
+note = "the readers of images, property lists and archives; three faults seen in Cyberduck · 28 dec"
+line = "bc"
+
+[[board.done]]
+title = "Minkar 25.5.1"
+note = "the kernel's random numbers take their seed; only the checked installation medium is published · 25 dec"
+line = "kx"
+
+[[board.done]]
+title = "Minkar 25.5.0, on Darwin 25"
+note = "the first release on the new kernel · 22 dec"
+line = "kx"
+
+[[board.done]]
+title = "A SwiftUI app works (SU4)"
+note = "iTerm2, from its published binary, in gate BC · 21 dec"
+line = "su"

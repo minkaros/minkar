@@ -1,102 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1024" viewBox="0 0 1120 1024" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img" aria-label="Minkar work board, 2026-12-13">
-<title>Minkar work board, 2026-12-13</title>
-<rect width="1120" height="1024" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="906" viewBox="0 0 1120 906" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img" aria-label="Minkar work board, 2026-12-30">
+<title>Minkar work board, 2026-12-30</title>
+<rect width="1120" height="906" fill="#ffffff"/>
 <text x="16" y="30" font-size="20" font-weight="700" fill="#1f2328" text-anchor="start">Minkar work board</text>
-<text x="16" y="52" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">2026-12-13 · devel d10c91a425</text>
-<rect x="16" y="70" width="261.5" height="946" rx="10" fill="#f6f8fa"/>
+<text x="16" y="52" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">2026-12-30 · devel c4fdaaded0</text>
+<rect x="16" y="70" width="261.5" height="828" rx="10" fill="#f6f8fa"/>
 <text x="30" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">DONE · LATEST</text>
-<rect x="26" y="114" width="241.5" height="146" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="114" width="5" height="146" rx="2" fill="#57606a"/>
-<text x="42" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">No file under the APSL</text>
-<text x="42" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">1.x</text>
-<text x="42" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the last code rewritten in a</text>
-<text x="42" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">clean room, the last three</text>
-<text x="42" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">texts removed; apsl1x.py</text>
-<text x="42" y="237" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">lists nothing (L6) · 13 dec</text>
-<rect x="26" y="270" width="241.5" height="146" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="270" width="5" height="146" rx="2" fill="#57606a"/>
-<text x="42" y="294" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Darwin 25: stage 3, block</text>
-<text x="42" y="315" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">4</text>
-<text x="42" y="336" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the ADR&#x27;s shortcuts retired,</text>
-<text x="42" y="355" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">SIP enforced, CS_KILL on</text>
-<text x="42" y="374" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">platform binaries; kexts, M5</text>
-<text x="42" y="393" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">and M6 in QEMU · 13 dec</text>
-<rect x="26" y="426" width="241.5" height="106" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="426" width="5" height="106" rx="2" fill="#57606a"/>
-<text x="42" y="450" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">devel on Darwin 25 (KX3)</text>
-<text x="42" y="471" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">darwin25 renamed devel;</text>
-<text x="42" y="490" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Darwin 19&#x27;s line is darwin19,</text>
-<text x="42" y="509" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">frozen · 12 dec</text>
-<rect x="26" y="542" width="241.5" height="127" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="542" width="5" height="127" rx="2" fill="#57606a"/>
-<text x="42" y="566" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Darwin 25 boots to gate</text>
-<text x="42" y="587" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">M2 (KX1)</text>
-<text x="42" y="608" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">xnu-12377.121.6 in QEMU with</text>
-<text x="42" y="627" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the minimum own kexts ported</text>
-<text x="42" y="646" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">· 2 dec</text>
-<rect x="26" y="679" width="241.5" height="144" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="679" width="5" height="144" rx="2" fill="#1a7f37"/>
-<text x="42" y="703" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Gate M6: Minkar 19.6.0</text>
-<text x="42" y="724" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">installed on PC 1 from the</text>
-<text x="42" y="743" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">release&#x27;s USB medium, a DMG&#x27;s</text>
-<text x="42" y="762" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">app run, gate BC with five</text>
-<text x="42" y="781" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">apps of set 19 working · 29</text>
-<text x="42" y="800" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">nov</text>
-<rect x="26" y="833" width="241.5" height="165" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="833" width="5" height="165" rx="2" fill="#6e7781"/>
-<text x="42" y="857" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Firefox&#x27;s imports, all of</text>
-<text x="42" y="878" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">them</text>
-<text x="42" y="899" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">2414 of 2414 symbols:</text>
-<text x="42" y="918" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">ScreenCaptureKit,</text>
-<text x="42" y="937" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">AuthenticationServices&#x27;</text>
-<text x="42" y="956" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">passkeys, Accessibility,</text>
-<text x="42" y="975" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Security · 27 nov</text>
-<rect x="291.5" y="70" width="261.5" height="946" rx="10" fill="#f6f8fa"/>
+<rect x="26" y="114" width="241.5" height="146" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="114" width="5" height="146" rx="2" fill="#9a6700"/>
+<text x="42" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">R4&#x27;s pilot: System</text>
+<text x="42" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Information</text>
+<text x="42" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">in minkar-apps, built against</text>
+<text x="42" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the SDK alone; the image&#x27;s</text>
+<text x="42" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">bundle is the same</text>
+<text x="42" y="237" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">(6e3ade9a53) · 30 dec</text>
+<rect x="26" y="270" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="270" width="5" height="125" rx="2" fill="#6e7781"/>
+<text x="42" y="294" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Minkar 25.5.3</text>
+<text x="42" y="315" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the readers of files,</text>
+<text x="42" y="334" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">finished: PDF, long texts,</text>
+<text x="42" y="353" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">large collections; the</text>
+<text x="42" y="372" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">version in force · 29 dec</text>
+<rect x="26" y="405" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="405" width="5" height="125" rx="2" fill="#6e7781"/>
+<text x="42" y="429" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Minkar 25.5.2</text>
+<text x="42" y="450" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the readers of images,</text>
+<text x="42" y="469" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">property lists and archives;</text>
+<text x="42" y="488" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">three faults seen in</text>
+<text x="42" y="507" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Cyberduck · 28 dec</text>
+<rect x="26" y="540" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="540" width="5" height="125" rx="2" fill="#57606a"/>
+<text x="42" y="564" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Minkar 25.5.1</text>
+<text x="42" y="585" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the kernel&#x27;s random numbers</text>
+<text x="42" y="604" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">take their seed; only the</text>
+<text x="42" y="623" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">checked installation medium</text>
+<text x="42" y="642" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">is published · 25 dec</text>
+<rect x="26" y="675" width="241.5" height="108" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="675" width="5" height="108" rx="2" fill="#57606a"/>
+<text x="42" y="699" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Minkar 25.5.0, on Darwin</text>
+<text x="42" y="720" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">25</text>
+<text x="42" y="741" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the first release on the new</text>
+<text x="42" y="760" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">kernel · 22 dec</text>
+<rect x="26" y="793" width="241.5" height="87" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="793" width="5" height="87" rx="2" fill="#8250df"/>
+<text x="42" y="817" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">A SwiftUI app works (SU4)</text>
+<text x="42" y="838" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">iTerm2, from its published</text>
+<text x="42" y="857" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">binary, in gate BC · 21 dec</text>
+<rect x="291.5" y="70" width="261.5" height="828" rx="10" fill="#f6f8fa"/>
 <text x="305.5" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">NOW</text>
-<rect x="301.5" y="114" width="241.5" height="144" rx="8" fill="#ffffff" stroke="#6e7781" stroke-width="2"/><rect x="301.5" y="114" width="5" height="144" rx="2" fill="#6e7781"/>
-<text x="317.5" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Firefox in daily use</text>
-<text x="317.5" y="159" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">every symbol it imports</text>
-<text x="317.5" y="178" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">exists; its unchecked</text>
-<text x="317.5" y="197" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">messages (downloads,</text>
-<text x="317.5" y="216" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">&lt;select&gt;, printing, drags)</text>
-<text x="317.5" y="235" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">done; tried on PC 1</text>
-<rect x="301.5" y="268" width="241.5" height="127" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="268" width="5" height="127" rx="2" fill="#57606a"/>
-<text x="317.5" y="292" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Darwin 25: stage 3,</text>
-<text x="317.5" y="313" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">blocks 5 and 6</text>
-<text x="317.5" y="334" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">gate BC on Darwin 25 against</text>
-<text x="317.5" y="353" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">19.6.0&#x27;s matrix; then PC 1</text>
-<text x="317.5" y="372" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">from the medium and PC 2</text>
-<rect x="301.5" y="405" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="405" width="5" height="125" rx="2" fill="#cf222e"/>
-<text x="317.5" y="429" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">GPU: PC 1&#x27;s RX 6600 (R2b)</text>
-<text x="317.5" y="450" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">a display the firmware did</text>
-<text x="317.5" y="469" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">not light, the scaler; then</text>
-<text x="317.5" y="488" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">R3–R4 for WebRender and the</text>
-<text x="317.5" y="507" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">compositor</text>
-<rect x="567" y="70" width="261.5" height="946" rx="10" fill="#f6f8fa"/>
+<rect x="301.5" y="114" width="241.5" height="146" rx="8" fill="#ffffff" stroke="#9a6700" stroke-width="2"/><rect x="301.5" y="114" width="5" height="146" rx="2" fill="#9a6700"/>
+<text x="317.5" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Atlas&#x27;s apps to</text>
+<text x="317.5" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">minkar-apps (R4)</text>
+<text x="317.5" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the pilot, System</text>
+<text x="317.5" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Information, is done; the</text>
+<text x="317.5" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">rest leave in batches, Text</text>
+<text x="317.5" y="237" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Editor last</text>
+<rect x="301.5" y="270" width="241.5" height="127" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="270" width="5" height="127" rx="2" fill="#6e7781"/>
+<text x="317.5" y="294" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Reliability of the</text>
+<text x="317.5" y="315" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">designated apps</text>
+<text x="317.5" y="336" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">KeepingYouAwake and IINA fail</text>
+<text x="317.5" y="355" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">at times; the tests that fail</text>
+<text x="317.5" y="374" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">every night</text>
+<rect x="301.5" y="407" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="407" width="5" height="125" rx="2" fill="#cf222e"/>
+<text x="317.5" y="431" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">GPU: PC 1&#x27;s RX 6600 (R3)</text>
+<text x="317.5" y="452" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">copies, an address space for</text>
+<text x="317.5" y="471" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">each client and recovery</text>
+<text x="317.5" y="490" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">work, turned on by hand;</text>
+<text x="317.5" y="509" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">R2b&#x27;s scaler; then R4, Vulkan</text>
+<rect x="567" y="70" width="261.5" height="828" rx="10" fill="#f6f8fa"/>
 <text x="581" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">NEXT</text>
-<rect x="577" y="114" width="241.5" height="106" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="577" y="114" width="5" height="106" rx="2" fill="#57606a"/>
-<text x="593" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">KX2, then Minkar 25.x</text>
-<text x="593" y="159" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">every gate on Darwin 25 in</text>
-<text x="593" y="178" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">QEMU, PC 1 and PC 2 on one</text>
-<text x="593" y="197" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">commit; then the release</text>
-<rect x="842.5" y="70" width="261.5" height="946" rx="10" fill="#f6f8fa"/>
+<rect x="577" y="114" width="241.5" height="106" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="577" y="114" width="5" height="106" rx="2" fill="#6e7781"/>
+<text x="593" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Minkar 25.6.0</text>
+<text x="593" y="159" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the next minor release, once</text>
+<text x="593" y="178" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">KeepingYouAwake and IINA work</text>
+<text x="593" y="197" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">every time</text>
+<rect x="842.5" y="70" width="261.5" height="828" rx="10" fill="#f6f8fa"/>
 <text x="856.5" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">LATER</text>
 <text x="856.5" y="128" font-size="14.5" font-weight="700" fill="#1f2328" text-anchor="start">Minkar 25.x</text>
-<circle cx="862.5" cy="147" r="4.5" fill="#57606a"/>
-<text x="874.5" y="152" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">Darwin 25 (KX2)</text>
-<circle cx="862.5" cy="171" r="4.5" fill="#1a7f37"/>
-<text x="874.5" y="176" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">Apps A5–A10</text>
-<circle cx="862.5" cy="195" r="4.5" fill="#8250df"/>
-<text x="874.5" y="200" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">MB4, D4, K4</text>
-<circle cx="862.5" cy="219" r="4.5" fill="#0f7b6f"/>
-<text x="874.5" y="224" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">AU7: USB audio</text>
-<circle cx="862.5" cy="243" r="4.5" fill="#6e7781"/>
-<text x="874.5" y="248" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">BC2–BC3: the loader, the ABI</text>
-<text x="874.5" y="268" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">audit</text>
-<circle cx="862.5" cy="287" r="4.5" fill="#cf222e"/>
-<text x="874.5" y="292" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">The tests on PC 2</text>
-<text x="856.5" y="330" font-size="14.5" font-weight="700" fill="#1f2328" text-anchor="start">After 25.x</text>
-<circle cx="862.5" cy="349" r="4.5" fill="#bc4c00"/>
-<text x="874.5" y="354" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">arm64 boot in QEMU</text>
-<text x="874.5" y="374" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">(ARM1–ARM3)</text>
-<circle cx="862.5" cy="393" r="4.5" fill="#8250df"/>
-<text x="874.5" y="398" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">SwiftUI: own layer,</text>
-<text x="874.5" y="418" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">SwiftCrossUI engine (SU2–SU4)</text>
-<circle cx="862.5" cy="437" r="4.5" fill="#cf222e"/>
-<text x="874.5" y="442" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">Performance ≥ the reference</text>
-<text x="874.5" y="462" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">system</text>
+<circle cx="862.5" cy="147" r="4.5" fill="#8250df"/>
+<text x="874.5" y="152" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">MB4, D4, K4</text>
+<circle cx="862.5" cy="171" r="4.5" fill="#0f7b6f"/>
+<text x="874.5" y="176" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">AU7: USB audio</text>
+<circle cx="862.5" cy="195" r="4.5" fill="#6e7781"/>
+<text x="874.5" y="200" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">BC2–BC3: the loader, the ABI</text>
+<text x="874.5" y="220" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">audit</text>
+<circle cx="862.5" cy="239" r="4.5" fill="#8250df"/>
+<text x="874.5" y="244" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">SU3: SwiftUI&#x27;s missing</text>
+<text x="874.5" y="264" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">symbols</text>
+<circle cx="862.5" cy="283" r="4.5" fill="#9a6700"/>
+<text x="874.5" y="288" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">R2–R3: BSD&#x27;s sources, layers</text>
+<circle cx="862.5" cy="307" r="4.5" fill="#cf222e"/>
+<text x="874.5" y="312" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">The tests on PC 2</text>
+<text x="856.5" y="350" font-size="14.5" font-weight="700" fill="#1f2328" text-anchor="start">After 25.x</text>
+<circle cx="862.5" cy="369" r="4.5" fill="#bc4c00"/>
+<text x="874.5" y="374" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">arm64 boot in QEMU</text>
+<text x="874.5" y="394" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">(ARM1–ARM3)</text>
+<circle cx="862.5" cy="413" r="4.5" fill="#cf222e"/>
+<text x="874.5" y="418" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">Performance ≥ the reference</text>
+<text x="874.5" y="438" font-size="14" font-weight="400" fill="#59636e" text-anchor="start">system</text>
 </svg>

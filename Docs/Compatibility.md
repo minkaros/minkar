@@ -2,7 +2,7 @@
 
 How far each designated app's published binary gets on Minkar, and which frameworks those
 apps ask for that Minkar does not provide yet. For anyone choosing what to work on next.
-Last reviewed: 2026-12-22. Spanish copy: [Compatibility.es.md](Compatibility.es.md).
+Last reviewed: 2026-12-30. Spanish copy: [Compatibility.es.md](Compatibility.es.md).
 
 Framework work is ordered by this page and the noisy-stub log, whatever API level a symbol
 belongs to. The generated parts (between the `compat:` markers) come from `bmake progress`;

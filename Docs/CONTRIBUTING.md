@@ -1,7 +1,7 @@
 # Contributing to Minkar
 
 How to help Minkar: where to start, the rules for code and documentation, and how work
-reaches `devel`. For anyone about to send a first change. Last reviewed: 2026-12-12.
+reaches `devel`. For anyone about to send a first change. Last reviewed: 2026-12-30.
 Spanish copy: [CONTRIBUTING.es.md](CONTRIBUTING.es.md).
 
 ## Where to start
@@ -72,10 +72,17 @@ the English document and is updated in the same commit.
 
 ## Branches
 
-Work goes to `devel`. `devel` is brought to `main` when a milestone
-closes or, at the latest, once a week, and only by fast-forward
-(`git push origin devel:main`, no merge commits), so the CI, which runs on
-`main`, checks small batches.
+| Branch | What it is | When it moves |
+| --- | --- | --- |
+| `devel` | Where the work goes, on Darwin 25 | With each batch that has passed T1 |
+| `release-25.5` | The corrections of the version in force, 25.5.x (`release-X.Y` in general) | With each correction |
+| `main` | The latest published version | Only when a version is published |
+| `darwin19` | Darwin 19's line | Never: it is frozen |
+
+- A correction (x.y.Z) is made on `release-X.Y`. When it is published, `main` advances to it,
+  and it is merged into `devel` the same day.
+- `devel` reaches `main` with the next minor release (x.Y.0), by fast-forward: no merge commit.
+- Propose a change against `devel`; one that corrects the published version says so.
 
 A branch never pins a toolchain release that is not published: the release
 of `minkaros/minkar-toolchain` named in `tools/toolchain/MANIFEST.bin` and
@@ -83,16 +90,32 @@ of `minkaros/minkar-toolchain` named in `tools/toolchain/MANIFEST.bin` and
 has both archives uploaded before the commit that pins it is pushed, so the
 branch builds from a clean clone.
 
-The CI builds `devel` and boots it up to gate M2. Gate BC runs on it once its
-userland has moved to Darwin 25 (stage 3, block 5).
+The CI builds `devel` and boots it up to gate M2. On `main` it runs gate BC too.
 
 ### Darwin 19's line: `darwin19`
 
-There is one working branch, `devel`, on Darwin 25. Darwin 19's line is the branch
-`darwin19`: it is frozen and nobody works on it; its release, the tag `v19.6.0`, is at
+Darwin 19's line is the branch `darwin19`: it is frozen and nobody works on it; its release, the tag `v19.6.0`, is at
 its end of life and gets no fixes ([SECURITY.md](../SECURITY.md)). Until 12 Dec 2026 `devel` was Darwin 19's line and
 Darwin 25 was brought up on a branch named `darwin25`; texts written before that date
 use those names ([Decisions.md](Decisions.md)).
+
+## Test levels
+
+| Level | When | What runs |
+| --- | --- | --- |
+| T0 | Each commit, 8 minutes at most | Static checks, the build, the component's own tests |
+| T1 | Each batch before it enters `devel`, about 30 minutes | Gate BC with every app, one pass; the image tests the change reaches, without the long ones; gates M3 and M4 if it reaches them |
+| T2 | Each night, on `devel` | Gate BC in three passes, the whole test suite, gates M2 to M6, the installation |
+| T3 | Each checkpoint and version | PC 1 with a clean installation, performance, and the gates without hardware acceleration |
+
+- A test that fails is run again once, alone. If it passes, it goes to the list of unstable
+  ones and does not block. A wait is never made longer to hide a failure.
+- An app is `works` only when it passes gate BC three times in a row.
+- A milestone or a version needs T2 or T3 on its own commit.
+- The app tests of [minkar-apps](https://github.com/minkaros/minkar-apps) are part of T1.
+
+The image test suite is not in this repository yet: whoever reviews a change runs it. What
+you can run yourself is in [Where to start](#where-to-start), step 3.
 
 ## Development shortcuts
 
@@ -123,7 +146,9 @@ the work board keeps the six most recent done items. CI fails when the committed
 not what `bmake progress` writes.
 
 `status.toml`'s `commit` and `updated` name the tree the pages summarize: the last commit
-outside `Docs/` and its date. `bmake progress` warns when `commit` is older.
+outside `Docs/` and its date. `bmake progress` warns when `commit` is older, and
+`tools/check/status-age.py`, in T0, when the file is older than the latest version. The commit
+that closes a version brings it up to date, with the dates of review.
 
 ## Writing documentation
 

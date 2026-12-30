@@ -2,7 +2,7 @@
 
 Hasta dónde llega en Minkar el binario publicado de cada app designada, y qué frameworks
 piden esas apps que Minkar todavía no tiene. Para quien elige en qué trabajar. Última
-revisión: 22 dic 2026. Es una copia de [Compatibility.md](Compatibility.md) y se actualiza
+revisión: 30 dic 2026. Es una copia de [Compatibility.md](Compatibility.md) y se actualiza
 en el mismo commit.
 
 El trabajo en frameworks se ordena por esta página y por el registro de stubs ruidosos,
