@@ -6,7 +6,6 @@
 
 #import "TMWindowController.h"
 #import "TMPreferences.h"
-#import "FilesColors.h"
 #include <pwd.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -31,18 +30,21 @@ static const CGFloat kBarHeight = 36, kTabHeight = 28, kTabsLeft = 77 + 10, kTab
 - (void)showBarMenu:(id)sender;
 @end
 
+/* Whether the app's appearance is the dark one. */
+static BOOL darkAppearance(void)
+{
+    return [[[NSApp effectiveAppearance] name] isEqualToString:NSAppearanceNameDarkAqua];
+}
+
+/* The bar and the line under it. */
 static NSColor *barColor(void)
 {
-    if (_NSAppearanceThemeActive())
-        return [NSColor windowFrameColor];
-    return FilesDark() ? [NSColor colorWithGenericGamma22White:0.17 alpha:1] : FilesGray(0.82, 1);
+    return [NSColor windowFrameColor];
 }
 
 static NSColor *barLineColor(void)
 {
-    if (_NSAppearanceThemeActive())
-        return [NSColor separatorColor];
-    return FilesDark() ? [NSColor colorWithGenericGamma22White:0.09 alpha:1] : FilesGray(0.74, 1);
+    return [NSColor separatorColor];
 }
 
 /* The terminal's own colours: the tab shown is the terminal's background,
@@ -162,7 +164,7 @@ static void drawCross(NSRect r, NSColor *color)
 - (void)drawRect:(NSRect)dirty
 {
     NSRect b = [self bounds];
-    BOOL dark = FilesDark();
+    BOOL dark = darkAppearance();
     NSColor *text;
 
     if (_selected) {
@@ -251,7 +253,7 @@ static void drawCross(NSRect r, NSColor *color)
 - (void)drawRect:(NSRect)dirty
 {
     NSRect b = [self bounds];
-    BOOL dark = FilesDark();
+    BOOL dark = darkAppearance();
     CGFloat split = floor(NSWidth(b) * 0.55);
     NSColor *ink = dark ? [NSColor colorWithGenericGamma22White:0.85 alpha:1] : [NSColor colorWithGenericGamma22White:0.22 alpha:1];
 
