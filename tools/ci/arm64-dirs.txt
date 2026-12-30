@@ -150,7 +150,6 @@ CoreServices/loginwindow
 CoreServices/mediadecoder
 CoreServices/notificationd
 CoreServices/pboard
-CoreServices/SystemMonitor
 CoreServices/SystemPreferences
 CoreServices/SystemUIServer
 CoreServices/Terminal
