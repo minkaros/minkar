@@ -3,5 +3,5 @@
 # app that commit has.
 name minkar-apps
 git https://github.com/minkaros/minkar-apps.git
-commit 73db47684acab84a14d60e5356bcd9c0dfb6652d
+commit 7f24aaefe523657164b9d5036d3896b538449450
 path *

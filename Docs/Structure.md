@@ -232,7 +232,7 @@ only on the commit and the pinned toolchain (and on xz's version, which does not
 the content).
 
 **What has moved:** System Information, the pilot; Image Viewer, Document Viewer, Screenshot
-and Disks; Calculator and Archive Manager (30 Dec 2026).
+and Disks; Calculator and Archive Manager; Logs and System Monitor (30 Dec 2026).
 
 **How it is undone:** each app has a commit of its own in each repository. Revert the one that
 brought it to `minkar-apps`, pin that in `Apps/MANIFEST`, and revert here the one that removed
