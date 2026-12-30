@@ -205,7 +205,9 @@ function; those four and Calculator set the title bar's height by a private meth
 TextEditor draws its own tabs with private methods; ArchiveManager declares liblzma by
 hand. Each goes before its app leaves, by the decisions of 2026-12-29 in
 [Decisions.md](Decisions.md). Text Editor's tabs are the one left; what the leaving apps
-share (the bar's height, the icons with their license) is in `CoreServices/AppsCommon`.
+share (the bar's height, the icons with their license) is in `CoreServices/AppsCommon`,
+which since 2026-12-30 is a frozen copy of `minkar-apps`' for the apps still here: it is
+edited there, and leaves with the last app.
 
 **How it is built:** `Apps/MANIFEST` pins a commit of the apps' repository, and the `Apps`
 stage builds it in a directory of its own, against the SDK made from the generated
