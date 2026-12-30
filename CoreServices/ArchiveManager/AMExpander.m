@@ -5,30 +5,9 @@
  */
 
 #import "AMExpander.h"
+#include <compression.h>
 #include <stdint.h>
 #include <stdio.h>
-
-/* liblzma's public API (xz's lzma/base.h and container.h): the system has
- * the library but its SDK no header, so the four calls used here are
- * declared as xz documents them. */
-typedef struct {
-    const uint8_t *next_in;
-    size_t avail_in;
-    uint64_t total_in;
-    uint8_t *next_out;
-    size_t avail_out;
-    uint64_t total_out;
-    const void *allocator;
-    void *internal;
-    void *reserved_ptr1, *reserved_ptr2, *reserved_ptr3, *reserved_ptr4;
-    uint64_t seek_pos, reserved_int2;
-    size_t reserved_int3, reserved_int4;
-    int reserved_enum1, reserved_enum2;
-} am_lzma_stream;
-extern int lzma_stream_decoder(am_lzma_stream *strm, uint64_t memlimit, uint32_t flags);
-extern int lzma_code(am_lzma_stream *strm, int action);
-extern void lzma_end(am_lzma_stream *strm);
-enum { AM_LZMA_OK = 0, AM_LZMA_STREAM_END = 1, AM_LZMA_RUN = 0, AM_LZMA_FINISH = 3, AM_LZMA_CONCATENATED = 0x08 };
 
 static NSError *failure(NSString *message)
 {
@@ -78,47 +57,66 @@ static BOOL run(NSString *tool, NSArray *arguments, NSString *output, NSString *
     return [task terminationStatus] == 0;
 }
 
-/* An .xz file through liblzma, a megabyte at a time. */
+/* An .xz file through libcompression, a megabyte at a time. A file may
+ * hold several streams, one after another, with zeros between them (the
+ * .xz format, 2.2: stream padding, in fours). */
 static BOOL unxz(NSString *from, NSString *to)
 {
+    const size_t size = 1 << 20;
     FILE *in = fopen([from fileSystemRepresentation], "rb");
     FILE *out = in != NULL ? fopen([to fileSystemRepresentation], "wb") : NULL;
-    am_lzma_stream strm;
-    uint8_t *inbuf = malloc(1 << 20), *outbuf = malloc(1 << 20);
-    BOOL ok = NO;
-    int ret = -1;
+    uint8_t *inbuf = malloc(size), *outbuf = malloc(size);
+    compression_stream stream;
+    BOOL ok = in != NULL && out != NULL && inbuf != NULL && outbuf != NULL;
+    BOOL open = NO, first = YES;
+    const uint8_t *next = inbuf;
+    size_t left = 0;
 
-    memset(&strm, 0, sizeof(strm));
-    if (in == NULL || out == NULL || inbuf == NULL || outbuf == NULL ||
-        lzma_stream_decoder(&strm, UINT64_MAX, AM_LZMA_CONCATENATED) != AM_LZMA_OK)
-        goto done;
-    strm.next_out = outbuf;
-    strm.avail_out = 1 << 20;
-    for (;;) {
-        int action = AM_LZMA_RUN;
-        if (strm.avail_in == 0) {
-            strm.next_in = inbuf;
-            strm.avail_in = fread(inbuf, 1, 1 << 20, in);
-            if (feof(in))
-                action = AM_LZMA_FINISH;
+    while (ok) {
+        if (left == 0) {
+            next = inbuf;
+            left = fread(inbuf, 1, size, in);
+            if (ferror(in))
+                ok = NO;
         }
-        ret = lzma_code(&strm, action);
-        if (strm.avail_out == 0 || ret == AM_LZMA_STREAM_END) {
-            size_t n = (1 << 20) - strm.avail_out;
-            if (fwrite(outbuf, 1, n, out) != n)
+        if (!open) {
+            size_t zeros = 0;
+            while (!first && left > 0 && *next == 0) {
+                next++, left--, zeros++;
+                if (left == 0) {
+                    next = inbuf;
+                    left = fread(inbuf, 1, size, in);
+                }
+            }
+            ok = ok && !ferror(in) && zeros % 4 == 0 && (left > 0 || !first);
+            if (!ok || left == 0)
                 break;
-            strm.next_out = outbuf;
-            strm.avail_out = 1 << 20;
+            if (compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_LZMA) != COMPRESSION_STATUS_OK) {
+                ok = NO;
+                break;
+            }
+            open = YES;
+            first = NO;
         }
-        if (ret == AM_LZMA_STREAM_END) {
-            ok = YES;
-            break;
+        stream.src_ptr = next;
+        stream.src_size = left;
+        stream.dst_ptr = outbuf;
+        stream.dst_size = size;
+        compression_status status = compression_stream_process(&stream, left == 0 ? COMPRESSION_STREAM_FINALIZE : 0);
+        size_t made = size - stream.dst_size;
+        /* Nothing more to read, nothing written and not its end: cut short. */
+        if (status == COMPRESSION_STATUS_ERROR || fwrite(outbuf, 1, made, out) != made ||
+            (status == COMPRESSION_STATUS_OK && left == 0 && made == 0))
+            ok = NO;
+        next = stream.src_ptr;
+        left = stream.src_size;
+        if (status == COMPRESSION_STATUS_END) {
+            compression_stream_destroy(&stream);
+            open = NO;
         }
-        if (ret != AM_LZMA_OK)
-            break;
     }
-    lzma_end(&strm);
-done:
+    if (open)
+        compression_stream_destroy(&stream);
     if (in != NULL)
         fclose(in);
     if (out != NULL && fclose(out) != 0)

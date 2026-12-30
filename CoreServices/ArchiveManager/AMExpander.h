@@ -11,7 +11,7 @@
  *   .zip                          ditto -x -k
  *   .tar .tgz .tar.gz .tbz .tar.bz2 .txz .tar.xz   bsdtar
  *   .gz .bz2                      gunzip, bunzip2
- *   .xz                           liblzma
+ *   .xz                           libcompression
  */
 
 #import <Foundation/Foundation.h>
