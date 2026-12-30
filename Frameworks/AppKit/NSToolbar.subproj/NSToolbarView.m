@@ -265,6 +265,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 }
 
+/* Over a full-size content view the toolbar's bare part is the content's:
+   its clicks go to what the app draws there (the server already leaves the
+   content's controls out of what moves the window). */
+-(NSView *)hitTest:(NSPoint)point {
+   NSView *view=[super hitTest:point];
+
+   if(view==self && !_overflow && ![_toolbar customizationPaletteIsRunning] &&
+      ([[self window] styleMask]&NSWindowStyleMaskFullSizeContentView))
+    return nil;
+   return view;
+}
+
 -(void)layoutViews {
    [self layoutViewsWithWidth:[self bounds].size.width setFrame:NO];
 }

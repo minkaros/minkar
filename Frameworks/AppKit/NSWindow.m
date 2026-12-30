@@ -3987,7 +3987,8 @@ static SLSSheetStyle sheetStyle(void) {
    if(_styleMask & NSWindowStyleMaskFullSizeContentView){
     CGFloat titleTop, left, bottom, right;
     CGNativeBorderFrameWidthsForStyle(_styleMask & ~NSWindowStyleMaskFullSizeContentView, &titleTop, &left, &bottom, &right);
-    top=NSMaxY(frame)-MAX(titleTop, _titlebarHeight);
+    /* A toolbar over the content counts as its bar too. */
+    top=MIN(NSMaxY(frame)-MAX(titleTop, _titlebarHeight), NSMinY(frame)+NSMaxY([self contentLayoutRect]));
    }
    /* Atlas's card (23 Dec 2026): centered over the content area below
       the bars, or just under them when it is taller than that area. */
