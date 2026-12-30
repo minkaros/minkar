@@ -16,14 +16,21 @@ Writes minkar-sdk-VERSION.tar.xz and SHA256SUMS. In the archive:
   mk/          the build rules of applications (minkar.app.mk and those
                it includes)
   bin/         codesign.py, which signs ad hoc; it holds no key
-  LICENSE-minkar, LICENSE-ravynOS, NOTICE, TRADEMARKS.md
-  BUILDINFO    version, commit, deployment target, toolchain
+  LICENSE-minkar, LICENSE-ravynOS, LICENSE-swift, NOTICE, TRADEMARKS.md
+  BUILDINFO    version, commit, deployment target, toolchain, and the
+               exact version of Swift the interfaces are for
   MANIFEST     the SHA-256 of every file, and the target of every link
 
 What stays out: PrivateHeaders, PrivateFrameworks, usr/local, programs,
 static libraries, the kernel's framework, and the parts of the system
 that are not interface (codecs, WebKit's processes, Python, Ruby). A
 library that a public one re-exports has its stub, and nothing else.
+
+Swift's modules (Swift, Foundation, AppKit...) come from the toolchain's
+resource directory, where the build puts them: their textual interfaces,
+never the compiled modules, which only the compiler that made them reads;
+and what the interfaces need from there (the shims' headers, the API
+notes). minkar.sdk.mk says how the compiler finds them.
 
 HEAD must be clean, and the archive depends only on the commit: names
 sorted, no owners, the commit's date. tools/check/sdk-check.py reads the
@@ -52,6 +59,10 @@ NO_LIBRARY = re.compile(r'^(libgallium|libpython|libruby|libpmenergy|libpmsample
 NO_INCLUDE = re.compile(r'^(python[0-9.]*|ruby-[0-9.]*|exclavekit|Private)$')
 # Kept of a framework's Modules: textual only.
 MODULES = re.compile(r'\.(modulemap|swiftinterface|apinotes)$')
+
+
+def swift_interface(rel):
+    return rel.endswith('.swiftinterface') and '.private.' not in rel and '.package.' not in rel
 
 
 def fail(message):
@@ -98,6 +109,7 @@ class Stage:
     def __init__(self, sdkroot, toolchain, out):
         self.src, self.out = sdkroot, out
         self.readtapi = os.path.join(toolchain, 'usr/bin/llvm-readtapi')
+        self.resources = os.path.join(toolchain, 'usr/lib/swift')
 
     def stub(self, rel):
         """The stub of the library at rel, beside where it would be."""
@@ -167,6 +179,36 @@ class Stage:
             if name.endswith('.dylib'):
                 self.stub('usr/lib/swift/' + name)
 
+    def swift(self):
+        """Swift's modules, as text, and their support files."""
+        out = os.path.join(self.out, 'usr/lib/swift')
+        found = []
+        for name in sorted(os.listdir(os.path.join(self.resources, 'macosx'))):
+            if name.endswith('.swiftmodule'):
+                src = os.path.join(self.resources, 'macosx', name)
+                copy_tree(src, os.path.join(out, name), swift_interface)
+                if not os.path.isdir(os.path.join(out, name)):
+                    fail('%s has no textual interface' % name)
+                found.append(name)
+        if 'Swift.swiftmodule' not in found:
+            fail("the toolchain does not have Swift's modules: is it the build's?")
+        for part in ('shims', 'apinotes'):
+            copy_tree(os.path.join(self.resources, part), os.path.join(out, part))
+        copy(os.path.join(self.resources, 'module.modulemap'), os.path.join(out, 'module.modulemap'))
+
+    def swift_version(self):
+        """The one version of Swift every interface was made by."""
+        found = set()
+        for base, _, files in os.walk(self.out):
+            for name in files:
+                if name.endswith('.swiftinterface'):
+                    with open(os.path.join(base, name)) as f:
+                        m = re.search(r'^// swift-compiler-version: Swift version (\S+ \(\S+\))', f.read(4096), re.M)
+                    found.add(m.group(1) if m else '%s has none' % name)
+        if len(found) != 1:
+            fail("Swift's interfaces are not all of one version: " + ', '.join(sorted(found)))
+        return found.pop()
+
     def reexported(self):
         """Stubs of what the stubs re-export, until there is nothing new."""
         while True:
@@ -197,6 +239,7 @@ class Stage:
             if name.endswith('.framework') and name not in NO_FRAMEWORK:
                 self.framework(os.path.join(FRAMEWORKS, name))
         self.libraries()
+        self.swift()
         self.reexported()
 
 
@@ -250,14 +293,16 @@ def main():
     name = 'minkar-sdk-' + version
     with tempfile.TemporaryDirectory() as work:
         root = os.path.join(work, name)
-        Stage(sdkroot, toolchain, os.path.join(root, 'Minkar.sdk')).sdk()
+        stage = Stage(sdkroot, toolchain, os.path.join(root, 'Minkar.sdk'))
+        stage.sdk()
         rules(os.path.join(root, 'mk'))
         copy(os.path.join(TOP, 'Developer/codesign/codesign.py'), os.path.join(root, 'bin/codesign.py'))
         for f in ('LICENSE-minkar', 'LICENSE-ravynOS', 'NOTICE', 'TRADEMARKS.md'):
             copy(os.path.join(TOP, f), os.path.join(root, f))
+        copy(os.path.join(toolchain, 'usr/share/swift/LICENSE.txt'), os.path.join(root, 'LICENSE-swift'))
         with open(os.path.join(root, 'BUILDINFO'), 'w') as f:
-            f.write('version %s\ncommit %s\ntarget %s\ntoolchain %s\n'
-                    % (version, git('rev-parse', 'HEAD'), target, pinned))
+            f.write('version %s\ncommit %s\ntarget %s\ntoolchain %s\nswift %s\n'
+                    % (version, git('rev-parse', 'HEAD'), target, pinned, stage.swift_version()))
         text = manifest(root)
         with open(os.path.join(root, 'MANIFEST'), 'w') as f:
             f.write(text)

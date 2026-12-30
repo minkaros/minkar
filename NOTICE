@@ -281,6 +281,14 @@ Other components
   release)
 - Swift 5.4 overlays - Apache-2.0 with the Runtime Library Exception
   (Libraries/swift/overlays/MANIFEST)
+- Swift's modules in the SDK's archive (Minkar.sdk/usr/lib/swift: textual
+  interfaces, the shims' headers, API notes) - Apache-2.0 with the Runtime
+  Library Exception (LICENSE-swift in the archive): Swift, _Builtin_float, _Concurrency, Darwin, Observation,
+  Synchronization, shims and apinotes from Swift 6.4.2; ObjectiveC,
+  Dispatch, CoreFoundation, CoreGraphics and Foundation from the Swift 5.4
+  overlays, with Minkar's changes. AppKit, AVFoundation, CoreMedia,
+  Network, os, Symbols and UniformTypeIdentifiers are Minkar's own -
+  BSD-2-Clause (LICENSE-minkar)
 - XCTest, swift-corelibs-xctest 6.0 - Apache-2.0 with the Runtime Library
   Exception (Frameworks/XCTest/MANIFEST)
 - OpenCombine 0.14.0 - MIT (Frameworks/Combine/MANIFEST)
