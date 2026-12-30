@@ -37,6 +37,8 @@ to-sysroot: ${PROG} accessibilityctl
 	${CODESIGN} -f -s - -i org.minkar.accessibilityd ${SYSROOT_DIR}/usr/libexec/${PROG}
 	install -C -m 0500 -o 0 -g 0 accessibilityctl ${SYSROOT_DIR}/usr/sbin/accessibilityctl
 	${CODESIGN} -f -s - -i org.minkar.accessibilityctl ${SYSROOT_DIR}/usr/sbin/accessibilityctl
+	mkdir -p ${SYSROOT_DIR}/usr/share/man/man8
+	install -C -m 0444 -o 0 -g 0 ${.CURDIR}/accessibilityctl.8 ${SYSROOT_DIR}/usr/share/man/man8/
 	install -C -m 0644 -o 0 -g 0 ${.CURDIR}/org.minkar.accessibilityd.plist \
 	    ${SYSROOT_DIR}/System/Library/LaunchDaemons/
 

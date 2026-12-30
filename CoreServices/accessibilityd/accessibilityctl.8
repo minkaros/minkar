@@ -1,0 +1,68 @@
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\" Copyright (c) 2026 The Minkar contributors
+.\" Part of Minkar.
+.Dd December 30, 2026
+.Dt ACCESSIBILITYCTL 8
+.Os Minkar
+.Sh NAME
+.Nm accessibilityctl
+.Nd grant and withdraw the accessibility permission
+.Sh SYNOPSIS
+.Nm
+.Cm grant
+.Ar path
+.Nm
+.Cm revoke
+.Ar path | identifier
+.Nm
+.Cm reset
+.Nm
+.Cm list
+.Nm
+.Cm requests
+.Sh DESCRIPTION
+An app with the accessibility permission can read other apps' windows and
+controls and act on them.
+.Nm
+changes who has it, from the command line; a user does it in System
+Preferences.
+Only root may run it.
+.Pp
+The permission is given to signed code, by its designated requirement, and
+not to a path: a copy of the same code has it too, and other code put at the
+same path does not.
+.Bl -tag -width indent
+.It Cm grant Ar path
+Gives the permission to the app bundle or executable at
+.Ar path .
+Code that is not signed, or whose signature is not valid, is refused.
+.It Cm revoke Ar path | identifier
+Withdraws it from the code at
+.Ar path ,
+or, when that is not a file, from every entry with that signing identifier.
+.It Cm reset
+Withdraws it from everything, and forgets who asked for it.
+.It Cm list
+Prints what has the permission: the signing identifier, the path it was given
+at and the requirement, with tabs between them.
+.It Cm requests
+Prints the path of each program that asked for the permission and does not
+have it.
+.El
+.Sh FILES
+.Bl -tag -width indent -compact
+.It Pa /private/var/db/accessibility/Trusted.plist
+what has the permission
+.It Pa /private/var/db/accessibility/Requests.plist
+who asked for it
+.El
+.Sh EXIT STATUS
+0; 1 when the change could not be made; 64 when the arguments are wrong; and
+77 when it is not run by root.
+.Sh EXAMPLES
+.Dl accessibilityctl grant /Applications/Example.app
+.Dl accessibilityctl revoke org.example.app
+.Sh HISTORY
+This
+.Nm
+was written for Minkar.
