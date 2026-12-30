@@ -77,8 +77,6 @@ SUBDIR += SystemMonitor
 SUBDIR += Logs
 # Calculator (Atlas.md, A9).
 SUBDIR += Calculator
-# System Information (Atlas.md, A8).
-SUBDIR += SystemInformation
 # Image Viewer (Atlas.md, A6a).
 SUBDIR += ImageViewer
 # Archive Manager (Atlas.md, A10).

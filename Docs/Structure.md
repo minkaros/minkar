@@ -229,7 +229,10 @@ An application's Makefile is the same in and out of the tree; outside,
 only on the commit and the pinned toolchain (and on xz's version, which does not change
 the content).
 
-**How it is undone:** bring the directories back with an ordinary commit.
+**What has moved:** System Information, the pilot (30 Dec 2026).
+
+**How it is undone:** revert the commit that removed the app's directory, and the one that
+pinned the commit that has it.
 
 **What validates it:** the apps' own tests in the image, gate M5's desktop, and the
 batch tests.
