@@ -424,7 +424,9 @@ keeps room for them.
 - [x] K1 — Browsing: sidebar, icon, list and column views, opening, Get Info, reveal. `896749b380`, `906f12eae4`
 - [x] K2 — File operations with progress and undo, drag and drop, Trash with Put Back, Open With. Tests `files-ops`, `drag-apps`.
 - [x] K3 — Desktop icons and volumes with eject, disk image double-click. Test `desktop-icons`.
-- [ ] **K4 — Later work** (25.x): search on the metadata index (`mdfind`), tags, previews.
+- [ ] **K4 — Later work** (25.x): search on the metadata index (`mdfind`), tags, previews;
+  the bar in AppKit's public colors, as the apps' (under a user's theme without the dark
+  appearance it is gray 43, and theirs 45).
 
 Measured the same way in the VM and on the physical machines: idle CPU of the Dock and
 Files (near zero), and the time from a Dock click to the app's first window.
