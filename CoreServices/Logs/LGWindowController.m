@@ -5,7 +5,6 @@
  */
 
 #import "LGWindowController.h"
-#import "FilesColors.h"
 
 @interface NSWindow (MinkarTitlebar)
 - (void)_setTitlebarHeight:(CGFloat)height;
@@ -196,20 +195,16 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
     return text;
 }
 
-/* The bar: Files' grey, and a line under it. */
+/* The bar: the window frame's colour, and a line under it. */
 @interface LGBarView : NSView
 @end
 
 @implementation LGBarView
 - (void)drawRect:(NSRect)dirty
 {
-    /* With an appearance theme, the theme's title bar and lines. */
-    BOOL theme = _NSAppearanceThemeActive();
-    [(theme ? [NSColor windowFrameColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.17 alpha:1]
-                                                        : FilesGray(0.82, 1)) set];
+    [[NSColor windowFrameColor] set];
     NSRectFill(dirty);
-    [(theme ? [NSColor separatorColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.09 alpha:1]
-                                                      : FilesGray(0.74, 1)) set];
+    [[NSColor separatorColor] set];
     NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
 }
 @end
@@ -225,6 +220,12 @@ static NSTextView *textView(NSScrollView **scrollOut, NSRect frame)
     NSRectFill([self bounds]);
 }
 @end
+
+/* Whether the app's appearance is the dark one. */
+static BOOL darkAppearance(void)
+{
+    return [[[NSApp effectiveAppearance] name] isEqualToString:NSAppearanceNameDarkAqua];
+}
 
 /* The sidebar's background: the window's, a shade darker, its edge a line. */
 static NSColor *LGSidebarColor(void)
@@ -244,7 +245,7 @@ static NSColor *LGSidebarColor(void)
     /* Without the keyboard: a grey that stands out from the sidebar's
        (darker in the light appearance; asked for on 20 Dec 2026). */
     [(emphasized ? [NSColor alternateSelectedControlColor]
-                 : FilesDark() ? [NSColor unemphasizedSelectedContentBackgroundColor]
+                 : darkAppearance() ? [NSColor unemphasizedSelectedContentBackgroundColor]
                                : [NSColor colorWithGenericGamma22White:0.76 alpha:1]) setFill];
     NSIndexSet *rows = [self selectedRowIndexes];
     for (NSUInteger row = [rows firstIndex]; row != NSNotFound; row = [rows indexGreaterThanIndex:row]) {

@@ -10,8 +10,7 @@ APP_INSTALL_DIR = /System/Applications/Utilities
 SRCS =		main.m LGAppDelegate.m LGWindowController.m LGLogReader.m
 FRAMEWORKS =	Cocoa
 MK_WERROR =	no
-# Files' colors (FilesColors.h), for the bar.
-CFLAGS +=	-I${.CURDIR}/../Files -fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
+CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/LogsHelp.help \
 		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/Logs.png
