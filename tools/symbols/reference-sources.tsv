@@ -29,7 +29,7 @@ KeePassXC	2.8.0	github	keepassxreboot/keepassxc	2.8.0	1c2f23ef5914c0f442a00533de
 IINA	1.5.2	github	iina/iina	v1.5.2	ac79c17c27c090f1347f913ce14733e290bbc258	bd99c088a390b8cb781a2d41ac1984ce85e8e3fb3aa4582383732cd53313bad9	GPL-3.0-only
 Cyberduck	9.7.0	github	iterate-ch/cyberduck	release-9-7-0	dc03891393eb93e56bb63743beb3d53f24a9d6b8	a1cdb537b70a8c3cbd97e355f11da03197af3c463f13c174cfc634074c373af6	GPL-3.0-only
 UTM	5.0.9	github	utmapp/UTM	v5.0.9	305fd07781231754c32eac367fa83ea759ce374a	230792ea4309171f6b4f2626836d97792423f472c3cf013a1c213955cdad8fc6	Apache-2.0
-LibreOffice	26.8.4	github	LibreOffice/core	libreoffice-26.8.4.1	5c56e20be6e87f32decd2f2b2a1193561a2fb49b	5db923e29ffebb34b25a845aee11c581b24950e42219d0f3edfcb2eca1c70063	MPL-2.0 (parts LGPL-3.0-or-later, GPL-3.0-or-later)
+LibreOffice	26.8.4 (macfix1)	github	LibreOffice/core	libreoffice-26.8.4.1-macfix1	45ac747bff3b97c2a418fdd292fa62e321db726b	a6c6274587d2dd6d2eb6a36ee9197c3b6ac2b76355753a3145e221f773f7cd29	MPL-2.0 (parts LGPL-3.0-or-later, GPL-3.0-or-later)
 VSCodium	1.143.17232	github	VSCodium/vscodium	1.143.17232	ca7f7b44b5e5c3faa663f6cdc043998f71936653	f26618a26ae5616ba40505677fc90fd85c8ef5746428330a8f121f0f5dfc5aed	MIT
 VSCodium:vscode	1.143.17232	github	microsoft/vscode	1.143.1	e646868227c3e3a9e3f24277c8c7220be42c0be7	a8297ac0bbf41a4f0b6ac734f78a88ac8c2d4eb8c921b5cb9b03a0bcac478467	MIT
 Skim	1.7.20	svn	https://svn.code.sf.net/p/skim-app/code/tags/REL_1_7_20/	REL_1_7_20	tags/REL_1_7_20	11d668dab7fa16cfd652c77eeaf2e268209103c2cabdd4de210e4a3034e4891a	BSD-3-Clause

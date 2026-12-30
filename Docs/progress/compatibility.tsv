@@ -16,5 +16,5 @@ KeePassXC	2.8.0	12.0	x86_64	26.5	works	7	yes	as minkar; a window at 420,259, 420
 IINA	1.5.2	12	arm64+x86_64	27.2	works	7	yes	as minkar; a window at 270,89, 740x610; menus, About, a sound file opened, its name on the window, Quit and a second launch
 Cyberduck	9.7.0	11.0	arm64+x86_64	26.2	works	7	yes	as minkar; a window at 659,223, 621x507; menus, About, an SFTP bookmark opened, its folder listed and a folder made in it, Quit and a second launch
 UTM	5.0.9	12.0	arm64+x86_64	27.0	no-load	2	no	as minkar; dyld[4229]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM 
-LibreOffice	26.8.4	11.0.0	x86_64	27.2	works	7	yes	as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch
+LibreOffice	26.8.4 (macfix1)	11.0.0	x86_64	15.2	works	7	yes	as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch
 VSCodium	1.143.17232	12.0	x86_64	26.5	works	7	yes	as minkar; a window at 40,22, 1200x708; menus, About, a text file typed into and saved, Quit and a second launch

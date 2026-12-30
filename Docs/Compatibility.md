@@ -43,7 +43,7 @@ _Checked: 2026-12-27 on 03e77ae630; ProductVersion 26.0; the gate took 54 minute
 | IINA | 1.5.2 | 12 | 27.2 | arm64, x86_64 | `works` | yes | as minkar; a window at 270,89, 740x610; menus, About, a sound file opened, its name on the window, Quit and a second launch |
 | iTerm2 | 3.7.10 | 13.0 | 27.0 | arm64, x86_64 | `works` | yes | as minkar; a window at 350,203, 585x377; menus, About, a command typed into its terminal ran, its ten lines of text seen, Quit and a second launch |
 | KeePassXC | 2.8.0 | 12.0 | 26.5 | x86_64 | `works` | yes | as minkar; a window at 420,259, 420x177; menus, About, a database made, an entry added, saved and opened again, Quit and a second launch |
-| LibreOffice | 26.8.4 | 11.0.0 | 27.2 | x86_64 | `works` | yes | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
+| LibreOffice | 26.8.4 (macfix1) | 11.0.0 | 15.2 | x86_64 | `works` | yes | as minkar; a window at 128,70, 1024x588; menus, About, a text document typed into and saved, Quit and a second launch |
 | Skim | 1.7.20 | 10.13 | 12.1 | arm64, x86_64 | `works` | yes | as minkar; a window at 334,104, 480x382; menus, About, a PDF opened, Quit and a second launch |
 | Transmission | 4.1.5 | 12.0 | 27.2 | arm64, x86_64 | `works` | yes | as minkar; a window at 71,309, 480x287; menus, About, a torrent opened, its name shown, Quit and a second launch |
 | UTM | 5.0.9 | 12.0 | 27.0 | arm64, x86_64 | `no-load` | no | as minkar; dyld[4229]: Symbol not found: _$s14AnimatableData7SwiftUI0A0PTl Referenced from: <2104DE3A-AF91-3CEC-9564-A27EAB40FF40> /Applications/UTM.app/Contents/MacOS/UTM  |
