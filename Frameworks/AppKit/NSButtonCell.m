@@ -32,6 +32,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <AppKit/NSSound.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSImageSymbolConfiguration.h>
+#import <AppKit/NSLayoutProfile.h>
 #import <objc/runtime.h>
 #import "NSAccessibilityServer.h"
 
@@ -940,9 +941,30 @@ static BOOL drawShapedButtonFace(NSButtonCell *cell,NSBezelStyle style,NSControl
    return YES;
 }
 
+/* A push button's frame, for a cell drawn with no view: an app with its own
+   toolkit, painting its buttons itself. One built before API 25 gives a
+   frame with the margin that push buttons had inside theirs until then,
+   and clips what falls in it; the face goes inside. The margin is what
+   such an app adds when it runs on API 25 (LibreOffice 26.8.4's
+   vcl/osx/salnativewidgets.cxx, adjustPreTahoeBuildForTahoeNativeBounds:
+   8 points at each side of a push button; for one of any height, 4 at
+   each side, 1 above and 3 below). A button in a view has Atlas's measures
+   in every layout profile. */
+static NSRect bareButtonFrame(NSButtonCell *cell,NSRect frame,NSView *controlView) {
+   if(controlView!=nil || ![cell isBordered] || _NSLayoutProfileCurrent()>=NSLayoutProfile25)
+    return frame;
+   if([cell bezelStyle]==NSRoundedBezelStyle && NSWidth(frame)>32)
+    return NSInsetRect(frame,8,0);
+   if([cell bezelStyle]==NSRegularSquareBezelStyle && NSWidth(frame)>16 && NSHeight(frame)>8)
+    return NSMakeRect(NSMinX(frame)+4,NSMinY(frame)+3,NSWidth(frame)-8,NSHeight(frame)-4);
+   return frame;
+}
+
 -(void)drawBezelWithFrame:(NSRect)frame inView:(NSView *)controlView {
    /* Return is the default button's key, whether or not the window was told. */
    BOOL defaulted=([[controlView window] defaultButtonCell] == self) || [_keyEquivalent isEqualToString:@"\r"];
+
+   frame=bareButtonFrame(self,frame,controlView);
    NSRect original=frame;
 
    NSRect adjustment = [self getControlSizeAdjustment:[controlView isFlipped] ];
@@ -1434,7 +1456,7 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize,NSSize frameSize,NSIma
 
 /* Minkar: a bordered button's ring follows its bezel, rounded as drawn. */
 -(void)drawFocusRingMaskWithFrame:(NSRect)cellFrame inView:(NSView *)controlView {
-   NSRect frame=[self focusRingMaskBoundsForFrame:cellFrame inView:controlView];
+   NSRect frame=bareButtonFrame(self,[self focusRingMaskBoundsForFrame:cellFrame inView:controlView],controlView);
 
    if(![self isBordered]){
     NSRectFill(frame);
