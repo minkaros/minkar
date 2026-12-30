@@ -17,7 +17,7 @@
 #import "EditorDocumentWindow.h"
 #import "EditorFormatBar.h"
 #import "EditorTabBar.h"
-#import "FilesColors.h"
+#import "EditorColors.h"
 #include <os/log.h>
 #include <string.h>
 
@@ -222,7 +222,7 @@ static NSString *withLF(NSString *text)
     if (!_rich || layout == nil)
         return;
     [layout removeTemporaryAttribute:NSForegroundColorAttributeName forCharacterRange:all];
-    if (!FilesDark() || all.length == 0)
+    if (!EditorDark() || all.length == 0)
         return;
     NSColor *ink = [NSColor textColor];
     [storage enumerateAttribute:NSForegroundColorAttributeName inRange:all options:0

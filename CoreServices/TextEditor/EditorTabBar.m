@@ -9,7 +9,7 @@
 
 #import "EditorTabBar.h"
 #import "EditorFormatBar.h"
-#import "FilesColors.h"
+#import "EditorColors.h"
 
 /* AppKit's, for a window that draws its own tabs. */
 extern NSString * const _NSWindowTabsDidChangeNotification;
@@ -30,18 +30,15 @@ static const CGFloat kTabHeight = 30, kTabsLeft = 77 + 10, kTabMin = 72, kTabMax
 
 static NSColor *barColor(void)
 {
-    if (_NSAppearanceThemeActive())
-        return [NSColor windowFrameColor];
-    return FilesDark() ? [NSColor colorWithGenericGamma22White:0.17 alpha:1] : FilesGray(0.82, 1);
+    return [NSColor windowFrameColor];
 }
 
 /* Dark: a light line, which also outlines the tabs not shown. */
 static NSColor *barLineColor(void)
 {
-    if (FilesDark())
-        return _NSAppearanceThemeActive() ? [[NSColor windowFrameColor] blendedColorWithFraction:0.3 ofColor:[NSColor labelColor]]
-                                          : [NSColor colorWithGenericGamma22White:0.42 alpha:1];
-    return _NSAppearanceThemeActive() ? [NSColor separatorColor] : FilesGray(0.74, 1);
+    if (EditorDark())
+        return [[NSColor windowFrameColor] blendedColorWithFraction:0.3 ofColor:[NSColor labelColor]];
+    return [NSColor separatorColor];
 }
 
 static NSArray<NSWindow *> *tabsOf(NSWindow *window)
@@ -170,7 +167,7 @@ static void drawCross(NSRect r, NSColor *color)
 - (void)drawRect:(NSRect)dirty
 {
     NSRect b = [self bounds];
-    BOOL dark = FilesDark();
+    BOOL dark = EditorDark();
     NSColor *text;
 
     if (_selected) {
@@ -262,7 +259,7 @@ static void drawCross(NSRect r, NSColor *color)
 - (void)drawRect:(NSRect)dirty
 {
     NSRect b = [self bounds];
-    BOOL dark = FilesDark();
+    BOOL dark = EditorDark();
     CGFloat split = floor(NSWidth(b) * 0.55);
     NSColor *ink = dark ? [NSColor colorWithGenericGamma22White:0.85 alpha:1] : [NSColor colorWithGenericGamma22White:0.22 alpha:1];
 

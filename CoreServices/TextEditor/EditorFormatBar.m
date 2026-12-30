@@ -5,7 +5,7 @@
  */
 
 #import "EditorFormatBar.h"
-#import "FilesColors.h"
+#import "EditorColors.h"
 
 /* AppKit's (Minkar): a disabled control that keeps its accent, dimmed. */
 @interface NSCell (MinkarAccentWhenDisabled)
@@ -38,7 +38,7 @@ static NSColor *drawingInk;  /* the picture being drawn's, as it was made */
 
 static NSColor *ink(void)
 {
-    NSColor *c = FilesDark() ? [NSColor colorWithGenericGamma22White:0.93 alpha:1] : [NSColor blackColor];
+    NSColor *c = EditorDark() ? [NSColor colorWithGenericGamma22White:0.93 alpha:1] : [NSColor blackColor];
     return inkDimmed ? [c colorWithAlphaComponent:0.35] : c;
 }
 
@@ -52,7 +52,7 @@ static NSImage *picture(NSSize size, void (^draw)(NSRect))
         drawingInk = nil;
         return YES;
     }];
-    [image setTemplate:!FilesDark()];
+    [image setTemplate:!EditorDark()];
     return image;
 }
 
@@ -224,19 +224,15 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
  * opens on the bar), and its line. */
 NSColor *EditorFormatBarColor(void)
 {
-    /* Dark: lighter than the title bar (a theme's frame colour, toward
-       its text), so that the tab shown stands out from the bar. */
-    if (_NSAppearanceThemeActive())
-        return FilesDark() ? [[NSColor windowFrameColor] blendedColorWithFraction:0.12 ofColor:[NSColor labelColor]]
-                           : [NSColor windowBackgroundColor];
-    return FilesDark() ? [NSColor colorWithGenericGamma22White:0.33 alpha:1] : FilesGray(0.95, 1);
+    /* Dark: lighter than the title bar (its colour, toward the text's),
+       so that the tab shown stands out from the bar. */
+    return EditorDark() ? [[NSColor windowFrameColor] blendedColorWithFraction:0.12 ofColor:[NSColor labelColor]]
+                        : [NSColor windowBackgroundColor];
 }
 
 static NSColor *barLineColor(void)
 {
-    if (_NSAppearanceThemeActive())
-        return [NSColor separatorColor];
-    return FilesDark() ? [NSColor colorWithGenericGamma22White:0.12 alpha:1] : FilesGray(0.80, 1);
+    return [NSColor separatorColor];
 }
 
 /* The size: a field to type it in, on a pull-down of the usual sizes, so
