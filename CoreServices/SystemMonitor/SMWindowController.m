@@ -6,7 +6,6 @@
 
 #import "SMWindowController.h"
 #import "SMGraphView.h"
-#import "FilesColors.h"
 #include <signal.h>
 
 @interface NSWindow (MinkarTitlebar)
@@ -67,7 +66,7 @@ static NSArray *columnsForTab(SMTab tab)
     return @[];
 }
 
-/* The bar: Files' grey, and a line under it. */
+/* The bar: the window frame's colour, and a line under it. */
 @interface SMBarView : NSView
 @end
 
@@ -75,13 +74,9 @@ static NSArray *columnsForTab(SMTab tab)
 
 - (void)drawRect:(NSRect)dirty
 {
-    /* With an appearance theme, the theme's title bar and lines. */
-    BOOL theme = _NSAppearanceThemeActive();
-    [(theme ? [NSColor windowFrameColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.17 alpha:1]
-                                                        : FilesGray(0.82, 1)) set];
+    [[NSColor windowFrameColor] set];
     NSRectFill(dirty);
-    [(theme ? [NSColor separatorColor] : FilesDark() ? [NSColor colorWithGenericGamma22White:0.09 alpha:1]
-                                                      : FilesGray(0.74, 1)) set];
+    [[NSColor separatorColor] set];
     NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
 }
 

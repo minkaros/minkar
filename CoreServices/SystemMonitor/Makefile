@@ -10,8 +10,7 @@ APP_INSTALL_DIR = /System/Applications/Utilities
 SRCS =		main.m SMAppDelegate.m SMWindowController.m SMSampler.m SMGraphView.m
 FRAMEWORKS =	Cocoa
 MK_WERROR =	no
-# Files' colors (FilesColors.h), for the bar.
-CFLAGS +=	-I${.CURDIR}/../Files -fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
+CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/SystemMonitorHelp.help \
 		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/SystemMonitor.png
