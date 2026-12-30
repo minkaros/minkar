@@ -5,14 +5,11 @@
  */
 
 #import "TMWindowController.h"
+#import "BarToolbar.h"
 #import "TMPreferences.h"
 #include <pwd.h>
 #include <sys/wait.h>
 #include <unistd.h>
-
-@interface NSWindow (MinkarTitlebar)
-- (void)_setTitlebarHeight:(CGFloat)height;
-@end
 
 /* The window's bar holds its tabs: 36 points, the window's buttons on its
  * left, then the tabs, then a pair of buttons (a new tab, and a menu). */
@@ -383,8 +380,7 @@ static void drawCross(NSRect r, NSColor *color)
     [window setReleasedWhenClosed:NO];
     [window setTitleVisibility:NSWindowTitleHidden];
     [window setTitlebarAppearsTransparent:YES];
-    if ([window respondsToSelector:@selector(_setTitlebarHeight:)])
-        [window _setTitlebarHeight:kBarHeight];
+    BarToolbarSetHeight(window, kBarHeight);
     NSRect bounds = [[window contentView] bounds];
     _tabs = [[NSTabView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(bounds), NSHeight(bounds) - kBarHeight)];
     [_tabs setTabViewType:NSNoTabsNoBorder];

@@ -5,12 +5,9 @@
  */
 
 #import "SMWindowController.h"
+#import "BarToolbar.h"
 #import "SMGraphView.h"
 #include <signal.h>
-
-@interface NSWindow (MinkarTitlebar)
-- (void)_setTitlebarHeight:(CGFloat)height;
-@end
 
 /* The bar (the title bar, with the controls in it) 39 points high, its
    controls 23, as Files' and System Preferences' (decided 20 Dec 2026). */
@@ -105,8 +102,7 @@ static NSArray *columnsForTab(SMTab tab)
        the app's controls in it; the tabs say where one is, so no title. */
     [window setTitleVisibility:NSWindowTitleHidden];
     [window setTitlebarAppearsTransparent:YES];
-    if ([window respondsToSelector:@selector(_setTitlebarHeight:)])
-        [window _setTitlebarHeight:kBarHeight];
+    BarToolbarSetHeight(window, kBarHeight);
 
     /* Kept when closed: the Dock's icon shows it again. */
     [window setReleasedWhenClosed:NO];

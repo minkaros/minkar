@@ -7,10 +7,12 @@
 SUBDIR =
 APP =		Logs
 APP_INSTALL_DIR = /System/Applications/Utilities
-SRCS =		main.m LGAppDelegate.m LGWindowController.m LGLogReader.m
+SRCS =		main.m LGAppDelegate.m LGWindowController.m LGLogReader.m BarToolbar.m
 FRAMEWORKS =	Cocoa
 MK_WERROR =	no
-CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
+# The bar's height (BarToolbar), shared by Atlas's apps.
+.PATH:		${.CURDIR}/../AppsCommon
+CFLAGS +=	-I${.CURDIR}/../AppsCommon -fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/LogsHelp.help \
 		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/Logs.png

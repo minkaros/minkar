@@ -7,10 +7,12 @@
 SUBDIR =
 APP =		SystemMonitor
 APP_INSTALL_DIR = /System/Applications/Utilities
-SRCS =		main.m SMAppDelegate.m SMWindowController.m SMSampler.m SMGraphView.m
+SRCS =		main.m SMAppDelegate.m SMWindowController.m SMSampler.m SMGraphView.m BarToolbar.m
 FRAMEWORKS =	Cocoa
 MK_WERROR =	no
-CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
+# The bar's height (BarToolbar), shared by Atlas's apps.
+.PATH:		${.CURDIR}/../AppsCommon
+CFLAGS +=	-I${.CURDIR}/../AppsCommon -fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/SystemMonitorHelp.help \
 		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/SystemMonitor.png

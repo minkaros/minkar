@@ -15,15 +15,12 @@
  */
 
 #import "EditorDocumentWindow.h"
+#import "BarToolbar.h"
 #import "EditorFormatBar.h"
 #import "EditorTabBar.h"
 #import "EditorColors.h"
 #include <os/log.h>
 #include <string.h>
-
-@interface NSWindow (MinkarTitlebar)
-- (void)_setTitlebarHeight:(CGFloat)height;
-@end
 
 /* The title bar: 39 points, the documents' tabs in it; under it, the
    formatting bar. */
@@ -127,8 +124,7 @@ static NSString *withLF(NSString *text)
     [_window setMinSize:NSMakeSize(320, 160 + kBarsHeight)];
     [_window setTitleVisibility:NSWindowTitleHidden];
     [_window setTitlebarAppearsTransparent:YES];
-    if ([_window respondsToSelector:@selector(_setTitlebarHeight:)])
-        [_window _setTitlebarHeight:kBarHeight];
+    BarToolbarSetHeight(_window, kBarHeight);
     [_window setDelegate:self];
     /* Centered the first time; then where the last window was left
        (moved, resized or closed), as on the reference; steps down and

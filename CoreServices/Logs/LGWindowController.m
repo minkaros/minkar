@@ -5,10 +5,7 @@
  */
 
 #import "LGWindowController.h"
-
-@interface NSWindow (MinkarTitlebar)
-- (void)_setTitlebarHeight:(CGFloat)height;
-@end
+#import "BarToolbar.h"
 
 #define MAX_MESSAGES 50000
 #define SIDEBAR 200
@@ -318,8 +315,7 @@ static NSColor *LGSidebarColor(void)
        the app's controls in it; the source's name says where one is. */
     [window setTitleVisibility:NSWindowTitleHidden];
     [window setTitlebarAppearsTransparent:YES];
-    if ([window respondsToSelector:@selector(_setTitlebarHeight:)])
-        [window _setTitlebarHeight:BAR];
+    BarToolbarSetHeight(window, BAR);
 
     /* Kept when closed: the Dock's icon shows it again. */
     [window setReleasedWhenClosed:NO];

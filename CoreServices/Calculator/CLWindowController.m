@@ -5,6 +5,7 @@
  */
 
 #import "CLWindowController.h"
+#import "BarToolbar.h"
 #import "CLDisplayView.h"
 #import "CLKey.h"
 #import "CLTapeController.h"
@@ -146,10 +147,6 @@ static const CGFloat kRowHeight = 48;
 static const CGFloat kProgrammerRowHeight = 47;
 static const CGFloat kProgrammerBar = 30;
 static const CGFloat kBinaryHeight = 62;
-
-@interface NSWindow (MinkarTitlebar)
-- (void)_setTitlebarHeight:(CGFloat)height;
-@end
 
 /* The case of the app's icon: a light warm grey. */
 static NSColor *topColor(void)
@@ -324,8 +321,7 @@ static NSImage *barSymbol(BOOL history)
         [window setTitle:NSLocalizedString(@"Calculator", nil)];
         [window setTitleVisibility:NSWindowTitleHidden];
         [window setTitlebarAppearsTransparent:YES];
-        if ([window respondsToSelector:@selector(_setTitlebarHeight:)])
-            [window _setTitlebarHeight:kTitleBar];
+        BarToolbarSetHeight(window, kTitleBar);
         /* The icon's light case in either appearance. */
         [window setAppearance:[NSAppearance appearanceNamed:CLCurrentPalette()->dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]];
         [window setReleasedWhenClosed:NO];
