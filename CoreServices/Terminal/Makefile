@@ -11,8 +11,8 @@ SUBDIR =
 APP =		Terminal
 APP_INSTALL_DIR = /System/Applications/Utilities
 
-VTERM_CACHE =	${ROOT_BINARY_DIR:U${.OBJDIR}}/src-cache
-VTERM !=	sh ${ROOT_SOURCE_DIR}/BSD/lib/libdrm/fetch.sh ${.CURDIR}/libvterm/MANIFEST ${VTERM_CACHE}
+VTERM_CACHE ?=	${ROOT_BINARY_DIR:U${.OBJDIR}}/src-cache
+VTERM !=	sh ${.CURDIR}/libvterm/fetch.sh ${VTERM_CACHE}
 VTERM_LICENSES != mkdir -p ${.OBJDIR}/Licenses && cp -f ${VTERM}/LICENSE ${.OBJDIR}/Licenses/libvterm.txt && \
 		echo ${.OBJDIR}/Licenses
 .PATH:		${VTERM}/src
