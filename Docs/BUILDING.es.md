@@ -43,6 +43,17 @@ fuentes (para cambiarlo, o en un anfitrión que su release no cubre), indica una
     sudo env TOOLCHAIN_SOURCE=/ruta/a/minkar-toolchain \
         bmake -m $PWD/BSD/share/mk ONLY_STAGE=Developer Developer
 
+Algunas apps de Atlas también tienen su propio repositorio,
+[minkaros/minkar-apps](https://github.com/minkaros/minkar-apps)
+([Structure.md](Structure.md), paso R4). La fase `Apps` genera el SDK público a partir del
+que se acaba de compilar, descarga el commit que fija `Apps/MANIFEST` y compila sus apps
+solo con ese SDK y el toolchain, sin que vean este árbol (`unshare`, así que la fase
+necesita root, como las demás). Para compilar en su lugar una copia de trabajo y cambiar
+una app:
+
+    sudo env APPS_SOURCE=/ruta/a/minkar-apps \
+        bmake -m $PWD/BSD/share/mk ONLY_STAGE=Apps Apps
+
 ## Requisitos del anfitrión
 
 El anfitrión de referencia es Ubuntu 24.04.5 LTS (x86-64; kernel 6.8,
@@ -208,6 +219,7 @@ TCG.
 | `CoreServices` | 2 min 20 s |
 | `BSD` (WPE WebKit, Mesa, FFmpeg, Ruby, Python, Perl...) | 55 min 12 s |
 | `Frameworks/WebKit` | 7 s (su motor se compila en `BSD`) |
+| `Apps` (desde el 30 dic 2026) | 10 s |
 | `SystemLibrary` | 43 s |
 | Todo lo posterior a `Developer` | 1 h 45 min |
 | La compilación entera desde cero | 1 h 47 min con el toolchain descargado; unas 5 h compilándolo |
@@ -231,7 +243,7 @@ arranca la imagen hasta el gate M2):
 | `libsystem` | `Libraries` | toda biblioteca que carga `/usr/lib` está en la sysroot |
 | `frameworks` | `Frameworks` | lo mismo para los frameworks; sus plists se leen bien |
 | `userland` | `BSD` | lo mismo para las órdenes |
-| `sysapps` | `CoreServices`, `SystemLibrary` | lo mismo para CoreServices; las plists del sistema se leen bien |
+| `sysapps` | `CoreServices`, `Apps`, `SystemLibrary` | lo mismo para CoreServices; las plists del sistema se leen bien |
 
 Las comprobaciones son `tools/check/sysroot-check.py` (enlaces, plists,
 kexts, macho, kernelcache).

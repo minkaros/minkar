@@ -7,7 +7,7 @@ ONLY_STAGE=<stage> <stage>` builds one alone):
 `BSD/hier`, `Developer`, `Kernel`, `Libraries`, `Frameworks`,
 `Kernel/Extensions`, `CoreServices`, `BSD`, `Frameworks/JavaScriptCore`,
 `Frameworks/WebKit`, `Frameworks/SwiftUI`, `Frameworks/Charts`,
-`SystemLibrary`; then `bmake image` makes the disk image.
+`Apps`, `SystemLibrary`; then `bmake image` makes the disk image.
 
 [BUILDING.md](BUILDING.md) says how to build; [ROADMAP.md](ROADMAP.md) what
 is done and what comes next; [Structure.md](Structure.md) which parts are
@@ -87,6 +87,13 @@ The system's services and its desktop, Atlas ([Atlas.md](Atlas.md)):
 * The desktop and its apps: `loginwindow`, `Dock`, `SystemUIServer` (the
   menu bar's extras, notifications), `Files` (the file manager),
   `SystemPreferences`, `Terminal`, `TextEditor`, `SystemMonitor`, `Logs`.
+
+## Apps
+
+Atlas's apps that live in their own repository,
+[minkaros/minkar-apps](https://github.com/minkaros/minkar-apps): `MANIFEST` pins
+its commit and `build.sh` builds it against the public SDK alone
+([Structure.md](Structure.md), R4).
 
 ## BSD
 

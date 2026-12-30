@@ -246,9 +246,11 @@ TARGET_TRIPLE = ${CpuArch}-apple-darwin${DARWIN_MAJOR}
 # Frameworks/JavaScriptCore and Frameworks/WebKit link WPE WebKit, an
 # external library of BSD/lib. Frameworks/SwiftUI comes after WebKit: its
 # engine's AppKit backend imports it; Frameworks/Charts after SwiftUI.
+# Apps builds the applications of other repositories against the public
+# SDK, so it comes after everything that puts something in it.
 SUBDIR ?= BSD/hier .WAIT Developer .WAIT Kernel Libraries Frameworks Kernel/Extensions \
 	CoreServices BSD Frameworks/JavaScriptCore Frameworks/WebKit Frameworks/SwiftUI \
-	Frameworks/Charts SystemLibrary
+	Frameworks/Charts Apps SystemLibrary
 
 # 'bmake ONLY_STAGE=Frameworks Frameworks' builds that stage alone, without
 # walking (and re-checking) the stages before it first.
@@ -315,7 +317,8 @@ efiloader image installer-image release-image boottest boottest-key: .PHONY
 #               Frameworks/JavaScriptCore
 #               Frameworks/WebKit
 #               Frameworks/SwiftUI
-#               Frameworks/Charts SystemLibrary
+#               Frameworks/Charts Apps
+#               SystemLibrary
 #                                            there; the system's plists parse
 LAYERS =		toolchain kernel libsystem frameworks userland sysapps
 LAYER_toolchain =	BSD/hier Developer
@@ -324,7 +327,7 @@ LAYER_libsystem =	Libraries
 LAYER_frameworks =	Frameworks
 LAYER_userland =	BSD
 LAYER_sysapps =		CoreServices Frameworks/JavaScriptCore Frameworks/WebKit \
-			Frameworks/SwiftUI Frameworks/Charts SystemLibrary
+			Frameworks/SwiftUI Frameworks/Charts Apps SystemLibrary
 SYSROOT_CHECK =		python3 -B ${ROOT_SOURCE_DIR}/tools/check/sysroot-check.py \
 			--sysroot ${SYSROOT_DIR} --tools ${TOOLS}
 

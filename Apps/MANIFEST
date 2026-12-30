@@ -1,0 +1,7 @@
+# Atlas's apps that are not part of the core, from a repository of their own
+# (Docs/Structure.md, R4): the commit the image takes. build.sh builds every
+# app that commit has.
+name minkar-apps
+git https://github.com/minkaros/minkar-apps.git
+commit 2b01db91f4fd78c73c1c859a83c63ace6cc34c75
+path *

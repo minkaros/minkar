@@ -207,9 +207,11 @@ hand. Each goes before its app leaves, by the decisions of 2026-12-29 in
 [Decisions.md](Decisions.md). Text Editor's tabs are the one left; what the leaving apps
 share (the bar's height, the icons with their license) is in `CoreServices/AppsCommon`.
 
-**How it is built:** the image pins a commit of the apps' repository and builds it in a
-directory of its own, against the generated `Minkar.sdk` and with the pinned toolchain,
-without access to this tree's headers. When R3 exists, a built artifact pinned by SHA-256
+**How it is built:** `Apps/MANIFEST` pins a commit of the apps' repository, and the `Apps`
+stage builds it in a directory of its own, against the SDK made from the generated
+`Minkar.sdk` (`package.py --directory`) and with the toolchain, in a mount namespace where
+this tree and the build's directory cannot be seen. `APPS_SOURCE` builds a checkout
+instead. Each app's `MANIFEST` says the least SDK it needs, and the build stops below it. When R3 exists, a built artifact pinned by SHA-256
 takes that place.
 
 **The SDK's archive:** `tools/sdk/package.py VERSION SDKROOT TOOLCHAIN OUT` writes

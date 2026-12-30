@@ -40,6 +40,16 @@ for a host its release does not cover), give a checkout of it:
     sudo env TOOLCHAIN_SOURCE=/path/to/minkar-toolchain \
         bmake -m $PWD/BSD/share/mk ONLY_STAGE=Developer Developer
 
+Some of Atlas's apps are in a repository of their own too,
+[minkaros/minkar-apps](https://github.com/minkaros/minkar-apps)
+([Structure.md](Structure.md), step R4). The `Apps` stage makes the public SDK from the
+one just built, fetches the commit `Apps/MANIFEST` pins and builds its apps with that SDK
+and the toolchain alone, with this tree out of their sight (`unshare`, so the stage needs
+root as the rest does). To build a checkout of it instead, to change an app:
+
+    sudo env APPS_SOURCE=/path/to/minkar-apps \
+        bmake -m $PWD/BSD/share/mk ONLY_STAGE=Apps Apps
+
 ## Host requirements
 
 The reference host is Ubuntu 24.04.5 LTS (x86-64; kernel 6.8, clang 18,
@@ -195,6 +205,7 @@ toolchain's two archives already downloaded), with
 | `CoreServices` | 2 min 20 s |
 | `BSD` (WPE WebKit, Mesa, FFmpeg, Ruby, Python, Perl...) | 55 min 12 s |
 | `Frameworks/WebKit` | 7 s (its engine is built in `BSD`) |
+| `Apps` (since 30 Dec 2026) | 10 s |
 | `SystemLibrary` | 43 s |
 | Everything after `Developer` | 1 h 45 min |
 | The whole build from scratch | 1 h 47 min with the toolchain fetched; about 5 h building it |
@@ -218,7 +229,7 @@ image to gate M2):
 | `libsystem` | `Libraries` | every library `/usr/lib` loads is in the sysroot |
 | `frameworks` | `Frameworks` | the same for the frameworks; their plists parse |
 | `userland` | `BSD` | the same for the commands |
-| `sysapps` | `CoreServices`, `SystemLibrary` | the same for CoreServices; the system's plists parse |
+| `sysapps` | `CoreServices`, `Apps`, `SystemLibrary` | the same for CoreServices; the system's plists parse |
 
 The checks are `tools/check/sysroot-check.py` (links, plists, kexts,
 macho, kernelcache).

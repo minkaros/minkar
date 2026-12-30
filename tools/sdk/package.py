@@ -5,6 +5,7 @@
 """The SDK's archive, for building applications outside the tree.
 
   package.py VERSION SDKROOT TOOLCHAIN OUT
+  package.py --directory VERSION SDKROOT TOOLCHAIN OUT
 
 SDKROOT is a build's Minkar.sdk, made from this checkout; TOOLCHAIN the
 Default.xctoolchain it was built with; OUT the directory for the archive.
@@ -31,6 +32,10 @@ resource directory, where the build puts them: their textual interfaces,
 never the compiled modules, which only the compiler that made them reads;
 and what the interfaces need from there (the shims' headers, the API
 notes). minkar.sdk.mk says how the compiler finds them.
+
+With --directory the same content is left in OUT, not archived, from the
+checkout as it is: what Minkar's own build makes its apps with (Apps/). A
+file that did not change keeps its date.
 
 HEAD must be clean, and the archive depends only on the commit: names
 sorted, no owners, the commit's date. tools/check/sdk-check.py reads the
@@ -278,34 +283,56 @@ def manifest(root):
     return '\n'.join(sorted(lines, key=lambda line: line.split(None, 1)[1])) + '\n'
 
 
-def main():
-    if len(sys.argv) != 5:
-        sys.exit('usage: package.py VERSION SDKROOT TOOLCHAIN OUT')
-    version = sys.argv[1]
-    sdkroot, toolchain, out = (os.path.realpath(p) for p in sys.argv[2:])
-    if git('status', '--porcelain'):
-        fail('the checkout has changes')
+def fill(root, version, sdkroot, toolchain, commit):
+    """The SDK's directory, all of it."""
     with open(os.path.join(TOP, 'tools/toolchain/MANIFEST.bin')) as f:
         pinned = re.search(r'^version\s+(\S+)', f.read(), re.M).group(1)
     with open(os.path.join(sdkroot, 'SDKSettings.json')) as f:
         target = re.search(r'"DefaultDeploymentTarget": "([^"]+)"', f.read()).group(1)
+    stage = Stage(sdkroot, toolchain, os.path.join(root, 'Minkar.sdk'))
+    stage.sdk()
+    rules(os.path.join(root, 'mk'))
+    copy(os.path.join(TOP, 'Developer/codesign/codesign.py'), os.path.join(root, 'bin/codesign.py'))
+    for f in ('LICENSE-minkar', 'LICENSE-ravynOS', 'NOTICE', 'TRADEMARKS.md'):
+        copy(os.path.join(TOP, f), os.path.join(root, f))
+    copy(os.path.join(toolchain, 'usr/share/swift/LICENSE.txt'), os.path.join(root, 'LICENSE-swift'))
+    with open(os.path.join(root, 'BUILDINFO'), 'w') as f:
+        f.write('version %s\ncommit %s\ntarget %s\ntoolchain %s\nswift %s\n'
+                % (version, commit, target, pinned, stage.swift_version()))
+    text = manifest(root)
+    with open(os.path.join(root, 'MANIFEST'), 'w') as f:
+        f.write(text)
+
+
+def directory(version, sdkroot, toolchain, out):
+    try:
+        commit = git('rev-parse', 'HEAD') + (' with changes' if git('status', '--porcelain', '-uno') else '')
+    except (OSError, subprocess.CalledProcessError):
+        commit = 'unknown'
+    os.makedirs(out, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(out)) as work:
+        fill(work, version, sdkroot, toolchain, commit)
+        os.chmod(work, 0o755)
+        subprocess.run(['rsync', '-rlc', '--delete', work + '/', out + '/'], check=True)
+
+
+def main():
+    args = sys.argv[1:]
+    unpacked = args[:1] == ['--directory']
+    args = args[unpacked:]
+    if len(args) != 4:
+        sys.exit('usage: package.py [--directory] VERSION SDKROOT TOOLCHAIN OUT')
+    version = args[0]
+    sdkroot, toolchain, out = (os.path.realpath(p) for p in args[1:])
+    if unpacked:
+        return directory(version, sdkroot, toolchain, out)
+    if git('status', '--porcelain'):
+        fail('the checkout has changes')
     os.makedirs(out, exist_ok=True)
     name = 'minkar-sdk-' + version
     with tempfile.TemporaryDirectory() as work:
         root = os.path.join(work, name)
-        stage = Stage(sdkroot, toolchain, os.path.join(root, 'Minkar.sdk'))
-        stage.sdk()
-        rules(os.path.join(root, 'mk'))
-        copy(os.path.join(TOP, 'Developer/codesign/codesign.py'), os.path.join(root, 'bin/codesign.py'))
-        for f in ('LICENSE-minkar', 'LICENSE-ravynOS', 'NOTICE', 'TRADEMARKS.md'):
-            copy(os.path.join(TOP, f), os.path.join(root, f))
-        copy(os.path.join(toolchain, 'usr/share/swift/LICENSE.txt'), os.path.join(root, 'LICENSE-swift'))
-        with open(os.path.join(root, 'BUILDINFO'), 'w') as f:
-            f.write('version %s\ncommit %s\ntarget %s\ntoolchain %s\nswift %s\n'
-                    % (version, git('rev-parse', 'HEAD'), target, pinned, stage.swift_version()))
-        text = manifest(root)
-        with open(os.path.join(root, 'MANIFEST'), 'w') as f:
-            f.write(text)
+        fill(root, version, sdkroot, toolchain, git('rev-parse', 'HEAD'))
         # The same modes whatever the umask.
         for base, _, files in os.walk(root):
             os.chmod(base, 0o755)
