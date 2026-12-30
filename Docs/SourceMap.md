@@ -86,7 +86,7 @@ The system's services and its desktop, Atlas ([Atlas.md](Atlas.md)):
   `fseventsd`, `logd`, `directoryd`, `dirhelper`, `fontcache`.
 * The desktop and its apps: `loginwindow`, `Dock`, `SystemUIServer` (the
   menu bar's extras, notifications), `Files` (the file manager),
-  `SystemPreferences`, `Terminal`, `TextEditor`, `SystemMonitor`, `Logs`.
+  `SystemPreferences`, `Terminal`, `TextEditor`, `SystemMonitor`.
 
 ## Apps
 

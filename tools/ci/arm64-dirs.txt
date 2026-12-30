@@ -147,7 +147,6 @@ CoreServices/iosurfaced
 CoreServices/launchservicesd
 CoreServices/logd
 CoreServices/loginwindow
-CoreServices/Logs
 CoreServices/mediadecoder
 CoreServices/notificationd
 CoreServices/pboard
