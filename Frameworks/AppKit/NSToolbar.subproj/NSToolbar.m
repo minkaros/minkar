@@ -98,6 +98,9 @@ NSString * const NSToolbarChangeAppearanceNotification = @"__NSToolbarChangeAppe
 -(void)dealloc {
    [[NSNotificationCenter defaultCenter] removeObserver:self];
     
+   /* Items and views kept by others do not reach it any more. */
+   [_items makeObjectsPerformSelector:@selector(_setToolbar:) withObject:nil];
+   [_view setToolbar:nil];
    [_identifier release];
    [_items release];
    [_allowedItems release];

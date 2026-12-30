@@ -758,6 +758,11 @@ NSArray *_NSWindowNumbersFromWindowInfo(CFArrayRef info,BOOL allApps) {
     [_title release];
     [_miniwindowTitle release];
     [_miniwindowImage release];
+    /* The toolbar may outlive the window (the application's, or told of
+       another of its identifier's changes): it forgets it. */
+    [_toolbar _setWindow:nil];
+    [_toolbar release];
+    _toolbar=nil;
     [_backgroundView _setWindow:nil];
     [_backgroundView release];
     [_menu release];
