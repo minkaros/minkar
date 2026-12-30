@@ -28,7 +28,7 @@ CFLAGS +=	-I${.CURDIR}/../AppsCommon -fobjc-arc -g -std=gnu17 -Wno-incompatible-
 		-I${VTERM}/include -I${VTERM}/src
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/TerminalHelp.help ${VTERM_LICENSES} \
-		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/Terminal.png
+		${.CURDIR}/../AppsCommon/Icons/Terminal.png
 
 # Optimised: it was built without any -O.
 CFLAGS += -O2

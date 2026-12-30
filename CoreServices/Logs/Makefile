@@ -15,7 +15,7 @@ MK_WERROR =	no
 CFLAGS +=	-I${.CURDIR}/../AppsCommon -fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/LogsHelp.help \
-		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/Logs.png
+		${.CURDIR}/../AppsCommon/Icons/Logs.png
 
 # Optimised: it was built without any -O.
 CFLAGS += -O2

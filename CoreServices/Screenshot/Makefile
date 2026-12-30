@@ -14,6 +14,6 @@ CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-co
 CFLAGS +=	-O2
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/ScreenshotHelp.help \
-		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/Screenshot.png
+		${.CURDIR}/../AppsCommon/Icons/Screenshot.png
 
 .include <minkar.app.mk>

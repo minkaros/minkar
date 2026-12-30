@@ -14,6 +14,6 @@ CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-co
 CFLAGS +=	-O2
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/DocumentViewerHelp.help \
-		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/DocumentViewer.png
+		${.CURDIR}/../AppsCommon/Icons/DocumentViewer.png
 
 .include <minkar.app.mk>

@@ -17,6 +17,6 @@ CFLAGS +=	-I${.CURDIR}/../AppsCommon -fobjc-arc -g -std=gnu17 -Wno-incompatible-
 CFLAGS +=	-O2
 LDFLAGS +=	-lobjc
 RESOURCES =	${.CURDIR}/en.lproj ${.CURDIR}/es.lproj ${.CURDIR}/CalculatorHelp.help \
-		${ROOT_SOURCE_DIR}/SystemLibrary/Icons/png/apps/Calculator.png
+		${.CURDIR}/../AppsCommon/Icons/Calculator.png
 
 .include <minkar.app.mk>
