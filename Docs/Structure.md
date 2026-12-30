@@ -204,7 +204,8 @@ header, which is not in the SDK, and ask AppKit for the active theme by a privat
 function; those four and Calculator set the title bar's height by a private method;
 TextEditor draws its own tabs with private methods; ArchiveManager declares liblzma by
 hand. Each goes before its app leaves, by the decisions of 2026-12-29 in
-[Decisions.md](Decisions.md).
+[Decisions.md](Decisions.md). Text Editor's tabs are the one left; what the leaving apps
+share (the bar's height, the icons with their license) is in `CoreServices/AppsCommon`.
 
 **How it is built:** the image pins a commit of the apps' repository and builds it in a
 directory of its own, against the generated `Minkar.sdk` and with the pinned toolchain,
@@ -218,6 +219,9 @@ rules of applications (`mk/`), the ad hoc signer, a `MANIFEST` with each file's 
 `BUILDINFO`. `tools/check/sdk-check.py --archive` reads it before it is archived: no private
 header, no compiled code, no key, no path of the build host, and every framework's main
 header compiles against it alone. Without `--archive` the same check reads a build's SDK.
+For Swift it holds the textual interfaces of the system's modules, which the published
+toolchain does not have, and `BUILDINFO` says the exact version of Swift they need;
+`tools/check/sdk-swift.sh` builds two minimal applications with them.
 An application's Makefile is the same in and out of the tree; outside,
 `bmake -m <minkar-sdk>/mk TOOLCHAIN=<Default.xctoolchain>` builds it. The archive depends
 only on the commit and the pinned toolchain (and on xz's version, which does not change
