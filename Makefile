@@ -180,9 +180,8 @@ CCACHE_PROG !=		command -v ccache || echo ccache-not-found
 .if !exists(${CCACHE_PROG})
 .error MINKAR_CCACHE=yes: no ccache on the build host (apt install ccache)
 .endif
-# The rest of the toolchain's tools are linked beside the two scripts:
-# CMake looks for install_name_tool, ar, ranlib and the rest in the
-# compiler's directory.
+# The rest of the toolchain's tools are linked beside the two scripts, here
+# and again once the toolchain is fetched (ccache-links.sh says why).
 _CCACHE_BIN =		${ROOT_BINARY_DIR}/ccache-bin
 _CCACHE_SETUP !=	mkdir -p ${_CCACHE_BIN} ${MINKAR_CCACHE_DIR} && \
 	for c in clang clang++; do \
@@ -193,11 +192,7 @@ _CCACHE_SETUP !=	mkdir -p ${_CCACHE_BIN} ${MINKAR_CCACHE_DIR} && \
 		    mv -f ${_CCACHE_BIN}/$$c.new ${_CCACHE_BIN}/$$c; } && \
 		rm -f ${_CCACHE_BIN}/$$c.new; \
 	done; \
-	for t in ${TOOLS}/*; do \
-		n=$${t\#\#*/}; \
-		case $$n in clang|clang++) continue;; esac; \
-		[ -e "$$t" ] && [ ! -e ${_CCACHE_BIN}/$$n ] && ln -s "$$t" ${_CCACHE_BIN}/$$n; \
-	done; echo
+	sh ${.CURDIR}/tools/toolchain/ccache-links.sh ${TOOLS} ${_CCACHE_BIN}; echo
 MINKAR_CC =		${_CCACHE_BIN}/clang
 MINKAR_CXX =		${_CCACHE_BIN}/clang++
 CCACHE_DIR =		${MINKAR_CCACHE_DIR}

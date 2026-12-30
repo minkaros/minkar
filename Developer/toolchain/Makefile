@@ -14,10 +14,16 @@
 all install clean: .PHONY
 	env SOURCE_DATE_EPOCH=$$(git -c safe.directory='*' -C ${TOOLCHAIN_SOURCE} log -1 --format=%ct) \
 	    ${MAKE} -C ${TOOLCHAIN_SOURCE} ${.TARGET}
+.if ${MINKAR_CCACHE:Uno} == "yes"
+	sh ${ROOT_SOURCE_DIR}/tools/toolchain/ccache-links.sh ${TOOLCHAIN}/usr/bin ${MINKAR_CC:H}
+.endif
 .else
 all install: .PHONY
 	sh ${ROOT_SOURCE_DIR}/tools/toolchain/fetch.sh ${TOOLCHAIN} ${LLVM_HOST_DIR} \
 	    ${ROOT_BINARY_DIR}/src-cache > /dev/null
+.if ${MINKAR_CCACHE:Uno} == "yes"
+	sh ${ROOT_SOURCE_DIR}/tools/toolchain/ccache-links.sh ${TOOLCHAIN}/usr/bin ${MINKAR_CC:H}
+.endif
 
 clean: .PHONY
 .endif
