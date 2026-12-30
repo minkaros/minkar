@@ -152,7 +152,6 @@ CoreServices/notificationd
 CoreServices/pboard
 CoreServices/SystemPreferences
 CoreServices/SystemUIServer
-CoreServices/Terminal
 CoreServices/TextEditor
 Frameworks/AddressBook
 Frameworks/AppKit
