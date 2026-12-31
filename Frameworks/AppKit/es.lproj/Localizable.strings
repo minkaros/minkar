@@ -121,6 +121,8 @@
 "Hide Tab Bar" = "Ocultar barra de pestañas";
 "Show Previous Tab" = "Mostrar pestaña anterior";
 "Show Next Tab" = "Mostrar pestaña siguiente";
+"New Tab" = "Nueva pestaña";
+"New Window" = "Ventana nueva";
 "Move Tab to New Window" = "Mover pestaña a una ventana nueva";
 "Merge All Windows" = "Combinar todas las ventanas";
 

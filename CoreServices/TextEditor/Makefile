@@ -9,12 +9,10 @@
 SUBDIR =
 APP =		TextEditor
 APP_INSTALL_DIR = /System/Applications
-SRCS =		main.m EditorDocumentWindow.m EditorFormatBar.m EditorTabBar.m BarToolbar.m
+SRCS =		main.m EditorDocumentWindow.m EditorFormatBar.m
 FRAMEWORKS =	Cocoa
 MK_WERROR =	no
-# The bar's height (BarToolbar), shared by Atlas's apps.
-.PATH:		${.CURDIR}/../AppsCommon
-CFLAGS +=	-I${.CURDIR}/../AppsCommon -fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
+CFLAGS +=	-fobjc-arc -g -std=gnu17 -Wno-incompatible-sysroot -Wno-nullability-completeness
 LDFLAGS +=	-lobjc
 # The Spanish texts (the English ones are the keys).
 # The icon (CFBundleIconFile) is AppsCommon/Icons' (GPL-3).

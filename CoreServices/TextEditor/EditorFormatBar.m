@@ -6,6 +6,7 @@
 
 #import "EditorFormatBar.h"
 #import "EditorColors.h"
+#import <AppKit/MinkarWindowTabs.h>
 
 static const CGFloat kBarHeight = EditorFormatBarHeight, kControlHeight = 23;
 /* A bar of its own, under the title bar's tabs: the controls from its
@@ -208,14 +209,11 @@ static NSString *markerFor(NSInteger kind, NSInteger number)
     }
 }
 
-/* The bar's colour, which the tab shown in the title bar has too (it
- * opens on the bar), and its line. */
-NSColor *EditorFormatBarColor(void)
+/* The bar's colour, which the tab shown in the title bar has too: it opens
+ * on the bar. And its line. */
+static NSColor *barColor(void)
 {
-    /* Dark: lighter than the title bar (its colour, toward the text's),
-       so that the tab shown stands out from the bar. */
-    return EditorDark() ? [[NSColor windowFrameColor] blendedColorWithFraction:0.12 ofColor:[NSColor labelColor]]
-                        : [NSColor windowBackgroundColor];
+    return [NSColor minkarSelectedTabColor];
 }
 
 static NSColor *barLineColor(void)
@@ -437,7 +435,7 @@ static NSColor *barLineColor(void)
 
 - (void)drawRect:(NSRect)dirty
 {
-    [EditorFormatBarColor() set];
+    [barColor() set];
     NSRectFill(dirty);
     [barLineColor() set];
     NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));

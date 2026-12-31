@@ -10,8 +10,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 /* The bar under the title bar's tabs. */
 static const CGFloat EditorFormatBarHeight = 36;
-/* Its colour, the tab shown's too. */
-NSColor *EditorFormatBarColor(void);
 
 /* A 36-point bar under the title bar, with the text's formatting in it: paragraph
  * styles, bold, italic, underline and strikethrough, the text's colour

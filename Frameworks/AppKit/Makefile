@@ -327,6 +327,7 @@ SRCS = \
     NSWindowAnimationContext.m \
     NSWindowController.m \
     NSWindowTabGroup.m \
+    NSWindowTabBar.m \
     NSWindowRestoration.m \
     NSCharacterPalette.m \
     NSWindowScripting.m \
@@ -580,6 +581,7 @@ HEADERS = \
     NSWindowController.h \
     NSWindowTab.h \
     NSWindowTabGroup.h \
+    MinkarWindowTabs.h \
     NSWindowRestoration.h \
     NSWindowScripting.h \
     NSWorkspace.h \
@@ -646,6 +648,7 @@ CFLAGS = -O2 --sysroot=${MINKAR_SDKROOT} -mmacos-version-min=${MACOS_VERSION_MIN
 CFLAGS.NSAccessibilityServer.m = -I${ROOT_SOURCE_DIR}/Frameworks/ApplicationServices
 CFLAGS.NSGestureRecognizer.m = -fobjc-arc
 CFLAGS.NSPressureConfiguration.m = -fobjc-arc
+CFLAGS.NSWindowTabBar.m = -fobjc-arc
 # ICU's line breaking, by its plain names as libicucore exports them.
 CFLAGS.NSTypesetter_concrete.m = -DU_DISABLE_RENAMING=1 \
 	-I${ROOT_SOURCE_DIR}/Libraries/ICU/source/common

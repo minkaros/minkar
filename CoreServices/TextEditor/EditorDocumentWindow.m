@@ -15,16 +15,15 @@
  */
 
 #import "EditorDocumentWindow.h"
-#import "BarToolbar.h"
 #import "EditorFormatBar.h"
-#import "EditorTabBar.h"
 #import "EditorColors.h"
+#import <AppKit/MinkarWindowTabs.h>
 #include <os/log.h>
 #include <string.h>
 
-/* The title bar: 39 points, the documents' tabs in it; under it, the
-   formatting bar. */
-static const CGFloat kBarHeight = EditorTabBarHeight, kBarsHeight = EditorTabBarHeight + EditorFormatBarHeight;
+/* The title bar: 39 points, the documents' tabs in it (AppKit's); under
+   it, the formatting bar. */
+static const CGFloat kBarsHeight = 39 + EditorFormatBarHeight;
 
 @interface EditorDocumentWindow () <NSTextViewDelegate, NSWindowDelegate>
 @end
@@ -33,7 +32,6 @@ static const CGFloat kBarHeight = EditorTabBarHeight, kBarsHeight = EditorTabBar
     NSWindow *_window;
     NSTextView *_text;
     EditorFormatBar *_bar;
-    EditorTabBar *_tabs;
     NSURL *_fileURL;
     NSString *_untitledName;
     NSStringEncoding _encoding;
@@ -122,9 +120,7 @@ static NSString *withLF(NSString *text)
           backing:NSBackingStoreBuffered defer:NO];
     [_window setReleasedWhenClosed:NO];
     [_window setMinSize:NSMakeSize(320, 160 + kBarsHeight)];
-    [_window setTitleVisibility:NSWindowTitleHidden];
-    [_window setTitlebarAppearsTransparent:YES];
-    BarToolbarSetHeight(_window, kBarHeight);
+    [_window setMinkarTabPlacement:MinkarWindowTabPlacementTitleBar];
     [_window setDelegate:self];
     /* Centered the first time; then where the last window was left
        (moved, resized or closed), as on the reference; steps down and
@@ -188,8 +184,6 @@ static NSString *withLF(NSString *text)
     _bar = [[EditorFormatBar alloc] initWithFrame:NSMakeRect(0, NSHeight(bounds) - kBarsHeight, NSWidth(bounds), EditorFormatBarHeight)];
     [content addSubview:_bar];
     [_window setContentView:content];
-    _tabs = [[EditorTabBar alloc] initWithWindow:_window];
-    [content addSubview:_tabs];
     _bar.textView = _text;
     _bar.formattingEnabled = _rich;
     if (!_rich)

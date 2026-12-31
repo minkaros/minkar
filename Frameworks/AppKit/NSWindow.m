@@ -350,6 +350,12 @@ static char            screenUpdatesUntilFlushKey;
 -(BOOL)_updateWSState;
 @end
 
+/* Tabs in the title bar (NSWindowTabGroup.m). */
+@interface NSWindow (NSWindowTabTitleBar)
+-(BOOL)_showsTabsInTitleBar;
+-(NSView *)_tabBarInTitleBar;
+@end
+
 @implementation NSWindow
 
 static char hidesWindowControlsKey;
@@ -2288,6 +2294,9 @@ static char sharingTypeKey;
 
    if([_toolbar _view]!=nil && ![[_toolbar _view] isHidden])
     content.size.height-=[self _toolbarRoomForHeight:[[_toolbar _view] frame].size.height];
+   /* With the tabs in the title bar, it is their height. */
+   if([self _showsTabsInTitleBar])
+    content.size.height=MIN(content.size.height,NSMaxY(frame)-_titlebarHeight-NSMinY(content));
    content.origin.x-=frame.origin.x;
    content.origin.y-=frame.origin.y;
    if(content.size.height<0)
@@ -4554,10 +4563,9 @@ static SLSSheetStyle sheetStyle(void) {
             [(NSMenuItem *)item setHidden:cannot];
         if (cannot)
             return NO;
-        /* A window that shows its tabs in its own title bar always shows
+        /* A window with its tabs in the title bar always shows
            them: no Show or Hide Tab Bar. */
-        if (action == @selector(toggleTabBar:) && [self respondsToSelector:@selector(_drawsOwnTabs)] &&
-            [(id)self _drawsOwnTabs]) {
+        if (action == @selector(toggleTabBar:) && [self _showsTabsInTitleBar]) {
             if ([item isKindOfClass:[NSMenuItem class]])
                 [(NSMenuItem *)item setHidden:YES];
             return NO;
@@ -4668,6 +4676,9 @@ static void slsCollectExcluded(NSView *view, NSSize size, SLSIntRect *rects, uin
                their own clicks; the rest of the bar moves the window. */
             if(_styleMask & NSWindowStyleMaskFullSizeContentView)
                 slsCollectExcluded(_contentView, size, exclude, &excludeCount);
+            /* The tabs in the title bar: over the content, and first. */
+            if([self _tabBarInTitleBar] != nil)
+                slsCollectExcluded([self _tabBarInTitleBar], size, exclude, &excludeCount);
             if(unified)
                 slsCollectExcluded([_toolbar _view], size, exclude, &excludeCount);
         }

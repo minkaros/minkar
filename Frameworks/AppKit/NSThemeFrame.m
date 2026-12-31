@@ -36,11 +36,9 @@ BOOL _NSSystemAppearanceIsDark(void);
 #import <AppKit/NSToolbarView.h>
 #import <AppKit/NSTitlebarAccessoryViewController.h>
 
-/* A window's tab bar (NSWindowTabGroup.m), placed under the title bar and
-   the toolbar, above the content. */
-@interface NSWindowTabBarView : NSView
-@end
-extern const CGFloat NSWindowTabBarHeight;
+/* A window's tab bar (NSWindowTabBar.m), placed under the title bar and
+   the toolbar, above the content; or in the title bar, over it. */
+#import "NSWindowTabBar.h"
 
 /* Tiling (NSWindow.m). */
 @interface NSWindow (NSWindowTiling)
@@ -652,7 +650,8 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
 
 -(void)resizeSubviewsWithOldSize:(NSSize)oldSize {
    NSToolbarView *toolbarView=nil;
-   NSView *contentView=nil,*tabBar=nil;
+   NSView *contentView=nil;
+   NSWindowTabBarView *tabBar=nil;
 
 // tile the subviews, when/if we add titlebars and such do it here
    NSArray *accessories=[[self window] respondsToSelector:@selector(titlebarAccessoryViewControllers)]?
@@ -668,7 +667,7 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
     if([view isKindOfClass:[NSToolbarView class]])
      toolbarView=(NSToolbarView *)view;
     else if([view isKindOfClass:[NSWindowTabBarView class]])
-     tabBar=view;
+     tabBar=(NSWindowTabBarView *)view;
     else if(contentView==nil || view==[[self window] contentView])
      contentView=view;
    }
@@ -727,7 +726,17 @@ static const CGFloat kResizeBand = 5, kResizeCorner = 14;
 
    contentFrame.size.height-=toolbarFrame.size.height;
    }
-   if(tabBar!=nil){
+   if([tabBar inTitleBar]){
+    /* Over the content view, also one set after it (its change of place
+       puts the overlay back in front). */
+    if([_subviews indexOfObjectIdenticalTo:tabBar]<[_subviews indexOfObjectIdenticalTo:contentView]){
+     [[tabBar retain] autorelease];
+     [tabBar removeFromSuperview];
+     [self addSubview:tabBar];
+    }
+    [tabBar setFrame:NSMakeRect(0,NSMaxY([self bounds])-NSWindowTabTitleBarHeight,NSWidth([self bounds]),NSWindowTabTitleBarHeight)];
+   }
+   else if(tabBar!=nil){
     contentFrame.size.height-=NSWindowTabBarHeight;
     [tabBar setFrame:NSMakeRect(contentFrame.origin.x,NSMaxY(contentFrame),contentFrame.size.width,NSWindowTabBarHeight)];
    }

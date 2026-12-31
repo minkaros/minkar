@@ -16,34 +16,19 @@
 
 #import <AppKit/NSWindowTabGroup.h>
 #import <AppKit/NSWindowTab.h>
+#import <AppKit/MinkarWindowTabs.h>
+#import "NSWindowTabBar.h"
 #import <AppKit/NSWindow.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSPanel.h>
 #import <AppKit/NSView.h>
-#import <AppKit/NSColor.h>
-#import <AppKit/NSFont.h>
-#import <AppKit/NSEvent.h>
-#import <AppKit/NSTrackingArea.h>
-#import <AppKit/NSGraphics.h>
-#import <AppKit/NSAttributedString.h>
-#import <AppKit/NSStringDrawing.h>
-#import <AppKit/NSParagraphStyle.h>
-#import <AppKit/NSBezierPath.h>
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 
-static char kTabGroupKey, kTabKey, kTabbingModeKey, kTabbingIdentifierKey, kTabBarKey, kOwnTabsKey;
+static char kTabGroupKey, kTabKey, kTabbingModeKey, kTabbingIdentifierKey, kTabBarKey, kPlacementKey;
 
-/* Posted to a window that draws its tabs itself (-_setDrawsOwnTabs:) when
-   its group, or a tab's title, changes. */
-NSString * const _NSWindowTabsDidChangeNotification=@"_NSWindowTabsDidChangeNotification";
-
-BOOL _NSSystemAppearanceIsDark(void);
 static BOOL canBeTab(NSWindow *window);
 
-/* The tab bar's height, under the title bar (and the toolbar). */
-extern const CGFloat NSWindowTabBarHeight;
-const CGFloat NSWindowTabBarHeight = 25;
 static BOOL allowsAutomaticWindowTabbing = YES;
 /* While the group itself orders its windows in and out. */
 static BOOL switchingTabs;
@@ -53,8 +38,12 @@ static NSWindow *newTabParent;
 
 @interface NSWindow (NSWindowTabbingPrivate)
 -(void)_tabGroupDidChange;
--(NSWindowTabGroup *)_existingTabGroup;
--(BOOL)_drawsOwnTabs;
+@end
+
+/* NSWindow.m: a full-size content view's own title bar. */
+@interface NSWindow (NSWindowTabTitleBar)
+-(void)_setTitlebarHeight:(CGFloat)height;
+-(void)_syncSkyLightDragRegion;
 @end
 
 @interface NSWindowTab ()
@@ -271,328 +260,102 @@ static NSWindow *newTabParent;
 
 @end
 
-/* A window's tab bar: its group's tabs, of one width, the selected one
-   in the title bar's grey and the others darker; a tab's close button at
-   its left, under the pointer; + at the right when something in the
-   responder chain makes a window for a new tab (newWindowForTab:). A
-   click chooses a tab. */
-@interface NSWindowTabBarView : NSView {
-   NSInteger       _hover;
-   NSTrackingArea *_tracking;
-}
-@end
-
-@implementation NSWindowTabBarView
-
-enum { kTabPlusWidth = 28, kTabCloseSize = 16 };
-
--(instancetype)initWithFrame:(NSRect)frame {
-   if((self=[super initWithFrame:frame])!=nil)
-    _hover=-1;
-   return self;
-}
-
--(void)dealloc {
-   [_tracking release];
-   [super dealloc];
-}
-
--(BOOL)isOpaque {
-   return YES;
-}
-
--(BOOL)mouseDownCanMoveWindow {
-   return NO;
-}
-
--(NSArray *)_windows {
-   NSWindowTabGroup *group=[[self window] _existingTabGroup];
-
-   return group!=nil ? [group windows] : ([self window]!=nil ? [NSArray arrayWithObject:[self window]] : [NSArray array]);
-}
-
--(BOOL)_hasPlus {
-   return [NSApp targetForAction:@selector(newWindowForTab:) to:nil from:self]!=nil;
-}
-
-/* Tab i's rect; the tabs share the bar's width but +'s. */
--(NSRect)_tabRect:(NSUInteger)i count:(NSUInteger)count {
-   NSRect  b=[self bounds];
-   CGFloat width=NSWidth(b)-([self _hasPlus] ? kTabPlusWidth : 0);
-   CGFloat x0=floor(width*i/count),x1=floor(width*(i+1)/count);
-
-   return NSMakeRect(x0,0,x1-x0,NSHeight(b));
-}
-
--(NSRect)_closeRectInTab:(NSRect)tab {
-   return NSMakeRect(NSMinX(tab)+6,floor(NSMidY(tab)-kTabCloseSize/2),kTabCloseSize,kTabCloseSize);
-}
-
--(NSRect)_plusRect {
-   NSRect b=[self bounds];
-
-   return NSMakeRect(NSMaxX(b)-kTabPlusWidth,0,kTabPlusWidth,NSHeight(b));
-}
-
--(void)updateTrackingAreas {
-   if(_tracking!=nil){
-    [self removeTrackingArea:_tracking];
-    [_tracking release];
-   }
-   _tracking=[[NSTrackingArea alloc] initWithRect:[self bounds]
-      options:NSTrackingMouseEnteredAndExited|NSTrackingMouseMoved|NSTrackingActiveAlways|NSTrackingInVisibleRect
-      owner:self userInfo:nil];
-   [self addTrackingArea:_tracking];
-   [super updateTrackingAreas];
-}
-
--(NSInteger)_tabAtPoint:(NSPoint)point {
-   NSArray   *windows=[self _windows];
-   NSUInteger count=[windows count];
-
-   for(NSUInteger i=0;i<count;i++)
-    if(NSPointInRect(point,[self _tabRect:i count:count]))
-     return (NSInteger)i;
-   return -1;
-}
-
--(void)mouseMoved:(NSEvent *)event {
-   NSInteger hover=[self _tabAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
-
-   if(hover!=_hover){
-    _hover=hover;
-    [self setNeedsDisplay:YES];
-   }
-}
-
--(void)mouseEntered:(NSEvent *)event {
-   [self mouseMoved:event];
-}
-
--(void)mouseExited:(NSEvent *)event {
-   _hover=-1;
-   [self setNeedsDisplay:YES];
-}
-
--(void)mouseDown:(NSEvent *)event {
-   NSPoint   point=[self convertPoint:[event locationInWindow] fromView:nil];
-   NSArray  *windows=[self _windows];
-   NSInteger i=[self _tabAtPoint:point];
-
-   if([self _hasPlus] && NSPointInRect(point,[self _plusRect])){
-    newTabParent=[self window];
-    [NSApp sendAction:@selector(newWindowForTab:) to:nil from:[self window]];
-    newTabParent=nil;
-    return;
-   }
-   if(i<0)
-    return;
-   NSWindow *window=[windows objectAtIndex:(NSUInteger)i];
-   if([windows count]>1 && NSPointInRect(point,[self _closeRectInTab:[self _tabRect:(NSUInteger)i count:[windows count]]])){
-    [window performClose:self];
-    return;
-   }
-   [window makeKeyAndOrderFront:nil];
-   [self _dragTab:window from:event];
-}
-
-/* The shown window of this app (not the dragged tab's group) whose title
-   bar or tab bar is at a point on the screen. */
--(NSWindow *)_windowToJoinAt:(NSPoint)screenPoint excluding:(NSWindowTabGroup *)group {
-   for(NSWindow *window in [NSApp windows]){
-    NSRect  frame=[window frame];
-    CGFloat bar=22+(objc_getAssociatedObject(window,&kTabBarKey)!=nil ? NSWindowTabBarHeight : 0);
-
-    if(![window isVisible] || [window _existingTabGroup]==group || !canBeTab(window) ||
-       ![[window tabbingIdentifier] isEqualToString:[[self window] tabbingIdentifier]])
-     continue;
-    if(NSPointInRect(screenPoint,NSMakeRect(NSMinX(frame),NSMaxY(frame)-bar,NSWidth(frame),bar)))
-     return window;
-   }
-   return nil;
-}
-
-/* A tab dragged (once the pointer has moved a few points): let go in the
-   bar, it takes the place there; over another window's title bar or tab
-   bar, it joins that window's tabs; elsewhere, it becomes a window of its
-   own, its title bar where it was let go. */
--(void)_dragTab:(NSWindow *)window from:(NSEvent *)down {
-   NSWindow *barWindow=[self window];
-   NSPoint   start=[down locationInWindow],last=start;
-   BOOL      dragged=NO;
-
-   while(YES){
-    NSEvent *event=[NSApp nextEventMatchingMask:NSLeftMouseDraggedMask|NSLeftMouseUpMask
-       untilDate:[NSDate distantFuture] inMode:NSEventTrackingRunLoopMode dequeue:YES];
-
-    last=[event locationInWindow];
-    if(fabs(last.x-start.x)>4 || fabs(last.y-start.y)>4)
-     dragged=YES;
-    if([event type]==NSLeftMouseUp)
-     break;
-   }
-   if(!dragged)
-    return;
-
-   NSWindowTabGroup *group=[window _existingTabGroup];
-   NSPoint           inBar=[self convertPoint:last fromView:nil];
-   NSPoint           onScreen=[barWindow convertPointToScreen:last];
-   NSWindow         *target;
-
-   if(NSPointInRect(inBar,NSInsetRect([self bounds],0,-8))){
-    NSInteger to=[self _tabAtPoint:NSMakePoint(inBar.x,NSMidY([self bounds]))];
-
-    if(to>=0 && group!=nil && [[group windows] objectAtIndex:(NSUInteger)to]!=window){
-     [group _moveWindow:window toIndex:to];
-     [window makeKeyAndOrderFront:nil];
-    }
-    return;
-   }
-   if((target=[self _windowToJoinAt:onScreen excluding:group])!=nil){
-    [[window _existingTabGroup] removeWindow:window];
-    [target addTabbedWindow:window ordered:NSWindowAbove];
-    [window makeKeyAndOrderFront:nil];
-    return;
-   }
-   if([[group windows] count]<2)
-    return;
-   [group removeWindow:window];
-   NSRect frame=[window frame];
-   frame.origin.x=onScreen.x-NSWidth(frame)/2;
-   frame.origin.y=onScreen.y-NSHeight(frame)+11;
-   [window setFrame:frame display:NO];
-   [window makeKeyAndOrderFront:nil];
-}
-
-static void fillGray(CGFloat gray,NSRect rect) {
-   [[NSColor colorWithGenericGamma22White:gray alpha:1] setFill];
-   NSRectFill(rect);
-}
-
--(void)drawRect:(NSRect)rect {
-   BOOL       dark=_NSSystemAppearanceIsDark();
-   NSArray   *windows=[self _windows];
-   NSUInteger count=[windows count];
-   NSWindow  *selected=[[[self window] _existingTabGroup] selectedWindow] ?: [self window];
-   CGFloat    frameGray=dark ? 0.176 : 0.8, barGray=dark ? 0.12 : 0.70, lineGray=dark ? 0.08 : 0.60;
-   NSMutableParagraphStyle *style=[[[NSMutableParagraphStyle alloc] init] autorelease];
-
-   [style setAlignment:NSCenterTextAlignment];
-   [style setLineBreakMode:NSLineBreakByTruncatingTail];
-   fillGray(barGray,[self bounds]);
-   for(NSUInteger i=0;i<count;i++){
-    NSWindow *window=[windows objectAtIndex:i];
-    NSRect    tab=[self _tabRect:i count:count];
-    BOOL      chosen=(window==selected);
-
-    if(chosen)
-     fillGray(frameGray,tab);
-    else if((NSInteger)i==_hover)
-     fillGray(dark ? 0.15 : 0.74,tab);
-    if(i>0)
-     fillGray(lineGray,NSMakeRect(NSMinX(tab),0,1,NSHeight(tab)));
-    NSDictionary *attributes=@{
-       NSFontAttributeName:[NSFont systemFontOfSize:12],
-       NSForegroundColorAttributeName:[NSColor colorWithGenericGamma22White:(dark ? (chosen ? 0.92 : 0.60) : (chosen ? 0.10 : 0.35)) alpha:1],
-       NSParagraphStyleAttributeName:style };
-    NSString *title=[[window tab] title] ?: @"";
-    NSSize    size=[title sizeWithAttributes:attributes];
-    NSRect    titleRect=NSInsetRect(tab,kTabCloseSize+10,0);
-
-    titleRect.origin.y=floor(NSMidY(tab)-size.height/2);
-    titleRect.size.height=size.height;
-    [title drawInRect:titleRect withAttributes:attributes];
-    if(count>1 && (NSInteger)i==_hover){
-     NSRect     close=NSInsetRect([self _closeRectInTab:tab],4,4);
-     NSBezierPath *path=[NSBezierPath bezierPath];
-
-     [path moveToPoint:close.origin];
-     [path lineToPoint:NSMakePoint(NSMaxX(close),NSMaxY(close))];
-     [path moveToPoint:NSMakePoint(NSMinX(close),NSMaxY(close))];
-     [path lineToPoint:NSMakePoint(NSMaxX(close),NSMinY(close))];
-     [path setLineWidth:1.5];
-     [[NSColor colorWithGenericGamma22White:(dark ? 0.75 : 0.30) alpha:1] setStroke];
-     [path stroke];
-    }
-   }
-   if([self _hasPlus]){
-    NSRect        plus=[self _plusRect];
-    NSBezierPath *path=[NSBezierPath bezierPath];
-
-    fillGray(lineGray,NSMakeRect(NSMinX(plus),0,1,NSHeight(plus)));
-    [path moveToPoint:NSMakePoint(NSMidX(plus)-5,NSMidY(plus))];
-    [path lineToPoint:NSMakePoint(NSMidX(plus)+5,NSMidY(plus))];
-    [path moveToPoint:NSMakePoint(NSMidX(plus),NSMidY(plus)-5)];
-    [path lineToPoint:NSMakePoint(NSMidX(plus),NSMidY(plus)+5)];
-    [path setLineWidth:1.5];
-    [[NSColor colorWithGenericGamma22White:(dark ? 0.75 : 0.30) alpha:1] setStroke];
-    [path stroke];
-   }
-   /* Its bottom edge, against the content. */
-   fillGray(lineGray,NSMakeRect(0,0,NSWidth([self bounds]),1));
-}
-
-@end
-
 @implementation NSWindow (NSWindowTabbingPrivate)
 
 -(NSWindowTabGroup *)_existingTabGroup {
    return objc_getAssociatedObject(self,&kTabGroupKey);
 }
 
-/* Its group changed: the tab bar shown or taken away (the window grows,
-   downwards, by its height, or shrinks: the content keeps its size), and
-   redrawn. */
+/* Its group changed: the bar shows the tabs again. The strip is shown or
+   taken away (the window grows, downwards, by its height, or shrinks: the
+   content keeps its size); tabs in the title bar are always there. */
 -(void)_tabGroupDidChange {
-   NSWindowTabGroup  *group=[self _existingTabGroup];
+   NSWindowTabGroup   *group=[self _existingTabGroup];
    NSWindowTabBarView *bar=objc_getAssociatedObject(self,&kTabBarKey);
-   BOOL show=([self styleMask]&NSWindowStyleMaskTitled) && ![self isSheet] && [group isTabBarVisible] && ![self _drawsOwnTabs];
+   BOOL    inTitleBar=[self _showsTabsInTitleBar];
+   BOOL    show=([self styleMask]&NSWindowStyleMaskTitled) && ![self isSheet] && (inTitleBar || [group isTabBarVisible]);
    NSView *frameView=[[self contentView] superview];
+   NSRect  frame=[self frame];
 
-   if(show && bar==nil){
-    NSRect frame=[self frame];
-
-    bar=[[[NSWindowTabBarView alloc] initWithFrame:NSMakeRect(0,0,NSWidth(frame),NSWindowTabBarHeight)] autorelease];
-    objc_setAssociatedObject(self,&kTabBarKey,bar,OBJC_ASSOCIATION_RETAIN);
-    [frameView addSubview:bar];
-    frame.origin.y-=NSWindowTabBarHeight;
-    frame.size.height+=NSWindowTabBarHeight;
-    [self setFrame:frame display:[self isVisible]];
-   }
-   else if(!show && bar!=nil){
-    NSRect frame=[self frame];
+   if(bar!=nil && (!show || [bar inTitleBar]!=inTitleBar)){
+    BOOL strip=![bar inTitleBar];
 
     [bar removeFromSuperview];
     objc_setAssociatedObject(self,&kTabBarKey,nil,OBJC_ASSOCIATION_RETAIN);
     bar=nil;
-    frame.origin.y+=NSWindowTabBarHeight;
-    frame.size.height-=NSWindowTabBarHeight;
-    [self setFrame:frame display:[self isVisible]];
+    if(strip){
+     frame.origin.y+=NSWindowTabBarHeight;
+     frame.size.height-=NSWindowTabBarHeight;
+     [self setFrame:frame display:[self isVisible]];
+    }
+   }
+   if(show && bar==nil){
+    bar=[[[NSWindowTabBarView alloc] initWithFrame:NSMakeRect(0,0,NSWidth(frame),
+       inTitleBar ? NSWindowTabTitleBarHeight : NSWindowTabBarHeight)] autorelease];
+    [bar setInTitleBar:inTitleBar];
+    objc_setAssociatedObject(self,&kTabBarKey,bar,OBJC_ASSOCIATION_RETAIN);
+    [frameView addSubview:bar];
+    if(!inTitleBar){
+     frame.origin.y-=NSWindowTabBarHeight;
+     frame.size.height+=NSWindowTabBarHeight;
+     [self setFrame:frame display:[self isVisible]];
+    }
    }
    [frameView resizeSubviewsWithOldSize:[frameView frame].size];
-   [bar setNeedsDisplay:YES];
-   if([self _drawsOwnTabs])
-    [[NSNotificationCenter defaultCenter] postNotificationName:_NSWindowTabsDidChangeNotification object:self];
+   [bar reloadTabs];
+   /* The tabs in the title bar take their own clicks. */
+   if(inTitleBar)
+    [self _syncSkyLightDragRegion];
 }
 
-/* A window that shows its group's tabs in its own title bar (Atlas's
-   Text Editor): AppKit's tab bar is not added to it, and it is told when
-   its tabs change. */
--(BOOL)_drawsOwnTabs {
-   return [objc_getAssociatedObject(self,&kOwnTabsKey) boolValue];
+-(BOOL)_showsTabsInTitleBar {
+   return [objc_getAssociatedObject(self,&kPlacementKey) integerValue]==MinkarWindowTabPlacementTitleBar;
 }
 
--(void)_setDrawsOwnTabs:(BOOL)flag {
-   objc_setAssociatedObject(self,&kOwnTabsKey,flag ? @YES : nil,OBJC_ASSOCIATION_RETAIN);
-   [self _tabGroupDidChange];
+-(NSView *)_tabBarInTitleBar {
+   return [self _showsTabsInTitleBar] ? objc_getAssociatedObject(self,&kTabBarKey) : nil;
 }
 
-/* What the tab bar's + does, for a window's own bar: a new window from the
-   responder chain (newWindowForTab:), as this window's new tab. */
+-(BOOL)_canBeTab {
+   return canBeTab(self);
+}
+
+-(CGFloat)_tabDropHeight {
+   if([self _showsTabsInTitleBar])
+    return NSWindowTabTitleBarHeight;
+   return 22+(objc_getAssociatedObject(self,&kTabBarKey)!=nil ? NSWindowTabBarHeight : 0);
+}
+
 -(void)_newTabFromBar {
    newTabParent=self;
    [NSApp sendAction:@selector(newWindowForTab:) to:nil from:self];
    newTabParent=nil;
+}
+
+@end
+
+@implementation NSWindow (MinkarWindowTabs)
+
+-(MinkarWindowTabPlacement)minkarTabPlacement {
+   return (MinkarWindowTabPlacement)[objc_getAssociatedObject(self,&kPlacementKey) integerValue];
+}
+
+/* The title bar's tabs lie over a full-size content view, in the place of
+   the title. */
+-(void)setMinkarTabPlacement:(MinkarWindowTabPlacement)placement {
+   if(placement==[self minkarTabPlacement])
+    return;
+   objc_setAssociatedObject(self,&kPlacementKey,[NSNumber numberWithInteger:placement],OBJC_ASSOCIATION_RETAIN);
+   if(placement==MinkarWindowTabPlacementTitleBar){
+    [self setStyleMask:[self styleMask]|NSWindowStyleMaskFullSizeContentView];
+    [self setTitleVisibility:NSWindowTitleHidden];
+    [self _setTitlebarHeight:NSWindowTabTitleBarHeight];
+   }
+   else {
+    [self _setTitlebarHeight:0];
+    [self setTitleVisibility:NSWindowTitleVisible];
+   }
+   [self _tabGroupDidChange];
 }
 
 @end
@@ -742,11 +505,8 @@ void _NSWindowTabTitleDidChange(NSWindow *window);
 /* From -[NSWindow setTitle:]: its tab's title, in every tab bar of its
    group. */
 void _NSWindowTabTitleDidChange(NSWindow *window) {
-   for(NSWindow *tabbed in [window tabbedWindows] ?: @[ window ]){
-    [objc_getAssociatedObject(tabbed,&kTabBarKey) setNeedsDisplay:YES];
-    if([tabbed _drawsOwnTabs])
-     [[NSNotificationCenter defaultCenter] postNotificationName:_NSWindowTabsDidChangeNotification object:tabbed];
-   }
+   for(NSWindow *tabbed in [window tabbedWindows] ?: @[ window ])
+    [(NSWindowTabBarView *)objc_getAssociatedObject(tabbed,&kTabBarKey) reloadTabs];
 }
 
 /* A window that becomes a tab by itself as it appears: a document window
