@@ -42,6 +42,7 @@
 #include <os/log_private.h>
 #include <libkern/section_keywords.h>
 #include <kern/processor.h>
+#include <kern/thread.h>
 #include <kern/clock.h>
 #include <mach/clock_types.h>
 
@@ -152,6 +153,19 @@ kprintf(const char *fmt, ...)
 		boolean_t early = FALSE;
 		uint64_t gsbase = rdmsr64(MSR_IA32_GS_BASE);
 		if (gsbase == EARLY_GSBASE_MAGIC || gsbase == 0) {
+			early = TRUE;
+		}
+		/*
+		 * Minkar: a secondary processor starting up has its number
+		 * where its current thread will be (cpu_data_alloc), and the
+		 * console's lock reads the thread: its fault took another, with
+		 * no end, until the stack went through the kernel's data. With
+		 * kprintf_console=1 its messages go to the serial port until
+		 * its first thread runs.
+		 */
+		if (!early && PE_kputc == console_write_unbuffered &&
+		    cpu_number() != 0 &&
+		    (uintptr_t)current_thread() == (uintptr_t)cpu_number()) {
 			early = TRUE;
 		}
 		/* If PE_kputc has not yet been initialized, don't
