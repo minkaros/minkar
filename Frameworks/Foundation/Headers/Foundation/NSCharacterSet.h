@@ -12,7 +12,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 @class NSData;
 
-@interface NSCharacterSet : NSObject <NSCopying, NSMutableCopying, NSCoding>
+@interface NSCharacterSet : NSObject <NSCopying, NSMutableCopying, NSSecureCoding>
 
 + (instancetype)characterSetWithBitmapRepresentation:(NSData *)data;
 + (instancetype)characterSetWithCharactersInString:(NSString *)string;

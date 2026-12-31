@@ -10,6 +10,11 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSData.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSMapTable.h>
+#import <Foundation/NSCoder.h>
+#import <Foundation/NSDictionary.h>
+#import <Foundation/NSError.h>
+#import <Foundation/NSException.h>
+#import <Foundation/FoundationErrors.h>
 #import <Foundation/NSAutoreleasePool-private.h>
 #import <Foundation/NSRaise.h>
 #import <CoreFoundation/CFCharacterSet.h>
@@ -47,18 +52,74 @@ static NSMapTable *nameToSet=NULL;
    return [[NSMutableCharacterSet_bitmap allocWithZone:NULL] initWithCharacterSet:self];
 }
 
+/* The archive holds the set's bitmap, in the format the documentation of
+   bitmapRepresentation gives: 8192 bytes for the basic plane, then for each
+   other plane with members its number, 1 to 16, and its 8192 bytes.
+
+   MINKAR-INTERFACE-UNSOURCED: the key the bitmap is archived under; the
+   tree did not archive character sets and no public source gives the
+   reference's key, so it holds its own name. */
+static NSString * const NSCharacterSetBitmapKey=@"NSCharacterSetBitmapRepresentation";
+
+#define PLANE_SIZE 8192
+
+static BOOL isBitmapRepresentation(NSData *data){
+   const uint8_t *bytes=[data bytes];
+   NSUInteger     length=[data length],at;
+   int            last=0;
+
+   if(length<PLANE_SIZE || (length-PLANE_SIZE)%(PLANE_SIZE+1)!=0)
+    return NO;
+   for(at=PLANE_SIZE;at<length;at+=PLANE_SIZE+1){
+    if(bytes[at]<=last || bytes[at]>16)
+     return NO;
+    last=bytes[at];
+   }
+   return YES;
+}
+
++(BOOL)supportsSecureCoding {
+   return YES;
+}
+
 -(Class)classForCoder {
-   NSUnimplementedMethod();
-   return Nil;
+   return [self isKindOfClass:[NSMutableCharacterSet class]]?[NSMutableCharacterSet class]:[NSCharacterSet class];
 }
 
 -initWithCoder:(NSCoder *)coder {
-   NSUnimplementedMethod();
-   return self;
+   BOOL            mutable=[self isKindOfClass:[NSMutableCharacterSet class]];
+   NSData         *bitmap;
+   NSCharacterSet *set;
+
+   [self release];
+   if(![coder allowsKeyedCoding]){
+    [NSException raise:NSInvalidArgumentException format:@"NSCharacterSet can not initWithCoder:%@",[coder class]];
+    return nil;
+   }
+   bitmap=[coder decodeObjectOfClass:[NSData class] forKey:NSCharacterSetBitmapKey];
+   if(![bitmap isKindOfClass:[NSData class]] || !isBitmapRepresentation(bitmap)){
+    if([coder requiresSecureCoding] || [coder decodingFailurePolicy]==NSDecodingFailurePolicySetErrorAndReturn)
+     [coder failWithError:[NSError errorWithDomain:NSCocoaErrorDomain code:NSCoderReadCorruptError
+       userInfo:[NSDictionary dictionaryWithObject:@"The character set could not be read" forKey:NSDebugDescriptionErrorKey]]];
+    return nil;
+   }
+   if([bitmap length]==PLANE_SIZE)
+    return [[(mutable?[NSMutableCharacterSet class]:[NSCharacterSet class]) characterSetWithBitmapRepresentation:bitmap] retain];
+   /* The sets here hold the basic plane only; CoreFoundation's, all. */
+   set=(NSCharacterSet *)CFCharacterSetCreateWithBitmapRepresentation(NULL,(CFDataRef)bitmap);
+   if(mutable){
+    NSCharacterSet *copy=(NSCharacterSet *)CFCharacterSetCreateMutableCopy(NULL,(CFCharacterSetRef)set);
+
+    CFRelease((CFTypeRef)set);
+    set=copy;
+   }
+   return (id)set;
 }
 
 -(void)encodeWithCoder:(NSCoder *)coder {
-   NSUnimplementedMethod();
+   if(![coder allowsKeyedCoding])
+    [NSException raise:NSInvalidArgumentException format:@"%@ can not encodeWithCoder:%@",[self class],[coder class]];
+   [coder encodeObject:[self bitmapRepresentation] forKey:NSCharacterSetBitmapKey];
 }
 
 +characterSetWithBitmapRepresentation:(NSData *)data {
