@@ -57,6 +57,15 @@ code marks it `// SHORTCUT(<milestone>):`.
   Commits `5df27e98a3`, `ee0df3805c`, `1330f47c00`, `365e1c640a`, `20a1f83269`,
   `491aecf428`, `be6dbb8e77`, `45eab0fd8c`, `9f1ad5f1ab`, `a7f19282f6`. The panels' bar
   leaves an app's accessory view as the app made it (test `appkit-panel-accessory`).
+- **Window tabs** (the maintainer's choice, 31 Dec 2026). AppKit draws them, the same in
+  every app (`NSWindowTabBar.m`): the selected tab opens on the bar under it, in its color,
+  with a 2-point line of the accent color along its top (a lighter one in the dark
+  appearance); the others are their title alone, with a box while the pointer is over them.
+  The selected tab and the one under the pointer show the cross that closes them; the
+  middle button does too. A 25-point strip under the title bar and the toolbar; or, for a
+  window that asks for it (`minkarTabPlacement`, `MinkarWindowTabs.h`), the 39-point title
+  bar, as in Text Editor, with a page beside each title and a menu beside the +. Test
+  `window-tabs-look`.
 - **Cursors.** Atlas's own (`SystemLibrary/Cursors/gen-cursors.py`, drawn from their
   geometry when the system is built): black glyphs outlined in white with a soft shadow,
   the hands white outlined in black, colored badges for copy, link, help and not allowed,
@@ -520,7 +529,7 @@ app.
 
 The system adds items to every app's menus. W0–W3 are part of Minkar 19.6.0.
 
-- [x] **W0 — Window tabs:** the tab bar, the Window menu's tab items, Prefer tabs (tests `appkit-window-tabs`, `text-editor-tabs`). Not yet: Show All Tabs.
+- [x] **W0 — Window tabs:** the tab bar, the Window menu's tab items, Prefer tabs (tests `appkit-window-tabs`, `text-editor-tabs`, `window-tabs-look`). Not yet: Show All Tabs.
 - [x] **W1 — Tiling:** the Window menu's items, the zoom button's menu (test `window-tiling`). Not yet: the other half's window, the divider (they need spaces).
 - [x] **W2 — Window restoration:** Quit and Keep Windows, restoration classes at launch (test `text-editor-restore`). Not yet: saving while running, NSDocument's own.
 - [x] **W3 — Emoji & Symbols:** the Edit menu's item and the Characters panel, Noto Emoji in one color (test `text-editor-characters`). Not yet: color emoji, sequences.

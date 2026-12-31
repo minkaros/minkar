@@ -204,7 +204,7 @@ header, which is not in the SDK, and ask AppKit for the active theme by a privat
 function; those four and Calculator set the title bar's height by a private method;
 TextEditor draws its own tabs with private methods; ArchiveManager declares liblzma by
 hand. Each goes before its app leaves, by the decisions of 2026-12-29 in
-[Decisions.md](Decisions.md). Text Editor's tabs are the one left; what the leaving apps
+[Decisions.md](Decisions.md). None is left since Text Editor's tabs are AppKit's; what the apps
 share (the bar's height, the icons with their license) is in `CoreServices/AppsCommon`,
 which since 2026-12-30 is a frozen copy of `minkar-apps`' for the apps still here: it is
 edited there, and leaves with the last app.
@@ -233,7 +233,7 @@ the content).
 
 **What has moved:** System Information, the pilot; Image Viewer, Document Viewer, Screenshot
 and Disks; Calculator and Archive Manager; Logs and System Monitor;
-Terminal (30 Dec 2026). Text Editor goes once its tabs are closed.
+Terminal (30 Dec 2026). Text Editor's tabs are AppKit's since 31 Dec 2026: it is the one left to go.
 
 **How it is undone:** each app has a commit of its own in each repository. Revert the one that
 brought it to `minkar-apps`, pin that in `Apps/MANIFEST`, and revert here the one that removed
