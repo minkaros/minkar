@@ -31,8 +31,11 @@
 // kept for callers that read or set them; NSHashTable works from the
 // options.
 
-#import <Foundation/NSPointerFunctions.h>
+#import "NSPointerFunctions-Private.h"
+#import <Foundation/NSString.h>
 #import <Foundation/NSZone.h>
+#include <stdlib.h>
+#include <string.h>
 
 @implementation NSPointerFunctions {
     NSPointerFunctionsOptions _options;
@@ -86,4 +89,105 @@
     return _options;
 }
 
+- (BOOL)_handleItems {
+    NSUInteger personality = _options & 0xff00;
+
+    return _hashFunction != NULL || _isEqualFunction != NULL || _descriptionFunction != NULL ||
+        _relinquishFunction != NULL || _acquireFunction != NULL || (_options & 0xff) == NSPointerFunctionsMallocMemory ||
+        personality == NSPointerFunctionsStructPersonality || personality == NSPointerFunctionsCStringPersonality;
+}
+
 @end
+
+/* ---- For the collections ------------------------------------------------- */
+
+static BOOL holdsObjects(NSPointerFunctionsOptions o) {
+    NSUInteger memory = o & 0xff, personality = o & 0xff00;
+
+    return memory == NSPointerFunctionsStrongMemory && (personality == NSPointerFunctionsObjectPersonality ||
+        personality == NSPointerFunctionsObjectPointerPersonality);
+}
+
+/* An item's bytes; 0 when nothing says how many it has. */
+static NSUInteger itemSize(NSPointerFunctions *f, const void *item) {
+    if (item == NULL)
+        return 0;
+    if (f.sizeFunction != NULL)
+        return f.sizeFunction(item);
+    return ([f _options] & 0xff00) == NSPointerFunctionsCStringPersonality ? strlen(item) + 1 : 0;
+}
+
+void *_NSPointerFunctionsAcquire(NSPointerFunctions *f, const void *item) {
+    NSPointerFunctionsOptions o = [f _options];
+    BOOL copies = (o & NSPointerFunctionsCopyIn) != 0;
+    NSUInteger size;
+
+    if (item == NULL)
+        return NULL;
+    if (f.acquireFunction != NULL)
+        return f.acquireFunction(item, f.sizeFunction, copies);
+    if (holdsObjects(o))
+        return copies ? [(id)item copy] : [(id)item retain];
+    if (copies && (o & 0xff) == NSPointerFunctionsMallocMemory && (size = itemSize(f, item)) > 0) {
+        void *copy = malloc(size);
+
+        if (copy != NULL)
+            memcpy(copy, item, size);
+        return copy;
+    }
+    return (void *)item;
+}
+
+void _NSPointerFunctionsRelinquish(NSPointerFunctions *f, void *item) {
+    NSPointerFunctionsOptions o = [f _options];
+
+    if (item == NULL)
+        return;
+    if (f.relinquishFunction != NULL)
+        f.relinquishFunction(item, f.sizeFunction);
+    else if (holdsObjects(o))
+        [(id)item release];
+    /* Malloc memory is the collection's: given to it, or its copy. An item
+       to copy whose size nothing says was not copied, and is not its own. */
+    else if ((o & 0xff) == NSPointerFunctionsMallocMemory &&
+             (!(o & NSPointerFunctionsCopyIn) || f.acquireFunction != NULL || itemSize(f, item) > 0))
+        free(item);
+}
+
+NSUInteger _NSPointerFunctionsHash(NSPointerFunctions *f, const void *item) {
+    NSUInteger size, hash = 5381;
+
+    if (f.hashFunction != NULL)
+        return f.hashFunction(item, f.sizeFunction);
+    if (([f _options] & 0xff00) == NSPointerFunctionsObjectPersonality)
+        return [(id)item hash];
+    if ((size = itemSize(f, item)) == 0)
+        return (NSUInteger)item >> 5;
+    for (NSUInteger i = 0; i < size; i++)
+        hash = hash * 33 + ((const unsigned char *)item)[i];
+    return hash;
+}
+
+BOOL _NSPointerFunctionsEqual(NSPointerFunctions *f, const void *a, const void *b) {
+    NSUInteger size;
+
+    if (f.isEqualFunction != NULL)
+        return f.isEqualFunction(a, b, f.sizeFunction);
+    if (a == b)
+        return YES;
+    if (([f _options] & 0xff00) == NSPointerFunctionsObjectPersonality)
+        return [(id)a isEqual:(id)b];
+    return (size = itemSize(f, a)) > 0 && size == itemSize(f, b) && memcmp(a, b, size) == 0;
+}
+
+NSString *_NSPointerFunctionsDescribe(NSPointerFunctions *f, const void *item) {
+    NSUInteger personality = [f _options] & 0xff00;
+
+    if (f.descriptionFunction != NULL)
+        return f.descriptionFunction(item);
+    if (personality == NSPointerFunctionsObjectPersonality || personality == NSPointerFunctionsObjectPointerPersonality)
+        return [(id)item description];
+    if (personality == NSPointerFunctionsCStringPersonality && item != NULL)
+        return [NSString stringWithUTF8String:item];
+    return nil;
+}

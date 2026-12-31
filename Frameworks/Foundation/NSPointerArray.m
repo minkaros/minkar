@@ -35,6 +35,7 @@
 // as they are.
 
 #import <Foundation/NSPointerArray.h>
+#import "NSPointerFunctions-Private.h"
 #import <Foundation/NSArray.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSException.h>
@@ -56,28 +57,32 @@ OBJC_EXPORT void objc_destroyWeak(id *location);
     NSUInteger _count;
     NSUInteger _capacity;
     unsigned long _mutations;
+    NSPointerFunctions *_functions;     // for items that are not objects, or an app's own functions; else nil
 }
 
 - (instancetype)initWithOptions:(NSPointerFunctionsOptions)options {
+    return [self initWithPointerFunctions:[NSPointerFunctions pointerFunctionsWithOptions:options]];
+}
+
+- (instancetype)initWithPointerFunctions:(NSPointerFunctions *)functions {
     if ((self = [super init]) != nil) {
+        NSPointerFunctionsOptions options = functions != nil ? [functions _options] : NSPointerFunctionsStrongMemory;
         NSUInteger memory = options & 0xff, personality = options & 0xff00;
 
         _options = options;
-        _weak = (memory == NSPointerFunctionsWeakMemory || memory == NSPointerFunctionsZeroingWeakMemory);
+        _weak = memory == NSPointerFunctionsWeakMemory || memory == NSPointerFunctionsZeroingWeakMemory ||
+            [functions usesWeakReadAndWriteBarriers];
         _objects = memory == NSPointerFunctionsStrongMemory &&
             (personality == NSPointerFunctionsObjectPersonality ||
              personality == NSPointerFunctionsObjectPointerPersonality);
+        if (!_weak && [functions _handleItems])
+            _functions = [functions copy];
     }
     return self;
 }
 
 - (instancetype)init {
     return [self initWithOptions:NSPointerFunctionsStrongMemory];
-}
-
-- (instancetype)initWithPointerFunctions:(NSPointerFunctions *)functions {
-    return [self initWithOptions:[functions usesWeakReadAndWriteBarriers]
-        ? NSPointerFunctionsWeakMemory : NSPointerFunctionsStrongMemory];
 }
 
 + (NSPointerArray *)pointerArrayWithOptions:(NSPointerFunctionsOptions)options {
@@ -109,6 +114,8 @@ static void fillSlot(NSPointerArray *self, NSUInteger i, void *item) {
     if (self->_weak) {
         self->_slots[i] = NULL;
         objc_storeWeak((id *)&self->_slots[i], (id)item);
+    } else if (self->_functions != nil) {
+        self->_slots[i] = _NSPointerFunctionsAcquire(self->_functions, item);
     } else {
         if (self->_objects && item != NULL)
             [(id)item retain];
@@ -120,6 +127,8 @@ static void fillSlot(NSPointerArray *self, NSUInteger i, void *item) {
 static void clearSlot(NSPointerArray *self, NSUInteger i) {
     if (self->_weak)
         objc_destroyWeak((id *)&self->_slots[i]);
+    else if (self->_functions != nil)
+        _NSPointerFunctionsRelinquish(self->_functions, self->_slots[i]);
     else if (self->_objects && self->_slots[i] != NULL)
         [(id)self->_slots[i] release];
     self->_slots[i] = NULL;
@@ -160,11 +169,12 @@ static void checkIndex(NSPointerArray *self, NSUInteger index, NSUInteger limit,
     for (NSUInteger i = 0; i < _count; i++)
         clearSlot(self, i);
     free(_slots);
+    [_functions release];
     [super dealloc];
 }
 
 - (id)copyWithZone:(NSZone *)zone {
-    NSPointerArray *copy = [[NSPointerArray allocWithZone:zone] initWithOptions:_options];
+    NSPointerArray *copy = [[NSPointerArray allocWithZone:zone] initWithPointerFunctions:[self pointerFunctions]];
 
     for (NSUInteger i = 0; i < _count; i++)
         [copy addPointer:readSlot(self, i)];
@@ -172,7 +182,7 @@ static void checkIndex(NSPointerArray *self, NSUInteger index, NSUInteger limit,
 }
 
 - (NSPointerFunctions *)pointerFunctions {
-    return [NSPointerFunctions pointerFunctionsWithOptions:_options];
+    return _functions != nil ? [[_functions copy] autorelease] : [NSPointerFunctions pointerFunctionsWithOptions:_options];
 }
 
 - (NSUInteger)count {
@@ -249,6 +259,13 @@ static void shift(NSPointerArray *self, NSUInteger from, NSInteger delta) {
 - (void)replacePointerAtIndex:(NSUInteger)index withPointer:(void *)item {
     checkIndex(self, index, _count, _cmd);
     _mutations++;
+    if (_functions != nil) {
+        void *old = _slots[index];
+
+        fillSlot(self, index, item);    // before letting go of the old one: it may be the same
+        _NSPointerFunctionsRelinquish(_functions, old);
+        return;
+    }
     if (_objects && item != NULL)
         [(id)item retain];          // before releasing the old one: it may be the same
     clearSlot(self, index);
@@ -326,10 +343,11 @@ static void shift(NSPointerArray *self, NSUInteger from, NSInteger delta) {
 
     for (NSUInteger i = 0; i < _count; i++) {
         void *item = readSlot(self, i);
+        NSString *said = _functions != nil && item != NULL ? _NSPointerFunctionsDescribe(_functions, item) : nil;
         BOOL objects = (_options & 0xff00) == NSPointerFunctionsObjectPersonality ||
                        (_options & 0xff00) == NSPointerFunctionsObjectPointerPersonality;
         [s appendFormat:@"%@%@", i ? @", " : @"",
-            item == NULL ? @"NULL" : objects ? [(id)item description] : [NSString stringWithFormat:@"%p", item]];
+            item == NULL ? @"NULL" : said != nil ? said : objects ? [(id)item description] : [NSString stringWithFormat:@"%p", item]];
     }
     [s appendString:@")"];
     return s;

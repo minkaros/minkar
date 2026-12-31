@@ -15,15 +15,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #import <Foundation/NSException.h>
 #import <objc/runtime.h>
 
-@interface NSPointerFunctions (NSMapTablePrivate)
--(NSPointerFunctionsOptions)_options;
-@end
+#import "NSPointerFunctions-Private.h"
 
 
 // Minkar: weak keys and values are zeroing weak references (objc_storeWeak
 // in the node), and every access goes through keyOf()/valueOf(); a node
 // whose weak key or value is gone is dropped where it is met. Tables made
-// with NSPointerFunctionsOptions get callbacks from them. The C functions
+// with NSPointerFunctionsOptions get callbacks from them; items that are not
+// objects, and an app's own functions, go through the pointer functions
+// (keyFunctions, valueFunctions), which copy what the table keeps. The C functions
 // keep their behaviour.
 
 OBJC_EXPORT id objc_storeWeak(id *location, id obj);
@@ -141,6 +141,8 @@ const NSMapTableValueCallBacks NSOwnedPointerMapValueCallBacks={
 
 @interface NSMapTable (NSMapTableNodes)
 -(NSMapTableKeyCallBacks *)_keyCallBacks;
+-(NSPointerFunctions *)_keyFunctions;
+-(NSPointerFunctions *)_valueFunctions;
 @end
 
 static inline BOOL tableWeakKeys(NSMapTable *t);
@@ -171,12 +173,16 @@ static inline BOOL tableWeakValues(NSMapTable *t){ return t->weakValues; }
 static void setNode(NSMapTable *t,NSMapNode *n,const void *key,const void *value){
    if(t->weakKeys)
     objc_storeWeak((id *)&n->key,(id)key);
+   else if(t->keyFunctions!=nil)
+    n->key=_NSPointerFunctionsAcquire(t->keyFunctions,key);
    else {
     t->keyCallBacks->retain(t,key);
     n->key=(void *)key;
    }
    if(t->weakValues)
     objc_storeWeak((id *)&n->value,(id)value);
+   else if(t->valueFunctions!=nil)
+    n->value=_NSPointerFunctionsAcquire(t->valueFunctions,value);
    else {
     t->valueCallBacks->retain(t,value);
     n->value=(void *)value;
@@ -283,6 +289,8 @@ NSMapTable *NSCopyMapTableWithZone(NSMapTable *table,NSZone *zone){
    newTable->valueOptions=table->valueOptions;
    newTable->weakKeys=table->weakKeys;
    newTable->weakValues=table->weakValues;
+   newTable->keyFunctions=[table->keyFunctions copy];
+   newTable->valueFunctions=[table->valueFunctions copy];
    state=NSEnumerateMapTable(table);
    while(NSNextMapEnumeratorPair(&state,&key,&val))
     NSMapInsert(newTable,key,val);
@@ -312,6 +320,8 @@ void NSFreeMapTable(NSMapTable *table){
    NSZoneFree(zone,table->buckets);
    NSZoneFree(zone,table->keyCallBacks);
    NSZoneFree(zone,table->valueCallBacks);
+   [table->keyFunctions release];
+   [table->valueFunctions release];
    NSDeallocateObject(table);
 }
 
@@ -530,6 +540,31 @@ NSString *NSStringFromMapTable(NSMapTable *table){
 
 /* ---- The class ---------------------------------------------------------- */
 
+// The callbacks of a table with pointer functions.
+static NSUInteger _NSMapFunctionsHash(NSMapTable *table,const void *key){
+   return _NSPointerFunctionsHash([table _keyFunctions],key);
+}
+
+static BOOL _NSMapFunctionsIsEqual(NSMapTable *table,const void *a,const void *b){
+   return _NSPointerFunctionsEqual([table _keyFunctions],a,b);
+}
+
+static void _NSMapFunctionsReleaseKey(NSMapTable *table,void *key){
+   _NSPointerFunctionsRelinquish([table _keyFunctions],key);
+}
+
+static NSString *_NSMapFunctionsDescribeKey(NSMapTable *table,const void *key){
+   return _NSPointerFunctionsDescribe([table _keyFunctions],key);
+}
+
+static void _NSMapFunctionsReleaseValue(NSMapTable *table,void *value){
+   _NSPointerFunctionsRelinquish([table _valueFunctions],value);
+}
+
+static NSString *_NSMapFunctionsDescribeValue(NSMapTable *table,const void *value){
+   return _NSPointerFunctionsDescribe([table _valueFunctions],value);
+}
+
 static BOOL optionsHoldObjects(NSPointerFunctionsOptions o){
    NSUInteger p=o&0xff00;
    return p==NSPointerFunctionsObjectPersonality || p==NSPointerFunctionsObjectPointerPersonality;
@@ -546,6 +581,15 @@ static void _NSMapCopyInRetain(NSMapTable *table,const void *object){
 
 -(instancetype)initWithKeyOptions:(NSPointerFunctionsOptions)kOptions
                      valueOptions:(NSPointerFunctionsOptions)vOptions capacity:(NSUInteger)capacity {
+   return [self initWithKeyPointerFunctions:[NSPointerFunctions pointerFunctionsWithOptions:kOptions]
+      valuePointerFunctions:[NSPointerFunctions pointerFunctionsWithOptions:vOptions] capacity:capacity];
+}
+
+/* Weak items are the table's own zeroing references, whatever the
+   functions say of memory. */
+-(instancetype)initWithKeyPointerFunctions:(NSPointerFunctions *)kFunctions valuePointerFunctions:(NSPointerFunctions *)vFunctions capacity:(NSUInteger)capacity {
+   NSPointerFunctionsOptions kOptions=kFunctions!=nil?[kFunctions _options]:NSPointerFunctionsStrongMemory;
+   NSPointerFunctionsOptions vOptions=vFunctions!=nil?[vFunctions _options]:NSPointerFunctionsStrongMemory;
    NSMapTableKeyCallBacks   k={ NULL, NULL, NULL, NULL, NULL, NULL };
    NSMapTableValueCallBacks v={ NULL, NULL, NULL };
 
@@ -567,10 +611,20 @@ static void _NSMapCopyInRetain(NSMapTable *table,const void *object){
      v.release=_NSMapObjectRelease;
     }
    }
-   if((kOptions&0xff)==NSPointerFunctionsMallocMemory)
-    k.release=_NSMapPointerRelease;
-   if((vOptions&0xff)==NSPointerFunctionsMallocMemory)
-    v.release=_NSMapPointerRelease;
+   if([kFunctions _handleItems]){
+    keyFunctions=[kFunctions copy];
+    k.hash=_NSMapFunctionsHash;
+    k.isEqual=_NSMapFunctionsIsEqual;
+    k.retain=NULL;
+    k.release=_NSMapFunctionsReleaseKey;
+    k.describe=_NSMapFunctionsDescribeKey;
+   }
+   if([vFunctions _handleItems]){
+    valueFunctions=[vFunctions copy];
+    v.retain=NULL;
+    v.release=_NSMapFunctionsReleaseValue;
+    v.describe=_NSMapFunctionsDescribeValue;
+   }
 
    initTable(self,k,v,capacity,NSZoneFromPointer(self));
    keyOptions=kOptions;
@@ -582,15 +636,6 @@ static void _NSMapCopyInRetain(NSMapTable *table,const void *object){
 
 -(instancetype)init {
    return [self initWithKeyOptions:NSPointerFunctionsStrongMemory valueOptions:NSPointerFunctionsStrongMemory capacity:0];
-}
-
-/* Minkar: a table from pointer functions, as their options make it (the
-   custom hash and equality functions are those of the options). */
--(instancetype)initWithKeyPointerFunctions:(NSPointerFunctions *)keyFunctions valuePointerFunctions:(NSPointerFunctions *)valueFunctions capacity:(NSUInteger)capacity {
-   NSPointerFunctionsOptions kOptions=[keyFunctions respondsToSelector:@selector(_options)]?[keyFunctions _options]:NSPointerFunctionsStrongMemory;
-   NSPointerFunctionsOptions vOptions=[valueFunctions respondsToSelector:@selector(_options)]?[valueFunctions _options]:NSPointerFunctionsStrongMemory;
-
-   return [self initWithKeyOptions:kOptions valueOptions:vOptions capacity:capacity];
 }
 
 +(NSMapTable *)mapTableWithKeyOptions:(NSPointerFunctionsOptions)kOptions valueOptions:(NSPointerFunctionsOptions)vOptions {
@@ -633,6 +678,14 @@ static void _NSMapCopyInRetain(NSMapTable *table,const void *object){
    return keyCallBacks;
 }
 
+-(NSPointerFunctions *)_keyFunctions {
+   return keyFunctions;
+}
+
+-(NSPointerFunctions *)_valueFunctions {
+   return valueFunctions;
+}
+
 -(void)dealloc {
    NSFreeMapTable(self);
    return;
@@ -644,11 +697,11 @@ static void _NSMapCopyInRetain(NSMapTable *table,const void *object){
 }
 
 -(NSPointerFunctions *)keyPointerFunctions {
-   return [NSPointerFunctions pointerFunctionsWithOptions:keyOptions];
+   return keyFunctions!=nil?[[keyFunctions copy] autorelease]:[NSPointerFunctions pointerFunctionsWithOptions:keyOptions];
 }
 
 -(NSPointerFunctions *)valuePointerFunctions {
-   return [NSPointerFunctions pointerFunctionsWithOptions:valueOptions];
+   return valueFunctions!=nil?[[valueFunctions copy] autorelease]:[NSPointerFunctions pointerFunctionsWithOptions:valueOptions];
 }
 
 -(NSUInteger)count {
@@ -675,9 +728,9 @@ static void _NSMapCopyInRetain(NSMapTable *table,const void *object){
     NSMapRemove(self,key);
     return;
    }
-   if((keyOptions&NSPointerFunctionsCopyIn) && optionsHoldObjects(keyOptions) && !weakKeys)
+   if((keyOptions&NSPointerFunctionsCopyIn) && optionsHoldObjects(keyOptions) && !weakKeys && keyFunctions==nil)
     key=[[key copy] autorelease];
-   if((valueOptions&NSPointerFunctionsCopyIn) && optionsHoldObjects(valueOptions) && !weakValues)
+   if((valueOptions&NSPointerFunctionsCopyIn) && optionsHoldObjects(valueOptions) && !weakValues && valueFunctions==nil)
     object=[[object copy] autorelease];
    if(keyCallBacks->retain==_NSMapCopyInRetain || valueCallBacks->retain==_NSMapCopyInRetain){
     // Copy-in tables own their copies.

@@ -59,6 +59,8 @@ typedef NSUInteger NSMapTableOptions;
     BOOL weakKeys;
     BOOL weakValues;
     unsigned long mutations;
+    NSPointerFunctions *keyFunctions;       /* nil when the options say it all */
+    NSPointerFunctions *valueFunctions;
 }
 
 - (instancetype)initWithKeyPointerFunctions:(NSPointerFunctions *)keyFunctions valuePointerFunctions:(NSPointerFunctions *)valueFunctions capacity:(NSUInteger)initialCapacity;
