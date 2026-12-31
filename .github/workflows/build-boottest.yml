@@ -99,6 +99,25 @@ jobs:
       - name: Install host packages
         run: tools/ci/host-setup.sh packages image
 
+      - name: Sources downloaded by earlier runs
+        # Some twenty servers hold what the build downloads, and one that did
+        # not answer lost the whole run. Only the downloads themselves are
+        # kept, never a tree unpacked or checked out: the build compares
+        # every one with its pinned SHA-256 each time it uses it, wherever
+        # it came from. What is not here is downloaded.
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.BUILD_DIR }}/downloads
+          key: sources-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sources-
+
+      - name: Put them where the build looks
+        run: |
+          mkdir -p "$BUILD_DIR/downloads" "$BUILD_DIR/src-cache"
+          cp -al "$BUILD_DIR/downloads/." "$BUILD_DIR/src-cache/"
+          (cd "$BUILD_DIR/downloads" && find . -type f | sort) > "$RUNNER_TEMP/sources.before"
+          wc -l < "$RUNNER_TEMP/sources.before"
+
       - name: Build the system
         run: |
           sudo --preserve-env=GITHUB_ACTIONS,LOGDIR \
@@ -106,6 +125,33 @@ jobs:
           # The build ran as root and made the log directory root's: the
           # steps after it write their logs there as the runner's user.
           sudo chown "$(id -u):$(id -g)" "$BUILD_DIR/logs"
+
+      - name: Collect the downloaded sources
+        id: sources
+        # Also after a build that failed: the next run starts from them.
+        if: always()
+        run: |
+          [ -d "$BUILD_DIR/src-cache" ] || exit 0
+          cd "$BUILD_DIR/src-cache"
+          # The archives, and linux-firmware's files, which are checked one
+          # by one; not a download cut short.
+          sudo find . -maxdepth 1 -type f ! -name '*.part*' -exec cp -alf -t "$BUILD_DIR/downloads" {} +
+          for d in linux-firmware-*; do
+            [ ! -d "$d" ] || sudo cp -alf "$d" "$BUILD_DIR/downloads/"
+          done
+          sudo find "$BUILD_DIR/downloads" -name '*.part*' -delete
+          sudo chmod -R a+rX "$BUILD_DIR/downloads"
+          (cd "$BUILD_DIR/downloads" && find . -type f | sort) > "$RUNNER_TEMP/sources.after"
+          cmp -s "$RUNNER_TEMP/sources.before" "$RUNNER_TEMP/sources.after" ||
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          du -shc "$BUILD_DIR/downloads" | tail -n 1
+
+      - name: Keep them for the next runs
+        if: always() && steps.sources.outputs.new == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.BUILD_DIR }}/downloads
+          key: sources-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Check the toolchain against its manifest
         # The release's tools/manifest.sh: the tools' versions, and the same
