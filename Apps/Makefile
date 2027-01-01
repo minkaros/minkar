@@ -12,7 +12,7 @@ SUBDIR =
 
 # The SDK's version (tools/sdk/package.py): Minkar's, and a number that rises
 # with what the SDK holds. The apps' manifests say the least one they need.
-SDK_VERSION =	25.5.3-2
+SDK_VERSION =	25.5.3-3
 
 all: .PHONY
 	env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL APPS_SOURCE="${APPS_SOURCE}" \
