@@ -238,6 +238,8 @@ header compiles against it alone. Without `--archive` the same check reads a bui
 For Swift it holds the textual interfaces of the system's modules, which the published
 toolchain does not have, and `BUILDINFO` says the exact version of Swift they need;
 `tools/check/sdk-swift.sh` builds two minimal applications with them.
+The CI runs these checks on every push to `devel`, on the SDK that its build leaves in
+`Apps/sdk`, without making the archive.
 An application's Makefile is the same in and out of the tree; outside,
 `bmake -m <minkar-sdk>/mk TOOLCHAIN=<Default.xctoolchain>` builds it. The archive depends
 only on the commit and the pinned toolchain (and on xz's version, which does not change

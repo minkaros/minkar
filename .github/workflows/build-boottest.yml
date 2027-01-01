@@ -82,6 +82,10 @@ jobs:
         # fetch.sh refuses two releases before it fetches anything.
         run: sh tools/toolchain/test-fetch.sh
 
+      - name: The SDK's check finds what it must
+        # Its own tests, on small SDKs of synthetic files.
+        run: python3 -B tools/check/test_sdk_check.py
+
   build-boot:
     runs-on: ubuntu-24.04
     # Gate BC adds its apps' runs to the build and gate M2: measured on
@@ -161,6 +165,27 @@ jobs:
           ver=$(awk '$1 == "version" { print $2 }' tools/toolchain/MANIFEST.bin)
           sh "$BUILD_DIR/src-cache/minkar-toolchain-$ver-src/tools/manifest.sh" check \
             "$BUILD_DIR/Developer/Platforms/Minkar.platform/Developer/Toolchains/Default.xctoolchain"
+
+      - name: The SDK shows only the public interface
+        # The build's Minkar.sdk, and the SDK the Apps stage made from it
+        # for Atlas's apps (Docs/Structure.md, R4), whose headers must
+        # compile on their own.
+        run: |
+          python3 -B tools/check/sdk-check.py \
+            "$BUILD_DIR/Developer/Platforms/Minkar.platform/Developer/SDKs/Minkar.sdk"
+          ver=$(awk '$1 == "version" { print $2 }' tools/toolchain/MANIFEST.bin)
+          python3 -B tools/check/sdk-check.py --archive --host-path "$BUILD_DIR" --host-path "$PWD" \
+            --toolchain "$BUILD_DIR/src-cache/minkar-toolchain-$ver-x86_64-linux/Default.xctoolchain" \
+            "$BUILD_DIR/Apps/sdk"
+
+      - name: Applications in Swift build with the SDK alone
+        # One with AppKit and one with SwiftUI, with the toolchain as it is
+        # published: its own directory has no module of this system.
+        run: |
+          ver=$(awk '$1 == "version" { print $2 }' tools/toolchain/MANIFEST.bin)
+          sh tools/check/sdk-swift.sh "$BUILD_DIR/Apps/sdk" \
+            "$BUILD_DIR/src-cache/minkar-toolchain-$ver-x86_64-linux/Default.xctoolchain" \
+            "$RUNNER_TEMP/sdk-swift"
 
       - name: Compile for arm64 (lane ARM, ARM0)
         # Objects only, of the directories in tools/ci/arm64-dirs.txt: the
