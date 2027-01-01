@@ -479,6 +479,8 @@ MinkarAMDGPU::nvGARTStart()
 
 /* ---- Clients' address spaces ---- */
 
+static const uint64_t kLargePage = (uint64_t)kNVPage << kNVVMBlockSize;		/* 2 MB */
+
 /* An empty table in VRAM: its offset, or 0 (never a table's). */
 uint64_t
 MinkarAMDGPU::nvNewTable()
@@ -563,16 +565,16 @@ MinkarAMDGPU::nvDestroyVM(unsigned vmid)
 	IOLockUnlock(fDMALock);
 }
 
-/* An address's entry in the page table, its tables made when make says
- * so; NULL when there is none. */
+/* An address's entry in the directory of level 1, its tables made when
+ * make says so; NULL when there is none. */
 volatile uint64_t *
-MinkarAMDGPU::nvEntry(unsigned vmid, uint64_t va, bool make)
+MinkarAMDGPU::nvDirectoryEntry(unsigned vmid, uint64_t va, bool make)
 {
 	uint64_t table = fNV->directory[vmid];
 
 	if (table == 0)
 		return NULL;
-	for (unsigned level = 3; level > 0; level--) {
+	for (unsigned level = 3; level > 1; level--) {
 		volatile uint64_t *p = vramPointer(table, kNVPage);
 		unsigned i = nv_vm_index(va, level);
 		uint64_t below = p != NULL ? nv_vm_pde_table(&fNV->layout, p[i]) : ~0ull;
@@ -587,7 +589,54 @@ MinkarAMDGPU::nvEntry(unsigned vmid, uint64_t va, bool make)
 		table = below;
 	}
 	volatile uint64_t *p = vramPointer(table, kNVPage);
+	return p != NULL ? p + nv_vm_index(va, 1) : NULL;
+}
+
+/* An address's entry in the page table, its tables made when make says
+ * so; NULL when there is none. A page of 2 MB it is in is made of single
+ * pages first; without memory for that the whole of it goes, never a page
+ * that should have gone stays. */
+volatile uint64_t *
+MinkarAMDGPU::nvEntry(unsigned vmid, uint64_t va, bool make)
+{
+	volatile uint64_t *d = nvDirectoryEntry(vmid, va, make);
+
+	if (d == NULL)
+		return NULL;
+	uint64_t whole = *d;
+	bool large = (whole & NV_PTE_VALID) != 0 && (whole & NV_PDE_PTE) != 0;
+	uint64_t table = nv_vm_pde_table(&fNV->layout, whole);
+	if (table == ~0ull && !large && !make)
+		return NULL;
+	if (table == ~0ull) {
+		table = nvNewTable();
+		volatile uint64_t *n = table != 0 ? vramPointer(table, kNVPage) : NULL;
+		if (n == NULL) {
+			if (large)
+				*d = 0;
+			return NULL;
+		}
+		for (unsigned i = 0; large && i < kNVEntries; i++)
+			n[i] = (whole & ~NV_PDE_PTE) + i * kNVPage;
+		OSSynchronizeIO();	/* there before the directory names it */
+		*d = nv_vm_pde(&fNV->layout, table);
+	}
+	volatile uint64_t *p = vramPointer(table, kNVPage);
 	return p != NULL ? p + nv_vm_index(va, 0) : NULL;
+}
+
+/* The fragments that go past either end of a range about to change. */
+void
+MinkarAMDGPU::nvCut(unsigned vmid, uint64_t va, uint64_t bytes)
+{
+	const uint64_t ends[2] = { va, va + bytes };
+
+	for (unsigned i = 0; i < 2; i++) {
+		unsigned entry = nv_vm_index(ends[i], 0);
+		volatile uint64_t *at = entry != 0 ? nvEntry(vmid, ends[i], false) : NULL;
+		if (at != NULL)
+			nv_vm_cut(at - entry, entry);
+	}
 }
 
 /* memory's pages from offset, or VRAM's; access: kMinkarAMDGPUMap*. */
@@ -602,6 +651,9 @@ MinkarAMDGPU::nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset,
 	if (vmid == 0 || vmid >= 16 || !si_vm_range_ok(va, bytes))
 		return kIOReturnBadArgument;
 	IOLockLock(fDMALock);
+	nvCut(vmid, va, bytes);
+	uint64_t whole = 0;	/* where the fragment ends */
+	unsigned fragment = 0;
 	for (uint64_t done = 0; err == kIOReturnSuccess && done < bytes; done += kNVPage) {
 		uint64_t pte = 0;
 		if (memory != NULL) {
@@ -613,6 +665,31 @@ MinkarAMDGPU::nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset,
 				pte = nv_vm_pte_system(physical, may);
 		} else
 			pte = nv_vm_pte_vram(&fNV->layout, offset + done, may);
+		/* The card's memory in fragments, the largest the addresses
+		 * allow, and a whole one of 2 MB as one page. */
+		if (memory == NULL) {
+			if (done >= whole) {
+				fragment = nv_vm_fragment(va + done, offset + done + fNV->layout.vram_offset,
+				    (bytes - done) / kNVPage);
+				whole = done + (kNVPage << fragment);
+			}
+			pte |= NV_PTE_FRAG(fragment);
+		}
+		if (err == kIOReturnSuccess && memory == NULL && fragment == kNVVMBlockSize &&
+		    whole == done + kLargePage) {
+			volatile uint64_t *d = nvDirectoryEntry(vmid, va + done, true);
+			if (d == NULL) {
+				err = kIOReturnNoMemory;
+				break;
+			}
+			uint64_t table = nv_vm_pde_table(&fNV->layout, *d);
+			*d = pte | NV_PDE_PTE;
+			/* The table that was there, once nothing remembers it. */
+			if (table != ~0ull && flushContext(fNV, vmid))
+				destroyBuffer(table, kNVPage);
+			done += kLargePage - kNVPage;
+			continue;
+		}
 		volatile uint64_t *entry = err == kIOReturnSuccess ? nvEntry(vmid, va + done, true) : NULL;
 		if (entry != NULL)
 			*entry = pte;
@@ -633,7 +710,15 @@ MinkarAMDGPU::nvUnmap(unsigned vmid, uint64_t va, uint64_t bytes)
 	if (vmid == 0 || vmid >= 16 || !si_vm_range_ok(va, bytes))
 		return;
 	IOLockLock(fDMALock);
+	nvCut(vmid, va, bytes);
 	for (uint64_t done = 0; done < bytes; done += kNVPage) {
+		volatile uint64_t *d = ((va + done) & (kLargePage - 1)) == 0 && bytes - done >= kLargePage ?
+		    nvDirectoryEntry(vmid, va + done, false) : NULL;
+		if (d != NULL && (*d & NV_PDE_PTE) != 0) {
+			*d = 0;
+			done += kLargePage - kNVPage;
+			continue;
+		}
 		volatile uint64_t *entry = nvEntry(vmid, va + done, false);
 		if (entry != NULL)
 			*entry = 0;

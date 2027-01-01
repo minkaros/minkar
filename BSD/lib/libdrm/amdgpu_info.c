@@ -171,6 +171,9 @@ naviInfo(const struct gpu_view *v, struct drm_amdgpu_info_device *d)
 	d->max_gs_waves_per_vgt = configNumber(v, "GeometryThreads");
 	d->gc_double_offchip_lds_buf = configNumber(v, "DoubleOffchipBuffers");
 	d->pa_sc_tile_steering_override = 0;	/* none from GC 10.3 on */
+	/* What a buffer this large is aligned to, for the driver to map it
+	 * with pages of 2 MB (gmc_v10_0_sw_init: a block of 9 bits). */
+	d->pte_fragment_size = 2u << 20;
 }
 
 static int

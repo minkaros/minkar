@@ -477,11 +477,16 @@ MinkarAMDGPU::createBuffer(uint64_t size, uint64_t *offset, bool cpuVisible)
 	IOLockLock(fVRAMLock);
 	/* The CPU's window from the bottom; the rest from the top, above the
 	 * window, so that it stays for buffers the CPU maps. */
-	int err = cpuVisible ? minkar_vram_alloc(&fVRAM, size, unit, offset) :
-	    minkar_vram_alloc_top(&fVRAM, size, unit, fWindow->getLength(), offset);
-	if (err == 0 && cpuVisible && *offset + size > fWindow->getLength()) {
-		minkar_vram_free(&fVRAM, *offset, size);
-		err = -1;
+	int err = -1;
+	/* Where large pages can map it (2 MB, or 64 KB), if there is room so. */
+	for (uint64_t align = fNV == NULL || size < (64ull << 10) ? unit : size < (2ull << 20) ? 64ull << 10 : 2ull << 20;
+	    err != 0 && align >= unit; align = align > unit ? unit : 0) {
+		err = cpuVisible ? minkar_vram_alloc(&fVRAM, size, align, offset) :
+		    minkar_vram_alloc_top(&fVRAM, size, align, fWindow->getLength(), offset);
+		if (err == 0 && cpuVisible && *offset + size > fWindow->getLength()) {
+			minkar_vram_free(&fVRAM, *offset, size);
+			err = -1;
+		}
 	}
 	IOLockUnlock(fVRAMLock);
 	/* What another program left in it is cleared first. */

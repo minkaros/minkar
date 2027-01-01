@@ -61,6 +61,14 @@
 #define NV_PTE_WRITEABLE	(1ull << 6)
 #define NV_MTYPE_UC		3u
 #define NV_PTE_MTYPE(m)		((uint64_t)(m) << 48)
+/* A fragment: 2^n pages that follow each other in both spaces, which the
+ * translation caches keep as one (amdgpu_vm_pte_fragment). Never past a
+ * page table, 2 MB. */
+/* In a directory's entry of level 1: no table below it, a page of 2 MB. */
+#define NV_PDE_PTE		(1ull << 54)
+#define NV_PTE_FRAG(n)		((uint64_t)(n) << 7)
+#define NV_PTE_FRAG_OF(pte)	((unsigned)((pte) >> 7) & 31)
+#define NV_PTE_FRAG_MASK	NV_PTE_FRAG(31)
 
 #define NV_SET(v, field, x) \
 	(((v) & ~NV_##field##_MASK) | (((uint32_t)(x) << NV_##field##__SHIFT) & NV_##field##_MASK))
@@ -273,11 +281,45 @@ nv_vm_pte_system(uint64_t physical, uint64_t access)
 	    NV_PTE_READABLE | (access & NV_PTE_ACCESS) | NV_PTE_MTYPE(NV_MTYPE_UC);
 }
 
-/* The offset in VRAM of the table a directory's entry names; ~0 for none. */
+/* The largest fragment that starts at va, is at address in the GPU's memory
+ * and has no more than pages pages; the start aligned to it in both. */
+static inline unsigned
+nv_vm_fragment(uint64_t va, uint64_t address, uint64_t pages)
+{
+	unsigned n = 0;
+
+	while (n < kNVVMBlockSize && (2ull << n) <= pages && (((va | address) >> 12) & ((2ull << n) - 1)) == 0)
+		n++;
+	return n;
+}
+
+/*
+ * Before the pages from an entry on change: the fragment the entry is in
+ * the middle of, if any, made of single pages again. Left whole, a page of
+ * it that stays would bring the translation of one that went. table: the
+ * 512 entries of the page table; to be flushed by the caller.
+ */
+static inline void
+nv_vm_cut(volatile uint64_t *table, unsigned entry)
+{
+	if (entry == 0 || entry >= 512 || (table[entry - 1] & NV_PTE_VALID) == 0)
+		return;
+	unsigned n = NV_PTE_FRAG_OF(table[entry - 1]);
+	if (n == 0 || n > kNVVMBlockSize)
+		return;
+	unsigned first = (entry - 1) & ~((1u << n) - 1), end = first + (1u << n);
+	if (end <= entry)
+		return;		/* it ends right there */
+	for (unsigned i = first; i < end; i++)
+		table[i] &= ~NV_PTE_FRAG_MASK;
+}
+
+/* The offset in VRAM of the table a directory's entry names; ~0 for none,
+ * as when it is a page of 2 MB. */
 static inline uint64_t
 nv_vm_pde_table(const struct amd_nv_gart_layout *l, uint64_t pde)
 {
-	return (pde & NV_PTE_VALID) == 0 ? ~0ull : (pde & 0x0000fffffffff000ull) - l->vram_offset;
+	return (pde & NV_PTE_VALID) == 0 || (pde & NV_PDE_PTE) != 0 ? ~0ull : (pde & 0x0000fffffffff000ull) - l->vram_offset;
 }
 
 /* A directory's entry: the table below it, by its offset in VRAM. */

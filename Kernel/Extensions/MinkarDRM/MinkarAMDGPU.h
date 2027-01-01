@@ -247,7 +247,9 @@ private:
 	bool nvInterruptsOn(struct MinkarNVInterrupts *in);
 	void nvInterruptsOff();
 	bool nvInterruptFilter(IOFilterInterruptEventSource *source);
+	volatile uint64_t *nvDirectoryEntry(unsigned vmid, uint64_t va, bool make);
 	void nvInterruptHandler(IOInterruptEventSource *source, int count);
+	void nvCut(unsigned vmid, uint64_t va, uint64_t bytes);
 	static void pspThread(void *gpu, wait_result_t);
 	uint32_t		fPSPFence;
 	bool			fNavi23;
