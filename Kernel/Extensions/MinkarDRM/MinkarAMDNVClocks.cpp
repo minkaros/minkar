@@ -91,8 +91,10 @@ IOReturn
 MinkarAMDGPU::smuMeasure(uint32_t *hottest)
 {
 	uint32_t w[kMetricsBytes / 4], version = 0;
-	const uint8_t *b = (const uint8_t *)w;
-	const uint16_t *h = (const uint16_t *)w;
+	/* Copies: w read through a uint16_t pointer is undefined, and the
+	 * compiler took every temperature as 0. */
+	uint8_t b[kMetricsBytes];
+	uint16_t h[kMetricsBytes / 2];
 	volatile uint32_t *table = pspWords(AMD_PSP_SMU_TABLE_OFFSET);
 
 	fSMUMeasures = false;
@@ -111,6 +113,8 @@ MinkarAMDGPU::smuMeasure(uint32_t *hottest)
 	(void)readReg(mmNV_HDP_READ_CACHE_INVALIDATE);
 	for (unsigned i = 0; i < kMetricsBytes / 4; i++)
 		w[i] = table[i];
+	memcpy(b, w, sizeof(b));
+	memcpy(h, w, sizeof(h));
 	if (w[0] == ~0U) {
 		LOG("the measurements did not arrive");
 		return kIOReturnIOError;
