@@ -69,8 +69,8 @@ SUBDIR += permissionsd permissionsd/PermissionAgent
 # (Atlas.md, MB1).
 SUBDIR += Dock Files ForceQuit AuthorizationAgent KeychainAgent Installer Setup SystemUIServer SystemUIServer/MenuExtras/Clock SystemUIServer/MenuExtras/Volume SystemUIServer/MenuExtras/TextInput \
 	SystemUIServer/MenuExtras/Displays SystemUIServer/MenuExtras/Network
-# Atlas's apps that have not gone to minkar-apps yet (Structure.md, R4): the
-# ones whose directory is here.
+# Atlas's apps are in minkar-apps (Structure.md, R4). One that came back, its
+# move reverted, is built here.
 .for app in TextEditor SystemMonitor Logs Calculator ImageViewer ArchiveManager \
 	Screenshot DocumentViewer Disks Terminal
 .if exists(${.CURDIR}/${app}/Makefile)

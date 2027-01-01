@@ -233,7 +233,7 @@ the content).
 
 **What has moved:** System Information, the pilot; Image Viewer, Document Viewer, Screenshot
 and Disks; Calculator and Archive Manager; Logs and System Monitor;
-Terminal (30 Dec 2026). Text Editor's tabs are AppKit's since 31 Dec 2026: it is the one left to go.
+Terminal (30 Dec 2026); Text Editor, once its tabs were AppKit's (31 Dec 2026). None is left here.
 
 **How it is undone:** each app has a commit of its own in each repository. Revert the one that
 brought it to `minkar-apps`, pin that in `Apps/MANIFEST`, and revert here the one that removed
