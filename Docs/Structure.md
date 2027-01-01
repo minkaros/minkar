@@ -205,9 +205,8 @@ function; those four and Calculator set the title bar's height by a private meth
 TextEditor draws its own tabs with private methods; ArchiveManager declares liblzma by
 hand. Each goes before its app leaves, by the decisions of 2026-12-29 in
 [Decisions.md](Decisions.md). None is left since Text Editor's tabs are AppKit's; what the apps
-share (the bar's height, the icons with their license) is in `CoreServices/AppsCommon`,
-which since 2026-12-30 is a frozen copy of `minkar-apps`' for the apps still here: it is
-edited there, and leaves with the last app.
+share (the bar's height, the icons with their license) is in `minkar-apps`' `AppsCommon`;
+this tree's copy left with the last app, on 2026-12-31.
 
 **How it is built:** `Apps/MANIFEST` pins a commit of the apps' repository, and the `Apps`
 stage builds it in a directory of its own, against the SDK made from the generated
@@ -238,6 +237,8 @@ Terminal (30 Dec 2026); Text Editor, once its tabs were AppKit's (31 Dec 2026). 
 **How it is undone:** each app has a commit of its own in each repository. Revert the one that
 brought it to `minkar-apps`, pin that in `Apps/MANIFEST`, and revert here the one that removed
 its directory; the other apps are not touched.
+The apps share `AppsCommon`: the first one to come back needs the commit that removed it here
+reverted too.
 
 **What validates it:** the apps' own tests in the image, gate M5's desktop, and the
 batch tests.

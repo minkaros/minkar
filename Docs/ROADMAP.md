@@ -243,7 +243,7 @@ The core stays in one repository; the rest leaves it in steps. Detail in
 - [x] R1 — The toolchain to its own repository ([minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain), release 21.1.6-swift6.4.2-1), as a pinned artifact, with AArch64 (30 Nov 2026; [Structure.md](Structure.md#how-it-was-done)). `a4724777a2` `70bcc08709` `02c4588bce` `5cfe359f5b`
 - [ ] R2 — BSD's third-party sources as pinned downloads plus patches; 25.x.
 - [ ] R3 — The CI publishes each built layer; 25.x, after R1.
-- [ ] R4 — Atlas's apps to their own repository ([minkaros/minkar-apps](https://github.com/minkaros/minkar-apps)), built against the SDK. In progress: the pilot, System Information, is done (30 Dec 2026). `6e3ade9a53`
+- [ ] R4 — Atlas's apps to their own repository ([minkaros/minkar-apps](https://github.com/minkaros/minkar-apps)), built against the SDK. In progress: the eleven apps have moved (31 Dec 2026); it closes with the next complete nightly run. The pilot: `6e3ade9a53`
 
 ### GPU track
 
@@ -256,9 +256,9 @@ Detail in [GPU.md](GPU.md).
 
 Darwin 25 is done (KX2 and KX3) and out, as 25.5.0 to 25.5.3. Now, on `devel`:
 
-1. **R4:** the rest of Atlas's apps leave the tree, in batches
-   ([Structure.md](Structure.md#6-r4--atlass-apps-to-their-own-repository)); Text Editor last,
-   once its tabs use no private interface.
+1. **R4:** Atlas's apps have left the tree
+   ([Structure.md](Structure.md#6-r4--atlass-apps-to-their-own-repository)); it closes with the
+   next complete nightly run.
 2. **Reliability:** what makes KeepingYouAwake and IINA fail at times is fixed before 25.6.0,
    and the tests that fail every night are fixed or explained.
 3. **The GPU on PC 1:** the rest of R3 and R2b, then R4 of [GPU.md](GPU.md) (Vulkan).

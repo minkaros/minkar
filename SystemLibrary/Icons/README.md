@@ -32,7 +32,7 @@ Installed in `/System/Library/Icons/<group>/<name>.png`:
 | `prefs`         | System Preferences' panes |
 | `status`        | dialogs: information, warning, error, question, password |
 | `actions`       | toolbar and menu actions |
-| `apps`          | the apps' icons (their bundles' copies: `CoreServices/AppsCommon/Icons`) |
+| `apps`          | the apps' icons (their bundles' copies: `AppsCommon/Icons` in minkar-apps) |
 
 AppKit's built-in images `NSAlertPanelExclamation.tiff` (from
 `status/dialog-warning`, 64 px) and `NSApplicationIcon.tiff` (from

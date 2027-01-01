@@ -250,7 +250,7 @@ El núcleo se queda en un repositorio; el resto sale por pasos. Detalle en
 - [x] R1 — El toolchain a su propio repositorio ([minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain), versión 21.1.6-swift6.4.2-1), como artefacto fijado, con AArch64 (30 Nov 2026; [Structure.md](Structure.md#how-it-was-done)). `a4724777a2` `70bcc08709` `02c4588bce` `5cfe359f5b`
 - [ ] R2 — Las fuentes de terceros de BSD como descargas fijadas más parches; 25.x.
 - [ ] R3 — La CI publica cada capa compilada; 25.x, después de R1.
-- [ ] R4 — Las apps de Atlas a su propio repositorio ([minkaros/minkar-apps](https://github.com/minkaros/minkar-apps)), compiladas con el SDK. En curso: el piloto, Información del sistema, está hecho (30 dic 2026). `6e3ade9a53`
+- [ ] R4 — Las apps de Atlas a su propio repositorio ([minkaros/minkar-apps](https://github.com/minkaros/minkar-apps)), compiladas con el SDK. En curso: las once apps ya han salido (31 dic 2026); se cierra con la siguiente nocturna completa. El piloto: `6e3ade9a53`
 
 ### Pista de la GPU
 
@@ -263,9 +263,9 @@ Detalle en [GPU.md](GPU.md).
 
 Darwin 25 está hecho (KX2 y KX3) y publicado, de la 25.5.0 a la 25.5.3. Ahora, en `devel`:
 
-1. **R4:** el resto de las apps de Atlas sale del árbol, por tandas
-   ([Structure.md](Structure.md#6-r4--atlass-apps-to-their-own-repository), en inglés); el
-   Editor de texto, al final, cuando sus pestañas no usen ninguna interfaz privada.
+1. **R4:** las apps de Atlas han salido del árbol
+   ([Structure.md](Structure.md#6-r4--atlass-apps-to-their-own-repository)); se cierra con la
+   siguiente nocturna completa.
 2. **Fiabilidad:** lo que hace fallar a veces a KeepingYouAwake y a IINA se arregla antes de
    la 25.6.0, y las pruebas que fallan cada noche se arreglan o se explican.
 3. **La GPU del PC 1:** lo que queda de R3 y R2b, y después la R4 de [GPU.md](GPU.md) (Vulkan).
