@@ -1,7 +1,7 @@
 # Contributing to Minkar
 
 How to help Minkar: where to start, the rules for code and documentation, and how work
-reaches `devel`. For anyone about to send a first change. Last reviewed: 2026-12-30.
+reaches `devel`. For anyone about to send a first change. Last reviewed: 2027-01-01.
 Spanish copy: [CONTRIBUTING.es.md](CONTRIBUTING.es.md).
 
 ## Where to start
@@ -98,6 +98,38 @@ Darwin 19's line is the branch `darwin19`: it is frozen and nobody works on it; 
 its end of life and gets no fixes ([SECURITY.md](../SECURITY.md)). Until 12 Dec 2026 `devel` was Darwin 19's line and
 Darwin 25 was brought up on a branch named `darwin25`; texts written before that date
 use those names ([Decisions.md](Decisions.md)).
+
+## Changing one of Atlas's apps
+
+The eleven apps that are not part of the core live in
+[minkaros/minkar-apps](https://github.com/minkaros/minkar-apps), and a change to one of them
+is proposed there, against its `devel`. The Dock, Files, the login window, the menu bar,
+Force Quit and System Preferences stay here.
+
+1. Build the app with the SDK alone, as that repository's
+   [BUILDING.md](https://github.com/minkaros/minkar-apps/blob/devel/BUILDING.md) says.
+2. Put it in an image: `APPS_SOURCE=<your checkout>` builds your copy instead of the pinned
+   commit ([BUILDING.md](BUILDING.md)).
+3. Run its test, `Tests/<App>.test.sh`; a change in what the app does changes its test too.
+
+One commit per app, so that each can be undone alone. The image takes the change when
+`Apps/MANIFEST` here pins the new commit, which whoever integrates it does once T1 passes.
+
+### When an app needs an interface the SDK does not have
+
+An app uses only what the SDK has. It does not declare a private function by hand, nor copy
+a header or a value from this tree. In this order:
+
+1. **Look for public API that does it**, even if the code is a little longer.
+2. **If the Cocoa API has it and Minkar does not**, it is a gap here: propose it in this
+   repository, with the public documentation it is written from and its test.
+3. **If no public API does it**, open an issue here before writing any code: what the app
+   needs, what was tried and why it is not enough, and the smallest header that would do.
+   The maintainer decides on that header. An interface of Minkar's own goes in a header of
+   its own, apart from those of the Cocoa API.
+
+Once it is in `devel`, `SDK_VERSION` in `Apps/Makefile` rises, and the app's `MANIFEST` asks
+for that version in the commit that starts to use it.
 
 ## Test levels
 

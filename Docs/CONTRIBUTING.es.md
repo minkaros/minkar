@@ -2,7 +2,7 @@
 
 Cómo ayudar a Minkar: por dónde empezar, las reglas del código y de la documentación, y
 cómo llega el trabajo a `devel`. Para quien va a enviar su primer cambio. Última
-revisión: 30 dic 2026. Es una copia de [CONTRIBUTING.md](CONTRIBUTING.md) y se actualiza
+revisión: 1 ene 2027. Es una copia de [CONTRIBUTING.md](CONTRIBUTING.md) y se actualiza
 en el mismo commit.
 
 ## Por dónde empezar
@@ -108,6 +108,40 @@ La línea de Darwin 19 es la rama `darwin19`: está congelada y nadie trabaja en
 en fin de vida y no recibe correcciones ([SECURITY.md](../SECURITY.md), en inglés). Hasta el 12 dic 2026 `devel` era la línea de Darwin 19 y Darwin 25
 se levantaba en una rama llamada `darwin25`; los textos escritos antes de esa fecha usan
 esos nombres ([Decisions.md](Decisions.md), en inglés).
+
+## Cambiar una app de Atlas
+
+Las once apps que no forman parte del núcleo están en
+[minkaros/minkar-apps](https://github.com/minkaros/minkar-apps), y un cambio en una de ellas
+se propone allí, contra su `devel`. El Dock, Files, el inicio de sesión, la barra de menús,
+Forzar salida y Preferencias del Sistema siguen aquí.
+
+1. Compila la app solo con el SDK, como dice el
+   [BUILDING.md](https://github.com/minkaros/minkar-apps/blob/devel/BUILDING.md) de ese
+   repositorio (en inglés).
+2. Ponla en una imagen: `APPS_SOURCE=<tu copia>` compila la tuya en lugar del commit fijado
+   ([BUILDING.es.md](BUILDING.es.md)).
+3. Corre su prueba, `Tests/<App>.test.sh`; un cambio en lo que hace la app cambia también su
+   prueba.
+
+Un commit por app, para poder deshacer una sola. La imagen toma el cambio cuando
+`Apps/MANIFEST`, aquí, fija el commit nuevo; lo hace quien lo integra, con T1 en verde.
+
+### Cuando una app necesita una interfaz que el SDK no tiene
+
+Una app usa solo lo que tiene el SDK. No declara a mano una función privada ni copia una
+cabecera o un valor de este árbol. En este orden:
+
+1. **Busca una API pública que lo haga**, aunque el código quede algo más largo.
+2. **Si la API Cocoa lo tiene y Minkar no**, es un hueco de aquí: proponlo en este
+   repositorio, con la documentación pública de la que sale y su prueba.
+3. **Si ninguna API pública lo hace**, abre una issue aquí antes de escribir código: qué
+   necesita la app, qué se probó y por qué no basta, y la cabecera más pequeña que serviría.
+   Quien mantiene el proyecto decide sobre esa cabecera. Una interfaz propia de Minkar va en
+   una cabecera suya, aparte de las de la API Cocoa.
+
+Cuando está en `devel`, sube `SDK_VERSION` en `Apps/Makefile`, y el `MANIFEST` de la app pide
+esa versión en el commit que empieza a usarla.
 
 ## Niveles de prueba
 
