@@ -513,6 +513,33 @@ MinkarAMDFramebuffer::hpdTimer(OSObject *owner, IOTimerEventSource *)
 	((MinkarAMDFramebuffer *)owner)->pollHPD();
 }
 
+/* mmODM0_OPTC_INPUT_GLOBAL_CONTROL (dcn_3_0_2_offset.h), 0x10 a pipe:
+ * OPTC_UNDERFLOW_OCCURRED_STATUS and _CLEAR. */
+#define dcn302_ODM0_INPUT_CONTROL	(0x34c0 + 0x1aca)
+#define DCN_ODM_UNDERFLOW		0x400u
+#define DCN_ODM_UNDERFLOW_CLEAR		0x1000u
+
+/* Whether the plane's reader or the timing generator had nothing to show
+ * since the last look: said, and cleared. With the gate held. */
+IOReturn
+MinkarAMDFramebuffer::underflowGated(void *, void *, void *, void *)
+{
+	const uint32_t at = dcn302_HUBP_DCHUBP_CNTL[fCRTC], odm = dcn302_ODM0_INPUT_CONTROL + 0x10 * fCRTC;
+	uint32_t reader = readReg(at), timing = readReg(odm);
+
+	if ((reader & DCN302_HUBP_DCHUBP_CNTL__HUBP_UNDERFLOW_STATUS_MASK) == 0 && (timing & DCN_ODM_UNDERFLOW) == 0)
+		return kIOReturnSuccess;
+	if (++fUnderflows <= 200)
+		LOG("underflow %u: plane reader 0x%08x, timing 0x%08x", fUnderflows, reader, timing);
+	setProperty("MinkarUnderflows", fUnderflows, 32);
+	reader &= ~(DCN302_HUBP_DCHUBP_CNTL__HUBP_UNDERFLOW_STATUS_MASK |
+	    DCN302_HUBP_DCHUBP_CNTL__HUBP_UNDERFLOW_CLEAR_MASK);
+	writeReg(at, reader | DCN302_HUBP_DCHUBP_CNTL__HUBP_UNDERFLOW_CLEAR_MASK);
+	writeReg(at, reader);
+	writeReg(odm, timing | DCN_ODM_UNDERFLOW_CLEAR);
+	return kIOReturnSuccess;
+}
+
 /*
  * The display's HPD line, and after a plug the mode in use set again once
  * the display gives its EDID (a sink that was away may not have locked on
@@ -526,6 +553,9 @@ MinkarAMDFramebuffer::pollHPD()
 	int sense = fDCN ? (fHPDSelect < 5 && (readReg(dcnHPD[fHPDSelect]) & 0x2) != 0) :
 	    (readReg(mmDC_HPD1_INT_STATUS + 3 * fHPD) & DC_HPD_SENSE) != 0;
 
+	if (fDCN && !fDark && getWorkLoop() != NULL)
+		(void)getWorkLoop()->runAction(OSMemberFunctionCast(IOWorkLoop::Action, this,
+		    &MinkarAMDFramebuffer::underflowGated), this);
 	switch (amd_hpd_sample(&fHPDState, sense, kHPDSettle)) {
 	case AMD_HPD_UNPLUGGED:
 		fUnplugs++;

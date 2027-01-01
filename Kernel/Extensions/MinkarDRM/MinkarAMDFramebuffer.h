@@ -276,3 +276,5 @@ private:
 };
 
 #endif
+	uint32_t		fUnderflows;
+	IOReturn underflowGated(void *, void *, void *, void *);
