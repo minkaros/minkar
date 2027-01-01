@@ -1,17 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="906" viewBox="0 0 1120 906" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img" aria-label="Minkar work board, 2026-12-30">
-<title>Minkar work board, 2026-12-30</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="906" viewBox="0 0 1120 906" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" role="img" aria-label="Minkar work board, 2026-12-31">
+<title>Minkar work board, 2026-12-31</title>
 <rect width="1120" height="906" fill="#ffffff"/>
 <text x="16" y="30" font-size="20" font-weight="700" fill="#1f2328" text-anchor="start">Minkar work board</text>
-<text x="16" y="52" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">2026-12-30 · devel c4fdaaded0</text>
+<text x="16" y="52" font-size="13" font-weight="400" fill="#59636e" text-anchor="start">2026-12-31 · devel 1c86599d88</text>
 <rect x="16" y="70" width="261.5" height="828" rx="10" fill="#f6f8fa"/>
 <text x="30" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">DONE · LATEST</text>
 <rect x="26" y="114" width="241.5" height="146" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="114" width="5" height="146" rx="2" fill="#9a6700"/>
-<text x="42" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">R4&#x27;s pilot: System</text>
-<text x="42" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Information</text>
-<text x="42" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">in minkar-apps, built against</text>
-<text x="42" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the SDK alone; the image&#x27;s</text>
-<text x="42" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">bundle is the same</text>
-<text x="42" y="237" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">(6e3ade9a53) · 30 dec</text>
+<text x="42" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Atlas&#x27;s apps to</text>
+<text x="42" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">minkar-apps (R4)</text>
+<text x="42" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">eleven apps, built against</text>
+<text x="42" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the SDK alone; their bundles</text>
+<text x="42" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">in the image are the same</text>
+<text x="42" y="237" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">(1c86599d88) · 1 jan</text>
 <rect x="26" y="270" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="26" y="270" width="5" height="125" rx="2" fill="#6e7781"/>
 <text x="42" y="294" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Minkar 25.5.3</text>
 <text x="42" y="315" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the readers of files,</text>
@@ -41,25 +41,18 @@
 <text x="42" y="857" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">binary, in gate BC · 21 dec</text>
 <rect x="291.5" y="70" width="261.5" height="828" rx="10" fill="#f6f8fa"/>
 <text x="305.5" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">NOW</text>
-<rect x="301.5" y="114" width="241.5" height="146" rx="8" fill="#ffffff" stroke="#9a6700" stroke-width="2"/><rect x="301.5" y="114" width="5" height="146" rx="2" fill="#9a6700"/>
-<text x="317.5" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Atlas&#x27;s apps to</text>
-<text x="317.5" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">minkar-apps (R4)</text>
-<text x="317.5" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">the pilot, System</text>
-<text x="317.5" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Information, is done; the</text>
-<text x="317.5" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">rest leave in batches, Text</text>
-<text x="317.5" y="237" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">Editor last</text>
-<rect x="301.5" y="270" width="241.5" height="127" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="270" width="5" height="127" rx="2" fill="#6e7781"/>
-<text x="317.5" y="294" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Reliability of the</text>
-<text x="317.5" y="315" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">designated apps</text>
-<text x="317.5" y="336" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">KeepingYouAwake and IINA fail</text>
-<text x="317.5" y="355" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">at times; the tests that fail</text>
-<text x="317.5" y="374" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">every night</text>
-<rect x="301.5" y="407" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="407" width="5" height="125" rx="2" fill="#cf222e"/>
-<text x="317.5" y="431" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">GPU: PC 1&#x27;s RX 6600 (R3)</text>
-<text x="317.5" y="452" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">copies, an address space for</text>
-<text x="317.5" y="471" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">each client and recovery</text>
-<text x="317.5" y="490" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">work, turned on by hand;</text>
-<text x="317.5" y="509" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">R2b&#x27;s scaler; then R4, Vulkan</text>
+<rect x="301.5" y="114" width="241.5" height="127" rx="8" fill="#ffffff" stroke="#6e7781" stroke-width="2"/><rect x="301.5" y="114" width="5" height="127" rx="2" fill="#6e7781"/>
+<text x="317.5" y="138" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">Reliability of the</text>
+<text x="317.5" y="159" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">designated apps</text>
+<text x="317.5" y="180" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">KeepingYouAwake and IINA fail</text>
+<text x="317.5" y="199" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">at times; the tests that fail</text>
+<text x="317.5" y="218" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">every night</text>
+<rect x="301.5" y="251" width="241.5" height="125" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="301.5" y="251" width="5" height="125" rx="2" fill="#cf222e"/>
+<text x="317.5" y="275" font-size="15" font-weight="650" fill="#1f2328" text-anchor="start">GPU: PC 1&#x27;s RX 6600 (R3)</text>
+<text x="317.5" y="296" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">copies, an address space for</text>
+<text x="317.5" y="315" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">each client and recovery</text>
+<text x="317.5" y="334" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">work, turned on by hand;</text>
+<text x="317.5" y="353" font-size="13.5" font-weight="400" fill="#59636e" text-anchor="start">R2b&#x27;s scaler; then R4, Vulkan</text>
 <rect x="567" y="70" width="261.5" height="828" rx="10" fill="#f6f8fa"/>
 <text x="581" y="96" font-size="13" font-weight="700" fill="#59636e" text-anchor="start" letter-spacing=".08em">NEXT</text>
 <rect x="577" y="114" width="241.5" height="106" rx="8" fill="#ffffff" stroke="#d1d9e0" stroke-width="1"/><rect x="577" y="114" width="5" height="106" rx="2" fill="#6e7781"/>

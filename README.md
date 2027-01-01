@@ -23,7 +23,6 @@ Last reviewed: 2026-11-27. Spanish: [README.es.md](README.es.md).
 
 **In progress**
 
-- Atlas's apps to a repository of their own (R4): System Information, the pilot, is done
 - Reliability: KeepingYouAwake and IINA fail at times, and so do some tests every night
 - GPU drivers: PC 1's RDNA2 copies and recovers from a hang (R3), turned on by hand
 
@@ -33,7 +32,7 @@ Last reviewed: 2026-11-27. Spanish: [README.es.md](README.es.md).
 - 25.x: MB4, D4, K4, USB audio, sleep, the loader cases (BC2), Vulkan on PC 1, the tests on PC 2
 - After 25.x: arm64 in QEMU, SwiftUI, performance
 
-_Updated 2026-12-30, devel `c4fdaaded0`_
+_Updated 2026-12-31, devel `1c86599d88`_
 <!-- progress:readme:end -->
 
 Every milestone: [Docs/Progress.md](Docs/Progress.md). Which apps run and how far:

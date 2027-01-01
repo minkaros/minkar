@@ -32,8 +32,8 @@
 # commit that closes a milestone updates this file and runs
 # "bmake progress" (Docs/CONTRIBUTING.md).
 
-updated = "2026-12-30"
-commit  = "c4fdaaded0"
+updated = "2026-12-31"
+commit  = "1c86599d88"
 branch  = "devel"
 
 deps = [["ws", 555, "dock"], ["fw", 490, "files"], ["fw", 590, "webkit"]]
@@ -282,10 +282,10 @@ name = "Lane R"
 color = "brown"
 doc = "ROADMAP.md#lane-r--structure"
 # The project's structure (D8, Structure.md): the inventory, then the
-# toolchain as its own repository (R1, done 30 Nov 2026, before KX1). R4: the
-# pilot on 30 Dec 2026 (6e3ade9a53), the rest in batches.
+# toolchain as its own repository (R1, done 30 Nov 2026, before KX1). R4, the
+# apps: 30 and 31 Dec 2026, closed by the nightly of 1 Jan 2027 (1c86599d88).
 stations = [["R0 inventory", 915, "done"], ["R1 toolchain", 990, "done"], ["R2 BSD", 1050, "todo"],
-  ["R3 layers", 1100, "todo"], ["R4 apps", 1150, "current"]]
+  ["R3 layers", 1100, "todo"], ["R4 apps", 1150, "done"]]
 
 # The README's status (README.md and README.es.md, between their
 # progress:readme markers): what works today, what is in progress and what
@@ -301,7 +301,6 @@ works = [
   "15 of the 16 designated apps from their published binaries: Firefox, LibreOffice, VLC, iTerm2, VSCodium...",
 ]
 progress = [
-  "Atlas's apps to a repository of their own (R4): System Information, the pilot, is done",
   "Reliability: KeepingYouAwake and IINA fail at times, and so do some tests every night",
   "GPU drivers: PC 1's RDNA2 copies and recovers from a hang (R3), turned on by hand",
 ]
@@ -320,7 +319,6 @@ works_es = [
   "15 de las 16 apps designadas desde sus binarios publicados: Firefox, LibreOffice, VLC, iTerm2, VSCodium...",
 ]
 progress_es = [
-  "Las apps de Atlas a su propio repositorio (R4): el piloto, Información del sistema, está hecho",
   "Fiabilidad: KeepingYouAwake e IINA fallan a veces, y algunas pruebas cada noche",
   "Drivers de GPU: la RDNA2 del PC 1 copia y se recupera de un cuelgue (R3), activada a mano",
 ]
@@ -332,11 +330,6 @@ next_es = [
 
 [board]
 here = "25.x"
-
-[[board.now]]
-title = "Atlas's apps to minkar-apps (R4)"
-note = "the pilot, System Information, is done; the rest leave in batches, Text Editor last"
-line = "r"
 
 [[board.now]]
 title = "Reliability of the designated apps"
@@ -363,8 +356,8 @@ group = "After 25.x"
 items = [["arm64 boot in QEMU (ARM1–ARM3)", "arm"], ["Performance ≥ the reference system", "gpu"]]
 
 [[board.done]]
-title = "R4's pilot: System Information"
-note = "in minkar-apps, built against the SDK alone; the image's bundle is the same (6e3ade9a53) · 30 dec"
+title = "Atlas's apps to minkar-apps (R4)"
+note = "eleven apps, built against the SDK alone; their bundles in the image are the same (1c86599d88) · 1 jan"
 line = "r"
 
 [[board.done]]

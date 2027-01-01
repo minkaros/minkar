@@ -24,7 +24,6 @@ mismo commit.
 
 **En curso**
 
-- Las apps de Atlas a su propio repositorio (R4): el piloto, Información del sistema, está hecho
 - Fiabilidad: KeepingYouAwake e IINA fallan a veces, y algunas pruebas cada noche
 - Drivers de GPU: la RDNA2 del PC 1 copia y se recupera de un cuelgue (R3), activada a mano
 
@@ -34,7 +33,7 @@ mismo commit.
 - 25.x: MB4, D4, K4, audio USB, reposo, los casos del cargador (BC2), Vulkan en el PC 1, las pruebas en el PC 2
 - Después de 25.x: arm64 en QEMU, SwiftUI, rendimiento
 
-_Actualizado el 2026-12-30, devel `c4fdaaded0`_
+_Actualizado el 2026-12-31, devel `1c86599d88`_
 <!-- progress:readme:end -->
 
 Todos los hitos: [Docs/Progress.md](Docs/Progress.md). Qué apps funcionan y hasta dónde:

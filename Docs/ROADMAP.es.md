@@ -1,7 +1,7 @@
 # Hoja de ruta
 
 Qué busca Minkar, cómo se mide, qué está hecho y qué queda abierto. Última revisión:
-30 dic 2026. Es una copia de [ROADMAP.md](ROADMAP.md) y se actualiza en el mismo commit.
+1 ene 2027. Es una copia de [ROADMAP.md](ROADMAP.md) y se actualiza en el mismo commit.
 
 El estado de un vistazo está en [Progress.md](Progress.md), generada desde
 `progress/status.toml`; hasta dónde llega cada app designada, en
@@ -250,7 +250,7 @@ El núcleo se queda en un repositorio; el resto sale por pasos. Detalle en
 - [x] R1 — El toolchain a su propio repositorio ([minkaros/minkar-toolchain](https://github.com/minkaros/minkar-toolchain), versión 21.1.6-swift6.4.2-1), como artefacto fijado, con AArch64 (30 Nov 2026; [Structure.md](Structure.md#how-it-was-done)). `a4724777a2` `70bcc08709` `02c4588bce` `5cfe359f5b`
 - [ ] R2 — Las fuentes de terceros de BSD como descargas fijadas más parches; 25.x.
 - [ ] R3 — La CI publica cada capa compilada; 25.x, después de R1.
-- [ ] R4 — Las apps de Atlas a su propio repositorio ([minkaros/minkar-apps](https://github.com/minkaros/minkar-apps)), compiladas con el SDK. En curso: las once apps ya han salido (31 dic 2026); se cierra con la siguiente nocturna completa. El piloto: `6e3ade9a53`
+- [x] R4 — Las once apps de Atlas a su propio repositorio ([minkaros/minkar-apps](https://github.com/minkaros/minkar-apps)), compiladas con el SDK (1 ene 2027). `6e3ade9a53` `1c86599d88`
 
 ### Pista de la GPU
 
@@ -263,12 +263,9 @@ Detalle en [GPU.md](GPU.md).
 
 Darwin 25 está hecho (KX2 y KX3) y publicado, de la 25.5.0 a la 25.5.3. Ahora, en `devel`:
 
-1. **R4:** las apps de Atlas han salido del árbol
-   ([Structure.md](Structure.md#6-r4--atlass-apps-to-their-own-repository)); se cierra con la
-   siguiente nocturna completa.
-2. **Fiabilidad:** lo que hace fallar a veces a KeepingYouAwake y a IINA se arregla antes de
+1. **Fiabilidad:** lo que hace fallar a veces a KeepingYouAwake y a IINA se arregla antes de
    la 25.6.0, y las pruebas que fallan cada noche se arreglan o se explican.
-3. **La GPU del PC 1:** lo que queda de R3 y R2b, y después la R4 de [GPU.md](GPU.md) (Vulkan).
+2. **La GPU del PC 1:** lo que queda de R3 y R2b, y después la R4 de [GPU.md](GPU.md) (Vulkan).
 
 Más adelante en 25.x: los casos del cargador (BC2), los símbolos de SwiftUI que faltan (SU3),
 el audio USB (AU7), el reposo (S3), MB4, D4, K4, el cliente NFS, R2, R3 y las pruebas en el PC 2.

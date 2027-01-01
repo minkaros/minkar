@@ -3,8 +3,8 @@
 Status: **accepted**, 2026-11-21 (the maintainer's answers, section 8). The decision is
 the maintainer's (2026-11-20); this document says how each step is done, with the numbers
 of the inventory made the same day (step R0, done). R1, the toolchain, is done
-(30 Nov 2026; section 3, "How it was done"); R4's eleven apps have left (31 Dec 2026;
-section 6); R2 and R3 have not started.
+(30 Nov 2026; section 3, "How it was done"); R4, Atlas's apps, is done
+(1 Jan 2027; section 6); R2 and R3 have not started.
 
 ## 1. The decision
 
@@ -22,7 +22,7 @@ image.
 | R1 | The toolchain (`Developer/Default.xctoolchain`) to its own repository; the tree uses it as a prebuilt artifact pinned by SHA-256. In the same step, AArch64 joins LLVM's targets | Right after 19.6.0 ships, before KX1 | It has to be built again for arm64 anyway, and the new kernel starts on the cleaned structure |
 | R2 | BSD's third-party sources become pinned downloads plus a directory of patches, through `minkar.extlib.mk` | During 25.x, one component per commit | A mechanical, reversible change, with no risk for the first release |
 | R3 | The CI publishes each built layer (toolchain, kernel and kexts, base sysroot), so a change builds only its own layer | During 25.x, after R1 | It needs the toolchain to be an artifact already |
-| R4 | Atlas's apps (the eleven of section 6) to their own repository, built against the generated `Minkar.sdk` | During 25.x (began 2026-12-29) | It needs an SDK that builds them without the tree |
+| R4 | Atlas's apps (the eleven of section 6) to their own repository, built against the generated `Minkar.sdk` | During 25.x (2026-12-29 to 2027-01-01) | It needs an SDK that builds them without the tree |
 
 **Before 19.6.0 ships, nothing of R1–R4 is done.** Until R1, arm64 in the CI (ARM0) used
 the clang of the swift.org release the build already downloaded, with the header overlay

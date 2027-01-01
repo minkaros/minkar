@@ -4,7 +4,7 @@ This page is generated from [progress/status.toml](progress/status.toml) by
 `bmake progress`; [ROADMAP.md](ROADMAP.md) is the source of truth.
 
 <!-- progress:summary:begin -->
-_Updated 2026-12-30, devel `c4fdaaded0`_
+_Updated 2026-12-31, devel `1c86599d88`_
 
 | Plan | Progress |  | Now | Next |
 | --- | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ _Updated 2026-12-30, devel `c4fdaaded0`_
 | [Lane KX](ROADMAP.md#lane-kx--new-kernel-darwin-25) | 🟩🟩🟩🟩 | 4 / 4 | — | — |
 | [Lane ARM](ROADMAP.md#lane-arm--arm64) | 🟩⬜⬜⬜ | 1 / 4 | — | ARM1 M2 |
 | [Lane SU](ROADMAP.md#lane-su--swiftui) | 🟦🟩🟩🟩🟨🟩 | 4 / 6 | SU0 report | — |
-| [Lane R](ROADMAP.md#lane-r--structure) | 🟩🟩⬜⬜🟦 | 2 / 5 | R4 apps | R2 BSD |
+| [Lane R](ROADMAP.md#lane-r--structure) | 🟩🟩⬜⬜🟩 | 3 / 5 | — | R2 BSD |
 
 🟩 done · 🟦 in progress · 🟨 partial · ⬜ to do
 <!-- progress:summary:end -->
