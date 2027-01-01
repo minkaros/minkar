@@ -73,7 +73,7 @@ public:
 	 * comes (MinkarAMDDCNState.cpp). */
 	bool startDark(IOService *provider);
 	static void darkThread(void *fb, wait_result_t);
-	bool lightFromState(const struct DCNState *s, PE_Video *boot);
+	bool lightFromState(const struct DCNState *s, PE_Video *boot, bool keepPicture = false);
 	virtual void free() APPLE_KEXT_OVERRIDE;
 
 	virtual IOReturn enableController() APPLE_KEXT_OVERRIDE;
@@ -111,6 +111,7 @@ public:
 	 * faster display clocks carry are offered. The firmware's mode stays
 	 * until one is chosen. */
 	void displayClocksReady();
+	IOReturn trainWithDisplayStopped(class MinkarAMDGPU *gpu, uint64_t vram, uint32_t keptKB);
 	IOReturn displayClocksReadyGated(void *, void *, void *, void *);
 	/* A page flip: the display shows bytes of VRAM at offset, of the
 	 * current mode's size and the framebuffer's pitch, from the next
@@ -179,6 +180,8 @@ private:
 	void describeOutputDCN();
 	void describeDMCUB();
 	void captureStateDCN();
+	struct DCNState *readStateDCN(size_t *size);
+	IOReturn trainGated(void *gpu, void *vram, void *keptKB, void *);
 	void saveStateDCN();
 	struct DCNState *	fState;
 	bool			fDark;		/* started with no display */

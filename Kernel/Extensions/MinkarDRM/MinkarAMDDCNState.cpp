@@ -38,10 +38,14 @@
 
 #include <IOKit/IOLib.h>
 #include "MinkarAMDFramebuffer.h"
+#include "MinkarAMDGPU.h"
 #include "MinkarAMDFirmware.h"
 #include "amd_dcn302_snapshot.h"
 #include "amd_dcn302_regs.h"
 #include <IOKit/IOPlatformExpert.h>
+
+/* mmOTG0_OTG_STATUS_POSITION (dcn_3_0_2_offset.h); the next pipe's 0x80 on. */
+#define dcn302_OTG0_STATUS_POSITION	(0x34c0 + 0x1b4a)
 
 #define kLastStatePath	"/var/db/minkar-display-last.state"
 
@@ -68,17 +72,24 @@ statePath(char *path, size_t size, const uint8_t *edid)
 void
 MinkarAMDFramebuffer::captureStateDCN()
 {
+	if (fState == NULL && (fState = readStateDCN(&fStateBytes)) != NULL)
+		LOG("the firmware's display state: %u registers, display %08x", fState->count, fState->key);
+}
+
+/* The pipe's state as it is; NULL when it cannot be set again. */
+struct DCNState *
+MinkarAMDFramebuffer::readStateDCN(size_t *size)
+{
 	unsigned count = DCN302_SNAPSHOT_PIPE_REGS + 2 * DCN302_SNAPSHOT_DIG_REGS +
 	    DCN302_SNAPSHOT_GLOBAL_REGS;
 	size_t bytes = sizeof(struct DCNState) + count * 2 * sizeof(uint32_t);
 
-	if (fDIGFE < 0 || fDIGBE < 0 || fEDIDBytes < 128 || fState != NULL)
-		return;
-	fState = (struct DCNState *)IOMallocZero(bytes);
-	if (fState == NULL)
-		return;
-	fStateBytes = bytes;
-	struct DCNState *s = fState;
+	if (fDIGFE < 0 || fDIGBE < 0 || fEDIDBytes < 128)
+		return NULL;
+	struct DCNState *s = (struct DCNState *)IOMallocZero(bytes);
+	if (s == NULL)
+		return NULL;
+	*size = bytes;
 	s->magic = kDCNStateMagic;
 	s->version = 1;
 	s->key = edidKey(fEDID);
@@ -109,7 +120,68 @@ MinkarAMDFramebuffer::captureStateDCN()
 			p[1] = readReg(p[0]);
 		}
 	s->count = count;
-	LOG("the firmware's display state: %u registers, display %08x", count, s->key);
+	return s;
+}
+
+/*
+ * The memory trained with the display stopped: the memory answers nobody
+ * for a second, and the timing generator, left on, stays at one line for
+ * good. The transmitter, the plane's reader and the timing generator are
+ * turned off, and the whole pipe is set again after, as amdgpu sets its
+ * display up after the training. With the work loop's gate held, so
+ * nothing else touches the display meanwhile.
+ */
+IOReturn
+MinkarAMDFramebuffer::trainWithDisplayStopped(MinkarAMDGPU *gpu, uint64_t vram, uint32_t keptKB)
+{
+	IOWorkLoop *wl = getWorkLoop();
+
+	if (!fDCN || fDark)
+		return gpu->pspTrainNow(vram, keptKB) ? kIOReturnSuccess : kIOReturnIOError;
+	if (wl == NULL)
+		return kIOReturnNotReady;
+	return wl->runAction(OSMemberFunctionCast(IOWorkLoop::Action, this,
+	    &MinkarAMDFramebuffer::trainGated), this, gpu, &vram, &keptKB);
+}
+
+IOReturn
+MinkarAMDFramebuffer::trainGated(void *gpu, void *vram, void *keptKB, void *)
+{
+	size_t bytes = 0;
+	uint32_t otg = dcn302_OTG_OTG_CONTROL[fCRTC], hubp = dcn302_HUBP_DCHUBP_CNTL[fCRTC];
+
+	/* Not if it could not be lit again. */
+	if (fPixelKHz == 0 || fPHY < 0 || fDMCUBMail == ~0ULL || !fDisplayOn || (fDIGMode != 2 && fDIGMode != 3) ||
+	    !displayClocksCarryDCN(fPixelKHz)) {
+		LOG("the display could not be set again: the memory is not trained");
+		return kIOReturnNotReady;
+	}
+	struct DCNState *s = readStateDCN(&bytes);
+	if (s == NULL)
+		return kIOReturnNotReady;
+	IOReturn err = transmitterDCN(false, fPixelKHz);
+	if (err == kIOReturnSuccess) {
+		writeReg(hubp, (readReg(hubp) & ~(DCN302_HUBP_DCHUBP_CNTL__HUBP_UNDERFLOW_STATUS_MASK |
+		    DCN302_HUBP_DCHUBP_CNTL__HUBP_UNDERFLOW_CLEAR_MASK)) | DCN302_HUBP_DCHUBP_CNTL__HUBP_BLANK_EN_MASK);
+		IOSleep(40);	/* two pictures, at 50 a second */
+		writeReg(otg, readReg(otg) & ~1U);	/* OTG_MASTER_EN */
+		IOSleep(40);
+		LOG("stopped for the memory's training: plane reader 0x%08x, timing generator 0x%08x",
+		    readReg(hubp), readReg(otg));
+		err = ((MinkarAMDGPU *)gpu)->pspTrainNow(*(uint64_t *)vram, *(uint32_t *)keptKB) ?
+		    kIOReturnSuccess : kIOReturnIOError;
+	}
+	PE_Video boot;
+	bool lit = lightFromState(s, &boot, true);
+	/* Whether the timing generator goes on: its position, twice. */
+	uint32_t position = readReg(dcn302_OTG0_STATUS_POSITION + 0x80 * fCRTC);
+	IOSleep(7);
+	uint32_t later = readReg(dcn302_OTG0_STATUS_POSITION + 0x80 * fCRTC);
+	LOG("after the training the display is %s: at 0x%08x, then 0x%08x", lit && position != later ? "on" : "NOT on",
+	    position, later);
+	setProperty("MinkarDisplayAfterTraining", lit && position != later);
+	IOFree(s, bytes);
+	return err;
 }
 
 /* Saved once the root file system is up (the SMU's thread calls this),
@@ -190,7 +262,7 @@ withLUTsBypassed(unsigned pipe, uint32_t reg, uint32_t value)
 }
 
 bool
-MinkarAMDFramebuffer::lightFromState(const struct DCNState *s, PE_Video *boot)
+MinkarAMDFramebuffer::lightFromState(const struct DCNState *s, PE_Video *boot, bool keepPicture)
 {
 	const uint32_t *p = s->regs;
 	uint32_t otgControl = dcn302_OTG_OTG_CONTROL[s->pipe], otgValue = 0;
@@ -241,7 +313,7 @@ MinkarAMDFramebuffer::lightFromState(const struct DCNState *s, PE_Video *boot)
 	uint32_t rowPixels = readReg(dcn302_HUBPREQ_DCSURF_SURFACE_PITCH[s->pipe]) &
 	    DCN302_HUBPREQ_DCSURF_SURFACE_PITCH__PITCH_MASK;
 	IOByteCount clearBytes = (IOByteCount)rowPixels * 4 * s->height;
-	if (shown >= fVRAMStart && shown - fVRAMStart + clearBytes <= fVRAM->getLength()) {
+	if (!keepPicture && shown >= fVRAMStart && shown - fVRAMStart + clearBytes <= fVRAM->getLength()) {
 		IODeviceMemory *range = IODeviceMemory::withSubRange(fVRAM, shown - fVRAMStart, clearBytes);
 		IOMemoryMap *map = range != NULL ? range->map(kIOMapWriteCombineCache) : NULL;
 		if (map != NULL) {

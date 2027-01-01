@@ -174,6 +174,11 @@ private:
 	bool pspWait(uint32_t reg, uint32_t value, uint32_t mask, unsigned ms);
 	bool pspSOSAlive();
 	bool pspLoadPart(const uint8_t *data, uint32_t bytes, uint32_t command, const char *name);
+	bool pspTrainMemory();
+public:
+	bool pspTrainNow(uint64_t vram, uint32_t kept);	/* by the framebuffer, its display stopped */
+private:
+	bool fMemoryTrained = false;	/* or the VBIOS asks for no training */
 	IOReturn pspStartSOS();
 	volatile uint32_t *pspWords(uint32_t offset);
 	bool pspCreateRing();

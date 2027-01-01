@@ -117,8 +117,6 @@ MinkarAMDGPU::start(IOService *provider)
 			fNavi23 = true;
 			if (!pspMap())
 				LOG("no VRAM window for the PSP");
-			else
-				pspStart();
 		}
 	} else
 		LOG("cannot map the register window");
@@ -139,6 +137,9 @@ MinkarAMDGPU::start(IOService *provider)
 			LOG("the VBIOS is not an AtomBIOS image the interpreter takes");
 	}
 	setProperty("MinkarVBIOSSource", source);
+	/* Once the VBIOS is read: it says whether the memory is to be trained. */
+	if (fNavi23 && fPSPMap != NULL)
+		pspStart();
 
 	if (gcn1 && fRegs.base != NULL) {
 		dmaSelfTest();

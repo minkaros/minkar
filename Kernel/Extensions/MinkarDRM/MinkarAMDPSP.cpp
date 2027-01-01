@@ -45,6 +45,8 @@
 #include "MinkarAMDFirmware.h"
 #include "amd_psp.h"
 #include "amd_smu11_layout.h"
+#include "amd_nv_hub_regs.h"
+#include "amd_dcn302_regs.h"
 #include "atom_glue.h"
 
 #define LOG(fmt, ...)	IOLog("MinkarAMDGPU: PSP: " fmt "\n", ##__VA_ARGS__)
@@ -58,7 +60,14 @@ enum {
 	kC2PMSG69 = kMP0 + 0x85, kC2PMSG70 = kMP0 + 0x86, kC2PMSG71 = kMP0 + 0x87,
 	kC2PMSG81 = kMP0 + 0x91,	/* the secure OS's sign of life */
 	kBLLoadSysDrv = 0x10000, kBLLoadSOS = 0x20000, kBLLoadKeyDatabase = 0x80000,
-	kBLLoadSPL = 0x10000000,
+	kBLLoadSPL = 0x10000000, kBLTrainMemory = 0x100000,	/* PSP_BL__DRAM_LONG_TRAIN */
+	/* amdgpu_psp.h: the PSP's data at the end of VRAM, and what training
+	 * writes over at its start. */
+	kTrainedFromEnd = 0x8000, kTrainedSign = 0x54534942, kRuntimeFromEnd = 0x100000,
+	kRuntimeCookie = 0x0ed5, kRuntimeEntries = 0x40, kRuntimeBootConfig = 5, kTwoStageTraining = 2,
+	kTrainingOverwrites = 32 << 20,
+	kTwoStageCapability = 0x400,	/* ATOM_FIRMWARE_CAP_ENABLE_2STAGE_BIST_TRAINING */
+	kVRAMMegabytes = 0xD20 + 0xC3,	/* RCC_DEV0_EPF0_RCC_CONFIG_MEMSIZE */
 	kRingTypeKM = 2,
 	kCmdSetupTMR = 0x5, kCmdLoadIPFW = 0x6, kCmdLoadTOC = 0x20,
 	kFWTypeSMU = 18,
@@ -132,6 +141,152 @@ MinkarAMDGPU::pspLoadPart(const uint8_t *data, uint32_t bytes, uint32_t command,
 	return ready;
 }
 
+/*
+ * The second stage of the GDDR6's training, when the VBIOS asks for it: the
+ * VBIOS leaves the memory trained for the clock it starts with, and the
+ * PSP's bootloader does the others, before the secure OS
+ * (psp_v11_0_memory_training, PSP_MEM_TRAIN_COLD_BOOT). It writes over the
+ * start of VRAM, the picture's, which is kept and put back. False when it
+ * was needed and failed.
+ */
+bool
+MinkarAMDGPU::pspTrainMemory()
+{
+	uint16_t size, offset;
+	uint8_t frev, crev;
+	uint32_t w[4] = {};
+
+	if (fAtom == NULL || !minkar_atom_data_header(fAtom, AMD_ATOM_DATA_FIRMWAREINFO, &size, &frev, &crev, &offset) ||
+	    frev != 3 || size < 88) {
+		LOG("memory training: the VBIOS does not say");
+		return true;
+	}
+	uint32_t capability, kept = 0;
+	memcpy(&capability, minkar_atom_bios(fAtom) + offset + 16, 4);
+	if (crev >= 4)
+		memcpy(&kept, minkar_atom_bios(fAtom) + offset + 84, 4);	/* KB, v3.4 on */
+	bool asked = (capability & kTwoStageCapability) != 0;
+	uint64_t vram = (uint64_t)readReg(kVRAMMegabytes) << 20;
+	if (vram < 1ULL << 30 || vram > 64ULL << 30 || kept == 0 || kept > 256 << 10) {
+		LOG("memory training: VRAM %llu MB, %u KB kept: not done", (unsigned long long)(vram >> 20), kept);
+		return true;
+	}
+	/* The PSP's runtime database, when there is one, has the last word. */
+	MinkarAMDVRAMAccess(&fRegs, vram - kRuntimeFromEnd, w, 1, false);
+	bool database = (w[0] & 0xffff) == kRuntimeCookie, says = false;
+	if (database) {
+		uint32_t config = 0, e[2], count = 0;
+		MinkarAMDVRAMAccess(&fRegs, vram - kRuntimeFromEnd + 4, &count, 1, false);
+		count &= 0xffff;
+		for (uint32_t i = 0; i < count && count < kRuntimeEntries; i++) {
+			MinkarAMDVRAMAccess(&fRegs, vram - kRuntimeFromEnd + 8 + 8 * i, e, 2, false);
+			if (e[0] == kRuntimeBootConfig && (e[1] >> 16) >= 4) {
+				MinkarAMDVRAMAccess(&fRegs, vram - kRuntimeFromEnd + (e[1] & 0xfffc), &config, 1, false);
+				says = true;
+				break;
+			}
+		}
+		if (says)
+			asked = asked && (config & kTwoStageTraining) != 0;
+		LOG("memory training: the runtime database has %u entries, boot configuration %s 0x%x", count,
+		    says ? "said" : "not said", config);
+	}
+	LOG("memory training: VBIOS capability 0x%08x, database %s: %s", capability, database ? "found" : "none",
+	    asked ? "needed" : "not needed");
+	if (!asked) {
+		fMemoryTrained = true;
+		return true;
+	}
+	if (!pspWait(kC2PMSG35, 0x80000000, 0x80000000, 1000)) {
+		LOG("memory training: the bootloader is not ready (0x%08x)", readReg(kC2PMSG35));
+		return false;
+	}
+
+	/* The display stopped meanwhile, by the one that lights it. */
+	IOReturn err = kIOReturnNotFound;
+	OSIterator *it = fPCI->getClientIterator();
+	OSObject *o;
+	while (err == kIOReturnNotFound && it != NULL && (o = it->getNextObject()) != NULL) {
+		MinkarAMDFramebuffer *f = OSDynamicCast(MinkarAMDFramebuffer, o);
+		if (f != NULL)
+			err = f->trainWithDisplayStopped(this, vram, kept);
+	}
+	OSSafeReleaseNULL(it);
+	if (err == kIOReturnNotFound)
+		err = pspTrainNow(vram, kept) ? kIOReturnSuccess : kIOReturnIOError;
+	setProperty("MinkarMemoryTrained", fMemoryTrained);
+	return err != kIOReturnIOError;		/* not done: the memory's clock stays */
+}
+
+/* The training itself. What the display shows is kept; vram is VRAM's
+ * size, kept what the VBIOS keeps at its end, in KB. */
+bool
+MinkarAMDGPU::pspTrainNow(uint64_t vram, uint32_t kept)
+{
+	uint32_t w[4] = {};
+	struct { IOMemoryMap *map; uint64_t *copy; IOByteCount bytes; } shown[DCN302_PIPES] = {};
+	uint64_t base = (uint64_t)(readReg(dcn302_DCN_VM_FB_LOCATION_BASE) &
+	    DCN302_DCN_VM_FB_LOCATION_BASE__FB_BASE_MASK) << 24;
+	bool ready = fWindow != NULL;
+	uint64_t t0 = nowNs();
+	for (unsigned p = 0; p < DCN302_PIPES && ready; p++) {
+		uint64_t at = readReg(dcn302_HUBPREQ_DCSURF_PRIMARY_SURFACE_ADDRESS[p]) |
+		    (uint64_t)(readReg(dcn302_HUBPREQ_DCSURF_PRIMARY_SURFACE_ADDRESS_HIGH[p]) & 0xFFFF) << 32;
+		uint32_t pitch = (readReg(dcn302_HUBPREQ_DCSURF_SURFACE_PITCH[p]) &
+		    DCN302_HUBPREQ_DCSURF_SURFACE_PITCH__PITCH_MASK) + 1;
+		uint32_t rows = readReg(dcn302_HUBP_DCSURF_PRI_VIEWPORT_DIMENSION[p]) >> 16 & 0x3fff;
+		IOByteCount bytes = ((IOByteCount)pitch * 4 * rows + 4095) & ~(IOByteCount)4095;
+		if (at >= base && at - base < kTrainingOverwrites && bytes != 0) {
+			if (at - base + bytes > fWindow->getLength()) {
+				ready = false;
+				break;
+			}
+			IODeviceMemory *range = IODeviceMemory::withSubRange(fWindow, at - base, bytes);
+			shown[p].map = range != NULL ? range->map(kIOMapWriteCombineCache) : NULL;
+			OSSafeReleaseNULL(range);
+			shown[p].copy = (uint64_t *)IOMalloc(bytes);
+			shown[p].bytes = bytes;
+			ready = shown[p].map != NULL && shown[p].copy != NULL;
+			if (!ready)
+				break;
+			volatile uint64_t *from = (volatile uint64_t *)shown[p].map->getVirtualAddress();
+			for (IOByteCount i = 0; i < bytes / 8; i++)
+				shown[p].copy[i] = from[i];
+		}
+	}
+	bool good = false;
+	if (ready) {
+		uint64_t t1 = nowNs();
+		/* Where the CPU's data for it would be: under what the VBIOS
+		 * keeps, 1 MB aligned (amdgpu_ttm_training_data_block_init). */
+		writeReg(kC2PMSG36, (uint32_t)((vram - ((uint64_t)kept << 10) - 1) >> 20));
+		writeReg(kC2PMSG35, kBLTrainMemory);
+		good = pspWait(kC2PMSG35, 0x80000000, 0x80000000, 3000);
+		uint64_t t2 = nowNs();
+		for (unsigned p = 0; p < DCN302_PIPES; p++) {
+			if (good && shown[p].map != NULL) {
+				volatile uint64_t *to = (volatile uint64_t *)shown[p].map->getVirtualAddress();
+				for (IOByteCount i = 0; i < shown[p].bytes / 8; i++)
+					to[i] = shown[p].copy[i];
+				OSSynchronizeIO();
+			}
+		}
+		MinkarAMDVRAMAccess(&fRegs, vram - kTrainedFromEnd, w, 4, false);
+		LOG("memory training: %s (0x%08x) in %llu ms, the picture kept in %llu ms and back in %llu ms; "
+		    "its data 0x%08x 0x%08x 0x%08x 0x%08x", good ? "done" : "FAILED", readReg(kC2PMSG35),
+		    (unsigned long long)(t2 - t1) / 1000000, (unsigned long long)(t1 - t0) / 1000000,
+		    (unsigned long long)(nowNs() - t2) / 1000000, w[0], w[1], w[2], w[3]);
+	} else
+		LOG("memory training: the picture cannot be kept");
+	for (unsigned p = 0; p < DCN302_PIPES; p++) {
+		if (shown[p].copy != NULL)
+			IOFree(shown[p].copy, shown[p].bytes);
+		OSSafeReleaseNULL(shown[p].map);
+	}
+	fMemoryTrained = good && w[0] == kTrainedSign;
+	return good;
+}
+
 /* Step 1: the secure OS up, from amdgpu/<chip>_sos.bin. */
 IOReturn
 MinkarAMDGPU::pspStartSOS()
@@ -146,6 +301,9 @@ MinkarAMDGPU::pspStartSOS()
 		LOG("the secure OS is already alive (0x%08x)", readReg(kC2PMSG81));
 		return kIOReturnSuccess;
 	}
+	/* With the SMU in amdgpu's order, whose memory clock needs it. */
+	if (smuInOrder() && !pspTrainMemory())
+		return kIOReturnIOError;
 	if (!MinkarAMDReadFirmware("dimgrey_cavefish_sos.bin", &file, &bytes))
 		return kIOReturnNotReady;
 	IOReturn err = kIOReturnIOError;
