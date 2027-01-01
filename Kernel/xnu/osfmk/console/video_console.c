@@ -167,15 +167,41 @@ MACRO_BEGIN                                             \
 	lck_ticket_init(&vcputc_lock, &vconsole_lck_grp);   \
 MACRO_END
 
-#define VCPUTC_LOCK_LOCK()                              \
-MACRO_BEGIN                                             \
-	lck_ticket_lock(&vcputc_lock, &vconsole_lck_grp);   \
-MACRO_END
+/*
+ * Minkar: with kprintf_console=1, kprintf() takes this lock with interrupts
+ * off. If its holder was interrupted to meet the other processors
+ * (mp_rendezvous, as another one starts), the one in kprintf() never got
+ * there, and the lock was never let go. So then it is held with interrupts
+ * off; otherwise, as it was: a scroll may take long.
+ */
+static boolean_t vcputc_lock_istate;    /* to put back; under the lock */
 
-#define VCPUTC_LOCK_UNLOCK()                            \
-MACRO_BEGIN                                             \
-	lck_ticket_unlock(&vcputc_lock);                    \
-MACRO_END
+static void
+vcputc_lock_lock(void)
+{
+	boolean_t istate = FALSE;
+
+	if (PE_kputc == console_write_unbuffered) {
+		istate = ml_set_interrupts_enabled(FALSE);
+	}
+	lck_ticket_lock(&vcputc_lock, &vconsole_lck_grp);
+	vcputc_lock_istate = istate;
+}
+
+static void
+vcputc_lock_unlock(void)
+{
+	boolean_t istate = vcputc_lock_istate;
+
+	lck_ticket_unlock(&vcputc_lock);
+	if (istate) {
+		ml_set_interrupts_enabled(TRUE);
+	}
+}
+
+#define VCPUTC_LOCK_LOCK()      vcputc_lock_lock()
+
+#define VCPUTC_LOCK_UNLOCK()    vcputc_lock_unlock()
 
 
 /*
