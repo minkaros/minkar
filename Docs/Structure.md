@@ -3,7 +3,8 @@
 Status: **accepted**, 2026-11-21 (the maintainer's answers, section 8). The decision is
 the maintainer's (2026-11-20); this document says how each step is done, with the numbers
 of the inventory made the same day (step R0, done). R1, the toolchain, is done
-(30 Nov 2026; section 3, "How it was done"); R4 is being prepared (29 Dec 2026; section 6); R2 and R3 have not started.
+(30 Nov 2026; section 3, "How it was done"); R4's eleven apps have left (31 Dec 2026;
+section 6); R2 and R3 have not started.
 
 ## 1. The decision
 
@@ -212,8 +213,20 @@ this tree's copy left with the last app, on 2026-12-31.
 stage builds it in a directory of its own, against the SDK made from the generated
 `Minkar.sdk` (`package.py --directory`) and with the toolchain, in a mount namespace where
 this tree and the build's directory cannot be seen. `APPS_SOURCE` builds a checkout
-instead. Each app's `MANIFEST` says the least SDK it needs, and the build stops below it. When R3 exists, a built artifact pinned by SHA-256
-takes that place.
+instead. When R3 exists, a built artifact pinned by SHA-256 takes that place.
+
+**For whoever clones this tree** nothing changes: the usual build fetches the pinned commit
+and builds the apps with the rest. Changing an app takes a checkout of its repository
+([CONTRIBUTING.md](CONTRIBUTING.md#changing-one-of-atlass-apps)).
+
+**How each version is pinned:**
+
+| What | Where | When it changes |
+| --- | --- | --- |
+| The apps the image takes | `Apps/MANIFEST` here: a commit of `minkar-apps` | In the batch that brings a change of an app, after that commit is in `minkar-apps` |
+| The SDK's version | `SDK_VERSION` in `Apps/Makefile` here | When what the SDK holds changes for an app |
+| The least SDK an app needs | The app's `MANIFEST` in `minkar-apps`; the build stops below it | In the commit that starts to use the new interface |
+| The SDK and the toolchain to build the apps alone | `sdk.manifest` and `toolchain.manifest` in `minkar-apps`, by SHA-256 | With a new archive of either |
 
 **The SDK's archive:** `tools/sdk/package.py VERSION SDKROOT TOOLCHAIN OUT` writes
 `minkar-sdk-VERSION.tar.xz` and its `SHA256SUMS` from a build's `Minkar.sdk`. It holds the
