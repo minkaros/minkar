@@ -27,16 +27,14 @@
  */
 /*
  * Navi 23's clocks under its SMU (R5), as amdgpu's sienna_cichlid_ppt.c
- * and smu_v11_0.c (MIT) ask for them. Until now the graphics engine ran
- * at the clocks of the firmware. Steps by hand ("MinkarPSPStep",
+ * and smu_v11_0.c (MIT) ask for them. At start with the graphics engine
+ * (graphicsStartWhole), or by steps by hand ("MinkarPSPStep",
  * administrators), the graphics engine on (14): what the SMU measures and
  * the clocks it allows (17), the protections (18), and with them the
  * engine's clock (19) and the memory's (20) let go with the load, and the
- * fan in the SMU's hands (21); and the least the clocks may be, raised
- * (23) and as it was (24). From 18 on a thread watches the sensor and the
- * fan. No clock is raised unless the SMU says a temperature and a power of
- * its own: without them nothing holds the card within its limits
- * (smuSetUpWhole, step 25, is the way to them being tried).
+ * fan in the SMU's hands (21). A thread watches the sensor and the fan. No
+ * clock is raised unless the SMU says a temperature and a power of its own:
+ * without them nothing holds the card within its limits.
  */
 
 #include <IOKit/IOLib.h>
@@ -61,7 +59,7 @@ enum {
 	 * fan still). */
 	kThermalStatus = 0x16600 + 0x5f, kFanControl0 = 0x16600 + 0x67, kFanControl1 = 0x16600 + 0x68,
 	kFanControl2 = 0x16600 + 0x69, kFanTachometer = 0x16600 + 0x6b,
-	kFanNeeded = 60, kTooHot = 95,	/* degrees */
+	kFanNeeded = 60, kTooHot = 85,	/* degrees */
 	/* SmuMetrics_V2_t (firmware 0x3B2300 and later), in bytes. */
 	kMetricsBytes = 256, kMetricsClocks = 0, kMetricsActivity = 64, kMetricsPower = 72, kMetricsEdge = 74,
 	kMetricsHotspot = 76, kMetricsMemory = 78, kMetricsFanPercent = 121, kMetricsFanSpeed = 122,
@@ -245,8 +243,21 @@ MinkarAMDGPU::smuFreeClock(uint64_t features, const char *what)
 {
 	if (!smuSafe(what))
 		return kIOReturnNotReady;
+	/* Untrained, the memory works at its starting clock only. */
+	if ((features & MINKAR_SMU_MEMORY_CLOCK) != 0 && !fMemoryTrained) {
+		LOG("the memory is not trained: %s stay", what);
+		return kIOReturnNotReady;
+	}
+	/* Untold, the SMU changes it in the middle of a picture. */
+	if ((features & MINKAR_SMU_MEMORY_CLOCK) != 0 && fSMUWhole && !fDisplayTold) {
+		LOG("the SMU is not told of the display: %s stay", what);
+		return kIOReturnNotReady;
+	}
 	/* Set up in amdgpu's order, the clocks were not allowed until now. */
-	bool good = (!fSMUWhole || smuAllow(MINKAR_SMU_FAN_CONTROL)) && smuEnable(features, what);
+	uint64_t on = 0;
+	bool good = !fSMUWhole || (smuRunning(&on) && smuAllow((MINKAR_SMU_FAN_CONTROL | MINKAR_SMU_ENGINE_CLOCK |
+	    MINKAR_SMU_MEMORY_CLOCK) & ~(on | features)));
+	good = good && smuEnable(features, what);
 	IOSleep(100);
 	(void)smuShow();
 	IOReturn err = good ? nvGraphicsTest() : kIOReturnIOError;
@@ -261,13 +272,11 @@ MinkarAMDGPU::smuFreeClock(uint64_t features, const char *what)
 	return err;
 }
 
-/* Steps 23 and 24: the least the engine's clock may be, a wish, and the
- * memory's, an order, in MHz. */
+/* The least the engine's clock may be, a wish, and the memory's, an order,
+ * in MHz: back to the least the card has, when it is too hot. */
 IOReturn
 MinkarAMDGPU::smuLeast(uint32_t engine, uint32_t memory)
 {
-	if (engine > 500 && !smuSafe("the least clocks"))
-		return kIOReturnNotReady;
 	bool good = smuSend(kSMUSetSoftMinByFreq, 0U << 16 | engine, NULL, "SetSoftMinByFreq") &&
 	    smuSend(kSMUSetHardMinByFreq, 2U << 16 | memory, NULL, "SetHardMinByFreq");
 	IOSleep(100);
@@ -311,8 +320,22 @@ MinkarAMDGPU::smuFanControl()
 		LOG("the SMU has no temperature: the fan stays as it is");
 		return kIOReturnNotReady;
 	}
-	bool on = (!fSMUWhole || smuAllow(0)) && smuEnable(MINKAR_SMU_FAN_CONTROL, "the fan's control");
-	return on ? smuMeasure(NULL) : kIOReturnIOError;
+	uint64_t running = 0;
+	bool on = !fSMUWhole || (smuRunning(&running) && smuAllow((MINKAR_SMU_ENGINE_CLOCK |
+	    MINKAR_SMU_MEMORY_CLOCK) & ~running));
+	on = on && smuEnable(MINKAR_SMU_FAN_CONTROL, "the fan's control");
+	if (on && fSMUWhole) {	/* it must turn now, whatever the temperature (smuGiveTable) */
+		for (int i = 0; i < 100 && readReg(kFanTachometer) == 0; i++)
+			IOSleep(100);
+		if (readReg(kFanTachometer) == 0) {
+			LOG("the SMU does not move the fan");
+			on = false;
+		}
+	}
+	if (!on)
+		fanStatic(50);
+	(void)smuMeasure(NULL);
+	return on ? kIOReturnSuccess : kIOReturnIOError;
 }
 
 bool
@@ -332,7 +355,7 @@ MinkarAMDGPU::coolingStart()
 }
 
 /*
- * The sensor and the fan every two seconds, whatever the SMU does: a fan
+ * The sensor and the fan twice a second, whatever the SMU does: a fan
  * still in a warm card turns again, by hand; and too hot, it goes as fast
  * as it can and the clocks go back.
  */
@@ -353,13 +376,13 @@ MinkarAMDGPU::coolingThread(void *gpu, wait_result_t)
 			(void)self->smuLeast(500, 96);
 			(void)self->smuSend(kSMUDisableSmuFeaturesLow, (uint32_t)(MINKAR_SMU_ENGINE_CLOCK |
 			    MINKAR_SMU_MEMORY_CLOCK), NULL, "DisableSmuFeaturesLow");
-		} else if (still == 5) {	/* ten seconds: it may be starting */
+		} else if (still == 20) {	/* ten seconds: it may be starting */
 			LOG("%u C and the fan is still", degrees);
 			self->fanStatic(50);
 		}
 		if (degrees < kFanNeeded)
 			hot = false;
-		IOSleep(2000);
+		IOSleep(500);
 	}
 	self->release();
 }

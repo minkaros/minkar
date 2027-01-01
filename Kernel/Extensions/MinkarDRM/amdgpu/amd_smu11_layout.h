@@ -33,11 +33,39 @@
 
 #define AMD_SMU11_PPTABLE_BYTES	1668
 #define AMD_SMU11_PPTABLE_IN_POWERPLAY	802
+#define AMD_SMU11_UCLK_TABLE_OFFSET	604	/* FreqTableUclk, MHz, 16 bits each, the least first */
 #define AMD_SMU11_BOARD_OFFSET	1344
 #define AMD_SMU11_BOARD_BYTES	292
 #define AMD_SMU11_DPM_INFO_BOARD_OFFSET	4
 #define AMD_ATOM_DATA_POWERPLAYINFO	15
 #define AMD_ATOM_DATA_SMC_DPM_INFO	2
+#define AMD_ATOM_DATA_FIRMWAREINFO	4
 #define AMD_SMU11_DRIVER_IF_VERSION	64
+
+/*
+ * WatermarksExternal_t, in words: WatermarkRow[2][4] of { MinClock,
+ * MaxClock, MinUclk, MaxUclk (16 bits each), WmSetting, Flags, two of
+ * padding (8 bits each) }, the rows of SOCCLK and then those of DCEFCLK,
+ * and eight words of the SMU's own. Which of the display hub's four sets of
+ * watermarks goes with what: as dcn30_fpu.c's, whose sets are A for every
+ * clock, C for its short stop (WATERMARKS_DUMMY_PSTATE) and D for the
+ * picture read from the card's own cache (WATERMARKS_MALL).
+ */
+#define AMD_SMU11_WATERMARK_WORDS	(2 * 4 * 3 + 8)
+
+static inline void
+amd_smu11_watermarks(uint32_t w[AMD_SMU11_WATERMARK_WORDS], uint32_t leastMemoryMHz)
+{
+	static const uint8_t rows[3][2] = { { 0, 0 }, { 2, 1 }, { 3, 2 } };	/* set, flag */
+
+	for (unsigned i = 0; i < AMD_SMU11_WATERMARK_WORDS; i++)
+		w[i] = 0;
+	for (unsigned i = 0; i < 3; i++) {
+		uint32_t *row = w + (4 + rows[i][0]) * 3;
+		row[0] = 0xffff0000u;			/* any display hub's clock */
+		row[1] = 0xffff0000u | (leastMemoryMHz & 0xffff);
+		row[2] = rows[i][0] | (uint32_t)rows[i][1] << 8;
+	}
+}
 
 #endif

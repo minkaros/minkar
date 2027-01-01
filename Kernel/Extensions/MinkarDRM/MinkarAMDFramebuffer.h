@@ -111,6 +111,7 @@ public:
 	 * faster display clocks carry are offered. The firmware's mode stays
 	 * until one is chosen. */
 	void displayClocksReady();
+	IOReturn tellSMU();	/* of the display on, with its clocks as they are */
 	IOReturn trainWithDisplayStopped(class MinkarAMDGPU *gpu, uint64_t vram, uint32_t keptKB);
 	IOReturn displayClocksReadyGated(void *, void *, void *, void *);
 	/* A page flip: the display shows bytes of VRAM at offset, of the
@@ -180,6 +181,7 @@ private:
 	void describeOutputDCN();
 	void describeDMCUB();
 	void captureStateDCN();
+	IOReturn tellSMUGated(void *, void *, void *, void *);
 	struct DCNState *readStateDCN(size_t *size);
 	IOReturn trainGated(void *gpu, void *vram, void *keptKB, void *);
 	void saveStateDCN();
@@ -275,9 +277,9 @@ private:
 	IOTimerEventSource *	fHDMITimer;
 	struct amd_hpd		fHPDState;
 	unsigned		fRecoverTries;	/* left, after a plug */
+	uint32_t		fUnderflows;
+	IOReturn underflowGated(void *, void *, void *, void *);
 	UInt32			fPlugs, fUnplugs;
 };
 
 #endif
-	uint32_t		fUnderflows;
-	IOReturn underflowGated(void *, void *, void *, void *);

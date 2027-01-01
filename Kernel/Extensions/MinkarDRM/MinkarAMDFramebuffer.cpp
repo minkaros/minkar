@@ -1267,6 +1267,28 @@ MinkarAMDFramebuffer::displayClocksReady()
 }
 
 IOReturn
+MinkarAMDFramebuffer::tellSMU()
+{
+	IOWorkLoop *wl = getWorkLoop();
+
+	return wl != NULL ? wl->runAction(OSMemberFunctionCast(IOWorkLoop::Action, this,
+	    &MinkarAMDFramebuffer::tellSMUGated), this) : kIOReturnNotReady;
+}
+
+IOReturn
+MinkarAMDFramebuffer::tellSMUGated(void *, void *, void *, void *)
+{
+	/* A mode the clocks carry as they are: none is raised here. */
+	if (!fDCN || fDark || fPixelKHz == 0 || !displayClocksCarryDCN(fPixelKHz))
+		return kIOReturnUnsupported;
+	fSMUDALBase = 0;
+	probeSMU();
+	if (fSMUDALBase == 0)
+		return kIOReturnNotResponding;
+	return raiseDisplayClocksDCN(fPixelKHz) ? kIOReturnSuccess : kIOReturnIOError;
+}
+
+IOReturn
 MinkarAMDFramebuffer::displayClocksReadyGated(void *, void *, void *, void *)
 {
 	if (!fDCN || fDark)

@@ -178,6 +178,8 @@ private:
 public:
 	bool pspTrainNow(uint64_t vram, uint32_t kept);	/* by the framebuffer, its display stopped */
 private:
+	uint16_t fLeastMemoryMHz = 0;	/* in the power play table */
+	bool fDisplayTold = false;	/* the SMU, of the display that is on */
 	bool fMemoryTrained = false;	/* or the VBIOS asks for no training */
 	IOReturn pspStartSOS();
 	volatile uint32_t *pspWords(uint32_t offset);
@@ -193,6 +195,9 @@ private:
 	IOReturn smuGiveTable();
 	IOReturn smuSetUp();
 	static bool smuInOrder();
+	static bool smuByHand();
+	IOReturn graphicsStartWhole();
+	void displaysReady();
 	IOReturn smuSetUpWhole();
 	/* MinkarAMDNVClocks.cpp */
 	bool smuRunning(uint64_t *features);
@@ -202,6 +207,7 @@ private:
 	IOReturn smuProtect();
 	IOReturn smuFreeClock(uint64_t features, const char *what);
 	IOReturn smuFanControl();
+	IOReturn smuTellDisplay();
 	bool smuSafe(const char *what);
 	IOReturn smuLeast(uint32_t engine, uint32_t memory);
 	void fanStatic(uint32_t percent);
@@ -242,7 +248,9 @@ private:
 	uint64_t nvGARTStart();
 	uint64_t nvNewTable();
 	void nvFreeTables(uint64_t table, unsigned level);
+	volatile uint64_t *nvDirectoryEntry(unsigned vmid, uint64_t va, bool make);
 	volatile uint64_t *nvEntry(unsigned vmid, uint64_t va, bool make);
+	void nvCut(unsigned vmid, uint64_t va, uint64_t bytes);
 	IOReturn nvCreateVM(unsigned *vmid);
 	void nvDestroyVM(unsigned vmid);
 	IOReturn nvMap(unsigned vmid, uint64_t va, uint64_t bytes, uint64_t offset, IOMemoryDescriptor *memory,
@@ -252,9 +260,7 @@ private:
 	bool nvInterruptsOn(struct MinkarNVInterrupts *in);
 	void nvInterruptsOff();
 	bool nvInterruptFilter(IOFilterInterruptEventSource *source);
-	volatile uint64_t *nvDirectoryEntry(unsigned vmid, uint64_t va, bool make);
 	void nvInterruptHandler(IOInterruptEventSource *source, int count);
-	void nvCut(unsigned vmid, uint64_t va, uint64_t bytes);
 	static void pspThread(void *gpu, wait_result_t);
 	uint32_t		fPSPFence;
 	bool			fNavi23;

@@ -541,7 +541,7 @@ enum {
 	kSMUEnableSmuFeaturesLow = 0x8, kSMUGetRunningSmuFeaturesLow = 0xC,
 	kSMUGetRunningSmuFeaturesHigh = 0xD,
 	kSMUEnabledNow = (1U << 5) | (1U << 8),	/* DPM_SOCCLK, DPM_DCEFCLK */
-	kTablePPTable = 0,
+	kTablePPTable = 0, kTableWatermarks = 1,
 };
 
 static const uint64_t kSMUFeatures =
@@ -606,6 +606,19 @@ MinkarAMDGPU::smuGiveTable()
 	bcopy(bios + offset + AMD_SMU11_PPTABLE_IN_POWERPLAY, table, sizeof(table));
 	bcopy(bios + dpmOffset + AMD_SMU11_DPM_INFO_BOARD_OFFSET, table + AMD_SMU11_BOARD_OFFSET,
 	    AMD_SMU11_BOARD_BYTES);
+	memcpy(&fLeastMemoryMHz, table + AMD_SMU11_UCLK_TABLE_OFFSET, sizeof(fLeastMemoryMHz));
+	/* PPTable_t's fan: FanStopTemp, FanStartTemp, FanPwmMin, FanMaximumRpm,
+	 * FanZeroRpmEnable. */
+	uint16_t fan[4];
+	memcpy(&fan[0], table + 988, 4);
+	memcpy(&fan[2], table + 1012, 2);
+	memcpy(&fan[3], table + 1018, 2);
+	LOG("SMU: the table's fan: still under %u C, on from %u C, least %u%%, most %u rpm, still at rest: %u",
+	    fan[0], fan[1], fan[2], fan[3], table[1030]);
+	/* A fan that never stops: that the SMU moves it is seen before any
+	 * clock is raised, not in a hot card. */
+	if (smuInOrder())
+		table[1030] = 0;
 	copyWords(pspWords(AMD_PSP_SMU_TABLE_OFFSET), table, sizeof(table), AMD_PSP_SMU_TABLE_BYTES);
 	OSSynchronizeIO();
 
@@ -654,14 +667,13 @@ MinkarAMDGPU::smuCalibrateGraphics()
 }
 
 /*
- * Step 25, with "minkaramd_smu=2": the SMU set up in amdgpu's order
- * (smu_smc_hw_setup): the graphics block has its firmware, the table is
- * given, the block calibrated, the features allowed, and all of them
- * enabled in one message, the first that enables any. The engine's and the
- * memory's clocks and the fan's control are not allowed yet: they wait for
- * the SMU to say a temperature and a power of its own, which it does not
- * with smuSetUp's order. Without them nothing is raised, and the
- * fan stays the firmware's.
+ * Step 25, and at start with the graphics engine: the SMU set up in
+ * amdgpu's order (smu_smc_hw_setup): the graphics block has its firmware,
+ * the table is given, the block calibrated, the features allowed, and all
+ * of them enabled in one message, the first that enables any. The engine's
+ * and the memory's clocks and the fan's control are not allowed yet: they wait for
+ * the SMU to say a temperature and a power of its own (smuFreeClock,
+ * smuFanControl), which it does not with smuSetUp's order.
  */
 IOReturn
 MinkarAMDGPU::smuSetUpWhole()
@@ -692,14 +704,106 @@ MinkarAMDGPU::smuSetUpWhole()
 	return fSMUMeasures ? kIOReturnSuccess : kIOReturnNotReady;
 }
 
-/* "minkaramd_smu=2": the SMU waits for step 25, to be set up in
- * amdgpu's order. 1, or without it: smuSetUp, at start. */
+/*
+ * Step 26: the SMU told of the display, as amdgpu does (dcn3_init_clocks,
+ * dcn3_update_clocks): which watermarks go with which clocks, that one
+ * display is on, and the least clock its hub works with. Until then it
+ * changes the memory's clock without waiting for a moment the picture can
+ * spare, and the first lines after it are black. The least memory clock is
+ * the table's: the SMU does not say it before that clock is let go.
+ */
+IOReturn
+MinkarAMDGPU::smuTellDisplay()
+{
+	uint32_t w[AMD_SMU11_WATERMARK_WORDS];
+
+	if (fPSPMap == NULL || !fSMUWhole || fLeastMemoryMHz == 0)
+		return kIOReturnNotReady;
+	amd_smu11_watermarks(w, fLeastMemoryMHz);
+	volatile uint32_t *table = pspWords(AMD_PSP_SMU_TABLE_OFFSET);
+	for (unsigned i = 0; i < AMD_SMU11_WATERMARK_WORDS; i++)
+		table[i] = w[i];
+	OSSynchronizeIO();
+	writeReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL, 0);
+	(void)readReg(mmNV_HDP_MEM_COHERENCY_FLUSH_CNTL);
+	if (!smuSend(kSMUTransferTableDram2Smu, kTableWatermarks, NULL, "TransferTableDram2Smu (watermarks)"))
+		return kIOReturnIOError;
+	LOG("SMU: the display's watermarks given, the memory's clock from %u MHz", fLeastMemoryMHz);
+	IOReturn err = kIOReturnNotFound;
+	OSIterator *it = fPCI->getClientIterator();
+	OSObject *o;
+	while (err == kIOReturnNotFound && it != NULL && (o = it->getNextObject()) != NULL) {
+		MinkarAMDFramebuffer *f = OSDynamicCast(MinkarAMDFramebuffer, o);
+		if (f != NULL)
+			err = f->tellSMU();
+	}
+	OSSafeReleaseNULL(it);
+	fDisplayTold = err == kIOReturnSuccess;
+	return err;
+}
+
+/* "minkaramd_smu=2": the SMU waits for the steps by hand, 25 first. */
 bool
-MinkarAMDGPU::smuInOrder()
+MinkarAMDGPU::smuByHand()
 {
 	UInt32 order = 1;
 
 	return PE_parse_boot_argn("minkaramd_smu", &order, sizeof(order)) && order == 2;
+}
+
+/* Whether the SMU is set up in amdgpu's order, which needs the graphics
+ * block's firmware: by hand, or with the graphics engine on at start. If
+ * not, smuSetUp, for the display alone. */
+bool
+MinkarAMDGPU::smuInOrder()
+{
+	return smuByHand() || graphicsAtStart();
+}
+
+/*
+ * The steps by hand, at start and in their order: the SMU, the display it
+ * must spare, the fan, the graphics engine, and then the engine's clock and
+ * the memory's with the load. A clock that is not let go leaves the engine
+ * on at the firmware's.
+ */
+IOReturn
+MinkarAMDGPU::graphicsStartWhole()
+{
+	IOReturn err = smuSetUpWhole();
+
+	setProperty("MinkarSMUReady", err == kIOReturnSuccess);
+	if (err != kIOReturnSuccess)
+		return err;
+	IOReturn told = smuTellDisplay();
+	if (told != kIOReturnSuccess)
+		LOG("SMU: not told of a display (0x%x): the memory's clock stays", told);
+	displaysReady();
+	IOReturn fan = smuFanControl();
+	err = nvEngineStart();
+	if (err == kIOReturnSuccess)
+		err = nvGraphicsStart();
+	if (err != kIOReturnSuccess || fan != kIOReturnSuccess)
+		return err;
+	IOReturn engine = smuFreeClock(MINKAR_SMU_ENGINE_CLOCK, "the engine's clock");
+	IOReturn memory = engine != kIOReturnSuccess ? engine :
+	    smuFreeClock(MINKAR_SMU_MEMORY_CLOCK, "the memory's and the fabric's clocks");
+	LOG("the clocks with the load: the engine's 0x%x, the memory's 0x%x", engine, memory);
+	return kIOReturnSuccess;
+}
+
+/* The display drivers told that the SMU sets their clocks. */
+void
+MinkarAMDGPU::displaysReady()
+{
+	OSIterator *it = fPCI->getClientIterator();
+	OSObject *o;
+
+	while (it != NULL && (o = it->getNextObject()) != NULL) {
+		MinkarAMDFramebuffer *f = OSDynamicCast(MinkarAMDFramebuffer, o);
+		if (f != NULL)
+			f->displayClocksReady();
+	}
+	OSSafeReleaseNULL(it);
 }
 
 /* The PSP's region of VRAM, mapped. */
@@ -768,34 +872,19 @@ MinkarAMDGPU::pspThread(void *gpu, wait_result_t)
 		err = self->pspLoadSMU();
 	if (err == kIOReturnSuccess)
 		err = self->smuProbe();
-	if (err == kIOReturnSuccess && smuInOrder()) {
+	if (err == kIOReturnSuccess && smuByHand()) {
 		LOG("the SMU waits for step 25");
 		self->setProperty("MinkarSMUReady", false);
-		self->acceleratorStarted();
-		self->release();
-		return;
-	}
-	if (err == kIOReturnSuccess)
-		err = self->smuSetUp();
-	self->setProperty("MinkarSMUReady", err == kIOReturnSuccess);
-	LOG("%s (0x%x)", err == kIOReturnSuccess ? "the SMU is set up" : "the SMU is not set up", err);
-	if (err == kIOReturnSuccess) {
-		OSIterator *it = self->fPCI->getClientIterator();
-		OSObject *o;
-		while (it != NULL && (o = it->getNextObject()) != NULL) {
-			MinkarAMDFramebuffer *f = OSDynamicCast(MinkarAMDFramebuffer, o);
-			if (f != NULL)
-				f->displayClocksReady();
-		}
-		OSSafeReleaseNULL(it);
-	}
-	if (err == kIOReturnSuccess && graphicsAtStart()) {
-		err = self->nvLoadGFXFirmware();
-		if (err == kIOReturnSuccess)
-			err = self->nvEngineStart();
-		if (err == kIOReturnSuccess)
-			err = self->nvGraphicsStart();
+	} else if (err == kIOReturnSuccess && graphicsAtStart()) {
+		err = self->graphicsStartWhole();
 		LOG("the graphics engine is %s at start (0x%x)", err == kIOReturnSuccess ? "on" : "not on", err);
+	} else {
+		if (err == kIOReturnSuccess)
+			err = self->smuSetUp();
+		self->setProperty("MinkarSMUReady", err == kIOReturnSuccess);
+		LOG("%s (0x%x)", err == kIOReturnSuccess ? "the SMU is set up" : "the SMU is not set up", err);
+		if (err == kIOReturnSuccess)
+			self->displaysReady();
 	}
 	self->acceleratorStarted();
 	self->release();
@@ -833,10 +922,20 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 	OSNumber *step = d != NULL ? OSDynamicCast(OSNumber, d->getObject("MinkarPSPStep")) : NULL;
 	OSNumber *features = d != NULL ? OSDynamicCast(OSNumber, d->getObject("MinkarSMUEnable")) : NULL;
 
-	if (step == NULL && features == NULL)
+	OSBoolean *sensor = d != NULL ? OSDynamicCast(OSBoolean, d->getObject("MinkarReadSensor")) : NULL;
+
+	if (step == NULL && features == NULL && sensor == NULL)
 		return IOService::setProperties(properties);
 	if (IOUserClient::clientHasPrivilege(current_task(), kIOClientPrivilegeAdministrator) != kIOReturnSuccess)
 		return kIOReturnNotPrivileged;
+	/* THM's CG_MULT_THERMAL_STATUS (high) and CG_TACH_STATUS (low), read,
+	 * with a display or without one. */
+	if (sensor != NULL) {
+		if (!fNavi23)
+			return kIOReturnUnsupported;
+		setProperty("MinkarSensor", (uint64_t)readReg(0x16600 + 0x5f) << 32 | readReg(0x16600 + 0x6b), 64);
+		return kIOReturnSuccess;
+	}
 	if (!fNavi23)
 		return kIOReturnUnsupported;
 	/* Other features of the SMU's allowed ones, to try them, with the
@@ -887,12 +986,10 @@ MinkarAMDGPU::setProperties(OSObject *properties)
 		return smuFreeClock(MINKAR_SMU_MEMORY_CLOCK, "the memory's and the fabric's clocks");
 	case 21:
 		return smuFanControl();
-	case 23:	/* half the engine's clock and all the memory's, whatever the load */
-		return smuLeast(1700, 875);
-	case 24:
-		return smuLeast(500, 96);
 	case 25:
 		return smuSetUpWhole();
+	case 26:
+		return smuTellDisplay();
 	default:
 		return kIOReturnBadArgument;
 	}

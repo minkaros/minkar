@@ -164,7 +164,7 @@ MinkarAMDFramebuffer::raiseDisplayClocksDCN(uint32_t pixelKHz)
 	/* The SMU told a display is on (dcn30_smu_set_num_of_displays): with
 	 * none it lets the memory and the fabric sleep under the plane. */
 	if (fSMUDALBase != 0)
-		smuDAL(kDALNumOfDisplays, 1, NULL);
+		LOG("clocks: the SMU %s of one display", smuDAL(kDALNumOfDisplays, 1, NULL) ? "told" : "NOT told");
 	uint32_t hub = 0;
 	if (fSMUDALBase != 0 && smuDAL(kDALSetHardMinByFreq, (kPPCLKDcefclk << 16) | ((khz + 999) / 1000), &hub))
 		LOG("clocks: SMU DCFCLK minimum %u MHz: %u MHz", (khz + 999) / 1000, hub);
