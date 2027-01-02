@@ -41,6 +41,7 @@
 #include "edid.h"
 #include "amd_pll.h"
 #include "amd_dcn302_regs.h"
+#include "amd_dcn30_plane.h"
 
 #define LOG(fmt, ...)	IOLog("MinkarAMDFramebuffer: " fmt "\n", ##__VA_ARGS__)
 
@@ -1285,7 +1286,67 @@ MinkarAMDFramebuffer::tellSMUGated(void *, void *, void *, void *)
 	probeSMU();
 	if (fSMUDALBase == 0)
 		return kIOReturnNotResponding;
-	return raiseDisplayClocksDCN(fPixelKHz) ? kIOReturnSuccess : kIOReturnIOError;
+	if (!raiseDisplayClocksDCN(fPixelKHz))
+		return kIOReturnIOError;
+	/* Without room for it the memory must not change its clock. */
+	IOReturn err = planeTimesDCN(fPixelKHz, true);
+	fPlaneEarly = err == kIOReturnSuccess;
+	return err;
+}
+
+/*
+ * The times the plane reader counts with and how early it starts, for the
+ * timing in use at a pixel clock of pixelKHz; only whether it can be, if
+ * not set. The firmware leaves times of another timing, and starts so late
+ * that a change of the memory's clock begun just before reached into the
+ * picture's first lines: they came out black.
+ */
+IOReturn
+MinkarAMDFramebuffer::planeTimesDCN(uint32_t pixelKHz, bool set)
+{
+	const uint32_t reg[5] = { dcn302_HUBPREQ_BLANK_OFFSET_1[fCRTC], dcn302_HUBPREQ_DST_DIMENSIONS[fCRTC],
+	    dcn302_HUBPREQ_REF_FREQ_TO_PIX_FREQ[fCRTC], dcn302_HUBPREQ_PREFETCH_SETTINGS[fCRTC],
+	    dcn302_OTG_OTG_VSTARTUP_PARAM[fCRTC] };
+	uint32_t value[5], was = readReg(reg[4]), early = 0;
+	uint32_t htotal = (readReg(dcn302_OTG_OTG_H_TOTAL[fCRTC]) & DCN302_OTG_OTG_H_TOTAL__OTG_H_TOTAL_MASK) + 1;
+	uint32_t vtotal = (readReg(dcn302_OTG_OTG_V_TOTAL[fCRTC]) & DCN302_OTG_OTG_V_TOTAL__OTG_V_TOTAL_MASK) + 1;
+	uint32_t blank = readReg(dcn302_OTG_OTG_V_BLANK_START_END[fCRTC]);
+	uint32_t start = blank & DCN302_OTG_OTG_V_BLANK_START_END__OTG_V_BLANK_START_MASK;
+	uint32_t end = (blank & DCN302_OTG_OTG_V_BLANK_START_END__OTG_V_BLANK_END_MASK) >>
+	    DCN302_OTG_OTG_V_BLANK_START_END__OTG_V_BLANK_END__SHIFT;
+
+	if (start >= vtotal || end >= start || !amd_dcn30_plane_times(htotal, start, pixelKHz, value) ||
+	    !amd_dcn30_early_start(htotal, vtotal - start + end, pixelKHz, &early)) {
+		LOG("the blanking is too short for the memory's clock to change: %u lines of %u, %u kHz", early,
+		    vtotal - start + end, pixelKHz);
+		return kIOReturnUnsupported;
+	}
+	if (!set)
+		return kIOReturnSuccess;
+	value[3] = (readReg(reg[3]) & ~DCN302_HUBPREQ_PREFETCH_SETTINGS__DST_Y_PREFETCH_MASK) |
+	    AMD_DCN30_PREFETCH_QUARTERS << DCN302_HUBPREQ_PREFETCH_SETTINGS__DST_Y_PREFETCH__SHIFT;
+	value[4] = early;
+	/* All of them in the same picture (amdgpu's optc3_lock, optc1_unlock). */
+	uint32_t lock = dcn302_OTG_OTG_MASTER_UPDATE_LOCK[fCRTC], sel = dcn302_OTG_OTG_GLOBAL_CONTROL2[fCRTC];
+	writeReg(sel, (readReg(sel) & ~DCN302_OTG_OTG_GLOBAL_CONTROL2__OTG_MASTER_UPDATE_LOCK_SEL_MASK) |
+	    (uint32_t)fCRTC << DCN302_OTG_OTG_GLOBAL_CONTROL2__OTG_MASTER_UPDATE_LOCK_SEL__SHIFT);
+	writeReg(lock, DCN302_OTG_OTG_MASTER_UPDATE_LOCK__OTG_MASTER_UPDATE_LOCK_MASK);
+	bool locked = false;
+	for (int i = 0; i < 100 && !locked; i++) {
+		locked = (readReg(lock) & DCN302_OTG_OTG_MASTER_UPDATE_LOCK__UPDATE_LOCK_STATUS_MASK) != 0;
+		if (!locked)
+			IODelay(1);
+	}
+	if (locked)
+		for (int i = 0; i < 5; i++)
+			writeReg(reg[i], value[i]);
+	writeReg(lock, 0);
+	if (!locked) {
+		LOG("the plane reader starts as it did: the picture could not be locked");
+		return kIOReturnTimeout;
+	}
+	LOG("the plane reader starts %u lines before the picture, not %u: the memory's clock may change", early, was);
+	return kIOReturnSuccess;
 }
 
 IOReturn

@@ -182,6 +182,8 @@ private:
 	void describeDMCUB();
 	void captureStateDCN();
 	IOReturn tellSMUGated(void *, void *, void *, void *);
+	IOReturn planeTimesDCN(uint32_t pixelKHz, bool set);	/* the plane reader's */
+	bool fPlaneEarly = false;	/* it leaves room for the memory's clock to change */
 	struct DCNState *readStateDCN(size_t *size);
 	IOReturn trainGated(void *gpu, void *vram, void *keptKB, void *);
 	void saveStateDCN();

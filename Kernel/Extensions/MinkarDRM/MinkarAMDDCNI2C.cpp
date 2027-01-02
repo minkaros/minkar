@@ -483,6 +483,9 @@ MinkarAMDFramebuffer::setTimingDCN(const struct edid_mode *m)
 	if ((uint32_t)(m->hactive + m->hfront + m->hsync + m->hback) != htotal ||
 	    (uint32_t)(m->vactive + m->vfront + m->vsync + m->vback) != vtotal)
 		return kIOReturnUnsupported;
+	/* The memory changes its clock already: not to one without room for it. */
+	if (fPlaneEarly && planeTimesDCN(m->clock, false) != kIOReturnSuccess)
+		return kIOReturnUnsupported;
 	uint32_t before = fPixelKHz;
 	if (!raiseDisplayClocksDCN(m->clock))
 		return kIOReturnNoResources;
@@ -506,6 +509,8 @@ MinkarAMDFramebuffer::setTimingDCN(const struct edid_mode *m)
 		LOG("the link is HDMI now, with the new clock");
 	fPixelKHz = m->clock;
 	fDisplayOn = true;
+	if (fPlaneEarly && planeTimesDCN(fPixelKHz, true) != kIOReturnSuccess)
+		LOG("the plane reader keeps the times of %u kHz", before);
 	measureRefresh();
 	LOG("pixel clock %u kHz: %u.%03u Hz", m->clock, fRefreshMilliHz / 1000, fRefreshMilliHz % 1000);
 	return kIOReturnSuccess;
