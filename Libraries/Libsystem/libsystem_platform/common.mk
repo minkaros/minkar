@@ -15,10 +15,8 @@ SRCS = \
         string/generic/strcmp.c \
         string/generic/memchr.c \
         string/generic/strchr.c \
-        string/generic/bzero.c \
+        string/x86_64/memory.c \
         string/generic/flsll.c \
-        string/generic/memcmp.c \
-        string/generic/memset_pattern.c \
         string/generic/strncpy.c \
         string/generic/strnlen.c \
         string/generic/strlcat.c \
