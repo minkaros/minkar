@@ -537,7 +537,7 @@ enum {
 	kSMUGetDriverIfVersion = 0x3, kSMUSetAllowedFeaturesMaskLow = 0x4,
 	kSMUSetAllowedFeaturesMaskHigh = 0x5, kSMUEnableAllSmuFeatures = 0x6,
 	kSMUSetDriverDramAddrHigh = 0xE, kSMUSetDriverDramAddrLow = 0xF,
-	kSMUTransferTableDram2Smu = 0x13, kSMURunDcBtc = 0x36,
+	kSMUTransferTableDram2Smu = 0x13, kSMUSetWorkloadMask = 0x22, kSMURunDcBtc = 0x36,
 	kSMUEnableSmuFeaturesLow = 0x8, kSMUGetRunningSmuFeaturesLow = 0xC,
 	kSMUGetRunningSmuFeaturesHigh = 0xD,
 	kSMUEnabledNow = (1U << 5) | (1U << 8),	/* DPM_SOCCLK, DPM_DCEFCLK */
@@ -788,6 +788,12 @@ MinkarAMDGPU::graphicsStartWhole()
 	IOReturn memory = engine != kIOReturnSuccess ? engine :
 	    smuFreeClock(MINKAR_SMU_MEMORY_CLOCK, "the memory's and the fabric's clocks");
 	LOG("the clocks with the load: the engine's 0x%x, the memory's 0x%x", engine, memory);
+	/* amdgpu's own choice of how they follow it: the profile of the whole
+	 * screen's 3D (smu_sw_init, WORKLOAD_PPLIB_FULL_SCREEN_3D_BIT). Without
+	 * it short and broken work finds the clocks low. */
+	if (engine == kIOReturnSuccess && memory == kIOReturnSuccess)
+		LOG("the clocks' profile, 3D: %s", smuSend(kSMUSetWorkloadMask, 1U << 1, NULL, "SetWorkloadMask") ?
+		    "set" : "NOT set");
 	return kIOReturnSuccess;
 }
 
