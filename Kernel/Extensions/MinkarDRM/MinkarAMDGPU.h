@@ -238,6 +238,7 @@ private:
 	void nvGraphicsTakeFault();
 	bool nvStillWrites(struct MinkarNVTestClient *client, unsigned number);
 	IOReturn nvGraphicsTest();
+	IOReturn nvGating(bool on);
 	IOReturn nvGraphicsIsolationTest();
 	IOReturn nvGraphicsHangTest();
 	IOReturn nvRun(uint32_t *w, unsigned n);

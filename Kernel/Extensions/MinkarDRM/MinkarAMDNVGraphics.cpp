@@ -444,6 +444,29 @@ MinkarAMDGPU::nvGraphicsTest()
 	return err != kIOReturnSuccess ? err : good ? kIOReturnSuccess : kIOReturnIOError;
 }
 
+/* The idle parts' clocks off while the block works, or all of them always
+ * on, as they start. Back to always on if the engine does not work with it.
+ * 1 Jan 2027, all of the load: 75 W with it and 99 W without, as fast. */
+IOReturn
+MinkarAMDGPU::nvGating(bool on)
+{
+	if (fNV == NULL || !fNV->gfxOn)
+		return kIOReturnNotReady;
+	IOLockLock(fDMALock);
+	nv_rlc_safe_mode(&fNV->io, 1);
+	uint64_t was = nv_gfx_medium_gating(&fNV->io, on);
+	nv_rlc_safe_mode(&fNV->io, 0);
+	IOLockUnlock(fDMALock);
+	LOG("the idle parts' clocks %s: overrides 0x%x, then 0x%x", on ? "off" : "on", (uint32_t)(was >> 32),
+	    (uint32_t)was);
+	IOReturn err = nvGraphicsTest();
+	if (err != kIOReturnSuccess && on) {
+		LOG("the engine does not work with it: back");
+		(void)nvGating(false);
+	}
+	return err;
+}
+
 /*
  * Step 15: the second client's buffer reads the first's VRAM by its own
  * address, writes there and writes where it has nothing: each has to end

@@ -212,6 +212,32 @@ nv_gfx_no_idle_interrupts(const struct amd_nv_io *io)
 	GWR(CP_INT_CNTL_RING0, v);
 }
 
+/*
+ * The clocks of the graphics block's parts that have nothing to do, off
+ * while it works (gfx_v10_0_update_medium_grain_clock_gating; Navi 23 has
+ * no light sleep of the memories). The RLC in its safe mode meanwhile. The
+ * override register before and after, in the result's halves.
+ */
+static inline uint64_t
+nv_gfx_medium_gating(const struct amd_nv_io *io, int on)
+{
+	const uint32_t overrides = NV_RLC_CGTT_MGCG_OVERRIDE__GRBM_CGTT_SCLK_OVERRIDE_MASK |
+	    NV_RLC_CGTT_MGCG_OVERRIDE__RLC_CGTT_SCLK_OVERRIDE_MASK | NV_RLC_CGTT_MGCG_OVERRIDE__GFXIP_MGCG_OVERRIDE_MASK |
+	    NV_RLC_CGTT_MGCG_OVERRIDE__GFXIP_MGLS_OVERRIDE_MASK | NV_RLC_CGTT_MGCG_OVERRIDE__GFXIP_FGCG_OVERRIDE_MASK |
+	    NV_RLC_CGTT_MGCG_OVERRIDE__ENABLE_CGTS_LEGACY_MASK;
+
+	if (on) {
+		GWR(GRBM_GFX_INDEX, 0xe0000000);
+		GWR(CGTT_WD_CLK_CTRL, 0xff000000);
+		GWR(CGTT_VGT_CLK_CTRL, 0xff000000);
+		GWR(CGTT_IA_CLK_CTRL, 0xff000000);
+	}
+	uint32_t was = GRD(RLC_CGTT_MGCG_OVERRIDE), v = on ? was & ~overrides : was | overrides;
+	if (v != was)
+		GWR(RLC_CGTT_MGCG_OVERRIDE, v);
+	return (uint64_t)was << 32 | GRD(RLC_CGTT_MGCG_OVERRIDE);
+}
+
 /* The command processor runs or is halted; false: it did not come to rest
  * in 100 ms (gfx_v10_0_cp_gfx_enable). */
 static inline bool

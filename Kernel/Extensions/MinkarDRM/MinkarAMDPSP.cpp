@@ -784,6 +784,9 @@ MinkarAMDGPU::graphicsStartWhole()
 		err = nvGraphicsStart();
 	if (err != kIOReturnSuccess || fan != kIOReturnSuccess)
 		return err;
+	IOReturn gating = nvGating(true);	/* without it all works the same, hotter */
+	if (gating != kIOReturnSuccess)
+		LOG("the idle parts' clocks stay on (0x%x)", gating);
 	IOReturn engine = smuFreeClock(MINKAR_SMU_ENGINE_CLOCK, "the engine's clock");
 	IOReturn memory = engine != kIOReturnSuccess ? engine :
 	    smuFreeClock(MINKAR_SMU_MEMORY_CLOCK, "the memory's and the fabric's clocks");
